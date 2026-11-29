@@ -148,7 +148,9 @@ letters and digits joined by single hyphens. The cook refuses a file that breaks
 - **Normals:** custom normals exported; weighted normals for hard surfaces.
 - **Skinning:** at most eight joints a vertex, weights normalised.
 - **Blend shapes** are exported with their normals.
-- **Vertex colours** are linear data with a meaning the material gives (a mask), not lighting.
+- **Vertex colours** are linear data with a meaning the material gives (a mask), not lighting. A
+  mesh's only colour set plays `base` and multiplies the base colour **(engine)**, so a mask is
+  declared in `colorSets` under a role of its own.
 - **No alpha-tested aggregates** (foliage, chain-link fences): hair cards are the only alpha-tested
   geometry ([J59](../../jettison/docs/characters.md#j59-hair-cards-and-alpha-tested-materials)).
 
@@ -230,6 +232,7 @@ textures:
 | `detail` | A detail layer over another set | Any range |
 | `decal` | Markings, numbers, livery from an atlas | Only the faces that carry one; the rest collapsed to a corner |
 | `atlas` | A shared atlas of small parts (screens, labels) | Inside 0 to 1 |
+| `base` | A vertex colour set, not a UV set: what the base colour is multiplied by | Linear, 0 to 1 |
 
   These are the defaults for typical assets. Which asset classes need six sets is not yet known;
   a class's usual `uvSets` is recorded here when one settles. A new role is added to this table
@@ -246,7 +249,7 @@ textures:
 The shaders fetch each set from a stream of its own, by vertex pulling, and only the sets a
 material reads; the cook quantises each set over its own range. The design, and why a fixed vertex
 or a shader variant per count was rejected, are Jettison's
-[J64](../../jettison/docs/roadmap.md#j64). Vertex colour sets (`COLOR_n`) go the same way, declared
+[J64](../../jettison/docs/history.md#j64). Vertex colour sets (`COLOR_n`) go the same way, declared
 as `colorSets` with roles.
 
 ## Exporting from Blender
@@ -271,14 +274,16 @@ shapes for characters.
 
 ## What Jettison supports
 
-Jettison's side of the standard is a track of its roadmap, [the art standards'
-support](../../jettison/docs/roadmap.md#a-separate-track-the-art-standards-support):
+Jettison's side of the standard, [the art standards'
+support](../../jettison/docs/roadmap.md#a-separate-track-the-art-standards-support), is done:
 
-- [J64](../../jettison/docs/roadmap.md#j64): texture coordinate sets by role, through vertex
+- [J64](../../jettison/docs/history.md#j64): texture coordinate sets by role, through vertex
   pulling, at most eight a mesh, and vertex colour sets the same way.
-- [J65](../../jettison/docs/roadmap.md#j65): the material library, bound by a glTF material's name.
-- [J66](../../jettison/docs/roadmap.md#j66): the cook reads the map words (colour space, `orm`,
+- [J65](../../jettison/docs/history.md#j65): the material library, bound by a glTF material's name.
+- [J66](../../jettison/docs/history.md#j66): the cook reads the map words (colour space, `orm`,
   `mask`, 16-bit sources), refuses material extensions, and reads `collision-` and `socket-`
   nodes, the collision mesh with [J12](../../jettison/docs/history.md#j12).
-- [J67](../../jettison/docs/roadmap.md#j67): Jettison's test content laid out by this standard, and
+- [J67](../../jettison/docs/history.md#j67): Jettison's test content laid out by this standard, and
   its content-file rule pointing here.
+- [J70](../../jettison/docs/history.md#j70): a model's transparent library materials drawn in the
+  transparent pass, and its library materials loaded with it.

@@ -22,7 +22,7 @@ The first loop plays in the graphical client, `manifest_client` (L15a, done 2026
 server. What it still lacks is in the [roadmap](roadmap.md#the-graphical-client): the galaxy panel, the shipyard and fleet
 screens, names, and the looks. The
 owners' screens are [L15b](delivery-order.md#l15b), which waits on [L04](delivery-order.md#l04) and
-[L05](delivery-order.md#l05); the regions' tax rates it edits are in (L29, 2026-11-28). The pin is Jettison's `01eeae8`: a motion profile with a speed at each end and a drift for the rest of a velocity (L37's engine half), a mod required by its identifier rather than its mount, the game UI in the dev tools' palette (J26), and an emissive scale per draw (J27). The drives past the torch
+[L05](delivery-order.md#l05); the regions' tax rates it edits are in (L29, 2026-11-28). The pin is Jettison's `5c6a0ec` ([L57](history/tasks.md#l57)): texture coordinate and colour sets by role, the character controller, the deform pass, the material library and the art standards' names, and saves that hold no Jolt state, so a loaded world keeps to the unsaved run within a tenth of a millimetre rather than to the bit. The drives past the torch
 are done ([W22b](history/tasks.md#w22b), 2026-11-27): the pulse carrier, its dry docks, licence and
 override, and the freighter granted. Saves still
 run on the step's thread ([L40](delivery-order.md#l40), [D-115](decision-ledger.md#d-115)).

@@ -251,7 +251,7 @@ TEST_CASE("Contacts: a body asleep still touches what it lies against, and a sen
 }
 
 
-TEST_CASE("Contacts: a body asleep is made again asleep, where it lay, from a save of another Jolt")
+TEST_CASE("Contacts: a body asleep is made again asleep, where it lay, from a save")
 {
 	Fixture fixture;
 	const entt::entity zone = fixture.Add(Sensor(BodyKind::Static, "zone"), {0.0, 0.0, 0.0});
@@ -262,7 +262,6 @@ TEST_CASE("Contacts: a body asleep is made again asleep, where it lay, from a sa
 	fixture.Run(240);
 	REQUIRE(fixture.physics.Asleep(crate));
 	REQUIRE_FALSE(fixture.physics.Asleep(drifter));
-	fixture.physics.SaveAsJoltVersion({5, 5, 0, Jettison::Physics::BuiltJoltVersion().features});
 	const std::vector<std::byte> save = fixture.world.Save();
 
 	Fixture loaded;
@@ -286,8 +285,8 @@ TEST_CASE("Contacts: a body asleep is made again asleep, where it lay, from a sa
 
 
 TEST_CASE(
-    "Contacts: crates pressed into a block, made again from a save of another Jolt, settle "
-    "millimetres from where they would have")
+    "Contacts: crates pressed into a block, made again from a save, settle millimetres from where "
+    "they would have")
 {
 	// A row of four, each thrusting at 15 m/s² into the next and the first into the block, at rest
 	// and asleep a step in thirty as the thrust wakes them; saved on such a step.
@@ -306,7 +305,6 @@ TEST_CASE(
 	}
 	fixture.Run(240);
 	REQUIRE(fixture.physics.Asleep(crates.back()));
-	fixture.physics.SaveAsJoltVersion({5, 5, 0, Jettison::Physics::BuiltJoltVersion().features});
 	const std::vector<std::byte> save = fixture.world.Save();
 
 	Fixture loaded;

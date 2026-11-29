@@ -128,7 +128,7 @@ void Identities::Save(Jettison::Serialise::BinaryWriter &writer) const
 
 std::function<void()> Identities::Load(
     Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
-    std::span<const entt::meta_any> /*queued*/)
+    std::span<const entt::meta_any> /*queued*/, double /*simSeconds*/)
 {
 	IdentityCounters counters;
 	reader.Read(counters);

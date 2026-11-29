@@ -38,6 +38,9 @@ namespace
 {
 constexpr double kStep = 1.0 / 60.0;
 constexpr std::uint64_t kSeed = 0x5ee1;
+// How far a loaded world's bodies may keep from the unsaved run's: Jettison's bound, in metres
+// (its physics document, "A save and a load").
+constexpr double kLoadDrift = 1.0e-4;
 const std::uint64_t kEmpty = Jettison::Sim::FrameId("Empty");
 
 
@@ -744,7 +747,7 @@ TEST_CASE(
 	CHECK(picked->step == kPickStep);
 
 	// Recorded from a Debug build and checked by the Release suite and under the sanitisers.
-	CHECK(world.StateHash() == 0x87584001f233d3d1ull);
+	CHECK(world.StateHash() == 0xc1249ffc57a0c53full);
 
 	// The recorded commands replay it from the start, the pick among them.
 	REQUIRE(world.Recorded().size() == 5);
@@ -764,8 +767,8 @@ TEST_CASE(
 
 
 TEST_CASE(
-    "Flight replay: saved as the ship meets the station in its zone, and loaded, it carries on the "
-    "same")
+    "Flight replay: saved as the ship meets the station in its zone, and loaded, it carries on as "
+    "the unsaved run, and as another load, does")
 {
 	// The hub's contact begins with the step to 226 and ends with the step to 228.
 	Jettison::Sim::SimWorld original{kStep, kSeed};
@@ -785,6 +788,18 @@ TEST_CASE(
 	ContactLog loadedLog{reloaded, {}, {}};
 	Run(original, approach, kApproachSteps, nullptr, &originalLog);
 	Run(loaded, approach, kApproachSteps, nullptr, &loadedLog);
-	CHECK(loaded.Save() == original.Save());
 	CHECK(loadedLog.contacts == originalLog.contacts);
+
+	// A load makes the bodies again from their records, without the contacts Jolt warm-starts from,
+	// so it keeps to the unsaved run within Jettison's tenth of a millimetre, not to the bit; a
+	// second load of the save steps on to the same bytes as the first.
+	const auto at = [&](Jettison::Sim::SimWorld &world)
+	{ return world.Registry().get<Jettison::Sim::Transform>(approach.ship).position; };
+	MESSAGE("loaded run off the unsaved one by " << glm::distance(at(loaded), at(original)) << " m");
+	CHECK(glm::distance(at(loaded), at(original)) < kLoadDrift);
+	Jettison::Sim::SimWorld again{kStep, 1};
+	Populate(again);
+	again.Load(save);
+	Run(again, approach, kApproachSteps);
+	CHECK(again.Save() == loaded.Save());
 }

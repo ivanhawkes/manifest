@@ -143,7 +143,7 @@ class Forged final : public Jettison::Sim::WorldService
 
 	std::function<void()> Load(
 	    Jettison::Serialise::BinaryReader & /*reader*/, const entt::registry & /*loaded*/,
-	    std::span<const entt::meta_any> /*queued*/) override
+	    std::span<const entt::meta_any> /*queued*/, double /*simSeconds*/) override
 	{
 		return [] {};
 	}

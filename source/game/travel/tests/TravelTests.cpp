@@ -940,7 +940,8 @@ TEST_CASE("A pulse ship's cruise settles the fuel admission paid against its cou
 }
 
 
-TEST_CASE("A pulse ship saved undocking or clearing goes on as the unsaved run does")
+TEST_CASE(
+    "A pulse ship saved undocking or clearing goes on as the unsaved run does, and as another load")
 {
 	for (const Leg saved : {Leg::Departing, Leg::Clearing})
 	{
@@ -949,11 +950,25 @@ TEST_CASE("A pulse ship saved undocking or clearing goes on as the unsaved run d
 		REQUIRE(hosted.Send() == Result::Succeeded);
 		if (saved != Leg::Departing)
 			hosted.StepTo(saved);
+		const std::vector<std::byte> save = hosted.world.Save();
 		Pulse loaded;
-		loaded.world.Load(hosted.world.Save());
+		loaded.world.Load(save);
 		hosted.StepTo(Leg::Cruising);
 		loaded.StepTo(Leg::Cruising);
-		CHECK(loaded.world.Save() == hosted.world.Save());
+
+		// A load makes the bodies again without the contacts Jolt warm-starts from, so the cruise
+		// begins on the unsaved run's step with its fuel, not to the bit; a second load of the save
+		// steps on to the same bytes as the first.
+		const auto cruise = [](Pulse &pulse)
+		{ return pulse.world.Registry().get<Space::Cruising>(pulse.Ship()); };
+		CHECK(cruise(loaded).departureStep == cruise(hosted).departureStep);
+		CHECK(cruise(loaded).arrivalStep == cruise(hosted).arrivalStep);
+		CHECK(loaded.Journey().paid.pellets == doctest::Approx(hosted.Journey().paid.pellets));
+		CHECK(loaded.Fuel().pellets == doctest::Approx(hosted.Fuel().pellets));
+		Pulse again;
+		again.world.Load(save);
+		again.StepTo(Leg::Cruising);
+		CHECK(again.world.Save() == loaded.world.Save());
 	}
 }
 

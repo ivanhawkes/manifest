@@ -166,7 +166,7 @@ class Identities final : public Jettison::Sim::WorldService
 	// more than a tote of its item.
 	std::function<void()> Load(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
-	    std::span<const entt::meta_any> queued) override;
+	    std::span<const entt::meta_any> queued, double simSeconds) override;
 
   private:
 	void CheckProject(

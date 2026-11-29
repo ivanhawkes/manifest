@@ -300,7 +300,7 @@ void Requests::Save(Jettison::Serialise::BinaryWriter &writer) const
 
 std::function<void()> Requests::Load(
     Jettison::Serialise::BinaryReader &reader, const entt::registry & /*loaded*/,
-    std::span<const entt::meta_any> queued)
+    std::span<const entt::meta_any> queued, double /*simSeconds*/)
 {
 	RequestLedger saved;
 	reader.Read(saved);
