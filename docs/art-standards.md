@@ -36,7 +36,7 @@ changes what an artist should do, against habits from older engines:
 | --- | --- |
 | Work tree | The artists' working files (`.blend`, Substance projects, sculpts, references). Never cooked or shipped. |
 | Source tree | Exports only: glTF, PNG, material files and cook settings. The cook's input. |
-| Content root | Where cooked files land: `mods/manifest/` in Manifest's repository, packed for release ([files, packs and mods](../../jettison/docs/files-and-mods.md)). |
+| Content root | Where cooked files land: the build tree's `cooked/`, whose models and materials the staged `mods/manifest/` takes, packed for release ([files, packs and mods](../../jettison/docs/files-and-mods.md)). |
 | Asset | One named thing with a folder of its own: a ship, a station module, a prop, a character. |
 | Asset class | A kind of asset with shared rules and budgets: `ships`, `stations`, `kits`, `props`, `characters`, `planets`, `effects`. A folder under `models/` and `textures/`. |
 | Material library | The material files under `materials/`. A model names its materials; the library says how each looks. |
@@ -77,6 +77,11 @@ manifest-art/                            the art repository, outside Manifest's
   (`models/ships/hauler-a/hauler-a.glb`, `.meshlets`; `textures/.../*.ktx2`). Run once, or
   `jettison_cook --watch` while working, and a running game reloads what changes.
 - **Cooked files are not edited by hand.** The source tree is the authority; a re-cook overwrites.
+- **Until the art repository exists**, its source tree is `art/source/` in Manifest's repository,
+  and its one model, `hauler-a`, is made by `scripts/make-demo-models.py` in Blender rather than
+  exported by hand ([L58](history/tasks.md#l58)). The build cooks it (`manifest_cook`, running
+  `jettison_cook`) into `cooked/` in the build tree, keeping the cook's record there, so only what
+  changed is cooked again.
 - **The art repository is Git with Git LFS** ([D-119](decision-ledger.md#d-119)): binary files
   (`.blend`, `.spp`, `.png`, `.bin`) are LFS objects, and text (`.gltf`, `.yaml`) stays plain
   Git, so a change to a setting or a material diffs.

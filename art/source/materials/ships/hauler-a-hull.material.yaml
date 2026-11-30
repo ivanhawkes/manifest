@@ -1,0 +1,9 @@
+# The hauler's hull (models/ships/hauler-a's material hauler-a-hull), bound by name in the cook:
+# light grey paint, Render::MaterialDefinition on the engine's default program.
+version: 1
+program: mesh
+parameters:
+  - name: baseColor
+    value: [0.62, 0.6, 0.56, 1]
+  - name: metallicRoughness
+    value: [0, 0.5, 0, 0]

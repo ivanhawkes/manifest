@@ -124,6 +124,15 @@ set(MANIFEST_SERVERS "${CMAKE_CURRENT_BINARY_DIR}/share/manifest/servers.yaml")
 configure_file(source/apps/manifest/servers.yaml "${MANIFEST_SERVERS}" COPYONLY)
 add_subdirectory(source)
 
+# Manifest's own models (docs/art-standards.md): the art source tree cooked by the engine's cook into
+# the build tree, its record kept there between builds, so only what changed is cooked again.
+set(MANIFEST_COOKED_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cooked")
+add_custom_target(manifest_cook
+    COMMAND jettison_cook "${CMAKE_CURRENT_SOURCE_DIR}/art/source" "${MANIFEST_COOKED_DIRECTORY}"
+    COMMENT "Cooking Manifest's art source tree"
+    VERBATIM)
+add_dependencies(manifest_cook jettison_cook)
+
 # A mod is content, not a native shared library. Keep its virtual paths stable in
 # both directory and pack form; the C++ systems remain a host-side library for now.
 add_custom_target(manifest_mod
@@ -143,7 +152,13 @@ add_custom_target(manifest_mod
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/ui" "${MANIFEST_MOD_DIRECTORY}/ui"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/strings" "${MANIFEST_MOD_DIRECTORY}/strings"
+    # The cooked models and their library, not the cook's record.
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${MANIFEST_COOKED_DIRECTORY}/models" "${MANIFEST_MOD_DIRECTORY}/models"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${MANIFEST_COOKED_DIRECTORY}/materials" "${MANIFEST_MOD_DIRECTORY}/materials"
     VERBATIM)
+add_dependencies(manifest_mod manifest_cook)
 # The client's fallback face for Japanese, fetched by source/external, loaded from fonts/ by the shell.
 if(MANIFEST_BUILD_CLIENT)
     add_custom_command(TARGET manifest_mod POST_BUILD

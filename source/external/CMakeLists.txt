@@ -1,7 +1,7 @@
 # Jettison feature-base, pinned rather than following main or a moving branch.
 # Updating this commit and the development shell is one SDK change. Fetch the engine
 # first: EnTT, yaml-cpp and doctest must be its targets, never second copies here.
-set(MANIFEST_JETTISON_REVISION 5c6a0ec444d4b47b1742ea6d75498311d7ef6f1b)
+set(MANIFEST_JETTISON_REVISION 32e1945f0e6f5ec11cb08cc6f2533a50762ab4cc)
 set(JETTISON_SOURCE_DIR "" CACHE PATH "Use a local Jettison checkout instead of the pinned revision")
 if(NOT TARGET Jettison::Math)
     if(JETTISON_SOURCE_DIR)
@@ -45,7 +45,7 @@ set(manifest_sdk_required Jettison::Ai Jettison::Core Jettison::Dock Jettison::H
     Jettison::Math Jettison::Net Jettison::Physics Jettison::Platform Jettison::Profile Jettison::Reflect
     Jettison::Serialise Jettison::Sim
     Jettison::Spatial Jettison::Time Jettison::Transit Jettison::Vfs jettison_warnings
-    jettison_pack EnTT::EnTT yaml-cpp::yaml-cpp)
+    jettison_pack jettison_cook EnTT::EnTT yaml-cpp::yaml-cpp)
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
     list(APPEND manifest_sdk_required doctest::doctest doctest::doctest_with_main)
 endif()

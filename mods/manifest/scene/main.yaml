@@ -1,7 +1,7 @@
 version: 3
-# The graphical client's scene behind its screens (docs/client.md): a camera and a lamp, until the
-# stations and ships are drawn (the roadmap's graphical client). The engine's render test checks the
-# lamp's clusters.
+# The graphical client's scene behind its screens (docs/client.md): a camera, a lamp and the cooked
+# hauler, drawn by meshlets where the device has mesh shaders, until the stations and ships are drawn
+# (the roadmap's graphical client). The engine's render test checks the lamp's clusters.
 entities:
   - id: camera
     camera:
@@ -19,3 +19,10 @@ entities:
       intensity: 4000
       range: 200
       active: true
+  # Broadside on to the camera, a little turned towards it, below the middle of the view.
+  - id: hauler
+    transform:
+      translation: [3, -2, -12]
+      rotation: [0, 1.2, 0]
+    mesh:
+      model: models/ships/hauler-a/hauler-a.glb

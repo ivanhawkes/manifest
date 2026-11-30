@@ -1,0 +1,9 @@
+# The hauler's cargo pods (models/ships/hauler-a's material hauler-a-cargo): orange paint, a little
+# rougher than the hull's.
+version: 1
+program: mesh
+parameters:
+  - name: baseColor
+    value: [0.8, 0.42, 0.08, 1]
+  - name: metallicRoughness
+    value: [0, 0.6, 0, 0]
