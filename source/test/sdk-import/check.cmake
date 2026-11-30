@@ -5,7 +5,7 @@ set(expected "The Jettison SDK is incomplete; missing: Jettison::Ai, \
 Jettison::Core, Jettison::Dock, Jettison::Host, Jettison::Net, Jettison::Physics, Jettison::Platform, \
 Jettison::Profile, \
 Jettison::Reflect, Jettison::Serialise, Jettison::Sim, Jettison::Spatial, Jettison::Time, Jettison::Transit, Jettison::Vfs, \
-jettison_warnings, jettison_pack, EnTT::EnTT, yaml-cpp::yaml-cpp, doctest::doctest, \
+jettison_warnings, jettison_pack, jettison_cook, EnTT::EnTT, yaml-cpp::yaml-cpp, doctest::doctest, \
 doctest::doctest_with_main, jettison_add_pack().")
 foreach(case IN ITEMS complete partial)
     set(partial OFF)
