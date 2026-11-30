@@ -965,6 +965,18 @@ TEST_CASE(
 		CHECK(cruise(loaded).arrivalStep == cruise(hosted).arrivalStep);
 		CHECK(loaded.Journey().paid.pellets == doctest::Approx(hosted.Journey().paid.pellets));
 		CHECK(loaded.Fuel().pellets == doctest::Approx(hosted.Fuel().pellets));
+
+		// The fare as the unsaved run has it: every account's balance, the company's and the
+		// destination's included, by entity, which a load keeps.
+		const auto balances = [](Pulse &pulse)
+		{
+			std::vector<std::pair<entt::entity, std::int64_t>> all;
+			for (const auto [entity, account] : pulse.world.Registry().view<World::Account>().each())
+				all.emplace_back(entity, account.balance);
+			std::ranges::sort(all);
+			return all;
+		};
+		CHECK(balances(loaded) == balances(hosted));
 		Pulse again;
 		again.world.Load(save);
 		again.StepTo(Leg::Cruising);

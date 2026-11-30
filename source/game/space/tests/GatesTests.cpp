@@ -529,7 +529,9 @@ TEST_CASE("Gates: a world saved with a ship cleared and one waiting goes on as t
 	loaded.Run(1200);
 	CHECK(loaded.world.Registry().all_of<Manifest::Space::OnLane>(ship));
 	CHECK(loaded.GateOf(gate).holder == next);
+	CHECK(loaded.GateOf(gate).queue == fixture.GateOf(gate).queue);
 	CHECK(loaded.CreditsOf(ship) == 10000 - kToll);
+	CHECK(loaded.CreditsOf(next) == fixture.CreditsOf(next));
 
 	// Not to the bit, since a load makes the bodies again without what Jolt warm-starts from, but a
 	// second load of the save goes on as the first does.

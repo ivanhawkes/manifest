@@ -784,19 +784,25 @@ TEST_CASE(
 	CHECK(loaded.Save() == save);
 	CHECK(reloaded.Touching(approach.ship) == physics.Touching(approach.ship));
 	CHECK(reloaded.Contacts() == physics.Contacts());
-	ContactLog originalLog{physics, {}, {}};
-	ContactLog loadedLog{reloaded, {}, {}};
-	Run(original, approach, kApproachSteps, nullptr, &originalLog);
-	Run(loaded, approach, kApproachSteps, nullptr, &loadedLog);
-	CHECK(loadedLog.contacts == originalLog.contacts);
-
 	// A load makes the bodies again from their records, without the contacts Jolt warm-starts from,
-	// so it keeps to the unsaved run within Jettison's tenth of a millimetre, not to the bit; a
-	// second load of the save steps on to the same bytes as the first.
+	// so it keeps to the unsaved run within Jettison's tenth of a millimetre at every step, not to
+	// the bit, and its contacts begin and end on the same steps; a second load of the save steps on
+	// to the same bytes as the first.
 	const auto at = [&](Jettison::Sim::SimWorld &world)
 	{ return world.Registry().get<Jettison::Sim::Transform>(approach.ship).position; };
-	MESSAGE("loaded run off the unsaved one by " << glm::distance(at(loaded), at(original)) << " m");
-	CHECK(glm::distance(at(loaded), at(original)) < kLoadDrift);
+	ContactLog originalLog{physics, {}, {}};
+	ContactLog loadedLog{reloaded, {}, {}};
+	double drift = 0.0;
+	while (original.Clock().Step() < kApproachSteps)
+	{
+		Run(original, approach, original.Clock().Step() + 1, nullptr, &originalLog);
+		Run(loaded, approach, loaded.Clock().Step() + 1, nullptr, &loadedLog);
+		drift = std::max(drift, glm::distance(at(loaded), at(original)));
+	}
+	CHECK(loadedLog.contacts == originalLog.contacts);
+	CHECK(loadedLog.times == originalLog.times);
+	MESSAGE("loaded run off the unsaved one by at most " << drift << " m");
+	CHECK(drift < kLoadDrift);
 	Jettison::Sim::SimWorld again{kStep, 1};
 	Populate(again);
 	again.Load(save);

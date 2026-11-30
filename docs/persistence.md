@@ -71,9 +71,14 @@ Every flush interval the server writes what has happened since the last flush as
 
 A batch's identity is its file's checksum, so the chain and the integrity check are one number. A
 batch is never changed once written. Replaying a batch means taking its steps again with each
-request queued at the step it first ran at: the simulation is deterministic, so this reaches the
-same state, and `Command::Requests` rebuilds its [request ledger](glossary.md#request-ledger) as
-the requests run.
+request queued at the step it first ran at, and `Command::Requests` rebuilds its [request
+ledger](glossary.md#request-ledger) as the requests run. The simulation is deterministic, so a replay
+from the world's start reaches the same state to the bit. A replay from a snapshot does not quite:
+Jettison makes the bodies again from their records as it loads, without the contacts Jolt
+warm-starts from, so the world keeps to the run that wrote the batches within a load's drift (a body
+to a tenth of a millimetre, crates pressed into a block to millimetres: [physics' saves in
+Jettison](../../jettison/docs/physics.md)), with the same requests running at the same steps, and
+two recoveries from one snapshot reach the same bytes.
 
 ### Snapshots and the catalogue
 

@@ -150,7 +150,10 @@ letters and digits joined by single hyphens. The cook refuses a file that breaks
 - **Blend shapes** are exported with their normals.
 - **Vertex colours** are linear data with a meaning the material gives (a mask), not lighting. A
   mesh's only colour set plays `base` and multiplies the base colour **(engine)**, so a mask is
-  declared in `colorSets` under a role of its own.
+  declared in `colorSets` under a role of its own, and a material reads it by naming that role in
+  its `vertexColor`; the mesh program then multiplies the base colour by that set's RGB instead.
+  A material naming no role reads `base`, which a mesh whose only set has another role lacks, so it
+  draws white there.
 - **No alpha-tested aggregates** (foliage, chain-link fences): hair cards are the only alpha-tested
   geometry ([J59](../../jettison/docs/characters.md#j59-hair-cards-and-alpha-tested-materials)).
 
