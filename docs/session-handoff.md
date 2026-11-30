@@ -3,7 +3,10 @@
 Where Manifest stands and what comes next. How each task went is in [history](history.md); the
 open work, in order, is the [task queue](delivery-order.md).
 
-## Where things stand — 2026-11-25
+## Where things stand — 2026-11-30
+
+- L58 is done and pushed: the client draws Manifest's own cooked model, `hauler-a`, by meshlets.
+  The queue starts at [L01](delivery-order.md#l01); nothing is placed ahead of it.
 
 - All five [stages](glossary.md#stage) are closed. The last, persistence, recovery and the
   distribution, closed on 2026-11-25, and its cross-review ended after round 6
