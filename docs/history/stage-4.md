@@ -32,7 +32,7 @@ and delta snapshots in Manifest only if that is not enough.
 ## W14: Stage 4 closed — 2026-11-23
 
 **Stage 4 is closed** ([delivered](stage-4-trading-plan.md#delivered-w14-2026-11-23)), each of its
-checks held by a gated test, with no engine edit on pin `14fc23a`. The four strands are proved
+checks held by a gated test, with no engine edit on pin `3cdf679`. The four strands are proved
 together in `fixture_development`: the late joiner trades by hand in her own view of the markets
 beside Ada's automated homeworld, and the world is saved with Ada's journey and the joiner's bid open
 and continued from the pack to the same hash and views. The first save point fell with Ada's ship
@@ -80,8 +80,8 @@ bond is no one else's money and the ledgers sum as before.
 
 ## W21: fuel burn — 2026-11-22
 
-On two Jettison provisions, a cruise's coast phase (pin `a9b8305`) and a station's reach measured
-where physics placed the ship (`2b3cfce`). Ships fly a clean fusion torch burning reaction mass and
+On two Jettison provisions, a cruise's coast phase (pin `aedd280`) and a station's reach measured
+where physics placed the ship (`2f2302a`). Ships fly a clean fusion torch burning reaction mass and
 fusion pellets from tanks apart from the hold, refuel as they leave a venue while their owner allows
 it, charge the fuel to the lot, and a standing policy picks the thrust share that makes the most an
 hour ([what it chose and its evidence](stage-4-trading-plan.md#delivered-w21-2026-11-22)). Choosing per hour sent the
@@ -95,7 +95,7 @@ refuel turns totes into kilograms, so it keeps the credit ledger alone.
 
 ## W19: supply and demand pricing — 2026-11-22
 
-With no engine edit; the pin moved to `f14c288` for the shell's profilers alone. Each broker posts
+With no engine edit; the pin moved to `848c212` for the shell's profilers alone. Each broker posts
 four rungs a side on a curve of its stock against its target, households bid up to the ask at the
 target times one and three times a need's pressure, makers sell down to their wages, and tenders are
 priced by need ([what it chose and its evidence](stage-4-trading-plan.md#delivered-w19-2026-11-22)).
@@ -107,7 +107,7 @@ their own, so `fixture_prices` makes them, a hoarder and a windfall, and shows e
 
 ## W18: the transport and holding charges at their real values — 2026-11-21
 
-On pin `0f973b2`, with no engine edit, as the plan expected. A ship pays by its hull's pad class and
+On pin `264a933`, with no engine edit, as the plan expected. A ship pays by its hull's pad class and
 its occupants, a venue's fees are set by the principal directing its operator or by an AI operator's
 daily occupancy rule, the life support a lot's ship draws in transit is charged to it at the company's
 last prices, and a ship held 7 days for its arrears has its cargo sold at the live bids
@@ -118,7 +118,7 @@ station's balance cannot show the payment in a test, since it also takes the NPC
 
 ## W10: standing trade policies, autopilot and NPC jobs — 2026-11-21
 
-On pin `0f973b2`, with one engine provision. Each ship's saved job chooses, flies, buys and sells
+On pin `264a933`, with one engine provision. Each ship's saved job chooses, flies, buys and sells
 through the players' own commands, a scenario's NPC traders run the same executor on their own
 reports, and docking and berth fees are charged at nominal values, each venue's own
 ([what it chose and its evidence](stage-4-trading-plan.md#delivered-w10-2026-11-21)). The plan
@@ -130,7 +130,7 @@ No suite had fast-forwarded a blocked job; the `policy` suite does since L28.
 
 ## L28: docked fleets and the fast-forward — 2026-11-21
 
-On pin `0f973b2`, with no engine edit. Observation's skip captures each docked fleet's venue at the
+On pin `264a933`, with no engine edit. Observation's skip captures each docked fleet's venue at the
 last step passed over, and its quiet asks for no step, so a docked wait is passed over
 ([what it chose and its evidence](stage-4-trading-plan.md#delivered-l28-2026-11-21)): an hour docked
 at Brine is 6 calls, from 3,600. The evidence the row named, W10's zero-client run, cannot show it:
@@ -139,7 +139,7 @@ step, so the fixture's cruise test holds the evidence instead.
 
 ## L27: a fast-forward over quiet steps — 2026-11-20
 
-On pin `892b7b3`, with its engine provision. Each of Manifest's systems says when it next has to
+On pin `cf26698`, with its engine provision. Each of Manifest's systems says when it next has to
 run, and the console's `step` and the server pass over the steps between, to the same bits as
 stepping them ([what it chose and its evidence](stage-4-trading-plan.md#delivered-l27-2026-11-20)):
 Ore to Brine on the manned profile is 2.37 s, from 4 min 50 s. The plan had named life support and
@@ -150,7 +150,7 @@ docked.
 
 ## W09: the complete trading fixture — 2026-11-20
 
-On pin `9e0274f`, with no engine edit. The `fixture` suite plays one command stream on the trading
+On pin `13bd9db`, with no engine edit. The `fixture` suite plays one command stream on the trading
 scenario from purchase to upgrade, checking every step that credits and goods move only by the
 upgrade, provisioning, delivered batches and the households' use, and runs it saved in flight,
 replayed and from the pack ([what it chose and its evidence](stage-4-trading-plan.md#delivered-w09-2026-11-20)).
@@ -160,7 +160,7 @@ so Ore now makes them and Brine wants them. No suite had a refused cruise, which
 
 ## L26: the console's long step — 2026-11-20
 
-On pin `9e0274f`, with one engine provision. `step` runs a slice at a time beside the frontend,
+On pin `13bd9db`, with one engine provision. `step` runs a slice at a time beside the frontend,
 with its progress in the TUI and `stop` to end it
 ([what it chose and its evidence](stage-4-trading-plan.md#delivered-l26-2026-11-20)). Profiled, a
 cruising step was 26 µs, nearly half of it Jettison evaluating a station's orbit once for each

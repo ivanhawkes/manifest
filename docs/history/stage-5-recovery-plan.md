@@ -75,7 +75,7 @@ versions exist; test-format migration coverage does not establish production sup
 
 What a Manifest save holds and what a build checks before it loads one, for R02 to R09 to build;
 where the proposal above differs, this holds. Read from Manifest `feature-base` at `3f97171` on pin
-`14fc23a`, the inventory taken from a hosted trading world's own save: 50 component storages and 3
+`3cdf679`, the inventory taken from a hosted trading world's own save: 50 component storages and 3
 services, 461,719 bytes at step 0. A planning task: no code, and nothing below is enforced yet.
 
 ### The file
@@ -211,7 +211,7 @@ A mechanic that adds authoritative state adds its row here in its own delivery.
 
 ## Durable I/O, directories and the world lock (R02), 2026-11-24
 
-What R03 to R05 write on, proved before they write. On Jettison `ea66afe`, which provisioned the two
+What R03 to R05 write on, proved before they write. On Jettison `02c61a0`, which provisioned the two
 primitives that were missing.
 
 - **A file.** Everything under a world's directory is written with `Jettison::Core::WriteFileDurably`:
@@ -224,7 +224,7 @@ primitives that were missing.
   every failure as an uncertain commit.
 - **A directory.** One made on the way to a file, or by `Core::CreateDirectoriesDurably`, is flushed
   into its parent as it is made, outermost first, so a new world's hierarchy survives with its first
-  file. Before `ea66afe` only the file's own directory was flushed.
+  file. Before `02c61a0` only the file's own directory was flushed.
 - **The world's directory and its lock.** `Manifest::Host::OpenWorldDirectory(root)` makes the root
   durably, private to its owner (0700) when it makes it and as it was when it was there, and holds
   `<root>/lock` with `Jettison::Core::FileLock` (the kernel's `flock`) until the `WorldDirectory` is
@@ -248,7 +248,7 @@ on the world, which waits for something to write (R03).
 
 ## The journal and its snapshots (R03, R04), 2026-11-24
 
-What a server writes as it runs and reads when it starts, on Jettison `ea66afe` with no engine edit.
+What a server writes as it runs and reads when it starts, on Jettison `02c61a0` with no engine edit.
 The user's decision ([D-113](../decision-ledger.md#d-113)): a crash may lose up to 30 s of play, so
 nothing is written before a step is taken and a receipt is not a durable acknowledgement. Where the
 proposal below differs ([commit model](#commit-model-durable-step-batches) to
@@ -422,7 +422,7 @@ build, and how the 76 KB a player splits between their reports and the rest.
 
 ## Shutdown, backups and limits (R05), 2026-11-24
 
-How a server stops, what it backs up and what a world may store, on Jettison `ea66afe` with no
+How a server stops, what it backs up and what a world may store, on Jettison `02c61a0` with no
 engine edit. Where the [shutdown and backups](#shutdown-and-backups) proposal differs, this holds.
 
 ### A clean stop
@@ -497,7 +497,7 @@ step it stopped at, and is refused restoring it over the world. Measured in Debu
 What R07 stages and tests, and what a host must give it to run. The user chose a standalone bundle and
 the TUI in it (2026-11-24, [D-114](../decision-ledger.md#d-114)). Where the [relocatable
 release](#relocatable-release) proposal differs, this holds. Read from Manifest `feature-base` at
-`9dd0d81` on pin `ea66afe`. This is a planning task: no code changed, and nothing below is
+`9dd0d81` on pin `02c61a0`. This is a planning task: no code changed, and nothing below is
 enforced yet.
 
 ### What it is
@@ -548,7 +548,7 @@ Linux with a new enough glibc will do. Only the hosts R07 runs the bundle on are
   names `/nix/store` or any absolute path but the loader's.
 - No `libvulkan.so.1`. The TUI asks for it today, through the console's `Jettison::Devtools`, whose
   `imgui` target compiles ImGui's GLFW and Vulkan backends and links both publicly. The TUI never
-  draws. This is the one engine gap, provisioned in Jettison `d9f565c` before R07 (below).
+  draws. This is the one engine gap, provisioned in Jettison `e9498c1` before R07 (below).
 
 ### Where it reads and writes
 
@@ -575,7 +575,7 @@ default because a server run with none has only its world's directory to lose.
   that only `render` links, so a consumer of `Devtools` links no window system or Vulkan. The engine's
   acceptance: an executable linking `Devtools` alone has no `libvulkan` or `libglfw` among its
   `NEEDED` and starts with no Vulkan loader present. Manifest's: the staged `manifest_tui` passes
-  the same check. **Done** 2026-11-24 on pin `d9f565c`: `imgui_backends` holds the two backends and
+  the same check. **Done** 2026-11-24 on pin `e9498c1`: `imgui_backends` holds the two backends and
   `render` alone links it; Jettison's `devtools_alone` test holds the engine's check, and
   `manifest_tui` needs neither library and runs with neither mapped. R07's checks gate it.
 - **R07.** **Done** 2026-11-24, [delivered](#the-distribution-r07-2026-11-24). The defaults above: `--content` optional in `Host::ParseOptions`, the TUI taking the
@@ -593,7 +593,7 @@ default because a server run with none has only its world's directory to lose.
 ## The distribution (R07), 2026-11-24
 
 What R07 built of [the runtime distribution contract](#the-runtime-distribution-contract-r06-2026-11-24),
-on Jettison `d9f565c` with no engine edit, staged from Manifest `0ac13fe`.
+on Jettison `e9498c1` with no engine edit, staged from Manifest `0ac13fe`.
 
 ### The build
 
@@ -669,7 +669,7 @@ The CPU-only configure (`clang-notui`) is as it was; its `bundle_smoke` runs wit
 ## Reconnect and recovery (R08), 2026-11-24
 
 What the journal ([R03, R04](#the-journal-and-its-snapshots-r03-r04-2026-11-24)) and the server
-(N03) do together, on Jettison `d9f565c` with no engine edit and no change to either: two tests.
+(N03) do together, on Jettison `e9498c1` with no engine edit and no change to either: two tests.
 
 ### Several clients across a crash
 
@@ -713,7 +713,7 @@ and the test takes the 52 s in Debug it took before.
 
 ## Stage 5 closed (R09), 2026-11-25
 
-**Stage 5 is closed**, on Jettison `13c1bec` at Manifest `5c4bf68`, with one engine provision:
+**Stage 5 is closed**, on Jettison `dfb44d0` at Manifest `5c4bf68`, with one engine provision:
 a world lists the names its save holds (`SimWorld::ComponentNames`, `ServiceNames`), the gap
 [R01](#what-it-leaves-each-task) named. Where the [delivery and evidence](#delivery-and-required-evidence)
 table below differs, [D-113](../decision-ledger.md#d-113) and this hold: nothing is written before a step

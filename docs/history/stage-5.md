@@ -28,7 +28,7 @@ found them resolved and three more: a world within its backups could be removed 
 as its directory is, and backups led into the world by a symlink after a directory made on the way
 passed the check; both are refused, the check made again once the backups' directory is. And a
 directory made and then made private stayed open to everyone when its parent's flush between the two
-failed, so Jettison's `CreateDirectoriesDurably` makes it 0700 from the start (pin `459af99`).
+failed, so Jettison's `CreateDirectoriesDurably` makes it 0700 from the start (pin `cefda11`).
 Round 6 was stopped twice by OpenAI's filter before it wrote a review; its probes, kept in
 `build/reviews/stage-5/round-6a-scratch`, found F12 to F14 refused as intended. A symlink planted in a
 world's directory leads its writes outside, but planting one needs the owner's access to that private
@@ -36,7 +36,7 @@ directory already, so the user settled it as no threat and the review closed the
 
 ## R09: Stage 5 closed — 2026-11-25
 
-[The close](stage-5-recovery-plan.md#stage-5-closed-r09-2026-11-25), on pin `13c1bec`, whose one
+[The close](stage-5-recovery-plan.md#stage-5-closed-r09-2026-11-25), on pin `dfb44d0`, whose one
 provision is `SimWorld::ComponentNames` and `ServiceNames`: a world named its components only in
 its save's first bytes, and its services nowhere but inside the save, so the inventory could not be
 pinned to them from outside.
@@ -54,7 +54,7 @@ decided saves leave that thread in future (D-115).
 ## R08: reconnect and recovery — 2026-11-24
 
 [Reconnect and recovery](stage-5-recovery-plan.md#reconnect-and-recovery-r08-2026-11-24), on pin
-`d9f565c` with no engine edit and no change outside the tests. The `remote` suite's `Served` now
+`e9498c1` with no engine edit and no change outside the tests. The `remote` suite's `Served` now
 serves a world through its journal when asked, crashing as it serves again, and the development
 fixture steps through one.
 
@@ -69,7 +69,7 @@ the fixture's funds reach a recovery.
 
 ## R07: the distribution — 2026-11-24
 
-[The distribution](stage-5-recovery-plan.md#the-distribution-r07-2026-11-24), on pin `d9f565c` with no
+[The distribution](stage-5-recovery-plan.md#the-distribution-r07-2026-11-24), on pin `e9498c1` with no
 engine edit, staged from `0ac13fe`. The release preset now links the four binaries to run outside the
 toolchain, every build tree is laid out as the bundle with the contract's defaults, and the tarball,
 staged from a clean checkout, ran from a read-only directory under `env -i` on Lythir and in Ubuntu
@@ -87,20 +87,20 @@ where a `.symver` in each source would not reach them. The TUI connects in a pse
 no licence file, only its header's comment. `--serve` without `--world` or `--tokens` no longer fails
 its parse, so `cli_serve_no_tokens` and `cli_serve_no_world` gave way to the default-place tests.
 
-## The engine's ImGui split, pin d9f565c — 2026-11-24
+## The engine's ImGui split, pin e9498c1 — 2026-11-24
 
 The engine gap R06 named, provisioned in Jettison before R07: its `imgui` target is ImGui's core
 and its FreeType rasteriser, and `imgui_backends` the GLFW and Vulkan backends, which `render`
 alone links ([Jettison's history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)).
 Its `devtools_alone` test links `Devtools` alone and fails on a `libvulkan` or `libglfw` among its
-`NEEDED` or mapped while it runs. Here, `manifest_tui` on pin `ea66afe` needed `libvulkan.so.1`;
-on `d9f565c` it needs `libdl`, `libstdc++`, `libm`, `libgcc_s`, `libpthread` and `libc`, and ran
+`NEEDED` or mapped while it runs. Here, `manifest_tui` on pin `02c61a0` needed `libvulkan.so.1`;
+on `e9498c1` it needs `libdl`, `libstdc++`, `libm`, `libgcc_s`, `libpthread` and `libc`, and ran
 on a terminal with neither mapped. No Manifest code changed.
 
 ## R06: the runtime distribution contract — 2026-11-24
 
 [The runtime distribution contract](stage-5-recovery-plan.md#the-runtime-distribution-contract-r06-2026-11-24),
-a planning task on pin `ea66afe` ([D-114](../decision-ledger.md#d-114)). It selects a standalone
+a planning task on pin `02c61a0` ([D-114](../decision-ledger.md#d-114)). It selects a standalone
 tarball: the four binaries, the packed content and the licences, for x86-64 Linux with glibc 2.39 or
 newer (Ubuntu 24.04, Debian 13) and nix-ld on NixOS. Content is found from the executable, and the world, backups, tokens and
 the TUI's transcript go under the XDG directories for `manifest`.
@@ -116,7 +116,7 @@ and it reads its content from a source path compiled into it and writes its tran
 ## R05: shutdown, backups and restore — 2026-11-24
 
 [Shutdown, backups and limits](stage-5-recovery-plan.md#shutdown-backups-and-limits-r05-2026-11-24),
-on pin `ea66afe` with no engine edit. A stop now runs what it admitted in one last step, answers it
+on pin `02c61a0` with no engine edit. A stop now runs what it admitted in one last step, answers it
 and writes a snapshot, so a request is never left with a receipt and no answer and a start replays
 nothing; `--backups` writes the world's identity, snapshot and a one-snapshot catalogue beside it
 with every snapshot, the newest 24 kept; `--restore` copies a backup into an empty directory and
@@ -134,7 +134,7 @@ time go to R09.
 ## R04: the journal flushed every 30 s, and its snapshots — 2026-11-24
 
 [The journal and its snapshots](stage-5-recovery-plan.md#the-journal-and-its-snapshots-r03-r04-2026-11-24),
-on pin `ea66afe` with no engine edit, and the user's decision ([D-113](../decision-ledger.md#d-113)).
+on pin `02c61a0` with no engine edit, and the user's decision ([D-113](../decision-ledger.md#d-113)).
 R03's journal, below, committed a batch before every run of steps so that no answered request could
 be lost. Shown its cost, 16 GB of blocks and four million files a day with nobody playing, the user
 asked whether a game needs that, and settled on losing up to 30 s in a crash. So the world steps and
@@ -154,7 +154,7 @@ definition were not done, and go to R09.
 ## R03: the step journals and the catalogue — 2026-11-24
 
 [The journal as first built](stage-5-recovery-plan.md#write-volume-and-wear), since replaced (below), on pin
-`ea66afe` with no engine edit: the engine's durable write, FNV-1a and binary archive were enough.
+`02c61a0` with no engine edit: the engine's durable write, FNV-1a and binary archive were enough.
 `Host::Journal` commits a run of steps, a batch file then the catalogue that names it, before the
 server takes them; `Remote::Server` holds a queued receipt until the host acknowledges, so the
 receipt is the durable one; `manifest --serve` takes `--world`, makes the world there or replays its
@@ -172,7 +172,7 @@ because a journal nothing has read is not evidence: R04 starts it from a snapsho
 
 ## R02: durable I/O, directories and the world lock — 2026-11-24
 
-[The contract](stage-5-recovery-plan.md#durable-io-directories-and-the-world-lock-r02-2026-11-24), on pin `ea66afe`. Jettison's `WriteFileDurably` flushed a file and its own
+[The contract](stage-5-recovery-plan.md#durable-io-directories-and-the-world-lock-r02-2026-11-24), on pin `02c61a0`. Jettison's `WriteFileDurably` flushed a file and its own
 directory but not the directories it made on the way, and nothing held a directory to one process, so
 Jettison provisioned `Core::CreateDirectoriesDurably` and `Core::FileLock`
 ([its history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)). Manifest's part is

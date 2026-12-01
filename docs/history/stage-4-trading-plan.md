@@ -839,7 +839,7 @@ mass.
 
 ## Delivered: L26, 2026-11-20
 
-The console's long step, on pin `9e0274f` with one engine provision:
+The console's long step, on pin `13bd9db` with one engine provision:
 
 - **Beside the frontend.** `step` takes its run a slice at a time, at most 50 ms, so a short step
   reports at once as before and a long one answers with where it goes and carries on from the
@@ -874,7 +874,7 @@ rather than any rate of Manifest's own.
 
 ## Delivered: W09, 2026-11-20
 
-The slice's whole fixture, the `fixture` suite (`source/test/FixtureTests.cpp`), on pin `9e0274f`
+The slice's whole fixture, the `fixture` suite (`source/test/FixtureTests.cpp`), on pin `13bd9db`
 with no engine edit. One command stream on the trading scenario, through admission and the player's
 query alone after the bootstrap (Ada provisioned by the host, her ship's cruise on the drive's power
 law as the `travel` suite's is, so the journey is minutes):
@@ -919,7 +919,7 @@ which a release build steps in minutes (W15) and the suite does not.
 
 ## Delivered: L27, 2026-11-20
 
-A fast-forward over quiet steps, on pin `892b7b3` with its engine provision
+A fast-forward over quiet steps, on pin `cf26698` with its engine provision
 ([Jettison's architecture](../../../jettison/docs/physics.md#quiet-steps)):
 
 - **The engine's.** `SimWorld::FastForward` passes over the steps before the soonest any system has
@@ -951,8 +951,8 @@ while a fleet is docked, which W10's fleets will be; [L28](#delivered-l28-2026-1
 ## Delivered: W10, 2026-11-21
 
 Standing trade policies, autopilot and NPC jobs, on [D-097](../decision-ledger.md#d-097) (the user's,
-2026-11-21), on pin `0f973b2` with one engine provision, from Manifest `feature-base` at `b1bf8e8`
-and Jettison's at `28e8272`:
+2026-11-21), on pin `264a933` with one engine provision, from Manifest `feature-base` at `b1bf8e8`
+and Jettison's at `cf26698`:
 
 - **The executor.** `manifest.policy`, a native system after `manifest.brokers` and before the
   movement, so a journey it starts is driven that step and a buy meets the turn's requote. It reads
@@ -1024,7 +1024,7 @@ and Jettison's at `28e8272`:
 - **Jettison.** What W10 uses was public: commands sent from a system, the quiet and the docks. The
   zero-client run found one gap, a ship that came round Ore fast and sideways and circled the point
   above its pad until the pad lapsed; Jettison's docks now bring a ship to rest out along its pad's
-  normal and fly it straight down (pin `0f973b2`, with its consumer test).
+  normal and fly it straight down (pin `264a933`, with its consumer test).
 - **Evidence.** The `policy` suite: a route planned from a stale starting report, its estimate and
   report age shown; a live ask past the target skipped and replanned from reports alone; cargo kept
   when no bid clears the floor; zero allowance never selling below it; an authorised allowance shared
@@ -1047,7 +1047,7 @@ and Jettison's at `28e8272`:
 
 ## Delivered: L28, 2026-11-21
 
-A docked fleet's wait passed over, on pin `0f973b2` with no engine edit. A live report is a function
+A docked fleet's wait passed over, on pin `264a933` with no engine edit. A live report is a function
 of its venue's book and sales, the fleets docked there and the step observed: the window's edge and
 an order's lapse move with the step, the rest only in a step that runs, since each system that writes
 them wakes the world for it. So observation's quiet never asks for a step, and its skip captures each
@@ -1066,7 +1066,7 @@ are passed over.
 ## Delivered: W18, 2026-11-21
 
 Transport and holding charges at their real values, on [D-100](../decision-ledger.md#d-100) (the
-user's, 2026-11-21), on pin `0f973b2` with no engine edit, from Manifest `feature-base` at
+user's, 2026-11-21), on pin `264a933` with no engine edit, from Manifest `feature-base` at
 `dfde305`: a journey's cruise time is Jettison's `Space::CruiseSeconds`.
 
 - **Fees by pad class.** A ship's fee class is its dock hull's own pad class (`Content::FeeClass`),
@@ -1139,7 +1139,7 @@ user's, 2026-11-21), on pin `0f973b2` with no engine edit, from Manifest `featur
 The clean public-project and tender lifecycle that W12 implements, on [D-101](../decision-ledger.md#d-101)
 (the user's, 2026-11-21), settling the [procurement plan](procurement-and-station-contracts-plan.md)'s
 proposals for the pilot; where they differ, this holds. From Manifest `feature-base` at `39f6618` on
-pin `0f973b2`; no engine edit is expected: tenders, bids and contracts are Manifest's commands,
+pin `264a933`; no engine edit is expected: tenders, bids and contracts are Manifest's commands,
 components and systems on the world's services.
 
 - **The project.** Goods move in whole totes (D-087), so the Bronze project's inputs are restated as
@@ -1340,7 +1340,7 @@ W12's slices, each one commit with its suites, the gate after the third and the 
 
 Supply and demand pricing, on [D-102](../decision-ledger.md#d-102) (the user's, 2026-11-21), built ahead
 of W12 so procurement's budgets and bids are on live prices, with no engine edit; the SDK pin moved
-from `0f973b2` to `f14c288` for the shell's profilers alone. Before it, a venue's native price was
+from `264a933` to `848c212` for the shell's profilers alone. Before it, a venue's native price was
 worked out once at load from the authored rates (`Simulation::MarketPrice` and `LocalPrice`), and
 its broker reposted one bid and one ask about it each turn (D-084), so neither stock, shortage nor
 need moved a price. Its numbers were settled with the user as W19 started (2026-11-21), each the
@@ -1483,7 +1483,7 @@ an exhaust of 10% of light speed, and a hard burn is a decision, not a default (
 the user's, 2026-11-22). W21 built the torch alone; the hauler's fusion drive, the pulse drive and
 their exclusion radii are designed below and built with the first larger hull (W22). Every number below is
 a starting point (mine, the user's to review). Two engine provisions: the coast phase, planned (pin
-`a9b8305`), and a station's reach measured where physics placed the ship, found in slice 4 (pin `2b3cfce`).
+`aedd280`), and a station's reach measured where physics placed the ship, found in slice 4 (pin `2f2302a`).
 
 - **The torch (D-108).** The ships of the 2170s, a skiff to a corvette of a few hundred tonnes, fly a
   clean fusion torch: aneutronic deuterium and helium-3 fusion heating reaction mass through a
@@ -1629,7 +1629,7 @@ Slices, each a commit with its suites:
 
 1. Jettison: the coast phase, its times, covered metres and refusals, a world saved mid-coast; the
    pin moved in Manifest, every Manifest pin held. **Done** 2026-11-22: `thrustShare` and
-   `CruiseThrust` on pin `a9b8305`, every Manifest suite and pin held.
+   `CruiseThrust` on pin `aedd280`, every Manifest suite and pin held.
 2. The fuels, the tanks and the magazine: the two items, every station making reaction mass and the
    two refineries pellets, `World::Fuel`, the hull's `pelletMagazine`, provisioning and saves, and
    the starter's `FuelBunkers` slot and offer (`content`, `data`, `company`). **Done**
@@ -1654,7 +1654,7 @@ Slices, each a commit with its suites:
    tonnes, at the ask where the ship refuels, and gives the route's seconds and whether the tanks
    reach, a gram to spare; `Manifest.Policy.Set` version 2 takes `thrustBps`. Choosing per hour,
    the policies hop round Ore's one orbit, Highport's lentils to Vale, which found a Jettison gap
-   provisioned on pin `2b3cfce`: ships leaving Vale stayed at `ClearOf`'s point, measured a step
+   provisioned on pin `2f2302a`: ships leaving Vale stayed at `ClearOf`'s point, measured a step
    before physics placed them, some 500 m back round the star. That pin moved two pins by its
    measurement alone (with both measurements back at `Now` in the fetched engine, both held). This
    slice moved the zero-client run's again, by the policy's saved fields and its traders' hops, every
@@ -1687,7 +1687,7 @@ Slices, each a commit with its suites:
 The multi-region idle governance scenario, on [D-110](../decision-ledger.md#d-110) (the user's,
 2026-11-23), settling [D-089](../decision-ledger.md#d-089)'s founding and the
 [planetary plan](../planetary-development-plan.md)'s queue for the
-pilot; where they differ, this holds. From Manifest `feature-base` at `7d1dd6a` on pin `14fc23a`; no
+pilot; where they differ, this holds. From Manifest `feature-base` at `7d1dd6a` on pin `3cdf679`; no
 engine edit is expected: founding, queues and the region view are Manifest's commands, components and
 systems on the world's services.
 
@@ -1794,7 +1794,7 @@ Slices, each gated:
 
 **Stage 4 is closed.** Trading, market fog, automation and regional development are proved together
 in the development fixture (`fixture_development`, [W13](#regional-governance-w13-2026-11-23)), on pin
-`14fc23a` with no engine edit. There Ada's region is founded and developed with no client, her
+`3cdf679` with no engine edit. There Ada's region is founded and developed with no client, her
 ship's job bidding, buying and delivering through her own commands beside the AI neighbours' and
 their tenders. Bea, joining late, sees the highport live, where her ship is docked, and Cassiter as
 her starting report, her region's treasury and not Ada's. She buys a tote of rice at her report's

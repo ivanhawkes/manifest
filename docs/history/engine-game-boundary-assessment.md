@@ -24,7 +24,7 @@ what has a neutral name and serves more than one genre; the space setting, star 
 orbits and the galaxy, cruising, jump lanes, gates and routes, is Manifest's `space` module
 ([architecture](../architecture.md#space)), which tests all space code, and the engine's space sample
 is retired. Jettison's `neutral_words` suite holds its modules to none of the setting's words.
-Every Manifest suite and pinned hash held on the local engine at Jettison `359ad42`.
+Every Manifest suite and pinned hash held on the local engine at Jettison `c8bd293`.
 
 ## User's required boundary
 
