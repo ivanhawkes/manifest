@@ -169,10 +169,10 @@ Run nothing else beside a build or clang-tidy.
 
 ### Lanes
 
-Work happens in three kept worktrees beside the engine's three. The primary checkout,
+Work happens in four kept worktrees beside the engine's four. The primary checkout,
 `~/projects/manifest`, stays on `feature-base` for merges; each task is written and checked in
-`manifest.lane-b` or `manifest.lane-c`, cut from `feature-base` and merged back by fast-forward, so
-one lane can wait on a cross-review while the next task starts in the other. Work runs in batches
+`manifest.lane-b`, `manifest.lane-c` or `manifest.lane-d`, cut from `feature-base` and merged back by
+fast-forward, so one lane can wait on a cross-review while the next tasks start in the others. Work runs in batches
 across both repositories' lanes: a piece is ready to merge when it builds and its suites pass, and
 the gate, tidy and the format check run once on `feature-base` after the batch is merged, before a
 push (Jettison's [batches](../../jettison/docs/build-and-gates.md#batches)). The engine's
