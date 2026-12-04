@@ -74,7 +74,7 @@ The [host/script boundary](docs/history/host-script-boundary.md) assigns authori
 native game code and bounded policy decisions to Wasm. Market prices now use an exact decimal
 representation; other continuous values retain floats/doubles. Shipping gameplay still needs
 the VFS loaders, world adapters and scripted scenario in the
-[roadmap](docs/roadmap.md).
+[kanban](docs/kanban/README.md).
 
 ## Structure
 

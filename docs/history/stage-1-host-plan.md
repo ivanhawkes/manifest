@@ -11,7 +11,7 @@ lifecycle, delivery slices and acceptance matrix below form the Stage 1 handoff.
 No product decision remains that blocks this stage; exact API names and extraction
 details are implementer choices within these constraints. Implementation and its
 acceptance evidence remain pending, after the maintenance prerequisites below.
-Use the [prioritised delivery order](tasks.md#priority-1-stage-1-host-and-bootstrap)
+Use the [prioritised delivery order](../kanban/00-epics/foundation/p2-ep-s1-stage-1-the-host.md)
 for task dependencies across this stage and the wider plan.
 
 Apply the later [engine/game boundary assessment](engine-game-boundary-assessment.md).
@@ -22,7 +22,7 @@ the space sample, not deferred solely to a future server milestone.
 ## Delivery status, 2026-11-18
 
 Slices 1–5 are done (slice 4, H06, and slice 5, H07, in Manifest); Stage 1 is closed. The
-[delivery order's status](../delivery-order.md) is the canonical status. Jettison's
+[delivery order's status](../kanban/README.md) is the canonical status. Jettison's
 [history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md) records what the
 engine slices built (`Jettison::Host`: `Host::Session`, `Host::Game`, `host/Package.h`). The
 evidence below describes the engine before those slices, and it is why they exist.

@@ -2,7 +2,7 @@
 
 Manifest is a Jettison mod project. Read `docs/coding-standards.md`,
 `docs/architecture.md` and `docs/build-and-gates.md` before changing it.
-For the current work, read the [task queue](docs/delivery-order.md) and the
+For the current work, read the [task queue](docs/kanban/README.md) and the
 [session handoff](docs/session-handoff.md); for decisions and their status, read
 `docs/decision-ledger.md`.
 
@@ -19,16 +19,17 @@ For the current work, read the [task queue](docs/delivery-order.md) and the
   ([D-116](docs/decision-ledger.md#d-116)). Build concurrency is machine-specific;
   follow [D-051](docs/decision-ledger.md#d-051) and
   [the concurrency policy](docs/build-and-gates.md#machine-specific-concurrency).
-- The Wasm policy scripts are not built ([L39](docs/delivery-order.md#l39)); everything else of
-  the first loop runs in `manifest --serve` and the console. See `docs/roadmap.md`.
+- The Wasm policy scripts are not built ([L39](docs/kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)); everything else of
+  the first loop runs in `manifest --serve` and the console. See the [kanban](docs/kanban/README.md).
 
 ## Where to look
 
 - [docs/README.md](docs/README.md) is the index: every document, with its purpose. Terms are
   defined once, in the [glossary](docs/glossary.md).
-- The open work, in order, is the [task queue](docs/delivery-order.md); where it is going, the
-  [roadmap](docs/roadmap.md). Finished work is in [history](docs/history.md), an index of
-  `docs/history/`.
+- The work is the [kanban](docs/kanban/README.md): a card per task, by its task ID, in stage folders
+  (`01-to-do` the queue by priority, `02-in-progress`, `03-done` with each task's record, and
+  `00-epics` for the stages) and a folder per area; `scripts/kanban.py` adds, moves and checks
+  cards. Records that are not tasks are indexed in [history](docs/history.md).
 - The design is [architecture](docs/architecture.md) for the overview, then one document per
   feature (content, the host, the world, companies, trading, prices, the economy, governance,
   space, travel, stations, policies, persistence, the server, the console, the sandbox), each
@@ -89,7 +90,7 @@ does not restate it.
   `feature-base` run passed. CI is not the gate (D-116): it stages the bundle and smoke-tests
   it on Ubuntu, and the gate, tidy included, runs locally before a push. Name the stages that
   actually ran.
-- **Next implementer work:** see the [task queue](docs/delivery-order.md)
+- **Next implementer work:** see the [task queue](docs/kanban/README.md)
   and the [session handoff](docs/session-handoff.md); how earlier tasks went is in
   [history](docs/history.md).
   The shell matches the SDK pin (T5, M04); `scripts/check-env-parity.sh` checks it in CI, and a

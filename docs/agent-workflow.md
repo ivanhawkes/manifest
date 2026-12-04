@@ -37,7 +37,7 @@ that replace them. This permission does not relax the planning-only policy or wi
 
 ## Planning integration work
 
-Before planning work that spans the engine and the game, read the [task queue](delivery-order.md),
+Before planning work that spans the engine and the game, read the [task queue](kanban/README.md),
 the feature document the work touches (listed in the [index](README.md)), the
 [architecture](architecture.md) and Jettison's
 [game integration](../../jettison/docs/game-integration.md). Record a small capability map: the

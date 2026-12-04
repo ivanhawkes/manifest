@@ -342,8 +342,8 @@ and its tote sold to the broker that turn.
 - Wages are the only base taxed; a sales or property tax would be a row of its own
   ([D-120](decision-ledger.md#d-120)). An AI governor's commitments are a reserve a head, not the
   projects and reliefs it plans.
-- Regional debt when funds run out: [L30](delivery-order.md#l30). The power grid: [L31](delivery-order.md#l31). Regions by kind
-  of world: [L33](delivery-order.md#l33).
+- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The power grid: [L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
+  of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 
 ## Decisions
 

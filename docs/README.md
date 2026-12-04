@@ -43,8 +43,7 @@ Open work only. Each task has an ID in the queue.
 
 | Document | Purpose |
 | --- | --- |
-| [Delivery order](delivery-order.md) | The task queue: every open task in order, with what it needs first |
-| [Roadmap](roadmap.md) | Where Manifest is going, by area, and the graphical client's list |
+| [Kanban](kanban/README.md) | Every task as a card: the queue by priority, with what each needs first, and the finished tasks with their records |
 | [The economy: open plans](economy-and-development-plan.md) | Consignment, market services, futures, tax, debt, power, cases, the physical chain, recipes |
 | [Planetary development, corporate power and the frontier](planetary-development-plan.md) | Bribery, buying regions, private ports, port construction, concessions, settlement, influence |
 | [Space: open plans](space-plan.md) | Several systems, stargates, moongates, traffic lanes, cruising and gate refinements |

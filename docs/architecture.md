@@ -210,7 +210,7 @@ runs on Jolt's single-threaded job system
 
 Writing a save holds that thread: a flush takes about 11 ms and a snapshot about 60 ms against a
 16.7 ms step (measured 2026-11-25). Moving the saves off the step's thread is decided
-([D-115](decision-ledger.md#d-115)) and queued as [L40](delivery-order.md#l40).
+([D-115](decision-ledger.md#d-115)) and queued as [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md).
 
 The terminal UI runs FTXUI's loop on its main thread, with the console and any hosted world, and one
 more thread that only asks the screen to redraw every 250 ms (`source/tools/tui/ManifestTui.cpp`).

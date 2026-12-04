@@ -47,7 +47,7 @@ boundary and how a gap in the engine is provisioned are in Jettison's
 | Verdict | Meaning |
 | --- | --- |
 | In | Built and tested. Open work on it is a queue row, linked |
-| Planned | Accepted, not built: a row in the [delivery order](delivery-order.md), linked |
+| Planned | Accepted, not built: a card in the [kanban](kanban/README.md), linked |
 | Deferred | Possibly wanted; taken up only when a later mechanic needs it |
 | Out | Not built in Manifest |
 
@@ -60,7 +60,7 @@ How: [content, scenarios and validation](content.md).
 | Authored YAML content, one validated [content set](glossary.md#content-set) | In | Designers change goods, hulls, venues and tuning without code; `manifest-validate` checks a set before it runs |
 | [Scenarios](glossary.md#scenario) and [game modes](glossary.md#game-mode) | In | A world starts from authored data, not code |
 | Manifest's content as a Jettison [mod](glossary.md#mod) (`mods/manifest`) | In | Overlays layer through the engine's own mounts ([files and mods](../../jettison/docs/files-and-mods.md)) |
-| Policy scripts in Wasm | Planned, [L39](delivery-order.md#l39) | Players' and modders' trading policy as bounded inputs to native rules ([policy scripts plan](policy-scripts-plan.md)) |
+| Policy scripts in Wasm | Planned, [L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md) | Players' and modders' trading policy as bounded inputs to native rules ([policy scripts plan](policy-scripts-plan.md)) |
 | Player-facing text in English, French, German and Japanese | In, L43 ([history](history/tasks.md)) | Every string key in all four tables (the user's, 2026-11-22), which a check holds ([languages](client.md#languages)). The tables are for stress-testing the GUI now, German's long words, French's diacritics and Japanese kanji, and for native translators later, who replace the first drafts before release. The engine's mechanism is `Ui::StringTable` ([Jettison's UI](../../jettison/docs/ui.md), open parts [J15](../../jettison/docs/kanban/01-to-do/ui-and-localisation/p3-ft-j15-right-to-left-scripts-steams-language.md)) |
 
 ## Host, server and clients
@@ -78,11 +78,11 @@ How: [the host](host.md), [the server](server.md), [the console and the terminal
 | Manual trading from the TUI | In | Typed commands (`trade buy`, `cargo load`), locally or on a server; the stretch goal of [D-013](decision-ledger.md#d-013) |
 | Saves, the [journal](glossary.md#journal) and backups | In | A restart resumes the world where it stopped |
 | The world catching up for time the server was down | Deferred | Downtime pauses the world ([D-011](decision-ledger.md#d-011)) |
-| Saves off the step's thread | Planned, [L40](delivery-order.md#l40) | A large snapshot should not stall the step ([D-115](decision-ledger.md#d-115)) |
-| Stage 5's loose ends (TUI retry, the bundle test, debug files) | In, [L41](history/tasks.md#l41) | The TUI resends a lost request ([D-125](decision-ledger.md#d-125)); CI runs the bundle in containers |
+| Saves off the step's thread | Planned, [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md) | A large snapshot should not stall the step ([D-115](decision-ledger.md#d-115)) |
+| Stage 5's loose ends (TUI retry, the bundle test, debug files) | In, [L41](kanban/03-done/hosting-and-recovery/p2-ft-l41-the-tuis-resend-bundle-containers.md) | The TUI resends a lost request ([D-125](decision-ledger.md#d-125)); CI runs the bundle in containers |
 | Encrypted connections, hosting outside a trusted network | In, Jettison's [J01](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md) | Every connection sealed to the server's key, which clients pin ([D-081](decision-ledger.md#d-081)) |
-| Deployment hardening, capacity profiling, unattended soak | Planned, [L01](delivery-order.md#l01) | Before public hosting |
-| The graphical client | In for the first loop ([the graphical client](client.md)); the rest planned, [L15](delivery-order.md#l15) | Shares the server interface with the TUI ([D-012](decision-ledger.md#d-012)); its screens are listed in the [roadmap](roadmap.md#the-graphical-client) |
+| Deployment hardening, capacity profiling, unattended soak | Planned, [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md) | Before public hosting |
+| The graphical client | In for the first loop ([the graphical client](client.md)); the rest planned, [L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md) | Shares the server interface with the TUI ([D-012](decision-ledger.md#d-012)); its screens are listed in the [kanban](kanban/README.md#the-graphical-client) |
 | The development [sandbox](glossary.md#sandbox) | In | The older skill-tree and effects model, reached only from the console ([the sandbox](sandbox.md)) |
 
 ## The hosted world
@@ -104,10 +104,10 @@ How: [companies, ships and cargo](companies.md), [stations](stations.md),
 | Companies, the starter ship, cargo and upgrades | In | |
 | [Berths](glossary.md#berth), [life support](glossary.md#life-support), station charges, [arrears](glossary.md#arrears) and [seizure](glossary.md#seizure) | In | A ship lives on what it can pay for |
 | Travel by [torch](glossary.md#torch), fuel and cruise profiles | In | |
-| Drives past the torch | Built, [W22a and W22b](history/tasks.md#w22b) | The torch, the hauler fusion drive and the pulse drive ([travel](travel.md)) |
-| Modular oxygen banks for larger hulls | Planned, [L07](delivery-order.md#l07) | [Ships plan](ships-plan.md) |
-| Algae oxygen recycling | Planned, [L34](delivery-order.md#l34) | [Ships plan](ships-plan.md) |
-| Station appearance: cultures, corporate colours and logos | Planned, [L15](delivery-order.md#l15) | Detailed visual design waits for the graphical client |
+| Drives past the torch | Built, [W22a and W22b](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md) | The torch, the hauler fusion drive and the pulse drive ([travel](travel.md)) |
+| Modular oxygen banks for larger hulls | Planned, [L07](kanban/01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md) | [Ships plan](ships-plan.md) |
+| Algae oxygen recycling | Planned, [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) | [Ships plan](ships-plan.md) |
+| Station appearance: cultures, corporate colours and logos | Planned, [L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md) | Detailed visual design waits for the graphical client |
 | Combat and piracy | Deferred | Not designed; the first loop is trade and development |
 
 ## Trading and prices
@@ -121,11 +121,11 @@ NPC traders](policies.md).
 | Live and stale market [observations](glossary.md#observation) | In | A trader knows a distant market only from its last visit |
 | Exact decimal prices from supply and demand | In | [D-001](decision-ledger.md#d-001), [D-102](decision-ledger.md#d-102) |
 | Standing policies and NPC traders | In | Trade goes on while the player is away |
-| Consignment storage | Planned, [L16](delivery-order.md#l16) | [Economy plans](economy-and-development-plan.md) |
-| Freight contracts, warehouse receipts, paid price reports, forward contracts, loans, auctions, escrow | Planned, [L18](delivery-order.md#l18) to [L22](delivery-order.md#l22), [L24](delivery-order.md#l24), [L25](delivery-order.md#l25) | [Economy plans](economy-and-development-plan.md) |
-| Cargo insurance | Planned, [L23](delivery-order.md#l23) | Needs a way to lose cargo first, so it follows combat and piracy |
-| Options and futures | Planned, [L17](delivery-order.md#l17) | A stretch goal ([D-073](decision-ledger.md#d-073)) |
-| Cases for high-value goods | Planned, [L32](delivery-order.md#l32) | |
+| Consignment storage | Planned, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md) | [Economy plans](economy-and-development-plan.md) |
+| Freight contracts, warehouse receipts, paid price reports, forward contracts, loans, auctions, escrow | Planned, [L18](kanban/01-to-do/economy/p3-ft-l18-freight-contracts.md) to [L22](kanban/01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md), [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md), [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
+| Cargo insurance | Planned, [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md) | Needs a way to lose cargo first, so it follows combat and piracy |
+| Options and futures | Planned, [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md) | A stretch goal ([D-073](decision-ledger.md#d-073)) |
+| Cases for high-value goods | Planned, [L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md) | |
 
 ## The regional economy
 
@@ -134,11 +134,11 @@ How: [the regional economy](economy.md).
 | Item | Verdict | Why |
 | --- | --- | --- |
 | [Households](glossary.md#household), needs, [condition](glossary.md#condition), production, [payroll](glossary.md#payroll) and [wage tax](glossary.md#wage-tax) | In | A region's people buy what they need and work what they can |
-| The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); extraction comes with [L06](delivery-order.md#l06) |
+| The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); extraction comes with [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) |
 | Tax rates set by a region's governor | In | A player governor sets the wage tax, an AI one steers it to its budget ([a region's wage tax](economy.md#a-regions-wage-tax)) |
-| Regional debt, merchant and banking classes | Planned, [L30](delivery-order.md#l30) | |
-| The power grid, compute and the AI economy | Planned, [L31](delivery-order.md#l31) | |
-| Regions by kind of world; a richer, less developed outer map | Planned, [L33](delivery-order.md#l33) | Inner worlds start advanced with depleted reserves, outer ones rich and raw: a resource gold rush ([D-018](decision-ledger.md#d-018)) |
+| Regional debt, merchant and banking classes | Planned, [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md) | |
+| The power grid, compute and the AI economy | Planned, [L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md) | |
+| Regions by kind of world; a richer, less developed outer map | Planned, [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md) | Inner worlds start advanced with depleted reserves, outer ones rich and raw: a resource gold rush ([D-018](decision-ledger.md#d-018)) |
 
 ## Regions, governance and corporate power
 
@@ -149,13 +149,13 @@ How: [regions, governors and public projects](governance.md). Open plans:
 | --- | --- | --- |
 | Several governed [regions](glossary.md#region) on one planet, each with its own people and accounts | In | [D-014](decision-ledger.md#d-014) |
 | Founding a homeworld, a development queue, competitive public [tenders](glossary.md#tender) | In | [D-110](decision-ledger.md#d-110), [D-040](decision-ledger.md#d-040) |
-| Simple corruption and abstract bribery | Planned, [L02](delivery-order.md#l02) | Only after clean tendering works ([D-040](decision-ledger.md#d-040)) |
-| AI regional-control acquisition | Planned, [L03](delivery-order.md#l03) | Player-governed regions stay protected ([D-015](decision-ledger.md#d-015)) |
-| Private-port bookings and owner policy | Planned, [L04](delivery-order.md#l04) | Basic docking, trade and delivery stay open to all ([D-048](decision-ledger.md#d-048)) |
-| Corporate port construction | Planned, [L05](delivery-order.md#l05) | One opportunity per eligible region ([D-016](decision-ledger.md#d-016)) |
-| Resource exploitation, [concessions](glossary.md#concession) and company-controlled colonies | Planned, [L06](delivery-order.md#l06) | Exclusivity runs on real server time ([D-030](decision-ledger.md#d-030)) |
+| Simple corruption and abstract bribery | Planned, [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md) | Only after clean tendering works ([D-040](decision-ledger.md#d-040)) |
+| AI regional-control acquisition | Planned, [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) | Player-governed regions stay protected ([D-015](decision-ledger.md#d-015)) |
+| Private-port bookings and owner policy | Planned, [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md) | Basic docking, trade and delivery stay open to all ([D-048](decision-ledger.md#d-048)) |
+| Corporate port construction | Planned, [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md) | One opportunity per eligible region ([D-016](decision-ledger.md#d-016)) |
+| Resource exploitation, [concessions](glossary.md#concession) and company-controlled colonies | Planned, [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) | Exclusivity runs on real server time ([D-030](decision-ledger.md#d-030)) |
 | New regions generated as players join | Planned | Keeps regions open to founding ([D-076](decision-ledger.md#d-076)); no queue row yet |
-| Government and media influence | Planned, [L14](delivery-order.md#l14) | A bounded next mechanic after L03 to L06 |
+| Government and media influence | Planned, [L14](kanban/01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md) | A bounded next mechanic after L03 to L06 |
 | Detailed politics; whole-civilisation sovereignty | Deferred | One region's control is not a planet's or a civilisation's |
 
 ## Space
@@ -165,11 +165,11 @@ How: [space](space.md), [travel and fuel](travel.md). Open plans: [space plans](
 | Item | Verdict | Why |
 | --- | --- | --- |
 | [Star systems](glossary.md#star-system), [lanes](glossary.md#lane), [gates](glossary.md#gate) and cruising | In | A static map Manifest owns, on Jettison's transit and docks |
-| Stargates opening new systems | Planned, [L08](delivery-order.md#l08) to [L12](delivery-order.md#l12) | A funded, unmanned delivery over server time ([D-017](decision-ledger.md#d-017)) |
-| Settlement and terraforming in the frontier | Planned, [L13](delivery-order.md#l13) | |
-| Moongates | Planned, [L35](delivery-order.md#l35) | Gates round one planet or moon ([D-091](decision-ledger.md#d-091)) |
-| Gate refinements | Planned, [L38](delivery-order.md#l38) | |
-| Station traffic lanes | Deferred, [L36](delivery-order.md#l36) | Parked |
+| Stargates opening new systems | Planned, [L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | A funded, unmanned delivery over server time ([D-017](decision-ledger.md#d-017)) |
+| Settlement and terraforming in the frontier | Planned, [L13](kanban/01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md) | |
+| Moongates | Planned, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Gates round one planet or moon ([D-091](decision-ledger.md#d-091)) |
+| Gate refinements | Planned, [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | |
+| Station traffic lanes | Deferred, [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Parked |
 
 ## Decisions
 

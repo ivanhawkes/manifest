@@ -108,7 +108,7 @@ still do. Record actual stages, logs and exact-commit CI evidence under D-007 be
 [D-055](../decision-ledger.md#d-055) selects repair of the tracked
 `.vscode/launch.json.example` and `.vscode/tasks.json.example`, with setup instructions here.
 Delivered 2026-11-18 (M05): the setup is [below](../build-and-gates.md#editor-setup), the evidence in the
-[session handoff](stage-1.md#m05-the-editor-examples--2026-11-18).
+[session handoff](../kanban/03-done/foundation/p2-ft-m05-the-editor-examples.md).
 
 Provide two launch entries using these Debug executables, confirmed against CMake targets and
 the existing generated CTest commands:
@@ -240,7 +240,7 @@ itself is as R03 and R04 left it ([the journal and its snapshots](stage-5-recove
 (`cmake/Revision.cmake`), so any edit under `source` or `cmake` makes a world or backup of the build
 before unopenable: delete it. A remote view may be 192 KiB (`Remote::kMaxMessageBytes`); past about
 256 KiB an unreliable message does not arrive, and a view wants deltas
-([history](stage-5.md#r02-durable-io-directories-and-the-world-lock--2026-11-24)). W22, the drives
+([history](../kanban/03-done/foundation/p2-ft-r02-durable-i-o-and-the-world-lock.md)). W22, the drives
 past the torch, waits for the first larger hull. The later workstreams (L01 onwards) wait until the
 user has played the first loop for a day or two (2026-11-24). Jettison's station traffic lanes were
 measured and parked (`fixture_traffic`, 2026-11-22), to be taken up when it fails. A commit is gated

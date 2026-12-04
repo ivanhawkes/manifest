@@ -352,7 +352,7 @@ the fourth replaces the writer, which the tests use to fail where a disk would.
 
 - **Saves hold the step's thread.** A flush holds the server's loop about 11 ms and a snapshot
   about 60 against a 16.7 ms step (measured 2026-11-25); they move off it in
-  [L40](delivery-order.md#l40) ([D-115](decision-ledger.md#d-115)).
+  [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md) ([D-115](decision-ledger.md#d-115)).
 - **No migrations.** A world does not outlive its build until player testing
   ([D-109](decision-ledger.md#d-109)); from then a build names the earlier builds whose worlds a
   migration brings up.

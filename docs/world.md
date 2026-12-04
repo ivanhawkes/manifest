@@ -430,7 +430,7 @@ CHECK(adas.companies[0].companyId == "Company1");
   than one world.
 - Snapshots are whole, sent after each step; deltas wait until a measurement shows they are needed.
 - A receipt is not durable: see [saves and the journal](persistence.md), and moving saves off the
-  step's thread, [L40](delivery-order.md#l40).
+  step's thread, [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md).
 - A command's version is fixed for a world's life until player testing: the journal refuses to
   recover a world under a build with another version ([D-111](decision-ledger.md#d-111)).
 

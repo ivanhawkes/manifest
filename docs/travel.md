@@ -355,14 +355,14 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   the cruise's course round bodies to where the station will be; a policy's estimate prices every
   drive so (a `shortcut:` in `Policy.cpp`).
 - A course passing another populated body while the drive thrusts is not checked: the spheres are
-  about each end's bodies alone ([L55](delivery-order.md#l55)).
+  about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
 - A journey stays in its star system; each scenario has one. Journeys between systems wait for
-  stargates ([L08](delivery-order.md#l08), [space plan](space-plan.md)) and local hops for
-  moongates ([L35](delivery-order.md#l35)).
-- Station traffic lanes are parked as [L36](delivery-order.md#l36).
+  stargates ([L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md), [space plan](space-plan.md)) and local hops for
+  moongates ([L35](kanban/01-to-do/space/p3-ft-l35-moongates.md)).
+- Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of
-  [L15](delivery-order.md#l15) ([roadmap](roadmap.md#the-graphical-client)).
+  [L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md) ([kanban](kanban/README.md#the-graphical-client)).
 
 ## Decisions
 

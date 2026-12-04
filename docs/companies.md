@@ -355,8 +355,8 @@ hull take it, list the skill's effect in the hull's `fitableEffects`.
 - No command refits or removes a system, and a system adds no mass.
 - Only tier 1 of two systems is on sale; the long-haul trader's tiers are not offered.
 - The compact ship's purpose, price and life support are open ([ships plan](ships-plan.md)).
-- A shipyard that builds and sells hulls ([L48](delivery-order.md#l48)); a scenario grants them so far.
-- Modular oxygen banks on other hulls: [L07](delivery-order.md#l07).
+- A shipyard that builds and sells hulls ([L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)); a scenario grants them so far.
+- Modular oxygen banks on other hulls: [L07](kanban/01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md).
 
 ## Decisions
 

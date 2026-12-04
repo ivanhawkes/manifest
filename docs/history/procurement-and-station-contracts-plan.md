@@ -1,7 +1,7 @@
 # Public supply contracts and station bookings
 
 Planning handoff, 2026-11-15. Extends the [planetary/corporate plan](../planetary-development-plan.md)
-and [roadmap](../roadmap.md). Implementation and validation by the selected implementer remain
+and [roadmap](../kanban/README.md). Implementation and validation by the selected implementer remain
 pending. This document changes no code, authored balance, schemas or engine SDK revision.
 The inspected baseline remains Manifest `feature-base` at `8f02d54` and Jettison `feature-base`
 at `0564f19`, with Manifest SDK pin `f85092027eda49c29001f7589608df1f0b8827fb`.

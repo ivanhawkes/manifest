@@ -462,10 +462,10 @@ main ones:
 
 How the host was built is recorded in history:
 [the Stage 1 host plan](history/stage-1-host-plan.md),
-[H06](history/stage-1.md#h06-the-host-adapter-and-the-start-up-check--2026-11-18),
-[C06](history/stage-2.md#c06-the-validator-and-the-hosts-options--2026-11-19),
-[R06](history/stage-5.md#r06-the-runtime-distribution-contract--2026-11-24) and
-[R07](history/stage-5.md#r07-the-distribution--2026-11-24), with the contract and evidence in the
+[H06](kanban/03-done/foundation/p2-ft-h06-the-host-adapter-and-start-up-check.md),
+[C06](kanban/03-done/foundation/p2-ft-c06-the-validator-and-the-hosts-options.md),
+[R06](kanban/03-done/foundation/p2-ft-r06-the-runtime-distribution-contract.md) and
+[R07](kanban/03-done/foundation/p2-ft-r07-the-distribution.md), with the contract and evidence in the
 Stage 5 plan
 ([R06](history/stage-5-recovery-plan.md#the-runtime-distribution-contract-r06-2026-11-24),
 [R07](history/stage-5-recovery-plan.md#the-distribution-r07-2026-11-24)).

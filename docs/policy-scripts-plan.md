@@ -2,7 +2,7 @@
 
 A [standing policy](glossary.md#policy-standing) trades a ship on its own: its
 [job](glossary.md#job) picks a trade, flies, buys and sells ([standing policies](policies.md)). Today the job ranks trades
-by one fixed native rule. This plan, [L39](delivery-order.md#l39), lets a player or a modder change
+by one fixed native rule. This plan, [L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md), lets a player or a modder change
 that ranking with a WebAssembly script, without giving the script any power over the economy.
 Nothing here is built.
 

@@ -404,7 +404,7 @@ CHECK(
 - One key a server, pinned: a new key means every client given its public half. A client with no
   entry for an endpoint does not connect; there is no trust on first use.
 - Deployment hardening, capacity profiling and an unattended soak before public hosting
-  ([L01](delivery-order.md#l01)).
+  ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
 - A request pending when its session closes is reported to a later session only when it is retried.
 - A session closing while its actor reconnects in the same poll counts against the cap until the
   server hears it go, so the reconnect may meet `ServerFull` and try again.
@@ -423,8 +423,8 @@ UDP through ENet ([D-079](decision-ledger.md#d-079)), bearer tokens
 and three sessions an actor ([D-082](decision-ledger.md#d-082)). How the server came to be is in the
 records: the [network
 contract](history/gameplay-and-server-plan.md#network-contract-n01-2026-11-20), [the dedicated
-server](history/stage-4.md#n02-the-dedicated-server-and-remote-tui--2026-11-20) and [several
-clients](history/stage-4.md#n03-several-clients-reconnects-and-bounds--2026-11-20).
+server](kanban/03-done/foundation/p2-ft-n02-the-dedicated-server-and-remote-tui.md) and [several
+clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
 
 ## Source
 

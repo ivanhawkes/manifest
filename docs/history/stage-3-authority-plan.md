@@ -70,7 +70,7 @@ then copy its state into the world.
 organisation for that player and sets the region's `governorId` to it; the region is the first
 ungoverned `playerHome` region in the world's region order: authored order in a scenario,
 generation order on a server, whose supply of free regions is the
-[roadmap's](../roadmap.md#region-supply). The player's trading company stays a separate
+[roadmap's](../kanban/README.md#corporate-power-and-planetary-development). The player's trading company stays a separate
 organisation ([D-075](../decision-ledger.md#d-075)). Retired in W16 by
 [D-089](../decision-ledger.md#d-089): a new player is given no region.
 

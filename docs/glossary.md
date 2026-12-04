@@ -769,8 +769,8 @@ empty; above it they fall. See [prices](pricing.md).
 ### Task ID
 
 A letter and number naming a piece of Manifest's work, such as `W22` or `L16`: M maintenance, H to R
-the five stages (H, C, A, W, R) and N the network, L later work, T the 2026-11-16 handoffs. Open
-tasks are in the [delivery order](delivery-order.md), finished ones in [history](history.md).
+the five stages (H, C, A, W, R) and N the network, L later work, T the 2026-11-16 handoffs. Each task,
+open or finished, is a card in the [kanban](kanban/README.md), named by its ID.
 
 ### Tender
 

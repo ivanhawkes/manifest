@@ -231,10 +231,10 @@ connected, the picker is not shown again in that run.
 The package's `scene/main.yaml` holds a camera, a lamp and the cooked hauler, `hauler-a` (from the
 [art source tree](art-standards.md#the-trees)), which the shell draws behind the screens, by meshlets
 where the device has mesh shaders, until the stations and ships are drawn
-([roadmap](roadmap.md#the-graphical-client)). The engine's
+([kanban](kanban/README.md#the-graphical-client)). The engine's
 render test needs the lamp: it checks that a frame's light clusters list a light. The client changes
 no scene, so nothing waits on `Shell::SceneReady` yet; a jump's effect will hold on it while the new
-system's models load ([roadmap](roadmap.md#the-graphical-client)).
+system's models load ([kanban](kanban/README.md#the-graphical-client)).
 
 ### Checks
 
@@ -266,7 +266,7 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
   is not shown again in that run.
 - Goods and venues are shown by their IDs, not their names.
 - The Japanese font is one weight, Regular.
-- What is still to come is listed in [the graphical client](roadmap.md#the-graphical-client).
+- What is still to come is listed in [the graphical client](kanban/README.md#the-graphical-client).
 
 ## Source
 

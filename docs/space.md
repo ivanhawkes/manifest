@@ -327,7 +327,7 @@ The scenario systems (`SystemAnvil`, `SystemCrucible`) have no jump points.
 
 Lanes, gates and routes are built and tested in the `space` suite, on the fixture galaxy of
 Halcyon, Vesper and Marrow (`source/game/space/tests/fixtures/systems/`). Bringing them into the
-game is open work ([L08](delivery-order.md#l08)).
+game is open work ([L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md)).
 
 A scenario's `systems` list also says which systems are directly connected (`connections`). That
 list is not the galaxy: it decides a new player's starting market reports
@@ -478,20 +478,20 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 ## Limits and open work
 
 - Lanes, gates and routes are not in the hosted game: no galaxy, no gates, no jump points in the
-  scenarios ([L08](delivery-order.md#l08)); the stargate expansion that builds on them is
-  [L09](delivery-order.md#l09) to [L12](delivery-order.md#l12).
-- Moongates, gates between the places round one planet: [L35](delivery-order.md#l35).
+  scenarios ([L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md)); the stargate expansion that builds on them is
+  [L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+- Moongates, gates between the places round one planet: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
-  [L36](delivery-order.md#l36).
+  [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - A ship waiting at a gate is not placed; no command gives up a clearance; no licence or standing
-  check: [L38](delivery-order.md#l38).
+  check: [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md).
 - An arrival keeps clear of bounding spheres, not shapes
   ([Jettison's transit limits](../../jettison/docs/transit.md#limits-and-open-work)).
 - A cruise's drift and its ends' speeds are not priced: a journey's fuel is its profile's from rest
   to rest, more than it burns leaving or arriving moving along its course, and the drift's
-  acceleration is no thrust at all ([L56](delivery-order.md#l56)). A ship broken off past physics' speed limit is held to it.
+  acceleration is no thrust at all ([L56](kanban/01-to-do/ships-and-drives/p6-ft-l56-fuel-priced-as-it-is-flown.md)). A ship broken off past physics' speed limit is held to it.
 - The presentation (a jump's transition, a galaxy panel, a flight panel) is the graphical client's
-  ([L15](delivery-order.md#l15), [roadmap](roadmap.md#the-graphical-client)).
+  ([L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 
 All of it is in [space: open plans](space-plan.md).
 

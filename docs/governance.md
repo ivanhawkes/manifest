@@ -351,14 +351,14 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - Nothing in the game takes a workshop out of action; only the suite does.
 - Every project is worked at a workshop (a `shortcut:` in `Procurement.cpp` and `Content.cpp`);
   a project names its facility when a second kind is needed.
-- Corruption and bribery: [L02](delivery-order.md#l02).
-- AI regional acquisition and transfers of control: [L03](delivery-order.md#l03).
-- Private-port bookings: [L04](delivery-order.md#l04); corporate port construction:
-  [L05](delivery-order.md#l05); exploitation and [concessions](glossary.md#concession):
-  [L06](delivery-order.md#l06) (all in the [planetary plan](planetary-development-plan.md)).
+- Corruption and bribery: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md).
+- AI regional acquisition and transfers of control: [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md).
+- Private-port bookings: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md); corporate port construction:
+  [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md); exploitation and [concessions](glossary.md#concession):
+  [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) (all in the [planetary plan](planetary-development-plan.md)).
 - Generating regions as players join ([D-076](decision-ledger.md#d-076)) and abandoned regions are
-  unresolved server policy ([roadmap](roadmap.md)).
-- Regional debt: [L30](delivery-order.md#l30) ([economy plans](economy-and-development-plan.md)).
+  unresolved server policy ([kanban](kanban/README.md)).
+- Regional debt: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md) ([economy plans](economy-and-development-plan.md)).
 
 ## Decisions
 

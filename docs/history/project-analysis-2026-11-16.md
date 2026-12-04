@@ -340,7 +340,7 @@ for problem in missing:
 sys.exit(1 if missing else 0)
 ```
 
-Related: [roadmap](../roadmap.md), [decision ledger](../decision-ledger.md),
+Related: [roadmap](../kanban/README.md), [decision ledger](../decision-ledger.md),
 [development stages](development-stages.md),
 [boundary assessment](engine-game-boundary-assessment.md),
 [session handoff](../session-handoff.md).

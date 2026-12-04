@@ -1,9 +1,9 @@
 # The graphical client: open plans
 
 The designs of the [graphical client](client.md)'s queued work. Each section is one task of the
-[task queue](delivery-order.md); a section goes when its task is done, its record in
-[history](history.md). Everything else still to come for the client is in the
-[roadmap](roadmap.md#the-graphical-client).
+[task queue](kanban/README.md); a section goes when its task is done, its record in
+its card. Everything else still to come for the client is in the
+[kanban](kanban/README.md#the-graphical-client).
 
 ## After the tracer
 

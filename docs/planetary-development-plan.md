@@ -78,7 +78,7 @@ flowchart LR
 
 ## L02: corruption and abstract bribery
 
-<a id="l02"></a>Queue: [L02](delivery-order.md#l02). A government that can be bribed connects
+<a id="l02"></a>Queue: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md). A government that can be bribed connects
 commercial wealth to public decisions and makes governments differ.
 
 ### Selected
@@ -112,7 +112,7 @@ Patronage, investigations and scandals are later possibilities under
 
 ## L03: buying AI regional control
 
-<a id="l03"></a>Queue: [L03](delivery-order.md#l03). Founding gives a player one homeworld; buying
+<a id="l03"></a>Queue: [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md). Founding gives a player one homeworld; buying
 AI-governed regions is how a company grows a portfolio of governments.
 
 ### Selected
@@ -140,7 +140,7 @@ AI-governed regions is how a company grows a portfolio of governments.
 
 ## L04: private-port bookings and owner policy
 
-<a id="l04"></a>Queue: [L04](delivery-order.md#l04). A station's owner may set fees and shipping
+<a id="l04"></a>Queue: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md). A station's owner may set fees and shipping
 priority and refuse rivals. That is the first lever of corporate power over shipping.
 
 ### Selected
@@ -215,7 +215,7 @@ stays the trusted path for the world's initial state.
 
 ## L05: port construction and corporate leverage
 
-<a id="l05"></a>Queue: [L05](delivery-order.md#l05). A wealthy company can build an orbital
+<a id="l05"></a>Queue: [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md). A wealthy company can build an orbital
 spaceport and use it, and the supplies it controls, as leverage.
 
 ### Selected
@@ -250,11 +250,11 @@ spaceport and use it, and the supplies it controls, as leverage.
 - Measures before choosing balance rules: delivered throughput, alternative suppliers and routes,
   and the effect on public and company budgets.
 - Station looks and corporate branding are presentation, under the graphical client
-  ([L15](delivery-order.md#l15), [roadmap](roadmap.md#the-graphical-client)).
+  ([L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 
 ## L06: resource exploitation, concessions and colonies
 
-<a id="l06"></a>Queue: [L06](delivery-order.md#l06). A port is an investment in access to a
+<a id="l06"></a>Queue: [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md). A port is an investment in access to a
 planet's resources. The frontier's riches start a gold rush: a race for rights and for the costly
 infrastructure that makes them pay.
 
@@ -344,13 +344,13 @@ The term needs a clock the simulation can trust without reading the wall clock. 
   the server's chosen pacing.
 
 The first slice is a static, authored planet: one port, one extraction project and one
-company-directed colony. A generated frontier waits for it ([L12](delivery-order.md#l12), in the
+company-directed colony. A generated frontier waits for it ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md), in the
 [space plan](space-plan.md)).
 
 ## L13: settlement and terraforming
 
-<a id="l13"></a>Queue: [L13](delivery-order.md#l13). Once the frontier grows during play
-([L12](delivery-order.md#l12)), its uninhabited worlds can be settled.
+<a id="l13"></a>Queue: [L13](kanban/01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md). Once the frontier grows during play
+([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)), its uninhabited worlds can be settled.
 
 ### Selected
 
@@ -373,7 +373,7 @@ company-directed colony. A generated frontier waits for it ([L12](delivery-order
 
 ## L14: influence over governments and media
 
-<a id="l14"></a>Queue: [L14](delivery-order.md#l14). The long-term aim is a corporation with power
+<a id="l14"></a>Queue: [L14](kanban/01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md). The long-term aim is a corporation with power
 over governments and media on the scale of Earth's largest ([D-010](decision-ledger.md#d-010)).
 
 ### Selected
@@ -389,7 +389,7 @@ over governments and media on the scale of Earth's largest ([D-010](decision-led
 
 - The channels: candidates are procurement and public financing, infrastructure concessions,
   dominant supply contracts, control of transport, and owning or financing media. Regional debt is
-  planned separately ([L30](delivery-order.md#l30), [economy plan](economy-and-development-plan.md)).
+  planned separately ([L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md), [economy plan](economy-and-development-plan.md)).
 - Choose one bounded mechanic only after L03 to L06 have shown real leverage.
 
 ## Room for players who join later
@@ -399,7 +399,7 @@ once. Founding replaced the old home-region allocation: a player starts with a c
 starter ship at a neutral public spaceport and later founds a homeworld in an ungoverned region
 ([D-089](decision-ledger.md#d-089), [D-110](decision-ledger.md#d-110)). The server keeps a share of
 regions open to founding by generating more ([D-076](decision-ledger.md#d-076),
-[roadmap](roadmap.md#region-supply)).
+[kanban](kanban/README.md#corporate-power-and-planetary-development)).
 
 Open:
 
@@ -410,7 +410,7 @@ Open:
 - Late joiners enter an evolved economy. Any catch-up help needs an authored source and limits;
   earlier players' development is never undone to even the map.
 - Long simulated runs, for short and long server lives, measuring concentration, entrants'
-  chances, save growth and recovery time ([L01](delivery-order.md#l01)).
+  chances, save growth and recovery time ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
 
 ## Open engine dependencies
 

@@ -312,7 +312,7 @@ free for a player, or validation refuses the scenario ([content](content.md)).
 ## Limits and open work
 
 - Policies are native C++. A Wasm trade-policy surface is planned:
-  [L39](delivery-order.md#l39), [policy scripts](policy-scripts-plan.md).
+  [L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md), [policy scripts](policy-scripts-plan.md).
 - A job never scouts an unknown market and has no standing route; it trades only between venues
   its owner has reports of. No task is booked for either.
 - There is no maximum purchase price and no notification when a job blocks; a blocked job

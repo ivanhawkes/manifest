@@ -318,14 +318,14 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   outages.
 - Running out of oxygen or scrubbing has no consequence yet.
 - Exchanging a tank rather than refilling it, and authored banks for larger hulls:
-  [L07](delivery-order.md#l07), in the [ships plan](ships-plan.md).
-- Algae oxygen recycling, a ship upgrade that slows the draw: [L34](delivery-order.md#l34), in the
+  [L07](kanban/01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md), in the [ships plan](ships-plan.md).
+- Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
-- Storage fees join a lot's charges with consignment storage, [L16](delivery-order.md#l16); tolls
-  with gates, [L10](delivery-order.md#l10), and moongates, [L35](delivery-order.md#l35).
-- Auctions of seized cargo: [L24](delivery-order.md#l24).
-- Private-port bookings and owner access policy: [L04](delivery-order.md#l04).
-- Showing and editing a venue's fees in a client: [L15b](delivery-order.md#l15b).
+- Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
+  with gates, [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
+- Auctions of seized cargo: [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
+- Private-port bookings and owner access policy: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md).
+- Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 
 ## Decisions

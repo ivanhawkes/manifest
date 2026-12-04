@@ -124,7 +124,7 @@ Built (W22a): `HullFreighterMedium`, a medium freighter of 2,500 t on the hauler
 deuterium magazine and four crew; every number a first guess. No company flies one in a scenario yet:
 `Company::Provision` gives every company the scenario's starter hull, and only the fixture's overlay
 makes the freighter that. Deuterium pellets (`ItemDeuteriumPellets`) are an item, sold at no venue
-yet. W22b put it in play ([history](history/tasks.md#w22b)), designed below.
+yet. W22b put it in play ([history](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md)), designed below.
 
 ### W22b: the design
 
@@ -282,7 +282,7 @@ chooses the hull and the venue; a player chooses only whether and when to claim.
 - **The trading scenario's two:** `GrantFreighterMedium`, the medium freighter at Ore Highport for
   400,000 credits, and `GrantPulseCarrier` at Ore Yards for 6,000,000. A company then owns two or
   more ships; travel, policies and the snapshot already work by ship. The shipyard,
-  [L48](delivery-order.md#l48), may later replace grants or keep them as a scenario's rewards.
+  [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), may later replace grants or keep them as a scenario's rewards.
 
 #### Where deuterium is sold
 
@@ -343,7 +343,7 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
   for the blend; L37 replaced them with the velocities the cruise's ends carry (`departureVelocity`,
   `arrivalVelocity`), and a load refuses a cruise whose target or carrier is not a body of its system.
 - **Not checked:** a course passing another populated body while the drive thrusts: travel writes
-  spheres about each end's bodies alone ([L55](delivery-order.md#l55)).
+  spheres about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
 - **Done in L37.** Jettison's motion profile with a speed at each end (`Transit::EndSpeeds`) and its
   drift fly a ship that leaves with its body's velocity and arrives with the target's directly; the
   blend and its re-plotting are retired.
@@ -401,11 +401,11 @@ Each is one commit chunk, its suites and tidy passing, in this order.
 | W22b5 | Hull grants: `grants`, `Claim`, `Claims` | A company claims the freighter, flies it and refuels its deuterium, and a second claim is refused, through a save |
 | W22b6 | The override: `Travel` version 3, the fine, the harm and the revocation | The fixture's carrier overrides from Ore Yards to Brine Yards, fined for every sphere at each end, each fine reaching its station's account or its planet's treasuries; Ore's and Brine's regions lose health and happiness; its licences are revoked; and the snapshot shows each |
 
-**Done when** W22b6 is: the [W22b row](history/tasks.md#w22b)'s criterion, met 2026-11-27.
+**Done when** W22b6 is: the [W22b row](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md)'s criterion, met 2026-11-27.
 
 ## Modular oxygen banks
 
-Queued as [L07](delivery-order.md#l07). A ship's operating oxygen is a bank of tanks, not one
+Queued as [L07](kanban/01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md). A ship's operating oxygen is a bank of tanks, not one
 reserve, so a tank can be serviced while the others keep the occupants breathing
 ([D-050](decision-ledger.md#d-050)). The tanks sit outside the trade hold, and oxygen carried as
 cargo is not in the bank until it is poured in ([D-045](decision-ledger.md#d-045)).
@@ -429,12 +429,12 @@ without the others emptying first.
 kilogram's owner through consumption, partial refills, a save and a retry, refusing an overfill
 without losing the source's stock.
 
-L07's prerequisites ([W14](delivery-order.md) and [R09](delivery-order.md)) are done; like
+L07's prerequisites ([W14](kanban/README.md) and [R09](kanban/README.md)) are done; like
 every later workstream, it waits until the user has played the first loop.
 
 ## Algae oxygen recycling
 
-Queued as [L34](delivery-order.md#l34) ([D-106](decision-ledger.md#d-106)). An algae
+Queued as [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) ([D-106](decision-ledger.md#d-106)). An algae
 photobioreactor turns the occupants' exhaled carbon dioxide back into oxygen, so a ship reaches
 farther on the same tanks. It supplements the tanks and the cartridge; it never replaces them, since
 it covers only part of the need and can fail.
@@ -466,7 +466,7 @@ Two things the build must settle with the code as it is:
 
 **Open**, to settle before L34 is planned: the tiers' shares (starting points about 25%, 40% and
 50%), the cost (against the cargo holds' 27,000 credits, `data/offers/offer-cargo-holds.yaml`),
-any power ([L31](delivery-order.md#l31)), mass or volume it takes, and whether its culture must be
+any power ([L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md)), mass or volume it takes, and whether its culture must be
 bought and replaced.
 
 **Done when** a ship with the recycler reaches farther on the same tanks, alike through the

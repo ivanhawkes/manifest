@@ -554,7 +554,7 @@ defaults" is narrowed by [D-114](decision-ledger.md#d-114)'s pack beside the exe
 and [D-111](decision-ledger.md#d-111) (a save only of its own content). The goods' categories,
 ages and lists were settled in [D-058](decision-ledger.md#d-058) to
 [D-069](decision-ledger.md#d-069). How the content was built is in
-[history: Stage 2](history/stage-2.md).
+[history: Stage 2](kanban/00-epics/foundation/p2-ep-s2-stage-2-validated-content.md).
 
 ## Source
 

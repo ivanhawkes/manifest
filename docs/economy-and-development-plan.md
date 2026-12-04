@@ -26,7 +26,7 @@ the 72-hour term is
 ports, corruption, acquisition and influence.
 
 Each section below is one piece of open work, headed with its [task ID](glossary.md#task-id), whose
-row in the [delivery order](delivery-order.md) gives its place in the queue and what it waits for.
+card in the [kanban](kanban/README.md) gives its place in the queue and what it waits for.
 Each section says what the work is for, then what is **Selected** (decided by the user, to be built
 as written) and what is **Open** (to settle before or while it is built). Every number is a starting
 value for tuning, not a balance result ([scope](scope.md)).
@@ -60,7 +60,7 @@ partly built. Today an employer's finished batch appears in its holding at its v
 households buy their goods at that venue, and companies carry their own goods between venues
 ([the regional economy](economy.md), [companies](companies.md)). There is no extraction, no
 surface or orbital haul, and no charge for handling goods in a warehouse. Queue:
-[L49](delivery-order.md#l49).
+[L49](kanban/01-to-do/economy/p7-ft-l49-the-physical-chain.md).
 
 The diagram shows the whole selected chain. The middle three steps (warehouse, ship, warehouse)
 are built; the ends are not.
@@ -104,7 +104,7 @@ flowchart LR
 **Open**
 
 - The extraction rules: rates, depletion and renewal. They come with resource exploitation,
-  [L06](delivery-order.md#l06).
+  [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
 - The surface and orbital transport jobs' capacity, timing and cost, and who runs them.
 - Each handling charge's rate, basis and payer for every leg, including a producer's inbound
   handling and the final local collection. Charges are set by their owner
@@ -122,7 +122,7 @@ A [recipe](glossary.md#recipe) turns inputs into outputs at a [facility](glossar
 The Bronze project already unlocks `RecipeBronze` in one region's [knowledge](glossary.md#knowledge)
 ([governance](governance.md)), but no batch yet consumes inputs: an employer's batches make goods
 from nothing ([the regional economy](economy.md)). This work makes an unlocked recipe produce.
-Queue: [L50](delivery-order.md#l50).
+Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
 
 **Selected**
 
@@ -152,7 +152,7 @@ Queue: [L50](delivery-order.md#l50).
 
 A ship owner unloads goods into a market's warehouse and lists them for sale there, keeping title.
 The ship goes on trading while the goods wait for a better bid. Queue:
-[L16](delivery-order.md#l16); decided in [D-072](decision-ledger.md#d-072).
+[L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); decided in [D-072](decision-ledger.md#d-072).
 
 **Selected**
 
@@ -195,7 +195,7 @@ and a central clearing house (needed only if futures go ahead).
 ### L18 Freight contracts
 
 A trader posts cargo to be carried between venues, and ship owners bid to carry it for a fee. A
-ship gets work without the capital to buy cargo. Queue: [L18](delivery-order.md#l18).
+ship gets work without the capital to buy cargo. Queue: [L18](kanban/01-to-do/economy/p3-ft-l18-freight-contracts.md).
 
 - **Selected:** the cargo keeps its owner while a carrier has custody of it; the carrier sets its
   own rates ([D-098](decision-ledger.md#d-098)).
@@ -204,7 +204,7 @@ ship gets work without the capital to buy cargo. Queue: [L18](delivery-order.md#
 ### L19 Warehouse receipts
 
 Consigned goods carry a tradable title, so they are sold where they lie and the buyer collects
-them later. Queue: [L19](delivery-order.md#l19).
+them later. Queue: [L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md).
 
 - **Selected:** it builds on consignment ([L16](#l16-consignment-storage)).
 - **Open:** how a receipt is traded, and who pays storage after a sale.
@@ -213,7 +213,7 @@ them later. Queue: [L19](delivery-order.md#l19).
 
 Fresher market information, sold over the delayed [observations](glossary.md#observation) players
 already have ([trading](trading.md)). The report is also the reference price contracts settle
-against. Queue: [L20](delivery-order.md#l20).
+against. Queue: [L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md).
 
 - **Open:** who sells reports, their price and how fresh they are.
 
@@ -221,14 +221,14 @@ against. Queue: [L20](delivery-order.md#l20).
 
 A promise between two parties to deliver a quantity at a venue by a given time at a set price:
 futures without an exchange or daily settlement, and a step towards
-[options and futures](#l17-options-and-futures). Queue: [L21](delivery-order.md#l21).
+[options and futures](#l17-options-and-futures). Queue: [L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md).
 
 - **Open:** collateral and default.
 
 ### L22 Loans against stored goods
 
 Credits lent against warehoused goods at interest, the lender keeping the goods on default. Queue:
-[L22](delivery-order.md#l22).
+[L22](kanban/01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md).
 
 - **Selected:** interest is capped by the game's usury limit, `charges.maxArrearsRateBps` in
   `balance.yaml` ([D-098](decision-ledger.md#d-098)).
@@ -236,7 +236,7 @@ Credits lent against warehoused goods at interest, the lender keeping the goods 
 
 ### L23 Cargo insurance
 
-A policy a trader buys that pays claims on cargo lost. Queue: [L23](delivery-order.md#l23).
+A policy a trader buys that pays claims on cargo lost. Queue: [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md).
 
 - **Open:** premiums, cover and claims. The hosted world loses no cargo yet: insurance needs a
   cargo-loss mechanic, such as piracy, first. (The insurance and piracy effects in the
@@ -245,7 +245,7 @@ A policy a trader buys that pays claims on cargo lost. Queue: [L23](delivery-ord
 ### L24 Auctions
 
 Sales of goods left with unpaid storage fees, seized cargo and salvage. Queue:
-[L24](delivery-order.md#l24).
+[L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
 
 - **Open:** the auction's form and what is sold. Arrears' seizure today sells cargo into the
   broker's bids ([stations](stations.md)); an auction would be an alternative.
@@ -253,7 +253,7 @@ Sales of goods left with unpaid storage fees, seized cargo and salvage. Queue:
 ### L25 Escrow and letters of credit
 
 Trust between players who trade with each other directly, once play is multiplayer. Queue:
-[L25](delivery-order.md#l25).
+[L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md).
 
 - **Open:** the terms; it waits for direct player trading.
 
@@ -264,7 +264,7 @@ Trust between players who trade with each other directly, once play is multiplay
 A stretch goal ([D-073](decision-ledger.md#d-073)): derivative contracts on a market's goods. A
 future is an obligation to deliver or take a quantity at the venue at a set time and price. An
 option is a right, bought for a premium, to buy (a call) or sell (a put) at a strike price by its
-expiry. Queue: [L17](delivery-order.md#l17).
+expiry. Queue: [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md).
 
 **Selected**
 
@@ -284,7 +284,7 @@ expiry. Queue: [L17](delivery-order.md#l17).
 ## L30 Regional debt and the merchant and banking classes
 
 A region whose funds fall short can still feed its people by buying on credit, and whoever holds
-that debt gains power over the region. Queue: [L30](delivery-order.md#l30).
+that debt gains power over the region. Queue: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md).
 
 **Selected** ([D-099](decision-ledger.md#d-099))
 
@@ -310,7 +310,7 @@ that debt gains power over the region. Queue: [L30](delivery-order.md#l30).
 
 The later ages run on power and compute. A region's industry grows only as far as its power plants
 and data centres let it, which keeps a high-tech region buying fuel and chips. Queue:
-[L31](delivery-order.md#l31); decided in [D-103](decision-ledger.md#d-103).
+[L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md); decided in [D-103](decision-ledger.md#d-103).
 
 **Selected** (all ten proposals, the user's, 2026-11-21)
 
@@ -365,7 +365,7 @@ neodymium, lithium, cobalt and graphite. Prices follow supply and demand
 A tote, an eighth of a cubic metre ([D-087](decision-ledger.md#d-087)), is too coarse for the
 densest value. A tote of gold is 77,644 troy ounces, some 289 million credits at its base price, so
 no broker, maker or company in the opening scenarios can fund one and gold never trades. Queue:
-[L32](delivery-order.md#l32); decided in [D-104](decision-ledger.md#d-104).
+[L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md); decided in [D-104](decision-ledger.md#d-104).
 
 **Selected**
 
@@ -390,7 +390,7 @@ no broker, maker or company in the opening scenarios can fund one and gold never
 <a id="regional-staple-self-sufficiency-selected-2026-11-21"></a>
 
 Where a region's staples come from depends on what kind of world it is, and the shortfalls between
-regions are the trade. Queue: [L33](delivery-order.md#l33); decided in
+regions are the trade. Queue: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md); decided in
 [D-105](decision-ledger.md#d-105).
 
 **Selected**
@@ -448,4 +448,4 @@ The decisions behind these plans are in the
 [D-074](decision-ledger.md#d-074), [D-098](decision-ledger.md#d-098),
 [D-099](decision-ledger.md#d-099), [D-103](decision-ledger.md#d-103) to
 [D-105](decision-ledger.md#d-105). How the economy's design was reached is history:
-[planning, 2026-11-15](history/planning-2026-11-15.md) and [Stage 4](history/stage-4.md).
+[planning, 2026-11-15](history/planning-2026-11-15.md) and [Stage 4](kanban/00-epics/foundation/p2-ep-s4-the-network-and-stage-4-trading.md).

@@ -15,11 +15,11 @@ standalone plan's workstreams. Preserve the product decisions and host/script co
 in the linked documents. Policy scripts and graphical presentation follow the proven
 native trading loop.
 
-The [prioritised delivery order](../delivery-order.md) breaks these stages and their
+The [prioritised delivery order](../kanban/README.md) breaks these stages and their
 maintenance/amendment tasks into a dependency-ordered implementation queue. Use it
 to choose the next task; the detailed stage plans retain their acceptance contracts.
 
-Status: see the [delivery order](../delivery-order.md).
+Status: see the [delivery order](../kanban/README.md).
 The [project analysis](project-analysis-2026-11-16.md) retains the historical diagnosis.
 The amendments below are read together with the
 [decision ledger](../decision-ledger.md), which carries each selected decision once with its status,
@@ -204,7 +204,7 @@ original delivery sequence.
 
 Establish how Manifest starts and owns a game through Jettison.
 
-**Done** 2026-11-18, H07 ([status](stage-1.md#status-2026-11-18)). Use the
+**Done** 2026-11-18, H07 ([status](../kanban/00-epics/foundation/p2-ep-s1-stage-1-the-host.md)). Use the
 [detailed handoff](stage-1-host-plan.md) for the lifecycle contract, delivery slices
 and acceptance matrix. Complete its maintenance prerequisites before implementation.
 
@@ -334,7 +334,7 @@ the number of registered players or worlds advancing while they are absent.
 
 ## Handoff
 
-Stages 1 and 2 are done. The [delivery order](../delivery-order.md) names the next task and the
+Stages 1 and 2 are done. The [delivery order](../kanban/README.md) names the next task and the
 newest [session handoff](../session-handoff.md) the state it starts from; recheck both repositories
 before implementation. At each completed task, follow the session handoff guidance in
 `agent-workflow.md`: recommend continuing, compacting or starting a fresh session, and leave

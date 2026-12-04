@@ -600,7 +600,7 @@ snapshot of her. Played on the manned profile in a release build, the same comma
 credits after 4.49 days. The `company`, `query` and `remote` suites hold.
 
 Left: market views for a player (W07); the long step, which blocks the console while it runs and
-costs minutes of a release build ([L26](../delivery-order.md)); and the slice's whole fixture, with production, life support, observations and the upgrade
+costs minutes of a release build ([L26](../kanban/README.md)); and the slice's whole fixture, with production, life support, observations and the upgrade
 (W09).
 
 ## Delivered: W04, 2026-11-20
@@ -782,7 +782,7 @@ Left: trader and script facts, which the hosted world does not have until W10's 
 NPC jobs and the scripts after them, which are to read these reports and nothing else; the
 development sandbox's `prices` and `plan`, which stay privileged and apart from the hosted world;
 ship transfers, which do not exist yet; and each covered venue's report rebuilt every step from the
-book, to profile with the long step ([L26](../delivery-order.md)).
+book, to profile with the long step ([L26](../kanban/README.md)).
 
 ## Delivered: W08, 2026-11-20
 
@@ -994,7 +994,7 @@ and Jettison's at `cf26698`:
   its cost; the source's docking fee is the estimate's alone, and a failed journey's fee is not
   refunded (W18's). Their real amounts and bases,
   warehouse storage, tolls and the life support used in transit are
-  [W18](tasks.md#priority-5-stage-4-trading-automation-and-regional-development)'s. The
+  [W18](../kanban/00-epics/foundation/p2-ep-s4-the-network-and-stage-4-trading.md)'s. The
   highest estimate wins, then a source the ship is docked at, then the scenario's order of source,
   destination and item. An unknown venue gives nothing, and none above the target blocks the job.
 - **Buying**, docked at the source: the estimate again on the live ask, skipped if no longer above
@@ -1845,5 +1845,5 @@ relocation. No Stage 4 success response claims durability.
 
 A snapshot longer than the engine's default message (64 KiB) was dropped, so a remote client's view
 froze while it was. The limit is Manifest's since R02, 192 KiB (`Remote::kMaxMessageBytes`,
-[history](stage-5.md#r02-durable-io-directories-and-the-world-lock--2026-11-24)); a view past that
+[history](../kanban/03-done/foundation/p2-ft-r02-durable-i-o-and-the-world-lock.md)); a view past that
 is logged and not sent, and wants delta snapshots.

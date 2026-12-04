@@ -88,7 +88,7 @@ An item's `basePrice` is authored as text and stays text until it is used
 float. Content validation (`source/game/content/src/Content.cpp`) holds every item to
 `Simulation::IsValidBasePrice`: exact by `TryParse`, not negative, and at most
 `Decimal::Max() / 52` (`kMaxPriceMultiplier`), the most the hosted multipliers reach
-([L51](history/tasks.md), 2026-11-28). They are the design's, not a fault, multiplied together: the
+([L51](kanban/03-done/economy/p2-ft-l51-price-inflation.md), 2026-11-28). They are the design's, not a fault, multiplied together: the
 whole market's scarcity is clamped at 5 (`MarketPrice`), a venue that only wants a good adds 1.3
 (`kLocalBias`), the [broker's curve](#the-brokers-curve) nears 4 as its stock nears 0
 (`kCurveCeiling`), and an ask adds half the spread, under 2 for the `brokers.spreadBps` below 20,000
@@ -310,8 +310,8 @@ CHECK(Budget(1'050'000, 10.0, 1.0) == 22);
 - `CurvePrice` caps a price at the largest raw value rather than failing. The base-price bound
   keeps every ask under it ([base prices](#base-prices)), and no authored price comes near it.
 - Market services that sell or fix prices are open: options and futures
-  ([L17](delivery-order.md#l17)), paid price reports ([L20](delivery-order.md#l20)) and forward
-  contracts ([L21](delivery-order.md#l21)), in
+  ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)), paid price reports ([L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md)) and forward
+  contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), in
   [the economy's open plans](economy-and-development-plan.md).
 
 ## Decisions

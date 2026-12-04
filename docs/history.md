@@ -1,21 +1,14 @@
 # History
 
-Finished work, kept as it was recorded. Nothing here is current: the feature documents in the
-[index](README.md) describe what Manifest does now, and the [delivery order](delivery-order.md)
-holds the open work. Read a record for how an issue was found and solved, or why a choice was made.
-
-## Task records
-
-Each task's record, newest first within a file, as written when the task closed.
+Records of finished work, kept as they were written. Nothing here is current: the feature documents in
+the [index](README.md) describe what Manifest does now. Each task, open or finished, is a card in the
+[kanban](kanban/README.md): a finished task's card holds its row and its record, and the stages' epics
+(`s1` to `s5`) hold each stage's status and the records that were not one task's. Read a record for
+how an issue was found and solved, or why a choice was made.
 
 | File | Holds |
 | --- | --- |
-| [Finished tasks](history/tasks.md) | Every finished row of the delivery order, with its old order number, and the queue's running status as it was written |
-| [Stage 1](history/stage-1.md) | The host and the SDK import (M01 to M05, H01 to H07), 2026-11-16 to 11-18 |
-| [Stage 2](history/stage-2.md) | Validated content (C01 to C09, the goods and units reviews), 2026-11-18 to 11-19 |
-| [Stage 3](history/stage-3.md) | One hosted world, admission and queries (A02 to A07), 2026-11-19 |
-| [The network and Stage 4](history/stage-4.md) | The server (N01 to N03) and the trading loop (W02 to W21, L26 to L28), 2026-11-20 to 11-23 |
-| [Stage 5](history/stage-5.md) | The journal, backups and the distribution (R01 to R09), 2026-11-24 to 11-25 |
+| [The queue's status](history/tasks.md) | The task queue's running status as it was written, to 2026-11-25 |
 | [Planning, 2026-11-15 and 11-16](history/planning-2026-11-15.md) | The product-planning handoffs and the dependency-ordered queue's first form |
 
 ## Stage plans

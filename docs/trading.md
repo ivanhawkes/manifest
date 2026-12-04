@@ -338,19 +338,19 @@ are the other venues of that system ([Content](content.md)).
 
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
 - A tote is too coarse for the densest goods: gold never trades until cases land
-  ([L32](delivery-order.md#l32)).
+  ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
 - Each covered venue's report is rebuilt from the book every step, a marked shortcut in
   `Observe` until a profile shows it matters.
 - Ship transfers do not exist, so the rule that reports stay with the player, not the ship, has
   nothing to test yet.
 - Direct connections for starting reports are authored until gates and topology discovery replace
   them ([Space: open plans](space-plan.md)).
-- Open market services on the book: consignment listings ([L16](delivery-order.md#l16)), warehouse
-  receipts ([L19](delivery-order.md#l19)), paid price reports ([L20](delivery-order.md#l20)),
-  forward contracts ([L21](delivery-order.md#l21)), escrow between players
-  ([L25](delivery-order.md#l25)) and options and futures ([L17](delivery-order.md#l17)); see
+- Open market services on the book: consignment listings ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)), warehouse
+  receipts ([L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md)), paid price reports ([L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md)),
+  forward contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), escrow between players
+  ([L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) and options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
   [The economy: open plans](economy-and-development-plan.md).
-- Policy scripts that read reports ([L39](delivery-order.md#l39)).
+- Policy scripts that read reports ([L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
 
 ## Decisions
 

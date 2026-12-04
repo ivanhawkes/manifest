@@ -3,7 +3,7 @@
 The development console is how a developer or an administrator drives Manifest without a graphical
 client. The terminal UI is mainly for administration, but it can also play the first loop: a
 player's commands all run from it, while most
-players play in the [graphical client](roadmap.md#the-graphical-client). The console types
+players play in the [graphical client](kanban/README.md#the-graphical-client). The console types
 commands at a [hosted world](glossary.md#hosted-world), the same world a server runs, and reads
 back what a player would see. It also drives the older [sandbox](glossary.md#sandbox) simulation,
 and it can connect to a dedicated server as a player. The terminal UI, `manifest_tui`, puts the
@@ -369,7 +369,7 @@ ConsoleLine Execute(ManifestConsole &session, std::string_view command)
   read back only from a journey's cost.
 - A server's time cannot be paused or scaled from a client: no message carries it.
 - The graphical client plays the first loop on a local world ([the graphical client](client.md)); its
-  server play is open work ([roadmap](roadmap.md#the-graphical-client)).
+  server play is open work ([kanban](kanban/README.md#the-graphical-client)).
 
 ## Decisions
 
@@ -381,10 +381,10 @@ The console's decisions are in the
 [D-107](decision-ledger.md#d-107) (the TUI's burn controls may be plainer than the graphical
 client's), [D-114](decision-ledger.md#d-114) (the TUI in the bundle) and
 [D-125](decision-ledger.md#d-125) (requests resent on the ledger's sequences). How the console came to
-be is in the records: [A06](history/stage-3.md#a06-the-console-apart-from-ftxui--2026-11-19),
-[N02](history/stage-4.md#n02-the-dedicated-server-and-remote-tui--2026-11-20),
-[W15](history/stage-4.md#w15-the-vertical-slice-through-the-console--2026-11-20) and
-[L26](history/stage-4.md#l26-the-consoles-long-step--2026-11-20).
+be is in the records: [A06](kanban/03-done/foundation/p2-ft-a06-the-console-apart-from-ftxui.md),
+[N02](kanban/03-done/foundation/p2-ft-n02-the-dedicated-server-and-remote-tui.md),
+[W15](kanban/03-done/foundation/p2-ft-w15-the-vertical-slice.md) and
+[L26](kanban/03-done/foundation/p2-ft-l26-the-consoles-long-step.md).
 
 ## Source
 

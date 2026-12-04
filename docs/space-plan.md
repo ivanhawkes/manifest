@@ -6,19 +6,19 @@ traffic lanes and gates. What is built is in
 [space: star systems, lanes, gates and cruising](space.md); read that first. The journeys a
 company's ship makes on top of it are [travel](travel.md)'s.
 
-Each section names its task in the [delivery order](delivery-order.md), which sets when it is done.
+Each section names its task in the [kanban](kanban/README.md), which sets when it is done.
 A rule marked *selected* is the user's decision; everything else is a proposal or an open question.
 
 | Task | What it delivers |
 | --- | --- |
-| [L08](delivery-order.md#l08) | Several star systems in the hosted world, joined by lanes and gates, with journeys that survive a save |
-| [L09](delivery-order.md#l09) | The stargate rules, and the space and engine parts they need |
-| [L10](delivery-order.md#l10) | The first gate pair delivered to an unconnected system |
-| [L11](delivery-order.md#l11) | Rival gate pairs into systems that already have one |
-| [L12](delivery-order.md#l12) | Generated frontier systems published during live play |
-| [L35](delivery-order.md#l35) | Moongates |
-| [L36](delivery-order.md#l36) | Station traffic lanes (parked) |
-| [L38](delivery-order.md#l38) | Gate refinements |
+| [L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md) | Several star systems in the hosted world, joined by lanes and gates, with journeys that survive a save |
+| [L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
+| [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
+| [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
+| [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
+| [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
+| [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
+| [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate refinements |
 
 ## Several systems in the hosted world (L08)
 
@@ -68,10 +68,10 @@ whoever owns a gate controls who may use it.
 
 <a id="l09"></a><a id="l10"></a><a id="l11"></a><a id="l12"></a>
 
-The tasks build it in this order: the rules and the parts they need ([L09](delivery-order.md#l09)),
-one pair to a system that exists but has no lane ([L10](delivery-order.md#l10)), rival pairs
-([L11](delivery-order.md#l11)), then systems generated during play
-([L12](delivery-order.md#l12)). The direction is [D-017](decision-ledger.md#d-017).
+The tasks build it in this order: the rules and the parts they need ([L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md)),
+one pair to a system that exists but has no lane ([L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
+([L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md)), then systems generated during play
+([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
 
 ### Selected rules
 
@@ -94,7 +94,7 @@ A stargate opens access, and nothing else. Building a spaceport, taking a region
 granting resource rights are separate operations. The gate grants no planet, settles no colony and
 does not start the 72-hour exploitation term of a [concession](glossary.md#concession), which still
 starts at an operational spaceport ([planetary development](planetary-development-plan.md),
-[L06](delivery-order.md#l06)).
+[L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
 
 ### An expedition's life
 
@@ -186,7 +186,7 @@ cannot open a second system at once.
 
 An expedition, like the exploitation term, counts server-running time: time the server is up,
 observed by the host and recorded with the world. No running-time clock exists in Manifest today;
-the same bridge is needed by [L06](delivery-order.md#l06).
+the same bridge is needed by [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
 
 - Shutdown consumes no flight time; disconnection does not pause it.
 - Wall-clock reads stay out of deterministic systems and replay. The host records elapsed
@@ -270,7 +270,7 @@ design.
 
 A government or a company may fund its own pair into a system that already has one, without the
 incumbent's permission, including a parallel pair between the same two systems
-([L11](delivery-order.md#l11)).
+([L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md)).
 
 - Each pair has its own gates, owner and access policy; no owner's gate is shared automatically.
 - The rival's remote gate flies on its own expedition, under the same rules, and the incumbent's
@@ -409,7 +409,7 @@ What a gate does not do yet ([gates](space.md#gates) is what it does):
 
 The presentation of space (a jump's cutscene, the destination's models held while they stream in,
 a body's look as data, the station dressing, thruster glow and ports) is the graphical client's:
-[L15](delivery-order.md#l15), in the [roadmap](roadmap.md#the-graphical-client).
+[L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md), in the [kanban](kanban/README.md#the-graphical-client).
 
 ## Decisions
 
