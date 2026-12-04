@@ -228,7 +228,7 @@ Every message is sealed to keys made, connection by connection, with the server'
 ([D-081](decision-ledger.md#d-081)): the token in the hello included, so no one on the path reads it
 or poses as the server. How the handshake and the sealing work is Jettison's
 ([networking](../../jettison/docs/networking.md),
-[J01](../../jettison/docs/history/neutral-sdk.md#j01-encryption)). TLS is not used, since it does not run over UDP.
+[J01](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md)). TLS is not used, since it does not run over UDP.
 
 The server reads its secret key at start (`Remote::ReadServerKey`) and fails, naming the file, when
 the file is missing or holds no key. `manifest-token key` writes it through Jettison's durable

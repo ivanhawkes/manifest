@@ -11,7 +11,7 @@ commands and queries as the [terminal UI](console.md).
 
 `Manifest::Host::MakeGame(scenario)` makes Manifest's `Host::Game`, the one `Host::Start` composes
 for the server. The client hands it to `Jettison::App::RunRenderApplication`, and the shell starts
-it through a session of its own ([Jettison's J30](../../jettison/docs/history/neutral-sdk.md#j30-shell-session)).
+it through a session of its own ([Jettison's J30](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j30-the-shell-started-through-a-session.md)).
 The client keeps a reference to the game, so `Host::HostedServices(game)` reaches the world's
 identities and requests wherever the session is held.
 

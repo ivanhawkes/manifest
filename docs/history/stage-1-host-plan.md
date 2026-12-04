@@ -23,7 +23,7 @@ the space sample, not deferred solely to a future server milestone.
 
 Slices 1–5 are done (slice 4, H06, and slice 5, H07, in Manifest); Stage 1 is closed. The
 [delivery order's status](../delivery-order.md) is the canonical status. Jettison's
-[history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration) records what the
+[history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md) records what the
 engine slices built (`Jettison::Host`: `Host::Session`, `Host::Game`, `host/Package.h`). The
 evidence below describes the engine before those slices, and it is why they exist.
 

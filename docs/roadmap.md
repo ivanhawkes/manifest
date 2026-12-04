@@ -25,7 +25,7 @@ settled.
   - Companies: the long-haul trader (7,200 totes) is in no scenario. Keep it as the hull the skill
     tree balances against?
   - Persistence: [D-115](decision-ledger.md#d-115) makes a reusable off-thread writer Jettison's,
-    and Jettison's roadmap has no item for it. Add one?
+    and Jettison's kanban has no card for it. Add one?
   - Travel: fuel is priced on the straight line at departure, not the course flown. Intended?
   - Policies: no shipped scenario has NPC traders, only a test overlay. Intended?
   - Host: [D-070](decision-ledger.md#d-070)'s "nothing defaults" contradicts
@@ -62,7 +62,7 @@ ship gets a settled purpose ([L48](delivery-order.md#l48)). The designs are in t
 The dedicated server runs a world with no player connected, and recovers it after a crash. Before it
 is hosted for the public, the service is hardened, profiled and soaked unattended
 ([L01](delivery-order.md#l01)); its connections are already sealed to the server's key (Jettison's
-[J01](../../jettison/docs/history/neutral-sdk.md#j01-encryption), [D-081](decision-ledger.md#d-081)). Saves move off the thread
+[J01](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md), [D-081](decision-ledger.md#d-081)). Saves move off the thread
 that steps the world, so a growing world's writes stall neither a step nor a frame
 ([L40](delivery-order.md#l40)). The built contracts are [the
 server](server.md), [persistence](persistence.md) and [the host](host.md).
@@ -161,12 +161,12 @@ market, travel, flight and service screens. What is still to come:
   pad's look as data (its paint, poles, floodlights' aim and a reserved pad's blinking lamps); and
   the floodlights' shadows.
 - **A nozzle's glow** smooth and free of extra models, on an emissive scale per draw
-  ([J27](../../jettison/docs/roadmap.md#j27)), so a hull drawn from a model can glow too.
+  ([J27](../../jettison/docs/kanban/01-to-do/rendering/p4-ft-j27-rendering-not-yet-placed.md)), so a hull drawn from a model can glow too.
 - **A jump's cutscene** that the jump waits on, its arrival binding the gate
-  ([J22](../../jettison/docs/roadmap.md#j22)); and a jump holding its effect while the new system's
-  models stream in ([J13](../../jettison/docs/history.md#j13)).
+  ([J22](../../jettison/docs/kanban/01-to-do/rendering/p4-ft-j22-cinematics-and-grading-leftovers.md)); and a jump holding its effect while the new system's
+  models stream in ([J13](../../jettison/docs/kanban/03-done/rendering/p2-ft-j13-a-scenes-models-asked-for-as-it-loads.md)).
 - **Thruster ports** placed by a hull's definition, on a hull drawn from a model as well as a proxy
-  ([J24](../../jettison/docs/roadmap.md#j24)).
+  ([J24](../../jettison/docs/kanban/01-to-do/rendering/p4-ft-j24-sorted-and-soft-particles.md)).
 - **A station's collision** kept to its layout's decks and piers when it is drawn from a model; a
   station of no layout needs the model's own collision mesh
-  ([J12](../../jettison/docs/history.md#j12)), and until then its model is reported and left out.
+  ([J12](../../jettison/docs/kanban/03-done/simulation/p2-ft-j12-a-gltf-models-collision-mesh.md)), and until then its model is reported and left out.

@@ -91,7 +91,7 @@ its parse, so `cli_serve_no_tokens` and `cli_serve_no_world` gave way to the def
 
 The engine gap R06 named, provisioned in Jettison before R07: its `imgui` target is ImGui's core
 and its FreeType rasteriser, and `imgui_backends` the GLFW and Vulkan backends, which `render`
-alone links ([Jettison's history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)).
+alone links ([Jettison's history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md)).
 Its `devtools_alone` test links `Devtools` alone and fails on a `libvulkan` or `libglfw` among its
 `NEEDED` or mapped while it runs. Here, `manifest_tui` on pin `02c61a0` needed `libvulkan.so.1`;
 on `e9498c1` it needs `libdl`, `libstdc++`, `libm`, `libgcc_s`, `libpthread` and `libc`, and ran
@@ -175,7 +175,7 @@ because a journal nothing has read is not evidence: R04 starts it from a snapsho
 [The contract](stage-5-recovery-plan.md#durable-io-directories-and-the-world-lock-r02-2026-11-24), on pin `02c61a0`. Jettison's `WriteFileDurably` flushed a file and its own
 directory but not the directories it made on the way, and nothing held a directory to one process, so
 Jettison provisioned `Core::CreateDirectoriesDurably` and `Core::FileLock`
-([its history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)). Manifest's part is
+([its history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md)). Manifest's part is
 small: `Host::OpenWorldDirectory` makes a world's root durably and 0700 and holds its lock, refusing a
 second opener by name (the `host` suite); and the token file, which was renamed into place with no
 flush, goes through `WriteFileDurably`. No server opens a world yet: R03 gives `--serve` the option

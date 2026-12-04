@@ -854,7 +854,7 @@ The console's long step, on pin `13bd9db` with one engine provision:
   evaluating orbits, since physics placed each pad, deck and buggy on a station's rails by the
   station's whole orbit chain; Manifest's systems together were under 5%, the trade's 1.7%. The
   engine now places a rails body once a step for everything on it, to the same bits
-  ([Jettison's history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)): 13 µs
+  ([Jettison's history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md)): 13 µs
   a step, Ore to Brine about 4 min 50 s. What is left is the engine's movement, spread over Jolt's
   update of each frame's world, the docks, the spatial index and the cruise.
 - **The budget.** `step-budget`, a ctest of its own run serially, times a cruising step in an
@@ -1043,7 +1043,7 @@ and Jettison's at `cf26698`:
 - **Left.** Scouting an unknown market, a standing route and Wasm policies; the charges' real amounts and the
   ones not yet charged (W18). A ship flown in to a pad stops out along its normal first, Jettison's stopgap for one that
   circled its pad until the pad lapsed, as Ada's did at Ore in the zero-client run; the quality
-  solution is Jettison's ([roadmap](../../../jettison/docs/roadmap.md)).
+  solution is Jettison's ([roadmap](../../../jettison/docs/kanban/README.md)).
 
 ## Delivered: L28, 2026-11-21
 

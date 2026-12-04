@@ -13,7 +13,7 @@ tasks.
 
 Done: M01–M04, H01, H06 and H07 in Manifest ([session handoff](../session-handoff.md)); H02–H05, and
 the Jettison rows A01 and W01 ahead of their place in this order, in Jettison
-([history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)). **Stage 1 is
+([history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md)). **Stage 1 is
 closed** (H07): the SDK pin is `e53681e`, which answers the engine cross-review of H02–H05, A01 and
 W01, and the acceptance matrix passed against its fetch with no sibling checkout. C01 is done
 (2026-11-18): the [schema contract](stage-2-content-plan.md#schema-contract-c01-2026-11-18) names
@@ -40,7 +40,7 @@ validates the pack against the directory's manifest to the byte; no Jettison gap
 cross-review of the stage's commits, then A02.
 
 - Jettison's G01, a generic rendered shell with the space gameplay moved to its sample, is done
-  (2026-11-18, [history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration)),
+  (2026-11-18, [history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md)),
   with a game of no space run in its smoke test. It did not gate Stage 1; L15's graphical client
   stands on it.
 

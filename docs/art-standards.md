@@ -122,7 +122,7 @@ letters and digits joined by single hyphens. The cook refuses a file that breaks
   (`jawOpen`, `eyeBlinkLeft`), as the [characters plan](../../jettison/docs/characters.md) has
   them.
 - **Nodes with a role** carry it as a prefix **(engine)**: `collision-<name>` for a collision
-  mesh ([J12](../../jettison/docs/history.md#j12)), never drawn; `socket-<name>` for an empty that
+  mesh ([J12](../../jettison/docs/kanban/03-done/simulation/p2-ft-j12-a-gltf-models-collision-mesh.md)), never drawn; `socket-<name>` for an empty that
   marks where something attaches. Lights and cameras are placed in scene files, not exported.
 
 ## Scale, axes and origins
@@ -257,7 +257,7 @@ textures:
 The shaders fetch each set from a stream of its own, by vertex pulling, and only the sets a
 material reads; the cook quantises each set over its own range. The design, and why a fixed vertex
 or a shader variant per count was rejected, are Jettison's
-[J64](../../jettison/docs/history.md#j64). Vertex colour sets (`COLOR_n`) go the same way, declared
+[J64](../../jettison/docs/kanban/03-done/content-and-mods/p2-ft-j64-texture-coordinate-sets-by-role.md). Vertex colour sets (`COLOR_n`) go the same way, declared
 as `colorSets` with roles.
 
 ## Exporting from Blender
@@ -283,15 +283,15 @@ shapes for characters.
 ## What Jettison supports
 
 Jettison's side of the standard, [the art standards'
-support](../../jettison/docs/roadmap.md#a-separate-track-the-art-standards-support), is done:
+support](../../jettison/docs/kanban/README.md#groups), is done:
 
-- [J64](../../jettison/docs/history.md#j64): texture coordinate sets by role, through vertex
+- [J64](../../jettison/docs/kanban/03-done/content-and-mods/p2-ft-j64-texture-coordinate-sets-by-role.md): texture coordinate sets by role, through vertex
   pulling, at most eight a mesh, and vertex colour sets the same way.
-- [J65](../../jettison/docs/history.md#j65): the material library, bound by a glTF material's name.
-- [J66](../../jettison/docs/history.md#j66): the cook reads the map words (colour space, `orm`,
+- [J65](../../jettison/docs/kanban/03-done/content-and-mods/p2-ft-j65-the-material-library.md): the material library, bound by a glTF material's name.
+- [J66](../../jettison/docs/kanban/03-done/content-and-mods/p2-ft-j66-the-standards-names-in-the-cook.md): the cook reads the map words (colour space, `orm`,
   `mask`, 16-bit sources), refuses material extensions, and reads `collision-` and `socket-`
-  nodes, the collision mesh with [J12](../../jettison/docs/history.md#j12).
-- [J67](../../jettison/docs/history.md#j67): Jettison's test content laid out by this standard, and
+  nodes, the collision mesh with [J12](../../jettison/docs/kanban/03-done/simulation/p2-ft-j12-a-gltf-models-collision-mesh.md).
+- [J67](../../jettison/docs/kanban/03-done/content-and-mods/p2-ft-j67-test-content-in-the-standards-layout.md): Jettison's test content laid out by this standard, and
   its content-file rule pointing here.
-- [J70](../../jettison/docs/history.md#j70): a model's transparent library materials drawn in the
+- [J70](../../jettison/docs/kanban/03-done/content-and-mods/p2-ft-j70-library-materials-drawn-as-modelled.md): a model's transparent library materials drawn in the
   transparent pass, and its library materials loaded with it.

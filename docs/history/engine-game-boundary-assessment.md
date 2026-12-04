@@ -12,7 +12,7 @@ to the old engine scope describe the inspected baseline.
 
 **Status, 2026-11-18:** the extraction is done in Jettison and is in Manifest's SDK pin
 `fafa758`. The H02–H05, A01 and W01 rows of
-[Jettison's history](../../../jettison/docs/history.md#neutral-sdk-and-manifest-integration) record
+[Jettison's history](../../../jettison/docs/kanban/00-epics/foundation/p2-ep-j97-neutral-sdk-and-manifest-integration.md) record
 it, along with the enforcement checks below that now exist in Jettison: the dependency checks,
 the consumer matrix and the neutral-startup registration check. The evidence table below is the
 2026-11-15 baseline, and the lines it cites no longer exist. Manifest's side of these checks

@@ -26,7 +26,7 @@ blocked trying to unload what was gone (`World::LeaveLot` now shrinks the lot, a
 and a job bid on contracts it could not deliver within their window, defaulting on its bond. Those
 three are fixed. The fourth, a snapshot longer than a network packet dropped (the trading scenario's
 is 63,567 bytes of 65,536), the user booked for Jettison's next change, a message split across
-packets ([Jettison's roadmap](../../../jettison/docs/roadmap.md)),
+packets ([Jettison's roadmap](../../../jettison/docs/kanban/README.md)),
 and delta snapshots in Manifest only if that is not enough.
 
 ## W14: Stage 4 closed — 2026-11-23
@@ -125,7 +125,7 @@ reports, and docking and berth fees are charged at nominal values, each venue's 
 expected no Jettison gap; the zero-client run found one, a ship that circled the point above its pad
 at Ore until its reservation lapsed. Jettison's docks now bring a ship to rest out along its pad's
 normal first, a stopgap, the quality solution on
-[Jettison's roadmap](../../../jettison/docs/roadmap.md).
+[Jettison's roadmap](../../../jettison/docs/kanban/README.md).
 No suite had fast-forwarded a blocked job; the `policy` suite does since L28.
 
 ## L28: docked fleets and the fast-forward — 2026-11-21

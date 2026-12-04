@@ -61,7 +61,7 @@ How: [content, scenarios and validation](content.md).
 | [Scenarios](glossary.md#scenario) and [game modes](glossary.md#game-mode) | In | A world starts from authored data, not code |
 | Manifest's content as a Jettison [mod](glossary.md#mod) (`mods/manifest`) | In | Overlays layer through the engine's own mounts ([files and mods](../../jettison/docs/files-and-mods.md)) |
 | Policy scripts in Wasm | Planned, [L39](delivery-order.md#l39) | Players' and modders' trading policy as bounded inputs to native rules ([policy scripts plan](policy-scripts-plan.md)) |
-| Player-facing text in English, French, German and Japanese | In, L43 ([history](history/tasks.md)) | Every string key in all four tables (the user's, 2026-11-22), which a check holds ([languages](client.md#languages)). The tables are for stress-testing the GUI now, German's long words, French's diacritics and Japanese kanji, and for native translators later, who replace the first drafts before release. The engine's mechanism is `Ui::StringTable` ([Jettison's UI](../../jettison/docs/ui.md), open parts [J15](../../jettison/docs/roadmap.md#j15)) |
+| Player-facing text in English, French, German and Japanese | In, L43 ([history](history/tasks.md)) | Every string key in all four tables (the user's, 2026-11-22), which a check holds ([languages](client.md#languages)). The tables are for stress-testing the GUI now, German's long words, French's diacritics and Japanese kanji, and for native translators later, who replace the first drafts before release. The engine's mechanism is `Ui::StringTable` ([Jettison's UI](../../jettison/docs/ui.md), open parts [J15](../../jettison/docs/kanban/01-to-do/ui-and-localisation/p3-ft-j15-right-to-left-scripts-steams-language.md)) |
 
 ## Host, server and clients
 
@@ -80,7 +80,7 @@ How: [the host](host.md), [the server](server.md), [the console and the terminal
 | The world catching up for time the server was down | Deferred | Downtime pauses the world ([D-011](decision-ledger.md#d-011)) |
 | Saves off the step's thread | Planned, [L40](delivery-order.md#l40) | A large snapshot should not stall the step ([D-115](decision-ledger.md#d-115)) |
 | Stage 5's loose ends (TUI retry, the bundle test, debug files) | In, [L41](history/tasks.md#l41) | The TUI resends a lost request ([D-125](decision-ledger.md#d-125)); CI runs the bundle in containers |
-| Encrypted connections, hosting outside a trusted network | In, Jettison's [J01](../../jettison/docs/history/neutral-sdk.md#j01-encryption) | Every connection sealed to the server's key, which clients pin ([D-081](decision-ledger.md#d-081)) |
+| Encrypted connections, hosting outside a trusted network | In, Jettison's [J01](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md) | Every connection sealed to the server's key, which clients pin ([D-081](decision-ledger.md#d-081)) |
 | Deployment hardening, capacity profiling, unattended soak | Planned, [L01](delivery-order.md#l01) | Before public hosting |
 | The graphical client | In for the first loop ([the graphical client](client.md)); the rest planned, [L15](delivery-order.md#l15) | Shares the server interface with the TUI ([D-012](decision-ledger.md#d-012)); its screens are listed in the [roadmap](roadmap.md#the-graphical-client) |
 | The development [sandbox](glossary.md#sandbox) | In | The older skill-tree and effects model, reached only from the console ([the sandbox](sandbox.md)) |
