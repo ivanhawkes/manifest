@@ -31,9 +31,10 @@ if [[ -n "$log" ]]; then
 fi
 
 # A gate that passed is not run again on the same inputs (--force runs it): the working tree's files,
-# tracked or untracked and not ignored, *.md aside (no stage reads them), the toolchain and the
-# options, read through a scratch copy of the index. The engine is in it by its pin; a preset built
-# against a local engine (JETTISON_SOURCE_DIR) is not, so such a gate always runs and is not kept.
+# tracked or untracked and not ignored, *.md aside (the checks that read them run first, on every
+# run), the toolchain and the options, read through a scratch copy of the index. The engine is in it
+# by its pin; a preset built against a local engine (JETTISON_SOURCE_DIR) is not, so such a gate
+# always runs and is not kept.
 # The presets set every option a stage depends on, so a build's cache cannot hold one the key misses.
 gate_key() {
   local index tree
@@ -55,6 +56,16 @@ gate_key() {
     echo "$werror $asan $release $tidy"
   } | sha256sum | cut -d' ' -f1
 }
+# Links between the repository's files and to their headings, offline, and every kanban card held to
+# the website's front matter, its name and its folder (docs/kanban/README.md); under a second, on
+# every run.
+echo "==> markdown links and kanban cards"
+if ! git ls-files -z '*.md' | xargs -0 lychee --offline --include-fragments --no-progress ||
+  ! python3 scripts/kanban.py check ||
+  ! python3 -m pytest -q -p no:cacheprovider scripts/test_kanban.py; then
+  echo "gate FAILED: markdown links or kanban cards" >&2
+  exit 1
+fi
 gate_passed=build/gate-passed
 key="$(gate_key)"
 if ! "$force" && [[ "$key" != local-engine && -e "$gate_passed/$key" ]]; then

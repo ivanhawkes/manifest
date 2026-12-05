@@ -264,10 +264,7 @@ same file in Jettison and Manifest.
 7. **Wait on the user.** A `## Waiting on the user` section in the card it holds up; take it out
    when settled.
 8. **Check.** `scripts/kanban.py check` and the link check (`lychee --offline --include-fragments`
-   over `git ls-files '*.md'`); run them before a commit that touches cards. They join the gate
-   with the pin move of [L73](01-to-do/process/p1-ft-l73-kanban-checks-in-the-gate.md); until then, `kanban.py` runs from Jettison's shell, which
-   has its YAML and schema packages: `cd ../jettison && devenv shell -- python3
-   ../manifest/scripts/kanban.py check`.
+   over `git ls-files '*.md'`) run first in the gate; run them before a commit that touches cards.
    Stage cards by path (`git add docs/kanban/...`); a `move` is a `git mv`, staged already.
 
 Never edit a card's file name by hand once it is linked: `move` renames and relinks together. A
