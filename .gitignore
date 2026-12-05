@@ -32,3 +32,4 @@ imgui.ini
 
 # clangd index
 .cache/
+__pycache__/
