@@ -69,6 +69,15 @@ In this order; the engine's parts follow
    pinned at J107.
 2. **Bandwidth.** Measure a view's size and its compression at step 0 and in a grown world, then pin
    Jettison past J108 and J109.
+   *Measured (2026-12-06, `manifest-views`, the trading scenario, a new player who does not
+   trade):* a view is 89,771 bytes at day 0, 129,744 at day 7 and 162,269 at day 30, level to
+   day 90; what grows is the tenders for the stations' needs, open and kept closed. That is 85% of
+   `kMaxMessageBytes`. zstd at level 1 makes it 7,786 to 13,041 bytes, 11.5 to 12.5 times
+   smaller, at 1.4 GB/s (about 0.1 ms a view); level 3 is within 2% of it, and level 19 is 17%
+   smaller at 2 MB/s, too slow. Against the view of one or ten seconds before as zstd's prefix
+   (`--patch-from`) it is 37 to 65 bytes: an idle player's view changes in about six bytes over ten
+   seconds. At 60 sessions and day 30 that is 9.7 MB/s raw, 0.8 MB/s compressed, and under 10 KB/s
+   as deltas with their seals and ENet's headers.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
    with bots: step time, memory, save growth, flush and snapshot stalls, traffic, and recovery time
    from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's

@@ -19,6 +19,14 @@ target_link_libraries(manifest-bot PRIVATE
     Manifest::Client Manifest::Host Manifest::Remote Jettison::Core Jettison::Reflect Jettison::Vfs
     manifest_warnings)
 
+# A new player's views over a world's first days, written as the server encodes them, for measuring
+# their size and compression (L01). A development tool, not shipped.
+add_executable(manifest-views views.cpp)
+set_target_properties(manifest-views PROPERTIES FOLDER "Apps")
+target_link_libraries(manifest-views PRIVATE
+    Manifest::Client Manifest::Host Manifest::Query Manifest::Remote Jettison::Core Jettison::Serialise
+    Jettison::Sim manifest_warnings)
+
 # The content validator: the host's options and loading, with no world.
 add_executable(manifest-validate validate.cpp)
 set_target_properties(manifest-validate PROPERTIES FOLDER "Apps")

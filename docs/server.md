@@ -220,7 +220,9 @@ at step 0 (measured 2026-11-23), which Jettison's 64 KiB default dropped ten ord
 under the 256 KiB at which an unreliable message still crosses whole. A view longer than the limit
 is logged and not sent. With each known venue's fees in it ([stations](stations.md#saves-and-the-snapshot)), a new
 player's view in that scenario, twelve markets at step 2, is 89,618 bytes, 7,431 of them the fees
-(measured 2026-11-28): under half the limit.
+(measured 2026-11-28): under half the limit. It grows with the stations' tenders, to 162,269 bytes
+at day 30 and level after, 85% of the limit (`manifest-views`, measured 2026-12-06), which
+compression and deltas answer ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
 
 ### Connections are sealed
 
@@ -486,7 +488,8 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   - `include/manifest/remote/Keys.h`: `ReadServerKey`, `WriteServerKey`, `PinnedServer`,
     `ServerList`, `ReadServers`, `PinnedKey`.
 - `source/apps/manifest/main.cpp`: `--serve`, its loop and status line;
-  `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/servers.yaml`: the server list a build ships.
+  `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/views.cpp`:
+  `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/servers.yaml`: the server list a build ships.
 - Tests: the `remote` suite (`source/game/remote/tests/RemoteTests.cpp`); `cli_serve`
   (`source/apps/manifest/serve-smoke.sh`: served with no client, killed, recovered, stopped,
   restored, and its key made, refused a replacement unasked, and refused missing or holding no key);
