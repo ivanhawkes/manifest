@@ -4,7 +4,7 @@
 # the trading loop while the server logs a status line a second; the server is killed outright and
 # started again on the same world and port, and the players reconnect and send again what they had not
 # heard complete. The bot exits 0 only when every request it sent was answered, each player sent some,
-# and the server's status lines name the sessions.
+# and the server's status lines name the sessions and the traffic sent them.
 # bot-smoke.sh <manifest> <manifest-token> <manifest-bot> <content directory>
 set -euo pipefail
 
@@ -59,4 +59,7 @@ grep -q '3 players: every request answered' "$work/bot.log" || fail 'not every r
   || fail 'a player sent nothing'
 grep -qE 'player [0-9] .*[1-9][0-9]* reconnections' "$work/bot.log" || fail 'no player reconnected'
 grep -qE 'status: step [0-9]+, .*, 3 sessions, ' "$work/server.log" || fail 'no status line named the sessions'
+grep -qE 'status: .*, 3 sessions, .*, sent [0-9.]+ MiB \(([1-9]|0\.[1-9])' "$work/server.log" \
+  || fail 'no status line counted the snapshots sent'
 grep -F '[bot]' "$work/bot.log"
+grep -m 1 -E 'status: .*, 3 sessions, ' "$work/server.log"

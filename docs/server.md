@@ -325,7 +325,7 @@ Every status interval the server logs what a soak watches
 ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)):
 
 ```console
-[info] [manifest] status: step 604, 0.0 s dropped (0.0 s since the last), 3 sessions, 20 requests run, longest poll 10.1 ms, advance 67.5 ms (flush 16.6 ms, snapshot 50.8 ms), publish 3.5 ms, resident 32.3 MiB, world 1.9 MiB, backups 2.2 MiB
+[info] [manifest] status: step 60, 0.0 s dropped (0.0 s since the last), 3 sessions, 3 requests run, longest poll 10.8 ms, advance 22.4 ms (flush 22.3 ms, snapshot 0.0 ms), publish 0.1 ms, resident 28.1 MiB, world 0.3 MiB, backups 0.0 MiB, sent 0.0 MiB (9.4 KiB/s), received 0.0 MiB (1.6 KiB/s)
 ```
 
 | Figure | What it is |
@@ -336,6 +336,7 @@ Every status interval the server logs what a soak watches
 | longest advance | The longest run of due steps, with its flush and snapshot (`Host::Journal::TakeCosts`), the snapshot's backup included |
 | longest publish | The longest sending of replies and snapshots |
 | resident, world, backups | The process's resident memory, from `/proc`, and the bytes under the world's and the backups' directories |
+| sent, received | Every connection's sealed bytes since the start, and their rate since the last line (Jettison's `TotalTraffic`, [J107](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)); ENet's headers and acknowledgements are the host's to count |
 
 ### Load it with bots
 
@@ -477,7 +478,7 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   - `include/manifest/remote/Protocol.h`: `kProtocol`, `kVersion`, `kMaxMessageBytes`, `Kind`,
     `Welcome`, `Submit`, `Reply`, `RegisterTypes`.
   - `include/manifest/remote/Server.h`: `Server` (`Poll`, `Publish`, `Stop`, `Stopping`,
-    `PublicKey`, `SessionCount`).
+    `PublicKey`, `SessionCount`, `Traffic`).
   - `include/manifest/remote/Client.h`: `Client` (`Hold`, `Poll`, `Submit`, `Retry`, `Disconnect`,
     `Welcomed`, `Closed`, `Refused`, `Latest`).
   - `include/manifest/remote/Tokens.h`: `Credential`, `TokenFile`, `ReadTokens`, `WriteTokens`,
@@ -490,7 +491,7 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   (`source/apps/manifest/serve-smoke.sh`: served with no client, killed, recovered, stopped,
   restored, and its key made, refused a replacement unasked, and refused missing or holding no key);
   `bot_smoke` (`source/apps/manifest/bot-smoke.sh`: three bot players through a kill and restart,
-  every request answered, each reconnected, and the status line naming their sessions);
+  every request answered, each reconnected, and the status line naming their sessions and traffic);
   `cli_serve_missing_tokens`, `cli_serve_no_home`, `token_no_home`, `token_revoke_none`,
   `token_no_arguments`; the `console` suite's connect case; the graphical client's `client_model`
   server case and `client_serve` (`source/apps/client/client-serve.sh`).

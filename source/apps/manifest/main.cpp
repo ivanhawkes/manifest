@@ -26,6 +26,7 @@
 #include <manifest/remote/Server.h>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -43,6 +44,7 @@
 #include <vector>
 
 #include <jettison/core/Log.h>
+#include <jettison/net/Protocol.h>
 #include <jettison/platform/Crash.h>
 #include <jettison/platform/Paths.h>
 #include <jettison/script/ScriptHost.h>
@@ -61,7 +63,8 @@ constexpr Jettison::Core::Category kManifest{"manifest"};
 constexpr std::chrono::milliseconds kPollWait{10};
 constexpr std::chrono::milliseconds kStopWait{2'000};
 
-constexpr double kMebibyte = 1024.0 * 1024.0;
+constexpr double kKibibyte = 1024.0;
+constexpr double kMebibyte = kKibibyte * 1024.0;
 
 volatile std::sig_atomic_t g_stopping = 0;
 
@@ -225,7 +228,22 @@ struct Status
 	std::chrono::nanoseconds longestPublish{};
 	double dropped{0.0};
 	std::chrono::steady_clock::time_point due;
+
+	// The sealed bytes sent and received by the last line, and when it was logged.
+	std::uint64_t sent{0};
+	std::uint64_t received{0};
+	std::chrono::steady_clock::time_point since;
 };
+
+
+// Bytes either way, every channel's together.
+std::uint64_t Bytes(const std::array<Jettison::Net::Count, Jettison::Net::kChannelCount> &counts)
+{
+	std::uint64_t bytes = 0;
+	for (const Jettison::Net::Count &count : counts)
+		bytes += count.bytes;
+	return bytes;
+}
 
 
 void LogStatus(
@@ -234,18 +252,27 @@ void LogStatus(
     const std::filesystem::path &backups)
 {
 	const Manifest::Host::Journal::Costs costs = journal.TakeCosts();
+	const Jettison::Net::Traffic traffic = server.Traffic();
+	const std::uint64_t sent = Bytes(traffic.sent);
+	const std::uint64_t received = Bytes(traffic.received);
+	const auto now = std::chrono::steady_clock::now();
+	const double seconds = std::max(std::chrono::duration<double>(now - status.since).count(), 1e-3);
 	Jettison::Core::Log(
 	    Jettison::Core::Severity::Info, kManifest,
 	    "status: step {}, {:.1f} s dropped ({:.1f} s since the last), {} sessions, {} requests run, "
 	    "longest poll {:.1f} ms, advance {:.1f} ms (flush {:.1f} ms, snapshot {:.1f} ms), publish "
-	    "{:.1f} ms, resident {:.1f} MiB, world {:.1f} MiB, backups {:.1f} MiB",
+	    "{:.1f} ms, resident {:.1f} MiB, world {:.1f} MiB, backups {:.1f} MiB, sent {:.1f} MiB "
+	    "({:.1f} KiB/s), received {:.1f} MiB ({:.1f} KiB/s)",
 	    world.Clock().Step(), dropped, dropped - status.dropped, server.SessionCount(),
 	    costs.requestsRun, Milliseconds(status.longestPoll), Milliseconds(status.longestAdvance),
 	    Milliseconds(costs.longestFlush), Milliseconds(costs.longestSnapshot),
 	    Milliseconds(status.longestPublish), static_cast<double>(ResidentBytes()) / kMebibyte,
 	    static_cast<double>(DirectoryBytes(root)) / kMebibyte,
-	    static_cast<double>(DirectoryBytes(backups)) / kMebibyte);
-	status = {.dropped = dropped, .due = status.due};
+	    static_cast<double>(DirectoryBytes(backups)) / kMebibyte, static_cast<double>(sent) / kMebibyte,
+	    static_cast<double>(sent - status.sent) / kKibibyte / seconds,
+	    static_cast<double>(received) / kMebibyte,
+	    static_cast<double>(received - status.received) / kKibibyte / seconds);
+	status = {.dropped = dropped, .due = status.due, .sent = sent, .received = received, .since = now};
 }
 
 
@@ -300,7 +327,7 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	Jettison::Time::FixedStepAccumulator steps{world.FixedStep()};
 	auto last = std::chrono::steady_clock::now();
 	const std::chrono::seconds statusInterval{serve.statusSeconds};
-	Status status{.due = last + statusInterval};
+	Status status{.due = last + statusInterval, .since = last};
 	while (g_stopping == 0)
 	{
 		if (last >= status.due)

@@ -64,6 +64,13 @@ class Server
 		return m_net.Sessions().size();
 	}
 
+	// What every connection has sent and received since the server started, sealed, for the status
+	// line (Jettison::Net::Server::TotalTraffic).
+	Jettison::Net::Traffic Traffic() const
+	{
+		return m_net.TotalTraffic();
+	}
+
   private:
 	struct Session
 	{

@@ -65,8 +65,8 @@ In this order; the engine's parts follow
    ledger's answers at the end.
    *Built (2026-12-06):* the status line, every `--status-seconds`, and `manifest-bot`, through
    the client's model, with `bot_smoke` ([watch it run](../../../server.md#watch-it-run),
-   [load it with bots](../../../server.md#load-it-with-bots)). The traffic joins the status line
-   once Jettison is pinned past J107.
+   [load it with bots](../../../server.md#load-it-with-bots)), and the traffic in it with Jettison
+   pinned at J107.
 2. **Bandwidth.** Measure a view's size and its compression at step 0 and in a grown world, then pin
    Jettison past J108 and J109.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
