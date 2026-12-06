@@ -78,7 +78,8 @@ In this order; the engine's parts follow
    (`--patch-from`) it is 37 to 65 bytes: an idle player's view changes in about six bytes over ten
    seconds. At 60 sessions and day 30 that is 9.7 MB/s raw, 0.8 MB/s compressed, and under 10 KB/s
    as deltas with their seals and ENet's headers.
-   *Pinned (2026-12-06):* Jettison `6e75fd18`, past J108 and J109. Ten bots on a local server
+   *Pinned (2026-12-06):* Jettison `423199d0`, past J108 and J109, with only the server packing
+   (a client's packed message closes its session). Ten bots on a local server
    settled at 0.8 KiB/s sent in all, about 80 bytes a second a session, where the views whole would
    be about 900 KB/s.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players

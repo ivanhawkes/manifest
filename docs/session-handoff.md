@@ -25,8 +25,8 @@ The first loop plays in the graphical client, `manifest_client` (L15a, done 2026
 server. What it still lacks is in the [kanban](kanban/README.md#the-graphical-client): the galaxy panel, the shipyard and fleet
 screens, names, and the looks. The
 owners' screens are [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md), which waits on [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md) and
-[L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md); the regions' tax rates it edits are in (L29, 2026-11-28). The pin is Jettison's `6e75fd18`: J107's traffic counts in the server's status line, and
-J108's and J109's views packed and sent as deltas
+[L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md); the regions' tax rates it edits are in (L29, 2026-11-28). The pin is Jettison's `423199d0`: J107's traffic counts in the server's status line, and
+J108's and J109's views packed and sent as deltas, only the server packing
 ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)); before it `d9e70d9`
 ([L73](kanban/03-done/process/p1-ft-l73-kanban-checks-in-the-gate.md)), with the kanban's tools and nothing else
 changed for Manifest since `57d2359` ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)): meshlets drawn by mesh shaders and streamed, which the client's scene shows on Manifest's first cooked model, `hauler-a`, from the art source tree in `art/source/`. The pin before it ([L57](kanban/03-done/graphical-client/p2-ft-l57-the-pin-past-j64-to-j70.md)) brought texture coordinate and colour sets by role, the character controller, the deform pass, the material library and the art standards' names, and saves that hold no Jolt state, so a loaded world keeps close to the unsaved run rather than to the bit: a lone body within a tenth of a millimetre, crates pressed into a block millimetres off. The drives past the torch
