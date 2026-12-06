@@ -216,9 +216,12 @@ Every resource a client can make the server spend is bounded, here or in Jettiso
 | Snapshots to a session | one a second | `kSnapshotInterval` |
 
 The longest message is a snapshot. The limit is three times the trading scenario's 63,567-byte view
-at step 0 (measured 2026-11-23), which Jettison's 64 KiB default dropped ten orders later. It stays
-under the 256 KiB at which an unreliable message still crosses whole. A view longer than the limit
-is logged and not sent. With each known venue's fees in it ([stations](stations.md#saves-and-the-snapshot)), a new
+at step 0 (measured 2026-11-23), which Jettison's 64 KiB default dropped ten orders later. It bounds
+a view as it expands: on the wire a view goes packed, or as its difference from the one the client
+last acknowledged (Jettison's [J108](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j108-snapshots-compressed.md) and
+[J109](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j109-snapshot-deltas.md)), so it
+crosses well under the 256 KiB at which an unreliable message still crosses whole. A view longer
+than the limit is logged and not sent. With each known venue's fees in it ([stations](stations.md#saves-and-the-snapshot)), a new
 player's view in that scenario, twelve markets at step 2, is 89,618 bytes, 7,431 of them the fees
 (measured 2026-11-28): under half the limit. It grows with the stations' tenders, to 162,269 bytes
 at day 30 and level after, 85% of the limit (`manifest-views`, measured 2026-12-06), which
@@ -458,7 +461,8 @@ CHECK(
   server hears it go, so the reconnect may meet `ServerFull` and try again.
 - A real-time variant, where two sessions would both steer, wants one session per actor
   ([D-082](decision-ledger.md#d-082)).
-- No deltas: a snapshot must fit `kMaxMessageBytes`, and a larger view is not sent.
+- A view must fit `kMaxMessageBytes` as it expands, and a larger one is not sent: a new player's
+  is at 85% of it by a world's thirtieth day.
 - No IPv6, as Jettison's ENet has none.
 
 ## Decisions

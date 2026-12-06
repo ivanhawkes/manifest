@@ -34,7 +34,7 @@ connection sealed to the server's key, Jettison's
 - **How many:** a typical server 4 to 5 players at once, 10 at its peak; a guild's 50 to 60. Larger
   servers are designed for, not deployed.
 - **Bandwidth:** both compression and deltas, Jettison's
-  [J108](../../../../../jettison/docs/kanban/01-to-do/network-and-scripts/p2-ft-j108-snapshots-compressed.md) and [J109](../../../../../jettison/docs/kanban/01-to-do/network-and-scripts/p2-ft-j109-snapshot-deltas.md).
+  [J108](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j108-snapshots-compressed.md) and [J109](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j109-snapshot-deltas.md).
 - **Who may join:** invited, each with an issued token; a token service comes later, as a project
   of its own.
 - **The soak:** a short one first, lengthened as the project nears completion, up to the
@@ -78,6 +78,9 @@ In this order; the engine's parts follow
    (`--patch-from`) it is 37 to 65 bytes: an idle player's view changes in about six bytes over ten
    seconds. At 60 sessions and day 30 that is 9.7 MB/s raw, 0.8 MB/s compressed, and under 10 KB/s
    as deltas with their seals and ENet's headers.
+   *Pinned (2026-12-06):* Jettison `6e75fd18`, past J108 and J109. Ten bots on a local server
+   settled at 0.8 KiB/s sent in all, about 80 bytes a second a session, where the views whole would
+   be about 900 KB/s.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
    with bots: step time, memory, save growth, flush and snapshot stalls, traffic, and recovery time
    from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's

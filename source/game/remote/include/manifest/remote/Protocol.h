@@ -24,10 +24,11 @@ inline constexpr std::string_view kProtocol = "manifest";
 // 5: and its ships' holds and systems (W08).
 inline constexpr std::uint32_t kVersion = 5;
 
-// The longest message either end sends or takes, a snapshot being the longest: three times the trading
-// scenario's 63,567 bytes at step 0 (2026-11-23), which the engine's 64 KiB default dropped ten orders
-// later, and under the 256 KiB at which an unreliable message still crosses whole (Jettison's
-// architecture, "Networking"). A longer view is logged and not sent, and wants deltas.
+// The longest message either end sends or takes, as it expands, a snapshot being the longest: three
+// times the trading scenario's 63,567 bytes at step 0 (2026-11-23), which the engine's 64 KiB default
+// dropped ten orders later. A view crosses packed or as a delta (Jettison's J108 and J109), well under
+// the 256 KiB at which an unreliable message still crosses whole. A longer view is logged and not
+// sent; a new player's is 162,269 bytes by day 30 (L01, 2026-12-06).
 inline constexpr std::size_t kMaxMessageBytes = std::size_t{192} * 1024;
 
 enum class Kind : Jettison::Net::MessageKind
