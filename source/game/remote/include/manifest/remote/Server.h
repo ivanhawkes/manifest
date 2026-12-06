@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -56,6 +57,12 @@ class Server
 	void Stop();
 
 	bool Stopping() const;
+
+	// The sessions admitted, for the server's status line.
+	std::size_t SessionCount() const
+	{
+		return m_net.Sessions().size();
+	}
 
   private:
 	struct Session

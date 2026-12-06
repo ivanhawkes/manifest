@@ -11,6 +11,14 @@ set_target_properties(manifest-token PROPERTIES FOLDER "Apps")
 target_link_libraries(manifest-token PRIVATE Manifest::Host Manifest::Remote Jettison::Net manifest_warnings)
 manifest_distributed(manifest-token)
 
+# The bot client for the server's capacity profile and soak (L01): players on tokens from a file,
+# through the client's model. A development tool, not shipped.
+add_executable(manifest-bot bot.cpp)
+set_target_properties(manifest-bot PROPERTIES FOLDER "Apps")
+target_link_libraries(manifest-bot PRIVATE
+    Manifest::Client Manifest::Host Manifest::Remote Jettison::Core Jettison::Reflect Jettison::Vfs
+    manifest_warnings)
+
 # The content validator: the host's options and loading, with no world.
 add_executable(manifest-validate validate.cpp)
 set_target_properties(manifest-validate PROPERTIES FOLDER "Apps")
@@ -73,6 +81,9 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
     add_test(NAME cli_serve COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/serve-smoke.sh"
         $<TARGET_FILE:manifest> $<TARGET_FILE:manifest-token> "${MANIFEST_MOD_DIRECTORY}"
         WORKING_DIRECTORY "${elsewhere}")
+    add_test(NAME bot_smoke COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/bot-smoke.sh"
+        $<TARGET_FILE:manifest> $<TARGET_FILE:manifest-token> $<TARGET_FILE:manifest-bot>
+        "${MANIFEST_MOD_DIRECTORY}" WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME token_revoke_none COMMAND $<TARGET_FILE:manifest-token>
         --tokens "${elsewhere}/none.yaml" revoke principal Ada WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME token_no_arguments COMMAND $<TARGET_FILE:manifest-token>

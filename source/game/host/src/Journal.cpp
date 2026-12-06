@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <charconv>
+#include <chrono>
 #include <exception>
 #include <format>
 #include <fstream>
@@ -488,6 +489,7 @@ void Journal::Advance(Jettison::Sim::SimWorld &world, std::uint64_t steps)
 			const auto *pRequest = command.try_cast<const Command::Request>();
 			JETTISON_VERIFY(pRequest != nullptr);
 			m_ran.push_back({m_at, *pRequest});
+			++m_costs.requestsRun;
 		}
 		const std::uint64_t snapshot =
 		    m_catalogue.snapshots.empty() ? 0 : m_catalogue.snapshots.back().step;
@@ -509,6 +511,7 @@ void Journal::Flush()
 		throw std::logic_error{"a write failed, and the world's journal takes no other"};
 	if (m_at == m_catalogue.step)
 		return;
+	const auto started = std::chrono::steady_clock::now();
 	const Batch batch{m_catalogue.world, m_catalogue.head + 1,    m_catalogue.headId,
 	                  m_catalogue.step,  m_at - m_catalogue.step, m_ran};
 	const std::vector<std::byte> record = BinaryArchive::Write(batch, kFormat);
@@ -521,12 +524,15 @@ void Journal::Flush()
 	next.step = m_at;
 	Publish(std::move(next), Numbered(m_root, kJournalName, batch.sequence), Framed(record));
 	m_ran.clear();
+	m_costs.longestFlush = std::max<std::chrono::nanoseconds>(
+	    m_costs.longestFlush, std::chrono::steady_clock::now() - started);
 }
 
 
 void Journal::Snapshot(Jettison::Sim::SimWorld &world)
 {
 	Flush();
+	const auto started = std::chrono::steady_clock::now();
 
 	// Between steps a hosted world has nothing queued but a request not yet run, which no batch
 	// holds and a snapshot must not either.
@@ -551,6 +557,8 @@ void Journal::Snapshot(Jettison::Sim::SimWorld &world)
 	Publish(std::move(next), Numbered(m_root, kSnapshotsName, m_catalogue.head), file);
 	Prune();
 	Backup(file);
+	m_costs.longestSnapshot = std::max<std::chrono::nanoseconds>(
+	    m_costs.longestSnapshot, std::chrono::steady_clock::now() - started);
 }
 
 

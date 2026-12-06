@@ -1,11 +1,13 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <jettison/host/Session.h>
@@ -168,6 +170,20 @@ class Journal
 	// std::runtime_error for a save larger than the storage allows, which is not written.
 	void Stop(Jettison::Sim::SimWorld &world);
 
+	// What the journal's work has cost since the last call, for the server's status line: its longest
+	// flush, its longest snapshot with the backup, and the requests run.
+	struct Costs
+	{
+		std::chrono::nanoseconds longestFlush{};
+		std::chrono::nanoseconds longestSnapshot{};
+		std::uint64_t requestsRun{0};
+	};
+
+	Costs TakeCosts()
+	{
+		return std::exchange(m_costs, {});
+	}
+
   private:
 	void Snapshot(Jettison::Sim::SimWorld &world);
 
@@ -191,6 +207,7 @@ class Journal
 	// The step the world is at, as its advances here have left it.
 	std::uint64_t m_at{0};
 	bool m_uncertain{false};
+	Costs m_costs;
 };
 
 // Restores the backup (Storage::backups), or a stopped world's directory, into the directory, which

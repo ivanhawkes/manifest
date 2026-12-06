@@ -59,10 +59,14 @@ In this order; the engine's parts follow
 1. **Measure first.** The server logs a status line every minute: steps behind the wall clock, the
    longest poll, flush and snapshot, sessions, requests run, resident memory, the journal's and
    backups' sizes, and traffic from Jettison's counts per session
-   ([J107](../../../../../jettison/docs/kanban/01-to-do/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)). A bot client, `manifest-bot`, opens N
+   ([J107](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)). A bot client, `manifest-bot`, opens N
    sessions with tokens from a file and plays a scripted trading loop through `Remote::Client`,
    reconnecting and retrying as the console does, and reconciles every request it sent against the
    ledger's answers at the end.
+   *Built (2026-12-06):* the status line, every `--status-seconds`, and `manifest-bot`, through
+   the client's model, with `bot_smoke` ([watch it run](../../../server.md#watch-it-run),
+   [load it with bots](../../../server.md#load-it-with-bots)). The traffic joins the status line
+   once Jettison is pinned past J107.
 2. **Bandwidth.** Measure a view's size and its compression at step 0 and in a grown world, then pin
    Jettison past J108 and J109.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players

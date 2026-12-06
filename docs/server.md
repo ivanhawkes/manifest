@@ -313,10 +313,55 @@ $ manifest --scenario trading --serve --world world --tokens tokens.yaml --key s
 | `--flush-seconds <n>` | 30 | How often the journal is written: the most a crash loses |
 | `--snapshot-seconds <n>` | 3,600 | How often a snapshot and its backup are written |
 | `--backups <directory>` | `$XDG_DATA_HOME/manifest/backups` | Where backups go, outside the world's directory |
+| `--status-seconds <n>` | 60 | How often the status line is logged |
 
 Each option may be given once, and an interval must be at least a second. The last three are
 [persistence](persistence.md)'s. A bad command line exits 2; a start that fails, such as a token
 file that cannot be read, exits 1.
+
+### Watch it run
+
+Every status interval the server logs what a soak watches
+([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)):
+
+```console
+[info] [manifest] status: step 604, 0.0 s dropped (0.0 s since the last), 3 sessions, 20 requests run, longest poll 10.1 ms, advance 67.5 ms (flush 16.6 ms, snapshot 50.8 ms), publish 3.5 ms, resident 32.3 MiB, world 1.9 MiB, backups 2.2 MiB
+```
+
+| Figure | What it is |
+| --- | --- |
+| dropped | Simulation time the step could not keep to the wall clock, since the start and since the last line: a number that grows is a server falling behind |
+| sessions, requests run | Sessions admitted now; requests the world ran since the last line |
+| longest poll | The longest wait for and admission of what arrived, the 10 ms wait included |
+| longest advance | The longest run of due steps, with its flush and snapshot (`Host::Journal::TakeCosts`), the snapshot's backup included |
+| longest publish | The longest sending of replies and snapshots |
+| resident, world, backups | The process's resident memory, from `/proc`, and the bytes under the world's and the backups' directories |
+
+### Load it with bots
+
+`manifest-bot` plays the trading loop as several players at once, one session a token, for the
+capacity profile and the soak. Each player provisions its company if the server has not, then buys a
+tote of the cheapest good where its ship is docked, loads it, flies it to the next of its
+destinations, unloads it and sells it: one request at a time, at most one an interval, each after the
+snapshot that shows what the last did. It plays through Client's model, so a lost connection is dialled
+again and what was not heard complete is sent again, as the graphical client does
+([D-125](decision-ledger.md#d-125)). Its token file holds a token a line, as `manifest-token issue`
+prints them:
+
+```console
+$ for name in Ada Bea Cyd; do manifest-token --tokens tokens.yaml issue principal "Bot$name"; done > bot.tokens
+$ manifest-bot --scenario trading --server 127.0.0.1:47720 --key 3c0f…1c2d --tokens bot.tokens \
+    --seconds 600 --interval-ms 2000
+[info] [bot] player 1 (BotAda): 4 sent, answered: Succeeded 4; refused before sending: none; 1 reconnections, 0 unanswered
+[info] [bot] 3 players: every request answered
+```
+
+After `--seconds` (60 unless given) it sends nothing more and waits up to 45 s for every request it
+sent to be answered, then prints a line a player: how the server answered each request, those its
+model refused before sending, its reconnections, and any unanswered. It exits 0 when every request
+was answered, 1 when one was not or the run could not start, and 2 for a bad command line. It is a
+development tool, not in the release bundle. A journey takes minutes to days, so a player spends most
+of a run under way.
 
 ### Play from the console or the terminal UI
 
@@ -432,18 +477,20 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   - `include/manifest/remote/Protocol.h`: `kProtocol`, `kVersion`, `kMaxMessageBytes`, `Kind`,
     `Welcome`, `Submit`, `Reply`, `RegisterTypes`.
   - `include/manifest/remote/Server.h`: `Server` (`Poll`, `Publish`, `Stop`, `Stopping`,
-    `PublicKey`).
+    `PublicKey`, `SessionCount`).
   - `include/manifest/remote/Client.h`: `Client` (`Hold`, `Poll`, `Submit`, `Retry`, `Disconnect`,
     `Welcomed`, `Closed`, `Refused`, `Latest`).
   - `include/manifest/remote/Tokens.h`: `Credential`, `TokenFile`, `ReadTokens`, `WriteTokens`,
     `Resolve`.
   - `include/manifest/remote/Keys.h`: `ReadServerKey`, `WriteServerKey`, `PinnedServer`,
     `ServerList`, `ReadServers`, `PinnedKey`.
-- `source/apps/manifest/main.cpp`: `--serve` and its loop; `source/apps/manifest/token.cpp`:
-  `manifest-token`; `source/apps/manifest/servers.yaml`: the server list a build ships.
+- `source/apps/manifest/main.cpp`: `--serve`, its loop and status line;
+  `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/servers.yaml`: the server list a build ships.
 - Tests: the `remote` suite (`source/game/remote/tests/RemoteTests.cpp`); `cli_serve`
   (`source/apps/manifest/serve-smoke.sh`: served with no client, killed, recovered, stopped,
   restored, and its key made, refused a replacement unasked, and refused missing or holding no key);
+  `bot_smoke` (`source/apps/manifest/bot-smoke.sh`: three bot players through a kill and restart,
+  every request answered, each reconnected, and the status line naming their sessions);
   `cli_serve_missing_tokens`, `cli_serve_no_home`, `token_no_home`, `token_revoke_none`,
   `token_no_arguments`; the `console` suite's connect case; the graphical client's `client_model`
   server case and `client_serve` (`source/apps/client/client-serve.sh`).

@@ -2,23 +2,23 @@
 // reports it ready, shuts down and exits 0.
 // manifest <options> --serve [--world <directory>] [--tokens <file>] [--key <file>]
 // [--address <ipv4>] [--port <n>] [--flush-seconds <n>] [--snapshot-seconds <n>]
-// [--backups <directory>]: the dedicated server. It holds the world's directory, makes the world there
-// or recovers it from its newest snapshot and the journal after it, then steps it unattended at its
-// fixed step, with or without clients. It writes what has run to the journal every flush interval,
-// 30 s unless given, which is the most a crash loses, and a snapshot every snapshot interval, an hour
-// unless given (Manifest::Host::Journal), with a backup of each in the directory for them, outside the
-// world's. It admits the clients the token file names (manifest-token), sealing every connection to
-// keys made with the secret key manifest-token key wrote, whose public half each client pins, and
-// stops cleanly on SIGINT or SIGTERM: it admits nothing more, runs what it admitted in one last step,
-// answers it and writes a snapshot, losing nothing. The port defaults to 0, an ephemeral one, which
-// the serving line names, with the public half of the key.
-// manifest <options> --restore <backup> [--world <directory>]: restores the backup into the
-// directory, which must be empty, and recovers it to check it, for --serve to serve. The backup is
-// only read.
-// The world, its backups, the token file and the key default to Manifest::Host::DefaultWorld's and
-// the others', each directory made private when it is first written to. A server's crash writes a
-// report (Jettison::Platform::InstallCrashHandler) to $XDG_STATE_HOME/manifest/crashes. A failed
-// start-up exits 1, a bad command line 2.
+// [--backups <directory>] [--status-seconds <n>]: the dedicated server. It holds the world's directory,
+// makes the world there or recovers it from its newest snapshot and the journal after it, then steps it
+// unattended at its fixed step, with or without clients. It writes what has run to the journal every
+// flush interval, 30 s unless given, which is the most a crash loses, and a snapshot every snapshot
+// interval, an hour unless given (Manifest::Host::Journal), with a backup of each in the directory for
+// them, outside the world's. It admits the clients the token file names (manifest-token), sealing every
+// connection to keys made with the secret key manifest-token key wrote, whose public half each client
+// pins, and stops cleanly on SIGINT or SIGTERM: it admits nothing more, runs what it admitted in one
+// last step, answers it and writes a snapshot, losing nothing. The port defaults to 0, an ephemeral
+// one, which the serving line names, with the public half of the key. Every status interval, a minute
+// unless given, it logs a status line of what a soak watches (L01). manifest <options> --restore
+// <backup> [--world <directory>]: restores the backup into the directory, which must be empty, and
+// recovers it to check it, for --serve to serve. The backup is only read. The world, its backups, the
+// token file and the key default to Manifest::Host::DefaultWorld's and the others', each directory made
+// private when it is first written to. A server's crash writes a report
+// (Jettison::Platform::InstallCrashHandler) to $XDG_STATE_HOME/manifest/crashes. A failed start-up
+// exits 1, a bad command line 2.
 #include <manifest/host/Journal.h>
 #include <manifest/host/Locations.h>
 #include <manifest/host/Start.h>
@@ -34,6 +34,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -49,6 +50,8 @@
 #include <jettison/sim/Snapshot.h>
 #include <jettison/time/FixedStep.h>
 
+#include <unistd.h>
+
 namespace
 {
 constexpr Jettison::Core::Category kManifest{"manifest"};
@@ -57,6 +60,8 @@ constexpr Jettison::Core::Category kManifest{"manifest"};
 // acknowledge their last replies: a client on a LAN answers in milliseconds, one gone never.
 constexpr std::chrono::milliseconds kPollWait{10};
 constexpr std::chrono::milliseconds kStopWait{2'000};
+
+constexpr double kMebibyte = 1024.0 * 1024.0;
 
 volatile std::sig_atomic_t g_stopping = 0;
 
@@ -70,7 +75,7 @@ int Usage()
 	        "usage: manifest {} --check-startup\n"
 	        "       manifest {} --serve [--world <directory>] [--tokens <file>] [--key <file>] "
 	        "[--address <ipv4>] [--port <n>] [--flush-seconds <n>] [--snapshot-seconds <n>] "
-	        "[--backups <directory>]\n"
+	        "[--backups <directory>] [--status-seconds <n>]\n"
 	        "       manifest {} --restore <backup> [--world <directory>]\n",
 	        options, options, options)
 	        .c_str(),
@@ -106,6 +111,9 @@ struct Serve
 	// What a crash may lose, and what a start may replay (D-113).
 	std::uint32_t flushSeconds{30};
 	std::uint32_t snapshotSeconds{3'600};
+
+	// How often the status line is logged.
+	std::uint32_t statusSeconds{60};
 };
 
 
@@ -132,6 +140,7 @@ std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
 	bool flush = false;
 	bool snapshot = false;
 	bool backups = false;
+	bool status = false;
 	for (std::size_t index = 1; index < rest.size(); index += 2)
 	{
 		const std::string_view value = rest[index + 1];
@@ -160,10 +169,83 @@ std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
 			if (!ReadNumber(value, serve.snapshotSeconds) || serve.snapshotSeconds == 0)
 				return std::nullopt;
 		}
+		else if (rest[index] == "--status-seconds" && !std::exchange(status, true))
+		{
+			if (!ReadNumber(value, serve.statusSeconds) || serve.statusSeconds == 0)
+				return std::nullopt;
+		}
 		else
 			return std::nullopt;
 	}
 	return serve;
+}
+
+
+// The bytes of the files under the directory, 0 for one that cannot be read.
+std::uintmax_t DirectoryBytes(const std::filesystem::path &path)
+{
+	std::uintmax_t bytes = 0;
+	std::error_code error;
+	for (std::filesystem::recursive_directory_iterator entry{path, error}, end; !error && entry != end;
+	     entry.increment(error))
+	{
+		std::error_code sized;
+		const std::uintmax_t size = entry->is_regular_file(sized) ? entry->file_size(sized) : 0;
+		if (!sized)
+			bytes += size;
+	}
+	return bytes;
+}
+
+
+// The process's resident memory, from /proc as the server's hosts (Linux) give it; 0 when unread.
+std::uint64_t ResidentBytes()
+{
+	std::ifstream statm{"/proc/self/statm"};
+	std::uint64_t pages = 0;
+	std::uint64_t resident = 0;
+	if (!(statm >> pages >> resident))
+		return 0;
+	return resident * static_cast<std::uint64_t>(sysconf(_SC_PAGESIZE));
+}
+
+
+double Milliseconds(std::chrono::nanoseconds duration)
+{
+	return std::chrono::duration<double, std::milli>(duration).count();
+}
+
+
+// What a soak watches (L01), gathered between status lines: the longest wait-and-admit of a poll,
+// advance and publish, and the time the step could not keep to the clock.
+struct Status
+{
+	std::chrono::nanoseconds longestPoll{};
+	std::chrono::nanoseconds longestAdvance{};
+	std::chrono::nanoseconds longestPublish{};
+	double dropped{0.0};
+	std::chrono::steady_clock::time_point due;
+};
+
+
+void LogStatus(
+    Status &status, const Jettison::Sim::SimWorld &world, Manifest::Host::Journal &journal,
+    const Manifest::Remote::Server &server, double dropped, const std::filesystem::path &root,
+    const std::filesystem::path &backups)
+{
+	const Manifest::Host::Journal::Costs costs = journal.TakeCosts();
+	Jettison::Core::Log(
+	    Jettison::Core::Severity::Info, kManifest,
+	    "status: step {}, {:.1f} s dropped ({:.1f} s since the last), {} sessions, {} requests run, "
+	    "longest poll {:.1f} ms, advance {:.1f} ms (flush {:.1f} ms, snapshot {:.1f} ms), publish "
+	    "{:.1f} ms, resident {:.1f} MiB, world {:.1f} MiB, backups {:.1f} MiB",
+	    world.Clock().Step(), dropped, dropped - status.dropped, server.SessionCount(),
+	    costs.requestsRun, Milliseconds(status.longestPoll), Milliseconds(status.longestAdvance),
+	    Milliseconds(costs.longestFlush), Milliseconds(costs.longestSnapshot),
+	    Milliseconds(status.longestPublish), static_cast<double>(ResidentBytes()) / kMebibyte,
+	    static_cast<double>(DirectoryBytes(root)) / kMebibyte,
+	    static_cast<double>(DirectoryBytes(backups)) / kMebibyte);
+	status = {.dropped = dropped, .due = status.due};
 }
 
 
@@ -217,10 +299,19 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 
 	Jettison::Time::FixedStepAccumulator steps{world.FixedStep()};
 	auto last = std::chrono::steady_clock::now();
+	const std::chrono::seconds statusInterval{serve.statusSeconds};
+	Status status{.due = last + statusInterval};
 	while (g_stopping == 0)
 	{
+		if (last >= status.due)
+		{
+			LogStatus(status, world, journal, server, steps.DroppedTime(), directory.root, backups);
+			status.due = last + statusInterval;
+		}
+		const auto polling = std::chrono::steady_clock::now();
 		server.Poll(kPollWait);
 		const auto now = std::chrono::steady_clock::now();
+		status.longestPoll = std::max<std::chrono::nanoseconds>(status.longestPoll, now - polling);
 		const double elapsed = std::chrono::duration<double>(now - last).count();
 		last = now;
 		const auto count =
@@ -232,6 +323,9 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		// the journal when a flush is due. A write that fails throws, and the server stops: the next
 		// start finds what the journal holds.
 		journal.Advance(world, count);
+		const auto advanced = std::chrono::steady_clock::now();
+		status.longestAdvance =
+		    std::max<std::chrono::nanoseconds>(status.longestAdvance, advanced - now);
 
 		// What the world raised goes to the mods' scripts, as a client's shell gives it them; a
 		// dedicated server presents nothing else of it.
@@ -242,7 +336,10 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 			for (const Jettison::Sim::SimEvent &event : events)
 				scripts.Dispatch(event);
 		}
+		const auto publishing = std::chrono::steady_clock::now();
 		server.Publish();
+		status.longestPublish = std::max<std::chrono::nanoseconds>(
+		    status.longestPublish, std::chrono::steady_clock::now() - publishing);
 	}
 
 	// Nothing is admitted from here; what was is run, answered and kept. A write that fails throws, and
