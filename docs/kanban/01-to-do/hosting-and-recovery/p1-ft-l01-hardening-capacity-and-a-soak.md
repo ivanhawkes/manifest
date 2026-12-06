@@ -25,77 +25,65 @@ connection sealed to the server's key, Jettison's
 [J01](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md)
 ([D-081](../../../decision-ledger.md#d-081)).
 
+## Decided (the user's, 2026-12-06)
+
+- **No play-test first:** whether it is fun is judged once the core loop is in.
+- **Where it runs:** first on a server of the user's own, on NixOS (or Debian 13), then on a rented
+  one on NixOS. Players who host their own will expect Ubuntu, Debian, Fedora and the other common
+  modern distributions.
+- **How many:** a typical server 4 to 5 players at once, 10 at its peak; a guild's 50 to 60. Larger
+  servers are designed for, not deployed.
+- **Bandwidth:** both compression and deltas, Jettison's
+  [J108](../../../../../jettison/docs/kanban/01-to-do/network-and-scripts/p2-ft-j108-snapshots-compressed.md) and [J109](../../../../../jettison/docs/kanban/01-to-do/network-and-scripts/p2-ft-j109-snapshot-deltas.md).
+- **Who may join:** invited, each with an issued token; a token service comes later, as a project
+  of its own.
+- **The soak:** a short one first, lengthened as the project nears completion, up to the
+  [seven-day soak](p3-ft-l74-the-seven-day-soak.md).
+- **Saves off the step's thread** ([L40](p7-ft-l40-saves-off-the-steps-thread.md)) are pulled
+  ahead only if a snapshot stalls the server's loop past a bound L01 sets, such as 250 ms.
+
 ## Waiting on the user
 
-The plan below (2026-12-06) needs these settled first. Each has a recommendation.
-
-1. **Played first?** The queue's notes hold L01 until the first loop has been played for a day or two
-   ([tasks](../../../history/tasks.md)). Has it, and did it leave anything to fix first?
-2. **Where it runs.** (a) A rented Linux host, Ubuntu 24.04 or Debian 13, where the bundle is already
-   tested, running the server as a systemd service under its own user; (b) the same in a container;
-   (c) a home machine behind its router. *Recommended: (a).* A container adds an image to keep and
-   gains little for one program with no dependencies; a home machine shares its uplink and its
-   uptime with the household, and Lythir's random crashes would fail any soak run on it.
-3. **How many players.** The server admits 32 sessions, three an actor. The first public tier sets
-   the release limits the soak proves: (a) an invited group of about 10 players; (b) 32 sessions,
-   the default; (c) more, which needs Jettison's `maxSessions` raised and measured. *Recommended:
-   (a), measured at (b).*
-4. **The bandwidth budget.** A new player's view is 89,618 bytes (measured 2026-11-28) and goes to
-   each session once a second, so 32 sessions send about 2.9 MB/s, 7.4 TB a month, and 10 players
-   about 2.3 TB, beyond what many rented hosts include. Choose one or more: (a) compress snapshots
-   (zstd is already Jettison's), a new engine provision; (b) send a view only when it has changed,
-   or every few seconds when it has not; (c) deltas against the last view a client acknowledged,
-   the larger engine change Jettison's networking already lists as open. *Recommended: measure the
-   compression first, then (a) and (b); (c) only if those leave it over budget.*
-5. **Who may join.** (a) Invited only: the operator issues each token by hand (`manifest-token`)
-   and gives it out privately, as today; (b) open sign-up, which needs an account service the game
-   does not have. *Recommended: (a) for L01.*
-6. **What the security has to stop.** Today every message is sealed and every bound in the server is
-   capped, but ENet's headers are unsealed, so someone on the path can close a connection; eight
-   unadmitted connections fill the queue, so a flood of connection attempts can keep new players
-   out; and nothing limits attempts by address. Choose: (a) the host's firewall alone (nftables
-   rate-limiting new UDP flows to the one port); (b) that, plus Jettison limiting handshakes by
-   address, an engine provision. *Recommended: (b).* Out of scope either way: on-path attackers
-   who drop traffic, and distributed floods, which only an upstream service stops.
-7. **How long the soak runs.** (a) 72 hours; (b) 7 days; (c) a month, the planning notes'
-   "month-long real-time availability". *Recommended: (b) at the target load, with a kill and a
-   restore inside it.* The fast-stepped runs cover a longer server life.
-8. **Saves off the step's thread** ([L40](../hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md),
-   p7). A snapshot held the server's loop about 60 ms when measured. *Recommended: L01 measures it
-   as the world grows, and L40 is pulled ahead only if a snapshot stalls the loop past a bound set
-   here, such as 250 ms.*
+**The security a public host needs:** an interview with the user, a day or two from 2026-12-06.
+Today every message is sealed and every bound in the server is capped, but ENet's headers are
+unsealed, so someone on the path can close a connection; eight unadmitted connections fill the
+queue, so a flood of connection attempts can keep new players out; and nothing limits attempts by
+address. The interview settles what the server must stop, and with what: the host's firewall,
+handshakes limited by address in Jettison, or more.
 
 ## The plan
 
-Once the above is settled, in this order. Engine provisions follow
+In this order; the engine's parts follow
 [game integration](../../../../../jettison/docs/game-integration.md#provisioning-a-capability).
 
 1. **Measure first.** The server logs a status line every minute: steps behind the wall clock, the
-   longest poll, flush and snapshot, sessions, requests run, resident memory, and the journal's and
-   backups' sizes. Jettison provides bytes sent and received per session (`net`, a provision), so
-   the line also gives traffic. A bot client, `manifest-bot`, opens N sessions with tokens from a
-   file and plays a scripted trading loop through `Remote::Client`, reconnecting and retrying as the
-   console does; it reconciles every request it sent against the ledger's answers at the end.
-2. **Bandwidth.** Measure the view's size and how well zstd compresses it, at step 0 and in a
-   grown world; then build what decision 4 chose, the engine part first.
-3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at the target sessions
-   with bots: step time, memory, save growth, flush and snapshot stalls, recovery time from the
-   oldest snapshot. Alongside, the planetary plan's economic measures (concentration, entrants'
-   chances; [planetary development](../../../planetary-development-plan.md)). The results set the
-   release limits as constants with the measurement beside each.
-4. **Hardening.** A systemd unit in the bundle (its own user, `ProtectSystem=strict`, `PrivateTmp`,
-   no new privileges, write access only to the world, backups and log; `Restart=on-failure`), an
-   nftables example for the one UDP port, the handshake limit if chosen, and an operator's section in
-   [the server](../../../server.md): install, tokens and key, backups to another disk, a restore drill,
-   upgrades.
-5. **The soak.** On the target host for the length chosen, bots at the target load: one `kill -9`
-   and restart, one restore from a backup into a fresh directory, and the bots reconnecting through
-   both. It passes with no crash and no fault in the log, steps behind never over a second, memory
-   flat but for the world's growth, disk and traffic within budget, and every bot request
-   accounted for.
+   longest poll, flush and snapshot, sessions, requests run, resident memory, the journal's and
+   backups' sizes, and traffic from Jettison's counts per session
+   ([J107](../../../../../jettison/docs/kanban/01-to-do/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)). A bot client, `manifest-bot`, opens N
+   sessions with tokens from a file and plays a scripted trading loop through `Remote::Client`,
+   reconnecting and retrying as the console does, and reconciles every request it sent against the
+   ledger's answers at the end.
+2. **Bandwidth.** Measure a view's size and its compression at step 0 and in a grown world, then pin
+   Jettison past J108 and J109.
+3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
+   with bots: step time, memory, save growth, flush and snapshot stalls, traffic, and recovery time
+   from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's
+   session cap becomes its own setting. Alongside, the planetary plan's economic measures
+   (concentration, entrants' chances; [planetary development](../../../planetary-development-plan.md)).
+   The results set the release limits as constants, each with its measurement.
+4. **Packaging and hardening.** For the user's servers, a Nix package and a NixOS module running the
+   server as a service; for those who host their own, a systemd unit in the bundle, whose glibc floor
+   of 2.39 covers Ubuntu 24.04, Debian 13 and Fedora 40 on. Either way: its own user,
+   `ProtectSystem=strict`, `PrivateTmp`, no new privileges, write access only to the world, backups
+   and log, `Restart=on-failure`; then what the security interview settles. An operator's section in
+   [the server](../../../server.md): install, tokens and key, backups to another disk, a restore
+   drill, upgrades.
+5. **The first soak.** 24 hours on the user's own server, bots at a 10-player load, with one
+   `kill -9` and restart and one restore from a backup into a fresh directory, the bots
+   reconnecting through both. It passes with no crash and no fault in the log, steps behind never
+   over a second, memory flat but for the world's growth, disk and traffic within budget, and every
+   bot request accounted for. Later soaks lengthen it ([L74](p3-ft-l74-the-seven-day-soak.md)).
 6. **Record.** The measured capacity and limits in [the server](../../../server.md), the decisions in
    the ledger, and this card done.
-
-Size: steps 1 and 4 are about a day each; 2 and 3 depend on the choices; the soak is its length.
 
 **Plan:** [Server](../../../server.md)
