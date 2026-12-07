@@ -87,9 +87,16 @@ In this order; the engine's parts follow
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
    with bots: step time, memory, save growth, flush and snapshot stalls, traffic, and recovery time
    from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's
-   session cap becomes its own setting. Alongside, the planetary plan's economic measures
-   (concentration, entrants' chances; [planetary development](../../../planetary-development-plan.md)).
-   The results set the release limits as constants, each with its measurement.
+   session cap becomes its own setting. The results set the release limits as constants, each with its
+   measurement.
+   *Decided (the user's, 2026-12-07):* a short server life is 30 simulated days and a long one 365. The
+   bots trade as a player's ship does on autopilot, by its standing policy, not a tote at a time.
+   Alongside, a simple baseline of the planetary plan's economic measures
+   ([planetary development](../../../planetary-development-plan.md)): policy-run companies joining on days
+   0, 30 and 180 of a 365-day run, with each company's wealth, its days to the 200,000 credits a region
+   costs to found, and each region's health and happiness logged monthly. It runs after
+   [L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md), which changes what auto-trading earns. A full study, with
+   players that hoard and corner markets, waits for L02 to L06.
 4. **Packaging and hardening.** For the user's servers, a Nix package and a NixOS module running the
    server as a service; for those who host their own, a systemd unit in the bundle, whose glibc floor
    of 2.39 covers Ubuntu 24.04, Debian 13 and Fedora 40 on. Either way: its own user,
