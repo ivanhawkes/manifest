@@ -346,6 +346,79 @@ void Commissioned(
 }
 
 
+// The stargates from the starter venue's planet to each planet they lead to, the fewest.
+std::map<std::string, int, std::less<>> GatesOut(const Content::ScenarioDefinition &scenario)
+{
+	const auto starter =
+	    std::ranges::find(scenario.venues, scenario.starterVenue, &Content::VenueDefinition::venueId);
+	std::map<std::string, int, std::less<>> gates{{starter->planetId, 0}};
+	std::vector<std::string> reached{starter->planetId};
+	for (std::size_t at = 0; at < reached.size(); ++at)
+		for (const Content::LaneDefinition &lane : scenario.lanes)
+			for (const auto &[from, to] :
+			     {std::pair{lane.fromPlanetId, lane.toPlanetId},
+			      std::pair{lane.toPlanetId, lane.fromPlanetId}})
+				if (from == reached[at] && gates.emplace(to, gates.at(from) + 1).second)
+					reached.push_back(to);
+	return gates;
+}
+
+
+// Where the next new player starts: of the scenario's starter venues with a pad and a connection free,
+// the one whose planet is least busy, each stargate out from the starter venue's planet counting as
+// CompanyTuning::starterGateShare busier, the first in the scenario's order of those alike. How busy a
+// planet is, is the ships docked at its venues or on their way there, over its venues' pads. The
+// starter venue with none free.
+std::string StartOf(const entt::registry &registry, const Rules &rules)
+{
+	const Content::ScenarioDefinition &scenario = rules.scenario;
+	if (scenario.starterVenues.empty())
+		return scenario.starterVenue;
+	std::map<std::string, std::string, std::less<>> planetOf;
+	std::map<std::string, double, std::less<>> pads;
+	for (const Content::VenueDefinition &venue : scenario.venues)
+	{
+		planetOf[venue.venueId] = venue.planetId;
+		pads[venue.planetId] += static_cast<double>(std::ranges::count(
+		    rules.content.layouts.at(venue.layout).berths, false,
+		    &Jettison::Dock::BerthLayout::display));
+	}
+	std::map<std::string, double, std::less<>> ships;
+	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
+	{
+		const auto *pJourney = registry.try_get<const World::Journey>(entity);
+		const std::string &venueId = pJourney && !pJourney->Ended() ? pJourney->venueId : ship.dockedAt;
+		if (!venueId.empty())
+			++ships[planetOf.at(venueId)];
+	}
+
+	const std::map<std::string, int, std::less<>> gates = GatesOut(scenario);
+	std::vector<std::string> venues{scenario.starterVenue};
+	for (const Content::VenueSelection &venue : scenario.starterVenues)
+		venues.push_back(venue.venueId);
+	std::string best;
+	double least = 0.0;
+	for (const std::string &venueId : venues)
+	{
+		if (rules.fleet.FreePad(registry, venueId, scenario.starterHull) == entt::null ||
+		    Connected(registry, venueId) >= rules.connections.at(venueId))
+			continue;
+		const std::string &planetId = planetOf.at(venueId);
+		const auto out = gates.find(planetId);
+		const double busy =
+		    ships[planetId] / pads.at(planetId) +
+		    rules.content.tuning.company.starterGateShare *
+		        static_cast<double>(out == gates.end() ? std::ssize(scenario.planets) : out->second);
+		if (best.empty() || busy < least)
+		{
+			best = venueId;
+			least = busy;
+		}
+	}
+	return best.empty() ? scenario.starterVenue : best;
+}
+
+
 Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 {
 	// Admission's bound, so the principal made can act.
@@ -361,7 +434,7 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 	if (identities.Find(Kind::Principal, provision.principalId) != entt::null)
 		return Result::AlreadyProvisioned;
 	entt::registry &registry = world.Registry();
-	const std::string &venueId = rules.scenario.starterVenue;
+	const std::string venueId = StartOf(registry, rules);
 	const entt::entity pad = rules.fleet.FreePad(registry, venueId, rules.scenario.starterHull);
 	if (pad == entt::null)
 		return Result::NoPadFree;
@@ -373,7 +446,7 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 	const entt::entity principal = Created(world, identities, Kind::Principal, provision.principalId);
 	registry.emplace<World::Principal>(principal, provision.displayName);
 	registry.emplace<World::Reports>(principal);
-	Trade::Seed(world, identities, rules.content, principal, rules.windowSteps);
+	Trade::Seed(world, identities, rules.content, principal, venueId, rules.windowSteps);
 	const entt::entity company = Created(world, identities, Kind::Company, companyId);
 	registry.emplace<World::Company>(company, provision.principalId, std::string{companyName});
 	registry.emplace<World::Stock>(company);

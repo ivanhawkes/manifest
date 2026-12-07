@@ -35,7 +35,7 @@
 namespace
 {
 // The scenario the first loop is played in, unless --scenario names another.
-constexpr std::string_view kDefaultScenario = "trading";
+constexpr std::string_view kDefaultScenario = "stargates";
 
 // The client's own options, which the shell does not know and would refuse, each with its value.
 struct Option

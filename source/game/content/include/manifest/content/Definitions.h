@@ -1,6 +1,7 @@
 #pragma once
 
 #include <entt/entt.hpp>
+#include <glm/vec3.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -249,6 +250,10 @@ struct CompanyTuning
 	// Whole credits a company pays into a region's public account to found its homeworld there
 	// (D-110).
 	std::int64_t foundingPrice{0};
+
+	// How far a new player starts from the starter venue's planet as it fills: each stargate away
+	// counts as this share of a planet's pads already busy, 0 to 1 (Company::Provision).
+	double starterGateShare{0.0};
 };
 
 // A polity's licence to buy its venues' licensed goods (W22b): what an AI polity grants it for, in
@@ -436,6 +441,21 @@ struct SystemDefinition
 	// The scenario's systems it is directly connected to, each way: a system it names names it back
 	// without saying so (D-095). A new player's starting reports are of these systems' stations.
 	std::vector<SystemSelection> connections{};
+
+	// Where it is in the galaxy, in light years, which its lanes' tolls are reckoned by.
+	glm::dvec3 position{0.0};
+};
+
+// A pair of stargates and the lane between them (L08), travelled both ways: each gate a jump point of
+// that name orbiting its planet, the planets in different systems, and no gate in two lanes.
+struct LaneDefinition
+{
+	std::string laneId;
+	std::string fromPlanetId;
+	std::string fromGate;
+	std::string toPlanetId;
+	std::string toGate;
+	double transitSeconds{0.0};
 };
 
 // A physical body, with no population or account of its own: its regions hold those. Its system's
@@ -566,6 +586,11 @@ struct GrantDefinition
 	std::int64_t price{0};
 };
 
+struct VenueSelection
+{
+	std::string venueId;
+};
+
 struct ScenarioDefinition
 {
 	std::string gameMode;
@@ -575,10 +600,18 @@ struct ScenarioDefinition
 	std::string starterHull;
 	std::string starterVenue;
 
+	// The other venues a new player may start at, as the starter venue's planet fills, each held to
+	// what the starter venue is.
+	std::vector<VenueSelection> starterVenues{};
+
 	// A subset of the mode's items, in its order.
 	std::vector<ItemSelection> items;
 	std::vector<SystemDefinition> systems;
 	std::vector<PlanetDefinition> planets;
+	std::vector<LaneDefinition> lanes{};
+
+	// Whole credits a light year of a lane's length costs a ship to take it.
+	std::int64_t tollPerLightYear{0};
 	std::vector<CivilisationDefinition> civilisations;
 	std::vector<OrganisationDefinition> organisations;
 	std::vector<RegionDefinition> regions;

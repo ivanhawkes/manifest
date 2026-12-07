@@ -15,6 +15,7 @@
 			<p data-if="ship.leg == 'Departing'">[[manifest.leg.departing]]</p>
 			<p data-if="ship.leg == 'Clearing'">[[manifest.leg.clearing]]</p>
 			<p data-if="ship.leg == 'Cruising'">[[manifest.leg.cruising]]</p>
+			<p data-if="ship.leg == 'Transiting'">[[manifest.leg.transiting]]</p>
 			<p data-if="ship.leg == 'Arriving'">[[manifest.leg.arriving]]</p>
 			<p data-if="ship.leg == 'Arrived'">[[manifest.leg.arrived]]</p>
 			<p data-if="ship.leg == 'Failed'">[[manifest.leg.failed]]</p>

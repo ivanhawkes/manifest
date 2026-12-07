@@ -11,7 +11,6 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 
 | Task | What it delivers |
 | --- | --- |
-| [L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md) | Several star systems in the hosted world, joined by lanes and gates, with journeys that survive a save |
 | [L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
 | [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
 | [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
@@ -19,44 +18,6 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
 | [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
 | [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate refinements |
-
-## Several systems in the hosted world (L08)
-
-<a id="l08"></a>
-
-L08 proves that the [hosted world](glossary.md#hosted-world) can hold several
-[star systems](glossary.md#star-system) joined by [lanes](glossary.md#lane), and that a ship on a
-journey between them survives a save, before any system is added while the world runs.
-
-### What L08 already has
-
-The `space` module has every part L08 needs, tested on its own fixture galaxy
-(`source/game/space/tests/fixtures/systems/`: Halcyon, Vesper and Marrow in a line, two lanes):
-
-| Part | Where | Tested |
-| --- | --- | --- |
-| A galaxy file: systems at positions in light years, lanes between jump points, a toll per light year | `Galaxy.h` (`ReadGalaxy`, `Resolve`, `CheckJumpPoints`) | `GalaxyTests.cpp` |
-| Routes across several systems, by transit time or with each crossing costed | `Routes.h` (`PlotRoute`, `CrossingByCourse`) | `RoutesTests.cpp` |
-| [Jumps](glossary.md#jump) along a lane, saved mid-transit and fast-forwarded | `Lanes.h` (`LaneTravel`, `EnterLane`) | `LanesTests.cpp` |
-| [Gates](glossary.md#gate) that clear ships, queue them and charge a toll through the game's rule | `Gates.h` (`Gates`, `RequestTransit`, `TollRule`) | `GatesTests.cpp`, including a save with a ship cleared and one waiting |
-
-### What L08 still needs
-
-None of it is in the hosted world yet:
-
-- Each scenario has one system (`data/scenarios/trading.yaml`: Alba;
-  `data/scenarios/governance.yaml`: Cales), and neither system file has a jump point.
-- Content reads no galaxy file, so `travel` never calls `LaneTravel::SetGalaxy`, and every
-  `EnterLane` would be refused.
-- `travel` attaches the lanes and cruising (`source/game/travel/src/Travel.cpp`, `Register`) but
-  not `Gates`, so no gate entities are made and no toll rule is set.
-- A journey is a cruise to a station of the ship's own system. It never plots a route or goes
-  through a gate, so a venue in another system would fail with its cruise refused.
-
-So L08 is the hosted half: a galaxy in content and its validation, a scenario of two or more
-systems, the gates attached with a toll rule that charges the owner's
-[account](glossary.md#account), journeys that cross a lane, and a save and a restore with a ship on
-a lane and one cleared at a gate.
 
 ## Stargates (L09 to L12)
 

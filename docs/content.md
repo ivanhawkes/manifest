@@ -345,6 +345,8 @@ are whole credits.
 | --- | --- | --- |
 | (root) | `gameMode`, `starterHull`, `starterVenue`, `items: [{itemId}]` | The mode resolves. The items are the mode's, once each. The starter hull exists and has a `mass`. |
 | `systems` | `systemId`, `displayName`, `connections: [{systemId}]` | A `Space.StarSystem` record of its name that resolves ([space](space.md)). No two share a frame ID. A connection is another of the scenario's systems, once, and runs both ways ([D-095](decision-ledger.md#d-095)). |
+| `lanes`, `tollPerLightYear` | `laneId`, `fromPlanetId`, `fromGate`, `toPlanetId`, `toGate`, `transitSeconds` | A pair of stargates. Each gate is a jump point of that name orbiting its planet, in one lane only, and the planets are in different systems. The toll is the light years between the systems' `position`s at `tollPerLightYear`. |
+| `starterVenues` | `venueId` | Where else a new player may start ([companies](companies.md)), each fit to be the starter venue. |
 | `planets` | `planetId`, `systemId`, `displayName` | A planet or moon of that name in its system's record. No population or account of its own. |
 | `civilisations` | `civilisationId`, `displayName`, `ageId` | Cultural and technology identity; the age resolves. |
 | `organisations` | `organisationId`, `kind` (`Polity` or `Corporation`), `displayName` | `kind` is required. |
@@ -363,13 +365,19 @@ Beyond the per-list rules, a scenario is held to what the game needs to run:
   non-display berths the starter hull fits than the scenario has traders, so a player can always
   start there ([D-089](decision-ledger.md#d-089), [stations](stations.md)).
 
-Two scenarios ship, each a test fixture whose numbers are initial test values, not balance results
+Three scenarios ship, each a test fixture whose numbers are initial test values, not balance results
 (each file's header says what it holds):
 
 - `trading`: system Alba, planets Phestos and Briseis, ten regions, five on each, each served by its
   own station, and each planet's yards, a dry dock serving its port region, which makes the ships'
   fuels and keeps stores of the rest (W22b); 26 goods. A new player starts at Phestos's highport,
   `VenueKaupangr`, whose region is ungoverned.
+- `stargates`: `trading` and two more systems, the world servers, bots and the graphical client play.
+  `data/build.sh` makes it by appending the lists of `data/scenario-additions/stargates.yaml` to
+  `trading`'s. Tiryns has five planets and Undina six, all but one of each with stations: 24 in all.
+  Phestos is the hub, its stargates leading to Ariadne, Circe and Keleos; every other planet hangs off
+  one of those. Tiryns farms and mines, Undina makes soap, medicine, rice and wheat, and each is short of
+  what the other has.
 - `governance`: system Cales, four regions on Glaukos served by one public highport, and
   Cassiopea's region selling tin and industrial goods from a corporation's dock; Glaukos East works
   the Bronze project. 19 goods.

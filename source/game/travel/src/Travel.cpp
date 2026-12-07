@@ -26,6 +26,7 @@
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
+#include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/space/StarSystem.h>
 #include <manifest/space/StarSystemFrame.h>
@@ -109,12 +110,12 @@ bool Crosses(const Space::CruiseDrive &drive)
 }
 
 
-// The cruise to the venue's station settled from where the ship is now, as the cruise's start settles
-// it (Space::SettleCruise), for a drive that crosses; none for one that does not, the result left
-// Succeeded, and none for one refused, the result its reason.
+// The cruise to the body, a station or a gate, settled from where the ship is now, as the cruise's
+// start settles it (Space::SettleCruise), for a drive that crosses; none for one that does not, the
+// result left Succeeded, and none for one refused, the result its reason.
 std::optional<Space::SettledCruise> Settle(
     const SimWorld &world, const Space::StarSystem &system, const Space::CruiseDrive &drive,
-    entt::entity ship, std::string_view venueId, Result &result)
+    entt::entity ship, std::string_view body, Result &result)
 {
 	result = Result::Succeeded;
 	if (!Crosses(drive))
@@ -126,7 +127,7 @@ std::optional<Space::SettledCruise> Settle(
 	    system, drive, registry.get<Sim::Transform>(ship).position,
 	    pFrame ? std::string_view{pFrame->body} : std::string_view{},
 	    pVelocity ? glm::dvec3{pVelocity->linear} : glm::dvec3{0.0},
-	    Space::CruiseTarget{std::string{venueId}, glm::dvec3{0.0}, std::string{}, glm::dvec3{0.0}},
+	    Space::CruiseTarget{std::string{body}, glm::dvec3{0.0}, std::string{}, glm::dvec3{0.0}},
 	    world.Clock().Now(), world.FixedStep());
 	if (settlement.cruise)
 		return std::move(settlement.cruise);
@@ -246,6 +247,56 @@ void Inflict(
 }
 
 
+// The lanes' tolls paid to the public accounts of the regions on the planet each gate orbits, by region
+// ID, the remainder to the first; the far gate's where it has none, then the destination's account.
+void PayTolls(
+    SimWorld &world, const Rules &rules, const std::vector<Content::Jump> &jumps,
+    World::Account &destination)
+{
+	entt::registry &registry = world.Registry();
+	const auto regionsBy = [&](std::size_t system, std::string_view gate)
+	{
+		const Space::StarSystem &in = rules.content.systems[system];
+		const std::string &planet = in.bodies[static_cast<std::size_t>(in.Find(gate))].parent;
+		std::vector<std::string> regions;
+		for (const auto [entity, region, identity] :
+		     registry.view<const World::Region, const World::Identity>().each())
+			if (region.planetId == planet)
+				regions.push_back(identity.id);
+		std::ranges::sort(regions);
+		return regions;
+	};
+	for (const Content::Jump &jump : jumps)
+	{
+		std::vector<std::string> regions = regionsBy(jump.system, jump.gate);
+		if (regions.empty())
+			regions = regionsBy(jump.arrivalSystem, jump.arrivalGate);
+		if (regions.empty())
+			destination.balance += jump.toll;
+		const auto count = static_cast<std::int64_t>(regions.size());
+		for (std::size_t at = 0; at < regions.size(); ++at)
+			registry.get<World::Account>(rules.identities.Find(Kind::PublicAccount, regions[at]))
+			    .balance += jump.toll / count + (at == 0 ? jump.toll % count : 0);
+	}
+}
+
+
+// The fuel taken from the ship's tanks, its job's share with it.
+void Burn(entt::registry &registry, entt::entity ship, const World::Fuel &burned)
+{
+	if (auto *pFuel = registry.try_get<World::Fuel>(ship))
+	{
+		pFuel->reactionMass -= burned.reactionMass;
+		pFuel->pellets -= burned.pellets;
+	}
+	if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
+	{
+		pJob->reactionMassKilograms += burned.reactionMass;
+		pJob->pelletKilograms += burned.pellets;
+	}
+}
+
+
 Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Travel &travel)
 {
 	entt::registry &registry = world.Registry();
@@ -291,9 +342,36 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 			return Result::InvalidQuantity;
 	}
 	const std::int64_t fine = overridden ? overridden->fine : 0;
+
+	// The way there: one cruise in this system, or one to the first stargate and the lanes past it.
+	const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
+	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
+	const glm::dvec3 here = registry.get<Sim::Transform>(ship).position;
+	std::optional<Itinerary> way;
+	if (pSystem)
+	{
+		way = Plan(
+		    registry, rules.content, Sim::FrameId(pSystem->name), here,
+		    pFrame ? std::string_view{pFrame->body} : std::string_view{}, travel.venueId);
+		if (!way)
+			return Result::NoCourse;
+	}
+	const std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
+	if (!jumps.empty() && overridden)
+		return Result::InvalidQuantity;
+	const std::string target = jumps.empty() ? travel.venueId : jumps.front().gate;
+	const double metres =
+	    way ? way->hops.front().metres
+	        : glm::distance(
+	              here, registry.get<Sim::Transform>(rules.fleet.StationOf(registry, travel.venueId))
+	                        .position);
+	std::int64_t toll = 0;
+	for (const Content::Jump &jump : jumps)
+		toll += jump.toll;
 	const entt::entity payer = Required(rules, Kind::CompanyAccount, record.companyId);
 	if (const std::int64_t balance = registry.get<World::Account>(payer).balance;
-	    balance < fee || balance - fee < owed || balance - fee - owed < fine)
+	    balance < fee || balance - fee < owed || balance - fee - owed < fine ||
+	    balance - fee - owed - fine < toll)
 		return Result::InsufficientFunds;
 
 	// The burn and the leg's fuel, for a drive with a profile (D-107, D-108), refuelled first at the
@@ -313,7 +391,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		if (travel.accelerationMilliG > MostMilliG(mode))
 			return Result::InvalidQuantity;
 		if (!record.dockedAt.empty())
-			rules.fleet.Refuel(world, ship, fee + owed + fine);
+			rules.fleet.Refuel(world, ship, fee + owed + fine + toll);
 		flown = Profile(mode, travel.thrustBps, travel.accelerationMilliG);
 		const Content::DriveDefinition *pClass = Content::DriveOf(rules.content, record.hullId);
 		JETTISON_VERIFY(pClass != nullptr);
@@ -323,44 +401,47 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		// over the straight line to the station.
 		drive = *pDrive;
 		drive.profile = flown;
-		const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
-		const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
-		double driven = Space::DriveMetres(
-		    *pDrive, glm::distance(
-		                 registry.get<Sim::Transform>(ship).position,
-		                 registry.get<Sim::Transform>(rules.fleet.StationOf(registry, travel.venueId))
-		                     .position));
+		double driven = Space::DriveMetres(*pDrive, metres);
 		if (pSystem && pFrame && overridden)
 		{
 			// Lit within its radius: no crossing, only the station's reach flown out of first.
 			drive.departureClearance = 0.0;
 			drive.arrivalClearance = 0.0;
 			drive.keepouts.clear();
-			driven = Space::DriveMetres(
-			    drive, glm::distance(
-			               registry.get<Sim::Transform>(ship).position,
-			               registry.get<Sim::Transform>(rules.fleet.StationOf(registry, travel.venueId))
-			                   .position));
+			driven = Space::DriveMetres(drive, metres);
 		}
 		else if (pSystem && pFrame)
 		{
-			Exclusion exclusion =
-			    ExclusionOf(rules.content, *pSystem, *pClass, pFrame->body, travel.venueId);
+			Exclusion exclusion = ExclusionOf(rules.content, *pSystem, *pClass, pFrame->body, target);
 			drive.departureClearance = exclusion.departureClearance;
 			drive.arrivalClearance = exclusion.arrivalClearance;
 			drive.keepouts = std::move(exclusion.keepouts);
 			if (const std::optional<Space::SettledCruise> settled =
-			        Settle(world, *pSystem, drive, ship, travel.venueId, result))
+			        Settle(world, *pSystem, drive, ship, target, result))
 				driven = settled->DriveMetres();
 			else if (result != Result::Succeeded)
 				return result;
 		}
-		burned = Burned(
-		    *pClass, *flown, TonnesAboard(registry, rules.identities, rules.content, ship), driven,
-		    Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
+		const double tonnes = TonnesAboard(registry, rules.identities, rules.content, ship);
+		const double perPellet = Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass));
+		burned = Burned(*pClass, *flown, tonnes, driven, perPellet);
+		World::Fuel needed = burned;
+		for (std::size_t hop = 1; way && hop < way->hops.size(); ++hop)
+		{
+			const Hop &later = way->hops[hop];
+			Space::CruiseDrive clearing = drive;
+			const Exclusion exclusion =
+			    ExclusionOf(rules.content, *later.pSystem, *pClass, later.from, later.to);
+			clearing.departureClearance = exclusion.departureClearance;
+			clearing.arrivalClearance = exclusion.arrivalClearance;
+			const World::Fuel more =
+			    Burned(*pClass, *flown, tonnes, Space::DriveMetres(clearing, later.metres), perPellet);
+			needed.reactionMass += more.reactionMass * kLaterFuelShare;
+			needed.pellets += more.pellets * kLaterFuelShare;
+		}
 		const auto *pFuel = registry.try_get<World::Fuel>(ship);
 		const World::Fuel tanks = pFuel ? *pFuel : World::Fuel{};
-		if (tanks.reactionMass < burned.reactionMass || tanks.pellets < burned.pellets)
+		if (tanks.reactionMass < needed.reactionMass || tanks.pellets < needed.pellets)
 			return Result::InsufficientFuel;
 	}
 
@@ -373,8 +454,9 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
 	if (fee > kMaxCredits - destination.balance || (pLeft && owed > kMaxCredits - pLeft->balance))
 		return Result::InvalidQuantity;
-	account.balance -= fee + owed + fine;
+	account.balance -= fee + owed + fine + toll;
 	destination.balance += fee;
+	PayTolls(world, rules, jumps, destination);
 	if (overridden)
 		Inflict(
 		    world, rules, record.companyId, *Content::DriveOf(rules.content, record.hullId)->override,
@@ -387,20 +469,11 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	if (flown)
 	{
 		*pDrive = std::move(drive);
-		if (auto *pFuel = registry.try_get<World::Fuel>(ship))
-		{
-			pFuel->reactionMass -= burned.reactionMass;
-			pFuel->pellets -= burned.pellets;
-		}
-		if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
-		{
-			pJob->reactionMassKilograms += burned.reactionMass;
-			pJob->pelletKilograms += burned.pellets;
-		}
+		Burn(registry, ship, burned);
 	}
 	registry.emplace_or_replace<World::Journey>(
 	    ship, travel.venueId, Leg::Departing, Failure::None, world.Clock().Step(), burned,
-	    travel.override, fine);
+	    travel.override, fine, jumps.empty() ? std::string{} : target);
 	return Result::Succeeded;
 }
 
@@ -409,6 +482,13 @@ void Fail(World::Journey &journey, Failure failure)
 {
 	journey.leg = Leg::Failed;
 	journey.failure = failure;
+}
+
+
+// The body its journey's cruise goes to: its next stargate, or its destination's station.
+const std::string &TargetOf(const World::Journey &journey)
+{
+	return journey.gate.empty() ? journey.venueId : journey.gate;
 }
 
 
@@ -425,7 +505,7 @@ bool Resettled(SimWorld &world, const Rules &rules, entt::entity ship, World::Jo
 		return true;
 	Result result = Result::Succeeded;
 	const std::optional<Space::SettledCruise> settled =
-	    Settle(world, *pSystem, *pDrive, ship, journey.venueId, result);
+	    Settle(world, *pSystem, *pDrive, ship, TargetOf(journey), result);
 	if (!settled)
 		return result == Result::Succeeded;
 	const Content::DriveDefinition *pClass =
@@ -454,6 +534,80 @@ bool Resettled(SimWorld &world, const Rules &rules, entt::entity ship, World::Jo
 	}
 	journey.paid = burned;
 	return true;
+}
+
+
+// The journey of a ship come out of a stargate set on to the next, or to its destination: the drive's
+// crossings there, and the cruise's fuel burnt as a journey's start burns it. False where no lanes lead
+// on, or for fuel aboard short of it.
+bool SetOn(SimWorld &world, const Rules &rules, entt::entity ship, World::Journey &journey)
+{
+	entt::registry &registry = world.Registry();
+	const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
+	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
+	if (!pSystem || !pFrame)
+		return false;
+	const std::optional<Itinerary> way = Plan(
+	    registry, rules.content, Sim::FrameId(pSystem->name),
+	    registry.get<Sim::Transform>(ship).position, pFrame->body, journey.venueId);
+	if (!way)
+		return false;
+	journey.gate = way->jumps.empty() ? std::string{} : way->jumps.front().gate;
+	journey.paid = {};
+	auto *pDrive = registry.try_get<Space::CruiseDrive>(ship);
+	const Content::DriveDefinition *pClass =
+	    Content::DriveOf(rules.content, registry.get<World::Ship>(ship).hullId);
+	if (!pDrive || !pDrive->profile || !pClass)
+		return true;
+	Exclusion exclusion =
+	    ExclusionOf(rules.content, *pSystem, *pClass, pFrame->body, TargetOf(journey));
+	pDrive->departureClearance = exclusion.departureClearance;
+	pDrive->arrivalClearance = exclusion.arrivalClearance;
+	pDrive->keepouts = std::move(exclusion.keepouts);
+	const World::Fuel burned = Burned(
+	    *pClass, *pDrive->profile, TonnesAboard(registry, rules.identities, rules.content, ship),
+	    Space::DriveMetres(*pDrive, way->hops.front().metres),
+	    Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
+	const auto *pFuel = registry.try_get<World::Fuel>(ship);
+	const World::Fuel held = pFuel ? *pFuel : World::Fuel{};
+	if (held.reactionMass < burned.reactionMass || held.pellets < burned.pellets)
+		return false;
+	Burn(registry, ship, burned);
+	journey.paid = burned;
+	return true;
+}
+
+
+// A ship at its journey's stargate: cleared through it, or given a place in its queue, and once cleared
+// flown into the ring, which sends it along the lane; asked again if its clearance lapsed. Out at the
+// far end, the journey goes on.
+void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Controller &sender)
+{
+	entt::registry &registry = world.Registry();
+	World::Journey &journey = registry.get<World::Journey>(ship);
+	if (registry.all_of<Space::OnLane>(ship))
+		return;
+	const entt::entity gate =
+	    Space::Gates::FindGate(registry, registry.get<const Sim::InFrame>(ship).frame, journey.gate);
+	if (gate == entt::null)
+	{
+		if (SetOn(world, rules, ship, journey))
+			journey.leg = Leg::Clearing;
+		else
+			Fail(journey, Failure::GateRefused);
+		return;
+	}
+	if (!registry.all_of<Space::Transit>(ship))
+		world.Apply(Space::RequestTransit{sender, ship, gate});
+	const auto *pTransit = registry.try_get<const Space::Transit>(ship);
+	if (!pTransit)
+		return Fail(journey, Failure::GateRefused);
+	if (pTransit->held && !registry.all_of<Ai::Destination>(ship))
+	{
+		Ai::Destination ring;
+		ring.entity = gate;
+		world.Apply(Ai::SetDestination{sender, ship, std::move(ring)});
+	}
 }
 
 
@@ -521,8 +675,18 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			const Space::StarSystem *system = SystemOf(registry, rules.content, ship);
 			if (!system)
 				return Fail(journey, Failure::CruiseRefused);
-			if (Near(registry, *system, ship, station))
-				return Ask(world, journey, ship, station, sender);
+			if (journey.gate.empty())
+			{
+				if (Near(registry, *system, ship, station))
+					return Ask(world, journey, ship, station, sender);
+			}
+			else if (const entt::entity gate =
+			             Space::Gates::FindGate(registry, Sim::FrameId(system->name), journey.gate);
+			         gate != entt::null && Near(registry, *system, ship, gate))
+			{
+				journey.leg = Leg::Transiting;
+				return;
+			}
 
 			// Within a station's reach: flown out, or still flying out, its flight planned again if it
 			// lost its way. Steering keeps a destination it has reached, so it is out once it is past.
@@ -531,7 +695,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			for (const Content::VenueDefinition &venue : scenario.venues)
 				if (std::optional<Ai::Destination> flight = Space::ClearOf(
 				        world, rules.fleet.Physics(), *system, ship,
-				        rules.fleet.StationOf(registry, venue.venueId), journey.venueId))
+				        rules.fleet.StationOf(registry, venue.venueId), TargetOf(journey)))
 				{
 					if (registry.all_of<Ai::Destination>(ship))
 						return;
@@ -542,7 +706,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				}
 			if (!Resettled(world, rules, ship, journey))
 				return Fail(journey, Failure::CruiseRefused);
-			world.Apply(Space::Cruise{sender, ship, journey.venueId});
+			world.Apply(Space::Cruise{sender, ship, TargetOf(journey)});
 			if (registry.all_of<Space::Cruising>(ship))
 				journey.leg = Leg::Cruising;
 			else
@@ -550,9 +714,14 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			return;
 		}
 		case Leg::Cruising:
-			if (!registry.all_of<Space::Cruising>(ship))
+			if (registry.all_of<Space::Cruising>(ship))
+				return;
+			if (journey.gate.empty())
 				Ask(world, journey, ship, station, sender);
+			else
+				journey.leg = Leg::Transiting;
 			return;
+		case Leg::Transiting: return Pass(world, rules, ship, sender);
 		case Leg::Arriving:
 		{
 			const auto *docking = registry.try_get<Dock::Docking>(ship);
@@ -571,8 +740,8 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 }
 
 
-// The first step a journey under way has to advance in (Jettison::Sim::Quiet): the step its cruise
-// arrives in, as the cruise's system runs before this one; none while its ship waits on the docks;
+// The first step a journey under way has to advance in (Jettison::Sim::Quiet): the step its cruise or
+// its lane arrives in, as their systems run before this one; none while its ship waits on the docks;
 // the next for any other leg.
 std::uint64_t AdvanceNext(const SimWorld &world, const Rules &rules)
 {
@@ -590,6 +759,11 @@ std::uint64_t AdvanceNext(const SimWorld &world, const Rules &rules)
 				return now;
 			next = std::min(
 			    next, cruising->arrivalStep - std::min<std::uint64_t>(cruising->arrivalStep, 1));
+			continue;
+		}
+		if (const auto *pLane = registry.try_get<Space::OnLane>(ship))
+		{
+			next = std::min(next, pLane->arrivalStep - std::min<std::uint64_t>(pLane->arrivalStep, 1));
 			continue;
 		}
 		const auto *docking = registry.try_get<Dock::Docking>(ship);
@@ -729,7 +903,9 @@ Exclusion ExclusionOf(
 		if (at < 0)
 			return 0.0;
 		const Space::Body &station = system.bodies[static_cast<std::size_t>(at)];
-		const bool orbiting = station.kind == Space::BodyKind::Station && station.parentIndex >= 0;
+		const bool orbiting =
+		    (station.kind == Space::BodyKind::Station || station.kind == Space::BodyKind::JumpPoint) &&
+		    station.parentIndex >= 0;
 		if (orbiting)
 			at = station.parentIndex;
 		const Space::Body &body = system.bodies[static_cast<std::size_t>(at)];
@@ -823,6 +999,48 @@ entt::entity StationOf(
 }
 
 
+std::optional<Itinerary> Plan(
+    const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
+    const glm::dvec3 &from, std::string_view body, std::string_view venueId)
+{
+	const auto at = std::ranges::find(
+	    content.systems, system, [](const Space::StarSystem &each) { return Sim::FrameId(each.name); });
+	const Content::VenueDefinition *pVenue = FindVenue(content, venueId);
+	const entt::entity station = StationOf(registry, content, venueId);
+	if (at == content.systems.end() || !pVenue || station == entt::null)
+		return std::nullopt;
+	Itinerary way;
+	Hop hop{&*at, std::string{body}, std::string{venueId}};
+	glm::dvec3 left = from;
+	if (at->name != pVenue->systemId)
+	{
+		const std::vector<Content::Jump> *pRoute = Content::RouteTo(
+		    content, static_cast<std::size_t>(at - content.systems.begin()), body, venueId);
+		if (!pRoute)
+			return std::nullopt;
+		way.jumps = *pRoute;
+		for (const Content::Jump &jump : way.jumps)
+		{
+			const Space::StarSystem &arrived = content.systems[jump.arrivalSystem];
+			const entt::entity gate =
+			    Space::Gates::FindGate(registry, Sim::FrameId(hop.pSystem->name), jump.gate);
+			const entt::entity far =
+			    Space::Gates::FindGate(registry, Sim::FrameId(arrived.name), jump.arrivalGate);
+			if (gate == entt::null || far == entt::null)
+				return std::nullopt;
+			hop.to = jump.gate;
+			hop.metres = glm::distance(left, registry.get<const Sim::Transform>(gate).position);
+			way.hops.push_back(hop);
+			hop = {&arrived, jump.arrivalGate, std::string{venueId}};
+			left = registry.get<const Sim::Transform>(far).position;
+		}
+	}
+	hop.metres = glm::distance(left, registry.get<const Sim::Transform>(station).position);
+	way.hops.push_back(std::move(hop));
+	return way;
+}
+
+
 entt::entity Fleet::FreePad(
     const entt::registry &registry, std::string_view venueId, std::string_view hullId) const
 {
@@ -887,6 +1105,10 @@ Fleet &Register(
 	Dock::Docks &docks = Dock::Docks::Attach(world, physics);
 	Space::LaneTravel &lanes = Space::LaneTravel::Attach(world, physics);
 	Space::CruiseTravel &cruises = Space::CruiseTravel::Attach(world, physics);
+
+	// No toll rule: a journey pays its tolls as it starts.
+	Space::Gates &gates = Space::Gates::Attach(world, physics, lanes);
+	lanes.SetGalaxy(content.galaxy);
 	for (const auto &[name, padClass] : content.padClasses)
 		docks.DefineBerthClass(name, padClass);
 	for (const auto &[name, hull] : content.dockHulls)
@@ -898,9 +1120,10 @@ Fleet &Register(
 		Space::DefineStarSystem(physics, system);
 		lanes.DefineStarSystem(system);
 		cruises.DefineStarSystem(system);
+		gates.DefineStarSystem(system);
 	}
 
-	auto rules = std::make_shared<Rules>(identities, content, Fleet{docks, physics, content});
+	auto rules = std::make_shared<Rules>(identities, content, Fleet{docks, physics, gates, content});
 	requests.Register<Travel>(
 	    std::string{kTravel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Travel &travel)
@@ -910,16 +1133,18 @@ Fleet &Register(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What its engine commands write, besides its own.
-	     .access =
-	         Access::Of<
-	             World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
-	             Ai::Destination, World::Cargo, World::Systems>()
-	             .Writing<
-	                 World::Journey, World::Ship, World::Fuel, World::Job, Dock::Docking, Dock::Berth,
-	                 Dock::Platform, Ai::Destination, Space::Cruising, Sim::Transform, Physics::Body,
-	                 Physics::Velocity, Physics::LocalFrame, Physics::OnRails>(),
+	     .access = Access::Of<
+	                   World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
+	                   Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
+	                   Space::Gate, Sim::InFrame>()
+	                   .Writing<
+	                       World::Journey, World::Ship, World::Fuel, World::Job, Dock::Docking,
+	                       Dock::Berth, Dock::Platform, Ai::Destination, Space::Cruising,
+	                       Sim::Transform, Physics::Body, Physics::Velocity, Physics::LocalFrame,
+	                       Physics::OnRails, Space::Transit, Space::Gate>(),
 	     .after =
-	         {std::string{Dock::Docks::kSystemName}, std::string{Space::CruiseTravel::kSystemName}},
+	         {std::string{Dock::Docks::kSystemName}, std::string{Space::CruiseTravel::kSystemName},
+	          std::string{Space::Gates::kSystemName}},
 	     .run = [rules, &world](entt::registry &, double) { AdvanceAll(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return AdvanceNext(target, *rules); }});
 	return rules->fleet;
@@ -936,5 +1161,7 @@ void OpenStations(SimWorld &world, const Fleet &fleet)
 			throw std::invalid_argument{std::format("the world already has '{}'", venue.venueId)};
 		fleet.Docks().MakePlatform(world, Sim::FrameId(venue.systemId), venue.venueId, venue.layout);
 	}
+	for (const Space::StarSystem &system : content.systems)
+		fleet.Gates().MakeGates(world, Sim::FrameId(system.name));
 }
 } // namespace Manifest::Travel

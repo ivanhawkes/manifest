@@ -61,6 +61,7 @@ manifest:
     departing: "Départ de l’aire"
     clearing: "Dégagement de la station"
     cruising: "En croisière"
+    transiting: "Passage d’une porte stellaire"
     arriving: "En approche"
     arrived: "Arrivé"
     failed: "Le voyage a échoué"

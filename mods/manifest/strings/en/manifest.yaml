@@ -62,6 +62,7 @@ manifest:
     departing: Leaving the pad
     clearing: Clearing the station
     cruising: Cruising
+    transiting: Passing a stargate
     arriving: Arriving
     arrived: Arrived
     failed: The journey failed

@@ -1,0 +1,573 @@
+# What the stargates scenario adds to the trading fixture (trading.yaml): two star systems past
+# stargates, Tiryns, which farms and mines, and Undina, which makes soap, medicine, rice and wheat, each
+# short of what the other has. data/build.sh appends these lists to trading's for
+# defs/scenarios/stargates.yaml, the world servers, bots and the client play; trading stays the small
+# world the suites measure. Where the bodies are is each system's record (data/systems). Initial test
+# values, not a balance result.
+
+# Where new players start as Phestos fills, one station a planet.
+starterVenues:
+  - venueId: VenueBifrost
+  - venueId: VenueHolmgardr
+  - venueId: VenueMiklagardr
+  - venueId: VenueBreidablik
+  - venueId: VenueBrokkr
+  - venueId: VenueJotunheimr
+  - venueId: VenueSigtunir
+  - venueId: VenueSkalholt
+  - venueId: VenueStraumfjordr
+  - venueId: VenueUppsalir
+
+systems:
+  - {systemId: SystemTiryns, displayName: Tiryns, position: [3.2, 2.4, 0]}
+  - {systemId: SystemUndina, displayName: Undina, position: [-6, 8, 0]}
+
+planets:
+  - {planetId: PlanetAriadne, systemId: SystemTiryns, displayName: Ariadne}
+  - {planetId: PlanetBrontes, systemId: SystemTiryns, displayName: Brontes}
+  - {planetId: PlanetCirce, systemId: SystemTiryns, displayName: Circe}
+  - {planetId: PlanetElektra, systemId: SystemTiryns, displayName: Elektra}
+  - {planetId: PlanetIphis, systemId: SystemTiryns, displayName: Iphis}
+  - {planetId: PlanetKeleos, systemId: SystemUndina, displayName: Keleos}
+  - {planetId: PlanetMegara, systemId: SystemUndina, displayName: Megara}
+  - {planetId: PlanetNefeli, systemId: SystemUndina, displayName: Nefeli}
+  - {planetId: PlanetNereida, systemId: SystemUndina, displayName: Nereida}
+  - {planetId: PlanetOcypete, systemId: SystemUndina, displayName: Ocypete}
+  - {planetId: PlanetZelia, systemId: SystemUndina, displayName: Zelia}
+
+# The stargates, a pair a lane, each planet's gates in its system's record. Phestos is the hub, joined to
+# three planets; every other planet hangs off one of those. A lane takes an hour a light year. A toll
+# averages about a day's trading, 2,000 credits, over the lanes' average of 9 light years (2026-12-07).
+tollPerLightYear: 220
+lanes:
+  - {laneId: LanePhestosAriadne, fromPlanetId: PlanetPhestos, fromGate: GatePhestosAriadne,
+     toPlanetId: PlanetAriadne, toGate: GateAriadnePhestos, transitSeconds: 14400}
+  - {laneId: LanePhestosCirce, fromPlanetId: PlanetPhestos, fromGate: GatePhestosCirce,
+     toPlanetId: PlanetCirce, toGate: GateCircePhestos, transitSeconds: 14400}
+  - {laneId: LanePhestosKeleos, fromPlanetId: PlanetPhestos, fromGate: GatePhestosKeleos,
+     toPlanetId: PlanetKeleos, toGate: GateKeleosPhestos, transitSeconds: 36000}
+  - {laneId: LaneBriseisAriadne, fromPlanetId: PlanetBriseis, fromGate: GateBriseisAriadne,
+     toPlanetId: PlanetAriadne, toGate: GateAriadneBriseis, transitSeconds: 14400}
+  - {laneId: LaneBrontesKeleos, fromPlanetId: PlanetBrontes, fromGate: GateBrontesKeleos,
+     toPlanetId: PlanetKeleos, toGate: GateKeleosBrontes, transitSeconds: 38773}
+  - {laneId: LaneElektraKeleos, fromPlanetId: PlanetElektra, fromGate: GateElektraKeleos,
+     toPlanetId: PlanetKeleos, toGate: GateKeleosElektra, transitSeconds: 38773}
+  - {laneId: LaneIphisKeleos, fromPlanetId: PlanetIphis, fromGate: GateIphisKeleos,
+     toPlanetId: PlanetKeleos, toGate: GateKeleosIphis, transitSeconds: 38773}
+  - {laneId: LaneMegaraAriadne, fromPlanetId: PlanetMegara, fromGate: GateMegaraAriadne,
+     toPlanetId: PlanetAriadne, toGate: GateAriadneMegara, transitSeconds: 38773}
+  - {laneId: LaneNefeliAriadne, fromPlanetId: PlanetNefeli, fromGate: GateNefeliAriadne,
+     toPlanetId: PlanetAriadne, toGate: GateAriadneNefeli, transitSeconds: 38773}
+  - {laneId: LaneNereidaCirce, fromPlanetId: PlanetNereida, fromGate: GateNereidaCirce,
+     toPlanetId: PlanetCirce, toGate: GateCirceNereida, transitSeconds: 38773}
+  - {laneId: LaneOcypeteCirce, fromPlanetId: PlanetOcypete, fromGate: GateOcypeteCirce,
+     toPlanetId: PlanetCirce, toGate: GateCirceOcypete, transitSeconds: 38773}
+  - {laneId: LaneZeliaCirce, fromPlanetId: PlanetZelia, fromGate: GateZeliaCirce,
+     toPlanetId: PlanetCirce, toGate: GateCirceZelia, transitSeconds: 38773}
+
+civilisations:
+  - {civilisationId: CivilisationAriadneBifrost, displayName: Bifrost, ageId: AgeMedieval}
+  - {civilisationId: CivilisationAriadneBirka, displayName: Birka, ageId: AgeIndustrial}
+  - {civilisationId: CivilisationBrontesBrokkr, displayName: Brokkr, ageId: AgeIndustrial}
+  - {civilisationId: CivilisationCirceHolmgardr, displayName: Holmgardr, ageId: AgePre-industrial}
+  - {civilisationId: CivilisationCirceHvammr, displayName: Hvammr, ageId: AgeBronze}
+  - {civilisationId: CivilisationElektraJotunheimr, displayName: Jotunheimr, ageId: AgeIndustrial}
+  - {civilisationId: CivilisationKeleosMiklagardr, displayName: Miklagardr, ageId: AgeClassical}
+  - {civilisationId: CivilisationKeleosNidaros, displayName: Nidaros, ageId: AgePost-industrial}
+  - {civilisationId: CivilisationMegaraSigtunir, displayName: Sigtunir, ageId: AgeClassical}
+  - {civilisationId: CivilisationNefeliSkalholt, displayName: Skalholt, ageId: AgeInformation}
+  - {civilisationId: CivilisationNereidaStraumfjordr, displayName: Straumfjordr, ageId: AgePost-industrial}
+  - {civilisationId: CivilisationOcypeteUppsalir, displayName: Uppsalir, ageId: AgeInformation}
+
+organisations:
+  - {organisationId: OrganisationBifrostCouncil, kind: Polity, displayName: Bifrost Council}
+  - {organisationId: OrganisationBirkaCouncil, kind: Polity, displayName: Birka Council}
+  - {organisationId: OrganisationBrokkrCouncil, kind: Polity, displayName: Brokkr Council}
+  - {organisationId: OrganisationHolmgardrCouncil, kind: Polity, displayName: Holmgardr Council}
+  - {organisationId: OrganisationHvammrCouncil, kind: Polity, displayName: Hvammr Council}
+  - {organisationId: OrganisationJotunheimrCouncil, kind: Polity, displayName: Jotunheimr Council}
+  - {organisationId: OrganisationMiklagardrCouncil, kind: Polity, displayName: Miklagardr Council}
+  - {organisationId: OrganisationNidarosCouncil, kind: Polity, displayName: Nidaros Council}
+  - {organisationId: OrganisationSigtunirCouncil, kind: Polity, displayName: Sigtunir Council}
+  - {organisationId: OrganisationSkalholtCouncil, kind: Polity, displayName: Skalholt Council}
+  - {organisationId: OrganisationStraumfjordrCouncil, kind: Polity, displayName: Straumfjordr Council}
+  - {organisationId: OrganisationUppsalirCouncil, kind: Polity, displayName: Uppsalir Council}
+
+regions:
+  - regionId: RegionAriadneBifrost
+    planetId: PlanetAriadne
+    civilisationId: CivilisationAriadneBifrost
+    governorId: OrganisationBifrostCouncil
+    population: 25000
+    householdFunds: 5000000
+    publicFunds: 1000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionAriadneBirka
+    planetId: PlanetAriadne
+    civilisationId: CivilisationAriadneBirka
+    governorId: OrganisationBirkaCouncil
+    population: 6000
+    householdFunds: 3000000
+    publicFunds: 1000000
+    employerFunds: 2000000
+    health: 100
+    happiness: 100
+  - regionId: RegionBrontesBrokkr
+    planetId: PlanetBrontes
+    civilisationId: CivilisationBrontesBrokkr
+    governorId: OrganisationBrokkrCouncil
+    population: 6000
+    householdFunds: 2500000
+    publicFunds: 800000
+    employerFunds: 2000000
+    health: 100
+    happiness: 100
+  - regionId: RegionCirceHolmgardr
+    planetId: PlanetCirce
+    civilisationId: CivilisationCirceHolmgardr
+    governorId: OrganisationHolmgardrCouncil
+    population: 25000
+    householdFunds: 5000000
+    publicFunds: 1000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionCirceHvammr
+    planetId: PlanetCirce
+    civilisationId: CivilisationCirceHvammr
+    governorId: OrganisationHvammrCouncil
+    population: 10000
+    householdFunds: 500000
+    publicFunds: 100000
+    employerFunds: 200000
+    health: 100
+    happiness: 100
+  - regionId: RegionElektraJotunheimr
+    planetId: PlanetElektra
+    civilisationId: CivilisationElektraJotunheimr
+    governorId: OrganisationJotunheimrCouncil
+    population: 6000
+    householdFunds: 3000000
+    publicFunds: 1000000
+    employerFunds: 2000000
+    health: 100
+    happiness: 100
+  - regionId: RegionKeleosMiklagardr
+    planetId: PlanetKeleos
+    civilisationId: CivilisationKeleosMiklagardr
+    governorId: OrganisationMiklagardrCouncil
+    population: 25000
+    householdFunds: 5000000
+    publicFunds: 1000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionKeleosNidaros
+    planetId: PlanetKeleos
+    civilisationId: CivilisationKeleosNidaros
+    governorId: OrganisationNidarosCouncil
+    population: 20000
+    householdFunds: 9000000
+    publicFunds: 2500000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionMegaraSigtunir
+    planetId: PlanetMegara
+    civilisationId: CivilisationMegaraSigtunir
+    governorId: OrganisationSigtunirCouncil
+    population: 25000
+    householdFunds: 5000000
+    publicFunds: 1000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionNefeliSkalholt
+    planetId: PlanetNefeli
+    civilisationId: CivilisationNefeliSkalholt
+    governorId: OrganisationSkalholtCouncil
+    population: 20000
+    householdFunds: 10000000
+    publicFunds: 3000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionNereidaStraumfjordr
+    planetId: PlanetNereida
+    civilisationId: CivilisationNereidaStraumfjordr
+    governorId: OrganisationStraumfjordrCouncil
+    population: 20000
+    householdFunds: 9000000
+    publicFunds: 2500000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+  - regionId: RegionOcypeteUppsalir
+    planetId: PlanetOcypete
+    civilisationId: CivilisationOcypeteUppsalir
+    governorId: OrganisationUppsalirCouncil
+    population: 20000
+    householdFunds: 10000000
+    publicFunds: 3000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+
+venues:
+  - venueId: VenueBifrost
+    systemId: SystemTiryns
+    planetId: PlanetAriadne
+    operatorId: OrganisationBifrostCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionAriadneBifrost}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
+      - {itemId: ItemGlassware, regionId: RegionAriadneBifrost, production: 0, demand: 60, stock: 12}
+      - {itemId: ItemSoap, production: 0, demand: 750, stock: 7}
+      - {itemId: ItemRice, production: 0, demand: 1.5625, stock: 86}
+      - {itemId: ItemWheat, production: 0, demand: 1.5625, stock: 98}
+      - {itemId: ItemOats, regionId: RegionAriadneBifrost, production: 10, demand: 1.5625, stock: 656}
+      - {itemId: ItemBarley, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemBeans, regionId: RegionAriadneBifrost, production: 8.75, demand: 1.5625, stock: 538}
+      - {itemId: ItemLentils, production: 0, demand: 1.5625, stock: 93}
+      - {itemId: ItemChickpeas, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemPeas, production: 0, demand: 1.5625, stock: 93}
+      - {itemId: ItemDrinkingWater, regionId: RegionAriadneBifrost, production: 100, demand: 75, stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
+      - {itemId: ItemReactionMass, regionId: RegionAriadneBifrost, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionAriadneBifrost, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueBirka
+    systemId: SystemTiryns
+    planetId: PlanetAriadne
+    operatorId: OrganisationBirkaCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionAriadneBirka}]
+    market:
+      - {itemId: ItemTin, regionId: RegionAriadneBirka, production: 0.3, demand: 0, stock: 3}
+      - {itemId: ItemGold, regionId: RegionAriadneBirka, production: 64.3, demand: 0, stock: 1}
+      - {itemId: ItemSalt, production: 0, demand: 0.3, stock: 11}
+      - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
+      - {itemId: ItemSupplements, regionId: RegionAriadneBirka, production: 0, demand: 30, stock: 1}
+      - {itemId: ItemRice, production: 0, demand: 0.375, stock: 21}
+      - {itemId: ItemWheat, production: 0, demand: 0.375, stock: 24}
+      - {itemId: ItemOats, production: 0, demand: 0.375, stock: 25}
+      - {itemId: ItemBarley, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemBeans, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
+      - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
+      - {itemId: ItemReactionMass, regionId: RegionAriadneBirka, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionAriadneBirka, production: 200, demand: 0,
+        stock: 16}
+      - {itemId: ItemFusionPellets, regionId: RegionAriadneBirka, production: 2, demand: 0, stock: 2}
+  - venueId: VenueBrokkr
+    systemId: SystemTiryns
+    planetId: PlanetBrontes
+    operatorId: OrganisationBrokkrCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBrontesBrokkr}]
+    market:
+      - {itemId: ItemSalt, regionId: RegionBrontesBrokkr, production: 9.5, demand: 0.3, stock: 352}
+      - {itemId: ItemLime, regionId: RegionBrontesBrokkr, production: 6.21, demand: 0, stock: 149}
+      - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
+      - {itemId: ItemRice, production: 0, demand: 0.375, stock: 21}
+      - {itemId: ItemWheat, production: 0, demand: 0.375, stock: 24}
+      - {itemId: ItemOats, production: 0, demand: 0.375, stock: 25}
+      - {itemId: ItemBarley, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemBeans, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
+      - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
+      - {itemId: ItemReactionMass, regionId: RegionBrontesBrokkr, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBrontesBrokkr, production: 200, demand: 0,
+        stock: 16}
+      - {itemId: ItemFusionPellets, regionId: RegionBrontesBrokkr, production: 2, demand: 0, stock: 2}
+  - venueId: VenueHolmgardr
+    systemId: SystemTiryns
+    planetId: PlanetCirce
+    operatorId: OrganisationHolmgardrCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionCirceHolmgardr}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
+      - {itemId: ItemFurs, regionId: RegionCirceHolmgardr, production: 0, demand: 15, stock: 8}
+      - {itemId: ItemSoap, production: 0, demand: 750, stock: 7}
+      - {itemId: ItemRice, production: 0, demand: 1.5625, stock: 86}
+      - {itemId: ItemWheat, production: 0, demand: 1.5625, stock: 98}
+      - {itemId: ItemOats, production: 0, demand: 1.5625, stock: 102}
+      - {itemId: ItemBarley, regionId: RegionCirceHolmgardr, production: 10, demand: 1.5625, stock: 615}
+      - {itemId: ItemBeans, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemLentils, production: 0, demand: 1.5625, stock: 93}
+      - {itemId: ItemChickpeas, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemPeas, regionId: RegionCirceHolmgardr, production: 8.75, demand: 1.5625, stock: 519}
+      - {itemId: ItemDrinkingWater, regionId: RegionCirceHolmgardr, production: 100, demand: 75,
+        stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
+      - {itemId: ItemReactionMass, regionId: RegionCirceHolmgardr, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionCirceHolmgardr, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueHvammr
+    systemId: SystemTiryns
+    planetId: PlanetCirce
+    operatorId: OrganisationHvammrCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionCirceHvammr}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 0.5, stock: 19}
+      - {itemId: ItemSoap, production: 0, demand: 300, stock: 3}
+      - {itemId: ItemRice, production: 0, demand: 0.625, stock: 34}
+      - {itemId: ItemWheat, production: 0, demand: 0.625, stock: 39}
+      - {itemId: ItemOats, production: 0, demand: 0.625, stock: 41}
+      - {itemId: ItemBarley, regionId: RegionCirceHvammr, production: 1.7, demand: 0.625, stock: 105}
+      - {itemId: ItemBeans, production: 0, demand: 0.625, stock: 38}
+      - {itemId: ItemLentils, production: 0, demand: 0.625, stock: 37}
+      - {itemId: ItemChickpeas, production: 0, demand: 0.625, stock: 38}
+      - {itemId: ItemPeas, regionId: RegionCirceHvammr, production: 1.3, demand: 0.625, stock: 77}
+      - {itemId: ItemDrinkingWater, regionId: RegionCirceHvammr, production: 24, demand: 30, stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 50, stock: 4}
+      - {itemId: ItemReactionMass, regionId: RegionCirceHvammr, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionCirceHvammr, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueJotunheimr
+    systemId: SystemTiryns
+    planetId: PlanetElektra
+    operatorId: OrganisationJotunheimrCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionElektraJotunheimr}]
+    market:
+      - {itemId: ItemTin, regionId: RegionElektraJotunheimr, production: 0.3, demand: 0, stock: 3}
+      - {itemId: ItemGold, regionId: RegionElektraJotunheimr, production: 64.3, demand: 0, stock: 1}
+      - {itemId: ItemSalt, production: 0, demand: 0.3, stock: 11}
+      - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
+      - {itemId: ItemSupplements, regionId: RegionElektraJotunheimr, production: 0, demand: 30, stock: 1}
+      - {itemId: ItemRice, production: 0, demand: 0.375, stock: 21}
+      - {itemId: ItemWheat, production: 0, demand: 0.375, stock: 24}
+      - {itemId: ItemOats, production: 0, demand: 0.375, stock: 25}
+      - {itemId: ItemBarley, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemBeans, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
+      - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
+      - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
+      - {itemId: ItemReactionMass, regionId: RegionElektraJotunheimr, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionElektraJotunheimr, production: 200, demand: 0,
+        stock: 16}
+      - {itemId: ItemFusionPellets, regionId: RegionElektraJotunheimr, production: 2, demand: 0, stock: 2}
+  - venueId: VenueMiklagardr
+    systemId: SystemUndina
+    planetId: PlanetKeleos
+    operatorId: OrganisationMiklagardrCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionKeleosMiklagardr}]
+    market:
+      - {itemId: ItemCopper, production: 0, demand: 1.5, stock: 13}
+      - {itemId: ItemTin, production: 0, demand: 0.25, stock: 3}
+      - {itemId: ItemGold, production: 0, demand: 48.2, stock: 1}
+      - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
+      - {itemId: ItemFurs, regionId: RegionKeleosMiklagardr, production: 0, demand: 20, stock: 16}
+      - {itemId: ItemGlassware, regionId: RegionKeleosMiklagardr, production: 250, demand: 0, stock: 50}
+      - {itemId: ItemSoap, regionId: RegionKeleosMiklagardr, production: 5500, demand: 750, stock: 49}
+      - {itemId: ItemWellnessProducts, regionId: RegionKeleosMiklagardr, production: 60, demand: 0, stock: 3}
+      - {itemId: ItemSupplements, regionId: RegionKeleosMiklagardr, production: 300, demand: 0, stock: 8}
+      - {itemId: ItemRice, production: 0, demand: 1.5625, stock: 86}
+      - {itemId: ItemWheat, regionId: RegionKeleosMiklagardr, production: 10, demand: 1.5625, stock: 630}
+      - {itemId: ItemOats, production: 0, demand: 1.5625, stock: 102}
+      - {itemId: ItemBarley, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemBeans, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemLentils, production: 0, demand: 1.5625, stock: 93}
+      - {itemId: ItemChickpeas, regionId: RegionKeleosMiklagardr, production: 8.75, demand: 1.5625,
+        stock: 538}
+      - {itemId: ItemPeas, production: 0, demand: 1.5625, stock: 93}
+      - {itemId: ItemDrinkingWater, regionId: RegionKeleosMiklagardr, production: 100, demand: 75,
+        stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, regionId: RegionKeleosMiklagardr, production: 900, demand: 125,
+        stock: 72}
+      - {itemId: ItemOxygen, production: 0, demand: 200, stock: 14}
+      - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 8, stock: 40}
+      - {itemId: ItemReactionMass, regionId: RegionKeleosMiklagardr, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionKeleosMiklagardr, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueNidaros
+    systemId: SystemUndina
+    planetId: PlanetKeleos
+    operatorId: OrganisationNidarosCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionKeleosNidaros}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 1, stock: 37}
+      - {itemId: ItemGlassware, regionId: RegionKeleosNidaros, production: 0, demand: 60, stock: 12}
+      - {itemId: ItemSoap, production: 0, demand: 600, stock: 5}
+      - {itemId: ItemRice, regionId: RegionKeleosNidaros, production: 2.8, demand: 1.25, stock: 154}
+      - {itemId: ItemWheat, production: 0, demand: 1.25, stock: 79}
+      - {itemId: ItemOats, production: 0, demand: 1.25, stock: 82}
+      - {itemId: ItemBarley, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemBeans, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemLentils, regionId: RegionKeleosNidaros, production: 2.2, demand: 1.25, stock: 130}
+      - {itemId: ItemChickpeas, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemPeas, production: 0, demand: 1.25, stock: 74}
+      - {itemId: ItemDrinkingWater, regionId: RegionKeleosNidaros, production: 45, demand: 60, stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 100, stock: 8}
+      - {itemId: ItemReactionMass, regionId: RegionKeleosNidaros, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionKeleosNidaros, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueSigtunir
+    systemId: SystemUndina
+    planetId: PlanetMegara
+    operatorId: OrganisationSigtunirCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionMegaraSigtunir}]
+    market:
+      - {itemId: ItemCopper, regionId: RegionMegaraSigtunir, production: 2, demand: 0, stock: 18}
+      - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
+      - {itemId: ItemLime, production: 0, demand: 5.18, stock: 124}
+      - {itemId: ItemFurs, regionId: RegionMegaraSigtunir, production: 40, demand: 0, stock: 21}
+      - {itemId: ItemGlassware, regionId: RegionMegaraSigtunir, production: 0, demand: 120, stock: 40}
+      - {itemId: ItemSoap, production: 0, demand: 750, stock: 7}
+      - {itemId: ItemWellnessProducts, regionId: RegionMegaraSigtunir, production: 0, demand: 25,
+        stock: 1}
+      - {itemId: ItemSupplements, regionId: RegionMegaraSigtunir, production: 0, demand: 120, stock: 3}
+      - {itemId: ItemRice, regionId: RegionMegaraSigtunir, production: 10, demand: 1.5625, stock: 552}
+      - {itemId: ItemWheat, production: 0, demand: 1.5625, stock: 98}
+      - {itemId: ItemOats, production: 0, demand: 1.5625, stock: 102}
+      - {itemId: ItemBarley, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemBeans, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemLentils, regionId: RegionMegaraSigtunir, production: 8.75, demand: 1.5625,
+        stock: 519}
+      - {itemId: ItemChickpeas, production: 0, demand: 1.5625, stock: 96}
+      - {itemId: ItemPeas, production: 0, demand: 1.5625, stock: 93}
+      - {itemId: ItemDrinkingWater, regionId: RegionMegaraSigtunir, production: 100, demand: 75,
+        stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
+      - {itemId: ItemOxygen, regionId: RegionMegaraSigtunir, production: 228, demand: 0, stock: 16}
+      - {itemId: ItemCarbonScrubberCartridge, regionId: RegionMegaraSigtunir, production: 10,
+        demand: 0, stock: 50}
+      - {itemId: ItemReactionMass, regionId: RegionMegaraSigtunir, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionMegaraSigtunir, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueSkalholt
+    systemId: SystemUndina
+    planetId: PlanetNefeli
+    operatorId: OrganisationSkalholtCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionNefeliSkalholt}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 1, stock: 37}
+      - {itemId: ItemSoap, production: 0, demand: 600, stock: 5}
+      - {itemId: ItemWellnessProducts, regionId: RegionNefeliSkalholt, production: 0, demand: 30, stock: 2}
+      - {itemId: ItemSupplements, regionId: RegionNefeliSkalholt, production: 0, demand: 120, stock: 3}
+      - {itemId: ItemRice, production: 0, demand: 1.25, stock: 69}
+      - {itemId: ItemWheat, regionId: RegionNefeliSkalholt, production: 2.8, demand: 1.25, stock: 176}
+      - {itemId: ItemOats, production: 0, demand: 1.25, stock: 82}
+      - {itemId: ItemBarley, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemBeans, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemLentils, production: 0, demand: 1.25, stock: 74}
+      - {itemId: ItemChickpeas, regionId: RegionNefeliSkalholt, production: 2.2, demand: 1.25, stock: 135}
+      - {itemId: ItemPeas, production: 0, demand: 1.25, stock: 74}
+      - {itemId: ItemDrinkingWater, regionId: RegionNefeliSkalholt, production: 45, demand: 60, stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 100, stock: 8}
+      - {itemId: ItemReactionMass, regionId: RegionNefeliSkalholt, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionNefeliSkalholt, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueStraumfjordr
+    systemId: SystemUndina
+    planetId: PlanetNereida
+    operatorId: OrganisationStraumfjordrCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionNereidaStraumfjordr}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 1, stock: 37}
+      - {itemId: ItemGlassware, regionId: RegionNereidaStraumfjordr, production: 0, demand: 60, stock: 12}
+      - {itemId: ItemSoap, production: 0, demand: 600, stock: 5}
+      - {itemId: ItemRice, regionId: RegionNereidaStraumfjordr, production: 2.8, demand: 1.25, stock: 154}
+      - {itemId: ItemWheat, production: 0, demand: 1.25, stock: 79}
+      - {itemId: ItemOats, production: 0, demand: 1.25, stock: 82}
+      - {itemId: ItemBarley, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemBeans, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemLentils, regionId: RegionNereidaStraumfjordr, production: 2.2, demand: 1.25, stock: 130}
+      - {itemId: ItemChickpeas, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemPeas, production: 0, demand: 1.25, stock: 74}
+      - {itemId: ItemDrinkingWater, regionId: RegionNereidaStraumfjordr, production: 45, demand: 60, stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 100, stock: 8}
+      - {itemId: ItemReactionMass, regionId: RegionNereidaStraumfjordr, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionNereidaStraumfjordr, production: 200, demand: 0,
+        stock: 16}
+  - venueId: VenueUppsalir
+    systemId: SystemUndina
+    planetId: PlanetOcypete
+    operatorId: OrganisationUppsalirCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionOcypeteUppsalir}]
+    market:
+      - {itemId: ItemSalt, production: 0, demand: 1, stock: 37}
+      - {itemId: ItemSoap, production: 0, demand: 600, stock: 5}
+      - {itemId: ItemWellnessProducts, regionId: RegionOcypeteUppsalir, production: 0, demand: 30, stock: 2}
+      - {itemId: ItemSupplements, regionId: RegionOcypeteUppsalir, production: 0, demand: 120, stock: 3}
+      - {itemId: ItemRice, production: 0, demand: 1.25, stock: 69}
+      - {itemId: ItemWheat, regionId: RegionOcypeteUppsalir, production: 2.8, demand: 1.25, stock: 176}
+      - {itemId: ItemOats, production: 0, demand: 1.25, stock: 82}
+      - {itemId: ItemBarley, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemBeans, production: 0, demand: 1.25, stock: 77}
+      - {itemId: ItemLentils, production: 0, demand: 1.25, stock: 74}
+      - {itemId: ItemChickpeas, regionId: RegionOcypeteUppsalir, production: 2.2, demand: 1.25, stock: 135}
+      - {itemId: ItemPeas, production: 0, demand: 1.25, stock: 74}
+      - {itemId: ItemDrinkingWater, regionId: RegionOcypeteUppsalir, production: 45, demand: 60, stock: 2000}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 100, stock: 8}
+      - {itemId: ItemReactionMass, regionId: RegionOcypeteUppsalir, production: 10000, demand: 0,
+        stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionOcypeteUppsalir, production: 200, demand: 0,
+        stock: 16}

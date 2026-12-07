@@ -321,13 +321,14 @@ a gate.
 
 The [hosted world](glossary.md#hosted-world) uses only part of the module. `Travel::Register`
 (`source/game/travel/src/Travel.cpp`) attaches lane travel and cruising, and defines each of the
-scenario's systems in physics, the lanes and the cruises. A journey crosses one system by cruising.
-It gives the lanes no galaxy, so every `EnterLane` is refused, and it does not attach the gates.
-The scenario systems (`SystemAlba`, `SystemCales`) have no jump points.
+scenario's systems in physics, the lanes, the cruises and the gates. The galaxy is the scenario's
+systems and `lanes` (`ContentSet::galaxy`), and a journey to another system goes by its gates
+([travel](travel.md#flying-the-journey)). The gates have no toll rule: a journey pays its tolls as it
+starts.
 
 Lanes, gates and routes are built and tested in the `space` suite, on the fixture galaxy of
 Halcyon, Vesper and Marrow (`source/game/space/tests/fixtures/systems/`). Bringing them into the
-game is open work ([L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md)).
+game is open work ([L08](kanban/03-done/space/p2-ft-l08-multi-system-navigation.md)).
 
 A scenario's `systems` list also says which systems are directly connected (`connections`). That
 list is not the galaxy: it decides a new player's starting market reports
@@ -477,8 +478,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 
 ## Limits and open work
 
-- Lanes, gates and routes are not in the hosted game: no galaxy, no gates, no jump points in the
-  scenarios ([L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md)); the stargate expansion that builds on them is
+- Every lane is the scenario's, there from the start; stargates that open new systems are
   [L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
 - Moongates, gates between the places round one planet: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):

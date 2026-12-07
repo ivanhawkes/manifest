@@ -130,6 +130,11 @@ principal, so the principal is always the sender's, never the payload's. It make
   [life support](glossary.md#life-support), and parked on a free pad of the starter venue that its
   hull fits (`Travel::Fleet::Park`).
 
+Where a scenario lists `starterVenues`, the player starts at whichever of them and the starter venue
+has room and the least busy planet. A planet is as busy as the ships docked there or on their way, over
+its pads, and each stargate out from the starter venue's planet counts as a tenth more
+(`company.starterGateShare`). So players start at the hub and then farther out as it fills.
+
 It is refused `MalformedPayload` for an empty principal ID or one longer than admission allows. The
 company's name and then the ship's are trimmed of spaces (the ASCII space and the ideographic space)
 and stored so; a name is refused `NameEmpty` when nothing is left, `NameTooLong` for more than

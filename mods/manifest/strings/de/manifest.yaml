@@ -61,6 +61,7 @@ manifest:
     departing: "Verlässt die Landeplattform"
     clearing: "Entfernt sich von der Station"
     cruising: "Im Reiseflug"
+    transiting: "Durchfliegt ein Sternentor"
     arriving: "Im Anflug"
     arrived: "Angekommen"
     failed: "Die Reise ist gescheitert"

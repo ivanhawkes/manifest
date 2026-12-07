@@ -1830,9 +1830,17 @@ std::vector<std::string> StartingVenues(
 		else if (connects(system, home))
 			systems.insert(system.systemId);
 
+	std::set<std::string, std::less<>> planets;
+	for (const Content::LaneDefinition &lane : scenario.lanes)
+		if (lane.fromPlanetId == starter->planetId)
+			planets.insert(lane.toPlanetId);
+		else if (lane.toPlanetId == starter->planetId)
+			planets.insert(lane.fromPlanetId);
+
 	std::vector<std::string> venues;
 	for (const Content::VenueDefinition &venue : scenario.venues)
-		if (venue.venueId != venueId && systems.contains(venue.systemId))
+		if (venue.venueId != venueId &&
+		    (systems.contains(venue.systemId) || planets.contains(venue.planetId)))
 			venues.push_back(venue.venueId);
 	return venues;
 }
@@ -1897,12 +1905,12 @@ World::Report Capture(
 
 void Seed(
     SimWorld &world, const World::Identities &identities, const Content::ContentSet &content,
-    entt::entity principal, std::uint64_t windowSteps)
+    entt::entity principal, std::string_view startId, std::uint64_t windowSteps)
 {
 	const Content::ScenarioDefinition &scenario = content.scenarios.at(content.scenario);
 	entt::registry &registry = world.Registry();
 	World::Reports &reports = registry.get_or_emplace<World::Reports>(principal);
-	for (const std::string &venueId : StartingVenues(scenario, scenario.starterVenue))
+	for (const std::string &venueId : StartingVenues(scenario, startId))
 	{
 		World::Report report = Capture(
 		    registry, identities,

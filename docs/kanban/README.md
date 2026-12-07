@@ -128,7 +128,7 @@ server](../server.md), [persistence](../persistence.md) and [the host](../host.m
 ### Space
 
 The `space` module has the galaxy, jump lanes, gates and routes, but the hosted game crosses one
-system by cruising. First they come into the game ([L08](01-to-do/space/p2-ft-l08-multi-system-navigation.md)). Then new systems
+system by cruising. First they come into the game ([L08](03-done/space/p2-ft-l08-multi-system-navigation.md)). Then new systems
 are opened by funded stargate expeditions, timed by distance over the server's running time: their
 rules ([L09](01-to-do/space/p2-ft-l09-stargate-expedition-rules.md)), a first fixed gate pair ([L10](01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md)), rival
 connections ([L11](01-to-do/space/p2-ft-l11-rival-connections.md)) and a generated frontier ([L12](01-to-do/space/p2-ft-l12-a-generated-frontier.md)).

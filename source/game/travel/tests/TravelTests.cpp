@@ -20,6 +20,7 @@
 #include <jettison/transit/Path.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
+#include <manifest/space/Lanes.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
@@ -82,8 +83,8 @@ struct Hosted
 	// From the staged directory, or another source of the same content, such as its pack.
 	explicit Hosted(
 	    const std::string &content = MANIFEST_MOD_DIRECTORY, Cruise cruise = Cruise::Compressed,
-	    std::vector<std::filesystem::path> overlays = {})
-	    : session{Manifest::Host::Start({content, std::move(overlays), "trading"})}
+	    std::vector<std::filesystem::path> overlays = {}, const std::string &scenario = "trading")
+	    : session{Manifest::Host::Start({content, std::move(overlays), scenario})}
 	{
 		REQUIRE(
 		    Run(kHost, Company::kProvision, Company::kVersion,
@@ -315,12 +316,104 @@ TEST_CASE(
 	CHECK(
 	    scheduler.Order(Jettison::Ecs::TickPhase::Simulation) ==
 	    std::vector<std::string>{
-	        "manifest.expiry", "manifest.tenders", "manifest.projects", "manifest.economy",
-	        "manifest.brokers", "manifest.policy", "spatial", "steering", "flight", "physics", "dock",
-	        "lanes", "cruise", std::string{Travel::kSystem}, std::string{Company::kLifeSupportSystem},
-	        std::string{Company::kPricingSystem}, std::string{Company::kBerthSystem},
-	        std::string{Manifest::Policy::kSeizureSystem}, std::string{Manifest::Trade::kObserve}});
+	        "manifest.expiry",
+	        "manifest.tenders",
+	        "manifest.projects",
+	        "manifest.economy",
+	        "manifest.brokers",
+	        "manifest.policy",
+	        "spatial",
+	        "steering",
+	        "flight",
+	        "physics",
+	        "dock",
+	        "lanes",
+	        "cruise",
+	        "gates",
+	        std::string{Travel::kSystem},
+	        std::string{Company::kLifeSupportSystem},
+	        std::string{Company::kPricingSystem},
+	        std::string{Company::kBerthSystem},
+	        std::string{Manifest::Policy::kSeizureSystem},
+	        std::string{Manifest::Trade::kObserve}});
 	CHECK(scheduler.Ambiguities(Jettison::Ecs::TickPhase::Simulation).empty());
+}
+
+
+TEST_CASE("A ship travels to another system through two stargates, its tolls paid, and saved on a lane")
+{
+	// Phestos to Nereida by Circe, on the starter's own drive and fuel.
+	constexpr std::string_view kNereida = "VenueStraumfjordr";
+	constexpr std::uint64_t kMostDays = 30;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	const std::vector<Manifest::Content::Jump> *pRoute =
+	    Manifest::Content::RouteTo(hosted.fleet->Content(), 0, kPhestos, kNereida);
+	REQUIRE(pRoute != nullptr);
+	REQUIRE(pRoute->size() == 2);
+	CHECK((*pRoute)[0].gate == "GatePhestosCirce");
+	CHECK((*pRoute)[1].arrivalGate == "GateNereidaCirce");
+	const std::int64_t toll = (*pRoute)[0].toll + (*pRoute)[1].toll;
+	CHECK(toll > 0);
+
+	// Phestos's regions are paid the first lane's toll, and Circe's the second's.
+	const auto publicFunds = [](Hosted &of, std::string_view planetId)
+	{
+		const entt::registry &registry = of.world.Registry();
+		std::int64_t funds = 0;
+		for (const auto [entity, region, identity] :
+		     registry.view<const World::Region, const World::Identity>().each())
+			if (region.planetId == planetId)
+				funds += registry
+				             .get<World::Account>(
+				                 of.services.identities.Find(Kind::PublicAccount, identity.id))
+				             .balance;
+		return funds;
+	};
+	hosted.SetBalance(hosted.DockingFee(kNereida) + toll - 1);
+	CHECK(hosted.Go(kAda, kNereida) == Result::InsufficientFunds);
+	hosted.SetBalance(100'000);
+	const std::int64_t phestos = publicFunds(hosted, "PlanetPhestos");
+	const std::int64_t circe = publicFunds(hosted, "PlanetCirce");
+	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
+	const std::int64_t fee = hosted.DockingFee(kNereida);
+	REQUIRE(hosted.Go(kAda, kNereida) == Result::Succeeded);
+	CHECK(hosted.Balance() == 100'000 - fee - toll);
+	CHECK(publicFunds(hosted, "PlanetPhestos") == phestos + (*pRoute)[0].toll);
+	CHECK(publicFunds(hosted, "PlanetCirce") == circe + (*pRoute)[1].toll);
+
+	const auto onLane = [](const Hosted &of)
+	{ return of.world.Registry().all_of<Space::OnLane>(of.Ship()); };
+	const std::uint64_t until =
+	    hosted.world.Clock().Step() + static_cast<std::uint64_t>(kMostDays * kDay / kStep);
+	const auto forward = [&](Hosted &of)
+	{
+		of.world.FastForward(until);
+		(void)of.world.Events().Take();
+	};
+	constexpr std::uint64_t kTenMinutes = 36'000;
+	while (!onLane(hosted) && !hosted.Journey().Ended() && hosted.world.Clock().Step() < until)
+	{
+		hosted.world.FastForward(hosted.world.Clock().Step() + kTenMinutes);
+		(void)hosted.world.Events().Take();
+	}
+	REQUIRE(onLane(hosted));
+	CHECK(hosted.Journey().leg == Leg::Transiting);
+
+	// Saved on the first lane and loaded into another world, it ends the same.
+	Hosted loaded{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	loaded.world.Load(hosted.world.Save());
+	for (Hosted *pEach : {&hosted, &loaded})
+	{
+		while (!pEach->Journey().Ended() && pEach->world.Clock().Step() < until)
+			forward(*pEach);
+		CHECK(pEach->Journey().leg == Leg::Arrived);
+		CHECK(pEach->Journey().failure == Failure::None);
+		CHECK(pEach->Record().dockedAt == kNereida);
+	}
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	MESSAGE(
+	    "Phestos to Nereida: " << static_cast<double>(hosted.world.Clock().Step()) * kStep / kDay
+	                           << " days, " << toll << " credits of tolls");
 }
 
 

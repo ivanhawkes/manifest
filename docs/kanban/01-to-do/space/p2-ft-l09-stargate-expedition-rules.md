@@ -21,6 +21,6 @@ changing the topology.
 
 ## Must complete first
 
-[L08](p2-ft-l08-multi-system-navigation.md).
+[L08](../../03-done/space/p2-ft-l08-multi-system-navigation.md).
 
 **Plan:** [Space plan](../../../space-plan.md), [D-017](../../../decision-ledger.md#d-017)

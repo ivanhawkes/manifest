@@ -180,6 +180,8 @@ endif()
 # content manifest the directory's to the byte: content the host would refuse is never packed, and a
 # pack that loads differently fails the build. The validator does not depend on what it validates.
 file(GLOB MANIFEST_SCENARIOS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/scenarios/*.yaml")
+# And the one data/build.sh makes of trading and its additions.
+list(APPEND MANIFEST_SCENARIOS "${CMAKE_CURRENT_SOURCE_DIR}/data/scenario-additions/stargates.yaml")
 set(MANIFEST_VALIDATED_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/validated")
 set(manifest_validate_mod_commands)
 set(manifest_validate_pack_commands)

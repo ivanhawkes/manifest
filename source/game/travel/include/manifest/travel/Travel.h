@@ -4,9 +4,11 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
@@ -27,6 +29,11 @@ class Docks;
 namespace Jettison::Physics
 {
 class PhysicsWorld;
+}
+
+namespace Manifest::Space
+{
+class Gates;
 }
 
 namespace Manifest::Travel
@@ -68,6 +75,14 @@ inline constexpr double kStandardGravity = 9.80665;
 // it, the remainder to the first by ID; each region on a planet struck loses the record's health and
 // happiness, held at 0; and each polity the AI runs whose station or region was struck revokes the
 // company's licence (Fleet::Revoke). The journey records the override and its fine.
+//
+// To a venue of another system (L08) it flies by the stargates of Content::RouteTo, refused NoCourse
+// where none lead: a cruise to each gate, its clearance, the ring flown through and the lane's transit,
+// then the cruise to the next or to the venue. It pays every lane's toll as it starts, refused
+// InsufficientFunds with the fee: each to the public accounts of the regions on the planet its gate
+// orbits, the far gate's where there are none, or the venue's account where there are none there
+// either. It is refused InsufficientFuel unless its tanks fly every cruise, kLaterFuelShare to spare on
+// those after the first, each burnt as it starts; and InvalidQuantity with an override.
 struct Travel
 {
 	std::string shipId;
@@ -132,6 +147,33 @@ double TonnesAboard(
     const entt::registry &registry, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship);
 
+// What the fuel for a journey's cruises past its first gate is multiplied by as it starts, since the
+// planets move before they are flown.
+inline constexpr double kLaterFuelShare = 1.05;
+
+// One cruise of a journey: its system, the body it leaves from and the one it goes to, a gate or the
+// destination's station, and the straight line between them now, in metres.
+struct Hop
+{
+	const Space::StarSystem *pSystem{nullptr};
+	std::string from;
+	std::string to;
+	double metres{0.0};
+};
+
+// A journey's cruises, and the lanes between them: none within a system.
+struct Itinerary
+{
+	std::vector<Hop> hops;
+	std::vector<Content::Jump> jumps;
+};
+
+// The way to the venue from a place in a system (Jettison::Sim::FrameId), and the body whose frame it
+// is in; none where no lanes lead.
+std::optional<Itinerary> Plan(
+    const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
+    const glm::dvec3 &from, std::string_view body, std::string_view venueId);
+
 // The system, by the name the step's table gives it.
 inline constexpr std::string_view kSystem = "manifest.travel";
 
@@ -153,8 +195,8 @@ class Fleet
   public:
 	Fleet(
 	    Jettison::Dock::Docks &docks, Jettison::Physics::PhysicsWorld &physics,
-	    const Content::ContentSet &content)
-	    : m_docks{docks}, m_physics{physics}, m_content{content}
+	    const Space::Gates &gates, const Content::ContentSet &content)
+	    : m_docks{docks}, m_physics{physics}, m_gates{gates}, m_content{content}
 	{
 	}
 
@@ -185,6 +227,11 @@ class Fleet
 	Jettison::Physics::PhysicsWorld &Physics() const
 	{
 		return m_physics;
+	}
+
+	const Space::Gates &Gates() const
+	{
+		return m_gates;
 	}
 
 	// What a journey from a venue first buys for a ship whose drive has a profile, keeping back the
@@ -229,6 +276,7 @@ class Fleet
   private:
 	Jettison::Dock::Docks &m_docks;
 	Jettison::Physics::PhysicsWorld &m_physics;
+	const Space::Gates &m_gates;
 	const Content::ContentSet &m_content;
 	Refueller m_refueller;
 	Revoker m_revoker;

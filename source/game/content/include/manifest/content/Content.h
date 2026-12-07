@@ -6,11 +6,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/dock/Definitions.h>
 #include <jettison/vfs/Mount.h>
 #include <manifest/space/Cruise.h>
+#include <manifest/space/Galaxy.h>
 #include <manifest/space/StarSystem.h>
 
 #include <manifest/config/SimulationConfig.h>
@@ -37,6 +39,18 @@ class ContentError : public std::runtime_error
 {
   public:
 	using std::runtime_error::runtime_error;
+};
+
+// A lane as a route takes it: the gate it enters by and the one it leaves by, each with its system, an
+// index in ContentSet::systems.
+struct Jump
+{
+	std::size_t system{0};
+	std::string gate;
+	std::size_t arrivalSystem{0};
+	std::string arrivalGate;
+	double transitSeconds{0.0};
+	std::int64_t toll{0};
 };
 
 // What a game runs on: every definition loaded and checked, resolved for one game mode, and the
@@ -81,6 +95,15 @@ struct ContentSet
 	// The scenario's star systems, resolved, in its order; none with no scenario selected.
 	std::vector<Manifest::Space::StarSystem> systems;
 
+	// The systems and the scenario's lanes as a galaxy, its systems in the same order.
+	Manifest::Space::Galaxy galaxy;
+
+	// The lanes a ship at each body but a station or a gate takes to each venue of another system, in
+	// order, by the body's name and the venue's ID; none for a venue no lanes lead to. The quickest, a
+	// crossing between two planets taken as two days whatever they are, so that no route changes as the
+	// planets move (RouteTo).
+	std::map<std::pair<std::string, std::string>, std::vector<Jump>> routes;
+
 	// Over every definition loaded, the mode's or not, and the scenario selected.
 	ContentIdentity identity;
 };
@@ -105,6 +128,12 @@ ContentSet LoadScenario(
 // a file system and a registry of its own that are gone when it returns: a failure anywhere leaves
 // nothing behind, so a caller's working content is kept by keeping its own set.
 ContentSet LoadContent(std::span<const Jettison::Vfs::Mount> sources, std::string_view gameMode);
+
+// The lanes from the body of the system, an index in ContentSet::systems, to a venue of another system:
+// a station's or a gate's are its planet's, and a body's the system has not its star's. Null where none
+// lead.
+const std::vector<Jump> *RouteTo(
+    const ContentSet &content, std::size_t system, std::string_view body, std::string_view venueId);
 
 // A ship's fee class (D-100), the pad class of its hull's dock hull, which venues charge it by
 // (ChargesTuning, World::Fees); empty for a hull with no dock hull.

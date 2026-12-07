@@ -25,6 +25,8 @@
 #include <jettison/sim/Snapshot.h>
 #include <jettison/vfs/FileSystem.h>
 #include <manifest/space/Cruise.h>
+#include <manifest/space/Galaxy.h>
+#include <manifest/space/Routes.h>
 #include <manifest/space/StarSystem.h>
 
 #include <manifest/content/Definitions.h>
@@ -625,6 +627,87 @@ std::optional<Manifest::Space::StarSystem> ResolvedSystem(
 }
 
 
+// The body a station or a gate goes round, by way of any station between; any other body itself.
+const Manifest::Space::Body &Orbited(const Manifest::Space::StarSystem &system, std::size_t body)
+{
+	using Manifest::Space::BodyKind;
+	const Manifest::Space::Body *pBody = &system.bodies[body];
+	while ((pBody->kind == BodyKind::Station || pBody->kind == BodyKind::JumpPoint) &&
+	       pBody->parentIndex >= 0)
+		pBody = &system.bodies[static_cast<std::size_t>(pBody->parentIndex)];
+	return *pBody;
+}
+
+
+// The scenario's systems and lanes as a galaxy, resolved, each gate held to being a jump point of its
+// system. Its lanes' planets are the scenario's. Throws Jettison::Serialise::FormatError.
+Manifest::Space::Galaxy GalaxyOf(
+    const ScenarioDefinition &scenario, const std::vector<Manifest::Space::StarSystem> &systems)
+{
+	Manifest::Space::Galaxy galaxy;
+	galaxy.name = "Scenario";
+	galaxy.tollPerLightYear = scenario.tollPerLightYear;
+	for (const SystemDefinition &system : scenario.systems)
+		galaxy.systems.push_back(
+		    {system.systemId, std::format("defs/systems/{}.yaml", RegistryName(system.systemId)),
+		     std::nullopt, system.position});
+	const auto systemOf = [&](const std::string &planetId)
+	{ return std::ranges::find(scenario.planets, planetId, &PlanetDefinition::planetId)->systemId; };
+	for (const LaneDefinition &lane : scenario.lanes)
+		galaxy.lanes.push_back(
+		    {{systemOf(lane.fromPlanetId), lane.fromGate},
+		     {systemOf(lane.toPlanetId), lane.toGate},
+		     lane.transitSeconds});
+	Manifest::Space::Resolve(galaxy);
+	for (std::size_t system = 0; system < systems.size(); ++system)
+		Manifest::Space::CheckJumpPoints(galaxy, system, systems[system]);
+	return galaxy;
+}
+
+
+// ContentSet::routes, of a content set with its systems and galaxy.
+std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
+    const ContentSet &content, const ScenarioDefinition &scenario)
+{
+	constexpr double kCrossingSeconds = 2.0 * 86400.0;
+	std::map<std::pair<std::string, std::string>, std::vector<Jump>> routes;
+	if (content.galaxy.lanes.empty())
+		return routes;
+	const auto crossing = [&](std::size_t system, std::string_view from, std::string_view to)
+	{
+		const Manifest::Space::StarSystem &crossed = content.systems[system];
+		const auto planet = [&](std::string_view body) -> const Manifest::Space::Body *
+		{ return &Orbited(crossed, static_cast<std::size_t>(crossed.Find(body))); };
+		return planet(from) == planet(to) ? 0.0 : kCrossingSeconds;
+	};
+	for (const VenueDefinition &venue : scenario.venues)
+	{
+		const auto destination = static_cast<std::size_t>(content.galaxy.Find(venue.systemId));
+		for (std::size_t system = 0; system < content.systems.size(); ++system)
+			for (const Manifest::Space::Body &body : content.systems[system].bodies)
+			{
+				if (system == destination || body.kind == Manifest::Space::BodyKind::Station ||
+				    body.kind == Manifest::Space::BodyKind::JumpPoint)
+					continue;
+				const std::optional<Manifest::Space::Route> route = Manifest::Space::PlotRoute(
+				    content.galaxy, {system, body.name}, {destination, venue.venueId}, crossing);
+				if (!route)
+					continue;
+				std::vector<Jump> &jumps = routes[{body.name, venue.venueId}];
+				std::size_t at = system;
+				for (const Manifest::Space::Exit &exit : route->jumps)
+				{
+					jumps.push_back(
+					    {at, std::string{exit.jumpPoint}, exit.destination, std::string{exit.arrival},
+					     exit.transitSeconds, exit.toll});
+					at = exit.destination;
+				}
+			}
+	}
+	return routes;
+}
+
+
 bool Fraction(double value)
 {
 	return std::isfinite(value) && value >= 0.0 && value <= 1.0;
@@ -804,6 +887,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
+		checker.Require(
+		    tuning.company.starterGateShare >= 0.0 && tuning.company.starterGateShare <= 1.0,
+		    "company.starterGateShare", "must be in [0, 1]");
 		checker.Require(tuning.licence.feeCredits >= 0, "licence.feeCredits", "must not be below 0");
 		checker.Require(
 		    tuning.market.listingFeeBps >= 0 && tuning.market.listingFeeBps <= 10000,
@@ -1190,6 +1276,36 @@ void CheckScenarios(
 			return std::ranges::find(scenario.planets, planetId, &PlanetDefinition::planetId)->systemId;
 		};
 
+		(void)ListIds(checker, scenario.lanes, &LaneDefinition::laneId, "lanes");
+		for (const LaneDefinition &lane : scenario.lanes)
+			for (const auto &[planetId, gate] :
+			     {std::pair{lane.fromPlanetId, lane.fromGate}, std::pair{lane.toPlanetId, lane.toGate}})
+			{
+				checker.Require(
+				    planets.contains(planetId), "lanes",
+				    std::format("'{}' planet '{}' names nothing", lane.laneId, planetId));
+				const Manifest::Space::Body *pGate =
+				    bodyOf(systemOf(planetId), gate, {Manifest::Space::BodyKind::JumpPoint});
+				checker.Require(
+				    pGate != nullptr && pGate->parent == planetId, "lanes",
+				    std::format(
+				        "'{}' gate '{}' is no jump point of planet '{}'", lane.laneId, gate, planetId));
+			}
+		if (!scenario.lanes.empty())
+		{
+			std::vector<Manifest::Space::StarSystem> resolved;
+			for (const SystemDefinition &system : scenario.systems)
+				resolved.push_back(bodies.at(system.systemId));
+			try
+			{
+				(void)GalaxyOf(scenario, resolved);
+			}
+			catch (const Jettison::Serialise::FormatError &problem)
+			{
+				checker.Require(false, "lanes", problem.what());
+			}
+		}
+
 		const auto civilisations = ListIds(
 		    checker, scenario.civilisations, &CivilisationDefinition::civilisationId, "civilisations");
 		for (const CivilisationDefinition &civilisation : scenario.civilisations)
@@ -1376,6 +1492,16 @@ void CheckScenarios(
 		    std::format(
 		        "'{}' must be an operational public station that docks '{}' with life support to spare",
 		        scenario.starterVenue, scenario.starterHull));
+		for (const std::string &venueId :
+		     ListIds(checker, scenario.starterVenues, &VenueSelection::venueId, "starterVenues"))
+		{
+			const auto other = std::ranges::find(scenario.venues, venueId, &VenueDefinition::venueId);
+			checker.Require(
+			    other != scenario.venues.end() && venueId != scenario.starterVenue &&
+			        StartsPlayers(registry, classes, scenario, *other),
+			    "starterVenues",
+			    std::format("'{}' is no other venue that could be the starter venue", venueId));
+		}
 
 		// A grant's hull flies, is the mode's, and fits a pad of its venue, display ones aside (W22b).
 		(void)ListIds(checker, scenario.grants, &GrantDefinition::grantId, "grants");
@@ -1507,11 +1633,23 @@ ContentSet Build(
 		// The scenario checks hold each to resolving.
 		for (const SystemDefinition &system : selected->second.systems)
 			content.systems.push_back(*ResolvedSystem(registry, system.systemId));
+		content.galaxy = GalaxyOf(selected->second, content.systems);
+		content.routes = RoutesOf(content, selected->second);
 	}
 	content.identity = BuildContentIdentity(registry, scenario);
 	return content;
 }
 } // namespace
+
+
+const std::vector<Jump> *RouteTo(
+    const ContentSet &content, std::size_t system, std::string_view body, std::string_view venueId)
+{
+	const Manifest::Space::StarSystem &from = content.systems[system];
+	const auto at = static_cast<std::size_t>(std::max(0, from.Find(body)));
+	const auto route = content.routes.find({Orbited(from, at).name, std::string{venueId}});
+	return route == content.routes.end() ? nullptr : &route->second;
+}
 
 
 ContentSet LoadContent(

@@ -220,7 +220,7 @@ Every resource a client can make the server spend is bounded, here or in Jettiso
 | Requests an actor may have queued | 32; one more is `QueueFull` | `Command::kPendingPerActor` |
 | Request payload | 4,096 bytes; more is `PayloadTooLarge` | `Command::kMaxPayloadBytes` |
 | Messages waiting in a session | 256; one more closes it as `InboundOverflow` | Jettison's `maxInbound` |
-| A message, either way | 192 KiB | `Remote::kMaxMessageBytes` |
+| A message, either way | 512 KiB | `Remote::kMaxMessageBytes` |
 | Snapshots to a session | one a second | `kSnapshotInterval` |
 | A watched venue's ID | 256 bytes; more is `BadMessage` | `Remote::kMaxVenueIdBytes` |
 
@@ -310,9 +310,9 @@ Start the server. `--serve` follows the host's own options (`--content`, `--scen
 see [the host](host.md)):
 
 ```console
-$ manifest --scenario trading --serve --world world --tokens tokens.yaml --key server-key \
+$ manifest --scenario stargates --serve --world world --tokens tokens.yaml --key server-key \
     --backups backups
-[info] [manifest] ready, from .../share/manifest/manifest.pack, scenario trading
+[info] [manifest] ready, from .../share/manifest/manifest.pack, scenario stargates
 [info] [manifest] serving on 127.0.0.1:47720 at step 0, world 3d8facdd32ac93e5b0e26772a7c9b08f at batch 0, key 3c0f2a1e9b7d4c5a8e6f1d2b3a4c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d
 ^C
 [info] [manifest] stopping at step 161, batch 1, 0.0 s dropped
@@ -369,7 +369,7 @@ prints them:
 
 ```console
 $ for name in Ada Bea Cyd; do manifest-token --tokens tokens.yaml issue principal "Bot$name"; done > bot.tokens
-$ manifest-bot --scenario trading --server 127.0.0.1:47720 --key 3c0f…1c2d --tokens bot.tokens \
+$ manifest-bot --scenario stargates --server 127.0.0.1:47720 --key 3c0f…1c2d --tokens bot.tokens \
     --seconds 600 --interval-ms 2000
 [info] [bot] player 1 (BotAda): 25000 credits, 4 sent, answered: Succeeded 4; refused before sending: none; 1 reconnections, 0 unanswered
 [info] [bot] 3 players: every request answered

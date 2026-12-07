@@ -164,6 +164,11 @@ for tuning in tuning/*.yaml; do
   yq e '{"version": 1} + . | ... comments=""' "$tuning" > "$records_dir/tuning/$(basename "$tuning")"
 done
 
+# The stargates scenario: the trading fixture's record with its additions' lists appended to its own.
+mkdir -p "$records_dir/scenarios"
+yq ea 'select(fi == 0) *+ select(fi == 1) | ... comments=""' scenarios/trading.yaml \
+  scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
+
 # Replaced whole, so a record whose source was removed does not survive from an earlier build.
 rm -rf "$definitions_dir"
 mv "$records_dir" "$definitions_dir"

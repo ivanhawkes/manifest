@@ -258,6 +258,7 @@ stateDiagram-v2
 | `Departing` | Sends `Dock::ReleaseBerth`. Once the pad lets go it clears `Ship::dockedAt`; once the docks have let the ship leave, the leg is `Clearing`. A pad that will not release fails `DepartureRefused`, the ship still docked. |
 | `Clearing` | A ship within any station's reach gets a flight out from `Space::ClearOf`, through steering. Beyond reach it settles a crossing drive's fuel against the course from there, then sends `Space::Cruise` to the venue (`CruiseRefused` if either is refused). A ship already near the destination asks for a pad at once. |
 | `Cruising` | Waits for the cruise to end, then sends `Dock::RequestBerth`. A ship granted a pad or a place in the queue moves to `Arriving`; one with no pad its hull fits fails `PadRefused`. |
+| `Transiting` | At a stargate on the way to another system: asks it for clearance (`Space::RequestTransit`), waits its turn, and once cleared flies into the ring, which sends the ship along the lane. Out at the far gate it burns the next cruise's fuel and is `Clearing` again, for the next gate or the venue. A gate that will not clear it, or no way on, fails `GateRefused`. |
 | `Arriving` | Waits in the queue or as the station flies it in. On `Docked` it sets `Ship::dockedAt` to the venue and the journey is `Arrived`. A pad or queue place lost first fails `PadLost`. |
 
 A failed journey leaves its ship where it is, cargo aboard. Load and unload need the ship docked at
@@ -356,9 +357,8 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   drive so (a `shortcut:` in `Policy.cpp`).
 - A course passing another populated body while the drive thrusts is not checked: the spheres are
   about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
-- A journey stays in its star system; each scenario has one. Journeys between systems wait for
-  stargates ([L08](kanban/01-to-do/space/p2-ft-l08-multi-system-navigation.md), [space plan](space-plan.md)) and local hops for
-  moongates ([L35](kanban/01-to-do/space/p3-ft-l35-moongates.md)).
+- A journey between systems takes the route content works out once (`Content::RouteTo`), whatever its
+  tolls come to. Local hops wait for moongates ([L35](kanban/01-to-do/space/p3-ft-l35-moongates.md)).
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of

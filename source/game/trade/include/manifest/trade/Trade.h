@@ -112,8 +112,9 @@ std::uint64_t SalesWindowSteps(
     const Jettison::Sim::SimWorld &world, const Content::ContentSet &content);
 
 // The venues a new player starting at the venue is given starting reports of (D-095): every other
-// venue of its system and every venue of a system directly connected to it, either way, in the
-// scenario's order. None beyond those: a neighbour's neighbour stays unknown.
+// venue of its system, every venue of a system directly connected to it, either way, and every venue
+// of a planet one stargate from its own, in the scenario's order. None beyond those: a neighbour's
+// neighbour stays unknown.
 std::vector<std::string> StartingVenues(
     const Content::ScenarioDefinition &scenario, std::string_view venueId);
 
@@ -125,13 +126,14 @@ World::Report Capture(
     const entt::registry &registry, const World::Identities &identities,
     const Content::VenueDefinition &venue, std::uint64_t observed, std::uint64_t windowSteps);
 
-// Gives the principal, provisioned this step, their starting reports (StartingVenues of the scenario's
-// starter venue), each observed at the clock's step, as their markets stand at their spawn, and stale
+// Gives the principal, provisioned this step, their starting reports (StartingVenues of the venue they
+// start at), each observed at the clock's step, as their markets stand at their spawn, and stale
 // from the first, since a starting report has no feed. Once, as the principal is made: nothing else
 // reseeds them.
 void Seed(
     Jettison::Sim::SimWorld &world, const World::Identities &identities,
-    const Content::ContentSet &content, entt::entity principal, std::uint64_t windowSteps);
+    const Content::ContentSet &content, entt::entity principal, std::string_view startId,
+    std::uint64_t windowSteps);
 
 // Registers the commands with the requests and the systems with the world: each step the expiry
 // sweep, retiring in placement order every order whose expiresStep has come, then the regional economy

@@ -183,15 +183,21 @@ std::int64_t Upkeep(
 }
 
 
-// A leg of a route: the venue it leaves, empty from space, its metres, the docking fee of the venue it
-// flies to, whether a trade's lot is aboard, and the venue it flies to.
+// A cruise of a route (Travel::Hop): the venue it leaves, empty from space or a stargate, its metres,
+// what is paid for it, the docking fee of the venue it flies to and the tolls of the lanes its journey
+// takes, whether a trade's lot is aboard, its system and the bodies it flies between, and the seconds
+// on the lane it leads into. One no lanes lead to its venue for is not reachable.
 struct Leg
 {
 	std::string fromId;
 	double metres{0.0};
 	std::int64_t fee{0};
 	bool laden{false};
+	std::string fromBody;
 	std::string toId;
+	const Manifest::Space::StarSystem *pSystem{nullptr};
+	double laneSeconds{0.0};
+	bool reachable{true};
 };
 
 
@@ -203,11 +209,34 @@ std::vector<Leg> Legs(
     std::string_view destinationId)
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
-	const auto at = [&](std::string_view venueId)
+	std::vector<Leg> legs;
+
+	// The journey's cruises from a place in a system, its fees and tolls with the first.
+	const auto fly = [&](std::uint64_t system, const glm::dvec3 &from, std::string_view fromId,
+	                     std::string_view body, std::string_view toId, bool laden)
 	{
-		const entt::entity station = Travel::StationOf(registry, content, venueId);
-		JETTISON_VERIFY(station != entt::null);
-		return registry.get<const Jettison::Sim::Transform>(station).position;
+		const std::int64_t fee = DockingFee(registry, identities, content, record, toId);
+		const std::optional<Travel::Itinerary> way =
+		    Travel::Plan(registry, content, system, from, body, toId);
+		if (!way)
+		{
+			legs.push_back(
+			    {std::string{fromId}, 0.0, fee, laden, std::string{body}, std::string{toId}});
+			legs.back().reachable = false;
+			return;
+		}
+		for (std::size_t hop = 0; hop < way->hops.size(); ++hop)
+		{
+			const Travel::Hop &each = way->hops[hop];
+			legs.push_back(
+			    {hop == 0 ? std::string{fromId} : std::string{}, each.metres, hop == 0 ? fee : 0, laden,
+			     each.from, each.to, each.pSystem});
+			if (hop < way->jumps.size())
+				legs.back().laneSeconds = way->jumps[hop].transitSeconds;
+		}
+		Leg &first = legs[legs.size() - way->hops.size()];
+		for (const Content::Jump &jump : way->jumps)
+			first.fee = Added(first.fee, jump.toll);
 	};
 
 	// Where the ship is, its pad's place while docked, as Travel::Travel measures a leg from.
@@ -215,17 +244,21 @@ std::vector<Leg> Legs(
 	const bool atSource = sourceId.empty() || record.dockedAt == sourceId;
 	if (atSource && record.dockedAt == destinationId)
 		return {};
-	std::vector<Leg> legs;
-	if (!atSource)
-		legs.push_back(
-		    {record.dockedAt, glm::distance(here, at(sourceId)),
-		     DockingFee(registry, identities, content, record, sourceId), false,
-		     std::string{sourceId}});
-	legs.push_back(
-	    {atSource ? record.dockedAt : std::string{sourceId},
-	     glm::distance(atSource ? here : at(sourceId), at(destinationId)),
-	     DockingFee(registry, identities, content, record, destinationId), true,
-	     std::string{destinationId}});
+	const auto *pInFrame = registry.try_get<const Jettison::Sim::InFrame>(ship);
+	const auto *pFrame = registry.try_get<const Jettison::Physics::LocalFrame>(ship);
+	const std::uint64_t system = pInFrame ? pInFrame->frame : Jettison::Sim::kNoFrame;
+	const std::string body = pFrame ? pFrame->body : record.dockedAt;
+	if (atSource)
+	{
+		fly(system, here, record.dockedAt, body, destinationId, true);
+		return legs;
+	}
+	fly(system, here, record.dockedAt, body, sourceId, false);
+	const entt::entity source = Travel::StationOf(registry, content, sourceId);
+	JETTISON_VERIFY(source != entt::null);
+	fly(registry.get<const Jettison::Sim::InFrame>(source).frame,
+	    registry.get<const Jettison::Sim::Transform>(source).position, sourceId, sourceId,
+	    destinationId, true);
 	return legs;
 }
 
@@ -361,30 +394,25 @@ Route Priced(
 		holdRoom = static_cast<double>(HoldRoom(registry, identities, ship));
 	}
 
-	// The system the ship flies in, and the frame it leaves from space in.
-	const auto *pInFrame = registry.try_get<const Jettison::Sim::InFrame>(ship);
-	const auto system = std::ranges::find_if(
-	    content.systems, [&](const Manifest::Space::StarSystem &each)
-	    { return pInFrame && Jettison::Sim::FrameId(each.name) == pInFrame->frame; });
-	const auto *pFrame = registry.try_get<const Jettison::Physics::LocalFrame>(ship);
-
 	Route route;
 	World::Fuel left = current;
 	for (const Leg &leg : legs)
 	{
+		route.fuelled = route.fuelled && leg.reachable;
+
 		// Each leg's crossings, its ends' as travel works them out.
 		// shortcut: the straight line at its ends' clearances, not the course travel settles as flown
 		// (Space::SettleCruise), which is too dear to settle for every trade a job weighs; refine when
 		// an estimate is seen to choose a journey travel then refuses or burns well past.
-		if (flown && pClass && system != content.systems.end())
+		if (flown && pClass && leg.pSystem)
 		{
-			const std::string &fromId = leg.fromId.empty() && pFrame ? pFrame->body : leg.fromId;
 			const Travel::Exclusion exclusion =
-			    Travel::ExclusionOf(content, *system, *pClass, fromId, leg.toId);
+			    Travel::ExclusionOf(content, *leg.pSystem, *pClass, leg.fromBody, leg.toId);
 			flown->departureClearance = exclusion.departureClearance;
 			flown->arrivalClearance = exclusion.arrivalClearance;
 		}
-		const double seconds = flown ? Manifest::Space::CruiseSeconds(*flown, leg.metres) : 0.0;
+		const double seconds =
+		    (flown ? Manifest::Space::CruiseSeconds(*flown, leg.metres) : 0.0) + leg.laneSeconds;
 		route.seconds += seconds + tuning.legAllowanceSeconds;
 		const double occupantDays = occupants * seconds / kSecondsPerDay;
 		route.charges = Added(
@@ -893,6 +921,11 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			{
 				const World::Line *pBid = LineOf(reports, venues[destination], item.itemId);
 				if (destination == source || !pBid || pBid->bids.empty() || !fits[destination])
+					continue;
+
+				// No charge is below 0, so a bid no higher than the ask makes nothing: most pairs,
+				// passed over before they are priced.
+				if (pBid->Bid() <= pAsk->Ask())
 					continue;
 				const std::vector<Leg> &legs = routes[(source * venues.size()) + destination];
 				const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)

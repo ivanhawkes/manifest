@@ -133,7 +133,8 @@ struct TollRule
 };
 
 // The gates in a simulation world: the components, the command, and the system "gates"
-// (kSystemName), after the lanes' ("lanes"), which each step, in entity order:
+// (kSystemName), after the lanes' ("lanes") and, when it is attached, the cruise's, which each step, in
+// entity order:
 //   1. Gives up what a ship can no longer hold: a clearance or a place whose ship has gone, is on a
 //      lane or cruising, or has left the gate's system or frame, and one at a gate that has gone.
 //   2. Sends each gate's cleared ship that touches its ring

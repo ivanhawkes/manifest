@@ -281,6 +281,8 @@ enum class Leg
 	// Flown out of the reach of the station it left, where a cruise does not engage.
 	Clearing,
 	Cruising,
+	// Cleared through a stargate, or waiting to be, then on its lane to another system (L08).
+	Transiting,
 	// Its pad asked for at the destination: waiting in its queue, or flown in and coming down.
 	Arriving,
 	Arrived,
@@ -297,7 +299,9 @@ enum class Failure
 	// The destination station had no pad the hull fits, or refused the ship.
 	PadRefused,
 	// The pad given, or the place in the queue, was lost before the ship docked.
-	PadLost
+	PadLost,
+	// A stargate would not clear the ship, or no lanes lead on to its destination.
+	GateRefused
 };
 
 // A ship's fuel (D-107, D-108), in kilograms, apart from its hold: the reaction mass in its tanks
@@ -349,6 +353,10 @@ struct Journey
 	// it as it started, whole credits, at least 0.
 	bool override{false};
 	std::int64_t fine{0};
+
+	// The stargate it makes for next, in the system its ship is in (L08); empty once that is its
+	// destination's.
+	std::string gate{};
 
 	bool operator==(const Journey &) const = default;
 

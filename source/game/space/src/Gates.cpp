@@ -77,7 +77,9 @@ Gates &Gates::Attach(
 	     Jettison::Ecs::Access::Of<Jettison::Physics::Body, Jettison::Physics::LocalFrame, Cruising>()
 	         .Writing<Gate, Transit, OnLane, Jettison::Sim::InFrame, Destination>(),
 	     {std::string{LaneTravel::kSystemName}},
-	     [gates, &world](entt::registry & /*registry*/, double /*fixedStep*/) { gates->Step(world); }},
+	     [gates, &world](entt::registry & /*registry*/, double /*fixedStep*/) { gates->Step(world); },
+	     {},
+	     {std::string{CruiseTravel::kSystemName}}},
 	    // A ship at a gate is this step's, and the slots' changes are theirs.
 	    {.next = [](const Jettison::Sim::SimWorld &target)
 	     {

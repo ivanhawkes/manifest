@@ -61,6 +61,7 @@ manifest:
     departing: "発着場を離脱中"
     clearing: "ステーションから離脱中"
     cruising: "巡航中"
+    transiting: "スターゲートを通過中"
     arriving: "接近中"
     arrived: "到着"
     failed: "航行に失敗しました"

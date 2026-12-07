@@ -556,6 +556,7 @@ void RegisterTypes()
 		    .Value<Leg::Departing>("Departing")
 		    .Value<Leg::Clearing>("Clearing")
 		    .Value<Leg::Cruising>("Cruising")
+		    .Value<Leg::Transiting>("Transiting")
 		    .Value<Leg::Arriving>("Arriving")
 		    .Value<Leg::Arrived>("Arrived")
 		    .Value<Leg::Failed>("Failed");
@@ -564,7 +565,8 @@ void RegisterTypes()
 		    .Value<Failure::DepartureRefused>("DepartureRefused")
 		    .Value<Failure::CruiseRefused>("CruiseRefused")
 		    .Value<Failure::PadRefused>("PadRefused")
-		    .Value<Failure::PadLost>("PadLost");
+		    .Value<Failure::PadLost>("PadLost")
+		    .Value<Failure::GateRefused>("GateRefused");
 		RegisterType<Fuel>("Manifest.World.Fuel")
 		    .Field<&Fuel::reactionMass>("reactionMass", kSaved)
 		    .Field<&Fuel::pellets>("pellets", kSaved);
@@ -578,7 +580,8 @@ void RegisterTypes()
 		    .Field<&Journey::started>("started", kSaved)
 		    .Field<&Journey::paid>("paid", kSaved)
 		    .Field<&Journey::override>("override", kSaved)
-		    .Field<&Journey::fine>("fine", kSaved);
+		    .Field<&Journey::fine>("fine", kSaved)
+		    .Field<&Journey::gate>("gate", kSaved);
 		RegisterType<Holding>("Manifest.World.Holding")
 		    .Field<&Holding::venueId>("venueId", kSaved)
 		    .Field<&Holding::itemId>("itemId", kSaved)

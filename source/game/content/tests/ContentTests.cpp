@@ -674,7 +674,7 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 {
 	const Overlay none;
 	const ContentSet content = LoadWith(none);
-	REQUIRE(content.scenarios.size() == 2);
+	REQUIRE(content.scenarios.size() == 3);
 
 	// One system, two planets, ten regions each served by a station of its own, nine governed, of
 	// mixed ages (docs/content.md, "Scenarios"), with the essentials every region trades (W04), the
@@ -933,6 +933,43 @@ TEST_CASE("Each hull docks at the highport on the pads its class and size fit (D
 }
 
 
+TEST_CASE("The stargates scenario joins every planet to a hub of three, at tolls by the lane's length")
+{
+	const Overlay none;
+	const ContentSet content = LoadWith(none);
+	const ScenarioDefinition &stargates = content.scenarios.at("stargates");
+	CHECK(stargates.systems.size() == 3);
+	std::map<std::string, int> gates;
+	for (const LaneDefinition &lane : stargates.lanes)
+		for (const std::string &planetId : {lane.fromPlanetId, lane.toPlanetId})
+			++gates[planetId];
+	CHECK(gates.at("PlanetPhestos") == 3);
+	CHECK(gates.size() == stargates.planets.size());
+	CHECK(stargates.lanes.size() + 1 == stargates.planets.size());
+
+	// One planet of each new system has no station yet.
+	for (const PlanetDefinition &planet : stargates.planets)
+		CHECK(
+		    std::ranges::none_of(
+		        stargates.venues,
+		        [&](const VenueDefinition &venue) { return venue.planetId == planet.planetId; }) ==
+		    (planet.planetId == "PlanetIphis" || planet.planetId == "PlanetZelia"));
+
+	constexpr std::string_view kPatch = "defs/scenarios/stargates.patch.yaml";
+	CheckRefused(
+	    kPatch,
+	    "version: 1\nlanes: !merge=laneId\n  - {laneId: LaneZeliaCirce, fromGate: GateNowhere}\n",
+	    "'LaneZeliaCirce' gate 'GateNowhere' is no jump point of planet 'PlanetZelia'");
+	CheckRefused(
+	    kPatch,
+	    "version: 1\nlanes: !merge=laneId\n  - {laneId: LaneZeliaCirce, toPlanetId: PlanetNowhere}\n",
+	    "'LaneZeliaCirce' planet 'PlanetNowhere' names nothing");
+	CheckRefused(
+	    kPatch, "version: 1\nstarterVenues: [{venueId: VenueKaupangr}]\n",
+	    "'VenueKaupangr' is no other venue that could be the starter venue");
+}
+
+
 TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the entry")
 {
 	const std::string governance = "defs/scenarios/governance.patch.yaml";
@@ -1152,6 +1189,7 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	// A port serves the regions of its own planet, not another in its system.
 	CheckRefused(
 	    {{trading, venue("planetId: PlanetPhestos")},
+	     {"defs/scenarios/stargates.patch.yaml", venue("planetId: PlanetPhestos")},
 	     {"defs/systems/system-alba.patch.yaml",
 	      "version: 1\nbodies: !merge=name\n  - {name: VenueBreidablik, parent: PlanetPhestos}\n"}},
 	    "'VenueBreidablik' region 'RegionBriseisCoast' is not on its planet");

@@ -1,0 +1,131 @@
+# One of the trading scenario's systems past the stargates (data/scenarios/trading.yaml), a star system
+# (Space.StarSystem) as system-alba.yaml is: a Sun-like star and 5 planets, Iphis with no
+# station yet, the rest with one or two 42,000 km out, and each planet's stargates at 60,000 km. Initial
+# test values, not a balance result.
+version: 1
+name: SystemTiryns
+bodies:
+  - name: StarTiryns
+    kind: Star
+    radius: 6.957e8
+    gravitationalParameter: 1.32712440018e20
+  - name: PlanetAriadne
+    kind: Planet
+    parent: StarTiryns
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 0.80e11, eccentricity: 0.02, meanAnomalyAtEpoch: 0.00}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueBifrost
+    kind: Station
+    parent: PlanetAriadne
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: VenueBirka
+    kind: Station
+    parent: PlanetAriadne
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.14}
+  - name: GateAriadnePhestos
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: GateAriadneBriseis
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 1.20}
+  - name: GateAriadneMegara
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 2.10}
+  - name: GateAriadneNefeli
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 3.00}
+  - name: PlanetBrontes
+    kind: Planet
+    parent: StarTiryns
+    radius: 3.3895e6
+    gravitationalParameter: 4.282837e13
+    orbit: {semiMajorAxis: 1.15e11, eccentricity: 0.02, meanAnomalyAtEpoch: 2.40}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueBrokkr
+    kind: Station
+    parent: PlanetBrontes
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: GateBrontesKeleos
+    kind: JumpPoint
+    parent: PlanetBrontes
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: PlanetCirce
+    kind: Planet
+    parent: StarTiryns
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 1.50e11, eccentricity: 0.02, meanAnomalyAtEpoch: 4.80}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueHolmgardr
+    kind: Station
+    parent: PlanetCirce
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: VenueHvammr
+    kind: Station
+    parent: PlanetCirce
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.14}
+  - name: GateCircePhestos
+    kind: JumpPoint
+    parent: PlanetCirce
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: GateCirceNereida
+    kind: JumpPoint
+    parent: PlanetCirce
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 1.20}
+  - name: GateCirceOcypete
+    kind: JumpPoint
+    parent: PlanetCirce
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 2.10}
+  - name: GateCirceZelia
+    kind: JumpPoint
+    parent: PlanetCirce
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 3.00}
+  - name: PlanetElektra
+    kind: Planet
+    parent: StarTiryns
+    radius: 3.3895e6
+    gravitationalParameter: 4.282837e13
+    orbit: {semiMajorAxis: 1.85e11, eccentricity: 0.02, meanAnomalyAtEpoch: 0.92}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueJotunheimr
+    kind: Station
+    parent: PlanetElektra
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: GateElektraKeleos
+    kind: JumpPoint
+    parent: PlanetElektra
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: PlanetIphis
+    kind: Planet
+    parent: StarTiryns
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 2.20e11, eccentricity: 0.02, meanAnomalyAtEpoch: 3.32}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: GateIphisKeleos
+    kind: JumpPoint
+    parent: PlanetIphis
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}

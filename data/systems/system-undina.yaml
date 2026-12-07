@@ -1,0 +1,128 @@
+# One of the trading scenario's systems past the stargates (data/scenarios/trading.yaml), a star system
+# (Space.StarSystem) as system-alba.yaml is: a Sun-like star and 6 planets, Zelia with no
+# station yet, the rest with one or two 42,000 km out, and each planet's stargates at 60,000 km. Initial
+# test values, not a balance result.
+version: 1
+name: SystemUndina
+bodies:
+  - name: StarUndina
+    kind: Star
+    radius: 6.957e8
+    gravitationalParameter: 1.32712440018e20
+  - name: PlanetKeleos
+    kind: Planet
+    parent: StarUndina
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 0.80e11, eccentricity: 0.02, meanAnomalyAtEpoch: 0.00}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueMiklagardr
+    kind: Station
+    parent: PlanetKeleos
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: VenueNidaros
+    kind: Station
+    parent: PlanetKeleos
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.14}
+  - name: GateKeleosPhestos
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: GateKeleosBrontes
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 1.20}
+  - name: GateKeleosElektra
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 2.10}
+  - name: GateKeleosIphis
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 3.00}
+  - name: PlanetMegara
+    kind: Planet
+    parent: StarUndina
+    radius: 3.3895e6
+    gravitationalParameter: 4.282837e13
+    orbit: {semiMajorAxis: 1.15e11, eccentricity: 0.02, meanAnomalyAtEpoch: 2.40}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueSigtunir
+    kind: Station
+    parent: PlanetMegara
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: GateMegaraAriadne
+    kind: JumpPoint
+    parent: PlanetMegara
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: PlanetNefeli
+    kind: Planet
+    parent: StarUndina
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 1.50e11, eccentricity: 0.02, meanAnomalyAtEpoch: 4.80}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueSkalholt
+    kind: Station
+    parent: PlanetNefeli
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: GateNefeliAriadne
+    kind: JumpPoint
+    parent: PlanetNefeli
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: PlanetNereida
+    kind: Planet
+    parent: StarUndina
+    radius: 3.3895e6
+    gravitationalParameter: 4.282837e13
+    orbit: {semiMajorAxis: 1.85e11, eccentricity: 0.02, meanAnomalyAtEpoch: 0.92}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueStraumfjordr
+    kind: Station
+    parent: PlanetNereida
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: GateNereidaCirce
+    kind: JumpPoint
+    parent: PlanetNereida
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: PlanetOcypete
+    kind: Planet
+    parent: StarUndina
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 2.20e11, eccentricity: 0.02, meanAnomalyAtEpoch: 3.32}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueUppsalir
+    kind: Station
+    parent: PlanetOcypete
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+  - name: GateOcypeteCirce
+    kind: JumpPoint
+    parent: PlanetOcypete
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+  - name: PlanetZelia
+    kind: Planet
+    parent: StarUndina
+    radius: 3.3895e6
+    gravitationalParameter: 4.282837e13
+    orbit: {semiMajorAxis: 2.55e11, eccentricity: 0.02, meanAnomalyAtEpoch: 5.72}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: GateZeliaCirce
+    kind: JumpPoint
+    parent: PlanetZelia
+    radius: 500
+    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}

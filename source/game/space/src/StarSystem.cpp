@@ -203,8 +203,10 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 	if (body >= system.bodies.size() || system.bodies[body].kind != BodyKind::JumpPoint)
 		throw std::invalid_argument{std::format(
 		    "Celestial: body {} of '{}' is not a jump point, and has no facing", body, system.name)};
-	const std::vector<SystemPosition> at = EvaluateSystem(system, simSeconds);
-	const glm::dvec3 &from = at[body].metres;
+
+	// Only the bodies it looks at: each gate is turned every step.
+	const auto at = [&](std::size_t of) { return EvaluateBody(system, of, simSeconds).metres; };
+	const glm::dvec3 from = at(body);
 
 	std::optional<std::size_t> target;
 	for (int parent = system.bodies[body].parentIndex; parent >= 0 && !target;
@@ -223,18 +225,20 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 		double nearest = std::numeric_limits<double>::infinity();
 		for (std::size_t other = 0; other < system.bodies.size(); ++other)
 		{
-			const double distance = glm::length(at[other].metres - from);
-			if (system.bodies[other].kind == kind && distance < nearest)
+			if (system.bodies[other].kind != kind)
+				continue;
+			if (const double distance = glm::length(at(other) - from); distance < nearest)
 			{
 				nearest = distance;
 				target = other;
 			}
 		}
 	}
-	if (!target || at[*target].metres == from)
+	const glm::dvec3 facing = target ? at(*target) : from;
+	if (facing == from)
 		return Orientation(system.bodies[body].rotation, simSeconds);
 
-	const glm::dvec3 ahead = glm::normalize(at[*target].metres - from);
+	const glm::dvec3 ahead = glm::normalize(facing - from);
 	const glm::dvec3 up =
 	    std::abs(ahead.y) > 0.999999 ? glm::dvec3{1.0, 0.0, 0.0} : glm::dvec3{0.0, 1.0, 0.0};
 	return glm::quatLookAtRH(ahead, up);

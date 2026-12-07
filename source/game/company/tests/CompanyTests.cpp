@@ -294,6 +294,31 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 }
 
 
+TEST_CASE("New players start at the hub, then farther out as its planet fills")
+{
+	Hosted hosted{"stargates"};
+	const Manifest::Content::ScenarioDefinition &scenario = hosted.content.scenarios.at("stargates");
+	std::map<std::string, int> started;
+	constexpr int kGuild = 60;
+	for (int player = 1; player <= kGuild; ++player)
+	{
+		REQUIRE(hosted.Provision(std::format("Player{}", player)) == Result::Succeeded);
+		const std::string &venueId = hosted.Record(std::format("Ship{}", player)).dockedAt;
+		if (player == 1)
+			CHECK(venueId == "VenueKaupangr");
+		++started[std::ranges::find(
+		              scenario.venues, venueId, &Manifest::Content::VenueDefinition::venueId)
+		              ->planetId];
+	}
+
+	// The hub takes more than any other planet, those a gate out some, and every starting planet one.
+	for (const auto &[planetId, players] : started)
+		CHECK((planetId == "PlanetPhestos" || players < started.at("PlanetPhestos")));
+	CHECK(started.at("PlanetCirce") > started.at("PlanetMegara"));
+	CHECK(started.size() == scenario.starterVenues.size() + 1);
+}
+
+
 TEST_CASE("A player's company and ship are named as they found it, a name refused naming why (D-123)")
 {
 	Hosted hosted;
@@ -1302,7 +1327,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0x6a9b266646b37119ULL);
+	CHECK(hosted.world.StateHash() == 0x1428c55aa1236ce8ULL);
 }
 
 
