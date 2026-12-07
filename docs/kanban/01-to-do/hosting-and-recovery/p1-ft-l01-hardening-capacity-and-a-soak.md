@@ -90,7 +90,8 @@ In this order; the engine's parts follow
    session cap becomes its own setting. The results set the release limits as constants, each with its
    measurement.
    *Decided (the user's, 2026-12-07):* a short server life is 30 simulated days and a long one 365. The
-   bots trade as a player's ship does on autopilot, by its standing policy, not a tote at a time.
+   bots trade as a player's ship does on autopilot, by its standing policy, not a tote at a time; they
+   are also how play and the economy are balanced before people play.
    Alongside, a simple baseline of the planetary plan's economic measures
    ([planetary development](../../../planetary-development-plan.md)): policy-run companies joining on days
    0, 30 and 180 of a 365-day run, with each company's wealth, its days to the 200,000 credits a region

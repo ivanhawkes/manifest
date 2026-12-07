@@ -24,6 +24,12 @@ start, measured over a long run, and still delivers the contracts it wins.
 - **Why:** as it stands it is too efficient, and gives players no reason to actually play.
 - **It takes time to think.** Auto-trading waits where a player would sit and form a strategy: after landing,
   while deciding which trades to make, and at other such moments.
+- **The player it is tuned against plays three hours a day or less,** and may look in remotely for a few
+  minutes at a time during the day to keep trades moving. The game is not meant to be a job. Whoever plays
+  more than that has an advantage, which is accepted.
+- **Bots test the balance before people play:** auto-trading companies run the game with no active players, so
+  play and the economy can be balanced to a degree beforehand.
+- **Tuned as the game goes,** not settled once.
 - **What the world's own traders are for:** filling out the world and keeping it ticking over when few
   players are on, and helping to fulfil the contracts that bring worlds the supplies they need to climb the
   tech tree.
@@ -41,15 +47,15 @@ day and night.
   before choosing a trade, before a bid. Counted in the route's seconds, so that a contract is bid on only if it
   can still be delivered in time.
 - **Hours, not minutes.** The server runs in real time, so a player's ship waits at the dock while they sleep
-  or work, and the job's never does. Someone who looks in twice a day leaves a docked ship about six hours
-  on average, so the job should lose more than that at each stop: eight hours to begin with. On a hop of
-  minutes between one world's stations that leaves the job about three stops a day, where a player at the
-  screen makes dozens.
-- **And poorer choices,** since a cruise between worlds takes days and eight hours matter less there: a good
+  or work, and the job's never does. The player above, with one evening of three hours and three short
+  visits in the day, leaves a ship that lands at any hour waiting about three hours on average. The job
+  should lose twice that at each stop: six hours to begin with, so at most four stops a day on the short
+  hops between one world's stations, where a player's evening alone makes many.
+- **And poorer choices,** since a cruise between worlds takes days and six hours matter less there: a good
   trade rather than the best, and less than a full hold.
-- **The measure:** today's job, slowed to act only when a player looking in twice a day would, stands in for
-  the diligent player. Run both from the same start, on short routes and long, and tune until the new job
-  earns about half as much on each, a first guess.
+- **The measure:** today's job, allowed to act only in those visits, stands in for the player. Run both from
+  the same start, on short routes and long, and tune until the new job earns at most about half as much on
+  each, a first guess.
 - The pauses apply to players' ships and the world's own alike, as everything in the job does.
 
 **Plan:** [Policies](../../../policies.md)
