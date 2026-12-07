@@ -255,11 +255,11 @@ An authored base price, per kilogram (`data/trade-items/fuels.yaml`):
       unitType: Kilogram
 ```
 
-The scenario row that sets a venue's native price and target stock: Ore makes furs and holds 21
+The scenario row that sets a venue's native price and target stock: Phestos makes furs and holds 21
 totes of them (`data/scenarios/trading.yaml`).
 
 ```yaml
-      - {itemId: ItemFurs, regionId: RegionOreHighlands, production: 40, demand: 0, stock: 21}
+      - {itemId: ItemFurs, regionId: RegionPhestosHighlands, production: 40, demand: 0, stock: 21}
 ```
 
 The prices the curve gives that row, from `source/game/trade/tests/TradeTests.cpp`, "Each broker
@@ -280,8 +280,8 @@ A limit order from the console, its price in credits per the item's unit, parsed
 console is not connected to a server:
 
 ```text
-trade buy Ada VenueOreHighport ItemFurs 2 80
-book VenueOreHighport ItemFurs
+trade buy Ada VenueKaupangr ItemFurs 2 80
+book VenueKaupangr ItemFurs
 ```
 
 Decimal arithmetic and the explicit boundary from doubles

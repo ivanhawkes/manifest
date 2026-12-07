@@ -97,21 +97,21 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 	Hosted hosted{"trading"};
 	CHECK(hosted.Observe(kAda).companies.empty());
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	hosted.Stock("Company1").holdings = {{"VenueOreHighport", "ItemCopper", 3, 2}};
-	const Company::Move move{"Ship1", "VenueOreHighport", "ItemCopper", 3};
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 3, 2}};
+	const Company::Move move{"Ship1", "VenueKaupangr", "ItemCopper", 3};
 	REQUIRE(hosted.Run(kAda, Company::kLoad, move) == Result::Succeeded);
 
 	const std::uint64_t hash = hosted.world.StateHash();
 	Snapshot loaded = hosted.Observe(kAda);
 	CHECK(hosted.world.StateHash() == hash);
 
-	// Ada's starting reports of the eleven other stations of her system, Brine's and the yards among
+	// Ada's starting reports of the eleven other stations of her system, Briseis's and the yards among
 	// them, from the step she spawned in.
 	REQUIRE(loaded.markets.size() == 11);
 	CHECK(
 	    std::ranges::any_of(
 	        loaded.markets, [](const Manifest::Query::MarketView &market)
-	        { return market.report.venueId == "VenueBrineHighport"; }));
+	        { return market.report.venueId == "VenueBreidablik"; }));
 	for (const Manifest::Query::MarketView &market : loaded.markets)
 	{
 		CHECK(market.report.source == World::Source::Starting);
@@ -126,15 +126,15 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 	                  {{"Company1",
 	                    "Co",
 	                    25000,
-	                    {{"VenueOreHighport", "ItemCopper", 0, 2}},
+	                    {{"VenueKaupangr", "ItemCopper", 0, 2}},
 	                    {{"Ship1",
 	                      "Kestrel",
 	                      "HullLoneTraderStarter",
-	                      "VenueOreHighport",
+	                      "VenueKaupangr",
 	                      {{"ItemCopper", 3}},
 	                      {},
 	                      {},
-	                      {{10.0, 10.0, 10.0}, {30.0}, "VenueOreHighport"},
+	                      {{10.0, 10.0, 10.0}, {30.0}, "VenueKaupangr"},
 	                      160,
 	                      {},
 	                      {},
@@ -156,10 +156,9 @@ TEST_CASE("Each player sees only their own company and results, and the host see
 	Hosted hosted{"governance"};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
-	hosted.Stock("Company2").holdings = {{"VenueForgeHighport", "ItemCopper", 10, 0}};
+	hosted.Stock("Company2").holdings = {{"VenueJorvik", "ItemCopper", 10, 0}};
 	REQUIRE(
-	    hosted.Run(
-	        kBea, Company::kLoad, Company::Move{"Ship2", "VenueForgeHighport", "ItemCopper", 1}) ==
+	    hosted.Run(kBea, Company::kLoad, Company::Move{"Ship2", "VenueJorvik", "ItemCopper", 1}) ==
 	    Result::Succeeded);
 
 	const Snapshot adas = hosted.Observe(kAda);
@@ -198,34 +197,34 @@ TEST_CASE("A player's markets are their own reports, live only as observed at th
 	    hosted.world.Registry().get<World::Reports>(hosted.identities.Find(Kind::Principal, "Ada"));
 	const std::uint64_t step = hosted.world.Clock().Step();
 	adas.reports = {
-	    {"VenueBrineHighport", World::Source::Docked, step - 1, 0, {}},
-	    {"VenueOreHighport",
+	    {"VenueBreidablik", World::Source::Docked, step - 1, 0, {}},
+	    {"VenueKaupangr",
 	     World::Source::Docked,
 	     step,
 	     0,
 	     {{"ItemFurs", {{5, 1}}, {{7, 2}, {8, 3}}, 0, 0, 0}}}};
 
 	const World::Fees &brine = hosted.world.Registry().get<World::Fees>(
-	    hosted.identities.Find(Kind::Market, "VenueBrineHighport"));
-	const World::Fees &ore = hosted.world.Registry().get<World::Fees>(
-	    hosted.identities.Find(Kind::Market, "VenueOreHighport"));
+	    hosted.identities.Find(Kind::Market, "VenueBreidablik"));
+	const World::Fees &phestos =
+	    hosted.world.Registry().get<World::Fees>(hosted.identities.Find(Kind::Market, "VenueKaupangr"));
 	const Snapshot seen = hosted.Observe(kAda);
 	REQUIRE(seen.markets.size() == 2);
 	CHECK_FALSE(seen.markets[0].live);
 	CHECK(seen.markets[0].fees == brine);
-	CHECK(seen.markets[1] == MarketView{adas.reports[1], true, ore});
+	CHECK(seen.markets[1] == MarketView{adas.reports[1], true, phestos});
 
-	// Once Bea directs Brine's operator, the fees she posts show in Ada's next snapshot, her report
+	// Once Bea directs Briseis's operator, the fees she posts show in Ada's next snapshot, her report
 	// stale or not, and not in the one Ada holds.
 	hosted.world.Registry()
 	    .get<World::Organisation>(
-	        hosted.identities.Find(Kind::Organisation, "OrganisationAnvilPortAuthority"))
+	        hosted.identities.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
 	    .principalId = "Bea";
 	World::Fees raised = brine;
 	raised.classes.front().docking += 1000;
 	raised.berthPerOccupantHour = 9;
 	REQUIRE(
-	    hosted.Run(kBea, Company::kSetFees, Company::SetFees{"VenueBrineHighport", raised}) ==
+	    hosted.Run(kBea, Company::kSetFees, Company::SetFees{"VenueBreidablik", raised}) ==
 	    Result::Succeeded);
 	CHECK(seen.markets[0].fees != raised);
 	CHECK(hosted.Observe(kAda).markets[0].fees == raised);
@@ -249,15 +248,15 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	registry.get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "Company1")).balance =
 	    300'000;
 	REQUIRE(
-	    hosted.Run(kAda, Company::kFound, Company::Found{"RegionForgeNorth", "Company1", "North"}) ==
+	    hosted.Run(kAda, Company::kFound, Company::Found{"RegionGlaukosNorth", "Company1", "North"}) ==
 	    Result::Succeeded);
 
 	// Fixture bootstrap: Ada's region's policy, as SetDevelopment would set it.
 	registry.emplace<World::Development>(
-	    hosted.identities.Find(Kind::Region, "RegionForgeNorth"), true, 50'000);
+	    hosted.identities.Find(Kind::Region, "RegionGlaukosNorth"), true, 50'000);
 
 	// And its wage tax, as Trade::SetWageTax would set it.
-	registry.get<World::Region>(hosted.identities.Find(Kind::Region, "RegionForgeNorth")).wageTaxBps =
+	registry.get<World::Region>(hosted.identities.Find(Kind::Region, "RegionGlaukosNorth")).wageTaxBps =
 	    1500;
 	const auto region = [](const Snapshot &snapshot, std::string_view regionId)
 	{
@@ -273,8 +272,8 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK(std::ranges::is_sorted(adas.regions, {}, &RegionView::regionId));
 
 	// Hers, with its treasury, its empty queue and its policy.
-	RegionView north = region(adas, "RegionForgeNorth");
-	CHECK(north.planetId == "PlanetForge");
+	RegionView north = region(adas, "RegionGlaukosNorth");
+	CHECK(north.planetId == "PlanetGlaukos");
 	CHECK(north.governorId == "Organisation1");
 	CHECK(north.governorName == "North");
 	CHECK(north.playerGoverned);
@@ -286,7 +285,7 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK(north.development == World::Development{true, 50'000});
 
 	// Bea sees whose it is, and none of its treasury, queue or policy.
-	RegionView seen = region(beas, "RegionForgeNorth");
+	RegionView seen = region(beas, "RegionGlaukosNorth");
 	CHECK(seen.governorName == "North");
 	CHECK(seen.playerGoverned);
 	CHECK(seen.wageTaxBps == 1500);
@@ -294,14 +293,14 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK_FALSE(seen.development.has_value());
 
 	// Open to founding, and an AI neighbour's, its figures the AI's alone, which the host sees.
-	CHECK(region(beas, "RegionForgeSouth").governorId.empty());
-	const RegionView east = region(adas, "RegionForgeEast");
-	CHECK(east.governorName == "Forge East Council");
+	CHECK(region(beas, "RegionGlaukosSouth").governorId.empty());
+	const RegionView east = region(adas, "RegionGlaukosEast");
+	CHECK(east.governorName == "Glaukos East Council");
 	CHECK_FALSE(east.playerGoverned);
 	CHECK(east.wageTaxBps == 1000);
 	CHECK_FALSE(east.treasury.has_value());
 	CHECK(east.queue.empty());
-	const RegionView hostsEast = region(hosts, "RegionForgeEast");
+	const RegionView hostsEast = region(hosts, "RegionGlaukosEast");
 	CHECK(hostsEast.treasury == 1'000'000);
 	REQUIRE(hostsEast.queue.size() == 1);
 	CHECK(hostsEast.queue[0].project.projectId == "ProjectBronzeMetallurgy");

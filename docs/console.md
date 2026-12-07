@@ -85,7 +85,7 @@ sequenceDiagram
     participant C as ManifestConsole
     participant R as Command::Requests
     participant W as Hosted world
-    D->>C: trade buy Ada VenueOreHighport ItemFurs 2 ...
+    D->>C: trade buy Ada VenueKaupangr ItemFurs 2 ...
     C->>R: Admit(Ada, Manifest.Trade.Place, payload)
     R-->>C: Receipt: queued, order n
     C-->>D: Queued Ada's request 1 in order n
@@ -278,7 +278,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `connect <host:port> <token>`, `disconnect` | Plays on a server; leaves it |
 | `quit`, `exit` | Ends the session |
 
-The principal argument is given only when not connected. A tender's ID, such as `RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:1`, is read off `tenders <venue>`; each
+The principal argument is given only when not connected. A tender's ID, such as `RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCopper:1`, is read off `tenders <venue>`; each
 command's refusals are the world's, reported at the next step.
 
 ### A session on the trading scenario
@@ -298,28 +298,28 @@ Hosted world at step 1.
 > observe Ada
 step 1, as Ada
 Company1 'Ada Co': 25000 credits
-  Ship1 'Ada Co 1' HullLoneTraderStarter, docked at VenueOreHighport
+  Ship1 'Ada Co 1' HullLoneTraderStarter, docked at VenueKaupangr
 ...
 markets (any other is unknown):
-  VenueOreHighport: live, ...
-  VenueBrineHighport: stale starting report, observed 0.0 simulation minutes ago, ...
-> book VenueOreHighport ItemFurs
+  VenueKaupangr: live, ...
+  VenueBreidablik: stale starting report, observed 0.0 simulation minutes ago, ...
+> book VenueKaupangr ItemFurs
 ...
 ```
 
 From there the suite buys two totes of furs at the ask Ada's live report shows, loads them and
-flies to Brine:
+flies to Briseis:
 
 ```text
-> trade buy Ada VenueOreHighport ItemFurs 2 <the ask observe showed>
+> trade buy Ada VenueKaupangr ItemFurs 2 <the ask observe showed>
 > step
-> cargo load Ada Ship1 VenueOreHighport ItemFurs 2
+> cargo load Ada Ship1 VenueKaupangr ItemFurs 2
 > step
-> travel Ada Ship1 VenueBrineHighport
+> travel Ada Ship1 VenueBreidablik
 > step 1d
 ...
-  Ship1's journey to VenueBrineHighport: Arrived at step ..., after ... days
-> cargo unload Ada Ship1 VenueBrineHighport ItemFurs 2
+  Ship1's journey to VenueBreidablik: Arrived at step ..., after ... days
+> cargo unload Ada Ship1 VenueBreidablik ItemFurs 2
 > step
 ```
 
@@ -334,7 +334,7 @@ failing its rules reports its result at the step, such as
 > connect 127.0.0.1:7777 <token>
 Connecting to 127.0.0.1:7777.
 Connected to 127.0.0.1:7777 as Ada; your next request is 1.
-> cargo load Ship1 VenueOreHighport ItemCopper 1
+> cargo load Ship1 VenueKaupangr ItemCopper 1
 Sent request 1 to the server.
 Request 1 queued in order ...: it runs at the server's next step.
 Request 1: InsufficientStock at step 1.
@@ -404,7 +404,7 @@ which comes with presentation), whether or not the TUI is. The TUI is built with
 preset turns off both the TUI and the engine's presentation, so it builds neither
 ([build and gates](build-and-gates.md)).
 
-`step-budget` runs the suite's skipped timing case alone (`RUN_SERIAL`). It times Ore to Brine
+`step-budget` runs the suite's skipped timing case alone (`RUN_SERIAL`). It times Phestos to Briseis
 on the manned profile through `step 5d`, the best of three, and fails above half as much again
 as the time measured on Lythir (3.50 s, 2026-11-23). It times only an optimised build without
 sanitisers, and not on CI, whose machines are not Lythir.

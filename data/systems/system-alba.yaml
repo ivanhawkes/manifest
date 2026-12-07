@@ -1,91 +1,91 @@
 # The trading fixture's system (data/scenarios/trading.yaml), a star system (Space.StarSystem): a
-# Sun-like star, Ore an Earth-like planet and Brine a Mars-like one on their orbits, and five
+# Sun-like star, Phestos an Earth-like planet and Briseis a Mars-like one on their orbits, and five
 # stations 42,000 km out from each, a fifth of an orbit apart: its highport and one for each of its
 # other regions. A body is named by its scenario ID, a station by its venue's, and the venue names
-# its station layout; each planet also has a dry dock, its yards, 80,000 km out. Ore is at +X and Brine at -X at simulation time 0. Metres, seconds and
+# its station layout; each planet also has a dry dock, its yards, 80,000 km out. Phestos is at +X and Briseis at -X at simulation time 0. Metres, seconds and
 # radians; a period left out is from the parent's gravitational parameter. Every number is an
 # initial test value, not a balance result: a cruise between the planets takes a few minutes until
 # long hauls are tuned.
 version: 1
-name: SystemAnvil
+name: SystemAlba
 bodies:
-  - name: StarAnvil
+  - name: StarAlba
     kind: Star
     radius: 6.957e8
     gravitationalParameter: 1.32712440018e20
-  - name: PlanetOre
+  - name: PlanetPhestos
     kind: Planet
-    parent: StarAnvil
+    parent: StarAlba
     radius: 6.371e6
     gravitationalParameter: 3.986004418e14
     orbit: {semiMajorAxis: 1.496e11, eccentricity: 0.0167}
     rotation: {period: 86164.0905, axialTilt: 0.4091}
-  - name: VenueOreHighport
+  - name: VenueKaupangr
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7}
-  - name: VenueOreValeStation
+  - name: VenueThingvellir
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 1.25663706}
-  - name: VenueOreDeepsStation
+  - name: VenueHiminbjorg
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 2.51327412}
-  - name: VenueOreFellsStation
+  - name: VenueHlidskjalf
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.76991118}
-  - name: VenueOreSteppeStation
+  - name: VenueNoatun
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 5.02654825}
-  # Ore's dry dock (W22b), twice the highports' orbit out so its traffic keeps apart from theirs, a
+  # Phestos's dry dock (W22b), twice the highports' orbit out so its traffic keeps apart from theirs, a
   # tenth of an orbit ahead of the highport.
-  - name: VenueOreYards
+  - name: VenueVingolf
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 850
     orbit: {semiMajorAxis: 8.0e7, meanAnomalyAtEpoch: 0.62831853}
-  - name: PlanetBrine
+  - name: PlanetBriseis
     kind: Planet
-    parent: StarAnvil
+    parent: StarAlba
     radius: 3.3895e6
     gravitationalParameter: 4.282837e13
     orbit: {semiMajorAxis: 2.279e11, eccentricity: 0.0934, meanAnomalyAtEpoch: 3.14159265}
     rotation: {period: 88642.66, axialTilt: 0.4396}
-  - name: VenueBrineHighport
+  - name: VenueBreidablik
     kind: Station
-    parent: PlanetBrine
+    parent: PlanetBriseis
     radius: 763
     orbit: {semiMajorAxis: 4.2e7}
-  - name: VenueBrineDeltaStation
+  - name: VenueAndvari
     kind: Station
-    parent: PlanetBrine
+    parent: PlanetBriseis
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 1.25663706}
-  - name: VenueBrineReachStation
+  - name: VenueFensalir
     kind: Station
-    parent: PlanetBrine
+    parent: PlanetBriseis
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 2.51327412}
-  - name: VenueBrineShoalsStation
+  - name: VenueGrimsey
     kind: Station
-    parent: PlanetBrine
+    parent: PlanetBriseis
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.76991118}
-  - name: VenueBrineSaltworksStation
+  - name: VenueGimle
     kind: Station
-    parent: PlanetBrine
+    parent: PlanetBriseis
     radius: 763
     orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 5.02654825}
-  - name: VenueBrineYards
+  - name: VenueHeidabaer
     kind: Station
-    parent: PlanetBrine
+    parent: PlanetBriseis
     radius: 850
     orbit: {semiMajorAxis: 8.0e7, meanAnomalyAtEpoch: 0.62831853}

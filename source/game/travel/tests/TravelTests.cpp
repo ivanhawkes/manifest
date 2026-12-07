@@ -48,10 +48,10 @@ namespace
 const Actor kHost{ActorKind::Administrator, "Host"};
 const Actor kAda{ActorKind::Principal, "Ada"};
 const Actor kBea{ActorKind::Principal, "Bea"};
-constexpr std::string_view kOre = "VenueOreHighport";
-constexpr std::string_view kBrine = "VenueBrineHighport";
+constexpr std::string_view kPhestos = "VenueKaupangr";
+constexpr std::string_view kBriseis = "VenueBreidablik";
 
-// Steps at 1/60 s: a journey from Ore to Brine on the power law is a few minutes of cruise and a
+// Steps at 1/60 s: a journey from Phestos to Briseis on the power law is a few minutes of cruise and a
 // minute or so at each end, so this bounds one with room to spare, failing with its leg rather than
 // hanging.
 constexpr std::uint64_t kJourneySteps = std::uint64_t{60} * 60 * 12;
@@ -61,7 +61,7 @@ constexpr double kDay = 86400.0;
 
 // What a ship's drive cruises by: the Manifest mode's profile for its hull, as content gives it, or
 // the drive's power law, the time-compressed cruise Astralis keeps (D-088), so that a journey from
-// Ore to Brine through every leg is minutes rather than the profile's four and a half days.
+// Phestos to Briseis through every leg is minutes rather than the profile's four and a half days.
 enum class Cruise
 {
 	Profiled,
@@ -70,7 +70,7 @@ enum class Cruise
 
 
 // The trading scenario as the host starts it, with Ada provisioned: her company's ship on a pad at
-// Ore's highport.
+// Phestos's highport.
 struct Hosted
 {
 	std::unique_ptr<Jettison::Host::Session> session;
@@ -238,7 +238,7 @@ TEST_CASE("Provisioning parks the starter on a pad of its home venue, docked as 
 {
 	Hosted hosted;
 	const entt::registry &registry = hosted.world.Registry();
-	CHECK(hosted.Record().dockedAt == kOre);
+	CHECK(hosted.Record().dockedAt == kPhestos);
 	const auto *docking = registry.try_get<Dock::Docking>(hosted.Ship());
 	REQUIRE(docking);
 	CHECK(docking->stage == Dock::Stage::Docked);
@@ -253,31 +253,31 @@ TEST_CASE("Provisioning parks the starter on a pad of its home venue, docked as 
 }
 
 
-TEST_CASE("A ship travels from Ore to Brine through the engine's departure, cruise and docking")
+TEST_CASE("A ship travels from Phestos to Briseis through the engine's departure, cruise and docking")
 {
 	Hosted hosted;
 	entt::registry &registry = hosted.world.Registry();
 
-	// Fixture bootstrap: two totes of furs in the company's warehouse at Ore, loaded through the
+	// Fixture bootstrap: two totes of furs in the company's warehouse at Phestos, loaded through the
 	// command.
 	registry.get<World::Stock>(hosted.services.identities.Find(Kind::Company, "Company1"))
-	    .holdings.push_back({std::string{kOre}, "ItemFurs", 2, 0});
-	REQUIRE(hosted.Load(kOre, 2) == Result::Succeeded);
+	    .holdings.push_back({std::string{kPhestos}, "ItemFurs", 2, 0});
+	REQUIRE(hosted.Load(kPhestos, 2) == Result::Succeeded);
 	const World::Cargo cargo = registry.get<World::Cargo>(hosted.Ship());
 
 	// In the step the command runs in, the step's travel lets the ship go of its pad.
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	CHECK(hosted.Journey().leg == Leg::Departing);
 	CHECK(registry.get<Dock::Docking>(hosted.Ship()).stage == Dock::Stage::Leaving);
 	CHECK(hosted.Record().dockedAt.empty());
 
-	// Off its pad, it lets go of Ore's life support and draws on its own (D-046).
+	// Off its pad, it lets go of Phestos's life support and draws on its own (D-046).
 	const auto &support = [&]() -> const World::LifeSupport &
 	{ return registry.get<World::LifeSupport>(hosted.Ship()); };
 	CHECK(support().connectedTo.empty());
 	CHECK(support().tanks[0] < 10.0);
-	CHECK(hosted.Load(kOre) == Result::NotDocked);
-	CHECK(hosted.Go(kAda, kBrine) == Result::Travelling);
+	CHECK(hosted.Load(kPhestos) == Result::NotDocked);
+	CHECK(hosted.Go(kAda, kBriseis) == Result::Travelling);
 	const std::uint64_t left = hosted.world.Clock().Step();
 
 	const std::vector<Leg> legs = hosted.RunJourney();
@@ -285,12 +285,12 @@ TEST_CASE("A ship travels from Ore to Brine through the engine's departure, crui
 	    legs ==
 	    std::vector<Leg>{Leg::Departing, Leg::Clearing, Leg::Cruising, Leg::Arriving, Leg::Arrived});
 	CHECK(hosted.Journey().failure == Failure::None);
-	CHECK(hosted.Record().dockedAt == kBrine);
+	CHECK(hosted.Record().dockedAt == kBriseis);
 	CHECK(registry.get<World::Cargo>(hosted.Ship()) == cargo);
 
-	// Docked, it is connected at Brine in the same step, having drawn a kilogram a day for the steps
+	// Docked, it is connected at Briseis in the same step, having drawn a kilogram a day for the steps
 	// since it let go, from its first tank, and an occupant-day a day from its cartridge.
-	CHECK(support().connectedTo == kBrine);
+	CHECK(support().connectedTo == kBriseis);
 	const double days = static_cast<double>(hosted.world.Clock().Step() - left + 1) * kStep / kDay;
 	CHECK(support().tanks[0] == doctest::Approx(10.0 - days).epsilon(1e-6));
 	CHECK(support().tanks[1] == 10.0);
@@ -298,12 +298,12 @@ TEST_CASE("A ship travels from Ore to Brine through the engine's departure, crui
 	const World::LifeSupport arrived = support();
 	hosted.Step();
 	CHECK(support() == arrived);
-	CHECK(hosted.Load(kOre) == Result::WrongVenue);
+	CHECK(hosted.Load(kPhestos) == Result::WrongVenue);
 	CHECK(
 	    hosted.Run(
 	        kAda, Company::kUnload, Company::kVersion,
-	        Company::Move{"Ship1", std::string{kBrine}, "ItemFurs", 2}) == Result::Succeeded);
-	CHECK(hosted.Go(kAda, kBrine) == Result::AlreadyThere);
+	        Company::Move{"Ship1", std::string{kBriseis}, "ItemFurs", 2}) == Result::Succeeded);
+	CHECK(hosted.Go(kAda, kBriseis) == Result::AlreadyThere);
 }
 
 
@@ -332,12 +332,12 @@ TEST_CASE("Travel is refused, writing nothing, for what it cannot send")
 	// Fixture bootstrap: Bea, a principal with no company.
 	registry.emplace<World::Principal>(
 	    hosted.services.identities.Create(registry, Kind::Principal, "Bea"), "Bea");
-	CHECK(hosted.Go(kAda, kBrine, "Ship9") == Result::UnknownTarget);
+	CHECK(hosted.Go(kAda, kBriseis, "Ship9") == Result::UnknownTarget);
 	CHECK(hosted.Go(kAda, "VenueNowhere") == Result::UnknownTarget);
-	CHECK(hosted.Go(kBea, kBrine) == Result::NotAuthorised);
-	CHECK(hosted.Go(kAda, kOre) == Result::AlreadyThere);
+	CHECK(hosted.Go(kBea, kBriseis) == Result::NotAuthorised);
+	CHECK(hosted.Go(kAda, kPhestos) == Result::AlreadyThere);
 	CHECK_FALSE(registry.all_of<World::Journey>(hosted.Ship()));
-	CHECK(hosted.Record().dockedAt == kOre);
+	CHECK(hosted.Record().dockedAt == kPhestos);
 	CHECK(registry.get<Dock::Docking>(hosted.Ship()).stage == Dock::Stage::Docked);
 }
 
@@ -350,19 +350,19 @@ TEST_CASE("A journey whose cruise the engine refuses fails, its ship left where 
 	// Fixture bootstrap: a tote of furs loaded, and the ship's drive taken out, which the engine's
 	// cruise refuses a ship for.
 	registry.get<World::Stock>(hosted.services.identities.Find(Kind::Company, "Company1"))
-	    .holdings.push_back({std::string{kOre}, "ItemFurs", 1, 0});
-	REQUIRE(hosted.Load(kOre) == Result::Succeeded);
+	    .holdings.push_back({std::string{kPhestos}, "ItemFurs", 1, 0});
+	REQUIRE(hosted.Load(kPhestos) == Result::Succeeded);
 	registry.remove<Space::CruiseDrive>(hosted.Ship());
 	const World::Cargo cargo = registry.get<World::Cargo>(hosted.Ship());
 
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	CHECK(hosted.RunJourney() == std::vector<Leg>{Leg::Departing, Leg::Clearing, Leg::Failed});
 	CHECK(hosted.Journey().failure == Failure::CruiseRefused);
 	CHECK(hosted.Record().dockedAt.empty());
 	CHECK(registry.get<World::Cargo>(hosted.Ship()) == cargo);
 
 	// Ended, it gives way to a new journey, back to the pads it left.
-	CHECK(hosted.Go(kAda, kOre) == Result::Succeeded);
+	CHECK(hosted.Go(kAda, kPhestos) == Result::Succeeded);
 }
 
 
@@ -376,15 +376,15 @@ TEST_CASE("A ship whose pad the docks will not let go of fails to depart, keepin
 	auto &controlled = registry.get<Jettison::Sim::ControlledBy>(hosted.Ship());
 	const Jettison::Sim::Controller owner = controlled.controller;
 	controlled.controller = Travel::ControllerOf("Company2");
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	CHECK(hosted.Journey().leg == Leg::Failed);
 	CHECK(hosted.Journey().failure == Failure::DepartureRefused);
-	CHECK(hosted.Record().dockedAt == kOre);
+	CHECK(hosted.Record().dockedAt == kPhestos);
 	CHECK(registry.get<Dock::Docking>(hosted.Ship()).stage == Dock::Stage::Docked);
 
 	// A failed journey is over, so another may start once the docks let it go.
 	registry.get<Jettison::Sim::ControlledBy>(hosted.Ship()).controller = owner;
-	CHECK(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	CHECK(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	CHECK(hosted.Journey().leg == Leg::Departing);
 }
 
@@ -395,10 +395,10 @@ TEST_CASE("At a station with every pad taken, a ship waits in its queue, cargo a
 	entt::registry &registry = hosted.world.Registry();
 	const Travel::Fleet &fleet = *hosted.fleet;
 
-	// Fixture bootstrap: every pad at Brine held by a ship of no company's.
+	// Fixture bootstrap: every pad at Briseis held by a ship of no company's.
 	std::vector<entt::entity> parked;
-	for (entt::entity pad = fleet.FreePad(registry, kBrine, "HullLoneTraderStarter"); pad != entt::null;
-	     pad = fleet.FreePad(registry, kBrine, "HullLoneTraderStarter"))
+	for (entt::entity pad = fleet.FreePad(registry, kBriseis, "HullLoneTraderStarter");
+	     pad != entt::null; pad = fleet.FreePad(registry, kBriseis, "HullLoneTraderStarter"))
 	{
 		const entt::entity other = registry.create();
 		fleet.Park(hosted.world, other, pad, "HullLoneTraderStarter", "Company9");
@@ -406,14 +406,14 @@ TEST_CASE("At a station with every pad taken, a ship waits in its queue, cargo a
 	}
 	REQUIRE(parked.size() == 20);
 
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	std::uint64_t step = 0;
 	for (; step < kJourneySteps && hosted.Journey().leg != Leg::Arriving; ++step)
 		hosted.Step();
 	REQUIRE(hosted.Journey().leg == Leg::Arriving);
 
 	// Where its cruise left it off the station, still: nothing flies a ship that waits.
-	const entt::entity brine = fleet.StationOf(registry, kBrine);
+	const entt::entity brine = fleet.StationOf(registry, kBriseis);
 	const auto offStation = [&]
 	{
 		return registry.get<Jettison::Sim::Transform>(hosted.Ship()).position -
@@ -425,7 +425,7 @@ TEST_CASE("At a station with every pad taken, a ship waits in its queue, cargo a
 	CHECK(glm::distance(offStation(), waiting) < 5.0);
 	CHECK(registry.get<Dock::Docking>(hosted.Ship()).stage == Dock::Stage::Queued);
 	CHECK(hosted.Record().dockedAt.empty());
-	CHECK(hosted.Load(kBrine) == Result::NotDocked);
+	CHECK(hosted.Load(kBriseis) == Result::NotDocked);
 
 	// One leaves, and the queue's first takes its pad.
 	// One leaves, flying on and out of the way once it has given its pad up, and the queue's first
@@ -437,14 +437,14 @@ TEST_CASE("At a station with every pad taken, a ship waits in its queue, cargo a
 	hosted.RunJourney();
 	CHECK(hosted.Journey().failure == Failure::None);
 	CHECK(hosted.Journey().leg == Leg::Arrived);
-	CHECK(hosted.Record().dockedAt == kBrine);
+	CHECK(hosted.Record().dockedAt == kBriseis);
 }
 
 
 TEST_CASE("A world saved mid-cruise arrives as the one saved does, sending nothing twice")
 {
 	Hosted hosted;
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	while (hosted.Journey().leg != Leg::Cruising)
 		hosted.Step();
 	for (int step = 0; step < 600; ++step)
@@ -458,11 +458,12 @@ TEST_CASE("A world saved mid-cruise arrives as the one saved does, sending nothi
 	loaded.RunJourney();
 	CHECK(loaded.world.Clock().Step() == hosted.world.Clock().Step());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
-	CHECK(loaded.Record().dockedAt == kBrine);
+	CHECK(loaded.Record().dockedAt == kBriseis);
 }
 
 
-TEST_CASE("On the Manifest mode's manned profile, Ore to Brine is days, at 2 g and then 1 g (D-090)")
+TEST_CASE(
+    "On the Manifest mode's manned profile, Phestos to Briseis is days, at 2 g and then 1 g (D-090)")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
 	entt::registry &registry = hosted.world.Registry();
@@ -472,7 +473,7 @@ TEST_CASE("On the Manifest mode's manned profile, Ore to Brine is days, at 2 g a
 	CHECK(drive.profile->boostSeconds == doctest::Approx(4.0 * 3600.0));
 	CHECK(drive.profile->sustainedAcceleration == doctest::Approx(kGravity));
 
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Journey().leg != Leg::Cruising; ++step)
 		hosted.Step();
 	REQUIRE(hosted.Journey().leg == Leg::Cruising);
@@ -483,8 +484,8 @@ TEST_CASE("On the Manifest mode's manned profile, Ore to Brine is days, at 2 g a
 		metres += glm::distance(cruising.course[point], cruising.course[point - 1]);
 	const double seconds = static_cast<double>(cruising.arrivalStep - cruising.departureStep) * kStep;
 
-	// It leaves moving along its course as Ore Highport does about the star, and arrives moving as
-	// Brine Highport does (L37): the profile meets those speeds at its ends, so takes less time than
+	// It leaves moving along its course as Kaupangr does about the star, and arrives moving as
+	// Breidablik does (L37): the profile meets those speeds at its ends, so takes less time than
 	// from rest to rest.
 	const std::size_t end = cruising.course.size() - 1;
 	const Jettison::Transit::EndSpeeds ends{
@@ -497,9 +498,9 @@ TEST_CASE("On the Manifest mode's manned profile, Ore to Brine is days, at 2 g a
 	REQUIRE_FALSE(Jettison::Transit::CheckEnds(*drive.profile, metres, ends));
 	const double least = Jettison::Transit::Seconds(*drive.profile, metres, ends);
 	MESSAGE(
-	    "Ore to Brine: " << metres / 1.0e9 << " million km in " << seconds / kDay
-	                     << " days, leaving at " << ends.start << " m/s along it and arriving at "
-	                     << ends.end << " m/s");
+	    "Phestos to Briseis: " << metres / 1.0e9 << " million km in " << seconds / kDay
+	                           << " days, leaving at " << ends.start << " m/s along it and arriving at "
+	                           << ends.end << " m/s");
 	CHECK(ends.start > 0.0);
 	CHECK(least < Space::CruiseSeconds(drive, metres));
 	CHECK(seconds >= least);
@@ -509,7 +510,7 @@ TEST_CASE("On the Manifest mode's manned profile, Ore to Brine is days, at 2 g a
 
 	// Its first ten seconds out at 2 g, the star it is carried by still, moving off as it set out.
 	const auto place = [&] { return registry.get<Jettison::Sim::Transform>(hosted.Ship()).position; };
-	REQUIRE(cruising.carrier == "StarAnvil");
+	REQUIRE(cruising.carrier == "StarAlba");
 	for (int step = 0; step < 600; ++step)
 		hosted.Step();
 	const glm::dvec3 before = place();
@@ -546,7 +547,7 @@ TEST_CASE("On the Manifest mode's manned profile, Ore to Brine is days, at 2 g a
 TEST_CASE("A world saved mid-cruise on the manned profile flies on as the one saved does")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	while (hosted.Journey().leg != Leg::Cruising)
 		hosted.Step();
 	for (int step = 0; step < 600; ++step)
@@ -587,7 +588,7 @@ TEST_CASE("A burn is its mode's profile at the most it sustains, and that accele
 }
 
 
-TEST_CASE("A burn's fuel is the plan's: the starter to Brine at 1 g, all its rates rising above it")
+TEST_CASE("A burn's fuel is the plan's: the starter to Briseis at 1 g, all its rates rising above it")
 {
 	const Manifest::Content::DriveDefinition tuning{
 	    "DriveTorch", 29979.0, "ItemFusionPellets", 16.5, 2, 2000.0, {}, {}, {}};
@@ -652,14 +653,14 @@ TEST_CASE("A journey flies the burn chosen and takes its leg's fuel from the tan
 	const World::Fuel burned = Travel::Burned(
 	    *Manifest::Content::DriveOf(content, "HullLoneTraderStarter"), flown,
 	    Travel::TonnesAboard(registry, hosted.services.identities, content, hosted.Ship()),
-	    hosted.Metres(kBrine));
+	    hosted.Metres(kBriseis));
 	MESSAGE(
-	    "Ore to Brine at 50%, 1 g: " << burned.reactionMass << " kg and " << burned.pellets
-	                                 << " kg of pellets");
+	    "Phestos to Briseis at 50%, 1 g: " << burned.reactionMass << " kg and " << burned.pellets
+	                                       << " kg of pellets");
 	CHECK(burned.reactionMass > 1000.0);
 	CHECK(burned.pellets > 0.5);
 
-	REQUIRE(hosted.Burn(kBrine, 5000, 1000) == Result::Succeeded);
+	REQUIRE(hosted.Burn(kBriseis, 5000, 1000) == Result::Succeeded);
 	CHECK(registry.get<Space::CruiseDrive>(hosted.Ship()).profile == flown);
 	CHECK(hosted.Fuel().reactionMass == before.reactionMass - burned.reactionMass);
 	CHECK(hosted.Fuel().pellets == before.pellets - burned.pellets);
@@ -677,20 +678,20 @@ TEST_CASE("Travel is refused, writing nothing, for a burn out of bounds or a leg
 	{
 		CAPTURE(thrustBps);
 		CAPTURE(milliG);
-		CHECK(hosted.Burn(kBrine, thrustBps, milliG) == Result::InvalidQuantity);
+		CHECK(hosted.Burn(kBriseis, thrustBps, milliG) == Result::InvalidQuantity);
 	}
 	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
 	hosted.Fuel().reactionMass = 100.0;
-	CHECK(hosted.Burn(kBrine, 10000, 1000) == Result::InsufficientFuel);
+	CHECK(hosted.Burn(kBriseis, 10000, 1000) == Result::InsufficientFuel);
 	hosted.Fuel() = {4000.0, 0.1};
-	CHECK(hosted.Burn(kBrine, 10000, 1000) == Result::InsufficientFuel);
+	CHECK(hosted.Burn(kBriseis, 10000, 1000) == Result::InsufficientFuel);
 	CHECK(hosted.Fuel() == World::Fuel{4000.0, 0.1});
 	CHECK_FALSE(hosted.world.Registry().all_of<World::Journey>(hosted.Ship()));
-	CHECK(hosted.Record().dockedAt == kOre);
+	CHECK(hosted.Record().dockedAt == kPhestos);
 
 	// A slow enough burn flies on what is left.
 	hosted.Fuel() = {100.0, 0.1};
-	CHECK(hosted.Burn(kBrine, 100, 100) == Result::Succeeded);
+	CHECK(hosted.Burn(kBriseis, 100, 100) == Result::Succeeded);
 }
 
 
@@ -716,17 +717,17 @@ TEST_CASE(
 	const World::Fuel burned = Travel::Burned(
 	    *Manifest::Content::DriveOf(content, "HullLoneTraderStarter"), flown,
 	    Travel::TonnesAboard(registry, hosted.services.identities, content, hosted.Ship()),
-	    hosted.Metres(kBrine));
+	    hosted.Metres(kBriseis));
 	start();
 	const std::int64_t before = hosted.Balance();
 
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	CHECK(hosted.Fuel().reactionMass == doctest::Approx(1000.0 + (26 * 112.5) - burned.reactionMass));
 	CHECK(hosted.Fuel().pellets == doctest::Approx(12.5 - burned.pellets));
 	CHECK(cargo == World::Cargo{{}, {{"ItemFusionPellets", 5.0}}});
 
 	// Paid for, past the docking fee; nothing of it left in the warehouse.
-	CHECK(before - hosted.Balance() > hosted.DockingFee(kBrine));
+	CHECK(before - hosted.Balance() > hosted.DockingFee(kBriseis));
 	CHECK(
 	    std::ranges::none_of(
 	        hosted.Stock().holdings,
@@ -743,17 +744,17 @@ TEST_CASE("Refuelling buys a tote of pellets for a hold with none, where the ven
 	        kHost, Company::kProvision, Company::kVersion,
 	        Company::Provision{"Bea", "Bea", "Bea Co", "Kestrel"}) == Result::Succeeded);
 	registry.get<World::Stock>(hosted.services.identities.Find(Kind::Company, "Company2")).holdings = {
-	    {std::string{kOre}, "ItemFusionPellets", 1, 0}};
+	    {std::string{kPhestos}, "ItemFusionPellets", 1, 0}};
 	constexpr std::int64_t kPelletPrice = 1200'000'000;
 	REQUIRE(
 	    hosted.Run(
 	        kBea, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
 	        Manifest::Trade::Place{
-	            std::string{kOre}, "ItemFusionPellets", World::Side::Sell, 1, kPelletPrice}) ==
+	            std::string{kPhestos}, "ItemFusionPellets", World::Side::Sell, 1, kPelletPrice}) ==
 	    Result::Succeeded);
 	hosted.Fuel().pellets = 2.5;
 
-	REQUIRE(hosted.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 
 	// The tote bought, loaded and opened for the 10 kg the magazine had room for.
 	CHECK(registry.get<World::Cargo>(hosted.Ship()) == World::Cargo{{}, {{"ItemFusionPellets", 2.5}}});
@@ -768,15 +769,15 @@ TEST_CASE("A ship's owner turns refuelling off, and an account short buys only w
 	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
 	CHECK(hosted.world.Registry().get<World::Refuel>(hosted.Ship()) == World::Refuel{false});
 	hosted.Fuel().reactionMass = 100.0;
-	CHECK(hosted.Burn(kBrine, 10000, 1000) == Result::InsufficientFuel);
+	CHECK(hosted.Burn(kBriseis, 10000, 1000) == Result::InsufficientFuel);
 	CHECK(hosted.Fuel().reactionMass == 100.0);
 
 	// Back on, with a few totes' credits past the docking fee: it buys them, and the leg is still
 	// refused, the credits the journey pays kept back.
 	REQUIRE(hosted.Refuel(true) == Result::Succeeded);
-	const std::int64_t fee = hosted.DockingFee(kBrine);
+	const std::int64_t fee = hosted.DockingFee(kBriseis);
 	hosted.SetBalance(fee + 10);
-	CHECK(hosted.Burn(kBrine, 10000, 1000) == Result::InsufficientFuel);
+	CHECK(hosted.Burn(kBriseis, 10000, 1000) == Result::InsufficientFuel);
 	CHECK(hosted.Fuel().reactionMass > 100.0);
 	CHECK(hosted.Fuel().reactionMass < 1000.0);
 	CHECK(hosted.Balance() >= fee);
@@ -787,7 +788,7 @@ TEST_CASE("A ship on the power law burns nothing")
 {
 	Hosted hosted;
 	const World::Fuel full = hosted.Fuel();
-	REQUIRE(hosted.Burn(kBrine, 2500, 500) == Result::Succeeded);
+	REQUIRE(hosted.Burn(kBriseis, 2500, 500) == Result::Succeeded);
 	CHECK(hosted.Fuel() == full);
 	CHECK_FALSE(hosted.world.Registry().get<Space::CruiseDrive>(hosted.Ship()).profile);
 }
@@ -797,13 +798,13 @@ TEST_CASE("The compact single-seat takes a skiff pad too")
 {
 	Hosted hosted;
 	const entt::registry &registry = hosted.world.Registry();
-	const entt::entity pad = hosted.fleet->FreePad(registry, kOre, "HullCompactSingle");
+	const entt::entity pad = hosted.fleet->FreePad(registry, kPhestos, "HullCompactSingle");
 	REQUIRE(pad != entt::null);
 	CHECK(registry.get<Dock::Berth>(pad).berthClass == "skiff");
 
 	// The long-haul trader, a frigate, only a destroyer pad.
 	CHECK(
-	    registry.get<Dock::Berth>(hosted.fleet->FreePad(registry, kOre, "HullTraderLongHaul"))
+	    registry.get<Dock::Berth>(hosted.fleet->FreePad(registry, kPhestos, "HullTraderLongHaul"))
 	        .berthClass == "destroyer");
 }
 
@@ -813,8 +814,8 @@ TEST_CASE("A journey from the pack is the one from the directory, step for step"
 	Hosted directory;
 	Hosted pack{MANIFEST_MOD_PACK};
 	REQUIRE(directory.world.StateHash() == pack.world.StateHash());
-	REQUIRE(directory.Go(kAda, kBrine) == Result::Succeeded);
-	REQUIRE(pack.Go(kAda, kBrine) == Result::Succeeded);
+	REQUIRE(directory.Go(kAda, kBriseis) == Result::Succeeded);
+	REQUIRE(pack.Go(kAda, kBriseis) == Result::Succeeded);
 	directory.RunJourney();
 	pack.RunJourney();
 	CHECK(pack.world.Clock().Step() == directory.world.Clock().Step());
@@ -825,7 +826,7 @@ TEST_CASE("A journey from the pack is the one from the directory, step for step"
 namespace
 {
 // Ada's starter on the pulse drive, on the Manifest mode's profile: its burn a tenth of the cruise at
-// 0.5 g, Ore to Brine.
+// 0.5 g, Phestos to Briseis.
 struct Pulse : Hosted
 {
 	Pulse() : Hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {MANIFEST_PULSE_OVERLAY}}
@@ -835,7 +836,7 @@ struct Pulse : Hosted
 
 	Result Send()
 	{
-		return Burn(kBrine, 1000, 500);
+		return Burn(kBriseis, 1000, 500);
 	}
 
 
@@ -868,13 +869,13 @@ TEST_CASE(
 	const World::Fuel full = hosted.Fuel();
 	REQUIRE(hosted.Send() == Result::Succeeded);
 
-	// Each end's ball, Ore's and Brine's, 180,000 km, its yards' orbit and 100,000 km, and the
+	// Each end's ball, Phestos's and Briseis's, 180,000 km, its yards' orbit and 100,000 km, and the
 	// highport's 42,000 km out to it; a sphere above each planet and about each of its six stations.
 	const Space::CruiseDrive &drive = registry.get<Space::CruiseDrive>(hosted.Ship());
 	CHECK(drive.departureClearance == 2.22e8);
 	CHECK(drive.arrivalClearance == 2.22e8);
 	CHECK(drive.keepouts.size() == 14);
-	CHECK(drive.keepouts.front() == Space::Keepout{"PlanetOre", 6.371e6 + 1.0e8});
+	CHECK(drive.keepouts.front() == Space::Keepout{"PlanetPhestos", 6.371e6 + 1.0e8});
 
 	// Admission paid whole units of 100 kg, and no reaction mass.
 	const World::Fuel admitted = hosted.Journey().paid;
@@ -907,7 +908,7 @@ TEST_CASE(
 	    length - cruising.departureClearance - cruising.arrivalClearance, 100.0);
 	CHECK(paid == expected);
 	MESSAGE(
-	    "Ore to Brine on the pulse drive at a tenth: "
+	    "Phestos to Briseis on the pulse drive at a tenth: "
 	    << static_cast<double>(cruising.arrivalStep - cruising.departureStep) * kStep / kDay
 	    << " days, " << length / 1.0e9 << " million km, " << paid.pellets / 100.0 << " units");
 }

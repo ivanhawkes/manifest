@@ -43,8 +43,8 @@ in [Jettison's physics](../../jettison/docs/physics.md#frame-models-rails-and-gr
 
 ### Why a ship leaves physics to travel
 
-A star system is too big to fly across under physics. In the trading scenario's system, Anvil
-(`data/systems/system-anvil.yaml`), each station is 42,000 km from its planet, and the two planets
+A star system is too big to fly across under physics. In the trading scenario's system, Alba
+(`data/systems/system-alba.yaml`), each station is 42,000 km from its planet, and the two planets
 are tens to hundreds of millions of kilometres apart. Physics would take days of steps to fly that,
 and its single-precision bodies are kilometres apart that far from a frame's origin. So a cruise
 and a jump take the ship out of physics, place it on a course the simulation solves, and give
@@ -323,7 +323,7 @@ The [hosted world](glossary.md#hosted-world) uses only part of the module. `Trav
 (`source/game/travel/src/Travel.cpp`) attaches lane travel and cruising, and defines each of the
 scenario's systems in physics, the lanes and the cruises. A journey crosses one system by cruising.
 It gives the lanes no galaxy, so every `EnterLane` is refused, and it does not attach the gates.
-The scenario systems (`SystemAnvil`, `SystemCrucible`) have no jump points.
+The scenario systems (`SystemAlba`, `SystemCales`) have no jump points.
 
 Lanes, gates and routes are built and tested in the `space` suite, on the fixture galaxy of
 Halcyon, Vesper and Marrow (`source/game/space/tests/fixtures/systems/`). Bringing them into the
@@ -339,32 +339,32 @@ list is not the galaxy: it decides a new player's starting market reports
 
 A system is authored under `data/systems/`, one file a system, named by its scenario ID;
 `data/build.sh` writes it as a `Space.StarSystem` record to `definitions/systems/`. Its stations
-are named by their venue IDs ([content](content.md)). From `data/systems/system-anvil.yaml`:
+are named by their venue IDs ([content](content.md)). From `data/systems/system-alba.yaml`:
 
 ```yaml
 version: 1
-name: SystemAnvil
+name: SystemAlba
 bodies:
-  - name: StarAnvil
+  - name: StarAlba
     kind: Star
     radius: 6.957e8
     gravitationalParameter: 1.32712440018e20
-  - name: PlanetOre
+  - name: PlanetPhestos
     kind: Planet
-    parent: StarAnvil
+    parent: StarAlba
     radius: 6.371e6
     gravitationalParameter: 3.986004418e14
     orbit: {semiMajorAxis: 1.496e11, eccentricity: 0.0167}
     rotation: {period: 86164.0905, axialTilt: 0.4091}
-  - name: VenueOreHighport
+  - name: VenueKaupangr
     kind: Station
-    parent: PlanetOre
+    parent: PlanetPhestos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7}
 ```
 
 Units are metres, seconds and radians. The station's period is left out, so it is derived from
-`PlanetOre`'s GM. A jump point is a body of `kind: JumpPoint` whose radius is the ring's, as
+`PlanetPhestos`'s GM. A jump point is a body of `kind: JumpPoint` whose radius is the ring's, as
 `Halcyon Gate` in `source/game/space/tests/fixtures/systems/halcyon.yaml`.
 
 ### A galaxy file

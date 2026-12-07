@@ -1,6 +1,6 @@
 // The trading fixture's whole loop through the public command and query boundary (W09,
-// docs/history/stage-4-trading-plan.md, "Acceptance scenario and delivery"): bought at Ore, loaded,
-// flown to Brine through the engine's departure, cruise and docking, resupplied from the hold,
+// docs/history/stage-4-trading-plan.md, "Acceptance scenario and delivery"): bought at Phestos, loaded,
+// flown to Briseis through the engine's departure, cruise and docking, resupplied from the hold,
 // unloaded, sold and the ship upgraded, with the economy, life support and observations running
 // throughout. Nothing after the bootstrap writes the world but a command.
 
@@ -64,10 +64,10 @@ namespace
 {
 const Actor kHost{ActorKind::Administrator, "Host"};
 const Actor kAda{ActorKind::Principal, "Ada"};
-constexpr std::string_view kOre = "VenueOreHighport";
-constexpr std::string_view kBrine = "VenueBrineHighport";
+constexpr std::string_view kPhestos = "VenueKaupangr";
+constexpr std::string_view kBriseis = "VenueBreidablik";
 
-// The loop's good, made at Ore and wanted at Brine, its best run for a starter (W19's balance).
+// The loop's good, made at Phestos and wanted at Briseis, its best run for a starter (W19's balance).
 constexpr std::string_view kGood = "ItemCopper";
 constexpr std::string_view kOxygen = "ItemOxygen";
 constexpr std::string_view kCartridges = "ItemCarbonScrubberCartridge";
@@ -75,7 +75,7 @@ constexpr std::string_view kCartridges = "ItemCarbonScrubberCartridge";
 // OfferCargoHolds' tier 1 (D-096), the one credit sink of the loop.
 constexpr std::int64_t kHoldsCost = 27000;
 
-// A journey from Ore to Brine on the power law is minutes, so this bounds one with room to spare.
+// A journey from Phestos to Briseis on the power law is minutes, so this bounds one with room to spare.
 constexpr std::uint64_t kJourneySteps = std::uint64_t{60} * 60 * 12;
 
 // What a command of the stream did: the step it ran in, its result and the world's hash after it.
@@ -188,9 +188,9 @@ struct Hosted
 	}
 
 
-	// The fixture's bootstrap: Ada provisioned at Ore by the host, and her ship's cruise the drive's
-	// power law Astralis keeps (D-088), so that Ore to Brine is minutes rather than the Manifest
-	// mode's days (D-090).
+	// The fixture's bootstrap: Ada provisioned at Phestos by the host, and her ship's cruise the
+	// drive's power law Astralis keeps (D-088), so that Phestos to Briseis is minutes rather than the
+	// Manifest mode's days (D-090).
 	void Bootstrap()
 	{
 		REQUIRE(
@@ -399,46 +399,48 @@ struct Business
 };
 
 
-// At Ore: bought at the asks of Ada's live report, loaded, a bid left resting at Brine, and the ship
-// sent off, run until its cruise begins.
+// At Phestos: bought at the asks of Ada's live report, loaded, a bid left resting at Briseis, and the
+// ship sent off, run until its cruise begins.
 void ToCruise(Hosted &hosted)
 {
-	// At the start Ore is live, where the ship is docked, and Brine her starting report.
-	CHECK(hosted.Market(kOre).live);
-	CHECK(hosted.Market(kBrine).report.source == World::Source::Starting);
-	CHECK_FALSE(hosted.Market(kBrine).live);
+	// At the start Phestos is live, where the ship is docked, and Briseis her starting report.
+	CHECK(hosted.Market(kPhestos).live);
+	CHECK(hosted.Market(kBriseis).report.source == World::Source::Starting);
+	CHECK_FALSE(hosted.Market(kBriseis).live);
 
-	// Bought: the goods are the company's at Ore, and the hold is as it was.
+	// Bought: the goods are the company's at Phestos, and the hold is as it was.
 	const CompanyView start = hosted.Seen();
 	CHECK(start.credits == 25000);
 	REQUIRE(
-	    hosted.Place(kOre, kGood, Side::Buy, 2, hosted.Quote(kOre, kGood).Ask()) == Result::Succeeded);
+	    hosted.Place(kPhestos, kGood, Side::Buy, 2, hosted.Quote(kPhestos, kGood).Ask()) ==
+	    Result::Succeeded);
 	CHECK(hosted.Seen().credits == 7833);
 	REQUIRE(
-	    hosted.Place(kOre, kOxygen, Side::Buy, 1, hosted.Quote(kOre, kOxygen).Ask()) ==
+	    hosted.Place(kPhestos, kOxygen, Side::Buy, 1, hosted.Quote(kPhestos, kOxygen).Ask()) ==
 	    Result::Succeeded);
 	REQUIRE(
-	    hosted.Place(kOre, kCartridges, Side::Buy, 1, hosted.Quote(kOre, kCartridges).Ask()) ==
+	    hosted.Place(kPhestos, kCartridges, Side::Buy, 1, hosted.Quote(kPhestos, kCartridges).Ask()) ==
 	    Result::Succeeded);
 	const CompanyView bought = hosted.Seen();
-	CHECK(Held(bought, kOre, kGood).available == 2);
-	CHECK(Held(bought, kOre, kOxygen).available == 1);
-	CHECK(Held(bought, kOre, kCartridges).available == 1);
+	CHECK(Held(bought, kPhestos, kGood).available == 2);
+	CHECK(Held(bought, kPhestos, kOxygen).available == 1);
+	CHECK(Held(bought, kPhestos, kCartridges).available == 1);
 	CHECK(bought.ships[0].cargo.empty());
 	CHECK(bought.orders.empty());
 
 	// Loaded, within the hold, from what the company has there.
-	CHECK(hosted.Move(Company::kLoad, kOre, kGood, 3) == Result::InsufficientStock);
+	CHECK(hosted.Move(Company::kLoad, kPhestos, kGood, 3) == Result::InsufficientStock);
 	for (const std::string_view item : {kGood, kOxygen, kCartridges})
-		REQUIRE(hosted.Move(Company::kLoad, kOre, item, item == kGood ? 2 : 1) == Result::Succeeded);
+		REQUIRE(
+		    hosted.Move(Company::kLoad, kPhestos, item, item == kGood ? 2 : 1) == Result::Succeeded);
 	const CompanyView loaded = hosted.Seen();
 	CHECK(loaded.holdings.empty());
 	CHECK(Aboard(loaded.ships[0], kGood) == 2);
 	CHECK(Aboard(loaded.ships[0], kOxygen) == 1);
 	CHECK(Aboard(loaded.ships[0], kCartridges) == 1);
 
-	// A bid under Brine's market rests, its escrow held, over the journey and the save.
-	REQUIRE(hosted.Place(kBrine, kGood, Side::Buy, 1, 1'000'000) == Result::Succeeded);
+	// A bid under Briseis's market rests, its escrow held, over the journey and the save.
+	REQUIRE(hosted.Place(kBriseis, kGood, Side::Buy, 1, 1'000'000) == Result::Succeeded);
 	const CompanyView resting = hosted.Seen();
 	REQUIRE(resting.orders.size() == 1);
 	CHECK(resting.orders[0].order.escrow > 0);
@@ -446,7 +448,7 @@ void ToCruise(Hosted &hosted)
 
 	REQUIRE(
 	    hosted.Run(
-	        kAda, Travel::kTravel, Travel::kVersion, Travel::Travel{"Ship1", std::string{kBrine}}) ==
+	        kAda, Travel::kTravel, Travel::kVersion, Travel::Travel{"Ship1", std::string{kBriseis}}) ==
 	    Result::Succeeded);
 	CHECK(hosted.Ship1().journey->leg == Leg::Departing);
 	CHECK(hosted.Ship1().dockedAt.empty());
@@ -454,17 +456,17 @@ void ToCruise(Hosted &hosted)
 
 	// Refused in transit, each leaving the business as it was.
 	const Business before{hosted.Seen()};
-	CHECK(hosted.Move(Company::kLoad, kOre, kGood, 1) == Result::NotDocked);
-	CHECK(hosted.Move(Company::kUnload, kBrine, kGood, 1) == Result::NotDocked);
+	CHECK(hosted.Move(Company::kLoad, kPhestos, kGood, 1) == Result::NotDocked);
+	CHECK(hosted.Move(Company::kUnload, kBriseis, kGood, 1) == Result::NotDocked);
 	CHECK(
 	    hosted.Run(
 	        kAda, Company::kUpgrade, Company::kVersion,
 	        Company::Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::NotDocked);
 	CHECK(Business{hosted.Seen()} == before);
 
-	// Ore's report froze at the step before the ship left its pad.
-	CHECK_FALSE(hosted.Market(kOre).live);
-	CHECK(hosted.Market(kOre).report.observed == left - 1);
+	// Phestos's report froze at the step before the ship left its pad.
+	CHECK_FALSE(hosted.Market(kPhestos).live);
+	CHECK(hosted.Market(kPhestos).report.observed == left - 1);
 
 	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Ship1().journey->leg != Leg::Cruising;
 	     ++step)
@@ -473,7 +475,7 @@ void ToCruise(Hosted &hosted)
 }
 
 
-// Cruising: the tanks refilled from the hold in flight, then docked at Brine, the cartridge replaced,
+// Cruising: the tanks refilled from the hold in flight, then docked at Briseis, the cartridge replaced,
 // the copper unloaded and sold, the resting bid cancelled and the holds bought.
 void FromCruise(Hosted &hosted)
 {
@@ -496,20 +498,20 @@ void FromCruise(Hosted &hosted)
 	hosted.RunJourney();
 	const ShipView arrived = hosted.Ship1();
 	CHECK(arrived.journey->leg == Leg::Arrived);
-	CHECK(arrived.dockedAt == kBrine);
-	CHECK(arrived.lifeSupport.connectedTo == kBrine);
+	CHECK(arrived.dockedAt == kBriseis);
+	CHECK(arrived.lifeSupport.connectedTo == kBriseis);
 
 	// The cargo stayed with the ship.
 	CHECK(Aboard(arrived, kGood) == 2);
 	CHECK(Aboard(arrived, kCartridges) == 1);
 
-	// Brine is live now, and Ore as it froze.
-	CHECK(hosted.Market(kBrine).live);
-	CHECK(hosted.Market(kBrine).report.source == World::Source::Docked);
-	CHECK_FALSE(hosted.Market(kOre).live);
+	// Briseis is live now, and Phestos as it froze.
+	CHECK(hosted.Market(kBriseis).live);
+	CHECK(hosted.Market(kBriseis).report.source == World::Source::Docked);
+	CHECK_FALSE(hosted.Market(kPhestos).live);
 
 	const Business before{hosted.Seen()};
-	CHECK(hosted.Move(Company::kUnload, kOre, kGood, 2) == Result::WrongVenue);
+	CHECK(hosted.Move(Company::kUnload, kPhestos, kGood, 2) == Result::WrongVenue);
 	CHECK(Business{hosted.Seen()} == before);
 
 	// A fresh cartridge from the hold's tote, the other kept opened in it.
@@ -520,22 +522,23 @@ void FromCruise(Hosted &hosted)
 
 	// Unloaded and sold down the bids of the live report to the level its second tote takes: the
 	// proceeds are the company's, the copper the broker's, and no sell rests.
-	REQUIRE(hosted.Move(Company::kUnload, kBrine, kGood, 2) == Result::Succeeded);
-	CHECK(Held(hosted.Seen(), kBrine, kGood).available == 2);
+	REQUIRE(hosted.Move(Company::kUnload, kBriseis, kGood, 2) == Result::Succeeded);
+	CHECK(Held(hosted.Seen(), kBriseis, kGood).available == 2);
 	const std::int64_t unloaded = hosted.Seen().credits;
 	std::uint64_t reach = 0;
 	std::int64_t limit = 0;
-	for (const World::Level &level : hosted.Quote(kBrine, kGood).bids)
+	for (const World::Level &level : hosted.Quote(kBriseis, kGood).bids)
 		if (reach < 2)
 		{
 			reach += level.totes;
 			limit = level.price;
 		}
 	REQUIRE(reach >= 2);
-	REQUIRE(hosted.Place(kBrine, kGood, Side::Sell, 2, limit) == Result::Succeeded);
+	REQUIRE(hosted.Place(kBriseis, kGood, Side::Sell, 2, limit) == Result::Succeeded);
 	const CompanyView sold = hosted.Seen();
 	CHECK(sold.credits > unloaded);
-	CHECK(Held(sold, kBrine, kGood) == World::Holding{std::string{kBrine}, std::string{kGood}, 0, 0});
+	CHECK(
+	    Held(sold, kBriseis, kGood) == World::Holding{std::string{kBriseis}, std::string{kGood}, 0, 0});
 	REQUIRE(sold.orders.size() == 1);
 	CHECK(sold.orders[0].order.side == Side::Buy);
 
@@ -657,7 +660,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x49cf5c0841e5da93ULL);
+	CHECK(hosted.world.StateHash() == 0x8542426deecb0f8dULL);
 }
 
 
@@ -710,7 +713,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x49cf5c0841e5da93ULL);
+	CHECK(restored.world.StateHash() == 0x8542426deecb0f8dULL);
 }
 
 
@@ -770,10 +773,10 @@ TEST_CASE("The trading fixture's cruise fast-forwarded is the one stepped, at ev
 		forward(end);
 	REQUIRE(forwarded.Ship1().journey->leg == Leg::Arrived);
 	const std::uint64_t steps = forwarded.world.Clock().Step() - (end - kJourneySteps);
-	MESSAGE(steps << " steps to Brine in " << calls << " calls");
+	MESSAGE(steps << " steps to Briseis in " << calls << " calls");
 	CHECK(calls * 4 < steps);
 
-	// An hour docked at Brine passed over too, its venue's report the one stepping leaves, observed
+	// An hour docked at Briseis passed over too, its venue's report the one stepping leaves, observed
 	// at the clock (L28).
 	REQUIRE_FALSE(forwarded.Ship1().dockedAt.empty());
 	calls = 0;
@@ -873,7 +876,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 
 	// The cruises passed over. A ship flown in a station's frame is steered every step, and here each
 	// docked wait has the other ship so flown: choosing per hour, both hop between the stations of
-	// Ore's one orbit (W21), so most of the run is flown so.
+	// Phestos's one orbit (W21), so most of the run is flown so.
 	CHECK(calls < steps);
 
 	// Loaded mid-job, it goes on to the same world.
@@ -902,7 +905,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x320e61f95ad4d1b7ULL);
+	CHECK(hosted.world.StateHash() == 0x9739937d1a4744e5ULL);
 }
 
 
@@ -931,9 +934,9 @@ double Metres(const Manifest::Space::Cruising &cruising)
 }
 
 
-// Ada provisioned at Ore on the manned drive, her reports Ore's Highport and Brine's alone, as
-// Trader's, so her lot is copper to Brine; the rest of her hold, for a heavy run, full of copper of
-// her own; her tanks 16 totes of reaction mass short, so she refuels as she leaves; and her ship's
+// Ada provisioned at Phestos on the manned drive, her reports Phestos's Highport and Briseis's alone,
+// as Trader's, so her lot is copper to Briseis; the rest of her hold, for a heavy run, full of copper
+// of her own; her tanks 16 totes of reaction mass short, so she refuels as she leaves; and her ship's
 // standing policy on. Its ledger of credits starts after provisioning, as the bootstrap's; a ship
 // refuelling turns totes into its tanks' kilograms, so the ledger of goods is not kept.
 void Manned(Hosted &hosted, bool fullHold)
@@ -948,7 +951,8 @@ void Manned(Hosted &hosted, bool fullHold)
 	const std::uint64_t ballast = fullHold ? hosted.Ship1().hold - 2 : 0;
 	std::erase_if(
 	    registry.get<World::Reports>(hosted.services.identities.Find(Kind::Principal, "Ada")).reports,
-	    [](const World::Report &report) { return report.venueId != kOre && report.venueId != kBrine; });
+	    [](const World::Report &report)
+	    { return report.venueId != kPhestos && report.venueId != kBriseis; });
 	if (ballast > 0)
 		registry.patch<World::Cargo>(
 		    hosted.Ship(),
@@ -988,8 +992,8 @@ Departed Depart(Hosted &hosted)
 	    registry.get<const Manifest::Space::Cruising>(hosted.Ship()), hosted.Ship1().fuel};
 	const World::Job &job = departed.job;
 	CHECK(job.itemId == kGood);
-	CHECK(job.sourceId == kOre);
-	CHECK(job.destinationId == kBrine);
+	CHECK(job.sourceId == kPhestos);
+	CHECK(job.destinationId == kBriseis);
 	CHECK(job.totes == 2);
 	const World::Fuel tanks = hosted.Ship1().fuelTanks;
 	CHECK(job.reactionMassKilograms > 0.0);
@@ -1027,7 +1031,7 @@ void Across(Hosted &forwarded, std::uint64_t step)
 }
 
 
-// Fast-forwarded until the ship's journey has docked at Brine.
+// Fast-forwarded until the ship's journey has docked at Briseis.
 void Arrive(Hosted &hosted, const Departed &departed)
 {
 	const std::uint64_t end = departed.cruising.arrivalStep + kJourneySteps;
@@ -1037,12 +1041,12 @@ void Arrive(Hosted &hosted, const Departed &departed)
 		(void)hosted.world.Events().Take();
 	}
 	REQUIRE(hosted.Ship1().journey->leg == Leg::Arrived);
-	CHECK(hosted.Ship1().dockedAt == kBrine);
+	CHECK(hosted.Ship1().dockedAt == kBriseis);
 }
 
 
 // The burn a hard run is a decision of (W21, D-107, D-108), on the manned drive rather than the
-// fixture's power law: Ada's policy carries two totes of copper from Ore to Brine, once with her
+// fixture's power law: Ada's policy carries two totes of copper from Phestos to Briseis, once with her
 // hold otherwise empty and once with it full, and, choosing the most an hour, flies the light lot
 // at full thrust and the heavy one at the little its tanks reach, each refuelled as it leaves, the
 // fuel it burns kept for the lot's charge and its time as long as its thrust makes it. Days of cruise
@@ -1093,7 +1097,7 @@ TEST_CASE(
 	               static_cast<std::uint64_t>(std::llround(
 	                   (slowThrust.boost + slowThrust.sustained) / heavy.world.FixedStep())));
 
-	// Its policy off, so that it leaves Brine on its owner's command alone.
+	// Its policy off, so that it leaves Briseis on its owner's command alone.
 	REQUIRE(
 	    heavy.Run(
 	        kAda, Manifest::Policy::kSet, Manifest::Policy::kVersion,
@@ -1113,7 +1117,7 @@ TEST_CASE(
 	REQUIRE(
 	    heavy.Run(kAda, Company::kSetRefuel, Company::kVersion, Company::SetRefuel{"Ship1", false}) ==
 	    Result::Succeeded);
-	const Travel::Travel back{"Ship1", std::string{kOre}, 100};
+	const Travel::Travel back{"Ship1", std::string{kPhestos}, 100};
 	const World::Fuel dry = heavy.Ship1().fuel;
 	CHECK(heavy.Run(kAda, Travel::kTravel, Travel::kVersion, back) == Result::InsufficientFuel);
 	CHECK(heavy.Ship1().fuel == dry);
@@ -1147,8 +1151,8 @@ TEST_CASE(
 	registry.patch<World::Fuel>(ship, [](World::Fuel &fuel) { fuel.pellets = 4.0; });
 	const World::Fuel before = hosted.Ship1().fuel;
 
-	// To Vale, a station of Ore's, at the hauler's sustained 0.3 g.
-	constexpr std::string_view kVale = "VenueOreValeStation";
+	// To Vale, a station of Phestos's, at the hauler's sustained 0.3 g.
+	constexpr std::string_view kVale = "VenueThingvellir";
 	const double metres = glm::distance(
 	    registry.get<const Jettison::Sim::Transform>(ship).position,
 	    registry
@@ -1185,7 +1189,7 @@ TEST_CASE(
 	CHECK(cruising.departureClearance >= 998'000.0);
 	CHECK(cruising.arrivalClearance >= 998'000.0);
 
-	// Leaving and arriving with the two stations' orbital velocities about Ore (L37).
+	// Leaving and arriving with the two stations' orbital velocities about Phestos (L37).
 	CHECK(glm::length(cruising.departureVelocity) == doctest::Approx(3080.7).epsilon(0.02));
 	CHECK(glm::length(cruising.arrivalVelocity) == doctest::Approx(3080.7).epsilon(0.02));
 
@@ -1211,10 +1215,10 @@ TEST_CASE(
 	const double crossing = 2.0 * std::sqrt(998'000.0 / 15.0);
 	CHECK(seconds > 2.0 * crossing);
 	MESSAGE(
-	    "Ore Highport to Vale by hauler: " << metres / 1000.0 << " km, cruising " << seconds / 3600.0
-	                                       << " h, two crossings of " << crossing << " s each, "
-	                                       << burned.reactionMass << " kg of reaction mass and "
-	                                       << burned.pellets << " kg of deuterium");
+	    "Kaupangr to Vale by hauler: " << metres / 1000.0 << " km, cruising " << seconds / 3600.0
+	                                   << " h, two crossings of " << crossing << " s each, "
+	                                   << burned.reactionMass << " kg of reaction mass and "
+	                                   << burned.pellets << " kg of deuterium");
 
 	ForwardTo(hosted, cruising.arrivalStep - 1);
 	hosted.RunJourney();
@@ -1298,9 +1302,10 @@ std::uint64_t BrokerTotes(const Hosted &hosted, std::string_view venueId, std::s
 }
 
 
-// Ada provisioned at Ore, her starting reports the markets as they stand, Ore's Highport and Brine's
-// alone, so her trades are between the planets rather than hops round Ore's orbit, which make more an
-// hour (W21), and her ship's standing policy on: the ship's ID, its cruise the drive's power law.
+// Ada provisioned at Phestos, her starting reports the markets as they stand, Phestos's Highport and
+// Briseis's alone, so her trades are between the planets rather than hops round Phestos's orbit, which
+// make more an hour (W21), and her ship's standing policy on: the ship's ID, its cruise the drive's
+// power law.
 std::string Trader(Hosted &hosted)
 {
 	REQUIRE(
@@ -1322,7 +1327,8 @@ std::string Trader(Hosted &hosted)
 	REQUIRE_FALSE(shipId.empty());
 	std::erase_if(
 	    registry.get<World::Reports>(hosted.services.identities.Find(Kind::Principal, "Ada")).reports,
-	    [](const World::Report &report) { return report.venueId != kOre && report.venueId != kBrine; });
+	    [](const World::Report &report)
+	    { return report.venueId != kPhestos && report.venueId != kBriseis; });
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Manifest::Policy::kSet, Manifest::Policy::kVersion,
@@ -1332,7 +1338,7 @@ std::string Trader(Hosted &hosted)
 
 
 // Prices moved by stock (W19, D-102), as a trader's standing policy meets them in the trading fixture:
-// unshocked, Ada's first job carries copper from Ore to Brine.
+// unshocked, Ada's first job carries copper from Phestos to Briseis.
 TEST_CASE(
     "A shortage pulls a cargo in and a glut sends one away, fast-forwarded to the bytes stepping "
     "leaves")
@@ -1351,8 +1357,8 @@ TEST_CASE(
 		unshocked.Step();
 	const World::Job &usual = job(unshocked, unshockedShip);
 	REQUIRE(usual.itemId == kGood);
-	REQUIRE(usual.sourceId == kOre);
-	REQUIRE(usual.destinationId == kBrine);
+	REQUIRE(usual.sourceId == kPhestos);
+	REQUIRE(usual.destinationId == kBriseis);
 
 	// Each shock made alike in a world fast-forwarded and one stepped; the first lot fast-forwarded
 	// until it sells, the stepped world stepped as far, and the two the same to the byte.
@@ -1389,26 +1395,30 @@ TEST_CASE(
 		return std::tuple{lot, before, BrokerTotes(forwarded, venueId, itemId)};
 	};
 
-	SUBCASE("Brine's furs bought out, Ada carries Ore's furs to Brine instead, for more than copper")
+	SUBCASE(
+	    "Briseis's furs bought out, Ada carries Phestos's furs to Briseis instead, for more than "
+	    "copper")
 	{
 		const auto [lot, before, after] = firstLot(
-		    [&](Hosted &hosted) { Hoard(hosted, content, kBrine, "ItemFurs"); }, kBrine, "ItemFurs");
+		    [&](Hosted &hosted) { Hoard(hosted, content, kBriseis, "ItemFurs"); }, kBriseis,
+		    "ItemFurs");
 		CHECK(before == 0);
 		CHECK(lot.itemId == "ItemFurs");
-		CHECK(lot.sourceId == kOre);
-		CHECK(lot.destinationId == kBrine);
+		CHECK(lot.sourceId == kPhestos);
+		CHECK(lot.destinationId == kBriseis);
 		CHECK(lot.estimate > usual.estimate);
 		CHECK(after == lot.totes);
 	}
-	SUBCASE("Brine's copper at five times its target, Ada buys it there and carries it away")
+	SUBCASE("Briseis's copper at five times its target, Ada buys it there and carries it away")
 	{
 		const std::uint64_t target = 13;
 		const auto [lot, before, after] = firstLot(
-		    [&](Hosted &hosted) { Glut(hosted, content, kBrine, kGood, 5 * target); }, kBrine, kGood);
+		    [&](Hosted &hosted) { Glut(hosted, content, kBriseis, kGood, 5 * target); }, kBriseis,
+		    kGood);
 		CHECK(before > 5 * target);
 		CHECK(lot.itemId == kGood);
-		CHECK(lot.sourceId == kBrine);
-		CHECK(lot.destinationId != kBrine);
+		CHECK(lot.sourceId == kBriseis);
+		CHECK(lot.destinationId != kBriseis);
 		CHECK(after == before - lot.totes);
 	}
 }
@@ -1475,10 +1485,10 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 	const Manifest::Content::ContentSet &content = hosted.services.fleet.Content();
 	const Actor bo{ActorKind::Principal, "Bo"};
 
-	// Fixture bootstrap: Bo, funded for it, bids at Brine's yards for a carrier's hold of rice, which
-	// Ore's yards have in store, and at Brine's highport for copper, glutted at Ore's highport, a far
-	// better trade for a hull that docks there; Ada, provisioned after, reports both, and is funded for
-	// a carrier's lot.
+	// Fixture bootstrap: Bo, funded for it, bids at Briseis's yards for a carrier's hold of rice, which
+	// Phestos's yards have in store, and at Briseis's highport for copper, glutted at Phestos's
+	// highport, a far better trade for a hull that docks there; Ada, provisioned after, reports both,
+	// and is funded for a carrier's lot.
 	REQUIRE(
 	    hosted.Run(
 	        kHost, Company::kProvision, Company::kVersion,
@@ -1490,16 +1500,17 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 		    [&](World::Account &account) { account.balance = credits; });
 	};
 	fund("Company1", 1'000'000'000);
-	Glut(hosted, content, kOre, kGood, 20'000);
+	Glut(hosted, content, kPhestos, kGood, 20'000);
 	REQUIRE(
 	    hosted.Run(
 	        bo, Trade::kPlace, Trade::kVersion,
-	        Trade::Place{"VenueBrineYards", "ItemRice", Side::Buy, 2'000, 3'000'000'000}) ==
+	        Trade::Place{"VenueHeidabaer", "ItemRice", Side::Buy, 2'000, 3'000'000'000}) ==
 	    Result::Succeeded);
 	REQUIRE(
 	    hosted.Run(
 	        bo, Trade::kPlace, Trade::kVersion,
-	        Trade::Place{std::string{kBrine}, std::string{kGood}, Side::Buy, 2'000, 50'000'000'000}) ==
+	        Trade::Place{
+	            std::string{kBriseis}, std::string{kGood}, Side::Buy, 2'000, 50'000'000'000}) ==
 	    Result::Succeeded);
 	// Bo's bids rest until filled, past the cruise a carrier takes to reach them.
 	for (const auto [entity, order] : registry.view<World::Order>().each())
@@ -1515,17 +1526,17 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 	const std::string shipId = ada.ships[0].shipId;
 	const entt::entity ship = hosted.services.identities.Find(Kind::Ship, shipId);
 	REQUIRE(registry.get<const World::Ship>(ship).hullId == "HullPulseCarrier");
-	CHECK(hosted.Ship1().dockedAt == "VenueOreYards");
+	CHECK(hosted.Ship1().dockedAt == "VenueVingolf");
 	CHECK(hosted.Ship1().fuel == World::Fuel{0.0, 2.5e6});
-	CHECK(hosted.Quote(kBrine, kGood).Bid() == 50'000'000'000);
+	CHECK(hosted.Quote(kBriseis, kGood).Bid() == 50'000'000'000);
 
 	// No pad of a highport takes it.
 	CHECK(
 	    hosted.Run(
 	        kAda, Travel::kTravel, Travel::kVersion,
-	        Travel::Travel{shipId, std::string{kOre}, 1000, 500}) == Result::NoPadFits);
+	        Travel::Travel{shipId, std::string{kPhestos}, 1000, 500}) == Result::NoPadFits);
 
-	// Its policy takes the rice to Brine's yards, at a thrust its magazine reaches.
+	// Its policy takes the rice to Briseis's yards, at a thrust its magazine reaches.
 	const double before = hosted.Ship1().fuel.pellets;
 	REQUIRE(
 	    hosted.Run(
@@ -1533,8 +1544,8 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 	        Manifest::Policy::Set{shipId, true, 0, 0}) == Result::Succeeded);
 	const World::Job &job = registry.get<const World::Job>(ship);
 	CHECK(job.itemId == "ItemRice");
-	CHECK(job.sourceId == "VenueOreYards");
-	CHECK(job.destinationId == "VenueBrineYards");
+	CHECK(job.sourceId == "VenueVingolf");
+	CHECK(job.destinationId == "VenueHeidabaer");
 	REQUIRE(job.phase == World::Phase::ToDestination);
 	REQUIRE(job.totes > 0);
 	const World::Job lot = job;
@@ -1548,19 +1559,19 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 		hosted.world.FastForward(end);
 		(void)hosted.world.Events().Take();
 	}
-	CHECK(hosted.Ship1().dockedAt == "VenueBrineYards");
+	CHECK(hosted.Ship1().dockedAt == "VenueHeidabaer");
 	CHECK(job.totes < lot.totes / 10);
 	const double days = static_cast<double>(hosted.world.Clock().Step() - departed) *
 	                    hosted.world.FixedStep() / 86'400.0;
 	MESSAGE(
-	    "The pulse carrier, Ore's yards to Brine's: "
+	    "The pulse carrier, Phestos's yards to Briseis's: "
 	    << lot.totes << " totes of rice at " << lot.thrustBps << " basis points, " << days << " days, "
 	    << burnt / 100.0 << " pulse units, estimated at " << lot.estimate);
 }
 
 
-// Ada provisioned in the pulse carrier at Ore's yards, her company funded for a licence and a lot, her
-// magazine spent: its ship's ID.
+// Ada provisioned in the pulse carrier at Phestos's yards, her company funded for a licence and a lot,
+// her magazine spent: its ship's ID.
 std::string Carrier(Hosted &hosted)
 {
 	REQUIRE(
@@ -1588,15 +1599,15 @@ TEST_CASE(
 	const Manifest::Content::ContentSet &content = hosted.services.fleet.Content();
 	const entt::entity ship = hosted.services.identities.Find(Kind::Ship, shipId);
 	const std::string companyId = hosted.Seen().companyId;
-	constexpr std::string_view kYards = "VenueOreYards";
+	constexpr std::string_view kYards = "VenueVingolf";
 	constexpr std::string_view kUnits = "ItemPulseUnits";
-	constexpr std::string_view kAuthority = "OrganisationAnvilPortAuthority";
+	constexpr std::string_view kAuthority = "OrganisationAlbaPortAuthority";
 	const std::int64_t ask = hosted.Quote(kYards, kUnits).Ask();
-	const Travel::Travel away{shipId, "VenueBrineYards", 20, 500};
+	const Travel::Travel away{shipId, "VenueHeidabaer", 20, 500};
 	const auto estimated = [&]
 	{
 		return Manifest::Policy::EstimateRoute(
-		           registry, hosted.services.identities, content, ship, {}, "VenueBrineYards", 20, 0.0)
+		           registry, hosted.services.identities, content, ship, {}, "VenueHeidabaer", 20, 0.0)
 		    .fuelled;
 	};
 
@@ -1672,10 +1683,10 @@ TEST_CASE("A player's polity grants a company its licence and revokes it, throug
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Company::kFound, Company::kVersion,
-	        Company::Found{"RegionOreHighlands", companyId, "Highlands"}) == Result::Succeeded);
+	        Company::Found{"RegionPhestosHighlands", companyId, "Highlands"}) == Result::Succeeded);
 	const std::string polity = registry
 	                               .get<const World::Region>(hosted.services.identities.Find(
-	                                   Kind::Region, "RegionOreHighlands"))
+	                                   Kind::Region, "RegionPhestosHighlands"))
 	                               .governorId;
 
 	// Its director grants it, free, and no one else may; an AI polity's licence is applied for.
@@ -1734,7 +1745,7 @@ TEST_CASE(
 		    [&](World::Account &account) { account.balance = credits; });
 	};
 
-	// Short of the price, refused; funded, claimed at Ore's highport, the price paid to no one.
+	// Short of the price, refused; funded, claimed at Phestos's highport, the price paid to no one.
 	CHECK(
 	    hosted.Run(kAda, Company::kClaim, Company::kVersion, Company::Claim{"GrantFreighterMedium"}) ==
 	    Result::InsufficientFunds);
@@ -1752,9 +1763,9 @@ TEST_CASE(
 	const ShipView &freighter = claimed.ships[1];
 	CHECK(freighter.hullId == "HullFreighterMedium");
 	CHECK(freighter.displayName == claimed.displayName + " 2");
-	CHECK(freighter.dockedAt == kOre);
+	CHECK(freighter.dockedAt == kPhestos);
 	CHECK(freighter.fuel == World::Fuel{400'000.0, 100.0});
-	CHECK(freighter.lifeSupport.connectedTo == kOre);
+	CHECK(freighter.lifeSupport.connectedTo == kPhestos);
 	CHECK(
 	    hosted.Run(kAda, Company::kClaim, Company::kVersion, Company::Claim{"GrantFreighterMedium"}) ==
 	    Result::AlreadyClaimed);
@@ -1768,13 +1779,13 @@ TEST_CASE(
 	    Result::AlreadyClaimed);
 
 	// Its magazine part spent, it flies to Vale at its 0.3 g, refuelled by the totes of deuterium the
-	// magazine needs, which Ore's highport sells.
+	// magazine needs, which Phestos's highport sells.
 	const entt::entity ship = loaded.services.identities.Find(Kind::Ship, freighter.shipId);
 	loaded.world.Registry().patch<World::Fuel>(ship, [](World::Fuel &fuel) { fuel.pellets = 4.0; });
 	REQUIRE(
 	    loaded.Run(
 	        kAda, Travel::kTravel, Travel::kVersion,
-	        Travel::Travel{freighter.shipId, "VenueOreValeStation", World::kFullThrustBps, 300}) ==
+	        Travel::Travel{freighter.shipId, "VenueThingvellir", World::kFullThrustBps, 300}) ==
 	    Result::Succeeded);
 	const ShipView flown = loaded.Seen().ships[1];
 	CHECK(flown.fuel.pellets > 90.0);
@@ -1793,7 +1804,8 @@ TEST_CASE(
 
 
 TEST_CASE(
-    "The carrier overrides from Ore's yards to Brine's, fined for each sphere, harming and revoked")
+    "The carrier overrides from Phestos's yards to Briseis's, fined for each sphere, harming and "
+    "revoked")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_FIXTURE_OVERLAY, MANIFEST_CARRIER_OVERLAY}};
 	const std::string shipId = Carrier(hosted);
@@ -1809,7 +1821,7 @@ TEST_CASE(
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Company::kApply, Company::kVersion,
-	        Company::Apply{"OrganisationAnvilPortAuthority"}) == Result::Succeeded);
+	        Company::Apply{"OrganisationAlbaPortAuthority"}) == Result::Succeeded);
 
 	// What every venue and region holds before, and how the regions stand.
 	const auto balance = [&](Kind kind, const std::string &id)
@@ -1830,7 +1842,7 @@ TEST_CASE(
 	    std::ceil(10.0 * Travel::TonnesAboard(registry, identities, content, ship)));
 	const std::int64_t docking =
 	    Manifest::World::Find(
-	        registry.get<const World::Fees>(identities.Find(Kind::Market, "VenueBrineYards")),
+	        registry.get<const World::Fees>(identities.Find(Kind::Market, "VenueHeidabaer")),
 	        Manifest::Content::FeeClass(content, "HullPulseCarrier"))
 	        ->docking;
 
@@ -1838,7 +1850,7 @@ TEST_CASE(
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Travel::kTravel, Travel::kVersion,
-	        Travel::Travel{shipId, "VenueBrineYards", 20, 500, true}) == Result::Succeeded);
+	        Travel::Travel{shipId, "VenueHeidabaer", 20, 500, true}) == Result::Succeeded);
 	const ShipView seen = hosted.Ship1();
 	REQUIRE(seen.journey);
 	CHECK(seen.journey->override);
@@ -1857,10 +1869,10 @@ TEST_CASE(
 	for (const auto &[venueId, was] : venues)
 	{
 		const std::int64_t gained =
-		    balance(Kind::VenueAccount, venueId) - was - (venueId == "VenueBrineYards" ? docking : 0);
+		    balance(Kind::VenueAccount, venueId) - was - (venueId == "VenueHeidabaer" ? docking : 0);
 		CAPTURE(venueId);
 		CHECK(gained % each == 0);
-		if (venueId == "VenueOreYards" || venueId == "VenueBrineYards")
+		if (venueId == "VenueVingolf" || venueId == "VenueHeidabaer")
 			CHECK(gained == each);
 		reached += gained;
 	}
@@ -1871,8 +1883,8 @@ TEST_CASE(
 		planets[regions[regionId].planetId] += gained;
 		reached += gained;
 	}
-	CHECK(planets["PlanetOre"] == each);
-	CHECK(planets["PlanetBrine"] == each);
+	CHECK(planets["PlanetPhestos"] == each);
+	CHECK(planets["PlanetBriseis"] == each);
 	CHECK(reached == fine);
 
 	// Every region of both planets harmed, and the Port Authority's licence, the yards', revoked.
@@ -1886,8 +1898,8 @@ TEST_CASE(
 	}
 	CHECK(hosted.Seen().licences.empty());
 	MESSAGE(
-	    "The carrier's override, Ore's yards to Brine's: " << spheres << " spheres at " << each
-	                                                       << " credits each, " << fine << " in all");
+	    "The carrier's override, Phestos's yards to Briseis's: "
+	    << spheres << " spheres at " << each << " credits each, " << fine << " in all");
 }
 
 
@@ -1900,7 +1912,7 @@ TEST_CASE("A drive with no override record may not override")
 	CHECK(
 	    hosted.Run(
 	        kAda, Travel::kTravel, Travel::kVersion,
-	        Travel::Travel{"Ship1", std::string{kBrine}, World::kFullThrustBps, 1000, true}) ==
+	        Travel::Travel{"Ship1", std::string{kBriseis}, World::kFullThrustBps, 1000, true}) ==
 	    Result::InvalidQuantity);
 }
 
@@ -1919,11 +1931,12 @@ TEST_CASE("A laden policy's burn is one its tanks fly once refuelled by whole to
 	hosted.credits = Credits(registry);
 	hosted.creditBreach.reset();
 
-	// Fixture bootstrap: Ore and Brine her only reports, her hold all but full and her tanks low, so
-	// whole totes of reaction mass leave them short of full.
+	// Fixture bootstrap: Phestos and Briseis her only reports, her hold all but full and her tanks low,
+	// so whole totes of reaction mass leave them short of full.
 	std::erase_if(
 	    registry.get<World::Reports>(hosted.services.identities.Find(Kind::Principal, "Ada")).reports,
-	    [](const World::Report &report) { return report.venueId != kOre && report.venueId != kBrine; });
+	    [](const World::Report &report)
+	    { return report.venueId != kPhestos && report.venueId != kBriseis; });
 	registry.get<World::Cargo>(hosted.Ship())
 	    .lots.push_back({std::string{kGood}, hosted.Ship1().hold - 2});
 	registry.get<World::Fuel>(hosted.Ship()).reactionMass = 2'140.0;
@@ -2075,12 +2088,12 @@ TEST_CASE("Eight days of two traders keep every broker's stock within half and t
 
 
 // Jettison's station traffic lanes, measured (2026-11-22): ships flown both ways between two
-// neighbouring stations of Ore's one orbit, two sent in one step as a policy sends them, and two
+// neighbouring stations of Phestos's one orbit, two sent in one step as a policy sends them, and two
 // leaving one station as two come in, none within a steered hull's clearance of another, between
 // steps as well as at them. While this holds, the lanes are not built.
 namespace
 {
-constexpr std::string_view kVale = "VenueOreValeStation";
+constexpr std::string_view kVale = "VenueThingvellir";
 
 struct Flown
 {
@@ -2175,7 +2188,7 @@ TEST_CASE("Ships flown both ways between neighbouring stations of one orbit keep
 	// Ada and Cy to Vale in one step, as Bo and Di leave it for Highport; Eve and Fay from Highport
 	// as Bo comes out of its cruise there, leaving as the two come in.
 	send({&ships[0], &ships[2]}, kVale);
-	send({&ships[1], &ships[3]}, kOre);
+	send({&ships[1], &ships[3]}, kPhestos);
 	const auto radius = [&](entt::entity ship)
 	{
 		if (const auto *cruising = registry.try_get<const Manifest::Space::Cruising>(ship))
@@ -2258,20 +2271,20 @@ TEST_CASE("Ships flown both ways between neighbouring stations of one orbit keep
 
 namespace
 {
-constexpr std::string_view kForge = "VenueForgeHighport";
-constexpr std::string_view kCassiter = "VenueCassiterDock";
+constexpr std::string_view kGlaukos = "VenueJorvik";
+constexpr std::string_view kCassiopea = "VenueDyflinn";
 constexpr std::string_view kTin = "ItemTin";
 constexpr std::string_view kBronze = "ProjectBronzeMetallurgy";
-const std::string kProject = World::ProjectId("RegionForgeEast", kBronze);
+const std::string kProject = World::ProjectId("RegionGlaukosEast", kBronze);
 
 // Beyond a starter's credits: the project's ten totes bought, and the two bonds held as they are.
 constexpr std::int64_t kFunds = 300'000;
 
-// A cruise across the Crucible system on the power law is minutes; this bounds one at a day.
+// A cruise across the Cales system on the power law is minutes; this bounds one at a day.
 constexpr std::uint64_t kCrossing = std::uint64_t{60} * 60 * 60 * 24;
 
 
-// The governance scenario as the host starts it, with no overlay: Ada provisioned at Forge Highport,
+// The governance scenario as the host starts it, with no overlay: Ada provisioned at Jorvik,
 // her cruise the drive's power law, as the trading fixture's bootstrap, and her company funded for the
 // project's goods and bonds, beyond a starter's credits. The ledger of credits starts after it.
 void Governing(Hosted &hosted)
@@ -2291,11 +2304,11 @@ void Governing(Hosted &hosted)
 }
 
 
-// The project's tender of the item, as Ada's snapshot posts it, watching Forge.
+// The project's tender of the item, as Ada's snapshot posts it, watching Glaukos.
 Manifest::Query::TenderView Tendered(const Hosted &hosted, std::string_view itemId)
 {
 	for (const Manifest::Query::TenderView &view :
-	     Manifest::Query::Observe(hosted.world, hosted.services.identities, kAda, kForge).tenders)
+	     Manifest::Query::Observe(hosted.world, hosted.services.identities, kAda, kGlaukos).tenders)
 		if (view.tender.projectId == kBronze && view.tender.itemId == itemId)
 			return view;
 	FAIL("no tender of " << itemId);
@@ -2341,17 +2354,17 @@ void Fly(Hosted &hosted, std::string_view venueId)
 }
 
 
-// At Forge: the AI's two tenders for the project's inputs bid at their budgets, the copper bought and
-// loaded, and the ship sent to Cassiter, run until its cruise begins.
-void ToCassiter(Hosted &hosted)
+// At Glaukos: the AI's two tenders for the project's inputs bid at their budgets, the copper bought and
+// loaded, and the ship sent to Cassiopea, run until its cruise begins.
+void ToCassiopea(Hosted &hosted)
 {
-	// As the world started, Forge East's AI tendered what its project needs, at Forge.
+	// As the world started, Glaukos East's AI tendered what its project needs, at Glaukos.
 	for (const std::string_view item : {kGood, kTin})
 	{
 		const World::Tender tender = Tendered(hosted, item).tender;
 		CHECK(tender.state == World::TenderState::Open);
-		CHECK(tender.regionId == "RegionForgeEast");
-		CHECK(tender.venueId == kForge);
+		CHECK(tender.regionId == "RegionGlaukosEast");
+		CHECK(tender.venueId == kGlaukos);
 		CHECK(tender.totes == (item == kGood ? 9 : 1));
 		CHECK(tender.budget > 0);
 		REQUIRE(
@@ -2363,13 +2376,13 @@ void ToCassiter(Hosted &hosted)
 	}
 
 	REQUIRE(
-	    hosted.Place(kForge, kGood, Side::Buy, 9, Reach(hosted, kForge, kGood, 9)) ==
+	    hosted.Place(kGlaukos, kGood, Side::Buy, 9, Reach(hosted, kGlaukos, kGood, 9)) ==
 	    Result::Succeeded);
-	CHECK(Held(hosted.Seen(), kForge, kGood).available == 9);
-	REQUIRE(hosted.Move(Company::kLoad, kForge, kGood, 9) == Result::Succeeded);
+	CHECK(Held(hosted.Seen(), kGlaukos, kGood).available == 9);
+	REQUIRE(hosted.Move(Company::kLoad, kGlaukos, kGood, 9) == Result::Succeeded);
 	CHECK(Aboard(hosted.Ship1(), kGood) == 9);
 
-	REQUIRE(Send(hosted, kCassiter) == Result::Succeeded);
+	REQUIRE(Send(hosted, kCassiopea) == Result::Succeeded);
 	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Ship1().journey->leg != Leg::Cruising;
 	     ++step)
 		hosted.Step();
@@ -2377,15 +2390,15 @@ void ToCassiter(Hosted &hosted)
 }
 
 
-// Docked at Cassiter, the tin bought and loaded and flown to Forge; the two awards Ada's at the bid
+// Docked at Cassiopea, the tin bought and loaded and flown to Glaukos; the two awards Ada's at the bid
 // close, the copper and the tin delivered, the project worked and the recipe unlocked.
-void FromCassiter(Hosted &hosted)
+void FromCassiopea(Hosted &hosted)
 {
-	Fly(hosted, kCassiter);
+	Fly(hosted, kCassiopea);
 	REQUIRE(
-	    hosted.Place(kCassiter, kTin, Side::Buy, 1, Reach(hosted, kCassiter, kTin, 1)) ==
+	    hosted.Place(kCassiopea, kTin, Side::Buy, 1, Reach(hosted, kCassiopea, kTin, 1)) ==
 	    Result::Succeeded);
-	REQUIRE(hosted.Move(Company::kLoad, kCassiter, kTin, 1) == Result::Succeeded);
+	REQUIRE(hosted.Move(Company::kLoad, kCassiopea, kTin, 1) == Result::Succeeded);
 
 	// Delivered before the bid close, refused: the tender is not yet a contract.
 	CHECK(
@@ -2393,8 +2406,8 @@ void FromCassiter(Hosted &hosted)
 	        kAda, Manifest::Procurement::kDeliver, Manifest::Procurement::kVersion,
 	        Manifest::Procurement::Deliver{Tendered(hosted, kTin).tenderId, "Ship1"}) ==
 	    Result::Closed);
-	REQUIRE(Send(hosted, kForge) == Result::Succeeded);
-	Fly(hosted, kForge);
+	REQUIRE(Send(hosted, kGlaukos) == Result::Succeeded);
+	Fly(hosted, kGlaukos);
 
 	ForwardTo(hosted, Tendered(hosted, kGood).tender.bidClose + 1);
 	const std::int64_t before = hosted.Seen().credits;
@@ -2422,10 +2435,10 @@ void FromCassiter(Hosted &hosted)
 	CHECK(hosted.Ship1().cargo.empty());
 
 	// The last delivery's step consumed the inputs and began the work; its last step unlocks the
-	// recipe in Forge East.
+	// recipe in Glaukos East.
 	const entt::registry &registry = hosted.world.Registry();
 	const entt::entity project = hosted.services.identities.Find(Kind::Project, kProject);
-	const entt::entity region = hosted.services.identities.Find(Kind::Region, "RegionForgeEast");
+	const entt::entity region = hosted.services.identities.Find(Kind::Region, "RegionGlaukosEast");
 	CHECK(registry.get<const World::Project>(project).phase == World::ProjectPhase::Working);
 	CHECK(registry.get<const World::Stock>(project).holdings.empty());
 	CHECK(registry.get<const World::Knowledge>(region).recipes.empty());
@@ -2444,9 +2457,9 @@ void FromCassiter(Hosted &hosted)
 } // namespace
 
 
-// The governance fixture's procurement (W12, D-101): Forge East's AI tenders its Bronze project's
-// copper and tin, Ada bids for both, buys the copper at Forge and the tin at Cassiter, flies them to
-// Forge and delivers them, and the project, its inputs held, is worked and its recipe unlocked.
+// The governance fixture's procurement (W12, D-101): Glaukos East's AI tenders its Bronze project's
+// copper and tin, Ada bids for both, buys the copper at Glaukos and the tin at Cassiopea, flies them to
+// Glaukos and delivers them, and the project, its inputs held, is worked and its recipe unlocked.
 TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlocked, replays alike")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, {}, "governance"};
@@ -2454,15 +2467,15 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 	const std::vector<std::byte> start = hosted.world.Save();
 	const std::uint64_t first = hosted.world.Clock().Step();
 	hosted.world.SetRecording(true);
-	ToCassiter(hosted);
+	ToCassiopea(hosted);
 	const std::vector<std::byte> inFlight = hosted.world.Save();
 	const std::size_t traced = hosted.trace.size();
-	FromCassiter(hosted);
+	FromCassiopea(hosted);
 
-	// Loaded on its way to Cassiter, it goes on to the same outcomes and world.
+	// Loaded on its way to Cassiopea, it goes on to the same outcomes and world.
 	Hosted loaded{MANIFEST_MOD_DIRECTORY, {}, "governance"};
 	loaded.Load(inFlight);
-	FromCassiter(loaded);
+	FromCassiopea(loaded);
 	CHECK(
 	    loaded.trace ==
 	    std::vector<Outcome>(
@@ -2493,16 +2506,16 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x645297e668c7bcfeULL);
+	CHECK(hosted.world.StateHash() == 0x8f0d159a855b293dULL);
 }
 
 
 namespace
 {
-constexpr std::string_view kNorth = "RegionForgeNorth";
+constexpr std::string_view kNorth = "RegionGlaukosNorth";
 constexpr std::string_view kGuild = "ProjectSmeltersGuild";
 
-// Bea's good: soap, which Forge still offers by then, when its foods have sold out.
+// Bea's good: soap, which Glaukos still offers by then, when its foods have sold out.
 constexpr std::string_view kSoap = "ItemSoap";
 const Actor kBea{ActorKind::Principal, "Bea"};
 const Actor kCara{ActorKind::Principal, "Cara"};
@@ -2550,7 +2563,7 @@ void Fund(Hosted &hosted, const std::string &principal, std::int64_t credits)
 }
 
 
-// Ada founds Forge North, queues the guild and Bronze behind it, and leaves her region's policy and
+// Ada founds Glaukos North, queues the guild and Bronze behind it, and leaves her region's policy and
 // her ship's job to develop it with no client: the guild's copper tendered, won and delivered, and
 // smelting taught.
 void Found(Hosted &hosted)
@@ -2589,11 +2602,11 @@ Result BuySoap(Hosted &hosted, std::int64_t limit)
 {
 	return hosted.Run(
 	    kBea, Trade::kPlace, Trade::kVersion,
-	    Trade::Place{std::string{kForge}, std::string{kSoap}, Side::Buy, 1, limit});
+	    Trade::Place{std::string{kGlaukos}, std::string{kSoap}, Side::Buy, 1, limit});
 }
 
 
-// Bea joins late and founds Forge South; Cara finds none open.
+// Bea joins late and founds Glaukos South; Cara finds none open.
 void Join(Hosted &hosted)
 {
 	// Their starting credits are made by provisioning, so the ledger takes them in.
@@ -2618,10 +2631,10 @@ void Join(Hosted &hosted)
 		    Company::Found{std::string{regionId}, companyId, actor.id});
 	};
 	CHECK(found(kBea, kNorth) == Result::Governed);
-	CHECK(found(kBea, "RegionForgeSouth") == Result::Succeeded);
+	CHECK(found(kBea, "RegionGlaukosSouth") == Result::Succeeded);
 	for (const std::string_view region :
-	     {kNorth, std::string_view{"RegionForgeSouth"}, std::string_view{"RegionForgeEast"},
-	      std::string_view{"RegionForgeWest"}, std::string_view{"RegionCassiterLowlands"}})
+	     {kNorth, std::string_view{"RegionGlaukosSouth"}, std::string_view{"RegionGlaukosEast"},
+	      std::string_view{"RegionGlaukosWest"}, std::string_view{"RegionCassiopeaLowlands"}})
 		CHECK(found(kCara, region) == Result::Governed);
 	const Manifest::Query::Snapshot caras =
 	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kCara);
@@ -2631,7 +2644,7 @@ void Join(Hosted &hosted)
 	        [](const Manifest::Query::RegionView &region) { return region.governorId.empty(); }));
 
 	// Bea trades by hand beside the policies (W14): the highport, where her ship is docked, live in her
-	// view and Cassiter her starting report; her own region's treasury hers to see and Ada's not.
+	// view and Cassiopea her starting report; her own region's treasury hers to see and Ada's not.
 	const auto beas = [&]
 	{ return Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea); };
 	const auto market = [&](std::string_view venueId)
@@ -2643,9 +2656,9 @@ void Join(Hosted &hosted)
 		REQUIRE(found != snapshot.markets.end());
 		return *found;
 	};
-	CHECK(market(kForge).live);
-	CHECK(market(kCassiter).report.source == World::Source::Starting);
-	CHECK_FALSE(market(kCassiter).live);
+	CHECK(market(kGlaukos).live);
+	CHECK(market(kCassiopea).report.source == World::Source::Starting);
+	CHECK_FALSE(market(kCassiopea).live);
 	const Manifest::Query::Snapshot joined = beas();
 	REQUIRE(joined.companies.size() == 1);
 	const auto treasury = [&](std::string_view regionId)
@@ -2655,18 +2668,18 @@ void Join(Hosted &hosted)
 		REQUIRE(region != joined.regions.end());
 		return region->treasury;
 	};
-	CHECK(treasury("RegionForgeSouth").has_value());
+	CHECK(treasury("RegionGlaukosSouth").has_value());
 	CHECK_FALSE(treasury(kNorth).has_value());
 
 	// A tote of soap bought at the ask of her live report, hers at the highport.
 	std::int64_t ask = 0;
-	for (const World::Line &line : market(kForge).report.lines)
+	for (const World::Line &line : market(kGlaukos).report.lines)
 		if (line.itemId == kSoap)
 			ask = line.Ask();
 	REQUIRE(ask > 0);
 	REQUIRE(BuySoap(hosted, ask) == Result::Succeeded);
 	const CompanyView bea = beas().companies.at(0);
-	CHECK(Held(bea, kForge, kSoap).available == 1);
+	CHECK(Held(bea, kGlaukos, kSoap).available == 1);
 	CHECK(bea.ships.at(0).cargo.empty());
 	CHECK(bea.orders.empty());
 	CHECK_FALSE(hosted.creditBreach);
@@ -2696,7 +2709,7 @@ void Away(Hosted &hosted)
 }
 
 
-// Bronze, tendered, supplied and worked with no client; Forge East's own Bronze its AI's.
+// Bronze, tendered, supplied and worked with no client; Glaukos East's own Bronze its AI's.
 void Develop(Hosted &hosted)
 {
 	Until(hosted, kNorth, kBronze, 60);
@@ -2707,11 +2720,12 @@ void Develop(Hosted &hosted)
 	            hosted.services.identities.Find(Kind::Region, std::string{kNorth}))
 	        .recipes == std::vector<std::string>{"RecipeBronze"});
 
-	// Forge East's AI worked its own Bronze, and Forge West, which queued nothing, knows nothing more.
-	CHECK(PhaseOf(hosted, "RegionForgeEast", kBronze) == World::ProjectPhase::Done);
+	// Glaukos East's AI worked its own Bronze, and Glaukos West, which queued nothing, knows nothing
+	// more.
+	CHECK(PhaseOf(hosted, "RegionGlaukosEast", kBronze) == World::ProjectPhase::Done);
 	CHECK(
 	    registry.get<const World::Knowledge>(
-	        hosted.services.identities.Find(Kind::Region, "RegionForgeWest")) == World::Knowledge{});
+	        hosted.services.identities.Find(Kind::Region, "RegionGlaukosWest")) == World::Knowledge{});
 
 	// Ada's view of her region: its treasury, both projects done in their order, and her policy.
 	const Manifest::Query::Snapshot adas =
@@ -2725,7 +2739,7 @@ void Develop(Hosted &hosted)
 	CHECK(north->queue[1].project.projectId == kBronze);
 	CHECK(north->development == World::Development{true, 150'000, World::DevelopmentWait::None});
 	const auto south =
-	    std::ranges::find(adas.regions, "RegionForgeSouth", &Manifest::Query::RegionView::regionId);
+	    std::ranges::find(adas.regions, "RegionGlaukosSouth", &Manifest::Query::RegionView::regionId);
 	REQUIRE(south != adas.regions.end());
 	CHECK(south->playerGoverned);
 	CHECK_FALSE(south->treasury.has_value());
@@ -2737,7 +2751,7 @@ void Develop(Hosted &hosted)
 	const CompanyView bea =
 	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea).companies.at(0);
 	CHECK(bea.orders.empty());
-	CHECK(Held(bea, kForge, kSoap).available == 1);
+	CHECK(Held(bea, kGlaukos, kSoap).available == 1);
 }
 } // namespace
 
@@ -2849,5 +2863,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xedb804ca17c38a04ULL);
+	CHECK(hosted.world.StateHash() == 0xb8354e07a57f52d1ULL);
 }

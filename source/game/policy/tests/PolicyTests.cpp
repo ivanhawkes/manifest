@@ -174,8 +174,8 @@ struct Hosted
 	// The player forgets the yards, whose stores bid for what a station's trades are about (W22b).
 	void ForgetYards(const std::string &principalId)
 	{
-		Forget(principalId, "VenueOreYards");
-		Forget(principalId, "VenueBrineYards");
+		Forget(principalId, "VenueVingolf");
+		Forget(principalId, "VenueHeidabaer");
 	}
 
 
@@ -206,8 +206,8 @@ struct Hosted
 	}
 
 
-	// Ada's ship, docked at Ore, holding a lot of furs that cost the credits, its job selling them
-	// there, with Brine unknown to her: the job's policy disabled until a test enables it.
+	// Ada's ship, docked at Phestos, holding a lot of furs that cost the credits, its job selling them
+	// there, with Briseis unknown to her: the job's policy disabled until a test enables it.
 	void Lot(std::uint64_t totes, std::int64_t cost)
 	{
 		REQUIRE(SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
@@ -215,10 +215,10 @@ struct Hosted
 		World::Job &job = Job();
 		job.phase = World::Phase::Selling;
 		job.itemId = "ItemFurs";
-		job.destinationId = "VenueOreHighport";
+		job.destinationId = "VenueKaupangr";
 		job.totes = totes;
 		job.cost = cost;
-		Forget("Ada", "VenueBrineHighport");
+		Forget("Ada", "VenueBreidablik");
 		ForgetYards("Ada");
 	}
 
@@ -288,7 +288,7 @@ TEST_CASE("A ship's owner sets its policy, which gives it a job, and no one else
 	World::Job held;
 	held.phase = World::Phase::Selling;
 	held.itemId = "ItemFurs";
-	held.destinationId = "VenueBrineHighport";
+	held.destinationId = "VenueBreidablik";
 	held.totes = 10;
 	held.cost = 900;
 	held.allowanceSpent = 40;
@@ -409,14 +409,14 @@ TEST_CASE(
 	const std::int64_t before = hosted.Balance("Company1");
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
 
-	// Ore Vale's report is a starting one, stale; the job's trade is to it, shown with its estimate:
-	// lentils, which Vale bids over Highport's ask for, a hop round Ore's orbit that makes more an hour
-	// than a run to another planet (W21).
+	// Phestos Vale's report is a starting one, stale; the job's trade is to it, shown with its
+	// estimate: lentils, which Vale bids over Highport's ask for, a hop round Phestos's orbit that
+	// makes more an hour than a run to another planet (W21).
 	const Manifest::Query::Snapshot seen =
 	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda);
 	const auto vale = std::ranges::find_if(
 	    seen.markets, [](const Manifest::Query::MarketView &market)
-	    { return market.report.venueId == "VenueOreValeStation"; });
+	    { return market.report.venueId == "VenueThingvellir"; });
 	REQUIRE(vale != seen.markets.end());
 	CHECK_FALSE(vale->live);
 	const Manifest::Query::ShipView &ship = seen.companies.at(0).ships.at(0);
@@ -426,11 +426,11 @@ TEST_CASE(
 	// Docked at Highport, its source, it buys there and pays Vale's docking fee to go.
 	CHECK(ship.job->phase == World::Phase::ToDestination);
 	CHECK(ship.job->itemId == "ItemLentils");
-	CHECK(ship.job->sourceId == "VenueOreHighport");
-	CHECK(ship.job->destinationId == "VenueOreValeStation");
+	CHECK(ship.job->sourceId == "VenueKaupangr");
+	CHECK(ship.job->destinationId == "VenueThingvellir");
 	CHECK(ship.job->estimate > 0);
 	REQUIRE(ship.journey);
-	CHECK(ship.journey->venueId == "VenueOreValeStation");
+	CHECK(ship.journey->venueId == "VenueThingvellir");
 	CHECK(ship.job->totes > 0);
 	CHECK(ship.job->charges == 100);
 	CHECK(hosted.Balance("Company1") == before - ship.job->cost - 100);
@@ -443,12 +443,12 @@ TEST_CASE("A live ask past the target is skipped, and the job replans from its r
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
 
-	// Arrived at Ore, its source, for furs to Brine, with a target no trade there reaches.
+	// Arrived at Phestos, its source, for furs to Briseis, with a target no trade there reaches.
 	World::Job &job = hosted.Job();
 	job.phase = World::Phase::ToSource;
 	job.itemId = "ItemFurs";
-	job.sourceId = "VenueOreHighport";
-	job.destinationId = "VenueBrineHighport";
+	job.sourceId = "VenueKaupangr";
+	job.destinationId = "VenueBreidablik";
 	const std::int64_t before = hosted.Balance("Company1");
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 1'000'000'000, 0}) == Result::Succeeded);
 	CHECK(hosted.Job().phase == World::Phase::Choosing);
@@ -465,7 +465,7 @@ TEST_CASE("An allowance past all a lot cost sells it, its floor below 0")
 {
 	Hosted hosted{Scenario("trading")};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	REQUIRE(hosted.Line("Ada", "VenueOreHighport", "ItemFurs").Bid() > 0);
+	REQUIRE(hosted.Line("Ada", "VenueKaupangr", "ItemFurs").Bid() > 0);
 	hosted.Lot(10, 100);
 	const std::int64_t before = hosted.Balance("Company1");
 	REQUIRE(
@@ -482,7 +482,7 @@ TEST_CASE("An allowance past all a lot cost sells it, its floor below 0")
 TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its sales, never multiplied")
 {
 	// Furs made at every station that trades them and wanted at none, so no bid elsewhere is over
-	// Ore's.
+	// Phestos's.
 	Manifest::Content::ContentSet content = Scenario("trading");
 	for (Manifest::Content::VenueDefinition &venue : content.scenarios.at(content.scenario).venues)
 		for (Manifest::Content::MarketEntry &entry : venue.market)
@@ -495,10 +495,10 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 	Hosted hosted{content};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
-	const World::Line furs = hosted.Line("Ada", "VenueOreHighport", "ItemFurs");
+	const World::Line furs = hosted.Line("Ada", "VenueKaupangr", "ItemFurs");
 	REQUIRE(furs.Bid() > 0);
 
-	// 4% a tote above what Ore's bid nets: no bid there clears it at no allowance.
+	// 4% a tote above what Phestos's bid nets: no bid there clears it at no allowance.
 	constexpr std::uint64_t kTotes = 10;
 	constexpr auto kCount = static_cast<std::int64_t>(kTotes);
 	const std::int64_t cost = hosted.NetPerTote(furs.Bid(), "ItemFurs") * 104 / 100 * kCount;
@@ -521,7 +521,7 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 	    hosted.Run(
 	        kBea, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
 	        Manifest::Trade::Place{
-	            "VenueOreHighport", "ItemFurs", World::Side::Buy, 2, furs.Bid() / 20 * 21}) ==
+	            "VenueKaupangr", "ItemFurs", World::Side::Buy, 2, furs.Bid() / 20 * 21}) ==
 	    Result::Succeeded);
 	const std::int64_t beforeSale = hosted.Balance("Company1");
 	hosted.StepTo(hosted.Job().retry + 1);
@@ -532,7 +532,7 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 	CHECK(hosted.Job().allowanceSpent == 0);
 	CHECK(hosted.Resting("Company1") == 0);
 
-	// Blocked again for the rest, and still blocked from then at each retry: a bid at Brine, a market
+	// Blocked again for the rest, and still blocked from then at each retry: a bid at Briseis, a market
 	// Ada does not know, changes nothing.
 	if (hosted.Job().phase != World::Phase::Blocked)
 		hosted.world.Step();
@@ -542,7 +542,7 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 	    hosted.Run(
 	        kBea, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
 	        Manifest::Trade::Place{
-	            "VenueBrineHighport", "ItemFurs", World::Side::Buy, 8, furs.Bid() * 3}) ==
+	            "VenueBreidablik", "ItemFurs", World::Side::Buy, 8, furs.Bid() * 3}) ==
 	    Result::Succeeded);
 	hosted.StepTo(hosted.Job().retry + 1);
 	CHECK(hosted.Job().phase == World::Phase::Blocked);
@@ -566,8 +566,8 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 		CHECK(calls * 100 < waited);
 	}
 
-	// Saved and loaded, then an allowance enough to walk down Ore's bids, read at the next decision:
-	// the rest sells, losing no more than the allowance.
+	// Saved and loaded, then an allowance enough to walk down Phestos's bids, read at the next
+	// decision: the rest sells, losing no more than the allowance.
 	Hosted loaded{content};
 	loaded.world.Load(hosted.world.Save());
 	REQUIRE(loaded.world.StateHash() == hosted.world.StateHash());
@@ -595,10 +595,10 @@ TEST_CASE("Docked at its source, a job walks the live asks, cancels the rest, lo
 	World::Job &job = hosted.Job();
 	job.phase = World::Phase::ToSource;
 	job.itemId = "ItemFurs";
-	job.sourceId = "VenueOreHighport";
-	job.destinationId = "VenueBrineHighport";
+	job.sourceId = "VenueKaupangr";
+	job.destinationId = "VenueBreidablik";
 	const std::int64_t before = hosted.Balance("Company1");
-	const World::Line asks = hosted.Line("Ada", "VenueOreHighport", "ItemFurs");
+	const World::Line asks = hosted.Line("Ada", "VenueKaupangr", "ItemFurs");
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
 	const World::Job &bought = hosted.Job();
 	CHECK(bought.phase == World::Phase::ToDestination);
@@ -620,7 +620,7 @@ TEST_CASE("Docked at its source, a job walks the live asks, cancels the rest, lo
 	REQUIRE(pPaid);
 	CHECK(pPaid->price == deepest);
 
-	// The lot's cost is what the account paid for it, its docking fee at Brine a charge of the lot.
+	// The lot's cost is what the account paid for it, its docking fee at Briseis a charge of the lot.
 	CHECK(bought.charges == 100);
 	CHECK(bought.cost == before - hosted.Balance("Company1") - 100);
 	CHECK(
@@ -628,8 +628,7 @@ TEST_CASE("Docked at its source, a job walks the live asks, cancels the rest, lo
 	    std::vector<World::Lot>{{"ItemFurs", bought.totes}});
 	CHECK(hosted.Resting("Company1") == 0);
 	CHECK(
-	    hosted.world.Registry().get<World::Journey>(hosted.Ship("Ship1")).venueId ==
-	    "VenueBrineHighport");
+	    hosted.world.Registry().get<World::Journey>(hosted.Ship("Ship1")).venueId == "VenueBreidablik");
 }
 
 
@@ -642,7 +641,7 @@ TEST_CASE(
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Ship("Ship1");
 	const World::Ship &record = registry.get<const World::Ship>(ship);
-	const std::string brine = "VenueBrineHighport";
+	const std::string briseis = "VenueBreidablik";
 	const Manifest::Content::LifeSupportTuning &tuning = hosted.content.tuning.lifeSupport;
 
 	// Refuelling off and no fuel ever bought, so the fuel's estimate is nothing (W21).
@@ -650,8 +649,8 @@ TEST_CASE(
 	const auto charges = [&]
 	{
 		return EstimateRoute(
-		           registry, hosted.identities, hosted.content, ship, {}, brine, World::kFullThrustBps,
-		           0.0)
+		           registry, hosted.identities, hosted.content, ship, {}, briseis,
+		           World::kFullThrustBps, 0.0)
 		    .charges;
 	};
 	const auto worth = [&](double kilograms, double occupantDays)
@@ -661,9 +660,9 @@ TEST_CASE(
 		    1e6));
 	};
 
-	// Estimated as Brine's docking fee alone while the company has bought no life support, and with its
-	// last prices, 0.26 a kilogram of oxygen and 800 a cartridge, the cruise's occupant-days of both
-	// too.
+	// Estimated as Briseis's docking fee alone while the company has bought no life support, and with
+	// its last prices, 0.26 a kilogram of oxygen and 800 a cartridge, the cruise's occupant-days of
+	// both too.
 	const std::int64_t docking = charges();
 	CHECK(docking == 100);
 	registry.emplace<World::Paid>(
@@ -684,25 +683,25 @@ TEST_CASE(
 	    hull->occupants.value_or(0) *
 	    Manifest::Space::CruiseSeconds(
 	        hosted.content.drives.at(Manifest::Content::RegistryName(record.hullId)),
-	        glm::distance(registry.get<const Jettison::Sim::Transform>(ship).position, at(brine))) /
+	        glm::distance(registry.get<const Jettison::Sim::Transform>(ship).position, at(briseis))) /
 	    86'400.0;
 	REQUIRE(days > 0.0);
 	const std::int64_t estimated = worth(days * tuning.oxygenKilogramsPerOccupantDay, days);
 	CHECK(estimated > 0);
 	CHECK(charges() == docking + estimated);
 
-	// Flown to Brine with its lot aboard, its policy off on the way: what the ship draws of its own
+	// Flown to Briseis with its lot aboard, its policy off on the way: what the ship draws of its own
 	// tanks and cartridges is the job's.
 	World::Job &job = hosted.Job();
 	job.phase = World::Phase::ToDestination;
-	job.destinationId = brine;
+	job.destinationId = briseis;
 	const auto total = [](const std::vector<double> &reserve)
 	{ return std::accumulate(reserve.begin(), reserve.end(), 0.0); };
 	const World::LifeSupport full = registry.get<const World::LifeSupport>(ship);
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Manifest::Travel::kTravel, Manifest::Travel::kVersion,
-	        Manifest::Travel::Travel{"Ship1", brine}) == Result::Succeeded);
+	        Manifest::Travel::Travel{"Ship1", briseis}) == Result::Succeeded);
 
 	// Passed over where it may be, as the server's loop steps it, its draws with it.
 	const auto ended = [&] { return registry.get<const World::Journey>(ship).Ended(); };
@@ -710,7 +709,7 @@ TEST_CASE(
 	while (!ended() && hosted.world.Clock().Step() < limit)
 		hosted.world.FastForward(limit);
 	REQUIRE(ended());
-	REQUIRE(record.dockedAt == brine);
+	REQUIRE(record.dockedAt == briseis);
 	const World::LifeSupport &left = registry.get<const World::LifeSupport>(ship);
 	const double kilograms = job.oxygenKilograms;
 	const double occupantDays = job.cartridgeDays;
@@ -719,8 +718,8 @@ TEST_CASE(
 	CHECK(occupantDays > 0.0);
 
 	// Charged as its job next decides docked, at those prices rounded up, so the floor recovers it;
-	// with a target no bid meets the job keeps the lot. The flight out of Ore's reach and down to
-	// Brine's pad draws more than the cruise alone the estimate counts.
+	// with a target no bid meets the job keeps the lot. The flight out of Phestos's reach and down to
+	// Briseis's pad draws more than the cruise alone the estimate counts.
 	const std::int64_t before = job.charges;
 	REQUIRE(
 	    hosted.SetPolicy(kAda, {"Ship1", true, std::numeric_limits<std::int64_t>::max() / 2, 0}) ==
@@ -768,12 +767,12 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Ship("Ship1");
 	const World::Ship &record = registry.get<const World::Ship>(ship);
-	const std::string brine = "VenueBrineHighport";
+	const std::string briseis = "VenueBreidablik";
 	registry.emplace_or_replace<World::Refuel>(ship, false);
 	const auto route = [&](std::uint32_t thrustBps)
 	{
 		return EstimateRoute(
-		    registry, hosted.identities, hosted.content, ship, {}, brine, thrustBps, 0.0);
+		    registry, hosted.identities, hosted.content, ship, {}, briseis, thrustBps, 0.0);
 	};
 
 	// With no fuel ever bought the fuel is estimated at nothing, at any thrust; a slower burn takes
@@ -784,10 +783,10 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	CHECK(route(World::kFullThrustBps).fuelled);
 
 	// At the company's last prices, 0.25 a kilogram of reaction mass and 1,200 of pellets, the burn
-	// at everything aboard for the cruise to Brine, rounded up; less at a quarter's thrust.
+	// at everything aboard for the cruise to Briseis, rounded up; less at a quarter's thrust.
 	constexpr std::int64_t kMassPrice = 250'000;
 	constexpr std::int64_t kPelletPrice = 1'200'000'000;
-	const Burn burn = BurnOf(hosted, ship, brine);
+	const Burn burn = BurnOf(hosted, ship, briseis);
 	registry.emplace<World::Paid>(
 	    hosted.Find(Kind::Company, "Company1"),
 	    std::vector<World::PaidPrice>{
@@ -808,16 +807,16 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	CHECK(route(World::kFullThrustBps).charges == 100 + worth(full));
 	CHECK(route(2500).charges < route(World::kFullThrustBps).charges);
 
-	// Flown to Brine at full thrust with its lot aboard, its policy off: what its tanks gave is the
+	// Flown to Briseis at full thrust with its lot aboard, its policy off: what its tanks gave is the
 	// job's, and charged as its job next decides docked.
 	World::Job &job = hosted.Job();
 	job.phase = World::Phase::ToDestination;
-	job.destinationId = brine;
+	job.destinationId = briseis;
 	const World::Fuel before = registry.get<const World::Fuel>(ship);
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Manifest::Travel::kTravel, Manifest::Travel::kVersion,
-	        Manifest::Travel::Travel{"Ship1", brine}) == Result::Succeeded);
+	        Manifest::Travel::Travel{"Ship1", briseis}) == Result::Succeeded);
 	const World::Fuel &after = registry.get<const World::Fuel>(ship);
 	CHECK(job.reactionMassKilograms == doctest::Approx(before.reactionMass - after.reactionMass));
 	CHECK(job.pelletKilograms == doctest::Approx(before.pellets - after.pellets));
@@ -828,7 +827,7 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 	while (!ended() && hosted.world.Clock().Step() < limit)
 		hosted.world.FastForward(limit);
 	REQUIRE(ended());
-	REQUIRE(record.dockedAt == brine);
+	REQUIRE(record.dockedAt == briseis);
 	const std::int64_t charged = job.charges;
 	REQUIRE(
 	    hosted.SetPolicy(kAda, {"Ship1", true, std::numeric_limits<std::int64_t>::max() / 2, 0}) ==
@@ -915,16 +914,16 @@ TEST_CASE("Choosing, a policy takes the thrust that makes the most an hour, or i
 
 TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids for its arrears")
 {
-	// Ore's broker with little to bid with, for a few totes of furs and soap, and arrears that stand a
-	// day.
+	// Phestos's broker with little to bid with, for a few totes of furs and soap, and arrears that
+	// stand a day.
 	Manifest::Content::ContentSet content = Scenario("trading");
 	content.tuning.brokers.treasury = 70'000;
 	content.tuning.charges.seizureGraceDays = 1;
-	const std::string ore = "VenueOreHighport";
+	const std::string phestos = "VenueKaupangr";
 	const std::uint64_t day = std::uint64_t{60} * 86'400;
 
-	// Ada's ship docked at Ore with the totes of furs, ten for her job, and of soap, her account empty
-	// and owing what is given since now; Bea directs Ore's operator, whose fees are 0.
+	// Ada's ship docked at Phestos with the totes of furs, ten for her job, and of soap, her account
+	// empty and owing what is given since now; Bea directs Phestos's operator, whose fees are 0.
 	const auto owing = [&](Hosted &hosted, std::int64_t owed, std::vector<World::Lot> lots)
 	{
 		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
@@ -933,9 +932,9 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 		registry.get<World::Cargo>(hosted.Ship("Ship1")).lots = std::move(lots);
 		registry.get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company1")).balance = 0;
 		registry
-		    .get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAnvilPortAuthority"))
+		    .get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
 		    .principalId = "Bea";
-		World::Fees &fees = registry.get<World::Fees>(hosted.Find(Kind::Market, ore));
+		World::Fees &fees = registry.get<World::Fees>(hosted.Find(Kind::Market, phestos));
 		for (World::ClassFees &fee : fees.classes)
 			fee.berthPerHour = 0;
 		fees.berthPerOccupantHour = 0;
@@ -950,12 +949,12 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	const auto lots = [](Hosted &hosted)
 	{ return hosted.world.Registry().get<const World::Cargo>(hosted.Ship("Ship1")).lots; };
 
-	// The live bids at Ore as the seizure's step begins, a tote's net at each and its totes, once Ore's
-	// employer has sold its broker two days of furs.
+	// The live bids at Phestos as the seizure's step begins, a tote's net at each and its totes, once
+	// Phestos's employer has sold its broker two days of furs.
 	const auto bids = [&](Hosted &hosted, std::string_view item)
 	{
 		std::vector<std::pair<std::int64_t, std::uint64_t>> nets;
-		for (const World::Level &level : hosted.Line("Ada", ore, item).bids)
+		for (const World::Level &level : hosted.Line("Ada", phestos, item).bids)
 			nets.emplace_back(hosted.NetPerTote(level.price, item), level.totes);
 		return nets;
 	};
@@ -1019,7 +1018,7 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	CHECK(taken["ItemSoap"] > 0);
 	for (const auto [entity, order] : unpaid.world.Registry().view<const World::Order>().each())
 		CHECK_FALSE(
-		    (order.venueId == ore && order.side == World::Side::Buy &&
+		    (order.venueId == phestos && order.side == World::Side::Buy &&
 		     (order.itemId == "ItemFurs" || order.itemId == "ItemSoap")));
 	const World::Arrears *pArrears =
 	    unpaid.world.Registry().try_get<const World::Arrears>(unpaid.Ship("Ship1"));
@@ -1057,15 +1056,16 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 	CHECK(starting(ada) == starting(nia));
 
 	// By the first economic turn's end, its reports show the trade that makes the most an hour, from
-	// Ore's Vale, a hop round the orbit its starter shares: it sets off for the source.
+	// Phestos's Vale, a hop round the orbit its starter shares: it sets off for the source.
 	hosted.StepTo(3600);
 	const World::Job &job = hosted.Job();
 	CHECK(job.phase == World::Phase::ToSource);
-	CHECK(job.sourceId == "VenueOreValeStation");
+	CHECK(job.sourceId == "VenueThingvellir");
 	CHECK(job.estimate > 0);
 	CHECK(registry.get<World::Journey>(hosted.Ship("Ship1")).venueId == job.sourceId);
 
 	// Traders the starter cannot take, which the content's check refuses, refuse the world too.
+	content.scenarios.at(content.scenario).venues[0].lifeSupportCapacity = 4;
 	content.scenarios.at(content.scenario).traders = {
 	    {"Nia", "Nia", "Co"},
 	    {"Oto", "Oto", "Co"},
@@ -1082,23 +1082,23 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 
 namespace
 {
-constexpr std::string_view kForge = "VenueForgeHighport";
-constexpr std::string_view kCassiter = "VenueCassiterDock";
-const std::string kCopper = "RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:1";
+constexpr std::string_view kGlaukos = "VenueJorvik";
+constexpr std::string_view kCassiopea = "VenueDyflinn";
+const std::string kCopper = "RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCopper:1";
 
 
 // The governance scenario with an NPC trader, Nia, its policy's target 1,000 credits, and Ada
-// provisioned beside it, her policy's contracts on and her target 0, both docked at Forge Highport
+// provisioned beside it, her policy's contracts on and her target 0, both docked at Jorvik
 // knowing it alone, so the copper tender, bought and delivered there, is the one either can source,
 // and both funded to buy its nine totes. Ada bids in the second step, Nia in the first.
 void Contracting(Hosted &hosted)
 {
 	hosted.Fund("Company1", 200'000);
 	hosted.world.Registry().get<World::Policy>(hosted.Ship("Ship1")).targetProfit = 1'000;
-	hosted.Forget("Nia", kCassiter);
+	hosted.Forget("Nia", kCassiopea);
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	hosted.Fund("Company2", 200'000);
-	hosted.Forget("Ada", kCassiter);
+	hosted.Forget("Ada", kCassiopea);
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true}) == Result::Succeeded);
 }
 
@@ -1125,16 +1125,16 @@ TEST_CASE(
 	const entt::entity tender = hosted.Find(Kind::Tender, kCopper);
 	const std::uint64_t close = registry.get<World::Tender>(tender).bidClose;
 
-	// Each bids its cost at Forge's asks and its target, Nia's the higher, and waits for the close.
+	// Each bids its cost at Glaukos's asks and its target, Nia's the higher, and waits for the close.
 	const World::Job &adas = hosted.Job("Ship2");
 	CHECK(adas.phase == World::Phase::Bidding);
 	CHECK(adas.tenderId == kCopper);
-	CHECK(adas.sourceId == kForge);
-	CHECK(adas.destinationId == kForge);
+	CHECK(adas.sourceId == kGlaukos);
+	CHECK(adas.destinationId == kGlaukos);
 	CHECK(adas.retry == close);
 	CHECK(adas.estimate == 0);
 
-	// Nia's first choice, before its reports of Forge were observed live, found nothing; it chooses
+	// Nia's first choice, before its reports of Glaukos were observed live, found nothing; it chooses
 	// again as the first economic turn ends.
 	CHECK(hosted.Job("Ship1").blockage == World::Blockage::NoTrade);
 	hosted.PassTo(hosted.Job("Ship1").retry + 1);
@@ -1148,7 +1148,7 @@ TEST_CASE(
 	    adasTotal + 1'000);
 	CHECK(adasTotal <= registry.get<World::Tender>(tender).budget);
 
-	// At the close the award is Ada's; her job buys the nine totes at Forge, loads them and delivers
+	// At the close the award is Ada's; her job buys the nine totes at Glaukos, loads them and delivers
 	// them there, and Nia's, lost, chooses again.
 	hosted.PassTo(close + 2);
 	const World::Tender &fulfilled = registry.get<World::Tender>(tender);
@@ -1158,8 +1158,8 @@ TEST_CASE(
 	CHECK(fulfilled.delivered == 9);
 	CHECK(
 	    registry
-	        .get<World::Stock>(hosted.Find(Kind::Project, "RegionForgeEast:ProjectBronzeMetallurgy"))
-	        .holdings == std::vector<World::Holding>{{std::string{kForge}, "ItemCopper", 9, 0}});
+	        .get<World::Stock>(hosted.Find(Kind::Project, "RegionGlaukosEast:ProjectBronzeMetallurgy"))
+	        .holdings == std::vector<World::Holding>{{std::string{kGlaukos}, "ItemCopper", 9, 0}});
 	CHECK(registry.get<World::Cargo>(hosted.Ship("Ship2")).lots.empty());
 	CHECK(hosted.Job("Ship2").tenderId != kCopper);
 	CHECK(hosted.Job("Ship2").totes == 0);
@@ -1213,7 +1213,7 @@ TEST_CASE("A contract the job could not deliver within its window is not bid on"
 	    hosted.SetPolicy(Actor{ActorKind::Principal, "Nia"}, {"Ship1", false, 0, 0, 0, false}) ==
 	    Result::Succeeded);
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	hosted.Forget("Ada", kForge);
+	hosted.Forget("Ada", kGlaukos);
 	hosted.Fund("Company2", 200'000);
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true}) == Result::Succeeded);
 
@@ -1230,7 +1230,7 @@ TEST_CASE("Pellets of a job's lot opened for its magazine leave the lot, which t
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Ship("Ship1");
-	const std::string destination = "VenueOreValeStation";
+	const std::string destination = "VenueThingvellir";
 
 	// Fixture bootstrap: a magazine part spent, and a job carrying two totes of pellets to sell.
 	registry.get<World::Fuel>(ship).pellets = 2.5;
@@ -1238,7 +1238,7 @@ TEST_CASE("Pellets of a job's lot opened for its magazine leave the lot, which t
 	World::Job &job = hosted.Job();
 	job.phase = World::Phase::ToDestination;
 	job.itemId = "ItemFusionPellets";
-	job.sourceId = "VenueOreHighport";
+	job.sourceId = "VenueKaupangr";
 	job.destinationId = destination;
 	job.totes = 2;
 	job.cost = 20'000;
@@ -1266,7 +1266,7 @@ TEST_CASE("Pellets of a job's lot opened for its magazine leave the lot, which t
 
 
 // Ada's ship flown to Deeps, which refines pellets, its policy off and its magazine part spent on the
-// way; her company funded for tin, Deeps' and Brine's her only reports.
+// way; her company funded for tin, Deeps' and Briseis's her only reports.
 void ToDeeps(Hosted &hosted)
 {
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
@@ -1276,17 +1276,16 @@ void ToDeeps(Hosted &hosted)
 	REQUIRE(
 	    hosted.Run(
 	        kAda, Manifest::Travel::kTravel, Manifest::Travel::kVersion,
-	        Manifest::Travel::Travel{"Ship1", "VenueOreDeepsStation"}) == Result::Succeeded);
+	        Manifest::Travel::Travel{"Ship1", "VenueHiminbjorg"}) == Result::Succeeded);
 	const auto ended = [&] { return registry.get<const World::Journey>(ship).Ended(); };
 	const std::uint64_t limit = hosted.world.Clock().Step() + std::uint64_t{60} * 86'400 * 8;
 	while (!ended() && hosted.world.Clock().Step() < limit)
 		hosted.world.FastForward(limit);
-	REQUIRE(registry.get<const World::Ship>(ship).dockedAt == "VenueOreDeepsStation");
+	REQUIRE(registry.get<const World::Ship>(ship).dockedAt == "VenueHiminbjorg");
 	hosted.Fund("Company1", 1'000'000);
 	for (const char *venueId :
-	     {"VenueOreHighport", "VenueOreValeStation", "VenueOreFellsStation", "VenueOreSteppeStation",
-	      "VenueBrineDeltaStation", "VenueBrineReachStation", "VenueBrineShoalsStation",
-	      "VenueBrineSaltworksStation"})
+	     {"VenueKaupangr", "VenueThingvellir", "VenueHlidskjalf", "VenueNoatun", "VenueAndvari",
+	      "VenueFensalir", "VenueGrimsey", "VenueGimle"})
 		hosted.Forget("Ada", venueId);
 }
 
@@ -1308,13 +1307,13 @@ TEST_CASE("A policy keeps the hold's room for its magazine's refuel, which tops 
 	CHECK(job.phase == World::Phase::Blocked);
 	CHECK(job.blockage == World::Blockage::NoTrade);
 
-	// Two totes free, its trade, a tote of Deeps' tin to Brine, takes one.
+	// Two totes free, its trade, a tote of Deeps' tin to Briseis, takes one.
 	registry.get<World::Cargo>(ship).lots = {{"ItemDrinkingWater", 158}};
 	registry.replace<World::Job>(ship);
 	hosted.world.Step();
 	CHECK(job.itemId == "ItemTin");
-	CHECK(job.sourceId == "VenueOreDeepsStation");
-	CHECK(job.destinationId == "VenueBrineHighport");
+	CHECK(job.sourceId == "VenueHiminbjorg");
+	CHECK(job.destinationId == "VenueBreidablik");
 	CHECK(job.phase == World::Phase::ToDestination);
 	CHECK(job.totes == 1);
 
@@ -1339,8 +1338,7 @@ TEST_CASE("Its hold full of a lot, a policy estimates a refuel at the pellets th
 	const auto fuelled = [&]
 	{
 		return EstimateRoute(
-		           registry, hosted.identities, hosted.content, ship, {}, "VenueBrineHighport", 2500,
-		           0.0)
+		           registry, hosted.identities, hosted.content, ship, {}, "VenueBreidablik", 2500, 0.0)
 		    .fuelled;
 	};
 
@@ -1348,9 +1346,9 @@ TEST_CASE("Its hold full of a lot, a policy estimates a refuel at the pellets th
 	// unsold totes loaded back to fill it.
 	registry.get<World::Fuel>(ship).pellets = 0.01;
 	hosted.Lot(160, 16'000);
-	REQUIRE(hosted.Line("Ada", "VenueOreDeepsStation", "ItemFusionPellets").asks.size() > 0);
+	REQUIRE(hosted.Line("Ada", "VenueHiminbjorg", "ItemFusionPellets").asks.size() > 0);
 
-	// Deeps sells pellets, but with no room for a tote of them the leg to Brine is estimated on what
+	// Deeps sells pellets, but with no room for a tote of them the leg to Briseis is estimated on what
 	// the magazine holds; a tote's room, and it is estimated refuelled.
 	CHECK_FALSE(fuelled());
 	registry.get<World::Cargo>(ship).lots = {{"ItemFurs", 159}};

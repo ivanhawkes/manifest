@@ -276,18 +276,18 @@ decimal text per the item's unit (from `source/tools/console/tests/ManifestConso
 host trading
 provision Ada "Ada Co"
 step
-observe Ada                                  # Ore live, Brine a stale starting report
-book VenueOreHighport ItemFurs               # the host's view of the book: the broker's ladder
-trade buy Ada VenueOreHighport ItemFurs 2 <ask from the report>
+observe Ada                                  # Phestos live, Briseis a stale starting report
+book VenueKaupangr ItemFurs               # the host's view of the book: the broker's ladder
+trade buy Ada VenueKaupangr ItemFurs 2 <ask from the report>
 step                                         # Manifest.Trade.Place: Succeeded
-trade buy Ada VenueBrineHighport ItemFurs 1 1
+trade buy Ada VenueBreidablik ItemFurs 1 1
 step                                         # a bid under the market rests as Order<n>
 cancel Ada Order<n>
 step                                         # Manifest.Trade.Cancel: Succeeded
 ```
 
 `observe` prints each report as live, or stale with its age, for example
-`VenueBrineHighport: stale starting report, observed 0.0 simulation minutes ago`, and each good as
+`VenueBreidablik: stale starting report, observed 0.0 simulation minutes ago`, and each good as
 `ItemFurs: bid 103.971304 (2 totes, 4 prices), ask ..., 0 totes sold, never sold`. `book` is the
 host's development view of every resting order and is refused when connected to a server. The
 whole command set is in [The console](console.md#the-commands).
@@ -300,7 +300,7 @@ A test admits a `Place` as the principal's next request and steps the world (aft
 ```cpp
 const std::uint64_t sequence = requests.NextSequence(actor);
 const std::vector<std::byte> bytes = BinaryArchive::Write(
-    Manifest::Trade::Place{"VenueOreHighport", "ItemFurs", Side::Buy, 3, 120'000'000},
+    Manifest::Trade::Place{"VenueKaupangr", "ItemFurs", Side::Buy, 3, 120'000'000},
     FormatVersion{Manifest::Trade::kVersion});
 requests.Admit(
     world, actor, sequence, std::string{Manifest::Trade::kPlace}, Manifest::Trade::kVersion, bytes);

@@ -362,12 +362,12 @@ Queued Host's request 1 in order 1: it runs at the next step.
 ... Manifest.Company.Provision: Succeeded at step 0
 > observe Ada
 ... Company1 'Ada Co': 25000 credits
-... Ship1 'Kestrel' HullLoneTraderStarter, docked at VenueOreHighport
-> cargo load Ada Ship1 VenueOreHighport ItemCopper 3
+... Ship1 'Kestrel' HullLoneTraderStarter, docked at VenueKaupangr
+> cargo load Ada Ship1 VenueKaupangr ItemCopper 3
 Queued Ada's request 1 in order 2: it runs at the next step.
 > step
 ... InsufficientStock at step 1
-> cargo load Bea Ship1 VenueOreHighport ItemCopper 3
+> cargo load Bea Ship1 VenueKaupangr ItemCopper 3
 Refused: NotAuthorised.
 ```
 

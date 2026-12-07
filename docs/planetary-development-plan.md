@@ -194,10 +194,10 @@ The scenario already has both kinds of venue, but the private one admits every s
 
 ```yaml
   # A private dock, on its owner's terms.
-  - venueId: VenueCassiterDock
-    systemId: SystemCrucible
-    planetId: PlanetCassiter
-    operatorId: OrganisationCassiterMining
+  - venueId: VenueDyflinn
+    systemId: SystemCales
+    planetId: PlanetCassiopea
+    operatorId: OrganisationCassiopeaMining
     public: false
     operational: true
     layout: highport

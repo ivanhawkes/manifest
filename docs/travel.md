@@ -34,7 +34,7 @@ cruises are timed ([D-090](decision-ledger.md#d-090)):
 - **A cruise profile.** The Manifest mode gives two in `data/game-mode/manifest.yaml`. A *manned*
   hull (one whose `occupants` is above 0 or left open) may boost at 2 g for at most 4 hours of the
   trip, 2 at each end, and sustain 1 g between. An *unmanned* hull holds 12 g throughout. Content
-  gives each hull's drive the profile that fits it. Ore to Brine, about 396 million km, then takes
+  gives each hull's drive the profile that fits it. Phestos to Briseis, about 396 million km, then takes
   days.
 - **The power law.** Astralis gives no profile, so its drives keep the time-compressed cruise of
   `data/docks/drives/` ([D-088](decision-ledger.md#d-088)), a few minutes a cruise. A ship with no
@@ -208,7 +208,7 @@ refused `InvalidQuantity`. As the journey starts, for each sphere the drive keep
   licence (`Fleet::SetRevoker`, which `company` sets to `Company::Revoke`).
 
 The journey records `override` and its `fine`, shown in the ship's view. The fixture's pulse carrier
-overriding from Ore's yards to Brine's lies in four spheres at each end, the yards', the planet's and
+overriding from Phestos's yards to Briseis's lies in four spheres at each end, the yards', the planet's and
 two highports', and is fined 145,012 credits for each, 1,160,096 in all.
 
 ### Refuelling
@@ -283,13 +283,13 @@ whole percent and the acceleration is in tenths of g. Both are optional, at 100 
 Connected to a server, the principal is left out.
 
 ```
-travel Ada Ship1 VenueBrineHighport 50 0.5
+travel Ada Ship1 VenueBreidablik 50 0.5
 step 2m
 observe Ada
 ```
 
 The snapshot shows the ship's journey as it goes, for example
-`Ship1 'Ada Co 1' HullLoneTraderStarter, undocked, Cruising to VenueBrineHighport`
+`Ship1 'Ada Co 1' HullLoneTraderStarter, undocked, Cruising to VenueBreidablik`
 (`source/tools/console/tests/ManifestConsoleTests.cpp`). Refuelling is on until the console's
 `refuel <principal> <ship> off` turns it off.
 
@@ -297,10 +297,10 @@ In C++, a test sends the command through the request ledger as a player would
 (`source/game/travel/tests/TravelTests.cpp`):
 
 ```cpp
-// Ada's Ship1 to Brine's highport at 50% thrust and 1 g.
+// Ada's Ship1 to Briseis's highport at 50% thrust and 1 g.
 hosted.Run(
     kAda, Travel::kTravel, Travel::kVersion,
-    Travel::Travel{"Ship1", "VenueBrineHighport", 5000, 1000});
+    Travel::Travel{"Ship1", "VenueBreidablik", 5000, 1000});
 
 // Turning refuelling off for the ship.
 hosted.Run(kAda, Company::kSetRefuel, Company::kVersion, Company::SetRefuel{"Ship1", false});

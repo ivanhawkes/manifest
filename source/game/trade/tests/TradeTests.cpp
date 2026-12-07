@@ -63,7 +63,7 @@ const Manifest::Content::ContentSet &Trading()
 
 const Actor kAda{ActorKind::Principal, "Ada"};
 const Actor kBea{ActorKind::Principal, "Bea"};
-constexpr std::string_view kOre = "VenueOreHighport";
+constexpr std::string_view kPhestos = "VenueKaupangr";
 constexpr std::string_view kFurs = "ItemFurs";
 
 
@@ -141,7 +141,7 @@ struct Hosted
 	// The order admitted as the actor's next and run in the next step.
 	Result Place(
 	    const Actor &actor, Side side, std::uint64_t totes, std::int64_t limit,
-	    std::string_view item = kFurs, std::string_view venue = kOre)
+	    std::string_view item = kFurs, std::string_view venue = kPhestos)
 	{
 		const std::uint64_t sequence = requests.NextSequence(actor);
 		REQUIRE(
@@ -162,7 +162,7 @@ struct Hosted
 			REQUIRE(
 			    Admit(
 			        actor, kPlace,
-			        Manifest::Trade::Place{std::string{kOre}, std::string{kFurs}, side, 1, limit})
+			        Manifest::Trade::Place{std::string{kPhestos}, std::string{kFurs}, side, 1, limit})
 			        .status == Receipt::Status::Queued);
 			if ((order + 1) % Manifest::Command::kPendingPerActor == 0)
 				world.Step();
@@ -195,9 +195,9 @@ struct Hosted
 		const entt::entity entity = identities.Find(owner, std::string{id});
 		REQUIRE(entity != entt::null);
 		for (const World::Holding &holding : world.Registry().get<const World::Stock>(entity).holdings)
-			if (holding.venueId == kOre && holding.itemId == item)
+			if (holding.venueId == kPhestos && holding.itemId == item)
 				return holding;
-		return {std::string{kOre}, std::string{item}, 0, 0};
+		return {std::string{kPhestos}, std::string{item}, 0, 0};
 	}
 
 
@@ -205,7 +205,7 @@ struct Hosted
 	{
 		world.Registry()
 		    .get<World::Stock>(identities.Find(Kind::Company, std::string{company}))
-		    .holdings = {{std::string{kOre}, std::string{item}, totes, 0}};
+		    .holdings = {{std::string{kPhestos}, std::string{item}, totes, 0}};
 	}
 
 
@@ -276,18 +276,16 @@ TEST_CASE(
 
 	// A tote of furs is 18.75 of them: two at 100 credits are 3,750, a fee of 15 on each side.
 	REQUIRE(hosted.Place(kBea, Side::Sell, 2, Credits(100)) == Result::Succeeded);
-	CHECK(
-	    hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueOreHighport", "ItemFurs", 0, 2});
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 0, 2});
 	const std::int64_t credits = hosted.Credits();
 	const std::uint64_t totes = hosted.Totes();
 
 	// Ada bids 120 for three: 2,250 a tote and a fee of 9, 6,777 in escrow.
 	REQUIRE(hosted.Place(kAda, Side::Buy, 3, Credits(120)) == Result::Succeeded);
-	CHECK(
-	    hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueOreHighport", "ItemFurs", 2, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueKaupangr", "ItemFurs", 2, 0});
 	CHECK(hosted.Held(Kind::Company, "CompanyB").reserved == 0);
 	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 + 3'750 - 15);
-	CHECK(hosted.Balance(Kind::VenueAccount, kOre) == 30);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 30);
 	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 6'777);
 	CHECK_FALSE(hosted.Placed("CompanyB", 1));
 	const auto rest = hosted.Placed("CompanyA", 1);
@@ -314,7 +312,7 @@ TEST_CASE("A sell's reserved totes cannot load, and come back when it is cancell
 	hosted.Give("CompanyA", 4);
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.identities.Create(registry, Kind::Ship, "Ship1");
-	registry.emplace<World::Ship>(ship, "CompanyA", "HullLoneTraderStarter", std::string{kOre});
+	registry.emplace<World::Ship>(ship, "CompanyA", "HullLoneTraderStarter", std::string{kPhestos});
 	registry.emplace<World::Cargo>(ship);
 	REQUIRE(hosted.Place(kAda, Side::Sell, 3, Credits(100)) == Result::Succeeded);
 	const auto load = [&](std::uint64_t totes)
@@ -322,15 +320,14 @@ TEST_CASE("A sell's reserved totes cannot load, and come back when it is cancell
 		const std::uint64_t sequence = hosted.requests.NextSequence(kAda);
 		hosted.Admit(
 		    kAda, Manifest::Company::kLoad,
-		    Manifest::Company::Move{"Ship1", std::string{kOre}, std::string{kFurs}, totes});
+		    Manifest::Company::Move{"Ship1", std::string{kPhestos}, std::string{kFurs}, totes});
 		hosted.world.Step();
 		return hosted.Outcome(kAda, sequence);
 	};
 	CHECK(load(2) == Result::InsufficientStock);
 	CHECK(load(1) == Result::Succeeded);
 	REQUIRE(hosted.Cancel(kAda, hosted.Placed("CompanyA", 1)->first) == Result::Succeeded);
-	CHECK(
-	    hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueOreHighport", "ItemFurs", 3, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueKaupangr", "ItemFurs", 3, 0});
 }
 
 
@@ -343,7 +340,7 @@ TEST_CASE("Within a price the older order fills first, and a better price before
 	hosted.Give("CompanyB", 1);
 	hosted.world.Registry()
 	    .get<World::Stock>(hosted.identities.Find(Kind::Company, "CompanyC"))
-	    .holdings = {{std::string{kOre}, std::string{kFurs}, 1, 0}};
+	    .holdings = {{std::string{kPhestos}, std::string{kFurs}, 1, 0}};
 
 	// Bea's first at 100, then Ada's at 100, then Cy's under both at 90.
 	REQUIRE(hosted.Place(kBea, Side::Sell, 1, Credits(100)) == Result::Succeeded);
@@ -394,8 +391,7 @@ TEST_CASE("An order matches until the step it expires at, and that step's sweep 
 	CHECK(hosted.Held(Kind::Company, "CompanyA").available == 1);
 	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == before - 1'883);
 	CHECK_FALSE(hosted.Placed("CompanyB", 1));
-	CHECK(
-	    hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueOreHighport", "ItemFurs", 1, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 1, 0});
 }
 
 
@@ -416,16 +412,16 @@ TEST_CASE("A refused order writes nothing a trade would")
 		std::string_view venue;
 		Result expected;
 	} refused[]{
-	    {Side::Buy, 1, Credits(100), "ItemBronze", kOre, Result::UnknownTarget},
+	    {Side::Buy, 1, Credits(100), "ItemBronze", kPhestos, Result::UnknownTarget},
 	    {Side::Buy, 1, Credits(100), kFurs, "VenueNowhere", Result::UnknownTarget},
-	    {Side::Buy, 0, Credits(100), kFurs, kOre, Result::InvalidQuantity},
-	    {Side::Buy, Manifest::Core::kMaxWarehouseTotes + 1, Credits(100), kFurs, kOre,
+	    {Side::Buy, 0, Credits(100), kFurs, kPhestos, Result::InvalidQuantity},
+	    {Side::Buy, Manifest::Core::kMaxWarehouseTotes + 1, Credits(100), kFurs, kPhestos,
 	     Result::InvalidQuantity},
-	    {Side::Buy, 1, 0, kFurs, kOre, Result::InvalidPrice},
-	    {Side::Sell, 1, -1, kFurs, kOre, Result::InvalidPrice},
-	    {Side::Buy, 100'000, huge, kFurs, kOre, Result::InvalidPrice},
-	    {Side::Buy, 14, Credits(100), kFurs, kOre, Result::InsufficientFunds},
-	    {Side::Sell, 6, Credits(100), kFurs, kOre, Result::InsufficientStock},
+	    {Side::Buy, 1, 0, kFurs, kPhestos, Result::InvalidPrice},
+	    {Side::Sell, 1, -1, kFurs, kPhestos, Result::InvalidPrice},
+	    {Side::Buy, 100'000, huge, kFurs, kPhestos, Result::InvalidPrice},
+	    {Side::Buy, 14, Credits(100), kFurs, kPhestos, Result::InsufficientFunds},
+	    {Side::Sell, 6, Credits(100), kFurs, kPhestos, Result::InsufficientStock},
 	};
 	for (const auto &[side, totes, limit, item, venue, expected] : refused)
 	{
@@ -448,7 +444,7 @@ TEST_CASE("Two buys in one step compete for one account's funds, in admission or
 
 	// 13 totes at 100 are 24,479 with fees, of Ada's 25,000.
 	const Manifest::Trade::Place thirteen{
-	    std::string{kOre}, std::string{kFurs}, Side::Buy, 13, Credits(100)};
+	    std::string{kPhestos}, std::string{kFurs}, Side::Buy, 13, Credits(100)};
 	REQUIRE(hosted.Admit(kAda, kPlace, thirteen).status == Receipt::Status::Queued);
 	REQUIRE(hosted.Admit(kAda, kPlace, thirteen).status == Receipt::Status::Queued);
 	hosted.world.Step();
@@ -492,9 +488,9 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 {
 	Hosted hosted{true};
 
-	// Ore makes furs and Brine wants them: Ore's native price, 58.931104, its target the 21 totes it is
-	// seeded with, in rungs of 3, each priced at its middle on 58.931104 x 4 x 21 / (21 + 3h), the
-	// asks 5% over it rounded up and the bids 5% under rounded down.
+	// Phestos makes furs and Briseis wants them: Phestos's native price, 58.931104, its target the 21
+	// totes it is seeded with, in rungs of 3, each priced at its middle on 58.931104 x 4 x 21 / (21 +
+	// 3h), the asks 5% over it rounded up and the bids 5% under rounded down.
 	const Business start = hosted.Now();
 	std::map<std::tuple<std::string, std::string, Side>, std::vector<World::Order>> ladders;
 	for (const auto &[id, order] : start.orders)
@@ -507,7 +503,7 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 	const auto limits = [&](Side side)
 	{
 		std::vector<std::pair<std::uint64_t, std::int64_t>> rungs;
-		for (const World::Order &order : ladders[{std::string{kOre}, std::string{kFurs}, side}])
+		for (const World::Order &order : ladders[{std::string{kPhestos}, std::string{kFurs}, side}])
 			rungs.emplace_back(order.totes, order.limit);
 		std::ranges::sort(
 		    rungs, {},
@@ -525,7 +521,7 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 	CHECK(
 	    limits(Side::Buy) == std::vector<std::pair<std::uint64_t, std::int64_t>>{
 	                             {3, 53'137'876}, {3, 48'232'842}, {3, 44'156'827}, {3, 40'716'035}});
-	CHECK(hosted.Held(Kind::Broker, kOre).reserved == 12);
+	CHECK(hosted.Held(Kind::Broker, kPhestos).reserved == 12);
 
 	// Ada lifts six totes, walking two rungs: 18.75 furs a tote, 3,678 and 4,147 credits, 15 and 17 in
 	// fees.
@@ -533,8 +529,8 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 	CHECK(hosted.Held(Kind::Company, "CompanyA").available == 6);
 	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 3'678 - 15 - 4'147 - 17);
 
-	// The turn's last step is 59: then each broker posts afresh the ladders its stock has moved, Ore's
-	// furs alone, four rungs a side from 15 totes, and keeps the rest as they were.
+	// The turn's last step is 59: then each broker posts afresh the ladders its stock has moved,
+	// Phestos's furs alone, four rungs a side from 15 totes, and keeps the rest as they were.
 	while (hosted.world.Clock().Step() < 59)
 		hosted.world.Step();
 	const Business before = hosted.Now();
@@ -543,13 +539,13 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 	std::size_t furs = 0;
 	for (const auto &[id, order] : after.orders)
 	{
-		const bool moved = order.venueId == kOre && order.itemId == kFurs;
+		const bool moved = order.venueId == kPhestos && order.itemId == kFurs;
 		furs += moved ? 1 : 0;
 		CHECK(before.orders.contains(id) != moved);
 	}
 	CHECK(furs == 2 * kLevels);
 	CHECK(after.orders.size() == before.orders.size() + 2);
-	CHECK(hosted.Held(Kind::Broker, kOre).reserved == 12);
+	CHECK(hosted.Held(Kind::Broker, kPhestos).reserved == 12);
 
 	// Selling them back walks its bids from 16.5 totes, 66.704994 and 59.153485: 3,752 and 3,327
 	// credits, 16 and 14 in fees. The round trip meets the same middles of the curve, and loses the
@@ -562,10 +558,11 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 
 TEST_CASE("The dearest ask is under 52 times its good's base price, and 27.3 at the shipped spread")
 {
-	// Furs at the dearest base price content accepts, Decimal::Max() / 52, wanted at Ore alone and made
-	// nowhere: the market's scarcity cap, 5, and Ore's want, 1.3, make Ore's native price 6.5 times the
-	// base. Its broker holds 1 tote of a target of 10,000, so its one ask is on the curve at half a
-	// tote, 4 x 10,000 / (10,000 + 1.5) times the native price, then half the spread over it.
+	// Furs at the dearest base price content accepts, Decimal::Max() / 52, wanted at Phestos alone and
+	// made nowhere: the market's scarcity cap, 5, and Phestos's want, 1.3, make Phestos's native
+	// price 6.5 times the base. Its broker holds 1 tote of a target of 10,000, so its one ask is on the
+	// curve at half a tote, 4 x 10,000 / (10,000 + 1.5) times the native price, then half the spread
+	// over it.
 	const auto dearest = [](int spreadBps)
 	{
 		Manifest::Content::ContentSet content = Trading();
@@ -580,21 +577,21 @@ TEST_CASE("The dearest ask is under 52 times its good's base price, and 27.3 at 
 				if (entry.itemId == kFurs)
 				{
 					entry.production = 0.0;
-					entry.demand = venue.venueId == kOre ? 1.0 : 0.0;
-					entry.stock = venue.venueId == kOre ? 10'000 : entry.stock;
+					entry.demand = venue.venueId == kPhestos ? 1.0 : 0.0;
+					entry.stock = venue.venueId == kPhestos ? 10'000 : entry.stock;
 				}
 		content.tuning.brokers.spreadBps = spreadBps;
 		Hosted hosted{false, content};
 		for (World::Holding &holding :
 		     hosted.world.Registry()
-		         .get<World::Stock>(hosted.identities.Find(Kind::Broker, std::string{kOre}))
+		         .get<World::Stock>(hosted.identities.Find(Kind::Broker, std::string{kPhestos}))
 		         .holdings)
-			if (holding.venueId == kOre && holding.itemId == kFurs)
+			if (holding.venueId == kPhestos && holding.itemId == kFurs)
 				holding.available = 1;
 		Quote(hosted.world, hosted.identities, content);
 		std::vector<World::Order> asks;
 		for (const auto &[id, order] : hosted.Now().orders)
-			if (order.venueId == kOre && order.itemId == kFurs && order.side == Side::Sell)
+			if (order.venueId == kPhestos && order.itemId == kFurs && order.side == Side::Sell)
 				asks.push_back(order);
 		REQUIRE(asks.size() == 1);
 		CHECK(asks[0].totes == 1);
@@ -712,7 +709,7 @@ TEST_CASE("A save with an open order loads and carries on as the world it came f
 namespace
 {
 const Actor kHost{ActorKind::Administrator, "Host"};
-constexpr std::string_view kBrine = "VenueBrineHighport";
+constexpr std::string_view kBriseis = "VenueBreidablik";
 
 
 const Manifest::Content::VenueDefinition &Venue(std::string_view venueId)
@@ -725,7 +722,8 @@ const Manifest::Content::VenueDefinition &Venue(std::string_view venueId)
 }
 
 
-// A new player, provisioned by the host in a step of its own: Company<n>, its Ship<n> docked at Ore.
+// A new player, provisioned by the host in a step of its own: Company<n>, its Ship<n> docked at
+// Phestos.
 void Provision(Hosted &hosted, const std::string &principal)
 {
 	REQUIRE(
@@ -788,11 +786,11 @@ TEST_CASE("A new player sees their own station live, and the rest of their syste
 	Provision(hosted, "Cai");
 	REQUIRE(hosted.world.Clock().Step() == 1);
 
-	// Docked at Ore, observed as the step ended; Brine a starting report from the step's start.
-	CHECK(ReportOf(hosted, "Cai", kOre) == Current(hosted, kOre, 1));
-	World::Report spawn = Current(hosted, kBrine, 0);
+	// Docked at Phestos, observed as the step ended; Briseis a starting report from the step's start.
+	CHECK(ReportOf(hosted, "Cai", kPhestos) == Current(hosted, kPhestos, 1));
+	World::Report spawn = Current(hosted, kBriseis, 0);
 	spawn.source = World::Source::Starting;
-	const World::Report brine = ReportOf(hosted, "Cai", kBrine);
+	const World::Report brine = ReportOf(hosted, "Cai", kBriseis);
 	CHECK(brine == spawn);
 
 	// Its own and its system's eleven other stations, the yards among them.
@@ -801,28 +799,29 @@ TEST_CASE("A new player sees their own station live, and the rest of their syste
 	CHECK(LineOf(brine, "ItemSalt").sold == 0);
 	CHECK(LineOf(brine, "ItemSalt").lastPrice == 0);
 
-	// A trade at Brine, unseen: the report and its observation stay as they were.
+	// A trade at Briseis, unseen: the report and its observation stay as they were.
 	const World::Line salt = LineOf(brine, "ItemSalt");
-	REQUIRE(hosted.Place(kAda, Side::Buy, 1, salt.Ask(), "ItemSalt", kBrine) == Result::Succeeded);
+	REQUIRE(hosted.Place(kAda, Side::Buy, 1, salt.Ask(), "ItemSalt", kBriseis) == Result::Succeeded);
 	const std::uint64_t traded = hosted.world.Clock().Step() - 1;
-	CHECK(ReportOf(hosted, "Cai", kBrine) == brine);
-	CHECK(ReportOf(hosted, "Cai", kOre).observed == hosted.world.Clock().Step());
+	CHECK(ReportOf(hosted, "Cai", kBriseis) == brine);
+	CHECK(ReportOf(hosted, "Cai", kPhestos).observed == hosted.world.Clock().Step());
 
-	// Docked at Brine it is live there, the trade in it once; Ore stays as it was when the ship left.
-	Dock(hosted, "Ship1", kBrine);
+	// Docked at Briseis it is live there, the trade in it once; Phestos stays as it was when the ship
+	// left.
+	Dock(hosted, "Ship1", kBriseis);
 	const std::uint64_t left = hosted.world.Clock().Step();
 	hosted.world.Step();
-	const World::Report live = ReportOf(hosted, "Cai", kBrine);
+	const World::Report live = ReportOf(hosted, "Cai", kBriseis);
 	CHECK(live.source == World::Source::Docked);
 	CHECK(live.observed == hosted.world.Clock().Step());
 	CHECK(LineOf(live, "ItemSalt").sold == 1);
 	CHECK(LineOf(live, "ItemSalt").lastPrice == salt.Ask());
 	CHECK(LineOf(live, "ItemSalt").lastStep == traded);
-	const World::Report ore = ReportOf(hosted, "Cai", kOre);
-	CHECK(ore.observed == left);
-	REQUIRE(hosted.Place(kAda, Side::Buy, 1, LineOf(ore, "ItemFurs").Ask()) == Result::Succeeded);
-	CHECK(ReportOf(hosted, "Cai", kOre) == ore);
-	CHECK(LineOf(Current(hosted, kOre, 0), "ItemFurs").sold == 1);
+	const World::Report phestos = ReportOf(hosted, "Cai", kPhestos);
+	CHECK(phestos.observed == left);
+	REQUIRE(hosted.Place(kAda, Side::Buy, 1, LineOf(phestos, "ItemFurs").Ask()) == Result::Succeeded);
+	CHECK(ReportOf(hosted, "Cai", kPhestos) == phestos);
+	CHECK(LineOf(Current(hosted, kPhestos, 0), "ItemFurs").sold == 1);
 }
 
 
@@ -834,21 +833,22 @@ TEST_CASE("A fleet's second ship keeps a station live; as the last leaves, the s
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity second = hosted.identities.Create(registry, Kind::Ship, "ShipX");
 	registry.emplace<World::Ship>(
-	    second, "Company1", Trading().scenarios.at(Trading().scenario).starterHull, std::string{kOre});
+	    second, "Company1", Trading().scenarios.at(Trading().scenario).starterHull,
+	    std::string{kPhestos});
 
 	Dock(hosted, "Ship1", "");
 	hosted.world.Step();
-	CHECK(ReportOf(hosted, "Cai", kOre).observed == hosted.world.Clock().Step());
+	CHECK(ReportOf(hosted, "Cai", kPhestos).observed == hosted.world.Clock().Step());
 
 	// The last of Cai's ships leaves in the step Ada buys there.
-	const World::Report before = ReportOf(hosted, "Cai", kOre);
+	const World::Report before = ReportOf(hosted, "Cai", kPhestos);
 	Dock(hosted, "ShipX", "");
 	REQUIRE(hosted.Place(kAda, Side::Buy, 2, LineOf(before, "ItemFurs").Ask()) == Result::Succeeded);
-	CHECK(ReportOf(hosted, "Cai", kOre) == before);
-	const World::Report dees = ReportOf(hosted, "Dee", kOre);
+	CHECK(ReportOf(hosted, "Cai", kPhestos) == before);
+	const World::Report dees = ReportOf(hosted, "Dee", kPhestos);
 	CHECK(dees.observed == hosted.world.Clock().Step());
 	CHECK(LineOf(dees, "ItemFurs").sold == 2);
-	CHECK(dees != ReportOf(hosted, "Cai", kOre));
+	CHECK(dees != ReportOf(hosted, "Cai", kPhestos));
 }
 
 
@@ -860,7 +860,7 @@ TEST_CASE("A report's sales are its window's fills, each once, and a frozen repo
 	const std::uint64_t window = SalesWindowSteps(hosted.world, Trading());
 	REQUIRE(window == 3600);
 
-	const World::Report quoted = ReportOf(hosted, "Dee", kOre);
+	const World::Report quoted = ReportOf(hosted, "Dee", kPhestos);
 	const std::int64_t furs = LineOf(quoted, "ItemFurs").Ask();
 	REQUIRE(hosted.Place(kAda, Side::Buy, 2, furs) == Result::Succeeded);
 	const std::uint64_t first = hosted.world.Clock().Step() - 1;
@@ -871,7 +871,7 @@ TEST_CASE("A report's sales are its window's fills, each once, and a frozen repo
 	const std::uint64_t last = hosted.world.Clock().Step() - 1;
 
 	// The buyer's and the seller's side of a fill are one sale.
-	World::Report dees = ReportOf(hosted, "Dee", kOre);
+	World::Report dees = ReportOf(hosted, "Dee", kPhestos);
 	CHECK(LineOf(dees, "ItemFurs").sold == 3);
 	CHECK(LineOf(dees, "ItemCopper").sold == 1);
 	CHECK(LineOf(dees, "ItemLentils").sold == 0);
@@ -880,23 +880,23 @@ TEST_CASE("A report's sales are its window's fills, each once, and a frozen repo
 	// Cai's ship leaves, and Cai's report stops with it.
 	Dock(hosted, "Ship1", "");
 	hosted.world.Step();
-	const World::Report frozen = ReportOf(hosted, "Cai", kOre);
+	const World::Report frozen = ReportOf(hosted, "Cai", kPhestos);
 
 	// The window moves past the first fill, then past every fill, the last sale kept.
 	while (hosted.world.Clock().Step() < first + window + 1)
 		hosted.world.Step();
-	dees = ReportOf(hosted, "Dee", kOre);
+	dees = ReportOf(hosted, "Dee", kPhestos);
 	CHECK(dees.since == first + 1);
 	CHECK(LineOf(dees, "ItemFurs").sold == 1);
 	while (hosted.world.Clock().Step() < last + window + 1)
 		hosted.world.Step();
-	dees = ReportOf(hosted, "Dee", kOre);
+	dees = ReportOf(hosted, "Dee", kPhestos);
 	CHECK(LineOf(dees, "ItemFurs").sold == 0);
 	CHECK(LineOf(dees, "ItemFurs").lastStep == last - 1);
 	CHECK(LineOf(dees, "ItemFurs").lastPrice == furs);
 	CHECK(LineOf(dees, "ItemCopper").lastStep == last);
 
-	CHECK(ReportOf(hosted, "Cai", kOre) == frozen);
+	CHECK(ReportOf(hosted, "Cai", kPhestos) == frozen);
 	CHECK(LineOf(frozen, "ItemFurs").sold == 3);
 }
 
@@ -934,7 +934,7 @@ TEST_CASE("A save keeps each player's reports and each market's sales, and refus
 	Hosted hosted{true};
 	Provision(hosted, "Cai");
 	REQUIRE(
-	    hosted.Place(kAda, Side::Buy, 1, LineOf(ReportOf(hosted, "Cai", kOre), "ItemFurs").Ask()) ==
+	    hosted.Place(kAda, Side::Buy, 1, LineOf(ReportOf(hosted, "Cai", kPhestos), "ItemFurs").Ask()) ==
 	    Result::Succeeded);
 	Dock(hosted, "Ship1", "");
 	hosted.world.Step();
@@ -943,13 +943,13 @@ TEST_CASE("A save keeps each player's reports and each market's sales, and refus
 	Hosted loaded;
 	loaded.world.Load(save);
 	CHECK(ReportsOf(loaded, "Cai") == ReportsOf(hosted, "Cai"));
-	CHECK(Current(loaded, kOre, 0) == Current(hosted, kOre, 0));
-	Dock(loaded, "Ship1", kOre);
-	Dock(hosted, "Ship1", kOre);
+	CHECK(Current(loaded, kPhestos, 0) == Current(hosted, kPhestos, 0));
+	Dock(loaded, "Ship1", kPhestos);
+	Dock(hosted, "Ship1", kPhestos);
 	loaded.world.Step();
 	hosted.world.Step();
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
-	CHECK(LineOf(ReportOf(loaded, "Cai", kOre), "ItemFurs").sold == 1);
+	CHECK(LineOf(ReportOf(loaded, "Cai", kPhestos), "ItemFurs").sold == 1);
 
 	entt::registry &registry = hosted.world.Registry();
 
@@ -983,14 +983,14 @@ TEST_CASE("A tender prices a good at the lowest ask on the venue's book, or its 
 {
 	Hosted hosted;
 	const auto price = [&](std::string_view item)
-	{ return TenderPrice(hosted.world, hosted.identities, Trading(), kOre, item); };
+	{ return TenderPrice(hosted.world, hosted.identities, Trading(), kPhestos, item); };
 
 	// No broker has quoted: nothing is offered, so the native price.
 	const std::optional<std::int64_t> native = price(kFurs);
 	REQUIRE(native);
 	CHECK(*native > 0);
 
-	// Ore's market does not price tin.
+	// Phestos's market does not price tin.
 	CHECK_FALSE(price("ItemTin"));
 
 	// A bid is not an offer; the lowest of the asks is the price.

@@ -279,11 +279,11 @@ The starter's life support, from `data/ships/hulls.yaml`, and a venue's connecti
       oxygenTanks: [10, 10, 10]
       scrubberCartridges: 1
 
-  - venueId: VenueOreHighport
+  - venueId: VenueKaupangr
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
+    lifeSupportCapacity: 15
 ```
 
 In the [console](console.md), `observe` shows a ship's life support, and `service` queues a
@@ -294,7 +294,7 @@ resupply (`source/tools/console/tests/ManifestConsoleTests.cpp`):
 > provision Ada "Ada Co"
 > step
 > observe Ada
-    life support: 30.000 kg of oxygen in 3 tanks, cartridges of 30.000 occupant-days, connected at VenueOreHighport
+    life support: 30.000 kg of oxygen in 3 tanks, cartridges of 30.000 occupant-days, connected at VenueKaupangr
 > service refill Ada Ship1
 > step
 Manifest.Company.Refill: CapacityExceeded

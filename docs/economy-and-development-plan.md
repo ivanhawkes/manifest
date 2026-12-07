@@ -402,9 +402,9 @@ regions are the trade. Queue: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by
 | Ruined, advanced | Short for good through pollution, soil erosion and depleted soil, until remediation projects win some back. |
 | Resource (mining and other colonies) | Little or no food of its own: it imports its food, and some its water, wholly or in part. |
 
-The scenarios already follow these kinds. In `data/scenarios/trading.yaml` Ore Highlands grows rice
-and lentils and Brine Coast wheat and chickpeas; Ore Deeps and Brine Saltworks are mining colonies
-growing none. In `data/scenarios/governance.yaml` Forge's regions grow their staples and Cassiter
+The scenarios already follow these kinds. In `data/scenarios/trading.yaml` Phestos Highlands grows rice
+and lentils and Briseis Coast wheat and chickpeas; Phestos Deeps and Briseis Saltworks are mining colonies
+growing none. In `data/scenarios/governance.yaml` Glaukos's regions grow their staples and Cassiopea
 sells tin. L33 applies the kinds to regions generated as they are spawned.
 
 **Open**

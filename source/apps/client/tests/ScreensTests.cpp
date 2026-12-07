@@ -107,7 +107,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	}
 	game.Show(ClientGame::kMarket);
 	ui.Update(0.0);
-	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "venue") == "VenueOreHighport");
+	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "venue") == "VenueKaupangr");
 	CHECK_FALSE(ui.ElementText(game.Document(ClientGame::kMarket), "ask-0").empty());
 
 	// Its tenders come once the model hears the market is shown: none as the world starts.

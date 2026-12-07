@@ -297,7 +297,7 @@ log can show, not an authenticity check. The manifest itself is what a world is 
 ### Fixture
 
 The trading scenario run end to end through the public commands and queries
-(`source/test/FixtureTests.cpp`, ctest `fixture*`): bought at Ore, flown to Brine, sold, the ship
+(`source/test/FixtureTests.cpp`, ctest `fixture*`): bought at Phestos, flown to Briseis, sold, the ship
 upgraded, with the economy, life support and observations running. It is the cross-feature evidence.
 See [build and gates](build-and-gates.md).
 
@@ -746,7 +746,7 @@ stations and jump points, each a Jettison frame. A scenario names the systems it
 
 The scenario's `starterVenue`, where every new player and NPC trader starts: an operational public
 station that docks the starter hull and has life support (D-089). In the trading scenario it is
-`VenueOreHighport`. See [companies, ships and cargo](companies.md).
+`VenueKaupangr`. See [companies, ships and cargo](companies.md).
 
 ### Station
 

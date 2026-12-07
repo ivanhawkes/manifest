@@ -68,10 +68,10 @@ TEST_CASE(
 	// each: a station of each region and each planet's yards (W22b).
 	CHECK(registry.view<const Account>().size() == 54);
 
-	// Ore's broker holds the venue's stock, 21 totes of furs, with the authored treasury.
-	const entt::entity broker = hosted.identities.Find(Kind::Broker, "VenueOreHighport");
+	// Phestos's broker holds the venue's stock, 21 totes of furs, with the authored treasury.
+	const entt::entity broker = hosted.identities.Find(Kind::Broker, "VenueKaupangr");
 	REQUIRE(broker != entt::null);
-	CHECK(registry.get<Broker>(broker).operatorId == "OrganisationAnvilPortAuthority");
+	CHECK(registry.get<Broker>(broker).operatorId == "OrganisationAlbaPortAuthority");
 	const Stock &stock = registry.get<Stock>(broker);
 
 	// Twenty goods, the ships' reaction mass (D-108) and the hauler's deuterium (W22b).
@@ -79,26 +79,27 @@ TEST_CASE(
 	CHECK(!Broken(stock));
 	const auto furs = std::ranges::find(stock.holdings, std::string{"ItemFurs"}, &Holding::itemId);
 	REQUIRE(furs != stock.holdings.end());
-	CHECK(*furs == Holding{"VenueOreHighport", "ItemFurs", 21, 0});
+	CHECK(*furs == Holding{"VenueKaupangr", "ItemFurs", 21, 0});
 	CHECK(
-	    registry.get<Account>(hosted.identities.Find(Kind::BrokerAccount, "VenueOreHighport"))
-	        .balance == 1'000'000);
+	    registry.get<Account>(hosted.identities.Find(Kind::BrokerAccount, "VenueKaupangr")).balance ==
+	    1'000'000);
 	CHECK(
-	    registry.get<Account>(hosted.identities.Find(Kind::VenueAccount, "VenueOreHighport")).balance ==
+	    registry.get<Account>(hosted.identities.Find(Kind::VenueAccount, "VenueKaupangr")).balance ==
 	    0);
 
-	const entt::entity highlands = hosted.identities.Find(Kind::Region, "RegionOreHighlands");
+	const entt::entity highlands = hosted.identities.Find(Kind::Region, "RegionPhestosHighlands");
 	REQUIRE(highlands != entt::null);
 	CHECK(registry.get<Region>(highlands).governorId.empty());
 	CHECK(registry.get<Region>(highlands).population == 25000.0);
-	const entt::entity council = hosted.identities.Find(Kind::Organisation, "OrganisationBrineCouncil");
+	const entt::entity council =
+	    hosted.identities.Find(Kind::Organisation, "OrganisationBriseisCouncil");
 	REQUIRE(council != entt::null);
 	CHECK(registry.get<Organisation>(council).principalId.empty());
 
 	// One region's ID names two accounts, told apart by their kind.
-	CHECK(Balance(hosted, Kind::PublicAccount, "RegionOreHighlands") == 1000000);
-	CHECK(Balance(hosted, Kind::HouseholdAccount, "RegionOreHighlands") == 5000000);
-	CHECK(hosted.identities.Find(Kind::CompanyAccount, "RegionOreHighlands") == entt::null);
+	CHECK(Balance(hosted, Kind::PublicAccount, "RegionPhestosHighlands") == 1000000);
+	CHECK(Balance(hosted, Kind::HouseholdAccount, "RegionPhestosHighlands") == 5000000);
+	CHECK(hosted.identities.Find(Kind::CompanyAccount, "RegionPhestosHighlands") == entt::null);
 
 	CHECK_THROWS_AS(
 	    CreateInitialState(hosted.world, hosted.identities, Trading()), std::invalid_argument);
@@ -167,7 +168,7 @@ TEST_CASE("A load rebuilds the lookup from the saved entities")
 		REQUIRE(found != entt::null);
 		CHECK(loaded.world.Registry().get<Identity>(found).id == identity.id);
 	}
-	CHECK(Balance(loaded, Kind::HouseholdAccount, "RegionBrineCoast") == 5000000);
+	CHECK(Balance(loaded, Kind::HouseholdAccount, "RegionBriseisCoast") == 5000000);
 }
 
 
@@ -184,7 +185,7 @@ TEST_CASE("A save naming two entities alike does not load, and the world is as i
 	const std::uint64_t before = hosted.world.StateHash();
 	CHECK_THROWS_AS(hosted.world.Load(save), Jettison::Serialise::FormatError);
 	CHECK(hosted.world.StateHash() == before);
-	CHECK(hosted.identities.Find(Kind::Region, "RegionOreHighlands") != entt::null);
+	CHECK(hosted.identities.Find(Kind::Region, "RegionPhestosHighlands") != entt::null);
 	CHECK(hosted.identities.Find(Kind::Region, "RegionTwice") == entt::null);
 }
 

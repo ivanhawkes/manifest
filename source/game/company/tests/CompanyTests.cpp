@@ -216,8 +216,8 @@ std::uint64_t Aboard(const CompanyView &company, std::string_view shipId, std::s
 // The fixture's stock, written between the first two steps as bootstrap: no player command makes it.
 void Seed(Hosted &hosted)
 {
-	hosted.Stock("Company1").holdings = {{"VenueForgeHighport", "ItemCopper", 10, 0}};
-	hosted.Stock("Company2").holdings = {{"VenueForgeHighport", "ItemTin", 3, 0}};
+	hosted.Stock("Company1").holdings = {{"VenueJorvik", "ItemCopper", 10, 0}};
+	hosted.Stock("Company2").holdings = {{"VenueJorvik", "ItemTin", 3, 0}};
 }
 } // namespace
 
@@ -228,9 +228,9 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 	CHECK(hosted.Observe(kAda).companies.empty());
 	CHECK(hosted.Provision("Ada") == Result::Succeeded);
 
-	// Its tanks full and its cartridge fresh, once (D-045, D-050), and connected to Ore's life support;
-	// its 4 t of reaction mass tanks and its 12.5 kg pellet magazine full (D-108).
-	const World::LifeSupport granted{{10.0, 10.0, 10.0}, {30.0}, "VenueOreHighport"};
+	// Its tanks full and its cartridge fresh, once (D-045, D-050), and connected to Phestos's life
+	// support; its 4 t of reaction mass tanks and its 12.5 kg pellet magazine full (D-108).
+	const World::LifeSupport granted{{10.0, 10.0, 10.0}, {30.0}, "VenueKaupangr"};
 	const World::Fuel filled{4000.0, 12.5};
 	CHECK(
 	    hosted.Seen(kAda) == CompanyView{
@@ -241,7 +241,7 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 	                             {{"Ship1",
 	                               "Kestrel",
 	                               "HullLoneTraderStarter",
-	                               "VenueOreHighport",
+	                               "VenueKaupangr",
 	                               {},
 	                               {},
 	                               {},
@@ -257,7 +257,7 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 	const entt::registry &registry = hosted.world.Registry();
 	CHECK(registry.get<World::Principal>(hosted.Find(Kind::Principal, "Ada")).displayName == "Ada");
 	CHECK(hosted.identities.Find(Kind::Organisation, "Organisation1") == entt::null);
-	CHECK(registry.get<World::Region>(hosted.Find(Kind::Region, "RegionOreHighlands"))
+	CHECK(registry.get<World::Region>(hosted.Find(Kind::Region, "RegionPhestosHighlands"))
 	          .governorId.empty());
 
 	// Again under a new sequence, it makes nothing: the ledger answers a retry, this the principal.
@@ -272,12 +272,12 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 	Hosted bounded;
 	CHECK(bounded.Provision(longest) == Result::Succeeded);
 
-	// Every player starts at the one venue, connected, until its life support's four connections are
+	// Every player starts at the one venue, connected, until its life support's 15 connections are
 	// taken (D-047), and the rejection spends no ID.
 	int players = 1;
 	while (hosted.Provision(std::format("Player{}", players)) == Result::Succeeded)
 		++players;
-	CHECK(players == 4);
+	CHECK(players == 15);
 	CHECK(hosted.Provision(std::format("Player{}", players)) == Result::NoServiceFree);
 	CHECK(hosted.Observe(kHost).companies.size() == static_cast<std::size_t>(players));
 	CHECK(hosted.identities.Issue(Kind::Company) == std::format("Company{}", players + 1));
@@ -289,7 +289,7 @@ TEST_CASE("Provisioning gives a player a company, its credits and a ship docked 
 	players = 0;
 	while (padded.Provision(std::format("Player{}", players)) == Result::Succeeded)
 		++players;
-	CHECK(players > 4);
+	CHECK(players > 15);
 	CHECK(padded.Provision(std::format("Player{}", players)) == Result::NoPadFree);
 }
 
@@ -379,7 +379,7 @@ TEST_CASE("A player founds their own company once, and no one else's (D-122)")
 
 	// Its other commands still need a principal the world has; the host still provisions anyone.
 	CHECK(
-	    hosted.Admit(kBea, kLoad, Move{"Ship1", "VenueOreHighport", "ItemFurs", 1}).result ==
+	    hosted.Admit(kBea, kLoad, Move{"Ship1", "VenueKaupangr", "ItemFurs", 1}).result ==
 	    Result::NotAuthorised);
 	CHECK(hosted.Provision("Bea") == Result::Succeeded);
 	CHECK(hosted.Observe(kHost).companies.size() == 2);
@@ -429,7 +429,9 @@ TEST_CASE("A ship on station life support uses none of its own, and off it draws
 
 TEST_CASE("A ship docked with every connection taken draws its own until one is let go")
 {
-	Hosted hosted;
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.scenarios.at("trading").venues[0].lifeSupportCapacity = 4;
+	Hosted hosted{content};
 	for (const std::string principal : {"Ada", "Bea", "Cy", "Di"})
 		REQUIRE(hosted.Provision(principal) == Result::Succeeded);
 
@@ -439,8 +441,8 @@ TEST_CASE("A ship docked with every connection taken draws its own until one is 
 	hosted.world.Step();
 	CHECK(hosted.Support("Ship1").connectedTo.empty());
 	REQUIRE(hosted.Provision("Eve") == Result::Succeeded);
-	CHECK(hosted.Support("Ship5").connectedTo == "VenueOreHighport");
-	hosted.Record("Ship1").dockedAt = "VenueOreHighport";
+	CHECK(hosted.Support("Ship5").connectedTo == "VenueKaupangr");
+	hosted.Record("Ship1").dockedAt = "VenueKaupangr";
 	const double before = hosted.Support("Ship1").tanks[0];
 	hosted.world.Step();
 	CHECK(hosted.Support("Ship1").connectedTo.empty());
@@ -451,7 +453,7 @@ TEST_CASE("A ship docked with every connection taken draws its own until one is 
 	const World::LifeSupport waiting = hosted.Support("Ship1");
 	hosted.world.Step();
 	CHECK(hosted.Support("Ship2").connectedTo.empty());
-	CHECK(hosted.Support("Ship1").connectedTo == "VenueOreHighport");
+	CHECK(hosted.Support("Ship1").connectedTo == "VenueKaupangr");
 	CHECK(hosted.Support("Ship1").tanks == waiting.tanks);
 	CHECK(hosted.Support("Ship1").cartridges == waiting.cartridges);
 }
@@ -492,7 +494,7 @@ TEST_CASE("Refill and Replace take the life-support goods from the hold, opening
 	CHECK(hosted.Service(kAda, kRefill, "Ship1") == Result::Succeeded);
 	CHECK(hosted.Hold("Ship1").opened == std::vector<World::Opened>{{"ItemOxygen", 109.25}});
 	CHECK(
-	    hosted.Unload(kAda, Move{"Ship1", "VenueForgeHighport", "ItemOxygen", 1}) ==
+	    hosted.Unload(kAda, Move{"Ship1", "VenueJorvik", "ItemOxygen", 1}) ==
 	    Result::InsufficientStock);
 
 	// A fresh cartridge in place of the used one, which is thrown away; then the tote's second.
@@ -507,11 +509,10 @@ TEST_CASE("Refill and Replace take the life-support goods from the hold, opening
 	CHECK(hosted.Service(kAda, kReplace, "Ship1") == Result::InsufficientStock);
 
 	// The opened tote still takes its tote of the 160-tote hold.
-	hosted.Stock("Company1").holdings = {{"VenueForgeHighport", "ItemCopper", 160, 0}};
-	const Move copper{"Ship1", "VenueForgeHighport", "ItemCopper", 160};
+	hosted.Stock("Company1").holdings = {{"VenueJorvik", "ItemCopper", 160, 0}};
+	const Move copper{"Ship1", "VenueJorvik", "ItemCopper", 160};
 	CHECK(hosted.Load(kAda, copper) == Result::CapacityExceeded);
-	CHECK(
-	    hosted.Load(kAda, Move{"Ship1", "VenueForgeHighport", "ItemCopper", 159}) == Result::Succeeded);
+	CHECK(hosted.Load(kAda, Move{"Ship1", "VenueJorvik", "ItemCopper", 159}) == Result::Succeeded);
 
 	// Anywhere: the hold is aboard. Fixture bootstrap: the ship off its pad, its last tank used.
 	hosted.Record("Ship1").dockedAt.clear();
@@ -578,13 +579,12 @@ TEST_CASE("Loading and unloading conserve the goods between the venue and the ho
 {
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	hosted.Stock("Company1").holdings = {{"VenueOreHighport", "ItemCopper", 10, 0}};
-	auto move = [](std::uint64_t totes)
-	{ return Move{"Ship1", "VenueOreHighport", "ItemCopper", totes}; };
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 10, 0}};
+	auto move = [](std::uint64_t totes) { return Move{"Ship1", "VenueKaupangr", "ItemCopper", totes}; };
 	auto split = [&](std::uint64_t atVenue, std::uint64_t aboard)
 	{
 		const CompanyView ada = hosted.Seen(kAda);
-		CHECK(AtVenue(ada, "VenueOreHighport", "ItemCopper") == atVenue);
+		CHECK(AtVenue(ada, "VenueKaupangr", "ItemCopper") == atVenue);
 		CHECK(Aboard(ada, "Ship1", "ItemCopper") == aboard);
 
 		// Nothing is kept as a record of zero.
@@ -598,7 +598,7 @@ TEST_CASE("Loading and unloading conserve the goods between the venue and the ho
 	split(7, 3);
 	CHECK(hosted.Unload(kAda, move(3)) == Result::Succeeded);
 	CHECK(hosted.Seen(kAda).ships[0].cargo.empty());
-	hosted.Stock("Company1").holdings = {{"VenueOreHighport", "ItemCopper", 10, 0}};
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 10, 0}};
 	CHECK(hosted.Load(kAda, move(10)) == Result::Succeeded);
 	split(0, 10);
 	CHECK(hosted.Seen(kAda).credits == 25000);
@@ -609,7 +609,7 @@ TEST_CASE("Loading and unloading conserve the goods between the venue and the ho
 	CHECK(hosted.Unload(kAda, move(10)) == Result::Succeeded);
 	const CompanyView ada = hosted.Seen(kAda);
 	REQUIRE(ada.holdings.size() == 3);
-	CHECK(ada.holdings[1] == World::Holding{"VenueOreHighport", "ItemCopper", 10, 0});
+	CHECK(ada.holdings[1] == World::Holding{"VenueKaupangr", "ItemCopper", 10, 0});
 }
 
 
@@ -618,13 +618,13 @@ TEST_CASE("A rejected move writes nothing")
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	hosted.Stock("Company1").holdings = {
-	    {"VenueBrineHighport", "ItemSalt", 50, 0},
-	    {"VenueOreHighport", "ItemCopper", 200, 5},
-	    {"VenueOreHighport", "ItemTin", 1, 0}};
-	REQUIRE(hosted.Load(kAda, {"Ship1", "VenueOreHighport", "ItemTin", 1}) == Result::Succeeded);
+	    {"VenueBreidablik", "ItemSalt", 50, 0},
+	    {"VenueKaupangr", "ItemCopper", 200, 5},
+	    {"VenueKaupangr", "ItemTin", 1, 0}};
+	REQUIRE(hosted.Load(kAda, {"Ship1", "VenueKaupangr", "ItemTin", 1}) == Result::Succeeded);
 	const CompanyView before = hosted.Seen(kAda);
 
-	auto copper = [](std::uint64_t totes, std::string venue = "VenueOreHighport")
+	auto copper = [](std::uint64_t totes, std::string venue = "VenueKaupangr")
 	{ return Move{"Ship1", std::move(venue), "ItemCopper", totes}; };
 	const std::uint64_t huge = std::numeric_limits<std::uint64_t>::max();
 	const struct
@@ -633,10 +633,10 @@ TEST_CASE("A rejected move writes nothing")
 		Move move;
 		Result expected;
 	} rejected[]{
-	    {true, {"Ship9", "VenueOreHighport", "ItemCopper", 1}, Result::UnknownTarget},
-	    {true, copper(1, "VenueBrineHighport"), Result::WrongVenue},
-	    {true, {"Ship1", "VenueBrineHighport", "ItemSalt", 1}, Result::WrongVenue},
-	    {true, {"Ship1", "VenueOreHighport", "ItemBronze", 1}, Result::UnknownTarget},
+	    {true, {"Ship9", "VenueKaupangr", "ItemCopper", 1}, Result::UnknownTarget},
+	    {true, copper(1, "VenueBreidablik"), Result::WrongVenue},
+	    {true, {"Ship1", "VenueBreidablik", "ItemSalt", 1}, Result::WrongVenue},
+	    {true, {"Ship1", "VenueKaupangr", "ItemBronze", 1}, Result::UnknownTarget},
 	    {true, copper(0), Result::InvalidQuantity},
 	    // 200 available and 5 reserved: the reserved do not load.
 	    {true, copper(203), Result::InsufficientStock},
@@ -644,8 +644,8 @@ TEST_CASE("A rejected move writes nothing")
 	    // The starter holds 160 totes, one of them tin.
 	    {true, copper(160), Result::CapacityExceeded},
 	    {false, copper(1), Result::InsufficientStock},
-	    {false, {"Ship1", "VenueOreHighport", "ItemTin", 2}, Result::InsufficientStock},
-	    {false, {"Ship1", "VenueOreHighport", "ItemTin", huge}, Result::InsufficientStock},
+	    {false, {"Ship1", "VenueKaupangr", "ItemTin", 2}, Result::InsufficientStock},
+	    {false, {"Ship1", "VenueKaupangr", "ItemTin", huge}, Result::InsufficientStock},
 	};
 	for (const auto &[aboard, move, expected] : rejected)
 	{
@@ -666,7 +666,7 @@ TEST_CASE("A rejected move writes nothing")
 	registry.get<World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt.clear();
 	const CompanyView undocked = hosted.Seen(kAda);
 	CHECK(hosted.Load(kAda, copper(1)) == Result::NotDocked);
-	CHECK(hosted.Unload(kAda, {"Ship1", "VenueOreHighport", "ItemTin", 1}) == Result::NotDocked);
+	CHECK(hosted.Unload(kAda, {"Ship1", "VenueKaupangr", "ItemTin", 1}) == Result::NotDocked);
 
 	// Off its pad it draws on its own life support, which the moves leave alone.
 	CHECK(hosted.Seen(kAda).holdings == undocked.holdings);
@@ -734,21 +734,21 @@ TEST_CASE("A warehouse holds at most its limit of one item for one owner")
 {
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	const Move one{"Ship1", "VenueOreHighport", "ItemCopper", 1};
-	hosted.Stock("Company1").holdings = {{"VenueOreHighport", "ItemCopper", 1, 0}};
+	const Move one{"Ship1", "VenueKaupangr", "ItemCopper", 1};
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 1, 0}};
 	REQUIRE(hosted.Load(kAda, one) == Result::Succeeded);
 
 	// Full with what is available and what is reserved together.
 	hosted.Stock("Company1").holdings = {
-	    {"VenueOreHighport", "ItemCopper", Manifest::Core::kMaxWarehouseTotes - 1, 1}};
+	    {"VenueKaupangr", "ItemCopper", Manifest::Core::kMaxWarehouseTotes - 1, 1}};
 	const CompanyView full = hosted.Seen(kAda);
 	CHECK(hosted.Unload(kAda, one) == Result::CapacityExceeded);
 	CHECK(hosted.Seen(kAda) == full);
 	hosted.Stock("Company1").holdings = {
-	    {"VenueOreHighport", "ItemCopper", Manifest::Core::kMaxWarehouseTotes - 2, 1}};
+	    {"VenueKaupangr", "ItemCopper", Manifest::Core::kMaxWarehouseTotes - 2, 1}};
 	CHECK(hosted.Unload(kAda, one) == Result::Succeeded);
 	CHECK(
-	    AtVenue(hosted.Seen(kAda), "VenueOreHighport", "ItemCopper") ==
+	    AtVenue(hosted.Seen(kAda), "VenueKaupangr", "ItemCopper") ==
 	    Manifest::Core::kMaxWarehouseTotes - 1);
 }
 
@@ -758,9 +758,9 @@ TEST_CASE("A hold carries whole totes, up to its hull's")
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	hosted.Stock("Company1").holdings = {
-	    {"VenueOreHighport", "ItemCopper", 1000, 0}, {"VenueOreHighport", "ItemTin", 1000, 0}};
+	    {"VenueKaupangr", "ItemCopper", 1000, 0}, {"VenueKaupangr", "ItemTin", 1000, 0}};
 	auto move = [](std::string item, std::uint64_t totes)
-	{ return Move{"Ship1", "VenueOreHighport", std::move(item), totes}; };
+	{ return Move{"Ship1", "VenueKaupangr", std::move(item), totes}; };
 	REQUIRE(hosted.Load(kAda, move("ItemCopper", 150)) == Result::Succeeded);
 	REQUIRE(hosted.Load(kAda, move("ItemTin", 10)) == Result::Succeeded);
 	const CompanyView full = hosted.Seen(kAda);
@@ -783,25 +783,25 @@ TEST_CASE(
 
 	// Two regions of one planet, each with its own two accounts: a player governs one, not the planet.
 	CHECK(
-	    registry.get<World::Region>(hosted.Find(Kind::Region, "RegionForgeNorth")).planetId ==
-	    registry.get<World::Region>(hosted.Find(Kind::Region, "RegionForgeSouth")).planetId);
+	    registry.get<World::Region>(hosted.Find(Kind::Region, "RegionGlaukosNorth")).planetId ==
+	    registry.get<World::Region>(hosted.Find(Kind::Region, "RegionGlaukosSouth")).planetId);
 	for (const Kind kind : {Kind::PublicAccount, Kind::HouseholdAccount})
-		CHECK(hosted.Find(kind, "RegionForgeNorth") != hosted.Find(kind, "RegionForgeSouth"));
+		CHECK(hosted.Find(kind, "RegionGlaukosNorth") != hosted.Find(kind, "RegionGlaukosSouth"));
 	const CompanyView bea = hosted.Seen(kBea);
 	CHECK(bea.companyId == "Company2");
 	REQUIRE(bea.ships.size() == 1);
 	CHECK(bea.ships[0].shipId == "Ship2");
-	CHECK(bea.ships[0].dockedAt == "VenueForgeHighport");
+	CHECK(bea.ships[0].dockedAt == "VenueJorvik");
 
-	hosted.Stock("Company1").holdings = {{"VenueForgeHighport", "ItemCopper", 2, 0}};
-	const Move adas{"Ship1", "VenueForgeHighport", "ItemCopper", 1};
-	const Move beas{"Ship2", "VenueForgeHighport", "ItemCopper", 1};
+	hosted.Stock("Company1").holdings = {{"VenueJorvik", "ItemCopper", 2, 0}};
+	const Move adas{"Ship1", "VenueJorvik", "ItemCopper", 1};
+	const Move beas{"Ship2", "VenueJorvik", "ItemCopper", 1};
 	CHECK(hosted.Load(kBea, adas) == Result::NotAuthorised);
 	CHECK(hosted.Load(kBea, beas) == Result::InsufficientStock);
 	CHECK(hosted.Load(kAda, beas) == Result::NotAuthorised);
 	CHECK(hosted.Load(kAda, adas) == Result::Succeeded);
 	CHECK(hosted.Unload(kBea, adas) == Result::NotAuthorised);
-	CHECK(AtVenue(hosted.Seen(kAda), "VenueForgeHighport", "ItemCopper") == 1);
+	CHECK(AtVenue(hosted.Seen(kAda), "VenueJorvik", "ItemCopper") == 1);
 	CHECK(Aboard(hosted.Seen(kAda), "Ship1", "ItemCopper") == 1);
 	CHECK(hosted.Seen(kBea) == bea);
 }
@@ -921,10 +921,10 @@ TEST_CASE("A company's credits buy its ship a tier of cargo holds, once, and its
 	CHECK(hosted.Seen(kAda) == bought);
 
 	// The hold takes what the hull's alone would not, and no more.
-	hosted.Stock("Company1").holdings = {{"VenueOreHighport", "ItemCopper", 2561, 0}};
-	const Move copper{"Ship1", "VenueOreHighport", "ItemCopper", 2561};
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 2561, 0}};
+	const Move copper{"Ship1", "VenueKaupangr", "ItemCopper", 2561};
 	CHECK(hosted.Load(kAda, copper) == Result::CapacityExceeded);
-	CHECK(hosted.Load(kAda, {"Ship1", "VenueOreHighport", "ItemCopper", 2560}) == Result::Succeeded);
+	CHECK(hosted.Load(kAda, {"Ship1", "VenueKaupangr", "ItemCopper", 2560}) == Result::Succeeded);
 	CHECK(Aboard(hosted.Seen(kAda), "Ship1", "ItemCopper") == 2560);
 }
 
@@ -1163,9 +1163,9 @@ TEST_CASE("Requests run in their step in admission order, the later seeing what 
 {
 	Hosted hosted{"governance"};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	hosted.Stock("Company1").holdings = {{"VenueForgeHighport", "ItemCopper", 10, 0}};
+	hosted.Stock("Company1").holdings = {{"VenueJorvik", "ItemCopper", 10, 0}};
 	const CompanyView before = hosted.Seen(kAda);
-	const Move six{"Ship1", "VenueForgeHighport", "ItemCopper", 6};
+	const Move six{"Ship1", "VenueJorvik", "ItemCopper", 6};
 	const Receipt first = hosted.Admit(kAda, kLoad, six);
 	const Receipt second = hosted.Admit(kAda, kLoad, six);
 
@@ -1181,7 +1181,7 @@ TEST_CASE("Requests run in their step in admission order, the later seeing what 
 	CHECK(hosted.Outcome(kAda, 1) == Result::Succeeded);
 	CHECK(hosted.Outcome(kAda, 2) == Result::InsufficientStock);
 	CHECK(hosted.requests.Outcome(kAda, 2)->step == hosted.requests.Outcome(kAda, 1)->step);
-	CHECK(AtVenue(hosted.Seen(kAda), "VenueForgeHighport", "ItemCopper") == 4);
+	CHECK(AtVenue(hosted.Seen(kAda), "VenueJorvik", "ItemCopper") == 4);
 	CHECK(Aboard(hosted.Seen(kAda), "Ship1", "ItemCopper") == 6);
 	CHECK(hosted.Outcome(kHost, 2) == Result::Succeeded);
 	CHECK(hosted.Outcome(kHost, 3) == Result::Succeeded);
@@ -1216,9 +1216,9 @@ TEST_CASE("A retried command runs once, and the next stage's commands are refuse
 	CHECK(hosted.world.Commands().Pending().empty());
 	CHECK(hosted.Observe(kHost).companies.size() == 1);
 
-	hosted.Stock("Company1").holdings = {{"VenueOreHighport", "ItemCopper", 10, 0}};
-	const std::vector<std::byte> load = BinaryArchive::Write(
-	    Move{"Ship1", "VenueOreHighport", "ItemCopper", 4}, FormatVersion{kVersion});
+	hosted.Stock("Company1").holdings = {{"VenueKaupangr", "ItemCopper", 10, 0}};
+	const std::vector<std::byte> load =
+	    BinaryArchive::Write(Move{"Ship1", "VenueKaupangr", "ItemCopper", 4}, FormatVersion{kVersion});
 	auto send = [&](std::uint64_t sequence, std::string_view command)
 	{
 		return hosted.requests.Admit(
@@ -1246,8 +1246,8 @@ TEST_CASE("A retried command runs once, and the next stage's commands are refuse
 
 TEST_CASE("A save with work pending, and a replay from the start, carry the companies on alike")
 {
-	const Move adasCopper{"Ship1", "VenueForgeHighport", "ItemCopper", 4};
-	const Move beasTin{"Ship2", "VenueForgeHighport", "ItemTin", 1};
+	const Move adasCopper{"Ship1", "VenueJorvik", "ItemCopper", 4};
+	const Move beasTin{"Ship2", "VenueJorvik", "ItemTin", 1};
 
 	Hosted hosted{"governance"};
 	const std::vector<std::byte> start = hosted.world.Save();
@@ -1260,8 +1260,8 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 	hosted.Admit(kBea, kLoad, beasTin);
 	hosted.Admit(kBea, kLoad, adasCopper);
 	hosted.world.Step();
-	hosted.Admit(kAda, kUnload, Move{"Ship1", "VenueForgeHighport", "ItemCopper", 1});
-	hosted.Admit(kAda, kLoad, Move{"Ship1", "VenueForgeHighport", "ItemTin", 1});
+	hosted.Admit(kAda, kUnload, Move{"Ship1", "VenueJorvik", "ItemCopper", 1});
+	hosted.Admit(kAda, kLoad, Move{"Ship1", "VenueJorvik", "ItemTin", 1});
 	hosted.world.Step();
 	hosted.Admit(kBea, kUnload, beasTin);
 	const std::vector<std::byte> save = hosted.world.Save();
@@ -1272,11 +1272,9 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 	CHECK(hosted.Outcome(kBea, 3) == Result::Succeeded);
 	const CompanyView adas = hosted.Seen(kAda);
 	CHECK(adas.displayName == "Ada's");
-	CHECK(AtVenue(adas, "VenueForgeHighport", "ItemCopper") == 7);
+	CHECK(AtVenue(adas, "VenueJorvik", "ItemCopper") == 7);
 	CHECK(Aboard(adas, "Ship1", "ItemCopper") == 3);
-	CHECK(
-	    hosted.Seen(kBea).holdings ==
-	    std::vector<World::Holding>{{"VenueForgeHighport", "ItemTin", 3, 0}});
+	CHECK(hosted.Seen(kBea).holdings == std::vector<World::Holding>{{"VenueJorvik", "ItemTin", 3, 0}});
 
 	Hosted loaded{"governance"};
 	loaded.world.Load(save);
@@ -1304,7 +1302,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0x7902a10ec0c713e7ULL);
+	CHECK(hosted.world.StateHash() == 0x6a9b266646b37119ULL);
 }
 
 
@@ -1317,17 +1315,16 @@ TEST_CASE(
 	entt::registry &registry = hosted.world.Registry();
 
 	// Bea directs the venues' operator, so the day's end leaves their fees as this test sets them.
-	registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAnvilPortAuthority"))
+	registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
 	    .principalId = "Bea";
 	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
 	World::Account &account =
 	    registry.get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company1"));
-	World::Account &ore =
-	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueOreHighport"));
-	World::Account &brine =
-	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueBrineHighport"));
-	const World::Fees &posted =
-	    registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueOreHighport"));
+	World::Account &phestos =
+	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueKaupangr"));
+	World::Account &briseis =
+	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueBreidablik"));
+	const World::Fees &posted = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr"));
 	CHECK(posted.classes.size() == 11);
 	REQUIRE(World::Find(posted, "skiff"));
 	CHECK(*World::Find(posted, "skiff") == World::ClassFees{"skiff", 100, 20});
@@ -1341,56 +1338,56 @@ TEST_CASE(
 	constexpr std::uint64_t kHour = 3600;
 
 	// The hour's fee as its last step ends, and no sooner: the skiff's 20 and 2 for its occupant, whom
-	// Ore's life support keeps.
+	// Phestos's life support keeps.
 	stepTo(kHour - 1);
 	CHECK(account.balance == 25'000);
 	stepTo(kHour);
 	CHECK(account.balance == 24'978);
-	CHECK(ore.balance == 22);
+	CHECK(phestos.balance == 22);
 
 	// With no life support connected, the skiff's 20 alone.
 	registry.remove<World::LifeSupport>(ship);
 	stepTo(2 * kHour);
 	CHECK(account.balance == 24'958);
-	CHECK(ore.balance == 42);
+	CHECK(phestos.balance == 42);
 
 	// What the account cannot pay is owed.
 	account.balance = 1;
 	stepTo(3 * kHour);
 	CHECK(account.balance == 0);
-	CHECK(ore.balance == 43);
+	CHECK(phestos.balance == 43);
 	CHECK(registry.get<World::Arrears>(ship) == World::Arrears{19, 0, 3 * kHour - 1});
 
 	// A day's interest as the day ends, before the hour's fee: at a rate above the usury limit, the
 	// limit's 35% a year, 350 credits a day on 365,000.
 	stepTo(23 * kHour);
 	registry.replace<World::Arrears>(ship, 365'000, 0);
-	registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueOreHighport")).arrearsRateBps = 100'000;
+	registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr")).arrearsRateBps = 100'000;
 	stepTo(24 * kHour);
 	CHECK(registry.get<World::Arrears>(ship) == World::Arrears{365'370, 0, 0});
 
-	// Leaving pays the arrears to Ore and the skiff's docking fee to Brine, not another class's, or the
-	// ship does not leave.
+	// Leaving pays the arrears to Phestos and the skiff's docking fee to Briseis, not another class's,
+	// or the ship does not leave.
 	for (World::ClassFees &fees :
-	     registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueBrineHighport")).classes)
+	     registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueBreidablik")).classes)
 		if (fees.padClass != "skiff")
 			fees.docking = 1;
-	const Manifest::Travel::Travel toBrine{"Ship1", "VenueBrineHighport"};
+	const Manifest::Travel::Travel toBriseis{"Ship1", "VenueBreidablik"};
 	CHECK(
-	    hosted.Run(kAda, Manifest::Travel::kTravel, toBrine, Manifest::Travel::kVersion) ==
+	    hosted.Run(kAda, Manifest::Travel::kTravel, toBriseis, Manifest::Travel::kVersion) ==
 	    Result::InsufficientFunds);
 	account.balance = 365'370 + 99;
 	CHECK(
-	    hosted.Run(kAda, Manifest::Travel::kTravel, toBrine, Manifest::Travel::kVersion) ==
+	    hosted.Run(kAda, Manifest::Travel::kTravel, toBriseis, Manifest::Travel::kVersion) ==
 	    Result::InsufficientFunds);
-	const std::int64_t oreBefore = ore.balance;
+	const std::int64_t oreBefore = phestos.balance;
 	account.balance = 365'370 + 100;
 	CHECK(
-	    hosted.Run(kAda, Manifest::Travel::kTravel, toBrine, Manifest::Travel::kVersion) ==
+	    hosted.Run(kAda, Manifest::Travel::kTravel, toBriseis, Manifest::Travel::kVersion) ==
 	    Result::Succeeded);
 	CHECK(account.balance == 0);
-	CHECK(ore.balance == oreBefore + 365'370);
-	CHECK(brine.balance == 100);
+	CHECK(phestos.balance == oreBefore + 365'370);
+	CHECK(briseis.balance == 100);
 	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
 }
 
@@ -1402,12 +1399,11 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	entt::registry &registry = hosted.world.Registry();
 	registry.emplace<World::Principal>(
 	    hosted.identities.Create(registry, Kind::Principal, "Bea"), "Bea");
-	World::Account &ore =
-	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueOreHighport"));
-	World::Account &brine =
-	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueBrineHighport"));
-	const World::Fees &posted =
-	    registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueOreHighport"));
+	World::Account &phestos =
+	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueKaupangr"));
+	World::Account &briseis =
+	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueBreidablik"));
+	const World::Fees &posted = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr"));
 	const World::Fees defaults = posted;
 	const auto stepTo = [&hosted](std::uint64_t step)
 	{
@@ -1423,9 +1419,9 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	const auto set = [&hosted](const Actor &actor, std::string venueId, const World::Fees &fees)
 	{ return hosted.Run(actor, kSetFees, SetFees{std::move(venueId), fees}); };
 
-	// The Anvil Port Authority runs both venues, and the AI runs it until Bea directs it.
-	CHECK(set(kBea, "VenueOreHighport", raised) == Result::NotAuthorised);
-	registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAnvilPortAuthority"))
+	// The Alba Port Authority runs both venues, and the AI runs it until Bea directs it.
+	CHECK(set(kBea, "VenueKaupangr", raised) == Result::NotAuthorised);
+	registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
 	    .principalId = "Bea";
 	World::Fees missing = raised;
 	missing.classes.pop_back();
@@ -1444,13 +1440,13 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 		World::Fees fees;
 		Result expected;
 	} refused[]{
-	    {kAda, "VenueOreHighport", raised, Result::NotAuthorised},
+	    {kAda, "VenueKaupangr", raised, Result::NotAuthorised},
 	    {kBea, "VenueNowhere", raised, Result::UnknownTarget},
-	    {kBea, "VenueOreHighport", missing, Result::InvalidQuantity},
-	    {kBea, "VenueOreHighport", unknown, Result::InvalidQuantity},
-	    {kBea, "VenueOreHighport", negative, Result::InvalidQuantity},
-	    {kBea, "VenueOreHighport", owedNegative, Result::InvalidQuantity},
-	    {kBea, "VenueOreHighport", usurious, Result::RateTooHigh},
+	    {kBea, "VenueKaupangr", missing, Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", unknown, Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", negative, Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", owedNegative, Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", usurious, Result::RateTooHigh},
 	};
 	for (const auto &[actor, venueId, fees, expected] : refused)
 	{
@@ -1462,22 +1458,22 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	// An hour charged at the defaults, 20 and 2 for the occupant, stays charged; set as the next hour
 	// runs, the new fees are its fee: 50 and 3.
 	stepTo(kHour);
-	REQUIRE(ore.balance == 22);
-	REQUIRE(set(kBea, "VenueOreHighport", raised) == Result::Succeeded);
+	REQUIRE(phestos.balance == 22);
+	REQUIRE(set(kBea, "VenueKaupangr", raised) == Result::Succeeded);
 	CHECK(posted == raised);
 	stepTo(2 * kHour);
-	CHECK(ore.balance == 22 + 53);
+	CHECK(phestos.balance == 22 + 53);
 
 	// The docking fee is paid as the journey starts, and a change after it is not.
-	REQUIRE(set(kBea, "VenueBrineHighport", defaults) == Result::Succeeded);
+	REQUIRE(set(kBea, "VenueBreidablik", defaults) == Result::Succeeded);
 	REQUIRE(
 	    hosted.Run(
-	        kAda, Manifest::Travel::kTravel, Manifest::Travel::Travel{"Ship1", "VenueBrineHighport"},
+	        kAda, Manifest::Travel::kTravel, Manifest::Travel::Travel{"Ship1", "VenueBreidablik"},
 	        Manifest::Travel::kVersion) == Result::Succeeded);
-	CHECK(brine.balance == 100);
+	CHECK(briseis.balance == 100);
 	usurious.arrearsRateBps = 3500;
-	CHECK(set(kBea, "VenueBrineHighport", usurious) == Result::Succeeded);
-	CHECK(brine.balance == 100);
+	CHECK(set(kBea, "VenueBreidablik", usurious) == Result::Succeeded);
+	CHECK(briseis.balance == 100);
 }
 
 
@@ -1503,18 +1499,18 @@ TEST_CASE("Saved fees and arrears load, and broken ones do not")
 	registry.get<World::Ship>(ship).dockedAt.clear();
 	Hosted undocked;
 	CHECK_THROWS(undocked.world.Load(hosted.world.Save()));
-	registry.get<World::Ship>(ship).dockedAt = "VenueOreHighport";
+	registry.get<World::Ship>(ship).dockedAt = "VenueKaupangr";
 	registry.remove<World::Arrears>(ship);
-	registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueOreHighport")).classes[0].docking = -1;
+	registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr")).classes[0].docking = -1;
 	Hosted negative;
 	CHECK_THROWS(negative.world.Load(hosted.world.Save()));
-	World::Fees &fees = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueOreHighport"));
+	World::Fees &fees = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr"));
 	fees.classes[0].docking = 0;
 	std::swap(fees.classes[0], fees.classes[1]);
 	Hosted unordered;
 	CHECK_THROWS(unordered.world.Load(hosted.world.Save()));
 	std::swap(fees.classes[0], fees.classes[1]);
-	registry.remove<World::Pricing>(hosted.Find(Kind::Market, "VenueOreHighport"));
+	registry.remove<World::Pricing>(hosted.Find(Kind::Market, "VenueKaupangr"));
 	Hosted unpriced;
 	CHECK_THROWS(unpriced.world.Load(hosted.world.Save()));
 }
@@ -1535,20 +1531,14 @@ TEST_CASE("A save past content's bounds on fees, opened totes or a tax carry doe
 		    Jettison::Serialise::FormatError);
 	};
 	const auto fees = [](Hosted &source) -> World::Fees &
-	{
-		return source.world.Registry().get<World::Fees>(
-		    source.Find(Kind::Market, "VenueBrineHighport"));
-	};
+	{ return source.world.Registry().get<World::Fees>(source.Find(Kind::Market, "VenueBreidablik")); };
 
 	// Fees of no pad class, or none at all, which travel to the venue would find none of.
 	refused([&](Hosted &source) { fees(source).classes.clear(); }, "not of every pad class");
 	refused(
 	    [](Hosted &source)
-	    {
-		    source.world.Registry().remove<World::Fees>(
-		        source.Find(Kind::Market, "VenueBrineHighport"));
-	    },
-	    "the market 'VenueBrineHighport' has no fees");
+	    { source.world.Registry().remove<World::Fees>(source.Find(Kind::Market, "VenueBreidablik")); },
+	    "the market 'VenueBreidablik' has no fees");
 	refused(
 	    [&](Hosted &source) { fees(source).arrearsRateBps = std::numeric_limits<int>::max(); },
 	    "past the highest arrears rate");
@@ -1559,7 +1549,7 @@ TEST_CASE("A save past content's bounds on fees, opened totes or a tax carry doe
 	    [](Hosted &source)
 	    {
 		    source.world.Registry()
-		        .get<World::Production>(source.Find(Kind::Employer, "RegionOreHighlands"))
+		        .get<World::Production>(source.Find(Kind::Employer, "RegionPhestosHighlands"))
 		        .taxCarry = std::numeric_limits<std::int64_t>::max();
 	    },
 	    "tax carry is a withheld credit or more");
@@ -1577,7 +1567,7 @@ TEST_CASE("A save past content's bounds on fees, opened totes or a tax carry doe
 
 TEST_CASE("An AI operator's fees follow its station's occupancy each day, within their bounds")
 {
-	// Ore's pads that fit the starter all taken, with connections to spare; Brine's all free.
+	// Phestos's pads that fit the starter all taken, with connections to spare; Briseis's all free.
 	Manifest::Content::ContentSet roomy = Scenario("trading");
 	roomy.scenarios.at("trading").venues[0].lifeSupportCapacity = 1000;
 	Hosted stepped{roomy};
@@ -1588,8 +1578,8 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 		{
 		}
 	REQUIRE(stepped.world.Save() == forwarded.world.Save());
-	const std::string ore = "VenueOreHighport";
-	const std::string brine = "VenueBrineHighport";
+	const std::string phestos = "VenueKaupangr";
+	const std::string briseis = "VenueBreidablik";
 	const auto level = [](Hosted &hosted, const std::string &venueId) -> int &
 	{
 		return hosted.world.Registry().get<World::Pricing>(hosted.Find(Kind::Market, venueId)).levelBps;
@@ -1605,49 +1595,51 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	};
 	constexpr std::uint64_t kDay = 86'400;
 
-	// Moved as the day's last step ends, not before: Ore's up a tenth of the defaults, Brine's down,
-	// each to the nearest credit, the arrears rate the default's.
+	// Moved as the day's last step ends, not before: Phestos's up a tenth of the defaults, Briseis's
+	// down, each to the nearest credit, the arrears rate the default's.
 	while (stepped.world.Clock().Step() < kDay - 1)
 		stepped.world.Step();
-	CHECK(level(stepped, ore) == 10'000);
+	CHECK(level(stepped, phestos) == 10'000);
 	stepped.world.Step();
-	CHECK(level(stepped, ore) == 11'000);
-	CHECK(level(stepped, brine) == 9'000);
-	CHECK(skiff(stepped, ore) == World::ClassFees{"skiff", 110, 22});
-	CHECK(*World::Find(posted(stepped, ore), "cruiser") == World::ClassFees{"cruiser", 59'400, 11'880});
-	CHECK(posted(stepped, ore).berthPerOccupantHour == 2);
-	CHECK(posted(stepped, ore).arrearsRateBps == 1000);
-	CHECK(skiff(stepped, brine) == World::ClassFees{"skiff", 90, 18});
-	CHECK(posted(stepped, brine).berthPerOccupantHour == 2);
+	CHECK(level(stepped, phestos) == 11'000);
+	CHECK(level(stepped, briseis) == 9'000);
+	CHECK(skiff(stepped, phestos) == World::ClassFees{"skiff", 110, 22});
+	CHECK(
+	    *World::Find(posted(stepped, phestos), "cruiser") ==
+	    World::ClassFees{"cruiser", 59'400, 11'880});
+	CHECK(posted(stepped, phestos).berthPerOccupantHour == 2);
+	CHECK(posted(stepped, phestos).arrearsRateBps == 1000);
+	CHECK(skiff(stepped, briseis) == World::ClassFees{"skiff", 90, 18});
+	CHECK(posted(stepped, briseis).berthPerOccupantHour == 2);
 
 	// Stepped and passed over to the second day's end alike, to the byte.
 	while (stepped.world.Clock().Step() < 2 * kDay)
 		stepped.world.Step();
 	forward(forwarded, 2 * kDay);
 	CHECK(forwarded.world.Save() == stepped.world.Save());
-	CHECK(level(forwarded, ore) == 12'000);
-	CHECK(level(forwarded, brine) == 8'000);
-	CHECK(skiff(forwarded, brine) == World::ClassFees{"skiff", 80, 16});
+	CHECK(level(forwarded, phestos) == 12'000);
+	CHECK(level(forwarded, briseis) == 8'000);
+	CHECK(skiff(forwarded, briseis) == World::ClassFees{"skiff", 80, 16});
 
 	// Held within half to twice the defaults.
-	level(forwarded, ore) = 20'000;
-	level(forwarded, brine) = 5'000;
+	level(forwarded, phestos) = 20'000;
+	level(forwarded, briseis) = 5'000;
 	forward(forwarded, 3 * kDay);
-	CHECK(level(forwarded, ore) == 20'000);
-	CHECK(level(forwarded, brine) == 5'000);
-	CHECK(skiff(forwarded, ore) == World::ClassFees{"skiff", 200, 40});
-	CHECK(skiff(forwarded, brine) == World::ClassFees{"skiff", 50, 10});
-	CHECK(posted(forwarded, brine).berthPerOccupantHour == 1);
+	CHECK(level(forwarded, phestos) == 20'000);
+	CHECK(level(forwarded, briseis) == 5'000);
+	CHECK(skiff(forwarded, phestos) == World::ClassFees{"skiff", 200, 40});
+	CHECK(skiff(forwarded, briseis) == World::ClassFees{"skiff", 50, 10});
+	CHECK(posted(forwarded, briseis).berthPerOccupantHour == 1);
 
 	// The AI leaves the fees of a venue whose operator a player directs.
 	forwarded.world.Registry()
-	    .get<World::Organisation>(forwarded.Find(Kind::Organisation, "OrganisationAnvilPortAuthority"))
+	    .get<World::Organisation>(forwarded.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
 	    .principalId = "Bea";
-	level(forwarded, ore) = 15'000;
-	const World::ClassFees held = skiff(forwarded, ore);
+	level(forwarded, phestos) = 15'000;
+	const World::ClassFees held = skiff(forwarded, phestos);
 	forward(forwarded, 4 * kDay);
-	CHECK(level(forwarded, ore) == 15'000);
-	CHECK(skiff(forwarded, ore) == held);
+	CHECK(level(forwarded, phestos) == 15'000);
+	CHECK(skiff(forwarded, phestos) == held);
 }
 
 
@@ -1668,34 +1660,34 @@ TEST_CASE("A company founds its principal's one homeworld in a region no one gov
 
 	// Refused, writing nothing.
 	CHECK(found(kAda, "RegionNowhere", "Company1") == Result::UnknownTarget);
-	CHECK(found(kAda, "RegionForgeNorth", "Company9") == Result::UnknownTarget);
-	CHECK(found(kBea, "RegionForgeNorth", "Company1") == Result::NotAuthorised);
+	CHECK(found(kAda, "RegionGlaukosNorth", "Company9") == Result::UnknownTarget);
+	CHECK(found(kBea, "RegionGlaukosNorth", "Company1") == Result::NotAuthorised);
 	CHECK(
-	    hosted.Run(kAda, kFound, Found{"RegionForgeNorth", "Company1", ""}) ==
+	    hosted.Run(kAda, kFound, Found{"RegionGlaukosNorth", "Company1", ""}) ==
 	    Result::MalformedPayload);
-	CHECK(found(kAda, "RegionForgeEast", "Company1") == Result::Governed);
-	CHECK(found(kBea, "RegionForgeSouth", "Company2") == Result::InsufficientFunds);
+	CHECK(found(kAda, "RegionGlaukosEast", "Company1") == Result::Governed);
+	CHECK(found(kBea, "RegionGlaukosSouth", "Company2") == Result::InsufficientFunds);
 	CHECK(hosted.identities.Find(Kind::Organisation, "Organisation1") == entt::null);
 	CHECK(Credits(hosted, "Company1").balance == 300'000);
 
 	// Founded: the price into the treasury, a polity she directs governing, the rest as it was.
-	World::Region before = region("RegionForgeNorth");
-	CHECK(found(kAda, "RegionForgeNorth", "Company1") == Result::Succeeded);
+	World::Region before = region("RegionGlaukosNorth");
+	CHECK(found(kAda, "RegionGlaukosNorth", "Company1") == Result::Succeeded);
 	CHECK(Credits(hosted, "Company1").balance == 100'000);
-	CHECK(treasury("RegionForgeNorth") == 1'200'000);
+	CHECK(treasury("RegionGlaukosNorth") == 1'200'000);
 	const World::Organisation &polity =
 	    registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "Organisation1"));
 	CHECK(polity.kind == Manifest::Content::OrganisationKind::Polity);
 	CHECK(polity.displayName == "Northern Republic");
 	CHECK(polity.principalId == "Ada");
 	before.governorId = "Organisation1";
-	CHECK(region("RegionForgeNorth") == before);
+	CHECK(region("RegionGlaukosNorth") == before);
 
 	// One homeworld each, and no one founds in hers.
-	CHECK(found(kAda, "RegionForgeSouth", "Company1") == Result::AlreadyFounded);
+	CHECK(found(kAda, "RegionGlaukosSouth", "Company1") == Result::AlreadyFounded);
 	Credits(hosted, "Company2").balance = 500'000;
-	CHECK(found(kBea, "RegionForgeNorth", "Company2") == Result::Governed);
-	CHECK(region("RegionForgeNorth").governorId == "Organisation1");
+	CHECK(found(kBea, "RegionGlaukosNorth", "Company2") == Result::Governed);
+	CHECK(region("RegionGlaukosNorth").governorId == "Organisation1");
 
 	// Two founders of the last free region in one step: the first accepted founds it.
 	Hosted race{"governance"};
@@ -1703,8 +1695,8 @@ TEST_CASE("A company founds its principal's one homeworld in a region no one gov
 		CHECK(race.Provision(principal) == Result::Succeeded);
 	Credits(race, "Company1").balance = 200'000;
 	Credits(race, "Company2").balance = 200'000;
-	race.Admit(kBea, kFound, Found{"RegionForgeSouth", "Company2", "South"});
-	race.Admit(kAda, kFound, Found{"RegionForgeSouth", "Company1", "South"});
+	race.Admit(kBea, kFound, Found{"RegionGlaukosSouth", "Company2", "South"});
+	race.Admit(kAda, kFound, Found{"RegionGlaukosSouth", "Company1", "South"});
 	race.world.Step();
 	CHECK(race.Outcome(kBea, 1) == Result::Succeeded);
 	CHECK(race.Outcome(kAda, 1) == Result::Governed);
@@ -1714,5 +1706,5 @@ TEST_CASE("A company founds its principal's one homeworld in a region no one gov
 	Hosted loaded{"governance"};
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
-	CHECK(found(kAda, "RegionForgeSouth", "Company1") == Result::AlreadyFounded);
+	CHECK(found(kAda, "RegionGlaukosSouth", "Company1") == Result::AlreadyFounded);
 }

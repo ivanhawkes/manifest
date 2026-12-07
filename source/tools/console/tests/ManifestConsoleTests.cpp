@@ -238,7 +238,7 @@ TEST_CASE("Manifest console: hosted commands go through admission and queries, a
 {
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	for (const std::string command :
-	     {"observe", "provision Ada Co", "cargo load Ada Ship1 VenueOreHighport ItemCopper 1", "step"})
+	     {"observe", "provision Ada Co", "cargo load Ada Ship1 VenueKaupangr ItemCopper 1", "step"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -256,16 +256,16 @@ TEST_CASE("Manifest console: hosted commands go through admission and queries, a
 	    Execute(session, "step").text, "Manifest.Company.Provision: Succeeded at step 0");
 	const std::string adas = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(adas, "Company1 'Ada Co': 25000 credits");
-	MANIFEST_CHECK_CONTAINS(adas, "Ship1 'Kestrel' HullLoneTraderStarter, docked at VenueOreHighport");
+	MANIFEST_CHECK_CONTAINS(adas, "Ship1 'Kestrel' HullLoneTraderStarter, docked at VenueKaupangr");
 
 	// The hosted command's own rules answer: the company has no copper at the venue.
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "cargo load Ada Ship1 VenueOreHighport ItemCopper 3").text, "Ada's request 1");
+	    Execute(session, "cargo load Ada Ship1 VenueKaupangr ItemCopper 3").text, "Ada's request 1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "InsufficientStock at step 1");
 
 	// A principal the world does not have is refused at admission and queues nothing.
 	CHECK(
-	    Execute(session, "cargo load Bea Ship1 VenueOreHighport ItemCopper 3").text ==
+	    Execute(session, "cargo load Bea Ship1 VenueKaupangr ItemCopper 3").text ==
 	    "Refused: NotAuthorised.");
 	CHECK(Execute(session, "step").text == "Hosted world at step 3.");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Bea").text, "no company");
@@ -302,8 +302,8 @@ TEST_CASE("Manifest console: host replaces the one hosted world, and a failed ho
 	REQUIRE(Execute(session, "provision Ada Co").kind == ConsoleLine::Kind::Output);
 	REQUIRE(Execute(session, "step").kind == ConsoleLine::Kind::Output);
 	for (const std::string command :
-	     {"host nowhere", "cargo carry Ada Ship1 VenueOreHighport ItemCopper 1",
-	      "cargo load Ada Ship1 VenueOreHighport ItemCopper lots", "step 0", "observe Ada extra"})
+	     {"host nowhere", "cargo carry Ada Ship1 VenueKaupangr ItemCopper 1",
+	      "cargo load Ada Ship1 VenueKaupangr ItemCopper lots", "step 0", "observe Ada extra"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -346,7 +346,7 @@ TEST_CASE("Manifest console: a long step goes on beside the console, which stop 
 
 	// The console takes commands between slices; a request queued now runs in the next slice.
 	MANIFEST_CHECK_CONTAINS(run("observe Ada").text, "Company1 'Ada Co'");
-	run("cargo load Ada Ship1 VenueOreHighport ItemCopper 1");
+	run("cargo load Ada Ship1 VenueKaupangr ItemCopper 1");
 	(void)session.Poll();
 	for (const std::string command : {"step", "host trading", "connect 127.0.0.1:1 token"})
 	{
@@ -456,16 +456,16 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	Execute(session, "connect " + endpoint + " " + adaToken);
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Ada; your next request is 1.");
 	CHECK(
-	    Execute(session, "cargo load Ada Ship1 VenueOreHighport ItemCopper 1").kind ==
+	    Execute(session, "cargo load Ada Ship1 VenueKaupangr ItemCopper 1").kind ==
 	    ConsoleLine::Kind::Error);
 	CHECK(Execute(session, "observe Bea").kind == ConsoleLine::Kind::Error);
-	Execute(session, "cargo load Ship1 VenueOreHighport ItemCopper 1");
+	Execute(session, "cargo load Ship1 VenueKaupangr ItemCopper 1");
 	CHECK(await("queued").starts_with("Request 1 queued in order 2"));
 	CHECK(await("Request 1:", true) == "Request 1: InsufficientStock at step 1.");
-	Execute(session, "trade buy VenueOreHighport ItemFurs 1 0.5");
+	Execute(session, "trade buy VenueKaupangr ItemFurs 1 0.5");
 	CHECK(await("queued").starts_with("Request 2 queued"));
 	CHECK(await("Request 2:", true) == "Request 2: Succeeded at step 2.");
-	CHECK(Execute(session, "book VenueOreHighport").kind == ConsoleLine::Kind::Error);
+	CHECK(Execute(session, "book VenueKaupangr").kind == ConsoleLine::Kind::Error);
 
 	// Snapshots go out at most once an interval, so the step's may follow its reply.
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
@@ -478,7 +478,7 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	}
 	const std::string seen = Execute(session, "observe").text;
 	CHECK(seen.starts_with("step 3, as Ada\nCompany1 'Ada Freight'"));
-	MANIFEST_CHECK_CONTAINS(seen, ": buy ItemFurs at VenueOreHighport, 1 of 1 totes left at 0.5");
+	MANIFEST_CHECK_CONTAINS(seen, ": buy ItemFurs at VenueKaupangr, 1 of 1 totes left at 0.5");
 	CHECK(
 	    Execute(session, "status").text.find("connected: to " + endpoint + " as Ada") !=
 	    std::string::npos);
@@ -550,7 +550,7 @@ TEST_CASE(
 	Execute(session, "connect " + endpoint + " " + adaToken);
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Ada; your next request is 1.");
 	CHECK(
-	    Execute(session, "cargo load Ship1 VenueOreHighport ItemCopper 1").text ==
+	    Execute(session, "cargo load Ship1 VenueKaupangr ItemCopper 1").text ==
 	    "Sent request 1 to the server.");
 	CHECK(await("refused") == "Request 1 refused: NotAuthorised.");
 	Execute(session, "provision Ada \"Ada Freight\"");
@@ -559,7 +559,7 @@ TEST_CASE(
 
 	// A buy that has run and one still queued, neither heard complete when the server goes.
 	CHECK(
-	    Execute(session, "trade buy VenueOreHighport ItemFurs 1 0.5").text ==
+	    Execute(session, "trade buy VenueKaupangr ItemFurs 1 0.5").text ==
 	    "Sent request 2 to the server.");
 	CHECK(await("queued").starts_with("Request 2 queued in order 2"));
 	pHosted->World().Step();
@@ -599,8 +599,8 @@ TEST_CASE(
 
 	// A venue's tenders are printed once a snapshot holds them.
 	CHECK(
-	    Execute(session, "tenders VenueOreHighport").text ==
-	    "Asked the server for the tenders at VenueOreHighport.");
+	    Execute(session, "tenders VenueKaupangr").text ==
+	    "Asked the server for the tenders at VenueKaupangr.");
 	std::vector<std::string> heard;
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
 	while (heard.empty() && std::chrono::steady_clock::now() < deadline)
@@ -610,7 +610,7 @@ TEST_CASE(
 		pHosted->World().Step();
 		server->Publish();
 	}
-	CHECK(heard == std::vector<std::string>{"No tenders at VenueOreHighport."});
+	CHECK(heard == std::vector<std::string>{"No tenders at VenueKaupangr."});
 
 	// The buy ran once: one order resting, its credits held once, and the ledger at the next request.
 	CHECK(company().orders.size() == 1);
@@ -623,7 +623,7 @@ TEST_CASE(
 namespace
 {
 // The staged content with the Manifest mode's cruise taken out, so its drives keep the power law
-// Astralis cruises by (D-088): Ore to Brine in minutes of simulation rather than days (D-090).
+// Astralis cruises by (D-088): Phestos to Briseis in minutes of simulation rather than days (D-090).
 class CompressedContent
 {
   public:
@@ -680,7 +680,8 @@ std::string Reported(
 } // namespace
 
 
-TEST_CASE("Manifest console: the vertical slice, furs bought at Ore, flown to Brine and sold there")
+TEST_CASE(
+    "Manifest console: the vertical slice, furs bought at Phestos, flown to Briseis and sold there")
 {
 	const CompressedContent content;
 	ManifestConsole session{content.Path()};
@@ -694,64 +695,64 @@ TEST_CASE("Manifest console: the vertical slice, furs bought at Ore, flown to Br
 	}
 	CHECK(Execute(session, "book VenueNowhere").kind == ConsoleLine::Kind::Error);
 	CHECK(
-	    Execute(session, "trade buy Ada VenueOreHighport ItemFurs 2 cheap").kind ==
+	    Execute(session, "trade buy Ada VenueKaupangr ItemFurs 2 cheap").kind ==
 	    ConsoleLine::Kind::Error);
 	CHECK(session.HostedStep() == 1);
 
-	// Ada's markets: Ore live where her ship is docked, Brine her starting report.
+	// Ada's markets: Phestos live where her ship is docked, Briseis her starting report.
 	const std::string spawned = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(spawned, "markets (any other is unknown):");
-	MANIFEST_CHECK_CONTAINS(spawned, "\n  VenueOreHighport: live");
+	MANIFEST_CHECK_CONTAINS(spawned, "\n  VenueKaupangr: live");
 	MANIFEST_CHECK_CONTAINS(spawned, "\n    fees: battlecruiser 77000 to dock and 15400 an hour,");
 	MANIFEST_CHECK_CONTAINS(
 	    spawned, ", titan 495000 to dock and 99000 an hour, 2 an hour for each connected occupant, "
 	             "arrears at 1000 bps a year\n    ItemCopper: ");
 	MANIFEST_CHECK_CONTAINS(
-	    spawned, "VenueBrineHighport: stale starting report, observed 0.0 simulation minutes ago");
+	    spawned, "VenueBreidablik: stale starting report, observed 0.0 simulation minutes ago");
 	CHECK(Execute(session, "observe").text.find("markets") == std::string::npos);
 
 	// Bought at the ask her live report shows, the broker's, then loaded: the goods are the
-	// company's at Ore, then the ship's.
-	const std::string ore = Execute(session, "book VenueOreHighport ItemFurs").text;
-	MANIFEST_CHECK_CONTAINS(ore, "by Broker VenueOreHighport");
-	CHECK(Reported(spawned, "VenueOreHighport", "ItemFurs", "ask") == BestPrice(ore, "ask"));
+	// company's at Phestos, then the ship's.
+	const std::string phestos = Execute(session, "book VenueKaupangr ItemFurs").text;
+	MANIFEST_CHECK_CONTAINS(phestos, "by Broker VenueKaupangr");
+	CHECK(Reported(spawned, "VenueKaupangr", "ItemFurs", "ask") == BestPrice(phestos, "ask"));
 	Execute(
-	    session, "trade buy Ada VenueOreHighport ItemFurs 2 " +
-	                 Reported(spawned, "VenueOreHighport", "ItemFurs", "ask"));
+	    session, "trade buy Ada VenueKaupangr ItemFurs 2 " +
+	                 Reported(spawned, "VenueKaupangr", "ItemFurs", "ask"));
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Place: Succeeded");
 	const std::string bought = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(bought, "Company1 'Ada Co': 22538 credits");
-	MANIFEST_CHECK_CONTAINS(bought, "at VenueOreHighport: ItemFurs 2 totes available");
-	Execute(session, "cargo load Ada Ship1 VenueOreHighport ItemFurs 2");
+	MANIFEST_CHECK_CONTAINS(bought, "at VenueKaupangr: ItemFurs 2 totes available");
+	Execute(session, "cargo load Ada Ship1 VenueKaupangr ItemFurs 2");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Load: Succeeded");
 
 	// The journey shows in the snapshot as it goes, and stepping stops as it ends.
-	Execute(session, "travel Ada Ship1 VenueBrineHighport");
+	Execute(session, "travel Ada Ship1 VenueBreidablik");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step 2m").text, "Manifest.Travel.Travel: Succeeded at step 3");
 	const std::string cruising = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(
-	    cruising, "Ship1 'Ada Co 1' HullLoneTraderStarter, undocked, Cruising to VenueBrineHighport");
+	    cruising, "Ship1 'Ada Co 1' HullLoneTraderStarter, undocked, Cruising to VenueBreidablik");
 	MANIFEST_CHECK_CONTAINS(cruising, "ItemFurs 2 totes");
 	CHECK(
-	    Execute(session, "cargo unload Ada Ship1 VenueBrineHighport ItemFurs 2").kind ==
+	    Execute(session, "cargo unload Ada Ship1 VenueBreidablik ItemFurs 2").kind ==
 	    ConsoleLine::Kind::Output);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Unload: NotDocked");
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "step 1d").text, "Ship1's journey to VenueBrineHighport: Arrived at step");
+	    Execute(session, "step 1d").text, "Ship1's journey to VenueBreidablik: Arrived at step");
 	CHECK(session.HostedStep() < 7204 + 60 * 60 * 24 * 60);
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text,
-	    "Ship1 'Ada Co 1' HullLoneTraderStarter, docked at VenueBrineHighport\n");
+	    "Ship1 'Ada Co 1' HullLoneTraderStarter, docked at VenueBreidablik\n");
 
-	// Unloaded and sold a tote at a time at the bid her report of Brine, live now, shows, the
+	// Unloaded and sold a tote at a time at the bid her report of Briseis, live now, shows, the
 	// broker's ladder two totes a level there, both at its first, 1,949 credits each less 8 in
-	// fees; Ore's is stale.
-	Execute(session, "cargo unload Ada Ship1 VenueBrineHighport ItemFurs 2");
+	// fees; Phestos's is stale.
+	Execute(session, "cargo unload Ada Ship1 VenueBreidablik ItemFurs 2");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Unload: Succeeded");
 	const std::string arrived = Execute(session, "observe Ada").text;
-	MANIFEST_CHECK_CONTAINS(arrived, "VenueBrineHighport: live");
-	MANIFEST_CHECK_CONTAINS(arrived, "VenueOreHighport: stale, observed");
+	MANIFEST_CHECK_CONTAINS(arrived, "VenueBreidablik: live");
+	MANIFEST_CHECK_CONTAINS(arrived, "VenueKaupangr: stale, observed");
 
 	// Its households bought a tote over the cruise, and its bids rose with it.
 	MANIFEST_CHECK_CONTAINS(arrived, "ItemFurs: bid 103.971304 (2 totes, 4 prices)");
@@ -759,9 +760,8 @@ TEST_CASE("Manifest console: the vertical slice, furs bought at Ore, flown to Br
 	{
 		Execute(
 		    session,
-		    "trade sell Ada VenueBrineHighport ItemFurs 1 " +
-		        Reported(
-		            Execute(session, "observe Ada").text, "VenueBrineHighport", "ItemFurs", "bid"));
+		    "trade sell Ada VenueBreidablik ItemFurs 1 " +
+		        Reported(Execute(session, "observe Ada").text, "VenueBreidablik", "ItemFurs", "bid"));
 		MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Place: Succeeded");
 	}
 	const std::string sold = Execute(session, "observe Ada").text;
@@ -771,15 +771,15 @@ TEST_CASE("Manifest console: the vertical slice, furs bought at Ore, flown to Br
 	MANIFEST_CHECK_CONTAINS(sold, "totes sold, last sold at");
 
 	// A bid under the market rests in the player's view until its cancel.
-	Execute(session, "trade buy Ada VenueBrineHighport ItemFurs 1 1");
+	Execute(session, "trade buy Ada VenueBreidablik ItemFurs 1 1");
 	Execute(session, "step");
 	const std::string resting = Execute(session, "observe Ada").text;
 	const std::size_t order = resting.find("\n  Order");
 	REQUIRE(order != std::string::npos);
-	MANIFEST_CHECK_CONTAINS(resting, ": buy ItemFurs at VenueBrineHighport, 1 of 1 totes left at 1");
+	MANIFEST_CHECK_CONTAINS(resting, ": buy ItemFurs at VenueBreidablik, 1 of 1 totes left at 1");
 	const std::string orderId = resting.substr(order + 3, resting.find(':', order) - order - 3);
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "book VenueBrineHighport ItemFurs").text, orderId + " by Company Company1");
+	    Execute(session, "book VenueBreidablik ItemFurs").text, orderId + " by Company Company1");
 	Execute(session, "cancel Ada " + orderId);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Cancel: Succeeded");
 	const std::string cancelled = Execute(session, "observe Ada").text;
@@ -798,7 +798,7 @@ TEST_CASE("Manifest console: a ship's life support in the view, and its resupply
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text,
 	    "life support: 30.000 kg of oxygen in 3 tanks, cartridges of 30.000 occupant-days, "
-	    "connected at VenueOreHighport");
+	    "connected at VenueKaupangr");
 	for (const std::string command : {"service fill Ada Ship1", "service refill", "service refill Ada"})
 	{
 		CAPTURE(command);
@@ -935,18 +935,19 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	ManifestConsole session{content.Path()};
 	HostGovernance(session);
 	const std::string open = Execute(session, "observe Ada").text;
-	MANIFEST_CHECK_CONTAINS(open, "\n  RegionForgeNorth on PlanetForge: open to founding, population ");
+	MANIFEST_CHECK_CONTAINS(
+	    open, "\n  RegionGlaukosNorth on PlanetGlaukos: open to founding, population ");
 	for (const std::string command :
-	     {"found Ada RegionForgeNorth",
-	      "found Ada RegionForgeNorth Company1 a b",
-	      "project Ada RegionForgeNorth ProjectSmeltersGuild",
-	      "project dig Ada RegionForgeNorth X",
-	      "development Ada RegionForgeNorth on",
-	      "development Ada RegionForgeNorth maybe 1",
-	      "development Ada RegionForgeNorth on -1",
-	      "tax Ada RegionForgeNorth",
-	      "tax Ada RegionForgeNorth 12.5",
-	      "tax Ada RegionForgeNorth -1",
+	     {"found Ada RegionGlaukosNorth",
+	      "found Ada RegionGlaukosNorth Company1 a b",
+	      "project Ada RegionGlaukosNorth ProjectSmeltersGuild",
+	      "project dig Ada RegionGlaukosNorth X",
+	      "development Ada RegionGlaukosNorth on",
+	      "development Ada RegionGlaukosNorth maybe 1",
+	      "development Ada RegionGlaukosNorth on -1",
+	      "tax Ada RegionGlaukosNorth",
+	      "tax Ada RegionGlaukosNorth 12.5",
+	      "tax Ada RegionGlaukosNorth -1",
 	      "tender",
 	      "tender swap Ada X",
 	      "tender cancel Ada",
@@ -967,58 +968,59 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 
 	// Founding pays the price from the company's credits and makes the player the region's
 	// governor.
-	Execute(session, "found Ada RegionForgeNorth Company1 \"Northern Republic\"");
+	Execute(session, "found Ada RegionGlaukosNorth Company1 \"Northern Republic\"");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Found: Succeeded");
 	const std::string founded = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(founded, "Company1 'Ada Co': 5000 credits");
 	MANIFEST_CHECK_CONTAINS(
-	    founded, "RegionForgeNorth on PlanetForge: governed by Northern Republic (Organisation1), a "
-	             "player's");
+	    founded,
+	    "RegionGlaukosNorth on PlanetGlaukos: governed by Northern Republic (Organisation1), a "
+	    "player's");
 	MANIFEST_CHECK_CONTAINS(founded, ", treasury ");
-	Execute(session, "found Ada RegionForgeNorth Company1 Again");
+	Execute(session, "found Ada RegionGlaukosNorth Company1 Again");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Found: Governed");
 
-	Execute(session, "project queue Ada RegionForgeNorth ProjectSmeltersGuild");
+	Execute(session, "project queue Ada RegionGlaukosNorth ProjectSmeltersGuild");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Queue: Succeeded");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text,
 	    "\n    ProjectSmeltersGuild: Tendering, queued 1, worked 0 steps");
 
 	Execute(
-	    session,
-	    "tender publish Ada RegionForgeNorth ProjectSmeltersGuild ItemCopper VenueForgeHighport 1 "
-	    "6000 2 3");
+	    session, "tender publish Ada RegionGlaukosNorth ProjectSmeltersGuild ItemCopper VenueJorvik 1 "
+	             "6000 2 3");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Publish: Succeeded");
 	const std::string tendered = Execute(session, "observe Ada").text;
-	const std::string tender = TenderFor(tendered, "RegionForgeNorth:ProjectSmeltersGuild:ItemCopper:");
-	CHECK(tender.starts_with("RegionForgeNorth:ProjectSmeltersGuild:ItemCopper:"));
+	const std::string tender =
+	    TenderFor(tendered, "RegionGlaukosNorth:ProjectSmeltersGuild:ItemCopper:");
+	CHECK(tender.starts_with("RegionGlaukosNorth:ProjectSmeltersGuild:ItemCopper:"));
 	MANIFEST_CHECK_CONTAINS(
 	    tendered, std::format(
-	                  "{}: RegionForgeNorth for ProjectSmeltersGuild, 1 totes of ItemCopper at "
-	                  "VenueForgeHighport, budget 6000 credits, Open",
+	                  "{}: RegionGlaukosNorth for ProjectSmeltersGuild, 1 totes of ItemCopper at "
+	                  "VenueJorvik, budget 6000 credits, Open",
 	                  tender));
 	Execute(session, "tender cancel Ada " + tender);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Cancel: Succeeded");
-	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, tender + ": RegionForgeNorth for");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, tender + ": RegionGlaukosNorth for");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text,
-	    "totes of ItemCopper at VenueForgeHighport, budget 6000 credits, Cancelled");
+	    "totes of ItemCopper at VenueJorvik, budget 6000 credits, Cancelled");
 
 	// Her region's wage tax, posted with its condition; above the tuning's half it is refused.
 	MANIFEST_CHECK_CONTAINS(founded, ", wage tax 1000 bps, treasury ");
-	Execute(session, "tax Ada RegionForgeNorth 1500");
+	Execute(session, "tax Ada RegionGlaukosNorth 1500");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetWageTax: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", wage tax 1500 bps");
-	Execute(session, "tax Ada RegionForgeNorth 5001");
+	Execute(session, "tax Ada RegionGlaukosNorth 5001");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetWageTax: RateTooHigh");
 
-	Execute(session, "development Ada RegionForgeNorth on 150000");
+	Execute(session, "development Ada RegionGlaukosNorth on 150000");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Procurement.SetDevelopment: Succeeded");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text, "development policy: tender on, limit 150000 credits");
 
-	Execute(session, "project cancel Ada RegionForgeNorth ProjectSmeltersGuild");
+	Execute(session, "project cancel Ada RegionGlaukosNorth ProjectSmeltersGuild");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Procurement.CancelProject: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "ProjectSmeltersGuild: Cancelled");
@@ -1030,9 +1032,9 @@ TEST_CASE("Manifest console: a company bids on a tender, sealed in its view, and
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	HostGovernance(session);
 	const std::string tender = TenderFor(
-	    Execute(session, "tenders VenueForgeHighport").text,
-	    "RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:");
-	CHECK(tender.starts_with("RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:"));
+	    Execute(session, "tenders VenueJorvik").text,
+	    "RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCopper:");
+	CHECK(tender.starts_with("RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCopper:"));
 	CHECK(Execute(session, "tenders Nowhere").text == "No tenders at Nowhere.");
 
 	// Another region's tender is in the company's own view once it has bid on it.
@@ -1044,7 +1046,7 @@ TEST_CASE("Manifest console: a company bids on a tender, sealed in its view, and
 	const std::string bid =
 	    std::format(": a sealed bid of 50000 credits on {}, revision 1, accepted at step ", tender);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, bid);
-	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, tender + ": RegionForgeEast for");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, tender + ": RegionGlaukosEast for");
 	Execute(session, std::format("tender bid Ada {} Company1 40000 1", tender));
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Bid: Succeeded");
 	MANIFEST_CHECK_CONTAINS(
@@ -1079,23 +1081,22 @@ TEST_CASE(
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	HostGovernance(session);
 	for (const std::string command :
-	     {"fees", "fees Ada VenueForgeHighport 2 100", "fees Ada VenueForgeHighport 2 100 shuttle 60",
-	      "fees Ada VenueForgeHighport 2 100 shuttle 60 12 titan",
-	      "fees Ada VenueForgeHighport x 100 shuttle 60 12",
-	      "fees Ada VenueForgeHighport 2 100 shuttle 60 -12",
-	      "fees Ada VenueForgeHighport 2 3000000000 shuttle 60 12"})
+	     {"fees", "fees Ada VenueJorvik 2 100", "fees Ada VenueJorvik 2 100 shuttle 60",
+	      "fees Ada VenueJorvik 2 100 shuttle 60 12 titan", "fees Ada VenueJorvik x 100 shuttle 60 12",
+	      "fees Ada VenueJorvik 2 100 shuttle 60 -12",
+	      "fees Ada VenueJorvik 2 3000000000 shuttle 60 12"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
 	}
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "fees Ada VenueForgeHighport 2 100 shuttle 60").text,
+	    Execute(session, "fees Ada VenueJorvik 2 100 shuttle 60").text,
 	    "usage: fees <principal> <venue> <occupant fee> <arrears rate bps> <class> <docking> "
 	    "<berth>");
 
 	// The AI runs the venue's operator, so no principal's fees are authorised.
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "fees Ada VenueForgeHighport 2 100 shuttle 60 12 titan 495000 99000").text,
+	    Execute(session, "fees Ada VenueJorvik 2 100 shuttle 60 12 titan 495000 99000").text,
 	    "Ada's request 1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SetFees: NotAuthorised");
 }
@@ -1108,7 +1109,7 @@ constexpr bool kOptimised = true;
 #else
 constexpr bool kOptimised = false;
 #endif
-// Ore to Brine on the manned profile through the console's long step, its quiet steps passed over
+// Phestos to Briseis on the manned profile through the console's long step, its quiet steps passed over
 // (Jettison::Sim::Quiet), in seconds: the best of three in Lythir's release build, measured again
 // 2026-11-23 at W12's slice 3 (3.48 to 3.52 s over five runs). L27's 2.37 s had grown to 3.46 s
 // with the economy built since, leaving under 3% before the limit. Stepped, it took 4 min 50 s.
@@ -1119,7 +1120,7 @@ constexpr double kJourneySeconds = 3.50;
 // A journey dearer than half as much again as it was fails. Timed only in an optimised build
 // without sanitisers, alone (its ctest runs serially), and not on CI, whose machines are not
 // Lythir.
-TEST_CASE("Manifest console: Ore to Brine within its time budget" * doctest::skip())
+TEST_CASE("Manifest console: Phestos to Briseis within its time budget" * doctest::skip())
 {
 	if (!kOptimised || std::getenv("CI") != nullptr)
 	{
@@ -1133,12 +1134,12 @@ TEST_CASE("Manifest console: Ore to Brine within its time budget" * doctest::ski
 		REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
 		REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
 		Execute(session, "step");
-		Execute(session, "travel Ada Ship1 VenueBrineHighport");
+		Execute(session, "travel Ada Ship1 VenueBreidablik");
 		const auto start = std::chrono::steady_clock::now();
 		MANIFEST_CHECK_CONTAINS(Execute(session, "step 5d").text, "Arrived");
 		const std::chrono::duration<double> taken = std::chrono::steady_clock::now() - start;
 		best = std::min(best, taken.count());
 	}
-	MESSAGE(std::format("{:.2f} s from Ore to Brine, against {:.2f}", best, kJourneySeconds));
+	MESSAGE(std::format("{:.2f} s from Phestos to Briseis, against {:.2f}", best, kJourneySeconds));
 	CHECK(best <= 1.5 * kJourneySeconds);
 }

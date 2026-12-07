@@ -1933,7 +1933,7 @@ TEST_CASE("a_marketplace_loads_the_world_the_generator_built")
 		// The economy model's own numbers in the market's own components: the same
 		// stockpile, the same treasury, the same decks, so a market settles against the
 		// world the tick model produced and consumed, and a trade that takes a tonne of
-		// ore takes a tonne out of the stockpile the tick model reads back.
+		// phestos takes a tonne out of the stockpile the tick model reads back.
 		CHECK_EQ(Credits(store, world.id), world.treasury);
 		MANIFEST_CHECK_NEAR(Units(store, world.id, "iron_ore"), StockOf(world, "iron_ore"), 1e-12);
 		CHECK_EQ(store.Get<Population>(world.id)->worldUnits, world.population);
@@ -2196,29 +2196,31 @@ TEST_CASE("market_prices_keep_exact_decimal_levels_and_fill_prices")
 	EntityStore world;
 	std::string error;
 	std::string orderId;
-	REQUIRE(AddWorld(world, "seller", "Seller", 1000, {{"ore", 200.0}}).empty());
+	REQUIRE(AddWorld(world, "seller", "Seller", 1000, {{"phestos", 200.0}}).empty());
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 1000, {}).empty());
 	REQUIRE(service.Open(world, "seller", error));
 	REQUIRE(service.PostOrder(
-	    world, Order("seller", "seller", "ore", OrderSide::Sell, 100.0, 0.05_dec, 1), orderId, error));
+	    world, Order("seller", "seller", "phestos", OrderSide::Sell, 100.0, 0.05_dec, 1), orderId,
+	    error));
 	REQUIRE(service.PostOrder(
-	    world, Order("seller", "seller", "ore", OrderSide::Sell, 1.0, 5.6312_dec, 2), orderId, error));
+	    world, Order("seller", "seller", "phestos", OrderSide::Sell, 1.0, 5.6312_dec, 2), orderId,
+	    error));
 	REQUIRE(service.PostOrder(
-	    world, Order("seller", "seller", "ore", OrderSide::Sell, 1.0, 5.631201_dec, 3), orderId,
+	    world, Order("seller", "seller", "phestos", OrderSide::Sell, 1.0, 5.631201_dec, 3), orderId,
 	    error));
 	Decimal price;
-	REQUIRE(service.BestAsk(world, "seller", "ore", price));
+	REQUIRE(service.BestAsk(world, "seller", "phestos", price));
 	CHECK_EQ(price, 0.05_dec);
 	const auto fills = service.ExecuteOrder(
-	    world, Order("seller", "buyer", "ore", OrderSide::Buy, 101.0, 5.6312_dec, 4), error);
+	    world, Order("seller", "buyer", "phestos", OrderSide::Buy, 101.0, 5.6312_dec, 4), error);
 	REQUIRE_EQ(fills.size(), 2u);
 	CHECK_EQ(fills[0].unitPrice, 0.05_dec);
 	CHECK_EQ(fills[0].gross, 5);
 	CHECK_EQ(fills[1].unitPrice, 5.6312_dec);
 	CHECK_EQ(fills[1].gross, 6);
-	CHECK_EQ(service.QuoteFor(world, "seller", "ore")->lastPrice, 5.6312_dec);
-	CHECK_EQ(service.QuoteFor(world, "seller", "ore")->bestAsk, 5.631201_dec);
-	CHECK_EQ(service.QuoteFor(world, "seller", "ore")->askDepth, 1.0);
+	CHECK_EQ(service.QuoteFor(world, "seller", "phestos")->lastPrice, 5.6312_dec);
+	CHECK_EQ(service.QuoteFor(world, "seller", "phestos")->bestAsk, 5.631201_dec);
+	CHECK_EQ(service.QuoteFor(world, "seller", "phestos")->askDepth, 1.0);
 	MANIFEST_CHECK_CONTAINS(service.DescribeMarket(world, "seller"), "5.631201");
 	CHECK_EQ(
 	    Credits(world, "buyer") + Credits(world, "seller") +
@@ -2235,35 +2237,37 @@ TEST_CASE("market_rejects_unrepresentable_costs_and_settlement_without_ledger_wr
 	EntityStore world;
 	std::string error;
 	std::string orderId;
-	REQUIRE(AddWorld(world, "seller", "Seller", std::numeric_limits<long long>::max(), {{"ore", 100.0}})
-	            .empty());
+	REQUIRE(
+	    AddWorld(world, "seller", "Seller", std::numeric_limits<long long>::max(), {{"phestos", 100.0}})
+	        .empty());
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 1000, {}).empty());
 	REQUIRE(service.Open(world, "seller", error));
 	CHECK_FALSE(service.PostOrder(
 	    world,
 	    Order(
-	        "seller", "seller", "ore", OrderSide::Sell, std::numeric_limits<double>::infinity(),
+	        "seller", "seller", "phestos", OrderSide::Sell, std::numeric_limits<double>::infinity(),
 	        5.6312_dec, 1),
 	    orderId, error));
 	CHECK_FALSE(service.PostOrder(
 	    world,
 	    Order(
-	        "seller", "buyer", "ore", OrderSide::Buy, std::numeric_limits<double>::max(),
+	        "seller", "buyer", "phestos", OrderSide::Buy, std::numeric_limits<double>::max(),
 	        Decimal::Max(), 1),
 	    orderId, error));
 	CHECK_EQ(service.OpenOrderCount(world, "seller"), 0u);
-	CHECK_EQ(Units(world, "seller", "ore"), 100.0);
+	CHECK_EQ(Units(world, "seller", "phestos"), 100.0);
 	CHECK_EQ(Credits(world, "buyer"), 1000);
 	REQUIRE(service.PostOrder(
-	    world, Order("seller", "seller", "ore", OrderSide::Sell, 1.0, 5.6312_dec, 1), orderId, error));
+	    world, Order("seller", "seller", "phestos", OrderSide::Sell, 1.0, 5.6312_dec, 1), orderId,
+	    error));
 	const std::string sellId = orderId;
 	CHECK(service
 	          .ExecuteOrder(
-	              world, Order("seller", "buyer", "ore", OrderSide::Buy, 1.0, 5.6312_dec, 2), error)
+	              world, Order("seller", "buyer", "phestos", OrderSide::Buy, 1.0, 5.6312_dec, 2), error)
 	          .empty());
 	CHECK_EQ(Credits(world, "seller"), std::numeric_limits<long long>::max());
 	CHECK_EQ(Credits(world, "buyer"), 1000);
-	CHECK_EQ(Units(world, "buyer", "ore"), 0.0);
+	CHECK_EQ(Units(world, "buyer", "phestos"), 0.0);
 	CHECK_EQ(world.Get<MarketOrderInfo>(sellId)->filled, 0.0);
 	CHECK_EQ(world.Get<MarketOrderInfo>(sellId)->reservedGoods, 1.0);
 	CHECK_EQ(service.MarketAt(world, "seller")->venueTake, 0);
@@ -2271,8 +2275,8 @@ TEST_CASE("market_rejects_unrepresentable_costs_and_settlement_without_ledger_wr
 	service.SetOptions(MarketplaceOptions{});
 	world.Get<MarketplaceInfo>("seller")->baseListingFeeBps = std::numeric_limits<int>::max();
 	CHECK_FALSE(service.PostOrder(
-	    world, Order("seller", "buyer", "ore", OrderSide::Buy, 100000.0, Decimal::Max(), 3), orderId,
-	    error));
+	    world, Order("seller", "buyer", "phestos", OrderSide::Buy, 100000.0, Decimal::Max(), 3),
+	    orderId, error));
 	MANIFEST_CHECK_CONTAINS(error, "credit range");
 	CHECK_EQ(Credits(world, "buyer"), 1000);
 	CHECK_EQ(service.OpenOrderCount(world, "seller"), 1u);
@@ -2293,7 +2297,7 @@ TEST_CASE("fractional_quantity_reservation_keeps_double_product_rounding")
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 10, {}).empty());
 	REQUIRE(service.Open(world, "buyer", error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 0.1, 10_dec, 1), orderId, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 0.1, 10_dec, 1), orderId, error));
 	REQUIRE(world.Get<MarketOrderInfo>(orderId) != nullptr);
 	CHECK_EQ(world.Get<MarketOrderInfo>(orderId)->reservedCredits, 1);
 	CHECK_EQ(Credits(world, "buyer"), 9);
@@ -2316,9 +2320,9 @@ TEST_CASE("closing_and_expiry_preflight_combined_reservation_refunds")
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 100, {}).empty());
 	REQUIRE(service.Open(world, "buyer", error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 1.0, 10_dec, 1), first, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 1.0, 10_dec, 1), first, error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 1.0, 10_dec, 2), second, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 1.0, 10_dec, 2), second, error));
 	const long long before = std::numeric_limits<long long>::max() - 15;
 	SetCredits(world, "buyer", before);
 	CHECK_FALSE(service.Close(world, "buyer", error));
@@ -2343,19 +2347,19 @@ TEST_CASE("a_fill_charges_each_side_the_fee_its_order_posted_at")
 	std::string bid;
 	std::string ask;
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 1004, {}).empty());
-	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"ore", 100.0}}).empty());
+	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"phestos", 100.0}}).empty());
 	REQUIRE(service.Open(world, "buyer", error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 100.0, 10_dec, 1), bid, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 100.0, 10_dec, 1), bid, error));
 	CHECK_EQ(Credits(world, "buyer"), 0);
 
 	// The fee rises after the bid rests, as a piracy tier raises the venue's risk. The bid
 	// reserved 40 bps, pays 40 bps, and fills whole; the seller pays the fee it posted at.
 	world.Get<MarketplaceInfo>("buyer")->baseListingFeeBps = 48;
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "seller", "ore", OrderSide::Sell, 100.0, 10_dec, 2), ask, error));
+	    world, Order("buyer", "seller", "phestos", OrderSide::Sell, 100.0, 10_dec, 2), ask, error));
 	CHECK_EQ(service.OpenOrderCount(world, "buyer"), 0u);
-	CHECK_EQ(Units(world, "buyer", "ore"), 100.0);
+	CHECK_EQ(Units(world, "buyer", "phestos"), 100.0);
 	CHECK_EQ(Credits(world, "buyer"), 0);
 	CHECK_EQ(Credits(world, "seller"), 995);
 }
@@ -2372,23 +2376,23 @@ TEST_CASE("a_buy_order_its_reservation_cannot_pay_leaves_the_book_for_the_bids_b
 	std::string second;
 	std::string ask;
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 20, {}).empty());
-	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"ore", 1.0}}).empty());
+	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"phestos", 1.0}}).empty());
 	REQUIRE(service.Open(world, "buyer", error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 1.0, 10_dec, 1), first, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 1.0, 10_dec, 1), first, error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 1.0, 10_dec, 2), second, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 1.0, 10_dec, 2), second, error));
 
 	// The first bid's pocket spent, as the rounding of many partial fills can spend it.
 	world.Get<MarketOrderInfo>(first)->reservedCredits = 0;
 
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "seller", "ore", OrderSide::Sell, 1.0, 10_dec, 3), ask, error));
+	    world, Order("buyer", "seller", "phestos", OrderSide::Sell, 1.0, 10_dec, 3), ask, error));
 	CHECK_FALSE(world.Has(first));
 	CHECK_FALSE(world.Has(second));
 	CHECK_EQ(service.OpenOrderCount(world, "buyer"), 0u);
 	CHECK_EQ(Credits(world, "seller"), 10);
-	CHECK_EQ(Units(world, "buyer", "ore"), 1.0);
+	CHECK_EQ(Units(world, "buyer", "phestos"), 1.0);
 }
 
 
@@ -2402,19 +2406,19 @@ TEST_CASE("a_marketable_order_walks_a_full_deck_and_reserves_only_the_asks_it_ta
 	std::string error;
 	std::string orderId;
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 100, {}).empty());
-	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"ore", 10.0}, {"gem", 2.0}}).empty());
+	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"phestos", 10.0}, {"gem", 2.0}}).empty());
 	REQUIRE(service.Open(world, "buyer", error));
 
-	// The bid side of ore is full, which turns a resting bid away and not a walk.
+	// The bid side of phestos is full, which turns a resting bid away and not a walk.
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 10.0, 1_dec, 1), orderId, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 10.0, 1_dec, 1), orderId, error));
 	CHECK_FALSE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 1.0, 1_dec, 1), orderId, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 1.0, 1_dec, 1), orderId, error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "seller", "ore", OrderSide::Sell, 5.0, 2_dec, 2), orderId, error));
+	    world, Order("buyer", "seller", "phestos", OrderSide::Sell, 5.0, 2_dec, 2), orderId, error));
 
 	std::vector<TradeFill> fills = service.ExecuteOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 5.0, Decimal{}, 3), error);
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 5.0, Decimal{}, 3), error);
 	REQUIRE_EQ(fills.size(), 1u);
 	CHECK_EQ(fills[0].quantity, 5.0);
 
@@ -2450,16 +2454,16 @@ TEST_CASE("a_post_whose_crossing_fails_in_settlement_says_so")
 	std::string bid;
 	std::string ask;
 	REQUIRE(AddWorld(world, "buyer", "Buyer", 100, {}).empty());
-	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"ore", 1.0}}).empty());
+	REQUIRE(AddWorld(world, "seller", "Seller", 0, {{"phestos", 1.0}}).empty());
 	REQUIRE(service.Open(world, "buyer", error));
 	REQUIRE(service.PostOrder(
-	    world, Order("buyer", "buyer", "ore", OrderSide::Buy, 1.0, 10_dec, 1), bid, error));
+	    world, Order("buyer", "buyer", "phestos", OrderSide::Buy, 1.0, 10_dec, 1), bid, error));
 
 	// The seller's proceeds would pass the credit range.
 	SetCredits(world, "seller", std::numeric_limits<long long>::max() - 5);
 
 	CHECK_FALSE(service.PostOrder(
-	    world, Order("buyer", "seller", "ore", OrderSide::Sell, 1.0, 10_dec, 2), ask, error));
+	    world, Order("buyer", "seller", "phestos", OrderSide::Sell, 1.0, 10_dec, 2), ask, error));
 	MANIFEST_CHECK_CONTAINS(error, "exceeds");
 	CHECK_EQ(service.OpenOrderCount(world, "buyer"), 2u);
 	CHECK_EQ(Credits(world, "seller"), std::numeric_limits<long long>::max() - 5);

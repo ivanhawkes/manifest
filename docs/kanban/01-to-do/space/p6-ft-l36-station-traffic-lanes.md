@@ -16,7 +16,7 @@ coming in below it.
 
 <!--more-->
 
-Measured on 2026-11-22, the `fixture_traffic` suite's ships between Ore Highport and Vale kept 198 m
+Measured on 2026-11-22, the `fixture_traffic` suite's ships between Kaupangr and Vale kept 198 m
 apart against steering's 20 m clearance, so no lanes are needed yet. **Done when**
 `fixture_traffic`, or the traffic that made it fail, passes with the lanes.
 

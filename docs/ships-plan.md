@@ -198,7 +198,7 @@ design of the hauler (`HullHauler`), as the medium freighter is of the freighter
 
 It has its dock hull and power-law cruise drive in `data/docks/` as every hull has, and the
 `manifest` mode selects it and `DrivePulse`; `astralis`, the torch's mode, selects neither. Laden to
-about 25,000 t and commanded at a 10% thrust share and 0.1 g, it flies Ore to Brine in about 34
+about 25,000 t and commanded at a 10% thrust share and 0.1 g, it flies Phestos to Briseis in about 34
 days, burning about 24,000 units (2,400 t), 240,000 credits at 10 credits a unit.
 
 **The standing policy** flies it, and the medium freighter, which it cannot today: it asks every
@@ -252,16 +252,16 @@ own and not W22b's; a dry dock with dreadnought pads waits, likewise, for a hull
   Every berth offers `dry-dock`. The implementer places the smaller pads; `CheckLayout` holds them
   to the piers.
 - **Where.** One about each planet of the trading scenario, 80,000 km out, twice the highports'
-  orbit, so its traffic keeps apart from theirs: `VenueOreYards` and `VenueBrineYards`, bodies of
-  `data/systems/system-anvil.yaml`. Each is operated by the Anvil Port Authority, a polity, so it
-  may sell pulse units, and serves its planet's port region (Ore Highlands, Brine Coast) as the
+  orbit, so its traffic keeps apart from theirs: `VenueVingolf` and `VenueHeidabaer`, bodies of
+  `data/systems/system-alba.yaml`. Each is operated by the Alba Port Authority, a polity, so it
+  may sell pulse units, and serves its planet's port region (Phestos Highlands, Briseis Coast) as the
   highport does. The governance scenario has none until a hull there needs one.
 - **Resupply** is an ordinary venue's, at the default fees by fee class: 12 life-support
   connections, and a market of reaction mass (100,000 kg a day), deuterium, pulse units (10,000 a
   day, 30,000 in stock), oxygen and cartridges. As every venue serving a region must, each trades
   every item of every essential need (`tuning.needs`; [scenarios](content.md#scenarios)). So that a
   pulse carrier has cargo, each also trades its region's bulk goods: copper, rice, lentils and
-  drinking water at Ore Yards; glassware, soap and wheat at Brine Yards.
+  drinking water at Vingolf; glassware, soap and wheat at Heidabaer.
 - **Repair.** Nothing damages a ship yet, so W22b builds none; the `dry-dock` feature marks the
   berths that will offer it. The 500 people are the platform's own, not ships' occupants on its
   life support.
@@ -279,8 +279,8 @@ chooses the hull and the venue; a player chooses only whether and when to claim.
 - **State.** `World::Claims` on a company: the grants it has claimed, by ID, in order.
 - **Content** refuses a grant whose hull has no `mass`, is not one of its scenario's game mode's
   hulls ([content](content.md#game-modes)), or fits no pad of its venue, display aside.
-- **The trading scenario's two:** `GrantFreighterMedium`, the medium freighter at Ore Highport for
-  400,000 credits, and `GrantPulseCarrier` at Ore Yards for 6,000,000. A company then owns two or
+- **The trading scenario's two:** `GrantFreighterMedium`, the medium freighter at Kaupangr for
+  400,000 credits, and `GrantPulseCarrier` at Vingolf for 6,000,000. A company then owns two or
   more ships; travel, policies and the snapshot already work by ship. The shipyard,
   [L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md), may later replace grants or keep them as a scenario's rewards.
 
@@ -300,8 +300,8 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
   stations move, but the ball about the body holds every sphere about it, whatever their phase. A
   station orbiting the star has its own sphere only.
 - **Each end's clearance**, worked out by `travel` as a journey starts: the ball's radius plus the
-  station's distance from the body's centre, so any course out leaves it. At Ore Yards the ball is
-  the yards' orbit plus 100,000 km, 180,000 km, more than Ore's 106,371 or the highports' 142,000,
+  station's distance from the body's centre, so any course out leaves it. At Vingolf the ball is
+  the yards' orbit plus 100,000 km, 180,000 km, more than Phestos's 106,371 or the highports' 142,000,
   and the clearance 260,000 km, about 2.3 hours on thrusters from rest to rest at 15 m/s².
 - **Crossed in the body's frame.** A crossing is flown relative to its end's body, as a ship
   leaving orbit keeps the planet's motion: `Space::CruiseTravel` places a crossing ship from the
@@ -362,11 +362,11 @@ journey starts, for each sphere that either end lies in:
   [happiness](glossary.md#happiness), held at 0, and recovers as the economy's condition does.
 - **Revocation:** each AI-run polity whose station or region it is revokes the company's licence.
 
-An override clears both ends, so a pulse carrier of 25,000 t overriding from Ore Yards to Brine
+An override clears both ends, so a pulse carrier of 25,000 t overriding from Vingolf to Briseis
 Yards is fined at each: 250,000 credits a sphere, for the yards', the planet's and those of the
 highports within 100,000 km of the yards, two or three of the planet's five by where they are in
 their orbits. That is four or five spheres an end, 2,000,000 to 2,500,000 credits in all, to save
-some 4.6 hours on thrusters. Ore's and Brine's regions fall to 80 health and 60 happiness, about
+some 4.6 hours on thrusters. Phestos's and Briseis's regions fall to 80 health and 60 happiness, about
 seven hours' recovery when supplied. The journey records `override` and
 its `fine`, shown in the ship's view.
 
@@ -396,10 +396,10 @@ Each is one commit chunk, its suites and tidy passing, in this order.
 | --- | --- | --- |
 | W22b1 | Fuel by the unit: `exhaustKms` optional, a unit-counted fuel, `ItemPulseUnits`, `DrivePulse`; the magazine refuelled by the totes it needs; deuterium at every venue | The `travel` suite pins a pulse leg's burn in whole units on a test hull, its kilograms and its price by the unit; the `company` suite refuels the freighter's 100 kg magazine at a venue selling deuterium and a pulse magazine by the unit; a policy keeps hold room for the refuel, a partly used starter magazine is topped up, and after a partial sale the next journey is estimated at the pellets the hold can take; and a standing policy flies the medium freighter on a trade |
 | W22b2 | The radius about populated bodies and the two clearances | The `space` and `travel` suites cross a pulse ship out of a planet's ball and into another's on thrusters, in each body's frame; stepped through the whole cruise from several starting phases and thrust shares, the review's day-460 case at 20 basis points and day-751 case at 1,000 among them, the drive never thrusts inside a sphere and the ship never comes within a solid body's radius plus `kCourseClearance`, coasting included; a journey whose check cannot clear is refused `InsideRadius`, or `NoCourse` for a body; fuel is burnt only over the drive's metres; a hosted departure that needs a detour is followed through undocking, clearing and the cruise, its movement the checked course's and its fuel that course's driven metres, a shorter final course refunded and a longer one charged, and a save made while undocking or clearing continuing as an unsaved run does; and a save mid-crossing and mid-coast, loaded, moves on as an unsaved run does, fast-forward included |
-| W22b3 | The dry dock and the pulse carrier: `drydock.yaml`, the two yards, `HullPulseCarrier` | `content` passes the yards' markets and fits the carrier only to their battleship pads, and a fixture's standing policy flies one from Ore Yards to Brine Yards, its fuel and time shown, and passes over a better trade at a highport no pad of which fits it; `travel` refuses `NoPadFits` a journey there |
+| W22b3 | The dry dock and the pulse carrier: `drydock.yaml`, the two yards, `HullPulseCarrier` | `content` passes the yards' markets and fits the carrier only to their battleship pads, and a fixture's standing policy flies one from Vingolf to Heidabaer, its fuel and time shown, and passes over a better trade at a highport no pad of which fits it; `travel` refuses `NoPadFits` a journey there |
 | W22b4 | The licence: `licensed`, `Licences`, `Apply`, `SetLicence` | An unlicensed buy of pulse units is refused, by command and by refuelling, a licensed one fills, a revocation cancels the company's resting buys, a revoked carrier with a depleted magazine is estimated unfuelled and loads nothing, and a player's polity grants and revokes, through a save |
 | W22b5 | Hull grants: `grants`, `Claim`, `Claims` | A company claims the freighter, flies it and refuels its deuterium, and a second claim is refused, through a save |
-| W22b6 | The override: `Travel` version 3, the fine, the harm and the revocation | The fixture's carrier overrides from Ore Yards to Brine Yards, fined for every sphere at each end, each fine reaching its station's account or its planet's treasuries; Ore's and Brine's regions lose health and happiness; its licences are revoked; and the snapshot shows each |
+| W22b6 | The override: `Travel` version 3, the fine, the harm and the revocation | The fixture's carrier overrides from Vingolf to Heidabaer, fined for every sphere at each end, each fine reaching its station's account or its planet's treasuries; Phestos's and Briseis's regions lose health and happiness; its licences are revoked; and the snapshot shows each |
 
 **Done when** W22b6 is: the [W22b row](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md)'s criterion, met 2026-11-27.
 

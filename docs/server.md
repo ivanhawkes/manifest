@@ -413,11 +413,11 @@ Request 1 queued in order 1: it runs at the server's next step.
 Request 1: Succeeded at step 0.
 > connect 127.0.0.1:47720 <Ada's token>
 Connected to 127.0.0.1:47720 as Ada; your next request is 1.
-> cargo load Ship1 VenueOreHighport ItemCopper 1
+> cargo load Ship1 VenueKaupangr ItemCopper 1
 Sent request 1 to the server.
 Request 1 queued in order 2: it runs at the server's next step.
 Request 1: InsufficientStock at step 1.
-> trade buy VenueOreHighport ItemFurs 1 0.5
+> trade buy VenueKaupangr ItemFurs 1 0.5
 Sent request 2 to the server.
 Request 2 queued in order 3: it runs at the server's next step.
 Request 2: Succeeded at step 2.
@@ -447,7 +447,7 @@ player.Hold(Jettison::Host::DescribeWorldContent(files));
 // Poll until player.Welcomed() is set, or player.Closed() gives the reason it was refused:
 // KeyMismatch for a server that does not hold the key, and player.Refused() the content's difference.
 const std::vector<std::byte> move = Jettison::Serialise::BinaryArchive::Write(
-    Company::Move{"Ship1", "VenueForgeHighport", "ItemCopper", 1},
+    Company::Move{"Ship1", "VenueJorvik", "ItemCopper", 1},
     Jettison::Serialise::FormatVersion{Company::kVersion});
 const std::uint64_t sequence = player.Submit(Company::kLoad, Company::kVersion, move).value();
 // player.Poll() returns the replies: Queued at admission, then Completed once the step has run.

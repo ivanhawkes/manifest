@@ -32,7 +32,7 @@ using Manifest::Command::Result;
 namespace
 {
 // The staged content with the Manifest mode's cruise taken out, so the ship cruises by the power law
-// (D-088): Ore to Brine in minutes of simulation rather than days, as the console's slice does.
+// (D-088): Phestos to Briseis in minutes of simulation rather than days, as the console's slice does.
 class CompressedContent
 {
   public:
@@ -94,7 +94,8 @@ Result Answer(ClientModel &model, Jettison::Sim::SimWorld &world, const Receipt 
 } // namespace
 
 
-TEST_CASE("The client's model plays the first loop: furs bought at Ore, flown to Brine and sold there")
+TEST_CASE(
+    "The client's model plays the first loop: furs bought at Phestos, flown to Briseis and sold there")
 {
 	const CompressedContent content;
 	const std::unique_ptr<Jettison::Host::Session> session =
@@ -118,13 +119,13 @@ TEST_CASE("The client's model plays the first loop: furs bought at Ore, flown to
 	CHECK(view.companyName == "Ada Co");
 	REQUIRE(view.ships.size() == 1);
 	CHECK(view.ships.front().displayName == "Kestrel");
-	CHECK(view.ships.front().dockedAt == "VenueOreHighport");
-	CHECK(view.venueId == "VenueOreHighport");
+	CHECK(view.ships.front().dockedAt == "VenueKaupangr");
+	CHECK(view.venueId == "VenueKaupangr");
 	CHECK(view.live);
 	const auto knows = [&view](std::string_view venue)
 	{ return std::ranges::find(view.destinations, venue) != view.destinations.end(); };
-	CHECK(knows("VenueBrineHighport"));
-	CHECK_FALSE(knows("VenueOreHighport"));
+	CHECK(knows("VenueBreidablik"));
+	CHECK_FALSE(knows("VenueKaupangr"));
 	const std::int64_t starting = view.credits;
 
 	// Two totes bought at the asks the market screen shows, then loaded.
@@ -154,10 +155,10 @@ TEST_CASE("The client's model plays the first loop: furs bought at Ore, flown to
 	model.SetAcceleration(0);
 	CHECK(view.accelerationTenths == 1);
 	model.SetAcceleration(10);
-	CHECK(Answer(model, world, model.Travel("VenueBrineHighport")) == Result::Succeeded);
+	CHECK(Answer(model, world, model.Travel("VenueBreidablik")) == Result::Succeeded);
 	CHECK(model.UnderWay());
 	CHECK(view.ships.front().underWay);
-	CHECK(view.ships.front().destination == "VenueBrineHighport");
+	CHECK(view.ships.front().destination == "VenueBreidablik");
 	model.SetFastForward(false);
 	CHECK(model.FastForward(std::chrono::seconds{1}) == 0);
 
@@ -169,12 +170,12 @@ TEST_CASE("The client's model plays the first loop: furs bought at Ore, flown to
 	CHECK_FALSE(model.UnderWay());
 	CHECK(passed > 0);
 	model.Refresh();
-	CHECK(view.ships.front().dockedAt == "VenueBrineHighport");
+	CHECK(view.ships.front().dockedAt == "VenueBreidablik");
 	CHECK(view.ships.front().leg == "Arrived");
-	CHECK(view.venueId == "VenueBrineHighport");
+	CHECK(view.venueId == "VenueBreidablik");
 	CHECK(view.live);
-	CHECK(knows("VenueOreHighport"));
-	CHECK_FALSE(knows("VenueBrineHighport"));
+	CHECK(knows("VenueKaupangr"));
+	CHECK_FALSE(knows("VenueBreidablik"));
 	CHECK(model.FastForward(std::chrono::seconds{1}) == 0);
 
 	// Unloaded and sold a tote at a time at the bid, for more than they cost.
@@ -220,11 +221,11 @@ TEST_CASE("The client's model shows a market's open tenders while its screen is 
 	ClientModel model{world, Manifest::Host::HostedServices(*session)};
 	CHECK(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
 	const Manifest::Client::Screen &view = model.View();
-	CHECK(view.venueId == "VenueForgeHighport");
+	CHECK(view.venueId == "VenueJorvik");
 	CHECK_FALSE(view.tendersKnown);
 	CHECK(view.tenders.empty());
 
-	// Forge East's AI tendered its project's copper and tin as the world started, a day to bid.
+	// Glaukos East's AI tendered its project's copper and tin as the world started, a day to bid.
 	model.WatchMarket(true);
 	model.Refresh();
 	CHECK(view.tendersKnown);
@@ -247,7 +248,7 @@ TEST_CASE("The client's model refuses an action with nothing to act on before it
 	ClientModel model{session->World(), Manifest::Host::HostedServices(*session)};
 	CHECK(model.Buy("ItemFurs").status == Receipt::Status::Refused);
 	CHECK(model.LastResult() == Result::NotDocked);
-	CHECK(model.Travel("VenueBrineHighport").status == Receipt::Status::Refused);
+	CHECK(model.Travel("VenueBreidablik").status == Receipt::Status::Refused);
 	CHECK(model.LastResult() == Result::UnknownTarget);
 	CHECK_FALSE(model.UnderWay());
 
@@ -306,7 +307,7 @@ TEST_CASE("The client's model plays on a server: the player founds their company
 	CHECK(model.View().companyName == "Ada Freight");
 	REQUIRE(model.View().ships.size() == 1);
 	CHECK(model.View().ships.front().displayName == "暁丸");
-	CHECK(model.View().venueId == "VenueOreHighport");
+	CHECK(model.View().venueId == "VenueKaupangr");
 	CHECK(model.Provision("Ada", "Again", "Kestrel").status == Receipt::Status::Refused);
 	CHECK(model.LastResult() == Result::AlreadyProvisioned);
 

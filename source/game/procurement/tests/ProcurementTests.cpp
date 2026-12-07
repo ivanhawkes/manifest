@@ -50,8 +50,8 @@ const Manifest::Content::ContentSet &Governance()
 }
 
 
-constexpr std::string_view kEast = "RegionForgeEast";
-constexpr std::string_view kForge = "VenueForgeHighport";
+constexpr std::string_view kEast = "RegionGlaukosEast";
+constexpr std::string_view kGlaukos = "VenueJorvik";
 constexpr std::string_view kBronze = "ProjectBronzeMetallurgy";
 constexpr std::uint64_t kDay = 86'400;
 const Actor kAda{ActorKind::Principal, "Ada"};
@@ -85,12 +85,12 @@ struct Hosted
 	}
 
 
-	// Fixture bootstrap: Ada directs Forge East's council, as W13's founding will let a player.
+	// Fixture bootstrap: Ada directs Glaukos East's council, as W13's founding will let a player.
 	void Direct()
 	{
 		world.Registry()
 		    .get<World::Organisation>(
-		        identities.Find(Kind::Organisation, "OrganisationForgeEastCouncil"))
+		        identities.Find(Kind::Organisation, "OrganisationGlaukosEastCouncil"))
 		    .principalId = "Ada";
 	}
 
@@ -161,8 +161,8 @@ struct Hosted
 		return Run(
 		    actor, kPublish,
 		    Publish{
-		        std::string{kEast}, std::string{kBronze}, std::string{item}, std::string{kForge}, totes,
-		        budget, bidDays, deliveryDays});
+		        std::string{kEast}, std::string{kBronze}, std::string{item}, std::string{kGlaukos},
+		        totes, budget, bidDays, deliveryDays});
 	}
 
 
@@ -252,7 +252,7 @@ struct Hosted
 	}
 
 
-	// A company of the principal's, provisioned as a player's is, its starter ship docked at Forge
+	// A company of the principal's, provisioned as a player's is, its starter ship docked at Glaukos
 	// Highport carrying the lots (fixture bootstrap, as buying and loading would).
 	void AddHauler(const std::string &principal, std::vector<World::Lot> lots)
 	{
@@ -261,7 +261,7 @@ struct Hosted
 		        Manifest::Company::Provision{principal, principal, principal, "Kestrel"}) ==
 		    Result::Succeeded);
 		const std::string shipId = std::format("Ship{}", identities.LastIssued(Kind::Ship));
-		REQUIRE(Ship(shipId).dockedAt == kForge);
+		REQUIRE(Ship(shipId).dockedAt == kGlaukos);
 		Cargo(shipId).lots = std::move(lots);
 	}
 
@@ -292,7 +292,8 @@ struct Hosted
 
 	void Start()
 	{
-		Deliver({{std::string{kForge}, "ItemCopper", 9, 0}, {std::string{kForge}, "ItemTin", 1, 0}});
+		Deliver(
+		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
 		world.Step();
 		REQUIRE(Project().phase == ProjectPhase::Working);
 	}
@@ -323,7 +324,7 @@ TEST_CASE("A region's project starts tendering with nothing held, its region's k
 	        .get<World::Facilities>(hosted.identities.Find(Kind::Region, std::string{kEast}))
 	        .facilities ==
 	    std::vector<World::Facility>{
-	        {"FacilityForgeEastWorkshop", Manifest::Content::FacilityKind::Workshop, true}});
+	        {"FacilityGlaukosEastWorkshop", Manifest::Content::FacilityKind::Workshop, true}});
 	CHECK(hosted.world.Registry().view<const World::Project>().size() == 1);
 
 	const Jettison::Ecs::Scheduler &scheduler = hosted.world.Scheduler();
@@ -341,16 +342,18 @@ TEST_CASE("A region's project starts tendering with nothing held, its region's k
 TEST_CASE("A project waits for every input, and an idle workshop leaves them unconsumed")
 {
 	Hosted hosted;
-	hosted.Deliver({{std::string{kForge}, "ItemCopper", 9, 0}});
+	hosted.Deliver({{std::string{kGlaukos}, "ItemCopper", 9, 0}});
 	hosted.world.Step();
 	CHECK(hosted.Project().phase == ProjectPhase::Tendering);
 	CHECK(hosted.Held().holdings.size() == 1);
 
-	hosted.Deliver({{std::string{kForge}, "ItemCopper", 8, 0}, {std::string{kForge}, "ItemTin", 1, 0}});
+	hosted.Deliver(
+	    {{std::string{kGlaukos}, "ItemCopper", 8, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
 	hosted.world.Step();
 	CHECK(hosted.Project().phase == ProjectPhase::Tendering);
 
-	hosted.Deliver({{std::string{kForge}, "ItemCopper", 9, 0}, {std::string{kForge}, "ItemTin", 1, 0}});
+	hosted.Deliver(
+	    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
 	hosted.SetWorkshop(false);
 	hosted.world.Step();
 	CHECK(hosted.Project() == World::Project{std::string{kEast}, "ProjectBronzeMetallurgy"});
@@ -394,7 +397,7 @@ TEST_CASE("Work pauses with its workshop and resumes, and its last step unlocks 
 	CHECK(hosted.Project().phase == ProjectPhase::Done);
 	CHECK(hosted.Project().worked == kWorkSteps);
 	CHECK(hosted.Knows().recipes == std::vector<std::string>{"RecipeBronze"});
-	CHECK(hosted.Knows("RegionForgeWest").recipes.empty());
+	CHECK(hosted.Knows("RegionGlaukosWest").recipes.empty());
 
 	// Done, nothing more is worked or unlocked, and the knowledge outlasts the workshop.
 	hosted.SetWorkshop(false);
@@ -411,7 +414,7 @@ TEST_CASE("Work passed over leaves the bytes stepping does, across its start, a 
 	Hosted passed;
 	for (Hosted *pHosted : {&stepped, &passed})
 		pHosted->Deliver(
-		    {{std::string{kForge}, "ItemCopper", 9, 0}, {std::string{kForge}, "ItemTin", 1, 0}});
+		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
 	for (int step = 0; step < 5'000; ++step)
 		stepped.world.Step();
 	while (passed.world.Clock().Step() < 5'000)
@@ -458,7 +461,7 @@ TEST_CASE("A save whose project holds or has worked what it may not does not loa
 {
 	Hosted hosted;
 	const std::uint64_t before = hosted.world.StateHash();
-	const std::string forge{kForge};
+	const std::string forge{kGlaukos};
 	const auto refused = [&](auto change)
 	{
 		Hosted broken;
@@ -537,8 +540,8 @@ TEST_CASE("As the world starts the AI issuer tenders each input its project need
 	};
 	const auto budget = [&](std::string_view itemId, std::uint64_t totes)
 	{
-		const std::optional<std::int64_t> price =
-		    Manifest::Trade::TenderPrice(hosted.world, hosted.identities, Governance(), kForge, itemId);
+		const std::optional<std::int64_t> price = Manifest::Trade::TenderPrice(
+		    hosted.world, hosted.identities, Governance(), kGlaukos, itemId);
 		REQUIRE(price);
 		const std::optional<std::int64_t> priced =
 		    Manifest::Trade::Budget(*price, static_cast<double>(totes) * unitsPerTote(itemId), 0.5);
@@ -551,7 +554,7 @@ TEST_CASE("As the world starts the AI issuer tenders each input its project need
 
 	const std::string east{kEast};
 	const std::string bronze{kBronze};
-	const std::string forge{kForge};
+	const std::string forge{kGlaukos};
 	const std::map<std::string, World::Tender> expected{
 	    {TenderId(kEast, kBronze, "ItemCopper", 1),
 	     {east, bronze, "", "ItemCopper", forge, 9, copper, 0, kDay, 14, TenderState::Open, 0}},
@@ -567,8 +570,8 @@ TEST_CASE("As the world starts the AI issuer tenders each input its project need
 	CHECK(Manifest::Query::Observe(hosted.world, hosted.identities, kBea).tenders.empty());
 	CHECK(Manifest::Query::Observe(hosted.world, hosted.identities, kBea, "Nowhere").tenders.empty());
 	const Manifest::Query::Snapshot seen =
-	    Manifest::Query::Observe(hosted.world, hosted.identities, kBea, kForge);
-	CHECK(seen.tendersAt == kForge);
+	    Manifest::Query::Observe(hosted.world, hosted.identities, kBea, kGlaukos);
+	CHECK(seen.tendersAt == kGlaukos);
 	REQUIRE(seen.tenders.size() == 2);
 	CHECK(seen.tenders[0].tenderId == TenderId(kEast, kBronze, "ItemCopper", 1));
 	CHECK(seen.tenders[0].tender == expected.begin()->second);
@@ -635,7 +638,7 @@ TEST_CASE("The governor's director publishes and cancels, and every refusal writ
 	};
 	const std::string east{kEast};
 	const std::string bronze{kBronze};
-	const std::string forge{kForge};
+	const std::string forge{kGlaukos};
 	const auto publish = [&](Publish payload)
 	{ return [&hosted, payload] { return hosted.Run(kAda, kPublish, payload); }; };
 	unchanged(
@@ -647,13 +650,12 @@ TEST_CASE("The governor's director publishes and cancels, and every refusal writ
 	    Result::UnknownTarget, publish({east, "ProjectNowhere", "ItemCopper", forge, 1, 1'000, 2, 30}));
 	unchanged(Result::UnknownTarget, [&] { return hosted.Publishes("ItemOats", 1); });
 
-	// Forge West has no project, and its governor is the AI's.
+	// Glaukos West has no project, and its governor is the AI's.
 	unchanged(
 	    Result::UnknownTarget,
-	    publish({"RegionForgeWest", bronze, "ItemCopper", forge, 1, 1'000, 2, 30}));
+	    publish({"RegionGlaukosWest", bronze, "ItemCopper", forge, 1, 1'000, 2, 30}));
 	unchanged(
-	    Result::WrongVenue,
-	    publish({east, bronze, "ItemCopper", "VenueCassiterDock", 1, 1'000, 2, 30}));
+	    Result::WrongVenue, publish({east, bronze, "ItemCopper", "VenueDyflinn", 1, 1'000, 2, 30}));
 	unchanged(Result::InvalidQuantity, [&] { return hosted.Publishes("ItemCopper", 0); });
 	unchanged(Result::InvalidQuantity, [&] { return hosted.Publishes("ItemCopper", 10); });
 	unchanged(Result::InvalidQuantity, [&] { return hosted.Publishes("ItemCopper", 1, 1'000, 0, 30); });
@@ -971,7 +973,7 @@ TEST_CASE("At its bid close a tender goes to its lowest bid, then the earliest, 
 
 	// Posted: the winner and its total, seen by a player who did not bid.
 	Manifest::Query::Snapshot seen =
-	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda, kForge);
+	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda, kGlaukos);
 	std::erase_if(seen.tenders, [](const auto &view) { return view.tender.projectId.empty(); });
 	REQUIRE(seen.tenders.size() == 1);
 	CHECK(seen.tenders[0].tender == awarded);
@@ -1008,7 +1010,7 @@ TEST_CASE("A winner short of its bond is passed over, and an earlier award's bon
 	const Actor cy{ActorKind::Principal, "Cy"};
 	const std::string east{kEast};
 	const std::string bronze{kBronze};
-	const std::string forge{kForge};
+	const std::string forge{kGlaukos};
 	for (const char *pItem : {"ItemCopper", "ItemTin", "ItemCopper"})
 		hosted.Queue(kAda, kPublish, Publish{east, bronze, pItem, forge, 1, 10'000, 1, 30});
 	hosted.world.Step();
@@ -1191,13 +1193,13 @@ TEST_CASE("Deliveries are paid their share of the total, an excess stays aboard,
 	CHECK(hosted.Cargo("Ship1").lots == std::vector<World::Lot>{{"ItemCopper", 3}, {"ItemTin", 1}});
 	CHECK(
 	    hosted.Held().holdings ==
-	    std::vector<World::Holding>{{std::string{kForge}, "ItemCopper", 9, 0}});
+	    std::vector<World::Holding>{{std::string{kGlaukos}, "ItemCopper", 9, 0}});
 	CHECK(hosted.Run(kDi, kDeliver, deliver) == Result::Closed);
 	CHECK(hosted.Run(kDi, kAbandon, Abandon{copper}) == Result::Closed);
 
 	// Posted, its deliveries with it.
 	Manifest::Query::Snapshot seen =
-	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda, kForge);
+	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda, kGlaukos);
 	std::erase_if(seen.tenders, [](const auto &view) { return view.tender.projectId.empty(); });
 	REQUIRE(seen.tenders.size() == 1);
 	CHECK(seen.tenders[0].tender == fulfilled);
@@ -1226,11 +1228,11 @@ TEST_CASE(
 	CHECK(hosted.Run(eve, kDeliver, Deliver{tin, "Ship2"}) == Result::NotAuthorised);
 	CHECK(hosted.Run(eve, kAbandon, Abandon{tin}) == Result::NotAuthorised);
 	CHECK(hosted.Run(kDi, kAbandon, Abandon{"TenderNowhere"}) == Result::UnknownTarget);
-	hosted.Ship("Ship1").dockedAt = "VenueCassiterDock";
+	hosted.Ship("Ship1").dockedAt = "VenueDyflinn";
 	CHECK(hosted.Run(kDi, kDeliver, Deliver{tin, "Ship1"}) == Result::WrongVenue);
 	hosted.Ship("Ship1").dockedAt.clear();
 	CHECK(hosted.Run(kDi, kDeliver, Deliver{tin, "Ship1"}) == Result::NotDocked);
-	hosted.Ship("Ship1").dockedAt = kForge;
+	hosted.Ship("Ship1").dockedAt = kGlaukos;
 	hosted.Cargo("Ship1").lots = {{"ItemCopper", 1}};
 	CHECK(hosted.Run(kDi, kDeliver, Deliver{tin, "Ship1"}) == Result::InsufficientStock);
 	CHECK(hosted.TenderOf(tin) == awarded);
@@ -1303,7 +1305,7 @@ TEST_CASE("At its delivery close a contract short of its totes is in default, it
 	CHECK(hosted.identities.Find(Kind::BondAccount, copper) == entt::null);
 	CHECK(
 	    hosted.Held().holdings ==
-	    std::vector<World::Holding>{{std::string{kForge}, "ItemCopper", 4, 0}});
+	    std::vector<World::Holding>{{std::string{kGlaukos}, "ItemCopper", 4, 0}});
 	CHECK(hosted.Cargo("Ship1").lots == std::vector<World::Lot>{{"ItemCopper", 5}});
 
 	// What its default leaves the project needing may be tendered again.
@@ -1456,19 +1458,20 @@ TEST_CASE(
 
 TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps what was delivered")
 {
-	constexpr std::string_view kWest = "RegionForgeWest";
+	constexpr std::string_view kWest = "RegionGlaukosWest";
 	constexpr std::string_view kGuild = "ProjectSmeltersGuild";
 	Hosted hosted;
 	entt::registry &registry = hosted.world.Registry();
 
-	// Fixture bootstrap: Ada directs Forge West's council, as founding lets a player, and its
+	// Fixture bootstrap: Ada directs Glaukos West's council, as founding lets a player, and its
 	// workshop stands.
 	registry
 	    .get<World::Organisation>(
-	        hosted.identities.Find(Kind::Organisation, "OrganisationForgeWestCouncil"))
+	        hosted.identities.Find(Kind::Organisation, "OrganisationGlaukosWestCouncil"))
 	    .principalId = "Ada";
 	registry.get<World::Facilities>(hosted.identities.Find(Kind::Region, std::string{kWest}))
-	    .facilities = {{"FacilityForgeWestWorkshop", Manifest::Content::FacilityKind::Workshop, true}};
+	    .facilities = {
+	    {"FacilityGlaukosWestWorkshop", Manifest::Content::FacilityKind::Workshop, true}};
 	const auto queue = [&](const Actor &actor, std::string_view region, std::string_view project)
 	{ return hosted.Run(actor, kQueue, Queue{std::string{region}, std::string{project}}); };
 	const auto cancel = [&](std::string_view project)
@@ -1502,7 +1505,7 @@ TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps wha
 		return hosted.Run(
 		    kAda, kPublish,
 		    Publish{
-		        std::string{kWest}, std::string{projectId}, std::string{item}, std::string{kForge},
+		        std::string{kWest}, std::string{projectId}, std::string{item}, std::string{kGlaukos},
 		        totes, 1'000, 2, 30});
 	};
 	CHECK(publish(kBronze, "ItemCopper", 9) == Result::InvalidQuantity);
@@ -1523,7 +1526,7 @@ TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps wha
 
 	// What an awarded contract delivered to it is kept, saved, and taken up again behind Bronze.
 	registry.get<World::Stock>(hosted.identities.Find(Kind::Project, World::ProjectId(kWest, kGuild)))
-	    .holdings = {{std::string{kForge}, "ItemCopper", 3, 0}};
+	    .holdings = {{std::string{kGlaukos}, "ItemCopper", 3, 0}};
 	CHECK(queue(kAda, kWest, kGuild) == Result::Succeeded);
 	CHECK(project(kGuild).phase == ProjectPhase::Queued);
 	Hosted loaded;
@@ -1547,15 +1550,15 @@ TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps wha
 
 TEST_CASE("A player's development policy tenders the head's inputs within its limit, and says why not")
 {
-	constexpr std::string_view kWest = "RegionForgeWest";
+	constexpr std::string_view kWest = "RegionGlaukosWest";
 	const std::string west{kWest};
 	Hosted hosted;
 	entt::registry &registry = hosted.world.Registry();
 
-	// Fixture bootstrap: Ada directs Forge West's council, and its guild is queued.
+	// Fixture bootstrap: Ada directs Glaukos West's council, and its guild is queued.
 	registry
 	    .get<World::Organisation>(
-	        hosted.identities.Find(Kind::Organisation, "OrganisationForgeWestCouncil"))
+	        hosted.identities.Find(Kind::Organisation, "OrganisationGlaukosWestCouncil"))
 	    .principalId = "Ada";
 	CHECK(hosted.Run(kAda, kQueue, Queue{west, "ProjectSmeltersGuild"}) == Result::Succeeded);
 	const auto set = [&](const Actor &actor, std::string regionId, bool tender, std::int64_t limit)

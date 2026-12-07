@@ -79,8 +79,8 @@ fits, connected if a connection is free. The price is paid to no one, as an upgr
 once a company, its claims the company's `World::Claims`, shown in its snapshot. Refused
 `UnknownTarget`, `AlreadyClaimed`, `NoPadFree` and `InsufficientFunds`. Content refuses a grant
 whose hull has no `mass`, is not one of the game mode's hulls, or fits no pad of its venue, display
-aside. The trading scenario grants the medium freighter at Ore's highport for 400,000 credits and the
-pulse carrier at Ore's yards for 6,000,000; a company then owns two ships or more.
+aside. The trading scenario grants the medium freighter at Phestos's highport for 400,000 credits and the
+pulse carrier at Phestos's yards for 6,000,000; a company then owns two ships or more.
 
 ### Licences
 
@@ -149,7 +149,7 @@ Content checks the starter venue when it loads ([content](content.md)): it must 
 scenario's venues, public and operational, with more life-support connections and more pads the
 starter fits (display pads aside) than the scenario has [NPC traders](glossary.md#npc-trader), so a
 player always has one left. The starter hull must have a `mass` to fly with. Both scenarios start
-players in `HullLoneTraderStarter`, at Ore Highport (`trading`) and Forge Highport (`governance`).
+players in `HullLoneTraderStarter`, at Kaupangr (`trading`) and Jorvik (`governance`).
 
 ### Holdings and the hold
 
@@ -199,14 +199,14 @@ sequenceDiagram
     participant H as Host
     participant P as Player
     participant W as World
-    H->>W: Provision (company, credits, ship at Ore)
-    P->>W: Trade.Place buy at Ore
-    W-->>P: fill: holding at Ore
+    H->>W: Provision (company, credits, ship at Phestos)
+    P->>W: Trade.Place buy at Phestos
+    W-->>P: fill: holding at Phestos
     P->>W: Company.Load into the hold
-    P->>W: Travel.Travel to Brine
+    P->>W: Travel.Travel to Briseis
     W-->>P: journey Arrived
-    P->>W: Company.Unload: holding at Brine
-    P->>W: Trade.Place sell at Brine
+    P->>W: Company.Unload: holding at Briseis
+    P->>W: Trade.Place sell at Briseis
     P->>W: Company.Upgrade with the profit
 ```
 
@@ -299,9 +299,9 @@ host trading
 provision Ada "Ada Co"
 step
 observe Ada
-trade buy Ada VenueOreHighport ItemFurs 2 <ask>
+trade buy Ada VenueKaupangr ItemFurs 2 <ask>
 step
-cargo load Ada Ship1 VenueOreHighport ItemFurs 2
+cargo load Ada Ship1 VenueKaupangr ItemFurs 2
 step
 fit Ada Ship1 OfferCargoHolds 1
 step

@@ -751,9 +751,8 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 			CHECK(deuterium->stock == 16);
 			const auto pellets =
 			    std::ranges::find(venue.market, "ItemFusionPellets", &MarketEntry::itemId);
-			const bool refinery = venue.venueId == "VenueOreDeepsStation" ||
-			                      venue.venueId == "VenueBrineSaltworksStation" ||
-			                      venue.venueId == "VenueCassiterDock";
+			const bool refinery = venue.venueId == "VenueHiminbjorg" || venue.venueId == "VenueGimle" ||
+			                      venue.venueId == "VenueDyflinn";
 			CHECK((pellets != venue.market.end()) == refinery);
 			if (pellets != venue.market.end())
 			{
@@ -804,8 +803,8 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 		CHECK(Manifest::Content::PadFits(content, venue.venueId, "HullFreighterMedium"));
 		if (!yards(venue))
 			continue;
-		CHECK(venue.operatorId == "OrganisationAnvilPortAuthority");
-		CHECK(venue.lifeSupportCapacity == 12);
+		CHECK(venue.operatorId == "OrganisationAlbaPortAuthority");
+		CHECK(venue.lifeSupportCapacity == 15);
 		const auto units = std::ranges::find(venue.market, "ItemPulseUnits", &MarketEntry::itemId);
 		REQUIRE(units != venue.market.end());
 		CHECK(units->production == 10000.0);
@@ -829,16 +828,15 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 	int ungoverned = 0;
 	int neighbours = 0;
 	for (const RegionDefinition &region : governance.regions)
-		if (region.planetId == "PlanetForge")
+		if (region.planetId == "PlanetGlaukos")
 			(region.governorId.empty() ? ungoverned : neighbours) += 1;
 	CHECK(ungoverned == 2);
 	CHECK(neighbours == 2);
-	const auto forge =
-	    std::ranges::find(governance.venues, "VenueForgeHighport", &VenueDefinition::venueId);
+	const auto forge = std::ranges::find(governance.venues, "VenueJorvik", &VenueDefinition::venueId);
 	REQUIRE(forge != governance.venues.end());
 	CHECK(forge->regions.size() == 4);
 	const auto east =
-	    std::ranges::find(governance.regions, "RegionForgeEast", &RegionDefinition::regionId);
+	    std::ranges::find(governance.regions, "RegionGlaukosEast", &RegionDefinition::regionId);
 	REQUIRE(east != governance.regions.end());
 	REQUIRE(east->projects.size() == 1);
 	CHECK(east->projects[0].projectId == "ProjectBronzeMetallurgy");
@@ -953,106 +951,109 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "defs/game-modes/manifest.patch.yaml", "version: 1\nhulls: [{hullId: HullTraderLongHaul}]\n",
 	    "starterHull 'HullLoneTraderStarter' is not one of mode 'manifest''s hulls");
 	CheckRefused(
-	    trading, "version: 1\nsystems: !append [{systemId: SystemAnvil}]\n",
-	    "systems 'SystemAnvil' is given twice");
+	    trading, "version: 1\nsystems: !append [{systemId: SystemAlba}]\n",
+	    "systems 'SystemAlba' is given twice");
 	CheckRefused(
 	    trading,
-	    "version: 1\nplanets: !merge=planetId\n  - {planetId: PlanetOre, systemId: SystemNowhere}\n",
-	    "planets 'PlanetOre' system 'SystemNowhere' names nothing");
+	    "version: 1\nplanets: !merge=planetId\n  - {planetId: PlanetPhestos, systemId: "
+	    "SystemNowhere}\n",
+	    "planets 'PlanetPhestos' system 'SystemNowhere' names nothing");
 	CheckRefused(
 	    trading,
-	    "version: 1\nplanets: !append [{planetId: PlanetNowhere, systemId: SystemAnvil, displayName: "
+	    "version: 1\nplanets: !append [{planetId: PlanetNowhere, systemId: SystemAlba, displayName: "
 	    "Nowhere}]\n",
-	    "planets 'PlanetNowhere' is no planet or moon of system 'SystemAnvil'");
+	    "planets 'PlanetNowhere' is no planet or moon of system 'SystemAlba'");
 	CheckRefused(
 	    trading,
-	    "version: 1\nplanets: !merge=planetId\n  - {planetId: PlanetOre, systemId: SystemAnvil}\n"
-	    "venues: !append [{venueId: StarAnvil, systemId: SystemAnvil, operatorId: "
-	    "OrganisationAnvilPortAuthority, layout: highport}]\n",
-	    "venues 'StarAnvil' is no station of system 'SystemAnvil'");
+	    "version: 1\nplanets: !merge=planetId\n  - {planetId: PlanetPhestos, systemId: SystemAlba}\n"
+	    "venues: !append [{venueId: StarAlba, systemId: SystemAlba, operatorId: "
+	    "OrganisationAlbaPortAuthority, layout: highport}]\n",
+	    "venues 'StarAlba' is no station of system 'SystemAlba'");
 	CheckRefused(
 	    trading, "version: 1\nsystems: !append [{systemId: SystemFar}]\n",
 	    "systems 'SystemFar' has no Space.StarSystem 'system-far' that resolves");
 	CheckRefused(
 	    trading,
-	    "version: 1\nsystems: !merge=systemId\n  - {systemId: SystemAnvil, connections: [{systemId: "
+	    "version: 1\nsystems: !merge=systemId\n  - {systemId: SystemAlba, connections: [{systemId: "
 	    "SystemFar}]}\n",
-	    "systems 'SystemAnvil' connects to 'SystemFar', which is no other system of the scenario");
+	    "systems 'SystemAlba' connects to 'SystemFar', which is no other system of the scenario");
 	CheckRefused(
 	    trading,
-	    "version: 1\nsystems: !merge=systemId\n  - {systemId: SystemAnvil, connections: [{systemId: "
-	    "SystemAnvil}]}\n",
-	    "systems 'SystemAnvil' connects to 'SystemAnvil', which is no other system of the scenario");
+	    "version: 1\nsystems: !merge=systemId\n  - {systemId: SystemAlba, connections: [{systemId: "
+	    "SystemAlba}]}\n",
+	    "systems 'SystemAlba' connects to 'SystemAlba', which is no other system of the scenario");
 	CheckRefused(
-	    "defs/systems/system-anvil.patch.yaml",
-	    "version: 1\nbodies: !merge=name\n  - {name: VenueBrineHighport, parent: PlanetNowhere}\n",
-	    "VenueBrineHighport");
+	    "defs/systems/system-alba.patch.yaml",
+	    "version: 1\nbodies: !merge=name\n  - {name: VenueBreidablik, parent: PlanetNowhere}\n",
+	    "VenueBreidablik");
 	CheckRefused(
-	    "defs/systems/system-anvil.patch.yaml",
-	    "version: 1\nbodies: !merge=name\n  - {name: VenueBrineHighport, parent: PlanetOre}\n",
-	    "'VenueBrineHighport' station does not orbit its planet 'PlanetBrine'");
+	    "defs/systems/system-alba.patch.yaml",
+	    "version: 1\nbodies: !merge=name\n  - {name: VenueBreidablik, parent: PlanetPhestos}\n",
+	    "'VenueBreidablik' station does not orbit its planet 'PlanetBriseis'");
 	CheckRefused(
-	    "defs/systems/system-anvil.patch.yaml",
-	    "version: 1\nbodies: !merge=name\n  - {name: VenueBrineHighport, layout: highport}\n",
-	    "'VenueBrineHighport' station names a layout of its own; the venue names it");
+	    "defs/systems/system-alba.patch.yaml",
+	    "version: 1\nbodies: !merge=name\n  - {name: VenueBreidablik, layout: highport}\n",
+	    "'VenueBreidablik' station names a layout of its own; the venue names it");
 	CheckRefused(
 	    "defs/drives/hull-compact-single.patch.yaml", "version: 1\nexponent: 2\n",
 	    "hull-compact-single");
 	CheckRefused(
 	    trading,
-	    "version: 1\ncivilisations: !merge=civilisationId\n  - {civilisationId: CivilisationOre, "
+	    "version: 1\ncivilisations: !merge=civilisationId\n  - {civilisationId: CivilisationPhestos, "
 	    "ageId: "
 	    "AgeNowhere}\n",
-	    "civilisations 'CivilisationOre' age 'AgeNowhere' names nothing");
+	    "civilisations 'CivilisationPhestos' age 'AgeNowhere' names nothing");
 	CheckRefused(
 	    trading,
 	    "version: 1\norganisations: !merge=organisationId\n  - {organisationId: "
-	    "OrganisationBrineCouncil, "
+	    "OrganisationBriseisCouncil, "
 	    "kind: ~}\n",
-	    "organisations 'OrganisationBrineCouncil' kind is required");
+	    "organisations 'OrganisationBriseisCouncil' kind is required");
 
 	const auto region = [](std::string_view fields)
 	{
 		return std::format(
-		    "version: 1\nregions: !merge=regionId\n  - {{regionId: RegionBrineCoast, {}}}\n", fields);
+		    "version: 1\nregions: !merge=regionId\n  - {{regionId: RegionBriseisCoast, {}}}\n", fields);
 	};
 	CheckRefused(
 	    trading, region("planetId: PlanetNowhere"),
-	    "'RegionBrineCoast' planet 'PlanetNowhere' names nothing");
+	    "'RegionBriseisCoast' planet 'PlanetNowhere' names nothing");
 	CheckRefused(
 	    trading, region("civilisationId: CivilisationNowhere"),
-	    "'RegionBrineCoast' civilisation 'CivilisationNowhere' names nothing");
+	    "'RegionBriseisCoast' civilisation 'CivilisationNowhere' names nothing");
 	CheckRefused(
 	    trading, region("governorId: OrganisationNowhere"),
-	    "'RegionBrineCoast' governor 'OrganisationNowhere' names no organisation");
-	CheckRefused(trading, region("population: -1"), "'RegionBrineCoast' population must be finite");
-	CheckRefused(trading, region("publicFunds: -1"), "'RegionBrineCoast' funds must be in [0, 2^62]");
-	CheckRefused(trading, region("employerFunds: -1"), "'RegionBrineCoast' funds must be in [0, 2^62]");
+	    "'RegionBriseisCoast' governor 'OrganisationNowhere' names no organisation");
+	CheckRefused(trading, region("population: -1"), "'RegionBriseisCoast' population must be finite");
+	CheckRefused(trading, region("publicFunds: -1"), "'RegionBriseisCoast' funds must be in [0, 2^62]");
+	CheckRefused(
+	    trading, region("employerFunds: -1"), "'RegionBriseisCoast' funds must be in [0, 2^62]");
 	CheckRefused(
 	    trading, region("householdFunds: 4611686018427387905"),
-	    "'RegionBrineCoast' funds must be in [0, 2^62]");
-	const auto ore = [](std::string_view market)
+	    "'RegionBriseisCoast' funds must be in [0, 2^62]");
+	const auto phestos = [](std::string_view market)
 	{
 		return std::format(
-		    "version: 1\nvenues: !merge=venueId\n  - venueId: VenueOreHighport\n    market: {}\n",
-		    market);
+		    "version: 1\nvenues: !merge=venueId\n  - venueId: VenueKaupangr\n    market: {}\n", market);
 	};
 	CheckRefused(
-	    trading, ore("!merge=itemId\n      - {itemId: ItemCopper, regionId: ''}"),
-	    "'VenueOreHighport' market 'ItemCopper' production names no region");
+	    trading, phestos("!merge=itemId\n      - {itemId: ItemCopper, regionId: ''}"),
+	    "'VenueKaupangr' market 'ItemCopper' production names no region");
 	CheckRefused(
-	    trading, ore("!merge=itemId\n      - {itemId: ItemCopper, regionId: RegionBrineCoast}"),
-	    "'VenueOreHighport' market 'ItemCopper' region 'RegionBrineCoast' is not one it serves");
+	    trading, phestos("!merge=itemId\n      - {itemId: ItemCopper, regionId: RegionBriseisCoast}"),
+	    "'VenueKaupangr' market 'ItemCopper' region 'RegionBriseisCoast' is not one it serves");
 
 	// Every region trades the essentials, at the least (W04).
 	CheckRefused(
-	    trading, ore("[{itemId: ItemCopper, regionId: RegionOreHighlands, production: 2, stock: 1}]"),
-	    "'VenueOreHighport' serves a region but trades no 'ItemRice', which 'NeedStapleFood' needs");
+	    trading,
+	    phestos("[{itemId: ItemCopper, regionId: RegionPhestosHighlands, production: 2, stock: 1}]"),
+	    "'VenueKaupangr' serves a region but trades no 'ItemRice', which 'NeedStapleFood' needs");
 	CheckRefused(
-	    trading, region("health: 101"), "'RegionBrineCoast' health and happiness must be in [0, 100]");
+	    trading, region("health: 101"),
+	    "'RegionBriseisCoast' health and happiness must be in [0, 100]");
 	CheckRefused(
 	    trading, region("skills: [{skillId: SkillNowhere}]"),
-	    "'RegionBrineCoast' skill 'SkillNowhere' names nothing");
+	    "'RegionBriseisCoast' skill 'SkillNowhere' names nothing");
 	CheckRefused(
 	    trading,
 	    region(
@@ -1061,35 +1062,36 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "regions 'FacilityA' is given twice");
 	CheckRefused(
 	    trading, region("facilities: [{facilityId: FacilityA}]"),
-	    "'RegionBrineCoast' facility 'FacilityA' kind is required");
+	    "'RegionBriseisCoast' facility 'FacilityA' kind is required");
 
 	const auto east = [](std::string_view fields)
 	{
 		return std::format(
-		    "version: 1\nregions: !merge=regionId\n  - {{regionId: RegionForgeEast, {}}}\n", fields);
+		    "version: 1\nregions: !merge=regionId\n  - {{regionId: RegionGlaukosEast, {}}}\n", fields);
 	};
 	CheckRefused(
 	    governance, east("projects: [{projectId: ProjectNowhere}]"),
-	    "'RegionForgeEast' project 'ProjectNowhere' names no project");
+	    "'RegionGlaukosEast' project 'ProjectNowhere' names no project");
 	CheckRefused(
 	    governance, east("skills: []"),
-	    "'RegionForgeEast' project 'ProjectBronzeMetallurgy' requires 'SkillSmelting', which the "
+	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' requires 'SkillSmelting', which the "
 	    "region "
 	    "does not know");
 	CheckRefused(
 	    governance,
 	    east(
-	        "facilities: [{facilityId: FacilityForgeEastWorkshop, kind: Workshop, operational: "
+	        "facilities: [{facilityId: FacilityGlaukosEastWorkshop, kind: Workshop, operational: "
 	        "false}]"),
-	    "'RegionForgeEast' project 'ProjectBronzeMetallurgy' needs an operational workshop");
+	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' needs an operational workshop");
 
-	// The tin is Cassiter's: without it the project has no supplier.
+	// The tin is Cassiopea's: without it the project has no supplier.
 	CheckRefused(
 	    governance,
-	    "version: 1\nvenues: !merge=venueId\n  - {venueId: VenueCassiterDock, market: [{itemId: "
+	    "version: 1\nvenues: !merge=venueId\n  - {venueId: VenueDyflinn, market: [{itemId: "
 	    "ItemTin, "
 	    "production: 0}]}\n",
-	    "'RegionForgeEast' project 'ProjectBronzeMetallurgy' needs 'ItemTin', which no venue produces");
+	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' needs 'ItemTin', which no venue "
+	    "produces");
 
 	CheckRefused(
 	    trading, "version: 1\nstarterHull: HullNowhere\n", "starterHull 'HullNowhere' names no hull");
@@ -1106,74 +1108,73 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "version: 1\nname: SystemFar\nbodies:\n  - {name: StarFar, kind: Star, radius: 7e8, "
 	    "gravitationalParameter: 1.3e20}\n  - {name: PlanetFar, kind: Planet, parent: StarFar, radius: "
 	    "6e6, gravitationalParameter: 4e14, orbit: {semiMajorAxis: 1e11}}\n  - {name: "
-	    "VenueBrineHighport, kind: Station, parent: PlanetFar, radius: 763, orbit: {semiMajorAxis: "
+	    "VenueBreidablik, kind: Station, parent: PlanetFar, radius: 763, orbit: {semiMajorAxis: "
 	    "4.2e7}}\n";
 	const auto venue = [](std::string_view fields)
 	{
 		return std::format(
-		    "version: 1\nvenues: !merge=venueId\n  - {{venueId: VenueBrineHighport, {}}}\n", fields);
+		    "version: 1\nvenues: !merge=venueId\n  - {{venueId: VenueBreidablik, {}}}\n", fields);
 	};
 	CheckRefused(
-	    trading, "version: 1\nvenues: !append [{venueId: VenueBrineHighport}]\n",
-	    "venues 'VenueBrineHighport' is given twice");
+	    trading, "version: 1\nvenues: !append [{venueId: VenueBreidablik}]\n",
+	    "venues 'VenueBreidablik' is given twice");
 	CheckRefused(
 	    trading, venue("systemId: SystemNowhere"),
-	    "'VenueBrineHighport' system 'SystemNowhere' names nothing");
+	    "'VenueBreidablik' system 'SystemNowhere' names nothing");
 	CheckRefused(
 	    {{trading,
 	      "version: 1\nsystems: !append [{systemId: SystemFar}]\nplanets: !append [{planetId: "
 	      "PlanetFar, "
-	      "systemId: SystemFar}]\nvenues: !merge=venueId\n  - {venueId: VenueBrineHighport, planetId: "
+	      "systemId: SystemFar}]\nvenues: !merge=venueId\n  - {venueId: VenueBreidablik, planetId: "
 	      "PlanetFar}\n"},
 	     {farSystem, far}},
-	    "'VenueBrineHighport' planet 'PlanetFar' is not in its system");
+	    "'VenueBreidablik' planet 'PlanetFar' is not in its system");
 	CheckRefused(
 	    trading, venue("operatorId: OrganisationNowhere"),
-	    "'VenueBrineHighport' operator 'OrganisationNowhere' names no organisation");
-	CheckRefused(
-	    trading, venue("layout: nowhere"), "'VenueBrineHighport' layout 'nowhere' names nothing");
+	    "'VenueBreidablik' operator 'OrganisationNowhere' names no organisation");
+	CheckRefused(trading, venue("layout: nowhere"), "'VenueBreidablik' layout 'nowhere' names nothing");
 	CheckRefused(
 	    trading, venue("lifeSupportCapacity: -1"),
-	    "'VenueBrineHighport' lifeSupportCapacity must not be below 0");
+	    "'VenueBreidablik' lifeSupportCapacity must not be below 0");
 	CheckRefused(
 	    trading, venue("regions: [{regionId: RegionNowhere}]"),
-	    "'VenueBrineHighport' region 'RegionNowhere' names nothing");
+	    "'VenueBreidablik' region 'RegionNowhere' names nothing");
 	CheckRefused(
-	    trading, venue("regions: [{regionId: RegionBrineCoast}, {regionId: RegionBrineCoast}]"),
-	    "'VenueBrineHighport' serves 'RegionBrineCoast' twice");
+	    trading, venue("regions: [{regionId: RegionBriseisCoast}, {regionId: RegionBriseisCoast}]"),
+	    "'VenueBreidablik' serves 'RegionBriseisCoast' twice");
 	CheckRefused(
 	    {{trading,
 	      "version: 1\nsystems: !append [{systemId: SystemFar}]\nvenues: !merge=venueId\n  - {venueId: "
-	      "VenueBrineHighport, systemId: SystemFar, planetId: ''}\n"},
+	      "VenueBreidablik, systemId: SystemFar, planetId: ''}\n"},
 	     {farSystem, far}},
-	    "'VenueBrineHighport' region 'RegionBrineCoast' is not on its planet");
+	    "'VenueBreidablik' region 'RegionBriseisCoast' is not on its planet");
 
 	// A port serves the regions of its own planet, not another in its system.
 	CheckRefused(
-	    {{trading, venue("planetId: PlanetOre")},
-	     {"defs/systems/system-anvil.patch.yaml",
-	      "version: 1\nbodies: !merge=name\n  - {name: VenueBrineHighport, parent: PlanetOre}\n"}},
-	    "'VenueBrineHighport' region 'RegionBrineCoast' is not on its planet");
+	    {{trading, venue("planetId: PlanetPhestos")},
+	     {"defs/systems/system-alba.patch.yaml",
+	      "version: 1\nbodies: !merge=name\n  - {name: VenueBreidablik, parent: PlanetPhestos}\n"}},
+	    "'VenueBreidablik' region 'RegionBriseisCoast' is not on its planet");
 	CheckRefused(
 	    trading, venue("market: [{itemId: ItemBread}]"),
-	    "'VenueBrineHighport' market item 'ItemBread' is not a scenario item");
+	    "'VenueBreidablik' market item 'ItemBread' is not a scenario item");
 	CheckRefused(
 	    trading, venue("market: [{itemId: ItemSalt}, {itemId: ItemSalt}]"),
-	    "'VenueBrineHighport' market lists 'ItemSalt' twice");
+	    "'VenueBreidablik' market lists 'ItemSalt' twice");
 	CheckRefused(
 	    trading, venue("market: [{itemId: ItemSalt, production: -1}]"),
-	    "'VenueBrineHighport' market 'ItemSalt' rates must be finite and not below 0");
+	    "'VenueBreidablik' market 'ItemSalt' rates must be finite and not below 0");
 	CheckRefused(
 	    trading, venue("market: [{itemId: ItemSalt, stock: 40000000001}]"),
-	    "'VenueBrineHighport' market 'ItemSalt' stock is more than a warehouse holds, 40000000000 "
+	    "'VenueBreidablik' market 'ItemSalt' stock is more than a warehouse holds, 40000000000 "
 	    "totes");
 
 	// A grant's hull flies and fits a pad of its venue (W22b).
 	CheckRefused(
 	    trading,
 	    "version: 1\ngrants: !merge=grantId\n  - {grantId: GrantPulseCarrier, venueId: "
-	    "VenueOreHighport}\n",
-	    "'GrantPulseCarrier' hull 'HullPulseCarrier' fits no pad of venue 'VenueOreHighport'");
+	    "VenueKaupangr}\n",
+	    "'GrantPulseCarrier' hull 'HullPulseCarrier' fits no pad of venue 'VenueKaupangr'");
 	CheckRefused(
 	    trading,
 	    "version: 1\ngrants: !merge=grantId\n  - {grantId: GrantPulseCarrier, hullId: HullHauler}\n",
@@ -1183,7 +1184,7 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	// support to spare (D-047, D-089); each lack alone refuses it. Its operator is one of the
 	// scenario's organisations, none a player's, so it is neutral.
 	constexpr std::string_view kNotStarter =
-	    "starterVenue 'VenueOreHighport' must be an operational public station that docks "
+	    "starterVenue 'VenueKaupangr' must be an operational public station that docks "
 	    "'HullLoneTraderStarter' with life support to spare";
 	for (const std::string_view lack :
 	     {"public: false", "operational: false", "lifeSupportCapacity: 0"})
@@ -1192,7 +1193,7 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 		CheckRefused(
 		    trading,
 		    std::format(
-		        "version: 1\nvenues: !merge=venueId\n  - {{venueId: VenueOreHighport, {}}}\n", lack),
+		        "version: 1\nvenues: !merge=venueId\n  - {{venueId: VenueKaupangr, {}}}\n", lack),
 		    kNotStarter);
 	}
 
@@ -1203,15 +1204,16 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	     {"defs/stations/tender-dock.yaml",
 	      "version: 2\ndisplayName: Tender dock\ndecks: [{centre: [0, 0, 0], size: [40, 10, 40]}]\n"
 	      "berths: [{class: tender, position: [0, 5, 0]}]\n"},
-	     {trading, "version: 1\nvenues: !merge=venueId\n  - {venueId: VenueOreHighport, layout: "
+	     {trading, "version: 1\nvenues: !merge=venueId\n  - {venueId: VenueKaupangr, layout: "
 	               "tender-dock}\n"},
 	     {"defs/tuning/balance.patch.yaml",
 	      "version: 1\ncharges: {padClasses: !append [{padClass: tender}]}\n"}},
 	    kNotStarter);
 
-	// The scenario's traders take a pad and a connection each and leave a player one: four leave the
-	// starter's four connections none.
-	std::string traders = "version: 1\ntraders:\n";
+	// The scenario's traders take a pad and a connection each and leave a player one: four leave a
+	// starter of four connections none.
+	std::string traders = "version: 1\nvenues: !merge=venueId\n  - {venueId: VenueKaupangr, "
+	                      "lifeSupportCapacity: 4}\ntraders:\n";
 	for (const std::string_view trader : {"Nia", "Oto", "Pim", "Quy"})
 		traders +=
 		    std::format("  - {{principalId: {0}, displayName: {0}, companyName: {0} Co}}\n", trader);

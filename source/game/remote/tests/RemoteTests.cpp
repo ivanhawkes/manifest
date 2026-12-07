@@ -46,7 +46,7 @@ std::vector<std::byte> Provision(const std::string &principal);
 std::vector<std::byte> Load(std::uint32_t quantity)
 {
 	return Jettison::Serialise::BinaryArchive::Write(
-	    Company::Move{"Ship1", "VenueForgeHighport", "ItemCopper", quantity},
+	    Company::Move{"Ship1", "VenueJorvik", "ItemCopper", quantity},
 	    Jettison::Serialise::FormatVersion{Company::kVersion});
 }
 
@@ -241,7 +241,7 @@ TEST_CASE("a snapshot crosses the wire whole, its policies, jobs, bids and tende
 	company.ships = {ship};
 	company.bids = {{"Tender1/Company1", bid}};
 	World::Tender tender;
-	tender.regionId = "RegionForgeEast";
+	tender.regionId = "RegionGlaukosEast";
 	tender.itemId = "ItemCopper";
 	tender.totes = 3;
 	tender.budget = 500;
@@ -249,7 +249,7 @@ TEST_CASE("a snapshot crosses the wire whole, its policies, jobs, bids and tende
 	snapshot.step = 7;
 	snapshot.companies = {company};
 	snapshot.tenders = {{"Tender1", tender}};
-	snapshot.tendersAt = "VenueForgeHighport";
+	snapshot.tendersAt = "VenueJorvik";
 	const Jettison::Serialise::FormatVersion version{kVersion};
 	CHECK(
 	    Jettison::Serialise::BinaryArchive::Read<Query::Snapshot>(
@@ -373,7 +373,7 @@ TEST_CASE("a remote player is welcomed as its token's actor and sees only its ow
 
 	// The refusal consumed no sequence, so the player's next request is sent under it again.
 	const std::vector<std::byte> move = Jettison::Serialise::BinaryArchive::Write(
-	    Company::Move{"Ship1", "VenueForgeHighport", "ItemCopper", 1},
+	    Company::Move{"Ship1", "VenueJorvik", "ItemCopper", 1},
 	    Jettison::Serialise::FormatVersion{Company::kVersion});
 	CHECK(player.Submit(Company::kLoad, Company::kVersion, move) == refused);
 	CHECK(served.Await(player, refused, Receipt::Status::Queued).has_value());
@@ -407,7 +407,7 @@ TEST_CASE("a session's snapshots hold the tenders of the venue it watches, and n
 	Client bea = served.Connect(served.bea);
 
 	// Before its welcome nothing is sent, and the venue named again after it is.
-	ada.Watch("VenueForgeHighport");
+	ada.Watch("VenueJorvik");
 	REQUIRE(served.Welcome(ada));
 	REQUIRE(served.Welcome(bea));
 	served.Step();
@@ -425,8 +425,8 @@ TEST_CASE("a session's snapshots hold the tenders of the venue it watches, and n
 		}
 		return client.Latest()->tendersAt == venueId;
 	};
-	ada.Watch("VenueForgeHighport");
-	REQUIRE(hears(ada, "VenueForgeHighport"));
+	ada.Watch("VenueJorvik");
+	REQUIRE(hears(ada, "VenueJorvik"));
 	CHECK(ada.Latest()->tenders.size() == 2);
 	served.Step();
 	REQUIRE(served.Pump(bea, [&] { return bea.Latest().has_value(); }));
@@ -742,7 +742,7 @@ TEST_CASE(
 		    sequence, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
 		    Jettison::Serialise::BinaryArchive::Write(
 		        Manifest::Trade::Place{
-		            "VenueForgeHighport", "ItemCopper", Manifest::World::Side::Buy, totes, 1'000'000},
+		            "VenueJorvik", "ItemCopper", Manifest::World::Side::Buy, totes, 1'000'000},
 		        Jettison::Serialise::FormatVersion{Manifest::Trade::kVersion}));
 	};
 
@@ -883,7 +883,7 @@ TEST_CASE("a view longer than the engine's default message arrives whole")
 		              Trade::kPlace, Trade::kVersion,
 		              BinaryArchive::Write(
 		                  Trade::Place{
-		                      "VenueOreHighport", "ItemFurs", Manifest::World::Side::Buy, 1, 1'000'000},
+		                      "VenueKaupangr", "ItemFurs", Manifest::World::Side::Buy, 1, 1'000'000},
 		                  FormatVersion{Trade::kVersion}))
 		           .value();
 	REQUIRE(served.Await(ada, last, Receipt::Status::Queued));

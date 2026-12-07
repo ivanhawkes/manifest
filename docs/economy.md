@@ -276,9 +276,9 @@ its venue's market rows say what it makes and wants. From `data/scenarios/tradin
 
 ```yaml
 regions:
-  - regionId: RegionOreHighlands
-    planetId: PlanetOre
-    civilisationId: CivilisationOre
+  - regionId: RegionPhestosHighlands
+    planetId: PlanetPhestos
+    civilisationId: CivilisationPhestos
     governorId: ""
     population: 25000
     householdFunds: 5000000
@@ -287,14 +287,14 @@ regions:
     health: 100
     happiness: 100
 
-# under the venue serving RegionOreHighlands:
+# under the venue serving RegionPhestosHighlands:
     market:
-      - {itemId: ItemRice, regionId: RegionOreHighlands, production: 10, demand: 1.5625, stock: 552}
-      - {itemId: ItemGlassware, regionId: RegionOreHighlands, production: 0, demand: 120, stock: 40}
+      - {itemId: ItemRice, regionId: RegionPhestosHighlands, production: 10, demand: 1.5625, stock: 552}
+      - {itemId: ItemGlassware, regionId: RegionPhestosHighlands, production: 0, demand: 120, stock: 40}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
 ```
 
-Ore Highlands' employer grows rice there, and glassware is one of its households' optional goods.
+Phestos Highlands' employer grows rice there, and glassware is one of its households' optional goods.
 The medical supplies are a need's good: households buy them at the need's rate, and the row only
 prices them.
 
@@ -318,7 +318,7 @@ CHECK(hundred.treasury == 10);
 CHECK(Earned(100, 243.0, 600.0) == 40);
 ```
 
-The same file's hosted cases follow one batch of medical supplies at Brine Coast: 469 credits
+The same file's hosted cases follow one batch of medical supplies at Briseis Coast: 469 credits
 reserved, 46 paid at the first turn (4 withheld, 0.6 carried), all 469 paid by 600 s (46 withheld),
 and its tote sold to the broker that turn.
 

@@ -280,8 +280,8 @@ A refused `Set` writes nothing.
 
 ### Reading the job
 
-The same suite reads a fresh job through the owner's query. Docked at Ore Highport, the ship has
-chosen lentils for Ore Vale from a stale starting report, bought, and paid the destination's
+The same suite reads a fresh job through the owner's query. Docked at Kaupangr, the ship has
+chosen lentils for Phestos Vale from a stale starting report, bought, and paid the destination's
 docking fee:
 
 ```cpp
@@ -290,7 +290,7 @@ const Manifest::Query::Snapshot seen =
 const Manifest::Query::ShipView &ship = seen.companies.at(0).ships.at(0);
 CHECK(ship.job->phase == World::Phase::ToDestination);
 CHECK(ship.job->itemId == "ItemLentils");
-CHECK(ship.job->destinationId == "VenueOreValeStation");
+CHECK(ship.job->destinationId == "VenueThingvellir");
 CHECK(ship.job->charges == 100);
 ```
 

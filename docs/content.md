@@ -334,7 +334,10 @@ the tree a mode selects must build as a graph with no cycle and every prerequisi
 
 A scenario is one `Manifest.Scenario` record in `data/scenarios/`, named by its file. Every list
 in it is keyed by its own ID field, unique within the list and stable, since a save records it;
-so a patch merges with `!merge=<id field>`. Positions are the star system record's; rates are per
+so a patch merges with `!merge=<id field>`. A system is named from the Latin pool, a planet from the Greek
+(`data/universe/solar-system-names.yaml`) and a station from the Norse (`station-names.yaml`), each
+unique, as the generated universe's are. A venue's `lifeSupportCapacity` is three quarters of the pads
+its layout gives ships: 15 of 20 for both layouts. Positions are the star system record's; rates are per
 simulation day in the item's unit ([D-022](decision-ledger.md#d-022)); stock is in totes; funds
 are whole credits.
 
@@ -363,12 +366,12 @@ Beyond the per-list rules, a scenario is held to what the game needs to run:
 Two scenarios ship, each a test fixture whose numbers are initial test values, not balance results
 (each file's header says what it holds):
 
-- `trading`: system Anvil, planets Ore and Brine, ten regions, five on each, each served by its
+- `trading`: system Alba, planets Phestos and Briseis, ten regions, five on each, each served by its
   own station, and each planet's yards, a dry dock serving its port region, which makes the ships'
-  fuels and keeps stores of the rest (W22b); 26 goods. A new player starts at Ore's highport,
-  `VenueOreHighport`, whose region is ungoverned.
-- `governance`: system Crucible, four regions on Forge served by one public highport, and
-  Cassiter's region selling tin and industrial goods from a corporation's dock; Forge East works
+  fuels and keeps stores of the rest (W22b); 26 goods. A new player starts at Phestos's highport,
+  `VenueKaupangr`, whose region is ungoverned.
+- `governance`: system Cales, four regions on Glaukos served by one public highport, and
+  Cassiopea's region selling tin and industrial goods from a corporation's dock; Glaukos East works
   the Bronze project. 19 goods.
 
 ### Tuning

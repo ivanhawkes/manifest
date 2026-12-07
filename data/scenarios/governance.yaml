@@ -1,17 +1,17 @@
 version: 1
-# The multi-region governance fixture (docs/governance.md): four regions on Forge, each its own
+# The multi-region governance fixture (docs/governance.md): four regions on Glaukos, each its own
 # economy, two of them ungoverned and two AI neighbours, all served by one public highport; and a
-# Cassiter region across the system that sells tin and the industrial goods Forge cannot make. Forge
-# East works the Bronze project (D-029) with local copper, tin from Cassiter and a seeded workshop.
+# Cassiopea region across the system that sells tin and the industrial goods Glaukos cannot make. Glaukos
+# East works the Bronze project (D-029) with local copper, tin from Cassiopea and a seeded workshop.
 # Every number is an initial test value recorded with C05, not a balance result. Where the bodies
-# and stations are is the system's record (systems/system-crucible.yaml); market rates are per
+# and stations are is the system's record (systems/system-cales.yaml); market rates are per
 # simulation day, in the item's unit (docs/content.md, "Units and storage"), and stock is in totes
 # (D-087): the earlier quantities in the unit to the nearest tote, at least one. Each region trades
-# the essentials at its venue (W04); a row's region is the employer that makes it. Forge grows its
-# staples and works its salt, and buys its soap from Cassiter.
+# the essentials at its venue (W04); a row's region is the employer that makes it. Glaukos grows its
+# staples and works its salt, and buys its soap from Cassiopea.
 gameMode: manifest
 starterHull: HullLoneTraderStarter
-starterVenue: VenueForgeHighport
+starterVenue: VenueJorvik
 items:
   - itemId: ItemRice
   - itemId: ItemWheat
@@ -35,27 +35,27 @@ items:
   - itemId: ItemDeuteriumPellets
 
 systems:
-  - {systemId: SystemCrucible, displayName: Crucible}
+  - {systemId: SystemCales, displayName: Cales}
 
 planets:
-  - {planetId: PlanetForge, systemId: SystemCrucible, displayName: Forge}
-  - {planetId: PlanetCassiter, systemId: SystemCrucible, displayName: Cassiter}
+  - {planetId: PlanetGlaukos, systemId: SystemCales, displayName: Glaukos}
+  - {planetId: PlanetCassiopea, systemId: SystemCales, displayName: Cassiopea}
 
 civilisations:
-  - {civilisationId: CivilisationForge, displayName: Forge, ageId: AgeCopper}
-  - {civilisationId: CivilisationCassiter, displayName: Cassiter, ageId: AgeIndustrial}
+  - {civilisationId: CivilisationGlaukos, displayName: Glaukos, ageId: AgeCopper}
+  - {civilisationId: CivilisationCassiopea, displayName: Cassiopea, ageId: AgeIndustrial}
 
 organisations:
-  - {organisationId: OrganisationForgeEastCouncil, kind: Polity, displayName: Forge East Council}
-  - {organisationId: OrganisationForgeWestCouncil, kind: Polity, displayName: Forge West Council}
-  - {organisationId: OrganisationCassiterAssembly, kind: Polity, displayName: Cassiter Assembly}
-  - {organisationId: OrganisationCassiterMining, kind: Corporation, displayName: Cassiter Mining}
+  - {organisationId: OrganisationGlaukosEastCouncil, kind: Polity, displayName: Glaukos East Council}
+  - {organisationId: OrganisationGlaukosWestCouncil, kind: Polity, displayName: Glaukos West Council}
+  - {organisationId: OrganisationCassiopeaAssembly, kind: Polity, displayName: Cassiopea Assembly}
+  - {organisationId: OrganisationCassiopeaMining, kind: Corporation, displayName: Cassiopea Mining}
 
 regions:
   # Ungoverned, for players to found homeworlds in later (D-089).
-  - regionId: RegionForgeNorth
-    planetId: PlanetForge
-    civilisationId: CivilisationForge
+  - regionId: RegionGlaukosNorth
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
     governorId: ""
     population: 25000
     householdFunds: 5000000
@@ -64,10 +64,10 @@ regions:
     health: 100
     happiness: 100
     # A workshop for its founder's projects (D-110), standing idle until then.
-    facilities: [{facilityId: FacilityForgeNorthWorkshop, kind: Workshop, operational: true}]
-  - regionId: RegionForgeSouth
-    planetId: PlanetForge
-    civilisationId: CivilisationForge
+    facilities: [{facilityId: FacilityGlaukosNorthWorkshop, kind: Workshop, operational: true}]
+  - regionId: RegionGlaukosSouth
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
     governorId: ""
     population: 25000
     householdFunds: 5000000
@@ -75,11 +75,11 @@ regions:
     employerFunds: 1000000
     health: 100
     happiness: 100
-  # The AI neighbours. Forge East knows smelting and has the workshop the Bronze project needs.
-  - regionId: RegionForgeEast
-    planetId: PlanetForge
-    civilisationId: CivilisationForge
-    governorId: OrganisationForgeEastCouncil
+  # The AI neighbours. Glaukos East knows smelting and has the workshop the Bronze project needs.
+  - regionId: RegionGlaukosEast
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
+    governorId: OrganisationGlaukosEastCouncil
     population: 25000
     householdFunds: 5000000
     publicFunds: 1000000
@@ -87,22 +87,22 @@ regions:
     health: 100
     happiness: 100
     skills: [{skillId: SkillSmelting}]
-    facilities: [{facilityId: FacilityForgeEastWorkshop, kind: Workshop, operational: true}]
+    facilities: [{facilityId: FacilityGlaukosEastWorkshop, kind: Workshop, operational: true}]
     projects: [{projectId: ProjectBronzeMetallurgy}]
-  - regionId: RegionForgeWest
-    planetId: PlanetForge
-    civilisationId: CivilisationForge
-    governorId: OrganisationForgeWestCouncil
+  - regionId: RegionGlaukosWest
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
+    governorId: OrganisationGlaukosWestCouncil
     population: 25000
     householdFunds: 5000000
     publicFunds: 1000000
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionCassiterLowlands
-    planetId: PlanetCassiter
-    civilisationId: CivilisationCassiter
-    governorId: OrganisationCassiterAssembly
+  - regionId: RegionCassiopeaLowlands
+    planetId: PlanetCassiopea
+    civilisationId: CivilisationCassiopea
+    governorId: OrganisationCassiopeaAssembly
     population: 25000
     householdFunds: 8000000
     publicFunds: 2000000
@@ -111,57 +111,57 @@ regions:
     happiness: 100
 
 venues:
-  # One public station serving all four Forge regions, each a separate economy.
-  - venueId: VenueForgeHighport
-    systemId: SystemCrucible
-    planetId: PlanetForge
-    operatorId: OrganisationForgeEastCouncil
+  # One public station serving all four Glaukos regions, each a separate economy.
+  - venueId: VenueJorvik
+    systemId: SystemCales
+    planetId: PlanetGlaukos
+    operatorId: OrganisationGlaukosEastCouncil
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 8
+    lifeSupportCapacity: 15
     regions:
-      - regionId: RegionForgeNorth
-      - regionId: RegionForgeSouth
-      - regionId: RegionForgeEast
-      - regionId: RegionForgeWest
+      - regionId: RegionGlaukosNorth
+      - regionId: RegionGlaukosSouth
+      - regionId: RegionGlaukosEast
+      - regionId: RegionGlaukosWest
     market:
-      - {itemId: ItemRice, regionId: RegionForgeNorth, production: 15, demand: 0, stock: 331}
-      - {itemId: ItemWheat, regionId: RegionForgeSouth, production: 20, demand: 0, stock: 504}
-      - {itemId: ItemOats, regionId: RegionForgeEast, production: 8, demand: 0, stock: 197}
-      - {itemId: ItemBarley, regionId: RegionForgeWest, production: 9, demand: 0, stock: 215}
-      - {itemId: ItemBeans, regionId: RegionForgeNorth, production: 3, demand: 0, stock: 60}
-      - {itemId: ItemLentils, regionId: RegionForgeSouth, production: 3, demand: 0, stock: 60}
-      - {itemId: ItemChickpeas, regionId: RegionForgeEast, production: 2, demand: 0, stock: 40}
-      - {itemId: ItemPeas, regionId: RegionForgeWest, production: 2, demand: 0, stock: 40}
-      - {itemId: ItemSalt, regionId: RegionForgeWest, production: 5.5, demand: 5, stock: 80}
+      - {itemId: ItemRice, regionId: RegionGlaukosNorth, production: 15, demand: 0, stock: 331}
+      - {itemId: ItemWheat, regionId: RegionGlaukosSouth, production: 20, demand: 0, stock: 504}
+      - {itemId: ItemOats, regionId: RegionGlaukosEast, production: 8, demand: 0, stock: 197}
+      - {itemId: ItemBarley, regionId: RegionGlaukosWest, production: 9, demand: 0, stock: 215}
+      - {itemId: ItemBeans, regionId: RegionGlaukosNorth, production: 3, demand: 0, stock: 60}
+      - {itemId: ItemLentils, regionId: RegionGlaukosSouth, production: 3, demand: 0, stock: 60}
+      - {itemId: ItemChickpeas, regionId: RegionGlaukosEast, production: 2, demand: 0, stock: 40}
+      - {itemId: ItemPeas, regionId: RegionGlaukosWest, production: 2, demand: 0, stock: 40}
+      - {itemId: ItemSalt, regionId: RegionGlaukosWest, production: 5.5, demand: 5, stock: 80}
       - {itemId: ItemSoap, production: 0, demand: 3000, stock: 8}
-      - {itemId: ItemDrinkingWater, regionId: RegionForgeSouth, production: 320, demand: 0, stock: 8000}
-      - {itemId: ItemCopper, regionId: RegionForgeEast, production: 3, demand: 0, stock: 27}
+      - {itemId: ItemDrinkingWater, regionId: RegionGlaukosSouth, production: 320, demand: 0, stock: 8000}
+      - {itemId: ItemCopper, regionId: RegionGlaukosEast, production: 3, demand: 0, stock: 27}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 500, stock: 8}
       - {itemId: ItemTin, production: 0, demand: 0.05, stock: 0}
       - {itemId: ItemOxygen, production: 0, demand: 22.8, stock: 2}
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 1, stock: 4}
-      - {itemId: ItemReactionMass, regionId: RegionForgeNorth, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionGlaukosNorth, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionForgeNorth, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionGlaukosNorth, production: 200, demand: 0,
         stock: 16}
   # A private dock, on its owner's terms.
-  - venueId: VenueCassiterDock
-    systemId: SystemCrucible
-    planetId: PlanetCassiter
-    operatorId: OrganisationCassiterMining
+  - venueId: VenueDyflinn
+    systemId: SystemCales
+    planetId: PlanetCassiopea
+    operatorId: OrganisationCassiopeaMining
     public: false
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionCassiterLowlands}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionCassiopeaLowlands}]
     market:
-      - {itemId: ItemTin, regionId: RegionCassiterLowlands, production: 0.4, demand: 0, stock: 4}
-      - {itemId: ItemBasicMedicalSupplies, regionId: RegionCassiterLowlands, production: 600, demand: 0, stock: 24}
-      - {itemId: ItemOxygen, regionId: RegionCassiterLowlands, production: 228, demand: 0, stock: 16}
-      - {itemId: ItemCarbonScrubberCartridge, regionId: RegionCassiterLowlands, production: 10, demand: 0, stock: 50}
-      - {itemId: ItemDrinkingWater, regionId: RegionCassiterLowlands, production: 80, demand: 0, stock: 2400}
+      - {itemId: ItemTin, regionId: RegionCassiopeaLowlands, production: 0.4, demand: 0, stock: 4}
+      - {itemId: ItemBasicMedicalSupplies, regionId: RegionCassiopeaLowlands, production: 600, demand: 0, stock: 24}
+      - {itemId: ItemOxygen, regionId: RegionCassiopeaLowlands, production: 228, demand: 0, stock: 16}
+      - {itemId: ItemCarbonScrubberCartridge, regionId: RegionCassiopeaLowlands, production: 10, demand: 0, stock: 50}
+      - {itemId: ItemDrinkingWater, regionId: RegionCassiopeaLowlands, production: 80, demand: 0, stock: 2400}
       - {itemId: ItemRice, production: 0, demand: 12.5, stock: 110}
       - {itemId: ItemCopper, production: 0, demand: 0.5, stock: 1}
       - {itemId: ItemWheat, production: 0, demand: 0, stock: 10}
@@ -172,9 +172,9 @@ venues:
       - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 10}
       - {itemId: ItemPeas, production: 0, demand: 0, stock: 10}
       - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 10}
-      - {itemId: ItemSoap, regionId: RegionCassiterLowlands, production: 4000, demand: 750, stock: 24}
-      - {itemId: ItemReactionMass, regionId: RegionCassiterLowlands, production: 10000, demand: 0,
+      - {itemId: ItemSoap, regionId: RegionCassiopeaLowlands, production: 4000, demand: 750, stock: 24}
+      - {itemId: ItemReactionMass, regionId: RegionCassiopeaLowlands, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionCassiterLowlands, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionCassiopeaLowlands, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionCassiterLowlands, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionCassiopeaLowlands, production: 2, demand: 0, stock: 2}

@@ -44,8 +44,8 @@ The `space` module has every part L08 needs, tested on its own fixture galaxy
 
 None of it is in the hosted world yet:
 
-- Each scenario has one system (`data/scenarios/trading.yaml`: Anvil;
-  `data/scenarios/governance.yaml`: Crucible), and neither system file has a jump point.
+- Each scenario has one system (`data/scenarios/trading.yaml`: Alba;
+  `data/scenarios/governance.yaml`: Cales), and neither system file has a jump point.
 - Content reads no galaxy file, so `travel` never calls `LaneTravel::SetGalaxy`, and every
   `EnterLane` would be refused.
 - `travel` attaches the lanes and cruising (`source/game/travel/src/Travel.cpp`, `Register`) but
@@ -372,7 +372,7 @@ stations of one orbit share lanes, as roads and Freelancer's paired trade lanes 
 
 **Why it is parked.** The hosted fixture `fixture_traffic` (`source/test/FixtureTests.cpp`,
 "Ships flown both ways between neighbouring stations of one orbit keep clear of each other")
-measured the traffic of Ore's orbit without lanes. Six starter ships flown both ways between Ore
+measured the traffic of Phestos's orbit without lanes. Six starter ships flown both ways between Phestos
 Highport and Vale, some sent in one step and some crossing at a station, came no nearer than 198 m
 hull to hull, against steering's 20 m clearance. Leaving took 52 to 70 s and coming in 87 to 98 s.
 

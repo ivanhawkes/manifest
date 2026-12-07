@@ -3,21 +3,21 @@ version: 1
 # on each, every region served by a station of its own (the user's, 2026-11-21). Their staples
 # follow their kind of world (D-105): the developed regions grow a surplus of a complementary grain
 # and legume, half again their need, and want the others; the undeveloped grow three fifths of their
-# staples, the ruined advanced half; the mining colonies grow none and draw no water. Ore's
+# staples, the ruined advanced half; the mining colonies grow none and draw no water. Phestos's
 # Highlands, ungoverned, grows rice and lentils and makes the copper, furs, oxygen and cartridges;
-# its Vale oats and beans; its Deeps mine tin and gold. Brine's Coast grows wheat and chickpeas and
+# its Vale oats and beans; its Deeps mine tin and gold. Briseis's Coast grows wheat and chickpeas and
 # makes the glassware, soap, wellness goods and medical supplies; its Delta barley and peas; its
-# Saltworks salt and lime. Every station makes reaction mass for the ships, 10,000 kg a day, and Ore
-# Deeps and Brine Saltworks refine fusion pellets, 2 kg a day (D-108). A station makes what its
+# Saltworks salt and lime. Every station makes reaction mass for the ships, 10,000 kg a day, and Phestos
+# Deeps and Briseis Saltworks refine fusion pellets, 2 kg a day (D-108). A station makes what its
 # region makes and its essentials' demand is its region's need, which set its prices; a row's region
 # is the employer that makes it, and the households that want it when no need names it. Market rates
 # are per simulation day, in the item's unit (docs/content.md, "Units and storage"); stock is in
 # totes, eight to the IBC (D-087), about ten days of a row's rate, so a broker's ladder takes a
 # starter's run (W19's balance). Every number is an initial test value, not a balance result; where
-# the bodies and stations are is the system's record (systems/system-anvil.yaml).
+# the bodies and stations are is the system's record (systems/system-alba.yaml).
 gameMode: manifest
 starterHull: HullLoneTraderStarter
-starterVenue: VenueOreHighport
+starterVenue: VenueKaupangr
 items:
   - itemId: ItemCopper
   - itemId: ItemTin
@@ -47,49 +47,49 @@ items:
   - itemId: ItemPulseUnits
 
 # The hulls a company may claim once (W22b; docs/ships-plan.md, "A scenario's hull grants"): the medium
-# freighter at Ore's highport and the pulse carrier at Ore's yards, each for a price paid to no one.
+# freighter at Phestos's highport and the pulse carrier at Phestos's yards, each for a price paid to no one.
 grants:
-  - {grantId: GrantFreighterMedium, hullId: HullFreighterMedium, venueId: VenueOreHighport,
+  - {grantId: GrantFreighterMedium, hullId: HullFreighterMedium, venueId: VenueKaupangr,
      price: 400000}
-  - {grantId: GrantPulseCarrier, hullId: HullPulseCarrier, venueId: VenueOreYards, price: 6000000}
+  - {grantId: GrantPulseCarrier, hullId: HullPulseCarrier, venueId: VenueVingolf, price: 6000000}
 
 systems:
-  - {systemId: SystemAnvil, displayName: Anvil}
+  - {systemId: SystemAlba, displayName: Alba}
 
 planets:
-  - {planetId: PlanetOre, systemId: SystemAnvil, displayName: Ore}
-  - {planetId: PlanetBrine, systemId: SystemAnvil, displayName: Brine}
+  - {planetId: PlanetPhestos, systemId: SystemAlba, displayName: Phestos}
+  - {planetId: PlanetBriseis, systemId: SystemAlba, displayName: Briseis}
 
 civilisations:
-  - {civilisationId: CivilisationOre, displayName: Ore, ageId: AgeClassical}
-  - {civilisationId: CivilisationBrine, displayName: Brine, ageId: AgeClassical}
-  - {civilisationId: CivilisationOreVale, displayName: Vale, ageId: AgeMedieval}
-  - {civilisationId: CivilisationAnvilMiners, displayName: Anvil Miners, ageId: AgeIndustrial}
-  - {civilisationId: CivilisationOreFells, displayName: Fells, ageId: AgeBronze}
-  - {civilisationId: CivilisationOreSteppe, displayName: Steppe, ageId: AgeInformation}
-  - {civilisationId: CivilisationBrineDelta, displayName: Delta, ageId: AgePre-industrial}
-  - {civilisationId: CivilisationBrineReach, displayName: Reach, ageId: AgePost-industrial}
-  - {civilisationId: CivilisationBrineShoals, displayName: Shoals, ageId: AgeCopper}
+  - {civilisationId: CivilisationPhestos, displayName: Phestos, ageId: AgeClassical}
+  - {civilisationId: CivilisationBriseis, displayName: Briseis, ageId: AgeClassical}
+  - {civilisationId: CivilisationPhestosVale, displayName: Vale, ageId: AgeMedieval}
+  - {civilisationId: CivilisationAlbaMiners, displayName: Alba Miners, ageId: AgeIndustrial}
+  - {civilisationId: CivilisationPhestosFells, displayName: Fells, ageId: AgeBronze}
+  - {civilisationId: CivilisationPhestosSteppe, displayName: Steppe, ageId: AgeInformation}
+  - {civilisationId: CivilisationBriseisDelta, displayName: Delta, ageId: AgePre-industrial}
+  - {civilisationId: CivilisationBriseisReach, displayName: Reach, ageId: AgePost-industrial}
+  - {civilisationId: CivilisationBriseisShoals, displayName: Shoals, ageId: AgeCopper}
 
 organisations:
-  - {organisationId: OrganisationAnvilPortAuthority, kind: Polity, displayName: Anvil Port Authority}
-  - {organisationId: OrganisationBrineCouncil, kind: Polity, displayName: Brine Council}
-  - {organisationId: OrganisationOreValeCouncil, kind: Polity, displayName: Vale Council}
-  - {organisationId: OrganisationOreDeepsBoard, kind: Polity, displayName: Deeps Mining Board}
-  - {organisationId: OrganisationOreFellsElders, kind: Polity, displayName: Fells Elders}
-  - {organisationId: OrganisationOreSteppeAssembly, kind: Polity, displayName: Steppe Assembly}
-  - {organisationId: OrganisationBrineDeltaCouncil, kind: Polity, displayName: Delta Council}
-  - {organisationId: OrganisationBrineReachAssembly, kind: Polity, displayName: Reach Assembly}
-  - {organisationId: OrganisationBrineShoalsElders, kind: Polity, displayName: Shoals Elders}
-  - {organisationId: OrganisationBrineSaltworksBoard, kind: Polity, displayName: Saltworks Board}
+  - {organisationId: OrganisationAlbaPortAuthority, kind: Polity, displayName: Alba Port Authority}
+  - {organisationId: OrganisationBriseisCouncil, kind: Polity, displayName: Briseis Council}
+  - {organisationId: OrganisationPhestosValeCouncil, kind: Polity, displayName: Vale Council}
+  - {organisationId: OrganisationPhestosDeepsBoard, kind: Polity, displayName: Deeps Mining Board}
+  - {organisationId: OrganisationPhestosFellsElders, kind: Polity, displayName: Fells Elders}
+  - {organisationId: OrganisationPhestosSteppeAssembly, kind: Polity, displayName: Steppe Assembly}
+  - {organisationId: OrganisationBriseisDeltaCouncil, kind: Polity, displayName: Delta Council}
+  - {organisationId: OrganisationBriseisReachAssembly, kind: Polity, displayName: Reach Assembly}
+  - {organisationId: OrganisationBriseisShoalsElders, kind: Polity, displayName: Shoals Elders}
+  - {organisationId: OrganisationBriseisSaltworksBoard, kind: Polity, displayName: Saltworks Board}
 
 # Ten regions, each served by a station of its own (the user's, 2026-11-21): the two the fixture
 # began with, Highlands ungoverned for a player to found a homeworld in (D-089), and nine governed,
 # of mixed ages, their staples by their kind of world (D-105).
 regions:
-  - regionId: RegionOreHighlands
-    planetId: PlanetOre
-    civilisationId: CivilisationOre
+  - regionId: RegionPhestosHighlands
+    planetId: PlanetPhestos
+    civilisationId: CivilisationPhestos
     governorId: ""
     population: 25000
     householdFunds: 5000000
@@ -97,90 +97,90 @@ regions:
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionOreVale
-    planetId: PlanetOre
-    civilisationId: CivilisationOreVale
-    governorId: "OrganisationOreValeCouncil"
+  - regionId: RegionPhestosVale
+    planetId: PlanetPhestos
+    civilisationId: CivilisationPhestosVale
+    governorId: "OrganisationPhestosValeCouncil"
     population: 25000
     householdFunds: 5000000
     publicFunds: 1000000
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionOreDeeps
-    planetId: PlanetOre
-    civilisationId: CivilisationAnvilMiners
-    governorId: "OrganisationOreDeepsBoard"
+  - regionId: RegionPhestosDeeps
+    planetId: PlanetPhestos
+    civilisationId: CivilisationAlbaMiners
+    governorId: "OrganisationPhestosDeepsBoard"
     population: 6000
     householdFunds: 3000000
     publicFunds: 1000000
     employerFunds: 2000000
     health: 100
     happiness: 100
-  - regionId: RegionOreFells
-    planetId: PlanetOre
-    civilisationId: CivilisationOreFells
-    governorId: "OrganisationOreFellsElders"
+  - regionId: RegionPhestosFells
+    planetId: PlanetPhestos
+    civilisationId: CivilisationPhestosFells
+    governorId: "OrganisationPhestosFellsElders"
     population: 10000
     householdFunds: 500000
     publicFunds: 100000
     employerFunds: 200000
     health: 100
     happiness: 100
-  - regionId: RegionOreSteppe
-    planetId: PlanetOre
-    civilisationId: CivilisationOreSteppe
-    governorId: "OrganisationOreSteppeAssembly"
+  - regionId: RegionPhestosSteppe
+    planetId: PlanetPhestos
+    civilisationId: CivilisationPhestosSteppe
+    governorId: "OrganisationPhestosSteppeAssembly"
     population: 20000
     householdFunds: 10000000
     publicFunds: 3000000
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionBrineCoast
-    planetId: PlanetBrine
-    civilisationId: CivilisationBrine
-    governorId: "OrganisationBrineCouncil"
+  - regionId: RegionBriseisCoast
+    planetId: PlanetBriseis
+    civilisationId: CivilisationBriseis
+    governorId: "OrganisationBriseisCouncil"
     population: 25000
     householdFunds: 5000000
     publicFunds: 1000000
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionBrineDelta
-    planetId: PlanetBrine
-    civilisationId: CivilisationBrineDelta
-    governorId: "OrganisationBrineDeltaCouncil"
+  - regionId: RegionBriseisDelta
+    planetId: PlanetBriseis
+    civilisationId: CivilisationBriseisDelta
+    governorId: "OrganisationBriseisDeltaCouncil"
     population: 25000
     householdFunds: 5000000
     publicFunds: 1000000
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionBrineReach
-    planetId: PlanetBrine
-    civilisationId: CivilisationBrineReach
-    governorId: "OrganisationBrineReachAssembly"
+  - regionId: RegionBriseisReach
+    planetId: PlanetBriseis
+    civilisationId: CivilisationBriseisReach
+    governorId: "OrganisationBriseisReachAssembly"
     population: 20000
     householdFunds: 9000000
     publicFunds: 2500000
     employerFunds: 1000000
     health: 100
     happiness: 100
-  - regionId: RegionBrineShoals
-    planetId: PlanetBrine
-    civilisationId: CivilisationBrineShoals
-    governorId: "OrganisationBrineShoalsElders"
+  - regionId: RegionBriseisShoals
+    planetId: PlanetBriseis
+    civilisationId: CivilisationBriseisShoals
+    governorId: "OrganisationBriseisShoalsElders"
     population: 10000
     householdFunds: 400000
     publicFunds: 100000
     employerFunds: 200000
     health: 100
     happiness: 100
-  - regionId: RegionBrineSaltworks
-    planetId: PlanetBrine
-    civilisationId: CivilisationAnvilMiners
-    governorId: "OrganisationBrineSaltworksBoard"
+  - regionId: RegionBriseisSaltworks
+    planetId: PlanetBriseis
+    civilisationId: CivilisationAlbaMiners
+    governorId: "OrganisationBriseisSaltworksBoard"
     population: 6000
     householdFunds: 2500000
     publicFunds: 800000
@@ -189,59 +189,59 @@ regions:
     happiness: 100
 
 venues:
-  # OreHighlands's station: developed, ungoverned for a player (D-089).
-  - venueId: VenueOreHighport
-    systemId: SystemAnvil
-    planetId: PlanetOre
-    operatorId: OrganisationAnvilPortAuthority
+  # PhestosHighlands's station: developed, ungoverned for a player (D-089).
+  - venueId: VenueKaupangr
+    systemId: SystemAlba
+    planetId: PlanetPhestos
+    operatorId: OrganisationAlbaPortAuthority
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionOreHighlands}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionPhestosHighlands}]
     market:
-      - {itemId: ItemCopper, regionId: RegionOreHighlands, production: 2, demand: 0, stock: 18}
+      - {itemId: ItemCopper, regionId: RegionPhestosHighlands, production: 2, demand: 0, stock: 18}
       - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
       - {itemId: ItemLime, production: 0, demand: 5.18, stock: 124}
-      - {itemId: ItemFurs, regionId: RegionOreHighlands, production: 40, demand: 0, stock: 21}
-      - {itemId: ItemGlassware, regionId: RegionOreHighlands, production: 0, demand: 120, stock: 40}
+      - {itemId: ItemFurs, regionId: RegionPhestosHighlands, production: 40, demand: 0, stock: 21}
+      - {itemId: ItemGlassware, regionId: RegionPhestosHighlands, production: 0, demand: 120, stock: 40}
       - {itemId: ItemSoap, production: 0, demand: 750, stock: 7}
-      - {itemId: ItemWellnessProducts, regionId: RegionOreHighlands, production: 0, demand: 25,
+      - {itemId: ItemWellnessProducts, regionId: RegionPhestosHighlands, production: 0, demand: 25,
         stock: 1}
-      - {itemId: ItemSupplements, regionId: RegionOreHighlands, production: 0, demand: 120, stock: 3}
-      - {itemId: ItemRice, regionId: RegionOreHighlands, production: 10, demand: 1.5625, stock: 552}
+      - {itemId: ItemSupplements, regionId: RegionPhestosHighlands, production: 0, demand: 120, stock: 3}
+      - {itemId: ItemRice, regionId: RegionPhestosHighlands, production: 10, demand: 1.5625, stock: 552}
       - {itemId: ItemWheat, production: 0, demand: 1.5625, stock: 98}
       - {itemId: ItemOats, production: 0, demand: 1.5625, stock: 102}
       - {itemId: ItemBarley, production: 0, demand: 1.5625, stock: 96}
       - {itemId: ItemBeans, production: 0, demand: 1.5625, stock: 96}
-      - {itemId: ItemLentils, regionId: RegionOreHighlands, production: 8.75, demand: 1.5625,
+      - {itemId: ItemLentils, regionId: RegionPhestosHighlands, production: 8.75, demand: 1.5625,
         stock: 519}
       - {itemId: ItemChickpeas, production: 0, demand: 1.5625, stock: 96}
       - {itemId: ItemPeas, production: 0, demand: 1.5625, stock: 93}
-      - {itemId: ItemDrinkingWater, regionId: RegionOreHighlands, production: 100, demand: 75,
+      - {itemId: ItemDrinkingWater, regionId: RegionPhestosHighlands, production: 100, demand: 75,
         stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
-      - {itemId: ItemOxygen, regionId: RegionOreHighlands, production: 228, demand: 0, stock: 16}
-      - {itemId: ItemCarbonScrubberCartridge, regionId: RegionOreHighlands, production: 10,
+      - {itemId: ItemOxygen, regionId: RegionPhestosHighlands, production: 228, demand: 0, stock: 16}
+      - {itemId: ItemCarbonScrubberCartridge, regionId: RegionPhestosHighlands, production: 10,
         demand: 0, stock: 50}
-      - {itemId: ItemReactionMass, regionId: RegionOreHighlands, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionPhestosHighlands, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionOreHighlands, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosHighlands, production: 200, demand: 0,
         stock: 16}
-  # Ore's dry dock (W22b), the yards: the Port Authority's, so it may sell pulse units, serving Ore's
+  # Phestos's dry dock (W22b), the yards: the Port Authority's, so it may sell pulse units, serving Phestos's
   # port region as the highport does. It makes the ships' fuels, its region's employer's, and keeps
   # stores of the rest, which its region neither makes nor wants here, so that the region's economy
   # and its staple balance (D-105) stay the highport's: life support for a carrier's crew, every
   # essential, and for a carrier's hold its region's bulk goods, ten times the highport's stock.
-  - venueId: VenueOreYards
-    systemId: SystemAnvil
-    planetId: PlanetOre
-    operatorId: OrganisationAnvilPortAuthority
+  - venueId: VenueVingolf
+    systemId: SystemAlba
+    planetId: PlanetPhestos
+    operatorId: OrganisationAlbaPortAuthority
     public: true
     operational: true
     layout: drydock
-    lifeSupportCapacity: 12
-    regions: [{regionId: RegionOreHighlands}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionPhestosHighlands}]
     market:
       - {itemId: ItemCopper, production: 0, demand: 0, stock: 180}
       - {itemId: ItemSalt, production: 0, demand: 0, stock: 46}
@@ -258,53 +258,53 @@ venues:
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 10}
       - {itemId: ItemOxygen, production: 0, demand: 0, stock: 160}
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 0, stock: 100}
-      - {itemId: ItemReactionMass, regionId: RegionOreHighlands, production: 100000, demand: 0, stock: 8000}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionOreHighlands, production: 200, demand: 0, stock: 16}
-      - {itemId: ItemPulseUnits, regionId: RegionOreHighlands, production: 10000, demand: 0, stock: 30000}
-  # OreVale's station: developed.
-  - venueId: VenueOreValeStation
-    systemId: SystemAnvil
-    planetId: PlanetOre
-    operatorId: OrganisationOreValeCouncil
+      - {itemId: ItemReactionMass, regionId: RegionPhestosHighlands, production: 100000, demand: 0, stock: 8000}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosHighlands, production: 200, demand: 0, stock: 16}
+      - {itemId: ItemPulseUnits, regionId: RegionPhestosHighlands, production: 10000, demand: 0, stock: 30000}
+  # PhestosVale's station: developed.
+  - venueId: VenueThingvellir
+    systemId: SystemAlba
+    planetId: PlanetPhestos
+    operatorId: OrganisationPhestosValeCouncil
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionOreVale}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionPhestosVale}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
-      - {itemId: ItemGlassware, regionId: RegionOreVale, production: 0, demand: 60, stock: 12}
+      - {itemId: ItemGlassware, regionId: RegionPhestosVale, production: 0, demand: 60, stock: 12}
       - {itemId: ItemSoap, production: 0, demand: 750, stock: 7}
       - {itemId: ItemRice, production: 0, demand: 1.5625, stock: 86}
       - {itemId: ItemWheat, production: 0, demand: 1.5625, stock: 98}
-      - {itemId: ItemOats, regionId: RegionOreVale, production: 10, demand: 1.5625, stock: 656}
+      - {itemId: ItemOats, regionId: RegionPhestosVale, production: 10, demand: 1.5625, stock: 656}
       - {itemId: ItemBarley, production: 0, demand: 1.5625, stock: 96}
-      - {itemId: ItemBeans, regionId: RegionOreVale, production: 8.75, demand: 1.5625, stock: 538}
+      - {itemId: ItemBeans, regionId: RegionPhestosVale, production: 8.75, demand: 1.5625, stock: 538}
       - {itemId: ItemLentils, production: 0, demand: 1.5625, stock: 93}
       - {itemId: ItemChickpeas, production: 0, demand: 1.5625, stock: 96}
       - {itemId: ItemPeas, production: 0, demand: 1.5625, stock: 93}
-      - {itemId: ItemDrinkingWater, regionId: RegionOreVale, production: 100, demand: 75, stock: 2000}
+      - {itemId: ItemDrinkingWater, regionId: RegionPhestosVale, production: 100, demand: 75, stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
-      - {itemId: ItemReactionMass, regionId: RegionOreVale, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionPhestosVale, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionOreVale, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosVale, production: 200, demand: 0,
         stock: 16}
-  # OreDeeps's station: a mining colony, importing its food and water.
-  - venueId: VenueOreDeepsStation
-    systemId: SystemAnvil
-    planetId: PlanetOre
-    operatorId: OrganisationOreDeepsBoard
+  # PhestosDeeps's station: a mining colony, importing its food and water.
+  - venueId: VenueHiminbjorg
+    systemId: SystemAlba
+    planetId: PlanetPhestos
+    operatorId: OrganisationPhestosDeepsBoard
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 2
-    regions: [{regionId: RegionOreDeeps}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionPhestosDeeps}]
     market:
-      - {itemId: ItemTin, regionId: RegionOreDeeps, production: 0.3, demand: 0, stock: 3}
-      - {itemId: ItemGold, regionId: RegionOreDeeps, production: 64.3, demand: 0, stock: 1}
+      - {itemId: ItemTin, regionId: RegionPhestosDeeps, production: 0.3, demand: 0, stock: 3}
+      - {itemId: ItemGold, regionId: RegionPhestosDeeps, production: 64.3, demand: 0, stock: 1}
       - {itemId: ItemSalt, production: 0, demand: 0.3, stock: 11}
       - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
-      - {itemId: ItemSupplements, regionId: RegionOreDeeps, production: 0, demand: 30, stock: 1}
+      - {itemId: ItemSupplements, regionId: RegionPhestosDeeps, production: 0, demand: 30, stock: 1}
       - {itemId: ItemRice, production: 0, demand: 0.375, stock: 21}
       - {itemId: ItemWheat, production: 0, demand: 0.375, stock: 24}
       - {itemId: ItemOats, production: 0, demand: 0.375, stock: 25}
@@ -315,116 +315,116 @@ venues:
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
-      - {itemId: ItemReactionMass, regionId: RegionOreDeeps, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionPhestosDeeps, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionOreDeeps, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosDeeps, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionOreDeeps, production: 2, demand: 0, stock: 2}
-  # OreFells's station: undeveloped, short of its staples and water.
-  - venueId: VenueOreFellsStation
-    systemId: SystemAnvil
-    planetId: PlanetOre
-    operatorId: OrganisationOreFellsElders
+      - {itemId: ItemFusionPellets, regionId: RegionPhestosDeeps, production: 2, demand: 0, stock: 2}
+  # PhestosFells's station: undeveloped, short of its staples and water.
+  - venueId: VenueHlidskjalf
+    systemId: SystemAlba
+    planetId: PlanetPhestos
+    operatorId: OrganisationPhestosFellsElders
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 2
-    regions: [{regionId: RegionOreFells}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionPhestosFells}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 0.5, stock: 19}
       - {itemId: ItemSoap, production: 0, demand: 300, stock: 3}
       - {itemId: ItemRice, production: 0, demand: 0.625, stock: 34}
       - {itemId: ItemWheat, production: 0, demand: 0.625, stock: 39}
       - {itemId: ItemOats, production: 0, demand: 0.625, stock: 41}
-      - {itemId: ItemBarley, regionId: RegionOreFells, production: 1.7, demand: 0.625, stock: 105}
+      - {itemId: ItemBarley, regionId: RegionPhestosFells, production: 1.7, demand: 0.625, stock: 105}
       - {itemId: ItemBeans, production: 0, demand: 0.625, stock: 38}
       - {itemId: ItemLentils, production: 0, demand: 0.625, stock: 37}
       - {itemId: ItemChickpeas, production: 0, demand: 0.625, stock: 38}
-      - {itemId: ItemPeas, regionId: RegionOreFells, production: 1.3, demand: 0.625, stock: 77}
-      - {itemId: ItemDrinkingWater, regionId: RegionOreFells, production: 24, demand: 30, stock: 2000}
+      - {itemId: ItemPeas, regionId: RegionPhestosFells, production: 1.3, demand: 0.625, stock: 77}
+      - {itemId: ItemDrinkingWater, regionId: RegionPhestosFells, production: 24, demand: 30, stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 50, stock: 4}
-      - {itemId: ItemReactionMass, regionId: RegionOreFells, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionPhestosFells, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionOreFells, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosFells, production: 200, demand: 0,
         stock: 16}
-  # OreSteppe's station: advanced and ruined, its eroded, depleted soil and polluted water short.
-  - venueId: VenueOreSteppeStation
-    systemId: SystemAnvil
-    planetId: PlanetOre
-    operatorId: OrganisationOreSteppeAssembly
+  # PhestosSteppe's station: advanced and ruined, its eroded, depleted soil and polluted water short.
+  - venueId: VenueNoatun
+    systemId: SystemAlba
+    planetId: PlanetPhestos
+    operatorId: OrganisationPhestosSteppeAssembly
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionOreSteppe}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionPhestosSteppe}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 1, stock: 37}
       - {itemId: ItemSoap, production: 0, demand: 600, stock: 5}
-      - {itemId: ItemWellnessProducts, regionId: RegionOreSteppe, production: 0, demand: 30, stock: 2}
-      - {itemId: ItemSupplements, regionId: RegionOreSteppe, production: 0, demand: 120, stock: 3}
+      - {itemId: ItemWellnessProducts, regionId: RegionPhestosSteppe, production: 0, demand: 30, stock: 2}
+      - {itemId: ItemSupplements, regionId: RegionPhestosSteppe, production: 0, demand: 120, stock: 3}
       - {itemId: ItemRice, production: 0, demand: 1.25, stock: 69}
-      - {itemId: ItemWheat, regionId: RegionOreSteppe, production: 2.8, demand: 1.25, stock: 176}
+      - {itemId: ItemWheat, regionId: RegionPhestosSteppe, production: 2.8, demand: 1.25, stock: 176}
       - {itemId: ItemOats, production: 0, demand: 1.25, stock: 82}
       - {itemId: ItemBarley, production: 0, demand: 1.25, stock: 77}
       - {itemId: ItemBeans, production: 0, demand: 1.25, stock: 77}
       - {itemId: ItemLentils, production: 0, demand: 1.25, stock: 74}
-      - {itemId: ItemChickpeas, regionId: RegionOreSteppe, production: 2.2, demand: 1.25, stock: 135}
+      - {itemId: ItemChickpeas, regionId: RegionPhestosSteppe, production: 2.2, demand: 1.25, stock: 135}
       - {itemId: ItemPeas, production: 0, demand: 1.25, stock: 74}
-      - {itemId: ItemDrinkingWater, regionId: RegionOreSteppe, production: 45, demand: 60, stock: 2000}
+      - {itemId: ItemDrinkingWater, regionId: RegionPhestosSteppe, production: 45, demand: 60, stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 100, stock: 8}
-      - {itemId: ItemReactionMass, regionId: RegionOreSteppe, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionPhestosSteppe, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionOreSteppe, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosSteppe, production: 200, demand: 0,
         stock: 16}
-  # BrineCoast's station: developed.
-  - venueId: VenueBrineHighport
-    systemId: SystemAnvil
-    planetId: PlanetBrine
-    operatorId: OrganisationAnvilPortAuthority
+  # BriseisCoast's station: developed.
+  - venueId: VenueBreidablik
+    systemId: SystemAlba
+    planetId: PlanetBriseis
+    operatorId: OrganisationAlbaPortAuthority
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionBrineCoast}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBriseisCoast}]
     market:
       - {itemId: ItemCopper, production: 0, demand: 1.5, stock: 13}
       - {itemId: ItemTin, production: 0, demand: 0.25, stock: 3}
       - {itemId: ItemGold, production: 0, demand: 48.2, stock: 1}
       - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
-      - {itemId: ItemFurs, regionId: RegionBrineCoast, production: 0, demand: 20, stock: 16}
-      - {itemId: ItemGlassware, regionId: RegionBrineCoast, production: 250, demand: 0, stock: 50}
-      - {itemId: ItemSoap, regionId: RegionBrineCoast, production: 5500, demand: 750, stock: 49}
-      - {itemId: ItemWellnessProducts, regionId: RegionBrineCoast, production: 60, demand: 0, stock: 3}
-      - {itemId: ItemSupplements, regionId: RegionBrineCoast, production: 300, demand: 0, stock: 8}
+      - {itemId: ItemFurs, regionId: RegionBriseisCoast, production: 0, demand: 20, stock: 16}
+      - {itemId: ItemGlassware, regionId: RegionBriseisCoast, production: 250, demand: 0, stock: 50}
+      - {itemId: ItemSoap, regionId: RegionBriseisCoast, production: 5500, demand: 750, stock: 49}
+      - {itemId: ItemWellnessProducts, regionId: RegionBriseisCoast, production: 60, demand: 0, stock: 3}
+      - {itemId: ItemSupplements, regionId: RegionBriseisCoast, production: 300, demand: 0, stock: 8}
       - {itemId: ItemRice, production: 0, demand: 1.5625, stock: 86}
-      - {itemId: ItemWheat, regionId: RegionBrineCoast, production: 10, demand: 1.5625, stock: 630}
+      - {itemId: ItemWheat, regionId: RegionBriseisCoast, production: 10, demand: 1.5625, stock: 630}
       - {itemId: ItemOats, production: 0, demand: 1.5625, stock: 102}
       - {itemId: ItemBarley, production: 0, demand: 1.5625, stock: 96}
       - {itemId: ItemBeans, production: 0, demand: 1.5625, stock: 96}
       - {itemId: ItemLentils, production: 0, demand: 1.5625, stock: 93}
-      - {itemId: ItemChickpeas, regionId: RegionBrineCoast, production: 8.75, demand: 1.5625,
+      - {itemId: ItemChickpeas, regionId: RegionBriseisCoast, production: 8.75, demand: 1.5625,
         stock: 538}
       - {itemId: ItemPeas, production: 0, demand: 1.5625, stock: 93}
-      - {itemId: ItemDrinkingWater, regionId: RegionBrineCoast, production: 100, demand: 75,
+      - {itemId: ItemDrinkingWater, regionId: RegionBriseisCoast, production: 100, demand: 75,
         stock: 2000}
-      - {itemId: ItemBasicMedicalSupplies, regionId: RegionBrineCoast, production: 900, demand: 125,
+      - {itemId: ItemBasicMedicalSupplies, regionId: RegionBriseisCoast, production: 900, demand: 125,
         stock: 72}
       - {itemId: ItemOxygen, production: 0, demand: 200, stock: 14}
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 8, stock: 40}
-      - {itemId: ItemReactionMass, regionId: RegionBrineCoast, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionBriseisCoast, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionBrineCoast, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisCoast, production: 200, demand: 0,
         stock: 16}
-  # Brine's dry dock (W22b), the yards: as Ore's, with Brine Coast's bulk goods.
-  - venueId: VenueBrineYards
-    systemId: SystemAnvil
-    planetId: PlanetBrine
-    operatorId: OrganisationAnvilPortAuthority
+  # Briseis's dry dock (W22b), the yards: as Phestos's, with Briseis Coast's bulk goods.
+  - venueId: VenueHeidabaer
+    systemId: SystemAlba
+    planetId: PlanetBriseis
+    operatorId: OrganisationAlbaPortAuthority
     public: true
     operational: true
     layout: drydock
-    lifeSupportCapacity: 12
-    regions: [{regionId: RegionBrineCoast}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBriseisCoast}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 0, stock: 46}
       - {itemId: ItemGlassware, production: 0, demand: 0, stock: 500}
@@ -441,107 +441,107 @@ venues:
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 10}
       - {itemId: ItemOxygen, production: 0, demand: 0, stock: 160}
       - {itemId: ItemCarbonScrubberCartridge, production: 0, demand: 0, stock: 100}
-      - {itemId: ItemReactionMass, regionId: RegionBrineCoast, production: 100000, demand: 0, stock: 8000}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionBrineCoast, production: 200, demand: 0, stock: 16}
-      - {itemId: ItemPulseUnits, regionId: RegionBrineCoast, production: 10000, demand: 0, stock: 30000}
-  # BrineDelta's station: developed.
-  - venueId: VenueBrineDeltaStation
-    systemId: SystemAnvil
-    planetId: PlanetBrine
-    operatorId: OrganisationBrineDeltaCouncil
+      - {itemId: ItemReactionMass, regionId: RegionBriseisCoast, production: 100000, demand: 0, stock: 8000}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisCoast, production: 200, demand: 0, stock: 16}
+      - {itemId: ItemPulseUnits, regionId: RegionBriseisCoast, production: 10000, demand: 0, stock: 30000}
+  # BriseisDelta's station: developed.
+  - venueId: VenueAndvari
+    systemId: SystemAlba
+    planetId: PlanetBriseis
+    operatorId: OrganisationBriseisDeltaCouncil
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionBrineDelta}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBriseisDelta}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
-      - {itemId: ItemFurs, regionId: RegionBrineDelta, production: 0, demand: 15, stock: 8}
+      - {itemId: ItemFurs, regionId: RegionBriseisDelta, production: 0, demand: 15, stock: 8}
       - {itemId: ItemSoap, production: 0, demand: 750, stock: 7}
       - {itemId: ItemRice, production: 0, demand: 1.5625, stock: 86}
       - {itemId: ItemWheat, production: 0, demand: 1.5625, stock: 98}
       - {itemId: ItemOats, production: 0, demand: 1.5625, stock: 102}
-      - {itemId: ItemBarley, regionId: RegionBrineDelta, production: 10, demand: 1.5625, stock: 615}
+      - {itemId: ItemBarley, regionId: RegionBriseisDelta, production: 10, demand: 1.5625, stock: 615}
       - {itemId: ItemBeans, production: 0, demand: 1.5625, stock: 96}
       - {itemId: ItemLentils, production: 0, demand: 1.5625, stock: 93}
       - {itemId: ItemChickpeas, production: 0, demand: 1.5625, stock: 96}
-      - {itemId: ItemPeas, regionId: RegionBrineDelta, production: 8.75, demand: 1.5625, stock: 519}
-      - {itemId: ItemDrinkingWater, regionId: RegionBrineDelta, production: 100, demand: 75,
+      - {itemId: ItemPeas, regionId: RegionBriseisDelta, production: 8.75, demand: 1.5625, stock: 519}
+      - {itemId: ItemDrinkingWater, regionId: RegionBriseisDelta, production: 100, demand: 75,
         stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 125, stock: 10}
-      - {itemId: ItemReactionMass, regionId: RegionBrineDelta, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionBriseisDelta, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionBrineDelta, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisDelta, production: 200, demand: 0,
         stock: 16}
-  # BrineReach's station: advanced and ruined, its polluted, eroded land and water short.
-  - venueId: VenueBrineReachStation
-    systemId: SystemAnvil
-    planetId: PlanetBrine
-    operatorId: OrganisationBrineReachAssembly
+  # BriseisReach's station: advanced and ruined, its polluted, eroded land and water short.
+  - venueId: VenueFensalir
+    systemId: SystemAlba
+    planetId: PlanetBriseis
+    operatorId: OrganisationBriseisReachAssembly
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 4
-    regions: [{regionId: RegionBrineReach}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBriseisReach}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 1, stock: 37}
-      - {itemId: ItemGlassware, regionId: RegionBrineReach, production: 0, demand: 60, stock: 12}
+      - {itemId: ItemGlassware, regionId: RegionBriseisReach, production: 0, demand: 60, stock: 12}
       - {itemId: ItemSoap, production: 0, demand: 600, stock: 5}
-      - {itemId: ItemRice, regionId: RegionBrineReach, production: 2.8, demand: 1.25, stock: 154}
+      - {itemId: ItemRice, regionId: RegionBriseisReach, production: 2.8, demand: 1.25, stock: 154}
       - {itemId: ItemWheat, production: 0, demand: 1.25, stock: 79}
       - {itemId: ItemOats, production: 0, demand: 1.25, stock: 82}
       - {itemId: ItemBarley, production: 0, demand: 1.25, stock: 77}
       - {itemId: ItemBeans, production: 0, demand: 1.25, stock: 77}
-      - {itemId: ItemLentils, regionId: RegionBrineReach, production: 2.2, demand: 1.25, stock: 130}
+      - {itemId: ItemLentils, regionId: RegionBriseisReach, production: 2.2, demand: 1.25, stock: 130}
       - {itemId: ItemChickpeas, production: 0, demand: 1.25, stock: 77}
       - {itemId: ItemPeas, production: 0, demand: 1.25, stock: 74}
-      - {itemId: ItemDrinkingWater, regionId: RegionBrineReach, production: 45, demand: 60, stock: 2000}
+      - {itemId: ItemDrinkingWater, regionId: RegionBriseisReach, production: 45, demand: 60, stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 100, stock: 8}
-      - {itemId: ItemReactionMass, regionId: RegionBrineReach, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionBriseisReach, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionBrineReach, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisReach, production: 200, demand: 0,
         stock: 16}
-  # BrineShoals's station: undeveloped, short of its staples and water.
-  - venueId: VenueBrineShoalsStation
-    systemId: SystemAnvil
-    planetId: PlanetBrine
-    operatorId: OrganisationBrineShoalsElders
+  # BriseisShoals's station: undeveloped, short of its staples and water.
+  - venueId: VenueGrimsey
+    systemId: SystemAlba
+    planetId: PlanetBriseis
+    operatorId: OrganisationBriseisShoalsElders
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 2
-    regions: [{regionId: RegionBrineShoals}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBriseisShoals}]
     market:
       - {itemId: ItemSalt, production: 0, demand: 0.5, stock: 19}
       - {itemId: ItemSoap, production: 0, demand: 300, stock: 3}
       - {itemId: ItemRice, production: 0, demand: 0.625, stock: 34}
       - {itemId: ItemWheat, production: 0, demand: 0.625, stock: 39}
-      - {itemId: ItemOats, regionId: RegionBrineShoals, production: 1.7, demand: 0.625, stock: 111}
+      - {itemId: ItemOats, regionId: RegionBriseisShoals, production: 1.7, demand: 0.625, stock: 111}
       - {itemId: ItemBarley, production: 0, demand: 0.625, stock: 38}
-      - {itemId: ItemBeans, regionId: RegionBrineShoals, production: 1.3, demand: 0.625, stock: 80}
+      - {itemId: ItemBeans, regionId: RegionBriseisShoals, production: 1.3, demand: 0.625, stock: 80}
       - {itemId: ItemLentils, production: 0, demand: 0.625, stock: 37}
       - {itemId: ItemChickpeas, production: 0, demand: 0.625, stock: 38}
       - {itemId: ItemPeas, production: 0, demand: 0.625, stock: 37}
-      - {itemId: ItemDrinkingWater, regionId: RegionBrineShoals, production: 24, demand: 30,
+      - {itemId: ItemDrinkingWater, regionId: RegionBriseisShoals, production: 24, demand: 30,
         stock: 2000}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 50, stock: 4}
-      - {itemId: ItemReactionMass, regionId: RegionBrineShoals, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionBriseisShoals, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionBrineShoals, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisShoals, production: 200, demand: 0,
         stock: 16}
-  # BrineSaltworks's station: a mining colony, importing its food and water.
-  - venueId: VenueBrineSaltworksStation
-    systemId: SystemAnvil
-    planetId: PlanetBrine
-    operatorId: OrganisationBrineSaltworksBoard
+  # BriseisSaltworks's station: a mining colony, importing its food and water.
+  - venueId: VenueGimle
+    systemId: SystemAlba
+    planetId: PlanetBriseis
+    operatorId: OrganisationBriseisSaltworksBoard
     public: true
     operational: true
     layout: highport
-    lifeSupportCapacity: 2
-    regions: [{regionId: RegionBrineSaltworks}]
+    lifeSupportCapacity: 15
+    regions: [{regionId: RegionBriseisSaltworks}]
     market:
-      - {itemId: ItemSalt, regionId: RegionBrineSaltworks, production: 9.5, demand: 0.3, stock: 352}
-      - {itemId: ItemLime, regionId: RegionBrineSaltworks, production: 6.21, demand: 0, stock: 149}
+      - {itemId: ItemSalt, regionId: RegionBriseisSaltworks, production: 9.5, demand: 0.3, stock: 352}
+      - {itemId: ItemLime, regionId: RegionBriseisSaltworks, production: 6.21, demand: 0, stock: 149}
       - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
       - {itemId: ItemRice, production: 0, demand: 0.375, stock: 21}
       - {itemId: ItemWheat, production: 0, demand: 0.375, stock: 24}
@@ -553,8 +553,8 @@ venues:
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
-      - {itemId: ItemReactionMass, regionId: RegionBrineSaltworks, production: 10000, demand: 0,
+      - {itemId: ItemReactionMass, regionId: RegionBriseisSaltworks, production: 10000, demand: 0,
         stock: 800}
-      - {itemId: ItemDeuteriumPellets, regionId: RegionBrineSaltworks, production: 200, demand: 0,
+      - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisSaltworks, production: 200, demand: 0,
         stock: 16}
-      - {itemId: ItemFusionPellets, regionId: RegionBrineSaltworks, production: 2, demand: 0, stock: 2}
+      - {itemId: ItemFusionPellets, regionId: RegionBriseisSaltworks, production: 2, demand: 0, stock: 2}

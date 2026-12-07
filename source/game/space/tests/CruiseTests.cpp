@@ -1269,30 +1269,30 @@ TEST_CASE(
 
 namespace
 {
-// Two planets as the trading fixture's system has them (data/systems/system-anvil.yaml), each with a
+// Two planets as the trading fixture's system has them (data/systems/system-alba.yaml), each with a
 // station 42,000 km out, and a ship's pulse drive's spheres about them: 100,000 km above each planet
 // and about each station, so each end's ball is 142,000 km and its crossing 184,000 km (D-108).
-Manifest::Space::StarSystem Anvil()
+Manifest::Space::StarSystem Alba()
 {
 	using enum Manifest::Space::BodyKind;
 	Manifest::Space::StarSystem system;
-	system.name = "Anvil";
+	system.name = "Alba";
 	system.bodies = {
 	    AiTests::MakeBody("Star", Star, "", 6.957e8, 1.32712440018e20),
-	    AiTests::MakeBody("Ore", Planet, "Star", 6.371e6, 3.986004418e14, {1.496e11, 0.0167}),
-	    AiTests::MakeBody("Ore Highport", Station, "Ore", 763.0, 0.0, {4.2e7}),
+	    AiTests::MakeBody("Phestos", Planet, "Star", 6.371e6, 3.986004418e14, {1.496e11, 0.0167}),
+	    AiTests::MakeBody("Kaupangr", Station, "Phestos", 763.0, 0.0, {4.2e7}),
 	    AiTests::MakeBody(
-	        "Ore Vale", Station, "Ore", 763.0, 0.0, {4.2e7, 0.0, 0.0, 0.0, 0.0, 1.25663706}),
+	        "Phestos Vale", Station, "Phestos", 763.0, 0.0, {4.2e7, 0.0, 0.0, 0.0, 0.0, 1.25663706}),
 	    AiTests::MakeBody(
-	        "Brine", Planet, "Star", 3.3895e6, 4.282837e13,
+	        "Briseis", Planet, "Star", 3.3895e6, 4.282837e13,
 	        {2.279e11, 0.0934, 0.0, 0.0, 0.0, 3.14159265}),
-	    AiTests::MakeBody("Brine Highport", Station, "Brine", 763.0, 0.0, {4.2e7}),
+	    AiTests::MakeBody("Breidablik", Station, "Briseis", 763.0, 0.0, {4.2e7}),
 	};
 	Manifest::Space::Resolve(system);
 	return system;
 }
 
-const std::uint64_t kAnvil = Jettison::Sim::FrameId("Anvil");
+const std::uint64_t kAlba = Jettison::Sim::FrameId("Alba");
 constexpr double kPulseRadius = 1.0e8;
 constexpr double kPulseClearance = 1.84e8;
 constexpr Transit::MotionProfile kPulse{19.6133f, 7200.0f, 4.903325f};
@@ -1305,17 +1305,17 @@ Manifest::Space::CruiseDrive PulseDrive(float thrustShare)
 	drive.arrivalClearance = kPulseClearance;
 	drive.crossingAcceleration = Manifest::Space::CruiseTravel::kCrossingAcceleration;
 	drive.keepouts = {
-	    {"Ore", 6.371e6 + kPulseRadius},
-	    {"Ore Highport", kPulseRadius},
-	    {"Ore Vale", kPulseRadius},
-	    {"Brine", 3.3895e6 + kPulseRadius},
-	    {"Brine Highport", kPulseRadius}};
+	    {"Phestos", 6.371e6 + kPulseRadius},
+	    {"Kaupangr", kPulseRadius},
+	    {"Phestos Vale", kPulseRadius},
+	    {"Briseis", 3.3895e6 + kPulseRadius},
+	    {"Breidablik", kPulseRadius}};
 	return drive;
 }
 
 
-// A world with cruising in Anvil alone.
-struct AnvilFixture
+// A world with cruising in Alba alone.
+struct AlbaFixture
 {
 	Jettison::Sim::SimWorld world{kStep, 7};
 	Jettison::Physics::PhysicsWorld &physics;
@@ -1324,7 +1324,7 @@ struct AnvilFixture
 	const Manifest::Space::StarSystem system;
 
 
-	explicit AnvilFixture(Manifest::Space::StarSystem bodies = Anvil())
+	explicit AlbaFixture(Manifest::Space::StarSystem bodies = Alba())
 	    : physics{Fixture::Setup(world)}, lanes{Manifest::Space::LaneTravel::Attach(world, physics)},
 	      cruises{Manifest::Space::CruiseTravel::Attach(world, physics)}, system{std::move(bodies)}
 	{
@@ -1344,17 +1344,17 @@ struct AnvilFixture
 	}
 
 
-	// A ship 3 km off Ore's highport in its frame, on the drive.
+	// A ship 3 km off Phestos's highport in its frame, on the drive.
 	entt::entity Ship(const Manifest::Space::CruiseDrive &drive)
 	{
 		entt::registry &registry = world.Registry();
 		const entt::entity ship = registry.create();
 		registry.emplace<Jettison::Sim::Transform>(
 		    ship, Jettison::Sim::Transform{
-		              Where("Ore Highport", world.Clock().Now()) + glm::dvec3{0.0, 0.0, 3000.0},
+		              Where("Kaupangr", world.Clock().Now()) + glm::dvec3{0.0, 0.0, 3000.0},
 		              glm::dquat{1.0, 0.0, 0.0, 0.0}});
-		registry.emplace<Jettison::Sim::InFrame>(ship, kAnvil);
-		registry.emplace<Jettison::Physics::LocalFrame>(ship, std::string{"Ore Highport"});
+		registry.emplace<Jettison::Sim::InFrame>(ship, kAlba);
+		registry.emplace<Jettison::Physics::LocalFrame>(ship, std::string{"Kaupangr"});
 		Jettison::Physics::Body body;
 		body.kind = Jettison::Physics::BodyKind::Dynamic;
 		body.shape = "hull";
@@ -1398,13 +1398,13 @@ TEST_CASE("Cruise: a pulse ship never thrusts within a sphere nor comes near a b
 	{
 		CAPTURE(start);
 		CAPTURE(shareBps);
-		AnvilFixture fixture;
+		AlbaFixture fixture;
 		while (fixture.world.Clock().Step() < day(start))
 			fixture.world.FastForward(day(start));
 		const entt::entity ship = fixture.Ship(PulseDrive(static_cast<float>(shareBps) / 10000.0f));
 		for (int step = 0; step < 5; ++step)
 			fixture.world.Step();
-		fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Brine Highport"});
+		fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Breidablik"});
 		fixture.world.Step();
 		const entt::registry &registry = fixture.world.Registry();
 		REQUIRE(registry.all_of<Manifest::Space::Cruising>(ship));
@@ -1454,24 +1454,24 @@ TEST_CASE("Cruise: a pulse ship never thrusts within a sphere nor comes near a b
 TEST_CASE(
     "Cruise: a planet in the way is passed where it is as the ship passes it, not by the time alone")
 {
-	// The pulse cruise from Ore Highport to Brine Highport, flown with nothing between: where it is a
+	// The pulse cruise from Kaupangr to Breidablik, flown with nothing between: where it is a
 	// quarter of its time in.
-	const auto sendOut = [](AnvilFixture &fixture)
+	const auto sendOut = [](AlbaFixture &fixture)
 	{
 		const entt::entity ship = fixture.Ship(PulseDrive(0.25f));
 		for (int step = 0; step < 5; ++step)
 			fixture.world.Step();
-		fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Brine Highport"});
+		fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Breidablik"});
 		fixture.world.Step();
 		REQUIRE(fixture.world.Registry().all_of<Manifest::Space::Cruising>(ship));
 		return ship;
 	};
-	const auto forward = [](AnvilFixture &fixture, std::uint64_t step)
+	const auto forward = [](AlbaFixture &fixture, std::uint64_t step)
 	{
 		while (fixture.world.Clock().Step() < step)
 			fixture.world.FastForward(step);
 	};
-	AnvilFixture plain;
+	AlbaFixture plain;
 	const entt::entity ship = sendOut(plain);
 	const Manifest::Space::Cruising flown = plain.world.Registry().get<Manifest::Space::Cruising>(ship);
 	const std::uint64_t quarter = flown.departureStep + ((flown.arrivalStep - flown.departureStep) / 4);
@@ -1482,7 +1482,7 @@ TEST_CASE(
 	// Cinder, a planet Saturn's size on a circular orbit of the star, there just then, moving across
 	// the course at some 28 km/s: by the cruise's half-way it is millions of kilometres on, where a
 	// placing by time alone would have put it.
-	const Manifest::Space::StarSystem anvil = Anvil();
+	const Manifest::Space::StarSystem anvil = Alba();
 	const double radius = 5.8e7;
 	// The system's plane is x-z, a prograde orbit turning from +x towards -z (Orbit.h).
 	const double orbit = glm::length(glm::dvec3{passed.x, 0.0, passed.z});
@@ -1500,7 +1500,7 @@ TEST_CASE(
 	// Flown with it there, the course goes round where it is as the ship passes, and clears it at
 	// every minute about then and every hour besides, for little on the straight course: it is widened
 	// by its motion between two samples, not half its motion over the cruise.
-	AnvilFixture fixture{crossed};
+	AlbaFixture fixture{crossed};
 	const entt::entity again = sendOut(fixture);
 	const Manifest::Space::Cruising cruising =
 	    fixture.world.Registry().get<Manifest::Space::Cruising>(again);
@@ -1528,13 +1528,14 @@ TEST_CASE(
 
 
 TEST_CASE(
-    "Cruise: a pulse ship crosses out of Ore's ball and into Brine's on thrusters, along its course")
+    "Cruise: a pulse ship crosses out of Phestos's ball and into Briseis's on thrusters, along its "
+    "course")
 {
-	AnvilFixture fixture;
+	AlbaFixture fixture;
 	const entt::entity ship = fixture.Ship(PulseDrive(0.1f));
 	for (int step = 0; step < 5; ++step)
 		fixture.world.Step();
-	fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Brine Highport"});
+	fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Breidablik"});
 	fixture.world.Step();
 	const entt::registry &registry = fixture.world.Registry();
 	REQUIRE(registry.all_of<Manifest::Space::Cruising>(ship));
@@ -1549,7 +1550,7 @@ TEST_CASE(
 	};
 
 	// In the course's own frame: relative to the star, less the drift that carries the velocity it
-	// left Ore Highport with and the one it arrives at Brine Highport with (L37), so it keeps the
+	// left Kaupangr with and the one it arrives at Breidablik with (L37), so it keeps the
 	// station's motion as it leaves and gains the other's as it arrives, and none of the star's pull.
 	const auto inCourse = [&](std::uint64_t step)
 	{
@@ -1558,7 +1559,7 @@ TEST_CASE(
 	};
 
 	// Its departure crossing, 184,000 km at 15 m/s² from rest to rest, about 1.9 hours, along the
-	// course as it bends round Ore.
+	// course as it bends round Phestos.
 	const double length = Transit::Length(cruising.course);
 	const double across = Transit::Seconds(thrusters, cruising.departureClearance);
 	const auto steps = [](double seconds) { return static_cast<std::uint64_t>(seconds / kStep); };
@@ -1571,15 +1572,15 @@ TEST_CASE(
 		    covered * 0.01);
 	}
 
-	// Out of every sphere about Ore as the crossing ends, where the drive takes over.
+	// Out of every sphere about Phestos as the crossing ends, where the drive takes over.
 	const glm::dvec3 out = at(cruising.departureStep + steps(across));
 	for (const Manifest::Space::Keepout &keepout : PulseDrive(1.0f).keepouts)
-		if (keepout.body.starts_with("Ore"))
+		if (keepout.body.starts_with("Phestos"))
 			CHECK(
 			    glm::distance(out, fixture.Where(keepout.body, fixture.world.Clock().Now())) >
 			    keepout.radius);
 
-	// Its arrival crossing: a straight line along the course's last leg to where it arrives, Brine
+	// Its arrival crossing: a straight line along the course's last leg to where it arrives, Briseis
 	// Highport's standoff.
 	const double into = Transit::Seconds(thrusters, cruising.arrivalClearance);
 	const std::uint64_t arriving = cruising.arrivalStep - steps(into);
@@ -1592,23 +1593,22 @@ TEST_CASE(
 	    1.0e-3);
 	CHECK(
 	    glm::distance(
-	        at(cruising.arrivalStep + 1),
-	        fixture.Where("Brine Highport", fixture.world.Clock().Now())) <
+	        at(cruising.arrivalStep + 1), fixture.Where("Breidablik", fixture.world.Clock().Now())) <
 	    Manifest::Space::CruiseTravel::kArrivalStandoff * 2.0);
 }
 
 
 TEST_CASE("Cruise: a pulse cruise saved mid-crossing and mid-coast flies on as the unsaved does")
 {
-	AnvilFixture unsaved;
+	AlbaFixture unsaved;
 	const entt::entity ship = unsaved.Ship(PulseDrive(0.1f));
 	for (int step = 0; step < 5; ++step)
 		unsaved.world.Step();
-	unsaved.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Brine Highport"});
+	unsaved.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Breidablik"});
 	unsaved.world.Step();
 	const Manifest::Space::Cruising cruising =
 	    unsaved.world.Registry().get<Manifest::Space::Cruising>(ship);
-	const auto forward = [](AnvilFixture &fixture, std::uint64_t step)
+	const auto forward = [](AlbaFixture &fixture, std::uint64_t step)
 	{
 		while (fixture.world.Clock().Step() < step)
 			fixture.world.FastForward(step);
@@ -1619,10 +1619,10 @@ TEST_CASE("Cruise: a pulse cruise saved mid-crossing and mid-coast flies on as t
 	for (const std::uint64_t saved : {crossing, coasting})
 	{
 		CAPTURE(saved);
-		AnvilFixture original;
+		AlbaFixture original;
 		original.world.Load(unsaved.world.Save());
 		forward(original, saved);
-		AnvilFixture loaded;
+		AlbaFixture loaded;
 		loaded.world.Load(original.world.Save());
 		REQUIRE(loaded.world.Registry().all_of<Manifest::Space::Cruising>(ship));
 
@@ -1636,32 +1636,31 @@ TEST_CASE("Cruise: a pulse cruise saved mid-crossing and mid-coast flies on as t
 		forward(original, end);
 		forward(loaded, end);
 		CHECK(loaded.world.Save() == original.world.Save());
-		CHECK(
-		    loaded.world.Registry().get<Jettison::Physics::LocalFrame>(ship).body == "Brine Highport");
+		CHECK(loaded.world.Registry().get<Jettison::Physics::LocalFrame>(ship).body == "Breidablik");
 	}
 }
 
 
 TEST_CASE("Cruise: a drive still thrusting within a sphere once its rounds are spent is refused")
 {
-	const Manifest::Space::StarSystem system = Anvil();
-	const glm::dvec3 from = Manifest::Space::EvaluateBody(
-	                            system, static_cast<std::size_t>(system.Find("Ore Highport")), 0.0)
-	                            .metres +
-	                        glm::dvec3{0.0, 0.0, 3000.0};
+	const Manifest::Space::StarSystem system = Alba();
+	const glm::dvec3 from =
+	    Manifest::Space::EvaluateBody(system, static_cast<std::size_t>(system.Find("Kaupangr")), 0.0)
+	        .metres +
+	    glm::dvec3{0.0, 0.0, 3000.0};
 
 	// A sphere about the star the whole course lies in: the drive may not thrust anywhere.
 	Manifest::Space::CruiseDrive drive = PulseDrive(1.0f);
 	drive.keepouts.push_back({"Star", 1.0e12});
 	const Manifest::Space::Settlement refused = Manifest::Space::SettleCruise(
-	    system, drive, from, "Ore Highport", glm::dvec3{0.0}, ToBody("Brine Highport"), 0.0, kStep, 0);
+	    system, drive, from, "Kaupangr", glm::dvec3{0.0}, ToBody("Breidablik"), 0.0, kStep, 0);
 	CHECK_FALSE(refused.cruise);
 	CHECK(refused.refusal == Manifest::Space::Reason::InsideRadius);
 
 	// With its rounds, each crossing lengthened past the sphere, to half the course: thrusters all the
 	// way, the drive's metres none.
 	const Manifest::Space::Settlement settled = Manifest::Space::SettleCruise(
-	    system, drive, from, "Ore Highport", glm::dvec3{0.0}, ToBody("Brine Highport"), 0.0, kStep);
+	    system, drive, from, "Kaupangr", glm::dvec3{0.0}, ToBody("Breidablik"), 0.0, kStep);
 	REQUIRE(settled.cruise);
 	CHECK(settled.cruise->DriveMetres() == 0.0);
 
@@ -1669,6 +1668,6 @@ TEST_CASE("Cruise: a drive still thrusting within a sphere once its rounds are s
 	drive.keepouts.push_back({"Nowhere", 1.0});
 	CHECK(
 	    Manifest::Space::SettleCruise(
-	        system, drive, from, "Ore Highport", glm::dvec3{0.0}, ToBody("Brine Highport"), 0.0, kStep)
+	        system, drive, from, "Kaupangr", glm::dvec3{0.0}, ToBody("Breidablik"), 0.0, kStep)
 	        .refusal == Manifest::Space::Reason::NoSuchBody);
 }

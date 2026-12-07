@@ -27,10 +27,10 @@ namespace World = Manifest::World;
 
 namespace
 {
-constexpr std::string_view kOre = "VenueOreHighport";
-constexpr std::string_view kBrine = "VenueBrineHighport";
-constexpr std::string_view kOreHighlands = "RegionOreHighlands";
-constexpr std::string_view kBrineCoast = "RegionBrineCoast";
+constexpr std::string_view kPhestos = "VenueKaupangr";
+constexpr std::string_view kBriseis = "VenueBreidablik";
+constexpr std::string_view kPhestosHighlands = "RegionPhestosHighlands";
+constexpr std::string_view kBriseisCoast = "RegionBriseisCoast";
 constexpr std::string_view kMedical = "ItemBasicMedicalSupplies";
 
 
@@ -65,7 +65,7 @@ Content::MarketEntry &Entry(ContentSet &content, std::string_view venueId, std::
 }
 
 
-// One employer making one good, Brine's medical supplies, a tote every 600 s at the full rate for a
+// One employer making one good, Briseis's medical supplies, a tote every 600 s at the full rate for a
 // wage bill of 164 credits (a quarter of the tote's 656.25 at base price, to the nearest), and no
 // households: every other row's region cleared and both regions empty.
 ContentSet OneBatch()
@@ -78,8 +78,8 @@ ContentSet OneBatch()
 	for (Content::VenueDefinition &venue : ScenarioOf(content).venues)
 		for (Content::MarketEntry &entry : venue.market)
 			entry.regionId.clear();
-	Content::MarketEntry &medical = Entry(content, kBrine, kMedical);
-	medical.regionId = kBrineCoast;
+	Content::MarketEntry &medical = Entry(content, kBriseis, kMedical);
+	medical.regionId = kBriseisCoast;
 
 	// 144 totes of 43.75 kg a day, wanted as much, so its price stays near its base, over its floor.
 	medical.production = 6'300.0;
@@ -333,29 +333,29 @@ TEST_CASE("Work added many times at once is to the bit what adding it a step at 
 TEST_CASE("A batch reserves its wages, pays them as it works, and sells its goods to the broker")
 {
 	Hosted hosted{OneBatch()};
-	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBrineCoast);
-	const std::int64_t treasury = hosted.Balance(Kind::PublicAccount, kBrineCoast);
-	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBrine, kBrine, kMedical);
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
+	const std::int64_t treasury = hosted.Balance(Kind::PublicAccount, kBriseisCoast);
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical);
 
 	hosted.world.Step();
-	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBrineCoast);
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
 	REQUIRE(production.batches.size() == 1);
 	CHECK(production.batches[0].totes == 1);
 	CHECK(production.batches[0].duration == 600.0);
 	CHECK(production.batches[0].wages == 164);
 	CHECK(production.batches[0].progress == 1.0);
-	CHECK(hosted.Balance(Kind::EmployerAccount, kBrineCoast) == 1'000'000 - 164);
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == 1'000'000 - 164);
 
-	// Ore's employer makes nothing, and reserves nothing.
-	CHECK(hosted.Get<World::Production>(Kind::Employer, kOreHighlands).batches.empty());
-	CHECK(hosted.Balance(Kind::EmployerAccount, kOreHighlands) == 1'000'000);
+	// Phestos's employer makes nothing, and reserves nothing.
+	CHECK(hosted.Get<World::Production>(Kind::Employer, kPhestosHighlands).batches.empty());
+	CHECK(hosted.Balance(Kind::EmployerAccount, kPhestosHighlands) == 1'000'000);
 
 	// The turn's last step pays what 60 s of 600 have earned, 16 credits: 1 withheld, 0.6 carried.
 	hosted.StepTo(60);
 	CHECK(production.batches[0].paid == 16);
 	CHECK(production.taxCarry == 6000);
-	CHECK(hosted.Balance(Kind::HouseholdAccount, kBrineCoast) == households + 15);
-	CHECK(hosted.Balance(Kind::PublicAccount, kBrineCoast) == treasury + 1);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households + 15);
+	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 1);
 
 	// At 600 s the tote is made and the rest is paid: 164 gross in all, 16 of it withheld and 0.4
 	// carried, however the payments split. The tote is sold to the broker at its bid that turn.
@@ -364,11 +364,11 @@ TEST_CASE("A batch reserves its wages, pays them as it works, and sells its good
 	hosted.world.Step();
 	CHECK(production.batches.empty());
 	CHECK(production.taxCarry == 4000);
-	CHECK(hosted.Balance(Kind::HouseholdAccount, kBrineCoast) == households + 148);
-	CHECK(hosted.Balance(Kind::PublicAccount, kBrineCoast) == treasury + 16);
-	CHECK(hosted.Totes(Kind::Employer, kBrineCoast, kBrine, kMedical) == 0);
-	CHECK(hosted.Totes(Kind::Broker, kBrine, kBrine, kMedical) == brokered + 1);
-	CHECK(hosted.Balance(Kind::EmployerAccount, kBrineCoast) > 1'000'000 - 164);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households + 148);
+	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 16);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 0);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered + 1);
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) > 1'000'000 - 164);
 
 	// The next batch starts on the next step.
 	hosted.world.Step();
@@ -381,12 +381,12 @@ TEST_CASE("An employer keeps what its broker's bids do not pay its wages for")
 	ContentSet content = OneBatch();
 
 	// Wanted nowhere, its native price is a fiftieth of its base, under its wages.
-	Entry(content, kBrine, kMedical).demand = 0.0;
+	Entry(content, kBriseis, kMedical).demand = 0.0;
 	Hosted hosted{std::move(content)};
-	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBrine, kBrine, kMedical);
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical);
 	hosted.StepTo(700);
-	CHECK(hosted.Totes(Kind::Employer, kBrineCoast, kBrine, kMedical) == 1);
-	CHECK(hosted.Totes(Kind::Broker, kBrine, kBrine, kMedical) == brokered);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical) == 1);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered);
 	for (const auto [entity, order] : hosted.world.Registry().view<const World::Order>().each())
 		CHECK(order.ownerKind != Kind::Employer);
 }
@@ -401,15 +401,15 @@ TEST_CASE("At half the work rate a batch takes twice as long, for the same goods
 		region.health = 0.0;
 	content.tuning.condition.healthRecoveryPerHour = 1e-300;
 	Hosted hosted{std::move(content)};
-	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBrineCoast);
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
 	hosted.StepTo(1'199);
-	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBrineCoast);
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
 	REQUIRE(production.batches.size() == 1);
 	CHECK(production.batches[0].progress == doctest::Approx(599.5));
 	hosted.world.Step();
 	CHECK(production.batches.empty());
 	CHECK(production.taxCarry == 4000);
-	CHECK(hosted.Balance(Kind::HouseholdAccount, kBrineCoast) == households + 148);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households + 148);
 }
 
 
@@ -420,8 +420,8 @@ TEST_CASE("An employer that cannot fund a batch's wages starts none")
 		region.employerFunds = 163;
 	Hosted hosted{std::move(content)};
 	hosted.StepTo(120);
-	CHECK(hosted.Get<World::Production>(Kind::Employer, kBrineCoast).batches.empty());
-	CHECK(hosted.Balance(Kind::EmployerAccount, kBrineCoast) == 163);
+	CHECK(hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.empty());
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == 163);
 }
 
 
@@ -441,36 +441,37 @@ TEST_CASE("A tote of drinking water is a credit at base price, to a part in a th
 TEST_CASE("Households buy their essentials through the book and consume each interval's need")
 {
 	Hosted hosted;
-	const std::int64_t funds = hosted.Balance(Kind::HouseholdAccount, kOreHighlands);
+	const std::int64_t funds = hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands);
 	hosted.StepTo(60);
-	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kOreHighlands);
+	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 	CHECK(pantry.severity == 0.0);
 	CHECK(pantry.unmet.empty());
 	CHECK(pantry.shortIntervals == 0);
 
 	// A tote of medical supplies opened, 43.75 kg, less 25,000 people's minute: 125 kg a day.
-	CHECK(hosted.Opened(kOreHighlands, kMedical) == doctest::Approx(43.75 - 125.0 / 1'440.0));
+	CHECK(hosted.Opened(kPhestosHighlands, kMedical) == doctest::Approx(43.75 - 125.0 / 1'440.0));
 
 	// A tote of water opened, 0.09375 kL (an eighth of a packed cube), less 75 kL a day's minute.
 	CHECK(
-	    hosted.Opened(kOreHighlands, "ItemDrinkingWater") == doctest::Approx(0.09375 - 75.0 / 1'440.0));
+	    hosted.Opened(kPhestosHighlands, "ItemDrinkingWater") ==
+	    doctest::Approx(0.09375 - 75.0 / 1'440.0));
 
 	// The food is one need: one grain's tote, the cheapest, opened, and no other.
 	double grain = 0.0;
 	int grains = 0;
 	for (const std::string_view item : {"ItemRice", "ItemWheat", "ItemOats", "ItemBarley"})
-		if (const double opened = hosted.Opened(kOreHighlands, item); opened > 0.0)
+		if (const double opened = hosted.Opened(kPhestosHighlands, item); opened > 0.0)
 		{
 			grain += opened;
 			++grains;
 		}
 	CHECK(grains == 1);
 	CHECK(grain > 0.0);
-	CHECK(hosted.Balance(Kind::HouseholdAccount, kOreHighlands) < funds);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands) < funds);
 
-	// Every essential met, the optional goods are bought too: Ore's households want its glassware.
-	CHECK(hosted.Opened(kOreHighlands, "ItemGlassware") > 0.0);
-	CHECK(hosted.Get<World::Region>(Kind::Region, kOreHighlands).health == 100.0);
+	// Every essential met, the optional goods are bought too: Phestos's households want its glassware.
+	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") > 0.0);
+	CHECK(hosted.Get<World::Region>(Kind::Region, kPhestosHighlands).health == 100.0);
 
 	// No bid of theirs rests.
 	for (const auto [entity, order] : hosted.world.Registry().view<const World::Order>().each())
@@ -481,10 +482,10 @@ TEST_CASE("Households buy their essentials through the book and consume each int
 TEST_CASE("An essential that cannot be bought is recorded, lowers condition and blocks optional goods")
 {
 	ContentSet content = Trading();
-	Entry(content, kOre, kMedical).stock = 0;
+	Entry(content, kPhestos, kMedical).stock = 0;
 	Hosted hosted{std::move(content)};
 	hosted.StepTo(60);
-	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kOreHighlands);
+	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 
 	// One of the needs' 4.5 weights, the medical supplies' 1.
 	CHECK(pantry.severity == doctest::Approx(1.0 / 4.5));
@@ -495,13 +496,13 @@ TEST_CASE("An essential that cannot be bought is recorded, lowers condition and 
 
 	// All of it unmet, smoothed over an hour of minutes.
 	CHECK(pantry.unmet[0].pressure == doctest::Approx(1.0 / 60.0));
-	const auto &region = hosted.Get<World::Region>(Kind::Region, kOreHighlands);
+	const auto &region = hosted.Get<World::Region>(Kind::Region, kPhestosHighlands);
 	CHECK(region.health == doctest::Approx(100.0 - 6.0 / 4.5 / 60.0));
 	CHECK(region.happiness == doctest::Approx(100.0 - 12.0 / 4.5 / 60.0));
-	CHECK(hosted.Opened(kOreHighlands, "ItemGlassware") == 0.0);
+	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") == 0.0);
 
-	// Brine, supplied, is untouched by Ore's shortage.
-	CHECK(hosted.Get<World::Region>(Kind::Region, kBrineCoast).health == 100.0);
+	// Briseis, supplied, is untouched by Phestos's shortage.
+	CHECK(hosted.Get<World::Region>(Kind::Region, kBriseisCoast).health == 100.0);
 
 	// A fresh interval wants a fresh minute's need, not the missed one again.
 	hosted.StepTo(120);
@@ -514,7 +515,7 @@ TEST_CASE("An essential that cannot be bought is recorded, lowers condition and 
 TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's shortfall")
 {
 	ContentSet content = Trading();
-	Entry(content, kOre, kMedical).stock = 0;
+	Entry(content, kPhestos, kMedical).stock = 0;
 	Hosted hosted{std::move(content)};
 
 	// Each short minute adds a sixtieth of the rest: 17 leave the pressure under a quarter, 18 past it.
@@ -524,11 +525,11 @@ TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's 
 	const std::vector<Relief> reliefs = Reliefs(hosted.world, hosted.identities, hosted.content);
 	REQUIRE(reliefs.size() == 1);
 	const Relief &relief = reliefs[0];
-	CHECK(relief.regionId == kOreHighlands);
+	CHECK(relief.regionId == kPhestosHighlands);
 	CHECK(relief.needId == "NeedBasicMedicalSupplies");
-	CHECK(relief.venueId == kOre);
+	CHECK(relief.venueId == kPhestos);
 	CHECK(relief.itemId == kMedical);
-	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kOreHighlands);
+	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 	const auto medical = std::ranges::find(pantry.unmet, relief.needId, &World::Unmet::needId);
 	REQUIRE(medical != pantry.unmet.end());
 	const double pressure = medical->pressure;
@@ -537,8 +538,8 @@ TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's 
 	// 125 kg a day, short by the pressure, is a tote of 43.75 kg, rounded up.
 	CHECK(relief.totes == 1);
 
-	// Nothing is offered at Ore, so the tote at its native price, three times the pressure over it.
-	const auto price = TenderPrice(hosted.world, hosted.identities, hosted.content, kOre, kMedical);
+	// Nothing is offered at Phestos, so the tote at its native price, three times the pressure over it.
+	const auto price = TenderPrice(hosted.world, hosted.identities, hosted.content, kPhestos, kMedical);
 	REQUIRE(price);
 	CHECK(relief.budget == Budget(*price, 43.75, kReliefUrgency * pressure));
 	CHECK(relief.budget > *Budget(*price, 43.75, 0.0));
@@ -554,17 +555,17 @@ TEST_CASE("A need's pressure raises the households' bid until they buy what the 
 		if (need.needId == "NeedBasicMedicalSupplies")
 			need.perThousandPerDay *= 504.0;
 	Hosted hosted{std::move(content)};
-	const std::uint64_t seeded = hosted.Totes(Kind::Broker, kOre, kOre, kMedical);
-	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kOreHighlands);
+	const std::uint64_t seeded = hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical);
+	const auto &pantry = hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands);
 
 	// At its target the broker asks the reference, and the households buy.
 	hosted.StepTo(60);
-	CHECK(hosted.Totes(Kind::Broker, kOre, kOre, kMedical) == seeded - 1);
+	CHECK(hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical) == seeded - 1);
 	CHECK(pantry.unmet.empty());
 
 	// Below it the broker asks more, and they go short until their pressure meets its ask.
 	std::uint64_t step = 60;
-	while (hosted.Totes(Kind::Broker, kOre, kOre, kMedical) == seeded - 1 && step < 6'000)
+	while (hosted.Totes(Kind::Broker, kPhestos, kPhestos, kMedical) == seeded - 1 && step < 6'000)
 		hosted.StepTo(step += 60);
 
 	// Two intervals short: the ask at 9 totes of 10 is about 9% over the reference.
@@ -591,7 +592,7 @@ TEST_CASE("A save part-way through a batch and a turn carries on as the world it
 
 	// A batch that has paid more than its wages is refused.
 	hosted.world.Registry()
-	    .get<World::Production>(hosted.identities.Find(Kind::Employer, std::string{kBrineCoast}))
+	    .get<World::Production>(hosted.identities.Find(Kind::Employer, std::string{kBriseisCoast}))
 	    .batches.at(0)
 	    .paid = 165;
 	CHECK_THROWS_WITH_AS(
@@ -616,41 +617,42 @@ TEST_CASE("A governor's wage tax set by command is withheld from the next payrol
 		        Manifest::Company::Provision{player.id, player.id, "Co", "Kestrel"}) ==
 		    Result::Succeeded);
 
-	// Ada directs Brine Coast's council; Ore Highlands has no governor and Ore Vale's is the AI's.
-	hosted.GovernorOf(kBrineCoast).principalId = ada.id;
+	// Ada directs Briseis Coast's council; Phestos Highlands has no governor and Phestos Vale's is the
+	// AI's.
+	hosted.GovernorOf(kBriseisCoast).principalId = ada.id;
 	const auto set = [&](const Actor &actor, std::string_view region, int rateBps)
 	{ return hosted.Run(actor, kSetWageTax, kVersion, SetWageTax{std::string{region}, rateBps}); };
 	CHECK(set(ada, "RegionNowhere", 2000) == Result::UnknownTarget);
-	CHECK(set(bea, kBrineCoast, 2000) == Result::NotAuthorised);
-	CHECK(set(ada, kOreHighlands, 2000) == Result::NotAuthorised);
-	CHECK(set(ada, "RegionOreVale", 2000) == Result::NotAuthorised);
-	CHECK(set(ada, kBrineCoast, -1) == Result::InvalidQuantity);
-	CHECK(set(ada, kBrineCoast, 5001) == Result::RateTooHigh);
-	CHECK(hosted.RegionOf(kBrineCoast).wageTaxBps == 1000);
+	CHECK(set(bea, kBriseisCoast, 2000) == Result::NotAuthorised);
+	CHECK(set(ada, kPhestosHighlands, 2000) == Result::NotAuthorised);
+	CHECK(set(ada, "RegionPhestosVale", 2000) == Result::NotAuthorised);
+	CHECK(set(ada, kBriseisCoast, -1) == Result::InvalidQuantity);
+	CHECK(set(ada, kBriseisCoast, 5001) == Result::RateTooHigh);
+	CHECK(hosted.RegionOf(kBriseisCoast).wageTaxBps == 1000);
 
 	// The first turn pays 16 credits at the rate the world started with, 1.6 withheld.
-	const std::int64_t treasury = hosted.Balance(Kind::PublicAccount, kBrineCoast);
-	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBrineCoast);
+	const std::int64_t treasury = hosted.Balance(Kind::PublicAccount, kBriseisCoast);
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
 	hosted.StepTo(60);
-	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBrineCoast);
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
 	CHECK(production.taxCarry == 6000);
-	CHECK(hosted.Balance(Kind::PublicAccount, kBrineCoast) == treasury + 1);
+	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 1);
 
 	// Set after it, half: the paid turn stands, and the next pays 16 more, 8.6 withheld.
-	CHECK(set(ada, kBrineCoast, 5000) == Result::Succeeded);
-	CHECK(hosted.RegionOf(kBrineCoast).wageTaxBps == 5000);
-	CHECK(hosted.Balance(Kind::PublicAccount, kBrineCoast) == treasury + 1);
+	CHECK(set(ada, kBriseisCoast, 5000) == Result::Succeeded);
+	CHECK(hosted.RegionOf(kBriseisCoast).wageTaxBps == 5000);
+	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 1);
 	hosted.StepTo(120);
 	CHECK(production.taxCarry == 6000);
-	CHECK(hosted.Balance(Kind::PublicAccount, kBrineCoast) == treasury + 9);
-	CHECK(hosted.Balance(Kind::HouseholdAccount, kBrineCoast) == households + 23);
+	CHECK(hosted.Balance(Kind::PublicAccount, kBriseisCoast) == treasury + 9);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households + 23);
 
 	// Saved and loaded at its rate; a rate that is no share of the wages is refused.
 	Hosted loaded{OneBatch()};
 	loaded.world.Load(hosted.world.Save());
-	CHECK(loaded.RegionOf(kBrineCoast).wageTaxBps == 5000);
+	CHECK(loaded.RegionOf(kBriseisCoast).wageTaxBps == 5000);
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
-	hosted.RegionOf(kBrineCoast).wageTaxBps = 10'001;
+	hosted.RegionOf(kBriseisCoast).wageTaxBps = 10'001;
 	CHECK_THROWS_WITH_AS(
 	    loaded.world.Load(hosted.world.Save()), doctest::Contains("not a share of its wages"),
 	    Jettison::Serialise::FormatError);
@@ -659,14 +661,14 @@ TEST_CASE("A governor's wage tax set by command is withheld from the next payrol
 
 TEST_CASE("An AI governor steers its wage tax each day towards its budget, within its bounds")
 {
-	// Brine Coast's 25,000 people commit 500,000 credits and its treasury holds less; Ore Vale's holds
-	// more than five times its 500,000, Brine Delta's between the two, and Ore Highlands has no
-	// governor.
+	// Briseis Coast's 25,000 people commit 500,000 credits and its treasury holds less; Phestos Vale's
+	// holds more than five times its 500,000, Briseis Delta's between the two, and Phestos Highlands
+	// has no governor.
 	ContentSet content = Trading();
 	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
-		if (region.regionId == kBrineCoast || region.regionId == kOreHighlands)
+		if (region.regionId == kBriseisCoast || region.regionId == kPhestosHighlands)
 			region.publicFunds = 100'000;
-		else if (region.regionId == "RegionOreVale")
+		else if (region.regionId == "RegionPhestosVale")
 			region.publicFunds = 10'000'000;
 	Hosted stepped{content};
 	Hosted forwarded{content};
@@ -676,12 +678,12 @@ TEST_CASE("An AI governor steers its wage tax each day towards its budget, withi
 
 	// Moved as the day's last step ends, a step of 1%, not before.
 	stepped.StepTo(kDay - 1);
-	CHECK(rate(stepped, kBrineCoast) == 1000);
+	CHECK(rate(stepped, kBriseisCoast) == 1000);
 	stepped.world.Step();
-	CHECK(rate(stepped, kBrineCoast) == 1100);
-	CHECK(rate(stepped, "RegionOreVale") == 900);
-	CHECK(rate(stepped, "RegionBrineDelta") == 1000);
-	CHECK(rate(stepped, kOreHighlands) == 1000);
+	CHECK(rate(stepped, kBriseisCoast) == 1100);
+	CHECK(rate(stepped, "RegionPhestosVale") == 900);
+	CHECK(rate(stepped, "RegionBriseisDelta") == 1000);
+	CHECK(rate(stepped, kPhestosHighlands) == 1000);
 
 	// Passed over to the day's end alike, to the byte.
 	while (forwarded.world.Clock().Step() < kDay)
@@ -689,18 +691,18 @@ TEST_CASE("An AI governor steers its wage tax each day towards its budget, withi
 	CHECK(forwarded.world.Save() == stepped.world.Save());
 
 	// Held within 0 and 50%.
-	forwarded.RegionOf(kBrineCoast).wageTaxBps = 4950;
-	forwarded.RegionOf("RegionOreVale").wageTaxBps = 50;
+	forwarded.RegionOf(kBriseisCoast).wageTaxBps = 4950;
+	forwarded.RegionOf("RegionPhestosVale").wageTaxBps = 50;
 	while (forwarded.world.Clock().Step() < 2 * kDay)
 		forwarded.world.FastForward(2 * kDay);
-	CHECK(rate(forwarded, kBrineCoast) == 5000);
-	CHECK(rate(forwarded, "RegionOreVale") == 0);
+	CHECK(rate(forwarded, kBriseisCoast) == 5000);
+	CHECK(rate(forwarded, "RegionPhestosVale") == 0);
 
 	// A region a player governs is theirs to set.
-	forwarded.GovernorOf(kBrineCoast).principalId = "Ada";
-	forwarded.RegionOf(kBrineCoast).wageTaxBps = 3000;
+	forwarded.GovernorOf(kBriseisCoast).principalId = "Ada";
+	forwarded.RegionOf(kBriseisCoast).wageTaxBps = 3000;
 	while (forwarded.world.Clock().Step() < 3 * kDay)
 		forwarded.world.FastForward(3 * kDay);
-	CHECK(rate(forwarded, kBrineCoast) == 3000);
-	CHECK(rate(forwarded, "RegionOreVale") == 0);
+	CHECK(rate(forwarded, kBriseisCoast) == 3000);
+	CHECK(rate(forwarded, "RegionPhestosVale") == 0);
 }

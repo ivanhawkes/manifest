@@ -37,8 +37,8 @@ tenders and works its contracts is in [policies](policies.md#contracts).
 ### Who governs a region
 
 The [scenario](glossary.md#scenario) seeds every region with its governor, or none. In the
-governance scenario (`data/scenarios/governance.yaml`) Forge East, Forge West and the Cassiter
-Lowlands are governed by AI-run polities, and Forge North and Forge South have no governor.
+governance scenario (`data/scenarios/governance.yaml`) Glaukos East, Glaukos West and the Cassiopea
+Lowlands are governed by AI-run polities, and Glaukos North and Glaukos South have no governor.
 
 A region has three states, by its governor:
 
@@ -306,19 +306,19 @@ An AI-run region seeded with that project, from `data/scenarios/governance.yaml`
 Content refuses a seeded project whose region lacks its skills or an operational workshop:
 
 ```yaml
-  - regionId: RegionForgeEast
-    planetId: PlanetForge
-    civilisationId: CivilisationForge
-    governorId: OrganisationForgeEastCouncil
+  - regionId: RegionGlaukosEast
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
+    governorId: OrganisationGlaukosEastCouncil
     population: 25000
     publicFunds: 1000000
     skills: [{skillId: SkillSmelting}]
-    facilities: [{facilityId: FacilityForgeEastWorkshop, kind: Workshop, operational: true}]
+    facilities: [{facilityId: FacilityGlaukosEastWorkshop, kind: Workshop, operational: true}]
     projects: [{projectId: ProjectBronzeMetallurgy}]
 ```
 
 Founding a homeworld and leaving it to develop with no client, from `source/test/FixtureTests.cpp`
-(the development fixture, shortened). Ada founds Forge North, queues the guild then Bronze, lets the
+(the development fixture, shortened). Ada founds Glaukos North, queues the guild then Bronze, lets the
 issuer spend up to 150,000 credits, and turns her ship's contracts on:
 
 ```cpp
@@ -398,5 +398,5 @@ sections, and the original proposals in
 | `procurement` | Projects, queue, tenders, bids, awards, bonds, delivery, default, the AI issuer and the development policy, with saves. |
 | `company` | Founding: each refusal, a race of two founders, a save. |
 | `query` | The region view for its founder, a rival and the host. |
-| `fixture_governance` | Forge East's Bronze project tendered, supplied by a ship, worked and unlocked; saved and replayed. |
+| `fixture_governance` | Glaukos East's Bronze project tendered, supplied by a ship, worked and unlocked; saved and replayed. |
 | `fixture_development` | A founded homeworld developed with no client beside AI neighbours; a late joiner founds; the rest are refused. |
