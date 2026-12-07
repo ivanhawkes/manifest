@@ -89,7 +89,8 @@ one company ([D-082](decision-ledger.md#d-082)). Each is sent its own replies an
 snapshot. They share the actor's sequences, so two sessions sending one sequence with different
 content get `RequestConflict` for the second, and nothing runs twice. A fourth session is closed as
 `ServerFull` once admitted, because Jettison's verifier can refuse only as `BadCredential`. The cap
-is each actor's; the whole server admits Jettison's default of 32 sessions.
+is each actor's; the whole server admits 128 sessions (`kMaxSessions`), enough for a guild's 60
+players with two frontends each.
 
 **Requests.** Between steps, `Server::Poll` takes each session's waiting messages, oldest first, and
 admits each as a request of the session's actor. Admission answers at once with a `Reply`: `Queued`
@@ -215,6 +216,7 @@ Every resource a client can make the server spend is bounded, here or in Jettiso
 | Bound | Value | Where |
 | --- | --- | --- |
 | Sessions an actor | 3 | `kSessionsPerActor`, `source/game/remote/src/Server.cpp` |
+| Sessions in all | 128 | `kMaxSessions`, `source/game/remote/src/Server.cpp` |
 | Requests an actor may have queued | 32; one more is `QueueFull` | `Command::kPendingPerActor` |
 | Request payload | 4,096 bytes; more is `PayloadTooLarge` | `Command::kMaxPayloadBytes` |
 | Messages waiting in a session | 256; one more closes it as `InboundOverflow` | Jettison's `maxInbound` |
@@ -327,9 +329,11 @@ $ manifest --scenario trading --serve --world world --tokens tokens.yaml --key s
 | `--snapshot-seconds <n>` | 3,600 | How often a snapshot and its backup are written |
 | `--backups <directory>` | `$XDG_DATA_HOME/manifest/backups` | Where backups go, outside the world's directory |
 | `--status-seconds <n>` | 60 | How often the status line is logged |
+| `--speed <n>` | 1 | For development: simulated seconds a real second, up to 1,000,000, or as many as the machine can step |
 
-Each option may be given once, and an interval must be at least a second. The last three are
-[persistence](persistence.md)'s. A bad command line exits 2; a start that fails, such as a token
+Each option may be given once, and an interval must be at least a second. The flush and snapshot
+intervals and the backups are [persistence](persistence.md)'s. They are simulated time, so a fast
+server writes that much more often: give it longer ones. A bad command line exits 2; a start that fails, such as a token
 file that cannot be read, exits 1.
 
 ### Watch it run
@@ -343,7 +347,7 @@ Every status interval the server logs what a soak watches
 
 | Figure | What it is |
 | --- | --- |
-| dropped | Simulation time the step could not keep to the wall clock, since the start and since the last line: a number that grows is a server falling behind |
+| dropped | Simulation time the step could not keep to the wall clock, since the start and since the last line: a number that grows is a server falling behind. A stall of up to a second is caught up, not dropped. With `--speed`, it is the speed asked for and not reached |
 | sessions, requests run | Sessions admitted now; requests the world ran since the last line |
 | longest poll | The longest wait for and admission of what arrived, the 10 ms wait included |
 | longest advance | The longest run of due steps, with its flush and snapshot (`Host::Journal::TakeCosts`), the snapshot's backup included |
@@ -353,11 +357,12 @@ Every status interval the server logs what a soak watches
 
 ### Load it with bots
 
-`manifest-bot` plays the trading loop as several players at once, one session a token, for the
-capacity profile and the soak. Each player provisions its company if the server has not, then buys a
-tote of the cheapest good where its ship is docked, loads it, flies it to the next of its
-destinations, unloads it and sells it: one request at a time, at most one an interval, each after the
-snapshot that shows what the last did. It plays through Client's model, so a lost connection is dialled
+`manifest-bot` plays as several players at once, one session a token, for the capacity profile and the
+soak. Each player provisions its company if the server has not, asking again while the starter venue
+has no room, then sets its ship trading on its own, as a player's does on autopilot and the world's own
+traders do ([policies](policies.md)). It sets the same again every interval, one request at a time, each
+after the snapshot that shows what the last did: that changes nothing, and keeps the server's requests
+under load. It plays through Client's model, so a lost connection is dialled
 again and what was not heard complete is sent again, as the graphical client does
 ([D-125](decision-ledger.md#d-125)). Its token file holds a token a line, as `manifest-token issue`
 prints them:
@@ -366,16 +371,17 @@ prints them:
 $ for name in Ada Bea Cyd; do manifest-token --tokens tokens.yaml issue principal "Bot$name"; done > bot.tokens
 $ manifest-bot --scenario trading --server 127.0.0.1:47720 --key 3c0f…1c2d --tokens bot.tokens \
     --seconds 600 --interval-ms 2000
-[info] [bot] player 1 (BotAda): 4 sent, answered: Succeeded 4; refused before sending: none; 1 reconnections, 0 unanswered
+[info] [bot] player 1 (BotAda): 25000 credits, 4 sent, answered: Succeeded 4; refused before sending: none; 1 reconnections, 0 unanswered
 [info] [bot] 3 players: every request answered
 ```
 
 After `--seconds` (60 unless given) it sends nothing more and waits up to 45 s for every request it
-sent to be answered, then prints a line a player: how the server answered each request, those its
+sent to be answered, then prints a line a player: its credits, how the server answered each request, those its
 model refused before sending, its reconnections, and any unanswered. It exits 0 when every request
 was answered, 1 when one was not or the run could not start, and 2 for a bad command line. It is a
-development tool, not in the release bundle. A journey takes minutes to days, so a player spends most
-of a run under way.
+development tool, not in the release bundle. A journey takes minutes to days, so a long life is run with
+the server's `--speed`; a bot acts on a view a real second, so the faster the server, the fewer its
+requests a simulated day.
 
 ### Play from the console or the terminal UI
 

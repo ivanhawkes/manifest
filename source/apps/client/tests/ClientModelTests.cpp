@@ -189,6 +189,9 @@ TEST_CASE("The client's model plays the first loop: furs bought at Ore, flown to
 	CHECK(Answer(model, world, model.Cancel("Order999999")) == Result::UnknownTarget);
 	CHECK(view.orders.empty());
 	CHECK(Answer(model, world, model.SetRefuel(true)) == Result::Succeeded);
+	CHECK(Answer(model, world, model.SetAutopilot(true)) == Result::Succeeded);
+	CHECK(model.Snapshot().companies.at(0).ships.at(0).policy.value().enabled);
+	CHECK(Answer(model, world, model.SetAutopilot(false)) == Result::Succeeded);
 	(void)Answer(model, world, model.Refill());
 	(void)Answer(model, world, model.Replace());
 	CHECK(view.ships.front().oxygen > 0);

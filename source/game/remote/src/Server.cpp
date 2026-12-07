@@ -38,6 +38,9 @@ constexpr FormatVersion kFormat{kVersion};
 // Jettison).
 constexpr std::size_t kSessionsPerActor = 3;
 
+// Sessions the server admits in all: a guild's 60 players (L01), two frontends each, and a few over.
+constexpr std::size_t kMaxSessions = 128;
+
 // How often a session is sent its snapshot: a second, as an idle game's player watches it, where the
 // economy turns hourly and journeys take minutes to days.
 constexpr std::chrono::milliseconds kSnapshotInterval{1'000};
@@ -55,6 +58,7 @@ Jettison::Net::ServerConfig Config(
 	config.secretKey = std::move(secretKey);
 	config.protocol = std::string{kProtocol};
 	config.versions = {kVersion};
+	config.maxSessions = kMaxSessions;
 	config.snapshotInterval = kSnapshotInterval;
 	config.limits.maxMessageBytes = kMaxMessageBytes;
 	return config;

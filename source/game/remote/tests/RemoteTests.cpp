@@ -1,5 +1,6 @@
 #include "TestHelpers.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
@@ -625,6 +626,43 @@ TEST_CASE("several players are served at once, and one actor holds at most three
 		(void)served.Welcome(*pAgain);
 	}
 	REQUIRE(pAgain->Welcomed().has_value());
+}
+
+
+TEST_CASE("a guild's sixty players, dialling at once, are all served")
+{
+	constexpr int kPlayers = 60;
+	Served served;
+	std::vector<std::string> issued;
+	TokenFile file;
+	for (int player = 0; player < kPlayers; ++player)
+	{
+		issued.push_back(Jettison::Net::GenerateToken());
+		file.tokens.push_back(
+		    {Jettison::Net::DigestToken(issued.back()), ActorKind::Principal,
+		     "Player" + std::to_string(player)});
+	}
+	WriteTokens(served.tokens.Path(), file);
+	served.pServer = std::make_unique<Server>(
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path(), "127.0.0.1", 0);
+
+	std::vector<std::unique_ptr<Client>> players;
+	for (const std::string &token : issued)
+	{
+		players.push_back(
+		    std::make_unique<Client>("127.0.0.1", served.pServer->Port(), served.key.publicKey, token));
+		players.back()->Hold(served.content);
+	}
+	const auto welcomed = [&]
+	{
+		for (const std::unique_ptr<Client> &pPlayer : players)
+			(void)pPlayer->Poll();
+		return std::ranges::all_of(
+		    players,
+		    [](const std::unique_ptr<Client> &pPlayer) { return pPlayer->Welcomed().has_value(); });
+	};
+	REQUIRE(served.Pump(*players.front(), welcomed));
+	CHECK(served.pServer->SessionCount() == kPlayers);
 }
 
 

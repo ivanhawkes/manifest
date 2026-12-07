@@ -14,6 +14,7 @@
 
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
+#include <manifest/policy/Policy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
@@ -246,6 +247,7 @@ ClientModel::ClientModel(Remote::Client &remote, Dial dial)
 {
 	// The payloads it sends, which no world of the game's has registered in a connected client.
 	Company::RegisterTypes();
+	Policy::RegisterTypes();
 	Trade::RegisterTypes();
 	Travel::RegisterTypes();
 	m_screen.thrustPercent = kFullPercent;
@@ -675,6 +677,16 @@ Receipt ClientModel::SetRefuel(bool enabled)
 	return Send(
 	    Company::kSetRefuel, Company::kVersion,
 	    Company::SetRefuel{m_screen.ships.front().shipId, enabled});
+}
+
+
+Receipt ClientModel::SetAutopilot(bool enabled)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Policy::kSet, Policy::kVersion,
+	    Policy::Set{.shipId = m_screen.ships.front().shipId, .enabled = enabled, .contracts = true});
 }
 
 

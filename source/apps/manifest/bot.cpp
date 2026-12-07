@@ -1,15 +1,16 @@
 // manifest-bot <options> --server <address>:<port> --key <public key> --tokens <file>
-// [--seconds <n>] [--interval-ms <n>]: plays a scripted trading loop as each token's player, a session
-// a token, for the server's capacity profile and soak (L01). Each player provisions its company if the
-// server has not, then buys a tote of the cheapest good where its ship is docked, loads it, flies it to
-// the next of its destinations, unloads it and sells it: one request at a time, at most one an
-// interval. A lost connection is dialled again and what was not heard complete is sent again, as the
-// graphical client's model does (Manifest::Client::ClientModel, D-125). After the seconds it sends
-// nothing more and waits, up to kSettleWait, for every request it sent to be answered, then prints a
-// line a player: the requests sent, how the server answered them, those refused before sending, the
-// reconnections, and any unanswered. The token file holds a token a line, as manifest-token issue
-// prints them; blank lines and those starting with # are skipped. Exits 0 when every request was
-// answered, 1 when one was not or the run could not start, 2 for a bad command line.
+// [--seconds <n>] [--interval-ms <n>]: plays as each token's player, a session a token, for the
+// server's capacity profile and soak (L01). Each player provisions its company if the server has not,
+// then sets its ship trading on its own, as a player's does on autopilot
+// (Manifest::Client::ClientModel::SetAutopilot). It sets the same again every interval, one request at
+// a time, which changes nothing and keeps the server's requests under load. A lost connection is
+// dialled again and what was not heard complete is sent again, as the graphical client's model does
+// (Manifest::Client::ClientModel, D-125). After the seconds it sends nothing more and waits, up to
+// kSettleWait, for every request it sent to be answered, then prints a line a player: its credits, the
+// requests sent, how the server answered them, those refused before sending, the reconnections, and any
+// unanswered. The token file holds a token a line, as manifest-token issue prints them; blank lines and
+// those starting with # are skipped. Exits 0 when every request was answered, 1 when one was not or the
+// run could not start, 2 for a bad command line.
 #include <manifest/client/ClientModel.h>
 #include <manifest/host/Start.h>
 #include <manifest/remote/Client.h>
@@ -24,7 +25,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -154,25 +154,12 @@ std::vector<std::string> ReadTokens(const std::filesystem::path &path)
 }
 
 
-enum class Phase : std::uint8_t
-{
-	Buy,
-	Load,
-	Travel,
-	Unload,
-	Sell
-};
-
-
-// One token's player: its connection's model, where it is in the loop, and its tally.
+// One token's player: its connection's model and its tally.
 struct Player
 {
 	std::size_t number{0};
 	std::unique_ptr<Manifest::Remote::Client> pFirst;
 	std::unique_ptr<ClientModel> pModel;
-	Phase phase{Phase::Buy};
-	std::string item;
-	std::size_t journeys{0};
 	std::chrono::steady_clock::time_point next;
 
 	// A request sent whose answer is still to come, and the newest snapshot's step when the last
@@ -205,63 +192,15 @@ void Count(Player &player, const Receipt &receipt)
 }
 
 
-// The player's next request in the loop, once its connection has a snapshot and its ship is docked.
+// The player's next request: its company, then its ship set trading on its own, again and again.
 void Act(Player &player)
 {
 	ClientModel &model = *player.pModel;
-	const Manifest::Client::Screen &screen = model.View();
-	if (!screen.provisioned)
-		return Count(
-		    player, model.Provision(
-		                {}, std::format("Bot Company {}", player.number),
-		                std::format("Bot Ship {}", player.number)));
-	if (model.UnderWay() || screen.venueId.empty())
-		return;
-
-	// What the good is here: a step with nothing to move or sell goes back to buying.
-	const auto good = std::ranges::find(screen.goods, player.item, &Manifest::Client::GoodRow::itemId);
-	const std::uint64_t held = good == screen.goods.end() ? 0 : good->held;
-	const std::uint64_t aboard = good == screen.goods.end() ? 0 : good->aboard;
-	if ((player.phase == Phase::Load && held == 0) || (player.phase == Phase::Unload && aboard == 0) ||
-	    (player.phase == Phase::Sell && held == 0))
-		player.phase = Phase::Buy;
-	switch (player.phase)
-	{
-		case Phase::Buy:
-		{
-			const auto cheapest = std::ranges::min_element(
-			    screen.goods, {},
-			    [](const Manifest::Client::GoodRow &good)
-			    {
-				    return good.askTotes == 0 ? std::numeric_limits<std::int64_t>::max() : good.askRaw;
-			    });
-			if (cheapest == screen.goods.end() || cheapest->askTotes == 0)
-				return;
-			player.item = cheapest->itemId;
-			Count(player, model.Buy(player.item));
-			player.phase = Phase::Load;
-			return;
-		}
-		case Phase::Load:
-			Count(player, model.Load(player.item));
-			player.phase = Phase::Travel;
-			return;
-		case Phase::Travel:
-			player.phase = Phase::Unload;
-			if (!screen.destinations.empty())
-				Count(
-				    player,
-				    model.Travel(screen.destinations[player.journeys++ % screen.destinations.size()]));
-			return;
-		case Phase::Unload:
-			Count(player, model.Unload(player.item));
-			player.phase = Phase::Sell;
-			return;
-		case Phase::Sell:
-			Count(player, model.Sell(player.item));
-			player.phase = Phase::Buy;
-			return;
-	}
+	Count(
+	    player, model.View().provisioned ? model.SetAutopilot(true)
+	                                     : model.Provision(
+	                                           {}, std::format("Bot Company {}", player.number),
+	                                           std::format("Bot Ship {}", player.number)));
 }
 
 
@@ -288,6 +227,24 @@ std::string Tally(const std::map<Result, std::uint64_t> &counts)
 	for (const auto &[result, count] : counts)
 		text += std::format("{}{} {}", text.empty() ? "" : ", ", ResultName(result), count);
 	return text.empty() ? "none" : text;
+}
+
+
+// Where the player's ship is and what its job is doing, why too when it is blocked.
+std::string Doing(const Player &player)
+{
+	const Manifest::Query::Snapshot &snapshot = player.pModel->Snapshot();
+	if (snapshot.companies.empty() || snapshot.companies.front().ships.empty())
+		return "no ship";
+	const Manifest::Query::ShipView &ship = snapshot.companies.front().ships.front();
+	const auto name = [](auto value)
+	{ return std::string{Jettison::Reflect::EnumName(entt::meta_any{value})}; };
+	std::string text = !ship.dockedAt.empty() ? "docked at " + ship.dockedAt
+	                   : ship.journey ? name(ship.journey->leg) + " for " + ship.journey->venueId
+	                                  : "adrift";
+	if (ship.job)
+		text += std::format(", job {} ({})", name(ship.job->phase), name(ship.job->blockage));
+	return text;
 }
 
 
@@ -360,10 +317,10 @@ int Run(const Manifest::Host::Options &options, const Arguments &arguments)
 		const std::optional<Jettison::Net::Reason> closed = player.pModel->Closed();
 		Jettison::Core::Log(
 		    Jettison::Core::Severity::Info, kBot,
-		    "player {} ({}): {} sent, answered: {}; refused before sending: {}; {} reconnections, {} "
-		    "unanswered{}",
-		    player.number, player.pModel->Principal(), player.sent, Tally(player.answered),
-		    Tally(player.refusedHere), player.reconnections, kept,
+		    "player {} ({}): {} credits, {}; {} sent, answered: {}; refused before sending: {}; {} "
+		    "reconnections, {} unanswered{}",
+		    player.number, player.pModel->Principal(), player.pModel->View().credits, Doing(player),
+		    player.sent, Tally(player.answered), Tally(player.refusedHere), player.reconnections, kept,
 		    closed ? std::format(", closed: {}", Jettison::Net::ReasonName(*closed)) : "");
 		player.pModel->Connection()->Disconnect();
 		player.pModel->Connection()->Poll();
