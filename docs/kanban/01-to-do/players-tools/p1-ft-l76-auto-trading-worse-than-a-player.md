@@ -40,7 +40,7 @@ start, measured over a long run, and still delivers the contracts it wins.
   (`autopilot.goodTradeShare`). Built.
 - **At most 4 ships on autopilot making for one good at a station at once** (`haulersPerGood`), which a busy
   station can raise. Built.
-- **It cuts its losses:** stuck with a lot for six hours, it sells for what the lot will fetch. To build.
+- **It cuts its losses:** stuck with a lot for two hours, it sells for what the lot will fetch. To build.
 - **A bigger `stargates` world, about five times:** people, production, demand and stock, the `trading` world
   left alone. To build, then the balance runs (`manifest-traders`). Sixty ships had bought the present one
   empty within twelve hours: it trades about 250,000 credits of goods a day, gold aside, and a berth costs
