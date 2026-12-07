@@ -64,7 +64,8 @@ inline constexpr std::uint32_t kStarSystemFormatVersion = 1;
 // Checks the hierarchy and fills in what data may leave out, in one place that the reader and a
 // system built in code both go through: each parent named and listed before its child, one
 // primary and it first, names unique and not empty, eccentricities in [0, 1), radii and periods
-// not negative, and each period left at zero derived from the parent's gravitational parameter.
+// not negative, and each period left at zero derived from the parent's gravitational parameter. A jump
+// point over a planet or moon is given an infinite one: it holds still over it.
 // Throws Jettison::Serialise::FormatError naming the system and the body.
 void Resolve(StarSystem &system);
 

@@ -44,7 +44,7 @@ in [Jettison's physics](../../jettison/docs/physics.md#frame-models-rails-and-gr
 ### Why a ship leaves physics to travel
 
 A star system is too big to fly across under physics. In the trading scenario's system, Alba
-(`data/systems/system-alba.yaml`), each station is 42,000 km from its planet, and the two planets
+(`data/systems/system-alba.yaml`), each station is 12,000 km from its planet, and the two planets
 are tens to hundreds of millions of kilometres apart. Physics would take days of steps to fly that,
 and its single-precision bodies are kilometres apart that far from a frame's origin. So a cruise
 and a jump take the ship out of physics, place it on a course the simulation solves, and give
@@ -107,7 +107,9 @@ radius or period. Reading a system file resolves it.
 the system's name (`Sim::FrameId`). Its bodies are what rails and local frames name: an entity on a
 station's rails follows the station's orbit. Each body with a GM pulls as a point mass. A jump
 point is turned the way it faces (`Space::JumpPointFacing`): towards the planet or moon it orbits,
-so a ship coming out sees its planet, with its station in front.
+so a ship coming out sees its planet, with its station in front. One over a planet or moon holds still over
+it, where its orbit's epoch puts it, and never turns: its stations go round beneath it, so how far it is to
+them changes through their day (the user's, 2026-12-08).
 
 The galaxy (`Space::Galaxy`, `Galaxy.h`) lists each system by name, with its system file, an
 optional scene file and its position in light years, and each lane by its two ends and its transit
@@ -475,7 +477,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 
 - Every lane is the scenario's, there from the start; stargates that open new systems are
   [L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
-- Moongates, gates between the places round one planet: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
+- A fare scale on every gate, and a moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - A ship waiting at a gate is not placed; no command gives up a clearance; no licence or standing
@@ -497,7 +499,7 @@ The settled choices are in
 The key ones: a scenario's systems and drives as records ([D-088](decision-ledger.md#d-088)), the
 cruise limited by acceleration in the Manifest mode ([D-090](decision-ledger.md#d-090)), its
 refinements ([D-127](decision-ledger.md#d-127)), and, open, stargates
-([D-017](decision-ledger.md#d-017)) and moongates ([D-091](decision-ledger.md#d-091)).
+([D-017](decision-ledger.md#d-017)) and moongates ([D-132](decision-ledger.md#d-132)).
 
 ## Source
 

@@ -84,6 +84,24 @@ TEST_CASE("Star system: read, the hierarchy resolved and the periods derived")
 }
 
 
+TEST_CASE("Star system: a gate over a planet holds still over it and never turns, and reads back so")
+{
+	const StarSystem system =
+	    ReadStarSystem(ReadFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + "halcyon.yaml"));
+	const StarSystem again = ReadStarSystem(WriteStarSystem(system));
+	const auto gate = static_cast<std::size_t>(system.Find("Halcyon Gate"));
+	const glm::dvec3 over = Evaluate(system.bodies[gate].orbit, 0.0);
+	CHECK(glm::length(over) > 0.0);
+	for (const double time : {1000.0, 86400.0, 3.0e7})
+	{
+		CAPTURE(time);
+		CHECK(Evaluate(system.bodies[gate].orbit, time) == over);
+		CHECK(Evaluate(again.bodies[gate].orbit, time) == over);
+		CHECK(JumpPointFacing(system, gate, time) == JumpPointFacing(system, gate, 0.0));
+	}
+}
+
+
 TEST_CASE("Star system: a written system reads back as the same system")
 {
 	const StarSystem system = ReadStarSystem(kSystem);

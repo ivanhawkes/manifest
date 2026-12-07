@@ -169,10 +169,12 @@ struct Itinerary
 };
 
 // The way to the venue from a place in a system (Jettison::Sim::FrameId), and the body whose frame it
-// is in; none where no lanes lead.
+// is in: by the gates between, or the one cruise within a system where none lead or it is direct; none
+// to another system where no lanes lead. A moongate takes and costs what its planets' distance now
+// makes it.
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
-    const glm::dvec3 &from, std::string_view body, std::string_view venueId);
+    const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct = false);
 
 // The system, by the name the step's table gives it.
 inline constexpr std::string_view kSystem = "manifest.travel";

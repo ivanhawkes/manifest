@@ -71,12 +71,30 @@ struct Galaxy
 	// Whole credits a light year of a lane's length costs to enter it; none for free lanes.
 	std::int64_t tollPerLightYear{0};
 
+	// Moongates: what a lane between two planets of one system takes and costs for each astronomical
+	// unit between its ends as a ship enters (PassageOf). No seconds, no such lanes. The game's, not
+	// the file's.
+	double secondsPerAu{0.0};
+	std::int64_t tollPerAu{0};
+
 	// The index of the system of that name, or -1.
 	int Find(std::string_view systemName) const;
 
 	// The index of the system whose system file is at that virtual path, or -1.
 	int FindBySystemFile(std::string_view virtualPath) const;
 };
+
+inline constexpr double kMetresPerAu = 1.495978707e11;
+
+// What a ship entering a lane now takes and pays, its ends so many metres apart where they are in one
+// system, since planets move; between systems, the lane's own.
+struct Passage
+{
+	double seconds{0.0};
+	std::int64_t toll{0};
+};
+
+Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres);
 
 // A way out of a system: a lane, seen from the end in that system.
 struct Exit

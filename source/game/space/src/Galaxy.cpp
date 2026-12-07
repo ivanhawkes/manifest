@@ -117,6 +117,10 @@ void Resolve(Galaxy &galaxy)
 	}
 	if (galaxy.tollPerLightYear < 0)
 		Refuse(galaxy, "has a negative toll per light year");
+	if (galaxy.tollPerAu < 0)
+		Refuse(galaxy, "has a negative toll per astronomical unit");
+	if (!std::isfinite(galaxy.secondsPerAu) || galaxy.secondsPerAu < 0.0)
+		Refuse(galaxy, "has a negative transit time per astronomical unit");
 
 	std::map<std::pair<std::string, std::string>, std::size_t> ends;
 	for (std::size_t index = 0; index < galaxy.lanes.size(); ++index)
@@ -139,7 +143,7 @@ void Resolve(Galaxy &galaxy)
 				                "' is an end of lane " + std::to_string(at->second) + " and of " +
 				                Describe(lane, index) + "; a jump point leads one way");
 		}
-		if (lane.a.systemIndex == lane.b.systemIndex)
+		if (lane.a.systemIndex == lane.b.systemIndex && !(galaxy.secondsPerAu > 0.0))
 			Refuse(galaxy, Describe(lane, index) + " joins a system to itself");
 		if (!std::isfinite(lane.transitSeconds) || lane.transitSeconds < 0.0)
 			Refuse(galaxy, Describe(lane, index) + " has a negative transit time");
@@ -147,6 +151,15 @@ void Resolve(Galaxy &galaxy)
 		    galaxy.systems[lane.a.systemIndex].position, galaxy.systems[lane.b.systemIndex].position);
 		lane.toll = std::llround(lightYears * static_cast<double>(galaxy.tollPerLightYear));
 	}
+}
+
+
+Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres)
+{
+	if (lane.a.systemIndex != lane.b.systemIndex)
+		return {lane.transitSeconds, lane.toll};
+	const double au = metres / kMetresPerAu;
+	return {au * galaxy.secondsPerAu, std::llround(au * static_cast<double>(galaxy.tollPerAu))};
 }
 
 
@@ -197,10 +210,10 @@ std::vector<Exit> Exits(const Galaxy &galaxy, std::size_t system)
 	std::vector<Exit> exits;
 	for (std::size_t lane = 0; lane < galaxy.lanes.size(); ++lane)
 	{
-		// A lane joins two different systems (Resolve), so at most one end is here.
+		// Both ends of a moongates' lane are here.
 		if (galaxy.lanes[lane].a.systemIndex == system)
 			exits.push_back(ExitOf(galaxy, lane, true));
-		else if (galaxy.lanes[lane].b.systemIndex == system)
+		if (galaxy.lanes[lane].b.systemIndex == system)
 			exits.push_back(ExitOf(galaxy, lane, false));
 	}
 	return exits;

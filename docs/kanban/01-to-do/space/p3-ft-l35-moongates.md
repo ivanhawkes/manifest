@@ -1,6 +1,6 @@
 ---
 title: 'Moongates'
-description: 'Fee-charging gates round one planet'
+description: 'Cheap gates between the planets of a system'
 date: '2026-11-25'
 author: Ivan Hawkes
 params:
@@ -10,16 +10,45 @@ params:
     references: null
 ---
 
-Moongates: fee-charging gates that connect the places round one planet or moon (its stations, moons
-and other local places), as stargates connect systems.
+Moongates: gates between the planets of one star system, shorter hops than a stargate's and cheaper.
 
 <!--more-->
 
-The reusable local transit is provisioned in Jettison before Manifest's fees and access. **Done
-when** a ship crosses a moongate, paying its fee, between two stations of one planet.
+**Done when** a ship crosses a moongate between two planets of one system, paying its fare, and a player
+who controls a gate, of either kind, changes its fare.
 
-## Must complete first
+## Decided (the user's, 2026-12-08; [D-132](../../../decision-ledger.md#d-132))
 
-Settle the fee, the places each connects and its transit time.
+- **Between planets, within a system.** Stargates join systems; moongates join the planets of one.
+- **Beside the stargates:** each holds still over its planet, 60 km from the stargate.
+- **A fare reckoned as a stargate's toll is,** by distance, so the shorter hop is cheaper.
+- **A fare scale on every gate,** from 0.1 to 3 on a stargate and 0.1 to 10 on a moongate, typically near 1.
+  Whoever controls the gate sets it, players included. Nothing else protects anyone from a dear one: fares set
+  high choke trade, as they should. A stargate's stops at 3 because no ship can cruise between systems, as it
+  can between planets.
+- **Not every planet has one.** A newly developed planet may have none until a hauler drags a gate out to it.
 
-**Plan:** [Space plan](../../../space-plan.md), [D-091](../../../decision-ledger.md#d-091)
+## Built by, where not decided above
+
+- **A rate of its own:** at the stargates' 220 credits a light year, a hop of 1 AU comes to a third of a
+  hundredth of a credit, so moongates charge by the AU: 250 credits to begin with. Phestos to Briseis is 0.5 to
+  2.5 AU as they orbit, so 130 to 630 credits, against 1,760 by the two stargates through Ariadne.
+- **The distance as the journey starts,** so fares and times rise and fall as the planets orbit. 6 minutes an AU,
+  as a stargate takes 6 minutes a light year, against 50 to 109 hours' cruise at 1 g.
+- **A pair a lane,** as the stargates are: in each system the planet with the most stargates is joined to the
+  others, and the planets with no station, Iphis and Zelia, have none, the first to be reached by a hauler.
+- **An operator for each gate,** named by content: the organisation running its planet's main station, whose
+  player, if it has one, sets the scale. Each gate of a pair has its own, for the ships entering there. An
+  organisation no player directs keeps it at 1. The fares still go to the planet's regions
+  ([D-130](../../../decision-ledger.md#d-130)).
+
+## Steps
+
+1. *Built (2026-12-08):* lanes within a system, eight pairs of them in the `stargates` scenario, and a journey
+   that takes them where they lead. The `travel` suite flies Phestos to Briseis in 41 minutes for 662 credits,
+   2.65 AU apart.
+2. The fare scale and its operator, for both kinds of gate: the command, the save, the console and the client.
+3. A gate hauled out to a planet with none, with the parts [L10](p2-ft-l10-a-fixed-gate-pair.md) needs for a
+   lane and a gate added to a running world.
+
+**Plan:** [Space plan](../../../space-plan.md#moongates-l35)

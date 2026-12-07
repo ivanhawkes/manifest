@@ -5,12 +5,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <glm/geometric.hpp>
 
+#include <jettison/ai/Steering.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/host/Session.h>
@@ -20,6 +22,7 @@
 #include <jettison/transit/Path.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
+#include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
 
 #include <manifest/company/Company.h>
@@ -340,9 +343,9 @@ TEST_CASE(
 }
 
 
-TEST_CASE("A ship travels to another system through two stargates, its tolls paid, and saved on a lane")
+TEST_CASE("A ship travels by a stargate and a moongate past it, its tolls paid, and saved on a lane")
 {
-	// Phestos to Nereida by Circe, on the starter's own drive and fuel.
+	// Phestos to Nereida by Keleos, on the starter's own drive and fuel.
 	constexpr std::string_view kNereida = "VenueStraumfjordr";
 	constexpr std::uint64_t kMostDays = 30;
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
@@ -350,12 +353,20 @@ TEST_CASE("A ship travels to another system through two stargates, its tolls pai
 	    Manifest::Content::RouteTo(hosted.fleet->Content(), 0, kPhestos, kNereida);
 	REQUIRE(pRoute != nullptr);
 	REQUIRE(pRoute->size() == 2);
-	CHECK((*pRoute)[0].gate == "GatePhestosCirce");
-	CHECK((*pRoute)[1].arrivalGate == "GateNereidaCirce");
-	const std::int64_t toll = (*pRoute)[0].toll + (*pRoute)[1].toll;
-	CHECK(toll > 0);
+	CHECK((*pRoute)[0].gate == "GatePhestosKeleos");
+	CHECK((*pRoute)[1].arrivalGate == "MoongateNereidaKeleos");
+	const std::optional<Travel::Itinerary> way = Travel::Plan(
+	    hosted.world.Registry(), hosted.fleet->Content(), Jettison::Sim::FrameId("SystemAlba"), {},
+	    kPhestos, kNereida);
+	REQUIRE(way);
+	const std::int64_t stargate = way->jumps[0].toll;
+	const std::int64_t moongate = way->jumps[1].toll;
+	const std::int64_t toll = stargate + moongate;
+	CHECK(stargate == (*pRoute)[0].toll);
+	CHECK(moongate > 0);
+	CHECK(moongate < stargate);
 
-	// Phestos's regions are paid the first lane's toll, and Circe's the second's.
+	// Phestos's regions are paid the first lane's toll, and Keleos's the second's.
 	const auto publicFunds = [](Hosted &of, std::string_view planetId)
 	{
 		const entt::registry &registry = of.world.Registry();
@@ -373,13 +384,13 @@ TEST_CASE("A ship travels to another system through two stargates, its tolls pai
 	CHECK(hosted.Go(kAda, kNereida) == Result::InsufficientFunds);
 	hosted.SetBalance(100'000);
 	const std::int64_t phestos = publicFunds(hosted, "PlanetPhestos");
-	const std::int64_t circe = publicFunds(hosted, "PlanetCirce");
+	const std::int64_t keleos = publicFunds(hosted, "PlanetKeleos");
 	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
 	const std::int64_t fee = hosted.DockingFee(kNereida);
 	REQUIRE(hosted.Go(kAda, kNereida) == Result::Succeeded);
 	CHECK(hosted.Balance() == 100'000 - fee - toll);
-	CHECK(publicFunds(hosted, "PlanetPhestos") == phestos + (*pRoute)[0].toll);
-	CHECK(publicFunds(hosted, "PlanetCirce") == circe + (*pRoute)[1].toll);
+	CHECK(publicFunds(hosted, "PlanetPhestos") == phestos + stargate);
+	CHECK(publicFunds(hosted, "PlanetKeleos") == keleos + moongate);
 
 	const auto onLane = [](const Hosted &of)
 	{ return of.world.Registry().all_of<Space::OnLane>(of.Ship()); };
@@ -391,11 +402,27 @@ TEST_CASE("A ship travels to another system through two stargates, its tolls pai
 		(void)of.world.Events().Take();
 	};
 	constexpr std::uint64_t kTenMinutes = 36'000;
+	bool movedOff = false;
 	while (!onLane(hosted) && !hosted.Journey().Ended() && hosted.world.Clock().Step() < until)
 	{
+		// At the first gate, made to move off as for a ship arriving beside it: cleared, it still goes
+		// in.
+		if (!movedOff && hosted.Journey().leg == Leg::Transiting)
+		{
+			entt::registry &registry = hosted.world.Registry();
+			const entt::entity gate = Space::Gates::FindGate(
+			    registry, registry.get<const Jettison::Sim::InFrame>(hosted.Ship()).frame,
+			    "GatePhestosKeleos");
+			Jettison::Ai::Destination aside;
+			aside.offset = registry.get<const Jettison::Sim::Transform>(hosted.Ship()).position -
+			               registry.get<const Jettison::Sim::Transform>(gate).position;
+			registry.emplace_or_replace<Jettison::Ai::Destination>(hosted.Ship(), std::move(aside));
+			movedOff = true;
+		}
 		hosted.world.FastForward(hosted.world.Clock().Step() + kTenMinutes);
 		(void)hosted.world.Events().Take();
 	}
+	CHECK(movedOff);
 	REQUIRE(onLane(hosted));
 	CHECK(hosted.Journey().leg == Leg::Transiting);
 
@@ -414,6 +441,46 @@ TEST_CASE("A ship travels to another system through two stargates, its tolls pai
 	MESSAGE(
 	    "Phestos to Nereida: " << static_cast<double>(hosted.world.Clock().Step()) * kStep / kDay
 	                           << " days, " << toll << " credits of tolls");
+}
+
+
+TEST_CASE(
+    "A ship travels between two planets of a system by their moongates, for what their distance costs")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	const entt::registry &registry = hosted.world.Registry();
+	const std::uint64_t alba = Jettison::Sim::FrameId("SystemAlba");
+	const auto place = [&](std::string_view gate)
+	{
+		return registry
+		    .get<const Jettison::Sim::Transform>(Space::Gates::FindGate(registry, alba, gate))
+		    .position;
+	};
+	const double au = glm::distance(place("MoongatePhestosBriseis"), place("MoongateBriseisPhestos")) /
+	                  Space::kMetresPerAu;
+	const std::int64_t toll = std::llround(au * 250.0);
+	REQUIRE(toll > 0);
+	hosted.SetBalance(100'000);
+	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
+	const std::int64_t fee = hosted.DockingFee(kBriseis);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
+	CHECK(hosted.Balance() == 100'000 - fee - toll);
+	const std::uint64_t day = hosted.world.Clock().Step() + static_cast<std::uint64_t>(kDay / kStep);
+	std::uint64_t laneSteps = 0;
+	while (!hosted.Journey().Ended() && hosted.world.Clock().Step() < day)
+	{
+		const bool onLane = registry.all_of<Space::OnLane>(hosted.Ship());
+		const std::uint64_t passed = hosted.world.FastForward(day);
+		laneSteps += onLane ? passed : 0;
+		(void)hosted.world.Events().Take();
+	}
+	CHECK(hosted.Journey().leg == Leg::Arrived);
+	CHECK(hosted.Record().dockedAt == kBriseis);
+	CHECK(static_cast<double>(laneSteps) * kStep == doctest::Approx(au * 360.0).epsilon(0.01));
+	MESSAGE(
+	    "Phestos to Briseis by moongate: "
+	    << au << " AU, " << toll << " credits, "
+	    << static_cast<double>(hosted.world.Clock().Step()) * kStep / 3600.0 << " hours");
 }
 
 
@@ -963,10 +1030,10 @@ TEST_CASE(
 	REQUIRE(hosted.Send() == Result::Succeeded);
 
 	// Each end's ball, Phestos's and Briseis's, 180,000 km, its yards' orbit and 100,000 km, and the
-	// highport's 42,000 km out to it; a sphere above each planet and about each of its six stations.
+	// highport's 12,000 km out to it; a sphere above each planet and about each of its six stations.
 	const Space::CruiseDrive &drive = registry.get<Space::CruiseDrive>(hosted.Ship());
-	CHECK(drive.departureClearance == 2.22e8);
-	CHECK(drive.arrivalClearance == 2.22e8);
+	CHECK(drive.departureClearance == 1.92e8);
+	CHECK(drive.arrivalClearance == 1.92e8);
 	CHECK(drive.keepouts.size() == 14);
 	CHECK(drive.keepouts.front() == Space::Keepout{"PlanetPhestos", 6.371e6 + 1.0e8});
 
@@ -981,8 +1048,8 @@ TEST_CASE(
 	hosted.StepTo(Leg::Cruising);
 	const Space::Cruising &cruising = registry.get<Space::Cruising>(hosted.Ship());
 	CHECK(glm::length(cruising.departureVelocity) > 2.0e4);
-	CHECK(cruising.departureClearance >= 2.22e8);
-	CHECK(cruising.arrivalClearance >= 2.22e8);
+	CHECK(cruising.departureClearance >= 1.92e8);
+	CHECK(cruising.arrivalClearance >= 1.92e8);
 	const World::Fuel paid = hosted.Journey().paid;
 	CHECK(hosted.Fuel().pellets == doctest::Approx(full.pellets - paid.pellets));
 	CHECK(std::fabs(paid.pellets - admitted.pellets) <= 200.0);

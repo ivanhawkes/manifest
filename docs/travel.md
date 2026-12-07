@@ -163,7 +163,7 @@ from at each end (`Travel::ExclusionOf`): the end's body is the planet its stati
 with a `bodyExclusionRadius` (the pulse drive's 100,000 km) keeps a sphere that far above each
 end's populated planet and one of its `exclusionRadius` about each station orbiting it, and crosses
 the ball holding them all, the most of the planet's sphere and each such station's farthest orbit
-plus its radius, plus its station's own orbit: 184,000 km at each highport of the trading system.
+plus its radius, plus its station's own orbit: 192,000 km at each highport of the trading system.
 Any other drive keeps its `exclusionRadius` about each of those stations and crosses that radius
 less a station's reach (the hauler's 998 km). The journey saves the fuel it paid
 (`World::Journey::paid`). The cruise's start settles the course again from where the ship has
@@ -199,17 +199,17 @@ thrust, and its policy picks a share its tanks reach.
 refused `InvalidQuantity`. As the journey starts, for each sphere the drive keeps from
 (`Travel::ExclusionOf`) that either end lies in:
 
-- **The fine**: the record's `fineCreditsPerTonne` (10) for each tonne aboard, paid with the docking
+- **The fine**: the record's `fineCredits` (2,800), whatever the ship, shared by the spheres, paid with the docking
   fee and refused `InsufficientFunds` with it; a station's sphere's to its venue's account, a
   planet's evenly to the public accounts of the regions on it, the remainder to the first by ID.
-- **The harm**: each region on a planet struck loses the record's `health` (20) and `happiness`
-  (40), held at 0, and recovers as the economy's condition does.
+- **The harm**: each region on a planet struck loses the record's `health` (2.5) and `happiness`
+  (5), held at 0, and recovers as the economy's condition does.
 - **Revocation**: each polity the AI runs whose station or region was struck revokes the company's
   licence (`Fleet::SetRevoker`, which `company` sets to `Company::Revoke`).
 
 The journey records `override` and its `fine`, shown in the ship's view. The fixture's pulse carrier
-overriding from Phestos's yards to Briseis's lies in four spheres at each end, the yards', the planet's and
-two highports', and is fined 145,012 credits for each, 1,160,096 in all.
+overriding from Phestos's yards to Briseis's lies in seven spheres at each end, the yards', the planet's and
+five highports', and is fined 200 credits for each, 2,800 in all.
 
 ### Refuelling
 
@@ -357,8 +357,9 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   drive so (a `shortcut:` in `Policy.cpp`).
 - A course passing another populated body while the drive thrusts is not checked: the spheres are
   about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
-- A journey between systems takes the route content works out once (`Content::RouteTo`), whatever its
-  tolls come to. Local hops wait for moongates ([L35](kanban/01-to-do/space/p3-ft-l35-moongates.md)).
+- A journey to another planet takes the route content works out once (`Content::RouteTo`), whatever its
+  tolls come to, by stargates and moongates, or cruises where none lead; an override always cruises
+  ([L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) has ships weigh the fares).
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of

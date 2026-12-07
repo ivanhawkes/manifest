@@ -507,7 +507,8 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
     `ServerList`, `ReadServers`, `PinnedKey`.
 - `source/apps/manifest/main.cpp`: `--serve`, its loop and status line;
   `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/views.cpp`:
-  `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/servers.yaml`: the server list a build ships.
+  `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/traders.cpp`: `manifest-traders`,
+  companies on standing policies with no server, and where their ships go; `source/apps/manifest/servers.yaml`: the server list a build ships.
 - Tests: the `remote` suite (`source/game/remote/tests/RemoteTests.cpp`); `cli_serve`
   (`source/apps/manifest/serve-smoke.sh`: served with no client, killed, recovered, stopped,
   restored, and its key made, refused a replacement unasked, and refused missing or holding no key);

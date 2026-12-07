@@ -34,6 +34,19 @@ start, measured over a long run, and still delivers the contracts it wins.
   players are on, and helping to fulfil the contracts that bring worlds the supplies they need to climb the
   tech tree.
 
+## Decided (the user's, 2026-12-08)
+
+- **Not always the best trade:** any making half the best one's earnings an hour will do
+  (`autopilot.goodTradeShare`). Built.
+- **At most 4 ships on autopilot making for one good at a station at once** (`haulersPerGood`), which a busy
+  station can raise. Built.
+- **It cuts its losses:** stuck with a lot for six hours, it sells for what the lot will fetch. To build.
+- **A bigger `stargates` world, about five times:** people, production, demand and stock, the `trading` world
+  left alone. To build, then the balance runs (`manifest-traders`). Sixty ships had bought the present one
+  empty within twelve hours: it trades about 250,000 credits of goods a day, gold aside, and a berth costs
+  a starter 530 a day.
+- **Staggered supply:** every batch starts together and takes about a day, so new stock lands at once. To build.
+
 ## Where it stands
 
 The job is the best trader in the game ([policies](../../../policies.md#choosing-a-trade)). It weighs every

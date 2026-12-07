@@ -112,17 +112,23 @@ its estimate is above the policy's `targetProfit`.
 Only venues with a pad the ship's hull fits are weighed, as source, destination or a tender's venue
 (`Content::PadFits`), so a pulse carrier is never sent to a highport.
 
-The winner is the trade that makes the most an hour: its estimate over the route's seconds (each
-leg's cruise plus `fuel.legAllowanceSeconds`). A policy with `thrustBps` 0 tries each thrust of
+Ships reading the same reports would all make for the same few totes, so a good is left to the ships on
+policies already making for it once they are as many as the totes it offers, or as the station's
+`haulersPerGood` (its venue's in the scenario, else `autopilot.haulersPerGood`, 4). A ship docked there
+may still buy.
+
+Trades are compared by what they make an hour: the estimate over the route's seconds (each leg's cruise plus
+`fuel.legAllowanceSeconds`). Any that makes `autopilot.goodTradeShare` (0.5) of the best will do, drawn by
+the step and the ship, so a replay draws the same; at 1 only the best is taken. A policy with `thrustBps` 0 tries each thrust of
 `fuel.thrustSharesBps` and, where one of those cannot be flown, the most the tanks can manage, so
 a heavy lot may fly slower ([D-107](decision-ledger.md#d-107)). A policy with a thrust of its own
 flies every leg at it. Every journey asks 1 g, or the drive's sustained acceleration where that is
-less (the hauler's 0.3 g), flying the drive's whole profile. Ties go to a source the ship is docked at, then to the scenario's order of
-source, item, destination and thrust, so the choice is deterministic.
+less (the hauler's 0.3 g), flying the drive's whole profile. At a share of 1, ties go to a source
+the ship is docked at, then to the scenario's order of source, item, destination and thrust.
 
 With a lot already aboard, the job chooses only a destination: the venue whose reported bids,
 walked down to the lot's sell limit with that venue's docking fee added to the floor, net the most
-after the route's charges.
+an hour after the route's charges, so a lot is not sent days away for a little more.
 
 ### Buying
 

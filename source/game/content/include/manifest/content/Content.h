@@ -98,10 +98,10 @@ struct ContentSet
 	// The systems and the scenario's lanes as a galaxy, its systems in the same order.
 	Manifest::Space::Galaxy galaxy;
 
-	// The lanes a ship at each body but a station or a gate takes to each venue of another system, in
-	// order, by the body's name and the venue's ID; none for a venue no lanes lead to. The quickest, a
-	// crossing between two planets taken as two days whatever they are, so that no route changes as the
-	// planets move (RouteTo).
+	// The lanes a ship at each body but a station or a gate takes to each venue of another planet, in
+	// order, by the body's name and the venue's ID; none for a venue no lanes lead to, or one of the
+	// same system quicker to cruise to. The quickest, a crossing between two planets taken as two days
+	// whatever they are, so that no route changes as the planets move (RouteTo).
 	std::map<std::pair<std::string, std::string>, std::vector<Jump>> routes;
 
 	// Over every definition loaded, the mode's or not, and the scenario selected.
@@ -129,7 +129,7 @@ ContentSet LoadScenario(
 // nothing behind, so a caller's working content is kept by keeping its own set.
 ContentSet LoadContent(std::span<const Jettison::Vfs::Mount> sources, std::string_view gameMode);
 
-// The lanes from the body of the system, an index in ContentSet::systems, to a venue of another system:
+// The lanes from the body of the system, an index in ContentSet::systems, to a venue of another planet:
 // a station's or a gate's are its planet's, and a body's the system has not its star's. Null where none
 // lead.
 const std::vector<Jump> *RouteTo(

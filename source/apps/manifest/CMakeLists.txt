@@ -27,6 +27,14 @@ target_link_libraries(manifest-views PRIVATE
     Manifest::Client Manifest::Host Manifest::Query Manifest::Remote Jettison::Core Jettison::Serialise
     Jettison::Sim manifest_warnings)
 
+# Trading balanced without a server: companies on standing policies, and where their ships go (L01, L76).
+# A development tool, not shipped.
+add_executable(manifest-traders traders.cpp)
+set_target_properties(manifest-traders PROPERTIES FOLDER "Apps")
+target_link_libraries(manifest-traders PRIVATE
+    Manifest::Company Manifest::Host Manifest::Policy Manifest::World Jettison::Serialise Jettison::Sim
+    manifest_warnings)
+
 # The content validator: the host's options and loading, with no world.
 add_executable(manifest-validate validate.cpp)
 set_target_properties(manifest-validate PROPERTIES FOLDER "Apps")

@@ -1,7 +1,7 @@
 # One of the trading scenario's systems past the stargates (data/scenarios/trading.yaml), a star system
 # (Space.StarSystem) as system-alba.yaml is: a Sun-like star and 6 planets, Zelia with no
-# station yet, the rest with one or two 42,000 km out, and each planet's stargates at 60,000 km. Initial
-# test values, not a balance result.
+# station yet, the rest with one or two 12,000 km out, and each planet's stargates at
+# 14,000 km, 60 km apart. Initial test values, not a balance result.
 version: 1
 name: SystemUndina
 bodies:
@@ -20,32 +20,32 @@ bodies:
     kind: Station
     parent: PlanetKeleos
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: VenueNidaros
     kind: Station
     parent: PlanetKeleos
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.14}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 3.14}
   - name: GateKeleosPhestos
     kind: JumpPoint
     parent: PlanetKeleos
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: GateKeleosBrontes
     kind: JumpPoint
     parent: PlanetKeleos
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 1.20}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
   - name: GateKeleosElektra
     kind: JumpPoint
     parent: PlanetKeleos
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 2.10}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3086}
   - name: GateKeleosIphis
     kind: JumpPoint
     parent: PlanetKeleos
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 3.00}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3129}
   - name: PlanetMegara
     kind: Planet
     parent: StarUndina
@@ -57,12 +57,12 @@ bodies:
     kind: Station
     parent: PlanetMegara
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: GateMegaraAriadne
     kind: JumpPoint
     parent: PlanetMegara
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: PlanetNefeli
     kind: Planet
     parent: StarUndina
@@ -74,12 +74,12 @@ bodies:
     kind: Station
     parent: PlanetNefeli
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: GateNefeliAriadne
     kind: JumpPoint
     parent: PlanetNefeli
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: PlanetNereida
     kind: Planet
     parent: StarUndina
@@ -91,12 +91,12 @@ bodies:
     kind: Station
     parent: PlanetNereida
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: GateNereidaCirce
     kind: JumpPoint
     parent: PlanetNereida
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: PlanetOcypete
     kind: Planet
     parent: StarUndina
@@ -108,12 +108,12 @@ bodies:
     kind: Station
     parent: PlanetOcypete
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: GateOcypeteCirce
     kind: JumpPoint
     parent: PlanetOcypete
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: PlanetZelia
     kind: Planet
     parent: StarUndina
@@ -125,4 +125,45 @@ bodies:
     kind: JumpPoint
     parent: PlanetZelia
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
+  # The moongates (L35), beside their planets' stargates, 60 km on.
+  - name: MoongateKeleosMegara
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3172}
+  - name: MoongateMegaraKeleos
+    kind: JumpPoint
+    parent: PlanetMegara
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  - name: MoongateKeleosNefeli
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3215}
+  - name: MoongateNefeliKeleos
+    kind: JumpPoint
+    parent: PlanetNefeli
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  - name: MoongateKeleosNereida
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3258}
+  - name: MoongateNereidaKeleos
+    kind: JumpPoint
+    parent: PlanetNereida
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  - name: MoongateKeleosOcypete
+    kind: JumpPoint
+    parent: PlanetKeleos
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3301}
+  - name: MoongateOcypeteKeleos
+    kind: JumpPoint
+    parent: PlanetOcypete
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}

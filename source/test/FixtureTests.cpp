@@ -660,7 +660,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x10bd484ed0d83eb0ULL);
+	CHECK(hosted.world.StateHash() == 0xcc49bab6b7bcef15ULL);
 }
 
 
@@ -713,7 +713,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x10bd484ed0d83eb0ULL);
+	CHECK(restored.world.StateHash() == 0xcc49bab6b7bcef15ULL);
 }
 
 
@@ -905,7 +905,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x2e83bafda425b99bULL);
+	CHECK(hosted.world.StateHash() == 0xfa2127b499481c5eULL);
 }
 
 
@@ -1190,8 +1190,8 @@ TEST_CASE(
 	CHECK(cruising.arrivalClearance >= 998'000.0);
 
 	// Leaving and arriving with the two stations' orbital velocities about Phestos (L37).
-	CHECK(glm::length(cruising.departureVelocity) == doctest::Approx(3080.7).epsilon(0.02));
-	CHECK(glm::length(cruising.arrivalVelocity) == doctest::Approx(3080.7).epsilon(0.02));
+	CHECK(glm::length(cruising.departureVelocity) == doctest::Approx(5763.4).epsilon(0.02));
+	CHECK(glm::length(cruising.arrivalVelocity) == doctest::Approx(5763.4).epsilon(0.02));
 
 	// The drive's metres alone burn, the course its cruise settled less its two crossings, which burn
 	// nothing; settled as it set out, what its tanks gave is what the journey paid.
@@ -1840,8 +1840,7 @@ TEST_CASE(
 		regions[identity.id] = region;
 	}
 	const std::int64_t credits = hosted.Seen().credits;
-	const auto each = static_cast<std::int64_t>(
-	    std::ceil(10.0 * Travel::TonnesAboard(registry, identities, content, ship)));
+	constexpr std::int64_t each = 200;
 	const std::int64_t docking =
 	    Manifest::World::Find(
 	        registry.get<const World::Fees>(identities.Find(Kind::Market, "VenueHeidabaer")),
@@ -1860,8 +1859,7 @@ TEST_CASE(
 	REQUIRE(fine > 0);
 	CHECK(fine % each == 0);
 	const std::int64_t spheres = fine / each;
-	CHECK(spheres >= 8);
-	CHECK(spheres <= 10);
+	CHECK(spheres == 14);
 	CHECK(credits - hosted.Seen().credits == docking + fine);
 	CHECK(registry.get<const Manifest::Space::CruiseDrive>(ship).departureClearance == 0.0);
 
@@ -1895,8 +1893,8 @@ TEST_CASE(
 		CAPTURE(regionId);
 		const World::Region &now =
 		    registry.get<const World::Region>(identities.Find(Kind::Region, regionId));
-		CHECK(now.health == doctest::Approx(std::max(0.0, was.health - 20.0)).epsilon(0.01));
-		CHECK(now.happiness == doctest::Approx(std::max(0.0, was.happiness - 40.0)).epsilon(0.01));
+		CHECK(now.health == doctest::Approx(std::max(0.0, was.health - 2.5)).epsilon(0.01));
+		CHECK(now.happiness == doctest::Approx(std::max(0.0, was.happiness - 5.0)).epsilon(0.01));
 	}
 	CHECK(hosted.Seen().licences.empty());
 	MESSAGE(
@@ -2865,5 +2863,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x7502cbe075cbf4e2ULL);
+	CHECK(hosted.world.StateHash() == 0x83507059350c36a6ULL);
 }

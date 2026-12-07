@@ -3,6 +3,7 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -45,10 +46,7 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 
 	Jettison::Sim::Transform BodyAt(std::string_view body, double simSeconds) const override
 	{
-		const auto index = static_cast<std::size_t>(m_system.Find(body));
-		return {
-		    Space::EvaluateBody(m_system, index, simSeconds).metres,
-		    Space::BodyOrientation(m_system, index, simSeconds)};
+		return At(simSeconds).bodies[static_cast<std::size_t>(m_system.Find(body))];
 	}
 
 
@@ -82,7 +80,38 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 	}
 
   private:
+	// Every body at a time.
+	struct Placed
+	{
+		double simSeconds{0.0};
+		std::vector<Jettison::Sim::Transform> bodies;
+	};
+
+
+	// The bodies at a time, worked out once for everything physics asks of it: a step asks for each
+	// station and gate several times, at its start and its end.
+	const Placed &At(double simSeconds) const
+	{
+		for (const Placed &placed : m_placed)
+			if (!placed.bodies.empty() && placed.simSeconds == simSeconds)
+				return placed;
+		std::ranges::rotate(m_placed, m_placed.begin() + 1);
+		Placed &placed = m_placed.back();
+		placed.simSeconds = simSeconds;
+		placed.bodies.clear();
+		const std::vector<Space::SystemPosition> positions =
+		    Space::EvaluateSystem(m_system, simSeconds);
+		for (std::size_t body = 0; body < positions.size(); ++body)
+			placed.bodies.emplace_back(
+			    positions[body].metres, Space::BodyOrientation(m_system, body, simSeconds));
+		return placed;
+	}
+
+
 	Space::StarSystem m_system;
+
+	// The last times asked for, the newest last; physics asks on the thread that steps its world.
+	mutable std::array<Placed, 2> m_placed;
 };
 } // namespace
 

@@ -147,7 +147,7 @@ the record:
 | `curveExponent` | 0 | None: no dearer above 1 g, since acceleration is what the pulse drive sells |
 | `exclusionRadius` | 100,000 km | None |
 | `bodyExclusionRadius` | 100,000 km | New, optional: the height above a populated body's surface it may not thrust within |
-| `override` | 10 credits a tonne; 20 health, 40 happiness | New, optional: the [override](#the-emergency-override)'s fine and harm; a drive with none may not override |
+| `override` | 2,800 credits; 2.5 health, 5 happiness | New, optional: the [override](#the-emergency-override)'s fine and harm; a drive with none may not override |
 | `cruise` | 2 g for 2 hours of a trip, 0.5 g sustained, manned or not | None |
 
 `ItemPulseUnits` joins `data/trade-items/fuels.yaml`, by the unit, eight to the cubic metre (one a
@@ -251,7 +251,7 @@ own and not W22b's; a dry dock with dreadnought pads waits, likewise, for a hull
   shuttle pads, two of the shuttle pads display berths showing `HullShuttle`, the shuttles on hand.
   Every berth offers `dry-dock`. The implementer places the smaller pads; `CheckLayout` holds them
   to the piers.
-- **Where.** One about each planet of the trading scenario, 80,000 km out, twice the highports'
+- **Where.** One about each planet of the trading scenario, 80,000 km out, far outside the highports'
   orbit, so its traffic keeps apart from theirs: `VenueVingolf` and `VenueHeidabaer`, bodies of
   `data/systems/system-alba.yaml`. Each is operated by the Alba Port Authority, a polity, so it
   may sell pulse units, and serves its planet's port region (Phestos Highlands, Briseis Coast) as the
@@ -301,7 +301,7 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
   station orbiting the star has its own sphere only.
 - **Each end's clearance**, worked out by `travel` as a journey starts: the ball's radius plus the
   station's distance from the body's centre, so any course out leaves it. At Vingolf the ball is
-  the yards' orbit plus 100,000 km, 180,000 km, more than Phestos's 106,371 or the highports' 142,000,
+  the yards' orbit plus 100,000 km, 180,000 km, more than Phestos's 106,371 or the highports' 112,000,
   and the clearance 260,000 km, about 2.3 hours on thrusters from rest to rest at 15 m/s².
 - **Crossed in the body's frame.** A crossing is flown relative to its end's body, as a ship
   leaving orbit keeps the planet's motion: `Space::CruiseTravel` places a crossing ship from the
@@ -355,19 +355,18 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
 flies the ship out of the 2 km reach first. A drive with none is refused `InvalidQuantity`. As the
 journey starts, for each sphere that either end lies in:
 
-- **The fine:** the record's 10 credits a tonne aboard, paid with the docking fee and refused
+- **The fine:** the record's 2,800 credits whatever the ship, shared by the spheres, paid with the docking fee and refused
   `InsufficientFunds` with it; a station's to its venue's account, a body's evenly to its regions'
   treasuries, any remainder to the first by ID.
-- **The harm:** each region on the body loses 20 [health](glossary.md#health) and 40
+- **The harm:** each region on the body loses 2.5 [health](glossary.md#health) and 5
   [happiness](glossary.md#happiness), held at 0, and recovers as the economy's condition does.
 - **Revocation:** each AI-run polity whose station or region it is revokes the company's licence.
 
-An override clears both ends, so a pulse carrier of 25,000 t overriding from Vingolf to Briseis
-Yards is fined at each: 250,000 credits a sphere, for the yards', the planet's and those of the
-highports within 100,000 km of the yards, two or three of the planet's five by where they are in
-their orbits. That is four or five spheres an end, 2,000,000 to 2,500,000 credits in all, to save
-some 4.6 hours on thrusters. Phestos's and Briseis's regions fall to 80 health and 60 happiness, about
-seven hours' recovery when supplied. The journey records `override` and
+An override clears both ends, so a pulse carrier overriding from Vingolf to Heidabaer is fined at each, for
+the yards' sphere, the planet's and those of the planet's five highports, always within 100,000 km of the
+yards: seven spheres an end, 200 credits each, to save
+some 4.6 hours on thrusters. Phestos's and Briseis's regions fall to 97.5 health and 95 happiness, about
+an hour's recovery when supplied. The journey records `override` and
 its `fine`, shown in the ship's view.
 
 #### Saves, Jettison and the modules

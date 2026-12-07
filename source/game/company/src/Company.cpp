@@ -350,6 +350,11 @@ std::map<std::string, int, std::less<>> GatesOut(const Content::ScenarioDefiniti
 {
 	const auto starter =
 	    std::ranges::find(scenario.venues, scenario.starterVenue, &Content::VenueDefinition::venueId);
+	const auto systemOf = [&](const std::string &planetId)
+	{
+		return std::ranges::find(scenario.planets, planetId, &Content::PlanetDefinition::planetId)
+		    ->systemId;
+	};
 	std::map<std::string, int, std::less<>> gates{{starter->planetId, 0}};
 	std::vector<std::string> reached{starter->planetId};
 	for (std::size_t at = 0; at < reached.size(); ++at)
@@ -357,7 +362,8 @@ std::map<std::string, int, std::less<>> GatesOut(const Content::ScenarioDefiniti
 			for (const auto &[from, to] :
 			     {std::pair{lane.fromPlanetId, lane.toPlanetId},
 			      std::pair{lane.toPlanetId, lane.fromPlanetId}})
-				if (from == reached[at] && gates.emplace(to, gates.at(from) + 1).second)
+				if (from == reached[at] && systemOf(from) != systemOf(to) &&
+				    gates.emplace(to, gates.at(from) + 1).second)
 					reached.push_back(to);
 	return gates;
 }

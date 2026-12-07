@@ -1,7 +1,7 @@
 # Space: open plans
 
 This document holds the open work on Manifest's space setting: the stargates that open new star
-systems, the moongates that join the places round one planet, and the refinements waiting on the
+systems, the moongates that join the planets of one system, and the refinements waiting on the
 traffic lanes and gates. What is built is in
 [space: star systems, lanes, gates and cruising](space.md); read that first. The journeys a
 company's ship makes on top of it are [travel](travel.md)'s.
@@ -311,18 +311,12 @@ The tests each task must add. None has run.
 
 <a id="l35"></a>
 
-A moongate works as a stargate does, for a fee, but joins only the places round one planet or moon:
-its stations, its moons and other places near it, within one star system
-([D-091](decision-ledger.md#d-091), selected 2026-11-20). It is the fast way locally, as the
-stargate is between systems: in the Manifest game mode a cruise is limited by acceleration
-([D-090](decision-ledger.md#d-090)), so a local trip takes minutes to hours.
+A moongate works as a stargate does but joins the planets of one star system
+([D-132](decision-ledger.md#d-132)). What is decided, what is proposed and the steps are in
+[L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 
 The fixture systems' "moon gates" (`halcyon.yaml`, `vesper.yaml`) are not moongates: they are lane
 ends that orbit a planet rather than the star.
-
-Open before it is planned: the fee, which places each moongate connects, its transit time, and
-whether the local transit is a new portal of Manifest's or a reusable part for Jettison. It waits
-on W05 and W17, both done.
 
 ## Station traffic lanes (L36, parked)
 
@@ -376,7 +370,7 @@ a body's look as data, the station dressing, thruster glow and ports) is the gra
 
 The settled choices are in
 [decisions](decision-ledger.md#space-star-systems-lanes-gates-and-cruising): stargates
-([D-017](decision-ledger.md#d-017)) and moongates ([D-091](decision-ledger.md#d-091)), with the
+([D-017](decision-ledger.md#d-017)) and moongates ([D-132](decision-ledger.md#d-132)), with the
 cruise limited by acceleration ([D-090](decision-ledger.md#d-090)) as the reason both are wanted.
 How this plan came to be is in
 [the 2026-11-15 planning record](history/planning-2026-11-15.md#stargate-lifecycle-and-competing-access-follow-up--2026-11-15).

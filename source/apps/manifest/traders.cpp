@@ -1,0 +1,259 @@
+// manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>]: balances trading without a
+// server (L01, L76). It provisions the players and puts each one's ship on a standing policy, as
+// manifest-bot does, then steps the world, printing each trade as it is chosen and, every few hours,
+// how many ships make for each venue and what the companies hold. A development tool, not shipped. A
+// start that fails exits 1, a bad command line 2.
+#include <manifest/company/Company.h>
+#include <manifest/host/Start.h>
+#include <manifest/policy/Policy.h>
+#include <manifest/space/Lanes.h>
+#include <manifest/world/State.h>
+
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <format>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <jettison/serialise/Archive.h>
+#include <jettison/sim/SimWorld.h>
+
+namespace
+{
+using Manifest::Command::Actor;
+using Manifest::Command::ActorKind;
+using Manifest::World::Kind;
+
+constexpr std::uint64_t kStepsPerMinute = 3'600;
+constexpr std::uint64_t kMinutesPerHour = 60;
+
+
+struct Arguments
+{
+	std::uint64_t players{60};
+	std::uint64_t hours{48};
+	std::uint64_t every{6};
+};
+
+
+int Usage()
+{
+	std::fputs(
+	    std::format(
+	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>]\n",
+	        Manifest::Host::kOptionsUsage)
+	        .c_str(),
+	    stderr);
+	return 2;
+}
+
+
+std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &rest)
+{
+	Arguments arguments;
+	if (rest.size() % 2 != 0)
+		return std::nullopt;
+	for (std::size_t index = 0; index < rest.size(); index += 2)
+	{
+		std::uint64_t *pValue = rest[index] == "--players" ? &arguments.players
+		                        : rest[index] == "--hours" ? &arguments.hours
+		                        : rest[index] == "--every" ? &arguments.every
+		                                                   : nullptr;
+		const std::string_view text = rest[index + 1];
+		if (!pValue)
+			return std::nullopt;
+		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), *pValue);
+		if (error != std::errc{} || end != text.data() + text.size() || *pValue == 0)
+			return std::nullopt;
+	}
+	return arguments;
+}
+
+
+// Steps to the step, quiet ones passed over: how many ran in full, which is what a run's time goes on.
+std::uint64_t StepTo(Jettison::Sim::SimWorld &world, std::uint64_t step)
+{
+	std::uint64_t full = 0;
+	while (world.Clock().Step() < step)
+	{
+		full += world.FastForward(step) == 1 ? 1 : 0;
+		(void)world.Events().Take();
+	}
+	return full;
+}
+
+
+template <typename T>
+void Run(
+    Jettison::Sim::SimWorld &world, const Manifest::Host::Services &services, const Actor &actor,
+    std::string_view command, std::uint32_t version, const T &payload)
+{
+	const std::uint64_t sequence = services.requests.NextSequence(actor);
+	(void)services.requests.Admit(
+	    world, actor, sequence, std::string{command}, version,
+	    Jettison::Serialise::BinaryArchive::Write(
+	        payload, Jettison::Serialise::FormatVersion{version}));
+	(void)StepTo(world, world.Clock().Step() + 1);
+	const auto completed = services.requests.Outcome(actor, sequence);
+	if (!completed || completed->result != Manifest::Command::Result::Succeeded)
+		throw std::runtime_error{std::format("{} did not succeed for {}", command, actor.id)};
+}
+
+
+// The venue the job's ship makes for or is at, by its phase.
+const std::string &Target(const Manifest::World::Job &job)
+{
+	return job.phase == Manifest::World::Phase::ToDestination ||
+	               job.phase == Manifest::World::Phase::Selling
+	           ? job.destinationId
+	           : job.sourceId;
+}
+
+
+struct Trader
+{
+	entt::entity ship{entt::null};
+	entt::entity account{entt::null};
+	Manifest::World::Job last;
+};
+
+
+void Report(
+    const entt::registry &registry, const std::vector<Trader> &traders, std::uint64_t minute,
+    std::uint64_t full)
+{
+	std::map<std::string, int> making;
+	std::map<std::string, int> trades;
+	std::int64_t wealth = 0;
+	int blocked = 0;
+	for (const Trader &trader : traders)
+	{
+		const auto &job = registry.get<const Manifest::World::Job>(trader.ship);
+		++making[Target(job)];
+		++trades[std::format("{} {}>{}", job.itemId, job.sourceId, job.destinationId)];
+		wealth += registry.get<const Manifest::World::Account>(trader.account).balance + job.cost;
+		blocked += job.blockage != Manifest::World::Blockage::None ? 1 : 0;
+	}
+	const auto line = [](const std::map<std::string, int> &counts)
+	{
+		std::vector<std::pair<int, std::string>> most;
+		most.reserve(counts.size());
+		for (const auto &[name, count] : counts)
+			most.emplace_back(count, name);
+		std::ranges::sort(most, std::greater{});
+		std::string text;
+		for (const auto &[count, name] : most)
+			text += std::format(" {}={}", name.empty() ? "none" : name, count);
+		return text;
+	};
+	// How far each journey under way has got, for ships that never arrive.
+	std::map<std::string, int> legs;
+	for (const Trader &trader : traders)
+		if (const auto *pJourney = registry.try_get<const Manifest::World::Journey>(trader.ship);
+		    pJourney && !pJourney->Ended())
+			++legs
+			    [registry.all_of<Manifest::Space::OnLane>(trader.ship) ? "OnLane"
+			     : pJourney->leg == Manifest::World::Leg::Transiting   ? "AtGate"
+			     : pJourney->leg == Manifest::World::Leg::Cruising     ? "Cruising"
+			                                                           : "NearStation"];
+	std::fputs(("legs:" + line(legs) + "\n").c_str(), stdout);
+	std::fputs(
+	    std::format(
+	        "hour {}: {} full steps, wealth {} a company, {} blocked; {} venues:{}; {} trades:{}\n",
+	        minute / kMinutesPerHour, full, wealth / static_cast<std::int64_t>(traders.size()), blocked,
+	        making.size(), line(making), trades.size(), line(trades))
+	        .c_str(),
+	    stdout);
+	std::fflush(stdout);
+}
+
+
+void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
+{
+	const auto session = Manifest::Host::Start(options);
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	for (std::uint64_t number = 1; number <= arguments.players; ++number)
+	{
+		const std::string name = std::format("Bot{}", number);
+		Run(world, services, Actor{ActorKind::Administrator, "Host"}, Manifest::Company::kProvision,
+		    Manifest::Company::kVersion,
+		    Manifest::Company::Provision{name, name, name + " Co", name + " Ship"});
+	}
+	std::vector<Trader> traders;
+	std::vector<std::pair<std::string, std::string>> ships;
+	for (const auto &[entity, identity, ship] :
+	     registry.view<const Manifest::World::Identity, const Manifest::World::Ship>().each())
+	{
+		const std::string &principal = registry
+		                                   .get<const Manifest::World::Company>(
+		                                       services.identities.Find(Kind::Company, ship.companyId))
+		                                   .principalId;
+		if (!principal.starts_with("Bot"))
+			continue;
+		ships.emplace_back(principal, identity.id);
+		traders.push_back({entity, services.identities.Find(Kind::CompanyAccount, ship.companyId), {}});
+	}
+	for (const auto &[principal, shipId] : ships)
+		Run(world, services, Actor{ActorKind::Principal, principal}, Manifest::Policy::kSet,
+		    Manifest::Policy::kVersion, Manifest::Policy::Set{shipId, true, 0, 0, 0, true});
+
+	const std::uint64_t start = world.Clock().Step();
+	std::uint64_t full = 0;
+	for (std::uint64_t minute = 0; minute <= arguments.hours * kMinutesPerHour; ++minute)
+	{
+		full += StepTo(world, start + minute * kStepsPerMinute);
+		for (std::size_t index = 0; index < traders.size(); ++index)
+		{
+			Trader &trader = traders[index];
+			const auto &job = registry.get<const Manifest::World::Job>(trader.ship);
+			if (!job.itemId.empty() &&
+			    (job.itemId != trader.last.itemId || job.sourceId != trader.last.sourceId ||
+			     job.destinationId != trader.last.destinationId || job.totes != trader.last.totes))
+				std::fputs(
+				    std::format(
+				        "minute {} {} {} {} {}>{} totes {} cost {} estimate {}{}\n", minute,
+				        ships[index].first, job.totes > 0 ? "bought" : "chose", job.itemId,
+				        job.sourceId, job.destinationId, job.totes, job.cost, job.estimate,
+				        job.tenderId.empty() ? "" : " tender")
+				        .c_str(),
+				    stdout);
+			trader.last = job;
+		}
+		if (minute % (arguments.every * kMinutesPerHour) == 0)
+			Report(registry, traders, minute, full);
+	}
+	session->Shutdown();
+}
+} // namespace
+
+
+int main(int argc, char **argv)
+{
+	try
+	{
+		const std::vector<std::string_view> given(argv + 1, argv + argc);
+		std::vector<std::string_view> rest;
+		const std::optional<Manifest::Host::Options> options =
+		    Manifest::Host::ParseOptions(given, rest);
+		const std::optional<Arguments> arguments = options ? ParseArguments(rest) : std::nullopt;
+		if (!arguments)
+			return Usage();
+		Trade(*options, *arguments);
+	}
+	catch (const std::exception &error)
+	{
+		std::fputs(std::format("{}\n", error.what()).c_str(), stderr);
+		return 1;
+	}
+	return 0;
+}

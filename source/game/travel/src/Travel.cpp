@@ -138,12 +138,10 @@ std::optional<Space::SettledCruise> Settle(
 
 
 // What an override (W22b) costs as its journey starts: the spheres the drive keeps from that either
-// end lies in now (ExclusionOf), each an end's, and the fine for each, its class's credits a tonne for
-// everything aboard, rounded up.
+// end lies in now (ExclusionOf), each an end's, and the drive's fine, none where there are none.
 struct Overridden
 {
 	std::vector<const Space::Body *> spheres;
-	std::int64_t each{0};
 	std::int64_t fine{0};
 };
 
@@ -171,20 +169,13 @@ std::optional<Overridden> OverrideOf(
 			    glm::distance(end, bodies[static_cast<std::size_t>(body)].metres) < keepout.radius)
 				overridden.spheres.push_back(&pSystem->bodies[static_cast<std::size_t>(body)]);
 		}
-	constexpr double kMostFine = 0x1p62;
-	const double each = std::ceil(
-	    drive.override->fineCreditsPerTonne *
-	    TonnesAboard(registry, rules.identities, rules.content, ship));
-	const double fine = each * static_cast<double>(overridden.spheres.size());
-	if (!(fine < kMostFine))
-		return std::nullopt;
-	overridden.each = static_cast<std::int64_t>(each);
-	overridden.fine = static_cast<std::int64_t>(fine);
+	overridden.fine = overridden.spheres.empty() ? 0 : drive.override->fineCredits;
 	return overridden;
 }
 
 
-// An override's fine paid and its harm done (W22b): a station's sphere's fine to its venue's account,
+// An override's fine paid and its harm done (W22b): shared evenly by its spheres, the remainder to the
+// first; a station's sphere's share to its venue's account,
 // a planet's evenly to the public accounts of the regions on it, by region ID, the remainder to the
 // first; each region on a planet struck losing the override's health and happiness, held at 0; and
 // each polity the AI runs whose station or region was struck revoking the company's licence.
@@ -208,13 +199,16 @@ void Inflict(
 			polities.push_back(organisationId);
 	};
 	std::vector<std::string> harmed;
+	const auto spheres = static_cast<std::int64_t>(overridden.spheres.size());
+	std::int64_t remainder = spheres > 0 ? overridden.fine % spheres : 0;
 	for (const Space::Body *pSphere : overridden.spheres)
 	{
+		const std::int64_t each = overridden.fine / spheres + std::exchange(remainder, 0);
 		if (pSphere->kind == Space::BodyKind::Station)
 		{
 			if (const entt::entity account = rules.identities.Find(Kind::VenueAccount, pSphere->name);
 			    account != entt::null)
-				registry.get<World::Account>(account).balance += overridden.each;
+				registry.get<World::Account>(account).balance += each;
 			if (const auto venue = std::ranges::find(
 			        scenario.venues, pSphere->name, &Content::VenueDefinition::venueId);
 			    venue != scenario.venues.end())
@@ -230,7 +224,7 @@ void Inflict(
 		const auto count = static_cast<std::int64_t>(regions.size());
 		for (std::size_t at = 0; at < regions.size(); ++at)
 			registry.get<World::Account>(rules.identities.Find(Kind::PublicAccount, regions[at].first))
-			    .balance += overridden.each / count + (at == 0 ? overridden.each % count : 0);
+			    .balance += each / count + (at == 0 ? each % count : 0);
 		if (std::ranges::find(harmed, pSphere->name) != harmed.end())
 			continue;
 		harmed.push_back(pSphere->name);
@@ -352,7 +346,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	{
 		way = Plan(
 		    registry, rules.content, Sim::FrameId(pSystem->name), here,
-		    pFrame ? std::string_view{pFrame->body} : std::string_view{}, travel.venueId);
+		    pFrame ? std::string_view{pFrame->body} : std::string_view{}, travel.venueId,
+		    travel.override);
 		if (!way)
 			return Result::NoCourse;
 	}
@@ -589,7 +584,13 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 		return;
 	const entt::entity gate =
 	    Space::Gates::FindGate(registry, registry.get<const Sim::InFrame>(ship).frame, journey.gate);
-	if (gate == entt::null)
+
+	// Through it: out in another system, or by a moongate at another of this one's gates.
+	const auto *pFrame = registry.try_get<const Physics::LocalFrame>(ship);
+	if (gate == entt::null ||
+	    (pFrame && pFrame->body != journey.gate &&
+	     Space::Gates::FindGate(registry, registry.get<const Sim::InFrame>(ship).frame, pFrame->body) !=
+	         entt::null))
 	{
 		if (SetOn(world, rules, ship, journey))
 			journey.leg = Leg::Clearing;
@@ -602,7 +603,11 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 	const auto *pTransit = registry.try_get<const Space::Transit>(ship);
 	if (!pTransit)
 		return Fail(journey, Failure::GateRefused);
-	if (pTransit->held && !registry.all_of<Ai::Destination>(ship))
+
+	// Not on its way in yet, whatever else it was flown to: one made to move off for a ship arriving
+	// beside it (Space::CruiseTravel) keeps that place as its destination.
+	if (const auto *pFlight = registry.try_get<const Ai::Destination>(ship);
+	    pTransit->held && (!pFlight || pFlight->entity != gate))
 	{
 		Ai::Destination ring;
 		ring.entity = gate;
@@ -1001,7 +1006,7 @@ entt::entity StationOf(
 
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
-    const glm::dvec3 &from, std::string_view body, std::string_view venueId)
+    const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct)
 {
 	const auto at = std::ranges::find(
 	    content.systems, system, [](const Space::StarSystem &each) { return Sim::FrameId(each.name); });
@@ -1012,14 +1017,18 @@ std::optional<Itinerary> Plan(
 	Itinerary way;
 	Hop hop{&*at, std::string{body}, std::string{venueId}};
 	glm::dvec3 left = from;
-	if (at->name != pVenue->systemId)
+	const bool within = at->name == pVenue->systemId;
+	const std::vector<Content::Jump> *pRoute =
+	    within && direct
+	        ? nullptr
+	        : Content::RouteTo(
+	              content, static_cast<std::size_t>(at - content.systems.begin()), body, venueId);
+	if (!pRoute && !within)
+		return std::nullopt;
+	if (pRoute)
 	{
-		const std::vector<Content::Jump> *pRoute = Content::RouteTo(
-		    content, static_cast<std::size_t>(at - content.systems.begin()), body, venueId);
-		if (!pRoute)
-			return std::nullopt;
 		way.jumps = *pRoute;
-		for (const Content::Jump &jump : way.jumps)
+		for (Content::Jump &jump : way.jumps)
 		{
 			const Space::StarSystem &arrived = content.systems[jump.arrivalSystem];
 			const entt::entity gate =
@@ -1033,6 +1042,17 @@ std::optional<Itinerary> Plan(
 			way.hops.push_back(hop);
 			hop = {&arrived, jump.arrivalGate, std::string{venueId}};
 			left = registry.get<const Sim::Transform>(far).position;
+			if (jump.system == jump.arrivalSystem)
+			{
+				const std::optional<Space::Exit> exit =
+				    Space::ExitThrough(content.galaxy, jump.system, jump.gate);
+				JETTISON_VERIFY(exit);
+				const Space::Passage passage = Space::PassageOf(
+				    content.galaxy, content.galaxy.lanes[exit->lane],
+				    glm::distance(registry.get<const Sim::Transform>(gate).position, left));
+				jump.transitSeconds = passage.seconds;
+				jump.toll = passage.toll;
+			}
 		}
 	}
 	hop.metres = glm::distance(left, registry.get<const Sim::Transform>(station).position);

@@ -1,5 +1,9 @@
 #include <manifest/space/Lanes.h>
 
+#include <glm/geometric.hpp>
+
+#include <jettison/core/Assert.h>
+
 #include <jettison/ai/Steering.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
@@ -115,14 +119,29 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		    Reason::ArrivalUndefined,
 		    {Jettison::Sim::ReasonArgument::Identifier(m_galaxy->systems[exit->destination].name)});
 
+	// As far apart as the two ends are now, for a lane within the system.
+	double metres = 0.0;
+	if (destination == inSystem->frame)
+	{
+		const Space::StarSystem &within = m_systems.at(destination);
+		const auto place = [&](std::string_view jumpPoint)
+		{
+			const int body = within.Find(jumpPoint);
+			JETTISON_VERIFY(body >= 0);
+			return Space::EvaluateBody(within, static_cast<std::size_t>(body), world.Clock().Now())
+			    .metres;
+		};
+		metres = glm::distance(place(command.jumpPoint), place(exit->arrival));
+	}
+	const double seconds = Space::PassageOf(*m_galaxy, m_galaxy->lanes[exit->lane], metres).seconds;
 	const OnLane lane{
 	    inSystem->frame, command.jumpPoint, destination, std::string{exit->arrival},
-	    world.Clock().Step() + Jettison::Transit::Steps(exit->transitSeconds, world.FixedStep())};
+	    world.Clock().Step() + Jettison::Transit::Steps(seconds, world.FixedStep())};
 	registry.emplace_or_replace<OnLane>(command.entity, lane);
 
 	// Where it was going is in the system it left.
 	Jettison::Transit::Depart(registry, command.entity);
-	world.Events().Emit(LaneEntered{command.entity, lane, exit->transitSeconds});
+	world.Events().Emit(LaneEntered{command.entity, lane, seconds});
 }
 
 

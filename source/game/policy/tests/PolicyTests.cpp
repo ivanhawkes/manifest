@@ -3,13 +3,16 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
+#include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -54,6 +57,9 @@ const Manifest::Content::ContentSet &Scenario(const std::string &name)
 		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
 		Jettison::Sim::DefinitionRegistry definitions{files};
 		found = loaded.emplace(name, Manifest::Content::LoadScenario(files, definitions, name)).first;
+
+		// Only the best trade, for what makes one the best to be seen.
+		found->second.tuning.autopilot.goodTradeShare = 1.0;
 	}
 	return found->second;
 }
@@ -399,6 +405,85 @@ TEST_CASE("A sale's limit nets the floor's share of any totes sold, however the 
 		}
 	CHECK_FALSE(SellLimit(100, 0, units, 40));
 	CHECK_FALSE(SellLimit(100, 10, units, 10'000));
+}
+
+
+TEST_CASE(
+    "A job takes any good enough trade, drawn by the step it chooses in, and at a share of 1 the best")
+{
+	const auto chosen = [](double share)
+	{
+		Manifest::Content::ContentSet content = Scenario("trading");
+		content.tuning.autopilot.goodTradeShare = share;
+		std::set<std::tuple<std::string, std::string, std::string>> trades;
+		for (int wait = 0; wait < 8; ++wait)
+		{
+			Hosted hosted{content};
+			REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+			hosted.ForgetYards();
+			for (int step = 0; step < wait; ++step)
+				hosted.world.Step();
+			REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+			const auto &job = hosted.world.Registry().get<const World::Job>(hosted.Ship("Ship1"));
+			CHECK(job.estimate > 0);
+			trades.emplace(job.itemId, job.sourceId, job.destinationId);
+		}
+		return trades;
+	};
+	const auto best = chosen(1.0);
+	REQUIRE(best.size() == 1);
+	CHECK(*best.begin() == std::tuple{"ItemLentils", "VenueKaupangr", "VenueThingvellir"});
+	CHECK(chosen(0.5).size() > 1);
+}
+
+
+TEST_CASE("A job leaves a good to the haulers already making for it, as many as its venue allows")
+{
+	constexpr std::string_view kVale = "VenueThingvellir";
+
+	// What Ada's ship makes for, docked at Highport with Vale's goods all there is to fetch, while that
+	// many other ships make for Vale's beans.
+	const auto chosen = [&](const Manifest::Content::ContentSet &content, int others)
+	{
+		Hosted hosted{content};
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		for (int other = 0; other < others; ++other)
+			REQUIRE(hosted.Provision(std::format("Other{}", other)) == Result::Succeeded);
+		entt::registry &registry = hosted.world.Registry();
+		for (auto [entity, reports] : registry.view<World::Reports>().each())
+		{
+			std::erase_if(
+			    reports.reports, [&](const World::Report &report)
+			    { return report.venueId != kVale && report.venueId != "VenueKaupangr"; });
+			for (World::Report &report : reports.reports)
+				if (report.venueId == kVale)
+					for (World::Line &line : report.lines)
+						line.bids.clear();
+		}
+		for (int other = 0; other < others; ++other)
+		{
+			const entt::entity ship = hosted.Ship(std::format("Ship{}", other + 2));
+			registry.emplace_or_replace<World::Policy>(ship).enabled = true;
+			World::Job &job = registry.emplace_or_replace<World::Job>(ship);
+			job.phase = World::Phase::ToSource;
+			job.itemId = "ItemBeans";
+			job.sourceId = kVale;
+			job.destinationId = "VenueKaupangr";
+		}
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		return registry.get<const World::Job>(hosted.Ship("Ship1")).itemId;
+	};
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.tuning.autopilot.haulersPerGood = 3;
+	CHECK(chosen(content, 2) == "ItemBeans");
+	CHECK(chosen(content, 3) != "ItemBeans");
+
+	// Its own number at the venue.
+	for (Manifest::Content::VenueDefinition &venue : content.scenarios.at("trading").venues)
+		if (venue.venueId == kVale)
+			venue.haulersPerGood = 4;
+	CHECK(chosen(content, 3) == "ItemBeans");
+	CHECK(chosen(content, 4) != "ItemBeans");
 }
 
 

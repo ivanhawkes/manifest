@@ -933,19 +933,32 @@ TEST_CASE("Each hull docks at the highport on the pads its class and size fit (D
 }
 
 
-TEST_CASE("The stargates scenario joins every planet to a hub of three, at tolls by the lane's length")
+TEST_CASE(
+    "The stargates scenario joins every planet to a hub, and by moongates those of a system with "
+    "stations")
 {
 	const Overlay none;
 	const ContentSet content = LoadWith(none);
 	const ScenarioDefinition &stargates = content.scenarios.at("stargates");
 	CHECK(stargates.systems.size() == 3);
+	const auto systemOf = [&](const std::string &planetId)
+	{ return std::ranges::find(stargates.planets, planetId, &PlanetDefinition::planetId)->systemId; };
 	std::map<std::string, int> gates;
+	std::size_t moongates = 0;
 	for (const LaneDefinition &lane : stargates.lanes)
+	{
+		if (systemOf(lane.fromPlanetId) == systemOf(lane.toPlanetId))
+		{
+			++moongates;
+			continue;
+		}
 		for (const std::string &planetId : {lane.fromPlanetId, lane.toPlanetId})
 			++gates[planetId];
+	}
+	CHECK(moongates == 8);
 	CHECK(gates.at("PlanetPhestos") == 3);
 	CHECK(gates.size() == stargates.planets.size());
-	CHECK(stargates.lanes.size() + 1 == stargates.planets.size());
+	CHECK(stargates.lanes.size() - moongates + 1 == stargates.planets.size());
 
 	// One planet of each new system has no station yet.
 	for (const PlanetDefinition &planet : stargates.planets)
@@ -956,6 +969,10 @@ TEST_CASE("The stargates scenario joins every planet to a hub of three, at tolls
 		    (planet.planetId == "PlanetIphis" || planet.planetId == "PlanetZelia"));
 
 	constexpr std::string_view kPatch = "defs/scenarios/stargates.patch.yaml";
+	CheckRefused(
+	    kPatch,
+	    "version: 1\nlanes: !merge=laneId\n  - {laneId: LanePhestosBriseis, transitSeconds: 60}\n",
+	    "'LanePhestosBriseis' is moongates' and has a transit time of its own");
 	CheckRefused(
 	    kPatch,
 	    "version: 1\nlanes: !merge=laneId\n  - {laneId: LaneZeliaCirce, fromGate: GateNowhere}\n",
@@ -1163,6 +1180,8 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	CheckRefused(
 	    trading, venue("lifeSupportCapacity: -1"),
 	    "'VenueBreidablik' lifeSupportCapacity must not be below 0");
+	CheckRefused(
+	    trading, venue("haulersPerGood: 0"), "'VenueBreidablik' haulersPerGood must be above 0");
 	CheckRefused(
 	    trading, venue("regions: [{regionId: RegionNowhere}]"),
 	    "'VenueBreidablik' region 'RegionNowhere' names nothing");

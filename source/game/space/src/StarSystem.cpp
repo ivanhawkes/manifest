@@ -123,6 +123,15 @@ void Resolve(StarSystem &system)
 		if (!body.layout.empty() && body.kind != BodyKind::Station)
 			Refuse(system, body, "names a layout, which only a station is built to");
 		OrbitalElements &orbit = body.orbit;
+
+		// A gate holds still over its planet where its orbit's epoch puts it, an orbit that never
+		// turns, so how far it is from the planet's stations changes through their day.
+		const bool still =
+		    body.kind == BodyKind::JumpPoint && body.parentIndex >= 0 &&
+		    (system.bodies[static_cast<std::size_t>(body.parentIndex)].kind == BodyKind::Planet ||
+		     system.bodies[static_cast<std::size_t>(body.parentIndex)].kind == BodyKind::Moon);
+		if (still)
+			orbit.period = std::numeric_limits<double>::infinity();
 		if (!NonNegative(body.radius))
 			Refuse(system, body, "has a negative radius");
 		if (!NonNegative(body.gravitationalParameter))
@@ -131,7 +140,7 @@ void Resolve(StarSystem &system)
 			Refuse(system, body, "has a negative semi-major axis");
 		if (!NonNegative(orbit.eccentricity) || orbit.eccentricity >= 1.0)
 			Refuse(system, body, "has an eccentricity outside [0, 1): orbits on rails are ellipses");
-		if (!NonNegative(orbit.period))
+		if (!still && !NonNegative(orbit.period))
 			Refuse(system, body, "has a negative period");
 		if (!std::isfinite(body.rotation.period))
 			Refuse(system, body, "has a rotation period that is not a number");
@@ -204,7 +213,7 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 		throw std::invalid_argument{std::format(
 		    "Celestial: body {} of '{}' is not a jump point, and has no facing", body, system.name)};
 
-	// Only the bodies it looks at: each gate is turned every step.
+	// Only the bodies it looks at.
 	const auto at = [&](std::size_t of) { return EvaluateBody(system, of, simSeconds).metres; };
 	const glm::dvec3 from = at(body);
 
@@ -234,11 +243,16 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 			}
 		}
 	}
-	const glm::dvec3 facing = target ? at(*target) : from;
-	if (facing == from)
+
+	// Towards its own planet by its place over it, which is still, so the gate never turns.
+	const bool overhead = target && static_cast<int>(*target) == system.bodies[body].parentIndex;
+	const glm::dvec3 towards = overhead ? -Evaluate(system.bodies[body].orbit, simSeconds)
+	                           : target ? at(*target) - from
+	                                    : glm::dvec3{0.0};
+	if (towards == glm::dvec3{0.0})
 		return Orientation(system.bodies[body].rotation, simSeconds);
 
-	const glm::dvec3 ahead = glm::normalize(facing - from);
+	const glm::dvec3 ahead = glm::normalize(towards);
 	const glm::dvec3 up =
 	    std::abs(ahead.y) > 0.999999 ? glm::dvec3{1.0, 0.0, 0.0} : glm::dvec3{0.0, 1.0, 0.0};
 	return glm::quatLookAtRH(ahead, up);

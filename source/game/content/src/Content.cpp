@@ -504,8 +504,7 @@ void CheckDrives(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		{ return std::isfinite(value) && value >= 0.0 && value <= most; };
 		checker.Require(
 		    !drive.override ||
-		        (within(drive.override->fineCreditsPerTonne, std::numeric_limits<double>::max()) &&
-		         within(drive.override->health, kMostCondition) &&
+		        (drive.override->fineCredits >= 0 && within(drive.override->health, kMostCondition) &&
 		         within(drive.override->happiness, kMostCondition)),
 		    "override", "needs a fine not below 0 and harms in [0, 100]");
 		if (drive.cruise)
@@ -647,6 +646,8 @@ Manifest::Space::Galaxy GalaxyOf(
 	Manifest::Space::Galaxy galaxy;
 	galaxy.name = "Scenario";
 	galaxy.tollPerLightYear = scenario.tollPerLightYear;
+	galaxy.secondsPerAu = scenario.moongateSecondsPerAu;
+	galaxy.tollPerAu = scenario.moongateTollPerAu;
 	for (const SystemDefinition &system : scenario.systems)
 		galaxy.systems.push_back(
 		    {system.systemId, std::format("defs/systems/{}.yaml", RegistryName(system.systemId)),
@@ -661,6 +662,23 @@ Manifest::Space::Galaxy GalaxyOf(
 	Manifest::Space::Resolve(galaxy);
 	for (std::size_t system = 0; system < systems.size(); ++system)
 		Manifest::Space::CheckJumpPoints(galaxy, system, systems[system]);
+
+	// A moongates' lane at its planets' usual distance, the farther one's from the star, which routes
+	// are weighed by.
+	for (Manifest::Space::JumpLane &lane : galaxy.lanes)
+		if (lane.a.systemIndex == lane.b.systemIndex)
+		{
+			const Manifest::Space::StarSystem &within = systems[lane.a.systemIndex];
+			const auto out = [&](const Manifest::Space::LaneEnd &end)
+			{
+				return Orbited(within, static_cast<std::size_t>(within.Find(end.jumpPoint)))
+				    .orbit.semiMajorAxis;
+			};
+			const Manifest::Space::Passage usual =
+			    Manifest::Space::PassageOf(galaxy, lane, std::max(out(lane.a), out(lane.b)));
+			lane.transitSeconds = usual.seconds;
+			lane.toll = usual.toll;
+		}
 	return galaxy;
 }
 
@@ -686,12 +704,12 @@ std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
 		for (std::size_t system = 0; system < content.systems.size(); ++system)
 			for (const Manifest::Space::Body &body : content.systems[system].bodies)
 			{
-				if (system == destination || body.kind == Manifest::Space::BodyKind::Station ||
+				if (body.kind == Manifest::Space::BodyKind::Station ||
 				    body.kind == Manifest::Space::BodyKind::JumpPoint)
 					continue;
 				const std::optional<Manifest::Space::Route> route = Manifest::Space::PlotRoute(
 				    content.galaxy, {system, body.name}, {destination, venue.venueId}, crossing);
-				if (!route)
+				if (!route || route->jumps.empty())
 					continue;
 				std::vector<Jump> &jumps = routes[{body.name, venue.venueId}];
 				std::size_t at = system;
@@ -884,6 +902,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "fuel.thrustSharesBps", "must name at least one, each in [1, 10000]");
 		checker.Require(
 		    Positive(fuel.legAllowanceSeconds), "fuel.legAllowanceSeconds", "must be above 0");
+		checker.Require(
+		    Positive(tuning.autopilot.goodTradeShare) && tuning.autopilot.goodTradeShare <= 1.0,
+		    "autopilot.goodTradeShare", "must be above 0 and at most 1");
+		checker.Require(
+		    tuning.autopilot.haulersPerGood > 0, "autopilot.haulersPerGood", "must be above 0");
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
@@ -1263,6 +1286,10 @@ void CheckScenarios(
 
 		(void)ListIds(checker, scenario.lanes, &LaneDefinition::laneId, "lanes");
 		for (const LaneDefinition &lane : scenario.lanes)
+		{
+			checker.Require(
+			    lane.fromPlanetId != lane.toPlanetId, "lanes",
+			    std::format("'{}' joins a planet to itself", lane.laneId));
 			for (const auto &[planetId, gate] :
 			     {std::pair{lane.fromPlanetId, lane.fromGate}, std::pair{lane.toPlanetId, lane.toGate}})
 			{
@@ -1276,6 +1303,11 @@ void CheckScenarios(
 				    std::format(
 				        "'{}' gate '{}' is no jump point of planet '{}'", lane.laneId, gate, planetId));
 			}
+			checker.Require(
+			    systemOf(lane.fromPlanetId) != systemOf(lane.toPlanetId) || lane.transitSeconds == 0.0,
+			    "lanes",
+			    std::format("'{}' is moongates' and has a transit time of its own", lane.laneId));
+		}
 		if (!scenario.lanes.empty())
 		{
 			std::vector<Manifest::Space::StarSystem> resolved;
@@ -1399,6 +1431,8 @@ void CheckScenarios(
 			checker.Require(
 			    venue.lifeSupportCapacity >= 0, "venues",
 			    problem("lifeSupportCapacity must not be below 0"));
+			checker.Require(
+			    venue.haulersPerGood != 0U, "venues", problem("haulersPerGood must be above 0"));
 			std::set<std::string, std::less<>> served;
 			for (const RegionSelection &selection : venue.regions)
 			{

@@ -20,6 +20,7 @@
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
+#include <jettison/math/Random.h>
 #include <jettison/physics/Components.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/Snapshot.h>
@@ -74,6 +75,9 @@ struct Rules
 		double tonnesPerTote{0.0};
 	};
 	std::vector<std::string> venues;
+
+	// The most ships on policies making for one good at each venue at once.
+	std::vector<std::uint64_t> haulers;
 	std::vector<Item> items;
 	int feeBps{0};
 	std::uint64_t turnSteps{0};
@@ -886,7 +890,11 @@ std::optional<std::int64_t> WalkLimit(
 // The best trade from the owner's reports above the target: the most an hour, its estimate over its
 // route's seconds, at the policy's thrust or, choosing, at the best of each of fuel.thrustSharesBps and
 // the most the tanks can fly below one they cannot; then a source the ship is docked at, then the
-// scenario's order of source, item, destination and thrust.
+// scenario's order of source, item, destination and thrust. With autopilot.goodTradeShare below 1, any
+// trade making that share of the most an hour, drawn by the step and the ship: ships reading the same
+// reports would otherwise all make for the same few totes (L76). A good as many ships on policies are
+// already making for as its venue's haulersPerGood, or as it has totes, is left to them, but by a ship
+// docked there.
 std::optional<Deal> ChooseTrade(const Context &context)
 {
 	const World::Markets &reports = context.Markets();
@@ -939,6 +947,13 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		double most{0.0};
 	};
 
+	// The ships already making for each good, by its venue and item.
+	std::map<std::pair<std::string_view, std::string_view>, std::uint64_t> making;
+	for (const auto &[ship, policy, job] :
+	     context.Registry().view<const World::Policy, const World::Job>().each())
+		if (ship != context.ship && policy.enabled && job.phase == Phase::ToSource)
+			++making[{job.sourceId, job.itemId}];
+
 	// Past what rounding each fill to a credit can add.
 	constexpr double kRounding = 16.0;
 	std::vector<Candidate> candidates;
@@ -947,6 +962,10 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		{
 			const World::Line *pAsk = LineOf(reports, venues[source], item.itemId);
 			if (!pAsk || pAsk->asks.empty() || !fits[source])
+				continue;
+			if (const auto others = making.find({venues[source], item.itemId});
+			    others != making.end() && record.dockedAt != venues[source] &&
+			    others->second >= std::min(context.rules.haulers[source], Totes(pAsk->asks)))
 				continue;
 			const double units = context.UnitsPerTote(item.itemId);
 			const double cost = static_cast<double>(pAsk->Ask()) * units / kMicrocreditsPerCredit;
@@ -973,10 +992,16 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			}
 		}
 
-	std::optional<Deal> best;
-	double bestRate = 0.0;
+	// A candidate's trade at its best thrust, the first listed of two alike, and what it makes a
+	// second.
+	struct Weighed
+	{
+		Deal deal;
+		double rate{0.0};
+	};
 	const auto weigh = [&](const Candidate &candidate)
 	{
+		std::optional<Weighed> best;
 		const Rules::Item &item = *candidate.pItem;
 		const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)
 		{
@@ -1004,47 +1029,62 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			if (!trade || trade->estimate <= context.Policy().targetProfit)
 				continue;
 			const double rate = static_cast<double>(trade->estimate) / priced(thrustBps, 0).seconds;
-			const bool docked = record.dockedAt == venues[candidate.source];
-			if (best && (rate < bestRate ||
-			             (rate == bestRate && (!docked || record.dockedAt == best->sourceId))))
+			if (best && rate <= best->rate)
 				continue;
 			trade->sourceId = venues[candidate.source];
 			trade->destinationId = venues[candidate.destination];
 			trade->thrustBps = thrustBps;
-			best = std::move(trade);
-			bestRate = rate;
+			best = Weighed{*std::move(trade), rate};
 		}
+		return best;
 	};
 
-	// The likeliest weighed first, for a rate to beat, then every one that could match it in the
-	// scenario's order, so the choice is the one weighing them all makes: a small share of them.
+	// The likeliest weighed first, for a rate to beat, then every one that could make the good share of
+	// it in the scenario's order, so the choice is the one weighing them all makes: a small share of
+	// them.
 	std::vector<const Candidate *> likeliest;
 	likeliest.reserve(candidates.size());
 	for (const Candidate &candidate : candidates)
 		likeliest.push_back(&candidate);
 	std::ranges::stable_sort(likeliest, std::greater{}, &Candidate::most);
-	for (auto at = likeliest.begin(); at != likeliest.end() && !best; ++at)
-		weigh(**at);
-	const double beat = bestRate;
-	best.reset();
-	bestRate = 0.0;
+	double bestRate = 0.0;
+	for (auto at = likeliest.begin(); at != likeliest.end() && bestRate == 0.0; ++at)
+		if (const std::optional<Weighed> weighed = weigh(**at))
+			bestRate = weighed->rate;
+	const double share = context.rules.content.tuning.autopilot.goodTradeShare;
+	std::vector<Weighed> good;
 	for (const Candidate &candidate : candidates)
-		if (candidate.most >= std::max(beat, bestRate))
-			weigh(candidate);
-	return best;
+		if (candidate.most >= share * bestRate)
+			if (std::optional<Weighed> weighed = weigh(candidate))
+			{
+				bestRate = std::max(bestRate, weighed->rate);
+				good.push_back(*std::move(weighed));
+			}
+	std::erase_if(good, [&](const Weighed &weighed) { return weighed.rate < share * bestRate; });
+	if (good.empty())
+		return std::nullopt;
+	if (share < 1.0)
+	{
+		Jettison::Math::Random random{context.world.Clock().Step(), entt::to_integral(context.ship)};
+		const auto last = static_cast<std::int32_t>(good.size()) - 1;
+		return std::move(good[static_cast<std::size_t>(random.Range(0, last))].deal);
+	}
+	const auto docked = std::ranges::find_if(
+	    good, [&](const Weighed &weighed) { return weighed.deal.sourceId == record.dockedAt; });
+	return std::move((docked == good.end() ? good.begin() : docked)->deal);
 }
 
 
 // Where the lot aboard sells best from the owner's reports: a bid at least the lot's sell limit there,
-// its docking fee in the floor, the highest net of the fee, then the venue the ship is docked at,
-// then the scenario's order.
+// its docking fee in the floor, the most an hour net of the fee, a trip no shorter than a leg's
+// allowance, then the venue the ship is docked at, then the scenario's order.
 std::optional<std::string> ChooseDestination(const Context &context)
 {
 	const World::Job &job = context.Job();
 	const World::Ship &record = context.Record();
 	const double units = context.UnitsPerTote(job.itemId);
 	std::optional<std::string> best;
-	std::int64_t bestEstimate = 0;
+	double bestRate = 0.0;
 	for (const std::string &venueId : context.rules.venues)
 	{
 		const World::Line *pBid = LineOf(context.Markets(), venueId, job.itemId);
@@ -1068,13 +1108,14 @@ std::optional<std::string> ChooseDestination(const Context &context)
 		    Walk(pBid->bids, std::min(sellable, job.totes), units, context.rules.feeBps, false);
 		if (!sale)
 			continue;
-		const std::int64_t estimate = sale->total - charges;
-		if (best &&
-		    (estimate < bestEstimate ||
-		     (estimate == bestEstimate && (record.dockedAt != venueId || record.dockedAt == *best))))
+		const double rate =
+		    static_cast<double>(sale->total - charges) /
+		    std::max(route.seconds, context.rules.content.tuning.fuel.legAllowanceSeconds);
+		if (best && (rate < bestRate ||
+		             (rate == bestRate && (record.dockedAt != venueId || record.dockedAt == *best))))
 			continue;
 		best = venueId;
-		bestEstimate = estimate;
+		bestRate = rate;
 	}
 	return best;
 }
@@ -1807,7 +1848,11 @@ void Register(
 		throw std::invalid_argument{"the content set has no scenario selected"};
 	auto rules = std::make_shared<Rules>(requests, identities, content);
 	for (const Content::VenueDefinition &venue : selected->second.venues)
+	{
 		rules->venues.push_back(venue.venueId);
+		rules->haulers.push_back(
+		    venue.haulersPerGood.value_or(content.tuning.autopilot.haulersPerGood));
+	}
 	for (const Content::ItemSelection &selection : selected->second.items)
 	{
 		const auto item =

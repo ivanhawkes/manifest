@@ -63,12 +63,13 @@ struct DriveSelection
 	std::string driveId;
 };
 
-// A pulse drive's emergency override (W22b; docs/ships-plan.md, "The emergency override"): the fine, in
-// credits for each tonne aboard, for each sphere either end of a journey lies in, and the health and
-// happiness each region on a body whose sphere it is loses.
+// A drive's emergency override (W22b; docs/ships-plan.md, "The emergency override"): the fine for a
+// journey, in whole credits, shared by the spheres either end lies in, and the health and happiness
+// each region on a body whose sphere it is loses. One fine whatever the ship, so it is small change to
+// a great one's owner.
 struct OverrideDefinition
 {
-	double fineCreditsPerTonne{0.0};
+	std::int64_t fineCredits{0};
 	double health{0.0};
 	double happiness{0.0};
 };
@@ -196,6 +197,18 @@ struct FuelTuning
 	// most full; and the seconds it allows each leg beside its cruise, for leaving and docking.
 	std::vector<std::uint32_t> thrustSharesBps{};
 	double legAllowanceSeconds{0.0};
+};
+
+// How a ship on a standing policy falls short of a diligent player (L76, D-129).
+struct AutopilotTuning
+{
+	// The share of the best trade's earnings an hour that is good enough, above 0 and at most 1: it
+	// takes any such trade, and at 1 only the best.
+	double goodTradeShare{0.0};
+
+	// The most ships on policies making for one good at one venue at once, above 0, where the venue
+	// does not set its own.
+	std::uint32_t haulersPerGood{0};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction
@@ -403,6 +416,7 @@ struct TuningDefinition
 	ProductionTuning production;
 	LifeSupportTuning lifeSupport;
 	FuelTuning fuel;
+	AutopilotTuning autopilot;
 	CompanyTuning company;
 	LicenceTuning licence;
 	MarketTuning market;
@@ -440,8 +454,10 @@ struct SystemDefinition
 	glm::dvec3 position{0.0};
 };
 
-// A pair of stargates and the lane between them (L08), travelled both ways: each gate a jump point of
-// that name orbiting its planet, the planets in different systems, and no gate in two lanes.
+// A pair of gates and the lane between them (L08), travelled both ways: each gate a jump point of that
+// name over its planet, and no gate in two lanes. Stargates join planets of different systems;
+// moongates (L35) two of one system, with no transit time of their own
+// (ScenarioDefinition::moongateSecondsPerAu).
 struct LaneDefinition
 {
 	std::string laneId;
@@ -556,6 +572,9 @@ struct VenueDefinition
 
 	// Ships it can keep connected to working life support at once.
 	int lifeSupportCapacity{0};
+
+	// Its own AutopilotTuning::haulersPerGood, above 0; none for the tuning's.
+	std::optional<std::uint32_t> haulersPerGood{};
 	std::vector<RegionSelection> regions;
 	std::vector<MarketEntry> market;
 };
@@ -606,6 +625,11 @@ struct ScenarioDefinition
 
 	// Whole credits a light year of a lane's length costs a ship to take it.
 	std::int64_t tollPerLightYear{0};
+
+	// What a moongate takes, in simulation seconds, and costs, in whole credits, for each astronomical
+	// unit between its two planets as a ship enters.
+	double moongateSecondsPerAu{0.0};
+	std::int64_t moongateTollPerAu{0};
 	std::vector<CivilisationDefinition> civilisations;
 	std::vector<OrganisationDefinition> organisations;
 	std::vector<RegionDefinition> regions;

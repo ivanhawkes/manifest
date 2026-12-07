@@ -36,34 +36,54 @@ planets:
   - {planetId: PlanetZelia, systemId: SystemUndina, displayName: Zelia}
 
 # The stargates, a pair a lane, each planet's gates in its system's record. Phestos is the hub, joined to
-# three planets; every other planet hangs off one of those. A lane takes an hour a light year. A toll
+# three planets; every other planet hangs off one of those. A lane takes 6 minutes a light year. A toll
 # averages about a day's trading, 2,000 credits, over the lanes' average of 9 light years (2026-12-07).
 tollPerLightYear: 220
+moongateSecondsPerAu: 360
+moongateTollPerAu: 250
 lanes:
   - {laneId: LanePhestosAriadne, fromPlanetId: PlanetPhestos, fromGate: GatePhestosAriadne,
-     toPlanetId: PlanetAriadne, toGate: GateAriadnePhestos, transitSeconds: 14400}
+     toPlanetId: PlanetAriadne, toGate: GateAriadnePhestos, transitSeconds: 1440}
   - {laneId: LanePhestosCirce, fromPlanetId: PlanetPhestos, fromGate: GatePhestosCirce,
-     toPlanetId: PlanetCirce, toGate: GateCircePhestos, transitSeconds: 14400}
+     toPlanetId: PlanetCirce, toGate: GateCircePhestos, transitSeconds: 1440}
   - {laneId: LanePhestosKeleos, fromPlanetId: PlanetPhestos, fromGate: GatePhestosKeleos,
-     toPlanetId: PlanetKeleos, toGate: GateKeleosPhestos, transitSeconds: 36000}
+     toPlanetId: PlanetKeleos, toGate: GateKeleosPhestos, transitSeconds: 3600}
   - {laneId: LaneBriseisAriadne, fromPlanetId: PlanetBriseis, fromGate: GateBriseisAriadne,
-     toPlanetId: PlanetAriadne, toGate: GateAriadneBriseis, transitSeconds: 14400}
+     toPlanetId: PlanetAriadne, toGate: GateAriadneBriseis, transitSeconds: 1440}
   - {laneId: LaneBrontesKeleos, fromPlanetId: PlanetBrontes, fromGate: GateBrontesKeleos,
-     toPlanetId: PlanetKeleos, toGate: GateKeleosBrontes, transitSeconds: 38773}
+     toPlanetId: PlanetKeleos, toGate: GateKeleosBrontes, transitSeconds: 3877}
   - {laneId: LaneElektraKeleos, fromPlanetId: PlanetElektra, fromGate: GateElektraKeleos,
-     toPlanetId: PlanetKeleos, toGate: GateKeleosElektra, transitSeconds: 38773}
+     toPlanetId: PlanetKeleos, toGate: GateKeleosElektra, transitSeconds: 3877}
   - {laneId: LaneIphisKeleos, fromPlanetId: PlanetIphis, fromGate: GateIphisKeleos,
-     toPlanetId: PlanetKeleos, toGate: GateKeleosIphis, transitSeconds: 38773}
+     toPlanetId: PlanetKeleos, toGate: GateKeleosIphis, transitSeconds: 3877}
   - {laneId: LaneMegaraAriadne, fromPlanetId: PlanetMegara, fromGate: GateMegaraAriadne,
-     toPlanetId: PlanetAriadne, toGate: GateAriadneMegara, transitSeconds: 38773}
+     toPlanetId: PlanetAriadne, toGate: GateAriadneMegara, transitSeconds: 3877}
   - {laneId: LaneNefeliAriadne, fromPlanetId: PlanetNefeli, fromGate: GateNefeliAriadne,
-     toPlanetId: PlanetAriadne, toGate: GateAriadneNefeli, transitSeconds: 38773}
+     toPlanetId: PlanetAriadne, toGate: GateAriadneNefeli, transitSeconds: 3877}
   - {laneId: LaneNereidaCirce, fromPlanetId: PlanetNereida, fromGate: GateNereidaCirce,
-     toPlanetId: PlanetCirce, toGate: GateCirceNereida, transitSeconds: 38773}
+     toPlanetId: PlanetCirce, toGate: GateCirceNereida, transitSeconds: 3877}
   - {laneId: LaneOcypeteCirce, fromPlanetId: PlanetOcypete, fromGate: GateOcypeteCirce,
-     toPlanetId: PlanetCirce, toGate: GateCirceOcypete, transitSeconds: 38773}
+     toPlanetId: PlanetCirce, toGate: GateCirceOcypete, transitSeconds: 3877}
   - {laneId: LaneZeliaCirce, fromPlanetId: PlanetZelia, fromGate: GateZeliaCirce,
-     toPlanetId: PlanetCirce, toGate: GateCirceZelia, transitSeconds: 38773}
+     toPlanetId: PlanetCirce, toGate: GateCirceZelia, transitSeconds: 3877}
+  # The moongates (L35), between planets of one system, 6 minutes and 250 credits an AU apart as a ship enters:
+  # in each, the planet with the most stargates joined to the rest with a station. Iphis and Zelia have none yet.
+  - {laneId: LanePhestosBriseis, fromPlanetId: PlanetPhestos, fromGate: MoongatePhestosBriseis, toPlanetId: PlanetBriseis,
+     toGate: MoongateBriseisPhestos}
+  - {laneId: LaneAriadneBrontes, fromPlanetId: PlanetAriadne, fromGate: MoongateAriadneBrontes, toPlanetId: PlanetBrontes,
+     toGate: MoongateBrontesAriadne}
+  - {laneId: LaneAriadneCirce, fromPlanetId: PlanetAriadne, fromGate: MoongateAriadneCirce, toPlanetId: PlanetCirce,
+     toGate: MoongateCirceAriadne}
+  - {laneId: LaneAriadneElektra, fromPlanetId: PlanetAriadne, fromGate: MoongateAriadneElektra, toPlanetId: PlanetElektra,
+     toGate: MoongateElektraAriadne}
+  - {laneId: LaneKeleosMegara, fromPlanetId: PlanetKeleos, fromGate: MoongateKeleosMegara, toPlanetId: PlanetMegara,
+     toGate: MoongateMegaraKeleos}
+  - {laneId: LaneKeleosNefeli, fromPlanetId: PlanetKeleos, fromGate: MoongateKeleosNefeli, toPlanetId: PlanetNefeli,
+     toGate: MoongateNefeliKeleos}
+  - {laneId: LaneKeleosNereida, fromPlanetId: PlanetKeleos, fromGate: MoongateKeleosNereida, toPlanetId: PlanetNereida,
+     toGate: MoongateNereidaKeleos}
+  - {laneId: LaneKeleosOcypete, fromPlanetId: PlanetKeleos, fromGate: MoongateKeleosOcypete, toPlanetId: PlanetOcypete,
+     toGate: MoongateOcypeteKeleos}
 
 civilisations:
   - {civilisationId: CivilisationAriadneBifrost, displayName: Bifrost, ageId: AgeMedieval}

@@ -127,6 +127,17 @@ fuel:
   thrustSharesBps: [10000, 5000, 2500, 1000]
   legAllowanceSeconds: 1800
 
+# How a ship trading on its own falls short of a diligent player (L76).
+autopilot:
+  # Any trade making this share of the best one's earnings an hour will do, drawn at random, so that ships
+  # reading the same reports do not all chase the same few totes; at 1, only the best.
+  goodTradeShare: 0.5
+  # The most ships trading on their own that make for one good at one station at once (the user's,
+  # 2026-12-08), and never more than the totes it offers: the rest take a trade that pays less. A ship
+  # already docked there, or a player flying their own, may always buy. A busy station with a large supply
+  # may set its own haulersPerGood in its scenario.
+  haulersPerGood: 4
+
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain
   # in the starter; totes of furs, salt, lime, glassware, soap or copper (D-087).

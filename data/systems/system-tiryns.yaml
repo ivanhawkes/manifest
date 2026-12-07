@@ -1,7 +1,7 @@
 # One of the trading scenario's systems past the stargates (data/scenarios/trading.yaml), a star system
 # (Space.StarSystem) as system-alba.yaml is: a Sun-like star and 5 planets, Iphis with no
-# station yet, the rest with one or two 42,000 km out, and each planet's stargates at 60,000 km. Initial
-# test values, not a balance result.
+# station yet, the rest with one or two 12,000 km out, and each planet's stargates at
+# 14,000 km, 60 km apart. Initial test values, not a balance result.
 version: 1
 name: SystemTiryns
 bodies:
@@ -20,32 +20,32 @@ bodies:
     kind: Station
     parent: PlanetAriadne
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: VenueBirka
     kind: Station
     parent: PlanetAriadne
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.14}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 3.14}
   - name: GateAriadnePhestos
     kind: JumpPoint
     parent: PlanetAriadne
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: GateAriadneBriseis
     kind: JumpPoint
     parent: PlanetAriadne
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 1.20}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
   - name: GateAriadneMegara
     kind: JumpPoint
     parent: PlanetAriadne
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 2.10}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3086}
   - name: GateAriadneNefeli
     kind: JumpPoint
     parent: PlanetAriadne
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 3.00}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3129}
   - name: PlanetBrontes
     kind: Planet
     parent: StarTiryns
@@ -57,12 +57,12 @@ bodies:
     kind: Station
     parent: PlanetBrontes
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: GateBrontesKeleos
     kind: JumpPoint
     parent: PlanetBrontes
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: PlanetCirce
     kind: Planet
     parent: StarTiryns
@@ -74,32 +74,32 @@ bodies:
     kind: Station
     parent: PlanetCirce
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: VenueHvammr
     kind: Station
     parent: PlanetCirce
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 3.14}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 3.14}
   - name: GateCircePhestos
     kind: JumpPoint
     parent: PlanetCirce
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: GateCirceNereida
     kind: JumpPoint
     parent: PlanetCirce
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 1.20}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
   - name: GateCirceOcypete
     kind: JumpPoint
     parent: PlanetCirce
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 2.10}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3086}
   - name: GateCirceZelia
     kind: JumpPoint
     parent: PlanetCirce
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 3.00}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3129}
   - name: PlanetElektra
     kind: Planet
     parent: StarTiryns
@@ -111,12 +111,12 @@ bodies:
     kind: Station
     parent: PlanetElektra
     radius: 763
-    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 0.00}
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
   - name: GateElektraKeleos
     kind: JumpPoint
     parent: PlanetElektra
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
   - name: PlanetIphis
     kind: Planet
     parent: StarTiryns
@@ -128,4 +128,35 @@ bodies:
     kind: JumpPoint
     parent: PlanetIphis
     radius: 500
-    orbit: {semiMajorAxis: 6.0e7, meanAnomalyAtEpoch: 0.30}
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}
+  # The moongates (L35), beside their planets' stargates, 60 km on.
+  - name: MoongateAriadneBrontes
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3172}
+  - name: MoongateBrontesAriadne
+    kind: JumpPoint
+    parent: PlanetBrontes
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  - name: MoongateAriadneCirce
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3215}
+  - name: MoongateCirceAriadne
+    kind: JumpPoint
+    parent: PlanetCirce
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3172}
+  - name: MoongateAriadneElektra
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3258}
+  - name: MoongateElektraAriadne
+    kind: JumpPoint
+    parent: PlanetElektra
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
