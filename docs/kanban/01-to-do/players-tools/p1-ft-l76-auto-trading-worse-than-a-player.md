@@ -21,6 +21,7 @@ start, measured over a long run, and still delivers the contracts it wins.
 ## Decided (the user's, 2026-12-07; [D-129](../../../decision-ledger.md#d-129))
 
 - **Always worse than a diligent player,** in efficiency and in effect.
+- **Why:** as it stands it is too efficient, and gives players no reason to actually play.
 - **It takes time to think.** Auto-trading waits where a player would sit and form a strategy: after landing,
   while deciding which trades to make, and at other such moments.
 - **What the world's own traders are for:** filling out the world and keeping it ticking over when few
@@ -39,11 +40,16 @@ day and night.
 - **Pauses as a wait in the job,** saved with it, their lengths in `data/tuning/balance.yaml`: after docking,
   before choosing a trade, before a bid. Counted in the route's seconds, so that a contract is bid on only if it
   can still be delivered in time.
-- **Pauses alone may be too little.** A cruise between worlds takes days, so minutes of thinking change
-  nothing: the pauses need hours, or the job must also choose less well (a good trade rather than the
-  best, or less than a full hold).
-- **The measure:** the job as it is today stands in for the diligent player. Run both from the same start
-  and tune until the new one earns about two thirds as much, a first guess.
+- **Hours, not minutes.** The server runs in real time, so a player's ship waits at the dock while they sleep
+  or work, and the job's never does. Someone who looks in twice a day leaves a docked ship about six hours
+  on average, so the job should lose more than that at each stop: eight hours to begin with. On a hop of
+  minutes between one world's stations that leaves the job about three stops a day, where a player at the
+  screen makes dozens.
+- **And poorer choices,** since a cruise between worlds takes days and eight hours matter less there: a good
+  trade rather than the best, and less than a full hold.
+- **The measure:** today's job, slowed to act only when a player looking in twice a day would, stands in for
+  the diligent player. Run both from the same start, on short routes and long, and tune until the new job
+  earns about half as much on each, a first guess.
 - The pauses apply to players' ships and the world's own alike, as everything in the job does.
 
 **Plan:** [Policies](../../../policies.md)
