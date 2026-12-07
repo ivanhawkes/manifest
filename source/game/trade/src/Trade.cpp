@@ -27,6 +27,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
+#include <manifest/world/Markets.h>
 
 namespace Manifest::Trade
 {
@@ -168,6 +169,9 @@ struct Rules
 	std::uint64_t lifeSteps{0};
 	std::uint64_t turnSteps{0};
 	std::uint64_t windowSteps{0};
+
+	// How long after it is taken a market's report is published, and how often one is taken.
+	std::uint64_t reportSteps{0};
 
 	// The scenario's venues, by ID, for the reports of their markets.
 	std::map<std::string, const Content::VenueDefinition *, std::less<>> definitions;
@@ -348,6 +352,13 @@ std::shared_ptr<const Rules> MakeRules(
 	rules->turnSteps = *turn;
 	rules->daySteps = *day;
 	rules->windowSteps = SalesWindowSteps(world, content);
+	const std::optional<std::uint64_t> delay =
+	    WholeSteps(content.tuning.market.reportDelaySeconds, world.FixedStep());
+	if (!delay || *delay == 0)
+		throw std::invalid_argument{std::format(
+		    "market.reportDelaySeconds, {}, is not a whole number of {} s steps above 0",
+		    content.tuning.market.reportDelaySeconds, world.FixedStep())};
+	rules->reportSteps = *delay;
 	rules->feeBps = content.tuning.market.listingFeeBps;
 	rules->spreadBps = content.tuning.brokers.spreadBps;
 	return rules;
@@ -1750,49 +1761,46 @@ const Content::VenueDefinition &DefinitionOf(const Rules &rules, std::string_vie
 }
 
 
-// The report in the player's reports, in place of the one of its venue they had.
-void Remember(World::Reports &reports, World::Report report)
+// The step within each report delay a venue's report is taken at, spread evenly over it.
+std::uint64_t ReportSlot(const Rules &rules, std::size_t venue)
 {
-	const auto at =
-	    std::ranges::lower_bound(reports.reports, report.venueId, {}, &World::Report::venueId);
-	if (at != reports.reports.end() && at->venueId == report.venueId)
-		*at = std::move(report);
-	else
-		reports.reports.insert(at, std::move(report));
+	return venue * rules.reportSteps / rules.venueOrder.size();
 }
 
 
-// Each docked fleet's venue reported to its principals as it is when the step observed begins.
+// Each venue whose turn the step observed is: the report taken a delay ago published, and one taken now
+// to follow it. A venue with none published keeps none.
 void Observe(SimWorld &world, const Rules &rules, std::uint64_t observed)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Observe");
-	entt::registry &registry = world.Registry();
-
-	// Each venue a fleet is docked at, and the principals whose fleets they are.
-	std::map<std::string, std::set<std::string>, std::less<>> covered;
-	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
-	{
-		if (ship.dockedAt.empty())
-			continue;
-		const entt::entity company = rules.identities.Find(Kind::Company, ship.companyId);
-		JETTISON_VERIFY(company != entt::null);
-		covered[ship.dockedAt].insert(registry.get<const World::Company>(company).principalId);
-	}
-
-	// shortcut: each covered venue's report is made afresh every step, a scan of the book each; a
-	// cheaper refresh (only what changed) when a profile shows it: at L26 all of Manifest's systems
-	// together were under 5% of a cruising step.
-	for (const auto &[venueId, principals] : covered)
-	{
-		const World::Report report = Capture(
-		    registry, rules.identities, DefinitionOf(rules, venueId), observed, rules.windowSteps);
-		for (const std::string &principalId : principals)
+	for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
+		for (std::size_t venue = 0; venue < rules.venueOrder.size(); ++venue)
 		{
-			const entt::entity principal = rules.identities.Find(Kind::Principal, principalId);
-			JETTISON_VERIFY(principal != entt::null);
-			Remember(registry.get_or_emplace<World::Reports>(principal), report);
+			if (observed % rules.reportSteps != ReportSlot(rules, venue))
+				continue;
+			const std::string &venueId = rules.venueOrder[venue];
+			const auto published = std::ranges::find(reports.reports, venueId, &World::Report::venueId);
+			const auto pending = std::ranges::find(reports.pending, venueId, &World::Report::venueId);
+			if (published == reports.reports.end() || pending == reports.pending.end())
+				continue;
+			*published = std::move(*pending);
+			*pending = Capture(
+			    world.Registry(), rules.identities, DefinitionOf(rules, venueId), observed,
+			    rules.windowSteps);
+			pending->source = World::Source::Published;
 		}
-	}
+}
+
+
+// The first step a report is due in (Jettison::Sim::Quiet).
+std::uint64_t ObserveNext(const SimWorld &world, const Rules &rules)
+{
+	const std::uint64_t observed = world.Clock().Step() + 1;
+	const std::uint64_t at = observed % rules.reportSteps;
+	std::uint64_t wait = rules.reportSteps;
+	for (std::size_t venue = 0; venue < rules.venueOrder.size(); ++venue)
+		wait = std::min(wait, (ReportSlot(rules, venue) + rules.reportSteps - at) % rules.reportSteps);
+	return observed + wait - 1;
 }
 } // namespace
 
@@ -1809,116 +1817,15 @@ std::uint64_t SalesWindowSteps(const SimWorld &world, const Content::ContentSet 
 }
 
 
-std::vector<std::string> StartingVenues(
-    const Content::ScenarioDefinition &scenario, std::string_view venueId)
-{
-	const auto starter =
-	    std::ranges::find(scenario.venues, venueId, &Content::VenueDefinition::venueId);
-	if (starter == scenario.venues.end())
-		return {};
-	const std::string &home = starter->systemId;
-	const auto connects = [](const Content::SystemDefinition &system, std::string_view to)
-	{
-		return std::ranges::find(system.connections, to, &Content::SystemSelection::systemId) !=
-		       system.connections.end();
-	};
-	std::set<std::string, std::less<>> systems{home};
-	for (const Content::SystemDefinition &system : scenario.systems)
-		if (system.systemId == home)
-			for (const Content::SystemSelection &connection : system.connections)
-				systems.insert(connection.systemId);
-		else if (connects(system, home))
-			systems.insert(system.systemId);
-
-	std::set<std::string, std::less<>> planets;
-	for (const Content::LaneDefinition &lane : scenario.lanes)
-		if (lane.fromPlanetId == starter->planetId)
-			planets.insert(lane.toPlanetId);
-		else if (lane.toPlanetId == starter->planetId)
-			planets.insert(lane.fromPlanetId);
-
-	std::vector<std::string> venues;
-	for (const Content::VenueDefinition &venue : scenario.venues)
-		if (venue.venueId != venueId &&
-		    (systems.contains(venue.systemId) || planets.contains(venue.planetId)))
-			venues.push_back(venue.venueId);
-	return venues;
-}
-
-
 World::Report Capture(
     const entt::registry &registry, const World::Identities &identities,
     const Content::VenueDefinition &venue, std::uint64_t observed, std::uint64_t windowSteps)
 {
-	World::Report report{
-	    venue.venueId,
-	    World::Source::Docked,
-	    observed,
-	    observed > windowSteps ? observed - windowSteps : 0,
-	    {}};
-	report.lines.reserve(venue.market.size());
+	std::vector<std::string> itemIds;
+	itemIds.reserve(venue.market.size());
 	for (const Content::MarketEntry &entry : venue.market)
-		report.lines.emplace_back().itemId = entry.itemId;
-	const auto lineOf = [&](std::string_view itemId) -> World::Line *
-	{
-		const auto line = std::ranges::find(report.lines, itemId, &World::Line::itemId);
-		return line == report.lines.end() ? nullptr : &*line;
-	};
-
-	for (const auto [entity, order] : registry.view<const World::Order>().each())
-	{
-		World::Line *pLine = order.venueId == venue.venueId ? lineOf(order.itemId) : nullptr;
-
-		// An order that no longer matches after the observed step is not in the book it shows.
-		if (!pLine || (order.expiresStep != 0 && order.expiresStep <= observed))
-			continue;
-		std::vector<World::Level> &side = order.side == Side::Buy ? pLine->bids : pLine->asks;
-		const auto level = std::ranges::find(side, order.limit, &World::Level::price);
-		if (level == side.end())
-			side.push_back({order.limit, order.remaining});
-		else
-			level->totes += order.remaining;
-	}
-	for (World::Line &line : report.lines)
-	{
-		std::ranges::sort(line.bids, std::greater{}, &World::Level::price);
-		std::ranges::sort(line.asks, {}, &World::Level::price);
-		line.bids.resize(std::min(line.bids.size(), World::kReportLevels));
-		line.asks.resize(std::min(line.asks.size(), World::kReportLevels));
-	}
-
-	const entt::entity market = identities.Find(Kind::Market, venue.venueId);
-	JETTISON_VERIFY(market != entt::null);
-	const World::Sales &sales = registry.get<const World::Sales>(market);
-	for (const World::Sold &sold : sales.recent)
-		if (World::Line *pLine = sold.step >= report.since ? lineOf(sold.itemId) : nullptr)
-			pLine->sold += sold.totes;
-	for (const World::LastSale &last : sales.last)
-		if (World::Line *pLine = lineOf(last.itemId))
-		{
-			pLine->lastStep = last.step;
-			pLine->lastPrice = last.price;
-		}
-	return report;
-}
-
-
-void Seed(
-    SimWorld &world, const World::Identities &identities, const Content::ContentSet &content,
-    entt::entity principal, std::string_view startId, std::uint64_t windowSteps)
-{
-	const Content::ScenarioDefinition &scenario = content.scenarios.at(content.scenario);
-	entt::registry &registry = world.Registry();
-	World::Reports &reports = registry.get_or_emplace<World::Reports>(principal);
-	for (const std::string &venueId : StartingVenues(scenario, startId))
-	{
-		World::Report report = Capture(
-		    registry, identities,
-		    *std::ranges::find(scenario.venues, venueId, &Content::VenueDefinition::venueId),
-		    world.Clock().Step(), windowSteps);
-		report.source = World::Source::Starting;
-		Remember(reports, std::move(report));
-	}
+		itemIds.push_back(entry.itemId);
+	return World::Capture(registry, identities, venue.venueId, itemIds, observed, windowSteps);
 }
 
 
@@ -2030,18 +1937,11 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kObserve},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<World::Ship, World::Company, World::Order, World::Sales, World::Identity>()
-	             .Writing<World::Reports>(),
+	     .access = Access::Of<World::Order, World::Sales, World::Identity>().Writing<World::Reports>(),
 	     .after = {std::string{Travel::kSystem}},
 	     .run = [rules, &world](entt::registry &, double)
 	     { Observe(world, *rules, world.Clock().Step() + 1); }},
-	    // A report is read off its venue's book and sales and the fleets docked there, which only a
-	    // step that runs changes, at the step observed, which moves its window's edge and an order's
-	    // lapse: captured once at the last step passed over, it is what that step's own would be.
-	    {.next = [](const SimWorld &) { return std::numeric_limits<std::uint64_t>::max(); },
-	     .skip = [rules](SimWorld &target, std::uint64_t, double)
-	     { Observe(target, *rules, target.Clock().Step()); }});
+	    {.next = [rules](const SimWorld &target) { return ObserveNext(target, *rules); }});
 }
 
 
@@ -2088,6 +1988,27 @@ void CancelAt(
 void Quote(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
 	Requote(world, *MakeRules(world, identities, content));
+	Publish(world, identities, content);
+}
+
+
+void Publish(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
+{
+	const auto rules = MakeRules(world, identities, content);
+	entt::registry &registry = world.Registry();
+	const auto held = registry.view<World::Reports>();
+	World::Reports &reports = registry.emplace_or_replace<World::Reports>(
+	    held.begin() == held.end() ? registry.create() : *held.begin());
+	reports.windowSteps = rules->windowSteps;
+	for (const std::string &venueId : rules->venueOrder)
+	{
+		reports.reports.push_back(Capture(
+		    registry, identities, DefinitionOf(*rules, venueId), world.Clock().Step(),
+		    rules->windowSteps));
+		reports.reports.back().source = World::Source::Published;
+	}
+	std::ranges::sort(reports.reports, {}, &World::Report::venueId);
+	reports.pending = reports.reports;
 }
 
 

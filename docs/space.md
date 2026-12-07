@@ -327,12 +327,7 @@ systems and `lanes` (`ContentSet::galaxy`), and a journey to another system goes
 starts.
 
 Lanes, gates and routes are built and tested in the `space` suite, on the fixture galaxy of
-Halcyon, Vesper and Marrow (`source/game/space/tests/fixtures/systems/`). Bringing them into the
-game is open work ([L08](kanban/03-done/space/p2-ft-l08-multi-system-navigation.md)).
-
-A scenario's `systems` list also says which systems are directly connected (`connections`). That
-list is not the galaxy: it decides a new player's starting market reports
-([D-095](decision-ledger.md#d-095)), and a scenario's content check holds it symmetric.
+Halcyon, Vesper and Marrow (`source/game/space/tests/fixtures/systems/`).
 
 ## Using it
 

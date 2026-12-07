@@ -281,7 +281,7 @@ A refused `Set` writes nothing.
 ### Reading the job
 
 The same suite reads a fresh job through the owner's query. Docked at Kaupangr, the ship has
-chosen lentils for Phestos Vale from a stale starting report, bought, and paid the destination's
+chosen lentils for Phestos Vale from a published report, bought, and paid the destination's
 docking fee:
 
 ```cpp

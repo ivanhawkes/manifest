@@ -899,6 +899,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "must be finite and not below 0");
 		checker.Require(
 		    Positive(tuning.market.salesWindowSeconds), "market.salesWindowSeconds", "must be above 0");
+		checker.Require(
+		    Positive(tuning.market.reportDelaySeconds), "market.reportDelaySeconds", "must be above 0");
 		std::set<std::string, std::less<>> charged;
 		for (const ClassChargesTuning &fees : tuning.charges.padClasses)
 		{
@@ -1211,23 +1213,6 @@ void CheckScenarios(
 			checker.Require(
 			    frames.insert(Jettison::Sim::FrameId(system)).second, "systems",
 			    std::format("'{}' has another system's frame ID", system));
-		for (const SystemDefinition &system : scenario.systems)
-		{
-			std::set<std::string, std::less<>> connected;
-			for (const SystemSelection &connection : system.connections)
-			{
-				checker.Require(
-				    systems.contains(connection.systemId) && connection.systemId != system.systemId,
-				    "systems",
-				    std::format(
-				        "'{}' connects to '{}', which is no other system of the scenario",
-				        system.systemId, connection.systemId));
-				checker.Require(
-				    connected.insert(connection.systemId).second, "systems",
-				    std::format("'{}' connects to '{}' twice", system.systemId, connection.systemId));
-			}
-		}
-
 		std::map<std::string, Manifest::Space::StarSystem, std::less<>> bodies;
 		for (const SystemDefinition &system : scenario.systems)
 		{

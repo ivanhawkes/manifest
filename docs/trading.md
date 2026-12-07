@@ -29,7 +29,6 @@ are in [Prices](pricing.md). The households and employers that also trade are in
 | Market | A venue's `Market` entity, holding its `Sales` (and, for [stations](stations.md), its fees). |
 | [Report](glossary.md#report-market) | What a player last saw of one venue's market: each good's best four prices a side, recent sales and the last sale, with the step it was observed at. |
 | [Sales window](glossary.md#sales-window) | The span a report's sales volume covers: `market.salesWindowSeconds` before the observation. |
-| Starting report | A report a new player is given at spawn, of nearby venues, stale from the first. |
 
 ## How it works
 
@@ -190,20 +189,20 @@ retired and posted afresh, so orders never pile up. The ladder's prices and size
 
 ### Market observations
 
-The server holds the real books. A player's knowledge of them is separate saved state: the
-`Reports` on their principal, one report per venue they have seen. A venue with no report is
-unknown to them, which is different from a known market with no quotes or no sales.
+The server holds the real books. Every player reads the same published reports of them, half an hour
+late, and sees the market live wherever a ship of theirs is docked
+([D-131](decision-ledger.md#d-131)).
 
-**Coverage.** A venue is covered for a player while a ship of their company is docked there
-(`Ship::dockedAt`). Being in flight, nearby or waiting for a berth is not docked. Coverage follows
-the fleet, not the player's client connection, so it continues while they are disconnected.
+**Published reports.** The world keeps one set of `World::Reports`. `manifest.observe` takes each
+venue's report (`Trade::Capture`) once every `market.reportDelaySeconds` (30 minutes), the venues'
+turns spread evenly over it, and as it does publishes the one it took the time before. So a report is
+30 minutes old when it appears and an hour old when the next replaces it. The set is saved, since
+standing policies choose by it and a replay must choose alike; nothing is kept for each player.
 
-**Observation.** The `manifest.observe` system runs after `manifest.travel`, at the end of the
-step. For each covered venue it captures one report (`Trade::Capture`), observed at the step the
-clock reaches as the step ends, and gives it to every principal whose fleet covers it. A report no
-ship covers stays exactly as it was. So when the last ship leaves, its player keeps the report from
-the step before it left, and the departure step's trades stay unseen. Another ship of the fleet
-still docked keeps it live.
+**Live markets.** `World::MarketsFor` captures a live report for each venue a ship of the player's
+company is docked at (`Ship::dockedAt`), in place of the published one, as it is asked. Being in
+flight, nearby or waiting for a berth is not docked. Once the last ship leaves, the player reads the
+published report again.
 
 **What a report holds.** For each good of the venue's market, in the market's order:
 
@@ -214,41 +213,16 @@ still docked keeps it live.
 - the last sale's step and price, however long ago, 0 for never sold.
 
 The window is `market.salesWindowSeconds` (an hour), a whole number of steps, ending at the
-observation; it is shorter for a market younger than that. A stale report keeps its own window,
-volume and last sale; nothing ages trades out of it.
+observation; it is shorter for a market younger than that.
 
-**Starting reports.** Provisioning a player ([Companies](companies.md#provisioning-a-player)) calls
-`Trade::Seed` once ([D-095](decision-ledger.md#d-095)). The new player gets a `Starting` report of
-every other venue in the [starter venue](glossary.md#starter-venue)'s system and every venue of a
-system directly connected to it, either way. All are observed at the clock's step as the command
-runs. A neighbour's neighbour stays unknown. The starter venue itself becomes live at that step's
-end, since the new ship is docked there. A starting report grants no feed and is stale from the
-first; nothing seeds it again.
-
-**What the player sees.** A player's [snapshot](glossary.md#snapshot-query) carries their reports
-as `markets` (`Query::MarketView`). Each is `live` when it came from a docked ship and was observed
-at the snapshot's own step; otherwise its age is the steps since `observed`. Each also carries the
+**What the player sees.** A player's [snapshot](glossary.md#snapshot-query) carries every venue's
+report as `markets` (`Query::MarketView`). Each is `live` when a ship of theirs is docked there;
+otherwise its age is the steps since `observed`. Each also carries the
 venue's fees as posted now ([stations](stations.md#saves-and-the-snapshot)). The Administrator's
 snapshot carries none, having no fleet. The same boundary binds the standing policies and NPC
-traders: they plan from their owner's reports and nothing else ([Standing policies](policies.md)).
+traders: they plan from what their owner sees and nothing else ([Standing policies](policies.md)).
 
-The flowchart shows how one step's trades reach a player's report.
-
-```mermaid
-flowchart LR
-    fills["Fills this step"] --> sales["Venue's Sales"]
-    book["Resting orders"] --> capture["Capture at step end"]
-    sales --> capture
-    docked{"A ship of the fleet docked here?"} -- yes --> capture
-    capture --> reports["Player's report, live"]
-    docked -- no --> frozen["Report kept as last seen, stale"]
-    reports --> snapshot["Snapshot markets"]
-    frozen --> snapshot
-```
-
-**Fast-forward.** Observation never wakes the world. When the host passes over quiet steps
-([fast-forward](glossary.md#fast-forward)), observation captures each covered venue once, at the
-last step passed over: the report that step's own observation would have made.
+**Fast-forward.** The world wakes for each venue's turn, one full step every 75 seconds with 24 venues.
 
 ### Saves
 
@@ -276,7 +250,7 @@ decimal text per the item's unit (from `source/tools/console/tests/ManifestConso
 host trading
 provision Ada "Ada Co"
 step
-observe Ada                                  # Phestos live, Briseis a stale starting report
+observe Ada                                  # Phestos live, Briseis the published report
 book VenueKaupangr ItemFurs               # the host's view of the book: the broker's ladder
 trade buy Ada VenueKaupangr ItemFurs 2 <ask from the report>
 step                                         # Manifest.Trade.Place: Succeeded
@@ -287,7 +261,7 @@ step                                         # Manifest.Trade.Cancel: Succeeded
 ```
 
 `observe` prints each report as live, or stale with its age, for example
-`VenueBreidablik: stale starting report, observed 0.0 simulation minutes ago`, and each good as
+`VenueBreidablik: stale published report, observed 0.0 simulation minutes ago`, and each good as
 `ItemFurs: bid 103.971304 (2 totes, 4 prices), ask ..., 0 totes sold, never sold`. `book` is the
 host's development view of every resting order and is refused when connected to a server. The
 whole command set is in [The console](console.md#the-commands).
@@ -323,28 +297,18 @@ market:
   listingFeeBps: 40          # from each side of a fill (D-083)
   orderLifeSeconds: 86400    # a resting order's life: one simulation day (D-085)
   salesWindowSeconds: 3600   # a report's sales volume covers the hour before it
+  reportDelaySeconds: 1800   # every market's report is published half an hour after it is taken
 
 brokers:
   treasury: 1000000          # each broker's starting account, in credits (D-084)
   spreadBps: 1000            # its asks and bids 10% apart about the native price
 ```
 
-A scenario's system names its direct connections for starting reports as
-`connections: [{systemId: ...}]`, each way. Validation refuses one to a system the scenario lacks,
-to itself, or named twice. The shipped scenarios each have one system, so their starting reports
-are the other venues of that system ([Content](content.md)).
-
 ## Limits and open work
 
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
 - A tote is too coarse for the densest goods: gold never trades until cases land
   ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
-- Each covered venue's report is rebuilt from the book every step, a marked shortcut in
-  `Observe` until a profile shows it matters.
-- Ship transfers do not exist, so the rule that reports stay with the player, not the ship, has
-  nothing to test yet.
-- Direct connections for starting reports are authored until gates and topology discovery replace
-  them ([Space: open plans](space-plan.md)).
 - Open market services on the book: consignment listings ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)), warehouse
   receipts ([L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md)), paid price reports ([L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md)),
   forward contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), escrow between players
@@ -364,7 +328,7 @@ in the ledger. The key ones:
   each turn, no mint; its fixed quote superseded by D-102.
 - [D-085](decision-ledger.md#d-085): a day's order life, 64 fills a pass, 64 resting orders a side.
 - [D-087](decision-ledger.md#d-087): goods counted in totes.
-- [D-095](decision-ledger.md#d-095): starting reports and direct connections; no reports for the
+- [D-131](decision-ledger.md#d-131): published reports, half an hour late; no reports for the
   Administrator.
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
 
@@ -380,7 +344,7 @@ How the book was built is in the records:
 
 | Part | Where |
 | --- | --- |
-| Commands, systems, money rules, `Capture`, `Seed`, `StartingVenues`, `MakeBuyer`, `Quote` | `source/game/trade/include/manifest/trade/Trade.h`, `source/game/trade/src/Trade.cpp` |
+| Commands, systems, money rules, `Capture`, `MakeBuyer`, `Quote`, `Publish` | `source/game/trade/include/manifest/trade/Trade.h`, `source/game/trade/src/Trade.cpp` |
 | `Order`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
 | A load's checks | `source/game/world/src/State.cpp`, `source/game/world/src/Identities.cpp` |
 | `MarketView`, `OrderView` | `source/game/query/include/manifest/query/Query.h` |

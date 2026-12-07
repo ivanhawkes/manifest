@@ -209,7 +209,7 @@ std::string Describe(const Query::MarketView &market, std::uint64_t step)
 	    market.live ? std::string{"live"}
 	                : std::format(
 	                      "stale{}, observed {} ago",
-	                      report.source == World::Source::Starting ? " starting report" : "",
+	                      report.source == World::Source::Published ? " published report" : "",
 	                      Minutes(step - report.observed)),
 	    Minutes(report.observed - report.since));
 	text += Describe(market.fees);

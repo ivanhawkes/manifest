@@ -151,6 +151,9 @@ market:
   # A market report's sales volume is over the hour before it was observed, an initial balance setting
   # (docs/trading.md, "Market observations").
   salesWindowSeconds: 3600
+  # Everyone sees every market, half an hour late, as without a trading terminal (the user's,
+  # 2026-12-07); a ship docked there sees it live.
+  reportDelaySeconds: 1800
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

@@ -28,6 +28,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Policy;
@@ -149,33 +150,34 @@ struct Hosted
 	}
 
 
-	// The player's report of the venue's good.
+	// The player's report of the venue's good, live where a ship of theirs is docked.
 	World::Line Line(const std::string &principalId, std::string_view venueId, std::string_view itemId)
 	{
-		const World::Reports &reports =
-		    world.Registry().get<World::Reports>(Find(Kind::Principal, principalId));
-		const auto report = std::ranges::find(reports.reports, venueId, &World::Report::venueId);
-		REQUIRE(report != reports.reports.end());
-		const auto line = std::ranges::find(report->lines, itemId, &World::Line::itemId);
-		REQUIRE(line != report->lines.end());
+		const World::Markets markets =
+		    World::MarketsFor(world.Registry(), identities, principalId, world.Clock().Step());
+		const World::Report *pReport = markets.Find(venueId);
+		REQUIRE(pReport != nullptr);
+		const auto line = std::ranges::find(pReport->lines, itemId, &World::Line::itemId);
+		REQUIRE(line != pReport->lines.end());
 		return *line;
 	}
 
 
-	// The player forgets the venue, as one that never saw it.
-	void Forget(const std::string &principalId, std::string_view venueId)
+	// The venue's reports no longer published, so no one trades there.
+	void Forget(std::string_view venueId)
 	{
-		std::erase_if(
-		    world.Registry().get<World::Reports>(Find(Kind::Principal, principalId)).reports,
-		    [venueId](const World::Report &report) { return report.venueId == venueId; });
+		for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
+			std::erase_if(
+			    reports.reports,
+			    [venueId](const World::Report &report) { return report.venueId == venueId; });
 	}
 
 
-	// The player forgets the yards, whose stores bid for what a station's trades are about (W22b).
-	void ForgetYards(const std::string &principalId)
+	// The yards' reports too, whose stores bid for what a station's trades are about (W22b).
+	void ForgetYards()
 	{
-		Forget(principalId, "VenueVingolf");
-		Forget(principalId, "VenueHeidabaer");
+		Forget("VenueVingolf");
+		Forget("VenueHeidabaer");
 	}
 
 
@@ -218,8 +220,8 @@ struct Hosted
 		job.destinationId = "VenueKaupangr";
 		job.totes = totes;
 		job.cost = cost;
-		Forget("Ada", "VenueBreidablik");
-		ForgetYards("Ada");
+		Forget("VenueBreidablik");
+		ForgetYards();
 	}
 
 
@@ -405,7 +407,7 @@ TEST_CASE(
 {
 	Hosted hosted;
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	hosted.ForgetYards("Ada");
+	hosted.ForgetYards();
 	const std::int64_t before = hosted.Balance("Company1");
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
 
@@ -1042,27 +1044,18 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 	CHECK(registry.get<World::Policy>(hosted.Ship("Ship1")) == World::Policy{true, 0, 0, 0, true});
 	CHECK(hosted.Job().phase == World::Phase::Choosing);
 
-	// A player provisioned beside it is not the world's, and was seeded reports as it was.
+	// A player provisioned beside it is not the world's.
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	const entt::entity ada = hosted.Find(Kind::Principal, "Ada");
 	CHECK_FALSE(registry.get<World::Principal>(ada).npc);
-	const auto starting = [&](entt::entity principal)
-	{
-		return std::ranges::count(
-		    registry.get<World::Reports>(principal).reports, World::Source::Starting,
-		    &World::Report::source);
-	};
-	CHECK(starting(ada) == 11);
-	CHECK(starting(ada) == starting(nia));
 
-	// By the first economic turn's end, its reports show the trade that makes the most an hour, from
-	// Phestos's Vale, a hop round the orbit its starter shares: it sets off for the source.
+	// Docked, it sees Kaupangr's market live from the first step, and sets off with a lot from there.
 	hosted.StepTo(3600);
 	const World::Job &job = hosted.Job();
-	CHECK(job.phase == World::Phase::ToSource);
-	CHECK(job.sourceId == "VenueThingvellir");
+	CHECK(job.phase == World::Phase::ToDestination);
+	CHECK(job.sourceId == "VenueKaupangr");
 	CHECK(job.estimate > 0);
-	CHECK(registry.get<World::Journey>(hosted.Ship("Ship1")).venueId == job.sourceId);
+	CHECK(registry.get<World::Journey>(hosted.Ship("Ship1")).venueId == job.destinationId);
 
 	// Traders the starter cannot take, which the content's check refuses, refuse the world too.
 	content.scenarios.at(content.scenario).venues[0].lifeSupportCapacity = 4;
@@ -1095,10 +1088,10 @@ void Contracting(Hosted &hosted)
 {
 	hosted.Fund("Company1", 200'000);
 	hosted.world.Registry().get<World::Policy>(hosted.Ship("Ship1")).targetProfit = 1'000;
-	hosted.Forget("Nia", kCassiopea);
+	hosted.Forget(kCassiopea);
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	hosted.Fund("Company2", 200'000);
-	hosted.Forget("Ada", kCassiopea);
+	hosted.Forget(kCassiopea);
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true}) == Result::Succeeded);
 }
 
@@ -1134,10 +1127,6 @@ TEST_CASE(
 	CHECK(adas.retry == close);
 	CHECK(adas.estimate == 0);
 
-	// Nia's first choice, before its reports of Glaukos were observed live, found nothing; it chooses
-	// again as the first economic turn ends.
-	CHECK(hosted.Job("Ship1").blockage == World::Blockage::NoTrade);
-	hosted.PassTo(hosted.Job("Ship1").retry + 1);
 	CHECK(hosted.Job("Ship1").phase == World::Phase::Bidding);
 	CHECK(hosted.Job("Ship1").tenderId == kCopper);
 	CHECK(hosted.Job("Ship1").estimate == 1'000);
@@ -1213,7 +1202,7 @@ TEST_CASE("A contract the job could not deliver within its window is not bid on"
 	    hosted.SetPolicy(Actor{ActorKind::Principal, "Nia"}, {"Ship1", false, 0, 0, 0, false}) ==
 	    Result::Succeeded);
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
-	hosted.Forget("Ada", kGlaukos);
+	hosted.Forget(kGlaukos);
 	hosted.Fund("Company2", 200'000);
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true}) == Result::Succeeded);
 
@@ -1286,7 +1275,7 @@ void ToDeeps(Hosted &hosted)
 	for (const char *venueId :
 	     {"VenueKaupangr", "VenueThingvellir", "VenueHlidskjalf", "VenueNoatun", "VenueAndvari",
 	      "VenueFensalir", "VenueGrimsey", "VenueGimle"})
-		hosted.Forget("Ada", venueId);
+		hosted.Forget(venueId);
 }
 
 

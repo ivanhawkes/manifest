@@ -599,11 +599,11 @@ struct Sales
 	bool operator==(const Sales &) const = default;
 };
 
-// How a player came by a market report: a ship of theirs docked there, or their starting reports.
+// Where a player's market report is from: a ship of theirs docked there, or the published reports.
 enum class Source
 {
 	Docked,
-	Starting
+	Published
 };
 
 // A price a side of a report's book rests at, a Core::Decimal's raw microcredits per the item's unit,
@@ -645,11 +645,9 @@ struct Line
 	bool operator==(const Line &) const = default;
 };
 
-// What a player last saw of a venue's market (docs/trading.md, "Market observations"): at the completed
+// A venue's market as it was (docs/trading.md, "Market observations"): at the completed
 // step it was observed at, the clock's step then; its sales window, from the step since to the
-// observation, shorter for a market younger than the window; and its goods in the market's order. It is
-// live while a ship of the player's fleet stays docked there, and otherwise as it was when the last one
-// left.
+// observation, shorter for a market younger than the window; and its goods in the market's order.
 struct Report
 {
 	std::string venueId;
@@ -661,11 +659,15 @@ struct Report
 	bool operator==(const Report &) const = default;
 };
 
-// A player's market reports, on their Principal, by venue ID: theirs, not a ship's, so they outlive
-// the fleet that observed them. A venue with none is unknown to them.
+// Every market's report as every player reads it, by venue ID, on one entity of its own: each published
+// market.reportDelaySeconds after it was taken, as the next is, which waits in pending till then
+// (Trade::kObserve). A venue with none published is known to no one. Saved, so that a replay's policies
+// choose by the same prices; with the steps its sales windows span.
 struct Reports
 {
 	std::vector<Report> reports;
+	std::vector<Report> pending{};
+	std::uint64_t windowSteps{0};
 
 	bool operator==(const Reports &) const = default;
 };

@@ -248,7 +248,8 @@ void RegisterTypes()
 		RegisterType<MarketTuning>("Manifest.MarketTuning")
 		    .Field<&MarketTuning::listingFeeBps>("listingFeeBps", kDefined)
 		    .Field<&MarketTuning::orderLifeSeconds>("orderLifeSeconds", kDefined)
-		    .Field<&MarketTuning::salesWindowSeconds>("salesWindowSeconds", kDefined);
+		    .Field<&MarketTuning::salesWindowSeconds>("salesWindowSeconds", kDefined)
+		    .Field<&MarketTuning::reportDelaySeconds>("reportDelaySeconds", kDefined);
 		RegisterType<ClassChargesTuning>("Manifest.ClassChargesTuning")
 		    .Field<&ClassChargesTuning::padClass>("padClass", kDefined)
 		    .Field<&ClassChargesTuning::dockingFee>("dockingFee", kDefined)
@@ -342,12 +343,9 @@ void RegisterTypes()
 		    .Value<OrganisationKind::Polity>("Polity")
 		    .Value<OrganisationKind::Corporation>("Corporation");
 		RegisterEnum<FacilityKind>("Manifest.FacilityKind").Value<FacilityKind::Workshop>("Workshop");
-		RegisterType<SystemSelection>("Manifest.SystemSelection")
-		    .Field<&SystemSelection::systemId>("systemId", kDefined);
 		RegisterType<SystemDefinition>("Manifest.System")
 		    .Field<&SystemDefinition::systemId>("systemId", kDefined)
 		    .Field<&SystemDefinition::displayName>("displayName", kDefined)
-		    .Field<&SystemDefinition::connections>("connections", kDefined)
 		    .Field<&SystemDefinition::position>("position", kDefined);
 		RegisterType<LaneDefinition>("Manifest.Lane")
 		    .Field<&LaneDefinition::laneId>("laneId", kDefined)

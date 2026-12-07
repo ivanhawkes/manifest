@@ -344,7 +344,7 @@ are whole credits.
 | List | Fields | Rules |
 | --- | --- | --- |
 | (root) | `gameMode`, `starterHull`, `starterVenue`, `items: [{itemId}]` | The mode resolves. The items are the mode's, once each. The starter hull exists and has a `mass`. |
-| `systems` | `systemId`, `displayName`, `connections: [{systemId}]` | A `Space.StarSystem` record of its name that resolves ([space](space.md)). No two share a frame ID. A connection is another of the scenario's systems, once, and runs both ways ([D-095](decision-ledger.md#d-095)). |
+| `systems` | `systemId`, `displayName`, `position` | A `Space.StarSystem` record of its name that resolves ([space](space.md)). No two share a frame ID. The position is in light years. |
 | `lanes`, `tollPerLightYear` | `laneId`, `fromPlanetId`, `fromGate`, `toPlanetId`, `toGate`, `transitSeconds` | A pair of stargates. Each gate is a jump point of that name orbiting its planet, in one lane only, and the planets are in different systems. The toll is the light years between the systems' `position`s at `tollPerLightYear`. |
 | `starterVenues` | `venueId` | Where else a new player may start ([companies](companies.md)), each fit to be the starter venue. |
 | `planets` | `planetId`, `systemId`, `displayName` | A planet or moon of that name in its system's record. No population or account of its own. |

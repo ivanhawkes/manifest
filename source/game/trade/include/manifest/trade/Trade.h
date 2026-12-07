@@ -87,9 +87,9 @@ inline constexpr std::uint64_t kLevels = 4;
 inline constexpr std::string_view kExpiry = "manifest.expiry";
 inline constexpr std::string_view kBrokers = "manifest.brokers";
 
-// After manifest.travel, at the completed step's boundary, it refreshes each player's report of every
-// venue a ship of their fleet is docked at (Ship::dockedAt), observed at the step the clock reaches as
-// the step ends; a report no ship refreshes stays as it was (docs/trading.md, "Market observations").
+// After manifest.travel, at the completed step's boundary, it publishes the markets' reports
+// (World::Reports), each venue's once every market.reportDelaySeconds, their turns spread over it: the
+// one taken a delay ago, as it takes the next (docs/trading.md, "Market observations").
 inline constexpr std::string_view kObserve = "manifest.observe";
 
 // The market price rules (docs/pricing.md, "From a price to credits"), in whole credits, none for an
@@ -111,13 +111,6 @@ void RegisterTypes();
 std::uint64_t SalesWindowSteps(
     const Jettison::Sim::SimWorld &world, const Content::ContentSet &content);
 
-// The venues a new player starting at the venue is given starting reports of (D-095): every other
-// venue of its system, every venue of a system directly connected to it, either way, and every venue
-// of a planet one stargate from its own, in the scenario's order. None beyond those: a neighbour's
-// neighbour stays unknown.
-std::vector<std::string> StartingVenues(
-    const Content::ScenarioDefinition &scenario, std::string_view venueId);
-
 // The report of the venue's market as the world holds it now, observed at the step: the venue's goods
 // in its market's order, each side's best World::kReportLevels prices that still match after that step
 // and the totes resting at each, the totes sold
@@ -125,15 +118,6 @@ std::vector<std::string> StartingVenues(
 World::Report Capture(
     const entt::registry &registry, const World::Identities &identities,
     const Content::VenueDefinition &venue, std::uint64_t observed, std::uint64_t windowSteps);
-
-// Gives the principal, provisioned this step, their starting reports (StartingVenues of the venue they
-// start at), each observed at the clock's step, as their markets stand at their spawn, and stale
-// from the first, since a starting report has no feed. Once, as the principal is made: nothing else
-// reseeds them.
-void Seed(
-    Jettison::Sim::SimWorld &world, const World::Identities &identities,
-    const Content::ContentSet &content, entt::entity principal, std::string_view startId,
-    std::uint64_t windowSteps);
 
 // Registers the commands with the requests and the systems with the world: each step the expiry
 // sweep, retiring in placement order every order whose expiresStep has come, then the regional economy
@@ -183,9 +167,15 @@ Buyer MakeBuyer(
 // cancelled, then for each good of the venue's market in its order, half the spread either side of
 // the native price, an ask for all it holds and a bid for what its share of its funds covers, an
 // equal share for each good still to quote. Each goes through the path a player's order takes, so it
-// may fill, and a side it cannot fund or rest posts nothing. The initial state's, and each turn's.
-// Throws as Register does.
+// may fill, and a side it cannot fund or rest posts nothing. The initial state's, and each turn's;
+// this, the initial state's, then publishes every market's report as it stands. Throws as Register
+// does.
 void Quote(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
+
+// Publishes every market's report as it stands now (World::Reports), the next of each the same: the
+// initial state's. Throws as Register does.
+void Publish(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 
 // ─── Prices by need, for W12's tenders (D-102) ───

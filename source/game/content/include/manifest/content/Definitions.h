@@ -276,6 +276,10 @@ struct MarketTuning
 	// The span a market report's sales volume is over, in simulation seconds, a whole number of fixed
 	// steps above 0 (docs/trading.md, "Market observations").
 	double salesWindowSeconds{0.0};
+
+	// How long after it is taken every player sees a market's report, and how often one is taken, in
+	// simulation seconds, a whole number of fixed steps above 0.
+	double reportDelaySeconds{0.0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as
@@ -425,22 +429,12 @@ enum class FacilityKind
 	Workshop
 };
 
-// A system another names, as its direct connection.
-struct SystemSelection
-{
-	std::string systemId;
-};
-
 // A star system: a Jettison frame, Sim::FrameId(systemId), its bodies in the Space.StarSystem of that
 // name (defs/systems).
 struct SystemDefinition
 {
 	std::string systemId;
 	std::string displayName;
-
-	// The scenario's systems it is directly connected to, each way: a system it names names it back
-	// without saying so (D-095). A new player's starting reports are of these systems' stations.
-	std::vector<SystemSelection> connections{};
 
 	// Where it is in the galaxy, in light years, which its lanes' tolls are reckoned by.
 	glm::dvec3 position{0.0};

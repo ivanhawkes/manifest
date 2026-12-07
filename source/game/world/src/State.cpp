@@ -655,7 +655,7 @@ void RegisterTypes()
 		    .Field<&Sales::last>("last", kSaved);
 		RegisterEnum<Source>("Manifest.World.Source")
 		    .Value<Source::Docked>("Docked")
-		    .Value<Source::Starting>("Starting");
+		    .Value<Source::Published>("Published");
 		RegisterType<Level>("Manifest.World.Level")
 		    .Field<&Level::price>("price", kSaved)
 		    .Field<&Level::totes>("totes", kSaved);
@@ -672,7 +672,10 @@ void RegisterTypes()
 		    .Field<&Report::observed>("observed", kSaved)
 		    .Field<&Report::since>("since", kSaved)
 		    .Field<&Report::lines>("lines", kSaved);
-		RegisterType<Reports>("Manifest.World.Reports").Field<&Reports::reports>("reports", kSaved);
+		RegisterType<Reports>("Manifest.World.Reports")
+		    .Field<&Reports::reports>("reports", kSaved)
+		    .Field<&Reports::pending>("pending", kSaved)
+		    .Field<&Reports::windowSteps>("windowSteps", kSaved);
 		RegisterType<ClassFees>("Manifest.World.ClassFees")
 		    .Field<&ClassFees::padClass>("padClass", kSaved)
 		    .Field<&ClassFees::docking>("docking", kSaved)

@@ -105,19 +105,6 @@ TEST_CASE("A player sees their own company as it was at the completed step, and 
 	Snapshot loaded = hosted.Observe(kAda);
 	CHECK(hosted.world.StateHash() == hash);
 
-	// Ada's starting reports of the eleven other stations of her system, Briseis's and the yards among
-	// them, from the step she spawned in.
-	REQUIRE(loaded.markets.size() == 11);
-	CHECK(
-	    std::ranges::any_of(
-	        loaded.markets, [](const Manifest::Query::MarketView &market)
-	        { return market.report.venueId == "VenueBreidablik"; }));
-	for (const Manifest::Query::MarketView &market : loaded.markets)
-	{
-		CHECK(market.report.source == World::Source::Starting);
-		CHECK(market.report.observed == 0);
-		CHECK_FALSE(market.live);
-	}
 	loaded.markets.clear();
 	loaded.regions.clear();
 	CHECK(
@@ -188,21 +175,22 @@ TEST_CASE("Each player sees only their own company and results, and the host see
 }
 
 
-TEST_CASE("A player's markets are their own reports, live only as observed at the snapshot's step")
+TEST_CASE("A player's markets are the published reports, live where a ship of theirs is docked")
 {
 	Hosted hosted{"trading"};
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
-	World::Reports &adas =
-	    hosted.world.Registry().get<World::Reports>(hosted.identities.Find(Kind::Principal, "Ada"));
+	entt::registry &registry = hosted.world.Registry();
 	const std::uint64_t step = hosted.world.Clock().Step();
-	adas.reports = {
-	    {"VenueBreidablik", World::Source::Docked, step - 1, 0, {}},
-	    {"VenueKaupangr",
-	     World::Source::Docked,
-	     step,
-	     0,
-	     {{"ItemFurs", {{5, 1}}, {{7, 2}, {8, 3}}, 0, 0, 0}}}};
+	const World::Report furs{
+	    "VenueKaupangr",
+	    World::Source::Published,
+	    step - 1,
+	    0,
+	    {{"ItemFurs", {{5, 1}}, {{7, 2}, {8, 3}}, 0, 0, 0}}};
+	registry.emplace<World::Reports>(
+	    registry.create(), std::vector<World::Report>{
+	                           {"VenueBreidablik", World::Source::Published, step - 1, 0, {}}, furs});
 
 	const World::Fees &brine = hosted.world.Registry().get<World::Fees>(
 	    hosted.identities.Find(Kind::Market, "VenueBreidablik"));
@@ -212,7 +200,11 @@ TEST_CASE("A player's markets are their own reports, live only as observed at th
 	REQUIRE(seen.markets.size() == 2);
 	CHECK_FALSE(seen.markets[0].live);
 	CHECK(seen.markets[0].fees == brine);
-	CHECK(seen.markets[1] == MarketView{adas.reports[1], true, phestos});
+	CHECK(seen.markets[1].live);
+	CHECK(seen.markets[1].report.observed == step);
+	CHECK(seen.markets[1].report.lines.front().itemId == "ItemFurs");
+	CHECK(seen.markets[1].report != furs);
+	CHECK(seen.markets[1].fees == phestos);
 
 	// Once Bea directs Briseis's operator, the fees she posts show in Ada's next snapshot, her report
 	// stale or not, and not in the one Ada holds.
@@ -229,11 +221,10 @@ TEST_CASE("A player's markets are their own reports, live only as observed at th
 	CHECK(seen.markets[0].fees != raised);
 	CHECK(hosted.Observe(kAda).markets[0].fees == raised);
 
-	// Bea's are her own starting reports alone; the host, with no fleet, has none.
+	// Bea reads the same; the host has none.
 	const Snapshot beas = hosted.Observe(kBea);
-	REQUIRE(beas.markets.size() == 11);
-	CHECK(beas.markets[0].report.source == World::Source::Starting);
-	CHECK(beas.markets[0].report.observed == 1);
+	REQUIRE(beas.markets.size() == 2);
+	CHECK(beas.markets[0].report == seen.markets[0].report);
 	CHECK(hosted.Observe(kHost).markets.empty());
 	CHECK(hosted.Observe({ActorKind::Principal, "Cy"}).markets.empty());
 }

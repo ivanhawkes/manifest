@@ -1,5 +1,7 @@
 #include <manifest/query/Query.h>
 
+#include <manifest/world/Markets.h>
+
 #include <algorithm>
 #include <set>
 
@@ -89,19 +91,20 @@ Snapshot Observe(
 		    company.orders, {}, [](const OrderView &view) { return view.order.sequence; });
 	}
 
-	const entt::entity principal = actor.kind == Command::ActorKind::Principal
-	                                   ? identities.Find(World::Kind::Principal, actor.id)
-	                                   : entt::null;
-	if (const auto *pReports =
-	        principal == entt::null ? nullptr : registry.try_get<World::Reports>(principal))
-		for (const World::Report &report : pReports->reports)
-		{
-			const entt::entity market = identities.Find(World::Kind::Market, report.venueId);
-			JETTISON_VERIFY(market != entt::null);
-			snapshot.markets.push_back(
-			    {report, report.source == World::Source::Docked && report.observed == snapshot.step,
-			     registry.get<World::Fees>(market)});
-		}
+	if (actor.kind == Command::ActorKind::Principal)
+	{
+		const World::Markets markets = World::MarketsFor(registry, identities, actor.id, snapshot.step);
+		if (markets.pPublished)
+			for (const World::Report &published : markets.pPublished->reports)
+			{
+				const World::Report &report = *markets.Find(published.venueId);
+				const entt::entity market = identities.Find(World::Kind::Market, report.venueId);
+				JETTISON_VERIFY(market != entt::null);
+				snapshot.markets.push_back(
+				    {report, report.source == World::Source::Docked,
+				     registry.get<World::Fees>(market)});
+			}
+	}
 	for (const auto &[entity, identity, region] :
 	     registry.view<const World::Identity, const World::Region>().each())
 	{

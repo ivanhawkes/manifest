@@ -177,7 +177,6 @@ struct Rules
 
 	// What refuelling buys through (Trade::MakeBuyer).
 	Trade::Buyer buy{};
-	std::uint64_t windowSteps{0};
 
 	// A simulation hour in the world's steps, which the berth fee is charged by.
 	std::uint64_t hourSteps{0};
@@ -445,8 +444,6 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 	const std::string shipId = Issued(identities, Kind::Ship);
 	const entt::entity principal = Created(world, identities, Kind::Principal, provision.principalId);
 	registry.emplace<World::Principal>(principal, provision.displayName);
-	registry.emplace<World::Reports>(principal);
-	Trade::Seed(world, identities, rules.content, principal, venueId, rules.windowSteps);
 	const entt::entity company = Created(world, identities, Kind::Company, companyId);
 	registry.emplace<World::Company>(company, provision.principalId, std::string{companyName});
 	registry.emplace<World::Stock>(company);
@@ -1413,7 +1410,6 @@ void RegisterCommands(
 	if (selected == content.scenarios.end())
 		throw std::invalid_argument{"the content set has no scenario selected"};
 	auto rules = std::make_shared<Rules>(identities, fleet, content, selected->second);
-	rules->windowSteps = Trade::SalesWindowSteps(world, content);
 	const double hourSteps = std::round(kSecondsPerHour / world.FixedStep());
 	if (!(hourSteps >= 1.0) || std::abs(hourSteps * world.FixedStep() - kSecondsPerHour) > 1e-6)
 		throw std::invalid_argument{"a simulation hour is not a whole number of the world's steps"};

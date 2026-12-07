@@ -699,7 +699,7 @@ TEST_CASE(
 	    ConsoleLine::Kind::Error);
 	CHECK(session.HostedStep() == 1);
 
-	// Ada's markets: Phestos live where her ship is docked, Briseis her starting report.
+	// Ada's markets: Phestos live where her ship is docked, Briseis's published.
 	const std::string spawned = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(spawned, "markets (any other is unknown):");
 	MANIFEST_CHECK_CONTAINS(spawned, "\n  VenueKaupangr: live");
@@ -708,7 +708,7 @@ TEST_CASE(
 	    spawned, ", titan 495000 to dock and 99000 an hour, 2 an hour for each connected occupant, "
 	             "arrears at 1000 bps a year\n    ItemCopper: ");
 	MANIFEST_CHECK_CONTAINS(
-	    spawned, "VenueBreidablik: stale starting report, observed 0.0 simulation minutes ago");
+	    spawned, "VenueBreidablik: stale published report, observed 0.0 simulation minutes ago");
 	CHECK(Execute(session, "observe").text.find("markets") == std::string::npos);
 
 	// Bought at the ask her live report shows, the broker's, then loaded: the goods are the
@@ -752,7 +752,7 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Unload: Succeeded");
 	const std::string arrived = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(arrived, "VenueBreidablik: live");
-	MANIFEST_CHECK_CONTAINS(arrived, "VenueKaupangr: stale, observed");
+	MANIFEST_CHECK_CONTAINS(arrived, "VenueKaupangr: stale published report, observed");
 
 	// Its households bought a tote over the cruise, and its bids rose with it.
 	MANIFEST_CHECK_CONTAINS(arrived, "ItemFurs: bid 103.971304 (2 totes, 4 prices)");

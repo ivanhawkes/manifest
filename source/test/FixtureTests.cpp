@@ -403,9 +403,9 @@ struct Business
 // ship sent off, run until its cruise begins.
 void ToCruise(Hosted &hosted)
 {
-	// At the start Phestos is live, where the ship is docked, and Briseis her starting report.
+	// At the start Phestos is live, where the ship is docked, and Briseis's published.
 	CHECK(hosted.Market(kPhestos).live);
-	CHECK(hosted.Market(kBriseis).report.source == World::Source::Starting);
+	CHECK(hosted.Market(kBriseis).report.source == World::Source::Published);
 	CHECK_FALSE(hosted.Market(kBriseis).live);
 
 	// Bought: the goods are the company's at Phestos, and the hold is as it was.
@@ -464,9 +464,9 @@ void ToCruise(Hosted &hosted)
 	        Company::Upgrade{"Ship1", "OfferCargoHolds", 1}) == Result::NotDocked);
 	CHECK(Business{hosted.Seen()} == before);
 
-	// Phestos's report froze at the step before the ship left its pad.
+	// Phestos's report is the published one once the ship has left its pad.
 	CHECK_FALSE(hosted.Market(kPhestos).live);
-	CHECK(hosted.Market(kPhestos).report.observed == left - 1);
+	CHECK(hosted.Market(kPhestos).report.observed < left);
 
 	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Ship1().journey->leg != Leg::Cruising;
 	     ++step)
@@ -505,7 +505,7 @@ void FromCruise(Hosted &hosted)
 	CHECK(Aboard(arrived, kGood) == 2);
 	CHECK(Aboard(arrived, kCartridges) == 1);
 
-	// Briseis is live now, and Phestos as it froze.
+	// Briseis is live now, and Phestos published.
 	CHECK(hosted.Market(kBriseis).live);
 	CHECK(hosted.Market(kBriseis).report.source == World::Source::Docked);
 	CHECK_FALSE(hosted.Market(kPhestos).live);
@@ -660,7 +660,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x4f02cb6e34557660ULL);
+	CHECK(hosted.world.StateHash() == 0xc50904e8679c8a5cULL);
 }
 
 
@@ -713,7 +713,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x4f02cb6e34557660ULL);
+	CHECK(restored.world.StateHash() == 0xc50904e8679c8a5cULL);
 }
 
 
@@ -905,7 +905,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x262b02c81bb11644ULL);
+	CHECK(hosted.world.StateHash() == 0xff71f63ad24a175bULL);
 }
 
 
@@ -950,7 +950,7 @@ void Manned(Hosted &hosted, bool fullHold)
 	hosted.creditBreach.reset();
 	const std::uint64_t ballast = fullHold ? hosted.Ship1().hold - 2 : 0;
 	std::erase_if(
-	    registry.get<World::Reports>(hosted.services.identities.Find(Kind::Principal, "Ada")).reports,
+	    registry.get<World::Reports>(*registry.view<World::Reports>().begin()).reports,
 	    [](const World::Report &report)
 	    { return report.venueId != kPhestos && report.venueId != kBriseis; });
 	if (ballast > 0)
@@ -1302,12 +1302,13 @@ std::uint64_t BrokerTotes(const Hosted &hosted, std::string_view venueId, std::s
 }
 
 
-// Ada provisioned at Phestos, her starting reports the markets as they stand, Phestos's Highport and
+// Ada provisioned at Phestos, the reports published the markets as they stand, Phestos's Highport and
 // Briseis's alone, so her trades are between the planets rather than hops round Phestos's orbit, which
 // make more an hour (W21), and her ship's standing policy on: the ship's ID, its cruise the drive's
 // power law.
 std::string Trader(Hosted &hosted)
 {
+	Trade::Publish(hosted.world, hosted.services.identities, hosted.services.fleet.Content());
 	REQUIRE(
 	    hosted.Run(
 	        kHost, Company::kProvision, Company::kVersion,
@@ -1326,7 +1327,7 @@ std::string Trader(Hosted &hosted)
 		}
 	REQUIRE_FALSE(shipId.empty());
 	std::erase_if(
-	    registry.get<World::Reports>(hosted.services.identities.Find(Kind::Principal, "Ada")).reports,
+	    registry.get<World::Reports>(*registry.view<World::Reports>().begin()).reports,
 	    [](const World::Report &report)
 	    { return report.venueId != kPhestos && report.venueId != kBriseis; });
 	REQUIRE(
@@ -1516,6 +1517,7 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 	for (const auto [entity, order] : registry.view<World::Order>().each())
 		if (order.ownerKind == Kind::Company && order.ownerId == "Company1")
 			order.expiresStep = std::numeric_limits<std::uint64_t>::max();
+	Trade::Publish(hosted.world, hosted.services.identities, content);
 	REQUIRE(
 	    hosted.Run(
 	        kHost, Company::kProvision, Company::kVersion,
@@ -1934,7 +1936,7 @@ TEST_CASE("A laden policy's burn is one its tanks fly once refuelled by whole to
 	// Fixture bootstrap: Phestos and Briseis her only reports, her hold all but full and her tanks low,
 	// so whole totes of reaction mass leave them short of full.
 	std::erase_if(
-	    registry.get<World::Reports>(hosted.services.identities.Find(Kind::Principal, "Ada")).reports,
+	    registry.get<World::Reports>(*registry.view<World::Reports>().begin()).reports,
 	    [](const World::Report &report)
 	    { return report.venueId != kPhestos && report.venueId != kBriseis; });
 	registry.get<World::Cargo>(hosted.Ship())
@@ -2506,7 +2508,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xe0f2e6ac9735e2a3ULL);
+	CHECK(hosted.world.StateHash() == 0x66f625b947d15ce7ULL);
 }
 
 
@@ -2657,7 +2659,7 @@ void Join(Hosted &hosted)
 		return *found;
 	};
 	CHECK(market(kGlaukos).live);
-	CHECK(market(kCassiopea).report.source == World::Source::Starting);
+	CHECK(market(kCassiopea).report.source == World::Source::Published);
 	CHECK_FALSE(market(kCassiopea).live);
 	const Manifest::Query::Snapshot joined = beas();
 	REQUIRE(joined.companies.size() == 1);
@@ -2863,5 +2865,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x06d8833ec732b14eULL);
+	CHECK(hosted.world.StateHash() == 0x7502cbe075cbf4e2ULL);
 }

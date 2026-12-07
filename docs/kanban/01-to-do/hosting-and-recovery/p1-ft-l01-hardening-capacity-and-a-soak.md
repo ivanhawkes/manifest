@@ -98,6 +98,14 @@ In this order; the engine's parts follow
    costs to found, and each region's health and happiness logged monthly. It runs after
    [L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md), which changes what auto-trading earns. A full study, with
    players that hoard and corner markets, waits for L02 to L06.
+   *Under way (2026-12-07):* the session cap (128), `--speed` and the autopilot bots are built. At real
+   time, 60 bots in the `stargates` world (24 stations) take 1.7 ms at most to advance and 10 ms to
+   publish, after 15 ms as all 60 choose a first trade; that choice was a 2.6 s stall before the search
+   was pruned and the reports shared. In the two-planet world before that, sixty bots' snapshot took
+   325 ms by day 5 on a busy machine, past L40's bound, and ten bots' 152 ms by day 30. A world of 60
+   ships is seldom quiet, about 0.4 ms a step, so a simulated day takes over half an hour; a year's life
+   at 60 is out of reach until that falls. Still to do: the 5, 10 and 60 runs in the new world, recovery
+   time, and the limits as constants.
 4. **Packaging and hardening.** For the user's servers, a Nix package and a NixOS module running the
    server as a service; for those who host their own, a systemd unit in the bundle, whose glibc floor
    of 2.39 covers Ubuntu 24.04, Debian 13 and Fedora 40 on. Either way: its own user,

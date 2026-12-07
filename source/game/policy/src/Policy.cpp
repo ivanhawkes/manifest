@@ -7,6 +7,7 @@
 #include <functional>
 #include <initializer_list>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -30,6 +31,7 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Markets.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Policy
@@ -134,13 +136,13 @@ std::int64_t Added(std::int64_t left, std::int64_t right)
 
 
 const World::Line *LineOf(
-    const World::Reports &reports, std::string_view venueId, std::string_view itemId)
+    const World::Markets &markets, std::string_view venueId, std::string_view itemId)
 {
-	const auto report = std::ranges::find(reports.reports, venueId, &World::Report::venueId);
-	if (report == reports.reports.end())
+	const World::Report *pReport = markets.Find(venueId);
+	if (!pReport)
 		return nullptr;
-	const auto line = std::ranges::find(report->lines, itemId, &World::Line::itemId);
-	return line == report->lines.end() ? nullptr : &*line;
+	const auto line = std::ranges::find(pReport->lines, itemId, &World::Line::itemId);
+	return line == pReport->lines.end() ? nullptr : &*line;
 }
 
 
@@ -325,8 +327,8 @@ std::uint64_t RefuelTotes(
 // The route's legs flown at the thrust, as EstimateRoute is.
 Route Priced(
     const entt::registry &registry, const World::Identities &identities,
-    const Content::ContentSet &content, entt::entity ship, const std::vector<Leg> &legs,
-    std::uint32_t thrustBps, double lotTonnes)
+    const Content::ContentSet &content, entt::entity ship, const World::Markets &markets,
+    const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes)
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
@@ -357,11 +359,6 @@ Route Priced(
 	                   (current.reactionMass + current.pellets) / kKilogramsPerTonne;
 	const auto *pRefuel = registry.try_get<const World::Refuel>(ship);
 	const bool refuels = !pRefuel || pRefuel->enabled;
-	const std::string &principalId =
-	    registry.get<const World::Company>(Required(identities, Kind::Company, record.companyId))
-	        .principalId;
-	const auto *pReports =
-	    registry.try_get<const World::Reports>(Required(identities, Kind::Principal, principalId));
 
 	// What refuelling where reaction mass is sold leaves in the tanks: whole totes up to their room, as
 	// Company's refuel buys it.
@@ -429,10 +426,10 @@ Route Priced(
 		const auto sold = [&](const std::string &itemId) -> const World::Line *
 		{
 			const World::Line *pLine =
-			    refuels && pReports && !leg.fromId.empty() &&
+			    refuels && !leg.fromId.empty() &&
 			            Trade::MayBuy(
 			                registry, identities, content, record.companyId, leg.fromId, itemId)
-			        ? LineOf(*pReports, leg.fromId, itemId)
+			        ? LineOf(markets, leg.fromId, itemId)
 			        : nullptr;
 			return pLine && !pLine->asks.empty() ? pLine : nullptr;
 		};
@@ -524,6 +521,7 @@ struct Context
 	// it first blocked at.
 	World::Blockage was{World::Blockage::None};
 	std::uint64_t wasSince{0};
+	mutable std::optional<World::Markets> markets{};
 
 
 	entt::registry &Registry() const
@@ -555,7 +553,7 @@ struct Context
 	Route Priced(const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes) const
 	{
 		return ::Manifest::Policy::Priced(
-		    Registry(), rules.identities, rules.content, ship, legs, thrustBps, lotTonnes);
+		    Registry(), rules.identities, rules.content, ship, Markets(), legs, thrustBps, lotTonnes);
 	}
 
 
@@ -572,10 +570,12 @@ struct Context
 	}
 
 
-	const World::Reports &Reports() const
+	// What its owner knows of the markets, as they stand when the job first looks this step.
+	const World::Markets &Markets() const
 	{
-		return Registry().get<const World::Reports>(
-		    Required(rules.identities, Kind::Principal, owner.id));
+		if (!markets)
+			markets = World::MarketsFor(Registry(), rules.identities, owner.id, world.Clock().Step());
+		return *markets;
 	}
 
 
@@ -889,7 +889,7 @@ std::optional<std::int64_t> WalkLimit(
 // scenario's order of source, item, destination and thrust.
 std::optional<Deal> ChooseTrade(const Context &context)
 {
-	const World::Reports &reports = context.Reports();
+	const World::Markets &reports = context.Markets();
 	const World::Ship &record = context.Record();
 	const std::int64_t balance = context.Balance();
 	const std::uint64_t free = context.FreeHold();
@@ -898,75 +898,139 @@ std::optional<Deal> ChooseTrade(const Context &context)
 	const std::vector<std::uint32_t> listed =
 	    fixed != 0 ? std::vector{fixed} : context.rules.content.tuning.fuel.thrustSharesBps;
 
-	// Each route's legs, by source and destination, between venues with a pad the hull fits.
 	std::vector<bool> fits(venues.size());
 	for (std::size_t venue = 0; venue < venues.size(); ++venue)
 		fits[venue] = context.Fits(venues[venue]);
-	std::vector<std::vector<Leg>> routes(venues.size() * venues.size());
-	for (std::size_t source = 0; source < venues.size(); ++source)
-		for (std::size_t destination = 0; destination < venues.size(); ++destination)
-			if (source != destination && fits[source] && fits[destination])
-				routes[(source * venues.size()) + destination] =
-				    context.Legs(venues[source], venues[destination]);
 
-	std::optional<Deal> best;
-	double bestRate = 0.0;
+	// A route between two venues with a pad the hull fits, its least seconds, at the most thrust, and
+	// what it costs whatever the burn, its fees and tolls.
+	struct Way
+	{
+		std::vector<Leg> legs;
+		double seconds{0.0};
+		std::int64_t fees{0};
+	};
+	std::map<std::pair<std::size_t, std::size_t>, Way> ways;
+	const auto wayOf = [&](std::size_t source, std::size_t destination) -> const Way &
+	{
+		const auto [at, added] = ways.try_emplace({source, destination});
+		if (added)
+		{
+			Way &way = at->second;
+			way.legs = context.Legs(venues[source], venues[destination]);
+			way.seconds =
+			    context.Priced(way.legs, fixed != 0 ? fixed : World::kFullThrustBps, 0.0).seconds;
+			for (const Leg &leg : way.legs)
+				way.fees = Added(way.fees, leg.fee);
+		}
+		return at->second;
+	};
+
+	// A trade that might make something, in the scenario's order, and more an hour than it can make:
+	// the best prices for all the totes there are and the account covers, over the least seconds.
+	struct Candidate
+	{
+		std::size_t source{0};
+		std::size_t destination{0};
+		const Rules::Item *pItem{nullptr};
+		const World::Line *pAsk{nullptr};
+		const World::Line *pBid{nullptr};
+		const Way *pWay{nullptr};
+		double most{0.0};
+	};
+
+	// Past what rounding each fill to a credit can add.
+	constexpr double kRounding = 16.0;
+	std::vector<Candidate> candidates;
 	for (std::size_t source = 0; source < venues.size(); ++source)
 		for (const Rules::Item &item : context.rules.items)
 		{
 			const World::Line *pAsk = LineOf(reports, venues[source], item.itemId);
 			if (!pAsk || pAsk->asks.empty() || !fits[source])
 				continue;
+			const double units = context.UnitsPerTote(item.itemId);
+			const double cost = static_cast<double>(pAsk->Ask()) * units / kMicrocreditsPerCredit;
 			for (std::size_t destination = 0; destination < venues.size(); ++destination)
 			{
 				const World::Line *pBid = LineOf(reports, venues[destination], item.itemId);
-				if (destination == source || !pBid || pBid->bids.empty() || !fits[destination])
-					continue;
 
-				// No charge is below 0, so a bid no higher than the ask makes nothing: most pairs,
-				// passed over before they are priced.
-				if (pBid->Bid() <= pAsk->Ask())
+				// No charge is below 0, so a bid no higher than the ask makes nothing.
+				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() || !fits[destination])
 					continue;
-				const std::vector<Leg> &legs = routes[(source * venues.size()) + destination];
-				const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)
-				{
-					return context.Priced(
-					    legs, thrustBps, static_cast<double>(totes) * item.tonnesPerTote);
-				};
-				std::vector<std::uint32_t> thrusts = listed;
-				const std::uint64_t most = std::min({Totes(pAsk->asks), Totes(pBid->bids), free});
-				if (fixed == 0 &&
-				    std::ranges::any_of(
-				        listed, [&](std::uint32_t bps) { return !priced(bps, most).fuelled; }))
-					if (const std::optional<std::uint32_t> thrust =
-					        MostThrust([&](std::uint32_t bps) { return priced(bps, most).fuelled; });
-					    thrust && std::ranges::find(thrusts, *thrust) == thrusts.end())
-						thrusts.push_back(*thrust);
-				for (const std::uint32_t thrustBps : thrusts)
-				{
-					const ChargesOf chargesOf = [&](std::uint64_t totes)
-					{
-						const Route route = priced(thrustBps, totes);
-						return route.fuelled ? std::optional{route.charges} : std::nullopt;
-					};
-					std::optional<Deal> trade =
-					    Estimate(context, item.itemId, *pAsk, *pBid, chargesOf, balance, free);
-					if (!trade || trade->estimate <= context.Policy().targetProfit)
-						continue;
-					const double rate =
-					    static_cast<double>(trade->estimate) / priced(thrustBps, 0).seconds;
-					const bool docked = record.dockedAt == venues[source];
-					if (best && (rate < bestRate ||
-					             (rate == bestRate && (!docked || record.dockedAt == best->sourceId))))
-						continue;
-					trade->sourceId = venues[source];
-					trade->destinationId = venues[destination];
-					trade->thrustBps = thrustBps;
-					best = std::move(trade);
-					bestRate = rate;
-				}
+				const auto totes =
+				    static_cast<double>(std::min({Totes(pAsk->asks), Totes(pBid->bids), free}));
+				const double covered = std::floor(static_cast<double>(balance) / cost) + 1.0;
+				const double gain =
+				    std::min(totes, covered) *
+				    (static_cast<double>(pBid->Bid() - pAsk->Ask()) * units / kMicrocreditsPerCredit);
+				if (gain + kRounding <= static_cast<double>(context.Policy().targetProfit))
+					continue;
+				const Way &way = wayOf(source, destination);
+				const double profit = gain + kRounding - static_cast<double>(way.fees);
+				if (profit > static_cast<double>(context.Policy().targetProfit))
+					candidates.push_back(
+					    {source, destination, &item, pAsk, pBid, &way, profit / way.seconds});
 			}
 		}
+
+	std::optional<Deal> best;
+	double bestRate = 0.0;
+	const auto weigh = [&](const Candidate &candidate)
+	{
+		const Rules::Item &item = *candidate.pItem;
+		const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)
+		{
+			return context.Priced(
+			    candidate.pWay->legs, thrustBps, static_cast<double>(totes) * item.tonnesPerTote);
+		};
+		std::vector<std::uint32_t> thrusts = listed;
+		const std::uint64_t most =
+		    std::min({Totes(candidate.pAsk->asks), Totes(candidate.pBid->bids), free});
+		if (fixed == 0 &&
+		    std::ranges::any_of(listed, [&](std::uint32_t bps) { return !priced(bps, most).fuelled; }))
+			if (const std::optional<std::uint32_t> thrust =
+			        MostThrust([&](std::uint32_t bps) { return priced(bps, most).fuelled; });
+			    thrust && std::ranges::find(thrusts, *thrust) == thrusts.end())
+				thrusts.push_back(*thrust);
+		for (const std::uint32_t thrustBps : thrusts)
+		{
+			const ChargesOf chargesOf = [&](std::uint64_t totes)
+			{
+				const Route route = priced(thrustBps, totes);
+				return route.fuelled ? std::optional{route.charges} : std::nullopt;
+			};
+			std::optional<Deal> trade = Estimate(
+			    context, item.itemId, *candidate.pAsk, *candidate.pBid, chargesOf, balance, free);
+			if (!trade || trade->estimate <= context.Policy().targetProfit)
+				continue;
+			const double rate = static_cast<double>(trade->estimate) / priced(thrustBps, 0).seconds;
+			const bool docked = record.dockedAt == venues[candidate.source];
+			if (best && (rate < bestRate ||
+			             (rate == bestRate && (!docked || record.dockedAt == best->sourceId))))
+				continue;
+			trade->sourceId = venues[candidate.source];
+			trade->destinationId = venues[candidate.destination];
+			trade->thrustBps = thrustBps;
+			best = std::move(trade);
+			bestRate = rate;
+		}
+	};
+
+	// The likeliest weighed first, for a rate to beat, then every one that could match it in the
+	// scenario's order, so the choice is the one weighing them all makes: a small share of them.
+	std::vector<const Candidate *> likeliest;
+	likeliest.reserve(candidates.size());
+	for (const Candidate &candidate : candidates)
+		likeliest.push_back(&candidate);
+	std::ranges::stable_sort(likeliest, std::greater{}, &Candidate::most);
+	for (auto at = likeliest.begin(); at != likeliest.end() && !best; ++at)
+		weigh(**at);
+	const double beat = bestRate;
+	best.reset();
+	bestRate = 0.0;
+	for (const Candidate &candidate : candidates)
+		if (candidate.most >= std::max(beat, bestRate))
+			weigh(candidate);
 	return best;
 }
 
@@ -983,7 +1047,7 @@ std::optional<std::string> ChooseDestination(const Context &context)
 	std::int64_t bestEstimate = 0;
 	for (const std::string &venueId : context.rules.venues)
 	{
-		const World::Line *pBid = LineOf(context.Reports(), venueId, job.itemId);
+		const World::Line *pBid = LineOf(context.Markets(), venueId, job.itemId);
 		if (!pBid || pBid->bids.empty() || !context.Fits(venueId))
 			continue;
 		const Route route = context.Priced(context.Legs({}, venueId), context.Thrust(), 0.0);
@@ -1058,7 +1122,7 @@ struct Tendered
 std::optional<Tendered> ChooseTender(const Context &context, const std::optional<Deal> &trade)
 {
 	const entt::registry &registry = context.Registry();
-	const World::Reports &reports = context.Reports();
+	const World::Markets &reports = context.Markets();
 	const std::string &companyId = context.Record().companyId;
 	const std::uint64_t now = context.world.Clock().Step();
 	const std::uint64_t free = context.FreeHold();
@@ -1224,7 +1288,7 @@ bool Choose(const Context &context)
 void Buy(const Context &context)
 {
 	World::Job &job = context.Job();
-	const World::Reports &reports = context.Reports();
+	const World::Markets &reports = context.Markets();
 	const World::Line *pAsk = LineOf(reports, job.sourceId, job.itemId);
 	const World::Line *pBid = LineOf(reports, job.destinationId, job.itemId);
 	const std::vector<Leg> legs = context.Legs(job.sourceId, job.destinationId);
@@ -1279,7 +1343,7 @@ void Sell(const Context &context)
 	const std::string venueId = context.Record().dockedAt;
 	const auto [least, whole] = Floor(job, policy);
 	const std::optional<std::int64_t> limit = WalkLimit(
-	    LineOf(context.Reports(), venueId, job.itemId), least, job.totes,
+	    LineOf(context.Markets(), venueId, job.itemId), least, job.totes,
 	    context.UnitsPerTote(job.itemId), context.rules.feeBps);
 	if (!limit)
 		return context.Block(World::Blockage::NoTrade);
@@ -1330,7 +1394,7 @@ void BuyOwed(const Context &context)
 		job = World::Job{};
 		return;
 	}
-	const World::Line *pAsk = LineOf(context.Reports(), job.sourceId, job.itemId);
+	const World::Line *pAsk = LineOf(context.Markets(), job.sourceId, job.itemId);
 	const std::uint64_t totes = std::min(
 	    {pTender->totes - pTender->delivered, context.FreeHold(), pAsk ? Totes(pAsk->asks) : 0});
 	const std::optional<Walked> walked =
@@ -1642,8 +1706,14 @@ Route EstimateRoute(
     const Content::ContentSet &content, entt::entity ship, std::string_view sourceId,
     std::string_view destinationId, std::uint32_t thrustBps, double lotTonnes)
 {
+	const std::string &companyId = registry.get<const World::Ship>(ship).companyId;
 	return Priced(
 	    registry, identities, content, ship,
+	    World::MarketsFor(
+	        registry, identities,
+	        registry.get<const World::Company>(Required(identities, Kind::Company, companyId))
+	            .principalId,
+	        0),
 	    Legs(registry, identities, content, ship, sourceId, destinationId), thrustBps, lotTonnes);
 }
 
@@ -1775,9 +1845,9 @@ void Register(
 	     // What the commands it sends write, besides its own.
 	     .access = Access::Of<
 	                   World::Policy, World::Job, World::Ship, World::Company, World::Reports,
-	                   World::Fees, World::Journey, World::Account, World::Stock, World::Order,
-	                   World::Identity, World::Cargo, World::Systems, World::Paid, World::Tender,
-	                   World::Bid, Jettison::Sim::Transform, Jettison::Dock::Platform,
+	                   World::Sales, World::Fees, World::Journey, World::Account, World::Stock,
+	                   World::Order, World::Identity, World::Cargo, World::Systems, World::Paid,
+	                   World::Tender, World::Bid, Jettison::Sim::Transform, Jettison::Dock::Platform,
 	                   Jettison::Physics::OnRails, Jettison::Sim::InFrame>()
 	                   .Writing<
 	                       World::Job, World::Order, World::Account, World::Stock, World::Identity,

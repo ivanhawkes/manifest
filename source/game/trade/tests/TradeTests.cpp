@@ -1,6 +1,7 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -22,6 +23,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;
@@ -745,20 +747,21 @@ void Dock(Hosted &hosted, std::string_view ship, std::string_view venue)
 }
 
 
-const World::Reports &ReportsOf(const Hosted &hosted, std::string_view principal)
+// What the player knows of the venue's market now: live where a ship of theirs is docked.
+World::Report ReportOf(const Hosted &hosted, std::string_view principal, std::string_view venue)
 {
-	const entt::entity entity = hosted.identities.Find(Kind::Principal, std::string{principal});
-	REQUIRE(entity != entt::null);
-	return hosted.world.Registry().get<const World::Reports>(entity);
+	const World::Markets markets = World::MarketsFor(
+	    hosted.world.Registry(), hosted.identities, principal, hosted.world.Clock().Step());
+	const World::Report *pReport = markets.Find(venue);
+	REQUIRE(pReport != nullptr);
+	return *pReport;
 }
 
 
-World::Report ReportOf(const Hosted &hosted, std::string_view principal, std::string_view venue)
+World::Reports &Published(Hosted &hosted)
 {
-	const std::vector<World::Report> &reports = ReportsOf(hosted, principal).reports;
-	const auto report = std::ranges::find(reports, venue, &World::Report::venueId);
-	REQUIRE(report != reports.end());
-	return *report;
+	entt::registry &registry = hosted.world.Registry();
+	return registry.get<World::Reports>(*registry.view<World::Reports>().begin());
 }
 
 
@@ -780,82 +783,62 @@ World::Report Current(const Hosted &hosted, std::string_view venue, std::uint64_
 } // namespace
 
 
-TEST_CASE("A new player sees their own station live, and the rest of their system as it was at spawn")
+TEST_CASE("A player sees the market they are docked at live, and every other half an hour late")
 {
 	Hosted hosted{true};
 	Provision(hosted, "Cai");
-	REQUIRE(hosted.world.Clock().Step() == 1);
+	const std::uint64_t delay = static_cast<std::uint64_t>(
+	    std::llround(Trading().tuning.market.reportDelaySeconds / hosted.world.FixedStep()));
+	REQUIRE(delay == 1800);
+	CHECK(ReportOf(hosted, "Cai", kPhestos) == Current(hosted, kPhestos, hosted.world.Clock().Step()));
+	CHECK(Published(hosted).reports.size() == Trading().scenarios.at(Trading().scenario).venues.size());
+	const World::Report start = ReportOf(hosted, "Cai", kBriseis);
+	CHECK(start.source == World::Source::Published);
+	CHECK(start.observed == 0);
 
-	// Docked at Phestos, observed as the step ended; Briseis a starting report from the step's start.
-	CHECK(ReportOf(hosted, "Cai", kPhestos) == Current(hosted, kPhestos, 1));
-	World::Report spawn = Current(hosted, kBriseis, 0);
-	spawn.source = World::Source::Starting;
-	const World::Report brine = ReportOf(hosted, "Cai", kBriseis);
-	CHECK(brine == spawn);
-
-	// Its own and its system's eleven other stations, the yards among them.
-	CHECK(ReportsOf(hosted, "Cai").reports.size() == 12);
-	CHECK(LineOf(brine, "ItemSalt").Ask() > 0);
-	CHECK(LineOf(brine, "ItemSalt").sold == 0);
-	CHECK(LineOf(brine, "ItemSalt").lastPrice == 0);
-
-	// A trade at Briseis, unseen: the report and its observation stay as they were.
-	const World::Line salt = LineOf(brine, "ItemSalt");
-	REQUIRE(hosted.Place(kAda, Side::Buy, 1, salt.Ask(), "ItemSalt", kBriseis) == Result::Succeeded);
+	// A trade at Briseis is in no report published before one taken after it, a delay late, and each
+	// report published is from half an hour before.
+	REQUIRE(
+	    hosted.Place(kAda, Side::Buy, 1, LineOf(start, "ItemSalt").Ask(), "ItemSalt", kBriseis) ==
+	    Result::Succeeded);
 	const std::uint64_t traded = hosted.world.Clock().Step() - 1;
-	CHECK(ReportOf(hosted, "Cai", kBriseis) == brine);
-	CHECK(ReportOf(hosted, "Cai", kPhestos).observed == hosted.world.Clock().Step());
+	World::Report seen = start;
+	while (seen.observed <= traded && hosted.world.Clock().Step() < 3 * delay)
+	{
+		CHECK(LineOf(seen, "ItemSalt").lastPrice == 0);
+		hosted.world.Step();
+		seen = ReportOf(hosted, "Cai", kBriseis);
+	}
+	CHECK(seen.observed + delay == hosted.world.Clock().Step());
+	CHECK(LineOf(seen, "ItemSalt").lastStep == traded);
 
-	// Docked at Briseis it is live there, the trade in it once; Phestos stays as it was when the ship
-	// left.
+	// Docked there, it is live; and the market left is the published one again.
 	Dock(hosted, "Ship1", kBriseis);
-	const std::uint64_t left = hosted.world.Clock().Step();
-	hosted.world.Step();
-	const World::Report live = ReportOf(hosted, "Cai", kBriseis);
-	CHECK(live.source == World::Source::Docked);
-	CHECK(live.observed == hosted.world.Clock().Step());
-	CHECK(LineOf(live, "ItemSalt").sold == 1);
-	CHECK(LineOf(live, "ItemSalt").lastPrice == salt.Ask());
-	CHECK(LineOf(live, "ItemSalt").lastStep == traded);
-	const World::Report phestos = ReportOf(hosted, "Cai", kPhestos);
-	CHECK(phestos.observed == left);
-	REQUIRE(hosted.Place(kAda, Side::Buy, 1, LineOf(phestos, "ItemFurs").Ask()) == Result::Succeeded);
-	CHECK(ReportOf(hosted, "Cai", kPhestos) == phestos);
-	CHECK(LineOf(Current(hosted, kPhestos, 0), "ItemFurs").sold == 1);
+	CHECK(ReportOf(hosted, "Cai", kBriseis) == Current(hosted, kBriseis, hosted.world.Clock().Step()));
+	CHECK(ReportOf(hosted, "Cai", kPhestos).source == World::Source::Published);
+
+	// No one the world does not have knows any.
+	CHECK(
+	    World::MarketsFor(hosted.world.Registry(), hosted.identities, "Nobody", 0).pPublished ==
+	    nullptr);
 }
 
 
-TEST_CASE("A fleet's second ship keeps a station live; as the last leaves, the step's trades go unseen")
+TEST_CASE("The markets' reports are taken in turn, no two in one step")
 {
 	Hosted hosted{true};
-	Provision(hosted, "Cai");
-	Provision(hosted, "Dee");
-	entt::registry &registry = hosted.world.Registry();
-	const entt::entity second = hosted.identities.Create(registry, Kind::Ship, "ShipX");
-	registry.emplace<World::Ship>(
-	    second, "Company1", Trading().scenarios.at(Trading().scenario).starterHull,
-	    std::string{kPhestos});
-
-	Dock(hosted, "Ship1", "");
-	hosted.world.Step();
-	CHECK(ReportOf(hosted, "Cai", kPhestos).observed == hosted.world.Clock().Step());
-
-	// The last of Cai's ships leaves in the step Ada buys there.
-	const World::Report before = ReportOf(hosted, "Cai", kPhestos);
-	Dock(hosted, "ShipX", "");
-	REQUIRE(hosted.Place(kAda, Side::Buy, 2, LineOf(before, "ItemFurs").Ask()) == Result::Succeeded);
-	CHECK(ReportOf(hosted, "Cai", kPhestos) == before);
-	const World::Report dees = ReportOf(hosted, "Dee", kPhestos);
-	CHECK(dees.observed == hosted.world.Clock().Step());
-	CHECK(LineOf(dees, "ItemFurs").sold == 2);
-	CHECK(dees != ReportOf(hosted, "Cai", kPhestos));
+	std::map<std::uint64_t, int> taken;
+	for (int step = 0; step < 1800; ++step)
+		hosted.world.Step();
+	for (const World::Report &report : Published(hosted).pending)
+		++taken[report.observed];
+	CHECK(taken.size() == Published(hosted).pending.size());
 }
 
 
-TEST_CASE("A report's sales are its window's fills, each once, and a frozen report keeps its window")
+TEST_CASE("A report's sales are its window's fills, each once")
 {
 	Hosted hosted{true};
-	Provision(hosted, "Cai");
 	Provision(hosted, "Dee");
 	const std::uint64_t window = SalesWindowSteps(hosted.world, Trading());
 	REQUIRE(window == 3600);
@@ -877,11 +860,6 @@ TEST_CASE("A report's sales are its window's fills, each once, and a frozen repo
 	CHECK(LineOf(dees, "ItemLentils").sold == 0);
 	CHECK(dees.since == 0);
 
-	// Cai's ship leaves, and Cai's report stops with it.
-	Dock(hosted, "Ship1", "");
-	hosted.world.Step();
-	const World::Report frozen = ReportOf(hosted, "Cai", kPhestos);
-
 	// The window moves past the first fill, then past every fill, the last sale kept.
 	while (hosted.world.Clock().Step() < first + window + 1)
 		hosted.world.Step();
@@ -895,68 +873,29 @@ TEST_CASE("A report's sales are its window's fills, each once, and a frozen repo
 	CHECK(LineOf(dees, "ItemFurs").lastStep == last - 1);
 	CHECK(LineOf(dees, "ItemFurs").lastPrice == furs);
 	CHECK(LineOf(dees, "ItemCopper").lastStep == last);
-
-	CHECK(ReportOf(hosted, "Cai", kPhestos) == frozen);
-	CHECK(LineOf(frozen, "ItemFurs").sold == 3);
 }
 
 
-TEST_CASE("A new player's starting reports are of their own system and the ones directly connected")
-{
-	Manifest::Content::ScenarioDefinition scenario;
-	scenario.systems = {
-	    {"SystemA", "A", {{"SystemB"}}},
-	    {"SystemB", "B", {{"SystemD"}}},
-	    {"SystemC", "C", {{"SystemA"}}},
-	    {"SystemD", "D", {}}};
-	for (const auto &[venue, system] :
-	     {std::pair{"VenueA1", "SystemA"},
-	      {"VenueB1", "SystemB"},
-	      {"VenueA2", "SystemA"},
-	      {"VenueC1", "SystemC"},
-	      {"VenueD1", "SystemD"}})
-	{
-		Manifest::Content::VenueDefinition &added = scenario.venues.emplace_back();
-		added.venueId = venue;
-		added.systemId = system;
-	}
-	CHECK(
-	    StartingVenues(scenario, "VenueA1") ==
-	    std::vector<std::string>{"VenueB1", "VenueA2", "VenueC1"});
-	CHECK(StartingVenues(scenario, "VenueC1") == std::vector<std::string>{"VenueA1", "VenueA2"});
-	CHECK(StartingVenues(scenario, "VenueD1") == std::vector<std::string>{"VenueB1"});
-	CHECK(StartingVenues(scenario, "VenueNowhere").empty());
-}
-
-
-TEST_CASE("A save keeps each player's reports and each market's sales, and refuses a report of nowhere")
+TEST_CASE("A save keeps the published reports and each market's sales, and refuses a report of nowhere")
 {
 	Hosted hosted{true};
 	Provision(hosted, "Cai");
 	REQUIRE(
 	    hosted.Place(kAda, Side::Buy, 1, LineOf(ReportOf(hosted, "Cai", kPhestos), "ItemFurs").Ask()) ==
 	    Result::Succeeded);
-	Dock(hosted, "Ship1", "");
-	hosted.world.Step();
-	const std::vector<std::byte> save = hosted.world.Save();
-
 	Hosted loaded;
-	loaded.world.Load(save);
-	CHECK(ReportsOf(loaded, "Cai") == ReportsOf(hosted, "Cai"));
+	loaded.world.Load(hosted.world.Save());
+	CHECK(Published(loaded) == Published(hosted));
 	CHECK(Current(loaded, kPhestos, 0) == Current(hosted, kPhestos, 0));
-	Dock(loaded, "Ship1", kPhestos);
-	Dock(hosted, "Ship1", kPhestos);
-	loaded.world.Step();
-	hosted.world.Step();
+	for (int step = 0; step < 1800; ++step)
+	{
+		loaded.world.Step();
+		hosted.world.Step();
+	}
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
-	CHECK(LineOf(ReportOf(loaded, "Cai", kPhestos), "ItemFurs").sold == 1);
-
-	entt::registry &registry = hosted.world.Registry();
 
 	// The last, so the reports stay in order.
-	registry.get<World::Reports>(hosted.identities.Find(Kind::Principal, "Cai"))
-	    .reports.back()
-	    .venueId = "VenueZNowhere";
+	Published(hosted).reports.back().venueId = "VenueZNowhere";
 	CHECK_THROWS_WITH_AS(
 	    loaded.world.Load(hosted.world.Save()), doctest::Contains("a venue the world does not hold"),
 	    Jettison::Serialise::FormatError);

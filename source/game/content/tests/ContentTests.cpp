@@ -1010,16 +1010,6 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    trading, "version: 1\nsystems: !append [{systemId: SystemFar}]\n",
 	    "systems 'SystemFar' has no Space.StarSystem 'system-far' that resolves");
 	CheckRefused(
-	    trading,
-	    "version: 1\nsystems: !merge=systemId\n  - {systemId: SystemAlba, connections: [{systemId: "
-	    "SystemFar}]}\n",
-	    "systems 'SystemAlba' connects to 'SystemFar', which is no other system of the scenario");
-	CheckRefused(
-	    trading,
-	    "version: 1\nsystems: !merge=systemId\n  - {systemId: SystemAlba, connections: [{systemId: "
-	    "SystemAlba}]}\n",
-	    "systems 'SystemAlba' connects to 'SystemAlba', which is no other system of the scenario");
-	CheckRefused(
 	    "defs/systems/system-alba.patch.yaml",
 	    "version: 1\nbodies: !merge=name\n  - {name: VenueBreidablik, parent: PlanetNowhere}\n",
 	    "VenueBreidablik");
