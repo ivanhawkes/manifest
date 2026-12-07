@@ -1768,39 +1768,35 @@ std::uint64_t ReportSlot(const Rules &rules, std::size_t venue)
 }
 
 
-// Each venue whose turn the step observed is: the report taken a delay ago published, and one taken now
-// to follow it. A venue with none published keeps none.
-void Observe(SimWorld &world, const Rules &rules, std::uint64_t observed)
+// Each venue whose turn one of the steps observed is, those after the first to the last, a turn at a
+// time: the report taken a delay ago published, and one taken then to follow it. A venue with none
+// published keeps none. Nothing but the clock may have moved over the steps.
+void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint64_t last)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Observe");
 	for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
 		for (std::size_t venue = 0; venue < rules.venueOrder.size(); ++venue)
 		{
-			if (observed % rules.reportSteps != ReportSlot(rules, venue))
+			const std::uint64_t slot = ReportSlot(rules, venue);
+			const std::uint64_t first = after + 1;
+			std::uint64_t observed =
+			    first + (slot + rules.reportSteps - first % rules.reportSteps) % rules.reportSteps;
+			if (observed > last)
 				continue;
 			const std::string &venueId = rules.venueOrder[venue];
 			const auto published = std::ranges::find(reports.reports, venueId, &World::Report::venueId);
 			const auto pending = std::ranges::find(reports.pending, venueId, &World::Report::venueId);
 			if (published == reports.reports.end() || pending == reports.pending.end())
 				continue;
-			*published = std::move(*pending);
-			*pending = Capture(
-			    world.Registry(), rules.identities, DefinitionOf(rules, venueId), observed,
-			    rules.windowSteps);
-			pending->source = World::Source::Published;
+			for (; observed <= last; observed += rules.reportSteps)
+			{
+				*published = std::move(*pending);
+				*pending = Capture(
+				    world.Registry(), rules.identities, DefinitionOf(rules, venueId), observed,
+				    rules.windowSteps);
+				pending->source = World::Source::Published;
+			}
 		}
-}
-
-
-// The first step a report is due in (Jettison::Sim::Quiet).
-std::uint64_t ObserveNext(const SimWorld &world, const Rules &rules)
-{
-	const std::uint64_t observed = world.Clock().Step() + 1;
-	const std::uint64_t at = observed % rules.reportSteps;
-	std::uint64_t wait = rules.reportSteps;
-	for (std::size_t venue = 0; venue < rules.venueOrder.size(); ++venue)
-		wait = std::min(wait, (ReportSlot(rules, venue) + rules.reportSteps - at) % rules.reportSteps);
-	return observed + wait - 1;
 }
 } // namespace
 
@@ -1940,8 +1936,13 @@ void Register(
 	     .access = Access::Of<World::Order, World::Sales, World::Identity>().Writing<World::Reports>(),
 	     .after = {std::string{Travel::kSystem}},
 	     .run = [rules, &world](entt::registry &, double)
-	     { Observe(world, *rules, world.Clock().Step() + 1); }},
-	    {.next = [rules](const SimWorld &target) { return ObserveNext(target, *rules); }});
+	     { Observe(world, *rules, world.Clock().Step(), world.Clock().Step() + 1); }},
+	    // A market changes only in a step that runs, but for its window's edge and an order's lapse,
+	    // which are the observed step's: taken as the steps are passed over, a report is what its own
+	    // step's would be, and none wakes the world.
+	    {.next = [](const SimWorld &) { return std::numeric_limits<std::uint64_t>::max(); },
+	     .skip = [rules](SimWorld &target, std::uint64_t passed, double)
+	     { Observe(target, *rules, target.Clock().Step() - passed, target.Clock().Step()); }});
 }
 
 

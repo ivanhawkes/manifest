@@ -222,7 +222,9 @@ venue's fees as posted now ([stations](stations.md#saves-and-the-snapshot)). The
 snapshot carries none, having no fleet. The same boundary binds the standing policies and NPC
 traders: they plan from what their owner sees and nothing else ([Standing policies](policies.md)).
 
-**Fast-forward.** The world wakes for each venue's turn, one full step every 75 seconds with 24 venues.
+**Fast-forward.** A report never wakes the world. When the host passes over quiet steps
+([fast-forward](glossary.md#fast-forward)), the reports due in them are taken as they are passed, each
+what its own step would have taken.
 
 ### Saves
 

@@ -1161,6 +1161,10 @@ void OpenStations(SimWorld &world, const Fleet &fleet)
 			throw std::invalid_argument{std::format("the world already has '{}'", venue.venueId)};
 		fleet.Docks().MakePlatform(world, Sim::FrameId(venue.systemId), venue.venueId, venue.layout);
 	}
+
+	// None where no lane leads through them, as each is moved every step.
+	if (content.galaxy.lanes.empty())
+		return;
 	for (const Space::StarSystem &system : content.systems)
 		fleet.Gates().MakeGates(world, Sim::FrameId(system.name));
 }
