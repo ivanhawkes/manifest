@@ -423,6 +423,22 @@ void Prune(SimWorld &world, const Rules &rules, const std::string &regionId)
 }
 
 
+// The tenders no company was awarded, closed more than procurement.untakenDays ago, dropped.
+void PruneUntaken(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t kept = rules.tuning.untakenDays * rules.stepsPerDay;
+	std::vector<std::pair<std::string, entt::entity>> untaken;
+	for (const auto [entity, identity, tender] :
+	     registry.view<const World::Identity, const World::Tender>().each())
+		if (!Live(tender) && tender.companyId.empty() && tender.closed + kept < world.Clock().Step())
+			untaken.emplace_back(identity.id, entity);
+	std::ranges::sort(untaken);
+	for (const auto &[id, entity] : untaken)
+		rules.pIdentities->Destroy(registry, entity);
+}
+
+
 // The bond on a winning total: the rate's share of it, rounded up.
 std::int64_t BondOf(std::int64_t total, std::int64_t bps)
 {
@@ -991,6 +1007,10 @@ void Tenders(SimWorld &world, const Rules &rules)
 	const bool turnEnds = TurnEnds(now, rules);
 	if (now == 0 || !closing.empty() || ended || turnEnds)
 		Issue(world, rules, turnEnds);
+
+	// On a step TendersNext always names, so passing steps over drops what stepping does.
+	if (turnEnds)
+		PruneUntaken(world, rules);
 }
 
 

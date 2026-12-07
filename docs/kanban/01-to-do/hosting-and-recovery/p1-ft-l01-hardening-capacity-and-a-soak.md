@@ -82,6 +82,8 @@ In this order; the engine's parts follow
    (a client's packed message closes its session). Ten bots on a local server
    settled at 0.8 KiB/s sent in all, about 80 bytes a second a session, where the views whole would
    be about 900 KB/s.
+   *Level since (2026-12-07):* [L75](../../03-done/economy/p0-ft-l75-station-tenders-trimmed-in-the-view.md) took
+   the galaxy's tenders out of the view: 88,356 to 89,796 bytes from day 0 to day 90.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
    with bots: step time, memory, save growth, flush and snapshot stalls, traffic, and recovery time
    from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's

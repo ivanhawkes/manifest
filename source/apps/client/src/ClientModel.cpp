@@ -33,6 +33,7 @@ const Command::Actor kHarness{ActorKind::Administrator, "Client"};
 constexpr Jettison::Core::Category kClient{"client"};
 
 constexpr double kDaySeconds = 86400.0;
+constexpr double kHourSeconds = 3600.0;
 constexpr double kMinuteSeconds = 60.0;
 
 // The longest a fast-forward asks the world for at once: a cruise between worlds takes days (D-090).
@@ -169,6 +170,13 @@ void RegisterTypes()
 		    .Field<&OrderRow::price>("price", kSaved)
 		    .Field<&OrderRow::remaining>("remaining", kSaved)
 		    .Field<&OrderRow::totes>("totes", kSaved);
+		RegisterType<TenderRow>("Manifest.Client.TenderRow")
+		    .Field<&TenderRow::tenderId>("tenderId", kSaved)
+		    .Field<&TenderRow::itemId>("itemId", kSaved)
+		    .Field<&TenderRow::totes>("totes", kSaved)
+		    .Field<&TenderRow::budget>("budget", kSaved)
+		    .Field<&TenderRow::hoursLeft>("hoursLeft", kSaved)
+		    .Field<&TenderRow::deliveryDays>("deliveryDays", kSaved);
 		RegisterType<Screen>("Manifest.Client.Screen")
 		    .Field<&Screen::principal>("principal", kSaved)
 		    .Field<&Screen::companyName>("companyName", kSaved)
@@ -181,6 +189,8 @@ void RegisterTypes()
 		    .Field<&Screen::venueId>("venueId", kSaved)
 		    .Field<&Screen::live>("live", kSaved)
 		    .Field<&Screen::goods>("goods", kSaved)
+		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
+		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::destinations>("destinations", kSaved)
 		    .Field<&Screen::thrustPercent>("thrustPercent", kSaved)
 		    .Field<&Screen::accelerationTenths>("accelerationTenths", kSaved)
@@ -296,9 +306,11 @@ void ClientModel::Restore(const ClientState &state)
 
 bool ClientModel::Refresh()
 {
+	const std::string watched = m_marketShown ? m_screen.venueId : std::string{};
 	if (m_pRemote != nullptr)
 	{
 		Receive();
+		m_pRemote->Watch(watched);
 		if (const std::optional<Remote::Welcome> &welcome = m_pRemote->Welcomed())
 			m_screen.principal = welcome->actorId;
 		if (m_pRemote->Latest())
@@ -312,10 +324,11 @@ bool ClientModel::Refresh()
 				m_last = outcome->result;
 				m_waiting.reset();
 			}
-		m_snapshot = m_screen.principal.empty() ? Query::Snapshot{m_pWorld->Clock().Step(), {}}
-		                                        : Query::Observe(
-		                                              *m_pWorld, m_services->identities,
-		                                              {ActorKind::Principal, m_screen.principal});
+		m_snapshot = m_screen.principal.empty()
+		                 ? Query::Snapshot{m_pWorld->Clock().Step(), {}}
+		                 : Query::Observe(
+		                       *m_pWorld, m_services->identities,
+		                       {ActorKind::Principal, m_screen.principal}, watched);
 	}
 	const Screen before = m_screen;
 	MakeScreen();
@@ -335,6 +348,8 @@ void ClientModel::MakeScreen()
 	screen.venueId.clear();
 	screen.live = false;
 	screen.goods.clear();
+	screen.tendersKnown = false;
+	screen.tenders.clear();
 	screen.destinations.clear();
 
 	const double step = m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep;
@@ -385,6 +400,16 @@ void ClientModel::MakeScreen()
 			screen.goods.push_back(std::move(good));
 		}
 	}
+	screen.tendersKnown = !screen.venueId.empty() && m_snapshot.tendersAt == screen.venueId;
+	if (!screen.tendersKnown)
+		return;
+	for (const auto &[tenderId, tender] : m_snapshot.tenders)
+		if (tender.venueId == screen.venueId && tender.state == World::TenderState::Open)
+			screen.tenders.push_back(
+			    {tenderId, tender.itemId, tender.totes, tender.budget,
+			     static_cast<std::int64_t>(
+			         std::ceil((static_cast<double>(tender.bidClose) * step - seconds) / kHourSeconds)),
+			     tender.deliveryDays});
 }
 
 

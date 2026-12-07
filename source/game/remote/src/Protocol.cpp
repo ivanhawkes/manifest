@@ -87,6 +87,7 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)
 		    .Field<&Query::Snapshot::markets>("markets", kSaved)
 		    .Field<&Query::Snapshot::tenders>("tenders", kSaved)
+		    .Field<&Query::Snapshot::tendersAt>("tendersAt", kSaved)
 		    .Field<&Query::Snapshot::regions>("regions", kSaved);
 		RegisterType<Welcome>("Manifest.Remote.Welcome")
 		    .Field<&Welcome::actorKind>("actorKind", kSaved)
@@ -102,6 +103,7 @@ void RegisterTypes()
 		    .Field<&Reply::sequence>("sequence", kSaved)
 		    .Field<&Reply::receipt>("receipt", kSaved)
 		    .Field<&Reply::nextSequence>("nextSequence", kSaved);
+		RegisterType<Watch>("Manifest.Remote.Watch").Field<&Watch::venueId>("venueId", kSaved);
 		RegisterType<Credential>("Manifest.Remote.Credential")
 		    .Field<&Credential::digest>("digest", kSaved)
 		    .Field<&Credential::kind>("kind", kSaved)

@@ -434,6 +434,7 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	CHECK(procurement.maxOpenTenders == 8);
 	CHECK(procurement.maxBids == 32);
 	CHECK(procurement.keptClosed == 16);
+	CHECK(procurement.untakenDays == 1);
 	CHECK(totes(tuning.projects[0].inputs) == Totes{{"ItemCopper", 9}, {"ItemTin", 1}});
 	REQUIRE(tuning.recipes.size() == 1);
 	CHECK(totes(tuning.recipes[0].inputs) == Totes{{"ItemCopper", 9}, {"ItemTin", 1}});

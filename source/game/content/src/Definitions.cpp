@@ -280,7 +280,8 @@ void RegisterTypes()
 		    .Field<&ProcurementTuning::aiDeliveryDays>("aiDeliveryDays", kDefined)
 		    .Field<&ProcurementTuning::maxOpenTenders>("maxOpenTenders", kDefined)
 		    .Field<&ProcurementTuning::maxBids>("maxBids", kDefined)
-		    .Field<&ProcurementTuning::keptClosed>("keptClosed", kDefined);
+		    .Field<&ProcurementTuning::keptClosed>("keptClosed", kDefined)
+		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined);
 		RegisterType<ProjectDefinition>("Manifest.Project")
 		    .Field<&ProjectDefinition::projectId>("projectId", kDefined)
 		    .Field<&ProjectDefinition::requiredSkills>("requires", kDefined)

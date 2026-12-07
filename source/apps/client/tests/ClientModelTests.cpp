@@ -209,6 +209,34 @@ TEST_CASE("The client's model plays the first loop: furs bought at Ore, flown to
 }
 
 
+TEST_CASE("The client's model shows a market's open tenders while its screen is shown")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	ClientModel model{world, Manifest::Host::HostedServices(*session)};
+	CHECK(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const Manifest::Client::Screen &view = model.View();
+	CHECK(view.venueId == "VenueForgeHighport");
+	CHECK_FALSE(view.tendersKnown);
+	CHECK(view.tenders.empty());
+
+	// Forge East's AI tendered its project's copper and tin as the world started, a day to bid.
+	model.WatchMarket(true);
+	model.Refresh();
+	CHECK(view.tendersKnown);
+	REQUIRE(view.tenders.size() == 2);
+	CHECK(view.tenders[0].itemId == "ItemCopper");
+	CHECK(view.tenders[0].totes == 9);
+	CHECK(view.tenders[0].budget > 0);
+	CHECK(view.tenders[0].hoursLeft == 24);
+	CHECK(view.tenders[0].deliveryDays == 14);
+	model.WatchMarket(false);
+	model.Refresh();
+	CHECK(view.tenders.empty());
+}
+
+
 TEST_CASE("The client's model refuses an action with nothing to act on before it is sent")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =

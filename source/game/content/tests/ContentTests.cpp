@@ -581,7 +581,10 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "needs 1 <= minBidDays <= aiBidDays <= maxBidDays and the same of the delivery days");
 	CheckRefused(
 	    balance, "version: 1\nprocurement: {keptClosed: 0}\n",
-	    "needs maxOpenTenders, maxBids and keptClosed above 0");
+	    "needs maxOpenTenders, maxBids, keptClosed and untakenDays above 0");
+	CheckRefused(
+	    balance, "version: 1\nprocurement: {untakenDays: 0}\n",
+	    "needs maxOpenTenders, maxBids, keptClosed and untakenDays above 0");
 
 	const std::string mining = patch(skills, "skill-mining");
 

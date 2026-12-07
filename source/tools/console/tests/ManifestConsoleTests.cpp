@@ -597,6 +597,21 @@ TEST_CASE(
 	    std::ranges::none_of(
 	        after, [](const std::string &line) { return line.find("refused") != std::string::npos; }));
 
+	// A venue's tenders are printed once a snapshot holds them.
+	CHECK(
+	    Execute(session, "tenders VenueOreHighport").text ==
+	    "Asked the server for the tenders at VenueOreHighport.");
+	std::vector<std::string> heard;
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+	while (heard.empty() && std::chrono::steady_clock::now() < deadline)
+	{
+		heard = session.Poll();
+		server->Poll(std::chrono::milliseconds{1});
+		pHosted->World().Step();
+		server->Publish();
+	}
+	CHECK(heard == std::vector<std::string>{"No tenders at VenueOreHighport."});
+
 	// The buy ran once: one order resting, its credits held once, and the ledger at the next request.
 	CHECK(company().orders.size() == 1);
 	CHECK(company().credits == bought.credits);
@@ -1015,8 +1030,13 @@ TEST_CASE("Manifest console: a company bids on a tender, sealed in its view, and
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	HostGovernance(session);
 	const std::string tender = TenderFor(
-	    Execute(session, "observe Ada").text, "RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:");
+	    Execute(session, "tenders VenueForgeHighport").text,
+	    "RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:");
 	CHECK(tender.starts_with("RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:"));
+	CHECK(Execute(session, "tenders Nowhere").text == "No tenders at Nowhere.");
+
+	// Another region's tender is in the company's own view once it has bid on it.
+	CHECK(Execute(session, "observe Ada").text.find(tender) == std::string::npos);
 
 	// A new bid is revision 0 and shows from 1; a replacement names the revision it replaces.
 	Execute(session, std::format("tender bid Ada {} Company1 50000", tender));
@@ -1024,6 +1044,7 @@ TEST_CASE("Manifest console: a company bids on a tender, sealed in its view, and
 	const std::string bid =
 	    std::format(": a sealed bid of 50000 credits on {}, revision 1, accepted at step ", tender);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, bid);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, tender + ": RegionForgeEast for");
 	Execute(session, std::format("tender bid Ada {} Company1 40000 1", tender));
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Bid: Succeeded");
 	MANIFEST_CHECK_CONTAINS(

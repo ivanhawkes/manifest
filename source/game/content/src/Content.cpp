@@ -876,8 +876,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "procurement",
 		    "needs 1 <= minBidDays <= aiBidDays <= maxBidDays and the same of the delivery days");
 		checker.Require(
-		    procurement.maxOpenTenders >= 1 && procurement.maxBids >= 1 && procurement.keptClosed >= 1,
-		    "procurement", "needs maxOpenTenders, maxBids and keptClosed above 0");
+		    procurement.maxOpenTenders >= 1 && procurement.maxBids >= 1 &&
+		        procurement.keptClosed >= 1 && procurement.untakenDays >= 1,
+		    "procurement", "needs maxOpenTenders, maxBids, keptClosed and untakenDays above 0");
 
 		std::set<std::string, std::less<>> recipes;
 		for (const RecipeDefinition &recipe : tuning.recipes)

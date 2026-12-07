@@ -248,6 +248,7 @@ TEST_CASE("a snapshot crosses the wire whole, its policies, jobs, bids and tende
 	snapshot.step = 7;
 	snapshot.companies = {company};
 	snapshot.tenders = {{"Tender1", tender}};
+	snapshot.tendersAt = "VenueForgeHighport";
 	const Jettison::Serialise::FormatVersion version{kVersion};
 	CHECK(
 	    Jettison::Serialise::BinaryArchive::Read<Query::Snapshot>(
@@ -394,6 +395,49 @@ TEST_CASE("a remote player is welcomed as its token's actor and sees only its ow
 	CHECK(
 	    served.Await(player, other, Receipt::Status::Completed).value().result ==
 	    Result::NotAuthorised);
+}
+
+
+TEST_CASE("a session's snapshots hold the tenders of the venue it watches, and no other session's do")
+{
+	Served served;
+	served.ProvisionPlayers();
+	Client ada = served.Connect(served.ada);
+	Client bea = served.Connect(served.bea);
+
+	// Before its welcome nothing is sent, and the venue named again after it is.
+	ada.Watch("VenueForgeHighport");
+	REQUIRE(served.Welcome(ada));
+	REQUIRE(served.Welcome(bea));
+	served.Step();
+	REQUIRE(served.Current(ada) != nullptr);
+	CHECK(ada.Latest()->tenders.empty());
+
+	// Each session's next snapshot is a second after its last.
+	const auto hears = [&served](Client &client, std::string_view venueId)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+		while (client.Latest()->tendersAt != venueId && std::chrono::steady_clock::now() < deadline)
+		{
+			served.Step();
+			(void)served.Pump(client, [polls = 0]() mutable { return ++polls > 2; });
+		}
+		return client.Latest()->tendersAt == venueId;
+	};
+	ada.Watch("VenueForgeHighport");
+	REQUIRE(hears(ada, "VenueForgeHighport"));
+	CHECK(ada.Latest()->tenders.size() == 2);
+	served.Step();
+	REQUIRE(served.Pump(bea, [&] { return bea.Latest().has_value(); }));
+	CHECK(bea.Latest()->tenders.empty());
+	ada.Watch("");
+	REQUIRE(hears(ada, ""));
+	CHECK(ada.Latest()->tenders.empty());
+
+	// A venue ID no venue could have closes the session.
+	ada.Watch(std::string(kMaxVenueIdBytes + 1, 'x'));
+	REQUIRE(served.Pump(ada, [&] { return ada.Closed().has_value(); }));
+	CHECK(ada.Closed() == Reason::BadMessage);
 }
 
 

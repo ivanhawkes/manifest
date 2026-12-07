@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <jettison/sim/SimWorld.h>
@@ -161,8 +162,11 @@ struct Snapshot
 	// By venue ID, a player's; none for the Administrator, which has no fleet to observe with.
 	std::vector<MarketView> markets{};
 
-	// Every tender the world holds, open and kept closed, by ID.
+	// By ID, open and kept closed: the tenders the actor's companies bid on or were awarded, those of
+	// the regions whose treasury it sees, and every one at tendersAt, the venue it watches, empty for
+	// none. Not every tender the world holds, which would grow each view with the galaxy (L75).
 	std::vector<TenderView> tenders{};
+	std::string tendersAt{};
 
 	// Every region, by ID.
 	std::vector<RegionView> regions{};
@@ -172,8 +176,9 @@ struct Snapshot
 
 // The actor's snapshot of the world. Called between steps, never from a command's handler, so it
 // reads only completed state. A command's result is the requests' Outcome, which is the sender's
-// alone in the same way.
+// alone in the same way. A tender's terms are posted to every player, so any venue may be watched,
+// the actor's ships there or not.
 Snapshot Observe(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
-    const Command::Actor &actor);
+    const Command::Actor &actor, std::string_view watched = {});
 } // namespace Manifest::Query

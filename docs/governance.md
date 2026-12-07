@@ -204,7 +204,9 @@ of its bond and forfeits 300 to the treasury.
 **Bounds.** `procurement` in `data/tuning/balance.yaml` holds the windows an issuer may set and the
 AI's own, and three bounds: a region's live tenders (`maxOpenTenders`, `LimitReached` beyond it),
 a tender's bids (`maxBids`) and the closed tenders a region keeps for the record (`keptClosed`, the
-oldest closed dropped).
+oldest closed dropped). Within those, a tender no company was awarded, closed unawarded or cancelled,
+is dropped at the first turn's end more than `untakenDays` (1) after it closed, so the AI's daily
+reliefs do not crowd the awards out of the record.
 
 ### The AI issuer
 
@@ -259,7 +261,8 @@ the rest and leaves the bytes stepping would.
 ### The region view
 
 The query's `Snapshot` (`Query::Observe`) carries `regions`, one `Query::RegionView` per region
-by ID, and `tenders`, every tender open or kept closed, by ID. Every player sees a region's planet,
+by ID, and `tenders`, the player's own and every one at the venue they watch
+([what each actor sees](world.md#how-it-works)). Every player sees a region's planet,
 its governor's ID and name, whether a player directs it, its population, health and happiness, and
 its wage-tax rate;
 a region with no governor is open to founding. The principal directing its governor, and the
@@ -279,7 +282,7 @@ or a project holding what it does not take ([what a load refuses](world.md#what-
 
 The console and the TUI send each command: `found`, `project queue` and `cancel`, `development`, `tax`,
 and `tender publish`, `cancel`, `bid`, `withdraw`, `deliver` and `abandon` ([the console](console.md#the-commands)),
-and `observe` prints the tenders and the regions from the snapshot. A client or a test sends them
+`tenders <venue>` lists a venue's tenders, and `observe` prints the player's own tenders and the regions from the snapshot. A client or a test sends them
 through `Command::Requests`.
 
 A project and its recipe, from `data/tuning/balance.yaml`:
@@ -342,7 +345,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 
 ## Limits and open work
 
-- No console or TUI commands or views for founding, the queue, the policy, tenders or bids.
+- The graphical client lists a market's open tenders, and has no screen to bid, found or govern with.
 - `Found` checks no station, delivery or life-support condition of the region.
 - A queue is reordered only by cancelling and queueing again.
 - A player's governor cannot publish relief tenders, and a development policy issues none.

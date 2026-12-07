@@ -8,9 +8,23 @@
 	left: 20dp;
 	top: 20dp;
 	width: 780dp;
+	max-height: 94vh;
+	overflow-y: auto;
 	padding: 12dp 16dp;
 	border-width: 1dp;
 	border-radius: 4dp;
+}
+
+/* RmlUi gives a scrollbar with no width its whole panel. */
+scrollbarvertical {
+	width: 10dp;
+}
+
+scrollbarvertical sliderbar {
+	width: 10dp;
+	min-height: 24dp;
+	border-radius: 4dp;
+	background-color: #45475a; /* Subtle, surface1 */
 }
 
 #flight {

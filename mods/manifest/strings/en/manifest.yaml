@@ -41,6 +41,12 @@ manifest:
     sell: Sell
     load: Load
     unload: Unload
+    tenders: Tenders
+    noTenders: No open tenders here.
+    goods: Goods
+    budget: Budget
+    bidHours: Hours to bid
+    deliveryDays: Days to deliver
   travel:
     title: Travel
     thrust: "Thrust, of the cruise:"

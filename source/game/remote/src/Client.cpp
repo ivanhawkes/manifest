@@ -117,6 +117,17 @@ bool Client::Retry(
 }
 
 
+void Client::Watch(std::string_view venueId)
+{
+	if (!m_welcome || m_closed || venueId == m_watched)
+		return;
+	if (m_net.Send(
+	        Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(Kind::Watch),
+	        BinaryArchive::Write(Remote::Watch{std::string{venueId}}, kFormat)))
+		m_watched = venueId;
+}
+
+
 void Client::Disconnect()
 {
 	m_net.Disconnect();

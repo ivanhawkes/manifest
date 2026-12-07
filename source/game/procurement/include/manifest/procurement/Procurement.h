@@ -158,7 +158,8 @@ inline constexpr std::uint32_t kVersion = 1;
 // open for it, is tendered, the totes still needed at Trade::TenderPrice times one and the project's
 // priorityPremium (Trade::Budget), with procurement's AI windows; and on a turn's last step each relief
 // Trade::Reliefs calls for of such a region with no relief tender open for its need. One the region
-// cannot fund or bound is not.
+// cannot fund or bound is not. Last, on a turn's last step, each closed tender no company was awarded,
+// closed more than procurement.untakenDays before, is dropped.
 inline constexpr std::string_view kTenders = "manifest.tenders";
 
 // The projects' system, after kTenders and before manifest.economy, each region's World::Project in

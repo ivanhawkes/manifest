@@ -210,6 +210,8 @@ procurement:
   maxOpenTenders: 8
   maxBids: 32
   keptClosed: 16
+  # Whole simulation days a closed tender no company was awarded is kept (L75).
+  untakenDays: 1
 
 # The governance scenario's first technology: delivered project inputs, consumed once, then its
 # simulation days of work, unlock the recipe in one region (D-101). The recipe's wage bill is open.

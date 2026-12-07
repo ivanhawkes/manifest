@@ -40,6 +40,12 @@ manifest:
     sell: "Vendre"
     load: "Charger"
     unload: "Décharger"
+    tenders: "Appels d’offres"
+    noTenders: "Aucun appel d’offres ouvert ici."
+    goods: "Marchandises"
+    budget: "Budget"
+    bidHours: "Heures pour soumissionner"
+    deliveryDays: "Jours pour livrer"
   travel:
     title: "Voyage"
     thrust: "Poussée, en part de la croisière :"

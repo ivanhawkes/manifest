@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `found`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `found`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -121,7 +121,7 @@ The commands' rules belong to their modules: [companies](companies.md), [trading
 principal, or for the administrator with none. It shows the company's credits and holdings, each
 ship (its name, dock, journey, hold, systems, fuel, policy, job, cargo, opened totes, life support), resting
 orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
-with their age and each with its venue's posted fees, every tender, and every region with its governor, condition, wage-tax rate and, to its governor and
+with their age and each with its venue's posted fees, the player's own tenders (every one, to the host), and every region with its governor, condition, wage-tax rate and, to its governor and
 the host, its treasury, development policy and project queue. `book <venue>
 [item]` is the host's development view instead: every resting order at the venue, by item, asks
 then bids, best price first, with its owner ([D-095](decision-ledger.md#d-095)).
@@ -175,6 +175,8 @@ new one replaces it. While connected:
 - Each is sent to the server (`Sent request 1 to the server.`). `Poll` prints the server's
   replies: the welcome, each request's receipt and outcome, and why the connection closed.
 - `observe` takes no argument and prints the latest snapshot the server sent.
+- `tenders <venue>` asks the server to send that venue's tenders, printed once a snapshot holds them;
+  `observe` then shows them too.
 - `step` and `book` are refused: the server steps its own world, and the book is the host's view.
 
 The console keeps each request it sent until it hears it complete or refused, and numbers them
@@ -251,6 +253,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `skills`, `upgrade <skillId>` | Sandbox: the skill tree, one tier bought |
 | `host <scenario>` | Starts the hosted world, replacing the last |
 | `observe [principal]` | A player's snapshot (the host's with none) |
+| `tenders <venue>` | The tenders for goods delivered to a venue, open and kept closed |
 | `provision <principal> <company name> [ship name]` | Queues a player's start, as the host; the ship named the company's name and 1 when no name is given |
 | `cargo load\|unload [principal] <ship> <venue> <item> <totes>` | Queues a move between a holding and a hold |
 | `trade buy\|sell [principal] <venue> <item> <totes> <price>` | Queues a limit order, the price per the item's unit |
@@ -275,7 +278,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `connect <host:port> <token>`, `disconnect` | Plays on a server; leaves it |
 | `quit`, `exit` | Ends the session |
 
-The principal argument is given only when not connected. A tender's ID, such as `RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:1`, is read off `observe`; each
+The principal argument is given only when not connected. A tender's ID, such as `RegionForgeEast:ProjectBronzeMetallurgy:ItemCopper:1`, is read off `tenders <venue>`; each
 command's refusals are the world's, reported at the next step.
 
 ### A session on the trading scenario

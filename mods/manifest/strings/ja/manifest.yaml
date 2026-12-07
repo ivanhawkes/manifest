@@ -40,6 +40,12 @@ manifest:
     sell: "売る"
     load: "積み込む"
     unload: "降ろす"
+    tenders: "入札"
+    noTenders: "ここには公開中の入札はありません。"
+    goods: "商品"
+    budget: "予算"
+    bidHours: "入札締切まで（時間）"
+    deliveryDays: "納期（日）"
   travel:
     title: "航行"
     thrust: "推力（巡航比）："

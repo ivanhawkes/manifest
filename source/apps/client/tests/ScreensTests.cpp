@@ -110,6 +110,13 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "venue") == "VenueOreHighport");
 	CHECK_FALSE(ui.ElementText(game.Document(ClientGame::kMarket), "ask-0").empty());
 
+	// Its tenders come once the model hears the market is shown: none as the world starts.
+	game.Present();
+	game.Model()->Refresh();
+	game.Present();
+	ui.Update(0.0);
+	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "no-tenders") == "No open tenders here.");
+
 	// Prices, numbers and the time of day in the language's form.
 	CHECK(ui.ElementText(game.Document(ClientGame::kTravel), "acceleration") == "1.0");
 	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "clock") == "Day 1, 12:00 AM");

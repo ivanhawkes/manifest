@@ -75,6 +75,11 @@ class Client
 	    std::uint64_t sequence, std::string_view command, std::uint32_t version,
 	    std::span<const std::byte> payload);
 
+	// The venue whose tenders the snapshots also hold, from one sent after the server hears of it
+	// (Query::Snapshot::tendersAt); empty for none. Sent only when it changes, and not before the
+	// welcome or after closing, so a caller names it again at each Poll.
+	void Watch(std::string_view venueId);
+
 	// Closes the connection once what is queued is sent, at the next Poll: poll after it, or the
 	// server hears the client go only when it times out.
 	void Disconnect();
@@ -86,6 +91,9 @@ class Client
 	std::optional<Jettison::Net::Reason> m_closed;
 	std::optional<std::string> m_refused;
 	std::optional<Query::Snapshot> m_latest;
+
+	// As the server last heard it.
+	std::string m_watched;
 };
 
 // Whether a connection that closed so is dialled again with the same token, after a welcome: the

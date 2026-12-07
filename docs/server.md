@@ -41,6 +41,7 @@ protocol version.
 | --- | --- | --- | --- |
 | `Welcome` | server to client | the actor's kind and ID, the sequence to send next, and the server's world content (`Host::EncodeWorldContent`'s bytes) | once, on admission |
 | `Submit` | client to server | a [request](glossary.md#request): its sequence, command name, command version and payload | for each request |
+| `Watch` | client to server | a venue's ID, or empty for none | when the market its player looks at changes |
 | `Reply` | server to client | the sequence, the ledger's [receipt](glossary.md#receipt), and the actor's next sequence | at admission, then again once the request has run |
 
 Snapshots are not a Manifest kind. The server hands each session's `Query::Snapshot` to Jettison,
@@ -94,7 +95,7 @@ is each actor's; the whole server admits Jettison's default of 32 sessions.
 admits each as a request of the session's actor. Admission answers at once with a `Reply`: `Queued`
 with its global order, `Completed` for a sequence that already ran, or `Refused` with the reason. A
 refusal consumes no sequence, so the reply's next sequence tells the client to send that sequence
-again. A message that is not a `Submit`, or does not decode, closes the session as `BadMessage`. The
+again. A message that is neither a `Submit` nor a `Watch`, or does not decode, closes the session as `BadMessage`. The
 network never steps the world: requests wait for the next step, which runs them in admission order.
 
 **Replies and snapshots.** After each step, `Server::Publish` sends a `Completed` reply for every
@@ -102,8 +103,13 @@ request the session queued that has now run, with its result and step. It then a
 snapshots. Jettison asks for a session's view at most once a second (`kSnapshotInterval`, chosen
 because the economy turns hourly and journeys take minutes to days), so a snapshot may follow its
 step's replies. The view is `Query::Observe` for the session's actor: a player sees their own
-company and market reports, with every tender and region; the administrator sees every company and
-no market (see [the hosted world](world.md)).
+company and market reports, their own tenders and every region; the administrator sees every company
+and tender and no market (see [the hosted world](world.md)).
+
+**A market's tenders.** A view does not carry the galaxy's tenders. A client sends `Watch` with the
+venue its player is looking at, and the session's views then also hold every tender at that venue, until
+it watches another or none. It is answered by the next view, so however many are sent, a session costs
+one view a second.
 
 **Closing.** A session ends with one of Jettison's
 [reasons](../../jettison/docs/networking.md#reasons). These are the ones the server chooses:
@@ -214,6 +220,7 @@ Every resource a client can make the server spend is bounded, here or in Jettiso
 | Messages waiting in a session | 256; one more closes it as `InboundOverflow` | Jettison's `maxInbound` |
 | A message, either way | 192 KiB | `Remote::kMaxMessageBytes` |
 | Snapshots to a session | one a second | `kSnapshotInterval` |
+| A watched venue's ID | 256 bytes; more is `BadMessage` | `Remote::kMaxVenueIdBytes` |
 
 The longest message is a snapshot. The limit is three times the trading scenario's 63,567-byte view
 at step 0 (measured 2026-11-23), which Jettison's 64 KiB default dropped ten orders later. It bounds
@@ -223,9 +230,10 @@ last acknowledged (Jettison's [J108](../../jettison/docs/kanban/03-done/network-
 crosses well under the 256 KiB at which an unreliable message still crosses whole. A view longer
 than the limit is logged and not sent. With each known venue's fees in it ([stations](stations.md#saves-and-the-snapshot)), a new
 player's view in that scenario, twelve markets at step 2, is 89,618 bytes, 7,431 of them the fees
-(measured 2026-11-28): under half the limit. It grows with the stations' tenders, to 162,269 bytes
-at day 30 and level after, 85% of the limit (`manifest-views`, measured 2026-12-06), which
-compression and deltas answer ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
+(measured 2026-11-28): under half the limit. It stays there as the world ages, 88,356 to 89,796 bytes
+from day 0 to day 90 (`manifest-views`, measured 2026-12-07), since a view holds no tenders but its
+player's own and the watched venue's; with every tender in it, it was 162,269 bytes at day 30
+([L75](kanban/03-done/economy/p0-ft-l75-station-tenders-trimmed-in-the-view.md)).
 
 ### Connections are sealed
 
@@ -482,10 +490,10 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
 
 - `source/game/remote`: the module, on `query`, `host` and `Jettison::Net`.
   - `include/manifest/remote/Protocol.h`: `kProtocol`, `kVersion`, `kMaxMessageBytes`, `Kind`,
-    `Welcome`, `Submit`, `Reply`, `RegisterTypes`.
+    `kMaxVenueIdBytes`, `Welcome`, `Submit`, `Reply`, `Watch`, `RegisterTypes`.
   - `include/manifest/remote/Server.h`: `Server` (`Poll`, `Publish`, `Stop`, `Stopping`,
     `PublicKey`, `SessionCount`, `Traffic`).
-  - `include/manifest/remote/Client.h`: `Client` (`Hold`, `Poll`, `Submit`, `Retry`, `Disconnect`,
+  - `include/manifest/remote/Client.h`: `Client` (`Hold`, `Poll`, `Submit`, `Retry`, `Watch`, `Disconnect`,
     `Welcomed`, `Closed`, `Refused`, `Latest`).
   - `include/manifest/remote/Tokens.h`: `Credential`, `TokenFile`, `ReadTokens`, `WriteTokens`,
     `Resolve`.

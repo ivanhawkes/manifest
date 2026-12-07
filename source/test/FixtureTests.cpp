@@ -2291,11 +2291,11 @@ void Governing(Hosted &hosted)
 }
 
 
-// The project's tender of the item, as Ada's snapshot posts it.
+// The project's tender of the item, as Ada's snapshot posts it, watching Forge.
 Manifest::Query::TenderView Tendered(const Hosted &hosted, std::string_view itemId)
 {
 	for (const Manifest::Query::TenderView &view :
-	     Manifest::Query::Observe(hosted.world, hosted.services.identities, kAda).tenders)
+	     Manifest::Query::Observe(hosted.world, hosted.services.identities, kAda, kForge).tenders)
 		if (view.tender.projectId == kBronze && view.tender.itemId == itemId)
 			return view;
 	FAIL("no tender of " << itemId);
@@ -2493,7 +2493,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x893474dfae0d5b10ULL);
+	CHECK(hosted.world.StateHash() == 0x645297e668c7bcfeULL);
 }
 
 
@@ -2849,5 +2849,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x6a9fa3ed49cccb86ULL);
+	CHECK(hosted.world.StateHash() == 0xedb804ca17c38a04ULL);
 }

@@ -354,6 +354,9 @@ struct ProcurementTuning
 	std::uint32_t maxOpenTenders{0};
 	std::uint32_t maxBids{0};
 	std::uint32_t keptClosed{0};
+
+	// Days from its close a tender no company was awarded is kept.
+	std::uint32_t untakenDays{0};
 };
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation

@@ -722,8 +722,8 @@ are kept, with every batch since the older. See [saves, the journal and backups]
 ### Snapshot (query)
 
 What an actor may see of the hosted world, copied out between steps (`Query::Snapshot`,
-`Query::Observe`): their own company, ships and orders, their market reports, every tender and every
-region's public figures. A server sends it to each session after each step. See [the hosted
+`Query::Observe`): their own company, ships and orders, their market reports, their own tenders with those
+of the venue they watch, and every region's public figures. A server sends it to each session after each step. See [the hosted
 world](world.md).
 
 ### Spread

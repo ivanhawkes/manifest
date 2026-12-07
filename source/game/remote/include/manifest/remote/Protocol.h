@@ -28,7 +28,8 @@ inline constexpr std::uint32_t kVersion = 5;
 // times the trading scenario's 63,567 bytes at step 0 (2026-11-23), which the engine's 64 KiB default
 // dropped ten orders later. A view crosses packed or as a delta (Jettison's J108 and J109), well under
 // the 256 KiB at which an unreliable message still crosses whole. A longer view is logged and not
-// sent; a new player's is 162,269 bytes by day 30 (L01, 2026-12-06).
+// sent; a view holds only its player's own tenders and those of one venue, so the galaxy's do not
+// grow it (L75).
 inline constexpr std::size_t kMaxMessageBytes = std::size_t{192} * 1024;
 
 enum class Kind : Jettison::Net::MessageKind
@@ -39,8 +40,13 @@ enum class Kind : Jettison::Net::MessageKind
 	// Client to server: a request, its actor the session's.
 	Submit,
 	// Server to client: a request's receipt at admission, then Completed once it has run.
-	Reply
+	Reply,
+	// Client to server: the venue whose tenders the session's snapshots also hold from now on.
+	Watch
 };
+
+// The longest venue ID a Watch may name, as its session's every snapshot repeats it.
+inline constexpr std::size_t kMaxVenueIdBytes = 256;
 
 struct Welcome
 {
@@ -67,6 +73,13 @@ struct Reply
 
 	// The actor's next sequence after this: a refusal consumes none, so the client sends it again.
 	std::uint64_t nextSequence{1};
+};
+
+// A venue's ID, in place of the last one watched; empty for none, and one the world does not have has
+// no tenders.
+struct Watch
+{
+	std::string venueId;
 };
 
 // The messages, the receipt and the snapshot, with Reflect. Safe to call again.

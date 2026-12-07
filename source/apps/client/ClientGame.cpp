@@ -366,6 +366,7 @@ void ClientGame::Present()
 {
 	if (!m_model || m_pUi == nullptr)
 		return;
+	m_model->WatchMarket(m_shown == kMarket);
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
 	{

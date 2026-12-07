@@ -79,6 +79,9 @@ class Server
 		// Queued here and not yet reported completed, oldest first.
 		std::vector<std::uint64_t> pending;
 
+		// The venue its last Watch named.
+		std::string watched;
+
 		// Its actor held every session it may when it was verified: closed as ServerFull on admission.
 		bool overCap{false};
 	};

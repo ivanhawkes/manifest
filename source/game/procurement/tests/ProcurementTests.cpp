@@ -562,9 +562,13 @@ TEST_CASE("As the world starts the AI issuer tenders each input its project need
 	CHECK(hosted.Balance(Kind::TenderAccount, TenderId(kEast, kBronze, "ItemCopper", 1)) == copper);
 	CHECK(hosted.Balance(Kind::TenderAccount, TenderId(kEast, kBronze, "ItemTin", 2)) == tin);
 
-	// Posted: a player with no company reads every tender's terms.
+	// Posted: a player with no company reads every tender's terms at the venue they watch, and none
+	// unasked (L75).
+	CHECK(Manifest::Query::Observe(hosted.world, hosted.identities, kBea).tenders.empty());
+	CHECK(Manifest::Query::Observe(hosted.world, hosted.identities, kBea, "Nowhere").tenders.empty());
 	const Manifest::Query::Snapshot seen =
-	    Manifest::Query::Observe(hosted.world, hosted.identities, kBea);
+	    Manifest::Query::Observe(hosted.world, hosted.identities, kBea, kForge);
+	CHECK(seen.tendersAt == kForge);
 	REQUIRE(seen.tenders.size() == 2);
 	CHECK(seen.tenders[0].tenderId == TenderId(kEast, kBronze, "ItemCopper", 1));
 	CHECK(seen.tenders[0].tender == expected.begin()->second);
@@ -730,6 +734,42 @@ TEST_CASE("A region's open tenders are bounded, and it keeps its last closed one
 	CHECK(!tenders.contains(TenderId(kEast, kBronze, "ItemCopper", 1)));
 	CHECK(tenders.contains(TenderId(kEast, kBronze, "ItemCopper", 2)));
 	CHECK(tenders.contains(TenderId(kEast, kBronze, "ItemCopper", 17)));
+}
+
+
+TEST_CASE("A tender no one took is dropped a day after it closes, and an award's record is kept")
+{
+	Hosted hosted;
+	hosted.Direct();
+	hosted.AddCompany("Bea", "CompanyBea", 10'000);
+	const auto id = [](std::uint64_t sequence)
+	{ return TenderId(kEast, kBronze, "ItemCopper", sequence); };
+	const std::string cancelled = id(1);
+	const std::string unawarded = id(2);
+	const std::string defaulted = id(3);
+	const std::string running = id(4);
+	CHECK(hosted.Publishes("ItemCopper", 1) == Result::Succeeded);
+	CHECK(hosted.Publishes("ItemCopper", 1, 1'000, 2) == Result::Succeeded);
+	CHECK(hosted.Publishes("ItemCopper", 1, 1'000, 1, 1) == Result::Succeeded);
+	CHECK(hosted.Publishes("ItemCopper", 1, 1'000, 1, 60) == Result::Succeeded);
+	CHECK(hosted.Run(kAda, kCancel, Cancel{cancelled}) == Result::Succeeded);
+	for (const std::string &tender : {defaulted, running})
+		CHECK(hosted.Run(kBea, kBid, Bid{tender, "CompanyBea", 500, 0}) == Result::Succeeded);
+
+	// Kept the day through, then dropped at a turn's end, no turn longer than a day.
+	const std::uint64_t close = hosted.TenderOf(unawarded).bidClose;
+	hosted.FastForwardTo(close - kDay);
+	CHECK(hosted.TenderOf(cancelled).state == TenderState::Cancelled);
+	hosted.FastForwardTo(close + kDay);
+	CHECK(!hosted.Tenders().contains(cancelled));
+	CHECK(hosted.TenderOf(unawarded).state == TenderState::Unawarded);
+	hosted.FastForwardTo(close + 2 * kDay);
+	const std::map<std::string, World::Tender> tenders = hosted.Tenders();
+	CHECK(!tenders.contains(unawarded));
+	REQUIRE(tenders.contains(defaulted));
+	CHECK(tenders.at(defaulted).state == TenderState::Defaulted);
+	REQUIRE(tenders.contains(running));
+	CHECK(tenders.at(running).state == TenderState::Awarded);
 }
 
 
@@ -930,7 +970,8 @@ TEST_CASE("At its bid close a tender goes to its lowest bid, then the earliest, 
 	CHECK(hosted.world.Registry().view<const World::Bid>().empty());
 
 	// Posted: the winner and its total, seen by a player who did not bid.
-	Manifest::Query::Snapshot seen = Manifest::Query::Observe(hosted.world, hosted.identities, kAda);
+	Manifest::Query::Snapshot seen =
+	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda, kForge);
 	std::erase_if(seen.tenders, [](const auto &view) { return view.tender.projectId.empty(); });
 	REQUIRE(seen.tenders.size() == 1);
 	CHECK(seen.tenders[0].tender == awarded);
@@ -1155,7 +1196,8 @@ TEST_CASE("Deliveries are paid their share of the total, an excess stays aboard,
 	CHECK(hosted.Run(kDi, kAbandon, Abandon{copper}) == Result::Closed);
 
 	// Posted, its deliveries with it.
-	Manifest::Query::Snapshot seen = Manifest::Query::Observe(hosted.world, hosted.identities, kAda);
+	Manifest::Query::Snapshot seen =
+	    Manifest::Query::Observe(hosted.world, hosted.identities, kAda, kForge);
 	std::erase_if(seen.tenders, [](const auto &view) { return view.tender.projectId.empty(); });
 	REQUIRE(seen.tenders.size() == 1);
 	CHECK(seen.tenders[0].tender == fulfilled);

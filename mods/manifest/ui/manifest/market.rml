@@ -6,7 +6,7 @@
 </head>
 <!-- The market screen (docs/client.md, "Screens"): the player's report of the market where the ship is
      docked, a tote bought at the best ask or sold at the best bid, and a good's totes loaded aboard or
-     unloaded ashore. -->
+     unloaded ashore; and the open tenders for goods delivered there. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -19,6 +19,25 @@
 		<p data-if="screen.venueId == ''">[[manifest.market.notDocked]]</p>
 		<div data-if="screen.venueId != ''">
 			<p id="venue">{{screen.venueId}}</p>
+			<h2>[[manifest.market.tenders]]</h2>
+			<p id="no-tenders" data-if="screen.tendersKnown && screen.tenders.size == 0">[[manifest.market.noTenders]]</p>
+			<table data-if="screen.tenders.size > 0">
+				<tr>
+					<td>[[manifest.market.good]]</td>
+					<td></td>
+					<td class="number">[[manifest.market.budget]]</td>
+					<td class="number">[[manifest.market.bidHours]]</td>
+					<td class="number">[[manifest.market.deliveryDays]]</td>
+				</tr>
+				<tr data-for="tender, i : screen.tenders">
+					<td data-attr-id="'tender-' + i">{{tender.itemId}}</td>
+					<td class="number">{{tender.totes}} [[manifest.totes]]</td>
+					<td class="number" data-attr-id="'budget-' + i">{{tender.budget | thousands}}</td>
+					<td class="number">{{tender.hoursLeft}}</td>
+					<td class="number">{{tender.deliveryDays}}</td>
+				</tr>
+			</table>
+			<h2>[[manifest.market.goods]]</h2>
 			<table>
 				<tr>
 					<td>[[manifest.market.good]]</td>

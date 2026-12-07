@@ -413,6 +413,18 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << Describe(region);
 	return view.str();
 }
+
+
+// The tenders at the venue the snapshot's actor watches.
+std::string DescribeWatched(const Query::Snapshot &snapshot)
+{
+	std::string tenders;
+	for (const Query::TenderView &view : snapshot.tenders)
+		if (view.tender.venueId == snapshot.tendersAt)
+			tenders += Describe(view);
+	return tenders.empty() ? std::format("No tenders at {}.", snapshot.tendersAt)
+	                       : std::format("tenders at {}:{}", snapshot.tendersAt, tenders);
+}
 } // namespace
 
 
@@ -481,6 +493,9 @@ void ManifestConsole::RegisterCommands()
 	RegisterCommand(
 	    "observe", "observe [principal]: what a player sees of the hosted world (default: the host)", 0,
 	    1, [this](Arguments arguments) { return CommandObserve(arguments); });
+	RegisterCommand(
+	    "tenders", "tenders <venue>: the tenders for goods delivered to a venue, open and kept closed",
+	    1, 1, [this](Arguments arguments) { return CommandTenders(arguments[0]); });
 	RegisterCommand(
 	    "provision",
 	    "provision <principal> <company name> [ship name]: queues a player's start, as the host, the "
@@ -953,6 +968,22 @@ std::string ManifestConsole::CommandObserve(Arguments arguments)
 	    arguments.empty() ? kHost : Command::Actor{Command::ActorKind::Principal, arguments[0]};
 	return Describe(
 	    Query::Observe(hosted.World(), Host::HostedServices(hosted).identities, actor), actor.id);
+}
+
+
+std::string ManifestConsole::CommandTenders(const std::string &venueId)
+{
+	if (m_pRemote)
+	{
+		if (venueId.size() > Remote::kMaxVenueIdBytes)
+			throw std::runtime_error{"No venue's ID is so long."};
+		m_watched = venueId;
+		m_tendersAwaited = true;
+		return std::format("Asked the server for the tenders at {}.", venueId);
+	}
+	Jettison::Host::Session &hosted = Hosted();
+	return DescribeWatched(
+	    Query::Observe(hosted.World(), Host::HostedServices(hosted).identities, kHost, venueId));
 }
 
 
@@ -1533,6 +1564,8 @@ std::string ManifestConsole::Abandon()
 		    "{}{}", dropped.empty() ? " Requests not heard complete: " : ", ", request.sequence);
 	m_unsettled.clear();
 	m_nextSequence.reset();
+	m_watched.clear();
+	m_tendersAwaited = false;
 	return dropped.empty() ? dropped : dropped + ".";
 }
 
@@ -1613,6 +1646,12 @@ std::vector<std::string> ManifestConsole::Poll()
 	}
 	if (!welcomed && m_pRemote->Welcomed())
 		TakeWelcome(lines);
+	m_pRemote->Watch(m_watched);
+	if (m_tendersAwaited && m_pRemote->Latest() && m_pRemote->Latest()->tendersAt == m_watched)
+	{
+		lines.push_back(DescribeWatched(*m_pRemote->Latest()));
+		m_tendersAwaited = false;
+	}
 	if (!m_pRemote->Closed())
 		return lines;
 

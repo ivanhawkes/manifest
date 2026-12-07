@@ -40,6 +40,12 @@ manifest:
     sell: "Verkaufen"
     load: "Einladen"
     unload: "Ausladen"
+    tenders: "Ausschreibungen"
+    noTenders: "Hier gibt es keine offenen Ausschreibungen."
+    goods: "Waren"
+    budget: "Budget"
+    bidHours: "Stunden zum Bieten"
+    deliveryDays: "Tage zum Liefern"
   travel:
     title: "Reisen"
     thrust: "Schub, Anteil am Reiseschub:"

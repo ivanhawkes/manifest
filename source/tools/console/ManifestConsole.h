@@ -159,6 +159,8 @@ class ManifestConsole
 
 	std::string CommandObserve(Arguments arguments);
 
+	std::string CommandTenders(const std::string &venueId);
+
 	std::string CommandProvision(
 	    const std::string &principalId, const std::string &companyName, const std::string &shipName);
 
@@ -265,6 +267,10 @@ class ManifestConsole
 
 	// The sequence the console sends next on the link, from its first welcome.
 	std::optional<std::uint64_t> m_nextSequence;
+
+	// The venue whose tenders the server was last asked for, and whether they are still to print.
+	std::string m_watched;
+	bool m_tendersAwaited{false};
 
 	Jettison::DevTools::Console m_console;
 };

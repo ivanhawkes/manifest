@@ -1,6 +1,7 @@
 #include <manifest/query/Query.h>
 
 #include <algorithm>
+#include <set>
 
 #include <jettison/core/Assert.h>
 
@@ -17,7 +18,7 @@ template <typename T> std::optional<T> Copied(const T *pValue)
 
 Snapshot Observe(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
-    const Command::Actor &actor)
+    const Command::Actor &actor, std::string_view watched)
 {
 	const entt::registry &registry = world.Registry();
 	Snapshot snapshot{world.Clock().Step(), {}};
@@ -101,11 +102,6 @@ Snapshot Observe(
 			    {report, report.source == World::Source::Docked && report.observed == snapshot.step,
 			     registry.get<World::Fees>(market)});
 		}
-	for (const auto &[entity, identity, tender] :
-	     registry.view<const World::Identity, const World::Tender>().each())
-		snapshot.tenders.push_back({identity.id, tender});
-	std::ranges::sort(snapshot.tenders, {}, &TenderView::tenderId);
-
 	for (const auto &[entity, identity, region] :
 	     registry.view<const World::Identity, const World::Region>().each())
 	{
@@ -136,6 +132,26 @@ Snapshot Observe(
 		view.development = Copied(registry.try_get<World::Development>(entity));
 	}
 	std::ranges::sort(snapshot.regions, {}, &RegionView::regionId);
+
+	std::set<std::string_view> bidOn;
+	for (const CompanyView &company : snapshot.companies)
+		for (const BidView &view : company.bids)
+			bidOn.insert(view.bid.tenderId);
+	snapshot.tendersAt = watched;
+	for (const auto &[entity, identity, tender] :
+	     registry.view<const World::Identity, const World::Tender>().each())
+	{
+		const auto region =
+		    std::ranges::lower_bound(snapshot.regions, tender.regionId, {}, &RegionView::regionId);
+		const bool governs = region != snapshot.regions.end() && region->regionId == tender.regionId &&
+		                     region->treasury.has_value();
+		if (governs || tender.venueId == watched || bidOn.contains(identity.id) ||
+		    std::ranges::binary_search(
+		        snapshot.companies, tender.companyId, {}, &CompanyView::companyId))
+			snapshot.tenders.push_back({identity.id, tender});
+	}
+	std::ranges::sort(snapshot.tenders, {}, &TenderView::tenderId);
+
 	for (const auto &[entity, project, stock] :
 	     registry.view<const World::Project, const World::Stock>().each())
 	{

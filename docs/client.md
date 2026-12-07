@@ -39,7 +39,7 @@ an event, which calls the model.
 | --- | --- |
 | `start` | The player's name, their company's and their ship's; *Start trading* provisions them. Shown until the player has a company |
 | `company` | The company's credits, its ships by their names, where each is and what it carries, its goods in each warehouse, and its resting orders, each with *Cancel* |
-| `market` | The player's report of the market where the ship is docked: each good's best bid and ask, the totes held there and aboard; *Buy* and *Sell* a tote at the ask or the bid, *Load* all held aboard, *Unload* all aboard ashore |
+| `market` | The player's report of the market where the ship is docked: each good's best bid and ask, the totes held there and aboard; *Buy* and *Sell* a tote at the ask or the bid, *Load* all held aboard, *Unload* all aboard ashore; and the open tenders for goods delivered there, sent only while this screen is shown |
 | `travel` | The destinations, with *Go*; the thrust slider, in percent of the cruise, and the acceleration in g, in tenths ([D-107](decision-ledger.md#d-107)) |
 | `flight` | A panel beside the screen while a journey is under way: the ship's name, its destination and leg, the reaction mass left, the day, and fast-forward on or off |
 | `service` | The life support's oxygen and scrubbers and the fuel; refill the tanks or replace the scrubbers where it is docked, and refuel on docking or not |
@@ -106,7 +106,8 @@ with no window. One class serves both; below is the local world, and [server pla
 the server's.
 It holds the player's principal and makes a `Screen` from `Query::Observe` as that player's actor:
 the company and its credits, its ships, holdings and resting orders, the market where the ship is
-docked, and the venues the player has a report of, as destinations. Its actions are the console's
+docked with its open tenders while its screen is shown (`WatchMarket`), and the venues the player has a
+report of, as destinations. Its actions are the console's
 payloads, each admitted through `Command::Requests::Admit` with the player's next sequence:
 provisioning (as the trusted harness, as the console's host provisions), a tote bought at the best
 ask or sold at the best bid, an order cancelled, a good's totes loaded or unloaded, a journey, the life

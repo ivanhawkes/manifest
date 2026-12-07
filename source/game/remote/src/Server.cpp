@@ -139,7 +139,7 @@ bool Server::Verify(Jettison::Net::SessionId id, std::span<const std::byte> cred
 		    return entry.second.credential.kind == resolved->kind &&
 		           entry.second.credential.id == resolved->id;
 	    }));
-	m_sessions[id] = {std::move(*resolved), {}, held >= kSessionsPerActor};
+	m_sessions[id] = {std::move(*resolved), {}, {}, held >= kSessionsPerActor};
 	return true;
 }
 
@@ -204,6 +204,14 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 		Submit submit;
 		try
 		{
+			if (message->kind == static_cast<Jettison::Net::MessageKind>(Kind::Watch))
+			{
+				auto watch = BinaryArchive::Read<Watch>(message->body, kFormat);
+				if (watch.venueId.size() > kMaxVenueIdBytes)
+					throw std::runtime_error{"a venue ID too long"};
+				session.watched = std::move(watch.venueId);
+				continue;
+			}
 			if (message->kind != static_cast<Jettison::Net::MessageKind>(Kind::Submit))
 				throw std::runtime_error{"not a request"};
 			submit = BinaryArchive::Read<Submit>(message->body, kFormat);
@@ -259,7 +267,9 @@ void Server::Publish()
 		    if (session == m_sessions.end())
 			    return std::nullopt;
 		    return BinaryArchive::Write(
-		        Query::Observe(world, services.identities, ActorOf(session->second.credential)),
+		        Query::Observe(
+		            world, services.identities, ActorOf(session->second.credential),
+		            session->second.watched),
 		        kFormat);
 	    });
 }

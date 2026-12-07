@@ -100,10 +100,25 @@ struct OrderRow
 	bool operator==(const OrderRow &) const = default;
 };
 
+// An open tender at the venue where the ship is docked, its budget in whole credits: the hours left to
+// bid, rounded up, and the days its delivery has from its award.
+struct TenderRow
+{
+	std::string tenderId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t budget{0};
+	std::int64_t hoursLeft{0};
+	std::uint32_t deliveryDays{0};
+
+	bool operator==(const TenderRow &) const = default;
+};
+
 // What the client's screens show (docs/client.md, "Screens"), made from the player's snapshot alone.
 // The screens act on the company's first ship, the only one the first loop has. The destinations are
 // the venues the player has a market report of, but where the ship is docked; the travel settings are
 // the next journey's, its thrust in percent of the cruise and its acceleration in tenths of g (D-107).
+// The tenders are known once a snapshot holds the docked venue's, the market watched (WatchMarket).
 // The day is the world's, from 1, with its time of day in minutes since midnight; status is the
 // client's words for the last request's answer, which the client fills in. Connected, the world is a
 // server's, which steps it itself.
@@ -120,6 +135,8 @@ struct Screen
 	std::string venueId;
 	bool live{false};
 	std::vector<GoodRow> goods;
+	bool tendersKnown{false};
+	std::vector<TenderRow> tenders;
 	std::vector<std::string> destinations;
 	std::int64_t thrustPercent{0};
 	std::int64_t accelerationTenths{0};
@@ -218,6 +235,13 @@ class ClientModel
 	ClientState State() const;
 
 	void Restore(const ClientState &state);
+
+	// Whether the market screen is shown: the snapshots then hold the tenders at the venue where the
+	// ship is docked, and only then, so that no other view carries them (L75).
+	void WatchMarket(bool shown)
+	{
+		m_marketShown = shown;
+	}
 
 	// The snapshot and the screen made from it again, and the last request's answer taken if it has
 	// come; true when the screen changed.
@@ -344,6 +368,7 @@ class ClientModel
 
 	// The server sent what the client cannot read, so nothing more of it is.
 	bool m_unreadable{false};
+	bool m_marketShown{false};
 	Query::Snapshot m_snapshot;
 	Screen m_screen;
 
