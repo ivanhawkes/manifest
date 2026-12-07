@@ -787,7 +787,7 @@ TEST_CASE("A player sees the market they are docked at live, and every other hal
 {
 	Hosted hosted{true};
 	Provision(hosted, "Cai");
-	const std::uint64_t delay = static_cast<std::uint64_t>(
+	const auto delay = static_cast<std::uint64_t>(
 	    std::llround(Trading().tuning.market.reportDelaySeconds / hosted.world.FixedStep()));
 	REQUIRE(delay == 1800);
 	CHECK(ReportOf(hosted, "Cai", kPhestos) == Current(hosted, kPhestos, hosted.world.Clock().Step()));

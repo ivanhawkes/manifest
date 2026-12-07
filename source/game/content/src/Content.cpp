@@ -1279,6 +1279,7 @@ void CheckScenarios(
 		if (!scenario.lanes.empty())
 		{
 			std::vector<Manifest::Space::StarSystem> resolved;
+			resolved.reserve(scenario.systems.size());
 			for (const SystemDefinition &system : scenario.systems)
 				resolved.push_back(bodies.at(system.systemId));
 			try
