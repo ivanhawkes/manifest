@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <optional>
@@ -45,11 +46,11 @@ constexpr std::size_t kMaxSessions = 128;
 // economy turns hourly and journeys take minutes to days.
 constexpr std::chrono::milliseconds kSnapshotInterval{1'000};
 
-// The most time a publish spends making views, or a quarter of the time since the last if that is more,
-// as on a fast server; the sessions left are sent theirs by the next. Sixty players' views, about 2 ms
-// each with 24 markets, made at once would stall the loop for 0.1 s (L01, 2026-12-07).
-constexpr std::chrono::milliseconds kViewBudget{8};
-constexpr int kViewShare = 4;
+// The fewest sessions a publish makes views for, where that many are due; more when the time since the
+// last calls for it, to reach every session twice over in an interval, as on a fast server. The
+// sessions left are sent theirs by the next. Sixty players' views, about 2 ms each with 24 markets,
+// made at once would stall the loop for 0.1 s (L01, 2026-12-07).
+constexpr std::size_t kViewsAPublish = 4;
 
 
 Jettison::Net::ServerConfig Config(
@@ -269,17 +270,20 @@ void Server::Publish()
 		    });
 	}
 	const Jettison::Sim::SimWorld &world = m_hosted.World();
-	const auto began = std::chrono::steady_clock::now();
-	const auto until =
-	    began + std::max<std::chrono::nanoseconds>(kViewBudget, (began - m_published) / kViewShare);
-	m_published = began;
+	const auto now = std::chrono::steady_clock::now();
+	const double intervals = std::chrono::duration<double>(now - m_published) / kSnapshotInterval;
+	std::size_t views = std::max(
+	    kViewsAPublish, static_cast<std::size_t>(std::ceil(
+	                        2.0 * std::min(intervals, 1.0) * static_cast<double>(m_sessions.size()))));
+	m_published = now;
 	m_net.SendSnapshots(
 	    world.Clock().Step(),
 	    [&](Jettison::Net::SessionId id) -> std::optional<std::vector<std::byte>>
 	    {
 		    const auto session = m_sessions.find(id);
-		    if (session == m_sessions.end() || std::chrono::steady_clock::now() > until)
+		    if (session == m_sessions.end() || views == 0)
 			    return std::nullopt;
+		    --views;
 		    return BinaryArchive::Write(
 		        Query::Observe(
 		            world, services.identities, ActorOf(session->second.credential),

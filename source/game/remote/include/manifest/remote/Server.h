@@ -102,7 +102,7 @@ class Server
 	std::map<Jettison::Net::SessionId, Session> m_sessions;
 	bool m_stopped{false};
 
-	// When views were last published, which how long the next publish may take is reckoned from.
+	// When views were last published, which how many the next publish makes is reckoned from.
 	std::chrono::steady_clock::time_point m_published{std::chrono::steady_clock::now()};
 
 	// Before m_net, whose configuration sets it from the secret.
