@@ -43,6 +43,7 @@ an event, which calls the model.
 | `travel` | The destinations, with *Go*; the thrust slider, in percent of the cruise, and the acceleration in g, in tenths ([D-107](decision-ledger.md#d-107)) |
 | `flight` | A panel beside the screen while a journey is under way: the ship's name, its destination and leg, the reaction mass left, the day, and fast-forward on or off |
 | `service` | The life support's oxygen and scrubbers and the fuel; refill the tanks or replace the scrubbers where it is docked, and refuel on docking or not |
+| `autopilot` | Each ship's [standing policy](policies.md): trading on its own or not, its least margin, least profit, loss allowance, thrust (its fuel burn; below 5%, chosen for each trade) and tenders, changed on the screen and sent together by *Apply*; and refuel on docking or not |
 | `servers` | The [server picker](#choosing-a-server): the servers the player saved, by name and endpoint, each with *Connect* and *Remove*; a server saved by its name, host:port, key and the player's token; *Play here alone*. Shown first when the command line names no server and no scenario |
 
 Every screen but the start and the server picker shows the day and the last request's answer, in the player's words. The

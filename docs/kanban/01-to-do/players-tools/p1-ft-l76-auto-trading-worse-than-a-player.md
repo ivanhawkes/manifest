@@ -76,8 +76,25 @@ Sixty ships for 48 hours in the bigger world, each setting run once:
   Volumes are a smaller part of it: without them 60 ships ended at 22,402 and 30 at 29,324. At a weight of 1
   they hardly cut the lots sent where another ship was taking the same good (44% to 42%), at 2 to 34% but with
   fewer lots and no better a second day. Kept at 1.
-- **Still losing on the second day,** 530 of it the berth. Trades estimated to make 13,615 credits a ship still
-  came to a loss, so the estimates promise too much for some other reason as well. To find.
+- **Why trades estimated at a profit lost money,** from a log of every credit of the 60-ship run. The lots bought
+  promised 10,081 credits a ship, and each company ended 1,992 down:
+
+  | | Credits a ship |
+  | --- | --- |
+  | Lots sold for less than expected, 1,985 of it cutting losses | -3,538 |
+  | Fees and tolls of empty flights to a source, 145 of some 400 buying nothing | -3,273 |
+  | A whole tote of fusion pellets bought to top up a few grams, by 40 of the 60 | -3,146 |
+  | Fees and tolls past the estimate, lots taken on elsewhere | -871 |
+  | Berths | -595 |
+
+  By what a lot promised of its cost, the average made: under 2%, -469; 2% to 5%, -279; 5% to 10%, -228; 10% to
+  20%, 641. Two thirds of the trades promised under 10%. Fixed: the least margins
+  ([D-135](../../../decision-ledger.md#d-135)), refuels that buy a tote only for a magazine half empty, and tolls
+  counted in a lot's floor. Open: the empty flights.
+- **Tenders stopped the fleet.** In a 15-day run of 15 ships health fell to 6% while companies reached 101,393
+  credits: short regions put out relief tenders, nearly every ship bid on the same one, and all but one waited
+  docked up to a day for nothing. A ship now trades on while its bid stands
+  ([policies](../../../policies.md#contracts)).
 - How many ships the world keeps busy: [L12](../space/p2-ft-l12-a-generated-frontier.md).
 
 ## Where it stands

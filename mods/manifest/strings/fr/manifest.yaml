@@ -7,6 +7,7 @@ manifest:
     market: "Marché"
     travel: "Voyage"
     service: "Entretien"
+    autopilot: "Pilote auto"
   clock:
     dayAndTime: "Jour {{screen.day}}, {{screen.minutes | time}}"
   start:
@@ -79,6 +80,20 @@ manifest:
     replace: "Remplacer les épurateurs"
     refuelOn: "Ravitailler à l’amarrage"
     refuelOff: "Ne pas ravitailler"
+  autopilot:
+    title: "Pilote automatique"
+    intro: "Ce que fait chaque vaisseau quand il commerce seul. Les changements attendent Appliquer."
+    enabled: "Commercer seul"
+    margin: "Marge minimale, sur le coût d’un chargement"
+    target: "Bénéfice minimal par échange, en crédits"
+    allowance: "Perte permise par chargement, en crédits"
+    thrust: "Poussée, sur la croisière : plus rapide, plus de carburant"
+    chosen: "Choisie à chaque échange"
+    contracts: "Répondre aux appels d’offres"
+    "on": "Oui"
+    "off": "Non"
+    turn: "Changer"
+    apply: "Appliquer"
   result:
     waiting: "Envoyé ; en attente de l’étape suivante."
     Succeeded: "Fait."

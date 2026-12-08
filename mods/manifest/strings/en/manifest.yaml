@@ -8,6 +8,7 @@ manifest:
     market: Market
     travel: Travel
     service: Service
+    autopilot: Autopilot
   clock:
     dayAndTime: "Day {{screen.day}}, {{screen.minutes | time}}"
   start:
@@ -80,6 +81,20 @@ manifest:
     replace: Replace the scrubbers
     refuelOn: Refuel on docking
     refuelOff: Do not refuel
+  autopilot:
+    title: Autopilot
+    intro: "What each ship does when it trades on its own. Changes wait for Apply."
+    enabled: Trade on its own
+    margin: "Least margin, of what a load costs"
+    target: "Least profit a trade, in credits"
+    allowance: "Loss allowed on a load, in credits"
+    thrust: "Thrust, of the cruise: more is faster and burns more fuel"
+    chosen: Chosen for each trade
+    contracts: Bid on tenders
+    "on": "On"
+    "off": "Off"
+    turn: Change
+    apply: Apply
   result:
     waiting: Sent; waiting for the next step.
     Succeeded: "Done."

@@ -97,7 +97,8 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(ui.ElementText(game.Document(ClientGame::kCompany), "status") == "Done.");
 
 	for (const std::string_view screen :
-	     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kCompany})
+	     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
+	      ClientGame::kCompany})
 	{
 		CAPTURE(screen);
 		REQUIRE(game.Press(std::string{"nav-"} + std::string{screen}));
@@ -105,6 +106,31 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 		CHECK(game.Shown() == screen);
 		CHECK(ui.IsShown(game.Document(screen)));
 	}
+
+	// The ship's least margin and its thrust changed, which the world hears of once they are applied.
+	game.Show(ClientGame::kAutopilot);
+	ui.Update(0.0);
+	const Jettison::Ui::DocumentHandle autopilot = game.Document(ClientGame::kAutopilot);
+	for (const char *pButton :
+	     {"margin-more-0", "margin-more-0", "margin-more-0", "margin-less-0", "thrust-more-0",
+	      "target-less-0"})
+		REQUIRE(game.Press(pButton));
+	game.Model()->Refresh();
+	game.Present();
+	ui.Update(0.0);
+	CHECK(ui.ElementText(autopilot, "margin-0") == "2");
+	CHECK(ui.ElementText(autopilot, "target-0") == "0");
+	CHECK_FALSE(game.Model()->Snapshot().companies.at(0).ships.at(0).policy);
+	REQUIRE(game.Press("apply-0"));
+	session->World().Step();
+	game.Model()->Refresh();
+	game.Present();
+	ui.Update(0.0);
+	CHECK(
+	    game.Model()->Snapshot().companies.at(0).ships.at(0).policy ==
+	    Manifest::World::Policy{false, 0, 0, 500, true, 200});
+	CHECK_FALSE(game.Model()->View().ships.at(0).edited);
+
 	game.Show(ClientGame::kMarket);
 	ui.Update(0.0);
 	CHECK(ui.ElementText(game.Document(ClientGame::kMarket), "venue") == "VenueKaupangr");
@@ -146,7 +172,8 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 		CAPTURE(language);
 		ui.SetLanguage(language);
 		for (const std::string_view screen :
-		     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kCompany})
+		     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
+		      ClientGame::kCompany})
 		{
 			CAPTURE(screen);
 			game.Show(screen);

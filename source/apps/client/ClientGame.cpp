@@ -33,9 +33,9 @@ using Jettison::Ui::EventArgument;
 using Arguments = std::span<const EventArgument>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 7> kScreens{
-    ClientGame::kStart,   ClientGame::kCompany, ClientGame::kMarket, ClientGame::kTravel,
-    ClientGame::kService, ClientGame::kFlight,  ClientGame::kServers};
+constexpr std::array<std::string_view, 8> kScreens{
+    ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket, ClientGame::kTravel,
+    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kServers};
 
 // What a frame gives the journey's fast-forward, of the 16.7 ms a frame has at 60 Hz: the rest
 // draws the frame.
@@ -210,7 +210,23 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments) { model.SetFastForward(!model.View().fastForward); });
 	act("refill", [](ClientModel &model, Arguments) { model.Refill(); });
 	act("replace", [](ClientModel &model, Arguments) { model.Replace(); });
-	act("refuel", [](ClientModel &model, Arguments arguments) { model.SetRefuel(Flag(arguments)); });
+	act("refuel",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    const bool enabled = Flag(arguments);
+		    model.SetRefuel(enabled, arguments.size() > 1 ? Text(arguments.subspan(1)) : std::string{});
+	    });
+	act("adjust",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 3;
+		    if (arguments.size() == kOperands)
+			    model.AdjustAutopilot(
+			        Text(arguments), Text(arguments.subspan(1)),
+			        Number(arguments.subspan(2)).value_or(0));
+	    });
+	act("apply",
+	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
 
 	// The picker's fields, the token's never shown in full (a password input) nor logged.
 	data.BindEvent("serverName", [this](Arguments arguments) { m_serverName = Text(arguments); });
@@ -434,11 +450,13 @@ void ClientGame::Show(std::string_view screen)
 void ClientGame::AddCommands(Jettison::DevTools::Console &console, Jettison::App::Shell & /*shell*/)
 {
 	console.RegisterCommand(
-	    "screen", "screen <servers|start|company|market|travel|service>: show a screen of the client's",
+	    "screen",
+	    "screen <servers|start|company|market|travel|service|autopilot>: show a screen of the client's",
 	    [this](Jettison::DevTools::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || !m_documents.contains(arguments.front()))
-			    throw std::runtime_error{"usage: screen <servers|start|company|market|travel|service>"};
+			    throw std::runtime_error{
+			        "usage: screen <servers|start|company|market|travel|service|autopilot>"};
 		    Show(arguments.front());
 	    });
 	console.RegisterCommand(

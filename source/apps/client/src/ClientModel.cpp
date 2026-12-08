@@ -43,6 +43,16 @@ constexpr double kMostSeconds = 60 * kDaySeconds;
 // The next journey's settings to begin with: the whole cruise thrust at 1 g, and their bounds; the
 // world refuses an acceleration past what the ship's hull sustains.
 constexpr std::int64_t kFullPercent = 100;
+constexpr std::int64_t kBpsPerPercent = World::kFullThrustBps / kFullPercent;
+
+// A ship's standing trade policy before its owner first sets one, as the autopilot screen offers it,
+// what each press of the screen's buttons moves a setting by, a margin by a percent, and the most it
+// goes to.
+const World::Policy kNewPolicy{.contracts = true};
+constexpr std::int64_t kCreditStep = 100;
+constexpr std::int64_t kMostCredits = 1'000'000'000;
+constexpr std::int64_t kThrustStepBps = 5 * kBpsPerPercent;
+constexpr std::int64_t kMostMarginBps = 1'000 * kBpsPerPercent;
 constexpr std::int64_t kTenthsPerG = 10;
 constexpr std::int64_t kLeastTenths =
     Travel::kLeastAccelerationMilliG * kTenthsPerG / Travel::kMilliGPerG;
@@ -161,7 +171,14 @@ void RegisterTypes()
 		    .Field<&ShipRow::pelletsMost>("pelletsMost", kSaved)
 		    .Field<&ShipRow::oxygen>("oxygen", kSaved)
 		    .Field<&ShipRow::scrubbers>("scrubbers", kSaved)
-		    .Field<&ShipRow::connectedTo>("connectedTo", kSaved);
+		    .Field<&ShipRow::connectedTo>("connectedTo", kSaved)
+		    .Field<&ShipRow::autopilot>("autopilot", kSaved)
+		    .Field<&ShipRow::contracts>("contracts", kSaved)
+		    .Field<&ShipRow::marginPercent>("marginPercent", kSaved)
+		    .Field<&ShipRow::targetProfit>("targetProfit", kSaved)
+		    .Field<&ShipRow::lossAllowance>("lossAllowance", kSaved)
+		    .Field<&ShipRow::autopilotThrust>("autopilotThrust", kSaved)
+		    .Field<&ShipRow::edited>("edited", kSaved);
 		RegisterType<HoldingRow>("Manifest.Client.HoldingRow")
 		    .Field<&HoldingRow::venueId>("venueId", kSaved)
 		    .Field<&HoldingRow::itemId>("itemId", kSaved)
@@ -371,7 +388,26 @@ void ClientModel::MakeScreen()
 	screen.companyName = company.displayName;
 	screen.credits = company.credits;
 	for (const Query::ShipView &ship : company.ships)
-		screen.ships.push_back(MakeShip(ship));
+	{
+		ShipRow &row = screen.ships.emplace_back(MakeShip(ship));
+		World::Policy policy = ship.policy.value_or(kNewPolicy);
+		if (const auto draft = m_drafts.find(ship.shipId); draft != m_drafts.end())
+		{
+			if (draft->second == policy)
+				m_drafts.erase(draft);
+			else
+			{
+				policy = draft->second;
+				row.edited = true;
+			}
+		}
+		row.autopilot = policy.enabled;
+		row.contracts = policy.contracts;
+		row.marginPercent = policy.leastMarginBps / kBpsPerPercent;
+		row.targetProfit = policy.targetProfit;
+		row.lossAllowance = policy.lossAllowance;
+		row.autopilotThrust = policy.thrustBps / kBpsPerPercent;
+	}
 	for (const World::Holding &holding : company.holdings)
 		screen.holdings.push_back(
 		    {holding.venueId, holding.itemId, holding.available, holding.reserved});
@@ -651,7 +687,6 @@ Receipt ClientModel::Travel(std::string venueId)
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	namespace Journeys = Manifest::Travel;
-	constexpr auto kBpsPerPercent = static_cast<std::int64_t>(Journeys::kFullThrustBps) / kFullPercent;
 	constexpr auto kMilliGPerTenth = static_cast<std::int64_t>(Journeys::kMilliGPerG) / kTenthsPerG;
 	return Send(
 	    Journeys::kTravel, Journeys::kVersion,
@@ -678,13 +713,14 @@ Receipt ClientModel::Replace()
 }
 
 
-Receipt ClientModel::SetRefuel(bool enabled)
+Receipt ClientModel::SetRefuel(bool enabled, std::string shipId)
 {
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Company::kSetRefuel, Company::kVersion,
-	    Company::SetRefuel{m_screen.ships.front().shipId, enabled});
+	    Company::SetRefuel{
+	        shipId.empty() ? m_screen.ships.front().shipId : std::move(shipId), enabled});
 }
 
 
@@ -699,6 +735,50 @@ Receipt ClientModel::SetAutopilot(bool enabled, std::uint32_t leastMarginBps)
 	        .enabled = enabled,
 	        .contracts = true,
 	        .leastMarginBps = leastMarginBps});
+}
+
+
+void ClientModel::AdjustAutopilot(
+    const std::string &shipId, std::string_view setting, std::int64_t steps)
+{
+	if (m_snapshot.companies.empty())
+		return;
+	const std::vector<Query::ShipView> &ships = m_snapshot.companies.front().ships;
+	const auto ship = std::ranges::find(ships, shipId, &Query::ShipView::shipId);
+	if (ship == ships.end())
+		return;
+	World::Policy &draft =
+	    m_drafts.try_emplace(shipId, ship->policy.value_or(kNewPolicy)).first->second;
+	const auto moved = [steps](std::int64_t value, std::int64_t step, std::int64_t most)
+	{ return std::clamp<std::int64_t>(value + steps * step, 0, most); };
+	if (setting == "enabled")
+		draft.enabled = !draft.enabled;
+	else if (setting == "contracts")
+		draft.contracts = !draft.contracts;
+	else if (setting == "margin")
+		draft.leastMarginBps =
+		    static_cast<std::uint32_t>(moved(draft.leastMarginBps, kBpsPerPercent, kMostMarginBps));
+	else if (setting == "target")
+		draft.targetProfit = moved(draft.targetProfit, kCreditStep, kMostCredits);
+	else if (setting == "allowance")
+		draft.lossAllowance = moved(draft.lossAllowance, kCreditStep, kMostCredits);
+	else if (setting == "thrust")
+		draft.thrustBps =
+		    static_cast<std::uint32_t>(moved(draft.thrustBps, kThrustStepBps, World::kFullThrustBps));
+}
+
+
+Receipt ClientModel::ApplyAutopilot(const std::string &shipId)
+{
+	const auto draft = m_drafts.find(shipId);
+	if (draft == m_drafts.end())
+		return Refuse(Result::UnknownTarget);
+	const World::Policy &policy = draft->second;
+	return Send(
+	    Policy::kSet, Policy::kVersion,
+	    Policy::Set{
+	        shipId, policy.enabled, policy.targetProfit, policy.lossAllowance, policy.thrustBps,
+	        policy.contracts, policy.leastMarginBps});
 }
 
 

@@ -7,6 +7,7 @@ manifest:
     market: "市場"
     travel: "航行"
     service: "整備"
+    autopilot: "自動操縦"
   clock:
     dayAndTime: "{{screen.day}}日目 {{screen.minutes | time}}"
   start:
@@ -79,6 +80,20 @@ manifest:
     replace: "スクラバーを交換"
     refuelOn: "停泊時に給油"
     refuelOff: "給油しない"
+  autopilot:
+    title: "自動操縦"
+    intro: "船が自動で取引するときの設定です。変更は「適用」を押すと反映されます。"
+    enabled: "自動で取引する"
+    margin: "積荷の費用に対する最低利益率"
+    target: "取引ごとの最低利益（クレジット）"
+    allowance: "積荷ごとに許す損失（クレジット）"
+    thrust: "推力（巡航に占める割合）：高いほど速く、燃料を多く使う"
+    chosen: "取引ごとに選ぶ"
+    contracts: "入札に参加する"
+    "on": "オン"
+    "off": "オフ"
+    turn: "変更"
+    apply: "適用"
   result:
     waiting: "送信済み。次のステップを待っています。"
     Succeeded: "完了。"

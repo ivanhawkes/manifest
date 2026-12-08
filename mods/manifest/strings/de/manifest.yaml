@@ -7,6 +7,7 @@ manifest:
     market: "Markt"
     travel: "Reisen"
     service: "Wartung"
+    autopilot: "Autopilot"
   clock:
     dayAndTime: "Tag {{screen.day}}, {{screen.minutes | time}}"
   start:
@@ -79,6 +80,20 @@ manifest:
     replace: "Kohlendioxidfilter ersetzen"
     refuelOn: "Beim Andocken auftanken"
     refuelOff: "Nicht auftanken"
+  autopilot:
+    title: "Autopilot"
+    intro: "Was jedes Schiff tut, wenn es allein handelt. Änderungen warten auf Anwenden."
+    enabled: "Allein handeln"
+    margin: "Mindestmarge auf die Kosten einer Ladung"
+    target: "Mindestgewinn je Handel, in Credits"
+    allowance: "Erlaubter Verlust je Ladung, in Credits"
+    thrust: "Schub, Anteil am Flug: schneller, aber mehr Treibstoff"
+    chosen: "Je Handel gewählt"
+    contracts: "Auf Ausschreibungen bieten"
+    "on": "Ein"
+    "off": "Aus"
+    turn: "Ändern"
+    apply: "Anwenden"
   result:
     waiting: "Gesendet; warte auf den nächsten Schritt."
     Succeeded: "Erledigt."

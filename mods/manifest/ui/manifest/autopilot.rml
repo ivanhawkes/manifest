@@ -1,0 +1,76 @@
+<rml>
+<head>
+	<title>[[manifest.autopilot.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The autopilot screen (docs/client.md, "Screens"): each ship's standing trade policy, changed here and
+     sent together by Apply, and whether it refuels as it docks. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+		</div>
+		<h1>[[manifest.autopilot.title]]</h1>
+		<p>[[manifest.autopilot.intro]]</p>
+		<div data-for="ship, i : screen.ships">
+			<h2>{{ship.displayName}}</h2>
+			<table>
+				<tr>
+					<td class="setting">[[manifest.autopilot.enabled]]</td>
+					<td data-attr-id="'enabled-' + i"><span data-if="ship.autopilot">[[manifest.autopilot.on]]</span><span data-if="!ship.autopilot">[[manifest.autopilot.off]]</span></td>
+					<td class="actions"><button data-attr-id="'enabled-turn-' + i" data-event-click="adjust(ship.shipId, 'enabled', 1)">[[manifest.autopilot.turn]]</button></td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.autopilot.margin]]</td>
+					<td><span data-attr-id="'margin-' + i">{{ship.marginPercent}}</span>%</td>
+					<td class="actions">
+						<button data-attr-id="'margin-less-' + i" data-event-click="adjust(ship.shipId, 'margin', -1)">-</button>
+						<button data-attr-id="'margin-more-' + i" data-event-click="adjust(ship.shipId, 'margin', 1)">+</button>
+					</td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.autopilot.target]]</td>
+					<td><span data-attr-id="'target-' + i">{{ship.targetProfit | thousands}}</span></td>
+					<td class="actions">
+						<button data-attr-id="'target-less-' + i" data-event-click="adjust(ship.shipId, 'target', -1)">-</button>
+						<button data-attr-id="'target-more-' + i" data-event-click="adjust(ship.shipId, 'target', 1)">+</button>
+					</td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.autopilot.allowance]]</td>
+					<td><span data-attr-id="'allowance-' + i">{{ship.lossAllowance | thousands}}</span></td>
+					<td class="actions">
+						<button data-attr-id="'allowance-less-' + i" data-event-click="adjust(ship.shipId, 'allowance', -1)">-</button>
+						<button data-attr-id="'allowance-more-' + i" data-event-click="adjust(ship.shipId, 'allowance', 1)">+</button>
+					</td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.autopilot.thrust]]</td>
+					<td data-attr-id="'thrust-' + i"><span data-if="ship.autopilotThrust == 0">[[manifest.autopilot.chosen]]</span><span data-if="ship.autopilotThrust != 0">{{ship.autopilotThrust}}%</span></td>
+					<td class="actions">
+						<button data-attr-id="'thrust-less-' + i" data-event-click="adjust(ship.shipId, 'thrust', -1)">-</button>
+						<button data-attr-id="'thrust-more-' + i" data-event-click="adjust(ship.shipId, 'thrust', 1)">+</button>
+					</td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.autopilot.contracts]]</td>
+					<td data-attr-id="'contracts-' + i"><span data-if="ship.contracts">[[manifest.autopilot.on]]</span><span data-if="!ship.contracts">[[manifest.autopilot.off]]</span></td>
+					<td class="actions"><button data-attr-id="'contracts-turn-' + i" data-event-click="adjust(ship.shipId, 'contracts', 1)">[[manifest.autopilot.turn]]</button></td>
+				</tr>
+			</table>
+			<p>
+				<button data-attr-id="'apply-' + i" data-if="ship.edited" data-event-click="apply(ship.shipId)">[[manifest.autopilot.apply]]</button>
+				<button data-attr-id="'refuel-on-' + i" data-event-click="refuel(true, ship.shipId)">[[manifest.service.refuelOn]]</button>
+				<button data-attr-id="'refuel-off-' + i" data-event-click="refuel(false, ship.shipId)">[[manifest.service.refuelOff]]</button>
+			</p>
+		</div>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

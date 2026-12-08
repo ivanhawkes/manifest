@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -77,6 +78,17 @@ struct ShipRow
 	std::int64_t oxygen{0};
 	std::int64_t scrubbers{0};
 	std::string connectedTo;
+
+	// Its standing trade policy as the autopilot screen shows it, the player's changes to it not yet
+	// applied among it when edited: its least margin and its thrust in percent, 0 for a thrust chosen
+	// with each trade.
+	bool autopilot{false};
+	bool contracts{false};
+	std::int64_t marginPercent{0};
+	std::int64_t targetProfit{0};
+	std::int64_t lossAllowance{0};
+	std::int64_t autopilotThrust{0};
+	bool edited{false};
 
 	bool operator==(const ShipRow &) const = default;
 };
@@ -300,17 +312,25 @@ class ClientModel
 	Command::Receipt Travel(std::string venueId);
 
 	// The ship's life support resupplied where it is docked: its tanks refilled, its scrubbers
-	// replaced; and whether it refuels as it docks.
+	// replaced; and whether it, or the ship named, refuels as it docks.
 	Command::Receipt Refill();
 
 	Command::Receipt Replace();
 
-	Command::Receipt SetRefuel(bool enabled);
+	Command::Receipt SetRefuel(bool enabled, std::string shipId = {});
 
 	// The ship's standing trade policy on or off, as the world's own traders have it: no target or
 	// allowance, a thrust chosen with each trade, and contracts bid on (Policy::ProvisionTraders); and
 	// the least a trade may make of its cost, in basis points.
 	Command::Receipt SetAutopilot(bool enabled, std::uint32_t leastMarginBps = 0);
+
+	// A setting of a ship's standing trade policy changed on the screen alone, by steps up or down:
+	// `margin`, `target`, `allowance` and `thrust`, each kept within what Policy::Set takes; `enabled`
+	// and `contracts` turned over. The changes are sent together by ApplyAutopilot, so that none is
+	// lost to a press before the last was answered, and kept until the ship's policy is as they say.
+	void AdjustAutopilot(const std::string &shipId, std::string_view setting, std::int64_t steps);
+
+	Command::Receipt ApplyAutopilot(const std::string &shipId);
 
 	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
 	// way: of a server's world, as its newest snapshot shows it.
@@ -363,6 +383,9 @@ class ClientModel
 	// which the model owns.
 	Jettison::Sim::SimWorld *m_pWorld{nullptr};
 	std::optional<Host::Services> m_services;
+
+	// The ships' standing trade policies as the player has changed them and not yet had them so.
+	std::map<std::string, World::Policy> m_drafts;
 	Remote::Client *m_pRemote{nullptr};
 	std::unique_ptr<Remote::Client> m_pRedialled;
 	Dial m_dial;

@@ -13,6 +13,7 @@
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
 		</div>
 		<h1>[[manifest.service.title]]</h1>
 		<div data-for="ship : screen.ships">

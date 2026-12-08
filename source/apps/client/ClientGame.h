@@ -30,6 +30,7 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kMarket = "market";
 	static constexpr std::string_view kTravel = "travel";
 	static constexpr std::string_view kService = "service";
+	static constexpr std::string_view kAutopilot = "autopilot";
 	static constexpr std::string_view kFlight = "flight";
 	static constexpr std::string_view kServers = "servers";
 

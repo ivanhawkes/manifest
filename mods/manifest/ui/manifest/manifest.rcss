@@ -72,6 +72,11 @@ td.actions {
 	width: 180dp;
 }
 
+/* The autopilot screen's longest setting, in German. */
+td.setting {
+	width: 420dp;
+}
+
 #status {
 	margin-top: 8dp;
 }
