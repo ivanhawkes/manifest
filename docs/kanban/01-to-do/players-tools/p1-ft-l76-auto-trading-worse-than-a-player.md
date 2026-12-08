@@ -90,7 +90,13 @@ Sixty ships for 48 hours in the bigger world, each setting run once:
   By what a lot promised of its cost, the average made: under 2%, -469; 2% to 5%, -279; 5% to 10%, -228; 10% to
   20%, 641. Two thirds of the trades promised under 10%. Fixed: the least margins
   ([D-135](../../../decision-ledger.md#d-135)), refuels that buy a tote only for a magazine half empty, and tolls
-  counted in a lot's floor. Open: the empty flights.
+  counted in a lot's floor.
+- **Empty flights are left as they are.** In the first hours of a 30-ship and a 60-ship run on these rules, 132 of
+  266 flights to a source found the trade no longer worth making. The good was never sold out, but its price
+  had risen in 125. In 42 no ship had bought it since the flight began, so the report was old or the station had
+  used some; in 40 a ship already on its way had bought it; in 50 only ships docked there or nearer. Counting
+  what ships on their way mean to buy could avoid the 40 at most, a few hundred credits a ship in 48 hours, and
+  a player meets the same market.
 - **Tenders stopped the fleet.** In a 15-day run of 15 ships health fell to 6% while companies reached 101,393
   credits: short regions put out relief tenders, nearly every ship bid on the same one, and all but one waited
   docked up to a day for nothing. A ship now trades on while its bid stands
