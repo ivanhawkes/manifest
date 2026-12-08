@@ -560,12 +560,26 @@ struct Unmet
 	bool operator==(const Unmet &) const = default;
 };
 
-// A region's households' goods beyond whole totes, and their shortages: the opened totes by item, each
-// above 0; each need's unmet total and pressure, from its first short interval on; the last
-// interval's severity, 0 to 1; and the intervals a need went short in.
+// What one of the tuning's classes of a region's people has (L80): its part of the household account's
+// credits, as of the last interval, and, each 0 to 1, how much of the optional goods it would own it
+// does, and how much of them it has bought lately.
+struct ClassHome
+{
+	double funds{0.0};
+	double possessions{1.0};
+	double lately{1.0};
+
+	bool operator==(const ClassHome &) const = default;
+};
+
+// A region's households' goods beyond whole totes, their classes in the tuning's order, and their
+// shortages: the opened totes by item, each above 0; each need's unmet total and pressure, from its
+// first short interval on; the last interval's severity, 0 to 1; and the intervals a need went short
+// in.
 struct Pantry
 {
 	std::vector<Opened> opened;
+	std::vector<ClassHome> classes;
 	std::vector<Unmet> unmet;
 	double severity{0.0};
 	std::uint64_t shortIntervals{0};

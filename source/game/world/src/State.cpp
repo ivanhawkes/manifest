@@ -166,6 +166,11 @@ std::optional<std::string> Broken(const Pantry &pantry)
 	for (const Opened &opened : pantry.opened)
 		if (opened.itemId.empty() || !std::isfinite(opened.quantity) || opened.quantity <= 0.0)
 			return "an opened tote names no item or holds nothing";
+	const auto share = [](double value) { return value >= 0.0 && value <= 1.0; };
+	for (const ClassHome &home : pantry.classes)
+		if (!std::isfinite(home.funds) || home.funds < 0.0 || !share(home.possessions) ||
+		    !share(home.lately))
+			return "a class's funds are below 0 or its possessions not in [0, 1]";
 	for (const Unmet &unmet : pantry.unmet)
 		if (unmet.needId.empty() || !std::isfinite(unmet.quantity) || unmet.quantity < 0.0)
 			return "an unmet need names no need or is below 0";
@@ -694,8 +699,13 @@ void RegisterTypes()
 		    .Field<&Unmet::needId>("needId", kSaved)
 		    .Field<&Unmet::quantity>("quantity", kSaved)
 		    .Field<&Unmet::pressure>("pressure", kSaved);
+		RegisterType<ClassHome>("Manifest.World.ClassHome")
+		    .Field<&ClassHome::funds>("funds", kSaved)
+		    .Field<&ClassHome::possessions>("possessions", kSaved)
+		    .Field<&ClassHome::lately>("lately", kSaved);
 		RegisterType<Pantry>("Manifest.World.Pantry")
 		    .Field<&Pantry::opened>("opened", kSaved)
+		    .Field<&Pantry::classes>("classes", kSaved)
 		    .Field<&Pantry::unmet>("unmet", kSaved)
 		    .Field<&Pantry::severity>("severity", kSaved)
 		    .Field<&Pantry::shortIntervals>("shortIntervals", kSaved);

@@ -285,7 +285,8 @@ void Report(
 	}
 
 	// How far each region has developed (D-139): its ranks' mean, how well they are kept up, its health
-	// and happiness, its treasury and employer in thousands, and what it is building.
+	// and happiness, its treasury and employer in thousands, what it is building with the totes its
+	// contracts have brought, and the needs it goes short of, with the share unmet over the last hour.
 	std::map<std::string, std::string> building;
 	for (const auto &[entity, project] : registry.view<const Manifest::World::Project>().each())
 		if (project.phase == Manifest::World::ProjectPhase::Tendering ||
@@ -293,10 +294,22 @@ void Report(
 			building[project.regionId] =
 			    (project.phase == Manifest::World::ProjectPhase::Working ? "+" : "?") +
 			    project.projectId;
+	std::map<std::string, std::uint64_t> brought;
+	for (const auto &[entity, tender] : registry.view<const Manifest::World::Tender>().each())
+		brought[tender.regionId + tender.projectId] += tender.delivered;
+	for (auto &[regionId, project] : building)
+		project += std::format("({})", brought[regionId + project.substr(1)]);
 	std::map<std::string, std::map<Kind, std::int64_t>> accounts;
 	for (const auto &[entity, identity, account] :
 	     registry.view<const Manifest::World::Identity, const Manifest::World::Account>().each())
 		accounts[identity.id][identity.kind] = account.balance / 1'000;
+	constexpr double kShort = 0.005;
+	std::map<std::string, std::string> unmet;
+	for (const auto &[entity, identity, pantry] :
+	     registry.view<const Manifest::World::Identity, const Manifest::World::Pantry>().each())
+		for (const Manifest::World::Unmet &need : pantry.unmet)
+			if (need.pressure >= kShort)
+				unmet[identity.id] += std::format(" {}={:.2f}", need.needId, need.pressure);
 	for (const auto &[entity, identity, region, knowledge] :
 	     registry
 	         .view<
@@ -316,11 +329,12 @@ void Report(
 		    std::format(
 		        "region {}: rank {:.2f} kept {:.2f} health {:.0f} happiness {:.0f} treasury {}k "
 		        "employer "
-		        "{}k households {}k {}\n",
+		        "{}k households {}k {}{}\n",
 		        identity.id, ranks / skills, kept / skills, region.health, region.happiness,
 		        accounts[identity.id][Kind::PublicAccount],
 		        accounts[identity.id][Kind::EmployerAccount],
-		        accounts[identity.id][Kind::HouseholdAccount], building[identity.id])
+		        accounts[identity.id][Kind::HouseholdAccount], building[identity.id],
+		        unmet[identity.id])
 		        .c_str(),
 		    stdout);
 	}
@@ -333,6 +347,23 @@ void Report(
 			     : tender.state == Manifest::World::TenderState::Fulfilled ? "Fulfilled"
 			                                                               : "Untaken"];
 	std::fputs(("project tenders:" + line(tenders) + "\n").c_str(), stdout);
+
+	// What each class owns of what it would, the regions' mean, and its funds in thousands, from the
+	// poorest.
+	std::vector<std::pair<double, double>> classes;
+	for (const auto &[entity, pantry] : registry.view<const Manifest::World::Pantry>().each())
+	{
+		classes.resize(std::max(classes.size(), pantry.classes.size()));
+		for (std::size_t at = 0; at < pantry.classes.size(); ++at)
+		{
+			classes[at].first += pantry.classes[at].possessions / regions;
+			classes[at].second += pantry.classes[at].funds / 1'000.0;
+		}
+	}
+	std::string owned = "classes:";
+	for (const auto &[possessions, funds] : classes)
+		owned += std::format(" {:.2f} ({:.0f}k)", possessions, funds);
+	std::fputs((owned + "\n").c_str(), stdout);
 	int shortOf = 0;
 	for (const auto &[entity, pantry] : registry.view<const Manifest::World::Pantry>().each())
 		shortOf += pantry.severity > 0.0 ? 1 : 0;

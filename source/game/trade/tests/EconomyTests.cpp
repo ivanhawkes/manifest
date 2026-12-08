@@ -231,40 +231,91 @@ TEST_CASE("Severity weighs each need's unmet share, capped, over the needs requi
 	// The weights, not the quantities, set importance.
 	const NeedMet weighted[]{{3.0, 1.0, 0.0}, {1.0, 1'000.0, 1'000.0}};
 	CHECK(Severity(weighted) == doctest::Approx(0.75));
+
+	// Each need's lack takes its own points of health, whatever its weight, and no surplus gives any
+	// back.
+	const NeedMet lost[]{
+	    {1.0, 4.0, 2.0, 16.0}, {0.5, 3.0, 0.0, 16.0}, {1.0, 1.0, 9.0, 16.0}, {1.0, 0.0, 0.0, 16.0}};
+	CHECK(HealthLost(lost) == doctest::Approx(24.0));
+	CHECK(HealthLost({}) == 0.0);
 }
 
 
-TEST_CASE("Health and happiness settle at the level a region's supplies keep them at")
+TEST_CASE(
+    "Health settles at what a region's supplies keep it at, and happiness where its people's lives do")
 {
 	const Content::ConditionTuning &tuning = Trading().tuning.condition;
 	constexpr double kTurn = 1.0 / 60.0;
-	const auto after = [&](Condition condition, double hours, double severity, double other)
+	const auto after = [&](Condition condition, double hours, double lost, double happiness)
 	{
 		for (int turn = 0; turn < static_cast<int>(hours * 60.0); ++turn)
-			condition = Updated(condition, turn % 2 == 0 ? severity : other, kTurn, tuning);
+			condition = Updated(condition, lost, happiness, kTurn, tuning);
 		return condition;
 	};
 
-	// An hour short of everything takes about 6 and 12, and of one need of weight 1 about 1.3 and 2.7.
-	CHECK(after({100.0, 100.0}, 1.0, 1.0, 1.0).health == doctest::Approx(94.0).epsilon(0.002));
-	CHECK(after({100.0, 100.0}, 1.0, 1.0, 1.0).happiness == doctest::Approx(88.2).epsilon(0.002));
-	const double thirst = 1.0 / 4.5;
-	CHECK(after({100.0, 100.0}, 1.0, thirst, thirst).health == doctest::Approx(98.68).epsilon(0.001));
+	// An hour with none of any need takes about 1 of health, and of nothing to be happy for about 2.6.
+	const Condition hour = after({100.0, 100.0}, 1.0, 80.0, 0.0);
+	CHECK(hour.health == doctest::Approx(98.94).epsilon(0.001));
+	CHECK(hour.happiness == doctest::Approx(97.4).epsilon(0.001));
 
-	// Half its water, every turn or every other, keeps a region at 50, from above and from below.
+	// No water, for months, costs 16 of health, and nothing at all leaves 20, from above and from
+	// below.
 	constexpr double kMonths = 2'000.0;
-	CHECK(
-	    after({100.0, 100.0}, kMonths, thirst / 2, thirst / 2).health ==
-	    doctest::Approx(50.0).epsilon(0.001));
-	CHECK(after({100.0, 100.0}, kMonths, thirst, 0.0).health == doctest::Approx(50.0).epsilon(0.001));
-	CHECK(
-	    after({0.0, 0.0}, kMonths, thirst / 2, thirst / 2).happiness ==
-	    doctest::Approx(50.0).epsilon(0.001));
+	CHECK(after({100.0, 100.0}, kMonths, 16.0, 70.0).health == doctest::Approx(84.0).epsilon(0.001));
+	CHECK(after({100.0, 100.0}, kMonths, 80.0, 70.0).health == doctest::Approx(20.0).epsilon(0.001));
+	CHECK(after({0.0, 0.0}, kMonths, 80.0, 70.0).health == doctest::Approx(20.0).epsilon(0.001));
+	CHECK(after({0.0, 0.0}, kMonths, 80.0, 70.0).happiness == doctest::Approx(70.0).epsilon(0.001));
 
-	// None of it kills, and both are held to [0, 100].
-	CHECK(after({100.0, 100.0}, kMonths, thirst, thirst).health < 0.1);
-	CHECK(Updated({1.0, 1.0}, 1.0, 1.0, tuning).happiness == 0.0);
-	CHECK(Updated({100.0, 100.0}, 0.0, 1.0, tuning).health == 100.0);
+	// Happiness past 100 is held there.
+	CHECK(after({100.0, 100.0}, 1.0, 0.0, 120.0).happiness == 100.0);
+}
+
+
+TEST_CASE("A region's classes earn and pay by their shares, and those who cannot pay are paid for")
+{
+	const std::vector<Content::PopulationClass> classes{
+	    {"Poor", 0.5, 0.1, 0.0}, {"Rich", 0.5, 0.9, 1.0}};
+	std::vector<World::ClassHome> homes(2);
+	Earn(homes, classes, 1'000.0);
+	CHECK(homes[0].funds == doctest::Approx(100.0));
+	CHECK(homes[1].funds == doctest::Approx(900.0));
+	const double people[]{0.5, 0.5};
+	PayTogether(homes, people, 100.0);
+	CHECK(homes[0].funds == doctest::Approx(50.0));
+	CHECK(homes[1].funds == doctest::Approx(850.0));
+
+	// The poor's half of 200 is more than they have; the rich pay the rest.
+	PayTogether(homes, people, 200.0);
+	CHECK(homes[0].funds == 0.0);
+	CHECK(homes[1].funds == doctest::Approx(700.0));
+	PayTogether(homes, people, 10'000.0);
+	CHECK(homes[1].funds == 0.0);
+}
+
+
+TEST_CASE("What people own wears out unless they buy more, and their happiness goes by their numbers")
+{
+	const Content::HappinessTuning &tuning = Trading().tuning.happiness;
+	CHECK(Afforded(5.0, 10.0) == 0.5);
+	CHECK(Afforded(50.0, 10.0) == 1.0);
+	CHECK(Afforded(0.0, 0.0) == 1.0);
+
+	// Buying nothing for a day wears a fourteenth of what is owned, and a third of what is new.
+	const World::ClassHome worn = Furnished({0.0, 1.0, 1.0}, 0.0, 1.0, tuning);
+	CHECK(worn.possessions == doctest::Approx(13.0 / 14.0));
+	CHECK(worn.lately == doctest::Approx(2.0 / 3.0));
+	CHECK(Furnished({0.0, 0.5, 0.5}, 1.0, 1.0, tuning).possessions > 0.5);
+
+	// The top hundredth going without barely shows; the other ninety-nine going without does.
+	const std::vector<Content::PopulationClass> classes{
+	    {"Many", 0.99, 0.5, 0.5}, {"Few", 0.01, 0.5, 0.5}};
+	const std::vector<World::ClassHome> all{{0.0, 1.0, 1.0}, {0.0, 1.0, 1.0}};
+	const std::vector<World::ClassHome> many{{0.0, 1.0, 1.0}, {0.0, 0.0, 0.0}};
+	const std::vector<World::ClassHome> few{{0.0, 0.0, 0.0}, {0.0, 1.0, 1.0}};
+	CHECK(Contentment(all, classes, 1.0, tuning) == doctest::Approx(80.0));
+	CHECK(Contentment(many, classes, 1.0, tuning) == doctest::Approx(79.4));
+	CHECK(Contentment(few, classes, 1.0, tuning) == doctest::Approx(20.6));
+	CHECK(Contentment(all, classes, 0.5, tuning) == doctest::Approx(70.0));
 }
 
 
@@ -693,7 +744,7 @@ TEST_CASE("Households buy their essentials through the book and consume each int
 }
 
 
-TEST_CASE("An essential that cannot be bought is recorded, lowers condition and blocks optional goods")
+TEST_CASE("An essential that cannot be bought is recorded and lowers health, and the shops stay open")
 {
 	ContentSet content = Trading();
 	Entry(content, kPhestos, kMedical).stock = 0;
@@ -711,9 +762,8 @@ TEST_CASE("An essential that cannot be bought is recorded, lowers condition and 
 	// All of it unmet, smoothed over an hour of minutes.
 	CHECK(pantry.unmet[0].pressure == doctest::Approx(1.0 / 60.0));
 	const auto &region = hosted.Get<World::Region>(Kind::Region, kPhestosHighlands);
-	CHECK(region.health == doctest::Approx(100.0 - 1.33 / 60.0));
-	CHECK(region.happiness == doctest::Approx(100.0 - 2.66 / 60.0));
-	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") == 0.0);
+	CHECK(region.health == doctest::Approx(100.0 - 16.0 * 0.0133 / 60.0));
+	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") > 0.0);
 
 	// Briseis, supplied, is untouched by Phestos's shortage.
 	CHECK(hosted.Get<World::Region>(Kind::Region, kBriseisCoast).health == 100.0);

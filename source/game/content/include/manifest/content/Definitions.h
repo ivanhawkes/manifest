@@ -138,6 +138,9 @@ struct NeedDefinition
 {
 	std::string needId;
 	double weight{0.0};
+
+	// The points of health a region goes without while it has none of it (D-141).
+	double healthLost{0.0};
 	double perThousandPerDay{0.0};
 	std::optional<Core::TradeUnit> unit;
 
@@ -165,14 +168,40 @@ struct ConditionTuning
 	double initial{0.0};
 
 	// The share of the way to the level its supplies keep it at (Trade::Updated) each moves in an hour,
-	// and the severity that level is 0 at.
+	// for health, and its happiness for happiness.
 	double healthPerHour{0.0};
 	double happinessPerHour{0.0};
-	double fatalSeverity{0.0};
 
 	// The share of its full rate a region works at with its health at 0, and with its happiness at 0.
 	double healthWorkFloor{0.0};
 	double happinessWorkFloor{0.0};
+};
+
+// A class of every region's people by income (L80): its shares of the people, of the wages and of the
+// households' starting funds, each class list's summing to 1.
+struct PopulationClass
+{
+	std::string classId;
+	double people{0.0};
+	double income{0.0};
+	double wealth{0.0};
+};
+
+// What makes a region's people happy (L80), in points of 100, with the ranks' happinessPerRank.
+struct HappinessTuning
+{
+	// The share of its funds a class will spend on optional goods in a day; the days what it owns of
+	// them wears out over, and those a new thing pleases for.
+	double spendPerDay{0.0};
+	double wearDays{0.0};
+	double newDays{0.0};
+
+	// For owning all it would, for having bought all it would lately, and for every item of the
+	// variety's need on sale.
+	double possessions{0.0};
+	double somethingNew{0.0};
+	double variety{0.0};
+	std::string varietyNeedId;
 };
 
 // A region's employer's production (W04): each market row it makes is worked in batches of whole totes,
@@ -508,6 +537,8 @@ struct TuningDefinition
 	// A category is in at most one.
 	std::vector<DemandBucket> optionalGoods;
 	ConditionTuning condition;
+	std::vector<PopulationClass> classes;
+	HappinessTuning happiness;
 	ProductionTuning production;
 	LifeSupportTuning lifeSupport;
 	FuelTuning fuel;

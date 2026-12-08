@@ -166,7 +166,7 @@ the [planetary development plan](planetary-development-plan.md).
 ### Condition
 
 A region's [health](#health) and [happiness](#happiness), each 0 to 100. A shortage of essentials
-lowers the level they settle at, by its [severity](#severity); with every essential met it is 100
+lowers the level they settle at; with every essential met it is 100
 (`Trade::Updated`, the `condition` block of `balance.yaml`). Condition sets the [work
 rate](#work-rate). See [the regional economy](economy.md).
 
@@ -361,14 +361,13 @@ otherwise the AI runs it. See [regions, governors and public projects](governanc
 
 ### Happiness
 
-One half of a region's [condition](#condition), 0 to 100: it falls faster than [health](#health) in
-a shortage and recovers faster. See [the regional economy](economy.md).
+One half of a region's [condition](#condition), 0 to 100: what its people own and can buy beyond their
+needs, the variety of their food, and public works. See [the regional economy](economy.md#happiness).
 
 ### Health
 
-One half of a region's [condition](#condition), 0 to 100: it falls with the [severity](#severity) of
-the households' shortage and recovers only in a turn with every essential met. See [the regional
-economy](economy.md).
+One half of a region's [condition](#condition), 0 to 100: it settles at 100 less what the households go
+without, at most 16 for each [need](#need). See [the regional economy](economy.md#condition).
 
 ### Holding
 

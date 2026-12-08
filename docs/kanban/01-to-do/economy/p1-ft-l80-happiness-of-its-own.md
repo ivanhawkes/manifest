@@ -1,0 +1,73 @@
+---
+title: 'Happiness of its own'
+description: 'Bread and circuses, taxes, works and overwork'
+date: '2026-12-09'
+author: Ivan Hawkes
+params:
+    completionDate: null
+    due: null
+    dependencies: null
+    references:
+        - p1-ft-l79-development-by-ranks
+---
+
+What makes people happy parts from what keeps them healthy: bread and circuses, not the five essentials again.
+
+<!--more-->
+
+**Done when** a region's happiness follows its own drivers and no essential's shortage, a trader who hauls luxuries
+to a miserable region sees it cheer up, and an overworked region makes more and grows unhappy.
+
+## The user's (2026-12-09)
+
+- Happiness needs its own drivers, outside those health uses. Bread and circuses is the general idea.
+- Overwork is one: factories needing people to work harder to meet unreasonable production quotas.
+- Discretionary spending is another: a new colour TV soothes people, and appliances breaking down and needing repair
+  do the opposite. It is tied to what they can spend beyond their basic needs.
+- **Six classes by income:** destitute, working poor, working class, middle class, wealthy and extremely wealthy, spread
+  as in the world's top 20 economies, each with its portion of the funds. The poor and the working class can know
+  poverty and lowered happiness; the middle class and above do not. A region's score is the classes' together, by
+  their numbers: worse as more people suffer, and barely moved by the top 1%.
+
+## The classes
+
+| Class | People | Income | Wealth |
+| --- | --- | --- | --- |
+| Destitute | 10% | 1% | 0% |
+| Working poor | 20% | 5% | 0.6% |
+| Working class | 30% | 17% | 8% |
+| Middle class | 30% | 33% | 28% |
+| Wealthy | 9% | 28% | 32.4% |
+| Extremely wealthy | 1% | 16% | 31% |
+
+From the World Inequality Report 2022's country sheets, the plain average of the 17 of the top 20 economies they cover
+(not Saudi Arabia, the Netherlands or Switzerland): the bottom half has 15.9% of income and 4.6% of wealth, the
+middle 40% has 40.2% and 32.2%, the top 10% has 43.9% and 63.2%, and the top 1% has 16.3% and 31%. Turkey's printed
+income rows are out of order and were read from its text. How each band is divided among the classes is a guess.
+
+- Each class has its own funds: its share of wealth as the world starts, and its share of wages as they are paid.
+- Each pays a head's share of the essentials first. What is left of its income is what it can spend on the rest.
+- A class's happiness is its own, weighted by its people in the region's.
+
+## The drivers (agreed 2026-12-09)
+
+| Driver | Points | From |
+| --- | --- | --- |
+| Possessions | 50 | What the households own of the [optional goods](../../../glossary.md#optional-good): it wears out a little every day, and what they buy restores it |
+| Something new | 10 | What they bought these last few days, fading |
+| Bread | 20 | Variety: how many of the eight staples they ate, not how much |
+| Public works | 20 | The ranks of buildings and roads, and how well they are kept up ([ranks](../../../economy.md#ranks)) |
+| Overwork | takes away | A quota its governor sets above the normal rate: more made at once, happiness falling the harder people are pushed |
+
+- **Spending power:** households buy optional goods from what they earn after tax and the essentials, not from all they
+  hold. They hold 15 to 50 million credits a region now, some 500 a head, so nothing they want is beyond them. The
+  wage tax, low wages and dear food then each reach happiness through the shops, with no driver of their own.
+- A pulse drive's override goes on lowering happiness as it does.
+- Households buy optional goods only in a turn that met every essential. That has to go, or a shortage of salt would
+  still take the circuses away.
+- Nothing sets a quota today: it is a new command of a region's governor, and an AI governor's choice.
+- Whether overwork costs health too, out of the 20 points no supply takes
+  ([D-141](../../../decision-ledger.md#d-141)), is open.
+
+**Step 1 built (2026-12-09):** the classes and every driver but overwork ([happiness](../../../economy.md#happiness)).
+**Step 2:** the quota, its governor's command and what overwork takes.

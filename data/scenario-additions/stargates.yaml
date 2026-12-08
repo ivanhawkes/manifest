@@ -10,6 +10,12 @@
 # multiplies by it and leaves it out of the record.
 economyScale: 5
 
+# How many times as much of every need's goods this world makes as is written here and in trading.yaml. As written it
+# makes what its people use and no more, 189 t of food a day for 190, so any sickness, which slows the making,
+# left it short for good: in a week 15 ships' world fell to 77 health. The ruined regions still make only 90% of
+# their water, and their water treatment's ranks the rest.
+needsScale: 1.2
+
 # What each broker starts with (the user's, 2026-12-08): its bids are no deeper than its cash, shared evenly over
 # its goods, and at the tuning's million it bid for two totes of tin, whatever the stock it wants. The dearest
 # full ladder, copper at Phestos's yards, takes 205 million; gold's, at 200 million credits a tote, tens of

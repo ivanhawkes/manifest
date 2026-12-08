@@ -165,7 +165,7 @@ for tuning in tuning/*.yaml; do
 done
 
 # The stargates scenario: the trading fixture's record with its additions' lists appended to its own, its
-# regions and markets economyScale times as big.
+# regions and markets economyScale times as big, and needsScale times as much made of what a need names.
 mkdir -p "$records_dir/scenarios"
 yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | (.regions[] | (.population, .householdFunds, .publicFunds, .employerFunds)) *= $scale
@@ -175,7 +175,9 @@ yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | (.venues[] | select(.layout == "highport")) |= (.market as $market
       | .market += [$goods[] | select(.itemId as $item | $market | any_c(.itemId == $item) | not)])
     | (.venues[].market[] | (.production, .demand, .stock)) *= $scale
-    | del(.economyScale, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
+    | .needsScale as $more | [load("tuning/balance.yaml").needs[].items[].itemId] as $needs
+    | (.venues[].market[] | select(.itemId as $item | $needs | any_c(. == $item)) | .production) *= $more
+    | del(.economyScale, .needsScale, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
     | ... comments=""' scenarios/trading.yaml \
   scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
 

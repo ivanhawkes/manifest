@@ -804,8 +804,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 
 		checker.Require(!tuning.needs.empty(), "needs", "holds none");
 		std::set<std::string, std::less<>> needs;
+		double healthLost = 0.0;
 		for (const NeedDefinition &need : tuning.needs)
 		{
+			checker.Require(
+			    NotNegative(need.healthLost), "needs",
+			    std::format("'{}' healthLost must be at least 0", need.needId));
+			healthLost += need.healthLost;
 			checker.Require(!need.needId.empty(), "needs", "a needId is required");
 			checker.Require(
 			    needs.insert(need.needId).second, "needs",
@@ -837,6 +842,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 				        selection.itemId));
 			}
 		}
+
+		checker.Require(healthLost <= 100.0, "needs", "the healthLost of them all must be at most 100");
 
 		const auto categories = Ids<Core::CategoryNode>(registry, &Core::CategoryNode::categoryId);
 		std::set<std::string, std::less<>> buckets;
@@ -872,8 +879,43 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		for (const auto &[rate, field] :
 		     {std::pair{condition.healthPerHour, "condition.healthPerHour"},
 		      {condition.happinessPerHour, "condition.happinessPerHour"},
-		      {condition.fatalSeverity, "condition.fatalSeverity"}})
+		      {tuning.happiness.wearDays, "happiness.wearDays"},
+		      {tuning.happiness.newDays, "happiness.newDays"}})
 			checker.Require(Positive(rate), field, "must be above 0");
+
+		// The shares are written to a part in a thousand, so they sum to 1 within the binary error.
+		constexpr double kShareError = 1e-9;
+		std::set<std::string, std::less<>> classes;
+		for (const PopulationClass &people : tuning.classes)
+		{
+			checker.Require(
+			    !people.classId.empty() && classes.insert(people.classId).second, "classes",
+			    "each needs a classId of its own");
+			checker.Require(
+			    Positive(people.people) && NotNegative(people.income) && NotNegative(people.wealth),
+			    "classes",
+			    std::format(
+			        "'{}' needs people above 0, and income and wealth not below", people.classId));
+		}
+		for (const auto share :
+		     {&PopulationClass::people, &PopulationClass::income, &PopulationClass::wealth})
+		{
+			double sum = 0.0;
+			for (const PopulationClass &people : tuning.classes)
+				sum += people.*share;
+			checker.Require(
+			    std::abs(sum - 1.0) <= kShareError, "classes",
+			    "the people, the income and the wealth must each sum to 1");
+		}
+		const HappinessTuning &happiness = tuning.happiness;
+		checker.Require(Fraction(happiness.spendPerDay), "happiness.spendPerDay", "must be in [0, 1]");
+		checker.Require(
+		    NotNegative(happiness.possessions) && NotNegative(happiness.somethingNew) &&
+		        NotNegative(happiness.variety) &&
+		        happiness.possessions + happiness.somethingNew + happiness.variety <= 100.0,
+		    "happiness", "its points must not be below 0 nor sum past 100");
+		checker.Require(
+		    needs.contains(happiness.varietyNeedId), "happiness.varietyNeedId", "names no need");
 		checker.Require(
 		    Fraction(condition.healthWorkFloor), "condition.healthWorkFloor", "must be in [0, 1]");
 		checker.Require(

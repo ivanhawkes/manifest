@@ -368,7 +368,12 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	const auto &hygiene = need("NeedHygiene");
 	CHECK(daily(hygiene, 25000.0) == doctest::Approx(750.0));
 	for (const auto &each : tuning.needs)
+	{
 		CHECK(each.weight == (each.needId == "NeedHygiene" ? 0.5 : 1.0));
+
+		// None of it takes 16 points of health, so none of any leaves 20 (D-141).
+		CHECK(each.healthLost == 16.0);
+	}
 
 	// Everyday optional goods at up to 20% over their price, luxuries at 5% and half their demand.
 	REQUIRE(tuning.optionalGoods.size() == 2);
@@ -377,12 +382,8 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	CHECK(tuning.optionalGoods[1].premium == doctest::Approx(0.05));
 	CHECK(tuning.optionalGoods[1].demandShare == 0.5);
 
-	// One need of weight 1 wholly unmet is fatal, and happiness moves twice as fast as health.
+	// Happiness moves twice as fast as health.
 	const auto &condition = tuning.condition;
-	double weights = 0.0;
-	for (const auto &each : tuning.needs)
-		weights += each.weight;
-	CHECK(condition.fatalSeverity == doctest::Approx(1.0 / weights).epsilon(0.001));
 	CHECK(condition.happinessPerHour == doctest::Approx(2.0 * condition.healthPerHour));
 
 	// The worst health takes 35% of a region's production, the worst happiness half.

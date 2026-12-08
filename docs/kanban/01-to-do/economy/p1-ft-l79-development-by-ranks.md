@@ -91,3 +91,14 @@ On b4cfebc, 15 ships for 108 hours and 30 for 60, both stopped there:
 **Balance runs start from a world well under way** (the user's, 2026-12-09), players having made their mark on it:
 `manifest-traders --established <bps>` gives the companies 50,000 to 500,000 credits and makes Bot1 a magnate, who
 governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales the fares of Phestos's gates.
+
+## The second trials (2026-12-09)
+
+- **The world made no more than it used,** 189 t of food a day for 190, and 4 to 5% too little medicine and soap. With 15
+  ships health fell to 77 in a week, the worst region to 38: sickness slowed the making, which made more sickness.
+  Salt did not pay to haul, and the ruined regions made 75% of their water. The `stargates` world now makes 1.2 times
+  as much of every need's goods (`needsScale`), and salt costs four times as much.
+- **Gate fares, 30 ships for 72 hours:** Bot1's at three times took 289,000 credits at the two gates out of Phestos, for
+  146,000 at once, with traffic there down about a third. The others earned as much, 322,224 credits a company for 325,168.
+  The magnate's own balance fell in both. To look into.
+- **No region had risen a rank** by hour 72, with 50 contracts done. To look into.

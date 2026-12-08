@@ -130,7 +130,7 @@ A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to k
 
 - **What a rank gives.** Each rank of a skill raises the rate its `items` are made at by `outputPerRank`
   of the rate at rank 0. A market row's `production` is its region's at the ranks the scenario starts it
-  at. `happinessPerRank` raises the level its supplies keep its happiness at.
+  at. `happinessPerRank` raises its people's [happiness](#happiness).
 - **Upkeep.** On each day's last step (`Upkeep`) a rank uses its own project's inputs, spread over
   `upkeepDays` (60), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
   fifth. The employer buys whole totes at the region's venue, at up to `upkeepMarkup` (2) times the going
@@ -207,20 +207,55 @@ bucket's `demandShare`, at up to its bucket's `premium` over `a`. The buckets gr
 
 ### Condition
 
-The interval's [severity](#severity) is each need's unmet share, capped at fully met so that a
+The interval's [severity](#severity), which reports show, is each need's unmet share, capped at fully met so that a
 surplus of one need cannot make up for another, weighted by `weight` and averaged. The weights set
 importance, not quantities or prices. The shipped weights sum to 4.5, so one weight-1 need missing
 entirely is a severity of 1/4.5.
 
-`Trade::Updated` then moves health and happiness towards the level the severity keeps them at
-([D-138](decision-ledger.md#d-138)): 100 with every need met, and 0 at `condition.fatalSeverity`, one weight-1
-need missing entirely. So a region with half the water it needs settles at 50, sick and alive, and one with
-none dies. Past that severity the level runs below 0, so the worse the shortage the faster it kills, while
-both stay in [0, 100]. Each moves its `condition.*PerHour` share of the way in an hour, happiness twice as
+`Trade::Updated` then moves health and happiness towards the level the region's supplies keep them at
+([D-138](decision-ledger.md#d-138)), 100 with every need met:
+
+- **Health** loses each need's `healthLost` times its unmet share (`Trade::HealthLost`,
+  [D-141](decision-ledger.md#d-141)): 16 points for none of one, so a region with no water settles at 84, and
+  one with nothing at all at 20. What else may come to harm a region has those.
+- **Happiness** has drivers of its own ([below](#happiness)), and no shortage of an essential lowers it.
+
+Each moves its `condition.*PerHour` share of the way in an hour, happiness twice as
 fast as health. The new condition sets the work rate from the next step.
 
 A need's pressure past `Trade::kReliefPressure` (a quarter) makes `Trade::Reliefs` call a relief
 tender for a day's shortfall, which the AI issuer publishes ([governance](governance.md)).
+
+### Happiness
+
+Bread and circuses ([D-142](decision-ledger.md#d-142)), in points of 100 from `happiness` in
+`data/tuning/balance.yaml`:
+
+| Driver | Points | From |
+| --- | --- | --- |
+| Possessions | 50 | What each class owns of the [optional goods](glossary.md#optional-good) it would, wearing out over 14 days |
+| Something new | 10 | What each class has bought of them these last 3 days |
+| Variety | 20 | How many of the eight staples its venue's broker has to sell |
+| Public works | 20 | The ranks of buildings and roads, 4 each, as well as they are kept up ([ranks](#ranks)) |
+
+A region's people are in six **classes** by income (`classes`), each with a part of the household account's
+credits (`World::ClassHome`):
+
+| Class | People | Income | Wealth |
+| --- | --- | --- | --- |
+| Destitute | 10% | 1% | 0% |
+| Working poor | 20% | 5% | 0.6% |
+| Working class | 30% | 17% | 8% |
+| Middle class | 30% | 33% | 28% |
+| Wealthy | 9% | 28% | 32.4% |
+| Extremely wealthy | 1% | 16% | 31% |
+
+Each turn what came into the account is shared by income (`Trade::Earn`). Each class then pays its people's share of
+the essentials, and those who can pay for those who cannot (`Trade::PayTogether`), so no one goes hungry for being poor.
+Last, each spends up to a tenth of its funds a day on its people's share of the optional goods (`Trade::Afforded`).
+A poor class holds only what its wages leave, so low wages, the wage tax and dear food all reach its happiness
+through the shops. The region's happiness goes by each class's numbers: the top 1% barely moves it
+(`Trade::Contentment`).
 
 ### Fast-forward
 
@@ -267,6 +302,7 @@ economy:
 needs:
   - needId: NeedStapleFood
     weight: 1
+    healthLost: 16
     perThousandPerDay: 0.5
     unit: Tonne
     items:
@@ -275,6 +311,7 @@ needs:
       # ... oats, barley, beans, lentils, chickpeas and peas
   - needId: NeedHygiene
     weight: 0.5
+    healthLost: 16
     perThousandPerDay: 30
     unit: Unit
     items: [{itemId: ItemSoap}]
@@ -289,7 +326,6 @@ optionalGoods:
 condition:
   healthPerHour: 0.0133
   happinessPerHour: 0.0266
-  fatalSeverity: 0.2222
   healthWorkFloor: 0.65
   happinessWorkFloor: 0.5
 

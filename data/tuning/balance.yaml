@@ -22,10 +22,13 @@ economy:
 
 # The household's essential needs, each by the people it feeds: a rate per 1,000 people per
 # simulation day, in its unit, met by any of its items 1:1 in that unit. Weights combine the
-# needs' shortages into one severity; physical quantity and price do not set importance.
+# needs' shortages into one severity, which reports show; physical quantity and price do not set
+# importance. Having none of a need takes healthLost points of health (D-141), the last 20 left to what else
+# may harm a region.
 needs:
   - needId: NeedStapleFood
     weight: 1
+    healthLost: 16
     perThousandPerDay: 0.5
     unit: Tonne
     items:
@@ -40,28 +43,32 @@ needs:
   # 3,000 litres, in kilolitres, the unit water is billed in.
   - needId: NeedDrinkingWater
     weight: 1
+    healthLost: 16
     perThousandPerDay: 3
     unit: Kilolitre
     items: [{itemId: ItemDrinkingWater}]
   - needId: NeedBasicMedicalSupplies
     weight: 1
+    healthLost: 16
     perThousandPerDay: 5
     unit: Kilogram
     items: [{itemId: ItemBasicMedicalSupplies}]
   # 50 grams of salt to cook with and preserve, and a bar of soap a month, for hygiene (the user's,
-  # 2026-11-21): salt's lack kills as food's does, soap's harms health more slowly.
+  # 2026-11-21).
   - needId: NeedSalt
     weight: 1
+    healthLost: 16
     perThousandPerDay: 0.05
     unit: Tonne
     items: [{itemId: ItemSalt}]
   - needId: NeedHygiene
     weight: 0.5
+    healthLost: 16
     perThousandPerDay: 30
     unit: Unit
     items: [{itemId: ItemSoap}]
 
-# The goods no need names, bought only in an interval every need is met (D-102), by the bucket of
+# The goods no need names, bought as each class can afford them (L80), by the bucket of
 # their item's category: at up to premium over their native price, and demandShare of their authored
 # demand (the user's, 2026-11-21). A category in no bucket is bought at its native price, all of its
 # demand. Everyday goods sell at a premium; luxuries less often and nearer their price.
@@ -86,9 +93,8 @@ optionalGoods:
       - {categoryId: CategoryLuxuryGoods}
       - {categoryId: CategoryTextiles}
 
-# Health and happiness, 0 to 100, settle at the level a region's supplies keep them at (D-138): 100 with
-# every need met, falling to 0 at fatalSeverity, one need of weight 1 wholly unmet, so half the water a
-# region needs keeps it at 50. Each moves its PerHour share of the way there in a simulation hour, half of
+# Health, 0 to 100, settles at the level a region's supplies keep it at (D-138), 100 less what each unmet need
+# takes of its healthLost, and happiness at the one its people's lives do (happiness, below). Each moves its PerHour share of the way there in a simulation hour, half of
 # it in about two days for health and one for happiness. Each condition's factor in the
 # production work rate runs from its floor at 0 to 1 at 100: the worst health takes 35% of a region's
 # production (the user's, 2026-12-08), the worst happiness half.
@@ -96,9 +102,32 @@ condition:
   initial: 100
   healthPerHour: 0.0133
   happinessPerHour: 0.0266
-  fatalSeverity: 0.2222
   healthWorkFloor: 0.65
   happinessWorkFloor: 0.5
+
+# Every region's people by income (L80, the user's, 2026-12-09): each class's share of the people, of the
+# wages and of the households' starting funds, as in the 17 of the world's 20 largest economies that the World
+# Inequality Report 2022 has country sheets for. Each pays its people's share of the essentials first.
+classes:
+  - {classId: ClassDestitute, people: 0.1, income: 0.01, wealth: 0}
+  - {classId: ClassWorkingPoor, people: 0.2, income: 0.05, wealth: 0.006}
+  - {classId: ClassWorking, people: 0.3, income: 0.17, wealth: 0.08}
+  - {classId: ClassMiddle, people: 0.3, income: 0.33, wealth: 0.28}
+  - {classId: ClassWealthy, people: 0.09, income: 0.28, wealth: 0.324}
+  - {classId: ClassExtremelyWealthy, people: 0.01, income: 0.16, wealth: 0.31}
+
+# What makes people happy (L80), bread and circuses, in points: owning the optional goods they would, which wear
+# out over wearDays, up to 50; having bought some in the last newDays, up to 10; every staple on sale, 20; and
+# the ranks of buildings and roads, happinessPerRank each, 20 at the fifth. A class spends spendPerDay of its
+# funds on optional goods, so a poor one soon lives on what its wages leave. First guesses.
+happiness:
+  spendPerDay: 0.1
+  wearDays: 14
+  newDays: 3
+  possessions: 50
+  somethingNew: 10
+  variety: 20
+  varietyNeedId: NeedStapleFood
 
 # A region's employer works each market row it makes in batches of whole totes, each about a day of the
 # row's rate (the user's choice, W04), its gross wage bill a share of the output's value at its base
@@ -357,7 +386,7 @@ projects:
 # recycled of the metals, bought by the region's employer at up to upkeepMarkup times the going ask. Unpaid,
 # a rank is kept but gives only upkeepFloor of itself, over some keptDays, and below climbKept the next
 # cannot be built. A rank raises its items' production by outputPerRank of rank 0's, from the rank the
-# scenario starts the region at, and the happiness its supplies keep it at by happinessPerRank points.
+# scenario starts the region at, and its people's happiness by happinessPerRank points.
 # First guesses.
 ranks:
   upkeepDays: 60
@@ -416,7 +445,7 @@ ranks:
         - itemId: ItemCopperWire
         - itemId: ItemTitanium
     - skillId: SkillConstruction
-      happinessPerRank: 2
+      happinessPerRank: 4
 
 recipes:
   - recipeId: RecipeBronze

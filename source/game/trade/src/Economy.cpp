@@ -3,8 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-
-#include <manifest/world/State.h>
+#include <numeric>
 
 namespace Manifest::Trade
 {
@@ -25,6 +24,16 @@ double WorkRate(double health, double happiness, const Content::ConditionTuning 
 }
 
 
+namespace
+{
+// The share of a need gone unmet, 0 to 1.
+double UnmetShare(const NeedMet &need)
+{
+	return 1.0 - std::min(1.0, need.satisfied / need.required);
+}
+} // namespace
+
+
 double Severity(std::span<const NeedMet> needs)
 {
 	double weights = 0.0;
@@ -34,24 +43,90 @@ double Severity(std::span<const NeedMet> needs)
 		if (need.required <= 0.0)
 			continue;
 		weights += need.weight;
-		unmet += need.weight * (1.0 - std::min(1.0, need.satisfied / need.required));
+		unmet += need.weight * UnmetShare(need);
 	}
 	return weights > 0.0 ? unmet / weights : 0.0;
 }
 
 
-Condition Updated(
-    Condition condition, double severity, double hours, const Content::ConditionTuning &tuning,
-    double happinessGiven)
+double HealthLost(std::span<const NeedMet> needs)
 {
-	// Not held at 0, so that the worse a shortage the faster it kills, and so that a need met in some
-	// turns and not in others settles where its average would.
-	const double level = 100.0 * (1.0 - severity / tuning.fatalSeverity);
+	double lost = 0.0;
+	for (const NeedMet &need : needs)
+		if (need.required > 0.0)
+			lost += need.healthLost * UnmetShare(need);
+	return lost;
+}
+
+
+Condition Updated(
+    Condition condition, double healthLost, double happiness, double hours,
+    const Content::ConditionTuning &tuning)
+{
 	const auto moved = [&](double from, double to, double perHour)
 	{ return std::clamp(from + (to - from) * std::min(1.0, perHour * hours), 0.0, 100.0); };
 	return {
-	    moved(condition.health, level, tuning.healthPerHour),
-	    moved(condition.happiness, level + happinessGiven, tuning.happinessPerHour)};
+	    moved(condition.health, 100.0 - healthLost, tuning.healthPerHour),
+	    moved(condition.happiness, happiness, tuning.happinessPerHour)};
+}
+
+
+void Earn(
+    std::span<World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
+    double credits)
+{
+	for (std::size_t at = 0; at < homes.size(); ++at)
+		homes[at].funds += credits * classes[at].income;
+}
+
+
+void PayTogether(std::span<World::ClassHome> homes, std::span<const double> weights, double credits)
+{
+	const double total = std::accumulate(weights.begin(), weights.end(), 0.0);
+	double unpaid = credits;
+	for (std::size_t at = 0; at < homes.size() && total > 0.0; ++at)
+	{
+		const double paid = std::min(homes[at].funds, credits * weights[at] / total);
+		homes[at].funds -= paid;
+		unpaid -= paid;
+	}
+	double left = 0.0;
+	for (const World::ClassHome &home : homes)
+		left += home.funds;
+	if (unpaid <= 0.0 || left <= 0.0)
+		return;
+	const double kept = std::max(0.0, 1.0 - unpaid / left);
+	for (World::ClassHome &home : homes)
+		home.funds *= kept;
+}
+
+
+double Afforded(double spend, double cost)
+{
+	return cost > 0.0 ? std::min(1.0, spend / cost) : 1.0;
+}
+
+
+World::ClassHome Furnished(
+    World::ClassHome home, double bought, double days, const Content::HappinessTuning &tuning)
+{
+	const auto moved = [&](double from, double over)
+	{ return std::clamp(from + (bought - from) * std::min(1.0, days / over), 0.0, 1.0); };
+	home.possessions = moved(home.possessions, tuning.wearDays);
+	home.lately = moved(home.lately, tuning.newDays);
+	return home;
+}
+
+
+double Contentment(
+    std::span<const World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
+    double variety, const Content::HappinessTuning &tuning)
+{
+	double points = tuning.variety * variety;
+	for (std::size_t at = 0; at < homes.size(); ++at)
+		points += classes[at].people *
+		          (tuning.possessions * homes[at].possessions + tuning.somethingNew * homes[at].lately);
+	return points;
 }
 
 

@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -165,6 +166,7 @@ struct Need
 {
 	std::string needId;
 	double weight{0.0};
+	double healthLost{0.0};
 	double perThousandPerDay{0.0};
 
 	// Those the scenario trades, in the need's order.
@@ -342,7 +344,8 @@ std::shared_ptr<const Rules> MakeRules(
 	}
 	for (const Content::NeedDefinition &need : content.tuning.needs)
 	{
-		Need &rule = rules->needs.emplace_back(need.needId, need.weight, need.perThousandPerDay);
+		Need &rule = rules->needs.emplace_back(
+		    need.needId, need.weight, need.healthLost, need.perThousandPerDay);
 		for (const Content::ItemSelection &item : need.items)
 			if (items.contains(item.itemId))
 				rule.items.push_back(item.itemId);
@@ -1756,10 +1759,56 @@ double Consume(
 constexpr double kPressureSeconds = 3'600.0;
 
 
-// Each region's households' interval: every need's fresh requirement, scaled by the population and the
-// interval, bought and consumed in the needs' order; then, every need met, the optional goods; then
-// the region's health and happiness, from the interval's severity, which the work rate reads from the
-// next step.
+// The optional goods a region's classes buy in the days given (L80): each class its people's share of
+// what the region would have, or as much of it as it will spend on at the most they would pay, whatever
+// the essentials' state; and what each then owns. The goods are bought together, and each class pays
+// for what it asked for. A region that wants none is content with what it has.
+void Furnish(
+    const Rules &rules, const Economy &economy, World::Pantry &pantry, double days,
+    const std::function<double()> &balance,
+    const std::function<double(std::span<const std::string>, double, double)> &consume)
+{
+	const Content::HappinessTuning &tuning = rules.pContent->tuning.happiness;
+	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
+	std::vector<double> prices;
+	double cost = 0.0;
+	for (const Row &row : economy.wanted)
+	{
+		const Good *pGood = GoodAt(rules, economy.venueId, row.itemId);
+		JETTISON_VERIFY(pGood != nullptr);
+		prices.push_back(
+		    Decimal::FromRaw(MarkedUp(*pGood, rules.spreadBps, 1.0 + row.premium)).ToDouble());
+		cost += prices.back() * row.perDay;
+	}
+	std::vector<double> afforded;
+	std::vector<double> asked;
+	for (std::size_t at = 0; at < classes.size(); ++at)
+	{
+		afforded.push_back(
+		    Afforded(tuning.spendPerDay * pantry.classes[at].funds, cost * classes[at].people));
+		asked.push_back(classes[at].people * afforded.back());
+	}
+	const double share = std::accumulate(asked.begin(), asked.end(), 0.0);
+	const double before = balance();
+	double had = 0.0;
+	for (std::size_t at = 0; at < prices.size() && share > 0.0; ++at)
+	{
+		const Row &row = economy.wanted[at];
+		const double required = row.perDay * days * share;
+		had += prices[at] * row.perDay *
+		       (consume(std::span{&row.itemId, 1}, required, 1.0 + row.premium) / required);
+	}
+	PayTogether(pantry.classes, asked, before - balance());
+	const double supplied = cost > 0.0 ? had / cost : 1.0;
+	for (std::size_t at = 0; at < classes.size(); ++at)
+		pantry.classes[at] = Furnished(pantry.classes[at], afforded[at] * supplied, days, tuning);
+}
+
+
+// Each region's households' interval: what they have earned, by class; every need's fresh requirement,
+// scaled by the population and the interval, bought and consumed in the needs' order; the optional
+// goods; then the region's health, from what went unmet, and its happiness, from what its classes own
+// and what is on sale, which the work rate reads from the next step.
 void Households(SimWorld &world, const Rules &rules)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Households");
@@ -1771,6 +1820,26 @@ void Households(SimWorld &world, const Rules &rules)
 		const entt::entity household = Require(rules, Kind::Household, economy.regionId);
 		std::vector<NeedMet> met;
 		World::Pantry pantry = registry.get<const World::Pantry>(household);
+		const Content::TuningDefinition &tuning = rules.pContent->tuning;
+		const std::vector<Content::PopulationClass> &classes = tuning.classes;
+		JETTISON_VERIFY(pantry.classes.size() == classes.size());
+		const entt::entity account = Require(rules, Kind::HouseholdAccount, economy.regionId);
+		const auto balance = [&]
+		{ return static_cast<double>(registry.get<const World::Account>(account).balance); };
+		std::vector<double> people;
+		double funds = 0.0;
+		for (std::size_t at = 0; at < classes.size(); ++at)
+		{
+			people.push_back(classes[at].people);
+			funds += pantry.classes[at].funds;
+		}
+
+		// What came since the last interval, its wages, is earned, and what went, paid by everyone.
+		if (balance() >= funds)
+			Earn(pantry.classes, classes, balance() - funds);
+		else
+			PayTogether(pantry.classes, people, funds - balance());
+		double variety = 0.0;
 		if (population > 0.0 && !economy.venueId.empty())
 		{
 			const double days = rules.intervalSeconds / 86'400.0;
@@ -1798,8 +1867,17 @@ void Households(SimWorld &world, const Rules &rules)
 				return consumed;
 			};
 			const double smoothing = std::min(1.0, rules.intervalSeconds / kPressureSeconds);
+			const double before = balance();
 			for (const Need &need : rules.needs)
 			{
+				if (need.needId == tuning.happiness.varietyNeedId && !need.items.empty())
+				{
+					const entt::entity broker = Require(rules, Kind::Broker, economy.venueId);
+					const auto sold = [&](const std::string &itemId)
+					{ return Available(registry, broker, economy.venueId, itemId) > 0; };
+					variety = static_cast<double>(std::ranges::count_if(need.items, sold)) /
+					          static_cast<double>(need.items.size());
+				}
 				const double required = need.perThousandPerDay * population / 1'000.0 * days;
 				auto unmet = std::ranges::find(pantry.unmet, need.needId, &World::Unmet::needId);
 				const double pressure = unmet == pantry.unmet.end() ? 0.0 : unmet->pressure;
@@ -1807,7 +1885,7 @@ void Households(SimWorld &world, const Rules &rules)
 				// From the ask at the target when fed to the curve's ceiling when starving.
 				const double consumed = consume(
 				    need.items, required, 1.0 + static_cast<double>(kCurveCeiling - 1) * pressure);
-				met.push_back({need.weight, required, consumed});
+				met.push_back({need.weight, required, consumed, need.healthLost});
 				if (consumed < required && unmet == pantry.unmet.end())
 					unmet = pantry.unmet.insert(
 					    std::ranges::lower_bound(pantry.unmet, need.needId, {}, &World::Unmet::needId),
@@ -1818,25 +1896,26 @@ void Households(SimWorld &world, const Rules &rules)
 				unmet->pressure = std::clamp(
 				    pressure + smoothing * ((required - consumed) / required - pressure), 0.0, 1.0);
 			}
-			if (std::ranges::all_of(
-			        met, [](const NeedMet &need) { return need.satisfied >= need.required; }))
-				for (const Row &row : economy.wanted)
-					(void)consume(std::span{&row.itemId, 1}, row.perDay * days, 1.0 + row.premium);
+			PayTogether(pantry.classes, people, before - balance());
+			Furnish(rules, economy, pantry, days, balance, consume);
 		}
 		pantry.severity = Severity(met);
 		if (pantry.severity > 0.0)
 			++pantry.shortIntervals;
-		registry.replace<World::Pantry>(household, std::move(pantry));
+		registry.replace<World::Pantry>(household, pantry);
 
+		// No one there, no one the sicker or the sadder.
+		if (met.empty())
+			continue;
 		World::Region region = registry.get<const World::Region>(regionEntity);
 		const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
-		double given = 0.0;
-		for (const Content::RankedSkill &skill : rules.pContent->tuning.ranks.skills)
+		double happiness = Contentment(pantry.classes, classes, variety, tuning.happiness);
+		for (const Content::RankedSkill &skill : tuning.ranks.skills)
 			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
-				given += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
+				happiness += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
 		const Condition condition = Updated(
-		    {region.health, region.happiness}, Severity(met), rules.intervalSeconds / 3'600.0,
-		    rules.condition, given);
+		    {region.health, region.happiness}, HealthLost(met), happiness,
+		    rules.intervalSeconds / 3'600.0, rules.condition);
 		region.health = condition.health;
 		region.happiness = condition.happiness;
 		registry.replace<World::Region>(regionEntity, std::move(region));

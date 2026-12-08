@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include <manifest/content/Definitions.h>
+#include <manifest/world/State.h>
 
 namespace Manifest::Trade
 {
@@ -30,11 +31,17 @@ struct NeedMet
 	double weight{0.0};
 	double required{0.0};
 	double satisfied{0.0};
+
+	// The points of health the lack of all of it takes (Content::NeedDefinition::healthLost).
+	double healthLost{0.0};
 };
 
 // The weighted share of the required needs gone unmet, each need's fulfilment capped at all of it so
 // that a surplus of one cannot make up for another: 0 to 1, and 0 when nothing is required.
 double Severity(std::span<const NeedMet> needs);
+
+// The points of health the needs' unmet shares take, each need's at most its healthLost (D-141).
+double HealthLost(std::span<const NeedMet> needs);
 
 struct Condition
 {
@@ -43,11 +50,37 @@ struct Condition
 };
 
 // The condition after an interval of the hours given, each moved its share of the way to the level the
-// severity keeps it at (D-138), 100 with every need met and 0 at tuning.fatalSeverity, happiness's
-// higher by what the region's ranks give (D-139), and held to [0, 100].
+// region's supplies keep it at (D-138), 100 with every need met, and held to [0, 100]. Health's is
+// healthLost below that (D-141), and happiness's is the one given (Contentment, with what the ranks
+// give).
 Condition Updated(
-    Condition condition, double severity, double hours, const Content::ConditionTuning &tuning,
-    double happinessGiven = 0.0);
+    Condition condition, double healthLost, double happiness, double hours,
+    const Content::ConditionTuning &tuning);
+
+// Credits come to a region's classes, each its share of the income (L80). The homes are the tuning's
+// classes, in its order.
+void Earn(
+    std::span<World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
+    double credits);
+
+// The classes pay the credits by the weights given, each no more than it has, and what that leaves
+// unpaid by what each has left.
+void PayTogether(std::span<World::ClassHome> homes, std::span<const double> weights, double credits);
+
+// How much of what it wants a class buys, 0 to 1: what it will spend in a day over what that costs a
+// day, and all of it when it costs nothing.
+double Afforded(double spend, double cost);
+
+// What a class's possessions and what it has bought lately become over the days given, having bought
+// the share of what it wants: what it owns wears out over wearDays and what is new pleases for newDays.
+World::ClassHome Furnished(
+    World::ClassHome home, double bought, double days, const Content::HappinessTuning &tuning);
+
+// The points of happiness the classes have from what they own and have bought lately, by their people,
+// and from the variety on sale, 0 to 1.
+double Contentment(
+    std::span<const World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
+    double variety, const Content::HappinessTuning &tuning);
 
 // A gross wage payment split between the households and the treasury at the rate, in basis points of
 // it, 0 to World::kWholeBps: the whole credits of the gross times the rate, with the carry, withheld,

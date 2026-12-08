@@ -16,7 +16,8 @@ item-base:
       displayName: Salt
       description: Sodium chloride (halite)
       unitsPerCubicMetre: 1.188
-      basePrice: 126
+      # Four times its worth by weight, so that a load of it pays a ship as a load of beans does.
+      basePrice: 500
       unitType: Tonne
       density: 2.16
       packFactor: 0.55
