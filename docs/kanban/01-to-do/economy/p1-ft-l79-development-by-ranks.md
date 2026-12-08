@@ -29,7 +29,10 @@ served stays alive where it is, and a 15-day run ends with copper, tin, iron and
   the mining colonies' market rows make 89% of theirs; the plants replace that.
 - **Too much rests on low-grade metals,** copper and tin, and too little on iron and steel.
 
-## A draft, for the user to mark up
+- **These six developments, and five ranks** (the table below, accepted).
+- **Stagnation, not regression:** a rank whose upkeep is not paid is never lost, only works less well.
+
+## The ranks
 
 Five ranks, each built from goods of its own ages or earlier, so no region needs what only a later age makes:
 
@@ -46,5 +49,15 @@ Five ranks, each built from goods of its own ages or earlier, so no region needs
   ([governance](../../../governance.md#projects-and-the-queue)).
 - **Keeping it up** uses a little of the same goods every day. Smelting and recycling gives back a share of the
   metals, from 30% at its first rank to 90% at its last.
-- **A rank not kept up works less well and is never lost,** so a region left alone slips and does not die.
 - **The `stargates` world** starts at rank 4 with iron and steel made and used there, its ruined regions lower.
+
+## How to build it
+
+1. **Ranks in a region's `World::Knowledge`,** by skill, saved. A rank is a tuning project that raises its skill a
+   rank, so the queue, tenders and traders serve it as they do Bronze; an AI governor queues its region's next.
+2. **Recipes (L50):** a market row names the recipe its batches work. The employer buys the inputs at its venue,
+   from what it has earned, and a batch starts only with them, as it does only with its wages.
+3. **Upkeep** is bought by the employer the same way, each day, less what is recycled. How well each rank is kept
+   up scales what it gives, down to a floor in `balance.yaml`.
+4. **What a rank gives** scales the rows of its goods; water treatment replaces the colonies' market rows of water.
+5. **The `stargates` world's data:** starting ranks, iron ore, coke, iron and steel. Then 15-day runs.
