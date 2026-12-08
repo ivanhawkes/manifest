@@ -533,6 +533,43 @@ bool Governs(const entt::registry &registry, const Rules &rules, const std::stri
 }
 
 
+// A founded region's new polity runs its planet's gates from here where a station of their operator's
+// serves the region, the planet's main one (D-132).
+void TakeGates(
+    entt::registry &registry, const Rules &rules, const std::string &regionId,
+    const std::string &organisationId)
+{
+	const Content::ScenarioDefinition &scenario =
+	    rules.content.scenarios.find(rules.content.scenario)->second;
+	const auto region =
+	    std::ranges::find(scenario.regions, regionId, &Content::RegionDefinition::regionId);
+	const auto planet = region == scenario.regions.end() ? scenario.planets.end()
+	                                                     : std::ranges::find(
+	                                                           scenario.planets, region->planetId,
+	                                                           &Content::PlanetDefinition::planetId);
+	if (planet == scenario.planets.end() || planet->gateOperatorId.empty() ||
+	    std::ranges::none_of(
+	        scenario.venues,
+	        [&](const Content::VenueDefinition &venue)
+	        {
+		        return venue.operatorId == planet->gateOperatorId &&
+		               std::ranges::find(
+		                   venue.regions, regionId, &Content::RegionSelection::regionId) !=
+		                   venue.regions.end();
+	        }))
+		return;
+	for (auto [entity, fare] : registry.view<World::GateFare>().each())
+		if (std::ranges::any_of(
+		        scenario.lanes,
+		        [&](const Content::LaneDefinition &lane)
+		        {
+			        return (lane.fromPlanetId == planet->planetId && lane.fromGate == fare.gateId) ||
+			               (lane.toPlanetId == planet->planetId && lane.toGate == fare.gateId);
+		        }))
+			fare.operatorId = organisationId;
+}
+
+
 Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Found &found)
 {
 	entt::registry &registry = world.Registry();
@@ -564,6 +601,7 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	    Created(world, identities, Kind::Organisation, organisationId),
 	    Content::OrganisationKind::Polity, found.displayName, actor.id);
 	registry.get<World::Region>(region).governorId = organisationId;
+	TakeGates(registry, rules, found.regionId, organisationId);
 	paying.balance -= price;
 	treasury.balance += price;
 	world.Events().Emit(

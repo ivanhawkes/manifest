@@ -52,7 +52,8 @@ who controls a gate, of either kind, changes its fare.
    snapshot and the console's `fare`. A planet names its gates' operator (`gateOperatorId`). A policy weighs the
    scaled fares in choosing a trade; no ship yet takes another route, or cruises, to avoid a dear gate. The
    graphical client shows no owner's charges yet: its control is
-   [L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s, with the wage tax's.
+   [L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s, with the wage tax's. Founding a homeworld in a
+   region its planet's main station serves hands the player the planet's gates (the user's, 2026-12-09).
 3. A gate hauled out to a planet with none, with the parts [L10](p2-ft-l10-a-fixed-gate-pair.md) needs for a
    lane and a gate added to a running world.
 

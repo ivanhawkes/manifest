@@ -200,7 +200,9 @@ estimate (`Policy::EstimateRoute`) use one figure. The fares go to the planet's 
 
 - **A gate of either kind starts at 10,000 basis points,** a scale of 1. Each of a pair has its own.
 - **Its operator is its planet's `gateOperatorId`,** the organisation running the planet's main station. Iphis
-  and Zelia have no station, so no one operates their gates.
+  and Zelia have no station, so no one operates their gates. A player who founds a homeworld in a region that
+  station serves takes the planet's gates over, their polity the operator from then on: in the `stargates`
+  world, Phestos's, by founding in the Highlands (the user's, 2026-12-09).
 - **`Manifest.Travel.SetFareScale`** (`Travel::SetFareScale{gateId, scaleBps}`), sent by the player directing the
   operator, sets it for the journeys that start after it. No one else can, so an AI-run gate stays at 1.
 

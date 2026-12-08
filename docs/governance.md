@@ -77,7 +77,9 @@ Accepted, the company pays `company.foundingPrice` (`data/tuning/balance.yaml`, 
 into the region's `PublicAccount`. This is a one-way transfer: the treasury stays public money. A
 new `Polity` organisation is created, its ID issued as `Organisation<n>`, directed by the sender,
 and becomes the region's governor in the same step. The region's population, accounts, condition,
-knowledge, facilities and projects carry on as they were.
+knowledge, facilities and projects carry on as they were. Where the planet's main station serves the
+region, the new polity also takes over the planet's gates, and the player sets their fares
+([gate fares](travel.md#gate-fares)).
 
 Two founders of one region in one step race by request order: the first founds it and the second
 is refused `Governed`. No command changes a governed region's governor, so a founded region stays

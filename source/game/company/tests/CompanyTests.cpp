@@ -1771,6 +1771,29 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 }
 
 
+TEST_CASE("Founding by its planet's main station hands over the planet's gates, and their fares")
+{
+	Hosted hosted{"stargates"};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	const auto set = [&](const std::string &gateId)
+	{
+		return hosted.Run(
+		    kAda, Manifest::Travel::kSetFareScale, Manifest::Travel::SetFareScale{gateId, 15'000},
+		    Manifest::Travel::kVersion);
+	};
+	CHECK(set("GatePhestosKeleos") == Result::NotAuthorised);
+	Credits(hosted, "Company1").balance = 300'000;
+	REQUIRE(
+	    hosted.Run(kAda, kFound, Found{"RegionPhestosHighlands", "Company1", "Highlands"}) ==
+	    Result::Succeeded);
+
+	// Phestos's gates of both kinds are hers, and Briseis's, the same port authority's, are not.
+	CHECK(set("GatePhestosKeleos") == Result::Succeeded);
+	CHECK(set("MoongatePhestosBriseis") == Result::Succeeded);
+	CHECK(set("MoongateBriseisPhestos") == Result::NotAuthorised);
+}
+
+
 TEST_CASE("A company founds its principal's one homeworld in a region no one governs, and keeps it")
 {
 	Hosted hosted{"governance"};
