@@ -102,3 +102,11 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
   146,000 at once, with traffic there down about a third. The others earned as much, 322,224 credits a company for 325,168.
   The magnate's own balance fell in both. To look into.
 - **No region had risen a rank** by hour 72, with 50 contracts done. To look into.
+
+## The third trials (2026-12-09)
+
+- **Regions rise.** With 15 ships and the household goods ([L80](p1-ft-l80-happiness-of-its-own.md)), none had by hour 120, and
+  16 of 22 had their first new rank by hour 240, with 123 contracts done. With 30 ships, 5 had by hour 144.
+- **The magnate loses to berth fees.** Over those 240 hours Bot1's pulse carrier never left its pad and paid 1.69 million
+  credits, 7,000 an hour; the freighter was docked 176 of them, for 421,000 in berths and 257,000 in docking. The gates'
+  tolls brought in 237,000. The bot does not use the carrier; whether a big ship pays when it is used is still open.

@@ -85,3 +85,9 @@ owns of what it wants, 15 ships at hour 120:
 
 The companies earned as much, 437,726 credits each for 427,706, and ships hauled the cloth, media and radios. Possessions
 were still falling, so where they settle is to be read later.
+
+At hour 240 the destitute own 49%, the working poor 51%, the working class 75% and the rest 99%; happiness is 77.6, the worst
+region 65, and health holds at 98.7. The first two are buying next to nothing: wages come to some 0.9 credits a head a day, so
+the working poor's share is about 0.22, where the essentials cost 0.4. Left alone, both go towards owning nothing, the working class
+towards half. The treasuries hold 0.5 to 15 million credits each, mostly unspent, so a benefit a governor may pay is one
+answer, for the user to settle.
