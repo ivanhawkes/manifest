@@ -229,7 +229,8 @@ void RegisterTypes()
 		    .Field<&ConditionTuning::happinessWorkFloor>("happinessWorkFloor", kDefined);
 		RegisterType<ProductionTuning>("Manifest.ProductionTuning")
 		    .Field<&ProductionTuning::batchSeconds>("batchSeconds", kDefined)
-		    .Field<&ProductionTuning::wageShare>("wageShare", kDefined);
+		    .Field<&ProductionTuning::wageShare>("wageShare", kDefined)
+		    .Field<&ProductionTuning::recipeWageShare>("recipeWageShare", kDefined);
 		RegisterType<LifeSupportTuning>("Manifest.LifeSupportTuning")
 		    .Field<&LifeSupportTuning::oxygenKilogramsPerOccupantDay>(
 		        "oxygenKilogramsPerOccupantDay", kDefined)

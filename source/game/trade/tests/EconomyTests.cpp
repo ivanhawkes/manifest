@@ -542,6 +542,7 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 	const auto farming = [](double markup, std::vector<double> recycled)
 	{
 		ContentSet content = OneBatch();
+		content.tuning.projects.clear();
 		Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
 		project.projectId = "ProjectFarms";
 		project.inputs = {{std::string{kCopper}, 1}};

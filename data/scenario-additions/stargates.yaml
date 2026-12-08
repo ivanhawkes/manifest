@@ -16,6 +16,98 @@ economyScale: 5
 # billions, so gold is still not bid for.
 brokerTreasury: 1000000000
 
+items:
+  - itemId: ItemIron
+  - itemId: ItemSteel
+  - itemId: ItemTools
+  - itemId: ItemMachinery
+  - itemId: ItemCopperWire
+  - itemId: ItemTitanium
+  - itemId: ItemRobots
+  - itemId: ItemElectronics
+
+# The rank each region starts its developed skills at (D-139): the developed and the mining colonies 4, the
+# ruined advanced 3 and the undeveloped 1. build.sh gives each the skills in developedSkills at its rank.
+developedSkills: [SkillAgriculture, SkillIrrigation, SkillWaterTreatment, SkillMining, SkillSmelting, SkillConstruction]
+startingRanks:
+  RegionPhestosHighlands: 4
+  RegionPhestosVale: 4
+  RegionPhestosDeeps: 4
+  RegionBriseisCoast: 4
+  RegionBriseisDelta: 4
+  RegionBriseisSaltworks: 4
+  RegionAriadneBifrost: 4
+  RegionAriadneBirka: 4
+  RegionBrontesBrokkr: 4
+  RegionCirceHolmgardr: 4
+  RegionElektraJotunheimr: 4
+  RegionKeleosMiklagardr: 4
+  RegionMegaraSigtunir: 4
+  RegionPhestosSteppe: 3
+  RegionBriseisReach: 3
+  RegionKeleosNidaros: 3
+  RegionNefeliSkalholt: 3
+  RegionNereidaStraumfjordr: 3
+  RegionOcypeteUppsalir: 3
+  RegionPhestosFells: 1
+  RegionBriseisShoals: 1
+  RegionCirceHvammr: 1
+
+# What the ranks use (L79). build.sh adds madeGoods' rows to their stations' markets, then each of
+# stationGoods to every highport's that does not list it, its demand only pricing it. Iron and titanium
+# come smelted from the mines; the rest works a recipe. First guesses.
+madeGoods:
+  VenueBrokkr:
+    - {itemId: ItemIron, regionId: RegionBrontesBrokkr, production: 7.87, demand: 0, stock: 20}
+  VenueGimle:
+    - {itemId: ItemIron, regionId: RegionBriseisSaltworks, production: 7.87, demand: 0, stock: 20}
+  VenueHiminbjorg:
+    - {itemId: ItemTitanium, regionId: RegionPhestosDeeps, production: 591.9, demand: 0, stock: 6}
+  VenueJotunheimr:
+    - {itemId: ItemTitanium, regionId: RegionElektraJotunheimr, production: 591.9, demand: 0, stock: 6}
+  VenueThingvellir:
+    - {itemId: ItemSteel, regionId: RegionPhestosVale, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
+  VenueBifrost:
+    - {itemId: ItemSteel, regionId: RegionAriadneBifrost, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
+  VenueAndvari:
+    - {itemId: ItemMachinery, regionId: RegionBriseisDelta, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
+  VenueHolmgardr:
+    - {itemId: ItemMachinery, regionId: RegionCirceHolmgardr, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
+  VenueGrimsey:
+    - {itemId: ItemTools, regionId: RegionBriseisShoals, production: 150, demand: 0, recipeId: RecipeTools, stock: 8}
+  VenueHvammr:
+    - {itemId: ItemTools, regionId: RegionCirceHvammr, production: 150, demand: 0, recipeId: RecipeTools, stock: 8}
+  VenueFensalir:
+    - {itemId: ItemRobots, regionId: RegionBriseisReach, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
+    - {itemId: ItemElectronics, regionId: RegionBriseisReach, production: 0, demand: 150, stock: 4}
+  VenueSkalholt:
+    - {itemId: ItemRobots, regionId: RegionNefeliSkalholt, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
+    - {itemId: ItemElectronics, regionId: RegionNefeliSkalholt, production: 0, demand: 150, stock: 4}
+  VenueBreidablik:
+    - {itemId: ItemCopperWire, regionId: RegionBriseisCoast, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
+  VenueMiklagardr:
+    - {itemId: ItemCopperWire, regionId: RegionKeleosMiklagardr, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
+  VenueNoatun:
+    - {itemId: ItemElectronics, regionId: RegionPhestosSteppe, production: 400, demand: 0, recipeId: RecipeElectronics, stock: 8}
+    - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
+  VenueUppsalir:
+    - {itemId: ItemElectronics, regionId: RegionOcypeteUppsalir, production: 400, demand: 0, recipeId: RecipeElectronics, stock: 8}
+    - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
+  VenueStraumfjordr:
+    - {itemId: ItemElectronics, regionId: RegionNereidaStraumfjordr, production: 0, demand: 150, stock: 4}
+  VenueNidaros:
+    - {itemId: ItemElectronics, regionId: RegionKeleosNidaros, production: 0, demand: 150, stock: 4}
+stationGoods:
+  - {itemId: ItemCopper, production: 0, demand: 0.1428, stock: 1}
+  - {itemId: ItemTools, production: 0, demand: 15, stock: 4}
+  - {itemId: ItemIron, production: 0, demand: 0.9444, stock: 10}
+  - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 12}
+  - {itemId: ItemMachinery, production: 0, demand: 0.04375, stock: 6}
+  - {itemId: ItemCopperWire, production: 0, demand: 0.1008, stock: 1}
+  - {itemId: ItemTitanium, production: 0, demand: 69.06, stock: 6}
+  - {itemId: ItemRobots, production: 0, demand: 0.01563, stock: 4}
+  - {itemId: ItemElectronics, production: 0, demand: 15, stock: 1}
+
 # Where new players start as Phestos fills, one station a planet.
 starterVenues:
   - venueId: VenueBifrost

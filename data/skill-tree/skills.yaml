@@ -70,6 +70,19 @@ skill-base:
       gridY: 0.0
 
   - skill:
+      skillId: SkillConstruction
+      displayName: Construction
+      description: Puts up buildings and lays roads
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 7.0
+      gridY: 0.0
+
+  - skill:
       skillId: SkillAnimalHusbandry
       displayName: Animal Husbandry
       description: Raises animals for food and animal products

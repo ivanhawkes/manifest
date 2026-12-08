@@ -65,3 +65,9 @@ Five ranks, each built from goods of its own ages or earlier, so no region needs
    **Steps 3 and 4 built 2026-12-08** ([ranks](../../../economy.md#ranks)). Population does not change in the
    game, so buildings and roads will raise happiness alone.
 5. **The `stargates` world's data:** starting ranks, iron ore, coke, iron and steel. Then 15-day runs.
+   **The data is in (2026-12-09), a first guess;** the runs are to be read. It parts from the table above where a good
+   would not pay to haul: timber, clay, bricks, cement, lime, coke and plastics sell at 18 to 90 credits a tote, so
+   the builders find those where they build, and the ranks use tools, iron, steel, machinery, copper and its wire,
+   titanium, robots and electronics (`projects` in `balance.yaml`). Iron comes smelted from the mines, and recipes
+   make the rest: iron to steel, steel to tools and machinery, machinery to robots, copper to wire, wire and tin to
+   electronics, which four advanced regions' households buy.

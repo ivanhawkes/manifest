@@ -203,6 +203,56 @@ void Report(
 		happiness += region.happiness;
 		worst = std::min({worst, region.health, region.happiness});
 	}
+
+	// How far each region has developed (D-139): its ranks' mean, how well they are kept up, its health
+	// and happiness, its treasury and employer in thousands, and what it is building.
+	std::map<std::string, std::string> building;
+	for (const auto &[entity, project] : registry.view<const Manifest::World::Project>().each())
+		if (project.phase == Manifest::World::ProjectPhase::Tendering ||
+		    project.phase == Manifest::World::ProjectPhase::Working)
+			building[project.regionId] =
+			    (project.phase == Manifest::World::ProjectPhase::Working ? "+" : "?") +
+			    project.projectId;
+	std::map<std::string, std::map<Kind, std::int64_t>> accounts;
+	for (const auto &[entity, identity, account] :
+	     registry.view<const Manifest::World::Identity, const Manifest::World::Account>().each())
+		accounts[identity.id][identity.kind] = account.balance / 1'000;
+	for (const auto &[entity, identity, region, knowledge] :
+	     registry
+	         .view<
+	             const Manifest::World::Identity, const Manifest::World::Region,
+	             const Manifest::World::Knowledge>()
+	         .each())
+	{
+		double ranks = 0.0;
+		double kept = 0.0;
+		for (const Manifest::World::SkillRank &skill : knowledge.skills)
+		{
+			ranks += skill.rank;
+			kept += skill.kept;
+		}
+		const double skills = std::max(1.0, static_cast<double>(knowledge.skills.size()));
+		std::fputs(
+		    std::format(
+		        "region {}: rank {:.2f} kept {:.2f} health {:.0f} happiness {:.0f} treasury {}k "
+		        "employer "
+		        "{}k households {}k {}\n",
+		        identity.id, ranks / skills, kept / skills, region.health, region.happiness,
+		        accounts[identity.id][Kind::PublicAccount],
+		        accounts[identity.id][Kind::EmployerAccount],
+		        accounts[identity.id][Kind::HouseholdAccount], building[identity.id])
+		        .c_str(),
+		    stdout);
+	}
+	std::map<std::string, int> tenders;
+	for (const auto &[entity, tender] : registry.view<const Manifest::World::Tender>().each())
+		if (!tender.projectId.empty())
+			++tenders
+			    [tender.state == Manifest::World::TenderState::Open        ? "Open"
+			     : tender.state == Manifest::World::TenderState::Awarded   ? "Awarded"
+			     : tender.state == Manifest::World::TenderState::Fulfilled ? "Fulfilled"
+			                                                               : "Untaken"];
+	std::fputs(("project tenders:" + line(tenders) + "\n").c_str(), stdout);
 	int shortOf = 0;
 	for (const auto &[entity, pantry] : registry.view<const Manifest::World::Pantry>().each())
 		shortOf += pantry.severity > 0.0 ? 1 : 0;

@@ -408,7 +408,7 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 		return result;
 	};
 	using Totes = std::vector<std::pair<std::string, std::uint64_t>>;
-	REQUIRE(tuning.projects.size() == 2);
+	REQUIRE(tuning.projects.size() == 31);
 	CHECK(tuning.projects[0].unlocksRecipe == "RecipeBronze");
 
 	// D-110's guild, queued before Bronze where smelting is not known.
@@ -432,7 +432,7 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	CHECK(procurement.keptClosed == 16);
 	CHECK(procurement.untakenDays == 1);
 	CHECK(totes(tuning.projects[0].inputs) == Totes{{"ItemCopper", 9}, {"ItemTin", 1}});
-	REQUIRE(tuning.recipes.size() == 1);
+	REQUIRE(tuning.recipes.size() == 7);
 	CHECK(totes(tuning.recipes[0].inputs) == Totes{{"ItemCopper", 9}, {"ItemTin", 1}});
 	CHECK(totes(tuning.recipes[0].outputs) == Totes{{"ItemBronze", 10}});
 }

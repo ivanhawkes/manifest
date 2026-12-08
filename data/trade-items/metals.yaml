@@ -254,7 +254,7 @@ item-base:
       displayName: Copper Wire
       description: Copper wire and cable, on drums
       unitsPerCubicMetre: 5.376
-      basePrice: 14500
+      basePrice: 36000
       unitType: Tonne
       density: 8.96
       packFactor: 0.6

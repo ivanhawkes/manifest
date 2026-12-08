@@ -1298,8 +1298,10 @@ std::optional<World::Batch> Plan(const Rules &rules, const Row &row)
 	batch.itemId = row.itemId;
 	batch.totes = static_cast<std::uint64_t>(totes);
 	batch.duration = totes * 86'400.0 / perDayTotes;
+	const double share =
+	    row.pRecipe == nullptr ? rules.production.wageShare : rules.production.recipeWageShare;
 	const std::optional<std::int64_t> wages =
-	    Cost(ValueAdded(rules, row), rules.production.wageShare * totes * unitsPerTote, false);
+	    Cost(ValueAdded(rules, row), share * totes * unitsPerTote, false);
 	if (!wages)
 		return std::nullopt;
 	batch.wages = *wages;

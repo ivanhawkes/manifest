@@ -895,6 +895,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    Fraction(tuning.production.wageShare) && tuning.production.wageShare < 1.0,
 		    "production.wageShare", "must be in [0, 1)");
+		checker.Require(
+		    Fraction(tuning.production.recipeWageShare), "production.recipeWageShare",
+		    "must be in [0, 1]");
 
 		checker.Require(
 		    Positive(tuning.lifeSupport.oxygenKilogramsPerOccupantDay),

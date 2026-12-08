@@ -169,8 +169,14 @@ done
 mkdir -p "$records_dir/scenarios"
 yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | (.regions[] | (.population, .householdFunds, .publicFunds, .employerFunds)) *= $scale
+    | .developedSkills as $skills | .startingRanks as $ranks | .madeGoods as $made | .stationGoods as $goods
+    | .regions[] |= (.regionId as $id | .skills = [$skills[] | {"skillId": ., "rank": $ranks[$id]}])
+    | .venues[] |= (.venueId as $id | .market += ($made[$id] // []))
+    | (.venues[] | select(.layout == "highport")) |= (.market as $market
+      | .market += [$goods[] | select(.itemId as $item | $market | any_c(.itemId == $item) | not)])
     | (.venues[].market[] | (.production, .demand, .stock)) *= $scale
-    | del(.economyScale) | ... comments=""' scenarios/trading.yaml \
+    | del(.economyScale, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
+    | ... comments=""' scenarios/trading.yaml \
   scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
 
 # Replaced whole, so a record whose source was removed does not survive from an earlier build.

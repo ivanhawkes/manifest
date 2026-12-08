@@ -116,7 +116,7 @@ from the land.
   project's facility operational. One no project unlocks is known to all.
 - **A batch** is whole runs of the recipe, at least one. It starts only with its wages and all its inputs,
   which the employer owns and holds at the row's venue and are used up as it starts.
-- **Wages** are `production.wageShare` of the value the batch adds: its output's base price less its
+- **Wages** are `production.recipeWageShare` (0.25) of the value the batch adds: its output's base price less its
   inputs'.- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
   its next batches lack from the broker, only while a batch at the broker's asks, with its wages and the
   fees, costs no more than the broker bids for what it makes. It pays up to that worth, shared over the
@@ -132,7 +132,7 @@ A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to k
   of the rate at rank 0. A market row's `production` is its region's at the ranks the scenario starts it
   at. `happinessPerRank` raises the level its supplies keep its happiness at.
 - **Upkeep.** On each day's last step (`Upkeep`) a rank uses its own project's inputs, spread over
-  `upkeepDays` (60), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
+  `upkeepDays` (120), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
   fifth. The employer buys whole totes at the region's venue, at up to `upkeepMarkup` (2) times the going
   ask, keeping back its batches' wages, and what is left of an opened tote waits for the next day.
 - **Unpaid, a rank stagnates.** How well it is kept up, 0 to 1, moves a fifth of the way a day to the share
@@ -364,8 +364,6 @@ and its tote sold to the broker that turn.
 
 ## Limits and open work
 
-- No shipped market row names a recipe yet
-  ([L79](kanban/01-to-do/economy/p1-ft-l79-development-by-ranks.md), step 5).
 - A batch is never interrupted or cancelled. The selected settlement for cancellation (earned wages
   rounded up once, the rest of the reservation released) waits for facilities that can stop.
 - One employer and one household pool per region; work and residence in different regions have no

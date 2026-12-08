@@ -21,6 +21,7 @@ skills:
   - skillId: SkillSmelting
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
+  - skillId: SkillConstruction
   - skillId: SkillWaterTreatment
   - skillId: SkillAnimalHusbandry
   - skillId: SkillAnimalProcessing

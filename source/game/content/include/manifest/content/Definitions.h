@@ -182,6 +182,9 @@ struct ProductionTuning
 {
 	double batchSeconds{0.0};
 	double wageShare{0.0};
+
+	// Its share for a batch of a recipe, of the value it adds to its inputs (L50).
+	double recipeWageShare{0.0};
 };
 
 struct LifeSupportTuning

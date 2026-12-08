@@ -66,6 +66,7 @@ flowchart LR
     SkillSmelting --> SkillClaimRefinery
     SkillClaimRefinery["Claim Refinery"]:::elsewhere
     SkillAgriculture --> SkillIrrigation["Irrigation"] --> SkillWaterTreatment["Water Treatment"]
+    SkillConstruction["Construction"]
     SkillAgriculture --> SkillTerraformBiosphere
     SkillTerraformBiosphere["Biosphere Seeding"]:::elsewhere
     SkillPharmaceuticals --> SkillServicePublicMedicine
