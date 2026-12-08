@@ -103,6 +103,24 @@ Sixty ships for 48 hours in the bigger world, each setting run once:
   ([policies](../../../policies.md#contracts)).
 - How many ships the world keeps busy: [L12](../space/p2-ft-l12-a-generated-frontier.md).
 
+## The 15-day runs (2026-12-08)
+
+What 15, 30 and 60 ships did in the bigger world, and 60 in one of ten times, on the rules of 2e641a6:
+
+- **The world makes what it uses:** food 945 tonnes a day against 950, water 60,907 totes against 60,800, salt
+  level; medical supplies and soap some 5% short, made up from stock for months. Food reached everyone.
+- **Brokkr and Jotunheimr die of thirst.** They make no water, use 960 totes a day each and have no source on
+  their planet. A hold of it costs about 130 credits and sells for about 450 to 520 when they are parched; the
+  moongate takes 223 to 297 and the dock 60, so the trip about breaks even, less coming back.
+- **Health is all or nothing.** It recovers at 3 points an hour in a turn with every need met, and loses 1.3 in
+  one with no water, so a region with a third of its water or more stays healthy, and one with less falls to
+  nothing. Skalholt, Straumfjordr and Uppsalir live so on 77%.
+- **Tolls take half of what trade makes:** 47% of it with 15 ships, 57% with 30 and 59% with 60.
+- **Trade dries up:** 30 ships' trades made 203,324 credits a day between them in the first five days, 150,587 in
+  the next and 142,635 in the last. Nobody uses copper, tin, lime or scrubber cartridges: they made 31% of it at
+  first, until the brokers filled, and 15% at the end. [L50](../economy/p8-ft-l50-recipe-production.md)'s recipes
+  would use them.
+
 ## Where it stands
 
 The job is the best trader in the game ([policies](../../../policies.md#choosing-a-trade)). It weighs every

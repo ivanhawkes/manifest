@@ -43,7 +43,21 @@ An upper bound, not yet the number to build on. Starter ships on autopilot in th
   ([L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md)).
 - **Too few haulers fails too:** with one ship, shortages spread from day 4 and every region was at 0 health by day
   12. Each starts with about ten days' stock, so 48 hours cannot show whether a fleet keeps people supplied.
-- **To measure:** runs of 15 days, 15, 30 and 60 ships.
+
+Then 15 days on the rules of 2e641a6, one run each:
+
+| Ships | People | People a ship | Credits after 5 days | After 15 | Earned a day, last 5 |
+| --- | --- | --- | --- | --- | --- |
+| 15 | 1,900,000 | 127,000 | 60,430 | 102,504 | 3,547 |
+| 30 | 1,900,000 | 63,000 | 38,217 | 45,140 | 811 |
+| 60 | 3,800,000 | 63,000 | 38,351 | 45,106 | 649 |
+| 60 | 1,900,000 | 32,000 | 29,695 | 29,388 | -90 |
+
+- **People a ship is the measure:** at 63,000 the two worlds ended within 34 credits of each other. At 32,000 a
+  ship earns nothing, and at 127,000 it earns well.
+- **Every fleet kept people fed,** so fewer ships than these, not more, is where hauling fails. The regions that
+  died lacked water no ship could afford to bring
+  ([L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md#the-15-day-runs-2026-12-08)).
 
 ## Must complete first
 
