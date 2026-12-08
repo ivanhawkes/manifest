@@ -192,17 +192,20 @@ struct Hosted
 } // namespace
 
 
-TEST_CASE("The work rate falls with health and happiness, each from 1 to the floor")
+TEST_CASE("The work rate falls with health and happiness, each from 1 to its own floor")
 {
-	CHECK(WorkRate(100.0, 100.0, 0.5) == doctest::Approx(1.0));
-	CHECK(WorkRate(50.0, 100.0, 0.5) == doctest::Approx(0.75));
-	CHECK(WorkRate(100.0, 50.0, 0.5) == doctest::Approx(0.75));
-	CHECK(WorkRate(50.0, 50.0, 0.5) == doctest::Approx(0.5625));
-	CHECK(WorkRate(0.0, 0.0, 0.5) == doctest::Approx(0.25));
+	Content::ConditionTuning tuning;
+	tuning.healthWorkFloor = 0.65;
+	tuning.happinessWorkFloor = 0.5;
+	CHECK(WorkRate(100.0, 100.0, tuning) == doctest::Approx(1.0));
+	CHECK(WorkRate(0.0, 100.0, tuning) == doctest::Approx(0.65));
+	CHECK(WorkRate(100.0, 0.0, tuning) == doctest::Approx(0.5));
+	CHECK(WorkRate(50.0, 50.0, tuning) == doctest::Approx(0.61875));
+	CHECK(WorkRate(0.0, 0.0, tuning) == doctest::Approx(0.325));
 	for (double condition = 0.0; condition < 100.0; condition += 10.0)
 	{
-		CHECK(WorkRate(condition, 70.0, 0.5) < WorkRate(condition + 10.0, 70.0, 0.5));
-		CHECK(WorkRate(70.0, condition, 0.5) < WorkRate(70.0, condition + 10.0, 0.5));
+		CHECK(WorkRate(condition, 70.0, tuning) < WorkRate(condition + 10.0, 70.0, tuning));
+		CHECK(WorkRate(70.0, condition, tuning) < WorkRate(70.0, condition + 10.0, tuning));
 	}
 }
 
@@ -428,10 +431,10 @@ TEST_CASE("At half the work rate a batch takes twice as long, for the same goods
 {
 	ContentSet content = OneBatch();
 
-	// Health at 0 halves the rate; a recovery too small to move it keeps it there.
+	// Happiness at 0 halves the rate; a recovery too small to move it keeps it there.
 	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
-		region.health = 0.0;
-	content.tuning.condition.healthRecoveryPerHour = 1e-300;
+		region.happiness = 0.0;
+	content.tuning.condition.happinessRecoveryPerHour = 1e-300;
 	Hosted hosted{std::move(content)};
 	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
 	hosted.StepTo(1'199);

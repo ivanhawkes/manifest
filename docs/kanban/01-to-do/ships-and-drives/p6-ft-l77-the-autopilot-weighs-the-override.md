@@ -31,6 +31,8 @@ on its thrusters everywhere else; and a company that pays its fines keeps its li
   trade of 445,061 credits over 18.5 days; to a starter it is over a day's trading.
 
 - **Less harm:** an eighth of what it was, 2.5 health and 5 happiness a region. Built.
+- **Dearer where people are sick** ([D-136](../../../decision-ledger.md#d-136)). Built. A policy weighs the
+  fine as raised.
 
 ## What remains
 

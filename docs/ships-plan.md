@@ -357,7 +357,8 @@ journey starts, for each sphere that either end lies in:
 
 - **The fine:** the record's 2,800 credits whatever the ship, shared by the spheres, paid with the docking fee and refused
   `InsufficientFunds` with it; a station's to its venue's account, a body's evenly to its regions'
-  treasuries, any remainder to the first by ID.
+  treasuries, any remainder to the first by ID. It rises where health is low
+  ([travel](travel.md#the-emergency-override)).
 - **The harm:** each region on the body loses 2.5 [health](glossary.md#health) and 5
   [happiness](glossary.md#happiness), held at 0, and recovers as the economy's condition does.
 - **Revocation:** each AI-run polity whose station or region it is revokes the company's licence.

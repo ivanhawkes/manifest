@@ -202,6 +202,9 @@ refused `InvalidQuantity`. As the journey starts, for each sphere the drive keep
 - **The fine**: the record's `fineCredits` (2,800), whatever the ship, shared by the spheres, paid with the docking
   fee and refused `InsufficientFunds` with it; a station's sphere's to its venue's account, a
   planet's evenly to the public accounts of the regions on it, the remainder to the first by ID.
+- **Dearer where people are sick** ([D-136](decision-ledger.md#d-136)): each sphere's share, a station's by its
+  planet, rises as the health of the planet's sickest region falls, before this override's harm: 1.25 times
+  below 80, 1.5 below 60, 2 below 40 and 2.5 below 20 (`healthFines` in `data/tuning/balance.yaml`).
 - **The harm**: each region on a planet struck loses the record's `health` (2.5) and `happiness`
   (5), held at 0, and recovers as the economy's condition does.
 - **Revocation**: each polity the AI runs whose station or region was struck revokes the company's

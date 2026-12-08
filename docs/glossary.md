@@ -834,7 +834,8 @@ small payments withhold what one large one does. See [the regional economy](econ
 ### Work rate
 
 The share of its full rate a region's production works at (`Trade::WorkRate`): each of health and
-happiness gives a factor from `condition.workRateFloor` at 0 to 1 at 100, and the two multiply. See
+happiness gives a factor from its floor in `balance.yaml`'s `condition` at 0 to 1 at 100, and the two
+multiply. See
 [the regional economy](economy.md).
 
 ### World directory

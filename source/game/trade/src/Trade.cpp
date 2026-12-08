@@ -1274,7 +1274,7 @@ void Produce(SimWorld &world, const Rules &rules)
 			continue;
 		const World::Region &region =
 		    registry.get<const World::Region>(Require(rules, Kind::Region, economy.regionId));
-		const double rate = WorkRate(region.health, region.happiness, rules.condition.workRateFloor);
+		const double rate = WorkRate(region.health, region.happiness, rules.condition);
 		const int taxBps = region.wageTaxBps;
 		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
 		World::Production production = registry.get<const World::Production>(employer);
@@ -1693,8 +1693,8 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 			continue;
 		const World::Region &region =
 		    registry.get<const World::Region>(Require(rules, Kind::Region, economy.regionId));
-		const double work = world.FixedStep() *
-		                    WorkRate(region.health, region.happiness, rules.condition.workRateFloor);
+		const double work =
+		    world.FixedStep() * WorkRate(region.health, region.happiness, rules.condition);
 		visit(economy, Require(rules, Kind::Employer, economy.regionId), work);
 	}
 }

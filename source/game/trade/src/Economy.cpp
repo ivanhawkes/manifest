@@ -17,11 +17,11 @@ constexpr double kGridPoints = 0x1p53;
 } // namespace
 
 
-double WorkRate(double health, double happiness, double floor)
+double WorkRate(double health, double happiness, const Content::ConditionTuning &tuning)
 {
-	const auto factor = [floor](double condition)
+	const auto factor = [](double condition, double floor)
 	{ return floor + (1.0 - floor) * std::clamp(condition, 0.0, 100.0) / 100.0; };
-	return factor(health) * factor(happiness);
+	return factor(health, tuning.healthWorkFloor) * factor(happiness, tuning.happinessWorkFloor);
 }
 
 

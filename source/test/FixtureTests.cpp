@@ -687,7 +687,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0xf4d045da74e4ce52ULL);
+	CHECK(hosted.world.StateHash() == 0x161d7f39cf0b508aULL);
 }
 
 
@@ -740,7 +740,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0xf4d045da74e4ce52ULL);
+	CHECK(restored.world.StateHash() == 0x161d7f39cf0b508aULL);
 }
 
 
@@ -931,7 +931,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x0b856a7a2ddb329cULL);
+	CHECK(hosted.world.StateHash() == 0x190ed9fd51b9a681ULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -1940,6 +1940,35 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A planet's sickest region raises what an override is fined there")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_FIXTURE_OVERLAY, MANIFEST_CARRIER_OVERLAY}};
+	const std::string shipId = Carrier(hosted);
+	entt::registry &registry = hosted.world.Registry();
+	const World::Identities &identities = hosted.services.identities;
+	registry.patch<World::Fuel>(
+	    identities.Find(Kind::Ship, shipId), [](World::Fuel &fuel) { fuel.pellets = 2.5e6; });
+	registry.patch<World::Region>(
+	    identities.Find(Kind::Region, "RegionBriseisShoals"),
+	    [](World::Region &region) { region.health = 30.0; });
+	const auto yards = [&]
+	{
+		return registry.get<const World::Account>(identities.Find(Kind::VenueAccount, "VenueVingolf"))
+		    .balance;
+	};
+	const std::int64_t before = yards();
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Travel::kTravel, Travel::kVersion,
+	        Travel::Travel{shipId, "VenueHeidabaer", 20, 500, true}) == Result::Succeeded);
+
+	// Phestos's seven spheres at 200 credits each, Briseis's seven at twice that.
+	REQUIRE(hosted.Ship1().journey);
+	CHECK(hosted.Ship1().journey->fine == 7 * 200 + 7 * 400);
+	CHECK(yards() - before == 200);
+}
+
+
 TEST_CASE("A drive with no override record may not override")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY};
@@ -2545,7 +2574,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xcbf6d502ffc91b68ULL);
+	CHECK(hosted.world.StateHash() == 0x9c05c1772493c936ULL);
 }
 
 
@@ -2904,5 +2933,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xadbfde272b71b6deULL);
+	CHECK(hosted.world.StateHash() == 0x6d0e8f578aa21327ULL);
 }

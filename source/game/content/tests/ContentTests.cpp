@@ -516,8 +516,13 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\ncondition: {initial: 101}\n", "condition.initial must be in [0, 100]");
 	CheckRefused(
-	    balance, "version: 1\ncondition: {workRateFloor: 2}\n",
-	    "condition.workRateFloor must be in [0, 1]");
+	    balance, "version: 1\ncondition: {healthWorkFloor: 2}\n",
+	    "condition.healthWorkFloor must be in [0, 1]");
+	CheckRefused(
+	    balance,
+	    "version: 1\nhealthFines: [{belowHealth: 40, fineBps: 20000}, {belowHealth: 60, "
+	    "fineBps: 30000}]\n",
+	    "needs belowHealth falling from under 100 to above 0");
 	CheckRefused(
 	    balance, "version: 1\neconomy: {wageTax: {surplusBps: 9999}}\n",
 	    "needs stepBps in [0, 10000], reservePerPerson at least 0 and surplusBps in [10000, 1000000]");

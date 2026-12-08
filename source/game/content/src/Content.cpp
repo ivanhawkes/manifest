@@ -498,15 +498,18 @@ void CheckDrives(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    !drive.bodyExclusionRadius || Positive(*drive.bodyExclusionRadius), "bodyExclusionRadius",
 		    "must be above 0, or left out for a drive that may thrust near a populated body");
-		// Health and happiness run from 0 to 100.
+		// Health and happiness run from 0 to 100. The most a fine may be keeps it, raised by the most a
+		// HealthFine may be, within the ledger.
 		constexpr double kMostCondition = 100.0;
+		constexpr std::int64_t kMostFineCredits = 1'000'000'000'000;
 		const auto within = [](double value, double most)
 		{ return std::isfinite(value) && value >= 0.0 && value <= most; };
 		checker.Require(
 		    !drive.override ||
-		        (drive.override->fineCredits >= 0 && within(drive.override->health, kMostCondition) &&
+		        (drive.override->fineCredits >= 0 && drive.override->fineCredits <= kMostFineCredits &&
+		         within(drive.override->health, kMostCondition) &&
 		         within(drive.override->happiness, kMostCondition)),
-		    "override", "needs a fine not below 0 and harms in [0, 100]");
+		    "override", std::format("needs a fine in [0, {}] and harms in [0, 100]", kMostFineCredits));
 		if (drive.cruise)
 			for (const auto &[crew, profile] :
 			     {std::pair{"manned", drive.cruise->manned},
@@ -864,7 +867,21 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		      {condition.happinessRecoveryPerHour, "condition.happinessRecoveryPerHour"}})
 			checker.Require(Positive(rate), field, "must be above 0");
 		checker.Require(
-		    Fraction(condition.workRateFloor), "condition.workRateFloor", "must be in [0, 1]");
+		    Fraction(condition.healthWorkFloor), "condition.healthWorkFloor", "must be in [0, 1]");
+		checker.Require(
+		    Fraction(condition.happinessWorkFloor), "condition.happinessWorkFloor",
+		    "must be in [0, 1]");
+		HealthFine above{.belowHealth = 100.0, .fineBps = 10'000};
+		for (const HealthFine &fine : tuning.healthFines)
+		{
+			checker.Require(
+			    Positive(fine.belowHealth) && fine.belowHealth < above.belowHealth &&
+			        fine.fineBps > above.fineBps && fine.fineBps <= 1'000'000,
+			    "healthFines",
+			    "needs belowHealth falling from under 100 to above 0 and fineBps rising from over "
+			    "10000 to at most 1000000");
+			above = fine;
+		}
 		checker.Require(
 		    Positive(tuning.production.batchSeconds), "production.batchSeconds", "must be above 0");
 		checker.Require(

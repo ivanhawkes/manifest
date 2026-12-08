@@ -64,9 +64,9 @@ struct DriveSelection
 };
 
 // A drive's emergency override (W22b; docs/ships-plan.md, "The emergency override"): the fine for a
-// journey, in whole credits, shared by the spheres either end lies in, and the health and happiness
-// each region on a body whose sphere it is loses. One fine whatever the ship, so it is small change to
-// a great one's owner.
+// journey, in whole credits, shared by the spheres either end lies in and raised where health is low
+// (HealthFine), and the health and happiness each region on a body whose sphere it is loses. One fine
+// whatever the ship, so it is small change to a great one's owner.
 struct OverrideDefinition
 {
 	std::int64_t fineCredits{0};
@@ -160,7 +160,10 @@ struct ConditionTuning
 	double happinessLossPerHour{0.0};
 	double healthRecoveryPerHour{0.0};
 	double happinessRecoveryPerHour{0.0};
-	double workRateFloor{0.0};
+
+	// The share of its full rate a region works at with its health at 0, and with its happiness at 0.
+	double healthWorkFloor{0.0};
+	double happinessWorkFloor{0.0};
 };
 
 // A region's employer's production (W04): each market row it makes is worked in batches of whole totes,
@@ -422,6 +425,14 @@ struct RecipeDefinition
 	std::vector<ItemTotes> outputs;
 };
 
+// A step of what a sick planet fines an override (D-136): with its sickest region's health below
+// belowHealth, the fine's share there at fineBps, in basis points.
+struct HealthFine
+{
+	double belowHealth{0.0};
+	std::int64_t fineBps{0};
+};
+
 struct TuningDefinition
 {
 	EconomyTuning economy;
@@ -436,6 +447,9 @@ struct TuningDefinition
 	AutopilotTuning autopilot;
 	CompanyTuning company;
 	LicenceTuning licence;
+
+	// Their belowHealth falling and fineBps rising; the last that holds applies.
+	std::vector<HealthFine> healthFines;
 	MarketTuning market;
 	ChargesTuning charges;
 	BrokerTuning brokers;

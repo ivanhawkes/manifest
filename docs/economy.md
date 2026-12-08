@@ -101,8 +101,9 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
   share of a batch, so goods come in through the day and not all at once. The first turn pays the wages
   of the work done.
 - **The work rate** comes from the condition the last turn left. Each condition's factor runs from
-  `condition.workRateFloor` at 0 to 1 at 100, and the two multiply. At the shipped floor of 0.5
-  the rate is `(0.5 + health / 200) × (0.5 + happiness / 200)`, from 25% to 100%. A slower rate
+  its floor at 0 to 1 at 100, and the two multiply. At the shipped `condition.healthWorkFloor` of 0.65 and
+  `happinessWorkFloor` of 0.5, the worst health takes 35% of a region's production, the worst happiness
+  half, and both together leave 32.5% ([D-137](decision-ledger.md#d-137)). A slower rate
   makes the same goods for the same wages, only later.
 
 ### Payroll and wage tax
@@ -254,7 +255,8 @@ condition:
   happinessLossPerHour: 12
   healthRecoveryPerHour: 3
   happinessRecoveryPerHour: 6
-  workRateFloor: 0.5
+  healthWorkFloor: 0.65
+  happinessWorkFloor: 0.5
 
 production:
   batchSeconds: 86400
@@ -307,8 +309,8 @@ The pure rules are in `manifest/trade/Economy.h` and are tested directly. From
 `source/game/trade/tests/EconomyTests.cpp`:
 
 ```cpp
-CHECK(WorkRate(50.0, 50.0, 0.5) == doctest::Approx(0.5625));
-CHECK(WorkRate(0.0, 0.0, 0.5) == doctest::Approx(0.25));
+CHECK(WorkRate(50.0, 50.0, tuning) == doctest::Approx(0.61875));
+CHECK(WorkRate(0.0, 0.0, tuning) == doctest::Approx(0.325));
 
 // Food and water met, no medical supplies: a third; a surplus of food makes up for none of it.
 const NeedMet surplus[]{{1.0, 8.68, 100.0}, {1.0, 52.08, 52.08}, {1.0, 0.087, 0.0}};

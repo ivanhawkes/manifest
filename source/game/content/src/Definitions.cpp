@@ -223,7 +223,8 @@ void RegisterTypes()
 		    .Field<&ConditionTuning::happinessLossPerHour>("happinessLossPerHour", kDefined)
 		    .Field<&ConditionTuning::healthRecoveryPerHour>("healthRecoveryPerHour", kDefined)
 		    .Field<&ConditionTuning::happinessRecoveryPerHour>("happinessRecoveryPerHour", kDefined)
-		    .Field<&ConditionTuning::workRateFloor>("workRateFloor", kDefined);
+		    .Field<&ConditionTuning::healthWorkFloor>("healthWorkFloor", kDefined)
+		    .Field<&ConditionTuning::happinessWorkFloor>("happinessWorkFloor", kDefined);
 		RegisterType<ProductionTuning>("Manifest.ProductionTuning")
 		    .Field<&ProductionTuning::batchSeconds>("batchSeconds", kDefined)
 		    .Field<&ProductionTuning::wageShare>("wageShare", kDefined);
@@ -304,6 +305,9 @@ void RegisterTypes()
 		    .Field<&RecipeDefinition::recipeId>("recipeId", kDefined)
 		    .Field<&RecipeDefinition::inputs>("inputs", kDefined)
 		    .Field<&RecipeDefinition::outputs>("outputs", kDefined);
+		RegisterType<HealthFine>("Manifest.HealthFine")
+		    .Field<&HealthFine::belowHealth>("belowHealth", kDefined)
+		    .Field<&HealthFine::fineBps>("fineBps", kDefined);
 		RegisterType<TuningDefinition>("Manifest.Tuning", Attribute::Moddable)
 		    .Field<&TuningDefinition::economy>("economy", kDefined)
 		    .Field<&TuningDefinition::needs>("needs", kDefined)
@@ -315,6 +319,7 @@ void RegisterTypes()
 		    .Field<&TuningDefinition::autopilot>("autopilot", kDefined)
 		    .Field<&TuningDefinition::company>("company", kDefined)
 		    .Field<&TuningDefinition::licence>("licence", kDefined)
+		    .Field<&TuningDefinition::healthFines>("healthFines", kDefined)
 		    .Field<&TuningDefinition::market>("market", kDefined)
 		    .Field<&TuningDefinition::charges>("charges", kDefined)
 		    .Field<&TuningDefinition::brokers>("brokers", kDefined)

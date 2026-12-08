@@ -88,14 +88,16 @@ optionalGoods:
 
 # Health and happiness, 0 to 100, in points per simulation hour: a loss scaled by the severity
 # of the shortage, a recovery only when every essential is met. Each condition's factor in the
-# production work rate runs from workRateFloor at 0 to 1 at 100.
+# production work rate runs from its floor at 0 to 1 at 100: the worst health takes 35% of a region's
+# production (the user's, 2026-12-08), the worst happiness half.
 condition:
   initial: 100
   healthLossPerHour: 6
   happinessLossPerHour: 12
   healthRecoveryPerHour: 3
   happinessRecoveryPerHour: 6
-  workRateFloor: 0.5
+  healthWorkFloor: 0.65
+  happinessWorkFloor: 0.5
 
 # A region's employer works each market row it makes in batches of whole totes, each about a day of the
 # row's rate (the user's choice, W04), its gross wage bill a share of the output's value at its base
@@ -169,6 +171,16 @@ company:
 # credits, paid to the treasuries of the regions it governs: two cargo-hold upgrades.
 licence:
   feeCredits: 50000
+
+# What a sick planet fines an override (D-136), by the health of its sickest region: below each belowHealth,
+# fineBps of the share of the drive's fine its spheres take. Best guesses, to be felt from the 30s down and
+# seldom stop anyone: of the 2,800 credits, a carrier with one end at a planet below 40 pays 4,200 and one
+# below 20 pays 4,900, against the 4,600 or so the hours it saves are worth.
+healthFines:
+  - {belowHealth: 80, fineBps: 12500}
+  - {belowHealth: 60, fineBps: 15000}
+  - {belowHealth: 40, fineBps: 20000}
+  - {belowHealth: 20, fineBps: 25000}
 
 market:
   # What a venue takes from each side of a fill, in basis points of its gross (D-083).

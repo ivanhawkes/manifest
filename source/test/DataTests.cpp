@@ -387,11 +387,9 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	CHECK(condition.healthLossPerHour / 60.0 == doctest::Approx(0.1));
 	CHECK(condition.happinessLossPerHour / 60.0 == doctest::Approx(0.2));
 
-	// At health 50 and happiness 50 the work rate is 56.25%, and 25% at 0 and 0.
-	const auto factor = [&](double value)
-	{ return condition.workRateFloor + (1.0 - condition.workRateFloor) * value / 100.0; };
-	CHECK(factor(50.0) * factor(50.0) == doctest::Approx(0.5625));
-	CHECK(factor(0.0) * factor(0.0) == doctest::Approx(0.25));
+	// The worst health takes 35% of a region's production, the worst happiness half.
+	CHECK(condition.healthWorkFloor == doctest::Approx(0.65));
+	CHECK(condition.happinessWorkFloor == doctest::Approx(0.5));
 
 	// The starter's 30 kg of oxygen and one cartridge cover one occupant for 30 days each.
 	CHECK(30.0 / tuning.lifeSupport.oxygenKilogramsPerOccupantDay == 30.0);

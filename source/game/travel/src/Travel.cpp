@@ -62,6 +62,9 @@ constexpr double kMetresPerKilometre = 1000.0;
 // admission's, a gram, as a policy's estimate keeps.
 constexpr double kFuelMarginKilograms = 0.001;
 
+// All of an amount, in basis points.
+constexpr std::int64_t kWholeBps = 10'000;
+
 // What the command and the system run on.
 struct Rules
 {
@@ -137,13 +140,37 @@ std::optional<Space::SettledCruise> Settle(
 }
 
 
-// What an override (W22b) costs as its journey starts: the spheres the drive keeps from that either
-// end lies in now (ExclusionOf), each an end's, and the drive's fine, none where there are none.
-struct Overridden
+// A sphere an override lights its drive within, and what it is fined there.
+struct Sphere
 {
-	std::vector<const Space::Body *> spheres;
+	const Space::Body *pBody{nullptr};
 	std::int64_t fine{0};
 };
+
+// What an override (W22b) costs as its journey starts: the spheres the drive keeps from that either
+// end lies in now (ExclusionOf), each an end's, and their fines' sum.
+struct Overridden
+{
+	std::vector<Sphere> spheres;
+	std::int64_t fine{0};
+};
+
+
+// What the planet fines an override, in basis points of the drive's fine, by its sickest region's
+// health (D-136); all of it where nobody lives.
+std::int64_t HealthFineBps(
+    const entt::registry &registry, const Content::TuningDefinition &tuning, std::string_view planetId)
+{
+	double health = std::numeric_limits<double>::infinity();
+	for (const auto [entity, region] : registry.view<const World::Region>().each())
+		if (region.planetId == planetId)
+			health = std::min(health, region.health);
+	std::int64_t bps = kWholeBps;
+	for (const Content::HealthFine &step : tuning.healthFines)
+		if (health < step.belowHealth)
+			bps = step.fineBps;
+	return bps;
+}
 
 
 std::optional<Overridden> OverrideOf(
@@ -167,16 +194,31 @@ std::optional<Overridden> OverrideOf(
 			const int body = pSystem->Find(keepout.body);
 			if (body >= 0 &&
 			    glm::distance(end, bodies[static_cast<std::size_t>(body)].metres) < keepout.radius)
-				overridden.spheres.push_back(&pSystem->bodies[static_cast<std::size_t>(body)]);
+				overridden.spheres.push_back({&pSystem->bodies[static_cast<std::size_t>(body)], 0});
 		}
-	overridden.fine = overridden.spheres.empty() ? 0 : drive.override->fineCredits;
+
+	// The drive's fine shared evenly, the remainder to the first, each share raised by its planet.
+	const auto count = static_cast<std::int64_t>(overridden.spheres.size());
+	std::int64_t remainder = count > 0 ? drive.override->fineCredits % count : 0;
+	for (Sphere &sphere : overridden.spheres)
+	{
+		const Content::VenueDefinition *pVenue = sphere.pBody->kind == Space::BodyKind::Station
+		                                             ? FindVenue(rules.content, sphere.pBody->name)
+		                                             : nullptr;
+		const std::int64_t share = drive.override->fineCredits / count + std::exchange(remainder, 0);
+		sphere.fine =
+		    share *
+		    HealthFineBps(
+		        registry, rules.content.tuning, pVenue ? pVenue->planetId : sphere.pBody->name) /
+		    kWholeBps;
+		overridden.fine += sphere.fine;
+	}
 	return overridden;
 }
 
 
-// An override's fine paid and its harm done (W22b): shared evenly by its spheres, the remainder to the
-// first; a station's sphere's share to its venue's account,
-// a planet's evenly to the public accounts of the regions on it, by region ID, the remainder to the
+// An override's fines paid and its harm done (W22b): a station's sphere's to its venue's account, a
+// planet's evenly to the public accounts of the regions on it, by region ID, the remainder to the
 // first; each region on a planet struck losing the override's health and happiness, held at 0; and
 // each polity the AI runs whose station or region was struck revoking the company's licence.
 void Inflict(
@@ -199,11 +241,8 @@ void Inflict(
 			polities.push_back(organisationId);
 	};
 	std::vector<std::string> harmed;
-	const auto spheres = static_cast<std::int64_t>(overridden.spheres.size());
-	std::int64_t remainder = spheres > 0 ? overridden.fine % spheres : 0;
-	for (const Space::Body *pSphere : overridden.spheres)
+	for (const auto &[pSphere, each] : overridden.spheres)
 	{
-		const std::int64_t each = overridden.fine / spheres + std::exchange(remainder, 0);
 		if (pSphere->kind == Space::BodyKind::Station)
 		{
 			if (const entt::entity account = rules.identities.Find(Kind::VenueAccount, pSphere->name);

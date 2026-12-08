@@ -69,12 +69,13 @@ inline constexpr double kStandardGravity = 9.80665;
 // With override (W22b's emergency override; docs/ships-plan.md, "The emergency override"), a drive
 // that has an override record lights within its radius: no crossing at either end, the ship flown out
 // of the station's reach alone; a drive with none is refused InvalidQuantity. For each sphere the drive
-// keeps from (ExclusionOf) that either end lies in as it starts, the company is fined the record's
-// credits for each tonne aboard, paid with the docking fee and refused InsufficientFunds with it: a
-// station's sphere's to its venue's account, a planet's evenly to the public accounts of the regions on
-// it, the remainder to the first by ID; each region on a planet struck loses the record's health and
-// happiness, held at 0; and each polity the AI runs whose station or region was struck revokes the
-// company's licence (Fleet::Revoke). The journey records the override and its fine.
+// keeps from (ExclusionOf) that either end lies in as it starts, the company is fined a share of the
+// record's credits, raised by the health of its planet's sickest region (D-136), paid with the docking
+// fee and refused InsufficientFunds with it: a station's sphere's to its venue's account, a planet's
+// evenly to the public accounts of the regions on it, the remainder to the first by ID; each region on
+// a planet struck loses the record's health and happiness, held at 0; and each polity the AI runs whose
+// station or region was struck revokes the company's licence (Fleet::Revoke). The journey records the
+// override and its fine.
 //
 // To a venue of another system (L08) it flies by the stargates of Content::RouteTo, refused NoCourse
 // where none lead: a cruise to each gate, its clearance, the ring flown through and the lane's transit,

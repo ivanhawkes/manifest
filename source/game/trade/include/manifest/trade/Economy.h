@@ -20,9 +20,9 @@ namespace Manifest::Trade
 // so the day's payroll was paid at the rate it had.
 inline constexpr std::string_view kEconomy = "manifest.economy";
 
-// The share of its full rate a region's production works at: each condition's factor runs from the
+// The share of its full rate a region's production works at: each condition's factor runs from its own
 // floor at 0 to 1 at 100, and the two multiply (docs/economy.md, "Production").
-double WorkRate(double health, double happiness, double floor);
+double WorkRate(double health, double happiness, const Content::ConditionTuning &tuning);
 
 // One need's interval: its weight, what it required and what was consumed, in its unit.
 struct NeedMet
