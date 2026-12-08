@@ -25,7 +25,7 @@ manifest_add_module(travel
 		Jettison::Spatial
 )
 if(TARGET manifest_travel_tests)
-	target_link_libraries(manifest_travel_tests PRIVATE manifest_host manifest_company Jettison::Vfs)
+	target_link_libraries(manifest_travel_tests PRIVATE manifest_host manifest_company manifest_query Jettison::Vfs)
 	target_compile_definitions(manifest_travel_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_MOD_PACK="${MANIFEST_PACK}"

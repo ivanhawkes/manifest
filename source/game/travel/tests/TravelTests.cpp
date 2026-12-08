@@ -28,6 +28,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
+#include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
@@ -481,6 +482,117 @@ TEST_CASE(
 	    "Phestos to Briseis by moongate: "
 	    << au << " AU, " << toll << " credits, "
 	    << static_cast<double>(hosted.world.Clock().Step()) * kStep / 3600.0 << " hours");
+}
+
+
+TEST_CASE(
+    "A gate's fare, scaled by its operator's player, is what the next ship pays and a policy weighs")
+{
+	constexpr std::string_view kNereida = "VenueStraumfjordr";
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	entt::registry &registry = hosted.world.Registry();
+	hosted.SetBalance(100'000);
+	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
+
+	// Ada directs Phestos's gates' operator; the moongate past Keleos stays the AI's.
+	registry
+	    .get<World::Organisation>(
+	        hosted.services.identities.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	    .principalId = kAda.id;
+	const auto plan = [&](std::string_view from, std::string_view system, std::string_view to)
+	{
+		const std::optional<Travel::Itinerary> way = Travel::Plan(
+		    registry, hosted.fleet->Content(), Jettison::Sim::FrameId(system), {}, from, to);
+		REQUIRE(way);
+		REQUIRE(way->jumps.size() == 2);
+		return *way;
+	};
+	const auto weighed = [&]
+	{
+		return Manifest::Policy::EstimateRoute(
+		           registry, hosted.services.identities, hosted.fleet->Content(), hosted.Ship(), "",
+		           kNereida, World::kFullThrustBps, 0.0)
+		    .charges;
+	};
+	const std::int64_t usual = plan(kPhestos, "SystemAlba", kNereida).jumps[0].toll;
+	const std::int64_t back = plan(kNereida, "SystemUndina", kPhestos).jumps[1].toll;
+	REQUIRE(usual > 0);
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Travel::kSetFareScale, Travel::kVersion,
+	        Travel::SetFareScale{"GatePhestosKeleos", 25'000}) == Result::Succeeded);
+	const Travel::Itinerary way = plan(kPhestos, "SystemAlba", kNereida);
+	const std::int64_t dear = way.jumps[0].toll;
+	CHECK(dear == usual * 5 / 2);
+
+	// Its own for the ships entering there: the far gate's is as it was.
+	CHECK(plan(kNereida, "SystemUndina", kPhestos).jumps[1].toll == back);
+
+	// The same moment's estimate at the usual fare is less by the difference.
+	World::GateFare &fare = registry.get<World::GateFare>(
+	    Space::Gates::FindGate(registry, Jettison::Sim::FrameId("SystemAlba"), "GatePhestosKeleos"));
+	const std::int64_t atDear = weighed();
+	fare.scaleBps = 10'000;
+	CHECK(atDear - weighed() == dear - usual);
+	fare.scaleBps = 25'000;
+
+	const std::int64_t fee = hosted.DockingFee(kNereida);
+	REQUIRE(hosted.Go(kAda, kNereida) == Result::Succeeded);
+	CHECK(hosted.Balance() == 100'000 - fee - dear - way.jumps[1].toll);
+}
+
+
+TEST_CASE("A fare scale is refused to all but the operator's player and past its bounds, and is saved")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	entt::registry &registry = hosted.world.Registry();
+	std::string &director = registry
+	                            .get<World::Organisation>(hosted.services.identities.Find(
+	                                Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	                            .principalId;
+	const auto set = [&](std::string gateId, int scaleBps)
+	{
+		return hosted.Run(
+		    kAda, Travel::kSetFareScale, Travel::kVersion,
+		    Travel::SetFareScale{std::move(gateId), scaleBps});
+	};
+	const std::string stargate = "GatePhestosKeleos";
+	const std::string moongate = "MoongatePhestosBriseis";
+	CHECK(set("GateNowhere", 5000) == Result::UnknownTarget);
+	CHECK(set(stargate, 5000) == Result::NotAuthorised);
+	CHECK(set("GateIphisKeleos", 5000) == Result::NotAuthorised);
+	director = kBea.id;
+	CHECK(set(stargate, 5000) == Result::NotAuthorised);
+	director = kAda.id;
+	CHECK(set("GateKeleosPhestos", 5000) == Result::NotAuthorised);
+	CHECK(set(stargate, 999) == Result::InvalidQuantity);
+	CHECK(set(stargate, 30'001) == Result::RateTooHigh);
+	CHECK(set(moongate, 100'001) == Result::RateTooHigh);
+	const auto fareOf = [](Hosted &of, std::string_view gateId) -> World::GateFare &
+	{
+		return of.world.Registry().get<World::GateFare>(
+		    Space::Gates::FindGate(of.world.Registry(), Jettison::Sim::FrameId("SystemAlba"), gateId));
+	};
+	CHECK(fareOf(hosted, stargate).scaleBps == 10'000);
+	CHECK(fareOf(hosted, moongate).scaleBps == 10'000);
+	CHECK(set(stargate, 1000) == Result::Succeeded);
+	CHECK(set(moongate, 100'000) == Result::Succeeded);
+
+	// Posted to every player.
+	const std::vector<World::GateFare> posted =
+	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea).gates;
+	CHECK(posted.size() == 40);
+	CHECK(std::ranges::find(posted, fareOf(hosted, moongate)) != posted.end());
+
+	Hosted loaded{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(fareOf(loaded, stargate).scaleBps == 1000);
+	CHECK(fareOf(loaded, moongate).scaleBps == 100'000);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	fareOf(hosted, stargate).scaleBps = 0;
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("fare scale is not above 0"),
+	    Jettison::Serialise::FormatError);
 }
 
 

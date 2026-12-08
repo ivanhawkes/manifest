@@ -520,6 +520,21 @@ struct Batch
 // employer's tax carry is counted in these parts of a credit.
 inline constexpr std::int64_t kWholeBps = 10'000;
 
+// A gate's fare, on the gate's entity (Space::Gate), posted to every player: the toll of a ship
+// entering there is its lane's times scaleBps, in basis points, above 0 and within the tuning's bounds
+// for its kind, which the player directing its operator sets (D-132).
+struct GateFare
+{
+	std::string gateId;
+
+	// An Organisation; empty for a gate no one operates.
+	std::string operatorId;
+	bool moongate{false};
+	int scaleBps{static_cast<int>(kWholeBps)};
+
+	bool operator==(const GateFare &) const = default;
+};
+
 // An employer's batches under way, at most one a market row it makes, in (venue, item) order; and its
 // withholding's carry, the part of a credit withheld toward the next whole one, in 1 / kWholeBps of a
 // credit, below kWholeBps, shared by its batches and kept across a change of rate; and what is left of
@@ -921,6 +936,8 @@ std::optional<std::string> Broken(const Order &order);
 std::optional<std::string> Broken(const Systems &systems);
 
 std::optional<std::string> Broken(const Region &region);
+
+std::optional<std::string> Broken(const GateFare &fare);
 
 std::optional<std::string> Broken(const Production &production);
 

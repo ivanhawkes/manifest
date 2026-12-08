@@ -1016,6 +1016,11 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	Execute(session, "tax Ada RegionGlaukosNorth 5001");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetWageTax: RateTooHigh");
 
+	// A gate's fare, of which this scenario has none.
+	Execute(session, "fare Ada GatePhestosKeleos 5000");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Travel.SetFareScale: UnknownTarget");
+
 	Execute(session, "development Ada RegionGlaukosNorth on 150000");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Procurement.SetDevelopment: Succeeded");

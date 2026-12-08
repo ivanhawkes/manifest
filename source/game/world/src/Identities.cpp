@@ -166,6 +166,9 @@ std::function<void()> Identities::Load(
 	for (const auto [entity, region] : loaded.view<const Region>().each())
 		if (const std::optional<std::string> problem = Broken(region))
 			reader.Fail(*problem);
+	for (const auto [entity, fare] : loaded.view<const GateFare>().each())
+		if (const std::optional<std::string> problem = Broken(fare))
+			reader.Fail(*problem);
 	for (const auto [entity, production] : loaded.view<const Production>().each())
 		if (const std::optional<std::string> problem = Broken(production))
 			reader.Fail(*problem);

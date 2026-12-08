@@ -191,6 +191,29 @@ km at 1 g with no boost, burns about 3,549 kg of reaction mass and 1.76 kg of pe
 tanks hold 4 t, so with its hold full of copper (about 177 t) it cannot fly that leg at full
 thrust, and its policy picks a share its tanks reach.
 
+### Gate fares
+
+A journey pays the toll of every gate it enters as it starts ([D-130](decision-ledger.md#d-130)). Each toll is
+the lane's, times the [fare scale](glossary.md#fare-scale) of the gate the ship enters by
+(`World::GateFare::scaleBps`), rounded down to a credit. `Travel::Plan` applies it, so a journey and a policy's
+estimate (`Policy::EstimateRoute`) use one figure. The fares go to the planet's regions, whoever sets the scale.
+
+- **A gate of either kind starts at 10,000 basis points,** a scale of 1. Each of a pair has its own.
+- **Its operator is its planet's `gateOperatorId`,** the organisation running the planet's main station. Iphis
+  and Zelia have no station, so no one operates their gates.
+- **`Manifest.Travel.SetFareScale`** (`Travel::SetFareScale{gateId, scaleBps}`), sent by the player directing the
+  operator, sets it for the journeys that start after it. No one else can, so an AI-run gate stays at 1.
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget` | The world has no such gate |
+| `NotAuthorised` | The sender does not direct the gate's operator, or it has none |
+| `InvalidQuantity` | Below `gateFares.minBps` (1,000, a scale of 0.1) |
+| `RateTooHigh` | Above `stargateMaxBps` (30,000) or `moongateMaxBps` (100,000), by the gate's kind |
+
+Every player sees every gate's fare in their snapshot (`Query::Snapshot::gates`). `observe` prints them, and the
+console's `fare Ada GatePhestosKeleos 15000` sets one. A load refuses a scale that is not above 0.
+
 ### The emergency override
 
 `Manifest.Travel.Travel` version 3 adds `override`. With it, a drive with an `override` record in
@@ -362,9 +385,11 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   drive so (a `shortcut:` in `Policy.cpp`).
 - A course passing another populated body while the drive thrusts is not checked: the spheres are
   about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
-- A journey to another planet takes the route content works out once (`Content::RouteTo`), whatever its
-  tolls come to, by stargates and moongates, or cruises where none lead; an override always cruises
-  ([L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) has ships weigh the fares).
+- A journey to another planet takes the route content works out once (`Content::RouteTo`), by stargates and
+  moongates, or cruises where none lead; an override always cruises. A policy weighs the fares in choosing a
+  trade, but no ship takes another route, or cruises, to avoid a dear gate.
+- No player directs a gate's operator in play yet: founding makes an organisation of its own, which operates no
+  gate.
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of
@@ -376,8 +401,9 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-086](decision-ledger.md#d-086) (one command starts a journey the host drives),
 [D-088](decision-ledger.md#d-088) (star systems and each hull's drive),
 [D-090](decision-ledger.md#d-090) (the cruise limited by acceleration),
-[D-107](decision-ledger.md#d-107) (the burn as a choice) and
-[D-108](decision-ledger.md#d-108) (the torch and its two fuels). How it was built is in the
+[D-107](decision-ledger.md#d-107) (the burn as a choice),
+[D-108](decision-ledger.md#d-108) (the torch and its two fuels) and
+[D-132](decision-ledger.md#d-132) (moongates and the fare scale). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
 
@@ -388,7 +414,7 @@ it.
   `spatial`, and Manifest's `space`.
 - Header: `source/game/travel/include/manifest/travel/Travel.h` (the command, `Profile`, `Burned`,
   `TonnesAboard`, `Fleet`, `Register`, `OpenStations`).
-- State: `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel` and `World::Refuel` in
+- State: `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel` and `World::Refuel` in
   `source/game/world/include/manifest/world/State.h`; `Content::FuelTuning`,
   `Content::DriveDefinition` and `Content::CruiseModel` in `source/game/content/include/manifest/content/Definitions.h`.
 - Refuelling and `SetRefuel`: `source/game/company/src/Company.cpp`.

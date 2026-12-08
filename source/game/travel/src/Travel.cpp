@@ -877,6 +877,32 @@ void AdvanceAll(SimWorld &world, const Rules &rules)
 		Report(world, ship, dockedAt);
 	}
 }
+
+
+// SetFareScale, from the principal directing the gate's operator, checked before it writes.
+Result FareScaleSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetFareScale &set)
+{
+	entt::registry &registry = world.Registry();
+	for (auto [entity, fare] : registry.view<World::GateFare>().each())
+	{
+		if (fare.gateId != set.gateId)
+			continue;
+		const entt::entity runBy = rules.identities.Find(Kind::Organisation, fare.operatorId);
+		if (runBy == entt::null)
+			return Result::NotAuthorised;
+		const std::string &director = registry.get<const World::Organisation>(runBy).principalId;
+		if (director.empty() || director != actor.id)
+			return Result::NotAuthorised;
+		const Content::GateFareTuning &bounds = rules.content.tuning.gateFares;
+		if (set.scaleBps < bounds.minBps)
+			return Result::InvalidQuantity;
+		if (set.scaleBps > (fare.moongate ? bounds.moongateMaxBps : bounds.stargateMaxBps))
+			return Result::RateTooHigh;
+		fare.scaleBps = set.scaleBps;
+		return Result::Succeeded;
+	}
+	return Result::UnknownTarget;
+}
 } // namespace
 
 
@@ -896,6 +922,9 @@ void RegisterTypes()
 		    .Field<&Travel::thrustBps>("thrustBps", Attribute::Saved)
 		    .Field<&Travel::accelerationMilliG>("accelerationMilliG", Attribute::Saved)
 		    .Field<&Travel::override>("override", Attribute::Saved);
+		RegisterType<SetFareScale>("Manifest.Travel.SetFareScale")
+		    .Field<&SetFareScale::gateId>("gateId", Attribute::Saved)
+		    .Field<&SetFareScale::scaleBps>("scaleBps", Attribute::Saved);
 		return true;
 	}();
 	(void)registered;
@@ -1120,7 +1149,9 @@ std::optional<Itinerary> Plan(
 			    Space::Gates::FindGate(registry, Sim::FrameId(hop.pSystem->name), jump.gate);
 			const entt::entity far =
 			    Space::Gates::FindGate(registry, Sim::FrameId(arrived.name), jump.arrivalGate);
-			if (gate == entt::null || far == entt::null)
+			const auto *pFare =
+			    gate == entt::null ? nullptr : registry.try_get<const World::GateFare>(gate);
+			if (!pFare || far == entt::null)
 				return std::nullopt;
 			hop.to = jump.gate;
 			hop.metres = glm::distance(left, registry.get<const Sim::Transform>(gate).position);
@@ -1138,6 +1169,7 @@ std::optional<Itinerary> Plan(
 				jump.transitSeconds = passage.seconds;
 				jump.toll = passage.toll;
 			}
+			jump.toll = jump.toll * pFare->scaleBps / kWholeBps;
 		}
 	}
 	hop.metres = glm::distance(left, registry.get<const Sim::Transform>(station).position);
@@ -1233,6 +1265,10 @@ Fleet &Register(
 	    std::string{kTravel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Travel &travel)
 	    { return Started(target, *rules, actor, travel); });
+	requests.Register<SetFareScale>(
+	    std::string{kSetFareScale}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SetFareScale &set)
+	    { return FareScaleSet(target, *rules, actor, set); });
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kSystem},
@@ -1272,5 +1308,17 @@ void OpenStations(SimWorld &world, const Fleet &fleet)
 		return;
 	for (const Space::StarSystem &system : content.systems)
 		fleet.Gates().MakeGates(world, Sim::FrameId(system.name));
+	const auto planetOf = [&](const std::string &planetId) -> const Content::PlanetDefinition &
+	{ return *std::ranges::find(scenario.planets, planetId, &Content::PlanetDefinition::planetId); };
+	for (const Content::LaneDefinition &lane : scenario.lanes)
+	{
+		const Content::PlanetDefinition &from = planetOf(lane.fromPlanetId);
+		const Content::PlanetDefinition &to = planetOf(lane.toPlanetId);
+		for (const auto &[gateId, pPlanet] :
+		     {std::pair{lane.fromGate, &from}, std::pair{lane.toGate, &to}})
+			world.Registry().emplace<World::GateFare>(
+			    Space::Gates::FindGate(world.Registry(), Sim::FrameId(pPlanet->systemId), gateId),
+			    gateId, pPlanet->gateOperatorId, from.systemId == to.systemId);
+	}
 }
 } // namespace Manifest::Travel

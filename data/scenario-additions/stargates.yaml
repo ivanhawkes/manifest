@@ -126,16 +126,25 @@ systems:
   - {systemId: SystemUndina, displayName: Undina, position: [-6, 8, 0]}
 
 planets:
-  - {planetId: PlanetAriadne, systemId: SystemTiryns, displayName: Ariadne}
-  - {planetId: PlanetBrontes, systemId: SystemTiryns, displayName: Brontes}
-  - {planetId: PlanetCirce, systemId: SystemTiryns, displayName: Circe}
-  - {planetId: PlanetElektra, systemId: SystemTiryns, displayName: Elektra}
+  - {planetId: PlanetAriadne, systemId: SystemTiryns, displayName: Ariadne,
+     gateOperatorId: OrganisationBifrostCouncil}
+  - {planetId: PlanetBrontes, systemId: SystemTiryns, displayName: Brontes,
+     gateOperatorId: OrganisationBrokkrCouncil}
+  - {planetId: PlanetCirce, systemId: SystemTiryns, displayName: Circe,
+     gateOperatorId: OrganisationHolmgardrCouncil}
+  - {planetId: PlanetElektra, systemId: SystemTiryns, displayName: Elektra,
+     gateOperatorId: OrganisationJotunheimrCouncil}
   - {planetId: PlanetIphis, systemId: SystemTiryns, displayName: Iphis}
-  - {planetId: PlanetKeleos, systemId: SystemUndina, displayName: Keleos}
-  - {planetId: PlanetMegara, systemId: SystemUndina, displayName: Megara}
-  - {planetId: PlanetNefeli, systemId: SystemUndina, displayName: Nefeli}
-  - {planetId: PlanetNereida, systemId: SystemUndina, displayName: Nereida}
-  - {planetId: PlanetOcypete, systemId: SystemUndina, displayName: Ocypete}
+  - {planetId: PlanetKeleos, systemId: SystemUndina, displayName: Keleos,
+     gateOperatorId: OrganisationMiklagardrCouncil}
+  - {planetId: PlanetMegara, systemId: SystemUndina, displayName: Megara,
+     gateOperatorId: OrganisationSigtunirCouncil}
+  - {planetId: PlanetNefeli, systemId: SystemUndina, displayName: Nefeli,
+     gateOperatorId: OrganisationSkalholtCouncil}
+  - {planetId: PlanetNereida, systemId: SystemUndina, displayName: Nereida,
+     gateOperatorId: OrganisationStraumfjordrCouncil}
+  - {planetId: PlanetOcypete, systemId: SystemUndina, displayName: Ocypete,
+     gateOperatorId: OrganisationUppsalirCouncil}
   - {planetId: PlanetZelia, systemId: SystemUndina, displayName: Zelia}
 
 # The stargates, a pair a lane, each planet's gates in its system's record. Phestos is the hub, joined to

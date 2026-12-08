@@ -269,6 +269,11 @@ A region's built facility (`World::Facility`), seeded by the scenario: for now o
 operational or not. A [project](#project) that names one works only while its region has it operational.
 See [regions, governors and public projects](governance.md).
 
+### Fare scale
+
+What a [gate](#gate)'s operator multiplies its toll by for the ships entering there, in basis points
+(`World::GateFare::scaleBps`), 10,000 to start. See [travel](travel.md#gate-fares).
+
 ### Fast-forward
 
 Advancing the hosted world many steps at once to the state stepping would leave

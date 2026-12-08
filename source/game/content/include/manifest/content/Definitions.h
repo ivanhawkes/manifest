@@ -491,6 +491,15 @@ struct HealthFine
 	std::int64_t fineBps{0};
 };
 
+// What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll: from minBps
+// to its kind's most, each range holding the 10,000 every gate starts at.
+struct GateFareTuning
+{
+	int minBps{0};
+	int stargateMaxBps{0};
+	int moongateMaxBps{0};
+};
+
 struct TuningDefinition
 {
 	EconomyTuning economy;
@@ -508,6 +517,7 @@ struct TuningDefinition
 
 	// Their belowHealth falling and fineBps rising; the last that holds applies.
 	std::vector<HealthFine> healthFines;
+	GateFareTuning gateFares;
 	MarketTuning market;
 	ChargesTuning charges;
 	BrokerTuning brokers;
@@ -540,8 +550,8 @@ struct SystemDefinition
 };
 
 // A pair of gates and the lane between them (L08), travelled both ways: each gate a jump point of that
-// name over its planet, and no gate in two lanes. Stargates join planets of different systems;
-// moongates (L35) two of one system, with no transit time of their own
+// name over its planet, no two of a scenario's gates of one name. Stargates join planets of different
+// systems; moongates (L35) two of one system, with no transit time of their own
 // (ScenarioDefinition::moongateSecondsPerAu).
 struct LaneDefinition
 {
@@ -560,6 +570,10 @@ struct PlanetDefinition
 	std::string planetId;
 	std::string systemId;
 	std::string displayName;
+
+	// The organisation running its main station, which operates its gates (D-132); none for one with no
+	// station.
+	std::string gateOperatorId{};
 };
 
 // Cultural and technology identity only.

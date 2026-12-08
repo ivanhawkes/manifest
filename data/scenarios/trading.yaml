@@ -57,8 +57,10 @@ systems:
   - {systemId: SystemAlba, displayName: Alba}
 
 planets:
-  - {planetId: PlanetPhestos, systemId: SystemAlba, displayName: Phestos}
-  - {planetId: PlanetBriseis, systemId: SystemAlba, displayName: Briseis}
+  - {planetId: PlanetPhestos, systemId: SystemAlba, displayName: Phestos,
+     gateOperatorId: OrganisationAlbaPortAuthority}
+  - {planetId: PlanetBriseis, systemId: SystemAlba, displayName: Briseis,
+     gateOperatorId: OrganisationAlbaPortAuthority}
 
 civilisations:
   - {civilisationId: CivilisationPhestos, displayName: Phestos, ageId: AgeClassical}

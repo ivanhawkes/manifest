@@ -121,6 +121,14 @@ std::optional<std::string> Broken(const Region &region)
 }
 
 
+std::optional<std::string> Broken(const GateFare &fare)
+{
+	if (fare.scaleBps <= 0)
+		return "a gate's fare scale is not above 0";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Production &production)
 {
 	if (production.taxCarry < 0)
@@ -572,6 +580,11 @@ void RegisterTypes()
 		    .Field<&Region::health>("health", kSaved)
 		    .Field<&Region::happiness>("happiness", kSaved)
 		    .Field<&Region::wageTaxBps>("wageTaxBps", kSaved);
+		RegisterType<GateFare>("Manifest.World.GateFare")
+		    .Field<&GateFare::gateId>("gateId", kSaved)
+		    .Field<&GateFare::operatorId>("operatorId", kSaved)
+		    .Field<&GateFare::moongate>("moongate", kSaved)
+		    .Field<&GateFare::scaleBps>("scaleBps", kSaved);
 		RegisterType<Account>("Manifest.World.Account").Field<&Account::balance>("balance", kSaved);
 		RegisterType<Ship>("Manifest.World.Ship")
 		    .Field<&Ship::companyId>("companyId", kSaved)

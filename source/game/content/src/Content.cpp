@@ -890,6 +890,12 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    "10000 to at most 1000000");
 			above = fine;
 		}
+		const GateFareTuning &fares = tuning.gateFares;
+		checker.Require(
+		    fares.minBps > 0 && fares.minBps <= 10'000 &&
+		        std::min(fares.stargateMaxBps, fares.moongateMaxBps) >= 10'000 &&
+		        std::max(fares.stargateMaxBps, fares.moongateMaxBps) <= 1'000'000,
+		    "gateFares", "needs 0 < minBps <= 10000 <= each most <= 1000000");
 		checker.Require(
 		    Positive(tuning.production.batchSeconds), "production.batchSeconds", "must be above 0");
 		checker.Require(
@@ -1376,6 +1382,7 @@ void CheckScenarios(
 		};
 
 		(void)ListIds(checker, scenario.lanes, &LaneDefinition::laneId, "lanes");
+		std::set<std::string> gates;
 		for (const LaneDefinition &lane : scenario.lanes)
 		{
 			checker.Require(
@@ -1393,6 +1400,9 @@ void CheckScenarios(
 				    pGate != nullptr && pGate->parent == planetId, "lanes",
 				    std::format(
 				        "'{}' gate '{}' is no jump point of planet '{}'", lane.laneId, gate, planetId));
+				checker.Require(
+				    gates.insert(gate).second, "lanes",
+				    std::format("'{}' gate '{}' is another's name", lane.laneId, gate));
 			}
 			checker.Require(
 			    systemOf(lane.fromPlanetId) != systemOf(lane.toPlanetId) || lane.transitSeconds == 0.0,
@@ -1432,6 +1442,13 @@ void CheckScenarios(
 			checker.Require(
 			    organisation.kind.has_value(), "organisations",
 			    std::format("'{}' kind is required", organisation.organisationId));
+		for (const PlanetDefinition &planet : scenario.planets)
+			checker.Require(
+			    planet.gateOperatorId.empty() || organisations.contains(planet.gateOperatorId),
+			    "planets",
+			    std::format(
+			        "'{}' gate operator '{}' names no organisation", planet.planetId,
+			        planet.gateOperatorId));
 
 		checker.Require(
 		    !scenario.brokerTreasury ||

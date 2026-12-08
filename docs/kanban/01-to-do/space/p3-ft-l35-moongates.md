@@ -47,7 +47,12 @@ who controls a gate, of either kind, changes its fare.
 1. *Built (2026-12-08):* lanes within a system, eight pairs of them in the `stargates` scenario, and a journey
    that takes them where they lead. The `travel` suite flies Phestos to Briseis in 41 minutes for 662 credits,
    2.65 AU apart.
-2. The fare scale and its operator, for both kinds of gate: the command, the save, the console and the client.
+2. *Built (2026-12-09):* the fare scale and its operator, for both kinds of gate
+   ([gate fares](../../../travel.md#gate-fares)): `Manifest.Travel.SetFareScale`, the save, every player's
+   snapshot and the console's `fare`. A planet names its gates' operator (`gateOperatorId`). A policy weighs the
+   scaled fares in choosing a trade; no ship yet takes another route, or cruises, to avoid a dear gate. The
+   graphical client shows no owner's charges yet: its control is
+   [L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s, with the wage tax's.
 3. A gate hauled out to a planet with none, with the parts [L10](p2-ft-l10-a-fixed-gate-pair.md) needs for a
    lane and a gate added to a running world.
 

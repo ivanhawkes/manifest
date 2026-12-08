@@ -416,6 +416,13 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << "\nregions:";
 	for (const Query::RegionView &region : snapshot.regions)
 		view << Describe(region);
+	if (!snapshot.gates.empty())
+		view << "\ngates:";
+	for (const World::GateFare &fare : snapshot.gates)
+		view << std::format(
+		    "\n  {}: a {} run by {}, fare scale {} bps", fare.gateId,
+		    fare.moongate ? "moongate" : "stargate",
+		    fare.operatorId.empty() ? "no one" : fare.operatorId, fare.scaleBps);
 	return view.str();
 }
 
@@ -595,6 +602,12 @@ void ManifestConsole::RegisterCommands()
 	    "basis points of the wages paid, withheld from the next payroll; the principal only when not "
 	    "connected",
 	    2, 3, [this](Arguments arguments) { return CommandTax(arguments); });
+	RegisterCommand(
+	    "fare",
+	    "fare [principal] <gate> <scale bps>: queues an operator's fare scale for its gate, in basis "
+	    "points of the lane's toll, for the journeys that start after it; the principal only when not "
+	    "connected",
+	    2, 3, [this](Arguments arguments) { return CommandFare(arguments); });
 	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
 	    [this](Arguments arguments) { return CommandBook(arguments); });
@@ -1354,6 +1367,20 @@ std::string ManifestConsole::CommandTax(Arguments arguments)
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Trade::kVersion));
+}
+
+
+std::string ManifestConsole::CommandFare(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 2> kNames{"gate", "scale bps"};
+	const Arguments o = Operands(arguments, 0, "fare", kNames, 0);
+	return Queue(
+	    arguments, 0, Travel::kSetFareScale, Travel::kVersion,
+	    Encode(
+	        Travel::SetFareScale{
+	            o[0], static_cast<int>(ParseCount(
+	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
+	        Travel::kVersion));
 }
 
 

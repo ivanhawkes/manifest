@@ -88,7 +88,8 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::markets>("markets", kSaved)
 		    .Field<&Query::Snapshot::tenders>("tenders", kSaved)
 		    .Field<&Query::Snapshot::tendersAt>("tendersAt", kSaved)
-		    .Field<&Query::Snapshot::regions>("regions", kSaved);
+		    .Field<&Query::Snapshot::regions>("regions", kSaved)
+		    .Field<&Query::Snapshot::gates>("gates", kSaved);
 		RegisterType<Welcome>("Manifest.Remote.Welcome")
 		    .Field<&Welcome::actorKind>("actorKind", kSaved)
 		    .Field<&Welcome::actorId>("actorId", kSaved)

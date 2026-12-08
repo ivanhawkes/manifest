@@ -135,6 +135,9 @@ Snapshot Observe(
 		view.development = Copied(registry.try_get<World::Development>(entity));
 	}
 	std::ranges::sort(snapshot.regions, {}, &RegionView::regionId);
+	for (const auto &[entity, fare] : registry.view<const World::GateFare>().each())
+		snapshot.gates.push_back(fare);
+	std::ranges::sort(snapshot.gates, {}, &World::GateFare::gateId);
 
 	std::set<std::string_view> bidOn;
 	for (const CompanyView &company : snapshot.companies)

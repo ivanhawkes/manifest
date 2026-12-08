@@ -535,6 +535,9 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "fineBps: 30000}]\n",
 	    "needs belowHealth falling from under 100 to above 0");
 	CheckRefused(
+	    balance, "version: 1\ngateFares: {minBps: 0}\n",
+	    "gateFares needs 0 < minBps <= 10000 <= each most <= 1000000");
+	CheckRefused(
 	    balance, "version: 1\neconomy: {wageTax: {surplusBps: 9999}}\n",
 	    "needs stepBps in [0, 10000], reservePerPerson at least 0 and surplusBps in [10000, 1000000]");
 	CheckRefused(
@@ -976,13 +979,18 @@ TEST_CASE(
 	CHECK(gates.size() == stargates.planets.size());
 	CHECK(stargates.lanes.size() - moongates + 1 == stargates.planets.size());
 
-	// One planet of each new system has no station yet.
+	// One planet of each new system has no station yet, so no one to operate its gates.
 	for (const PlanetDefinition &planet : stargates.planets)
+	{
+		const auto main =
+		    std::ranges::find(stargates.venues, planet.planetId, &VenueDefinition::planetId);
 		CHECK(
-		    std::ranges::none_of(
-		        stargates.venues,
-		        [&](const VenueDefinition &venue) { return venue.planetId == planet.planetId; }) ==
+		    (main == stargates.venues.end()) ==
 		    (planet.planetId == "PlanetIphis" || planet.planetId == "PlanetZelia"));
+		CHECK(
+		    planet.gateOperatorId ==
+		    (main == stargates.venues.end() ? std::string{} : main->operatorId));
+	}
 
 	constexpr std::string_view kPatch = "defs/scenarios/stargates.patch.yaml";
 	CheckRefused(
@@ -997,6 +1005,10 @@ TEST_CASE(
 	    kPatch,
 	    "version: 1\nlanes: !merge=laneId\n  - {laneId: LaneZeliaCirce, toPlanetId: PlanetNowhere}\n",
 	    "'LaneZeliaCirce' planet 'PlanetNowhere' names nothing");
+	CheckRefused(
+	    kPatch,
+	    "version: 1\nplanets: !merge=planetId\n  - {planetId: PlanetCirce, gateOperatorId: Nobody}\n",
+	    "'PlanetCirce' gate operator 'Nobody' names no organisation");
 	CheckRefused(
 	    kPatch, "version: 1\nstarterVenues: [{venueId: VenueKaupangr}]\n",
 	    "'VenueKaupangr' is no other venue that could be the starter venue");

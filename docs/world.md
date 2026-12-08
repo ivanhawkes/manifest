@@ -122,6 +122,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a company | `Company`, `Stock`, `Paid`, `Licences`, `Claims` | its principal and name; its goods at each venue, available and reserved; the last price it paid for each item; the polities licensing it; the grants it has claimed | [companies](companies.md) |
 | an organisation | `Organisation` | its kind and name, and the principal who directs it (empty for the AI's) | [governance](governance.md) |
 | a region | `Region`, `Knowledge`, `Facilities`, `Development` | planet, civilisation, governor, population, health, happiness, wage-tax rate; skills and recipes; facilities; a player governor's development policy | [governance](governance.md), [economy](economy.md) |
+| a gate | `GateFare` | its name, operator and kind, and its fare scale | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
@@ -339,6 +340,7 @@ suite checks the state hash). What each actor sees:
 | `markets` | their own [reports](glossary.md#report-market), each `live` only if observed by a docked ship at this step | none: it has no fleet |
 | `tenders` | open or kept closed: those their company bid on (while the bid stands) or was awarded, those of a region they direct, and every one at the `watched` venue, which `tendersAt` names | every tender |
 | `regions` | every region with its governor and condition; the treasury, queue and development policy only of a region they direct | every region in full |
+| `gates` | every gate's operator, kind and fare scale | the same |
 
 A principal the world does not have sees no company and no market, but still the regions and,
 watching a venue, its tenders. Market visibility follows the fleet-observation rule in [trading](trading.md): a venue
@@ -409,7 +411,7 @@ CHECK(adas.companies[0].companyId == "Company1");
 ### The registered commands
 
 `Requests::Commands()` lists them in name order; a world's identity file records the list
-([D-111](decision-ledger.md#d-111)). The hosted build registers 26:
+([D-111](decision-ledger.md#d-111)). The hosted build registers 27:
 
 | Command | Version | Sent by | Explained in |
 | --- | --- | --- | --- |
@@ -420,7 +422,7 @@ CHECK(adas.companies[0].companyId == "Company1");
 | `Manifest.Company.Claim`, `Apply`, `SetLicence` | 1 | principal | [companies](companies.md) |
 | `Manifest.Trade.Place`, `Cancel` | 1 | principal | [trading](trading.md) |
 | `Manifest.Trade.SetWageTax` | 1 | principal | [economy](economy.md) |
-| `Manifest.Travel.Travel` | 2 | principal | [travel](travel.md) |
+| `Manifest.Travel.Travel`, `SetFareScale` | 3 | principal | [travel](travel.md) |
 | `Manifest.Policy.Set` | 2 | principal | [policies](policies.md) |
 | `Manifest.Procurement.Queue`, `SetDevelopment`, `CancelProject`, `Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` | 1 | principal | [governance](governance.md) |
 

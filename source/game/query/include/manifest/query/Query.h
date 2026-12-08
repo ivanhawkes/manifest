@@ -171,6 +171,9 @@ struct Snapshot
 	// Every region, by ID.
 	std::vector<RegionView> regions{};
 
+	// Every gate's fare as posted (D-132), by gate ID.
+	std::vector<World::GateFare> gates{};
+
 	bool operator==(const Snapshot &) const = default;
 };
 

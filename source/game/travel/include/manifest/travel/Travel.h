@@ -93,7 +93,20 @@ struct Travel
 	bool override{false};
 };
 
+// The command by which the principal directing a gate's operator (World::GateFare's operatorId,
+// Organisation::principalId) scales its fare, in basis points of its lane's toll (D-132), for the
+// journeys that start after it, none already paid changed. It checks before it writes: the gate
+// (UnknownTarget), a sender who directs its operator, which no one does for an AI-run one or a gate
+// with none (NotAuthorised), and a scale at least the tuning's gateFares.minBps (InvalidQuantity) and
+// at most its stargateMaxBps or moongateMaxBps (RateTooHigh).
+struct SetFareScale
+{
+	std::string gateId;
+	int scaleBps{0};
+};
+
 inline constexpr std::string_view kTravel = "Manifest.Travel.Travel";
+inline constexpr std::string_view kSetFareScale = "Manifest.Travel.SetFareScale";
 
 // Version 2 added the burn, version 3 the override; an earlier command is refused as one of no
 // registered version is.
@@ -172,7 +185,7 @@ struct Itinerary
 // The way to the venue from a place in a system (Jettison::Sim::FrameId), and the body whose frame it
 // is in: by the gates between, or the one cruise within a system where none lead or it is direct; none
 // to another system where no lanes lead. A moongate takes and costs what its planets' distance now
-// makes it.
+// makes it, and every toll is scaled as its gate's fare is now (World::GateFare).
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
     const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct = false);
@@ -180,7 +193,7 @@ std::optional<Itinerary> Plan(
 // The system, by the name the step's table gives it.
 inline constexpr std::string_view kSystem = "manifest.travel";
 
-// The payload, with Reflect, and the engine's movement types. Safe to call again.
+// The payloads, with Reflect, and the engine's movement types. Safe to call again.
 void RegisterTypes();
 
 // The engine controller a company's ships are commanded by: a player's, by the n of its "Company<n>",
