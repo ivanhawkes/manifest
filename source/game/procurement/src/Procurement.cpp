@@ -50,6 +50,9 @@ struct Plan
 	std::string recipeId;
 	std::string skillId;
 	int rank{1};
+
+	// How well its region must keep up the rank below.
+	double climbKept{0.0};
 	double priorityPremium{0.0};
 
 	// Whether some venue makes each of its inputs.
@@ -121,9 +124,11 @@ std::uint64_t Held(const World::Stock &stock, std::string_view itemId)
 
 bool Known(const Plan &plan, const World::Knowledge &knowledge)
 {
-	return std::ranges::all_of(
-	    plan.skills, [&](const Content::SkillRank &skill)
-	    { return World::RankOf(knowledge, skill.skillId) >= skill.rank; });
+	const World::SkillRank *pBelow = World::Find(knowledge, plan.skillId);
+	return (pBelow == nullptr || pBelow->kept >= plan.climbKept) &&
+	       std::ranges::all_of(
+	           plan.skills, [&](const Content::SkillRank &skill)
+	           { return World::RankOf(knowledge, skill.skillId) >= skill.rank; });
 }
 
 
@@ -175,7 +180,7 @@ void Learn(World::Knowledge &knowledge, const Plan &plan)
 	if (at == knowledge.skills.end() || at->skillId != plan.skillId)
 		knowledge.skills.insert(at, {plan.skillId, plan.rank});
 	else
-		at->rank = plan.rank;
+		*at = {plan.skillId, plan.rank};
 }
 
 
@@ -1159,6 +1164,7 @@ std::shared_ptr<Rules> MakeRules(
 		plan.recipeId = project.unlocksRecipe;
 		plan.skillId = project.teachesSkill;
 		plan.rank = project.rank;
+		plan.climbKept = content.tuning.ranks.climbKept;
 		plan.priorityPremium = project.priorityPremium;
 		rules->plans.emplace(project.projectId, std::move(plan));
 	}

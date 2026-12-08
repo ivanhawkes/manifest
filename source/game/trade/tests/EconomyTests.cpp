@@ -534,6 +534,98 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives but not the rank")
+{
+	constexpr std::uint64_t kDay = 86'400;
+
+	// Farming at rank 1, kept up with half a tote of copper a day, half again as fast a rank.
+	const auto farming = [](double markup, std::vector<double> recycled)
+	{
+		ContentSet content = OneBatch();
+		Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
+		project.projectId = "ProjectFarms";
+		project.inputs = {{std::string{kCopper}, 1}};
+		project.teachesSkill = "SkillAgriculture";
+		Content::RanksTuning &ranks = content.tuning.ranks;
+		ranks.upkeepDays = 2.0;
+		ranks.keptDays = 5.0;
+		ranks.upkeepFloor = 0.75;
+		ranks.upkeepMarkup = markup;
+		ranks.recyclingSkill = "SkillAgriculture";
+		ranks.recycledItems = {{std::string{kCopper}}};
+		ranks.recycled = std::move(recycled);
+		ranks.skills = {{"SkillAgriculture", {{std::string{kMedical}}}, 0.5, 0.0}};
+		for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+			if (region.regionId == kBriseisCoast)
+				region.skills = {{"SkillAgriculture", 1}};
+		return content;
+	};
+	const auto farms = [](Hosted &hosted) -> World::SkillRank &
+	{
+		return hosted.world.Registry()
+		    .get<World::Knowledge>(hosted.identities.Find(Kind::Region, std::string{kBriseisCoast}))
+		    .skills.at(0);
+	};
+	const auto passTo = [](Hosted &hosted, std::uint64_t step)
+	{
+		while (hosted.world.Clock().Step() < step)
+			hosted.world.FastForward(step);
+	};
+	const auto progress = [](const Hosted &hosted)
+	{ return hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.at(0).progress; };
+
+	// Tonnes of copper.
+	const double tote = 7.616 / 8.0;
+
+	// The rate given is the starting rank's, and the next rank's is 2 / 1.5 of it.
+	Hosted hosted{farming(4.0, {})};
+	hosted.world.Step();
+	CHECK(progress(hosted) == 1.0);
+	farms(hosted).rank = 2;
+	hosted.world.Step();
+	CHECK(progress(hosted) == doctest::Approx(1.0 + 2.0 / 1.5));
+	farms(hosted).rank = 1;
+
+	// The day's last step buys a tote and uses half, and the next day's the rest.
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper);
+	passTo(hosted, kDay);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	REQUIRE(hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).opened.size() == 1);
+	CHECK(
+	    hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).opened[0].quantity ==
+	    doctest::Approx(tote / 2.0));
+	Hosted loaded{farming(4.0, {})};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	passTo(hosted, 2 * kDay);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
+	CHECK(farms(hosted) == World::SkillRank{"SkillAgriculture", 1, 1.0});
+
+	// Half recycled, the day takes a quarter.
+	Hosted thrifty{farming(4.0, {0.5})};
+	passTo(thrifty, kDay);
+	CHECK(
+	    thrifty.Get<World::Production>(Kind::Employer, kBriseisCoast).opened.at(0).quantity ==
+	    doctest::Approx(tote * 0.75));
+
+	// Unpaid, the rank stays, kept up a fifth less, and its goods come a twentieth slower.
+	Hosted poor{farming(0.01, {})};
+	passTo(poor, kDay);
+	CHECK(farms(poor).rank == 1);
+	CHECK(farms(poor).kept == doctest::Approx(0.8));
+	poor.world.Step();
+	const double before = progress(poor);
+	poor.world.Step();
+	CHECK(progress(poor) - before == doctest::Approx(0.95));
+
+	// Steps passed over leave the bytes stepping does, across a day's upkeep.
+	Hosted stepped{farming(0.01, {})};
+	stepped.StepTo(kDay + 2);
+	CHECK(stepped.world.StateHash() == poor.world.StateHash());
+}
+
+
 TEST_CASE("An employer that cannot fund a batch's wages starts none")
 {
 	ContentSet content = OneBatch();

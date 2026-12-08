@@ -1555,6 +1555,7 @@ TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods ar
 {
 	constexpr std::string_view kWest = "RegionGlaukosWest";
 	Manifest::Content::ContentSet content = Governance();
+	content.tuning.ranks.skills.clear();
 	const auto fields = [&](int rank, const std::string &itemId)
 	{
 		Manifest::Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
@@ -1598,6 +1599,15 @@ TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods ar
 	hosted.world.Step();
 	CHECK(project(2) == entt::null);
 	deliver(1, "ItemCopper");
+
+	// Badly kept up, the first rank holds back the second, its goods there or not.
+	hosted.Knows(kWest).skills.at(0).kept = 0.2;
+	registry.get<World::Stock>(project(2)).holdings = {{std::string{kGlaukos}, "ItemTin", 2, 0}};
+	hosted.FastForwardTo(hosted.world.Clock().Step() + kDay);
+	CHECK(registry.get<const World::Project>(project(2)).phase == ProjectPhase::Tendering);
+	hosted.Knows(kWest).skills.at(0).kept = 1.0;
+	registry.get<World::Stock>(project(2)).holdings.clear();
+	hosted.FastForwardTo(hosted.world.Clock().Step() + kDay);
 	deliver(2, "ItemTin");
 	CHECK(project(3) == entt::null);
 

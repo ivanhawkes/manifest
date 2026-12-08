@@ -62,4 +62,6 @@ Five ranks, each built from goods of its own ages or earlier, so no region needs
 3. **Upkeep** is bought by the employer the same way, each day, less what is recycled. How well each rank is kept
    up scales what it gives, down to a floor in `balance.yaml`.
 4. **What a rank gives** scales the rows of its goods; water treatment replaces the colonies' market rows of water.
+   **Steps 3 and 4 built 2026-12-08** ([ranks](../../../economy.md#ranks)). Population does not change in the
+   game, so buildings and roads will raise happiness alone.
 5. **The `stargates` world's data:** starting ranks, iron ore, coke, iron and steel. Then 15-day runs.

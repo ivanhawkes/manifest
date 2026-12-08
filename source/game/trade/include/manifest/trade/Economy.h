@@ -43,10 +43,11 @@ struct Condition
 };
 
 // The condition after an interval of the hours given, each moved its share of the way to the level the
-// severity keeps it at (D-138), 100 with every need met and 0 at tuning.fatalSeverity, and held to
-// [0, 100].
+// severity keeps it at (D-138), 100 with every need met and 0 at tuning.fatalSeverity, happiness's
+// higher by what the region's ranks give (D-139), and held to [0, 100].
 Condition Updated(
-    Condition condition, double severity, double hours, const Content::ConditionTuning &tuning);
+    Condition condition, double severity, double hours, const Content::ConditionTuning &tuning,
+    double happinessGiven = 0.0);
 
 // A gross wage payment split between the households and the treasury at the rate, in basis points of
 // it, 0 to World::kWholeBps: the whole credits of the gross times the rate, with the carry, withheld,

@@ -282,6 +282,65 @@ projects:
     priorityPremium: 0.5
     teachesSkill: SkillSmelting
 
+# A region's ranks (D-139). Keeping one up uses its project's inputs again over upkeepDays, less what is
+# recycled of the metals, bought by the region's employer at up to upkeepMarkup times the going ask. Unpaid,
+# a rank is kept but gives only upkeepFloor of itself, over some keptDays, and below climbKept the next
+# cannot be built. A rank raises its items' production by outputPerRank of rank 0's, from the rank the
+# scenario starts the region at, and the happiness its supplies keep it at by happinessPerRank points.
+# First guesses.
+ranks:
+  upkeepDays: 60
+  keptDays: 5
+  upkeepFloor: 0.75
+  climbKept: 0.5
+  upkeepMarkup: 2
+  recyclingSkill: SkillSmelting
+  recycledItems:
+    - itemId: ItemCopper
+    - itemId: ItemTin
+    - itemId: ItemBronze
+    - itemId: ItemLead
+    - itemId: ItemIron
+    - itemId: ItemSteel
+    - itemId: ItemScrews
+    - itemId: ItemCopperWire
+    - itemId: ItemTitanium
+  recycled: [0.3, 0.45, 0.6, 0.75, 0.9]
+  skills:
+    - skillId: SkillAgriculture
+      outputPerRank: 0.1
+      items: &food
+        - itemId: ItemRice
+        - itemId: ItemWheat
+        - itemId: ItemOats
+        - itemId: ItemBarley
+        - itemId: ItemBeans
+        - itemId: ItemLentils
+        - itemId: ItemChickpeas
+        - itemId: ItemPeas
+    - skillId: SkillIrrigation
+      outputPerRank: 0.05
+      items: *food
+    - skillId: SkillWaterTreatment
+      outputPerRank: 0.1
+      items: [{itemId: ItemDrinkingWater}]
+    - skillId: SkillMining
+      outputPerRank: 0.1
+      items:
+        - itemId: ItemCopper
+        - itemId: ItemTin
+        - itemId: ItemIronOre
+        - itemId: ItemCoal
+        - itemId: ItemClay
+        - itemId: ItemLime
+        - itemId: ItemSalt
+    - skillId: SkillSmelting
+      outputPerRank: 0.1
+      items:
+        - itemId: ItemBronze
+        - itemId: ItemIron
+        - itemId: ItemSteel
+
 recipes:
   - recipeId: RecipeBronze
     inputs: [{itemId: ItemCopper, totes: 9}, {itemId: ItemTin, totes: 1}]

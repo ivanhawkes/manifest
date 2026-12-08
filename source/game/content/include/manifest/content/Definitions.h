@@ -437,6 +437,38 @@ struct ProjectDefinition
 	int rank{1};
 };
 
+// What a region's rank of a skill gives (L79): the items' production rises by outputPerRank of what it
+// would be at rank 0 a rank, and the happiness its supplies keep it at by happinessPerRank.
+struct RankedSkill
+{
+	std::string skillId;
+	std::vector<ItemSelection> items;
+	double outputPerRank{0.0};
+	double happinessPerRank{0.0};
+};
+
+// The ranks' upkeep (D-139): each uses its project's inputs again over upkeepDays, less what is
+// recycled.
+struct RanksTuning
+{
+	double upkeepDays{0.0};
+
+	// How many days of upkeep how well a rank is kept up is smoothed over; the share of what it gives
+	// left with none paid; and how well it must be kept up, 0 to 1, for the next to be built.
+	double keptDays{0.0};
+	double upkeepFloor{0.0};
+	double climbKept{0.0};
+
+	// What an employer pays for upkeep at most, over the ask its broker posts at its target stock.
+	double upkeepMarkup{0.0};
+
+	// The share of the recycled items' upkeep got back at each rank of the recycling skill, from 1.
+	std::string recyclingSkill;
+	std::vector<ItemSelection> recycledItems;
+	std::vector<double> recycled;
+	std::vector<RankedSkill> skills;
+};
+
 struct RecipeDefinition
 {
 	std::string recipeId;
@@ -475,6 +507,7 @@ struct TuningDefinition
 	ConcessionTuning concessions;
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
+	RanksTuning ranks;
 	std::vector<RecipeDefinition> recipes;
 };
 

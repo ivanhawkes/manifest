@@ -117,6 +117,15 @@ struct Venue
 };
 
 
+// A skill whose rank raises a made row's rate, and the rank its region starts at, which the row's rate
+// is given for (D-139).
+struct Raised
+{
+	const Content::RankedSkill *pSkill{nullptr};
+	int from{0};
+};
+
+
 // A market row a region's employer makes, or its households want, in the item's unit per day: an
 // optional good's at its bucket's share of its demand, bought at up to its premium over the native
 // price (D-102).
@@ -132,6 +141,7 @@ struct Row
 	const Content::RecipeDefinition *pRecipe{nullptr};
 	std::int64_t inputPrice{0};
 	const Content::ProjectDefinition *pUnlock{nullptr};
+	std::vector<Raised> raised{};
 };
 
 
@@ -286,6 +296,16 @@ std::shared_ptr<const Rules> MakeRules(
 					Row &row = economy.made.emplace_back(venue.venueId, entry.itemId, entry.production);
 					if (!entry.recipeId.empty())
 						SetRecipe(row, *rules, content.tuning, entry.recipeId);
+					for (const Content::RankedSkill &skill : content.tuning.ranks.skills)
+						if (std::ranges::find(
+						        skill.items, entry.itemId, &Content::ItemSelection::itemId) !=
+						    skill.items.end())
+						{
+							const auto known = std::ranges::find(
+							    region.skills, skill.skillId, &Content::SkillRank::skillId);
+							row.raised.push_back(
+							    {&skill, known == region.skills.end() ? 0 : known->rank});
+						}
 				}
 		}
 		std::ranges::sort(
@@ -1341,6 +1361,27 @@ std::optional<World::Batch> Start(
 }
 
 
+// The share of what a rank gives that its upkeep leaves it.
+double KeptShare(const Rules &rules, const World::SkillRank &skill)
+{
+	const double floor = rules.pContent->tuning.ranks.upkeepFloor;
+	return floor + (1.0 - floor) * skill.kept;
+}
+
+
+// How fast the region's ranks let it make the row, 1 at those it started with, kept up: a skill's rank,
+// not lost, raises its goods' rate, and upkeep not paid lowers it (D-139).
+double RankRate(const Rules &rules, const World::Knowledge &knowledge, const Row &row)
+{
+	double rate = 1.0;
+	for (const Raised &raised : row.raised)
+		if (const World::SkillRank *pKnown = World::Find(knowledge, raised.pSkill->skillId))
+			rate *= KeptShare(rules, *pKnown) * (1.0 + raised.pSkill->outputPerRank * pKnown->rank) /
+			        (1.0 + raised.pSkill->outputPerRank * raised.from);
+	return rate;
+}
+
+
 // Each employer's batches worked for a step at its region's rate; a finished batch's totes go into the
 // employer's holding at its venue and the rest of its wages are paid, and the next starts with the
 // work left. A finished batch with no room in the warehouse waits, finished, for room.
@@ -1352,8 +1393,9 @@ void Produce(SimWorld &world, const Rules &rules)
 	{
 		if (economy.made.empty())
 			continue;
-		const World::Region &region =
-		    registry.get<const World::Region>(Require(rules, Kind::Region, economy.regionId));
+		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
+		const World::Region &region = registry.get<const World::Region>(regionEntity);
+		const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
 		const double rate = WorkRate(region.health, region.happiness, rules.condition);
 		const int taxBps = region.wageTaxBps;
 		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
@@ -1368,7 +1410,7 @@ void Produce(SimWorld &world, const Rules &rules)
 				    production.batches, [&](const World::Batch &batch)
 				    { return std::tie(batch.venueId, batch.itemId) == key; });
 			};
-			double work = world.FixedStep() * rate;
+			double work = world.FixedStep() * rate * RankRate(rules, knowledge, row);
 			while (true)
 			{
 				auto batch = find();
@@ -1478,8 +1520,8 @@ std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
 
 
 // Each employer sells everything it has made, but its next batches' inputs, into its broker's bids,
-// down to a floor, what a unit of it cost in inputs at base prices and in wages (D-102): what does not
-// sell at once is cancelled and kept in its warehouse, offered again next turn.
+// down to a floor, a share of its base price (D-102): what does not sell at once is cancelled and kept
+// in its warehouse, offered again next turn.
 void Sell(SimWorld &world, const Rules &rules)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Sell");
@@ -1494,15 +1536,8 @@ void Sell(SimWorld &world, const Rules &rules)
 		const auto kept = KeptInputs(registry, rules, economy);
 		for (const World::Holding &holding : holdings)
 		{
-			const auto row = std::ranges::find_if(
-			    economy.made, [&](const Row &made)
-			    { return made.venueId == holding.venueId && made.itemId == holding.itemId; });
-			const std::int64_t inputPrice = row == economy.made.end() ? 0 : row->inputPrice;
-			const std::int64_t added = row == economy.made.end() ? rules.basePrices.at(holding.itemId)
-			                                                     : ValueAdded(rules, *row);
 			const double floor = std::ceil(
-			    static_cast<double>(inputPrice) +
-			    static_cast<double>(added) * rules.production.wageShare);
+			    static_cast<double>(rules.basePrices.at(holding.itemId)) * rules.production.wageShare);
 			const auto inputs = kept.find({holding.venueId, holding.itemId});
 			const std::uint64_t held = inputs == kept.end() ? 0 : inputs->second;
 			if (holding.available <= held || floor <= 0.0 || floor >= 0x1p63)
@@ -1519,6 +1554,28 @@ void Sell(SimWorld &world, const Rules &rules)
 		}
 		CancelAll(world, rules, Kind::Employer, economy.regionId);
 	}
+}
+
+
+// The markup over the ask a good's broker posts at its target stock.
+std::int64_t MarkedUp(const Good &good, int spreadBps, double markup)
+{
+	const std::int64_t reference =
+	    CurvePrice(good, 2 * good.target - Rung(good), spreadBps, Side::Sell);
+	const double limit = std::floor(static_cast<double>(reference) * markup);
+	return limit < 0x1p63 ? static_cast<std::int64_t>(limit) : kMaxCredits;
+}
+
+
+// A batch's wages for every row the employer makes, which it keeps back as it buys, so that nothing it
+// buys stops the rest.
+std::int64_t WagesKept(const Rules &rules, const Economy &economy)
+{
+	std::int64_t wages = 0;
+	for (const Row &row : economy.made)
+		if (const std::optional<World::Batch> batch = Plan(rules, row))
+			wages += batch->wages;
+	return wages;
 }
 
 
@@ -1557,8 +1614,7 @@ std::uint64_t BuyTotes(
 
 // Each employer buys what its recipes' next batches lack at their venues, while a batch at the asks and
 // its wages costs no more than its broker bids for what it makes: each input at up to its ask times
-// what the batch is worth over what its inputs cost, so all of them together never cost more. It keeps
-// back a batch's wages for every row it makes, so no recipe stops the rest.
+// what the batch is worth over what its inputs cost, so all of them together never cost more.
 void Supply(SimWorld &world, const Rules &rules)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Supply");
@@ -1568,10 +1624,7 @@ void Supply(SimWorld &world, const Rules &rules)
 	{
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
 			continue;
-		std::int64_t wages = 0;
-		for (const Row &row : economy.made)
-			if (const std::optional<World::Batch> batch = Plan(rules, row))
-				wages += batch->wages;
+		const std::int64_t wages = WagesKept(rules, economy);
 		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
 		const entt::entity account = Require(rules, Kind::EmployerAccount, economy.regionId);
 
@@ -1638,11 +1691,8 @@ void Buy(
 		const auto quotes = Quotes(registry, rules, economy.venueId, itemId);
 		if (!quotes)
 			continue;
-		const Good &good = *GoodAt(rules, economy.venueId, itemId);
-		const std::int64_t reference =
-		    CurvePrice(good, 2 * good.target - Rung(good), rules.spreadBps, Side::Sell);
-		const double limit = std::floor(static_cast<double>(reference) * markup);
-		const std::int64_t capped = limit < 0x1p63 ? static_cast<std::int64_t>(limit) : kMaxCredits;
+		const std::int64_t capped =
+		    MarkedUp(*GoodAt(rules, economy.venueId, itemId), rules.spreadBps, markup);
 		if (quotes->second <= capped)
 			asks.emplace_back(quotes->second, capped, itemId);
 	}
@@ -1778,9 +1828,14 @@ void Households(SimWorld &world, const Rules &rules)
 		registry.replace<World::Pantry>(household, std::move(pantry));
 
 		World::Region region = registry.get<const World::Region>(regionEntity);
+		const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
+		double given = 0.0;
+		for (const Content::RankedSkill &skill : rules.pContent->tuning.ranks.skills)
+			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
+				given += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
 		const Condition condition = Updated(
 		    {region.health, region.happiness}, Severity(met), rules.intervalSeconds / 3'600.0,
-		    rules.condition);
+		    rules.condition, given);
 		region.health = condition.health;
 		region.happiness = condition.happiness;
 		registry.replace<World::Region>(regionEntity, std::move(region));
@@ -1841,9 +1896,95 @@ void Steer(SimWorld &world, const Rules &rules)
 }
 
 
+// Each region's ranks' upkeep for the day (D-139): a share of each one's project's inputs, less what is
+// recycled, which its employer buys at the region's venue and uses up. How much of it was had moves how
+// well the rank is kept up; the rank itself is never lost.
+void Upkeep(SimWorld &world, const Rules &rules)
+{
+	JETTISON_PROFILE_ZONE("Manifest.Trade.Upkeep");
+	entt::registry &registry = world.Registry();
+	const Content::RanksTuning &ranks = rules.pContent->tuning.ranks;
+	for (const Economy &economy : rules.economies)
+	{
+		auto &knowledge =
+		    registry.get<World::Knowledge>(Require(rules, Kind::Region, economy.regionId));
+		if (knowledge.skills.empty() || economy.venueId.empty())
+			continue;
+		const std::int64_t wages = WagesKept(rules, economy);
+		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const entt::entity account = Require(rules, Kind::EmployerAccount, economy.regionId);
+		const auto recycling = static_cast<std::size_t>(World::RankOf(knowledge, ranks.recyclingSkill));
+		const double recycled = recycling == 0 || ranks.recycled.empty()
+		                            ? 0.0
+		                            : ranks.recycled[std::min(recycling, ranks.recycled.size()) - 1];
+
+		// The quantity of the item used up, from what is opened and then totes bought and opened.
+		const auto use = [&](const std::string &itemId, double quantity)
+		{
+			const Good *pGood = GoodAt(rules, economy.venueId, itemId);
+			if (pGood == nullptr)
+				return 0.0;
+			std::vector<World::Opened> &opened = registry.get<World::Production>(employer).opened;
+			auto at = std::ranges::lower_bound(opened, itemId, {}, &World::Opened::itemId);
+			if (at == opened.end() || at->itemId != itemId)
+				at = opened.insert(at, {itemId, 0.0});
+			if (at->quantity < quantity)
+			{
+				const double lacking = std::ceil((quantity - at->quantity) / pGood->unitsPerTote);
+				const std::uint64_t bought = BuyTotes(
+				    world, rules, Kind::Employer, economy.regionId, economy.venueId, itemId,
+				    static_cast<std::uint64_t>(
+				        std::min(lacking, static_cast<double>(Core::kMaxWarehouseTotes))),
+				    MarkedUp(*pGood, rules.spreadBps, ranks.upkeepMarkup),
+				    registry.get<const World::Account>(account).balance - wages);
+				if (bought > 0)
+				{
+					Ledger ledger{registry, rules.identities};
+					ledger.Holding(Kind::Employer, economy.regionId, economy.venueId, itemId)
+					    .available -= bought;
+					ledger.Commit();
+					world.Events().Emit(Consumed{itemId, bought, economy.venueId});
+					at->quantity += static_cast<double>(bought) * pGood->unitsPerTote;
+				}
+			}
+			const double used = std::min(at->quantity, quantity);
+			at->quantity -= used;
+			if (at->quantity <= 0.0)
+				opened.erase(at);
+			return used;
+		};
+		for (World::SkillRank &skill : knowledge.skills)
+		{
+			const auto project = std::ranges::find_if(
+			    rules.pContent->tuning.projects, [&](const Content::ProjectDefinition &each)
+			    { return each.teachesSkill == skill.skillId && each.rank == skill.rank; });
+			if (project == rules.pContent->tuning.projects.end() ||
+			    std::ranges::find(ranks.skills, skill.skillId, &Content::RankedSkill::skillId) ==
+			        ranks.skills.end())
+				continue;
+			double had = 0.0;
+			for (const Content::ItemTotes &input : project->inputs)
+			{
+				const auto units = rules.unitsPerTote.find(input.itemId);
+				const bool back = std::ranges::find(
+				                      ranks.recycledItems, input.itemId,
+				                      &Content::ItemSelection::itemId) != ranks.recycledItems.end();
+				const double quantity = units == rules.unitsPerTote.end()
+				                            ? 1.0
+				                            : static_cast<double>(input.totes) * units->second /
+				                                  ranks.upkeepDays * (back ? 1.0 - recycled : 1.0);
+				had += quantity > 0.0 ? use(input.itemId, quantity) / quantity : 1.0;
+			}
+			const double share = had / static_cast<double>(project->inputs.size());
+			skill.kept = std::clamp(skill.kept + (share - skill.kept) / ranks.keptDays, 0.0, 1.0);
+		}
+	}
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
-// order, and on the day's last the AI governors' wage tax after them.
+// order, and on the day's last the ranks' upkeep and the AI governors' wage tax after them.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -1856,7 +1997,10 @@ void Step(SimWorld &world, const Rules &rules)
 		Supply(world, rules);
 	}
 	if (ending % rules.daySteps == 0)
+	{
+		Upkeep(world, rules);
 		Steer(world, rules);
+	}
 }
 
 
@@ -1868,7 +2012,8 @@ std::uint64_t TurnEnd(std::uint64_t step, std::uint64_t turnSteps)
 
 
 // What each step of the economy works on, by its employer: each row's batch under way, and the work
-// a step adds to it, which the turn's condition alone changes.
+// a step adds to one at its region's condition, which each row's RankRate multiplies. Only a step that
+// runs changes either.
 template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &rules, Visit visit)
 {
 	const entt::registry &registry = world.Registry();
@@ -1876,11 +2021,13 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 	{
 		if (economy.made.empty())
 			continue;
-		const World::Region &region =
-		    registry.get<const World::Region>(Require(rules, Kind::Region, economy.regionId));
+		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
+		const World::Region &region = registry.get<const World::Region>(regionEntity);
 		const double work =
 		    world.FixedStep() * WorkRate(region.health, region.happiness, rules.condition);
-		visit(economy, Require(rules, Kind::Employer, economy.regionId), work);
+		visit(
+		    economy, Require(rules, Kind::Employer, economy.regionId), work,
+		    registry.get<const World::Knowledge>(regionEntity));
 	}
 }
 
@@ -1902,7 +2049,8 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 	bool due = false;
 	EachUnderWay(
 	    world, rules,
-	    [&](const Economy &economy, entt::entity employer, double work)
+	    [&](const Economy &economy, entt::entity employer, double regionWork,
+	        const World::Knowledge &knowledge)
 	    {
 		    const World::Production &production = registry.get<const World::Production>(employer);
 		    for (const Row &row : economy.made)
@@ -1942,6 +2090,8 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 				    continue;
 			    }
 
+			    const double work = regionWork * RankRate(rules, knowledge, row);
+
 			    // Short of its end by more than the steps to next can add, rounding included, it is not
 			    // due.
 			    const auto span = static_cast<double>(next - now) + 1.0;
@@ -1972,7 +2122,8 @@ void EconomySkip(SimWorld &world, const Rules &rules, std::uint64_t passed)
 	entt::registry &registry = world.Registry();
 	EachUnderWay(
 	    world, rules,
-	    [&](const Economy &economy, entt::entity employer, double work)
+	    [&](const Economy &economy, entt::entity employer, double work,
+	        const World::Knowledge &knowledge)
 	    {
 		    std::vector<World::Batch> &batches = registry.get<World::Production>(employer).batches;
 		    for (const Row &row : economy.made)
@@ -1980,7 +2131,8 @@ void EconomySkip(SimWorld &world, const Rules &rules, std::uint64_t passed)
 			            batches, [&](const World::Batch &held)
 			            { return held.venueId == row.venueId && held.itemId == row.itemId; });
 			        batch != batches.end() && batch->progress < batch->duration)
-				    batch->progress = Added(batch->progress, work, passed);
+				    batch->progress =
+				        Added(batch->progress, work * RankRate(rules, knowledge, row), passed);
 	    });
 }
 
@@ -2152,10 +2304,10 @@ void Register(
 	    {.name = std::string{kEconomy},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access =
-	         Access::Of<World::Order, World::Organisation, World::Knowledge, World::Facilities>()
+	         Access::Of<World::Order, World::Organisation, World::Facilities>()
 	             .Writing<
-	                 World::Order, World::Account, World::Stock, World::Identity, World::Production,
-	                 World::Pantry, World::Region, World::Sales, World::Paid>(),
+	                 World::Knowledge, World::Order, World::Account, World::Stock, World::Identity,
+	                 World::Production, World::Pantry, World::Region, World::Sales, World::Paid>(),
 	     .after = {std::string{kExpiry}},
 	     .run = [rules, &world](entt::registry &, double) { Step(world, *rules); },
 	     .before = beforeMovement},

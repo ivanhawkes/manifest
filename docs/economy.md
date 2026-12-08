@@ -117,12 +117,28 @@ from the land.
 - **A batch** is whole runs of the recipe, at least one. It starts only with its wages and all its inputs,
   which the employer owns and holds at the row's venue and are used up as it starts.
 - **Wages** are `production.wageShare` of the value the batch adds: its output's base price less its
-  inputs'. The employer's floor when it sells is the inputs' base price and those wages.
-- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
+  inputs'.- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
   its next batches lack from the broker, only while a batch at the broker's asks, with its wages and the
   fees, costs no more than the broker bids for what it makes. It pays up to that worth, shared over the
   inputs by their asks. It keeps back a batch's wages for every row it makes, so a dear input never stops
   the food or the water. Its next batches' inputs are not sold.
+
+### Ranks
+
+A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to keep up
+([D-139](decision-ledger.md#d-139)). `ranks` in `data/tuning/balance.yaml` holds the numbers.
+
+- **What a rank gives.** Each rank of a skill raises the rate its `items` are made at by `outputPerRank`
+  of the rate at rank 0. A market row's `production` is its region's at the ranks the scenario starts it
+  at. `happinessPerRank` raises the level its supplies keep its happiness at.
+- **Upkeep.** On each day's last step (`Upkeep`) a rank uses its own project's inputs, spread over
+  `upkeepDays` (60), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
+  fifth. The employer buys whole totes at the region's venue, at up to `upkeepMarkup` (2) times the going
+  ask, keeping back its batches' wages, and what is left of an opened tote waits for the next day.
+- **Unpaid, a rank stagnates.** How well it is kept up, 0 to 1, moves a fifth of the way a day to the share
+  of its upkeep it had. Its goods are made at 75% of their rate with none paid (`upkeepFloor`), and below
+  one half (`climbKept`) the next rank cannot be built. The rank is never lost, and the rest comes back as
+  the upkeep does.
 
 ### Payroll and wage tax
 

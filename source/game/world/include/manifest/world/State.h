@@ -101,11 +101,13 @@ struct Region
 	bool operator==(const Region &) const = default;
 };
 
-// A skill a region knows, by Skill node ID, and the rank it has developed it to, from 1 (L79).
+// A skill a region knows, by Skill node ID, the rank it has developed it to, from 1, and how well that
+// is kept up, from 0, none of its upkeep paid of late, to 1 (D-139).
 struct SkillRank
 {
 	std::string skillId;
 	int rank{1};
+	double kept{1.0};
 
 	bool operator==(const SkillRank &) const = default;
 };
@@ -520,11 +522,13 @@ inline constexpr std::int64_t kWholeBps = 10'000;
 
 // An employer's batches under way, at most one a market row it makes, in (venue, item) order; and its
 // withholding's carry, the part of a credit withheld toward the next whole one, in 1 / kWholeBps of a
-// credit, below kWholeBps, shared by its batches and kept across a change of rate.
+// credit, below kWholeBps, shared by its batches and kept across a change of rate; and what is left of
+// the totes it opened for its region's upkeep, by item, each above 0.
 struct Production
 {
 	std::vector<Batch> batches;
 	std::int64_t taxCarry{0};
+	std::vector<Opened> opened;
 
 	bool operator==(const Production &) const = default;
 };
@@ -949,6 +953,9 @@ const PaidPrice *Find(const Paid &paid, std::string_view itemId);
 std::optional<std::string> Broken(const Policy &policy);
 
 std::optional<std::string> Broken(const Knowledge &knowledge);
+
+// The region's rank of the skill, null for one it does not know.
+const SkillRank *Find(const Knowledge &knowledge, std::string_view skillId);
 
 // The rank the region knows the skill at, 0 for one it does not know.
 int RankOf(const Knowledge &knowledge, std::string_view skillId);

@@ -1041,7 +1041,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			CheckTotes(checker, registry, recipe.outputs, "recipes");
 		}
 		std::set<std::string, std::less<>> projects;
-		std::set<std::pair<std::string, int>> ranks;
+		std::set<std::pair<std::string, int>> taught;
 		for (const ProjectDefinition &project : tuning.projects)
 		{
 			checker.Require(!project.projectId.empty(), "projects", "a projectId is required");
@@ -1078,10 +1078,49 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			        "'{}' teaches '{}' at rank {}, which names no skill and rank", project.projectId,
 			        project.teachesSkill, project.rank));
 			checker.Require(
-			    ranks.emplace(project.teachesSkill, project.rank).second, "projects",
+			    taught.emplace(project.teachesSkill, project.rank).second, "projects",
 			    std::format(
 			        "'{}' teaches '{}' at rank {}, as another does", project.projectId,
 			        project.teachesSkill, project.rank));
+		}
+		const RanksTuning &ranks = tuning.ranks;
+		checker.Require(
+		    std::isfinite(ranks.upkeepDays) && ranks.upkeepDays > 0.0 &&
+		        std::isfinite(ranks.keptDays) && ranks.keptDays >= 1.0 &&
+		        std::isfinite(ranks.upkeepMarkup) && ranks.upkeepMarkup > 0.0,
+		    "ranks", "needs upkeepDays and upkeepMarkup above 0 and keptDays from 1");
+		checker.Require(
+		    Fraction(ranks.upkeepFloor) && Fraction(ranks.climbKept) &&
+		        std::ranges::all_of(ranks.recycled, Fraction),
+		    "ranks", "upkeepFloor, climbKept and each of recycled must be in [0, 1]");
+		checker.Require(
+		    ranks.recycled.empty() ||
+		        Ranked(registry, {ranks.recyclingSkill, static_cast<int>(ranks.recycled.size())}),
+		    "ranks",
+		    std::format("recyclingSkill '{}' has no rank for each of recycled", ranks.recyclingSkill));
+		const auto itemsNamed = [&](const std::vector<ItemSelection> &items)
+		{
+			for (const ItemSelection &item : items)
+			{
+				const auto *pItem = registry.Find<Core::ItemNode>(RegistryName(item.itemId));
+				checker.Require(
+				    pItem != nullptr && pItem->itemId == item.itemId, "ranks",
+				    std::format("'{}' names no item", item.itemId));
+			}
+		};
+		itemsNamed(ranks.recycledItems);
+		std::set<std::string, std::less<>> ranked;
+		for (const RankedSkill &skill : ranks.skills)
+		{
+			checker.Require(
+			    Ranked(registry, {skill.skillId, 1}) && ranked.insert(skill.skillId).second, "ranks",
+			    std::format("'{}' names no skill, or is given twice", skill.skillId));
+			checker.Require(
+			    NotNegative(skill.outputPerRank) && NotNegative(skill.happinessPerRank), "ranks",
+			    std::format(
+			        "'{}' outputPerRank and happinessPerRank must be finite and not below 0",
+			        skill.skillId));
+			itemsNamed(skill.items);
 		}
 	}
 }

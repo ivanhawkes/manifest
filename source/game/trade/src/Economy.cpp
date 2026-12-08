@@ -41,16 +41,17 @@ double Severity(std::span<const NeedMet> needs)
 
 
 Condition Updated(
-    Condition condition, double severity, double hours, const Content::ConditionTuning &tuning)
+    Condition condition, double severity, double hours, const Content::ConditionTuning &tuning,
+    double happinessGiven)
 {
 	// Not held at 0, so that the worse a shortage the faster it kills, and so that a need met in some
 	// turns and not in others settles where its average would.
 	const double level = 100.0 * (1.0 - severity / tuning.fatalSeverity);
-	const auto moved = [&](double from, double perHour)
-	{ return std::clamp(from + (level - from) * std::min(1.0, perHour * hours), 0.0, 100.0); };
+	const auto moved = [&](double from, double to, double perHour)
+	{ return std::clamp(from + (to - from) * std::min(1.0, perHour * hours), 0.0, 100.0); };
 	return {
-	    moved(condition.health, tuning.healthPerHour),
-	    moved(condition.happiness, tuning.happinessPerHour)};
+	    moved(condition.health, level, tuning.healthPerHour),
+	    moved(condition.happiness, level + happinessGiven, tuning.happinessPerHour)};
 }
 
 

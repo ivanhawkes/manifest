@@ -127,6 +127,10 @@ std::optional<std::string> Broken(const Production &production)
 		return "a production's tax carry is below 0";
 	if (production.taxCarry >= kWholeBps)
 		return "a production's tax carry is a withheld credit or more";
+	for (auto each = production.opened.begin(); each != production.opened.end(); ++each)
+		if (each->itemId.empty() || !std::isfinite(each->quantity) || each->quantity <= 0.0 ||
+		    (each != production.opened.begin() && std::prev(each)->itemId >= each->itemId))
+			return "a production's opened totes are not each of one item, above 0, in name order";
 	for (std::size_t at = 0; at < production.batches.size(); ++at)
 	{
 		const Batch &batch = production.batches[at];
@@ -400,9 +404,10 @@ const PaidPrice *Find(const Paid &paid, std::string_view itemId)
 std::optional<std::string> Broken(const Knowledge &knowledge)
 {
 	for (auto each = knowledge.skills.begin(); each != knowledge.skills.end(); ++each)
-		if (each->skillId.empty() || each->rank < 1 ||
+		if (each->skillId.empty() || each->rank < 1 || !(each->kept >= 0.0 && each->kept <= 1.0) ||
 		    (each != knowledge.skills.begin() && std::prev(each)->skillId >= each->skillId))
-			return "a region's skills are not each named once, in name order, at a rank from 1";
+			return "a region's skills are not each named once, in name order, at a rank from 1 "
+			       "kept up from 0 to 1";
 	for (auto each = knowledge.recipes.begin(); each != knowledge.recipes.end(); ++each)
 		if (each->empty() || (each != knowledge.recipes.begin() && *std::prev(each) >= *each))
 			return "a region's recipes are not each named once, in name order";
@@ -410,10 +415,17 @@ std::optional<std::string> Broken(const Knowledge &knowledge)
 }
 
 
-int RankOf(const Knowledge &knowledge, std::string_view skillId)
+const SkillRank *Find(const Knowledge &knowledge, std::string_view skillId)
 {
 	const auto found = std::ranges::lower_bound(knowledge.skills, skillId, {}, &SkillRank::skillId);
-	return found == knowledge.skills.end() || found->skillId != skillId ? 0 : found->rank;
+	return found == knowledge.skills.end() || found->skillId != skillId ? nullptr : &*found;
+}
+
+
+int RankOf(const Knowledge &knowledge, std::string_view skillId)
+{
+	const SkillRank *pSkill = Find(knowledge, skillId);
+	return pSkill == nullptr ? 0 : pSkill->rank;
 }
 
 
@@ -645,7 +657,8 @@ void RegisterTypes()
 		    .Field<&Batch::paid>("paid", kSaved);
 		RegisterType<Production>("Manifest.World.Production")
 		    .Field<&Production::batches>("batches", kSaved)
-		    .Field<&Production::taxCarry>("taxCarry", kSaved);
+		    .Field<&Production::taxCarry>("taxCarry", kSaved)
+		    .Field<&Production::opened>("opened", kSaved);
 		RegisterType<Unmet>("Manifest.World.Unmet")
 		    .Field<&Unmet::needId>("needId", kSaved)
 		    .Field<&Unmet::quantity>("quantity", kSaved)
@@ -761,7 +774,8 @@ void RegisterTypes()
 		RegisterType<Paid>("Manifest.World.Paid").Field<&Paid::prices>("prices", kSaved);
 		RegisterType<SkillRank>("Manifest.World.SkillRank")
 		    .Field<&SkillRank::skillId>("skillId", kSaved)
-		    .Field<&SkillRank::rank>("rank", kSaved);
+		    .Field<&SkillRank::rank>("rank", kSaved)
+		    .Field<&SkillRank::kept>("kept", kSaved);
 		RegisterType<Knowledge>("Manifest.World.Knowledge")
 		    .Field<&Knowledge::skills>("skills", kSaved)
 		    .Field<&Knowledge::recipes>("recipes", kSaved);
