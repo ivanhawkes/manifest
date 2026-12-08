@@ -67,7 +67,8 @@ struct ServerScreen
 // The server at host:port, its key pinned from the server list in the file (Remote::PinnedKey) as the
 // console pins it, connecting with the token. Throws Refused for an endpoint that is not host:port
 // (BadEndpoint), a list that cannot be read (Unreadable), one that pins no key for it (Unpinned) or one
-// that is not a key (BadKey), and a host that does not resolve (UnknownHost).
+// that is not a key (BadKey), and no socket to dial from (UnknownHost). A host that does not resolve
+// closes the connection (Jettison::Net::Reason::Unresolved).
 std::unique_ptr<Remote::Client> Dial(
     const std::filesystem::path &servers, const std::string &endpoint, std::string_view token);
 

@@ -747,7 +747,7 @@ TEST_CASE(
 	CHECK(picked->step == kPickStep);
 
 	// Recorded from a Debug build and checked by the Release suite and under the sanitisers.
-	CHECK(world.StateHash() == 0xc1249ffc57a0c53full);
+	CHECK(world.StateHash() == 0xf6bf233980249301ull);
 
 	// The recorded commands replay it from the start, the pick among them.
 	REQUIRE(world.Recorded().size() == 5);

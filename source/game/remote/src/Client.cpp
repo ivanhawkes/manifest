@@ -137,6 +137,7 @@ void Client::Disconnect()
 bool Redials(Jettison::Net::Reason reason)
 {
 	using Jettison::Net::Reason;
-	return reason == Reason::Closed || reason == Reason::HandshakeTimeout || reason == Reason::Shutdown;
+	return reason == Reason::Closed || reason == Reason::HandshakeTimeout ||
+	       reason == Reason::Shutdown || reason == Reason::Unresolved;
 }
 } // namespace Manifest::Remote

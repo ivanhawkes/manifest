@@ -43,6 +43,9 @@ class ClientGame final : public Jettison::App::Game
 	// server when it is lost.
 	ClientGame(Remote::Client &remote, ClientModel::Dial dial);
 
+	// The client's types, before the shell closes the reflection tables to new ones.
+	void Register(Jettison::App::Shell &shell) override;
+
 	void OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell) override;
 
 	// The model made once the world has started, the journey fast-forwarded, and the screens made

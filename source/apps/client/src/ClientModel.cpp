@@ -15,6 +15,7 @@
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
 #include <manifest/policy/Policy.h>
+#include <manifest/remote/Protocol.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
@@ -133,6 +134,13 @@ ShipRow MakeShip(const Query::ShipView &ship)
 
 void RegisterTypes()
 {
+	// The payloads it sends and the server's messages, which no world of the game's has registered in a
+	// connected client.
+	Company::RegisterTypes();
+	Policy::RegisterTypes();
+	Trade::RegisterTypes();
+	Travel::RegisterTypes();
+	Remote::RegisterTypes();
 	static const bool registered = []
 	{
 		using namespace Jettison::Reflect;
@@ -266,11 +274,7 @@ ClientModel::ClientModel(Jettison::Sim::SimWorld &world, const Host::Services &s
 ClientModel::ClientModel(Remote::Client &remote, Dial dial)
     : m_pRemote{&remote}, m_dial{std::move(dial)}
 {
-	// The payloads it sends, which no world of the game's has registered in a connected client.
-	Company::RegisterTypes();
-	Policy::RegisterTypes();
-	Trade::RegisterTypes();
-	Travel::RegisterTypes();
+	RegisterTypes();
 	m_screen.thrustPercent = kFullPercent;
 	m_screen.accelerationTenths = kTenthsPerG;
 	m_screen.connected = true;

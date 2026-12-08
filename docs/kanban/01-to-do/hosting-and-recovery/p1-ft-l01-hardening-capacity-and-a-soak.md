@@ -85,6 +85,7 @@ In this order; the engine's parts follow
    *Level since (2026-12-07):* [L75](../../03-done/economy/p0-ft-l75-station-tenders-trimmed-in-the-view.md) took
    the galaxy's tenders out of the view: 88,356 to 89,796 bytes from day 0 to day 90.
    *Pinned (2026-12-08):* Jettison `01d9034d`, which passes over a platform's physics while nothing there moves.
+   *Pinned (2026-12-09):* Jettison `9cdcf511`, whose clock is exact, so a baseline is taken on it or later.
 3. **Capacity profile.** Fast-stepped runs, a short and a long server life, at 5, 10 and 60 players
    with bots: step time, memory, save growth, flush and snapshot stalls, traffic, and recovery time
    from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's

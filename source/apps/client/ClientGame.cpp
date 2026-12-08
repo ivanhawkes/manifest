@@ -79,6 +79,7 @@ std::string_view ClosedKey(Jettison::Net::Reason reason)
 		case Reason::Revoked: return "manifest.closed.revoked";
 		case Reason::Shutdown: return "manifest.closed.shutdown";
 		case Reason::KeyMismatch: return "manifest.closed.keyMismatch";
+		case Reason::Unresolved: return "manifest.servers.refused.unknownHost";
 	}
 	return "manifest.closed.closed";
 }
@@ -145,6 +146,12 @@ ClientGame::ClientGame(Remote::Client &remote, ClientModel::Dial dial)
 }
 
 
+void ClientGame::Register(Jettison::App::Shell & /*shell*/)
+{
+	RegisterTypes();
+}
+
+
 void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 {
 	// Before the connection is first polled, which the model does once the UI is open.
@@ -158,7 +165,6 @@ void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 
 void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 {
-	RegisterTypes();
 	m_pUi = &ui;
 	m_pData = &ui.CreateDataModel("manifest");
 	m_pData->Bind("screen", &m_screen);

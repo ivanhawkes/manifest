@@ -1201,7 +1201,7 @@ void CruiseTravel::Place(Jettison::Sim::SimWorld &world) const
 
 	// The step being run ends at the next count, and at this time.
 	const std::uint64_t ending = world.Clock().Step() + 1;
-	const double endsAt = world.Clock().Now() + world.FixedStep();
+	const double endsAt = world.Clock().TimeAt(world.Clock().Step() + 1);
 
 	// What each arrival comes out clear of, gathered at the first: what is already in the systems
 	// the ships cruise in, and each arrival once it is placed; and the ships waiting where they came

@@ -219,8 +219,8 @@ list without them reads as it did.
 
 What the picker refuses before anything is sent its status line says in the player's words
 (`manifest.servers.refused.<reason>`): no name, an endpoint that is not `host:port`, no token, no key
-pinned and none given, a pinned key that is not one, a host that does not resolve, and a list that
-cannot be read or written. The log has the details, the list's path among them, and never a token. The
+pinned and none given, a pinned key that is not one, and a list that cannot be read or written. A host name is looked up without
+holding the frame, and one that does not resolve closes the connection, said in the same line. The log has the details, the list's path among them, and never a token. The
 token is typed into a password field, never shown after, and kept in no save, crash report or log:
 only the list holds it.
 

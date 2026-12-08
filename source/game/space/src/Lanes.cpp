@@ -156,7 +156,7 @@ void LaneTravel::Arrive(Jettison::Sim::SimWorld &world) const
 		return;
 
 	// Every arrival is placed before any is made, so a step that cannot place one changes nothing.
-	const double endsAt = world.Clock().Now() + world.FixedStep();
+	const double endsAt = world.Clock().TimeAt(world.Clock().Step() + 1);
 	std::vector<std::uint64_t> destinations;
 	std::vector<Jettison::Transit::Exit> exits;
 	for (const entt::entity entity : arriving)

@@ -245,9 +245,6 @@ TEST_CASE("The server picker connects to a saved server as its token's player, a
 
 	// What the picker refuses before anything is sent.
 	CHECK(RefusalOf([&] { (void)picker.Connect("127.0.0.1:1"); }) == PickRefusal::NoToken);
-	picker.Add("Nowhere", "nowhere.invalid:47720", key.publicKey, token);
-	CHECK(
-	    RefusalOf([&] { (void)picker.Connect("nowhere.invalid:47720"); }) == PickRefusal::UnknownHost);
 	picker.Add("Garbled", "127.0.0.1:2", "not a key", token);
 	CHECK(RefusalOf([&] { (void)picker.Connect("127.0.0.1:2"); }) == PickRefusal::BadKey);
 	CHECK(

@@ -187,7 +187,8 @@ std::vector<std::byte> WriteState(const ClientState &state);
 ClientState ReadState(std::span<const std::byte> bytes);
 
 // Registers the screen's types, the server picker's (ServerScreen) and ClientState with Reflect, for
-// the client's data model and its saves; safe to call again.
+// the client's data model and its saves, and what it sends a server and hears from one; safe to call
+// again.
 void RegisterTypes();
 
 // The player's side of a world (docs/client.md, "The model"), with nothing of the UI in it: what the

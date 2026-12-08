@@ -14,6 +14,7 @@
 #include <jettison/ui/UiSystem.h>
 #include <jettison/vfs/FileSystem.h>
 
+#include <manifest/client/ClientModel.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
@@ -35,9 +36,11 @@ constexpr std::size_t kFirstGameMount = 1;
 constexpr std::size_t kGameFonts = 1;
 
 
-// The UI over the engine's assets and the package, in English, as the shell makes it.
+// The UI over the engine's assets and the package, in English, as the shell makes it, the client's
+// types registered as they are at its start.
 std::unique_ptr<Jettison::Ui::UiSystem> MakeUi(Jettison::Vfs::FileSystem &files)
 {
+	Manifest::Client::RegisterTypes();
 	files.AddMount({"engine", MANIFEST_ENGINE_ASSETS});
 	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
 	auto pUi = std::make_unique<Jettison::Ui::UiSystem>(files, kWidth, kHeight);
