@@ -110,3 +110,7 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
 - **The magnate loses to berth fees.** Over those 240 hours Bot1's pulse carrier never left its pad and paid 1.69 million
   credits, 7,000 an hour; the freighter was docked 176 of them, for 421,000 in berths and 257,000 in docking. The gates'
   tolls brought in 237,000. The bot does not use the carrier; whether a big ship pays when it is used is still open.
+- **At day 15** every region but Hvammr and Bifrost had risen, 192 contracts done, health 98.7, and Bifrost had let its upkeep slip
+  (91%). The Briseis Coast's and the Phestos Highlands' employers had fallen from 5 million credits to 0.3 and 0.5, paying
+  out more in wages than they sold, while their households held 7 to 8. Runs l15 (30 days) and e15 (those two nearly broke from the
+  start) are to show what follows.

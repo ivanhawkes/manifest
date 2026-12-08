@@ -91,3 +91,6 @@ region 65, and health holds at 98.7. The first two are buying next to nothing: w
 the working poor's share is about 0.22, where the essentials cost 0.4. Left alone, both go towards owning nothing, the working class
 towards half. The treasuries hold 0.5 to 15 million credits each, mostly unspent, so a benefit a governor may pay is one
 answer, for the user to settle.
+
+At day 15 they own 35%, 38%, 65% and 99 to 100%. Happiness is 75 and nearly level, the new ranks' public works making up for
+some of what is lost; the worst region is at 60.
