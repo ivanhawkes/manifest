@@ -222,8 +222,9 @@ the lowest [rank](glossary.md#rank) of a skill it does not know that it could wo
 inputs all made at some venue; of equals, the first by project ID. It tenders each input of the head project that is
 still needed and has no live tender, at the first venue serving the region. The totes are what is
 still needed. The budget is `Trade::Budget` of `Trade::TenderPrice` with the project's
-`priorityPremium` ([prices for tenders](pricing.md#prices-for-tenders)). The windows are the
-tuning's `aiBidDays` and `aiDeliveryDays`. A tender the treasury cannot fund, or that would pass a
+`priorityPremium` ([prices for tenders](pricing.md#prices-for-tenders)). A project with
+`lotCredits` is tendered in lots of about that budget, as many at once as it needs, so several small
+ships can fill it. The windows are the tuning's `aiBidDays` and `aiDeliveryDays`. A tender the treasury cannot fund, or that would pass a
 bound, is not issued, and it is tried again next time. So what closes unawarded or in default is
 tendered again at once.
 

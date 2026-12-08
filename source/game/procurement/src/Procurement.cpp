@@ -54,6 +54,7 @@ struct Plan
 	// How well its region must keep up the rank below.
 	double climbKept{0.0};
 	double priorityPremium{0.0};
+	std::int64_t lotCredits{0};
 
 	// Whether some venue makes each of its inputs.
 	bool supplied{false};
@@ -983,9 +984,10 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 		{
 			const std::string &projectId = pHead->projectId;
 			const Plan &plan = rules.plans.at(projectId);
-			for (const Content::ItemTotes &input : plan.inputs)
+			// Tenders what the input still needs, or a lot of it: whether it did.
+			const auto tendered = [&](const Content::ItemTotes &input)
 			{
-				const std::uint64_t totes =
+				std::uint64_t totes =
 				    StillNeeded(registry, rules, area.regionId, projectId, input.itemId);
 				const bool open = AnyLive(
 				    registry,
@@ -994,36 +996,47 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 					    return tender.regionId == area.regionId && tender.projectId == projectId &&
 					           tender.itemId == input.itemId;
 				    });
-				if (totes == 0 || open)
-					continue;
+				if (totes == 0 || (open && plan.lotCredits == 0))
+					return false;
 				const std::optional<std::int64_t> price =
 				    rules.pricer.tenderPrice(world, area.venues.front(), input.itemId);
-				const std::optional<std::int64_t> budget =
-				    price
-				        ? Trade::Budget(
-				              *price, static_cast<double>(totes) * rules.unitsPerTote.at(input.itemId),
-				              plan.priorityPremium)
-				        : std::nullopt;
+				const auto budgetOf = [&](std::uint64_t count)
+				{
+					return price ? Trade::Budget(
+					                   *price,
+					                   static_cast<double>(count) * rules.unitsPerTote.at(input.itemId),
+					                   plan.priorityPremium)
+					             : std::nullopt;
+				};
+				if (const std::optional<std::int64_t> one = budgetOf(1);
+				    one && *one > 0 && plan.lotCredits > 0)
+					totes = std::min(
+					    totes,
+					    std::max<std::uint64_t>(1, static_cast<std::uint64_t>(plan.lotCredits / *one)));
+				const std::optional<std::int64_t> budget = budgetOf(totes);
 				const Terms terms{area.regionId,      projectId,           "",
 				                  input.itemId,       area.venues.front(), totes,
 				                  budget.value_or(0), tuning.aiBidDays,    tuning.aiDeliveryDays};
 				if (!budget)
-					continue;
+					return false;
 				if (pPolicy != nullptr && *budget > pPolicy->limit - committed)
 				{
 					pPolicy->wait = World::DevelopmentWait::SpendingLimit;
-					continue;
+					return false;
 				}
 				const Result checked = Check(registry, rules, terms);
 				if (pPolicy != nullptr && checked == Result::InsufficientFunds)
 					pPolicy->wait = World::DevelopmentWait::InsufficientFunds;
 				if (checked != Result::Succeeded)
-					continue;
+					return false;
 				Published(world, rules, terms);
 				committed += *budget;
 				if (pPolicy != nullptr)
 					pPolicy->wait = World::DevelopmentWait::None;
-			}
+				return true;
+			};
+			for (const Content::ItemTotes &input : plan.inputs)
+				while (tendered(input) && plan.lotCredits > 0) {}
 		}
 	}
 	if (!reliefs)
@@ -1166,6 +1179,7 @@ std::shared_ptr<Rules> MakeRules(
 		plan.rank = project.rank;
 		plan.climbKept = content.tuning.ranks.climbKept;
 		plan.priorityPremium = project.priorityPremium;
+		plan.lotCredits = project.lotCredits;
 		rules->plans.emplace(project.projectId, std::move(plan));
 	}
 	for (const Content::RegionDefinition &region : scenario.regions)

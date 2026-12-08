@@ -427,7 +427,7 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	CHECK(procurement.maxDeliveryDays == 60);
 	CHECK(procurement.aiBidDays == 1);
 	CHECK(procurement.aiDeliveryDays == 14);
-	CHECK(procurement.maxOpenTenders == 8);
+	CHECK(procurement.maxOpenTenders == 16);
 	CHECK(procurement.maxBids == 32);
 	CHECK(procurement.keptClosed == 16);
 	CHECK(procurement.untakenDays == 1);

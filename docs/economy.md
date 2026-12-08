@@ -120,7 +120,7 @@ from the land.
   inputs'.- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
   its next batches lack from the broker, only while a batch at the broker's asks, with its wages and the
   fees, costs no more than the broker bids for what it makes. It pays up to that worth, shared over the
-  inputs by their asks. It keeps back a batch's wages for every row it makes, so a dear input never stops
+  inputs by their asks. It keeps back the wages of the batches it has under way, so a dear input never stops
   the food or the water. Its next batches' inputs are not sold.
 
 ### Ranks

@@ -258,7 +258,7 @@ procurement:
   aiBidDays: 1
   aiDeliveryDays: 14
   # A region's tenders not yet closed, a tender's bids, and the closed tenders a region keeps.
-  maxOpenTenders: 8
+  maxOpenTenders: 16
   maxBids: 32
   keptClosed: 16
   # Whole simulation days a closed tender no company was awarded is kept (L75).
@@ -285,64 +285,65 @@ projects:
     priorityPremium: 0.5
     teachesSkill: SkillSmelting
   # The ranks (D-139, L79), each built from goods of its own ages or earlier that pay to haul: the timber,
-  # clay and stone come from where it is built. ProjectSmeltersGuild is smelting's first. First guesses.
-  - {projectId: ProjectAgriculture1, teachesSkill: SkillAgriculture, rank: 1, workDays: 2, priorityPremium: 0.5,
+  # clay and stone come from where it is built. ProjectSmeltersGuild is smelting's first. Their tenders go out in lots of
+  # about 45,000 credits, as much as a small company can buy and a broker's ladder shows. First guesses.
+  - {projectId: ProjectAgriculture1, teachesSkill: SkillAgriculture, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemTools, totes: 20}]}
-  - {projectId: ProjectAgriculture2, teachesSkill: SkillAgriculture, rank: 2, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectAgriculture2, teachesSkill: SkillAgriculture, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemIron, totes: 40}, {itemId: ItemTools, totes: 20}]}
-  - {projectId: ProjectAgriculture3, teachesSkill: SkillAgriculture, rank: 3, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectAgriculture3, teachesSkill: SkillAgriculture, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 15}]}
-  - {projectId: ProjectAgriculture4, teachesSkill: SkillAgriculture, rank: 4, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectAgriculture4, teachesSkill: SkillAgriculture, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemMachinery, totes: 40}]}
-  - {projectId: ProjectAgriculture5, teachesSkill: SkillAgriculture, rank: 5, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectAgriculture5, teachesSkill: SkillAgriculture, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemRobots, totes: 25}, {itemId: ItemElectronics, totes: 3}]}
-  - {projectId: ProjectIrrigation1, teachesSkill: SkillIrrigation, rank: 1, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectIrrigation1, teachesSkill: SkillIrrigation, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemTools, totes: 20}]}
-  - {projectId: ProjectIrrigation2, teachesSkill: SkillIrrigation, rank: 2, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectIrrigation2, teachesSkill: SkillIrrigation, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemIron, totes: 60}]}
-  - {projectId: ProjectIrrigation3, teachesSkill: SkillIrrigation, rank: 3, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectIrrigation3, teachesSkill: SkillIrrigation, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 60}]}
-  - {projectId: ProjectIrrigation4, teachesSkill: SkillIrrigation, rank: 4, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectIrrigation4, teachesSkill: SkillIrrigation, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 60}, {itemId: ItemCopperWire, totes: 2}]}
-  - {projectId: ProjectIrrigation5, teachesSkill: SkillIrrigation, rank: 5, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectIrrigation5, teachesSkill: SkillIrrigation, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemRobots, totes: 10}, {itemId: ItemElectronics, totes: 4}]}
-  - {projectId: ProjectWaterTreatment1, teachesSkill: SkillWaterTreatment, rank: 1, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectWaterTreatment1, teachesSkill: SkillWaterTreatment, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemCopper, totes: 1}, {itemId: ItemTools, totes: 10}]}
-  - {projectId: ProjectWaterTreatment2, teachesSkill: SkillWaterTreatment, rank: 2, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectWaterTreatment2, teachesSkill: SkillWaterTreatment, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemIron, totes: 60}]}
-  - {projectId: ProjectWaterTreatment3, teachesSkill: SkillWaterTreatment, rank: 3, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectWaterTreatment3, teachesSkill: SkillWaterTreatment, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 60}]}
-  - {projectId: ProjectWaterTreatment4, teachesSkill: SkillWaterTreatment, rank: 4, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectWaterTreatment4, teachesSkill: SkillWaterTreatment, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 60}, {itemId: ItemTitanium, totes: 30}]}
-  - {projectId: ProjectWaterTreatment5, teachesSkill: SkillWaterTreatment, rank: 5, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectWaterTreatment5, teachesSkill: SkillWaterTreatment, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemTitanium, totes: 50}, {itemId: ItemElectronics, totes: 4}]}
-  - {projectId: ProjectMining1, teachesSkill: SkillMining, rank: 1, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectMining1, teachesSkill: SkillMining, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemCopper, totes: 1}, {itemId: ItemTools, totes: 10}]}
-  - {projectId: ProjectMining2, teachesSkill: SkillMining, rank: 2, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectMining2, teachesSkill: SkillMining, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemIron, totes: 40}, {itemId: ItemTools, totes: 20}]}
-  - {projectId: ProjectMining3, teachesSkill: SkillMining, rank: 3, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectMining3, teachesSkill: SkillMining, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 15}]}
-  - {projectId: ProjectMining4, teachesSkill: SkillMining, rank: 4, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectMining4, teachesSkill: SkillMining, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 30}]}
-  - {projectId: ProjectMining5, teachesSkill: SkillMining, rank: 5, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectMining5, teachesSkill: SkillMining, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemRobots, totes: 25}, {itemId: ItemSteel, totes: 50}]}
-  - {projectId: ProjectSmelting2, teachesSkill: SkillSmelting, rank: 2, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectSmelting2, teachesSkill: SkillSmelting, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemIron, totes: 60}]}
-  - {projectId: ProjectSmelting3, teachesSkill: SkillSmelting, rank: 3, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectSmelting3, teachesSkill: SkillSmelting, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 60}, {itemId: ItemMachinery, totes: 10}]}
-  - {projectId: ProjectSmelting4, teachesSkill: SkillSmelting, rank: 4, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectSmelting4, teachesSkill: SkillSmelting, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemCopperWire, totes: 4}]}
-  - {projectId: ProjectSmelting5, teachesSkill: SkillSmelting, rank: 5, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectSmelting5, teachesSkill: SkillSmelting, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemRobots, totes: 20}, {itemId: ItemElectronics, totes: 3}]}
-  - {projectId: ProjectConstruction1, teachesSkill: SkillConstruction, rank: 1, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectConstruction1, teachesSkill: SkillConstruction, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemCopper, totes: 1}, {itemId: ItemTools, totes: 20}]}
-  - {projectId: ProjectConstruction2, teachesSkill: SkillConstruction, rank: 2, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectConstruction2, teachesSkill: SkillConstruction, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemIron, totes: 80}]}
-  - {projectId: ProjectConstruction3, teachesSkill: SkillConstruction, rank: 3, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectConstruction3, teachesSkill: SkillConstruction, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 100}]}
-  - {projectId: ProjectConstruction4, teachesSkill: SkillConstruction, rank: 4, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectConstruction4, teachesSkill: SkillConstruction, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 100}, {itemId: ItemCopperWire, totes: 2}]}
-  - {projectId: ProjectConstruction5, teachesSkill: SkillConstruction, rank: 5, workDays: 2, priorityPremium: 0.5,
+  - {projectId: ProjectConstruction5, teachesSkill: SkillConstruction, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 100}, {itemId: ItemTitanium, totes: 30}, {itemId: ItemElectronics, totes: 2}]}
 
 # A region's ranks (D-139). Keeping one up uses its project's inputs again over upkeepDays, less what is

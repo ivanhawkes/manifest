@@ -306,7 +306,8 @@ void RegisterTypes()
 		    .Field<&ProjectDefinition::priorityPremium>("priorityPremium", kDefined)
 		    .Field<&ProjectDefinition::unlocksRecipe>("unlocksRecipe", kDefined)
 		    .Field<&ProjectDefinition::teachesSkill>("teachesSkill", kDefined)
-		    .Field<&ProjectDefinition::rank>("rank", kDefined);
+		    .Field<&ProjectDefinition::rank>("rank", kDefined)
+		    .Field<&ProjectDefinition::lotCredits>("lotCredits", kDefined);
 		RegisterType<RankedSkill>("Manifest.RankedSkill")
 		    .Field<&RankedSkill::skillId>("skillId", kDefined)
 		    .Field<&RankedSkill::items>("items", kDefined)

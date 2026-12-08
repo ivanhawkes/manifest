@@ -1059,6 +1059,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 				        project.projectId, skill.skillId, skill.rank));
 			CheckTotes(checker, registry, project.inputs, "projects");
 			checker.Require(
+			    project.lotCredits >= 0, "projects",
+			    std::format("'{}' lotCredits must not be below 0", project.projectId));
+			checker.Require(
 			    project.workDays > 0, "projects",
 			    std::format("'{}' workDays must be above 0", project.projectId));
 			checker.Require(

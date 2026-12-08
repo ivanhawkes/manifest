@@ -715,7 +715,9 @@ TEST_CASE("A cancel at its tender's bid close is refused, and the step before it
 
 TEST_CASE("A region's open tenders are bounded, and it keeps its last closed ones")
 {
-	Hosted hosted;
+	Manifest::Content::ContentSet content = Governance();
+	content.tuning.procurement.maxOpenTenders = 8;
+	Hosted hosted{content};
 	hosted.Direct();
 	for (int count = 0; count < 8; ++count)
 		CHECK(hosted.Publishes("ItemCopper", 1) == Result::Succeeded);
@@ -1564,6 +1566,9 @@ TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods ar
 		project.workDays = 1;
 		project.teachesSkill = "SkillAgriculture";
 		project.rank = rank;
+
+		// A credit's lot is the least there is, a tote.
+		project.lotCredits = 1;
 	};
 	fields(1, "ItemCopper");
 	fields(2, "ItemTin");
@@ -1598,6 +1603,11 @@ TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods ar
 	// No workshop stands there, and the fields need none.
 	hosted.world.Step();
 	CHECK(project(2) == entt::null);
+	const std::map<std::string, World::Tender> lots = hosted.ProjectTenders();
+	CHECK(
+	    std::ranges::count_if(
+	        lots, [&](const auto &entry)
+	        { return entry.second.regionId == kWest && entry.second.totes == 1; }) == 2);
 	deliver(1, "ItemCopper");
 
 	// Badly kept up, the first rank holds back the second, its goods there or not.

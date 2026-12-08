@@ -1569,14 +1569,13 @@ std::int64_t MarkedUp(const Good &good, int spreadBps, double markup)
 }
 
 
-// A batch's wages for every row the employer makes, which it keeps back as it buys, so that nothing it
-// buys stops the rest.
-std::int64_t WagesKept(const Rules &rules, const Economy &economy)
+// Its batches' wages again, which an employer keeps back as it buys, so that nothing it buys stops
+// them.
+std::int64_t WagesKept(const World::Production &production)
 {
 	std::int64_t wages = 0;
-	for (const Row &row : economy.made)
-		if (const std::optional<World::Batch> batch = Plan(rules, row))
-			wages += batch->wages;
+	for (const World::Batch &batch : production.batches)
+		wages += batch.wages;
 	return wages;
 }
 
@@ -1626,8 +1625,8 @@ void Supply(SimWorld &world, const Rules &rules)
 	{
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
 			continue;
-		const std::int64_t wages = WagesKept(rules, economy);
 		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
 		const entt::entity account = Require(rules, Kind::EmployerAccount, economy.regionId);
 
 		// What the rows before have of what is held, so two rows do not count one tote.
@@ -1912,8 +1911,8 @@ void Upkeep(SimWorld &world, const Rules &rules)
 		    registry.get<World::Knowledge>(Require(rules, Kind::Region, economy.regionId));
 		if (knowledge.skills.empty() || economy.venueId.empty())
 			continue;
-		const std::int64_t wages = WagesKept(rules, economy);
 		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
 		const entt::entity account = Require(rules, Kind::EmployerAccount, economy.regionId);
 		const auto recycling = static_cast<std::size_t>(World::RankOf(knowledge, ranks.recyclingSkill));
 		const double recycled = recycling == 0 || ranks.recycled.empty()

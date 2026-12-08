@@ -438,6 +438,10 @@ struct ProjectDefinition
 
 	// The rank it raises its skill to, from the one below (L79).
 	int rank{1};
+
+	// The most budget the AI tenders at once for an input, the rest tendered beside it in as many lots
+	// as it takes, so that several small ships can fill it; 0 for one tender for the whole.
+	std::int64_t lotCredits{0};
 };
 
 // What a region's rank of a skill gives (L79): the items' production rises by outputPerRank of what it
