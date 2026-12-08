@@ -274,7 +274,40 @@ written over by the next of that sequence.
 | `snapshots/` | Two. A save larger than `Storage::snapshotBytes` (`kMaxSnapshotBytes`, 4 GiB) is refused as it is written, since a start would refuse it as it is read: the server exits 1 and the world keeps its last recovery point. |
 | `journal/` | The batches since the older snapshot: two hours, 240 at the default 30 s, more when requests flush one early. Each read up to 32 MiB, a bound a `static_assert` checks against the request limits. |
 | `catalogue` | One; read up to 4 KiB. |
+| `activity/` | A file for each day, never removed: see [the activity log](#the-activity-log). |
 | Backups | The newest 24, each an identity, a snapshot and a catalogue. |
+
+### The activity log
+
+The server also writes what companies and their ships did to `activity/` in the world's directory, for
+people and scripts to read afterwards: why a trade lost money, which gates are used, how long journeys
+take, what each station makes and uses. It is CSV, one file for each UTC day (`2026-12-08.csv`), its first
+line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item`, `totes`, `credits`
+(below 0 for what the company paid) and `seconds`. `Host::ActivityLog` writes it.
+
+| `what` | When |
+| --- | --- |
+| `buy`, `sell` | A fill of a company's order, the listing fee in its credits. |
+| `stores` | Fuel bought as a ship refuels. |
+| `undock`, `dock`, `journey-failed` | A ship leaves `place` for `to`, docks at `place`, or fails on its way `to` it, the last two with the seconds since its journey started. |
+| `gate-in`, `gate-out` | A ship goes into the gate `place` for the gate `to`, with the seconds the lane takes, and comes out at `place`. |
+| `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, and arrears paid on leaving or from a seizure. |
+| `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
+| `start`, `ship`, `fitting`, `licence`, `founding` | A new company's credits, and what it spends on a claimed ship, a ship's systems, a licence or a polity. |
+| `produced`, `consumed` | Each game day's totes by venue and item, as the day ends. Goods used from a ship's hold have no `place`. |
+
+A company's credits, its buy orders' escrow with them, are the sum of its lines, which the `fixture` suites
+check at every step.
+
+- **It costs the world nothing:** the lines come from the events the simulation raises for presentation,
+  which are no part of its state, and go to no client.
+- **Lines wait in memory for the journal's flush,** then are added to the file in one write, not forced to
+  disk. So the log never holds what a crash took back; a crash between the two loses those lines.
+- **A crash also loses the game day's goods so far.** A clean stop writes them, and the day's are then in two parts.
+- **A failed write** is logged as an error, its lines lost, and the server goes on.
+- **Nothing removes old files,** nor do backups hold them: an operator deletes what is no longer wanted.
+
+`manifest-traders --activity <directory>` writes the same log for a balance run.
 
 ### Where the files go
 
@@ -386,6 +419,7 @@ the design came to be is in
 | Item | Where |
 | --- | --- |
 | Journal, identity, catalogue, restore | `source/game/host/include/manifest/host/Journal.h`, `source/game/host/src/Journal.cpp` |
+| The activity log | `source/game/host/include/manifest/host/ActivityLog.h`, `World::Activity` in `source/game/world/include/manifest/world/State.h` |
 | The world's directory and lock | `source/game/host/include/manifest/host/WorldDirectory.h` |
 | Default places | `source/game/host/include/manifest/host/Locations.h` |
 | The build's trees | `cmake/Revision.cmake`, `source/game/host/src/Revision.cpp.in` |
@@ -393,7 +427,7 @@ the design came to be is in
 
 | Suite | Holds |
 | --- | --- |
-| `host` | `JournalTests.cpp`: identity refusals, flush and recovery, snapshot fallback, every write failure at the writer's seam, a clean stop, backups, restore, the size limit, backups apart from the world, and a mod's script's key (the `keeper` overlay's Rust script) through a stop and a start. `HostTests.cpp`: the directory's lock and permissions, and the saved state inventory. |
+| `host` | `JournalTests.cpp`: identity refusals, flush and recovery, snapshot fallback, every write failure at the writer's seam, a clean stop, backups, restore, the size limit, backups apart from the world, and a mod's script's key (the `keeper` overlay's Rust script) through a stop and a start. `HostTests.cpp`: the activity log's lines, the directory's lock and permissions, and the saved state inventory. |
 | `remote` | Several clients across a crash: what was kept is answered, what was lost retried in order. |
 | `fixture`, `fixture_development` | The trading loop backed up in flight and restored; the development loop through its journal across a stop and a crash, reaching the uninterrupted world's state hash. |
 | `cli_serve`, `cli_serve_no_home`, `cli_serve_missing_tokens` | The server killed, recovered, stopped and its backup restored (`serve-smoke.sh`); no XDG place to write; no token file. |

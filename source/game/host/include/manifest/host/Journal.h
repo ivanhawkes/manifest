@@ -143,6 +143,12 @@ class Journal
 		return m_catalogue.head;
 	}
 
+	// The step after the last batch's last.
+	std::uint64_t Step() const
+	{
+		return m_catalogue.step;
+	}
+
 	// Brings a world as Host::Start left it to the journal's last flushed step: the newest snapshot
 	// that loads, or the one before it, or the world's own start while every batch is still kept,
 	// then each batch after it, its requests run at the steps they first ran at. The request ledger

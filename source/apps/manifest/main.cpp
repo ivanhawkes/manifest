@@ -20,6 +20,7 @@
 // directory made private when it is first written to. A server's crash writes a report
 // (Jettison::Platform::InstallCrashHandler) to $XDG_STATE_HOME/manifest/crashes. A failed start-up
 // exits 1, a bad command line 2.
+#include <manifest/host/ActivityLog.h>
 #include <manifest/host/Journal.h>
 #include <manifest/host/Locations.h>
 #include <manifest/host/Start.h>
@@ -330,6 +331,7 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	    {},
 	    storage};
 	journal.Recover(world);
+	Manifest::Host::ActivityLog activity{directory.root / "activity", world.FixedStep()};
 
 	// The mods' scripts read the world as the last steps left it, as a client's shell has them do.
 	Jettison::Script::ScriptHost &scripts = session.Scripts();
@@ -376,7 +378,9 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 
 		// What the world raised goes to the mods' scripts, as a client's shell gives it them; a
 		// dedicated server presents nothing else of it.
-		const std::vector<Jettison::Sim::SimEvent> events = world.Events().Take();
+		std::vector<Jettison::Sim::SimEvent> events = world.Events().Take();
+		activity.Add(world.Registry(), events, world.Clock().Step());
+		activity.Write(journal.Step());
 		if (!events.empty())
 		{
 			shown = Jettison::Sim::Capture(world);
@@ -392,6 +396,10 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	// Nothing is admitted from here; what was is run, answered and kept. A write that fails throws, and
 	// no stop is reported.
 	journal.Stop(world);
+	std::vector<Jettison::Sim::SimEvent> raised = world.Events().Take();
+	activity.Add(world.Registry(), raised, world.Clock().Step());
+	activity.CloseDay(world.Clock().Step() - 1);
+	activity.Write(journal.Step());
 	server.Publish();
 	server.Stop();
 	const auto stopBy = std::chrono::steady_clock::now() + kStopWait;

@@ -68,6 +68,18 @@ struct Consumed
 {
 	std::string itemId;
 	std::uint64_t totes{0};
+
+	// The venue they were used at; none for a ship's hold.
+	std::string venueId{};
+};
+
+// Raised as an employer's finished batch goes into its holding at the venue. Presentation's and the
+// activity log's; not state.
+struct Produced
+{
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::string venueId;
 };
 
 inline constexpr std::string_view kPlace = "Manifest.Trade.Place";

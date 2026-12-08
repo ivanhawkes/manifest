@@ -1,9 +1,11 @@
-// manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>]: balances trading without a
-// server (L01, L76). It provisions the players and puts each one's ship on a standing policy, as
-// manifest-bot does, then steps the world, printing each trade as it is chosen and, every few hours,
-// how many ships make for each venue, what the companies hold, what they have hauled and how the
-// regions fare. A development tool, not shipped. A start that fails exits 1, a bad command line 2.
+// manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>] [--activity <directory>]:
+// balances trading without a server (L01, L76), its activity log in the directory where one is given.
+// It provisions the players and puts each one's ship on a standing policy, as manifest-bot does, then
+// steps the world, printing each trade as it is chosen and, every few hours, how many ships make for
+// each venue, what the companies hold, what they have hauled and how the regions fare. A development
+// tool, not shipped. A start that fails exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
+#include <manifest/host/ActivityLog.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
 #include <manifest/space/Lanes.h>
@@ -41,6 +43,7 @@ struct Arguments
 	std::uint64_t players{60};
 	std::uint64_t hours{48};
 	std::uint64_t every{6};
+	std::string activity;
 };
 
 
@@ -48,7 +51,8 @@ int Usage()
 {
 	std::fputs(
 	    std::format(
-	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>]\n",
+	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>] "
+	        "[--activity <directory>]\n",
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
@@ -63,6 +67,11 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 		return std::nullopt;
 	for (std::size_t index = 0; index < rest.size(); index += 2)
 	{
+		if (rest[index] == "--activity")
+		{
+			arguments.activity = rest[index + 1];
+			continue;
+		}
 		std::uint64_t *pValue = rest[index] == "--players" ? &arguments.players
 		                        : rest[index] == "--hours" ? &arguments.hours
 		                        : rest[index] == "--every" ? &arguments.every
@@ -79,13 +88,16 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 
 
 // Steps to the step, quiet ones passed over: how many ran in full, which is what a run's time goes on.
-std::uint64_t StepTo(Jettison::Sim::SimWorld &world, std::uint64_t step)
+std::uint64_t StepTo(
+    Jettison::Sim::SimWorld &world, std::uint64_t step, Manifest::Host::ActivityLog *pActivity)
 {
 	std::uint64_t full = 0;
 	while (world.Clock().Step() < step)
 	{
 		full += world.FastForward(step) == 1 ? 1 : 0;
-		(void)world.Events().Take();
+		std::vector<Jettison::Sim::SimEvent> events = world.Events().Take();
+		if (pActivity)
+			pActivity->Add(world.Registry(), events, world.Clock().Step());
 	}
 	return full;
 }
@@ -94,14 +106,15 @@ std::uint64_t StepTo(Jettison::Sim::SimWorld &world, std::uint64_t step)
 template <typename T>
 void Run(
     Jettison::Sim::SimWorld &world, const Manifest::Host::Services &services, const Actor &actor,
-    std::string_view command, std::uint32_t version, const T &payload)
+    Manifest::Host::ActivityLog *pActivity, std::string_view command, std::uint32_t version,
+    const T &payload)
 {
 	const std::uint64_t sequence = services.requests.NextSequence(actor);
 	(void)services.requests.Admit(
 	    world, actor, sequence, std::string{command}, version,
 	    Jettison::Serialise::BinaryArchive::Write(
 	        payload, Jettison::Serialise::FormatVersion{version}));
-	(void)StepTo(world, world.Clock().Step() + 1);
+	(void)StepTo(world, world.Clock().Step() + 1, pActivity);
 	const auto completed = services.requests.Outcome(actor, sequence);
 	if (!completed || completed->result != Manifest::Command::Result::Succeeded)
 		throw std::runtime_error{std::format("{} did not succeed for {}", command, actor.id)};
@@ -219,11 +232,15 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 	Jettison::Sim::SimWorld &world = session->World();
 	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
 	entt::registry &registry = world.Registry();
+	std::optional<Manifest::Host::ActivityLog> activity;
+	if (!arguments.activity.empty())
+		activity.emplace(arguments.activity, world.FixedStep());
+	Manifest::Host::ActivityLog *pActivity = activity ? &*activity : nullptr;
 	for (std::uint64_t number = 1; number <= arguments.players; ++number)
 	{
 		const std::string name = std::format("Bot{}", number);
-		Run(world, services, Actor{ActorKind::Administrator, "Host"}, Manifest::Company::kProvision,
-		    Manifest::Company::kVersion,
+		Run(world, services, Actor{ActorKind::Administrator, "Host"}, pActivity,
+		    Manifest::Company::kProvision, Manifest::Company::kVersion,
 		    Manifest::Company::Provision{name, name, name + " Co", name + " Ship"});
 	}
 	std::vector<Trader> traders;
@@ -241,7 +258,7 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		traders.push_back({entity, services.identities.Find(Kind::CompanyAccount, ship.companyId), {}});
 	}
 	for (const auto &[principal, shipId] : ships)
-		Run(world, services, Actor{ActorKind::Principal, principal}, Manifest::Policy::kSet,
+		Run(world, services, Actor{ActorKind::Principal, principal}, pActivity, Manifest::Policy::kSet,
 		    Manifest::Policy::kVersion, Manifest::Policy::Set{shipId, true, 0, 0, 0, true});
 
 	const std::uint64_t start = world.Clock().Step();
@@ -249,7 +266,9 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 	std::uint64_t hauled = 0;
 	for (std::uint64_t minute = 0; minute <= arguments.hours * kMinutesPerHour; ++minute)
 	{
-		full += StepTo(world, start + minute * kStepsPerMinute);
+		full += StepTo(world, start + minute * kStepsPerMinute, pActivity);
+		if (pActivity)
+			pActivity->Write(world.Clock().Step());
 		for (std::size_t index = 0; index < traders.size(); ++index)
 		{
 			Trader &trader = traders[index];

@@ -16,6 +16,12 @@ its owner's ID: a company's, a region's public and household accounts, an employ
 venue's, a tender's and a bond's (`World::Kind`). Only an account receives credits. See [the hosted
 world](world.md).
 
+### Activity log
+
+The server's record, in CSV, of what companies and their ships did and of each game day's goods made and
+used (`Host::ActivityLog`), for reading afterwards. See [saves, the journal and
+backups](persistence.md#the-activity-log).
+
 ### Actor
 
 Who sends a [request](#request) (`Command::Actor`): a player, by their [principal](#principal)'s ID,

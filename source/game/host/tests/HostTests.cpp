@@ -1,5 +1,6 @@
 #include "TestHelpers.h"
 
+#include <manifest/host/ActivityLog.h>
 #include <manifest/host/Locations.h>
 #include <manifest/host/Start.h>
 #include <manifest/host/WorldDirectory.h>
@@ -26,6 +27,7 @@
 #include <jettison/sim/SimWorld.h>
 #include <jettison/vfs/FileSystem.h>
 
+#include <manifest/trade/Trade.h>
 #include <manifest/world/State.h>
 
 using Jettison::Host::Phase;
@@ -617,4 +619,66 @@ TEST_CASE("A world's directory is made private, and held by one opener at a time
 	std::ofstream{scratch / "file"} << "x";
 	CHECK_THROWS_AS((void)Manifest::Host::OpenWorldDirectory(scratch / "file"), std::runtime_error);
 	std::filesystem::remove_all(scratch);
+}
+
+
+TEST_CASE("The activity log writes only what the journal has, and each game day's goods as it ends")
+{
+	const std::filesystem::path root =
+	    std::filesystem::temp_directory_path() / std::format("manifest-activity-tests-{}", getpid());
+	std::filesystem::remove_all(root);
+	const auto written = [&root]
+	{
+		std::string text;
+		if (std::filesystem::exists(root))
+			for (const auto &entry : std::filesystem::directory_iterator{root})
+			{
+				std::ifstream in{entry.path(), std::ios::binary};
+				text.append(std::istreambuf_iterator<char>{in}, {});
+			}
+		return text;
+	};
+	const auto at = [](std::uint64_t step, auto event)
+	{ return Jettison::Sim::SimEvent{step, entt::meta_any{std::move(event)}}; };
+
+	// A day of 24 steps.
+	Manifest::Host::ActivityLog log{root, 3'600.0};
+	const entt::registry registry;
+	using Manifest::Trade::Consumed;
+	using Manifest::Trade::Produced;
+	using Manifest::World::Activity;
+	std::vector<Jettison::Sim::SimEvent> events{
+	    at(1, Produced{"ItemSalt", 5, "VenueA"}),
+	    at(2,
+	       Activity{
+	           .what = "sell",
+	           .companyId = "Company1",
+	           .placeId = "VenueA",
+	           .itemId = "ItemSalt",
+	           .totes = 3,
+	           .credits = 40}),
+	    at(3, Produced{"ItemSalt", 2, "VenueA"}),
+	    at(4, Activity{.what = "dock", .companyId = "Company1", .shipId = "Ship1", .seconds = 90.0})};
+	log.Add(registry, events, 5);
+
+	// The activities are taken; what else was raised is left for the scripts.
+	CHECK(events.size() == 2);
+	log.Write(2);
+	CHECK(written().empty());
+	log.Write(4);
+	const std::string first = "step,what,company,ship,place,to,item,totes,credits,seconds\n"
+	                          "2,sell,Company1,,VenueA,,ItemSalt,3,40,0\n";
+	CHECK(written() == first);
+
+	// Into the next day, whose own goods wait for its end or a stop.
+	events = {at(24, Consumed{"ItemSalt", 1, "VenueA"})};
+	log.Add(registry, events, 25);
+	log.Write(25);
+	const std::string second =
+	    first + "4,dock,Company1,Ship1,,,,0,0,90\n23,produced,,,VenueA,,ItemSalt,7,0,0\n";
+	CHECK(written() == second);
+	log.CloseDay(24);
+	log.Write(25);
+	CHECK(written() == second + "24,consumed,,,VenueA,,ItemSalt,1,0,0\n");
+	std::filesystem::remove_all(root);
 }

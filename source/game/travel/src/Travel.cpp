@@ -450,6 +450,24 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	if (fee > kMaxCredits - destination.balance || (pLeft && owed > kMaxCredits - pLeft->balance))
 		return Result::InvalidQuantity;
 	account.balance -= fee + owed + fine + toll;
+	const auto charge = [&](std::string_view what, const std::string &place, const std::string &to,
+	                        std::int64_t credits)
+	{
+		if (credits > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = what,
+			        .companyId = record.companyId,
+			        .shipId = travel.shipId,
+			        .placeId = place,
+			        .toId = to,
+			        .credits = -credits});
+	};
+	charge("docking", travel.venueId, {}, fee);
+	charge("arrears", record.dockedAt, {}, owed);
+	charge("fine", record.dockedAt, travel.venueId, fine);
+	for (const Content::Jump &jump : jumps)
+		charge("toll", jump.gate, jump.arrivalGate, jump.toll);
 	destination.balance += fee;
 	PayTolls(world, rules, jumps, destination);
 	if (overridden)
@@ -781,6 +799,30 @@ std::uint64_t AdvanceNext(const SimWorld &world, const Rules &rules)
 }
 
 
+// What the ship's transition came to, for the activity log: it left where it was docked, docked or
+// failed, its journey's seconds with the last two.
+void Report(SimWorld &world, entt::entity ship, const std::string &dockedAt)
+{
+	const entt::registry &registry = world.Registry();
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const World::Journey &journey = registry.get<const World::Journey>(ship);
+	const bool undocked = !dockedAt.empty() && record.dockedAt.empty();
+	if (!undocked && !journey.Ended())
+		return;
+	const bool docked = journey.leg == Leg::Arrived;
+	const std::uint64_t ends = world.Clock().Step() + 1;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = undocked ? "undock" : (docked ? "dock" : "journey-failed"),
+	        .companyId = record.companyId,
+	        .shipId = registry.get<const World::Identity>(ship).id,
+	        .placeId = docked ? journey.venueId : dockedAt,
+	        .toId = docked ? std::string{} : journey.venueId,
+	        .seconds =
+	            undocked ? 0.0 : static_cast<double>(ends - journey.started) * world.FixedStep()});
+}
+
+
 // Every journey under way, one transition each, in entity order.
 void AdvanceAll(SimWorld &world, const Rules &rules)
 {
@@ -790,7 +832,11 @@ void AdvanceAll(SimWorld &world, const Rules &rules)
 			ships.push_back(ship);
 	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
 	for (const entt::entity ship : ships)
+	{
+		const std::string dockedAt = world.Registry().get<const World::Ship>(ship).dockedAt;
 		Advance(world, rules, ship);
+		Report(world, ship, dockedAt);
+	}
 }
 } // namespace
 

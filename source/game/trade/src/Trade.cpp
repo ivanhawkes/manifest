@@ -702,6 +702,9 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 
 	// Each company's buy filled, by its ID, at its fill's price, in fill order.
 	std::vector<std::pair<std::string, std::int64_t>> paid;
+
+	// Each company's fill for the activity log, raised once the ledger is committed.
+	std::vector<World::Activity> activities;
 	for (const auto &[entity, resting] : makers)
 	{
 		if (order.remaining == 0 || fills == kMaxFills)
@@ -742,7 +745,24 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		companiesBought += rests && buy.ownerKind == Kind::Company ? totes : 0;
 		companiesSold += sell.ownerKind == Kind::Company ? totes : 0;
 		if (buy.ownerKind == Kind::Company)
+		{
 			paid.emplace_back(buy.ownerId, maker.limit);
+			activities.push_back(
+			    {.what = rests ? "buy" : "stores",
+			     .companyId = buy.ownerId,
+			     .placeId = order.venueId,
+			     .itemId = order.itemId,
+			     .totes = totes,
+			     .credits = -(*gross + *buyerFee)});
+		}
+		if (sell.ownerKind == Kind::Company)
+			activities.push_back(
+			    {.what = "sell",
+			     .companyId = sell.ownerId,
+			     .placeId = order.venueId,
+			     .itemId = order.itemId,
+			     .totes = totes,
+			     .credits = *gross - *sellerFee});
 	}
 
 	if (order.remaining == 0 || !rests)
@@ -755,6 +775,8 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		return Result::BookFull;
 
 	ledger.Commit();
+	for (World::Activity &activity : activities)
+		world.Events().Emit(std::move(activity));
 	if (fills > 0)
 		Record(
 		    registry, rules, order.venueId, order.itemId, step, companiesBought, companiesSold,
@@ -1293,6 +1315,7 @@ void Produce(SimWorld &world, const Rules &rules)
 				if (holding.available + holding.reserved > Core::kMaxWarehouseTotes - batch->totes)
 					break;
 				holding.available += batch->totes;
+				world.Events().Emit(Produced{row.itemId, batch->totes, row.venueId});
 				Pay(ledger, economy.regionId, taxBps, production, batch->wages - batch->paid);
 				production.batches.erase(batch);
 				if (work <= 0.0)
@@ -1486,7 +1509,7 @@ double Consume(
 			left -= taken;
 		}
 		if (holding.available < held)
-			world.Events().Emit(Consumed{itemId, held - holding.available});
+			world.Events().Emit(Consumed{itemId, held - holding.available, economy.venueId});
 	}
 	std::erase_if(pantry.opened, [](const World::Opened &opened) { return opened.quantity <= 0.0; });
 	return left <= 0.0 ? quantity : quantity - left;

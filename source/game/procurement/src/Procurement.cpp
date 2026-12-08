@@ -202,7 +202,8 @@ void Work(SimWorld &world, const Rules &rules)
 			// A project holds no more than its inputs (Identities::Load, and delivery owes no more).
 			for (const World::Holding &holding : stock.holdings)
 				world.Events().Emit(
-				    Trade::Consumed{holding.itemId, holding.available + holding.reserved});
+				    Trade::Consumed{
+				        holding.itemId, holding.available + holding.reserved, holding.venueId});
 			stock.holdings.clear();
 		}
 		if (!region.operational)
@@ -488,6 +489,9 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 	}
 	const std::int64_t bond = BondOf(total, rules.bondBps);
 	registry.get<World::Account>(Required(rules, Kind::CompanyAccount, companyId)).balance -= bond;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "bond", .companyId = companyId, .placeId = tender.venueId, .credits = -bond});
 	const entt::entity held = rules.pIdentities->Create(registry, Kind::BondAccount, id);
 	JETTISON_VERIFY(held != entt::null);
 	registry.emplace<World::Account>(held, bond);
@@ -526,6 +530,12 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	Credit(
 	    registry.get<World::Account>(Required(rules, Kind::CompanyAccount, tender.companyId)),
 	    held - forfeit);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "bond-returned",
+	        .companyId = tender.companyId,
+	        .placeId = tender.venueId,
+	        .credits = held - forfeit});
 	rules.pIdentities->Destroy(registry, bond);
 	Close(world, rules, entity, missing == 0 ? TenderState::Fulfilled : TenderState::Defaulted);
 }
@@ -678,6 +688,15 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	tender.delivered = after.delivered;
 	registry.get<World::Account>(Required(rules, Kind::TenderAccount, id)).balance -= paid;
 	supplier.balance += paid;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "contract",
+	        .companyId = tender.companyId,
+	        .shipId = deliver.shipId,
+	        .placeId = tender.venueId,
+	        .itemId = tender.itemId,
+	        .totes = accepted,
+	        .credits = paid});
 	if (tender.delivered == tender.totes)
 	{
 		const std::string regionId = tender.regionId;

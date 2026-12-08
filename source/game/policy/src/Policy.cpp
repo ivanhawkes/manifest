@@ -1766,6 +1766,14 @@ void Seize(SimWorld &world, const Rules &rules)
 		    std::min({arrears.owed, account.balance, kMaxCredits - venue.balance});
 		account.balance -= paid;
 		venue.balance += paid;
+		if (paid > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "arrears",
+			        .companyId = companyId,
+			        .shipId = context.shipId,
+			        .placeId = venueId,
+			        .credits = -paid});
 		arrears.owed -= paid;
 		if (arrears.owed == 0)
 			registry.remove<World::Arrears>(ship);

@@ -106,6 +106,21 @@ std::int64_t Credits(const entt::registry &registry)
 }
 
 
+// Each company's credits, its buy orders' escrow with them, as its activities should add up to.
+std::map<std::string, std::int64_t> CompanyCredits(const entt::registry &registry)
+{
+	std::map<std::string, std::int64_t> credits;
+	for (const auto &[entity, identity, account] :
+	     registry.view<const World::Identity, const World::Account>().each())
+		if (identity.kind == Kind::CompanyAccount)
+			credits[identity.id] += account.balance;
+	for (const auto &[entity, order] : registry.view<const World::Order>().each())
+		if (order.ownerKind == Kind::Company)
+			credits[order.ownerId] += order.escrow;
+	return credits;
+}
+
+
 // The whole totes of each item the world holds: every owner's holdings, reserved ones among them, and
 // every hold's lots and the totes opened for a ship's life support, each still a tote.
 std::map<std::string, std::int64_t> Totes(const entt::registry &registry)
@@ -169,6 +184,9 @@ struct Hosted
 	std::optional<std::uint64_t> creditBreach;
 	std::optional<std::uint64_t> goodsBreach;
 
+	// The first step a company's credits changed by other than what its activities say.
+	std::optional<std::uint64_t> activityBreach;
+
 	// The totes batches delivered, and the steps something used goods up in (Trade::Consumed): each
 	// source and sink the ledger allows for, there to be seen happening.
 	std::int64_t made{0};
@@ -217,6 +235,7 @@ struct Hosted
 		const entt::registry &registry = world.Registry();
 		const std::map<std::string, std::int64_t> totes = Totes(registry);
 		const Batches batches = Underway(registry);
+		std::map<std::string, std::int64_t> companies = CompanyCredits(registry);
 
 		if (pJournal != nullptr)
 			pJournal->Advance(world, 1);
@@ -228,8 +247,12 @@ struct Hosted
 		for (const Jettison::Sim::SimEvent &raised : world.Events().Take())
 			if (const auto *pConsumed = raised.event.try_cast<Manifest::Trade::Consumed>())
 				consumed[pConsumed->itemId] += static_cast<std::int64_t>(pConsumed->totes);
+			else if (const auto *pActivity = raised.event.try_cast<World::Activity>())
+				companies[pActivity->companyId] += pActivity->credits;
 
 		const std::uint64_t step = world.Clock().Step();
+		if (companies != CompanyCredits(registry) && !activityBreach)
+			activityBreach = step;
 		if (Credits(registry) + sunk != credits && !creditBreach)
 			creditBreach = step;
 
@@ -602,6 +625,9 @@ void CheckLedger(const Hosted &hosted)
 {
 	CHECK_MESSAGE(
 	    !hosted.creditBreach, "credits unaccounted for from step ", hosted.creditBreach.value_or(0));
+	CHECK_MESSAGE(
+	    !hosted.activityBreach, "a company's credits not its activities' from step ",
+	    hosted.activityBreach.value_or(0));
 	CHECK_MESSAGE(
 	    !hosted.goodsBreach, "goods unaccounted for from step ", hosted.goodsBreach.value_or(0));
 
@@ -987,6 +1013,7 @@ Departed Depart(Hosted &hosted)
 		hosted.Step();
 	REQUIRE(registry.all_of<Manifest::Space::Cruising>(hosted.Ship()));
 	CHECK_FALSE(hosted.creditBreach);
+	CHECK_FALSE(hosted.activityBreach);
 	const Departed departed{
 	    registry.get<const World::Job>(hosted.Ship()),
 	    registry.get<const Manifest::Space::Cruising>(hosted.Ship()), hosted.Ship1().fuel};
@@ -1074,6 +1101,7 @@ TEST_CASE(
 		light.Step();
 	CHECK(Aboard(light.Ship1(), kGood) == 0);
 	CHECK_FALSE(light.creditBreach);
+	CHECK_FALSE(light.activityBreach);
 
 	Hosted heavy{MANIFEST_MOD_DIRECTORY};
 	Manned(heavy, true);
@@ -1127,6 +1155,7 @@ TEST_CASE(
 	CHECK(heavy.Run(kAda, Travel::kTravel, Travel::kVersion, back) == Result::Succeeded);
 	CHECK(heavy.Ship1().fuel.reactionMass > dry.reactionMass);
 	CHECK_FALSE(heavy.creditBreach);
+	CHECK_FALSE(heavy.activityBreach);
 }
 
 
@@ -2452,6 +2481,7 @@ void FromCassiopea(Hosted &hosted)
 	    std::vector<std::string>{"RecipeBronze"});
 	CHECK(Credits(registry) + hosted.sunk == hosted.credits);
 	CHECK_FALSE(hosted.creditBreach);
+	CHECK_FALSE(hosted.activityBreach);
 	CHECK_FALSE(hosted.goodsBreach);
 }
 } // namespace
@@ -2500,6 +2530,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 	ForwardTo(replayed, hosted.world.Clock().Step());
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 	CHECK_FALSE(replayed.creditBreach);
+	CHECK_FALSE(replayed.activityBreach);
 	CHECK_FALSE(replayed.goodsBreach);
 
 	CHECK(Credits(replayed.world.Registry()) + replayed.sunk == replayed.credits);
@@ -2683,6 +2714,7 @@ void Join(Hosted &hosted)
 	CHECK(bea.ships.at(0).cargo.empty());
 	CHECK(bea.orders.empty());
 	CHECK_FALSE(hosted.creditBreach);
+	CHECK_FALSE(hosted.activityBreach);
 }
 
 
@@ -2745,6 +2777,7 @@ void Develop(Hosted &hosted)
 	CHECK_FALSE(south->treasury.has_value());
 	CHECK(Credits(registry) + hosted.sunk == hosted.credits);
 	CHECK_FALSE(hosted.creditBreach);
+	CHECK_FALSE(hosted.activityBreach);
 	CHECK_FALSE(hosted.goodsBreach);
 
 	// Bea's resting bid expired within its day, its escrow back, and her soap is where she bought it.

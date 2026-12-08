@@ -11,11 +11,13 @@ manifest_add_module(host
 		policy
 		procurement
 	HEADERS
+		include/manifest/host/ActivityLog.h
 		include/manifest/host/Journal.h
 		include/manifest/host/Locations.h
 		include/manifest/host/Start.h
 		include/manifest/host/WorldDirectory.h
 	SOURCES
+		src/ActivityLog.cpp
 		src/Journal.cpp
 		src/Locations.cpp
 		src/Start.cpp

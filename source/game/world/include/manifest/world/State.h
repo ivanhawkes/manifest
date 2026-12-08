@@ -951,6 +951,28 @@ std::optional<std::string> Broken(const Bid &bid);
 
 std::optional<std::string> Broken(const Job &job);
 
+// Raised (SimWorld::Events) as a company's account is credited or charged, and as its ship docks,
+// undocks or fails a journey, for the server's activity log (docs/persistence.md, "The activity log",
+// which lists what each `what` is). Not state.
+struct Activity
+{
+	std::string_view what;
+	std::string companyId;
+
+	// None for what is the company's and no ship's.
+	std::string shipId{};
+
+	// Where it happened, and where it leads for a journey or a lane.
+	std::string placeId{};
+	std::string toId{};
+	std::string itemId{};
+	std::uint64_t totes{0};
+
+	// What the company's account gained, below 0 for what it paid.
+	std::int64_t credits{0};
+	double seconds{0.0};
+};
+
 // The components and their service's record, with Reflect. Safe to call again.
 void RegisterTypes();
 } // namespace Manifest::World

@@ -456,6 +456,13 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 	registry.emplace<World::Account>(
 	    Created(world, identities, Kind::CompanyAccount, companyId),
 	    rules.content.tuning.company.startingCredits);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "start",
+	        .companyId = companyId,
+	        .shipId = shipId,
+	        .placeId = venueId,
+	        .credits = rules.content.tuning.company.startingCredits});
 	Commissioned(
 	    world, rules, shipId, std::string{shipName}, companyId, rules.scenario.starterHull, venueId,
 	    pad, true);
@@ -494,6 +501,12 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
 		ships += ship.companyId == companyId ? 1 : 0;
 	paying.balance -= grant->price;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "ship",
+	        .companyId = companyId,
+	        .placeId = grant->venueId,
+	        .credits = -grant->price});
 	registry.get_or_emplace<World::Claims>(company).grants.push_back(claim.grantId);
 	Commissioned(
 	    world, rules, Issued(rules.identities, Kind::Ship),
@@ -553,6 +566,12 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	registry.get<World::Region>(region).governorId = organisationId;
 	paying.balance -= price;
 	treasury.balance += price;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "founding",
+	        .companyId = found.companyId,
+	        .placeId = found.regionId,
+	        .credits = -price});
 	return Result::Succeeded;
 }
 
@@ -611,6 +630,12 @@ Result Applied(SimWorld &world, const Rules &rules, const Actor &actor, const Ap
 			return Result::CapacityExceeded;
 
 	paying.balance -= fee;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "licence",
+	        .companyId = companyId,
+	        .placeId = apply.organisationId,
+	        .credits = -fee});
 	for (std::size_t at = 0; at < treasuries.size(); ++at)
 		treasuries[at].second->balance += shareOf(at);
 	registry.get_or_emplace<World::Licences>(company).polities.push_back(apply.organisationId);
@@ -895,7 +920,7 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 			holding->available -= bought;
 			if (holding->available == 0 && holding->reserved == 0)
 				stock.holdings.erase(holding);
-			world.Events().Emit(Trade::Consumed{fuel.reactionMassItemId, bought});
+			world.Events().Emit(Trade::Consumed{fuel.reactionMassItemId, bought, record.dockedAt});
 			World::Fuel &held = registry.get<World::Fuel>(ship);
 			held.reactionMass = std::min(
 			    tanks->reactionMass,
@@ -1018,6 +1043,13 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return Result::InsufficientFunds;
 
 	account.balance -= terms.cost;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "fitting",
+	        .companyId = ship.companyId,
+	        .shipId = upgrade.shipId,
+	        .placeId = ship.dockedAt,
+	        .credits = -terms.cost});
 	registry.emplace_or_replace<World::Systems>(shipEntity, std::move(systems));
 	return Result::Succeeded;
 }
@@ -1298,6 +1330,14 @@ void Berth(SimWorld &world, const Rules &rules)
 		const std::int64_t paid = std::min({due, account.balance, kMaxCredits - venue.balance});
 		account.balance -= paid;
 		venue.balance += paid;
+		if (paid > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "berth",
+			        .companyId = record.companyId,
+			        .shipId = registry.get<const World::Identity>(ship).id,
+			        .placeId = record.dockedAt,
+			        .credits = -paid});
 
 		// The hour's fee is a holding charge of the lot a standing job has aboard (D-097).
 		if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
