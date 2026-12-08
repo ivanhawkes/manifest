@@ -1,14 +1,20 @@
-// manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>] [--activity <directory>]:
+// manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>] [--activity <directory>]
+// [--established <bps>]:
 // balances trading without a server (L01, L76), its activity log in the directory where one is given.
 // It provisions the players and puts each one's ship on a standing policy, as manifest-bot does, then
 // steps the world, printing each trade as it is chosen and, every few hours, how many ships make for
-// each venue, what the companies hold, what they have hauled and how the regions fare. A development
-// tool, not shipped. A start that fails exits 1, a bad command line 2.
+// each venue, what the companies hold, what they have hauled and how the regions fare. Established, the
+// world is one well under way (the user's, 2026-12-09): the companies start with 50,000 to 500,000
+// credits, and Bot1 is a magnate who governs the Phestos Highlands, owns the scenario's freighter and
+// pulse carrier and scales every fare of Phestos's gates to the basis points. A development tool, not
+// shipped. A start that fails exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
 #include <manifest/host/ActivityLog.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
+#include <manifest/procurement/Procurement.h>
 #include <manifest/space/Lanes.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
 
 #include <algorithm>
@@ -44,6 +50,9 @@ struct Arguments
 	std::uint64_t hours{48};
 	std::uint64_t every{6};
 	std::string activity;
+
+	// The magnate's gates' fare scale; 0 for a new world.
+	std::uint64_t established{0};
 };
 
 
@@ -52,7 +61,7 @@ int Usage()
 	std::fputs(
 	    std::format(
 	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>] "
-	        "[--activity <directory>]\n",
+	        "[--activity <directory>] [--established <bps>]\n",
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
@@ -72,10 +81,11 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 			arguments.activity = rest[index + 1];
 			continue;
 		}
-		std::uint64_t *pValue = rest[index] == "--players" ? &arguments.players
-		                        : rest[index] == "--hours" ? &arguments.hours
-		                        : rest[index] == "--every" ? &arguments.every
-		                                                   : nullptr;
+		std::uint64_t *pValue = rest[index] == "--players"       ? &arguments.players
+		                        : rest[index] == "--hours"       ? &arguments.hours
+		                        : rest[index] == "--every"       ? &arguments.every
+		                        : rest[index] == "--established" ? &arguments.established
+		                                                         : nullptr;
 		const std::string_view text = rest[index + 1];
 		if (!pValue)
 			return std::nullopt;
@@ -131,11 +141,74 @@ const std::string &Target(const Manifest::World::Job &job)
 }
 
 
+constexpr std::string_view kMagnate = "Bot1";
+
+
+// The companies' wealth and the magnate's homeworld, ships and gates, as Arguments::established says.
+void Establish(
+    Jettison::Sim::SimWorld &world, const Manifest::Host::Services &services,
+    Manifest::Host::ActivityLog *pActivity, std::uint64_t scaleBps)
+{
+	constexpr std::int64_t kMagnateCredits = 20'000'000;
+	constexpr std::int64_t kWealthStep = 50'000;
+	constexpr std::int64_t kWealthSteps = 10;
+	constexpr std::int64_t kDevelopmentLimit = 2'000'000;
+	const std::string home = "RegionPhestosHighlands";
+	entt::registry &registry = world.Registry();
+	std::string magnateId;
+	std::int64_t number = 0;
+	for (const auto &[entity, identity, company] :
+	     registry.view<const Manifest::World::Identity, const Manifest::World::Company>().each())
+	{
+		if (!company.principalId.starts_with("Bot"))
+			continue;
+		const bool magnate = company.principalId == kMagnate;
+		if (magnate)
+			magnateId = identity.id;
+		registry
+		    .get<Manifest::World::Account>(services.identities.Find(Kind::CompanyAccount, identity.id))
+		    .balance = magnate ? kMagnateCredits : (1 + number++ % kWealthSteps) * kWealthStep;
+	}
+	const auto act = [&](std::string_view command, std::uint32_t version, const auto &payload)
+	{
+		Run(world, services, Actor{ActorKind::Principal, std::string{kMagnate}}, pActivity, command,
+		    version, payload);
+	};
+	namespace Company = Manifest::Company;
+	namespace Procurement = Manifest::Procurement;
+	act(Company::kFound, Company::kVersion, Company::Found{home, magnateId, "Highlands"});
+	act(Company::kApply, Company::kVersion, Company::Apply{"OrganisationAlbaPortAuthority"});
+	for (const char *pGrant : {"GrantFreighterMedium", "GrantPulseCarrier"})
+		act(Company::kClaim, Company::kVersion, Company::Claim{pGrant});
+
+	// Its development: the last rank of each skill, tendered for it.
+	for (const char *pSkill :
+	     {"Agriculture", "Irrigation", "WaterTreatment", "Mining", "Smelting", "Construction"})
+		act(Procurement::kQueue, Procurement::kVersion,
+		    Procurement::Queue{home, std::format("Project{}5", pSkill)});
+	act(Procurement::kSetDevelopment, Procurement::kVersion,
+	    Procurement::SetDevelopment{home, true, kDevelopmentLimit});
+	const std::string &governorId =
+	    registry.get<const Manifest::World::Region>(services.identities.Find(Kind::Region, home))
+	        .governorId;
+	std::vector<std::string> gates;
+	for (const auto &[entity, fare] : registry.view<const Manifest::World::GateFare>().each())
+		if (fare.operatorId == governorId)
+			gates.push_back(fare.gateId);
+	for (const std::string &gateId : gates)
+		act(Manifest::Travel::kSetFareScale, Manifest::Travel::kVersion,
+		    Manifest::Travel::SetFareScale{gateId, static_cast<int>(scaleBps)});
+}
+
+
 struct Trader
 {
 	entt::entity ship{entt::null};
 	entt::entity account{entt::null};
 	Manifest::World::Job last;
+
+	// Not counted in the companies' wealth.
+	bool magnate{false};
 };
 
 
@@ -146,6 +219,8 @@ void Report(
 	std::map<std::string, int> making;
 	std::map<std::string, int> trades;
 	std::int64_t wealth = 0;
+	std::int64_t companies = 0;
+	std::optional<std::int64_t> magnate;
 	int blocked = 0;
 	int laden = 0;
 	for (const Trader &trader : traders)
@@ -153,7 +228,12 @@ void Report(
 		const auto &job = registry.get<const Manifest::World::Job>(trader.ship);
 		++making[Target(job)];
 		++trades[std::format("{} {}>{}", job.itemId, job.sourceId, job.destinationId)];
-		wealth += registry.get<const Manifest::World::Account>(trader.account).balance + job.cost;
+		const std::int64_t balance =
+		    registry.get<const Manifest::World::Account>(trader.account).balance;
+		if (trader.magnate)
+			magnate = magnate.value_or(balance) + job.cost;
+		wealth += trader.magnate ? 0 : balance + job.cost;
+		companies += trader.magnate ? 0 : 1;
 		blocked += job.blockage != Manifest::World::Blockage::None ? 1 : 0;
 		laden += job.blockage != Manifest::World::Blockage::None && job.totes > 0 ? 1 : 0;
 	}
@@ -265,10 +345,12 @@ void Report(
 	        laden)
 	        .c_str(),
 	    stdout);
+	if (magnate)
+		std::fputs(std::format("magnate: {} credits\n", *magnate).c_str(), stdout);
 	std::fputs(
 	    std::format(
 	        "hour {}: {} full steps, wealth {} a company, {} blocked; {} venues:{}; {} trades:{}\n",
-	        minute / kMinutesPerHour, full, wealth / static_cast<std::int64_t>(traders.size()), blocked,
+	        minute / kMinutesPerHour, full, wealth / std::max<std::int64_t>(companies, 1), blocked,
 	        making.size(), line(making), trades.size(), line(trades))
 	        .c_str(),
 	    stdout);
@@ -293,6 +375,8 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		    Manifest::Company::kProvision, Manifest::Company::kVersion,
 		    Manifest::Company::Provision{name, name, name + " Co", name + " Ship"});
 	}
+	if (arguments.established != 0)
+		Establish(world, services, pActivity, arguments.established);
 	std::vector<Trader> traders;
 	std::vector<std::pair<std::string, std::string>> ships;
 	for (const auto &[entity, identity, ship] :
@@ -305,7 +389,11 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		if (!principal.starts_with("Bot"))
 			continue;
 		ships.emplace_back(principal, identity.id);
-		traders.push_back({entity, services.identities.Find(Kind::CompanyAccount, ship.companyId), {}});
+		traders.push_back(
+		    {entity,
+		     services.identities.Find(Kind::CompanyAccount, ship.companyId),
+		     {},
+		     arguments.established != 0 && principal == kMagnate});
 	}
 	std::uint64_t bot = 0;
 	for (const auto &[principal, shipId] : ships)

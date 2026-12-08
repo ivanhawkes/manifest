@@ -84,3 +84,10 @@ On b4cfebc, 15 ships for 108 hours and 30 for 60, both stopped there:
 - **Most of the ranks' tenders went untaken,** 32 of the first 36, each more than one small company could buy or a
   broker's ladder showed; and the three gold colonies paid no upkeep, keeping back the wages of a gold batch they
   could never fund. Both fixed in 99c2d9b.
+- **A contract a day each is all the companies take,** and a rank took about eight, so 15 ships would have needed 11
+  days to raise every region once; at hour 84 none had risen. Each rank now takes half the goods, and upkeep uses them
+  again over 60 days instead of 120.
+
+**Balance runs start from a world well under way** (the user's, 2026-12-09), players having made their mark on it:
+`manifest-traders --established <bps>` gives the companies 50,000 to 500,000 credits and makes Bot1 a magnate, who
+governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales the fares of Phestos's gates.

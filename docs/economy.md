@@ -132,7 +132,7 @@ A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to k
   of the rate at rank 0. A market row's `production` is its region's at the ranks the scenario starts it
   at. `happinessPerRank` raises the level its supplies keep its happiness at.
 - **Upkeep.** On each day's last step (`Upkeep`) a rank uses its own project's inputs, spread over
-  `upkeepDays` (120), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
+  `upkeepDays` (60), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
   fifth. The employer buys whole totes at the region's venue, at up to `upkeepMarkup` (2) times the going
   ask, keeping back its batches' wages, and what is left of an opened tote waits for the next day.
 - **Unpaid, a rank stagnates.** How well it is kept up, 0 to 1, moves a fifth of the way a day to the share
