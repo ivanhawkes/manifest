@@ -537,7 +537,7 @@ bool Governs(const entt::registry &registry, const Rules &rules, const std::stri
 // serves the region, the planet's main one (D-132).
 void TakeGates(
     entt::registry &registry, const Rules &rules, const std::string &regionId,
-    const std::string &organisationId)
+    const std::string &organisationId, const std::string &companyId)
 {
 	const Content::ScenarioDefinition &scenario =
 	    rules.content.scenarios.find(rules.content.scenario)->second;
@@ -566,7 +566,10 @@ void TakeGates(
 			        return (lane.fromPlanetId == planet->planetId && lane.fromGate == fare.gateId) ||
 			               (lane.toPlanetId == planet->planetId && lane.toGate == fare.gateId);
 		        }))
+		{
 			fare.operatorId = organisationId;
+			fare.companyId = companyId;
+		}
 }
 
 
@@ -601,7 +604,7 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	    Created(world, identities, Kind::Organisation, organisationId),
 	    Content::OrganisationKind::Polity, found.displayName, actor.id);
 	registry.get<World::Region>(region).governorId = organisationId;
-	TakeGates(registry, rules, found.regionId, organisationId);
+	TakeGates(registry, rules, found.regionId, organisationId, found.companyId);
 	paying.balance -= price;
 	treasury.balance += price;
 	world.Events().Emit(

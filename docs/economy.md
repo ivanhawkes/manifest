@@ -217,7 +217,7 @@ entirely is a severity of 1/4.5.
 
 - **Health** loses each need's `healthLost` times its unmet share (`Trade::HealthLost`,
   [D-141](decision-ledger.md#d-141)): 16 points for none of one, so a region with no water settles at 84, and
-  one with nothing at all at 20. What else may come to harm a region has those.
+  one with nothing at all at 20. [Overwork](#overwork) takes up to 10 more, and what else may harm a region has the rest.
 - **Happiness** has drivers of its own ([below](#happiness)), and no shortage of an essential lowers it.
 
 Each moves its `condition.*PerHour` share of the way in an hour, happiness twice as
@@ -237,6 +237,7 @@ Bread and circuses ([D-142](decision-ledger.md#d-142)), in points of 100 from `h
 | Something new | 10 | What each class has bought of them these last 3 days |
 | Variety | 20 | How many of the eight staples its venue's broker has to sell |
 | Public works | 20 | The ranks of buildings and roads, 4 each, as well as they are kept up ([ranks](#ranks)) |
+| Overwork | -40 | The quota its governor sets ([below](#overwork)) |
 
 A region's people are in six **classes** by income (`classes`), each with a part of the household account's
 credits (`World::ClassHome`):
@@ -256,6 +257,18 @@ Last, each spends up to a tenth of its funds a day on its people's share of the 
 A poor class holds only what its wages leave, so low wages, the wage tax and dear food all reach its happiness
 through the shops. The region's happiness goes by each class's numbers: the top 1% barely moves it
 (`Trade::Contentment`).
+
+### Overwork
+
+A governor may drive a region's people past the normal rate of work. `Manifest.Trade.SetQuota`
+(`Trade::SetQuota{regionId, quotaBps}`), sent by the principal directing its governor, sets its quota from 10,000
+basis points, the normal rate, to `overwork.maxBps` (15,000), refused as the wage tax is. Its batches go that much
+faster from the next step, and pay their wages as fast.
+
+At its most the quota takes 40 points of happiness and 10 of health from the levels they settle at, and a lower one
+its share (`Trade::Overworked`). Both take days to fall, so a short push pays, and a long one comes down to about a
+sixth more made. An AI governor never sets one. Every player sees each region's
+(`Query::RegionView::quotaBps`), and the console's `quota` command sends the player's.
 
 ### Fast-forward
 

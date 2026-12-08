@@ -24,6 +24,13 @@ double WorkRate(double health, double happiness, const Content::ConditionTuning 
 }
 
 
+double Overworked(int quotaBps, const Content::OverworkTuning &tuning)
+{
+	return static_cast<double>(quotaBps - World::kWholeBps) /
+	       static_cast<double>(tuning.maxBps - World::kWholeBps);
+}
+
+
 namespace
 {
 // The share of a need gone unmet, 0 to 1.

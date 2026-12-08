@@ -115,6 +115,8 @@ std::optional<std::string> Broken(const Order &order)
 
 std::optional<std::string> Broken(const Region &region)
 {
+	if (region.quotaBps < kWholeBps)
+		return "a region's quota is below the normal rate";
 	if (region.wageTaxBps < 0 || region.wageTaxBps > kWholeBps)
 		return "a region's wage-tax rate is not a share of its wages";
 	return std::nullopt;
@@ -601,7 +603,8 @@ void RegisterTypes()
 		    .Field<&Region::population>("population", kSaved)
 		    .Field<&Region::health>("health", kSaved)
 		    .Field<&Region::happiness>("happiness", kSaved)
-		    .Field<&Region::wageTaxBps>("wageTaxBps", kSaved);
+		    .Field<&Region::wageTaxBps>("wageTaxBps", kSaved)
+		    .Field<&Region::quotaBps>("quotaBps", kSaved);
 		RegisterType<GateFare>("Manifest.World.GateFare")
 		    .Field<&GateFare::gateId>("gateId", kSaved)
 		    .Field<&GateFare::operatorId>("operatorId", kSaved)

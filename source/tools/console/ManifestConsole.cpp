@@ -321,13 +321,14 @@ std::string Describe(const Query::TenderView &view)
 std::string Describe(const Query::RegionView &region)
 {
 	std::string text = std::format(
-	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, wage tax {} bps",
+	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, quota {} bps, wage tax "
+	    "{} bps",
 	    region.regionId, region.planetId,
 	    region.governorId.empty() ? std::string{"open to founding"}
 	                              : std::format(
 	                                    "governed by {} ({}){}", region.governorName, region.governorId,
 	                                    region.playerGoverned ? ", a player's" : ""),
-	    region.population, region.health, region.happiness, region.wageTaxBps);
+	    region.population, region.health, region.happiness, region.quotaBps, region.wageTaxBps);
 	if (region.treasury)
 		text += std::format(", treasury {} credits", *region.treasury);
 	if (region.development)
@@ -602,6 +603,12 @@ void ManifestConsole::RegisterCommands()
 	    "basis points of the wages paid, withheld from the next payroll; the principal only when not "
 	    "connected",
 	    2, 3, [this](Arguments arguments) { return CommandTax(arguments); });
+	RegisterCommand(
+	    "quota",
+	    "quota [principal] <region> <quota bps>: queues a governor's quota for its region, in basis "
+	    "points of the normal rate of work, at a cost to its people's happiness and health; the "
+	    "principal only when not connected",
+	    2, 3, [this](Arguments arguments) { return CommandQuota(arguments); });
 	RegisterCommand(
 	    "fare",
 	    "fare [principal] <gate> <scale bps>: queues an operator's fare scale for its gate, in basis "
@@ -1364,6 +1371,20 @@ std::string ManifestConsole::CommandTax(Arguments arguments)
 	    arguments, 0, Trade::kSetWageTax, Trade::kVersion,
 	    Encode(
 	        Trade::SetWageTax{
+	            o[0], static_cast<int>(ParseCount(
+	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
+	        Trade::kVersion));
+}
+
+
+std::string ManifestConsole::CommandQuota(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 2> kNames{"region", "quota bps"};
+	const Arguments o = Operands(arguments, 0, "quota", kNames, 0);
+	return Queue(
+	    arguments, 0, Trade::kSetQuota, Trade::kVersion,
+	    Encode(
+	        Trade::SetQuota{
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Trade::kVersion));

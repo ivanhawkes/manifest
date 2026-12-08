@@ -536,9 +536,27 @@ TEST_CASE(
 	CHECK(atDear - weighed() == dear - usual);
 	fare.scaleBps = 25'000;
 
+	// Owned by her company, the gate's toll comes back to it, less the fifth Phestos's regions take
+	// (D-143).
+	fare.companyId = "Company1";
+	const auto treasuries = [&]
+	{
+		std::int64_t held = 0;
+		for (const auto [entity, region, identity] :
+		     registry.view<const World::Region, const World::Identity>().each())
+			if (region.planetId == "PlanetPhestos")
+				held += registry
+				            .get<const World::Account>(
+				                hosted.services.identities.Find(Kind::PublicAccount, identity.id))
+				            .balance;
+		return held;
+	};
+	const std::int64_t before = treasuries();
+	const std::int64_t tax = dear / 5;
 	const std::int64_t fee = hosted.DockingFee(kNereida);
 	REQUIRE(hosted.Go(kAda, kNereida) == Result::Succeeded);
-	CHECK(hosted.Balance() == 100'000 - fee - dear - way.jumps[1].toll);
+	CHECK(hosted.Balance() == 100'000 - fee - tax - way.jumps[1].toll);
+	CHECK(treasuries() == before + tax);
 }
 
 

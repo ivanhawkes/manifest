@@ -196,12 +196,14 @@ thrust, and its policy picks a share its tanks reach.
 A journey pays the toll of every gate it enters as it starts ([D-130](decision-ledger.md#d-130)). Each toll is
 the lane's, times the [fare scale](glossary.md#fare-scale) of the gate the ship enters by
 (`World::GateFare::scaleBps`), rounded down to a credit. `Travel::Plan` applies it, so a journey and a policy's
-estimate (`Policy::EstimateRoute`) use one figure. The fares go to the planet's regions, whoever sets the scale.
+estimate (`Policy::EstimateRoute`) use one figure. A gate a company owns (`World::GateFare::companyId`) pays its
+tolls to that company, less `gateFares.tollTaxBps` (2,000, a fifth) to the treasuries of the planet's regions
+([D-143](decision-ledger.md#d-143)). Any other gate's tolls all go to those treasuries.
 
 - **A gate of either kind starts at 10,000 basis points,** a scale of 1. Each of a pair has its own.
 - **Its operator is its planet's `gateOperatorId`,** the organisation running the planet's main station. Iphis
   and Zelia have no station, so no one operates their gates. A player who founds a homeworld in a region that
-  station serves takes the planet's gates over, their polity the operator from then on: in the `stargates`
+  station serves takes the planet's gates over, their polity the operator and their company the owner: in the `stargates`
   world, Phestos's, by founding in the Highlands (the user's, 2026-12-09).
 - **`Manifest.Travel.SetFareScale`** (`Travel::SetFareScale{gateId, scaleBps}`), sent by the player directing the
   operator, sets it for the journeys that start after it. No one else can, so an AI-run gate stays at 1.

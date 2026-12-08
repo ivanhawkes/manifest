@@ -192,6 +192,8 @@ class ManifestConsole
 
 	std::string CommandTax(Arguments arguments);
 
+	std::string CommandQuota(Arguments arguments);
+
 	std::string CommandFare(Arguments arguments);
 
 	std::string CommandBook(Arguments arguments);

@@ -923,6 +923,59 @@ TEST_CASE("A governor's wage tax set by command is withheld from the next payrol
 }
 
 
+TEST_CASE("A governor's quota drives the work on at once, and wears its people down")
+{
+	using Manifest::Command::Actor;
+	using Manifest::Command::ActorKind;
+	using Manifest::Command::Result;
+	const ContentSet &content = Trading();
+	const Content::OverworkTuning overwork = content.tuning.overwork;
+	Hosted hosted{content};
+	Hosted rested{content};
+	const Actor ada{ActorKind::Principal, "Ada"};
+	for (Hosted *const pHosted : {&hosted, &rested})
+		REQUIRE(
+		    pHosted->Run(
+		        Actor{ActorKind::Administrator, "host"}, Manifest::Company::kProvision,
+		        Manifest::Company::kVersion,
+		        Manifest::Company::Provision{"Ada", "Ada", "Co", "Kestrel"}) == Result::Succeeded);
+	const auto set = [&](std::string_view region, int quotaBps)
+	{ return hosted.Run(ada, kSetQuota, kVersion, SetQuota{std::string{region}, quotaBps}); };
+	CHECK(set("RegionNowhere", 12'000) == Result::UnknownTarget);
+	CHECK(set(kBriseisCoast, 12'000) == Result::NotAuthorised);
+	hosted.GovernorOf(kBriseisCoast).principalId = ada.id;
+	CHECK(set(kBriseisCoast, 9'999) == Result::InvalidQuantity);
+	CHECK(set(kBriseisCoast, overwork.maxBps + 1) == Result::RateTooHigh);
+	REQUIRE(set(kBriseisCoast, overwork.maxBps) == Result::Succeeded);
+
+	// Half as much again is worked in a step.
+	const auto progress = [](Hosted &of)
+	{ return of.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.at(0).progress; };
+	const double start = progress(hosted);
+	hosted.world.Step();
+	const double driven = progress(hosted) - start;
+	const double from = progress(rested);
+	rested.world.Step();
+	CHECK(driven == doctest::Approx(1.5 * (progress(rested) - from)).epsilon(0.001));
+
+	// Two hours on, they are the sicker and the sadder.
+	constexpr std::uint64_t kTwoHours = 7'200;
+	hosted.StepTo(kTwoHours);
+	rested.StepTo(kTwoHours);
+	CHECK(hosted.RegionOf(kBriseisCoast).health < rested.RegionOf(kBriseisCoast).health);
+	CHECK(hosted.RegionOf(kBriseisCoast).happiness < rested.RegionOf(kBriseisCoast).happiness - 1.0);
+
+	// Saved and loaded at its quota.
+	Hosted loaded{content};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.RegionOf(kBriseisCoast).quotaBps == overwork.maxBps);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	CHECK(Overworked(10'000, overwork) == 0.0);
+	CHECK(Overworked(12'500, overwork) == doctest::Approx(0.5));
+}
+
+
 TEST_CASE("An AI governor steers its wage tax each day towards its budget, within its bounds")
 {
 	// Briseis Coast's 25,000 people commit 500,000 credits and its treasury holds less; Phestos Vale's

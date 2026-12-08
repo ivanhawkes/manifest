@@ -112,6 +112,7 @@ sequenceDiagram
 | `project queue`, `project cancel` | `Manifest.Procurement.Queue`, `CancelProject` |
 | `development` | `Manifest.Procurement.SetDevelopment` |
 | `tax` | `Manifest.Trade.SetWageTax` |
+| `quota` | `Manifest.Trade.SetQuota` |
 | `fare` | `Manifest.Travel.SetFareScale` |
 
 The commands' rules belong to their modules: [companies](companies.md), [trading](trading.md),

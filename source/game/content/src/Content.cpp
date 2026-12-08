@@ -939,6 +939,18 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        std::max(fares.stargateMaxBps, fares.moongateMaxBps) <= 1'000'000,
 		    "gateFares", "needs 0 < minBps <= 10000 <= each most <= 1000000");
 		checker.Require(
+		    fares.tollTaxBps >= 0 && fares.tollTaxBps <= 10'000, "gateFares.tollTaxBps",
+		    "must be in [0, 10000]");
+		const OverworkTuning &overwork = tuning.overwork;
+		checker.Require(
+		    overwork.maxBps > 10'000 && overwork.maxBps <= 100'000 && NotNegative(overwork.happiness) &&
+		        overwork.happiness <= 100.0 && NotNegative(overwork.health) &&
+		        overwork.health + healthLost <= 100.0,
+		    "overwork",
+		    "needs maxBps in (10000, 100000], happiness in [0, 100], and health not below 0 nor, with "
+		    "the "
+		    "needs' healthLost, past 100");
+		checker.Require(
 		    Positive(tuning.production.batchSeconds), "production.batchSeconds", "must be above 0");
 		checker.Require(
 		    Fraction(tuning.production.wageShare) && tuning.production.wageShare < 1.0,

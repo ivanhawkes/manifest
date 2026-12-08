@@ -527,6 +527,18 @@ struct GateFareTuning
 	int minBps{0};
 	int stargateMaxBps{0};
 	int moongateMaxBps{0};
+
+	// What the regions below a company's gate take of its tolls (D-143), in basis points.
+	int tollTaxBps{0};
+};
+
+// What driving people past the normal rate does (D-142): a governor's quota goes up to maxBps of it,
+// which takes the points of happiness and of health given, and a lower one its share of them.
+struct OverworkTuning
+{
+	int maxBps{0};
+	double happiness{0.0};
+	double health{0.0};
 };
 
 struct TuningDefinition
@@ -539,6 +551,7 @@ struct TuningDefinition
 	ConditionTuning condition;
 	std::vector<PopulationClass> classes;
 	HappinessTuning happiness;
+	OverworkTuning overwork;
 	ProductionTuning production;
 	LifeSupportTuning lifeSupport;
 	FuelTuning fuel;

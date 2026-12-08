@@ -116,6 +116,7 @@ Snapshot Observe(
 		view.health = region.health;
 		view.happiness = region.happiness;
 		view.wageTaxBps = region.wageTaxBps;
+		view.quotaBps = region.quotaBps;
 		std::string_view director;
 		if (!region.governorId.empty())
 		{

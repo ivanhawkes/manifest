@@ -65,9 +65,10 @@ income rows are out of order and were read from its text. How each band is divid
 - A pulse drive's override goes on lowering happiness as it does.
 - Households buy optional goods only in a turn that met every essential. That has to go, or a shortage of salt would
   still take the circuses away.
-- Nothing sets a quota today: it is a new command of a region's governor, and an AI governor's choice.
-- Whether overwork costs health too, out of the 20 points no supply takes
-  ([D-141](../../../decision-ledger.md#d-141)), is open.
+- Nothing sets a quota today: it is a new command of a region's governor.
+- Overwork costs a little health too (the user's), out of the 20 points no supply takes
+  ([D-141](../../../decision-ledger.md#d-141)).
 
 **Step 1 built (2026-12-09):** the classes and every driver but overwork ([happiness](../../../economy.md#happiness)).
-**Step 2:** the quota, its governor's command and what overwork takes.
+**Step 2 built (2026-12-09):** the quota, its governor's command, and what overwork takes, 40 points of happiness and 10 of
+health at its most ([overwork](../../../economy.md#overwork)). An AI governor sets none yet.

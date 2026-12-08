@@ -25,6 +25,9 @@ inline constexpr std::string_view kEconomy = "manifest.economy";
 // floor at 0 to 1 at 100, and the two multiply (docs/economy.md, "Production").
 double WorkRate(double health, double happiness, const Content::ConditionTuning &tuning);
 
+// How far a quota drives people past the normal rate, 0 at kWholeBps to 1 at the tuning's maxBps.
+double Overworked(int quotaBps, const Content::OverworkTuning &tuning);
+
 // One need's interval: its weight, what it required and what was consumed, in its unit.
 struct NeedMet
 {

@@ -1016,6 +1016,11 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	Execute(session, "tax Ada RegionGlaukosNorth 5001");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetWageTax: RateTooHigh");
 
+	// And its quota.
+	Execute(session, "quota Ada RegionGlaukosNorth 12000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetQuota: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", quota 12000 bps");
+
 	// A gate's fare, of which this scenario has none.
 	Execute(session, "fare Ada GatePhestosKeleos 5000");
 	MANIFEST_CHECK_CONTAINS(

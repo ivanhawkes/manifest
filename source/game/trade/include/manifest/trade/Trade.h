@@ -60,6 +60,16 @@ struct SetWageTax
 	int rateBps{0};
 };
 
+// The command by which the principal directing a region's governor sets the rate its employer drives
+// people to work at (D-142), in basis points of the normal one, from the next step. It checks as
+// SetWageTax does, the quota at least 10,000 (InvalidQuantity) and at most the tuning's overwork.maxBps
+// (RateTooHigh).
+struct SetQuota
+{
+	std::string regionId;
+	int quotaBps{0};
+};
+
 // Raised (SimWorld::Events) as whole totes leave the world: a household's opened into its pantry, a
 // project's inputs as its work starts, a hold's opened totes used up for its ship's life support or
 // magazine, and reaction mass bought straight into a ship's tanks. Presentation's, and a ledger's that
@@ -85,6 +95,7 @@ struct Produced
 inline constexpr std::string_view kPlace = "Manifest.Trade.Place";
 inline constexpr std::string_view kCancel = "Manifest.Trade.Cancel";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
+inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";
 inline constexpr std::uint32_t kVersion = 1;
 
 // One matching pass settles at most this many fills, and one side of a venue's book for one item

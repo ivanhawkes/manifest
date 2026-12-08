@@ -124,6 +124,7 @@ struct RegionView
 	double health{0.0};
 	double happiness{0.0};
 	int wageTaxBps{0};
+	int quotaBps{0};
 	std::optional<std::int64_t> treasury{};
 
 	// Its projects in its queue's order, done and cancelled ones among them.

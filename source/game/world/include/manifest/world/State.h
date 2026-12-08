@@ -98,6 +98,10 @@ struct Region
 	// within the tuning's bounds, posted to every player and set by its governor.
 	int wageTaxBps{0};
 
+	// The rate its employer drives people to work at, in basis points of the normal one (D-142):
+	// kWholeBps to the tuning's overwork.maxBps, posted to every player and set by its governor.
+	int quotaBps{10'000};
+
 	bool operator==(const Region &) const = default;
 };
 
@@ -531,6 +535,10 @@ struct GateFare
 	std::string operatorId;
 	bool moongate{false};
 	int scaleBps{static_cast<int>(kWholeBps)};
+
+	// The company that owns it and takes its tolls, less the regions' tax (D-143); empty for one no
+	// player owns.
+	std::string companyId{};
 
 	bool operator==(const GateFare &) const = default;
 };

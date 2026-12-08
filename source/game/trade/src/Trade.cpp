@@ -1366,6 +1366,14 @@ std::optional<World::Batch> Start(
 }
 
 
+// The share of its normal rate a region's production works at: its condition's, driven by its quota.
+double WorkedAt(const Rules &rules, const World::Region &region)
+{
+	return WorkRate(region.health, region.happiness, rules.condition) *
+	       static_cast<double>(region.quotaBps) / static_cast<double>(World::kWholeBps);
+}
+
+
 // The share of what a rank gives that its upkeep leaves it.
 double KeptShare(const Rules &rules, const World::SkillRank &skill)
 {
@@ -1401,7 +1409,7 @@ void Produce(SimWorld &world, const Rules &rules)
 		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
 		const World::Region &region = registry.get<const World::Region>(regionEntity);
 		const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
-		const double rate = WorkRate(region.health, region.happiness, rules.condition);
+		const double rate = WorkedAt(rules, region);
 		const int taxBps = region.wageTaxBps;
 		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
 		World::Production production = registry.get<const World::Production>(employer);
@@ -1913,9 +1921,11 @@ void Households(SimWorld &world, const Rules &rules)
 		for (const Content::RankedSkill &skill : tuning.ranks.skills)
 			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
 				happiness += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
+		const double overworked = Overworked(region.quotaBps, tuning.overwork);
 		const Condition condition = Updated(
-		    {region.health, region.happiness}, HealthLost(met), happiness,
-		    rules.intervalSeconds / 3'600.0, rules.condition);
+		    {region.health, region.happiness}, HealthLost(met) + tuning.overwork.health * overworked,
+		    happiness - tuning.overwork.happiness * overworked, rules.intervalSeconds / 3'600.0,
+		    rules.condition);
 		region.health = condition.health;
 		region.happiness = condition.happiness;
 		registry.replace<World::Region>(regionEntity, std::move(region));
@@ -1923,20 +1933,46 @@ void Households(SimWorld &world, const Rules &rules)
 }
 
 
+// Whether the sender directs the governor of the region named: Succeeded, or why not.
+Result Directs(
+    const entt::registry &registry, const Rules &rules, const Actor &actor, const std::string &regionId)
+{
+	const entt::entity entity = rules.identities.Find(Kind::Region, regionId);
+	if (entity == entt::null)
+		return Result::UnknownTarget;
+	const entt::entity governor =
+	    rules.identities.Find(Kind::Organisation, registry.get<const World::Region>(entity).governorId);
+	if (governor == entt::null)
+		return Result::NotAuthorised;
+	const std::string &director = registry.get<const World::Organisation>(governor).principalId;
+	return director.empty() || director != actor.id ? Result::NotAuthorised : Result::Succeeded;
+}
+
+
+// SetQuota, from the principal directing the region's governor, checked before it writes.
+Result QuotaSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetQuota &set)
+{
+	if (const Result directs = Directs(world.Registry(), rules, actor, set.regionId);
+	    directs != Result::Succeeded)
+		return directs;
+	if (set.quotaBps < World::kWholeBps)
+		return Result::InvalidQuantity;
+	if (set.quotaBps > rules.pContent->tuning.overwork.maxBps)
+		return Result::RateTooHigh;
+	world.Registry().get<World::Region>(Require(rules, Kind::Region, set.regionId)).quotaBps =
+	    set.quotaBps;
+	return Result::Succeeded;
+}
+
+
 // SetWageTax, from the principal directing the region's governor, checked before it writes.
 Result WageTaxSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetWageTax &set)
 {
 	entt::registry &registry = world.Registry();
-	const entt::entity entity = rules.identities.Find(Kind::Region, set.regionId);
-	if (entity == entt::null)
-		return Result::UnknownTarget;
-	World::Region &region = registry.get<World::Region>(entity);
-	const entt::entity governor = rules.identities.Find(Kind::Organisation, region.governorId);
-	if (governor == entt::null)
-		return Result::NotAuthorised;
-	const std::string &director = registry.get<const World::Organisation>(governor).principalId;
-	if (director.empty() || director != actor.id)
-		return Result::NotAuthorised;
+	if (const Result directs = Directs(registry, rules, actor, set.regionId);
+	    directs != Result::Succeeded)
+		return directs;
+	World::Region &region = registry.get<World::Region>(Require(rules, Kind::Region, set.regionId));
 	if (set.rateBps < rules.wageTax.minBps)
 		return Result::InvalidQuantity;
 	if (set.rateBps > rules.wageTax.maxBps)
@@ -2103,8 +2139,7 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 			continue;
 		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
 		const World::Region &region = registry.get<const World::Region>(regionEntity);
-		const double work =
-		    world.FixedStep() * WorkRate(region.health, region.happiness, rules.condition);
+		const double work = world.FixedStep() * WorkedAt(rules, region);
 		visit(
 		    economy, Require(rules, Kind::Employer, economy.regionId), work,
 		    registry.get<const World::Knowledge>(regionEntity));
@@ -2320,6 +2355,9 @@ void RegisterTypes()
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
+		RegisterType<SetQuota>("Manifest.Trade.SetQuota")
+		    .Field<&SetQuota::regionId>("regionId", kSaved)
+		    .Field<&SetQuota::quotaBps>("quotaBps", kSaved);
 		return true;
 	}();
 	(void)registered;
@@ -2354,6 +2392,10 @@ void Register(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)
 	    { return WageTaxSet(on, *rules, actor, set); });
+	requests.Register<SetQuota>(
+	    std::string{kSetQuota}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const SetQuota &set)
+	    { return QuotaSet(on, *rules, actor, set); });
 
 	using Jettison::Ecs::Access;
 	const Access writes = Access::Of<World::Order>()

@@ -129,6 +129,14 @@ happiness:
   variety: 20
   varietyNeedId: NeedStapleFood
 
+# A governor may set a region's quota up to maxBps of the normal rate of work (D-142, the user's, 2026-12-09): that
+# much more is made at once, and people driven that hard lose these points of happiness and of health, less at
+# a lower quota. At its most, half as much again at first comes down to about a sixth as they tire. First guesses.
+overwork:
+  maxBps: 15000
+  happiness: 40
+  health: 10
+
 # A region's employer works each market row it makes in batches of whole totes, each about a day of the
 # row's rate (the user's choice, W04), its gross wage bill a share of the output's value at its base
 # price, reserved as the batch starts and paid as the work is done. A maker's goods sell at about 0.5
@@ -221,6 +229,9 @@ gateFares:
   minBps: 1000
   stargateMaxBps: 30000
   moongateMaxBps: 100000
+  # What the regions below a company's gate take of its tolls, the rest the company's (D-143, the user's,
+  # 2026-12-09).
+  tollTaxBps: 2000
 
 market:
   # What a venue takes from each side of a fill, in basis points of its gross (D-083).

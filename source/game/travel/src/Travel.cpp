@@ -299,8 +299,10 @@ void Inflict(
 }
 
 
-// The lanes' tolls paid to the public accounts of the regions on the planet each gate orbits, by region
-// ID, the remainder to the first; the far gate's where it has none, then the destination's account.
+// The lanes' tolls paid: to the company that owns the gate entered, less the tuning's tollTaxBps
+// (D-143), and that tax, or all of the toll of a gate no company owns, to the public accounts of the
+// regions on the planet the gate orbits, by region ID, the remainder to the first; the far gate's where
+// it has none, then the destination's account.
 void PayTolls(
     SimWorld &world, const Rules &rules, const std::vector<Content::Jump> &jumps,
     World::Account &destination)
@@ -323,12 +325,27 @@ void PayTolls(
 		std::vector<std::string> regions = regionsBy(jump.system, jump.gate);
 		if (regions.empty())
 			regions = regionsBy(jump.arrivalSystem, jump.arrivalGate);
+		std::int64_t due = jump.toll;
+		for (const auto [entity, fare] : registry.view<const World::GateFare>().each())
+			if (fare.gateId == jump.gate && !fare.companyId.empty())
+			{
+				due = jump.toll * rules.content.tuning.gateFares.tollTaxBps / World::kWholeBps;
+				registry.get<World::Account>(Required(rules, Kind::CompanyAccount, fare.companyId))
+				    .balance += jump.toll - due;
+				world.Events().Emit(
+				    World::Activity{
+				        .what = "toll-earned",
+				        .companyId = fare.companyId,
+				        .placeId = jump.gate,
+				        .toId = jump.arrivalGate,
+				        .credits = jump.toll - due});
+			}
 		if (regions.empty())
-			destination.balance += jump.toll;
+			destination.balance += due;
 		const auto count = static_cast<std::int64_t>(regions.size());
 		for (std::size_t at = 0; at < regions.size(); ++at)
 			registry.get<World::Account>(rules.identities.Find(Kind::PublicAccount, regions[at]))
-			    .balance += jump.toll / count + (at == 0 ? jump.toll % count : 0);
+			    .balance += due / count + (at == 0 ? due % count : 0);
 	}
 }
 
