@@ -95,9 +95,9 @@ void CreateInitialState(
 		    created, region.planetId, region.civilisationId, region.governorId, region.population,
 		    region.health, region.happiness, content.tuning.economy.wageTax.initialBps);
 		Knowledge &knowledge = registry.emplace<Knowledge>(created);
-		for (const Content::SkillSelection &skill : region.skills)
-			knowledge.skills.push_back(skill.skillId);
-		std::ranges::sort(knowledge.skills);
+		for (const Content::SkillRank &skill : region.skills)
+			knowledge.skills.push_back({skill.skillId, skill.rank});
+		std::ranges::sort(knowledge.skills, {}, &SkillRank::skillId);
 		Facilities &facilities = registry.emplace<Facilities>(created);
 		for (const Content::FacilityDefinition &facility : region.facilities)
 			// The content set holds every facility to having a kind.

@@ -267,6 +267,7 @@ procurement:
 projects:
   - projectId: ProjectBronzeMetallurgy
     requires: [{skillId: SkillSmelting}]
+    facility: Workshop
     inputs: [{itemId: ItemCopper, totes: 9}, {itemId: ItemTin, totes: 1}]
     workDays: 7
     # Its tenders' urgency, priced by need (D-102).
@@ -275,6 +276,7 @@ projects:
   # A guild of smelters, which a region queues before Bronze where it lacks the skill (D-110): test
   # values.
   - projectId: ProjectSmeltersGuild
+    facility: Workshop
     inputs: [{itemId: ItemCopper, totes: 3}]
     workDays: 3
     priorityPremium: 0.5

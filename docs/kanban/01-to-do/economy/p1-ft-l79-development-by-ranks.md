@@ -55,6 +55,7 @@ Five ranks, each built from goods of its own ages or earlier, so no region needs
 
 1. **Ranks in a region's `World::Knowledge`,** by skill, saved. A rank is a tuning project that raises its skill a
    rank, so the queue, tenders and traders serve it as they do Bronze; an AI governor queues its region's next.
+   **Built 2026-12-08** (D-139); the ranks' own projects come with step 5's data.
 2. **Recipes (L50):** a market row names the recipe its batches work. The employer buys the inputs at its venue,
    from what it has earned, and a batch starts only with them, as it does only with its wages.
 3. **Upkeep** is bought by the employer the same way, each day, less what is recycled. How well each rank is kept

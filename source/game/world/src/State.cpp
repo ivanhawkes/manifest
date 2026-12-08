@@ -399,11 +399,21 @@ const PaidPrice *Find(const Paid &paid, std::string_view itemId)
 
 std::optional<std::string> Broken(const Knowledge &knowledge)
 {
-	for (const std::vector<std::string> *pNames : {&knowledge.skills, &knowledge.recipes})
-		for (auto each = pNames->begin(); each != pNames->end(); ++each)
-			if (each->empty() || (each != pNames->begin() && *std::prev(each) >= *each))
-				return "a region's skills or recipes are not each named once, in name order";
+	for (auto each = knowledge.skills.begin(); each != knowledge.skills.end(); ++each)
+		if (each->skillId.empty() || each->rank < 1 ||
+		    (each != knowledge.skills.begin() && std::prev(each)->skillId >= each->skillId))
+			return "a region's skills are not each named once, in name order, at a rank from 1";
+	for (auto each = knowledge.recipes.begin(); each != knowledge.recipes.end(); ++each)
+		if (each->empty() || (each != knowledge.recipes.begin() && *std::prev(each) >= *each))
+			return "a region's recipes are not each named once, in name order";
 	return std::nullopt;
+}
+
+
+int RankOf(const Knowledge &knowledge, std::string_view skillId)
+{
+	const auto found = std::ranges::lower_bound(knowledge.skills, skillId, {}, &SkillRank::skillId);
+	return found == knowledge.skills.end() || found->skillId != skillId ? 0 : found->rank;
 }
 
 
@@ -749,6 +759,9 @@ void RegisterTypes()
 		    .Field<&PaidPrice::itemId>("itemId", kSaved)
 		    .Field<&PaidPrice::price>("price", kSaved);
 		RegisterType<Paid>("Manifest.World.Paid").Field<&Paid::prices>("prices", kSaved);
+		RegisterType<SkillRank>("Manifest.World.SkillRank")
+		    .Field<&SkillRank::skillId>("skillId", kSaved)
+		    .Field<&SkillRank::rank>("rank", kSaved);
 		RegisterType<Knowledge>("Manifest.World.Knowledge")
 		    .Field<&Knowledge::skills>("skills", kSaved)
 		    .Field<&Knowledge::recipes>("recipes", kSaved);

@@ -187,6 +187,9 @@ void RegisterTypes()
 		    .Field<&ItemSelection::itemId>("itemId", kDefined);
 		RegisterType<SkillSelection>("Manifest.SkillSelection")
 		    .Field<&SkillSelection::skillId>("skillId", kDefined);
+		RegisterType<SkillRank>("Manifest.SkillRank")
+		    .Field<&SkillRank::skillId>("skillId", kDefined)
+		    .Field<&SkillRank::rank>("rank", kDefined);
 		RegisterType<HullSelection>("Manifest.HullSelection")
 		    .Field<&HullSelection::hullId>("hullId", kDefined);
 		RegisterType<DriveSelection>("Manifest.DriveSelection")
@@ -292,14 +295,17 @@ void RegisterTypes()
 		    .Field<&ProcurementTuning::maxBids>("maxBids", kDefined)
 		    .Field<&ProcurementTuning::keptClosed>("keptClosed", kDefined)
 		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined);
+		RegisterEnum<FacilityKind>("Manifest.FacilityKind").Value<FacilityKind::Workshop>("Workshop");
 		RegisterType<ProjectDefinition>("Manifest.Project")
 		    .Field<&ProjectDefinition::projectId>("projectId", kDefined)
 		    .Field<&ProjectDefinition::requiredSkills>("requires", kDefined)
+		    .Field<&ProjectDefinition::facility>("facility", kDefined)
 		    .Field<&ProjectDefinition::inputs>("inputs", kDefined)
 		    .Field<&ProjectDefinition::workDays>("workDays", kDefined)
 		    .Field<&ProjectDefinition::priorityPremium>("priorityPremium", kDefined)
 		    .Field<&ProjectDefinition::unlocksRecipe>("unlocksRecipe", kDefined)
-		    .Field<&ProjectDefinition::teachesSkill>("teachesSkill", kDefined);
+		    .Field<&ProjectDefinition::teachesSkill>("teachesSkill", kDefined)
+		    .Field<&ProjectDefinition::rank>("rank", kDefined);
 		RegisterType<RecipeDefinition>("Manifest.Recipe")
 		    .Field<&RecipeDefinition::recipeId>("recipeId", kDefined)
 		    .Field<&RecipeDefinition::inputs>("inputs", kDefined)
@@ -355,7 +361,6 @@ void RegisterTypes()
 		RegisterEnum<OrganisationKind>("Manifest.OrganisationKind")
 		    .Value<OrganisationKind::Polity>("Polity")
 		    .Value<OrganisationKind::Corporation>("Corporation");
-		RegisterEnum<FacilityKind>("Manifest.FacilityKind").Value<FacilityKind::Workshop>("Workshop");
 		RegisterType<SystemDefinition>("Manifest.System")
 		    .Field<&SystemDefinition::systemId>("systemId", kDefined)
 		    .Field<&SystemDefinition::displayName>("displayName", kDefined)

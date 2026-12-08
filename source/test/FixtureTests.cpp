@@ -2574,7 +2574,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x43c4a6a1cf5c5eeeULL);
+	CHECK(hosted.world.StateHash() == 0x5084e2be9401d3e4ULL);
 }
 
 
@@ -2660,7 +2660,7 @@ void Found(Hosted &hosted)
 	    hosted.world.Registry()
 	        .get<const World::Knowledge>(
 	            hosted.services.identities.Find(Kind::Region, std::string{kNorth}))
-	        .skills == std::vector<std::string>{"SkillSmelting"});
+	        .skills == std::vector<World::SkillRank>{{"SkillSmelting", 1}});
 	CHECK(PhaseOf(hosted, kNorth, kBronze) == World::ProjectPhase::Tendering);
 }
 
@@ -2933,5 +2933,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x0527493ec8333d85ULL);
+	CHECK(hosted.world.StateHash() == 0xa6fa4131ec76477cULL);
 }

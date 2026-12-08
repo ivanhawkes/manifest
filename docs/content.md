@@ -361,7 +361,7 @@ Beyond the per-list rules, a scenario is held to what the game needs to run:
 - Every venue that serves a region trades every item of every household need
   ([the regional economy](economy.md)).
 - A region's project names a tuning project, its region knows the project's prerequisites and has
-  an operational workshop, and some venue produces each input of the project and its recipe.
+  its facility operational, and some venue produces each input of the project and its recipe.
 - The starter venue is public and operational, and has more life-support connections and more
   non-display berths the starter hull fits than the scenario has traders, so a player can always
   start there ([D-089](decision-ledger.md#d-089), [stations](stations.md)).

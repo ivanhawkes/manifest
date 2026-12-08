@@ -266,7 +266,7 @@ and market observations](trading.md).
 ### Facility
 
 A region's built facility (`World::Facility`), seeded by the scenario: for now only a workshop,
-operational or not. A [project](#project) works only while its region has an operational workshop.
+operational or not. A [project](#project) that names one works only while its region has it operational.
 See [regions, governors and public projects](governance.md).
 
 ### Fast-forward
@@ -420,7 +420,7 @@ A body of a star system (`Space::BodyKind::JumpPoint`) where a [lane](#lane) end
 
 ### Knowledge
 
-What a region knows (`World::Knowledge`): its skills, by skill node ID, and the [recipes](#recipe)
+What a region knows (`World::Knowledge`): its skills, by skill node ID, each at a [rank](#rank), and the [recipes](#recipe)
 its projects have unlocked there, which outlast the facility that worked them. See [regions,
 governors and public projects](governance.md).
 
@@ -608,8 +608,9 @@ world state. An NPC's principal is the world's own. See [the hosted world](world
 ### Project
 
 A region's public project (`World::Project`, a `Content::ProjectDefinition`): it gathers its inputs
-through [tenders](#tender), consumes them once all are held, works its days while the region has an
-operational workshop, and then unlocks a [recipe](#recipe) or teaches a skill in that region. See
+through [tenders](#tender), consumes them once all are held, works its days while the facility it
+names, if any, is operational, and then unlocks a [recipe](#recipe) or raises a skill a [rank](#rank) in
+that region. See
 [regions, governors and public projects](governance.md).
 
 ### Provisioning
@@ -626,6 +627,12 @@ A step in which a system would write nothing a formula of the clock cannot give.
 system declares its next busy step (`Jettison::Sim::Quiet`) so the world can
 [fast-forward](#fast-forward). See Jettison's [quiet
 step](../../jettison/docs/glossary.md#quiet-step).
+
+### Rank
+
+How far a region has developed a skill (`World::SkillRank`), from 1 to the skill's last tier. A
+[project](#project) raises it one at a time, and nothing takes it back. See [regions, governors and
+public projects](governance.md#projects-and-the-queue).
 
 ### Reaction mass
 

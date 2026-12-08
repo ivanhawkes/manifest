@@ -6,7 +6,7 @@ skill-base:
       description: Extracts resources from the environment
       nodeType: Skill
       requires: []
-      maxTiers: 3
+      maxTiers: 5
       resourceCostPerTier: 1
       targetEffectID: null
       exclusiveGroupId: null
@@ -19,7 +19,7 @@ skill-base:
       description: Processes ores into usable metals
       nodeType: Skill
       requires: []
-      maxTiers: 3
+      maxTiers: 5
       resourceCostPerTier: 1
       targetEffectID: null
       exclusiveGroupId: null
@@ -34,7 +34,7 @@ skill-base:
       requires:
         - nodeId: SkillIrrigation
           requiredTier: 1
-      maxTiers: 3
+      maxTiers: 5
       resourceCostPerTier: 1
       targetEffectID: null
       exclusiveGroupId: null
@@ -49,7 +49,7 @@ skill-base:
       requires:
         - nodeId: SkillAgriculture
           requiredTier: 1
-      maxTiers: 3
+      maxTiers: 5
       resourceCostPerTier: 1
       targetEffectID: null
       exclusiveGroupId: null
@@ -62,7 +62,7 @@ skill-base:
       description: Cultivates crops from the environment
       nodeType: Skill
       requires: []
-      maxTiers: 3
+      maxTiers: 5
       resourceCostPerTier: 1
       targetEffectID: null
       exclusiveGroupId: null

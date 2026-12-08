@@ -53,6 +53,13 @@ struct SkillSelection
 	std::string skillId;
 };
 
+// A skill at a rank: what a region knows, or a project requires of it.
+struct SkillRank
+{
+	std::string skillId;
+	int rank{1};
+};
+
 struct HullSelection
 {
 	std::string hullId;
@@ -403,13 +410,20 @@ struct ProcurementTuning
 	std::uint32_t untakenDays{0};
 };
 
+enum class FacilityKind
+{
+	Workshop
+};
+
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
-// days of work while its workshop is operational, unlocking its recipe or teaching its skill in that
-// region, one of the two (D-110).
+// days of work, unlocking its recipe or teaching its skill in that region, one of the two (D-110).
 struct ProjectDefinition
 {
 	std::string projectId;
-	std::vector<SkillSelection> requiredSkills;
+	std::vector<SkillRank> requiredSkills;
+
+	// What its region must have operational to work it; none for one worked on the land.
+	std::optional<FacilityKind> facility;
 	std::vector<ItemTotes> inputs;
 	std::uint32_t workDays{0};
 
@@ -418,6 +432,9 @@ struct ProjectDefinition
 	double priorityPremium{0.0};
 	std::string unlocksRecipe;
 	std::string teachesSkill;
+
+	// The rank it raises its skill to, from the one below (L79).
+	int rank{1};
 };
 
 struct RecipeDefinition
@@ -469,11 +486,6 @@ enum class OrganisationKind
 {
 	Polity,
 	Corporation
-};
-
-enum class FacilityKind
-{
-	Workshop
 };
 
 // A star system: a Jettison frame, Sim::FrameId(systemId), its bodies in the Space.StarSystem of that
@@ -559,7 +571,7 @@ struct RegionDefinition
 	double happiness{0.0};
 
 	// What the region knows.
-	std::vector<SkillSelection> skills;
+	std::vector<SkillRank> skills;
 	std::vector<FacilityDefinition> facilities;
 
 	// Its public projects, each a tuning project.

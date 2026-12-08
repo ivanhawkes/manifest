@@ -41,12 +41,19 @@ struct Plan
 {
 	World::ProjectNeeds needs;
 	std::vector<Content::ItemTotes> inputs;
-	std::vector<std::string> skills;
 
-	// What it gives its region once done: a recipe or a skill.
+	// The ranks it requires, the one below its own among them.
+	std::vector<Content::SkillRank> skills;
+	std::optional<Content::FacilityKind> facility;
+
+	// What it gives its region once done: a recipe or a skill at its rank.
 	std::string recipeId;
 	std::string skillId;
+	int rank{1};
 	double priorityPremium{0.0};
+
+	// Whether some venue makes each of its inputs.
+	bool supplied{false};
 };
 
 // A region as the scenario gives it: the venues serving it, in the scenario's order.
@@ -94,13 +101,11 @@ entt::entity Required(const Rules &rules, Kind kind, const std::string &id)
 // ─── Projects ───
 
 
-bool Operational(const World::Facilities &facilities)
+bool Operational(const Plan &plan, const World::Facilities &facilities)
 {
-	// shortcut: every project is metallurgy's, worked at a workshop (Content.cpp's CheckProjects);
-	// a project names its facility when a second needs another.
-	return std::ranges::any_of(
-	    facilities.facilities, [](const World::Facility &facility)
-	    { return facility.kind == Content::FacilityKind::Workshop && facility.operational; });
+	return !plan.facility || std::ranges::any_of(
+	                             facilities.facilities, [&](const World::Facility &facility)
+	                             { return facility.kind == plan.facility && facility.operational; });
 }
 
 
@@ -114,13 +119,26 @@ std::uint64_t Held(const World::Stock &stock, std::string_view itemId)
 }
 
 
+bool Known(const Plan &plan, const World::Knowledge &knowledge)
+{
+	return std::ranges::all_of(
+	    plan.skills, [&](const Content::SkillRank &skill)
+	    { return World::RankOf(knowledge, skill.skillId) >= skill.rank; });
+}
+
+
+// Whether the region already knows the skill the plan teaches, at its rank or past it.
+bool Taught(const Plan &plan, const World::Knowledge &knowledge)
+{
+	return !plan.skillId.empty() && World::RankOf(knowledge, plan.skillId) >= plan.rank;
+}
+
+
 bool Startable(const Plan &plan, const World::Stock &stock, const World::Knowledge &knowledge)
 {
-	for (const std::string &skill : plan.skills)
-		if (!std::ranges::binary_search(knowledge.skills, skill))
-			return false;
-	return std::ranges::all_of(
-	    plan.needs.inputs, [&](const auto &input) { return Held(stock, input.first) >= input.second; });
+	return Known(plan, knowledge) && std::ranges::all_of(
+	                                     plan.needs.inputs, [&](const auto &input)
+	                                     { return Held(stock, input.first) >= input.second; });
 }
 
 
@@ -135,15 +153,29 @@ struct Region
 Region RegionOf(const entt::registry &registry, const Rules &rules, const World::Project &project)
 {
 	const entt::entity region = Required(rules, Kind::Region, project.regionId);
-	return {region, Operational(registry.get<const World::Facilities>(region))};
+	return {
+	    region,
+	    Operational(rules.plans.at(project.projectId), registry.get<const World::Facilities>(region))};
 }
 
 
-// Adds the ID to the sorted list, once.
-void Learn(std::vector<std::string> &known, const std::string &id)
+// Adds what the plan gives to what its region knows, once, a skill raised to the plan's rank.
+void Learn(World::Knowledge &knowledge, const Plan &plan)
 {
-	if (const auto at = std::ranges::lower_bound(known, id); at == known.end() || *at != id)
-		known.insert(at, id);
+	if (!plan.recipeId.empty())
+	{
+		const auto at = std::ranges::lower_bound(knowledge.recipes, plan.recipeId);
+		if (at == knowledge.recipes.end() || *at != plan.recipeId)
+			knowledge.recipes.insert(at, plan.recipeId);
+	}
+	if (plan.skillId.empty() || Taught(plan, knowledge))
+		return;
+	const auto at =
+	    std::ranges::lower_bound(knowledge.skills, plan.skillId, {}, &World::SkillRank::skillId);
+	if (at == knowledge.skills.end() || at->skillId != plan.skillId)
+		knowledge.skills.insert(at, {plan.skillId, plan.rank});
+	else
+		at->rank = plan.rank;
 }
 
 
@@ -215,11 +247,7 @@ void Work(SimWorld &world, const Rules &rules)
 		if (++project.worked < plan.needs.workSteps)
 			continue;
 		project.phase = ProjectPhase::Done;
-		World::Knowledge &knowledge = registry.get<World::Knowledge>(region.entity);
-		if (!plan.recipeId.empty())
-			Learn(knowledge.recipes, plan.recipeId);
-		if (!plan.skillId.empty())
-			Learn(knowledge.skills, plan.skillId);
+		Learn(registry.get<World::Knowledge>(region.entity), plan);
 		Advance(registry, project.regionId);
 	}
 }
@@ -798,6 +826,40 @@ Result Cancels(SimWorld &world, const Rules &rules, const Actor &actor, const Ca
 }
 
 
+// Puts the tuning project at the back of the region's queue: AlreadyQueued for one queued, under way or
+// done there, or whose rank the region knows.
+Result Enqueue(
+    entt::registry &registry, const Rules &rules, const std::string &regionId,
+    const std::string &projectId)
+{
+	const std::string id = World::ProjectId(regionId, projectId);
+	entt::entity entity = rules.pIdentities->Find(Kind::Project, id);
+	if (entity != entt::null &&
+	    registry.get<const World::Project>(entity).phase != ProjectPhase::Cancelled)
+		return Result::AlreadyQueued;
+	if (Taught(
+	        rules.plans.at(projectId),
+	        registry.get<const World::Knowledge>(Required(rules, Kind::Region, regionId))))
+		return Result::AlreadyQueued;
+	std::uint64_t last = 0;
+	for (const auto [other, project] : registry.view<const World::Project>().each())
+		if (project.regionId == regionId)
+			last = std::max(last, project.queued);
+	if (entity == entt::null)
+	{
+		entity = rules.pIdentities->Create(registry, Kind::Project, id);
+		JETTISON_VERIFY(entity != entt::null);
+		registry.emplace<World::Project>(entity, regionId, projectId);
+		registry.emplace<World::Stock>(entity);
+	}
+	World::Project &project = registry.get<World::Project>(entity);
+	project.phase = ProjectPhase::Queued;
+	project.queued = last + 1;
+	Advance(registry, regionId);
+	return Result::Succeeded;
+}
+
+
 Result Queues(SimWorld &world, const Rules &rules, const Actor &actor, const Queue &queue)
 {
 	entt::registry &registry = world.Registry();
@@ -806,27 +868,7 @@ Result Queues(SimWorld &world, const Rules &rules, const Actor &actor, const Que
 		return Result::UnknownTarget;
 	if (!Directs(registry, rules, actor, queue.regionId))
 		return Result::NotAuthorised;
-	const std::string id = World::ProjectId(queue.regionId, queue.projectId);
-	entt::entity entity = rules.pIdentities->Find(Kind::Project, id);
-	if (entity != entt::null &&
-	    registry.get<const World::Project>(entity).phase != ProjectPhase::Cancelled)
-		return Result::AlreadyQueued;
-	std::uint64_t last = 0;
-	for (const auto [other, project] : registry.view<const World::Project>().each())
-		if (project.regionId == queue.regionId)
-			last = std::max(last, project.queued);
-	if (entity == entt::null)
-	{
-		entity = rules.pIdentities->Create(registry, Kind::Project, id);
-		JETTISON_VERIFY(entity != entt::null);
-		registry.emplace<World::Project>(entity, queue.regionId, queue.projectId);
-		registry.emplace<World::Stock>(entity);
-	}
-	World::Project &project = registry.get<World::Project>(entity);
-	project.phase = ProjectPhase::Queued;
-	project.queued = last + 1;
-	Advance(registry, queue.regionId);
-	return Result::Succeeded;
+	return Enqueue(registry, rules, queue.regionId, queue.projectId);
 }
 
 
@@ -883,6 +925,29 @@ bool AiRun(const entt::registry &registry, const Rules &rules, const std::string
 }
 
 
+// An AI-run region with nothing under way queues the lowest rank it does not know (L79), of those it
+// could work today with goods some venue makes; of equals, the first by project ID.
+void Develop(entt::registry &registry, const Rules &rules, const std::string &regionId)
+{
+	if (Head(registry, regionId) != nullptr)
+		return;
+	const entt::entity region = Required(rules, Kind::Region, regionId);
+	const auto &knowledge = registry.get<const World::Knowledge>(region);
+	const auto &facilities = registry.get<const World::Facilities>(region);
+	const std::pair<const std::string, Plan> *pNext = nullptr;
+	for (const auto &entry : rules.plans)
+	{
+		const Plan &plan = entry.second;
+		if (!plan.skillId.empty() && plan.supplied && !Taught(plan, knowledge) &&
+		    Known(plan, knowledge) && Operational(plan, facilities) &&
+		    (pNext == nullptr || plan.rank < pNext->second.rank))
+			pNext = &entry;
+	}
+	if (pNext != nullptr)
+		(void)Enqueue(registry, rules, regionId, pNext->first);
+}
+
+
 // The AI issuer's tenders, as kTenders gives them; reliefs only on a turn's last step.
 void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 {
@@ -907,6 +972,8 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 				if (Live(tender) && tender.regionId == area.regionId)
 					committed += tender.budget;
 		}
+		else
+			Develop(registry, rules, area.regionId);
 		if (const World::Project *pHead = Head(registry, area.regionId); pHead != nullptr)
 		{
 			const std::string &projectId = pHead->projectId;
@@ -1070,6 +1137,11 @@ std::shared_ptr<Rules> MakeRules(
 	rules->turnSteps = std::max<std::uint64_t>(
 	    1, static_cast<std::uint64_t>(
 	           std::llround(content.tuning.economy.intervalSeconds / world.FixedStep())));
+	std::set<std::string, std::less<>> made;
+	for (const Content::VenueDefinition &venue : scenario.venues)
+		for (const Content::MarketEntry &entry : venue.market)
+			if (entry.production > 0.0)
+				made.insert(entry.itemId);
 	for (const Content::ProjectDefinition &project : content.tuning.projects)
 	{
 		Plan plan;
@@ -1077,10 +1149,16 @@ std::shared_ptr<Rules> MakeRules(
 		for (const Content::ItemTotes &input : project.inputs)
 			plan.needs.inputs.emplace(input.itemId, input.totes);
 		plan.needs.workSteps = Steps(project.workDays, world.FixedStep());
-		for (const Content::SkillSelection &skill : project.requiredSkills)
-			plan.skills.push_back(skill.skillId);
+		plan.supplied = std::ranges::all_of(
+		    project.inputs,
+		    [&](const Content::ItemTotes &input) { return made.contains(input.itemId); });
+		plan.skills = project.requiredSkills;
+		if (project.rank > 1)
+			plan.skills.push_back({project.teachesSkill, project.rank - 1});
+		plan.facility = project.facility;
 		plan.recipeId = project.unlocksRecipe;
 		plan.skillId = project.teachesSkill;
+		plan.rank = project.rank;
 		plan.priorityPremium = project.priorityPremium;
 		rules->plans.emplace(project.projectId, std::move(plan));
 	}
@@ -1214,12 +1292,12 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kTenders},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<
-	             World::Region, World::Organisation, World::Project, World::Stock, World::Pantry,
-	             World::Order, World::Broker, World::Company, World::Development>()
-	             .Writing<
-	                 World::Tender, World::Account, World::Identity, World::Bid, World::Development>(),
+	     .access = Access::Of<
+	                   World::Region, World::Organisation, World::Knowledge, World::Facilities,
+	                   World::Pantry, World::Order, World::Broker, World::Company, World::Development>()
+	                   .Writing<
+	                       World::Tender, World::Account, World::Identity, World::Bid,
+	                       World::Development, World::Project, World::Stock>(),
 	     .after = {std::string{Trade::kExpiry}},
 	     .run = [rules, &world](entt::registry &, double) { Tenders(world, *rules); },
 	     .before = {std::string{Trade::kEconomy}}},

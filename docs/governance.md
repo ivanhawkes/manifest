@@ -88,8 +88,10 @@ region view lists none open.
 
 A project is defined once, in the tuning's `projects` list (`Content::ProjectDefinition`): its
 required skills, its inputs in whole totes, its `workDays`, its `priorityPremium` (how urgently
-its tenders are priced) and exactly one of `unlocksRecipe` or `teachesSkill`. A region's
-`projects` in the scenario seed its queue, in order.
+its tenders are priced), the `facility` it is worked at, if any, and exactly one of `unlocksRecipe` or
+`teachesSkill`. One that teaches a skill raises it to its `rank` (1 unless given, at most the skill's
+`maxTiers`) and needs the rank below known. A region's `projects` in the scenario seed its queue, in
+order.
 
 A project's phase is `World::ProjectPhase`. The diagram shows how it moves.
 
@@ -101,9 +103,9 @@ stateDiagram-v2
     Queued --> Cancelled: CancelProject
     Tendering --> Cancelled: CancelProject
     Cancelled --> Queued: Queue again
-    Tendering --> Working: inputs held, skills known, workshop up
-    Working --> Paused: no operational workshop
-    Paused --> Working: workshop operational
+    Tendering --> Working: inputs held, skills known, facility up
+    Working --> Paused: facility not operational
+    Paused --> Working: facility operational
     Working --> Done: last step of work
     Done --> [*]
 ```
@@ -112,12 +114,12 @@ stateDiagram-v2
   `Paused`), the lowest `queued` place. As it is done or cancelled, the next `Queued` one
   becomes the head, `Tendering`.
 - **Starting.** `manifest.projects` starts a `Tendering` project the step its `Stock` holds every
-  input, its region knows each required skill and the region has an operational workshop. The
+  input, its region knows each required skill at its rank and the project's facility is operational. The
   inputs are consumed all at once, and it works from that step.
-- **Working.** It works one step at a time while the workshop stays operational and is `Paused`
+- **Working.** It works one step at a time while its facility stays operational and is `Paused`
   while it does not. `workDays` are whole days at the fixed step.
-- **Done.** Its last step of work adds its recipe or skill to its region's `Knowledge`, once. The
-  loss of a facility later does not take it back. A skill taught can start a project queued behind
+- **Done.** Its last step of work adds its recipe or skill to its region's `Knowledge`, a
+  skill at the project's rank. Nothing takes a rank back, the loss of a facility included. A skill taught can start a project queued behind
   it: in the governance tuning, `ProjectSmeltersGuild` teaches `SkillSmelting`, which
   `ProjectBronzeMetallurgy` requires.
 
@@ -125,7 +127,7 @@ A project's goods are its own: nothing acts for a project, so no order or other 
 them.
 
 The governor's director manages the queue with two commands. `Manifest.Procurement.Queue` appends
-a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there); a
+a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, or its rank is known); a
 `Cancelled` one is taken up again at the back, with what it holds.
 `Manifest.Procurement.CancelProject` takes out a `Queued` or `Tendering` project (`Closed` once
 it is working, paused or done). Its open tenders are cancelled, their budgets returned. Its awarded
@@ -215,7 +217,9 @@ The AI issuer runs inside `manifest.tenders`. It runs as the world starts, on ea
 or a tender closed or its contract ended (by the system or by a command earlier in that step).
 
 For each region in the scenario's order, it acts if the AI runs the region's governor, or a
-player's development policy has `tender` on. It tenders each input of the head project that is
+player's development policy has `tender` on. An AI-run region with no project under way first queues
+the lowest [rank](glossary.md#rank) of a skill it does not know that it could work today, the project's
+inputs all made at some venue; of equals, the first by project ID. It tenders each input of the head project that is
 still needed and has no live tender, at the first venue serving the region. The totes are what is
 still needed. The budget is `Trade::Budget` of `Trade::TenderPrice` with the project's
 `priorityPremium` ([prices for tenders](pricing.md#prices-for-tenders)). The windows are the
@@ -294,16 +298,18 @@ projects:
     inputs: [{itemId: ItemCopper, totes: 9}, {itemId: ItemTin, totes: 1}]
     workDays: 7
     priorityPremium: 0.5
+    facility: Workshop
     unlocksRecipe: RecipeBronze
   - projectId: ProjectSmeltersGuild
     inputs: [{itemId: ItemCopper, totes: 3}]
     workDays: 3
     priorityPremium: 0.5
+    facility: Workshop
     teachesSkill: SkillSmelting
 ```
 
 An AI-run region seeded with that project, from `data/scenarios/governance.yaml` (shortened).
-Content refuses a seeded project whose region lacks its skills or an operational workshop:
+Content refuses a seeded project whose region lacks its skills or its facility, operational:
 
 ```yaml
   - regionId: RegionGlaukosEast
@@ -352,8 +358,6 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - Repeat production on an unlocked recipe is not built: its ownership, facility access and batch
   timing are to be specified first ([D-029](decision-ledger.md#d-029)).
 - Nothing in the game takes a workshop out of action; only the suite does.
-- Every project is worked at a workshop (a `shortcut:` in `Procurement.cpp` and `Content.cpp`);
-  a project names its facility when a second kind is needed.
 - Corruption and bribery: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md).
 - AI regional acquisition and transfers of control: [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md).
 - Private-port bookings: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md); corporate port construction:

@@ -66,18 +66,18 @@ constexpr std::uint64_t kWorkSteps = 7ULL * 86'400;
 // The governance scenario as the host starts it, its market and projects among the systems.
 struct Hosted
 {
-	Hosted()
+	explicit Hosted(const Manifest::Content::ContentSet &content = Governance())
 	    : identities{(
 	          Manifest::Company::RegisterTypes(), Manifest::Trade::RegisterTypes(), RegisterTypes(),
 	          World::RegisterWorld(world))},
 	      requests{Manifest::Command::RegisterRequests(world, identities)}
 	{
 		Manifest::Travel::Fleet &fleet =
-		    Manifest::Travel::Register(world, requests, identities, Governance());
-		Manifest::Company::RegisterCommands(world, requests, identities, fleet, Governance());
-		Manifest::Trade::Register(world, requests, identities, Governance());
-		Register(world, requests, identities, Governance());
-		World::CreateInitialState(world, identities, Governance());
+		    Manifest::Travel::Register(world, requests, identities, content);
+		Manifest::Company::RegisterCommands(world, requests, identities, fleet, content);
+		Manifest::Trade::Register(world, requests, identities, content);
+		Register(world, requests, identities, content);
+		World::CreateInitialState(world, identities, content);
 		Manifest::Travel::OpenStations(world, fleet);
 		for (const std::string name : {"Ada", "Bea", "Cy"})
 			world.Registry().emplace<World::Principal>(
@@ -318,7 +318,7 @@ TEST_CASE("A region's project starts tendering with nothing held, its region's k
 	Hosted hosted;
 	CHECK(hosted.Project() == World::Project{std::string{kEast}, "ProjectBronzeMetallurgy"});
 	CHECK(hosted.Held().holdings.empty());
-	CHECK(hosted.Knows() == World::Knowledge{{"SkillSmelting"}, {}});
+	CHECK(hosted.Knows() == World::Knowledge{{{"SkillSmelting", 1}}, {}});
 	CHECK(
 	    hosted.world.Registry()
 	        .get<World::Facilities>(hosted.identities.Find(Kind::Region, std::string{kEast}))
@@ -497,6 +497,7 @@ TEST_CASE("A save whose project holds or has worked what it may not does not loa
 	    {
 		    broken.Direct();
 		    const std::string guild{"ProjectSmeltersGuild"};
+		    broken.Knows().skills.clear();
 		    REQUIRE(broken.Run(kAda, kQueue, Queue{std::string{kEast}, guild}) == Result::Succeeded);
 		    broken.world.Registry()
 		        .get<World::Project>(
@@ -506,7 +507,9 @@ TEST_CASE("A save whose project holds or has worked what it may not does not loa
 	refused([](Hosted &broken) { broken.Project().regionId = "RegionNowhere"; });
 	refused([](Hosted &broken)
 	        { broken.world.Registry().remove<World::Stock>(broken.ProjectEntity()); });
-	refused([](Hosted &broken) { broken.Knows().skills.emplace_back("SkillAnything"); });
+	refused([](Hosted &broken)
+	        { broken.Knows().skills.push_back(World::SkillRank{"SkillAnything", 1}); });
+	refused([](Hosted &broken) { broken.Knows().skills.at(0).rank = 0; });
 	refused([](Hosted &broken) { broken.Knows().recipes = {"RecipeB", "RecipeA"}; });
 	refused(
 	    [](Hosted &broken)
@@ -1542,9 +1545,65 @@ TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps wha
 	CHECK(cancel(kGuild) == Result::Closed);
 	hosted.FastForwardTo(hosted.world.Clock().Step() + 3 * kDay);
 	CHECK(project(kGuild).phase == ProjectPhase::Done);
-	CHECK(hosted.Knows(kWest).skills == std::vector<std::string>{"SkillSmelting"});
+	CHECK(hosted.Knows(kWest).skills == std::vector<World::SkillRank>{{"SkillSmelting", 1}});
 	CHECK(project(kBronze).phase == ProjectPhase::Tendering);
 	CHECK(queue(kAda, kWest, kGuild) == Result::AlreadyQueued);
+}
+
+
+TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods are made for it")
+{
+	constexpr std::string_view kWest = "RegionGlaukosWest";
+	Manifest::Content::ContentSet content = Governance();
+	const auto fields = [&](int rank, const std::string &itemId)
+	{
+		Manifest::Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
+		project.projectId = std::format("ProjectFields{}", rank);
+		project.inputs = {{itemId, 2}};
+		project.workDays = 1;
+		project.teachesSkill = "SkillAgriculture";
+		project.rank = rank;
+	};
+	fields(1, "ItemCopper");
+	fields(2, "ItemTin");
+
+	// Nothing in the scenario makes bronze, so the AI leaves the third rank be.
+	fields(3, "ItemBronze");
+	Hosted hosted{content};
+	entt::registry &registry = hosted.world.Registry();
+	const auto project = [&](int rank)
+	{
+		return hosted.identities.Find(
+		    Kind::Project, World::ProjectId(kWest, std::format("ProjectFields{}", rank)));
+	};
+	const auto deliver = [&](int rank, const std::string &itemId)
+	{
+		REQUIRE(project(rank) != entt::null);
+		CHECK(registry.get<const World::Project>(project(rank)).phase == ProjectPhase::Tendering);
+		CHECK(
+		    std::ranges::any_of(
+		        hosted.ProjectTenders(),
+		        [&](const auto &entry)
+		        {
+			        return entry.second.regionId == kWest && entry.second.itemId == itemId &&
+			               entry.second.state == TenderState::Open;
+		        }));
+		registry.get<World::Stock>(project(rank)).holdings = {{std::string{kGlaukos}, itemId, 2, 0}};
+		hosted.FastForwardTo(hosted.world.Clock().Step() + 2 * kDay);
+		CHECK(registry.get<const World::Project>(project(rank)).phase == ProjectPhase::Done);
+		CHECK(hosted.Knows(kWest).skills == std::vector<World::SkillRank>{{"SkillAgriculture", rank}});
+	};
+
+	// No workshop stands there, and the fields need none.
+	hosted.world.Step();
+	CHECK(project(2) == entt::null);
+	deliver(1, "ItemCopper");
+	deliver(2, "ItemTin");
+	CHECK(project(3) == entt::null);
+
+	Hosted loaded{content};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 }
 
 

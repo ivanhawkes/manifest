@@ -434,7 +434,18 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "'ProjectSmeltersGuild' must unlock a recipe or teach a skill, one of the two");
 	CheckRefused(
 	    balance, std::format("version: 1\nprojects: [{}, teachesSkill: SkillNone}}]\n", guild),
-	    "'ProjectSmeltersGuild' teaches 'SkillNone', which names no skill");
+	    "'ProjectSmeltersGuild' teaches 'SkillNone' at rank 1, which names no skill and rank");
+	CheckRefused(
+	    balance,
+	    std::format("version: 1\nprojects: [{}, teachesSkill: SkillSmelting, rank: 6}}]\n", guild),
+	    "'ProjectSmeltersGuild' teaches 'SkillSmelting' at rank 6, which names no skill and rank");
+	CheckRefused(
+	    balance,
+	    std::format(
+	        "version: 1\nprojects: [{0}, teachesSkill: SkillSmelting}}, {{projectId: ProjectOther, "
+	        "inputs: [{{itemId: ItemCopper, totes: 3}}], workDays: 3, teachesSkill: SkillSmelting}}]\n",
+	        guild),
+	    "'ProjectOther' teaches 'SkillSmelting' at rank 1, as another does");
 	CheckRefused(
 	    balance, "version: 1\nmarket: {listingFeeBps: 10001}\n",
 	    "market.listingFeeBps must be in [0, 10000]");
@@ -609,7 +620,7 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    patch(skills, "skill-smelting"),
 	    "version: 1\nrequires: [{nodeId: SkillMining, requiredTier: 9}]\n",
-	    "requires 'SkillMining' asks for tier 9, of 3");
+	    "requires 'SkillMining' asks for tier 9, of 5");
 
 	// Two skills no mode selects are still one graph.
 	CheckRefused(
@@ -1103,7 +1114,7 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "'RegionBriseisCoast' health and happiness must be in [0, 100]");
 	CheckRefused(
 	    trading, region("skills: [{skillId: SkillNowhere}]"),
-	    "'RegionBriseisCoast' skill 'SkillNowhere' names nothing");
+	    "'RegionBriseisCoast' skill 'SkillNowhere' at rank 1 names nothing");
 	CheckRefused(
 	    trading,
 	    region(
@@ -1124,15 +1135,14 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    "'RegionGlaukosEast' project 'ProjectNowhere' names no project");
 	CheckRefused(
 	    governance, east("skills: []"),
-	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' requires 'SkillSmelting', which the "
-	    "region "
-	    "does not know");
+	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' requires 'SkillSmelting' at rank 1, "
+	    "which the region does not know");
 	CheckRefused(
 	    governance,
 	    east(
 	        "facilities: [{facilityId: FacilityGlaukosEastWorkshop, kind: Workshop, operational: "
 	        "false}]"),
-	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' needs an operational workshop");
+	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' needs its facility operational");
 
 	// The tin is Cassiopea's: without it the project has no supplier.
 	CheckRefused(
@@ -1432,7 +1442,7 @@ TEST_CASE("A patch's null gives the field its default, and a whole file's null i
 		const Loaded loaded{kModDirectory, overlay.Root()};
 		const auto &mining = Get<Manifest::Core::SkillNode>(loaded, "SkillMining");
 		CHECK(mining.description.empty());
-		CHECK(mining.maxTiers == 3);
+		CHECK(mining.maxTiers == 5);
 	}
 	{
 		const Overlay overlay;

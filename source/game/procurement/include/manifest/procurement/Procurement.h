@@ -153,22 +153,25 @@ inline constexpr std::uint32_t kVersion = 1;
 // last procurement.keptClosed closed tenders, the oldest closed dropped. Then, as the world starts, on
 // each economic turn's last step, in a step a tender's bidding closed and in one a tender closed or its
 // contract ended, the AI issuer: for each region whose governor the AI runs, or whose player's
-// development policy tenders within its limit (SetDevelopment), in the scenario's order, at the first
-// venue serving it, each input its head project still needs, in the project's order, with no tender
-// open for it, is tendered, the totes still needed at Trade::TenderPrice times one and the project's
-// priorityPremium (Trade::Budget), with procurement's AI windows; and on a turn's last step each relief
-// Trade::Reliefs calls for of such a region with no relief tender open for its need. One the region
-// cannot fund or bound is not. Last, on a turn's last step, each closed tender no company was awarded,
-// closed more than procurement.untakenDays before, is dropped.
+// development policy tenders within its limit (SetDevelopment), in the scenario's order, one the AI
+// runs with no project under way queues the lowest rank of a skill it does not know that it could work
+// today with goods some venue makes (L79), and at the first venue serving it, each input its head
+// project still needs, in the project's order, with no tender open for it, is tendered, the totes still
+// needed at Trade::TenderPrice times one and the project's priorityPremium (Trade::Budget), with
+// procurement's AI windows; and on a turn's last step each relief Trade::Reliefs calls for of such a
+// region with no relief tender open for its need. One the region cannot fund or bound is not. Last, on
+// a turn's last step, each closed tender no company was awarded, closed more than
+// procurement.untakenDays before, is dropped.
 inline constexpr std::string_view kTenders = "manifest.tenders";
 
 // The projects' system, after kTenders and before manifest.economy, each region's World::Project in
-// entity order. A Tendering one holding every input, its region knowing the project's skills and with
-// an operational workshop, has its inputs consumed, all at once, and works from that step. One that
-// is Working or Paused works the step while its region has an operational workshop, and is Paused for
-// a step it has none. The step that makes its work's last it is Done, its recipe unlocked or its skill
-// taught in its region's World::Knowledge once, which no facility's loss takes back, and its region's
-// next Queued project, the lowest queued, is its head, Tendering. Queued and Cancelled ones wait.
+// entity order. A Tendering one holding every input, its region knowing the project's skills, the
+// rank below its own among them, and with its facility, if any, operational, has its inputs consumed,
+// all at once, and works from that step. One that is Working or Paused works the step while that
+// facility is operational, and is Paused for a step it is not. The step that makes its work's last it
+// is Done, its recipe unlocked or its skill raised to its rank in its region's World::Knowledge, which
+// no facility's loss takes back, and its region's next Queued project, the lowest queued, is its head,
+// Tendering. Queued and Cancelled ones wait.
 inline constexpr std::string_view kProjects = "manifest.projects";
 
 // The steps of whole days at the fixed step, rounded to the nearest, at least one.

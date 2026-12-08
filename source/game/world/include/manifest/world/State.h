@@ -101,11 +101,20 @@ struct Region
 	bool operator==(const Region &) const = default;
 };
 
-// What a region knows, each list sorted and none in it twice: its skills, by Skill node ID, and the
-// recipes its projects have unlocked there (W12), which outlast the facility that worked them.
+// A skill a region knows, by Skill node ID, and the rank it has developed it to, from 1 (L79).
+struct SkillRank
+{
+	std::string skillId;
+	int rank{1};
+
+	bool operator==(const SkillRank &) const = default;
+};
+
+// What a region knows, each list sorted and none in it twice: its skills, whose ranks are never lost,
+// and the recipes its projects have unlocked there (W12), which outlast the facility that worked them.
 struct Knowledge
 {
-	std::vector<std::string> skills;
+	std::vector<SkillRank> skills;
 	std::vector<std::string> recipes;
 
 	bool operator==(const Knowledge &) const = default;
@@ -141,8 +150,8 @@ enum class ProjectPhase
 };
 
 // A region's public project (W12). Tendering, it gathers its inputs in its Stock, at the venues they
-// were accepted at; once every one is held, its region knows its skills and has an operational
-// workshop, they are consumed once and it is Working, a step at a time while the workshop stays
+// were accepted at; once every one is held, its region knows its skills and has its
+// facility operational, they are consumed once and it is Working, a step at a time while that stays
 // operational and Paused while not, worked counting the steps; at its last it is Done, its recipe
 // unlocked or its skill taught in its region's Knowledge. A region's projects run in its queue's order
 // (D-110), the lowest queued first: one at a time is its head, Tendering, Working or Paused, and the
@@ -940,6 +949,9 @@ const PaidPrice *Find(const Paid &paid, std::string_view itemId);
 std::optional<std::string> Broken(const Policy &policy);
 
 std::optional<std::string> Broken(const Knowledge &knowledge);
+
+// The rank the region knows the skill at, 0 for one it does not know.
+int RankOf(const Knowledge &knowledge, std::string_view skillId);
 
 std::optional<std::string> Broken(const Facilities &facilities);
 

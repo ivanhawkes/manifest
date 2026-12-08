@@ -748,6 +748,15 @@ constexpr double kMaxIntervalSeconds = 365.0 * 24.0 * 3'600.0;
 constexpr std::int64_t kMaxFunds = std::int64_t{1} << 62;
 
 
+// Whether it names a skill, at a rank from 1 to the skill's last tier.
+bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
+{
+	const auto *pSkill = registry.Find<Core::SkillNode>(RegistryName(skill.skillId));
+	return pSkill != nullptr && pSkill->skillId == skill.skillId && skill.rank >= 1 &&
+	       skill.rank <= pSkill->maxTiers;
+}
+
+
 // Each quantity names an item, and is above 0 and within a warehouse.
 void CheckTotes(
     Checker &checker, const Jettison::Sim::DefinitionRegistry &registry,
@@ -1032,20 +1041,19 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			CheckTotes(checker, registry, recipe.outputs, "recipes");
 		}
 		std::set<std::string, std::less<>> projects;
+		std::set<std::pair<std::string, int>> ranks;
 		for (const ProjectDefinition &project : tuning.projects)
 		{
 			checker.Require(!project.projectId.empty(), "projects", "a projectId is required");
 			checker.Require(
 			    projects.insert(project.projectId).second, "projects",
 			    std::format("'{}' is given twice", project.projectId));
-			for (const SkillSelection &skill : project.requiredSkills)
-			{
-				const auto *pSkill = registry.Find<Core::SkillNode>(RegistryName(skill.skillId));
+			for (const SkillRank &skill : project.requiredSkills)
 				checker.Require(
-				    pSkill != nullptr && pSkill->skillId == skill.skillId, "projects",
+				    Ranked(registry, skill), "projects",
 				    std::format(
-				        "'{}' requires '{}', which names no skill", project.projectId, skill.skillId));
-			}
+				        "'{}' requires '{}' at rank {}, which names no skill and rank",
+				        project.projectId, skill.skillId, skill.rank));
 			CheckTotes(checker, registry, project.inputs, "projects");
 			checker.Require(
 			    project.workDays > 0, "projects",
@@ -1062,14 +1070,18 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::format(
 			        "'{}' unlocks '{}', which names no recipe", project.projectId,
 			        project.unlocksRecipe));
-			const auto *pTaught = registry.Find<Core::SkillNode>(RegistryName(project.teachesSkill));
+			if (project.teachesSkill.empty())
+				continue;
 			checker.Require(
-			    project.teachesSkill.empty() ||
-			        (pTaught != nullptr && pTaught->skillId == project.teachesSkill),
-			    "projects",
+			    Ranked(registry, {project.teachesSkill, project.rank}), "projects",
 			    std::format(
-			        "'{}' teaches '{}', which names no skill", project.projectId,
-			        project.teachesSkill));
+			        "'{}' teaches '{}' at rank {}, which names no skill and rank", project.projectId,
+			        project.teachesSkill, project.rank));
+			checker.Require(
+			    ranks.emplace(project.teachesSkill, project.rank).second, "projects",
+			    std::format(
+			        "'{}' teaches '{}' at rank {}, as another does", project.projectId,
+			        project.teachesSkill, project.rank));
 		}
 	}
 }
@@ -1182,7 +1194,7 @@ std::set<std::string, std::less<>> ListIds(
 }
 
 
-// A region's projects: known prerequisites, an operational workshop, and inputs some venue makes.
+// A region's projects: known prerequisites, its facility operational, and inputs some venue makes.
 void CheckProjects(
     const Checker &checker, const ScenarioDefinition &scenario, const TuningDefinition &tuning,
     const RegionDefinition &region)
@@ -1194,22 +1206,26 @@ void CheckProjects(
 		checker.Require(
 		    project != tuning.projects.end(), "regions",
 		    std::format("'{}' project '{}' names no project", region.regionId, selection.projectId));
-		for (const SkillSelection &skill : project->requiredSkills)
+		std::vector<SkillRank> required = project->requiredSkills;
+		if (project->rank > 1)
+			required.push_back({project->teachesSkill, project->rank - 1});
+		for (const SkillRank &skill : required)
 			checker.Require(
-			    Contains(region.skills, skill.skillId, &SkillSelection::skillId), "regions",
+			    std::ranges::any_of(
+			        region.skills, [&](const SkillRank &known)
+			        { return known.skillId == skill.skillId && known.rank >= skill.rank; }),
+			    "regions",
 			    std::format(
-			        "'{}' project '{}' requires '{}', which the region does not know", region.regionId,
-			        project->projectId, skill.skillId));
-
-		// shortcut: every project is metallurgy's, worked at a workshop; a project names its
-		// facility when a second needs another.
+			        "'{}' project '{}' requires '{}' at rank {}, which the region does not know",
+			        region.regionId, project->projectId, skill.skillId, skill.rank));
 		checker.Require(
-		    std::ranges::any_of(
-		        region.facilities, [](const FacilityDefinition &facility)
-		        { return facility.kind == FacilityKind::Workshop && facility.operational; }),
+		    !project->facility ||
+		        std::ranges::any_of(
+		            region.facilities, [&](const FacilityDefinition &facility)
+		            { return facility.kind == project->facility && facility.operational; }),
 		    "regions",
 		    std::format(
-		        "'{}' project '{}' needs an operational workshop", region.regionId,
+		        "'{}' project '{}' needs its facility operational", region.regionId,
 		        project->projectId));
 
 		std::vector<ItemTotes> needed = project->inputs;
@@ -1403,13 +1419,12 @@ void CheckScenarios(
 				checker.Require(
 				    NotNegative(condition) && condition <= 100.0, "regions",
 				    problem("health and happiness must be in [0, 100]"));
-			for (const SkillSelection &skill : region.skills)
-			{
-				const auto *pSkill = registry.Find<Core::SkillNode>(RegistryName(skill.skillId));
+			for (const SkillRank &skill : region.skills)
 				checker.Require(
-				    pSkill != nullptr && pSkill->skillId == skill.skillId, "regions",
-				    problem(std::format("skill '{}' names nothing", skill.skillId)));
-			}
+				    Ranked(registry, skill), "regions",
+				    problem(
+				        std::format("skill '{}' at rank {} names nothing", skill.skillId, skill.rank)));
+			(void)ListIds(checker, region.skills, &SkillRank::skillId, "regions");
 			(void)ListIds(checker, region.facilities, &FacilityDefinition::facilityId, "regions");
 			for (const FacilityDefinition &facility : region.facilities)
 				checker.Require(
