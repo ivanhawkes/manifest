@@ -905,7 +905,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0xfa2127b499481c5eULL);
+	CHECK(hosted.world.StateHash() == 0x8e280f919e032530ULL);
 }
 
 
@@ -2863,5 +2863,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x83507059350c36a6ULL);
+	CHECK(hosted.world.StateHash() == 0x749cac06e7ab10a6ULL);
 }

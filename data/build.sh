@@ -164,9 +164,13 @@ for tuning in tuning/*.yaml; do
   yq e '{"version": 1} + . | ... comments=""' "$tuning" > "$records_dir/tuning/$(basename "$tuning")"
 done
 
-# The stargates scenario: the trading fixture's record with its additions' lists appended to its own.
+# The stargates scenario: the trading fixture's record with its additions' lists appended to its own, its
+# regions and markets economyScale times as big.
 mkdir -p "$records_dir/scenarios"
-yq ea 'select(fi == 0) *+ select(fi == 1) | ... comments=""' scenarios/trading.yaml \
+yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
+    | (.regions[] | (.population, .householdFunds, .publicFunds, .employerFunds)) *= $scale
+    | (.venues[].market[] | (.production, .demand, .stock)) *= $scale
+    | del(.economyScale) | ... comments=""' scenarios/trading.yaml \
   scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
 
 # Replaced whole, so a record whose source was removed does not survive from an earlier build.

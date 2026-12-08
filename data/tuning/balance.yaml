@@ -137,6 +137,9 @@ autopilot:
   # already docked there, or a player flying their own, may always buy. A busy station with a large supply
   # may set its own haulersPerGood in its scenario.
   haulersPerGood: 4
+  # Stuck this long with a lot no bid clears at a profit, it sells for what the lot will fetch (the user's,
+  # 2026-12-08), where that most exceeds the cost of getting there an hour.
+  cutLossHours: 2
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

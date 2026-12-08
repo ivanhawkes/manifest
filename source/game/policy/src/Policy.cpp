@@ -85,6 +85,10 @@ struct Rules
 
 	// How long arrears stand before their ship's cargo is seized, in steps.
 	std::uint64_t graceSteps{0};
+
+	// How long a job stays blocked with a lot before it cuts its losses (autopilot.cutLossHours), in
+	// steps.
+	std::uint64_t cutLossSteps{0};
 };
 
 
@@ -840,12 +844,13 @@ std::optional<std::uint32_t> MostThrust(const std::function<bool(std::uint32_t)>
 
 
 // What a sale must recover of the lot: its cost, its charges and the target, less the allowance it has
-// left, and the whole without the allowance.
+// left, and the whole without the allowance. Cutting its losses, nothing but the way there.
 std::pair<std::int64_t, std::int64_t> Floor(const World::Job &job, const World::Policy &policy)
 {
 	const std::int64_t whole = Added(Added(job.cost, job.charges), policy.targetProfit);
 	const std::int64_t left = std::max<std::int64_t>(0, policy.lossAllowance - job.allowanceSpent);
-	return {whole - left, whole};
+	const std::int64_t least = whole - left;
+	return {job.cutLosses ? std::min<std::int64_t>(least, 0) : least, whole};
 }
 
 
@@ -1515,6 +1520,9 @@ bool Decide(Context &context)
 				return false;
 			context.was = job.blockage;
 			context.wasSince = job.blockedSince;
+			if (job.totes > 0 && job.tenderId.empty() &&
+			    job.retry - std::min(job.retry, job.blockedSince) >= context.rules.cutLossSteps)
+				job.cutLosses = true;
 			job.phase = Phase::Choosing;
 			job.blockage = World::Blockage::None;
 			job.blockedSince = 0;
@@ -1875,6 +1883,8 @@ void Register(
 
 	// A day as the berth fees count it, in whole hours of steps.
 	rules->daySteps = static_cast<std::uint64_t>(std::round(3600.0 / world.FixedStep())) * 24;
+	rules->cutLossSteps = static_cast<std::uint64_t>(
+	    std::round(content.tuning.autopilot.cutLossHours * 3600.0 / world.FixedStep()));
 	rules->graceSteps =
 	    static_cast<std::uint64_t>(content.tuning.charges.seizureGraceDays) * rules->daySteps;
 

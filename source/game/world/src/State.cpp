@@ -342,7 +342,8 @@ std::optional<std::string> Broken(const Job &job)
 {
 	if (job.cost < 0 || job.charges < 0 || job.allowanceSpent < 0)
 		return "a job's lot costs, is charged or has spent less than nothing";
-	if (job.totes == 0 && (job.cost != 0 || job.charges != 0 || job.allowanceSpent != 0))
+	if (job.totes == 0 &&
+	    (job.cost != 0 || job.charges != 0 || job.allowanceSpent != 0 || job.cutLosses))
 		return "a job with no lot has its cost, charges or allowance";
 	if ((job.phase == Phase::Blocked) != (job.blockage != Blockage::None))
 		return "a job is blocked with no reason, or has one and is not blocked";
@@ -725,6 +726,7 @@ void RegisterTypes()
 		    .Field<&Job::cost>("cost", kSaved)
 		    .Field<&Job::charges>("charges", kSaved)
 		    .Field<&Job::allowanceSpent>("allowanceSpent", kSaved)
+		    .Field<&Job::cutLosses>("cutLosses", kSaved)
 		    .Field<&Job::estimate>("estimate", kSaved)
 		    .Field<&Job::blockage>("blockage", kSaved)
 		    .Field<&Job::blockedSince>("blockedSince", kSaved)

@@ -209,6 +209,9 @@ struct AutopilotTuning
 	// The most ships on policies making for one good at one venue at once, above 0, where the venue
 	// does not set its own.
 	std::uint32_t haulersPerGood{0};
+
+	// The hours a job stays blocked with a lot before it sells for what the lot will fetch, above 0.
+	double cutLossHours{0.0};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction
@@ -630,6 +633,9 @@ struct ScenarioDefinition
 	// unit between its two planets as a ship enters.
 	double moongateSecondsPerAu{0.0};
 	std::int64_t moongateTollPerAu{0};
+
+	// Its own BrokerTuning::treasury, at least 0; none for the tuning's.
+	std::optional<std::int64_t> brokerTreasury{};
 	std::vector<CivilisationDefinition> civilisations;
 	std::vector<OrganisationDefinition> organisations;
 	std::vector<RegionDefinition> regions;

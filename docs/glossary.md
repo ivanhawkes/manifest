@@ -441,7 +441,7 @@ venue has `lifeSupportCapacity` (`manifest.lifeSupport`). See [stations](station
 
 The whole credits below a lot's floor (its cost, charges and the policy's target profit) that its
 owner lets it sell for (`World::Policy::lossAllowance`). What a lot spends of it stays spent. The
-default is 0. See [standing policies and NPC traders](policies.md).
+default is 0. A lot stuck for two hours is sold for what it will fetch all the same. See [standing policies and NPC traders](policies.md).
 
 ### Lot
 

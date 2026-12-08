@@ -150,8 +150,11 @@ limit allows 1.5 credits a fill. Where the reported bids reach lower levels that
 floor's share, the limit walks down to them.
 
 The floor is `cost + charges + targetProfit` less the allowance left (`lossAllowance` less
-`allowanceSpent`). With the default allowance of 0 the job never sells below what the lot cost
-and its charges; it keeps the cargo and blocks instead. A sale that nets less than its share of
+`allowanceSpent`). With the default allowance of 0 the job does not sell below what the lot cost
+and its charges; it keeps the cargo and blocks instead. Blocked so for `autopilot.cutLossHours` (2), it cuts its
+losses, whatever the target and the allowance: the floor falls to 0 until the lot is sold (`Job::cutLosses`),
+and the job takes it where it fetches the most an hour over the charges of getting there. A contract's lot
+is kept for its tender. A sale that nets less than its share of
 the whole floor spends the difference from the allowance, and the allowance is the lot's alone:
 partial sales, retries and a save share one counter, so splitting a sale cannot multiply it.
 

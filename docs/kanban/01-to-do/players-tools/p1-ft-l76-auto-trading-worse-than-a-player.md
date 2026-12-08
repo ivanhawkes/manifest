@@ -40,12 +40,26 @@ start, measured over a long run, and still delivers the contracts it wins.
   (`autopilot.goodTradeShare`). Built.
 - **At most 4 ships on autopilot making for one good at a station at once** (`haulersPerGood`), which a busy
   station can raise. Built.
-- **It cuts its losses:** stuck with a lot for two hours, it sells for what the lot will fetch. To build.
+- **It cuts its losses:** stuck with a lot for two hours, it sells for what the lot will fetch. Built.
 - **A bigger `stargates` world, about five times:** people, production, demand and stock, the `trading` world
-  left alone. To build, then the balance runs (`manifest-traders`). Sixty ships had bought the present one
+  left alone. Built (`economyScale` in `data/scenario-additions/stargates.yaml`), each
+  broker starting with a billion credits (`brokerTreasury`), so that its cash never cuts its bids short, gold's
+  aside. Sixty ships had bought the world before it
   empty within twelve hours: it trades about 250,000 credits of goods a day, gold aside, and a berth costs
   a starter 530 a day.
 - **Staggered supply:** every batch starts together and takes about a day, so new stock lands at once. To build.
+
+## The balance runs (2026-12-08)
+
+Sixty ships for 48 hours in the bigger world, each setting run once:
+
+- **The two settings matter little:** companies ended at 19,188 credits with every ship taking the best trade and
+  no cap, 20,216 to 22,505 with the others, from 25,000. Kept at 0.5 and 4.
+- **Ships flood the stations they sell at.** The cap counts only ships on their way to buy. Half the lots
+  bought were for a station another ship was already taking the same good to, and trades estimated to make
+  14,722 credits a ship lost 4,200. Proposed: count the lots already on their way against a station's bids.
+- **Trade comes in daily waves,** ships idle from about 12 hours after each batch lands.
+- How many ships the world keeps busy: [L12](../space/p2-ft-l12-a-generated-frontier.md).
 
 ## Where it stands
 

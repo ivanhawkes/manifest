@@ -823,6 +823,10 @@ struct Job
 	std::int64_t charges{0};
 	std::int64_t allowanceSpent{0};
 
+	// Stuck with the lot for autopilot.cutLossHours, so it sells for what it will fetch (L76); false
+	// with no lot.
+	bool cutLosses{false};
+
 	// What its trade was estimated to make after charges when it was chosen, whole credits; 0 before.
 	std::int64_t estimate{0};
 	Blockage blockage{Blockage::None};

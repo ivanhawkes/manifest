@@ -241,7 +241,8 @@ void RegisterTypes()
 		    .Field<&FuelTuning::legAllowanceSeconds>("legAllowanceSeconds", kDefined);
 		RegisterType<AutopilotTuning>("Manifest.AutopilotTuning")
 		    .Field<&AutopilotTuning::goodTradeShare>("goodTradeShare", kDefined)
-		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined);
+		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined)
+		    .Field<&AutopilotTuning::cutLossHours>("cutLossHours", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<CompanyTuning>("Manifest.CompanyTuning")
@@ -433,6 +434,7 @@ void RegisterTypes()
 		    .Field<&ScenarioDefinition::tollPerLightYear>("tollPerLightYear", kDefined)
 		    .Field<&ScenarioDefinition::moongateSecondsPerAu>("moongateSecondsPerAu", kDefined)
 		    .Field<&ScenarioDefinition::moongateTollPerAu>("moongateTollPerAu", kDefined)
+		    .Field<&ScenarioDefinition::brokerTreasury>("brokerTreasury", kDefined)
 		    .Field<&ScenarioDefinition::civilisations>("civilisations", kDefined)
 		    .Field<&ScenarioDefinition::organisations>("organisations", kDefined)
 		    .Field<&ScenarioDefinition::regions>("regions", kDefined)

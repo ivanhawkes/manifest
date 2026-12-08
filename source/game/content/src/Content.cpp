@@ -908,6 +908,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.autopilot.haulersPerGood > 0, "autopilot.haulersPerGood", "must be above 0");
 		checker.Require(
+		    Positive(tuning.autopilot.cutLossHours), "autopilot.cutLossHours", "must be above 0");
+		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
 		checker.Require(
@@ -1341,6 +1343,11 @@ void CheckScenarios(
 			checker.Require(
 			    organisation.kind.has_value(), "organisations",
 			    std::format("'{}' kind is required", organisation.organisationId));
+
+		checker.Require(
+		    !scenario.brokerTreasury ||
+		        (*scenario.brokerTreasury >= 0 && *scenario.brokerTreasury <= kMaxFunds),
+		    "brokerTreasury", "must be in [0, 2^62]");
 
 		const auto regions = ListIds(checker, scenario.regions, &RegionDefinition::regionId, "regions");
 		for (const RegionDefinition &region : scenario.regions)

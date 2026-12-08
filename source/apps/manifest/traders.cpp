@@ -1,8 +1,8 @@
 // manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>]: balances trading without a
 // server (L01, L76). It provisions the players and puts each one's ship on a standing policy, as
 // manifest-bot does, then steps the world, printing each trade as it is chosen and, every few hours,
-// how many ships make for each venue and what the companies hold. A development tool, not shipped. A
-// start that fails exits 1, a bad command line 2.
+// how many ships make for each venue, what the companies hold, what they have hauled and how the
+// regions fare. A development tool, not shipped. A start that fails exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
@@ -128,12 +128,13 @@ struct Trader
 
 void Report(
     const entt::registry &registry, const std::vector<Trader> &traders, std::uint64_t minute,
-    std::uint64_t full)
+    std::uint64_t full, std::uint64_t hauled)
 {
 	std::map<std::string, int> making;
 	std::map<std::string, int> trades;
 	std::int64_t wealth = 0;
 	int blocked = 0;
+	int laden = 0;
 	for (const Trader &trader : traders)
 	{
 		const auto &job = registry.get<const Manifest::World::Job>(trader.ship);
@@ -141,6 +142,7 @@ void Report(
 		++trades[std::format("{} {}>{}", job.itemId, job.sourceId, job.destinationId)];
 		wealth += registry.get<const Manifest::World::Account>(trader.account).balance + job.cost;
 		blocked += job.blockage != Manifest::World::Blockage::None ? 1 : 0;
+		laden += job.blockage != Manifest::World::Blockage::None && job.totes > 0 ? 1 : 0;
 	}
 	const auto line = [](const std::map<std::string, int> &counts)
 	{
@@ -165,6 +167,41 @@ void Report(
 			     : pJourney->leg == Manifest::World::Leg::Cruising     ? "Cruising"
 			                                                           : "NearStation"];
 	std::fputs(("legs:" + line(legs) + "\n").c_str(), stdout);
+
+	// Whether goods are still made and people supplied: the batches under way and those finished with
+	// no room for their goods, and the regions' condition and shortages.
+	std::size_t batches = 0;
+	std::ptrdiff_t waiting = 0;
+	for (const auto &[entity, production] : registry.view<const Manifest::World::Production>().each())
+	{
+		batches += production.batches.size();
+		waiting += std::ranges::count_if(
+		    production.batches,
+		    [](const Manifest::World::Batch &batch) { return batch.progress >= batch.duration; });
+	}
+	double regions = 0.0;
+	double health = 0.0;
+	double happiness = 0.0;
+	double worst = 100.0;
+	for (const auto &[entity, region] : registry.view<const Manifest::World::Region>().each())
+	{
+		regions += 1.0;
+		health += region.health;
+		happiness += region.happiness;
+		worst = std::min({worst, region.health, region.happiness});
+	}
+	int shortOf = 0;
+	for (const auto &[entity, pantry] : registry.view<const Manifest::World::Pantry>().each())
+		shortOf += pantry.severity > 0.0 ? 1 : 0;
+	std::fputs(
+	    std::format(
+	        "world: {} totes hauled, {} batches, {} waiting; health {:.1f}, happiness {:.1f}, worst "
+	        "{:.1f}, "
+	        "{} of {} regions short; {} blocked laden\n",
+	        hauled, batches, waiting, health / regions, happiness / regions, worst, shortOf, regions,
+	        laden)
+	        .c_str(),
+	    stdout);
 	std::fputs(
 	    std::format(
 	        "hour {}: {} full steps, wealth {} a company, {} blocked; {} venues:{}; {} trades:{}\n",
@@ -209,6 +246,7 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 
 	const std::uint64_t start = world.Clock().Step();
 	std::uint64_t full = 0;
+	std::uint64_t hauled = 0;
 	for (std::uint64_t minute = 0; minute <= arguments.hours * kMinutesPerHour; ++minute)
 	{
 		full += StepTo(world, start + minute * kStepsPerMinute);
@@ -227,10 +265,12 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 				        job.tenderId.empty() ? "" : " tender")
 				        .c_str(),
 				    stdout);
+			const std::uint64_t left = job.itemId == trader.last.itemId ? job.totes : 0;
+			hauled += trader.last.totes - std::min(trader.last.totes, left);
 			trader.last = job;
 		}
 		if (minute % (arguments.every * kMinutesPerHour) == 0)
-			Report(registry, traders, minute, full);
+			Report(registry, traders, minute, full, hauled);
 	}
 	session->Shutdown();
 }

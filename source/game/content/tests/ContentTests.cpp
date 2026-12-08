@@ -1004,6 +1004,7 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	CheckRefused(
 	    "defs/game-modes/manifest.patch.yaml", "version: 1\nhulls: [{hullId: HullTraderLongHaul}]\n",
 	    "starterHull 'HullLoneTraderStarter' is not one of mode 'manifest''s hulls");
+	CheckRefused(trading, "version: 1\nbrokerTreasury: -1\n", "brokerTreasury must be in [0, 2^62]");
 	CheckRefused(
 	    trading, "version: 1\nsystems: !append [{systemId: SystemAlba}]\n",
 	    "systems 'SystemAlba' is given twice");

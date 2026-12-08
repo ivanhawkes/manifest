@@ -173,7 +173,7 @@ ask it takes, and rests nothing ([Travel and fuel](travel.md#refuelling)).
 
 Each venue has one broker, by the venue's ID ([D-084](decision-ledger.md#d-084)). The initial state
 seeds its `Stock` from the scenario's market `stock` for the venue, in totes, and its
-`BrokerAccount` with `brokers.treasury` credits. Its stock and funds change only by what it buys
+`BrokerAccount` with the scenario's `brokerTreasury` credits, else `brokers.treasury`. Its stock and funds change only by what it buys
 and sells. There is no hidden mint, so a broker that has spent its treasury stops bidding.
 
 The `manifest.brokers` system requotes every broker on the last step of each economic turn, when

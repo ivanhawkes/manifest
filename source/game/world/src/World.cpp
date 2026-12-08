@@ -140,7 +140,8 @@ void CreateInitialState(
 				stock.holdings.push_back({venue.venueId, entry.itemId, entry.stock, 0});
 		std::ranges::sort(stock.holdings, {}, &Holding::itemId);
 		CreateAccount(
-		    world, identities, Kind::BrokerAccount, venue.venueId, content.tuning.brokers.treasury);
+		    world, identities, Kind::BrokerAccount, venue.venueId,
+		    scenario.brokerTreasury.value_or(content.tuning.brokers.treasury));
 		CreateAccount(world, identities, Kind::VenueAccount, venue.venueId, 0);
 		const entt::entity market = CreateOrRefuse(world, identities, Kind::Market, venue.venueId);
 		registry.emplace<Sales>(market);

@@ -345,6 +345,7 @@ are whole credits.
 | --- | --- | --- |
 | (root) | `gameMode`, `starterHull`, `starterVenue`, `items: [{itemId}]` | The mode resolves. The items are the mode's, once each. The starter hull exists and has a `mass`. |
 | `systems` | `systemId`, `displayName`, `position` | A `Space.StarSystem` record of its name that resolves ([space](space.md)). No two share a frame ID. The position is in light years. |
+| `brokerTreasury` | | What each venue's broker starts with, in whole credits; optional, else `brokers.treasury`. |
 | `lanes`, `tollPerLightYear`, `moongateSecondsPerAu`, `moongateTollPerAu` | `laneId`, `fromPlanetId`, `fromGate`, `toPlanetId`, `toGate`, `transitSeconds` | A pair of gates. Each is a jump point of that name over its planet, in one lane only. Stargates join planets of different systems, at a toll of the light years between the systems' `position`s at `tollPerLightYear`. Moongates join two planets of one system and leave out `transitSeconds`: their time and toll are the astronomical units between them as a ship enters, at the two moongate rates. |
 | `starterVenues` | `venueId` | Where else a new player may start ([companies](companies.md)), each fit to be the starter venue. |
 | `planets` | `planetId`, `systemId`, `displayName` | A planet or moon of that name in its system's record. No population or account of its own. |
@@ -372,7 +373,7 @@ Three scenarios ship, each a test fixture whose numbers are initial test values,
   own station, and each planet's yards, a dry dock serving its port region, which makes the ships'
   fuels and keeps stores of the rest (W22b); 26 goods. A new player starts at Phestos's highport,
   `VenueKaupangr`, whose region is ungoverned.
-- `stargates`: `trading` and two more systems, the world servers, bots and the graphical client play.
+- `stargates`: `trading` and two more systems, `economyScale` (5) times as big, the world servers, bots and the graphical client play.
   `data/build.sh` makes it by appending the lists of `data/scenario-additions/stargates.yaml` to
   `trading`'s. Tiryns has five planets and Undina six, all but one of each with stations: 24 in all.
   Phestos is the hub, its stargates leading to Ariadne, Circe and Keleos; every other planet hangs off

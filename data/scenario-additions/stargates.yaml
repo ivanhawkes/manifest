@@ -5,6 +5,17 @@
 # world the suites measure. Where the bodies are is each system's record (data/systems). Initial test
 # values, not a balance result.
 
+# How many times the people, funds, production, demand and stock written here and in trading.yaml this world
+# has (the user's, 2026-12-08): sixty ships bought the world as written empty within twelve hours. build.sh
+# multiplies by it and leaves it out of the record.
+economyScale: 5
+
+# What each broker starts with (the user's, 2026-12-08): its bids are no deeper than its cash, shared evenly over
+# its goods, and at the tuning's million it bid for two totes of tin, whatever the stock it wants. The dearest
+# full ladder, copper at Phestos's yards, takes 205 million; gold's, at 200 million credits a tote, tens of
+# billions, so gold is still not bid for.
+brokerTreasury: 1000000000
+
 # Where new players start as Phestos fills, one station a planet.
 starterVenues:
   - venueId: VenueBifrost

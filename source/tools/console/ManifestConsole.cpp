@@ -266,6 +266,8 @@ std::string Describe(const World::Job &job)
 		text += std::format(
 		    ", {} totes aboard costing {} with {} in charges, {} of its allowance spent", job.totes,
 		    job.cost, job.charges, job.allowanceSpent);
+	if (job.cutLosses)
+		text += ", cutting its losses";
 	text += std::format(
 	    ", estimated at {} credits, thrust {:g}%", job.estimate,
 	    static_cast<double>(job.thrustBps) / kBpsPerPercent);

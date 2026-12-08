@@ -671,6 +671,19 @@ TEST_CASE("A lot no bid clears is kept, and the allowance is shared across its s
 	CHECK(loaded.world.Registry().get<World::Cargo>(loaded.Ship("Ship1")).lots.empty());
 	CHECK(loaded.Job().totes == 0);
 	CHECK(loaded.Resting("Company1") == 0);
+
+	// Left with no allowance, it keeps the rest for the two hours from when it blocked, then cuts its
+	// losses (L76).
+	const auto cutLoss = static_cast<std::uint64_t>(
+	    content.tuning.autopilot.cutLossHours * 3600.0 / hosted.world.FixedStep());
+	const std::int64_t beforeCut = hosted.Balance("Company1");
+	hosted.PassTo(since + cutLoss);
+	CHECK(hosted.Job().totes == kTotes - 2);
+	CHECK_FALSE(hosted.Job().cutLosses);
+	hosted.PassTo(hosted.Job().retry + 1);
+	CHECK(hosted.Job() == World::Job{});
+	CHECK(hosted.Balance("Company1") > beforeCut);
+	CHECK(hosted.Balance("Company1") - beforeCut < remaining);
 }
 
 
