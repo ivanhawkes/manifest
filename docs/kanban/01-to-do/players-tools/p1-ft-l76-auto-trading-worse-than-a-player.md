@@ -121,6 +121,12 @@ What 15, 30 and 60 ships did in the bigger world, and 60 in one of ten times, on
   first, until the brokers filled, and 15% at the end. [L50](../economy/p8-ft-l50-recipe-production.md)'s recipes
   would use them.
 
+**The levers hardly matter** (runs of c31b51e's rules, stopped on 2026-12-09 as later work replaced them). Credits a
+company at hour 144 with 30 ships: 38,237 as it was, 40,896 with water made at Brokkr and Jotunheimr, 40,436 with
+moongate tolls halved, 41,359 with all tolls halved and 41,742 with both. With both, 20 ships had 55,799 then and 45
+had 33,827 at hour 96. Sinks for the metals did far more
+([L79](../economy/p1-ft-l79-development-by-ranks.md#the-first-trials-2026-12-09)).
+
 ## Where it stands
 
 The job is the best trader in the game ([policies](../../../policies.md#choosing-a-trade)). It weighs every

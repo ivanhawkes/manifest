@@ -71,3 +71,16 @@ Five ranks, each built from goods of its own ages or earlier, so no region needs
    titanium, robots and electronics (`projects` in `balance.yaml`). Iron comes smelted from the mines, and recipes
    make the rest: iron to steel, steel to tools and machinery, machinery to robots, copper to wire, wire and tin to
    electronics, which four advanced regions' households buy.
+
+## The first trials (2026-12-09)
+
+On b4cfebc, 15 ships for 108 hours and 30 for 60, both stopped there:
+
+- **The chains work.** With 15 ships, totes made and used by then: iron 400 and 417, steel 444 and 210, copper 77 and
+  43, copper wire 48 and 40, tin 22 and 6, electronics 100 and 98.
+- **Ships earn far more:** 206,227 credits a company at hour 108, against 102,504 after 15 days before the ranks.
+- **Fewer ships feed people less well.** With 15, health averaged 88 at hour 108, 8 regions of 22 short; with 30, 97
+  at hour 60. The rich goods draw the ships from the food. To watch.
+- **Most of the ranks' tenders went untaken,** 32 of the first 36, each more than one small company could buy or a
+  broker's ladder showed; and the three gold colonies paid no upkeep, keeping back the wages of a gold batch they
+  could never fund. Both fixed in 99c2d9b.
