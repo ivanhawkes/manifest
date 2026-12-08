@@ -126,6 +126,10 @@ fuel:
   # seconds it allows each leg beside its cruise, for leaving and docking (W21).
   thrustSharesBps: [10000, 5000, 2500, 1000]
   legAllowanceSeconds: 1800
+  # A refuel buys pellets by the tote, dear ones: the starter's magazine is a whole tote, some 7,000 credits,
+  # and a trip burns about a 400th of it. So above this share of the magazine it buys only the totes that fit
+  # whole, and below it fills the magazine to the brim.
+  magazineFillShare: 0.5
 
 # How a ship trading on its own falls short of a diligent player (L76).
 autopilot:
@@ -144,6 +148,9 @@ autopilot:
   # to the stations paying most for it, and to have filled their best bids first (the user's idea,
   # 2026-12-08): at 1 all of it, at 0 volumes are ignored.
   volumeWeight: 1
+  # A trade must promise at least this share of what its lot costs. Prices move some 5% before a ship lands,
+  # and in 48-hour runs of 30 and 60 ships the trades promising less than a tenth lost money on average (L76).
+  leastMargin: 0.1
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

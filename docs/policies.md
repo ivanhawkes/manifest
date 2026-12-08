@@ -114,7 +114,9 @@ less the route's charges (`Policy::EstimateRoute`):
   hold it to a margin, so a hull with no reaction mass tanks is not taken as unfuelled.
 
 A route the tanks cannot fly with a gram to spare is not a candidate. A trade is kept only when
-its estimate is above the policy's `targetProfit`.
+its estimate is above the policy's `targetProfit`, and at least `autopilot.leastMargin` (0.1) of what the lot
+costs: prices move before the ship lands, and thinner trades lost money more often than not
+([L76](kanban/01-to-do/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md)).
 
 Only venues with a pad the ship's hull fits are weighed, as source, destination or a tender's venue
 (`Content::PadFits`), so a pulse carrier is never sent to a highport.
@@ -140,7 +142,7 @@ an hour after the route's charges, so a lot is not sent days away for a little m
 ### Buying
 
 Docked at the source, the job estimates the trade again on the source's report, which is now
-live. If it is no longer above the target, the job drops it and chooses again from its reports
+live. If it no longer makes the target and the least margin, the job drops it and chooses again from its reports
 (the live market is never consulted directly). Otherwise it places a buy for the chosen totes at
 the deepest ask level it walked and cancels whatever did not fill in the same step: a buy then a
 cancel, two commands, rather than an immediate-or-cancel order. It loads everything it bought and
@@ -173,13 +175,14 @@ destination for what is left.
 
 Once a lot is aboard, every cost that falls on it is added to its `charges`, and so to its floor:
 
-- the docking fee of each journey the job starts (`manifest.policy`);
+- the docking fee and tolls of each journey the job starts (`manifest.policy`);
 - the berth fees of each hour the ship stays docked (`manifest.berths`, [stations](stations.md));
 - life support drawn in transit (`manifest.lifeSupport`) and fuel burned (`manifest.travel`),
   held on the job in kilograms and occupant-days and priced at the company's last prices as the
   ship docks.
 
-The source's docking fee is the estimate's alone: it is paid before the lot exists. A failed
+The docking fee and tolls of the way to the source are the estimate's alone: they are paid before the lot
+exists. A failed
 journey's fee is not refunded. Totes that leave the lot other than by a sale, seized or opened for
 the ship's pellet magazine, take their shares with them (`World::LeaveLot`).
 

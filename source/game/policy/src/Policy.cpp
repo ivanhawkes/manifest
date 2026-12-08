@@ -324,11 +324,9 @@ std::uint64_t RefuelTotes(
 		return 0;
 	const Core::ItemNode &item = Content::PelletItem(content, *pClass);
 	const double kilogramsPerUnit = Content::KilogramsPerUnit(item);
-	const double needed =
-	    tanks->pellets - pFuel->pellets - PelletsAboard(registry, ship, item) * kilogramsPerUnit;
-	return needed > 0.0
-	           ? static_cast<std::uint64_t>(std::ceil(needed / (UnitsPerTote(item) * kilogramsPerUnit)))
-	           : 0;
+	return Company::PelletTotes(
+	    content.tuning.fuel, tanks->pellets, pFuel->pellets,
+	    PelletsAboard(registry, ship, item) * kilogramsPerUnit, UnitsPerTote(item) * kilogramsPerUnit);
 }
 
 
@@ -451,12 +449,12 @@ Route Priced(
 		// refine when a route of several refuels is seen estimated past what its hold can take.
 		double bought = 0.0;
 		if (pPellets && tanks && pelletKilogramsPerTote > 0.0)
-			bought = std::min(
-			             std::ceil(
-			                 std::max(0.0, tanks->pellets - left.pellets - pelletsAboard) /
-			                 pelletKilogramsPerTote),
-			             holdRoom) *
-			         pelletKilogramsPerTote;
+			bought =
+			    std::min(
+			        static_cast<double>(Company::PelletTotes(
+			            tuning, tanks->pellets, left.pellets, pelletsAboard, pelletKilogramsPerTote)),
+			        holdRoom) *
+			    pelletKilogramsPerTote;
 		const World::Fuel start{
 		    pMass && tanks ? refuelled(left.reactionMass) : left.reactionMass,
 		    pPellets && tanks ? std::min(tanks->pellets, left.pellets + pelletsAboard + bought)
@@ -686,18 +684,18 @@ struct Context
 	}
 
 
-	// Starts the ship's journey to the venue, its docking fee a charge of the lot aboard; blocked when
-	// the journey is refused.
+	// Starts the ship's journey to the venue, its docking fee and tolls charges of the lot aboard;
+	// blocked when the journey is refused.
 	void Go(const std::string &venueId, Phase phase) const
 	{
-		const std::int64_t fee =
-		    DockingFee(Registry(), rules.identities, rules.content, Record(), venueId);
+		std::int64_t fees = 0;
+		for (const Leg &leg : Job().totes > 0 ? Legs({}, venueId) : std::vector<Leg>{})
+			fees = Added(fees, leg.fee);
 		if (Act(Travel::kTravel, Travel::kVersion,
 		        Travel::Travel{shipId, venueId, Thrust(), MilliG()}) != Result::Succeeded)
 			return Block(World::Blockage::Refused);
 		World::Job &job = Job();
-		if (job.totes > 0)
-			job.charges = Added(job.charges, fee);
+		job.charges = Added(job.charges, fees);
 		job.phase = phase;
 	}
 };
@@ -714,7 +712,20 @@ struct Deal
 	std::int64_t estimate{0};
 	std::int64_t limit{0};
 	std::uint32_t thrustBps{World::kFullThrustBps};
+
+	// What the totes are estimated to cost.
+	std::int64_t cost{0};
 };
+
+
+// Whether the trade makes more than the policy's target, and autopilot.leastMargin of its cost: prices
+// move before a ship lands, and a thinner one loses money more often than not (L76).
+bool WorthMaking(const Context &context, const Deal &trade)
+{
+	return trade.estimate > context.Policy().targetProfit &&
+	       static_cast<double>(trade.estimate) >=
+	           context.rules.content.tuning.autopilot.leastMargin * static_cast<double>(trade.cost);
+}
 
 
 // A route's charges with that many totes of the lot aboard, none where its tanks cannot fly it.
@@ -817,7 +828,7 @@ std::optional<Deal> Estimate(
 		const std::int64_t estimate = sale->total - buy->total - *charges;
 		if (best && (estimate < best->estimate || (estimate == best->estimate && totes >= best->totes)))
 			continue;
-		best = Deal{itemId, {}, {}, totes, estimate, buy->limit};
+		best = Deal{itemId, {}, {}, totes, estimate, buy->limit, World::kFullThrustBps, buy->total};
 	}
 	return best;
 }
@@ -1017,6 +1028,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 
 	// Past what rounding each fill to a credit can add.
 	constexpr double kRounding = 16.0;
+	const double leastMargin = context.rules.content.tuning.autopilot.leastMargin;
 	std::vector<Candidate> candidates;
 	for (std::size_t source = 0; source < venues.size(); ++source)
 		for (std::size_t index = 0; index < context.rules.items.size(); ++index)
@@ -1036,8 +1048,12 @@ std::optional<Deal> ChooseTrade(const Context &context)
 				const std::optional<World::Line> &expected = bids[index][destination];
 				const World::Line *pBid = expected ? &*expected : nullptr;
 
-				// No charge is below 0, so a bid no higher than the ask makes nothing.
-				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() || !fits[destination])
+				// No charge is below 0, so a bid no higher than the ask makes nothing, and one within
+				// the least margin of it too little.
+				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() ||
+				    !fits[destination] ||
+				    static_cast<double>(pBid->Bid() - pAsk->Ask()) <
+				        leastMargin * static_cast<double>(pAsk->Ask()))
 					continue;
 				const auto totes =
 				    static_cast<double>(std::min({Totes(pAsk->asks), Totes(pBid->bids), free}));
@@ -1089,7 +1105,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			};
 			std::optional<Deal> trade = Estimate(
 			    context, item.itemId, *candidate.pAsk, *candidate.pBid, chargesOf, balance, free);
-			if (!trade || trade->estimate <= context.Policy().targetProfit)
+			if (!trade || !WorthMaking(context, *trade))
 				continue;
 			const double rate = static_cast<double>(trade->estimate) / priced(thrustBps, 0).seconds;
 			if (best && rate <= best->rate)
@@ -1412,7 +1428,7 @@ void Buy(const Context &context)
 	const std::optional<Deal> trade =
 	    pAsk && bid ? Estimate(context, job.itemId, *pAsk, *bid, chargesOf, before, context.FreeHold())
 	                : std::nullopt;
-	if (!trade || trade->estimate <= context.Policy().targetProfit)
+	if (!trade || !WorthMaking(context, *trade))
 	{
 		job = World::Job{};
 		return;

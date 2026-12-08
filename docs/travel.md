@@ -220,9 +220,11 @@ the docking fee and arrears the journey still pays:
 
 1. It buys, at the venue's asks through its [book](glossary.md#book), the whole totes of reaction
    mass the tanks have room for (112.5 kg a tote), straight into the tanks.
-2. It buys the whole totes of pellets the magazine's room needs, less the pellets already in the
-   hold, as far as the hold has room for them, where the venue offers them: the starter's 12.5 kg
-   magazine takes one tote, and the medium freighter's 100 kg magazine of deuterium up to eight.
+2. It buys the totes of pellets that fit the magazine whole, less the pellets already in the hold, as far as
+   the hold has room for them, where the venue offers them. With less than `fuel.magazineFillShare` (a half) of
+   the magazine's fill in it and the hold, it buys as many as fill it, opening the last for what is left
+   (`Company::PelletTotes`). So the starter, whose 12.5 kg magazine is one tote, some 7,000 credits, buys one
+   only once it is half empty, some 200 trips; the medium freighter's 100 kg of deuterium takes up to eight.
 3. It fills the magazine from the pellets in the hold, opening a tote at a time. A pellet item
    traded by the unit, as pulse units are, goes in by whole units of its kilograms.
 

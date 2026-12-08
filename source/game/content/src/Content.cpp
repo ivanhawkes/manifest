@@ -903,6 +903,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    Positive(fuel.legAllowanceSeconds), "fuel.legAllowanceSeconds", "must be above 0");
 		checker.Require(
+		    Fraction(fuel.magazineFillShare), "fuel.magazineFillShare", "must be in [0, 1]");
+		checker.Require(
 		    Positive(tuning.autopilot.goodTradeShare) && tuning.autopilot.goodTradeShare <= 1.0,
 		    "autopilot.goodTradeShare", "must be above 0 and at most 1");
 		checker.Require(
@@ -912,6 +914,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    NotNegative(tuning.autopilot.volumeWeight), "autopilot.volumeWeight",
 		    "must not be below 0");
+		checker.Require(
+		    NotNegative(tuning.autopilot.leastMargin), "autopilot.leastMargin", "must not be below 0");
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");

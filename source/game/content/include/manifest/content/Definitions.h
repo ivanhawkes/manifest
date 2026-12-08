@@ -197,6 +197,10 @@ struct FuelTuning
 	// most full; and the seconds it allows each leg beside its cruise, for leaving and docking.
 	std::vector<std::uint32_t> thrustSharesBps{};
 	double legAllowanceSeconds{0.0};
+
+	// The share of its magazine below which a refuel fills it to the brim, opening a tote for the last
+	// of it; above it only whole totes that fit are bought. In [0, 1].
+	double magazineFillShare{0.0};
 };
 
 // How a ship on a standing policy falls short of a diligent player (L76, D-129).
@@ -216,6 +220,9 @@ struct AutopilotTuning
 	// How much of what ships lately bought it expects to reach the venues wanting it before its own lot
 	// does, at least 0: at 1 all of it, at 0 none.
 	double volumeWeight{0.0};
+
+	// The least a trade must be estimated to make, as a share of what its lot costs, at least 0.
+	double leastMargin{0.0};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction

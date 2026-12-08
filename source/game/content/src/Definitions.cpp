@@ -238,12 +238,14 @@ void RegisterTypes()
 		    .Field<&FuelTuning::occupantKilograms>("occupantKilograms", kDefined)
 		    .Field<&FuelTuning::reactionMassItemId>("reactionMassItemId", kDefined)
 		    .Field<&FuelTuning::thrustSharesBps>("thrustSharesBps", kDefined)
-		    .Field<&FuelTuning::legAllowanceSeconds>("legAllowanceSeconds", kDefined);
+		    .Field<&FuelTuning::legAllowanceSeconds>("legAllowanceSeconds", kDefined)
+		    .Field<&FuelTuning::magazineFillShare>("magazineFillShare", kDefined);
 		RegisterType<AutopilotTuning>("Manifest.AutopilotTuning")
 		    .Field<&AutopilotTuning::goodTradeShare>("goodTradeShare", kDefined)
 		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined)
 		    .Field<&AutopilotTuning::cutLossHours>("cutLossHours", kDefined)
-		    .Field<&AutopilotTuning::volumeWeight>("volumeWeight", kDefined);
+		    .Field<&AutopilotTuning::volumeWeight>("volumeWeight", kDefined)
+		    .Field<&AutopilotTuning::leastMargin>("leastMargin", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<CompanyTuning>("Manifest.CompanyTuning")

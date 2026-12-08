@@ -933,12 +933,12 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	    rules.identities.Hold(record, registry.try_get<World::Systems>(ship)).value_or(0);
 	const std::uint64_t carried = Carried(registry.get<World::Cargo>(ship));
 	const double kilogramsPerTote = pelletsPerTote * kilogramsPerUnit;
-	const double needed = std::max(
-	    0.0, tanks->pellets - registry.get<World::Fuel>(ship).pellets -
-	             Aboard(registry.get<World::Cargo>(ship), pellets, pelletsPerTote) * kilogramsPerUnit);
-	const auto wanted = static_cast<std::uint64_t>(std::min(
-	    std::ceil(needed / kilogramsPerTote),
-	    static_cast<double>(hold > carried ? hold - carried : 0)));
+	const std::uint64_t wanted = std::min(
+	    PelletTotes(
+	        fuel, tanks->pellets, registry.get<World::Fuel>(ship).pellets,
+	        Aboard(registry.get<World::Cargo>(ship), pellets, pelletsPerTote) * kilogramsPerUnit,
+	        kilogramsPerTote),
+	    hold > carried ? hold - carried : 0);
 	if (wanted > 0)
 		if (const std::uint64_t bought =
 		        rules.buy(world, record.companyId, record.dockedAt, pellets, wanted, budget());
@@ -1364,6 +1364,16 @@ std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 	return std::numeric_limits<std::uint64_t>::max();
 }
 } // namespace
+
+
+std::uint64_t PelletTotes(
+    const Content::FuelTuning &tuning, double capacity, double held, double aboard,
+    double kilogramsPerTote)
+{
+	const double totes = std::max(0.0, capacity - held - aboard) / kilogramsPerTote;
+	return static_cast<std::uint64_t>(
+	    held + aboard < tuning.magazineFillShare * capacity ? std::ceil(totes) : std::floor(totes));
+}
 
 
 std::string DefaultShipName(std::string_view companyName, std::size_t numeral)

@@ -105,10 +105,10 @@ struct SetFees
 // The players' command that sets whether a journey from a venue first refuels their company's ship
 // (World::Refuel), on until set off. Refuelling buys, at the venue's asks through its book
 // (Trade::MakeBuyer) and within the company's account after what the journey still pays, the whole
-// totes of the fuel tuning's reaction mass its tanks have room for, straight into them; where its hold
-// has no pellets, a tote of them into its hold, as Load would, the hold's room allowing; and then fills
-// the magazine from the pellets in its hold, opening a tote at a time (D-108). It checks the ship
-// (UnknownTarget) and that the sender's company owns it (NotAuthorised).
+// totes of the fuel tuning's reaction mass its tanks have room for, straight into them; the totes
+// of pellets its magazine needs (PelletTotes) into its hold, as Load would, the hold's room allowing;
+// and then fills the magazine from the pellets in its hold, opening a tote at a time (D-108). It checks
+// the ship (UnknownTarget) and that the sender's company owns it (NotAuthorised).
 struct SetRefuel
 {
 	std::string shipId;
@@ -175,6 +175,13 @@ struct Claim
 {
 	std::string grantId;
 };
+
+// The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
+// aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
+// fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.
+std::uint64_t PelletTotes(
+    const Content::FuelTuning &tuning, double capacity, double held, double aboard,
+    double kilogramsPerTote);
 
 inline constexpr std::string_view kClaim = "Manifest.Company.Claim";
 inline constexpr std::string_view kProvision = "Manifest.Company.Provision";

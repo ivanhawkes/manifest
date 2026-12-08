@@ -459,6 +459,49 @@ TEST_CASE("A job leaves a good ships have lately bought plenty of, as far as it 
 }
 
 
+TEST_CASE("A job makes no trade for less than the least margin of what its lot costs")
+{
+	const auto chosen = [](double margin)
+	{
+		Manifest::Content::ContentSet content = Scenario("trading");
+		content.tuning.autopilot.leastMargin = margin;
+		Hosted hosted{content};
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		return hosted.Job().itemId;
+	};
+	CHECK_FALSE(chosen(0.0).empty());
+	CHECK(chosen(100.0).empty());
+}
+
+
+TEST_CASE("A lot's journey by stargate charges it the docking fee and the tolls")
+{
+	const Manifest::Content::ContentSet content = Scenario("stargates");
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+
+	// Ten totes of furs that cost what only the hub's highport pays, and no refuel to pay for.
+	constexpr std::string_view kHub = "VenueMiklagardr";
+	hosted.Lot(10, 7 * hosted.NetPerTote(hosted.Line("Ada", kHub, "ItemFurs").Bid(), "ItemFurs"));
+	registry.emplace_or_replace<World::Refuel>(ship, false);
+	for (const auto &venue : content.scenarios.at("stargates").venues)
+		if (venue.venueId != kHub)
+			hosted.Forget(venue.venueId);
+	hosted.Job().phase = World::Phase::Choosing;
+	const std::int64_t before = hosted.Balance("Company1");
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+
+	REQUIRE(hosted.Job().phase == World::Phase::ToDestination);
+	REQUIRE(hosted.Job().destinationId == kHub);
+	CHECK_FALSE(registry.get<const World::Journey>(ship).gate.empty());
+	CHECK(hosted.Job().charges == before - hosted.Balance("Company1"));
+	CHECK(hosted.Job().charges > 100);
+}
+
+
 TEST_CASE("A job leaves a good to the haulers already making for it, as many as its venue allows")
 {
 	constexpr std::string_view kVale = "VenueThingvellir";
@@ -1399,14 +1442,20 @@ void ToDeeps(Hosted &hosted)
 }
 
 
-TEST_CASE("A policy keeps the hold's room for its magazine's refuel, which tops a part-spent one up")
+TEST_CASE("A policy keeps the hold's room for its magazine's refuel, which tops one under half full up")
 {
 	Hosted hosted;
 	ToDeeps(hosted);
 	entt::registry &registry = hosted.world.Registry();
 	const entt::entity ship = hosted.Ship("Ship1");
-	const double spent = registry.get<const World::Fuel>(ship).pellets;
-	REQUIRE(spent < 12.5);
+	REQUIRE(registry.get<const World::Fuel>(ship).pellets < 12.5);
+
+	// A magazine hardly spent takes no tote, so a hold with a tote free has it for a trade.
+	CHECK(Manifest::Company::PelletTotes(hosted.content.tuning.fuel, 12.5, 12.4, 0.0, 12.5) == 0);
+	CHECK(Manifest::Company::PelletTotes(hosted.content.tuning.fuel, 100.0, 60.0, 0.0, 12.5) == 3);
+	CHECK(Manifest::Company::PelletTotes(hosted.content.tuning.fuel, 100.0, 45.0, 0.0, 12.5) == 5);
+	constexpr double spent = 2.5;
+	registry.get<World::Fuel>(ship).pellets = spent;
 
 	// Fixture bootstrap: the hold all but full of water of Ada's own, a tote free. That tote is kept
 	// for the pellets the magazine's refuel needs, so no trade fits.
