@@ -114,3 +114,9 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
   (91%). The Briseis Coast's and the Phestos Highlands' employers had fallen from 5 million credits to 0.3 and 0.5, paying
   out more in wages than they sold, while their households held 7 to 8. Runs l15 (30 days) and e15 (those two nearly broke from the
   start) are to show what follows.
+- **Why the two went broke:** each makes its yards' pulse units, 50,000 a day at `economyScale`, 225,000 credits of wages for fuel
+  no one buys. Nearly broke from the start (e15), they went on feeding their people, health 100 at day 5, but spent
+  everything on wages and none on upkeep, down to 33%. The yards now make 2,000 a day (`pulseUnitsPerDay`). An
+  employer still pays to make whatever does not sell; whether it should stop is for the user.
+- **Fewer ships, at day 15:** 5 ships leave 13 regions of 22 short, health at 86 and the saddest region at 40.
+  With 10, at day 14, 6 are short and health is 97.

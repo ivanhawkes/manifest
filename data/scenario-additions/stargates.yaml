@@ -27,6 +27,11 @@ brokerTreasury: 1000000000
 # people could buy (L80).
 savingsPerRank: 5
 
+# What each yards makes of pulse units a day, in place of economyScale's 50,000: no one was flying a pulse carrier, whose
+# magazine holds 25,000, and the wages for units no one bought, 225,000 credits a day, took a port region's employer
+# from 5 million to nothing in 16 days, and its ranks' upkeep with it.
+pulseUnitsPerDay: 2000
+
 # What every region's households would buy a day for each thousand people, beyond their needs and what their own
 # market rows add: clothes, media, radios and electronics, some 0.4 credits a head (L80). build.sh gives each
 # station the row, or puts the demand in the one it has. First guesses.
