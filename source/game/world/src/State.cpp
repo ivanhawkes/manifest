@@ -404,7 +404,8 @@ const PaidPrice *Find(const Paid &paid, std::string_view itemId)
 std::optional<std::string> Broken(const Knowledge &knowledge)
 {
 	for (auto each = knowledge.skills.begin(); each != knowledge.skills.end(); ++each)
-		if (each->skillId.empty() || each->rank < 1 || !(each->kept >= 0.0 && each->kept <= 1.0) ||
+		if (each->skillId.empty() || each->rank < 1 || !std::isfinite(each->kept) || each->kept < 0.0 ||
+		    each->kept > 1.0 ||
 		    (each != knowledge.skills.begin() && std::prev(each)->skillId >= each->skillId))
 			return "a region's skills are not each named once, in name order, at a rank from 1 "
 			       "kept up from 0 to 1";
