@@ -165,19 +165,26 @@ for tuning in tuning/*.yaml; do
 done
 
 # The stargates scenario: the trading fixture's record with its additions' lists appended to its own, its
-# regions and markets economyScale times as big, and needsScale times as much made of what a need names.
+# regions and markets economyScale times as big, needsScale times as much made of what a need names, its people's
+# savings by their region's rank, and householdGoods wanted by each region at its highport.
 mkdir -p "$records_dir/scenarios"
 yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | (.regions[] | (.population, .householdFunds, .publicFunds, .employerFunds)) *= $scale
     | .developedSkills as $skills | .startingRanks as $ranks | .madeGoods as $made | .stationGoods as $goods
-    | .regions[] |= (.regionId as $id | .skills = [$skills[] | {"skillId": ., "rank": $ranks[$id]}])
+    | .savingsPerRank as $savings | .regions[] |= (.regionId as $id | .householdFunds = .population * $savings * $ranks[$id] | .skills = [$skills[] | {"skillId": ., "rank": $ranks[$id]}])
     | .venues[] |= (.venueId as $id | .market += ($made[$id] // []))
     | (.venues[] | select(.layout == "highport")) |= (.market as $market
       | .market += [$goods[] | select(.itemId as $item | $market | any_c(.itemId == $item) | not)])
+    | .householdGoods as $bought | (.regions | map({"key": .regionId, "value": .population / ($scale * 1000)}) | from_entries) as $thousands
+    | (.venues[] | select(.layout == "highport")) |= (.regions[0].regionId as $id | .market as $market
+      | .market += [$bought[] | select(.itemId as $item | $market | any_c(.itemId == $item) | not)
+          | {"itemId": .itemId, "production": 0, "demand": 0, "stock": .stock}]
+      | .market[] |= (.itemId as $item | [$bought[] | select(.itemId == $item)] as $row
+          | with(select(($row | length) > 0); .regionId = $id | .demand = $row[0].perThousandPerDay * $thousands[$id])))
     | (.venues[].market[] | (.production, .demand, .stock)) *= $scale
     | .needsScale as $more | [load("tuning/balance.yaml").needs[].items[].itemId] as $needs
     | (.venues[].market[] | select(.itemId as $item | $needs | any_c(. == $item)) | .production) *= $more
-    | del(.economyScale, .needsScale, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
+    | del(.economyScale, .needsScale, .savingsPerRank, .householdGoods, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
     | ... comments=""' scenarios/trading.yaml \
   scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
 

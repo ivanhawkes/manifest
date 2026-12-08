@@ -488,3 +488,6 @@ recipes:
   - recipeId: RecipeElectronics
     inputs: [{itemId: ItemCopperWire, totes: 5}, {itemId: ItemTin, totes: 1}]
     outputs: [{itemId: ItemElectronics, totes: 25}]
+  - recipeId: RecipeRadio
+    inputs: [{itemId: ItemElectronics, totes: 1}]
+    outputs: [{itemId: ItemRadio, totes: 18}]

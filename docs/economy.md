@@ -258,6 +258,10 @@ A poor class holds only what its wages leave, so low wages, the wage tax and dea
 through the shops. The region's happiness goes by each class's numbers: the top 1% barely moves it
 (`Trade::Contentment`).
 
+In the `stargates` world every region wants cloth, media, radios and electronics, some 0.4 credits a head a day, where
+the essentials cost as much, and people start with 5 credits each for every rank of their region (`householdGoods`
+and `savingsPerRank` in `data/scenario-additions/stargates.yaml`).
+
 ### Overwork
 
 A governor may drive a region's people past the normal rate of work. `Manifest.Trade.SetQuota`

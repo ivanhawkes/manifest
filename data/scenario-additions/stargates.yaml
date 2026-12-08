@@ -22,7 +22,24 @@ needsScale: 1.2
 # billions, so gold is still not bid for.
 brokerTreasury: 1000000000
 
+# The credits each of a region's people starts with for each rank it starts at, in place of its written
+# householdFunds: those came to 40 to 500 a head, where a day's essentials cost 0.4, so wages made no odds to what
+# people could buy (L80).
+savingsPerRank: 5
+
+# What every region's households would buy a day for each thousand people, beyond their needs and what their own
+# market rows add: clothes, media, radios and electronics, some 0.4 credits a head (L80). build.sh gives each
+# station the row, or puts the demand in the one it has. First guesses.
+householdGoods:
+  - {itemId: ItemCloth, perThousandPerDay: 15, stock: 4}
+  - {itemId: ItemMedia, perThousandPerDay: 4, stock: 2}
+  - {itemId: ItemRadio, perThousandPerDay: 0.2, stock: 3}
+  - {itemId: ItemElectronics, perThousandPerDay: 1, stock: 2}
+
 items:
+  - itemId: ItemCloth
+  - itemId: ItemMedia
+  - itemId: ItemRadio
   - itemId: ItemIron
   - itemId: ItemSteel
   - itemId: ItemTools
@@ -61,7 +78,8 @@ startingRanks:
 
 # What the ranks use (L79). build.sh adds madeGoods' rows to their stations' markets, then each of
 # stationGoods to every highport's that does not list it, its demand only pricing it. Iron and titanium
-# come smelted from the mines; the rest works a recipe. First guesses.
+# come smelted from the mines; the rest works a recipe. With them, what households buy (householdGoods): cloth
+# from the undeveloped regions and media from the ruined advanced, whose wages they raise. First guesses.
 madeGoods:
   VenueBrokkr:
     - {itemId: ItemIron, regionId: RegionBrontesBrokkr, production: 7.87, demand: 0, stock: 20}
@@ -77,18 +95,24 @@ madeGoods:
     - {itemId: ItemSteel, regionId: RegionAriadneBifrost, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueAndvari:
     - {itemId: ItemMachinery, regionId: RegionBriseisDelta, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
+    - {itemId: ItemRadio, regionId: RegionBriseisDelta, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
   VenueHolmgardr:
     - {itemId: ItemMachinery, regionId: RegionCirceHolmgardr, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
+    - {itemId: ItemRadio, regionId: RegionCirceHolmgardr, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
   VenueGrimsey:
     - {itemId: ItemTools, regionId: RegionBriseisShoals, production: 150, demand: 0, recipeId: RecipeTools, stock: 8}
+    - {itemId: ItemCloth, regionId: RegionBriseisShoals, production: 1140, demand: 0, stock: 8}
   VenueHvammr:
     - {itemId: ItemTools, regionId: RegionCirceHvammr, production: 150, demand: 0, recipeId: RecipeTools, stock: 8}
+    - {itemId: ItemCloth, regionId: RegionCirceHvammr, production: 1140, demand: 0, stock: 8}
+  VenueHlidskjalf:
+    - {itemId: ItemCloth, regionId: RegionPhestosFells, production: 1140, demand: 0, stock: 8}
   VenueFensalir:
     - {itemId: ItemRobots, regionId: RegionBriseisReach, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
-    - {itemId: ItemElectronics, regionId: RegionBriseisReach, production: 0, demand: 150, stock: 4}
+    - {itemId: ItemMedia, regionId: RegionBriseisReach, production: 456, demand: 0, stock: 6}
   VenueSkalholt:
     - {itemId: ItemRobots, regionId: RegionNefeliSkalholt, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
-    - {itemId: ItemElectronics, regionId: RegionNefeliSkalholt, production: 0, demand: 150, stock: 4}
+    - {itemId: ItemMedia, regionId: RegionNefeliSkalholt, production: 456, demand: 0, stock: 6}
   VenueBreidablik:
     - {itemId: ItemCopperWire, regionId: RegionBriseisCoast, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
   VenueMiklagardr:
@@ -100,9 +124,9 @@ madeGoods:
     - {itemId: ItemElectronics, regionId: RegionOcypeteUppsalir, production: 400, demand: 0, recipeId: RecipeElectronics, stock: 8}
     - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
   VenueStraumfjordr:
-    - {itemId: ItemElectronics, regionId: RegionNereidaStraumfjordr, production: 0, demand: 150, stock: 4}
+    - {itemId: ItemMedia, regionId: RegionNereidaStraumfjordr, production: 456, demand: 0, stock: 6}
   VenueNidaros:
-    - {itemId: ItemElectronics, regionId: RegionKeleosNidaros, production: 0, demand: 150, stock: 4}
+    - {itemId: ItemMedia, regionId: RegionKeleosNidaros, production: 456, demand: 0, stock: 6}
 stationGoods:
   - {itemId: ItemCopper, production: 0, demand: 0.1428, stock: 1}
   - {itemId: ItemTools, production: 0, demand: 15, stock: 4}

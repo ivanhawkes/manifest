@@ -72,3 +72,16 @@ income rows are out of order and were read from its text. How each band is divid
 **Step 1 built (2026-12-09):** the classes and every driver but overwork ([happiness](../../../economy.md#happiness)).
 **Step 2 built (2026-12-09):** the quota, its governor's command, and what overwork takes: 40 points of happiness at its
 most, and the longer it lasts, up to 10 of health and a quarter of their work ([overwork](../../../economy.md#overwork)). An AI governor sets none yet.
+
+**Household goods and small savings (2026-12-09).** With the old goods a region wanted 0.03 to 0.24 credits of luxuries a
+head a day and people held 40 to 500 credits, so hardly anyone went short. Every region now wants cloth, media, radios and
+electronics, and people start with 5 credits for each rank ([happiness](../../../economy.md#happiness)). What each class
+owns of what it wants, 15 ships at hour 120:
+
+| | Destitute | Working poor | Working class | Middle class and above | Happiness | Health |
+| --- | --- | --- | --- | --- | --- | --- |
+| Old goods | 77% | 97% | 100% | 100% | 91.8 | 99.2 |
+| New goods | 70% | 71% | 87% | 99% | 84.8 | 98.8 |
+
+The companies earned as much, 437,726 credits each for 427,706, and ships hauled the cloth, media and radios. Possessions
+were still falling, so where they settle is to be read later.
