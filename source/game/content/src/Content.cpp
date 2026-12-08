@@ -910,6 +910,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    Positive(tuning.autopilot.cutLossHours), "autopilot.cutLossHours", "must be above 0");
 		checker.Require(
+		    NotNegative(tuning.autopilot.volumeWeight), "autopilot.volumeWeight",
+		    "must not be below 0");
+		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
 		checker.Require(
@@ -926,6 +929,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    Positive(tuning.market.salesWindowSeconds), "market.salesWindowSeconds", "must be above 0");
 		checker.Require(
 		    Positive(tuning.market.reportDelaySeconds), "market.reportDelaySeconds", "must be above 0");
+		checker.Require(
+		    Positive(tuning.market.farReportDelaySeconds), "market.farReportDelaySeconds",
+		    "must be above 0");
 		std::set<std::string, std::less<>> charged;
 		for (const ClassChargesTuning &fees : tuning.charges.padClasses)
 		{

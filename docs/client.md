@@ -39,7 +39,7 @@ an event, which calls the model.
 | --- | --- |
 | `start` | The player's name, their company's and their ship's; *Start trading* provisions them. Shown until the player has a company |
 | `company` | The company's credits, its ships by their names, where each is and what it carries, its goods in each warehouse, and its resting orders, each with *Cancel* |
-| `market` | The player's report of the market where the ship is docked: each good's best bid and ask, the totes held there and aboard; *Buy* and *Sell* a tote at the ask or the bid, *Load* all held aboard, *Unload* all aboard ashore; and the open tenders for goods delivered there, sent only while this screen is shown |
+| `market` | The player's report of the market where the ship is docked: each good's best bid and ask, the totes ships bought and sold there in the last hour and day, the totes held there and aboard; *Buy* and *Sell* a tote at the ask or the bid, *Load* all held aboard, *Unload* all aboard ashore; and the open tenders for goods delivered there, sent only while this screen is shown |
 | `travel` | The destinations, with *Go*; the thrust slider, in percent of the cruise, and the acceleration in g, in tenths ([D-107](decision-ledger.md#d-107)) |
 | `flight` | A panel beside the screen while a journey is under way: the ship's name, its destination and leg, the reaction mass left, the day, and fast-forward on or off |
 | `service` | The life support's oxygen and scrubbers and the fuel; refill the tanks or replace the scrubbers where it is docked, and refuel on docking or not |

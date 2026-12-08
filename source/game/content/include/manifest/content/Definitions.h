@@ -212,6 +212,10 @@ struct AutopilotTuning
 
 	// The hours a job stays blocked with a lot before it sells for what the lot will fetch, above 0.
 	double cutLossHours{0.0};
+
+	// How much of what ships lately bought it expects to reach the venues wanting it before its own lot
+	// does, at least 0: at 1 all of it, at 0 none.
+	double volumeWeight{0.0};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction
@@ -289,13 +293,15 @@ struct MarketTuning
 	// A resting order's life, in simulation seconds, a whole number of fixed steps; 0 is none.
 	double orderLifeSeconds{0.0};
 
-	// The span a market report's sales volume is over, in simulation seconds, a whole number of fixed
+	// The span a market report's volumes are over, in simulation seconds, a whole number of fixed
 	// steps above 0 (docs/trading.md, "Market observations").
 	double salesWindowSeconds{0.0};
 
-	// How long after it is taken every player sees a market's report, and how often one is taken, in
-	// simulation seconds, a whole number of fixed steps above 0.
+	// How long after it is taken a player with a ship in its star system sees a market's report, and
+	// how often one is taken, in simulation seconds, a whole number of fixed steps above 0; and how
+	// long after everyone else does, a whole number of those.
 	double reportDelaySeconds{0.0};
+	double farReportDelaySeconds{0.0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as

@@ -100,7 +100,7 @@ balance data.
 
 ### The skill tree
 
-The tree is 85 nodes in eleven files under `data/skill-tree/`, 227 tiers in all. Both
+[The tech tree](tech-tree.md) draws it. The tree is 85 nodes in eleven files under `data/skill-tree/`, 227 tiers in all. Both
 [game modes](glossary.md#game-mode) select the whole tree ([D-061](decision-ledger.md#d-061)): the
 items, not the tree, make Astralis small. Every file but `skills.yaml` opens with a comment saying
 what its nodes are, what a tier buys and what its `requires` mean.

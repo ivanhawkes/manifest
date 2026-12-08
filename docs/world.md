@@ -126,7 +126,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
 | an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
-| a market | `Sales`, `Fees`, `Pricing` | recent fills and last sales; posted charges; the fee level | [trading](trading.md), [stations](stations.md) |
+| a market | `Sales`, `Fees`, `Pricing` | ships' recent trades and last sales; posted charges; the fee level | [trading](trading.md), [stations](stations.md) |
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
 | a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total and revision | [governance](governance.md) |
 

@@ -23,8 +23,9 @@ namespace Manifest::Client
 {
 // One good of the market where the ship is docked, as the market screen shows it: its best bid and
 // ask in credits, which the screen writes in the language's form, and as the raw prices an order is
-// placed at, 0 for a side with none; the totes resting at each, and the totes of it the company holds
-// there and the ship has aboard.
+// placed at, 0 for a side with none; the totes resting at each; the totes ships bought and sold there
+// over the report's window and its day; and the totes of it the company holds there and the ship has
+// aboard.
 struct GoodRow
 {
 	std::string itemId;
@@ -34,6 +35,10 @@ struct GoodRow
 	double ask{0.0};
 	std::int64_t askRaw{0};
 	std::uint64_t askTotes{0};
+	std::uint64_t bought{0};
+	std::uint64_t boughtDay{0};
+	std::uint64_t sold{0};
+	std::uint64_t soldDay{0};
 	std::uint64_t held{0};
 	std::uint64_t aboard{0};
 

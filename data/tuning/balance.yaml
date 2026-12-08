@@ -140,6 +140,10 @@ autopilot:
   # Stuck this long with a lot no bid clears at a profit, it sells for what the lot will fetch (the user's,
   # 2026-12-08), where that most exceeds the cost of getting there an hour.
   cutLossHours: 2
+  # What ships bought of a good in the last hour, as the market reports show it, is taken to be on its way
+  # to the stations paying most for it, and to have filled their best bids first (the user's idea,
+  # 2026-12-08): at 1 all of it, at 0 volumes are ignored.
+  volumeWeight: 1
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain
@@ -162,12 +166,14 @@ market:
   listingFeeBps: 40
   # A resting order's life: one simulation day (D-085).
   orderLifeSeconds: 86400
-  # A market report's sales volume is over the hour before it was observed, an initial balance setting
-  # (docs/trading.md, "Market observations").
+  # A market report's volumes, what ships bought and sold, are over the hour before it was observed, and
+  # over 24 of them (docs/trading.md, "Market observations").
   salesWindowSeconds: 3600
-  # Everyone sees every market, half an hour late, as without a trading terminal (the user's,
-  # 2026-12-07); a ship docked there sees it live.
-  reportDelaySeconds: 1800
+  # Everyone sees every market, prices and volumes: ten minutes late in a star system a ship of theirs is
+  # in, half an hour late in any other, and live where a ship of theirs is docked (the user's, 2026-12-08).
+  # The second is a whole number of the first, which is also how often a report is taken.
+  reportDelaySeconds: 600
+  farReportDelaySeconds: 1800
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

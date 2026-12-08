@@ -47,7 +47,11 @@ start, measured over a long run, and still delivers the contracts it wins.
   aside. Sixty ships had bought the world before it
   empty within twelve hours: it trades about 250,000 credits of goods a day, gold aside, and a berth costs
   a starter 530 a day.
-- **Staggered supply:** every batch starts together and takes about a day, so new stock lands at once. To build.
+- **Staggered supply:** a new world's first batches start part done, each by a different share, so goods come in
+  through the day. Built (`Trade::Stagger`).
+- **Volumes, not cargoes:** everyone sees how many totes ships bought and sold of each good at each market, and
+  autopilots lean to what has been trading less. No ship's cargo is known to another. Built
+  (`autopilot.volumeWeight`, [D-133](../../../decision-ledger.md#d-133)).
 
 ## The balance runs (2026-12-08)
 
@@ -57,8 +61,23 @@ Sixty ships for 48 hours in the bigger world, each setting run once:
   no cap, 20,216 to 22,505 with the others, from 25,000. Kept at 0.5 and 4.
 - **Ships flood the stations they sell at.** The cap counts only ships on their way to buy. Half the lots
   bought were for a station another ship was already taking the same good to, and trades estimated to make
-  14,722 credits a ship lost 4,200. Proposed: count the lots already on their way against a station's bids.
+  14,722 credits a ship lost 4,200.
 - **Trade comes in daily waves,** ships idle from about 12 hours after each batch lands.
+- **With staggered supply, volumes and the shorter delays,** one run each, from 25,000 credits:
+
+  | Ships | World | After 48 h, before | After 48 h, now | Second day, before | Second day, now |
+  | --- | --- | --- | --- | --- | --- |
+  | 30 | 5 times | 29,435 | 30,540 | -3,382 | -1,524 |
+  | 60 | 5 times | 20,832 | 23,008 | -2,768 | -1,106 |
+  | 60 | 10 times | 27,778 | 29,269 | -2,252 | -2,009 |
+  | 120 | 5 times | 21,317 | 22,652 | -1,733 | -618 |
+
+  The waves are gone: 43, 43, 43 and 52 lots bought in the second day's quarters, against 117, 37, 30 and 24.
+  Volumes are a smaller part of it: without them 60 ships ended at 22,402 and 30 at 29,324. At a weight of 1
+  they hardly cut the lots sent where another ship was taking the same good (44% to 42%), at 2 to 34% but with
+  fewer lots and no better a second day. Kept at 1.
+- **Still losing on the second day,** 530 of it the berth. Trades estimated to make 13,615 credits a ship still
+  came to a loss, so the estimates promise too much for some other reason as well. To find.
 - How many ships the world keeps busy: [L12](../space/p2-ft-l12-a-generated-frontier.md).
 
 ## Where it stands

@@ -35,6 +35,8 @@ manifest:
     good: Good
     bid: Bid
     ask: Ask
+    bought: "Bought, hour / day"
+    sold: "Sold, hour / day"
     held: Held
     aboard: Aboard
     buy: Buy

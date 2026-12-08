@@ -89,7 +89,8 @@ inline constexpr std::string_view kBrokers = "manifest.brokers";
 
 // After manifest.travel, at the completed step's boundary, it publishes the markets' reports
 // (World::Reports), each venue's once every market.reportDelaySeconds, their turns spread over it: the
-// one taken a delay ago, as it takes the next (docs/trading.md, "Market observations").
+// one taken a delay ago, as it takes the next, those before it kept till they are
+// market.farReportDelaySeconds late (docs/trading.md, "Market observations").
 inline constexpr std::string_view kObserve = "manifest.observe";
 
 // The market price rules (docs/pricing.md, "From a price to credits"), in whole credits, none for an
@@ -113,8 +114,8 @@ std::uint64_t SalesWindowSteps(
 
 // The report of the venue's market as the world holds it now, observed at the step: the venue's goods
 // in its market's order, each side's best World::kReportLevels prices that still match after that step
-// and the totes resting at each, the totes sold
-// since the window began and its last sale. The world must hold the venue's Market.
+// and the totes resting at each, the totes companies bought and sold since the window began and over
+// World::kDayWindows of them, and its last sale. The world must hold the venue's Market.
 World::Report Capture(
     const entt::registry &registry, const World::Identities &identities,
     const Content::VenueDefinition &venue, std::uint64_t observed, std::uint64_t windowSteps);
@@ -125,8 +126,8 @@ World::Report Capture(
 // requote (Quote), all ahead of the movement Travel::Register attaches, which must be attached, and
 // after it the observation (kObserve). Every fill is recorded in its venue's Sales. The identities and
 // the content must outlive the world. Throws std::invalid_argument for a content set with no scenario
-// selected, or an order life, economic interval or sales window that is not a whole number of the
-// world's steps, or a day that is not.
+// selected, or an order life, economic interval, sales window or report delay that is not a whole
+// number of the world's steps, or a day that is not.
 void Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content);
@@ -173,8 +174,14 @@ Buyer MakeBuyer(
 void Quote(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 
-// Publishes every market's report as it stands now (World::Reports), the next of each the same: the
-// initial state's. Throws as Register does.
+// Every employer's first batches started part done, each row's by a different share of a batch, so that
+// their goods come in through the day and not all at once (L76): the initial state's, before the first
+// step. The next turn pays the wages of the work done. Throws as Register does.
+void Stagger(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
+
+// Publishes every market's report as it stands now (World::Reports), the next of each and those before
+// it the same: the initial state's. Throws as Register does.
 void Publish(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 

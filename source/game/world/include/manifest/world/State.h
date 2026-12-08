@@ -567,12 +567,15 @@ struct Refuel
 	bool operator==(const Refuel &) const = default;
 };
 
-// The totes of an item a venue's book filled in one step, buyer and seller counted once.
+// The totes of an item companies bought and sold as cargo in a venue's book in one step, at least one
+// of either: a fill between two companies is in both, and one between a broker, an employer and the
+// households in neither.
 struct Sold
 {
 	std::uint64_t step{0};
 	std::string itemId;
-	std::uint64_t totes{0};
+	std::uint64_t bought{0};
+	std::uint64_t sold{0};
 
 	bool operator==(const Sold &) const = default;
 };
@@ -588,9 +591,12 @@ struct LastSale
 	bool operator==(const LastSale &) const = default;
 };
 
-// What a venue's market has sold (docs/trading.md, "Market observations"), on its Market: the fills of
-// at least the last sales window, by step then item, oldest first, and each item's last sale, by item,
-// however long ago.
+// The sales windows in a report's longer count of what ships traded: a day of the hour's.
+inline constexpr std::uint64_t kDayWindows = 24;
+
+// What a venue's market has sold (docs/trading.md, "Market observations"), on its Market: the
+// companies' trades of at least the last kDayWindows sales windows, by step then item, oldest first,
+// and each item's last sale, whoever traded, by item, however long ago.
 struct Sales
 {
 	std::vector<Sold> recent;
@@ -620,14 +626,17 @@ struct Level
 inline constexpr std::size_t kReportLevels = 4;
 
 // One good of a market report: each side's best kReportLevels prices resting, best first, the bids
-// highest and the asks lowest; the totes sold over the report's window; and the good's last sale, its
-// step and price, 0 and 0 for none.
+// highest and the asks lowest; the totes companies bought and sold as cargo over the report's window,
+// and over kDayWindows of them; and the good's last sale, its step and price, 0 and 0 for none.
 struct Line
 {
 	std::string itemId;
 	std::vector<Level> bids;
 	std::vector<Level> asks;
+	std::uint64_t bought{0};
 	std::uint64_t sold{0};
+	std::uint64_t boughtDay{0};
+	std::uint64_t soldDay{0};
 	std::uint64_t lastStep{0};
 	std::int64_t lastPrice{0};
 
@@ -656,17 +665,23 @@ struct Report
 	std::uint64_t since{0};
 	std::vector<Line> lines;
 
+	// The venue's star system, its Sim::FrameId.
+	std::uint64_t system{0};
+
 	bool operator==(const Report &) const = default;
 };
 
-// Every market's report as every player reads it, by venue ID, on one entity of its own: each published
-// market.reportDelaySeconds after it was taken, as the next is, which waits in pending till then
-// (Trade::kObserve). A venue with none published is known to no one. Saved, so that a replay's policies
-// choose by the same prices; with the steps its sales windows span.
+// Every market's report as a player with a ship in its system reads it, by venue ID, on one entity of
+// its own: each published market.reportDelaySeconds after it was taken, as the next is, which waits in
+// pending till then (Trade::kObserve). Those published before it are in older, by venue ID then newest
+// first, as many a venue as make the last market.farReportDelaySeconds late, which is what everyone
+// else reads; none where the delays are one. A venue with none published is known to no one. Saved, so
+// that a replay's policies choose by the same prices; with the steps its sales windows span.
 struct Reports
 {
 	std::vector<Report> reports;
 	std::vector<Report> pending{};
+	std::vector<Report> older{};
 	std::uint64_t windowSteps{0};
 
 	bool operator==(const Reports &) const = default;

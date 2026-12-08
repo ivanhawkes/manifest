@@ -892,14 +892,64 @@ std::optional<std::int64_t> WalkLimit(
 }
 
 
-// The best trade from the owner's reports above the target: the most an hour, its estimate over its
-// route's seconds, at the policy's thrust or, choosing, at the best of each of fuel.thrustSharesBps and
-// the most the tanks can fly below one they cannot; then a source the ship is docked at, then the
-// scenario's order of source, item, destination and thrust. With autopilot.goodTradeShare below 1, any
-// trade making that share of the most an hour, drawn by the step and the ship: ships reading the same
-// reports would otherwise all make for the same few totes (L76). A good as many ships on policies are
-// already making for as its venue's haulersPerGood, or as it has totes, is left to them, but by a ship
-// docked there.
+// The item's bids at each of the venues, in their order, as a lot bought now should find them, none for
+// a venue with no report of it (L76): what ships bought of it elsewhere over the reports' window is on
+// its way, autopilot.volumeWeight of it, shared among the venues by how far each bids over the lowest
+// ask, and has filled their best bids first.
+std::vector<std::optional<World::Line>> ExpectedBids(const Context &context, const std::string &itemId)
+{
+	const std::vector<std::string> &venues = context.rules.venues;
+	std::vector<const World::Line *> lines;
+	lines.reserve(venues.size());
+	std::uint64_t bought = 0;
+	std::int64_t lowest = std::numeric_limits<std::int64_t>::max();
+	for (const std::string &venueId : venues)
+	{
+		const World::Line *pLine = lines.emplace_back(LineOf(context.Markets(), venueId, itemId));
+		if (!pLine)
+			continue;
+		bought += pLine->bought;
+		if (!pLine->asks.empty())
+			lowest = std::min(lowest, pLine->Ask());
+	}
+	const auto over = [lowest](const World::Line *pLine)
+	{ return pLine && pLine->Bid() > lowest ? static_cast<double>(pLine->Bid() - lowest) : 0.0; };
+	double whole = 0.0;
+	for (const World::Line *pLine : lines)
+		whole += over(pLine);
+
+	std::vector<std::optional<World::Line>> expected(venues.size());
+	for (std::size_t venue = 0; venue < venues.size(); ++venue)
+	{
+		const World::Line *pLine = lines[venue];
+		if (!pLine)
+			continue;
+		std::vector<World::Level> &bids = expected[venue].emplace().bids;
+		double arriving = whole > 0.0
+		                      ? context.rules.content.tuning.autopilot.volumeWeight *
+		                            static_cast<double>(bought - pLine->bought) * over(pLine) / whole
+		                      : 0.0;
+		for (const World::Level &level : pLine->bids)
+		{
+			const auto totes = static_cast<double>(level.totes);
+			const double filled = std::floor(std::min(arriving, totes));
+			arriving -= filled;
+			if (filled < totes)
+				bids.push_back({level.price, level.totes - static_cast<std::uint64_t>(filled)});
+		}
+	}
+	return expected;
+}
+
+
+// The best trade from the owner's reports above the target, into the bids it expects (ExpectedBids):
+// the most an hour, its estimate over its route's seconds, at the policy's thrust or, choosing, at the
+// best of each of fuel.thrustSharesBps and the most the tanks can fly below one they cannot; then a
+// source the ship is docked at, then the scenario's order of source, item, destination and thrust. With
+// autopilot.goodTradeShare below 1, any trade making that share of the most an hour, drawn by the step
+// and the ship: ships reading the same reports would otherwise all make for the same few totes (L76). A
+// good as many ships on policies are already making for as its venue's haulersPerGood, or as it has
+// totes, is left to them, but by a ship docked there.
 std::optional<Deal> ChooseTrade(const Context &context)
 {
 	const World::Markets &reports = context.Markets();
@@ -959,12 +1009,19 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		if (ship != context.ship && policy.enabled && job.phase == Phase::ToSource)
 			++making[{job.sourceId, job.itemId}];
 
+	// Each item's, in the scenario's order.
+	std::vector<std::vector<std::optional<World::Line>>> bids;
+	bids.reserve(context.rules.items.size());
+	for (const Rules::Item &item : context.rules.items)
+		bids.push_back(ExpectedBids(context, item.itemId));
+
 	// Past what rounding each fill to a credit can add.
 	constexpr double kRounding = 16.0;
 	std::vector<Candidate> candidates;
 	for (std::size_t source = 0; source < venues.size(); ++source)
-		for (const Rules::Item &item : context.rules.items)
+		for (std::size_t index = 0; index < context.rules.items.size(); ++index)
 		{
+			const Rules::Item &item = context.rules.items[index];
 			const World::Line *pAsk = LineOf(reports, venues[source], item.itemId);
 			if (!pAsk || pAsk->asks.empty() || !fits[source])
 				continue;
@@ -976,7 +1033,8 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			const double cost = static_cast<double>(pAsk->Ask()) * units / kMicrocreditsPerCredit;
 			for (std::size_t destination = 0; destination < venues.size(); ++destination)
 			{
-				const World::Line *pBid = LineOf(reports, venues[destination], item.itemId);
+				const std::optional<World::Line> &expected = bids[index][destination];
+				const World::Line *pBid = expected ? &*expected : nullptr;
 
 				// No charge is below 0, so a bid no higher than the ask makes nothing.
 				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() || !fits[destination])
@@ -1328,15 +1386,20 @@ bool Choose(const Context &context)
 }
 
 
-// Docked at the source: the trade estimated again on the live asks, and if it is still above the
-// target, a buy walking them to its limit whose rest is cancelled, everything bought loaded, and the
-// journey on.
+// Docked at the source: the trade estimated again on the live asks and the bids expected, and if it is
+// still above the target, a buy walking them to its limit whose rest is cancelled, everything bought
+// loaded, and the journey on.
 void Buy(const Context &context)
 {
 	World::Job &job = context.Job();
 	const World::Markets &reports = context.Markets();
 	const World::Line *pAsk = LineOf(reports, job.sourceId, job.itemId);
-	const World::Line *pBid = LineOf(reports, job.destinationId, job.itemId);
+	const std::vector<std::string> &venues = context.rules.venues;
+	const auto destination = std::ranges::find(venues, job.destinationId);
+	const std::optional<World::Line> bid =
+	    destination == venues.end()
+	        ? std::nullopt
+	        : ExpectedBids(context, job.itemId)[static_cast<std::size_t>(destination - venues.begin())];
 	const std::vector<Leg> legs = context.Legs(job.sourceId, job.destinationId);
 	const double tonnesPerTote = context.Item(job.itemId).tonnesPerTote;
 	const std::uint32_t thrustBps = context.Thrust();
@@ -1347,9 +1410,8 @@ void Buy(const Context &context)
 	};
 	const std::int64_t before = context.Balance();
 	const std::optional<Deal> trade =
-	    pAsk && pBid
-	        ? Estimate(context, job.itemId, *pAsk, *pBid, chargesOf, before, context.FreeHold())
-	        : std::nullopt;
+	    pAsk && bid ? Estimate(context, job.itemId, *pAsk, *bid, chargesOf, before, context.FreeHold())
+	                : std::nullopt;
 	if (!trade || trade->estimate <= context.Policy().targetProfit)
 	{
 		job = World::Job{};

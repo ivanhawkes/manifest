@@ -768,7 +768,7 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(sold, "Company1 'Ada Co': 26320 credits");
 	CHECK(sold.substr(0, sold.find("\nmarkets")).find("ItemFurs") == std::string::npos);
 	MANIFEST_CHECK_CONTAINS(sold, "ItemFurs: bid");
-	MANIFEST_CHECK_CONTAINS(sold, "totes sold, last sold at");
+	MANIFEST_CHECK_CONTAINS(sold, "last sold at");
 
 	// A bid under the market rests in the player's view until its cancel.
 	Execute(session, "trade buy Ada VenueBreidablik ItemFurs 1 1");

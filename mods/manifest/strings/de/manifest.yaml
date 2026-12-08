@@ -34,6 +34,8 @@ manifest:
     good: "Ware"
     bid: "Geldkurs"
     ask: "Briefkurs"
+    bought: "Gekauft, Stunde / Tag"
+    sold: "Verkauft, Stunde / Tag"
     held: "Im Lager"
     aboard: "An Bord"
     buy: "Kaufen"

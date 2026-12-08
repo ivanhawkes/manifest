@@ -85,7 +85,14 @@ The job looks at every pair of the scenario's venues, a source and a destination
 scenario item with an ask in the owner's report of the source and a bid in the report of the
 destination. A venue with no report gives nothing: an unknown market is skipped, not scouted.
 
-For each candidate it walks the reported price levels of both sides, best first, as fills would
+**What is already on its way.** The bids it weighs are not quite the reported ones (`ExpectedBids`). What
+ships bought of the good elsewhere in the last hour, by the reports' [volumes](trading.md#market-observations),
+is taken to be under way: `autopilot.volumeWeight` of it (1), shared among the venues by how far each
+bids over the lowest ask anywhere, has filled each one's best bids first. So a good ships have been buying
+heavily looks poorer and a quiet one better, with no ship's cargo known. Choosing where to take a lot
+already aboard, it goes by the bids as reported.
+
+For each candidate it walks the price levels of both sides, best first, as fills would
 ([prices](pricing.md)). It tries the counts of totes at which the answer can change (each level's
 edge, the hold's free totes, what the account covers at a level's escrow) and keeps the count that
 makes the most, the fewest of equals. The count never exceeds what both sides hold, the free hold

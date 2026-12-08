@@ -27,8 +27,8 @@ are in [Prices](pricing.md). The households and employers that also trade are in
 | [Broker](glossary.md#broker) | A venue's native trading [principal](glossary.md#principal), owned by the venue's operator, with its own `Stock` and `BrokerAccount`. |
 | Venue account | The `VenueAccount` that receives both sides' listing fees: the venue's one balance of fee income. |
 | Market | A venue's `Market` entity, holding its `Sales` (and, for [stations](stations.md), its fees). |
-| [Report](glossary.md#report-market) | What a player last saw of one venue's market: each good's best four prices a side, recent sales and the last sale, with the step it was observed at. |
-| [Sales window](glossary.md#sales-window) | The span a report's sales volume covers: `market.salesWindowSeconds` before the observation. |
+| [Report](glossary.md#report-market) | What a player last saw of one venue's market: each good's best four prices a side, what ships bought and sold, and the last sale, with the step it was observed at. |
+| [Sales window](glossary.md#sales-window) | The span a report's volumes cover: `market.salesWindowSeconds` before the observation. |
 
 ## How it works
 
@@ -189,15 +189,18 @@ retired and posted afresh, so orders never pile up. The ladder's prices and size
 
 ### Market observations
 
-The server holds the real books. Every player reads the same published reports of them, half an hour
-late, and sees the market live wherever a ship of theirs is docked
-([D-131](decision-ledger.md#d-131)).
+The server holds the real books. Every player reads published reports of them, ten minutes late in a
+star system a ship of theirs is in and half an hour late in any other, and sees the market live
+wherever a ship of theirs is docked ([D-133](decision-ledger.md#d-133)).
 
 **Published reports.** The world keeps one set of `World::Reports`. `manifest.observe` takes each
-venue's report (`Trade::Capture`) once every `market.reportDelaySeconds` (30 minutes), the venues'
+venue's report (`Trade::Capture`) once every `market.reportDelaySeconds` (10 minutes), the venues'
 turns spread evenly over it, and as it does publishes the one it took the time before. So a report is
-30 minutes old when it appears and an hour old when the next replaces it. The set is saved, since
-standing policies choose by it and a replay must choose alike; nothing is kept for each player.
+10 minutes old when it appears and 20 when the next replaces it. The ones published before it are kept
+(`Reports::older`) until `market.farReportDelaySeconds` (30 minutes) after they were taken, a whole
+number of the shorter delays, and the oldest, 30 to 40 minutes old, is what a player with no ship in
+that system reads (`Markets::Find`). A ship between systems, on a lane, is in none. The set is saved,
+since standing policies choose by it and a replay must choose alike; nothing is kept for each player.
 
 **Live markets.** `World::MarketsFor` captures a live report for each venue a ship of the player's
 company is docked at (`Ship::dockedAt`), in place of the published one, as it is asked. Being in
@@ -208,11 +211,12 @@ published report again.
 
 - each side's best `World::kReportLevels` (4) prices still matching after the observed step, best
   first, with the totes resting at each: a broker's ladder;
-- the totes sold over the sales window, each fill counted once for buyer and seller together,
-  whoever traded;
+- the volumes: the totes ships bought and sold there over the sales window, and over a day of them
+  (`World::kDayWindows`). Only companies' cargo counts, not what employers and households trade with
+  the broker, nor the stores a ship buys as it refuels;
 - the last sale's step and price, however long ago, 0 for never sold.
 
-The window is `market.salesWindowSeconds` (an hour), a whole number of steps, ending at the
+The sales window is `market.salesWindowSeconds` (an hour), a whole number of steps, ending at the
 observation; it is shorter for a market younger than that.
 
 **What the player sees.** A player's [snapshot](glossary.md#snapshot-query) carries every venue's
@@ -264,7 +268,8 @@ step                                         # Manifest.Trade.Cancel: Succeeded
 
 `observe` prints each report as live, or stale with its age, for example
 `VenueBreidablik: stale published report, observed 0.0 simulation minutes ago`, and each good as
-`ItemFurs: bid 103.971304 (2 totes, 4 prices), ask ..., 0 totes sold, never sold`. `book` is the
+`ItemFurs: bid 103.971304 (2 totes, 4 prices), ask ..., ships bought 0 totes (0 in the day) and sold 0
+(0), never sold`. `book` is the
 host's development view of every resting order and is refused when connected to a server. The
 whole command set is in [The console](console.md#the-commands).
 
@@ -298,8 +303,9 @@ The book's values are in `data/tuning/balance.yaml`:
 market:
   listingFeeBps: 40          # from each side of a fill (D-083)
   orderLifeSeconds: 86400    # a resting order's life: one simulation day (D-085)
-  salesWindowSeconds: 3600   # a report's sales volume covers the hour before it
-  reportDelaySeconds: 1800   # every market's report is published half an hour after it is taken
+  salesWindowSeconds: 3600   # a report's volumes cover the hour before it, and 24 of them
+  reportDelaySeconds: 600    # a market's report is seen in its system ten minutes after it is taken
+  farReportDelaySeconds: 1800 # and everywhere else half an hour after
 
 brokers:
   treasury: 1000000          # each broker's starting account, in credits (D-084)
@@ -330,7 +336,8 @@ in the ledger. The key ones:
   each turn, no mint; its fixed quote superseded by D-102.
 - [D-085](decision-ledger.md#d-085): a day's order life, 64 fills a pass, 64 resting orders a side.
 - [D-087](decision-ledger.md#d-087): goods counted in totes.
-- [D-131](decision-ledger.md#d-131): published reports, half an hour late; no reports for the
+- [D-131](decision-ledger.md#d-131), [D-133](decision-ledger.md#d-133): published reports, ten minutes
+  late in a ship's system and half an hour elsewhere, with ships' volumes; no reports for the
   Administrator.
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
 

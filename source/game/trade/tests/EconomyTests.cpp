@@ -1,7 +1,10 @@
 #include "TestHelpers.h"
 
+#include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -373,6 +376,35 @@ TEST_CASE("A batch reserves its wages, pays them as it works, and sells its good
 	// The next batch starts on the next step.
 	hosted.world.Step();
 	CHECK(production.batches.size() == 1);
+}
+
+
+TEST_CASE("Staggered, the first batches are each part done, their wages reserved, spread over a batch")
+{
+	Hosted hosted;
+	std::map<std::string, std::int64_t> before;
+	for (const auto [entity, identity, production] :
+	     hosted.world.Registry().view<const World::Identity, const World::Production>().each())
+		before.emplace(identity.id, hosted.Balance(Kind::EmployerAccount, identity.id));
+	Stagger(hosted.world, hosted.identities, hosted.content);
+	std::array<int, 4> quarters{};
+	int batches = 0;
+	for (const auto [entity, identity, production] :
+	     hosted.world.Registry().view<const World::Identity, const World::Production>().each())
+	{
+		CHECK_FALSE(World::Broken(production));
+		std::int64_t wages = 0;
+		for (const World::Batch &batch : production.batches)
+		{
+			wages += batch.wages;
+			++quarters.at(static_cast<std::size_t>(4.0 * batch.progress / batch.duration));
+			++batches;
+		}
+		CHECK(hosted.Balance(Kind::EmployerAccount, identity.id) == before.at(identity.id) - wages);
+	}
+	REQUIRE(batches >= 8);
+	for (const int quarter : quarters)
+		CHECK(std::abs(quarter - batches / 4) <= 2);
 }
 
 

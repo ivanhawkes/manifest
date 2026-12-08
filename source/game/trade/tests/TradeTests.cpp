@@ -783,21 +783,30 @@ World::Report Current(const Hosted &hosted, std::string_view venue, std::uint64_
 } // namespace
 
 
-TEST_CASE("A player sees the market they are docked at live, and every other half an hour late")
+TEST_CASE(
+    "A player sees the market they are docked at live, one in a ship's system ten minutes late, and "
+    "any "
+    "other half an hour")
 {
 	Hosted hosted{true};
 	Provision(hosted, "Cai");
 	const auto delay = static_cast<std::uint64_t>(
 	    std::llround(Trading().tuning.market.reportDelaySeconds / hosted.world.FixedStep()));
-	REQUIRE(delay == 1800);
+	const auto far = static_cast<std::uint64_t>(
+	    std::llround(Trading().tuning.market.farReportDelaySeconds / hosted.world.FixedStep()));
+	REQUIRE(delay == 600);
+	REQUIRE(far == 1800);
+
+	// Cai's ship is in Briseis's system, and Ada's in none.
+	hosted.world.Registry().emplace_or_replace<Jettison::Sim::InFrame>(
+	    hosted.identities.Find(Kind::Ship, "Ship1"), Jettison::Sim::FrameId(Venue(kBriseis).systemId));
 	CHECK(ReportOf(hosted, "Cai", kPhestos) == Current(hosted, kPhestos, hosted.world.Clock().Step()));
 	CHECK(Published(hosted).reports.size() == Trading().scenarios.at(Trading().scenario).venues.size());
 	const World::Report start = ReportOf(hosted, "Cai", kBriseis);
 	CHECK(start.source == World::Source::Published);
 	CHECK(start.observed == 0);
 
-	// A trade at Briseis is in no report published before one taken after it, a delay late, and each
-	// report published is from half an hour before.
+	// A trade at Briseis is in no report published before one taken after it, a delay late.
 	REQUIRE(
 	    hosted.Place(kAda, Side::Buy, 1, LineOf(start, "ItemSalt").Ask(), "ItemSalt", kBriseis) ==
 	    Result::Succeeded);
@@ -811,6 +820,16 @@ TEST_CASE("A player sees the market they are docked at live, and every other hal
 	}
 	CHECK(seen.observed + delay == hosted.world.Clock().Step());
 	CHECK(LineOf(seen, "ItemSalt").lastStep == traded);
+	CHECK(LineOf(seen, "ItemSalt").bought == 1);
+
+	// Out of the system that report comes as late again as the far delay is longer.
+	CHECK(ReportOf(hosted, kAda.id, kBriseis).observed < seen.observed);
+	while (hosted.world.Clock().Step() < seen.observed + far)
+	{
+		CHECK(LineOf(ReportOf(hosted, kAda.id, kBriseis), "ItemSalt").lastPrice == 0);
+		hosted.world.Step();
+	}
+	CHECK(ReportOf(hosted, kAda.id, kBriseis) == seen);
 
 	// Docked there, it is live; and the market left is the published one again.
 	Dock(hosted, "Ship1", kBriseis);
@@ -836,7 +855,8 @@ TEST_CASE("The markets' reports are taken in turn, no two in one step")
 }
 
 
-TEST_CASE("A report's sales are its window's fills, each once")
+TEST_CASE(
+    "A report's volumes are what companies bought and sold over its window, and over a day of them")
 {
 	Hosted hosted{true};
 	Provision(hosted, "Dee");
@@ -853,11 +873,12 @@ TEST_CASE("A report's sales are its window's fills, each once")
 	    Result::Succeeded);
 	const std::uint64_t last = hosted.world.Clock().Step() - 1;
 
-	// The buyer's and the seller's side of a fill are one sale.
+	// The broker's side of a fill is no ship's.
 	World::Report dees = ReportOf(hosted, "Dee", kPhestos);
-	CHECK(LineOf(dees, "ItemFurs").sold == 3);
-	CHECK(LineOf(dees, "ItemCopper").sold == 1);
-	CHECK(LineOf(dees, "ItemLentils").sold == 0);
+	CHECK(LineOf(dees, "ItemFurs").bought == 3);
+	CHECK(LineOf(dees, "ItemFurs").sold == 0);
+	CHECK(LineOf(dees, "ItemCopper").bought == 1);
+	CHECK(LineOf(dees, "ItemLentils").bought == 0);
 	CHECK(dees.since == 0);
 
 	// The window moves past the first fill, then past every fill, the last sale kept.
@@ -865,14 +886,28 @@ TEST_CASE("A report's sales are its window's fills, each once")
 		hosted.world.Step();
 	dees = ReportOf(hosted, "Dee", kPhestos);
 	CHECK(dees.since == first + 1);
-	CHECK(LineOf(dees, "ItemFurs").sold == 1);
+	CHECK(LineOf(dees, "ItemFurs").bought == 1);
 	while (hosted.world.Clock().Step() < last + window + 1)
 		hosted.world.Step();
 	dees = ReportOf(hosted, "Dee", kPhestos);
-	CHECK(LineOf(dees, "ItemFurs").sold == 0);
-	CHECK(LineOf(dees, "ItemFurs").lastStep == last - 1);
-	CHECK(LineOf(dees, "ItemFurs").lastPrice == furs);
+	CHECK(LineOf(dees, "ItemFurs").bought == 0);
+	CHECK(LineOf(dees, "ItemFurs").boughtDay == 3);
 	CHECK(LineOf(dees, "ItemCopper").lastStep == last);
+
+	// Sold back, they count as sold.
+	REQUIRE(hosted.Place(kAda, Side::Sell, 2, LineOf(dees, "ItemFurs").Bid()) == Result::Succeeded);
+	dees = ReportOf(hosted, "Dee", kPhestos);
+	CHECK(LineOf(dees, "ItemFurs").sold == 2);
+	CHECK(LineOf(dees, "ItemFurs").soldDay == 2);
+	CHECK(LineOf(dees, "ItemFurs").bought == 0);
+
+	// The households and employers trade on through the day, counted in neither.
+	while (hosted.world.Clock().Step() < last + World::kDayWindows * window + 1)
+		hosted.world.Step();
+	dees = ReportOf(hosted, "Dee", kPhestos);
+	for (const World::Line &line : dees.lines)
+		CHECK(line.boughtDay == 0);
+	CHECK(LineOf(dees, "ItemFurs").soldDay == 2);
 }
 
 

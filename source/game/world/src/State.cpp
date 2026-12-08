@@ -217,7 +217,7 @@ std::optional<std::string> Broken(const Sales &sales)
 	for (std::size_t at = 0; at < sales.recent.size(); ++at)
 	{
 		const Sold &sold = sales.recent[at];
-		if (sold.itemId.empty() || sold.totes == 0)
+		if (sold.itemId.empty() || (sold.bought == 0 && sold.sold == 0))
 			return "a sale names no item or sold no tote";
 		if (at > 0 && std::tie(sales.recent[at - 1].step, sales.recent[at - 1].itemId) >=
 		                  std::tie(sold.step, sold.itemId))
@@ -235,33 +235,39 @@ std::optional<std::string> Broken(const Sales &sales)
 }
 
 
+std::optional<std::string> Broken(const Report &report)
+{
+	if (report.venueId.empty() || report.since > report.observed)
+		return "a market report names no venue, or its window starts after it was observed";
+	for (const Line &line : report.lines)
+	{
+		const auto levels = [](const std::vector<Level> &side, auto better)
+		{
+			return side.size() <= kReportLevels &&
+			       std::ranges::all_of(
+			           side, [](const Level &level) { return level.price > 0 && level.totes > 0; }) &&
+			       std::ranges::adjacent_find(
+			           side, [&](const Level &a, const Level &b)
+			           { return !better(a.price, b.price); }) == side.end();
+		};
+		if (line.itemId.empty() || !levels(line.bids, std::greater{}) ||
+		    !levels(line.asks, std::less{}) || line.lastPrice < 0 || line.lastStep > report.observed)
+			return std::format("the report of '{}' has a good of no item or price", report.venueId);
+	}
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Reports &reports)
 {
-	for (std::size_t at = 0; at < reports.reports.size(); ++at)
-	{
-		const Report &report = reports.reports[at];
-		if (report.venueId.empty() || report.since > report.observed)
-			return "a market report names no venue, or its window starts after it was observed";
-		if (at > 0 && reports.reports[at - 1].venueId >= report.venueId)
-			return "the market reports are out of order or held twice";
-		for (const Line &line : report.lines)
-		{
-			const auto levels = [](const std::vector<Level> &side, auto better)
-			{
-				return side.size() <= kReportLevels &&
-				       std::ranges::all_of(
-				           side,
-				           [](const Level &level) { return level.price > 0 && level.totes > 0; }) &&
-				       std::ranges::adjacent_find(
-				           side, [&](const Level &a, const Level &b)
-				           { return !better(a.price, b.price); }) == side.end();
-			};
-			if (line.itemId.empty() || !levels(line.bids, std::greater{}) ||
-			    !levels(line.asks, std::less{}) || line.lastPrice < 0 ||
-			    line.lastStep > report.observed)
-				return std::format("the report of '{}' has a good of no item or price", report.venueId);
-		}
-	}
+	for (const std::vector<Report> *pEach : {&reports.reports, &reports.older})
+		for (const Report &report : *pEach)
+			if (std::optional<std::string> problem = Broken(report))
+				return problem;
+	if (std::ranges::adjacent_find(reports.reports, std::greater_equal{}, &Report::venueId) !=
+	        reports.reports.end() ||
+	    !std::ranges::is_sorted(reports.older, {}, &Report::venueId))
+		return "the market reports are out of order or held twice";
 	return std::nullopt;
 }
 
@@ -646,7 +652,8 @@ void RegisterTypes()
 		RegisterType<Sold>("Manifest.World.Sold")
 		    .Field<&Sold::step>("step", kSaved)
 		    .Field<&Sold::itemId>("itemId", kSaved)
-		    .Field<&Sold::totes>("totes", kSaved);
+		    .Field<&Sold::bought>("bought", kSaved)
+		    .Field<&Sold::sold>("sold", kSaved);
 		RegisterType<LastSale>("Manifest.World.LastSale")
 		    .Field<&LastSale::itemId>("itemId", kSaved)
 		    .Field<&LastSale::step>("step", kSaved)
@@ -664,7 +671,10 @@ void RegisterTypes()
 		    .Field<&Line::itemId>("itemId", kSaved)
 		    .Field<&Line::bids>("bids", kSaved)
 		    .Field<&Line::asks>("asks", kSaved)
+		    .Field<&Line::bought>("bought", kSaved)
 		    .Field<&Line::sold>("sold", kSaved)
+		    .Field<&Line::boughtDay>("boughtDay", kSaved)
+		    .Field<&Line::soldDay>("soldDay", kSaved)
 		    .Field<&Line::lastStep>("lastStep", kSaved)
 		    .Field<&Line::lastPrice>("lastPrice", kSaved);
 		RegisterType<Report>("Manifest.World.Report")
@@ -672,10 +682,12 @@ void RegisterTypes()
 		    .Field<&Report::source>("source", kSaved)
 		    .Field<&Report::observed>("observed", kSaved)
 		    .Field<&Report::since>("since", kSaved)
-		    .Field<&Report::lines>("lines", kSaved);
+		    .Field<&Report::lines>("lines", kSaved)
+		    .Field<&Report::system>("system", kSaved);
 		RegisterType<Reports>("Manifest.World.Reports")
 		    .Field<&Reports::reports>("reports", kSaved)
 		    .Field<&Reports::pending>("pending", kSaved)
+		    .Field<&Reports::older>("older", kSaved)
 		    .Field<&Reports::windowSteps>("windowSteps", kSaved);
 		RegisterType<ClassFees>("Manifest.World.ClassFees")
 		    .Field<&ClassFees::padClass>("padClass", kSaved)

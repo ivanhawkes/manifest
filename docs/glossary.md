@@ -655,8 +655,9 @@ projects](governance.md).
 ### Report (market)
 
 What a player last saw of a venue's market (`World::Report`): each good's best four bids and asks,
-what sold over the [sales window](#sales-window) and its last sale. It is live while a ship of
-theirs is docked there and stale otherwise; a venue with none is unknown to them. See [orders,
+what ships bought and sold over the [sales window](#sales-window) and the day, and its last sale. It is
+live while a ship of theirs is docked there and stale otherwise, less so in a system a ship of theirs is
+in; a venue with none is unknown to them. See [orders,
 brokers and market observations](trading.md).
 
 ### Request
@@ -673,7 +674,7 @@ answered from it, across reconnects and restarts. See [the hosted world](world.m
 
 ### Sales window
 
-The span a [report](#report-market)'s sold totes are counted over, `market.salesWindowSeconds` (an
+The span a [report](#report-market)'s volumes are counted over, beside a day of them, `market.salesWindowSeconds` (an
 hour). See [orders, brokers and market observations](trading.md).
 
 ### Sandbox

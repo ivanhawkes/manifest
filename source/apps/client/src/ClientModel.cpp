@@ -135,6 +135,10 @@ void RegisterTypes()
 		    .Field<&GoodRow::ask>("ask", kSaved)
 		    .Field<&GoodRow::askRaw>("askRaw", kSaved)
 		    .Field<&GoodRow::askTotes>("askTotes", kSaved)
+		    .Field<&GoodRow::bought>("bought", kSaved)
+		    .Field<&GoodRow::boughtDay>("boughtDay", kSaved)
+		    .Field<&GoodRow::sold>("sold", kSaved)
+		    .Field<&GoodRow::soldDay>("soldDay", kSaved)
 		    .Field<&GoodRow::held>("held", kSaved)
 		    .Field<&GoodRow::aboard>("aboard", kSaved);
 		RegisterType<LotRow>("Manifest.Client.LotRow")
@@ -397,6 +401,10 @@ void ClientModel::MakeScreen()
 			good.askRaw = line.Ask();
 			good.ask = Price(good.askRaw);
 			good.askTotes = line.asks.empty() ? 0 : line.asks.front().totes;
+			good.bought = line.bought;
+			good.boughtDay = line.boughtDay;
+			good.sold = line.sold;
+			good.soldDay = line.soldDay;
 			good.held = Held(company, docked, line.itemId);
 			good.aboard = Aboard(*ship, line.itemId);
 			screen.goods.push_back(std::move(good));

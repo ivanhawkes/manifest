@@ -4,19 +4,24 @@
 #include <functional>
 
 #include <jettison/core/Assert.h>
+#include <jettison/sim/Snapshot.h>
 
 namespace Manifest::World
 {
 Report Capture(
     const entt::registry &registry, const Identities &identities, std::string_view venueId,
-    std::span<const std::string> itemIds, std::uint64_t observed, std::uint64_t windowSteps)
+    std::uint64_t system, std::span<const std::string> itemIds, std::uint64_t observed,
+    std::uint64_t windowSteps)
 {
+	const std::uint64_t daySteps = kDayWindows * windowSteps;
+	const std::uint64_t daySince = observed > daySteps ? observed - daySteps : 0;
 	Report report{
 	    std::string{venueId},
 	    Source::Docked,
 	    observed,
 	    observed > windowSteps ? observed - windowSteps : 0,
-	    {}};
+	    {},
+	    system};
 	report.lines.reserve(itemIds.size());
 	for (const std::string &itemId : itemIds)
 		report.lines.emplace_back().itemId = itemId;
@@ -52,8 +57,15 @@ Report Capture(
 	JETTISON_VERIFY(market != entt::null);
 	const Sales &sales = registry.get<const Sales>(market);
 	for (const Sold &sold : sales.recent)
-		if (Line *pLine = sold.step >= report.since ? lineOf(sold.itemId) : nullptr)
-			pLine->sold += sold.totes;
+		if (Line *pLine = sold.step >= daySince ? lineOf(sold.itemId) : nullptr)
+		{
+			pLine->boughtDay += sold.bought;
+			pLine->soldDay += sold.sold;
+			if (sold.step < report.since)
+				continue;
+			pLine->bought += sold.bought;
+			pLine->sold += sold.sold;
+		}
 	for (const LastSale &last : sales.last)
 		if (Line *pLine = lineOf(last.itemId))
 		{
@@ -71,7 +83,13 @@ const Report *Markets::Find(std::string_view venueId) const
 	if (!pPublished)
 		return nullptr;
 	const auto at = std::ranges::lower_bound(pPublished->reports, venueId, {}, &Report::venueId);
-	return at != pPublished->reports.end() && at->venueId == venueId ? &*at : nullptr;
+	if (at == pPublished->reports.end() || at->venueId != venueId)
+		return nullptr;
+	if (std::ranges::find(systems, at->system) != systems.end())
+		return &*at;
+	const auto past = std::ranges::upper_bound(pPublished->older, venueId, {}, &Report::venueId);
+	return past != pPublished->older.begin() && std::prev(past)->venueId == venueId ? &*std::prev(past)
+	                                                                                : &*at;
 }
 
 
@@ -87,10 +105,14 @@ Markets MarketsFor(
 	markets.pPublished = &published.get<const Reports>(*published.begin());
 	for (const auto [entity, ship] : registry.view<const Ship>().each())
 	{
+		if (registry.get<const Company>(identities.Find(Kind::Company, ship.companyId)).principalId !=
+		    principalId)
+			continue;
+		if (const auto *pInFrame = registry.try_get<const Jettison::Sim::InFrame>(entity);
+		    pInFrame && std::ranges::find(markets.systems, pInFrame->frame) == markets.systems.end())
+			markets.systems.push_back(pInFrame->frame);
 		if (ship.dockedAt.empty() ||
-		    std::ranges::find(markets.live, ship.dockedAt, &Report::venueId) != markets.live.end() ||
-		    registry.get<const Company>(identities.Find(Kind::Company, ship.companyId)).principalId !=
-		        principalId)
+		    std::ranges::find(markets.live, ship.dockedAt, &Report::venueId) != markets.live.end())
 			continue;
 		const Report *pReport = markets.Find(ship.dockedAt);
 		if (!pReport)
@@ -100,7 +122,8 @@ Markets MarketsFor(
 		for (const Line &line : pReport->lines)
 			itemIds.push_back(line.itemId);
 		markets.live.push_back(Capture(
-		    registry, identities, ship.dockedAt, itemIds, observed, markets.pPublished->windowSteps));
+		    registry, identities, ship.dockedAt, pReport->system, itemIds, observed,
+		    markets.pPublished->windowSteps));
 	}
 	return markets;
 }

@@ -205,7 +205,7 @@ std::string Describe(const Query::MarketView &market, std::uint64_t step)
 {
 	const World::Report &report = market.report;
 	std::string text = std::format(
-	    "\n  {}: {}, sales over the {} before", report.venueId,
+	    "\n  {}: {}, ships' trades over the {} before and the day", report.venueId,
 	    market.live ? std::string{"live"}
 	                : std::format(
 	                      "stale{}, observed {} ago",
@@ -215,8 +215,9 @@ std::string Describe(const Query::MarketView &market, std::uint64_t step)
 	text += Describe(market.fees);
 	for (const World::Line &line : report.lines)
 		text += std::format(
-		    "\n    {}: {}, {}, {} totes sold, {}", line.itemId, BookSide("bid", line.bids),
-		    BookSide("ask", line.asks), line.sold,
+		    "\n    {}: {}, {}, ships bought {} totes ({} in the day) and sold {} ({}), {}", line.itemId,
+		    BookSide("bid", line.bids), BookSide("ask", line.asks), line.bought, line.boughtDay,
+		    line.sold, line.soldDay,
 		    line.lastPrice == 0 ? std::string{"never sold"}
 		                        : std::format(
 		                              "last sold at {} {} before", Price(line.lastPrice),

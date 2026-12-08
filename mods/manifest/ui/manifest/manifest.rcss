@@ -7,7 +7,7 @@
 	position: absolute;
 	left: 20dp;
 	top: 20dp;
-	width: 780dp;
+	width: 880dp;
 	max-height: 94vh;
 	overflow-y: auto;
 	padding: 12dp 16dp;
@@ -61,6 +61,15 @@ td {
 
 .number {
 	text-align: right;
+}
+
+/* The market's goods, by their header cells: the longest name, and two buttons side by side. */
+td.name {
+	width: 165dp;
+}
+
+td.actions {
+	width: 180dp;
 }
 
 #status {

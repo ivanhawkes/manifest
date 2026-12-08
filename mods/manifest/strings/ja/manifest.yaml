@@ -34,6 +34,8 @@ manifest:
     good: "商品"
     bid: "買値"
     ask: "売値"
+    bought: "購入量（1時間 / 1日）"
+    sold: "販売量（1時間 / 1日）"
     held: "在庫"
     aboard: "船内"
     buy: "買う"

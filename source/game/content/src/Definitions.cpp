@@ -242,7 +242,8 @@ void RegisterTypes()
 		RegisterType<AutopilotTuning>("Manifest.AutopilotTuning")
 		    .Field<&AutopilotTuning::goodTradeShare>("goodTradeShare", kDefined)
 		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined)
-		    .Field<&AutopilotTuning::cutLossHours>("cutLossHours", kDefined);
+		    .Field<&AutopilotTuning::cutLossHours>("cutLossHours", kDefined)
+		    .Field<&AutopilotTuning::volumeWeight>("volumeWeight", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<CompanyTuning>("Manifest.CompanyTuning")
@@ -253,7 +254,8 @@ void RegisterTypes()
 		    .Field<&MarketTuning::listingFeeBps>("listingFeeBps", kDefined)
 		    .Field<&MarketTuning::orderLifeSeconds>("orderLifeSeconds", kDefined)
 		    .Field<&MarketTuning::salesWindowSeconds>("salesWindowSeconds", kDefined)
-		    .Field<&MarketTuning::reportDelaySeconds>("reportDelaySeconds", kDefined);
+		    .Field<&MarketTuning::reportDelaySeconds>("reportDelaySeconds", kDefined)
+		    .Field<&MarketTuning::farReportDelaySeconds>("farReportDelaySeconds", kDefined);
 		RegisterType<ClassChargesTuning>("Manifest.ClassChargesTuning")
 		    .Field<&ClassChargesTuning::padClass>("padClass", kDefined)
 		    .Field<&ClassChargesTuning::dockingFee>("dockingFee", kDefined)

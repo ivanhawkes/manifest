@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <span>
@@ -170,8 +171,10 @@ struct Rules
 	std::uint64_t turnSteps{0};
 	std::uint64_t windowSteps{0};
 
-	// How long after it is taken a market's report is published, and how often one is taken.
+	// How long after it is taken a market's report is published in its system, and how often one is
+	// taken; and how many of those published before it are kept, the last for everyone else.
 	std::uint64_t reportSteps{0};
+	std::size_t olderReports{0};
 
 	// The scenario's venues, by ID, for the reports of their markets.
 	std::map<std::string, const Content::VenueDefinition *, std::less<>> definitions;
@@ -359,6 +362,13 @@ std::shared_ptr<const Rules> MakeRules(
 		    "market.reportDelaySeconds, {}, is not a whole number of {} s steps above 0",
 		    content.tuning.market.reportDelaySeconds, world.FixedStep())};
 	rules->reportSteps = *delay;
+	const std::optional<std::uint64_t> far =
+	    WholeSteps(content.tuning.market.farReportDelaySeconds, world.FixedStep());
+	if (!far || *far == 0 || *far % *delay != 0)
+		throw std::invalid_argument{std::format(
+		    "market.farReportDelaySeconds, {}, is not a whole number of market.reportDelaySeconds, {}",
+		    content.tuning.market.farReportDelaySeconds, content.tuning.market.reportDelaySeconds)};
+	rules->olderReports = static_cast<std::size_t>(*far / *delay - 1);
 	rules->feeBps = content.tuning.market.listingFeeBps;
 	rules->spreadBps = content.tuning.brokers.spreadBps;
 	return rules;
@@ -564,11 +574,12 @@ bool Crosses(const World::Order &taker, const World::Order &maker)
 }
 
 
-// A matching pass's fills in the venue's Sales: their totes in the step's entry for the item, and the
-// last one's price as the item's last sale. What is older than any window still to be reported drops.
+// A matching pass's fills in the venue's Sales: the totes of them companies bought and sold as cargo in
+// the step's entry for the item, and the last one's price as the item's last sale. What is older than
+// any window still to be reported drops.
 void Record(
     entt::registry &registry, const Rules &rules, const std::string &venueId, const std::string &itemId,
-    std::uint64_t step, std::uint64_t totes, std::int64_t price)
+    std::uint64_t step, std::uint64_t bought, std::uint64_t sold, std::int64_t price)
 {
 	const entt::entity market = rules.identities.Find(Kind::Market, venueId);
 	JETTISON_VERIFY(market != entt::null);
@@ -576,15 +587,18 @@ void Record(
 
 	// No report yet to be observed, at this step or after it, has a window reaching back so far.
 	std::erase_if(
-	    sales.recent,
-	    [&](const World::Sold &recent) { return recent.step + rules.windowSteps < step; });
-	const auto at = std::ranges::lower_bound(
-	    sales.recent, std::tie(step, itemId), std::less<>{},
-	    [](const World::Sold &recent) { return std::tie(recent.step, recent.itemId); });
-	if (at != sales.recent.end() && at->step == step && at->itemId == itemId)
-		at->totes += totes;
-	else
-		sales.recent.insert(at, {step, itemId, totes});
+	    sales.recent, [&](const World::Sold &recent)
+	    { return recent.step + World::kDayWindows * rules.windowSteps < step; });
+	if (bought > 0 || sold > 0)
+	{
+		auto at = std::ranges::lower_bound(
+		    sales.recent, std::tie(step, itemId), std::less<>{},
+		    [](const World::Sold &recent) { return std::tie(recent.step, recent.itemId); });
+		if (at == sales.recent.end() || at->step != step || at->itemId != itemId)
+			at = sales.recent.insert(at, {step, itemId});
+		at->bought += bought;
+		at->sold += sold;
+	}
 	const auto last = std::ranges::lower_bound(sales.last, itemId, {}, &World::LastSale::itemId);
 	if (last != sales.last.end() && last->itemId == itemId)
 		*last = {itemId, step, price};
@@ -680,8 +694,11 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 	    });
 
 	std::size_t fills = 0;
-	std::uint64_t traded = 0;
 	std::int64_t lastPrice = 0;
+
+	// What companies bought and sold as cargo: a buy that does not rest is a ship's stores.
+	std::uint64_t companiesBought = 0;
+	std::uint64_t companiesSold = 0;
 
 	// Each company's buy filled, by its ID, at its fill's price, in fill order.
 	std::vector<std::pair<std::string, std::int64_t>> paid;
@@ -721,8 +738,9 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		if (maker.remaining == 0 && !Retire(ledger, entity, maker))
 			return Result::InvalidQuantity;
 		++fills;
-		traded += totes;
 		lastPrice = maker.limit;
+		companiesBought += rests && buy.ownerKind == Kind::Company ? totes : 0;
+		companiesSold += sell.ownerKind == Kind::Company ? totes : 0;
 		if (buy.ownerKind == Kind::Company)
 			paid.emplace_back(buy.ownerId, maker.limit);
 	}
@@ -737,8 +755,10 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		return Result::BookFull;
 
 	ledger.Commit();
-	if (traded > 0)
-		Record(registry, rules, order.venueId, order.itemId, step, traded, lastPrice);
+	if (fills > 0)
+		Record(
+		    registry, rules, order.venueId, order.itemId, step, companiesBought, companiesSold,
+		    lastPrice);
 	for (const auto &[companyId, price] : paid)
 	{
 		const entt::entity company = rules.identities.Find(Kind::Company, companyId);
@@ -1769,8 +1789,9 @@ std::uint64_t ReportSlot(const Rules &rules, std::size_t venue)
 
 
 // Each venue whose turn one of the steps observed is, those after the first to the last, a turn at a
-// time: the report taken a delay ago published, and one taken then to follow it. A venue with none
-// published keeps none. Nothing but the clock may have moved over the steps.
+// time: the report taken a delay ago published, the one it replaces put before its older ones, the last
+// of which drops, and one taken then to follow it. A venue with none published keeps none. Nothing but
+// the clock may have moved over the steps.
 void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint64_t last)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Observe");
@@ -1788,8 +1809,15 @@ void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint
 			const auto pending = std::ranges::find(reports.pending, venueId, &World::Report::venueId);
 			if (published == reports.reports.end() || pending == reports.pending.end())
 				continue;
+			const auto older =
+			    std::ranges::equal_range(reports.older, venueId, {}, &World::Report::venueId);
 			for (; observed <= last; observed += rules.reportSteps)
 			{
+				if (!older.empty())
+				{
+					std::shift_right(older.begin(), older.end(), 1);
+					older.front() = std::move(*published);
+				}
 				*published = std::move(*pending);
 				*pending = Capture(
 				    world.Registry(), rules.identities, DefinitionOf(rules, venueId), observed,
@@ -1821,7 +1849,9 @@ World::Report Capture(
 	itemIds.reserve(venue.market.size());
 	for (const Content::MarketEntry &entry : venue.market)
 		itemIds.push_back(entry.itemId);
-	return World::Capture(registry, identities, venue.venueId, itemIds, observed, windowSteps);
+	return World::Capture(
+	    registry, identities, venue.venueId, Jettison::Sim::FrameId(venue.systemId), itemIds, observed,
+	    windowSteps);
 }
 
 
@@ -1993,6 +2023,30 @@ void Quote(SimWorld &world, World::Identities &identities, const Content::Conten
 }
 
 
+void Stagger(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
+{
+	const auto rules = MakeRules(world, identities, content);
+	entt::registry &registry = world.Registry();
+	double phase = 0.0;
+	for (const Economy &economy : rules->economies)
+	{
+		World::Production &production =
+		    registry.get<World::Production>(Require(*rules, Kind::Employer, economy.regionId));
+		Ledger ledger{registry, identities};
+		for (const Row &row : economy.made)
+		{
+			std::optional<World::Batch> batch = Start(ledger, *rules, economy.regionId, row);
+			phase = std::fmod(phase + std::numbers::phi, 1.0);
+			if (!batch)
+				continue;
+			batch->progress = phase * batch->duration;
+			production.batches.push_back(*std::move(batch));
+		}
+		ledger.Commit();
+	}
+}
+
+
 void Publish(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
 	const auto rules = MakeRules(world, identities, content);
@@ -2010,6 +2064,9 @@ void Publish(SimWorld &world, World::Identities &identities, const Content::Cont
 	}
 	std::ranges::sort(reports.reports, {}, &World::Report::venueId);
 	reports.pending = reports.reports;
+	reports.older.clear();
+	for (const World::Report &report : reports.reports)
+		reports.older.insert(reports.older.end(), rules->olderReports, report);
 }
 
 

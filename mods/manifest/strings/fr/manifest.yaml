@@ -34,6 +34,8 @@ manifest:
     good: "Marchandise"
     bid: "Prix acheteur"
     ask: "Prix vendeur"
+    bought: "Achetés, heure / jour"
+    sold: "Vendus, heure / jour"
     held: "En entrepôt"
     aboard: "À bord"
     buy: "Acheter"

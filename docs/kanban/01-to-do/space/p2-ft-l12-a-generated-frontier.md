@@ -31,18 +31,19 @@ An upper bound, not yet the number to build on. Starter ships on autopilot in th
 
 | Ships | People | People a ship | Ships a station | Ships a planet | Credits after 24 h | After 48 h | Idle |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 30 | 1,900,000 | 63,000 | 1.25 | 2.7 | 32,817 | 29,435 | 48% |
-| 60 | 3,800,000 | 63,000 | 2.5 | 5.5 | 30,030 | 27,778 | 54% |
-| 60 | 1,900,000 | 32,000 | 2.5 | 5.5 | 23,600 | 20,832 | 67% |
-| 120 | 1,900,000 | 16,000 | 5 | 11 | 23,050 | 21,317 | 82% |
+| 30 | 1,900,000 | 63,000 | 1.25 | 2.7 | 32,064 | 30,540 | 43% |
+| 60 | 3,800,000 | 63,000 | 2.5 | 5.5 | 31,278 | 29,269 | 47% |
+| 60 | 1,900,000 | 32,000 | 2.5 | 5.5 | 24,114 | 23,008 | 66% |
+| 120 | 1,900,000 | 16,000 | 5 | 11 | 23,270 | 22,652 | 86% |
 
 - **People, and what they make and want, count for more than stations:** twice the people on the same stations
   kept twice the ships at much the same earnings.
 - **At 63,000 people a ship the second day already lost money,** the first living off the opening price gaps.
-  So a map needs more people a ship than that, until supply is staggered and ships stop flooding a station.
+  So a map needs more people a ship than that, with supply staggered and ships weighing volumes
+  ([L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md)).
 - **Too few haulers fails too:** with one ship, shortages spread from day 4 and every region was at 0 health by day
   12. Each starts with about ten days' stock, so 48 hours cannot show whether a fleet keeps people supplied.
-- **To measure:** runs of 15 days or more, once both fixes are in.
+- **To measure:** runs of 15 days, 15, 30 and 60 ships.
 
 ## Must complete first
 

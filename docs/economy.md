@@ -97,6 +97,9 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
 - **Finishing.** A finished batch's totes go into the employer's holding at its venue, the rest of
   its wages are paid, and the next batch starts with the work left over, in the same step. A
   finished batch whose totes would overfill the warehouse waits, finished, for room.
+- **Staggered.** A new world's first batches start part done (`Trade::Stagger`), each row's by a different
+  share of a batch, so goods come in through the day and not all at once. The first turn pays the wages
+  of the work done.
 - **The work rate** comes from the condition the last turn left. Each condition's factor runs from
   `condition.workRateFloor` at 0 to 1 at 100, and the two multiply. At the shipped floor of 0.5
   the rate is `(0.5 + health / 200) × (0.5 + happiness / 200)`, from 25% to 100%. A slower rate

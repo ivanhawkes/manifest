@@ -437,6 +437,28 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A job leaves a good ships have lately bought plenty of, as far as it weighs volumes")
+{
+	// The good Ada's ship chooses once ships have bought that many totes of lentils at Highport.
+	const auto chosen = [](double weight, std::uint64_t bought)
+	{
+		Manifest::Content::ContentSet content = Scenario("trading");
+		content.tuning.autopilot.volumeWeight = weight;
+		Hosted hosted{content};
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		hosted.ForgetYards();
+		entt::registry &registry = hosted.world.Registry();
+		registry.get<World::Sales>(hosted.Find(Kind::Market, "VenueKaupangr"))
+		    .recent.push_back({hosted.world.Clock().Step(), "ItemLentils", bought, 0});
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		return hosted.Job().itemId;
+	};
+	CHECK(chosen(1.0, 1) == "ItemLentils");
+	CHECK(chosen(1.0, 100'000) != "ItemLentils");
+	CHECK(chosen(0.0, 100'000) == "ItemLentils");
+}
+
+
 TEST_CASE("A job leaves a good to the haulers already making for it, as many as its venue allows")
 {
 	constexpr std::string_view kVale = "VenueThingvellir";

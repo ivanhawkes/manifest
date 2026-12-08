@@ -310,11 +310,13 @@ std::function<void()> Identities::Load(
 	{
 		if (const std::optional<std::string> problem = Broken(reports))
 			reader.Fail(*problem);
-		for (const Report &report : reports.reports)
-			if (!index.contains({Kind::Market, report.venueId}))
-				reader.Fail(
-				    std::format(
-				        "a market report is of '{}', a venue the world does not hold", report.venueId));
+		for (const std::vector<Report> *pEach : {&reports.reports, &reports.older})
+			for (const Report &report : *pEach)
+				if (!index.contains({Kind::Market, report.venueId}))
+					reader.Fail(
+					    std::format(
+					        "a market report is of '{}', a venue the world does not hold",
+					        report.venueId));
 	}
 
 	// Every reserved tote backs the sell orders of its owner there, and the reverse.
