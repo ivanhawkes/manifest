@@ -649,8 +649,8 @@ loses what ran since the last journal flush. See [the hosted world](world.md).
 ### Recipe
 
 A transformation of input totes into output totes (`Content::RecipeDefinition`, `balance.yaml`
-`recipes`). A project unlocks one in its region's [knowledge](#knowledge); no system works a recipe
-yet. See [regions, governors and public projects](governance.md).
+`recipes`). A project unlocks one in its region's [knowledge](#knowledge), and an employer works it for a
+market row that names it. See [the regional economy](economy.md#recipes).
 
 ### Region
 

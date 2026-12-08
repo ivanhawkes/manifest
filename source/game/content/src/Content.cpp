@@ -1520,6 +1520,25 @@ void CheckScenarios(
 				checker.Require(
 				    entry.production <= 0.0 || !entry.regionId.empty(), "venues",
 				    problem(std::format("market '{}' production names no region", entry.itemId)));
+				const auto recipe =
+				    std::ranges::find(tuning.recipes, entry.recipeId, &RecipeDefinition::recipeId);
+				checker.Require(
+				    entry.recipeId.empty() ||
+				        (entry.production > 0.0 && recipe != tuning.recipes.end() &&
+				         recipe->outputs.size() == 1 && recipe->outputs[0].itemId == entry.itemId),
+				    "venues",
+				    problem(
+				        std::format(
+				            "market '{}' recipe '{}' is not one it makes the item alone by",
+				            entry.itemId, entry.recipeId)));
+				if (!entry.recipeId.empty())
+					for (const ItemTotes &input : recipe->inputs)
+						checker.Require(
+						    Contains(venue.market, input.itemId, &MarketEntry::itemId), "venues",
+						    problem(
+						        std::format(
+						            "market '{}' recipe needs '{}', which it does not trade",
+						            entry.itemId, input.itemId)));
 				const auto *pGood = registry.Find<Core::ItemNode>(RegistryName(entry.itemId));
 				const auto operated = std::ranges::find(
 				    scenario.organisations, venue.operatorId, &OrganisationDefinition::organisationId);

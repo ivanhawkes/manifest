@@ -593,6 +593,10 @@ struct MarketEntry
 	double production{0.0};
 	double demand{0.0};
 
+	// The recipe its production works (L50), one making this item alone, its inputs traded at the
+	// venue; empty for one made from the land.
+	std::string recipeId;
+
 	// Totes (D-087), at most kMaxWarehouseTotes: its broker's at the start.
 	std::uint64_t stock{0};
 };

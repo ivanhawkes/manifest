@@ -1199,6 +1199,11 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	CheckRefused(
 	    trading, venue("haulersPerGood: 0"), "'VenueBreidablik' haulersPerGood must be above 0");
 	CheckRefused(
+	    trading,
+	    venue("market: !merge=itemId [{itemId: ItemBasicMedicalSupplies, recipeId: RecipeBronze}]"),
+	    "market 'ItemBasicMedicalSupplies' recipe 'RecipeBronze' is not one it makes the item alone "
+	    "by");
+	CheckRefused(
 	    trading, venue("regions: [{regionId: RegionNowhere}]"),
 	    "'VenueBreidablik' region 'RegionNowhere' names nothing");
 	CheckRefused(

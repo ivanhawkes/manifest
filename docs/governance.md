@@ -355,8 +355,6 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - `Found` checks no station, delivery or life-support condition of the region.
 - A queue is reordered only by cancelling and queueing again.
 - A player's governor cannot publish relief tenders, and a development policy issues none.
-- Repeat production on an unlocked recipe is not built: its ownership, facility access and batch
-  timing are to be specified first ([D-029](decision-ledger.md#d-029)).
 - Nothing in the game takes a workshop out of action; only the suite does.
 - Corruption and bribery: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md).
 - AI regional acquisition and transfers of control: [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md).

@@ -120,8 +120,8 @@ flowchart LR
 
 A [recipe](glossary.md#recipe) turns inputs into outputs at a [facility](glossary.md#facility).
 The Bronze project already unlocks `RecipeBronze` in one region's [knowledge](glossary.md#knowledge)
-([governance](governance.md)), but no batch yet consumes inputs: an employer's batches make goods
-from nothing ([the regional economy](economy.md)). This work makes an unlocked recipe produce.
+([governance](governance.md)), and an employer works a recipe for a market row that names it
+([recipes](economy.md#recipes)). What is left is a shipped row that does, and cancelling a batch.
 Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
 
 **Selected**
@@ -131,8 +131,8 @@ Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
   [D-029](decision-ledger.md#d-029), [D-101](decision-ledger.md#d-101)).
 - Every batch needs fresh inputs, physically present, and an operational workshop. Knowledge
   survives the workshop's loss; production does not.
-- A recipe's gross wage bill is authored, shown before a batch starts and fixed for that batch, and
-  reserved with its inputs, as today's batches are.
+- A recipe's gross wage bill is a share of the value it adds, fixed for the batch and reserved with its
+  inputs.
 - Cancelling a batch pays the wages earned so far, rounded up once to whole credits and capped at
   the reservation, less what was already paid, and releases the rest.
 - The content check must find dependency cycles across recipes, facilities, resources and
@@ -141,10 +141,8 @@ Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
 
 **Open**
 
-- Who owns a batch's inputs and outputs, and which facilities a producer may use.
-- Batch timing, and what interrupts or cancels a batch. Nothing in the game stops a workshop yet.
-- The Bronze recipe's wage bill (left out of `balance.yaml`), and the workshop's construction and
-  operating costs.
+- What interrupts or cancels a batch. Nothing in the game stops a workshop yet.
+- The workshop's construction and operating costs.
 
 ## L16 Consignment storage
 

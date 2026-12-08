@@ -58,6 +58,7 @@ Five ranks, each built from goods of its own ages or earlier, so no region needs
    **Built 2026-12-08** (D-139); the ranks' own projects come with step 5's data.
 2. **Recipes (L50):** a market row names the recipe its batches work. The employer buys the inputs at its venue,
    from what it has earned, and a batch starts only with them, as it does only with its wages.
+   **Built 2026-12-08** ([recipes](../../../economy.md#recipes)); no shipped row names one until step 5.
 3. **Upkeep** is bought by the employer the same way, each day, less what is recycled. How well each rank is kept
    up scales what it gives, down to a floor in `balance.yaml`.
 4. **What a rank gives** scales the rows of its goods; water treatment replaces the colonies' market rows of water.

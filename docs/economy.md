@@ -106,6 +106,24 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
   half, and both together leave 32.5% ([D-137](decision-ledger.md#d-137)). A slower rate
   makes the same goods for the same wages, only later.
 
+### Recipes
+
+A market row that names a `recipeId` makes its good from others ([L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md)):
+the recipe makes that item alone, and its inputs are traded at the same venue. A row without one is made
+from the land.
+
+- **Who may work it.** A recipe some project unlocks waits until its region knows it and has that
+  project's facility operational. One no project unlocks is known to all.
+- **A batch** is whole runs of the recipe, at least one. It starts only with its wages and all its inputs,
+  which the employer owns and holds at the row's venue and are used up as it starts.
+- **Wages** are `production.wageShare` of the value the batch adds: its output's base price less its
+  inputs'. The employer's floor when it sells is the inputs' base price and those wages.
+- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
+  its next batches lack from the broker, only while a batch at the broker's asks, with its wages and the
+  fees, costs no more than the broker bids for what it makes. It pays up to that worth, shared over the
+  inputs by their asks. It keeps back a batch's wages for every row it makes, so a dear input never stops
+  the food or the water. Its next batches' inputs are not sold.
+
 ### Payroll and wage tax
 
 On the turn's last step each batch pays the wages its progress has earned, less what it has paid
@@ -330,9 +348,8 @@ and its tote sold to the broker that turn.
 
 ## Limits and open work
 
-- Recipe production is not built: a recipe a project unlocks is recorded in the region's
-  `Knowledge`, but no employer batch consumes inputs to make outputs ([governance](governance.md);
-  [the economy's open plans](economy-and-development-plan.md)).
+- No shipped market row names a recipe yet
+  ([L79](kanban/01-to-do/economy/p1-ft-l79-development-by-ranks.md), step 5).
 - A batch is never interrupted or cancelled. The selected settlement for cancellation (earned wages
   rounded up once, the rest of the reservation released) waits for facilities that can stop.
 - One employer and one household pool per region; work and residence in different regions have no

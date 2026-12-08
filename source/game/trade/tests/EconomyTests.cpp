@@ -35,6 +35,7 @@ constexpr std::string_view kBriseis = "VenueBreidablik";
 constexpr std::string_view kPhestosHighlands = "RegionPhestosHighlands";
 constexpr std::string_view kBriseisCoast = "RegionBriseisCoast";
 constexpr std::string_view kMedical = "ItemBasicMedicalSupplies";
+constexpr std::string_view kCopper = "ItemCopper";
 
 
 const ContentSet &Trading()
@@ -458,6 +459,78 @@ TEST_CASE("At half the work rate a batch takes twice as long, for the same goods
 	CHECK(production.batches.empty());
 	CHECK(production.taxCarry == 4000);
 	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households + 148);
+}
+
+
+TEST_CASE(
+    "A recipe's batch starts with its inputs, bought from the broker while it pays, and keeps the next")
+{
+	constexpr std::uint64_t kDuration = 24'000;
+
+	// Forty totes of medical supplies, some 26,250 credits at base price, from the copper.
+	const auto recipe = [](std::uint64_t copper, bool unlocked)
+	{
+		ContentSet content = OneBatch();
+		content.tuning.recipes.push_back(
+		    {"RecipeTest", {{std::string{kCopper}, copper}}, {{std::string{kMedical}, 40}}});
+		if (unlocked)
+		{
+			Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
+			project.projectId = "ProjectTest";
+			project.unlocksRecipe = "RecipeTest";
+		}
+		Entry(content, kBriseis, kMedical).recipeId = "RecipeTest";
+		return content;
+	};
+	Hosted hosted{recipe(1, false)};
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper);
+	REQUIRE(brokered >= 2);
+	hosted.StepTo(59);
+	CHECK(production.batches.empty());
+
+	// The turn's last step buys the tote, and the next starts the batch with it, its wages a quarter of
+	// what it adds to the copper's base price.
+	hosted.world.Step();
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) < 1'000'000);
+	hosted.world.Step();
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].totes == 40);
+	CHECK(production.batches[0].duration == kDuration);
+	CHECK(production.batches[0].wages > 0);
+	CHECK(production.batches[0].wages < 164 * 40);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+
+	// The next batch's tote is bought and kept, not sold back, until this one is done.
+	hosted.StepTo(300);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 2);
+
+	// Steps passed over leave the bytes stepping does, across the batch's end and the next's start.
+	Hosted passed{recipe(1, false)};
+	while (passed.world.Clock().Step() < kDuration + 200)
+		passed.world.FastForward(kDuration + 200);
+	hosted.StepTo(kDuration + 200);
+	CHECK(passed.world.StateHash() == hosted.world.StateHash());
+	CHECK(production.batches.size() == 1);
+
+	// Copper worth more than what it makes is not bought.
+	Hosted dear{recipe(10, false)};
+	dear.StepTo(120);
+	CHECK(dear.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	CHECK(dear.Balance(Kind::EmployerAccount, kBriseisCoast) == 1'000'000);
+
+	// A recipe a project unlocks waits for it.
+	Hosted locked{recipe(1, true)};
+	locked.StepTo(120);
+	CHECK(locked.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	locked.world.Registry()
+	    .get<World::Knowledge>(locked.identities.Find(Kind::Region, std::string{kBriseisCoast}))
+	    .recipes = {"RecipeTest"};
+	locked.StepTo(181);
+	CHECK(locked.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
 }
 
 

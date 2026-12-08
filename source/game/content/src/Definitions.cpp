@@ -411,6 +411,7 @@ void RegisterTypes()
 		    .Field<&MarketEntry::regionId>("regionId", kDefined)
 		    .Field<&MarketEntry::production>("production", kDefined)
 		    .Field<&MarketEntry::demand>("demand", kDefined)
+		    .Field<&MarketEntry::recipeId>("recipeId", kDefined)
 		    .Field<&MarketEntry::stock>("stock", kDefined);
 		RegisterType<VenueDefinition>("Manifest.Venue")
 		    .Field<&VenueDefinition::venueId>("venueId", kDefined)
