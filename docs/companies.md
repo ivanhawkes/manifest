@@ -96,14 +96,27 @@ fuel only where its company may buy it.
   for `licence.feeCredits` (50,000) in `balance.yaml`, paid evenly to the public accounts of the
   regions the polity governs, or to no one where it governs none (the Port Authority's). Refused
   `UnknownTarget`, `NotAuthorised` (a player directs the polity), `AlreadyLicensed` and
-  `InsufficientFunds`.
+  `InsufficientFunds`, for the fee or for a [fine owed](#fines-owed) to the polity.
 - `SetLicence{organisationId, companyId, granted}`, sent by a player's polity's director, grants or
-  revokes, free.
+  revokes, free. A grant to a company that owes the polity a fine is refused `InsufficientFunds`.
 - Revoking (`Company::Revoke`) cancels the company's resting orders of licensed items at the polity's
   venues, their escrow returned. Units carried without a licence are contraband in name only: nothing
   inspects or seizes them.
 
 The licences are the company's `World::Licences`, in the order granted, shown in its snapshot.
+
+### Fines owed
+
+What a company cannot pay of an [override's fine](travel.md#the-emergency-override) it owes
+(`World::Debts`, [D-140](decision-ledger.md#d-140)): an entry for each venue's or region's account, with
+the polity or other organisation that ran it when the fine was made.
+
+- **Paid first.** As each hour ends its account pays all it can of them, in the order first owed, before any
+  berth fee (`manifest.berths`), wherever its ships are.
+- **Interest.** As each day ends they grow by `charges.arrearsRateBps`, 10% a year, as
+  [arrears](stations.md#arrears-and-seizure) do. They hold no ship, and no cargo is seized for them.
+- **No licence.** No polity the company owes licenses it until that is paid.
+- **Saved.** A load refuses one owed to no venue or region, of nothing, or twice to the same account.
 
 A command on a ship is the owner's alone: the sender must be the principal its company names, or
 it is refused `NotAuthorised`. An unknown ship, item or offer is `UnknownTarget`.

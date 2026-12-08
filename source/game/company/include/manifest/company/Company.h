@@ -137,8 +137,8 @@ struct Found
 // by region ID, the remainder to the first, or to no one where it governs none. The sender's company
 // is the one its principal owns. Refused, writing nothing, for a sender with no company or no such
 // polity (UnknownTarget), a polity a player directs (NotAuthorised), a licence held already
-// (AlreadyLicensed), the fee more than the company's account holds (InsufficientFunds), and a
-// treasury with no room for its share (CapacityExceeded).
+// (AlreadyLicensed), the fee more than the company's account holds or a fine it owes the polity
+// (InsufficientFunds, D-140), and a treasury with no room for its share (CapacityExceeded).
 struct Apply
 {
 	std::string organisationId;
@@ -146,8 +146,9 @@ struct Apply
 
 // The command by which a player's polity grants or revokes a company's licence (W22b), sent by the
 // polity's director, free. Revoking cancels the company's resting orders of licensed items at the
-// polity's venues (Revoke). Refused for no such polity or company (UnknownTarget) and a sender who
-// does not direct the polity (NotAuthorised).
+// polity's venues (Revoke). Refused for no such polity or company (UnknownTarget), a sender who does
+// not direct the polity (NotAuthorised), and a grant to a company that owes it a fine
+// (InsufficientFunds, D-140).
 struct SetLicence
 {
 	std::string organisationId;
@@ -212,14 +213,14 @@ inline constexpr std::string_view kLifeSupportSystem = "manifest.lifeSupport";
 inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 
 // The system after it that charges the berth fee (D-097, D-100): as each simulation hour's last step
-// ends, each ship docked then, in entity order, pays its World::Arrears and its venue's World::Fees,
-// the berthPerHour of its fee class (Content::FeeClass) and berthPerOccupantHour for each of its hull's
-// occupants while it is connected to the venue's life support, from its company's account to its
-// venue's, as far as the one holds and the other has room, what is left owed carried as its arrears
-// from the step it began,
-// the fee added to the charges of the lot its World::Job has aboard. As each day's last step ends,
-// first, the arrears grow by a day's interest at the venue's arrearsRateBps, at most the tuning's
-// usury limit.
+// ends, each company first pays what its account holds of the fines it owes (World::Debts, D-140), as a
+// day ends grown by a day's interest at charges.arrearsRateBps. Then each ship docked then, in entity
+// order, pays its World::Arrears and its venue's World::Fees, the berthPerHour of its fee class
+// (Content::FeeClass) and berthPerOccupantHour for each of its hull's occupants while it is connected
+// to the venue's life support, from its company's account to its venue's, as far as the one holds and
+// the other has room, what is left owed carried as its arrears from the step it began, the fee added to
+// the charges of the lot its World::Job has aboard. As each day's last step ends, first, the arrears
+// grow by a day's interest at the venue's arrearsRateBps, at most the tuning's usury limit.
 inline constexpr std::string_view kBerthSystem = "manifest.berths";
 inline constexpr std::uint32_t kVersion = 1;
 

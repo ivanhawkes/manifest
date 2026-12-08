@@ -229,7 +229,7 @@ A [polity](glossary.md#polity) licenses a company to buy pulse units at the venu
   `AlreadyLicensed` (a new result) and `InsufficientFunds`.
 - **From a player's polity.** `Manifest.Company.SetLicence{organisationId, companyId, granted}`,
   sent by the polity's director, grants or revokes, free.
-- **Revoked** by an AI polity when the company's ship overrides within its sphere
+- **Revoked** by an AI polity when the company owes it an override's fine it could not pay
   ([below](#the-emergency-override)), or by a player's polity. Revoking cancels the company's
   resting buys of licensed items at the polity's venues (`Trade::CancelAt`), their escrow returned,
   so no ask fills them later. Units carried without a licence are contraband in
@@ -355,13 +355,14 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
 flies the ship out of the 2 km reach first. A drive with none is refused `InvalidQuantity`. As the
 journey starts, for each sphere that either end lies in:
 
-- **The fine:** the record's 2,800 credits whatever the ship, shared by the spheres, paid with the docking fee and refused
-  `InsufficientFunds` with it; a station's to its venue's account, a body's evenly to its regions'
+- **The fine:** the record's 2,800 credits whatever the ship, shared by the spheres, paid with the docking fee, or owed
+  by a company that cannot ([fines owed](companies.md#fines-owed)); a station's to its venue's account, a body's evenly to its regions'
   treasuries, any remainder to the first by ID. It rises where health is low
   ([travel](travel.md#the-emergency-override)).
 - **The harm:** each region on the body loses 2.5 [health](glossary.md#health) and 5
   [happiness](glossary.md#happiness), held at 0, and recovers as the economy's condition does.
-- **Revocation:** each AI-run polity whose station or region it is revokes the company's licence.
+- **Revocation:** each AI-run polity the company then owes revokes its licence; one that pays keeps it
+  ([D-140](decision-ledger.md#d-140)).
 
 An override clears both ends, so a pulse carrier overriding from Vingolf to Heidabaer is fined at each, for
 the yards' sphere, the planet's and those of the planet's five highports, always within 100,000 km of the

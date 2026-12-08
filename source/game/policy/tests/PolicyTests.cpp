@@ -1119,6 +1119,56 @@ TEST_CASE("Choosing, a policy takes the thrust that makes the most an hour, or i
 }
 
 
+TEST_CASE("A policy overrides where the hours saved are worth more than the fine, and it can pay it")
+{
+	// The starter's torch kept 100,000 km from stations and people, as the pulse drive is.
+	struct Flown
+	{
+		World::Journey journey;
+		World::Job job;
+		std::int64_t balance{0};
+	};
+	const auto flown = [](std::int64_t fine, std::int64_t credits)
+	{
+		Manifest::Content::ContentSet content = Scenario("trading");
+		Manifest::Content::DriveDefinition &torch = content.driveClasses.at("DriveTorch");
+		torch.exclusionRadius = 1.0e8;
+		torch.bodyExclusionRadius = 1.0e8;
+		torch.override = {fine, 0.0, 0.0};
+		Hosted hosted{content};
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		hosted.Fund("Company1", credits);
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		REQUIRE(hosted.Job().phase == World::Phase::ToDestination);
+		CHECK_FALSE(
+		    hosted.world.Registry().all_of<World::Debts>(hosted.Find(Kind::Company, "Company1")));
+		return Flown{
+		    hosted.world.Registry().get<const World::Journey>(hosted.Ship("Ship1")), hosted.Job(),
+		    hosted.Balance("Company1")};
+	};
+
+	// Two totes of copper making 2,424: the fine charged to the lot, its hours worth more than 300
+	// credits and less than 1,000.
+	const Flown overriding = flown(300, 25'000);
+	CHECK(overriding.job.estimate == 2424);
+	CHECK(overriding.journey.override);
+	CHECK(overriding.journey.fine == 300);
+	CHECK(overriding.job.charges == 100 + 300);
+	const Flown crossing = flown(1000, 25'000);
+	CHECK(crossing.job.estimate == 2424);
+	CHECK_FALSE(crossing.journey.override);
+	CHECK(crossing.job.charges == 100);
+
+	// The same lot and the 300, with too little left once it is bought to pay them.
+	const Flown poor = flown(300, 17'450);
+	CHECK(poor.job.totes == overriding.job.totes);
+	CHECK(poor.job.itemId == overriding.job.itemId);
+	CHECK(poor.job.destinationId == overriding.job.destinationId);
+	CHECK(poor.balance < 300);
+	CHECK_FALSE(poor.journey.override);
+}
+
+
 TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids for its arrears")
 {
 	// Phestos's broker with little to bid with, for a few totes of furs and soap, and arrears that

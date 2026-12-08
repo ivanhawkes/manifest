@@ -54,7 +54,7 @@ Each system also tells the scheduler when it next has work, so a
 [fast-forward](glossary.md#fast-forward) passes over the steps between. Life support draws every
 passed step's use exactly as stepping would, and wakes only when a connection would be made or
 lost. Pricing wakes on each day's last step, the berth fee on each hour's last while any ship is
-docked, and seizure on each day's last while any ship owes arrears.
+docked or any company owes a [fine](companies.md#fines-owed), and seizure on each day's last while any ship owes arrears.
 
 ### Station life support
 

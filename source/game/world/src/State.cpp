@@ -338,6 +338,23 @@ std::optional<std::string> Broken(const Arrears &arrears)
 }
 
 
+std::optional<std::string> Broken(const Debts &debts)
+{
+	for (auto debt = debts.debts.begin(); debt != debts.debts.end(); ++debt)
+	{
+		if (debt->kind != Kind::VenueAccount && debt->kind != Kind::PublicAccount)
+			return "a fine is owed to neither a venue nor a region";
+		if (debt->owed <= 0 || debt->carry < 0 || debt->carry >= kRateYear)
+			return "a fine owed is not above 0, or carries a part of a credit outside [0, 1)";
+		if (std::any_of(
+		        debts.debts.begin(), debt, [&](const Debt &earlier)
+		        { return earlier.kind == debt->kind && earlier.id == debt->id; }))
+			return "fines are owed to one account twice";
+	}
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Policy &policy)
 {
 	if (policy.targetProfit < 0 || policy.lossAllowance < 0)
@@ -735,6 +752,13 @@ void RegisterTypes()
 		    .Field<&Arrears::owed>("owed", kSaved)
 		    .Field<&Arrears::carry>("carry", kSaved)
 		    .Field<&Arrears::since>("since", kSaved);
+		RegisterType<Debt>("Manifest.World.Debt")
+		    .Field<&Debt::kind>("kind", kSaved)
+		    .Field<&Debt::id>("id", kSaved)
+		    .Field<&Debt::organisationId>("organisationId", kSaved)
+		    .Field<&Debt::owed>("owed", kSaved)
+		    .Field<&Debt::carry>("carry", kSaved);
+		RegisterType<Debts>("Manifest.World.Debts").Field<&Debts::debts>("debts", kSaved);
 		RegisterEnum<DevelopmentWait>("Manifest.World.DevelopmentWait")
 		    .Value<DevelopmentWait::None>("None")
 		    .Value<DevelopmentWait::SpendingLimit>("SpendingLimit")

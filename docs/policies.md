@@ -140,6 +140,19 @@ With a lot already aboard, the job chooses only a destination: the venue whose r
 walked down to the lot's sell limit with that venue's docking fee added to the floor, net the most
 an hour after the route's charges, so a lot is not sent days away for a little more.
 
+### Crossing or overriding
+
+A ship whose drive may [override](travel.md#the-emergency-override) weighs each journey both ways as it starts
+([D-140](decision-ledger.md#d-140)): crossing the exclusion zones on its thrusters, or lighting its drive in
+them and paying the fine, as raised where people are sick. It overrides when the rest of the job's route then
+makes more an hour, after the fine and any more fuel, and:
+
+- its account can pay the route's charges, the fine and any arrears, so a policy never owes a fine;
+- its tanks can fly it; and
+- the job still makes more than its target, which its sale is held to.
+
+The trade itself is chosen by its crossing time. If the override is refused, the ship crosses.
+
 ### Buying
 
 Docked at the source, the job estimates the trade again on the source's report, which is now
@@ -177,7 +190,7 @@ destination for what is left.
 
 Once a lot is aboard, every cost that falls on it is added to its `charges`, and so to its floor:
 
-- the docking fee and tolls of each journey the job starts (`manifest.policy`);
+- the docking fee, tolls and any fine of each journey the job starts (`manifest.policy`);
 - the berth fees of each hour the ship stays docked (`manifest.berths`, [stations](stations.md));
 - life support drawn in transit (`manifest.lifeSupport`) and fuel burned (`manifest.travel`),
   held on the job in kilograms and occupant-days and priced at the company's last prices as the
@@ -356,8 +369,8 @@ The decisions are under
 [Standing policies and NPC traders](decision-ledger.md#standing-policies-and-npc-traders) in the
 ledger. The key ones: [D-097](decision-ledger.md#d-097) (the executor, the lot's
 accounting, the allowance, NPC traders), [D-100](decision-ledger.md#d-100) (charges and seizure),
-[D-101](decision-ledger.md#d-101) (the contracts switch) and [D-107](decision-ledger.md#d-107)
-(choosing the burn). How the feature was built is in
+[D-101](decision-ledger.md#d-101) (the contracts switch), [D-107](decision-ledger.md#d-107)
+(choosing the burn) and [D-140](decision-ledger.md#d-140) (overriding). How the feature was built is in
 [history: delivered W10](history/stage-4-trading-plan.md#delivered-w10-2026-11-21), with the
 selected rules it implemented in
 [history: auto-traders using stale reports](history/market-information-plan.md#auto-traders-using-stale-reports-selected).

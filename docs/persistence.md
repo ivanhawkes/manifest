@@ -291,7 +291,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `stores` | Fuel bought as a ship refuels. |
 | `undock`, `dock`, `journey-failed` | A ship leaves `place` for `to`, docks at `place`, or fails on its way `to` it, the last two with the seconds since its journey started. |
 | `gate-in`, `gate-out` | A ship goes into the gate `place` for the gate `to`, with the seconds the lane takes, and comes out at `place`. |
-| `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, and arrears paid on leaving or from a seizure. |
+| `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, arrears paid on leaving or from a seizure, and a fine owed, paid later to `place` with no ship. |
 | `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
 | `start`, `ship`, `fitting`, `licence`, `founding` | A new company's credits, and what it spends on a claimed ship, a ship's systems, a licence or a polity. |
 | `produced`, `consumed` | Each game day's totes by venue and item, as the day ends. Goods used from a ship's hold have no `place`. |

@@ -1327,7 +1327,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0xad7e478e0a82cdbaULL);
+	CHECK(hosted.world.StateHash() == 0x1a8e9d9292ba0a08ULL);
 }
 
 
@@ -1414,6 +1414,109 @@ TEST_CASE(
 	CHECK(phestos.balance == oreBefore + 365'370);
 	CHECK(briseis.balance == 100);
 	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
+}
+
+
+TEST_CASE(
+    "Fines owed are paid each hour before the berths, grow each day, and bar a licence until paid")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const std::string authority = "OrganisationAlbaPortAuthority";
+	registry.emplace<World::Principal>(
+	    hosted.identities.Create(registry, Kind::Principal, "Bea"), "Bea");
+	const entt::entity company = hosted.Find(Kind::Company, "Company1");
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
+	const World::Debt venue{Kind::VenueAccount, "VenueKaupangr", authority, 465'000, 0};
+	const World::Debt region{Kind::PublicAccount, "RegionPhestosHighlands", "", 5, 7};
+	registry.emplace<World::Debts>(company, std::vector{venue, region});
+	Credits(hosted, "Company1").balance = 100'000;
+	const auto grant = [&]
+	{
+		World::Organisation &polity =
+		    registry.get<World::Organisation>(hosted.Find(Kind::Organisation, authority));
+		polity.principalId = "Bea";
+		const Result result = hosted.Run(kBea, kSetLicence, SetLicence{authority, "Company1", true});
+		polity.principalId.clear();
+		return result;
+	};
+
+	// Neither the AI's polity nor a player's licenses a company that owes it.
+	CHECK(hosted.Run(kAda, kApply, Apply{authority}) == Result::InsufficientFunds);
+	CHECK(grant() == Result::InsufficientFunds);
+	CHECK_FALSE(registry.all_of<World::Licences>(company));
+
+	// All the account holds as the hour ends, in order, leaving the berth fee owed too.
+	constexpr std::uint64_t kHour = 3600;
+	while (hosted.world.Clock().Step() < kHour)
+		hosted.world.Step();
+	CHECK(Credits(hosted, "Company1").balance == 0);
+	CHECK(
+	    registry.get<World::Account>(hosted.Find(Kind::VenueAccount, "VenueKaupangr")).balance ==
+	    100'000);
+	CHECK(registry.get<World::Arrears>(ship).owed == 22);
+	World::Debt left = venue;
+	left.owed = 365'000;
+	CHECK(registry.get<World::Debts>(company).debts == std::vector{left, region});
+
+	// With no ship docked to wake the world, a day of it, saved and passed over, leaves the bytes
+	// stepping does: 100 credits on 365,000 at 10% a year, and 5 credits' part of one carried.
+	registry.remove<World::Arrears>(ship);
+	registry.get<World::Ship>(ship).dockedAt.clear();
+	Hosted forwarded;
+	forwarded.world.Load(hosted.world.Save());
+	while (hosted.world.Clock().Step() < 24 * kHour)
+		hosted.world.Step();
+	while (forwarded.world.Clock().Step() < 24 * kHour)
+		forwarded.world.FastForward(24 * kHour);
+	CHECK(forwarded.world.Save() == hosted.world.Save());
+	left.owed = 365'100;
+	World::Debt carried = region;
+	carried.carry = 5 * 1000 + 7;
+	CHECK(registry.get<World::Debts>(company).debts == std::vector{left, carried});
+
+	// Paid in full, it is licensed again.
+	Credits(hosted, "Company1").balance = 500'000;
+	while (hosted.world.Clock().Step() < 25 * kHour)
+		hosted.world.Step();
+	CHECK(Credits(hosted, "Company1").balance == 500'000 - 365'105);
+	CHECK_FALSE(registry.all_of<World::Debts>(company));
+	CHECK(grant() == Result::Succeeded);
+}
+
+
+TEST_CASE("A save whose fines owed are broken does not load")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity company = hosted.Find(Kind::Company, "Company1");
+	const World::Debt whole{Kind::VenueAccount, "VenueKaupangr", "OrganisationAlbaPortAuthority", 5, 7};
+	const auto load = [&](std::vector<World::Debt> debts)
+	{
+		registry.emplace_or_replace<World::Debts>(company, std::move(debts));
+		Hosted loaded;
+		loaded.world.Load(hosted.world.Save());
+		CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	};
+	load({whole});
+	const auto broken = [&](auto change)
+	{
+		World::Debt debt = whole;
+		change(debt);
+		return debt;
+	};
+	using Jettison::Serialise::FormatError;
+	CHECK_THROWS_AS(load({whole, whole}), FormatError);
+	CHECK_THROWS_AS(load({broken([](World::Debt &debt) { debt.owed = 0; })}), FormatError);
+	CHECK_THROWS_AS(
+	    load({broken([](World::Debt &debt) { debt.carry = World::kRateYear; })}), FormatError);
+	CHECK_THROWS_AS(load({broken([](World::Debt &debt) { debt.kind = Kind::Market; })}), FormatError);
+	CHECK_THROWS_AS(load({broken([](World::Debt &debt) { debt.id = "VenueNowhere"; })}), FormatError);
+	CHECK_THROWS_AS(
+	    load({broken([](World::Debt &debt) { debt.organisationId = "OrganisationNowhere"; })}),
+	    FormatError);
 }
 
 

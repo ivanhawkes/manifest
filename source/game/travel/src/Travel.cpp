@@ -173,22 +173,27 @@ std::int64_t HealthFineBps(
 }
 
 
+// None for a drive that has no override record, or no profile to fly.
 std::optional<Overridden> OverrideOf(
-    const SimWorld &world, const Rules &rules, entt::entity ship, const Content::DriveDefinition &drive,
+    const SimWorld &world, const Content::ContentSet &content, entt::entity ship,
     std::string_view venueId)
 {
 	const entt::registry &registry = world.Registry();
-	const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
+	const Content::DriveDefinition *pClass =
+	    Content::DriveOf(content, registry.get<const World::Ship>(ship).hullId);
+	const auto *pDrive = registry.try_get<Space::CruiseDrive>(ship);
+	const Space::StarSystem *pSystem = SystemOf(registry, content, ship);
 	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
-	if (!pSystem || !pFrame || !drive.override)
+	if (!pClass || !pClass->override || !pDrive || !pDrive->profile || !pSystem || !pFrame)
 		return std::nullopt;
-	const Exclusion exclusion = ExclusionOf(rules.content, *pSystem, drive, pFrame->body, venueId);
+	const std::int64_t whole = pClass->override->fineCredits;
+	const Exclusion exclusion = ExclusionOf(content, *pSystem, *pClass, pFrame->body, venueId);
 	const std::vector<Space::SystemPosition> bodies =
 	    Space::EvaluateSystem(*pSystem, world.Clock().Now());
 	Overridden overridden;
 	for (const glm::dvec3 &end :
 	     {registry.get<const Sim::Transform>(ship).position,
-	      registry.get<const Sim::Transform>(rules.fleet.StationOf(registry, venueId)).position})
+	      registry.get<const Sim::Transform>(StationOf(registry, content, venueId)).position})
 		for (const Space::Keepout &keepout : exclusion.keepouts)
 		{
 			const int body = pSystem->Find(keepout.body);
@@ -199,17 +204,16 @@ std::optional<Overridden> OverrideOf(
 
 	// The drive's fine shared evenly, the remainder to the first, each share raised by its planet.
 	const auto count = static_cast<std::int64_t>(overridden.spheres.size());
-	std::int64_t remainder = count > 0 ? drive.override->fineCredits % count : 0;
+	std::int64_t remainder = count > 0 ? whole % count : 0;
 	for (Sphere &sphere : overridden.spheres)
 	{
 		const Content::VenueDefinition *pVenue = sphere.pBody->kind == Space::BodyKind::Station
-		                                             ? FindVenue(rules.content, sphere.pBody->name)
+		                                             ? FindVenue(content, sphere.pBody->name)
 		                                             : nullptr;
-		const std::int64_t share = drive.override->fineCredits / count + std::exchange(remainder, 0);
+		const std::int64_t share = whole / count + std::exchange(remainder, 0);
 		sphere.fine =
 		    share *
-		    HealthFineBps(
-		        registry, rules.content.tuning, pVenue ? pVenue->planetId : sphere.pBody->name) /
+		    HealthFineBps(registry, content.tuning, pVenue ? pVenue->planetId : sphere.pBody->name) /
 		    kWholeBps;
 		overridden.fine += sphere.fine;
 	}
@@ -217,17 +221,16 @@ std::optional<Overridden> OverrideOf(
 }
 
 
-// An override's fines paid and its harm done (W22b): a station's sphere's to its venue's account, a
+// An override's fines charged and its harm done (W22b): a station's sphere's to its venue's account, a
 // planet's evenly to the public accounts of the regions on it, by region ID, the remainder to the
-// first; each region on a planet struck losing the override's health and happiness, held at 0; and
-// each polity the AI runs whose station or region was struck revoking the company's licence.
+// first, each paid in that order while the credits last and the rest owed (World::Debts); each region
+// on a planet struck losing the override's health and happiness, held at 0; and each polity the AI runs
+// that is owed revoking the company's licence (D-140).
 void Inflict(
     SimWorld &world, const Rules &rules, const std::string &companyId,
-    const Content::OverrideDefinition &harm, const Overridden &overridden)
+    const Content::OverrideDefinition &harm, const Overridden &overridden, std::int64_t credits)
 {
 	entt::registry &registry = world.Registry();
-	const Content::ScenarioDefinition &scenario =
-	    rules.content.scenarios.find(rules.content.scenario)->second;
 	std::vector<std::string> polities;
 	const auto revoked = [&](const std::string &organisationId)
 	{
@@ -240,18 +243,33 @@ void Inflict(
 		    std::ranges::find(polities, organisationId) == polities.end())
 			polities.push_back(organisationId);
 	};
+	const auto fined =
+	    [&](Kind kind, const std::string &id, const std::string &organisationId, std::int64_t fine)
+	{
+		const std::int64_t paid = std::min(fine, credits);
+		credits -= paid;
+		const entt::entity account = rules.identities.Find(kind, id);
+		if (account == entt::null)
+			return;
+		registry.get<World::Account>(account).balance += paid;
+		if (paid == fine)
+			return;
+		std::vector<World::Debt> &debts =
+		    registry.get_or_emplace<World::Debts>(Required(rules, Kind::Company, companyId)).debts;
+		auto debt = std::ranges::find_if(
+		    debts, [&](const World::Debt &each) { return each.kind == kind && each.id == id; });
+		if (debt == debts.end())
+			debt = debts.insert(debt, {kind, id, organisationId});
+		debt->owed += std::min(fine - paid, std::numeric_limits<std::int64_t>::max() - debt->owed);
+		revoked(organisationId);
+	};
 	std::vector<std::string> harmed;
 	for (const auto &[pSphere, each] : overridden.spheres)
 	{
 		if (pSphere->kind == Space::BodyKind::Station)
 		{
-			if (const entt::entity account = rules.identities.Find(Kind::VenueAccount, pSphere->name);
-			    account != entt::null)
-				registry.get<World::Account>(account).balance += each;
-			if (const auto venue = std::ranges::find(
-			        scenario.venues, pSphere->name, &Content::VenueDefinition::venueId);
-			    venue != scenario.venues.end())
-				revoked(venue->operatorId);
+			const Content::VenueDefinition *pVenue = FindVenue(rules.content, pSphere->name);
+			fined(Kind::VenueAccount, pSphere->name, pVenue ? pVenue->operatorId : std::string{}, each);
 			continue;
 		}
 		std::vector<std::pair<std::string, entt::entity>> regions;
@@ -262,8 +280,10 @@ void Inflict(
 		std::ranges::sort(regions);
 		const auto count = static_cast<std::int64_t>(regions.size());
 		for (std::size_t at = 0; at < regions.size(); ++at)
-			registry.get<World::Account>(rules.identities.Find(Kind::PublicAccount, regions[at].first))
-			    .balance += each / count + (at == 0 ? each % count : 0);
+			fined(
+			    Kind::PublicAccount, regions[at].first,
+			    registry.get<const World::Region>(regions[at].second).governorId,
+			    each / count + (at == 0 ? each % count : 0));
 		if (std::ranges::find(harmed, pSphere->name) != harmed.end())
 			continue;
 		harmed.push_back(pSphere->name);
@@ -272,7 +292,6 @@ void Inflict(
 			World::Region &region = registry.get<World::Region>(entity);
 			region.health = std::max(0.0, region.health - harm.health);
 			region.happiness = std::max(0.0, region.happiness - harm.happiness);
-			revoked(region.governorId);
 		}
 	}
 	for (const std::string &polity : polities)
@@ -362,15 +381,10 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	const std::int64_t fee = pFees->docking;
 	const auto *pArrears = registry.try_get<World::Arrears>(ship);
 	const std::int64_t owed = pArrears ? pArrears->owed : 0;
-	// An override's fine, paid with the fee, for a drive that may override and has a profile to fly.
 	std::optional<Overridden> overridden;
 	if (travel.override)
 	{
-		const Content::DriveDefinition *pClass = Content::DriveOf(rules.content, record.hullId);
-		const auto *pProfiled = registry.try_get<Space::CruiseDrive>(ship);
-		if (!pClass || !pClass->override || !pProfiled || !pProfiled->profile)
-			return Result::InvalidQuantity;
-		overridden = OverrideOf(world, rules, ship, *pClass, travel.venueId);
+		overridden = OverrideOf(world, rules.content, ship, travel.venueId);
 		if (!overridden)
 			return Result::InvalidQuantity;
 	}
@@ -404,8 +418,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		toll += jump.toll;
 	const entt::entity payer = Required(rules, Kind::CompanyAccount, record.companyId);
 	if (const std::int64_t balance = registry.get<World::Account>(payer).balance;
-	    balance < fee || balance - fee < owed || balance - fee - owed < fine ||
-	    balance - fee - owed - fine < toll)
+	    balance < fee || balance - fee < owed || balance - fee - owed < toll)
 		return Result::InsufficientFunds;
 
 	// The burn and the leg's fuel, for a drive with a profile (D-107, D-108), refuelled first at the
@@ -488,7 +501,10 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
 	if (fee > kMaxCredits - destination.balance || (pLeft && owed > kMaxCredits - pLeft->balance))
 		return Result::InvalidQuantity;
-	account.balance -= fee + owed + fine + toll;
+
+	// The fine as far as what is left covers it, the rest owed (D-140).
+	const std::int64_t finePaid = std::min(fine, account.balance - fee - owed - toll);
+	account.balance -= fee + owed + finePaid + toll;
 	const auto charge = [&](std::string_view what, const std::string &place, const std::string &to,
 	                        std::int64_t credits)
 	{
@@ -504,7 +520,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	};
 	charge("docking", travel.venueId, {}, fee);
 	charge("arrears", record.dockedAt, {}, owed);
-	charge("fine", record.dockedAt, travel.venueId, fine);
+	charge("fine", record.dockedAt, travel.venueId, finePaid);
 	for (const Content::Jump &jump : jumps)
 		charge("toll", jump.gate, jump.arrivalGate, jump.toll);
 	destination.balance += fee;
@@ -512,7 +528,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	if (overridden)
 		Inflict(
 		    world, rules, record.companyId, *Content::DriveOf(rules.content, record.hullId)->override,
-		    *overridden);
+		    *overridden, finePaid);
 	if (pLeft)
 	{
 		pLeft->balance += owed;
@@ -1175,6 +1191,15 @@ std::optional<Itinerary> Plan(
 	hop.metres = glm::distance(left, registry.get<const Sim::Transform>(station).position);
 	way.hops.push_back(std::move(hop));
 	return way;
+}
+
+
+std::optional<std::int64_t> OverrideFine(
+    const SimWorld &world, const Content::ContentSet &content, entt::entity ship,
+    std::string_view venueId)
+{
+	const std::optional<Overridden> overridden = OverrideOf(world, content, ship, venueId);
+	return overridden ? std::optional{overridden->fine} : std::nullopt;
 }
 
 

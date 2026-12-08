@@ -205,6 +205,21 @@ std::function<void()> Identities::Load(
 		if (const auto *pShip = loaded.try_get<const Ship>(entity); !pShip || pShip->dockedAt.empty())
 			reader.Fail("arrears are owed by no docked ship");
 	}
+	for (const auto [entity, debts] : loaded.view<const Debts>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(debts))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Company>(entity))
+			reader.Fail("fines are owed by no company");
+		for (const Debt &debt : debts.debts)
+			if (!index.contains({debt.kind, debt.id}) ||
+			    (!debt.organisationId.empty() &&
+			     !index.contains({Kind::Organisation, debt.organisationId})))
+				reader.Fail(
+				    std::format(
+				        "a fine is owed to '{}' of '{}', which the world does not hold", debt.id,
+				        debt.organisationId));
+	}
 	for (const auto [entity, policy] : loaded.view<const Policy>().each())
 		if (const std::optional<std::string> problem = Broken(policy))
 			reader.Fail(*problem);

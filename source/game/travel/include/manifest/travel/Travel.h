@@ -70,12 +70,13 @@ inline constexpr double kStandardGravity = 9.80665;
 // that has an override record lights within its radius: no crossing at either end, the ship flown out
 // of the station's reach alone; a drive with none is refused InvalidQuantity. For each sphere the drive
 // keeps from (ExclusionOf) that either end lies in as it starts, the company is fined a share of the
-// record's credits, raised by the health of its planet's sickest region (D-136), paid with the docking
-// fee and refused InsufficientFunds with it: a station's sphere's to its venue's account, a planet's
-// evenly to the public accounts of the regions on it, the remainder to the first by ID; each region on
-// a planet struck loses the record's health and happiness, held at 0; and each polity the AI runs whose
-// station or region was struck revokes the company's licence (Fleet::Revoke). The journey records the
-// override and its fine.
+// record's credits, raised by the health of its planet's sickest region (D-136): a station's sphere's
+// to its venue's account, a planet's evenly to the public accounts of the regions on it, the remainder
+// to the first by ID. A company that can pays it with the docking fee, refuelling keeping it back; one
+// that cannot flies all the same, pays what it has left after the fee, the arrears and the tolls, and
+// owes the rest (World::Debts), each polity the AI runs that it owes revoking its licence
+// (Fleet::Revoke, D-140). Each region on a planet struck loses the record's health and happiness, held
+// at 0. The journey records the override and its fine.
 //
 // To a venue of another system (L08) it flies by the stargates of Content::RouteTo, refused NoCourse
 // where none lead: a cruise to each gate, its clearance, the ring flown through and the lane's transit,
@@ -189,6 +190,12 @@ struct Itinerary
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
     const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct = false);
+
+// What the ship's company would be fined for an override to the venue, in its system, starting now;
+// none for a ship whose drive may not.
+std::optional<std::int64_t> OverrideFine(
+    const Jettison::Sim::SimWorld &world, const Content::ContentSet &content, entt::entity ship,
+    std::string_view venueId);
 
 // The system, by the name the step's table gives it.
 inline constexpr std::string_view kSystem = "manifest.travel";

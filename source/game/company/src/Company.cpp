@@ -587,6 +587,15 @@ entt::entity PolityOf(const entt::registry &registry, const Rules &rules, const 
 }
 
 
+// Whether the company owes the organisation a fine, which licenses it nothing till it is paid (D-140).
+bool Owes(const entt::registry &registry, entt::entity company, const std::string &organisationId)
+{
+	const auto *pDebts = registry.try_get<const World::Debts>(company);
+	return pDebts && std::ranges::find(pDebts->debts, organisationId, &World::Debt::organisationId) !=
+	                     pDebts->debts.end();
+}
+
+
 Result Applied(SimWorld &world, const Rules &rules, const Actor &actor, const Apply &apply)
 {
 	entt::registry &registry = world.Registry();
@@ -610,7 +619,7 @@ Result Applied(SimWorld &world, const Rules &rules, const Actor &actor, const Ap
 	World::Account &paying =
 	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, companyId));
 	const std::int64_t fee = rules.content.tuning.licence.feeCredits;
-	if (paying.balance < fee)
+	if (paying.balance < fee || Owes(registry, company, apply.organisationId))
 		return Result::InsufficientFunds;
 
 	// The regions it governs, by ID, the fee shared evenly and the remainder to the first.
@@ -657,6 +666,8 @@ Result LicenceSet(SimWorld &world, const Rules &rules, const Actor &actor, const
 		Revoke(world, rules.identities, rules.content, set.companyId, set.organisationId);
 		return Result::Succeeded;
 	}
+	if (Owes(registry, company, set.organisationId))
+		return Result::InsufficientFunds;
 	World::Licences &held = registry.get_or_emplace<World::Licences>(company);
 	if (std::ranges::find(held.polities, set.organisationId) == held.polities.end())
 		held.polities.push_back(set.organisationId);
@@ -1200,14 +1211,14 @@ Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const Se
 }
 
 
-// A day's interest on the arrears at the yearly rate in basis points, compounded: added to what is
-// owed in whole credits, the part of a credit left carried to the next day.
-void Accrue(World::Arrears &arrears, int rateBps)
+// A day's interest on what is owed at the yearly rate in basis points, compounded: added to it in whole
+// credits, the part of a credit left carried to the next day.
+void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps)
 {
-	const std::int64_t part = arrears.owed % World::kRateYear * rateBps + arrears.carry;
-	const std::int64_t interest = arrears.owed / World::kRateYear * rateBps + part / World::kRateYear;
-	arrears.owed += std::min(interest, kMaxCredits - arrears.owed);
-	arrears.carry = part % World::kRateYear;
+	const std::int64_t part = owed % World::kRateYear * rateBps + carry;
+	const std::int64_t interest = owed / World::kRateYear * rateBps + part / World::kRateYear;
+	owed += std::min(interest, kMaxCredits - owed);
+	carry = part % World::kRateYear;
 }
 
 
@@ -1283,8 +1294,46 @@ std::uint64_t PriceNext(const SimWorld &world, const Rules &rules)
 }
 
 
-// The hour's berth fee of every docked ship, in entity order, as the hour's last step ends
-// (kBerthSystem), on the day's last its arrears' interest first.
+// The fines companies owe, paid from their accounts as far as they hold, in entity order, as the day
+// ends a day's interest first (D-140).
+void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
+{
+	entt::registry &registry = world.Registry();
+	std::vector<entt::entity> companies;
+	for (const entt::entity company : registry.view<const World::Debts>())
+		companies.push_back(company);
+	std::ranges::sort(companies, {}, [](entt::entity company) { return entt::to_integral(company); });
+	for (const entt::entity company : companies)
+	{
+		const std::string &companyId = registry.get<const World::Identity>(company).id;
+		World::Account &account =
+		    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, companyId));
+		std::vector<World::Debt> &debts = registry.get<World::Debts>(company).debts;
+		for (World::Debt &debt : debts)
+		{
+			if (dayEnds)
+				Accrue(debt.owed, debt.carry, rules.content.tuning.charges.arrearsRateBps);
+			World::Account &creditor =
+			    registry.get<World::Account>(rules.identities.Find(debt.kind, debt.id));
+			const std::int64_t paid =
+			    std::min({debt.owed, account.balance, kMaxCredits - creditor.balance});
+			account.balance -= paid;
+			creditor.balance += paid;
+			debt.owed -= paid;
+			if (paid > 0)
+				world.Events().Emit(
+				    World::Activity{
+				        .what = "fine", .companyId = companyId, .placeId = debt.id, .credits = -paid});
+		}
+		std::erase_if(debts, [](const World::Debt &debt) { return debt.owed == 0; });
+		if (debts.empty())
+			registry.remove<World::Debts>(company);
+	}
+}
+
+
+// The fines owed (Collect), then the hour's berth fee of every docked ship, in entity order, as the
+// hour's last step ends (kBerthSystem), on the day's last its arrears' interest first.
 void Berth(SimWorld &world, const Rules &rules)
 {
 	if ((world.Clock().Step() + 1) % rules.hourSteps != 0)
@@ -1296,6 +1345,7 @@ void Berth(SimWorld &world, const Rules &rules)
 			ships.push_back(ship);
 	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
 	const bool dayEnds = (world.Clock().Step() + 1) % (rules.hourSteps * 24) == 0;
+	Collect(world, rules, dayEnds);
 	for (const entt::entity ship : ships)
 	{
 		const World::Ship &record = registry.get<const World::Ship>(ship);
@@ -1320,7 +1370,8 @@ void Berth(SimWorld &world, const Rules &rules)
 		World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
 		if (dayEnds)
 			Accrue(
-			    arrears, std::min(fees.arrearsRateBps, rules.content.tuning.charges.maxArrearsRateBps));
+			    arrears.owed, arrears.carry,
+			    std::min(fees.arrearsRateBps, rules.content.tuning.charges.maxArrearsRateBps));
 		const std::int64_t owed = arrears.owed;
 		const std::int64_t due = owed + std::min(fee, kMaxCredits - owed);
 		World::Account &account =
@@ -1352,16 +1403,18 @@ void Berth(SimWorld &world, const Rules &rules)
 
 
 // The first step the berth fee has to run in (Jettison::Sim::Quiet): the hour's last, while a ship
-// is docked; otherwise never, as no other step charges anything.
+// is docked or a company owes a fine; otherwise never, as no other step charges anything.
 std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 {
-	for (const auto [ship, record] : world.Registry().view<const World::Ship>().each())
-		if (!record.dockedAt.empty())
-		{
-			const std::uint64_t now = world.Clock().Step();
-			return now + (rules.hourSteps - 1 - now % rules.hourSteps);
-		}
-	return std::numeric_limits<std::uint64_t>::max();
+	const entt::registry &registry = world.Registry();
+	const auto ships = registry.view<const World::Ship>();
+	if (registry.view<const World::Debts>().empty() &&
+	    std::ranges::none_of(
+	        ships,
+	        [&](entt::entity ship) { return !ships.get<const World::Ship>(ship).dockedAt.empty(); }))
+		return std::numeric_limits<std::uint64_t>::max();
+	const std::uint64_t now = world.Clock().Step();
+	return now + (rules.hourSteps - 1 - now % rules.hourSteps);
 }
 } // namespace
 
@@ -1616,8 +1669,9 @@ void RegisterCommands(
 	    {.name = std::string{kBerthSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access = Jettison::Ecs::Access::Of<
-	                   World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport>()
-	                   .Writing<World::Account, World::Arrears, World::Job>(),
+	                   World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
+	                   World::Debts>()
+	                   .Writing<World::Account, World::Arrears, World::Job, World::Debts>(),
 	     .after = {std::string{kPricingSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});

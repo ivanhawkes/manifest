@@ -4,7 +4,7 @@ description: 'Pay the pulse fine when it earns more'
 date: '2026-12-08'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-09'
     due: null
     dependencies: null
     references: null
@@ -34,8 +34,15 @@ on its thrusters everywhere else; and a company that pays its fines keeps its li
 - **Dearer where people are sick** ([D-136](../../../decision-ledger.md#d-136)). Built. A policy weighs the
   fine as raised.
 
-## What remains
+## Built (2026-12-09)
 
-- A policy never overrides. Weigh each journey both ways in `Policy.cpp`, the fine among its charges.
-- Every override still loses the licence, and a company that cannot pay is still refused the journey
-  ([travel](../../../travel.md#the-emergency-override)).
+**The exit criterion is met.** The `policy` suite overrides where the hours saved are worth more than the fine,
+crosses where they are not, and crosses where the company could not pay. In `fixture_carrier` the carrier's
+policy takes its rice from Phestos's yards to Briseis's by an override, 18.4 days. A company that pays keeps its licence
+(`travel`, `fixture`).
+
+- **Weighing a journey** is in [policies](../../../policies.md#crossing-or-overriding). The trade itself is still
+  chosen by its crossing time, so that weighing every trade costs no more.
+- **A fine that cannot be paid** is owed ([companies](../../../companies.md#fines-owed), [D-140](../../../decision-ledger.md#d-140)).
+- **Not shown to the player.** No screen or console line lists the fines a company owes yet; the activity log has what it
+  pays.

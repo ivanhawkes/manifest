@@ -361,7 +361,7 @@ struct Journey
 	Fuel paid{};
 
 	// Whether its drive lit within its radius (W22b's override), and what its company was fined for
-	// it as it started, whole credits, at least 0.
+	// it as it started, paid or owed (Debts), whole credits, at least 0.
 	bool override{false};
 	std::int64_t fine{0};
 
@@ -764,6 +764,30 @@ struct Pricing
 
 inline constexpr int kDefaultLevelBps = 10'000;
 
+// What a company could not pay of its fines to one account (D-140), a venue's or a region's public one
+// by its kind and ID: whole credits above 0, and the part of a credit of interest as Arrears::carry
+// keeps it. The organisation is the venue's operator or the region's governor as it was fined, which
+// licenses the company nothing until this is paid; empty for a region with none.
+struct Debt
+{
+	Kind kind{Kind::VenueAccount};
+	std::string id;
+	std::string organisationId;
+	std::int64_t owed{0};
+	std::int64_t carry{0};
+
+	bool operator==(const Debt &) const = default;
+};
+
+// The fines a company owes, an account each once, in the order first owed; on its Company. Its account
+// pays them as each hour ends (Company::kBerthSystem). None for a company that owes none.
+struct Debts
+{
+	std::vector<Debt> debts;
+
+	bool operator==(const Debts &) const = default;
+};
+
 // What a docked ship's company could not pay of its berth fees, in whole credits above 0, owed to the
 // venue the ship is docked at, its interest added to it as each day ends: paid first as the next hour
 // ends, and all of it before the ship leaves (Travel::Travel), so a ship that is not docked owes none.
@@ -959,6 +983,8 @@ std::optional<std::string> Broken(const Fees &fees);
 const ClassFees *Find(const Fees &fees, std::string_view padClass);
 
 std::optional<std::string> Broken(const Arrears &arrears);
+
+std::optional<std::string> Broken(const Debts &debts);
 
 std::optional<std::string> Broken(const Paid &paid);
 

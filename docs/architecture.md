@@ -170,7 +170,7 @@ the step changes it first.
 | 11 | `manifest.travel` | `travel` | after `dock` and `cruise` | each step a journey moves on | journeys, `Ship::dockedAt` |
 | 12 | `manifest.lifeSupport` | `company` | after travel | each step | connections, onboard oxygen and cartridges, a job's draw |
 | 13 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
-| 14 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked | berth fees, arrears, a job's charges |
+| 14 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
 | 15 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
 | 16 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
 

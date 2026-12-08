@@ -65,6 +65,8 @@ by daily interest at the venue's rate, at most the tuning's usury limit
 (`charges.maxArrearsRateBps`). They are paid first as the next hour ends, and in full before the
 ship may leave. See [stations](stations.md) and [seizure](#seizure).
 
+Fines a company could not pay are owed apart from these ([companies](companies.md#fines-owed)).
+
 ### Backup
 
 A copy of a world written with each [journal snapshot](#snapshot-journal) when the server names a

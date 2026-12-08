@@ -147,23 +147,24 @@ class Identities final : public Jettison::Sim::WorldService
 
 	// Fails the save for two entities of one kind and ID, an empty ID, a Stock, Cargo, Order, Region,
 	// Production, Pantry, Sales, Reports, Fees, Arrears, Policy or Job that breaks its rules (Broken),
-	// arrears on anything but a docked ship, a market report
-	// of a venue the world does not hold, a holding's reserved totes that are not its owner's sell
-	// orders' there, a LifeSupport of no number or less than nothing, or connected to no venue, Systems
-	// that break their rules, or, once SetHolds has run, a ship with no hold or carrying more than it
-	// holds, lots and opened totes together, and once SetLifeSupport has, more in a tank or a cartridge
-	// than its hull's holds; a Fuel of no number or less than nothing, or once SetFuelTanks has run,
-	// more of either than its ship holds; Knowledge, Facilities or a Project that break their rules, a
-	// Project with no Stock or of no region with its Knowledge and Facilities, and once SetProjects has
-	// run, a project of no ID it gave, worked past its steps or Done short of them, or holding what it
-	// does not need: an item it does not take, more than it takes, or anything once its inputs are
-	// consumed; a Tender that breaks its rules, of a region or project the world does not hold, or open
-	// without its budget in its account, awarded without its total less what it paid (Owed) there or
-	// its bond in its BondAccount or to no company, or closed with either; a TenderAccount or
-	// BondAccount of no tender; and a Bid that breaks its rules, of no company, or on no open tender or
-	// past its budget, or not by its ID; once SetCharges has run, a market with no Fees or Fees of
-	// other pad classes or past the highest arrears rate, and once SetTotes has, an opened tote holding
-	// more than a tote of its item.
+	// arrears on anything but a docked ship, Debts that break their rules, on no company or to an
+	// account or an organisation the world does not hold, a market report of a venue the world does not
+	// hold, a holding's reserved totes that are not its owner's sell orders' there, a LifeSupport of no
+	// number or less than nothing, or connected to no venue, Systems that break their rules, or, once
+	// SetHolds has run, a ship with no hold or carrying more than it holds, lots and opened totes
+	// together, and once SetLifeSupport has, more in a tank or a cartridge than its hull's holds; a
+	// Fuel of no number or less than nothing, or once SetFuelTanks has run, more of either than its
+	// ship holds; Knowledge, Facilities or a Project that break their rules, a Project with no Stock or
+	// of no region with its Knowledge and Facilities, and once SetProjects has run, a project of no ID
+	// it gave, worked past its steps or Done short of them, or holding what it does not need: an item
+	// it does not take, more than it takes, or anything once its inputs are consumed; a Tender that
+	// breaks its rules, of a region or project the world does not hold, or open without its budget in
+	// its account, awarded without its total less what it paid (Owed) there or its bond in its
+	// BondAccount or to no company, or closed with either; a TenderAccount or BondAccount of no tender;
+	// and a Bid that breaks its rules, of no company, or on no open tender or past its budget, or not
+	// by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or past
+	// the highest arrears rate, and once SetTotes has, an opened tote holding more than a tote of its
+	// item.
 	std::function<void()> Load(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) override;

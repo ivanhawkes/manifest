@@ -199,7 +199,8 @@ std::int64_t Upkeep(
 // A cruise of a route (Travel::Hop): the venue it leaves, empty from space or a stargate, its metres,
 // what is paid for it, the docking fee of the venue it flies to and the tolls of the lanes its journey
 // takes, whether a trade's lot is aboard, its system and the bodies it flies between, and the seconds
-// on the lane it leads into. One no lanes lead to its venue for is not reachable.
+// on the lane it leads into. One no lanes lead to its venue for is not reachable. One overridden lights
+// its drive within its radius, its fine with its fee.
 struct Leg
 {
 	std::string fromId;
@@ -211,15 +212,17 @@ struct Leg
 	const Manifest::Space::StarSystem *pSystem{nullptr};
 	double laneSeconds{0.0};
 	bool reachable{true};
+	bool overridden{false};
 };
 
 
 // The legs from where the ship is to the destination, by the source
-// where there is one and the ship is not docked there; none docked at the destination.
+// where there is one and the ship is not docked there; none docked at the destination. With a fine, the
+// first journey of them is an override fined it, not reachable to another system.
 std::vector<Leg> Legs(
     const entt::registry &registry, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship, std::string_view sourceId,
-    std::string_view destinationId)
+    std::string_view destinationId, std::optional<std::int64_t> fine = {})
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	std::vector<Leg> legs;
@@ -228,10 +231,12 @@ std::vector<Leg> Legs(
 	const auto fly = [&](std::uint64_t system, const glm::dvec3 &from, std::string_view fromId,
 	                     std::string_view body, std::string_view toId, bool laden)
 	{
-		const std::int64_t fee = DockingFee(registry, identities, content, record, toId);
+		const bool overrides = legs.empty() && fine;
+		const std::int64_t fee =
+		    Added(DockingFee(registry, identities, content, record, toId), overrides ? *fine : 0);
 		const std::optional<Travel::Itinerary> way =
-		    Travel::Plan(registry, content, system, from, body, toId);
-		if (!way)
+		    Travel::Plan(registry, content, system, from, body, toId, overrides);
+		if (!way || (overrides && !way->jumps.empty()))
 		{
 			legs.push_back(
 			    {std::string{fromId}, 0.0, fee, laden, std::string{body}, std::string{toId}});
@@ -248,6 +253,7 @@ std::vector<Leg> Legs(
 				legs.back().laneSeconds = way->jumps[hop].transitSeconds;
 		}
 		Leg &first = legs[legs.size() - way->hops.size()];
+		first.overridden = overrides;
 		for (const Content::Jump &jump : way->jumps)
 			first.fee = Added(first.fee, jump.toll);
 	};
@@ -413,7 +419,9 @@ Route Priced(
 		if (flown && pClass && leg.pSystem)
 		{
 			const Travel::Exclusion exclusion =
-			    Travel::ExclusionOf(content, *leg.pSystem, *pClass, leg.fromBody, leg.toId);
+			    leg.overridden
+			        ? Travel::Exclusion{}
+			        : Travel::ExclusionOf(content, *leg.pSystem, *pClass, leg.fromBody, leg.toId);
 			flown->departureClearance = exclusion.departureClearance;
 			flown->arrivalClearance = exclusion.arrivalClearance;
 		}
@@ -566,10 +574,12 @@ struct Context
 	}
 
 
-	std::vector<Leg> Legs(std::string_view sourceId, std::string_view destinationId) const
+	std::vector<Leg> Legs(
+	    std::string_view sourceId, std::string_view destinationId,
+	    std::optional<std::int64_t> fine = {}) const
 	{
 		return ::Manifest::Policy::Legs(
-		    Registry(), rules.identities, rules.content, ship, sourceId, destinationId);
+		    Registry(), rules.identities, rules.content, ship, sourceId, destinationId, fine);
 	}
 
 
@@ -687,16 +697,55 @@ struct Context
 	}
 
 
-	// Starts the ship's journey to the venue, its docking fee and tolls charges of the lot aboard;
-	// blocked when the journey is refused.
-	void Go(const std::string &venueId, Phase phase) const
+	// Whether the rest of the job's route earns more an hour with its next journey, the legs' first,
+	// an override than as the legs fly it (D-140), the job estimated to make so much flying those: its
+	// tanks can fly it, the account can pay its charges, the fine among them, and it still makes the
+	// target, which its sale is held to.
+	bool Overriding(
+	    const std::vector<Leg> &legs, const std::vector<Leg> &lit, std::int64_t estimate) const
 	{
-		std::int64_t fees = 0;
-		for (const Leg &leg : Job().totes > 0 ? Legs({}, venueId) : std::vector<Leg>{})
-			fees = Added(fees, leg.fee);
-		if (Act(Travel::kTravel, Travel::kVersion,
-		        Travel::Travel{shipId, venueId, Thrust(), MilliG()}) != Result::Succeeded)
+		const Route crossing = Priced(legs, Thrust(), 0.0);
+		const Route overriding = Priced(lit, Thrust(), 0.0);
+		const auto *pArrears = Registry().try_get<const World::Arrears>(ship);
+		const std::int64_t left = Added(estimate, crossing.charges - overriding.charges);
+		return overriding.fuelled &&
+		       Balance() >= Added(overriding.charges, pArrears ? pArrears->owed : 0) &&
+		       left > Policy().targetProfit &&
+		       static_cast<double>(left) * crossing.seconds >
+		           static_cast<double>(estimate) * overriding.seconds;
+	}
+
+
+	// Starts the ship's journey to the venue, an override where that earns more of a job estimated to
+	// make so much (Overriding), its docking fee, tolls and fine charges of the lot aboard; blocked
+	// when the journey is refused.
+	void Go(const std::string &venueId, Phase phase, std::int64_t estimate) const
+	{
+		// To its source, the rest of the route goes on to its destination, unless that is the same.
+		const std::string via =
+		    phase == Phase::ToSource && Job().destinationId != venueId ? venueId : std::string{};
+		const std::string to = via.empty() ? venueId : Job().destinationId;
+		std::vector<Leg> legs = Legs(via, to);
+		const auto sent = [&](bool override)
+		{
+			return Act(Travel::kTravel, Travel::kVersion,
+			           Travel::Travel{shipId, venueId, Thrust(), MilliG(), override}) ==
+			       Result::Succeeded;
+		};
+		bool overridden = false;
+		if (const std::optional<std::int64_t> fine =
+		        Travel::OverrideFine(world, rules.content, ship, venueId))
+			if (std::vector<Leg> lit = Legs(via, to, fine);
+			    Overriding(legs, lit, estimate) && sent(true))
+			{
+				overridden = true;
+				legs = std::move(lit);
+			}
+		if (!overridden && !sent(false))
 			return Block(World::Blockage::Refused);
+		std::int64_t fees = 0;
+		for (const Leg &leg : legs)
+			fees = Added(fees, Job().totes > 0 ? leg.fee : 0);
 		World::Job &job = Job();
 		job.charges = Added(job.charges, fees);
 		job.phase = phase;
@@ -1173,15 +1222,23 @@ std::optional<Deal> ChooseTrade(const Context &context)
 }
 
 
+// A venue to sell the lot aboard at, and what that is estimated to make of all the lot cost.
+struct Sale
+{
+	std::string venueId;
+	std::int64_t estimate{0};
+};
+
+
 // Where the lot aboard sells best from the owner's reports: a bid at least the lot's sell limit there,
 // its docking fee in the floor, the most an hour net of the fee, a trip no shorter than a leg's
 // allowance, then the venue the ship is docked at, then the scenario's order.
-std::optional<std::string> ChooseDestination(const Context &context)
+std::optional<Sale> ChooseDestination(const Context &context)
 {
 	const World::Job &job = context.Job();
 	const World::Ship &record = context.Record();
 	const double units = context.UnitsPerTote(job.itemId);
-	std::optional<std::string> best;
+	std::optional<Sale> best;
 	double bestRate = 0.0;
 	for (const std::string &venueId : context.rules.venues)
 	{
@@ -1209,10 +1266,10 @@ std::optional<std::string> ChooseDestination(const Context &context)
 		const double rate =
 		    static_cast<double>(sale->total - charges) /
 		    std::max(route.seconds, context.rules.content.tuning.fuel.legAllowanceSeconds);
-		if (best && (rate < bestRate ||
-		             (rate == bestRate && (record.dockedAt != venueId || record.dockedAt == *best))))
+		if (best && (rate < bestRate || (rate == bestRate && (record.dockedAt != venueId ||
+		                                                      record.dockedAt == best->venueId))))
 			continue;
-		best = venueId;
+		best = Sale{venueId, Added(sale->total - charges, -Added(job.cost, job.charges))};
 		bestRate = rate;
 	}
 	return best;
@@ -1432,7 +1489,7 @@ std::pair<bool, bool> ChooseContract(const Context &context)
 		job.phase = laden ? Phase::Selling : Phase::Buying;
 		return {true, true};
 	}
-	context.Go(target, laden ? Phase::ToDestination : Phase::ToSource);
+	context.Go(target, laden ? Phase::ToDestination : Phase::ToSource, job.estimate);
 	return {true, false};
 }
 
@@ -1449,19 +1506,19 @@ bool Choose(const Context &context)
 		return goesOn;
 	if (job.totes > 0)
 	{
-		const std::optional<std::string> destination = ChooseDestination(context);
+		const std::optional<Sale> destination = ChooseDestination(context);
 		if (!destination)
 		{
 			context.Block(World::Blockage::NoTrade);
 			return false;
 		}
-		job.destinationId = *destination;
+		job.destinationId = destination->venueId;
 		if (docked == job.destinationId)
 		{
 			job.phase = Phase::Selling;
 			return true;
 		}
-		context.Go(job.destinationId, Phase::ToDestination);
+		context.Go(job.destinationId, Phase::ToDestination, destination->estimate);
 		return false;
 	}
 	if (context.Policy().contracts && TakeContract(context))
@@ -1484,7 +1541,7 @@ bool Choose(const Context &context)
 		job.phase = Phase::Buying;
 		return true;
 	}
-	context.Go(job.sourceId, Phase::ToSource);
+	context.Go(job.sourceId, Phase::ToSource, trade->estimate);
 	return false;
 }
 
@@ -1551,7 +1608,7 @@ void Buy(const Context &context)
 	job.cost = before - context.Balance();
 	job.charges = 0;
 	job.allowanceSpent = 0;
-	context.Go(job.destinationId, Phase::ToDestination);
+	context.Go(job.destinationId, Phase::ToDestination, trade->estimate);
 }
 
 
@@ -1646,7 +1703,7 @@ void BuyOwed(const Context &context)
 	if (context.Record().dockedAt == job.destinationId)
 		job.phase = Phase::Selling;
 	else
-		context.Go(job.destinationId, Phase::ToDestination);
+		context.Go(job.destinationId, Phase::ToDestination, job.estimate);
 }
 
 
@@ -2097,12 +2154,12 @@ void Register(
 	                   World::Policy, World::Job, World::Ship, World::Company, World::Reports,
 	                   World::Sales, World::Fees, World::Journey, World::Account, World::Stock,
 	                   World::Order, World::Identity, World::Cargo, World::Systems, World::Paid,
-	                   World::Tender, World::Bid, Jettison::Sim::Transform, Jettison::Dock::Platform,
-	                   Jettison::Physics::OnRails, Jettison::Sim::InFrame>()
+	                   World::Tender, World::Bid, World::Region, Jettison::Sim::Transform,
+	                   Jettison::Dock::Platform, Jettison::Physics::OnRails, Jettison::Sim::InFrame>()
 	                   .Writing<
 	                       World::Job, World::Order, World::Account, World::Stock, World::Identity,
 	                       World::Sales, World::Cargo, World::Journey, World::Arrears, World::Paid,
-	                       World::Tender, World::Bid>(),
+	                       World::Tender, World::Bid, World::Region>(),
 	     .after = {std::string{Trade::kBrokers}},
 	     .run = [rules, &world](entt::registry &, double) { Run(world, *rules); },
 	     .before = {std::string{Jettison::Spatial::FrameIndices::kSystemName}}},

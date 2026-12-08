@@ -1258,6 +1258,67 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "An override's fine is paid and the licence kept, or owed and the licence lost till it is paid")
+{
+	const std::string authority = "OrganisationAlbaPortAuthority";
+	const auto apply = [&](Pulse &on)
+	{ return on.Run(kAda, Company::kApply, Company::kVersion, Company::Apply{authority}); };
+	const auto override = [](Pulse &on)
+	{
+		return on.Run(
+		    kAda, Travel::kTravel, Travel::kVersion,
+		    Travel::Travel{"Ship1", std::string{kBriseis}, 1000, 500, true});
+	};
+	const auto company = [](Pulse &on)
+	{ return on.services.identities.Find(Kind::Company, "Company1"); };
+	constexpr std::int64_t kFine = 2800;
+
+	// With the docking fee and the fine to the credit, it pays both and owes nothing.
+	Pulse paying;
+	paying.SetBalance(1'000'000);
+	REQUIRE(apply(paying) == Result::Succeeded);
+	paying.SetBalance(paying.DockingFee(kBriseis) + kFine);
+	REQUIRE(override(paying) == Result::Succeeded);
+	CHECK(paying.Balance() == 0);
+	CHECK(paying.Journey().fine == kFine);
+	CHECK_FALSE(paying.world.Registry().all_of<World::Debts>(company(paying)));
+	CHECK(
+	    paying.world.Registry().get<World::Licences>(company(paying)).polities ==
+	    std::vector{authority});
+
+	// Short of the docking fee, it is still refused; short of the fine, it flies, pays the 1,000 it has
+	// left and owes the rest, the Authority among those it owes, whose licence it loses.
+	Pulse hosted;
+	entt::registry &registry = hosted.world.Registry();
+	hosted.SetBalance(1'000'000);
+	REQUIRE(apply(hosted) == Result::Succeeded);
+	const std::int64_t fee = hosted.DockingFee(kBriseis);
+	hosted.SetBalance(fee - 1);
+	CHECK(override(hosted) == Result::InsufficientFunds);
+	hosted.SetBalance(fee + 1000);
+	REQUIRE(override(hosted) == Result::Succeeded);
+	CHECK(hosted.Balance() == 0);
+	CHECK(hosted.Journey().fine == kFine);
+	std::int64_t owed = 0;
+	for (const World::Debt &debt : registry.get<World::Debts>(company(hosted)).debts)
+		owed += debt.owed;
+	CHECK(owed == kFine - 1000);
+	CHECK_FALSE(registry.all_of<World::Licences>(company(hosted)));
+
+	// With the licence's fee but the fine still owed, none; as the hour ends in flight it is paid, and
+	// the Authority licenses it again.
+	hosted.SetBalance(1'000'000);
+	CHECK(apply(hosted) == Result::InsufficientFunds);
+	constexpr std::uint64_t kHour = std::uint64_t{60} * 3600;
+	while (hosted.world.Clock().Step() < kHour)
+		hosted.world.FastForward(kHour);
+	CHECK(hosted.Balance() == 1'000'000 - owed);
+	CHECK_FALSE(registry.all_of<World::Debts>(company(hosted)));
+	CHECK(apply(hosted) == Result::Succeeded);
+}
+
+
 TEST_CASE("A save whose journey paid less than nothing is refused")
 {
 	Pulse hosted;

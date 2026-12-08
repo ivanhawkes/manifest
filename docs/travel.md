@@ -222,16 +222,22 @@ console's `fare Ada GatePhestosKeleos 15000` sets one. A load refuses a scale th
 refused `InvalidQuantity`. As the journey starts, for each sphere the drive keeps from
 (`Travel::ExclusionOf`) that either end lies in:
 
-- **The fine**: the record's `fineCredits` (2,800), whatever the ship, shared by the spheres, paid with the docking
-  fee and refused `InsufficientFunds` with it; a station's sphere's to its venue's account, a
-  planet's evenly to the public accounts of the regions on it, the remainder to the first by ID.
+- **The fine**: the record's `fineCredits` (2,800), whatever the ship, shared by the spheres: a station's
+  sphere's to its venue's account, a planet's evenly to the public accounts of the regions on it, the
+  remainder to the first by ID.
+- **A fine is a price** ([D-140](decision-ledger.md#d-140)). A company that can pay it pays it with the docking
+  fee, refuelling keeping it back, and keeps its licences. One that cannot flies all the same: it pays what it
+  has left after the docking fee, the arrears and the tolls, and owes the rest
+  ([fines owed](companies.md#fines-owed)).
 - **Dearer where people are sick** ([D-136](decision-ledger.md#d-136)): each sphere's share, a station's by its
   planet, rises as the health of the planet's sickest region falls, before this override's harm: 1.25 times
   below 80, 1.5 below 60, 2 below 40 and 2.5 below 20 (`healthFines` in `data/tuning/balance.yaml`).
 - **The harm**: each region on a planet struck loses the record's `health` (2.5) and `happiness`
   (5), held at 0, and recovers as the economy's condition does.
-- **Revocation**: each polity the AI runs whose station or region was struck revokes the company's
-  licence (`Fleet::SetRevoker`, which `company` sets to `Company::Revoke`).
+- **Revocation**: each polity the AI runs that the company now owes revokes its licence
+  (`Fleet::SetRevoker`, which `company` sets to `Company::Revoke`).
+
+A standing policy overrides where that earns more ([policies](policies.md#crossing-or-overriding)).
 
 The journey records `override` and its `fine`, shown in the ship's view. The fixture's pulse carrier
 overriding from Phestos's yards to Briseis's lies in seven spheres at each end, the yards', the planet's and
