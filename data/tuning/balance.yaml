@@ -148,9 +148,11 @@ autopilot:
   # to the stations paying most for it, and to have filled their best bids first (the user's idea,
   # 2026-12-08): at 1 all of it, at 0 volumes are ignored.
   volumeWeight: 1
-  # A trade must promise at least this share of what its lot costs. Prices move some 5% before a ship lands,
-  # and in 48-hour runs of 30 and 60 ships the trades promising less than a tenth lost money on average (L76).
-  leastMargin: 0.1
+  # What a trade is wanted to promise, as a share of what its lot costs: one making the first if there is
+  # any, else the second, else any its ship's own least margin allows, as a thin trade is better than none (the
+  # user's, 2026-12-08).
+  # Prices move some 5% before a ship lands.
+  margins: [0.1, 0.05]
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

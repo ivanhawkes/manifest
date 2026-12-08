@@ -247,12 +247,14 @@ std::string Describe(const World::Fuel &fuel, const World::Fuel &tanks)
 std::string Describe(const World::Policy &policy)
 {
 	return std::format(
-	    "\n    policy: {}, target {} credits, loss allowance {} credits, {}, contracts {}",
+	    "\n    policy: {}, target {} credits, loss allowance {} credits, {}, contracts {}, least "
+	    "margin "
+	    "{:g}%",
 	    OnOff(policy.enabled), policy.targetProfit, policy.lossAllowance,
 	    policy.thrustBps == 0
 	        ? std::string{"thrust chosen with each trade"}
 	        : std::format("thrust {:g}%", static_cast<double>(policy.thrustBps) / kBpsPerPercent),
-	    OnOff(policy.contracts));
+	    OnOff(policy.contracts), static_cast<double>(policy.leastMarginBps) / kBpsPerPercent);
 }
 
 
@@ -273,9 +275,9 @@ std::string Describe(const World::Job &job)
 	    ", estimated at {} credits, thrust {:g}%", job.estimate,
 	    static_cast<double>(job.thrustBps) / kBpsPerPercent);
 	if (job.blockage != World::Blockage::None)
-		text += std::format(", blocked by {} since step {}", NameOf(job.blockage), job.blockedSince);
-	if (job.blockage != World::Blockage::None || job.phase == World::Phase::Bidding)
-		text += std::format(", retrying at step {}", job.retry);
+		text += std::format(
+		    ", blocked by {} since step {}, retrying at step {}", NameOf(job.blockage),
+		    job.blockedSince, job.retry);
 	return text + std::format(
 	                  "\n      drawn with the lot: {:.3f} kg of oxygen, {:.3f} occupant-days of "
 	                  "cartridges, {:.3f} kg of reaction mass, {:.3f} kg of pellets",
@@ -544,11 +546,13 @@ void ManifestConsole::RegisterCommands()
 	    3, 4, [this](Arguments arguments) { return CommandFit(arguments); });
 	RegisterCommand(
 	    "policy",
-	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off]: queues a player's "
+	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%]: queues a "
+	    "player's "
 	    "standing trade policy for their ship: the credits a trade must make above its cost, the "
 	    "credits a sale may lose, the thrust of every leg (0, the default, for the job to choose) and "
-	    "whether it bids on tenders (off by default); the principal only when not connected",
-	    4, 7, [this](Arguments arguments) { return CommandPolicy(arguments); });
+	    "whether it bids on tenders (off by default), and the least a trade must make of what its lot "
+	    "costs (0 by default); the principal only when not connected",
+	    4, 8, [this](Arguments arguments) { return CommandPolicy(arguments); });
 	RegisterCommand(
 	    "refuel",
 	    "refuel [principal] <ship> on|off: queues whether a journey from a venue first refuels the "
@@ -1191,9 +1195,12 @@ std::string ManifestConsole::CommandFit(Arguments arguments)
 
 std::string ManifestConsole::CommandPolicy(Arguments arguments)
 {
-	constexpr std::array<std::string_view, 6> kNames{"ship",      "on|off",  "target",
-	                                                 "allowance", "thrust%", "on|off"};
-	constexpr std::size_t kOptional = 2;
+	constexpr std::array<std::string_view, 7> kNames{"ship",    "on|off", "target", "allowance",
+	                                                 "thrust%", "on|off", "margin%"};
+	constexpr std::size_t kOptional = 3;
+
+	// Far past any trade there is.
+	constexpr unsigned kMostMarginPercent = 100'000;
 	const Arguments operands = Operands(arguments, 0, "policy", kNames, kOptional);
 	World::Policy policy;
 	policy.enabled = ParseSwitch(operands[1]);
@@ -1201,12 +1208,13 @@ std::string ManifestConsole::CommandPolicy(Arguments arguments)
 	policy.lossAllowance = ParseCredits(operands[3]);
 	policy.thrustBps = ParseCount(operands, 4, 0, 0, kPercent) * kBpsPerPercent;
 	policy.contracts = operands.size() > 5 && ParseSwitch(operands[5]);
+	policy.leastMarginBps = ParseCount(operands, 6, 0, 0, kMostMarginPercent) * kBpsPerPercent;
 	return Queue(
 	    arguments, 0, Policy::kSet, Policy::kVersion,
 	    Encode(
 	        Policy::Set{
 	            operands[0], policy.enabled, policy.targetProfit, policy.lossAllowance,
-	            policy.thrustBps, policy.contracts},
+	            policy.thrustBps, policy.contracts, policy.leastMarginBps},
 	        Policy::kVersion));
 }
 

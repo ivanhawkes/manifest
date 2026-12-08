@@ -43,8 +43,8 @@ own, which is how it finds and cancels what is left of them ([the hosted world](
 
 ### The job's phases
 
-The diagram shows a job's phases and what moves it between them. `Bidding` and the contract path
-apply only with the policy's contracts on.
+The diagram shows a job's phases and what moves it between them. With the policy's contracts on, a
+contract's purchase and delivery go through the same ones.
 
 ```mermaid
 stateDiagram-v2
@@ -53,14 +53,12 @@ stateDiagram-v2
     Choosing --> ToSource: trade chosen elsewhere
     Choosing --> ToDestination: lot aboard, destination chosen
     Choosing --> Selling: lot aboard, docked at its destination
-    Choosing --> Bidding: bid placed on a tender
     Choosing --> Blocked: nothing clears the target or floor
     ToSource --> Buying: docked at the source
     Buying --> ToDestination: bought and loaded
     Buying --> Choosing: live ask no longer pays
     ToDestination --> Selling: docked at the destination
     Selling --> Choosing: sold out, or part left aboard
-    Bidding --> Choosing: bid close, won or lost
     ToSource --> Blocked: journey failed
     ToDestination --> Blocked: journey failed
     Blocked --> Choosing: retry step
@@ -72,7 +70,6 @@ stateDiagram-v2
 | `ToSource`, `ToDestination` | Waits for the journey. As the ship docks, charges the life support and fuel used on the way to the lot. |
 | `Buying` | Docked at the source: estimates again on the live report and buys. |
 | `Selling` | Docked at the destination: sells the lot, or delivers it to its contract's tender. |
-| `Bidding` | Waits for its bid's tender to close (`retry` is the bid close). |
 | `Blocked` | Keeps its cargo and waits for its retry step; `blockage` says why. |
 
 A command that is refused, such as a journey the company cannot pay for or a load that does not
@@ -114,9 +111,13 @@ less the route's charges (`Policy::EstimateRoute`):
   hold it to a margin, so a hull with no reaction mass tanks is not taken as unfuelled.
 
 A route the tanks cannot fly with a gram to spare is not a candidate. A trade is kept only when
-its estimate is above the policy's `targetProfit`, and at least `autopilot.leastMargin` (0.1) of what the lot
-costs: prices move before the ship lands, and thinner trades lost money more often than not
-([L76](kanban/01-to-do/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md)).
+its estimate is above the policy's `targetProfit`.
+
+**Margins.** Prices move before a ship lands, by some 5%, so a thin trade often ends in a loss. The job takes
+a trade estimated to make 10% of what its lot costs if there is one, else 5% (`autopilot.margins`), else any
+its ship's own `leastMarginBps` allows. That limit is the owner's, whatever they like, ship by ship. Bots and
+NPCs have 2% to 12%, spread evenly (`Policy::BotMarginBps`), so that as prices close up in a market its
+haulers leave it a few at a time, not all at once ([D-135](decision-ledger.md#d-135)).
 
 Only venues with a pad the ship's hull fits are weighed, as source, destination or a tender's venue
 (`Content::PadFits`), so a pulse carrier is never sent to a highport.
@@ -142,7 +143,8 @@ an hour after the route's charges, so a lot is not sent days away for a little m
 ### Buying
 
 Docked at the source, the job estimates the trade again on the source's report, which is now
-live. If it no longer makes the target and the least margin, the job drops it and chooses again from its reports
+live. If it no longer makes the target and the ship's least margin, or has fallen under `autopilot.margins`'s
+first and something better is to be had, the job drops it and chooses again from its reports
 (the live market is never consulted directly). Otherwise it places a buy for the chosen totes at
 the deepest ask level it walked and cancels whatever did not fill in the same step: a buy then a
 cancel, two commands, rather than an immediate-or-cancel order. It loads everything it bought and
@@ -188,24 +190,30 @@ the ship's pellet magazine, take their shares with them (`World::LeaveLot`).
 
 ### Contracts
 
-With `contracts` on and no contract under way, a choosing job first looks for a tender to bid on
-([regions and governance](governance.md) describes tenders). It considers open tenders before
-their bid close, of an item of the scenario, which its hold can take and its company has not bid
-on. For each it finds the source in the owner's reports whose asks hold the totes at the least,
-and the route through it to the tender's venue, at the policy's thrust, else full thrust, else
-the most the tanks allow.
+With `contracts` on, a job with no lot first looks for a contract its company has won that none of its
+other ships is working, the first by ID it can supply in time and within its account, and works it. With
+none, it chooses a trade and, as it goes, may bid on a tender
+([regions and governance](governance.md) describes tenders). It never waits for a bid: ships that sat docked
+till the close left a region short of food shorter still (L76). A company's open bids and contracts
+are no more than its ships.
 
-Its bid total is the walked cost, the route's charges and a profit: the target, or one credit more
-than the best ordinary trade's estimate, whichever is more. It bids only where the total is within
-the tender's budget, the account holds the outlay and the performance bond, and the route's
-seconds fit the delivery window, since a contract it could not deliver would default. The most
-budget left over wins, then the tender's ID, then the scenario's order of source.
+It considers open tenders before their bid close, of an item of the scenario, which its hold can take and
+its company has not bid on. For each it finds the source in the owner's reports whose asks hold the totes at
+the least, the route's charges included, and the route through it to the tender's venue, at the policy's
+thrust, else full thrust, else the most the tanks allow.
 
-After a bid the job waits in `Bidding` until the bid close. Won, it buys what the tender still
-owes at its source, walking the live asks, carries it to the tender's venue and delivers it,
-going back for more while the delivery close allows; a ship works one contract at a time. Lost,
-it chooses again. Totes left aboard beyond what the tender owed, or a delivery refused, turn the
-lot into an ordinary trade's, to sell where it best can.
+Its bid total is that cost and a profit: the target, or one credit more than the best ordinary trade's
+estimate, whichever is more. It bids only where the total is within the tender's budget, the account holds
+the outlay and the performance bond, and the route's seconds fit the delivery window, since a contract it
+could not deliver would default. Of those it draws one, as it draws a trade, so that ships do not all bid on
+the same; with `autopilot.goodTradeShare` at 1 it takes the one with the most budget left over, then the
+first by ID.
+
+Working a contract, it buys what the tender still owes at its source, walking the live asks, carries it to
+the tender's venue and delivers it, going back for more while the delivery close allows; a ship works one
+contract at a time. If the goods have gone, it looks for another source or trades meanwhile. Totes left
+aboard beyond what the tender owed, or a delivery refused, turn the lot into an ordinary trade's, to sell
+where it best can.
 
 ### Blocked jobs and retries
 
@@ -221,7 +229,7 @@ across retries that block again for the same reason, so the owner sees how long 
 The world can [fast-forward](glossary.md#fast-forward) over steps no system needs
 ([Jettison simulation](../../jettison/docs/simulation.md#quiet-steps-and-fast-forward)).
 `manifest.policy` says when it next must run: the current step while any enabled job is choosing, trading or has a journey ended; a
-blocked or bidding job's retry step; and never while every enabled job is on a journey under way,
+blocked job's retry step; and never while every enabled job is on a journey under way,
 which travel's own quiet wakes the world for.
 
 ### NPC traders
@@ -268,9 +276,10 @@ job blocks.
 | `lossAllowance` | How far below the floor the lot may sell, over all its sales. At least 0; 0 by default. |
 | `thrustBps` | Every leg's thrust in basis points of the cruise, at most `World::kFullThrustBps` (10000); 0 lets the job choose per trade. |
 | `contracts` | Whether the job bids on tenders and works the contracts it wins. |
+| `leastMarginBps` | The least a trade must be estimated to make of what its lot costs, in basis points; 0 by default, any trade above the target. |
 
-The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off]` sends it, the
-last `on|off` being `contracts`, and `observe` prints the policy and the job
+The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%]` sends
+it, the last `on|off` being `contracts`, and `observe` prints the policy and the job
 ([the console](console.md#the-commands)).
 
 The first `Set` for a ship gives it a job, `Choosing`. A later one changes only the policy: the

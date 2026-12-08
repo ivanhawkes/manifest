@@ -9,9 +9,11 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -106,7 +108,8 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	if (set.targetProfit < 0 || set.lossAllowance < 0 || set.thrustBps > World::kFullThrustBps)
 		return Result::InvalidQuantity;
 	registry.emplace_or_replace<World::Policy>(
-	    ship, set.enabled, set.targetProfit, set.lossAllowance, set.thrustBps, set.contracts);
+	    ship, set.enabled, set.targetProfit, set.lossAllowance, set.thrustBps, set.contracts,
+	    set.leastMarginBps);
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
 	return Result::Succeeded;
@@ -718,13 +721,19 @@ struct Deal
 };
 
 
-// Whether the trade makes more than the policy's target, and autopilot.leastMargin of its cost: prices
-// move before a ship lands, and a thinner one loses money more often than not (L76).
-bool WorthMaking(const Context &context, const Deal &trade)
+// The least share of its cost the policy lets a trade make (D-135).
+double LeastMargin(const Context &context)
+{
+	constexpr double kWholeBps = 10'000.0;
+	return context.Policy().leastMarginBps / kWholeBps;
+}
+
+
+// Whether the trade makes more than the policy's target, and the margin, a share, of what it costs.
+bool Makes(const Context &context, const Deal &trade, double margin)
 {
 	return trade.estimate > context.Policy().targetProfit &&
-	       static_cast<double>(trade.estimate) >=
-	           context.rules.content.tuning.autopilot.leastMargin * static_cast<double>(trade.cost);
+	       static_cast<double>(trade.estimate) >= margin * static_cast<double>(trade.cost);
 }
 
 
@@ -953,14 +962,15 @@ std::vector<std::optional<World::Line>> ExpectedBids(const Context &context, con
 }
 
 
-// The best trade from the owner's reports above the target, into the bids it expects (ExpectedBids):
-// the most an hour, its estimate over its route's seconds, at the policy's thrust or, choosing, at the
-// best of each of fuel.thrustSharesBps and the most the tanks can fly below one they cannot; then a
-// source the ship is docked at, then the scenario's order of source, item, destination and thrust. With
-// autopilot.goodTradeShare below 1, any trade making that share of the most an hour, drawn by the step
-// and the ship: ships reading the same reports would otherwise all make for the same few totes (L76). A
-// good as many ships on policies are already making for as its venue's haulersPerGood, or as it has
-// totes, is left to them, but by a ship docked there.
+// The best trade from the owner's reports above the target, into the bids it expects (ExpectedBids), of
+// those making the first of autopilot.margins of their cost, else the next, else of the policy's own
+// least (D-135): the most an hour, its estimate over its route's seconds, at the policy's thrust or,
+// choosing, at the best of each of fuel.thrustSharesBps and the most the tanks can fly below one they
+// cannot; then a source the ship is docked at, then the scenario's order of source, item, destination
+// and thrust. With autopilot.goodTradeShare below 1, any trade making that share of the most an hour,
+// drawn by the step and the ship: ships reading the same reports would otherwise all make for the same
+// few totes (L76). A good as many ships on policies are already making for as its venue's
+// haulersPerGood, or as it has totes, is left to them, but by a ship docked there.
 std::optional<Deal> ChooseTrade(const Context &context)
 {
 	const World::Markets &reports = context.Markets();
@@ -1028,7 +1038,6 @@ std::optional<Deal> ChooseTrade(const Context &context)
 
 	// Past what rounding each fill to a credit can add.
 	constexpr double kRounding = 16.0;
-	const double leastMargin = context.rules.content.tuning.autopilot.leastMargin;
 	std::vector<Candidate> candidates;
 	for (std::size_t source = 0; source < venues.size(); ++source)
 		for (std::size_t index = 0; index < context.rules.items.size(); ++index)
@@ -1048,12 +1057,8 @@ std::optional<Deal> ChooseTrade(const Context &context)
 				const std::optional<World::Line> &expected = bids[index][destination];
 				const World::Line *pBid = expected ? &*expected : nullptr;
 
-				// No charge is below 0, so a bid no higher than the ask makes nothing, and one within
-				// the least margin of it too little.
-				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() ||
-				    !fits[destination] ||
-				    static_cast<double>(pBid->Bid() - pAsk->Ask()) <
-				        leastMargin * static_cast<double>(pAsk->Ask()))
+				// No charge is below 0, so a bid no higher than the ask makes nothing.
+				if (destination == source || !pBid || pBid->Bid() <= pAsk->Ask() || !fits[destination])
 					continue;
 				const auto totes =
 				    static_cast<double>(std::min({Totes(pAsk->asks), Totes(pBid->bids), free}));
@@ -1078,7 +1083,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		Deal deal;
 		double rate{0.0};
 	};
-	const auto weigh = [&](const Candidate &candidate)
+	const auto weigh = [&](const Candidate &candidate, double margin)
 	{
 		std::optional<Weighed> best;
 		const Rules::Item &item = *candidate.pItem;
@@ -1105,7 +1110,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			};
 			std::optional<Deal> trade = Estimate(
 			    context, item.itemId, *candidate.pAsk, *candidate.pBid, chargesOf, balance, free);
-			if (!trade || !WorthMaking(context, *trade))
+			if (!trade || !Makes(context, *trade, margin))
 				continue;
 			const double rate = static_cast<double>(trade->estimate) / priced(thrustBps, 0).seconds;
 			if (best && rate <= best->rate)
@@ -1118,28 +1123,42 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		return best;
 	};
 
-	// The likeliest weighed first, for a rate to beat, then every one that could make the good share of
-	// it in the scenario's order, so the choice is the one weighing them all makes: a small share of
-	// them.
-	std::vector<const Candidate *> likeliest;
-	likeliest.reserve(candidates.size());
-	for (const Candidate &candidate : candidates)
-		likeliest.push_back(&candidate);
-	std::ranges::stable_sort(likeliest, std::greater{}, &Candidate::most);
-	double bestRate = 0.0;
-	for (auto at = likeliest.begin(); at != likeliest.end() && bestRate == 0.0; ++at)
-		if (const std::optional<Weighed> weighed = weigh(**at))
-			bestRate = weighed->rate;
+	// Those making the margin of their cost: the likeliest weighed first, for a rate to beat, then
+	// every one that could make the good share of it in the scenario's order, so the choice is the one
+	// weighing them all makes: a small share of them. No charge is below 0, so none makes more of its
+	// cost than its best bid is over its best ask.
 	const double share = context.rules.content.tuning.autopilot.goodTradeShare;
+	const auto goodAt = [&](double margin)
+	{
+		std::vector<const Candidate *> could;
+		for (const Candidate &candidate : candidates)
+			if (static_cast<double>(candidate.pBid->Bid() - candidate.pAsk->Ask()) >=
+			    margin * static_cast<double>(candidate.pAsk->Ask()))
+				could.push_back(&candidate);
+		std::vector<const Candidate *> likeliest = could;
+		std::ranges::stable_sort(likeliest, std::greater{}, &Candidate::most);
+		double bestRate = 0.0;
+		for (auto at = likeliest.begin(); at != likeliest.end() && bestRate == 0.0; ++at)
+			if (const std::optional<Weighed> weighed = weigh(**at, margin))
+				bestRate = weighed->rate;
+		std::vector<Weighed> good;
+		for (const Candidate *pCandidate : could)
+			if (bestRate > 0.0 && pCandidate->most >= share * bestRate)
+				if (std::optional<Weighed> weighed = weigh(*pCandidate, margin))
+				{
+					bestRate = std::max(bestRate, weighed->rate);
+					good.push_back(*std::move(weighed));
+				}
+		std::erase_if(good, [&](const Weighed &weighed) { return weighed.rate < share * bestRate; });
+		return good;
+	};
 	std::vector<Weighed> good;
-	for (const Candidate &candidate : candidates)
-		if (candidate.most >= share * bestRate)
-			if (std::optional<Weighed> weighed = weigh(candidate))
-			{
-				bestRate = std::max(bestRate, weighed->rate);
-				good.push_back(*std::move(weighed));
-			}
-	std::erase_if(good, [&](const Weighed &weighed) { return weighed.rate < share * bestRate; });
+	const double least = LeastMargin(context);
+	for (const double margin : context.rules.content.tuning.autopilot.margins)
+		if (good.empty() && margin > least)
+			good = goodAt(margin);
+	if (good.empty())
+		good = goodAt(least);
 	if (good.empty())
 		return std::nullopt;
 	if (share < 1.0)
@@ -1215,97 +1234,179 @@ const World::Tender *Contracted(const Context &context)
 }
 
 
-// A tender a job may bid on: its ID, item, venue and bid close, the source its totes are bought at,
-// the bid's total, what it is estimated to make, and the budget beyond the total.
-struct Tendered
+// The least-cost way to supply a tender: the source its totes are bought at, what they and the route
+// cost, the route's thrust and its seconds.
+struct Supply
 {
-	std::string tenderId;
-	std::string itemId;
-	std::string venueId;
-	std::uint64_t bidClose{0};
 	std::string sourceId;
-	std::int64_t total{0};
-	std::int64_t profit{0};
-	std::int64_t headroom{0};
+	std::int64_t spent{0};
 	std::uint32_t thrustBps{World::kFullThrustBps};
+	double seconds{0.0};
 };
 
 
-// The tender a job bids on (D-101): of the open tenders before their bid close, of an item of the
-// scenario and none its company has bid on, whose totes the hold takes, the source of the owner's
-// reports whose asks hold them at the least, walked; the route from where the ship is through it to
-// the tender's venue fuelled with them aboard, at the policy's thrust or else full, or the most below
-// it the tanks can fly; and its total their cost, the route's charges and the profit, the target or a
-// credit above the best trade's estimate, whichever is more. Bid where the total is at most the budget
-// and the account holds what it spends and its bond. The most budget left beyond the total, then the
-// tender's ID, then the scenario's order of source.
-std::optional<Tendered> ChooseTender(const Context &context, const std::optional<Deal> &trade)
+// The source of the owner's reports whose asks hold the totes, walked, at the least with the charges of
+// the route from where the ship is through it to the venue, fuelled with them aboard, at the policy's
+// thrust or else full, or the most below it the tanks can fly, and no longer than the seconds; the
+// first in the scenario's order of those alike. None for an item no policy trades.
+std::optional<Supply> SupplyOf(
+    const Context &context, const World::Tender &tender, std::uint64_t totes, double seconds)
+{
+	if (!context.Fits(tender.venueId) ||
+	    std::ranges::find(context.rules.items, tender.itemId, &Rules::Item::itemId) ==
+	        context.rules.items.end())
+		return std::nullopt;
+	const Rules::Item &item = context.Item(tender.itemId);
+	const double tonnes = static_cast<double>(totes) * item.tonnesPerTote;
+	std::optional<Supply> best;
+	for (const std::string &sourceId : context.rules.venues)
+	{
+		const World::Line *pAsk =
+		    context.Fits(sourceId) ? LineOf(context.Markets(), sourceId, tender.itemId) : nullptr;
+		const std::optional<Walked> buy =
+		    pAsk ? Walk(pAsk->asks, totes, item.unitsPerTote, context.rules.feeBps, true)
+		         : std::nullopt;
+		if (!buy || (best && buy->total >= best->spent))
+			continue;
+
+		// Bought at the venue itself, the one leg is there from where the ship is.
+		const std::vector<Leg> legs = sourceId == tender.venueId
+		                                  ? context.Legs({}, tender.venueId)
+		                                  : context.Legs(sourceId, tender.venueId);
+		const auto fuelled = [&](std::uint32_t bps)
+		{ return context.Priced(legs, bps, tonnes).fuelled; };
+		const std::uint32_t fixed = context.Policy().thrustBps;
+		const std::optional<std::uint32_t> thrust = fixed != 0 ? std::optional{fixed}
+		                                            : fuelled(World::kFullThrustBps)
+		                                                ? std::optional{World::kFullThrustBps}
+		                                                : MostThrust(fuelled);
+		if (!thrust || !fuelled(*thrust))
+			continue;
+		const Route route = context.Priced(legs, *thrust, tonnes);
+		const std::int64_t spent = Added(buy->total, route.charges);
+		if (route.seconds > seconds || (best && spent >= best->spent))
+			continue;
+		best = Supply{sourceId, spent, *thrust, route.seconds};
+	}
+	return best;
+}
+
+
+// The seconds from now to the step.
+double SecondsTo(const Context &context, std::uint64_t step)
+{
+	const std::uint64_t now = context.world.Clock().Step();
+	return static_cast<double>(step - std::min(step, now)) * context.world.FixedStep();
+}
+
+
+// Bids on a tender (D-101), the company's bids and contracts together fewer than its ships: one of the
+// open tenders before their bid close, none its company has bid on, whose totes the hold takes and
+// whose supply (SupplyOf) fits its delivery window, since a contract it could not deliver would
+// default. Its total is the supply's cost and the profit, the target or a credit above the best trade's
+// estimate, whichever is more, at most the budget, the account holding what it spends and its bond. The
+// most budget left beyond the total, then the tender's ID; with autopilot.goodTradeShare below 1, any
+// of them, drawn as a trade is, so that ships do not all bid on the one (L76). The job goes on trading
+// meanwhile.
+void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 {
 	const entt::registry &registry = context.Registry();
-	const World::Markets &reports = context.Markets();
 	const std::string &companyId = context.Record().companyId;
 	const std::uint64_t now = context.world.Clock().Step();
+	std::size_t committed = 0;
+	for (const auto [entity, bid] : registry.view<const World::Bid>().each())
+		committed += bid.companyId == companyId ? 1 : 0;
+	for (const auto [entity, tender] : registry.view<const World::Tender>().each())
+		committed +=
+		    tender.state == World::TenderState::Awarded && tender.companyId == companyId ? 1 : 0;
+	std::size_t ships = 0;
+	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
+		ships += ship.companyId == companyId ? 1 : 0;
+	if (committed >= ships)
+		return;
+
+	struct Offer
+	{
+		std::string tenderId;
+		std::int64_t total{0};
+		std::int64_t headroom{0};
+	};
+	std::vector<Offer> offers;
 	const std::uint64_t free = context.FreeHold();
 	const std::int64_t balance = context.Balance();
 	const std::int64_t profit =
 	    std::max(context.Policy().targetProfit, trade ? Added(trade->estimate, 1) : 0);
 	const double bondRate = context.rules.content.tuning.procurement.performanceSecurityRate;
-	std::optional<Tendered> best;
 	for (const auto [entity, identity, tender] :
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
 		if (tender.state != World::TenderState::Open || now >= tender.bidClose || tender.totes > free ||
-		    !context.Fits(tender.venueId) ||
-		    std::ranges::find(context.rules.items, tender.itemId, &Rules::Item::itemId) ==
-		        context.rules.items.end() ||
 		    context.rules.identities.Find(Kind::Bid, World::BidId(identity.id, companyId)) !=
 		        entt::null)
 			continue;
-		const Rules::Item &item = context.Item(tender.itemId);
-		const double tonnes = static_cast<double>(tender.totes) * item.tonnesPerTote;
-		for (const std::string &sourceId : context.rules.venues)
-		{
-			const World::Line *pAsk =
-			    context.Fits(sourceId) ? LineOf(reports, sourceId, tender.itemId) : nullptr;
-			const std::optional<Walked> buy =
-			    pAsk ? Walk(pAsk->asks, tender.totes, item.unitsPerTote, context.rules.feeBps, true)
-			         : std::nullopt;
-			if (!buy)
-				continue;
-
-			// Bought at the venue itself, the one leg is there from where the ship is.
-			const std::vector<Leg> legs = sourceId == tender.venueId
-			                                  ? context.Legs({}, tender.venueId)
-			                                  : context.Legs(sourceId, tender.venueId);
-			const auto fuelled = [&](std::uint32_t bps)
-			{ return context.Priced(legs, bps, tonnes).fuelled; };
-			const std::uint32_t fixed = context.Policy().thrustBps;
-			const std::optional<std::uint32_t> thrust = fixed != 0 ? std::optional{fixed}
-			                                            : fuelled(World::kFullThrustBps)
-			                                                ? std::optional{World::kFullThrustBps}
-			                                                : MostThrust(fuelled);
-			if (!thrust || !fuelled(*thrust))
-				continue;
-			const Route route = context.Priced(legs, *thrust, tonnes);
-
-			// A contract it could not deliver within its window is not bid on: won, it would default.
-			if (route.seconds > static_cast<double>(tender.deliveryDays) * kSecondsPerDay)
-				continue;
-			const std::int64_t spent = Added(buy->total, route.charges);
-			const std::int64_t total = Added(spent, profit);
-			const double bonded = std::ceil(static_cast<double>(total) * bondRate);
-			const std::int64_t bond = bonded < 0x1p63 ? static_cast<std::int64_t>(bonded) : kMaxCredits;
-			if (total > tender.budget || Added(spent, bond) > balance)
-				continue;
-			const std::int64_t headroom = tender.budget - total;
-			if (best && (headroom < best->headroom ||
-			             (headroom == best->headroom && identity.id >= best->tenderId)))
-				continue;
-			best = Tendered{identity.id, tender.itemId, tender.venueId, tender.bidClose, sourceId,
-			                total,       profit,        headroom,       *thrust};
-		}
+		const std::optional<Supply> supply = SupplyOf(
+		    context, tender, tender.totes, static_cast<double>(tender.deliveryDays) * kSecondsPerDay);
+		if (!supply)
+			continue;
+		const std::int64_t total = Added(supply->spent, profit);
+		const double bonded = std::ceil(static_cast<double>(total) * bondRate);
+		const std::int64_t bond = bonded < 0x1p63 ? static_cast<std::int64_t>(bonded) : kMaxCredits;
+		if (total <= tender.budget && Added(supply->spent, bond) <= balance)
+			offers.push_back({identity.id, total, tender.budget - total});
 	}
-	return best;
+	if (offers.empty())
+		return;
+	std::ranges::sort(
+	    offers, [](const Offer &left, const Offer &right)
+	    { return std::tie(right.headroom, left.tenderId) < std::tie(left.headroom, right.tenderId); });
+	std::size_t chosen = 0;
+	if (context.rules.content.tuning.autopilot.goodTradeShare < 1.0)
+	{
+		Jettison::Math::Random random{now, entt::to_integral(context.ship)};
+		chosen =
+		    static_cast<std::size_t>(random.Range(0, static_cast<std::int32_t>(offers.size()) - 1));
+	}
+	(void)context.Act(
+	    Procurement::kBid, Procurement::kVersion,
+	    Procurement::Bid{offers[chosen].tenderId, companyId, offers[chosen].total, 0});
+}
+
+
+// The job given a contract its company has won and no other ship of its works, the first by tender ID
+// it can supply what is still owed of, as far as the hold goes, in time and within its account. Whether
+// there was one.
+bool TakeContract(const Context &context)
+{
+	const entt::registry &registry = context.Registry();
+	const std::string &companyId = context.Record().companyId;
+	std::vector<std::pair<std::string, const World::Tender *>> won;
+	for (const auto [entity, identity, tender] :
+	     registry.view<const World::Identity, const World::Tender>().each())
+		if (tender.state == World::TenderState::Awarded && tender.companyId == companyId)
+			won.emplace_back(identity.id, &tender);
+	std::ranges::sort(won);
+	for (const auto &[tenderId, pTender] : won)
+	{
+		bool worked = false;
+		for (const auto [ship, job] : registry.view<const World::Job>().each())
+			worked = worked || job.tenderId == tenderId;
+		const std::uint64_t totes = std::min(pTender->totes - pTender->delivered, context.FreeHold());
+		if (worked || totes == 0)
+			continue;
+		const std::optional<Supply> supply =
+		    SupplyOf(context, *pTender, totes, SecondsTo(context, pTender->deliveryClose));
+		if (!supply || supply->spent > context.Balance())
+			continue;
+		World::Job &job = context.Job();
+		job.tenderId = tenderId;
+		job.itemId = pTender->itemId;
+		job.sourceId = supply->sourceId;
+		job.destinationId = pTender->venueId;
+		job.estimate = pTender->price - World::Owed(*pTender) - supply->spent;
+		job.thrustBps = supply->thrustBps;
+		return true;
+	}
+	return false;
 }
 
 
@@ -1336,10 +1437,10 @@ std::pair<bool, bool> ChooseContract(const Context &context)
 }
 
 
-// A decision of a choosing job: a contract's next leg, a trade, or with a lot aboard a destination
-// for it, and the journey or the trading it leads to; with its policy's contracts on and no contract,
-// a bid on a tender (ChooseTender), waited on at its bid close, before a trade. Whether the job can go
-// on at once.
+// A decision of a choosing job: its contract's next leg, or with a lot aboard a destination for it, and
+// the journey or the trading it leads to; with neither and its policy's contracts on, a contract its
+// company has won (TakeContract); then a trade, a bid placed on a tender as it goes (BidOnTender).
+// Whether the job can go on at once.
 bool Choose(const Context &context)
 {
 	World::Job &job = context.Job();
@@ -1363,25 +1464,11 @@ bool Choose(const Context &context)
 		context.Go(job.destinationId, Phase::ToDestination);
 		return false;
 	}
+	if (context.Policy().contracts && TakeContract(context))
+		return ChooseContract(context).second;
 	const std::optional<Deal> trade = ChooseTrade(context);
 	if (context.Policy().contracts)
-		if (const std::optional<Tendered> tendered = ChooseTender(context, trade);
-		    tendered &&
-		    context.Act(
-		        Procurement::kBid, Procurement::kVersion,
-		        Procurement::Bid{tendered->tenderId, context.Record().companyId, tendered->total, 0}) ==
-		        Result::Succeeded)
-		{
-			job.phase = Phase::Bidding;
-			job.tenderId = tendered->tenderId;
-			job.itemId = tendered->itemId;
-			job.sourceId = tendered->sourceId;
-			job.destinationId = tendered->venueId;
-			job.estimate = tendered->profit;
-			job.thrustBps = tendered->thrustBps;
-			job.retry = tendered->bidClose;
-			return false;
-		}
+		BidOnTender(context, trade);
 	if (!trade)
 	{
 		context.Block(World::Blockage::NoTrade);
@@ -1403,8 +1490,8 @@ bool Choose(const Context &context)
 
 
 // Docked at the source: the trade estimated again on the live asks and the bids expected, and if it is
-// still above the target, a buy walking them to its limit whose rest is cancelled, everything bought
-// loaded, and the journey on.
+// still above the target, with none better where it has grown thin, a buy walking them to its limit
+// whose rest is cancelled, everything bought loaded, and the journey on.
 void Buy(const Context &context)
 {
 	World::Job &job = context.Job();
@@ -1428,11 +1515,22 @@ void Buy(const Context &context)
 	const std::optional<Deal> trade =
 	    pAsk && bid ? Estimate(context, job.itemId, *pAsk, *bid, chargesOf, before, context.FreeHold())
 	                : std::nullopt;
-	if (!trade || !WorthMaking(context, *trade))
+	const std::vector<double> &margins = context.rules.content.tuning.autopilot.margins;
+	if (!trade || !Makes(context, *trade, LeastMargin(context)))
 	{
 		job = World::Job{};
 		return;
 	}
+
+	// Thinner than the best margin now, it is bought only if nothing better is to be had.
+	if (!margins.empty() && !Makes(context, *trade, margins.front()))
+		if (const std::optional<Deal> better = ChooseTrade(context);
+		    better && std::tie(better->itemId, better->sourceId, better->destinationId) !=
+		                  std::tie(job.itemId, job.sourceId, job.destinationId))
+		{
+			job = World::Job{};
+			return;
+		}
 
 	const std::uint64_t held = context.Available(job.sourceId, job.itemId);
 	(void)context.Act(
@@ -1601,6 +1699,13 @@ bool Decide(Context &context)
 			if (job.totes > 0 && job.tenderId.empty() &&
 			    job.retry - std::min(job.retry, job.blockedSince) >= context.rules.cutLossSteps)
 				job.cutLosses = true;
+			// With no lot it starts afresh: a contract whose goods ran out may have them elsewhere, or
+			// wait for them while the ship trades.
+			if (job.totes == 0)
+			{
+				job = World::Job{};
+				return true;
+			}
 			job.phase = Phase::Choosing;
 			job.blockage = World::Blockage::None;
 			job.blockedSince = 0;
@@ -1653,16 +1758,6 @@ bool Decide(Context &context)
 			return true;
 		}
 		case Phase::Choosing: return Choose(context);
-		case Phase::Bidding:
-			if (context.world.Clock().Step() < job.retry)
-				return false;
-
-			// Won, its contract's next leg; lost, or unawarded, a trade.
-			if (Contracted(context) == nullptr)
-				job = World::Job{};
-			job.phase = Phase::Choosing;
-			job.retry = 0;
-			return true;
 		case Phase::Buying:
 			if (record.dockedAt != job.sourceId)
 				job.phase = Phase::Choosing;
@@ -1820,7 +1915,7 @@ std::uint64_t RunNext(const SimWorld &world)
 	{
 		if (!policy.enabled)
 			continue;
-		if (job.phase == Phase::Blocked || job.phase == Phase::Bidding)
+		if (job.phase == Phase::Blocked)
 			next = std::min(next, std::max(job.retry, now));
 		else if (job.phase == Phase::ToSource || job.phase == Phase::ToDestination)
 		{
@@ -1850,6 +1945,17 @@ Route EstimateRoute(
 	            .principalId,
 	        0),
 	    Legs(registry, identities, content, ship, sourceId, destinationId), thrustBps, lotTonnes);
+}
+
+
+std::uint32_t BotMarginBps(std::uint64_t number)
+{
+	// Near the golden ratio of the range and sharing no factor with it, so any run of numbers is spread
+	// over it and none is used twice before all are.
+	constexpr std::uint64_t kRange = kBotMostMarginBps - kBotLeastMarginBps + 1;
+	constexpr std::uint64_t kStride = 618;
+	static_assert(std::gcd(kRange, kStride) == 1);
+	return kBotLeastMarginBps + static_cast<std::uint32_t>(number % kRange * kStride % kRange);
 }
 
 
@@ -1884,6 +1990,7 @@ void ProvisionTraders(
 		throw std::invalid_argument{"the content set has no scenario selected"};
 	entt::registry &registry = world.Registry();
 	const Actor host{Command::ActorKind::Administrator, "Host"};
+	std::uint64_t number = 0;
 	for (const Content::TraderDefinition &trader : selected->second.traders)
 	{
 		if (requests.Act(
@@ -1905,9 +2012,10 @@ void ProvisionTraders(
 			        .principalId == trader.principalId)
 				ships.push_back(identity.id);
 		const Actor npc{Command::ActorKind::Principal, trader.principalId};
+		const std::uint32_t margin = BotMarginBps(++number);
 		for (const std::string &shipId : ships)
 			JETTISON_VERIFY(
-			    requests.Act(world, npc, kSet, kVersion, Set{shipId, true, 0, 0, 0, true}) ==
+			    requests.Act(world, npc, kSet, kVersion, Set{shipId, true, 0, 0, 0, true, margin}) ==
 			    Result::Succeeded);
 	}
 }
@@ -1926,7 +2034,8 @@ void RegisterTypes()
 		    .Field<&Set::targetProfit>("targetProfit", kSaved)
 		    .Field<&Set::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&Set::thrustBps>("thrustBps", kSaved)
-		    .Field<&Set::contracts>("contracts", kSaved);
+		    .Field<&Set::contracts>("contracts", kSaved)
+		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved);
 		return true;
 	}();
 	(void)registered;

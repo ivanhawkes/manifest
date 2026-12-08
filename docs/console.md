@@ -261,7 +261,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold |
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |
-| `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose) and whether it bids on tenders (off by default) |
+| `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default) and the least a trade must make of what its lot costs (0 by default) |
 | `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |
 | `fees [principal] <venue> <occupant fee> <arrears bps> <class> <docking> <berth> ...` | Queues a venue operator's whole fees: the occupant's hourly fee, the arrears rate, then a class, its docking fee and its hourly berth fee for each of the venue's pad classes in name order, all whole credits |
 | `found [principal] <region> <company> <name>` | Queues the company's founding of a region no one governs |

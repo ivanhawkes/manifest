@@ -459,19 +459,61 @@ TEST_CASE("A job leaves a good ships have lately bought plenty of, as far as it 
 }
 
 
-TEST_CASE("A job makes no trade for less than the least margin of what its lot costs")
+TEST_CASE("A job takes a trade making a good margin of its cost over a thinner one, and that over none")
 {
-	const auto chosen = [](double margin)
+	// What Ada's ship chooses, taking only the best an hour, and what it is estimated to make of its
+	// cost.
+	const auto chosen = [](std::vector<double> margins)
 	{
 		Manifest::Content::ContentSet content = Scenario("trading");
-		content.tuning.autopilot.leastMargin = margin;
+		content.tuning.autopilot.goodTradeShare = 1.0;
+		content.tuning.autopilot.margins = std::move(margins);
 		Hosted hosted{content};
 		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		hosted.ForgetYards();
 		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		const World::Job &job = hosted.Job();
+		REQUIRE(job.cost > 0);
+		return std::pair{job.itemId, static_cast<double>(job.estimate) / static_cast<double>(job.cost)};
+	};
+	const auto [any, thin] = chosen({});
+	const auto [better, good] = chosen({thin * 1.01});
+	CHECK(better != any);
+	CHECK(good > thin);
+
+	// None making so much, it goes to the next margin, and past the last to any.
+	CHECK(chosen({100.0, thin * 1.01}).first == better);
+	CHECK(chosen({100.0}).first == any);
+}
+
+
+TEST_CASE("A ship makes no trade under its own least margin, and the bots' are spread")
+{
+	const auto chosen = [](std::uint32_t leastMarginBps)
+	{
+		Hosted hosted;
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		REQUIRE(
+		    hosted.SetPolicy(kAda, {"Ship1", true, 0, 0, 0, false, leastMarginBps}) ==
+		    Result::Succeeded);
 		return hosted.Job().itemId;
 	};
-	CHECK_FALSE(chosen(0.0).empty());
-	CHECK(chosen(100.0).empty());
+	CHECK_FALSE(chosen(0).empty());
+	CHECK_FALSE(chosen(500).empty());
+	CHECK(chosen(1'000'000).empty());
+
+	// Ten bots, one in each tenth of the range, or a neighbour's.
+	std::vector<std::uint32_t> margins;
+	for (std::uint64_t number = 1; number <= 10; ++number)
+		margins.push_back(BotMarginBps(number));
+	std::ranges::sort(margins);
+	CHECK(margins.front() >= kBotLeastMarginBps);
+	CHECK(margins.back() <= kBotMostMarginBps);
+	for (std::size_t at = 1; at < margins.size(); ++at)
+	{
+		CHECK(margins[at] - margins[at - 1] > 0);
+		CHECK(margins[at] - margins[at - 1] < 200);
+	}
 }
 
 
@@ -1204,7 +1246,9 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 	const entt::entity nia = hosted.Find(Kind::Principal, "Nia");
 	CHECK(registry.get<World::Principal>(nia).npc);
 	CHECK(registry.get<World::Ship>(hosted.Ship("Ship1")).displayName == "Nia Freight 1");
-	CHECK(registry.get<World::Policy>(hosted.Ship("Ship1")) == World::Policy{true, 0, 0, 0, true});
+	CHECK(
+	    registry.get<World::Policy>(hosted.Ship("Ship1")) ==
+	    World::Policy{true, 0, 0, 0, true, BotMarginBps(1)});
 	CHECK(hosted.Job().phase == World::Phase::Choosing);
 
 	// A player provisioned beside it is not the world's.
@@ -1281,18 +1325,9 @@ TEST_CASE(
 	const entt::entity tender = hosted.Find(Kind::Tender, kCopper);
 	const std::uint64_t close = registry.get<World::Tender>(tender).bidClose;
 
-	// Each bids its cost at Glaukos's asks and its target, Nia's the higher, and waits for the close.
-	const World::Job &adas = hosted.Job("Ship2");
-	CHECK(adas.phase == World::Phase::Bidding);
-	CHECK(adas.tenderId == kCopper);
-	CHECK(adas.sourceId == kGlaukos);
-	CHECK(adas.destinationId == kGlaukos);
-	CHECK(adas.retry == close);
-	CHECK(adas.estimate == 0);
-
-	CHECK(hosted.Job("Ship1").phase == World::Phase::Bidding);
-	CHECK(hosted.Job("Ship1").tenderId == kCopper);
-	CHECK(hosted.Job("Ship1").estimate == 1'000);
+	// Each bids its cost at Glaukos's asks and its target, Nia's the higher, its job free to trade on.
+	CHECK(hosted.Job("Ship2").tenderId.empty());
+	CHECK(hosted.Job("Ship1").tenderId.empty());
 	const std::int64_t adasTotal =
 	    registry.get<World::Bid>(hosted.Find(Kind::Bid, World::BidId(kCopper, "Company2"))).total;
 	CHECK(
@@ -1300,9 +1335,9 @@ TEST_CASE(
 	    adasTotal + 1'000);
 	CHECK(adasTotal <= registry.get<World::Tender>(tender).budget);
 
-	// At the close the award is Ada's; her job buys the nine totes at Glaukos, loads them and delivers
-	// them there, and Nia's, lost, chooses again.
-	hosted.PassTo(close + 2);
+	// At the close the award is Ada's; her job, blocked with no trade, takes the contract as it next
+	// looks, buys the nine totes at Glaukos, loads them and delivers them there.
+	hosted.PassTo(close + 7'200);
 	const World::Tender &fulfilled = registry.get<World::Tender>(tender);
 	CHECK(fulfilled.state == World::TenderState::Fulfilled);
 	CHECK(fulfilled.companyId == "Company2");
@@ -1328,9 +1363,8 @@ TEST_CASE("A contract's award, buying and delivery passed over leave the bytes s
 	const std::uint64_t close =
 	    stepped.world.Registry().get<World::Tender>(stepped.Find(Kind::Tender, kCopper)).bidClose;
 	stepped.PassTo(close - 50);
-	for (int step = 0; step < 100; ++step)
-		stepped.world.Step();
-	passed.PassTo(close + 50);
+	stepped.StepTo(close + 7'200);
+	passed.PassTo(close + 7'200);
 	CHECK(
 	    stepped.world.Registry().get<World::Tender>(stepped.Find(Kind::Tender, kCopper)).state ==
 	    World::TenderState::Fulfilled);
@@ -1338,20 +1372,26 @@ TEST_CASE("A contract's award, buying and delivery passed over leave the bytes s
 }
 
 
-TEST_CASE("A saved bidding job loads, and one that names no tender does not")
+TEST_CASE("A company bids on no more tenders at once than it has ships, and trades meanwhile")
 {
 	Hosted hosted{Governed()};
 	Contracting(hosted);
-	REQUIRE(hosted.Job("Ship2").phase == World::Phase::Bidding);
-	Hosted loaded{Governed()};
-	loaded.world.Load(hosted.world.Save());
-	CHECK(loaded.Job("Ship2") == hosted.Job("Ship2"));
-	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	const auto bids = [&hosted]
+	{
+		std::size_t count = 0;
+		for (const auto [entity, bid] : hosted.world.Registry().view<const World::Bid>().each())
+			count += bid.companyId == "Company2" ? 1 : 0;
+		return count;
+	};
+	REQUIRE(bids() == 1);
 
-	Hosted broken{Governed()};
-	Contracting(broken);
-	broken.Job("Ship2").tenderId.clear();
-	CHECK_THROWS_AS(loaded.world.Load(broken.world.Save()), Jettison::Serialise::FormatError);
+	// The tender's twin, which the job could as well supply, looked at again at each economic turn.
+	World::Tender twin = hosted.world.Registry().get<World::Tender>(hosted.Find(Kind::Tender, kCopper));
+	const entt::entity second =
+	    hosted.identities.Create(hosted.world.Registry(), Kind::Tender, kCopper + "1");
+	hosted.world.Registry().emplace<World::Tender>(second, twin);
+	hosted.StepTo(hosted.world.Clock().Step() + 7'200);
+	CHECK(bids() == 1);
 }
 
 
@@ -1370,8 +1410,7 @@ TEST_CASE("A contract the job could not deliver within its window is not bid on"
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true}) == Result::Succeeded);
 
 	// Once it bid, won and defaulted, forfeiting its bond.
-	CHECK(hosted.Job("Ship2").phase != World::Phase::Bidding);
-	CHECK(hosted.Job("Ship2").tenderId.empty());
+	CHECK(hosted.identities.Find(Kind::Bid, World::BidId(kCopper, "Company2")) == entt::null);
 }
 
 

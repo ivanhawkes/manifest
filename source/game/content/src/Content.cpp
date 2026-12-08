@@ -915,7 +915,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    NotNegative(tuning.autopilot.volumeWeight), "autopilot.volumeWeight",
 		    "must not be below 0");
 		checker.Require(
-		    NotNegative(tuning.autopilot.leastMargin), "autopilot.leastMargin", "must not be below 0");
+		    std::ranges::all_of(tuning.autopilot.margins, Positive) &&
+		        std::ranges::is_sorted(tuning.autopilot.margins, std::greater{}),
+		    "autopilot.margins", "must each be above 0, the best first");
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");

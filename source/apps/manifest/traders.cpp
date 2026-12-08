@@ -257,9 +257,11 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		ships.emplace_back(principal, identity.id);
 		traders.push_back({entity, services.identities.Find(Kind::CompanyAccount, ship.companyId), {}});
 	}
+	std::uint64_t bot = 0;
 	for (const auto &[principal, shipId] : ships)
 		Run(world, services, Actor{ActorKind::Principal, principal}, pActivity, Manifest::Policy::kSet,
-		    Manifest::Policy::kVersion, Manifest::Policy::Set{shipId, true, 0, 0, 0, true});
+		    Manifest::Policy::kVersion,
+		    Manifest::Policy::Set{shipId, true, 0, 0, 0, true, Manifest::Policy::BotMarginBps(++bot)});
 
 	const std::uint64_t start = world.Clock().Step();
 	std::uint64_t full = 0;

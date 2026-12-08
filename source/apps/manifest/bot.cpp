@@ -13,6 +13,7 @@
 // run could not start, 2 for a bad command line.
 #include <manifest/client/ClientModel.h>
 #include <manifest/host/Start.h>
+#include <manifest/policy/Policy.h>
 #include <manifest/remote/Client.h>
 #include <manifest/remote/Protocol.h>
 
@@ -197,10 +198,11 @@ void Act(Player &player)
 {
 	ClientModel &model = *player.pModel;
 	Count(
-	    player, model.View().provisioned ? model.SetAutopilot(true)
-	                                     : model.Provision(
-	                                           {}, std::format("Bot Company {}", player.number),
-	                                           std::format("Bot Ship {}", player.number)));
+	    player, model.View().provisioned
+	                ? model.SetAutopilot(true, Manifest::Policy::BotMarginBps(player.number))
+	                : model.Provision(
+	                      {}, std::format("Bot Company {}", player.number),
+	                      std::format("Bot Ship {}", player.number)));
 }
 
 

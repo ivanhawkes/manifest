@@ -221,8 +221,9 @@ struct AutopilotTuning
 	// does, at least 0: at 1 all of it, at 0 none.
 	double volumeWeight{0.0};
 
-	// The least a trade must be estimated to make, as a share of what its lot costs, at least 0.
-	double leastMargin{0.0};
+	// What a trade is wanted to make as a share of what its lot costs, each above 0, the best first: it
+	// takes one making the first, else the next, else any the policy's own least margin allows.
+	std::vector<double> margins{};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction

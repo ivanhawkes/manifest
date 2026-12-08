@@ -688,13 +688,17 @@ Receipt ClientModel::SetRefuel(bool enabled)
 }
 
 
-Receipt ClientModel::SetAutopilot(bool enabled)
+Receipt ClientModel::SetAutopilot(bool enabled, std::uint32_t leastMarginBps)
 {
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Policy::kSet, Policy::kVersion,
-	    Policy::Set{.shipId = m_screen.ships.front().shipId, .enabled = enabled, .contracts = true});
+	    Policy::Set{
+	        .shipId = m_screen.ships.front().shipId,
+	        .enabled = enabled,
+	        .contracts = true,
+	        .leastMarginBps = leastMarginBps});
 }
 
 

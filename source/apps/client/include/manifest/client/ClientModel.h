@@ -308,8 +308,9 @@ class ClientModel
 	Command::Receipt SetRefuel(bool enabled);
 
 	// The ship's standing trade policy on or off, as the world's own traders have it: no target or
-	// allowance, a thrust chosen with each trade, and contracts bid on (Policy::ProvisionTraders).
-	Command::Receipt SetAutopilot(bool enabled);
+	// allowance, a thrust chosen with each trade, and contracts bid on (Policy::ProvisionTraders); and
+	// the least a trade may make of its cost, in basis points.
+	Command::Receipt SetAutopilot(bool enabled, std::uint32_t leastMarginBps = 0);
 
 	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
 	// way: of a server's world, as its newest snapshot shows it.
