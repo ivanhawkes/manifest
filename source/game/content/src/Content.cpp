@@ -880,7 +880,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		     {std::pair{condition.healthPerHour, "condition.healthPerHour"},
 		      {condition.happinessPerHour, "condition.happinessPerHour"},
 		      {tuning.happiness.wearDays, "happiness.wearDays"},
-		      {tuning.happiness.newDays, "happiness.newDays"}})
+		      {tuning.happiness.newDays, "happiness.newDays"},
+		      {tuning.overwork.wearyDays, "overwork.wearyDays"},
+		      {tuning.overwork.restDays, "overwork.restDays"}})
 			checker.Require(Positive(rate), field, "must be above 0");
 
 		// The shares are written to a part in a thousand, so they sum to 1 within the binary error.
@@ -945,11 +947,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    overwork.maxBps > 10'000 && overwork.maxBps <= 100'000 && NotNegative(overwork.happiness) &&
 		        overwork.happiness <= 100.0 && NotNegative(overwork.health) &&
-		        overwork.health + healthLost <= 100.0,
+		        overwork.health + healthLost <= 100.0 && Fraction(overwork.workLost),
 		    "overwork",
-		    "needs maxBps in (10000, 100000], happiness in [0, 100], and health not below 0 nor, with "
-		    "the "
-		    "needs' healthLost, past 100");
+		    "needs maxBps in (10000, 100000], happiness in [0, 100], workLost in [0, 1], and health "
+		    "not "
+		    "below 0 nor, with the needs' healthLost, past 100");
 		checker.Require(
 		    Positive(tuning.production.batchSeconds), "production.batchSeconds", "must be above 0");
 		checker.Require(

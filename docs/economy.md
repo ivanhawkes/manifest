@@ -265,10 +265,18 @@ A governor may drive a region's people past the normal rate of work. `Manifest.T
 basis points, the normal rate, to `overwork.maxBps` (15,000), refused as the wage tax is. Its batches go that much
 faster from the next step, and pay their wages as fast.
 
-At its most the quota takes 40 points of happiness and 10 of health from the levels they settle at, and a lower one
-its share (`Trade::Overworked`). Both take days to fall, so a short push pays, and a long one comes down to about a
-sixth more made. An AI governor never sets one. Every player sees each region's
-(`Query::RegionView::quotaBps`), and the console's `quota` command sends the player's.
+It costs people two ways:
+
+- **Happiness, by how hard.** At its most the quota takes 40 points from the level it settles at, and a lower one its
+  share (`Trade::Overworked`).
+- **Health and work, by how long.** Driven people tire (`Region::fatigue`, `Trade::Wearied`), over ten days
+  (`wearyDays`), to as worn as their quota wears them. Worn out, at the most, they lose 10 points of health, all that
+  overwork can take, and a quarter of their work (`workLost`). Five days at the normal rate rests them (`restDays`).
+
+So a short push pays and a long one costs. At the most, a region makes 1.5 times as much at first, about 1.3 after a
+day and less than usual by the seventh, and settles at 0.87. A tenth over the normal rate, kept up, about breaks
+even. An AI governor never sets one. Every player sees each region's
+(`Query::RegionView::quotaBps`) and its people's fatigue, and the console's `quota` command sends the player's.
 
 ### Fast-forward
 

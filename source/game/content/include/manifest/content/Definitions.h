@@ -532,13 +532,18 @@ struct GateFareTuning
 	int tollTaxBps{0};
 };
 
-// What driving people past the normal rate does (D-142): a governor's quota goes up to maxBps of it,
-// which takes the points of happiness and of health given, and a lower one its share of them.
+// What driving people past the normal rate does (D-142). A governor's quota goes up to maxBps of it,
+// which takes the points of happiness given, and a lower one its share of them. The rest it takes by
+// how long it lasts: after wearyDays people are as worn down as their quota wears them, which at maxBps
+// takes the points of health given and workLost, a share, of their work; and restDays rest them.
 struct OverworkTuning
 {
 	int maxBps{0};
 	double happiness{0.0};
 	double health{0.0};
+	double workLost{0.0};
+	double wearyDays{0.0};
+	double restDays{0.0};
 };
 
 struct TuningDefinition

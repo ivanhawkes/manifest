@@ -28,6 +28,11 @@ double WorkRate(double health, double happiness, const Content::ConditionTuning 
 // How far a quota drives people past the normal rate, 0 at kWholeBps to 1 at the tuning's maxBps.
 double Overworked(int quotaBps, const Content::OverworkTuning &tuning);
 
+// A region's fatigue, 0 to 1, after the days given of being driven that far past the normal rate, 0
+// to 1. It grows evenly to as much as it is driven, over wearyDays, and past that it rests, wholly in
+// restDays.
+double Wearied(double fatigue, double overworked, double days, const Content::OverworkTuning &tuning);
+
 // One need's interval: its weight, what it required and what was consumed, in its unit.
 struct NeedMet
 {

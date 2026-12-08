@@ -1366,10 +1366,12 @@ std::optional<World::Batch> Start(
 }
 
 
-// The share of its normal rate a region's production works at: its condition's, driven by its quota.
+// The share of its normal rate a region's production works at: its condition's, driven by its quota and
+// slowed by what that has worn its people down.
 double WorkedAt(const Rules &rules, const World::Region &region)
 {
 	return WorkRate(region.health, region.happiness, rules.condition) *
+	       (1.0 - rules.pContent->tuning.overwork.workLost * region.fatigue) *
 	       static_cast<double>(region.quotaBps) / static_cast<double>(World::kWholeBps);
 }
 
@@ -1922,8 +1924,11 @@ void Households(SimWorld &world, const Rules &rules)
 			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
 				happiness += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
 		const double overworked = Overworked(region.quotaBps, tuning.overwork);
+		region.fatigue = Wearied(
+		    region.fatigue, overworked, rules.intervalSeconds / kSecondsPerDay, tuning.overwork);
 		const Condition condition = Updated(
-		    {region.health, region.happiness}, HealthLost(met) + tuning.overwork.health * overworked,
+		    {region.health, region.happiness},
+		    HealthLost(met) + tuning.overwork.health * region.fatigue,
 		    happiness - tuning.overwork.happiness * overworked, rules.intervalSeconds / 3'600.0,
 		    rules.condition);
 		region.health = condition.health;

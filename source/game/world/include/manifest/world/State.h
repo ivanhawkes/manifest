@@ -102,6 +102,10 @@ struct Region
 	// kWholeBps to the tuning's overwork.maxBps, posted to every player and set by its governor.
 	int quotaBps{10'000};
 
+	// How worn down its people are by overwork, 0 to 1 (D-142): it grows the longer they are driven and
+	// wears off as they rest.
+	double fatigue{0.0};
+
 	bool operator==(const Region &) const = default;
 };
 

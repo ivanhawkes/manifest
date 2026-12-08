@@ -130,12 +130,18 @@ happiness:
   varietyNeedId: NeedStapleFood
 
 # A governor may set a region's quota up to maxBps of the normal rate of work (D-142, the user's, 2026-12-09): that
-# much more is made at once, and people driven that hard lose these points of happiness and of health, less at
-# a lower quota. At its most, half as much again at first comes down to about a sixth as they tire. First guesses.
+# much more is made at once, and people driven that hard lose these points of happiness, less at a lower quota.
+# The rest goes by how long it lasts: after wearyDays at the most they are worn out, which takes 10 points of
+# health and a quarter of their work (workLost), and restDays rest them. So a short push pays and a long one
+# does not (the user's): at the most, half as much again at first is less than usual by the seventh day, and an
+# eighth less for good. First guesses, but for the 10.
 overwork:
   maxBps: 15000
   happiness: 40
   health: 10
+  workLost: 0.25
+  wearyDays: 10
+  restDays: 5
 
 # A region's employer works each market row it makes in batches of whole totes, each about a day of the
 # row's rate (the user's choice, W04), its gross wage bill a share of the output's value at its base

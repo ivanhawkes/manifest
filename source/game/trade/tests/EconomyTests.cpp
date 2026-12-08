@@ -973,6 +973,44 @@ TEST_CASE("A governor's quota drives the work on at once, and wears its people d
 
 	CHECK(Overworked(10'000, overwork) == 0.0);
 	CHECK(Overworked(12'500, overwork) == doctest::Approx(0.5));
+
+	// A day at the most tires people a tenth, and ten days wear them out; half as hard wears them half
+	// as much, in as long; and five days' rest ends it.
+	CHECK(Wearied(0.0, 1.0, 1.0, overwork) == doctest::Approx(0.1));
+	CHECK(Wearied(0.0, 1.0, 30.0, overwork) == 1.0);
+	CHECK(Wearied(0.0, 0.5, 5.0, overwork) == doctest::Approx(0.25));
+	CHECK(Wearied(0.0, 0.5, 30.0, overwork) == 0.5);
+	CHECK(Wearied(1.0, 0.5, 30.0, overwork) == 0.5);
+	CHECK(Wearied(1.0, 0.0, 2.5, overwork) == doctest::Approx(0.5));
+	CHECK(Wearied(1.0, 0.0, 5.0, overwork) == doctest::Approx(0.0));
+	CHECK(overwork.health == 10.0);
+
+	// Kept up, any quota makes less than the normal rate in the end, and the harder the less; a day of
+	// it makes more.
+	const Content::ConditionTuning &condition = content.tuning.condition;
+	const auto pushed = [&](int quotaBps, int days)
+	{
+		constexpr double kHour = 1.0 / 24.0;
+		const double driven = Overworked(quotaBps, overwork);
+		Condition people{100.0, 100.0};
+		double fatigue = 0.0;
+		for (int hour = 0; hour < days * 24; ++hour)
+		{
+			fatigue = Wearied(fatigue, driven, kHour, overwork);
+			people = Updated(
+			    people, overwork.health * fatigue, 100.0 - overwork.happiness * driven, 1.0, condition);
+		}
+		return WorkRate(people.health, people.happiness, condition) *
+		       (1.0 - overwork.workLost * fatigue) * quotaBps / 10'000.0;
+	};
+	constexpr int kMonths = 90;
+	CHECK(pushed(15'000, 1) > 1.25);
+	CHECK(pushed(15'000, 3) > 1.1);
+	CHECK(pushed(15'000, 7) < 1.0);
+	CHECK(pushed(11'000, kMonths) < 1.0);
+	CHECK(pushed(12'500, kMonths) < pushed(11'000, kMonths));
+	CHECK(pushed(15'000, kMonths) < pushed(12'500, kMonths));
+	CHECK(pushed(15'000, kMonths) == doctest::Approx(0.87).epsilon(0.01));
 }
 
 

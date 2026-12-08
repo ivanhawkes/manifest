@@ -31,6 +31,13 @@ double Overworked(int quotaBps, const Content::OverworkTuning &tuning)
 }
 
 
+double Wearied(double fatigue, double overworked, double days, const Content::OverworkTuning &tuning)
+{
+	return fatigue < overworked ? std::min(overworked, fatigue + overworked * days / tuning.wearyDays)
+	                            : std::max(overworked, fatigue - days / tuning.restDays);
+}
+
+
 namespace
 {
 // The share of a need gone unmet, 0 to 1.

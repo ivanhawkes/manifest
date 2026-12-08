@@ -70,5 +70,5 @@ income rows are out of order and were read from its text. How each band is divid
   ([D-141](../../../decision-ledger.md#d-141)).
 
 **Step 1 built (2026-12-09):** the classes and every driver but overwork ([happiness](../../../economy.md#happiness)).
-**Step 2 built (2026-12-09):** the quota, its governor's command, and what overwork takes, 40 points of happiness and 10 of
-health at its most ([overwork](../../../economy.md#overwork)). An AI governor sets none yet.
+**Step 2 built (2026-12-09):** the quota, its governor's command, and what overwork takes: 40 points of happiness at its
+most, and the longer it lasts, up to 10 of health and a quarter of their work ([overwork](../../../economy.md#overwork)). An AI governor sets none yet.

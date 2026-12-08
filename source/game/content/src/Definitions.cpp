@@ -229,7 +229,10 @@ void RegisterTypes()
 		RegisterType<OverworkTuning>("Manifest.OverworkTuning")
 		    .Field<&OverworkTuning::maxBps>("maxBps", kDefined)
 		    .Field<&OverworkTuning::happiness>("happiness", kDefined)
-		    .Field<&OverworkTuning::health>("health", kDefined);
+		    .Field<&OverworkTuning::health>("health", kDefined)
+		    .Field<&OverworkTuning::workLost>("workLost", kDefined)
+		    .Field<&OverworkTuning::wearyDays>("wearyDays", kDefined)
+		    .Field<&OverworkTuning::restDays>("restDays", kDefined);
 		RegisterType<HappinessTuning>("Manifest.HappinessTuning")
 		    .Field<&HappinessTuning::spendPerDay>("spendPerDay", kDefined)
 		    .Field<&HappinessTuning::wearDays>("wearDays", kDefined)

@@ -321,14 +321,15 @@ std::string Describe(const Query::TenderView &view)
 std::string Describe(const Query::RegionView &region)
 {
 	std::string text = std::format(
-	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, quota {} bps, wage tax "
-	    "{} bps",
+	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, quota {} bps, "
+	    "fatigue {:.2f}, wage tax {} bps",
 	    region.regionId, region.planetId,
 	    region.governorId.empty() ? std::string{"open to founding"}
 	                              : std::format(
 	                                    "governed by {} ({}){}", region.governorName, region.governorId,
 	                                    region.playerGoverned ? ", a player's" : ""),
-	    region.population, region.health, region.happiness, region.quotaBps, region.wageTaxBps);
+	    region.population, region.health, region.happiness, region.quotaBps, region.fatigue,
+	    region.wageTaxBps);
 	if (region.treasury)
 		text += std::format(", treasury {} credits", *region.treasury);
 	if (region.development)
