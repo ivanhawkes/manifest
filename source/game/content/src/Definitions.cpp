@@ -219,10 +219,9 @@ void RegisterTypes()
 		    .Field<&DemandBucket::categories>("categories", kDefined);
 		RegisterType<ConditionTuning>("Manifest.ConditionTuning")
 		    .Field<&ConditionTuning::initial>("initial", kDefined)
-		    .Field<&ConditionTuning::healthLossPerHour>("healthLossPerHour", kDefined)
-		    .Field<&ConditionTuning::happinessLossPerHour>("happinessLossPerHour", kDefined)
-		    .Field<&ConditionTuning::healthRecoveryPerHour>("healthRecoveryPerHour", kDefined)
-		    .Field<&ConditionTuning::happinessRecoveryPerHour>("happinessRecoveryPerHour", kDefined)
+		    .Field<&ConditionTuning::healthPerHour>("healthPerHour", kDefined)
+		    .Field<&ConditionTuning::happinessPerHour>("happinessPerHour", kDefined)
+		    .Field<&ConditionTuning::fatalSeverity>("fatalSeverity", kDefined)
 		    .Field<&ConditionTuning::healthWorkFloor>("healthWorkFloor", kDefined)
 		    .Field<&ConditionTuning::happinessWorkFloor>("happinessWorkFloor", kDefined);
 		RegisterType<ProductionTuning>("Manifest.ProductionTuning")

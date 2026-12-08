@@ -42,8 +42,9 @@ struct Condition
 	double happiness{0.0};
 };
 
-// The condition after an interval of the hours given: a loss scaled by a severity above 0, otherwise
-// the recovery, each held to [0, 100].
+// The condition after an interval of the hours given, each moved its share of the way to the level the
+// severity keeps it at (D-138), 100 with every need met and 0 at tuning.fatalSeverity, and held to
+// [0, 100].
 Condition Updated(
     Condition condition, double severity, double hours, const Content::ConditionTuning &tuning);
 

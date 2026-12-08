@@ -377,15 +377,13 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 	CHECK(tuning.optionalGoods[1].premium == doctest::Approx(0.05));
 	CHECK(tuning.optionalGoods[1].demandShare == 0.5);
 
-	// One simulation hour of complete shortage takes 100/100 to 94/88, and the next hour of full
-	// essentials to 97/94; an interval of complete shortage loses 0.1 and 0.2.
+	// One need of weight 1 wholly unmet is fatal, and happiness moves twice as fast as health.
 	const auto &condition = tuning.condition;
-	CHECK(condition.initial - condition.healthLossPerHour + condition.healthRecoveryPerHour == 97.0);
-	CHECK(
-	    condition.initial - condition.happinessLossPerHour + condition.happinessRecoveryPerHour ==
-	    94.0);
-	CHECK(condition.healthLossPerHour / 60.0 == doctest::Approx(0.1));
-	CHECK(condition.happinessLossPerHour / 60.0 == doctest::Approx(0.2));
+	double weights = 0.0;
+	for (const auto &each : tuning.needs)
+		weights += each.weight;
+	CHECK(condition.fatalSeverity == doctest::Approx(1.0 / weights).epsilon(0.001));
+	CHECK(condition.happinessPerHour == doctest::Approx(2.0 * condition.healthPerHour));
 
 	// The worst health takes 35% of a region's production, the worst happiness half.
 	CHECK(condition.healthWorkFloor == doctest::Approx(0.65));

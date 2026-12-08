@@ -16,8 +16,8 @@ is open from the Stone Age. What an age opens is [goods](#the-goods-of-each-age)
 ```mermaid
 flowchart TB
     AgeStone["Stone Age<br/>28 goods"]:::age
-    AgeCopper["Copper Age<br/>20 goods"]:::age
-    AgeBronze["Bronze Age<br/>11 goods"]:::age
+    AgeCopper["Copper Age<br/>19 goods"]:::age
+    AgeBronze["Bronze Age<br/>10 goods"]:::age
     AgeIron["Iron Age<br/>5 goods"]:::age
     AgeClassical["Classical Age<br/>13 goods"]:::age
     AgeMedieval["Medieval Age<br/>8 goods"]:::age
@@ -52,7 +52,7 @@ flowchart TB
 
 ## The crafts
 
-None needs anything first.
+Only irrigation and water treatment need another first.
 
 ```mermaid
 flowchart LR
@@ -65,6 +65,7 @@ flowchart LR
     SkillClaimMining["Mining Claim"]:::elsewhere
     SkillSmelting --> SkillClaimRefinery
     SkillClaimRefinery["Claim Refinery"]:::elsewhere
+    SkillAgriculture --> SkillIrrigation["Irrigation"] --> SkillWaterTreatment["Water Treatment"]
     SkillAgriculture --> SkillTerraformBiosphere
     SkillTerraformBiosphere["Biosphere Seeding"]:::elsewhere
     SkillPharmaceuticals --> SkillServicePublicMedicine
@@ -73,8 +74,6 @@ flowchart LR
     SkillServiceEducation["Education System"]
     subgraph alone["Nothing depends on these yet"]
         direction LR
-        SkillLumber["Lumber"]
-        SkillHerbalism["Herbalism"]
         SkillAnimalHusbandry["Animal Husbandry"]
         SkillAnimalProcessing["Animal Processing"]
         SkillFoodProcessing["Food Processing"]
@@ -85,8 +84,6 @@ flowchart LR
         SkillTextiles["Textile Production"]
         SkillPolymers["Polymer Production"]
         SkillFuelRefining["Fuel Refining"]
-        SkillLumber ~~~ SkillHerbalism
-        SkillHerbalism ~~~ SkillAnimalHusbandry
         SkillAnimalProcessing ~~~ SkillFoodProcessing
         SkillFoodProcessing ~~~ SkillKilnMaterials
         SkillChemicalManufacturing ~~~ SkillMetalworking
@@ -269,8 +266,8 @@ flowchart LR
 | Age | Goods | Which |
 | --- | --- | --- |
 | Stone Age | 28 | Leather hides, Furs, Livestock, Timber, Pottery, Pigments, Drinking Water, Preserved Meat and Fish, Charcoal, Wheat, Barley, Oats, Rice, Slaves, Beans, Lentils, Chickpeas, Peas, Medicinal Herbs, Salt, Lime, Clay, Wheat seeds, Barley seeds, Oat seeds, Rice seeds, Wool, Gems |
-| Copper Age | 20 | Bricks, Ard Plough, Tools, Flour, Bread, Beer, Wine, Vinegar, Passengers, Copper, Lead, Copper Ore, Gold, Corn seeds, Sorghum seeds, Poppy seeds, Cocoa seeds, Coca seeds, Cotton, Cloth |
-| Bronze Age | 11 | Shaduf, Soap, Tin, Bronze, Natron, Tin Ore, Silver, Jewellery, Papyrus, Ink, Scrolls |
+| Copper Age | 19 | Bricks, Tools, Flour, Bread, Beer, Wine, Vinegar, Passengers, Copper, Lead, Copper Ore, Gold, Corn seeds, Sorghum seeds, Poppy seeds, Cocoa seeds, Coca seeds, Cotton, Cloth |
+| Bronze Age | 10 | Soap, Tin, Bronze, Natron, Tin Ore, Silver, Jewellery, Papyrus, Ink, Scrolls |
 | Iron Age | 5 | Prisoners, Iron, Iron Ore, Coins, Diamonds |
 | Classical Age | 13 | Sulfur, Cement, Ceramics, Glassware, Antikythera, Astrolabe, Still, Spices, Brass, Fine Art, Parchment, Maths, Books |
 | Medieval Age | 8 | Gunpowder, Clock, Compass, Sugar, Tea, Antimony, Chemistry, Paper |

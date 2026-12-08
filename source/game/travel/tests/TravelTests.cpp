@@ -458,7 +458,7 @@ TEST_CASE(
 	};
 	const double au = glm::distance(place("MoongatePhestosBriseis"), place("MoongateBriseisPhestos")) /
 	                  Space::kMetresPerAu;
-	const std::int64_t toll = std::llround(au * 250.0);
+	const std::int64_t toll = std::llround(au * 125.0);
 	REQUIRE(toll > 0);
 	hosted.SetBalance(100'000);
 	REQUIRE(hosted.Refuel(false) == Result::Succeeded);

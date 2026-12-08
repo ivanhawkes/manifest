@@ -19,9 +19,9 @@ cruise:
 skills:
   - skillId: SkillMining
   - skillId: SkillSmelting
-  - skillId: SkillLumber
-  - skillId: SkillHerbalism
   - skillId: SkillAgriculture
+  - skillId: SkillIrrigation
+  - skillId: SkillWaterTreatment
   - skillId: SkillAnimalHusbandry
   - skillId: SkillAnimalProcessing
   - skillId: SkillFoodProcessing
@@ -199,7 +199,6 @@ items:
   - itemId: ItemPreservedMeat
   - itemId: ItemWool
   # Copper Age
-  - itemId: ItemArdPlough
   - itemId: ItemFlour
   - itemId: ItemBread
   - itemId: ItemBeer
@@ -214,7 +213,6 @@ items:
   - itemId: ItemJewellery
   - itemId: ItemPapyrus
   - itemId: ItemInk
-  - itemId: ItemShaduf
   - itemId: ItemScrolls
   - itemId: ItemSoap
   # Iron Age

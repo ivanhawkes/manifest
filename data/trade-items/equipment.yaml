@@ -3,32 +3,8 @@
 # 2026-11-19 spot or contract quote where the good has a market, sourced in the same section, and
 # the first-draft value converted to the unit where it has none.
 #
-# Farming equipment, instruments and machines, each counted by the piece.
+# Instruments and machines, each counted by the piece.
 item-base:
-
-  - item:
-      itemId: ItemArdPlough
-      categoryId: CategoryFarmingEquipment
-      ageId: AgeCopper
-      displayName: Ard Plough
-      description: A scratch plough, drawn by oxen
-      unitsPerCubicMetre: 25
-      basePrice: 150
-      unitType: Unit
-      density: 0.75
-      packFactor: 0.4
-
-  - item:
-      itemId: ItemShaduf
-      categoryId: CategoryFarmingEquipment
-      ageId: AgeBronze
-      displayName: Shaduf
-      description: Water transporting equipment
-      unitsPerCubicMetre: 12
-      basePrice: 120
-      unitType: Unit
-      density: 0.7
-      packFactor: 0.35
 
   - item:
       itemId: ItemAntikythera

@@ -107,7 +107,7 @@ what its nodes are, what a tier buys and what its `requires` mean.
 
 | File | Nodes | Shape |
 | --- | --- | --- |
-| `skills.yaml` | 17 crafts, `SkillMining` to `SkillFuelRefining` | `Skill`, 3 tiers, cost 1, all roots. No effect: `targetEffectID` is null. |
+| `skills.yaml` | 17 crafts, `SkillMining` to `SkillFuelRefining` | `Skill`, 3 tiers, cost 1, all roots but Irrigation, which needs Agriculture, and Water Treatment, which needs Irrigation. No effect: `targetEffectID` is null. |
 | `ages.yaml` | 14 age gates | `Tech`, 1 tier, chained in age order; cost rises 1 to 5, 31 for the ladder. No effect. |
 | `spaceship.yaml` | 25 ship systems | `Skill`, 3 tiers, cost 1 to 3, no exclusive group. |
 | `shipyards.yaml` | Drydock, outfitting line, modular hulls, refit docks | Cost 2 to 3. Modular hulls also need the Information Age gate. |

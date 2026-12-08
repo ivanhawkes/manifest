@@ -178,9 +178,11 @@ surplus of one need cannot make up for another, weighted by `weight` and average
 importance, not quantities or prices. The shipped weights sum to 4.5, so one weight-1 need missing
 entirely is a severity of 1/4.5.
 
-`Trade::Updated` then moves health and happiness, each held to [0, 100]. With a severity above 0,
-each loses its `condition.*LossPerHour` times the severity for each hour of interval. With every
-need met, each gains its `condition.*RecoveryPerHour`. At the shipped rates happiness moves twice as
+`Trade::Updated` then moves health and happiness towards the level the severity keeps them at
+([D-138](decision-ledger.md#d-138)): 100 with every need met, and 0 at `condition.fatalSeverity`, one weight-1
+need missing entirely. So a region with half the water it needs settles at 50, sick and alive, and one with
+none dies. Past that severity the level runs below 0, so the worse the shortage the faster it kills, while
+both stay in [0, 100]. Each moves its `condition.*PerHour` share of the way in an hour, happiness twice as
 fast as health. The new condition sets the work rate from the next step.
 
 A need's pressure past `Trade::kReliefPressure` (a quarter) makes `Trade::Reliefs` call a relief
@@ -251,10 +253,9 @@ optionalGoods:
       - {categoryId: CategoryLuxuryGoods}
 
 condition:
-  healthLossPerHour: 6
-  happinessLossPerHour: 12
-  healthRecoveryPerHour: 3
-  happinessRecoveryPerHour: 6
+  healthPerHour: 0.0133
+  happinessPerHour: 0.0266
+  fatalSeverity: 0.2222
   healthWorkFloor: 0.65
   happinessWorkFloor: 0.5
 

@@ -105,8 +105,8 @@ is presentation.
 | Source | Record type | Directory under `defs/` | Count |
 | --- | --- | --- | --- |
 | `base/ages.yaml` | `Manifest.Age` | `ages` | 14 |
-| `trade-items/categories.yaml` | `Manifest.Category` | `categories` | 43 |
-| `trade-items/*.yaml` (`item-base`) | `Manifest.Item` | `items` | 161 |
+| `trade-items/categories.yaml` | `Manifest.Category` | `categories` | 42 |
+| `trade-items/*.yaml` (`item-base`) | `Manifest.Item` | `items` | 160 |
 | `skill-tree/*.yaml` (`skill-base`) | `Manifest.Skill` | `skills` | 85 |
 | `ships/hulls.yaml` (`hull-base`) | `Manifest.Hull` | `hulls` | 4 |
 | `ships/drives.yaml` (`drive-base`) | `Manifest.Drive` | `drive-classes` | 2 |

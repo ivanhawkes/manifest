@@ -48,10 +48,11 @@ planets:
 
 # The stargates, a pair a lane, each planet's gates in its system's record. Phestos is the hub, joined to
 # three planets; every other planet hangs off one of those. A lane takes 6 minutes a light year. A toll
-# averages about a day's trading, 2,000 credits, over the lanes' average of 9 light years (2026-12-07).
-tollPerLightYear: 220
+# averages 1,000 credits over the lanes' average of 9 light years. Both tolls are half what they were until
+# 2026-12-08 (the user's), when they took half of what trade made.
+tollPerLightYear: 110
 moongateSecondsPerAu: 360
-moongateTollPerAu: 250
+moongateTollPerAu: 125
 lanes:
   - {laneId: LanePhestosAriadne, fromPlanetId: PlanetPhestos, fromGate: GatePhestosAriadne,
      toPlanetId: PlanetAriadne, toGate: GateAriadnePhestos, transitSeconds: 1440}
@@ -297,7 +298,7 @@ venues:
       - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
-      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemDrinkingWater, regionId: RegionAriadneBirka, production: 16, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
       - {itemId: ItemReactionMass, regionId: RegionAriadneBirka, production: 10000, demand: 0,
         stock: 800}
@@ -325,7 +326,7 @@ venues:
       - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
-      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemDrinkingWater, regionId: RegionBrontesBrokkr, production: 16, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
       - {itemId: ItemReactionMass, regionId: RegionBrontesBrokkr, production: 10000, demand: 0,
         stock: 800}
@@ -409,7 +410,7 @@ venues:
       - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
-      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemDrinkingWater, regionId: RegionElektraJotunheimr, production: 16, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
       - {itemId: ItemReactionMass, regionId: RegionElektraJotunheimr, production: 10000, demand: 0,
         stock: 800}

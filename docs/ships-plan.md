@@ -366,8 +366,8 @@ journey starts, for each sphere that either end lies in:
 An override clears both ends, so a pulse carrier overriding from Vingolf to Heidabaer is fined at each, for
 the yards' sphere, the planet's and those of the planet's five highports, always within 100,000 km of the
 yards: seven spheres an end, 200 credits each, to save
-some 4.6 hours on thrusters. Phestos's and Briseis's regions fall to 97.5 health and 95 happiness, about
-an hour's recovery when supplied. The journey records `override` and
+some 4.6 hours on thrusters. Phestos's and Briseis's regions fall to 97.5 health and 95 happiness, and are
+half recovered in two days and one when supplied, so overrides every day leave a planet sick. The journey records `override` and
 its `fine`, shown in the ship's view.
 
 #### Saves, Jettison and the modules

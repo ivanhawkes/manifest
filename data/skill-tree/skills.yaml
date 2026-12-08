@@ -27,11 +27,13 @@ skill-base:
       gridY: 0.0
 
   - skill:
-      skillId: SkillLumber
-      displayName: Lumber
-      description: Gathers wood from the environment
+      skillId: SkillWaterTreatment
+      displayName: Water Treatment
+      description: Recycles waste water and takes the salt out of the sea
       nodeType: Skill
-      requires: []
+      requires:
+        - nodeId: SkillIrrigation
+          requiredTier: 1
       maxTiers: 3
       resourceCostPerTier: 1
       targetEffectID: null
@@ -40,11 +42,13 @@ skill-base:
       gridY: 0.0
 
   - skill:
-      skillId: SkillHerbalism
-      displayName: Herbalism
-      description: Gathers herbs from the environment
+      skillId: SkillIrrigation
+      displayName: Irrigation
+      description: Brings water to the fields by canal, pump and pipe
       nodeType: Skill
-      requires: []
+      requires:
+        - nodeId: SkillAgriculture
+          requiredTier: 1
       maxTiers: 3
       resourceCostPerTier: 1
       targetEffectID: null

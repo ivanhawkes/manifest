@@ -861,10 +861,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    NotNegative(condition.initial) && condition.initial <= 100.0, "condition.initial",
 		    "must be in [0, 100]");
 		for (const auto &[rate, field] :
-		     {std::pair{condition.healthLossPerHour, "condition.healthLossPerHour"},
-		      {condition.happinessLossPerHour, "condition.happinessLossPerHour"},
-		      {condition.healthRecoveryPerHour, "condition.healthRecoveryPerHour"},
-		      {condition.happinessRecoveryPerHour, "condition.happinessRecoveryPerHour"}})
+		     {std::pair{condition.healthPerHour, "condition.healthPerHour"},
+		      {condition.happinessPerHour, "condition.happinessPerHour"},
+		      {condition.fatalSeverity, "condition.fatalSeverity"}})
 			checker.Require(Positive(rate), field, "must be above 0");
 		checker.Require(
 		    Fraction(condition.healthWorkFloor), "condition.healthWorkFloor", "must be in [0, 1]");

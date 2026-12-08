@@ -400,7 +400,7 @@ regions are the trade. Queue: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by
 | Developed, governed | Nearly self-sufficient: a surplus of a complementary grain and legume (together a complete protein), deficits in the others, the total near its need (about 100% to 110%). |
 | Undeveloped | Short, perhaps half to four fifths of its need, growing into sufficiency as its infrastructure and technology advance (irrigation, ploughs, fertilisers). |
 | Ruined, advanced | Short for good through pollution, soil erosion and depleted soil, until remediation projects win some back. |
-| Resource (mining and other colonies) | Little or no food of its own: it imports its food, and some its water, wholly or in part. |
+| Resource (mining and other colonies) | Little or no food of its own: it imports its food, and the little water it cannot recycle (2026-12-08). |
 
 The scenarios already follow these kinds. In `data/scenarios/trading.yaml` Phestos Highlands grows rice
 and lentils and Briseis Coast wheat and chickpeas; Phestos Deeps and Briseis Saltworks are mining colonies

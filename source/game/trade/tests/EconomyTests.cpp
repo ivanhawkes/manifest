@@ -233,24 +233,37 @@ TEST_CASE("Severity weighs each need's unmet share, capped, over the needs requi
 }
 
 
-TEST_CASE("An hour short of everything takes 100/100 to 94/88, and an hour of everything to 97/94")
+TEST_CASE("Health and happiness settle at the level a region's supplies keep them at")
 {
 	const Content::ConditionTuning &tuning = Trading().tuning.condition;
-	Condition condition{100.0, 100.0};
-	for (int interval = 0; interval < 60; ++interval)
-		condition = Updated(condition, 1.0, 1.0 / 60.0, tuning);
-	CHECK(condition.health == doctest::Approx(94.0));
-	CHECK(condition.happiness == doctest::Approx(88.0));
-	for (int interval = 0; interval < 60; ++interval)
-		condition = Updated(condition, 0.0, 1.0 / 60.0, tuning);
-	CHECK(condition.health == doctest::Approx(97.0));
-	CHECK(condition.happiness == doctest::Approx(94.0));
+	constexpr double kTurn = 1.0 / 60.0;
+	const auto after = [&](Condition condition, double hours, double severity, double other)
+	{
+		for (int turn = 0; turn < static_cast<int>(hours * 60.0); ++turn)
+			condition = Updated(condition, turn % 2 == 0 ? severity : other, kTurn, tuning);
+		return condition;
+	};
 
-	// A partial shortage loses in proportion, and both are held to [0, 100].
-	CHECK(Updated({100.0, 100.0}, 0.25, 1.0, tuning).health == doctest::Approx(98.5));
-	CHECK(Updated({100.0, 100.0}, 0.25, 1.0, tuning).happiness == doctest::Approx(97.0));
-	CHECK(Updated({100.0, 100.0}, 0.0, 1.0, tuning).health == 100.0);
+	// An hour short of everything takes about 6 and 12, and of one need of weight 1 about 1.3 and 2.7.
+	CHECK(after({100.0, 100.0}, 1.0, 1.0, 1.0).health == doctest::Approx(94.0).epsilon(0.002));
+	CHECK(after({100.0, 100.0}, 1.0, 1.0, 1.0).happiness == doctest::Approx(88.2).epsilon(0.002));
+	const double thirst = 1.0 / 4.5;
+	CHECK(after({100.0, 100.0}, 1.0, thirst, thirst).health == doctest::Approx(98.68).epsilon(0.001));
+
+	// Half its water, every turn or every other, keeps a region at 50, from above and from below.
+	constexpr double kMonths = 2'000.0;
+	CHECK(
+	    after({100.0, 100.0}, kMonths, thirst / 2, thirst / 2).health ==
+	    doctest::Approx(50.0).epsilon(0.001));
+	CHECK(after({100.0, 100.0}, kMonths, thirst, 0.0).health == doctest::Approx(50.0).epsilon(0.001));
+	CHECK(
+	    after({0.0, 0.0}, kMonths, thirst / 2, thirst / 2).happiness ==
+	    doctest::Approx(50.0).epsilon(0.001));
+
+	// None of it kills, and both are held to [0, 100].
+	CHECK(after({100.0, 100.0}, kMonths, thirst, thirst).health < 0.1);
 	CHECK(Updated({1.0, 1.0}, 1.0, 1.0, tuning).happiness == 0.0);
+	CHECK(Updated({100.0, 100.0}, 0.0, 1.0, tuning).health == 100.0);
 }
 
 
@@ -434,7 +447,7 @@ TEST_CASE("At half the work rate a batch takes twice as long, for the same goods
 	// Happiness at 0 halves the rate; a recovery too small to move it keeps it there.
 	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
 		region.happiness = 0.0;
-	content.tuning.condition.happinessRecoveryPerHour = 1e-300;
+	content.tuning.condition.happinessPerHour = 1e-300;
 	Hosted hosted{std::move(content)};
 	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
 	hosted.StepTo(1'199);
@@ -532,8 +545,8 @@ TEST_CASE("An essential that cannot be bought is recorded, lowers condition and 
 	// All of it unmet, smoothed over an hour of minutes.
 	CHECK(pantry.unmet[0].pressure == doctest::Approx(1.0 / 60.0));
 	const auto &region = hosted.Get<World::Region>(Kind::Region, kPhestosHighlands);
-	CHECK(region.health == doctest::Approx(100.0 - 6.0 / 4.5 / 60.0));
-	CHECK(region.happiness == doctest::Approx(100.0 - 12.0 / 4.5 / 60.0));
+	CHECK(region.health == doctest::Approx(100.0 - 1.33 / 60.0));
+	CHECK(region.happiness == doctest::Approx(100.0 - 2.66 / 60.0));
 	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") == 0.0);
 
 	// Briseis, supplied, is untouched by Phestos's shortage.

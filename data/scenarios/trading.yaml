@@ -3,7 +3,7 @@ version: 1
 # on each, every region served by a station of its own (the user's, 2026-11-21). Their staples
 # follow their kind of world (D-105): the developed regions grow a surplus of a complementary grain
 # and legume, half again their need, and want the others; the undeveloped grow three fifths of their
-# staples, the ruined advanced half; the mining colonies grow none and draw no water. Phestos's
+# staples, the ruined advanced half; the mining colonies grow none and recycle most of their water. Phestos's
 # Highlands, ungoverned, grows rice and lentils and makes the copper, furs, oxygen and cartridges;
 # its Vale oats and beans; its Deeps mine tin and gold. Briseis's Coast grows wheat and chickpeas and
 # makes the glassware, soap, wellness goods and medical supplies; its Delta barley and peas; its
@@ -289,7 +289,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionPhestosVale, production: 200, demand: 0,
         stock: 16}
-  # PhestosDeeps's station: a mining colony, importing its food and water.
+  # PhestosDeeps's station: a mining colony, importing its food and the little water it cannot recycle.
   - venueId: VenueHiminbjorg
     systemId: SystemAlba
     planetId: PlanetPhestos
@@ -313,7 +313,7 @@ venues:
       - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
-      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemDrinkingWater, regionId: RegionPhestosDeeps, production: 16, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
       - {itemId: ItemReactionMass, regionId: RegionPhestosDeeps, production: 10000, demand: 0,
         stock: 800}
@@ -529,7 +529,7 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionBriseisShoals, production: 200, demand: 0,
         stock: 16}
-  # BriseisSaltworks's station: a mining colony, importing its food and water.
+  # BriseisSaltworks's station: a mining colony, importing its food and the little water it cannot recycle.
   - venueId: VenueGimle
     systemId: SystemAlba
     planetId: PlanetBriseis
@@ -551,7 +551,7 @@ venues:
       - {itemId: ItemLentils, production: 0, demand: 0.375, stock: 22}
       - {itemId: ItemChickpeas, production: 0, demand: 0.375, stock: 23}
       - {itemId: ItemPeas, production: 0, demand: 0.375, stock: 22}
-      - {itemId: ItemDrinkingWater, production: 0, demand: 18, stock: 1440}
+      - {itemId: ItemDrinkingWater, regionId: RegionBriseisSaltworks, production: 16, demand: 18, stock: 1440}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 30, stock: 2}
       - {itemId: ItemReactionMass, regionId: RegionBriseisSaltworks, production: 10000, demand: 0,
         stock: 800}

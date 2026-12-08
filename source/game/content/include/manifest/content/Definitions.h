@@ -156,10 +156,12 @@ struct DemandBucket
 struct ConditionTuning
 {
 	double initial{0.0};
-	double healthLossPerHour{0.0};
-	double happinessLossPerHour{0.0};
-	double healthRecoveryPerHour{0.0};
-	double happinessRecoveryPerHour{0.0};
+
+	// The share of the way to the level its supplies keep it at (Trade::Updated) each moves in an hour,
+	// and the severity that level is 0 at.
+	double healthPerHour{0.0};
+	double happinessPerHour{0.0};
+	double fatalSeverity{0.0};
 
 	// The share of its full rate a region works at with its health at 0, and with its happiness at 0.
 	double healthWorkFloor{0.0};

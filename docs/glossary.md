@@ -164,7 +164,7 @@ the [planetary development plan](planetary-development-plan.md).
 ### Condition
 
 A region's [health](#health) and [happiness](#happiness), each 0 to 100. A shortage of essentials
-lowers both, scaled by its [severity](#severity); a turn with every essential met recovers them
+lowers the level they settle at, by its [severity](#severity); with every essential met it is 100
 (`Trade::Updated`, the `condition` block of `balance.yaml`). Condition sets the [work
 rate](#work-rate). See [the regional economy](economy.md).
 

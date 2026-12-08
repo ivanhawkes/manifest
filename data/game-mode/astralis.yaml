@@ -6,9 +6,9 @@
 skills:
   - skillId: SkillMining
   - skillId: SkillSmelting
-  - skillId: SkillLumber
-  - skillId: SkillHerbalism
   - skillId: SkillAgriculture
+  - skillId: SkillIrrigation
+  - skillId: SkillWaterTreatment
   - skillId: SkillAnimalHusbandry
   - skillId: SkillAnimalProcessing
   - skillId: SkillFoodProcessing

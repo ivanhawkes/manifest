@@ -86,16 +86,17 @@ optionalGoods:
       - {categoryId: CategoryLuxuryGoods}
       - {categoryId: CategoryTextiles}
 
-# Health and happiness, 0 to 100, in points per simulation hour: a loss scaled by the severity
-# of the shortage, a recovery only when every essential is met. Each condition's factor in the
+# Health and happiness, 0 to 100, settle at the level a region's supplies keep them at (D-138): 100 with
+# every need met, falling to 0 at fatalSeverity, one need of weight 1 wholly unmet, so half the water a
+# region needs keeps it at 50. Each moves its PerHour share of the way there in a simulation hour, half of
+# it in about two days for health and one for happiness. Each condition's factor in the
 # production work rate runs from its floor at 0 to 1 at 100: the worst health takes 35% of a region's
 # production (the user's, 2026-12-08), the worst happiness half.
 condition:
   initial: 100
-  healthLossPerHour: 6
-  happinessLossPerHour: 12
-  healthRecoveryPerHour: 3
-  happinessRecoveryPerHour: 6
+  healthPerHour: 0.0133
+  happinessPerHour: 0.0266
+  fatalSeverity: 0.2222
   healthWorkFloor: 0.65
   happinessWorkFloor: 0.5
 

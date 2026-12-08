@@ -90,11 +90,6 @@ categories:
       type: Entertainment
       description: Media, toys
   - category:
-      categoryId: CategoryFarmingEquipment
-      displayName: Farming Equipment
-      type: FarmingEquipment
-      description: Farming equipment
-  - category:
       categoryId: CategoryFerments
       displayName: Ferments
       type: Ferments
