@@ -95,8 +95,9 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
   in whole credits. The bill is reserved from the employer's account as the batch starts. An
   employer that cannot fund it starts none until sales refill its account.
 - **What does not sell is not made** ([D-144](decision-ledger.md#d-144)). An employer starts no batch of a good while
-  it holds more than a batch of it unsold, its own recipes' next inputs aside (`Glutted`). So at most two batches
-  pile up, and their makers earn nothing until some sell.
+  it holds more than five batches of it unsold (`production.unsoldBatches`), about five days' output, its own
+  recipes' next inputs aside (`Glutted`). So a few days without a ship send no one home; past that its makers earn
+  nothing for it until some sells.
 - **Finishing.** A finished batch's totes go into the employer's holding at its venue, the rest of
   its wages are paid, and the next batch starts with the work left over, in the same step. A
   finished batch whose totes would overfill the warehouse waits, finished, for room.

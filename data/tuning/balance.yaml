@@ -165,6 +165,9 @@ production:
   batchSeconds: 86400
   wageShare: 0.45
   recipeWageShare: 0.25
+  # An employer holding more than this many batches of a good unsold makes no more of it, and pays no wages for it,
+  # until some sell (D-144): five, so that people are not sent home each day no ship comes (the user's, 2026-12-09).
+  unsoldBatches: 5
 
 # A ship's onboard life support, while it relies on it.
 lifeSupport:

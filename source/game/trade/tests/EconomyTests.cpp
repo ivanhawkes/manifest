@@ -1132,9 +1132,10 @@ TEST_CASE("An employer stops making, and paying for, what does not sell")
 			batch = held();
 	}
 
-	// A batch unsold, one more made, and then none.
+	// Five batches unsold, one more made, and then none.
+	const std::uint64_t unsold = content.tuning.production.unsoldBatches * batch;
 	REQUIRE(batch > 0);
-	CHECK(held() == 2 * batch);
+	CHECK(held() == unsold + batch);
 	CHECK_FALSE(working());
 	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
 	const std::int64_t funds = hosted.Balance(Kind::EmployerAccount, kBriseisCoast);
@@ -1148,14 +1149,14 @@ TEST_CASE("An employer stops making, and paying for, what does not sell")
 		forwarded.world.FastForward(hosted.world.Clock().Step());
 	CHECK(forwarded.world.Save() == hosted.world.Save());
 
-	// Sold down to a batch, it works again.
+	// Sold down to five, it works again.
 	auto &holdings =
 	    hosted.world.Registry()
 	        .get<World::Stock>(hosted.identities.Find(Kind::Employer, std::string{kBriseisCoast}))
 	        .holdings;
 	for (World::Holding &holding : holdings)
 		if (holding.itemId == kMedical)
-			holding.available = batch;
+			holding.available = unsold;
 	hosted.world.Step();
 	CHECK(working());
 }

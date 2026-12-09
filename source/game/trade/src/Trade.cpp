@@ -1342,13 +1342,13 @@ bool Workable(
 
 
 // Whether what the row makes has stopped selling (D-144): of the totes the employer holds of it at the
-// row's venue, more than a batch is left once its recipes' next inputs are kept. One batch may be as
-// yet unoffered.
+// row's venue, more than production.unsoldBatches are left once its recipes' next inputs are kept.
 bool Glutted(
     const entt::registry &registry, const Rules &rules, const Economy &economy, const Row &row,
     std::uint64_t batch, std::uint64_t held)
 {
-	if (held <= batch)
+	const std::uint64_t most = rules.production.unsoldBatches * batch;
+	if (held <= most)
 		return false;
 	std::uint64_t kept = 0;
 	for (const Row &other : economy.made)
@@ -1358,7 +1358,7 @@ bool Glutted(
 				for (const Content::ItemTotes &input : InputsOf(other, *next))
 					if (input.itemId == row.itemId)
 						kept += input.totes;
-	return held > batch + kept;
+	return held > most + kept;
 }
 
 

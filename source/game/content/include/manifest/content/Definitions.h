@@ -228,6 +228,9 @@ struct ProductionTuning
 
 	// Its share for a batch of a recipe, of the value it adds to its inputs (L50).
 	double recipeWageShare{0.0};
+
+	// The batches of a good an employer may hold unsold before it makes no more of it (D-144).
+	std::uint64_t unsoldBatches{0};
 };
 
 struct LifeSupportTuning

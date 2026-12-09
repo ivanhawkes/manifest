@@ -257,7 +257,8 @@ void RegisterTypes()
 		RegisterType<ProductionTuning>("Manifest.ProductionTuning")
 		    .Field<&ProductionTuning::batchSeconds>("batchSeconds", kDefined)
 		    .Field<&ProductionTuning::wageShare>("wageShare", kDefined)
-		    .Field<&ProductionTuning::recipeWageShare>("recipeWageShare", kDefined);
+		    .Field<&ProductionTuning::recipeWageShare>("recipeWageShare", kDefined)
+		    .Field<&ProductionTuning::unsoldBatches>("unsoldBatches", kDefined);
 		RegisterType<LifeSupportTuning>("Manifest.LifeSupportTuning")
 		    .Field<&LifeSupportTuning::oxygenKilogramsPerOccupantDay>(
 		        "oxygenKilogramsPerOccupantDay", kDefined)

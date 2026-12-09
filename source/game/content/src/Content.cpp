@@ -970,6 +970,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    Fraction(tuning.production.recipeWageShare), "production.recipeWageShare",
 		    "must be in [0, 1]");
+		checker.Require(
+		    tuning.production.unsoldBatches >= 1 && tuning.production.unsoldBatches <= 1'000,
+		    "production.unsoldBatches", "must be in [1, 1000]");
 
 		checker.Require(
 		    Positive(tuning.lifeSupport.oxygenKilogramsPerOccupantDay),
