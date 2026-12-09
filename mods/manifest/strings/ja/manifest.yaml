@@ -8,6 +8,7 @@ manifest:
     travel: "航行"
     service: "整備"
     autopilot: "自動操縦"
+    regions: "地域"
   clock:
     dayAndTime: "{{screen.day}}日目 {{screen.minutes | time}}"
   start:
@@ -94,6 +95,16 @@ manifest:
     "off": "オフ"
     turn: "変更"
     apply: "適用"
+  regions:
+    title: "地域"
+    intro: "各地域の住民の状態と、地域の財政が全員に支払うベーシックインカムです。自分の地域が先に並びます。変更は「適用」を押すと反映されます。"
+    governor: "総督："
+    ungoverned: "総督なし"
+    health: "健康："
+    happiness: "幸福度："
+    treasury: "財政："
+    basicIncome: "ベーシックインカム"
+    amount: "1人1日あたりの金額（クレジット）"
   result:
     waiting: "送信済み。次のステップを待っています。"
     Succeeded: "完了。"

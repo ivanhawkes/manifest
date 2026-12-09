@@ -33,9 +33,10 @@ using Jettison::Ui::EventArgument;
 using Arguments = std::span<const EventArgument>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 8> kScreens{
-    ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket, ClientGame::kTravel,
-    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kServers};
+constexpr std::array<std::string_view, 9> kScreens{
+    ClientGame::kStart,  ClientGame::kCompany, ClientGame::kMarket,
+    ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
+    ClientGame::kFlight, ClientGame::kServers, ClientGame::kRegions};
 
 // What a frame gives the journey's fast-forward, of the 16.7 ms a frame has at 60 Hz: the rest
 // draws the frame.
@@ -233,6 +234,17 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("apply",
 	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
+	act("turnIncome",
+	    [](ClientModel &model, Arguments arguments) { model.TurnBasicIncome(Text(arguments)); });
+	act("adjustIncome",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustBasicIncome(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("applyIncome",
+	    [](ClientModel &model, Arguments arguments) { model.ApplyBasicIncome(Text(arguments)); });
 
 	// The picker's fields, the token's never shown in full (a password input) nor logged.
 	data.BindEvent("serverName", [this](Arguments arguments) { m_serverName = Text(arguments); });

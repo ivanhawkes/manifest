@@ -322,14 +322,14 @@ std::string Describe(const Query::RegionView &region)
 {
 	std::string text = std::format(
 	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, quota {} bps, "
-	    "fatigue {:.2f}, wage tax {} bps",
+	    "fatigue {:.2f}, basic income {} ({} credits a thousand a day), wage tax {} bps",
 	    region.regionId, region.planetId,
 	    region.governorId.empty() ? std::string{"open to founding"}
 	                              : std::format(
 	                                    "governed by {} ({}){}", region.governorName, region.governorId,
 	                                    region.playerGoverned ? ", a player's" : ""),
 	    region.population, region.health, region.happiness, region.quotaBps, region.fatigue,
-	    region.wageTaxBps);
+	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps);
 	if (region.treasury)
 		text += std::format(", treasury {} credits", *region.treasury);
 	if (region.development)
@@ -610,6 +610,12 @@ void ManifestConsole::RegisterCommands()
 	    "points of the normal rate of work, at a cost to its people's happiness and health; the "
 	    "principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandQuota(arguments); });
+	RegisterCommand(
+	    "income",
+	    "income [principal] <region> <on|off> <credits>: queues a governor's basic income for its "
+	    "region, credits for each thousand of its people a day from its treasury; the principal only "
+	    "when not connected",
+	    3, 4, [this](Arguments arguments) { return CommandIncome(arguments); });
 	RegisterCommand(
 	    "fare",
 	    "fare [principal] <gate> <scale bps>: queues an operator's fare scale for its gate, in basis "
@@ -1389,6 +1395,16 @@ std::string ManifestConsole::CommandQuota(Arguments arguments)
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Trade::kVersion));
+}
+
+
+std::string ManifestConsole::CommandIncome(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 3> kNames{"region", "on|off", "credits"};
+	const Arguments o = Operands(arguments, 0, "income", kNames, 0);
+	return Queue(
+	    arguments, 0, Trade::kSetBasicIncome, Trade::kVersion,
+	    Encode(Trade::SetBasicIncome{o[0], ParseSwitch(o[1]), ParseCredits(o[2])}, Trade::kVersion));
 }
 
 

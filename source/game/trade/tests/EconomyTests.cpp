@@ -1014,6 +1014,153 @@ TEST_CASE("A governor's quota drives the work on at once, and wears its people d
 }
 
 
+TEST_CASE("A governor's basic income goes from the treasury to everyone alike, while it lasts")
+{
+	using Manifest::Command::Actor;
+	using Manifest::Command::ActorKind;
+	using Manifest::Command::Result;
+
+	// A thousand people who make nothing and need nothing.
+	ContentSet content = OneBatch();
+	content.tuning.needs.clear();
+	content.tuning.optionalGoods.clear();
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kPhestosHighlands || region.regionId == "RegionPhestosVale")
+			region.population = 1'000.0;
+	constexpr std::string_view kVale = "RegionPhestosVale";
+	Hosted hosted{content};
+	const Actor ada{ActorKind::Principal, "Ada"};
+	REQUIRE(
+	    hosted.Run(
+	        Actor{ActorKind::Administrator, "host"}, Manifest::Company::kProvision,
+	        Manifest::Company::kVersion,
+	        Manifest::Company::Provision{"Ada", "Ada", "Co", "Kestrel"}) == Result::Succeeded);
+	const auto set = [&](std::string_view region, bool enabled, std::int64_t perThousand)
+	{
+		return hosted.Run(
+		    ada, kSetBasicIncome, kVersion, SetBasicIncome{std::string{region}, enabled, perThousand});
+	};
+	const std::int64_t most = content.tuning.economy.basicIncome.most;
+	CHECK(set("RegionNowhere", true, 500) == Result::UnknownTarget);
+	CHECK(set(kVale, true, 500) == Result::NotAuthorised);
+	hosted.GovernorOf(kVale).principalId = ada.id;
+	CHECK(set(kVale, true, -1) == Result::InvalidQuantity);
+	CHECK(set(kVale, true, most + 1) == Result::RateTooHigh);
+	CHECK_FALSE(hosted.RegionOf(kVale).basicIncomeOn);
+
+	// An amount set but not turned on pays nothing; turned on, 1,440 a day is a credit a turn.
+	const std::int64_t treasury = hosted.Balance(Kind::PublicAccount, kVale);
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kVale);
+	const std::vector<World::ClassHome> before =
+	    hosted.Get<World::Pantry>(Kind::Household, kVale).classes;
+	REQUIRE(set(kVale, false, 1'440) == Result::Succeeded);
+	hosted.StepTo(600);
+	CHECK(hosted.Balance(Kind::PublicAccount, kVale) == treasury);
+	REQUIRE(set(kVale, true, 1'440) == Result::Succeeded);
+	hosted.StepTo(1'200);
+	CHECK(hosted.Balance(Kind::PublicAccount, kVale) == treasury - 10);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kVale) == households + 10);
+	const std::vector<World::ClassHome> &after =
+	    hosted.Get<World::Pantry>(Kind::Household, kVale).classes;
+	for (std::size_t at = 0; at < after.size(); ++at)
+		CHECK(
+		    after[at].funds - before[at].funds ==
+		    doctest::Approx(10.0 * content.tuning.classes[at].people).epsilon(0.001));
+
+	Hosted loaded{content};
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.RegionOf(kVale).basicIncomeOn);
+	CHECK(loaded.RegionOf(kVale).basicIncome == 1'440);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// The treasury pays what it has and no more.
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::PublicAccount, std::string{kVale}))
+	    .balance = 3;
+	hosted.StepTo(1'800);
+	CHECK(hosted.Balance(Kind::PublicAccount, kVale) == 0);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kVale) == households + 13);
+
+	// Parts of a credit are made up over a day's turns.
+	std::int64_t day = 0;
+	for (std::uint64_t turn = 0; turn < 1'440; ++turn)
+		day += BasicIncomeDue(250, 1'234.0, turn, 1.0 / 1'440.0);
+	CHECK(day == 308);
+}
+
+
+TEST_CASE("An AI governor pays a basic income while its people work below their best, as it can afford")
+{
+	const Content::BasicIncomeTuning tuning{1'000, 50, 0.95, 0.98, 60.0};
+	constexpr double kRich = 1e9;
+	constexpr double kPeople = 100'000.0;
+	CHECK(SteeredIncome(0, 0.9, kRich, kPeople, tuning) == 50);
+	CHECK(SteeredIncome(50, 0.9, kRich, kPeople, tuning) == 100);
+	CHECK(SteeredIncome(1'000, 0.9, kRich, kPeople, tuning) == 1'000);
+	CHECK(SteeredIncome(300, 0.96, kRich, kPeople, tuning) == 300);
+	CHECK(SteeredIncome(300, 0.99, kRich, kPeople, tuning) == 250);
+	CHECK(SteeredIncome(0, 1.0, kRich, kPeople, tuning) == 0);
+
+	// 600,000 credits pay 100,000 people 100 a thousand for 60 days.
+	CHECK(SteeredIncome(300, 0.9, 600'000.0, kPeople, tuning) == 100);
+	CHECK(SteeredIncome(300, 0.9, 0.0, kPeople, tuning) == 0);
+	CHECK(SteeredIncome(300, 0.9, kRich, 0.0, tuning) == 0);
+}
+
+
+TEST_CASE("An employer stops making, and paying for, what does not sell")
+{
+	// Sold to no one: its broker has no credits to bid with.
+	const ContentSet content = OneBatch();
+	Hosted hosted{content};
+	const auto broke = [&]
+	{
+		hosted.world.Registry()
+		    .get<World::Account>(hosted.identities.Find(Kind::BrokerAccount, std::string{kBriseis}))
+		    .balance = 0;
+	};
+	const auto held = [&] { return hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical); };
+	const auto working = [&]
+	{ return !hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.empty(); };
+	broke();
+	std::uint64_t batch = 0;
+	while (hosted.world.Clock().Step() < 7'200)
+	{
+		hosted.world.Step();
+		broke();
+		if (batch == 0)
+			batch = held();
+	}
+
+	// A batch unsold, one more made, and then none.
+	REQUIRE(batch > 0);
+	CHECK(held() == 2 * batch);
+	CHECK_FALSE(working());
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
+	const std::int64_t funds = hosted.Balance(Kind::EmployerAccount, kBriseisCoast);
+	Hosted forwarded{content};
+	forwarded.world.Load(hosted.world.Save());
+	for (int step = 0; step < 50; ++step)
+		hosted.world.Step();
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households);
+	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == funds);
+	while (forwarded.world.Clock().Step() < hosted.world.Clock().Step())
+		forwarded.world.FastForward(hosted.world.Clock().Step());
+	CHECK(forwarded.world.Save() == hosted.world.Save());
+
+	// Sold down to a batch, it works again.
+	auto &holdings =
+	    hosted.world.Registry()
+	        .get<World::Stock>(hosted.identities.Find(Kind::Employer, std::string{kBriseisCoast}))
+	        .holdings;
+	for (World::Holding &holding : holdings)
+		if (holding.itemId == kMedical)
+			holding.available = batch;
+	hosted.world.Step();
+	CHECK(working());
+}
+
+
 TEST_CASE("An AI governor steers its wage tax each day towards its budget, within its bounds")
 {
 	// Briseis Coast's 25,000 people commit 500,000 credits and its treasury holds less; Phestos Vale's

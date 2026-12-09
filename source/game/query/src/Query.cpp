@@ -118,6 +118,8 @@ Snapshot Observe(
 		view.wageTaxBps = region.wageTaxBps;
 		view.quotaBps = region.quotaBps;
 		view.fatigue = region.fatigue;
+		view.basicIncomeOn = region.basicIncomeOn;
+		view.basicIncome = region.basicIncome;
 		std::string_view director;
 		if (!region.governorId.empty())
 		{

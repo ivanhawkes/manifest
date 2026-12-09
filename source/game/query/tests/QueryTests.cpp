@@ -271,6 +271,7 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK(north.population == 25'000.0);
 	CHECK(north.health == 100.0);
 	CHECK(north.wageTaxBps == 1500);
+	CHECK_FALSE(north.basicIncomeOn);
 	CHECK(north.treasury == 1'200'000);
 	CHECK(north.queue.empty());
 	CHECK(north.development == World::Development{true, 50'000});

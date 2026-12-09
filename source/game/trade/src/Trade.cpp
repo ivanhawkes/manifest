@@ -1341,13 +1341,39 @@ bool Workable(
 }
 
 
-// A new batch of the row, its wages reserved from the employer's account and its inputs used from its
-// holdings at the row's venue: none when it cannot fund them, or lacks one.
-std::optional<World::Batch> Start(
-    SimWorld &world, Ledger &ledger, const Rules &rules, const std::string &regionId, const Row &row)
+// Whether what the row makes has stopped selling (D-144): of the totes the employer holds of it at the
+// row's venue, more than a batch is left once its recipes' next inputs are kept. One batch may be as
+// yet unoffered.
+bool Glutted(
+    const entt::registry &registry, const Rules &rules, const Economy &economy, const Row &row,
+    std::uint64_t batch, std::uint64_t held)
 {
+	if (held <= batch)
+		return false;
+	std::uint64_t kept = 0;
+	for (const Row &other : economy.made)
+		if (other.pRecipe != nullptr && other.venueId == row.venueId &&
+		    Workable(registry, rules, economy.regionId, other))
+			if (const std::optional<World::Batch> next = Plan(rules, other))
+				for (const Content::ItemTotes &input : InputsOf(other, *next))
+					if (input.itemId == row.itemId)
+						kept += input.totes;
+	return held > batch + kept;
+}
+
+
+// A new batch of the row, its wages reserved from the employer's account and its inputs used from its
+// holdings at the row's venue: none when it cannot fund them, lacks one, or is not selling what it
+// makes.
+std::optional<World::Batch> Start(
+    SimWorld &world, Ledger &ledger, const Rules &rules, const Economy &economy, const Row &row)
+{
+	const std::string &regionId = economy.regionId;
 	std::optional<World::Batch> batch = Plan(rules, row);
-	if (!batch || !Workable(world.Registry(), rules, regionId, row))
+	if (!batch || !Workable(world.Registry(), rules, regionId, row) ||
+	    Glutted(
+	        world.Registry(), rules, economy, row, batch->totes,
+	        ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available))
 		return std::nullopt;
 	World::Account &account = ledger.Account(Kind::EmployerAccount, regionId);
 	if (account.balance < batch->wages)
@@ -1431,8 +1457,7 @@ void Produce(SimWorld &world, const Rules &rules)
 				auto batch = find();
 				if (batch == production.batches.end())
 				{
-					std::optional<World::Batch> started =
-					    Start(world, ledger, rules, economy.regionId, row);
+					std::optional<World::Batch> started = Start(world, ledger, rules, economy, row);
 					if (!started)
 						break;
 					const auto at = std::ranges::lower_bound(
@@ -1849,6 +1874,26 @@ void Households(SimWorld &world, const Rules &rules)
 			Earn(pantry.classes, classes, balance() - funds);
 		else
 			PayTogether(pantry.classes, people, funds - balance());
+
+		// The basic income, as far as the treasury has it, to everyone alike.
+		if (const World::Region &region = registry.get<const World::Region>(regionEntity);
+		    region.basicIncomeOn && region.basicIncome > 0)
+		{
+			Ledger ledger{registry, rules.identities};
+			World::Account &treasury = ledger.Account(Kind::PublicAccount, economy.regionId);
+			const std::int64_t paid = std::clamp<std::int64_t>(
+			    BasicIncomeDue(
+			        region.basicIncome, population, world.Clock().Step() / rules.turnSteps,
+			        rules.intervalSeconds / kSecondsPerDay),
+			    0, std::max<std::int64_t>(treasury.balance, 0));
+			if (ledger.Credit(Kind::HouseholdAccount, economy.regionId, paid))
+			{
+				treasury.balance -= paid;
+				ledger.Commit();
+				for (std::size_t at = 0; at < classes.size(); ++at)
+					pantry.classes[at].funds += static_cast<double>(paid) * classes[at].people;
+			}
+		}
 		double variety = 0.0;
 		if (population > 0.0 && !economy.venueId.empty())
 		{
@@ -1987,9 +2032,29 @@ Result WageTaxSet(SimWorld &world, const Rules &rules, const Actor &actor, const
 }
 
 
+// SetBasicIncome, from the principal directing the region's governor, checked before it writes.
+Result BasicIncomeSet(
+    SimWorld &world, const Rules &rules, const Actor &actor, const SetBasicIncome &set)
+{
+	if (const Result directs = Directs(world.Registry(), rules, actor, set.regionId);
+	    directs != Result::Succeeded)
+		return directs;
+	if (set.perThousand < 0)
+		return Result::InvalidQuantity;
+	if (set.perThousand > rules.pContent->tuning.economy.basicIncome.most)
+		return Result::RateTooHigh;
+	World::Region &region =
+	    world.Registry().get<World::Region>(Require(rules, Kind::Region, set.regionId));
+	region.basicIncomeOn = set.enabled;
+	region.basicIncome = set.perThousand;
+	return Result::Succeeded;
+}
+
+
 // Each AI governor's wage-tax rate steered towards its budget as the day's last step ends (D-120),
 // the regions in the scenario's order: up a step while its treasury holds less than its commitments,
-// down one while it holds more than the surplus share of them, within the bounds.
+// down one while it holds more than the surplus share of them, within the bounds. And its basic income
+// (D-145), towards its people working at their full rate.
 void Steer(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -2013,6 +2078,11 @@ void Steer(SimWorld &world, const Rules &rules)
 		    commitments * static_cast<double>(rule.surplusBps))
 			region.wageTaxBps -= rule.stepBps;
 		region.wageTaxBps = std::clamp(region.wageTaxBps, rule.minBps, rule.maxBps);
+		region.basicIncome = SteeredIncome(
+		    region.basicIncomeOn ? region.basicIncome : 0,
+		    WorkRate(region.health, region.happiness, rules.condition), treasury, region.population,
+		    rules.pContent->tuning.economy.basicIncome);
+		region.basicIncomeOn = region.basicIncome > 0;
 	}
 }
 
@@ -2184,6 +2254,9 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 			    {
 				    const std::optional<World::Batch> planned = Plan(rules, row);
 				    due = planned &&
+				          !Glutted(
+				              registry, rules, economy, row, planned->totes,
+				              Available(registry, employer, row.venueId, row.itemId)) &&
 				          registry.get<const World::Account>(
 				                      Require(rules, Kind::EmployerAccount, economy.regionId))
 				                  .balance >= planned->wages &&
@@ -2363,6 +2436,10 @@ void RegisterTypes()
 		RegisterType<SetQuota>("Manifest.Trade.SetQuota")
 		    .Field<&SetQuota::regionId>("regionId", kSaved)
 		    .Field<&SetQuota::quotaBps>("quotaBps", kSaved);
+		RegisterType<SetBasicIncome>("Manifest.Trade.SetBasicIncome")
+		    .Field<&SetBasicIncome::regionId>("regionId", kSaved)
+		    .Field<&SetBasicIncome::enabled>("enabled", kSaved)
+		    .Field<&SetBasicIncome::perThousand>("perThousand", kSaved);
 		return true;
 	}();
 	(void)registered;
@@ -2401,6 +2478,10 @@ void Register(
 	    std::string{kSetQuota}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetQuota &set)
 	    { return QuotaSet(on, *rules, actor, set); });
+	requests.Register<SetBasicIncome>(
+	    std::string{kSetBasicIncome}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const SetBasicIncome &set)
+	    { return BasicIncomeSet(on, *rules, actor, set); });
 
 	using Jettison::Ecs::Access;
 	const Access writes = Access::Of<World::Order>()
@@ -2530,7 +2611,7 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 		Ledger ledger{registry, identities};
 		for (const Row &row : economy.made)
 		{
-			std::optional<World::Batch> batch = Start(world, ledger, *rules, economy.regionId, row);
+			std::optional<World::Batch> batch = Start(world, ledger, *rules, economy, row);
 			phase = std::fmod(phase + std::numbers::phi, 1.0);
 			if (!batch)
 				continue;

@@ -94,6 +94,9 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
   full rate. Its gross wage bill is `production.wageShare` of the output's value at its base price,
   in whole credits. The bill is reserved from the employer's account as the batch starts. An
   employer that cannot fund it starts none until sales refill its account.
+- **What does not sell is not made** ([D-144](decision-ledger.md#d-144)). An employer starts no batch of a good while
+  it holds more than a batch of it unsold, its own recipes' next inputs aside (`Glutted`). So at most two batches
+  pile up, and their makers earn nothing until some sell.
 - **Finishing.** A finished batch's totes go into the employer's holding at its venue, the rest of
   its wages are paid, and the next batch starts with the work left over, in the same step. A
   finished batch whose totes would overfill the warehouse waits, finished, for room.
@@ -281,6 +284,19 @@ So a short push pays and a long one costs. At the most, a region makes 1.5 times
 day and less than usual by the seventh, and settles at 0.87. A tenth over the normal rate, kept up, about breaks
 even. An AI governor never sets one. Every player sees each region's
 (`Query::RegionView::quotaBps`) and its people's fatigue, and the console's `quota` command sends the player's.
+
+### Basic income
+
+A region's treasury may pay its people a basic income ([D-145](decision-ledger.md#d-145)), everyone alike, so it
+matters most to the poorest classes. `Manifest.Trade.SetBasicIncome`
+(`Trade::SetBasicIncome{regionId, enabled, perThousand}`), sent by the principal directing its governor, turns it on
+or off and sets its amount, in credits for each thousand people a day up to `economy.basicIncome.most` (2,000),
+refused as the wage tax is. It is paid each turn before the households buy, as far as the treasury has it.
+
+An AI governor decides its own as each day ends, to keep its region productive (`Trade::SteeredIncome`): 50 more
+while its people work at less than 95% of their full rate, 50 less while at more than 98%, and never more than its
+treasury could pay for 60 days. The regions screen of the [client](client.md) shows every region's, and the player
+sets their own there or with the console's `income` command.
 
 ### Fast-forward
 

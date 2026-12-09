@@ -1021,6 +1021,12 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetQuota: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", quota 12000 bps");
 
+	// And its basic income.
+	Execute(session, "income Ada RegionGlaukosNorth on 250");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetBasicIncome: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, ", basic income on (250 credits a thousand a day)");
+
 	// A gate's fare, of which this scenario has none.
 	Execute(session, "fare Ada GatePhestosKeleos 5000");
 	MANIFEST_CHECK_CONTAINS(

@@ -116,7 +116,7 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
   start) are to show what follows.
 - **Why the two went broke:** each makes its yards' pulse units, 50,000 a day at `economyScale`, 225,000 credits of wages for fuel
   no one buys. Nearly broke from the start (e15), they went on feeding their people, health 100 at day 5, but spent
-  everything on wages and none on upkeep, down to 33%. The yards now make 2,000 a day (`pulseUnitsPerDay`). An
-  employer still pays to make whatever does not sell; whether it should stop is for the user.
+  everything on wages and none on upkeep, down to 33%. An employer now
+  makes no more of what does not sell ([D-144](../../../decision-ledger.md#d-144), the user's).
 - **Fewer ships, at day 15:** 5 ships leave 13 regions of 22 short, health at 86 and the saddest region at 40.
   With 10, at day 14, 6 are short and health is 97.

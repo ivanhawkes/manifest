@@ -126,6 +126,10 @@ struct RegionView
 	int wageTaxBps{0};
 	int quotaBps{0};
 	double fatigue{0.0};
+
+	// Its basic income, in credits for each thousand of its people a day (D-145).
+	bool basicIncomeOn{false};
+	std::int64_t basicIncome{0};
 	std::optional<std::int64_t> treasury{};
 
 	// Its projects in its queue's order, done and cancelled ones among them.

@@ -89,8 +89,8 @@ were still falling, so where they settle is to be read later.
 At hour 240 the destitute own 49%, the working poor 51%, the working class 75% and the rest 99%; happiness is 77.6, the worst
 region 65, and health holds at 98.7. The first two are buying next to nothing: wages come to some 0.9 credits a head a day, so
 the working poor's share is about 0.22, where the essentials cost 0.4. Left alone, both go towards owning nothing, the working class
-towards half. The treasuries hold 0.5 to 15 million credits each, mostly unspent, so a benefit a governor may pay is one
-answer, for the user to settle.
+towards half. The treasuries hold 0.5 to 15 million credits each, mostly unspent, so a governor may now pay
+a [basic income](../../../economy.md#basic-income) ([D-145](../../../decision-ledger.md#d-145), the user's).
 
 At day 15 they own 35%, 38%, 65% and 99 to 100%. Happiness is 75 and nearly level, the new ranks' public works making up for
 some of what is lost; the worst region is at 60.

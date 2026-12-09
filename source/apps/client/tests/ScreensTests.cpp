@@ -101,7 +101,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 
 	for (const std::string_view screen :
 	     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
-	      ClientGame::kCompany})
+	      ClientGame::kRegions, ClientGame::kCompany})
 	{
 		CAPTURE(screen);
 		REQUIRE(game.Press(std::string{"nav-"} + std::string{screen}));
@@ -133,6 +133,42 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	    game.Model()->Snapshot().companies.at(0).ships.at(0).policy ==
 	    Manifest::World::Policy{false, 0, 0, 500, true, 200});
 	CHECK_FALSE(game.Model()->View().ships.at(0).edited);
+
+	// A region's basic income, the player's to set once they govern it, sent by Apply.
+	const auto redraw = [&]
+	{
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	game.Show(ClientGame::kRegions);
+	redraw();
+	const Jettison::Ui::DocumentHandle regions = game.Document(ClientGame::kRegions);
+	CHECK(ui.ElementText(regions, "income-0") == "0.00");
+	game.Model()->TurnBasicIncome(game.Model()->View().regions.at(0).regionId);
+	redraw();
+	CHECK_FALSE(game.Model()->View().regions.at(0).edited);
+	entt::registry &registry = session->World().Registry();
+	for (const auto &[entity, region, identity] :
+	     registry.view<const Manifest::World::Region, const Manifest::World::Identity>().each())
+		if (identity.id == "RegionPhestosVale")
+			for (const auto &[at, organisation, named] :
+			     registry.view<Manifest::World::Organisation, const Manifest::World::Identity>().each())
+				if (named.id == region.governorId)
+					organisation.principalId = game.Model()->View().principal;
+	redraw();
+	CHECK(ui.ElementText(regions, "region-0") == "RegionPhestosVale");
+	for (const char *pButton : {"income-turn-0", "income-more-0", "income-more-0", "income-less-0"})
+		REQUIRE(game.Press(pButton));
+	redraw();
+	CHECK(ui.ElementText(regions, "income-0") == "0.05");
+	REQUIRE(game.Press("income-apply-0"));
+	session->World().Step();
+	redraw();
+	const Manifest::Client::RegionRow &vale = game.Model()->View().regions.at(0);
+	CHECK(vale.basicIncomeOn);
+	CHECK(vale.basicIncome == 0.05);
+	CHECK_FALSE(vale.edited);
 
 	game.Show(ClientGame::kMarket);
 	ui.Update(0.0);
@@ -176,7 +212,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 		ui.SetLanguage(language);
 		for (const std::string_view screen :
 		     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
-		      ClientGame::kCompany})
+		      ClientGame::kRegions, ClientGame::kCompany})
 		{
 			CAPTURE(screen);
 			game.Show(screen);

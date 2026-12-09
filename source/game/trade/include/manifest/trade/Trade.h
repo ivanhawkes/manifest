@@ -70,6 +70,17 @@ struct SetQuota
 	int quotaBps{0};
 };
 
+// The command by which the principal directing a region's governor sets whether its treasury pays its
+// people a basic income (D-145) and how much, in credits for each thousand of them a day, from the next
+// turn. It checks as SetWageTax does, the amount at least 0 (InvalidQuantity) and at most the tuning's
+// economy.basicIncome.most (RateTooHigh).
+struct SetBasicIncome
+{
+	std::string regionId;
+	bool enabled{false};
+	std::int64_t perThousand{0};
+};
+
 // Raised (SimWorld::Events) as whole totes leave the world: a household's opened into its pantry, a
 // project's inputs as its work starts, a hold's opened totes used up for its ship's life support or
 // magazine, and reaction mass bought straight into a ship's tanks. Presentation's, and a ledger's that
@@ -96,6 +107,7 @@ inline constexpr std::string_view kPlace = "Manifest.Trade.Place";
 inline constexpr std::string_view kCancel = "Manifest.Trade.Cancel";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";
+inline constexpr std::string_view kSetBasicIncome = "Manifest.Trade.SetBasicIncome";
 inline constexpr std::uint32_t kVersion = 1;
 
 // One matching pass settles at most this many fills, and one side of a venue's book for one item

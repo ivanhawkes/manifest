@@ -19,6 +19,7 @@
 #include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
 #include <manifest/remote/Client.h>
+#include <manifest/trade/Trade.h>
 
 namespace Manifest::Client
 {
@@ -131,6 +132,24 @@ struct TenderRow
 	bool operator==(const TenderRow &) const = default;
 };
 
+// A region as the regions screen shows it: its health and happiness in whole points, and its basic
+// income in credits a person a day. Governed by the player, it has its treasury, and the player's
+// changes not yet applied among it when edited.
+struct RegionRow
+{
+	std::string regionId;
+	std::string governorName;
+	std::int64_t health{0};
+	std::int64_t happiness{0};
+	bool basicIncomeOn{false};
+	double basicIncome{0.0};
+	bool governed{false};
+	std::int64_t treasury{0};
+	bool edited{false};
+
+	bool operator==(const RegionRow &) const = default;
+};
+
 // What the client's screens show (docs/client.md, "Screens"), made from the player's snapshot alone.
 // The screens act on the company's first ship, the only one the first loop has. The destinations are
 // the venues the player has a market report of, but where the ship is docked; the travel settings are
@@ -155,6 +174,9 @@ struct Screen
 	bool tendersKnown{false};
 	std::vector<TenderRow> tenders;
 	std::vector<std::string> destinations;
+
+	// The player's own first.
+	std::vector<RegionRow> regions;
 	std::int64_t thrustPercent{0};
 	std::int64_t accelerationTenths{0};
 	bool fastForward{true};
@@ -333,6 +355,14 @@ class ClientModel
 
 	Command::Receipt ApplyAutopilot(const std::string &shipId);
 
+	// The basic income of a region the player governs, turned on or off, or its amount moved by steps,
+	// on the screen alone until ApplyBasicIncome sends both, kept as AdjustAutopilot's changes are.
+	void TurnBasicIncome(const std::string &regionId);
+
+	void AdjustBasicIncome(const std::string &regionId, std::int64_t steps);
+
+	Command::Receipt ApplyBasicIncome(const std::string &regionId);
+
 	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
 	// way: of a server's world, as its newest snapshot shows it.
 	void SetFastForward(bool enabled);
@@ -387,6 +417,12 @@ class ClientModel
 
 	// The ships' standing trade policies as the player has changed them and not yet had them so.
 	std::map<std::string, World::Policy> m_drafts;
+
+	// The basic incomes, by region, likewise.
+	std::map<std::string, Trade::SetBasicIncome> m_incomeDrafts;
+
+	// The region's draft, made from what it pays now; none for a region the player does not govern.
+	Trade::SetBasicIncome *IncomeDraft(const std::string &regionId);
 	Remote::Client *m_pRemote{nullptr};
 	std::unique_ptr<Remote::Client> m_pRedialled;
 	Dial m_dial;

@@ -14,6 +14,7 @@
 			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
 			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 		</div>
 		<h1>[[manifest.travel.title]]</h1>
 		<p>[[manifest.travel.thrust]] <span id="thrust">{{screen.thrustPercent}}</span>%</p>

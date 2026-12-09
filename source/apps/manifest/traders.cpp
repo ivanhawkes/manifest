@@ -329,11 +329,12 @@ void Report(
 		    std::format(
 		        "region {}: rank {:.2f} kept {:.2f} health {:.0f} happiness {:.0f} treasury {}k "
 		        "employer "
-		        "{}k households {}k {}{}\n",
+		        "{}k households {}k tax {} income {} {}{}\n",
 		        identity.id, ranks / skills, kept / skills, region.health, region.happiness,
 		        accounts[identity.id][Kind::PublicAccount],
 		        accounts[identity.id][Kind::EmployerAccount],
-		        accounts[identity.id][Kind::HouseholdAccount], building[identity.id],
+		        accounts[identity.id][Kind::HouseholdAccount], region.wageTaxBps,
+		        region.basicIncomeOn ? region.basicIncome : 0, building[identity.id],
 		        unmet[identity.id])
 		        .c_str(),
 		    stdout);

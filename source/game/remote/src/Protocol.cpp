@@ -81,6 +81,8 @@ void RegisterTypes()
 		    .Field<&Query::RegionView::wageTaxBps>("wageTaxBps", kSaved)
 		    .Field<&Query::RegionView::quotaBps>("quotaBps", kSaved)
 		    .Field<&Query::RegionView::fatigue>("fatigue", kSaved)
+		    .Field<&Query::RegionView::basicIncomeOn>("basicIncomeOn", kSaved)
+		    .Field<&Query::RegionView::basicIncome>("basicIncome", kSaved)
 		    .Field<&Query::RegionView::treasury>("treasury", kSaved)
 		    .Field<&Query::RegionView::queue>("queue", kSaved)
 		    .Field<&Query::RegionView::development>("development", kSaved);

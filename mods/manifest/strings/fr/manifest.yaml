@@ -8,6 +8,7 @@ manifest:
     travel: "Voyage"
     service: "Entretien"
     autopilot: "Pilote auto"
+    regions: "Régions"
   clock:
     dayAndTime: "Jour {{screen.day}}, {{screen.minutes | time}}"
   start:
@@ -94,6 +95,16 @@ manifest:
     "off": "Non"
     turn: "Changer"
     apply: "Appliquer"
+  regions:
+    title: "Régions"
+    intro: "L’état des habitants de chaque région et le revenu de base que son trésor verse à tous. Vos régions d’abord. Les changements attendent Appliquer."
+    governor: "Gouverneur :"
+    ungoverned: "Sans gouverneur"
+    health: "Santé :"
+    happiness: "Bonheur :"
+    treasury: "Trésor :"
+    basicIncome: "Revenu de base"
+    amount: "Montant par personne et par jour, en crédits"
   result:
     waiting: "Envoyé ; en attente de l’étape suivante."
     Succeeded: "Fait."

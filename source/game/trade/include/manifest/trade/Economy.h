@@ -71,6 +71,17 @@ void Earn(
     std::span<World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
     double credits);
 
+// What a basic income of the credits given for each thousand people a day comes to in a turn, the turns
+// counted from 0 and each the days given long: whole credits, the parts of one made up over the turns.
+std::int64_t BasicIncomeDue(
+    std::int64_t perThousand, double population, std::uint64_t turn, double days);
+
+// The basic income an AI governor pays after a day of the one given, its people working at the share of
+// their full rate given (Content::BasicIncomeTuning); 0 for none.
+std::int64_t SteeredIncome(
+    std::int64_t perThousand, double worked, double treasury, double population,
+    const Content::BasicIncomeTuning &tuning);
+
 // The classes pay the credits by the weights given, each no more than it has, and what that leaves
 // unpaid by what each has left.
 void PayTogether(std::span<World::ClassHome> homes, std::span<const double> weights, double credits);

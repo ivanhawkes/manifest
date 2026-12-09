@@ -19,6 +19,17 @@ economy:
     stepBps: 100
     reservePerPerson: 20
     surplusBps: 50000
+  # A region's basic income (D-145, the user's, 2026-12-09), in credits for each thousand of its people a day,
+  # everyone alike, from its treasury: the most its governor may pay. An AI governor moves its own a step as
+  # each day ends, up while its people work at less than needBelow of their full rate, down while at more than
+  # enoughAbove, and pays no more than its treasury could for reserveDays. A day's essentials cost 400 and the
+  # household goods about as much again. First guesses.
+  basicIncome:
+    most: 2000
+    step: 50
+    needBelow: 0.95
+    enoughAbove: 0.98
+    reserveDays: 60
 
 # The household's essential needs, each by the people it feeds: a rate per 1,000 people per
 # simulation day, in its unit, met by any of its items 1:1 in that unit. Weights combine the

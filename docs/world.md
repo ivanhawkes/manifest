@@ -421,7 +421,7 @@ CHECK(adas.companies[0].companyId == "Company1");
 | `Manifest.Company.Found` | 1 | principal | [governance](governance.md) |
 | `Manifest.Company.Claim`, `Apply`, `SetLicence` | 1 | principal | [companies](companies.md) |
 | `Manifest.Trade.Place`, `Cancel` | 1 | principal | [trading](trading.md) |
-| `Manifest.Trade.SetWageTax`, `SetQuota` | 1 | principal | [economy](economy.md) |
+| `Manifest.Trade.SetWageTax`, `SetQuota`, `SetBasicIncome` | 1 | principal | [economy](economy.md) |
 | `Manifest.Travel.Travel`, `SetFareScale` | 3 | principal | [travel](travel.md) |
 | `Manifest.Policy.Set` | 2 | principal | [policies](policies.md) |
 | `Manifest.Procurement.Queue`, `SetDevelopment`, `CancelProject`, `Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` | 1 | principal | [governance](governance.md) |

@@ -8,6 +8,7 @@ manifest:
     travel: "Reisen"
     service: "Wartung"
     autopilot: "Autopilot"
+    regions: "Regionen"
   clock:
     dayAndTime: "Tag {{screen.day}}, {{screen.minutes | time}}"
   start:
@@ -94,6 +95,16 @@ manifest:
     "off": "Aus"
     turn: "Ändern"
     apply: "Anwenden"
+  regions:
+    title: "Regionen"
+    intro: "Wie es den Menschen jeder Region geht und welches Grundeinkommen ihre Kasse allen zahlt. Eigene Regionen zuerst. Änderungen warten auf Anwenden."
+    governor: "Gouverneur:"
+    ungoverned: "Kein Gouverneur"
+    health: "Gesundheit:"
+    happiness: "Zufriedenheit:"
+    treasury: "Kasse:"
+    basicIncome: "Grundeinkommen"
+    amount: "Betrag je Person und Tag, in Credits"
   result:
     waiting: "Gesendet; warte auf den nächsten Schritt."
     Succeeded: "Erledigt."

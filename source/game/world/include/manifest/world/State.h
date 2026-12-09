@@ -106,6 +106,12 @@ struct Region
 	// wears off as they rest.
 	double fatigue{0.0};
 
+	// Whether its treasury pays its people a basic income (D-145), and how much: credits for each
+	// thousand of them a day, 0 to the tuning's basicIncome.most, posted to every player and set by its
+	// governor.
+	bool basicIncomeOn{false};
+	std::int64_t basicIncome{0};
+
 	bool operator==(const Region &) const = default;
 };
 

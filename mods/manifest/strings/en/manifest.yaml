@@ -9,6 +9,7 @@ manifest:
     travel: Travel
     service: Service
     autopilot: Autopilot
+    regions: "Regions"
   clock:
     dayAndTime: "Day {{screen.day}}, {{screen.minutes | time}}"
   start:
@@ -95,6 +96,16 @@ manifest:
     "off": "Off"
     turn: Change
     apply: Apply
+  regions:
+    title: "Regions"
+    intro: "How each region's people fare, and the basic income its treasury pays everyone there. Your own regions come first. Changes wait for Apply."
+    governor: "Governor:"
+    ungoverned: "No governor"
+    health: "Health:"
+    happiness: "Happiness:"
+    treasury: "Treasury:"
+    basicIncome: "Basic income"
+    amount: "Amount a person a day, in credits"
   result:
     waiting: Sent; waiting for the next step.
     Succeeded: "Done."

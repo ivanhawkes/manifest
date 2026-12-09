@@ -1,0 +1,48 @@
+<rml>
+<head>
+	<title>[[manifest.regions.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The regions screen (docs/client.md, "Screens"): how each region's people fare and the basic income its
+     treasury pays them, which the player sets for a region they govern. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+		</div>
+		<h1>[[manifest.regions.title]]</h1>
+		<p>[[manifest.regions.intro]]</p>
+		<div data-for="region, i : screen.regions">
+			<h2 data-attr-id="'region-' + i">{{region.regionId}}</h2>
+			<p data-if="region.governorName != ''">[[manifest.regions.governor]] {{region.governorName}}</p>
+			<p data-if="region.governorName == ''">[[manifest.regions.ungoverned]]</p>
+			<p>[[manifest.regions.health]] {{region.health}} &nbsp; [[manifest.regions.happiness]] {{region.happiness}}</p>
+			<p data-if="region.governed">[[manifest.regions.treasury]] {{region.treasury | thousands}}</p>
+			<table>
+				<tr>
+					<td class="setting">[[manifest.regions.basicIncome]]</td>
+					<td data-attr-id="'income-on-' + i"><span data-if="region.basicIncomeOn">[[manifest.autopilot.on]]</span><span data-if="!region.basicIncomeOn">[[manifest.autopilot.off]]</span></td>
+					<td class="actions"><button data-attr-id="'income-turn-' + i" data-if="region.governed" data-event-click="turnIncome(region.regionId)">[[manifest.autopilot.turn]]</button></td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.regions.amount]]</td>
+					<td><span data-attr-id="'income-' + i">{{region.basicIncome | decimal(2)}}</span></td>
+					<td class="actions">
+						<button data-attr-id="'income-less-' + i" data-if="region.governed" data-event-click="adjustIncome(region.regionId, -1)">-</button>
+						<button data-attr-id="'income-more-' + i" data-if="region.governed" data-event-click="adjustIncome(region.regionId, 1)">+</button>
+					</td>
+				</tr>
+			</table>
+			<p><button data-attr-id="'income-apply-' + i" data-if="region.edited" data-event-click="applyIncome(region.regionId)">[[manifest.autopilot.apply]]</button></p>
+		</div>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

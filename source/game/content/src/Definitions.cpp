@@ -204,9 +204,16 @@ void RegisterTypes()
 		    .Field<&WageTaxTuning::stepBps>("stepBps", kDefined)
 		    .Field<&WageTaxTuning::reservePerPerson>("reservePerPerson", kDefined)
 		    .Field<&WageTaxTuning::surplusBps>("surplusBps", kDefined);
+		RegisterType<BasicIncomeTuning>("Manifest.BasicIncomeTuning")
+		    .Field<&BasicIncomeTuning::most>("most", kDefined)
+		    .Field<&BasicIncomeTuning::step>("step", kDefined)
+		    .Field<&BasicIncomeTuning::needBelow>("needBelow", kDefined)
+		    .Field<&BasicIncomeTuning::enoughAbove>("enoughAbove", kDefined)
+		    .Field<&BasicIncomeTuning::reserveDays>("reserveDays", kDefined);
 		RegisterType<EconomyTuning>("Manifest.EconomyTuning")
 		    .Field<&EconomyTuning::intervalSeconds>("intervalSeconds", kDefined)
-		    .Field<&EconomyTuning::wageTax>("wageTax", kDefined);
+		    .Field<&EconomyTuning::wageTax>("wageTax", kDefined)
+		    .Field<&EconomyTuning::basicIncome>("basicIncome", kDefined);
 		RegisterType<NeedDefinition>("Manifest.Need")
 		    .Field<&NeedDefinition::needId>("needId", kDefined)
 		    .Field<&NeedDefinition::weight>("weight", kDefined)

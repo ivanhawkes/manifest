@@ -801,6 +801,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "economy.wageTax",
 		    "needs stepBps in [0, 10000], reservePerPerson at least 0 and surplusBps in [10000, "
 		    "1000000]");
+		const BasicIncomeTuning &basicIncome = tuning.economy.basicIncome;
+		checker.Require(
+		    basicIncome.step >= 0 && basicIncome.most >= basicIncome.step &&
+		        basicIncome.most <= 1'000'000 && NotNegative(basicIncome.needBelow) &&
+		        basicIncome.needBelow <= basicIncome.enoughAbove && basicIncome.enoughAbove <= 1.0 &&
+		        Positive(basicIncome.reserveDays),
+		    "economy.basicIncome",
+		    "needs 0 <= step <= most <= 1000000, 0 <= needBelow <= enoughAbove <= 1 and reserveDays "
+		    "above "
+		    "0");
 
 		checker.Require(!tuning.needs.empty(), "needs", "holds none");
 		std::set<std::string, std::less<>> needs;

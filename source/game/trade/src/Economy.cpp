@@ -94,6 +94,32 @@ void Earn(
 }
 
 
+std::int64_t BasicIncomeDue(
+    std::int64_t perThousand, double population, std::uint64_t turn, double days)
+{
+	const double each = static_cast<double>(perThousand) * population / 1'000.0 * days;
+	return static_cast<std::int64_t>(
+	    std::floor(each * static_cast<double>(turn + 1)) -
+	    std::floor(each * static_cast<double>(turn)));
+}
+
+
+std::int64_t SteeredIncome(
+    std::int64_t perThousand, double worked, double treasury, double population,
+    const Content::BasicIncomeTuning &tuning)
+{
+	if (population <= 0.0)
+		return 0;
+	if (worked < tuning.needBelow)
+		perThousand += tuning.step;
+	else if (worked > tuning.enoughAbove)
+		perThousand -= tuning.step;
+	const double affordable = std::max(0.0, treasury) / tuning.reserveDays / (population / 1'000.0);
+	return static_cast<std::int64_t>(std::clamp(
+	    static_cast<double>(perThousand), 0.0, std::min(affordable, static_cast<double>(tuning.most))));
+}
+
+
 void PayTogether(std::span<World::ClassHome> homes, std::span<const double> weights, double credits)
 {
 	const double total = std::accumulate(weights.begin(), weights.end(), 0.0);

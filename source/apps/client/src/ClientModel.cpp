@@ -54,6 +54,12 @@ constexpr std::int64_t kCreditStep = 100;
 constexpr std::int64_t kMostCredits = 1'000'000'000;
 constexpr std::int64_t kThrustStepBps = 5 * kBpsPerPercent;
 constexpr std::int64_t kMostMarginBps = 1'000 * kBpsPerPercent;
+
+// What a press moves a region's basic income by, in credits for each thousand people a day, and the
+// most the screen goes to; the world refuses one past its tuning's.
+constexpr std::int64_t kIncomeStep = 50;
+constexpr std::int64_t kMostIncome = 1'000'000;
+constexpr double kPerThousand = 1'000.0;
 constexpr std::int64_t kTenthsPerG = 10;
 constexpr std::int64_t kLeastTenths =
     Travel::kLeastAccelerationMilliG * kTenthsPerG / Travel::kMilliGPerG;
@@ -187,6 +193,16 @@ void RegisterTypes()
 		    .Field<&ShipRow::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&ShipRow::autopilotThrust>("autopilotThrust", kSaved)
 		    .Field<&ShipRow::edited>("edited", kSaved);
+		RegisterType<RegionRow>("Manifest.Client.RegionRow")
+		    .Field<&RegionRow::regionId>("regionId", kSaved)
+		    .Field<&RegionRow::governorName>("governorName", kSaved)
+		    .Field<&RegionRow::health>("health", kSaved)
+		    .Field<&RegionRow::happiness>("happiness", kSaved)
+		    .Field<&RegionRow::basicIncomeOn>("basicIncomeOn", kSaved)
+		    .Field<&RegionRow::basicIncome>("basicIncome", kSaved)
+		    .Field<&RegionRow::governed>("governed", kSaved)
+		    .Field<&RegionRow::treasury>("treasury", kSaved)
+		    .Field<&RegionRow::edited>("edited", kSaved);
 		RegisterType<HoldingRow>("Manifest.Client.HoldingRow")
 		    .Field<&HoldingRow::venueId>("venueId", kSaved)
 		    .Field<&HoldingRow::itemId>("itemId", kSaved)
@@ -222,6 +238,7 @@ void RegisterTypes()
 		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::destinations>("destinations", kSaved)
+		    .Field<&Screen::regions>("regions", kSaved)
 		    .Field<&Screen::thrustPercent>("thrustPercent", kSaved)
 		    .Field<&Screen::accelerationTenths>("accelerationTenths", kSaved)
 		    .Field<&Screen::fastForward>("fastForward", kSaved)
@@ -378,6 +395,7 @@ void ClientModel::MakeScreen()
 	screen.tendersKnown = false;
 	screen.tenders.clear();
 	screen.destinations.clear();
+	screen.regions.clear();
 
 	const double step = m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep;
 	const double seconds = static_cast<double>(m_snapshot.step) * step;
@@ -412,6 +430,33 @@ void ClientModel::MakeScreen()
 		row.lossAllowance = policy.lossAllowance;
 		row.autopilotThrust = policy.thrustBps / kBpsPerPercent;
 	}
+	for (const Query::RegionView &region : m_snapshot.regions)
+	{
+		RegionRow &row = screen.regions.emplace_back();
+		row.regionId = region.regionId;
+		row.governorName = region.governorName;
+		row.health = std::llround(region.health);
+		row.happiness = std::llround(region.happiness);
+		row.governed = region.treasury.has_value();
+		row.treasury = region.treasury.value_or(0);
+		row.basicIncomeOn = region.basicIncomeOn;
+		std::int64_t perThousand = region.basicIncome;
+		if (const auto draft = m_incomeDrafts.find(region.regionId); draft != m_incomeDrafts.end())
+		{
+			const Trade::SetBasicIncome &set = draft->second;
+			if (!row.governed ||
+			    (set.enabled == region.basicIncomeOn && set.perThousand == region.basicIncome))
+				m_incomeDrafts.erase(draft);
+			else
+			{
+				row.basicIncomeOn = set.enabled;
+				perThousand = set.perThousand;
+				row.edited = true;
+			}
+		}
+		row.basicIncome = static_cast<double>(perThousand) / kPerThousand;
+	}
+	std::ranges::stable_partition(screen.regions, &RegionRow::governed);
 	for (const World::Holding &holding : company.holdings)
 		screen.holdings.push_back(
 		    {holding.venueId, holding.itemId, holding.available, holding.reserved});
@@ -783,6 +828,43 @@ Receipt ClientModel::ApplyAutopilot(const std::string &shipId)
 	    Policy::Set{
 	        shipId, policy.enabled, policy.targetProfit, policy.lossAllowance, policy.thrustBps,
 	        policy.contracts, policy.leastMarginBps});
+}
+
+
+Trade::SetBasicIncome *ClientModel::IncomeDraft(const std::string &regionId)
+{
+	const auto region = std::ranges::find(m_snapshot.regions, regionId, &Query::RegionView::regionId);
+	if (region == m_snapshot.regions.end() || !region->treasury)
+		return nullptr;
+	return &m_incomeDrafts
+	            .try_emplace(
+	                regionId,
+	                Trade::SetBasicIncome{regionId, region->basicIncomeOn, region->basicIncome})
+	            .first->second;
+}
+
+
+void ClientModel::TurnBasicIncome(const std::string &regionId)
+{
+	if (Trade::SetBasicIncome *pDraft = IncomeDraft(regionId))
+		pDraft->enabled = !pDraft->enabled;
+}
+
+
+void ClientModel::AdjustBasicIncome(const std::string &regionId, std::int64_t steps)
+{
+	if (Trade::SetBasicIncome *pDraft = IncomeDraft(regionId))
+		pDraft->perThousand =
+		    std::clamp<std::int64_t>(pDraft->perThousand + steps * kIncomeStep, 0, kMostIncome);
+}
+
+
+Receipt ClientModel::ApplyBasicIncome(const std::string &regionId)
+{
+	const auto draft = m_incomeDrafts.find(regionId);
+	if (draft == m_incomeDrafts.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(Trade::kSetBasicIncome, Trade::kVersion, draft->second);
 }
 
 

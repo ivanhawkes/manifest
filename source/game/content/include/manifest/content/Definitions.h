@@ -126,12 +126,26 @@ struct WageTaxTuning
 	int surplusBps{0};
 };
 
+// A region's basic income (D-145), in credits for each thousand of its people a day: the most its
+// governor may pay, and how an AI governor steers its own as each day ends: up by step while its people
+// work at less than needBelow of their full rate, down by it while at more than enoughAbove, and never
+// more than its treasury could pay for reserveDays.
+struct BasicIncomeTuning
+{
+	std::int64_t most{0};
+	std::int64_t step{0};
+	double needBelow{0.0};
+	double enoughAbove{0.0};
+	double reserveDays{0.0};
+};
+
 // The balance inputs (data/tuning/balance.yaml), named by its file, held to their ranges
 // (docs/content.md, "Tuning").
 struct EconomyTuning
 {
 	double intervalSeconds{0.0};
 	WageTaxTuning wageTax;
+	BasicIncomeTuning basicIncome;
 };
 
 struct NeedDefinition
