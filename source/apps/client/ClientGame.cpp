@@ -38,6 +38,17 @@ constexpr std::array<std::string_view, 10> kScreens{
     ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kServers,
     ClientGame::kRegions, ClientGame::kAdmin};
 
+
+// The screen command's usage, naming every screen it shows.
+std::string ScreenUsage()
+{
+	std::string names;
+	for (const std::string_view screen : kScreens)
+		names += std::format("{}{}", names.empty() ? "" : "|", screen);
+	return std::format("screen <{}>", names);
+}
+
+
 // What a frame gives the journey's fast-forward, of the 16.7 ms a frame has at 60 Hz: the rest
 // draws the frame.
 constexpr std::chrono::milliseconds kFrameBudget{4};
@@ -492,13 +503,11 @@ void ClientGame::Show(std::string_view screen)
 void ClientGame::AddCommands(Jettison::DevTools::Console &console, Jettison::App::Shell & /*shell*/)
 {
 	console.RegisterCommand(
-	    "screen",
-	    "screen <servers|start|company|market|travel|service|autopilot>: show a screen of the client's",
+	    "screen", ScreenUsage() + ": show a screen of the client's",
 	    [this](Jettison::DevTools::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || !m_documents.contains(arguments.front()))
-			    throw std::runtime_error{
-			        "usage: screen <servers|start|company|market|travel|service|autopilot>"};
+			    throw std::runtime_error{"usage: " + ScreenUsage()};
 		    Show(arguments.front());
 	    });
 	console.RegisterCommand(
