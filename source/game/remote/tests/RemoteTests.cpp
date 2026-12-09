@@ -191,7 +191,12 @@ TEST_CASE(
 	CHECK(
 	    std::ranges::none_of(
 	        file.banned,
-	        [](const std::string &digest) { return digest.find("ada") != std::string::npos; }));
+	        [](const std::string &digest)
+	        {
+		        // "ada" is hex, so a digest may hold it by chance; the plain username or an email
+		        // cannot be one.
+		        return digest == "ada" || digest.find('@') != std::string::npos;
+	        }));
 	CHECK(Banned(file, " ADA "));
 	CHECK(Banned(file, "Ada@Example.org"));
 	CHECK_THROWS_AS(Issue(file, kPlayer, "Ada", "other@example.org"), std::invalid_argument);
