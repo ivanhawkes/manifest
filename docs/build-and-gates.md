@@ -295,6 +295,8 @@ has no script for it: each round's prompt is written by hand and Codex run direc
 prompt, the tree's state before, the review, the transcript and the exit status are kept under
 `build/reviews/<stage>/` as `round-N.prompt`, `.before`, `.md`, `.log` and `.exit`. The tree
 is checked unchanged after a round. Three rounds by default; the user settles what is still open.
+Every round's prompt asks, beside the bugs, for DRY, YAGNI and wrappers over dependencies, in the words of
+Jettison's [prompt](../../jettison/scripts/cross-review-prompt.md) (the user's, 2026-12-10).
 
 ## Editors
 

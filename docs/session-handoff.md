@@ -24,7 +24,9 @@ open work, in order, is the [task queue](kanban/README.md).
   - Whether the 35% that the worst health takes of production caps health and happiness together, and whether player
     governors set fines.
 - L58 is done and pushed: the client draws Manifest's own cooked model, `hauler-a`, by meshlets.
-  The queue starts at [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md); nothing is placed ahead of it.
+  The next major piece of work is [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), a player
+  piloting their ship by hand, placed ahead of the queue (the user's, 2026-12-10); its open questions are settled with the
+  user before its plan. The queue then starts at [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md).
 
 - All five [stages](glossary.md#stage) are closed. The last, persistence, recovery and the
   distribution, closed on 2026-11-25, and its cross-review ended after round 6
