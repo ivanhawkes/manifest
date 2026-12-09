@@ -32,16 +32,19 @@ The engine has the parts; Manifest composes none of them for a player yet.
   the player's hands and its standing policy, navigation and journeys; how the fast-forward of a
   journey stands with a ship flown in real time.
 
-## Must complete first
+## Decided (the user's, 2026-12-10)
 
-Settle with the user before the plan:
-
-- **On a server:** the server steps one world for every player, so a flown ship's controls are
-  requests the server runs each step. A real-time variant where two sessions steer wants one
-  session per actor ([D-082](../../../decision-ledger.md#d-082)); the latency a player can fly with,
-  and whether a server lets a hand-flown ship alone hold back its fast-forward.
-- **Collision and docking by hand:** what a hand-flown ship may strike, and whether a berth clamps a
-  ship flown in by hand or only one steered onto its approach.
+- **Latency:** flying holds up to 320 ms between a player and the server, the most a good connection
+  across the world gives (a player in Australia on a server in Europe). The server steps one world for
+  every player, so a flown ship's controls are requests the server runs each step, and the client
+  predicts its own ship between them; one session per actor as a real-time variant wants
+  ([D-082](../../../decision-ledger.md#d-082)).
+- **No ship holds the world back:** a hand-flown ship never slows the world's fast-forward for the
+  other players. Where its controls arrive late, or the world runs ahead of it, the server's ship is
+  the truth and the player's is pulled back to it (rubber-banded).
+- **Docking:** a berth clamps only a ship on its approach. A player may fly in as fast as they dare
+  ("hot-dog" a landing); a ship that meets its berth or the station too fast is damaged, and its
+  repair is a large bill.
 
 ## Why
 
