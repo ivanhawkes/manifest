@@ -1,0 +1,2 @@
+# The server's own user (sysusers.d(5)), installed as /etc/sysusers.d/manifest.conf.
+u manifest - "Manifest server" /var/lib/manifest

@@ -1,0 +1,11 @@
+# Runs manifest-backup-copy@<the same instance>.service once a day, and at boot after a day missed.
+[Unit]
+Description=Daily copy of the Manifest server's newest backup to %f
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

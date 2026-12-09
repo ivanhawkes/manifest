@@ -1,0 +1,34 @@
+# Copies the server's newest backup to the disk mounted at the instance's path, another machine's, and
+# keeps 30 days of copies there (docs/server.md, "Host it as a service"). Its timer runs it daily:
+#   systemctl enable --now "manifest-backup-copy@$(systemd-escape -p /mnt/manifest-copies).timer"
+[Unit]
+Description=Copy of the Manifest server's newest backup to %f
+AssertPathIsMountPoint=%f
+
+[Service]
+Type=oneshot
+User=manifest
+Group=manifest
+ExecStart=/opt/manifest/bin/manifest-backup-copy %S/manifest/backups %f
+ReadWritePaths=%f
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077

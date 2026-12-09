@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Copies a server's newest backup to another machine's disk, mounted at the destination, and keeps the
+# last 30 days' copies there (docs/server.md, "Host it as a service"); manifest-backup-copy@.timer runs
+# it once a day. A copy is <destination>/<UTC date>/<backup>, restored as the backup itself is.
+# manifest-backup-copy <backups directory> <destination>
+set -euo pipefail
+umask 077
+
+(($# == 2)) || { echo 'usage: manifest-backup-copy <backups directory> <destination>' >&2; exit 2; }
+backups="$1"
+destination="$2"
+kept_days=30
+
+# The newest whole backup: a backup's catalogue is written last (docs/persistence.md).
+newest="$(find "$backups" -mindepth 2 -maxdepth 2 -name catalogue -printf '%T@ %h\n' | sort -n | tail -n 1)"
+newest="${newest#* }"
+[[ -n "$newest" ]] || { echo "manifest-backup-copy: no backup in $backups" >&2; exit 1; }
+
+# Written under a name of its own and renamed once on the disk, so a copy cut off is never taken for one.
+day="$(date -u +%F)"
+partial="$destination/.$day.partial"
+rm -rf -- "$destination"/.????-??-??.partial
+mkdir -p "$partial"
+cp -a -- "$newest" "$partial/"
+sync -f "$partial"
+rm -rf -- "${destination:?}/$day"
+mv -- "$partial" "$destination/$day"
+sync -f "$destination"
+
+cutoff="$(date -u -d "$day -$((kept_days - 1)) days" +%F)"
+for copy in "$destination"/*; do
+  name="${copy##*/}"
+  if [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$name" < "$cutoff" ]]; then
+    rm -rf -- "$copy"
+  fi
+done
+echo "manifest-backup-copy: $newest copied to $destination/$day"

@@ -1,0 +1,47 @@
+# The dedicated server as a system service, from a bundle unpacked at /opt/manifest (docs/server.md,
+# "Host it as a service"). Its world and backups are in /var/lib/manifest, its settings, token file and
+# key in /etc/manifest, its crash reports in /var/log/manifest, and its log in the journal's manifest
+# namespace, which journald@manifest.conf keeps 14 days.
+[Unit]
+Description=Manifest dedicated server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=manifest
+Group=manifest
+Environment=HOME=%S/manifest XDG_DATA_HOME=%S XDG_CONFIG_HOME=%E XDG_STATE_HOME=%L
+ExecStart=/opt/manifest/bin/manifest --scenario trading --serve
+Restart=on-failure
+RestartSec=10s
+StateDirectory=manifest
+StateDirectoryMode=0700
+ConfigurationDirectory=manifest
+ConfigurationDirectoryMode=0700
+LogsDirectory=manifest
+LogsDirectoryMode=0700
+LogNamespace=manifest
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

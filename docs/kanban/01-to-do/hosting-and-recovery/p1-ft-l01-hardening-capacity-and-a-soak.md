@@ -105,6 +105,9 @@ ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regi
    ([accounts and roles](../../../server.md#accounts-and-roles), [D-148](../../../decision-ledger.md#d-148)).
    **The admin web page** may come later: served by the server machine to itself alone, reached on a rented server through an SSH tunnel.
 4. **Logs** kept 14 days, and the backups' daily copy, in the packaging below.
+   *Built (2026-12-09):* the bundle's systemd service, its log in a journal namespace kept 14 days, and a daily timer
+   copying the newest backup to another machine's mounted disk, kept 30 days
+   ([host it as a service](../../../server.md#host-it-as-a-service), [D-149](../../../decision-ledger.md#d-149)).
 5. **The Discord bot,** a program of its own beside the server, once accounts are in.
 
 ## The plan
@@ -171,6 +174,9 @@ In this order; the engine's parts follow
    and log, `Restart=on-failure`; then [what the user settled](#the-security-a-public-host-needs-the-users-2026-12-09). An operator's section in
    [the server](../../../server.md): install, tokens and key, backups to another disk, a restore
    drill, upgrades.
+   *Built (2026-12-09):* the systemd unit, its hardening and the operator's section
+   ([host it as a service](../../../server.md#host-it-as-a-service)). Still to do: the Nix package and NixOS module, or the
+   bundle through nix-ld as [D-114](../../../decision-ledger.md#d-114) has it.
 5. **The first soak.** 24 hours on the user's own server, bots at a 10-player load, with one
    `kill -9` and restart and one restore from a backup into a fresh directory, the bots
    reconnecting through both. It passes with no crash and no fault in the log, steps behind never

@@ -6,7 +6,7 @@
 # server's key made; the server started on a new world, the TUI (when there is one) connected to it
 # with the token, pinning the key from the player's server list, and the server stopped, which
 # writes a snapshot and its backup; the backup restored into a new directory at the step the server
-# stopped at.
+# stopped at, and again from its daily copy, which keeps 30 days of copies.
 # bundle-smoke.sh <prefix>, the directory holding bin/ and share/manifest/, a bundle's or a build
 # tree's. HOME is made, and must be new or empty; the XDG variables are not read.
 set -euo pipefail
@@ -81,6 +81,18 @@ backup="$(find "$HOME/.local/share/manifest/backups" -mindepth 1 -maxdepth 1 | s
   || fail 'the backup did not restore'
 grep -qE "restored world [0-9a-f]{32} at batch [0-9]+, step $stopped, into" "$logs/restore" \
   || fail 'the newest backup is not of the stop'
+
+copies="$HOME/copies"
+recent="$(date -u -d '-1 day' +%F)"
+mkdir -p "$copies/2000-01-01" "$copies/$recent"
+"$bin/manifest-backup-copy" "$HOME/.local/share/manifest/backups" "$copies" > "$logs/copy" 2>&1 \
+  || fail 'the backup was not copied'
+copied="$copies/$(date -u +%F)/$(basename "$backup")"
+[[ ! -e "$copies/2000-01-01" && -d "$copies/$recent" ]] || fail 'the copies are not kept 30 days'
+"$bin/manifest" --scenario trading --restore "$copied" --world "$HOME/restored-copy" > "$logs/restore-copy" 2>&1 \
+  || fail 'the copy did not restore'
+grep -qE "restored world [0-9a-f]{32} at batch [0-9]+, step $stopped, into" "$logs/restore-copy" \
+  || fail 'the copy is not of the newest backup'
 
 for directory in .local/share/manifest .config/manifest .local/state/manifest; do
   [[ ! -d "$HOME/$directory" || "$(stat -c %a "$HOME/$directory")" == 700 ]] \

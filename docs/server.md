@@ -413,6 +413,80 @@ a minute old, and logged, naming the address, for a firewall to read. Admissions
 players reconnecting after a restart do not lock themselves out. The bounds are Jettison's
 ([bounds](../../jettison/docs/networking.md#bounds)).
 
+### Host it as a service
+
+The [bundle](host.md#the-distribution) carries a systemd service for a server's machine, in
+`share/manifest/systemd/`. It runs the server as a user of its own, `manifest`, with a read-only
+system, no home directories, no new privileges and no capabilities, and restarts it when it fails.
+What it writes goes in three places:
+
+| Place | What |
+| --- | --- |
+| `/var/lib/manifest` | The world and its hourly backups |
+| `/etc/manifest` | The settings file, the token file and the server's key |
+| `/var/log/manifest` | Crash reports |
+
+Its log goes to a journal of its own, the `manifest` namespace, kept 14 days since its lines name
+players' addresses (`journald@manifest.conf`). A timer copies the newest backup once a day to a disk
+mounted from another machine and keeps the copies 30 days (`manifest-backup-copy`). An hour of play is
+the most a lost machine costs, and an older copy covers a mistake noticed within a month.
+
+Install it from the tarball, as root:
+
+```sh
+tar -xzf manifest-<version>-<tree>-linux-x86_64.tar.gz -C /opt
+ln -sfn /opt/manifest-<version>-<tree>-linux-x86_64 /opt/manifest
+cd /opt/manifest/share/manifest/systemd
+cp manifest.service manifest-backup-copy@.service manifest-backup-copy@.timer /etc/systemd/system/
+cp journald@manifest.conf /etc/systemd/
+cp manifest.sysusers /etc/sysusers.d/manifest.conf && systemd-sysusers
+install -d -o manifest -g manifest -m 0700 /etc/manifest
+```
+
+Then make the key and the administrator's token as the server's user, and give the endpoint in the
+settings file, `/etc/manifest/server.yaml` ([the settings file](#the-settings-file)), with the port
+open in the firewall for UDP:
+
+```sh
+sudo -u manifest /opt/manifest/bin/manifest-token --key /etc/manifest/server-key key
+sudo -u manifest /opt/manifest/bin/manifest-token --tokens /etc/manifest/tokens issue administrator Operator
+printf 'version: 1\naddress: 0.0.0.0\nport: 47720\n' | sudo -u manifest tee /etc/manifest/server.yaml
+systemctl daemon-reload
+systemctl enable --now manifest
+journalctl --namespace=manifest -u manifest -f
+```
+
+The service serves the `trading` scenario; another is given by a drop-in (`systemctl edit manifest`)
+that clears `ExecStart=` and gives the line again. Players' accounts are made as in [issue tokens and
+serve](#issue-tokens-and-serve), with `--tokens /etc/manifest/tokens`, or from an admin's client.
+
+**The daily copy.** Mount a disk of another machine (NFS, SMB or sshfs) owned by `manifest`, at
+`/mnt/manifest-copies` say, and start the timer for that path:
+
+```sh
+systemctl enable --now "manifest-backup-copy@$(systemd-escape -p /mnt/manifest-copies).timer"
+```
+
+Each copy is `<the mount>/<UTC date>/<backup>`, written under another name and renamed once it is
+on the disk. A copy that finds no mount there fails rather than fill the server's own disk.
+
+**A restore drill.** Restore a copy into a new directory, which checks it to the step it was taken
+at; to serve it, stop the server and move it in place of the world:
+
+```sh
+sudo -u manifest /opt/manifest/bin/manifest --scenario trading \
+    --restore /mnt/manifest-copies/<date>/<backup> --world /var/lib/manifest/restored
+systemctl stop manifest
+mv /var/lib/manifest/world /var/lib/manifest/world.old
+mv /var/lib/manifest/restored /var/lib/manifest/world
+systemctl start manifest
+```
+
+**Upgrades** are by hand: unpack the new bundle beside the old one, point `/opt/manifest` at it and
+restart. Until player testing a world loads only in the build that made it
+([D-111](decision-ledger.md#d-111)), so a new build starts a new world; keep the old bundle to serve
+the old one.
+
 ### Watch it run
 
 Every status interval the server logs what a soak watches
@@ -546,7 +620,7 @@ CHECK(
 
 - One key a server, pinned: a new key means every client given its public half. A client with no
   entry for an endpoint does not connect; there is no trust on first use.
-- Deployment hardening, capacity profiling and an unattended soak before public hosting
+- Capacity profiling, a Nix package and NixOS module, and an unattended soak before public hosting
   ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
 - A request pending when its session closes is reported to a later session only when it is retried.
 - A session closing while its actor reconnects in the same poll counts against the cap until the
@@ -586,7 +660,9 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
 - `source/apps/manifest/main.cpp`: `--serve`, its loop and status line;
   `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/views.cpp`:
   `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/traders.cpp`: `manifest-traders`,
-  companies on standing policies with no server, and where their ships go; `source/apps/manifest/servers.yaml`: the server list a build ships.
+  companies on standing policies with no server, and where their ships go; `source/apps/manifest/servers.yaml`: the server list a build ships;
+  `source/apps/manifest/service/`: the systemd service, the daily copy's script, timer and service, the
+  journal's namespace and the user.
 - Tests: the `remote` suite (`source/game/remote/tests/RemoteTests.cpp`); `cli_serve`
   (`source/apps/manifest/serve-smoke.sh`: served with no client, killed, recovered, stopped,
   restored, and its key made, refused a replacement unasked, and refused missing or holding no key);

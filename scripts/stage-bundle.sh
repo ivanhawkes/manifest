@@ -54,6 +54,14 @@ done
 install -m 0644 "$build/share/manifest/manifest.pack" "$build/share/manifest/servers.yaml" \
   "$stage/share/manifest/"
 
+# The server as a system service, and the daily copy of its backups (docs/server.md, "Host it as a service").
+service=source/apps/manifest/service
+install -m 0755 "$service/manifest-backup-copy" "$stage/bin/"
+mkdir -p "$stage/share/manifest/systemd"
+install -m 0644 "$service/manifest.service" "$service/manifest-backup-copy@.service" \
+  "$service/manifest-backup-copy@.timer" "$service/journald@manifest.conf" "$service/manifest.sysusers" \
+  "$stage/share/manifest/systemd/"
+
 {
   echo "version: $version"
   echo "game: $game"

@@ -235,6 +235,8 @@ no changing directory is copied.
   already whole, and the server goes on.
 - **The newest 24** of this world's backups are kept (`Storage::kept`), a day of hourly ones and
   every stop's. Another world's backups in the same directory are left alone.
+- **A daily copy** of the newest goes to another machine, kept 30 days, when the server runs as
+  the bundle's service ([server: host it as a service](server.md#host-it-as-a-service)).
 - **The backups directory must be apart from the world's**: neither may be within the other, as
   they are on disk, symlinks resolved. It is checked before the world is made and again after the
   backups directory is created.

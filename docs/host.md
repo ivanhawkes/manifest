@@ -187,9 +187,11 @@ manifest-<version>-<game tree's first 12>-linux-x86_64/
   bin/manifest-validate            the content validator
   bin/manifest-token               the token file's and the server key's tool
   bin/manifest_tui                 the terminal UI
+  bin/manifest-backup-copy         the daily copy of the newest backup to another machine
   share/manifest/manifest.pack     the content, packed as the build packs it
   share/manifest/servers.yaml      the servers its clients pin the keys of (none unless a test build adds one)
   share/manifest/BUILD             the version, game and SDK revisions, scenarios' fingerprints
+  share/manifest/systemd/          the server as a system service (server.md, "Host it as a service")
   share/doc/manifest/              Manifest's LICENSE, every linked source tree's licence and the packed font's
 ```
 
@@ -311,7 +313,8 @@ tar -xzf debug-manifest-<version>-<tree>-linux-x86_64.tar.gz
 `scripts/bundle-smoke.sh <prefix>` runs a bundle, or a build tree, as an operator would: from an
 empty directory, in a new `HOME`, every place left to its default. It starts and validates on the
 pack beside the programs, issues a token, serves a new world, connects the TUI with the token (where
-there is a TUI), stops the server and restores its newest backup at the step it stopped at. It then
+there is a TUI), stops the server and restores its newest backup at the step it stopped at, and again
+from the backup's daily copy (`manifest-backup-copy`), which drops a copy over 30 days old. It then
 checks that the three XDG directories are 0700 and that nothing was written to the working
 directory. It is the ctest `bundle_smoke` in every preset.
 

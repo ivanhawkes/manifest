@@ -11,6 +11,10 @@ set_target_properties(manifest-token PROPERTIES FOLDER "Apps")
 target_link_libraries(manifest-token PRIVATE Manifest::Host Manifest::Remote Jettison::Net manifest_warnings)
 manifest_distributed(manifest-token)
 
+# The daily copy of the server's newest backup to another machine, beside the programs as the bundle has
+# it; the service's units are staged from service/ alone (scripts/stage-bundle.sh).
+configure_file(service/manifest-backup-copy "${PROJECT_BINARY_DIR}/bin/manifest-backup-copy" COPYONLY)
+
 # The bot client for the server's capacity profile and soak (L01): players on tokens from a file,
 # through the client's model. A development tool, not shipped.
 add_executable(manifest-bot bot.cpp)
