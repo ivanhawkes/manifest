@@ -42,40 +42,51 @@ connection sealed to the server's key, Jettison's
 - **Saves off the step's thread** ([L40](p7-ft-l40-saves-off-the-steps-thread.md)) are pulled
   ahead only if a snapshot stalls the server's loop past a bound L01 sets, such as 250 ms.
 
-## Waiting on the user
+## The security a public host needs (the user's, 2026-12-09)
 
-**The security a public host needs:** an interview with the user, a day or two from 2026-12-06.
-Today every message is sealed and every bound in the server is capped, but ENet's headers are
-unsealed, so someone on the path can close a connection; eight unadmitted connections fill the
-queue, so a flood of connection attempts can keep new players out; and nothing limits attempts by
-address. The interview settles what the server must stop, and with what: the host's firewall,
-handshakes limited by address in Jettison, or more.
+Today every message is sealed and every bound in the server is capped. But eight unadmitted connections fill the queue, so a
+flood of attempts can keep new players out, and nothing limits attempts by address.
 
-The questions, put to the user on 2026-12-09, each with what is suggested:
+1. **Reach:** anyone on the internet.
+2. **The server's address** may be known. It may go behind Cloudflare later.
+3. **Withstand** one bored person. A botnet is Cloudflare's to stop, if it is used.
+4. **Limits by address:** 10 connections and 4 attempts a minute, in a YAML configuration file of the server's.
+5. **Someone on the path** may cut a connection: accepted.
+6. **Accounts:** the UI makes a player's account, with their email, and its token, which the operator copies and mails for now.
+   Delivery by Discord is to be looked at.
+7. **Administration** is local only.
+8. **Bad behaviour:** tokens are revoked, for now. Bans by address are a firewall's, and its add-ons'.
+9. **Loss:** an hour of play at worst; daily copies on another machine, kept 30 days.
+10. **Kept about players:** addresses in logs for 14 days; username, email and token until they ask for deletion. An admin GUI
+    deletes players, revokes tokens, and bans an email and username.
+11. **Updates** are by hand for now. The server does not restart itself.
+12. **Those who host their own** are safe by default.
+13. **Places enough for connections:** the server keeps plenty free for players joining.
 
-1. **Reach:** may anyone on the internet reach the server's port, or only invited players, over a private network
-   such as WireGuard or Tailscale? *Private for the first server, public for the rented one.*
-2. **The home address:** may players learn the address of the user's own server? *Not strangers; a private network or the
-   rented server avoids it.*
-3. **Attacks to withstand:** a nuisance (one machine, one bored person) or a real flood (a paid botnet)? *The nuisance
-   ourselves; a flood is the hosting company's, chosen for its UDP protection.*
-4. **Limits by address:** how many connections and attempts may one address make, knowing a household or a university may
-   share one? *Eight connections, and ten attempts a minute.*
-5. **Cut connections:** someone on the path can close a player's connection, though not read or change it. Accept it, as the
-   client reconnects by itself, or seal the headers too? *Accept it.*
-6. **Invitations:** how does a token reach a player, does it expire, and what happens when one is shared or stolen? *Sent
-   by private message, no expiry, revoked and issued again by the operator.*
-7. **Administration:** may an administrator's token work over the internet, or only on the machine? *Only on the machine, or over
-   SSH.*
-8. **Bad behaviour:** is revoking a token enough, or are bans by address, temporary bans and a record of each player's
-   commands needed? *Revoking is enough at first; the journal already records commands.*
-9. **Loss:** how much play may a crash or a break-in cost, how long are backups kept, and where is the second copy? *An hour at worst
-   for a lost machine; daily copies for 30 days, on another machine.*
-10. **Privacy:** what is kept about players (addresses in logs, names), for how long, and where do they live? *Addresses for 14 days, nothing
-    else; the European and Australian rules matter once strangers join.*
-11. **Updates:** who installs security updates, and may the server restart by itself to take them? *Automatic, with a restart at
-    a quiet hour.*
-12. **Self-hosters:** are people who host their own expected to be safe by default, or is it their affair? *Safe by default.*
+What was found (2026-12-09):
+
+- **Cloudflare:** a game's own UDP protocol needs Spectrum on the Enterprise plan; Pro and Business carry only selected protocols
+  ([Spectrum](https://developers.cloudflare.com/spectrum/get-started/)). Behind it every player has Cloudflare's address, so the limits by address would
+  take them for one, until the server reads the 38-byte
+  [header](https://developers.cloudflare.com/spectrum/reference/simple-proxy-protocol-header/) it puts on each datagram and puts it on the replies.
+  It drops fragmented UDP packets. A host with UDP flood protection of its own needs none of this.
+- **Discord:** a webhook only posts to its channel, where everyone there would read the token. A bot's direct message fails for
+  anyone who blocks them or shares no server with it. A bot's reply to a slash command can be
+  [seen by that user alone](https://docs.discord.com/developers/interactions/receiving-and-responding): `/join`, and it answers with the token.
+- **One UDP port serves every player.** What runs out is places: 128 sessions and 8 waiting to be admitted, each for up to 2 s. ENet
+  allows 4,095 in all, and caps connections from one address itself (`duplicatePeers`).
+
+How it would be built, in this order:
+
+1. **The server's YAML file:** port, sessions (128), places waiting (64, for 8), connections an address (10) and attempts an address a minute (4).
+   Attempts that are admitted do not count, or a household reconnecting after a restart would lock itself out. The waiting places and the
+   limits are Jettison's first.
+2. **Accounts:** username, email and the token's digest, as now, never the token, which a stolen file would give away; a lost one is issued again.
+   A ban outlives a deletion as a digest of the email and username.
+3. **The admin GUI,** where it runs to be settled: a page the server machine serves to itself alone, reached on a rented server through an SSH
+   tunnel, as that has no screen.
+4. **Logs** kept 14 days, and the backups' daily copy, in the packaging below.
+5. **The Discord bot,** a program of its own beside the server, once accounts are in.
 
 ## The plan
 
@@ -138,7 +149,7 @@ In this order; the engine's parts follow
    server as a service; for those who host their own, a systemd unit in the bundle, whose glibc floor
    of 2.39 covers Ubuntu 24.04, Debian 13 and Fedora 40 on. Either way: its own user,
    `ProtectSystem=strict`, `PrivateTmp`, no new privileges, write access only to the world, backups
-   and log, `Restart=on-failure`; then what the security interview settles. An operator's section in
+   and log, `Restart=on-failure`; then [what the user settled](#the-security-a-public-host-needs-the-users-2026-12-09). An operator's section in
    [the server](../../../server.md): install, tokens and key, backups to another disk, a restore
    drill, upgrades.
 5. **The first soak.** 24 hours on the user's own server, bots at a 10-player load, with one
