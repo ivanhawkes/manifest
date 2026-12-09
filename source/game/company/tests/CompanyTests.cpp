@@ -1,3 +1,5 @@
+#include "Hosted.h"
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -15,9 +17,7 @@
 #include <vector>
 
 #include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/query/Query.h>
@@ -35,26 +35,12 @@ using Manifest::Command::Receipt;
 using Manifest::Command::Result;
 using Manifest::Query::CompanyView;
 using Manifest::Query::Snapshot;
+using Manifest::Test::Scenario;
 using Manifest::World::Kind;
 namespace World = Manifest::World;
 
 namespace
 {
-const Manifest::Content::ContentSet &Scenario(const std::string &name)
-{
-	static std::map<std::string, Manifest::Content::ContentSet> loaded;
-	auto found = loaded.find(name);
-	if (found == loaded.end())
-	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		found = loaded.emplace(name, Manifest::Content::LoadScenario(files, definitions, name)).first;
-	}
-	return found->second;
-}
-
-
 const Actor kHost{ActorKind::Administrator, "Host"};
 const Actor kAda{ActorKind::Principal, "Ada"};
 const Actor kBea{ActorKind::Principal, "Bea"};
@@ -89,9 +75,7 @@ struct Hosted
 	    const Actor &actor, std::string_view command, const T &payload,
 	    std::uint32_t version = kVersion)
 	{
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{version});
-		return requests.Admit(
-		    world, actor, requests.NextSequence(actor), std::string{command}, version, bytes);
+		return requests.Submit(world, actor, command, version, payload).receipt;
 	}
 
 
@@ -101,10 +85,7 @@ struct Hosted
 	    const Actor &actor, std::string_view command, const T &payload,
 	    std::uint32_t version = kVersion)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		REQUIRE(Admit(actor, command, payload, version).status == Receipt::Status::Queued);
-		world.Step();
-		return Outcome(actor, sequence);
+		return Manifest::Test::RunNext(world, requests, actor, command, version, payload);
 	}
 
 

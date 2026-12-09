@@ -31,7 +31,6 @@
 #include <utility>
 #include <vector>
 
-#include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 
 namespace
@@ -119,11 +118,8 @@ void Run(
     Manifest::Host::ActivityLog *pActivity, std::string_view command, std::uint32_t version,
     const T &payload)
 {
-	const std::uint64_t sequence = services.requests.NextSequence(actor);
-	(void)services.requests.Admit(
-	    world, actor, sequence, std::string{command}, version,
-	    Jettison::Serialise::BinaryArchive::Write(
-	        payload, Jettison::Serialise::FormatVersion{version}));
+	const std::uint64_t sequence =
+	    services.requests.Submit(world, actor, command, version, payload).sequence;
 	(void)StepTo(world, world.Clock().Step() + 1, pActivity);
 	const auto completed = services.requests.Outcome(actor, sequence);
 	if (!completed || completed->result != Manifest::Command::Result::Succeeded)

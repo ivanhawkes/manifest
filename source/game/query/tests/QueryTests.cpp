@@ -1,3 +1,5 @@
+#include "Hosted.h"
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <cstddef>
@@ -7,10 +9,7 @@
 #include <string_view>
 #include <vector>
 
-#include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/query/Query.h>
@@ -18,8 +17,6 @@
 #include <manifest/world/World.h>
 
 using namespace Manifest::Query;
-using Jettison::Serialise::BinaryArchive;
-using Jettison::Serialise::FormatVersion;
 using Manifest::Command::Actor;
 using Manifest::Command::ActorKind;
 using Manifest::Command::Result;
@@ -38,13 +35,10 @@ const Actor kBea{ActorKind::Principal, "Bea"};
 struct Hosted
 {
 	explicit Hosted(const std::string &scenario)
-	    : identities{(Company::RegisterTypes(), World::RegisterWorld(world))},
+	    : content{Manifest::Test::Scenario(scenario)},
+	      identities{(Company::RegisterTypes(), World::RegisterWorld(world))},
 	      requests{Manifest::Command::RegisterRequests(world, identities)}
 	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		content = Manifest::Content::LoadScenario(files, definitions, scenario);
 		Manifest::Travel::Fleet &fleet =
 		    Manifest::Travel::Register(world, requests, identities, content);
 		Company::RegisterCommands(world, requests, identities, fleet, content);
@@ -55,14 +49,7 @@ struct Hosted
 
 	template <typename T> Result Run(const Actor &actor, std::string_view command, const T &payload)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		const std::vector<std::byte> bytes =
-		    BinaryArchive::Write(payload, FormatVersion{Company::kVersion});
-		REQUIRE(
-		    requests.Admit(world, actor, sequence, std::string{command}, Company::kVersion, bytes)
-		        .status == Manifest::Command::Receipt::Status::Queued);
-		world.Step();
-		return requests.Outcome(actor, sequence).value().result;
+		return Manifest::Test::RunNext(world, requests, actor, command, Company::kVersion, payload);
 	}
 
 

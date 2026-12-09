@@ -1,3 +1,5 @@
+#include "Hosted.h"
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <cstddef>
@@ -9,9 +11,7 @@
 
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/command/Requests.h>
 #include <manifest/company/Company.h>
@@ -23,8 +23,6 @@
 #include <manifest/world/World.h>
 
 using namespace Manifest::Procurement;
-using Jettison::Serialise::BinaryArchive;
-using Jettison::Serialise::FormatVersion;
 using Jettison::Sim::SimWorld;
 using Manifest::Command::Actor;
 using Manifest::Command::ActorKind;
@@ -39,14 +37,7 @@ namespace
 {
 const Manifest::Content::ContentSet &Governance()
 {
-	static const Manifest::Content::ContentSet loaded = []
-	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		return Manifest::Content::LoadScenario(files, definitions, "governance");
-	}();
-	return loaded;
+	return Manifest::Test::Scenario("governance");
 }
 
 
@@ -114,12 +105,10 @@ struct Hosted
 	template <typename T>
 	std::uint64_t Queue(const Actor &actor, std::string_view command, const T &payload)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{kVersion});
-		REQUIRE(
-		    requests.Admit(world, actor, sequence, std::string{command}, kVersion, bytes).status ==
-		    Receipt::Status::Queued);
-		return sequence;
+		const Manifest::Command::Submitted submitted =
+		    requests.Submit(world, actor, command, kVersion, payload);
+		REQUIRE(submitted.receipt.status == Receipt::Status::Queued);
+		return submitted.sequence;
 	}
 
 
@@ -142,15 +131,7 @@ struct Hosted
 	// The request admitted as the actor's next and run in the next step.
 	template <typename T> Result Run(const Actor &actor, std::string_view command, const T &payload)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{kVersion});
-		REQUIRE(
-		    requests.Admit(world, actor, sequence, std::string{command}, kVersion, bytes).status ==
-		    Receipt::Status::Queued);
-		world.Step();
-		const auto completed = requests.Outcome(actor, sequence);
-		REQUIRE(completed);
-		return completed->result;
+		return Manifest::Test::RunNext(world, requests, actor, command, kVersion, payload);
 	}
 
 

@@ -42,6 +42,14 @@ struct Receipt
 	std::uint64_t step{0};
 };
 
+// A request admitted as its actor's next (Requests::Submit): the sequence it was given, and what
+// admission answered.
+struct Submitted
+{
+	std::uint64_t sequence{0};
+	Receipt receipt;
+};
+
 // Whether a command admits, beside its sender's kind, every principal, one the world does not have
 // yet included: a player's own start (D-122), whose handler holds it to the sender's own principal.
 enum class Newcomers
@@ -123,6 +131,18 @@ class Requests final : public Jettison::Sim::WorldService
 		const std::vector<std::byte> bytes = Jettison::Serialise::BinaryArchive::Write(
 		    payload, Jettison::Serialise::FormatVersion{version});
 		return Act(world, actor, std::string{command}, version, std::span<const std::byte>{bytes});
+	}
+
+	// The payload written at the version and admitted under the actor's next sequence.
+	template <typename T>
+	Submitted Submit(
+	    Jettison::Sim::SimWorld &world, const Actor &actor, std::string_view command,
+	    std::uint32_t version, const T &payload)
+	{
+		const std::uint64_t sequence = NextSequence(actor);
+		const std::vector<std::byte> bytes = Jettison::Serialise::BinaryArchive::Write(
+		    payload, Jettison::Serialise::FormatVersion{version});
+		return {sequence, Admit(world, actor, sequence, std::string{command}, version, bytes)};
 	}
 
 	// The sequence of the request whose handler is running, for a handler to record; 0 outside one.

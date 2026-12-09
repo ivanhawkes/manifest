@@ -1,3 +1,4 @@
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -9,9 +10,7 @@
 #include <vector>
 
 #include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/content/Content.h>
 #include <manifest/world/World.h>
@@ -23,14 +22,7 @@ namespace
 {
 const Manifest::Content::ContentSet &Trading()
 {
-	static const Manifest::Content::ContentSet content = []
-	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		return Manifest::Content::LoadScenario(files, definitions, "trading");
-	}();
-	return content;
+	return Manifest::Test::Scenario("trading");
 }
 
 

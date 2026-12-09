@@ -276,17 +276,14 @@ whole command set is in [The console](console.md#the-commands).
 ### From C++
 
 A test admits a `Place` as the principal's next request and steps the world (after
-`source/game/trade/tests/TradeTests.cpp`, whose `Hosted::Place` does this):
+`source/game/trade/tests/TradeTests.cpp`, whose `Hosted::Place` does this through the suites' `RunNext`):
 
 ```cpp
-const std::uint64_t sequence = requests.NextSequence(actor);
-const std::vector<std::byte> bytes = BinaryArchive::Write(
-    Manifest::Trade::Place{"VenueKaupangr", "ItemFurs", Side::Buy, 3, 120'000'000},
-    FormatVersion{Manifest::Trade::kVersion});
-requests.Admit(
-    world, actor, sequence, std::string{Manifest::Trade::kPlace}, Manifest::Trade::kVersion, bytes);
+const Manifest::Command::Submitted submitted = requests.Submit(
+    world, actor, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
+    Manifest::Trade::Place{"VenueKaupangr", "ItemFurs", Side::Buy, 3, 120'000'000});
 world.Step();
-const Result result = requests.Outcome(actor, sequence)->result;
+const Result result = requests.Outcome(actor, submitted.sequence)->result;
 ```
 
 The suite's first case is a worked fill. A tote of furs is 18.75 furs (150 a cubic metre over 8).

@@ -229,6 +229,34 @@ TEST_CASE("A refused admission consumes no sequence")
 }
 
 
+TEST_CASE("A submitted request is admitted under its actor's next sequence, written at its version")
+{
+	Hosted hosted;
+	hosted.Populate();
+	const Submitted first =
+	    hosted.requests.Submit(hosted.world, kAda, "Test.Grant", kGrantVersion, Grant{"RegionA", 5});
+	const Submitted second =
+	    hosted.requests.Submit(hosted.world, kAda, "Test.Grant", kGrantVersion, Grant{"RegionA", -500});
+	CHECK(first.sequence == 1);
+	CHECK(first.receipt.status == Status::Queued);
+	CHECK(second.sequence == 2);
+	CHECK(second.receipt.order == first.receipt.order + 1);
+
+	// A refusal consumes no sequence, so the next submitted takes the one it was given.
+	const Submitted refused =
+	    hosted.requests.Submit(hosted.world, kAda, "Test.Grant", kGrantVersion + 1, Grant{});
+	CHECK(refused.sequence == 3);
+	CHECK(refused.receipt.status == Status::Refused);
+	CHECK(refused.receipt.result == Result::UnsupportedCommand);
+	CHECK(hosted.requests.NextSequence(kAda) == 3);
+
+	hosted.world.Step();
+	CHECK(hosted.requests.Outcome(kAda, 1)->result == Result::Succeeded);
+	CHECK(hosted.requests.Outcome(kAda, 2)->result == Result::InsufficientFunds);
+	CHECK(hosted.Balance() == 105);
+}
+
+
 TEST_CASE("Nothing runs before its step, and the second of two conflicting requests sees the first")
 {
 	Hosted hosted;

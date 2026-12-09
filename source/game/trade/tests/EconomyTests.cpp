@@ -1,3 +1,5 @@
+#include "Hosted.h"
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <array>
@@ -10,9 +12,7 @@
 #include <vector>
 
 #include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/sim/Simulation.h>
@@ -40,14 +40,7 @@ constexpr std::string_view kCopper = "ItemCopper";
 
 const ContentSet &Trading()
 {
-	static const ContentSet loaded = []
-	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		return Content::LoadScenario(files, definitions, "trading");
-	}();
-	return loaded;
+	return Manifest::Test::Scenario("trading");
 }
 
 
@@ -149,16 +142,7 @@ struct Hosted
 	    const Manifest::Command::Actor &actor, std::string_view command, std::uint32_t version,
 	    const T &payload)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		const std::vector<std::byte> bytes = Jettison::Serialise::BinaryArchive::Write(
-		    payload, Jettison::Serialise::FormatVersion{version});
-		REQUIRE(
-		    requests.Admit(world, actor, sequence, std::string{command}, version, bytes).status ==
-		    Manifest::Command::Receipt::Status::Queued);
-		world.Step();
-		const auto completed = requests.Outcome(actor, sequence);
-		REQUIRE(completed);
-		return completed->result;
+		return Manifest::Test::RunNext(world, requests, actor, command, version, payload);
 	}
 
 

@@ -1,3 +1,5 @@
+#include "Hosted.h"
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <cmath>
@@ -20,12 +22,9 @@
 
 #include <glm/geometric.hpp>
 
-#include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/transit/Profile.h>
-#include <jettison/vfs/FileSystem.h>
 #include <manifest/space/Cruise.h>
 
 #include <manifest/company/Company.h>
@@ -38,8 +37,6 @@
 #include <manifest/world/World.h>
 
 using namespace Manifest::Policy;
-using Jettison::Serialise::BinaryArchive;
-using Jettison::Serialise::FormatVersion;
 using Jettison::Sim::SimWorld;
 using Manifest::Command::Actor;
 using Manifest::Command::ActorKind;
@@ -56,10 +53,7 @@ const Manifest::Content::ContentSet &Scenario(const std::string &name)
 	auto found = loaded.find(name);
 	if (found == loaded.end())
 	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		found = loaded.emplace(name, Manifest::Content::LoadScenario(files, definitions, name)).first;
+		found = loaded.emplace(name, Manifest::Test::Scenario(name)).first;
 
 		// Only the best trade, for what makes one the best to be seen.
 		found->second.tuning.autopilot.goodTradeShare = 1.0;
@@ -107,15 +101,7 @@ struct Hosted
 	template <typename T>
 	Result Run(const Actor &actor, std::string_view command, std::uint32_t version, const T &payload)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{version});
-		REQUIRE(
-		    requests.Admit(world, actor, sequence, std::string{command}, version, bytes).status ==
-		    Receipt::Status::Queued);
-		world.Step();
-		const auto completed = requests.Outcome(actor, sequence);
-		REQUIRE(completed);
-		return completed->result;
+		return Manifest::Test::RunNext(world, requests, actor, command, version, payload);
 	}
 
 
@@ -284,10 +270,8 @@ TEST_CASE("A ship's owner sets its policy, which gives it a job, and no one else
 	CHECK_FALSE(registry.all_of<World::Policy>(ship));
 
 	// A version-1 Set, before the thrust, is refused as one of no registered version is.
-	const std::vector<std::byte> bytes =
-	    BinaryArchive::Write(Set{"Ship1", true, 0, 0}, FormatVersion{1});
-	const Receipt old = hosted.requests.Admit(
-	    hosted.world, kAda, hosted.requests.NextSequence(kAda), std::string{kSet}, 1, bytes);
+	const Receipt old =
+	    hosted.requests.Submit(hosted.world, kAda, kSet, 1, Set{"Ship1", true, 0, 0}).receipt;
 	CHECK(old.status == Receipt::Status::Refused);
 	CHECK(old.result == Result::UnsupportedCommand);
 

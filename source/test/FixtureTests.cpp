@@ -287,13 +287,11 @@ struct Hosted
 	template <typename T>
 	Result Run(const Actor &actor, std::string_view command, std::uint32_t version, const T &payload)
 	{
-		const std::uint64_t sequence = services.requests.NextSequence(actor);
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{version});
-		REQUIRE(
-		    services.requests.Admit(world, actor, sequence, std::string{command}, version, bytes)
-		        .status == Receipt::Status::Queued);
+		const Manifest::Command::Submitted submitted =
+		    services.requests.Submit(world, actor, command, version, payload);
+		REQUIRE(submitted.receipt.status == Receipt::Status::Queued);
 		Step();
-		const auto completed = services.requests.Outcome(actor, sequence);
+		const auto completed = services.requests.Outcome(actor, submitted.sequence);
 		REQUIRE(completed);
 		trace.push_back(
 		    {world.Clock().Step(), std::string{command}, completed->result, world.StateHash()});
@@ -2201,14 +2199,12 @@ Flown Provisioned(Hosted &hosted, const std::string &principal)
 // The travel admitted as the actor's next, to run in the next step.
 void Admit(Hosted &hosted, const Flown &flown, std::string_view venueId)
 {
-	const std::vector<std::byte> bytes = BinaryArchive::Write(
-	    Travel::Travel{flown.shipId, std::string{venueId}}, FormatVersion{Travel::kVersion});
 	REQUIRE(
 	    hosted.services.requests
-	        .Admit(
-	            hosted.world, flown.actor, hosted.services.requests.NextSequence(flown.actor),
-	            std::string{Travel::kTravel}, Travel::kVersion, bytes)
-	        .status == Receipt::Status::Queued);
+	        .Submit(
+	            hosted.world, flown.actor, Travel::kTravel, Travel::kVersion,
+	            Travel::Travel{flown.shipId, std::string{venueId}})
+	        .receipt.status == Receipt::Status::Queued);
 }
 
 

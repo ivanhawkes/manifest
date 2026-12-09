@@ -1,3 +1,5 @@
+#include "Hosted.h"
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -14,9 +16,7 @@
 
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/serialise/Archive.h>
-#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/sim/Simulation.h>
@@ -27,8 +27,6 @@
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;
-using Jettison::Serialise::BinaryArchive;
-using Jettison::Serialise::FormatVersion;
 using Jettison::Sim::SimWorld;
 using Manifest::Command::Actor;
 using Manifest::Command::ActorKind;
@@ -46,11 +44,7 @@ const Manifest::Content::ContentSet &Trading()
 {
 	static const Manifest::Content::ContentSet loaded = []
 	{
-		Jettison::Vfs::FileSystem files;
-		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
-		Jettison::Sim::DefinitionRegistry definitions{files};
-		Manifest::Content::ContentSet set =
-		    Manifest::Content::LoadScenario(files, definitions, "trading");
+		Manifest::Content::ContentSet set = Manifest::Test::Scenario("trading");
 		Manifest::Content::ScenarioDefinition &scenario = set.scenarios.at(set.scenario);
 		for (Manifest::Content::RegionDefinition &region : scenario.regions)
 			region.population = 0.0;
@@ -126,9 +120,7 @@ struct Hosted
 
 	template <typename T> Receipt Admit(const Actor &actor, std::string_view command, const T &payload)
 	{
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{kVersion});
-		return requests.Admit(
-		    world, actor, requests.NextSequence(actor), std::string{command}, kVersion, bytes);
+		return requests.Submit(world, actor, command, kVersion, payload).receipt;
 	}
 
 
@@ -145,14 +137,9 @@ struct Hosted
 	    const Actor &actor, Side side, std::uint64_t totes, std::int64_t limit,
 	    std::string_view item = kFurs, std::string_view venue = kPhestos)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		REQUIRE(
-		    Admit(
-		        actor, kPlace,
-		        Manifest::Trade::Place{std::string{venue}, std::string{item}, side, totes, limit})
-		        .status == Receipt::Status::Queued);
-		world.Step();
-		return Outcome(actor, sequence);
+		return Manifest::Test::RunNext(
+		    world, requests, actor, kPlace, kVersion,
+		    Manifest::Trade::Place{std::string{venue}, std::string{item}, side, totes, limit});
 	}
 
 
@@ -175,11 +162,8 @@ struct Hosted
 
 	Result Cancel(const Actor &actor, const std::string &orderId)
 	{
-		const std::uint64_t sequence = requests.NextSequence(actor);
-		REQUIRE(
-		    Admit(actor, kCancel, Manifest::Trade::Cancel{orderId}).status == Receipt::Status::Queued);
-		world.Step();
-		return Outcome(actor, sequence);
+		return Manifest::Test::RunNext(
+		    world, requests, actor, kCancel, kVersion, Manifest::Trade::Cancel{orderId});
 	}
 
 
@@ -319,12 +303,9 @@ TEST_CASE("A sell's reserved totes cannot load, and come back when it is cancell
 	REQUIRE(hosted.Place(kAda, Side::Sell, 3, Credits(100)) == Result::Succeeded);
 	const auto load = [&](std::uint64_t totes)
 	{
-		const std::uint64_t sequence = hosted.requests.NextSequence(kAda);
-		hosted.Admit(
-		    kAda, Manifest::Company::kLoad,
+		return Manifest::Test::RunNext(
+		    hosted.world, hosted.requests, kAda, Manifest::Company::kLoad, kVersion,
 		    Manifest::Company::Move{"Ship1", std::string{kPhestos}, std::string{kFurs}, totes});
-		hosted.world.Step();
-		return hosted.Outcome(kAda, sequence);
 	};
 	CHECK(load(2) == Result::InsufficientStock);
 	CHECK(load(1) == Result::Succeeded);

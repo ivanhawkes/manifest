@@ -424,11 +424,10 @@ void Server::RetireDeleted()
 		const entt::entity principal = services.identities.Find(World::Kind::Principal, id);
 		if (principal == entt::null || registry.get<const World::Principal>(principal).npc)
 			continue;
-		const std::vector<std::byte> payload = BinaryArchive::Write(
-		    Policy::Retire{id}, Jettison::Serialise::FormatVersion{Policy::kVersion});
-		const Command::Receipt receipt = services.requests.Admit(
-		    m_hosted.World(), host, services.requests.NextSequence(host), std::string{Policy::kRetire},
-		    Policy::kVersion, payload);
+		const Command::Receipt receipt =
+		    services.requests
+		        .Submit(m_hosted.World(), host, Policy::kRetire, Policy::kVersion, Policy::Retire{id})
+		        .receipt;
 		Jettison::Core::Log(
 		    Jettison::Core::Severity::Info, kServer, "{}'s company passes to the AI{}", id,
 		    receipt.status == Command::Receipt::Status::Queued ? "" : ": refused");

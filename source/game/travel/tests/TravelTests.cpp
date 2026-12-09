@@ -33,8 +33,6 @@
 #include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
 
-using Jettison::Serialise::BinaryArchive;
-using Jettison::Serialise::FormatVersion;
 using Manifest::Command::Actor;
 using Manifest::Command::ActorKind;
 using Manifest::Command::Receipt;
@@ -101,13 +99,11 @@ struct Hosted
 	template <typename T>
 	Result Run(const Actor &actor, std::string_view command, std::uint32_t version, const T &payload)
 	{
-		const std::uint64_t sequence = services.requests.NextSequence(actor);
-		const std::vector<std::byte> bytes = BinaryArchive::Write(payload, FormatVersion{version});
-		REQUIRE(
-		    services.requests.Admit(world, actor, sequence, std::string{command}, version, bytes)
-		        .status == Receipt::Status::Queued);
+		const Manifest::Command::Submitted submitted =
+		    services.requests.Submit(world, actor, command, version, payload);
+		REQUIRE(submitted.receipt.status == Receipt::Status::Queued);
 		Step();
-		const auto completed = services.requests.Outcome(actor, sequence);
+		const auto completed = services.requests.Outcome(actor, submitted.sequence);
 		REQUIRE(completed);
 		return completed->result;
 	}
