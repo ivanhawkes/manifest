@@ -1,3 +1,4 @@
+#include "RemoteFixture.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -27,58 +28,11 @@
 using Manifest::Client::ClientModel;
 using Manifest::Command::Receipt;
 using Manifest::Command::Result;
+using Manifest::Test::CompressedContent;
+using Manifest::Test::Served;
 
 namespace
 {
-// The staged content with the Manifest mode's cruise taken out, so the ship cruises by the power law
-// (D-088): Phestos to Briseis in minutes of simulation rather than days, as the console's slice does.
-class CompressedContent
-{
-  public:
-	CompressedContent()
-	{
-		std::filesystem::remove_all(m_directory);
-		std::filesystem::copy(
-		    MANIFEST_MOD_DIRECTORY, m_directory, std::filesystem::copy_options::recursive);
-		const std::filesystem::path mode = m_directory / "defs" / "game-modes" / "manifest.yaml";
-		std::ifstream in{mode};
-		std::string kept;
-		bool cruise = false;
-		for (std::string line; std::getline(in, line);)
-		{
-			cruise = line.starts_with("cruise:") || (cruise && line.starts_with(' '));
-			if (!cruise)
-				kept += line + "\n";
-		}
-		in.close();
-		std::ofstream{mode} << kept;
-	}
-
-
-	~CompressedContent()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_directory, ignored);
-	}
-
-
-	CompressedContent(const CompressedContent &) = delete;
-
-
-	CompressedContent &operator=(const CompressedContent &) = delete;
-
-
-	std::filesystem::path Path() const
-	{
-		return m_directory;
-	}
-
-  private:
-	Manifest::Test::TempFile m_marker{""};
-	std::filesystem::path m_directory{m_marker.Path() + "-content"};
-};
-
-
 // The request just sent run by the next step, and its answer.
 Result Answer(ClientModel &model, Jettison::Sim::SimWorld &world, const Receipt &receipt)
 {
@@ -261,21 +215,9 @@ TEST_CASE("The client's model refuses an action with nothing to act on before it
 
 TEST_CASE("The client's model plays on a server: the player founds their company and buys a tote")
 {
-	const std::string token = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
-	Manifest::Remote::WriteTokens(
-	    tokens.Path(),
-	    {{{Jettison::Net::DigestToken(token), Manifest::Command::ActorKind::Principal, "Ada"}}});
-	const std::unique_ptr<Jettison::Host::Session> session =
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	std::optional<Manifest::Remote::Server> server;
-	server.emplace(*session, tokens.Path(), keyFile.Path());
-	Manifest::Remote::Client remote{"127.0.0.1", server->Port(), key.publicKey, token};
-	remote.Hold(Jettison::Host::DescribeWorldContent(session->Files()));
-	ClientModel model{remote};
+	Served served{"trading"};
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{*pRemote};
 	CHECK(model.View().connected);
 
 	// Before the welcome nothing is sent.
@@ -288,9 +230,8 @@ TEST_CASE("The client's model plays on a server: the player founds their company
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
 		while (!done() && std::chrono::steady_clock::now() < deadline)
 		{
-			server->Poll(std::chrono::milliseconds{1});
-			session->World().Step();
-			server->Publish();
+			served.pServer->Poll(std::chrono::milliseconds{1});
+			served.Step();
 			model.Refresh();
 		}
 		return done();
@@ -326,7 +267,7 @@ TEST_CASE("The client's model plays on a server: the player founds their company
 	CHECK_FALSE(model.Closed());
 
 	// The server gone, the closing says why and nothing more is sent.
-	server.reset();
+	served.pServer.reset();
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
 	while (!model.Closed() && std::chrono::steady_clock::now() < deadline)
 		model.Refresh();
@@ -338,30 +279,17 @@ TEST_CASE("The client's model plays on a server: the player founds their company
 
 TEST_CASE("An admin's client model runs the account commands; a player's has no admin panel")
 {
-	const std::string adminToken = Jettison::Net::GenerateToken();
-	const std::string playerToken = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
+	Served served{"trading"};
 	using Manifest::Command::ActorKind;
 	Manifest::Remote::WriteTokens(
-	    tokens.Path(),
-	    {{{Jettison::Net::DigestToken(adminToken), ActorKind::Principal, "Ada", "ada@example.org",
+	    served.tokens.Path(),
+	    {{{Jettison::Net::DigestToken(served.ada), ActorKind::Principal, "Ada", "ada@example.org",
 	       Manifest::Remote::Role::Admin},
-	      {Jettison::Net::DigestToken(playerToken), ActorKind::Principal, "Bea", "bea@example.org"}}});
-	const std::unique_ptr<Jettison::Host::Session> session =
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path()};
-	const auto connect = [&](const std::string &token)
-	{
-		auto pRemote = std::make_unique<Manifest::Remote::Client>(
-		    "127.0.0.1", server.Port(), key.publicKey, token);
-		pRemote->Hold(Jettison::Host::DescribeWorldContent(session->Files()));
-		return pRemote;
-	};
-	const auto pAdmin = connect(adminToken);
-	const auto pPlayer = connect(playerToken);
+	      {Jettison::Net::DigestToken(served.bea), ActorKind::Principal, "Bea", "bea@example.org"}}});
+	served.pServer = std::make_unique<Manifest::Remote::Server>(
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path());
+	const auto pAdmin = served.Dial(served.ada);
+	const auto pPlayer = served.Dial(served.bea);
 	ClientModel admin{*pAdmin};
 	ClientModel player{*pPlayer};
 	const auto until = [&](auto done)
@@ -369,7 +297,7 @@ TEST_CASE("An admin's client model runs the account commands; a player's has no 
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
 		while (!done() && std::chrono::steady_clock::now() < deadline)
 		{
-			server.Poll(std::chrono::milliseconds{1});
+			served.pServer->Poll(std::chrono::milliseconds{1});
 			admin.Refresh();
 			player.Refresh();
 		}
@@ -404,27 +332,17 @@ TEST_CASE("An admin's client model runs the account commands; a player's has no 
 
 TEST_CASE("The client's model is refused a server whose world content is not the client's")
 {
-	const std::string token = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
-	Manifest::Remote::WriteTokens(
-	    tokens.Path(),
-	    {{{Jettison::Net::DigestToken(token), Manifest::Command::ActorKind::Principal, "Ada"}}});
-	const std::unique_ptr<Jettison::Host::Session> session =
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path()};
+	Served served{"trading"};
 
 	// The client's content is the compressed copy, its game mode's cruise taken out.
 	const CompressedContent content;
-	Manifest::Remote::Client remote{"127.0.0.1", server.Port(), key.publicKey, token};
+	Manifest::Remote::Client remote = served.Connect(served.ada);
 	remote.Hold(Manifest::Host::DescribeContent({content.Path(), {}, "trading"}));
 	ClientModel model{remote};
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
 	while (!model.Closed() && std::chrono::steady_clock::now() < deadline)
 	{
-		server.Poll(std::chrono::milliseconds{1});
+		served.pServer->Poll(std::chrono::milliseconds{1});
 		model.Refresh();
 	}
 	CHECK(
@@ -439,24 +357,15 @@ TEST_CASE("The client's model is refused a server whose world content is not the
 TEST_CASE("The client's model reconnects to a server restarted on its port and resends what it kept")
 {
 	using Manifest::Command::ActorKind;
-	const std::string token = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
-	Manifest::Remote::WriteTokens(
-	    tokens.Path(), {{{Jettison::Net::DigestToken(token), ActorKind::Principal, "Ada"}}});
-	const std::unique_ptr<Jettison::Host::Session> session =
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	std::optional<Manifest::Remote::Server> server;
-	server.emplace(*session, tokens.Path(), keyFile.Path());
-	const std::uint16_t port = server->Port();
-	const Jettison::Host::WorldContent content = Jettison::Host::DescribeWorldContent(session->Files());
+	Served served{"trading"};
+	const std::uint16_t port = served.pServer->Port();
+
+	// On the port it had, which a restarted server takes again.
 	const auto dial = [&]
 	{
-		auto pRemote =
-		    std::make_unique<Manifest::Remote::Client>("127.0.0.1", port, key.publicKey, token);
-		pRemote->Hold(content);
+		auto pRemote = std::make_unique<Manifest::Remote::Client>(
+		    "127.0.0.1", port, served.key.publicKey, served.ada);
+		pRemote->Hold(served.content);
 		return pRemote;
 	};
 	const std::unique_ptr<Manifest::Remote::Client> pFirst = dial();
@@ -469,14 +378,11 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{15};
 		while (!done() && std::chrono::steady_clock::now() < deadline)
 		{
-			if (server)
+			if (served.pServer)
 			{
-				server->Poll(std::chrono::milliseconds{1});
+				served.pServer->Poll(std::chrono::milliseconds{1});
 				if (step)
-				{
-					session->World().Step();
-					server->Publish();
-				}
+					served.Step();
 			}
 			model.Refresh();
 		}
@@ -496,15 +402,18 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	CHECK(model.LastResult() == Result::Succeeded);
 
 	// A tote bought at the ask, admitted and run by a step whose completion the client never hears.
-	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
 	const Manifest::Command::Actor ada{ActorKind::Principal, "Ada"};
 	REQUIRE(services.requests.NextSequence(ada) == 2);
 	CHECK(model.Buy("ItemFurs").status == Receipt::Status::Queued);
 	CHECK(model.Kept() == std::vector<std::uint64_t>{2});
 	REQUIRE(until([&] { return services.requests.NextSequence(ada) == 3; }, false));
-	session->World().Step();
+	served.pSession->World().Step();
 	const auto company = [&]
-	{ return Manifest::Query::Observe(session->World(), services.identities, ada).companies.at(0); };
+	{
+		return Manifest::Query::Observe(served.pSession->World(), services.identities, ada)
+		    .companies.at(0);
+	};
 	const auto held = [](const Manifest::Query::CompanyView &view)
 	{
 		std::uint64_t totes = 0;
@@ -516,7 +425,7 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	const Manifest::Query::CompanyView bought = company();
 	const std::uint64_t heldThen = held(bought);
 	CHECK(heldThen + bought.orders.size() == 1);
-	server.reset();
+	served.pServer.reset();
 	REQUIRE(until([&] { return model.Reconnecting(); }));
 	CHECK(model.Waiting());
 	CHECK_FALSE(model.LastResult());
@@ -524,8 +433,9 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	// One made while the connection is lost is kept, and sent once it is back.
 	CHECK(model.SetRefuel(true).status == Receipt::Status::Queued);
 	CHECK(model.Kept() == std::vector<std::uint64_t>{2, 3});
-	server.emplace(
-	    *session, tokens.Path(), keyFile.Path(), Manifest::Remote::ServerSettings{.port = port});
+	served.pServer = std::make_unique<Manifest::Remote::Server>(
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path(),
+	    Manifest::Remote::ServerSettings{.port = port});
 	REQUIRE(until([&] { return !model.Reconnecting() && model.Kept().empty(); }));
 	CHECK(model.Connection() != pFirst.get());
 	CHECK(model.LastResult() == Result::Succeeded);
@@ -540,13 +450,14 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 
 	// A server that no longer takes the token is not dialled again: the closing says why, and nothing
 	// more is sent.
-	server.reset();
+	served.pServer.reset();
 	const Manifest::Test::TempFile others{"", ".tokens.yaml"};
 	Manifest::Remote::WriteTokens(
 	    others.Path(),
 	    {{{Jettison::Net::DigestToken(Jettison::Net::GenerateToken()), ActorKind::Principal, "Bo"}}});
-	server.emplace(
-	    *session, others.Path(), keyFile.Path(), Manifest::Remote::ServerSettings{.port = port});
+	served.pServer = std::make_unique<Manifest::Remote::Server>(
+	    *served.pSession, others.Path(), served.keyFile.Path(),
+	    Manifest::Remote::ServerSettings{.port = port});
 	REQUIRE(until([&] { return model.Closed() == Jettison::Net::Reason::BadCredential; }));
 	CHECK_FALSE(model.Reconnecting());
 	CHECK(model.Buy("ItemFurs").status == Receipt::Status::Refused);

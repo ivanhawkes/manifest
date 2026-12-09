@@ -1,3 +1,4 @@
+#include "RemoteFixture.h"
 #include "TestHelpers.h"
 
 #include <chrono>
@@ -196,18 +197,9 @@ TEST_CASE("The server picker saves a server with its token privately, and remove
 
 TEST_CASE("The server picker connects to a saved server as its token's player, and says why it cannot")
 {
-	const std::string token = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
-	Manifest::Remote::WriteTokens(
-	    tokens.Path(),
-	    {{{Jettison::Net::DigestToken(token), Manifest::Command::ActorKind::Principal, "Ada"}}});
-	const std::unique_ptr<Jettison::Host::Session> session =
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path()};
-	const std::string endpoint = "127.0.0.1:" + std::to_string(server.Port());
+	Manifest::Test::Served served{"trading"};
+	const std::string &token = served.ada;
+	const std::string endpoint = served.Endpoint();
 
 	const TempDirectory home;
 	const std::filesystem::path own = home.Path() / "manifest" / "servers.yaml";
@@ -220,15 +212,15 @@ TEST_CASE("The server picker connects to a saved server as its token's player, a
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
 		while (!remote.Welcomed() && !remote.Closed() && std::chrono::steady_clock::now() < deadline)
 		{
-			server.Poll(std::chrono::milliseconds{1});
+			served.pServer->Poll(std::chrono::milliseconds{1});
 			(void)remote.Poll(std::chrono::milliseconds{1});
 		}
 	};
 
 	// Saved with its key, the server is connected to as the token's player, the key pinned.
-	picker.Add("Local", endpoint, key.publicKey, token);
+	picker.Add("Local", endpoint, served.key.publicKey, token);
 	std::unique_ptr<Manifest::Remote::Client> remote = picker.Connect(endpoint);
-	remote->Hold(Jettison::Host::DescribeWorldContent(session->Files()));
+	remote->Hold(served.content);
 	settle(*remote);
 	REQUIRE(remote->Welcomed());
 	CHECK(remote->Welcomed()->actorId == "Ada");
@@ -239,7 +231,7 @@ TEST_CASE("The server picker connects to a saved server as its token's player, a
 	const std::string wrong = Jettison::Net::GenerateToken();
 	picker.Add("Local", endpoint, "", wrong);
 	remote = picker.Connect(endpoint);
-	remote->Hold(Jettison::Host::DescribeWorldContent(session->Files()));
+	remote->Hold(served.content);
 	settle(*remote);
 	CHECK(remote->Closed() == Jettison::Net::Reason::BadCredential);
 

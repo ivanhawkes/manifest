@@ -27,9 +27,12 @@
 #include <manifest/remote/Server.h>
 #include <manifest/remote/Tokens.h>
 
+#include "RemoteFixture.h"
 #include "TestHelpers.h"
 
 using Jettison::DevTools::ConsoleLine;
+using Manifest::Test::CompressedContent;
+using Manifest::Test::Served;
 using Manifest::Tools::ManifestConsole;
 
 namespace
@@ -394,25 +397,15 @@ TEST_CASE("Manifest console: a long step goes on beside the console, which stop 
 
 TEST_CASE("Manifest console: connect plays on a server as the token's actor, and disconnect leaves it")
 {
-	const std::string adminToken = Jettison::Net::GenerateToken();
-	const std::string adaToken = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
 	using Manifest::Command::ActorKind;
-	Manifest::Remote::WriteTokens(
-	    tokens.Path(), {{{Jettison::Net::DigestToken(adminToken), ActorKind::Administrator, "Operator"},
-	                     {Jettison::Net::DigestToken(adaToken), ActorKind::Principal, "Ada"}}});
-	const auto pHosted = Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*pHosted, tokens.Path(), keyFile.Path()};
-	const std::string endpoint = std::format("127.0.0.1:{}", server.Port());
+	Served served{"trading"};
+	const std::string endpoint = served.Endpoint();
 
 	// The same server by another name, pinned to another server's key.
-	const std::string impostor = std::format("localhost:{}", server.Port());
+	const std::string impostor = std::format("localhost:{}", served.pServer->Port());
 	const Manifest::Test::TempFile servers{std::format(
 	    "version: 1\nservers:\n  - endpoint: {}\n    key: {}\n  - endpoint: {}\n    key: {}\n",
-	    endpoint, key.publicKey, impostor, Jettison::Net::GenerateServerKey().publicKey)};
+	    endpoint, served.key.publicKey, impostor, Jettison::Net::GenerateServerKey().publicKey)};
 
 	// Both ends polled, the world stepped when asked, until the console prints the line.
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY, servers.Path()};
@@ -420,13 +413,13 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	{
 		if (step)
 		{
-			pHosted->World().Step();
-			server.Publish();
+			served.pSession->World().Step();
+			served.pServer->Publish();
 		}
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
 		while (std::chrono::steady_clock::now() < deadline)
 		{
-			server.Poll(std::chrono::milliseconds{1});
+			served.pServer->Poll(std::chrono::milliseconds{1});
 			for (const std::string &line : session.Poll())
 				if (line.find(expected) != std::string::npos)
 					return line;
@@ -441,10 +434,10 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 
 	// A server the list does not name is not connected to, and one pinned to another key is left.
 	CHECK(
-	    Execute(session, "connect 127.0.0.1:1 " + adminToken).text ==
+	    Execute(session, "connect 127.0.0.1:1 " + served.admin).text ==
 	    std::format("connect: The server list {} pins no key for 127.0.0.1:1.", servers.Path()));
 	CHECK(session.Connected() == nullptr);
-	Execute(session, "connect " + impostor + " " + adminToken);
+	Execute(session, "connect " + impostor + " " + served.admin);
 	CHECK(await("Disconnected") == "Disconnected from " + impostor + ": key mismatch.");
 
 	// A console whose content is not the server's world is refused, the package named.
@@ -454,12 +447,12 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	std::ofstream{modded.Path() / "defs" / "items" / "item-copper.patch.yaml"}
 	    << "version: 1\nbasePrice: \"12.25\"\n";
 	ManifestConsole elsewhere{modded.Path().string(), servers.Path()};
-	Execute(elsewhere, "connect " + endpoint + " " + adaToken);
+	Execute(elsewhere, "connect " + endpoint + " " + served.ada);
 	std::string refused = "nothing";
 	for (const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
 	     refused == "nothing" && std::chrono::steady_clock::now() < deadline;)
 	{
-		server.Poll(std::chrono::milliseconds{1});
+		served.pServer->Poll(std::chrono::milliseconds{1});
 		for (const std::string &line : elsewhere.Poll())
 			refused = line;
 	}
@@ -469,18 +462,20 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	        ": This client's 'manifest' 0.0.1 is not the server's: its world content differs.");
 	CHECK(elsewhere.Connected() == nullptr);
 
-	Execute(session, "connect " + endpoint + " " + adminToken);
+	Execute(session, "connect " + endpoint + " " + served.admin);
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Operator; your next request is 1.");
 
 	// The server steps its own world: no one connected steps it, an administrator included.
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "the server steps its own world");
-	CHECK(Execute(session, "provision Ada \"Ada Freight\"").text == "Sent request 1 to the server.");
+	CHECK(
+	    Execute(session, "provision Ada \"Ada Freight\"").text ==
+	    "Sent request 1 to the server.");
 	CHECK(await("queued").starts_with("Request 1 queued in order 1"));
 	CHECK(await("Request 1:", true) == "Request 1: Succeeded at step 0.");
 
 	// A player's connection replaces the administrator's: cargo needs no principal, and observe
 	// shows the server's view of the player, never another's.
-	Execute(session, "connect " + endpoint + " " + adaToken);
+	Execute(session, "connect " + endpoint + " " + served.ada);
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Ada; your next request is 1.");
 	CHECK(
 	    Execute(session, "cargo load Ada Ship1 VenueKaupangr ItemCopper 1").kind ==
@@ -499,8 +494,8 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	while ((!session.Connected()->Latest() || session.Connected()->Latest()->step != 3) &&
 	       std::chrono::steady_clock::now() < deadline)
 	{
-		server.Publish();
-		server.Poll(std::chrono::milliseconds{1});
+		served.pServer->Publish();
+		served.pServer->Poll(std::chrono::milliseconds{1});
 		(void)session.Poll();
 	}
 	const std::string seen = Execute(session, "observe").text;
@@ -515,7 +510,8 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	CHECK(Execute(session, "refuel Ship1 off").text == "Sent request 3 to the server.");
 	CHECK(await("queued").starts_with("Request 3 queued"));
 	CHECK(await("Request 3:", true) == "Request 3: Succeeded at step 3.");
-	CHECK(Execute(session, "policy Ship1 on 0 0 50 on").text == "Sent request 4 to the server.");
+	CHECK(
+	    Execute(session, "policy Ship1 on 0 0 50 on").text == "Sent request 4 to the server.");
 	CHECK(Execute(session, "tender bid T Company1").kind == ConsoleLine::Kind::Error);
 
 	// The last request was not heard complete: it is named as it is dropped.
@@ -533,21 +529,12 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 TEST_CASE(
     "Manifest console: a request not heard complete is sent again once reconnected, and runs once")
 {
-	const std::string adaToken = Jettison::Net::GenerateToken();
-	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
 	using Manifest::Command::ActorKind;
-	Manifest::Remote::WriteTokens(
-	    tokens.Path(), {{{Jettison::Net::DigestToken(adaToken), ActorKind::Principal, "Ada"}}});
-	const auto pHosted = Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
-	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	const Manifest::Test::TempFile keyFile{"", ".key"};
-	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	std::optional<Manifest::Remote::Server> server;
-	server.emplace(*pHosted, tokens.Path(), keyFile.Path());
-	const std::uint16_t port = server->Port();
-	const std::string endpoint = std::format("127.0.0.1:{}", port);
-	const Manifest::Test::TempFile servers{
-	    std::format("version: 1\nservers:\n  - endpoint: {}\n    key: {}\n", endpoint, key.publicKey)};
+	Served served{"trading"};
+	const std::uint16_t port = served.pServer->Port();
+	const std::string endpoint = served.Endpoint();
+	const Manifest::Test::TempFile servers{std::format(
+	    "version: 1\nservers:\n  - endpoint: {}\n    key: {}\n", endpoint, served.key.publicKey)};
 
 	// Both ends polled until the console prints the line, every line it printed kept and read in order.
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY, servers.Path()};
@@ -557,8 +544,8 @@ TEST_CASE(
 	{
 		if (step)
 		{
-			pHosted->World().Step();
-			server->Publish();
+			served.pSession->World().Step();
+			served.pServer->Publish();
 		}
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
 		do
@@ -566,15 +553,15 @@ TEST_CASE(
 			for (; read < printed.size(); ++read)
 				if (printed[read].find(expected) != std::string::npos)
 					return printed[read++];
-			if (server)
-				server->Poll(std::chrono::milliseconds{1});
+			if (served.pServer)
+				served.pServer->Poll(std::chrono::milliseconds{1});
 			std::ranges::move(session.Poll(), std::back_inserter(printed));
 		} while (std::chrono::steady_clock::now() < deadline);
 		return std::string{"nothing like: "} + std::string{expected};
 	};
 
 	// A request the server refuses is dropped: Ada has no company yet.
-	Execute(session, "connect " + endpoint + " " + adaToken);
+	Execute(session, "connect " + endpoint + " " + served.ada);
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Ada; your next request is 1.");
 	CHECK(
 	    Execute(session, "cargo load Ship1 VenueKaupangr ItemCopper 1").text ==
@@ -589,27 +576,28 @@ TEST_CASE(
 	    Execute(session, "trade buy VenueKaupangr ItemFurs 1 0.5").text ==
 	    "Sent request 2 to the server.");
 	CHECK(await("queued").starts_with("Request 2 queued in order 2"));
-	pHosted->World().Step();
-	const Manifest::Host::Services services = Manifest::Host::HostedServices(*pHosted);
+	served.pSession->World().Step();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
 	const auto company = [&]
 	{
 		return Manifest::Query::Observe(
-		           pHosted->World(), services.identities, {ActorKind::Principal, "Ada"})
+		           served.pSession->World(), services.identities, {ActorKind::Principal, "Ada"})
 		    .companies.at(0);
 	};
 	const Manifest::Query::CompanyView bought = company();
 	REQUIRE(bought.orders.size() == 1);
 	Execute(session, "refuel Ship1 off");
 	CHECK(await("queued").starts_with("Request 3 queued in order 3"));
-	server.reset();
+	served.pServer.reset();
 	CHECK(await("Lost") == "Lost the connection to " + endpoint + ": shutdown; reconnecting.");
 	CHECK(session.Connected() != nullptr);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "status").text, "connected: reconnecting to " + endpoint);
 
 	// One made while the connection is lost is kept, and sent once it is back.
 	CHECK(Execute(session, "refuel Ship1 on").text == "Kept request 4: it is sent once reconnected.");
-	server.emplace(
-	    *pHosted, tokens.Path(), keyFile.Path(), Manifest::Remote::ServerSettings{.port = port});
+	served.pServer = std::make_unique<Manifest::Remote::Server>(
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path(),
+	    Manifest::Remote::ServerSettings{.port = port});
 	const std::size_t before = printed.size();
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Ada; your next request is 5.");
 	CHECK(await("Request 2:") == "Request 2: Succeeded at step 1.");
@@ -634,9 +622,9 @@ TEST_CASE(
 	while (heard.empty() && std::chrono::steady_clock::now() < deadline)
 	{
 		heard = session.Poll();
-		server->Poll(std::chrono::milliseconds{1});
-		pHosted->World().Step();
-		server->Publish();
+		served.pServer->Poll(std::chrono::milliseconds{1});
+		served.pSession->World().Step();
+		served.pServer->Publish();
 	}
 	CHECK(heard == std::vector<std::string>{"No tenders at VenueKaupangr."});
 
@@ -650,40 +638,6 @@ TEST_CASE(
 
 namespace
 {
-// The staged content with the Manifest mode's cruise taken out, so its drives keep the power law
-// Astralis cruises by (D-088): Phestos to Briseis in minutes of simulation rather than days (D-090).
-class CompressedContent
-{
-  public:
-	CompressedContent()
-	{
-		std::filesystem::copy(
-		    MANIFEST_MOD_DIRECTORY, m_directory.Path(), std::filesystem::copy_options::recursive);
-		const std::filesystem::path mode = m_directory.Path() / "defs" / "game-modes" / "manifest.yaml";
-		std::ifstream in{mode};
-		std::string kept;
-		bool cruise = false;
-		for (std::string line; std::getline(in, line);)
-		{
-			cruise = line.starts_with("cruise:") || (cruise && line.starts_with(' '));
-			if (!cruise)
-				kept += line + "\n";
-		}
-		in.close();
-		std::ofstream{mode} << kept;
-	}
-
-
-	std::string Path() const
-	{
-		return m_directory.Path().string();
-	}
-
-  private:
-	ConfigDirectory m_directory;
-};
-
-
 // The price of the book's best order on a side, as book prints it.
 std::string BestPrice(const std::string &book, std::string_view side)
 {

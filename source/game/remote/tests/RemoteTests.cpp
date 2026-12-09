@@ -1,3 +1,4 @@
+#include "RemoteFixture.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
@@ -38,13 +39,12 @@ using Jettison::Net::Reason;
 using Manifest::Command::ActorKind;
 using Manifest::Command::Receipt;
 using Manifest::Command::Result;
+using Manifest::Test::Provision;
+using Manifest::Test::Served;
 namespace Company = Manifest::Company;
 
 namespace
 {
-std::vector<std::byte> Provision(const std::string &principal);
-
-
 std::vector<std::byte> Load(std::uint32_t quantity)
 {
 	return Jettison::Serialise::BinaryArchive::Write(
@@ -64,157 +64,6 @@ Jettison::Net::Client RawClient(std::uint16_t port, const std::string &key, cons
 	for (const char character : token)
 		config.credential.push_back(static_cast<std::byte>(character));
 	return Jettison::Net::Client{config};
-}
-
-
-// A hosted world, with a home region for each of two players, served on an ephemeral loopback port with
-// the key its clients pin, its operator having issued a token to Ada, to Bea and to an administrator.
-struct Served
-{
-	explicit Served(const std::string &scenario = "governance")
-	    : pSession{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, scenario})},
-	      content{Jettison::Host::DescribeWorldContent(pSession->Files())}
-	{
-		Write();
-		WriteServerKey(keyFile.Path(), key.secretKey);
-		pServer = std::make_unique<Server>(*pSession, tokens.Path(), keyFile.Path());
-	}
-
-
-	void Write()
-	{
-		WriteTokens(
-		    tokens.Path(),
-		    {{{Jettison::Net::DigestToken(ada), ActorKind::Principal, "Ada"},
-		      {Jettison::Net::DigestToken(bea), ActorKind::Principal, "Bea"},
-		      {Jettison::Net::DigestToken(admin), ActorKind::Administrator, "Operator"}}});
-	}
-
-
-	Client Connect(const std::string &token) const
-	{
-		return {"127.0.0.1", pServer->Port(), key.publicKey, token};
-	}
-
-
-	// Both ends polled until done holds, for at most two seconds, the client holding the server's own
-	// world content; the client's replies kept.
-	bool Pump(Client &client, const std::function<bool()> &done)
-	{
-		client.Hold(content);
-		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
-		while (!done())
-		{
-			if (std::chrono::steady_clock::now() > deadline)
-				return false;
-			pServer->Poll(std::chrono::milliseconds{1});
-			for (Reply &reply : client.Poll())
-				replies[&client].push_back(reply);
-		}
-		return true;
-	}
-
-
-	bool Welcome(Client &client)
-	{
-		return Pump(client, [&] { return client.Welcomed().has_value() || client.Closed(); }) &&
-		       client.Welcomed().has_value();
-	}
-
-
-	// The reply to the sequence with the status, once it arrives.
-	std::optional<Receipt> Await(Client &client, std::uint64_t sequence, Receipt::Status status)
-	{
-		std::optional<Receipt> found;
-		Pump(
-		    client,
-		    [&]
-		    {
-			    for (const Reply &reply : replies[&client])
-				    if (reply.sequence == sequence && reply.receipt.status == status)
-					    found = reply.receipt;
-			    return found.has_value();
-		    });
-		return found;
-	}
-
-
-	void Step()
-	{
-		if (pJournal)
-			pJournal->Advance(pSession->World(), 1);
-		else
-			pSession->World().Step();
-		pServer->Publish();
-	}
-
-
-	// Serves the world in the directory through its journal, as the dedicated server does: made there,
-	// or recovered from what the journal holds. What served before goes as a crash leaves it, nothing
-	// flushed or stopped, and the replies its clients heard with it.
-	void Serve(const std::filesystem::path &root)
-	{
-		pServer.reset();
-		pJournal.reset();
-		directory.reset();
-		replies.clear();
-		pSession = Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
-		directory.emplace(Manifest::Host::OpenWorldDirectory(root));
-		pJournal = std::make_unique<Manifest::Host::Journal>(
-		    *directory, Manifest::Host::RunningIdentity(*pSession));
-		pJournal->Recover(pSession->World());
-		pServer = std::make_unique<Server>(*pSession, tokens.Path(), keyFile.Path());
-	}
-
-
-	// The client's snapshot of the world as it now is, once it arrives.
-	const Manifest::Query::Snapshot *Current(Client &client)
-	{
-		const std::uint64_t step = pSession->World().Clock().Step();
-		const bool arrived =
-		    Pump(client, [&] { return client.Latest().has_value() && client.Latest()->step == step; });
-		return arrived ? &*client.Latest() : nullptr;
-	}
-
-
-	// The administrator provisions Ada's and Bea's companies.
-	void ProvisionPlayers()
-	{
-		Client operatorClient = Connect(admin);
-		REQUIRE(Welcome(operatorClient));
-		const std::uint64_t forAda =
-		    operatorClient.Submit(Company::kProvision, Company::kVersion, Provision("Ada")).value();
-		const std::uint64_t forBea =
-		    operatorClient.Submit(Company::kProvision, Company::kVersion, Provision("Bea")).value();
-		REQUIRE(Await(operatorClient, forBea, Receipt::Status::Queued));
-		Step();
-		REQUIRE(Await(operatorClient, forAda, Receipt::Status::Completed));
-		REQUIRE(Await(operatorClient, forBea, Receipt::Status::Completed));
-		replies.clear();
-	}
-
-	std::string ada = Jettison::Net::GenerateToken();
-	std::string bea = Jettison::Net::GenerateToken();
-	std::string admin = Jettison::Net::GenerateToken();
-	Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
-	Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
-	Manifest::Test::TempFile keyFile{"", ".key"};
-	std::unique_ptr<Jettison::Host::Session> pSession;
-	Jettison::Host::WorldContent content;
-	std::optional<Manifest::Host::WorldDirectory> directory;
-	std::unique_ptr<Manifest::Host::Journal> pJournal;
-	std::unique_ptr<Server> pServer;
-
-	// Each client's, as they arrived.
-	std::map<const Client *, std::vector<Reply>> replies;
-};
-
-
-std::vector<std::byte> Provision(const std::string &principal)
-{
-	return Jettison::Serialise::BinaryArchive::Write(
-	    Company::Provision{principal, principal, principal + " Freight", "Kestrel"},
-	    Jettison::Serialise::FormatVersion{Company::kVersion});
 }
 } // namespace
 
