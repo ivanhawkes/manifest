@@ -572,3 +572,22 @@ TEST_CASE("An act runs the handler at once, with no sequence, ledger or recordin
 	        std::span<const std::byte>{truncated}) == Result::MalformedPayload);
 	CHECK(hosted.Balance() == 105);
 }
+
+
+TEST_CASE("A ledger holding every result saves and loads, each result by its name")
+{
+	RegisterTestTypes();
+	ActorLedger ledger = Ledger("Ada", 1, 1);
+	for (int value = 0; value <= static_cast<int>(Result::NotForSale); ++value)
+	{
+		const auto result = static_cast<Result>(value);
+		CHECK_FALSE(Jettison::Reflect::EnumName(entt::meta_any{result}).empty());
+		ledger.completed.push_back(Completed{Queued("Ada", ledger.completed.size() + 1, 1), 0, result});
+	}
+
+	const auto loaded = BinaryArchive::Read<ActorLedger>(
+	    BinaryArchive::Write(ledger, FormatVersion{1}), FormatVersion{1});
+	REQUIRE(loaded.completed.size() == ledger.completed.size());
+	for (std::size_t index = 0; index < ledger.completed.size(); ++index)
+		CHECK(loaded.completed[index].result == ledger.completed[index].result);
+}

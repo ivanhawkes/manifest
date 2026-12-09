@@ -56,7 +56,8 @@ void RegisterTypes()
 		    .Value<Result::AlreadyClaimed>("AlreadyClaimed")
 		    .Value<Result::NameEmpty>("NameEmpty")
 		    .Value<Result::NameTooLong>("NameTooLong")
-		    .Value<Result::NameNotPrintable>("NameNotPrintable");
+		    .Value<Result::NameNotPrintable>("NameNotPrintable")
+		    .Value<Result::NotForSale>("NotForSale");
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")
 		    .Value<ActorKind::Administrator>("Administrator");
