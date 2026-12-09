@@ -378,7 +378,7 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
 	const Manifest::Test::TempFile keyFile{"", ".key"};
 	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*pHosted, tokens.Path(), keyFile.Path(), "127.0.0.1", 0};
+	Manifest::Remote::Server server{*pHosted, tokens.Path(), keyFile.Path()};
 	const std::string endpoint = std::format("127.0.0.1:{}", server.Port());
 
 	// The same server by another name, pinned to another server's key.
@@ -516,7 +516,7 @@ TEST_CASE(
 	const Manifest::Test::TempFile keyFile{"", ".key"};
 	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
 	std::optional<Manifest::Remote::Server> server;
-	server.emplace(*pHosted, tokens.Path(), keyFile.Path(), "127.0.0.1", 0);
+	server.emplace(*pHosted, tokens.Path(), keyFile.Path());
 	const std::uint16_t port = server->Port();
 	const std::string endpoint = std::format("127.0.0.1:{}", port);
 	const Manifest::Test::TempFile servers{
@@ -581,7 +581,8 @@ TEST_CASE(
 
 	// One made while the connection is lost is kept, and sent once it is back.
 	CHECK(Execute(session, "refuel Ship1 on").text == "Kept request 4: it is sent once reconnected.");
-	server.emplace(*pHosted, tokens.Path(), keyFile.Path(), "127.0.0.1", port);
+	server.emplace(
+	    *pHosted, tokens.Path(), keyFile.Path(), Manifest::Remote::ServerSettings{.port = port});
 	const std::size_t before = printed.size();
 	CHECK(await("Connected") == "Connected to " + endpoint + " as Ada; your next request is 5.");
 	CHECK(await("Request 2:") == "Request 2: Succeeded at step 1.");

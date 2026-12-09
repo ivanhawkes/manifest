@@ -216,7 +216,10 @@ Every resource a client can make the server spend is bounded, here or in Jettiso
 | Bound | Value | Where |
 | --- | --- | --- |
 | Sessions an actor | 3 | `kSessionsPerActor`, `source/game/remote/src/Server.cpp` |
-| Sessions in all | 128 | `kMaxSessions`, `source/game/remote/src/Server.cpp` |
+| Sessions in all | 128 | `sessions` in [the settings file](#the-settings-file) |
+| Connections waiting to be admitted | 64, each for up to 2 s | `waiting` in the settings file |
+| Connections from one address | 10; past it a new one goes unanswered | `connectionsPerAddress` in the settings file |
+| Failed attempts from one address | 4 a minute; past it `TooManyAttempts` | `failedAttemptsPerMinute` in the settings file |
 | Requests an actor may have queued | 32; one more is `QueueFull` | `Command::kPendingPerActor` |
 | Request payload | 4,096 bytes; more is `PayloadTooLarge` | `Command::kMaxPayloadBytes` |
 | Messages waiting in a session | 256; one more closes it as `InboundOverflow` | Jettison's `maxInbound` |
@@ -323,8 +326,9 @@ $ manifest --scenario stargates --serve --world world --tokens tokens.yaml --key
 | `--world <directory>` | `$XDG_DATA_HOME/manifest/world` | The world's directory, made or recovered, held by one server at a time |
 | `--tokens <file>` | `$XDG_CONFIG_HOME/manifest/tokens` | The token file; the server fails to start without one |
 | `--key <file>` | `$XDG_CONFIG_HOME/manifest/server-key` | The server's secret key; the server fails to start without one |
-| `--address <ipv4>` | `127.0.0.1` | The address to listen on, dotted IPv4; `0.0.0.0` for every interface |
-| `--port <n>` | `0` | The UDP port; 0 takes an ephemeral one, which the serving line names |
+| `--settings <file>` | `$XDG_CONFIG_HOME/manifest/server.yaml` | [The settings file](#the-settings-file); the server keeps its defaults when the default one is not there, and fails to start when a named one cannot be read |
+| `--address <ipv4>` | `127.0.0.1` | The address to listen on, dotted IPv4; `0.0.0.0` for every interface. Given over the settings file's |
+| `--port <n>` | `0` | The UDP port; 0 takes an ephemeral one, which the serving line names. Given over the settings file's |
 | `--flush-seconds <n>` | 30 | How often the journal is written: the most a crash loses |
 | `--snapshot-seconds <n>` | 3,600 | How often a snapshot and its backup are written |
 | `--backups <directory>` | `$XDG_DATA_HOME/manifest/backups` | Where backups go, outside the world's directory |
@@ -335,6 +339,29 @@ Each option may be given once, and an interval must be at least a second. The fl
 intervals and the backups are [persistence](persistence.md)'s. They are simulated time, so a fast
 server writes that much more often: give it longer ones. A bad command line exits 2; a start that fails, such as a token
 file that cannot be read, exits 1.
+
+### The settings file
+
+What an operator sets without a rebuild is in a YAML file of the server's, every setting optional
+([D-146](decision-ledger.md#d-146)). The defaults, here, are a public host's, so a server hosted on the
+internet as it comes is safe:
+
+```yaml
+version: 1
+address: 0.0.0.0             # dotted IPv4, empty for every interface; 127.0.0.1 unless given
+port: 47720                  # 0 takes an ephemeral one
+sessions: 128                # admitted at once: a guild's 60 players, two frontends each
+waiting: 64                  # connections not yet admitted, places enough for players joining
+connectionsPerAddress: 10    # 0 for no bound
+failedAttemptsPerMinute: 4   # 0 for no bound
+```
+
+An address past `connectionsPerAddress` is ignored, as a server past its waiting places is. A
+handshake refused for any reason but a full server counts against its address, and one refused
+`failedAttemptsPerMinute` times in a minute is closed as `TooManyAttempts` until the first of them is
+a minute old, and logged, naming the address, for a firewall to read. Admissions do not count, so
+players reconnecting after a restart do not lock themselves out. The bounds are Jettison's
+([bounds](../../jettison/docs/networking.md#bounds)).
 
 ### Watch it run
 
@@ -379,7 +406,8 @@ After `--seconds` (60 unless given) it sends nothing more and waits up to 45 s f
 sent to be answered, then prints a line a player: its credits, how the server answered each request, those its
 model refused before sending, its reconnections, and any unanswered. It exits 0 when every request
 was answered, 1 when one was not or the run could not start, and 2 for a bad command line. It is a
-development tool, not in the release bundle. A journey takes minutes to days, so a long life is run with
+development tool, not in the release bundle. Its players all come from one address, so a load past ten
+needs `connectionsPerAddress: 0` in the server's [settings file](#the-settings-file). A journey takes minutes to days, so a long life is run with
 the server's `--speed`; a bot acts on a view a real second, so the faster the server, the fewer its
 requests a simulated day.
 

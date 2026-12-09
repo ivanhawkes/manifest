@@ -75,7 +75,7 @@ struct Served
 	{
 		Write();
 		WriteServerKey(keyFile.Path(), key.secretKey);
-		pServer = std::make_unique<Server>(*pSession, tokens.Path(), keyFile.Path(), "127.0.0.1", 0);
+		pServer = std::make_unique<Server>(*pSession, tokens.Path(), keyFile.Path());
 	}
 
 
@@ -161,7 +161,7 @@ struct Served
 		pJournal = std::make_unique<Manifest::Host::Journal>(
 		    *directory, Manifest::Host::RunningIdentity(*pSession));
 		pJournal->Recover(pSession->World());
-		pServer = std::make_unique<Server>(*pSession, tokens.Path(), keyFile.Path(), "127.0.0.1", 0);
+		pServer = std::make_unique<Server>(*pSession, tokens.Path(), keyFile.Path());
 	}
 
 
@@ -302,6 +302,22 @@ TEST_CASE(
 }
 
 
+TEST_CASE("a server's settings file sets what it names, and the rest keep their defaults")
+{
+	const Manifest::Test::TempFile file{"version: 1\nport: 47720\nconnectionsPerAddress: 0\n"};
+	const ServerSettings settings = ReadServerSettings(file.Path());
+	CHECK(settings.port == 47720);
+	CHECK(settings.connectionsPerAddress == 0);
+	CHECK(settings.address == ServerSettings{}.address);
+	CHECK(settings.sessions == ServerSettings{}.sessions);
+	CHECK(settings.failedAttemptsPerMinute == ServerSettings{}.failedAttemptsPerMinute);
+
+	const Manifest::Test::TempFile broken{"version: 1\nport: many\n"};
+	CHECK_THROWS_AS(ReadServerSettings(broken.Path()), std::runtime_error);
+	CHECK_THROWS_AS(ReadServerSettings(file.Path() + ".none"), std::runtime_error);
+}
+
+
 TEST_CASE("a client pinning another server's key is refused, and a server needs a key file with a key")
 {
 	Served served;
@@ -323,7 +339,7 @@ TEST_CASE("a client pinning another server's key is refused, and a server needs 
 	{
 		try
 		{
-			Server server{*served.pSession, served.tokens.Path(), key, "127.0.0.1", 0};
+			Server server{*served.pSession, served.tokens.Path(), key};
 		}
 		catch (const std::runtime_error &error)
 		{
@@ -643,8 +659,12 @@ TEST_CASE("a guild's sixty players, dialling at once, are all served")
 		     "Player" + std::to_string(player)});
 	}
 	WriteTokens(served.tokens.Path(), file);
+
+	// All from this one machine, where a public host bounds each address.
+	ServerSettings settings;
+	settings.connectionsPerAddress = 0;
 	served.pServer = std::make_unique<Server>(
-	    *served.pSession, served.tokens.Path(), served.keyFile.Path(), "127.0.0.1", 0);
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path(), settings);
 
 	std::vector<std::unique_ptr<Client>> players;
 	for (const std::string &token : issued)

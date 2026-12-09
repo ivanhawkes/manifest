@@ -40,6 +40,13 @@ std::filesystem::path DefaultServerKey()
 }
 
 
+std::filesystem::path DefaultServerSettings()
+{
+	return Jettison::Platform::ResolvePath(Jettison::Platform::Directory::Config, "manifest") /
+	       "server.yaml";
+}
+
+
 std::filesystem::path DefaultServers()
 {
 	std::filesystem::path own = PlayerServers();

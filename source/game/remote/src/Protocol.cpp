@@ -122,6 +122,13 @@ void RegisterTypes()
 		    .Field<&PinnedServer::token>("token", kSaved);
 		RegisterType<ServerList>("Manifest.Remote.ServerList")
 		    .Field<&ServerList::servers>("servers", kSaved);
+		RegisterType<ServerSettings>("Manifest.Remote.ServerSettings")
+		    .Field<&ServerSettings::address>("address", kSaved)
+		    .Field<&ServerSettings::port>("port", kSaved)
+		    .Field<&ServerSettings::sessions>("sessions", kSaved)
+		    .Field<&ServerSettings::waiting>("waiting", kSaved)
+		    .Field<&ServerSettings::connectionsPerAddress>("connectionsPerAddress", kSaved)
+		    .Field<&ServerSettings::failedAttemptsPerMinute>("failedAttemptsPerMinute", kSaved);
 		return true;
 	}();
 	(void)registered;

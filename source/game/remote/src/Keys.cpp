@@ -17,6 +17,7 @@ namespace Manifest::Remote
 namespace
 {
 constexpr Jettison::Serialise::FormatVersion kServerListVersion{1};
+constexpr Jettison::Serialise::FormatVersion kServerSettingsVersion{1};
 constexpr std::filesystem::perms kOwnerOnly =
     std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
 
@@ -76,6 +77,22 @@ void WriteServers(const std::filesystem::path &path, const ServerList &list)
 	RegisterTypes();
 	Jettison::Core::WriteFileDurably(
 	    path, Jettison::Serialise::YamlArchive::Write(list, kServerListVersion), kOwnerOnly);
+}
+
+
+ServerSettings ReadServerSettings(const std::filesystem::path &path)
+{
+	RegisterTypes();
+	const std::string text = ReadText(path, "server settings file");
+	try
+	{
+		return Jettison::Serialise::YamlArchive::Read<ServerSettings>(text, kServerSettingsVersion);
+	}
+	catch (const std::exception &error)
+	{
+		throw std::runtime_error{
+		    std::format("the server settings file {} is not one: {}", path.string(), error.what())};
+	}
 }
 
 

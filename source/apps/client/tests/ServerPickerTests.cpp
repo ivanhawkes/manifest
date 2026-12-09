@@ -206,7 +206,7 @@ TEST_CASE("The server picker connects to a saved server as its token's player, a
 	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
 	const Manifest::Test::TempFile keyFile{"", ".key"};
 	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path(), "127.0.0.1", 0};
+	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path()};
 	const std::string endpoint = "127.0.0.1:" + std::to_string(server.Port());
 
 	const TempDirectory home;

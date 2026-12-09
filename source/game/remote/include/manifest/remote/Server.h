@@ -11,6 +11,7 @@
 #include <jettison/host/Session.h>
 #include <jettison/net/Server.h>
 
+#include <manifest/remote/Keys.h>
 #include <manifest/remote/Tokens.h>
 
 namespace Manifest::Remote
@@ -28,12 +29,11 @@ namespace Manifest::Remote
 class Server
 {
   public:
-	// The address is dotted IPv4 or empty for every interface, the port 0 for an ephemeral one.
 	// Throws std::runtime_error when the token file or the key file (ReadServerKey) cannot be read, or
 	// the address bound.
 	Server(
 	    Jettison::Host::Session &session, std::filesystem::path tokens,
-	    const std::filesystem::path &key, std::string address, std::uint16_t port);
+	    const std::filesystem::path &key, const ServerSettings &settings = {});
 
 	std::uint16_t Port() const;
 

@@ -39,9 +39,6 @@ constexpr FormatVersion kFormat{kVersion};
 // Jettison).
 constexpr std::size_t kSessionsPerActor = 3;
 
-// Sessions the server admits in all: a guild's 60 players (L01), two frontends each, and a few over.
-constexpr std::size_t kMaxSessions = 128;
-
 // How often a session is sent its snapshot: a second, as an idle game's player watches it, where the
 // economy turns hourly and journeys take minutes to days.
 constexpr std::chrono::milliseconds kSnapshotInterval{1'000};
@@ -54,18 +51,22 @@ constexpr std::size_t kViewsAPublish = 4;
 
 
 Jettison::Net::ServerConfig Config(
-    std::string address, std::uint16_t port, std::string secretKey, std::string &publicKey)
+    const ServerSettings &settings, std::string secretKey, std::string &publicKey)
 {
 	publicKey = Jettison::Net::PublicKeyOf(secretKey);
 	Jettison::Net::ServerConfig config;
-	config.address = std::move(address);
-	config.port = port;
+	config.address = settings.address;
+	config.port = settings.port;
+	config.maxSessions = settings.sessions;
+	config.maxPending = settings.waiting;
+	config.maxConnectionsPerAddress = settings.connectionsPerAddress;
+	config.maxFailedAttempts = settings.failedAttemptsPerMinute;
+	config.failedAttemptWindow = std::chrono::minutes{1};
 
 	// Moved, not copied, so the one text of it is the engine's, which wipes it once read.
 	config.secretKey = std::move(secretKey);
 	config.protocol = std::string{kProtocol};
 	config.versions = {kVersion};
-	config.maxSessions = kMaxSessions;
 	config.snapshotInterval = kSnapshotInterval;
 	config.limits.maxMessageBytes = kMaxMessageBytes;
 	return config;
@@ -119,11 +120,11 @@ void Send(Jettison::Net::Server &net, Jettison::Net::SessionId id, const T &mess
 
 Server::Server(
     Jettison::Host::Session &session, std::filesystem::path tokens, const std::filesystem::path &key,
-    std::string address, std::uint16_t port)
+    const ServerSettings &settings)
     : m_hosted{session}, m_content{WorldContentOf(session)}, m_tokensPath{std::move(tokens)},
       m_tokensWritten{WrittenAt(m_tokensPath)}, m_tokens{ReadTokens(m_tokensPath)},
       m_net{
-          Config(std::move(address), port, ReadServerKey(key), m_publicKey),
+          Config(settings, ReadServerKey(key), m_publicKey),
           [this](Jettison::Net::SessionId id, std::span<const std::byte> credential)
           { return Verify(id, credential); }}
 {

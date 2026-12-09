@@ -273,7 +273,7 @@ TEST_CASE("The client's model plays on a server: the player founds their company
 	const Manifest::Test::TempFile keyFile{"", ".key"};
 	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
 	std::optional<Manifest::Remote::Server> server;
-	server.emplace(*session, tokens.Path(), keyFile.Path(), "127.0.0.1", 0);
+	server.emplace(*session, tokens.Path(), keyFile.Path());
 	Manifest::Remote::Client remote{"127.0.0.1", server->Port(), key.publicKey, token};
 	remote.Hold(Jettison::Host::DescribeWorldContent(session->Files()));
 	ClientModel model{remote};
@@ -349,7 +349,7 @@ TEST_CASE("The client's model is refused a server whose world content is not the
 	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
 	const Manifest::Test::TempFile keyFile{"", ".key"};
 	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
-	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path(), "127.0.0.1", 0};
+	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path()};
 
 	// The client's content is the compressed copy, its game mode's cruise taken out.
 	const CompressedContent content;
@@ -387,7 +387,7 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	const Manifest::Test::TempFile keyFile{"", ".key"};
 	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
 	std::optional<Manifest::Remote::Server> server;
-	server.emplace(*session, tokens.Path(), keyFile.Path(), "127.0.0.1", 0);
+	server.emplace(*session, tokens.Path(), keyFile.Path());
 	const std::uint16_t port = server->Port();
 	const Jettison::Host::WorldContent content = Jettison::Host::DescribeWorldContent(session->Files());
 	const auto dial = [&]
@@ -462,7 +462,8 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	// One made while the connection is lost is kept, and sent once it is back.
 	CHECK(model.SetRefuel(true).status == Receipt::Status::Queued);
 	CHECK(model.Kept() == std::vector<std::uint64_t>{2, 3});
-	server.emplace(*session, tokens.Path(), keyFile.Path(), "127.0.0.1", port);
+	server.emplace(
+	    *session, tokens.Path(), keyFile.Path(), Manifest::Remote::ServerSettings{.port = port});
 	REQUIRE(until([&] { return !model.Reconnecting() && model.Kept().empty(); }));
 	CHECK(model.Connection() != pFirst.get());
 	CHECK(model.LastResult() == Result::Succeeded);
@@ -482,7 +483,8 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	Manifest::Remote::WriteTokens(
 	    others.Path(),
 	    {{{Jettison::Net::DigestToken(Jettison::Net::GenerateToken()), ActorKind::Principal, "Bo"}}});
-	server.emplace(*session, others.Path(), keyFile.Path(), "127.0.0.1", port);
+	server.emplace(
+	    *session, others.Path(), keyFile.Path(), Manifest::Remote::ServerSettings{.port = port});
 	REQUIRE(until([&] { return model.Closed() == Jettison::Net::Reason::BadCredential; }));
 	CHECK_FALSE(model.Reconnecting());
 	CHECK(model.Buy("ItemFurs").status == Receipt::Status::Refused);

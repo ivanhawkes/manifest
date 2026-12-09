@@ -85,6 +85,9 @@ ban outliving a deletion). [L03](../corporate-power/p1-ft-l03-ai-regional-contro
 1. **The server's YAML file:** port, sessions (128), places waiting (64, for 8), connections an address (10) and attempts an address a minute (4).
    Attempts that are admitted do not count, or a household reconnecting after a restart would lock itself out. The waiting places and the
    limits are Jettison's first.
+   *Built (2026-12-09):* Jettison's [J112](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p0-ft-j112-connections-limited-by-address.md) bounds an
+   address's connections and its failed attempts in a window, and `--serve` reads its
+   [settings file](../../../server.md#the-settings-file) ([D-146](../../../decision-ledger.md#d-146)), `remote` testing it.
 2. **Accounts:** username, email and the token's digest, as now, never the token, which a stolen file would give away; a lost one is issued again.
    A ban outlives a deletion as a digest of the email and username.
 3. **Roles, the TUI and the admin panel:** the account's role, the console's commands to make, list, lock out, ban and delete accounts

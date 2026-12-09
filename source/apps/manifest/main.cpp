@@ -118,8 +118,11 @@ struct Serve
 	Place tokens;
 	Place key;
 	Place backups;
-	std::string address{"127.0.0.1"};
-	std::uint16_t port{0};
+
+	// The settings file, and the endpoint's settings the command line gives over it.
+	Place settings;
+	std::optional<std::string> address;
+	std::optional<std::uint16_t> port;
 
 	// What a crash may lose, and what a start may replay (D-113).
 	std::uint32_t flushSeconds{30};
@@ -142,8 +145,8 @@ template <typename T> bool ReadNumber(std::string_view text, T &number)
 }
 
 
-// None unless the rest is --serve then the optional world, tokens, key, endpoint, intervals, backups
-// and speed, each once, an interval at least a second.
+// None unless the rest is --serve then the optional world, tokens, key, settings, endpoint, intervals,
+// backups and speed, each once, an interval at least a second.
 std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
 {
 	if (rest.empty() || rest[0] != "--serve" || rest.size() % 2 == 0)
@@ -157,6 +160,7 @@ std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
 	bool flush = false;
 	bool snapshot = false;
 	bool backups = false;
+	bool settings = false;
 	bool status = false;
 	bool speed = false;
 	for (std::size_t index = 1; index < rest.size(); index += 2)
@@ -170,11 +174,13 @@ std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
 			serve.key = value;
 		else if (rest[index] == "--backups" && !std::exchange(backups, true))
 			serve.backups = value;
+		else if (rest[index] == "--settings" && !std::exchange(settings, true))
+			serve.settings = value;
 		else if (rest[index] == "--address" && !std::exchange(address, true))
 			serve.address = value;
 		else if (rest[index] == "--port" && !std::exchange(port, true))
 		{
-			if (!ReadNumber(value, serve.port))
+			if (!ReadNumber(value, serve.port.emplace()))
 				return std::nullopt;
 		}
 		else if (rest[index] == "--flush-seconds" && !std::exchange(flush, true))
@@ -303,6 +309,14 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	const std::filesystem::path backups = ResolvePlace(serve.backups, Manifest::Host::DefaultBackups);
 	const std::filesystem::path tokens = ResolvePlace(serve.tokens, Manifest::Host::DefaultTokens);
 	const std::filesystem::path key = ResolvePlace(serve.key, Manifest::Host::DefaultServerKey);
+	Manifest::Remote::ServerSettings settings;
+	if (serve.settings)
+		settings = Manifest::Remote::ReadServerSettings(*serve.settings);
+	else if (const std::filesystem::path own = Manifest::Host::DefaultServerSettings();
+	         std::filesystem::exists(own))
+		settings = Manifest::Remote::ReadServerSettings(own);
+	settings.address = serve.address.value_or(settings.address);
+	settings.port = serve.port.value_or(settings.port);
 
 	// Before the world is touched, so a crash in its recovery is reported too. A release's reports are
 	// named against its kept debug files (scripts/symbolise-crash.sh, scripts/stage-bundle.sh).
@@ -337,12 +351,12 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	Jettison::Script::ScriptHost &scripts = session.Scripts();
 	Jettison::Sim::Snapshot shown = Jettison::Sim::Capture(world);
 	scripts.ReadFrom(shown);
-	Manifest::Remote::Server server{session, tokens, key, serve.address, serve.port};
+	Manifest::Remote::Server server{session, tokens, key, settings};
 	std::signal(SIGINT, [](int) { g_stopping = 1; });
 	std::signal(SIGTERM, [](int) { g_stopping = 1; });
 	Jettison::Core::Log(
 	    Jettison::Core::Severity::Info, kManifest,
-	    "serving on {}:{} at step {}, world {} at batch {}, key {}", serve.address, server.Port(),
+	    "serving on {}:{} at step {}, world {} at batch {}, key {}", settings.address, server.Port(),
 	    world.Clock().Step(), journal.World(), journal.Head(), server.PublicKey());
 
 	Jettison::Time::FixedStepAccumulator steps{

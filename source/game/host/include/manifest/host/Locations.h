@@ -21,6 +21,10 @@ std::filesystem::path DefaultTokens();
 
 std::filesystem::path DefaultServerKey();
 
+// The dedicated server's settings (Remote::ServerSettings), $XDG_CONFIG_HOME/manifest/server.yaml; the
+// server keeps its defaults when it is not there.
+std::filesystem::path DefaultServerSettings();
+
 std::filesystem::path DefaultTranscript();
 
 // The servers a client pins the keys of (Remote::ServerList): the player's,

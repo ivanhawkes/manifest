@@ -157,6 +157,7 @@ manifest:
     revoked: "Your token was revoked."
     shutdown: "The server stopped."
     keyMismatch: "The server does not hold the key your server list pins for it."
+    tooManyAttempts: "Too many failed attempts from your address: wait a minute."
     # The server's world content is not this client's: Jettison::Host::ContentDifference's words.
     content: "{0}"
   reconnecting: "The connection was lost: reconnecting. Your requests are kept and sent once it is back."
