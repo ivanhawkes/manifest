@@ -38,16 +38,18 @@ using Manifest::Command::ActorKind;
 
 int Usage()
 {
-	std::fputs(
-	    "usage: manifest-token [--tokens <file>] issue principal <id> [--email <email>] "
-	    "[--role player|moderator|admin]\n"
-	    "       manifest-token [--tokens <file>] issue|revoke principal|administrator <id>\n"
-	    "       manifest-token [--tokens <file>] lock|unlock <id>\n"
-	    "       manifest-token [--tokens <file>] role <id> player|moderator|admin\n"
-	    "       manifest-token [--tokens <file>] delete <id> [--ban]\n"
-	    "       manifest-token [--tokens <file>] list\n"
-	    "       manifest-token [--key <file>] key [--replace]\n",
-	    stderr);
+	std::string usage;
+	std::string_view lines = Manifest::Remote::kAccountUsage;
+	while (!lines.empty())
+	{
+		const std::size_t end = lines.find('\n');
+		usage += std::format(
+		    "{} manifest-token [--tokens <file>] {}\n", usage.empty() ? "usage:" : "      ",
+		    lines.substr(0, end));
+		lines.remove_prefix(end + 1);
+	}
+	usage += "       manifest-token [--key <file>] key [--replace]\n";
+	std::fputs(usage.c_str(), stderr);
 	return 2;
 }
 
@@ -82,133 +84,6 @@ int MakeKey(const std::optional<std::string_view> &named, bool replace)
 	std::puts(key.publicKey.c_str());
 	return 0;
 }
-
-// A command line's account command: its verb, its actor's kind and ID, and what it gives.
-struct AccountCommand
-{
-	std::string_view verb;
-	ActorKind kind{ActorKind::Principal};
-	std::string id;
-	std::optional<std::string> email;
-	std::optional<Manifest::Remote::Role> role;
-	bool ban{false};
-};
-
-
-std::optional<Manifest::Remote::Role> RoleNamed(std::string_view name)
-{
-	using Manifest::Remote::Role;
-	if (name == "player")
-		return Role::Player;
-	if (name == "moderator")
-		return Role::Moderator;
-	if (name == "admin")
-		return Role::Admin;
-	return std::nullopt;
-}
-
-
-std::string_view RoleName(Manifest::Remote::Role role)
-{
-	using Manifest::Remote::Role;
-	return role == Role::Admin ? "admin" : role == Role::Moderator ? "moderator" : "player";
-}
-
-
-bool IsId(std::string_view id)
-{
-	return !id.empty() && id.size() <= Manifest::Command::kMaxActorIdBytes;
-}
-
-
-// The command the arguments after --tokens make, or none for a bad command line.
-std::optional<AccountCommand> Parse(std::span<const std::string_view> arguments)
-{
-	if (arguments.empty())
-		return std::nullopt;
-	AccountCommand command{
-	    .verb = arguments[0],
-	    .kind = ActorKind::Principal,
-	    .id = {},
-	    .email = {},
-	    .role = {},
-	    .ban = false};
-	const std::string_view verb = command.verb;
-	if (verb == "list")
-		return arguments.size() == 1 ? std::optional{command} : std::nullopt;
-	if (verb == "issue" || verb == "revoke")
-	{
-		if (arguments.size() < 3 || (arguments[1] != "principal" && arguments[1] != "administrator") ||
-		    !IsId(arguments[2]))
-			return std::nullopt;
-		command.kind = arguments[1] == "principal" ? ActorKind::Principal : ActorKind::Administrator;
-		command.id = arguments[2];
-		std::span<const std::string_view> rest = arguments.subspan(3);
-		while (verb == "issue" && rest.size() >= 2)
-		{
-			if (rest[0] == "--email")
-				command.email = std::string{rest[1]};
-			else if (rest[0] == "--role" && RoleNamed(rest[1]))
-				command.role = RoleNamed(rest[1]);
-			else
-				return std::nullopt;
-			rest = rest.subspan(2);
-		}
-		return rest.empty() ? std::optional{command} : std::nullopt;
-	}
-	if (arguments.size() < 2 || !IsId(arguments[1]))
-		return std::nullopt;
-	command.id = arguments[1];
-	if ((verb == "lock" || verb == "unlock") && arguments.size() == 2)
-		return command;
-	if (verb == "role" && arguments.size() == 3 && RoleNamed(arguments[2]))
-	{
-		command.role = RoleNamed(arguments[2]);
-		return command;
-	}
-	if (verb == "delete" &&
-	    (arguments.size() == 2 || (arguments.size() == 3 && arguments[2] == "--ban")))
-	{
-		command.ban = arguments.size() == 3;
-		return command;
-	}
-	return std::nullopt;
-}
-
-
-// Runs the command on the file: the token issued, or nothing.
-std::string Run(Manifest::Remote::TokenFile &file, const AccountCommand &command)
-{
-	namespace Remote = Manifest::Remote;
-	if (command.verb == "issue")
-		return Remote::Issue(file, command.kind, command.id, command.email, command.role);
-	if (command.verb == "revoke")
-		Remote::Revoke(file, command.kind, command.id);
-	else if (command.verb == "lock" || command.verb == "unlock")
-		Remote::Lock(file, command.id, command.verb == "lock");
-	else if (command.verb == "role")
-		Remote::SetRole(file, command.id, *command.role);
-	else
-		Remote::Delete(file, command.id, command.ban);
-	return {};
-}
-
-
-// Every account, a line each: its kind and ID, role, email, and whether it has a token or is locked.
-void List(const Manifest::Remote::TokenFile &file)
-{
-	for (const Manifest::Remote::Credential &account : file.tokens)
-	{
-		const bool player = account.kind == ActorKind::Principal;
-		std::puts(
-		    std::format(
-		        "{} {}{}{}{}{}", player ? "principal" : "administrator", account.id,
-		        player ? std::format(" {}", RoleName(account.role)) : std::string{},
-		        account.email.empty() ? std::string{} : std::format(" {}", account.email),
-		        account.digest.empty() ? " (no token)" : "", account.locked ? " (locked)" : "")
-		        .c_str());
-	}
-}
 } // namespace
 
 
@@ -236,24 +111,15 @@ int main(int argc, char **argv)
 
 	const bool named = all.size() >= 2 && all[0] == "--tokens";
 	const std::span<const std::string_view> arguments = std::span{all}.subspan(named ? 2 : 0);
-	const std::optional<AccountCommand> command = Parse(arguments);
+	const std::optional<Manifest::Remote::AccountCommand> command =
+	    Manifest::Remote::ParseAccountCommand(arguments);
 	if (!command)
 		return Usage();
 	try
 	{
 		const std::filesystem::path path =
 		    Place(named ? std::optional{all[1]} : std::nullopt, Manifest::Host::DefaultTokens);
-		if (command->verb == "list")
-		{
-			if (std::filesystem::exists(path))
-				List(Manifest::Remote::ReadTokens(path));
-			return 0;
-		}
-		std::string token;
-		Manifest::Remote::EditTokens(
-		    path, [&](Manifest::Remote::TokenFile &file) { token = Run(file, *command); });
-		if (!token.empty())
-			std::puts(token.c_str());
+		std::fputs(Manifest::Remote::RunAccountCommand(path, *command).c_str(), stdout);
 	}
 	catch (const std::exception &error)
 	{

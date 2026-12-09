@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -101,4 +102,41 @@ void SetRole(TokenFile &file, std::string_view id, Role role);
 // server to hand their company to the AI, and with ban their username and email banned. Refused for
 // no such player.
 void Delete(TokenFile &file, std::string_view id, bool ban);
+
+// An account command as manifest-token and the console take it: its verb (issue, revoke, lock,
+// unlock, role, delete or list), its actor's kind and ID, and what it gives.
+struct AccountCommand
+{
+	std::string verb;
+	Command::ActorKind kind{Command::ActorKind::Principal};
+	std::string id;
+	std::optional<std::string> email;
+	std::optional<Role> role;
+	bool ban{false};
+};
+
+// The words' command: issue principal <id> [--email <email>] [--role player|moderator|admin], issue
+// administrator <id>, revoke principal|administrator <id>, lock <id>, unlock <id>, role <id>
+// player|moderator|admin, delete <id> [--ban] or list; none for words that are not one.
+std::optional<AccountCommand> ParseAccountCommand(std::span<const std::string_view> words);
+
+// The usage of the words ParseAccountCommand takes, a line for each form.
+inline constexpr std::string_view kAccountUsage =
+    "issue principal <id> [--email <email>] [--role player|moderator|admin]\n"
+    "issue|revoke principal|administrator <id>\n"
+    "lock|unlock <id>\n"
+    "role <id> player|moderator|admin\n"
+    "delete <id> [--ban]\n"
+    "list\n";
+
+// Runs the command on the token file at the path, through EditTokens but for list: what it prints,
+// the token issued or a line for each account (its kind, ID, role, email, and whether it has no token
+// or is locked), or nothing. Throws as the command and EditTokens do.
+std::string RunAccountCommand(const std::filesystem::path &path, const AccountCommand &command);
+
+// The same on the file in hand, but for list, which it refuses: the token issued, or nothing.
+std::string RunAccountCommand(TokenFile &file, const AccountCommand &command);
+
+// What a role is called on a command line: player, moderator or admin.
+std::string_view RoleName(Role role);
 } // namespace Manifest::Remote

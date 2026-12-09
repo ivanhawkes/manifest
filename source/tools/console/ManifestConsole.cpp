@@ -5,6 +5,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <limits>
 #include <sstream>
@@ -26,6 +27,7 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
+#include <manifest/remote/Tokens.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
@@ -581,6 +583,13 @@ void ManifestConsole::RegisterCommands()
 	    "found [principal] <region> <company> <name>: queues a player's company founding a region "
 	    "no one governs; the principal only when not connected",
 	    3, 4, [this](Arguments arguments) { return CommandFound(arguments); });
+	RegisterCommand(
+	    "account",
+	    "account [--tokens <file>] issue|revoke|lock|unlock|role|delete|list <operands>: runs an "
+	    "account command on the server's token file, the default one unless named, as manifest-token "
+	    "does (docs/server.md, \"Accounts and roles\")",
+	    1, std::numeric_limits<std::size_t>::max(),
+	    [this](Arguments arguments) { return CommandAccount(arguments); });
 	RegisterCommand(
 	    "buy",
 	    "buy [principal] <region> <company> <most>: queues a player's company buying a region the AI "
@@ -1296,6 +1305,27 @@ std::string ManifestConsole::CommandFound(Arguments arguments)
 	return Queue(
 	    arguments, 0, Company::kFound, Company::kVersion,
 	    Encode(Company::Found{operands[0], operands[1], operands[2]}, Company::kVersion));
+}
+
+
+std::string ManifestConsole::CommandAccount(Arguments arguments)
+{
+	const bool named = arguments.size() >= 2 && arguments[0] == "--tokens";
+	const std::vector<std::string_view> words(arguments.begin() + (named ? 2 : 0), arguments.end());
+	const std::optional<Remote::AccountCommand> command = Remote::ParseAccountCommand(words);
+	if (!command)
+		throw std::runtime_error{
+		    std::format("usage: account [--tokens <file>] one of\n{}", Remote::kAccountUsage)};
+	const std::filesystem::path path =
+	    named ? std::filesystem::path{arguments[1]} : Host::DefaultTokens();
+	try
+	{
+		return Remote::RunAccountCommand(path, *command);
+	}
+	catch (const std::invalid_argument &refused)
+	{
+		throw std::runtime_error{std::format("account {}: refused, {}", command->verb, refused.what())};
+	}
 }
 
 

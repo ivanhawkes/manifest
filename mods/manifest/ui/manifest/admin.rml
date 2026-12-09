@@ -1,0 +1,46 @@
+<rml>
+<head>
+	<title>[[manifest.admin.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The admin panel (docs/client.md, "Screens"; D-148): shown to an admin alone, over a server. Every
+     player's account, each locked out, let back in, revoked, deleted or deleted and banned, and a
+     player's account made, its token shown once to hand over. An admin's own account and the making of
+     another admin are the server's alone. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+		</div>
+		<h1>[[manifest.admin.title]]</h1>
+		<p>[[manifest.admin.intro]]</p>
+		<p><button id="accounts-refresh" data-event-click="account('list', '')">[[manifest.admin.refresh]]</button></p>
+		<table>
+			<tr data-for="row, i : screen.accounts">
+				<td data-attr-id="'account-' + i">{{row.id}}</td>
+				<td>{{row.email}}</td>
+				<td>{{row.role}}</td>
+				<td><span data-if="row.locked">[[manifest.admin.locked]]</span><span data-if="!row.token">[[manifest.admin.noToken]]</span></td>
+				<td class="actions">
+					<button data-attr-id="'lock-' + i" data-if="!row.locked" data-event-click="account('lock', row.id)">[[manifest.admin.lock]]</button>
+					<button data-attr-id="'unlock-' + i" data-if="row.locked" data-event-click="account('unlock', row.id)">[[manifest.admin.unlock]]</button>
+					<button data-attr-id="'revoke-' + i" data-if="row.token" data-event-click="account('revoke', row.id)">[[manifest.admin.revoke]]</button>
+					<button data-attr-id="'delete-' + i" data-event-click="account('delete', row.id)">[[manifest.admin.delete]]</button>
+					<button data-attr-id="'ban-' + i" data-event-click="account('ban', row.id)">[[manifest.admin.ban]]</button>
+				</td>
+			</tr>
+		</table>
+		<h2>[[manifest.admin.issue]]</h2>
+		<p>[[manifest.admin.username]]</p>
+		<input type="text" id="account-id" data-event-change="accountId(ev.value)"/>
+		<p>[[manifest.admin.email]]</p>
+		<input type="text" id="account-email" data-event-change="accountEmail(ev.value)"/>
+		<p><button id="issue-account" data-event-click="issueAccount()">[[manifest.admin.issueButton]]</button></p>
+		<p data-if="screen.issuedToken != ''">[[manifest.admin.token]] <span id="issued-token">{{screen.issuedToken}}</span></p>
+		<p id="account-status" class="warning">{{screen.accountStatus}}</p>
+	</div>
+</body>
+</rml>

@@ -9,6 +9,23 @@ manifest:
     service: "Entretien"
     autopilot: "Pilote auto"
     regions: "Régions"
+    admin: "Admin"
+  admin:
+    title: "Comptes"
+    intro: "Le compte de chaque joueur sur ce serveur. Le compte d'un admin, et la création d'un autre admin, se font sur le serveur lui-même."
+    refresh: "Actualiser"
+    locked: "Bloqué"
+    noToken: "Sans jeton"
+    lock: "Bloquer"
+    unlock: "Débloquer"
+    revoke: "Révoquer le jeton"
+    delete: "Supprimer"
+    ban: "Supprimer et bannir"
+    issue: "Créer un compte"
+    username: "Nom d'utilisateur"
+    email: "E-mail"
+    issueButton: "Créer"
+    token: "Son jeton, montré une seule fois, à lui envoyer :"
   clock:
     dayAndTime: "Jour {{screen.day}}, {{screen.minutes | time}}"
   start:

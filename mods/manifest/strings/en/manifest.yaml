@@ -10,6 +10,23 @@ manifest:
     service: Service
     autopilot: Autopilot
     regions: "Regions"
+    admin: "Admin"
+  admin:
+    title: "Accounts"
+    intro: "Every player's account on this server. An admin's own account, and making another admin, are done on the server itself."
+    refresh: "Refresh"
+    locked: "Locked out"
+    noToken: "No token"
+    lock: "Lock out"
+    unlock: "Let back in"
+    revoke: "Revoke token"
+    delete: "Delete"
+    ban: "Delete and ban"
+    issue: "Make an account"
+    username: "Username"
+    email: "Email"
+    issueButton: "Make it"
+    token: "Their token, shown once, to send them:"
   clock:
     dayAndTime: "Day {{screen.day}}, {{screen.minutes | time}}"
   start:

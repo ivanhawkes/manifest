@@ -33,10 +33,10 @@ using Jettison::Ui::EventArgument;
 using Arguments = std::span<const EventArgument>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 9> kScreens{
-    ClientGame::kStart,  ClientGame::kCompany, ClientGame::kMarket,
-    ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
-    ClientGame::kFlight, ClientGame::kServers, ClientGame::kRegions};
+constexpr std::array<std::string_view, 10> kScreens{
+    ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket, ClientGame::kTravel,
+    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kServers,
+    ClientGame::kRegions, ClientGame::kAdmin};
 
 // What a frame gives the journey's fast-forward, of the 16.7 ms a frame has at 60 Hz: the rest
 // draws the frame.
@@ -236,6 +236,22 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("apply",
 	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
 	act("buyRegion", [](ClientModel &model, Arguments arguments) { model.BuyRegion(Text(arguments)); });
+	data.BindEvent("accountId", [this](Arguments arguments) { m_accountId = Text(arguments); });
+	data.BindEvent("accountEmail", [this](Arguments arguments) { m_accountEmail = Text(arguments); });
+	act("account",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.Accounts(Text(arguments), Text(arguments.subspan(1)));
+	    });
+	data.BindEvent(
+	    "issueAccount",
+	    [this](Arguments)
+	    {
+		    if (m_model)
+			    m_model->Accounts("issue", m_accountId, m_accountEmail);
+	    });
 	act("turnIncome",
 	    [](ClientModel &model, Arguments arguments) { model.TurnBasicIncome(Text(arguments)); });
 	act("adjustIncome",
@@ -459,6 +475,12 @@ void ClientGame::Show(std::string_view screen)
 	}
 	else if (screen != kStart && !m_screen.provisioned)
 		screen = kStart;
+	else if (screen == kAdmin)
+	{
+		if (!m_model || !m_screen.admin)
+			return;
+		m_model->Accounts("list");
+	}
 	for (const auto &[name, document] : m_documents)
 		if (name != kFlight && name != screen)
 			m_pUi->Hide(document);

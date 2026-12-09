@@ -9,6 +9,23 @@ manifest:
     service: "整備"
     autopilot: "自動操縦"
     regions: "地域"
+    admin: "管理"
+  admin:
+    title: "アカウント"
+    intro: "このサーバーの全プレイヤーのアカウントです。管理者自身のアカウントと新しい管理者の作成は、サーバー上でのみ行えます。"
+    refresh: "更新"
+    locked: "ロック中"
+    noToken: "トークンなし"
+    lock: "ロック"
+    unlock: "ロック解除"
+    revoke: "トークンを無効化"
+    delete: "削除"
+    ban: "削除して追放"
+    issue: "アカウント作成"
+    username: "ユーザー名"
+    email: "メール"
+    issueButton: "作成"
+    token: "トークン（一度だけ表示、本人に送付）:"
   clock:
     dayAndTime: "{{screen.day}}日目 {{screen.minutes | time}}"
   start:

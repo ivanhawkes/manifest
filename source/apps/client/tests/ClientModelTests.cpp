@@ -337,6 +337,72 @@ TEST_CASE("The client's model plays on a server: the player founds their company
 }
 
 
+TEST_CASE("An admin's client model runs the account commands; a player's has no admin panel")
+{
+	const std::string adminToken = Jettison::Net::GenerateToken();
+	const std::string playerToken = Jettison::Net::GenerateToken();
+	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
+	using Manifest::Command::ActorKind;
+	Manifest::Remote::WriteTokens(
+	    tokens.Path(),
+	    {{{Jettison::Net::DigestToken(adminToken), ActorKind::Principal, "Ada", "ada@example.org",
+	       Manifest::Remote::Role::Admin},
+	      {Jettison::Net::DigestToken(playerToken), ActorKind::Principal, "Bea", "bea@example.org"}}});
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	const Jettison::Net::ServerKey key = Jettison::Net::GenerateServerKey();
+	const Manifest::Test::TempFile keyFile{"", ".key"};
+	Manifest::Remote::WriteServerKey(keyFile.Path(), key.secretKey);
+	Manifest::Remote::Server server{*session, tokens.Path(), keyFile.Path()};
+	const auto connect = [&](const std::string &token)
+	{
+		auto pRemote = std::make_unique<Manifest::Remote::Client>(
+		    "127.0.0.1", server.Port(), key.publicKey, token);
+		pRemote->Hold(Jettison::Host::DescribeWorldContent(session->Files()));
+		return pRemote;
+	};
+	const auto pAdmin = connect(adminToken);
+	const auto pPlayer = connect(playerToken);
+	ClientModel admin{*pAdmin};
+	ClientModel player{*pPlayer};
+	const auto until = [&](auto done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			server.Poll(std::chrono::milliseconds{1});
+			admin.Refresh();
+			player.Refresh();
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return admin.Principal() == "Ada" && player.Principal() == "Bea"; }));
+	CHECK(admin.View().admin);
+	CHECK_FALSE(player.View().admin);
+
+	// The accounts listed; one made, its token shown once; a player locked out.
+	admin.Accounts("list");
+	REQUIRE(until([&] { return admin.View().accounts.size() == 2; }));
+	CHECK(
+	    admin.View().accounts.at(1) ==
+	    Manifest::Client::AccountRow{"Bea", "bea@example.org", "player", false, true});
+	admin.Accounts("issue", "Cyd", "cyd@example.org");
+	REQUIRE(until([&] { return admin.View().accounts.size() == 3; }));
+	CHECK(admin.View().issuedToken.size() == 64);
+	admin.Accounts("lock", "Bea");
+	REQUIRE(until([&] { return admin.View().accounts.at(1).locked; }));
+
+	// Never an admin's own account.
+	admin.Accounts("lock", "Ada");
+	CHECK(until([&] { return !admin.View().accountStatus.empty(); }));
+	CHECK(admin.View().issuedToken.empty());
+
+	// A player's commands are not sent.
+	player.Accounts("list");
+	CHECK(player.View().accounts.empty());
+}
+
+
 TEST_CASE("The client's model is refused a server whose world content is not the client's")
 {
 	const std::string token = Jettison::Net::GenerateToken();

@@ -111,7 +111,9 @@ std::filesystem::file_time_type WrittenAt(const std::filesystem::path &path)
 template <typename T>
 void Send(Jettison::Net::Server &net, Jettison::Net::SessionId id, const T &message)
 {
-	constexpr Kind kKind = std::is_same_v<T, Welcome> ? Kind::Welcome : Kind::Reply;
+	constexpr Kind kKind = std::is_same_v<T, Welcome>        ? Kind::Welcome
+	                       : std::is_same_v<T, AccountReply> ? Kind::Accounts
+	                                                         : Kind::Reply;
 	(void)net.Send(
 	    id, Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(kKind),
 	    BinaryArchive::Write(message, kFormat));
@@ -196,7 +198,9 @@ void Server::Poll(std::chrono::milliseconds wait)
 		const Command::Requests &requests = Host::HostedServices(m_hosted).requests;
 		Send(
 		    m_net, event.session,
-		    Welcome{actor.kind, actor.id, requests.NextSequence(actor), m_content});
+		    Welcome{
+		        actor.kind, actor.id, requests.NextSequence(actor), m_content,
+		        session->second.credential.role});
 	}
 
 	// A verified session whose admission has not yet been polled has no queue, so takes nothing.
@@ -224,6 +228,11 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 				if (watch.venueId.size() > kMaxVenueIdBytes)
 					throw std::runtime_error{"a venue ID too long"};
 				session.watched = std::move(watch.venueId);
+				continue;
+			}
+			if (message->kind == static_cast<Jettison::Net::MessageKind>(Kind::Account))
+			{
+				Account(id, session, BinaryArchive::Read<AccountRequest>(message->body, kFormat));
 				continue;
 			}
 			if (message->kind != static_cast<Jettison::Net::MessageKind>(Kind::Submit))
@@ -347,6 +356,61 @@ void Server::ReloadTokens()
 		session = m_sessions.erase(session);
 	}
 	RetireDeleted();
+}
+
+
+void Server::Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request)
+{
+	const Credential &sender = session.credential;
+	AccountReply reply{.id = request.id, .refusal = {}, .token = {}, .accounts = {}};
+	const auto viewed = [&](const TokenFile &file)
+	{
+		reply.accounts.clear();
+		for (const Credential &account : file.tokens)
+			if (account.kind == Command::ActorKind::Principal)
+				reply.accounts.push_back(
+				    {account.id, account.email, account.role, account.locked, !account.digest.empty()});
+		std::ranges::sort(reply.accounts, {}, &AccountView::id);
+	};
+	try
+	{
+		if (sender.kind != Command::ActorKind::Administrator && sender.role != Role::Admin)
+			throw std::invalid_argument{"only an admin changes accounts"};
+		viewed(m_tokens);
+		if (request.verb != "list")
+			EditTokens(
+			    m_tokensPath,
+			    [&](TokenFile &file)
+			    {
+				    const Credential *pAccount =
+				        Find(file, Command::ActorKind::Principal, request.accountId);
+				    if ((pAccount != nullptr && pAccount->role == Role::Admin) ||
+				        request.role == Role::Admin)
+					    throw std::invalid_argument{
+					        "an admin's account is made and changed only on the server"};
+				    const AccountCommand command{
+				        .verb = request.verb,
+				        .kind = Command::ActorKind::Principal,
+				        .id = request.accountId,
+				        .email = request.email,
+				        .role = request.role,
+				        .ban = request.ban};
+				    reply.token = RunAccountCommand(file, command);
+				    viewed(file);
+			    });
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Info, kServer, "{}: account {} {}", sender.id, request.verb,
+		    request.accountId);
+	}
+	catch (const std::exception &error)
+	{
+		reply.refusal = error.what();
+		reply.token.clear();
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Info, kServer, "{}: account {} {} refused: {}", sender.id,
+		    request.verb, request.accountId, reply.refusal);
+	}
+	Send(m_net, id, reply);
 }
 
 

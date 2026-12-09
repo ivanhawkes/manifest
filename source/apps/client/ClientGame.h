@@ -32,6 +32,7 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kService = "service";
 	static constexpr std::string_view kAutopilot = "autopilot";
 	static constexpr std::string_view kRegions = "regions";
+	static constexpr std::string_view kAdmin = "admin";
 	static constexpr std::string_view kFlight = "flight";
 	static constexpr std::string_view kServers = "servers";
 
@@ -150,6 +151,10 @@ class ClientGame final : public Jettison::App::Game
 	std::string m_name;
 	std::string m_companyName;
 	std::string m_shipName;
+
+	// The admin panel's fields for an account to issue.
+	std::string m_accountId;
+	std::string m_accountEmail;
 
 	// What a save being loaded holds of the client, until the world has loaded.
 	std::optional<ClientState> m_loading;

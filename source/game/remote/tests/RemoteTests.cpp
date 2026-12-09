@@ -668,6 +668,60 @@ TEST_CASE(
 }
 
 
+TEST_CASE("an admin's client runs the account commands on players alone, and a player's is refused")
+{
+	Served served;
+	EditTokens(served.tokens.Path(), [](TokenFile &file) { SetRole(file, "Ada", Role::Admin); });
+	Client admin = served.Connect(served.ada);
+	REQUIRE(served.Welcome(admin));
+	CHECK(admin.Welcomed()->role == Role::Admin);
+	Client player = served.Connect(served.bea);
+	REQUIRE(served.Welcome(player));
+	CHECK(player.Welcomed()->role == Role::Player);
+	const auto ask = [&](Client &client, const std::string &verb, const std::string &accountId = {},
+	                     const std::optional<std::string> &email = {},
+	                     const std::optional<Role> &role = {}, bool ban = false)
+	{
+		const std::optional<std::uint64_t> id =
+		    client.Account(AccountRequest{0, verb, accountId, email, role, ban});
+		REQUIRE(id);
+		REQUIRE(served.Pump(client, [&] { return client.Accounts() && client.Accounts()->id == *id; }));
+		return *client.Accounts();
+	};
+
+	// A player may not, and sees no accounts.
+	const AccountReply refused = ask(player, "list");
+	CHECK_FALSE(refused.refusal.empty());
+	CHECK(refused.accounts.empty());
+
+	// An admin lists, and makes a player's account, given its token once.
+	CHECK(ask(admin, "list").accounts.size() == 2);
+	const AccountReply made = ask(admin, "issue", "Cyd", "cyd@example.org");
+	CHECK(made.refusal.empty());
+	REQUIRE_FALSE(made.token.empty());
+	CHECK(made.accounts.size() == 3);
+	CHECK(made.accounts.at(2) == AccountView{"Cyd", "cyd@example.org", Role::Player, false, true});
+	CHECK(Resolve(ReadTokens(served.tokens.Path()), made.token)->id == "Cyd");
+
+	// Locks a player out, who is closed.
+	CHECK(ask(admin, "lock", "Bea").refusal.empty());
+	CHECK(served.Pump(player, [&] { return player.Closed().has_value(); }));
+
+	// Never an admin's account, nor makes one.
+	CHECK_FALSE(ask(admin, "lock", "Ada").refusal.empty());
+	CHECK_FALSE(ask(admin, "role", "Cyd", std::nullopt, Role::Admin).refusal.empty());
+	CHECK_FALSE(ask(admin, "issue", "Dee", "dee@example.org", Role::Admin).refusal.empty());
+	TokenFile now = ReadTokens(served.tokens.Path());
+	CHECK(Find(now, ActorKind::Principal, "Dee") == nullptr);
+
+	// Deletes and bans one.
+	CHECK(ask(admin, "delete", "Cyd", std::nullopt, std::nullopt, true).refusal.empty());
+	const TokenFile after = ReadTokens(served.tokens.Path());
+	CHECK(Banned(after, "cyd@example.org"));
+	CHECK(after.retired == std::vector<std::string>{"Cyd"});
+}
+
+
 TEST_CASE("a remote session is closed for a revoked token, a bad message and the server stopping")
 {
 	Served served;

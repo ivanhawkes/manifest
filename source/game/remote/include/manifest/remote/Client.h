@@ -80,6 +80,16 @@ class Client
 	// welcome or after closing, so a caller names it again at each Poll.
 	void Watch(std::string_view venueId);
 
+	// Sends an admin's account command (D-148), its id the next of the client's count, and returns it;
+	// none before the welcome, after closing, or when it cannot be sent. Its answer comes as Accounts.
+	std::optional<std::uint64_t> Account(AccountRequest request);
+
+	// The server's last answer to an account command, once one has come.
+	const std::optional<AccountReply> &Accounts() const
+	{
+		return m_accounts;
+	}
+
 	// Closes the connection once what is queued is sent, at the next Poll: poll after it, or the
 	// server hears the client go only when it times out.
 	void Disconnect();
@@ -94,6 +104,8 @@ class Client
 
 	// As the server last heard it.
 	std::string m_watched;
+	std::uint64_t m_accountRequests{0};
+	std::optional<AccountReply> m_accounts;
 };
 
 // Whether a connection that closed so is dialled again with the same token, after a welcome: the

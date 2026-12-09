@@ -221,4 +221,124 @@ void Delete(TokenFile &file, std::string_view id, bool ban)
 	if (std::ranges::find(file.retired, id) == file.retired.end())
 		file.retired.emplace_back(id);
 }
+
+
+namespace
+{
+std::optional<Role> RoleNamed(std::string_view name)
+{
+	for (const Role role : {Role::Player, Role::Moderator, Role::Admin})
+		if (RoleName(role) == name)
+			return role;
+	return std::nullopt;
+}
+
+
+bool IsId(std::string_view id)
+{
+	return !id.empty() && id.size() <= Command::kMaxActorIdBytes;
+}
+} // namespace
+
+
+std::string_view RoleName(Role role)
+{
+	return role == Role::Admin ? "admin" : role == Role::Moderator ? "moderator" : "player";
+}
+
+
+std::optional<AccountCommand> ParseAccountCommand(std::span<const std::string_view> words)
+{
+	if (words.empty())
+		return std::nullopt;
+	AccountCommand command{
+	    .verb = std::string{words[0]},
+	    .kind = Command::ActorKind::Principal,
+	    .id = {},
+	    .email = {},
+	    .role = {},
+	    .ban = false};
+	const std::string_view verb = words[0];
+	if (verb == "list")
+		return words.size() == 1 ? std::optional{command} : std::nullopt;
+	if (verb == "issue" || verb == "revoke")
+	{
+		if (words.size() < 3 || (words[1] != "principal" && words[1] != "administrator") ||
+		    !IsId(words[2]))
+			return std::nullopt;
+		command.kind =
+		    words[1] == "principal" ? Command::ActorKind::Principal : Command::ActorKind::Administrator;
+		command.id = words[2];
+		std::span<const std::string_view> rest = words.subspan(3);
+		while (verb == "issue" && rest.size() >= 2)
+		{
+			if (rest[0] == "--email")
+				command.email = std::string{rest[1]};
+			else if (rest[0] == "--role" && RoleNamed(rest[1]))
+				command.role = RoleNamed(rest[1]);
+			else
+				return std::nullopt;
+			rest = rest.subspan(2);
+		}
+		return rest.empty() ? std::optional{command} : std::nullopt;
+	}
+	if (words.size() < 2 || !IsId(words[1]))
+		return std::nullopt;
+	command.id = words[1];
+	if ((verb == "lock" || verb == "unlock") && words.size() == 2)
+		return command;
+	if (verb == "role" && words.size() == 3 && RoleNamed(words[2]))
+	{
+		command.role = RoleNamed(words[2]);
+		return command;
+	}
+	if (verb == "delete" && (words.size() == 2 || (words.size() == 3 && words[2] == "--ban")))
+	{
+		command.ban = words.size() == 3;
+		return command;
+	}
+	return std::nullopt;
+}
+
+
+std::string RunAccountCommand(const std::filesystem::path &path, const AccountCommand &command)
+{
+	if (command.verb == "list")
+	{
+		std::string listed;
+		if (!std::filesystem::exists(path))
+			return listed;
+		for (const Credential &account : ReadTokens(path).tokens)
+		{
+			const bool player = account.kind == Command::ActorKind::Principal;
+			listed += std::format(
+			    "{} {}{}{}{}{}\n", player ? "principal" : "administrator", account.id,
+			    player ? std::format(" {}", RoleName(account.role)) : std::string{},
+			    account.email.empty() ? std::string{} : std::format(" {}", account.email),
+			    account.digest.empty() ? " (no token)" : "", account.locked ? " (locked)" : "");
+		}
+		return listed;
+	}
+	std::string token;
+	EditTokens(path, [&](TokenFile &file) { token = RunAccountCommand(file, command); });
+	return token.empty() ? token : token + "\n";
+}
+
+
+std::string RunAccountCommand(TokenFile &file, const AccountCommand &command)
+{
+	if (command.verb == "issue")
+		return Issue(file, command.kind, command.id, command.email, command.role);
+	if (command.verb == "revoke")
+		Revoke(file, command.kind, command.id);
+	else if (command.verb == "lock" || command.verb == "unlock")
+		Lock(file, command.id, command.verb == "lock");
+	else if (command.verb == "role" && command.role)
+		SetRole(file, command.id, *command.role);
+	else if (command.verb == "delete")
+		Delete(file, command.id, command.ban);
+	else
+		throw std::invalid_argument{std::format("{} is not an account command", command.verb)};
+	return {};
+}
 } // namespace Manifest::Remote

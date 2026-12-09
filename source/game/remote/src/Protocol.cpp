@@ -95,11 +95,34 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::tendersAt>("tendersAt", kSaved)
 		    .Field<&Query::Snapshot::regions>("regions", kSaved)
 		    .Field<&Query::Snapshot::gates>("gates", kSaved);
+		RegisterEnum<Role>("Manifest.Remote.Role")
+		    .Value<Role::Player>("Player")
+		    .Value<Role::Moderator>("Moderator")
+		    .Value<Role::Admin>("Admin");
 		RegisterType<Welcome>("Manifest.Remote.Welcome")
 		    .Field<&Welcome::actorKind>("actorKind", kSaved)
 		    .Field<&Welcome::actorId>("actorId", kSaved)
 		    .Field<&Welcome::nextSequence>("nextSequence", kSaved)
-		    .Field<&Welcome::content>("content", kSaved);
+		    .Field<&Welcome::content>("content", kSaved)
+		    .Field<&Welcome::role>("role", kSaved);
+		RegisterType<AccountRequest>("Manifest.Remote.AccountRequest")
+		    .Field<&AccountRequest::id>("id", kSaved)
+		    .Field<&AccountRequest::verb>("verb", kSaved)
+		    .Field<&AccountRequest::accountId>("accountId", kSaved)
+		    .Field<&AccountRequest::email>("email", kSaved)
+		    .Field<&AccountRequest::role>("role", kSaved)
+		    .Field<&AccountRequest::ban>("ban", kSaved);
+		RegisterType<AccountView>("Manifest.Remote.AccountView")
+		    .Field<&AccountView::id>("id", kSaved)
+		    .Field<&AccountView::email>("email", kSaved)
+		    .Field<&AccountView::role>("role", kSaved)
+		    .Field<&AccountView::locked>("locked", kSaved)
+		    .Field<&AccountView::token>("token", kSaved);
+		RegisterType<AccountReply>("Manifest.Remote.AccountReply")
+		    .Field<&AccountReply::id>("id", kSaved)
+		    .Field<&AccountReply::refusal>("refusal", kSaved)
+		    .Field<&AccountReply::token>("token", kSaved)
+		    .Field<&AccountReply::accounts>("accounts", kSaved);
 		RegisterType<Submit>("Manifest.Remote.Submit")
 		    .Field<&Submit::sequence>("sequence", kSaved)
 		    .Field<&Submit::command>("command", kSaved)
@@ -110,10 +133,6 @@ void RegisterTypes()
 		    .Field<&Reply::receipt>("receipt", kSaved)
 		    .Field<&Reply::nextSequence>("nextSequence", kSaved);
 		RegisterType<Watch>("Manifest.Remote.Watch").Field<&Watch::venueId>("venueId", kSaved);
-		RegisterEnum<Role>("Manifest.Remote.Role")
-		    .Value<Role::Player>("Player")
-		    .Value<Role::Moderator>("Moderator")
-		    .Value<Role::Admin>("Admin");
 		RegisterType<Credential>("Manifest.Remote.Credential")
 		    .Field<&Credential::digest>("digest", kSaved)
 		    .Field<&Credential::kind>("kind", kSaved)

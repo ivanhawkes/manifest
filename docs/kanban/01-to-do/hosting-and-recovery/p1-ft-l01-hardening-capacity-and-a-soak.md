@@ -100,7 +100,9 @@ ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regi
    and to revoke tokens, and then the same in a panel of the graphical client, shown to an admin alone and each command checked by the server
    against the session's own account. An admin account is also locked out, demoted or deleted only on the server (the user's yes), so a stolen
    admin login cannot shut the others out.
-   *Built in part (2026-12-09):* the account's role, set only by `manifest-token` on the server; the console's commands and the panel are next.
+   *Built (2026-12-09):* the account's role, set only on the server; the console's `account` command; and the graphical client's admin panel,
+   shown to an admin alone, each command checked by the server against the session's account, never an admin's account
+   ([accounts and roles](../../../server.md#accounts-and-roles), [D-148](../../../decision-ledger.md#d-148)).
    **The admin web page** may come later: served by the server machine to itself alone, reached on a rented server through an SSH tunnel.
 4. **Logs** kept 14 days, and the backups' daily copy, in the packaging below.
 5. **The Discord bot,** a program of its own beside the server, once accounts are in.

@@ -78,6 +78,8 @@ std::vector<Reply> Client::Poll(std::chrono::milliseconds wait)
 					else
 						m_welcome = std::move(welcome);
 				}
+				else if (event.message.kind == static_cast<Jettison::Net::MessageKind>(Kind::Accounts))
+					m_accounts = BinaryArchive::Read<AccountReply>(event.message.body, kFormat);
 				else if (event.message.kind == static_cast<Jettison::Net::MessageKind>(Kind::Reply))
 				{
 					replies.push_back(BinaryArchive::Read<Reply>(event.message.body, kFormat));
@@ -125,6 +127,19 @@ void Client::Watch(std::string_view venueId)
 	        Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(Kind::Watch),
 	        BinaryArchive::Write(Remote::Watch{std::string{venueId}}, kFormat)))
 		m_watched = venueId;
+}
+
+
+std::optional<std::uint64_t> Client::Account(AccountRequest request)
+{
+	if (!m_welcome || m_closed)
+		return std::nullopt;
+	request.id = ++m_accountRequests;
+	if (!m_net.Send(
+	        Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(Kind::Account),
+	        BinaryArchive::Write(request, kFormat)))
+		return std::nullopt;
+	return request.id;
 }
 
 

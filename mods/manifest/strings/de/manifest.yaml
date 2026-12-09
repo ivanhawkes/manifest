@@ -9,6 +9,23 @@ manifest:
     service: "Wartung"
     autopilot: "Autopilot"
     regions: "Regionen"
+    admin: "Admin"
+  admin:
+    title: "Konten"
+    intro: "Das Konto jedes Spielers auf diesem Server. Das Konto eines Admins und das Anlegen eines weiteren Admins geschehen auf dem Server selbst."
+    refresh: "Aktualisieren"
+    locked: "Gesperrt"
+    noToken: "Kein Token"
+    lock: "Sperren"
+    unlock: "Entsperren"
+    revoke: "Token widerrufen"
+    delete: "Löschen"
+    ban: "Löschen und verbannen"
+    issue: "Konto anlegen"
+    username: "Benutzername"
+    email: "E-Mail"
+    issueButton: "Anlegen"
+    token: "Sein Token, nur einmal angezeigt, zum Zusenden:"
   clock:
     dayAndTime: "Tag {{screen.day}}, {{screen.minutes | time}}"
   start:

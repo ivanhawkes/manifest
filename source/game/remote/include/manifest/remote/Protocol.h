@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -9,6 +10,7 @@
 #include <jettison/net/Protocol.h>
 
 #include <manifest/command/Requests.h>
+#include <manifest/remote/Tokens.h>
 
 namespace Manifest::Remote
 {
@@ -42,7 +44,11 @@ enum class Kind : Jettison::Net::MessageKind
 	// Server to client: a request's receipt at admission, then Completed once it has run.
 	Reply,
 	// Client to server: the venue whose tenders the session's snapshots also hold from now on.
-	Watch
+	Watch,
+	// Client to server: an admin's account command (L01, D-148).
+	Account,
+	// Server to client: its answer.
+	Accounts
 };
 
 // The longest venue ID a Watch may name, as its session's every snapshot repeats it.
@@ -56,6 +62,9 @@ struct Welcome
 
 	// Jettison::Host::EncodeWorldContent's bytes, of the server's session.
 	std::vector<std::uint8_t> content;
+
+	// Its account's role, a player's for an administrator: an admin's client shows its admin panel.
+	Role role{Role::Player};
 };
 
 struct Submit
@@ -80,6 +89,45 @@ struct Reply
 struct Watch
 {
 	std::string venueId;
+};
+
+// An admin's account command (D-148), which the server runs on its token file as manifest-token does,
+// for a session whose account is an admin's or an administrator's, on a player's account: its verb,
+// issue, revoke, lock, unlock, role, delete or list (AccountCommand); never on an admin's account and
+// never making one, which are the server's alone. Its id is the client's own count, which the answer
+// names.
+struct AccountRequest
+{
+	std::uint64_t id{0};
+	std::string verb;
+	std::string accountId;
+	std::optional<std::string> email;
+	std::optional<Role> role;
+	bool ban{false};
+};
+
+// A player's account as an admin sees it: never its token or digest.
+struct AccountView
+{
+	std::string id;
+	std::string email;
+	Role role{Role::Player};
+	bool locked{false};
+	bool token{false};
+
+	bool operator==(const AccountView &) const = default;
+};
+
+// The answer to an AccountRequest: why it was refused, empty when it was done; the token it issued,
+// once, for the admin to hand over; and every player's account after it, by ID, for an admin.
+struct AccountReply
+{
+	std::uint64_t id{0};
+	std::string refusal;
+	std::string token;
+	std::vector<AccountView> accounts;
+
+	bool operator==(const AccountReply &) const = default;
 };
 
 // The messages, the receipt and the snapshot, with Reflect. Safe to call again.

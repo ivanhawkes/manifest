@@ -13,6 +13,7 @@
 #include <jettison/net/Server.h>
 
 #include <manifest/remote/Keys.h>
+#include <manifest/remote/Protocol.h>
 #include <manifest/remote/Tokens.h>
 
 namespace Manifest::Remote
@@ -95,6 +96,10 @@ class Server
 	void Admit(Jettison::Net::SessionId id, Session &session);
 
 	void ReloadTokens();
+
+	// Runs an admin's account command on the token file and answers it (AccountRequest, D-148). The
+	// sessions it closes and the companies it retires follow at the next Poll's ReloadTokens.
+	void Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request);
 
 	// Hands to the AI the company of each player the token file says was deleted and the world has not
 	// retired yet: Policy::Retire, admitted as the administrator kServerActor (D-148).

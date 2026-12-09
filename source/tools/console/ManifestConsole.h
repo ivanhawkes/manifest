@@ -184,6 +184,7 @@ class ManifestConsole
 
 	std::string CommandFound(Arguments arguments);
 	std::string CommandBuy(Arguments arguments);
+	std::string CommandAccount(Arguments arguments);
 
 	std::string CommandTender(Arguments arguments);
 

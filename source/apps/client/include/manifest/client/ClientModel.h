@@ -152,6 +152,18 @@ struct RegionRow
 	bool operator==(const RegionRow &) const = default;
 };
 
+// A player's account as the admin panel shows it (D-148): its role a word, player or moderator.
+struct AccountRow
+{
+	std::string id;
+	std::string email;
+	std::string role;
+	bool locked{false};
+	bool token{false};
+
+	bool operator==(const AccountRow &) const = default;
+};
+
 // What the client's screens show (docs/client.md, "Screens"), made from the player's snapshot alone.
 // The screens act on the company's first ship, the only one the first loop has. The destinations are
 // the venues the player has a market report of, but where the ship is docked; the travel settings are
@@ -186,6 +198,14 @@ struct Screen
 	std::int64_t minutes{0};
 	std::string status;
 	bool connected{false};
+
+	// An admin's, over a server (D-148): every player's account as the server last answered, the token
+	// it last issued, for the admin to hand over, and why the last account command was refused, empty
+	// when it was done.
+	bool admin{false};
+	std::vector<AccountRow> accounts;
+	std::string issuedToken;
+	std::string accountStatus;
 
 	bool operator==(const Screen &) const = default;
 };
@@ -365,6 +385,12 @@ class ClientModel
 
 	Command::Receipt ApplyBasicIncome(const std::string &regionId);
 
+	// An admin's account command sent to the server (Remote::AccountRequest, D-148): list, or lock,
+	// unlock, revoke, delete or ban (delete and ban) the player named, or issue a player's account of
+	// the email; the answer comes to the screen's accounts. Nothing over a local world or for a player
+	// not an admin.
+	void Accounts(std::string verb, std::string accountId = {}, std::string email = {});
+
 	// The region bought by the player's company at its price, offering a percent more than the screen
 	// shows (Company::Buy, D-147), refused with no money paid if it has risen past that since;
 	// UnknownTarget for a region not for sale.
@@ -440,6 +466,9 @@ class ClientModel
 	std::vector<Unsettled> m_unsettled;
 	std::optional<std::uint64_t> m_nextSequence;
 	bool m_welcomed{false};
+
+	// The server's account answer last put on the screen.
+	std::optional<Remote::AccountReply> m_accountReply;
 	bool m_reconnecting{false};
 	std::chrono::steady_clock::time_point m_redialAt{};
 

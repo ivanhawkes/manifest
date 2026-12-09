@@ -209,6 +209,12 @@ void RegisterTypes()
 		    .Field<&RegionRow::governed>("governed", kSaved)
 		    .Field<&RegionRow::treasury>("treasury", kSaved)
 		    .Field<&RegionRow::edited>("edited", kSaved);
+		RegisterType<AccountRow>("Manifest.Client.AccountRow")
+		    .Field<&AccountRow::id>("id", kSaved)
+		    .Field<&AccountRow::email>("email", kSaved)
+		    .Field<&AccountRow::role>("role", kSaved)
+		    .Field<&AccountRow::locked>("locked", kSaved)
+		    .Field<&AccountRow::token>("token", kSaved);
 		RegisterType<HoldingRow>("Manifest.Client.HoldingRow")
 		    .Field<&HoldingRow::venueId>("venueId", kSaved)
 		    .Field<&HoldingRow::itemId>("itemId", kSaved)
@@ -251,7 +257,11 @@ void RegisterTypes()
 		    .Field<&Screen::day>("day", kSaved)
 		    .Field<&Screen::minutes>("minutes", kSaved)
 		    .Field<&Screen::status>("status", kSaved)
-		    .Field<&Screen::connected>("connected", kSaved);
+		    .Field<&Screen::connected>("connected", kSaved)
+		    .Field<&Screen::admin>("admin", kSaved)
+		    .Field<&Screen::accounts>("accounts", kSaved)
+		    .Field<&Screen::issuedToken>("issuedToken", kSaved)
+		    .Field<&Screen::accountStatus>("accountStatus", kSaved);
 		RegisterType<SavedServer>("Manifest.Client.SavedServer")
 		    .Field<&SavedServer::name>("name", kSaved)
 		    .Field<&SavedServer::endpoint>("endpoint", kSaved);
@@ -362,7 +372,23 @@ bool ClientModel::Refresh()
 		Receive();
 		m_pRemote->Watch(watched);
 		if (const std::optional<Remote::Welcome> &welcome = m_pRemote->Welcomed())
+		{
 			m_screen.principal = welcome->actorId;
+			m_screen.admin =
+			    welcome->role == Remote::Role::Admin || welcome->actorKind == ActorKind::Administrator;
+		}
+		if (const std::optional<Remote::AccountReply> &reply = m_pRemote->Accounts();
+		    reply && reply != m_accountReply)
+		{
+			m_accountReply = reply;
+			m_screen.accounts.clear();
+			for (const Remote::AccountView &account : reply->accounts)
+				m_screen.accounts.push_back(
+				    {account.id, account.email, std::string{Remote::RoleName(account.role)},
+				     account.locked, account.token});
+			m_screen.issuedToken = reply->token;
+			m_screen.accountStatus = reply->refusal;
+		}
 		if (m_pRemote->Latest())
 			m_snapshot = *m_pRemote->Latest();
 	}
@@ -873,6 +899,18 @@ Receipt ClientModel::ApplyBasicIncome(const std::string &regionId)
 	if (draft == m_incomeDrafts.end())
 		return Refuse(Result::UnknownTarget);
 	return Send(Trade::kSetBasicIncome, Trade::kVersion, draft->second);
+}
+
+
+void ClientModel::Accounts(std::string verb, std::string accountId, std::string email)
+{
+	if (m_pRemote == nullptr || !m_screen.admin)
+		return;
+	const bool ban = verb == "ban";
+	m_pRemote->Account(
+	    Remote::AccountRequest{
+	        0, ban ? std::string{"delete"} : std::move(verb), std::move(accountId),
+	        email.empty() ? std::nullopt : std::optional{std::move(email)}, std::nullopt, ban});
 }
 
 

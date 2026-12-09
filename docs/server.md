@@ -32,17 +32,19 @@ player's token provisions its own, once ([D-122](decision-ledger.md#d-122)).
 
 ### The messages
 
-Manifest defines three message kinds (`Remote::Kind` in
+Manifest defines six message kinds (`Remote::Kind` in
 `source/game/remote/include/manifest/remote/Protocol.h`). Each body is encoded in Jettison's binary
 archive at the protocol's version, so a change to a message's shape, or to the snapshot's, is a new
 protocol version.
 
 | Kind | Direction | Body | Sent |
 | --- | --- | --- | --- |
-| `Welcome` | server to client | the actor's kind and ID, the sequence to send next, and the server's world content (`Host::EncodeWorldContent`'s bytes) | once, on admission |
+| `Welcome` | server to client | the actor's kind and ID, the sequence to send next, the server's world content (`Host::EncodeWorldContent`'s bytes) and the account's role | once, on admission |
 | `Submit` | client to server | a [request](glossary.md#request): its sequence, command name, command version and payload | for each request |
 | `Watch` | client to server | a venue's ID, or empty for none | when the market its player looks at changes |
 | `Reply` | server to client | the sequence, the ledger's [receipt](glossary.md#receipt), and the actor's next sequence | at admission, then again once the request has run |
+| `Account` | client to server | an admin's account command (`AccountRequest`): its verb, the player's ID, an email, a role and whether to ban | when an admin acts in the [admin panel](client.md#screens) |
+| `Accounts` | server to client | the answer (`AccountReply`): why it was refused, the token issued, once, and every player's account without its digest | for each `Account` |
 
 Snapshots are not a Manifest kind. The server hands each session's `Query::Snapshot` to Jettison,
 which sends it on the unreliable channel with the step it was taken at. A client keeps only the
@@ -177,7 +179,10 @@ writes it (`Remote::EditTokens`), so the CLI and the server never write over eac
 
 A running server reads the file again when it changes. It closes, as `Revoked`, every session whose
 token is gone or replaced or whose account is locked or deleted, and refuses a locked account's
-connection as a bad credential. For each player the file lists as `retired` whom the world still
+connection as a bad credential. The same commands come from an admin's client, in its admin panel, as
+`Account` messages, which the server runs on the file under its lock for a session whose account is
+an admin's or an administrator's. It never changes an admin's account or makes an admin from there,
+so a stolen admin login cannot shut the others out; a player's is refused. For each player the file lists as `retired` whom the world still
 counts as a player, it admits `Manifest.Policy.Retire` as the administrator `Server`: the player
 becomes the world's own, so no client connects as them, their ships trade on autopilot as an NPC
 trader's do, and any polity they direct is the AI's, its regions AI-run and for sale. A server not

@@ -279,6 +279,33 @@ TEST_CASE("Manifest console: hosted commands go through admission and queries, a
 }
 
 
+TEST_CASE("Manifest console: account runs the account commands on the token file named")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	const Manifest::Test::TempFile tokens{"version: 1\ntokens: []\n", ".tokens.yaml"};
+	const std::string file = tokens.Path();
+	const ConsoleLine issued = Execute(
+	    session, std::format("account --tokens {} issue principal Ada --email ada@example.org", file));
+	REQUIRE(issued.kind == ConsoleLine::Kind::Output);
+	CHECK(
+	    Manifest::Remote::Resolve(
+	        Manifest::Remote::ReadTokens(file), issued.text.substr(0, issued.text.find('\n')))
+	        .has_value());
+	REQUIRE(
+	    Execute(session, std::format("account --tokens {} lock Ada", file)).kind ==
+	    ConsoleLine::Kind::Output);
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, std::format("account --tokens {} list", file)).text,
+	    "principal Ada player ada@example.org (locked)");
+	const ConsoleLine refused = Execute(session, std::format("account --tokens {} lock Bea", file));
+	CHECK(refused.kind == ConsoleLine::Kind::Error);
+	MANIFEST_CHECK_CONTAINS(refused.text, "no player Bea has an account");
+	CHECK(
+	    Execute(session, std::format("account --tokens {} wave", file)).kind ==
+	    ConsoleLine::Kind::Error);
+}
+
+
 TEST_CASE("Manifest console: provision names the ship, the company's name and 1 by default")
 {
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
