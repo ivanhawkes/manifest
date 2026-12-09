@@ -54,7 +54,9 @@ flood of attempts can keep new players out, and nothing limits attempts by addre
 5. **Someone on the path** may cut a connection: accepted.
 6. **Accounts:** the UI makes a player's account, with their email, and its token, which the operator copies and mails for now.
    Delivery by Discord is to be looked at.
-7. **Administration** is local only.
+7. **Administration** is local only, through the TUI first and a web page later. An account has a role, an enum: `Admin`,
+   `Moderator` or `Player`. A logged-in admin may lock another's account out and revoke its token. A moderator's powers in the game are
+   not yet known, and a player has none.
 8. **Bad behaviour:** tokens are revoked, for now. Bans by address are a firewall's, and its add-ons'.
 9. **Loss:** an hour of play at worst; daily copies on another machine, kept 30 days.
 10. **Kept about players:** addresses in logs for 14 days; username, email and token until they ask for deletion. An admin GUI
@@ -76,15 +78,19 @@ What was found (2026-12-09):
 - **One UDP port serves every player.** What runs out is places: 128 sessions and 8 waiting to be admitted, each for up to 2 s. ENet
   allows 4,095 in all, and caps connections from one address itself (`duplicatePeers`).
 
-How it would be built, in this order:
+How it is to be built, in this order (the user's yes, 2026-12-09, to counting failed attempts alone, to keeping the token's digest and to a
+ban outliving a deletion). [L03](../corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) comes between the first and the second:
 
 1. **The server's YAML file:** port, sessions (128), places waiting (64, for 8), connections an address (10) and attempts an address a minute (4).
    Attempts that are admitted do not count, or a household reconnecting after a restart would lock itself out. The waiting places and the
    limits are Jettison's first.
 2. **Accounts:** username, email and the token's digest, as now, never the token, which a stolen file would give away; a lost one is issued again.
    A ban outlives a deletion as a digest of the email and username.
-3. **The admin GUI,** where it runs to be settled: a page the server machine serves to itself alone, reached on a rented server through an SSH
-   tunnel, as that has no screen.
+3. **Roles and the TUI:** the account's role, and the console's commands to make, list, lock out, ban and delete accounts and to revoke
+   tokens. Read so, until the user says otherwise: a logged-in admin may lock out and revoke from wherever they play, as they asked; making accounts,
+   giving roles and deleting stay on the server machine.
+   **The admin web page** comes later (the user's yes): served by the server machine to itself alone, reached on a rented server
+   through an SSH tunnel, as that has no screen.
 4. **Logs** kept 14 days, and the backups' daily copy, in the packaging below.
 5. **The Discord bot,** a program of its own beside the server, once accounts are in.
 
