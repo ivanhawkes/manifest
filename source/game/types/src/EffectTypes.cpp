@@ -176,8 +176,8 @@ void ApplyEffectModifiers(
 		return;
 	}
 
-	const double current = ReadEffectStat(stats, modifier.stat);
 	double &target = stats[modifier.stat];
+	const double current = target;
 
 	switch (modifier.op)
 	{
@@ -198,14 +198,6 @@ void ApplyEffectModifiers(
 }
 
 
-double ReadEffectStat(const std::map<EffectStat, double> &stats, EffectStat stat)
-{
-	const auto entry = stats.find(stat);
-
-	return entry != stats.end() ? entry->second : 0.0;
-}
-
-
 std::string FormatEffectStatValue(double value)
 {
 	std::ostringstream out;
@@ -214,33 +206,6 @@ std::string FormatEffectStatValue(double value)
 	// and the whole number of a stat that counts in integers stays a whole number.
 	out.precision(6);
 	out << value;
-
-	return out.str();
-}
-
-
-std::string DescribeEffectStats(const std::map<EffectStat, double> &stats)
-{
-	std::ostringstream out;
-	bool first = true;
-
-	for (const EffectStat stat : AllEffectStats())
-	{
-		const auto entry = stats.find(stat);
-
-		if (entry == stats.end())
-		{
-			continue;
-		}
-
-		if (!first)
-		{
-			out << ", ";
-		}
-
-		out << StatName(stat) << " " << FormatEffectStatValue(entry->second) << " " << StatUnit(stat);
-		first = false;
-	}
 
 	return out.str();
 }

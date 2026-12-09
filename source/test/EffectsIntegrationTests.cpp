@@ -340,37 +340,37 @@ TEST_CASE("an_effect_applies_the_way_its_operator_says")
 	// What a tier buys, and how a stat starts when nothing has written it: the three
 	// operators, the tier count, and the empty table.
 	std::map<EffectStat, double> stats;
+	auto read = [&stats](EffectStat stat) { return stats.contains(stat) ? stats.at(stat) : 0.0; };
 
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 0.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 0.0, 1e-9);
 	CHECK(stats.find(EffectStat::CargoVolume) == stats.end());
 
 	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 3);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 900.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 900.0, 1e-9);
 	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 1);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 1200.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 1200.0, 1e-9);
 
 	// A multiplier is a share of what the stat already is: a bay of 1,200 that grows by
 	// half the bay twice more is 2,400, and a stat the table has never seen starts at
 	// 0.0, so a share of nothing is nothing, which is what a habitat dome built on a
 	// world with no capacity is worth.
 	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Multiply, 0.5}, 2);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 2400.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 2400.0, 1e-9);
 	ApplyEffectModifiers(stats, {EffectStat::CrewTraining, EffectOperator::Multiply, 0.25}, 2);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CrewTraining), 0.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CrewTraining), 0.0, 1e-9);
 
 	// A set caps: whatever the tier count, the stat is the number, which is what a stat
 	// that caps means, and the set leaves the stat for an Add after it to move.
 	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Set, 100.0}, 4);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 100.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 100.0, 1e-9);
 	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Set, 55.0}, 1);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 55.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 55.0, 1e-9);
 	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Add, -5.0}, 1);
-	MANIFEST_CHECK_NEAR(ReadEffectStat(stats, EffectStat::CargoVolume), 50.0, 1e-9);
+	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 50.0, 1e-9);
 	CHECK_EQ(stats.size(), 2u);
 
 	// The same modifiers on the same table reach the same numbers in the same order:
-	// the determinism the whole layer is built on, and the read-out of the two tables
-	// says the same words.
+	// the determinism the whole layer is built on.
 	std::map<EffectStat, double> mirror;
 
 	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 3);
@@ -381,17 +381,6 @@ TEST_CASE("an_effect_applies_the_way_its_operator_says")
 	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Add, -5.0}, 1);
 	ApplyEffectModifiers(mirror, {EffectStat::CrewTraining, EffectOperator::Multiply, 0.25}, 2);
 	CHECK(stats == mirror);
-	CHECK(DescribeEffectStats(stats) == DescribeEffectStats(mirror));
-
-	// The read-out: the stats the table carries, in the order of the enum, with the
-	// name, the value and the unit of each, and the stats it does not carry left out.
-	const std::string described = DescribeEffectStats(stats);
-
-	MANIFEST_CHECK_CONTAINS(described, "Cargo Volume");
-	MANIFEST_CHECK_CONTAINS(described, "totes");
-	MANIFEST_CHECK_CONTAINS(described, "Crew Training");
-	CHECK(described.find("Shield Front") == std::string::npos);
-	CHECK(DescribeEffectStats(std::map<EffectStat, double>{}).empty());
 
 	// A hull's stats apply the operators the catalogue gives: an Add is a step a tier at a
 	// time, a Multiply is a share of the hull's own base, and a Set is the number whatever

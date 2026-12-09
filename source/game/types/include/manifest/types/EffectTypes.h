@@ -157,13 +157,6 @@ struct EffectModifier
 void ApplyEffectModifiers(
     std::map<EffectStat, double> &stats, const EffectModifier &modifier, int tiers);
 
-// Reads a stat out of a table: 0.0 when the table has never seen it.
-double ReadEffectStat(const std::map<EffectStat, double> &stats, EffectStat stat);
-
-// A stat table as one line for the UI, "Shield Front 200 MW, Cargo Volume 1,500 m3",
-// in the order of AllEffectStats, skipping the stats the table does not carry.
-std::string DescribeEffectStats(const std::map<EffectStat, double> &stats);
-
 std::string DescribeEffectModifier(const EffectModifier &modifier);
 
 // Number formatting for a stat: three significant digits, no trailing zeros.
