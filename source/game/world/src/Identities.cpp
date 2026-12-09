@@ -26,23 +26,8 @@ std::string_view IssuedPrefix(Kind kind)
 		case Kind::Ship: return "Ship";
 		case Kind::Order: return "Order";
 		case Kind::Tender: return "Tender";
-		case Kind::Broker:
-		case Kind::BrokerAccount:
-		case Kind::VenueAccount:
-		case Kind::Region:
-		case Kind::CompanyAccount:
-		case Kind::PublicAccount:
-		case Kind::HouseholdAccount:
-		case Kind::Employer:
-		case Kind::EmployerAccount:
-		case Kind::Household:
-		case Kind::Market:
-		case Kind::Project:
-		case Kind::TenderAccount:
-		case Kind::Bid:
-		case Kind::BondAccount: break;
+		default: return {};
 	}
-	return {};
 }
 } // namespace
 

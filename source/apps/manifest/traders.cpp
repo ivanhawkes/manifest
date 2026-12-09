@@ -31,6 +31,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SimWorld.h>
 
 namespace
@@ -336,11 +337,14 @@ void Report(
 	std::map<std::string, int> tenders;
 	for (const auto &[entity, tender] : registry.view<const Manifest::World::Tender>().each())
 		if (!tender.projectId.empty())
+		{
+			using enum Manifest::World::TenderState;
+			const bool taken =
+			    tender.state == Open || tender.state == Awarded || tender.state == Fulfilled;
 			++tenders
-			    [tender.state == Manifest::World::TenderState::Open        ? "Open"
-			     : tender.state == Manifest::World::TenderState::Awarded   ? "Awarded"
-			     : tender.state == Manifest::World::TenderState::Fulfilled ? "Fulfilled"
-			                                                               : "Untaken"];
+			    [taken ? std::string{Jettison::Reflect::EnumName(entt::meta_any{tender.state})}
+			           : "Untaken"];
+		}
 	std::fputs(("project tenders:" + line(tenders) + "\n").c_str(), stdout);
 
 	// What each class owns of what it would, the regions' mean, and its funds in thousands, from the

@@ -19,26 +19,8 @@ Kind AccountOf(Kind owner)
 		case Kind::Broker: return Kind::BrokerAccount;
 		case Kind::Employer: return Kind::EmployerAccount;
 		case Kind::Household: return Kind::HouseholdAccount;
-		case Kind::Company:
-		case Kind::Principal:
-		case Kind::Organisation:
-		case Kind::Region:
-		case Kind::CompanyAccount:
-		case Kind::PublicAccount:
-		case Kind::HouseholdAccount:
-		case Kind::Ship:
-		case Kind::BrokerAccount:
-		case Kind::VenueAccount:
-		case Kind::Order:
-		case Kind::EmployerAccount:
-		case Kind::Market:
-		case Kind::Project:
-		case Kind::Tender:
-		case Kind::TenderAccount:
-		case Kind::Bid:
-		case Kind::BondAccount: break;
+		default: return Kind::CompanyAccount;
 	}
-	return Kind::CompanyAccount;
 }
 
 

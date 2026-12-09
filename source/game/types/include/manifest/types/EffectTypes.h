@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <map>
 #include <string>
@@ -126,6 +127,114 @@ inline bool operator<(EffectStat left, EffectStat right)
 {
 	return static_cast<int>(left) < static_cast<int>(right);
 }
+
+// A stat's row: its enumerator's name, which a hull's baseStats are keyed by in a file, its display
+// name and unit for the UI, and the store it belongs to.
+struct StatInfo
+{
+	EffectStat stat;
+	const char *key;
+	const char *name;
+	const char *unit;
+	EffectDomain domain;
+};
+
+// Every stat, in the declaration order of EffectStat: the one place a stat is named, so the files,
+// the UI and the catalogue's checks agree on the spelling, and adding a stat is one row here and one
+// enumerator.
+inline constexpr std::array<StatInfo, 46> kStatTable{
+    StatInfo{EffectStat::ShieldFront, "ShieldFront", "Shield Front", "MW", EffectDomain::Ship},
+    StatInfo{EffectStat::ShieldSide, "ShieldSide", "Shield Side", "MW", EffectDomain::Ship},
+    StatInfo{EffectStat::ShieldRear, "ShieldRear", "Shield Rear", "MW", EffectDomain::Ship},
+    StatInfo{EffectStat::GunFront, "GunFront", "Gun Front", "MJ", EffectDomain::Ship},
+    StatInfo{EffectStat::GunRear, "GunRear", "Gun Rear", "MJ", EffectDomain::Ship},
+    StatInfo{EffectStat::LaserFront, "LaserFront", "Laser Front", "MJ", EffectDomain::Ship},
+    StatInfo{EffectStat::LaserRear, "LaserRear", "Laser Rear", "MJ", EffectDomain::Ship},
+    StatInfo{EffectStat::DriveThrust, "DriveThrust", "Drive Thrust", "kN", EffectDomain::Ship},
+    StatInfo{EffectStat::ManoeuvreJets, "ManoeuvreJets", "Manoeuvre Jets", "kN", EffectDomain::Ship},
+    StatInfo{
+        EffectStat::AttitudeControl, "AttitudeControl", "Attitude Control", "kN", EffectDomain::Ship},
+    StatInfo{
+        EffectStat::SensorLongRange, "SensorLongRange", "Sensor Long Range", "km", EffectDomain::Ship},
+    StatInfo{
+        EffectStat::SensorFireControl, "SensorFireControl", "Sensor Fire Control", "km",
+        EffectDomain::Ship},
+    StatInfo{
+        EffectStat::SensorCommercial, "SensorCommercial", "Sensor Commercial", "km",
+        EffectDomain::Ship},
+    StatInfo{
+        EffectStat::NavigationComputer, "NavigationComputer", "Navigation Computer", "GFLOP/s",
+        EffectDomain::Ship},
+    StatInfo{
+        EffectStat::TraderComputer, "TraderComputer", "Trader Computer", "GFLOP/s", EffectDomain::Ship},
+    StatInfo{EffectStat::CargoVolume, "CargoVolume", "Cargo Volume", "totes", EffectDomain::Ship},
+    StatInfo{EffectStat::FuelCapacity, "FuelCapacity", "Fuel Capacity", "t", EffectDomain::Ship},
+    StatInfo{
+        EffectStat::SalvageCapacity, "SalvageCapacity", "Salvage Capacity", "t", EffectDomain::Ship},
+    StatInfo{
+        EffectStat::LifeSupportDays, "LifeSupportDays", "Life Support", "crew-days",
+        EffectDomain::Ship},
+    StatInfo{
+        EffectStat::StealthRating, "StealthRating", "Stealth Coating", "index", EffectDomain::Ship},
+    StatInfo{
+        EffectStat::EmissionsControl, "EmissionsControl", "Emissions Control", "index",
+        EffectDomain::Ship},
+    StatInfo{
+        EffectStat::Countermeasures, "Countermeasures", "Countermeasures", "index", EffectDomain::Ship},
+    StatInfo{EffectStat::CrewTraining, "CrewTraining", "Crew Training", "x", EffectDomain::Ship},
+    StatInfo{EffectStat::DamageControl, "DamageControl", "Damage Control", "x", EffectDomain::Ship},
+    StatInfo{EffectStat::SparesCapacity, "SparesCapacity", "Spares Lockers", "x", EffectDomain::Ship},
+
+    StatInfo{
+        EffectStat::YardDockThroughput, "YardDockThroughput", "Drydock Throughput", "hull/tick",
+        EffectDomain::Yard},
+    StatInfo{EffectStat::YardFitSlots, "YardFitSlots", "Outfitting Slots", "slots", EffectDomain::Yard},
+    StatInfo{
+        EffectStat::YardModularHullSlots, "YardModularHullSlots", "Modular Hull Slots", "slots",
+        EffectDomain::Yard},
+    StatInfo{EffectStat::YardRefitSlots, "YardRefitSlots", "Refit Slots", "slots", EffectDomain::Yard},
+
+    StatInfo{
+        EffectStat::RouteRiskPremium, "RouteRiskPremium", "Route Risk", "bps", EffectDomain::Route},
+
+    StatInfo{EffectStat::SurveyRange, "SurveyRange", "Deep Survey Range", "AU", EffectDomain::Survey},
+    StatInfo{EffectStat::ClaimCount, "ClaimCount", "Mining Claims", "claims", EffectDomain::Survey},
+    StatInfo{
+        EffectStat::RefineryThroughput, "RefineryThroughput", "Claim Refinery", "t/day",
+        EffectDomain::Survey},
+    StatInfo{
+        EffectStat::ClaimExclusivity, "ClaimExclusivity", "Exclusive Claim", "claims",
+        EffectDomain::Survey},
+
+    StatInfo{
+        EffectStat::MarketRiskPremium, "MarketRiskPremium", "Market Risk", "bps", EffectDomain::Market},
+    StatInfo{
+        EffectStat::MarketClearance, "MarketClearance", "Docking Clearance", "berths/day",
+        EffectDomain::Market},
+    StatInfo{
+        EffectStat::MarketInsurance, "MarketInsurance", "Cargo Insurance", "bps", EffectDomain::Market},
+    StatInfo{EffectStat::MarketDepth, "MarketDepth", "Market Depth", "units", EffectDomain::Market},
+    StatInfo{EffectStat::MarketSpread, "MarketSpread", "Market Spread", "bps", EffectDomain::Market},
+    StatInfo{
+        EffectStat::MarketFenceShare, "MarketFenceShare", "Fence Reach", "share", EffectDomain::Market},
+
+    StatInfo{
+        EffectStat::BodyHabitatCapacity, "BodyHabitatCapacity", "Habitat Capacity", "world units",
+        EffectDomain::Body},
+    StatInfo{
+        EffectStat::BodyRecyclingLoop, "BodyRecyclingLoop", "Closed Loop", "share", EffectDomain::Body},
+    StatInfo{
+        EffectStat::TerraformAtmosphere, "TerraformAtmosphere", "Terraform Atmosphere", "share",
+        EffectDomain::Body},
+    StatInfo{
+        EffectStat::TerraformBiosphere, "TerraformBiosphere", "Terraform Biosphere", "share",
+        EffectDomain::Body},
+    StatInfo{
+        EffectStat::MedicineCoverage, "MedicineCoverage", "Public Medicine", "share",
+        EffectDomain::Body},
+    StatInfo{
+        EffectStat::EducationCoverage, "EducationCoverage", "Education", "share", EffectDomain::Body},
+};
 
 // Display name of a stat, for the UI: "Shield Front", "Docking Clearance".
 const char *StatName(EffectStat stat);

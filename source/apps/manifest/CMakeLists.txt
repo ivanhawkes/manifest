@@ -36,8 +36,8 @@ target_link_libraries(manifest-views PRIVATE
 add_executable(manifest-traders traders.cpp)
 set_target_properties(manifest-traders PROPERTIES FOLDER "Apps")
 target_link_libraries(manifest-traders PRIVATE
-    Manifest::Company Manifest::Host Manifest::Policy Manifest::World Jettison::Serialise Jettison::Sim
-    manifest_warnings)
+    Manifest::Company Manifest::Host Manifest::Policy Manifest::World Jettison::Reflect Jettison::Serialise
+    Jettison::Sim manifest_warnings)
 
 # The content validator: the host's options and loading, with no world.
 add_executable(manifest-validate validate.cpp)

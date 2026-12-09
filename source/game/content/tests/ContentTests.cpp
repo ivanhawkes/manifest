@@ -1342,13 +1342,10 @@ TEST_CASE("A hull's stats are a map, patched by stat, and every stat has its nam
 	CHECK(trader->baseStats.at(Manifest::Core::EffectStat::ShieldFront) == 120.0);
 	CHECK_FALSE(trader->baseStats.contains(Manifest::Core::EffectStat::GunRear));
 
-	// The registration names each enumerator by hand: one left out could not be authored.
+	// Each stat is registered under its row's key, which a file names it by.
 	RegisterTypes();
-	for (const Manifest::Core::EffectStat stat : Manifest::Core::AllEffectStats())
-	{
-		CAPTURE(Manifest::Core::StatName(stat));
-		CHECK_FALSE(Jettison::Reflect::EnumName(entt::forward_as_meta(stat)).empty());
-	}
+	for (const Manifest::Core::StatInfo &info : Manifest::Core::kStatTable)
+		CHECK(Jettison::Reflect::EnumName(entt::forward_as_meta(info.stat)) == info.key);
 }
 
 
