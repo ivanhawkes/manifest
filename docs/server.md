@@ -153,6 +153,36 @@ shape in place, with no new protocol version, as every format does until player 
 (`Jettison::Net::GenerateToken`), prints them once as hex, and keeps only their BLAKE2b digest. Each
 actor has at most one token: issuing again replaces it. A leaked token file gives away no token.
 
+### Accounts and roles
+
+The token file is the server's accounts ([D-148](decision-ledger.md#d-148)). A player's account holds
+their username, which is their principal's ID in the world, their email, the digest of their token,
+their role and whether they are locked out:
+
+| Command | What it does |
+| --- | --- |
+| `issue principal <id> --email <email> [--role player\|moderator\|admin]` | Makes a player's account, a player's role unless given, and prints its token. A player's email is required, an email belongs to one account, and a banned username or email is refused. Issued again, a new token replaces the old, the email and role kept unless given. |
+| `revoke principal\|administrator <id>` | Takes the token away, keeping the account; `issue` gives a new one, as for a token lost. |
+| `lock <id>`, `unlock <id>` | Locks a player out, keeping the account and token, and lets them back in. |
+| `role <id> player\|moderator\|admin` | Sets a player's role. An admin's powers are the account commands; a moderator's are not yet known. |
+| `delete <id> [--ban]` | Deletes a player's account: their email and token go, and their company passes to the AI. With `--ban`, their username and email are banned. |
+| `list` | Prints every account: its kind, ID, role, email, and whether it has no token or is locked. |
+
+An admin account is made, locked out, demoted or deleted only here, on the server.
+
+A ban is kept as BLAKE2b of the file's `secret` and the email or username, trimmed and in lower
+case, so the file names no one banned to one who guesses addresses, and a ban outlives the account
+it came from. Each command takes `tokens.yaml.lock` beside the file while it reads, changes and
+writes it (`Remote::EditTokens`), so the CLI and the server never write over each other.
+
+A running server reads the file again when it changes. It closes, as `Revoked`, every session whose
+token is gone or replaced or whose account is locked or deleted, and refuses a locked account's
+connection as a bad credential. For each player the file lists as `retired` whom the world still
+counts as a player, it admits `Manifest.Policy.Retire` as the administrator `Server`: the player
+becomes the world's own, so no client connects as them, their ships trade on autopilot as an NPC
+trader's do, and any polity they direct is the AI's, its regions AI-run and for sale. A server not
+running then does so as it next starts.
+
 The server reads the token file at start and fails if it cannot. Before each poll it checks the
 file's modification time, and reads it again when it changed. Every session whose token is gone is
 closed as `Revoked`. A file that no longer reads is logged and ignored, so the last good set stays:
@@ -269,20 +299,26 @@ lost or leaked is a new key, and every client given its public half.
 
 ### Issue tokens and serve
 
-Issue a token for the administrator and one for each player. The token goes to stdout, once; the
-file keeps its digest. Without `--tokens`, the file is `$XDG_CONFIG_HOME/manifest/tokens`, its
-directory made private to its owner:
+Issue a token for the administrator and an account for each player, with their email. The token
+goes to stdout, once, for the operator to copy and mail; the file keeps its digest. Without
+`--tokens`, the file is `$XDG_CONFIG_HOME/manifest/tokens`, its directory made private to its owner:
 
 ```console
 $ manifest-token --tokens tokens.yaml issue administrator Operator
 ae8475f14e506e608a1370e388f4b372856a5e8068ab58bd0520699b45fb5c0b
-$ manifest-token --tokens tokens.yaml issue principal Ada
+$ manifest-token --tokens tokens.yaml issue principal Ada --email ada@example.org --role admin
 fc13eaaa61c2c47a6af3381d3ea9b67441faaeddf22bb2a3861bc006f0e150b5
-$ manifest-token --tokens tokens.yaml revoke principal Bea
-principal Bea has no token
+$ manifest-token --tokens tokens.yaml issue principal Bea --email bea@example.org
+5d0c…91e7
+$ manifest-token --tokens tokens.yaml lock Bea
+$ manifest-token --tokens tokens.yaml list
+administrator Operator
+principal Ada admin ada@example.org
+principal Bea player bea@example.org (locked)
+$ manifest-token --tokens tokens.yaml delete Bea --ban
 ```
 
-The file then holds only digests:
+The file then holds only digests, the accounts' emails and roles, and the bans:
 
 ```yaml
 version: 1
@@ -290,13 +326,22 @@ tokens:
   - digest: 0410fc237a9af6af85d650d831561e3c3fdcc4bc84ad4989214768272c1abb97
     kind: Administrator
     id: Operator
+    email: ""
+    role: Player
+    locked: false
   - digest: 8490b9c3bb0bd18ed685d8f65ee19aa6c20c1e3b81d38fcd8abde14d09d193fe
     kind: Principal
     id: Ada
+    email: ada@example.org
+    role: Admin
+    locked: false
+secret: 3f6b…a204
+banned: [91c2…7d10, e04a…5b38]
+retired: [Bea]
 ```
 
-`manifest-token` exits 1 when the actor has no token to revoke or the file cannot be read or
-written, and 2 for a bad command line. Revoking a token closes its sessions on a running server.
+`manifest-token` exits 1 for a command refused, such as a token to revoke that is not there or a
+banned name, or a file that cannot be read or written, and 2 for a bad command line.
 
 Make the server's key once. The public half goes to stdout, for every client to pin, and the
 server names it again in its serving line at each start; the file keeps the secret, 0600. Without `--key`, the file is `$XDG_CONFIG_HOME/manifest/server-key`.
@@ -395,7 +440,7 @@ again and what was not heard complete is sent again, as the graphical client doe
 prints them:
 
 ```console
-$ for name in Ada Bea Cyd; do manifest-token --tokens tokens.yaml issue principal "Bot$name"; done > bot.tokens
+$ for name in Ada Bea Cyd; do manifest-token --tokens tokens.yaml issue principal "Bot$name" --email "bot-$name@bots.invalid"; done > bot.tokens
 $ manifest-bot --scenario stargates --server 127.0.0.1:47720 --key 3c0f…1c2d --tokens bot.tokens \
     --seconds 600 --interval-ms 2000
 [info] [bot] player 1 (BotAda): 25000 credits, 4 sent, answered: Succeeded 4; refused before sending: none; 1 reconnections, 0 unanswered

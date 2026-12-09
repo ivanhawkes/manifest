@@ -102,6 +102,9 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
         "${MANIFEST_MOD_DIRECTORY}" WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME token_revoke_none COMMAND $<TARGET_FILE:manifest-token>
         --tokens "${elsewhere}/none.yaml" revoke principal Ada WORKING_DIRECTORY "${elsewhere}")
+    add_test(NAME token_player_no_email COMMAND $<TARGET_FILE:manifest-token>
+        --tokens "${elsewhere}/none.yaml" issue principal Ada WORKING_DIRECTORY "${elsewhere}")
+    set_tests_properties(token_player_no_email PROPERTIES PASS_REGULAR_EXPRESSION "a new player, Ada, needs an email")
     add_test(NAME token_no_arguments COMMAND $<TARGET_FILE:manifest-token>
         WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME cli_broken_overlay COMMAND ${run} ${directory} --overlay "${overlays}/blank-age"
@@ -146,7 +149,7 @@ mod:blank-age \\(patch\\)\\)")
         PROPERTIES PASS_REGULAR_EXPRESSION "${blank}")
     set_tests_properties(cli_serve_missing_tokens
         PROPERTIES PASS_REGULAR_EXPRESSION "the token file ${elsewhere}/none.yaml cannot be read")
-    set_tests_properties(token_revoke_none PROPERTIES PASS_REGULAR_EXPRESSION "principal Ada has no token")
+    set_tests_properties(token_revoke_none PROPERTIES PASS_REGULAR_EXPRESSION "Ada has no token")
     set_tests_properties(validate_unknown_scenario
         PROPERTIES PASS_REGULAR_EXPRESSION "there is no scenario 'elsewhere'")
     set_tests_properties(validate_unwritable_manifest PROPERTIES PASS_REGULAR_EXPRESSION

@@ -69,7 +69,7 @@ play() {
 }
 
 public="$("$token_cli" --key "$work/server-key" key)"
-(umask 077 && "$token_cli" --tokens "$work/tokens.yaml" issue principal Ada > "$work/token")
+(umask 077 && "$token_cli" --tokens "$work/tokens.yaml" issue principal Ada --email ada@example.invalid > "$work/token")
 
 serve
 # A snapshot comes at most once a second, and the first after the founding has been seen to take

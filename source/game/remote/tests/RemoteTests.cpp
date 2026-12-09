@@ -10,9 +10,11 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
+#include <jettison/core/FileLock.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/net/Client.h>
 #include <jettison/net/Key.h>
@@ -274,6 +276,110 @@ TEST_CASE("a token file keeps digests and resolves only the tokens it was issued
 
 
 TEST_CASE(
+    "the account commands make, change, lock and delete accounts, and a ban outlives the deletion")
+{
+	constexpr ActorKind kPlayer = ActorKind::Principal;
+	TokenFile file;
+	CHECK_THROWS_AS(Issue(file, kPlayer, "Ada"), std::invalid_argument);
+	CHECK_THROWS_AS(Issue(file, kPlayer, "Ada", "not an email"), std::invalid_argument);
+	CHECK_THROWS_AS(
+	    Issue(file, ActorKind::Administrator, "Operator", "op@example.org"), std::invalid_argument);
+	CHECK(file.tokens.empty());
+
+	// A player's account: their email, a player's role, their token's digest alone.
+	const std::string first = Issue(file, kPlayer, "Ada", "ada@example.org");
+	REQUIRE(Resolve(file, first));
+	CHECK(Resolve(file, first)->email == "ada@example.org");
+	CHECK(Resolve(file, first)->role == Role::Player);
+	CHECK(file.tokens[0].digest != first);
+	CHECK_THROWS_AS(Issue(file, kPlayer, "Bea", " ADA@example.org"), std::invalid_argument);
+	const std::string operatorToken = Issue(file, ActorKind::Administrator, "Operator");
+	CHECK(Resolve(file, operatorToken)->kind == ActorKind::Administrator);
+
+	// Issued again, a new token replaces hers, her account and email kept, her role as given.
+	const std::string second = Issue(file, kPlayer, "Ada", std::nullopt, Role::Admin);
+	CHECK_FALSE(Resolve(file, first));
+	CHECK(Resolve(file, second)->email == "ada@example.org");
+	CHECK(Resolve(file, second)->role == Role::Admin);
+
+	// Revoked, her account stays with no token; locked and let back in; her role set.
+	Revoke(file, kPlayer, "Ada");
+	CHECK_FALSE(Resolve(file, second));
+	REQUIRE(Find(file, kPlayer, "Ada") != nullptr);
+	CHECK_THROWS_AS(Revoke(file, kPlayer, "Ada"), std::invalid_argument);
+	Lock(file, "Ada", true);
+	CHECK(Find(file, kPlayer, "Ada")->locked);
+	Lock(file, "Ada", false);
+	CHECK_FALSE(Find(file, kPlayer, "Ada")->locked);
+	SetRole(file, "Ada", Role::Moderator);
+	CHECK(Find(file, kPlayer, "Ada")->role == Role::Moderator);
+	CHECK_THROWS_AS(Lock(file, "Nobody", true), std::invalid_argument);
+	CHECK_THROWS_AS(SetRole(file, "Operator", Role::Admin), std::invalid_argument);
+
+	// Deleted and banned: her account gone, her company the AI's to come, her username and email
+	// banned by digest alone, however they are written.
+	(void)Issue(file, kPlayer, "Bea", "bea@example.org");
+	Delete(file, "Ada", true);
+	CHECK(Find(file, kPlayer, "Ada") == nullptr);
+	CHECK(file.retired == std::vector<std::string>{"Ada"});
+	CHECK_FALSE(file.secret.empty());
+	CHECK(file.banned.size() == 2);
+	CHECK(
+	    std::ranges::none_of(
+	        file.banned,
+	        [](const std::string &digest) { return digest.find("ada") != std::string::npos; }));
+	CHECK(Banned(file, " ADA "));
+	CHECK(Banned(file, "Ada@Example.org"));
+	CHECK_THROWS_AS(Issue(file, kPlayer, "Ada", "other@example.org"), std::invalid_argument);
+	CHECK_THROWS_AS(Issue(file, kPlayer, "Cyd", "ada@example.org"), std::invalid_argument);
+
+	// Deleted unbanned: no ban more.
+	Delete(file, "Bea", false);
+	CHECK(file.banned.size() == 2);
+	CHECK(file.retired == std::vector<std::string>{"Ada", "Bea"});
+	CHECK_THROWS_AS(Delete(file, "Bea", false), std::invalid_argument);
+
+	// Kept as written.
+	const Manifest::Test::TempFile written{"", ".tokens.yaml"};
+	WriteTokens(written.Path(), file);
+	const TokenFile read = ReadTokens(written.Path());
+	CHECK(read.secret == file.secret);
+	CHECK(read.banned == file.banned);
+	CHECK(read.retired == file.retired);
+	CHECK(Resolve(read, operatorToken).has_value());
+}
+
+
+TEST_CASE("an edit of the token file is written whole, a refused one not at all, and one at a time")
+{
+	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
+	WriteTokens(tokens.Path(), {});
+	std::string token;
+	EditTokens(
+	    tokens.Path(),
+	    [&](TokenFile &file) { token = Issue(file, ActorKind::Principal, "Ada", "ada@example.org"); });
+	CHECK(Resolve(ReadTokens(tokens.Path()), token).has_value());
+	CHECK_THROWS_AS(
+	    EditTokens(
+	        tokens.Path(),
+	        [](TokenFile &file)
+	        {
+		        Lock(file, "Ada", true);
+		        Lock(file, "Nobody", true);
+	        }),
+	    std::invalid_argument);
+	CHECK_FALSE(ReadTokens(tokens.Path()).tokens.at(0).locked);
+
+	// While another holds the lock, an edit waits for it and then gives up.
+	std::filesystem::path lockPath = tokens.Path();
+	lockPath += ".lock";
+	const std::optional<Jettison::Core::FileLock> held = Jettison::Core::FileLock::TryAcquire(lockPath);
+	REQUIRE(held);
+	CHECK_THROWS_AS(EditTokens(tokens.Path(), [](TokenFile &) {}), std::runtime_error);
+}
+
+
+TEST_CASE(
     "a server list pins each endpoint's key as written, the build's pins none, a player's is theirs")
 {
 	const std::string key = Jettison::Net::GenerateServerKey().publicKey;
@@ -521,6 +627,44 @@ TEST_CASE("no client connects as an NPC's principal, whatever token the file hol
 	CHECK(npc.Closed() == Reason::BadCredential);
 	Client player = served.Connect(served.bea);
 	CHECK(served.Welcome(player));
+}
+
+
+TEST_CASE(
+    "a player locked out is closed and refused, and one deleted has their company passed to the AI")
+{
+	Served served;
+	served.ProvisionPlayers();
+	Client player = served.Connect(served.ada);
+	REQUIRE(served.Welcome(player));
+	EditTokens(served.tokens.Path(), [](TokenFile &file) { Lock(file, "Ada", true); });
+	CHECK(served.Pump(player, [&] { return player.Closed().has_value(); }));
+	CHECK(player.Closed() == Reason::Revoked);
+	Client locked = served.Connect(served.ada);
+	CHECK_FALSE(served.Welcome(locked));
+	CHECK(locked.Closed() == Reason::BadCredential);
+	EditTokens(served.tokens.Path(), [](TokenFile &file) { Lock(file, "Ada", false); });
+	Client unlocked = served.Connect(served.ada);
+	REQUIRE(served.Welcome(unlocked));
+
+	// Deleted: closed, and as the next step runs she is the world's own, her ship on autopilot.
+	EditTokens(served.tokens.Path(), [](TokenFile &file) { Delete(file, "Ada", false); });
+	CHECK(served.Pump(unlocked, [&] { return unlocked.Closed().has_value(); }));
+	served.Step();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	const entt::registry &registry = served.pSession->World().Registry();
+	CHECK(registry
+	          .get<Manifest::World::Principal>(
+	              services.identities.Find(Manifest::World::Kind::Principal, "Ada"))
+	          .npc);
+	for (const auto [entity, ship, policy] :
+	     registry.view<const Manifest::World::Ship, const Manifest::World::Policy>().each())
+		CHECK(
+		    policy.enabled == (registry
+		                           .get<const Manifest::World::Company>(services.identities.Find(
+		                               Manifest::World::Kind::Company, ship.companyId))
+		                           .principalId == "Ada"));
+	CHECK_FALSE(registry.view<const Manifest::World::Policy>().empty());
 }
 
 

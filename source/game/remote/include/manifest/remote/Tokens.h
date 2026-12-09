@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -10,19 +11,40 @@
 
 namespace Manifest::Remote
 {
-// A token the server's operator issued: its digest (Jettison::Net::DigestToken), never the token,
-// and the actor it names. One per actor: issuing again replaces it.
+// A player account's role (L01, D-148): an admin's powers are the server's account commands, which
+// an admin account itself is changed by only on the server; a moderator's are not yet known; a
+// player has none.
+enum class Role
+{
+	Player,
+	Moderator,
+	Admin
+};
+
+// An account the server's operator made: the actor it names, its token's digest
+// (Jettison::Net::DigestToken), never the token, and for a player its email, its role and whether it
+// is locked out. One per actor: issuing again replaces its token. A revoked token leaves the digest
+// empty, which no token matches, until one is issued again.
 struct Credential
 {
 	std::string digest;
 	Command::ActorKind kind{Command::ActorKind::Principal};
 	std::string id;
+	std::string email{};
+	Role role{Role::Player};
+	bool locked{false};
 };
 
-// The server's credentials, as the token CLI writes them: a YAML file of digests.
+// The server's accounts, as the token CLI writes them: a YAML file of accounts; the digests of the
+// emails and usernames banned (BanDigest), which outlive the accounts deleted; the random secret
+// they are digested with, made with the first ban; and the players deleted whose companies the
+// server hands to the AI (Policy::Retire).
 struct TokenFile
 {
 	std::vector<Credential> tokens;
+	std::string secret{};
+	std::vector<std::string> banned{};
+	std::vector<std::string> retired{};
 };
 
 // Throws std::runtime_error naming the file when it cannot be read or is not a token file.
@@ -32,6 +54,51 @@ TokenFile ReadTokens(const std::filesystem::path &path);
 // power cut, never leaves half of one. Throws std::runtime_error naming the file when it cannot.
 void WriteTokens(const std::filesystem::path &path, const TokenFile &file);
 
+// The file read, changed and written again while its lock file, the path with ".lock" added, is held
+// (Jettison::Core::FileLock), so the CLI, the console and the server never write over each other's
+// change; a file not there is changed from empty. Waits for the lock up to two seconds. Throws what
+// the change throws, writing nothing, and std::runtime_error naming the file when the lock is not had
+// or the file cannot be read or written.
+void EditTokens(const std::filesystem::path &path, const std::function<void(TokenFile &)> &change);
+
 // The credential the token matches, compared in constant time; none for a token issued to nobody.
 std::optional<Credential> Resolve(const TokenFile &file, std::string_view token);
+
+// What a banned email or username is kept as: BLAKE2b of the file's secret and the value, trimmed and
+// in lower case, so the file gives neither away to one who guesses addresses without the secret.
+// Throws std::logic_error for a file with no secret.
+std::string BanDigest(const TokenFile &file, std::string_view value);
+
+// Whether the email or username is banned.
+bool Banned(const TokenFile &file, std::string_view value);
+
+// The actor's account, or null for none.
+Credential *Find(TokenFile &file, Command::ActorKind kind, std::string_view id);
+
+// The account commands (L01, D-148), each refusing with std::invalid_argument, its message the reason,
+// and writing nothing to the file when it does.
+
+// Issues the actor a new token, returned to be handed over once: the actor's account with its token
+// replaced, its email and role kept but for those given, or a new account, a player's of the email,
+// a player unless the role is given. Refused for a player's new account with no email, an email that
+// is not one (empty, over 254 bytes, with no @ or with spaces or control characters) or that another
+// account has, and a banned username or email; and a role or email given to an administrator.
+std::string Issue(
+    TokenFile &file, Command::ActorKind kind, const std::string &id,
+    const std::optional<std::string> &email = std::nullopt,
+    const std::optional<Role> &role = std::nullopt);
+
+// The actor's token taken away, its account kept. Refused for no account or no token.
+void Revoke(TokenFile &file, Command::ActorKind kind, std::string_view id);
+
+// A player locked out, keeping their account and token, or let back in. Refused for no such player.
+void Lock(TokenFile &file, std::string_view id, bool locked);
+
+// A player's role. Refused for no such player.
+void SetRole(TokenFile &file, std::string_view id, Role role);
+
+// A player's account deleted: their email and token gone, their ID kept among the retired for the
+// server to hand their company to the AI, and with ban their username and email banned. Refused for
+// no such player.
+void Delete(TokenFile &file, std::string_view id, bool ban);
 } // namespace Manifest::Remote

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <jettison/host/Session.h>
@@ -16,6 +17,9 @@
 
 namespace Manifest::Remote
 {
+// The administrator as whom the server sends its own commands.
+inline constexpr std::string_view kServerActor = "Server";
+
 // Serves a started session's world (Host::Start) to remote clients: each admitted by a token from
 // the token file, as the actor it names, never an NPC's principal (D-097), its requests admitted
 // through the world's one admission path and its snapshot filtered to what that actor may see.
@@ -91,6 +95,10 @@ class Server
 	void Admit(Jettison::Net::SessionId id, Session &session);
 
 	void ReloadTokens();
+
+	// Hands to the AI the company of each player the token file says was deleted and the world has not
+	// retired yet: Policy::Retire, admitted as the administrator kServerActor (D-148).
+	void RetireDeleted();
 
 	Jettison::Host::Session &m_hosted;
 

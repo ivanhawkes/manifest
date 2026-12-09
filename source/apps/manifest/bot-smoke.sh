@@ -33,7 +33,7 @@ serve() {
 }
 
 for name in Ada Bea Cyd; do
-  "$2" --tokens "$work/tokens.yaml" issue principal "Bot$name" >> "$work/bot.tokens"
+  "$2" --tokens "$work/tokens.yaml" issue principal "Bot$name" --email "bot-$name@bots.invalid" >> "$work/bot.tokens"
 done
 public="$("$2" --key "$work/server-key" key)"
 port=0

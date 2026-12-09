@@ -190,7 +190,7 @@ refused `NotAuthorised`, as after any closing. So is a dial that cannot be made,
 endpoint the server list no longer names, which the log reports.
 
 ```bash
-manifest-token --tokens tokens.yaml issue principal Ada > ada.token    # the server's operator
+manifest-token --tokens tokens.yaml issue principal Ada --email ada@example.org > ada.token    # the server's operator
 manifest_client --connect 127.0.0.1:47720 --token-file ada.token --run '@2s found "Ada Freight" "Long Shot"'
 ```
 

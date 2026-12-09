@@ -125,6 +125,40 @@ entt::entity Required(const World::Identities &identities, Kind kind, const std:
 }
 
 
+Result Retired(SimWorld &world, const World::Identities &identities, const Retire &retire)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity principal = identities.Find(Kind::Principal, retire.principalId);
+	if (principal == entt::null)
+		return Result::UnknownTarget;
+	World::Principal &state = registry.get<World::Principal>(principal);
+	if (state.npc)
+		return Result::Succeeded;
+	state.npc = true;
+	std::uint64_t npcs = 0;
+	for (const auto [entity, each] : registry.view<const World::Principal>().each())
+		npcs += each.npc ? 1 : 0;
+	std::vector<entt::entity> ships;
+	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
+		if (registry.get<const World::Company>(Required(identities, Kind::Company, ship.companyId))
+		        .principalId == retire.principalId)
+			ships.push_back(entity);
+	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	const Actor owner{Command::ActorKind::Principal, retire.principalId};
+	for (const entt::entity ship : ships)
+	{
+		const Result enabled = Sets(
+		    world, identities, owner,
+		    Set{registry.get<const World::Identity>(ship).id, true, 0, 0, 0, true, BotMarginBps(npcs)});
+		JETTISON_VERIFY(enabled == Result::Succeeded);
+	}
+	for (auto [entity, organisation] : registry.view<World::Organisation>().each())
+		if (organisation.principalId == retire.principalId)
+			organisation.principalId.clear();
+	return Result::Succeeded;
+}
+
+
 // The venue's docking fee as posted now for the ship's fee class (D-100).
 std::int64_t DockingFee(
     const entt::registry &registry, const World::Identities &identities,
@@ -2150,6 +2184,8 @@ void RegisterTypes()
 		    .Field<&Set::thrustBps>("thrustBps", kSaved)
 		    .Field<&Set::contracts>("contracts", kSaved)
 		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved);
+		RegisterType<Retire>("Manifest.Policy.Retire")
+		    .Field<&Retire::principalId>("principalId", kSaved);
 		return true;
 	}();
 	(void)registered;
@@ -2201,6 +2237,10 @@ void Register(
 	    std::string{kSet}, kVersion, Command::ActorKind::Principal,
 	    [&identities](SimWorld &on, const Actor &actor, const Set &set)
 	    { return Sets(on, identities, actor, set); });
+	requests.Register<Retire>(
+	    std::string{kRetire}, kVersion, Command::ActorKind::Administrator,
+	    [&identities](SimWorld &on, const Actor &, const Retire &retire)
+	    { return Retired(on, identities, retire); });
 
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(

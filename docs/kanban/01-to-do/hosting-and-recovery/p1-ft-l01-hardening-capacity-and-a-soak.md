@@ -90,10 +90,17 @@ ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regi
    [settings file](../../../server.md#the-settings-file) ([D-146](../../../decision-ledger.md#d-146)), `remote` testing it.
 2. **Accounts:** username, email and the token's digest, as now, never the token, which a stolen file would give away; a lost one is issued again.
    A ban outlives a deletion as a digest of the email and username.
+   *Settled (the user's, 2026-12-09):* the ban's digest is keyed with a random secret of the file's; the username is the player's principal ID,
+   and a deleted player's company passes to the AI; locking out refuses a login and keeps the account, revoking takes the token away
+   and issuing again restores it; the server and the tools take a lock file to write the accounts.
+   *Built (2026-12-09):* the token file holds the accounts, `manifest-token` makes, revokes, locks, sets the role of, deletes, bans and lists
+   them, and the server closes and refuses what is revoked, locked or deleted, and retires the deleted
+   ([accounts and roles](../../../server.md#accounts-and-roles), [D-148](../../../decision-ledger.md#d-148)).
 3. **Roles, the TUI and the admin panel:** the account's role, the console's commands to make, list, lock out, ban and delete accounts
    and to revoke tokens, and then the same in a panel of the graphical client, shown to an admin alone and each command checked by the server
    against the session's own account. An admin account is also locked out, demoted or deleted only on the server (the user's yes), so a stolen
    admin login cannot shut the others out.
+   *Built in part (2026-12-09):* the account's role, set only by `manifest-token` on the server; the console's commands and the panel are next.
    **The admin web page** may come later: served by the server machine to itself alone, reached on a rented server through an SSH tunnel.
 4. **Logs** kept 14 days, and the backups' daily copy, in the packaging below.
 5. **The Discord bot,** a program of its own beside the server, once accounts are in.

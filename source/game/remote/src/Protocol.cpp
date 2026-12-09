@@ -110,12 +110,22 @@ void RegisterTypes()
 		    .Field<&Reply::receipt>("receipt", kSaved)
 		    .Field<&Reply::nextSequence>("nextSequence", kSaved);
 		RegisterType<Watch>("Manifest.Remote.Watch").Field<&Watch::venueId>("venueId", kSaved);
+		RegisterEnum<Role>("Manifest.Remote.Role")
+		    .Value<Role::Player>("Player")
+		    .Value<Role::Moderator>("Moderator")
+		    .Value<Role::Admin>("Admin");
 		RegisterType<Credential>("Manifest.Remote.Credential")
 		    .Field<&Credential::digest>("digest", kSaved)
 		    .Field<&Credential::kind>("kind", kSaved)
-		    .Field<&Credential::id>("id", kSaved);
+		    .Field<&Credential::id>("id", kSaved)
+		    .Field<&Credential::email>("email", kSaved)
+		    .Field<&Credential::role>("role", kSaved)
+		    .Field<&Credential::locked>("locked", kSaved);
 		RegisterType<TokenFile>("Manifest.Remote.TokenFile")
-		    .Field<&TokenFile::tokens>("tokens", kSaved);
+		    .Field<&TokenFile::tokens>("tokens", kSaved)
+		    .Field<&TokenFile::secret>("secret", kSaved)
+		    .Field<&TokenFile::banned>("banned", kSaved)
+		    .Field<&TokenFile::retired>("retired", kSaved);
 		RegisterType<PinnedServer>("Manifest.Remote.PinnedServer")
 		    .Field<&PinnedServer::endpoint>("endpoint", kSaved)
 		    .Field<&PinnedServer::key>("key", kSaved)

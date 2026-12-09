@@ -19,6 +19,7 @@
 #include <jettison/serialise/Archive.h>
 
 #include <manifest/host/Start.h>
+#include <manifest/policy/Policy.h>
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Protocol.h>
@@ -129,6 +130,7 @@ Server::Server(
           { return Verify(id, credential); }}
 {
 	RegisterTypes();
+	RetireDeleted();
 }
 
 
@@ -142,7 +144,7 @@ bool Server::Verify(Jettison::Net::SessionId id, std::span<const std::byte> cred
 {
 	const std::string_view token{reinterpret_cast<const char *>(credential.data()), credential.size()};
 	std::optional<Credential> resolved = Resolve(m_tokens, token);
-	if (!resolved || IsNpc(m_hosted, *resolved))
+	if (!resolved || resolved->locked || IsNpc(m_hosted, *resolved))
 		return false;
 	const auto held = static_cast<std::size_t>(std::ranges::count_if(
 	    m_sessions,
@@ -327,19 +329,45 @@ void Server::ReloadTokens()
 	}
 	for (auto session = m_sessions.begin(); session != m_sessions.end();)
 	{
-		const bool kept = std::ranges::any_of(
+		// Kept with its account as it now stands, its role changed perhaps; closed once its token is
+		// revoked or replaced, its account deleted or locked out.
+		const auto kept = std::ranges::find_if(
 		    m_tokens.tokens, [&](const Credential &credential)
-		    { return credential.digest == session->second.credential.digest; });
-		if (kept)
+		    { return credential.digest == session->second.credential.digest && !credential.locked; });
+		if (kept != m_tokens.tokens.end())
 		{
+			session->second.credential = *kept;
 			++session;
 			continue;
 		}
 		Jettison::Core::Log(
-		    Jettison::Core::Severity::Info, kServer, "{}'s token was revoked",
+		    Jettison::Core::Severity::Info, kServer, "{}'s token was revoked or locked out",
 		    session->second.credential.id);
 		m_net.Disconnect(session->first, Jettison::Net::Reason::Revoked);
 		session = m_sessions.erase(session);
+	}
+	RetireDeleted();
+}
+
+
+void Server::RetireDeleted()
+{
+	const Host::Services services = Host::HostedServices(m_hosted);
+	const entt::registry &registry = m_hosted.World().Registry();
+	const Command::Actor host{Command::ActorKind::Administrator, std::string{kServerActor}};
+	for (const std::string &id : m_tokens.retired)
+	{
+		const entt::entity principal = services.identities.Find(World::Kind::Principal, id);
+		if (principal == entt::null || registry.get<const World::Principal>(principal).npc)
+			continue;
+		const std::vector<std::byte> payload = BinaryArchive::Write(
+		    Policy::Retire{id}, Jettison::Serialise::FormatVersion{Policy::kVersion});
+		const Command::Receipt receipt = services.requests.Admit(
+		    m_hosted.World(), host, services.requests.NextSequence(host), std::string{Policy::kRetire},
+		    Policy::kVersion, payload);
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Info, kServer, "{}'s company passes to the AI{}", id,
+		    receipt.status == Command::Receipt::Status::Queued ? "" : ": refused");
 	}
 }
 } // namespace Manifest::Remote

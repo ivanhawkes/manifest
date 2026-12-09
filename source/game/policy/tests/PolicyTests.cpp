@@ -1332,6 +1332,29 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 	CHECK_THROWS_AS(Hosted{content}, std::runtime_error);
 }
 
+TEST_CASE(
+    "A deleted player's company passes to the AI: theirs the world's own, ships on autopilot, polity "
+    "AI-run")
+{
+	Hosted hosted{Scenario("governance")};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	World::Organisation &council = registry.get<World::Organisation>(
+	    hosted.Find(Kind::Organisation, "OrganisationGlaukosEastCouncil"));
+	council.principalId = "Ada";
+	CHECK(hosted.Run(kHost, kRetire, kVersion, Retire{"Nobody"}) == Result::UnknownTarget);
+	CHECK(hosted.Run(kHost, kRetire, kVersion, Retire{"Ada"}) == Result::Succeeded);
+	CHECK(registry.get<World::Principal>(hosted.Find(Kind::Principal, "Ada")).npc);
+	const World::Policy &policy = registry.get<World::Policy>(hosted.Ship("Ship1"));
+	CHECK(policy == World::Policy{true, 0, 0, 0, true, BotMarginBps(1)});
+	CHECK(council.principalId.empty());
+
+	// Again, nothing changes.
+	CHECK(hosted.Run(kHost, kRetire, kVersion, Retire{"Ada"}) == Result::Succeeded);
+	CHECK(registry.get<World::Policy>(hosted.Ship("Ship1")) == policy);
+}
+
+
 TEST_CASE("An NPC company buys the cheapest region the AI runs at three times its price, and one alone")
 {
 	// Provisioned as a player and made the world's own, her ship idle, so the days pass over.

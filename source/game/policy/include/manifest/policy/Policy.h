@@ -42,6 +42,19 @@ std::uint32_t BotMarginBps(std::uint64_t number);
 
 inline constexpr std::string_view kSet = "Manifest.Policy.Set";
 
+// The host's command by which a deleted player's company passes to the AI (L01, D-148): their
+// principal becomes the world's own (World::Principal's npc), so no client connects as them again;
+// each of their company's ships, in entity order, has its policy enabled as an NPC trader's is, its
+// target and allowance 0, its contracts on and its least margin BotMarginBps's by the NPCs counted;
+// and each polity they direct is the AI's, its regions AI-run and for sale. Sent by an administrator;
+// refused for no such principal (UnknownTarget). Retiring one retired already changes nothing.
+struct Retire
+{
+	std::string principalId;
+};
+
+inline constexpr std::string_view kRetire = "Manifest.Policy.Retire";
+
 // Version 2 added the thrust; a version-1 command is refused as one of no registered version is.
 inline constexpr std::uint32_t kVersion = 2;
 
