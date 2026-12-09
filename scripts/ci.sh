@@ -10,6 +10,7 @@ release=true
 log=''
 tidy=false
 force=false
+balance=false
 # Keep local builds modest; CI can override these limits.
 export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 export CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}"
@@ -19,6 +20,7 @@ while (($#)); do
     --asan) asan=true ;;
     --tidy) tidy=true ;;
     --skip-release) release=false ;;
+    --balance) balance=true ;;
     --force) force=true ;;
     --log) shift; log="${1:?--log requires a path}" ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -53,7 +55,7 @@ gate_key() {
     clang-format --version
     clang-tidy --version
     cmake --version
-    echo "$werror $asan $release $tidy"
+    echo "$werror $asan $release $tidy $balance"
   } | sha256sum | cut -d' ' -f1
 }
 # Links between the repository's files and to their headings, offline, and every kanban card held to
@@ -73,11 +75,17 @@ if ! "$force" && [[ "$key" != local-engine && -e "$gate_passed/$key" ]]; then
   exit 0
 fi
 ./scripts/format-check.sh
+# The trade scenarios (the tests labelled balance) are scripts/balance.sh's, run when the game's balance
+# changes, and the gate's only with --balance.
+suites=(-LE '^balance$')
+if "$balance"; then
+  suites=()
+fi
 build_and_test() {
   local preset="$1"
   cmake --preset "$preset" -DMANIFEST_WERROR="$werror"
   cmake --build --preset "$preset"
-  ctest --preset "$preset" --no-tests=error
+  ctest --preset "$preset" --no-tests=error "${suites[@]}"
 }
 build_and_test clang-debug
 # The game's command and query coverage with the development terminal interface left out.

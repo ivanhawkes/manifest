@@ -38,6 +38,9 @@ add_test(NAME fixture_traffic COMMAND manifest_fixture_tests "--test-case=${MANI
 add_test(NAME fixture_governance COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_GOVERNANCE}")
 add_test(NAME fixture_development COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_DEVELOPMENT}")
 add_test(NAME fixture_carrier COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CARRIER}")
+# The trade scenarios a change of the game's balance is checked with: scripts/balance.sh runs them, and the
+# gate only with --balance.
+set_tests_properties(fixture_alone fixture_prices fixture_development fixture_carrier PROPERTIES LABELS balance)
 
 add_executable(manifest_data_tests DataTests.cpp)
 target_link_libraries(manifest_data_tests PRIVATE Manifest::Game manifest_test_helpers manifest_warnings)

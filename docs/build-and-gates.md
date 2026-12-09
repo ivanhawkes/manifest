@@ -91,7 +91,7 @@ suites live in `source/test/`.
 | `effects` | Effects applied across modules | `source/test/EffectsIntegrationTests.cpp` |
 | `client_model` | The graphical client's model: the first loop played through it, Phestos to Briseis, with no window | `source/apps/client/tests` |
 | `client_screens`, `client_strings`, `client_smoke` | The client's screens loaded with no problem in each language, every string key in all four languages with English's placeholders, and the engine's render test played by the client offscreen on lavapipe, its cooked model drawn by meshlets. Not in `clang-notui` | `source/apps/client` |
-| `fixture` and `fixture_cruise`, `_alone`, `_prices`, `_burn`, `_traffic`, `_governance`, `_development` | Whole scenarios played through the host, from the content directory and the pack. The seven long cases are suites of their own so they run side by side; `fixture` runs every other case | `source/test/FixtureTests.cpp` |
+| `fixture` and `fixture_cruise`, `_alone`, `_prices`, `_burn`, `_traffic`, `_governance`, `_development`, `_carrier` | Whole scenarios played through the host, from the content directory and the pack. The eight long cases are suites of their own so they run side by side; `fixture` runs every other case. `_alone`, `_prices`, `_development` and `_carrier` are the [balance check](#the-balance-check)'s | `source/test/FixtureTests.cpp` |
 | `data`, `packaging`, `mod` | The generated records, the packer's refusals, and the staged mod and pack mounted through the engine's VFS | `source/test/` |
 | `sdk_import` | Configures Manifest under a parent with stand-in SDK targets, complete and partial, without fetching or building | `source/test/sdk-import` |
 | `cli_*`, `validate_*`, `token_*` | `manifest`, `manifest-validate` and `manifest-token` run from an unrelated directory with no display: both content forms start, and bad command lines fail. `cli_serve` starts the server with no client, kills it, restarts it from its journal, stops it with SIGINT and restores its backup (`serve-smoke.sh`); `bot_smoke` runs three `manifest-bot` players through the server killed and restarted (`bot-smoke.sh`) | `source/apps/manifest/CMakeLists.txt` |
@@ -120,7 +120,8 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
 6. `clang-asan`: the same, with `--asan`, less the long fixture loops. Its test preset leaves out
    `fixture` and the `fixture_*` suites but `fixture_governance`: under the sanitisers each took 230
    to 630 s (2026-11-27), the stage's whole length, repeating the code the shorter suites and
-   `fixture_governance` already run sanitised. The other trees run them all.
+   `fixture_governance` already run sanitised. The other trees run them all, but for the
+   [balance check](#the-balance-check)'s.
 7. clang-tidy over Manifest's own units in `clang-debug` (`scripts/tidy.py`), with `--tidy`.
 
 Tidy runs last, so a finding fails the gate without hiding the results of the stages before it
@@ -134,9 +135,24 @@ is `--werror --asan --tidy`; anything less is a partial run, and is reported as 
 | `--werror` | Configures every tree with `MANIFEST_WERROR=ON` |
 | `--asan` | Adds the `clang-asan` stage |
 | `--tidy` | Adds clang-tidy |
+| `--balance` | Adds the [balance check](#the-balance-check)'s scenarios |
 | `--skip-release` | Leaves out `clang-release`, for a shorter local pass |
 | `--log FILE` | Writes the whole output to the file as well |
 | `--force` | Runs even when the inputs are those of a gate that passed |
+
+### The balance check
+
+The long trade scenarios are not in the gate (the user's, 2026-12-09): they are run when the game's balance
+changes. They are the tests labelled `balance`.
+
+```bash
+./scripts/balance.sh          # the scenarios, then 15 ships for 120 simulated hours, about an hour
+./scripts/balance.sh 30 72    # 30 ships for 72 hours
+./scripts/balance.sh 15 0     # the scenarios alone, about three minutes
+```
+
+The ships are bots trading an established `stargates` world, and the run prints how its regions, classes and
+companies fare. A change that moves a world hash may fail a scenario's pin here that the gate does not see.
 
 ### A gate that passed is not run again
 
