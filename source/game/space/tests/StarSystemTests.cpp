@@ -1,3 +1,5 @@
+#include "Files.h"
+
 #include <manifest/space/StarSystem.h>
 
 #include <jettison/serialise/Archive.h>
@@ -9,14 +11,15 @@
 
 #include <bit>
 #include <cmath>
-#include <fstream>
 #include <limits>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 
 using namespace Manifest::Space;
 using Jettison::Serialise::FormatError;
+using Manifest::SpaceTests::ReadFile;
+using Manifest::SpaceTests::ReadSystem;
+using Manifest::SpaceTests::Replace;
 
 namespace
 {
@@ -47,28 +50,12 @@ bodies:
       inclination: 0.9
 )";
 
-
-std::string ReadFile(const std::string &path)
-{
-	std::ifstream file{path};
-	std::stringstream text;
-	text << file.rdbuf();
-	return text.str();
-}
-
-
-std::string Replace(std::string text, const std::string &from, const std::string &to)
-{
-	const auto at = text.find(from);
-	REQUIRE(at != std::string::npos);
-	return text.replace(at, from.size(), to);
-}
 } // namespace
 
 
 TEST_CASE("Star system: read, the hierarchy resolved and the periods derived")
 {
-	const StarSystem system = ReadStarSystem(kSystem);
+	const StarSystem system = ReadSystem(kSystem);
 	REQUIRE(system.bodies.size() == 3);
 	CHECK(system.name == "Test");
 	CHECK(system.bodies[0].parentIndex == -1);
@@ -84,11 +71,10 @@ TEST_CASE("Star system: read, the hierarchy resolved and the periods derived")
 }
 
 
-TEST_CASE("Star system: a gate over a planet holds still over it and never turns, and reads back so")
+TEST_CASE("Star system: a gate over a planet holds still over it and never turns")
 {
 	const StarSystem system =
-	    ReadStarSystem(ReadFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + "halcyon.yaml"));
-	const StarSystem again = ReadStarSystem(WriteStarSystem(system));
+	    ReadSystem(ReadFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + "halcyon.yaml"));
 	const auto gate = static_cast<std::size_t>(system.Find("Halcyon Gate"));
 	const glm::dvec3 over = Evaluate(system.bodies[gate].orbit, 0.0);
 	CHECK(glm::length(over) > 0.0);
@@ -96,25 +82,8 @@ TEST_CASE("Star system: a gate over a planet holds still over it and never turns
 	{
 		CAPTURE(time);
 		CHECK(Evaluate(system.bodies[gate].orbit, time) == over);
-		CHECK(Evaluate(again.bodies[gate].orbit, time) == over);
 		CHECK(JumpPointFacing(system, gate, time) == JumpPointFacing(system, gate, 0.0));
 	}
-}
-
-
-TEST_CASE("Star system: a written system reads back as the same system")
-{
-	const StarSystem system = ReadStarSystem(kSystem);
-	const std::string written = WriteStarSystem(system);
-	const StarSystem again = ReadStarSystem(written);
-	CHECK(WriteStarSystem(again) == written);
-	REQUIRE(again.bodies.size() == system.bodies.size());
-	for (std::size_t index = 0; index < system.bodies.size(); ++index)
-	{
-		CHECK(again.bodies[index].orbit.period == system.bodies[index].orbit.period);
-		CHECK(again.bodies[index].parentIndex == system.bodies[index].parentIndex);
-	}
-	CHECK(written.find("parentIndex") == std::string::npos);
 }
 
 
@@ -123,7 +92,7 @@ TEST_CASE("Star system: a hierarchy that does not hold is refused, naming the bo
 	const auto refused = [](const std::string &text, const std::string &why)
 	{
 		CAPTURE(why);
-		CHECK_THROWS_WITH_AS(ReadStarSystem(text), doctest::Contains(why.c_str()), FormatError);
+		CHECK_THROWS_WITH_AS(ReadSystem(text), doctest::Contains(why.c_str()), FormatError);
 	};
 	refused(Replace(kSystem, "parent: World", "parent: Moon"), "'Dock' orbits 'Moon'");
 	refused(Replace(kSystem, "name: Dock", "name: World"), "'World' is listed twice");
@@ -138,7 +107,7 @@ TEST_CASE("Star system: a hierarchy that does not hold is refused, naming the bo
 	    Replace(kSystem, "    kind: Planet\n", "    kind: Planet\n    layout: yard\n"),
 	    "'World' names a layout, which only a station is built to");
 
-	StarSystem system = ReadStarSystem(kSystem);
+	StarSystem system = ReadSystem(kSystem);
 	std::swap(system.bodies[1], system.bodies[2]);
 	CHECK_THROWS_WITH_AS(
 	    Resolve(system), doctest::Contains("'Dock' orbits 'World', which is not listed before it"),
@@ -148,37 +117,30 @@ TEST_CASE("Star system: a hierarchy that does not hold is refused, naming the bo
 
 TEST_CASE("Star system: positions add up the hierarchy, the same bits by either path")
 {
-	const StarSystem system = ReadStarSystem(kSystem);
+	const StarSystem system = ReadSystem(kSystem);
 	for (const double t : {0.0, 1234.5, 3.0e7})
 	{
 		const auto positions = EvaluateSystem(system, t);
 		REQUIRE(positions.size() == 3);
-		CHECK(positions[0].metres == glm::dvec3{0.0});
-		CHECK(glm::length(positions[1].metres) == doctest::Approx(1.496e11).epsilon(0.0167 * 1.01));
-		CHECK(glm::length(positions[2].metres - positions[1].metres) == doctest::Approx(6.791e6));
+		CHECK(positions[0] == glm::dvec3{0.0});
+		CHECK(glm::length(positions[1]) == doctest::Approx(1.496e11).epsilon(0.0167 * 1.01));
+		CHECK(glm::length(positions[2] - positions[1]) == doctest::Approx(6.791e6));
 		for (std::size_t body = 0; body < positions.size(); ++body)
 		{
-			const glm::dvec3 alone = EvaluateBody(system, body, t).metres;
+			const glm::dvec3 alone = EvaluateBody(system, body, t);
 			for (int axis = 0; axis < 3; ++axis)
 				CHECK(
 				    std::bit_cast<std::uint64_t>(alone[axis]) ==
-				    std::bit_cast<std::uint64_t>(positions[body].metres[axis]));
+				    std::bit_cast<std::uint64_t>(positions[body][axis]));
 		}
 	}
-}
-
-
-TEST_CASE("Star system: presentation time is interpolated between the steps")
-{
-	CHECK(PresentationTime(10.0, 11.0, 0.0) == 10.0);
-	CHECK(PresentationTime(10.0, 11.0, 0.25) == 10.25);
 }
 
 
 TEST_CASE("Star system: the sample system in the assets reads")
 {
 	const StarSystem system =
-	    ReadStarSystem(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/halcyon.yaml"));
+	    ReadSystem(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/halcyon.yaml"));
 	CHECK(system.name == "Halcyon");
 	const int station = system.Find("Ostra Highport");
 	REQUIRE(station > 0);
@@ -209,7 +171,7 @@ TEST_CASE("Star system: the sample gates keep to their planets, moons and stars,
 	      Gate{"marrow", "Marrow Gate", "Marrow", BodyKind::Star}})
 	{
 		CAPTURE(gate.gate);
-		const StarSystem system = ReadStarSystem(
+		const StarSystem system = ReadSystem(
 		    ReadFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + gate.file + ".yaml"));
 		const auto index = static_cast<std::size_t>(system.Find(gate.gate));
 		REQUIRE(system.bodies[index].kind == BodyKind::JumpPoint);
@@ -219,27 +181,27 @@ TEST_CASE("Star system: the sample gates keep to their planets, moons and stars,
 		for (const double time : {0.0, 1000.0, 86400.0, 3.0e7})
 		{
 			CAPTURE(time);
-			const std::vector<SystemPosition> bodies = EvaluateSystem(system, time);
-			const glm::dvec3 from = bodies[index].metres;
+			const std::vector<glm::dvec3> bodies = EvaluateSystem(system, time);
+			const glm::dvec3 from = bodies[index];
 			auto faced = static_cast<std::size_t>(system.Find(gate.parent));
 			if (gate.parentKind == BodyKind::Star)
 			{
 				double nearest = std::numeric_limits<double>::infinity();
 				for (std::size_t other = 0; other < system.bodies.size(); ++other)
 					if (system.bodies[other].kind == BodyKind::Planet &&
-					    glm::distance(bodies[other].metres, from) < nearest)
+					    glm::distance(bodies[other], from) < nearest)
 					{
-						nearest = glm::distance(bodies[other].metres, from);
+						nearest = glm::distance(bodies[other], from);
 						faced = other;
 					}
 			}
 			const glm::dquat facing = JumpPointFacing(system, index, time);
 			const glm::dvec3 ahead = facing * glm::dvec3{0.0, 0.0, -1.0};
-			CHECK(glm::dot(ahead, glm::normalize(bodies[faced].metres - from)) == doctest::Approx(1.0));
+			CHECK(glm::dot(ahead, glm::normalize(bodies[faced] - from)) == doctest::Approx(1.0));
 
 			// Level: its X axis is square to the system's +Y.
 			CHECK(std::abs((facing * glm::dvec3{1.0, 0.0, 0.0}).y) < 1.0e-9);
 		}
 	}
-	CHECK_THROWS_AS(JumpPointFacing(ReadStarSystem(kSystem), 0, 0.0), std::invalid_argument);
+	CHECK_THROWS_AS(JumpPointFacing(ReadSystem(kSystem), 0, 0.0), std::invalid_argument);
 }

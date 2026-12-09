@@ -1,5 +1,6 @@
 #include <manifest/space/Cruise.h>
 
+#include <jettison/ai/Courses.h>
 #include <jettison/ai/Steering.h>
 #include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
@@ -404,7 +405,7 @@ struct Planner
 
 	glm::dvec3 Where(std::size_t body, double time) const
 	{
-		return Space::EvaluateBody(system, body, time).metres;
+		return Space::EvaluateBody(system, body, time);
 	}
 
 
@@ -871,15 +872,15 @@ std::optional<Destination> ClearOf(
 
 	// Where the bodies are as the ship's Transform has it, a step on from Now after physics.
 	const double now = physics.PlacedAt().value_or(world.Clock().Now());
-	const std::vector<Space::SystemPosition> bodies = Space::EvaluateSystem(system, now);
+	const std::vector<glm::dvec3> bodies = Space::EvaluateSystem(system, now);
 	const Space::Body &leaving = system.bodies[static_cast<std::size_t>(left)];
-	const glm::dvec3 centre = bodies[static_cast<std::size_t>(left)].metres;
+	const glm::dvec3 centre = bodies[static_cast<std::size_t>(left)];
 	const glm::dvec3 at = transform->position;
 	if (glm::distance(at, centre) >= leaving.radius + CruiseTravel::kStationReach)
 		return std::nullopt;
 
 	// A point just beyond its reach, on the side of the body to cruise to.
-	const glm::dvec3 way = bodies[static_cast<std::size_t>(target)].metres - centre;
+	const glm::dvec3 way = bodies[static_cast<std::size_t>(target)] - centre;
 	const glm::dvec3 out = glm::length(way) > 1.0 ? glm::normalize(way) : glm::dvec3{0.0, 0.0, 1.0};
 	const glm::dvec3 clear =
 	    centre + out * (leaving.radius + CruiseTravel::kStationReach + kReachMargin);
@@ -956,12 +957,6 @@ void CruiseTravel::DefineStarSystem(Space::StarSystem system)
 }
 
 
-bool CruiseTravel::HasStarSystem(std::uint64_t system) const
-{
-	return m_systems.contains(system);
-}
-
-
 void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) const
 {
 	entt::registry &registry = world.Registry();
@@ -1028,16 +1023,16 @@ void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) 
 	// station's frame moves hundreds of metres a step with its planet. The course keeps t0, as the
 	// cruise's steps count from it.
 	const double placed = m_physics.PlacedAt().value_or(t0);
-	const std::vector<Space::SystemPosition> placedBodies = Space::EvaluateSystem(system, placed);
+	const std::vector<glm::dvec3> placedBodies = Space::EvaluateSystem(system, placed);
 	for (std::size_t station = 0; station < system.bodies.size(); ++station)
 		if (system.bodies[station].kind == Space::BodyKind::Station &&
-		    glm::distance(from, placedBodies[station].metres) <
+		    glm::distance(from, placedBodies[station]) <
 		        system.bodies[station].radius + kStationReach)
 			return refuse(
 			    Reason::NearStation,
 			    {Jettison::Sim::ReasonArgument::Identifier(system.bodies[station].name)});
 	if (targetIndex >= 0 &&
-	    glm::distance(from, placedBodies[static_cast<std::size_t>(targetIndex)].metres) <
+	    glm::distance(from, placedBodies[static_cast<std::size_t>(targetIndex)]) <
 	        ArrivalDistance(system.bodies[static_cast<std::size_t>(targetIndex)]) + kStationReach)
 		return refuse(Reason::AlreadyThere, {Jettison::Sim::ReasonArgument::Identifier(command.body)});
 	if (targetIndex < 0 && glm::distance(from, aim.place) < kShipStandoff + kStationReach)
@@ -1116,7 +1111,7 @@ void CruiseTravel::Leave(
 	{
 		const glm::dvec3 origin =
 		    carrier < 0 ? glm::dvec3{0.0}
-		                : Space::EvaluateBody(system, static_cast<std::size_t>(carrier), time).metres;
+		                : Space::EvaluateBody(system, static_cast<std::size_t>(carrier), time);
 		return Underway(cruising, origin, at, step).position - origin;
 	};
 	glm::dvec3 velocity = cruising.departureVelocity;
@@ -1182,7 +1177,7 @@ void CruiseTravel::Skip(Jettison::Sim::SimWorld &world) const
 		const glm::dvec3 origin =
 		    carrier < 0
 		        ? glm::dvec3{0.0}
-		        : Space::EvaluateBody(starSystem, static_cast<std::size_t>(carrier), endsAt).metres;
+		        : Space::EvaluateBody(starSystem, static_cast<std::size_t>(carrier), endsAt);
 		registry.emplace_or_replace<Jettison::Sim::Transform>(
 		    ship, Underway(cruising, origin, ending, world.FixedStep()));
 	}
@@ -1226,7 +1221,7 @@ void CruiseTravel::Place(Jettison::Sim::SimWorld &world) const
 		const glm::dvec3 origin =
 		    carrier < 0
 		        ? glm::dvec3{0.0}
-		        : Space::EvaluateBody(starSystem, static_cast<std::size_t>(carrier), endsAt).metres;
+		        : Space::EvaluateBody(starSystem, static_cast<std::size_t>(carrier), endsAt);
 
 		// A ship cruised to is followed while it is placed in the system; once it is not, the cruise
 		// is broken off where it is.
@@ -1268,7 +1263,7 @@ void CruiseTravel::Place(Jettison::Sim::SimWorld &world) const
 		const glm::dvec3 ahead =
 		    (quarry
 		         ? quarry->position
-		         : Space::EvaluateBody(starSystem, static_cast<std::size_t>(target), endsAt).metres) -
+		         : Space::EvaluateBody(starSystem, static_cast<std::size_t>(target), endsAt)) -
 		    end;
 		Jettison::Sim::Transform place{
 		    end, Facing(glm::length(ahead) > 0.0 ? glm::normalize(ahead) : glm::dvec3{0.0, 0.0, -1.0})};

@@ -88,7 +88,7 @@ Jettison::Sim::Transform StationAt(double simSeconds)
 {
 	const Manifest::Space::StarSystem system = Halcyon();
 	return {
-	    Manifest::Space::EvaluateBody(system, 2, simSeconds).metres, glm::dquat{1.0, 0.0, 0.0, 0.0}};
+	    Manifest::Space::EvaluateBody(system, 2, simSeconds), glm::dquat{1.0, 0.0, 0.0, 0.0}};
 }
 
 
@@ -459,7 +459,7 @@ TEST_CASE("Flight: gravity is the system's bodies pulling, and none outside a de
 	Jettison::Sim::SimWorld world{kStep, kSeed};
 	const Jettison::Physics::PhysicsWorld &physics = Populate(world);
 	const Manifest::Space::StarSystem system = Halcyon();
-	const glm::dvec3 planet = Manifest::Space::EvaluateBody(system, 1, 0.0).metres;
+	const glm::dvec3 planet = Manifest::Space::EvaluateBody(system, 1, 0.0);
 	const glm::dvec3 star{0.0};
 	const glm::dvec3 up = glm::normalize(planet - star);
 	const auto starPull = [&](const glm::dvec3 &at)

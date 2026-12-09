@@ -155,7 +155,7 @@ struct Fixture
 
 	glm::dvec3 StationAt(double simSeconds) const
 	{
-		return Manifest::Space::EvaluateBody(Halcyon(), 2, simSeconds).metres;
+		return Manifest::Space::EvaluateBody(Halcyon(), 2, simSeconds);
 	}
 
 	Jettison::Sim::SimWorld world{kStep, 1};

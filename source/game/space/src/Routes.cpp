@@ -1,9 +1,6 @@
 #include <manifest/space/Routes.h>
 
-#include <manifest/space/Frames.h>
-#include <manifest/space/StarSystem.h>
-
-#include <glm/geometric.hpp>
+#include <jettison/ai/Pathfinding.h>
 
 #include <algorithm>
 #include <array>
@@ -15,13 +12,10 @@
 
 namespace Manifest::Space
 {
-using Jettison::Ai::Course;
 using Jettison::Ai::FindPath;
 using Jettison::Ai::Graph;
 using Jettison::Ai::NodeId;
 using Jettison::Ai::Path;
-using Jettison::Ai::Sphere;
-using Jettison::Ai::Waypoints;
 
 namespace
 {
@@ -92,80 +86,5 @@ std::optional<Route> PlotRoute(
 		     galaxy.lanes[lane].transitSeconds, galaxy.lanes[lane].toll});
 	}
 	return route;
-}
-
-
-std::vector<Sphere> SystemObstacles(const Space::StarSystem &system, double simSeconds)
-{
-	const std::vector<Space::SystemPosition> positions = Space::EvaluateSystem(system, simSeconds);
-	std::vector<Sphere> obstacles;
-	for (std::size_t body = 0; body < system.bodies.size(); ++body)
-	{
-		const Space::Body &celestial = system.bodies[body];
-		const bool inTheWay = celestial.kind == Space::BodyKind::Star ||
-		                      celestial.kind == Space::BodyKind::Planet ||
-		                      celestial.kind == Space::BodyKind::Moon;
-		if (inTheWay && celestial.radius > 0.0)
-			obstacles.push_back({positions[body].metres, celestial.radius});
-	}
-	return obstacles;
-}
-
-
-CrossingCost CrossingByCourse(
-    std::vector<Space::StarSystem> systems, double simSeconds, double speed, double clearance)
-{
-	if (!std::isfinite(speed) || speed <= 0.0)
-		throw std::invalid_argument{std::format("Ai: a crossing at {} m/s is no crossing", speed)};
-	return CrossingByCourse(
-	    std::move(systems), simSeconds, [speed](double metres) { return metres / speed; }, clearance);
-}
-
-
-CrossingCost CrossingByCourse(
-    std::vector<Space::StarSystem> systems, double simSeconds, CourseTime time, double clearance)
-{
-	if (!time)
-		throw std::invalid_argument{"Ai: a crossing has no time to take"};
-	struct Crossings
-	{
-		std::vector<Space::StarSystem> systems;
-		std::vector<std::vector<Space::SystemPosition>> positions;
-		std::vector<Waypoints> waypoints;
-	};
-	auto crossings = std::make_shared<Crossings>();
-	for (const Space::StarSystem &system : systems)
-	{
-		crossings->positions.push_back(Space::EvaluateSystem(system, simSeconds));
-		crossings->waypoints.emplace_back(SystemObstacles(system, simSeconds), clearance);
-	}
-	crossings->systems = std::move(systems);
-	return [crossings,
-	        time = std::move(time)](std::size_t system, std::string_view from, std::string_view to)
-	{
-		if (system >= crossings->systems.size())
-			throw std::invalid_argument{std::format(
-			    "Ai: a crossing of system {}, of {} given", system, crossings->systems.size())};
-		const Space::StarSystem &starSystem = crossings->systems[system];
-		const int a = starSystem.Find(from);
-		const int b = starSystem.Find(to);
-		if (a < 0 || b < 0)
-			throw std::invalid_argument{std::format(
-			    "Ai: a crossing of '{}' from '{}' to '{}', and it has no '{}'", starSystem.name, from,
-			    to, a < 0 ? from : to)};
-		const std::vector<Space::SystemPosition> &at = crossings->positions[system];
-		const std::optional<Course> course = crossings->waypoints[system].PlotCourse(
-		    at[static_cast<std::size_t>(a)].metres, at[static_cast<std::size_t>(b)].metres);
-		if (!course)
-			throw std::invalid_argument{std::format(
-			    "Ai: every course across '{}' from '{}' to '{}' is blocked", starSystem.name, from,
-			    to)};
-		const double seconds = time(course->length);
-		if (!std::isfinite(seconds) || seconds < 0.0)
-			throw std::invalid_argument{std::format(
-			    "Ai: a course of {} m across '{}' takes {} s", course->length, starSystem.name,
-			    seconds)};
-		return seconds;
-	};
 }
 } // namespace Manifest::Space

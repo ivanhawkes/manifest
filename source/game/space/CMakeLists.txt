@@ -6,7 +6,6 @@
 manifest_add_module(space
 	HEADERS
 		include/manifest/space/Cruise.h
-		include/manifest/space/Frames.h
 		include/manifest/space/Galaxy.h
 		include/manifest/space/Gates.h
 		include/manifest/space/Lanes.h
@@ -17,7 +16,6 @@ manifest_add_module(space
 		include/manifest/space/Types.h
 	SOURCES
 		src/Cruise.cpp
-		src/Frames.cpp
 		src/Galaxy.cpp
 		src/Gates.cpp
 		src/Lanes.cpp
@@ -30,6 +28,7 @@ manifest_add_module(space
 		tests/CelestialTests.cpp
 		tests/ContactTests.cpp
 		tests/CruiseTests.cpp
+		tests/Files.h
 		tests/FlightTests.cpp
 		tests/GalaxyTests.cpp
 		tests/GatesTests.cpp

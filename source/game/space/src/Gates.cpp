@@ -123,12 +123,6 @@ void Gates::DefineStarSystem(const Space::StarSystem &system)
 }
 
 
-bool Gates::HasStarSystem(std::uint64_t system) const
-{
-	return m_systems.contains(system);
-}
-
-
 void Gates::SetTollRule(TollRule rule)
 {
 	m_rule = std::move(rule);

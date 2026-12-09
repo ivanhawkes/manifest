@@ -6,7 +6,6 @@
 #include <string_view>
 #include <vector>
 
-#include <manifest/space/Frames.h>
 #include <manifest/space/Orbit.h>
 
 namespace Manifest::Space
@@ -69,20 +68,13 @@ inline constexpr std::uint32_t kStarSystemFormatVersion = 1;
 // Throws Jettison::Serialise::FormatError naming the system and the body.
 void Resolve(StarSystem &system);
 
-// A system file (YAML, through Jettison::Serialise::YamlArchive) read and resolved, and its writer. A
-// derived period is written back as the number it became, so a written file reads as the same
-// system without the parent's gravitational parameter.
-StarSystem ReadStarSystem(std::string_view text);
-
-std::string WriteStarSystem(const StarSystem &system);
-
 // Every body's system-frame position at a simulation time, in the order of StarSystem::bodies,
 // which is parents before children. The system must have been resolved.
-std::vector<SystemPosition> EvaluateSystem(const StarSystem &system, double simSeconds);
+std::vector<glm::dvec3> EvaluateSystem(const StarSystem &system, double simSeconds);
 
 // One body's system-frame position, walking up to the primary: for a presentation that shows a
 // few bodies of a large system.
-SystemPosition EvaluateBody(const StarSystem &system, std::size_t body, double simSeconds);
+glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSeconds);
 
 // Which way a jump point faces at a simulation time: the orientation whose -Z looks at what a ship
 // coming out of it should see first, and whose +Y is as near the system's +Y as that allows (+X when
@@ -99,8 +91,4 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 // gate's ring (space/Gates.h) faces as the gate does.
 glm::dquat BodyOrientation(const StarSystem &system, std::size_t body, double simSeconds);
 
-// The time presentation shows between two simulation steps. A body on rails is evaluated at the
-// interpolated time, not lerped between the positions the steps put it at, so it is on its orbit
-// at every frame and every body shown is shown at the same moment.
-double PresentationTime(double previousSimSeconds, double currentSimSeconds, double alpha);
 } // namespace Manifest::Space

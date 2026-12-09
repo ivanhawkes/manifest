@@ -107,8 +107,7 @@ struct Fixture
 	{
 		const Manifest::Space::StarSystem halcyon = AiTests::Halcyon();
 		return Manifest::Space::EvaluateBody(
-		           halcyon, static_cast<std::size_t>(halcyon.Find(body)), time)
-		    .metres;
+		           halcyon, static_cast<std::size_t>(halcyon.Find(body)), time);
 	}
 
 
@@ -1339,8 +1338,7 @@ struct AlbaFixture
 
 	glm::dvec3 Where(std::string_view body, double time) const
 	{
-		return Manifest::Space::EvaluateBody(system, static_cast<std::size_t>(system.Find(body)), time)
-		    .metres;
+		return Manifest::Space::EvaluateBody(system, static_cast<std::size_t>(system.Find(body)), time);
 	}
 
 
@@ -1645,8 +1643,7 @@ TEST_CASE("Cruise: a drive still thrusting within a sphere once its rounds are s
 {
 	const Manifest::Space::StarSystem system = Alba();
 	const glm::dvec3 from =
-	    Manifest::Space::EvaluateBody(system, static_cast<std::size_t>(system.Find("Kaupangr")), 0.0)
-	        .metres +
+	    Manifest::Space::EvaluateBody(system, static_cast<std::size_t>(system.Find("Kaupangr")), 0.0) +
 	    glm::dvec3{0.0, 0.0, 3000.0};
 
 	// A sphere about the star the whole course lies in: the drive may not thrust anywhere.

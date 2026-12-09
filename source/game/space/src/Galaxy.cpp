@@ -6,9 +6,7 @@
 #include <string>
 #include <utility>
 
-#include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
-#include <jettison/vfs/FileSystem.h>
 #include <manifest/space/StarSystem.h>
 
 namespace Manifest::Space
@@ -27,17 +25,6 @@ std::string Describe(const JumpLane &lane, std::size_t index)
 }
 
 
-void CheckPath(
-    const Galaxy &galaxy, const GalaxySystem &system, const std::string &path, const char *what)
-{
-	if (!Jettison::Vfs::FileSystem::IsValidPath(path))
-		Refuse(
-		    galaxy, "system '" + system.name + "' has " + what + " '" + path +
-		                "', which is not a virtual path (systems/name.yaml, relative and "
-		                "forward-slashed)");
-}
-
-
 Exit ExitOf(const Galaxy &galaxy, std::size_t lane, bool fromA)
 {
 	const JumpLane &edge = galaxy.lanes[lane];
@@ -48,33 +35,6 @@ Exit ExitOf(const Galaxy &galaxy, std::size_t lane, bool fromA)
 } // namespace
 
 
-void RegisterGalaxyTypes()
-{
-	static const bool registered = []
-	{
-		using namespace Jettison::Reflect;
-		RegisterType<GalaxySystem>("Space.GalaxySystem")
-		    .Field<&GalaxySystem::name>("name", Attribute::Saved)
-		    .Field<&GalaxySystem::system>("system", Attribute::Saved)
-		    .Field<&GalaxySystem::scene>("scene", Attribute::Saved)
-		    .Field<&GalaxySystem::position>("position", Attribute::Saved);
-		RegisterType<LaneEnd>("Space.LaneEnd")
-		    .Field<&LaneEnd::system>("system", Attribute::Saved)
-		    .Field<&LaneEnd::jumpPoint>("jumpPoint", Attribute::Saved);
-		RegisterType<JumpLane>("Space.JumpLane")
-		    .Field<&JumpLane::a>("a", Attribute::Saved)
-		    .Field<&JumpLane::b>("b", Attribute::Saved)
-		    .Field<&JumpLane::transitSeconds>("transitSeconds", Attribute::Saved);
-		RegisterType<Galaxy>("Space.Galaxy", Attribute::Moddable)
-		    .Field<&Galaxy::name>("name", Attribute::Saved)
-		    .Field<&Galaxy::systems>("systems", Attribute::Saved)
-		    .Field<&Galaxy::lanes>("lanes", Attribute::Saved)
-		    .Field<&Galaxy::tollPerLightYear>("tollPerLightYear", Attribute::Saved);
-		return true;
-	}();
-	(void)registered;
-}
-
 
 int Galaxy::Find(std::string_view systemName) const
 {
@@ -84,14 +44,6 @@ int Galaxy::Find(std::string_view systemName) const
 	return -1;
 }
 
-
-int Galaxy::FindBySystemFile(std::string_view virtualPath) const
-{
-	for (std::size_t index = 0; index < systems.size(); ++index)
-		if (systems[index].system == virtualPath)
-			return static_cast<int>(index);
-	return -1;
-}
 
 
 void Resolve(Galaxy &galaxy)
@@ -108,9 +60,6 @@ void Resolve(Galaxy &galaxy)
 			Refuse(galaxy, "system " + std::to_string(index) + " has no name");
 		if (!indices.emplace(system.name, index).second)
 			Refuse(galaxy, "system '" + system.name + "' is listed twice");
-		CheckPath(galaxy, system, system.system, "a system file");
-		if (system.scene)
-			CheckPath(galaxy, system, *system.scene, "a scene file");
 		if (!std::isfinite(system.position.x) || !std::isfinite(system.position.y) ||
 		    !std::isfinite(system.position.z))
 			Refuse(galaxy, "system '" + system.name + "' is nowhere");
@@ -163,31 +112,12 @@ Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres)
 }
 
 
-Galaxy ReadGalaxy(std::string_view text)
-{
-	RegisterGalaxyTypes();
-	auto galaxy = Jettison::Serialise::YamlArchive::Read<Galaxy>(
-	    text, Jettison::Serialise::FormatVersion{kGalaxyFormatVersion});
-	Resolve(galaxy);
-	return galaxy;
-}
-
-
-std::string WriteGalaxy(const Galaxy &galaxy)
-{
-	RegisterGalaxyTypes();
-	return Jettison::Serialise::YamlArchive::Write(
-	    galaxy, Jettison::Serialise::FormatVersion{kGalaxyFormatVersion});
-}
-
 
 void CheckJumpPoints(const Galaxy &galaxy, std::size_t system, const StarSystem &starSystem)
 {
 	const GalaxySystem &entry = galaxy.systems.at(system);
 	if (starSystem.name != entry.name)
-		Refuse(
-		    galaxy, "system '" + entry.name + "' is at '" + entry.system +
-		                "', and the system there is named '" + starSystem.name + "'");
+		Refuse(galaxy, "system '" + entry.name + "' is given the system named '" + starSystem.name + "'");
 	for (const Exit &exit : Exits(galaxy, system))
 	{
 		const int body = starSystem.Find(exit.jumpPoint);

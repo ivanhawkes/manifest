@@ -1,3 +1,6 @@
+#include "Files.h"
+#include "Systems.h"
+
 #include <manifest/space/Galaxy.h>
 
 #include <jettison/serialise/Archive.h>
@@ -7,54 +10,42 @@
 
 #include <glm/vec3.hpp>
 
-#include <fstream>
-#include <sstream>
+#include <functional>
+#include <limits>
 #include <string>
 
 using namespace Manifest::Space;
+using Jettison::AiTests::Lane;
 using Jettison::Serialise::FormatError;
+using Manifest::SpaceTests::ReadSystem;
+using Manifest::SpaceTests::Replace;
 
 namespace
 {
-// Three systems in a line and a fourth on a branch from the middle one.
-const char *const kGalaxy = R"(version: 1
-name: Test
-tollPerLightYear: 1000
-systems:
-  - name: Near
-    system: systems/near.yaml
-    scene: scene/near.yaml
-    position: [0, 0, -2]
-  - name: Middle
-    system: systems/middle.yaml
-    position: [0, 0, 0]
-  - name: Far
-    system: systems/far.yaml
-    position: [3, 4, 0]
-  - name: Branch
-    system: systems/branch.yaml
-lanes:
-  - a:
-      system: Near
-      jumpPoint: Near Gate
-    b:
-      system: Middle
-      jumpPoint: West Gate
-    transitSeconds: 30
-  - a:
-      system: Far
-      jumpPoint: Far Gate
-    b:
-      system: Middle
-      jumpPoint: East Gate
-    transitSeconds: 45
-  - a:
-      system: Middle
-      jumpPoint: South Gate
-    b:
-      system: Branch
-      jumpPoint: Branch Gate
-)";
+// Three systems in a line and a fourth on a branch from the middle one, before Resolve.
+Galaxy Unresolved()
+{
+	Galaxy galaxy;
+	galaxy.name = "Test";
+	galaxy.tollPerLightYear = 1000;
+	galaxy.systems = {
+	    {"Near", {0.0, 0.0, -2.0}}, {"Middle", {0.0, 0.0, 0.0}}, {"Far", {3.0, 4.0, 0.0}}, {"Branch"}};
+	galaxy.lanes = {
+	    Lane("Near", "Near Gate", "Middle", "West Gate", 30.0),
+	    Lane("Far", "Far Gate", "Middle", "East Gate", 45.0),
+	    Lane("Middle", "South Gate", "Branch", "Branch Gate", 0.0),
+	};
+	return galaxy;
+}
+
+
+Galaxy Test()
+{
+	Galaxy galaxy = Unresolved();
+	Resolve(galaxy);
+	return galaxy;
+}
+
 
 const char *const kMiddle = R"(version: 1
 name: Middle
@@ -84,37 +75,15 @@ bodies:
     orbit:
       semiMajorAxis: 1.0e11
 )";
-
-
-std::string ReadFile(const std::string &path)
-{
-	std::ifstream file{path};
-	std::stringstream text;
-	text << file.rdbuf();
-	return text.str();
-}
-
-
-std::string Replace(std::string text, const std::string &from, const std::string &to)
-{
-	const auto at = text.find(from);
-	REQUIRE(at != std::string::npos);
-	return text.replace(at, from.size(), to);
-}
 } // namespace
 
 
-TEST_CASE("Galaxy: read, and each lane's ends resolved to their systems")
+TEST_CASE("Galaxy: each lane's ends resolved to their systems, and its toll by its length")
 {
-	const Galaxy galaxy = ReadGalaxy(kGalaxy);
-	CHECK(galaxy.name == "Test");
+	const Galaxy galaxy = Test();
 	REQUIRE(galaxy.systems.size() == 4);
 	CHECK(galaxy.Find("Far") == 2);
 	CHECK(galaxy.Find("Nowhere") == -1);
-	CHECK(galaxy.FindBySystemFile("systems/middle.yaml") == 1);
-	CHECK(galaxy.FindBySystemFile("systems/nowhere.yaml") == -1);
-	CHECK(galaxy.systems[0].scene == "scene/near.yaml");
-	CHECK_FALSE(galaxy.systems[1].scene.has_value());
 	REQUIRE(galaxy.lanes.size() == 3);
 	CHECK(galaxy.lanes[1].a.systemIndex == 2);
 	CHECK(galaxy.lanes[1].b.systemIndex == 1);
@@ -122,8 +91,6 @@ TEST_CASE("Galaxy: read, and each lane's ends resolved to their systems")
 
 	// A lane's toll is its length at the galaxy's rate: 2 light years from Near to Middle, 5 from
 	// Middle to Far, and none from Middle to Branch, which has no position and is at the origin too.
-	CHECK(galaxy.tollPerLightYear == 1000);
-	CHECK(galaxy.systems[2].position == glm::dvec3{3.0, 4.0, 0.0});
 	CHECK(galaxy.lanes[0].toll == 2000);
 	CHECK(galaxy.lanes[1].toll == 5000);
 	CHECK(galaxy.lanes[2].toll == 0);
@@ -132,10 +99,10 @@ TEST_CASE("Galaxy: read, and each lane's ends resolved to their systems")
 
 TEST_CASE("Galaxy: a system's exits are its lanes in the galaxy's order, seen from its end")
 {
-	const Galaxy galaxy = ReadGalaxy(kGalaxy);
+	const Galaxy galaxy = Test();
 
 	// The middle system is the b end of the first two lanes and the a end of the third: each is seen
-	// from the middle, whichever end the file lists first.
+	// from the middle, whichever end the galaxy lists first.
 	const std::vector<Exit> middle = Exits(galaxy, 1);
 	REQUIRE(middle.size() == 3);
 	CHECK(middle[0].lane == 0);
@@ -168,69 +135,49 @@ TEST_CASE("Galaxy: a system's exits are its lanes in the galaxy's order, seen fr
 }
 
 
-TEST_CASE("Galaxy: a written galaxy reads back as the same galaxy")
-{
-	const Galaxy galaxy = ReadGalaxy(kGalaxy);
-	const std::string written = WriteGalaxy(galaxy);
-	const Galaxy again = ReadGalaxy(written);
-	CHECK(WriteGalaxy(again) == written);
-	REQUIRE(again.lanes.size() == galaxy.lanes.size());
-	CHECK(again.lanes[1].a.systemIndex == galaxy.lanes[1].a.systemIndex);
-	CHECK_FALSE(again.systems[1].scene.has_value());
-}
-
-
 TEST_CASE("Galaxy: a graph that does not hold is refused, naming the system or the lane")
 {
-	const auto refuses = [](const std::string &text, const char *message)
-	{ CHECK_THROWS_WITH_AS(ReadGalaxy(text), doctest::Contains(message), FormatError); };
+	const auto refuses = [](const std::function<void(Galaxy &)> &change, const char *message)
+	{
+		Galaxy galaxy = Unresolved();
+		change(galaxy);
+		CHECK_THROWS_WITH_AS(Resolve(galaxy), doctest::Contains(message), FormatError);
+	};
 
-	refuses(Replace(kGalaxy, "name: Far\n", "name: Near\n"), "system 'Near' is listed twice");
-	refuses(Replace(kGalaxy, "name: Branch\n", "name: \"\"\n"), "system 3 has no name");
+	refuses([](Galaxy &galaxy) { galaxy.systems[2].name = "Near"; }, "system 'Near' is listed twice");
+	refuses([](Galaxy &galaxy) { galaxy.systems[3].name.clear(); }, "system 3 has no name");
 	refuses(
-	    Replace(kGalaxy, "system: systems/far.yaml", "system: ../far.yaml"),
-	    "system 'Far' has a system file '../far.yaml', which is not a virtual path");
-	refuses(
-	    Replace(kGalaxy, "scene: scene/near.yaml", "scene: /scene/near.yaml"),
-	    "has a scene file '/scene/near.yaml'");
-	refuses(
-	    Replace(
-	        kGalaxy, "system: Far\n      jumpPoint: Far Gate",
-	        "system: Distant\n      jumpPoint: Far Gate"),
+	    [](Galaxy &galaxy) { galaxy.lanes[1].a.system = "Distant"; },
 	    "lane 1 ('Distant' to 'Middle') ends in 'Distant', which the galaxy does not list");
 	refuses(
-	    Replace(
-	        kGalaxy, "system: Branch\n      jumpPoint: Branch Gate",
-	        "system: Middle\n      jumpPoint: Branch Gate"),
+	    [](Galaxy &galaxy) { galaxy.lanes[2].b.system = "Middle"; },
 	    "lane 2 ('Middle' to 'Middle') joins a system to itself");
 	refuses(
-	    Replace(kGalaxy, "jumpPoint: East Gate", "jumpPoint: West Gate"),
+	    [](Galaxy &galaxy) { galaxy.lanes[1].b.jumpPoint = "West Gate"; },
 	    "jump point 'West Gate' in 'Middle' is an end of lane 0 and of lane 1");
-	refuses(Replace(kGalaxy, "jumpPoint: Far Gate", "jumpPoint: \"\""), "names no jump point in 'Far'");
+	refuses([](Galaxy &galaxy) { galaxy.lanes[1].a.jumpPoint.clear(); }, "names no jump point in 'Far'");
+	refuses([](Galaxy &galaxy) { galaxy.lanes[1].transitSeconds = -1.0; }, "has a negative transit time");
+	refuses([](Galaxy &galaxy) { galaxy.tollPerLightYear = -1; }, "has a negative toll per light year");
 	refuses(
-	    Replace(kGalaxy, "transitSeconds: 45", "transitSeconds: -1"), "has a negative transit time");
-	refuses(
-	    Replace(kGalaxy, "tollPerLightYear: 1000", "tollPerLightYear: -1"),
-	    "has a negative toll per light year");
-	refuses(Replace(kGalaxy, "position: [3, 4, 0]", "position: [.nan, 4, 0]"), "'Far' is nowhere");
-	refuses("version: 1\nname: Empty\nsystems: []\nlanes: []\n", "lists no systems");
+	    [](Galaxy &galaxy) { galaxy.systems[2].position.x = std::numeric_limits<double>::quiet_NaN(); },
+	    "'Far' is nowhere");
+	refuses([](Galaxy &galaxy) { galaxy.systems.clear(); }, "lists no systems");
 }
 
 
-TEST_CASE("Galaxy: a system's file is checked against the lanes that end in it")
+TEST_CASE("Galaxy: a system is checked against the lanes that end in it")
 {
-	const Galaxy galaxy = ReadGalaxy(kGalaxy);
-	const StarSystem middle = ReadStarSystem(kMiddle);
+	const Galaxy galaxy = Test();
+	const StarSystem middle = ReadSystem(kMiddle);
 	CHECK_NOTHROW(CheckJumpPoints(galaxy, 1, middle));
 
 	const auto refuses = [&galaxy](std::size_t system, const std::string &text, const char *message)
 	{
-		const StarSystem starSystem = ReadStarSystem(text);
+		const StarSystem starSystem = ReadSystem(text);
 		CHECK_THROWS_WITH_AS(
 		    CheckJumpPoints(galaxy, system, starSystem), doctest::Contains(message), FormatError);
 	};
-	refuses(
-	    2, kMiddle, "system 'Far' is at 'systems/far.yaml', and the system there is named 'Middle'");
+	refuses(2, kMiddle, "system 'Far' is given the system named 'Middle'");
 	refuses(
 	    1, Replace(kMiddle, "name: East Gate", "name: Eastern Gate"),
 	    "leaves 'Middle' through 'East Gate', which the system does not have");
@@ -242,18 +189,16 @@ TEST_CASE("Galaxy: a system's file is checked against the lanes that end in it")
 }
 
 
-TEST_CASE("Galaxy: the sample galaxy in the assets reads, and every lane ends at a jump point")
+TEST_CASE("Galaxy: the sample galaxy's lanes each end at a jump point of its systems")
 {
-	const Galaxy galaxy = ReadGalaxy(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/galaxy.yaml"));
+	const Galaxy galaxy = Jettison::AiTests::Sample();
+	const StarSystem systems[] = {
+	    Jettison::AiTests::Halcyon(), Jettison::AiTests::Vesper(), Jettison::AiTests::Marrow()};
 	REQUIRE(galaxy.systems.size() == 3);
-	CHECK(galaxy.systems[0].name == "Halcyon");
-	CHECK(galaxy.systems[0].scene == "scene/orbit.yaml");
 	for (std::size_t system = 0; system < galaxy.systems.size(); ++system)
 	{
 		CAPTURE(galaxy.systems[system].name);
-		const StarSystem starSystem =
-		    ReadStarSystem(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/" + galaxy.systems[system].system));
-		CHECK_NOTHROW(CheckJumpPoints(galaxy, system, starSystem));
+		CHECK_NOTHROW(CheckJumpPoints(galaxy, system, systems[system]));
 		CHECK_FALSE(Exits(galaxy, system).empty());
 	}
 
@@ -261,8 +206,4 @@ TEST_CASE("Galaxy: the sample galaxy in the assets reads, and every lane ends at
 	REQUIRE(Exits(galaxy, 0).size() == 1);
 	CHECK(galaxy.systems[Exits(galaxy, 0)[0].destination].name == "Vesper");
 	CHECK(Exits(galaxy, 1).size() == 2);
-
-	// The star gates' lane is dearer than the moon gates'.
-	CHECK(galaxy.lanes[0].toll == 2000);
-	CHECK(galaxy.lanes[1].toll == 6000);
 }

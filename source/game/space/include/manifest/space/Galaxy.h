@@ -17,20 +17,12 @@ struct StarSystem;
 // each at a position in light years, and whose edges are the jump lanes, each lane joining a jump point
 // in one system to a jump point in another, travelled either way. A ship travels between systems only
 // along a lane, through a gate at each end, and the distance between the systems it joins is what its
-// toll is reckoned by. Route planning over it is the AI's; this is the graph and its file.
+// toll is reckoned by. Route planning over it is the AI's; this is the graph.
 
-// A star system as the galaxy knows it: its name, which is the name its system file gives it, and
-// where its files are, by virtual path.
+// A star system as the galaxy knows it: by its name, which is the name its system gives it.
 struct GalaxySystem
 {
 	std::string name;
-
-	// The system file (systems/halcyon.yaml).
-	std::string system;
-
-	// A scene file authored for the system, which names the same system file; without one the
-	// system is shown as its system scene builds it from the system alone.
-	std::optional<std::string> scene;
 
 	// Where it is in the galaxy, in light years from wherever the galaxy puts its origin.
 	glm::dvec3 position{0.0};
@@ -79,9 +71,6 @@ struct Galaxy
 
 	// The index of the system of that name, or -1.
 	int Find(std::string_view systemName) const;
-
-	// The index of the system whose system file is at that virtual path, or -1.
-	int FindBySystemFile(std::string_view virtualPath) const;
 };
 
 inline constexpr double kMetresPerAu = 1.495978707e11;
@@ -111,14 +100,8 @@ struct Exit
 	std::int64_t toll{0};
 };
 
-// Registers GalaxySystem, LaneEnd, JumpLane and Galaxy with Reflect. Idempotent.
-void RegisterGalaxyTypes();
-
-inline constexpr std::uint32_t kGalaxyFormatVersion = 1;
-
-// Checks the graph and fills in the ends' system indices, in one place that the reader and a
-// galaxy built in code both go through: at least one system; system names unique and not empty;
-// every path a virtual path; each lane's ends in systems the galaxy lists, two different systems,
+// Checks the graph and fills in the ends' system indices: at least one system; system names unique and
+// not empty; each lane's ends in systems the galaxy lists, two different systems,
 // each naming a jump point; no jump point the end of two lanes, so a jump point says where it
 // leads; positions finite; transit times and the toll per light year not negative. Fills in each
 // lane's toll from its length. Throws Jettison::Serialise::FormatError naming the galaxy and the system
@@ -126,12 +109,7 @@ inline constexpr std::uint32_t kGalaxyFormatVersion = 1;
 // reads no system file.
 void Resolve(Galaxy &galaxy);
 
-// A galaxy file (YAML, through Jettison::Serialise::YamlArchive) read and resolved, and its writer.
-Galaxy ReadGalaxy(std::string_view text);
-
-std::string WriteGalaxy(const Galaxy &galaxy);
-
-// Checks a system's file against the galaxy: it is the system of that name, and each lane end in
+// Checks a system against the galaxy: it is the system of that name, and each lane end in
 // it names a body of the system's that is a jump point. A jump point no lane ends at is allowed: a
 // gate that leads nowhere yet. Throws Jettison::Serialise::FormatError naming the galaxy, the system
 // and the lane.

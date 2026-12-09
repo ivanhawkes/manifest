@@ -128,8 +128,7 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		{
 			const int body = within.Find(jumpPoint);
 			JETTISON_VERIFY(body >= 0);
-			return Space::EvaluateBody(within, static_cast<std::size_t>(body), world.Clock().Now())
-			    .metres;
+			return Space::EvaluateBody(within, static_cast<std::size_t>(body), world.Clock().Now());
 		};
 		metres = glm::distance(place(command.jumpPoint), place(exit->arrival));
 	}
@@ -180,7 +179,7 @@ void LaneTravel::Arrive(Jettison::Sim::SimWorld &world) const
 
 		// Out ahead of the ring, clear of its sensor, so the gate does not see it pass through.
 		exits.push_back(
-		    {{Space::EvaluateBody(starSystem, body, endsAt).metres, facing},
+		    {{Space::EvaluateBody(starSystem, body, endsAt), facing},
 		     atStation ? starSystem.bodies[static_cast<std::size_t>(parent)].name : lane.arrival,
 		     Gates::kRingDepth / 2.0});
 	}

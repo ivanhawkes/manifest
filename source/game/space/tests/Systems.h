@@ -106,9 +106,9 @@ inline Manifest::Space::Galaxy Sample()
 	Manifest::Space::Galaxy galaxy;
 	galaxy.name = "Sample";
 	galaxy.systems = {
-	    {"Halcyon", "systems/halcyon.yaml", std::nullopt},
-	    {"Vesper", "systems/vesper.yaml", std::nullopt},
-	    {"Marrow", "systems/marrow.yaml", std::nullopt},
+	    {"Halcyon"},
+	    {"Vesper"},
+	    {"Marrow"},
 	};
 	galaxy.lanes = {
 	    Lane("Halcyon", "Halcyon Gate", "Vesper", "Vesper Gate", 40.0),

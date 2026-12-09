@@ -159,40 +159,23 @@ void Resolve(StarSystem &system)
 }
 
 
-StarSystem ReadStarSystem(std::string_view text)
+
+std::vector<glm::dvec3> EvaluateSystem(const StarSystem &system, double simSeconds)
 {
-	RegisterSystemTypes();
-	auto system = Jettison::Serialise::YamlArchive::Read<StarSystem>(
-	    text, Jettison::Serialise::FormatVersion{kStarSystemFormatVersion});
-	Resolve(system);
-	return system;
-}
-
-
-std::string WriteStarSystem(const StarSystem &system)
-{
-	RegisterSystemTypes();
-	return Jettison::Serialise::YamlArchive::Write(
-	    system, Jettison::Serialise::FormatVersion{kStarSystemFormatVersion});
-}
-
-
-std::vector<SystemPosition> EvaluateSystem(const StarSystem &system, double simSeconds)
-{
-	std::vector<SystemPosition> positions;
+	std::vector<glm::dvec3> positions;
 	positions.reserve(system.bodies.size());
 	for (const Body &body : system.bodies)
 	{
 		const glm::dvec3 parent = body.parentIndex < 0
 		                              ? glm::dvec3{0.0}
-		                              : positions[static_cast<std::size_t>(body.parentIndex)].metres;
+		                              : positions[static_cast<std::size_t>(body.parentIndex)];
 		positions.push_back({parent + Evaluate(body.orbit, simSeconds)});
 	}
 	return positions;
 }
 
 
-SystemPosition EvaluateBody(const StarSystem &system, std::size_t body, double simSeconds)
+glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSeconds)
 {
 	// Summed from the primary down, as EvaluateSystem sums: the same additions in the same order,
 	// so a body is at the same position to the bit whichever of the two placed it.
@@ -203,7 +186,7 @@ SystemPosition EvaluateBody(const StarSystem &system, std::size_t body, double s
 	glm::dvec3 position{0.0};
 	for (const std::size_t link : std::views::reverse(chain))
 		position = position + Evaluate(system.bodies[link].orbit, simSeconds);
-	return {position};
+	return position;
 }
 
 
@@ -214,7 +197,7 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 		    "Celestial: body {} of '{}' is not a jump point, and has no facing", body, system.name)};
 
 	// Only the bodies it looks at.
-	const auto at = [&](std::size_t of) { return EvaluateBody(system, of, simSeconds).metres; };
+	const auto at = [&](std::size_t of) { return EvaluateBody(system, of, simSeconds); };
 	const glm::dvec3 from = at(body);
 
 	std::optional<std::size_t> target;
@@ -264,11 +247,5 @@ glm::dquat BodyOrientation(const StarSystem &system, std::size_t body, double si
 	return system.bodies.at(body).kind == BodyKind::JumpPoint
 	           ? JumpPointFacing(system, body, simSeconds)
 	           : Orientation(system.bodies[body].rotation, simSeconds);
-}
-
-
-double PresentationTime(double previousSimSeconds, double currentSimSeconds, double alpha)
-{
-	return previousSimSeconds + (currentSimSeconds - previousSimSeconds) * alpha;
 }
 } // namespace Manifest::Space

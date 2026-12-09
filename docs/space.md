@@ -101,7 +101,7 @@ simulation time, never integrated, so a body is where the clock says it is in ev
 every save. A period left at zero is derived from the parent's GM by Kepler's third law.
 `Space::Resolve` checks a system and fills in what data leaves out: one primary, listed first;
 each parent named and listed before its child; unique names; eccentricities in [0, 1); no negative
-radius or period. Reading a system file resolves it.
+radius or period. Content resolves each system it loads.
 
 `Space::DefineStarSystem` (`StarSystemFrame.h`) makes a resolved system a physics frame, named by
 the system's name (`Sim::FrameId`). Its bodies are what rails and local frames name: an entity on a
@@ -111,18 +111,17 @@ so a ship coming out sees its planet, with its station in front. One over a plan
 it, where its orbit's epoch puts it, and never turns: its stations go round beneath it, so how far it is to
 them changes through their day (the user's, 2026-12-08).
 
-The galaxy (`Space::Galaxy`, `Galaxy.h`) lists each system by name, with its system file, an
-optional scene file and its position in light years, and each lane by its two ends and its transit
+The galaxy (`Space::Galaxy`, `Galaxy.h`), which content builds from the scenario, lists each
+system by name, with its position in light years, and each lane by its two ends and its transit
 time. `Space::Resolve` on a galaxy checks that lane ends are in two different listed systems and
 that no jump point ends two lanes. It also fills in each lane's toll: the light years between its
 systems at the galaxy's `tollPerLightYear`, rounded to whole [credits](glossary.md#credit).
-`Space::CheckJumpPoints` checks a system's file against the lanes that end in it. A jump point no
+`Space::CheckJumpPoints` checks a system against the lanes that end in it. A jump point no
 lane ends at is allowed: a gate that leads nowhere yet. `Space::Exits` and `Space::ExitThrough`
 give the lanes out of a system.
 
-`Frames.h` holds the position types (`SystemPosition`, `LocalPosition`) and the floating origin
-for presentation (`ToRenderSpace`), after
-[Jettison's coordinates](../../jettison/docs/coordinates.md).
+A position in a system is a `glm::dvec3` of metres from its primary, the floating origin for
+presentation Jettison's ([coordinates](../../jettison/docs/coordinates.md)).
 
 #### Routes
 
@@ -130,11 +129,8 @@ A route (`Space::PlotRoute`, `Routes.h`) is the quickest way from a place in one
 place in another. Its graph is the galaxy's jump points. A lane joins its two ends at its transit
 time, and within a system every jump point leads to every other at what crossing the system costs.
 The caller gives that cost (`Space::CrossingCost`); without one, a route is the least transit
-time. `Space::CrossingByCourse` builds a cost from the length of a course through the system's
-waypoints, round its star, planets and moons
-([Jettison: courses](../../jettison/docs/ai.md#courses)),
-at a speed or by a cruise drive's time. The search is Jettison's A* (`Ai::FindPath`) with no
-estimate, so Dijkstra's, and deterministic: the same galaxy, systems and time give the same route.
+time. The search is Jettison's A* (`Ai::FindPath`) with no estimate, so Dijkstra's, and
+deterministic: the same galaxy and costs give the same route.
 
 ### Jumps
 
@@ -328,8 +324,8 @@ systems and `lanes` (`ContentSet::galaxy`), and a journey to another system goes
 ([travel](travel.md#flying-the-journey)). The gates have no toll rule: a journey pays its tolls as it
 starts.
 
-Lanes, gates and routes are built and tested in the `space` suite, on the fixture galaxy of
-Halcyon, Vesper and Marrow (`source/game/space/tests/fixtures/systems/`).
+Lanes, gates and routes are built and tested in the `space` suite, on the sample galaxy of
+Halcyon, Vesper and Marrow (`source/game/space/tests/Systems.h`).
 
 ## Using it
 
@@ -364,33 +360,6 @@ bodies:
 Units are metres, seconds and radians. The station's period is left out, so it is derived from
 `PlanetPhestos`'s GM. A jump point is a body of `kind: JumpPoint` whose radius is the ring's, as
 `Halcyon Gate` in `source/game/space/tests/fixtures/systems/halcyon.yaml`.
-
-### A galaxy file
-
-From `source/game/space/tests/fixtures/systems/galaxy.yaml`, three systems in a line. Vesper is 4
-light years from Halcyon, so the first lane's toll is 2,000 credits:
-
-```yaml
-version: 1
-name: Sample
-tollPerLightYear: 500
-systems:
-  - name: Halcyon
-    system: systems/halcyon.yaml
-    scene: scene/orbit.yaml
-    position: [0, 0, 0]
-  - name: Vesper
-    system: systems/vesper.yaml
-    position: [2.4, 3.2, 0]
-lanes:
-  - a:
-      system: Halcyon
-      jumpPoint: Halcyon Gate
-    b:
-      system: Vesper
-      jumpPoint: Vesper Gate
-    transitSeconds: 40
-```
 
 ### A drive and a cruise profile
 
@@ -506,10 +475,10 @@ refinements ([D-127](decision-ledger.md#d-127)), and, open, stargates
 - Module: `source/game/space` (namespace `Manifest::Space`), below `content`, which loads the
   systems and drives, and `travel`, which attaches it. It links Jettison's `ai`, `physics`,
   `transit`, `sim`, `serialise` and `reflect`, among others (`source/game/space/CMakeLists.txt`).
-- Headers in `source/game/space/include/manifest/space/`: `StarSystem.h`, `Orbit.h`, `Frames.h` and
+- Headers in `source/game/space/include/manifest/space/`: `StarSystem.h`, `Orbit.h` and
   `StarSystemFrame.h` (systems and their frames), `Galaxy.h` and `Routes.h` (the galaxy),
   `Lanes.h`, `Gates.h` and `Cruise.h` (travel), `Types.h` (`Space::Reason`, keyed
   `reason.space.<name>`, and `RegisterTypes`, which registers the reflected `Space.*` names).
-- Tests: the `space` suite (`source/game/space/tests/`, 98 cases over nine files, on the fixture
+- Tests: the `space` suite (`source/game/space/tests/`, 92 cases over nine files, on the fixture
   systems), and the hosted fixtures `fixture_cruise`, `fixture_burn` and `fixture_traffic`
   (`source/test/FixtureTests.cpp`).

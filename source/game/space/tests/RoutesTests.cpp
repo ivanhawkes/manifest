@@ -1,23 +1,14 @@
 #include "Systems.h"
 
-#include <jettison/ai/Courses.h>
-#include <manifest/space/Cruise.h>
-#include <manifest/space/Frames.h>
 #include <manifest/space/Routes.h>
 
 #include <doctest/doctest.h>
 
-#include <glm/geometric.hpp>
-
-#include <cmath>
-#include <limits>
-#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 using namespace Jettison;
-using Jettison::Ai::Sphere;
 using Manifest::Space::Place;
 
 namespace
@@ -27,10 +18,10 @@ Manifest::Space::Galaxy Triangle(double ab, double bc, double ac)
 	Manifest::Space::Galaxy galaxy;
 	galaxy.name = "Triangle";
 	galaxy.systems = {
-	    {"A", "systems/a.yaml", std::nullopt},
-	    {"B", "systems/b.yaml", std::nullopt},
-	    {"C", "systems/c.yaml", std::nullopt},
-	    {"Lonely", "systems/lonely.yaml", std::nullopt},
+	    {"A"},
+	    {"B"},
+	    {"C"},
+	    {"Lonely"},
 	};
 	galaxy.lanes = {
 	    AiTests::Lane("A", "A to B", "B", "B to A", ab),
@@ -41,28 +32,6 @@ Manifest::Space::Galaxy Triangle(double ab, double bc, double ac)
 	return galaxy;
 }
 
-
-// Every leg of the course clear of the obstacles, the legs from its ends by their radii alone.
-bool Clear(const Jettison::Ai::Course &course, const std::vector<Sphere> &obstacles, double clearance)
-{
-	for (std::size_t leg = 1; leg < course.points.size(); ++leg)
-	{
-		const bool fromAnEnd = leg == 1 || leg + 1 == course.points.size();
-		if (!Jettison::Ai::LegClear(
-		        course.points[leg - 1], course.points[leg], obstacles, fromAnEnd ? 0.0 : clearance))
-			return false;
-	}
-	return true;
-}
-
-
-double Length(const Jettison::Ai::Course &course)
-{
-	double length = 0.0;
-	for (std::size_t leg = 1; leg < course.points.size(); ++leg)
-		length += glm::length(course.points[leg] - course.points[leg - 1]);
-	return length;
-}
 } // namespace
 
 
@@ -178,112 +147,4 @@ TEST_CASE("Routes: a system no lane reaches has no route, and one the galaxy lac
 	{ return -1.0; };
 	CHECK_THROWS_AS(
 	    Manifest::Space::PlotRoute(galaxy, {0, "Station"}, {2, ""}, negative), std::invalid_argument);
-}
-
-
-TEST_CASE("Courses: from Ostra Highport to Pell round Ostra when it is in the way")
-{
-	// The station circles Ostra every hour and a half, 420 km up, so over an orbit the planet is
-	// sometimes between it and the moon and sometimes not.
-	const Manifest::Space::StarSystem halcyon = AiTests::Halcyon();
-	constexpr double kClearance = 1.0e5;
-	int blocked = 0;
-	for (double time = 0.0; time < 5569.0; time += 600.0)
-	{
-		CAPTURE(time);
-		const std::vector<Sphere> obstacles = Manifest::Space::SystemObstacles(halcyon, time);
-		REQUIRE(obstacles.size() == 3);
-		const Jettison::Ai::Waypoints waypoints{obstacles, kClearance};
-		const auto at = [&](std::string_view name)
-		{
-			return Manifest::Space::EvaluateBody(
-			           halcyon, static_cast<std::size_t>(halcyon.Find(name)), time)
-			    .metres;
-		};
-		const glm::dvec3 station = at("Ostra Highport");
-		const glm::dvec3 moon = at("Pell");
-		const auto course = waypoints.PlotCourse(station, moon);
-		REQUIRE(course);
-
-		// The legs from the ends by the radii alone, and the end at Pell's centre not against Pell.
-		const std::vector<Sphere> ostra{obstacles[1]};
-		CHECK(Clear(*course, ostra, kClearance));
-		CHECK(course->length == doctest::Approx(Length(*course)));
-		const double straight = glm::length(moon - station);
-		CHECK(course->length >= straight);
-		if (!Jettison::Ai::LegClear(station, moon, ostra, 0.0))
-		{
-			++blocked;
-			CHECK(course->points.size() > 2);
-
-			// Round Ostra's ring, 10 000 km from its centre, on a crossing of 384 000 km.
-			CHECK(course->length <= straight + 2.0e7);
-		}
-		const auto again = waypoints.PlotCourse(station, moon);
-		REQUIRE(again);
-		CHECK(again->points == course->points);
-
-		// The crossing cost is the course's length at the speed.
-		const Manifest::Space::CrossingCost crossing =
-		    Manifest::Space::CrossingByCourse({halcyon}, time, 1.0e3, kClearance);
-		CHECK(crossing(0, "Ostra Highport", "Pell") == doctest::Approx(course->length / 1.0e3));
-	}
-	CHECK(blocked > 0);
-}
-
-
-TEST_CASE("Courses: a route across the galaxy at a cruising speed adds each crossing to the lanes")
-{
-	const Manifest::Space::Galaxy galaxy = AiTests::Sample();
-	const std::vector<Manifest::Space::StarSystem> systems{
-	    AiTests::Halcyon(), AiTests::Vesper(), AiTests::Marrow()};
-	constexpr double kSpeed = 1.0e7;
-	const Manifest::Space::CrossingCost crossing =
-	    Manifest::Space::CrossingByCourse(systems, 0.0, kSpeed, 1.0e5);
-	const auto route =
-	    Manifest::Space::PlotRoute(galaxy, {0, "Ostra Highport"}, {2, "Marrow Gate"}, crossing);
-	REQUIRE(route);
-	REQUIRE(route->jumps.size() == 2);
-	const double expected = crossing(0, "Ostra Highport", "Halcyon Gate") + 40.0 +
-	                        crossing(1, "Vesper Gate", "Vesper Deep Gate") + 65.0;
-	CHECK(route->seconds == doctest::Approx(expected));
-
-	CHECK_THROWS_AS(crossing(0, "Ostra Highport", "Nowhere"), std::invalid_argument);
-	CHECK_THROWS_AS(crossing(5, "Ostra Highport", "Halcyon Gate"), std::invalid_argument);
-	CHECK_THROWS_AS(Manifest::Space::CrossingByCourse(systems, 0.0, 0.0, 1.0e5), std::invalid_argument);
-}
-
-
-TEST_CASE("Courses: a crossing costed by a time of the course's length, which has to be a time")
-{
-	const std::vector<Manifest::Space::StarSystem> systems{
-	    AiTests::Halcyon(), AiTests::Vesper(), AiTests::Marrow()};
-
-	// The same course as at a speed, in the seconds the function gives for its length.
-	const Manifest::Space::CrossingCost bySpeed =
-	    Manifest::Space::CrossingByCourse(systems, 0.0, 2.0e3, 1.0e5);
-	const Manifest::Space::CrossingCost byTime = Manifest::Space::CrossingByCourse(
-	    systems, 0.0, [](double metres) { return metres / 2.0e3; }, 1.0e5);
-	CHECK(byTime(0, "Ostra Highport", "Pell") == doctest::Approx(bySpeed(0, "Ostra Highport", "Pell")));
-
-	// A drive's time is not linear in the length: a fourth root of it, rising slower than the speed's.
-	const Manifest::Space::CruiseDrive drive{40.0f, 1.0e8, 0.25f, {}};
-	const Manifest::Space::CrossingCost cruised = Manifest::Space::CrossingByCourse(
-	    systems, 0.0, [drive](double metres) { return Manifest::Space::CruiseSeconds(drive, metres); },
-	    1.0e5);
-	const double seconds = cruised(0, "Ostra Highport", "Pell");
-	CHECK(seconds > 40.0);
-	CHECK(seconds < 80.0);
-
-	const auto asked = [&](Manifest::Space::CourseTime time)
-	{
-		return Manifest::Space::CrossingByCourse(systems, 0.0, std::move(time), 1.0e5)(
-		    0, "Ostra Highport", "Pell");
-	};
-	CHECK_THROWS_AS(
-	    Manifest::Space::CrossingByCourse(systems, 0.0, Manifest::Space::CourseTime{}, 1.0e5),
-	    std::invalid_argument);
-	CHECK_THROWS_AS(asked([](double) { return -1.0; }), std::invalid_argument);
-	CHECK_THROWS_AS(
-	    asked([](double) { return std::numeric_limits<double>::infinity(); }), std::invalid_argument);
 }

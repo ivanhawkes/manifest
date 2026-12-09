@@ -181,8 +181,6 @@ class Gates
 	// point of no radius. A RequestTransit in a system not defined is refused.
 	void DefineStarSystem(const Space::StarSystem &system);
 
-	bool HasStarSystem(std::uint64_t system) const;
-
 	// The game's rule for tolls, replacing any given before.
 	void SetTollRule(TollRule rule);
 

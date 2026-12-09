@@ -165,7 +165,7 @@ std::optional<Overridden> OverrideOf(
 		return std::nullopt;
 	const std::int64_t whole = pClass->override->fineCredits;
 	const Exclusion exclusion = ExclusionOf(content, *pSystem, *pClass, pFrame->body, venueId);
-	const std::vector<Space::SystemPosition> bodies =
+	const std::vector<glm::dvec3> bodies =
 	    Space::EvaluateSystem(*pSystem, world.Clock().Now());
 	Overridden overridden;
 	for (const glm::dvec3 &end :
@@ -175,7 +175,7 @@ std::optional<Overridden> OverrideOf(
 		{
 			const int body = pSystem->Find(keepout.body);
 			if (body >= 0 &&
-			    glm::distance(end, bodies[static_cast<std::size_t>(body)].metres) < keepout.radius)
+			    glm::distance(end, bodies[static_cast<std::size_t>(body)]) < keepout.radius)
 				overridden.spheres.push_back({&pSystem->bodies[static_cast<std::size_t>(body)], 0});
 		}
 

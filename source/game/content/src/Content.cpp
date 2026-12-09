@@ -661,9 +661,7 @@ Manifest::Space::Galaxy GalaxyOf(
 	galaxy.secondsPerAu = scenario.moongateSecondsPerAu;
 	galaxy.tollPerAu = scenario.moongateTollPerAu;
 	for (const SystemDefinition &system : scenario.systems)
-		galaxy.systems.push_back(
-		    {system.systemId, std::format("defs/systems/{}.yaml", RegistryName(system.systemId)),
-		     std::nullopt, system.position});
+		galaxy.systems.push_back({system.systemId, system.position});
 	const auto systemOf = [&](const std::string &planetId)
 	{ return std::ranges::find(scenario.planets, planetId, &PlanetDefinition::planetId)->systemId; };
 	for (const LaneDefinition &lane : scenario.lanes)

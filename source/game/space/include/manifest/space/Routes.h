@@ -7,20 +7,13 @@
 #include <string_view>
 #include <vector>
 
-#include <jettison/ai/Courses.h>
 #include <manifest/space/Galaxy.h>
 
 namespace Manifest::Space
 {
-struct StarSystem;
-}
-
-namespace Manifest::Space
-{
 // Routes across the galaxy, from a place in one star system to a place in another, over the jump
-// lanes, and what crossing a system costs, by courses around its bodies (ai/Courses.h). Both are A*
-// (Pathfinding.h), and both are deterministic: the same galaxy, systems and time give the same route
-// every run.
+// lanes, with what crossing a system costs given by the caller. The search is Jettison's A*
+// (ai/Pathfinding.h), and deterministic: the same galaxy and costs give the same route every run.
 
 // Where a route starts or ends: a body of a star system, by the system's index in the galaxy and the
 // body's name (a station, a jump point), or, with no body, the system as a whole.
@@ -57,28 +50,4 @@ struct Route
 // be resolved (Space::Resolve).
 std::optional<Route> PlotRoute(
     const Space::Galaxy &galaxy, const Place &from, const Place &to, const CrossingCost &crossing = {});
-
-// What is in a course's way in a star system at a time: its star, planets and moons, each a sphere
-// of its radius where it is. Stations and jump points are what courses go to, and small beside
-// what lies between them. The system has to be resolved.
-std::vector<Jettison::Ai::Sphere> SystemObstacles(const Space::StarSystem &system, double simSeconds);
-
-// A crossing cost from courses: the length of the course between the two bodies, through the
-// system's waypoints at the time (SystemObstacles, Jettison::Ai::Waypoints) with that clearance, over
-// the speed a ship crosses at, in metres a second. The systems are the galaxy's, in its order. A body
-// the system does not have, or a crossing every course is blocked across, throws std::invalid_argument,
-// as does a speed that is not positive and finite.
-CrossingCost CrossingByCourse(
-    std::vector<Space::StarSystem> systems, double simSeconds, double speed, double clearance);
-
-// The seconds a course of that many metres takes, for a ship that does not cross at a speed: a
-// cruise drive's time rises as the distance's fourth root (CruiseSeconds). Never negative, and
-// zero for no distance.
-using CourseTime = std::function<double(double metres)>;
-
-// As above, with the seconds a course's length takes given by the caller, so a ship that cruises is
-// costed by its drive. Throws std::invalid_argument for no function, and for a time that is negative
-// or not finite, when a crossing is asked.
-CrossingCost CrossingByCourse(
-    std::vector<Space::StarSystem> systems, double simSeconds, CourseTime time, double clearance);
 } // namespace Manifest::Space

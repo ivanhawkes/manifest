@@ -350,8 +350,6 @@ class CruiseTravel
 	// for a system already defined. A Cruise in a system not defined is refused.
 	void DefineStarSystem(Space::StarSystem system);
 
-	bool HasStarSystem(std::uint64_t system) const;
-
 	// How far from a body's centre a cruise to it arrives.
 	static double ArrivalDistance(const Space::Body &body);
 

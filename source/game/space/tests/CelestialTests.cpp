@@ -1,4 +1,3 @@
-#include <manifest/space/Frames.h>
 #include <manifest/space/Orbit.h>
 
 #include <doctest/doctest.h>
@@ -26,27 +25,6 @@ OrbitalElements LowOrbit()
 	return elements;
 }
 } // namespace
-
-
-TEST_CASE("Frames: render space is the difference taken in double, then made a float")
-{
-	static_assert(sizeof(SystemPosition::metres.x) == sizeof(double));
-
-	// A hundred million kilometres out, where floats are eight kilometres apart and doubles 15
-	// micrometres: the difference keeps what the doubles kept.
-	const SystemPosition camera{{1.0e11, 2.0e10, -3.0e10}};
-	const glm::dvec3 offset{12.345, -0.001, 250.0};
-	const SystemPosition station{camera.metres + offset};
-	const glm::vec3 render = ToRenderSpace(station, camera);
-	CHECK(glm::length(glm::dvec3{render} - offset) < 2e-5);
-
-	// Converting first loses them.
-	CHECK(glm::vec3{station.metres} - glm::vec3{camera.metres} != render);
-
-	const SystemPosition origin{{1.496e11, 0.0, 0.0}};
-	const LocalPosition local{{100.0, 200.0, 300.0}};
-	CHECK(ToLocal(ToSystem(local, origin), origin).metres == local.metres);
-}
 
 
 TEST_CASE("Orbit: Kepler's equation is solved for every eccentricity below one")
