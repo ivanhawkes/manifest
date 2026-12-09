@@ -1490,20 +1490,6 @@ void Payroll(SimWorld &world, const Rules &rules)
 }
 
 
-// The owner's resting orders in the venue's market for the item, cancelled in placement order.
-void CancelAt(
-    SimWorld &world, const Rules &rules, Kind kind, const std::string &id, const std::string &venueId,
-    const std::string &itemId)
-{
-	std::vector<std::pair<std::uint64_t, entt::entity>> resting;
-	for (const entt::entity entity : Listing(world.Registry(), venueId, itemId))
-		if (const auto &order = world.Registry().get<const World::Order>(entity);
-		    order.ownerKind == kind && order.ownerId == id)
-			resting.emplace_back(order.sequence, entity);
-	RetireAll(world.Registry(), rules.identities, std::move(resting));
-}
-
-
 // The owner's resting orders, cancelled in placement order.
 void CancelAll(SimWorld &world, const Rules &rules, Kind kind, const std::string &id)
 {
@@ -1617,7 +1603,7 @@ std::uint64_t BuyTotes(
 	order.limit = limit;
 	order.totes = totes;
 	(void)Post(world, rules, std::move(order));
-	CancelAt(world, rules, kind, regionId, venueId, itemId);
+	CancelAt(world, rules.identities, kind, regionId, venueId, itemId);
 	return Available(world.Registry(), owner, venueId, itemId) - held;
 }
 
@@ -2694,24 +2680,6 @@ std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules)
 	return reliefs;
 }
 } // namespace
-
-
-// Each call works out the rules from the content again, as Quote does; MakePricer keeps them.
-std::optional<std::int64_t> TenderPrice(
-    SimWorld &world, World::Identities &identities, const Content::ContentSet &content,
-    std::string_view venueId, std::string_view itemId)
-{
-	return PriceForTender(
-	    world.Registry(), *MakeRules(world, identities, content), std::string{venueId},
-	    std::string{itemId});
-}
-
-
-std::vector<Relief> Reliefs(
-    SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
-{
-	return ReliefsBy(world.Registry(), *MakeRules(world, identities, content));
-}
 
 
 Pricer MakePricer(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)

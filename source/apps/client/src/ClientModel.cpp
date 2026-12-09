@@ -141,10 +141,8 @@ void RegisterTypes()
 		    .Field<&GoodRow::itemId>("itemId", kSaved)
 		    .Field<&GoodRow::bid>("bid", kSaved)
 		    .Field<&GoodRow::bidRaw>("bidRaw", kSaved)
-		    .Field<&GoodRow::bidTotes>("bidTotes", kSaved)
 		    .Field<&GoodRow::ask>("ask", kSaved)
 		    .Field<&GoodRow::askRaw>("askRaw", kSaved)
-		    .Field<&GoodRow::askTotes>("askTotes", kSaved)
 		    .Field<&GoodRow::bought>("bought", kSaved)
 		    .Field<&GoodRow::boughtDay>("boughtDay", kSaved)
 		    .Field<&GoodRow::sold>("sold", kSaved)
@@ -227,7 +225,6 @@ void RegisterTypes()
 		    .Field<&Screen::holdings>("holdings", kSaved)
 		    .Field<&Screen::orders>("orders", kSaved)
 		    .Field<&Screen::venueId>("venueId", kSaved)
-		    .Field<&Screen::live>("live", kSaved)
 		    .Field<&Screen::goods>("goods", kSaved)
 		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
 		    .Field<&Screen::tenders>("tenders", kSaved)
@@ -400,7 +397,6 @@ void ClientModel::MakeScreen()
 	screen.holdings.clear();
 	screen.orders.clear();
 	screen.venueId.clear();
-	screen.live = false;
 	screen.goods.clear();
 	screen.tendersKnown = false;
 	screen.tenders.clear();
@@ -487,17 +483,14 @@ void ClientModel::MakeScreen()
 			continue;
 		}
 		screen.venueId = docked;
-		screen.live = market.live;
 		for (const World::Line &line : market.report.lines)
 		{
 			GoodRow good;
 			good.itemId = line.itemId;
 			good.bidRaw = line.Bid();
 			good.bid = Price(good.bidRaw);
-			good.bidTotes = line.bids.empty() ? 0 : line.bids.front().totes;
 			good.askRaw = line.Ask();
 			good.ask = Price(good.askRaw);
-			good.askTotes = line.asks.empty() ? 0 : line.asks.front().totes;
 			good.bought = line.bought;
 			good.boughtDay = line.boughtDay;
 			good.sold = line.sold;

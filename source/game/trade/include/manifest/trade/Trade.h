@@ -231,13 +231,6 @@ inline constexpr double kReliefUrgency = 3.0;
 // ledger cannot hold.
 std::optional<std::int64_t> Budget(std::int64_t price, double units, double urgency);
 
-// What a tender at the venue prices the item at, raw microcredits per its unit: the lowest ask
-// resting on the venue's book, or its broker's native price where nothing is offered. None for an
-// item the venue's market does not price. Throws as Register does.
-std::optional<std::int64_t> TenderPrice(
-    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content,
-    std::string_view venueId, std::string_view itemId);
-
 // A relief tender a region's government calls for an essential its households are short of.
 struct Relief
 {
@@ -245,7 +238,7 @@ struct Relief
 	std::string needId;
 
 	// The region's first venue, where its households keep their goods, and the cheapest of the need's
-	// goods there by TenderPrice, the first in the need's order of those as cheap.
+	// goods there by the tender price (Pricer), the first in the need's order of those as cheap.
 	std::string venueId;
 	std::string itemId;
 
@@ -254,20 +247,22 @@ struct Relief
 	std::int64_t budget{0};
 };
 
-// Each relief tender called for now, by region in the scenario's order and need in the tuning's: one
-// for each essential need whose pressure is past kReliefPressure, budgeted at its pressure times
-// kReliefUrgency. None for a need whose goods its venue does not price, or whose budget the ledger
-// cannot hold. Throws as Register does.
-std::vector<Relief> Reliefs(
-    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
-
-// TenderPrice and Reliefs on the market's rules made once, as MakeBuyer's are, for a caller that asks
-// them every turn (W12's issuer). Throws as Register does.
+// On the market's rules made once, as MakeBuyer's are, for a caller that asks them every turn (W12's
+// issuer). Throws as Register does.
 struct Pricer
 {
+	// What a tender at the venue prices the item at, raw microcredits per its unit: the lowest ask
+	// resting on the venue's book, or its broker's native price where nothing is offered. None for an
+	// item the venue's market does not price.
+
 	std::function<std::optional<std::int64_t>(
 	    Jettison::Sim::SimWorld &, std::string_view venueId, std::string_view itemId)>
 	    tenderPrice;
+
+	// Each relief tender called for now, by region in the scenario's order and need in the tuning's:
+	// one for each essential need whose pressure is past kReliefPressure, budgeted at its pressure
+	// times kReliefUrgency. None for a need whose goods its venue does not price, or whose budget the
+	// ledger cannot hold.
 	std::function<std::vector<Relief>(Jettison::Sim::SimWorld &)> reliefs;
 };
 

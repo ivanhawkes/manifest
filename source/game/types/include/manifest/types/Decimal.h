@@ -50,11 +50,6 @@ class Decimal
 		return m_raw;
 	}
 
-	constexpr std::int64_t Whole() const
-	{
-		return m_raw / kScale;
-	}
-
 	double ToDouble() const
 	{
 		return static_cast<double>(m_raw) / static_cast<double>(kScale);

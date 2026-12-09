@@ -33,10 +33,8 @@ struct GoodRow
 	std::string itemId;
 	double bid{0.0};
 	std::int64_t bidRaw{0};
-	std::uint64_t bidTotes{0};
 	double ask{0.0};
 	std::int64_t askRaw{0};
-	std::uint64_t askTotes{0};
 	std::uint64_t bought{0};
 	std::uint64_t boughtDay{0};
 	std::uint64_t sold{0};
@@ -183,7 +181,6 @@ struct Screen
 	std::vector<HoldingRow> holdings;
 	std::vector<OrderRow> orders;
 	std::string venueId;
-	bool live{false};
 	std::vector<GoodRow> goods;
 	bool tendersKnown{false};
 	std::vector<TenderRow> tenders;

@@ -230,13 +230,13 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 	CHECK_EQ(StatDomain(EffectStat::SurveyRange), EffectDomain::Survey);
 	CHECK_EQ(StatDomain(EffectStat::BodyHabitatCapacity), EffectDomain::Body);
 	CHECK_EQ(StatDomain(EffectStat::TerraformAtmosphere), EffectDomain::Body);
-	CHECK_EQ(StatDomain(AllEffectStats()[0]), EffectDomain::Ship);
+	CHECK_EQ(StatDomain(kStatTable[0].stat), EffectDomain::Ship);
 
-	for (EffectStat stat : AllEffectStats())
+	for (const StatInfo &info : kStatTable)
 		CHECK(
-		    (StatDomain(stat) == EffectDomain::Ship || StatDomain(stat) == EffectDomain::Yard ||
-		     StatDomain(stat) == EffectDomain::Route || StatDomain(stat) == EffectDomain::Survey ||
-		     StatDomain(stat) == EffectDomain::Market || StatDomain(stat) == EffectDomain::Body));
+		    (StatDomain(info.stat) == EffectDomain::Ship || StatDomain(info.stat) == EffectDomain::Yard ||
+		     StatDomain(info.stat) == EffectDomain::Route || StatDomain(info.stat) == EffectDomain::Survey ||
+		     StatDomain(info.stat) == EffectDomain::Market || StatDomain(info.stat) == EffectDomain::Body));
 
 	// The catalogue names the domain of each effect the shipped tree asks for, and the
 	// two spellings of the same number - the domain of the effect and the domain of its
@@ -309,9 +309,9 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 
 	// The words the UI prints: every stat has a name and the name is a phrase of words,
 	// and the enum's spelling is never printed.
-	for (EffectStat stat : AllEffectStats())
+	for (const StatInfo &info : kStatTable)
 	{
-		const std::string name = StatName(stat);
+		const std::string name = StatName(info.stat);
 
 		CHECK(name.find("EffectStat") == std::string::npos);
 		CHECK(name != "Unknown Stat");
@@ -327,11 +327,7 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 	CHECK_EQ(std::string(StatUnit(EffectStat::SurveyRange)), std::string("AU"));
 	CHECK_EQ(std::string(StatUnit(EffectStat::BodyHabitatCapacity)), std::string("world units"));
 	CHECK_EQ(std::string(DescribeEffectDomain(EffectDomain::Market)), std::string("Market"));
-	CHECK_EQ(std::string(DescribeEffectOperator(EffectOperator::Add)), std::string("add"));
-	MANIFEST_CHECK_CONTAINS(
-	    DescribeEffectModifier({EffectStat::MarketRiskPremium, EffectOperator::Add, -12.0}),
-	    "Market Risk");
-	CHECK_EQ(AllEffectStats().size(), 46u);
+	CHECK_EQ(kStatTable.size(), 46u);
 }
 
 

@@ -224,11 +224,6 @@ TEST_CASE("resources_are_spent_and_needed")
 	CHECK_EQ(progression.TryUpgrade("SkillMining"), Manifest::Core::UpgradeResult::Success);
 	CHECK_EQ(progression.GetResources(), 4);
 
-	progression.AddResources(1);
-	CHECK_EQ(progression.GetResources(), 5);
-
-	progression.AddResources(-99);
-	CHECK_EQ(progression.GetResources(), 0);
 	progression.SetResources(-5);
 	CHECK_EQ(progression.GetResources(), 0);
 }
@@ -268,8 +263,8 @@ TEST_CASE("build_replaces_the_previous_tree")
 
 	CHECK(progression.Build({MakeSkill("SkillLumber", 5, 1)}, errorMessage));
 	CHECK_EQ(progression.GetCurrentTier("SkillMining"), 0);
-	CHECK(!progression.HasNode("SkillMining"));
-	CHECK(progression.HasNode("SkillLumber"));
+	CHECK(!progression.GetRegistry().contains("SkillMining"));
+	CHECK(progression.GetRegistry().contains("SkillLumber"));
 	CHECK_EQ(progression.GetResources(), 0);
 	CHECK_EQ(progression.GetRegistry().size(), std::size_t(1));
 }
@@ -288,7 +283,9 @@ TEST_CASE("iteration_order_is_sorted")
 
 	CHECK(progression.Build(nodes, errorMessage));
 
-	const std::vector<std::string> ids = progression.NodeIds();
+	std::vector<std::string> ids;
+	for (const auto &[id, node] : progression.GetRegistry())
+		ids.push_back(id);
 	CHECK_EQ(ids.size(), std::size_t(3));
 	CHECK_EQ(ids[0], std::string("SkillAgriculture"));
 	CHECK_EQ(ids[1], std::string("SkillMining"));

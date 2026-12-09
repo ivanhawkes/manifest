@@ -65,6 +65,17 @@ Credential &Player(TokenFile &file, std::string_view id)
 		throw std::invalid_argument{std::format("no player {} has an account", id)};
 	return *pAccount;
 }
+
+
+// What a banned email or username is kept as: BLAKE2b of the file's secret and the value, trimmed and
+// in lower case, so the file gives neither away to one who guesses addresses without the secret.
+// Throws std::logic_error for a file with no secret.
+std::string BanDigest(const TokenFile &file, std::string_view value)
+{
+	if (file.secret.empty())
+		throw std::logic_error{"a token file with no secret has no bans"};
+	return Jettison::Net::DigestToken(std::format("{}:{}", file.secret, Normalised(value)));
+}
 } // namespace
 
 
@@ -122,14 +133,6 @@ std::optional<Credential> Resolve(const TokenFile &file, std::string_view token)
 		if (Jettison::Net::TokenMatches(token, credential.digest))
 			return credential;
 	return std::nullopt;
-}
-
-
-std::string BanDigest(const TokenFile &file, std::string_view value)
-{
-	if (file.secret.empty())
-		throw std::logic_error{"a token file with no secret has no bans"};
-	return Jettison::Net::DigestToken(std::format("{}:{}", file.secret, Normalised(value)));
 }
 
 

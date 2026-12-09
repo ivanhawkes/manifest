@@ -200,7 +200,7 @@ Pressure itself, and the households' interval, are in [the regional economy](eco
 
 Governments price their tenders off the live market (`Trade.h`, "Prices by need").
 
-- `TenderPrice` is the lowest ask resting on the venue's book, whoever posted it, or the native
+- The tender price (`Trade::Pricer`'s `tenderPrice`) is the lowest ask resting on the venue's book, whoever posted it, or the native
   price when nothing is offered. It is none for a good the venue's market does not price.
 - `Budget(price, units, urgency)` is the units' cost at the price, rounded up, times `1 + urgency`,
   rounded up. It is none for a negative urgency or a budget the ledger cannot hold.
@@ -329,7 +329,7 @@ settled is recorded in
 | Where | What |
 | --- | --- |
 | `source/game/types/include/manifest/types/Decimal.h`, `src/Decimal.cpp` | The Decimal type; suite `types` |
-| `source/game/trade/include/manifest/trade/Trade.h`, `src/Trade.cpp` | Native prices, the curve, the ladder, households' and employers' limits, `Fee`, `Cost`, `PerTote`, `Budget`, `TenderPrice`, `Reliefs`, `MakePricer`; suite `trade` |
+| `source/game/trade/include/manifest/trade/Trade.h`, `src/Trade.cpp` | Native prices, the curve, the ladder, households' and employers' limits, `Fee`, `Cost`, `PerTote`, `Budget`, `MakePricer` (the tender price and the reliefs); suite `trade` |
 | `source/game/sim/src/Simulation.cpp` | `BasePrice`, `IsValidBasePrice`, `MarketPrice`, the sandbox's `LocalPrice`; suite `sim` |
 | `source/game/content/src/Content.cpp` | Base price validation; suite `content` |
 | `source/test/FixtureTests.cpp` | `fixture_prices`: a shortage pulls a cargo in, and eight days of two traders keep every broker's stock within half and twice its target |

@@ -3,8 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <map>
-#include <string>
-#include <vector>
 
 
 namespace Manifest::Core
@@ -47,8 +45,6 @@ enum class EffectOperator
 	Multiply, // value *= 1 + perTier x tiers
 	Set       // value = perTier, whatever the tier count, for a stat that caps
 };
-
-const char *DescribeEffectOperator(EffectOperator Operator);
 
 // Every stat an effect can move. The order of the enumerators is the display order:
 // the ship read-out prints them in this order, so a stat added in the middle moves
@@ -120,13 +116,6 @@ enum class EffectStat
 	MedicineCoverage,
 	EducationCoverage
 };
-
-// Allows a stat keyed map: std::map<EffectStat, double> is the component the effects
-// write, and the map is the deterministic iteration the UI and the tests depend on.
-inline bool operator<(EffectStat left, EffectStat right)
-{
-	return static_cast<int>(left) < static_cast<int>(right);
-}
 
 // A stat's row: its enumerator's name, which a hull's baseStats are keyed by in a file, its display
 // name and unit for the UI, and the store it belongs to.
@@ -245,9 +234,6 @@ const char *StatUnit(EffectStat stat);
 // Which store a stat belongs to.
 EffectDomain StatDomain(EffectStat stat);
 
-// Every stat, in the declaration order above.
-const std::vector<EffectStat> &AllEffectStats();
-
 // One modifier of one stat of an effect.
 struct EffectModifier
 {
@@ -265,9 +251,4 @@ struct EffectModifier
 // seen it.
 void ApplyEffectModifiers(
     std::map<EffectStat, double> &stats, const EffectModifier &modifier, int tiers);
-
-std::string DescribeEffectModifier(const EffectModifier &modifier);
-
-// Number formatting for a stat: three significant digits, no trailing zeros.
-std::string FormatEffectStatValue(double value);
 } // namespace Manifest::Core

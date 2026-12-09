@@ -520,8 +520,8 @@ TEST_CASE("As the world starts the AI issuer tenders each input its project need
 	};
 	const auto budget = [&](std::string_view itemId, std::uint64_t totes)
 	{
-		const std::optional<std::int64_t> price = Manifest::Trade::TenderPrice(
-		    hosted.world, hosted.identities, Governance(), kGlaukos, itemId);
+		const std::optional<std::int64_t> price = Manifest::Trade::MakePricer(hosted.world, hosted.identities, Governance())
+		        .tenderPrice(hosted.world, kGlaukos, itemId);
 		REQUIRE(price);
 		const std::optional<std::int64_t> priced =
 		    Manifest::Trade::Budget(*price, static_cast<double>(totes) * unitsPerTote(itemId), 0.5);
@@ -770,7 +770,7 @@ TEST_CASE("On a turn's last step the AI calls a relief tender for a need its hou
 	pantry.unmet.push_back({needId, 1.0, 0.5});
 	hosted.FastForwardTo(59);
 	std::vector<Manifest::Trade::Relief> reliefs =
-	    Manifest::Trade::Reliefs(hosted.world, hosted.identities, Governance());
+	    Manifest::Trade::MakePricer(hosted.world, hosted.identities, Governance()).reliefs(hosted.world);
 	std::erase_if(
 	    reliefs, [](const Manifest::Trade::Relief &relief) { return relief.regionId != kEast; });
 	REQUIRE(reliefs.size() == 1);

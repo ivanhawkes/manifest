@@ -74,7 +74,6 @@ TEST_CASE(
 	CHECK(view.ships.front().displayName == "Kestrel");
 	CHECK(view.ships.front().dockedAt == "VenueKaupangr");
 	CHECK(view.venueId == "VenueKaupangr");
-	CHECK(view.live);
 	const auto knows = [&view](std::string_view venue)
 	{ return std::ranges::find(view.destinations, venue) != view.destinations.end(); };
 	CHECK(knows("VenueBreidablik"));
@@ -126,7 +125,6 @@ TEST_CASE(
 	CHECK(view.ships.front().dockedAt == "VenueBreidablik");
 	CHECK(view.ships.front().leg == "Arrived");
 	CHECK(view.venueId == "VenueBreidablik");
-	CHECK(view.live);
 	CHECK(knows("VenueKaupangr"));
 	CHECK_FALSE(knows("VenueBreidablik"));
 	CHECK(model.FastForward(std::chrono::seconds{1}) == 0);

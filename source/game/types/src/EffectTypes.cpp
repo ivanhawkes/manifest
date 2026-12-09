@@ -2,7 +2,6 @@
 
 #include <array>
 
-#include <sstream>
 #include <string>
 
 
@@ -53,18 +52,6 @@ const char *DescribeEffectDomain(EffectDomain domain)
 }
 
 
-const char *DescribeEffectOperator(EffectOperator Operator)
-{
-	switch (Operator)
-	{
-		case EffectOperator::Add: return "add";
-		case EffectOperator::Multiply: return "multiply";
-		case EffectOperator::Set: return "set";
-	}
-
-	return "unknown";
-}
-
 
 const char *StatName(EffectStat stat)
 {
@@ -89,26 +76,6 @@ EffectDomain StatDomain(EffectStat stat)
 	return info != nullptr ? info->domain : EffectDomain::Ship;
 }
 
-
-const std::vector<EffectStat> &AllEffectStats()
-{
-	// Built once, in the table order, so the caller never pays for it per call and
-	// the order is the declaration order of the enum.
-	static const std::vector<EffectStat> stats = []
-	{
-		std::vector<EffectStat> built;
-		built.reserve(kStatTable.size());
-
-		for (const auto &info : kStatTable)
-		{
-			built.push_back(info.stat);
-		}
-
-		return built;
-	}();
-
-	return stats;
-}
 
 
 void ApplyEffectModifiers(
@@ -141,34 +108,4 @@ void ApplyEffectModifiers(
 }
 
 
-std::string FormatEffectStatValue(double value)
-{
-	std::ostringstream out;
-
-	// Six significant digits, so 1500.0 m3 prints as 1500 and 1.2 GFLOP/s as 1.2,
-	// and the whole number of a stat that counts in integers stays a whole number.
-	out.precision(6);
-	out << value;
-
-	return out.str();
-}
-
-
-std::string DescribeEffectModifier(const EffectModifier &modifier)
-{
-	std::ostringstream out;
-
-	out << DescribeEffectOperator(modifier.op) << " " << StatName(modifier.stat);
-
-	const std::string unit = StatUnit(modifier.stat);
-
-	if (!unit.empty())
-	{
-		out << " (" << unit << ")";
-	}
-
-	out << " " << FormatEffectStatValue(modifier.perTier) << " per tier";
-
-	return out.str();
-}
 } // namespace Manifest::Core

@@ -47,11 +47,6 @@ class ProgressionManager
 	// make a branch unreachable: the game can never research it.
 	bool Validate(std::string &errorMessage) const;
 
-	bool HasNode(const std::string &nodeId) const;
-
-	// Node ids in sorted order.
-	std::vector<std::string> NodeIds() const;
-
 	// Tier reached by a node: 0 means locked.
 	int GetCurrentTier(const std::string &nodeId) const;
 
@@ -77,8 +72,6 @@ class ProgressionManager
 	int GetResources() const;
 
 	void SetResources(int amount);
-
-	void AddResources(int amount);
 
 	// One node as a line for the UI, for example "SkillMining tier 2/5 (cost 1/tier)".
 	std::string Describe(const std::string &nodeId) const;

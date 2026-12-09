@@ -319,7 +319,7 @@ patch can merge into it by ID (`!merge=itemId`):
 | --- | --- |
 | `ages` | Written by `build.sh` from `base/ages.yaml`: every age, in order. |
 | `items`, `skills` | The goods and skill nodes it plays with, in the order the game uses. |
-| `hulls`, `drives` | The hulls and drive classes a game of it shows a player, in the order shown; one left out is never listed. Resolved as `Core::GameModeNode::hullIds` and `driveIds`, the filter a UI lists from. |
+| `hulls`, `drives` | The hulls and drive classes a game of it shows a player, in the order shown; one left out is never listed. |
 | `cruise` | Optional. A `manned` and an `unmanned` Jettison motion profile; a hull with 0 occupants flies the unmanned one. Left out, each hull keeps its drive's time-compressed power law. |
 
 `manifest` selects all 160 goods and 85 nodes and cruises by acceleration

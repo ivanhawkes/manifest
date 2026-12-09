@@ -40,7 +40,7 @@ struct Credential
 };
 
 // The server's accounts, as the token CLI writes them: a YAML file of accounts; the digests of the
-// emails and usernames banned (BanDigest), which outlive the accounts deleted; the random secret
+// emails and usernames banned, which outlive the accounts deleted; the random secret
 // they are digested with, made with the first ban; and the players deleted whose companies the
 // server hands to the AI (Policy::Retire).
 struct TokenFile
@@ -67,11 +67,6 @@ void EditTokens(const std::filesystem::path &path, const std::function<void(Toke
 
 // The credential the token matches, compared in constant time; none for a token issued to nobody.
 std::optional<Credential> Resolve(const TokenFile &file, std::string_view token);
-
-// What a banned email or username is kept as: BLAKE2b of the file's secret and the value, trimmed and
-// in lower case, so the file gives neither away to one who guesses addresses without the secret.
-// Throws std::logic_error for a file with no secret.
-std::string BanDigest(const TokenFile &file, std::string_view value);
 
 // Whether the email or username is banned.
 bool Banned(const TokenFile &file, std::string_view value);

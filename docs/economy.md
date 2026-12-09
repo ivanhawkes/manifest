@@ -227,7 +227,7 @@ entirely is a severity of 1/4.5.
 Each moves its `condition.*PerHour` share of the way in an hour, happiness twice as
 fast as health. The new condition sets the work rate from the next step.
 
-A need's pressure past `Trade::kReliefPressure` (a quarter) makes `Trade::Reliefs` call a relief
+A need's pressure past `Trade::kReliefPressure` (a quarter) makes `Trade::Pricer`'s `reliefs` call a relief
 tender for a day's shortfall, which the AI issuer publishes ([governance](governance.md)).
 
 ### Happiness

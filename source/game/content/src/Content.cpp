@@ -1257,10 +1257,6 @@ Core::GameModeNode Resolve(
 		if (node.displayName.empty())
 			node.displayName = node.skillId;
 	}
-	for (const HullSelection &hull : mode.hulls)
-		resolved.hullIds.push_back(hull.hullId);
-	for (const DriveSelection &drive : mode.drives)
-		resolved.driveIds.push_back(drive.driveId);
 	return resolved;
 }
 

@@ -240,26 +240,6 @@ bool ProgressionManager::Validate(std::string &errorMessage) const
 }
 
 
-bool ProgressionManager::HasNode(const std::string &nodeId) const
-{
-	return m_registry.find(nodeId) != m_registry.end();
-}
-
-
-std::vector<std::string> ProgressionManager::NodeIds() const
-{
-	std::vector<std::string> ids;
-	ids.reserve(m_registry.size());
-
-	for (const auto &entry : m_registry)
-	{
-		ids.push_back(entry.first);
-	}
-
-	return ids;
-}
-
-
 int ProgressionManager::GetCurrentTier(const std::string &nodeId) const
 {
 	const auto entry = m_unlockedTiers.find(nodeId);
@@ -423,12 +403,6 @@ int ProgressionManager::GetResources() const
 void ProgressionManager::SetResources(int amount)
 {
 	m_resources = std::max(0, amount);
-}
-
-
-void ProgressionManager::AddResources(int amount)
-{
-	m_resources = std::max(0, m_resources + amount);
 }
 
 

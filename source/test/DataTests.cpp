@@ -842,7 +842,6 @@ TEST_CASE("the_skill_tree_is_a_valid_graph")
 	// tier above a prerequisite's reach, no branch locked out by its own rival.
 	CHECK(progression.Build(manifest.skills, errorMessage));
 	CHECK_EQ(progression.GetRegistry().size(), manifest.skills.size());
-	CHECK_EQ(progression.NodeIds().size(), manifest.skills.size());
 
 	// Tier capacity across the tree: every craft has to be worth researching, and the
 	// total is what the player spends resources against. The age gates are one tier by
@@ -884,20 +883,6 @@ TEST_CASE("the_simple_game_mode_is_a_smaller_subset_of_the_full_one")
 	CHECK(astralis.items.size() >= 12);
 	CHECK(astralis.items.size() < manifest.items.size());
 	CHECK(astralis.skills.size() >= 85);
-
-	// The full game shows every hull and drive; the short one the torch and the hulls that fly it.
-	const Manifest::Content::ContentSet full = Load("manifest");
-	CHECK(manifest.hullIds.size() == full.hulls.size());
-	CHECK(manifest.driveIds.size() == full.driveClasses.size());
-	CHECK(astralis.driveIds == std::vector<std::string>{"DriveTorch"});
-	CHECK(astralis.hullIds.size() < manifest.hullIds.size());
-	for (const std::string &hullId : astralis.hullIds)
-	{
-		CHECK(std::ranges::find(manifest.hullIds, hullId) != manifest.hullIds.end());
-		CHECK(
-		    std::ranges::find(full.hulls, hullId, &Manifest::Core::ShipClassSpec::hullId)->driveId ==
-		    "DriveTorch");
-	}
 
 	// The small game keeps the whole tree, so a quick match exercises the age gates and
 	// the ship systems, not only the crafts.

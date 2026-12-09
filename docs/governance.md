@@ -208,7 +208,7 @@ beyond what it holds and what its live tenders already call for. Publishing move
 the region's `PublicAccount` into the tender's own `TenderAccount`, so the money is spent once and
 no one else's while reserved. The bid close is the publishing step plus the bid window. Its budget
 may be at most `procurement.mostBudgetTimes` what the AI issuer would offer for the totes there
-(`Trade::Budget` of `Trade::TenderPrice`, with the project's premium), and an item the venue has no
+(`Trade::Budget` of the tender price (`Trade::Pricer`), with the project's premium), and an item the venue has no
 price for cannot be tendered: both are refused `InvalidPrice` ([D-147](decision-ledger.md#d-147)).
 
 **Bidding.** `Manifest.Procurement.Bid` places a company's one sealed bid on an open tender: a
@@ -275,14 +275,14 @@ player's development policy has `tender` on. An AI-run region with no project un
 the lowest [rank](glossary.md#rank) of a skill it does not know that it could work today, the project's
 inputs all made at some venue; of equals, the first by project ID. It tenders each input of the head project that is
 still needed and has no live tender, at the first venue serving the region. The totes are what is
-still needed. The budget is `Trade::Budget` of `Trade::TenderPrice` with the project's
+still needed. The budget is `Trade::Budget` of the tender price (`Trade::Pricer`) with the project's
 `priorityPremium` ([prices for tenders](pricing.md#prices-for-tenders)). A project with
 `lotCredits` is tendered in lots of about that budget, as many at once as it needs, so several small
 ships can fill it. The windows are the tuning's `aiBidDays` and `aiDeliveryDays`. A tender the treasury cannot fund, or that would pass a
 bound, is not issued, and it is tried again next time. So what closes unawarded or in default is
 tendered again at once.
 
-On a turn's last step it also issues the relief tenders `Trade::Reliefs` calls for, for AI-run
+On a turn's last step it also issues the relief tenders `Trade::Pricer`'s `reliefs` calls for, for AI-run
 regions with no relief tender open for that need ([the regional economy](economy.md)).
 
 ### Unattended development
