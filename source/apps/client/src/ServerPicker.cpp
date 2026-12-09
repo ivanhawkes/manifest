@@ -1,12 +1,10 @@
 #include <manifest/client/ServerPicker.h>
 
 #include <algorithm>
-#include <charconv>
 #include <exception>
 #include <format>
 #include <iterator>
 #include <optional>
-#include <system_error>
 #include <utility>
 
 #include <jettison/core/Log.h>
@@ -19,30 +17,7 @@ namespace
 {
 constexpr Jettison::Core::Category kClient{"client"};
 
-// The ports a host:port may name.
-constexpr std::uint16_t kLeastPort = 1;
-
 constexpr std::string_view kSpace = " \t\r\n";
-
-struct Endpoint
-{
-	std::string host;
-	std::uint16_t port{0};
-};
-
-
-std::optional<Endpoint> Split(const std::string &endpoint)
-{
-	const std::size_t colon = endpoint.rfind(':');
-	if (colon == std::string::npos || colon == 0)
-		return std::nullopt;
-	const char *pEnd = endpoint.data() + endpoint.size();
-	std::uint16_t port = 0;
-	const auto parsed = std::from_chars(endpoint.data() + colon + 1, pEnd, port);
-	if (parsed.ec != std::errc{} || parsed.ptr != pEnd || port < kLeastPort)
-		return std::nullopt;
-	return Endpoint{endpoint.substr(0, colon), port};
-}
 
 
 std::string Trim(std::string text)
@@ -57,7 +32,7 @@ std::string Trim(std::string text)
 std::unique_ptr<Remote::Client> Dial(
     const std::filesystem::path &servers, const std::string &endpoint, std::string_view token)
 {
-	const std::optional<Endpoint> split = Split(endpoint);
+	const std::optional<Remote::Endpoint> split = Remote::ParseEndpoint(endpoint);
 	if (!split)
 		throw Refused{PickRefusal::BadEndpoint, std::format("expected host:port, got '{}'", endpoint)};
 	std::optional<std::string> key;
@@ -113,7 +88,7 @@ void ServerPicker::Add(std::string name, std::string endpoint, std::string key, 
 	token = Trim(std::move(token));
 	if (name.empty())
 		throw Refused{PickRefusal::NoName, "a server needs a name"};
-	if (!Split(endpoint))
+	if (!Remote::ParseEndpoint(endpoint))
 		throw Refused{PickRefusal::BadEndpoint, std::format("expected host:port, got '{}'", endpoint)};
 	if (token.empty())
 		throw Refused{PickRefusal::NoToken, std::format("no token was given for {}", endpoint)};

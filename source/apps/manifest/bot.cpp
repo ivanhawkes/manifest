@@ -41,7 +41,6 @@
 #include <jettison/core/Log.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/reflect/Reflect.h>
-#include <jettison/vfs/FileSystem.h>
 
 namespace
 {
@@ -60,7 +59,6 @@ constexpr std::chrono::seconds kSettleWait{45};
 
 constexpr std::uint32_t kDefaultSeconds = 60;
 constexpr std::uint32_t kDefaultIntervalMs = 2'000;
-constexpr std::uint16_t kLowestPort = 1;
 
 
 int Usage()
@@ -120,11 +118,11 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 	const std::optional<std::string_view> tokens = take("--tokens");
 	if (!server || !key || !tokens)
 		return std::nullopt;
-	const std::size_t colon = server->rfind(':');
-	if (colon == std::string_view::npos || colon == 0 ||
-	    !ReadNumber(server->substr(colon + 1), arguments.port) || arguments.port < kLowestPort)
+	const std::optional<Manifest::Remote::Endpoint> endpoint = Manifest::Remote::ParseEndpoint(*server);
+	if (!endpoint)
 		return std::nullopt;
-	arguments.address = server->substr(0, colon);
+	arguments.address = endpoint->host;
+	arguments.port = endpoint->port;
 	arguments.key = *key;
 	arguments.tokens = *tokens;
 	if (const std::optional<std::string_view> seconds = take("--seconds"))
@@ -256,10 +254,7 @@ int Run(const Manifest::Host::Options &options, const Arguments &arguments)
 	Manifest::Client::RegisterTypes();
 
 	// What the server's world content is checked against, as the console mounts it.
-	Jettison::Vfs::FileSystem files;
-	for (const Jettison::Vfs::Mount &mount : Manifest::Host::Mounts(options))
-		files.AddMount(mount);
-	const Jettison::Host::WorldContent content = Jettison::Host::DescribeWorldContent(files);
+	const Jettison::Host::WorldContent content = Manifest::Host::DescribeContent(options);
 
 	const std::vector<std::string> tokens = ReadTokens(arguments.tokens);
 	std::vector<Player> players(tokens.size());

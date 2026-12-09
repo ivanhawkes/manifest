@@ -503,6 +503,7 @@ TEST_CASE("Manifest's package is world content, which the server's pack keeps al
 	REQUIRE(world.packages.size() == 1);
 	CHECK(world.packages.front().mount == "manifest");
 	CHECK(world.packages.front().release == "0.0.1");
+	CHECK(Manifest::Host::DescribeContent(OptionsFor(MANIFEST_MOD_DIRECTORY)) == world);
 
 	const Content content;
 	const std::filesystem::path server = content.Directory().parent_path() / "server.pack";

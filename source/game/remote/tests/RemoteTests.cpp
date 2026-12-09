@@ -219,6 +219,21 @@ std::vector<std::byte> Provision(const std::string &principal)
 } // namespace
 
 
+TEST_CASE("an endpoint is a host and a port from 1 to 65535, split at the last colon")
+{
+	CHECK(ParseEndpoint("127.0.0.1:47720") == Endpoint{"127.0.0.1", 47720});
+	CHECK(ParseEndpoint("[::1]:65535") == Endpoint{"[::1]", 65535});
+	CHECK(ParseEndpoint("a:b:1") == Endpoint{"a:b", 1});
+	for (const std::string refused :
+	     {"127.0.0.1", ":47720", "127.0.0.1:", "127.0.0.1:0", "127.0.0.1:65536", "127.0.0.1:+1",
+	      "127.0.0.1:1x", "127.0.0.1: 1"})
+	{
+		INFO(refused);
+		CHECK_FALSE(ParseEndpoint(refused));
+	}
+}
+
+
 TEST_CASE("a snapshot crosses the wire whole, its policies, jobs, bids and tenders with the rest")
 {
 	namespace World = Manifest::World;

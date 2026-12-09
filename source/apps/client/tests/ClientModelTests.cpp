@@ -17,7 +17,6 @@
 #include <jettison/net/Token.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/client/ClientModel.h>
 #include <manifest/host/Start.h>
@@ -419,11 +418,8 @@ TEST_CASE("The client's model is refused a server whose world content is not the
 
 	// The client's content is the compressed copy, its game mode's cruise taken out.
 	const CompressedContent content;
-	Jettison::Vfs::FileSystem files;
-	for (const Jettison::Vfs::Mount &mount : Manifest::Host::Mounts({content.Path(), {}, "trading"}))
-		files.AddMount(mount);
 	Manifest::Remote::Client remote{"127.0.0.1", server.Port(), key.publicKey, token};
-	remote.Hold(Jettison::Host::DescribeWorldContent(files));
+	remote.Hold(Manifest::Host::DescribeContent({content.Path(), {}, "trading"}));
 	ClientModel model{remote};
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
 	while (!model.Closed() && std::chrono::steady_clock::now() < deadline)

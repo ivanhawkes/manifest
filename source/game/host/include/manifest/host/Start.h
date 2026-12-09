@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <jettison/host/Session.h>
+#include <jettison/host/WorldContent.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/vfs/Mount.h>
 
@@ -90,6 +91,10 @@ Services HostedServices(Jettison::Host::Game &game);
 // What Start loads, with no world: the same sources, package rules and content set, failing as
 // Start fails. The validator's check.
 Content::ContentSet Validate(const Options &options);
+
+// The world content of the sources, mounted as Start mounts them, with no world: what a client
+// checks a server's welcome against (Jettison::Host::DescribeWorldContent). Throws as a mount does.
+Jettison::Host::WorldContent DescribeContent(const Options &options);
 
 // The world stepped on to the step, its quiet steps passed over (Jettison::Sim::SimWorld::FastForward,
 // which stops at each step a system must run in, so it is called until the step is reached): how many

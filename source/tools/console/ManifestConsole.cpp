@@ -14,11 +14,9 @@
 #include <tuple>
 #include <utility>
 
-#include <jettison/host/WorldContent.h>
 #include <jettison/net/Protocol.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
-#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/host/Locations.h>
@@ -1614,11 +1612,9 @@ std::string ManifestConsole::CommandConnect(const std::string &endpoint, const s
 {
 	if (m_run)
 		throw std::runtime_error{"Stepping: stop first."};
-	const std::size_t colon = endpoint.rfind(':');
-	if (colon == std::string::npos || colon == 0)
+	std::optional<Remote::Endpoint> parsed = Remote::ParseEndpoint(endpoint);
+	if (!parsed)
 		throw std::runtime_error{std::format("expected host:port, got '{}'", endpoint)};
-	const std::array<std::string, 1> port{endpoint.substr(colon + 1)};
-	const auto number = static_cast<std::uint16_t>(ParseCount(port, 0, 0, 1, 65535));
 	const std::filesystem::path servers = m_servers.empty() ? Host::DefaultServers() : m_servers;
 	std::optional<std::string> key = Remote::PinnedKey(Remote::ReadServers(servers), endpoint);
 	if (!key)
@@ -1627,7 +1623,7 @@ std::string ManifestConsole::CommandConnect(const std::string &endpoint, const s
 
 	// A failed connect keeps the connection there was; a replaced one is closed, and what it had not
 	// heard complete is dropped with it.
-	Link link{endpoint, endpoint.substr(0, colon), number, std::move(*key), token};
+	Link link{endpoint, std::move(parsed->host), parsed->port, std::move(*key), token};
 	auto pRemote = Dial(link);
 	if (m_pRemote)
 		m_pRemote->Disconnect();
@@ -1642,11 +1638,8 @@ std::unique_ptr<Remote::Client> ManifestConsole::Dial(const Link &link) const
 {
 	// What the server's world content is checked against: the console's own, its content source mounted
 	// as the server mounts its package.
-	Jettison::Vfs::FileSystem files;
-	for (const Jettison::Vfs::Mount &mount : Host::Mounts({m_contentSource, {}, {}}))
-		files.AddMount(mount);
 	auto pRemote = std::make_unique<Remote::Client>(link.address, link.port, link.key, link.token);
-	pRemote->Hold(Jettison::Host::DescribeWorldContent(files));
+	pRemote->Hold(Host::DescribeContent({m_contentSource, {}, {}}));
 	return pRemote;
 }
 

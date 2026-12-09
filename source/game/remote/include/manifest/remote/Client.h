@@ -17,6 +17,19 @@
 
 namespace Manifest::Remote
 {
+// A server's address and port, as host:port names them.
+struct Endpoint
+{
+	std::string host;
+	std::uint16_t port{0};
+
+	bool operator==(const Endpoint &) const = default;
+};
+
+// The endpoint host:port names, split at the last colon; none for no host, or a port that is not a
+// whole number from 1 to 65535.
+std::optional<Endpoint> ParseEndpoint(std::string_view text);
+
 // The client end of Server, for a frontend: connects with a token as it is made, to the server holding
 // the key it pins (PinnedKey), and is welcomed as the token's actor, or closed with the reason:
 // KeyMismatch for a server that does not hold it. A welcome whose world content differs from the

@@ -1,5 +1,6 @@
 #include <manifest/remote/Client.h>
 
+#include <charconv>
 #include <span>
 #include <string>
 #include <utility>
@@ -13,6 +14,9 @@ namespace
 using Jettison::Serialise::BinaryArchive;
 
 constexpr Jettison::Serialise::FormatVersion kFormat{kVersion};
+
+// The ports an endpoint may name: 0 is no port to connect to.
+constexpr std::uint16_t kLeastPort = 1;
 
 constexpr const char *kNothingHeld =
     "This client was given no world content of its own to check the server's against";
@@ -33,6 +37,20 @@ Jettison::Net::ClientConfig Config(
 	return config;
 }
 } // namespace
+
+
+std::optional<Endpoint> ParseEndpoint(std::string_view text)
+{
+	const std::size_t colon = text.rfind(':');
+	if (colon == std::string_view::npos || colon == 0)
+		return std::nullopt;
+	const std::string_view digits = text.substr(colon + 1);
+	std::uint16_t port = 0;
+	const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), port);
+	if (error != std::errc{} || end != digits.data() + digits.size() || port < kLeastPort)
+		return std::nullopt;
+	return Endpoint{std::string{text.substr(0, colon)}, port};
+}
 
 
 Client::Client(std::string address, std::uint16_t port, std::string serverKey, std::string_view token)

@@ -259,6 +259,15 @@ Content::ContentSet Validate(const Options &options)
 }
 
 
+Jettison::Host::WorldContent DescribeContent(const Options &options)
+{
+	Jettison::Vfs::FileSystem files;
+	for (const Jettison::Vfs::Mount &mount : Mounts(options))
+		files.AddMount(mount);
+	return Jettison::Host::DescribeWorldContent(files);
+}
+
+
 std::uint64_t ForwardTo(
     Jettison::Sim::SimWorld &world, std::uint64_t step,
     const std::function<void(std::vector<Jettison::Sim::SimEvent>)> &onEvents)
