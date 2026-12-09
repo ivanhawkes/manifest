@@ -22,6 +22,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/World.h>
 
 namespace Manifest::Procurement
 {
@@ -94,22 +95,12 @@ struct Rules
 };
 
 
-entt::entity Required(const Rules &rules, Kind kind, const std::string &id)
-{
-	const entt::entity entity = rules.pIdentities->Find(kind, id);
-	JETTISON_VERIFY(entity != entt::null);
-	return entity;
-}
-
-
 // ─── Projects ───
 
 
 bool Operational(const Plan &plan, const World::Facilities &facilities)
 {
-	return !plan.facility || std::ranges::any_of(
-	                             facilities.facilities, [&](const World::Facility &facility)
-	                             { return facility.kind == plan.facility && facility.operational; });
+	return !plan.facility || World::Operational(facilities, *plan.facility);
 }
 
 
@@ -158,7 +149,7 @@ struct Region
 
 Region RegionOf(const entt::registry &registry, const Rules &rules, const World::Project &project)
 {
-	const entt::entity region = Required(rules, Kind::Region, project.regionId);
+	const entt::entity region = rules.pIdentities->Require(Kind::Region, project.regionId);
 	return {
 	    region,
 	    Operational(rules.plans.at(project.projectId), registry.get<const World::Facilities>(region))};
@@ -349,7 +340,8 @@ std::uint64_t StillNeeded(
     const entt::registry &registry, const Rules &rules, const std::string &regionId,
     const std::string &projectId, const std::string &itemId)
 {
-	const entt::entity entity = Required(rules, Kind::Project, World::ProjectId(regionId, projectId));
+	const entt::entity entity =
+	    rules.pIdentities->Require(Kind::Project, World::ProjectId(regionId, projectId));
 	if (registry.get<const World::Project>(entity).phase != ProjectPhase::Tendering)
 		return 0;
 	const auto input = rules.plans.at(projectId).needs.inputs.find(itemId);
@@ -380,7 +372,8 @@ Result Check(const entt::registry &registry, const Rules &rules, const Terms &te
 		open += Live(tender) && tender.regionId == terms.regionId ? 1 : 0;
 	if (open >= rules.tuning.maxOpenTenders)
 		return Result::LimitReached;
-	if (registry.get<const World::Account>(Required(rules, Kind::PublicAccount, terms.regionId))
+	if (registry
+	        .get<const World::Account>(rules.pIdentities->Require(Kind::PublicAccount, terms.regionId))
 	        .balance < terms.budget)
 		return Result::InsufficientFunds;
 	return Result::Succeeded;
@@ -402,22 +395,20 @@ void Published(SimWorld &world, const Rules &rules, const Terms &terms)
 {
 	entt::registry &registry = world.Registry();
 	World::Identities &identities = *rules.pIdentities;
-	JETTISON_VERIFY(identities.Issue(Kind::Tender).has_value());
+	identities.MustIssue(Kind::Tender);
 	const std::string id = TenderId(
 	    terms.regionId, terms.projectId.empty() ? terms.needId : terms.projectId, terms.itemId,
 	    identities.LastIssued(Kind::Tender));
 	const std::uint64_t now = world.Clock().Step();
-	const entt::entity tender = identities.Create(registry, Kind::Tender, id);
-	JETTISON_VERIFY(tender != entt::null);
+	const entt::entity tender = identities.MustCreate(registry, Kind::Tender, id);
 	registry.emplace<World::Tender>(
 	    tender, terms.regionId, terms.projectId, terms.needId, terms.itemId, terms.venueId, terms.totes,
 	    terms.budget, now, now + terms.bidDays * rules.stepsPerDay, terms.deliveryDays,
 	    TenderState::Open, std::uint64_t{0});
-	const entt::entity account = identities.Create(registry, Kind::TenderAccount, id);
-	JETTISON_VERIFY(account != entt::null);
+	const entt::entity account = identities.MustCreate(registry, Kind::TenderAccount, id);
 	registry.emplace<World::Account>(account, terms.budget);
-	registry.get<World::Account>(Required(rules, Kind::PublicAccount, terms.regionId)).balance -=
-	    terms.budget;
+	registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, terms.regionId))
+	    .balance -= terms.budget;
 }
 
 
@@ -427,9 +418,9 @@ void Close(SimWorld &world, const Rules &rules, entt::entity entity, TenderState
 	entt::registry &registry = world.Registry();
 	World::Tender &tender = registry.get<World::Tender>(entity);
 	const std::string &id = registry.get<const World::Identity>(entity).id;
-	const entt::entity account = Required(rules, Kind::TenderAccount, id);
+	const entt::entity account = rules.pIdentities->Require(Kind::TenderAccount, id);
 	Credit(
-	    registry.get<World::Account>(Required(rules, Kind::PublicAccount, tender.regionId)),
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
 	    registry.get<const World::Account>(account).balance);
 	rules.pIdentities->Destroy(registry, account);
 	tender.state = state;
@@ -496,7 +487,8 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 	for (std::size_t at = 0; at < bids.size() && !won; ++at)
 	{
 		const auto &[total, step, order, companyId, bid] = bids[at];
-		if (registry.get<const World::Account>(Required(rules, Kind::CompanyAccount, companyId))
+		if (registry
+		        .get<const World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, companyId))
 		        .balance >= BondOf(total, rules.bondBps))
 		{
 			won = at;
@@ -520,16 +512,17 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 		return;
 	}
 	const std::int64_t bond = BondOf(total, rules.bondBps);
-	registry.get<World::Account>(Required(rules, Kind::CompanyAccount, companyId)).balance -= bond;
+	registry.get<World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, companyId)).balance -=
+	    bond;
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "bond", .companyId = companyId, .placeId = tender.venueId, .credits = -bond});
-	const entt::entity held = rules.pIdentities->Create(registry, Kind::BondAccount, id);
-	JETTISON_VERIFY(held != entt::null);
+	const entt::entity held = rules.pIdentities->MustCreate(registry, Kind::BondAccount, id);
 	registry.emplace<World::Account>(held, bond);
-	World::Account &reserved = registry.get<World::Account>(Required(rules, Kind::TenderAccount, id));
+	World::Account &reserved =
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::TenderAccount, id));
 	Credit(
-	    registry.get<World::Account>(Required(rules, Kind::PublicAccount, tender.regionId)),
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
 	    reserved.balance - total);
 	reserved.balance = total;
 	tender.state = TenderState::Awarded;
@@ -548,7 +541,7 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	entt::registry &registry = world.Registry();
 	const World::Tender &tender = registry.get<const World::Tender>(entity);
 	const entt::entity bond =
-	    Required(rules, Kind::BondAccount, registry.get<const World::Identity>(entity).id);
+	    rules.pIdentities->Require(Kind::BondAccount, registry.get<const World::Identity>(entity).id);
 	const std::int64_t held = registry.get<const World::Account>(bond).balance;
 	const auto whole = static_cast<std::int64_t>(tender.totes);
 	const auto missing = static_cast<std::int64_t>(tender.totes - tender.delivered);
@@ -558,9 +551,11 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	    held / whole * missing +
 	    static_cast<std::int64_t>(static_cast<__int128>(held % whole) * missing / whole);
 	Credit(
-	    registry.get<World::Account>(Required(rules, Kind::PublicAccount, tender.regionId)), forfeit);
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
+	    forfeit);
 	Credit(
-	    registry.get<World::Account>(Required(rules, Kind::CompanyAccount, tender.companyId)),
+	    registry.get<World::Account>(
+	        rules.pIdentities->Require(Kind::CompanyAccount, tender.companyId)),
 	    held - forfeit);
 	world.Events().Emit(
 	    World::Activity{
@@ -619,8 +614,7 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 		placed += each.tenderId == bid.tenderId ? 1 : 0;
 	if (placed >= rules.tuning.maxBids)
 		return Result::LimitReached;
-	const entt::entity created = rules.pIdentities->Create(registry, Kind::Bid, id);
-	JETTISON_VERIFY(created != entt::null);
+	const entt::entity created = rules.pIdentities->MustCreate(registry, Kind::Bid, id);
 	registry.emplace<World::Bid>(
 	    created, bid.tenderId, bid.companyId, bid.total, std::uint64_t{1}, now, order);
 	return Result::Succeeded;
@@ -653,8 +647,9 @@ Result Withdraws(SimWorld &world, const Rules &rules, const Actor &actor, const 
 entt::entity Recipient(const Rules &rules, const World::Tender &tender)
 {
 	return tender.projectId.empty()
-	           ? Required(rules, Kind::Household, tender.regionId)
-	           : Required(rules, Kind::Project, World::ProjectId(tender.regionId, tender.projectId));
+	           ? rules.pIdentities->Require(Kind::Household, tender.regionId)
+	           : rules.pIdentities->Require(
+	                 Kind::Project, World::ProjectId(tender.regionId, tender.projectId));
 }
 
 
@@ -703,10 +698,11 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	const std::string &id = registry.get<const World::Identity>(entity).id;
 	const std::int64_t bond =
 	    after.delivered == after.totes
-	        ? registry.get<const World::Account>(Required(rules, Kind::BondAccount, id)).balance
+	        ? registry.get<const World::Account>(rules.pIdentities->Require(Kind::BondAccount, id))
+	              .balance
 	        : 0;
-	World::Account &supplier =
-	    registry.get<World::Account>(Required(rules, Kind::CompanyAccount, tender.companyId));
+	World::Account &supplier = registry.get<World::Account>(
+	    rules.pIdentities->Require(Kind::CompanyAccount, tender.companyId));
 	if (paid > Core::kMaxCredits - supplier.balance ||
 	    bond > Core::kMaxCredits - supplier.balance - paid)
 		return Result::CapacityExceeded;
@@ -719,7 +715,7 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	else
 		stock.holdings.insert(holding, {tender.venueId, tender.itemId, accepted, 0});
 	tender.delivered = after.delivered;
-	registry.get<World::Account>(Required(rules, Kind::TenderAccount, id)).balance -= paid;
+	registry.get<World::Account>(rules.pIdentities->Require(Kind::TenderAccount, id)).balance -= paid;
 	supplier.balance += paid;
 	world.Events().Emit(
 	    World::Activity{
@@ -765,14 +761,10 @@ Result Abandons(SimWorld &world, const Rules &rules, const Actor &actor, const A
 bool Directs(
     const entt::registry &registry, const Rules &rules, const Actor &actor, const std::string &regionId)
 {
-	const std::string &governorId =
-	    registry.get<const World::Region>(Required(rules, Kind::Region, regionId)).governorId;
-	if (governorId.empty())
-		return false;
-	const std::string &principalId =
-	    registry.get<const World::Organisation>(Required(rules, Kind::Organisation, governorId))
-	        .principalId;
-	return !principalId.empty() && principalId == actor.id;
+	const std::optional<std::string_view> director = World::DirectorOf(
+	    registry, *rules.pIdentities,
+	    registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, regionId)));
+	return director && !director->empty() && *director == actor.id;
 }
 
 
@@ -853,7 +845,7 @@ Result Enqueue(
 		return Result::AlreadyQueued;
 	if (Taught(
 	        rules.plans.at(projectId),
-	        registry.get<const World::Knowledge>(Required(rules, Kind::Region, regionId))))
+	        registry.get<const World::Knowledge>(rules.pIdentities->Require(Kind::Region, regionId))))
 		return Result::AlreadyQueued;
 	std::uint64_t last = 0;
 	for (const auto [other, project] : registry.view<const World::Project>().each())
@@ -861,8 +853,7 @@ Result Enqueue(
 			last = std::max(last, project.queued);
 	if (entity == entt::null)
 	{
-		entity = rules.pIdentities->Create(registry, Kind::Project, id);
-		JETTISON_VERIFY(entity != entt::null);
+		entity = rules.pIdentities->MustCreate(registry, Kind::Project, id);
 		registry.emplace<World::Project>(entity, regionId, projectId);
 		registry.emplace<World::Stock>(entity);
 	}
@@ -931,11 +922,10 @@ Result ProjectCancels(
 
 bool AiRun(const entt::registry &registry, const Rules &rules, const std::string &regionId)
 {
-	const std::string &governorId =
-	    registry.get<const World::Region>(Required(rules, Kind::Region, regionId)).governorId;
-	return !governorId.empty() &&
-	       registry.get<const World::Organisation>(Required(rules, Kind::Organisation, governorId))
-	           .principalId.empty();
+	const std::optional<std::string_view> director = World::DirectorOf(
+	    registry, *rules.pIdentities,
+	    registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, regionId)));
+	return director && director->empty();
 }
 
 
@@ -945,7 +935,7 @@ void Develop(entt::registry &registry, const Rules &rules, const std::string &re
 {
 	if (Head(registry, regionId) != nullptr)
 		return;
-	const entt::entity region = Required(rules, Kind::Region, regionId);
+	const entt::entity region = rules.pIdentities->Require(Kind::Region, regionId);
 	const auto &knowledge = registry.get<const World::Knowledge>(region);
 	const auto &facilities = registry.get<const World::Facilities>(region);
 	const std::pair<const std::string, Plan> *pNext = nullptr;
@@ -978,8 +968,8 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 		std::int64_t committed = 0;
 		if (!AiRun(registry, rules, area.regionId))
 		{
-			pPolicy =
-			    registry.try_get<World::Development>(Required(rules, Kind::Region, area.regionId));
+			pPolicy = registry.try_get<World::Development>(
+			    rules.pIdentities->Require(Kind::Region, area.regionId));
 			if (pPolicy == nullptr || !pPolicy->tender)
 				continue;
 			for (const auto [entity, tender] : registry.view<const World::Tender>().each())

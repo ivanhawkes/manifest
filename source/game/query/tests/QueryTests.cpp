@@ -288,3 +288,18 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	// Observed again, nothing has changed: a reconnecting player sees the same.
 	CHECK(hosted.Observe(kAda) == adas);
 }
+
+
+TEST_CASE("A view's holding and cargo are read by venue and item, 0 for none")
+{
+	CompanyView company;
+	company.holdings = {{"VenueA", "ItemB", 4, 2}, {"VenueB", "ItemA", 7, 0}};
+	CHECK(Held(company, "VenueA", "ItemB") == 4);
+	CHECK(Held(company, "VenueB", "ItemA") == 7);
+	CHECK(Held(company, "VenueA", "ItemA") == 0);
+
+	ShipView ship;
+	ship.cargo = {{"ItemA", 3}, {"ItemB", 5}};
+	CHECK(Aboard(ship, "ItemB") == 5);
+	CHECK(Aboard(ship, "ItemC") == 0);
+}

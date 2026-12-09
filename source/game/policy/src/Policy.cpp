@@ -100,10 +100,7 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	const entt::entity ship = identities.Find(Kind::Ship, set.shipId);
 	if (ship == entt::null)
 		return Result::UnknownTarget;
-	const entt::entity company =
-	    identities.Find(Kind::Company, registry.get<const World::Ship>(ship).companyId);
-	JETTISON_VERIFY(company != entt::null);
-	if (registry.get<const World::Company>(company).principalId != actor.id)
+	if (!World::Owns(registry, identities, actor.id, ship))
 		return Result::NotAuthorised;
 	if (set.targetProfit < 0 || set.lossAllowance < 0 || set.thrustBps > World::kFullThrustBps)
 		return Result::InvalidQuantity;
@@ -113,14 +110,6 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
 	return Result::Succeeded;
-}
-
-
-entt::entity Required(const World::Identities &identities, Kind kind, const std::string &id)
-{
-	const entt::entity entity = identities.Find(kind, id);
-	JETTISON_VERIFY(entity != entt::null);
-	return entity;
 }
 
 
@@ -139,7 +128,7 @@ Result Retired(SimWorld &world, const World::Identities &identities, const Retir
 		npcs += each.npc ? 1 : 0;
 	std::vector<entt::entity> ships;
 	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
-		if (registry.get<const World::Company>(Required(identities, Kind::Company, ship.companyId))
+		if (registry.get<const World::Company>(identities.Require(Kind::Company, ship.companyId))
 		        .principalId == retire.principalId)
 			ships.push_back(entity);
 	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
@@ -164,7 +153,7 @@ std::int64_t DockingFee(
     const Content::ContentSet &content, const World::Ship &ship, std::string_view venueId)
 {
 	const World::ClassFees *pFees = World::Find(
-	    registry.get<const World::Fees>(Required(identities, Kind::Market, std::string{venueId})),
+	    registry.get<const World::Fees>(identities.Require(Kind::Market, std::string{venueId})),
 	    Content::FeeClass(content, ship.hullId));
 	JETTISON_VERIFY(pFees != nullptr);
 	return pFees->docking;
@@ -199,7 +188,7 @@ std::int64_t LastPaid(
     std::string_view itemId)
 {
 	const auto *pPaid =
-	    registry.try_get<const World::Paid>(Required(identities, Kind::Company, companyId));
+	    registry.try_get<const World::Paid>(identities.Require(Kind::Company, companyId));
 	const World::PaidPrice *pPrice = pPaid ? World::Find(*pPaid, itemId) : nullptr;
 	return pPrice ? pPrice->price : 0;
 }
@@ -317,32 +306,14 @@ std::vector<Leg> Legs(
 }
 
 
-// The units of the item aboard the ship, its opened tote's and its sealed ones.
-double PelletsAboard(const entt::registry &registry, entt::entity ship, const Core::ItemNode &item)
-{
-	const World::Cargo &cargo = registry.get<const World::Cargo>(ship);
-	double units = 0.0;
-	if (const auto opened = std::ranges::find(cargo.opened, item.itemId, &World::Opened::itemId);
-	    opened != cargo.opened.end())
-		units = opened->quantity;
-	if (const auto lot = std::ranges::find(cargo.lots, item.itemId, &World::Lot::itemId);
-	    lot != cargo.lots.end())
-		units += static_cast<double>(lot->totes) * Content::UnitsPerTote(item);
-	return units;
-}
-
-
 // The totes the ship's hold has room for now.
 std::uint64_t HoldRoom(
     const entt::registry &registry, const World::Identities &identities, entt::entity ship)
 {
 	const World::Ship &record = registry.get<const World::Ship>(ship);
-	std::uint64_t free =
+	const std::uint64_t hold =
 	    identities.Hold(record, registry.try_get<const World::Systems>(ship)).value_or(0);
-	const World::Cargo &cargo = registry.get<const World::Cargo>(ship);
-	for (const World::Lot &lot : cargo.lots)
-		free -= std::min(free, lot.totes);
-	return free - std::min<std::uint64_t>(free, cargo.opened.size());
+	return hold - std::min(hold, World::Carried(registry.get<const World::Cargo>(ship)));
 }
 
 
@@ -364,7 +335,9 @@ std::uint64_t RefuelTotes(
 	const double kilogramsPerUnit = Content::KilogramsPerUnit(item);
 	return Company::PelletTotes(
 	    content.tuning.fuel, tanks->pellets, pFuel->pellets,
-	    PelletsAboard(registry, ship, item) * kilogramsPerUnit,
+	    World::Aboard(
+	        registry.get<const World::Cargo>(ship), item.itemId, Content::UnitsPerTote(item)) *
+	        kilogramsPerUnit,
 	    Content::UnitsPerTote(item) * kilogramsPerUnit);
 }
 
@@ -427,7 +400,10 @@ Route Priced(
 	{
 		const Core::ItemNode &pelletItem = Content::PelletItem(content, *pClass);
 		pelletKilogramsPerUnit = Content::KilogramsPerUnit(pelletItem);
-		pelletsAboard = PelletsAboard(registry, ship, pelletItem) * pelletKilogramsPerUnit;
+		pelletsAboard = World::Aboard(
+		                    registry.get<const World::Cargo>(ship), pelletItem.itemId,
+		                    Content::UnitsPerTote(pelletItem)) *
+		                pelletKilogramsPerUnit;
 		pelletKilogramsPerTote = Content::UnitsPerTote(pelletItem) * pelletKilogramsPerUnit;
 		holdRoom = static_cast<double>(HoldRoom(registry, identities, ship));
 	}
@@ -628,7 +604,7 @@ struct Context
 	{
 		return Registry()
 		    .get<const World::Account>(
-		        Required(rules.identities, Kind::CompanyAccount, Record().companyId))
+		        rules.identities.Require(Kind::CompanyAccount, Record().companyId))
 		    .balance;
 	}
 
@@ -637,11 +613,9 @@ struct Context
 	std::uint64_t Available(const std::string &venueId, const std::string &itemId) const
 	{
 		const World::Stock &stock = Registry().get<const World::Stock>(
-		    Required(rules.identities, Kind::Company, Record().companyId));
-		const auto holding = std::ranges::find_if(
-		    stock.holdings, [&](const World::Holding &held)
-		    { return held.venueId == venueId && held.itemId == itemId; });
-		return holding == stock.holdings.end() ? 0 : holding->available;
+		    rules.identities.Require(Kind::Company, Record().companyId));
+		const World::Holding *pHolding = World::Find(stock, venueId, itemId);
+		return pHolding == nullptr ? 0 : pHolding->available;
 	}
 
 
@@ -1875,7 +1849,7 @@ void Run(SimWorld &world, const Rules &rules)
 	for (const entt::entity ship : ships)
 	{
 		const World::Ship &record = registry.get<const World::Ship>(ship);
-		const entt::entity company = Required(rules.identities, Kind::Company, record.companyId);
+		const entt::entity company = rules.identities.Require(Kind::Company, record.companyId);
 		Context context{
 		    world,
 		    rules,
@@ -1916,7 +1890,7 @@ void Seize(SimWorld &world, const Rules &rules)
 		    ship,
 		    registry.get<const World::Identity>(ship).id,
 		    {Command::ActorKind::Principal,
-		     registry.get<const World::Company>(Required(rules.identities, Kind::Company, companyId))
+		     registry.get<const World::Company>(rules.identities.Require(Kind::Company, companyId))
 		         .principalId}};
 		const std::int64_t owed = registry.get<const World::Arrears>(ship).owed;
 		const std::int64_t before = context.Balance();
@@ -1954,9 +1928,9 @@ void Seize(SimWorld &world, const Rules &rules)
 
 		World::Arrears &arrears = registry.get<World::Arrears>(ship);
 		World::Account &account =
-		    registry.get<World::Account>(Required(rules.identities, Kind::CompanyAccount, companyId));
+		    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, companyId));
 		World::Account &venue =
-		    registry.get<World::Account>(Required(rules.identities, Kind::VenueAccount, venueId));
+		    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, venueId));
 		const std::int64_t paid =
 		    std::min({arrears.owed, account.balance, Core::kMaxCredits - venue.balance});
 		account.balance -= paid;
@@ -2017,7 +1991,7 @@ void Purchase(SimWorld &world, const Rules &rules)
 				    cheapest.value_or(std::pair{*price, identity.id}), std::pair{*price, identity.id});
 		const std::string companyId = registry.get<const World::Identity>(company).id;
 		if (!cheapest ||
-		    registry.get<const World::Account>(Required(identities, Kind::CompanyAccount, companyId))
+		    registry.get<const World::Account>(identities.Require(Kind::CompanyAccount, companyId))
 		                .balance /
 		            rules.content.tuning.company.npcReserveTimes <
 		        cheapest->first)
@@ -2081,7 +2055,7 @@ Route EstimateRoute(
 	    registry, identities, content, ship,
 	    World::MarketsFor(
 	        registry, identities,
-	        registry.get<const World::Company>(Required(identities, Kind::Company, companyId))
+	        registry.get<const World::Company>(identities.Require(Kind::Company, companyId))
 	            .principalId,
 	        0),
 	    Legs(registry, identities, content, ship, sourceId, destinationId), thrustBps, lotTonnes);
@@ -2142,12 +2116,12 @@ void ProvisionTraders(
 			    "company's "
 			    "name will not do",
 			    trader.principalId)};
-		registry.get<World::Principal>(Required(identities, Kind::Principal, trader.principalId)).npc =
+		registry.get<World::Principal>(identities.Require(Kind::Principal, trader.principalId)).npc =
 		    true;
 		std::vector<std::string> ships;
 		for (const auto [entity, ship, identity] :
 		     registry.view<const World::Ship, const World::Identity>().each())
-			if (registry.get<const World::Company>(Required(identities, Kind::Company, ship.companyId))
+			if (registry.get<const World::Company>(identities.Require(Kind::Company, ship.companyId))
 			        .principalId == trader.principalId)
 				ships.push_back(identity.id);
 		const Actor npc{Command::ActorKind::Principal, trader.principalId};

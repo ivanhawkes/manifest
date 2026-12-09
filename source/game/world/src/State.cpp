@@ -310,6 +310,45 @@ std::optional<std::string> Broken(const Fees &fees)
 }
 
 
+const Holding *Find(const Stock &stock, std::string_view venueId, std::string_view itemId)
+{
+	const auto found = std::ranges::find_if(
+	    stock.holdings,
+	    [&](const Holding &holding) { return holding.venueId == venueId && holding.itemId == itemId; });
+	return found == stock.holdings.end() ? nullptr : &*found;
+}
+
+
+std::uint64_t Carried(const Cargo &cargo)
+{
+	// Broken bounds the sum, so it cannot wrap.
+	std::uint64_t carried = cargo.opened.size();
+	for (const Lot &lot : cargo.lots)
+		carried += lot.totes;
+	return carried;
+}
+
+
+double Aboard(const Cargo &cargo, std::string_view itemId, double perTote)
+{
+	double aboard = 0.0;
+	if (const auto opened = std::ranges::find(cargo.opened, itemId, &Opened::itemId);
+	    opened != cargo.opened.end())
+		aboard = opened->quantity;
+	if (const auto lot = std::ranges::find(cargo.lots, itemId, &Lot::itemId); lot != cargo.lots.end())
+		aboard += static_cast<double>(lot->totes) * perTote;
+	return aboard;
+}
+
+
+bool Operational(const Facilities &facilities, Content::FacilityKind kind)
+{
+	return std::ranges::any_of(
+	    facilities.facilities,
+	    [&](const Facility &facility) { return facility.kind == kind && facility.operational; });
+}
+
+
 const ClassFees *Find(const Fees &fees, std::string_view padClass)
 {
 	const auto found = std::ranges::find(fees.classes, padClass, &ClassFees::padClass);

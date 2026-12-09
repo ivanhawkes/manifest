@@ -53,8 +53,7 @@ Report Capture(
 		line.asks.resize(std::min(line.asks.size(), kReportLevels));
 	}
 
-	const entt::entity market = identities.Find(Kind::Market, std::string{venueId});
-	JETTISON_VERIFY(market != entt::null);
+	const entt::entity market = identities.Require(Kind::Market, std::string{venueId});
 	const Sales &sales = registry.get<const Sales>(market);
 	for (const Sold &sold : sales.recent)
 		if (Line *pLine = sold.step >= daySince ? lineOf(sold.itemId) : nullptr)

@@ -982,7 +982,16 @@ struct Paid
 // Why a Stock or a Cargo breaks the rules above, for a load to refuse: none when it keeps them.
 std::optional<std::string> Broken(const Stock &stock);
 
+// The holding of the item at the venue, or null for none.
+const Holding *Find(const Stock &stock, std::string_view venueId, std::string_view itemId);
+
 std::optional<std::string> Broken(const Cargo &cargo);
+
+// The totes aboard, its opened totes taking a tote each.
+std::uint64_t Carried(const Cargo &cargo);
+
+// How much of the item is aboard, in its unit: its opened tote's, and its whole totes' of perTote each.
+double Aboard(const Cargo &cargo, std::string_view itemId, double perTote);
 
 std::optional<std::string> Broken(const Order &order);
 
@@ -1033,6 +1042,9 @@ const SkillRank *Find(const Knowledge &knowledge, std::string_view skillId);
 int RankOf(const Knowledge &knowledge, std::string_view skillId);
 
 std::optional<std::string> Broken(const Facilities &facilities);
+
+// Whether a facility of the kind is there and operational.
+bool Operational(const Facilities &facilities, Content::FacilityKind kind);
 
 std::optional<std::string> Broken(const Project &project);
 

@@ -92,24 +92,6 @@ std::int64_t Whole(double value)
 }
 
 
-std::uint64_t Held(const Query::CompanyView &company, std::string_view venueId, std::string_view itemId)
-{
-	for (const World::Holding &holding : company.holdings)
-		if (holding.venueId == venueId && holding.itemId == itemId)
-			return holding.available;
-	return 0;
-}
-
-
-std::uint64_t Aboard(const Query::ShipView &ship, std::string_view itemId)
-{
-	for (const World::Lot &lot : ship.cargo)
-		if (lot.itemId == itemId)
-			return lot.totes;
-	return 0;
-}
-
-
 ShipRow MakeShip(const Query::ShipView &ship)
 {
 	ShipRow row;
@@ -520,8 +502,8 @@ void ClientModel::MakeScreen()
 			good.boughtDay = line.boughtDay;
 			good.sold = line.sold;
 			good.soldDay = line.soldDay;
-			good.held = Held(company, docked, line.itemId);
-			good.aboard = Aboard(*ship, line.itemId);
+			good.held = Query::Held(company, docked, line.itemId);
+			good.aboard = Query::Aboard(*ship, line.itemId);
 			screen.goods.push_back(std::move(good));
 		}
 	}

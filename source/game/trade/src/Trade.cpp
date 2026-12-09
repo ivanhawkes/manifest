@@ -31,6 +31,7 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/World.h>
 
 namespace Manifest::Trade
 {
@@ -494,7 +495,7 @@ class Ledger
 
 	World::Account &Account(Kind kind, const std::string &id)
 	{
-		const entt::entity entity = Require(kind, id);
+		const entt::entity entity = m_identities.Require(kind, id);
 		return m_accounts.try_emplace(entity, m_registry.get<const World::Account>(entity))
 		    .first->second;
 	}
@@ -516,7 +517,7 @@ class Ledger
 	World::Holding &Holding(
 	    Kind owner, const std::string &ownerId, const std::string &venueId, const std::string &itemId)
 	{
-		const entt::entity entity = Require(owner, ownerId);
+		const entt::entity entity = m_identities.Require(owner, ownerId);
 		auto staged = m_holdings.find(std::tie(entity, venueId, itemId));
 		if (staged != m_holdings.end())
 			return staged->second;
@@ -578,13 +579,6 @@ class Ledger
 	}
 
   private:
-	entt::entity Require(Kind kind, const std::string &id) const
-	{
-		const entt::entity entity = m_identities.Find(kind, id);
-		JETTISON_VERIFY(entity != entt::null);
-		return entity;
-	}
-
 	entt::registry &m_registry;
 	World::Identities &m_identities;
 	std::map<entt::entity, World::Account> m_accounts;
@@ -629,8 +623,7 @@ void Record(
     entt::registry &registry, const Rules &rules, const std::string &venueId, const std::string &itemId,
     std::uint64_t step, std::uint64_t bought, std::uint64_t sold, std::int64_t price)
 {
-	const entt::entity market = rules.identities.Find(Kind::Market, venueId);
-	JETTISON_VERIFY(market != entt::null);
+	const entt::entity market = rules.identities.Require(Kind::Market, venueId);
 	World::Sales &sales = registry.get<World::Sales>(market);
 
 	// No report yet to be observed, at this step or after it, has a window reaching back so far.
@@ -831,8 +824,7 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		    lastPrice);
 	for (const auto &[companyId, price] : paid)
 	{
-		const entt::entity company = rules.identities.Find(Kind::Company, companyId);
-		JETTISON_VERIFY(company != entt::null);
+		const entt::entity company = rules.identities.Require(Kind::Company, companyId);
 		std::vector<World::PaidPrice> &prices = registry.get_or_emplace<World::Paid>(company).prices;
 		const auto at = std::ranges::lower_bound(prices, order.itemId, {}, &World::PaidPrice::itemId);
 		if (at != prices.end() && at->itemId == order.itemId)
@@ -842,14 +834,10 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 	}
 	if (order.remaining > 0 && rests)
 	{
-		std::optional<std::string> id = rules.identities.Issue(Kind::Order);
-
 		// No refusal can give back what the commit wrote.
-		if (!id)
-			throw std::overflow_error{"the order ID counter is exhausted"};
+		std::string id = rules.identities.MustIssue(Kind::Order);
 		order.sequence = rules.identities.LastIssued(Kind::Order);
-		const entt::entity created = rules.identities.Create(registry, Kind::Order, *std::move(id));
-		JETTISON_VERIFY(created != entt::null);
+		const entt::entity created = rules.identities.MustCreate(registry, Kind::Order, std::move(id));
 		registry.emplace<World::Order>(created, std::move(order));
 	}
 	return Result::Succeeded;
@@ -1233,23 +1221,14 @@ void Requote(SimWorld &world, const Rules &rules)
 // docs/economy.md, "How it works"; docs/architecture.md, "The step, in order".
 
 
-entt::entity Require(const Rules &rules, Kind kind, const std::string &id)
-{
-	const entt::entity entity = rules.identities.Find(kind, id);
-	JETTISON_VERIFY(entity != entt::null);
-	return entity;
-}
-
-
 // The totes of the item the owner has free at the venue.
 std::uint64_t Available(
     const entt::registry &registry, entt::entity owner, const std::string &venueId,
     const std::string &itemId)
 {
-	for (const World::Holding &holding : registry.get<const World::Stock>(owner).holdings)
-		if (holding.venueId == venueId && holding.itemId == itemId)
-			return holding.available;
-	return 0;
+	const World::Holding *pHolding =
+	    World::Find(registry.get<const World::Stock>(owner), venueId, itemId);
+	return pHolding == nullptr ? 0 : pHolding->available;
 }
 
 
@@ -1324,14 +1303,11 @@ bool Workable(
 {
 	if (row.pUnlock == nullptr)
 		return true;
-	const entt::entity region = Require(rules, Kind::Region, regionId);
-	const auto &facilities = registry.get<const World::Facilities>(region).facilities;
+	const entt::entity region = rules.identities.Require(Kind::Region, regionId);
 	return std::ranges::binary_search(
 	           registry.get<const World::Knowledge>(region).recipes, row.pRecipe->recipeId) &&
 	       (!row.pUnlock->facility ||
-	        std::ranges::any_of(
-	            facilities, [&](const World::Facility &facility)
-	            { return facility.kind == row.pUnlock->facility && facility.operational; }));
+	        World::Operational(registry.get<const World::Facilities>(region), *row.pUnlock->facility));
 }
 
 
@@ -1428,12 +1404,12 @@ void Produce(SimWorld &world, const Rules &rules)
 	{
 		if (economy.made.empty())
 			continue;
-		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
+		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 		const World::Region &region = registry.get<const World::Region>(regionEntity);
 		const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
 		const double rate = WorkedAt(rules, region);
 		const int taxBps = region.wageTaxBps;
-		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 		World::Production production = registry.get<const World::Production>(employer);
 		Ledger ledger{registry, rules.identities};
 		for (const Row &row : economy.made)
@@ -1491,12 +1467,12 @@ void Payroll(SimWorld &world, const Rules &rules)
 	entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
-		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 		World::Production production = registry.get<const World::Production>(employer);
 		if (production.batches.empty())
 			continue;
 		const int taxBps =
-		    registry.get<const World::Region>(Require(rules, Kind::Region, economy.regionId))
+		    registry.get<const World::Region>(rules.identities.Require(Kind::Region, economy.regionId))
 		        .wageTaxBps;
 		Ledger ledger{registry, rules.identities};
 		for (World::Batch &batch : production.batches)
@@ -1566,7 +1542,8 @@ void Sell(SimWorld &world, const Rules &rules)
 			continue;
 		CancelAll(world, rules, Kind::Employer, economy.regionId);
 		const std::vector<World::Holding> holdings =
-		    registry.get<const World::Stock>(Require(rules, Kind::Employer, economy.regionId)).holdings;
+		    registry.get<const World::Stock>(rules.identities.Require(Kind::Employer, economy.regionId))
+		        .holdings;
 		const auto kept = KeptInputs(registry, rules, economy);
 		for (const World::Holding &holding : holdings)
 		{
@@ -1620,7 +1597,7 @@ std::uint64_t BuyTotes(
     const std::string &venueId, const std::string &itemId, std::uint64_t wanted, std::int64_t limit,
     std::int64_t credits)
 {
-	const entt::entity owner = Require(rules, kind, regionId);
+	const entt::entity owner = rules.identities.Require(kind, regionId);
 	const std::optional<std::int64_t> perTote =
 	    PerTote(limit, rules.unitsPerTote.at(itemId), rules.feeBps);
 	if (!perTote || credits < 0)
@@ -1657,9 +1634,9 @@ void Supply(SimWorld &world, const Rules &rules)
 	{
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
 			continue;
-		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
-		const entt::entity account = Require(rules, Kind::EmployerAccount, economy.regionId);
+		const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
 
 		// What the rows before have of what is held, so two rows do not count one tote.
 		std::map<std::pair<std::string, std::string>, std::uint64_t> claimed;
@@ -1718,7 +1695,7 @@ void Buy(
     double shortfall, double markup)
 {
 	const entt::registry &registry = world.Registry();
-	const entt::entity account = Require(rules, Kind::HouseholdAccount, economy.regionId);
+	const entt::entity account = rules.identities.Require(Kind::HouseholdAccount, economy.regionId);
 	std::vector<std::tuple<std::int64_t, std::int64_t, std::string>> asks;
 	for (const std::string &itemId : items)
 	{
@@ -1845,15 +1822,15 @@ void Households(SimWorld &world, const Rules &rules)
 	entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
-		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
+		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 		const double population = registry.get<const World::Region>(regionEntity).population;
-		const entt::entity household = Require(rules, Kind::Household, economy.regionId);
+		const entt::entity household = rules.identities.Require(Kind::Household, economy.regionId);
 		std::vector<NeedMet> met;
 		World::Pantry pantry = registry.get<const World::Pantry>(household);
 		const Content::TuningDefinition &tuning = rules.pContent->tuning;
 		const std::vector<Content::PopulationClass> &classes = tuning.classes;
 		JETTISON_VERIFY(pantry.classes.size() == classes.size());
-		const entt::entity account = Require(rules, Kind::HouseholdAccount, economy.regionId);
+		const entt::entity account = rules.identities.Require(Kind::HouseholdAccount, economy.regionId);
 		const auto balance = [&]
 		{ return static_cast<double>(registry.get<const World::Account>(account).balance); };
 		std::vector<double> people;
@@ -1922,7 +1899,7 @@ void Households(SimWorld &world, const Rules &rules)
 			{
 				if (need.needId == tuning.happiness.varietyNeedId && !need.items.empty())
 				{
-					const entt::entity broker = Require(rules, Kind::Broker, economy.venueId);
+					const entt::entity broker = rules.identities.Require(Kind::Broker, economy.venueId);
 					const auto sold = [&](const std::string &itemId)
 					{ return Available(registry, broker, economy.venueId, itemId) > 0; };
 					variety = static_cast<double>(std::ranges::count_if(need.items, sold)) /
@@ -1985,12 +1962,10 @@ Result Directs(
 	const entt::entity entity = rules.identities.Find(Kind::Region, regionId);
 	if (entity == entt::null)
 		return Result::UnknownTarget;
-	const entt::entity governor =
-	    rules.identities.Find(Kind::Organisation, registry.get<const World::Region>(entity).governorId);
-	if (governor == entt::null)
-		return Result::NotAuthorised;
-	const std::string &director = registry.get<const World::Organisation>(governor).principalId;
-	return director.empty() || director != actor.id ? Result::NotAuthorised : Result::Succeeded;
+	const std::optional<std::string_view> director =
+	    World::DirectorOf(registry, rules.identities, registry.get<const World::Region>(entity));
+	return !director || director->empty() || *director != actor.id ? Result::NotAuthorised
+	                                                               : Result::Succeeded;
 }
 
 
@@ -2004,7 +1979,7 @@ Result QuotaSet(SimWorld &world, const Rules &rules, const Actor &actor, const S
 		return Result::InvalidQuantity;
 	if (set.quotaBps > rules.pContent->tuning.overwork.maxBps)
 		return Result::RateTooHigh;
-	world.Registry().get<World::Region>(Require(rules, Kind::Region, set.regionId)).quotaBps =
+	world.Registry().get<World::Region>(rules.identities.Require(Kind::Region, set.regionId)).quotaBps =
 	    set.quotaBps;
 	return Result::Succeeded;
 }
@@ -2017,7 +1992,8 @@ Result WageTaxSet(SimWorld &world, const Rules &rules, const Actor &actor, const
 	if (const Result directs = Directs(registry, rules, actor, set.regionId);
 	    directs != Result::Succeeded)
 		return directs;
-	World::Region &region = registry.get<World::Region>(Require(rules, Kind::Region, set.regionId));
+	World::Region &region =
+	    registry.get<World::Region>(rules.identities.Require(Kind::Region, set.regionId));
 	if (set.rateBps < rules.wageTax.minBps)
 		return Result::InvalidQuantity;
 	if (set.rateBps > rules.wageTax.maxBps)
@@ -2039,7 +2015,7 @@ Result BasicIncomeSet(
 	if (set.perThousand > rules.pContent->tuning.economy.basicIncome.most)
 		return Result::RateTooHigh;
 	World::Region &region =
-	    world.Registry().get<World::Region>(Require(rules, Kind::Region, set.regionId));
+	    world.Registry().get<World::Region>(rules.identities.Require(Kind::Region, set.regionId));
 	region.basicIncomeOn = set.enabled;
 	region.basicIncome = set.perThousand;
 	return Result::Succeeded;
@@ -2057,14 +2033,16 @@ void Steer(SimWorld &world, const Rules &rules)
 	for (const Economy &economy : rules.economies)
 	{
 		World::Region &region =
-		    registry.get<World::Region>(Require(rules, Kind::Region, economy.regionId));
+		    registry.get<World::Region>(rules.identities.Require(Kind::Region, economy.regionId));
 		const entt::entity governor = rules.identities.Find(Kind::Organisation, region.governorId);
 		if (governor == entt::null ||
 		    !registry.get<const World::Organisation>(governor).principalId.empty())
 			continue;
-		const auto treasury = static_cast<double>(
-		    registry.get<const World::Account>(Require(rules, Kind::PublicAccount, economy.regionId))
-		        .balance);
+		const auto treasury =
+		    static_cast<double>(registry
+		                            .get<const World::Account>(
+		                                rules.identities.Require(Kind::PublicAccount, economy.regionId))
+		                            .balance);
 		const double commitments = region.population * rule.reservePerPerson;
 		if (treasury < commitments)
 			region.wageTaxBps += rule.stepBps;
@@ -2093,12 +2071,12 @@ void Upkeep(SimWorld &world, const Rules &rules)
 	for (const Economy &economy : rules.economies)
 	{
 		auto &knowledge =
-		    registry.get<World::Knowledge>(Require(rules, Kind::Region, economy.regionId));
+		    registry.get<World::Knowledge>(rules.identities.Require(Kind::Region, economy.regionId));
 		if (knowledge.skills.empty() || economy.venueId.empty())
 			continue;
-		const entt::entity employer = Require(rules, Kind::Employer, economy.regionId);
+		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
-		const entt::entity account = Require(rules, Kind::EmployerAccount, economy.regionId);
+		const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
 		const auto recycling = static_cast<std::size_t>(World::RankOf(knowledge, ranks.recyclingSkill));
 		const double recycled = recycling == 0 || ranks.recycled.empty()
 		                            ? 0.0
@@ -2207,11 +2185,11 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 	{
 		if (economy.made.empty())
 			continue;
-		const entt::entity regionEntity = Require(rules, Kind::Region, economy.regionId);
+		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 		const World::Region &region = registry.get<const World::Region>(regionEntity);
 		const double work = world.FixedStep() * WorkedAt(rules, region);
 		visit(
-		    economy, Require(rules, Kind::Employer, economy.regionId), work,
+		    economy, rules.identities.Require(Kind::Employer, economy.regionId), work,
 		    registry.get<const World::Knowledge>(regionEntity));
 	}
 }
@@ -2253,7 +2231,7 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 				              registry, rules, economy, row, planned->totes,
 				              Available(registry, employer, row.venueId, row.itemId)) &&
 				          registry.get<const World::Account>(
-				                      Require(rules, Kind::EmployerAccount, economy.regionId))
+				                      rules.identities.Require(Kind::EmployerAccount, economy.regionId))
 				                  .balance >= planned->wages &&
 				          Workable(registry, rules, economy.regionId, row) &&
 				          std::ranges::all_of(
@@ -2268,12 +2246,10 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 			    if (batch->progress >= batch->duration)
 			    {
 				    // Finished and waiting for room, which only a turn's sales or a trade makes.
-				    const auto &holdings = registry.get<const World::Stock>(employer).holdings;
-				    const auto held = std::ranges::find_if(
-				        holdings, [&](const World::Holding &holding)
-				        { return holding.venueId == row.venueId && holding.itemId == row.itemId; });
+				    const World::Holding *pHeld = World::Find(
+				        registry.get<const World::Stock>(employer), row.venueId, row.itemId);
 				    const std::uint64_t stocked =
-				        held == holdings.end() ? 0 : held->available + held->reserved;
+				        pHeld == nullptr ? 0 : pHeld->available + pHeld->reserved;
 				    due = stocked <= Core::kMaxWarehouseTotes - batch->totes;
 				    continue;
 			    }
@@ -2597,8 +2573,8 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 	double phase = 0.0;
 	for (const Economy &economy : rules->economies)
 	{
-		World::Production &production =
-		    registry.get<World::Production>(Require(*rules, Kind::Employer, economy.regionId));
+		World::Production &production = registry.get<World::Production>(
+		    rules->identities.Require(Kind::Employer, economy.regionId));
 		Ledger ledger{registry, identities};
 		for (const Row &row : economy.made)
 		{
@@ -2679,10 +2655,11 @@ std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules)
 		if (economy.venueId.empty())
 			continue;
 		const double population =
-		    registry.get<const World::Region>(Require(*pRules, Kind::Region, economy.regionId))
+		    registry
+		        .get<const World::Region>(pRules->identities.Require(Kind::Region, economy.regionId))
 		        .population;
-		const World::Pantry &pantry =
-		    registry.get<const World::Pantry>(Require(*pRules, Kind::Household, economy.regionId));
+		const World::Pantry &pantry = registry.get<const World::Pantry>(
+		    pRules->identities.Require(Kind::Household, economy.regionId));
 		for (const Need &need : pRules->needs)
 		{
 			const auto unmet = std::ranges::find(pantry.unmet, need.needId, &World::Unmet::needId);

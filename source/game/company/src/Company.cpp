@@ -279,17 +279,6 @@ std::optional<World::Fuel> FuelTanks(
 }
 
 
-// The totes aboard, its opened totes taking a tote each.
-std::uint64_t Carried(const World::Cargo &cargo)
-{
-	// World::Broken bounds the sum, so it cannot wrap.
-	std::uint64_t carried = cargo.opened.size();
-	for (const World::Lot &lot : cargo.lots)
-		carried += lot.totes;
-	return carried;
-}
-
-
 // The ships connected to the venue's life support.
 int Connected(const entt::registry &registry, std::string_view venueId)
 {
@@ -297,25 +286,6 @@ int Connected(const entt::registry &registry, std::string_view venueId)
 	for (const auto [entity, lifeSupport] : registry.view<const World::LifeSupport>().each())
 		connected += lifeSupport.connectedTo == venueId ? 1 : 0;
 	return connected;
-}
-
-
-// A new ID of the kind. An exhausted counter stops the step: no rejection can give back the IDs
-// issued before it.
-std::string Issued(World::Identities &identities, Kind kind)
-{
-	std::optional<std::string> issued = identities.Issue(kind);
-	if (!issued)
-		throw std::overflow_error{"an ID counter is exhausted"};
-	return *std::move(issued);
-}
-
-
-entt::entity Created(SimWorld &world, World::Identities &identities, Kind kind, std::string id)
-{
-	const entt::entity created = identities.Create(world.Registry(), kind, std::move(id));
-	JETTISON_VERIFY(created != entt::null);
-	return created;
 }
 
 
@@ -328,7 +298,7 @@ void Commissioned(
     entt::entity pad, bool connected)
 {
 	entt::registry &registry = world.Registry();
-	const entt::entity ship = Created(world, rules.identities, Kind::Ship, shipId);
+	const entt::entity ship = rules.identities.MustCreate(world.Registry(), Kind::Ship, shipId);
 	registry.emplace<World::Ship>(ship, companyId, hullId, venueId, std::move(name));
 	registry.emplace<World::Cargo>(ship);
 	const Core::ShipClassSpec &hull = *rules.hulls.at(hullId);
@@ -446,15 +416,16 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 	if (Connected(registry, venueId) >= rules.connections.at(venueId))
 		return Result::NoServiceFree;
 
-	const std::string companyId = Issued(identities, Kind::Company);
-	const std::string shipId = Issued(identities, Kind::Ship);
-	const entt::entity principal = Created(world, identities, Kind::Principal, provision.principalId);
+	const std::string companyId = identities.MustIssue(Kind::Company);
+	const std::string shipId = identities.MustIssue(Kind::Ship);
+	const entt::entity principal =
+	    identities.MustCreate(world.Registry(), Kind::Principal, provision.principalId);
 	registry.emplace<World::Principal>(principal, provision.displayName);
-	const entt::entity company = Created(world, identities, Kind::Company, companyId);
+	const entt::entity company = identities.MustCreate(world.Registry(), Kind::Company, companyId);
 	registry.emplace<World::Company>(company, provision.principalId, std::string{companyName});
 	registry.emplace<World::Stock>(company);
 	registry.emplace<World::Account>(
-	    Created(world, identities, Kind::CompanyAccount, companyId),
+	    identities.MustCreate(world.Registry(), Kind::CompanyAccount, companyId),
 	    rules.content.tuning.company.startingCredits);
 	world.Events().Emit(
 	    World::Activity{
@@ -509,7 +480,7 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 	        .credits = -grant->price});
 	registry.get_or_emplace<World::Claims>(company).grants.push_back(claim.grantId);
 	Commissioned(
-	    world, rules, Issued(rules.identities, Kind::Ship),
+	    world, rules, rules.identities.MustIssue(Kind::Ship),
 	    DefaultShipName(registry.get<const World::Company>(company).displayName, ships + 1), companyId,
 	    grant->hullId, grant->venueId, pad,
 	    Connected(registry, grant->venueId) < rules.connections.at(grant->venueId));
@@ -582,9 +553,9 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	if (treasury.balance > Core::kMaxCredits - price)
 		return Result::CapacityExceeded;
 
-	const std::string organisationId = Issued(identities, Kind::Organisation);
+	const std::string organisationId = identities.MustIssue(Kind::Organisation);
 	registry.emplace<World::Organisation>(
-	    Created(world, identities, Kind::Organisation, organisationId),
+	    identities.MustCreate(world.Registry(), Kind::Organisation, organisationId),
 	    Content::OrganisationKind::Polity, found.displayName, actor.id);
 	registry.get<World::Region>(region).governorId = organisationId;
 	TakeGates(registry, rules, found.regionId, organisationId, found.companyId);
@@ -641,10 +612,10 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 		organisationId = registry.get<const World::Identity>(polity).id;
 	else
 	{
-		organisationId = Issued(identities, Kind::Organisation);
+		organisationId = identities.MustIssue(Kind::Organisation);
 		std::string name = registry.get<const World::Company>(company).displayName;
 		registry.emplace<World::Organisation>(
-		    Created(world, identities, Kind::Organisation, organisationId),
+		    identities.MustCreate(world.Registry(), Kind::Organisation, organisationId),
 		    Content::OrganisationKind::Polity, std::move(name), actor.id);
 	}
 	registry.get<World::Region>(region).governorId = organisationId;
@@ -773,10 +744,7 @@ std::variant<entt::entity, Result> Owned(
 	const entt::entity ship = rules.identities.Find(Kind::Ship, shipId);
 	if (ship == entt::null)
 		return Result::UnknownTarget;
-	const entt::entity company =
-	    rules.identities.Find(Kind::Company, registry.get<World::Ship>(ship).companyId);
-	JETTISON_VERIFY(company != entt::null);
-	if (registry.get<World::Company>(company).principalId != actor.id)
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
 		return Result::NotAuthorised;
 	return ship;
 }
@@ -816,11 +784,9 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 	{
 		if (!held || holding->available < move.totes)
 			return Result::InsufficientStock;
-		std::uint64_t free =
+		const std::uint64_t hold =
 		    rules.identities.Hold(ship, registry.try_get<World::Systems>(shipEntity)).value_or(0);
-		for (const World::Lot &aboardLot : cargo.lots)
-			free -= std::min(free, aboardLot.totes);
-		free -= std::min<std::uint64_t>(free, cargo.opened.size());
+		const std::uint64_t free = hold - std::min(hold, World::Carried(cargo));
 		if (move.totes > free)
 			return Result::CapacityExceeded;
 
@@ -855,20 +821,6 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 	else
 		stock.holdings.insert(holding, {move.venueId, move.itemId, move.totes, 0});
 	return Result::Succeeded;
-}
-
-
-// How much of the item is aboard, in its unit: its opened tote's and its whole totes'.
-double Aboard(const World::Cargo &cargo, std::string_view itemId, double perTote)
-{
-	double aboard = 0.0;
-	if (const auto opened = std::ranges::find(cargo.opened, itemId, &World::Opened::itemId);
-	    opened != cargo.opened.end())
-		aboard = opened->quantity;
-	if (const auto lot = std::ranges::find(cargo.lots, itemId, &World::Lot::itemId);
-	    lot != cargo.lots.end())
-		aboard += static_cast<double>(lot->totes) * perTote;
-	return aboard;
 }
 
 
@@ -927,7 +879,7 @@ Result Refilled(SimWorld &world, const Rules &rules, const Actor &actor, const S
 		return Result::CapacityExceeded;
 	World::Cargo &cargo = registry.get<World::Cargo>(ship);
 	const std::string &oxygen = rules.content.tuning.lifeSupport.oxygenItemId;
-	const double aboard = Aboard(cargo, oxygen, rules.oxygenPerTote);
+	const double aboard = World::Aboard(cargo, oxygen, rules.oxygenPerTote);
 	if (aboard <= 0.0)
 		return Result::InsufficientStock;
 
@@ -956,7 +908,7 @@ Result Replaced(SimWorld &world, const Rules &rules, const Actor &actor, const S
 		return Result::CapacityExceeded;
 	World::Cargo &cargo = registry.get<World::Cargo>(ship);
 	const std::string &cartridge = rules.content.tuning.lifeSupport.cartridgeItemId;
-	if (Aboard(cargo, cartridge, rules.cartridgesPerTote) < 1.0)
+	if (World::Aboard(cargo, cartridge, rules.cartridgesPerTote) < 1.0)
 		return Result::InsufficientStock;
 
 	// A piece is a whole cartridge: less than one left of a tote is none.
@@ -1026,12 +978,12 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	// for them, loaded as Load would.
 	const std::uint64_t hold =
 	    rules.identities.Hold(record, registry.try_get<World::Systems>(ship)).value_or(0);
-	const std::uint64_t carried = Carried(registry.get<World::Cargo>(ship));
+	const std::uint64_t carried = World::Carried(registry.get<World::Cargo>(ship));
 	const double kilogramsPerTote = pelletsPerTote * kilogramsPerUnit;
 	const std::uint64_t wanted = std::min(
 	    PelletTotes(
 	        fuel, tanks->pellets, registry.get<World::Fuel>(ship).pellets,
-	        Aboard(registry.get<World::Cargo>(ship), pellets, pelletsPerTote) * kilogramsPerUnit,
+	        World::Aboard(registry.get<World::Cargo>(ship), pellets, pelletsPerTote) * kilogramsPerUnit,
 	        kilogramsPerTote),
 	    hold > carried ? hold - carried : 0);
 	if (wanted > 0)
@@ -1052,7 +1004,7 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 
 	// In units: whole ones of an item traded by the unit, as far as they fit.
 	const double fits = byTheUnit ? std::floor(space / kilogramsPerUnit) : space;
-	if (const double given = std::min(fits, Aboard(cargo, pellets, pelletsPerTote)); given > 0.0)
+	if (const double given = std::min(fits, World::Aboard(cargo, pellets, pelletsPerTote)); given > 0.0)
 	{
 		const auto sealed = [&]
 		{
@@ -1130,7 +1082,7 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 
 	// A system that took room away could leave the cargo aboard more than the hold.
 	const std::optional<std::uint64_t> hold = Hold(rules, ship, &systems);
-	if (!hold || *hold < Carried(registry.get<World::Cargo>(shipEntity)))
+	if (!hold || *hold < World::Carried(registry.get<World::Cargo>(shipEntity)))
 		return Result::CapacityExceeded;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, ship.companyId));
@@ -1433,8 +1385,7 @@ void Berth(SimWorld &world, const Rules &rules)
 	for (const entt::entity ship : ships)
 	{
 		const World::Ship &record = registry.get<const World::Ship>(ship);
-		const entt::entity market = rules.identities.Find(Kind::Market, record.dockedAt);
-		JETTISON_VERIFY(market != entt::null);
+		const entt::entity market = rules.identities.Require(Kind::Market, record.dockedAt);
 		const World::Fees &fees = registry.get<const World::Fees>(market);
 		const World::ClassFees *pClass =
 		    World::Find(fees, Content::FeeClass(rules.content, record.hullId));

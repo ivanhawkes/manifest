@@ -142,6 +142,67 @@ TEST_CASE("Issued IDs count up, skip one already held and are never issued twice
 }
 
 
+TEST_CASE("A required, a created and an issued identity, and the number an issued ID holds")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const std::string companyId = hosted.identities.MustIssue(Kind::Company);
+	CHECK(companyId == "Company1");
+	const entt::entity company = hosted.identities.MustCreate(registry, Kind::Company, companyId);
+	CHECK(hosted.identities.Require(Kind::Company, companyId) == company);
+
+	CHECK(IssuedNumber(Kind::Company, "Company12") == 12);
+	CHECK(IssuedNumber(Kind::Ship, "Ship1") == 1);
+	CHECK_FALSE(IssuedNumber(Kind::Company, "Ship1"));
+	CHECK_FALSE(IssuedNumber(Kind::Company, "Company"));
+	CHECK_FALSE(IssuedNumber(Kind::Company, "Company1x"));
+	CHECK_FALSE(IssuedNumber(Kind::Company, "Company-1"));
+}
+
+
+TEST_CASE("A region's director, a ship's owner, and what a cargo, a stock and facilities hold")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	Identities &identities = hosted.identities;
+	const entt::entity player = identities.MustCreate(registry, Kind::Organisation, "Player");
+	registry.emplace<Organisation>(player).principalId = "Ada";
+	registry.emplace<Organisation>(identities.MustCreate(registry, Kind::Organisation, "Ai"));
+	Region region;
+	CHECK_FALSE(DirectorOf(registry, identities, region));
+	region.governorId = "Player";
+	CHECK(DirectorOf(registry, identities, region) == "Ada");
+	region.governorId = "Ai";
+	CHECK(DirectorOf(registry, identities, region) == "");
+	region.governorId = "Nobody";
+	CHECK_FALSE(DirectorOf(registry, identities, region));
+
+	registry.emplace<Company>(identities.MustCreate(registry, Kind::Company, "Company1")).principalId =
+	    "Ada";
+	const entt::entity ship = identities.MustCreate(registry, Kind::Ship, "Ship1");
+	registry.emplace<Ship>(ship).companyId = "Company1";
+	CHECK(Owns(registry, identities, "Ada", ship));
+	CHECK_FALSE(Owns(registry, identities, "Bea", ship));
+
+	const Cargo cargo{{{"ItemA", 3}, {"ItemB", 2}}, {{"ItemA", 0.5}}};
+	CHECK(Carried(cargo) == 6);
+	CHECK(Aboard(cargo, "ItemA", 10.0) == 30.5);
+	CHECK(Aboard(cargo, "ItemB", 10.0) == 20.0);
+	CHECK(Aboard(cargo, "ItemC", 10.0) == 0.0);
+
+	const Stock stock{{{"VenueA", "ItemA", 4, 1}, {"VenueB", "ItemA", 2, 0}}};
+	REQUIRE(Find(stock, "VenueB", "ItemA") != nullptr);
+	CHECK(Find(stock, "VenueB", "ItemA")->available == 2);
+	CHECK(Find(stock, "VenueA", "ItemB") == nullptr);
+
+	Facilities facilities;
+	facilities.facilities = {{"Shop", Manifest::Content::FacilityKind::Workshop, false}};
+	CHECK_FALSE(Operational(facilities, Manifest::Content::FacilityKind::Workshop));
+	facilities.facilities.front().operational = true;
+	CHECK(Operational(facilities, Manifest::Content::FacilityKind::Workshop));
+}
+
+
 TEST_CASE("A load rebuilds the lookup from the saved entities")
 {
 	Hosted hosted;

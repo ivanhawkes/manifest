@@ -38,6 +38,9 @@ struct IdentityCounters
 	std::map<Kind, std::uint64_t> issued;
 };
 
+// The n of an ID Issue gives the kind, "<Kind>n"; none for any other ID.
+std::optional<std::uint64_t> IssuedNumber(Kind kind, std::string_view id);
+
 // The hosted world's names: the lookup from a kind and ID to its entity, and the counters new IDs
 // come from. The counters are saved; the lookup is derived from the entities' Identity components
 // and rebuilt on every load. An entity with an Identity is created through Create and no other way,
@@ -61,6 +64,16 @@ class Identities final : public Jettison::Sim::WorldService
 	// kind's counter is exhausted. A kind that is not issued (a region, an account) is a programming
 	// error.
 	std::optional<std::string> Issue(Kind kind);
+
+	// Find, for an entity the world must hold: a miss is a programming error.
+	entt::entity Require(Kind kind, const std::string &id) const;
+
+	// Create, for an ID the caller has checked is new: a refusal is a programming error.
+	entt::entity MustCreate(entt::registry &registry, Kind kind, std::string id);
+
+	// Issue, where no refusal could give back what the step has written already: an exhausted counter
+	// throws std::overflow_error, which stops the step.
+	std::string MustIssue(Kind kind);
 
 	// The n of the kind's last ID Issue gave, 0 before the first.
 	std::uint64_t LastIssued(Kind kind) const

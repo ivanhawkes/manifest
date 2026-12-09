@@ -30,8 +30,7 @@ Snapshot Observe(
 	{
 		if (actor.kind != Command::ActorKind::Administrator && company.principalId != actor.id)
 			continue;
-		const entt::entity account = identities.Find(World::Kind::CompanyAccount, identity.id);
-		JETTISON_VERIFY(account != entt::null);
+		const entt::entity account = identities.Require(World::Kind::CompanyAccount, identity.id);
 		snapshot.companies.push_back(
 		    {identity.id,
 		     company.displayName,
@@ -99,8 +98,7 @@ Snapshot Observe(
 			for (const World::Report &published : markets.pPublished->reports)
 			{
 				const World::Report &report = *markets.Find(published.venueId);
-				const entt::entity market = identities.Find(World::Kind::Market, report.venueId);
-				JETTISON_VERIFY(market != entt::null);
+				const entt::entity market = identities.Require(World::Kind::Market, report.venueId);
 				snapshot.markets.push_back(
 				    {report, report.source == World::Source::Docked,
 				     registry.get<World::Fees>(market)});
@@ -124,8 +122,8 @@ Snapshot Observe(
 		std::string_view director;
 		if (!region.governorId.empty())
 		{
-			const entt::entity governor = identities.Find(World::Kind::Organisation, region.governorId);
-			JETTISON_VERIFY(governor != entt::null);
+			const entt::entity governor =
+			    identities.Require(World::Kind::Organisation, region.governorId);
 			const World::Organisation &organisation = registry.get<World::Organisation>(governor);
 			view.governorName = organisation.displayName;
 			view.playerGoverned = !organisation.principalId.empty();
@@ -135,8 +133,7 @@ Snapshot Observe(
 		if (actor.kind != Command::ActorKind::Administrator &&
 		    (director.empty() || director != actor.id))
 			continue;
-		const entt::entity treasury = identities.Find(World::Kind::PublicAccount, identity.id);
-		JETTISON_VERIFY(treasury != entt::null);
+		const entt::entity treasury = identities.Require(World::Kind::PublicAccount, identity.id);
 		view.treasury = registry.get<World::Account>(treasury).balance;
 		view.development = Copied(registry.try_get<World::Development>(entity));
 	}
@@ -177,5 +174,23 @@ Snapshot Observe(
 		std::ranges::sort(
 		    region.queue, {}, [](const ProjectView &view) { return view.project.queued; });
 	return snapshot;
+}
+
+
+std::uint64_t Held(const CompanyView &company, std::string_view venueId, std::string_view itemId)
+{
+	for (const World::Holding &holding : company.holdings)
+		if (holding.venueId == venueId && holding.itemId == itemId)
+			return holding.available;
+	return 0;
+}
+
+
+std::uint64_t Aboard(const ShipView &ship, std::string_view itemId)
+{
+	for (const World::Lot &lot : ship.cargo)
+		if (lot.itemId == itemId)
+			return lot.totes;
+	return 0;
 }
 } // namespace Manifest::Query

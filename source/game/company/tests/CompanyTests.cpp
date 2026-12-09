@@ -176,24 +176,12 @@ struct Hosted
 };
 
 
-// The company's available totes of the item at the venue, 0 where it holds none.
-std::uint64_t AtVenue(const CompanyView &company, std::string_view venueId, std::string_view itemId)
-{
-	for (const World::Holding &holding : company.holdings)
-		if (holding.venueId == venueId && holding.itemId == itemId)
-			return holding.available;
-	return 0;
-}
-
-
 // The totes of the item aboard the company's ship, 0 where it carries none.
 std::uint64_t Aboard(const CompanyView &company, std::string_view shipId, std::string_view itemId)
 {
 	for (const Manifest::Query::ShipView &ship : company.ships)
 		if (ship.shipId == shipId)
-			for (const World::Lot &lot : ship.cargo)
-				if (lot.itemId == itemId)
-					return lot.totes;
+			return Manifest::Query::Aboard(ship, itemId);
 	return 0;
 }
 
@@ -594,7 +582,7 @@ TEST_CASE("Loading and unloading conserve the goods between the venue and the ho
 	auto split = [&](std::uint64_t atVenue, std::uint64_t aboard)
 	{
 		const CompanyView ada = hosted.Seen(kAda);
-		CHECK(AtVenue(ada, "VenueKaupangr", "ItemCopper") == atVenue);
+		CHECK(Manifest::Query::Held(ada, "VenueKaupangr", "ItemCopper") == atVenue);
 		CHECK(Aboard(ada, "Ship1", "ItemCopper") == aboard);
 
 		// Nothing is kept as a record of zero.
@@ -758,7 +746,7 @@ TEST_CASE("A warehouse holds at most its limit of one item for one owner")
 	    {"VenueKaupangr", "ItemCopper", Manifest::Core::kMaxWarehouseTotes - 2, 1}};
 	CHECK(hosted.Unload(kAda, one) == Result::Succeeded);
 	CHECK(
-	    AtVenue(hosted.Seen(kAda), "VenueKaupangr", "ItemCopper") ==
+	    Manifest::Query::Held(hosted.Seen(kAda), "VenueKaupangr", "ItemCopper") ==
 	    Manifest::Core::kMaxWarehouseTotes - 1);
 }
 
@@ -811,7 +799,7 @@ TEST_CASE(
 	CHECK(hosted.Load(kAda, beas) == Result::NotAuthorised);
 	CHECK(hosted.Load(kAda, adas) == Result::Succeeded);
 	CHECK(hosted.Unload(kBea, adas) == Result::NotAuthorised);
-	CHECK(AtVenue(hosted.Seen(kAda), "VenueJorvik", "ItemCopper") == 1);
+	CHECK(Manifest::Query::Held(hosted.Seen(kAda), "VenueJorvik", "ItemCopper") == 1);
 	CHECK(Aboard(hosted.Seen(kAda), "Ship1", "ItemCopper") == 1);
 	CHECK(hosted.Seen(kBea) == bea);
 }
@@ -1191,7 +1179,7 @@ TEST_CASE("Requests run in their step in admission order, the later seeing what 
 	CHECK(hosted.Outcome(kAda, 1) == Result::Succeeded);
 	CHECK(hosted.Outcome(kAda, 2) == Result::InsufficientStock);
 	CHECK(hosted.requests.Outcome(kAda, 2)->step == hosted.requests.Outcome(kAda, 1)->step);
-	CHECK(AtVenue(hosted.Seen(kAda), "VenueJorvik", "ItemCopper") == 4);
+	CHECK(Manifest::Query::Held(hosted.Seen(kAda), "VenueJorvik", "ItemCopper") == 4);
 	CHECK(Aboard(hosted.Seen(kAda), "Ship1", "ItemCopper") == 6);
 	CHECK(hosted.Outcome(kHost, 2) == Result::Succeeded);
 	CHECK(hosted.Outcome(kHost, 3) == Result::Succeeded);
@@ -1282,7 +1270,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 	CHECK(hosted.Outcome(kBea, 3) == Result::Succeeded);
 	const CompanyView adas = hosted.Seen(kAda);
 	CHECK(adas.displayName == "Ada's");
-	CHECK(AtVenue(adas, "VenueJorvik", "ItemCopper") == 7);
+	CHECK(Manifest::Query::Held(adas, "VenueJorvik", "ItemCopper") == 7);
 	CHECK(Aboard(adas, "Ship1", "ItemCopper") == 3);
 	CHECK(hosted.Seen(kBea).holdings == std::vector<World::Holding>{{"VenueJorvik", "ItemTin", 3, 0}});
 

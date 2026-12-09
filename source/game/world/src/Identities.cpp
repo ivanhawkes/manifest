@@ -1,5 +1,6 @@
 #include <manifest/world/Identities.h>
 
+#include <charconv>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -69,6 +70,46 @@ entt::entity Identities::Find(Kind kind, const std::string &id) const
 {
 	const auto found = m_index.find({kind, id});
 	return found == m_index.end() ? entt::null : found->second;
+}
+
+
+entt::entity Identities::Require(Kind kind, const std::string &id) const
+{
+	const entt::entity entity = Find(kind, id);
+	JETTISON_VERIFY(entity != entt::null);
+	return entity;
+}
+
+
+entt::entity Identities::MustCreate(entt::registry &registry, Kind kind, std::string id)
+{
+	const entt::entity created = Create(registry, kind, std::move(id));
+	JETTISON_VERIFY(created != entt::null);
+	return created;
+}
+
+
+std::string Identities::MustIssue(Kind kind)
+{
+	std::optional<std::string> issued = Issue(kind);
+	if (!issued)
+		throw std::overflow_error{"an ID counter is exhausted"};
+	return *std::move(issued);
+}
+
+
+std::optional<std::uint64_t> IssuedNumber(Kind kind, std::string_view id)
+{
+	const std::string_view prefix = IssuedPrefix(kind);
+	JETTISON_VERIFY(!prefix.empty());
+	if (!id.starts_with(prefix))
+		return std::nullopt;
+	const std::string_view digits = id.substr(prefix.size());
+	std::uint64_t number = 0;
+	const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), number);
+	if (digits.empty() || error != std::errc{} || end != digits.data() + digits.size())
+		return std::nullopt;
+	return number;
 }
 
 
@@ -372,11 +413,7 @@ std::function<void()> Identities::Load(
 	if (m_holds)
 		for (const auto [entity, ship, cargo] : loaded.view<const Ship, const Cargo>().each())
 		{
-			// Broken has bounded the sum, so it cannot wrap.
-			std::uint64_t carried = 0;
-			for (const Lot &lot : cargo.lots)
-				carried += lot.totes;
-			carried += cargo.opened.size();
+			const std::uint64_t carried = Carried(cargo);
 			const std::optional<std::uint64_t> hold = m_holds(ship, loaded.try_get<Systems>(entity));
 			if (!hold)
 				reader.Fail(

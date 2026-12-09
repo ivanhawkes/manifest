@@ -1,7 +1,6 @@
 #include <manifest/travel/Travel.h>
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -37,6 +36,7 @@
 #include <manifest/content/Definitions.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/State.h>
+#include <manifest/world/World.h>
 
 namespace Manifest::Travel
 {
@@ -53,7 +53,6 @@ namespace Dock = Jettison::Dock;
 namespace Physics = Jettison::Physics;
 namespace Sim = Jettison::Sim;
 
-constexpr std::string_view kCompanyPrefix = "Company";
 constexpr double kMilligramsPerKilogram = 1.0e6;
 
 // The fuel a cruise's start must leave aboard past what its settled course burns beyond the
@@ -80,15 +79,6 @@ const Space::StarSystem *SystemOf(
 	    content.systems, inSystem->frame,
 	    [](const Space::StarSystem &each) { return Sim::FrameId(each.name); });
 	return system == content.systems.end() ? nullptr : &*system;
-}
-
-
-// The world's entity of the kind and ID, which the world must hold.
-entt::entity Required(const Rules &rules, Kind kind, const std::string &id)
-{
-	const entt::entity entity = rules.identities.Find(kind, id);
-	JETTISON_VERIFY(entity != entt::null);
-	return entity;
 }
 
 
@@ -242,7 +232,8 @@ void Inflict(
 		if (paid == fine)
 			return;
 		std::vector<World::Debt> &debts =
-		    registry.get_or_emplace<World::Debts>(Required(rules, Kind::Company, companyId)).debts;
+		    registry.get_or_emplace<World::Debts>(rules.identities.Require(Kind::Company, companyId))
+		        .debts;
 		auto debt = std::ranges::find_if(
 		    debts, [&](const World::Debt &each) { return each.kind == kind && each.id == id; });
 		if (debt == debts.end())
@@ -317,7 +308,8 @@ void PayTolls(
 			if (fare.gateId == jump.gate && !fare.companyId.empty())
 			{
 				due = jump.toll * rules.content.tuning.gateFares.tollTaxBps / Core::kWholeBps;
-				registry.get<World::Account>(Required(rules, Kind::CompanyAccount, fare.companyId))
+				registry
+				    .get<World::Account>(rules.identities.Require(Kind::CompanyAccount, fare.companyId))
 				    .balance += jump.toll - due;
 				world.Events().Emit(
 				    World::Activity{
@@ -360,9 +352,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	if (ship == entt::null)
 		return Result::UnknownTarget;
 	const World::Ship &record = registry.get<World::Ship>(ship);
-	const entt::entity company = rules.identities.Find(Kind::Company, record.companyId);
-	JETTISON_VERIFY(company != entt::null);
-	if (registry.get<World::Company>(company).principalId != actor.id)
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
 		return Result::NotAuthorised;
 	if (rules.fleet.StationOf(registry, travel.venueId) == entt::null)
 		return Result::UnknownTarget;
@@ -379,7 +369,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	// The destination's docking fee for the ship's fee class and the ship's arrears where it is, paid
 	// as it starts (D-097, D-100).
 	const World::ClassFees *pFees = World::Find(
-	    registry.get<World::Fees>(Required(rules, Kind::Market, travel.venueId)),
+	    registry.get<World::Fees>(rules.identities.Require(Kind::Market, travel.venueId)),
 	    Content::FeeClass(rules.content, record.hullId));
 	JETTISON_VERIFY(pFees != nullptr);
 	const std::int64_t fee = pFees->docking;
@@ -420,7 +410,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	std::int64_t toll = 0;
 	for (const Content::Jump &jump : jumps)
 		toll += jump.toll;
-	const entt::entity payer = Required(rules, Kind::CompanyAccount, record.companyId);
+	const entt::entity payer = rules.identities.Require(Kind::CompanyAccount, record.companyId);
 	if (const std::int64_t balance = registry.get<World::Account>(payer).balance;
 	    balance < fee || balance - fee < owed || balance - fee - owed < toll)
 		return Result::InsufficientFunds;
@@ -498,10 +488,10 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 
 	World::Account &account = registry.get<World::Account>(payer);
 	World::Account &destination =
-	    registry.get<World::Account>(Required(rules, Kind::VenueAccount, travel.venueId));
-	World::Account *pLeft =
-	    owed > 0 ? &registry.get<World::Account>(Required(rules, Kind::VenueAccount, record.dockedAt))
-	             : nullptr;
+	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, travel.venueId));
+	World::Account *pLeft = owed > 0 ? &registry.get<World::Account>(rules.identities.Require(
+	                                       Kind::VenueAccount, record.dockedAt))
+	                                 : nullptr;
 	if (fee > Core::kMaxCredits - destination.balance ||
 	    (pLeft && owed > Core::kMaxCredits - pLeft->balance))
 		return Result::InvalidQuantity;
@@ -1109,14 +1099,11 @@ double TonnesAboard(
 
 Sim::Controller ControllerOf(std::string_view companyId)
 {
-	std::uint32_t slot = 0;
-	const std::string_view number =
-	    companyId.starts_with(kCompanyPrefix) ? companyId.substr(kCompanyPrefix.size()) : "";
-	const auto [end, error] = std::from_chars(number.data(), number.data() + number.size(), slot);
-	if (number.empty() || error != std::errc{} || end != number.data() + number.size() || slot == 0)
+	const std::optional<std::uint64_t> slot = World::IssuedNumber(Kind::Company, companyId);
+	if (!slot || *slot == 0 || *slot > std::numeric_limits<std::uint32_t>::max())
 		throw std::invalid_argument{
 		    std::format("'{}' is not a company's ID, Company<n> with n a slot", companyId)};
-	return {Sim::ControllerKind::Player, slot};
+	return {Sim::ControllerKind::Player, static_cast<std::uint32_t>(*slot)};
 }
 
 

@@ -160,14 +160,34 @@ void CreateInitialState(
 }
 
 
+std::optional<std::string_view> DirectorOf(
+    const entt::registry &registry, const Identities &identities, const Region &region)
+{
+	if (region.governorId.empty())
+		return std::nullopt;
+	const entt::entity governor = identities.Find(Kind::Organisation, region.governorId);
+	if (governor == entt::null)
+		return std::nullopt;
+	return registry.get<const Organisation>(governor).principalId;
+}
+
+
+bool Owns(
+    const entt::registry &registry, const Identities &identities, std::string_view principalId,
+    entt::entity ship)
+{
+	const entt::entity company =
+	    identities.Require(Kind::Company, registry.get<const Ship>(ship).companyId);
+	return registry.get<const Company>(company).principalId == principalId;
+}
+
+
 std::size_t GovernedBy(
     const entt::registry &registry, const Identities &identities, std::string_view principalId)
 {
 	std::size_t governed = 0;
 	for (const auto [entity, region] : registry.view<const Region>().each())
-		if (!region.governorId.empty() &&
-		    registry.get<const Organisation>(identities.Find(Kind::Organisation, region.governorId))
-		            .principalId == principalId)
+		if (DirectorOf(registry, identities, region) == principalId)
 			++governed;
 	return governed;
 }
@@ -180,9 +200,8 @@ std::optional<std::int64_t> RegionPrice(
 	constexpr double kFullHappiness = 100.0;
 	const std::optional<Content::RegionPriceTuning> &tuning = identities.RegionPrice();
 	const Region &state = registry.get<const Region>(region);
-	if (!tuning || state.governorId.empty() ||
-	    !registry.get<const Organisation>(identities.Find(Kind::Organisation, state.governorId))
-	         .principalId.empty())
+	const std::optional<std::string_view> director = DirectorOf(registry, identities, state);
+	if (!tuning || !director || !director->empty())
 		return std::nullopt;
 	const std::vector<SkillRank> &skills = registry.get<const Knowledge>(region).skills;
 	double rank = 1.0;

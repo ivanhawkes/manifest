@@ -382,7 +382,7 @@ struct Hosted
 
 
 // The company's totes of the item at the venue, available and reserved, 0 where it holds none.
-World::Holding Held(const CompanyView &company, std::string_view venueId, std::string_view itemId)
+World::Holding HoldingOf(const CompanyView &company, std::string_view venueId, std::string_view itemId)
 {
 	for (const World::Holding &holding : company.holdings)
 		if (holding.venueId == venueId && holding.itemId == itemId)
@@ -390,14 +390,6 @@ World::Holding Held(const CompanyView &company, std::string_view venueId, std::s
 	return {std::string{venueId}, std::string{itemId}, 0, 0};
 }
 
-
-std::uint64_t Aboard(const ShipView &ship, std::string_view itemId)
-{
-	for (const World::Lot &lot : ship.cargo)
-		if (lot.itemId == itemId)
-			return lot.totes;
-	return 0;
-}
 
 // What a refused command must leave as it was: the company's credits, goods and orders and its ship's
 // hold. Its clock, journey and life support move on with the step.
@@ -444,9 +436,9 @@ void ToCruise(Hosted &hosted)
 	    hosted.Place(kPhestos, kCartridges, Side::Buy, 1, hosted.Quote(kPhestos, kCartridges).Ask()) ==
 	    Result::Succeeded);
 	const CompanyView bought = hosted.Seen();
-	CHECK(Held(bought, kPhestos, kGood).available == 2);
-	CHECK(Held(bought, kPhestos, kOxygen).available == 1);
-	CHECK(Held(bought, kPhestos, kCartridges).available == 1);
+	CHECK(HoldingOf(bought, kPhestos, kGood).available == 2);
+	CHECK(HoldingOf(bought, kPhestos, kOxygen).available == 1);
+	CHECK(HoldingOf(bought, kPhestos, kCartridges).available == 1);
 	CHECK(bought.ships[0].cargo.empty());
 	CHECK(bought.orders.empty());
 
@@ -545,7 +537,7 @@ void FromCruise(Hosted &hosted)
 	// Unloaded and sold down the bids of the live report to the level its second tote takes: the
 	// proceeds are the company's, the copper the broker's, and no sell rests.
 	REQUIRE(hosted.Move(Company::kUnload, kBriseis, kGood, 2) == Result::Succeeded);
-	CHECK(Held(hosted.Seen(), kBriseis, kGood).available == 2);
+	CHECK(HoldingOf(hosted.Seen(), kBriseis, kGood).available == 2);
 	const std::int64_t unloaded = hosted.Seen().credits;
 	std::uint64_t reach = 0;
 	std::int64_t limit = 0;
@@ -560,7 +552,8 @@ void FromCruise(Hosted &hosted)
 	const CompanyView sold = hosted.Seen();
 	CHECK(sold.credits > unloaded);
 	CHECK(
-	    Held(sold, kBriseis, kGood) == World::Holding{std::string{kBriseis}, std::string{kGood}, 0, 0});
+	    HoldingOf(sold, kBriseis, kGood) ==
+	    World::Holding{std::string{kBriseis}, std::string{kGood}, 0, 0});
 	REQUIRE(sold.orders.size() == 1);
 	CHECK(sold.orders[0].order.side == Side::Buy);
 
@@ -1674,7 +1667,7 @@ TEST_CASE(
 
 	// A buy fills; its units are not the company's to sell back.
 	REQUIRE(hosted.Place(kYards, kUnits, Side::Buy, 10, ask) == Result::Succeeded);
-	CHECK(Held(hosted.Seen(), kYards, kUnits).available == 10);
+	CHECK(HoldingOf(hosted.Seen(), kYards, kUnits).available == 10);
 	CHECK(hosted.Place(kYards, kUnits, Side::Sell, 10, ask) == Result::NotAuthorised);
 
 	// Revoked, its buy resting at the yards is cancelled, its escrow returned, and with its magazine
@@ -2437,7 +2430,7 @@ void ToCassiopea(Hosted &hosted)
 	REQUIRE(
 	    hosted.Place(kGlaukos, kGood, Side::Buy, 9, Reach(hosted, kGlaukos, kGood, 9)) ==
 	    Result::Succeeded);
-	CHECK(Held(hosted.Seen(), kGlaukos, kGood).available == 9);
+	CHECK(HoldingOf(hosted.Seen(), kGlaukos, kGood).available == 9);
 	REQUIRE(hosted.Move(Company::kLoad, kGlaukos, kGood, 9) == Result::Succeeded);
 	CHECK(Aboard(hosted.Ship1(), kGood) == 9);
 
@@ -2740,7 +2733,7 @@ void Join(Hosted &hosted)
 	REQUIRE(ask > 0);
 	REQUIRE(BuySoap(hosted, ask) == Result::Succeeded);
 	const CompanyView bea = beas().companies.at(0);
-	CHECK(Held(bea, kGlaukos, kSoap).available == 1);
+	CHECK(HoldingOf(bea, kGlaukos, kSoap).available == 1);
 	CHECK(bea.ships.at(0).cargo.empty());
 	CHECK(bea.orders.empty());
 	CHECK_FALSE(hosted.creditBreach);
@@ -2814,7 +2807,7 @@ void Develop(Hosted &hosted)
 	const CompanyView bea =
 	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea).companies.at(0);
 	CHECK(bea.orders.empty());
-	CHECK(Held(bea, kGlaukos, kSoap).available == 1);
+	CHECK(HoldingOf(bea, kGlaukos, kSoap).available == 1);
 }
 } // namespace
 

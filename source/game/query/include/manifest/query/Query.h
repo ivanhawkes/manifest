@@ -192,4 +192,10 @@ struct Snapshot
 Snapshot Observe(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
     const Command::Actor &actor, std::string_view watched = {});
+
+// The company's available totes of the item at the venue, 0 where it holds none.
+std::uint64_t Held(const CompanyView &company, std::string_view venueId, std::string_view itemId);
+
+// The sealed totes of the item aboard the ship, 0 where it carries none.
+std::uint64_t Aboard(const ShipView &ship, std::string_view itemId);
 } // namespace Manifest::Query
