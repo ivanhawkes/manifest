@@ -51,6 +51,32 @@ queue, so a flood of connection attempts can keep new players out; and nothing l
 address. The interview settles what the server must stop, and with what: the host's firewall,
 handshakes limited by address in Jettison, or more.
 
+The questions, put to the user on 2026-12-09, each with what is suggested:
+
+1. **Reach:** may anyone on the internet reach the server's port, or only invited players, over a private network
+   such as WireGuard or Tailscale? *Private for the first server, public for the rented one.*
+2. **The home address:** may players learn the address of the user's own server? *Not strangers; a private network or the
+   rented server avoids it.*
+3. **Attacks to withstand:** a nuisance (one machine, one bored person) or a real flood (a paid botnet)? *The nuisance
+   ourselves; a flood is the hosting company's, chosen for its UDP protection.*
+4. **Limits by address:** how many connections and attempts may one address make, knowing a household or a university may
+   share one? *Eight connections, and ten attempts a minute.*
+5. **Cut connections:** someone on the path can close a player's connection, though not read or change it. Accept it, as the
+   client reconnects by itself, or seal the headers too? *Accept it.*
+6. **Invitations:** how does a token reach a player, does it expire, and what happens when one is shared or stolen? *Sent
+   by private message, no expiry, revoked and issued again by the operator.*
+7. **Administration:** may an administrator's token work over the internet, or only on the machine? *Only on the machine, or over
+   SSH.*
+8. **Bad behaviour:** is revoking a token enough, or are bans by address, temporary bans and a record of each player's
+   commands needed? *Revoking is enough at first; the journal already records commands.*
+9. **Loss:** how much play may a crash or a break-in cost, how long are backups kept, and where is the second copy? *An hour at worst
+   for a lost machine; daily copies for 30 days, on another machine.*
+10. **Privacy:** what is kept about players (addresses in logs, names), for how long, and where do they live? *Addresses for 14 days, nothing
+    else; the European and Australian rules matter once strangers join.*
+11. **Updates:** who installs security updates, and may the server restart by itself to take them? *Automatic, with a restart at
+    a quiet hour.*
+12. **Self-hosters:** are people who host their own expected to be safe by default, or is it their affair? *Safe by default.*
+
 ## The plan
 
 In this order; the engine's parts follow

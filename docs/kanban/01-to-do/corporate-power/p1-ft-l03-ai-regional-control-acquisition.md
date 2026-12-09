@@ -25,7 +25,10 @@ Define the pricing and transfer rules.
 **Plan:** [Planetary plan](../../../planetary-development-plan.md),
 [governance](../../../governance.md)
 
-## Proposal (2026-12-09), for the user to settle
+## Proposal (2026-12-09), and what the user settled
+
+**Settled (the user's, 2026-12-09):** the prices are a good starting point, the price goes to the region's treasury, and the
+tender loophole is closed (points 1 to 3). The rest was put to them and not changed.
 
 What is already selected is in the [planetary plan](../../../planetary-development-plan.md#l03).
 
