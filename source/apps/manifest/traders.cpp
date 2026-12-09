@@ -100,15 +100,13 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 std::uint64_t StepTo(
     Jettison::Sim::SimWorld &world, std::uint64_t step, Manifest::Host::ActivityLog *pActivity)
 {
-	std::uint64_t full = 0;
-	while (world.Clock().Step() < step)
-	{
-		full += world.FastForward(step) == 1 ? 1 : 0;
-		std::vector<Jettison::Sim::SimEvent> events = world.Events().Take();
-		if (pActivity)
-			pActivity->Add(world.Registry(), events, world.Clock().Step());
-	}
-	return full;
+	return Manifest::Host::ForwardTo(
+	    world, step,
+	    [&](std::vector<Jettison::Sim::SimEvent> events)
+	    {
+		    if (pActivity)
+			    pActivity->Add(world.Registry(), events, world.Clock().Step());
+	    });
 }
 
 

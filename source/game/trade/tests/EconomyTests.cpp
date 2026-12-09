@@ -15,6 +15,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/host/Start.h>
 #include <manifest/sim/Simulation.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
@@ -545,8 +546,7 @@ TEST_CASE(
 
 	// Steps passed over leave the bytes stepping does, across the batch's end and the next's start.
 	Hosted passed{recipe(1, false)};
-	while (passed.world.Clock().Step() < kDuration + 200)
-		passed.world.FastForward(kDuration + 200);
+	Manifest::Host::ForwardTo(passed.world, kDuration + 200);
 	hosted.StepTo(kDuration + 200);
 	CHECK(passed.world.StateHash() == hosted.world.StateHash());
 	CHECK(production.batches.size() == 1);
@@ -602,11 +602,6 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 		    .get<World::Knowledge>(hosted.identities.Find(Kind::Region, std::string{kBriseisCoast}))
 		    .skills.at(0);
 	};
-	const auto passTo = [](Hosted &hosted, std::uint64_t step)
-	{
-		while (hosted.world.Clock().Step() < step)
-			hosted.world.FastForward(step);
-	};
 	const auto progress = [](const Hosted &hosted)
 	{ return hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.at(0).progress; };
 
@@ -624,7 +619,7 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 
 	// The day's last step buys a tote and uses half, and the next day's the rest.
 	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper);
-	passTo(hosted, kDay);
+	Manifest::Host::ForwardTo(hosted.world, kDay);
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
 	REQUIRE(hosted.Get<World::Production>(Kind::Employer, kBriseisCoast).opened.size() == 1);
@@ -634,20 +629,20 @@ TEST_CASE("A rank raises its goods' rate, and unpaid upkeep lowers what it gives
 	Hosted loaded{farming(4.0, {})};
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
-	passTo(hosted, 2 * kDay);
+	Manifest::Host::ForwardTo(hosted.world, 2 * kDay);
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == brokered - 1);
 	CHECK(farms(hosted) == World::SkillRank{"SkillAgriculture", 1, 1.0});
 
 	// Half recycled, the day takes a quarter.
 	Hosted thrifty{farming(4.0, {0.5})};
-	passTo(thrifty, kDay);
+	Manifest::Host::ForwardTo(thrifty.world, kDay);
 	CHECK(
 	    thrifty.Get<World::Production>(Kind::Employer, kBriseisCoast).opened.at(0).quantity ==
 	    doctest::Approx(tote * 0.75));
 
 	// Unpaid, the rank stays, kept up a fifth less, and its goods come a twentieth slower.
 	Hosted poor{farming(0.01, {})};
-	passTo(poor, kDay);
+	Manifest::Host::ForwardTo(poor.world, kDay);
 	CHECK(farms(poor).rank == 1);
 	CHECK(farms(poor).kept == doctest::Approx(0.8));
 	poor.world.Step();
@@ -1129,8 +1124,7 @@ TEST_CASE("An employer stops making, and paying for, what does not sell")
 		hosted.world.Step();
 	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households);
 	CHECK(hosted.Balance(Kind::EmployerAccount, kBriseisCoast) == funds);
-	while (forwarded.world.Clock().Step() < hosted.world.Clock().Step())
-		forwarded.world.FastForward(hosted.world.Clock().Step());
+	Manifest::Host::ForwardTo(forwarded.world, hosted.world.Clock().Step());
 	CHECK(forwarded.world.Save() == hosted.world.Save());
 
 	// Sold down to five, it works again.
@@ -1173,23 +1167,20 @@ TEST_CASE("An AI governor steers its wage tax each day towards its budget, withi
 	CHECK(rate(stepped, kPhestosHighlands) == 1000);
 
 	// Passed over to the day's end alike, to the byte.
-	while (forwarded.world.Clock().Step() < kDay)
-		forwarded.world.FastForward(kDay);
+	Manifest::Host::ForwardTo(forwarded.world, kDay);
 	CHECK(forwarded.world.Save() == stepped.world.Save());
 
 	// Held within 0 and 50%.
 	forwarded.RegionOf(kBriseisCoast).wageTaxBps = 4950;
 	forwarded.RegionOf("RegionPhestosVale").wageTaxBps = 50;
-	while (forwarded.world.Clock().Step() < 2 * kDay)
-		forwarded.world.FastForward(2 * kDay);
+	Manifest::Host::ForwardTo(forwarded.world, 2 * kDay);
 	CHECK(rate(forwarded, kBriseisCoast) == 5000);
 	CHECK(rate(forwarded, "RegionPhestosVale") == 0);
 
 	// A region a player governs is theirs to set.
 	forwarded.GovernorOf(kBriseisCoast).principalId = "Ada";
 	forwarded.RegionOf(kBriseisCoast).wageTaxBps = 3000;
-	while (forwarded.world.Clock().Step() < 3 * kDay)
-		forwarded.world.FastForward(3 * kDay);
+	Manifest::Host::ForwardTo(forwarded.world, 3 * kDay);
 	CHECK(rate(forwarded, kBriseisCoast) == 3000);
 	CHECK(rate(forwarded, "RegionPhestosVale") == 0);
 }

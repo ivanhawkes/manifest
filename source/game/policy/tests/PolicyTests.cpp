@@ -28,6 +28,7 @@
 #include <manifest/space/Cruise.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
@@ -230,8 +231,7 @@ struct Hosted
 	// The steps to the one given, passed over where the systems allow.
 	void PassTo(std::uint64_t step)
 	{
-		while (world.Clock().Step() < step)
-			world.FastForward(step);
+		Manifest::Host::ForwardTo(world, step);
 	}
 
 
@@ -1185,11 +1185,6 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 		fees.arrearsRateBps = 0;
 		registry.emplace<World::Arrears>(hosted.Ship("Ship1"), owed, 0, hosted.world.Clock().Step());
 	};
-	const auto forward = [](Hosted &hosted, std::uint64_t until)
-	{
-		while (hosted.world.Clock().Step() < until)
-			hosted.world.FastForward(until);
-	};
 	const auto lots = [](Hosted &hosted)
 	{ return hosted.world.Registry().get<const World::Cargo>(hosted.Ship("Ship1")).lots; };
 
@@ -1211,14 +1206,14 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	const std::vector<World::Lot> held{{"ItemFurs", 10}, {"ItemSoap", 2}};
 	Hosted forwarded{content};
 	owing(forwarded, 1, held);
-	forward(forwarded, day);
+	forwarded.PassTo(day);
 	CHECK(lots(forwarded) == held);
 	CHECK(forwarded.world.Registry().all_of<World::Arrears>(forwarded.Ship("Ship1")));
-	forward(forwarded, 2 * day - 1);
+	forwarded.PassTo(2 * day - 1);
 	const auto [furs, first] = bids(forwarded, "ItemFurs").front();
 	REQUIRE(first >= 3);
 	owe(forwarded, 2 * furs + 1);
-	forward(forwarded, 2 * day);
+	forwarded.PassTo(2 * day);
 	CHECK(lots(forwarded) == std::vector<World::Lot>{{"ItemFurs", 7}, {"ItemSoap", 2}});
 	CHECK_FALSE(forwarded.world.Registry().all_of<World::Arrears>(forwarded.Ship("Ship1")));
 	CHECK(forwarded.Balance("Company1") == 3 * furs - (2 * furs + 1));
@@ -1231,7 +1226,7 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	// To the same bytes as stepping the hour before the seizure and its step.
 	Hosted stepped{content};
 	owing(stepped, 1, held);
-	forward(stepped, 2 * day - 3600);
+	stepped.PassTo(2 * day - 3600);
 	while (stepped.world.Clock().Step() < 2 * day - 1)
 		stepped.world.Step();
 	owe(stepped, 2 * furs + 1);
@@ -1245,7 +1240,7 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	owing(unpaid, 100'000, {{"ItemFurs", 150}, {"ItemSoap", 10}});
 	unpaid.Job().totes = 3;
 	unpaid.Job().cost = 300;
-	forward(unpaid, 2 * day - 1);
+	unpaid.PassTo(2 * day - 1);
 	std::int64_t proceeds = 0;
 	std::map<std::string, std::uint64_t> taken;
 	for (const std::string item : {"ItemFurs", "ItemSoap"})
@@ -1254,7 +1249,7 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 			proceeds += net * static_cast<std::int64_t>(totes);
 			taken[item] += totes;
 		}
-	forward(unpaid, 2 * day);
+	unpaid.PassTo(2 * day);
 	const std::vector<World::Lot> left = lots(unpaid);
 	REQUIRE(left.size() == 2);
 	CHECK(left[0] == World::Lot{"ItemFurs", 150 - taken["ItemFurs"]});
@@ -1349,11 +1344,6 @@ TEST_CASE("An NPC company buys the cheapest region the AI runs at three times it
 	const Actor nia{ActorKind::Principal, "Nia"};
 	const auto credits = [&]() -> std::int64_t &
 	{ return registry.get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company1")).balance; };
-	const auto forward = [&](std::uint64_t until)
-	{
-		while (hosted.world.Clock().Step() < until)
-			hosted.world.FastForward(until);
-	};
 	// The cheapest region to her now, by ID of equals.
 	const auto cheapest = [&]
 	{
@@ -1371,18 +1361,18 @@ TEST_CASE("An NPC company buys the cheapest region the AI runs at three times it
 	const auto day = static_cast<std::uint64_t>(std::round(86'400.0 / hosted.world.FixedStep()));
 
 	// Short of three times it, she waits.
-	forward(day - 1);
+	hosted.PassTo(day - 1);
 	credits() = 2 * cheapest().first;
-	forward(day);
+	hosted.PassTo(day);
 	CHECK(governed() == 0);
 
 	// Holding it, she buys it as the day ends, its price into its treasury.
-	forward(2 * day - 1);
+	hosted.PassTo(2 * day - 1);
 	const auto [price, regionId] = cheapest();
 	credits() = 4 * price;
 	const std::int64_t held =
 	    registry.get<World::Account>(hosted.Find(Kind::PublicAccount, regionId)).balance;
-	forward(2 * day);
+	hosted.PassTo(2 * day);
 	REQUIRE(governed() == 1);
 	const std::string &governor =
 	    registry.get<World::Region>(hosted.Find(Kind::Region, regionId)).governorId;
@@ -1397,7 +1387,7 @@ TEST_CASE("An NPC company buys the cheapest region the AI runs at three times it
 
 	// One region each: rich enough for them all, she buys no more.
 	credits() = 100'000'000;
-	forward(3 * day);
+	hosted.PassTo(3 * day);
 	CHECK(governed() == 1);
 }
 

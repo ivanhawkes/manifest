@@ -15,6 +15,7 @@
 
 #include <manifest/command/Requests.h>
 #include <manifest/company/Company.h>
+#include <manifest/host/Start.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/trade/Economy.h>
@@ -183,8 +184,7 @@ struct Hosted
 
 	void FastForwardTo(std::uint64_t step)
 	{
-		while (world.Clock().Step() < step)
-			world.FastForward(step);
+		Manifest::Host::ForwardTo(world, step);
 	}
 
 
@@ -369,8 +369,7 @@ TEST_CASE("Work pauses with its workshop and resumes, and its last step unlocks 
 
 	// The steps until the last, passed over where the systems allow, then the last.
 	const std::uint64_t last = hosted.world.Clock().Step() + (kWorkSteps - 12) - 1;
-	while (hosted.world.Clock().Step() < last)
-		hosted.world.FastForward(last);
+	hosted.FastForwardTo(last);
 	CHECK(hosted.Project().phase == ProjectPhase::Working);
 	CHECK(hosted.Project().worked == kWorkSteps - 1);
 	CHECK(hosted.Knows().recipes.empty());
@@ -398,8 +397,7 @@ TEST_CASE("Work passed over leaves the bytes stepping does, across its start, a 
 		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
 	for (int step = 0; step < 5'000; ++step)
 		stepped.world.Step();
-	while (passed.world.Clock().Step() < 5'000)
-		passed.world.FastForward(5'000);
+	passed.FastForwardTo(5'000);
 	CHECK(passed.world.StateHash() == stepped.world.StateHash());
 
 	for (Hosted *pHosted : {&stepped, &passed})
@@ -412,12 +410,10 @@ TEST_CASE("Work passed over leaves the bytes stepping does, across its start, a 
 
 	// Each to 50 steps past the end, the one stepped through its last 100.
 	const std::uint64_t end = stepped.world.Clock().Step() + (kWorkSteps - stepped.Project().worked);
-	while (stepped.world.Clock().Step() < end - 50)
-		stepped.world.FastForward(end - 50);
+	stepped.FastForwardTo(end - 50);
 	for (int step = 0; step < 100; ++step)
 		stepped.world.Step();
-	while (passed.world.Clock().Step() < end + 50)
-		passed.world.FastForward(end + 50);
+	passed.FastForwardTo(end + 50);
 	CHECK(stepped.Project().phase == ProjectPhase::Done);
 	CHECK(passed.world.StateHash() == stepped.world.StateHash());
 }

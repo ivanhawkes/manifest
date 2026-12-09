@@ -72,16 +72,6 @@ std::optional<std::vector<std::uint64_t>> ParseDays(std::string_view text)
 		return std::nullopt;
 	return days;
 }
-
-
-void StepTo(Jettison::Sim::SimWorld &world, std::uint64_t step)
-{
-	while (world.Clock().Step() < step)
-	{
-		world.FastForward(step);
-		(void)world.Events().Take();
-	}
-}
 } // namespace
 
 
@@ -114,7 +104,7 @@ int main(int argc, char **argv)
 		const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
 		Manifest::Client::ClientModel player{world, services};
 		player.Provision("Ada", "Ada Freight", "Kestrel");
-		StepTo(world, world.Clock().Step() + 1);
+		Manifest::Host::ForwardTo(world, world.Clock().Step() + 1, Manifest::Host::kDropEvents);
 		std::filesystem::create_directories(*out);
 
 		const Manifest::Command::Actor ada{Manifest::Command::ActorKind::Principal, "Ada"};
@@ -123,7 +113,9 @@ int main(int argc, char **argv)
 			for (const std::uint64_t offset : kOffsetSeconds)
 			{
 				const auto began = std::chrono::steady_clock::now();
-				StepTo(world, start + (day * kSecondsPerDay + offset) * kStepsPerSecond);
+				Manifest::Host::ForwardTo(
+				    world, start + (day * kSecondsPerDay + offset) * kStepsPerSecond,
+				    Manifest::Host::kDropEvents);
 				const std::vector<std::byte> view = Jettison::Serialise::BinaryArchive::Write(
 				    Manifest::Query::Observe(world, services.identities, ada),
 				    Jettison::Serialise::FormatVersion{Manifest::Remote::kVersion});

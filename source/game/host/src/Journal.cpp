@@ -267,13 +267,6 @@ std::filesystem::path Numbered(
 }
 
 
-void Take(Jettison::Sim::SimWorld &world, std::uint64_t until)
-{
-	while (world.Clock().Step() < until)
-		world.FastForward(until);
-}
-
-
 // Whether the path is the directory or within it, as they are on disk.
 bool Within(const std::filesystem::path &path, const std::filesystem::path &directory)
 {
@@ -444,10 +437,10 @@ void Journal::Recover(Jettison::Sim::SimWorld &world) const
 		{
 			if (ran.step < world.Clock().Step() || ran.step >= until)
 				throw broken();
-			Take(world, ran.step);
+			ForwardTo(world, ran.step);
 			world.Commands().Push(ran.request);
 		}
-		Take(world, until);
+		ForwardTo(world, until);
 
 		// What the engine raises is presentation's, and a replay presents none of it.
 		(void)world.Events().Take();
@@ -495,7 +488,7 @@ void Journal::Advance(Jettison::Sim::SimWorld &world, std::uint64_t steps)
 		    m_catalogue.snapshots.empty() ? 0 : m_catalogue.snapshots.back().step;
 		const std::uint64_t due =
 		    std::min(m_catalogue.step + m_cadence.flushSteps, snapshot + m_cadence.snapshotSteps);
-		Take(world, std::clamp(due, m_at + 1, until));
+		ForwardTo(world, std::clamp(due, m_at + 1, until));
 		m_at = world.Clock().Step();
 		if (m_at - m_catalogue.step >= m_cadence.flushSteps || m_ran.size() >= kMaxBatchRequests)
 			Flush();

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -9,6 +11,7 @@
 #include <vector>
 
 #include <jettison/host/Session.h>
+#include <jettison/sim/SimWorld.h>
 #include <jettison/vfs/Mount.h>
 
 #include <manifest/command/Requests.h>
@@ -87,4 +90,15 @@ Services HostedServices(Jettison::Host::Game &game);
 // What Start loads, with no world: the same sources, package rules and content set, failing as
 // Start fails. The validator's check.
 Content::ContentSet Validate(const Options &options);
+
+// The world stepped on to the step, its quiet steps passed over (Jettison::Sim::SimWorld::FastForward,
+// which stops at each step a system must run in, so it is called until the step is reached): how many
+// of its calls ran a single step, the steps a run's time goes on. onEvents, when given, takes what the
+// world raised after each call; without it the events stay queued.
+std::uint64_t ForwardTo(
+    Jettison::Sim::SimWorld &world, std::uint64_t step,
+    const std::function<void(std::vector<Jettison::Sim::SimEvent>)> &onEvents = {});
+
+// For ForwardTo's onEvents: the events taken and dropped, for a caller that reads the world instead.
+inline constexpr auto kDropEvents = [](const std::vector<Jettison::Sim::SimEvent> &) {};
 } // namespace Manifest::Host

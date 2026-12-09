@@ -257,4 +257,19 @@ Content::ContentSet Validate(const Options &options)
 	Jettison::Sim::DefinitionRegistry definitions{files};
 	return LoadContent(files, Jettison::Host::DescribePackages(files), definitions, options.scenario);
 }
+
+
+std::uint64_t ForwardTo(
+    Jettison::Sim::SimWorld &world, std::uint64_t step,
+    const std::function<void(std::vector<Jettison::Sim::SimEvent>)> &onEvents)
+{
+	std::uint64_t single = 0;
+	while (world.Clock().Step() < step)
+	{
+		single += world.FastForward(step) == 1 ? 1 : 0;
+		if (onEvents)
+			onEvents(world.Events().Take());
+	}
+	return single;
+}
 } // namespace Manifest::Host

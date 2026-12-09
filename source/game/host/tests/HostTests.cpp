@@ -682,3 +682,33 @@ TEST_CASE("The activity log writes only what the journal has, and each game day'
 	CHECK(written() == second + "24,consumed,,,VenueA,,ItemSalt,1,0,0\n");
 	std::filesystem::remove_all(root);
 }
+
+
+TEST_CASE(
+    "A world forwarded to a step stands as stepping leaves it, its events handed on or left queued")
+{
+	const auto stepped = Manifest::Host::Start(OptionsFor(MANIFEST_MOD_DIRECTORY));
+	const auto forwarded = Manifest::Host::Start(OptionsFor(MANIFEST_MOD_DIRECTORY));
+	constexpr std::uint64_t kMinute = 3'600;
+	for (std::uint64_t step = 0; step < kMinute; ++step)
+		stepped->World().Step();
+	std::vector<Jettison::Sim::SimEvent> taken;
+	const std::uint64_t single = Manifest::Host::ForwardTo(
+	    forwarded->World(), kMinute, [&taken](std::vector<Jettison::Sim::SimEvent> events)
+	    { taken.insert(taken.end(), events.begin(), events.end()); });
+	CHECK(forwarded->World().Clock().Step() == kMinute);
+	CHECK(forwarded->World().Save() == stepped->World().Save());
+	CHECK(single > 0);
+	CHECK(single <= kMinute);
+	CHECK(taken.size() == stepped->World().Events().Take().size());
+	CHECK(forwarded->World().Events().Pending().empty());
+
+	// Without onEvents, what it raised waits for the caller; a step reached already runs nothing.
+	for (std::uint64_t step = kMinute; step < 2 * kMinute; ++step)
+		stepped->World().Step();
+	Manifest::Host::ForwardTo(forwarded->World(), 2 * kMinute);
+	CHECK(forwarded->World().Save() == stepped->World().Save());
+	CHECK(forwarded->World().Events().Pending().size() == stepped->World().Events().Pending().size());
+	CHECK(Manifest::Host::ForwardTo(forwarded->World(), kMinute) == 0);
+	CHECK(forwarded->World().Clock().Step() == 2 * kMinute);
+}

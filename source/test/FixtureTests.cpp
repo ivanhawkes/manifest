@@ -908,11 +908,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	Hosted loaded{MANIFEST_MOD_DIRECTORY, overlays};
 	loaded.world.Load(*midJob);
 	REQUIRE(loaded.world.Clock().Step() == saved);
-	while (loaded.world.Clock().Step() < end)
-	{
-		loaded.world.FastForward(end);
-		(void)loaded.world.Events().Take();
-	}
+	Manifest::Host::ForwardTo(loaded.world, end, Manifest::Host::kDropEvents);
 
 	// Replayed from the start through every step, the one command recorded, it reaches the same world
 	// with the ledger kept: nothing the fast-forward passed over was a decision.
@@ -2134,11 +2130,7 @@ TEST_CASE("Eight days of two traders keep every broker's stock within half and t
 	for (std::uint64_t days = 1; days <= 8; ++days)
 	{
 		const std::uint64_t end = first + days * day;
-		while (hosted.world.Clock().Step() < end)
-		{
-			hosted.world.FastForward(end);
-			(void)hosted.world.Events().Take();
-		}
+		Manifest::Host::ForwardTo(hosted.world, end, Manifest::Host::kDropEvents);
 		for (const auto &[entity, identity, broker, stock] :
 		     registry.view<const World::Identity, const World::Broker, const World::Stock>().each())
 			for (const World::Holding &holding : stock.holdings)

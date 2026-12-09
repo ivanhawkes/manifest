@@ -121,9 +121,7 @@ struct Hosted
 
 	void Take(std::uint64_t steps)
 	{
-		const std::uint64_t until = world.Clock().Step() + steps;
-		while (world.Clock().Step() < until)
-			world.FastForward(until);
+		Host::ForwardTo(world, world.Clock().Step() + steps);
 	}
 
 

@@ -20,6 +20,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
@@ -1452,8 +1453,7 @@ TEST_CASE(
 	forwarded.world.Load(hosted.world.Save());
 	while (hosted.world.Clock().Step() < 24 * kHour)
 		hosted.world.Step();
-	while (forwarded.world.Clock().Step() < 24 * kHour)
-		forwarded.world.FastForward(24 * kHour);
+	Manifest::Host::ForwardTo(forwarded.world, 24 * kHour);
 	CHECK(forwarded.world.Save() == hosted.world.Save());
 	left.owed = 365'100;
 	World::Debt carried = region;
@@ -1700,11 +1700,6 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	{ return hosted.world.Registry().get<World::Fees>(hosted.Find(Kind::Market, venueId)); };
 	const auto skiff = [&posted](Hosted &hosted, const std::string &venueId)
 	{ return *World::Find(posted(hosted, venueId), "skiff"); };
-	const auto forward = [](Hosted &hosted, std::uint64_t until)
-	{
-		while (hosted.world.Clock().Step() < until)
-			hosted.world.FastForward(until);
-	};
 	constexpr std::uint64_t kDay = 86'400;
 
 	// Moved as the day's last step ends, not before: Phestos's up a tenth of the defaults, Briseis's
@@ -1727,7 +1722,7 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	// Stepped and passed over to the second day's end alike, to the byte.
 	while (stepped.world.Clock().Step() < 2 * kDay)
 		stepped.world.Step();
-	forward(forwarded, 2 * kDay);
+	Manifest::Host::ForwardTo(forwarded.world, 2 * kDay);
 	CHECK(forwarded.world.Save() == stepped.world.Save());
 	CHECK(level(forwarded, phestos) == 12'000);
 	CHECK(level(forwarded, briseis) == 8'000);
@@ -1736,7 +1731,7 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	// Held within half to twice the defaults.
 	level(forwarded, phestos) = 20'000;
 	level(forwarded, briseis) = 5'000;
-	forward(forwarded, 3 * kDay);
+	Manifest::Host::ForwardTo(forwarded.world, 3 * kDay);
 	CHECK(level(forwarded, phestos) == 20'000);
 	CHECK(level(forwarded, briseis) == 5'000);
 	CHECK(skiff(forwarded, phestos) == World::ClassFees{"skiff", 200, 40});
@@ -1749,7 +1744,7 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	    .principalId = "Bea";
 	level(forwarded, phestos) = 15'000;
 	const World::ClassFees held = skiff(forwarded, phestos);
-	forward(forwarded, 4 * kDay);
+	Manifest::Host::ForwardTo(forwarded.world, 4 * kDay);
 	CHECK(level(forwarded, phestos) == 15'000);
 	CHECK(skiff(forwarded, phestos) == held);
 }

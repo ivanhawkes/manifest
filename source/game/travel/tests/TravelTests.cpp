@@ -1326,8 +1326,7 @@ TEST_CASE(
 	hosted.SetBalance(1'000'000);
 	CHECK(apply(hosted) == Result::InsufficientFunds);
 	constexpr std::uint64_t kHour = std::uint64_t{60} * 3600;
-	while (hosted.world.Clock().Step() < kHour)
-		hosted.world.FastForward(kHour);
+	Manifest::Host::ForwardTo(hosted.world, kHour);
 	CHECK(hosted.Balance() == 1'000'000 - owed);
 	CHECK_FALSE(registry.all_of<World::Debts>(company(hosted)));
 	CHECK(apply(hosted) == Result::Succeeded);
