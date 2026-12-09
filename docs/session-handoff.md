@@ -17,7 +17,7 @@ open work, in order, is the [task queue](kanban/README.md).
 - The first loop runs: a [dedicated server](server.md) over a journalled world, the TUI as its
   client, and the bundle staged and tested on Ubuntu 24.04 and Debian 13 ([host](host.md)).
 - CI stages and smoke-tests the bundle; it is not the gate ([D-116](decision-ledger.md#d-116)).
-  The gate runs locally before every push ([build and gates](build-and-gates.md#the-gate)).
+  The gate runs locally when a large section of work is finished ([build and gates](build-and-gates.md#the-gate)).
 - The documents were restructured on the `docs-review` branch: one document per feature, a
   glossary, and history as a folder.
 

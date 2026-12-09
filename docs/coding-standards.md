@@ -32,7 +32,8 @@ transcript is UI output.
 The development shell and the SDK pin move together ([D-006](decision-ledger.md#d-006),
 [D-054](decision-ledger.md#d-054)). Do not add a second version of an engine dependency.
 
-clang-tidy is opt-in locally (`--tidy`) and runs at the gate before a push, not in CI
+clang-tidy is opt-in locally (`--tidy`) and runs on the changed files before a push and whole in
+the gate, not in CI
 ([D-007](decision-ledger.md#d-007), [D-116](decision-ledger.md#d-116)). Build concurrency is set
 per machine ([D-051](decision-ledger.md#d-051)). Both are in [build and gates](build-and-gates.md).
 

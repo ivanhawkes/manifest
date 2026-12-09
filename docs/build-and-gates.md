@@ -1,6 +1,6 @@
 # Build and gates
 
-How to build Manifest, run its suites, pass the gate before a push, and stage the distribution.
+How to build Manifest, run its suites, pass the gate, and stage the distribution.
 Everything runs inside `devenv shell` or the shell direnv loads, which provides clang 21,
 clang-format, clang-tidy, CMake, Ninja and yq. Much of the mechanism follows Jettison's
 [build and gates](../../jettison/docs/build-and-gates.md); this page says how Manifest's differs.
@@ -12,7 +12,7 @@ cmake --preset clang-debug
 cmake --build --preset clang-debug
 ctest --preset clang-debug                                   # every suite
 ctest --preset clang-debug -R '^console$'                    # one suite
-./scripts/ci.sh --werror --asan --tidy --log build/gate.log  # the gate, before a push
+./scripts/ci.sh --werror --asan --tidy --log build/gate.log  # the gate, a large section finished
 ```
 
 ## The SDK and the shell
@@ -125,8 +125,11 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
 7. clang-tidy over Manifest's own units in `clang-debug` (`scripts/tidy.py`), with `--tidy`.
 
 Tidy runs last, so a finding fails the gate without hiding the results of the stages before it
-([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate. The full gate before a push
-is `--werror --asan --tidy`; anything less is a partial run, and is reported as one.
+([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate. The full gate is
+`--werror --asan --tidy`; anything less is a partial run, and is reported as one. It runs when a
+large section of work is finished, such as a card or a stage, not for each push, which needs only the
+touched suites, clang-tidy on the changed files and the format check (the user's, 2026-12-09;
+Jettison's [coding standards](../../jettison/docs/coding-standards.md#commits)).
 
 ### `ci.sh` options
 
@@ -169,7 +172,7 @@ and is never recorded.
 warning an error, on the units under `source/` alone. It skips a unit that was clean and whose
 compile command, includes (from `ninja -t deps`), clang-tidy and `.clang-tidy` are unchanged since;
 the record is under `<build>/tidy-clean`. So a gate after a small change pays for little tidy. It
-is opt-in because it is expensive on the laptop; on Lythir every gate before a push runs it.
+is opt-in because it is expensive on the laptop; on Lythir every gate runs it.
 
 ### Machine-specific concurrency
 

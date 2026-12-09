@@ -350,7 +350,7 @@ gates yet. See [space](space.md).
 
 ### Gate (CI)
 
-`scripts/ci.sh`, the local check a chunk of work passes before a push: formatting, the Debug build
+`scripts/ci.sh`, the local check a large section of work passes once it is finished: formatting, the Debug build
 and suites, the same with the TUI and presentation off, Release, optionally ASan/UBSan and
 clang-tidy. The GitHub workflow is not the gate (D-116). See [build and gates](build-and-gates.md).
 
