@@ -125,3 +125,7 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
   region up a rank, but the companies made nothing after day 1, 289,149 credits each, with 19 ships blocked at a typical
   reading and up to 44. 10 to 30 ships suit it; a server of 50 to 60 players needs a bigger world, about twice the people
   and goods as a first guess.
+- **30 ships against 15, at day 15** (b30 and b15, the first basic income): 277 contracts done for 198, every region up
+  a rank and ten of them by half of one, health 99.2 for 98.7, happiness 78.6 for 75.1 and the saddest region 64 for 61.
+  The companies hold 400,092 credits each for 657,051, with 11 ships blocked at the end for 3. Twice the ships build the
+  regions about 40% faster, and each earns about 60% as much.
