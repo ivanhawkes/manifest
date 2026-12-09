@@ -109,6 +109,11 @@ ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regi
    copying the newest backup to another machine's mounted disk, kept 30 days
    ([host it as a service](../../../server.md#host-it-as-a-service), [D-149](../../../decision-ledger.md#d-149)).
 5. **The Discord bot,** a program of its own beside the server, once accounts are in.
+   *Built (2026-12-09):* `manifest-discord`, Discord's `/join` over its HTTP interactions behind the operator's reverse
+   proxy: a member with the named role is answered with their token, seen by them alone, their account linked to their Discord
+   ID; every request bounded, signed, never replayed, its fields matched by ASCII patterns, and limited by client, member and
+   connection; its service given the accounts' directory alone ([join from Discord](../../../server.md#join-from-discord),
+   [D-151](../../../decision-ledger.md#d-151)).
 
 ## The plan
 

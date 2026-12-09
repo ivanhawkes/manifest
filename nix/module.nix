@@ -1,6 +1,7 @@
 # services.manifest: the dedicated server on NixOS, run as the bundle's own systemd units run it
 # (docs/server.md, "Host it on NixOS"), its accounts and key in its state directory, since the server
-# writes the token file.
+# writes the token file: the accounts in a directory of their own, which the Discord endpoint is given
+# and nothing else of the server's.
 {
   config,
   lib,
@@ -12,6 +13,8 @@ let
   cfg = config.services.manifest;
   yaml = pkgs.formats.yaml { };
   state = "/var/lib/manifest";
+  accounts = "${state}/accounts";
+  tokens = "${accounts}/tokens";
 
   # The sandbox both services run in, as in source/apps/manifest/service.
   hardening = {
@@ -72,6 +75,30 @@ in
       description = "Open the settings' UDP port.";
     };
 
+    discord = {
+      enable = lib.mkEnableOption "Discord's /join for the server's players, behind a reverse proxy that gives it HTTPS";
+
+      settings = lib.mkOption {
+        inherit (yaml) type;
+        default = { };
+        example = {
+          publicKey = "<the application's public key>";
+          guild = "<the Discord server's ID>";
+          role = "<the player role's ID>";
+          address = "192.168.1.10";
+          proxy = "192.168.1.1";
+        };
+        description = "The endpoint's settings file (docs/server.md, \"Join from Discord\"), version 1.";
+      };
+
+      allowFrom = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ "localhost" ];
+        example = [ "192.168.1.1" ];
+        description = "The addresses the endpoint answers, the reverse proxy's: systemd's IPAddressAllow.";
+      };
+    };
+
     backupCopy = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -95,7 +122,10 @@ in
     users.groups.manifest = { };
 
     # Made at boot, so that the key and the first token can be made before the server first starts.
-    systemd.tmpfiles.rules = [ "d ${state} 0700 manifest manifest -" ];
+    systemd.tmpfiles.rules = [
+      "d ${state} 0700 manifest manifest -"
+      "d ${accounts} 0700 manifest manifest -"
+    ];
     environment.systemPackages = [ cfg.package ];
     networking.firewall.allowedUDPPorts = lib.mkIf cfg.openFirewall [ cfg.settings.port ];
 
@@ -111,7 +141,7 @@ in
       after = [ "network-online.target" ];
       # Waits, rather than fails, until the operator has made them.
       unitConfig.ConditionPathExists = [
-        "${state}/tokens"
+        tokens
         "${state}/server-key"
       ];
       environment = {
@@ -127,7 +157,7 @@ in
           cfg.scenario
           "--serve"
           "--tokens"
-          "${state}/tokens"
+          tokens
           "--key"
           "${state}/server-key"
           "--settings"
@@ -145,6 +175,54 @@ in
           "AF_INET6"
           "AF_UNIX"
         ];
+      };
+    };
+
+    services.manifest.discord.settings.version = 1;
+
+    # It sees the accounts and its settings alone: not the server's key, world, backups or crash reports.
+    systemd.services.manifest-discord = lib.mkIf cfg.discord.enable {
+      description = "Manifest's Discord endpoint";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+      unitConfig.ConditionPathExists = [ tokens ];
+      serviceConfig = hardening // {
+        Type = "exec";
+        ExecStart = lib.escapeShellArgs [
+          "${cfg.package}/bin/manifest-discord"
+          "--settings"
+          (yaml.generate "discord.yaml" cfg.discord.settings)
+          "--tokens"
+          tokens
+        ];
+        Restart = "on-failure";
+        RestartSec = "10s";
+        TemporaryFileSystem = "${state}:ro";
+        BindPaths = [ accounts ];
+        InaccessiblePaths = [ "-/var/log/manifest" ];
+        LogNamespace = "manifest";
+        IPAddressDeny = "any";
+        IPAddressAllow = cfg.discord.allowFrom;
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+        ];
+        SystemCallFilter = [
+          "@system-service"
+          "~@privileged @resources"
+        ];
+        SystemCallErrorNumber = "EPERM";
+        MemoryDenyWriteExecute = true;
+        MemoryMax = "128M";
+        TasksMax = 32;
+        LimitNOFILE = 64;
+        PrivateUsers = true;
+        PrivateIPC = true;
+        ProcSubset = "pid";
+        RemoveIPC = true;
+        KeyringMode = "private";
+        AmbientCapabilities = "";
       };
     };
 

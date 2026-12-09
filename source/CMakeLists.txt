@@ -9,6 +9,7 @@ if(MANIFEST_DISTRIBUTION)
     add_subdirectory(apps/distribution)
 endif()
 add_subdirectory(apps/manifest)
+add_subdirectory(apps/discord)
 # A presentation-free SDK has no developer console, so no development console either.
 if(TARGET Jettison::Devtools)
     add_subdirectory(tools/console)

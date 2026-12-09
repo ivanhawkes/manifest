@@ -322,7 +322,8 @@ With no option naming a place, Manifest writes under the XDG base directories fo
 | --- | --- |
 | `DefaultWorld` | `$XDG_DATA_HOME/manifest/world` (`~/.local/share/manifest/world`) |
 | `DefaultBackups` | `$XDG_DATA_HOME/manifest/backups` |
-| `DefaultTokens` | `$XDG_CONFIG_HOME/manifest/tokens` |
+| `DefaultTokens` | `$XDG_CONFIG_HOME/manifest/accounts/tokens` |
+| `DefaultDiscordSettings` | `$XDG_CONFIG_HOME/manifest/discord.yaml` |
 | `DefaultTranscript` | `$XDG_STATE_HOME/manifest/tui-session.log` |
 
 Each is resolved alone, touching nothing on disk, so a program needs only the variables of the

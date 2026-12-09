@@ -17,9 +17,14 @@ std::filesystem::path DefaultWorld();
 
 std::filesystem::path DefaultBackups();
 
+// The accounts, $XDG_CONFIG_HOME/manifest/accounts/tokens: a directory of their own, so that a service
+// may be given them and nothing else of the server's, its key above all (D-151).
 std::filesystem::path DefaultTokens();
 
 std::filesystem::path DefaultServerKey();
+
+// The Discord endpoint's settings (Discord::Settings), $XDG_CONFIG_HOME/manifest/discord.yaml.
+std::filesystem::path DefaultDiscordSettings();
 
 // The dedicated server's settings (Remote::ServerSettings), $XDG_CONFIG_HOME/manifest/server.yaml; the
 // server keeps its defaults when it is not there.

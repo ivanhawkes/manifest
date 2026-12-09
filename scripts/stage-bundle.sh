@@ -16,9 +16,9 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 preset=clang-release
 build="build/$preset"
-binaries=(bin/manifest bin/manifest-token bin/manifest-validate bin/manifest_tui)
+binaries=(bin/manifest bin/manifest-token bin/manifest-discord bin/manifest-validate bin/manifest_tui)
 cmake --preset "$preset" > /dev/null
-cmake --build --preset "$preset" --target manifest manifest-token manifest-validate manifest_tui \
+cmake --build --preset "$preset" --target manifest manifest-token manifest-discord manifest-validate manifest_tui \
   manifest_validate_pack
 ./scripts/check-distribution.sh "${binaries[@]/#/$build/}"
 
@@ -58,7 +58,7 @@ install -m 0644 "$build/share/manifest/manifest.pack" "$build/share/manifest/ser
 service=source/apps/manifest/service
 install -m 0755 "$service/manifest-backup-copy" "$stage/bin/"
 mkdir -p "$stage/share/manifest/systemd"
-install -m 0644 "$service/manifest.service" "$service/manifest-backup-copy@.service" \
+install -m 0644 "$service/manifest.service" "$service/manifest-discord.service" "$service/manifest-backup-copy@.service" \
   "$service/manifest-backup-copy@.timer" "$service/journald@manifest.conf" "$service/manifest.sysusers" \
   "$stage/share/manifest/systemd/"
 

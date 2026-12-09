@@ -50,7 +50,7 @@ public="$replaced"
 # With nothing in the environment but the one directory it writes to.
 env -i XDG_CONFIG_HOME="$work/config" "$2" issue administrator Operator > /dev/null \
   || fail 'a token was not issued with XDG_CONFIG_HOME alone'
-[[ -f "$work/config/manifest/tokens" ]] || fail 'the token file is not under XDG_CONFIG_HOME'
+[[ -f "$work/config/manifest/accounts/tokens" ]] || fail 'the token file is not under XDG_CONFIG_HOME'
 env -i XDG_CONFIG_HOME="$work/config" "$2" key > /dev/null || fail 'no key was made with XDG_CONFIG_HOME alone'
 [[ -f "$work/config/manifest/server-key" ]] || fail 'the key file is not under XDG_CONFIG_HOME'
 

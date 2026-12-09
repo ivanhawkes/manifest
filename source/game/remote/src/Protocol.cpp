@@ -139,7 +139,8 @@ void RegisterTypes()
 		    .Field<&Credential::id>("id", kSaved)
 		    .Field<&Credential::email>("email", kSaved)
 		    .Field<&Credential::role>("role", kSaved)
-		    .Field<&Credential::locked>("locked", kSaved);
+		    .Field<&Credential::locked>("locked", kSaved)
+		    .Field<&Credential::discord>("discord", kSaved);
 		RegisterType<TokenFile>("Manifest.Remote.TokenFile")
 		    .Field<&TokenFile::tokens>("tokens", kSaved)
 		    .Field<&TokenFile::secret>("secret", kSaved)

@@ -29,7 +29,14 @@ std::filesystem::path DefaultBackups()
 std::filesystem::path DefaultTokens()
 {
 	return Jettison::Platform::ResolvePath(Jettison::Platform::Directory::Config, "manifest") /
-	       "tokens";
+	       "accounts" / "tokens";
+}
+
+
+std::filesystem::path DefaultDiscordSettings()
+{
+	return Jettison::Platform::ResolvePath(Jettison::Platform::Directory::Config, "manifest") /
+	       "discord.yaml";
 }
 
 

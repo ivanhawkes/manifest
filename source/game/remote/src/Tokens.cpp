@@ -6,6 +6,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <regex>
 #include <stdexcept>
 #include <thread>
 
@@ -46,17 +47,14 @@ std::string Normalised(std::string_view value)
 }
 
 
+// ASCII alone, in the common form: a local part of letters, digits and ._%+- and a domain of two
+// labels or more, so no letter of another script that looks like a Latin one passes. Bounded before the
+// pattern runs.
 bool IsEmail(std::string_view email)
 {
-	return !email.empty() && email.size() <= kMaxEmailBytes &&
-	       email.find('@') != std::string_view::npos &&
-	       std::ranges::none_of(
-	           email,
-	           [](char c)
-	           {
-		           const auto byte = static_cast<unsigned char>(c);
-		           return std::isspace(byte) != 0 || std::iscntrl(byte) != 0;
-	           });
+	static const std::regex form{
+	    R"([A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63}){1,8})"};
+	return email.size() <= kMaxEmailBytes && std::regex_match(email.begin(), email.end(), form);
 }
 
 
@@ -211,7 +209,8 @@ void Delete(TokenFile &file, std::string_view id, bool ban)
 		if (file.secret.empty())
 			file.secret = Jettison::Net::GenerateToken();
 		for (const std::string_view value :
-		     {std::string_view{account.id}, std::string_view{account.email}})
+		     {std::string_view{account.id}, std::string_view{account.email},
+		      std::string_view{account.discord}})
 			if (!value.empty() && !Banned(file, value))
 				file.banned.push_back(BanDigest(file, value));
 	}
@@ -312,10 +311,12 @@ std::string RunAccountCommand(const std::filesystem::path &path, const AccountCo
 		{
 			const bool player = account.kind == Command::ActorKind::Principal;
 			listed += std::format(
-			    "{} {}{}{}{}{}\n", player ? "principal" : "administrator", account.id,
+			    "{} {}{}{}{}{}{}\n", player ? "principal" : "administrator", account.id,
 			    player ? std::format(" {}", RoleName(account.role)) : std::string{},
 			    account.email.empty() ? std::string{} : std::format(" {}", account.email),
-			    account.digest.empty() ? " (no token)" : "", account.locked ? " (locked)" : "");
+			    account.digest.empty() ? " (no token)" : "", account.locked ? " (locked)" : "",
+			    account.discord.empty() ? std::string{}
+			                            : std::format(" (discord {})", account.discord));
 		}
 		return listed;
 	}

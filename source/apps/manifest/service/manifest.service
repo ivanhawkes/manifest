@@ -1,7 +1,7 @@
 # The dedicated server as a system service, from a bundle unpacked at /opt/manifest (docs/server.md,
-# "Host it as a service"). Its world and backups are in /var/lib/manifest, its settings, token file and
-# key in /etc/manifest, its crash reports in /var/log/manifest, and its log in the journal's manifest
-# namespace, which journald@manifest.conf keeps 14 days.
+# "Host it as a service"). Its world and backups are in /var/lib/manifest, its settings and key in
+# /etc/manifest, its accounts in /etc/manifest/accounts, its crash reports in /var/log/manifest, and its
+# log in the journal's manifest namespace, which journald@manifest.conf keeps 14 days.
 [Unit]
 Description=Manifest dedicated server
 Wants=network-online.target

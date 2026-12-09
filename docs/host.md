@@ -2,8 +2,9 @@
 
 The host is how Manifest starts: it mounts the content, loads and checks it, and composes Manifest's
 modules into one [hosted world](glossary.md#hosted-world) on Jettison's host session. The command
-line is the four programs built on it: the server (`manifest`), the content validator
-(`manifest-validate`), the token tool (`manifest-token`) and the terminal UI (`manifest_tui`).
+line is the five programs built on it: the server (`manifest`), the content validator
+(`manifest-validate`), the token tool (`manifest-token`), the Discord endpoint (`manifest-discord`) and
+the terminal UI (`manifest_tui`).
 The distribution is the tarball those programs ship in, built to run on an ordinary Linux machine
 with nothing of the build's toolchain present.
 
@@ -116,7 +117,8 @@ default, and the option still overrides it.
 | Content | `<bin>/../share/manifest/manifest.pack` | `--content` |
 | The world | `$XDG_DATA_HOME/manifest/world` | `--world` |
 | Backups | `$XDG_DATA_HOME/manifest/backups`, written by default | `--backups` |
-| The token file | `$XDG_CONFIG_HOME/manifest/tokens` | `--tokens` |
+| The token file | `$XDG_CONFIG_HOME/manifest/accounts/tokens` | `--tokens` |
+| The Discord endpoint's settings | `$XDG_CONFIG_HOME/manifest/discord.yaml` | `--settings` |
 | The server's secret key, 0600 | `$XDG_CONFIG_HOME/manifest/server-key` | `--key` |
 | The server's [settings](server.md#the-settings-file), read only when there | `$XDG_CONFIG_HOME/manifest/server.yaml` | `--settings` |
 | A client's server list | `$XDG_CONFIG_HOME/manifest/servers.yaml` when it is there, else `<bin>/../share/manifest/servers.yaml`; the player's written 0600 by the graphical client's server picker, since it holds their tokens | none |
@@ -186,12 +188,13 @@ manifest-<version>-<game tree's first 12>-linux-x86_64/
   bin/manifest                     the server, --check-startup and --restore
   bin/manifest-validate            the content validator
   bin/manifest-token               the token file's and the server key's tool
+  bin/manifest-discord             Discord's /join for the server's players
   bin/manifest_tui                 the terminal UI
   bin/manifest-backup-copy         the daily copy of the newest backup to another machine
   share/manifest/manifest.pack     the content, packed as the build packs it
   share/manifest/servers.yaml      the servers its clients pin the keys of (none unless a test build adds one)
   share/manifest/BUILD             the version, game and SDK revisions, scenarios' fingerprints
-  share/manifest/systemd/          the server as a system service (server.md, "Host it as a service")
+  share/manifest/systemd/          the server and the Discord endpoint as system services (server.md)
   share/doc/manifest/              Manifest's LICENSE, every linked source tree's licence and the packed font's
 ```
 
@@ -218,14 +221,14 @@ flowchart LR
     subgraph X["XDG directories, each 0700"]
         world["~/.local/share/manifest/world"]
         backups["~/.local/share/manifest/backups"]
-        tokens["~/.config/manifest/tokens and server-key"]
+        tokens["~/.config/manifest/accounts/tokens and server-key"]
         log["~/.local/state/manifest/tui-session.log"]
         crashes["~/.local/state/manifest/crashes"]
     end
     bin -- "reads, found from /proc/self/exe" --> pack
     bin -- "manifest --serve" --> world
     bin -- "manifest --serve" --> backups
-    bin -- "manifest-token" --> tokens
+    bin -- "manifest-token, manifest-discord" --> tokens
     bin -- "manifest_tui" --> log
     bin -- "manifest --serve, on a crash" --> crashes
 ```
@@ -262,9 +265,9 @@ toolchain:
 - The glibc floor. The binaries are built against nixpkgs' glibc, which is newer than 2.39. The
   few functions glibc gave new symbol versions after 2.39 are routed by the linker's `--wrap` to
   `source/apps/distribution/GlibcFloor.cpp`, which binds each to the older version. Today these are
-  `remainder` and `sqrtf` (bound to `GLIBC_2.2.5`) and `__inet_pton_chk`, which
-  `_FORTIFY_SOURCE` calls in place of `inet_pton` (wrapped onto `inet_pton` with the same size
-  check). It is linked as objects, so the static `libstdc++`'s calls are wrapped too.
+  `remainder` and `sqrtf` (bound to `GLIBC_2.2.5`), and `__inet_pton_chk` and `__inet_ntop_chk`,
+  which `_FORTIFY_SOURCE` calls in place of `inet_pton` and `inet_ntop` (wrapped onto them with the
+  same size checks). It is linked as objects, so the static `libstdc++`'s calls are wrapped too.
 
 `scripts/check-distribution.sh <executable>...` checks the result. It fails on another
 interpreter, any `RPATH` or `RUNPATH`, a needed library that is not glibc's own (`libc`, `libm`,
@@ -338,6 +341,7 @@ Ubuntu 24.04 runner with `host`, then in the two containers, a step each
 | | `<options> --restore <backup> [--world <dir>]`: restore a backup into an empty world directory and recover it to check it |
 | `manifest-validate` | `<options> [--manifest <file>]`: load the content with no world; `--manifest` writes the content manifest's bytes |
 | `manifest-token` | `[--tokens <file>] issue\|revoke principal\|administrator <id>`: issue a bearer token, printed once, or revoke one |
+| `manifest-discord` | `[--settings <file>] [--tokens <file>]`: answers Discord's `/join` with a player's token ([join from Discord](server.md#join-from-discord)) |
 | `manifest_tui` | `[--content <directory-or-pack>]`: the console in a terminal, which also connects to a server as a remote client |
 | `manifest_client` | `[--scenario <name>]` or `--connect <host:port> --token-file <file>`, and the engine shell's arguments: the [graphical client](client.md), opening on its server picker given neither; not yet in the bundle |
 

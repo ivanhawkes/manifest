@@ -9,7 +9,9 @@ open work, in order, is the [task queue](kanban/README.md).
   D-147). Accounts with roles followed the same day ([accounts and roles](server.md#accounts-and-roles), D-148),
   then the bundle's systemd service, its log kept 14 days and a daily copy of its backups kept 30
   ([host it as a service](server.md#host-it-as-a-service), D-149), and the NixOS module
-  ([host it on NixOS](server.md#host-it-on-nixos), D-150): next in L01's order is the Discord bot.
+  ([host it on NixOS](server.md#host-it-on-nixos), D-150), and Discord's `/join`
+  ([join from Discord](server.md#join-from-discord), D-151): next is the rest of L01's plan, the capacity
+  profile and the first soak.
 - L58 is done and pushed: the client draws Manifest's own cooked model, `hauler-a`, by meshlets.
   The queue starts at [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md); nothing is placed ahead of it.
 

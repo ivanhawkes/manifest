@@ -34,6 +34,9 @@ struct Credential
 	std::string email{};
 	Role role{Role::Player};
 	bool locked{false};
+
+	// The Discord ID of the member a player's account was made for by /join (D-151), or empty.
+	std::string discord{};
 };
 
 // The server's accounts, as the token CLI writes them: a YAML file of accounts; the digests of the
@@ -99,8 +102,8 @@ void Lock(TokenFile &file, std::string_view id, bool locked);
 void SetRole(TokenFile &file, std::string_view id, Role role);
 
 // A player's account deleted: their email and token gone, their ID kept among the retired for the
-// server to hand their company to the AI, and with ban their username and email banned. Refused for
-// no such player.
+// server to hand their company to the AI, and with ban their username, email and Discord ID banned.
+// Refused for no such player.
 void Delete(TokenFile &file, std::string_view id, bool ban);
 
 // An account command as manifest-token and the console take it: its verb (issue, revoke, lock,
@@ -131,7 +134,7 @@ inline constexpr std::string_view kAccountUsage =
 
 // Runs the command on the token file at the path, through EditTokens but for list: what it prints,
 // the token issued or a line for each account (its kind, ID, role, email, and whether it has no token
-// or is locked), or nothing. Throws as the command and EditTokens do.
+// or is locked, and its Discord ID), or nothing. Throws as the command and EditTokens do.
 std::string RunAccountCommand(const std::filesystem::path &path, const AccountCommand &command);
 
 // The same on the file in hand, but for list, which it refuses: the token issued, or nothing.

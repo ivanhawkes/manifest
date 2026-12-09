@@ -38,7 +38,7 @@ grep -qF "ready, from $pack, scenario trading" "$logs/start" || fail 'it did not
 grep -qF "mount 1: manifest, from $pack" "$logs/validate" || fail 'it did not validate its own pack'
 
 token="$("$bin/manifest-token" issue administrator Operator)"
-[[ -s "$HOME/.config/manifest/tokens" ]] || fail 'the token file is not where it belongs'
+[[ -s "$HOME/.config/manifest/accounts/tokens" ]] || fail 'the token file is not where it belongs'
 key="$("$bin/manifest-token" key)"
 [[ "$(stat -c %a "$HOME/.config/manifest/server-key")" == 600 ]] || fail 'the key file is not private'
 [[ -f "$prefix/share/manifest/servers.yaml" ]] || fail 'the server list is not beside the content'

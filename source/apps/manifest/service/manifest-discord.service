@@ -1,0 +1,62 @@
+# Discord's /join for the server's players (docs/server.md, "Join from Discord"), from a bundle unpacked
+# at /opt/manifest, behind a reverse proxy that gives Discord HTTPS. It sees the accounts' directory,
+# /etc/manifest/accounts, and its settings, /etc/manifest/discord.yaml, and nothing else of the server's:
+# not its key, its world, its backups or its crash reports. It answers only localhost until a drop-in
+# names the proxy: IPAddressAllow=<the proxy's address>.
+[Unit]
+Description=Manifest's Discord endpoint
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/manifest/discord.yaml
+ConditionPathExists=/etc/manifest/accounts/tokens
+
+[Service]
+Type=exec
+User=manifest
+Group=manifest
+ExecStart=/opt/manifest/bin/manifest-discord --settings /etc/manifest/discord.yaml --tokens /etc/manifest/accounts/tokens
+Restart=on-failure
+RestartSec=10s
+TemporaryFileSystem=/etc/manifest:ro
+BindPaths=/etc/manifest/accounts
+BindReadOnlyPaths=/etc/manifest/discord.yaml
+InaccessiblePaths=-/var/lib/manifest -/var/log/manifest
+LogNamespace=manifest
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+MemoryDenyWriteExecute=yes
+MemoryMax=128M
+TasksMax=32
+LimitNOFILE=64
+PrivateUsers=yes
+PrivateIPC=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

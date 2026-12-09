@@ -4,4 +4,4 @@ add_library(manifest_glibc_floor OBJECT GlibcFloor.cpp)
 target_link_libraries(manifest_glibc_floor PRIVATE manifest_warnings)
 # One for each function GlibcFloor.cpp binds.
 target_link_options(manifest_glibc_floor INTERFACE
-    "LINKER:--wrap=remainder,--wrap=sqrtf,--wrap=__inet_pton_chk")
+    "LINKER:--wrap=remainder,--wrap=sqrtf,--wrap=__inet_pton_chk,--wrap=__inet_ntop_chk")

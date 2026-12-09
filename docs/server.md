@@ -167,8 +167,11 @@ their role and whether they are locked out:
 | `revoke principal\|administrator <id>` | Takes the token away, keeping the account; `issue` gives a new one, as for a token lost. |
 | `lock <id>`, `unlock <id>` | Locks a player out, keeping the account and token, and lets them back in. |
 | `role <id> player\|moderator\|admin` | Sets a player's role. An admin's powers are the account commands; a moderator's are not yet known. |
-| `delete <id> [--ban]` | Deletes a player's account: their email and token go, and their company passes to the AI. With `--ban`, their username and email are banned. |
-| `list` | Prints every account: its kind, ID, role, email, and whether it has no token or is locked. |
+| `delete <id> [--ban]` | Deletes a player's account: their email and token go, and their company passes to the AI. With `--ban`, their username, email and Discord ID are banned. |
+| `list` | Prints every account: its kind, ID, role, email, whether it has no token or is locked, and the Discord ID [`/join`](#join-from-discord) linked it to. |
+
+An email is ASCII alone, in the common form (`name@example.org`), so no letter of another script that
+looks like a Latin one passes.
 
 An admin account is made, locked out, demoted or deleted only here, on the server.
 
@@ -306,7 +309,9 @@ lost or leaked is a new key, and every client given its public half.
 
 Issue a token for the administrator and an account for each player, with their email. The token
 goes to stdout, once, for the operator to copy and mail; the file keeps its digest. Without
-`--tokens`, the file is `$XDG_CONFIG_HOME/manifest/tokens`, its directory made private to its owner:
+`--tokens`, the file is `$XDG_CONFIG_HOME/manifest/accounts/tokens`, its directories made private to
+their owner. The accounts have a directory of their own so that the [Discord
+endpoint](#join-from-discord) can be given them and nothing else ([D-151](decision-ledger.md#d-151)):
 
 ```console
 $ manifest-token --tokens tokens.yaml issue administrator Operator
@@ -423,7 +428,7 @@ What it writes goes in three places:
 | Place | What |
 | --- | --- |
 | `/var/lib/manifest` | The world and its hourly backups |
-| `/etc/manifest` | The settings file, the token file and the server's key |
+| `/etc/manifest` | The settings file and the server's key, and the token file in `accounts/` |
 | `/var/log/manifest` | Crash reports |
 
 Its log goes to a journal of its own, the `manifest` namespace, kept 14 days since its lines name
@@ -449,7 +454,7 @@ open in the firewall for UDP:
 
 ```sh
 sudo -u manifest /opt/manifest/bin/manifest-token --key /etc/manifest/server-key key
-sudo -u manifest /opt/manifest/bin/manifest-token --tokens /etc/manifest/tokens issue administrator Operator
+sudo -u manifest /opt/manifest/bin/manifest-token --tokens /etc/manifest/accounts/tokens issue administrator Operator
 printf 'version: 1\naddress: 0.0.0.0\nport: 47720\n' | sudo -u manifest tee /etc/manifest/server.yaml
 systemctl daemon-reload
 systemctl enable --now manifest
@@ -458,7 +463,8 @@ journalctl --namespace=manifest -u manifest -f
 
 The service serves the `trading` scenario; another is given by a drop-in (`systemctl edit manifest`)
 that clears `ExecStart=` and gives the line again. Players' accounts are made as in [issue tokens and
-serve](#issue-tokens-and-serve), with `--tokens /etc/manifest/tokens`, or from an admin's client.
+serve](#issue-tokens-and-serve), with `--tokens /etc/manifest/accounts/tokens`, from an admin's client,
+or by the players themselves through [Discord](#join-from-discord).
 
 **The daily copy.** Mount a disk of another machine (NFS, SMB or sshfs) owned by `manifest`, at
 `/mnt/manifest-copies` say, and start the timer for that path:
@@ -493,7 +499,8 @@ On NixOS the same server is a module, `services.manifest`, in Manifest's flake (
 runs the bundle's tarball as it is, with its programs' loader pointed at Nix's glibc
 (`nix/package.nix`), so no nix-ld is needed ([D-150](decision-ledger.md#d-150)). The services are
 those of [host it as a service](#host-it-as-a-service), except that the token file and the key are in
-`/var/lib/manifest`, since the server writes the token file and NixOS owns `/etc`:
+`/var/lib/manifest` (the token file in `accounts/`), since the server writes the token file and NixOS
+owns `/etc`:
 
 ```nix
 {
@@ -511,6 +518,11 @@ those of [host it as a service](#host-it-as-a-service), except that the token fi
             settings.port = 47720;       # the settings file's keys; address 0.0.0.0 unless given
             openFirewall = true;
             backupCopy = "/mnt/manifest-copies";   # another machine's disk, owned by manifest
+            discord = {                                  # see "Join from Discord"
+              enable = true;
+              settings = { publicKey = "…"; guild = "…"; role = "…"; address = "192.168.1.10"; proxy = "192.168.1.1"; };
+              allowFrom = [ "192.168.1.1" ];             # the reverse proxy
+            };
           };
         }
       ];
@@ -523,14 +535,116 @@ The server waits, rather than fails, until its key and a token are made:
 
 ```sh
 sudo -u manifest manifest-token --key /var/lib/manifest/server-key key
-sudo -u manifest manifest-token --tokens /var/lib/manifest/tokens issue administrator Operator
+sudo -u manifest manifest-token --tokens /var/lib/manifest/accounts/tokens issue administrator Operator
 systemctl start manifest
 ```
 
 `scripts/test-nixos.sh <bundle.tar.gz>` boots a NixOS machine in a VM with the module on that
-bundle: it checks that the server waits for its key and token, serves and stops, and that the
-newest backup's copy on a second disk restores at the step it stopped at. It needs KVM and takes
-about two minutes; it is not in the gate.
+bundle: it checks that the server waits for its key and token, serves and stops, that the
+newest backup's copy on a second disk restores at the step it stopped at, and that the Discord
+endpoint answers a `/join` signed as Discord signs one with a new player's token, seeing nothing of the
+state directory but the accounts. It needs KVM and takes about two minutes; it is not in the gate.
+
+### Join from Discord
+
+`manifest-discord` lets a member of the game's Discord server make their own account: `/join`,
+the first time with their email, and the reply, which they alone see, is their token. A later `/join`
+gives a new token in place of the old, as for one lost ([D-151](decision-ledger.md#d-151)). Discord
+posts each use of the command to the endpoint over HTTPS, so it runs behind a reverse proxy, such as
+Caddy on the firewall; it makes no connection of its own and holds no secret.
+
+Who may join is a role: only a member of the server named in the settings, holding the role named
+there and past the server's membership screening. Their account is named their Discord username and
+linked to their Discord ID, so a member who renames still gets their own account's token. `/join`
+never hands over an admin's or a moderator's account, or a locked one: those are the operator's. A
+username another account has or had is refused, and an email the accounts refuse is refused with one
+message, banned or another's alike, so the reply tells no one whose email is whose.
+
+**What it takes.** The endpoint reads every request as data from anyone, so it reads as little as it
+can before it knows the request is Discord's:
+
+- **The head:** printable ASCII alone, at most 8 KiB, 64 headers of at most 1 KiB each, a request line
+  of a method, a target of at most 256 characters and HTTP/1.0 or 1.1, and header names of letters,
+  digits and hyphens. A POST alone, to the settings' path, with a stated `Content-Length` of at most
+  32 KiB and no `Transfer-Encoding`; each header it reads given once.
+- **The signature:** Ed25519 by the application's public key (libsodium), over the timestamp and the
+  body, checked before the body is parsed. The timestamp must be within five minutes of the clock and
+  the same request is answered only once, so a request copied in transit cannot be replayed.
+- **The fields it uses:** each bounded and matched whole by a pattern of ASCII alone: Discord IDs are
+  digits, the username Discord's own form (`[a-z0-9_.]{2,32}`), the email as the accounts take it.
+  What else Discord sends, a display name in any script, say, is not read.
+- **The limits:** 30 requests a minute from a client, counted before the body is read; behind the
+  proxy, the client is the last address the proxy added to `X-Forwarded-For`, which the endpoint
+  trusts from the proxy's address alone. Three joins a member in ten minutes. Sixteen connections at
+  once, a seventeenth closed unread, each given five seconds for its request. Every table it keeps is
+  bounded, so a flood of addresses or requests cannot grow it.
+
+Its service sees the accounts' directory and its settings file and nothing else of the server's,
+not its key, world, backups or crash reports. It answers only the addresses its unit allows, runs
+as `manifest` with no capabilities, a system-call filter and no writable memory that executes, and
+logs to the `manifest` journal. It never logs a token.
+
+**Set it up.** In Discord's developer portal, make an application; note its ID and public key, and on
+its Bot page reset and copy its token, which is needed once, to register the command. Add the
+application to the Discord server with
+`https://discord.com/oauth2/authorize?client_id=<application ID>&scope=applications.commands`, and
+register `/join` there (the guild's ID from Discord's developer mode, "Copy Server ID"):
+
+```sh
+curl -X PUT "https://discord.com/api/v10/applications/<application ID>/guilds/<guild ID>/commands" \
+  -H "Authorization: Bot <bot token>" -H "Content-Type: application/json" \
+  -d '[{"name":"join","description":"Your Manifest token, seen by you alone","contexts":[0],
+        "options":[{"type":3,"name":"email","description":"Your email, the first time",
+                    "required":false,"max_length":254}]}]'
+```
+
+Then, on the server's machine, the settings file, `/etc/manifest/discord.yaml`, owned by `manifest`,
+mode 0600 (`Discord::Settings`):
+
+```yaml
+version: 1
+address: 192.168.1.10          # the server's own address, which the proxy forwards to
+port: 47721
+path: /interactions
+publicKey: <the application's public key>
+guild: "<the Discord server's ID>"
+role: "<the player role's ID>"
+proxy: 192.168.1.1             # the proxy's address, whose X-Forwarded-For names the client
+welcome: |                     # added to the reply: printable ASCII, at most 1,000 characters
+  Server: game.example.org:47720
+  Key: 3c0f…1c2d
+```
+
+Install and start the unit, and allow the proxy's address, which the unit's `IPAddressAllow`
+otherwise limits to localhost:
+
+```sh
+cp /opt/manifest/share/manifest/systemd/manifest-discord.service /etc/systemd/system/
+systemctl edit manifest-discord      # [Service] then IPAddressAllow=192.168.1.1
+systemctl daemon-reload
+systemctl enable --now manifest-discord
+```
+
+On the firewall, Caddy gives the endpoint a name and HTTPS, and forwards that path alone. In a
+Caddyfile, or OPNsense's Caddy plugin as a domain with one handler:
+
+```text
+discord.example.org {
+    request_body {
+        max_size 32KB
+    }
+    handle /interactions {
+        reverse_proxy 192.168.1.10:47721
+    }
+    respond 404
+}
+```
+
+The firewall's own limit on new connections from a source (pf's `max-src-conn-rate`, a rule's
+advanced options in OPNsense) stops a flood before it reaches Caddy. Last, give the application's
+Interactions Endpoint URL in the developer portal, `https://discord.example.org/interactions`: Discord
+checks it there with a PING and a request it signed wrongly, which must be refused, before it keeps it.
+Give the player role to whom you invite, and they type `/join email:you@example.org`.
 
 ### Watch it run
 
@@ -675,6 +789,8 @@ CHECK(
 - A view must fit `kMaxMessageBytes` as it expands, and a larger one is not sent: a new player's
   is at 85% of it by a world's thirtieth day.
 - No IPv6, as Jettison's ENet has none.
+- The Discord endpoint's limits are its own and each host's: a flood from many addresses is the
+  firewall's to stop. It has not been fuzzed.
 
 ## Decisions
 
@@ -702,11 +818,17 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
     `Resolve`.
   - `include/manifest/remote/Keys.h`: `ReadServerKey`, `WriteServerKey`, `PinnedServer`,
     `ServerList`, `ReadServers`, `PinnedKey`.
+- `source/apps/discord`: `manifest-discord` and its module, on `remote`, libsodium and yaml-cpp.
+  - `include/manifest/discord/Http.h`: `ParseHead`, `RequestHead`, `Refusal`, `Response`,
+    `FormatResponse`, and the bounds.
+  - `include/manifest/discord/Interactions.h`: `Settings`, `ReadSettings`, `CheckSettings`, `RateLimit`,
+    `Join`, `Endpoint` (`Screen`, `Handle`).
+  - `main.cpp`: the socket, a thread a connection.
 - `source/apps/manifest/main.cpp`: `--serve`, its loop and status line;
   `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/views.cpp`:
   `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/traders.cpp`: `manifest-traders`,
   companies on standing policies with no server, and where their ships go; `source/apps/manifest/servers.yaml`: the server list a build ships;
-  `source/apps/manifest/service/`: the systemd service, the daily copy's script, timer and service, the
+  `source/apps/manifest/service/`: the systemd services, the Discord endpoint's among them, the daily copy's script, timer and service, the
   journal's namespace and the user; `flake.nix` and `nix/`: the NixOS module, the bundle as a package
   and the module's VM test (`scripts/test-nixos.sh`).
 - Tests: the `remote` suite (`source/game/remote/tests/RemoteTests.cpp`); `cli_serve`
@@ -715,5 +837,8 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   `bot_smoke` (`source/apps/manifest/bot-smoke.sh`: three bot players through a kill and restart,
   every request answered, each reconnected, and the status line naming their sessions and traffic);
   `cli_serve_missing_tokens`, `cli_serve_no_home`, `token_no_home`, `token_revoke_none`,
-  `token_no_arguments`; the `console` suite's connect case; the graphical client's `client_model`
+  `token_no_arguments`; the `discord` suite (`source/apps/discord/tests/DiscordTests.cpp`: heads within
+  and past their bounds, settings of their form, signatures, replays, the limits, and joins made, renewed
+  and refused) and `discord_smoke` (`source/apps/discord/discord-smoke.sh`: the socket's refusals, its
+  connections at once, an idle one timed out and a client's limit); the `console` suite's connect case; the graphical client's `client_model`
   server case and `client_serve` (`source/apps/client/client-serve.sh`).
