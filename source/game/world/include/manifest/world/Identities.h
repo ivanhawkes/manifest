@@ -112,6 +112,17 @@ class Identities final : public Jettison::Sim::WorldService
 		m_freshCartridge = freshCartridge;
 	}
 
+	// What AI-run regions' rights cost (World::RegionPrice); unset, none is for sale.
+	void SetRegionPrice(const Content::RegionPriceTuning &tuning)
+	{
+		m_regionPrice = tuning;
+	}
+
+	const std::optional<Content::RegionPriceTuning> &RegionPrice() const
+	{
+		return m_regionPrice;
+	}
+
 	// What each project needs, by project ID, which Load holds each Project and its Stock to. Unset, a
 	// load checks only each Project's own rules (Broken).
 	void SetProjects(std::map<std::string, ProjectNeeds, std::less<>> projects)
@@ -179,6 +190,7 @@ class Identities final : public Jettison::Sim::WorldService
 	FuelTanksOf m_fuelTanks;
 	std::optional<std::map<std::string, Installed, std::less<>>> m_installed;
 	double m_freshCartridge{0.0};
+	std::optional<Content::RegionPriceTuning> m_regionPrice;
 	std::optional<std::map<std::string, ProjectNeeds, std::less<>>> m_projects;
 	std::optional<std::vector<std::string>> m_padClasses;
 	std::optional<std::vector<std::string>> m_grants;

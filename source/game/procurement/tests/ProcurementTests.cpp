@@ -667,6 +667,9 @@ TEST_CASE("The governor's director publishes and cancels, and every refusal writ
 	unchanged(Result::InvalidPrice, [&] { return hosted.Publishes("ItemCopper", 1, 0); });
 	unchanged(Result::InsufficientFunds, [&] { return hosted.Publishes("ItemCopper", 1, funds + 1); });
 
+	// A treasury emptied into one tote: far past twice what the AI would offer for it (D-147).
+	unchanged(Result::InvalidPrice, [&] { return hosted.Publishes("ItemCopper", 1, funds); });
+
 	const std::uint64_t published = hosted.world.Clock().Step();
 	CHECK(hosted.Publishes("ItemCopper", 4, 2'000, 7, 60) == Result::Succeeded);
 	const std::string first = TenderId(kEast, kBronze, "ItemCopper", 1);

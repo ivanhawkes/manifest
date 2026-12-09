@@ -75,6 +75,14 @@ inline constexpr std::string_view kSystem = "manifest.policy";
 // with no lot chooses again.
 inline constexpr std::string_view kSeizureSystem = "manifest.seizure";
 
+// The system after it by which NPC companies buy regions (L03, D-147): as each simulation day's last
+// step ends, each company whose principal is the world's own (World::Principal's npc) and governs no
+// region, in entity order, buys the region the AI runs that costs it least (World::RegionPrice), by
+// region ID of equals, through Company::Buy sent as its principal, while its account holds
+// company.npcReserveTimes the price. A region a player governs is never for sale, so a player away
+// loses nothing.
+inline constexpr std::string_view kPurchaseSystem = "manifest.purchases";
+
 // What a route is estimated at, at a thrust (D-097, D-100, D-107). Its charges, in whole credits:
 // each venue's World::Fees as posted now for the ship's fee class (Content::FeeClass), the
 // destination's docking fee unless the ship is docked there, and the source's too when there is one

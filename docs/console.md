@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `found`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `found`, `buy`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -108,6 +108,7 @@ sequenceDiagram
 | `refuel` | `Manifest.Company.SetRefuel` |
 | `fees` | `Manifest.Company.SetFees` |
 | `found` | `Manifest.Company.Found` |
+| `buy` | `Manifest.Company.Buy` |
 | `tender publish`, `cancel`, `bid`, `withdraw`, `deliver`, `abandon` | `Manifest.Procurement.Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` |
 | `project queue`, `project cancel` | `Manifest.Procurement.Queue`, `CancelProject` |
 | `development` | `Manifest.Procurement.SetDevelopment` |
@@ -268,6 +269,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |
 | `fees [principal] <venue> <occupant fee> <arrears bps> <class> <docking> <berth> ...` | Queues a venue operator's whole fees: the occupant's hourly fee, the arrears rate, then a class, its docking fee and its hourly berth fee for each of the venue's pad classes in name order, all whole credits |
 | `found [principal] <region> <company> <name>` | Queues the company's founding of a region no one governs |
+| `buy [principal] <region> <company> <most>` | Queues the company's buying of a region the AI runs, for its price if that is no more than most credits; `observe` shows each one's price |
 | `tender publish [principal] <region> <project> <item> <venue> <totes> <budget> <bid days> <delivery days>` | Queues a governor's tender for a project's input |
 | `tender cancel\|abandon [principal] <tender>` | Queues a governor's cancel of an open tender, or a company's abandoning of its contract |
 | `tender bid [principal] <tender> <company> <total> [revision]` | Queues a sealed bid: revision 0, the default, for a new one, the bid's current revision to replace it |

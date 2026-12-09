@@ -2,6 +2,11 @@
 
 #include <jettison/sim/SimWorld.h>
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
 #include <manifest/content/Content.h>
 #include <manifest/world/Identities.h>
 
@@ -21,4 +26,18 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world);
 // of them.
 void CreateInitialState(
     Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content);
+
+// The regions whose governor the principal directs.
+std::size_t GovernedBy(
+    const entt::registry &registry, const Identities &identities, std::string_view principalId);
+
+// What the region's decision rights cost the principal (D-147), by the identities' RegionPrice tuning:
+// creditsPerPersonRank for each of its people for each rank of the mean of its skills' ranks, 1 where
+// it knows none, less mostUnhappyDiscount of it at no happiness and nothing at 100, times
+// portfolioGrowth for each region the principal governs already, rounded to the nearest credit and
+// held within half the ledger's int64. None for a region no one governs or a player governs, which are
+// not for sale, and none at all while the tuning is unset.
+std::optional<std::int64_t> RegionPrice(
+    const entt::registry &registry, const Identities &identities, entt::entity region,
+    std::string_view principalId);
 } // namespace Manifest::World

@@ -5,6 +5,8 @@ open work, in order, is the [task queue](kanban/README.md).
 
 ## Where things stand — 2026-11-30
 
+- L03 is done (2026-12-09): a company buys an AI-run region's rights ([buying a region](governance.md#buying-a-region),
+  D-147). Next in L01's order: accounts with roles.
 - L58 is done and pushed: the client draws Manifest's own cooked model, `hauler-a`, by meshlets.
   The queue starts at [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md); nothing is placed ahead of it.
 

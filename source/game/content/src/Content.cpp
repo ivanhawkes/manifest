@@ -1024,6 +1024,18 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
+		const RegionPriceTuning &regionPrice = tuning.company.regionPrice;
+		checker.Require(
+		    regionPrice.creditsPerPersonRank > 0.0 && std::isfinite(regionPrice.creditsPerPersonRank),
+		    "company.regionPrice.creditsPerPersonRank", "must be finite and above 0");
+		checker.Require(
+		    regionPrice.mostUnhappyDiscount >= 0.0 && regionPrice.mostUnhappyDiscount < 1.0,
+		    "company.regionPrice.mostUnhappyDiscount", "must be in [0, 1)");
+		checker.Require(
+		    regionPrice.portfolioGrowth >= 1.0 && std::isfinite(regionPrice.portfolioGrowth),
+		    "company.regionPrice.portfolioGrowth", "must be finite and at least 1");
+		checker.Require(
+		    tuning.company.npcReserveTimes >= 1, "company.npcReserveTimes", "must be at least 1");
 		checker.Require(
 		    tuning.company.starterGateShare >= 0.0 && tuning.company.starterGateShare <= 1.0,
 		    "company.starterGateShare", "must be in [0, 1]");
@@ -1107,6 +1119,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    procurement.maxOpenTenders >= 1 && procurement.maxBids >= 1 &&
 		        procurement.keptClosed >= 1 && procurement.untakenDays >= 1,
 		    "procurement", "needs maxOpenTenders, maxBids, keptClosed and untakenDays above 0");
+		checker.Require(
+		    procurement.mostBudgetTimes >= 1, "procurement.mostBudgetTimes", "must be at least 1");
 
 		std::set<std::string, std::less<>> recipes;
 		for (const RecipeDefinition &recipe : tuning.recipes)

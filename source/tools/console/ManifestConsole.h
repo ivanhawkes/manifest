@@ -183,6 +183,7 @@ class ManifestConsole
 	std::string CommandFees(Arguments arguments);
 
 	std::string CommandFound(Arguments arguments);
+	std::string CommandBuy(Arguments arguments);
 
 	std::string CommandTender(Arguments arguments);
 

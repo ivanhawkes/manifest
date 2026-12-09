@@ -799,6 +799,15 @@ Result Publishes(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	                  publish.budget,   publish.bidDays,   publish.deliveryDays};
 	if (const Result checked = Check(registry, rules, terms); checked != Result::Succeeded)
 		return checked;
+	const std::optional<std::int64_t> price =
+	    rules.pricer.tenderPrice(world, publish.venueId, publish.itemId);
+	const std::optional<std::int64_t> offered =
+	    price ? Trade::Budget(
+	                *price, static_cast<double>(publish.totes) * rules.unitsPerTote.at(publish.itemId),
+	                rules.plans.at(publish.projectId).priorityPremium)
+	          : std::nullopt;
+	if (!offered || publish.budget - *offered > (tuning.mostBudgetTimes - 1) * *offered)
+		return Result::InvalidPrice;
 	Published(world, rules, terms);
 	return Result::Succeeded;
 }

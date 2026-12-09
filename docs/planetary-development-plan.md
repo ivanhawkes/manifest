@@ -112,31 +112,17 @@ Patronage, investigations and scandals are later possibilities under
 
 ## L03: buying AI regional control
 
-<a id="l03"></a>Queue: [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md). Founding gives a player one homeworld; buying
-AI-governed regions is how a company grows a portfolio of governments.
-
-### Selected
-
-- Any AI-governed region is eligible, even one sharing a planet with a player's region; a
-  neighbouring governor has no veto. Player-governed regions, founded or bought, are never
-  eligible ([D-015](decision-ledger.md#d-015)).
-- A purchase transfers the region's public decision rights, nothing else. Its treasury stays
-  public money; companies, ships and stations in it keep their owners; its population, condition,
-  knowledge, facilities and projects carry on.
-- A bought region keeps its identity, parent planet and history. Sibling regions stay
-  independent, and nothing the buyer's company knows is copied onto it.
-- After the transfer the region's AI no longer buys anything on its own account; it runs only the
-  new governor's standing policies.
+<a id="l03"></a>Built: [L03](kanban/03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md), 2026-12-09,
+as [buying a region](governance.md#buying-a-region) ([D-147](decision-ledger.md#d-147)). Founding gives a player one
+homeworld; buying AI-governed regions is how a company grows a portfolio of governments. Player-governed regions are
+never for sale ([D-015](decision-ledger.md#d-015)).
 
 ### Open
 
-- The price and who receives it.
-- The offer: a revisioned offer naming the region, checked for eligibility and funds when it
-  executes, with the debit and the transfer in one step. Two racing buyers cannot both pay; a
-  changed offer is a structured refusal with nothing transferred.
-- How existing obligations continue: open tenders, awarded contracts, the development queue.
-- Per-region portfolio policies, and administration costs as a balance candidate.
-- Voluntary transfers between players are a separate mechanic, not selected.
+- Selling a region on, and voluntary transfers between players, a separate mechanic not selected.
+- A portfolio's upkeep and administration costs, as balance candidates, and per-region portfolio policies.
+- A region throwing its governor out.
+- NPC companies holding more than one region each.
 
 ## L04: private-port bookings and owner policy
 

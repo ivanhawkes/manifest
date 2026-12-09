@@ -227,6 +227,16 @@ company:
   # How new players spread out from the starter venue's planet: each stargate away counts as a tenth of a
   # planet's pads already busy, so a planet one gate out takes them once the centre is a tenth busier.
   starterGateShare: 0.1
+  # What an AI-run region's decision rights cost (L03, D-147), first guesses the user settled: credits
+  # for each person for each rank its skills have reached on average; up to half of that off as its
+  # people's happiness falls to nothing, so a region run down is cheap; and a quarter more for each
+  # region the buyer governs already, so a portfolio grows dearer and a newcomer's first stays cheap.
+  regionPrice:
+    creditsPerPersonRank: 5
+    mostUnhappyDiscount: 0.5
+    portfolioGrowth: 1.25
+  # An NPC company buys one region, the cheapest, once it holds this many times its price (D-147).
+  npcReserveTimes: 3
 
 # A polity's licence to buy pulse units at its venues (W22b): what an AI polity grants it for, in whole
 # credits, paid to the treasuries of the regions it governs: two cargo-hold upgrades.
@@ -330,6 +340,9 @@ procurement:
   keptClosed: 16
   # Whole simulation days a closed tender no company was awarded is kept (L75).
   untakenDays: 1
+  # The most a player's tender may offer, in times what the AI issuer would offer for the same goods
+  # (D-147): so a governor cannot empty a treasury into a tender their own company wins.
+  mostBudgetTimes: 2
 
 # The governance scenario's first technology: delivered project inputs, consumed once, then its
 # simulation days of work, unlock the recipe in one region (D-101). The recipe's wage bill is open.

@@ -1,5 +1,6 @@
 #include "TestHelpers.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <format>
@@ -169,6 +170,28 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(vale.basicIncomeOn);
 	CHECK(vale.basicIncome == 0.05);
 	CHECK_FALSE(vale.edited);
+
+	// A region the AI runs shows its price, and Buy makes it the player's, their company paying it.
+	const std::size_t offered = static_cast<std::size_t>(
+	    std::ranges::find_if(game.Model()->View().regions, &Manifest::Client::RegionRow::forSale) -
+	    game.Model()->View().regions.begin());
+	REQUIRE(offered < game.Model()->View().regions.size());
+	const Manifest::Client::RegionRow bought = game.Model()->View().regions.at(offered);
+	CHECK_FALSE(ui.ElementText(regions, std::format("price-{}", offered)).empty());
+	for (auto [entity, account, identity] :
+	     registry.view<Manifest::World::Account, const Manifest::World::Identity>().each())
+		if (identity.id == game.Model()->View().companyId)
+			account.balance = 10 * bought.price;
+	redraw();
+	REQUIRE(game.Press(std::format("buy-{}", offered)));
+	session->World().Step();
+	redraw();
+	const auto row = std::ranges::find(
+	    game.Model()->View().regions, bought.regionId, &Manifest::Client::RegionRow::regionId);
+	REQUIRE(row != game.Model()->View().regions.end());
+	CHECK(row->governed);
+	CHECK_FALSE(row->forSale);
+	CHECK(game.Model()->View().credits < 10 * bought.price);
 
 	game.Show(ClientGame::kMarket);
 	ui.Update(0.0);

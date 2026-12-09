@@ -105,6 +105,8 @@ manifest:
     treasury: "Trésor :"
     basicIncome: "Revenu de base"
     amount: "Montant par personne et par jour, en crédits"
+    price: "À vendre pour"
+    buy: "Acheter"
   result:
     waiting: "Envoyé ; en attente de l’étape suivante."
     Succeeded: "Fait."
@@ -144,6 +146,7 @@ manifest:
     NameEmpty: "Un nom ne peut pas être vide."
     NameTooLong: "Un nom compte au plus {0} caractères."
     NameNotPrintable: "Un nom ne peut pas contenir de caractères de contrôle."
+    NotForSale: "Cette région n'est pas à vendre : seule une région gérée par l'IA l'est."
   closed:
     closed: "Le serveur a fermé la connexion, ou ne répond plus."
     unknownProtocol: "Ce serveur ne fait pas tourner Manifest."

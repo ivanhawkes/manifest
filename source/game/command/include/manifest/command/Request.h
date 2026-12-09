@@ -79,7 +79,10 @@ enum class Result
 	// that are not UTF-8, or a control character (D-123).
 	NameEmpty,
 	NameTooLong,
-	NameNotPrintable
+	NameNotPrintable,
+	// A region bought that no one governs or a player governs: only an AI-run region is for sale
+	// (D-147).
+	NotForSale
 };
 
 enum class ActorKind

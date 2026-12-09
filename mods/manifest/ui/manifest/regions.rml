@@ -5,7 +5,8 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The regions screen (docs/client.md, "Screens"): how each region's people fare and the basic income its
-     treasury pays them, which the player sets for a region they govern. -->
+     treasury pays them, which the player sets for a region they govern, and the price of each the AI runs,
+     with Buy. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -24,6 +25,7 @@
 			<p data-if="region.governorName == ''">[[manifest.regions.ungoverned]]</p>
 			<p>[[manifest.regions.health]] {{region.health}} &nbsp; [[manifest.regions.happiness]] {{region.happiness}}</p>
 			<p data-if="region.governed">[[manifest.regions.treasury]] {{region.treasury | thousands}}</p>
+			<p data-if="region.forSale">[[manifest.regions.price]] <span data-attr-id="'price-' + i">{{region.price | thousands}}</span> <button data-attr-id="'buy-' + i" data-event-click="buyRegion(region.regionId)">[[manifest.regions.buy]]</button></p>
 			<table>
 				<tr>
 					<td class="setting">[[manifest.regions.basicIncome]]</td>

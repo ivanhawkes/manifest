@@ -133,8 +133,8 @@ struct TenderRow
 };
 
 // A region as the regions screen shows it: its health and happiness in whole points, and its basic
-// income in credits a person a day. Governed by the player, it has its treasury, and the player's
-// changes not yet applied among it when edited.
+// income in credits a person a day. Run by the AI, it has its price to the player (D-147). Governed by
+// the player, it has its treasury, and the player's changes not yet applied among it when edited.
 struct RegionRow
 {
 	std::string regionId;
@@ -143,6 +143,8 @@ struct RegionRow
 	std::int64_t happiness{0};
 	bool basicIncomeOn{false};
 	double basicIncome{0.0};
+	bool forSale{false};
+	std::int64_t price{0};
 	bool governed{false};
 	std::int64_t treasury{0};
 	bool edited{false};
@@ -362,6 +364,11 @@ class ClientModel
 	void AdjustBasicIncome(const std::string &regionId, std::int64_t steps);
 
 	Command::Receipt ApplyBasicIncome(const std::string &regionId);
+
+	// The region bought by the player's company at its price, offering a percent more than the screen
+	// shows (Company::Buy, D-147), refused with no money paid if it has risen past that since;
+	// UnknownTarget for a region not for sale.
+	Command::Receipt BuyRegion(const std::string &regionId);
 
 	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
 	// way: of a server's world, as its newest snapshot shows it.

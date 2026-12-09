@@ -105,6 +105,8 @@ manifest:
     treasury: "Kasse:"
     basicIncome: "Grundeinkommen"
     amount: "Betrag je Person und Tag, in Credits"
+    price: "Zu verkaufen für"
+    buy: "Kaufen"
   result:
     waiting: "Gesendet; warte auf den nächsten Schritt."
     Succeeded: "Erledigt."
@@ -144,6 +146,7 @@ manifest:
     NameEmpty: "Ein Name darf nicht leer sein."
     NameTooLong: "Ein Name darf höchstens {0} Zeichen lang sein."
     NameNotPrintable: "Ein Name darf keine Steuerzeichen enthalten."
+    NotForSale: "Diese Region steht nicht zum Verkauf: nur eine von der KI regierte."
   closed:
     closed: "Der Server hat die Verbindung geschlossen oder antwortet nicht mehr."
     unknownProtocol: "Auf diesem Server läuft kein Manifest."

@@ -80,7 +80,7 @@ What was found (2026-12-09):
   allows 4,095 in all, and caps connections from one address itself (`duplicatePeers`).
 
 How it is to be built, in this order (the user's yes, 2026-12-09, to counting failed attempts alone, to keeping the token's digest and to a
-ban outliving a deletion). [L03](../corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) comes between the first and the second:
+ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) comes between the first and the second:
 
 1. **The server's YAML file:** port, sessions (128), places waiting (64, for 8), connections an address (10) and attempts an address a minute (4).
    Attempts that are admitted do not count, or a household reconnecting after a restart would lock itself out. The waiting places and the

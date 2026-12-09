@@ -280,10 +280,16 @@ void RegisterTypes()
 		    .Field<&AutopilotTuning::margins>("margins", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
+		RegisterType<RegionPriceTuning>("Manifest.RegionPriceTuning")
+		    .Field<&RegionPriceTuning::creditsPerPersonRank>("creditsPerPersonRank", kDefined)
+		    .Field<&RegionPriceTuning::mostUnhappyDiscount>("mostUnhappyDiscount", kDefined)
+		    .Field<&RegionPriceTuning::portfolioGrowth>("portfolioGrowth", kDefined);
 		RegisterType<CompanyTuning>("Manifest.CompanyTuning")
 		    .Field<&CompanyTuning::startingCredits>("startingCredits", kDefined)
 		    .Field<&CompanyTuning::foundingPrice>("foundingPrice", kDefined)
-		    .Field<&CompanyTuning::starterGateShare>("starterGateShare", kDefined);
+		    .Field<&CompanyTuning::starterGateShare>("starterGateShare", kDefined)
+		    .Field<&CompanyTuning::regionPrice>("regionPrice", kDefined)
+		    .Field<&CompanyTuning::npcReserveTimes>("npcReserveTimes", kDefined);
 		RegisterType<MarketTuning>("Manifest.MarketTuning")
 		    .Field<&MarketTuning::listingFeeBps>("listingFeeBps", kDefined)
 		    .Field<&MarketTuning::orderLifeSeconds>("orderLifeSeconds", kDefined)
@@ -323,7 +329,8 @@ void RegisterTypes()
 		    .Field<&ProcurementTuning::maxOpenTenders>("maxOpenTenders", kDefined)
 		    .Field<&ProcurementTuning::maxBids>("maxBids", kDefined)
 		    .Field<&ProcurementTuning::keptClosed>("keptClosed", kDefined)
-		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined);
+		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined)
+		    .Field<&ProcurementTuning::mostBudgetTimes>("mostBudgetTimes", kDefined);
 		RegisterEnum<FacilityKind>("Manifest.FacilityKind").Value<FacilityKind::Workshop>("Workshop");
 		RegisterType<ProjectDefinition>("Manifest.Project")
 		    .Field<&ProjectDefinition::projectId>("projectId", kDefined)

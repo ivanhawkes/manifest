@@ -105,6 +105,8 @@ manifest:
     treasury: "財政："
     basicIncome: "ベーシックインカム"
     amount: "1人1日あたりの金額（クレジット）"
+    price: "販売価格:"
+    buy: "購入"
   result:
     waiting: "送信済み。次のステップを待っています。"
     Succeeded: "完了。"
@@ -144,6 +146,7 @@ manifest:
     NameEmpty: "名前を空にすることはできません。"
     NameTooLong: "名前は{0}文字以内にしてください。"
     NameNotPrintable: "名前に制御文字は使えません。"
+    NotForSale: "この地域は売り物ではありません。売りに出るのはAIが統治する地域だけです。"
   closed:
     closed: "サーバーが接続を閉じたか、応答しなくなりました。"
     unknownProtocol: "そのサーバーでは Manifest が動いていません。"

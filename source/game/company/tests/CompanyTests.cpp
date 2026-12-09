@@ -1,10 +1,13 @@
 #include "TestHelpers.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1858,4 +1861,100 @@ TEST_CASE("A company founds its principal's one homeworld in a region no one gov
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	CHECK(found(kAda, "RegionGlaukosSouth", "Company1") == Result::AlreadyFounded);
+}
+
+
+TEST_CASE("A company buys the rights of a region the AI runs at its price, a governor's next dearer")
+{
+	Hosted hosted{"governance"};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	const entt::registry &registry = hosted.world.Registry();
+	const auto region = [&](const std::string &regionId)
+	{ return registry.get<World::Region>(hosted.Find(Kind::Region, regionId)); };
+	const auto treasury = [&](const std::string &regionId)
+	{ return registry.get<World::Account>(hosted.Find(Kind::PublicAccount, regionId)).balance; };
+	const auto price = [&](const Actor &actor, const std::string &regionId)
+	{
+		const Snapshot snapshot = Manifest::Query::Observe(hosted.world, hosted.identities, actor);
+		const auto view =
+		    std::ranges::find(snapshot.regions, regionId, &Manifest::Query::RegionView::regionId);
+		REQUIRE(view != snapshot.regions.end());
+		return view->price;
+	};
+	const auto buy = [&](const Actor &actor, const std::string &regionId, const std::string &companyId,
+	                     std::int64_t most)
+	{ return hosted.Run(actor, kBuy, Buy{regionId, companyId, most}); };
+	constexpr std::int64_t kAny = std::numeric_limits<std::int64_t>::max();
+	const std::string east = "RegionGlaukosEast";
+	const std::string west = "RegionGlaukosWest";
+
+	// Five credits for each of Glaukos East's people at its one skill's rank 1, less a share as they
+	// are unhappy; a region no one governs is founded, not bought.
+	const World::Region seen = region(east);
+	const Manifest::Content::RegionPriceTuning &tuning = hosted.content.tuning.company.regionPrice;
+	CHECK(tuning.creditsPerPersonRank == 5.0);
+	CHECK(
+	    price(kAda, east) == std::llround(
+	                             tuning.creditsPerPersonRank * seen.population *
+	                             (1.0 - tuning.mostUnhappyDiscount * (1.0 - seen.happiness / 100.0))));
+	CHECK_FALSE(price(kAda, "RegionGlaukosNorth"));
+
+	// Refused, writing nothing.
+	Credits(hosted, "Company1").balance = 1'000'000;
+	CHECK(buy(kAda, "RegionNowhere", "Company1", kAny) == Result::UnknownTarget);
+	CHECK(buy(kAda, east, "Company9", kAny) == Result::UnknownTarget);
+	CHECK(buy(kBea, east, "Company1", kAny) == Result::NotAuthorised);
+	CHECK(buy(kAda, "RegionGlaukosNorth", "Company1", kAny) == Result::NotForSale);
+	CHECK(buy(kAda, east, "Company1", *price(kAda, east) - 1) == Result::InvalidPrice);
+	CHECK(buy(kBea, east, "Company2", kAny) == Result::InsufficientFunds);
+	CHECK(Credits(hosted, "Company1").balance == 1'000'000);
+	CHECK(region(east).governorId == "OrganisationGlaukosEastCouncil");
+
+	// Bought: the price into its treasury, and a polity she directs, named for her company, governing
+	// it; the rest as it was.
+	const std::int64_t paid = *price(kAda, east);
+	const std::int64_t held = treasury(east);
+	World::Region before = region(east);
+	CHECK(buy(kAda, east, "Company1", paid) == Result::Succeeded);
+	CHECK(Credits(hosted, "Company1").balance == 1'000'000 - paid);
+	CHECK(treasury(east) == held + paid);
+	const World::Organisation &polity =
+	    registry.get<World::Organisation>(hosted.Find(Kind::Organisation, "Organisation1"));
+	CHECK(polity.kind == Manifest::Content::OrganisationKind::Polity);
+	CHECK(
+	    polity.displayName ==
+	    registry.get<World::Company>(hosted.Find(Kind::Company, "Company1")).displayName);
+	CHECK(polity.principalId == "Ada");
+	before.governorId = "Organisation1";
+	CHECK(region(east) == before);
+	CHECK_FALSE(price(kBea, east));
+	CHECK(buy(kBea, east, "Company2", kAny) == Result::NotForSale);
+
+	// Her next costs her a quarter more than anyone else, and her polity governs it too; she founds no
+	// homeworld after.
+	const std::int64_t others = *price(kBea, west);
+	const std::int64_t hers = *price(kAda, west);
+	CHECK(
+	    std::abs(static_cast<double>(hers) - tuning.portfolioGrowth * static_cast<double>(others)) <=
+	    1.0);
+	CHECK(buy(kAda, west, "Company1", hers) == Result::Succeeded);
+	CHECK(region(west).governorId == "Organisation1");
+	CHECK(hosted.identities.Find(Kind::Organisation, "Organisation2") == entt::null);
+	CHECK(
+	    hosted.Run(kAda, kFound, Found{"RegionGlaukosNorth", "Company1", "North"}) ==
+	    Result::AlreadyFounded);
+
+	// Two buyers of one region in one step: the first accepted buys it.
+	Hosted race{"governance"};
+	for (const char *principal : {"Ada", "Bea"})
+		CHECK(race.Provision(principal) == Result::Succeeded);
+	Credits(race, "Company1").balance = 1'000'000;
+	Credits(race, "Company2").balance = 1'000'000;
+	race.Admit(kBea, kBuy, Buy{east, "Company2", kAny});
+	race.Admit(kAda, kBuy, Buy{east, "Company1", kAny});
+	race.world.Step();
+	CHECK(race.Outcome(kBea, 1) == Result::Succeeded);
+	CHECK(race.Outcome(kAda, 1) == Result::NotForSale);
+	CHECK(Credits(race, "Company1").balance == 1'000'000);
 }

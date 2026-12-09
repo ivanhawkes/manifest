@@ -1,6 +1,7 @@
 #include <manifest/query/Query.h>
 
 #include <manifest/world/Markets.h>
+#include <manifest/world/World.h>
 
 #include <algorithm>
 #include <set>
@@ -130,6 +131,7 @@ Snapshot Observe(
 			view.playerGoverned = !organisation.principalId.empty();
 			director = organisation.principalId;
 		}
+		view.price = World::RegionPrice(registry, identities, entity, actor.id);
 		if (actor.kind != Command::ActorKind::Administrator &&
 		    (director.empty() || director != actor.id))
 			continue;

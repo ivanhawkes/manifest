@@ -57,6 +57,10 @@ constexpr std::int64_t kMostMarginBps = 1'000 * kBpsPerPercent;
 
 // What a press moves a region's basic income by, in credits for each thousand people a day, and the
 // most the screen goes to; the world refuses one past its tuning's.
+// The most a Buy offers past a region's price as shown: its people's happiness moves it a little from
+// one step to the next, and a credit more would refuse it (D-147).
+constexpr std::int64_t kPriceRoomPercent = 1;
+
 constexpr std::int64_t kIncomeStep = 50;
 constexpr std::int64_t kMostIncome = 1'000'000;
 constexpr double kPerThousand = 1'000.0;
@@ -200,6 +204,8 @@ void RegisterTypes()
 		    .Field<&RegionRow::happiness>("happiness", kSaved)
 		    .Field<&RegionRow::basicIncomeOn>("basicIncomeOn", kSaved)
 		    .Field<&RegionRow::basicIncome>("basicIncome", kSaved)
+		    .Field<&RegionRow::forSale>("forSale", kSaved)
+		    .Field<&RegionRow::price>("price", kSaved)
 		    .Field<&RegionRow::governed>("governed", kSaved)
 		    .Field<&RegionRow::treasury>("treasury", kSaved)
 		    .Field<&RegionRow::edited>("edited", kSaved);
@@ -437,6 +443,8 @@ void ClientModel::MakeScreen()
 		row.governorName = region.governorName;
 		row.health = std::llround(region.health);
 		row.happiness = std::llround(region.happiness);
+		row.forSale = region.price.has_value();
+		row.price = region.price.value_or(0);
 		row.governed = region.treasury.has_value();
 		row.treasury = region.treasury.value_or(0);
 		row.basicIncomeOn = region.basicIncomeOn;
@@ -865,6 +873,19 @@ Receipt ClientModel::ApplyBasicIncome(const std::string &regionId)
 	if (draft == m_incomeDrafts.end())
 		return Refuse(Result::UnknownTarget);
 	return Send(Trade::kSetBasicIncome, Trade::kVersion, draft->second);
+}
+
+
+Receipt ClientModel::BuyRegion(const std::string &regionId)
+{
+	const auto region = std::ranges::find(m_screen.regions, regionId, &RegionRow::regionId);
+	if (region == m_screen.regions.end() || !region->forSale || m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kBuy, Company::kVersion,
+	    Company::Buy{
+	        regionId, m_screen.companyId,
+	        region->price + region->price * kPriceRoomPercent / kFullPercent});
 }
 
 

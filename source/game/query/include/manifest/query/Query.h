@@ -110,7 +110,8 @@ struct ProjectView
 };
 
 // A region as every player sees it (D-110): its governor, none for one open to founding, whether a
-// player directs it, its condition and its wage-tax rate as posted (D-098). Its treasury, queue and
+// player directs it, its condition and its wage-tax rate as posted (D-098), and for one the AI runs
+// its price to the actor (World::RegionPrice, D-147). Its treasury, queue and
 // development policy are its governor's: shown to the principal directing it and the Administrator, and
 // otherwise empty.
 struct RegionView
@@ -130,6 +131,7 @@ struct RegionView
 	// Its basic income, in credits for each thousand of its people a day (D-145).
 	bool basicIncomeOn{false};
 	std::int64_t basicIncome{0};
+	std::optional<std::int64_t> price{};
 	std::optional<std::int64_t> treasury{};
 
 	// Its projects in its queue's order, done and cancelled ones among them.

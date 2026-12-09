@@ -29,6 +29,7 @@
 #include <manifest/effects/ShipEffectEngine.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/world/State.h>
+#include <manifest/world/World.h>
 
 namespace Manifest::Company
 {
@@ -517,22 +518,6 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 }
 
 
-// Whether the principal directs the governor of a region.
-bool Governs(const entt::registry &registry, const Rules &rules, const std::string &principalId)
-{
-	for (const auto [entity, region] : registry.view<const World::Region>().each())
-	{
-		if (region.governorId.empty())
-			continue;
-		const entt::entity governor = rules.identities.Find(Kind::Organisation, region.governorId);
-		JETTISON_VERIFY(governor != entt::null);
-		if (registry.get<const World::Organisation>(governor).principalId == principalId)
-			return true;
-	}
-	return false;
-}
-
-
 // A founded region's new polity runs its planet's gates from here where a station of their operator's
 // serves the region, the planet's main one (D-132).
 void TakeGates(
@@ -587,7 +572,7 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 		return Result::MalformedPayload;
 	if (!registry.get<const World::Region>(region).governorId.empty())
 		return Result::Governed;
-	if (Governs(registry, rules, actor.id))
+	if (World::GovernedBy(registry, identities, actor.id) > 0)
 		return Result::AlreadyFounded;
 	World::Account &paying =
 	    registry.get<World::Account>(identities.Find(Kind::CompanyAccount, found.companyId));
@@ -613,6 +598,67 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	        .companyId = found.companyId,
 	        .placeId = found.regionId,
 	        .credits = -price});
+	return Result::Succeeded;
+}
+
+
+// The polity the principal directs, or null for none: one at most, founded or bought (D-147).
+entt::entity PolityDirectedBy(const entt::registry &registry, const std::string &principalId)
+{
+	for (const auto [entity, organisation] : registry.view<const World::Organisation>().each())
+		if (organisation.kind == Content::OrganisationKind::Polity &&
+		    organisation.principalId == principalId)
+			return entity;
+	return entt::null;
+}
+
+
+Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy &buy)
+{
+	entt::registry &registry = world.Registry();
+	World::Identities &identities = rules.identities;
+	const entt::entity region = identities.Find(Kind::Region, buy.regionId);
+	const entt::entity company = identities.Find(Kind::Company, buy.companyId);
+	if (region == entt::null || company == entt::null)
+		return Result::UnknownTarget;
+	if (registry.get<const World::Company>(company).principalId != actor.id)
+		return Result::NotAuthorised;
+	const std::optional<std::int64_t> price =
+	    World::RegionPrice(registry, identities, region, actor.id);
+	if (!price)
+		return Result::NotForSale;
+	if (*price > buy.most)
+		return Result::InvalidPrice;
+	World::Account &paying =
+	    registry.get<World::Account>(identities.Find(Kind::CompanyAccount, buy.companyId));
+	World::Account &treasury =
+	    registry.get<World::Account>(identities.Find(Kind::PublicAccount, buy.regionId));
+	if (paying.balance < *price)
+		return Result::InsufficientFunds;
+	if (treasury.balance > kMaxCredits - *price)
+		return Result::CapacityExceeded;
+
+	std::string organisationId;
+	if (const entt::entity polity = PolityDirectedBy(registry, actor.id); polity != entt::null)
+		organisationId = registry.get<const World::Identity>(polity).id;
+	else
+	{
+		organisationId = Issued(identities, Kind::Organisation);
+		std::string name = registry.get<const World::Company>(company).displayName;
+		registry.emplace<World::Organisation>(
+		    Created(world, identities, Kind::Organisation, organisationId),
+		    Content::OrganisationKind::Polity, std::move(name), actor.id);
+	}
+	registry.get<World::Region>(region).governorId = organisationId;
+	TakeGates(registry, rules, buy.regionId, organisationId, buy.companyId);
+	paying.balance -= *price;
+	treasury.balance += *price;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "purchase",
+	        .companyId = buy.companyId,
+	        .placeId = buy.regionId,
+	        .credits = -*price});
 	return Result::Succeeded;
 }
 
@@ -1523,6 +1569,10 @@ void RegisterTypes()
 		    .Field<&Found::regionId>("regionId", kSaved)
 		    .Field<&Found::companyId>("companyId", kSaved)
 		    .Field<&Found::displayName>("displayName", kSaved);
+		RegisterType<Buy>("Manifest.Company.Buy")
+		    .Field<&Buy::regionId>("regionId", kSaved)
+		    .Field<&Buy::companyId>("companyId", kSaved)
+		    .Field<&Buy::most>("most", kSaved);
 		RegisterType<Move>("Manifest.Company.Move")
 		    .Field<&Move::shipId>("shipId", kSaved)
 		    .Field<&Move::venueId>("venueId", kSaved)
@@ -1610,6 +1660,7 @@ void RegisterCommands(
 	}
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
 	identities.SetLifeSupport(std::move(installed), lifeSupport.cartridgeOccupantDays);
+	identities.SetRegionPrice(content.tuning.company.regionPrice);
 	for (const Content::VenueDefinition &venue : selected->second.venues)
 		rules->connections.emplace(venue.venueId, venue.lifeSupportCapacity);
 
@@ -1656,6 +1707,10 @@ void RegisterCommands(
 	    std::string{kFound}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Found &found)
 	    { return Founded(target, *rules, actor, found); });
+	requests.Register<Buy>(
+	    std::string{kBuy}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Buy &buy)
+	    { return Bought(target, *rules, actor, buy); });
 	requests.Register<Move>(
 	    std::string{kLoad}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Move &move)

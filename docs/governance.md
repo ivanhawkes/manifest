@@ -21,6 +21,7 @@ tenders and works its contracts is in [policies](policies.md#contracts).
 | [Governor](glossary.md#governor) | The organisation a region's `governorId` names. A region with none is open to founding. |
 | [Polity](glossary.md#polity) | An organisation of kind `Polity`: a government. Founding creates one. |
 | [Founding](glossary.md#founding) | A company paying a region's treasury to make a new polity, directed by its player, the region's governor: the player's homeworld. |
+| [Buying a region](glossary.md#buying-a-region) | A company paying an AI-run region's treasury for its decision rights, the buyer's polity governing it from then on. |
 | [Knowledge](glossary.md#knowledge) | `World::Knowledge`: the [skills](glossary.md#skill-node) a region knows and the [recipes](glossary.md#recipe) unlocked there. |
 | [Facility](glossary.md#facility) | One of a region's facilities, `World::Facility` in its `World::Facilities`: today only a `Workshop`, operational or not. |
 | [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own `World::Stock`; once it holds them all it works for some days, then unlocks a recipe or teaches a skill in its region. |
@@ -45,7 +46,7 @@ A region has three states, by its governor:
 | Governor | Who acts for it |
 | --- | --- |
 | None (`governorId` empty) | No one. It is open to founding. Its economy still runs. |
-| An organisation with no `principalId` | The AI: the AI issuer tenders for its projects and its households' relief. |
+| An organisation with no `principalId` | The AI: the AI issuer tenders for its projects and its households' relief. It is for sale. |
 | An organisation directed by a player | That player, by command. With a development policy set, the AI issuer also tenders for it, within the policy's limit. |
 
 The rights follow from this. A command that acts for a region (publishing and cancelling tenders,
@@ -69,7 +70,7 @@ polity's display name. It checks everything before it writes anything, in this o
 | `NotAuthorised` | The sender is not the company's principal. |
 | `MalformedPayload` | The display name is empty. |
 | `Governed` | The region already has a governor. |
-| `AlreadyFounded` | The sender already directs a region's governor: one homeworld each. |
+| `AlreadyFounded` | The sender already directs a region's governor, founded or bought: one homeworld each. |
 | `InsufficientFunds` | The company's account holds less than `company.foundingPrice`. |
 | `CapacityExceeded` | The treasury has no room for the price. |
 
@@ -82,9 +83,57 @@ region, the new polity also takes over the planet's gates, and the player sets t
 ([gate fares](travel.md#gate-fares)).
 
 Two founders of one region in one step race by request order: the first founds it and the second
-is refused `Governed`. No command changes a governed region's governor, so a founded region stays
-its player's while they are away. When no region is left ungoverned, founding is refused and the
-region view lists none open.
+is refused `Governed`. No command takes a region from the player who governs it, so a founded or
+bought region stays theirs while they are away. When no region is left ungoverned, founding is
+refused and the region view lists none open.
+
+### Buying a region
+
+A region the AI runs is for sale ([D-147](decision-ledger.md#d-147)). `Manifest.Company.Buy`
+(`Company::Buy`) names the region, the buyer's company and the most the buyer will pay. Its price,
+`World::RegionPrice`, is worked out in the step the command runs, from `company.regionPrice` in
+`data/tuning/balance.yaml`:
+
+- `creditsPerPersonRank` for each of its people for each rank its skills have reached on average,
+  1 where it knows none;
+- less up to `mostUnhappyDiscount` of that as its people's happiness falls from 100 to nothing, so
+  a region run down is cheap;
+- times `portfolioGrowth` for each region the buyer governs already, so a portfolio grows dearer and
+  a newcomer's first stays cheap.
+
+At the first guesses, a colony of 50,000 people at rank 1 costs 250,000 credits, and a developed
+port of 125,000 at rank 4 costs 2,500,000. The command checks everything before it writes anything,
+in this order:
+
+| Refusal | When |
+| --- | --- |
+| `UnknownTarget` | The region or company does not exist. |
+| `NotAuthorised` | The sender is not the company's principal. |
+| `NotForSale` | No one governs the region (it is founded, not bought) or a player does. |
+| `InvalidPrice` | The price is more than the most named. |
+| `InsufficientFunds` | The company's account holds less than the price. |
+| `CapacityExceeded` | The treasury has no room for the price. |
+
+Accepted, the price goes into the region's `PublicAccount`, as founding's does, and the polity the
+buyer directs governs the region from this step: their homeworld's, or a new one named for their
+company where they direct none, so a player has one government however many regions it holds. Only
+the decision rights change hands. The treasury stays public money; the companies, ships and stations
+in the region keep their owners; its people, condition, knowledge, facilities and projects carry on,
+and so do its open tenders, awarded contracts, queue, wage tax, quota and basic income, which the new
+governor changes by command. The development policy is off until they set it, so the AI issuer
+tenders nothing more for the region, and its relief tenders stop. The planet's gates come with the
+region whose main station serves them, as at founding. Two buyers in one step race by request order:
+the second is refused `NotForSale`.
+
+**NPC companies** buy too, through the same command. As each day's last step ends,
+`manifest.purchases` lets each company whose principal is the world's own and governs no region buy
+the region the AI runs that costs it least, by region ID of equals, once its account holds
+`company.npcReserveTimes` the price. They hold one region each for now.
+
+**No looting.** A governor's tender could otherwise carry the whole treasury as its budget for a few
+totes their own company wins. A player's tender's budget is held to `procurement.mostBudgetTimes`
+what the AI issuer would offer for the same totes at the same venue (see
+[publishing](#a-tenders-life)), for founded homeworlds as for bought regions.
 
 ### Projects and the queue
 
@@ -157,7 +206,10 @@ stateDiagram-v2
 in whole simulation days. The totes must be at most what the head project still needs of the item,
 beyond what it holds and what its live tenders already call for. Publishing moves the budget from
 the region's `PublicAccount` into the tender's own `TenderAccount`, so the money is spent once and
-no one else's while reserved. The bid close is the publishing step plus the bid window.
+no one else's while reserved. The bid close is the publishing step plus the bid window. Its budget
+may be at most `procurement.mostBudgetTimes` what the AI issuer would offer for the totes there
+(`Trade::Budget` of `Trade::TenderPrice`, with the project's premium), and an item the venue has no
+price for cannot be tendered: both are refused `InvalidPrice` ([D-147](decision-ledger.md#d-147)).
 
 **Bidding.** `Manifest.Procurement.Bid` places a company's one sealed bid on an open tender: a
 total from 1 to the budget, for all the totes by the delivery close. Send revision 0 for a new bid;
@@ -272,7 +324,7 @@ by ID, and `tenders`, the player's own and every one at the venue they watch
 ([what each actor sees](world.md#how-it-works)). Every player sees a region's planet,
 its governor's ID and name, whether a player directs it, its population, health and happiness, and
 its wage-tax rate;
-a region with no governor is open to founding. The principal directing its governor, and the
+a region with no governor is open to founding, and one the AI runs shows its price to that player. The principal directing its governor, and the
 Administrator, also see its treasury, its queue (each project's phase, work and stock, in queue
 order, done and cancelled ones included) and its development policy with its reason. A company sees
 its own bids in its `CompanyView` and no one else's. Household and employer accounts, and another
@@ -287,7 +339,7 @@ or a project holding what it does not take ([what a load refuses](world.md#what-
 
 ## Using it
 
-The console and the TUI send each command: `found`, `project queue` and `cancel`, `development`, `tax`,
+The console and the TUI send each command: `found`, `buy`, `project queue` and `cancel`, `development`, `tax`,
 and `tender publish`, `cancel`, `bid`, `withdraw`, `deliver` and `abandon` ([the console](console.md#the-commands)),
 `tenders <venue>` lists a venue's tenders, and `observe` prints the player's own tenders and the regions from the snapshot. A client or a test sends them
 through `Command::Requests`.
@@ -354,13 +406,15 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 
 ## Limits and open work
 
-- The graphical client lists a market's open tenders, and has no screen to bid, found or govern with.
+- The graphical client lists a market's open tenders, sets a governed region's basic income and buys
+  a region; it has no screen to bid, found or govern with otherwise.
 - `Found` checks no station, delivery or life-support condition of the region.
 - A queue is reordered only by cancelling and queueing again.
 - A player's governor cannot publish relief tenders, and a development policy issues none.
 - Nothing in the game takes a workshop out of action; only the suite does.
 - Corruption and bribery: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md).
-- AI regional acquisition and transfers of control: [L03](kanban/01-to-do/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md).
+- Selling a region on, a portfolio's upkeep and a region throwing its governor out: not yet planned
+  ([planetary plan](planetary-development-plan.md#l03)).
 - Private-port bookings: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md); corporate port construction:
   [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md); exploitation and [concessions](glossary.md#concession):
   [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) (all in the [planetary plan](planetary-development-plan.md)).
@@ -380,6 +434,8 @@ The key ones:
 - [D-089](decision-ledger.md#d-089): no region at provisioning; founding later.
 - [D-110](decision-ledger.md#d-110): founding, the queue, the development policy and the region
   view.
+- [D-147](decision-ledger.md#d-147): buying an AI-run region, its price, NPC buyers and the cap on
+  a player's tender budget.
 
 How it was built is recorded in the stage 4 plan's
 [tender contract](history/stage-4-trading-plan.md#tender-contract-w11-2026-11-21) and
@@ -392,16 +448,19 @@ sections, and the original proposals in
 | Path | Holds |
 | --- | --- |
 | `source/game/procurement/include/manifest/procurement/Procurement.h`, `src/Procurement.cpp` | The queue, policy and tender commands, `manifest.tenders` (awards, defaults, the AI issuer) and `manifest.projects`. |
-| `source/game/company/include/manifest/company/Company.h`, `src/Company.cpp` | `Found`. |
+| `source/game/company/include/manifest/company/Company.h`, `src/Company.cpp` | `Found`, `Buy`. |
+| `source/game/world/include/manifest/world/World.h`, `src/World.cpp` | `RegionPrice`, `GovernedBy`. |
+| `source/game/policy/include/manifest/policy/Policy.h`, `src/Policy.cpp` | `manifest.purchases`, the NPC companies' purchases. |
 | `source/game/world/include/manifest/world/State.h` | `Region`, `Organisation`, `Knowledge`, `Facilities`, `Project`, `Tender`, `Bid`, `Development`, `Owed`. |
 | `source/game/query/include/manifest/query/Query.h` | `RegionView`, `ProjectView`, `TenderView`, `BidView`. |
 | `source/game/content/include/manifest/content/Definitions.h` | `ProjectDefinition`, `RecipeDefinition`, `ProcurementTuning`, `CompanyTuning`, `RegionDefinition`. |
-| `data/tuning/balance.yaml` (`company`, `procurement`, `projects`, `recipes`), `data/scenarios/governance.yaml` | The founding price, tender bounds, projects and the governance world. |
+| `data/tuning/balance.yaml` (`company`, `procurement`, `projects`, `recipes`), `data/scenarios/governance.yaml` | The founding price, a region's price, tender bounds, projects and the governance world. |
 
 | Suite | What it proves |
 | --- | --- |
-| `procurement` | Projects, queue, tenders, bids, awards, bonds, delivery, default, the AI issuer and the development policy, with saves. |
-| `company` | Founding: each refusal, a race of two founders, a save. |
+| `procurement` | Projects, queue, tenders, bids, awards, bonds, delivery, default, the AI issuer and the development policy, with saves; a treasury emptied into a tender refused. |
+| `company` | Founding: each refusal, a race of two founders, a save. Buying: the price, each refusal, a governor's dearer second, a race of two buyers. |
+| `policy` | An NPC company buying the cheapest region at three times its price, and one alone. |
 | `query` | The region view for its founder, a rival and the host. |
 | `fixture_governance` | Glaukos East's Bronze project tendered, supplied by a ship, worked and unlocked; saved and replayed. |
 | `fixture_development` | A founded homeworld developed with no client beside AI neighbours; a late joiner founds; the rest are refused. |

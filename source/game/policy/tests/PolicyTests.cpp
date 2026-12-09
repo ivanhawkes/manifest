@@ -3,16 +3,19 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <functional>
 #include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -1327,6 +1330,68 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 	// And a trader's company the provisioning's name checks refuse.
 	content.scenarios.at(content.scenario).traders = {{"Nia", "Nia", ""}};
 	CHECK_THROWS_AS(Hosted{content}, std::runtime_error);
+}
+
+TEST_CASE("An NPC company buys the cheapest region the AI runs at three times its price, and one alone")
+{
+	// Provisioned as a player and made the world's own, her ship idle, so the days pass over.
+	Hosted hosted{Scenario("governance")};
+	REQUIRE(hosted.Provision("Nia") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	registry.get<World::Principal>(hosted.Find(Kind::Principal, "Nia")).npc = true;
+	const Actor nia{ActorKind::Principal, "Nia"};
+	const auto credits = [&]() -> std::int64_t &
+	{ return registry.get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company1")).balance; };
+	const auto forward = [&](std::uint64_t until)
+	{
+		while (hosted.world.Clock().Step() < until)
+			hosted.world.FastForward(until);
+	};
+	// The cheapest region to her now, by ID of equals.
+	const auto cheapest = [&]
+	{
+		std::optional<std::pair<std::int64_t, std::string>> least;
+		for (const Manifest::Query::RegionView &view :
+		     Manifest::Query::Observe(hosted.world, hosted.identities, nia).regions)
+			if (view.price)
+				least = std::min(
+				    least.value_or(std::pair{*view.price, view.regionId}),
+				    std::pair{*view.price, view.regionId});
+		REQUIRE(least);
+		return *least;
+	};
+	const auto governed = [&] { return World::GovernedBy(registry, hosted.identities, "Nia"); };
+	const auto day = static_cast<std::uint64_t>(std::round(86'400.0 / hosted.world.FixedStep()));
+
+	// Short of three times it, she waits.
+	forward(day - 1);
+	credits() = 2 * cheapest().first;
+	forward(day);
+	CHECK(governed() == 0);
+
+	// Holding it, she buys it as the day ends, its price into its treasury.
+	forward(2 * day - 1);
+	const auto [price, regionId] = cheapest();
+	credits() = 4 * price;
+	const std::int64_t held =
+	    registry.get<World::Account>(hosted.Find(Kind::PublicAccount, regionId)).balance;
+	forward(2 * day);
+	REQUIRE(governed() == 1);
+	const std::string &governor =
+	    registry.get<World::Region>(hosted.Find(Kind::Region, regionId)).governorId;
+	CHECK(
+	    registry.get<World::Organisation>(hosted.Find(Kind::Organisation, governor)).principalId ==
+	    "Nia");
+	// Its wage tax and the day's happiness move the treasury and the price by a few credits too.
+	CHECK(
+	    std::abs(
+	        registry.get<World::Account>(hosted.Find(Kind::PublicAccount, regionId)).balance - held -
+	        price) <= price / 100);
+
+	// One region each: rich enough for them all, she buys no more.
+	credits() = 100'000'000;
+	forward(3 * day);
+	CHECK(governed() == 1);
 }
 
 

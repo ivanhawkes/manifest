@@ -133,6 +133,24 @@ struct Found
 	std::string displayName;
 };
 
+// The players' command by which their company buys the decision rights of a region the AI runs (L03,
+// D-147), at World::RegionPrice's price for the sender, paid into the region's public account. The
+// polity the sender directs governs it from this step, or a new one named for the company, its ID
+// issued, where they direct none; and it takes the planet's gates as founding does. Nothing else
+// changes hands: the treasury stays public money, the companies, ships and stations in the region keep
+// their owners, and its people, condition, knowledge, facilities, projects, tenders, contracts, wage
+// tax, quota and basic income carry on as they stand, the development policy off until the governor
+// sets it. It checks before it writes: the region and the company (UnknownTarget), that the sender's
+// principal owns the company (NotAuthorised), a region the AI runs (NotForSale), the price no more
+// than most (InvalidPrice), the price in the company's account (InsufficientFunds) and room for it in
+// the public account (CapacityExceeded). Of two buyers in one step the first accepted buys it.
+struct Buy
+{
+	std::string regionId;
+	std::string companyId;
+	std::int64_t most{0};
+};
+
 // The players' command by which their company applies to a polity the AI runs for its licence to buy
 // the licensed goods its venues sell (W22b; docs/ships-plan.md, "The licence"): granted at once, the
 // company paying licence.feeCredits evenly into the public accounts of the regions the polity governs,
@@ -191,6 +209,7 @@ inline constexpr std::string_view kProvision = "Manifest.Company.Provision";
 inline constexpr std::string_view kApply = "Manifest.Company.Apply";
 inline constexpr std::string_view kSetLicence = "Manifest.Company.SetLicence";
 inline constexpr std::string_view kFound = "Manifest.Company.Found";
+inline constexpr std::string_view kBuy = "Manifest.Company.Buy";
 inline constexpr std::string_view kLoad = "Manifest.Company.Load";
 inline constexpr std::string_view kUnload = "Manifest.Company.Unload";
 inline constexpr std::string_view kRefill = "Manifest.Company.Refill";
@@ -224,6 +243,7 @@ inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 // the charges of the lot its World::Job has aboard. As each day's last step ends, first, the arrears
 // grow by a day's interest at the venue's arrearsRateBps, at most the tuning's usury limit.
 inline constexpr std::string_view kBerthSystem = "manifest.berths";
+
 inline constexpr std::uint32_t kVersion = 1;
 
 // The payloads, with Reflect, and the command types. Safe to call again.

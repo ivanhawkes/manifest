@@ -235,6 +235,7 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("apply",
 	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
+	act("buyRegion", [](ClientModel &model, Arguments arguments) { model.BuyRegion(Text(arguments)); });
 	act("turnIncome",
 	    [](ClientModel &model, Arguments arguments) { model.TurnBasicIncome(Text(arguments)); });
 	act("adjustIncome",

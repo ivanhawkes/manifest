@@ -330,6 +330,18 @@ struct OfferDefinition
 	int maxTier{0};
 };
 
+// What an AI-run region's decision rights cost (L03, D-147): credits for each of its people for each
+// rank its skills have reached on average; the share of that taken off as its happiness falls from 100
+// to 0; and what each region a buyer governs already multiplies it by.
+struct RegionPriceTuning
+{
+	double creditsPerPersonRank{0.0};
+	double mostUnhappyDiscount{0.0};
+	double portfolioGrowth{1.0};
+
+	bool operator==(const RegionPriceTuning &) const = default;
+};
+
 // A player's trading company as provisioning creates it.
 struct CompanyTuning
 {
@@ -343,6 +355,11 @@ struct CompanyTuning
 	// How far a new player starts from the starter venue's planet as it fills: each stargate away
 	// counts as this share of a planet's pads already busy, 0 to 1 (Company::Provision).
 	double starterGateShare{0.0};
+
+	RegionPriceTuning regionPrice{};
+
+	// The times a region's price an NPC company holds before it buys one (D-147).
+	std::int64_t npcReserveTimes{0};
 };
 
 // A polity's licence to buy its venues' licensed goods (W22b): what an AI polity grants it for, in
@@ -457,6 +474,10 @@ struct ProcurementTuning
 
 	// Days from its close a tender no company was awarded is kept.
 	std::uint32_t untakenDays{0};
+
+	// The most a player's tender may offer, in times what the AI issuer would for the same goods
+	// (D-147), so a governor cannot empty a treasury into a tender their own company wins.
+	std::int64_t mostBudgetTimes{0};
 };
 
 enum class FacilityKind

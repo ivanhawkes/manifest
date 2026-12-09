@@ -124,6 +124,13 @@ the engines thrust, in basis points (`thrustBps`), and the acceleration in thous
 harder burn arrives sooner and costs more fuel; a softer one [coasts](#coast). See [travel and
 fuel](travel.md).
 
+### Buying a region
+
+A company buying the decision rights of a region the AI runs (`Manifest.Company.Buy`, D-147): at the
+region's price, paid into its public account, the [polity](#polity) the player directs governs it from
+then on. A region a player governs is never for sale. See [regions, governors and public
+projects](governance.md#buying-a-region).
+
 ### Cadence
 
 How often something recurs in steps. The economic cadence is `economy.intervalSeconds` over the

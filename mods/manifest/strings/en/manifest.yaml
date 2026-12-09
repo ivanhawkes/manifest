@@ -106,6 +106,8 @@ manifest:
     treasury: "Treasury:"
     basicIncome: "Basic income"
     amount: "Amount a person a day, in credits"
+    price: "For sale at"
+    buy: "Buy"
   result:
     waiting: Sent; waiting for the next step.
     Succeeded: "Done."
@@ -145,6 +147,7 @@ manifest:
     NameEmpty: "A name cannot be empty."
     NameTooLong: "A name can be at most {0} characters long."
     NameNotPrintable: "A name cannot hold control characters."
+    NotForSale: "That region is not for sale: only a region the AI runs is."
   closed:
     closed: "The server closed the connection, or stopped answering."
     unknownProtocol: "That server does not run Manifest."

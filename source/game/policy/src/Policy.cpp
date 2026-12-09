@@ -36,6 +36,7 @@
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/State.h>
+#include <manifest/world/World.h>
 
 namespace Manifest::Policy
 {
@@ -1960,6 +1961,62 @@ std::uint64_t SeizeNext(const SimWorld &world, const Rules &rules)
 }
 
 
+// Each NPC company governing no region buys the cheapest the AI runs, as the day's last step ends,
+// while it holds company.npcReserveTimes its price (kPurchaseSystem).
+void Purchase(SimWorld &world, const Rules &rules)
+{
+	if ((world.Clock().Step() + 1) % rules.daySteps != 0)
+		return;
+	const entt::registry &registry = world.Registry();
+	const World::Identities &identities = rules.identities;
+	std::vector<entt::entity> companies;
+	for (const auto [entity, company] : registry.view<const World::Company>().each())
+	{
+		const entt::entity principal = identities.Find(Kind::Principal, company.principalId);
+		if (principal != entt::null && registry.get<const World::Principal>(principal).npc)
+			companies.push_back(entity);
+	}
+	std::ranges::sort(companies, {}, [](entt::entity company) { return entt::to_integral(company); });
+	for (const entt::entity company : companies)
+	{
+		const std::string principalId = registry.get<const World::Company>(company).principalId;
+		if (World::GovernedBy(registry, identities, principalId) > 0)
+			continue;
+		std::optional<std::pair<std::int64_t, std::string>> cheapest;
+		for (const auto [entity, identity, region] :
+		     registry.view<const World::Identity, const World::Region>().each())
+			if (const std::optional<std::int64_t> price =
+			        World::RegionPrice(registry, identities, entity, principalId))
+				cheapest = std::min(
+				    cheapest.value_or(std::pair{*price, identity.id}), std::pair{*price, identity.id});
+		const std::string companyId = registry.get<const World::Identity>(company).id;
+		if (!cheapest ||
+		    registry.get<const World::Account>(Required(identities, Kind::CompanyAccount, companyId))
+		                .balance /
+		            rules.content.tuning.company.npcReserveTimes <
+		        cheapest->first)
+			continue;
+		rules.requests.Act(
+		    world, Actor{Command::ActorKind::Principal, principalId}, Company::kBuy, Company::kVersion,
+		    Company::Buy{cheapest->second, companyId, cheapest->first});
+	}
+}
+
+
+// The first step purchases have to run in (Jettison::Sim::Quiet): the day's last while the world has an
+// NPC; otherwise never.
+std::uint64_t PurchaseNext(const SimWorld &world, const Rules &rules)
+{
+	const auto principals = world.Registry().view<const World::Principal>();
+	if (std::ranges::none_of(
+	        principals, [&](entt::entity principal)
+	        { return principals.get<const World::Principal>(principal).npc; }))
+		return std::numeric_limits<std::uint64_t>::max();
+	const std::uint64_t now = world.Clock().Step();
+	return now + (rules.daySteps - 1 - now % rules.daySteps);
+}
+
+
 // The first step a job has a decision in (Jettison::Sim::Quiet): the next while one is choosing,
 // trading or has its journey ended, a blocked one's retry, and never while every enabled job is on a
 // journey under way, which travel's quiet wakes the world for.
@@ -2178,5 +2235,19 @@ void Register(
 	     .run = [rules, &world](entt::registry &, double) { Seize(world, *rules); },
 	     .before = {std::string{Trade::kObserve}}},
 	    {.next = [rules](const SimWorld &target) { return SeizeNext(target, *rules); }});
+	world.RegisterSystem(
+	    {.name = std::string{kPurchaseSystem},
+	     .phase = Jettison::Ecs::TickPhase::Simulation,
+	     // What Company::Buy writes, besides what it reads.
+	     .access = Access::Of<
+	                   World::Company, World::Principal, World::Region, World::Knowledge,
+	                   World::Organisation, World::Account, World::GateFare, World::Identity>()
+	                   .Writing<
+	                       World::Region, World::Organisation, World::Account, World::GateFare,
+	                       World::Identity>(),
+	     .after = {std::string{kSeizureSystem}},
+	     .run = [rules, &world](entt::registry &, double) { Purchase(world, *rules); },
+	     .before = {std::string{Trade::kObserve}}},
+	    {.next = [rules](const SimWorld &target) { return PurchaseNext(target, *rules); }});
 }
 } // namespace Manifest::Policy

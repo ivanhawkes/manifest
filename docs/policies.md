@@ -267,6 +267,13 @@ fees once its [arrears](glossary.md#arrears) have stood `charges.seizureGraceDay
 each day's last step through the owner's commands, as the job does, and seized totes leave the
 job's lot. The rule belongs to [stations](stations.md), with [seizure](glossary.md#seizure).
 
+### NPC companies buying regions
+
+The module holds `manifest.purchases` too, after the seizure: on each day's last step an NPC
+company that governs no region buys the cheapest region the AI runs once it holds
+`company.npcReserveTimes` its price, through `Company::Buy` sent as its principal. The rule
+belongs to [governance](governance.md#buying-a-region) ([D-147](decision-ledger.md#d-147)).
+
 ### What the owner sees
 
 `Query::Observe` gives the owner each ship's `policy` and `job` in its `ShipView` (none before
@@ -379,8 +386,8 @@ selected rules it implemented in
 
 | Where | What |
 | --- | --- |
-| `source/game/policy/include/manifest/policy/Policy.h` | `Set`, `kSystem`, `kSeizureSystem`, `EstimateRoute`, `SellLimit`, `ProvisionTraders`, `Register` |
-| `source/game/policy/src/Policy.cpp` | The executor, the estimate, the tender choice and the seizure |
+| `source/game/policy/include/manifest/policy/Policy.h` | `Set`, `kSystem`, `kSeizureSystem`, `kPurchaseSystem`, `EstimateRoute`, `SellLimit`, `ProvisionTraders`, `Register` |
+| `source/game/policy/src/Policy.cpp` | The executor, the estimate, the tender choice, the seizure and the NPC companies' purchases |
 | `source/game/world/include/manifest/world/State.h` | `World::Policy`, `World::Job`, `Phase`, `Blockage`, `Paid`, `Share`, `LeaveLot` |
 | `source/game/content/include/manifest/content/Definitions.h` | `Content::TraderDefinition`, the scenario's `traders` |
 | `source/game/host/src/Start.cpp` | Registration and `ProvisionTraders` in the initial state |

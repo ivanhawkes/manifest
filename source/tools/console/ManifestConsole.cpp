@@ -330,6 +330,8 @@ std::string Describe(const Query::RegionView &region)
 	                                    region.playerGoverned ? ", a player's" : ""),
 	    region.population, region.health, region.happiness, region.quotaBps, region.fatigue,
 	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps);
+	if (region.price)
+		text += std::format(", for sale at {} credits", *region.price);
 	if (region.treasury)
 		text += std::format(", treasury {} credits", *region.treasury);
 	if (region.development)
@@ -579,6 +581,12 @@ void ManifestConsole::RegisterCommands()
 	    "found [principal] <region> <company> <name>: queues a player's company founding a region "
 	    "no one governs; the principal only when not connected",
 	    3, 4, [this](Arguments arguments) { return CommandFound(arguments); });
+	RegisterCommand(
+	    "buy",
+	    "buy [principal] <region> <company> <most>: queues a player's company buying a region the AI "
+	    "runs, for its price if that is no more than most credits; the principal only when not "
+	    "connected",
+	    3, 4, [this](Arguments arguments) { return CommandBuy(arguments); });
 	RegisterCommand(
 	    "tender",
 	    "tender publish|cancel|bid|withdraw|deliver|abandon [principal] <operands>: queues a "
@@ -1288,6 +1296,16 @@ std::string ManifestConsole::CommandFound(Arguments arguments)
 	return Queue(
 	    arguments, 0, Company::kFound, Company::kVersion,
 	    Encode(Company::Found{operands[0], operands[1], operands[2]}, Company::kVersion));
+}
+
+
+std::string ManifestConsole::CommandBuy(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 3> kNames{"region", "company", "most"};
+	const Arguments operands = Operands(arguments, 0, "buy", kNames, 0);
+	return Queue(
+	    arguments, 0, Company::kBuy, Company::kVersion,
+	    Encode(Company::Buy{operands[0], operands[1], ParseCredits(operands[2])}, Company::kVersion));
 }
 
 

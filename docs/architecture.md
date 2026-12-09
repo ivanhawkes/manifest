@@ -172,7 +172,8 @@ the step changes it first.
 | 13 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
 | 14 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
 | 15 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
-| 16 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
+| 16 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy` |
+| 17 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
 
 What the order guarantees:
 

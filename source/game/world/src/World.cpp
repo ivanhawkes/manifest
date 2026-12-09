@@ -1,7 +1,9 @@
 #include <manifest/world/World.h>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -158,5 +160,50 @@ void CreateInitialState(
 		std::ranges::sort(fees.classes, {}, &ClassFees::padClass);
 		registry.emplace<Pricing>(market, kDefaultLevelBps);
 	}
+}
+
+
+std::size_t GovernedBy(
+    const entt::registry &registry, const Identities &identities, std::string_view principalId)
+{
+	std::size_t governed = 0;
+	for (const auto [entity, region] : registry.view<const Region>().each())
+		if (!region.governorId.empty() &&
+		    registry.get<const Organisation>(identities.Find(Kind::Organisation, region.governorId))
+		            .principalId == principalId)
+			++governed;
+	return governed;
+}
+
+
+std::optional<std::int64_t> RegionPrice(
+    const entt::registry &registry, const Identities &identities, entt::entity region,
+    std::string_view principalId)
+{
+	constexpr double kFullHappiness = 100.0;
+	const std::optional<Content::RegionPriceTuning> &tuning = identities.RegionPrice();
+	const Region &state = registry.get<const Region>(region);
+	if (!tuning || state.governorId.empty() ||
+	    !registry.get<const Organisation>(identities.Find(Kind::Organisation, state.governorId))
+	         .principalId.empty())
+		return std::nullopt;
+	const std::vector<SkillRank> &skills = registry.get<const Knowledge>(region).skills;
+	double rank = 1.0;
+	if (!skills.empty())
+	{
+		rank = 0.0;
+		for (const SkillRank &skill : skills)
+			rank += skill.rank;
+		rank /= static_cast<double>(skills.size());
+	}
+	const double unhappy = 1.0 - std::clamp(state.happiness, 0.0, kFullHappiness) / kFullHappiness;
+	const double price = tuning->creditsPerPersonRank * state.population * rank *
+	                     (1.0 - tuning->mostUnhappyDiscount * unhappy) *
+	                     std::pow(
+	                         tuning->portfolioGrowth,
+	                         static_cast<double>(GovernedBy(registry, identities, principalId)));
+	// Half the ledger's most, so the conversion back cannot overflow.
+	constexpr double kMost = static_cast<double>(std::numeric_limits<std::int64_t>::max()) / 2.0;
+	return std::llround(std::min(price, kMost));
 }
 } // namespace Manifest::World
