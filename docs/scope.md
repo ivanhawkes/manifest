@@ -71,7 +71,7 @@ How: [the host](host.md), [the server](server.md), [the console and the terminal
 | Item | Verdict | Why |
 | --- | --- | --- |
 | A standalone bundle for x86-64 Linux | In | One tarball: server, validator, token tool and TUI beside the packed content ([D-114](decision-ledger.md#d-114)) |
-| A Nix closure as a supported runtime | Out | The bundle is the product; NixOS runs it through nix-ld ([D-114](decision-ledger.md#d-114)) |
+| A Nix closure as a supported runtime | Out | The bundle is the product; NixOS runs it through nix-ld ([D-114](decision-ledger.md#d-114)), or the server's module runs it with its loader pointed at Nix's glibc ([D-150](decision-ledger.md#d-150)) |
 | A dedicated server with no renderer or terminal | In | `manifest --serve` steps the world with zero clients ([D-011](decision-ledger.md#d-011)) |
 | The TUI as a remote client | In | `connect` and `disconnect` play on a server as a token's actor ([D-012](decision-ledger.md#d-012)) |
 | Administrators apart from players | In | An administrator's token provisions anyone's company; a player's only its own, once ([D-122](decision-ledger.md#d-122)) |

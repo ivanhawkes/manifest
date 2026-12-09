@@ -175,8 +175,8 @@ In this order; the engine's parts follow
    [the server](../../../server.md): install, tokens and key, backups to another disk, a restore
    drill, upgrades.
    *Built (2026-12-09):* the systemd unit, its hardening and the operator's section
-   ([host it as a service](../../../server.md#host-it-as-a-service)). Still to do: the Nix package and NixOS module, or the
-   bundle through nix-ld as [D-114](../../../decision-ledger.md#d-114) has it.
+   ([host it as a service](../../../server.md#host-it-as-a-service)). The NixOS module followed, on the bundle with its loader
+   pointed at Nix's glibc ([host it on NixOS](../../../server.md#host-it-on-nixos), [D-150](../../../decision-ledger.md#d-150)).
 5. **The first soak.** 24 hours on the user's own server, bots at a 10-player load, with one
    `kill -9` and restart and one restore from a backup into a fresh directory, the bots
    reconnecting through both. It passes with no crash and no fault in the log, steps behind never

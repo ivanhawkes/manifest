@@ -487,6 +487,51 @@ restart. Until player testing a world loads only in the build that made it
 ([D-111](decision-ledger.md#d-111)), so a new build starts a new world; keep the old bundle to serve
 the old one.
 
+### Host it on NixOS
+
+On NixOS the same server is a module, `services.manifest`, in Manifest's flake (`nix/module.nix`). It
+runs the bundle's tarball as it is, with its programs' loader pointed at Nix's glibc
+(`nix/package.nix`), so no nix-ld is needed ([D-150](decision-ledger.md#d-150)). The services are
+those of [host it as a service](#host-it-as-a-service), except that the token file and the key are in
+`/var/lib/manifest`, since the server writes the token file and NixOS owns `/etc`:
+
+```nix
+{
+  inputs.manifest.url = "github:ivanhawkes/manifest/feature-base";
+  outputs = { nixpkgs, manifest, ... }: {
+    nixosConfigurations.host = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        manifest.nixosModules.default
+        {
+          services.manifest = {
+            enable = true;
+            bundle = ./manifest-0.0.1-<tree>-linux-x86_64.tar.gz;
+            scenario = "trading";
+            settings.port = 47720;       # the settings file's keys; address 0.0.0.0 unless given
+            openFirewall = true;
+            backupCopy = "/mnt/manifest-copies";   # another machine's disk, owned by manifest
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+The server waits, rather than fails, until its key and a token are made:
+
+```sh
+sudo -u manifest manifest-token --key /var/lib/manifest/server-key key
+sudo -u manifest manifest-token --tokens /var/lib/manifest/tokens issue administrator Operator
+systemctl start manifest
+```
+
+`scripts/test-nixos.sh <bundle.tar.gz>` boots a NixOS machine in a VM with the module on that
+bundle: it checks that the server waits for its key and token, serves and stops, and that the
+newest backup's copy on a second disk restores at the step it stopped at. It needs KVM and takes
+about two minutes; it is not in the gate.
+
 ### Watch it run
 
 Every status interval the server logs what a soak watches
@@ -620,7 +665,7 @@ CHECK(
 
 - One key a server, pinned: a new key means every client given its public half. A client with no
   entry for an endpoint does not connect; there is no trust on first use.
-- Capacity profiling, a Nix package and NixOS module, and an unattended soak before public hosting
+- Capacity profiling and an unattended soak before public hosting
   ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
 - A request pending when its session closes is reported to a later session only when it is retried.
 - A session closing while its actor reconnects in the same poll counts against the cap until the
@@ -662,7 +707,8 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/traders.cpp`: `manifest-traders`,
   companies on standing policies with no server, and where their ships go; `source/apps/manifest/servers.yaml`: the server list a build ships;
   `source/apps/manifest/service/`: the systemd service, the daily copy's script, timer and service, the
-  journal's namespace and the user.
+  journal's namespace and the user; `flake.nix` and `nix/`: the NixOS module, the bundle as a package
+  and the module's VM test (`scripts/test-nixos.sh`).
 - Tests: the `remote` suite (`source/game/remote/tests/RemoteTests.cpp`); `cli_serve`
   (`source/apps/manifest/serve-smoke.sh`: served with no client, killed, recovered, stopped,
   restored, and its key made, refused a replacement unasked, and refused missing or holding no key);

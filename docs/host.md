@@ -233,7 +233,9 @@ flowchart LR
 #### What a machine needs
 
 - **x86-64 Linux with glibc 2.39 or newer**, loaded through `/lib64/ld-linux-x86-64.so.2`: Ubuntu
-  24.04 and Debian 13 onwards. On NixOS, `programs.nix-ld`, which puts a loader there.
+  24.04 and Debian 13 onwards. On NixOS, `programs.nix-ld`, which puts a loader there, or the
+  server's module, which points the programs at Nix's loader ([server: host it on
+  NixOS](server.md#host-it-on-nixos)).
 - **`/proc` mounted**, since the content is found from `/proc/self/exe`. Start a program directly,
   never as `ld.so bin/manifest`, which would make the loader the executable.
 - **A local file system for the world**, which the [world lock](glossary.md#world-lock) holds with
