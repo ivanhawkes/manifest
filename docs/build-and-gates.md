@@ -83,14 +83,14 @@ How content is authored and checked is in [content](content.md).
 ## Suites
 
 The suites are CTest tests, named for what they test. `ctest --test-dir build/clang-debug -N`
-lists them: 67 in Debug. A module's unit tests live in its `tests/` directory; the cross-module
+lists them: 71 in Debug. A module's unit tests live in its `tests/` directory; the cross-module
 suites live in `source/test/`.
 
 | Suites | What they test | Source |
 | --- | --- | --- |
-| `types`, `universe`, `progression`, `sim`, `ecs`, `market` | The [sandbox](sandbox.md) modules. `sim` pins the generated and replayed state's hash | `source/game/<module>/tests` |
+| `types`, `universe`, `progression`, `sim` | The [sandbox](sandbox.md) modules. `sim` pins the generated and replayed state's hash | `source/game/<module>/tests` |
 | `space`, `content`, `world`, `command`, `travel`, `trade`, `company`, `procurement`, `policy`, `query`, `host`, `remote` | One per [hosted world](glossary.md#hosted-world) module | `source/game/<module>/tests` |
-| `effects` | Effects applied across modules | `source/test/EffectsIntegrationTests.cpp` |
+| `effects` | The effect catalogue against the shipped tree, and a hull's stats from it | `source/test/EffectsIntegrationTests.cpp` |
 | `client_model` | The graphical client's model: the first loop played through it, Phestos to Briseis, with no window | `source/apps/client/tests` |
 | `client_screens`, `client_strings`, `client_smoke` | The client's screens loaded with no problem in each language, every string key in all four languages with English's placeholders, and the engine's render test played by the client offscreen on lavapipe, its cooked model drawn by meshlets. Not in `clang-notui` | `source/apps/client` |
 | `fixture` and `fixture_cruise`, `_alone`, `_prices`, `_burn`, `_traffic`, `_governance`, `_development`, `_carrier` | Whole scenarios played through the host, from the content directory and the pack. The eight long cases are suites of their own so they run side by side; `fixture` runs every other case. `_alone`, `_prices`, `_development` and `_carrier` are the [balance check](#the-balance-check)'s | `source/test/FixtureTests.cpp` |

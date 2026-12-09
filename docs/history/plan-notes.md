@@ -334,9 +334,9 @@ L08 to L13. The home-region model in them was superseded by D-089 and D-110.
 | Persistent expanded world | Jettison `SimWorld::Save/Load/StateHash`, game save sections and reflected `OnLane` | Physics system definitions are not saved/hashed; Manifest must persist generated world data through SDK archives and bind its identity into recovery; generic missing archive/topology facilities belong in Jettison | Restart outside the source tree reproduces expanded topology, state hash and active journeys. |
 
 Source inventory: Manifest [Simulation.h](../../source/game/sim/include/manifest/sim/Simulation.h),
-[Components.h](../../source/game/ecs/include/manifest/ecs/Components.h),
+`Components.h` (the `ecs` module, since deleted),
 [ProgressionManager.h](../../source/game/progression/include/manifest/progression/ProgressionManager.h),
-[CivilisationEffects.cpp](../../source/game/effects/src/CivilisationEffects.cpp) and
+`CivilisationEffects.cpp` (since deleted) and
 [habitat definitions](../../data/skill-tree/habitats.yaml). Engine evidence is in
 `source/engine/celestial/include/jettison/celestial/{Galaxy,StarSystem}.h`,
 `source/engine/ai/include/jettison/ai/{Routes,Lanes}.h`,

@@ -294,7 +294,11 @@ Also followed here: [D-095](#d-095), [D-107](#d-107), [D-114](#d-114).
 
 ## The development sandbox
 
-No decision is filed here: the sandbox follows the ones listed below. Detail: [sandbox](sandbox.md).
+What the sandbox keeps and what it lost. Detail: [sandbox](sandbox.md).
+
+| ID | Decision | Statement | Status |
+| --- | --- | --- | --- |
+| <a id="d-152"></a>D-152 | No sandbox market, store or engines | The sandbox's marketplace (`MarketplaceService`), its store (`EntityStore`, a facade over EnTT) and the effect engines on it are deleted: nothing hosted or in the console ran them, the hosted game trades through `trade`, and EnTT is used directly, never wrapped (Jettison's coding standards, "Dependencies"). The catalogue, `ShipStats`, the skill tree and the price formulas stay (the user's, 2026-12-10). See [sandbox](sandbox.md#what-the-hosted-game-borrows). | Implemented ([L82](kanban/03-done/process/p2-ft-l82-the-sandboxs-market-store-and-engines.md); the `effects` and `company` suites) |
 
 Followed here: [D-001](#d-001), [D-002](#d-002), [D-061](#d-061).
 
@@ -359,7 +363,6 @@ hold to their ranges; the feature documents explain them.
 | Item base prices, densities and units | `data/trade-items/*.yaml` | [Content: units and storage](content.md#units-and-storage) |
 | Offers' costs and tiers | `data/offers/*.yaml` | [Companies: upgrades](companies.md#upgrades) |
 | The fixtures' regions, venues, stocks and rates | `data/scenarios/trading.yaml`, `governance.yaml` | [Content: scenarios](content.md#scenarios) |
-| The sandbox marketplace's fees, insurance and bounds | `MarketplaceOptions` in `source/game/market/include/manifest/market/Marketplace.h` | [Sandbox](sandbox.md) |
 | The server's sessions, waiting places and bounds by address | The server's settings file; defaults in `Remote::ServerSettings` | [Server: the settings file](server.md#the-settings-file) |
 
 ## Rules for maintaining this ledger

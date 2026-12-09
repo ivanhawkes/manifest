@@ -255,9 +255,9 @@ economy](economy.md).
 ### Effect
 
 What a tier of a [skill node](#skill-node) buys in the sandbox (`Core::EffectTypes`): a list of
-signed modifiers, one per stat, each adding, multiplying or setting per tier, landing on a domain
-(ship, yard, route, survey, market or body) from a skill or a technology. The hosted game reads a
-ship's effects for its hold and fuel tanks. See [the development sandbox](sandbox.md).
+signed modifiers, one per stat, each adding, multiplying or setting per tier, of a domain (ship,
+yard, route, survey, market or body). The hosted game reads a ship's effects for its hold and fuel
+tanks. See [the development sandbox](sandbox.md).
 
 ### Employer
 
@@ -705,8 +705,8 @@ hour). See [orders, brokers and market observations](trading.md).
 
 ### Sandbox
 
-The development model from before the hosted world: the `sim`, `ecs`, `effects`, `market`,
-`progression` and `universe` modules, reached through the console's `generate`, `tick` and
+The development model from before the hosted world: the `sim`, `effects`, `progression` and
+`universe` modules, reached through the console's `generate`, `tick` and
 `upgrade`. It does not touch the [hosted world](#hosted-world). See [the development
 sandbox](sandbox.md).
 

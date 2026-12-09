@@ -89,8 +89,7 @@ the VFS loaders, world adapters and scripted scenario in the
   with mikefarah/yq v4.
 - `mods/manifest/`: mod metadata; generated data is staged alongside it in the build tree.
 
-The modules are `types`, `config`, `universe`, `progression`, `sim`, `ecs`, `effects`,
-`market` and `host`. Each has a `Manifest::<Module>` target. `Manifest::Game` links the model,
+The modules are `types`, `config`, `universe`, `progression`, `sim`, `effects` and `host`. Each has a `Manifest::<Module>` target. `Manifest::Game` links the model,
 all but `host`;
 `Manifest::Core` remains an alias for existing consumers. The current C++ API retains its
 `Manifest::Core` namespace.

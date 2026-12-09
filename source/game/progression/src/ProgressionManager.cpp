@@ -301,12 +301,6 @@ bool ProgressionManager::IsNodeLockedOut(const std::string &nodeId) const
 }
 
 
-bool ProgressionManager::CanUpgrade(const std::string &nodeId) const
-{
-	return UpgradeBlockReason(nodeId).empty();
-}
-
-
 std::string ProgressionManager::UpgradeBlockReason(const std::string &nodeId) const
 {
 	const auto entry = m_registry.find(nodeId);

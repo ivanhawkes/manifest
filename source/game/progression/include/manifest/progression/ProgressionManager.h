@@ -64,9 +64,7 @@ class ProgressionManager
 	// A group is locked out once one of its members has been unlocked.
 	bool IsNodeLockedOut(const std::string &nodeId) const;
 
-	bool CanUpgrade(const std::string &nodeId) const;
-
-	// Why CanUpgrade is false, empty when the upgrade is allowed.
+	// Why an upgrade is refused, empty when it is allowed.
 	std::string UpgradeBlockReason(const std::string &nodeId) const;
 
 	// Upgrades one tier, spending resourceCostPerTier from the pool. Leaves the state

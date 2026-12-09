@@ -2,9 +2,8 @@
 
 The development sandbox is a small, local economy that a developer plays from the console. It
 generates a handful of worlds, moves goods between them a tick at a time, and lets the developer
-buy tiers of the skill tree, whose effects land on ships, venues and lanes in a store of its own.
-It predates the [hosted world](glossary.md#hosted-world), and **the hosted game does not run it**:
-no player shares it, nothing in it is saved, and nothing in it reaches the hosted world.
+buy tiers of the skill tree. It predates the [hosted world](glossary.md#hosted-world), and **the
+hosted game does not run it**: no player shares it, nothing in it is saved, and nothing in it reaches the hosted world.
 
 What still uses it: the console's sandbox commands (see [Using it](#using-it)), its own test
 suites, and a few pure functions and records that the hosted modules borrow (see
@@ -23,10 +22,7 @@ stands on (settled 2026-11-25).
 | Resource pool | The points tiers are bought with (`ProgressionManager::GetResources`). The console starts each load with 20. |
 | Exclusive group | Nodes sharing an `exclusiveGroupId`: the first tier of one locks the others out for good. |
 | [Effect](glossary.md#effect) | What a tier of a node is worth: a list of signed modifiers, one per stat (`Core::EffectDefinition`). A node names its effect by `targetEffectID`. |
-| Domain | The kind of store an effect lands on: `Ship`, `Yard`, `Route`, `Survey`, `Market` or `Body` (`Core::EffectDomain`). |
-| Origin | How a ship effect reaches a hull: a `Skill` is a system fitted into a slot of one hull; a `Technology` (from a `Tech` node) reaches every hull of the operator and spends no slot (`Core::EffectOrigin`). |
-| Store | An entity of the sandbox's `EntityStore` that carries effects: a ship, a venue, a body, or one lane, survey or yard store per civilisation. |
-| Sandbox venue | A marketplace opened at a planet, or at a satellite orbiting a planet, in the `EntityStore`; its id is the body's id. Not a hosted [venue](glossary.md#venue). |
+| Domain | What an effect's stats belong to: `Ship`, `Yard`, `Route`, `Survey`, `Market` or `Body` (`Core::EffectDomain`). |
 
 ## What the hosted game borrows
 
@@ -40,11 +36,15 @@ runs.
 | `Simulation::IsValidBasePrice`, `BasePrice`, `MarketPrice` | Yes | Content holds every item's `basePrice` to `IsValidBasePrice`; `trade` seeds each venue's starting prices with `MarketPrice` ([prices](pricing.md)) |
 | `ProgressionManager` tiers and resources | No | Console and tests only |
 | `ProgressionManager::Build` (graph validation) | Yes | Content refuses a tree with an unknown prerequisite, a cycle, an unreachable tier or a rival prerequisite ([content](content.md)) |
-| `EffectCatalogue::Default` | Yes | Content checks every `targetEffectID`, a hull's `fitableEffects` and an offer's skill against it |
-| `ShipEffectEngine::Stats` | Yes | `company` computes a hosted ship's stats (its hold's `CargoVolume`, its `FuelCapacity`) from its hull and fitted systems ([companies](companies.md)) |
-| The rest of `ShipEffectEngine`, `CivilisationEffectEngine` | No | Tests only (the `effects` and `market` suites); the console does not use them |
-| `EntityStore`, its components, `MarketplaceService` | No | Tests only; the hosted world lives in Jettison's `SimWorld` ([world](world.md)) and trades through `trade` ([orders and brokers](trading.md)) |
+| `EffectCatalogue::Default`, `Has`, `Find` | Yes | Content checks every `targetEffectID`, a hull's `fitableEffects` and an offer's skill against it |
+| `ShipStats` | Yes | `company` computes a hosted ship's stats (its hold's `CargoVolume`, its `FuelCapacity`) from its hull and fitted systems ([companies](companies.md)) |
 | The skill-tree records (`data/skill-tree`) | Yes, as content | Hosted regions know skills by id ([governance](governance.md)); hosted ships fit ship systems by skill id |
+
+The sandbox's marketplace (`MarketplaceService`, the `market` module), its store (`EntityStore`,
+Manifest's facade over EnTT, the `ecs` module) and the effect engines that landed bought tiers on
+that store were deleted on 2026-12-10 ([D-152](decision-ledger.md#d-152)): only their own suites ran
+them, the console never reached them, the hosted game trades through `trade`
+([orders and brokers](trading.md)), and EnTT is used directly, never wrapped.
 
 The module graph shows the same split: the sandbox modules below, and the three hosted modules
 and the console that reach into them. An arrow points at what a module depends on.
@@ -55,11 +55,7 @@ flowchart BT
   sim --> config
   sim --> universe
   progression --> config
-  ecs --> types
-  effects --> progression
-  effects --> ecs
-  market --> effects
-  market --> sim
+  effects --> types
   content["content (hosted)"] --> sim
   content --> progression
   content --> effects
@@ -176,71 +172,15 @@ Ship, 4 Yard, 4 Route, 4 Survey, 11 Market and 6 Body. The tree says which effec
 catalogue says what a tier of it is worth, beside the stat table and its units
 (`source/game/types/include/manifest/types/EffectTypes.h`). Each modifier moves one
 `EffectStat` by `Add` (per tier times tiers), `Multiply` (by one plus per tier times tiers) or
-`Set`. The catalogue refuses a modifier of zero and a stat of another domain, and the `effects`
-suite checks that the tree and the catalogue name each other exactly.
+`Set`. The catalogue refuses a modifier of zero and a stat of another domain; content refuses a
+node whose `targetEffectID` the catalogue does not define, and the `effects` suite checks the
+catalogue against the 54 ids the tree names.
 
-Two engines land bought tiers on the store. Each writes an `EffectSource` entity (skill, effect,
-origin, tier) per effect per store, and rebuilds the store's stats as its base plus every source,
-in sorted effect-id order, so the same tree gives the same numbers on every platform.
-
-- `ShipEffectEngine` handles the Ship domain. A hull's base is its `ShipClassSpec` from
-  `data/ships/hulls.yaml`. A `Skill` system needs a slot in the hull's `fitableEffects` and
-  enters its `ShipSystems`; a `Technology` needs no slot. `UnfitSkill` and `UnfitEffect` take
-  systems off again, and taking off one the hull never carried succeeds.
-- `CivilisationEffectEngine` handles the other five domains: `MarketEffects` on the
-  civilisation's venues, `BodyEffects` on its worlds, and one route, survey and yard store each
-  (`LaneStoreId`, `SurveyStoreId`, `YardStoreId`). Those stores start from nothing.
-
-Both engines' `ApplyProgression` walk the whole tree in one loop. A gate buys nothing and
-succeeds; a node of the other engine's domain is skipped; the two counts, applied and skipped, add
-up to the tree.
-
-### The store and the sandbox marketplace
-
-`Core::EntityStore` (`source/game/ecs`) wraps an EnTT registry whose
-[entities](../../jettison/docs/glossary.md#entity) carry string ids (`Civ-01`, `Ship-01`,
-`Order-7`), indexed by a sorted map so a walk is the same order everywhere. `NextId` never
-reuses a number, even after `Clear`, so a fill log never names two orders by one id. Its
-[components](../../jettison/docs/glossary.md#component)
-(`source/game/ecs/include/manifest/ecs/Components.h`) are plain facts: bodies, treasuries,
-stockpiles, hulls and their stats, venues, orders, quotes, fills and one effects component per
-domain.
-
-`Core::MarketplaceService` (`source/game/market`) is an order book over that store:
-
-- **Venues.** A planet hosts one, a satellite hosts one only while it orbits a planet, and a star
-  hosts none (`VenueBlockReason`). `LoadSimulation` writes the generated worlds into an empty
-  store and opens a venue at each.
-- **The book.** Price-time priority. Posting reserves what the order trades: a sell order the
-  seller's stock, a buy order the buyer's treasury. A post crosses the book at once, so the best
-  bid always sits under the best ask. The resting order (the maker) sets the fill's price.
-- **Fills.** Whole units and whole credits; the fee is basis points of the gross, charged to both
-  sides and rounded up. A venue keeps its last 64 fills (`marketFillLogSize`). A cancel of an
-  order that is gone succeeds; a cancel of an order that has filled is refused.
-- **A tick** sweeps orders past their order life (24 ticks by default; 0 means none), returns
-  their goods and credits, and rebuilds the quote tables. It trades nothing.
-
-The effects reach the book through a venue's charges. The diagram follows one bought tier from the
-console to the fee a fill pays.
-
-```mermaid
-flowchart LR
-  A["TryUpgrade: a tier bought"] --> B["CivilisationEffectEngine::ApplyProgression"]
-  B --> C["EffectSource on the venue"]
-  C --> D["MarketEffects: summed stats"]
-  D --> E["MarketplaceService::ListingFeeBps"]
-  E --> F["fee charged on each fill"]
-```
-
-`RiskPremiumBps` is the venue's `MarketRiskPremium` plus its owner's `RouteRiskPremium`.
-`ListingFeeBps` is the venue's base fee (40 by default) plus that risk, less one basis point per
-two points of `MarketClearance`, never below zero. `InsuranceBps` is the base premium (120 by
-default) plus `MarketInsurance`. `DepthUnits` caps one side of the book only when the service
-sets a depth; 0 means no cap. `MarketFenceShare` prices no charge.
-
-For example, one tier of `SkillTradeDockingLicence` writes `MarketClearance` 20 and
-`MarketRiskPremium` -5 on the owner's venues. Their listing fee becomes 40 - 5 - 10 = 25 basis
-points.
+`Core::ShipStats` gives a hull's stats: its base, the `ShipClassSpec` of `data/ships/hulls.yaml`,
+with each fitted effect at its tier applied in sorted effect-id order, so the same systems give the
+same numbers on every platform; an effect the catalogue does not define buys nothing. The hosted
+game computes a ship's hold and fuel tanks with it ([companies](companies.md)). Nothing applies the
+other five domains' effects: they are catalogued and checked only.
 
 ## Using it
 
@@ -268,9 +208,6 @@ The same from C++, over the staged package (signatures from the headers named):
 
 ```cpp
 #include "manifest/content/Content.h"
-#include "manifest/effects/CivilisationEffects.h"
-#include "manifest/ecs/EntityStore.h"
-#include "manifest/market/Marketplace.h"
 #include "manifest/progression/ProgressionManager.h"
 #include "manifest/sim/Simulation.h"
 
@@ -296,38 +233,16 @@ Manifest::Core::ProgressionManager progression;
 progression.Build(content.gameMode.skills, error);
 progression.SetResources(20);
 progression.TryUpgrade("SkillTradeDockingLicence", error);
-
-// The worlds in the store, a venue at each, and the tree's effects on them.
-Manifest::Core::EntityStore world;
-std::size_t venues = 0;
-Manifest::Core::MarketplaceService::LoadSimulation(
-    world, simulation, Manifest::Core::MarketplaceOptions{}, venues, error);
-Manifest::Core::MarketplaceService market;
-Manifest::Core::CivilisationEffectEngine effects;
-unsigned applied = 0, skipped = 0;
-market.ApplyProgression(world, progression, effects, "Civ-01", applied, skipped, error);
-
-Manifest::Core::OrderRequest order;
-order.marketId = "Civ-01"; // the venue's id is its body's
-order.civilisationId = "Civ-01";
-order.itemId = "ItemCopper";
-order.side = Manifest::Core::OrderSide::Sell;
-order.quantity = 40.0;
-order.limitPrice = Manifest::Core::Decimal{12};
-std::string orderId;
-market.PostOrder(world, order, orderId, error);
-market.AdvanceTick(world, simulation.GetTick(), error);
 ```
 
-`source/test/EffectsIntegrationTests.cpp` and `source/game/market/tests/MarketplaceTests.cpp`
-are the fullest worked examples: a tree walked onto a hull and a civilisation, a slot refused, the
-charges a venue's effects move.
+`source/test/EffectsIntegrationTests.cpp` has the catalogue's and `ShipStats`'s worked examples.
 
 ## Limits and open work
 
 - No task schedules work on the sandbox; it is kept for the console and as the home of the shared
   functions above.
-- The crafts and the age gates write no effect, so buying them changes nothing but the tree itself.
+- A bought tier changes only the tree: nothing in the sandbox applies its effect, and the crafts and
+  the age gates name none.
 - Only `AgeSublimation` opens no good: every other age has at least one item.
 - Freight is a share of value, and `AdvanceTick` reads only `basePrice` of an item's five
   physical fields ([content](content.md) defines them).
@@ -340,9 +255,9 @@ charges a venue's effects move.
 
 The decisions are in the ledger under
 [The development sandbox](decision-ledger.md#the-development-sandbox). The ones that shape this
-document: [D-001](decision-ledger.md#d-001) (prices are exact decimals, effect stats stay doubles)
-and [D-061](decision-ledger.md#d-061) (the two game modes, both on the
-whole tree).
+document: [D-001](decision-ledger.md#d-001) (prices are exact decimals, effect stats stay doubles),
+[D-061](decision-ledger.md#d-061) (the two game modes, both on the whole tree) and
+[D-152](decision-ledger.md#d-152) (the marketplace, the store and the engines deleted).
 
 ## Source
 
@@ -351,9 +266,7 @@ whole tree).
 | `source/game/sim` | `manifest/sim/Simulation.h` | `sim` |
 | `source/game/progression` | `manifest/progression/ProgressionManager.h` | `progression` |
 | `source/game/types` | `manifest/types/EffectTypes.h` (stats, domains, operators) | `types` |
-| `source/game/effects` | `EffectCatalogue.h`, `ShipEffectEngine.h`, `CivilisationEffects.h` | `effects` (`source/test/EffectsIntegrationTests.cpp`) |
-| `source/game/ecs` | `manifest/ecs/EntityStore.h`, `Components.h` | `ecs` |
-| `source/game/market` | `manifest/market/Marketplace.h` | `market` |
+| `source/game/effects` | `EffectCatalogue.h`, `ShipStats.h` | `effects` (`source/test/EffectsIntegrationTests.cpp`) |
 | `source/game/config` | `manifest/config/SimulationConfig.h` (`SkillNode`, `ItemNode`, ...) | through `content` |
 | `data/skill-tree/` | eleven files | `data` (`source/test/DataTests.cpp`) |
 | `source/tools/console` | `ManifestConsole.h` (the sandbox commands) | `console` |

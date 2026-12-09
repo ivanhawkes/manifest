@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <format>
-#include <set>
-#include <sstream>
 #include <string>
 #include <utility>
 
@@ -54,8 +52,8 @@ EffectModifier Multiply(EffectStat stat, double perTier)
 
 
 // The effects every node in the shipped tree asks for, by domain. The ids are the
-// `targetEffectID` strings of data/skill-tree, spelled there and here, and
-// EffectsMissingFrom is the check that the two spellings agree.
+// `targetEffectID` strings of data/skill-tree, spelled there and here, and content's check of
+// every targetEffectID is the check that the two spellings agree.
 std::vector<EffectDefinition> ShipEffectDefinitions()
 {
 	const EffectDomain ship = EffectDomain::Ship;
@@ -367,12 +365,6 @@ bool EffectCatalogue::Build(const std::vector<EffectDefinition> &definitions, st
 }
 
 
-void EffectCatalogue::Clear()
-{
-	m_registry.clear();
-}
-
-
 bool EffectCatalogue::Has(const std::string &effectId) const
 {
 	return m_registry.find(effectId) != m_registry.end();
@@ -384,42 +376,6 @@ const EffectDefinition *EffectCatalogue::Find(const std::string &effectId) const
 	const auto entry = m_registry.find(effectId);
 
 	return entry != m_registry.end() ? &entry->second : nullptr;
-}
-
-
-std::vector<std::string> EffectCatalogue::EffectIds() const
-{
-	std::vector<std::string> ids;
-	ids.reserve(m_registry.size());
-
-	for (const auto &entry : m_registry)
-	{
-		ids.push_back(entry.first);
-	}
-
-	return ids;
-}
-
-
-std::vector<std::string> EffectCatalogue::EffectIdsInDomain(EffectDomain domain) const
-{
-	std::vector<std::string> ids;
-
-	for (const auto &entry : m_registry)
-	{
-		if (entry.second.domain == domain)
-		{
-			ids.push_back(entry.first);
-		}
-	}
-
-	return ids;
-}
-
-
-std::size_t EffectCatalogue::EffectCount() const
-{
-	return m_registry.size();
 }
 
 
@@ -445,90 +401,13 @@ bool EffectCatalogue::Validate(std::string &errorMessage) const
 }
 
 
-std::vector<std::string> EffectCatalogue::EffectsMissingFrom(const Skills &tree) const
-{
-	// The ids the tree asks for, in sorted order and without duplicates: two crafts
-	// can name the same effect, the yards all sit on the same gate.
-	std::set<std::string> asked;
-
-	for (const auto &node : tree)
-	{
-		if (!node.targetEffectID.empty())
-		{
-			asked.insert(node.targetEffectID);
-		}
-	}
-
-	std::vector<std::string> missing;
-
-	for (const auto &effectId : asked)
-	{
-		if (!Has(effectId))
-		{
-			missing.push_back(effectId);
-		}
-	}
-
-	return missing;
-}
-
-
-std::vector<std::string> EffectCatalogue::EffectsUnusedBy(const Skills &tree) const
-{
-	std::set<std::string> asked;
-
-	for (const auto &node : tree)
-	{
-		if (!node.targetEffectID.empty())
-		{
-			asked.insert(node.targetEffectID);
-		}
-	}
-
-	std::vector<std::string> unused;
-
-	for (const auto &entry : m_registry)
-	{
-		if (asked.find(entry.first) == asked.end())
-		{
-			unused.push_back(entry.first);
-		}
-	}
-
-	return unused;
-}
-
-
-bool EffectCatalogue::CoversTree(const Skills &tree, std::string &errorMessage) const
-{
-	const std::vector<std::string> missing = EffectsMissingFrom(tree);
-
-	if (missing.empty())
-	{
-		return true;
-	}
-
-	std::ostringstream out;
-	out << "the catalogue defines no effect for " << missing.size() << " id(s) the tree asks for: ";
-
-	for (std::size_t index = 0; index < missing.size(); ++index)
-	{
-		out << (index == 0 ? "" : ", ") << missing[index];
-	}
-
-	errorMessage = out.str();
-
-	return false;
-}
-
-
 EffectCatalogue EffectCatalogue::Default()
 {
 	std::vector<EffectDefinition> definitions;
 
 	for (const auto &group :
-	     {ShipEffects(), YardEffects(), RouteEffects(), SurveyEffects(), MarketEffects(),
-	      BodyEffects()})
+	     {ShipEffectDefinitions(), YardEffectDefinitions(), RouteEffectDefinitions(),
+	      SurveyEffectDefinitions(), MarketEffectDefinitions(), BodyEffectDefinitions()})
 	{
 		definitions.insert(definitions.end(), group.begin(), group.end());
 	}
@@ -545,41 +424,5 @@ EffectCatalogue EffectCatalogue::Default()
 	}
 
 	return catalogue;
-}
-
-
-std::vector<EffectDefinition> EffectCatalogue::ShipEffects()
-{
-	return ShipEffectDefinitions();
-}
-
-
-std::vector<EffectDefinition> EffectCatalogue::YardEffects()
-{
-	return YardEffectDefinitions();
-}
-
-
-std::vector<EffectDefinition> EffectCatalogue::RouteEffects()
-{
-	return RouteEffectDefinitions();
-}
-
-
-std::vector<EffectDefinition> EffectCatalogue::SurveyEffects()
-{
-	return SurveyEffectDefinitions();
-}
-
-
-std::vector<EffectDefinition> EffectCatalogue::MarketEffects()
-{
-	return MarketEffectDefinitions();
-}
-
-
-std::vector<EffectDefinition> EffectCatalogue::BodyEffects()
-{
-	return BodyEffectDefinitions();
 }
 } // namespace Manifest::Core

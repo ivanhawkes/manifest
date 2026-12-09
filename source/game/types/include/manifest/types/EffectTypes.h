@@ -26,24 +26,10 @@ namespace Manifest::Core
 // effect and the store it lands on: an effect in the Market domain cannot carry a
 // shield stat, and `EffectCatalogue::Register` refuses the mix.
 
-// Where an effect comes from, which decides how it reaches a ship.
-enum class EffectOrigin
-{
-	// A system the ship carries: the hull has to have a slot for it, the tier fitted
-	// is the tier bought, and the system can be refitted out at a yard.
-	Skill,
-
-	// A technique the civilisation knows: no hull refuses it, every ship of the
-	// civilisation gains it, and no slot is spent for it.
-	Technology
-};
-
-const char *DescribeEffectOrigin(EffectOrigin origin);
-
 // Which store the effect lands on.
 enum class EffectDomain
 {
-	Ship,   // a ship entity in the ECS world
+	Ship,   // a ship
 	Yard,   // a yard: the docks that build, fit and refit hulls
 	Route,  // a lane between worlds, and the risk of sailing it
 	Survey, // the survey and the claims it opens

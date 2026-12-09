@@ -36,7 +36,7 @@ What is built, how it works and how to use it, one document a feature.
 | [The console and the terminal UI](console.md) | The development console, its commands, and the TUI as a local or remote client |
 | [The graphical client](client.md) | `manifest_client`: Manifest composed into Jettison's rendered shell, its screens and how it plays the first loop |
 | [The tech tree](tech-tree.md) | Charts of the ages, the skills and what each needs, and the goods of each age |
-| [The development sandbox](sandbox.md) | The older model (skill tree, effects, sandbox marketplace) and what the hosted game still borrows from it |
+| [The development sandbox](sandbox.md) | The older model (economy, skill tree, effects) and what the hosted game still borrows from it |
 
 ## Plans
 

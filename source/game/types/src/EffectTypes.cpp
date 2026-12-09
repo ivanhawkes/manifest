@@ -94,18 +94,6 @@ const StatInfo *FindStatInfo(EffectStat stat)
 } // namespace
 
 
-const char *DescribeEffectOrigin(EffectOrigin origin)
-{
-	switch (origin)
-	{
-		case EffectOrigin::Skill: return "Skill";
-		case EffectOrigin::Technology: return "Technology";
-	}
-
-	return "Unknown";
-}
-
-
 const char *DescribeEffectDomain(EffectDomain domain)
 {
 	switch (domain)

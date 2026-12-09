@@ -26,7 +26,7 @@
 #include <jettison/sim/Snapshot.h>
 
 #include <manifest/content/Content.h>
-#include <manifest/effects/ShipEffectEngine.h>
+#include <manifest/effects/ShipStats.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -156,7 +156,7 @@ std::optional<Result> NameRefused(std::string_view name)
 }
 
 
-// What the commands and the system run on: the fleet ships are parked through, the effects engine
+// What the commands and the system run on: the fleet ships are parked through, the effect catalogue
 // that says what a hull's systems make of it, and the scenario's items, the hulls, the game mode's
 // skills, the offers of them, each venue's life-support connections and how much of the life-support
 // goods a tote holds, looked up once.
@@ -166,7 +166,7 @@ struct Rules
 	const Travel::Fleet &fleet;
 	const Content::ContentSet &content;
 	const Content::ScenarioDefinition &scenario;
-	Core::ShipEffectEngine effects{};
+	Core::EffectCatalogue catalogue = Core::EffectCatalogue::Default();
 	std::map<std::string, const Core::ItemNode *, std::less<>> items;
 	std::map<std::string, const Core::ShipClassSpec *, std::less<>> hulls;
 	std::map<std::string, const Core::SkillNode *, std::less<>> skills;
@@ -203,7 +203,7 @@ bool Fits(const Rules &rules, const Core::ShipClassSpec &hull, const World::Syst
 		if (found == rules.skills.end())
 			return false;
 		const Core::SkillNode &skill = *found->second;
-		const Core::EffectDefinition *pEffect = rules.effects.Catalogue().Find(skill.targetEffectID);
+		const Core::EffectDefinition *pEffect = rules.catalogue.Find(skill.targetEffectID);
 		if (skill.nodeType != Core::NodeType::Skill || pEffect == nullptr ||
 		    pEffect->domain != Core::EffectDomain::Ship)
 			return false;
@@ -238,7 +238,7 @@ std::optional<double> ShipStat(
 	for (const World::Fitting &fitting : systems.fitted)
 		tiers[rules.skills.at(fitting.skillId)->targetEffectID] = fitting.tier;
 	const std::map<Core::EffectStat, double> stats =
-	    rules.effects.Stats(hull->second->baseStats, tiers);
+	    Core::ShipStats(rules.catalogue, hull->second->baseStats, tiers);
 	const auto found = stats.find(stat);
 	return found == stats.end() ? 0.0 : found->second;
 }
