@@ -80,10 +80,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 void CreateInitialState(
     Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content)
 {
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		throw std::invalid_argument{"the content set has no scenario selected"};
-	const Content::ScenarioDefinition &scenario = selected->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	entt::registry &registry = world.Registry();
 	for (const Content::OrganisationDefinition &organisation : scenario.organisations)
 	{

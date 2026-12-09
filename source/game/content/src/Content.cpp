@@ -48,6 +48,17 @@ template <typename T> std::vector<const T *> All(const Jettison::Sim::Definition
 }
 
 
+// The definition an authored ID names: the one under its registry name, if it holds that ID, since two
+// IDs can share a registry name. Null for none.
+template <typename T>
+const T *FindAuthored(
+    const Jettison::Sim::DefinitionRegistry &registry, std::string_view id, std::string T::*field)
+{
+	const T *pDefinition = registry.Find<T>(RegistryName(id));
+	return pDefinition != nullptr && pDefinition->*field == id ? pDefinition : nullptr;
+}
+
+
 template <typename Range, typename Value, typename Projection>
 bool Contains(const Range &range, const Value &value, Projection projection)
 {
@@ -255,9 +266,10 @@ void CheckSkills(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    std::format("'{}' names no effect", skill.targetEffectID));
 		for (const Core::Prerequisite &prerequisite : skill.requiredSkills)
 		{
-			const auto *pRequired = registry.Find<Core::SkillNode>(RegistryName(prerequisite.nodeId));
+			const auto *pRequired =
+			    FindAuthored(registry, prerequisite.nodeId, &Core::SkillNode::skillId);
 			checker.Require(
-			    pRequired != nullptr && pRequired->skillId == prerequisite.nodeId, "requires",
+			    pRequired != nullptr, "requires",
 			    std::format("'{}' names no skill", prerequisite.nodeId));
 			checker.Require(
 			    prerequisite.requiredTier >= 1 && prerequisite.requiredTier <= pRequired->maxTiers,
@@ -367,10 +379,8 @@ void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		    hull.scrubberCartridges.value_or(1) >= 1, "scrubberCartridges", "must be at least 1");
 		checker.Require(
 		    Positive(hull.pelletMagazine.value_or(1.0)), "pelletMagazine", "must be above 0");
-		const auto *pDrive = registry.Find<DriveDefinition>(RegistryName(hull.driveId));
-		checker.Require(
-		    pDrive != nullptr && pDrive->driveId == hull.driveId, "driveId",
-		    std::format("'{}' names no drive", hull.driveId));
+		const auto *pDrive = FindAuthored(registry, hull.driveId, &DriveDefinition::driveId);
+		checker.Require(pDrive != nullptr, "driveId", std::format("'{}' names no drive", hull.driveId));
 		if (hull.oxygenTanks)
 		{
 			checker.Require(!hull.oxygenTanks->empty(), "oxygenTanks", "holds none");
@@ -398,10 +408,9 @@ void CheckOffers(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(!offer.offerId.empty(), "offerId", "is required");
 		checker.Require(offer.target.has_value(), "target", "is required");
 		checker.Require(offer.cost >= 1, "cost", "must be at least 1 credit");
-		const auto *pSkill = registry.Find<Core::SkillNode>(RegistryName(offer.skillId));
+		const auto *pSkill = FindAuthored(registry, offer.skillId, &Core::SkillNode::skillId);
 		checker.Require(
-		    pSkill != nullptr && pSkill->skillId == offer.skillId, "skillId",
-		    std::format("'{}' names no skill", offer.skillId));
+		    pSkill != nullptr, "skillId", std::format("'{}' names no skill", offer.skillId));
 		const Core::EffectDefinition *pEffect = effects.Find(pSkill->targetEffectID);
 		checker.Require(
 		    pSkill->nodeType == Core::NodeType::Skill && pEffect != nullptr &&
@@ -472,9 +481,9 @@ void CheckDrives(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    !drive.exhaustKms || Positive(*drive.exhaustKms), "exhaustKms",
 		    "must be above 0, or left out for a drive with no reaction mass");
-		const auto *pItem = registry.Find<Core::ItemNode>(RegistryName(drive.pelletItemId));
+		const auto *pItem = FindAuthored(registry, drive.pelletItemId, &Core::ItemNode::itemId);
 		checker.Require(
-		    pItem != nullptr && pItem->itemId == drive.pelletItemId &&
+		    pItem != nullptr &&
 		        (pItem->unitType == Core::TradeUnit::Kilogram ||
 		         (pItem->unitType == Core::TradeUnit::Unit && Positive(pItem->density) &&
 		          Positive(pItem->packFactor) && Positive(pItem->unitsPerCubicMetre))),
@@ -613,8 +622,8 @@ void CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 std::optional<Manifest::Space::StarSystem> ResolvedSystem(
     const Jettison::Sim::DefinitionRegistry &registry, std::string_view systemId)
 {
-	const auto *pSystem = registry.Find<Manifest::Space::StarSystem>(RegistryName(systemId));
-	if (pSystem == nullptr || pSystem->name != systemId)
+	const auto *pSystem = FindAuthored(registry, systemId, &Manifest::Space::StarSystem::name);
+	if (pSystem == nullptr)
 		return std::nullopt;
 	Manifest::Space::StarSystem system = *pSystem;
 	try
@@ -751,9 +760,8 @@ constexpr std::int64_t kMaxFunds = std::int64_t{1} << 62;
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
 {
-	const auto *pSkill = registry.Find<Core::SkillNode>(RegistryName(skill.skillId));
-	return pSkill != nullptr && pSkill->skillId == skill.skillId && skill.rank >= 1 &&
-	       skill.rank <= pSkill->maxTiers;
+	const auto *pSkill = FindAuthored(registry, skill.skillId, &Core::SkillNode::skillId);
+	return pSkill != nullptr && skill.rank >= 1 && skill.rank <= pSkill->maxTiers;
 }
 
 
@@ -766,10 +774,8 @@ void CheckTotes(
 	std::set<std::string, std::less<>> items;
 	for (const ItemTotes &count : counts)
 	{
-		const auto *pItem = registry.Find<Core::ItemNode>(RegistryName(count.itemId));
-		checker.Require(
-		    pItem != nullptr && pItem->itemId == count.itemId, field,
-		    std::format("'{}' names no item", count.itemId));
+		const auto *pItem = FindAuthored(registry, count.itemId, &Core::ItemNode::itemId);
+		checker.Require(pItem != nullptr, field, std::format("'{}' names no item", count.itemId));
 		checker.Require(
 		    count.totes > 0 && count.totes <= Core::kMaxWarehouseTotes, field,
 		    std::format("'{}' must be a count of totes above 0 and within a warehouse", count.itemId));
@@ -836,9 +842,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			std::set<std::string, std::less<>> items;
 			for (const ItemSelection &selection : need.items)
 			{
-				const auto *pItem = registry.Find<Core::ItemNode>(RegistryName(selection.itemId));
+				const auto *pItem = FindAuthored(registry, selection.itemId, &Core::ItemNode::itemId);
 				checker.Require(
-				    pItem != nullptr && pItem->itemId == selection.itemId, "needs",
+				    pItem != nullptr, "needs",
 				    std::format("'{}' item '{}' names nothing", need.needId, selection.itemId));
 				checker.Require(
 				    items.insert(selection.itemId).second, "needs",
@@ -989,9 +995,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		       "lifeSupport.cartridgeItemId"},
 		      {tuning.fuel.reactionMassItemId, Core::TradeUnit::Kilogram, "fuel.reactionMassItemId"}})
 		{
-			const auto *pItem = registry.Find<Core::ItemNode>(RegistryName(itemId));
+			const auto *pItem = FindAuthored(registry, itemId, &Core::ItemNode::itemId);
 			checker.Require(
-			    pItem != nullptr && pItem->itemId == itemId && pItem->unitType == unit, field,
+			    pItem != nullptr && pItem->unitType == unit, field,
 			    std::format("'{}' names no item traded in its unit", itemId));
 		}
 		const FuelTuning &fuel = tuning.fuel;
@@ -1198,10 +1204,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		{
 			for (const ItemSelection &item : items)
 			{
-				const auto *pItem = registry.Find<Core::ItemNode>(RegistryName(item.itemId));
+				const auto *pItem = FindAuthored(registry, item.itemId, &Core::ItemNode::itemId);
 				checker.Require(
-				    pItem != nullptr && pItem->itemId == item.itemId, "ranks",
-				    std::format("'{}' names no item", item.itemId));
+				    pItem != nullptr, "ranks", std::format("'{}' names no item", item.itemId));
 			}
 		};
 		itemsNamed(ranks.recycledItems);
@@ -1233,9 +1238,8 @@ void CheckSelections(
 	for (const Selection &selection : selections)
 	{
 		const std::string &wanted = selection.*selected;
-		const T *pDefinition = registry.Find<T>(RegistryName(wanted));
 		checker.Require(
-		    pDefinition != nullptr && pDefinition->*id == wanted, field,
+		    FindAuthored(registry, wanted, id) != nullptr, field,
 		    std::format("'{}' names nothing", wanted));
 		checker.Require(seen.insert(wanted).second, field, std::format("selects '{}' twice", wanted));
 	}
@@ -1513,9 +1517,9 @@ void CheckScenarios(
 		    checker, scenario.civilisations, &CivilisationDefinition::civilisationId, "civilisations");
 		for (const CivilisationDefinition &civilisation : scenario.civilisations)
 		{
-			const auto *pAge = registry.Find<Core::AgeNode>(RegistryName(civilisation.ageId));
+			const auto *pAge = FindAuthored(registry, civilisation.ageId, &Core::AgeNode::ageId);
 			checker.Require(
-			    pAge != nullptr && pAge->ageId == civilisation.ageId, "civilisations",
+			    pAge != nullptr, "civilisations",
 			    std::format(
 			        "'{}' age '{}' names nothing", civilisation.civilisationId, civilisation.ageId));
 		}
@@ -1579,8 +1583,9 @@ void CheckScenarios(
 			CheckProjects(checker, scenario, tuning, region);
 		}
 
-		const auto *pStarter = registry.Find<Core::ShipClassSpec>(RegistryName(scenario.starterHull));
-		const bool starterResolves = pStarter != nullptr && pStarter->hullId == scenario.starterHull;
+		const auto *pStarter =
+		    FindAuthored(registry, scenario.starterHull, &Core::ShipClassSpec::hullId);
+		const bool starterResolves = pStarter != nullptr;
 		checker.Require(!scenario.starterHull.empty(), "starterHull", "is required");
 		checker.Require(
 		    starterResolves, "starterHull", std::format("'{}' names no hull", scenario.starterHull));
@@ -1744,9 +1749,9 @@ void CheckScenarios(
 		{
 			const auto problem = [&](std::string_view text)
 			{ return std::format("'{}' {}", grant.grantId, text); };
-			const auto *pHull = registry.Find<Core::ShipClassSpec>(RegistryName(grant.hullId));
+			const auto *pHull = FindAuthored(registry, grant.hullId, &Core::ShipClassSpec::hullId);
 			checker.Require(
-			    pHull != nullptr && pHull->hullId == grant.hullId && pHull->mass.has_value(), "grants",
+			    pHull != nullptr && pHull->mass.has_value(), "grants",
 			    problem(std::format("hull '{}' names no hull with a mass to fly with", grant.hullId)));
 			checker.Require(
 			    Contains(pMode->hulls, grant.hullId, &HullSelection::hullId), "grants",
@@ -1929,10 +1934,10 @@ std::string FeeClass(const ContentSet &content, std::string_view hullId)
 
 const DriveDefinition *DriveOf(const ContentSet &content, std::string_view hullId)
 {
-	const auto hull = std::ranges::find(content.hulls, hullId, &Core::ShipClassSpec::hullId);
-	if (hull == content.hulls.end())
+	const Core::ShipClassSpec *pHull = FindHull(content, hullId);
+	if (pHull == nullptr)
 		return nullptr;
-	const auto drive = content.driveClasses.find(hull->driveId);
+	const auto drive = content.driveClasses.find(pHull->driveId);
 	JETTISON_VERIFY(drive != content.driveClasses.end());
 	return &drive->second;
 }
@@ -1942,7 +1947,7 @@ double KilogramsPerUnit(const Core::ItemNode &item)
 {
 	return item.unitType == Core::TradeUnit::Kilogram
 	           ? 1.0
-	           : item.density * item.packFactor * Core::kKilogramsPerTonne / item.unitsPerCubicMetre;
+	           : PackedKilogramsPerCubicMetre(item) / item.unitsPerCubicMetre;
 }
 
 
@@ -1970,9 +1975,54 @@ bool PadFits(const ContentSet &content, std::string_view venueId, std::string_vi
 
 const Core::ItemNode &PelletItem(const ContentSet &content, const DriveDefinition &drive)
 {
-	const auto item =
-	    std::ranges::find(content.gameMode.items, drive.pelletItemId, &Core::ItemNode::itemId);
-	JETTISON_VERIFY(item != content.gameMode.items.end());
-	return *item;
+	const Core::ItemNode *pItem = FindItem(content, drive.pelletItemId);
+	JETTISON_VERIFY(pItem != nullptr);
+	return *pItem;
+}
+
+
+const ScenarioDefinition &SelectedScenario(const ContentSet &content)
+{
+	const auto selected = content.scenarios.find(content.scenario);
+	if (selected == content.scenarios.end())
+		throw std::invalid_argument{"the content set has no scenario selected"};
+	return selected->second;
+}
+
+
+const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemId)
+{
+	const auto item = std::ranges::find(content.gameMode.items, itemId, &Core::ItemNode::itemId);
+	return item == content.gameMode.items.end() ? nullptr : &*item;
+}
+
+
+const Core::ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId)
+{
+	const auto hull = std::ranges::find(content.hulls, hullId, &Core::ShipClassSpec::hullId);
+	return hull == content.hulls.end() ? nullptr : &*hull;
+}
+
+
+const VenueDefinition *FindVenue(const ContentSet &content, std::string_view venueId)
+{
+	const auto selected = content.scenarios.find(content.scenario);
+	if (selected == content.scenarios.end())
+		return nullptr;
+	const std::vector<VenueDefinition> &venues = selected->second.venues;
+	const auto venue = std::ranges::find(venues, venueId, &VenueDefinition::venueId);
+	return venue == venues.end() ? nullptr : &*venue;
+}
+
+
+double UnitsPerTote(const Core::ItemNode &item)
+{
+	return item.unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc);
+}
+
+
+double PackedKilogramsPerCubicMetre(const Core::ItemNode &item)
+{
+	return item.density * item.packFactor * Core::kKilogramsPerTonne;
 }
 } // namespace Manifest::Content

@@ -1149,10 +1149,7 @@ std::shared_ptr<Rules> MakeRules(
     SimWorld &world, const Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		throw std::invalid_argument{"the content set has no scenario selected"};
-	const Content::ScenarioDefinition &scenario = selected->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	auto rules = std::make_shared<Rules>();
 	rules->pIdentities = &identities;
 	rules->pRequests = &requests;
@@ -1201,8 +1198,7 @@ std::shared_ptr<Rules> MakeRules(
 				area.venues.push_back(venue.venueId);
 	}
 	for (const Core::ItemNode &item : content.gameMode.items)
-		rules->unitsPerTote.emplace(
-		    item.itemId, item.unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc));
+		rules->unitsPerTote.emplace(item.itemId, Content::UnitsPerTote(item));
 	return rules;
 }
 } // namespace

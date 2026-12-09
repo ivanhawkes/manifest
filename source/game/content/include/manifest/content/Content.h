@@ -156,4 +156,23 @@ bool PadFits(const ContentSet &content, std::string_view venueId, std::string_vi
 
 // The drive's pellet item in the set, which content holds every drive's to.
 const Core::ItemNode &PelletItem(const ContentSet &content, const DriveDefinition &drive);
+
+// The selected scenario. Throws std::invalid_argument for a set with none selected.
+const ScenarioDefinition &SelectedScenario(const ContentSet &content);
+
+// The game mode's item by its ID, or null for none.
+const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemId);
+
+// The hull by its ID, or null for none.
+const Core::ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
+
+// The selected scenario's venue by its ID, or null for none or with no scenario selected.
+const VenueDefinition *FindVenue(const ContentSet &content, std::string_view venueId);
+
+// The item's traded units in a tote, an eighth of an IBC (Core::kTotesPerIbc).
+double UnitsPerTote(const Core::ItemNode &item);
+
+// A cubic metre of the item as packed, in kilograms: its density, water's 1 a tonne to it, by its
+// pack factor.
+double PackedKilogramsPerCubicMetre(const Core::ItemNode &item);
 } // namespace Manifest::Content

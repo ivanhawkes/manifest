@@ -261,23 +261,18 @@ void SetRecipe(
 std::shared_ptr<const Rules> MakeRules(
     const SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		throw std::invalid_argument{"the content set has no scenario selected"};
-	const Content::ScenarioDefinition &scenario = selected->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	auto rules = std::make_shared<Rules>(identities);
 	rules->pContent = &content;
 
 	std::map<std::string, const Core::ItemNode *, std::less<>> items;
 	for (const Content::ItemSelection &selection : scenario.items)
 	{
-		const auto item =
-		    std::ranges::find(content.gameMode.items, selection.itemId, &Core::ItemNode::itemId);
-		JETTISON_VERIFY(item != content.gameMode.items.end());
-		items.emplace(selection.itemId, &*item);
-		rules->unitsPerTote.emplace(
-		    selection.itemId, item->unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc));
-		rules->basePrices.emplace(selection.itemId, Core::Simulation::BasePrice(*item).Raw());
+		const Core::ItemNode *pItem = Content::FindItem(content, selection.itemId);
+		JETTISON_VERIFY(pItem != nullptr);
+		items.emplace(selection.itemId, pItem);
+		rules->unitsPerTote.emplace(selection.itemId, Content::UnitsPerTote(*pItem));
+		rules->basePrices.emplace(selection.itemId, Core::Simulation::BasePrice(*pItem).Raw());
 	}
 
 	for (const Content::RegionDefinition &region : scenario.regions)
@@ -311,10 +306,8 @@ std::shared_ptr<const Rules> MakeRules(
 		}
 		std::ranges::sort(
 		    economy.made, {}, [](const Row &row) { return std::tie(row.venueId, row.itemId); });
-		const auto home =
-		    std::ranges::find(scenario.venues, economy.venueId, &Content::VenueDefinition::venueId);
-		if (home != scenario.venues.end())
-			for (const Content::MarketEntry &entry : home->market)
+		if (const Content::VenueDefinition *pHome = Content::FindVenue(content, economy.venueId))
+			for (const Content::MarketEntry &entry : pHome->market)
 				// A need's good is wanted by its need, its row's demand only pricing it.
 				if (entry.regionId == region.regionId && entry.demand > 0.0 &&
 				    std::ranges::none_of(
@@ -338,7 +331,7 @@ std::shared_ptr<const Rules> MakeRules(
 							share = bucket.demandShare;
 						}
 					economy.wanted.push_back(
-					    {home->venueId, entry.itemId, entry.demand * share, premium});
+					    {pHome->venueId, entry.itemId, entry.demand * share, premium});
 				}
 	}
 	for (const Content::NeedDefinition &need : content.tuning.needs)
@@ -2556,8 +2549,8 @@ void Register(
 
 bool Licensed(const Content::ContentSet &content, std::string_view itemId)
 {
-	const auto item = std::ranges::find(content.gameMode.items, itemId, &Core::ItemNode::itemId);
-	return item != content.gameMode.items.end() && item->licensed;
+	const Core::ItemNode *pItem = Content::FindItem(content, itemId);
+	return pItem != nullptr && pItem->licensed;
 }
 
 
@@ -2568,16 +2561,12 @@ bool MayBuy(
 {
 	if (!Licensed(content, itemId))
 		return true;
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		return false;
-	const auto venue =
-	    std::ranges::find(selected->second.venues, venueId, &Content::VenueDefinition::venueId);
+	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
 	const entt::entity company = identities.Find(Kind::Company, std::string{companyId});
 	const auto *pLicences =
 	    company == entt::null ? nullptr : registry.try_get<const World::Licences>(company);
-	return venue != selected->second.venues.end() && pLicences &&
-	       std::ranges::find(pLicences->polities, venue->operatorId) != pLicences->polities.end();
+	return pVenue != nullptr && pLicences &&
+	       std::ranges::find(pLicences->polities, pVenue->operatorId) != pLicences->polities.end();
 }
 
 

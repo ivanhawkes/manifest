@@ -523,8 +523,7 @@ void TakeGates(
     entt::registry &registry, const Rules &rules, const std::string &regionId,
     const std::string &organisationId, const std::string &companyId)
 {
-	const Content::ScenarioDefinition &scenario =
-	    rules.content.scenarios.find(rules.content.scenario)->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(rules.content);
 	const auto region =
 	    std::ranges::find(scenario.regions, regionId, &Content::RegionDefinition::regionId);
 	const auto planet = region == scenario.regions.end() ? scenario.planets.end()
@@ -989,8 +988,7 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	JETTISON_VERIFY(pClass != nullptr);
 	const std::string &pellets = pClass->pelletItemId;
 	const Core::ItemNode &pelletItem = Content::PelletItem(rules.content, *pClass);
-	const double pelletsPerTote =
-	    pelletItem.unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc);
+	const double pelletsPerTote = Content::UnitsPerTote(pelletItem);
 
 	// A magazine is in kilograms, its pellets bought and carried by their item's unit.
 	const double kilogramsPerUnit = Content::KilogramsPerUnit(pelletItem);
@@ -1543,7 +1541,7 @@ void Revoke(
 		if (pHeld->polities.empty())
 			registry.remove<World::Licences>(company);
 	}
-	const Content::ScenarioDefinition &scenario = content.scenarios.find(content.scenario)->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		if (venue.operatorId == polityId)
 			for (const Content::ItemSelection &item : scenario.items)
@@ -1606,20 +1604,17 @@ void RegisterCommands(
     SimWorld &world, Command::Requests &requests, World::Identities &identities, Travel::Fleet &fleet,
     const Content::ContentSet &content)
 {
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		throw std::invalid_argument{"the content set has no scenario selected"};
-	auto rules = std::make_shared<Rules>(identities, fleet, content, selected->second);
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
+	auto rules = std::make_shared<Rules>(identities, fleet, content, scenario);
 	const double hourSteps = std::round(kSecondsPerHour / world.FixedStep());
 	if (!(hourSteps >= 1.0) || std::abs(hourSteps * world.FixedStep() - kSecondsPerHour) > 1e-6)
 		throw std::invalid_argument{"a simulation hour is not a whole number of the world's steps"};
 	rules->hourSteps = static_cast<std::uint64_t>(hourSteps);
-	for (const Content::ItemSelection &selection : selected->second.items)
+	for (const Content::ItemSelection &selection : scenario.items)
 	{
-		const auto item =
-		    std::ranges::find(content.gameMode.items, selection.itemId, &Core::ItemNode::itemId);
-		JETTISON_VERIFY(item != content.gameMode.items.end());
-		rules->items.emplace(selection.itemId, &*item);
+		const Core::ItemNode *pItem = Content::FindItem(content, selection.itemId);
+		JETTISON_VERIFY(pItem != nullptr);
+		rules->items.emplace(selection.itemId, pItem);
 	}
 	for (const Core::ShipClassSpec &hull : content.hulls)
 		rules->hulls.emplace(hull.hullId, &hull);
@@ -1642,7 +1637,7 @@ void RegisterCommands(
 	std::ranges::sort(padClasses);
 	identities.SetCharges(std::move(padClasses), content.tuning.charges.maxArrearsRateBps);
 	std::vector<std::string> grants;
-	for (const Content::GrantDefinition &grant : selected->second.grants)
+	for (const Content::GrantDefinition &grant : scenario.grants)
 		grants.push_back(grant.grantId);
 	identities.SetGrants(std::move(grants));
 	identities.SetHolds([rules](const World::Ship &ship, const World::Systems *pSystems)
@@ -1661,15 +1656,15 @@ void RegisterCommands(
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
 	identities.SetLifeSupport(std::move(installed), lifeSupport.cartridgeOccupantDays);
 	identities.SetRegionPrice(content.tuning.company.regionPrice);
-	for (const Content::VenueDefinition &venue : selected->second.venues)
+	for (const Content::VenueDefinition &venue : scenario.venues)
 		rules->connections.emplace(venue.venueId, venue.lifeSupportCapacity);
 
 	// Content holds both to items of the game mode traded in their units.
 	const auto perTote = [&content](const std::string &itemId)
 	{
-		const auto item = std::ranges::find(content.gameMode.items, itemId, &Core::ItemNode::itemId);
-		JETTISON_VERIFY(item != content.gameMode.items.end());
-		return item->unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc);
+		const Core::ItemNode *pItem = Content::FindItem(content, itemId);
+		JETTISON_VERIFY(pItem != nullptr);
+		return Content::UnitsPerTote(*pItem);
 	};
 	rules->oxygenPerTote = perTote(lifeSupport.oxygenItemId);
 	rules->cartridgesPerTote = perTote(lifeSupport.cartridgeItemId);

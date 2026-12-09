@@ -1561,3 +1561,33 @@ TEST_CASE("A cubic metre holds an item's units per cubic metre, a finite amount 
 	REQUIRE(copper != content.gameMode.items.end());
 	CHECK(copper->unitsPerCubicMetre == 7.616);
 }
+
+
+TEST_CASE("An item, a hull and a venue are found by ID, and the selected scenario is read or refused")
+{
+	const Overlay none;
+	ContentSet content = LoadWith(none);
+	const Manifest::Core::ItemNode *pCopper = FindItem(content, "ItemCopper");
+	REQUIRE(pCopper != nullptr);
+	CHECK(pCopper->itemId == "ItemCopper");
+	CHECK(UnitsPerTote(*pCopper) == 7.616 / 8.0);
+	CHECK(PackedKilogramsPerCubicMetre(*pCopper) == pCopper->density * pCopper->packFactor * 1000.0);
+	CHECK(FindItem(content, "ItemNothing") == nullptr);
+	const Manifest::Core::ShipClassSpec *pHull = FindHull(content, "HullFreighterMedium");
+	REQUIRE(pHull != nullptr);
+	CHECK(pHull->hullId == "HullFreighterMedium");
+	CHECK(FindHull(content, "HullNothing") == nullptr);
+
+	// With none selected there is no scenario and no venue.
+	const std::string venueId = content.scenarios.at("trading").venues.front().venueId;
+	content.scenario.clear();
+	CHECK_THROWS_AS(SelectedScenario(content), std::invalid_argument);
+	CHECK(FindVenue(content, venueId) == nullptr);
+
+	content.scenario = "trading";
+	CHECK(&SelectedScenario(content) == &content.scenarios.at("trading"));
+	const VenueDefinition *pVenue = FindVenue(content, venueId);
+	REQUIRE(pVenue != nullptr);
+	CHECK(pVenue->venueId == venueId);
+	CHECK(FindVenue(content, "VenueNothing") == nullptr);
+}

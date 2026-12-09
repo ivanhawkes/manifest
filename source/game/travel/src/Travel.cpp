@@ -69,14 +69,6 @@ struct Rules
 };
 
 
-const Content::VenueDefinition *FindVenue(const Content::ContentSet &content, std::string_view venueId)
-{
-	const Content::ScenarioDefinition &scenario = content.scenarios.find(content.scenario)->second;
-	const auto venue = std::ranges::find(scenario.venues, venueId, &Content::VenueDefinition::venueId);
-	return venue == scenario.venues.end() ? nullptr : &*venue;
-}
-
-
 // The star system a ship is in, or null.
 const Space::StarSystem *SystemOf(
     const entt::registry &registry, const Content::ContentSet &content, entt::entity ship)
@@ -203,7 +195,7 @@ std::optional<Overridden> OverrideOf(
 	for (Sphere &sphere : overridden.spheres)
 	{
 		const Content::VenueDefinition *pVenue = sphere.pBody->kind == Space::BodyKind::Station
-		                                             ? FindVenue(content, sphere.pBody->name)
+		                                             ? Content::FindVenue(content, sphere.pBody->name)
 		                                             : nullptr;
 		const std::int64_t share = whole / count + std::exchange(remainder, 0);
 		sphere.fine =
@@ -263,7 +255,7 @@ void Inflict(
 	{
 		if (pSphere->kind == Space::BodyKind::Station)
 		{
-			const Content::VenueDefinition *pVenue = FindVenue(rules.content, pSphere->name);
+			const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, pSphere->name);
 			fined(Kind::VenueAccount, pSphere->name, pVenue ? pVenue->operatorId : std::string{}, each);
 			continue;
 		}
@@ -780,8 +772,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 
 			// Within a station's reach: flown out, or still flying out, its flight planned again if it
 			// lost its way. Steering keeps a destination it has reached, so it is out once it is past.
-			const Content::ScenarioDefinition &scenario =
-			    rules.content.scenarios.find(rules.content.scenario)->second;
+			const Content::ScenarioDefinition &scenario = Content::SelectedScenario(rules.content);
 			for (const Content::VenueDefinition &venue : scenario.venues)
 				if (std::optional<Ai::Destination> flight = Space::ClearOf(
 				        world, rules.fleet.Physics(), *system, ship,
@@ -1024,7 +1015,7 @@ Exclusion ExclusionOf(
 	const double reach = Space::CruiseTravel::kStationReach;
 	if (!drive.bodyExclusionRadius && !(drive.exclusionRadius > reach))
 		return {};
-	const Content::ScenarioDefinition &scenario = content.scenarios.find(content.scenario)->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	const auto populated = [&](const Space::Body &body)
 	{
 		return (body.kind == Space::BodyKind::Planet || body.kind == Space::BodyKind::Moon) &&
@@ -1084,10 +1075,10 @@ double TonnesAboard(
 {
 	const World::Ship &record = registry.get<World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
-	const auto hull = std::ranges::find(content.hulls, record.hullId, &Core::ShipClassSpec::hullId);
-	JETTISON_VERIFY(hull != content.hulls.end());
+	const Core::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
+	JETTISON_VERIFY(pHull != nullptr);
 	double kilograms =
-	    hull->mass.value_or(0.0) + (hull->occupants.value_or(0) * tuning.occupantKilograms);
+	    pHull->mass.value_or(0.0) + (pHull->occupants.value_or(0) * tuning.occupantKilograms);
 	if (const auto *pFuel = registry.try_get<World::Fuel>(ship))
 		kilograms += pFuel->reactionMass + pFuel->pellets;
 	if (const std::optional<World::Fuel> tanks =
@@ -1095,23 +1086,21 @@ double TonnesAboard(
 		kilograms += tanks->reactionMass * tuning.tankTonnesPerTonne;
 	const auto item = [&content](std::string_view itemId) -> const Core::ItemNode &
 	{
-		const auto found = std::ranges::find(content.gameMode.items, itemId, &Core::ItemNode::itemId);
-		JETTISON_VERIFY(found != content.gameMode.items.end());
-		return *found;
+		const Core::ItemNode *pItem = Content::FindItem(content, itemId);
+		JETTISON_VERIFY(pItem != nullptr);
+		return *pItem;
 	};
-
-	// A cubic metre of the item as packed, in kilograms: its density, water's 1 a tonne to it.
-	const auto packed = [](const Core::ItemNode &each)
-	{ return each.density * each.packFactor * Core::kKilogramsPerTonne; };
 	if (const auto *pCargo = registry.try_get<World::Cargo>(ship))
 	{
 		for (const World::Lot &lot : pCargo->lots)
-			kilograms += static_cast<double>(lot.totes) * packed(item(lot.itemId)) /
+			kilograms += static_cast<double>(lot.totes) *
+			             Content::PackedKilogramsPerCubicMetre(item(lot.itemId)) /
 			             static_cast<double>(Core::kTotesPerIbc);
 		for (const World::Opened &opened : pCargo->opened)
 		{
 			const Core::ItemNode &each = item(opened.itemId);
-			kilograms += opened.quantity * packed(each) / each.unitsPerCubicMetre;
+			kilograms +=
+			    opened.quantity * Content::PackedKilogramsPerCubicMetre(each) / each.unitsPerCubicMetre;
 		}
 	}
 	return kilograms / Core::kKilogramsPerTonne;
@@ -1134,7 +1123,7 @@ Sim::Controller ControllerOf(std::string_view companyId)
 entt::entity StationOf(
     const entt::registry &registry, const Content::ContentSet &content, std::string_view venueId)
 {
-	const Content::VenueDefinition *pVenue = FindVenue(content, venueId);
+	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
 	if (!pVenue)
 		return entt::null;
 	const std::uint64_t frame = Sim::FrameId(pVenue->systemId);
@@ -1152,7 +1141,7 @@ std::optional<Itinerary> Plan(
 {
 	const auto at = std::ranges::find(
 	    content.systems, system, [](const Space::StarSystem &each) { return Sim::FrameId(each.name); });
-	const Content::VenueDefinition *pVenue = FindVenue(content, venueId);
+	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
 	const entt::entity station = StationOf(registry, content, venueId);
 	if (at == content.systems.end() || !pVenue || station == entt::null)
 		return std::nullopt;
@@ -1244,13 +1233,13 @@ void Fleet::Park(
 	const std::string hull = Content::RegistryName(hullId);
 
 	// Content holds a scenario's starter hull to having a mass.
-	const auto spec = std::ranges::find(m_content.hulls, hullId, &Core::ShipClassSpec::hullId);
-	JETTISON_VERIFY(spec != m_content.hulls.end() && spec->mass);
+	const Core::ShipClassSpec *pSpec = Content::FindHull(m_content, hullId);
+	JETTISON_VERIFY(pSpec != nullptr && pSpec->mass);
 	registry.emplace<Sim::Transform>(ship, registry.get<Sim::Transform>(station));
 	registry.emplace<Sim::InFrame>(ship, registry.get<Sim::InFrame>(station).frame);
 	registry.emplace<Physics::LocalFrame>(ship, registry.get<Physics::OnRails>(station).body);
 	Physics::Body body{
-	    Physics::BodyKind::Dynamic, Dock::Docks::VehicleShape(hull), static_cast<float>(*spec->mass)};
+	    Physics::BodyKind::Dynamic, Dock::Docks::VehicleShape(hull), static_cast<float>(*pSpec->mass)};
 	body.continuous = true;
 	registry.emplace<Physics::Body>(ship, body);
 	registry.emplace<Physics::Velocity>(ship);
@@ -1332,7 +1321,7 @@ Fleet &Register(
 void OpenStations(SimWorld &world, const Fleet &fleet)
 {
 	const Content::ContentSet &content = fleet.Content();
-	const Content::ScenarioDefinition &scenario = content.scenarios.find(content.scenario)->second;
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
 		if (fleet.StationOf(world.Registry(), venue.venueId) != entt::null)

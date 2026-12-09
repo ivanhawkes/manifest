@@ -317,12 +317,6 @@ std::vector<Leg> Legs(
 }
 
 
-double UnitsPerTote(const Core::ItemNode &item)
-{
-	return item.unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc);
-}
-
-
 // The units of the item aboard the ship, its opened tote's and its sealed ones.
 double PelletsAboard(const entt::registry &registry, entt::entity ship, const Core::ItemNode &item)
 {
@@ -333,7 +327,7 @@ double PelletsAboard(const entt::registry &registry, entt::entity ship, const Co
 		units = opened->quantity;
 	if (const auto lot = std::ranges::find(cargo.lots, item.itemId, &World::Lot::itemId);
 	    lot != cargo.lots.end())
-		units += static_cast<double>(lot->totes) * UnitsPerTote(item);
+		units += static_cast<double>(lot->totes) * Content::UnitsPerTote(item);
 	return units;
 }
 
@@ -370,7 +364,8 @@ std::uint64_t RefuelTotes(
 	const double kilogramsPerUnit = Content::KilogramsPerUnit(item);
 	return Company::PelletTotes(
 	    content.tuning.fuel, tanks->pellets, pFuel->pellets,
-	    PelletsAboard(registry, ship, item) * kilogramsPerUnit, UnitsPerTote(item) * kilogramsPerUnit);
+	    PelletsAboard(registry, ship, item) * kilogramsPerUnit,
+	    Content::UnitsPerTote(item) * kilogramsPerUnit);
 }
 
 
@@ -383,8 +378,8 @@ Route Priced(
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
-	const auto hull = std::ranges::find(content.hulls, record.hullId, &Core::ShipClassSpec::hullId);
-	const int occupants = hull == content.hulls.end() ? 0 : hull->occupants.value_or(0);
+	const Core::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
+	const int occupants = pHull == nullptr ? 0 : pHull->occupants.value_or(0);
 
 	// The drive as Travel::Travel flies it: the authored one, on a profile at the thrust where the
 	// ship's drive has one.
@@ -412,12 +407,8 @@ Route Priced(
 
 	// What refuelling where reaction mass is sold leaves in the tanks: whole totes up to their room, as
 	// Company's refuel buys it.
-	const auto massItem =
-	    std::ranges::find(content.gameMode.items, tuning.reactionMassItemId, &Core::ItemNode::itemId);
-	const double massPerTote =
-	    massItem == content.gameMode.items.end()
-	        ? 0.0
-	        : massItem->unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc);
+	const Core::ItemNode *pMassItem = Content::FindItem(content, tuning.reactionMassItemId);
+	const double massPerTote = pMassItem == nullptr ? 0.0 : Content::UnitsPerTote(*pMassItem);
 	const auto refuelled = [&](double held)
 	{
 		return massPerTote > 0.0 && tanks
@@ -437,7 +428,7 @@ Route Priced(
 		const Core::ItemNode &pelletItem = Content::PelletItem(content, *pClass);
 		pelletKilogramsPerUnit = Content::KilogramsPerUnit(pelletItem);
 		pelletsAboard = PelletsAboard(registry, ship, pelletItem) * pelletKilogramsPerUnit;
-		pelletKilogramsPerTote = UnitsPerTote(pelletItem) * pelletKilogramsPerUnit;
+		pelletKilogramsPerTote = Content::UnitsPerTote(pelletItem) * pelletKilogramsPerUnit;
 		holdRoom = static_cast<double>(HoldRoom(registry, identities, ship));
 	}
 
@@ -2135,13 +2126,11 @@ void ProvisionTraders(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		throw std::invalid_argument{"the content set has no scenario selected"};
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	entt::registry &registry = world.Registry();
 	const Actor host{Command::ActorKind::Administrator, "Host"};
 	std::uint64_t number = 0;
-	for (const Content::TraderDefinition &trader : selected->second.traders)
+	for (const Content::TraderDefinition &trader : scenario.traders)
 	{
 		if (requests.Act(
 		        world, host, Company::kProvision, Company::kVersion,
@@ -2198,29 +2187,25 @@ void Register(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
-	const auto selected = content.scenarios.find(content.scenario);
-	if (selected == content.scenarios.end())
-		throw std::invalid_argument{"the content set has no scenario selected"};
+	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	auto rules = std::make_shared<Rules>(requests, identities, content);
-	for (const Content::VenueDefinition &venue : selected->second.venues)
+	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
 		rules->venues.push_back(venue.venueId);
 		rules->haulers.push_back(
 		    venue.haulersPerGood.value_or(content.tuning.autopilot.haulersPerGood));
 	}
-	for (const Content::ItemSelection &selection : selected->second.items)
+	for (const Content::ItemSelection &selection : scenario.items)
 	{
-		const auto item =
-		    std::ranges::find(content.gameMode.items, selection.itemId, &Core::ItemNode::itemId);
-		JETTISON_VERIFY(item != content.gameMode.items.end());
+		const Core::ItemNode *pItem = Content::FindItem(content, selection.itemId);
+		JETTISON_VERIFY(pItem != nullptr);
 
 		// A licensed item is never a policy's trade (W22b), whoever holds the licence.
-		if (item->licensed)
+		if (pItem->licensed)
 			continue;
-		const auto totes = static_cast<double>(Core::kTotesPerIbc);
 		rules->items.push_back(
-		    {selection.itemId, item->unitsPerCubicMetre / totes,
-		     item->density * item->packFactor / totes});
+		    {selection.itemId, Content::UnitsPerTote(*pItem),
+		     pItem->density * pItem->packFactor / static_cast<double>(Core::kTotesPerIbc)});
 	}
 	rules->feeBps = content.tuning.market.listingFeeBps;
 	const double turn = std::round(content.tuning.economy.intervalSeconds / world.FixedStep());
