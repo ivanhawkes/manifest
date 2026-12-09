@@ -94,3 +94,20 @@ a [basic income](../../../economy.md#basic-income) ([D-145](../../../decision-le
 
 At day 15 they own 35%, 38%, 65% and 99 to 100%. Happiness is 75 and nearly level, the new ranks' public works making up for
 some of what is lost; the worst region is at 60.
+
+**Basic income, tuned (2026-12-09).** Four 15-ship runs of 15 days from the established world, alike but for the AI
+governors' rule: none; the first guess, 50 a thousand a day more or less and never more than the treasury pays for 60 days;
+a stricter one, paying only below 88% of the full rate; and a generous one, 100 a step and 30 days. At day 15:
+
+| | None | First guess | Stricter | Generous |
+| --- | --- | --- | --- | --- |
+| Destitute, working poor and working class own | 34%, 35%, 57% | 35%, 37%, 64% | 34%, 35%, 58% | 39%, 41%, 72% |
+| Happiness, and the worst region's | 72.9, 55.8 | 75.1, 60.6 | 73.4, 57.7 | 77.0, 62.4 |
+| The destitute's and working poor's savings | 0 and 29k | 106k and 354k | 0 and 27k | 449k and 1,086k |
+| Wealth a company | 649,248 | 657,051 | 650,951 | 673,159 |
+
+Health was 98.7 in all four. The generous rule is taken (`step` 100, `reserveDays` 30). The treasuries paid it easily,
+ending 5 to 17% below where they would have with none, and the three colonies' about a third, the 30-day rule slowing them
+as they fall. The stricter rule paid in half the regions and did next to nothing. The poor still lose what they own, more
+slowly: their savings grow, and with them what they spend (a share of what they hold each day), so where it settles is for a
+longer run.

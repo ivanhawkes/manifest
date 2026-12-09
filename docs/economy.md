@@ -294,9 +294,9 @@ matters most to the poorest classes. `Manifest.Trade.SetBasicIncome`
 or off and sets its amount, in credits for each thousand people a day up to `economy.basicIncome.most` (2,000),
 refused as the wage tax is. It is paid each turn before the households buy, as far as the treasury has it.
 
-An AI governor decides its own as each day ends, to keep its region productive (`Trade::SteeredIncome`): 50 more
-while its people work at less than 95% of their full rate, 50 less while at more than 98%, and never more than its
-treasury could pay for 60 days. The regions screen of the [client](client.md) shows every region's, and the player
+An AI governor decides its own as each day ends, to keep its region productive (`Trade::SteeredIncome`): 100 more
+while its people work at less than 95% of their full rate, 100 less while at more than 98%, and never more than its
+treasury could pay for 30 days. The regions screen of the [client](client.md) shows every region's, and the player
 sets their own there or with the console's `income` command.
 
 ### Fast-forward

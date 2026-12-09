@@ -121,3 +121,7 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
   the yards make 2,000 a day (`pulseUnitsPerDay`).
 - **Fewer ships, at day 15:** 5 ships leave 13 regions of 22 short, health at 86 and the saddest region at 40.
   With 10, at day 14, 6 are short and health is 97.
+- **60 ships are too many for this world** (c60, 7 days, the build before D-144): health 99.6, no region short and every
+  region up a rank, but the companies made nothing after day 1, 289,149 credits each, with 19 ships blocked at a typical
+  reading and up to 44. 10 to 30 ships suit it; a server of 50 to 60 players needs a bigger world, about twice the people
+  and goods as a first guess.

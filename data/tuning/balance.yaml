@@ -23,13 +23,13 @@ economy:
   # everyone alike, from its treasury: the most its governor may pay. An AI governor moves its own a step as
   # each day ends, up while its people work at less than needBelow of their full rate, down while at more than
   # enoughAbove, and pays no more than its treasury could for reserveDays. A day's essentials cost 400 and the
-  # household goods about as much again. First guesses.
+  # household goods about as much again. step and reserveDays from four 15-day runs (L80); the rest first guesses.
   basicIncome:
     most: 2000
-    step: 50
+    step: 100
     needBelow: 0.95
     enoughAbove: 0.98
-    reserveDays: 60
+    reserveDays: 30
 
 # The household's essential needs, each by the people it feeds: a rate per 1,000 people per
 # simulation day, in its unit, met by any of its items 1:1 in that unit. Weights combine the
