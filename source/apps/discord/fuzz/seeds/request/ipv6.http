@@ -1,0 +1,9 @@
+POST /interactions HTTP/1.1
+Host: example.org
+Content-Type: application/json
+X-Signature-Ed25519: abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+X-Signature-Timestamp: 1800003600
+X-Forwarded-For: 2001:db8::1
+Content-Length: 10
+
+{"type":1}

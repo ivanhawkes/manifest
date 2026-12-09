@@ -50,6 +50,7 @@ executables in `bin/` and the packed content in `share/manifest/manifest.pack`. 
 | `clang-notui` | Debug with `MANIFEST_BUILD_TUI=OFF` and the engine's `JETTISON_PRESENTATION=OFF`: proves the game's commands and queries build and pass without the terminal UI or the engine's renderer, UI and developer console |
 | `clang-release` | Release with `MANIFEST_DISTRIBUTION=ON`: the build that is shipped ([the distribution](#the-distribution-and-the-bundle)) |
 | `clang-asan` | Debug with the address and undefined-behaviour sanitisers, no recovery |
+| `clang-fuzz` | `clang-asan` at `-O1` with `MANIFEST_FUZZ=ON`, without the TUI, the client or the engine's presentation: the [fuzz targets](#fuzzing) |
 
 A top-level `build/` holding `CivSim*` files is an ignored tree from before the project's rename.
 It is not a current build; remove it.
@@ -61,6 +62,7 @@ It is not a current build; remove it.
 | `MANIFEST_BUILD_TESTS`, `BUILD_TESTING` | on at top level | Either off omits the suites. Off when another project consumes Manifest |
 | `MANIFEST_BUILD_TUI` | on at top level | Off omits the TUI and FTXUI. An SDK without presentation also omits the development console, which is built on the engine's |
 | `MANIFEST_WERROR` | off | Makes project warnings fatal. The gate's `--werror` sets it |
+| `MANIFEST_FUZZ` | off | Builds the [fuzz targets](#fuzzing) and registers their seed replays as tests. The `clang-fuzz` preset sets it |
 | `MANIFEST_DISTRIBUTION` | off | Links the shipped executables to run outside the build's toolchain (`cmake/Distribution.cmake`) |
 | `MANIFEST_CCACHE`, `JETTISON_CCACHE` | on | Off disables the compiler cache |
 
@@ -323,6 +325,24 @@ The debugger is CodeLLDB (`vadimcn.vscode-lldb`) with the shell's LLDB 21, which
 example names as `lldb.library`; it also points the C/C++ extension at the shell's clang. On NixOS
 CodeLLDB's adapter is a generic Linux binary, so the system needs `programs.nix-ld.enable = true`;
 without it the adapter fails with "Could not start dynamically linked executable".
+
+## Fuzzing
+
+Fuzzing runs on demand, never in the gate, and only over the project's own code: the target and the
+modules it calls are built with libFuzzer's coverage and no library is, as in Jettison
+([its fuzzing](../../jettison/docs/build-and-gates.md#fuzzing)). The targets are the Discord
+endpoint's, which reads the internet (`source/apps/discord/fuzz`):
+
+| Target | Its input |
+| --- | --- |
+| `discord_request` | A request's bytes: the head parsed and screened, as from the proxy, then the body under its own signature and under the application's |
+| `discord_interaction` | An interaction's body, signed as Discord signs one, against accounts of an operator, a linked player, a locked one and a banned Discord ID |
+
+Each answer is checked as well: its body printable ASCII, and the token it hands over in no line of
+the log. `scripts/fuzz.sh <target> [seconds] [libFuzzer options...]` builds the target in the
+`clang-fuzz` tree, holding the heavy lock, and runs it over its kept corpus and seeds; `-fork=<n>`
+runs it on n cores. A finding is written beside the corpus, `build/clang-fuzz/fuzz/<target>/`. Run
+the targets one after the other: two builds of the tree at once collide.
 
 ## Checks not yet built
 

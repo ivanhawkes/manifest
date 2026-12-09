@@ -1,0 +1,11 @@
+# The words of a request's head, for libFuzzer's -dict (scripts/fuzz.sh).
+"POST"
+"/interactions"
+"HTTP/1.1"
+"\x0d\x0a"
+"Content-Length: "
+"Transfer-Encoding: "
+"X-Forwarded-For: "
+"X-Signature-Ed25519: "
+"X-Signature-Timestamp: "
+"::ffff:"

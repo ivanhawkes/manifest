@@ -19,6 +19,7 @@ option(MANIFEST_BUILD_TUI "Build the development terminal interface" ${PROJECT_I
 option(MANIFEST_BUILD_CLIENT "Build the graphical client, on the engine's shell" ${PROJECT_IS_TOP_LEVEL})
 option(MANIFEST_WERROR "Treat project warnings as errors" OFF)
 option(MANIFEST_CCACHE "Compile through ccache when available" ON)
+option(MANIFEST_FUZZ "Build the fuzz targets and register their seed replays with CTest" OFF)
 if(MANIFEST_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
     find_program(MANIFEST_CCACHE_PROGRAM ccache)
     if(MANIFEST_CCACHE_PROGRAM)

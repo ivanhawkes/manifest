@@ -790,7 +790,9 @@ CHECK(
   is at 85% of it by a world's thirtieth day.
 - No IPv6, as Jettison's ENet has none.
 - The Discord endpoint's limits are its own and each host's: a flood from many addresses is the
-  firewall's to stop. It has not been fuzzed.
+  firewall's to stop. Its fuzz targets ran 30 minutes each on 2026-12-09, a request's bytes and a
+  signed interaction, 75 million inputs together, with nothing found
+  ([fuzzing](build-and-gates.md#fuzzing)).
 
 ## Decisions
 
@@ -840,5 +842,6 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   `token_no_arguments`; the `discord` suite (`source/apps/discord/tests/DiscordTests.cpp`: heads within
   and past their bounds, settings of their form, signatures, replays, the limits, and joins made, renewed
   and refused) and `discord_smoke` (`source/apps/discord/discord-smoke.sh`: the socket's refusals, its
-  connections at once, an idle one timed out and a client's limit); the `console` suite's connect case; the graphical client's `client_model`
+  connections at once, an idle one timed out and a client's limit), and its fuzz targets' seed replays
+  `fuzz_discord_request` and `fuzz_discord_interaction`, in the `clang-fuzz` tree; the `console` suite's connect case; the graphical client's `client_model`
   server case and `client_serve` (`source/apps/client/client-serve.sh`).
