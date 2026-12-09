@@ -3,15 +3,26 @@
 Where Manifest stands and what comes next. How each task went is in [history](history.md); the
 open work, in order, is the [task queue](kanban/README.md).
 
-## Where things stand — 2026-11-30
+## Where things stand — 2026-12-09
 
 - L03 is done (2026-12-09): a company buys an AI-run region's rights ([buying a region](governance.md#buying-a-region),
   D-147). Accounts with roles followed the same day ([accounts and roles](server.md#accounts-and-roles), D-148),
   then the bundle's systemd service, its log kept 14 days and a daily copy of its backups kept 30
   ([host it as a service](server.md#host-it-as-a-service), D-149), and the NixOS module
   ([host it on NixOS](server.md#host-it-on-nixos), D-150), and Discord's `/join`
-  ([join from Discord](server.md#join-from-discord), D-151): next is the rest of L01's plan, the capacity
-  profile and the first soak.
+  ([join from Discord](server.md#join-from-discord), D-151), fuzzed 30 minutes a target with nothing found
+  ([fuzzing](build-and-gates.md#fuzzing)). All of it is pushed (`6377c5e`). Next is the rest of L01's plan, the capacity
+  profile and the first soak; start it only at the user's word.
+- **Open from L01's work, 2026-12-09:**
+  - No full gate has run on the Discord commits (`febf94d`, `6377c5e`); it is due when L01 ends.
+  - The endpoint has not met the real Discord, Caddy or the user's OPNsense: the user makes the application, registers
+    `/join` and sets the proxy up from [join from Discord](server.md#join-from-discord).
+  - The token file moved to `accounts/tokens`; an install made before must move its file before the server restarts.
+- **Waiting on the user's word:**
+  - Jettison's first module-review pass is complete (`docs/reviews`, to `09e287c9`): the findings not yet fixed, the
+    16 of ui, app and script among them, and sim's finding 1 (the service preparation API, which changes Manifest too).
+  - Whether the 35% that the worst health takes of production caps health and happiness together, and whether player
+    governors set fines.
 - L58 is done and pushed: the client draws Manifest's own cooked model, `hauler-a`, by meshlets.
   The queue starts at [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md); nothing is placed ahead of it.
 
