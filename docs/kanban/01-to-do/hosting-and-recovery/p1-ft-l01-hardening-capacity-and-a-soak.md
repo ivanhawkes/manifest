@@ -89,8 +89,8 @@ ban outliving a deletion). [L03](../corporate-power/p1-ft-l03-ai-regional-contro
    A ban outlives a deletion as a digest of the email and username.
 3. **Roles, the TUI and the admin panel:** the account's role, the console's commands to make, list, lock out, ban and delete accounts
    and to revoke tokens, and then the same in a panel of the graphical client, shown to an admin alone and each command checked by the server
-   against the session's own account. Suggested: an admin account is also locked out, demoted or deleted only on the server, so a stolen admin login
-   cannot shut the others out.
+   against the session's own account. An admin account is also locked out, demoted or deleted only on the server (the user's yes), so a stolen
+   admin login cannot shut the others out.
    **The admin web page** may come later: served by the server machine to itself alone, reached on a rented server through an SSH tunnel.
 4. **Logs** kept 14 days, and the backups' daily copy, in the packaging below.
 5. **The Discord bot,** a program of its own beside the server, once accounts are in.
