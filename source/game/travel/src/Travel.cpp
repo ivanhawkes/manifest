@@ -35,6 +35,7 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/Content.h>
 #include <manifest/content/Definitions.h>
+#include <manifest/types/Units.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Travel
@@ -53,17 +54,11 @@ namespace Physics = Jettison::Physics;
 namespace Sim = Jettison::Sim;
 
 constexpr std::string_view kCompanyPrefix = "Company";
-constexpr double kKilogramsPerTonne = 1000.0;
-constexpr double kGramsPerKilogram = 1000.0;
 constexpr double kMilligramsPerKilogram = 1.0e6;
-constexpr double kMetresPerKilometre = 1000.0;
 
 // The fuel a cruise's start must leave aboard past what its settled course burns beyond the
 // admission's, a gram, as a policy's estimate keeps.
 constexpr double kFuelMarginKilograms = 0.001;
-
-// All of an amount, in basis points.
-constexpr std::int64_t kWholeBps = 10'000;
 
 // What the command and the system run on.
 struct Rules
@@ -165,7 +160,7 @@ std::int64_t HealthFineBps(
 	for (const auto [entity, region] : registry.view<const World::Region>().each())
 		if (region.planetId == planetId)
 			health = std::min(health, region.health);
-	std::int64_t bps = kWholeBps;
+	std::int64_t bps = Core::kWholeBps;
 	for (const Content::HealthFine &step : tuning.healthFines)
 		if (health < step.belowHealth)
 			bps = step.fineBps;
@@ -214,7 +209,7 @@ std::optional<Overridden> OverrideOf(
 		sphere.fine =
 		    share *
 		    HealthFineBps(registry, content.tuning, pVenue ? pVenue->planetId : sphere.pBody->name) /
-		    kWholeBps;
+		    Core::kWholeBps;
 		overridden.fine += sphere.fine;
 	}
 	return overridden;
@@ -329,7 +324,7 @@ void PayTolls(
 		for (const auto [entity, fare] : registry.view<const World::GateFare>().each())
 			if (fare.gateId == jump.gate && !fare.companyId.empty())
 			{
-				due = jump.toll * rules.content.tuning.gateFares.tollTaxBps / World::kWholeBps;
+				due = jump.toll * rules.content.tuning.gateFares.tollTaxBps / Core::kWholeBps;
 				registry.get<World::Account>(Required(rules, Kind::CompanyAccount, fare.companyId))
 				    .balance += jump.toll - due;
 				world.Events().Emit(
@@ -515,8 +510,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	World::Account *pLeft =
 	    owed > 0 ? &registry.get<World::Account>(Required(rules, Kind::VenueAccount, record.dockedAt))
 	             : nullptr;
-	constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
-	if (fee > kMaxCredits - destination.balance || (pLeft && owed > kMaxCredits - pLeft->balance))
+	if (fee > Core::kMaxCredits - destination.balance ||
+	    (pLeft && owed > Core::kMaxCredits - pLeft->balance))
 		return Result::InvalidQuantity;
 
 	// The fine as far as what is left covers it, the rest owed (D-140).
@@ -600,7 +595,7 @@ bool Resettled(SimWorld &world, const Rules &rules, entt::entity ship, World::Jo
 	const World::Fuel burned = Burned(
 	    *pClass, *pDrive->profile,
 	    TonnesAboard(registry, rules.identities, rules.content, ship) +
-	        ((paid.reactionMass + paid.pellets) / kKilogramsPerTonne),
+	        ((paid.reactionMass + paid.pellets) / Core::kKilogramsPerTonne),
 	    settled->DriveMetres(), Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
 	const World::Fuel more{burned.reactionMass - paid.reactionMass, burned.pellets - paid.pellets};
 	auto *pFuel = registry.try_get<World::Fuel>(ship);
@@ -1002,7 +997,7 @@ World::Fuel Burned(
 	      std::pair{static_cast<double>(profile.sustainedAcceleration), thrust.sustained}})
 	{
 		// Speeding up at one end and slowing down at the other.
-		const double change = 2.0 * acceleration * seconds / kMetresPerKilometre;
+		const double change = 2.0 * acceleration * seconds / Core::kMetresPerKilometre;
 		const double g = acceleration / kStandardGravity;
 		double factor = 1.0;
 		for (int power = 0; g > 1.0 && power < drive.curveExponent; ++power)
@@ -1011,11 +1006,11 @@ World::Fuel Burned(
 		pelletKms += change * factor;
 	}
 	const auto grams = [](double kilograms)
-	{ return std::ceil(kilograms * kGramsPerKilogram) / kGramsPerKilogram; };
+	{ return std::ceil(kilograms * Core::kGramsPerKilogram) / Core::kGramsPerKilogram; };
 	const double pellets =
 	    grams(tonnes * pelletKms * drive.pelletMilligramsPerTonneKms / kMilligramsPerKilogram);
 	return {
-	    drive.exhaustKms ? grams(tonnes * kms * kKilogramsPerTonne / *drive.exhaustKms) : 0.0,
+	    drive.exhaustKms ? grams(tonnes * kms * Core::kKilogramsPerTonne / *drive.exhaustKms) : 0.0,
 	    pelletKilogramsPerUnit > 1.0
 	        ? std::ceil(pellets / pelletKilogramsPerUnit) * pelletKilogramsPerUnit
 	        : pellets};
@@ -1107,7 +1102,7 @@ double TonnesAboard(
 
 	// A cubic metre of the item as packed, in kilograms: its density, water's 1 a tonne to it.
 	const auto packed = [](const Core::ItemNode &each)
-	{ return each.density * each.packFactor * kKilogramsPerTonne; };
+	{ return each.density * each.packFactor * Core::kKilogramsPerTonne; };
 	if (const auto *pCargo = registry.try_get<World::Cargo>(ship))
 	{
 		for (const World::Lot &lot : pCargo->lots)
@@ -1119,7 +1114,7 @@ double TonnesAboard(
 			kilograms += opened.quantity * packed(each) / each.unitsPerCubicMetre;
 		}
 	}
-	return kilograms / kKilogramsPerTonne;
+	return kilograms / Core::kKilogramsPerTonne;
 }
 
 
@@ -1202,7 +1197,7 @@ std::optional<Itinerary> Plan(
 				jump.transitSeconds = passage.seconds;
 				jump.toll = passage.toll;
 			}
-			jump.toll = jump.toll * pFare->scaleBps / kWholeBps;
+			jump.toll = jump.toll * pFare->scaleBps / Core::kWholeBps;
 		}
 	}
 	hop.metres = glm::distance(left, registry.get<const Sim::Transform>(station).position);

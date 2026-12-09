@@ -21,6 +21,7 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/types/Units.h>
 
 namespace Manifest::Procurement
 {
@@ -34,7 +35,6 @@ using World::ProjectPhase;
 using World::TenderState;
 
 constexpr double kSecondsPerDay = 86'400.0;
-constexpr std::int64_t kWholeBps = 10'000;
 
 // A project as its definition gives it, by project ID: its inputs in its order.
 struct Plan
@@ -387,14 +387,11 @@ Result Check(const entt::registry &registry, const Rules &rules, const Terms &te
 }
 
 
-constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
-
-
 // Credits the account. What procurement returns or pays out was the world's already, so only a
 // balance near the limit overflows, an invariant breach that stops the step rather than wrap.
 void Credit(World::Account &account, std::int64_t amount)
 {
-	if (amount > kMaxCredits - account.balance)
+	if (amount > Core::kMaxCredits - account.balance)
 		throw std::overflow_error{"a procurement payment exceeds its account"};
 	account.balance += amount;
 }
@@ -477,7 +474,8 @@ void PruneUntaken(SimWorld &world, const Rules &rules)
 // The bond on a winning total: the rate's share of it, rounded up.
 std::int64_t BondOf(std::int64_t total, std::int64_t bps)
 {
-	return total / kWholeBps * bps + (total % kWholeBps * bps + kWholeBps - 1) / kWholeBps;
+	return total / Core::kWholeBps * bps +
+	       (total % Core::kWholeBps * bps + Core::kWholeBps - 1) / Core::kWholeBps;
 }
 
 
@@ -709,7 +707,8 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	        : 0;
 	World::Account &supplier =
 	    registry.get<World::Account>(Required(rules, Kind::CompanyAccount, tender.companyId));
-	if (paid > kMaxCredits - supplier.balance || bond > kMaxCredits - supplier.balance - paid)
+	if (paid > Core::kMaxCredits - supplier.balance ||
+	    bond > Core::kMaxCredits - supplier.balance - paid)
 		return Result::CapacityExceeded;
 
 	lot->totes -= accepted;
@@ -1159,7 +1158,7 @@ std::shared_ptr<Rules> MakeRules(
 	rules->pRequests = &requests;
 	rules->pricer = Trade::MakePricer(world, identities, content);
 	rules->tuning = content.tuning.procurement;
-	rules->bondBps = std::llround(content.tuning.procurement.performanceSecurityRate * kWholeBps);
+	rules->bondBps = std::llround(content.tuning.procurement.performanceSecurityRate * Core::kWholeBps);
 	rules->stepsPerDay = Steps(1, world.FixedStep());
 	rules->turnSteps = std::max<std::uint64_t>(
 	    1, static_cast<std::uint64_t>(

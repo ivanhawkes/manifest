@@ -34,6 +34,8 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Decimal.h>
+#include <manifest/types/Units.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -48,10 +50,7 @@ using Jettison::Sim::SimWorld;
 using World::Kind;
 using World::Phase;
 
-constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
 constexpr double kSecondsPerDay = 86400.0;
-constexpr double kKilogramsPerTonne = 1000.0;
-constexpr double kMicrocreditsPerCredit = 1e6;
 
 // The fuel a leg is estimated to leave in its tanks at the least, a gram, so that Travel::Burned's
 // rounding up of its own sums never refuses a thrust chosen as the most the tanks allow.
@@ -177,7 +176,8 @@ std::int64_t DockingFee(
 std::int64_t Added(std::int64_t left, std::int64_t right)
 {
 	return static_cast<std::int64_t>(std::clamp<__int128>(
-	    static_cast<__int128>(left) + right, std::numeric_limits<std::int64_t>::min(), kMaxCredits));
+	    static_cast<__int128>(left) + right, std::numeric_limits<std::int64_t>::min(),
+	    Core::kMaxCredits));
 }
 
 
@@ -211,8 +211,8 @@ std::int64_t Worth(std::initializer_list<std::pair<double, std::int64_t>> amount
 	double micro = 0.0;
 	for (const auto &[quantity, price] : amounts)
 		micro += quantity * static_cast<double>(price);
-	const double credits = std::ceil(micro / kMicrocreditsPerCredit);
-	return credits < 0x1p63 ? static_cast<std::int64_t>(credits) : kMaxCredits;
+	const double credits = std::ceil(micro / static_cast<double>(Core::Decimal::kScale));
+	return credits < 0x1p63 ? static_cast<std::int64_t>(credits) : Core::kMaxCredits;
 }
 
 
@@ -406,7 +406,7 @@ Route Priced(
 	const std::optional<World::Fuel> tanks =
 	    identities.FuelTanks(record, registry.try_get<const World::Systems>(ship));
 	const double dry = Travel::TonnesAboard(registry, identities, content, ship) -
-	                   (current.reactionMass + current.pellets) / kKilogramsPerTonne;
+	                   (current.reactionMass + current.pellets) / Core::kKilogramsPerTonne;
 	const auto *pRefuel = registry.try_get<const World::Refuel>(ship);
 	const bool refuels = !pRefuel || pRefuel->enabled;
 
@@ -507,7 +507,7 @@ Route Priced(
 		                      : left.pellets};
 		const World::Fuel burned = Travel::Burned(
 		    *pClass, *flown->profile,
-		    dry + (start.reactionMass + left.pellets + bought) / kKilogramsPerTonne +
+		    dry + (start.reactionMass + left.pellets + bought) / Core::kKilogramsPerTonne +
 		        (leg.laden ? lotTonnes : 0.0),
 		    Manifest::Space::DriveMetres(*flown, leg.metres), pelletKilogramsPerUnit);
 		route.fuelled =
@@ -554,7 +554,7 @@ std::optional<std::int64_t> Outlay(std::int64_t price, double units, int feeBps)
 {
 	const std::optional<std::int64_t> gross = Trade::Cost(price, units, false);
 	const std::optional<std::int64_t> fee = gross ? Trade::Fee(*gross, feeBps) : std::nullopt;
-	if (!fee || *gross > kMaxCredits - *fee)
+	if (!fee || *gross > Core::kMaxCredits - *fee)
 		return std::nullopt;
 	return *gross + *fee;
 }
@@ -808,8 +808,7 @@ struct Deal
 // The least share of its cost the policy lets a trade make (D-135).
 double LeastMargin(const Context &context)
 {
-	constexpr double kWholeBps = 10'000.0;
-	return context.Policy().leastMarginBps / kWholeBps;
+	return context.Policy().leastMarginBps / static_cast<double>(Core::kWholeBps);
 }
 
 
@@ -856,7 +855,7 @@ std::optional<Walked> Walk(
 		const double traded = units * static_cast<double>(taken);
 		const std::optional<std::int64_t> each =
 		    buying ? Outlay(level.price, traded, feeBps) : Proceeds(level.price, traded, feeBps);
-		if (!each || *each > kMaxCredits - walked.total)
+		if (!each || *each > Core::kMaxCredits - walked.total)
 			return std::nullopt;
 		walked.total += *each;
 		walked.limit = level.price;
@@ -980,7 +979,7 @@ std::optional<std::int64_t> WalkLimit(
 		const std::uint64_t taken = std::min(totes - sold, level.totes);
 		const std::optional<std::int64_t> each =
 		    Proceeds(level.price, units * static_cast<double>(taken), feeBps);
-		if (!each || *each > kMaxCredits - proceeds)
+		if (!each || *each > Core::kMaxCredits - proceeds)
 			break;
 		sold += taken;
 		proceeds += *each;
@@ -1135,7 +1134,8 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			    others->second >= std::min(context.rules.haulers[source], Totes(pAsk->asks)))
 				continue;
 			const double units = context.UnitsPerTote(item.itemId);
-			const double cost = static_cast<double>(pAsk->Ask()) * units / kMicrocreditsPerCredit;
+			const double cost =
+			    static_cast<double>(pAsk->Ask()) * units / static_cast<double>(Core::Decimal::kScale);
 			for (std::size_t destination = 0; destination < venues.size(); ++destination)
 			{
 				const std::optional<World::Line> &expected = bids[index][destination];
@@ -1148,8 +1148,8 @@ std::optional<Deal> ChooseTrade(const Context &context)
 				    static_cast<double>(std::min({Totes(pAsk->asks), Totes(pBid->bids), free}));
 				const double covered = std::floor(static_cast<double>(balance) / cost) + 1.0;
 				const double gain =
-				    std::min(totes, covered) *
-				    (static_cast<double>(pBid->Bid() - pAsk->Ask()) * units / kMicrocreditsPerCredit);
+				    std::min(totes, covered) * (static_cast<double>(pBid->Bid() - pAsk->Ask()) * units /
+				                                static_cast<double>(Core::Decimal::kScale));
 				if (gain + kRounding <= static_cast<double>(context.Policy().targetProfit))
 					continue;
 				const Way &way = wayOf(source, destination);
@@ -1442,7 +1442,8 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 			continue;
 		const std::int64_t total = Added(supply->spent, profit);
 		const double bonded = std::ceil(static_cast<double>(total) * bondRate);
-		const std::int64_t bond = bonded < 0x1p63 ? static_cast<std::int64_t>(bonded) : kMaxCredits;
+		const std::int64_t bond =
+		    bonded < 0x1p63 ? static_cast<std::int64_t>(bonded) : Core::kMaxCredits;
 		if (total <= tender.budget && Added(supply->spent, bond) <= balance)
 			offers.push_back({identity.id, total, tender.budget - total});
 	}
@@ -1966,7 +1967,7 @@ void Seize(SimWorld &world, const Rules &rules)
 		World::Account &venue =
 		    registry.get<World::Account>(Required(rules.identities, Kind::VenueAccount, venueId));
 		const std::int64_t paid =
-		    std::min({arrears.owed, account.balance, kMaxCredits - venue.balance});
+		    std::min({arrears.owed, account.balance, Core::kMaxCredits - venue.balance});
 		account.balance -= paid;
 		venue.balance += paid;
 		if (paid > 0)
@@ -2110,7 +2111,7 @@ std::uint32_t BotMarginBps(std::uint64_t number)
 std::optional<std::int64_t> SellLimit(
     std::int64_t floor, std::uint64_t totes, double unitsPerTote, int feeBps)
 {
-	const double keep = 1.0 - static_cast<double>(feeBps) / 10'000.0;
+	const double keep = 1.0 - static_cast<double>(feeBps) / static_cast<double>(Core::kWholeBps);
 	if (totes == 0 || keep <= 0.0 || unitsPerTote <= 0.0)
 		return std::nullopt;
 	double most = 0.0;
@@ -2122,7 +2123,8 @@ std::optional<std::int64_t> SellLimit(
 	}
 
 	// A part in a billion over and a microcredit more, for the doubles the price rules compute in.
-	const double micro = std::ceil(most * 1e6 * (1.0 + 1e-9)) + 1.0;
+	const double micro =
+	    std::ceil(most * static_cast<double>(Core::Decimal::kScale) * (1.0 + 1e-9)) + 1.0;
 	if (!std::isfinite(micro) || micro >= 0x1p63)
 		return std::nullopt;
 	return std::max<std::int64_t>(1, static_cast<std::int64_t>(micro));

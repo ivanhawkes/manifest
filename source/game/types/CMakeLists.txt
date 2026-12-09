@@ -2,6 +2,7 @@ manifest_add_module(types
 	HEADERS
 		include/manifest/types/Decimal.h
 		include/manifest/types/EffectTypes.h
+		include/manifest/types/Units.h
 	SOURCES
 		src/Decimal.cpp
 		src/EffectTypes.cpp

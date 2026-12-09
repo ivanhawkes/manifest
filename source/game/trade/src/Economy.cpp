@@ -1,4 +1,5 @@
 #include <manifest/trade/Economy.h>
+#include <manifest/types/Units.h>
 
 #include <algorithm>
 #include <cmath>
@@ -26,8 +27,8 @@ double WorkRate(double health, double happiness, const Content::ConditionTuning 
 
 double Overworked(int quotaBps, const Content::OverworkTuning &tuning)
 {
-	return static_cast<double>(quotaBps - World::kWholeBps) /
-	       static_cast<double>(tuning.maxBps - World::kWholeBps);
+	return static_cast<double>(quotaBps - Core::kWholeBps) /
+	       static_cast<double>(tuning.maxBps - Core::kWholeBps);
 }
 
 
@@ -175,8 +176,8 @@ Withholding Withhold(std::int64_t gross, std::int64_t carry, int rateBps)
 	// The carry is below a credit and the rate at most a whole, so the withheld credits cannot pass
 	// gross; the product passes the credits' range, so in 128 bits.
 	const __int128 total = static_cast<__int128>(gross) * rateBps + carry;
-	const auto withheld = static_cast<std::int64_t>(total / World::kWholeBps);
-	return {gross - withheld, withheld, static_cast<std::int64_t>(total % World::kWholeBps)};
+	const auto withheld = static_cast<std::int64_t>(total / Core::kWholeBps);
+	return {gross - withheld, withheld, static_cast<std::int64_t>(total % Core::kWholeBps)};
 }
 
 

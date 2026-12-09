@@ -100,7 +100,7 @@ std::optional<std::string> Broken(const Order &order)
 	     order.ownerKind != Kind::Employer && order.ownerKind != Kind::Household) ||
 	    order.ownerId.empty() || order.venueId.empty() || order.itemId.empty())
 		return "an order names no company or broker, venue or item";
-	if (order.limit <= 0 || order.feeBps < 0 || order.feeBps > 10'000 || order.sequence == 0)
+	if (order.limit <= 0 || order.feeBps < 0 || order.feeBps > Core::kWholeBps || order.sequence == 0)
 		return std::format("order {} has no price, fee or place in the book", order.sequence);
 	if (order.remaining == 0 || order.remaining > order.totes || order.totes > Core::kMaxWarehouseTotes)
 		return std::format("order {} has nothing left or more than it was placed for", order.sequence);
@@ -117,11 +117,11 @@ std::optional<std::string> Broken(const Region &region)
 {
 	if (!std::isfinite(region.fatigue) || region.fatigue < 0.0 || region.fatigue > 1.0)
 		return "a region's fatigue is not in [0, 1]";
-	if (region.quotaBps < kWholeBps)
+	if (region.quotaBps < Core::kWholeBps)
 		return "a region's quota is below the normal rate";
 	if (region.basicIncome < 0)
 		return "a region's basic income is below 0";
-	if (region.wageTaxBps < 0 || region.wageTaxBps > kWholeBps)
+	if (region.wageTaxBps < 0 || region.wageTaxBps > Core::kWholeBps)
 		return "a region's wage-tax rate is not a share of its wages";
 	return std::nullopt;
 }
@@ -139,7 +139,7 @@ std::optional<std::string> Broken(const Production &production)
 {
 	if (production.taxCarry < 0)
 		return "a production's tax carry is below 0";
-	if (production.taxCarry >= kWholeBps)
+	if (production.taxCarry >= Core::kWholeBps)
 		return "a production's tax carry is a withheld credit or more";
 	for (auto each = production.opened.begin(); each != production.opened.end(); ++each)
 		if (each->itemId.empty() || !std::isfinite(each->quantity) || each->quantity <= 0.0 ||

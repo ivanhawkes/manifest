@@ -29,6 +29,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
+#include <manifest/types/Units.h>
 #include <manifest/world/Markets.h>
 
 namespace Manifest::Trade
@@ -41,8 +42,6 @@ using Core::Decimal;
 using Jettison::Sim::SimWorld;
 using World::Kind;
 using World::Side;
-
-constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
 
 
 // The book's orders by venue and item, in the registry's context, kept as each is made and retired,
@@ -441,8 +440,9 @@ std::optional<std::int64_t> Fee(std::int64_t gross, int feeBps)
 {
 	if (gross <= 0 || feeBps <= 0)
 		return 0;
-	const __int128 fee = (static_cast<__int128>(gross) * feeBps + 9'999) / 10'000;
-	if (fee > kMaxCredits)
+	const __int128 fee =
+	    (static_cast<__int128>(gross) * feeBps + Core::kWholeBps - 1) / Core::kWholeBps;
+	if (fee > Core::kMaxCredits)
 		return std::nullopt;
 	return static_cast<std::int64_t>(fee);
 }
@@ -469,7 +469,7 @@ std::optional<std::int64_t> PerTote(std::int64_t limit, double unitsPerTote, int
 {
 	const std::optional<std::int64_t> cost = Cost(limit, unitsPerTote, true);
 	const std::optional<std::int64_t> fee = cost ? Fee(*cost, feeBps) : std::nullopt;
-	if (!fee || *cost > kMaxCredits - *fee)
+	if (!fee || *cost > Core::kMaxCredits - *fee)
 		return std::nullopt;
 	return *cost + *fee;
 }
@@ -511,7 +511,7 @@ class Ledger
 	[[nodiscard]] bool Credit(Kind kind, const std::string &id, std::int64_t amount)
 	{
 		World::Account &account = Account(kind, id);
-		if (amount > kMaxCredits - account.balance)
+		if (amount > Core::kMaxCredits - account.balance)
 			return false;
 		account.balance += amount;
 		return true;
@@ -698,8 +698,8 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 	else
 	{
 		const std::optional<std::int64_t> perTote = PerTote(order.limit, unitsPerTote, order.feeBps);
-		if (!perTote ||
-		    order.totes > static_cast<std::uint64_t>(kMaxCredits / std::max<std::int64_t>(*perTote, 1)))
+		if (!perTote || order.totes > static_cast<std::uint64_t>(
+		                                  Core::kMaxCredits / std::max<std::int64_t>(*perTote, 1)))
 			return Result::InvalidPrice;
 		const std::int64_t reservation = *perTote * static_cast<std::int64_t>(order.totes);
 		World::Account &account = ledger.Account(World::AccountOf(order.ownerKind), order.ownerId);
@@ -1026,7 +1026,7 @@ std::int64_t CurvePrice(const Good &good, std::uint64_t halfTotes, int spreadBps
 	                           (ask ? kHalfSpreadScale + spreadBps : kHalfSpreadScale - spreadBps);
 	const __int128 denominator = (2 * target + (kCurveCeiling - 1) * stock) * kHalfSpreadScale;
 	const __int128 price = ask ? (numerator + denominator - 1) / denominator : numerator / denominator;
-	return static_cast<std::int64_t>(std::min<__int128>(price, kMaxCredits));
+	return static_cast<std::int64_t>(std::min<__int128>(price, Core::kMaxCredits));
 }
 
 
@@ -1161,7 +1161,8 @@ void Requote(SimWorld &world, const Rules &rules)
 				    order.ownerKind == Kind::Broker)
 				{
 					resting[index].emplace_back(order.sequence, entity);
-					funds = order.escrow > kMaxCredits - funds ? kMaxCredits : funds + order.escrow;
+					funds = order.escrow > Core::kMaxCredits - funds ? Core::kMaxCredits
+					                                                 : funds + order.escrow;
 				}
 
 		// What it holds of each good, available and reserved, in one pass of its stock.
@@ -1398,7 +1399,7 @@ double WorkedAt(const Rules &rules, const World::Region &region)
 {
 	return WorkRate(region.health, region.happiness, rules.condition) *
 	       (1.0 - rules.pContent->tuning.overwork.workLost * region.fatigue) *
-	       static_cast<double>(region.quotaBps) / static_cast<double>(World::kWholeBps);
+	       static_cast<double>(region.quotaBps) / static_cast<double>(Core::kWholeBps);
 }
 
 
@@ -1603,7 +1604,7 @@ std::int64_t MarkedUp(const Good &good, int spreadBps, double markup)
 	const std::int64_t reference =
 	    CurvePrice(good, 2 * good.target - Rung(good), spreadBps, Side::Sell);
 	const double limit = std::floor(static_cast<double>(reference) * markup);
-	return limit < 0x1p63 ? static_cast<std::int64_t>(limit) : kMaxCredits;
+	return limit < 0x1p63 ? static_cast<std::int64_t>(limit) : Core::kMaxCredits;
 }
 
 
@@ -1658,7 +1659,7 @@ void Supply(SimWorld &world, const Rules &rules)
 {
 	JETTISON_PROFILE_ZONE("Manifest.Trade.Supply");
 	const entt::registry &registry = world.Registry();
-	const double fee = static_cast<double>(rules.feeBps) / World::kWholeBps;
+	const double fee = static_cast<double>(rules.feeBps) / Core::kWholeBps;
 	for (const Economy &economy : rules.economies)
 	{
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
@@ -1706,7 +1707,8 @@ void Supply(SimWorld &world, const Rules &rules)
 				const double limit = std::floor(static_cast<double>(ask) * (worth / cost));
 				(void)BuyTotes(
 				    world, rules, Kind::Employer, economy.regionId, row.venueId, input.itemId,
-				    wanted - held, limit < 0x1p63 ? static_cast<std::int64_t>(limit) : kMaxCredits,
+				    wanted - held,
+				    limit < 0x1p63 ? static_cast<std::int64_t>(limit) : Core::kMaxCredits,
 				    registry.get<const World::Account>(account).balance - wages);
 			}
 		}
@@ -2005,7 +2007,7 @@ Result QuotaSet(SimWorld &world, const Rules &rules, const Actor &actor, const S
 	if (const Result directs = Directs(world.Registry(), rules, actor, set.regionId);
 	    directs != Result::Succeeded)
 		return directs;
-	if (set.quotaBps < World::kWholeBps)
+	if (set.quotaBps < Core::kWholeBps)
 		return Result::InvalidQuantity;
 	if (set.quotaBps > rules.pContent->tuning.overwork.maxBps)
 		return Result::RateTooHigh;
@@ -2074,7 +2076,7 @@ void Steer(SimWorld &world, const Rules &rules)
 		if (treasury < commitments)
 			region.wageTaxBps += rule.stepBps;
 		else if (
-		    treasury * static_cast<double>(World::kWholeBps) >
+		    treasury * static_cast<double>(Core::kWholeBps) >
 		    commitments * static_cast<double>(rule.surplusBps))
 			region.wageTaxBps -= rule.stepBps;
 		region.wageTaxBps = std::clamp(region.wageTaxBps, rule.minBps, rule.maxBps);

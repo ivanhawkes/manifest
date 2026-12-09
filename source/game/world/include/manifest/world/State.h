@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <manifest/content/Definitions.h>
+#include <manifest/types/Units.h>
 
 namespace Manifest::World
 {
@@ -100,7 +101,7 @@ struct Region
 
 	// The rate its employer drives people to work at, in basis points of the normal one (D-142):
 	// kWholeBps to the tuning's overwork.maxBps, posted to every player and set by its governor.
-	int quotaBps{10'000};
+	int quotaBps{static_cast<int>(Core::kWholeBps)};
 
 	// How worn down its people are by overwork, 0 to 1 (D-142): it grows the longer they are driven and
 	// wears off as they rest.
@@ -530,10 +531,6 @@ struct Batch
 	bool operator==(const Batch &) const = default;
 };
 
-// The basis points of a whole: a region's wage-tax rate is a share of its wages in them, and its
-// employer's tax carry is counted in these parts of a credit.
-inline constexpr std::int64_t kWholeBps = 10'000;
-
 // A gate's fare, on the gate's entity (Space::Gate), posted to every player: the toll of a ship
 // entering there is its lane's times scaleBps, in basis points, above 0 and within the tuning's bounds
 // for its kind, which the player directing its operator sets (D-132).
@@ -544,7 +541,7 @@ struct GateFare
 	// An Organisation; empty for a gate no one operates.
 	std::string operatorId;
 	bool moongate{false};
-	int scaleBps{static_cast<int>(kWholeBps)};
+	int scaleBps{static_cast<int>(Core::kWholeBps)};
 
 	// The company that owns it and takes its tolls, less the regions' tax (D-143); empty for one no
 	// player owns.

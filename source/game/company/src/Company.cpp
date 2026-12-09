@@ -28,6 +28,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/effects/ShipStats.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/types/Units.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
 
@@ -43,7 +44,6 @@ using World::Kind;
 
 constexpr double kSecondsPerDay = 86400.0;
 constexpr double kSecondsPerHour = 3600.0;
-constexpr std::int64_t kMaxCredits = std::numeric_limits<std::int64_t>::max();
 
 // UTF-8's forms: a continuation byte's top bits, the least code point each length may encode (a
 // smaller one is an overlong form), the surrogates, which are UTF-16's and never UTF-8's, and the last
@@ -266,7 +266,6 @@ std::optional<std::uint64_t> Hold(
 std::optional<World::Fuel> FuelTanks(
     const Rules &rules, const World::Ship &ship, const World::Systems *pSystems)
 {
-	constexpr double kKilogramsPerTonne = 1000.0;
 	const std::optional<double> tonnes =
 	    ShipStat(rules, ship, pSystems, Core::EffectStat::FuelCapacity);
 
@@ -275,7 +274,7 @@ std::optional<World::Fuel> FuelTanks(
 		return std::nullopt;
 	const auto hull = rules.hulls.find(ship.hullId);
 	return World::Fuel{
-	    *tonnes * kKilogramsPerTonne,
+	    *tonnes * Core::kKilogramsPerTonne,
 	    hull == rules.hulls.end() ? 0.0 : hull->second->pelletMagazine.value_or(0.0)};
 }
 
@@ -581,7 +580,7 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	const std::int64_t price = rules.content.tuning.company.foundingPrice;
 	if (paying.balance < price)
 		return Result::InsufficientFunds;
-	if (treasury.balance > kMaxCredits - price)
+	if (treasury.balance > Core::kMaxCredits - price)
 		return Result::CapacityExceeded;
 
 	const std::string organisationId = Issued(identities, Kind::Organisation);
@@ -635,7 +634,7 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 	    registry.get<World::Account>(identities.Find(Kind::PublicAccount, buy.regionId));
 	if (paying.balance < *price)
 		return Result::InsufficientFunds;
-	if (treasury.balance > kMaxCredits - *price)
+	if (treasury.balance > Core::kMaxCredits - *price)
 		return Result::CapacityExceeded;
 
 	std::string organisationId;
@@ -722,7 +721,7 @@ Result Applied(SimWorld &world, const Rules &rules, const Actor &actor, const Ap
 	const auto shareOf = [&](std::size_t at)
 	{ return count == 0 ? 0 : fee / count + (at == 0 ? fee % count : 0); };
 	for (std::size_t at = 0; at < treasuries.size(); ++at)
-		if (treasuries[at].second->balance > kMaxCredits - shareOf(at))
+		if (treasuries[at].second->balance > Core::kMaxCredits - shareOf(at))
 			return Result::CapacityExceeded;
 
 	paying.balance -= fee;
@@ -1304,7 +1303,7 @@ void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps)
 {
 	const std::int64_t part = owed % World::kRateYear * rateBps + carry;
 	const std::int64_t interest = owed / World::kRateYear * rateBps + part / World::kRateYear;
-	owed += std::min(interest, kMaxCredits - owed);
+	owed += std::min(interest, Core::kMaxCredits - owed);
 	carry = part % World::kRateYear;
 }
 
@@ -1313,8 +1312,8 @@ void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps)
 std::int64_t AtLevel(std::int64_t fee, int levelBps)
 {
 	constexpr std::int64_t kWhole = World::kDefaultLevelBps;
-	if (levelBps > 0 && fee / kWhole >= kMaxCredits / levelBps)
-		return kMaxCredits;
+	if (levelBps > 0 && fee / kWhole >= Core::kMaxCredits / levelBps)
+		return Core::kMaxCredits;
 	return fee / kWhole * levelBps + (fee % kWhole * levelBps + kWhole / 2) / kWhole;
 }
 
@@ -1403,7 +1402,7 @@ void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
 			World::Account &creditor =
 			    registry.get<World::Account>(rules.identities.Find(debt.kind, debt.id));
 			const std::int64_t paid =
-			    std::min({debt.owed, account.balance, kMaxCredits - creditor.balance});
+			    std::min({debt.owed, account.balance, Core::kMaxCredits - creditor.balance});
 			account.balance -= paid;
 			creditor.balance += paid;
 			debt.owed -= paid;
@@ -1449,10 +1448,11 @@ void Berth(SimWorld &world, const Rules &rules)
 		                                   ? rules.hulls.at(record.hullId)->occupants.value_or(0)
 		                                   : 0;
 		const std::int64_t share =
-		    occupants == 0 ? 0
-		                   : std::min(fees.berthPerOccupantHour, kMaxCredits / occupants) * occupants;
+		    occupants == 0
+		        ? 0
+		        : std::min(fees.berthPerOccupantHour, Core::kMaxCredits / occupants) * occupants;
 		const std::int64_t fee =
-		    pClass->berthPerHour + std::min(share, kMaxCredits - pClass->berthPerHour);
+		    pClass->berthPerHour + std::min(share, Core::kMaxCredits - pClass->berthPerHour);
 		const auto *pArrears = registry.try_get<const World::Arrears>(ship);
 		World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
 		if (dayEnds)
@@ -1460,12 +1460,12 @@ void Berth(SimWorld &world, const Rules &rules)
 			    arrears.owed, arrears.carry,
 			    std::min(fees.arrearsRateBps, rules.content.tuning.charges.maxArrearsRateBps));
 		const std::int64_t owed = arrears.owed;
-		const std::int64_t due = owed + std::min(fee, kMaxCredits - owed);
+		const std::int64_t due = owed + std::min(fee, Core::kMaxCredits - owed);
 		World::Account &account =
 		    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, record.companyId));
 		World::Account &venue =
 		    registry.get<World::Account>(rules.identities.Find(Kind::VenueAccount, record.dockedAt));
-		const std::int64_t paid = std::min({due, account.balance, kMaxCredits - venue.balance});
+		const std::int64_t paid = std::min({due, account.balance, Core::kMaxCredits - venue.balance});
 		account.balance -= paid;
 		venue.balance += paid;
 		if (paid > 0)
@@ -1479,7 +1479,7 @@ void Berth(SimWorld &world, const Rules &rules)
 
 		// The hour's fee is a holding charge of the lot a standing job has aboard (D-097).
 		if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
-			pJob->charges += std::min(fee, kMaxCredits - pJob->charges);
+			pJob->charges += std::min(fee, Core::kMaxCredits - pJob->charges);
 		if (due > paid)
 			registry.emplace_or_replace<World::Arrears>(
 			    ship, due - paid, arrears.carry, pArrears ? arrears.since : world.Clock().Step());

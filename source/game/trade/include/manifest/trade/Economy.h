@@ -102,7 +102,7 @@ double Contentment(
     double variety, const Content::HappinessTuning &tuning);
 
 // A gross wage payment split between the households and the treasury at the rate, in basis points of
-// it, 0 to World::kWholeBps: the whole credits of the gross times the rate, with the carry, withheld,
+// it, 0 to Core::kWholeBps: the whole credits of the gross times the rate, with the carry, withheld,
 // and the part of a credit left carried to the next payment by the same employer, in 1 / kWholeBps of
 // a credit, so that ten one-credit payments withhold what one ten-credit payment does. The carry given
 // is below kWholeBps.

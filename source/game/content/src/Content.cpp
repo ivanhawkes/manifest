@@ -33,6 +33,7 @@
 #include <manifest/effects/EffectCatalogue.h>
 #include <manifest/progression/ProgressionManager.h>
 #include <manifest/sim/Simulation.h>
+#include <manifest/types/Units.h>
 
 namespace Manifest::Content
 {
@@ -68,7 +69,6 @@ std::optional<double> PackedUnitsPerCubicMetre(const Core::ItemNode &item)
 	constexpr double kKilogramsPerCubicMetreOfWater = 1000.0;
 	constexpr double kKilogramsPerCarat = 0.0002;
 	constexpr double kKilogramsPerTroyOunce = 0.0311034768;
-	constexpr double kKilogramsPerTonne = 1000.0;
 	constexpr double kCubicMetresPerLitre = 0.001;
 	constexpr double kCubicMetresPerBarrel = 0.158987294928;
 
@@ -78,7 +78,7 @@ std::optional<double> PackedUnitsPerCubicMetre(const Core::ItemNode &item)
 		case Core::TradeUnit::Carat: return kilograms / kKilogramsPerCarat;
 		case Core::TradeUnit::TroyOunce: return kilograms / kKilogramsPerTroyOunce;
 		case Core::TradeUnit::Kilogram: return kilograms;
-		case Core::TradeUnit::Tonne: return kilograms / kKilogramsPerTonne;
+		case Core::TradeUnit::Tonne: return kilograms / Core::kKilogramsPerTonne;
 		case Core::TradeUnit::Litre: return item.packFactor / kCubicMetresPerLitre;
 		case Core::TradeUnit::Kilolitre:
 		case Core::TradeUnit::CubicMetre: return item.packFactor;
@@ -792,11 +792,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		const WageTaxTuning &wageTax = tuning.economy.wageTax;
 		checker.Require(
 		    wageTax.minBps >= 0 && wageTax.minBps <= wageTax.initialBps &&
-		        wageTax.initialBps <= wageTax.maxBps && wageTax.maxBps <= 10'000,
+		        wageTax.initialBps <= wageTax.maxBps && wageTax.maxBps <= Core::kWholeBps,
 		    "economy.wageTax", "needs 0 <= minBps <= initialBps <= maxBps <= 10000");
 		checker.Require(
-		    wageTax.stepBps >= 0 && wageTax.stepBps <= 10'000 &&
-		        NotNegative(wageTax.reservePerPerson) && wageTax.surplusBps >= 10'000 &&
+		    wageTax.stepBps >= 0 && wageTax.stepBps <= Core::kWholeBps &&
+		        NotNegative(wageTax.reservePerPerson) && wageTax.surplusBps >= Core::kWholeBps &&
 		        wageTax.surplusBps <= 1'000'000,
 		    "economy.wageTax",
 		    "needs stepBps in [0, 10000], reservePerPerson at least 0 and surplusBps in [10000, "
@@ -933,7 +933,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    Fraction(condition.happinessWorkFloor), "condition.happinessWorkFloor",
 		    "must be in [0, 1]");
-		HealthFine above{.belowHealth = 100.0, .fineBps = 10'000};
+		HealthFine above{.belowHealth = 100.0, .fineBps = Core::kWholeBps};
 		for (const HealthFine &fine : tuning.healthFines)
 		{
 			checker.Require(
@@ -946,18 +946,19 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		}
 		const GateFareTuning &fares = tuning.gateFares;
 		checker.Require(
-		    fares.minBps > 0 && fares.minBps <= 10'000 &&
-		        std::min(fares.stargateMaxBps, fares.moongateMaxBps) >= 10'000 &&
+		    fares.minBps > 0 && fares.minBps <= Core::kWholeBps &&
+		        std::min(fares.stargateMaxBps, fares.moongateMaxBps) >= Core::kWholeBps &&
 		        std::max(fares.stargateMaxBps, fares.moongateMaxBps) <= 1'000'000,
 		    "gateFares", "needs 0 < minBps <= 10000 <= each most <= 1000000");
 		checker.Require(
-		    fares.tollTaxBps >= 0 && fares.tollTaxBps <= 10'000, "gateFares.tollTaxBps",
+		    fares.tollTaxBps >= 0 && fares.tollTaxBps <= Core::kWholeBps, "gateFares.tollTaxBps",
 		    "must be in [0, 10000]");
 		const OverworkTuning &overwork = tuning.overwork;
 		checker.Require(
-		    overwork.maxBps > 10'000 && overwork.maxBps <= 100'000 && NotNegative(overwork.happiness) &&
-		        overwork.happiness <= 100.0 && NotNegative(overwork.health) &&
-		        overwork.health + healthLost <= 100.0 && Fraction(overwork.workLost),
+		    overwork.maxBps > Core::kWholeBps && overwork.maxBps <= 100'000 &&
+		        NotNegative(overwork.happiness) && overwork.happiness <= 100.0 &&
+		        NotNegative(overwork.health) && overwork.health + healthLost <= 100.0 &&
+		        Fraction(overwork.workLost),
 		    "overwork",
 		    "needs maxBps in (10000, 100000], happiness in [0, 100], workLost in [0, 1], and health "
 		    "not "
@@ -999,9 +1000,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    NotNegative(fuel.occupantKilograms), "fuel.occupantKilograms", "must not be below 0");
 		checker.Require(
-		    !fuel.thrustSharesBps.empty() &&
-		        std::ranges::all_of(
-		            fuel.thrustSharesBps, [](std::uint32_t bps) { return bps > 0 && bps <= 10000; }),
+		    !fuel.thrustSharesBps.empty() && std::ranges::all_of(
+		                                         fuel.thrustSharesBps, [](std::uint32_t bps)
+		                                         { return bps > 0 && bps <= Core::kWholeBps; }),
 		    "fuel.thrustSharesBps", "must name at least one, each in [1, 10000]");
 		checker.Require(
 		    Positive(fuel.legAllowanceSeconds), "fuel.legAllowanceSeconds", "must be above 0");
@@ -1041,7 +1042,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "company.starterGateShare", "must be in [0, 1]");
 		checker.Require(tuning.licence.feeCredits >= 0, "licence.feeCredits", "must not be below 0");
 		checker.Require(
-		    tuning.market.listingFeeBps >= 0 && tuning.market.listingFeeBps <= 10000,
+		    tuning.market.listingFeeBps >= 0 && tuning.market.listingFeeBps <= Core::kWholeBps,
 		    "market.listingFeeBps", "must be in [0, 10000]");
 		checker.Require(
 		    NotNegative(tuning.market.orderLifeSeconds), "market.orderLifeSeconds",
@@ -1086,11 +1087,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		const PricingTuning &pricing = tuning.charges.pricing;
 		checker.Require(
 		    pricing.lowerBelowBps >= 0 && pricing.lowerBelowBps <= pricing.raiseAboveBps &&
-		        pricing.raiseAboveBps <= 10'000,
+		        pricing.raiseAboveBps <= Core::kWholeBps,
 		    "charges.pricing", "needs 0 <= lowerBelowBps <= raiseAboveBps <= 10000");
 		checker.Require(
 		    pricing.stepBps >= 0 && pricing.stepBps <= 1'000'000 && pricing.minLevelBps >= 0 &&
-		        pricing.minLevelBps <= 10'000 && pricing.maxLevelBps >= 10'000 &&
+		        pricing.minLevelBps <= Core::kWholeBps && pricing.maxLevelBps >= Core::kWholeBps &&
 		        pricing.maxLevelBps <= 1'000'000,
 		    "charges.pricing",
 		    "needs stepBps in [0, 1000000] and 0 <= minLevelBps <= 10000 <= maxLevelBps <= 1000000");
@@ -1939,10 +1940,9 @@ const DriveDefinition *DriveOf(const ContentSet &content, std::string_view hullI
 
 double KilogramsPerUnit(const Core::ItemNode &item)
 {
-	constexpr double kKilogramsPerTonne = 1000.0;
 	return item.unitType == Core::TradeUnit::Kilogram
 	           ? 1.0
-	           : item.density * item.packFactor * kKilogramsPerTonne / item.unitsPerCubicMetre;
+	           : item.density * item.packFactor * Core::kKilogramsPerTonne / item.unitsPerCubicMetre;
 }
 
 
