@@ -126,4 +126,71 @@ class Client
 // message it refused stays refused, and a full server is left for the player to try again, so no
 // refusal is dialled in a loop (D-125).
 bool Redials(Jettison::Net::Reason reason);
+
+// What a frontend sends over its connections, kept until heard complete or refused: sent again under
+// its own sequence on the next connection, whose ledger answers it as the request it named, so it
+// never runs twice (docs/server.md, "Retries across reconnects"). The client's model and the console
+// keep one.
+class Outbox
+{
+  public:
+	// A request kept: its sequence, and whether it went now or waits for a connection.
+	struct Sent
+	{
+		std::uint64_t sequence{};
+		bool sent{false};
+	};
+
+	// A request sent again on a welcome: its sequence, and whether it had gone before.
+	struct Resent
+	{
+		std::uint64_t sequence{};
+		bool again{false};
+	};
+
+	// The sequence the next request takes: none before the first welcome, or after Abandon.
+	const std::optional<std::uint64_t> &Next() const
+	{
+		return m_next;
+	}
+
+	// The sequences kept, oldest first.
+	std::vector<std::uint64_t> Kept() const;
+
+	// The request kept under the next sequence and sent on the connection, or kept to send once one
+	// is welcomed; none, nothing kept, before the first welcome.
+	std::optional<Sent> Send(
+	    Client &client, std::string_view command, std::uint32_t version,
+	    std::span<const std::byte> payload);
+
+	// A reply heard: a request complete or refused is no longer kept, and a refusal, which consumes
+	// no sequence nor any sent after it, makes the next sequence the server's.
+	void Hear(const Reply &reply);
+
+	// The connection's welcome taken: the next sequence goes on from what is kept, or from a later one
+	// the welcome names, another session of the actor's having sent it, and everything kept is sent
+	// again in order. Those that went.
+	std::vector<Resent> Welcome(Client &client);
+
+	// Whether the connection, closed, is dialled again: closed after a welcome, and not refused
+	// (Redials).
+	bool Redials(const Client &client) const;
+
+	// Everything kept dropped, the next sequence with it, as for a connection given up: the sequences
+	// dropped.
+	std::vector<std::uint64_t> Abandon();
+
+  private:
+	struct Request
+	{
+		std::uint64_t sequence{};
+		std::string command;
+		std::uint32_t version{};
+		std::vector<std::byte> payload;
+		bool sent{false};
+	};
+
+	std::vector<Request> m_kept;
+	std::optional<std::uint64_t> m_next;
+};
 } // namespace Manifest::Remote

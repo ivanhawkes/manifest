@@ -1130,3 +1130,65 @@ TEST_CASE("a view longer than the engine's default message arrives whole")
 	    BinaryArchive::Write(*pSeen, FormatVersion{kVersion}).size() >
 	    Jettison::Net::Limits{}.maxMessageBytes);
 }
+
+
+TEST_CASE(
+    "an outbox keeps what it sent until heard, and sends it again under its sequence on a reconnect")
+{
+	Served served;
+	Outbox outbox;
+	const auto hear = [&](Client &client)
+	{
+		for (const Reply &reply : served.replies[&client])
+			outbox.Hear(reply);
+		served.replies[&client].clear();
+	};
+	Client first = served.Connect(served.admin);
+	CHECK_FALSE(outbox.Send(first, Company::kProvision, Company::kVersion, Provision("Ada")));
+	CHECK(outbox.Kept().empty());
+	REQUIRE(served.Welcome(first));
+	CHECK(outbox.Welcome(first).empty());
+	REQUIRE(outbox.Next() == 1);
+
+	// A refusal is not kept, and the next request takes its sequence.
+	const std::optional<Outbox::Sent> refused =
+	    outbox.Send(first, "Manifest.Nothing", Company::kVersion, Provision("Ada"));
+	REQUIRE(refused);
+	CHECK(refused->sent);
+	REQUIRE(served.Await(first, refused->sequence, Receipt::Status::Refused));
+	hear(first);
+	CHECK(outbox.Kept().empty());
+	CHECK(outbox.Next() == refused->sequence);
+
+	// Queued, and the connection lost before its completion is heard: kept, and dialled again.
+	const std::optional<Outbox::Sent> provision =
+	    outbox.Send(first, Company::kProvision, Company::kVersion, Provision("Ada"));
+	REQUIRE(provision);
+	CHECK(provision->sequence == 1);
+	REQUIRE(served.Await(first, 1, Receipt::Status::Queued));
+	hear(first);
+	CHECK(outbox.Kept() == std::vector<std::uint64_t>{1});
+	first.Disconnect();
+	REQUIRE(served.Pump(first, [&] { return first.Closed().has_value(); }));
+	CHECK(outbox.Redials(first));
+
+	// On the next welcome it goes again under its own sequence, is answered as it ran, and the next
+	// request follows it.
+	Client second = served.Connect(served.admin);
+	REQUIRE(served.Welcome(second));
+	const std::vector<Outbox::Resent> resent = outbox.Welcome(second);
+	REQUIRE(resent.size() == 1);
+	CHECK(resent[0].sequence == 1);
+	CHECK(resent[0].again);
+	CHECK(outbox.Next() == 2);
+	served.Step();
+	REQUIRE(served.Await(second, 1, Receipt::Status::Completed));
+	hear(second);
+	CHECK(outbox.Kept().empty());
+
+	// Given up, what it kept is dropped and nothing more is sent.
+	REQUIRE(outbox.Send(second, Company::kProvision, Company::kVersion, Provision("Bea")));
+	CHECK(outbox.Abandon() == std::vector<std::uint64_t>{2});
+	CHECK_FALSE(outbox.Next());
+	CHECK_FALSE(outbox.Send(second, Company::kProvision, Company::kVersion, Provision("Bea")));
+}

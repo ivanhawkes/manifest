@@ -114,18 +114,6 @@ class ManifestConsole
 		std::string token;
 	};
 
-	// A request sent to the server, or kept to send while reconnecting, and not yet heard complete
-	// or refused. Sent again under its sequence once reconnected, which the server's ledger answers
-	// as the request it first named, so it never runs twice.
-	struct Unsettled
-	{
-		std::uint64_t sequence{};
-		std::string command;
-		std::uint32_t version{};
-		std::vector<std::byte> payload;
-		bool sent{false};
-	};
-
 	using Handler = std::function<std::string(Arguments)>;
 
 	void RegisterCommands();
@@ -270,11 +258,8 @@ class ManifestConsole
 	std::unique_ptr<Remote::Client> m_pRemote;
 	Link m_link;
 
-	// Oldest first.
-	std::vector<Unsettled> m_unsettled;
-
-	// The sequence the console sends next on the link, from its first welcome.
-	std::optional<std::uint64_t> m_nextSequence;
+	// What the link has sent and not yet heard complete or refused.
+	Remote::Outbox m_outbox;
 
 	// The venue whose tenders the server was last asked for, and whether they are still to print.
 	std::string m_watched;

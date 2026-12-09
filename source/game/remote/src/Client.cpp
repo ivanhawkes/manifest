@@ -1,9 +1,11 @@
 #include <manifest/remote/Client.h>
 
+#include <algorithm>
 #include <charconv>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <jettison/serialise/Archive.h>
 
@@ -173,5 +175,67 @@ bool Redials(Jettison::Net::Reason reason)
 	return reason == Reason::Closed || reason == Reason::HandshakeTimeout ||
 	       reason == Reason::Shutdown || reason == Reason::Unresolved ||
 	       reason == Reason::TooManyAttempts;
+}
+
+
+std::vector<std::uint64_t> Outbox::Kept() const
+{
+	std::vector<std::uint64_t> sequences;
+	sequences.reserve(m_kept.size());
+	for (const Request &request : m_kept)
+		sequences.push_back(request.sequence);
+	return sequences;
+}
+
+
+std::optional<Outbox::Sent> Outbox::Send(
+    Client &client, std::string_view command, std::uint32_t version, std::span<const std::byte> payload)
+{
+	if (!m_next)
+		return std::nullopt;
+	Request &request = m_kept.emplace_back(
+	    Request{(*m_next)++, std::string{command}, version, {payload.begin(), payload.end()}});
+	request.sent = client.Retry(request.sequence, command, version, payload);
+	return Sent{request.sequence, request.sent};
+}
+
+
+void Outbox::Hear(const Reply &reply)
+{
+	if (reply.receipt.status == Command::Receipt::Status::Queued)
+		return;
+	if (reply.receipt.status == Command::Receipt::Status::Refused)
+		m_next = reply.nextSequence;
+	std::erase_if(m_kept, [&](const Request &request) { return request.sequence == reply.sequence; });
+}
+
+
+std::vector<Outbox::Resent> Outbox::Welcome(Client &client)
+{
+	const std::uint64_t next = client.Welcomed()->nextSequence;
+	m_next = std::max(next, m_kept.empty() ? next : m_kept.back().sequence + 1);
+	std::vector<Resent> resent;
+	for (Request &request : m_kept)
+		if (client.Retry(request.sequence, request.command, request.version, request.payload))
+		{
+			resent.push_back({request.sequence, request.sent});
+			request.sent = true;
+		}
+	return resent;
+}
+
+
+bool Outbox::Redials(const Client &client) const
+{
+	return client.Closed() && !client.Refused() && m_next && Remote::Redials(*client.Closed());
+}
+
+
+std::vector<std::uint64_t> Outbox::Abandon()
+{
+	std::vector<std::uint64_t> dropped = Kept();
+	m_kept.clear();
+	m_next.reset();
+	return dropped;
 }
 } // namespace Manifest::Remote

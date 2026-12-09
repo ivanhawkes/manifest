@@ -695,7 +695,7 @@ std::string ManifestConsole::CommandStatus()
 	           : m_pRemote->Welcomed()
 	               ? std::format("to {} as {}", m_link.endpoint, m_pRemote->Welcomed()->actorId)
 	               : std::format(
-	                     "{} to {}", m_nextSequence ? "reconnecting" : "connecting", m_link.endpoint));
+	                     "{} to {}", m_outbox.Next() ? "reconnecting" : "connecting", m_link.endpoint));
 
 	return status.str();
 }
@@ -1057,17 +1057,14 @@ std::string ManifestConsole::Admit(
 std::string ManifestConsole::Send(
     std::string_view command, std::uint32_t version, std::span<const std::byte> payload)
 {
-	if (!m_nextSequence)
-		throw std::runtime_error{"Not connected yet: wait for the welcome."};
-
 	// Kept until heard complete or refused. One that cannot be sent now, the connection lost, is sent
 	// once reconnected.
-	const std::uint64_t sequence = (*m_nextSequence)++;
-	Unsettled &request = m_unsettled.emplace_back(
-	    Unsettled{sequence, std::string{command}, version, {payload.begin(), payload.end()}});
-	request.sent = m_pRemote->Retry(sequence, command, version, payload);
-	return request.sent ? std::format("Sent request {} to the server.", sequence)
-	                    : std::format("Kept request {}: it is sent once reconnected.", sequence);
+	const std::optional<Remote::Outbox::Sent> sent =
+	    m_outbox.Send(*m_pRemote, command, version, payload);
+	if (!sent)
+		throw std::runtime_error{"Not connected yet: wait for the welcome."};
+	return sent->sent ? std::format("Sent request {} to the server.", sent->sequence)
+	                  : std::format("Kept request {}: it is sent once reconnected.", sent->sequence);
 }
 
 
@@ -1646,41 +1643,28 @@ std::unique_ptr<Remote::Client> ManifestConsole::Dial(const Link &link) const
 
 void ManifestConsole::TakeWelcome(std::vector<std::string> &lines)
 {
-	// After a reconnect, what was kept goes on from its own sequences, and a welcome naming a later
-	// one, another session of the actor's having sent, goes on from that.
-	const Remote::Welcome &welcome = *m_pRemote->Welcomed();
-	m_nextSequence = std::max(
-	    welcome.nextSequence,
-	    m_unsettled.empty() ? welcome.nextSequence : m_unsettled.back().sequence + 1);
+	// The ledger answers a sequence it admitted as that request: completed, with its first result, or
+	// still queued. One the server never kept is admitted now, in order.
+	const std::vector<Remote::Outbox::Resent> resent = m_outbox.Welcome(*m_pRemote);
 
 	// Nothing of a session comes before its welcome.
 	lines.insert(
 	    lines.begin(), std::format(
 	                       "Connected to {} as {}; your next request is {}.", m_link.endpoint,
-	                       welcome.actorId, *m_nextSequence));
-
-	// The ledger answers a sequence it admitted as that request: completed, with its first result, or
-	// still queued. One the server never kept is admitted now, in order.
-	for (Unsettled &request : m_unsettled)
-		if (m_pRemote->Retry(request.sequence, request.command, request.version, request.payload))
-		{
-			lines.push_back(
-			    std::format(
-			        "Sent request {} to the server{}.", request.sequence,
-			        request.sent ? " again" : ""));
-			request.sent = true;
-		}
+	                       m_pRemote->Welcomed()->actorId, *m_outbox.Next()));
+	for (const Remote::Outbox::Resent &request : resent)
+		lines.push_back(
+		    std::format(
+		        "Sent request {} to the server{}.", request.sequence, request.again ? " again" : ""));
 }
 
 
 std::string ManifestConsole::Abandon()
 {
 	std::string dropped;
-	for (const Unsettled &request : m_unsettled)
-		dropped += std::format(
-		    "{}{}", dropped.empty() ? " Requests not heard complete: " : ", ", request.sequence);
-	m_unsettled.clear();
-	m_nextSequence.reset();
+	for (const std::uint64_t sequence : m_outbox.Abandon())
+		dropped +=
+		    std::format("{}{}", dropped.empty() ? " Requests not heard complete: " : ", ", sequence);
 	m_watched.clear();
 	m_tendersAwaited = false;
 	return dropped.empty() ? dropped : dropped + ".";
@@ -1751,15 +1735,9 @@ std::vector<std::string> ManifestConsole::Poll()
 			case Command::Receipt::Status::Refused:
 				lines.push_back(
 				    std::format("Request {} refused: {}.", reply.sequence, ResultName(receipt.result)));
-
-				// A refusal consumes no sequence, nor any sent after it, and is not sent again.
-				m_nextSequence = reply.nextSequence;
 				break;
 		}
-		if (receipt.status != Command::Receipt::Status::Queued)
-			std::erase_if(
-			    m_unsettled,
-			    [&](const Unsettled &request) { return request.sequence == reply.sequence; });
+		m_outbox.Hear(reply);
 	}
 	if (!welcomed && m_pRemote->Welcomed())
 		TakeWelcome(lines);
@@ -1777,7 +1755,7 @@ std::vector<std::string> ManifestConsole::Poll()
 	const std::optional<std::string> &refused = m_pRemote->Refused();
 	const Jettison::Net::Reason reason = *m_pRemote->Closed();
 	const std::string why = refused ? *refused : std::string{Jettison::Net::ReasonName(reason)};
-	if (!refused && m_nextSequence && Remote::Redials(reason))
+	if (m_outbox.Redials(*m_pRemote))
 	{
 		if (m_pRemote->Welcomed())
 			lines.push_back(

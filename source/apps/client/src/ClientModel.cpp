@@ -317,11 +317,7 @@ ClientModel::ClientModel(Remote::Client &remote, Dial dial)
 
 std::vector<std::uint64_t> ClientModel::Kept() const
 {
-	std::vector<std::uint64_t> sequences;
-	sequences.reserve(m_unsettled.size());
-	for (const Unsettled &request : m_unsettled)
-		sequences.push_back(request.sequence);
-	return sequences;
+	return m_outbox.Kept();
 }
 
 
@@ -580,14 +576,9 @@ void ClientModel::Receive()
 	}
 	for (const Remote::Reply &reply : replies)
 	{
+		m_outbox.Hear(reply);
 		if (reply.receipt.status == Receipt::Status::Queued)
 			continue;
-
-		// A refusal consumes no sequence, nor any sent after it, and is not sent again.
-		if (reply.receipt.status == Receipt::Status::Refused)
-			m_nextSequence = reply.nextSequence;
-		std::erase_if(
-		    m_unsettled, [&](const Unsettled &request) { return request.sequence == reply.sequence; });
 		if (m_waiting && reply.sequence == m_waiting->second)
 		{
 			m_last = reply.receipt.result;
@@ -596,8 +587,8 @@ void ClientModel::Receive()
 	}
 	if (!m_welcomed && m_pRemote->Welcomed())
 		TakeWelcome();
-	if (const std::optional<Jettison::Net::Reason> closed = m_pRemote->Closed())
-		Redial(*closed);
+	if (m_pRemote->Closed())
+		Redial();
 }
 
 
@@ -605,22 +596,15 @@ void ClientModel::TakeWelcome()
 {
 	m_welcomed = true;
 	m_reconnecting = false;
-
-	// What was kept goes on from its own sequences, and a welcome naming a later one, another session
-	// of the actor's having sent, goes on from that. The ledger answers a sequence it admitted as that
-	// request, completed or still queued, and admits one it never kept now, in order.
-	const std::uint64_t next = m_pRemote->Welcomed()->nextSequence;
-	m_nextSequence = std::max(next, m_unsettled.empty() ? next : m_unsettled.back().sequence + 1);
-	for (const Unsettled &request : m_unsettled)
-		(void)m_pRemote->Retry(request.sequence, request.command, request.version, request.payload);
+	m_outbox.Welcome(*m_pRemote);
 }
 
 
-void ClientModel::Redial(Jettison::Net::Reason reason)
+void ClientModel::Redial()
 {
 	// Only a connection lost after a welcome on this server is made again: a refusal, of the
 	// connection or of its content, stops and the closing says why.
-	m_reconnecting = m_dial && m_nextSequence && !m_pRemote->Refused() && Remote::Redials(reason);
+	m_reconnecting = m_dial && m_outbox.Redials(*m_pRemote);
 	const auto now = std::chrono::steady_clock::now();
 	if (!m_reconnecting || now < m_redialAt)
 		return;
@@ -649,16 +633,16 @@ Receipt ClientModel::Admit(
 {
 	if (m_pRemote != nullptr)
 	{
-		if (!m_nextSequence || (Closed() && !m_reconnecting))
+		if (Closed() && !m_reconnecting)
 			return Refuse(Result::NotAuthorised);
 
 		// Kept until heard complete or refused; one that cannot be sent now, the connection lost, is
 		// sent once reconnected.
-		const std::uint64_t sequence = (*m_nextSequence)++;
-		m_unsettled.push_back(
-		    {sequence, std::string{command}, version, {payload.begin(), payload.end()}});
-		(void)m_pRemote->Retry(sequence, command, version, payload);
-		m_waiting.emplace(actor, sequence);
+		const std::optional<Remote::Outbox::Sent> sent =
+		    m_outbox.Send(*m_pRemote, command, version, payload);
+		if (!sent)
+			return Refuse(Result::NotAuthorised);
+		m_waiting.emplace(actor, sent->sequence);
 		m_last.reset();
 		return {Receipt::Status::Queued, Result::Succeeded, 0};
 	}

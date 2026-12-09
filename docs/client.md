@@ -176,9 +176,9 @@ is done before the screen shows it; the screen catches up at the next snapshot. 
 first after the founding was seen to take about four seconds.
 
 **Reconnecting.** The model keeps each request it sends until it hears it complete or refused, and
-numbers them itself from the first welcome's sequence, as the [terminal
-UI](console.md#connected-to-a-server) does. A connection lost after a welcome, closed, timed out or
-the server shutting down (`Remote::Redials`, which the console shares), is dialled again with the
+numbers them itself from the first welcome's sequence, in the `Remote::Outbox` the [terminal
+UI](console.md#connected-to-a-server) keeps too. A connection lost after a welcome, closed, timed out
+or the server shutting down (`Remote::Redials`), is dialled again with the
 same token, its key pinned from the server list again, no more often than once a second
 (`kRedialInterval`), until it is back. Meanwhile the status line says so
 (`manifest.reconnecting`), and an action is kept, not sent. Once welcomed again, the model sends

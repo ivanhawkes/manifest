@@ -242,7 +242,7 @@ kept, and the client sends what it lost again, in order. Sending a later one fir
 The `remote` suite proves this across a crash with two players on three sessions
 ([R08](history/stage-5-recovery-plan.md#reconnect-and-recovery-r08-2026-11-24)). The console, the
 terminal UI and the graphical client dial again after a lost connection and send what they had not
-heard complete ([the console](console.md#connected-to-a-server), [server
+heard complete, each from a `Remote::Outbox` ([the console](console.md#connected-to-a-server), [server
 play](client.md#server-play), [D-125](decision-ledger.md#d-125), [D-126](decision-ledger.md#d-126));
 the `console` and `client_model` suites prove a buy resent so runs once.
 

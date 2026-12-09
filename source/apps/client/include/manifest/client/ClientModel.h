@@ -242,10 +242,11 @@ void RegisterTypes();
 // steps the world. Over a server's connection (Remote::Client) the snapshot is the newest the server
 // sent and each action is submitted to it, as the welcome's actor: a receipt Queued then means sent,
 // its order still to come, and an action before the welcome or after the closing is refused
-// NotAuthorised before it is sent. Each is kept until it is heard complete or refused; a connection
-// lost after a welcome (Remote::Redials) is dialled again, and once welcomed the model sends what it
-// kept, oldest first, under the sequences it first sent them with, which the server's ledger answers
-// as the requests they named, so none runs twice (D-125). An action while reconnecting is kept so.
+// NotAuthorised before it is sent. Each is kept (Remote::Outbox) until it is heard complete or refused;
+// a connection lost after a welcome (Remote::Redials) is dialled again, and once welcomed the model
+// sends what it kept, oldest first, under the sequences it first sent them with, which the server's
+// ledger answers as the requests they named, so none runs twice (D-125). An action while reconnecting
+// is kept so.
 class ClientModel
 {
   public:
@@ -415,15 +416,6 @@ class ClientModel
 	// A refusal made here, before anything is sent, answered as the world's are.
 	Command::Receipt Refuse(Command::Result result);
 
-	// A request sent or kept to send, not yet heard complete or refused.
-	struct Unsettled
-	{
-		std::uint64_t sequence{};
-		std::string command;
-		std::uint32_t version{};
-		std::vector<std::byte> payload;
-	};
-
 	// The replies the connection has, the answer waited on taken from them; a new welcome taken, and
 	// a lost connection dialled again.
 	void Receive();
@@ -431,9 +423,9 @@ class ClientModel
 	// What was kept sent again on a new connection, under its own sequences.
 	void TakeWelcome();
 
-	// A new connection made for one closed for the reason, at most once each kRedialInterval, unless
-	// the closing was a refusal.
-	void Redial(Jettison::Net::Reason reason);
+	// A new connection made for the one closed, at most once each kRedialInterval, unless the closing
+	// was a refusal.
+	void Redial();
 
 	Command::Receipt Admit(
 	    const Command::Actor &actor, std::string_view command, std::uint32_t version,
@@ -460,11 +452,9 @@ class ClientModel
 	std::unique_ptr<Remote::Client> m_pRedialled;
 	Dial m_dial;
 
-	// Oldest first; the sequence the next request takes, from the first welcome; whether this
-	// connection's welcome is taken; and whether a lost one is being made again, dialled again no
-	// sooner than m_redialAt.
-	std::vector<Unsettled> m_unsettled;
-	std::optional<std::uint64_t> m_nextSequence;
+	// What is sent and not yet heard; whether this connection's welcome is taken; and whether a lost
+	// one is being made again, dialled again no sooner than m_redialAt.
+	Remote::Outbox m_outbox;
 	bool m_welcomed{false};
 
 	// The server's account answer last put on the screen.
