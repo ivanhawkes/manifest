@@ -192,6 +192,9 @@ std::any Identities::Prepare(
 	for (const auto [entity, fare] : loaded.view<const GateFare>().each())
 		if (const std::optional<std::string> problem = Broken(fare))
 			reader.Fail(*problem);
+	for (const auto [entity, damage] : loaded.view<const Damage>().each())
+		if (const std::optional<std::string> problem = Broken(damage))
+			reader.Fail(*problem);
 	for (const auto [entity, production] : loaded.view<const Production>().each())
 		if (const std::optional<std::string> problem = Broken(production))
 			reader.Fail(*problem);

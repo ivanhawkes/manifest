@@ -744,6 +744,13 @@ constexpr double kMaxIntervalSeconds = 365.0 * Jettison::Time::kSecondsPerDay;
 // The most a starting balance holds: half the credits' range, so no payment into it overflows.
 constexpr std::int64_t kMaxFunds = std::int64_t{1} << 62;
 
+// The most a hull's contact is let go unbilled at, in metres a second: a ship's own physics limit is
+// far above, so a safe speed this high would bill nothing a ship could meet.
+constexpr double kMostSafeSpeed = 100.0;
+
+// The most a tonne is billed for each square metre a second, as the other rates' bound of a million.
+constexpr std::int64_t kMostDamageRate = 1'000'000;
+
 
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
@@ -951,6 +958,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    fares.tollTaxBps >= 0 && fares.tollTaxBps <= Core::kWholeBps, "gateFares.tollTaxBps",
 		    "must be in [0, 10000]");
+		checker.Require(
+		    FinitePositive(tuning.damage.safeSpeed) && tuning.damage.safeSpeed <= kMostSafeSpeed,
+		    "damage.safeSpeed", "must be above 0 and at most 100 metres a second");
+		checker.Require(
+		    tuning.damage.creditsPerTonneSpeedSquared > 0 &&
+		        tuning.damage.creditsPerTonneSpeedSquared <= kMostDamageRate,
+		    "damage.creditsPerTonneSpeedSquared", "must be in [1, 1000000]");
 		const OverworkTuning &overwork = tuning.overwork;
 		checker.Require(
 		    overwork.maxBps > Core::kWholeBps && overwork.maxBps <= 100'000 &&

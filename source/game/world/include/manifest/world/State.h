@@ -578,6 +578,16 @@ struct HelmLease
 	bool operator==(const HelmLease &) const = default;
 };
 
+// What a ship's hull owes for the contacts it has met too hard (D-156), in whole credits above 0, added
+// to as manifest.damage reads each step's, and moved into the ship's Arrears at the venue it is docked
+// at as soon as it is. None for a hull with nothing owing.
+struct Damage
+{
+	std::int64_t bill{0};
+
+	bool operator==(const Damage &) const = default;
+};
+
 // An employer's batches under way, at most one a market row it makes, in (venue, item) order; and its
 // withholding's carry, the part of a credit withheld toward the next whole one, in 1 / kWholeBps of a
 // credit, below kWholeBps, shared by its batches and kept across a change of rate; and what is left of
@@ -1040,6 +1050,8 @@ std::optional<std::string> Broken(const Systems &systems);
 std::optional<std::string> Broken(const Region &region);
 
 std::optional<std::string> Broken(const GateFare &fare);
+
+std::optional<std::string> Broken(const Damage &damage);
 
 std::optional<std::string> Broken(const Production &production);
 

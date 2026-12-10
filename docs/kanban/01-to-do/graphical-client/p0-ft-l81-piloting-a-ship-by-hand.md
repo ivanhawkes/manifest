@@ -39,8 +39,13 @@ The engine has the parts; Manifest composes some of them for a player.
   they change and once a second), the HUD (`helm.rml`) with the clamp's limits met or not, the flight view
   (`HelmView`: proxies, station boxes and the engine's chase and cockpit cameras) and the render test's
   piloting stages ([client: the helm](../../../client.md#the-model)). Real hardware is a manual check.
+- **Done, S5 (2026-12-10):** damage for a landing too fast: a contact that began, was no sensor's and
+  closed at 2 m/s or more bills each hull in it, its own owner's, as `World::Damage`, which becomes the
+  ship's arrears at the venue it docks at ([D-156](../../../decision-ledger.md#d-156), [travel: hard
+  contacts](../../../travel.md#hard-contacts)). The `travel` suite drops a ship onto its pad at 1.5 and
+  6 m/s and onto another company's hull, and the `client_model` test pilot dives onto the pad at 6 m/s.
 - **Manifest's, still to do:** flying on a server, the client predicting its ship and pulled back to the
-  server's; damage for a landing too fast.
+  server's.
 - **Jettison's, open:** no command hands a berth's approach from the docks to a pilot and back, so
   `Travel.cpp` sets `Dock::Docking::fly` itself as the helm changes hands (a `shortcut:`).
 

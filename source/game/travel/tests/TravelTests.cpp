@@ -12,12 +12,14 @@
 #include <vector>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <jettison/ai/Steering.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/host/Session.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/PhysicsWorld.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
@@ -810,6 +812,141 @@ TEST_CASE(
 	CHECK_FALSE(registry.all_of<Jettison::Sim::Helm>(hosted.Ship()));
 	CHECK_FALSE(registry.all_of<World::HelmLease>(hosted.Ship()));
 	CHECK(hosted.RunJourney().back() == Leg::Arrived);
+}
+
+
+namespace
+{
+// How far above the hull a ship is let fall onto, between their centres, in metres.
+constexpr double kFallHeight = 8.0;
+constexpr int kFallSteps = 60 * 30;
+constexpr int kStepsPerSecond = 60;
+
+// The ship's up, in its frame's axes.
+glm::vec3 UpOf(const entt::registry &registry, entt::entity ship)
+{
+	return glm::vec3{
+	    registry.get<Jettison::Sim::Transform>(ship).orientation * glm::dvec3{0.0, 1.0, 0.0}};
+}
+
+
+// The helm ship, lifted off its pad, falling at the speed onto what is under it: its velocity along its
+// up taken from the base's and set to the speed down, the rest as the base moves (a pad on a station
+// that goes round its planet moves a little across), with its flight assist off and the pilot holding
+// the helm each second, until physics begins a contact between it and the other, or the pad's where
+// none is given, that is not a sensor's, or kFallSteps pass. The speeds it closed at.
+std::vector<float> Fall(Hosted &hosted, double speed, entt::entity other = entt::null)
+{
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	const glm::vec3 up = UpOf(registry, ship);
+	const glm::vec3 base =
+	    registry.get<Jettison::Physics::Velocity>(other == entt::null ? ship : other).linear;
+	registry.get<Jettison::Physics::Velocity>(ship) = {
+	    base - up * glm::dot(base, up) - up * static_cast<float>(speed), {}};
+	std::vector<float> closed;
+	for (int step = 0; step < kFallSteps && closed.empty(); ++step)
+	{
+		if (step % kStepsPerSecond == 0)
+			REQUIRE(hosted.Fly({"Ship1", {}, {}, false, {}}) == Result::Succeeded);
+		else
+			hosted.Step();
+		for (const Jettison::Physics::ContactEvent &contact : hosted.fleet->Physics().Contacts())
+			if (contact.phase == Jettison::Physics::ContactPhase::Began && !contact.sensor &&
+			    (other == entt::null ? (contact.first == ship || contact.second == ship)
+			                         : (contact.first == ship && contact.second == other) ||
+			                               (contact.first == other && contact.second == ship)))
+				closed.push_back(contact.speed);
+	}
+	return closed;
+}
+} // namespace
+
+
+TEST_CASE(
+    "A landing at 1.5 m/s costs nothing, and one at 6 m/s is billed and the ship held for it at dock")
+{
+	// Under the safe speed: a contact with the pad, and no bill.
+	{
+		Hosted hosted;
+		hosted.Lifted();
+		const std::vector<float> closed = Fall(hosted, 1.5);
+		REQUIRE(closed.size() == 1);
+		CHECK(closed[0] == doctest::Approx(1.5).epsilon(0.05));
+		CHECK_FALSE(hosted.world.Registry().all_of<World::Damage>(hosted.Ship()));
+	}
+
+	// 6 m/s: 50 credits a tonne a (m/s)² past 2 m/s, the starter's 20 tonnes, 16,000, held on the ship.
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	hosted.Lifted();
+	const std::vector<float> closed = Fall(hosted, 6.0);
+	REQUIRE(closed.size() == 1);
+	CHECK(closed[0] == doctest::Approx(6.0).epsilon(0.05));
+	const std::int64_t bill = registry.get<World::Damage>(ship).bill;
+	CHECK(bill == doctest::Approx(16'000).epsilon(0.1));
+	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
+
+	// Saved with the ship, and a bill that is not above 0 refused.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.Registry().get<World::Damage>(loaded.Ship()).bill == bill);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	registry.get<World::Damage>(ship).bill = 0;
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("damage bill is not above 0"),
+	    Jettison::Serialise::FormatError);
+	registry.get<World::Damage>(ship).bill = bill;
+
+	// Docked, the bill is the ship's arrears at the venue, and the company cannot undock it unpaid.
+	REQUIRE(hosted.Go(kAda, kPhestos) == Result::Succeeded);
+	hosted.SetBalance(0);
+	REQUIRE(hosted.Helm(false) == Result::Succeeded);
+	REQUIRE(hosted.RunJourney().back() == Leg::Arrived);
+	CHECK_FALSE(registry.all_of<World::Damage>(ship));
+	REQUIRE(registry.all_of<World::Arrears>(ship));
+	CHECK(registry.get<World::Arrears>(ship).owed >= bill);
+	CHECK(hosted.Go(kAda, kBriseis) == Result::InsufficientFunds);
+	CHECK(registry.all_of<World::Arrears>(ship));
+	hosted.SetBalance(1'000'000);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
+	CHECK(hosted.Balance() <= 1'000'000 - bill);
+	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
+}
+
+
+TEST_CASE("A ship that rams another's hull at 6 m/s bills both, each to its own owner")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	REQUIRE(
+	    hosted.Run(
+	        kHost, Company::kProvision, Company::kVersion,
+	        Company::Provision{"Bea", "Bea", "Bea Co", "Wren"}) == Result::Succeeded);
+	registry.get<World::Principal>(hosted.services.identities.Find(Kind::Principal, "Bea")).npc = true;
+	const entt::entity rammed = hosted.services.identities.Find(Kind::Ship, "Ship2");
+	const entt::entity ship = hosted.Ship();
+	REQUIRE(registry.get<World::Ship>(rammed).companyId == "Company2");
+	hosted.Lifted();
+
+	// Over the other's hull, in the same local frame, turned as it is.
+	REQUIRE(
+	    registry.get<Jettison::Physics::LocalFrame>(rammed).body ==
+	    registry.get<Jettison::Physics::LocalFrame>(ship).body);
+	Jettison::Sim::Transform place = registry.get<Jettison::Sim::Transform>(rammed);
+	place.position += glm::dvec3{UpOf(registry, rammed)} * kFallHeight;
+	registry.get<Jettison::Sim::Transform>(ship) = place;
+	const std::vector<float> closed = Fall(hosted, 6.0, rammed);
+	REQUIRE(closed.size() == 1);
+
+	// Its own bill is the ship's to carry; the docked one's is already its arrears at the venue.
+	const std::int64_t bill = registry.get<World::Damage>(ship).bill;
+	CHECK(bill == doctest::Approx(16'000).epsilon(0.1));
+	CHECK_FALSE(registry.all_of<World::Damage>(rammed));
+	REQUIRE(registry.all_of<World::Arrears>(rammed));
+	CHECK(registry.get<World::Arrears>(rammed).owed == bill);
+	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
 }
 
 

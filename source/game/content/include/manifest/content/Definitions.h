@@ -577,6 +577,15 @@ struct GateFareTuning
 	int tollTaxBps{0};
 };
 
+// What a hull's contact costs its owner (D-156): one that closed at safeSpeed metres a second or more
+// bills its hull, in credits, creditsPerTonneSpeedSquared for each tonne it weighs and each square
+// metre a second its closing speed passes safeSpeed by.
+struct DamageTuning
+{
+	double safeSpeed{0.0};
+	std::int64_t creditsPerTonneSpeedSquared{0};
+};
+
 // What driving people past the normal rate does (D-142). A governor's quota goes up to maxBps of it,
 // which takes the points of happiness given, and a lower one its share of them. The rest it takes by
 // how long it lasts: after wearyDays people are as worn down as their quota wears them, which at maxBps
@@ -612,6 +621,7 @@ struct TuningDefinition
 	// Their belowHealth falling and fineBps rising; the last that holds applies.
 	std::vector<HealthFine> healthFines;
 	GateFareTuning gateFares;
+	DamageTuning damage;
 	MarketTuning market;
 	ChargesTuning charges;
 	BrokerTuning brokers;

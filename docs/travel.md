@@ -346,6 +346,29 @@ The docks take whether they fly a ship in only with its request for a berth, so 
 on the way in sets `Dock::Docking::fly` on the ship itself (a `shortcut:` in `Travel.cpp`, until
 Jettison's docks hand an approach over by a command).
 
+#### Hard contacts
+
+A hull that meets anything too hard is billed for its repair ([D-156](decision-ledger.md#d-156)), whoever
+is at the helm. `manifest.damage`, after `physics` and `manifest.travel`, reads `PhysicsWorld::Contacts()`
+for the step: each contact that began, was not a sensor's and closed at `damage.safeSpeed` (2 m/s) or more
+bills each ship in it, its own hull, `damage.creditsPerTonneSpeedSquared` (50) credits for each tonne of
+`mass` and each square metre a second its closing speed is past the safe one: 9,000 at 5 m/s and 64,000 at
+10 for the starter's 20 tonnes, whose docking fee is 100. A landing under 2 m/s costs nothing.
+
+- **Each owner pays their own hull.** Two ships that meet are each billed their own, at the one closing
+  speed; no one is liable for ramming another, and a ship that meets a station, a gate or a body is billed
+  alone. An NPC's ship is billed as a player's.
+- **The bill is `World::Damage`,** added to as contacts begin and saved. A ship not docked holds it; a
+  ship docked has it at once, and one that docks has it as `manifest.travel` clamps it. It then becomes
+  `World::Arrears` at that venue, added to what the ship already owes, beginning them if it owed none: held
+  until paid (`Travel` and `Undock` take it with the berth debt, refused `InsufficientFunds` for less), growing
+  by the venue's daily interest, and seized for after `charges.seizureGraceDays`
+  ([stations: arrears and seizure](stations.md#arrears-and-seizure)).
+- **Damage changes nothing else:** the ship flies as before and is never wrecked.
+- **Whole credits, deterministically.** The closing speed, a float from physics, is taken to the nearest
+  millimetre a second, the one conversion; the rest is integer arithmetic held in 128 bits, a bill past the
+  credits' range the most they hold. A load refuses a bill that is not above 0.
+
 ## Using it
 
 From the console ([the console](console.md)), a journey at 50% thrust and 0.5 g. The thrust is a
@@ -456,7 +479,7 @@ it.
   `spatial`, and Manifest's `space`.
 - Header: `source/game/travel/include/manifest/travel/Travel.h` (the command, `Profile`, `Burned`,
   `TonnesAboard`, `Fleet`, `Register`, `OpenStations`).
-- State: `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel`, `World::Refuel` and `World::HelmLease` in
+- State: `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel`, `World::Refuel`, `World::HelmLease` and `World::Damage` in
   `source/game/world/include/manifest/world/State.h`; `Content::FuelTuning`,
   `Content::DriveDefinition` and `Content::CruiseModel` in `source/game/content/include/manifest/content/Definitions.h`.
 - Refuelling and `SetRefuel`: `source/game/company/src/Company.cpp`.

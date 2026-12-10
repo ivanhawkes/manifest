@@ -119,6 +119,14 @@ std::optional<std::string> Broken(const GateFare &fare)
 }
 
 
+std::optional<std::string> Broken(const Damage &damage)
+{
+	if (damage.bill <= 0)
+		return "a ship's damage bill is not above 0";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Production &production)
 {
 	if (production.taxCarry < 0)
@@ -649,6 +657,7 @@ void RegisterTypes()
 		    .Field<&GateFare::scaleBps>("scaleBps", kSaved)
 		    .Field<&GateFare::companyId>("companyId", kSaved);
 		RegisterType<HelmLease>("Manifest.World.HelmLease").Field<&HelmLease::endsAt>("endsAt", kSaved);
+		RegisterType<Damage>("Manifest.World.Damage").Field<&Damage::bill>("bill", kSaved);
 		RegisterType<Account>("Manifest.World.Account").Field<&Account::balance>("balance", kSaved);
 		RegisterType<Ship>("Manifest.World.Ship")
 		    .Field<&Ship::companyId>("companyId", kSaved)

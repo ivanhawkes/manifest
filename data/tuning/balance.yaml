@@ -263,6 +263,15 @@ gateFares:
   # 2026-12-09).
   tollTaxBps: 2000
 
+# What a hull's contact costs its owner, billed to its arrears at the venue it next docks at (D-156, the user's,
+# 2026-12-10): a contact that closes at safeSpeed metres a second or more bills creditsPerTonneSpeedSquared for each
+# tonne of hull and each square metre a second the speed is past it, so a landing is free below 2 m/s and the
+# starter's 20 tonnes cost 9,000 at 5 m/s and 64,000 at 10, against its 100 credit docking fee. First guesses: a
+# hot-dog landing is dear and the bill grows with the square of the speed, but a bump is not.
+damage:
+  safeSpeed: 2
+  creditsPerTonneSpeedSquared: 50
+
 market:
   # What a venue takes from each side of a fill, in basis points of its gross (D-083).
   listingFeeBps: 40

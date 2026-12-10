@@ -254,10 +254,13 @@ std::optional<std::int64_t> OverrideFine(
     const Jettison::Sim::SimWorld &world, const Content::ContentSet &content, entt::entity ship,
     std::string_view venueId);
 
-// The systems, by the names the step's table gives them: the journeys', and the one that leaves a
-// helm whose lease has run out (World::HelmLease).
+// The systems, by the names the step's table gives them: the journeys'; the one that leaves a helm
+// whose lease has run out (World::HelmLease); and the one that bills a hull for the contacts physics
+// began that step, after physics and manifest.travel, which a ship's bill (World::Damage) is held for
+// until it is docked (D-156).
 inline constexpr std::string_view kSystem = "manifest.travel";
 inline constexpr std::string_view kHelmSystem = "manifest.helm";
+inline constexpr std::string_view kDamageSystem = "manifest.damage";
 
 // The payloads, with Reflect, and the engine's movement types. Safe to call again.
 void RegisterTypes();
@@ -367,9 +370,9 @@ class Fleet
 // Attaches Jettison's helm (Ai::Helm::Attach), physics, its spatial index, steering, the docks, the
 // lanes and cruising, as the step's table orders them; defines the content's pad classes, dock hulls,
 // station layouts and the scenario's star systems in them; and registers the commands and the
-// manifest.travel system, after dock and cruise, with manifest.helm after it. The world, the identities
-// and the content must outlive the world's last step, and the returned fleet lives as long as the
-// world. Throws std::invalid_argument for a content set with no scenario selected.
+// manifest.travel system, after dock and cruise, with manifest.helm and manifest.damage after it. The
+// world, the identities and the content must outlive the world's last step, and the returned fleet
+// lives as long as the world. Throws std::invalid_argument for a content set with no scenario selected.
 Fleet &Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content);

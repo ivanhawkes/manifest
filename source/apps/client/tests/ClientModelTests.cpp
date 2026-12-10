@@ -31,6 +31,7 @@
 #include <jettison/time/FixedStep.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/StarSystem.h>
+#include <manifest/world/State.h>
 
 #include <manifest/client/ClientModel.h>
 #include <manifest/host/Start.h>
@@ -515,16 +516,19 @@ class Pilot
 			linear[static_cast<std::size_t>(axis)] =
 			    static_cast<std::int8_t>(std::copysign(std::round(speed / most * kFull), off[axis]));
 		}
-		const std::uint64_t now = m_world.Clock().Step();
-		if (linear != m_sent || now >= m_sentAt + kKeepAliveSteps)
-		{
-			(void)m_model.Fly({{}, linear, {}, true, "VenueKaupangr"});
-			m_sent = linear;
-			m_sentAt = now;
-		}
+		Send(linear);
 		m_world.Step();
 		m_model.Refresh();
 		return glm::length(off);
+	}
+
+	// One step flown straight down the ship's own axis at the speed, whatever lies below.
+	void Dive(double metresPerSecond)
+	{
+		const double most = m_world.Registry().get<Jettison::Physics::Handling>(m_ship).maxSpeed;
+		Send({0, static_cast<std::int8_t>(-std::round(metresPerSecond / most * kFull)), 0});
+		m_world.Step();
+		m_model.Refresh();
 	}
 
 	// Flown to the point and stopped there, within the steps: whether it got there.
@@ -542,6 +546,17 @@ class Pilot
 	}
 
   private:
+	void Send(const std::array<std::int8_t, 3> &linear)
+	{
+		const std::uint64_t now = m_world.Clock().Step();
+		if (linear != m_sent || now >= m_sentAt + kKeepAliveSteps)
+		{
+			(void)m_model.Fly({{}, linear, {}, true, "VenueKaupangr"});
+			m_sent = linear;
+			m_sentAt = now;
+		}
+	}
+
 	// Two thirds of the least of the starter's thrusters' accelerations, in m/s², and how fast it is
 	// let close on a point a metre off.
 	static constexpr double kBraking = 10.0;
@@ -562,7 +577,8 @@ class Pilot
 
 
 TEST_CASE(
-    "A test pilot takes the helm at Phestos, flies out past its reach and back, and lands by hand")
+    "A test pilot takes the helm at Phestos, flies out past its reach and back, lands by hand, and "
+    "pays for a hot-dog landing")
 {
 	const CompressedContent content;
 	const std::unique_ptr<Jettison::Host::Session> session =
@@ -660,6 +676,38 @@ TEST_CASE(
 	CHECK(readout.top.met);
 	CHECK(readout.nose.met);
 	CHECK(readout.closing.met);
+
+	// A gentle landing costs nothing.
+	CHECK_FALSE(registry.all_of<Manifest::World::Damage>(ship));
+	CHECK_FALSE(registry.all_of<Manifest::World::Arrears>(ship));
+
+	// Lifted again and asked for the pad, the pilot dives at it at 6 m/s: the hull's bill, 16,000 at
+	// the starter's 20 tonnes, is the ship's arrears at Phestos once it is clamped.
+	REQUIRE(Answer(model, world, model.Undock()) == Result::Succeeded);
+	for (int step = 0; step < 60 * 10 && registry.all_of<Dock::Docking>(ship); ++step)
+		(void)pilot.Toward(lifted);
+	REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
+	REQUIRE(Answer(model, world, model.Travel("VenueKaupangr")) == Result::Succeeded);
+	for (int step = 0; step < 60 && model.View().ships.front().leg != "Arriving"; ++step)
+		(void)pilot.Toward(lifted);
+	REQUIRE(model.View().ships.front().leg == "Arriving");
+	constexpr double kHotDogSpeed = 6.0;
+	for (int step = 0; step < 60 * 30 && !registry.all_of<Manifest::World::Damage>(ship); ++step)
+		pilot.Dive(kHotDogSpeed);
+	REQUIRE(registry.all_of<Manifest::World::Damage>(ship));
+	CHECK(pilot.To(over(kOver)));
+	for (int step = 0; step < 60 * 120 && registry.all_of<Dock::Docking>(ship) &&
+	                   registry.get<Dock::Docking>(ship).stage != Dock::Stage::Docked;
+	     ++step)
+		(void)pilot.Toward(onIt);
+	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
+	world.Step();
+	model.Refresh();
+	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
+	CHECK_FALSE(registry.all_of<Manifest::World::Damage>(ship));
+	REQUIRE(registry.all_of<Manifest::World::Arrears>(ship));
+	CHECK(registry.get<Manifest::World::Arrears>(ship).owed >= 4'000);
+	CHECK(registry.get<Manifest::World::Arrears>(ship).owed <= 64'000);
 	CHECK(Answer(model, world, model.Helm(false)) == Result::Succeeded);
 	CHECK_FALSE(model.AtHelm());
 	CHECK_FALSE(model.Readout().held);

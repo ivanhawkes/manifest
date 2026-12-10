@@ -19,6 +19,7 @@
 #include <jettison/ai/Steering.h>
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
+#include <jettison/math/Integer.h>
 #include <jettison/physics/Components.h>
 #include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
@@ -59,6 +60,13 @@ namespace Physics = Jettison::Physics;
 namespace Sim = Jettison::Sim;
 
 constexpr double kMilligramsPerKilogram = 1.0e6;
+
+// A closing speed is billed to the nearest millimetre a second, the one conversion from the physics's
+// floats (D-156); the bill's rate is for tonnes and metres, so its divisor is a tonne's kilograms and a
+// metre's millimetres squared.
+constexpr double kMillimetresPerMetre = 1000.0;
+constexpr std::int64_t kKilogramsPerTonne = 1000;
+constexpr std::int64_t kSquareMillimetresPerSquareMetre = 1'000'000;
 
 // The fuel a cruise's start must leave aboard past what its settled course burns beyond the
 // admission's, a gram, as a policy's estimate keeps.
@@ -425,6 +433,23 @@ void PayArrears(SimWorld &world, const Rules &rules, entt::entity ship, World::A
 		        .shipId = registry.get<World::Identity>(ship).id,
 		        .placeId = record.dockedAt,
 		        .credits = -owed});
+}
+
+
+// The ship's damage bill moved into its arrears at the venue it is docked at, which begin now if it
+// owed none (D-156), so they are held, accrue and are seized for as any other. A ship not docked keeps
+// it.
+void SettleDamage(entt::registry &registry, entt::entity ship, std::uint64_t step)
+{
+	const auto *pDamage = registry.try_get<const World::Damage>(ship);
+	if (!pDamage || registry.get<const World::Ship>(ship).dockedAt.empty())
+		return;
+	const auto *pArrears = registry.try_get<const World::Arrears>(ship);
+	const World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
+	registry.emplace_or_replace<World::Arrears>(
+	    ship, Jettison::Math::SaturatingAdd(arrears.owed, pDamage->bill), arrears.carry,
+	    pArrears ? arrears.since : step);
+	registry.remove<World::Damage>(ship);
 }
 
 
@@ -880,6 +905,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			{
 				record.dockedAt = journey.venueId;
 				journey.leg = Leg::Arrived;
+				SettleDamage(registry, ship, world.Clock().Step());
 			}
 			return;
 		}
@@ -961,6 +987,59 @@ void AdvanceAll(SimWorld &world, const Rules &rules)
 		const std::string dockedAt = world.Registry().get<const World::Ship>(ship).dockedAt;
 		Advance(world, rules, ship);
 		Report(world, ship, dockedAt);
+	}
+}
+
+
+// What a hull of that many kilograms owes for a contact that closed at that speed, in whole credits: 0
+// below the tuning's safe speed, and above it the rate for each tonne and each square metre a second
+// the speed is past it (D-156). A bill past the credits' range is the most they hold.
+std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, float closingSpeed)
+{
+	const auto rounded = [](double value)
+	{ return Jettison::Math::SaturatingCast<std::int64_t>(std::round(value)); };
+	const std::int64_t excess = rounded(static_cast<double>(closingSpeed) * kMillimetresPerMetre) -
+	                            rounded(tuning.safeSpeed * kMillimetresPerMetre);
+	if (excess <= 0)
+		return 0;
+	const std::optional<std::int64_t> rate = Jettison::Math::MulDiv(
+	    rounded(kilograms), tuning.creditsPerTonneSpeedSquared, 1, Jettison::Math::Round::Down);
+	const std::optional<std::int64_t> square =
+	    Jettison::Math::MulDiv(excess, excess, 1, Jettison::Math::Round::Down);
+	if (!rate || !square)
+		return Core::kMaxCredits;
+	return Jettison::Math::MulDiv(
+	           *rate, *square, kKilogramsPerTonne * kSquareMillimetresPerSquareMetre,
+	           Jettison::Math::Round::HalfUp)
+	    .value_or(Core::kMaxCredits);
+}
+
+
+// Each contact the step's physics began between a ship's hull and anything else, a sensor's not, bills
+// the hull its owner's repair (D-156): both of two ships, each its own. The bill is the hull's, held
+// until the ship is docked.
+void BillContacts(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	for (const Physics::ContactEvent &contact : rules.fleet.Physics().Contacts())
+	{
+		if (contact.phase != Physics::ContactPhase::Began || contact.sensor)
+			continue;
+		for (const entt::entity entity : {contact.first, contact.second})
+		{
+			const auto *pShip = registry.try_get<const World::Ship>(entity);
+			if (!pShip)
+				continue;
+			const Core::ShipClassSpec *pHull = Content::FindHull(rules.content, pShip->hullId);
+			JETTISON_VERIFY(pHull != nullptr);
+			const std::int64_t bill =
+			    RepairBill(rules.content.tuning.damage, pHull->mass.value_or(0.0), contact.speed);
+			if (bill == 0)
+				continue;
+			World::Damage &damage = registry.get_or_emplace<World::Damage>(entity);
+			damage.bill = Jettison::Math::SaturatingAdd(damage.bill, bill);
+			SettleDamage(registry, entity, world.Clock().Step());
+		}
 	}
 }
 
@@ -1533,16 +1612,16 @@ Fleet &Register(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What its engine commands write, besides its own.
-	     .access =
-	         Access::Of<
-	             World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
-	             Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
-	             Space::Gate, Sim::InFrame, Sim::Helm>()
-	             .Writing<
-	                 World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
-	                 Dock::Docking, Dock::Berth, Dock::Platform, Ai::Destination, Space::Cruising,
-	                 Sim::Transform, Sim::Helm, Physics::Body, Physics::Velocity, Physics::LocalFrame,
-	                 Physics::OnRails, Physics::FlightControls, Space::Transit, Space::Gate>(),
+	     .access = Access::Of<
+	                   World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
+	                   Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
+	                   Space::Gate, Sim::InFrame, Sim::Helm>()
+	                   .Writing<
+	                       World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
+	                       World::Damage, World::Arrears, Dock::Docking, Dock::Berth, Dock::Platform,
+	                       Ai::Destination, Space::Cruising, Sim::Transform, Sim::Helm, Physics::Body,
+	                       Physics::Velocity, Physics::LocalFrame, Physics::OnRails,
+	                       Physics::FlightControls, Space::Transit, Space::Gate>(),
 	     .after =
 	         {std::string{Dock::Docks::kSystemName}, std::string{Space::CruiseTravel::kSystemName},
 	          std::string{Space::Gates::kSystemName}},
@@ -1559,6 +1638,15 @@ Fleet &Register(
 	     .after = {std::string{kSystem}},
 	     .run = [&world](entt::registry &, double) { Expire(world); }},
 	    {.next = [](const SimWorld &target) { return ExpireNext(target); }});
+
+	// Nothing to bill in a step physics is quiet in, as it begins no contact then.
+	world.RegisterSystem(
+	    {.name = std::string{kDamageSystem},
+	     .phase = Jettison::Ecs::TickPhase::Simulation,
+	     .access = Access::Of<World::Ship>().Writing<World::Damage, World::Arrears>(),
+	     .after = {std::string{Physics::PhysicsWorld::kSystemName}, std::string{kSystem}},
+	     .run = [rules, &world](entt::registry &, double) { BillContacts(world, *rules); }},
+	    {.next = [](const SimWorld &) { return std::numeric_limits<std::uint64_t>::max(); }});
 	return rules->fleet;
 }
 

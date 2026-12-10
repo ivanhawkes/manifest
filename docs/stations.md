@@ -26,7 +26,7 @@ standing jobs that pay these charges are in [policies](policies.md).
 | Opened tote | A [tote](glossary.md#tote) of oxygen or cartridges opened to resupply the ship. It stays in the hold, taking its tote of room, until used up, and cannot be sold or unloaded. |
 | Fees | A venue's posted charges (`World::Fees`): a docking fee and an hourly berth fee for each pad class, a berth fee for each connected occupant-hour, and the yearly interest rate on arrears. |
 | [Pricing level](glossary.md#pricing-level) | An AI-run venue's fees as a share of the defaults, in basis points (`World::Pricing`), moved once a day by its occupancy. |
-| [Arrears](glossary.md#arrears) | What a docked ship's company could not pay of its berth fees (`World::Arrears`): owed to the venue, growing by daily interest, and holding the ship until paid. |
+| [Arrears](glossary.md#arrears) | What a docked ship's company could not pay of its berth fees, or owes for its hull's repair ([D-156](decision-ledger.md#d-156)) (`World::Arrears`): owed to the venue, growing by daily interest, and holding the ship until paid. |
 | [Seizure](glossary.md#seizure) | The venue selling a ship's cargo at its live bids to pay arrears that have stood too long. |
 
 ## How it works
