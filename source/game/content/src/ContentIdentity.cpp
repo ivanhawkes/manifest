@@ -35,9 +35,7 @@ ContentIdentity BuildContentIdentity(
 
 	ContentIdentity identity;
 	identity.manifest = writer.Finish(kContentManifestFormat);
-	identity.fingerprint = Jettison::Core::Fnv1a64(
-	    std::string_view{
-	        reinterpret_cast<const char *>(identity.manifest.data()), identity.manifest.size()});
+	identity.fingerprint = Jettison::Core::Fnv1a64(identity.manifest);
 	return identity;
 }
 

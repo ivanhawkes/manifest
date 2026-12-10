@@ -3,6 +3,7 @@
 
 #include <string>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/core/Version.h>
 #include <jettison/vfs/FileSystem.h>
 
@@ -47,8 +48,7 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	}
 	const auto metadata = pack.Read("mod.yaml");
 	REQUIRE(metadata.has_value());
-	const YAML::Node mod =
-	    YAML::Load(std::string(reinterpret_cast<const char *>(metadata->data()), metadata->size()));
+	const YAML::Node mod = YAML::Load(std::string{Jettison::Core::AsText(*metadata)});
 	CHECK(mod["version"].as<int>() == 1);
 	CHECK(mod["name"].as<std::string>() == "Manifest");
 	CHECK(mod["engine"].as<std::string>() == std::string(Jettison::Core::EngineVersion()));

@@ -15,6 +15,7 @@
 #include <utility>
 
 #include <jettison/core/Assert.h>
+#include <jettison/core/Bytes.h>
 #include <jettison/core/File.h>
 #include <jettison/core/Hash.h>
 #include <jettison/core/Log.h>
@@ -127,19 +128,10 @@ void RegisterTypes()
 }
 
 
-template <typename Byte> std::uint64_t Checksum(std::span<const Byte> bytes)
-{
-	return Jettison::Core::Fnv1a64(
-	    std::string_view{reinterpret_cast<const char *>(bytes.data()), bytes.size()});
-}
-
-
 // A record as its file holds it, its checksum after it, low byte first.
 std::vector<std::byte> Framed(std::vector<std::byte> record)
 {
-	const std::uint64_t checksum = Checksum(std::span<const std::byte>{record});
-	for (std::size_t index = 0; index < kChecksumBytes; ++index)
-		record.push_back(static_cast<std::byte>((checksum >> (8 * index)) & 0xffu));
+	Jettison::Core::AppendLittleEndian(record, Jettison::Core::Fnv1a64(record), kChecksumBytes);
 	return record;
 }
 
@@ -168,11 +160,10 @@ Contents ReadFile(const std::filesystem::path &path, std::uintmax_t limit)
 	in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size));
 	if (!in)
 		throw std::runtime_error{std::format("{} cannot be read", path.string())};
-	std::uint64_t checksum = 0;
-	for (std::size_t index = 0; index < kChecksumBytes; ++index)
-		checksum |= std::to_integer<std::uint64_t>(bytes[size - kChecksumBytes + index]) << (8 * index);
+	const std::uint64_t checksum = Jettison::Core::LoadLittleEndian(
+	    std::span{bytes}.subspan(size - kChecksumBytes), kChecksumBytes);
 	bytes.resize(size - kChecksumBytes);
-	if (checksum != Checksum(std::span<const std::byte>{bytes}))
+	if (checksum != Jettison::Core::Fnv1a64(bytes))
 		throw std::runtime_error{
 		    std::format("{} is damaged: its checksum is not its contents'", path.string())};
 	return {std::move(bytes), checksum};
@@ -254,8 +245,9 @@ void Hold(const std::filesystem::path &root, const Identity &made, const Identit
 	}
 	if (made.content != running.content)
 		refuse(
-		    "content", std::format("{:016x}", Checksum(std::span<const std::uint8_t>{made.content})),
-		    std::format("{:016x}", Checksum(std::span<const std::uint8_t>{running.content})),
+		    "content",
+		    std::format("{:016x}", Jettison::Core::Fnv1a64(std::as_bytes(std::span{made.content}))),
+		    std::format("{:016x}", Jettison::Core::Fnv1a64(std::as_bytes(std::span{running.content}))),
 		    FirstDefinitionDiffering(made, running));
 }
 
@@ -514,7 +506,7 @@ void Journal::Flush()
 	JETTISON_VERIFY(record.size() + kChecksumBytes <= kMaxBatchBytes);
 	Catalogue next = m_catalogue;
 	next.head = batch.sequence;
-	next.headId = Checksum(std::span<const std::byte>{record});
+	next.headId = Jettison::Core::Fnv1a64(record);
 	next.step = m_at;
 	Publish(std::move(next), Numbered(m_root, kJournalName, batch.sequence), Framed(record));
 	m_ran.clear();
@@ -543,8 +535,7 @@ void Journal::Snapshot(Jettison::Sim::SimWorld &world)
 		    "and is not written",
 		    state.size(), m_storage.snapshotBytes)};
 	Catalogue next = m_catalogue;
-	next.snapshots.push_back(
-	    {next.head, next.headId, Checksum(std::span<const std::byte>{state}), next.step});
+	next.snapshots.push_back({next.head, next.headId, Jettison::Core::Fnv1a64(state), next.step});
 	if (next.snapshots.size() > kKeptSnapshots)
 		next.snapshots.erase(next.snapshots.begin());
 	const std::vector<std::byte> file = Framed(std::move(state));

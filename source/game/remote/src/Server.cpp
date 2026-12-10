@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <utility>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/core/Log.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/net/Key.h>
@@ -144,7 +145,7 @@ std::uint16_t Server::Port() const
 
 bool Server::Verify(Jettison::Net::SessionId id, std::span<const std::byte> credential)
 {
-	const std::string_view token{reinterpret_cast<const char *>(credential.data()), credential.size()};
+	const std::string_view token = Jettison::Core::AsText(credential);
 	std::optional<Credential> resolved = Resolve(m_tokens, token);
 	if (!resolved || resolved->locked || IsNpc(m_hosted, *resolved))
 		return false;
