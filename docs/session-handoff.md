@@ -3,56 +3,49 @@
 Where Manifest stands and what comes next. How each task went is in [history](history.md); the
 open work, in order, is the [task queue](kanban/README.md).
 
-## Where things stand — 2026-12-10
+## Where things stand — 2026-12-11
 
-The day went to a review-driven clean-up of both repositories; L81 waits behind it. Both repositories'
-`feature-base` are pushed, and Manifest is pinned at Jettison `47ad4ee0`.
+Both repositories' `feature-base` are pushed: Jettison `c65e787b`, Manifest `4448ea8`, pinned at Jettison
+`3ddbb4c2`. Every lane is parked on `feature-base` (each `build/lane.md` says so), except Manifest lane C, which
+holds the queued Codex module reviews.
 
-- **Done and merged (both repositories):**
-  - The [DRY and YAGNI audit](../../jettison/docs/reviews/dry-yagni.md) of both repositories, taken up whole (the user's):
-    every finding fixed, kept with a recorded reason, or kept as planned work. Shared helpers in Jettison's core, math,
-    time, sim, reflect and `Jettison::TestSupport`, and Manifest's copies moved onto them; `market`, `EntityStore`
-    and the unused effect engines deleted (D-152); Manifest's scripts are Jettison's, found through
-    `scripts/lib/jettison.sh` from the build's own Jettison.
-  - Jettison's first-round module-review fixes for audio, scene, transit, host, dock, ai (but 2), ui, app and script
-    (but 1); Jettison's second Codex pass stopped after nine modules, at the user's word.
-  - Rules the user set: a dependency is used through its own interface, never wrapped without a compelling reason
-    (Jettison's coding standards, "Dependencies"); cross-reviews and module reviews check for DRY, YAGNI and wrappers,
-    and leave alone what an open card plans (Jettison's `scripts/cross-review-prompt.md`, `module-review-prompt.md`).
-  - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) is placed first, with the user's
-    answers on latency (320 ms), rubber-banding and docking recorded on its card.
-- **Paused at the usage limit (later on 2026-12-10), at the user's word to start nothing new:** every agent was stopped;
-  each lane's `build/lane.md` says what it holds. Pushed: Jettison `8cbfe4f8`, Manifest `f8c6a00`. Manifest lane D holds
-  the host follow-ups and a pin to Jettison `8cbfe4f`, rebased but not merged: its company and fixture suites failed
-  after the rebase (likely the steering hash ai 1 moved); check and re-pin before merging. The worktree agent (ai 2,
-  dock 4, script 1) is under `jettison/.claude/worktrees/`, unmerged.
-- **Was running before that:** (each lane's `build/lane.md` says what it holds):** Jettison lanes B and C, render
-  findings 12–22 and 1–11 (B also re-runs the steering benchmark for `docs/ai.md`'s costs); lane D, input, jobs,
-  profile, ecs and devtools; an agent worktree under `jettison/.claude/worktrees/`, ai 2, dock 4 and script 1 as the
-  user settled them (iterated projection, least-bad course; a departure stalled 30 s handed back with an event; old
-  script modules load with a warning); Manifest lane D, host findings 1 and 3 in Manifest's code. A lane whose agent
-  ended without merging is rebased onto `feature-base`, rebuilt, tested and fast-forwarded.
-- **Still to do, in order:**
-  1. Jettison's remaining first-round review findings: resource, vfs, core, platform, reflect, time, geometry,
-     serialise, net, sim, animation, physics, spatial, math 2 (`Random::FromKeys`, with Manifest's two `Policy`
-     sites), audio 4's rest (a playlist piece prepared off the frame thread); sim 1 changes Manifest's services too.
-  2. Manifest: pin past it all (ai 1 moved the steering replay hash; expect Manifest's hashes that ride on steering
-     to move, each shown to be that), dock 4's `Departing` step handing a stalled ship to its standing policy, and
-     `ci.sh` configuring before it reads Jettison's `gate.sh` (it reads it first, so the run after a pin change uses the
-     old copy).
-  3. Tidy and the full gate in both repositories (Jettison `--werror --asan`), then push Jettison, then Manifest.
-     Time the cook: it moved to the worker pool and may use fewer threads.
-  4. The cross-review of the day's work, when Codex's budget allows.
-- **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1` in front of `heavy.sh`; the gate
-  keeps the lock.
-- **Codex:** Manifest's first module reviews start after the weekly reset (about 18:15), run from `manifest.lane-c`
-  with `build/reviews/modules/codex/run.sh` (leaves first, `python3 ../jettison/scripts/module-review.py --repo .`
-  for the queue); records go to a new `docs/reviews/`. Pause early rather than leave a module locked halfway.
-- **Open from L01's work, 2026-12-09:** no full gate on the Discord commits (`febf94d`, `6377c5e`); the endpoint has not met
-  the real Discord, Caddy or OPNsense; an install made before must move its token file to `accounts/tokens`.
-- Health and happiness multiply (D-153), and player governors set their regions' fines (D-154, [L83](kanban/01-to-do/economy/p3-ft-l83-fines-set-by-a-regions-governor.md)).
-- The queue: [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) first, then
-  [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s capacity profile and first soak.
+- **Done (2026-12-10 and 11):**
+  - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), piloting a ship by hand,
+    locally and on a server, closed in eight stages across both repositories; its card holds the record. Left
+    for [L84](kanban/01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md): the docks' lift
+    and clamp predicted on the client. Not checked by anyone yet: real joysticks and a HOTAS, and the helm's
+    view on screen (lighting, camera framing, the streamed ships drawn).
+  - The review-driven clean-up of both repositories: every first-round Jettison module-review finding and every
+    [DRY and YAGNI](../../jettison/docs/reviews/dry-yagni.md) finding fixed or kept with a reason; the first
+    round of the day's Codex cross-review (Jettison's build and scripts scope) fixed; the rest of that
+    cross-review skipped at the user's word.
+  - Fixes found on the way: Manifest's gate dropped every flag at the lock (its "full" gates ran without
+    `--werror`, ASan or tidy until 7167f90); the cook did not re-cook when its own code changed (now keyed on
+    the cook's build ID, and a changed or missing output is cooked again); the docks' autopilot was pushed
+    into a deck by another ship's separation; a player-owned gate's owner was not saved.
+  - Both gates run only what a change reaches (Jettison's `scripts/affected.py`, from CMake's target graph);
+    `--full` runs everything. Rules from the user: run only the suites a change touches, and a pin proof
+    re-runs only the suites whose pins moved.
+- **Next, in order (the user's, 2026-12-11):**
+  1. **Manifest's content validators out of the top directory.** The scoped gate measured a one-comment change
+     to `Travel.cpp` at 550 s against 554 s for everything: every test that reads the staged mod directory
+     depends on the top directory's custom targets, among them `manifest_validate_mod` and
+     `manifest_validate_pack`, which depend on `manifest-validate`, which links travel, so content, world and
+     every `fixture_*` suite are reached by any travel change. Move those targets where the tests that need
+     them name them, so a test depends on what it reads; re-measure the travel change.
+  2. **ASan leaves the routine gate:** in both repositories a routine gate runs without `--asan`; ASan runs
+     with `--full` at the end of a card or a stage (`--full --asan`, with `--tidy` in Manifest). Update
+     `scripts/ci.sh`'s usage, `docs/build-and-gates.md` in both repositories and Jettison's AGENTS.md gate
+     line, once each. Under ASan the travel suite alone takes about 245 s.
+- **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
+  finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
+  reviews at once on 2026-12-10, so run two at a time); [J113](../../jettison/docs/kanban/01-to-do/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)
+  (GPU objects owned by RAII types, the user's "soon"); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
+  capacity profile and first soak; [L84](kanban/01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md);
+  [L83](kanban/01-to-do/economy/p3-ft-l83-fines-set-by-a-regions-governor.md).
+- **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1`; the gate keeps the lock.
+- **Open from L01's work, 2026-12-09:** the Discord endpoint has not met the real Discord, Caddy or OPNsense; an
+  install made before must move its token file to `accounts/tokens`.
 
 - All five [stages](glossary.md#stage) are closed. The last, persistence, recovery and the
   distribution, closed on 2026-11-25, and its cross-review ended after round 6
