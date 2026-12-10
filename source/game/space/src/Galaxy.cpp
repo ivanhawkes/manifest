@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include <jettison/math/Vector.h>
 #include <jettison/serialise/Archive.h>
 #include <manifest/space/StarSystem.h>
 
@@ -35,7 +36,6 @@ Exit ExitOf(const Galaxy &galaxy, std::size_t lane, bool fromA)
 } // namespace
 
 
-
 int Galaxy::Find(std::string_view systemName) const
 {
 	for (std::size_t index = 0; index < systems.size(); ++index)
@@ -43,7 +43,6 @@ int Galaxy::Find(std::string_view systemName) const
 			return static_cast<int>(index);
 	return -1;
 }
-
 
 
 void Resolve(Galaxy &galaxy)
@@ -60,8 +59,7 @@ void Resolve(Galaxy &galaxy)
 			Refuse(galaxy, "system " + std::to_string(index) + " has no name");
 		if (!indices.emplace(system.name, index).second)
 			Refuse(galaxy, "system '" + system.name + "' is listed twice");
-		if (!std::isfinite(system.position.x) || !std::isfinite(system.position.y) ||
-		    !std::isfinite(system.position.z))
+		if (!Jettison::Math::IsFinite(system.position))
 			Refuse(galaxy, "system '" + system.name + "' is nowhere");
 	}
 	if (galaxy.tollPerLightYear < 0)
@@ -112,12 +110,12 @@ Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres)
 }
 
 
-
 void CheckJumpPoints(const Galaxy &galaxy, std::size_t system, const StarSystem &starSystem)
 {
 	const GalaxySystem &entry = galaxy.systems.at(system);
 	if (starSystem.name != entry.name)
-		Refuse(galaxy, "system '" + entry.name + "' is given the system named '" + starSystem.name + "'");
+		Refuse(
+		    galaxy, "system '" + entry.name + "' is given the system named '" + starSystem.name + "'");
 	for (const Exit &exit : Exits(galaxy, system))
 	{
 		const int body = starSystem.Find(exit.jumpPoint);

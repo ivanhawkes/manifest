@@ -20,6 +20,7 @@
 
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Definitions.h>
+#include <jettison/math/Vector.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/Snapshot.h>
@@ -39,6 +40,11 @@ namespace Manifest::Content
 {
 namespace
 {
+using Jettison::Math::FiniteNonNegative;
+using Jettison::Math::FinitePositive;
+using Jettison::Math::FiniteWithin;
+
+
 template <typename T> std::vector<const T *> All(const Jettison::Sim::DefinitionRegistry &registry)
 {
 	std::vector<const T *> definitions;
@@ -63,12 +69,6 @@ template <typename Range, typename Value, typename Projection>
 bool Contains(const Range &range, const Value &value, Projection projection)
 {
 	return std::ranges::find(range, value, projection) != std::ranges::end(range);
-}
-
-
-bool Positive(double value)
-{
-	return std::isfinite(value) && value > 0.0;
 }
 
 
@@ -217,16 +217,18 @@ void CheckItems(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		checker.Require(
 		    ages.contains(item.ageId), "ageId", std::format("'{}' names no age", item.ageId));
 		checker.Require(item.unitType.has_value(), "unitType", "is required");
-		checker.Require(Positive(item.unitsPerCubicMetre), "unitsPerCubicMetre", "must be above 0");
-		checker.Require(Positive(item.density), "density", "must be above 0");
 		checker.Require(
-		    Positive(item.packFactor) && item.packFactor <= 1.0, "packFactor", "must be in (0, 1]");
+		    FinitePositive(item.unitsPerCubicMetre), "unitsPerCubicMetre", "must be above 0");
+		checker.Require(FinitePositive(item.density), "density", "must be above 0");
+		checker.Require(
+		    FinitePositive(item.packFactor) && item.packFactor <= 1.0, "packFactor",
+		    "must be in (0, 1]");
 
 		// A tote is priced by the units it holds, so they must be what it weighs: authored figures
 		// are rounded to six significant digits.
 		constexpr double kPackedTolerance = 0.001;
 		const std::optional<double> packed =
-		    item.unitType && Positive(item.density) && Positive(item.packFactor)
+		    item.unitType && FinitePositive(item.density) && FinitePositive(item.packFactor)
 		        ? PackedUnitsPerCubicMetre(item)
 		        : std::nullopt;
 		checker.Require(
@@ -378,20 +380,20 @@ void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		checker.Require(
 		    hull.scrubberCartridges.value_or(1) >= 1, "scrubberCartridges", "must be at least 1");
 		checker.Require(
-		    Positive(hull.pelletMagazine.value_or(1.0)), "pelletMagazine", "must be above 0");
+		    FinitePositive(hull.pelletMagazine.value_or(1.0)), "pelletMagazine", "must be above 0");
 		const auto *pDrive = FindAuthored(registry, hull.driveId, &DriveDefinition::driveId);
 		checker.Require(pDrive != nullptr, "driveId", std::format("'{}' names no drive", hull.driveId));
 		if (hull.oxygenTanks)
 		{
 			checker.Require(!hull.oxygenTanks->empty(), "oxygenTanks", "holds none");
 			for (const double capacity : *hull.oxygenTanks)
-				checker.Require(Positive(capacity), "oxygenTanks", "a capacity must be above 0");
+				checker.Require(FinitePositive(capacity), "oxygenTanks", "a capacity must be above 0");
 		}
 
 		// Jolt keeps a body's mass as a float, which must hold it above 0.
 		const double mass = hull.mass.value_or(1.0);
 		checker.Require(
-		    Positive(mass) && mass <= std::numeric_limits<float>::max() &&
+		    FinitePositive(mass) && mass <= std::numeric_limits<float>::max() &&
 		        static_cast<float>(mass) >= std::numeric_limits<float>::min(),
 		    "mass", "must be above 0 and within a float's normal range");
 	}
@@ -479,20 +481,20 @@ void CheckDrives(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		At<DriveDefinition>(checker, name, drive.driveId);
 		checker.Require(!drive.driveId.empty(), "driveId", "is required");
 		checker.Require(
-		    !drive.exhaustKms || Positive(*drive.exhaustKms), "exhaustKms",
+		    !drive.exhaustKms || FinitePositive(*drive.exhaustKms), "exhaustKms",
 		    "must be above 0, or left out for a drive with no reaction mass");
 		const auto *pItem = FindAuthored(registry, drive.pelletItemId, &Core::ItemNode::itemId);
 		checker.Require(
 		    pItem != nullptr &&
 		        (pItem->unitType == Core::TradeUnit::Kilogram ||
-		         (pItem->unitType == Core::TradeUnit::Unit && Positive(pItem->density) &&
-		          Positive(pItem->packFactor) && Positive(pItem->unitsPerCubicMetre))),
+		         (pItem->unitType == Core::TradeUnit::Unit && FinitePositive(pItem->density) &&
+		          FinitePositive(pItem->packFactor) && FinitePositive(pItem->unitsPerCubicMetre))),
 		    "pelletItemId",
 		    std::format(
 		        "'{}' names no item traded by the kilogram, or by the unit with its mass",
 		        drive.pelletItemId));
 		checker.Require(
-		    Positive(drive.pelletMilligramsPerTonneKms), "pelletMilligramsPerTonneKms",
+		    FinitePositive(drive.pelletMilligramsPerTonneKms), "pelletMilligramsPerTonneKms",
 		    "must be above 0");
 		checker.Require(drive.curveExponent >= 0, "curveExponent", "must not be below 0");
 
@@ -505,19 +507,18 @@ void CheckDrives(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        "must be finite and at least a station's reach, {} m",
 		        Manifest::Space::CruiseTravel::kStationReach));
 		checker.Require(
-		    !drive.bodyExclusionRadius || Positive(*drive.bodyExclusionRadius), "bodyExclusionRadius",
+		    !drive.bodyExclusionRadius || FinitePositive(*drive.bodyExclusionRadius),
+		    "bodyExclusionRadius",
 		    "must be above 0, or left out for a drive that may thrust near a populated body");
 		// Health and happiness run from 0 to 100. The most a fine may be keeps it, raised by the most a
 		// HealthFine may be, within the ledger.
 		constexpr double kMostCondition = 100.0;
 		constexpr std::int64_t kMostFineCredits = 1'000'000'000'000;
-		const auto within = [](double value, double most)
-		{ return std::isfinite(value) && value >= 0.0 && value <= most; };
 		checker.Require(
 		    !drive.override ||
 		        (drive.override->fineCredits >= 0 && drive.override->fineCredits <= kMostFineCredits &&
-		         within(drive.override->health, kMostCondition) &&
-		         within(drive.override->happiness, kMostCondition)),
+		         FiniteWithin(drive.override->health, 0.0, kMostCondition) &&
+		         FiniteWithin(drive.override->happiness, 0.0, kMostCondition)),
 		    "override", std::format("needs a fine in [0, {}] and harms in [0, 100]", kMostFineCredits));
 		if (drive.cruise)
 			for (const auto &[crew, profile] :
@@ -736,18 +737,6 @@ std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
 }
 
 
-bool Fraction(double value)
-{
-	return std::isfinite(value) && value >= 0.0 && value <= 1.0;
-}
-
-
-bool NotNegative(double value)
-{
-	return std::isfinite(value) && value >= 0.0;
-}
-
-
 // The longest economic turn: a year of simulation seconds, so its steps fit any count.
 constexpr double kMaxIntervalSeconds = 365.0 * 24.0 * 3'600.0;
 
@@ -790,7 +779,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		const TuningDefinition &tuning = *registry.Find<TuningDefinition>(name);
 		At<TuningDefinition>(checker, name, name);
 		checker.Require(
-		    Positive(tuning.economy.intervalSeconds) &&
+		    FinitePositive(tuning.economy.intervalSeconds) &&
 		        tuning.economy.intervalSeconds <= kMaxIntervalSeconds,
 		    "economy.intervalSeconds", "must be above 0 and at most a year");
 		const WageTaxTuning &wageTax = tuning.economy.wageTax;
@@ -800,7 +789,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "economy.wageTax", "needs 0 <= minBps <= initialBps <= maxBps <= 10000");
 		checker.Require(
 		    wageTax.stepBps >= 0 && wageTax.stepBps <= Core::kWholeBps &&
-		        NotNegative(wageTax.reservePerPerson) && wageTax.surplusBps >= Core::kWholeBps &&
+		        FiniteNonNegative(wageTax.reservePerPerson) && wageTax.surplusBps >= Core::kWholeBps &&
 		        wageTax.surplusBps <= 1'000'000,
 		    "economy.wageTax",
 		    "needs stepBps in [0, 10000], reservePerPerson at least 0 and surplusBps in [10000, "
@@ -808,9 +797,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		const BasicIncomeTuning &basicIncome = tuning.economy.basicIncome;
 		checker.Require(
 		    basicIncome.step >= 0 && basicIncome.most >= basicIncome.step &&
-		        basicIncome.most <= 1'000'000 && NotNegative(basicIncome.needBelow) &&
+		        basicIncome.most <= 1'000'000 && FiniteNonNegative(basicIncome.needBelow) &&
 		        basicIncome.needBelow <= basicIncome.enoughAbove && basicIncome.enoughAbove <= 1.0 &&
-		        Positive(basicIncome.reserveDays),
+		        FinitePositive(basicIncome.reserveDays),
 		    "economy.basicIncome",
 		    "needs 0 <= step <= most <= 1000000, 0 <= needBelow <= enoughAbove <= 1 and reserveDays "
 		    "above "
@@ -822,7 +811,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		for (const NeedDefinition &need : tuning.needs)
 		{
 			checker.Require(
-			    NotNegative(need.healthLost), "needs",
+			    FiniteNonNegative(need.healthLost), "needs",
 			    std::format("'{}' healthLost must be at least 0", need.needId));
 			healthLost += need.healthLost;
 			checker.Require(!need.needId.empty(), "needs", "a needId is required");
@@ -830,10 +819,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    needs.insert(need.needId).second, "needs",
 			    std::format("'{}' is given twice", need.needId));
 			checker.Require(
-			    Positive(need.weight), "needs",
+			    FinitePositive(need.weight), "needs",
 			    std::format("'{}' weight must be above 0", need.needId));
 			checker.Require(
-			    Positive(need.perThousandPerDay), "needs",
+			    FinitePositive(need.perThousandPerDay), "needs",
 			    std::format("'{}' perThousandPerDay must be above 0", need.needId));
 			checker.Require(
 			    need.unit.has_value(), "needs", std::format("'{}' unit is required", need.needId));
@@ -869,10 +858,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    buckets.insert(bucket.bucketId).second, "optionalGoods",
 			    std::format("'{}' is given twice", bucket.bucketId));
 			checker.Require(
-			    NotNegative(bucket.premium), "optionalGoods",
+			    FiniteNonNegative(bucket.premium), "optionalGoods",
 			    std::format("'{}' premium must be at least 0", bucket.bucketId));
 			checker.Require(
-			    Positive(bucket.demandShare) && bucket.demandShare <= 1.0, "optionalGoods",
+			    FinitePositive(bucket.demandShare) && bucket.demandShare <= 1.0, "optionalGoods",
 			    std::format("'{}' demandShare must be in (0, 1]", bucket.bucketId));
 			for (const CategorySelection &selection : bucket.categories)
 			{
@@ -888,7 +877,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 
 		const ConditionTuning &condition = tuning.condition;
 		checker.Require(
-		    NotNegative(condition.initial) && condition.initial <= 100.0, "condition.initial",
+		    FiniteNonNegative(condition.initial) && condition.initial <= 100.0, "condition.initial",
 		    "must be in [0, 100]");
 		for (const auto &[rate, field] :
 		     {std::pair{condition.healthPerHour, "condition.healthPerHour"},
@@ -897,7 +886,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		      {tuning.happiness.newDays, "happiness.newDays"},
 		      {tuning.overwork.wearyDays, "overwork.wearyDays"},
 		      {tuning.overwork.restDays, "overwork.restDays"}})
-			checker.Require(Positive(rate), field, "must be above 0");
+			checker.Require(FinitePositive(rate), field, "must be above 0");
 
 		// The shares are written to a part in a thousand, so they sum to 1 within the binary error.
 		constexpr double kShareError = 1e-9;
@@ -908,7 +897,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    !people.classId.empty() && classes.insert(people.classId).second, "classes",
 			    "each needs a classId of its own");
 			checker.Require(
-			    Positive(people.people) && NotNegative(people.income) && NotNegative(people.wealth),
+			    FinitePositive(people.people) && FiniteNonNegative(people.income) &&
+			        FiniteNonNegative(people.wealth),
 			    "classes",
 			    std::format(
 			        "'{}' needs people above 0, and income and wealth not below", people.classId));
@@ -924,24 +914,27 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    "the people, the income and the wealth must each sum to 1");
 		}
 		const HappinessTuning &happiness = tuning.happiness;
-		checker.Require(Fraction(happiness.spendPerDay), "happiness.spendPerDay", "must be in [0, 1]");
 		checker.Require(
-		    NotNegative(happiness.possessions) && NotNegative(happiness.somethingNew) &&
-		        NotNegative(happiness.variety) &&
+		    FiniteWithin(happiness.spendPerDay, 0.0, 1.0), "happiness.spendPerDay",
+		    "must be in [0, 1]");
+		checker.Require(
+		    FiniteNonNegative(happiness.possessions) && FiniteNonNegative(happiness.somethingNew) &&
+		        FiniteNonNegative(happiness.variety) &&
 		        happiness.possessions + happiness.somethingNew + happiness.variety <= 100.0,
 		    "happiness", "its points must not be below 0 nor sum past 100");
 		checker.Require(
 		    needs.contains(happiness.varietyNeedId), "happiness.varietyNeedId", "names no need");
 		checker.Require(
-		    Fraction(condition.healthWorkFloor), "condition.healthWorkFloor", "must be in [0, 1]");
+		    FiniteWithin(condition.healthWorkFloor, 0.0, 1.0), "condition.healthWorkFloor",
+		    "must be in [0, 1]");
 		checker.Require(
-		    Fraction(condition.happinessWorkFloor), "condition.happinessWorkFloor",
+		    FiniteWithin(condition.happinessWorkFloor, 0.0, 1.0), "condition.happinessWorkFloor",
 		    "must be in [0, 1]");
 		HealthFine above{.belowHealth = 100.0, .fineBps = Core::kWholeBps};
 		for (const HealthFine &fine : tuning.healthFines)
 		{
 			checker.Require(
-			    Positive(fine.belowHealth) && fine.belowHealth < above.belowHealth &&
+			    FinitePositive(fine.belowHealth) && fine.belowHealth < above.belowHealth &&
 			        fine.fineBps > above.fineBps && fine.fineBps <= 1'000'000,
 			    "healthFines",
 			    "needs belowHealth falling from under 100 to above 0 and fineBps rising from over "
@@ -960,31 +953,32 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		const OverworkTuning &overwork = tuning.overwork;
 		checker.Require(
 		    overwork.maxBps > Core::kWholeBps && overwork.maxBps <= 100'000 &&
-		        NotNegative(overwork.happiness) && overwork.happiness <= 100.0 &&
-		        NotNegative(overwork.health) && overwork.health + healthLost <= 100.0 &&
-		        Fraction(overwork.workLost),
+		        FiniteNonNegative(overwork.happiness) && overwork.happiness <= 100.0 &&
+		        FiniteNonNegative(overwork.health) && overwork.health + healthLost <= 100.0 &&
+		        FiniteWithin(overwork.workLost, 0.0, 1.0),
 		    "overwork",
 		    "needs maxBps in (10000, 100000], happiness in [0, 100], workLost in [0, 1], and health "
 		    "not "
 		    "below 0 nor, with the needs' healthLost, past 100");
 		checker.Require(
-		    Positive(tuning.production.batchSeconds), "production.batchSeconds", "must be above 0");
+		    FinitePositive(tuning.production.batchSeconds), "production.batchSeconds",
+		    "must be above 0");
 		checker.Require(
-		    Fraction(tuning.production.wageShare) && tuning.production.wageShare < 1.0,
+		    FiniteWithin(tuning.production.wageShare, 0.0, 1.0) && tuning.production.wageShare < 1.0,
 		    "production.wageShare", "must be in [0, 1)");
 		checker.Require(
-		    Fraction(tuning.production.recipeWageShare), "production.recipeWageShare",
+		    FiniteWithin(tuning.production.recipeWageShare, 0.0, 1.0), "production.recipeWageShare",
 		    "must be in [0, 1]");
 		checker.Require(
 		    tuning.production.unsoldBatches >= 1 && tuning.production.unsoldBatches <= 1'000,
 		    "production.unsoldBatches", "must be in [1, 1000]");
 
 		checker.Require(
-		    Positive(tuning.lifeSupport.oxygenKilogramsPerOccupantDay),
+		    FinitePositive(tuning.lifeSupport.oxygenKilogramsPerOccupantDay),
 		    "lifeSupport.oxygenKilogramsPerOccupantDay", "must be above 0");
 		checker.Require(
-		    Positive(tuning.lifeSupport.cartridgeOccupantDays), "lifeSupport.cartridgeOccupantDays",
-		    "must be above 0");
+		    FinitePositive(tuning.lifeSupport.cartridgeOccupantDays),
+		    "lifeSupport.cartridgeOccupantDays", "must be above 0");
 		for (const auto &[itemId, unit, field] :
 		     {std::tuple{
 		          tuning.lifeSupport.oxygenItemId, Core::TradeUnit::Kilogram,
@@ -1000,30 +994,32 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		}
 		const FuelTuning &fuel = tuning.fuel;
 		checker.Require(
-		    NotNegative(fuel.tankTonnesPerTonne), "fuel.tankTonnesPerTonne", "must not be below 0");
+		    FiniteNonNegative(fuel.tankTonnesPerTonne), "fuel.tankTonnesPerTonne",
+		    "must not be below 0");
 		checker.Require(
-		    NotNegative(fuel.occupantKilograms), "fuel.occupantKilograms", "must not be below 0");
+		    FiniteNonNegative(fuel.occupantKilograms), "fuel.occupantKilograms", "must not be below 0");
 		checker.Require(
 		    !fuel.thrustSharesBps.empty() && std::ranges::all_of(
 		                                         fuel.thrustSharesBps, [](std::uint32_t bps)
 		                                         { return bps > 0 && bps <= Core::kWholeBps; }),
 		    "fuel.thrustSharesBps", "must name at least one, each in [1, 10000]");
 		checker.Require(
-		    Positive(fuel.legAllowanceSeconds), "fuel.legAllowanceSeconds", "must be above 0");
+		    FinitePositive(fuel.legAllowanceSeconds), "fuel.legAllowanceSeconds", "must be above 0");
 		checker.Require(
-		    Fraction(fuel.magazineFillShare), "fuel.magazineFillShare", "must be in [0, 1]");
+		    FiniteWithin(fuel.magazineFillShare, 0.0, 1.0), "fuel.magazineFillShare",
+		    "must be in [0, 1]");
 		checker.Require(
-		    Positive(tuning.autopilot.goodTradeShare) && tuning.autopilot.goodTradeShare <= 1.0,
+		    FinitePositive(tuning.autopilot.goodTradeShare) && tuning.autopilot.goodTradeShare <= 1.0,
 		    "autopilot.goodTradeShare", "must be above 0 and at most 1");
 		checker.Require(
 		    tuning.autopilot.haulersPerGood > 0, "autopilot.haulersPerGood", "must be above 0");
 		checker.Require(
-		    Positive(tuning.autopilot.cutLossHours), "autopilot.cutLossHours", "must be above 0");
+		    FinitePositive(tuning.autopilot.cutLossHours), "autopilot.cutLossHours", "must be above 0");
 		checker.Require(
-		    NotNegative(tuning.autopilot.volumeWeight), "autopilot.volumeWeight",
+		    FiniteNonNegative(tuning.autopilot.volumeWeight), "autopilot.volumeWeight",
 		    "must not be below 0");
 		checker.Require(
-		    std::ranges::all_of(tuning.autopilot.margins, Positive) &&
+		    std::ranges::all_of(tuning.autopilot.margins, FinitePositive) &&
 		        std::ranges::is_sorted(tuning.autopilot.margins, std::greater{}),
 		    "autopilot.margins", "must each be above 0, the best first");
 		checker.Require(
@@ -1049,14 +1045,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.market.listingFeeBps >= 0 && tuning.market.listingFeeBps <= Core::kWholeBps,
 		    "market.listingFeeBps", "must be in [0, 10000]");
 		checker.Require(
-		    NotNegative(tuning.market.orderLifeSeconds), "market.orderLifeSeconds",
+		    FiniteNonNegative(tuning.market.orderLifeSeconds), "market.orderLifeSeconds",
 		    "must be finite and not below 0");
 		checker.Require(
-		    Positive(tuning.market.salesWindowSeconds), "market.salesWindowSeconds", "must be above 0");
+		    FinitePositive(tuning.market.salesWindowSeconds), "market.salesWindowSeconds",
+		    "must be above 0");
 		checker.Require(
-		    Positive(tuning.market.reportDelaySeconds), "market.reportDelaySeconds", "must be above 0");
+		    FinitePositive(tuning.market.reportDelaySeconds), "market.reportDelaySeconds",
+		    "must be above 0");
 		checker.Require(
-		    Positive(tuning.market.farReportDelaySeconds), "market.farReportDelaySeconds",
+		    FinitePositive(tuning.market.farReportDelaySeconds), "market.farReportDelaySeconds",
 		    "must be above 0");
 		std::set<std::string, std::less<>> charged;
 		for (const ClassChargesTuning &fees : tuning.charges.padClasses)
@@ -1106,10 +1104,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.brokers.spreadBps >= 0 && tuning.brokers.spreadBps < 20000, "brokers.spreadBps",
 		    "must be in [0, 20000)");
 		checker.Require(
-		    Positive(tuning.concessions.termHours), "concessions.termHours", "must be above 0");
+		    FinitePositive(tuning.concessions.termHours), "concessions.termHours", "must be above 0");
 		checker.Require(
-		    Fraction(tuning.procurement.performanceSecurityRate), "procurement.performanceSecurityRate",
-		    "must be in [0, 1]");
+		    FiniteWithin(tuning.procurement.performanceSecurityRate, 0.0, 1.0),
+		    "procurement.performanceSecurityRate", "must be in [0, 1]");
 		const ProcurementTuning &procurement = tuning.procurement;
 		const auto window = [](std::uint32_t days, std::uint32_t least, std::uint32_t most)
 		{ return least >= 1 && least <= days && days <= most; };
@@ -1190,8 +1188,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        std::isfinite(ranks.upkeepMarkup) && ranks.upkeepMarkup > 0.0,
 		    "ranks", "needs upkeepDays and upkeepMarkup above 0 and keptDays from 1");
 		checker.Require(
-		    Fraction(ranks.upkeepFloor) && Fraction(ranks.climbKept) &&
-		        std::ranges::all_of(ranks.recycled, Fraction),
+		    FiniteWithin(ranks.upkeepFloor, 0.0, 1.0) && FiniteWithin(ranks.climbKept, 0.0, 1.0) &&
+		        std::ranges::all_of(
+		            ranks.recycled, [](double share) { return FiniteWithin(share, 0.0, 1.0); }),
 		    "ranks", "upkeepFloor, climbKept and each of recycled must be in [0, 1]");
 		checker.Require(
 		    ranks.recycled.empty() ||
@@ -1215,7 +1214,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    Ranked(registry, {skill.skillId, 1}) && ranked.insert(skill.skillId).second, "ranks",
 			    std::format("'{}' names no skill, or is given twice", skill.skillId));
 			checker.Require(
-			    NotNegative(skill.outputPerRank) && NotNegative(skill.happinessPerRank), "ranks",
+			    FiniteNonNegative(skill.outputPerRank) && FiniteNonNegative(skill.happinessPerRank),
+			    "ranks",
 			    std::format(
 			        "'{}' outputPerRank and happinessPerRank must be finite and not below 0",
 			        skill.skillId));
@@ -1552,7 +1552,7 @@ void CheckScenarios(
 			    region.governorId.empty() || organisations.contains(region.governorId), "regions",
 			    problem(std::format("governor '{}' names no organisation", region.governorId)));
 			checker.Require(
-			    NotNegative(region.population), "regions",
+			    FiniteNonNegative(region.population), "regions",
 			    problem("population must be finite and not below 0"));
 			checker.Require(
 			    region.householdFunds >= 0 && region.publicFunds >= 0 && region.employerFunds >= 0 &&
@@ -1561,7 +1561,7 @@ void CheckScenarios(
 			    "regions", problem("funds must be in [0, 2^62]"));
 			for (const double condition : {region.health, region.happiness})
 				checker.Require(
-				    NotNegative(condition) && condition <= 100.0, "regions",
+				    FiniteNonNegative(condition) && condition <= 100.0, "regions",
 				    problem("health and happiness must be in [0, 100]"));
 			for (const SkillRank &skill : region.skills)
 				checker.Require(
@@ -1653,7 +1653,7 @@ void CheckScenarios(
 				    goods.insert(entry.itemId).second, "venues",
 				    problem(std::format("market lists '{}' twice", entry.itemId)));
 				checker.Require(
-				    NotNegative(entry.production) && NotNegative(entry.demand), "venues",
+				    FiniteNonNegative(entry.production) && FiniteNonNegative(entry.demand), "venues",
 				    problem(
 				        std::format("market '{}' rates must be finite and not below 0", entry.itemId)));
 				checker.Require(

@@ -12,6 +12,7 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include <jettison/math/Vector.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
 
@@ -25,11 +26,6 @@ namespace
 	    "Star system '" + system.name + "': body '" + body.name + "' " + what);
 }
 
-
-bool NonNegative(double value)
-{
-	return std::isfinite(value) && value >= 0.0;
-}
 } // namespace
 
 
@@ -132,15 +128,15 @@ void Resolve(StarSystem &system)
 		     system.bodies[static_cast<std::size_t>(body.parentIndex)].kind == BodyKind::Moon);
 		if (still)
 			orbit.period = std::numeric_limits<double>::infinity();
-		if (!NonNegative(body.radius))
+		if (!Jettison::Math::FiniteNonNegative(body.radius))
 			Refuse(system, body, "has a negative radius");
-		if (!NonNegative(body.gravitationalParameter))
+		if (!Jettison::Math::FiniteNonNegative(body.gravitationalParameter))
 			Refuse(system, body, "has a negative gravitational parameter");
-		if (!NonNegative(orbit.semiMajorAxis))
+		if (!Jettison::Math::FiniteNonNegative(orbit.semiMajorAxis))
 			Refuse(system, body, "has a negative semi-major axis");
-		if (!NonNegative(orbit.eccentricity) || orbit.eccentricity >= 1.0)
+		if (!Jettison::Math::FiniteNonNegative(orbit.eccentricity) || orbit.eccentricity >= 1.0)
 			Refuse(system, body, "has an eccentricity outside [0, 1): orbits on rails are ellipses");
-		if (!still && !NonNegative(orbit.period))
+		if (!still && !Jettison::Math::FiniteNonNegative(orbit.period))
 			Refuse(system, body, "has a negative period");
 		if (!std::isfinite(body.rotation.period))
 			Refuse(system, body, "has a rotation period that is not a number");

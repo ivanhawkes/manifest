@@ -27,6 +27,7 @@ manifest_add_module(content
 		Jettison::Vfs
 	PRIVATE_LIBRARIES
 		Jettison::Core
+		Jettison::Math
 		Jettison::Reflect
 		Jettison::Sim
 )
