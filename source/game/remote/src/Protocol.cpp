@@ -6,6 +6,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Tokens.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Remote
@@ -16,6 +17,9 @@ void RegisterTypes()
 	{
 		World::RegisterTypes();
 		Company::RegisterTypes();
+
+		// The engine's movement and docking types a Flight carries.
+		Travel::RegisterTypes();
 		using namespace Jettison::Reflect;
 		constexpr Attribute kSaved = Attribute::Saved;
 		using Status = Command::Receipt::Status;
@@ -106,7 +110,22 @@ void RegisterTypes()
 		    .Field<&Welcome::actorId>("actorId", kSaved)
 		    .Field<&Welcome::nextSequence>("nextSequence", kSaved)
 		    .Field<&Welcome::content>("content", kSaved)
-		    .Field<&Welcome::role>("role", kSaved);
+		    .Field<&Welcome::role>("role", kSaved)
+		    .Field<&Welcome::scenario>("scenario", kSaved);
+		RegisterType<ShipMotion>("Manifest.Remote.ShipMotion")
+		    .Field<&ShipMotion::shipId>("shipId", kSaved)
+		    .Field<&ShipMotion::transform>("transform", kSaved)
+		    .Field<&ShipMotion::velocity>("velocity", kSaved);
+		RegisterType<Flight>("Manifest.Remote.Flight")
+		    .Field<&Flight::step>("step", kSaved)
+		    .Field<&Flight::ship>("ship", kSaved)
+		    .Field<&Flight::frame>("frame", kSaved)
+		    .Field<&Flight::linear>("linear", kSaved)
+		    .Field<&Flight::angular>("angular", kSaved)
+		    .Field<&Flight::assist>("assist", kSaved)
+		    .Field<&Flight::referenceVenueId>("referenceVenueId", kSaved)
+		    .Field<&Flight::docking>("docking", kSaved)
+		    .Field<&Flight::near>("near", kSaved);
 		RegisterType<AccountRequest>("Manifest.Remote.AccountRequest")
 		    .Field<&AccountRequest::id>("id", kSaved)
 		    .Field<&AccountRequest::verb>("verb", kSaved)

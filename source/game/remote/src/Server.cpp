@@ -13,18 +13,26 @@
 #include <type_traits>
 #include <utility>
 
+#include <glm/geometric.hpp>
+
 #include <jettison/core/Bytes.h>
 #include <jettison/core/Log.h>
+#include <jettison/dock/Docks.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/net/Key.h>
+#include <jettison/physics/Components.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Controller.h>
 
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Protocol.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
+#include <manifest/world/World.h>
 
 namespace Manifest::Remote
 {
@@ -36,10 +44,22 @@ using Jettison::Serialise::FormatVersion;
 constexpr Jettison::Core::Category kServer{"server"};
 constexpr FormatVersion kFormat{kVersion};
 
-// Sessions one actor may hold at once: a few frontends watching, as an idle game's player keeps.
-// shortcut: a real-time variant, where two sessions would both steer, wants one (a Superseded reason in
-// Jettison).
+// Sessions one actor may hold at once: a few frontends watching, as an idle game's player keeps, one of
+// which steers a ship flown by hand (D-082).
 constexpr std::size_t kSessionsPerActor = 3;
+
+// How often a session whose actor holds a helm is sent a Flight: as often as its pilot's controls may
+// change (the client's kFlyLeastSeconds).
+constexpr std::chrono::milliseconds kFlightInterval{50};
+
+// What a request does to the steering of its actor's ship: Fly, Undock and leaving the helm steer it,
+// and taking the helm makes the session the one that steers.
+enum class Steering : std::uint8_t
+{
+	None,
+	Takes,
+	Steers
+};
 
 // How often a session is sent its snapshot: a second, as an idle game's player watches it, where the
 // economy turns hourly and journeys take minutes to days.
@@ -102,6 +122,85 @@ std::vector<std::uint8_t> WorldContentOf(const Jettison::Host::Session &session)
 }
 
 
+Steering SteeringOf(const Submit &submit)
+{
+	if (submit.command == Travel::kFly || submit.command == Travel::kUndock)
+		return Steering::Steers;
+	if (submit.command != Travel::kHelm)
+		return Steering::None;
+	try
+	{
+		const auto helm = BinaryArchive::Read<Travel::Helm>(
+		    std::as_bytes(std::span{submit.payload}), FormatVersion{submit.version});
+		return helm.take ? Steering::Takes : Steering::Steers;
+	}
+	catch (const Jettison::Serialise::FormatError &)
+	{
+		// The admission refuses it, as any payload that does not read.
+		return Steering::None;
+	}
+}
+
+
+bool SameActor(const Credential &one, const Credential &other)
+{
+	return one.kind == other.kind && one.id == other.id;
+}
+
+
+// The ship the actor flies at the world's step, as a Flight: none while the actor is at no helm.
+std::optional<Flight> FlightOf(
+    const Jettison::Sim::SimWorld &world, const World::Identities &identities, const Credential &actor)
+{
+	namespace Physics = Jettison::Physics;
+	namespace Sim = Jettison::Sim;
+	if (actor.kind != Command::ActorKind::Principal)
+		return std::nullopt;
+	const entt::registry &registry = world.Registry();
+	entt::entity flown = entt::null;
+	for (const auto [ship, record, helm] : registry.view<const World::Ship, const Sim::Helm>().each())
+		if (World::Owns(registry, identities, actor.id, ship))
+			flown = ship;
+	if (flown == entt::null)
+		return std::nullopt;
+	const auto motion = [&registry](entt::entity ship)
+	{
+		const auto *pVelocity = registry.try_get<Physics::Velocity>(ship);
+		return ShipMotion{
+		    registry.get<World::Identity>(ship).id, registry.get<Sim::Transform>(ship),
+		    pVelocity != nullptr ? *pVelocity : Physics::Velocity{}};
+	};
+	Flight flight;
+	flight.step = world.Clock().Step();
+	flight.ship = motion(flown);
+	if (const auto *pFrame = registry.try_get<Physics::LocalFrame>(flown))
+		flight.frame = pFrame->body;
+	if (const auto *pControls = registry.try_get<Physics::FlightControls>(flown))
+	{
+		flight.linear = pControls->linear;
+		flight.angular = pControls->angular;
+		flight.assist = pControls->assist;
+		if (registry.valid(pControls->reference))
+			if (const auto *pRails = registry.try_get<Physics::OnRails>(pControls->reference))
+				flight.referenceVenueId = pRails->body;
+	}
+	if (const auto *pDocking = registry.try_get<Jettison::Dock::Docking>(flown))
+		flight.docking = pDocking->stage;
+	const std::uint64_t frame = registry.get<Sim::InFrame>(flown).frame;
+	std::vector<std::pair<double, entt::entity>> near;
+	for (const auto [ship, record, transform, inFrame] :
+	     registry.view<const World::Ship, const Sim::Transform, const Sim::InFrame>().each())
+		if (const double metres = glm::distance(transform.position, flight.ship.transform.position);
+		    ship != flown && inFrame.frame == frame && metres <= kNearMetres)
+			near.emplace_back(metres, ship);
+	std::ranges::sort(near);
+	near.resize(std::min(near.size(), kMostNearShips));
+	for (const auto &[metres, ship] : near)
+		flight.near.push_back(motion(ship));
+	return flight;
+}
+
+
 std::filesystem::file_time_type WrittenAt(const std::filesystem::path &path)
 {
 	std::error_code error;
@@ -114,9 +213,14 @@ void Send(Jettison::Net::Server &net, Jettison::Net::SessionId id, const T &mess
 {
 	constexpr Kind kKind = std::is_same_v<T, Welcome>        ? Kind::Welcome
 	                       : std::is_same_v<T, AccountReply> ? Kind::Accounts
+	                       : std::is_same_v<T, Flight>       ? Kind::Flight
 	                                                         : Kind::Reply;
+
+	// A Flight is soon stale, so it is never sent again: a lost one is passed by the next.
+	constexpr Jettison::Net::Channel kChannel =
+	    kKind == Kind::Flight ? Jettison::Net::Channel::Unreliable : Jettison::Net::Channel::Reliable;
 	(void)net.Send(
-	    id, Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(kKind),
+	    id, kChannel, static_cast<Jettison::Net::MessageKind>(kKind),
 	    BinaryArchive::Write(message, kFormat));
 }
 } // namespace
@@ -154,12 +258,7 @@ std::optional<Jettison::Net::Reason> Server::Verify(
 	if (resolved->locked)
 		return Reason::LockedOut;
 	const auto held = static_cast<std::size_t>(std::ranges::count_if(
-	    m_sessions,
-	    [&](const auto &entry)
-	    {
-		    return entry.second.credential.kind == resolved->kind &&
-		           entry.second.credential.id == resolved->id;
-	    }));
+	    m_sessions, [&](const auto &entry) { return SameActor(entry.second.credential, *resolved); }));
 	if (held >= kSessionsPerActor)
 	{
 		Jettison::Core::Log(
@@ -167,7 +266,7 @@ std::optional<Jettison::Net::Reason> Server::Verify(
 		    kSessionsPerActor);
 		return Reason::ServerFull;
 	}
-	m_sessions[id] = {std::move(*resolved), {}, {}};
+	m_sessions[id] = {std::move(*resolved), {}, {}, false, {}};
 	return std::nullopt;
 }
 
@@ -202,7 +301,8 @@ void Server::Poll(std::chrono::milliseconds wait)
 		    m_net, event.session,
 		    Welcome{
 		        actor.kind, actor.id, requests.NextSequence(actor), m_content,
-		        session->second.credential.role});
+		        session->second.credential.role,
+		        Host::HostedServices(m_hosted).fleet.Content().scenario});
 	}
 
 	// A verified session whose admission has not yet been polled has no queue, so takes nothing.
@@ -250,11 +350,28 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 			m_sessions.erase(id);
 			return;
 		}
+		const Steering steering = SteeringOf(submit);
+		if (steering == Steering::Steers && SteeredElsewhere(id, session.credential))
+		{
+			Send(
+			    m_net, id,
+			    Reply{
+			        submit.sequence,
+			        {Command::Receipt::Status::Refused, Command::Result::NotAuthorised},
+			        requests.NextSequence(actor)});
+			continue;
+		}
 		const Command::Receipt receipt = requests.Admit(
 		    m_hosted.World(), actor, submit.sequence, submit.command, submit.version,
 		    std::as_bytes(std::span{submit.payload}));
 		if (receipt.status == Command::Receipt::Status::Queued)
+		{
 			session.pending.push_back(submit.sequence);
+			if (steering != Steering::None)
+				for (auto &[other, held] : m_sessions)
+					if (SameActor(held.credential, session.credential))
+						held.steering = other == id;
+		}
 		Send(m_net, id, Reply{submit.sequence, receipt, requests.NextSequence(actor)});
 	}
 }
@@ -285,6 +402,14 @@ void Server::Publish()
 	}
 	const Jettison::Sim::SimWorld &world = m_hosted.World();
 	const auto now = std::chrono::steady_clock::now();
+	for (auto &[id, session] : m_sessions)
+		if (now >= session.flightDue)
+			if (const std::optional<Flight> flight =
+			        FlightOf(world, services.identities, session.credential))
+			{
+				Send(m_net, id, *flight);
+				session.flightDue = now + kFlightInterval;
+			}
 	const double intervals = std::chrono::duration<double>(now - m_published) / kSnapshotInterval;
 	std::size_t views = std::max(
 	    kViewsAPublish, static_cast<std::size_t>(std::ceil(
@@ -303,6 +428,18 @@ void Server::Publish()
 		            world, services.identities, ActorOf(session->second.credential),
 		            session->second.watched),
 		        kFormat);
+	    });
+}
+
+
+bool Server::SteeredElsewhere(Jettison::Net::SessionId id, const Credential &actor) const
+{
+	return std::ranges::any_of(
+	    m_sessions,
+	    [&](const auto &entry)
+	    {
+		    return entry.first != id && entry.second.steering &&
+		           SameActor(entry.second.credential, actor);
 	    });
 }
 

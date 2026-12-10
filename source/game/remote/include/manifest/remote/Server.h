@@ -29,9 +29,12 @@ inline constexpr std::string_view kServerActor = "Server";
 // so it may be hosted on an open network. Single-threaded, as Jettison::Net is: the caller polls
 // between steps and steps the world itself, which steps the same with no session. An actor may hold
 // three sessions at once, each sent its own replies and the actor's snapshot; a fourth is refused as
-// ServerFull. Each welcome carries the session's world content (Jettison::Host::DescribeWorldContent),
-// read once as the server is made, for the client to check against its own. Destroying it tells every
-// client Shutdown.
+// ServerFull. One of an actor's sessions steers its ship (D-082): the one that last took the helm, or
+// the first to fly while none has, admits Fly, Undock and leaving the helm, which the others are
+// refused NotAuthorised, and every session of an actor at a helm is sent a Flight about twenty times a
+// second. Each welcome carries the session's world content (Jettison::Host::DescribeWorldContent), read
+// once as the server is made, for the client to check against its own, and the scenario. Destroying it
+// tells every client Shutdown.
 class Server
 {
   public:
@@ -54,7 +57,7 @@ class Server
 	// whose token is gone from it, and as LockedOut every one whose account is locked.
 	void Poll(std::chrono::milliseconds wait);
 
-	// After a step: the completed requests' replies and each session's snapshot.
+	// After a step: the completed requests' replies, each Flight due and each session's snapshot.
 	void Publish();
 
 	// For a clean stop, after the last Publish: closes every session as Shutdown once what it was sent
@@ -87,7 +90,14 @@ class Server
 
 		// The venue its last Watch named.
 		std::string watched;
+
+		// Whether it is the session that steers its actor's ship, and when its next Flight is due.
+		bool steering{false};
+		std::chrono::steady_clock::time_point flightDue{};
 	};
+
+	// Whether another session of the actor steers its ship.
+	bool SteeredElsewhere(Jettison::Net::SessionId id, const Credential &actor) const;
 
 	// Records the session's actor only when it admits it (Jettison::Net::Verifier).
 	std::optional<Jettison::Net::Reason> Verify(

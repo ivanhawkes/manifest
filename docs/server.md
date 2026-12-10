@@ -32,19 +32,22 @@ player's token provisions its own, once ([D-122](decision-ledger.md#d-122)).
 
 ### The messages
 
-Manifest defines six message kinds (`Remote::Kind` in
+Manifest defines seven message kinds (`Remote::Kind` in
 `source/game/remote/include/manifest/remote/Protocol.h`). Each body is encoded in Jettison's binary
 archive at the protocol's version, so a change to a message's shape, or to the snapshot's, is a new
-protocol version.
+protocol version, unless it changes in place as formats do until player testing
+([D-109](decision-ledger.md#d-109)): the welcome's world content came so at 5 (L53), and its scenario
+and the `Flight` (L81), since the client and server ship together and no player holds an older one.
 
 | Kind | Direction | Body | Sent |
 | --- | --- | --- | --- |
-| `Welcome` | server to client | the actor's kind and ID, the sequence to send next, the server's world content (`Host::EncodeWorldContent`'s bytes) and the account's role | once, on admission |
+| `Welcome` | server to client | the actor's kind and ID, the sequence to send next, the server's world content (`Host::EncodeWorldContent`'s bytes), the account's role and the scenario | once, on admission |
 | `Submit` | client to server | a [request](glossary.md#request): its sequence, command name, command version and payload | for each request |
 | `Watch` | client to server | a venue's ID, or empty for none | when the market its player looks at changes |
 | `Reply` | server to client | the sequence, the ledger's [receipt](glossary.md#receipt), and the actor's next sequence | at admission, then again once the request has run |
 | `Account` | client to server | an admin's account command (`AccountRequest`): its verb, the player's ID, an email, a role and whether to ban | when an admin acts in the [admin panel](client.md#screens) |
 | `Accounts` | server to client | the answer (`AccountReply`): why it was refused, the token issued, once, and every player's account without its digest | for each `Account` |
+| `Flight` | server to client, unreliable | the step, the flown ship's transform, velocities, frame, controls and docking stage, and up to 16 ships within 10 km, all by ID | about 20 a second while the actor holds a helm |
 
 Snapshots are not a Manifest kind. The server hands each session's `Query::Snapshot` to Jettison,
 which sends it on the unreliable channel with the step it was taken at. A client keeps only the
@@ -90,7 +93,11 @@ expects from that actor.
 **Three sessions an actor.** An actor may hold three sessions at once, for a few frontends watching
 one company ([D-082](decision-ledger.md#d-082)). Each is sent its own replies and the actor's
 snapshot. They share the actor's sequences, so two sessions sending one sequence with different
-content get `RequestConflict` for the second, and nothing runs twice. A fourth session is refused as
+content get `RequestConflict` for the second, and nothing runs twice. One of them steers the actor's
+ship flown by hand: the session that last took the helm, or the first to fly while none steers,
+admits `Fly`, `Undock` and leaving the helm, which the others are refused `NotAuthorised` before
+the ledger sees them; they still watch and trade, and a session taking the helm takes the steering
+from another. A fourth session is refused as
 `ServerFull` before it is admitted, so it never takes one of the server's places, and as a full server
 it does not count against its address's failed attempts. The cap
 is each actor's; the whole server admits 128 sessions (`kMaxSessions`), enough for a guild's 60
@@ -110,6 +117,15 @@ because the economy turns hourly and journeys take minutes to days), so a snapsh
 step's replies. The view is `Query::Observe` for the session's actor: a player sees their own
 company and market reports, their own tenders and every region; the administrator sees every company
 and tender and no market (see [the hosted world](world.md)).
+
+**Flights.** While an actor holds a helm, each of its sessions is sent a `Flight` on the unreliable
+channel at most every 50 ms (`kFlightInterval`), from `Publish`: the server's step, the flown ship's
+transform, velocities, physics frame, controls and docking stage, and the ships within 10 km of it,
+nearest first, at most 16 (`kNearMetres`, `kMostNearShips`), every one by its ID. A lost one is
+passed by the next. A `Fly` is an ordinary `Submit`, journaled, and runs at the first step after
+it arrives, never back-dated; the server waits on no pilot, and one gone silent loses the helm to
+its lease ([travel: flying by hand](travel.md#flying-by-hand)). The client predicts its ship from them
+([client: flying on a server](client.md#flying-on-a-server)).
 
 **A market's tenders.** A view does not carry the galaxy's tenders. A client sends `Watch` with the
 venue its player is looking at, and the session's views then also hold every tender at that venue, until
@@ -748,7 +764,8 @@ The console's commands themselves are in [the console and the terminal UI](conso
 pinning the key from the same server list, with no local world; a server the player saved and picks
 on the client's [server picker](client.md#choosing-a-server) is played the same way. The player
 founds their company from the start screen or the console's `found`, and the screens are made from
-the server's snapshots ([server play](client.md#server-play)).
+the server's snapshots ([server play](client.md#server-play)). Its model flies a ship on the server,
+predicted ([flying on a server](client.md#flying-on-a-server)); the window does not show it yet.
 
 ### Write a client in C++
 
@@ -788,8 +805,6 @@ CHECK(
 - A request pending when its session closes is reported to a later session only when it is retried.
 - A session closing while its actor reconnects in the same poll counts against the cap until the
   server hears it go, so the reconnect may meet `ServerFull` and try again.
-- A real-time variant, where two sessions would both steer, wants one session per actor
-  ([D-082](decision-ledger.md#d-082)).
 - A view must fit `kMaxMessageBytes` as it expands, and a larger one is not sent: a new player's
   is at 85% of it by a world's thirtieth day.
 - No IPv6, as Jettison's ENet has none.

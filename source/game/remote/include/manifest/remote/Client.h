@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/host/WorldContent.h>
@@ -40,8 +41,11 @@ class Client
 {
   public:
 	// Throws std::runtime_error when the address does not resolve, and std::invalid_argument for a
-	// server key that is not one (Jettison::Net::ClientConfig::serverKey).
-	Client(std::string address, std::uint16_t port, std::string serverKey, std::string_view token);
+	// server key that is not one (Jettison::Net::ClientConfig::serverKey). A test plays a slower
+	// network with simulated conditions (Jettison::Net::ClientConfig::simulated).
+	Client(
+	    std::string address, std::uint16_t port, std::string serverKey, std::string_view token,
+	    std::optional<Jettison::Net::SimulatedConditions> simulated = std::nullopt);
 
 	// What arrived, waiting up to wait for the first of it: the replies in order. A snapshot only
 	// replaces Latest, and one older than it is dropped by the transport.
@@ -74,6 +78,13 @@ class Client
 	const std::optional<Query::Snapshot> &Latest() const
 	{
 		return m_latest;
+	}
+
+	// The Flights that arrived since the last call, oldest first: a Flight older than one given is
+	// dropped by the transport.
+	std::vector<Flight> TakeFlights()
+	{
+		return std::exchange(m_flights, {});
 	}
 
 	// Sends a request under the next sequence and returns it; none before the welcome or after
@@ -114,6 +125,7 @@ class Client
 	std::optional<Jettison::Net::Reason> m_closed;
 	std::optional<std::string> m_refused;
 	std::optional<Query::Snapshot> m_latest;
+	std::vector<Flight> m_flights;
 
 	// As the server last heard it.
 	std::string m_watched;

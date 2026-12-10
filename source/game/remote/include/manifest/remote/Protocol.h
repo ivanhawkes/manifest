@@ -7,8 +7,13 @@
 #include <string_view>
 #include <vector>
 
+#include <glm/vec3.hpp>
+
 #include <jettison/core/Bytes.h>
+#include <jettison/dock/Docks.h>
 #include <jettison/net/Protocol.h>
+#include <jettison/physics/Components.h>
+#include <jettison/sim/Snapshot.h>
 
 #include <manifest/command/Requests.h>
 #include <manifest/remote/Tokens.h>
@@ -24,7 +29,8 @@ inline constexpr std::string_view kProtocol = "manifest";
 // 2: a snapshot holds its ships' journeys and its company's orders (W15).
 // 3: and its ships' life support and opened totes (W06).
 // 4: and its player's market reports (W07).
-// 5: and its ships' holds and systems (W08).
+// 5: and its ships' holds and systems (W08). In place at 5, as formats change until player testing
+// (D-109): the welcome's scenario and the Flight (L81).
 inline constexpr std::uint32_t kVersion = 5;
 
 // The longest message either end sends or takes, as it expands, a snapshot being the longest: about
@@ -49,7 +55,10 @@ enum class Kind : Jettison::Net::MessageKind
 	// Client to server: an admin's account command (L01, D-148).
 	Account,
 	// Server to client: its answer.
-	Accounts
+	Accounts,
+	// Server to client, on the unreliable channel: the ship the session's actor flies and the ships
+	// about it, while it holds a helm (L81).
+	Flight
 };
 
 // The longest venue ID a Watch may name, as its session's every snapshot repeats it.
@@ -66,6 +75,9 @@ struct Welcome
 
 	// Its account's role, a player's for an administrator: an admin's client shows its admin panel.
 	Role role{Role::Player};
+
+	// The scenario its world runs, which a client flying a ship makes its predicted world from.
+	std::string scenario;
 };
 
 struct Submit
@@ -130,6 +142,38 @@ struct AccountReply
 
 	bool operator==(const AccountReply &) const = default;
 };
+
+// A ship as a Flight shows it, by its ID: where it is and how it moves, in its frame.
+struct ShipMotion
+{
+	std::string shipId;
+	Jettison::Sim::Transform transform;
+	Jettison::Physics::Velocity velocity;
+};
+
+// What a session whose actor holds a helm is sent about twenty times a second (D-082, L81): the
+// server's world at a step, as its clock read once the step had run. The flown ship's motion, the
+// physics frame it flies in (Jettison::Physics::LocalFrame's body), its controls as the server last
+// took them, its reference by its venue's ID, and its stage with a berth, if it holds one; and the
+// ships within kNearMetres of it, nearest first, at most kMostNearShips. Every entity by its ID, since
+// one differs between worlds.
+struct Flight
+{
+	std::uint64_t step{0};
+	ShipMotion ship;
+	std::string frame;
+	glm::vec3 linear{0.0f};
+	glm::vec3 angular{0.0f};
+	bool assist{true};
+	std::string referenceVenueId;
+	std::optional<Jettison::Dock::Stage> docking;
+	std::vector<ShipMotion> near;
+};
+
+// How near a Flight's other ships are, and how many it holds: those a pilot may meet within a few
+// minutes of flying about a station, which keep a Flight about 2 KB.
+inline constexpr double kNearMetres = 10'000.0;
+inline constexpr std::size_t kMostNearShips = 16;
 
 // The messages, the receipt and the snapshot, with Reflect. Safe to call again.
 void RegisterTypes();

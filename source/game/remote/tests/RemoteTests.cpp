@@ -12,7 +12,10 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <glm/geometric.hpp>
 
 #include <jettison/core/FileLock.h>
 #include <jettison/host/WorldContent.h>
@@ -20,6 +23,8 @@
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Controller.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/command/Request.h>
 #include <manifest/company/Company.h>
@@ -31,6 +36,7 @@
 #include <manifest/remote/Server.h>
 #include <manifest/remote/Tokens.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
 
 using namespace Manifest::Remote;
@@ -49,6 +55,14 @@ std::vector<std::byte> Load(std::uint32_t quantity)
 	return Jettison::Serialise::BinaryArchive::Write(
 	    Company::Move{"Ship1", "VenueJorvik", "ItemCopper", quantity},
 	    Jettison::Serialise::FormatVersion{Company::kVersion});
+}
+
+
+// A helm command's payload, Fly asking for nothing but the assist.
+template <typename T> std::vector<std::byte> Helmed(const T &command)
+{
+	return Jettison::Serialise::BinaryArchive::Write(
+	    command, Jettison::Serialise::FormatVersion{Manifest::Travel::kHelmVersion});
 }
 
 
@@ -1048,4 +1062,164 @@ TEST_CASE(
 	CHECK(outbox.Abandon() == std::vector<std::uint64_t>{2});
 	CHECK_FALSE(outbox.Next());
 	CHECK_FALSE(outbox.Send(second, Company::kProvision, Company::kVersion, Provision("Bea")));
+}
+
+
+TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight while it holds the helm")
+{
+	namespace Travel = Manifest::Travel;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	Client first = served.Connect(served.ada);
+	Client second = served.Connect(served.ada);
+	REQUIRE(served.Welcome(first));
+	REQUIRE(served.Welcome(second));
+	CHECK(first.Welcomed()->scenario == "trading");
+	served.Step();
+	const Manifest::Query::Snapshot *pSeen = served.Current(first);
+	REQUIRE(pSeen != nullptr);
+	const std::string ship = pSeen->companies.at(0).ships.at(0).shipId;
+
+	// A request sent from the session given, run by the next step: its answer.
+	const auto answer =
+	    [&](Client &client, std::string_view command, const std::vector<std::byte> &payload)
+	{
+		// Ada's sessions share her sequences, so one the other has used is sent again under the next
+		// (RequestConflict); a refusal consumes none, so the last one's reply goes first.
+		std::uint64_t sequence = 0;
+		std::optional<Receipt> refused;
+		do
+		{
+			served.replies[&client].clear();
+			sequence = client.Submit(command, Travel::kHelmVersion, payload).value();
+			const auto heard = [&](Receipt::Status status)
+			{
+				return std::ranges::any_of(
+				    served.replies[&client], [&](const Reply &reply)
+				    { return reply.sequence == sequence && reply.receipt.status == status; });
+			};
+			REQUIRE(served.Pump(
+			    client,
+			    [&] { return heard(Receipt::Status::Queued) || heard(Receipt::Status::Refused); }));
+			refused = served.Await(client, sequence, Receipt::Status::Refused);
+		} while (refused && refused->result == Result::RequestConflict);
+		if (refused)
+			return refused->result;
+		served.Step();
+		return served.Await(client, sequence, Receipt::Status::Completed).value().result;
+	};
+	const Travel::Fly ahead{ship, {0, 0, -127}, {}, true, "VenueKaupangr"};
+
+	// No session flies a ship whose helm no one holds, and none is sent its flight.
+	CHECK(answer(first, Travel::kFly, Helmed(ahead)) == Result::NotAuthorised);
+	CHECK(first.TakeFlights().empty());
+
+	// The first takes the helm and steers; the second still watches, and is refused what steers.
+	CHECK(answer(first, Travel::kHelm, Helmed(Travel::Helm{ship, true})) == Result::Succeeded);
+	CHECK(answer(second, Travel::kFly, Helmed(ahead)) == Result::NotAuthorised);
+	CHECK(answer(second, Travel::kUndock, Helmed(Travel::Undock{ship})) == Result::NotAuthorised);
+	CHECK(answer(second, Travel::kHelm, Helmed(Travel::Helm{ship, false})) == Result::NotAuthorised);
+	CHECK(answer(first, Travel::kFly, Helmed(ahead)) == Result::Succeeded);
+
+	// Its flight at the step, by its ship's ID: docked at Phestos, in its station's frame, its controls
+	// as the server took them, and the ships about it nearest first, its own not among them.
+	// One is due once a twentieth of a second has passed since the last.
+	std::this_thread::sleep_for(std::chrono::milliseconds{60});
+	served.Step();
+	const std::uint64_t step = served.pSession->World().Clock().Step();
+	std::optional<Flight> newest;
+	REQUIRE(served.Pump(
+	    first,
+	    [&]
+	    {
+		    for (Flight &each : first.TakeFlights())
+			    newest = std::move(each);
+		    return newest && newest->step == step;
+	    }));
+	const Flight &flight = *newest;
+	CHECK(flight.ship.shipId == ship);
+	CHECK(flight.frame == "VenueKaupangr");
+	CHECK(flight.docking == Jettison::Dock::Stage::Docked);
+	CHECK(flight.linear.z == doctest::Approx(-1.0));
+	CHECK(flight.assist);
+	CHECK(flight.referenceVenueId == "VenueKaupangr");
+	REQUIRE_FALSE(flight.near.empty());
+	CHECK(flight.near.size() <= kMostNearShips);
+	double nearer = 0.0;
+	for (const ShipMotion &other : flight.near)
+	{
+		CHECK(other.shipId != ship);
+		const double metres = glm::distance(other.transform.position, flight.ship.transform.position);
+		CHECK(metres <= kNearMetres);
+		CHECK(metres >= nearer);
+		nearer = metres;
+	}
+
+	// Taking the helm again from the second makes it the one that steers.
+	CHECK(answer(second, Travel::kHelm, Helmed(Travel::Helm{ship, true})) == Result::Succeeded);
+	CHECK(answer(first, Travel::kFly, Helmed(ahead)) == Result::NotAuthorised);
+	CHECK(answer(second, Travel::kFly, Helmed(ahead)) == Result::Succeeded);
+}
+
+
+TEST_CASE("a pilot silent or late never holds back the server's steps")
+{
+	namespace Travel = Manifest::Travel;
+	using namespace std::chrono_literals;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	Jettison::Sim::SimWorld &world = served.pSession->World();
+
+	// Ada's client 150 ms from the server each way.
+	Client lagging{
+	    "127.0.0.1", served.pServer->Port(), served.key.publicKey, served.ada,
+	    Jettison::Net::SimulatedConditions{150ms, 0ms, 0.0, 1}};
+	REQUIRE(served.Welcome(lagging));
+	served.Step();
+	const Manifest::Query::Snapshot *pSeen = served.Current(lagging);
+	REQUIRE(pSeen != nullptr);
+	const std::string ship = pSeen->companies.at(0).ships.at(0).shipId;
+
+	// The server steps every sixtieth of a second, as its loop does, until the reply arrives: the step
+	// its request ran at, and the steps it took.
+	const auto stepped = [&](std::string_view command, const std::vector<std::byte> &payload)
+	{
+		const std::uint64_t sequence = lagging.Submit(command, Travel::kHelmVersion, payload).value();
+		const std::uint64_t from = world.Clock().Step();
+		std::uint64_t steps = 0;
+		std::optional<Receipt> completed;
+		for (; !completed && steps < 120; ++steps)
+		{
+			served.pServer->Poll(0ms);
+			served.Step();
+			for (const Reply &reply : lagging.Poll())
+				if (reply.sequence == sequence && reply.receipt.status == Receipt::Status::Completed)
+					completed = reply.receipt;
+			std::this_thread::sleep_for(16ms);
+		}
+		REQUIRE(completed);
+		CHECK(world.Clock().Step() == from + steps);
+		return std::pair{completed->step - from, completed->result};
+	};
+	CHECK(stepped(Travel::kHelm, Helmed(Travel::Helm{ship, true})).second == Result::Succeeded);
+
+	// A Fly runs at the step it arrives, never back-dated: 150 ms on, nine steps or more.
+	const auto [late, result] =
+	    stepped(Travel::kFly, Helmed(Travel::Fly{ship, {0, 1, 0}, {}, true, "VenueKaupangr"}));
+	CHECK(result == Result::Succeeded);
+	CHECK(late >= 9);
+
+	// Silent, the pilot holds nothing: the world steps on, and the helm's lease runs out.
+	const std::uint64_t lease =
+	    Jettison::Time::StepsFor(
+	        Travel::kHelmLeaseSeconds, world.FixedStep(), Jettison::Time::StepRounding::Up)
+	        .value();
+	const std::uint64_t from = world.Clock().Step();
+	for (std::uint64_t step = 0; step <= lease; ++step)
+	{
+		served.pServer->Poll(0ms);
+		served.Step();
+	}
+	CHECK(world.Clock().Step() == from + lease + 1);
+	CHECK(world.Registry().view<Jettison::Sim::Helm>().empty());
 }

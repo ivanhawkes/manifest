@@ -20,7 +20,10 @@ manifest_add_module(remote
 	TESTS
 		tests/RemoteTests.cpp
 	PUBLIC_LIBRARIES
+		Jettison::Dock
 		Jettison::Net
+		Jettison::Physics
+		Jettison::Sim
 	PRIVATE_LIBRARIES
 		Jettison::Core
 		Jettison::Reflect

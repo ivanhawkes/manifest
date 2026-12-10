@@ -25,7 +25,8 @@ constexpr const char *kNothingHeld =
 
 
 Jettison::Net::ClientConfig Config(
-    std::string address, std::uint16_t port, std::string serverKey, std::string_view token)
+    std::string address, std::uint16_t port, std::string serverKey, std::string_view token,
+    std::optional<Jettison::Net::SimulatedConditions> simulated)
 {
 	RegisterTypes();
 	Jettison::Net::ClientConfig config;
@@ -36,6 +37,7 @@ Jettison::Net::ClientConfig Config(
 	config.limits.maxMessageBytes = kMaxMessageBytes;
 	const auto bytes = std::as_bytes(std::span{token});
 	config.credential.assign(bytes.begin(), bytes.end());
+	config.simulated = simulated;
 	return config;
 }
 } // namespace
@@ -54,8 +56,10 @@ std::optional<Endpoint> ParseEndpoint(std::string_view text)
 }
 
 
-Client::Client(std::string address, std::uint16_t port, std::string serverKey, std::string_view token)
-    : m_net{Config(std::move(address), port, std::move(serverKey), token)}
+Client::Client(
+    std::string address, std::uint16_t port, std::string serverKey, std::string_view token,
+    std::optional<Jettison::Net::SimulatedConditions> simulated)
+    : m_net{Config(std::move(address), port, std::move(serverKey), token, simulated)}
 {
 }
 
@@ -97,6 +101,8 @@ std::vector<Reply> Client::Poll(std::chrono::milliseconds wait)
 					else
 						m_welcome = std::move(welcome);
 				}
+				else if (event.message.kind == static_cast<Jettison::Net::MessageKind>(Kind::Flight))
+					m_flights.push_back(BinaryArchive::Read<Flight>(event.message.body, kFormat));
 				else if (event.message.kind == static_cast<Jettison::Net::MessageKind>(Kind::Accounts))
 					m_accounts = BinaryArchive::Read<AccountReply>(event.message.body, kFormat);
 				else if (event.message.kind == static_cast<Jettison::Net::MessageKind>(Kind::Reply))
