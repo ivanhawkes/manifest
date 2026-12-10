@@ -22,7 +22,12 @@ Jettison's `feature-base` holds about 90 new commits, Manifest's about 35, and M
     and leave alone what an open card plans (Jettison's `scripts/cross-review-prompt.md`, `module-review-prompt.md`).
   - [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) is placed first, with the user's
     answers on latency (320 ms), rubber-banding and docking recorded on its card.
-- **Running when this was written (each lane's `build/lane.md` says what it holds):** Jettison lanes B and C, render
+- **Paused at the usage limit (later on 2026-12-10), at the user's word to start nothing new:** every agent was stopped;
+  each lane's `build/lane.md` says what it holds. Pushed: Jettison `8cbfe4f8`, Manifest `f8c6a00`. Manifest lane D holds
+  the host follow-ups and a pin to Jettison `8cbfe4f`, rebased but not merged: its company and fixture suites failed
+  after the rebase (likely the steering hash ai 1 moved); check and re-pin before merging. The worktree agent (ai 2,
+  dock 4, script 1) is under `jettison/.claude/worktrees/`, unmerged.
+- **Was running before that:** (each lane's `build/lane.md` says what it holds):** Jettison lanes B and C, render
   findings 12–22 and 1–11 (B also re-runs the steering benchmark for `docs/ai.md`'s costs); lane D, input, jobs,
   profile, ecs and devtools; an agent worktree under `jettison/.claude/worktrees/`, ai 2, dock 4 and script 1 as the
   user settled them (iterated projection, least-bad course; a departure stalled 30 s handed back with an event; old
