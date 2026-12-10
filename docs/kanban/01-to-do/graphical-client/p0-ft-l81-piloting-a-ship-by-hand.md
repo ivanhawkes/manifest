@@ -46,8 +46,6 @@ The engine has the parts; Manifest composes some of them for a player.
   6 m/s and onto another company's hull, and the `client_model` test pilot dives onto the pad at 6 m/s.
 - **Manifest's, still to do:** flying on a server, the client predicting its ship and pulled back to the
   server's.
-- **Jettison's, open:** no command hands a berth's approach from the docks to a pilot and back, so
-  `Travel.cpp` sets `Dock::Docking::fly` itself as the helm changes hands (a `shortcut:`).
 
 ## Decided (the user's, 2026-12-10)
 

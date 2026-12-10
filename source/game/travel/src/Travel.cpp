@@ -365,30 +365,27 @@ bool Near(
 
 
 // Whether the docks fly the ship in to the berth it holds or waits for, or leave it to its pilot.
-// shortcut: the docks take this only with a request for a berth (Dock::RequestBerth::fly), so a helm
-// taken or left on the way in sets it on the ship's Docking here; a Dock command that hands an
-// approach over to a pilot and back replaces this.
-void FlownIn(entt::registry &registry, entt::entity ship, bool byDocks)
+void FlownIn(SimWorld &world, entt::entity ship, bool byDocks, const Sim::Controller &sender)
 {
-	if (auto *pDocking = registry.try_get<Dock::Docking>(ship);
+	if (const auto *pDocking = world.Registry().try_get<Dock::Docking>(ship);
 	    pDocking && pDocking->stage != Dock::Stage::Docked && pDocking->stage != Dock::Stage::Leaving)
-		pDocking->fly = byDocks;
+		world.Apply(Dock::FlyApproach{sender, ship, byDocks});
 }
 
 
 // The ship back from its pilot's hands (D-155): its lease ended, and a berth it holds flown in to by
 // the docks, as a journey's is.
-void HandBack(entt::registry &registry, entt::entity ship)
+void HandBack(SimWorld &world, entt::entity ship, const Sim::Controller &sender)
 {
-	registry.remove<World::HelmLease>(ship);
-	FlownIn(registry, ship, true);
+	world.Registry().remove<World::HelmLease>(ship);
+	FlownIn(world, ship, true, sender);
 }
 
 
 void Leave(SimWorld &world, entt::entity ship, const Sim::Controller &sender)
 {
 	world.Apply(Ai::LeaveHelm{sender, ship});
-	HandBack(world.Registry(), ship);
+	HandBack(world, ship, sender);
 }
 
 
@@ -1092,7 +1089,7 @@ Result Helmed(SimWorld &world, const Rules &rules, const Actor &actor, const Hel
 	world.Apply(Ai::TakeHelm{pilot, ship});
 	if (!AtHelm(registry, ship, pilot))
 		return Result::NotAuthorised;
-	FlownIn(registry, ship, false);
+	FlownIn(world, ship, false, pilot);
 	registry.emplace_or_replace<World::HelmLease>(ship, world.Clock().Step() + rules.leaseSteps);
 	return Result::Succeeded;
 }
@@ -1197,7 +1194,7 @@ void Expire(SimWorld &world)
 		if (registry.all_of<Sim::Helm>(ship))
 			Leave(world, ship, {});
 		else
-			HandBack(registry, ship);
+			HandBack(world, ship, {});
 }
 
 

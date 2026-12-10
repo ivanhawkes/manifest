@@ -342,9 +342,8 @@ saved and runs on simulated steps, so a replay leaves the helm in the same step,
 quiet is the lease's end, so a fast-forward wakes for it. The client's own fast-forward passes
 nothing while its player holds a helm ([client](client.md#the-model)).
 
-The docks take whether they fly a ship in only with its request for a berth, so a helm taken or left
-on the way in sets `Dock::Docking::fly` on the ship itself (a `shortcut:` in `Travel.cpp`, until
-Jettison's docks hand an approach over by a command).
+A helm taken or left on the way in hands the approach to the pilot and back with `Dock::FlyApproach`, the
+ship keeping its berth.
 
 #### Hard contacts
 

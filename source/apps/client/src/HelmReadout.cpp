@@ -16,16 +16,6 @@ namespace Manifest::Client
 {
 namespace
 {
-// The clamp's limits, which Jettison's docks keep to themselves (Dock::Docks::InClampReach): across the
-// berth and above or below the resting height in metres, the top's and the nose's angles in degrees and
-// the speed against the berth in metres a second. They are the table in docs/docks.md ("The clamp"),
-// which a change to them changes here too.
-constexpr double kAcrossMetres = 2.0;
-constexpr double kHeightMetres = 1.0;
-constexpr double kTopDegrees = 10.0;
-constexpr double kNoseDegrees = 15.0;
-constexpr double kClosingSpeed = 0.5;
-
 // A vehicle rests on its berth with its centre half its height above the deck (Dock::Docks).
 constexpr double kRestingShare = 0.5;
 
@@ -105,11 +95,11 @@ HelmReadout ReadHelm(
 	            Physics::LocalFrameOf(registry, docking->berth),
 	            world.Clock().TimeAt(world.Clock().Step() + 1), world.FixedStep())
 	        .linear};
-	readout.across = Reading(std::hypot(off.x, off.z), kAcrossMetres);
-	readout.height = Reading(std::abs(off.y), kHeightMetres);
-	readout.top = Reading(Between(turned * kUp, kUp), kTopDegrees);
-	readout.nose = Reading(Between(turned * kNose, kNose), kNoseDegrees);
-	readout.closing = Reading(glm::length(glm::dvec3{velocity->linear} - moving), kClosingSpeed);
+	readout.across = Reading(std::hypot(off.x, off.z), Dock::kClampAcross);
+	readout.height = Reading(std::abs(off.y), Dock::kClampAbove);
+	readout.top = Reading(Between(turned * kUp, kUp), Dock::kClampUpDegrees);
+	readout.nose = Reading(Between(turned * kNose, kNose), Dock::kClampNoseDegrees);
+	readout.closing = Reading(glm::length(glm::dvec3{velocity->linear} - moving), Dock::kClampSpeed);
 	return readout;
 }
 } // namespace Manifest::Client
