@@ -55,10 +55,22 @@ The engine has the parts; Manifest composes some of them for a player.
   `Undock` and leaving the helm, and a silent or late pilot never holding the server's steps; the
   `client_model` suite's test pilot flies off a berth, out and back and onto a berth over an in-process
   server 150 ms each way with one message in twenty lost, settled on the server's ship.
-- **Still to do:** the graphical client drawing and flying the predicted world, which needs Jettison's
-  shell to show a world stepped through `Sim::Predictor` at the game's pace (`Shell::Show` steps the
-  world it shows with `SimWorld::Step` by the wall clock); then *Take the helm* over a connection and a
-  short connected flight in `client-serve.sh`. S8 closes the card.
+- **Done, S7 (2026-12-11), the window:** the graphical client shows the predicted world while the
+  player holds the helm over a connection (Jettison `47ad4ee0`'s `Shell::Show` with `App::ShownSteps`):
+  the shell's stepper steps it at `Prediction::Seconds` and through `Prediction::Step`, which replace
+  `Prediction::Advance`'s own loop; a correction or a join resyncs it; the session's world comes back
+  when the helm is left or the Flights stop. *Take the helm* shows over a connection, and the HUD and
+  `HelmView` read the predicted world ([client: flying on a server](../../../client.md#flying-on-a-server)).
+  The `client_model` suite steps its flights as the shell does, and a prediction only refreshed is
+  shown never to run ahead of the server; `client-serve.sh`'s second run takes the helm, reads the HUD
+  over the predicted flight and undocks.
+- **Left, the berth in the predicted world** (the docks' lift and clamp predicted rather than pulled back
+  to, about a metre at worst): not small. A Flight would carry the ship's `Dock::Docking` (its berth by
+  number, `fly`, `feature`) and the berth's state (`Dock::Berth`'s `state`, `lapses`, `nearest`);
+  `Prediction::Write` would put them on the predicted ship and berth, and take them off for a Flight with
+  none; a stage that differs would be a correction; and the clamp's hold on the ship would have to come
+  back with `Predictor::Correct` as the rest does. The protocol changes in place.
+- **Still to do:** S8 closes the card.
 
 ## Decided (the user's, 2026-12-10)
 

@@ -765,7 +765,7 @@ pinning the key from the same server list, with no local world; a server the pla
 on the client's [server picker](client.md#choosing-a-server) is played the same way. The player
 founds their company from the start screen or the console's `found`, and the screens are made from
 the server's snapshots ([server play](client.md#server-play)). Its model flies a ship on the server,
-predicted ([flying on a server](client.md#flying-on-a-server)); the window does not show it yet.
+predicted, and the window shows it ([flying on a server](client.md#flying-on-a-server)).
 
 ### Write a client in C++
 

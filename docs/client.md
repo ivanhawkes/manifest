@@ -42,7 +42,7 @@ an event, which calls the model.
 | `market` | The player's report of the market where the ship is docked: each good's best bid and ask, the totes ships bought and sold there in the last hour and day, the totes held there and aboard; *Buy* and *Sell* a tote at the ask or the bid, *Load* all held aboard, *Unload* all aboard ashore; and the open tenders for goods delivered there, sent only while this screen is shown |
 | `travel` | The destinations, with *Go*; the thrust slider, in percent of the cruise, and the acceleration in g, in tenths ([D-107](decision-ledger.md#d-107)) |
 | `flight` | A panel beside the screen while a journey is under way: the ship's name, its destination and leg, the reaction mass left, the day, and fast-forward on or off |
-| `helm` | The HUD, shown while the player holds a helm ([the helm](#the-model)): speed against the reference station, flight assist, the held berth's distance and bearing and its five clamp limits met or not; *Undock*, *Land at* the station and *Leave the helm*. *Take the helm* is on `travel`, which hides it over a connection |
+| `helm` | The HUD, shown while the player holds a helm ([the helm](#the-model)): speed against the reference station, flight assist, the held berth's distance and bearing and its five clamp limits met or not; *Undock*, *Land at* the station and *Leave the helm*. *Take the helm* is on `travel` |
 | `service` | The life support's oxygen and scrubbers and the fuel; refill the tanks or replace the scrubbers where it is docked, and refuel on docking or not |
 | `autopilot` | Each ship's [standing policy](policies.md): trading on its own or not, its least margin, least profit, loss allowance, thrust (its fuel burn; below 5%, chosen for each trade) and tenders, changed on the screen and sent together by *Apply*; and refuel on docking or not |
 | `regions` | Every region, the player's own first: its governor, its people's health and happiness, and its [basic income](economy.md#basic-income), on or off and the credits a person a day. For a region the player governs, its treasury too, and the basic income changed there and sent by *Apply*; for one the AI runs, its price to the player and *Buy*, which offers a percent over it ([buying a region](governance.md#buying-a-region)) |
@@ -55,8 +55,8 @@ fast-forward 4 ms (`ClientModel::FastForward`), then takes the shell's snapshots
 (`Shell::Resync`).
 
 For a capture or a scripted run, which has no mouse, `screen <name>` shows a screen,
-`press <element>` clicks an element of the screen shown or the flight panel, and `read <element>`
-logs what an element of the screen shown holds (`market held-0: 1`), as console lines. `found
+`press <element>` clicks an element of the screen shown, the flight panel or the helm's, and `read
+<element>` logs what one holds (`market held-0: 1`), as console lines. `found
 <company name> <ship name>` names the player's company and its ship and starts them as the start
 screen does (double quotes keep spaces), locally or on a server:
 
@@ -234,7 +234,9 @@ scenario's set for the welcome's `scenario`); with none it predicts nothing.
 - **The predicted world** (`Prediction`, made at the first Flight of the company's first ship in a
   station's frame): `Travel::AttachSpace`, that station alone (`OpenStation`) and the ship
   (`Fleet::Embody`), at its helm, so a save a step costs little. It joins at the Flight's step
-  (`SimWorld::StartAt`) and steps through `Sim::Predictor`, made again at each join.
+  (`SimWorld::StartAt`) and steps through `Sim::Predictor`, made again at each join, and only as a
+  stepper steps it (`Sim::Stepper`): `Prediction::Step` is its step, and `Prediction::Seconds` paces it,
+  the simulation seconds to the target step, a fraction of one past what is shown (`Alpha`) left over.
 - **The lead.** It runs ahead of the newest step heard by the lead: the steps from the server's step,
   as estimated when a `Fly` was sent, to the step it completed at, the mean of the last twenty, capped
   at 320 ms (`kMostLeadSeconds`, 19 steps), and the cap until the first is heard. The server's step
@@ -257,11 +259,15 @@ move the ship, lifting and clamping it, which the predicted world, holding no be
 ship settled on its pad within a micrometre of the server's. At 100 ms each way the lead measures 15
 steps: the round trip's 12 and the loop's own steps.
 
-The window does not show the predicted world yet: the shell steps a world it shows itself
-(`Shell::Show`), by the wall clock and through `SimWorld::Step`, where a predicted world steps only
-through its `Sim::Predictor` and at the server's rate. That waits on Jettison
-([L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)), and until then *Take the
-helm* stays hidden over a connection.
+The window shows the predicted world while there is one (`ClientGame`, Jettison's `Shell::Show` with
+`App::ShownSteps`): the shell's stepper steps it at `Seconds` and through `Step`, at most eight steps a
+frame, so a join's catching up spreads over a few; a correction or a join resyncs its snapshots
+(`Shell::Resync`); and the session's world is shown again when the helm is left or the Flights stop. The
+shell holds the prediction (shared) while it shows it, so the model may drop it first. The HUD and
+`HelmView` read the predicted world (`ClientModel::Fleet`, `ShipEntity`, `StationEntity`), so the
+ships near it are not drawn: they are not in it. The client's content loader is the server's scenario
+over the shell's own assets, which the server's welcome has checked are its. A console line at
+`@<seconds>s` runs at the shown world's time, which jumps to the server's as the flight is shown.
 
 ### Choosing a server
 
@@ -312,11 +318,11 @@ system's models load ([kanban](kanban/README.md#the-graphical-client)).
 
 | Suite | What it checks |
 | --- | --- |
-| `client_model` | The first loop through the model: provisioned at Phestos, a nameless ship refused and then the ship named, two totes of furs bought and loaded, flown to Briseis with fast-forward, unloaded and sold for more; the journey's bounds, a refusal made before sending, and the save's section restored. A test pilot with no window (flight-assist demands in 127ths, test code only) takes the helm at Phestos, undocks, flies out past the station's reach with fast-forward passing nothing, and back, asks for a pad with `Travel`, lands on it by hand and is clamped; and over an in-process server 150 ms away each way, give or take 10, losing one message in twenty, off its berth, 100 m out and back and onto its berth by the client's `Pilot`, its world holding the one station, its Flights holding Bea's ship, its lead within the cap, corrected on the way and settled within 5 cm of the server's ship, the HUD's readout holding the berth's distance and, clamped, every limit met; the pilot's controls sent when they change, once a second and no oftener. `PilotInputTests`: a keyboard, a gamepad and a HOTAS that ask alike send the same controls (the hardware itself is a manual check: GLFW's null platform has no joysticks), the dead zone, the assist and view buttons and a rebinding. Then over an in-process server: nothing sent before the welcome, the company founded as the token's principal with a Japanese ship's name seen in the snapshot, a tote bought and seen held, and the server's stop shown as `Shutdown`; a server whose world content is not the client's (the compressed copy's) refused, naming the package, with nothing sent; and over a server restarted on its port, a refused request dropped and not sent again, a buy whose completion was lost sent again and run once (held once, paid once, the ledger at the next request), one made while reconnecting sent once back, and a server that no longer takes the token not dialled again (`BadCredential`). The server picker: a server saved with its token, the player's list made theirs alone (0600, in 0700 directories) with the build's pins kept, renamed, removed with its pin kept, and each refusal made before anything is written; connected to an in-process server as the token's player, a token the server does not take closed `BadCredential`, and an endpoint not saved, a host that does not resolve and a key that is not one refused; no token in the log |
+| `client_model` | The first loop through the model: provisioned at Phestos, a nameless ship refused and then the ship named, two totes of furs bought and loaded, flown to Briseis with fast-forward, unloaded and sold for more; the journey's bounds, a refusal made before sending, and the save's section restored. A test pilot with no window (flight-assist demands in 127ths, test code only) takes the helm at Phestos, undocks, flies out past the station's reach with fast-forward passing nothing, and back, asks for a pad with `Travel`, lands on it by hand and is clamped; and over an in-process server 150 ms away each way, give or take 10, losing one message in twenty, off its berth, 100 m out and back and onto its berth by the client's `Pilot`, its world holding the one station, its Flights holding Bea's ship, its lead within the cap, corrected on the way and settled within 5 cm of the server's ship, its world stepped as the shell steps a world it shows, the HUD's readout holding the berth's distance and, clamped, every limit met; a prediction only refreshed never running ahead of the server, each Flight joined at, and stepped through itself leading by the lead, its Flights compared rather than joined at; the pilot's controls sent when they change, once a second and no oftener. `PilotInputTests`: a keyboard, a gamepad and a HOTAS that ask alike send the same controls (the hardware itself is a manual check: GLFW's null platform has no joysticks), the dead zone, the assist and view buttons and a rebinding. Then over an in-process server: nothing sent before the welcome, the company founded as the token's principal with a Japanese ship's name seen in the snapshot, a tote bought and seen held, and the server's stop shown as `Shutdown`; a server whose world content is not the client's (the compressed copy's) refused, naming the package, with nothing sent; and over a server restarted on its port, a refused request dropped and not sent again, a buy whose completion was lost sent again and run once (held once, paid once, the ledger at the next request), one made while reconnecting sent once back, and a server that no longer takes the token not dialled again (`BadCredential`). The server picker: a server saved with its token, the player's list made theirs alone (0600, in 0700 directories) with the build's pins kept, renamed, removed with its pin kept, and each refusal made before anything is written; connected to an in-process server as the token's player, a token the server does not take closed `BadCredential`, and an endpoint not saved, a host that does not resolve and a key that is not one refused; no token in the log |
 | `client_screens` | Every screen loaded over a started world with nothing RmlUi or the string table counts as a problem, the start giving way to the company's, which shows the ship by its name, the navigation, the flight panel shown under way, and the helm's HUD shown while the helm is held, with its limits met when clamped, with the ship's name, the acceleration, a price and the time of day in English's and German's forms; then every screen again in French, German and Japanese, every translation taken. The server picker shown first, listing a saved server by its name and endpoint, a save with nothing typed refused in English, every language's words taken, and *Play here alone* giving way to the start screen |
 | `client_strings` | Every key English has, the engine's (read from its assets alone, too) and the client's, in French, German and Japanese and no key beyond them; each text naming English's placeholders and data expressions, and a key with plural forms holding those its language's rule needs (Japanese only `other`). The engine's `numbers.*` forms are its own, each language's (a 24-hour clock names no am or pm), and the engine's ui suite checks them. A failure names the language and the key |
 | `client_smoke` | The engine's render test sequence played by the client offscreen on lavapipe (`client-smoke.sh`): its save and load carry the client's section, its piloting stages provision the player, take the helm, undock, fly the ship 30 m up and, in the second, bring it back to its pad by `Travel` and leaving the helm (`DriveSmoke`); and its game UI stage buys a tote at the market's first ask through the screens, provisioning first if the piloting stages have not; where lavapipe has mesh shaders, a model that falls back to the indexed path fails it |
-| `client_serve` | Server play end to end (`client-serve.sh`): `manifest --serve` on a new trading world and an ephemeral port, the client offscreen on lavapipe founding "Ada Freight" and its ship "Long Shot" with `found`, reading the ship's name on the company screen, buying a tote with `press buy-0` and reading it held; the server stopped with SIGINT and started again, a second run, given no server, lists the server saved in the player's list with their token, connects to it from the server picker, and reads the ship's name and the tote still held; no log holds the token |
+| `client_serve` | Server play end to end (`client-serve.sh`): `manifest --serve` on a new trading world and an ephemeral port, the client offscreen on lavapipe founding "Ada Freight" and its ship "Long Shot" with `found`, reading the ship's name on the company screen, buying a tote with `press buy-0` and reading it held; the server stopped with SIGINT and started again, a second run, given no server, lists the server saved in the player's list with their token, connects to it from the server picker, and reads the ship's name and the tote still held, then takes the helm, reads the HUD over the predicted flight and undocks; no log holds the token |
 
 ## Using it
 
@@ -336,9 +342,9 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
 - It is not in the [bundle](glossary.md#bundle) yet.
 - Connected from the server picker, the local world the shell started goes on unplayed, and the picker
   is not shown again in that run.
-- A ship flown on a server is predicted by the model but not drawn: the shell cannot show a predicted
-  world yet ([flying on a server](#flying-on-a-server)). The predicted world holds no berth, so the
-  docks' lift and clamp are the server's alone, pulled back to.
+- The predicted world holds no berth, so the docks' lift and clamp are the server's alone, pulled back
+  to ([flying on a server](#flying-on-a-server)), and the ships near a ship flown on a server are not
+  drawn.
 - Goods and venues are shown by their IDs, not their names.
 - The Japanese font is one weight, Regular.
 - What is still to come is listed in [the graphical client](kanban/README.md#the-graphical-client).

@@ -6,7 +6,10 @@
 # player's company and names its ship, reads the ship's name, buys a tote on the market screen and
 # reads it held there. The server is stopped with SIGINT and started again on its world, and a second
 # run of the client, given no server, connects to it from the server picker, its token saved in the
-# player's list beside the pinned key, and reads the ship's name and the tote still held.
+# player's list beside the pinned key, and reads the ship's name and the tote still held; then takes
+# the ship's helm, which shows the HUD over the flight predicted, and undocks it. An @<seconds>s line
+# runs at the shown world's time, which is the server's once the flight is shown: those after the helm
+# is taken run as it is shown, in order.
 # It reads what the screens hold (the client's read), not pixels.
 # Usage: client-serve.sh <manifest_client> <manifest> <manifest-token> <content directory>
 #   <jettison>/scripts/lib/headless.sh
@@ -87,9 +90,14 @@ stop
 
 serve
 play second --run '@2s read server-0' --run '@2s press connect-0' --run '@10s read ship-0' \
-  --run '@10s screen market' --run '@10s read held-0' --run '@11s quit'
+  --run '@10s screen market' --run '@10s read held-0' --run '@11s screen travel' \
+  --run '@11s press take-helm' --run '@12s read helm-assist-on' --run '@12s read helm-speed' \
+  --run '@12s press undock' --run '@12s quit'
 grep -q 'servers server-0: Local$' "$work/second.log" || fail 'the picker does not list the saved server'
 grep -q 'market held-0: 1$' "$work/second.log" || fail 'the tote is not held after the restart'
 grep -q 'company ship-0: Long Shot$' "$work/second.log" || fail 'the ship lost its name in the restart'
+grep -q 'travel helm-assist-on: Flight assist: on$' "$work/second.log" || fail 'the helm is not shown'
+grep -qE 'travel helm-speed: [0-9]+\.[0-9]$' "$work/second.log" || fail 'the HUD reads no speed'
+if grep -q 'usage: press' "$work/second.log"; then fail 'the HUD has no undock'; fi
 if grep -qF "$(cat "$work/token")" "$work"/*.log; then fail 'a log holds the token'; fi
 stop

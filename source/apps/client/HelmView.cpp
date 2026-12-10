@@ -93,8 +93,7 @@ glm::vec3 HalfOf(const Dock::VehicleDefinition &hull)
 } // namespace
 
 
-void HelmView::Update(
-    Jettison::App::Shell &shell, const ClientModel &model, const Manifest::Travel::Fleet &fleet)
+void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 {
 	entt::registry &scene = shell.Scene().Registry();
 	const entt::entity camera = shell.ActiveCamera();
@@ -102,13 +101,14 @@ void HelmView::Update(
 	const entt::entity station = ship != entt::null ? model.StationEntity() : entt::null;
 	if (m_built && (ship != m_ship || station != m_station))
 		Clear(scene, camera);
-	if (ship == entt::null)
+	const Manifest::Travel::Fleet *pFleet = model.Fleet();
+	if (ship == entt::null || pFleet == nullptr)
 		return;
 	if (!m_built)
-		Build(shell, scene, fleet, ship, station);
+		Build(shell, scene, *pFleet, ship, station);
 	if (!m_built)
 		return;
-	TrackNearby(scene, shell.World().Registry(), fleet);
+	TrackNearby(scene, shell.World().Registry(), *pFleet);
 	PlaceCamera(scene, camera);
 }
 

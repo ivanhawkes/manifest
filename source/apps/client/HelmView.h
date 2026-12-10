@@ -22,10 +22,10 @@ namespace Manifest::Client
 class HelmView
 {
   public:
-	// Once a frame, after the model has refreshed: builds the view when the player has taken a helm,
-	// keeps the ships near it, and takes it away when they leave.
-	void Update(
-	    Jettison::App::Shell &shell, const ClientModel &model, const Manifest::Travel::Fleet &fleet);
+	// Once a frame, after the model has refreshed and the shell shows the world the model's helm is in:
+	// builds the view when the player has taken a helm, keeps the ships near it, and takes it away when
+	// they leave.
+	void Update(Jettison::App::Shell &shell, const ClientModel &model);
 
 	// The cockpit seen from instead of the chase, and the other way about.
 	void ToggleView();

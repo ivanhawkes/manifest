@@ -403,11 +403,23 @@ class ClientModel
 	entt::entity StationEntity() const;
 
 	// The ship flown on the server, predicted ahead of it (Prediction): none locally, before the
-	// first Flight or the content to predict it in, or in a frame no station is.
+	// first Flight or the content to predict it in, or in a frame no station is. Its world is stepped
+	// by whoever shows it (Prediction::Seconds and Step); the model takes the Flights into it.
 	const Prediction *Predicted() const
 	{
 		return m_pPrediction.get();
 	}
+
+	// The same, shared with a shell that shows and steps its world, which holds it until it lets go
+	// of it, though the model has dropped it.
+	const std::shared_ptr<Prediction> &Predicting() const
+	{
+		return m_pPrediction;
+	}
+
+	// The fleet of the world ShipEntity and StationEntity are in: the local world's, or the predicted
+	// one's; none over a connection with nothing predicted.
+	const Manifest::Travel::Fleet *Fleet() const;
 
 	// What the helm's HUD shows, made again by each Refresh; none while the player is not at a helm.
 	const HelmReadout &Readout() const
@@ -485,8 +497,8 @@ class ClientModel
 	// What was kept sent again on a new connection, under its own sequences.
 	void TakeWelcome();
 
-	// The server's Flights taken: the predicted world made at the first, corrected to each, dropped
-	// once they stop, and stepped on.
+	// The server's Flights taken: the predicted world made at the first, corrected to each, and dropped
+	// once they stop.
 	void Follow();
 
 	// A new connection made for the one closed, at most once each kRedialInterval, unless the closing
@@ -538,7 +550,7 @@ class ClientModel
 	// the last Flight came.
 	Contents m_contents;
 	std::optional<Content::ContentSet> m_content;
-	std::unique_ptr<Prediction> m_pPrediction;
+	std::shared_ptr<Prediction> m_pPrediction;
 	std::chrono::steady_clock::time_point m_flightAt{};
 	bool m_marketShown{false};
 	Query::Snapshot m_snapshot;

@@ -110,6 +110,10 @@ class ClientGame final : public Jettison::App::Game
 	// The helm's input context kept to whether the player holds a helm, and its view.
 	void UpdateHelm(Jettison::App::Shell &shell);
 
+	// The world the model predicts shown in place of the shell's, stepped at the prediction's pace and
+	// through it alone, while there is one; the shell's own world shown again when there is none.
+	void ShowPrediction(Jettison::App::Shell &shell);
+
 	// The screen shown, the start screen until the player is provisioned; the server picker only while
 	// no server is connected.
 	void Show(std::string_view screen);
@@ -166,7 +170,15 @@ class ClientGame final : public Jettison::App::Game
 	// The world content each connection holds to check the server's against: its session's, or with
 	// none, the shell's.
 	std::optional<Jettison::Host::WorldContent> m_content;
+
+	// The shell's asset tree, which a server's scenario is loaded from to predict a flight in.
+	const Jettison::Vfs::FileSystem *m_pAssets{nullptr};
 	std::optional<ClientModel> m_model;
+
+	// The prediction the shell shows, and its corrections and joins counted when last shown, so one
+	// since is not interpolated across.
+	std::shared_ptr<Prediction> m_pShown;
+	std::uint64_t m_shownChanges{0};
 	Jettison::Ui::UiSystem *m_pUi{nullptr};
 	Jettison::Ui::DataModel *m_pData{nullptr};
 	std::map<std::string, Jettison::Ui::DocumentHandle, std::less<>> m_documents;

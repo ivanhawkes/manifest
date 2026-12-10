@@ -57,7 +57,9 @@ struct PredictionStats
 // kCorrectMetresPerSecond or kCorrectDegrees the world goes back to it and runs again
 // (Jettison::Sim::Predictor::Correct); one outside the steps kept is joined at. The server's ship is
 // the truth: a Fly late at the server leaves the prediction to be pulled back. The other ships are not
-// predicted: Near interpolates them from the Flights.
+// predicted: Near interpolates them from the Flights. Its steps are a stepper's
+// (Jettison::Sim::Stepper, the shell's when it shows the world), paced by Seconds and stepping through
+// Step alone.
 class Prediction
 {
   public:
@@ -72,9 +74,14 @@ class Prediction
 	// to it or joined at it.
 	void Take(const Remote::Flight &flight);
 
-	// The world stepped on to where the lead puts it ahead of the server's step as estimated now, at
-	// most Predictor::kWindow steps a call; none while it is ahead.
-	void Advance();
+	// The simulation seconds that run the world on to where the lead puts it ahead of the server's step
+	// as estimated now, the world shown alpha of a step past its clock's step: a fraction of a step
+	// past that is left to show. None while it is there or ahead, and before a Flight is taken.
+	double Seconds(double alpha) const;
+
+	// One step of the world through its predictor, what it predicted for the ship there kept to compare
+	// the server's Flight of that step with.
+	void Step();
 
 	// The pilot's controls taken from the next step, as the Fly sent under the sequence asks; and that
 	// Fly completed at the server's step, which measures the lead.
@@ -131,8 +138,9 @@ class Prediction
 		Jettison::Physics::Velocity velocity;
 	};
 
-	// The server's step now, from the newest heard and the time since at its rate.
-	std::uint64_t Estimated() const;
+	// The server's step now, from the newest heard and the time since at its rate, with the fraction of
+	// a step it is into the next.
+	double Estimated() const;
 
 	// The Flight's state written over the ship's: its motion and its controls.
 	void Write(const Remote::Flight &flight);

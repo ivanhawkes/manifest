@@ -27,6 +27,7 @@
 #include <jettison/host/WorldContent.h>
 #include <jettison/input/Actions.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SaveGame.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/ui/DataModel.h>
@@ -158,6 +159,14 @@ std::optional<std::int64_t> Number(Arguments arguments)
 	}
 	return argument.Get<std::int64_t>();
 }
+
+
+// What a prediction has done to its world outside a step: gone back to a Flight's step, or joined at
+// one.
+std::uint64_t Changes(const Prediction &prediction)
+{
+	return prediction.Stats().corrections + prediction.Stats().joins;
+}
 } // namespace
 
 
@@ -189,6 +198,7 @@ void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 	// Before the connection is first polled, which the model does once the UI is open.
 	// The session's own files, as a server describes its; connected, the shell holds no session, and
 	// its assets are described, the player's writable directory left out.
+	m_pAssets = &shell.Assets();
 	if (m_pRemote != nullptr || m_picker)
 		m_content = m_pWorld != nullptr ? Host::HostedContent(*m_pWorld)
 		                                : Jettison::Host::DescribeWorldContent(shell.Assets());
@@ -425,6 +435,15 @@ void ClientGame::ListServers(std::string_view status)
 void ClientGame::Attach(Jettison::Sim::SimWorld &world)
 {
 	if (m_pRemote != nullptr)
+	{
+		// The server's scenario over the content the shell holds, which the server has checked is its.
+		ClientModel::Contents contents;
+		if (m_pAssets != nullptr)
+			contents = [this](std::string_view scenario)
+			{
+				Jettison::Sim::DefinitionRegistry definitions{*m_pAssets};
+				return Content::LoadScenario(*m_pAssets, definitions, scenario);
+			};
 		m_model.emplace(
 		    *m_pRemote,
 		    [this]
@@ -434,7 +453,9 @@ void ClientGame::Attach(Jettison::Sim::SimWorld &world)
 			    if (m_content)
 				    pRemote->Hold(*m_content);
 			    return pRemote;
-		    });
+		    },
+		    std::move(contents));
+	}
 	else
 		m_model.emplace(world, Host::HostedServices(*m_pWorld));
 	Present();
@@ -443,16 +464,51 @@ void ClientGame::Attach(Jettison::Sim::SimWorld &world)
 
 void ClientGame::UpdateUi(Jettison::App::Shell &shell)
 {
+	// Reached through the shell, which waits for steps it takes beside the frame, before the Flights
+	// go into a world it shows.
+	Jettison::Sim::SimWorld &world = shell.World();
 	if (!m_model)
-		Attach(shell.World());
+		Attach(world);
 
 	// The steps passed over are the world's own, which the shell's snapshots take again.
 	if (m_model->FastForward(kFrameBudget) > 0)
 		shell.Resync();
 	m_model->Refresh();
-	TakePicked(shell.World());
+	TakePicked(world);
+	ShowPrediction(shell);
 	Present();
 	UpdateHelm(shell);
+}
+
+
+void ClientGame::ShowPrediction(Jettison::App::Shell &shell)
+{
+	std::shared_ptr<Prediction> pPrediction = m_model ? m_model->Predicting() : nullptr;
+	if (pPrediction == m_pShown)
+	{
+		if (m_pShown && Changes(*m_pShown) != m_shownChanges)
+		{
+			m_shownChanges = Changes(*m_pShown);
+			shell.Resync();
+		}
+		return;
+	}
+
+	// The steps hold the prediction, so its world lasts as long as the shell shows it.
+	m_pShown = pPrediction;
+	if (!pPrediction)
+	{
+		shell.Show(nullptr, {});
+		return;
+	}
+	m_shownChanges = Changes(*pPrediction);
+	Jettison::Sim::SimWorld &predicted = pPrediction->World();
+	shell.Show(
+	    &predicted,
+	    Jettison::App::ShownSteps{
+	        .seconds = [pPrediction, &shell](double /*realSeconds*/)
+	        { return pPrediction->Seconds(shell.Alpha()); },
+	        .step = [pPrediction] { pPrediction->Step(); }});
 }
 
 
@@ -464,9 +520,7 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 		m_helmContext = m_helm.held;
 	}
 
-	// Connected, the world is the server's, which holds no helm here yet.
-	if (m_pWorld != nullptr && m_pRemote == nullptr)
-		m_helmView.Update(shell, *m_model, Host::HostedServices(*m_pWorld).fleet);
+	m_helmView.Update(shell, *m_model);
 }
 
 
@@ -598,14 +652,18 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 			    throw std::runtime_error{"usage: press <element of the screen shown>"};
 	    });
 	console.RegisterCommand(
-	    "read", "read <element>: log what an element of the screen shown holds",
+	    "read",
+	    "read <element>: log what an element of the screen shown, the flight panel or the helm's holds",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || m_pUi == nullptr)
 			    throw std::runtime_error{"usage: read <element of the screen shown>"};
+		    std::string text = m_pUi->ElementText(Document(m_shown), arguments.front());
+		    for (const std::string_view panel : {kFlight, kHelm})
+			    if (text.empty() && m_pUi->IsShown(Document(panel)))
+				    text = m_pUi->ElementText(Document(panel), arguments.front());
 		    Jettison::Core::Log(
-		        Jettison::Core::Severity::Info, kClient, "{} {}: {}", m_shown, arguments.front(),
-		        m_pUi->ElementText(Document(m_shown), arguments.front()));
+		        Jettison::Core::Severity::Info, kClient, "{} {}: {}", m_shown, arguments.front(), text);
 	    });
 	console.RegisterCommand(
 	    "found",

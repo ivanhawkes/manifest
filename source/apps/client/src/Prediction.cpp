@@ -97,19 +97,22 @@ void Prediction::Take(const Remote::Flight &flight)
 }
 
 
-void Prediction::Advance()
+double Prediction::Seconds(double alpha) const
 {
 	if (m_heard.empty())
-		return;
-	const std::uint64_t target = Estimated() + m_stats.lead;
-	entt::registry &registry = m_world.Registry();
-	for (std::size_t steps = 0; m_world.Clock().Step() < target && steps < Sim::Predictor::kWindow;
-	     ++steps)
-	{
-		m_history[m_world.Clock().Step()] = {
-		    registry.get<Sim::Transform>(m_ship), registry.get<Physics::Velocity>(m_ship)};
-		m_predictor->Step();
-	}
+		return 0.0;
+	const double target = Estimated() + static_cast<double>(m_stats.lead);
+	const double steps = target - static_cast<double>(m_world.Clock().Step()) - alpha;
+	return std::max(steps, 0.0) * m_world.FixedStep();
+}
+
+
+void Prediction::Step()
+{
+	const entt::registry &registry = m_world.Registry();
+	m_history[m_world.Clock().Step()] = {
+	    registry.get<Sim::Transform>(m_ship), registry.get<Physics::Velocity>(m_ship)};
+	m_predictor->Step();
 
 	// No Flight older than the steps kept is compared.
 	const std::uint64_t clock = m_world.Clock().Step();
@@ -126,7 +129,7 @@ void Prediction::Steer(const Travel::Fly &fly, std::uint64_t sequence)
 	m_world.Commands().Push(
 	    Physics::SetFlightControls{m_pilot, m_ship, Travel::ControlsOf(fly, reference)});
 	if (!m_heard.empty())
-		m_sent[sequence] = Estimated();
+		m_sent[sequence] = static_cast<std::uint64_t>(Estimated());
 }
 
 
@@ -155,7 +158,7 @@ std::vector<Remote::ShipMotion> Prediction::Near() const
 	if (m_heard.empty() || m_previous.step >= m_newest.step)
 		return m_newest.near;
 	const double alpha = std::clamp(
-	    (static_cast<double>(Estimated()) - static_cast<double>(m_newest.step)) /
+	    (Estimated() - static_cast<double>(m_newest.step)) /
 	        static_cast<double>(m_newest.step - m_previous.step),
 	    0.0, 1.0);
 	std::vector<Remote::ShipMotion> shown;
@@ -173,7 +176,7 @@ std::vector<Remote::ShipMotion> Prediction::Near() const
 }
 
 
-std::uint64_t Prediction::Estimated() const
+double Prediction::Estimated() const
 {
 	const auto &[first, firstStep] = m_heard.front();
 	const auto &[last, lastStep] = m_heard.back();
@@ -182,7 +185,7 @@ std::uint64_t Prediction::Estimated() const
 	                        ? static_cast<double>(lastStep - firstStep) / span.count()
 	                        : 1.0 / m_world.FixedStep();
 	const std::chrono::duration<double> since = Clock::now() - last;
-	return lastStep + static_cast<std::uint64_t>(since.count() * rate);
+	return static_cast<double>(lastStep) + since.count() * rate;
 }
 
 

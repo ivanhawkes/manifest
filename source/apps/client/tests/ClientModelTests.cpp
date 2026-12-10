@@ -29,6 +29,7 @@
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/sim/Stepper.h>
 #include <jettison/time/FixedStep.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/StarSystem.h>
@@ -48,6 +49,30 @@ using Manifest::Test::Served;
 
 namespace
 {
+// The model's predicted world stepped as the shell steps a world it shows (Jettison::Sim::Stepper), at
+// the prediction's pace and through it alone, a frame at a time: made again for each prediction.
+class ShownPrediction
+{
+  public:
+	void Frame(const ClientModel &model)
+	{
+		if (model.Predicting() != m_pShown)
+		{
+			m_stepper.reset();
+			m_pShown = model.Predicting();
+			if (m_pShown)
+				m_stepper.emplace(m_pShown->World(), [pShown = m_pShown.get()] { pShown->Step(); });
+		}
+		if (m_stepper)
+			(void)m_stepper->Advance(m_pShown->Seconds(m_stepper->Alpha()));
+	}
+
+  private:
+	std::shared_ptr<Manifest::Client::Prediction> m_pShown;
+	std::optional<Jettison::Sim::Stepper> m_stepper;
+};
+
+
 // The request just sent run by the next step, and its answer.
 Result Answer(ClientModel &model, Jettison::Sim::SimWorld &world, const Receipt &receipt)
 {
@@ -836,12 +861,14 @@ TEST_CASE(
 	auto due = std::chrono::steady_clock::now();
 	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
 	    std::chrono::duration<double>{world.FixedStep()});
+	ShownPrediction shown;
 	const auto frame = [&]
 	{
 		served.pServer->Poll(0ms);
 		for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
 			served.Step();
 		model.Refresh();
+		shown.Frame(model);
 		std::this_thread::sleep_until(due);
 	};
 	const auto until = [&](const std::function<bool()> &done, std::chrono::seconds most)
@@ -960,4 +987,76 @@ TEST_CASE(
 	// The lead the round trip needed: 150 ms each way, nine steps each, or near it.
 	CHECK(stats.lead >= 15);
 	CHECK(stats.lead <= 19);
+}
+
+
+TEST_CASE(
+    "A ship flown on a server is predicted ahead of it only as its world is stepped through the "
+    "prediction")
+{
+	using namespace std::chrono_literals;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+
+	// The server steps against the wall clock; the client refreshes each frame, and its predicted world
+	// is stepped, as a shell showing it steps it, only once shown.
+	Jettison::Sim::SimWorld &world = served.pSession->World();
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{world.FixedStep()});
+	ShownPrediction shown;
+	bool showing = false;
+	const auto frame = [&]
+	{
+		served.pServer->Poll(0ms);
+		for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+			served.Step();
+		model.Refresh();
+		if (showing)
+			shown.Frame(model);
+		std::this_thread::sleep_until(due);
+	};
+	const auto until = [&](const std::function<bool()> &done, std::chrono::seconds most)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + most;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+			frame();
+		return done();
+	};
+	REQUIRE(until([&] { return !model.View().ships.empty(); }, 10s));
+	REQUIRE(model.Helm(true).status == Receipt::Status::Queued);
+	REQUIRE(until([&] { return model.Predicted() != nullptr; }, 10s));
+	const Manifest::Client::Prediction &predicted = *model.Predicted();
+	const auto clock = [&] { return predicted.World().Clock().Step(); };
+
+	// Refreshed alone, the world never runs ahead of the server: each Flight is joined at, its step
+	// the newest.
+	for (int frames = 0; frames < 30; ++frames)
+	{
+		frame();
+		CHECK(clock() <= predicted.Newest().step);
+	}
+	CHECK(predicted.Stats().joins > 1);
+	CHECK(predicted.Seconds(0.0) > 0.0);
+
+	// Stepped through the prediction at its pace, it leads the server by the lead, the cap before a Fly
+	// has measured one (a step or so less where a Flight has just come), and the Flights are compared
+	// with it rather than joined at.
+	showing = true;
+	for (int frames = 0; frames < 60; ++frames)
+		frame();
+	const std::uint64_t joins = predicted.Stats().joins;
+	for (int frames = 0; frames < 60; ++frames)
+	{
+		frame();
+		CHECK(clock() + 2 >= predicted.Newest().step + predicted.Stats().lead);
+	}
+	CHECK(predicted.Stats().joins == joins);
+	CHECK(predicted.Stats().lead == 19);
 }

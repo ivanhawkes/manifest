@@ -25,12 +25,10 @@
 			<button id="slower" data-event-click="slower()">-</button>
 			<button id="faster" data-event-click="faster()">+</button>
 		</p>
-		<div data-if="!screen.connected">
-			<h2>[[manifest.travel.byHand]]</h2>
-			<p>[[manifest.travel.byHandIntro]]
-				<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
-			</p>
-		</div>
+		<h2>[[manifest.travel.byHand]]</h2>
+		<p>[[manifest.travel.byHandIntro]]
+			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
+		</p>
 		<h2>[[manifest.travel.destinations]]</h2>
 		<table>
 			<tr data-for="venue, i : screen.destinations">

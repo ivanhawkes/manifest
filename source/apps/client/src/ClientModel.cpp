@@ -633,7 +633,7 @@ void ClientModel::Follow()
 			if (!m_content)
 				m_content = m_contents(m_pRemote->Welcomed()->scenario);
 			if (Content::FindVenue(*m_content, flight.frame) != nullptr)
-				m_pPrediction = std::make_unique<Prediction>(
+				m_pPrediction = std::make_shared<Prediction>(
 				    *m_content, flight, m_screen.ships.front().hullId, m_screen.companyId);
 		}
 		if (m_pPrediction)
@@ -641,8 +641,6 @@ void ClientModel::Follow()
 	}
 	if (!AtHelm())
 		m_pPrediction.reset();
-	if (m_pPrediction)
-		m_pPrediction->Advance();
 }
 
 
@@ -922,6 +920,14 @@ entt::entity ClientModel::StationEntity() const
 	if (m_pWorld == nullptr || m_reference.empty())
 		return entt::null;
 	return m_services->fleet.StationOf(m_pWorld->Registry(), m_reference);
+}
+
+
+const Manifest::Travel::Fleet *ClientModel::Fleet() const
+{
+	if (m_pPrediction)
+		return &m_pPrediction->Fleet();
+	return m_services ? &m_services->fleet : nullptr;
 }
 
 
