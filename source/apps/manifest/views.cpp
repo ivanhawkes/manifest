@@ -27,12 +27,12 @@
 #include <jettison/core/Log.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/time/FixedStep.h>
 
 namespace
 {
 constexpr Jettison::Core::Category kViews{"views"};
 constexpr std::uint64_t kStepsPerSecond = 60;
-constexpr std::uint64_t kSecondsPerDay = 86'400;
 
 // The view's offsets after each day: the next second's, as a server sends a view a second, and a
 // later one, for a baseline the client acknowledged some seconds before.
@@ -114,7 +114,10 @@ int main(int argc, char **argv)
 			{
 				const auto began = std::chrono::steady_clock::now();
 				Manifest::Host::ForwardTo(
-				    world, start + (day * kSecondsPerDay + offset) * kStepsPerSecond,
+				    world,
+				    start +
+				        (day * static_cast<std::uint64_t>(Jettison::Time::kSecondsPerDay) + offset) *
+				            kStepsPerSecond,
 				    Manifest::Host::kDropEvents);
 				const std::vector<std::byte> view = Jettison::Serialise::BinaryArchive::Write(
 				    Manifest::Query::Observe(world, services.identities, ada),

@@ -22,6 +22,7 @@ manifest_add_module(client_model
 		Jettison::Core
 		Jettison::Reflect
 		Jettison::Serialise
+		Jettison::Time
 )
 if(TARGET manifest_client_model_tests)
 	target_compile_definitions(manifest_client_model_tests PRIVATE

@@ -24,6 +24,7 @@
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 #include <jettison/vfs/FileSystem.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Galaxy.h>
@@ -698,7 +699,7 @@ Manifest::Space::Galaxy GalaxyOf(
 std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
     const ContentSet &content, const ScenarioDefinition &scenario)
 {
-	constexpr double kCrossingSeconds = 2.0 * 86400.0;
+	constexpr double kCrossingSeconds = 2.0 * Jettison::Time::kSecondsPerDay;
 	std::map<std::pair<std::string, std::string>, std::vector<Jump>> routes;
 	if (content.galaxy.lanes.empty())
 		return routes;
@@ -738,7 +739,7 @@ std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
 
 
 // The longest economic turn: a year of simulation seconds, so its steps fit any count.
-constexpr double kMaxIntervalSeconds = 365.0 * 24.0 * 3'600.0;
+constexpr double kMaxIntervalSeconds = 365.0 * Jettison::Time::kSecondsPerDay;
 
 // The most a starting balance holds: half the credits' range, so no payment into it overflows.
 constexpr std::int64_t kMaxFunds = std::int64_t{1} << 62;

@@ -20,6 +20,7 @@ manifest_add_module(procurement
 		Jettison::Math
 		Jettison::Profile
 		Jettison::Reflect
+		Jettison::Time
 )
 if(TARGET manifest_procurement_tests)
 	target_link_libraries(manifest_procurement_tests PRIVATE manifest_company manifest_host manifest_query Jettison::Vfs)

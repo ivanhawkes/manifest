@@ -18,11 +18,13 @@
 #include <jettison/math/Integer.h>
 #include <jettison/profile/Profile.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
 namespace Manifest::Procurement
@@ -36,7 +38,6 @@ using World::Kind;
 using World::ProjectPhase;
 using World::TenderState;
 
-constexpr double kSecondsPerDay = 86'400.0;
 
 // A project as its definition gives it, by project ID: its inputs in its order.
 struct Plan
@@ -1062,12 +1063,6 @@ bool AnyClosedAt(const entt::registry &registry, std::uint64_t step)
 }
 
 
-bool TurnEnds(std::uint64_t step, const Rules &rules)
-{
-	return (step + 1) % rules.turnSteps == 0;
-}
-
-
 void Tenders(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Procurement.Tenders");
@@ -1103,7 +1098,7 @@ void Tenders(SimWorld &world, const Rules &rules)
 
 	// Ended now, by this system or by a command before it: a default's totes are tendered again.
 	const bool ended = AnyClosedAt(registry, now);
-	const bool turnEnds = TurnEnds(now, rules);
+	const bool turnEnds = World::EndsPeriod(now, rules.turnSteps);
 	if (now == 0 || !closing.empty() || ended || turnEnds)
 		Issue(world, rules, turnEnds);
 
@@ -1120,7 +1115,7 @@ std::uint64_t TendersNext(const SimWorld &world, const Rules &rules)
 	const std::uint64_t now = world.Clock().Step();
 	if (now == 0 || AnyClosedAt(world.Registry(), now))
 		return now;
-	std::uint64_t next = now + (rules.turnSteps - 1 - now % rules.turnSteps);
+	std::uint64_t next = World::LastStepOf(now, rules.turnSteps);
 	for (const auto [entity, tender] : world.Registry().view<const World::Tender>().each())
 	{
 		if (tender.state == TenderState::Open)
@@ -1143,10 +1138,10 @@ std::shared_ptr<Rules> MakeRules(
 	rules->pricer = Trade::MakePricer(world, identities, content);
 	rules->tuning = content.tuning.procurement;
 	rules->bondBps = std::llround(content.tuning.procurement.performanceSecurityRate * Core::kWholeBps);
-	rules->stepsPerDay = Steps(1, world.FixedStep());
-	rules->turnSteps = std::max<std::uint64_t>(
-	    1, static_cast<std::uint64_t>(
-	           std::llround(content.tuning.economy.intervalSeconds / world.FixedStep())));
+	const World::Periods periods =
+	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
+	rules->stepsPerDay = periods.daySteps;
+	rules->turnSteps = periods.turnSteps;
 	std::set<std::string, std::less<>> made;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		for (const Content::MarketEntry &entry : venue.market)
@@ -1193,8 +1188,10 @@ std::shared_ptr<Rules> MakeRules(
 
 std::uint64_t Steps(std::uint32_t days, double fixedStep)
 {
-	return std::max<std::uint64_t>(
-	    1, static_cast<std::uint64_t>(std::llround(days * kSecondsPerDay / fixedStep)));
+	return Jettison::Time::StepsFor(
+	           static_cast<double>(days * Jettison::Time::kSecondsPerDay), fixedStep,
+	           Jettison::Time::StepRounding::Nearest, 1)
+	    .value();
 }
 
 

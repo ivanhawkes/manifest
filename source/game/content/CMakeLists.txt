@@ -30,6 +30,7 @@ manifest_add_module(content
 		Jettison::Math
 		Jettison::Reflect
 		Jettison::Sim
+		Jettison::Time
 )
 if(TARGET manifest_content_tests)
 	target_link_libraries(manifest_content_tests PRIVATE Jettison::Dock Jettison::Reflect Jettison::Sim yaml-cpp::yaml-cpp)

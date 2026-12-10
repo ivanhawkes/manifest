@@ -29,6 +29,7 @@
 #include <jettison/sim/Order.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
+#include <jettison/time/FixedStep.h>
 #include <manifest/space/Cruise.h>
 
 #include <manifest/company/Company.h>
@@ -39,6 +40,7 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
 
@@ -53,10 +55,10 @@ using Jettison::Math::Round;
 using Jettison::Math::SaturatingAdd;
 using Jettison::Math::SaturatingCast;
 using Jettison::Sim::SimWorld;
+using Jettison::Time::kSecondsPerDay;
 using World::Kind;
 using World::Phase;
 
-constexpr double kSecondsPerDay = 86400.0;
 
 // The fuel a leg is estimated to leave in its tanks at the least, a gram, so that Travel::Burned's
 // rounding up of its own sums never refuses a thrust chosen as the most the tanks allow.
@@ -677,7 +679,7 @@ struct Context
 
 		// The next economic turn's last step, after the brokers' requote; never this one.
 		const std::uint64_t after = now + 1;
-		job.retry = after + (rules.turnSteps - 1 - after % rules.turnSteps);
+		job.retry = World::LastStepOf(after, rules.turnSteps);
 	}
 
 
@@ -1854,7 +1856,7 @@ void Run(SimWorld &world, const Rules &rules)
 void Seize(SimWorld &world, const Rules &rules)
 {
 	const std::uint64_t now = world.Clock().Step();
-	if ((now + 1) % rules.daySteps != 0)
+	if (!World::EndsPeriod(now, rules.daySteps))
 		return;
 	entt::registry &registry = world.Registry();
 	std::vector<entt::entity> ships;
@@ -1941,7 +1943,7 @@ std::uint64_t SeizeNext(const SimWorld &world, const Rules &rules)
 	if (world.Registry().view<const World::Arrears>().empty())
 		return std::numeric_limits<std::uint64_t>::max();
 	const std::uint64_t now = world.Clock().Step();
-	return now + (rules.daySteps - 1 - now % rules.daySteps);
+	return World::LastStepOf(now, rules.daySteps);
 }
 
 
@@ -1949,7 +1951,7 @@ std::uint64_t SeizeNext(const SimWorld &world, const Rules &rules)
 // while it holds company.npcReserveTimes its price (kPurchaseSystem).
 void Purchase(SimWorld &world, const Rules &rules)
 {
-	if ((world.Clock().Step() + 1) % rules.daySteps != 0)
+	if (!World::EndsPeriod(world.Clock().Step(), rules.daySteps))
 		return;
 	const entt::registry &registry = world.Registry();
 	const World::Identities &identities = rules.identities;
@@ -1997,7 +1999,7 @@ std::uint64_t PurchaseNext(const SimWorld &world, const Rules &rules)
 	        { return principals.get<const World::Principal>(principal).npc; }))
 		return std::numeric_limits<std::uint64_t>::max();
 	const std::uint64_t now = world.Clock().Step();
-	return now + (rules.daySteps - 1 - now % rules.daySteps);
+	return World::LastStepOf(now, rules.daySteps);
 }
 
 
@@ -2171,15 +2173,15 @@ void Register(
 		     pItem->density * pItem->packFactor / static_cast<double>(Core::kTotesPerIbc)});
 	}
 	rules->feeBps = content.tuning.market.listingFeeBps;
-	const double turn = std::round(content.tuning.economy.intervalSeconds / world.FixedStep());
-	if (!(turn >= 1.0))
-		throw std::invalid_argument{"economy.intervalSeconds is less than one of the world's steps"};
-	rules->turnSteps = static_cast<std::uint64_t>(turn);
-
-	// A day as the berth fees count it, in whole hours of steps.
-	rules->daySteps = static_cast<std::uint64_t>(std::round(3600.0 / world.FixedStep())) * 24;
-	rules->cutLossSteps = static_cast<std::uint64_t>(
-	    std::round(content.tuning.autopilot.cutLossHours * 3600.0 / world.FixedStep()));
+	const World::Periods periods =
+	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
+	rules->turnSteps = periods.turnSteps;
+	rules->daySteps = periods.daySteps;
+	rules->cutLossSteps = Jettison::Time::StepsFor(
+	                          content.tuning.autopilot.cutLossHours *
+	                              static_cast<double>(Jettison::Time::kSecondsPerHour),
+	                          world.FixedStep(), Jettison::Time::StepRounding::Nearest)
+	                          .value();
 	rules->graceSteps =
 	    static_cast<std::uint64_t>(content.tuning.charges.seizureGraceDays) * rules->daySteps;
 

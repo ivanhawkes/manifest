@@ -30,6 +30,7 @@ manifest_add_module(host
 		Jettison::Host
 	PRIVATE_LIBRARIES
 		Jettison::Platform
+		Jettison::Time
 )
 
 # The trees the build is made from, taken again at every build (cmake/Revision.cmake). The SDK's

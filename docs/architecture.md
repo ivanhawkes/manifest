@@ -141,6 +141,9 @@ clock, so no second counter is saved:
   when `(step + 1) % 3600 == 0`. The content fingerprint includes `balance.yaml`, so a save made
   under another cadence is refused as other content.
 - A simulation hour and day are counted the same way; a day's last step is also an hour's.
+  `World::PeriodsOf` (`source/game/world/include/manifest/world/Periods.h`) works the turn, the
+  hour and the day out once, refusing a turn or an hour that is not a whole number of steps, and
+  trade, procurement, the policies and the companies' fees all read it.
 - Nothing reads the wall clock, the frame count or rounded elapsed seconds.
 
 `SimWorld::Step` first applies the queued commands, then runs the simulation phase's systems in the

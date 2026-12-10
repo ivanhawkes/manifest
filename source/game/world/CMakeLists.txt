@@ -6,11 +6,13 @@ manifest_add_module(world
 	HEADERS
 		include/manifest/world/Identities.h
 		include/manifest/world/Markets.h
+		include/manifest/world/Periods.h
 		include/manifest/world/State.h
 		include/manifest/world/World.h
 	SOURCES
 		src/Identities.cpp
 		src/Markets.cpp
+		src/Periods.cpp
 		src/State.cpp
 		src/World.cpp
 	TESTS
@@ -22,6 +24,7 @@ manifest_add_module(world
 		Jettison::Core
 		Jettison::Math
 		Jettison::Reflect
+		Jettison::Time
 )
 if(TARGET manifest_world_tests)
 	target_link_libraries(manifest_world_tests PRIVATE Jettison::Vfs)

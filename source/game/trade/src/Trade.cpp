@@ -25,6 +25,7 @@
 #include <jettison/profile/Profile.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/spatial/FrameIndices.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/sim/Simulation.h>
 #include <manifest/trade/Economy.h>
@@ -32,6 +33,7 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
 namespace Manifest::Trade
@@ -42,6 +44,8 @@ using Command::Actor;
 using Command::Result;
 using Core::Decimal;
 using Jettison::Sim::SimWorld;
+using Jettison::Time::kSecondsPerDay;
+using Jettison::Time::kSecondsPerHour;
 using World::Kind;
 using World::Side;
 
@@ -217,21 +221,6 @@ struct Rules
 };
 
 
-std::optional<std::uint64_t> WholeSteps(double seconds, double step)
-{
-	const double steps = seconds / step;
-	const double whole = std::round(steps);
-
-	// The steps of a 1/60 s world are not exact in binary; a part in a billion is.
-	if (!std::isfinite(steps) || whole < 0.0 || whole >= 0x1p63 ||
-	    std::abs(steps - whole) > 1e-9 * std::max(1.0, whole))
-		return std::nullopt;
-	return static_cast<std::uint64_t>(whole);
-}
-
-
-constexpr double kSecondsPerDay = 86'400.0;
-
 // How far a venue's own making and needing move its price from the market's, either way (W19's
 // balance, 2026-11-21): a venue that only makes a good prices it at 0.7 of the market, one that only
 // wants it at 1.3.
@@ -384,35 +373,29 @@ std::shared_ptr<const Rules> MakeRules(
 			hosted.goodIndex.emplace(hosted.goods[at].itemId, at);
 	}
 
-	const std::optional<std::uint64_t> life =
-	    WholeSteps(content.tuning.market.orderLifeSeconds, world.FixedStep());
-	const std::optional<std::uint64_t> turn =
-	    WholeSteps(content.tuning.economy.intervalSeconds, world.FixedStep());
+	const std::optional<std::uint64_t> life = Jettison::Time::StepsFor(
+	    content.tuning.market.orderLifeSeconds, world.FixedStep(), Jettison::Time::StepRounding::Exact);
 	if (!life)
 		throw std::invalid_argument{std::format(
 		    "market.orderLifeSeconds, {}, is not a whole number of {} s steps",
 		    content.tuning.market.orderLifeSeconds, world.FixedStep())};
-	if (!turn || *turn == 0)
-		throw std::invalid_argument{std::format(
-		    "economy.intervalSeconds, {}, is not a whole number of {} s steps",
-		    content.tuning.economy.intervalSeconds, world.FixedStep())};
-	const std::optional<std::uint64_t> day = WholeSteps(kSecondsPerDay, world.FixedStep());
-	if (!day || *day == 0)
-		throw std::invalid_argument{
-		    std::format("a day is not a whole number of {} s steps", world.FixedStep())};
+	const World::Periods periods =
+	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	rules->lifeSteps = *life;
-	rules->turnSteps = *turn;
-	rules->daySteps = *day;
+	rules->turnSteps = periods.turnSteps;
+	rules->daySteps = periods.daySteps;
 	rules->windowSteps = SalesWindowSteps(world, content);
-	const std::optional<std::uint64_t> delay =
-	    WholeSteps(content.tuning.market.reportDelaySeconds, world.FixedStep());
+	const std::optional<std::uint64_t> delay = Jettison::Time::StepsFor(
+	    content.tuning.market.reportDelaySeconds, world.FixedStep(),
+	    Jettison::Time::StepRounding::Exact);
 	if (!delay || *delay == 0)
 		throw std::invalid_argument{std::format(
 		    "market.reportDelaySeconds, {}, is not a whole number of {} s steps above 0",
 		    content.tuning.market.reportDelaySeconds, world.FixedStep())};
 	rules->reportSteps = *delay;
-	const std::optional<std::uint64_t> far =
-	    WholeSteps(content.tuning.market.farReportDelaySeconds, world.FixedStep());
+	const std::optional<std::uint64_t> far = Jettison::Time::StepsFor(
+	    content.tuning.market.farReportDelaySeconds, world.FixedStep(),
+	    Jettison::Time::StepRounding::Exact);
 	if (!far || *far == 0 || *far % *delay != 0)
 		throw std::invalid_argument{std::format(
 		    "market.farReportDelaySeconds, {}, is not a whole number of market.reportDelaySeconds, {}",
@@ -1262,14 +1245,15 @@ std::optional<World::Batch> Plan(const Rules &rules, const Row &row)
 	const double run =
 	    row.pRecipe == nullptr ? 1.0 : static_cast<double>(row.pRecipe->outputs.front().totes);
 	const double totes =
-	    run * std::max(1.0, std::round(perDayTotes * rules.production.batchSeconds / 86'400.0 / run));
+	    run *
+	    std::max(1.0, std::round(perDayTotes * rules.production.batchSeconds / kSecondsPerDay / run));
 	if (!std::isfinite(totes) || totes > static_cast<double>(Core::kMaxWarehouseTotes))
 		return std::nullopt;
 	World::Batch batch;
 	batch.venueId = row.venueId;
 	batch.itemId = row.itemId;
 	batch.totes = static_cast<std::uint64_t>(totes);
-	batch.duration = totes * 86'400.0 / perDayTotes;
+	batch.duration = totes * kSecondsPerDay / perDayTotes;
 	const double share =
 	    row.pRecipe == nullptr ? rules.production.wageShare : rules.production.recipeWageShare;
 	const std::optional<std::int64_t> wages =
@@ -1850,7 +1834,7 @@ void Households(SimWorld &world, const Rules &rules)
 		double variety = 0.0;
 		if (population > 0.0 && !economy.venueId.empty())
 		{
-			const double days = rules.intervalSeconds / 86'400.0;
+			const double days = rules.intervalSeconds / kSecondsPerDay;
 			const auto have = [&](std::span<const std::string> items)
 			{
 				double held = 0.0;
@@ -1927,7 +1911,7 @@ void Households(SimWorld &world, const Rules &rules)
 		const Condition condition = Updated(
 		    {region.health, region.happiness},
 		    HealthLost(met) + tuning.overwork.health * region.fatigue,
-		    happiness - tuning.overwork.happiness * overworked, rules.intervalSeconds / 3'600.0,
+		    happiness - tuning.overwork.happiness * overworked, rules.intervalSeconds / kSecondsPerHour,
 		    rules.condition);
 		region.health = condition.health;
 		region.happiness = condition.happiness;
@@ -2133,26 +2117,19 @@ void Upkeep(SimWorld &world, const Rules &rules)
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
-	const std::uint64_t ending = world.Clock().Step() + 1;
-	if (ending % rules.turnSteps == 0)
+	const std::uint64_t now = world.Clock().Step();
+	if (World::EndsPeriod(now, rules.turnSteps))
 	{
 		Payroll(world, rules);
 		Sell(world, rules);
 		Households(world, rules);
 		Supply(world, rules);
 	}
-	if (ending % rules.daySteps == 0)
+	if (World::EndsPeriod(now, rules.daySteps))
 	{
 		Upkeep(world, rules);
 		Steer(world, rules);
 	}
-}
-
-
-// The last step of the turn the step is in, when the payroll, sales and brokers run.
-std::uint64_t TurnEnd(std::uint64_t step, std::uint64_t turnSteps)
-{
-	return step + (turnSteps - 1 - step % turnSteps);
 }
 
 
@@ -2189,7 +2166,8 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 	ZoneScopedN("Manifest.Trade.EconomyNext");
 	const entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
-	std::uint64_t next = std::min(TurnEnd(now, rules.turnSteps), TurnEnd(now, rules.daySteps));
+	std::uint64_t next =
+	    std::min(World::LastStepOf(now, rules.turnSteps), World::LastStepOf(now, rules.daySteps));
 	bool due = false;
 	EachUnderWay(
 	    world, rules,
@@ -2345,7 +2323,8 @@ void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint
 std::uint64_t SalesWindowSteps(const SimWorld &world, const Content::ContentSet &content)
 {
 	const double seconds = content.tuning.market.salesWindowSeconds;
-	const std::optional<std::uint64_t> window = WholeSteps(seconds, world.FixedStep());
+	const std::optional<std::uint64_t> window =
+	    Jettison::Time::StepsFor(seconds, world.FixedStep(), Jettison::Time::StepRounding::Exact);
 	if (!window || *window == 0)
 		throw std::invalid_argument{std::format(
 		    "market.salesWindowSeconds, {}, is not a whole number of {} s steps above 0", seconds,
@@ -2482,12 +2461,12 @@ void Register(
 	     .run =
 	         [rules, &world](entt::registry &, double)
 	     {
-		     if ((world.Clock().Step() + 1) % rules->turnSteps == 0)
+		     if (World::EndsPeriod(world.Clock().Step(), rules->turnSteps))
 			     Requote(world, *rules);
 	     },
 	     .before = beforeMovement},
 	    {.next = [rules](const SimWorld &target)
-	     { return TurnEnd(target.Clock().Step(), rules->turnSteps); }});
+	     { return World::LastStepOf(target.Clock().Step(), rules->turnSteps); }});
 	world.RegisterSystem(
 	    {.name = std::string{kObserve},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,

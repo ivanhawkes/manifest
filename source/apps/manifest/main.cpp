@@ -335,8 +335,9 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	storage.pScripts = &session.Scripts();
 	const auto stepsIn = [&](std::uint32_t seconds)
 	{
-		return std::max<std::uint64_t>(
-		    1, static_cast<std::uint64_t>(std::llround(seconds / world.FixedStep())));
+		return Jettison::Time::StepsFor(
+		           seconds, world.FixedStep(), Jettison::Time::StepRounding::Nearest, 1)
+		    .value();
 	};
 	Manifest::Host::Journal journal{
 	    directory,

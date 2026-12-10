@@ -11,6 +11,7 @@
 #include <jettison/core/Log.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
@@ -34,12 +35,12 @@ const Command::Actor kHarness{ActorKind::Administrator, "Client"};
 
 constexpr Jettison::Core::Category kClient{"client"};
 
-constexpr double kDaySeconds = 86400.0;
-constexpr double kHourSeconds = 3600.0;
-constexpr double kMinuteSeconds = 60.0;
+using Jettison::Time::kSecondsPerDay;
+using Jettison::Time::kSecondsPerHour;
+using Jettison::Time::kSecondsPerMinute;
 
 // The longest a fast-forward asks the world for at once: a cruise between worlds takes days (D-090).
-constexpr double kMostSeconds = 60 * kDaySeconds;
+constexpr double kMostSeconds = 60 * kSecondsPerDay;
 
 // The next journey's settings to begin with: the whole cruise thrust at 1 g, and their bounds; the
 // world refuses an acceleration past what the ship's hull sustains.
@@ -405,9 +406,9 @@ void ClientModel::MakeScreen()
 
 	const double step = m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep;
 	const double seconds = static_cast<double>(m_snapshot.step) * step;
-	screen.day = static_cast<std::uint64_t>(seconds / kDaySeconds) + 1;
-	const double ofDay = std::fmod(seconds, kDaySeconds);
-	screen.minutes = static_cast<std::int64_t>(ofDay / kMinuteSeconds);
+	screen.day = static_cast<std::uint64_t>(seconds / kSecondsPerDay) + 1;
+	const double ofDay = std::fmod(seconds, kSecondsPerDay);
+	screen.minutes = static_cast<std::int64_t>(ofDay / kSecondsPerMinute);
 	if (!screen.provisioned)
 		return;
 
@@ -507,8 +508,8 @@ void ClientModel::MakeScreen()
 		if (tender.venueId == screen.venueId && tender.state == World::TenderState::Open)
 			screen.tenders.push_back(
 			    {tenderId, tender.itemId, tender.totes, tender.budget,
-			     static_cast<std::int64_t>(
-			         std::ceil((static_cast<double>(tender.bidClose) * step - seconds) / kHourSeconds)),
+			     static_cast<std::int64_t>(std::ceil(
+			         (static_cast<double>(tender.bidClose) * step - seconds) / kSecondsPerHour)),
 			     tender.deliveryDays});
 }
 

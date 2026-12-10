@@ -26,6 +26,7 @@ manifest_add_module(trade
 		Jettison::Profile
 		Jettison::Reflect
 		Jettison::Spatial
+		Jettison::Time
 )
 if(TARGET manifest_trade_tests)
 	target_link_libraries(manifest_trade_tests PRIVATE manifest_company manifest_host manifest_travel Jettison::Vfs)

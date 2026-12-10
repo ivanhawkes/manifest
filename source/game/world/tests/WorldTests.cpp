@@ -13,6 +13,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/content/Content.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::World;
@@ -210,6 +211,23 @@ TEST_CASE("A whole split evenly gives the remainder to the first, and nothing to
 	CHECK(ShareOf(10, 3, 2) == 3);
 	CHECK(ShareOf(10, 0, 0) == 0);
 	CHECK(ShareOf(-7, 2, 0) == -4);
+}
+
+
+TEST_CASE("A world's hour, day and turn are whole steps, and a period's last step is found")
+{
+	const Periods periods = PeriodsOf(1.0 / 60.0, 600.0);
+	CHECK(periods.hourSteps == 216'000);
+	CHECK(periods.daySteps == 5'184'000);
+	CHECK(periods.turnSteps == 36'000);
+	CHECK_THROWS_AS(PeriodsOf(1.0, 600.5), std::invalid_argument);
+	CHECK_THROWS_AS(PeriodsOf(1.0, 0.0), std::invalid_argument);
+	CHECK_THROWS_AS(PeriodsOf(7.0, 700.0), std::invalid_argument);
+	CHECK(LastStepOf(0, 10) == 9);
+	CHECK(LastStepOf(9, 10) == 9);
+	CHECK(LastStepOf(10, 10) == 19);
+	CHECK(EndsPeriod(9, 10));
+	CHECK_FALSE(EndsPeriod(10, 10));
 }
 
 

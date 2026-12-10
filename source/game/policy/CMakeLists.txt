@@ -22,6 +22,7 @@ manifest_add_module(policy
 		Jettison::Math
 		Jettison::Physics
 		Jettison::Reflect
+		Jettison::Time
 		Manifest::Space
 )
 if(TARGET manifest_policy_tests)

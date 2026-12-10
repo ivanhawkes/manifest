@@ -26,11 +26,13 @@
 #include <jettison/sim/Order.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/content/Content.h>
 #include <manifest/effects/ShipStats.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
 
@@ -41,11 +43,9 @@ namespace
 using Command::Actor;
 using Command::Result;
 using Jettison::Sim::SimWorld;
+using Jettison::Time::kSecondsPerDay;
 using World::Kind;
 
-
-constexpr double kSecondsPerDay = 86400.0;
-constexpr double kSecondsPerHour = 3600.0;
 
 // UTF-8's forms: a continuation byte's top bits, the least code point each length may encode (a
 // smaller one is an overlong form), the surrogates, which are UTF-16's and never UTF-8's, and the last
@@ -181,8 +181,8 @@ struct Rules
 	// What refuelling buys through (Trade::MakeBuyer).
 	Trade::Buyer buy{};
 
-	// A simulation hour in the world's steps, which the berth fee is charged by.
-	std::uint64_t hourSteps{0};
+	// The berth fee is charged by the hour, and pricing and the fines run by the day.
+	World::Periods periods;
 };
 
 
@@ -1269,7 +1269,7 @@ std::int64_t AtLevel(std::int64_t fee, int levelBps)
 // (kPricingSystem), in the scenario's order of venues.
 void Price(SimWorld &world, const Rules &rules)
 {
-	if ((world.Clock().Step() + 1) % (rules.hourSteps * 24) != 0)
+	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps))
 		return;
 	entt::registry &registry = world.Registry();
 	const Content::ChargesTuning &charges = rules.content.tuning.charges;
@@ -1321,9 +1321,7 @@ void Price(SimWorld &world, const Rules &rules)
 // The first step pricing has to run in (Jettison::Sim::Quiet): the day's last.
 std::uint64_t PriceNext(const SimWorld &world, const Rules &rules)
 {
-	const std::uint64_t day = rules.hourSteps * 24;
-	const std::uint64_t now = world.Clock().Step();
-	return now + (day - 1 - now % day);
+	return World::LastStepOf(world.Clock().Step(), rules.periods.daySteps);
 }
 
 
@@ -1366,15 +1364,15 @@ void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
 // hour's last step ends (kBerthSystem), on the day's last its arrears' interest first.
 void Berth(SimWorld &world, const Rules &rules)
 {
-	if ((world.Clock().Step() + 1) % rules.hourSteps != 0)
+	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.hourSteps))
 		return;
 	entt::registry &registry = world.Registry();
 	std::vector<entt::entity> ships;
 	for (const auto [ship, record] : registry.view<const World::Ship>().each())
 		if (!record.dockedAt.empty())
 			ships.push_back(ship);
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
-	const bool dayEnds = (world.Clock().Step() + 1) % (rules.hourSteps * 24) == 0;
+	Jettison::Sim::SortByEntity(ships);
+	const bool dayEnds = World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps);
 	Collect(world, rules, dayEnds);
 	for (const entt::entity ship : ships)
 	{
@@ -1442,8 +1440,7 @@ std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 	        ships,
 	        [&](entt::entity ship) { return !ships.get<const World::Ship>(ship).dockedAt.empty(); }))
 		return std::numeric_limits<std::uint64_t>::max();
-	const std::uint64_t now = world.Clock().Step();
-	return now + (rules.hourSteps - 1 - now % rules.hourSteps);
+	return World::LastStepOf(world.Clock().Step(), rules.periods.hourSteps);
 }
 } // namespace
 
@@ -1550,10 +1547,7 @@ void RegisterCommands(
 {
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	auto rules = std::make_shared<Rules>(identities, fleet, content, scenario);
-	const double hourSteps = std::round(kSecondsPerHour / world.FixedStep());
-	if (!(hourSteps >= 1.0) || std::abs(hourSteps * world.FixedStep() - kSecondsPerHour) > 1e-6)
-		throw std::invalid_argument{"a simulation hour is not a whole number of the world's steps"};
-	rules->hourSteps = static_cast<std::uint64_t>(hourSteps);
+	rules->periods = World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	for (const Content::ItemSelection &selection : scenario.items)
 	{
 		const Core::ItemNode *pItem = Content::FindItem(content, selection.itemId);

@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include <jettison/core/Log.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/host/Locations.h>
 #include <manifest/space/Lanes.h>
@@ -20,7 +21,6 @@ namespace Manifest::Host
 namespace
 {
 constexpr Jettison::Core::Category kActivity{"activity"};
-constexpr double kSecondsPerDay = 86'400.0;
 constexpr std::string_view kHeader = "step,what,company,ship,place,to,item,totes,credits,seconds\n";
 
 
@@ -37,7 +37,10 @@ std::string LineOf(std::uint64_t step, const World::Activity &activity)
 
 ActivityLog::ActivityLog(std::filesystem::path directory, double fixedStep)
     : m_directory{std::move(directory)},
-      m_daySteps{static_cast<std::uint64_t>(std::llround(kSecondsPerDay / fixedStep))}
+      m_daySteps{Jettison::Time::StepsFor(
+                     static_cast<double>(Jettison::Time::kSecondsPerDay), fixedStep,
+                     Jettison::Time::StepRounding::Nearest)
+                     .value()}
 {
 }
 

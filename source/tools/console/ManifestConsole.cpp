@@ -17,6 +17,7 @@
 #include <jettison/net/Protocol.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/time/FixedStep.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/host/Locations.h>
@@ -74,12 +75,10 @@ std::string_view ResultName(Command::Result result)
 	return NameOf(result);
 }
 
-// The hosted world's step (D-086), which a snapshot's steps are counted in.
-constexpr double kStepSeconds = 1.0 / 60.0;
-constexpr double kDaySeconds = 86400.0;
+using Jettison::Time::kSecondsPerDay;
 
 // The longest step asks for, in simulation seconds: a cruise between worlds takes days (D-090).
-constexpr double kMostSeconds = 60 * kDaySeconds;
+constexpr double kMostSeconds = 60 * kSecondsPerDay;
 
 // How long a run of steps holds the frontend at a time: its input is read between slices.
 constexpr std::chrono::milliseconds kSlice{50};
@@ -87,7 +86,7 @@ constexpr std::chrono::milliseconds kSlice{50};
 
 double Days(std::uint64_t steps)
 {
-	return static_cast<double>(steps) * kStepSeconds / kDaySeconds;
+	return static_cast<double>(steps) * Host::kFixedStep / kSecondsPerDay;
 }
 
 
@@ -139,13 +138,14 @@ std::uint64_t ParseSteps(std::span<const std::string> arguments)
 		return 1;
 	const std::string &text = arguments[0];
 	constexpr std::string_view kUnits = "smhd";
-	constexpr std::array<double, 4> kSeconds{1.0, 60.0, 3600.0, kDaySeconds};
+	constexpr std::array<double, 4> kSeconds{
+	    1.0, Jettison::Time::kSecondsPerMinute, Jettison::Time::kSecondsPerHour, kSecondsPerDay};
 	const std::size_t unit = text.empty() ? std::string_view::npos : kUnits.find(text.back());
 	const std::size_t digits = unit == std::string_view::npos ? text.size() : text.size() - 1;
 	std::uint64_t value{};
 	const auto [end, error] = std::from_chars(text.data(), text.data() + digits, value);
-	const double seconds =
-	    static_cast<double>(value) * (unit == std::string_view::npos ? kStepSeconds : kSeconds[unit]);
+	const double seconds = static_cast<double>(value) *
+	                       (unit == std::string_view::npos ? Host::kFixedStep : kSeconds[unit]);
 	if (digits == 0 || error != std::errc{} || end != text.data() + digits || value == 0 ||
 	    seconds > kMostSeconds)
 		throw std::runtime_error{std::format(
@@ -153,7 +153,9 @@ std::uint64_t ParseSteps(std::span<const std::string> arguments)
 		    text)};
 	return unit == std::string_view::npos
 	           ? value
-	           : static_cast<std::uint64_t>(std::llround(seconds / kStepSeconds));
+	           : Jettison::Time::StepsFor(
+	                 seconds, Host::kFixedStep, Jettison::Time::StepRounding::Nearest)
+	                 .value();
 }
 
 
@@ -172,7 +174,9 @@ std::string Describe(const World::Journey &journey, std::uint64_t step)
 // A span of steps in simulation minutes, the unit a report's age is shown in.
 std::string Minutes(std::uint64_t steps)
 {
-	return std::format("{:.1f} simulation minutes", static_cast<double>(steps) * kStepSeconds / 60.0);
+	return std::format(
+	    "{:.1f} simulation minutes",
+	    static_cast<double>(steps) * Host::kFixedStep / Jettison::Time::kSecondsPerMinute);
 }
 
 
