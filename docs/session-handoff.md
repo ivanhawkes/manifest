@@ -36,7 +36,7 @@ holds the queued Codex module reviews.
   `026f5d6a`; its closing gate is `--werror --full --asan` from the primary checkout.
 - **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
   finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
-  reviews at once on 2026-12-10, so run two at a time); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
+  reviews at once on 2026-12-10, so they run one at a time, as `run.sh` does, and none is left stuck partway); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak; [L84](kanban/01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md);
   [L83](kanban/01-to-do/economy/p3-ft-l83-fines-set-by-a-regions-governor.md).
 - **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1`; the gate keeps the lock.
