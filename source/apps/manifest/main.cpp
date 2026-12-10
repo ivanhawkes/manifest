@@ -462,14 +462,15 @@ int main(int argc, char **argv)
 	{
 		const std::vector<std::string_view> arguments(argv + 1, argv + argc);
 		std::vector<std::string_view> rest;
-		const std::optional<Manifest::Host::Options> options =
-		    Manifest::Host::ParseOptions(arguments, rest);
+		std::optional<Manifest::Host::Options> options = Manifest::Host::ParseOptions(arguments, rest);
 		const bool check = rest == std::vector<std::string_view>{"--check-startup"};
 		const std::optional<Serve> serve = check ? std::nullopt : ParseServe(rest);
 		const std::optional<Restoring> restoring = check ? std::nullopt : ParseRestore(rest);
 		if (!options || (!check && !serve && !restoring))
 			return Usage();
 
+		// Every mode is the dedicated server's: the check is of its start-up, a restore of its world.
+		options->server = true;
 		const auto session = Manifest::Host::Start(*options);
 		Jettison::Core::Log(
 		    Severity::Info, kManifest, "ready, from {}, scenario {}", options->content.string(),

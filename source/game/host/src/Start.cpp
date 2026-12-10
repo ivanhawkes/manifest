@@ -211,6 +211,7 @@ std::vector<Jettison::Vfs::Mount> Mounts(const Options &options)
 std::unique_ptr<Jettison::Host::Session> Start(const Options &options)
 {
 	Jettison::Host::Options hosted{Mounts(options), kFixedStep, kSeed};
+	hosted.server = options.server;
 	hosted.scripts = Jettison::Script::HostLimits{};
 	return std::make_unique<Jettison::Host::Session>(std::move(hosted), MakeGame(options.scenario));
 }

@@ -111,6 +111,9 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
     set_tests_properties(token_player_no_email PROPERTIES PASS_REGULAR_EXPRESSION "a new player, Ada, needs an email")
     add_test(NAME token_no_arguments COMMAND $<TARGET_FILE:manifest-token>
         WORKING_DIRECTORY "${elsewhere}")
+    # A cosmetic overlay is the client's alone, so the server starts without what it requires.
+    add_test(NAME cli_cosmetic_overlay COMMAND ${run} ${directory} --overlay "${overlays}/costume"
+        --check-startup WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME cli_broken_overlay COMMAND ${run} ${directory} --overlay "${overlays}/blank-age"
         --check-startup WORKING_DIRECTORY "${elsewhere}")
 

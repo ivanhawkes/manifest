@@ -345,7 +345,9 @@ Ubuntu 24.04 runner with `host`, then in the two containers, a step each
 | `manifest_tui` | `[--content <directory-or-pack>]`: the console in a terminal, which also connects to a server as a remote client |
 | `manifest_client` | `[--scenario <name>]` or `--connect <host:port> --token-file <file>`, and the engine shell's arguments: the [graphical client](client.md), opening on its server picker given neither; not yet in the bundle |
 
-`<options>` are [the options](#the-options). The server's defaults are the loopback address
+`<options>` are [the options](#the-options). Every mode of `manifest` starts as the dedicated server
+(`Manifest::Host::Options::server`, Jettison's `Host::Options::server`): an overlay for the client
+alone (`side: client`) is left out, logged, before the rest are checked. The server's defaults are the loopback address
 `127.0.0.1`, port 0 (an ephemeral port, which its log line names), a journal flush every 30 s and a
 snapshot every hour; each interval must be at least a second. What those intervals mean is in
 [persistence](persistence.md), and what the server does with clients and tokens is in

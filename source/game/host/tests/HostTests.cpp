@@ -568,6 +568,18 @@ TEST_CASE("Overlays mount over the package in order, each as the shell mounts a 
 }
 
 
+TEST_CASE("A server leaves out a cosmetic overlay, whose requirement a client's start needs met")
+{
+	const std::filesystem::path costume = std::filesystem::path{MANIFEST_HOST_OVERLAYS} / "costume";
+	Manifest::Host::Options options = OptionsFor(MANIFEST_MOD_DIRECTORY, {costume});
+	CheckFails(options, Phase::Content, costume, "requires the package 'absent'");
+	options.server = true;
+	const auto session = Manifest::Host::Start(options);
+	REQUIRE(session->Files().Mounts().size() == 1);
+	CHECK(session->Files().Mounts()[0].name == "manifest");
+}
+
+
 TEST_CASE("A world's directory is made private, and held by one opener at a time")
 {
 	using std::filesystem::perms;

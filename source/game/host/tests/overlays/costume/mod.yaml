@@ -1,0 +1,5 @@
+version: 1
+name: Costume
+release: 0.0.1
+side: client
+requires: [absent]

@@ -31,6 +31,10 @@ struct Options
 	std::filesystem::path content;
 	std::vector<std::filesystem::path> overlays;
 	std::string scenario;
+
+	// A dedicated server's: the overlays for the client alone (side: client) are left out before the
+	// rest are checked (Jettison::Host::Options::server).
+	bool server{};
 };
 
 // The options as a usage line writes them.
