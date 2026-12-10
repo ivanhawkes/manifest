@@ -1,6 +1,8 @@
 #pragma once
 
 #include <map>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include <entt/entt.hpp>
@@ -8,8 +10,10 @@
 #include <jettison/app/Game.h>
 #include <jettison/scene/CameraRigs.h>
 #include <jettison/scene/Components.h>
+#include <jettison/sim/Snapshot.h>
 
 #include <manifest/client/ClientModel.h>
+#include <manifest/client/Prediction.h>
 #include <manifest/travel/Travel.h>
 
 namespace Manifest::Client
@@ -47,9 +51,21 @@ class HelmView
 
 	void Clear(entt::registry &scene, entt::entity camera);
 
-	// Boxes for the ships within sight of the one flown, made and taken away as they come and go.
+	// A ship in sight of the one flown, by its ID and the dock hull it is drawn as: an entity of the
+	// world shown, or one the server streams, with where it is.
+	struct Nearby
+	{
+		std::string id;
+		std::string hull;
+		entt::entity sim{entt::null};
+		std::optional<Jettison::Sim::Transform> at;
+	};
+
+	// Boxes for the ships within sight of the one flown, made and taken away as they come and go: the
+	// world's own, or over a connection the prediction's (Prediction::Near), not in its world.
 	void TrackNearby(
-	    entt::registry &scene, const entt::registry &world, const Manifest::Travel::Fleet &fleet);
+	    entt::registry &scene, const entt::registry &world, const Manifest::Travel::Fleet &fleet,
+	    const Prediction *pPrediction);
 
 	void PlaceCamera(entt::registry &scene, entt::entity camera);
 
@@ -61,7 +77,7 @@ class HelmView
 	entt::entity m_shipProxy{entt::null};
 	entt::entity m_stationProxy{entt::null};
 	std::vector<entt::entity> m_parts;
-	std::map<entt::entity, entt::entity> m_nearby;
+	std::map<std::string, entt::entity> m_nearby;
 
 	// The flown ship's length, which the camera's distances are in shares of.
 	double m_length{0.0};

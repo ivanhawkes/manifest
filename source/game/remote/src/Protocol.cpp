@@ -114,6 +114,7 @@ void RegisterTypes()
 		    .Field<&Welcome::scenario>("scenario", kSaved);
 		RegisterType<ShipMotion>("Manifest.Remote.ShipMotion")
 		    .Field<&ShipMotion::shipId>("shipId", kSaved)
+		    .Field<&ShipMotion::hull>("hull", kSaved)
 		    .Field<&ShipMotion::transform>("transform", kSaved)
 		    .Field<&ShipMotion::velocity>("velocity", kSaved);
 		RegisterType<Flight>("Manifest.Remote.Flight")

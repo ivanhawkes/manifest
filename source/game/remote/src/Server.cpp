@@ -166,8 +166,10 @@ std::optional<Flight> FlightOf(
 	const auto motion = [&registry](entt::entity ship)
 	{
 		const auto *pVelocity = registry.try_get<Physics::Velocity>(ship);
+		const auto *pVehicle = registry.try_get<Jettison::Dock::Vehicle>(ship);
 		return ShipMotion{
-		    registry.get<World::Identity>(ship).id, registry.get<Sim::Transform>(ship),
+		    registry.get<World::Identity>(ship).id, pVehicle != nullptr ? pVehicle->definition : "",
+		    registry.get<Sim::Transform>(ship),
 		    pVelocity != nullptr ? *pVelocity : Physics::Velocity{}};
 	};
 	Flight flight;

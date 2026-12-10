@@ -143,10 +143,12 @@ struct AccountReply
 	bool operator==(const AccountReply &) const = default;
 };
 
-// A ship as a Flight shows it, by its ID: where it is and how it moves, in its frame.
+// A ship as a Flight shows it, by its ID: where it is and how it moves, in its frame, and the dock
+// hull it is drawn as (Jettison::Dock::Vehicle), empty for a ship with none.
 struct ShipMotion
 {
 	std::string shipId;
+	std::string hull;
 	Jettison::Sim::Transform transform;
 	Jettison::Physics::Velocity velocity;
 };

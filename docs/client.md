@@ -264,8 +264,10 @@ The window shows the predicted world while there is one (`ClientGame`, Jettison'
 frame, so a join's catching up spreads over a few; a correction or a join resyncs its snapshots
 (`Shell::Resync`); and the session's world is shown again when the helm is left or the Flights stop. The
 shell holds the prediction (shared) while it shows it, so the model may drop it first. The HUD and
-`HelmView` read the predicted world (`ClientModel::Fleet`, `ShipEntity`, `StationEntity`), so the
-ships near it are not drawn: they are not in it. The client's content loader is the server's scenario
+`HelmView` read the predicted world (`ClientModel::Fleet`, `ShipEntity`, `StationEntity`); the
+ships near it are not in it, so `HelmView` draws `Prediction::Near` as it draws a local world's, a box
+of each one's dock hull, placed (`Scene::PlacementComponent`) in the frame the predicted ship is in, and
+drops one when the server's Flights stop naming it, as it leaves 10 km. The client's content loader is the server's scenario
 over the shell's own assets, which the server's welcome has checked are its. A console line at
 `@<seconds>s` runs at the shown world's time, which jumps to the server's as the flight is shown.
 

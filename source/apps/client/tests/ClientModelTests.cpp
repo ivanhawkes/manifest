@@ -1060,3 +1060,64 @@ TEST_CASE(
 	CHECK(predicted.Stats().joins == joins);
 	CHECK(predicted.Stats().lead == 19);
 }
+
+
+TEST_CASE("A ship flown on a server shows the ships streamed near it, and not one that leaves 10 km")
+{
+	using namespace std::chrono_literals;
+	Served served{"trading"};
+
+	// Bea's ship beside Ada's at Phestos, which Ada's Flights hold.
+	served.ProvisionPlayers();
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+	// The server steps against the wall clock; the client refreshes, steps its prediction and keeps its
+	// helm each frame.
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{served.pSession->World().FixedStep()});
+	ShownPrediction shown;
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 10s;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(0ms);
+			for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+				served.Step();
+			model.Refresh();
+			shown.Frame(model);
+			(void)model.Pilot({});
+			std::this_thread::sleep_until(due);
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return !model.View().ships.empty(); }));
+	REQUIRE(model.Helm(true).status == Receipt::Status::Queued);
+	REQUIRE(until([&] { return model.Predicted() != nullptr && !model.Predicted()->Near().empty(); }));
+
+	// The other ship is in the Flights, by its ID and its dock hull, and not in the predicted world.
+	const std::vector<Manifest::Remote::ShipMotion> near = model.Predicted()->Near();
+	REQUIRE(near.size() == 1);
+	CHECK_FALSE(near.front().hull.empty());
+	CHECK(model.Predicted()->World().Registry().view<Jettison::Dock::Vehicle>().size() == 1);
+
+	// The server names only the ships within 10 km (Remote::kNearMetres): a Flight that leaves one out
+	// drops it from the interpolated ships. Run in a prediction of the test's own, since a ship docked
+	// in the server's world cannot be moved off from outside it.
+	const Manifest::Content::ContentSet content =
+	    Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Manifest::Remote::Flight flight = model.Predicted()->Newest();
+	Manifest::Client::Prediction streamed{
+	    content, flight, model.View().ships.front().hullId, model.View().companyId};
+	streamed.Take(flight);
+	CHECK(streamed.Near().size() == 1);
+	++flight.step;
+	flight.near.clear();
+	streamed.Take(flight);
+	CHECK(streamed.Near().empty());
+}

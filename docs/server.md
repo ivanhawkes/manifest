@@ -121,7 +121,7 @@ and tender and no market (see [the hosted world](world.md)).
 **Flights.** While an actor holds a helm, each of its sessions is sent a `Flight` on the unreliable
 channel at most every 50 ms (`kFlightInterval`), from `Publish`: the server's step, the flown ship's
 transform, velocities, physics frame, controls and docking stage, and the ships within 10 km of it,
-nearest first, at most 16 (`kNearMetres`, `kMostNearShips`), every one by its ID. A lost one is
+nearest first, at most 16 (`kNearMetres`, `kMostNearShips`), every one by its ID and with the dock hull it is drawn as. A lost one is
 passed by the next. A `Fly` is an ordinary `Submit`, journaled, and runs at the first step after
 it arrives, never back-dated; the server waits on no pilot, and one gone silent loses the helm to
 its lease ([travel: flying by hand](travel.md#flying-by-hand)). The client predicts its ship from them

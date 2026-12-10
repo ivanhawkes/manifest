@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include <glm/geometric.hpp>
@@ -12,6 +14,7 @@
 #include <jettison/scene/Shape.h>
 #include <jettison/sim/Snapshot.h>
 
+#include <manifest/remote/Protocol.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Client
@@ -52,13 +55,15 @@ constexpr glm::vec3 kShipColour{0.8f, 0.45f, 0.15f};
 // Half of a box's sides: the scale of the engine's unit box, which runs from -1 to 1.
 constexpr double kHalf = 0.5;
 
-// A built entity that shows a simulation entity, at its place, sized by the scale.
+// A built entity that shows a simulation entity, at its place, sized by the scale; one of a ship the
+// server streams has none, and is placed by the caller.
 entt::entity MakeProxy(entt::registry &scene, entt::entity simEntity, const glm::vec3 &scale)
 {
 	const entt::entity proxy = scene.create();
 	scene.emplace<Scene::BuiltComponent>(proxy);
 	scene.emplace<Scene::TransformComponent>(proxy, glm::dvec3{0.0}, glm::vec3{0.0f}, scale);
-	scene.emplace<Scene::SimProxyComponent>(proxy, simEntity);
+	if (simEntity != entt::null)
+		scene.emplace<Scene::SimProxyComponent>(proxy, simEntity);
 	return proxy;
 }
 
@@ -108,7 +113,7 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 		Build(shell, scene, *pFleet, ship, station);
 	if (!m_built)
 		return;
-	TrackNearby(scene, shell.World().Registry(), *pFleet);
+	TrackNearby(scene, shell.World().Registry(), *pFleet, model.Predicted());
 	PlaceCamera(scene, camera);
 }
 
@@ -195,33 +200,54 @@ void HelmView::ToggleView()
 
 
 void HelmView::TrackNearby(
-    entt::registry &scene, const entt::registry &world, const Manifest::Travel::Fleet &fleet)
+    entt::registry &scene, const entt::registry &world, const Manifest::Travel::Fleet &fleet,
+    const Prediction *pPrediction)
 {
-	const auto *at = world.try_get<Sim::Transform>(m_ship);
-	if (at == nullptr)
-		return;
-	std::vector<entt::entity> near;
-	for (const auto [other, ship, transform, vehicle] :
-	     world.view<const World::Ship, const Sim::Transform, const Dock::Vehicle>().each())
+	// The ships in sight, from the world's own, or from the server's Flights over a connection, where
+	// the predicted world holds the ship flown alone.
+	std::vector<Nearby> wanted;
+	if (pPrediction != nullptr)
 	{
-		if (other == m_ship || Sim::FrameOf(world, other) != Sim::FrameOf(world, m_ship) ||
-		    glm::distance(transform.position, at->position) > kNearbyMetres)
-			continue;
-		near.push_back(other);
-		if (m_nearby.contains(other))
-			continue;
-		const Dock::VehicleDefinition *pHull = fleet.Docks().FindVehicle(vehicle.definition);
-		if (pHull == nullptr)
-			continue;
-		const entt::entity proxy = MakeProxy(scene, other, HalfOf(*pHull));
-		scene.emplace<Scene::MeshComponent>(proxy, BoxOf(kShipColour));
-		m_nearby.emplace(other, proxy);
+		for (const Remote::ShipMotion &ship : pPrediction->Near())
+			wanted.push_back({ship.shipId, ship.hull, entt::null, ship.transform});
+	}
+	else if (const auto *at = world.try_get<Sim::Transform>(m_ship); at != nullptr)
+	{
+		for (const auto [other, ship, identity, transform, vehicle] :
+		     world
+		         .view<
+		             const World::Ship, const World::Identity, const Sim::Transform,
+		             const Dock::Vehicle>()
+		         .each())
+			if (other != m_ship && Sim::FrameOf(world, other) == Sim::FrameOf(world, m_ship) &&
+			    glm::distance(transform.position, at->position) <= kNearbyMetres)
+				wanted.push_back({identity.id, vehicle.definition, other, std::nullopt});
+	}
+
+	std::vector<std::string> seen;
+	for (const Nearby &ship : wanted)
+	{
+		seen.push_back(ship.id);
+		auto proxy = m_nearby.find(ship.id);
+		if (proxy == m_nearby.end())
+		{
+			const Dock::VehicleDefinition *pHull = fleet.Docks().FindVehicle(ship.hull);
+			if (pHull == nullptr)
+				continue;
+			proxy = m_nearby.emplace(ship.id, MakeProxy(scene, ship.sim, HalfOf(*pHull))).first;
+			scene.emplace<Scene::MeshComponent>(proxy->second, BoxOf(kShipColour));
+		}
+
+		// A streamed ship is in the frame the flown one is, as a simulation entity's proxy is.
+		if (ship.at)
+			scene.emplace_or_replace<Scene::PlacementComponent>(
+			    proxy->second, ship.at->position, ship.at->orientation);
 	}
 	std::erase_if(
 	    m_nearby,
 	    [&](const auto &entry)
 	    {
-		    if (std::ranges::find(near, entry.first) != near.end())
+		    if (std::ranges::find(seen, entry.first) != seen.end())
 			    return false;
 		    if (scene.valid(entry.second))
 			    scene.destroy(entry.second);
