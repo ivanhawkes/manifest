@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -501,13 +502,13 @@ class Pilot
 	// Where the pilot makes for, each step: a point in a station's axes moves with it round its planet.
 	using Point = std::function<glm::dvec3()>;
 
-	// One step flown towards the point: how far off it the ship was.
-	double Toward(const Point &point)
+	// The demands towards the point for the ship in the world, and how far off it the ship is.
+	static std::pair<std::array<std::int8_t, 3>, double> Demand(
+	    const entt::registry &registry, entt::entity ship, const glm::dvec3 &point)
 	{
-		const entt::registry &registry = m_world.Registry();
-		const Jettison::Sim::Transform &at = registry.get<Jettison::Sim::Transform>(m_ship);
-		const double most = registry.get<Jettison::Physics::Handling>(m_ship).maxSpeed;
-		const glm::dvec3 off = glm::conjugate(at.orientation) * (point() - at.position);
+		const Jettison::Sim::Transform &at = registry.get<Jettison::Sim::Transform>(ship);
+		const double most = registry.get<Jettison::Physics::Handling>(ship).maxSpeed;
+		const glm::dvec3 off = glm::conjugate(at.orientation) * (point - at.position);
 		std::array<std::int8_t, 3> linear{};
 		for (glm::length_t axis = 0; axis < off.length(); ++axis)
 		{
@@ -516,10 +517,17 @@ class Pilot
 			linear[static_cast<std::size_t>(axis)] =
 			    static_cast<std::int8_t>(std::copysign(std::round(speed / most * kFull), off[axis]));
 		}
+		return {linear, glm::length(off)};
+	}
+
+	// One step flown towards the point: how far off it the ship was.
+	double Toward(const Point &point)
+	{
+		const auto [linear, off] = Demand(m_world.Registry(), m_ship, point());
 		Send(linear);
 		m_world.Step();
 		m_model.Refresh();
-		return glm::length(off);
+		return off;
 	}
 
 	// One step flown straight down the ship's own axis at the speed, whatever lies below.
@@ -545,7 +553,7 @@ class Pilot
 		return glm::length(m_world.Registry().get<Jettison::Physics::Velocity>(m_ship).linear);
 	}
 
-  private:
+	// The demands sent when they change and at least once a second, which keeps the helm's lease.
 	void Send(const std::array<std::int8_t, 3> &linear)
 	{
 		const std::uint64_t now = m_world.Clock().Step();
@@ -557,6 +565,7 @@ class Pilot
 		}
 	}
 
+  private:
 	// Two thirds of the least of the starter's thrusters' accelerations, in m/s², and how fast it is
 	// let close on a point a metre off.
 	static constexpr double kBraking = 10.0;
@@ -789,4 +798,166 @@ TEST_CASE("The helm sends the pilot's controls when they change and once a secon
 	model.Refresh();
 	CHECK_FALSE(model.Readout().assist);
 	CHECK(world.Registry().get<Flight::FlightControls>(ship).angular.y == doctest::Approx(1.0));
+}
+
+
+TEST_CASE(
+    "A test pilot on a server 320 ms away, losing one Flight in twenty, flies off a berth, out and "
+    "back and onto a berth, predicted and pulled back to the server's ship")
+{
+	using namespace std::chrono_literals;
+	namespace Dock = Jettison::Dock;
+	namespace Sim = Jettison::Sim;
+	Served served{"trading"};
+
+	// Bea's ship beside Ada's at Phestos, which Ada's Flights hold.
+	served.ProvisionPlayers();
+
+	// 150 ms each way, give or take 10: a round trip of up to 320 ms, one Flight in twenty lost.
+	const auto dial = [&]
+	{
+		auto pClient = std::make_unique<Manifest::Remote::Client>(
+		    "127.0.0.1", served.pServer->Port(), served.key.publicKey, served.ada,
+		    Jettison::Net::SimulatedConditions{150ms, 10ms, 0.05, 7});
+		pClient->Hold(served.content);
+		return pClient;
+	};
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = dial();
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+
+	// The server steps at its fixed step against the wall clock, as its loop does, waiting for no one;
+	// the client refreshes and its pilot asks for the demands towards the point, each frame.
+	Jettison::Sim::SimWorld &world = served.pSession->World();
+	const entt::registry &registry = world.Registry();
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{world.FixedStep()});
+	const auto frame = [&]
+	{
+		served.pServer->Poll(0ms);
+		for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+			served.Step();
+		model.Refresh();
+		std::this_thread::sleep_until(due);
+	};
+	const auto until = [&](const std::function<bool()> &done, std::chrono::seconds most)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + most;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+			frame();
+		return done();
+	};
+	const auto answered = [&]
+	{
+		REQUIRE(until([&] { return !model.Waiting(); }, 10s));
+		return model.LastResult().value();
+	};
+	REQUIRE(until(
+	    [&] { return !model.View().ships.empty() && !model.View().ships.front().dockedAt.empty(); },
+	    10s));
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	const entt::entity ship =
+	    services.identities.Find(Manifest::World::Kind::Ship, model.View().ships.front().shipId);
+	const entt::entity station = services.fleet.StationOf(registry, "VenueKaupangr");
+
+	// Where the ship rests on its pad and which way is up from it, in the station's axes, from the
+	// server's world.
+	const auto inStation = [](const Sim::Transform &frameOf, const glm::dvec3 &position)
+	{ return glm::conjugate(frameOf.orientation) * (position - frameOf.position); };
+	const Sim::Transform resting = registry.get<Sim::Transform>(ship);
+	const glm::dvec3 rest = inStation(registry.get<Sim::Transform>(station), resting.position);
+	const glm::dvec3 up = glm::conjugate(registry.get<Sim::Transform>(station).orientation) *
+	                      (resting.orientation * glm::dvec3{0.0, 1.0, 0.0});
+
+	// The helm taken: the Flights come, and the ship is predicted in a world of the station alone.
+	REQUIRE(model.Helm(true).status == Receipt::Status::Queued);
+	REQUIRE(answered() == Result::Succeeded);
+	REQUIRE(until([&] { return model.Predicted() != nullptr; }, 5s));
+	CHECK(model.AtHelm());
+	const Manifest::Client::Prediction &predicted = *model.Predicted();
+	CHECK(predicted.World().Registry().view<Dock::Platform>().size() == 1);
+	CHECK(predicted.Newest().docking == Dock::Stage::Docked);
+	CHECK_FALSE(predicted.Near().empty());
+
+	// Flown towards a point over the pad in the predicted world, the station's axes there, by the
+	// client's own Pilot, which sends what changes no oftener than twenty a second.
+	const auto toward = [&](double metres)
+	{
+		const entt::registry &own = predicted.World().Registry();
+		const Sim::Transform &at = own.get<Sim::Transform>(predicted.Station());
+		const auto [linear, off] =
+		    Pilot::Demand(own, predicted.Ship(), Sim::ToWorld(at, rest + up * metres));
+		Jettison::Physics::FlightControls controls;
+		controls.linear = glm::vec3{linear[0], linear[1], linear[2]} / 127.0f;
+		(void)model.Pilot(controls);
+		frame();
+		return off;
+	};
+	const auto to = [&](double metres)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 60s;
+		while (std::chrono::steady_clock::now() < deadline)
+			if (toward(metres) < 1.0 &&
+			    glm::length(predicted.World()
+			                    .Registry()
+			                    .get<Jettison::Physics::Velocity>(predicted.Ship())
+			                    .linear) < 0.25f)
+				return true;
+		return false;
+	};
+
+	// Off the berth: let go of the pad and lifted clear by the docks, then flown up from it.
+	REQUIRE(model.Undock().status == Receipt::Status::Queued);
+	REQUIRE(answered() == Result::Succeeded);
+	const auto deadline = std::chrono::steady_clock::now() + 20s;
+	while (registry.all_of<Dock::Docking>(ship) && std::chrono::steady_clock::now() < deadline)
+		(void)toward(Dock::kLiftHeight);
+	REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
+
+	// Out and back.
+	constexpr double kOut = 100.0;
+	constexpr double kOver = 30.0;
+	CHECK(to(kOut));
+	CHECK(
+	    glm::distance(
+	        inStation(
+	            registry.get<Sim::Transform>(station), registry.get<Sim::Transform>(ship).position),
+	        rest) > kOut - 2.0);
+	CHECK(to(kOver));
+
+	// Onto the berth: asked for by Travel, within reach, and landed on by hand.
+	REQUIRE(model.Travel("VenueKaupangr").status == Receipt::Status::Queued);
+	REQUIRE(answered() == Result::Succeeded);
+	const auto landing = std::chrono::steady_clock::now() + 60s;
+	while ((!registry.all_of<Dock::Docking>(ship) ||
+	        registry.get<Dock::Docking>(ship).stage != Dock::Stage::Docked) &&
+	       std::chrono::steady_clock::now() < landing)
+		(void)toward(0.0);
+	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
+
+	// Settled: the client's ship is where the server's is, on its pad, in the station's axes.
+	REQUIRE(until([&] { return predicted.Newest().docking == Dock::Stage::Docked; }, 5s));
+	for (int settling = 0; settling < 60; ++settling)
+		(void)toward(0.0);
+	const entt::registry &own = predicted.World().Registry();
+	const glm::dvec3 client = inStation(
+	    own.get<Sim::Transform>(predicted.Station()),
+	    own.get<Sim::Transform>(predicted.Ship()).position);
+	const glm::dvec3 server =
+	    inStation(registry.get<Sim::Transform>(station), registry.get<Sim::Transform>(ship).position);
+	const Manifest::Client::PredictionStats &stats = predicted.Stats();
+	MESSAGE(
+	    "corrections ", stats.corrections, ", joins ", stats.joins, ", lead ", stats.lead,
+	    " steps, worst ", stats.worstMetres, " m, last ", stats.lastMetres, " m, settled ",
+	    glm::distance(client, server), " m");
+	CHECK(glm::distance(client, server) < Manifest::Client::kCorrectMetres);
+	CHECK(stats.corrections > 0);
+
+	// The lead the round trip needed: 150 ms each way, nine steps each, or near it.
+	CHECK(stats.lead >= 15);
+	CHECK(stats.lead <= 19);
 }

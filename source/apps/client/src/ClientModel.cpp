@@ -6,6 +6,7 @@
 #include <exception>
 #include <numeric>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include <jettison/core/Log.h>
@@ -298,8 +299,8 @@ ClientModel::ClientModel(Jettison::Sim::SimWorld &world, const Host::Services &s
 }
 
 
-ClientModel::ClientModel(Remote::Client &remote, Dial dial)
-    : m_pRemote{&remote}, m_dial{std::move(dial)}
+ClientModel::ClientModel(Remote::Client &remote, Dial dial, Contents contents)
+    : m_pRemote{&remote}, m_dial{std::move(dial)}, m_contents{std::move(contents)}
 {
 	RegisterTypes();
 	m_screen.thrustPercent = kFullPercent;
@@ -360,6 +361,7 @@ bool ClientModel::Refresh()
 	if (m_pRemote != nullptr)
 	{
 		Receive();
+		Follow();
 		m_pRemote->Watch(watched);
 		if (const std::optional<Remote::Welcome> &welcome = m_pRemote->Welcomed())
 		{
@@ -406,7 +408,7 @@ bool ClientModel::Refresh()
 void ClientModel::MakeReadout()
 {
 	m_readout = {};
-	if (m_pWorld == nullptr || m_screen.ships.empty())
+	if ((m_pWorld == nullptr && !m_pPrediction) || m_screen.ships.empty())
 		return;
 
 	// The station it flies by is the one it last docked at; coming in by hand, the one it comes to.
@@ -421,7 +423,10 @@ void ClientModel::MakeReadout()
 		m_flying = false;
 		return;
 	}
-	m_readout = ReadHelm(*m_pWorld, m_services->fleet, ShipEntity(), StationEntity());
+	m_readout =
+	    m_pPrediction
+	        ? ReadHelm(m_pPrediction->World(), m_pPrediction->Fleet(), ShipEntity(), StationEntity())
+	        : ReadHelm(*m_pWorld, m_services->fleet, ShipEntity(), StationEntity());
 	m_readout.held = true;
 	m_readout.assist = !m_flying || m_flown.assist;
 	m_readout.reference = m_reference;
@@ -596,6 +601,8 @@ void ClientModel::Receive()
 		m_outbox.Hear(reply);
 		if (reply.receipt.status == Receipt::Status::Queued)
 			continue;
+		if (m_pPrediction && reply.receipt.status == Receipt::Status::Completed)
+			m_pPrediction->Completed(reply.sequence, reply.receipt.step);
 		if (m_waiting && reply.sequence == m_waiting->second)
 		{
 			m_last = reply.receipt.result;
@@ -606,6 +613,36 @@ void ClientModel::Receive()
 		TakeWelcome();
 	if (m_pRemote->Closed())
 		Redial();
+}
+
+
+void ClientModel::Follow()
+{
+	const auto now = std::chrono::steady_clock::now();
+	for (const Remote::Flight &flight : m_pRemote->TakeFlights())
+	{
+		m_flightAt = now;
+
+		// Made at the first Flight of the company's first ship in a station's frame, and again once it
+		// flies in another's.
+		if (m_pPrediction && m_pPrediction->Newest().frame != flight.frame)
+			m_pPrediction.reset();
+		if (!m_pPrediction && m_contents && m_pRemote->Welcomed() && !m_screen.ships.empty() &&
+		    m_screen.ships.front().shipId == flight.ship.shipId)
+		{
+			if (!m_content)
+				m_content = m_contents(m_pRemote->Welcomed()->scenario);
+			if (Content::FindVenue(*m_content, flight.frame) != nullptr)
+				m_pPrediction = std::make_unique<Prediction>(
+				    *m_content, flight, m_screen.ships.front().hullId, m_screen.companyId);
+		}
+		if (m_pPrediction)
+			m_pPrediction->Take(flight);
+	}
+	if (!AtHelm())
+		m_pPrediction.reset();
+	if (m_pPrediction)
+		m_pPrediction->Advance();
 }
 
 
@@ -810,23 +847,31 @@ Receipt ClientModel::Fly(Manifest::Travel::Fly controls)
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	controls.shipId = m_screen.ships.front().shipId;
-	return Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls, false);
+
+	// Over a connection, predicted from the step it is sent at, under the sequence it takes.
+	const std::optional<std::uint64_t> sequence = m_outbox.Next();
+	const Receipt receipt =
+	    Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls, false);
+	if (m_pPrediction && sequence && receipt.status == Receipt::Status::Queued)
+		m_pPrediction->Steer(controls, *sequence);
+	return receipt;
 }
 
 
 std::optional<Receipt> ClientModel::Pilot(const Jettison::Physics::FlightControls &controls)
 {
-	if (m_pWorld == nullptr || m_screen.ships.empty())
+	const Jettison::Sim::SimWorld *pWorld =
+	    m_pPrediction ? &std::as_const(*m_pPrediction).World() : m_pWorld;
+	if (pWorld == nullptr || m_screen.ships.empty())
 		return std::nullopt;
 	Manifest::Travel::Fly fly = Quantise(controls);
 	fly.referenceVenueId = m_reference;
-	const auto steps = [this](double seconds)
+	const auto steps = [pWorld](double seconds)
 	{
-		return Jettison::Time::StepsFor(
-		           seconds, m_pWorld->FixedStep(), Jettison::Time::StepRounding::Up)
+		return Jettison::Time::StepsFor(seconds, pWorld->FixedStep(), Jettison::Time::StepRounding::Up)
 		    .value_or(1);
 	};
-	const std::uint64_t since = m_pWorld->Clock().Step() - m_flownAt;
+	const std::uint64_t since = pWorld->Clock().Step() - m_flownAt;
 	const bool changed = fly.linear != m_flown.linear || fly.angular != m_flown.angular ||
 	                     fly.assist != m_flown.assist ||
 	                     fly.referenceVenueId != m_flown.referenceVenueId;
@@ -838,7 +883,7 @@ std::optional<Receipt> ClientModel::Pilot(const Jettison::Physics::FlightControl
 	if (receipt.status != Receipt::Status::Refused)
 	{
 		m_flown = fly;
-		m_flownAt = m_pWorld->Clock().Step();
+		m_flownAt = pWorld->Clock().Step();
 		m_flying = true;
 	}
 	return receipt;
@@ -847,6 +892,9 @@ std::optional<Receipt> ClientModel::Pilot(const Jettison::Physics::FlightControl
 
 bool ClientModel::AtHelm() const
 {
+	if (m_pRemote != nullptr)
+		return std::chrono::steady_clock::now() - m_flightAt <=
+		       std::chrono::duration<double>{kFlightLapseSeconds};
 	if (m_pWorld == nullptr || m_screen.companyId.empty())
 		return false;
 	for (const auto [entity, ship, helm] :
@@ -859,6 +907,8 @@ bool ClientModel::AtHelm() const
 
 entt::entity ClientModel::ShipEntity() const
 {
+	if (m_pPrediction)
+		return m_pPrediction->Ship();
 	if (m_pWorld == nullptr || m_screen.ships.empty())
 		return entt::null;
 	return m_services->identities.Find(World::Kind::Ship, m_screen.ships.front().shipId);
@@ -867,6 +917,8 @@ entt::entity ClientModel::ShipEntity() const
 
 entt::entity ClientModel::StationEntity() const
 {
+	if (m_pPrediction)
+		return m_pPrediction->Fleet().StationOf(m_pPrediction->World().Registry(), m_reference);
 	if (m_pWorld == nullptr || m_reference.empty())
 		return entt::null;
 	return m_services->fleet.StationOf(m_pWorld->Registry(), m_reference);

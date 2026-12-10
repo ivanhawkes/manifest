@@ -44,8 +44,21 @@ The engine has the parts; Manifest composes some of them for a player.
   ship's arrears at the venue it docks at ([D-156](../../../decision-ledger.md#d-156), [travel: hard
   contacts](../../../travel.md#hard-contacts)). The `travel` suite drops a ship onto its pad at 1.5 and
   6 m/s and onto another company's hull, and the `client_model` test pilot dives onto the pad at 6 m/s.
-- **Manifest's, still to do:** flying on a server, the client predicting its ship and pulled back to the
-  server's.
+- **Done, S7 (2026-12-11), the model:** flying on a server. `Fly` is an ordinary request; one session
+  of an actor steers ([D-082](../../../decision-ledger.md#d-082) amended); the server sends a
+  `Flight` about twenty times a second while its actor holds a helm, the protocol changed in place at 5
+  ([server: flights](../../../server.md#a-sessions-life)); `Travel::AttachSpace` is the physical part
+  of `Register`, which the client's predicted world of one station and its ship is made of; the model
+  predicts its ship ahead of the server by the lead it measures, capped at 320 ms, at the server's rate,
+  and corrects it beyond 5 cm, 2 cm/s or 0.5 degrees ([client: flying on a
+  server](../../../client.md#flying-on-a-server)). The `remote` suite: a second session refused `Fly`,
+  `Undock` and leaving the helm, and a silent or late pilot never holding the server's steps; the
+  `client_model` suite's test pilot flies off a berth, out and back and onto a berth over an in-process
+  server 150 ms each way with one message in twenty lost, settled on the server's ship.
+- **Still to do:** the graphical client drawing and flying the predicted world, which needs Jettison's
+  shell to show a world stepped through `Sim::Predictor` at the game's pace (`Shell::Show` steps the
+  world it shows with `SimWorld::Step` by the wall clock); then *Take the helm* over a connection and a
+  short connected flight in `client-serve.sh`. S8 closes the card.
 
 ## Decided (the user's, 2026-12-10)
 

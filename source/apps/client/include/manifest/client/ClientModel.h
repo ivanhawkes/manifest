@@ -17,6 +17,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/client/HelmReadout.h>
+#include <manifest/client/Prediction.h>
 #include <manifest/command/Requests.h>
 #include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
@@ -229,6 +230,10 @@ inline constexpr double kFlyLeastSeconds = 0.05;
 inline constexpr double kFlyKeepAliveSeconds = 1.0;
 static_assert(kFlyKeepAliveSeconds < Manifest::Travel::kHelmLeaseSeconds);
 
+// How long the server's Flights may stop before a connected client takes the helm as left: a second's,
+// twenty of them, which a few lost on the way never reach.
+inline constexpr double kFlightLapseSeconds = 1.0;
+
 inline constexpr std::string_view kSaveSection = "Manifest.Client";
 inline constexpr std::uint32_t kSaveVersion = 1;
 
@@ -261,12 +266,16 @@ class ClientModel
 	// cannot be made, and the model then stops reconnecting.
 	using Dial = std::function<std::unique_ptr<Remote::Client>()>;
 
+	// The content set of the scenario the server names (Remote::Welcome::scenario), over the content
+	// the client holds, which a flight is predicted in.
+	using Contents = std::function<Content::ContentSet(std::string_view scenario)>;
+
 	// The world's services are those of the world given, and both outlive the model.
 	ClientModel(Jettison::Sim::SimWorld &world, const Host::Services &services);
 
 	// Over a connection, which outlives the model and which it polls; with no dial, a lost connection
-	// is not made again.
-	explicit ClientModel(Remote::Client &remote, Dial dial = {});
+	// is not made again, and with no contents a ship flown on the server is not predicted.
+	explicit ClientModel(Remote::Client &remote, Dial dial = {}, Contents contents = {});
 
 	// The connection played over: the one given, or the last dialled after it was lost; none over a
 	// local world.
@@ -378,20 +387,27 @@ class ClientModel
 	// The pilot's controls, quantised (Quantise) and sent as a Fly against the reference station when
 	// they change, no oftener than kFlyLeastSeconds of simulated time, and every kFlyKeepAliveSeconds
 	// whatever they are, which keeps the lease; none when nothing is due. Called once a frame while the
-	// player is at the helm. Over a local world alone, for now (L81's server stage): none over a
-	// connection.
+	// player is at the helm. Over a connection the time is the predicted world's, and none is sent
+	// before it is made.
 	std::optional<Command::Receipt> Pilot(const Jettison::Physics::FlightControls &controls);
 
 	// Whether the player's company is at a ship's helm, as the world has it: a ship flown by hand is
-	// flown in real time, so the client passes over nothing while it is (D-155). Never over a
-	// connection, for now.
+	// flown in real time, so the client passes over nothing while it is (D-155). Over a connection,
+	// while the server's Flights come, none missing for kFlightLapseSeconds.
 	bool AtHelm() const;
 
-	// The company's first ship in the local world, and the station of the venue it flies by (the one
-	// it last docked at, or is arriving at): null for none, and over a connection.
+	// The company's first ship and the station of the venue it flies by (the one it last docked at, or
+	// is arriving at), in the local world or the predicted one: null for none.
 	entt::entity ShipEntity() const;
 
 	entt::entity StationEntity() const;
+
+	// The ship flown on the server, predicted ahead of it (Prediction): none locally, before the
+	// first Flight or the content to predict it in, or in a frame no station is.
+	const Prediction *Predicted() const
+	{
+		return m_pPrediction.get();
+	}
 
 	// What the helm's HUD shows, made again by each Refresh; none while the player is not at a helm.
 	const HelmReadout &Readout() const
@@ -469,6 +485,10 @@ class ClientModel
 	// What was kept sent again on a new connection, under its own sequences.
 	void TakeWelcome();
 
+	// The server's Flights taken: the predicted world made at the first, corrected to each, dropped
+	// once they stop, and stepped on.
+	void Follow();
+
 	// A new connection made for the one closed, at most once each kRedialInterval, unless the closing
 	// was a refusal.
 	void Redial();
@@ -513,6 +533,13 @@ class ClientModel
 
 	// The server sent what the client cannot read, so nothing more of it is.
 	bool m_unreadable{false};
+
+	// The scenario's content, loaded by m_contents at the first Flight; the flight predicted; and when
+	// the last Flight came.
+	Contents m_contents;
+	std::optional<Content::ContentSet> m_content;
+	std::unique_ptr<Prediction> m_pPrediction;
+	std::chrono::steady_clock::time_point m_flightAt{};
 	bool m_marketShown{false};
 	Query::Snapshot m_snapshot;
 	Screen m_screen;

@@ -11,11 +11,13 @@ manifest_add_module(client_model
 		include/manifest/client/ClientModel.h
 		include/manifest/client/HelmReadout.h
 		include/manifest/client/PilotInput.h
+		include/manifest/client/Prediction.h
 		include/manifest/client/ServerPicker.h
 	SOURCES
 		src/ClientModel.cpp
 		src/HelmReadout.cpp
 		src/PilotInput.cpp
+		src/Prediction.cpp
 		src/ServerPicker.cpp
 	TESTS
 		tests/ClientModelTests.cpp
@@ -27,6 +29,7 @@ manifest_add_module(client_model
 		Jettison::Physics
 		Jettison::Sim
 	PRIVATE_LIBRARIES
+		Jettison::Ai
 		Jettison::Core
 		Jettison::Reflect
 		Jettison::Serialise
