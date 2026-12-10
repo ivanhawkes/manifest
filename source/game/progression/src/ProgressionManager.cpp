@@ -6,6 +6,8 @@
 #include <string>
 #include <utility>
 
+#include <jettison/core/Text.h>
+
 
 namespace Manifest::Core
 {
@@ -17,24 +19,6 @@ enum class Visit
 	Visiting,
 	Visited
 };
-
-
-std::string Join(const std::vector<std::string> &parts)
-{
-	std::string joined;
-
-	for (std::size_t index = 0; index < parts.size(); ++index)
-	{
-		if (index != 0)
-		{
-			joined += " -> ";
-		}
-
-		joined += parts[index];
-	}
-
-	return joined;
-}
 
 
 // Depth first search with three colours: a node that is still on the stack is part of
@@ -62,7 +46,7 @@ bool FindCycle(
 			std::vector<std::string> path(start, stack.end());
 			path.push_back(prerequisite.nodeId);
 
-			cycle = Join(path);
+			cycle = Jettison::Core::Join(path, " -> ");
 
 			return true;
 		}

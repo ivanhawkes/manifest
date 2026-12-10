@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -18,6 +19,7 @@
 #include <jettison/app/Game.h>
 #include <jettison/app/SmokeSequence.h>
 #include <jettison/core/Log.h>
+#include <jettison/core/Text.h>
 #include <jettison/devtools/Console.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/reflect/Reflect.h>
@@ -43,10 +45,7 @@ constexpr std::array<std::string_view, 10> kScreens{
 // The screen command's usage, naming every screen it shows.
 std::string ScreenUsage()
 {
-	std::string names;
-	for (const std::string_view screen : kScreens)
-		names += std::format("{}{}", names.empty() ? "" : "|", screen);
-	return std::format("screen <{}>", names);
+	return std::format("screen <{}>", Jettison::Core::Join(kScreens, "|", std::identity{}));
 }
 
 

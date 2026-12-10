@@ -377,6 +377,19 @@ TEST_CASE("a member with the role joins with their email, and is issued a new to
 }
 
 
+TEST_CASE("a reply's text reaches Discord as it is, French, German and Japanese alike")
+{
+	for (const std::string_view text :
+	     {"Votre jeton, à garder secret : il remplace l'ancien.", "Ihr Schlüssel ersetzt den früheren.",
+	      "あなたのトークンです。秘密にしてください。"})
+	{
+		CAPTURE(text);
+		CHECK(Content(Reply(text)) == std::string{text});
+	}
+	CHECK(Content(Reply("a \"token\"\n\\")) == R"(a \"token\"\u000a\\)");
+}
+
+
 TEST_CASE(
     "a join is refused without the role, the server, a username of Discord's form or a good email")
 {

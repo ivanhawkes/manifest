@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Text.h>
+
 namespace Manifest::Tui
 {
 using namespace ftxui;
@@ -38,14 +40,10 @@ Element WrapLogText(const std::string &value)
 		for (std::size_t offset = 0; offset < line.size();)
 		{
 			const auto firstByte = static_cast<unsigned char>(line[offset]);
-			std::size_t characterLength = 1;
-			if ((firstByte & 0xE0) == 0xC0)
-				characterLength = 2;
-			else if ((firstByte & 0xF0) == 0xE0)
-				characterLength = 3;
-			else if ((firstByte & 0xF8) == 0xF0)
-				characterLength = 4;
-			characterLength = std::min(characterLength, line.size() - offset);
+			// A byte no sequence starts with is drawn alone.
+			const std::size_t characterLength = std::min(
+			    std::max(Jettison::Core::Utf8SequenceLength(firstByte), std::size_t{1}),
+			    line.size() - offset);
 			characters.push_back(text(line.substr(offset, characterLength)));
 			offset += characterLength;
 		}
@@ -205,10 +203,7 @@ void ManifestTui::Run()
 			    }
 			    else if (const auto candidates = console.Complete(inputData); candidates.size() > 1)
 			    {
-				    std::string list;
-				    for (const std::string &candidate : candidates)
-					    list += (list.empty() ? "" : "  ") + candidate;
-				    print(list);
+				    print(Jettison::Core::Join(candidates, "  "));
 			    }
 			    return true;
 		    }

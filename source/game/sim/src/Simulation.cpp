@@ -11,6 +11,7 @@
 #include <utility>
 
 #include <jettison/core/Assert.h>
+#include <jettison/core/Text.h>
 #include <jettison/math/Random.h>
 
 
@@ -83,16 +84,6 @@ double LookUp(const std::map<std::string, double> &values, const std::string &ke
 }
 
 
-std::string LowerCase(std::string text)
-{
-	std::transform(
-	    text.begin(), text.end(), text.begin(),
-	    [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-
-	return text;
-}
-
-
 std::string PaddedIndex(unsigned index)
 {
 	const std::string digits = std::to_string(index);
@@ -135,12 +126,12 @@ std::map<std::string, std::size_t> BuildAgeRanks(const std::vector<AgeNode> &age
 // Finds a world by id ("Civ-03") or by name, case insensitive. -1 when unknown.
 int FindCivilisationIndex(const std::vector<Civilisation> &civilisations, const std::string &idOrName)
 {
-	const std::string wanted = LowerCase(idOrName);
+	const std::string wanted = Jettison::Core::ToLowerAscii(idOrName);
 
 	for (std::size_t index = 0; index < civilisations.size(); ++index)
 	{
-		if (LowerCase(civilisations[index].id) == wanted ||
-		    LowerCase(civilisations[index].name) == wanted)
+		if (Jettison::Core::ToLowerAscii(civilisations[index].id) == wanted ||
+		    Jettison::Core::ToLowerAscii(civilisations[index].name) == wanted)
 		{
 			return static_cast<int>(index);
 		}

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include <jettison/core/Assert.h>
+#include <jettison/core/Text.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/math/Integer.h>
@@ -69,25 +70,6 @@ constexpr char32_t kLastC1 = 0x9F;
 constexpr std::array<std::string_view, 2> kSpaces{" ", "\u3000"};
 
 
-// The bytes a UTF-8 sequence takes from its first byte, 0 for a byte no sequence starts with.
-std::size_t SequenceLength(unsigned char lead)
-{
-	constexpr unsigned char kTwo = 0xC0;
-	constexpr unsigned char kThree = 0xE0;
-	constexpr unsigned char kFour = 0xF0;
-	constexpr unsigned char kPast = 0xF8;
-	if (lead < kContinuation)
-		return 1;
-	if (lead < kTwo)
-		return 0;
-	if (lead < kThree)
-		return 2;
-	if (lead < kFour)
-		return 3;
-	return lead < kPast ? kMaxSequence : 0;
-}
-
-
 // The text's code points, none for bytes that are not UTF-8: a sequence cut short or broken, an
 // overlong form, a surrogate or one past the last code point.
 std::optional<std::vector<char32_t>> CodePoints(std::string_view text)
@@ -96,7 +78,7 @@ std::optional<std::vector<char32_t>> CodePoints(std::string_view text)
 	for (std::size_t at = 0; at < text.size();)
 	{
 		const auto lead = static_cast<unsigned char>(text[at]);
-		const std::size_t length = SequenceLength(lead);
+		const std::size_t length = Jettison::Core::Utf8SequenceLength(lead);
 		if (length == 0 || length > text.size() - at)
 			return std::nullopt;
 

@@ -106,33 +106,6 @@ std::optional<std::string> Text(const YAML::Node &node, std::size_t most, const 
 }
 
 
-std::string Json(std::string_view text)
-{
-	std::string escaped;
-	for (const char c : text)
-	{
-		if (c == '"' || c == '\\')
-			escaped += {'\\', c};
-		else if (c == '\n')
-			escaped += "\\n";
-		else if (c < ' ' || c > '~')
-			escaped += std::format("\\u{:04x}", static_cast<unsigned char>(c));
-		else
-			escaped += c;
-	}
-	return escaped;
-}
-
-
-Response Reply(std::string_view content)
-{
-	return {
-	    kOk, std::format(
-	             R"({{"type":{},"data":{{"flags":{},"content":"{}"}}}})", kMessage, kEphemeral,
-	             Json(content))};
-}
-
-
 void RegisterSettings()
 {
 	static const bool registered = []
@@ -153,6 +126,15 @@ void RegisterSettings()
 	static_cast<void>(registered);
 }
 } // namespace
+
+
+Response Reply(std::string_view content)
+{
+	return {
+	    kOk, std::format(
+	             R"({{"type":{},"data":{{"flags":{},"content":{}}}}})", kMessage, kEphemeral,
+	             Jettison::Core::JsonQuote(content))};
+}
 
 
 void CheckSettings(const Settings &settings)

@@ -1,7 +1,6 @@
 #include <manifest/remote/Tokens.h>
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <format>
 #include <regex>
@@ -11,6 +10,7 @@
 #include <jettison/core/Bytes.h>
 #include <jettison/core/File.h>
 #include <jettison/core/FileLock.h>
+#include <jettison/core/Text.h>
 #include <jettison/net/Token.h>
 #include <jettison/serialise/Archive.h>
 
@@ -30,19 +30,14 @@ constexpr std::chrono::milliseconds kLockWait{2'000};
 constexpr std::chrono::milliseconds kLockRetry{20};
 
 
+// What std::isspace takes for white space: a ban's value is trimmed of it.
+constexpr std::string_view kWhiteSpace = " \t\n\v\f\r";
+
+
 // Trimmed and in lower case, as a ban compares it.
 std::string Normalised(std::string_view value)
 {
-	const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
-	while (!value.empty() && space(value.front()))
-		value.remove_prefix(1);
-	while (!value.empty() && space(value.back()))
-		value.remove_suffix(1);
-	std::string lowered{value};
-	std::ranges::transform(
-	    lowered, lowered.begin(),
-	    [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
-	return lowered;
+	return Jettison::Core::ToLowerAscii(Jettison::Core::Trim(value, kWhiteSpace));
 }
 
 

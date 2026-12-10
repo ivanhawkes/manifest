@@ -216,11 +216,11 @@ void Refresh(Player &player)
 
 std::string Tally(const std::map<Result, std::uint64_t> &counts)
 {
-	std::string text;
-	for (const auto &[result, count] : counts)
-		text += std::format(
-		    "{}{} {}", text.empty() ? "" : ", ", Jettison::Reflect::EnumName(result), count);
-	return text.empty() ? "none" : text;
+	if (counts.empty())
+		return "none";
+	return Jettison::Core::Join(
+	    counts, ", ", [](const auto &entry)
+	    { return std::format("{} {}", Jettison::Reflect::EnumName(entry.first), entry.second); });
 }
 
 

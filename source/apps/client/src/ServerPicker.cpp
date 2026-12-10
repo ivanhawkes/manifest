@@ -8,6 +8,7 @@
 #include <utility>
 
 #include <jettison/core/Log.h>
+#include <jettison/core/Text.h>
 
 #include <manifest/host/Locations.h>
 
@@ -18,14 +19,6 @@ namespace
 constexpr Jettison::Core::Category kClient{"client"};
 
 constexpr std::string_view kSpace = " \t\r\n";
-
-
-std::string Trim(std::string text)
-{
-	text.erase(text.find_last_not_of(kSpace) + 1);
-	text.erase(0, text.find_first_not_of(kSpace));
-	return text;
-}
 } // namespace
 
 
@@ -82,10 +75,10 @@ ServerPicker::ServerPicker(std::filesystem::path own, std::filesystem::path ship
 
 void ServerPicker::Add(std::string name, std::string endpoint, std::string key, std::string token)
 {
-	name = Trim(std::move(name));
-	endpoint = Trim(std::move(endpoint));
-	key = Trim(std::move(key));
-	token = Trim(std::move(token));
+	name = std::string{Jettison::Core::Trim(name, kSpace)};
+	endpoint = std::string{Jettison::Core::Trim(endpoint, kSpace)};
+	key = std::string{Jettison::Core::Trim(key, kSpace)};
+	token = std::string{Jettison::Core::Trim(token, kSpace)};
 	if (name.empty())
 		throw Refused{PickRefusal::NoName, "a server needs a name"};
 	if (!Remote::ParseEndpoint(endpoint))

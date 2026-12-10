@@ -1,7 +1,6 @@
 #include <manifest/discord/Http.h>
 
 #include <algorithm>
-#include <cctype>
 #include <format>
 #include <regex>
 #include <utility>
@@ -21,26 +20,6 @@ constexpr std::size_t kMaxRequestLineBytes = 300;
 bool Matches(std::string_view text, const std::regex &pattern)
 {
 	return std::regex_match(text.begin(), text.end(), pattern);
-}
-
-
-std::string_view Trimmed(std::string_view text)
-{
-	while (!text.empty() && text.front() == ' ')
-		text.remove_prefix(1);
-	while (!text.empty() && text.back() == ' ')
-		text.remove_suffix(1);
-	return text;
-}
-
-
-std::string Lowered(std::string_view text)
-{
-	std::string lowered{text};
-	std::ranges::transform(
-	    lowered, lowered.begin(),
-	    [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
-	return lowered;
 }
 
 
@@ -106,11 +85,11 @@ std::variant<RequestHead, Refusal> ParseHead(std::string_view head)
 		if (colon == std::string_view::npos)
 			return Refusal{kBadRequest};
 		const std::string_view name = line.substr(0, colon);
-		const std::string_view value = Trimmed(line.substr(colon + 1));
+		const std::string_view value = Jettison::Core::Trim(line.substr(colon + 1));
 		if (!Matches(name, headerName) || !IsPrintableAscii(value))
 			return Refusal{kBadRequest};
 
-		const std::string lowered = Lowered(name);
+		const std::string lowered = Jettison::Core::ToLowerAscii(name);
 		if (lowered == "content-length")
 		{
 			if (std::exchange(length, true) || !Matches(value, digits))

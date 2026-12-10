@@ -56,6 +56,9 @@ struct Settings
 
 inline constexpr std::size_t kMaxWelcomeBytes = 1'000;
 
+// A reply that its member alone sees, its content as it is, UTF-8 and all, a JSON string.
+Response Reply(std::string_view content);
+
 // Throws std::invalid_argument naming the first setting not of its form.
 void CheckSettings(const Settings &settings);
 

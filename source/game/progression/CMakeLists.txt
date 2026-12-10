@@ -7,4 +7,6 @@ manifest_add_module(progression
 		src/ProgressionManager.cpp
 	TESTS
 		tests/ProgressionTests.cpp
+	PRIVATE_LIBRARIES
+		Jettison::Core
 )

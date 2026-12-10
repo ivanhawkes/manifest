@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include <jettison/core/Text.h>
 #include <jettison/ui/StringTable.h>
 #include <jettison/vfs/FileSystem.h>
 
@@ -71,10 +72,7 @@ std::set<std::string, std::less<>> PluralForms(std::string_view language)
 
 std::string Join(const std::set<std::string> &placeholders)
 {
-	std::string joined;
-	for (const std::string &placeholder : placeholders)
-		joined += (joined.empty() ? "" : " ") + placeholder;
-	return joined.empty() ? "none" : joined;
+	return placeholders.empty() ? "none" : Jettison::Core::Join(placeholders, " ", std::identity{});
 }
 
 // What the language's table lacks or has beyond the base's, and each text whose placeholders differ
