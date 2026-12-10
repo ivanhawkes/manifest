@@ -113,8 +113,10 @@ The [gate](glossary.md#gate-ci) is `scripts/ci.sh`: the local check every commit
 push. CI does not run it ([CI](#ci)). Its stages, in order:
 
 1. The Markdown's links (`lychee --offline --include-fragments` over every tracked `*.md`) and the
-   [kanban](kanban/README.md)'s cards (`scripts/kanban.py check`, and `scripts/test_kanban.py`), on
-   every run, before the cache below is read: under a second, and the only stage that reads `*.md`.
+   [kanban](kanban/README.md)'s cards (Jettison's `scripts/kanban.py --root`, and its
+   `test_kanban.py`), on every run, before the cache below is read: under a second, and the only
+   stage that reads `*.md`. These checks and the gate's record are Jettison's `scripts/lib/gate.sh`,
+   from the checkout beside this one (`../jettison`), as are the lock, tidy and fuzzing below.
 2. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
 3. `clang-debug`: configure, build, CTest.
 4. `clang-notui`: the same.
@@ -124,7 +126,7 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
    to 630 s (2026-11-27), the stage's whole length, repeating the code the shorter suites and
    `fixture_governance` already run sanitised. The other trees run them all, but for the
    [balance check](#the-balance-check)'s.
-7. clang-tidy over Manifest's own units in `clang-debug` (`scripts/tidy.py`), with `--tidy`.
+7. clang-tidy over Manifest's own units in `clang-debug` (Jettison's `scripts/tidy.py`), with `--tidy`.
 
 Tidy runs last, so a finding fails the gate without hiding the results of the stages before it
 ([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate. The full gate is
@@ -170,15 +172,16 @@ and is never recorded.
 
 ### clang-tidy
 
-`scripts/tidy.py <build directory>` runs clang-tidy with the checks in `.clang-tidy`, every
-warning an error, on the units under `source/` alone. It skips a unit that was clean and whose
-compile command, includes (from `ninja -t deps`), clang-tidy and `.clang-tidy` are unchanged since;
-the record is under `<build>/tidy-clean`. So a gate after a small change pays for little tidy. It
-is opt-in because it is expensive on the laptop; on Lythir every gate runs it.
+Jettison's `scripts/tidy.py --root <manifest> --sources 'source/.*\.(cpp|h)$'` runs clang-tidy with
+the checks in `.clang-tidy` on the units under `source/` alone, over `build/clang-debug`, and fails
+on any finding. It skips a unit that was clean and whose compile command, includes (from
+`ninja -t deps`), clang-tidy and `.clang-tidy` are unchanged since; the record is Jettison's cache,
+`~/.cache/jettison/tidy`. So a gate after a small change pays for little tidy. It is opt-in because
+it is expensive on the laptop; on Lythir every gate runs it.
 
 ### Machine-specific concurrency
 
-Concurrency is set per machine ([D-051](decision-ledger.md#d-051)). `ci.sh` and `tidy.py` default
+Concurrency is set per machine ([D-051](decision-ledger.md#d-051)). `ci.sh` and its tidy default
 to two workers each, the laptop's limit. On Lythir (12 cores, 24 threads) pass the machine's width:
 
 ```bash
@@ -203,7 +206,7 @@ push (Jettison's [batches](../../jettison/docs/build-and-gates.md#batches)). The
 `scripts/lanes.sh` lists both repositories' lanes, and a task's plan warns of any clash with the
 other lanes' work before it begins. A lane builds
 against the engine's pin, or against the engine lane of its letter with
-`-DJETTISON_SOURCE_DIR=~/projects/jettison.lane-<letter>`. `scripts/heavy.sh <command>` holds the
+`-DJETTISON_SOURCE_DIR=~/projects/jettison.lane-<letter>`. Jettison's `scripts/heavy.sh <command>` holds the
 lock every lane of both repositories shares, and `ci.sh` takes it itself, so builds, suites and
 gates take turns. How the lanes are kept is in Jettison's
 [lanes](../../jettison/docs/build-and-gates.md#lanes).
@@ -292,7 +295,8 @@ At a [stage](glossary.md#stage)'s close, Codex reviews its commits adversarially
 ([cross-review](glossary.md#cross-review); Jettison's
 [cross-review](../../jettison/docs/build-and-gates.md#cross-review) describes the method). Manifest
 has no script for it: each round's prompt is written by hand and Codex run directly, and the
-prompt, the tree's state before, the review, the transcript and the exit status are kept under
+prompt, which opens with Jettison's [context statement](../../jettison/scripts/review-context.md), the
+tree's state before, the review, the transcript and the exit status are kept under
 `build/reviews/<stage>/` as `round-N.prompt`, `.before`, `.md`, `.log` and `.exit`. The tree
 is checked unchanged after a round. Three rounds by default; the user settles what is still open.
 Every round's prompt asks, beside the bugs, for DRY, YAGNI and wrappers over dependencies, in the words of
@@ -341,8 +345,10 @@ endpoint's, which reads the internet (`source/apps/discord/fuzz`):
 | `discord_interaction` | An interaction's body, signed as Discord signs one, against accounts of an operator, a linked player, a locked one and a banned Discord ID |
 
 Each answer is checked as well: its body printable ASCII, and the token it hands over in no line of
-the log. `scripts/fuzz.sh <target> [seconds] [libFuzzer options...]` builds the target in the
-`clang-fuzz` tree, holding the heavy lock, and runs it over its kept corpus and seeds; `-fork=<n>`
+the log. Jettison's `scripts/fuzz.sh --root <manifest> --sources source/apps/discord/fuzz <target>
+[seconds] [libFuzzer options...]` builds the target in the `clang-fuzz` tree, holding the heavy lock,
+and runs it over its kept corpus, its seeds (`seeds/<target>`) and its dictionary
+(`dictionaries/<target>.dict`); `-fork=<n>`
 runs it on n cores. A finding is written beside the corpus, `build/clang-fuzz/fuzz/<target>/`. Run
 the targets one after the other: two builds of the tree at once collide.
 

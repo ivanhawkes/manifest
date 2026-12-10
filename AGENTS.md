@@ -30,7 +30,7 @@ For the current work, read the [task queue](docs/kanban/README.md) and the
   defined once, in the [glossary](docs/glossary.md).
 - The work is the [kanban](docs/kanban/README.md): a card per task, by its task ID, in stage folders
   (`01-to-do` the queue by priority, `02-in-progress`, `03-done` with each task's record, and
-  `00-epics` for the stages) and a folder per area; `scripts/kanban.py` adds, moves and checks
+  `00-epics` for the stages) and a folder per area; Jettison's `scripts/kanban.py --root .` adds, moves and checks
   cards. Records that are not tasks are indexed in [history](docs/history.md).
 - The design is [architecture](docs/architecture.md) for the overview, then one document per
   feature (content, the host, the world, companies, trading, prices, the economy, governance,

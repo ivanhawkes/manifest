@@ -16,6 +16,7 @@ trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 tar -xzf "$tarball" -C "$work"
 bundle="$(find "$work" -mindepth 1 -maxdepth 1 -type d)"
 install -m 0444 "$(dirname "$0")/bundle-smoke.sh" "$work/bundle-smoke.sh"
+install -D -m 0444 "$(dirname "$0")/lib/serve.sh" "$work/lib/serve.sh"
 chmod -R a-w "$bundle"
 
 for target in "${targets[@]}"; do
@@ -26,7 +27,7 @@ for target in "${targets[@]}"; do
       bash "$work/bundle-smoke.sh" "$bundle"
   else
     docker run --rm --network none -v "$bundle:/opt/manifest:ro" \
-      -v "$work/bundle-smoke.sh:/opt/bundle-smoke.sh:ro" "$target" \
+      -v "$work/bundle-smoke.sh:/opt/bundle-smoke.sh:ro" -v "$work/lib:/opt/lib:ro" "$target" \
       env -i HOME=/tmp/home PATH=/usr/bin:/bin bash /opt/bundle-smoke.sh /opt/manifest
   fi
 done

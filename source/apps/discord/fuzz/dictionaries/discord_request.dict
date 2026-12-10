@@ -1,4 +1,4 @@
-# The words of a request's head, for libFuzzer's -dict (scripts/fuzz.sh).
+# The words of a request's head, for libFuzzer's -dict (Jettison's scripts/fuzz.sh).
 "POST"
 "/interactions"
 "HTTP/1.1"

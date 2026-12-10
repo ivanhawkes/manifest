@@ -1,4 +1,4 @@
-# The words of an interaction, for libFuzzer's -dict (scripts/fuzz.sh).
+# The words of an interaction, for libFuzzer's -dict (Jettison's scripts/fuzz.sh).
 "\"type\""
 "\"guild_id\""
 "\"member\""

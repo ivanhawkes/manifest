@@ -7,17 +7,10 @@
 # and the server's status lines name the sessions and the traffic sent them.
 # bot-smoke.sh <manifest> <manifest-token> <manifest-bot> <content directory>
 set -euo pipefail
-
-work="$(mktemp -d)"
+smoke=bot-smoke
+# shellcheck source=../../../scripts/lib/serve.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/serve.sh"
 export XDG_STATE_HOME="$work/state"
-server=
-trap 'if [[ -n "$server" ]]; then kill -KILL "$server" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
-
-fail() {
-  printf 'bot-smoke: %s\n' "$1" >&2
-  cat "$work/server.log" "$work/bot.log" >&2 2>/dev/null || true
-  exit 1
-}
 
 serve() {
   local started

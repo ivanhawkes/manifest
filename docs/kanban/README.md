@@ -32,7 +32,7 @@ A card's file is `p<priority>-<kind>-<id>-<slug>.md`, for example
 `dependencies` and `references` name it. The name without its priority is unique.
 
 - **The ID** is the task's [ID](../glossary.md#task-id), lower case. An ID never changes and is never
-  reused; a new task takes the next L number (`scripts/kanban.py new` finds it). The stages' epics
+  reused; a new task takes the next L number (`kanban.py new` finds it). The stages' epics
   are `s1` to `s5`.
 - **The kind** is the website's: `ft` a feature, `ep` an epic, `is` an issue, `ts` a test, `dl`
   a deliverable.
@@ -83,7 +83,7 @@ placed ahead of the queue; p9 is work wanted but not yet queued. Finished tasks 
   tests in its own delivery ([persistence](../persistence.md)).
 - **Presentation** may progress once its own prerequisites are met; it must not block the native
   loop.
-- **When a task is done**, `scripts/kanban.py move` takes its card to `03-done`, its body records
+- **When a task is done**, `kanban.py move` takes its card to `03-done`, its body records
   what was built and the evidence, and the documents it changed are updated in the same commit.
 
 ## Groups
@@ -236,13 +236,14 @@ holds up no card is here, each line going when it is settled:
 
 ## How to work the kanban
 
-Every step below runs from the repository's root, in the devenv shell. `scripts/kanban.py` is the
-same file in Jettison and Manifest.
+Every step below runs from the repository's root, in the devenv shell. `kanban.py` is Jettison's,
+run from the checkout beside this one as `../jettison/scripts/kanban.py --root .`; the steps write
+it `kanban.py`.
 
 1. **Find work.** The open cards are `docs/kanban/01-to-do/<group>/`, the lowest priority digit
    first; `02-in-progress/` is what is being delivered. A card's `dependencies` name the cards to
    be done first, and an epic's "Cards" lists its parts.
-2. **Add a card.** `scripts/kanban.py new <group> "<title>" "<description>" [--kind ft]
+2. **Add a card.** `kanban.py new <group> "<title>" "<description>" [--kind ft]
    [--priority N] [--stage to-do] [--epic <card>]` writes
    `docs/kanban/<stage>/<group>/p<N>-<kind>-<id>-<slug>.md` with the next free ID (an L number),
    today's date and the front matter filled, and lists it under the epic's "Cards" when `--epic`
@@ -253,9 +254,9 @@ same file in Jettison and Manifest.
 3. **Build in steps.** Work in several parts gets an epic: `new <group> "<title>" "<description>"
    --kind ep --stage epics`, then a card a part with `--epic` naming it. Parts of one item keep its
    ID with a step's letter (`j81d`); rename a scaffolded card's ID by hand before it is committed.
-4. **Start it.** `scripts/kanban.py move <card> in-progress` (a card by its name, with or without
+4. **Start it.** `kanban.py move <card> in-progress` (a card by its name, with or without
    the priority and `.md`); `--priority 0` when the user places it ahead of the rest.
-5. **Finish it.** `scripts/kanban.py move <card> done` sets `completionDate`, ticks its epic's
+5. **Finish it.** `kanban.py move <card> done` sets `completionDate`, ticks its epic's
    box, and rewrites every link to it in this repository; it prints the other repository's files
    that link it, to be changed there. Then rewrite the body as a record: what was built, what was
    decided, and the exit criterion as met, with the commit's work, in the same commit. An epic
@@ -263,7 +264,7 @@ same file in Jettison and Manifest.
 6. **Reorder.** `move <card> <same stage> --priority N` renames it, and every card naming it follows.
 7. **Wait on the user.** A `## Waiting on the user` section in the card it holds up; take it out
    when settled.
-8. **Check.** `scripts/kanban.py check` and the link check (`lychee --offline --include-fragments`
+8. **Check.** `kanban.py check` and the link check (`lychee --offline --include-fragments`
    over `git ls-files '*.md'`) run first in the gate; run them before a commit that touches cards.
    Stage cards by path (`git add docs/kanban/...`); a `move` is a `git mv`, staged already.
 

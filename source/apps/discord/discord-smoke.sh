@@ -4,19 +4,9 @@
 # stated length, chunked, past its bounds or not ASCII, and one unsigned; and a client past its requests
 # a minute. discord-smoke.sh <manifest-discord>
 set -euo pipefail
-
-work="$(mktemp -d)"
-endpoint=
-cleanup() {
-  [[ -n "$endpoint" ]] && kill "$endpoint" 2> /dev/null || true
-  rm -rf "$work"
-}
-trap cleanup EXIT
-fail() {
-  echo "discord-smoke: $*" >&2
-  [[ -f "$work/log" ]] && cat "$work/log" >&2
-  exit 1
-}
+smoke=discord-smoke
+# shellcheck source=../../../scripts/lib/serve.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/serve.sh"
 
 cat > "$work/discord.yaml" << 'EOF'
 version: 1
@@ -25,15 +15,10 @@ publicKey: 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c
 guild: "290926798626357999"
 role: "539082325061836999"
 EOF
-"$1" --settings "$work/discord.yaml" --tokens "$work/accounts/tokens" > "$work/log" 2>&1 &
-endpoint=$!
-port=
-for _ in $(seq 50); do
-  port="$(sed -nE 's/.*listening on 127\.0\.0\.1 port ([0-9]+)$/\1/p' "$work/log")"
-  [[ -n "$port" ]] && break
-  sleep 0.1
-done
-[[ -n "$port" ]] || fail 'it never listened'
+"$1" --settings "$work/discord.yaml" --tokens "$work/accounts/tokens" > "$work/endpoint.log" 2>&1 &
+server=$!
+await_line 'listening on 127\.0\.0\.1 port [0-9]+$' "$work/endpoint.log" || fail 'it never listened'
+port="$(sed -nE 's/.*listening on 127\.0\.0\.1 port ([0-9]+)$/\1/p' "$work/endpoint.log")"
 url="http://127.0.0.1:$port/interactions"
 
 # Sixteen connections at once, each idle: a seventeenth is closed unanswered, and after their five
@@ -78,6 +63,6 @@ for _ in $(seq 28); do
   expect 401 -d '{"type":1}' "$url"
 done
 expect 429 -d '{"type":1}' "$url"
-kill -0 "$endpoint" || fail 'it stopped'
-grep -q 'token' "$work/log" && fail 'the log names a token'
+kill -0 "$server" || fail 'it stopped'
+grep -q 'token' "$work/endpoint.log" && fail 'the log names a token'
 echo 'discord-smoke: passed'
