@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -10,6 +9,8 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+
+#include <jettison/vfs/Pack.h>
 
 #include <manifest/discord/Http.h>
 #include <manifest/remote/Tokens.h>
@@ -129,7 +130,7 @@ class Endpoint
 	Settings m_settings;
 	std::filesystem::path m_tokens;
 	std::function<void(std::string_view)> m_log;
-	std::array<unsigned char, 32> m_publicKey{};
+	Jettison::Vfs::PackKey m_publicKey{};
 
 	// Guards the limits and the requests answered; m_accounts, the edits of the token file.
 	std::mutex m_mutex;

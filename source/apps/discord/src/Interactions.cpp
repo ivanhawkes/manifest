@@ -1,6 +1,7 @@
 #include <manifest/discord/Interactions.h>
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <regex>
 #include <stdexcept>
@@ -45,7 +46,6 @@ constexpr std::size_t kMaxEmailBytes = 254;
 constexpr std::size_t kMaxAddressBytes = 45;
 constexpr std::size_t kMaxPathBytes = 64;
 constexpr std::size_t kSignatureHexBytes = 128;
-constexpr std::size_t kPublicKeyHexBytes = 64;
 constexpr std::size_t kMaxTimestampBytes = 12;
 
 // A client's requests a minute, and a member's joins in ten minutes, each limit tracking at most
@@ -140,14 +140,13 @@ Response Reply(std::string_view content)
 void CheckSettings(const Settings &settings)
 {
 	static const std::regex path{"/[A-Za-z0-9/_-]{0,63}"};
-	static const std::regex key{"[0-9A-Fa-f]{64}"};
 	const auto refuse = [](std::string_view what)
 	{ throw std::invalid_argument{std::format("the setting {} is not of its form", what)}; };
 	if (!Address(settings.address))
 		refuse("address");
 	if (!Matches(settings.path, kMaxPathBytes, path))
 		refuse("path");
-	if (!Matches(settings.publicKey, kPublicKeyHexBytes, key))
+	if (!Jettison::Vfs::ParsePackKey(settings.publicKey))
 		refuse("publicKey");
 	if (!IsSnowflake(settings.guild))
 		refuse("guild");
@@ -270,12 +269,8 @@ Endpoint::Endpoint(
 		throw std::runtime_error{"libsodium cannot start"};
 	if (!m_settings.proxy.empty())
 		m_settings.proxy = *Address(m_settings.proxy);
-	std::size_t length = 0;
-	if (sodium_hex2bin(
-	        m_publicKey.data(), m_publicKey.size(), m_settings.publicKey.data(),
-	        m_settings.publicKey.size(), nullptr, &length, nullptr) != 0 ||
-	    length != m_publicKey.size())
-		throw std::invalid_argument{"the setting publicKey is not of its form"};
+	// CheckSettings refused any other.
+	m_publicKey = *Jettison::Vfs::ParsePackKey(m_settings.publicKey);
 }
 
 
@@ -330,7 +325,7 @@ bool Endpoint::Verify(const RequestHead &head, std::string_view body, std::int64
 	message += body;
 	if (crypto_sign_verify_detached(
 	        bytes.data(), reinterpret_cast<const unsigned char *>(message.data()), message.size(),
-	        m_publicKey.data()) != 0)
+	        reinterpret_cast<const unsigned char *>(m_publicKey.data())) != 0)
 		return false;
 
 	// A request answered once is not answered again while its timestamp would pass.

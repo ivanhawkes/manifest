@@ -12,6 +12,8 @@ manifest_add_module(discord
 		src/Interactions.cpp
 	TESTS
 		tests/DiscordTests.cpp
+	PUBLIC_LIBRARIES
+		Jettison::Vfs
 	PRIVATE_LIBRARIES
 		Jettison::Net
 		Jettison::Reflect
