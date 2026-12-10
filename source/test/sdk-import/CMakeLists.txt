@@ -14,7 +14,7 @@ if(NOT SDK_IMPORT_PARTIAL)
         Jettison::Sim
         Jettison::Spatial Jettison::Time Jettison::Transit
         Jettison::Vfs Jettison::Devtools jettison_warnings
-        EnTT::EnTT yaml-cpp::yaml-cpp doctest::doctest doctest::doctest_with_main)
+        EnTT::EnTT yaml-cpp::yaml-cpp doctest::doctest doctest::doctest_with_main Jettison::TestSupport)
     add_custom_target(jettison_pack)
     add_custom_target(jettison_cook)
     function(jettison_add_pack target)

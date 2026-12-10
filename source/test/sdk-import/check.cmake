@@ -6,7 +6,7 @@ Jettison::Core, Jettison::Dock, Jettison::Host, Jettison::Net, Jettison::Physics
 Jettison::Profile, \
 Jettison::Reflect, Jettison::Serialise, Jettison::Sim, Jettison::Spatial, Jettison::Time, Jettison::Transit, Jettison::Vfs, \
 jettison_warnings, jettison_pack, jettison_cook, EnTT::EnTT, yaml-cpp::yaml-cpp, doctest::doctest, \
-doctest::doctest_with_main, jettison_add_pack().")
+doctest::doctest_with_main, Jettison::TestSupport, jettison_add_pack().")
 foreach(case IN ITEMS complete partial)
     set(partial OFF)
     if(case STREQUAL "partial")

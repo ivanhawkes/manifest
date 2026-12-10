@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -17,7 +16,6 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -60,47 +58,12 @@ struct Loaded
 
 
 // A directory of files for a case to mount over the staged content.
-class Overlay
+class Overlay : public Jettison::Test::Scratch
 {
   public:
-	Overlay()
+	Overlay() : Scratch{Manifest::Test::ScratchName("content")}
 	{
-		static std::atomic<int> count{0};
-		m_root = std::filesystem::temp_directory_path() /
-		         std::format("manifest-content-tests-{}-{}", getpid(), count++);
-		std::filesystem::remove_all(m_root);
-		std::filesystem::create_directories(m_root);
 	}
-
-
-	~Overlay()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_root, ignored);
-	}
-
-
-	Overlay(const Overlay &) = delete;
-
-
-	Overlay &operator=(const Overlay &) = delete;
-
-
-	void Write(const std::string &virtualPath, std::string_view text) const
-	{
-		const std::filesystem::path path = m_root / virtualPath;
-		std::filesystem::create_directories(path.parent_path());
-		std::ofstream{path} << text;
-	}
-
-
-	const std::filesystem::path &Root() const
-	{
-		return m_root;
-	}
-
-  private:
-	std::filesystem::path m_root;
 };
 
 
@@ -116,7 +79,7 @@ template <typename T> const T &Get(const Loaded &loaded, std::string_view id)
 ContentSet LoadWith(const Overlay &overlay, std::string_view mode = "manifest")
 {
 	const std::array<Jettison::Vfs::Mount, 2> sources{
-	    {{"base", kModDirectory}, {"overlay", overlay.Root()}}};
+	    {{"base", kModDirectory}, {"overlay", overlay.Directory()}}};
 	return LoadContent(sources, mode);
 }
 
@@ -132,7 +95,7 @@ void CheckRefused(
 	{
 		CAPTURE(path);
 		CAPTURE(text);
-		overlay.Write(std::string{path}, text);
+		overlay.Put(std::string{path}, text);
 	}
 	try
 	{
@@ -652,7 +615,7 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	{
 		CAPTURE(path);
 		const Overlay overlay;
-		overlay.Write(std::string{path}, "version: 1\n");
+		overlay.Put(std::string{path}, "version: 1\n");
 		CHECK_THROWS_WITH_AS(
 		    (void)LoadWith(overlay), doctest::Contains("has no extension to patch beside"),
 		    std::invalid_argument);
@@ -906,7 +869,7 @@ TEST_CASE("The Manifest mode cruises by acceleration, by occupants, and Astralis
 
 	// A hull with no one aboard, 12 g throughout.
 	const Overlay crewless;
-	crewless.Write("defs/hulls/hull-lone-trader-starter.patch.yaml", "version: 1\noccupants: 0\n");
+	crewless.Put("defs/hulls/hull-lone-trader-starter.patch.yaml", "version: 1\noccupants: 0\n");
 	const Jettison::Transit::MotionProfile unmanned =
 	    profile(LoadWith(crewless), "hull-lone-trader-starter");
 	CHECK(unmanned.boostAcceleration == doctest::Approx(12.0 * g));
@@ -1310,16 +1273,16 @@ TEST_CASE(
     "A refusal names only the layers the registry read: the topmost whole file and patches above it")
 {
 	const Overlay patched;
-	patched.Write("defs/ages/age-stone.patch.yaml", "version: 1\ndisplayName: Flint\n");
+	patched.Put("defs/ages/age-stone.patch.yaml", "version: 1\ndisplayName: Flint\n");
 	const Overlay replaced;
-	replaced.Write("defs/ages/age-stone.yaml", "version: 1\nageId: AgeStone\n");
+	replaced.Put("defs/ages/age-stone.yaml", "version: 1\nageId: AgeStone\n");
 	const Overlay repatched;
-	repatched.Write("defs/ages/age-stone.patch.yaml", "version: 1\ndescription: Old\n");
+	repatched.Put("defs/ages/age-stone.patch.yaml", "version: 1\ndescription: Old\n");
 	const std::array<Jettison::Vfs::Mount, 4> sources{
 	    {{"base", kModDirectory},
-	     {"patched", patched.Root()},
-	     {"replaced", replaced.Root()},
-	     {"repatched", repatched.Root()}}};
+	     {"patched", patched.Directory()},
+	     {"replaced", replaced.Directory()},
+	     {"repatched", repatched.Directory()}}};
 	CHECK_THROWS_WITH_AS(
 	    (void)LoadContent(sources, "manifest"),
 	    "defs/ages/age-stone.yaml: Manifest.Age 'AgeStone': displayName is required "
@@ -1331,7 +1294,7 @@ TEST_CASE(
 TEST_CASE("A hull's stats are a map, patched by stat, and every stat has its name")
 {
 	Overlay overlay;
-	overlay.Write(
+	overlay.Put(
 	    "defs/hulls/hull-trader-long-haul.patch.yaml",
 	    "version: 1\nbaseStats: {CargoVolume: 1000, GunRear: ~}\n");
 	const ContentSet content = LoadWith(overlay);
@@ -1354,7 +1317,7 @@ TEST_CASE("A record that does not read is refused by the registry: a version, a 
 	const auto refused = [](std::string_view path, std::string_view text)
 	{
 		const Overlay overlay;
-		overlay.Write(std::string{path}, text);
+		overlay.Put(std::string{path}, text);
 		CHECK_THROWS_AS((void)LoadWith(overlay), FormatError);
 	};
 	refused("defs/ages/age-stone.yaml", "version: 2\nageId: AgeStone\ndisplayName: Stone\n");
@@ -1366,9 +1329,9 @@ TEST_CASE("A record that does not read is refused by the registry: a version, a 
 TEST_CASE("A later layer's whole file replaces a record, and a patch merges into it")
 {
 	const Overlay overlay;
-	overlay.Write("defs/ages/age-stone.yaml", "version: 1\nageId: AgeStone\ndisplayName: Flint\n");
-	overlay.Write("defs/items/item-copper.patch.yaml", "version: 1\nbasePrice: \"12.25\"\n");
-	overlay.Write(
+	overlay.Put("defs/ages/age-stone.yaml", "version: 1\nageId: AgeStone\ndisplayName: Flint\n");
+	overlay.Put("defs/items/item-copper.patch.yaml", "version: 1\nbasePrice: \"12.25\"\n");
+	overlay.Put(
 	    "defs/game-modes/astralis.patch.yaml", "version: 1\nitems: !append [{itemId: ItemSilver}]\n");
 	const ContentSet manifest = LoadWith(overlay);
 	CHECK(manifest.ages.front().displayName == "Flint");
@@ -1389,21 +1352,21 @@ TEST_CASE("A type's migrations bring an earlier file, and an earlier patch, to i
 {
 	const DefinitionType widgets = WidgetType();
 	const Overlay overlay;
-	overlay.Write("widgets/small.yaml", "version: 1\nwidgetId: small\nwidth: 3\n");
-	overlay.Write("widgets/large.yaml", "version: 2\nwidgetId: large\nsize: 8\n");
-	overlay.Write("widgets/large.patch.yaml", "version: 1\nwidth: 9\n");
-	overlay.Write("widgets/plain.yaml", "version: 2\nwidgetId: plain\nsize: 5\n");
-	overlay.Write("widgets/plain.patch.yaml", "version: 1\nwidgetId: plain\n");
+	overlay.Put("widgets/small.yaml", "version: 1\nwidgetId: small\nwidth: 3\n");
+	overlay.Put("widgets/large.yaml", "version: 2\nwidgetId: large\nsize: 8\n");
+	overlay.Put("widgets/large.patch.yaml", "version: 1\nwidth: 9\n");
+	overlay.Put("widgets/plain.yaml", "version: 2\nwidgetId: plain\nsize: 5\n");
+	overlay.Put("widgets/plain.patch.yaml", "version: 1\nwidgetId: plain\n");
 
 	Jettison::Vfs::FileSystem files;
-	files.AddMount({"test", overlay.Root()});
+	files.AddMount({"test", overlay.Directory()});
 	Jettison::Sim::DefinitionRegistry registry{files};
 	LoadDefinitions(registry, {&widgets, 1});
 	CHECK(registry.Find<Widget>("small")->size == 3);
 	CHECK(registry.Find<Widget>("large")->size == 9);
 	CHECK(registry.Find<Widget>("plain")->size == 5);
 
-	overlay.Write("widgets/future.yaml", "version: 3\nwidgetId: future\nsize: 1\n");
+	overlay.Put("widgets/future.yaml", "version: 3\nwidgetId: future\nsize: 1\n");
 	CHECK_THROWS_AS(LoadDefinitions(registry, {&widgets, 1}), FormatError);
 	CHECK(registry.Find<Widget>("small")->size == 3);
 }
@@ -1442,9 +1405,8 @@ TEST_CASE("Every record reads back as it is written")
 TEST_CASE("A record under a name its ID does not give is refused")
 {
 	const Overlay overlay;
-	overlay.Write(
-	    "defs/ages/age-golden.yaml", "version: 1\nageId: AgeStone\ndisplayName: Golden Age\n");
-	CHECK_THROWS_AS(Loaded(kModDirectory, overlay.Root()), FormatError);
+	overlay.Put("defs/ages/age-golden.yaml", "version: 1\nageId: AgeStone\ndisplayName: Golden Age\n");
+	CHECK_THROWS_AS(Loaded(kModDirectory, overlay.Directory()), FormatError);
 }
 
 
@@ -1452,17 +1414,17 @@ TEST_CASE("A patch's null gives the field its default, and a whole file's null i
 {
 	{
 		const Overlay overlay;
-		overlay.Write("defs/skills/skill-mining.patch.yaml", "version: 1\ndescription: ~\n");
-		const Loaded loaded{kModDirectory, overlay.Root()};
+		overlay.Put("defs/skills/skill-mining.patch.yaml", "version: 1\ndescription: ~\n");
+		const Loaded loaded{kModDirectory, overlay.Directory()};
 		const auto &mining = Get<Manifest::Core::SkillNode>(loaded, "SkillMining");
 		CHECK(mining.description.empty());
 		CHECK(mining.maxTiers == 5);
 	}
 	{
 		const Overlay overlay;
-		overlay.Write(
+		overlay.Put(
 		    "defs/skills/skill-mining.yaml", "version: 1\nskillId: SkillMining\ntargetEffectID: ~\n");
-		CHECK_THROWS_AS(Loaded(kModDirectory, overlay.Root()), FormatError);
+		CHECK_THROWS_AS(Loaded(kModDirectory, overlay.Directory()), FormatError);
 	}
 }
 
@@ -1470,8 +1432,8 @@ TEST_CASE("A patch's null gives the field its default, and a whole file's null i
 TEST_CASE("A field a record leaves out keeps the schema's default")
 {
 	const Overlay overlay;
-	overlay.Write("defs/skills/skill-mining.yaml", "version: 1\nskillId: SkillMining\n");
-	const Loaded loaded{kModDirectory, overlay.Root()};
+	overlay.Put("defs/skills/skill-mining.yaml", "version: 1\nskillId: SkillMining\n");
+	const Loaded loaded{kModDirectory, overlay.Directory()};
 	const auto &mining = Get<Manifest::Core::SkillNode>(loaded, "SkillMining");
 	CHECK(mining.nodeType == Manifest::Core::NodeType::Skill);
 	CHECK(mining.maxTiers == 1);
@@ -1499,8 +1461,8 @@ TEST_CASE("A changed price, a reordered selection or an unselected definition ch
 	const auto identity = [](std::string_view path, std::string_view text)
 	{
 		const Overlay overlay;
-		overlay.Write(std::string{path}, text);
-		return BuildContentIdentity(Loaded{kModDirectory, overlay.Root()}.registry, {});
+		overlay.Put(std::string{path}, text);
+		return BuildContentIdentity(Loaded{kModDirectory, overlay.Directory()}.registry, {});
 	};
 
 	const ContentIdentity price =

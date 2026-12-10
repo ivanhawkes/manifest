@@ -4,16 +4,16 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include <jettison/core/Log.h>
 #include <jettison/host/Session.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
+#include <jettison/test/LogCapture.h>
+#include <jettison/test/Scratch.h>
 
 #include <manifest/client/ServerPicker.h>
 #include <manifest/host/Start.h>
@@ -29,80 +29,6 @@ using std::filesystem::perms;
 
 namespace
 {
-// A directory of the test's own, the player's configuration under it.
-class TempDirectory
-{
-  public:
-	TempDirectory()
-	{
-		std::filesystem::remove_all(m_directory);
-	}
-
-
-	~TempDirectory()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_directory, ignored);
-	}
-
-
-	TempDirectory(const TempDirectory &) = delete;
-
-
-	TempDirectory &operator=(const TempDirectory &) = delete;
-
-
-	std::filesystem::path Path() const
-	{
-		return m_directory;
-	}
-
-  private:
-	Manifest::Test::TempFile m_marker{""};
-	std::filesystem::path m_directory{m_marker.Path() + "-home"};
-};
-
-
-// Every message logged while it lives.
-class LogCapture
-{
-  public:
-	LogCapture()
-	    : m_id{Jettison::Core::AddLogCallback(
-	          [this](const Jettison::Core::LogRecord &record)
-	          {
-		          const std::scoped_lock lock{m_mutex};
-		          m_text += std::string{record.message} + "\n";
-	          })}
-	{
-	}
-
-
-	~LogCapture()
-	{
-		Jettison::Core::RemoveLogCallback(m_id);
-	}
-
-
-	LogCapture(const LogCapture &) = delete;
-
-
-	LogCapture &operator=(const LogCapture &) = delete;
-
-
-	std::string Text()
-	{
-		const std::scoped_lock lock{m_mutex};
-		return m_text;
-	}
-
-  private:
-	std::mutex m_mutex;
-	std::string m_text;
-	Jettison::Core::LogCallbackId m_id;
-};
-
-
 // What a call refused, or none when it did not throw Refused.
 template <typename Call> std::optional<PickRefusal> RefusalOf(Call call)
 {
@@ -121,13 +47,13 @@ template <typename Call> std::optional<PickRefusal> RefusalOf(Call call)
 
 TEST_CASE("The server picker saves a server with its token privately, and removes it")
 {
-	const TempDirectory home;
-	const std::filesystem::path own = home.Path() / "config" / "manifest" / "servers.yaml";
+	const Jettison::Test::Scratch home{"server-picker"};
+	const std::filesystem::path own = home.Directory() / "config" / "manifest" / "servers.yaml";
 	const std::string key = Jettison::Net::GenerateServerKey().publicKey;
 	const Manifest::Test::TempFile shipped{
 	    "version: 1\nservers:\n  - endpoint: 127.0.0.1:47720\n    key: " + key + "\n"};
 	const std::string token = Jettison::Net::GenerateToken();
-	LogCapture log;
+	const Jettison::Test::LogCapture log;
 
 	// The build's pins hold no token, so nothing is saved yet.
 	ServerPicker picker{own, shipped.Path()};
@@ -189,9 +115,8 @@ TEST_CASE("The server picker saves a server with its token privately, and remove
 	    PickRefusal::Unwritable);
 
 	// No token is in the log.
-	const std::string logged = log.Text();
-	CHECK(logged.find(token) == std::string::npos);
-	CHECK(logged.find(otherToken) == std::string::npos);
+	CHECK_FALSE(log.Contains(token));
+	CHECK_FALSE(log.Contains(otherToken));
 }
 
 
@@ -201,10 +126,10 @@ TEST_CASE("The server picker connects to a saved server as its token's player, a
 	const std::string &token = served.ada;
 	const std::string endpoint = served.Endpoint();
 
-	const TempDirectory home;
-	const std::filesystem::path own = home.Path() / "manifest" / "servers.yaml";
-	ServerPicker picker{own, home.Path() / "none.yaml"};
-	LogCapture log;
+	const Jettison::Test::Scratch home{"server-picker"};
+	const std::filesystem::path own = home.Directory() / "manifest" / "servers.yaml";
+	ServerPicker picker{own, home.Directory() / "none.yaml"};
+	const Jettison::Test::LogCapture log;
 
 	// Both ends polled until the connection is welcomed or closed.
 	const auto settle = [&](Manifest::Remote::Client &remote)
@@ -246,7 +171,6 @@ TEST_CASE("The server picker connects to a saved server as its token's player, a
 	    RefusalOf([&] { (void)Manifest::Client::Dial(own, "nowhere", token); }) ==
 	    PickRefusal::BadEndpoint);
 
-	const std::string logged = log.Text();
-	CHECK(logged.find(token) == std::string::npos);
-	CHECK(logged.find(wrong) == std::string::npos);
+	CHECK_FALSE(log.Contains(token));
+	CHECK_FALSE(log.Contains(wrong));
 }

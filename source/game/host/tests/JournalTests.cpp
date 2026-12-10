@@ -3,7 +3,6 @@
 #include <manifest/host/Journal.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -16,7 +15,6 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <unistd.h>
 #include <vector>
 
 #include <jettison/core/File.h>
@@ -46,38 +44,16 @@ const Actor kOperator{ActorKind::Administrator, "Operator"};
 class Scratch
 {
   public:
-	Scratch()
-	{
-		static std::atomic<int> count{0};
-		m_root = std::filesystem::temp_directory_path() /
-		         std::format("manifest-journal-tests-{}-{}", getpid(), count++);
-		std::filesystem::remove_all(m_root);
-	}
-
-
-	~Scratch()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_root, ignored);
-	}
-
-
-	Scratch(const Scratch &) = delete;
-
-
-	Scratch &operator=(const Scratch &) = delete;
-
-
 	std::filesystem::path Root() const
 	{
-		return m_root / "world";
+		return m_scratch.Path("world");
 	}
 
 
 	// Beside the world, not in it.
 	std::filesystem::path Elsewhere(std::string_view name) const
 	{
-		return m_root / name;
+		return m_scratch.Path(name);
 	}
 
 
@@ -94,7 +70,7 @@ class Scratch
 	}
 
   private:
-	std::filesystem::path m_root;
+	Jettison::Test::Scratch m_scratch{Manifest::Test::ScratchName("journal")};
 };
 
 
@@ -190,17 +166,13 @@ void FailFirstFlush(const Scratch &scratch, int failIn, bool afterWriting)
 // What opening the world and recovering it into the fresh world throws, empty for nothing.
 std::string Refusal(const Scratch &scratch, Hosted &hosted)
 {
-	try
-	{
-		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
-		const Host::Journal journal{directory, hosted.Identity()};
-		journal.Recover(hosted.world);
-		return {};
-	}
-	catch (const std::runtime_error &error)
-	{
-		return error.what();
-	}
+	return Jettison::Test::Refusal<std::runtime_error>(
+	    [&]
+	    {
+		    const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		    const Host::Journal journal{directory, hosted.Identity()};
+		    journal.Recover(hosted.world);
+	    });
 }
 
 
@@ -230,16 +202,12 @@ std::string RestoreRefusal(
     const std::filesystem::path &backup, const std::filesystem::path &into, Hosted &hosted,
     const Host::Identity &running)
 {
-	try
-	{
-		const Host::WorldDirectory directory = Host::OpenWorldDirectory(into);
-		(void)Host::Restore(backup, directory, running, hosted.world);
-		return {};
-	}
-	catch (const std::runtime_error &error)
-	{
-		return error.what();
-	}
+	return Jettison::Test::Refusal<std::runtime_error>(
+	    [&]
+	    {
+		    const Host::WorldDirectory directory = Host::OpenWorldDirectory(into);
+		    (void)Host::Restore(backup, directory, running, hosted.world);
+	    });
 }
 
 

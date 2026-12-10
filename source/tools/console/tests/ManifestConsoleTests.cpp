@@ -49,37 +49,6 @@ ConsoleLine Execute(ManifestConsole &session, std::string_view command)
 	return lines.back();
 }
 
-class ConfigDirectory
-{
-  public:
-	ConfigDirectory() : m_path{m_marker.Path() + " config with spaces"}
-	{
-		std::filesystem::create_directory(m_path);
-	}
-
-
-	~ConfigDirectory()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_path, ignored);
-	}
-
-
-	ConfigDirectory(const ConfigDirectory &) = delete;
-
-
-	ConfigDirectory &operator=(const ConfigDirectory &) = delete;
-
-
-	const std::filesystem::path &Path() const
-	{
-		return m_path;
-	}
-
-  private:
-	Manifest::Test::TempFile m_marker{""};
-	std::filesystem::path m_path;
-};
 } // namespace
 
 
@@ -124,15 +93,15 @@ TEST_CASE(
 
 TEST_CASE("Manifest console: quoted paths and civilisation names reach the command as one argument")
 {
-	ConfigDirectory directory;
+	const Jettison::Test::Scratch directory{Manifest::Test::ScratchName("console config with spaces")};
 	std::filesystem::copy(
-	    MANIFEST_MOD_DIRECTORY, directory.Path(), std::filesystem::copy_options::recursive);
+	    MANIFEST_MOD_DIRECTORY, directory.Directory(), std::filesystem::copy_options::recursive);
 
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	CHECK(
-	    Execute(session, std::format("  load \"{}\"  ", directory.Path().string())).kind ==
+	    Execute(session, std::format("  load \"{}\"  ", directory.Directory().string())).kind ==
 	    ConsoleLine::Kind::Output);
-	CHECK(session.ContentSource() == directory.Path().string());
+	CHECK(session.ContentSource() == directory.Directory().string());
 	REQUIRE(Execute(session, "generate 3 42").kind == ConsoleLine::Kind::Output);
 	const auto civilisation = session.GetSimulation().GetCivilisations().front();
 	const auto shown = Execute(session, std::format("show \"{}\"", civilisation.name));
@@ -198,12 +167,13 @@ TEST_CASE(
 	const auto status = Execute(session, "status").text;
 
 	// A late type fails: the ages, categories, items and skills before it read.
-	ConfigDirectory broken;
+	const Jettison::Test::Scratch broken{Manifest::Test::ScratchName("console config with spaces")};
 	std::filesystem::copy(
-	    MANIFEST_MOD_DIRECTORY, broken.Path(), std::filesystem::copy_options::recursive);
-	std::ofstream{broken.Path() / "defs/game-modes/manifest.yaml", std::ios::trunc}
+	    MANIFEST_MOD_DIRECTORY, broken.Directory(), std::filesystem::copy_options::recursive);
+	std::ofstream{broken.Directory() / "defs/game-modes/manifest.yaml", std::ios::trunc}
 	    << "version: 1\nitems: [{itemId: ItemNowhere}]\n";
-	const ConsoleLine failed = Execute(session, std::format("load \"{}\"", broken.Path().string()));
+	const ConsoleLine failed =
+	    Execute(session, std::format("load \"{}\"", broken.Directory().string()));
 	CHECK(failed.kind == ConsoleLine::Kind::Error);
 	MANIFEST_CHECK_CONTAINS(failed.text, "'ItemNowhere' names nothing");
 	CHECK(session.IsConfigurationLoaded());
@@ -441,12 +411,12 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	CHECK(await("Disconnected") == "Disconnected from " + impostor + ": key mismatch.");
 
 	// A console whose content is not the server's world is refused, the package named.
-	const ConfigDirectory modded;
+	const Jettison::Test::Scratch modded{Manifest::Test::ScratchName("console config with spaces")};
 	std::filesystem::copy(
-	    MANIFEST_MOD_DIRECTORY, modded.Path(), std::filesystem::copy_options::recursive);
-	std::ofstream{modded.Path() / "defs" / "items" / "item-copper.patch.yaml"}
+	    MANIFEST_MOD_DIRECTORY, modded.Directory(), std::filesystem::copy_options::recursive);
+	std::ofstream{modded.Directory() / "defs" / "items" / "item-copper.patch.yaml"}
 	    << "version: 1\nbasePrice: \"12.25\"\n";
-	ManifestConsole elsewhere{modded.Path().string(), servers.Path()};
+	ManifestConsole elsewhere{modded.Directory().string(), servers.Path()};
 	Execute(elsewhere, "connect " + endpoint + " " + served.ada);
 	std::string refused = "nothing";
 	for (const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
@@ -824,8 +794,9 @@ class CheapFoundingContent
 	CheapFoundingContent()
 	{
 		std::filesystem::copy(
-		    MANIFEST_MOD_DIRECTORY, m_directory.Path(), std::filesystem::copy_options::recursive);
-		const std::filesystem::path tuning = m_directory.Path() / "defs" / "tuning" / "balance.yaml";
+		    MANIFEST_MOD_DIRECTORY, m_directory.Directory(), std::filesystem::copy_options::recursive);
+		const std::filesystem::path tuning =
+		    m_directory.Directory() / "defs" / "tuning" / "balance.yaml";
 		std::string text = Jettison::Core::ReadTextFile(tuning);
 		const std::string price = "foundingPrice: 200000";
 		REQUIRE(text.find(price) != std::string::npos);
@@ -836,11 +807,11 @@ class CheapFoundingContent
 
 	std::string Path() const
 	{
-		return m_directory.Path().string();
+		return m_directory.Directory().string();
 	}
 
   private:
-	ConfigDirectory m_directory;
+	Jettison::Test::Scratch m_directory{Manifest::Test::ScratchName("console config with spaces")};
 };
 
 

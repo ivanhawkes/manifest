@@ -47,7 +47,7 @@ set(manifest_sdk_required Jettison::Ai Jettison::Core Jettison::Dock Jettison::H
     Jettison::Spatial Jettison::Time Jettison::Transit Jettison::Vfs jettison_warnings
     jettison_pack jettison_cook EnTT::EnTT yaml-cpp::yaml-cpp)
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
-    list(APPEND manifest_sdk_required doctest::doctest doctest::doctest_with_main)
+    list(APPEND manifest_sdk_required doctest::doctest doctest::doctest_with_main Jettison::TestSupport)
 endif()
 # The development console takes the engine's, which is built with its presentation; the TUI is on it.
 if(MANIFEST_BUILD_TUI)

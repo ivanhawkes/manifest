@@ -2,11 +2,15 @@
 
 #include <doctest/doctest.h>
 
+#include <atomic>
 #include <cmath>
 #include <filesystem>
-#include <fstream>
-#include <random>
+#include <format>
 #include <string>
+#include <string_view>
+
+#include <jettison/test/Checks.h>
+#include <jettison/test/Scratch.h>
 
 namespace Manifest::Test
 {
@@ -22,30 +26,23 @@ template <typename T> double Number(const T &value)
 	}
 }
 
+
+// A name for a scratch directory of the kind's that no other in the run has, for the cases that hold
+// several at once (Jettison::Test::Scratch's names must differ).
+inline std::string ScratchName(std::string_view kind)
+{
+	static std::atomic<unsigned> count{0};
+	return std::format("manifest-{}-{}", kind, count++);
+}
+
+
+// A file of the contents given, in a scratch directory of its own.
 class TempFile
 {
   public:
-	explicit TempFile(const std::string &contents, const std::string &suffix = ".yaml")
+	explicit TempFile(std::string_view contents, std::string_view suffix = ".yaml")
+	    : m_scratch{ScratchName("file")}, m_path{m_scratch.Put(std::format("file{}", suffix), contents)}
 	{
-		static std::random_device random;
-		const unsigned identity = random();
-
-		m_path = std::filesystem::temp_directory_path() /
-		         ("manifest-test-" + std::to_string(identity) + suffix);
-
-		std::ofstream out(m_path);
-		out << contents;
-		out.close();
-	}
-
-	TempFile(const TempFile &) = delete;
-
-	TempFile &operator=(const TempFile &) = delete;
-
-	~TempFile()
-	{
-		std::error_code ignored;
-		std::filesystem::remove(m_path, ignored);
 	}
 
 	std::string Path() const
@@ -54,6 +51,7 @@ class TempFile
 	}
 
   private:
+	Jettison::Test::Scratch m_scratch;
 	std::filesystem::path m_path;
 };
 } // namespace Manifest::Test
@@ -63,5 +61,4 @@ class TempFile
 	CHECK(                                                                                             \
 	    std::abs(Manifest::Test::Number(actual) - Manifest::Test::Number(expected)) <=                 \
 	    Manifest::Test::Number(tolerance))
-#define MANIFEST_CHECK_CONTAINS(haystack, needle)                                                      \
-	CHECK(std::string(haystack).find(needle) != std::string::npos)
+#define MANIFEST_CHECK_CONTAINS(haystack, needle) CHECK(Jettison::Test::Contains(haystack, needle))

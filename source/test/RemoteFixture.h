@@ -43,7 +43,6 @@ class CompressedContent
   public:
 	CompressedContent()
 	{
-		std::filesystem::remove_all(m_directory);
 		std::filesystem::copy(
 		    MANIFEST_MOD_DIRECTORY, m_directory, std::filesystem::copy_options::recursive);
 		const std::filesystem::path mode = m_directory / "defs" / "game-modes" / "manifest.yaml";
@@ -61,27 +60,14 @@ class CompressedContent
 	}
 
 
-	~CompressedContent()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_directory, ignored);
-	}
-
-
-	CompressedContent(const CompressedContent &) = delete;
-
-
-	CompressedContent &operator=(const CompressedContent &) = delete;
-
-
 	std::filesystem::path Path() const
 	{
 		return m_directory;
 	}
 
   private:
-	TempFile m_marker{""};
-	std::filesystem::path m_directory{m_marker.Path() + "-content"};
+	Jettison::Test::Scratch m_scratch{ScratchName("compressed")};
+	std::filesystem::path m_directory{m_scratch.Path("content")};
 };
 
 

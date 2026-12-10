@@ -5,7 +5,6 @@
 #include <manifest/host/Start.h>
 #include <manifest/host/WorldDirectory.h>
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -18,7 +17,6 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <unistd.h>
 #include <vector>
 
 #include <jettison/core/File.h>
@@ -42,39 +40,21 @@ class Content
   public:
 	Content()
 	{
-		static std::atomic<int> count{0};
-		m_root = std::filesystem::temp_directory_path() /
-		         std::format("manifest-host-tests-{}-{}", getpid(), count++);
-		std::filesystem::remove_all(m_root);
-		std::filesystem::create_directories(m_root);
 		std::filesystem::copy(
 		    MANIFEST_MOD_DIRECTORY, Directory(), std::filesystem::copy_options::recursive);
 		std::filesystem::copy_file(MANIFEST_MOD_PACK, Pack());
 	}
 
 
-	~Content()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(m_root, ignored);
-	}
-
-
-	Content(const Content &) = delete;
-
-
-	Content &operator=(const Content &) = delete;
-
-
 	std::filesystem::path Directory() const
 	{
-		return m_root / "manifest";
+		return m_scratch.Path("manifest");
 	}
 
 
 	std::filesystem::path Pack() const
 	{
-		return m_root / "manifest.pack";
+		return m_scratch.Path("manifest.pack");
 	}
 
 
@@ -104,7 +84,7 @@ class Content
 	}
 
   private:
-	std::filesystem::path m_root;
+	Jettison::Test::Scratch m_scratch{Manifest::Test::ScratchName("host")};
 };
 
 
@@ -434,10 +414,8 @@ TEST_CASE("The options are read the same way for the host and the validator")
 TEST_CASE("A default place's directories are made private, and one already there is left as it is")
 {
 	using std::filesystem::perms;
-	const std::filesystem::path root =
-	    std::filesystem::temp_directory_path() / std::format("manifest-host-private-{}", getpid());
-	std::filesystem::remove_all(root);
-	std::filesystem::create_directories(root);
+	const Jettison::Test::Scratch scratch{"host-private"};
+	const std::filesystem::path root = scratch.Directory();
 	constexpr perms kShared = perms::owner_all | perms::group_read | perms::group_exec;
 	std::filesystem::permissions(root, kShared);
 	const auto mode = [](const std::filesystem::path &path)
@@ -467,7 +445,6 @@ TEST_CASE("A default place's directories are made private, and one already there
 	// A world's directory is made so too.
 	(void)Manifest::Host::OpenWorldDirectory(root / "fresh" / "..");
 	CHECK(mode(root) == kShared);
-	std::filesystem::remove_all(root);
 }
 
 
@@ -594,10 +571,8 @@ TEST_CASE("Overlays mount over the package in order, each as the shell mounts a 
 TEST_CASE("A world's directory is made private, and held by one opener at a time")
 {
 	using std::filesystem::perms;
-	const std::filesystem::path scratch =
-	    std::filesystem::temp_directory_path() / std::format("manifest-world-tests-{}", getpid());
-	std::filesystem::remove_all(scratch);
-	const std::filesystem::path root = scratch / "worlds" / "first";
+	const Jettison::Test::Scratch scratch{"host-world"};
+	const std::filesystem::path root = scratch.Path("worlds/first");
 	{
 		const Manifest::Host::WorldDirectory held = Manifest::Host::OpenWorldDirectory(root);
 		CHECK(held.root == root);
@@ -618,17 +593,15 @@ TEST_CASE("A world's directory is made private, and held by one opener at a time
 	const Manifest::Host::WorldDirectory again = Manifest::Host::OpenWorldDirectory(root);
 	CHECK(std::filesystem::status(root).permissions() == (perms::owner_all | perms::group_read));
 
-	std::ofstream{scratch / "file"} << "x";
-	CHECK_THROWS_AS((void)Manifest::Host::OpenWorldDirectory(scratch / "file"), std::runtime_error);
-	std::filesystem::remove_all(scratch);
+	CHECK_THROWS_AS(
+	    (void)Manifest::Host::OpenWorldDirectory(scratch.Put("file", "x")), std::runtime_error);
 }
 
 
 TEST_CASE("The activity log writes only what the journal has, and each game day's goods as it ends")
 {
-	const std::filesystem::path root =
-	    std::filesystem::temp_directory_path() / std::format("manifest-activity-tests-{}", getpid());
-	std::filesystem::remove_all(root);
+	const Jettison::Test::Scratch scratch{"host-activity"};
+	const std::filesystem::path root = scratch.Path("activity");
 	const auto written = [&root]
 	{
 		std::string text;
@@ -679,7 +652,6 @@ TEST_CASE("The activity log writes only what the journal has, and each game day'
 	log.CloseDay(24);
 	log.Write(25);
 	CHECK(written() == second + "24,consumed,,,VenueA,,ItemSalt,1,0,0\n");
-	std::filesystem::remove_all(root);
 }
 
 

@@ -15,7 +15,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -587,33 +586,6 @@ void FromCruise(Hosted &hosted)
 	CHECK(hosted.Seen() == upgraded);
 }
 
-// A place for a world's directories, removed with the case.
-struct Scratch
-{
-	explicit Scratch(std::string_view name)
-	    : root{
-	          std::filesystem::temp_directory_path() /
-	          std::format("manifest-fixture-{}-{}", name, std::random_device{}())}
-	{
-	}
-
-
-	Scratch(const Scratch &) = delete;
-
-
-	Scratch &operator=(const Scratch &) = delete;
-
-
-	~Scratch()
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(root, ignored);
-	}
-
-	std::filesystem::path root;
-};
-
-
 void CheckLedger(const Hosted &hosted)
 {
 	CHECK_MESSAGE(
@@ -686,12 +658,12 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting and restored, ends alike")
 {
 	namespace Host = Manifest::Host;
-	const Scratch scratch{"backup"};
+	const Jettison::Test::Scratch scratch{"fixture-backup"};
 
 	Hosted hosted{MANIFEST_MOD_DIRECTORY};
-	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.root / "world");
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Directory() / "world");
 	Host::Journal journal{
-	    directory, Host::RunningIdentity(*hosted.session), {}, {}, {scratch.root / "backups"}};
+	    directory, Host::RunningIdentity(*hosted.session), {}, {}, {scratch.Directory() / "backups"}};
 	hosted.pJournal = &journal;
 	hosted.Bootstrap();
 	ToCruise(hosted);
@@ -700,12 +672,12 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	journal.Stop(hosted.world);
 	std::vector<std::filesystem::path> backups;
 	for (const std::filesystem::directory_entry &entry :
-	     std::filesystem::directory_iterator{scratch.root / "backups"})
+	     std::filesystem::directory_iterator{scratch.Directory() / "backups"})
 		backups.push_back(entry.path());
 	REQUIRE(backups.size() == 1);
 
 	Hosted restored{MANIFEST_MOD_DIRECTORY};
-	const Host::WorldDirectory into = Host::OpenWorldDirectory(scratch.root / "restored");
+	const Host::WorldDirectory into = Host::OpenWorldDirectory(scratch.Directory() / "restored");
 	Host::Journal again =
 	    Host::Restore(backups[0], into, Host::RunningIdentity(*restored.session), restored.world);
 	restored.credits = Credits(restored.world.Registry());
@@ -2815,14 +2787,14 @@ TEST_CASE(
     "replays alike")
 {
 	namespace Host = Manifest::Host;
-	const Scratch scratch{"development"};
+	const Jettison::Test::Scratch scratch{"fixture-development"};
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, {}, "governance"};
 	const double fixedStep = hosted.world.FixedStep();
 	const auto hour = static_cast<std::uint64_t>(std::llround(3'600.0 / fixedStep));
 
 	// A flush an hour and a snapshot every twelve, so a crash days in falls after a few of each.
 	const Host::Cadence cadence{hour, 12 * hour};
-	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.root / "world");
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Directory() / "world");
 	auto pJournal =
 	    std::make_unique<Host::Journal>(directory, Host::RunningIdentity(*hosted.session), cadence);
 	hosted.pJournal = pJournal.get();
@@ -2868,7 +2840,7 @@ TEST_CASE(
 	// The two snapshots it keeps are its own, the stop's pruned.
 	std::size_t snapshots = 0;
 	for (const std::filesystem::directory_entry &entry :
-	     std::filesystem::directory_iterator{scratch.root / "world" / "snapshots"})
+	     std::filesystem::directory_iterator{scratch.Directory() / "world" / "snapshots"})
 	{
 		CHECK(std::stoull(entry.path().filename().string()) > stoppedBatch);
 		++snapshots;

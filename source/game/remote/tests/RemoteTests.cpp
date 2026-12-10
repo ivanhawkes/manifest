@@ -10,7 +10,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -802,20 +801,9 @@ TEST_CASE(
     "a server restarted from its journal answers each client's retry once, and loses what it had not "
     "flushed")
 {
-	struct Scratch
-	{
-		std::filesystem::path root{
-		    std::filesystem::temp_directory_path() /
-		    std::format("manifest-remote-world-{}", std::random_device{}())};
-
-		~Scratch()
-		{
-			std::error_code ignored;
-			std::filesystem::remove_all(root, ignored);
-		}
-	} const scratch;
+	const Jettison::Test::Scratch scratch{"remote-world"};
 	Served served;
-	served.Serve(scratch.root);
+	served.Serve(scratch.Directory());
 	served.ProvisionPlayers();
 	Client ada = served.Connect(served.ada);
 	Client bea = served.Connect(served.bea);
@@ -860,7 +848,7 @@ TEST_CASE(
 	REQUIRE(bid(bea, beaKept + 1, 1));
 	REQUIRE(served.Await(adaToo, kept + 2, Receipt::Status::Queued));
 	REQUIRE(served.Await(bea, beaKept + 1, Receipt::Status::Queued));
-	served.Serve(scratch.root);
+	served.Serve(scratch.Directory());
 	CHECK(served.pSession->World().Clock().Step() == flushed);
 
 	// Each reconnects and is told the sequence after the last the journal kept.
