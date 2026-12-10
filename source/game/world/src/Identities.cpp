@@ -1,6 +1,5 @@
 #include <manifest/world/Identities.h>
 
-#include <charconv>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -11,6 +10,7 @@
 #include <tuple>
 
 #include <jettison/core/Assert.h>
+#include <jettison/core/Text.h>
 #include <jettison/reflect/Reflect.h>
 
 namespace Manifest::World
@@ -91,12 +91,7 @@ std::optional<std::uint64_t> IssuedNumber(Kind kind, std::string_view id)
 	JETTISON_VERIFY(!prefix.empty());
 	if (!id.starts_with(prefix))
 		return std::nullopt;
-	const std::string_view digits = id.substr(prefix.size());
-	std::uint64_t number = 0;
-	const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), number);
-	if (digits.empty() || error != std::errc{} || end != digits.data() + digits.size())
-		return std::nullopt;
-	return number;
+	return Jettison::Core::ParseNumber<std::uint64_t>(id.substr(prefix.size()));
 }
 
 

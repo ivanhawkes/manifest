@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -14,6 +13,7 @@
 #include <tuple>
 #include <utility>
 
+#include <jettison/core/Text.h>
 #include <jettison/net/Protocol.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
@@ -49,12 +49,11 @@ unsigned ParseCount(
 	if (index >= arguments.size())
 		return fallback;
 	const std::string &text = arguments[index];
-	unsigned value{};
-	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-	if (error != std::errc{} || end != text.data() + text.size() || value < minimum || value > maximum)
+	const std::optional<unsigned> value = Jettison::Core::ParseNumber<unsigned>(text);
+	if (!value || *value < minimum || *value > maximum)
 		throw std::runtime_error{
 		    std::format("expected a whole number from {} to {}, got '{}'", minimum, maximum, text)};
-	return value;
+	return *value;
 }
 
 
@@ -96,20 +95,20 @@ constexpr unsigned kPercent = 100;
 // A whole number of credits, 0 or more, as the world's fees, budgets and totals are.
 std::int64_t ParseCredits(const std::string &text)
 {
-	std::int64_t value{};
-	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-	if (error != std::errc{} || end != text.data() + text.size() || value < 0)
+	const std::optional<std::int64_t> value = Jettison::Core::ParseNumber<std::int64_t>(text);
+	if (!value || *value < 0)
 		throw std::runtime_error{
 		    std::format("expected a whole number of credits, 0 or more, got '{}'", text)};
-	return value;
+	return *value;
 }
 
 
 bool ParseSwitch(const std::string &text)
 {
-	if (text != "on" && text != "off")
+	const std::optional<bool> setting = Jettison::Core::ParseSwitch(text);
+	if (!setting)
 		throw std::runtime_error{std::format("expected on or off, got '{}'", text)};
-	return text == "on";
+	return *setting;
 }
 
 
@@ -131,12 +130,12 @@ std::uint64_t ParseSteps(std::span<const std::string> arguments)
 	    1.0, Jettison::Time::kSecondsPerMinute, Jettison::Time::kSecondsPerHour, kSecondsPerDay};
 	const std::size_t unit = text.empty() ? std::string_view::npos : kUnits.find(text.back());
 	const std::size_t digits = unit == std::string_view::npos ? text.size() : text.size() - 1;
-	std::uint64_t value{};
-	const auto [end, error] = std::from_chars(text.data(), text.data() + digits, value);
+	const std::uint64_t value =
+	    Jettison::Core::ParseNumber<std::uint64_t>(std::string_view{text}.substr(0, digits))
+	        .value_or(0);
 	const double seconds = static_cast<double>(value) *
 	                       (unit == std::string_view::npos ? Host::kFixedStep : kSeconds[unit]);
-	if (digits == 0 || error != std::errc{} || end != text.data() + digits || value == 0 ||
-	    seconds > kMostSeconds)
+	if (value == 0 || seconds > kMostSeconds)
 		throw std::runtime_error{std::format(
 		    "expected a count of steps or a time such as 90s, 30m, 6h or 4d, at most 60d, got '{}'",
 		    text)};

@@ -2,10 +2,11 @@
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <format>
 #include <regex>
 #include <utility>
+
+#include <jettison/core/Text.h>
 
 namespace Manifest::Discord
 {
@@ -114,7 +115,8 @@ std::variant<RequestHead, Refusal> ParseHead(std::string_view head)
 		{
 			if (std::exchange(length, true) || !Matches(value, digits))
 				return Refusal{kBadRequest};
-			std::from_chars(value.data(), value.data() + value.size(), request.contentLength);
+			request.contentLength =
+			    Jettison::Core::ParseNumber<decltype(request.contentLength)>(value).value_or(0);
 			if (request.contentLength > kMaxBodyBytes)
 				return Refusal{kContentTooLarge};
 		}

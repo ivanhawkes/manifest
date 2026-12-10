@@ -1,7 +1,6 @@
 #include <manifest/discord/Interactions.h>
 
 #include <algorithm>
-#include <charconv>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -13,6 +12,7 @@
 #include <sodium.h>
 #include <yaml-cpp/yaml.h>
 
+#include <jettison/core/Text.h>
 #include <jettison/net/Token.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
@@ -331,8 +331,7 @@ bool Endpoint::Verify(const RequestHead &head, std::string_view body, std::int64
 	if (!Matches(head.signature, kSignatureHexBytes, signature) ||
 	    !Matches(head.timestamp, kMaxTimestampBytes, timestamp))
 		return false;
-	std::int64_t when = 0;
-	std::from_chars(head.timestamp.data(), head.timestamp.data() + head.timestamp.size(), when);
+	const std::int64_t when = Jettison::Core::ParseNumber<std::int64_t>(head.timestamp).value_or(0);
 	if (when < now - kSignatureAgeSeconds || when > now + kSignatureAgeSeconds)
 		return false;
 

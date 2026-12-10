@@ -1,12 +1,12 @@
 #include <manifest/remote/Client.h>
 
 #include <algorithm>
-#include <charconv>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Text.h>
 #include <jettison/serialise/Archive.h>
 
 namespace Manifest::Remote
@@ -46,12 +46,11 @@ std::optional<Endpoint> ParseEndpoint(std::string_view text)
 	const std::size_t colon = text.rfind(':');
 	if (colon == std::string_view::npos || colon == 0)
 		return std::nullopt;
-	const std::string_view digits = text.substr(colon + 1);
-	std::uint16_t port = 0;
-	const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), port);
-	if (error != std::errc{} || end != digits.data() + digits.size() || port < kLeastPort)
+	const std::optional<std::uint16_t> port =
+	    Jettison::Core::ParseNumber<std::uint16_t>(text.substr(colon + 1));
+	if (!port || *port < kLeastPort)
 		return std::nullopt;
-	return Endpoint{std::string{text.substr(0, colon)}, port};
+	return Endpoint{std::string{text.substr(0, colon)}, *port};
 }
 
 

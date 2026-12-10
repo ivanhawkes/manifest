@@ -18,6 +18,7 @@
 #include <jettison/core/File.h>
 #include <jettison/core/Hash.h>
 #include <jettison/core/Log.h>
+#include <jettison/core/Text.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SaveGame.h>
@@ -626,10 +627,7 @@ void Journal::Backup(std::span<const std::byte> snapshot) const
 		const std::string found = entry->path().filename().string();
 		if (found == name || !found.starts_with(prefix))
 			continue;
-		std::uint64_t batch = 0;
-		const char *pLast = found.data() + found.size();
-		const auto [pEnd, problem] = std::from_chars(found.data() + prefix.size(), pLast, batch);
-		if (problem != std::errc{} || pEnd != pLast)
+		if (!Jettison::Core::ParseNumber<std::uint64_t>(std::string_view{found}.substr(prefix.size())))
 			continue;
 		std::error_code ignored;
 		if (std::filesystem::exists(entry->path() / kCatalogueName, ignored))

@@ -11,7 +11,6 @@
 #include <manifest/remote/Protocol.h>
 
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -25,6 +24,7 @@
 
 #include <jettison/core/File.h>
 #include <jettison/core/Log.h>
+#include <jettison/core/Text.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/time/FixedStep.h>
@@ -60,12 +60,10 @@ std::optional<std::vector<std::uint64_t>> ParseDays(std::string_view text)
 	{
 		const std::size_t comma = text.find(',');
 		const std::string_view part = text.substr(0, comma);
-		std::uint64_t day = 0;
-		const auto [end, error] = std::from_chars(part.data(), part.data() + part.size(), day);
-		if (error != std::errc{} || end != part.data() + part.size() ||
-		    (!days.empty() && day <= days.back()))
+		const std::optional<std::uint64_t> day = Jettison::Core::ParseNumber<std::uint64_t>(part);
+		if (!day || (!days.empty() && *day <= days.back()))
 			return std::nullopt;
-		days.push_back(day);
+		days.push_back(*day);
 		text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
 	}
 	if (days.empty())

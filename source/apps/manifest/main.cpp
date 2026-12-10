@@ -29,7 +29,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -46,6 +45,7 @@
 #include <vector>
 
 #include <jettison/core/Log.h>
+#include <jettison/core/Text.h>
 #include <jettison/net/Protocol.h>
 #include <jettison/platform/Crash.h>
 #include <jettison/platform/Paths.h>
@@ -137,14 +137,6 @@ struct Serve
 };
 
 
-// Reads a whole decimal number, false for anything else or one the type cannot hold.
-template <typename T> bool ReadNumber(std::string_view text, T &number)
-{
-	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
-	return error == std::errc{} && end == text.data() + text.size();
-}
-
-
 // None unless the rest is --serve then the optional world, tokens, key, settings, endpoint, intervals,
 // backups and speed, each once, an interval at least a second.
 std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
@@ -180,27 +172,32 @@ std::optional<Serve> ParseServe(const std::vector<std::string_view> &rest)
 			serve.address = value;
 		else if (rest[index] == "--port" && !std::exchange(port, true))
 		{
-			if (!ReadNumber(value, serve.port.emplace()))
+			serve.port = Jettison::Core::ParseNumber<std::uint16_t>(value);
+			if (!serve.port)
 				return std::nullopt;
 		}
 		else if (rest[index] == "--flush-seconds" && !std::exchange(flush, true))
 		{
-			if (!ReadNumber(value, serve.flushSeconds) || serve.flushSeconds == 0)
+			serve.flushSeconds = Jettison::Core::ParseNumber<std::uint32_t>(value).value_or(0);
+			if (serve.flushSeconds == 0)
 				return std::nullopt;
 		}
 		else if (rest[index] == "--snapshot-seconds" && !std::exchange(snapshot, true))
 		{
-			if (!ReadNumber(value, serve.snapshotSeconds) || serve.snapshotSeconds == 0)
+			serve.snapshotSeconds = Jettison::Core::ParseNumber<std::uint32_t>(value).value_or(0);
+			if (serve.snapshotSeconds == 0)
 				return std::nullopt;
 		}
 		else if (rest[index] == "--status-seconds" && !std::exchange(status, true))
 		{
-			if (!ReadNumber(value, serve.statusSeconds) || serve.statusSeconds == 0)
+			serve.statusSeconds = Jettison::Core::ParseNumber<std::uint32_t>(value).value_or(0);
+			if (serve.statusSeconds == 0)
 				return std::nullopt;
 		}
 		else if (rest[index] == "--speed" && !std::exchange(speed, true))
 		{
-			if (!ReadNumber(value, serve.speed) || serve.speed == 0 || serve.speed > kMostSpeed)
+			serve.speed = Jettison::Core::ParseNumber<std::uint32_t>(value).value_or(0);
+			if (serve.speed == 0 || serve.speed > kMostSpeed)
 				return std::nullopt;
 		}
 		else

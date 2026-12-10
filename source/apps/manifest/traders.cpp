@@ -18,7 +18,6 @@
 #include <manifest/world/State.h>
 
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -31,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Text.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SimWorld.h>
 
@@ -89,8 +89,8 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 		const std::string_view text = rest[index + 1];
 		if (!pValue)
 			return std::nullopt;
-		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), *pValue);
-		if (error != std::errc{} || end != text.data() + text.size() || *pValue == 0)
+		*pValue = Jettison::Core::ParseNumber<std::uint64_t>(text).value_or(0);
+		if (*pValue == 0)
 			return std::nullopt;
 	}
 	return arguments;

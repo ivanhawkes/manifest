@@ -18,7 +18,6 @@
 #include <manifest/remote/Protocol.h>
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -39,6 +38,7 @@
 #include <entt/meta/meta.hpp>
 
 #include <jettison/core/Log.h>
+#include <jettison/core/Text.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/reflect/Reflect.h>
 
@@ -86,13 +86,6 @@ struct Arguments
 };
 
 
-template <typename T> bool ReadNumber(std::string_view text, T &number)
-{
-	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
-	return error == std::errc{} && end == text.data() + text.size();
-}
-
-
 // None unless the rest is the server, the key and the tokens, then the optional seconds and interval,
 // each once; the seconds and the interval at least 1.
 std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &rest)
@@ -126,11 +119,17 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 	arguments.key = *key;
 	arguments.tokens = *tokens;
 	if (const std::optional<std::string_view> seconds = take("--seconds"))
-		if (!ReadNumber(*seconds, arguments.seconds) || arguments.seconds == 0)
+	{
+		arguments.seconds = Jettison::Core::ParseNumber<std::uint32_t>(*seconds).value_or(0);
+		if (arguments.seconds == 0)
 			return std::nullopt;
+	}
 	if (const std::optional<std::string_view> interval = take("--interval-ms"))
-		if (!ReadNumber(*interval, arguments.intervalMs) || arguments.intervalMs == 0)
+	{
+		arguments.intervalMs = Jettison::Core::ParseNumber<std::uint32_t>(*interval).value_or(0);
+		if (arguments.intervalMs == 0)
 			return std::nullopt;
+	}
 	if (!given.empty())
 		return std::nullopt;
 	return arguments;
