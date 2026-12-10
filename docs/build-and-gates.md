@@ -117,19 +117,22 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
    `test_kanban.py`), on every run, before the cache below is read: under a second, and the only
    stage that reads `*.md`. These checks and the gate's record are Jettison's `scripts/lib/gate.sh`,
    as are the lock, tidy and fuzzing below ([Jettison's scripts](#jettisons-scripts)).
-2. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
-3. `clang-debug`: configure and build, then clang-tidy over Manifest's own units in it (Jettison's
+2. The scope: what the change since the last gate that passed reaches, or everything
+   ([what a gate runs](#what-a-gate-runs)).
+3. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
+4. `clang-debug`: configure and build, then clang-tidy over Manifest's own units in it (Jettison's
    `scripts/tidy.py`), with `--tidy`, then CTest.
-4. `clang-notui`: the same.
-5. `clang-release`: the same, unless `--skip-release`.
-6. `clang-asan`: the same, with `--asan`, less the long fixture loops. Its test preset leaves out
+5. `clang-notui`: the same.
+6. `clang-release`: the same, unless `--skip-release`.
+7. `clang-asan`: the same, with `--asan`, less the long fixture loops. Its test preset leaves out
    `fixture` and the `fixture_*` suites but `fixture_governance`: under the sanitisers each took 230
    to 630 s (2026-11-27), the stage's whole length, repeating the code the shorter suites and
    `fixture_governance` already run sanitised. The other trees run them all, but for the
    [balance check](#the-balance-check)'s.
 
 Tidy runs straight after the build that makes its database, before any suite: its findings are the
-gate's commonest failure ([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate. The full gate is
+gate's commonest failure ([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate, and
+every run ends with a summary, a line per stage: run and timed, skipped and why, or failed. The full gate is
 `--werror --asan --tidy`; anything less is a partial run, and is reported as one. It runs when a
 large section of work is finished, such as a card or a stage, not for each push, which needs only the
 touched suites, clang-tidy on the changed files and the format check (the user's, 2026-12-09;
@@ -159,6 +162,7 @@ when set, else the pinned fetch under `FETCHCONTENT_BASE_DIR`. It fails, asking 
 | `--skip-release` | Leaves out `clang-release`, for a shorter local pass |
 | `--log FILE` | Writes the whole output to the file as well |
 | `--force` | Runs even when the inputs are those of a gate that passed |
+| `--full` | Builds and runs everything, not only what the change reaches |
 
 ### The balance check
 
@@ -182,6 +186,24 @@ tree's files less `*.md`, the versions of clang, clang-format, clang-tidy and CM
 options, recorded under `build/gate-passed` only if it is unchanged at the end of the run. The
 engine enters the key by its pin, so a tree configured with `JETTISON_SOURCE_DIR` runs every time
 and is never recorded.
+
+### What a gate runs
+
+As in [Jettison](../../jettison/docs/build-and-gates.md#the-gate), a gate runs only what its change
+reaches: the files that differ from the tree of the last gate that passed with the same options and
+toolchain, kept under `build/gate-passed`. Each tree is configured with a query for CMake's file
+API, and Jettison's `scripts/affected.py` maps the files to their targets, then to every target that
+depends on them, and picks the suites those reach. Each tree builds only those targets and runs only
+those suites; a tree with nothing reached skips its build or its suites, and says so in the
+summary. clang-tidy still runs over every unit, the unchanged ones from its cache.
+
+A run builds and runs everything with `--full`, when no gate has passed with its options, against a
+local engine (its changes are not in Manifest's diff), or when the change holds a file that reaches
+every target without one of its own: affected.py's list (any `CMakeLists.txt`, the engine's pin
+among them, `cmake/`, the presets, the Nix and devenv files, `.clang-tidy`, `.clang-format`) and
+Manifest's own, in `ci.sh`: the game's content in `data/`, `mods/` and `art/`, which the build's
+commands read with no target listing it, every script, and `flake.*`. A change of documents alone
+runs the document checks and nothing else.
 
 ### clang-tidy
 
