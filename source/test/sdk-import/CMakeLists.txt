@@ -9,7 +9,7 @@ option(SDK_IMPORT_PARTIAL "Provide only Jettison::Math" OFF)
 set(provided Jettison::Math)
 if(NOT SDK_IMPORT_PARTIAL)
     list(APPEND provided Jettison::Ai Jettison::Console Jettison::Core Jettison::Dock Jettison::Host
-        Jettison::Net Jettison::Physics Jettison::Platform Jettison::Profile Jettison::Reflect
+        Jettison::Input Jettison::Net Jettison::Physics Jettison::Platform Jettison::Profile Jettison::Reflect
         Jettison::Serialise
         Jettison::Sim
         Jettison::Spatial Jettison::Time Jettison::Transit
