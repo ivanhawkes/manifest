@@ -8,6 +8,8 @@ log=''
 tidy=false
 force=false
 balance=false
+# The arguments as given, for the run that holds the lock: parsing below shifts them all away.
+arguments=("$@")
 # Keep local builds modest; CI can override these limits.
 export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 export CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}"
@@ -29,7 +31,7 @@ done
 # with, not from the previous pin's fetch.
 if [[ -z "${JETTISON_HEAVY_HELD:-}" ]]; then
   cmake --preset clang-debug -DMANIFEST_WERROR="$werror"
-  exec "$(scripts/lib/jettison.sh)/scripts/heavy.sh" scripts/ci.sh "$@"
+  exec "$(scripts/lib/jettison.sh)/scripts/heavy.sh" scripts/ci.sh ${arguments[@]+"${arguments[@]}"}
 fi
 # The Jettison clang-debug is built against, whose scripts the gate runs with this repository's root.
 jettison="$(scripts/lib/jettison.sh)"
