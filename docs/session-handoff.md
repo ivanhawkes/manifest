@@ -19,7 +19,7 @@ The day went to a review-driven clean-up of both repositories; L81 waits behind 
   - Rules the user set: a dependency is used through its own interface, never wrapped without a compelling reason
     (Jettison's coding standards, "Dependencies"); cross-reviews and module reviews check for DRY, YAGNI and wrappers,
     and leave alone what an open card plans (Jettison's `scripts/cross-review-prompt.md`, `module-review-prompt.md`).
-  - [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) is placed first, with the user's
+  - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) is placed first, with the user's
     answers on latency (320 ms), rubber-banding and docking recorded on its card.
 - **Paused at the usage limit (later on 2026-12-10), at the user's word to start nothing new:** every agent was stopped;
   each lane's `build/lane.md` says what it holds. Pushed: Jettison `8cbfe4f8`, Manifest `f8c6a00`. Manifest lane D holds
@@ -51,7 +51,7 @@ The day went to a review-driven clean-up of both repositories; L81 waits behind 
 - **Open from L01's work, 2026-12-09:** no full gate on the Discord commits (`febf94d`, `6377c5e`); the endpoint has not met
   the real Discord, Caddy or OPNsense; an install made before must move its token file to `accounts/tokens`.
 - Health and happiness multiply (D-153), and player governors set their regions' fines (D-154, [L83](kanban/01-to-do/economy/p3-ft-l83-fines-set-by-a-regions-governor.md)).
-- The queue: [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) first, then
+- The queue: [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) first, then
   [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s capacity profile and first soak.
 
 - All five [stages](glossary.md#stage) are closed. The last, persistence, recovery and the

@@ -320,7 +320,7 @@ trade's burn ([D-107](decision-ledger.md#d-107)).
 ### Flying by hand
 
 A company's player can take its ship's helm and fly it themselves
-([D-155](decision-ledger.md#d-155), [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)).
+([D-155](decision-ledger.md#d-155), [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)).
 `Register` attaches Jettison's helm (`Ai::Helm::Attach`), and three principal's commands (version 1)
 hand the ship over:
 
