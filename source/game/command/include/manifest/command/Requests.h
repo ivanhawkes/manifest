@@ -2,6 +2,7 @@
 
 #include <entt/entity/registry.hpp>
 
+#include <any>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -181,9 +182,11 @@ class Requests final : public Jettison::Sim::WorldService
 
 	// Fails the save for a ledger that breaks its own rules or the limits, or whose pending requests
 	// are not exactly the queued ones, in the order admission gave them.
-	std::function<void()> Load(
+	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
-	    std::span<const entt::meta_any> queued, double simSeconds) override;
+	    std::span<const entt::meta_any> queued, double simSeconds) const override;
+
+	void Commit(std::any &prepared) noexcept override;
 
   private:
 	struct Handler
@@ -197,6 +200,13 @@ class Requests final : public Jettison::Sim::WorldService
 	};
 
 	using Key = std::pair<ActorKind, std::string>;
+
+	// What Prepare reads from a save, for Commit to move into place.
+	struct Loaded
+	{
+		std::uint64_t order{0};
+		std::map<Key, ActorLedger> actors;
+	};
 
 	void AddHandler(std::string name, Handler handler);
 

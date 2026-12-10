@@ -8,12 +8,12 @@ option(SDK_IMPORT_PARTIAL "Provide only Jettison::Math" OFF)
 
 set(provided Jettison::Math)
 if(NOT SDK_IMPORT_PARTIAL)
-    list(APPEND provided Jettison::Ai Jettison::Core Jettison::Dock Jettison::Host
+    list(APPEND provided Jettison::Ai Jettison::Console Jettison::Core Jettison::Dock Jettison::Host
         Jettison::Net Jettison::Physics Jettison::Platform Jettison::Profile Jettison::Reflect
         Jettison::Serialise
         Jettison::Sim
         Jettison::Spatial Jettison::Time Jettison::Transit
-        Jettison::Vfs Jettison::Devtools jettison_warnings
+        Jettison::Vfs jettison_warnings
         EnTT::EnTT yaml-cpp::yaml-cpp doctest::doctest doctest::doctest_with_main Jettison::TestSupport)
     add_custom_target(jettison_pack)
     add_custom_target(jettison_cook)

@@ -34,7 +34,7 @@
 namespace Manifest::Tools
 {
 namespace sim = Manifest::Core;
-using Jettison::DevTools::Console;
+using Jettison::Console::Console;
 
 namespace
 {

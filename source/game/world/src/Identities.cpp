@@ -149,9 +149,9 @@ void Identities::Save(Jettison::Serialise::BinaryWriter &writer) const
 }
 
 
-std::function<void()> Identities::Load(
+std::any Identities::Prepare(
     Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
-    std::span<const entt::meta_any> /*queued*/, double /*simSeconds*/)
+    std::span<const entt::meta_any> /*queued*/, double /*simSeconds*/) const
 {
 	IdentityCounters counters;
 	reader.Read(counters);
@@ -471,10 +471,14 @@ std::function<void()> Identities::Load(
 			        "tanks",
 			        ship.hullId, fuel.reactionMass, fuel.pellets));
 	}
-	return [this, counters = std::move(counters), index = std::move(index)]() mutable
-	{
-		m_counters = std::move(counters);
-		m_index = std::move(index);
-	};
+	return Loaded{std::move(counters), std::move(index)};
+}
+
+
+void Identities::Commit(std::any &prepared) noexcept
+{
+	auto &loaded = *std::any_cast<Loaded>(&prepared);
+	m_counters = std::move(loaded.counters);
+	m_index = std::move(loaded.index);
 }
 } // namespace Manifest::World

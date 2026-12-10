@@ -47,7 +47,7 @@ executables in `bin/` and the packed content in `share/manifest/manifest.pack`. 
 | Preset | What it is for |
 | --- | --- |
 | `clang-debug` | Debug, with the tests and the TUI. The everyday build and the compile database for clangd and clang-tidy |
-| `clang-notui` | Debug with `MANIFEST_BUILD_TUI=OFF` and the engine's `JETTISON_PRESENTATION=OFF`: proves the game's commands and queries build and pass without the terminal UI or the engine's renderer, UI and developer console |
+| `clang-notui` | Debug with `MANIFEST_BUILD_TUI=OFF` and the engine's `JETTISON_PRESENTATION=OFF`: proves the game's commands and queries build and pass without the terminal UI or the engine's renderer and UI; the console is built and tested there too |
 | `clang-release` | Release with `MANIFEST_DISTRIBUTION=ON`: the build that is shipped ([the distribution](#the-distribution-and-the-bundle)) |
 | `clang-asan` | Debug with the address and undefined-behaviour sanitisers, no recovery |
 | `clang-fuzz` | `clang-asan` at `-O1` with `MANIFEST_FUZZ=ON`, without the TUI, the client or the engine's presentation: the [fuzz targets](#fuzzing) |
@@ -60,7 +60,7 @@ It is not a current build; remove it.
 | Option | Default | Effect |
 | --- | --- | --- |
 | `MANIFEST_BUILD_TESTS`, `BUILD_TESTING` | on at top level | Either off omits the suites. Off when another project consumes Manifest |
-| `MANIFEST_BUILD_TUI` | on at top level | Off omits the TUI and FTXUI. An SDK without presentation also omits the development console, which is built on the engine's |
+| `MANIFEST_BUILD_TUI` | on at top level | Off omits the TUI and FTXUI; the development console, on the engine's text console, is built either way |
 | `MANIFEST_WERROR` | off | Makes project warnings fatal. The gate's `--werror` sets it |
 | `MANIFEST_FUZZ` | off | Builds the [fuzz targets](#fuzzing) and registers their seed replays as tests. The `clang-fuzz` preset sets it |
 | `MANIFEST_DISTRIBUTION` | off | Links the shipped executables to run outside the build's toolchain (`cmake/Distribution.cmake`) |
@@ -98,8 +98,8 @@ suites live in `source/test/`.
 | `sdk_import` | Configures Manifest under a parent with stand-in SDK targets, complete and partial, without fetching or building | `source/test/sdk-import` |
 | `cli_*`, `validate_*`, `token_*` | `manifest`, `manifest-validate` and `manifest-token` run from an unrelated directory with no display: both content forms start, and bad command lines fail. `cli_serve` starts the server with no client, kills it, restarts it from its journal, stops it with SIGINT and restores its backup (`serve-smoke.sh`); `bot_smoke` runs three `manifest-bot` players through the server killed and restarted (`bot-smoke.sh`) | `source/apps/manifest/CMakeLists.txt` |
 | `bundle_smoke` | The build tree run as a distribution is, every place at its default, in a new HOME (`scripts/bundle-smoke.sh`) | `source/apps/manifest/CMakeLists.txt` |
-| `console` | The development console's commands, completion, history, errors and the load, generate, tick and trade-planning workflow. Not in `clang-notui` | `source/tools/console/tests` |
-| `step-budget` | One [console](console.md) case, run alone: a cruising journey through the console's long step, timed. Not in `clang-notui` | `source/tools/console/tests` |
+| `console` | The development console's commands, completion, history, errors and the load, generate, tick and trade-planning workflow | `source/tools/console/tests` |
+| `step-budget` | One [console](console.md) case, run alone: a cruising journey through the console's long step, timed | `source/tools/console/tests` |
 | `distribution` | `clang-release` only: `scripts/check-distribution.sh` on the shipped executables | `CMakeLists.txt` |
 
 `step-budget` times only in an optimised build without sanitisers, and not on CI, so in practice

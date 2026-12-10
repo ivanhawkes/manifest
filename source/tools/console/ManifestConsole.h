@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include <jettison/devtools/Console.h>
+#include <jettison/console/Console.h>
 #include <jettison/host/Session.h>
 
 #include <manifest/command/Request.h>
@@ -47,7 +47,7 @@ class ManifestConsole
 
 	ManifestConsole &operator=(const ManifestConsole &) = delete;
 
-	Jettison::DevTools::Console &GetConsole()
+	Jettison::Console::Console &GetConsole()
 	{
 		return m_console;
 	}
@@ -265,6 +265,6 @@ class ManifestConsole
 	std::string m_watched;
 	bool m_tendersAwaited{false};
 
-	Jettison::DevTools::Console m_console;
+	Jettison::Console::Console m_console;
 };
 } // namespace Manifest::Tools

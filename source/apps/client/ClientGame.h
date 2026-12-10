@@ -74,7 +74,7 @@ class ClientGame final : public Jettison::App::Game
 	// panel, as the mouse would, and read <element> logs what one holds: for --run lines and captures,
 	// which have no mouse. found <company name> <ship name> names the player's company and its ship and
 	// starts them, as the start screen does.
-	void AddCommands(Jettison::DevTools::Console &console, Jettison::App::Shell &shell) override;
+	void AddCommands(Jettison::Console::Console &console, Jettison::App::Shell &shell) override;
 
 	// A click on the element of the screen shown, or of the flight panel; false for neither.
 	bool Press(std::string_view element);

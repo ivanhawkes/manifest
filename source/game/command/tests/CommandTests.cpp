@@ -1,5 +1,6 @@
 #include "TestHelpers.h"
 
+#include <any>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -141,11 +142,16 @@ class Forged final : public Jettison::Sim::WorldService
 	}
 
 
-	std::function<void()> Load(
+	std::any Prepare(
 	    Jettison::Serialise::BinaryReader & /*reader*/, const entt::registry & /*loaded*/,
-	    std::span<const entt::meta_any> /*queued*/, double /*simSeconds*/) override
+	    std::span<const entt::meta_any> /*queued*/, double /*simSeconds*/) const override
 	{
-		return [] {};
+		return {};
+	}
+
+
+	void Commit(std::any & /*prepared*/) noexcept override
+	{
 	}
 
   private:

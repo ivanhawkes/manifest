@@ -65,7 +65,7 @@ const Request *FindPending(const ActorLedger &ledger, std::uint64_t sequence)
 }
 
 
-// The ledger's rules, as Load holds a save to them: completed then pending, contiguous from floor to
+// The ledger's rules, as Prepare holds a save to them: completed then pending, contiguous from floor to
 // next and in increasing global order, each request its actor's, within the limits, none ordered
 // after the last order assigned.
 std::optional<std::string> Broken(const ActorLedger &ledger, std::uint64_t lastOrder)
@@ -298,9 +298,9 @@ void Requests::Save(Jettison::Serialise::BinaryWriter &writer) const
 }
 
 
-std::function<void()> Requests::Load(
+std::any Requests::Prepare(
     Jettison::Serialise::BinaryReader &reader, const entt::registry & /*loaded*/,
-    std::span<const entt::meta_any> queued, double /*simSeconds*/)
+    std::span<const entt::meta_any> queued, double /*simSeconds*/) const
 {
 	RequestLedger saved;
 	reader.Read(saved);
@@ -353,11 +353,15 @@ std::function<void()> Requests::Load(
 		pending += ledger.pending.size();
 	if (matched != pending)
 		reader.Fail("the ledger has a request pending that the queue does not hold");
-	return [this, order = saved.order, actors = std::move(actors)]() mutable
-	{
-		m_order = order;
-		m_actors = std::move(actors);
-	};
+	return Loaded{saved.order, std::move(actors)};
+}
+
+
+void Requests::Commit(std::any &prepared) noexcept
+{
+	auto &loaded = *std::any_cast<Loaded>(&prepared);
+	m_order = loaded.order;
+	m_actors = std::move(loaded.actors);
 }
 
 

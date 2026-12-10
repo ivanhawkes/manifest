@@ -18,7 +18,7 @@
 namespace Manifest::Tui
 {
 using namespace ftxui;
-using Jettison::DevTools::ConsoleLine;
+using Jettison::Console::ConsoleLine;
 
 namespace
 {

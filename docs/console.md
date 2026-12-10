@@ -405,11 +405,11 @@ be is in the records: [A06](kanban/03-done/foundation/p2-ft-a06-the-console-apar
 | Default paths | `source/game/host/include/manifest/host/Locations.h` (`DefaultContent`, `DefaultTranscript`) |
 | Tests | `source/tools/console/tests/ManifestConsoleTests.cpp`: ctest `console` (21 cases) and `step-budget` |
 
-The console is built whenever the Jettison SDK has its developer console (`Jettison::Devtools`,
-which comes with presentation), whether or not the TUI is. The TUI is built with
-`MANIFEST_BUILD_TUI`, on by default when Manifest is the top-level project. The `clang-notui`
-preset turns off both the TUI and the engine's presentation, so it builds neither
-([build and gates](build-and-gates.md)).
+The console is built in every configuration: it is on the engine's text console
+(`Jettison::Console`), a CPU module, whether or not the TUI or the engine's presentation is. The
+TUI is built with `MANIFEST_BUILD_TUI`, on by default when Manifest is the top-level project. The
+`clang-notui` preset turns off both the TUI and the engine's presentation, so it builds and tests
+the console without either ([build and gates](build-and-gates.md)).
 
 `step-budget` runs the suite's skipped timing case alone (`RUN_SERIAL`). It times Phestos to Briseis
 on the manned profile through `step 5d`, the best of three, and fails above half as much again

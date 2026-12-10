@@ -19,9 +19,9 @@
 
 #include <jettison/app/Game.h>
 #include <jettison/app/SmokeSequence.h>
+#include <jettison/console/Console.h>
 #include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
-#include <jettison/devtools/Console.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SaveGame.h>
@@ -510,11 +510,11 @@ void ClientGame::Show(std::string_view screen)
 }
 
 
-void ClientGame::AddCommands(Jettison::DevTools::Console &console, Jettison::App::Shell & /*shell*/)
+void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App::Shell & /*shell*/)
 {
 	console.RegisterCommand(
 	    "screen", ScreenUsage() + ": show a screen of the client's",
-	    [this](Jettison::DevTools::Console &, std::span<const std::string> arguments)
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || !m_documents.contains(arguments.front()))
 			    throw std::runtime_error{"usage: " + ScreenUsage()};
@@ -522,14 +522,14 @@ void ClientGame::AddCommands(Jettison::DevTools::Console &console, Jettison::App
 	    });
 	console.RegisterCommand(
 	    "press", "press <element>: click an element of the screen shown or the flight panel",
-	    [this](Jettison::DevTools::Console &, std::span<const std::string> arguments)
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || !Press(arguments.front()))
 			    throw std::runtime_error{"usage: press <element of the screen shown>"};
 	    });
 	console.RegisterCommand(
 	    "read", "read <element>: log what an element of the screen shown holds",
-	    [this](Jettison::DevTools::Console &, std::span<const std::string> arguments)
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || m_pUi == nullptr)
 			    throw std::runtime_error{"usage: read <element of the screen shown>"};
@@ -541,7 +541,7 @@ void ClientGame::AddCommands(Jettison::DevTools::Console &console, Jettison::App
 	    "found",
 	    "found <company name> <ship name>: name your company and its ship and start trading, as the "
 	    "start screen does",
-	    [this](Jettison::DevTools::Console &, std::span<const std::string> arguments)
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 2)
 			    throw std::runtime_error{

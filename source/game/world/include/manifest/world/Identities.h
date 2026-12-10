@@ -2,6 +2,7 @@
 
 #include <entt/entity/registry.hpp>
 
+#include <any>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -86,7 +87,7 @@ class Identities final : public Jettison::Sim::WorldService
 	// none; none at all for systems that give it no whole number of totes up to kMaxHoldTotes.
 	using HoldOf = std::function<std::optional<std::uint64_t>(const Ship &, const Systems *)>;
 
-	// The rule Hold answers by and Load holds each ship's cargo to. Unset, as in a world with no
+	// The rule Hold answers by and Prepare holds each ship's cargo to. Unset, as in a world with no
 	// company commands, a load checks each hold against kMaxHoldTotes alone.
 	void SetHolds(HoldOf holds)
 	{
@@ -103,8 +104,8 @@ class Identities final : public Jettison::Sim::WorldService
 	// hull and the systems fitted to it; none for systems it cannot carry.
 	using FuelTanksOf = std::function<std::optional<Fuel>(const Ship &, const Systems *)>;
 
-	// The rule FuelTanks answers by and Load holds each ship's Fuel to. Unset, a load checks only that
-	// each ship's fuel is a number of at least 0.
+	// The rule FuelTanks answers by and Prepare holds each ship's Fuel to. Unset, a load checks only
+	// that each ship's fuel is a number of at least 0.
 	void SetFuelTanks(FuelTanksOf tanks)
 	{
 		m_fuelTanks = std::move(tanks);
@@ -117,8 +118,8 @@ class Identities final : public Jettison::Sim::WorldService
 	}
 
 	// What each hull's life support holds, by hull ID, and a fresh cartridge's occupant-days, which
-	// Load holds each ship's LifeSupport to; a hull it does not name holds none. Unset, a load checks
-	// only that each reserve is a number of at least 0.
+	// Prepare holds each ship's LifeSupport to; a hull it does not name holds none. Unset, a load
+	// checks only that each reserve is a number of at least 0.
 	void SetLifeSupport(std::map<std::string, Installed, std::less<>> installed, double freshCartridge)
 	{
 		m_installed = std::move(installed);
@@ -136,18 +137,18 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_regionPrice;
 	}
 
-	// What each project needs, by project ID, which Load holds each Project and its Stock to. Unset, a
-	// load checks only each Project's own rules (Broken).
+	// What each project needs, by project ID, which Prepare holds each Project and its Stock to. Unset,
+	// a load checks only each Project's own rules (Broken).
 	void SetProjects(std::map<std::string, ProjectNeeds, std::less<>> projects)
 	{
 		m_projects = std::move(projects);
 	}
 
 	// The pad classes every venue's Fees name, each once and in name order, and the highest arrears
-	// rate one may post (D-100), which Load holds each Fees to. Unset, a load checks each Fees' own
+	// rate one may post (D-100), which Prepare holds each Fees to. Unset, a load checks each Fees' own
 	// rules alone.
-	// The scenario's grants, which Load holds each company's Claims to. Unset, a load checks only that
-	// none is claimed twice.
+	// The scenario's grants, which Prepare holds each company's Claims to. Unset, a load checks only
+	// that none is claimed twice.
 	void SetGrants(std::vector<std::string> grants)
 	{
 		m_grants = std::move(grants);
@@ -159,7 +160,7 @@ class Identities final : public Jettison::Sim::WorldService
 		m_maxArrearsRateBps = maxArrearsRateBps;
 	}
 
-	// What one tote of each traded item holds in its unit, by item ID, which Load holds each opened
+	// What one tote of each traded item holds in its unit, by item ID, which Prepare holds each opened
 	// tote in a hold or a pantry to. Unset, a load checks only that an opened tote holds more than
 	// nothing.
 	void SetTotes(std::map<std::string, double, std::less<>> unitsPerTote)
@@ -189,13 +190,22 @@ class Identities final : public Jettison::Sim::WorldService
 	// by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or past
 	// the highest arrears rate, and once SetTotes has, an opened tote holding more than a tote of its
 	// item.
-	std::function<void()> Load(
+	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
-	    std::span<const entt::meta_any> queued, double simSeconds) override;
+	    std::span<const entt::meta_any> queued, double simSeconds) const override;
+
+	void Commit(std::any &prepared) noexcept override;
 
   private:
 	void CheckProject(
 	    Jettison::Serialise::BinaryReader &reader, const Project &project, const Stock &stock) const;
+
+	// What Prepare reads from a save, for Commit to move into place.
+	struct Loaded
+	{
+		IdentityCounters counters;
+		std::map<std::pair<Kind, std::string>, entt::entity> index;
+	};
 
 	std::map<std::pair<Kind, std::string>, entt::entity> m_index;
 	IdentityCounters m_counters;

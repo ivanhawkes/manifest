@@ -30,7 +30,7 @@
 #include "RemoteFixture.h"
 #include "TestHelpers.h"
 
-using Jettison::DevTools::ConsoleLine;
+using Jettison::Console::ConsoleLine;
 using Manifest::Test::CompressedContent;
 using Manifest::Test::Served;
 using Manifest::Tools::ManifestConsole;
