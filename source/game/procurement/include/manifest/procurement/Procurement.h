@@ -158,11 +158,11 @@ inline constexpr std::uint32_t kVersion = 1;
 // runs with no project under way queues the lowest rank of a skill it does not know that it could work
 // today with goods some venue makes (L79), and at the first venue serving it, each input its head
 // project still needs, in the project's order, with no tender open for it, is tendered, the totes still
-// needed at the tender price (Trade::Pricer) times one and the project's priorityPremium (Trade::Budget), with
-// procurement's AI windows; and on a turn's last step each relief Trade::Pricer calls for of such a
-// region with no relief tender open for its need. One the region cannot fund or bound is not. Last, on
-// a turn's last step, each closed tender no company was awarded, closed more than
-// procurement.untakenDays before, is dropped.
+// needed at the tender price (Trade::Pricer) times one and the project's priorityPremium
+// (Trade::Budget), with procurement's AI windows; and on a turn's last step each relief Trade::Pricer
+// calls for of such a region with no relief tender open for its need. One the region cannot fund or
+// bound is not. Last, on a turn's last step, each closed tender no company was awarded, closed more
+// than procurement.untakenDays before, is dropped.
 inline constexpr std::string_view kTenders = "manifest.tenders";
 
 // The projects' system, after kTenders and before manifest.economy, each region's World::Project in

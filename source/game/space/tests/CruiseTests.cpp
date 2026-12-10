@@ -107,7 +107,7 @@ struct Fixture
 	{
 		const Manifest::Space::StarSystem halcyon = AiTests::Halcyon();
 		return Manifest::Space::EvaluateBody(
-		           halcyon, static_cast<std::size_t>(halcyon.Find(body)), time);
+		    halcyon, static_cast<std::size_t>(halcyon.Find(body)), time);
 	}
 
 

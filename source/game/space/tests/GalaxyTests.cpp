@@ -155,8 +155,10 @@ TEST_CASE("Galaxy: a graph that does not hold is refused, naming the system or t
 	refuses(
 	    [](Galaxy &galaxy) { galaxy.lanes[1].b.jumpPoint = "West Gate"; },
 	    "jump point 'West Gate' in 'Middle' is an end of lane 0 and of lane 1");
-	refuses([](Galaxy &galaxy) { galaxy.lanes[1].a.jumpPoint.clear(); }, "names no jump point in 'Far'");
-	refuses([](Galaxy &galaxy) { galaxy.lanes[1].transitSeconds = -1.0; }, "has a negative transit time");
+	refuses(
+	    [](Galaxy &galaxy) { galaxy.lanes[1].a.jumpPoint.clear(); }, "names no jump point in 'Far'");
+	refuses(
+	    [](Galaxy &galaxy) { galaxy.lanes[1].transitSeconds = -1.0; }, "has a negative transit time");
 	refuses([](Galaxy &galaxy) { galaxy.tollPerLightYear = -1; }, "has a negative toll per light year");
 	refuses(
 	    [](Galaxy &galaxy) { galaxy.systems[2].position.x = std::numeric_limits<double>::quiet_NaN(); },

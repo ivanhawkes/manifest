@@ -74,9 +74,8 @@ struct Fixture
 	{
 		entt::registry &registry = world.Registry();
 		const Manifest::Space::StarSystem halcyon = AiTests::Halcyon();
-		const glm::dvec3 station =
-		    Manifest::Space::EvaluateBody(
-		        halcyon, static_cast<std::size_t>(halcyon.Find("Ostra Highport")), 0.0);
+		const glm::dvec3 station = Manifest::Space::EvaluateBody(
+		    halcyon, static_cast<std::size_t>(halcyon.Find("Ostra Highport")), 0.0);
 		const entt::entity hub = registry.create();
 		const entt::entity ship = registry.create();
 		registry.emplace<Jettison::Sim::Transform>(

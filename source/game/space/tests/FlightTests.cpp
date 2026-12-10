@@ -87,8 +87,7 @@ entt::entity Station(Jettison::Sim::SimWorld &world, std::string_view shape, boo
 Jettison::Sim::Transform StationAt(double simSeconds)
 {
 	const Manifest::Space::StarSystem system = Halcyon();
-	return {
-	    Manifest::Space::EvaluateBody(system, 2, simSeconds), glm::dquat{1.0, 0.0, 0.0, 0.0}};
+	return {Manifest::Space::EvaluateBody(system, 2, simSeconds), glm::dquat{1.0, 0.0, 0.0, 0.0}};
 }
 
 

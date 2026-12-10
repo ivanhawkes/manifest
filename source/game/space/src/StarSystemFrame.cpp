@@ -53,8 +53,7 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 	std::function<glm::dvec3(const glm::dvec3 &)> GravityAt(double simSeconds) const override
 	{
 		std::vector<Well> wells;
-		const std::vector<glm::dvec3> positions =
-		    Space::EvaluateSystem(m_system, simSeconds);
+		const std::vector<glm::dvec3> positions = Space::EvaluateSystem(m_system, simSeconds);
 		for (std::size_t body = 0; body < m_system.bodies.size(); ++body)
 			if (m_system.bodies[body].gravitationalParameter > 0.0)
 				wells.push_back(
@@ -99,8 +98,7 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 		Placed &placed = m_placed.back();
 		placed.simSeconds = simSeconds;
 		placed.bodies.clear();
-		const std::vector<glm::dvec3> positions =
-		    Space::EvaluateSystem(m_system, simSeconds);
+		const std::vector<glm::dvec3> positions = Space::EvaluateSystem(m_system, simSeconds);
 		for (std::size_t body = 0; body < positions.size(); ++body)
 			placed.bodies.emplace_back(
 			    positions[body], Space::BodyOrientation(m_system, body, simSeconds));

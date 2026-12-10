@@ -765,7 +765,8 @@ TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's 
 	hosted.StepTo(std::uint64_t{60} * 17);
 	CHECK(MakePricer(hosted.world, hosted.identities, hosted.content).reliefs(hosted.world).empty());
 	hosted.StepTo(std::uint64_t{60} * 18);
-	const std::vector<Relief> reliefs = MakePricer(hosted.world, hosted.identities, hosted.content).reliefs(hosted.world);
+	const std::vector<Relief> reliefs =
+	    MakePricer(hosted.world, hosted.identities, hosted.content).reliefs(hosted.world);
 	REQUIRE(reliefs.size() == 1);
 	const Relief &relief = reliefs[0];
 	CHECK(relief.regionId == kPhestosHighlands);
@@ -782,7 +783,8 @@ TEST_CASE("A need's pressure past a quarter calls a relief tender for the day's 
 	CHECK(relief.totes == 1);
 
 	// Nothing is offered at Phestos, so the tote at its native price, three times the pressure over it.
-	const auto price = MakePricer(hosted.world, hosted.identities, hosted.content).tenderPrice(hosted.world, kPhestos, kMedical);
+	const auto price = MakePricer(hosted.world, hosted.identities, hosted.content)
+	                       .tenderPrice(hosted.world, kPhestos, kMedical);
 	REQUIRE(price);
 	CHECK(relief.budget == Budget(*price, 43.75, kReliefUrgency * pressure));
 	CHECK(relief.budget > *Budget(*price, 43.75, 0.0));

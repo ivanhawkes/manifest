@@ -52,7 +52,6 @@ const char *DescribeEffectDomain(EffectDomain domain)
 }
 
 
-
 const char *StatName(EffectStat stat)
 {
 	const StatInfo *info = FindStatInfo(stat);
@@ -75,7 +74,6 @@ EffectDomain StatDomain(EffectStat stat)
 
 	return info != nullptr ? info->domain : EffectDomain::Ship;
 }
-
 
 
 void ApplyEffectModifiers(

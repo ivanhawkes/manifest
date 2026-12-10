@@ -938,7 +938,10 @@ TEST_CASE("A tender prices a good at the lowest ask on the venue's book, or its 
 {
 	Hosted hosted;
 	const auto price = [&](std::string_view item)
-	{ return MakePricer(hosted.world, hosted.identities, Trading()).tenderPrice(hosted.world, kPhestos, item); };
+	{
+		return MakePricer(hosted.world, hosted.identities, Trading())
+		    .tenderPrice(hosted.world, kPhestos, item);
+	};
 
 	// No broker has quoted: nothing is offered, so the native price.
 	const std::optional<std::int64_t> native = price(kFurs);

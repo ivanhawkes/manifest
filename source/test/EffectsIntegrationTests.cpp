@@ -234,9 +234,12 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 
 	for (const StatInfo &info : kStatTable)
 		CHECK(
-		    (StatDomain(info.stat) == EffectDomain::Ship || StatDomain(info.stat) == EffectDomain::Yard ||
-		     StatDomain(info.stat) == EffectDomain::Route || StatDomain(info.stat) == EffectDomain::Survey ||
-		     StatDomain(info.stat) == EffectDomain::Market || StatDomain(info.stat) == EffectDomain::Body));
+		    (StatDomain(info.stat) == EffectDomain::Ship ||
+		     StatDomain(info.stat) == EffectDomain::Yard ||
+		     StatDomain(info.stat) == EffectDomain::Route ||
+		     StatDomain(info.stat) == EffectDomain::Survey ||
+		     StatDomain(info.stat) == EffectDomain::Market ||
+		     StatDomain(info.stat) == EffectDomain::Body));
 
 	// The catalogue names the domain of each effect the shipped tree asks for, and the
 	// two spellings of the same number - the domain of the effect and the domain of its
