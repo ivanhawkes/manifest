@@ -21,6 +21,7 @@
 #include <jettison/host/Session.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/test/LogCapture.h>
 
 #include <manifest/command/Requests.h>
 #include <manifest/company/Company.h>
@@ -894,8 +895,24 @@ TEST_CASE("A mod's script runs in the server's session, and what it keeps outliv
 	const std::vector<std::int32_t> none{-1};
 	const std::vector<std::int32_t> seven{7};
 	{
+		const Jettison::Test::LogCapture log{"script", Jettison::Core::Severity::Warning};
 		const std::unique_ptr<Jettison::Host::Session> pSession = start();
 		REQUIRE(pSession->Scripts().Scripts().size() == 1);
+
+		// Built against this build's bindings, so it carries their layouts and loads unwarned.
+		const std::string bindings = pSession->Scripts().WriteRustModule();
+		if (Jettison::Core::ReadTextFile(
+		        std::filesystem::path{MANIFEST_HOST_SCRIPTS} / "jettison_script.rs") != bindings)
+		{
+			const std::filesystem::path written =
+			    std::filesystem::path{MANIFEST_HOST_SCRIPT_OUTPUT} / "jettison_script.rs";
+			std::ofstream{written, std::ios::binary} << bindings;
+			FAIL_CHECK(
+			    "tests/scripts/jettison_script.rs is not what this build's types make; what they make "
+			    "is at ",
+			    written.string());
+		}
+		CHECK(log.Messages().empty());
 		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
 		Host::Journal journal{directory, Host::RunningIdentity(*pSession), {}, {}, Scripted(*pSession)};
 		journal.Recover(pSession->World());

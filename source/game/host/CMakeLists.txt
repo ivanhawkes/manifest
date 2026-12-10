@@ -58,8 +58,10 @@ if(TARGET manifest_host_tests)
 	# Also what stages the content the manifest executable's checks start from.
 	add_dependencies(manifest_host_tests manifest_validate_pack)
 
-	# The keeper overlay's script, compiled as a mod's is; the suite puts it beside the overlay. In Rust:
-	# a C script's compiler is a variable of the engine's own scope, which a fetching game does not see.
+	# The keeper overlay's script, compiled as a mod's is, against the bindings Manifest's types make
+	# (tests/scripts/jettison_script.rs, which the suite checks are this build's); the suite puts it
+	# beside the overlay. In Rust: a C script's compiler is a variable of the engine's own scope, which a
+	# fetching game does not see.
 	# An imported SDK (source/test/sdk-import) has no jettison_add_script, and its suite no such case.
 	if(COMMAND jettison_add_script)
 		set(keeper "${CMAKE_CURRENT_BINARY_DIR}/test-scripts/keeper.wasm")
@@ -67,6 +69,9 @@ if(TARGET manifest_host_tests)
 			OUTPUT "${keeper}"
 			SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/keeper.rs")
 		add_dependencies(manifest_host_tests manifest_host_test_keeper)
-		target_compile_definitions(manifest_host_tests PRIVATE MANIFEST_HOST_KEEPER="${keeper}")
+		target_compile_definitions(manifest_host_tests PRIVATE
+			MANIFEST_HOST_KEEPER="${keeper}"
+			MANIFEST_HOST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts"
+			MANIFEST_HOST_SCRIPT_OUTPUT="${CMAKE_CURRENT_BINARY_DIR}")
 	endif()
 endif()

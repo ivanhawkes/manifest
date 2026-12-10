@@ -431,7 +431,7 @@ the design came to be is in
 
 | Suite | Holds |
 | --- | --- |
-| `host` | `JournalTests.cpp`: identity refusals, flush and recovery, snapshot fallback, every write failure at the writer's seam, a clean stop, backups, restore, the size limit, backups apart from the world, and a mod's script's key (the `keeper` overlay's Rust script) through a stop and a start. `HostTests.cpp`: the activity log's lines, the directory's lock and permissions, and the saved state inventory. |
+| `host` | `JournalTests.cpp`: identity refusals, flush and recovery, snapshot fallback, every write failure at the writer's seam, a clean stop, backups, restore, the size limit, backups apart from the world, and a mod's script's key (the `keeper` overlay's Rust script, built against the bindings Manifest's types make, `tests/scripts/jettison_script.rs`, which the case checks are this build's) through a stop and a start. `HostTests.cpp`: the activity log's lines, the directory's lock and permissions, and the saved state inventory. |
 | `remote` | Several clients across a crash: what was kept is answered, what was lost retried in order. |
 | `fixture`, `fixture_development` | The trading loop backed up in flight and restored; the development loop through its journal across a stop and a crash, reaching the uninterrupted world's state hash. |
 | `cli_serve`, `cli_serve_no_home`, `cli_serve_missing_tokens` | The server killed, recovered, stopped and its backup restored (`serve-smoke.sh`); no XDG place to write; no token file. |
