@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,6 +58,21 @@ struct StarSystem
 
 	// The index of the body of that name, or -1.
 	int Find(std::string_view bodyName) const;
+};
+
+// The star systems a service is given, each by its frame (Jettison::Sim::FrameId of its name); ordered,
+// so a walk of them is the same on every run.
+class StarSystems
+{
+  public:
+	// Throws std::invalid_argument for a system already defined.
+	void Define(StarSystem system);
+
+	// The system of that frame, or null.
+	const StarSystem *Find(std::uint64_t frame) const;
+
+  private:
+	std::map<std::uint64_t, StarSystem> m_systems;
 };
 
 // Registers BodyKind, OrbitalElements, Rotation, Body and StarSystem with Reflect. Idempotent.

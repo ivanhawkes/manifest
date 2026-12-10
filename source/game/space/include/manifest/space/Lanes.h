@@ -3,7 +3,6 @@
 #include <entt/entt.hpp>
 
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -166,8 +165,6 @@ class LaneTravel
 
 	const Jettison::Physics::PhysicsWorld &m_physics;
 	std::optional<Space::Galaxy> m_galaxy;
-
-	// By Jettison::Sim::FrameId; looked up, and ordered regardless.
-	std::map<std::uint64_t, Space::StarSystem> m_systems;
+	Space::StarSystems m_systems;
 };
 } // namespace Manifest::Space

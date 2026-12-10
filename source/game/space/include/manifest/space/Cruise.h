@@ -4,7 +4,6 @@
 #include <glm/vec3.hpp>
 
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -84,6 +83,16 @@ double CruiseSeconds(const CruiseDrive &drive, double metres);
 // The metres of a cruise of that many the drive itself thrusts over: all but its clearance at each end,
 // at most half the cruise each.
 double DriveMetres(const CruiseDrive &drive, double metres);
+
+// Whether the drive crosses either end on its thrusters, so that its cruise is settled as flown: a
+// profile, a crossing acceleration and a clearance at either end.
+bool Crosses(const CruiseDrive &drive);
+
+// Why a lane or a cruise refuses to take the traveller anywhere, before what it is asked: it is not an
+// entity, the sender may not command it, it is in no system (on a lane, or nowhere) or it is cruising
+// already. None for one it may go on to consider.
+std::optional<Reason> TravellerRefusal(
+    const entt::registry &registry, entt::entity traveller, const Jettison::Sim::Controller &sender);
 
 // Checks a drive a game defines: its seconds and reference positive and finite, and its exponent
 // above 0 and at most 1, so its time rises with the distance and no faster than it; its profile, if it
@@ -379,9 +388,7 @@ class CruiseTravel
 	void Skip(Jettison::Sim::SimWorld &world) const;
 
 	const Jettison::Physics::PhysicsWorld &m_physics;
-
-	// By Jettison::Sim::FrameId; looked up, and ordered regardless.
-	std::map<std::uint64_t, Space::StarSystem> m_systems;
+	Space::StarSystems m_systems;
 };
 
 // A cruise's course as it is settled (SettleCruise): from where the ship sets out to where it

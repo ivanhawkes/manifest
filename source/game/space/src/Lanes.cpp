@@ -68,17 +68,13 @@ void LaneTravel::SetGalaxy(Space::Galaxy galaxy)
 
 void LaneTravel::DefineStarSystem(Space::StarSystem system)
 {
-	const std::uint64_t id = Jettison::Sim::FrameId(system.name);
-	if (m_systems.contains(id))
-		throw std::invalid_argument{
-		    std::format("Ai: star system '{}' is already defined", system.name)};
-	m_systems.emplace(id, std::move(system));
+	m_systems.Define(std::move(system));
 }
 
 
 bool LaneTravel::HasStarSystem(std::uint64_t system) const
 {
-	return m_systems.contains(system);
+	return m_systems.Find(system) != nullptr;
 }
 
 
@@ -92,15 +88,9 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		        command.entity, command.jumpPoint,
 		        Jettison::Sim::MakeReason(reason, std::move(arguments))});
 	};
-	if (!registry.valid(command.entity))
-		return refuse(Reason::NoSuchEntity);
-	if (!Jettison::Sim::MayCommand(registry, command.entity, command.sender))
-		return refuse(Reason::NotController);
-	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(command.entity);
-	if (!inSystem || inSystem->frame == Jettison::Sim::kNoFrame)
-		return refuse(registry.all_of<OnLane>(command.entity) ? Reason::OnLane : Reason::InNoSystem);
-	if (registry.all_of<Cruising>(command.entity))
-		return refuse(Reason::AlreadyCruising);
+	if (const std::optional<Reason> reason = TravellerRefusal(registry, command.entity, command.sender))
+		return refuse(*reason);
+	const auto *inSystem = registry.try_get<const Jettison::Sim::InFrame>(command.entity);
 	if (!m_galaxy)
 		return refuse(Reason::NoGalaxy);
 	const auto system = std::ranges::find(
@@ -115,7 +105,8 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		    Reason::NoLane, {Jettison::Sim::ReasonArgument::Identifier(system->name),
 		                     Jettison::Sim::ReasonArgument::Identifier(command.jumpPoint)});
 	const std::uint64_t destination = Jettison::Sim::FrameId(m_galaxy->systems[exit->destination].name);
-	if (!m_systems.contains(destination))
+	const Space::StarSystem *pDestination = m_systems.Find(destination);
+	if (!pDestination)
 		return refuse(
 		    Reason::ArrivalUndefined,
 		    {Jettison::Sim::ReasonArgument::Identifier(m_galaxy->systems[exit->destination].name)});
@@ -124,7 +115,7 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 	double metres = 0.0;
 	if (destination == inSystem->frame)
 	{
-		const Space::StarSystem &within = m_systems.at(destination);
+		const Space::StarSystem &within = *pDestination;
 		const auto place = [&](std::string_view jumpPoint)
 		{
 			const int body = within.Find(jumpPoint);
@@ -164,14 +155,14 @@ void LaneTravel::Arrive(Jettison::Sim::SimWorld &world) const
 	for (const entt::entity entity : arriving)
 	{
 		const OnLane &lane = registry.get<const OnLane>(entity);
-		const auto system = m_systems.find(lane.to);
-		const int found = system == m_systems.end() ? -1 : system->second.Find(lane.arrival);
+		const Space::StarSystem *pSystem = m_systems.Find(lane.to);
+		const int found = pSystem ? pSystem->Find(lane.arrival) : -1;
 		if (found < 0 ||
-		    system->second.bodies[static_cast<std::size_t>(found)].kind != Space::BodyKind::JumpPoint)
+		    pSystem->bodies[static_cast<std::size_t>(found)].kind != Space::BodyKind::JumpPoint)
 			throw std::invalid_argument{std::format(
 			    "Ai: entity {:#x} arrives at '{}' in a system {}", entt::to_integral(entity),
-			    lane.arrival, system == m_systems.end() ? "not defined" : "without that jump point")};
-		const Space::StarSystem &starSystem = system->second;
+			    lane.arrival, pSystem ? "without that jump point" : "not defined")};
+		const Space::StarSystem &starSystem = *pSystem;
 		const auto body = static_cast<std::size_t>(found);
 		const int parent = starSystem.bodies[body].parentIndex;
 		const bool atStation =

@@ -2,6 +2,7 @@
 
 #include <jettison/ai/Courses.h>
 #include <jettison/ai/Steering.h>
+#include <jettison/core/Assert.h>
 #include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/serialise/Archive.h>
@@ -11,6 +12,7 @@
 #include <jettison/time/FixedStep.h>
 #include <jettison/transit/Passage.h>
 #include <jettison/transit/Path.h>
+#include <jettison/transit/Portal.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/space/Orbit.h>
 #include <manifest/space/Routes.h>
@@ -783,8 +785,7 @@ Settlement SettleCruise(
 		    planner.leaving, planner.Arriving(arrives)}};
 	};
 
-	const bool crosses = drive.profile && drive.crossingAcceleration > 0.0f &&
-	                     (drive.departureClearance > 0.0 || drive.arrivalClearance > 0.0);
+	const bool crosses = Crosses(drive);
 	for (int round = 0;; ++round)
 	{
 		std::optional<Solved> solved =
@@ -812,6 +813,29 @@ double CruiseSeconds(const CruiseDrive &drive, double metres)
 	if (drive.profile)
 		return CrossedSeconds(*drive.profile, CrossingOf(drive, metres), metres);
 	return double{drive.seconds} * std::pow(metres / drive.reference, double{drive.exponent});
+}
+
+
+std::optional<Reason> TravellerRefusal(
+    const entt::registry &registry, entt::entity traveller, const Jettison::Sim::Controller &sender)
+{
+	if (!registry.valid(traveller))
+		return Reason::NoSuchEntity;
+	if (!Jettison::Sim::MayCommand(registry, traveller, sender))
+		return Reason::NotController;
+	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(traveller);
+	if (!inSystem || inSystem->frame == Jettison::Sim::kNoFrame)
+		return registry.all_of<OnLane>(traveller) ? Reason::OnLane : Reason::InNoSystem;
+	if (registry.all_of<Cruising>(traveller))
+		return Reason::AlreadyCruising;
+	return std::nullopt;
+}
+
+
+bool Crosses(const CruiseDrive &drive)
+{
+	return drive.profile && drive.crossingAcceleration > 0.0f &&
+	       (drive.departureClearance > 0.0 || drive.arrivalClearance > 0.0);
 }
 
 
@@ -937,9 +961,7 @@ CruiseTravel &CruiseTravel::Attach(
 		     std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
 		     for (const auto [ship, cruising] : target.Registry().view<const Cruising>().each())
 			     next = cruising.targetShip == entt::null
-			                ? std::min(
-			                      next, cruising.arrivalStep -
-			                                std::min<std::uint64_t>(cruising.arrivalStep, 1))
+			                ? std::min(next, Jettison::Transit::StepBefore(cruising.arrivalStep))
 			                : std::min(next, target.Clock().Step());
 		     return next;
 	     },
@@ -952,11 +974,7 @@ CruiseTravel &CruiseTravel::Attach(
 
 void CruiseTravel::DefineStarSystem(Space::StarSystem system)
 {
-	const std::uint64_t id = Jettison::Sim::FrameId(system.name);
-	if (m_systems.contains(id))
-		throw std::invalid_argument{
-		    std::format("Ai: star system '{}' is already defined", system.name)};
-	m_systems.emplace(id, std::move(system));
+	m_systems.Define(std::move(system));
 }
 
 
@@ -970,25 +988,19 @@ void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) 
 		        command.ship, command.body, Jettison::Sim::MakeReason(reason, std::move(arguments))});
 	};
 	const entt::entity ship = command.ship;
-	if (!registry.valid(ship))
-		return refuse(Reason::NoSuchEntity);
-	if (!Jettison::Sim::MayCommand(registry, ship, command.sender))
-		return refuse(Reason::NotController);
-	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(ship);
-	if (!inSystem || inSystem->frame == Jettison::Sim::kNoFrame)
-		return refuse(registry.all_of<OnLane>(ship) ? Reason::OnLane : Reason::InNoSystem);
-	if (registry.all_of<Cruising>(ship))
-		return refuse(Reason::AlreadyCruising);
+	if (const std::optional<Reason> reason = TravellerRefusal(registry, ship, command.sender))
+		return refuse(*reason);
+	const auto *inSystem = registry.try_get<const Jettison::Sim::InFrame>(ship);
 	const auto *body = registry.try_get<Jettison::Physics::Body>(ship);
 	const auto *drive = registry.try_get<CruiseDrive>(ship);
 	const auto *transform = registry.try_get<Jettison::Sim::Transform>(ship);
 	if (!body || body->kind != Jettison::Physics::BodyKind::Dynamic || !drive || !transform ||
 	    registry.all_of<Jettison::Physics::OnRails>(ship))
 		return refuse(Reason::CannotCruise);
-	const auto found = m_systems.find(inSystem->frame);
-	if (found == m_systems.end())
+	const Space::StarSystem *pSystem = m_systems.Find(inSystem->frame);
+	if (!pSystem)
 		return refuse(Reason::SystemUndefined);
-	const Space::StarSystem &system = found->second;
+	const Space::StarSystem &system = *pSystem;
 
 	// What it cruises to: a body of its system, or a ship placed in it.
 	CruiseTarget aim;
@@ -1091,10 +1103,10 @@ void CruiseTravel::BreakOff(Jettison::Sim::SimWorld &world, const BreakOffCruise
 	if (!Jettison::Sim::MayCommand(registry, command.ship, command.sender))
 		return refuse(Reason::NotController);
 	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(command.ship);
-	const auto found = inSystem ? m_systems.find(inSystem->frame) : m_systems.end();
-	if (!registry.all_of<Cruising>(command.ship) || found == m_systems.end())
+	const Space::StarSystem *pSystem = inSystem ? m_systems.Find(inSystem->frame) : nullptr;
+	if (!registry.all_of<Cruising>(command.ship) || !pSystem)
 		return refuse(Reason::NotCruising);
-	Leave(world, command.ship, found->second);
+	Leave(world, command.ship, *pSystem);
 }
 
 
@@ -1149,7 +1161,7 @@ std::vector<entt::entity> CruiseTravel::Waiting(
 	         .each())
 	{
 		if (registry.any_of<Destination, Jettison::Physics::OnRails, Cruising>(ship) ||
-		    !m_systems.contains(inFrame.frame))
+		    !m_systems.Find(inFrame.frame))
 			continue;
 		const auto *frame = registry.try_get<Jettison::Physics::LocalFrame>(ship);
 		const std::string local = frame ? frame->body : std::string{};
@@ -1174,7 +1186,9 @@ void CruiseTravel::Skip(Jettison::Sim::SimWorld &world) const
 	for (const auto [ship, cruising, inFrame] :
 	     registry.view<const Cruising, const Jettison::Sim::InFrame>().each())
 	{
-		const Space::StarSystem &starSystem = m_systems.at(inFrame.frame);
+		const Space::StarSystem *pSystem = m_systems.Find(inFrame.frame);
+		JETTISON_VERIFY(pSystem != nullptr);
+		const Space::StarSystem &starSystem = *pSystem;
 		const int carrier = starSystem.Find(cruising.carrier);
 		const glm::dvec3 origin =
 		    carrier < 0 ? glm::dvec3{0.0}
@@ -1205,17 +1219,15 @@ void CruiseTravel::Place(Jettison::Sim::SimWorld &world) const
 	{
 		const Cruising &cruising = registry.get<const Cruising>(ship);
 		const std::uint64_t system = registry.get<const Jettison::Sim::InFrame>(ship).frame;
-		const auto found = m_systems.find(system);
-		const int carrier = found == m_systems.end() ? -1 : found->second.Find(cruising.carrier);
-		const int target = found == m_systems.end() ? -1 : found->second.Find(cruising.target);
+		const Space::StarSystem *pSystem = m_systems.Find(system);
+		const int carrier = pSystem ? pSystem->Find(cruising.carrier) : -1;
+		const int target = pSystem ? pSystem->Find(cruising.target) : -1;
 		const bool toShip = cruising.targetShip != entt::null;
-		if (found == m_systems.end() || (!toShip && target < 0) ||
-		    (carrier < 0 && !cruising.carrier.empty()))
+		if (!pSystem || (!toShip && target < 0) || (carrier < 0 && !cruising.carrier.empty()))
 			throw std::invalid_argument{std::format(
 			    "Ai: entity {:#x} cruises to '{}' by '{}' in a system {}", entt::to_integral(ship),
-			    cruising.target, cruising.carrier,
-			    found == m_systems.end() ? "not defined" : "without those bodies")};
-		const Space::StarSystem &starSystem = found->second;
+			    cruising.target, cruising.carrier, pSystem ? "without those bodies" : "not defined")};
+		const Space::StarSystem &starSystem = *pSystem;
 		const glm::dvec3 origin =
 		    carrier < 0 ? glm::dvec3{0.0}
 		                : Space::EvaluateBody(starSystem, static_cast<std::size_t>(carrier), endsAt);

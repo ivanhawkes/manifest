@@ -24,6 +24,7 @@
 #include <jettison/sim/Order.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
+#include <jettison/transit/Portal.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
@@ -83,14 +84,6 @@ const Space::StarSystem *SystemOf(
 }
 
 
-// Whether the drive crosses at either end, so that its cruise is settled as flown.
-bool Crosses(const Space::CruiseDrive &drive)
-{
-	return drive.profile && drive.crossingAcceleration > 0.0f &&
-	       (drive.departureClearance > 0.0 || drive.arrivalClearance > 0.0);
-}
-
-
 // The cruise to the body, a station or a gate, settled from where the ship is now, as the cruise's
 // start settles it (Space::SettleCruise), for a drive that crosses; none for one that does not, the
 // result left Succeeded, and none for one refused, the result its reason.
@@ -99,7 +92,7 @@ std::optional<Space::SettledCruise> Settle(
     entt::entity ship, std::string_view body, Result &result)
 {
 	result = Result::Succeeded;
-	if (!Crosses(drive))
+	if (!Space::Crosses(drive))
 		return std::nullopt;
 	const entt::registry &registry = world.Registry();
 	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
@@ -825,13 +818,12 @@ std::uint64_t AdvanceNext(const SimWorld &world, const Rules &rules)
 			const auto *cruising = registry.try_get<Space::Cruising>(ship);
 			if (!cruising)
 				return now;
-			next = std::min(
-			    next, cruising->arrivalStep - std::min<std::uint64_t>(cruising->arrivalStep, 1));
+			next = std::min(next, Jettison::Transit::StepBefore(cruising->arrivalStep));
 			continue;
 		}
 		if (const auto *pLane = registry.try_get<Space::OnLane>(ship))
 		{
-			next = std::min(next, pLane->arrivalStep - std::min<std::uint64_t>(pLane->arrivalStep, 1));
+			next = std::min(next, Jettison::Transit::StepBefore(pLane->arrivalStep));
 			continue;
 		}
 		const auto *docking = registry.try_get<Dock::Docking>(ship);

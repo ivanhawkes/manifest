@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Systems.h"
+
 #include <jettison/physics/Shape.h>
 #include <jettison/sim/Snapshot.h>
 #include <manifest/space/StarSystem.h>
@@ -16,31 +18,16 @@ namespace Manifest::SpaceTests
 inline const std::uint64_t kHalcyon = Jettison::Sim::FrameId("Halcyon");
 inline constexpr std::string_view kStation = "Ostra Highport";
 
-// Halcyon as the retired space sample's system file had it (systems/halcyon.yaml): a Sun-like
-// star, an Earth-like planet a hundred and fifty million kilometres out, and a station in low orbit
-// over it, so the station moves at 7.7 km/s about the planet and 30 km/s about the star.
+// The routes suite's Halcyon (Systems.h) without its moon and gate: a Sun-like star, an Earth-like
+// planet a hundred and fifty million kilometres out, and a station in low orbit over it, so the
+// station moves at 7.7 km/s about the planet and 30 km/s about the star.
 inline Manifest::Space::StarSystem Halcyon()
 {
-	Manifest::Space::StarSystem system;
-	system.name = "Halcyon";
-	Manifest::Space::Body star;
-	star.name = "Halcyon";
-	star.kind = Manifest::Space::BodyKind::Star;
-	star.radius = 6.957e8;
-	star.gravitationalParameter = 1.32712440018e20;
-	Manifest::Space::Body planet;
-	planet.name = "Ostra";
-	planet.parent = "Halcyon";
-	planet.radius = 6.371e6;
-	planet.gravitationalParameter = 3.986004418e14;
-	planet.orbit = {1.496e11, 0.0167, 0.0, 0.0, 1.7967, 6.24, 0.0};
-	Manifest::Space::Body station;
-	station.name = std::string{kStation};
-	station.kind = Manifest::Space::BodyKind::Station;
-	station.parent = "Ostra";
-	station.radius = 60.0;
-	station.orbit = {6.791e6, 0.0005, 0.9006, 1.2, 0.4, 3.1416, 0.0};
-	system.bodies = {star, planet, station};
+	using enum Manifest::Space::BodyKind;
+	Manifest::Space::StarSystem system = Jettison::AiTests::Halcyon();
+	std::erase_if(
+	    system.bodies,
+	    [](const Manifest::Space::Body &body) { return body.kind == Moon || body.kind == JumpPoint; });
 	Manifest::Space::Resolve(system);
 	return system;
 }

@@ -8,6 +8,7 @@
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -15,6 +16,8 @@
 #include <jettison/math/Vector.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Snapshot.h>
+#include <jettison/transit/Path.h>
 
 namespace Manifest::Space
 {
@@ -27,6 +30,23 @@ namespace
 }
 
 } // namespace
+
+
+void StarSystems::Define(StarSystem system)
+{
+	const std::uint64_t id = Jettison::Sim::FrameId(system.name);
+	if (m_systems.contains(id))
+		throw std::invalid_argument{
+		    std::format("Ai: star system '{}' is already defined", system.name)};
+	m_systems.emplace(id, std::move(system));
+}
+
+
+const StarSystem *StarSystems::Find(std::uint64_t frame) const
+{
+	const auto found = m_systems.find(frame);
+	return found == m_systems.end() ? nullptr : &found->second;
+}
 
 
 void RegisterSystemTypes()
@@ -234,10 +254,7 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 	if (towards == glm::dvec3{0.0})
 		return Orientation(system.bodies[body].rotation, simSeconds);
 
-	const glm::dvec3 ahead = glm::normalize(towards);
-	const glm::dvec3 up =
-	    std::abs(ahead.y) > 0.999999 ? glm::dvec3{1.0, 0.0, 0.0} : glm::dvec3{0.0, 1.0, 0.0};
-	return glm::quatLookAtRH(ahead, up);
+	return Jettison::Transit::Facing(glm::normalize(towards));
 }
 
 

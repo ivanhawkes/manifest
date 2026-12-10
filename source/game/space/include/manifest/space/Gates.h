@@ -4,7 +4,6 @@
 
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -228,8 +227,6 @@ class Gates
 	Jettison::Physics::PhysicsWorld &m_physics;
 	const LaneTravel &m_lanes;
 	TollRule m_rule;
-
-	// By Jettison::Sim::FrameId; looked up, and ordered regardless.
-	std::map<std::uint64_t, Space::StarSystem> m_systems;
+	Space::StarSystems m_systems;
 };
 } // namespace Manifest::Space

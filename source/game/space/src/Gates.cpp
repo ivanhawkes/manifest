@@ -101,17 +101,15 @@ std::string Gates::RingShape(double radius)
 
 void Gates::DefineStarSystem(const Space::StarSystem &system)
 {
-	const std::uint64_t id = Jettison::Sim::FrameId(system.name);
-	if (m_systems.contains(id))
-		throw std::invalid_argument{
-		    std::format("Ai: star system '{}' is already defined", system.name)};
+	for (const Space::Body &body : system.bodies)
+		if (body.kind == Space::BodyKind::JumpPoint && !(body.radius > 0.0))
+			throw std::invalid_argument{std::format(
+			    "Ai: jump point '{}' of '{}' has no ring to fly through", body.name, system.name)};
+	m_systems.Define(system);
 	for (const Space::Body &body : system.bodies)
 	{
 		if (body.kind != Space::BodyKind::JumpPoint)
 			continue;
-		if (!(body.radius > 0.0))
-			throw std::invalid_argument{std::format(
-			    "Ai: jump point '{}' of '{}' has no ring to fly through", body.name, system.name)};
 		if (const std::string shape = RingShape(body.radius); !m_physics.HasShape(shape))
 		{
 			Jettison::Physics::ShapeDefinition ring;
@@ -121,7 +119,6 @@ void Gates::DefineStarSystem(const Space::StarSystem &system)
 			m_physics.DefineShape(shape, ring);
 		}
 	}
-	m_systems.emplace(id, system);
 }
 
 
@@ -133,8 +130,8 @@ void Gates::SetTollRule(TollRule rule)
 
 std::vector<entt::entity> Gates::MakeGates(Jettison::Sim::SimWorld &world, std::uint64_t system) const
 {
-	const auto found = m_systems.find(system);
-	if (found == m_systems.end())
+	const Space::StarSystem *pSystem = m_systems.Find(system);
+	if (!pSystem)
 		throw std::invalid_argument{
 		    std::format("Ai: gates for system {:#x}, which is not defined", system)};
 	entt::registry &registry = world.Registry();
@@ -142,12 +139,12 @@ std::vector<entt::entity> Gates::MakeGates(Jettison::Sim::SimWorld &world, std::
 	     registry.view<const Gate, const Jettison::Sim::InFrame>().each())
 		if (inSystem.frame == system)
 			throw std::logic_error{
-			    std::format("Ai: the gates of '{}' are already made", found->second.name)};
+			    std::format("Ai: the gates of '{}' are already made", pSystem->name)};
 
 	// The ring lies across the cylinder's Y axis, stood up to face along the jump point's -Z.
 	const glm::dquat standUp = glm::angleAxis(-glm::half_pi<double>(), glm::dvec3{1.0, 0.0, 0.0});
 	std::vector<entt::entity> gates;
-	for (const Space::Body &body : found->second.bodies)
+	for (const Space::Body &body : pSystem->bodies)
 	{
 		if (body.kind != Space::BodyKind::JumpPoint)
 			continue;
@@ -182,11 +179,11 @@ entt::entity Gates::FindGate(
 const Space::Body *Gates::JumpPointOf(const entt::registry &registry, entt::entity gate) const
 {
 	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(gate);
-	const auto system = inSystem ? m_systems.find(inSystem->frame) : m_systems.end();
-	if (system == m_systems.end())
+	const Space::StarSystem *pSystem = inSystem ? m_systems.Find(inSystem->frame) : nullptr;
+	if (!pSystem)
 		return nullptr;
-	const int body = system->second.Find(registry.get<Gate>(gate).jumpPoint);
-	return body < 0 ? nullptr : &system->second.bodies[static_cast<std::size_t>(body)];
+	const int body = pSystem->Find(registry.get<Gate>(gate).jumpPoint);
+	return body < 0 ? nullptr : &pSystem->bodies[static_cast<std::size_t>(body)];
 }
 
 
