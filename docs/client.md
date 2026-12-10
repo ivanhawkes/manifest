@@ -42,6 +42,7 @@ an event, which calls the model.
 | `market` | The player's report of the market where the ship is docked: each good's best bid and ask, the totes ships bought and sold there in the last hour and day, the totes held there and aboard; *Buy* and *Sell* a tote at the ask or the bid, *Load* all held aboard, *Unload* all aboard ashore; and the open tenders for goods delivered there, sent only while this screen is shown |
 | `travel` | The destinations, with *Go*; the thrust slider, in percent of the cruise, and the acceleration in g, in tenths ([D-107](decision-ledger.md#d-107)) |
 | `flight` | A panel beside the screen while a journey is under way: the ship's name, its destination and leg, the reaction mass left, the day, and fast-forward on or off |
+| `helm` | The HUD, shown while the player holds a helm ([the helm](#the-model)): speed against the reference station, flight assist, the held berth's distance and bearing and its five clamp limits met or not; *Undock*, *Land at* the station and *Leave the helm*. *Take the helm* is on `travel`, which hides it over a connection |
 | `service` | The life support's oxygen and scrubbers and the fuel; refill the tanks or replace the scrubbers where it is docked, and refuel on docking or not |
 | `autopilot` | Each ship's [standing policy](policies.md): trading on its own or not, its least margin, least profit, loss allowance, thrust (its fuel burn; below 5%, chosen for each trade) and tenders, changed on the screen and sent together by *Apply*; and refuel on docking or not |
 | `regions` | Every region, the player's own first: its governor, its people's health and happiness, and its [basic income](economy.md#basic-income), on or off and the credits a person a day. For a region the player governs, its treasury too, and the basic income changed there and sent by *Apply*; for one the AI runs, its price to the player and *Buy*, which offers a percent over it ([buying a region](governance.md#buying-a-region)) |
@@ -129,9 +130,29 @@ never waits on them. It passes nothing while the player holds a helm: a ship flo
 real time ([D-155](decision-ledger.md#d-155)).
 
 **The helm.** `Helm`, `Fly` and `Undock` send the travel module's commands for the first ship
-([travel: flying by hand](travel.md#flying-by-hand)); a client at the helm sends `Fly` at least once a
-second, which keeps its lease. The helm's input context and flight view are still to come
-([L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)).
+([travel: flying by hand](travel.md#flying-by-hand)); `Pilot(controls)` sends the pilot's controls as a
+`Fly`, quantised in 127ths (`Quantise`), against the venue the ship last docked at or is arriving at,
+when they change, no oftener than twenty a second, and once a second whatever they are, which keeps the
+lease (`kFlyLeastSeconds`, `kFlyKeepAliveSeconds`, counted in simulated steps). A `Fly` is not the
+request the screens wait on, so the status line keeps the answer before it. `Readout()` is what the
+HUD shows (`HelmReadout`): the speed against the reference station, the flight assist, and, while the
+ship holds a berth, its distance and bearing and each of the clamp's limits
+([Jettison: the clamp](../../jettison/docs/docks.md#the-clamp)) met or not. Locally alone: over a
+connection the helm is the server stage's ([L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)).
+
+*Input.* `PilotInput` (`client_model`) defines the six axes and the assist and view buttons in the input
+context `helm`, with defaults for a keyboard, a gamepad and a HOTAS (its header has the table), on
+Jettison's input module as it is: rebindable, saved in the player's settings, joysticks named by their
+devices. The client pushes the context with `Shell::SetGameContext` while the player holds a helm and
+reads it in `PollInput`. *Take the helm* is on the travel screen; the HUD (`helm.rml`) has *Undock*, *Land at*
+the reference station (`Travel` from the helm, an approach by hand) and *Leave the helm*.
+
+*View.* `HelmView` builds, while a helm is held, scene proxies of the flown ship (the cooked hauler's
+model scaled to its hull), the station's decks and piers as boxes and the ships within 5 km as boxes,
+and puts the engine's pilot camera on the ship: a chase camera and a cockpit one, the view button
+changing between them. They are taken away when the helm is left. The scene has a sun and a sky, since
+the stations are far from its lamp. The berths are not drawn: the HUD's bearing and limits guide the
+landing.
 
 ### Saves
 
@@ -250,10 +271,10 @@ system's models load ([kanban](kanban/README.md#the-graphical-client)).
 
 | Suite | What it checks |
 | --- | --- |
-| `client_model` | The first loop through the model: provisioned at Phestos, a nameless ship refused and then the ship named, two totes of furs bought and loaded, flown to Briseis with fast-forward, unloaded and sold for more; the journey's bounds, a refusal made before sending, and the save's section restored. A test pilot with no window (flight-assist demands in 127ths, test code only) takes the helm at Phestos, undocks, flies out past the station's reach with fast-forward passing nothing, and back, asks for a pad with `Travel`, lands on it by hand and is clamped. Then over an in-process server: nothing sent before the welcome, the company founded as the token's principal with a Japanese ship's name seen in the snapshot, a tote bought and seen held, and the server's stop shown as `Shutdown`; a server whose world content is not the client's (the compressed copy's) refused, naming the package, with nothing sent; and over a server restarted on its port, a refused request dropped and not sent again, a buy whose completion was lost sent again and run once (held once, paid once, the ledger at the next request), one made while reconnecting sent once back, and a server that no longer takes the token not dialled again (`BadCredential`). The server picker: a server saved with its token, the player's list made theirs alone (0600, in 0700 directories) with the build's pins kept, renamed, removed with its pin kept, and each refusal made before anything is written; connected to an in-process server as the token's player, a token the server does not take closed `BadCredential`, and an endpoint not saved, a host that does not resolve and a key that is not one refused; no token in the log |
-| `client_screens` | Every screen loaded over a started world with nothing RmlUi or the string table counts as a problem, the start giving way to the company's, which shows the ship by its name, the navigation, and the flight panel shown under way with the ship's name, the acceleration, a price and the time of day in English's and German's forms; then every screen again in French, German and Japanese, every translation taken. The server picker shown first, listing a saved server by its name and endpoint, a save with nothing typed refused in English, every language's words taken, and *Play here alone* giving way to the start screen |
+| `client_model` | The first loop through the model: provisioned at Phestos, a nameless ship refused and then the ship named, two totes of furs bought and loaded, flown to Briseis with fast-forward, unloaded and sold for more; the journey's bounds, a refusal made before sending, and the save's section restored. A test pilot with no window (flight-assist demands in 127ths, test code only) takes the helm at Phestos, undocks, flies out past the station's reach with fast-forward passing nothing, and back, asks for a pad with `Travel`, lands on it by hand and is clamped, the HUD's readout holding the berth's distance and, clamped, every limit met; the pilot's controls sent when they change, once a second and no oftener. `PilotInputTests`: a keyboard, a gamepad and a HOTAS that ask alike send the same controls (the hardware itself is a manual check: GLFW's null platform has no joysticks), the dead zone, the assist and view buttons and a rebinding. Then over an in-process server: nothing sent before the welcome, the company founded as the token's principal with a Japanese ship's name seen in the snapshot, a tote bought and seen held, and the server's stop shown as `Shutdown`; a server whose world content is not the client's (the compressed copy's) refused, naming the package, with nothing sent; and over a server restarted on its port, a refused request dropped and not sent again, a buy whose completion was lost sent again and run once (held once, paid once, the ledger at the next request), one made while reconnecting sent once back, and a server that no longer takes the token not dialled again (`BadCredential`). The server picker: a server saved with its token, the player's list made theirs alone (0600, in 0700 directories) with the build's pins kept, renamed, removed with its pin kept, and each refusal made before anything is written; connected to an in-process server as the token's player, a token the server does not take closed `BadCredential`, and an endpoint not saved, a host that does not resolve and a key that is not one refused; no token in the log |
+| `client_screens` | Every screen loaded over a started world with nothing RmlUi or the string table counts as a problem, the start giving way to the company's, which shows the ship by its name, the navigation, the flight panel shown under way, and the helm's HUD shown while the helm is held, with its limits met when clamped, with the ship's name, the acceleration, a price and the time of day in English's and German's forms; then every screen again in French, German and Japanese, every translation taken. The server picker shown first, listing a saved server by its name and endpoint, a save with nothing typed refused in English, every language's words taken, and *Play here alone* giving way to the start screen |
 | `client_strings` | Every key English has, the engine's (read from its assets alone, too) and the client's, in French, German and Japanese and no key beyond them; each text naming English's placeholders and data expressions, and a key with plural forms holding those its language's rule needs (Japanese only `other`). The engine's `numbers.*` forms are its own, each language's (a 24-hour clock names no am or pm), and the engine's ui suite checks them. A failure names the language and the key |
-| `client_smoke` | The engine's render test sequence played by the client offscreen on lavapipe (`client-smoke.sh`): its save and load carry the client's section, and its game UI stage provisions the player and buys a tote at the market's first ask through the screens; where lavapipe has mesh shaders, a model that falls back to the indexed path fails it |
+| `client_smoke` | The engine's render test sequence played by the client offscreen on lavapipe (`client-smoke.sh`): its save and load carry the client's section, its piloting stages provision the player, take the helm, undock, fly the ship 30 m up and, in the second, bring it back to its pad by `Travel` and leaving the helm (`DriveSmoke`); and its game UI stage buys a tote at the market's first ask through the screens, provisioning first if the piloting stages have not; where lavapipe has mesh shaders, a model that falls back to the indexed path fails it |
 | `client_serve` | Server play end to end (`client-serve.sh`): `manifest --serve` on a new trading world and an ephemeral port, the client offscreen on lavapipe founding "Ada Freight" and its ship "Long Shot" with `found`, reading the ship's name on the company screen, buying a tote with `press buy-0` and reading it held; the server stopped with SIGINT and started again, a second run, given no server, lists the server saved in the player's list with their token, connects to it from the server picker, and reads the ship's name and the tote still held; no log holds the token |
 
 ## Using it
@@ -283,6 +304,8 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
 - `source/apps/client/main.cpp`: the program, `--connect` and `--token-file` among its options;
   `ClientGame.h`, its screens on the shell.
 - `mods/manifest/ui/manifest/` and `mods/manifest/scene/main.yaml`: the documents and the scene.
+- `source/apps/client/HelmView.h` (the helm's scene and cameras) and `include/manifest/client/PilotInput.h`,
+  `HelmReadout.h` (the helm's input and readout).
 - `source/apps/client/tests/ScreensTests.cpp`, `StringsTests.cpp`, `client-smoke.sh` and
   `client-serve.sh`: the screens check, the languages' check, the smoke run and server play.
 - `mods/manifest/strings/<tag>/`: the four languages' tables.

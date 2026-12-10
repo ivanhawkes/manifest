@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -11,8 +12,15 @@
 #include <jettison/host/WorldContent.h>
 #include <jettison/ui/UiSystem.h>
 
+#include <glm/vec3.hpp>
+
+#include <jettison/physics/Flight.h>
+
 #include <manifest/client/ClientModel.h>
+#include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
+
+#include "HelmView.h"
 
 namespace Manifest::Client
 {
@@ -24,7 +32,7 @@ class ClientGame final : public Jettison::App::Game
 {
   public:
 	// The screens, by the document each is in: ui/manifest/<name>.rml. The flight panel is shown
-	// beside them while a journey is under way.
+	// beside them while a journey is under way, and the helm's HUD while the player holds a helm.
 	static constexpr std::string_view kStart = "start";
 	static constexpr std::string_view kCompany = "company";
 	static constexpr std::string_view kMarket = "market";
@@ -34,6 +42,7 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kRegions = "regions";
 	static constexpr std::string_view kAdmin = "admin";
 	static constexpr std::string_view kFlight = "flight";
+	static constexpr std::string_view kHelm = "helm";
 	static constexpr std::string_view kServers = "servers";
 
 	// The world is Manifest's (Host::MakeGame), which the shell's session holds and starts. With the
@@ -63,9 +72,18 @@ class ClientGame final : public Jettison::App::Game
 
 	void Loaded(Jettison::App::Shell &shell) override;
 
-	// The render test's game UI stage: the start screen provisions the player, then the market
-	// screen buys a tote at the ask, and the screen shows it held.
+	// The render test's stages: the piloting stages take the helm, undock, fly the ship up from its pad
+	// and land it again (provisioning the player first, if need be); the game UI stage, the start
+	// screen provisions the player if that has not been done, then the market screen buys a tote at the
+	// ask, and the screen shows it held.
 	void DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App::Shell &shell) override;
+
+	// The helm's actions, read once a frame while the player holds one: the pilot's controls sent to
+	// the model, the flight assist and the seat the camera is in turned over.
+	void PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell) override;
+
+	// The scene is going: the helm's view made of it with it.
+	void SceneUnloading(Jettison::App::Shell &shell) override;
 
 	// Escape: a screen other than the company's goes back to it.
 	bool Back(Jettison::App::Shell &shell) override;
@@ -76,7 +94,7 @@ class ClientGame final : public Jettison::App::Game
 	// starts them, as the start screen does.
 	void AddCommands(Jettison::Console::Console &console, Jettison::App::Shell &shell) override;
 
-	// A click on the element of the screen shown, or of the flight panel; false for neither.
+	// A click on the element of the screen shown, or of the flight panel or the helm's; false for none.
 	bool Press(std::string_view element);
 
 	// The data model and the documents loaded into the UI, as OpenUi does: the screens check's way
@@ -88,6 +106,9 @@ class ClientGame final : public Jettison::App::Game
 	void Attach(Jettison::Sim::SimWorld &world);
 
 	void Present();
+
+	// The helm's input context kept to whether the player holds a helm, and its view.
+	void UpdateHelm(Jettison::App::Shell &shell);
 
 	// The screen shown, the start screen until the player is provisioned; the server picker only while
 	// no server is connected.
@@ -117,6 +138,11 @@ class ClientGame final : public Jettison::App::Game
 	void Pick(const std::string &endpoint);
 
 	void TakePicked(Jettison::Sim::SimWorld &world);
+
+	// One step of the render test's piloting stages, which says whether they are still to be done:
+	// the player provisioned, at the helm, undocked, lifted a way off the pad and, in the second
+	// stage, brought back to it.
+	bool SmokeFlies(Jettison::App::Shell &shell);
 
 	// The picker's list made again from its servers, and its status line.
 	void ListServers(std::string_view status);
@@ -149,6 +175,14 @@ class ClientGame final : public Jettison::App::Game
 	// What the screens read, the model's with the client's words for the last answer; and what the
 	// start screen's fields hold until the player is provisioned.
 	Screen m_screen;
+
+	// The helm: its HUD's data as the model reads it, its input (once the shell has registered it),
+	// the flight assist the pilot has chosen, whether the helm's input context is on, and its view.
+	HelmReadout m_helm;
+	std::optional<PilotInput> m_pilotInput;
+	bool m_assist{true};
+	bool m_helmContext{false};
+	HelmView m_helmView;
 	std::string m_name;
 	std::string m_companyName;
 	std::string m_shipName;
@@ -163,5 +197,20 @@ class ClientGame final : public Jettison::App::Game
 	// The render test's presses still to be answered, and the frames since the last was.
 	int m_smokePresses{0};
 	int m_smokeFrames{0};
+
+	// The render test's flying: the controls its stage holds in place of the pilot's, where the ship
+	// was when it began to move, whether the stage lands the ship again and how far it has got with
+	// that, and whether it has undocked.
+	enum class SmokeLanding : std::uint8_t
+	{
+		Flying,
+		Approaching,
+		LeavingHelm
+	};
+	std::optional<Jettison::Physics::FlightControls> m_smokeControls;
+	std::optional<glm::dvec3> m_smokeFrom;
+	bool m_smokeLands{false};
+	bool m_smokeUndocked{false};
+	SmokeLanding m_smokeLanding{SmokeLanding::Flying};
 };
 } // namespace Manifest::Client

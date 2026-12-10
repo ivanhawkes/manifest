@@ -1,7 +1,8 @@
-/* The graphical client's screens (docs/client.md): a panel against the frame's left edge, and the
-   flight panel against its right while a journey is under way. Over the engine's ui/base.rcss, whose
-   palette (the dev tools', Mocha) gives the panels, the text roles and the buttons their colours: this
-   file gives the metrics, and the colours of the inputs the base has no rule for, by the same roles. */
+/* The graphical client's screens (docs/client.md): a panel against the frame's left edge, the flight
+   panel against its right while a journey is under way, and the helm's HUD under that while the player
+   holds a helm. Over the engine's ui/base.rcss, whose palette (the dev tools', Mocha) gives the panels,
+   the text roles and the buttons their colours: this file gives the metrics, and the colours of the
+   inputs the base has no rule for, by the same roles. */
 
 #window {
 	position: absolute;
@@ -32,6 +33,18 @@ scrollbarvertical sliderbar {
 	right: 20dp;
 	top: 20dp;
 	width: 320dp;
+	padding: 12dp 16dp;
+	border-width: 1dp;
+	border-radius: 4dp;
+}
+
+/* The helm's HUD, against the right edge's foot, clear of the flight panel at its head: a journey flown in
+   by hand shows both. */
+#helm {
+	position: absolute;
+	right: 20dp;
+	bottom: 20dp;
+	width: 380dp;
 	padding: 12dp 16dp;
 	border-width: 1dp;
 	border-radius: 4dp;

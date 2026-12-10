@@ -247,6 +247,72 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 }
 
 
+// The helm's HUD: taken from the travel screen, shown while the helm is held with the ship's speed and
+// the berth it holds, its limits met or not, in every language, and gone once the helm is left.
+TEST_CASE("The helm's HUD shows the ship's speed and berth while the player holds a helm")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	const Jettison::Ui::DocumentHandle helm = game.Document(ClientGame::kHelm);
+	CHECK_FALSE(ui.IsShown(helm));
+
+	game.Show(ClientGame::kTravel);
+	ui.Update(0.0);
+	REQUIRE(game.Press("take-helm"));
+	redraw();
+	REQUIRE(game.Model()->AtHelm());
+	CHECK(ui.IsShown(helm));
+	CHECK(ui.ElementText(helm, "helm-speed") == "0.0");
+	CHECK(ui.ElementText(helm, "helm-assist") == "Flight assist: on");
+
+	// Docked, it rests on its berth: every limit is met.
+	CHECK_FALSE(ui.ElementText(helm, "helm-distance").empty());
+	CHECK(ui.ElementText(helm, "helm-across").ends_with("met"));
+	CHECK_FALSE(ui.ElementText(helm, "helm-across").ends_with("not met"));
+	CHECK(ui.ElementText(helm, "helm-closing").ends_with("met"));
+	CHECK(ui.Problems() == 0);
+	ui.SetLanguage("de");
+	ui.Update(0.0);
+	CHECK(ui.ElementText(helm, "helm-assist") == "Flugassistent: an");
+	CHECK(ui.ElementText(helm, "helm-speed") == "0,0");
+	ui.SetLanguage("en");
+
+	for (const std::string_view language : {"fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		ui.Update(0.0);
+		CHECK(ui.Problems() == 0);
+	}
+	ui.SetLanguage("en");
+
+	// Let go of its pad, then the helm left: the HUD goes with it.
+	REQUIRE(game.Press("undock"));
+	redraw();
+	CHECK(game.Model()->LastResult() == Manifest::Command::Result::Succeeded);
+	REQUIRE(game.Press("leave-helm"));
+	redraw();
+	CHECK_FALSE(game.Model()->AtHelm());
+	CHECK_FALSE(ui.IsShown(helm));
+	CHECK(ui.Problems() == 0);
+}
+
+
 // The server picker: shown first when the client is given one, listing the servers saved, a refusal
 // shown in the player's words, and the world here played from it; in every language.
 TEST_CASE("The server picker lists the servers saved, says why it refuses, and gives way to the game")

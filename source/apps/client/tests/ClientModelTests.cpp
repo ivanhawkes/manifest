@@ -28,6 +28,7 @@
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/StarSystem.h>
 
@@ -477,6 +478,14 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 
 namespace
 {
+// What the readout checks: the distance to a berth within the tolerance of the pilot's holding the ship
+// over it, an elevation steeper than this many degrees down, a speed under a quarter of a metre a
+// second, and a ship on its pad within a metre of where it rests.
+constexpr double kReadoutTolerance = 0.05;
+constexpr std::int64_t kLookingDown = 80;
+constexpr double kStillSpeed = 0.25;
+constexpr double kRestingDistance = 1.0;
+
 // A test pilot: flight-assist demands in the ship's axes that bring it to a point in its frame and
 // hold it there, each axis no faster than the ship can stop in the way left, in the 127ths the
 // client sends. Sent when they change and at least once a second, which keeps the helm's lease.
@@ -620,6 +629,18 @@ TEST_CASE(
 	CHECK_FALSE(registry.get<Dock::Docking>(ship).fly);
 	CHECK(pilot.To(over(kOver)));
 
+	// The HUD's readout holds the berth it is to land on: kOver metres above it, so straight below the
+	// ship, against the station it set out from, and none of the clamp's limits met but the angles.
+	const Manifest::Client::HelmReadout &readout = model.Readout();
+	CHECK(readout.held);
+	CHECK(readout.reference == "VenueKaupangr");
+	REQUIRE(readout.berth);
+	CHECK(readout.distance == doctest::Approx(kOver).epsilon(kReadoutTolerance));
+	CHECK(readout.elevation < -kLookingDown);
+	CHECK(readout.speed < kStillSpeed);
+	CHECK_FALSE(readout.height.met);
+	CHECK(readout.top.met);
+
 	// Down onto it, and clamped.
 	const Pilot::Point onIt = over(0.0);
 	for (int step = 0; step < 60 * 120 && registry.all_of<Dock::Docking>(ship) &&
@@ -631,5 +652,99 @@ TEST_CASE(
 	model.Refresh();
 	CHECK(model.View().ships.front().leg == "Arrived");
 	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
+
+	// Clamped, every limit is met.
+	REQUIRE(readout.berth);
+	CHECK(readout.across.met);
+	CHECK(readout.height.met);
+	CHECK(readout.top.met);
+	CHECK(readout.nose.met);
+	CHECK(readout.closing.met);
 	CHECK(Answer(model, world, model.Helm(false)) == Result::Succeeded);
+	CHECK_FALSE(model.AtHelm());
+	CHECK_FALSE(model.Readout().held);
+}
+
+
+TEST_CASE("The helm sends the pilot's controls when they change and once a second, and no oftener")
+{
+	const CompressedContent content;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({content.Path(), {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	CHECK_FALSE(model.AtHelm());
+	CHECK_FALSE(model.Readout().held);
+	REQUIRE(Answer(model, world, model.Helm(true)) == Result::Succeeded);
+	CHECK(model.AtHelm());
+	CHECK(model.Readout().held);
+	CHECK(model.Readout().assist);
+
+	// Docked, the ship holds its berth: it rests on it, every limit met.
+	const Manifest::Client::HelmReadout &docked = model.Readout();
+	CHECK(docked.reference == "VenueKaupangr");
+	REQUIRE(docked.berth);
+	CHECK(docked.distance < kRestingDistance);
+	CHECK(docked.closing.met);
+
+	// The first controls go at once, a Fly the screens do not wait on: the Helm's answer is still the
+	// last, and the world has them from the next step.
+	namespace Flight = Jettison::Physics;
+	Flight::FlightControls ahead;
+	ahead.linear.z = -1.0f;
+	REQUIRE(model.Pilot(ahead));
+	CHECK_FALSE(model.Waiting());
+	CHECK(model.LastResult() == Result::Succeeded);
+	CHECK_FALSE(model.Pilot(ahead));
+	const entt::entity ship =
+	    services.identities.Find(Manifest::World::Kind::Ship, model.View().ships.front().shipId);
+	world.Step();
+	model.Refresh();
+	REQUIRE(world.Registry().try_get<Flight::FlightControls>(ship) != nullptr);
+	CHECK(world.Registry().get<Flight::FlightControls>(ship).linear.z == doctest::Approx(-1.0));
+
+	// The same controls are sent again once a second, which keeps the lease, and not between.
+	const auto stepsFor = [&](double seconds)
+	{
+		return Jettison::Time::StepsFor(seconds, world.FixedStep(), Jettison::Time::StepRounding::Up)
+		    .value();
+	};
+	const std::uint64_t keepAlive = stepsFor(Manifest::Client::kFlyKeepAliveSeconds);
+	int sent = 0;
+	// A step has passed since the first were sent.
+	for (std::uint64_t step = 2; step <= 2 * keepAlive; ++step)
+	{
+		world.Step();
+		model.Refresh();
+		if (model.Pilot(ahead))
+		{
+			++sent;
+			CHECK(step % keepAlive == 0);
+		}
+	}
+	CHECK(sent == 2);
+	CHECK(model.AtHelm());
+
+	// A change goes at once if the last was long enough ago, and waits for the twentieth of a second
+	// after one otherwise.
+	Flight::FlightControls turn = ahead;
+	turn.angular.y = 1.0f;
+	turn.assist = false;
+	CHECK_FALSE(model.Pilot(turn));
+	const std::uint64_t least = stepsFor(Manifest::Client::kFlyLeastSeconds);
+	for (std::uint64_t step = 1; step < least; ++step)
+	{
+		world.Step();
+		model.Refresh();
+		CHECK_FALSE(model.Pilot(turn));
+	}
+	world.Step();
+	model.Refresh();
+	CHECK(model.Pilot(turn));
+	world.Step();
+	model.Refresh();
+	CHECK_FALSE(model.Readout().assist);
+	CHECK(world.Registry().get<Flight::FlightControls>(ship).angular.y == doctest::Approx(1.0));
 }

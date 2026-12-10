@@ -74,6 +74,26 @@ manifest:
     acceleration: "Acceleration:"
     destinations: Destinations
     go: Go
+    byHand: "By hand"
+    byHandIntro: "Fly the ship yourself: undock, fly about, and land on a berth."
+    takeHelm: "Take the helm"
+  helm:
+    title: Helm
+    speed: "Speed against {{helm.reference}}:"
+    assistOn: "Flight assist: on"
+    assistOff: "Flight assist: off"
+    distance: "Distance to the berth:"
+    bearing: "Bearing to it, right and up of the nose:"
+    across: "Across the berth:"
+    height: "Above or below its resting height:"
+    top: "Top from the berth's normal:"
+    nose: "Nose from the berth's heading:"
+    closing: "Speed against the berth:"
+    met: "met"
+    unmet: "not met"
+    undock: "Undock"
+    land: "Land at {{helm.reference}}"
+    leave: "Leave the helm"
   flight:
     title: Under way
     to: "{{ship.displayName}}: to {{ship.destination}}"

@@ -13,8 +13,10 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/physics/Flight.h>
 #include <jettison/sim/SimWorld.h>
 
+#include <manifest/client/HelmReadout.h>
 #include <manifest/command/Requests.h>
 #include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
@@ -220,6 +222,13 @@ struct ClientState
 	bool operator==(const ClientState &) const = default;
 };
 
+// How often a pilot's controls are sent (ClientModel::Pilot): a change no oftener than twenty a second,
+// which a server's receiving them can bear and a hand cannot outrun, and a keepalive once a second,
+// whatever they are, of the lease's five (Travel::kHelmLeaseSeconds), so four may be lost on the way.
+inline constexpr double kFlyLeastSeconds = 0.05;
+inline constexpr double kFlyKeepAliveSeconds = 1.0;
+static_assert(kFlyKeepAliveSeconds < Manifest::Travel::kHelmLeaseSeconds);
+
 inline constexpr std::string_view kSaveSection = "Manifest.Client";
 inline constexpr std::uint32_t kSaveVersion = 1;
 
@@ -358,12 +367,37 @@ class ClientModel
 	// The ship's helm taken or left (Travel::Helm); the pilot's controls, the ship's ID filled in
 	// (Travel::Fly), which a client at the helm sends at least once a second to keep its lease
 	// (Travel::kHelmLeaseSeconds); and the ship let go of its pad for its pilot to fly
-	// (Travel::Undock).
+	// (Travel::Undock). A Fly is not the request the screens wait on, so it leaves their status line
+	// to the request before it.
 	Command::Receipt Helm(bool take);
 
 	Command::Receipt Fly(Manifest::Travel::Fly controls);
 
 	Command::Receipt Undock();
+
+	// The pilot's controls, quantised (Quantise) and sent as a Fly against the reference station when
+	// they change, no oftener than kFlyLeastSeconds of simulated time, and every kFlyKeepAliveSeconds
+	// whatever they are, which keeps the lease; none when nothing is due. Called once a frame while the
+	// player is at the helm. Over a local world alone, for now (L81's server stage): none over a
+	// connection.
+	std::optional<Command::Receipt> Pilot(const Jettison::Physics::FlightControls &controls);
+
+	// Whether the player's company is at a ship's helm, as the world has it: a ship flown by hand is
+	// flown in real time, so the client passes over nothing while it is (D-155). Never over a
+	// connection, for now.
+	bool AtHelm() const;
+
+	// The company's first ship in the local world, and the station of the venue it flies by (the one
+	// it last docked at, or is arriving at): null for none, and over a connection.
+	entt::entity ShipEntity() const;
+
+	entt::entity StationEntity() const;
+
+	// What the helm's HUD shows, made again by each Refresh; none while the player is not at a helm.
+	const HelmReadout &Readout() const
+	{
+		return m_readout;
+	}
 
 	// The ship's life support resupplied where it is docked: its tanks refilled, its scrubbers
 	// replaced; and whether it, or the ship named, refuels as it docks.
@@ -419,8 +453,11 @@ class ClientModel
 	std::uint64_t FastForward(std::chrono::nanoseconds budget);
 
   private:
+	// A request sent as the player's own; tracked, it is the one the screens wait on and whose answer
+	// they show.
 	template <typename T>
-	Command::Receipt Send(std::string_view command, std::uint32_t version, const T &payload);
+	Command::Receipt Send(
+	    std::string_view command, std::uint32_t version, const T &payload, bool tracked = true);
 
 	// A refusal made here, before anything is sent, answered as the world's are.
 	Command::Receipt Refuse(Command::Result result);
@@ -438,11 +475,14 @@ class ClientModel
 
 	Command::Receipt Admit(
 	    const Command::Actor &actor, std::string_view command, std::uint32_t version,
-	    std::span<const std::byte> payload);
+	    std::span<const std::byte> payload, bool tracked = true);
 
 	const Query::ShipView *Ship() const;
 
 	void MakeScreen();
+
+	// The reference venue followed, and the helm's readout made from the world.
+	void MakeReadout();
 
 	// One of the world and its services, or the connection: the one given, or the last dialled,
 	// which the model owns.
@@ -480,5 +520,13 @@ class ClientModel
 	// The request whose answer is still to come, and the last answer.
 	std::optional<std::pair<Command::Actor, std::uint64_t>> m_waiting;
 	std::optional<Command::Result> m_last;
+
+	// The helm: the venue the ship flies by, which it last docked at or is arriving at; the Fly last
+	// sent and the step it was, once one has been since the helm was taken; and what the HUD shows.
+	std::string m_reference;
+	Manifest::Travel::Fly m_flown;
+	std::uint64_t m_flownAt{0};
+	bool m_flying{false};
+	HelmReadout m_readout;
 };
 } // namespace Manifest::Client

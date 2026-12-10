@@ -34,9 +34,13 @@ The engine has the parts; Manifest composes some of them for a player.
   ([D-155](../../../decision-ledger.md#d-155), [travel: flying by hand](../../../travel.md#flying-by-hand)).
   The `client_model` suite's test pilot takes the helm at Phestos, undocks, flies out past the
   station's reach and back, asks for a pad with `Travel` and lands on it by hand.
-- **Manifest's, still to do:** a helm in the client, its input context and a flight view; flying on a
-  server, the client predicting its ship and pulled back to the server's; damage for a landing too
-  fast.
+- **Done, S4 (2026-12-10):** the helm in the graphical client, locally: `PilotInput` (the input context
+  `helm`, six axes with keyboard, gamepad and HOTAS defaults), `ClientModel::Pilot` (controls sent when
+  they change and once a second), the HUD (`helm.rml`) with the clamp's limits met or not, the flight view
+  (`HelmView`: proxies, station boxes and the engine's chase and cockpit cameras) and the render test's
+  piloting stages ([client: the helm](../../../client.md#the-model)). Real hardware is a manual check.
+- **Manifest's, still to do:** flying on a server, the client predicting its ship and pulled back to the
+  server's; damage for a landing too fast.
 - **Jettison's, open:** no command hands a berth's approach from the docks to a pilot and back, so
   `Travel.cpp` sets `Dock::Docking::fly` itself as the helm changes hands (a `shortcut:`).
 

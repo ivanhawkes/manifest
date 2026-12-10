@@ -1,0 +1,46 @@
+<rml>
+<head>
+	<title>[[manifest.helm.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The helm's HUD (docs/client.md, "The helm"), shown while the player holds a ship's helm: its speed
+     against the station it flies by, flight assist, and, while it holds a berth, the berth's distance
+     and bearing and each of the clamp's limits, met or not (Jettison's docs/docks.md, "The clamp"),
+     within which the docks clamp the ship; and the buttons that leave the helm, undock and come in to
+     the berth by hand. -->
+<body data-model="manifest">
+	<div id="helm" class="panel">
+		<h2>[[manifest.helm.title]]</h2>
+		<p>[[manifest.helm.speed]] <span id="helm-speed">{{helm.speed | decimal(1)}}</span> m/s</p>
+		<p id="helm-assist">
+			<span data-if="helm.assist">[[manifest.helm.assistOn]]</span>
+			<span data-if="!helm.assist" class="warning">[[manifest.helm.assistOff]]</span>
+		</p>
+		<div data-if="helm.berth">
+			<p>[[manifest.helm.distance]] <span id="helm-distance">{{helm.distance | decimal(1)}}</span> m</p>
+			<p>[[manifest.helm.bearing]] <span id="helm-bearing">{{helm.bearing}}</span>°, <span id="helm-elevation">{{helm.elevation}}</span>°</p>
+			<p id="helm-across" data-class-danger="!helm.across.met">[[manifest.helm.across]]
+				<span id="helm-across-value">{{helm.across.value | decimal(1)}}</span> / {{helm.across.limit | decimal(1)}} m
+				<span data-if="helm.across.met">[[manifest.helm.met]]</span><span data-if="!helm.across.met">[[manifest.helm.unmet]]</span></p>
+			<p id="helm-height" data-class-danger="!helm.height.met">[[manifest.helm.height]]
+				<span id="helm-height-value">{{helm.height.value | decimal(1)}}</span> / {{helm.height.limit | decimal(1)}} m
+				<span data-if="helm.height.met">[[manifest.helm.met]]</span><span data-if="!helm.height.met">[[manifest.helm.unmet]]</span></p>
+			<p id="helm-top" data-class-danger="!helm.top.met">[[manifest.helm.top]]
+				<span id="helm-top-value">{{helm.top.value | decimal(1)}}</span> / {{helm.top.limit | decimal(1)}} °
+				<span data-if="helm.top.met">[[manifest.helm.met]]</span><span data-if="!helm.top.met">[[manifest.helm.unmet]]</span></p>
+			<p id="helm-nose" data-class-danger="!helm.nose.met">[[manifest.helm.nose]]
+				<span id="helm-nose-value">{{helm.nose.value | decimal(1)}}</span> / {{helm.nose.limit | decimal(1)}} °
+				<span data-if="helm.nose.met">[[manifest.helm.met]]</span><span data-if="!helm.nose.met">[[manifest.helm.unmet]]</span></p>
+			<p id="helm-closing" data-class-danger="!helm.closing.met">[[manifest.helm.closing]]
+				<span id="helm-closing-value">{{helm.closing.value | decimal(1)}}</span> / {{helm.closing.limit | decimal(1)}} m/s
+				<span data-if="helm.closing.met">[[manifest.helm.met]]</span><span data-if="!helm.closing.met">[[manifest.helm.unmet]]</span></p>
+		</div>
+		<p>
+			<button id="undock" data-event-click="undock()">[[manifest.helm.undock]]</button>
+			<button id="land" data-if="helm.reference != ''" data-event-click="land()">[[manifest.helm.land]]</button>
+			<button id="leave-helm" data-event-click="leaveHelm()">[[manifest.helm.leave]]</button>
+		</p>
+	</div>
+</body>
+</rml>

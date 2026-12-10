@@ -3,6 +3,8 @@
 
 #include <RmlUi/Core/Variant.h>
 
+#include <glm/geometric.hpp>
+
 #include <array>
 #include <charconv>
 #include <chrono>
@@ -23,8 +25,10 @@
 #include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
 #include <jettison/host/WorldContent.h>
+#include <jettison/input/Actions.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SaveGame.h>
+#include <jettison/sim/Snapshot.h>
 #include <jettison/ui/DataModel.h>
 
 #include <manifest/company/Company.h>
@@ -37,10 +41,10 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 10> kScreens{
+constexpr std::array<std::string_view, 11> kScreens{
     ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket, ClientGame::kTravel,
-    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kServers,
-    ClientGame::kRegions, ClientGame::kAdmin};
+    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kHelm,
+    ClientGame::kServers, ClientGame::kRegions,   ClientGame::kAdmin};
 
 
 // The screen command's usage, naming every screen it shows.
@@ -71,6 +75,10 @@ constexpr const char *kServersWorld =
 
 // The frames the render test lets pass after an answer, so the screen has drawn it.
 constexpr int kSmokeSettleFrames = 2;
+
+// How far the render test's piloting stage lifts the ship from where it began to fly, in metres: well
+// clear of a stopped ship's jitter, and a few seconds of the thrusters' lift.
+constexpr double kSmokeLiftMetres = 30.0;
 
 
 // The status line's words for why the connection ended.
@@ -167,9 +175,12 @@ ClientGame::ClientGame(Remote::Client &remote, ClientModel::Dial dial)
 }
 
 
-void ClientGame::Register(Jettison::App::Shell & /*shell*/)
+void ClientGame::Register(Jettison::App::Shell &shell)
 {
 	RegisterTypes();
+
+	// Before the shell reads the player's bindings, which rebind the pilot's actions among the rest.
+	m_pilotInput.emplace(shell.Input());
 }
 
 
@@ -193,6 +204,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pData = &ui.CreateDataModel("manifest");
 	m_pData->Bind("screen", &m_screen);
 	m_pData->Bind("picker", &m_servers);
+	m_pData->Bind("helm", &m_helm);
 	BindEvents(*m_pData);
 	for (const std::string_view screen : kScreens)
 		m_documents.emplace(screen, ui.LoadDocument(std::format("ui/manifest/{}.rml", screen)));
@@ -238,6 +250,13 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    { model.SetAcceleration(model.View().accelerationTenths - kTenthStep); });
 	act("fastforward",
 	    [](ClientModel &model, Arguments) { model.SetFastForward(!model.View().fastForward); });
+	act("takeHelm", [](ClientModel &model, Arguments) { model.Helm(true); });
+	act("leaveHelm", [](ClientModel &model, Arguments) { model.Helm(false); });
+	act("undock", [](ClientModel &model, Arguments) { model.Undock(); });
+
+	// Coming in to the station it flies by, by hand: Travel from the helm to it, which the docks clamp
+	// the ship at its pad for once the pilot has set it down within the limits.
+	act("land", [](ClientModel &model, Arguments) { model.Travel(model.Readout().reference); });
 	act("refill", [](ClientModel &model, Arguments) { model.Refill(); });
 	act("replace", [](ClientModel &model, Arguments) { model.Replace(); });
 	act("refuel",
@@ -433,6 +452,42 @@ void ClientGame::UpdateUi(Jettison::App::Shell &shell)
 	m_model->Refresh();
 	TakePicked(shell.World());
 	Present();
+	UpdateHelm(shell);
+}
+
+
+void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
+{
+	if (m_helm.held != m_helmContext)
+	{
+		shell.SetGameContext(m_helm.held ? PilotInput::kContext : std::string_view{});
+		m_helmContext = m_helm.held;
+	}
+
+	// Connected, the world is the server's, which holds no helm here yet.
+	if (m_pWorld != nullptr && m_pRemote == nullptr)
+		m_helmView.Update(shell, *m_model, Host::HostedServices(*m_pWorld).fleet);
+}
+
+
+void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell & /*shell*/)
+{
+	if (!m_model || !m_pilotInput || !m_helm.held)
+		return;
+	if (m_pilotInput->AssistToggled(input))
+		m_assist = !m_assist;
+	if (m_pilotInput->ViewToggled(input))
+		m_helmView.ToggleView();
+	Jettison::Physics::FlightControls controls =
+	    m_smokeControls ? *m_smokeControls : m_pilotInput->Read(input);
+	controls.assist = m_assist;
+	(void)m_model->Pilot(controls);
+}
+
+
+void ClientGame::SceneUnloading(Jettison::App::Shell & /*shell*/)
+{
+	m_helmView.Forget();
 }
 
 
@@ -482,12 +537,26 @@ void ClientGame::Present()
 		else
 			m_pUi->Hide(Document(kFlight));
 	}
+
+	// The helm's HUD, while the player holds a helm.
+	if (m_model->Readout() != m_helm)
+	{
+		m_helm = m_model->Readout();
+		m_pData->Changed("helm");
+	}
+	if (m_helm.held != m_pUi->IsShown(Document(kHelm)))
+	{
+		if (m_helm.held)
+			m_pUi->Show(Document(kHelm));
+		else
+			m_pUi->Hide(Document(kHelm));
+	}
 }
 
 
 void ClientGame::Show(std::string_view screen)
 {
-	if (m_pUi == nullptr || !m_documents.contains(screen) || screen == kFlight)
+	if (m_pUi == nullptr || !m_documents.contains(screen) || screen == kFlight || screen == kHelm)
 		return;
 	if (screen == kServers)
 	{
@@ -503,7 +572,7 @@ void ClientGame::Show(std::string_view screen)
 		m_model->Accounts("list");
 	}
 	for (const auto &[name, document] : m_documents)
-		if (name != kFlight && name != screen)
+		if (name != kFlight && name != kHelm && name != screen)
 			m_pUi->Hide(document);
 	m_pUi->Show(Document(screen));
 	m_shown = screen;
@@ -521,7 +590,8 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 		    Show(arguments.front());
 	    });
 	console.RegisterCommand(
-	    "press", "press <element>: click an element of the screen shown or the flight panel",
+	    "press",
+	    "press <element>: click an element of the screen shown, the flight panel or the helm's",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
 		    if (arguments.size() != 1 || !Press(arguments.front()))
@@ -564,7 +634,8 @@ bool ClientGame::Press(std::string_view element)
 	if (m_pUi == nullptr)
 		return false;
 	return m_pUi->Click(Document(m_shown), element) ||
-	       (m_pUi->IsShown(Document(kFlight)) && m_pUi->Click(Document(kFlight), element));
+	       (m_pUi->IsShown(Document(kFlight)) && m_pUi->Click(Document(kFlight), element)) ||
+	       (m_pUi->IsShown(Document(kHelm)) && m_pUi->Click(Document(kHelm), element));
 }
 
 
@@ -603,19 +674,39 @@ void ClientGame::Loaded(Jettison::App::Shell &shell)
 
 void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App::Shell &shell)
 {
-	// Provisioning, then a tote bought at the market's first good's ask: each pressed as the player
-	// would, and waited for until its step has answered and a frame has shown it.
+	// The piloting stages fly the ship by hand, with no pilot's hands to read (SmokeFlies).
+	actions.pilot = [this](bool cockpit)
+	{
+		if (!m_model || m_pRemote != nullptr)
+			return false;
+		if ((m_helmView.View() == Jettison::Scene::PilotView::Cockpit) != cockpit)
+			m_helmView.ToggleView();
+		m_smokeLands = cockpit;
+		m_smokeFrom.reset();
+		return true;
+	};
+	actions.piloting = [this, &shell] { return SmokeFlies(shell); };
+
+	// Provisioning, if the piloting stages have not, then a tote bought at the market's first good's
+	// ask: each pressed as the player would, and waited for until its step has answered and a frame has
+	// shown it.
 	actions.gameUi = [this, &shell]() -> std::optional<bool>
 	{
 		if (m_pUi == nullptr)
 			return std::nullopt;
 		if (!m_model)
 			Attach(shell.World());
+		m_smokeFrames = 0;
+		if (m_screen.provisioned)
+		{
+			m_smokePresses = 1;
+			Show(kMarket);
+			return Press("buy-0");
+		}
 		Show(kStart);
-		if (m_screen.provisioned || m_pUi->ElementText(Document(kStart), "provision").empty())
+		if (m_pUi->ElementText(Document(kStart), "provision").empty())
 			return false;
 		m_smokePresses = 2;
-		m_smokeFrames = 0;
 		return Press("provision");
 	};
 	actions.gameUiWaiting = [this]
@@ -636,6 +727,77 @@ void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App:
 		    m_screen.status, held);
 		return m_model && m_model->LastResult() == Command::Result::Succeeded && held == "1";
 	};
+}
+
+
+bool ClientGame::SmokeFlies(Jettison::App::Shell &shell)
+{
+	ClientModel &model = *m_model;
+	const Screen &screen = model.View();
+
+	// One request at a time, each answered by a step and shown by the refresh after it.
+	if (model.Waiting())
+		return true;
+	if (!screen.provisioned)
+	{
+		(void)model.Provision(m_name, m_companyName, m_shipName);
+		return true;
+	}
+	const ShipRow &ship = screen.ships.front();
+	if (m_smokeLanding == SmokeLanding::LeavingHelm)
+	{
+		// Left in the air over its pad, the docks fly it in.
+		const bool landed = !ship.dockedAt.empty() && !model.AtHelm();
+		if (landed)
+		{
+			m_smokeControls.reset();
+			m_smokeLanding = SmokeLanding::Flying;
+			m_smokeUndocked = false;
+		}
+		return !landed;
+	}
+	if (!model.AtHelm())
+	{
+		(void)model.Helm(true);
+		return true;
+	}
+	if (!ship.dockedAt.empty())
+	{
+		if (!m_smokeUndocked)
+			(void)model.Undock();
+		m_smokeUndocked = true;
+		return true;
+	}
+
+	// Lifted off, it flies up from where it was lifted to, which the pad's headroom allows, and holds
+	// there on its assist.
+	const auto *at = shell.World().Registry().try_get<Jettison::Sim::Transform>(model.ShipEntity());
+	if (at == nullptr)
+		return true;
+	if (!m_smokeFrom)
+		m_smokeFrom = at->position;
+	if (glm::distance(at->position, *m_smokeFrom) < kSmokeLiftMetres)
+	{
+		Jettison::Physics::FlightControls climb;
+		climb.linear.y = 1.0f;
+		m_smokeControls = climb;
+		return true;
+	}
+	m_smokeControls = Jettison::Physics::FlightControls{};
+	if (!m_smokeLands)
+		return false;
+
+	// Then in by hand to the pad it left: asked for with Travel from the helm, which is left to the
+	// docks to fly in.
+	if (m_smokeLanding == SmokeLanding::Flying)
+	{
+		(void)model.Travel(model.Readout().reference);
+		m_smokeLanding = SmokeLanding::Approaching;
+		return true;
+	}
+	(void)model.Helm(false);
+	m_smokeLanding = SmokeLanding::LeavingHelm;
+	return true;
 }
 
 

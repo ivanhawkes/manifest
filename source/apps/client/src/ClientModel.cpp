@@ -14,6 +14,7 @@
 #include <jettison/sim/Controller.h>
 #include <jettison/time/FixedStep.h>
 
+#include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
 #include <manifest/policy/Policy.h>
@@ -173,6 +174,24 @@ void RegisterTypes()
 		    .Field<&ShipRow::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&ShipRow::autopilotThrust>("autopilotThrust", kSaved)
 		    .Field<&ShipRow::edited>("edited", kSaved);
+		RegisterType<ClampReading>("Manifest.Client.ClampReading")
+		    .Field<&ClampReading::value>("value", kSaved)
+		    .Field<&ClampReading::limit>("limit", kSaved)
+		    .Field<&ClampReading::met>("met", kSaved);
+		RegisterType<HelmReadout>("Manifest.Client.HelmReadout")
+		    .Field<&HelmReadout::held>("held", kSaved)
+		    .Field<&HelmReadout::assist>("assist", kSaved)
+		    .Field<&HelmReadout::reference>("reference", kSaved)
+		    .Field<&HelmReadout::speed>("speed", kSaved)
+		    .Field<&HelmReadout::berth>("berth", kSaved)
+		    .Field<&HelmReadout::distance>("distance", kSaved)
+		    .Field<&HelmReadout::bearing>("bearing", kSaved)
+		    .Field<&HelmReadout::elevation>("elevation", kSaved)
+		    .Field<&HelmReadout::across>("across", kSaved)
+		    .Field<&HelmReadout::height>("height", kSaved)
+		    .Field<&HelmReadout::top>("top", kSaved)
+		    .Field<&HelmReadout::nose>("nose", kSaved)
+		    .Field<&HelmReadout::closing>("closing", kSaved);
 		RegisterType<RegionRow>("Manifest.Client.RegionRow")
 		    .Field<&RegionRow::regionId>("regionId", kSaved)
 		    .Field<&RegionRow::governorName>("governorName", kSaved)
@@ -379,7 +398,33 @@ bool ClientModel::Refresh()
 	}
 	const Screen before = m_screen;
 	MakeScreen();
+	MakeReadout();
 	return m_screen != before;
+}
+
+
+void ClientModel::MakeReadout()
+{
+	m_readout = {};
+	if (m_pWorld == nullptr || m_screen.ships.empty())
+		return;
+
+	// The station it flies by is the one it last docked at; coming in by hand, the one it comes to.
+	const ShipRow &ship = m_screen.ships.front();
+	if (!ship.dockedAt.empty())
+		m_reference = ship.dockedAt;
+	else if (ship.leg == Jettison::Reflect::EnumName(World::Leg::Arriving) && !ship.destination.empty())
+		m_reference = ship.destination;
+	if (!AtHelm())
+	{
+		// The next helm sends its first controls as soon as they are asked.
+		m_flying = false;
+		return;
+	}
+	m_readout = ReadHelm(*m_pWorld, m_services->fleet, ShipEntity(), StationEntity());
+	m_readout.held = true;
+	m_readout.assist = !m_flying || m_flown.assist;
+	m_readout.reference = m_reference;
 }
 
 
@@ -601,40 +646,51 @@ void ClientModel::Redial()
 
 Receipt ClientModel::Admit(
     const Command::Actor &actor, std::string_view command, std::uint32_t version,
-    std::span<const std::byte> payload)
+    std::span<const std::byte> payload, bool tracked)
 {
+	// An untracked request is refused as a tracked one is, but leaves the answer the screens show
+	// alone.
+	const auto refused = [this, tracked](Result result)
+	{ return tracked ? Refuse(result) : Receipt{Receipt::Status::Refused, result}; };
 	if (m_pRemote != nullptr)
 	{
 		if (Closed() && !m_reconnecting)
-			return Refuse(Result::NotAuthorised);
+			return refused(Result::NotAuthorised);
 
 		// Kept until heard complete or refused; one that cannot be sent now, the connection lost, is
 		// sent once reconnected.
 		const std::optional<Remote::Outbox::Sent> sent =
 		    m_outbox.Send(*m_pRemote, command, version, payload);
 		if (!sent)
-			return Refuse(Result::NotAuthorised);
-		m_waiting.emplace(actor, sent->sequence);
-		m_last.reset();
+			return refused(Result::NotAuthorised);
+		if (tracked)
+		{
+			m_waiting.emplace(actor, sent->sequence);
+			m_last.reset();
+		}
 		return {Receipt::Status::Queued, Result::Succeeded, 0};
 	}
 	const std::uint64_t sequence = m_services->requests.NextSequence(actor);
 	const Receipt receipt =
 	    m_services->requests.Admit(*m_pWorld, actor, sequence, std::string{command}, version, payload);
 	if (receipt.status == Receipt::Status::Refused)
-		return Refuse(receipt.result);
-	m_waiting.emplace(actor, sequence);
-	m_last.reset();
+		return refused(receipt.result);
+	if (tracked)
+	{
+		m_waiting.emplace(actor, sequence);
+		m_last.reset();
+	}
 	return receipt;
 }
 
 
 template <typename T>
-Receipt ClientModel::Send(std::string_view command, std::uint32_t version, const T &payload)
+Receipt ClientModel::Send(
+    std::string_view command, std::uint32_t version, const T &payload, bool tracked)
 {
 	const std::vector<std::byte> bytes =
 	    Jettison::Serialise::BinaryArchive::Write(payload, Jettison::Serialise::FormatVersion{version});
-	return Admit({ActorKind::Principal, m_screen.principal}, command, version, bytes);
+	return Admit({ActorKind::Principal, m_screen.principal}, command, version, bytes, tracked);
 }
 
 
@@ -741,6 +797,9 @@ Receipt ClientModel::Helm(bool take)
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	namespace Journeys = Manifest::Travel;
+
+	// A helm taken or left sends its first controls afresh.
+	m_flying = false;
 	return Send(
 	    Journeys::kHelm, Journeys::kHelmVersion, Journeys::Helm{m_screen.ships.front().shipId, take});
 }
@@ -751,7 +810,66 @@ Receipt ClientModel::Fly(Manifest::Travel::Fly controls)
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	controls.shipId = m_screen.ships.front().shipId;
-	return Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls);
+	return Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls, false);
+}
+
+
+std::optional<Receipt> ClientModel::Pilot(const Jettison::Physics::FlightControls &controls)
+{
+	if (m_pWorld == nullptr || m_screen.ships.empty())
+		return std::nullopt;
+	Manifest::Travel::Fly fly = Quantise(controls);
+	fly.referenceVenueId = m_reference;
+	const auto steps = [this](double seconds)
+	{
+		return Jettison::Time::StepsFor(
+		           seconds, m_pWorld->FixedStep(), Jettison::Time::StepRounding::Up)
+		    .value_or(1);
+	};
+	const std::uint64_t since = m_pWorld->Clock().Step() - m_flownAt;
+	const bool changed = fly.linear != m_flown.linear || fly.angular != m_flown.angular ||
+	                     fly.assist != m_flown.assist ||
+	                     fly.referenceVenueId != m_flown.referenceVenueId;
+	const bool due = !m_flying || (changed && since >= steps(kFlyLeastSeconds)) ||
+	                 since >= steps(kFlyKeepAliveSeconds);
+	if (!due)
+		return std::nullopt;
+	const Receipt receipt = Fly(fly);
+	if (receipt.status != Receipt::Status::Refused)
+	{
+		m_flown = fly;
+		m_flownAt = m_pWorld->Clock().Step();
+		m_flying = true;
+	}
+	return receipt;
+}
+
+
+bool ClientModel::AtHelm() const
+{
+	if (m_pWorld == nullptr || m_screen.companyId.empty())
+		return false;
+	for (const auto [entity, ship, helm] :
+	     m_pWorld->Registry().view<const World::Ship, const Jettison::Sim::Helm>().each())
+		if (ship.companyId == m_screen.companyId)
+			return true;
+	return false;
+}
+
+
+entt::entity ClientModel::ShipEntity() const
+{
+	if (m_pWorld == nullptr || m_screen.ships.empty())
+		return entt::null;
+	return m_services->identities.Find(World::Kind::Ship, m_screen.ships.front().shipId);
+}
+
+
+entt::entity ClientModel::StationEntity() const
+{
+	if (m_pWorld == nullptr || m_reference.empty())
+		return entt::null;
+	return m_services->fleet.StationOf(m_pWorld->Registry(), m_reference);
 }
 
 
@@ -935,12 +1053,8 @@ bool ClientModel::UnderWay() const
 
 std::uint64_t ClientModel::FastForward(std::chrono::nanoseconds budget)
 {
-	if (!m_screen.fastForward || m_pWorld == nullptr)
+	if (!m_screen.fastForward || m_pWorld == nullptr || AtHelm())
 		return 0;
-	for (const auto [entity, ship, helm] :
-	     m_pWorld->Registry().view<const World::Ship, const Jettison::Sim::Helm>().each())
-		if (ship.companyId == m_screen.companyId)
-			return 0;
 	const auto until = std::chrono::steady_clock::now() + budget;
 	const auto most = static_cast<std::uint64_t>(kMostSeconds / m_pWorld->FixedStep());
 	std::uint64_t taken = 0;

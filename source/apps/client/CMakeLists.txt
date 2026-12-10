@@ -9,14 +9,22 @@ manifest_add_module(client_model
 		remote
 	HEADERS
 		include/manifest/client/ClientModel.h
+		include/manifest/client/HelmReadout.h
+		include/manifest/client/PilotInput.h
 		include/manifest/client/ServerPicker.h
 	SOURCES
 		src/ClientModel.cpp
+		src/HelmReadout.cpp
+		src/PilotInput.cpp
 		src/ServerPicker.cpp
 	TESTS
 		tests/ClientModelTests.cpp
+		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp
 	PUBLIC_LIBRARIES
+		Jettison::Dock
+		Jettison::Input
+		Jettison::Physics
 		Jettison::Sim
 	PRIVATE_LIBRARIES
 		Jettison::Core
@@ -36,10 +44,10 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC ClientGame.cpp ClientGame.h)
+add_library(manifest_client_game STATIC ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
-	PUBLIC Manifest::Client Jettison::App Jettison::Ui
+	PUBLIC Manifest::Client Jettison::App Jettison::Scene Jettison::Ui
 	PRIVATE Jettison::Reflect manifest_warnings)
 set_target_properties(manifest_client_game PROPERTIES FOLDER "Apps")
 

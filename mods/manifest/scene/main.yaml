@@ -1,8 +1,22 @@
 version: 3
 # The graphical client's scene behind its screens (docs/client.md): a camera, a lamp and the cooked
-# hauler, drawn by meshlets where the device has mesh shaders, until the stations and ships are drawn
-# (the roadmap's graphical client). The engine's render test checks the lamp's clusters.
+# hauler, drawn by meshlets where the device has mesh shaders, under a sun and a sky; the stations and
+# ships of the helm's view are added to it as the player takes a helm. The engine's render test checks the
+# lamp's clusters.
 entities:
+  # The star the ships and stations are lit by, and the sky behind them: the stations and ships of the
+  # helm's view (docs/client.md) are millions of kilometres from the lamp.
+  - id: sun
+    transform:
+      translation: [-6.0e10, 9.0e10, 8.0e10]
+    sun:
+      color: [1, 0.95, 0.88]
+      intensity: 3.4
+  - id: sky
+    sky:
+      seed: 11
+      stars: 6000
+      starFlux: 3.0e-5
   - id: camera
     camera:
       position: [0, 4, 10]
