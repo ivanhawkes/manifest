@@ -7,7 +7,7 @@ open work, in order, is the [task queue](kanban/README.md).
 
 Both repositories' `feature-base` are pushed: Jettison `c65e787b`, Manifest `4448ea8`, pinned at Jettison
 `3ddbb4c2`. Every lane is parked on `feature-base` (each `build/lane.md` says so), except Manifest lane C, which
-holds the queued Codex module reviews, and Jettison lane C, on J113.
+holds the queued Codex module reviews.
 
 - **Done (2026-12-10 and 11):**
   - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), piloting a ship by hand,
@@ -32,8 +32,8 @@ holds the queued Codex module reviews, and Jettison lane C, on J113.
   about 245 s under ASan, bounds the wall time). ASan left the routine gate in both repositories: a routine
   gate is `--werror` (`--werror --tidy` in Manifest), and `--werror --full --asan` (`--tidy` too in
   Manifest) runs at the end of a card or a stage.
-- **In progress:** [J113](../../jettison/docs/kanban/01-to-do/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)
-  in `jettison.lane-c`; its closing gate is `--werror --full --asan` from the primary checkout.
+- **J113** (GPU objects owned by RAII types, [card](../../jettison/docs/kanban/01-to-do/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)) merged into Jettison's `feature-base` at
+  `518c5b49`; its closing gate is `--werror --full --asan` from the primary checkout.
 - **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
   finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
   reviews at once on 2026-12-10, so run two at a time); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
