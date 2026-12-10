@@ -24,6 +24,8 @@ change against its bounds and the governor's right to make it, the world's fines
 ## Decided (the user's, 2026-12-10)
 
 - **Player governors set their regions' fines.** An AI governor keeps the tuning's.
+- **A hard cap:** each fine has a ceiling in the tuning that no governor can set past, so a governor cannot use fines
+  to bleed the companies in their region (the user's, 2026-12-10).
 - **Defaults:** the tuning holds a default for each fine; a governor may go back to them, all at once, at any time.
 - **In game:** controls on a screen of the graphical client, beside the region's tax rate and basic income
   ([L29](../../03-done/economy/p2-ft-l29-tax-rates-set-by-a-governor.md)), sent together by *Apply*, in all four
@@ -31,8 +33,8 @@ change against its bounds and the governor's right to make it, the world's fines
 
 ## Must complete first
 
-Settle in the plan: each fine's bounds (so a governor cannot set a fine no one could pay, or none at all, unless
-the user wants that allowed), how often a governor may change them, and whether a change applies to fines already
+Settle in the plan: each fine's hard cap and floor (the cap is the user's; whether a fine may be set to nothing is
+to be asked), how often a governor may change them, and whether a change applies to fines already
 owed (expected: no, only to fines made after it).
 
 ## Why
