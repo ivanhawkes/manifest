@@ -118,7 +118,8 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
    stage that reads `*.md`. These checks and the gate's record are Jettison's `scripts/lib/gate.sh`,
    as are the lock, tidy and fuzzing below ([Jettison's scripts](#jettisons-scripts)).
 2. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
-3. `clang-debug`: configure, build, CTest.
+3. `clang-debug`: configure and build, then clang-tidy over Manifest's own units in it (Jettison's
+   `scripts/tidy.py`), with `--tidy`, then CTest.
 4. `clang-notui`: the same.
 5. `clang-release`: the same, unless `--skip-release`.
 6. `clang-asan`: the same, with `--asan`, less the long fixture loops. Its test preset leaves out
@@ -126,10 +127,9 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
    to 630 s (2026-11-27), the stage's whole length, repeating the code the shorter suites and
    `fixture_governance` already run sanitised. The other trees run them all, but for the
    [balance check](#the-balance-check)'s.
-7. clang-tidy over Manifest's own units in `clang-debug` (Jettison's `scripts/tidy.py`), with `--tidy`.
 
-Tidy runs last, so a finding fails the gate without hiding the results of the stages before it
-([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate. The full gate is
+Tidy runs straight after the build that makes its database, before any suite: its findings are the
+gate's commonest failure ([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate. The full gate is
 `--werror --asan --tidy`; anything less is a partial run, and is reported as one. It runs when a
 large section of work is finished, such as a card or a stage, not for each push, which needs only the
 touched suites, clang-tidy on the changed files and the format check (the user's, 2026-12-09;

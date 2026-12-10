@@ -61,13 +61,25 @@ suites=(-LE '^balance$')
 if "$balance"; then
   suites=()
 fi
-build_and_test() {
-  local preset="$1"
-  cmake --preset "$preset" -DMANIFEST_WERROR="$werror"
-  cmake --build --preset "$preset"
-  ctest --preset "$preset" --no-tests=error "${suites[@]}"
+build() {
+  cmake --preset "$1" -DMANIFEST_WERROR="$werror"
+  cmake --build --preset "$1"
 }
-build_and_test clang-debug
+run_tests() {
+  ctest --preset "$1" --no-tests=error "${suites[@]}"
+}
+build_and_test() {
+  build "$1"
+  run_tests "$1"
+}
+build clang-debug
+# Only Manifest translation units, using the SDK's compile commands and tidy rules. Straight after the
+# build that makes its database, before the suites: its findings are the gate's commonest failure.
+if "$tidy"; then
+  python3 "$jettison/scripts/tidy.py" --root "$PWD" --sources 'source/.*\.(cpp|h)$' \
+    --jobs "${MANIFEST_TIDY_JOBS:-2}"
+fi
+run_tests clang-debug
 # The game's command and query coverage with the development terminal interface left out.
 build_and_test clang-notui
 if "$release"; then
@@ -75,12 +87,6 @@ if "$release"; then
 fi
 if "$asan"; then
   build_and_test clang-asan
-fi
-# Only Manifest translation units, using the SDK's compile commands and tidy rules. Last, so a
-# finding fails the gate without hiding the results of the build and test stages before it.
-if "$tidy"; then
-  python3 "$jettison/scripts/tidy.py" --root "$PWD" --sources 'source/.*\.(cpp|h)$' \
-    --jobs "${MANIFEST_TIDY_JOBS:-2}"
 fi
 if [[ "$key" == local-engine ]]; then
   echo "gate passed, against a local engine: not recorded as passed"
