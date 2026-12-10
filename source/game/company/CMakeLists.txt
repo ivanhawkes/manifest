@@ -25,5 +25,5 @@ manifest_add_module(company
 if(TARGET manifest_company_tests)
 	target_link_libraries(manifest_company_tests PRIVATE manifest_host manifest_query Jettison::Vfs)
 	target_compile_definitions(manifest_company_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
-	add_dependencies(manifest_company_tests manifest_validate_pack)
+	add_dependencies(manifest_company_tests manifest_pack)
 endif()

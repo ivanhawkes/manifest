@@ -5,4 +5,4 @@ target_link_libraries(manifest_tui PRIVATE manifest_console Manifest::Host
     ftxui::screen ftxui::component ftxui::dom Threads::Threads manifest_warnings)
 manifest_distributed(manifest_tui)
 # The content it finds by default, beside it.
-add_dependencies(manifest_tui manifest_validate_pack)
+add_dependencies(manifest_tui manifest_pack)

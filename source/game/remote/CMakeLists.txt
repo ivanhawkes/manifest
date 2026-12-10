@@ -32,5 +32,5 @@ manifest_add_module(remote
 if(TARGET manifest_remote_tests)
 	target_compile_definitions(manifest_remote_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_SERVERS="${MANIFEST_SERVERS}")
-	add_dependencies(manifest_remote_tests manifest_validate_pack)
+	add_dependencies(manifest_remote_tests manifest_pack)
 endif()

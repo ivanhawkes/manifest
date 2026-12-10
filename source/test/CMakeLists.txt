@@ -17,7 +17,7 @@ target_compile_definitions(manifest_fixture_tests PRIVATE
     MANIFEST_TRADER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/one-trader"
     MANIFEST_FREIGHTER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/freighter"
     MANIFEST_CARRIER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/carrier")
-add_dependencies(manifest_fixture_tests manifest_validate_pack)
+add_dependencies(manifest_fixture_tests manifest_pack)
 # Its longest cases are suites of their own, run beside the rest; the rest is every case they do
 # not match, so a case added or renamed still runs.
 set(MANIFEST_FIXTURE_CRUISE "*cruise fast-forwarded is the one stepped*")
@@ -58,7 +58,7 @@ target_compile_definitions(manifest_mod_tests PRIVATE
     MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
     MANIFEST_MOD_PACK="${MANIFEST_PACK}"
     MANIFEST_HAS_CLIENT=$<BOOL:${MANIFEST_BUILD_CLIENT}>)
-add_dependencies(manifest_mod_tests manifest_validate_pack)
+add_dependencies(manifest_mod_tests manifest_pack)
 add_test(NAME mod COMMAND manifest_mod_tests)
 
 # The SDK import boundary under a parent that provides the SDK (H01): configures only, no build.

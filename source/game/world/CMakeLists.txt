@@ -29,5 +29,5 @@ manifest_add_module(world
 if(TARGET manifest_world_tests)
 	target_link_libraries(manifest_world_tests PRIVATE Jettison::Vfs)
 	target_compile_definitions(manifest_world_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
-	add_dependencies(manifest_world_tests manifest_validate_pack)
+	add_dependencies(manifest_world_tests manifest_pack)
 endif()

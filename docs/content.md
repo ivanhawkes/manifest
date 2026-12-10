@@ -30,8 +30,8 @@ Manifest owns the record types, their rules and the data.
 ## How it works
 
 The data travels from the authored files to a running world in five steps, each a CMake target.
-Content that would not start never reaches the pack, and a pack that reads differently from its
-directory fails the build.
+Content that would not start, or a pack that reads differently from its directory, fails the
+build.
 
 ```mermaid
 flowchart LR
@@ -40,16 +40,20 @@ flowchart LR
     scen["data/scenarios/*.yaml"] --> mod
     ui["mods/manifest/scene, ui, strings<br/>(the graphical client's)"] --> mod
     mod -->|"manifest-validate,<br/>each scenario"| vmod["manifest_validate_mod"]
-    vmod -->|"jettison_add_pack"| pack["manifest.pack<br/>(manifest_pack)"]
+    mod -->|"jettison_add_pack"| pack["manifest.pack<br/>(manifest_pack)"]
     pack -->|"manifest-validate,<br/>compare manifests"| vpack["manifest_validate_pack"]
+    vmod --> vpack
 ```
 
-The diagram shows the build graph in `CMakeLists.txt`. Everything lands under `build/<preset>/`:
+The diagram shows the build graph in `CMakeLists.txt`, the validation in
+`source/apps/manifest/CMakeLists.txt` beside its validator. Everything lands under `build/<preset>/`:
 the records in `data/definitions/`, the staged package in `mods/manifest/` (the
 [graphical client's](client.md#screens) scene under `scene/`, its screens under `ui/` and their words
 under `strings/` among it, which the content identity does not hash), the pack in
-`share/manifest/manifest.pack` and the validated manifests in `validated/`. The suites that read
-the content depend on these targets, so they always test what ships.
+`share/manifest/manifest.pack` and the validated manifests in `source/apps/manifest/validated/`. The
+suites that read the content depend on the pack, so they always test what ships, and not on its
+validation, which the default build runs: a change to the game reaches the validator and its
+checks, not every suite that reads the content.
 
 ### Processing the YAML
 

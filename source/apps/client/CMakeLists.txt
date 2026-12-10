@@ -38,7 +38,7 @@ manifest_add_module(client_model
 if(TARGET manifest_client_model_tests)
 	target_compile_definitions(manifest_client_model_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
-	add_dependencies(manifest_client_model_tests manifest_validate_pack)
+	add_dependencies(manifest_client_model_tests manifest_pack)
 endif()
 
 if(NOT MANIFEST_BUILD_CLIENT)
@@ -66,7 +66,7 @@ get_property(engine_assets TARGET jettison_assets PROPERTY JETTISON_ASSET_DIRECT
 file(RELATIVE_PATH content_subdirectory "${CMAKE_CURRENT_BINARY_DIR}" "${MANIFEST_MOD_DIRECTORY}")
 target_compile_definitions(manifest_client PRIVATE
 	"MANIFEST_CONTENT_SUBDIRECTORY=\"${content_subdirectory}\"")
-add_dependencies(manifest_client jettison_assets manifest_validate_mod)
+add_dependencies(manifest_client jettison_assets manifest_mod)
 
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
@@ -77,7 +77,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	target_compile_definitions(manifest_client_screens_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_ENGINE_ASSETS="${engine_assets}")
-	add_dependencies(manifest_client_screens_tests jettison_assets manifest_validate_pack)
+	add_dependencies(manifest_client_screens_tests jettison_assets manifest_pack)
 	set_target_properties(manifest_client_screens_tests PROPERTIES FOLDER "Test")
 	add_test(NAME client_screens COMMAND manifest_client_screens_tests)
 
@@ -89,7 +89,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	target_compile_definitions(manifest_client_strings_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_ENGINE_ASSETS="${engine_assets}")
-	add_dependencies(manifest_client_strings_tests jettison_assets manifest_validate_pack)
+	add_dependencies(manifest_client_strings_tests jettison_assets manifest_pack)
 	set_target_properties(manifest_client_strings_tests PROPERTIES FOLDER "Test")
 	add_test(NAME client_strings COMMAND manifest_client_strings_tests)
 

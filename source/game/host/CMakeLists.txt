@@ -56,7 +56,7 @@ if(TARGET manifest_host_tests)
 		MANIFEST_MOD_PACK="${MANIFEST_PACK}"
 		MANIFEST_HOST_OVERLAYS="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays")
 	# Also what stages the content the manifest executable's checks start from.
-	add_dependencies(manifest_host_tests manifest_validate_pack)
+	add_dependencies(manifest_host_tests manifest_pack)
 
 	# The keeper overlay's script, compiled as a mod's is, against the bindings Manifest's types make
 	# (tests/scripts/jettison_script.rs, which the suite checks are this build's); the suite puts it

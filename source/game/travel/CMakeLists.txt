@@ -31,5 +31,5 @@ if(TARGET manifest_travel_tests)
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_MOD_PACK="${MANIFEST_PACK}"
 		MANIFEST_PULSE_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/pulse")
-	add_dependencies(manifest_travel_tests manifest_validate_pack)
+	add_dependencies(manifest_travel_tests manifest_pack)
 endif()

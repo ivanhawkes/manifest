@@ -45,6 +45,42 @@ set_target_properties(manifest-validate PROPERTIES FOLDER "Apps")
 target_link_libraries(manifest-validate PRIVATE Manifest::Host Jettison::Core manifest_warnings)
 manifest_distributed(manifest-validate)
 
+# The staged directory and the pack are validated with each scenario, the pack's content manifest the
+# directory's to the byte: content the host would refuse, or a pack that loads differently, fails the
+# build. Here rather than beside the content, so a suite that reads the content does not depend on the
+# validator, and so on everything it links: a change to the game reaches the validation, not every
+# suite that reads the content.
+file(GLOB MANIFEST_SCENARIOS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/data/scenarios/*.yaml")
+# And the one data/build.sh makes of trading and its additions.
+list(APPEND MANIFEST_SCENARIOS "${PROJECT_SOURCE_DIR}/data/scenario-additions/stargates.yaml")
+set(validated "${CMAKE_CURRENT_BINARY_DIR}/validated")
+set(validate_mod_commands)
+set(validate_pack_commands)
+foreach(scenario_file IN LISTS MANIFEST_SCENARIOS)
+    cmake_path(GET scenario_file STEM scenario)
+    set(manifests "${validated}/${scenario}")
+    list(APPEND validate_mod_commands
+        COMMAND manifest-validate --content "${MANIFEST_MOD_DIRECTORY}" --scenario ${scenario}
+            --manifest "${manifests}.directory.manifest")
+    list(APPEND validate_pack_commands
+        COMMAND manifest-validate --content "${MANIFEST_PACK}"
+            --scenario ${scenario} --manifest "${manifests}.pack.manifest"
+        COMMAND ${CMAKE_COMMAND} -E compare_files
+            "${manifests}.directory.manifest" "${manifests}.pack.manifest")
+endforeach()
+add_custom_target(manifest_validate_mod
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${validated}"
+    ${validate_mod_commands}
+    COMMENT "Validating the staged content with each scenario"
+    VERBATIM)
+add_dependencies(manifest_validate_mod manifest_mod manifest-validate)
+# In the default build, as nothing that reads the content depends on it.
+add_custom_target(manifest_validate_pack ALL
+    ${validate_pack_commands}
+    COMMENT "Validating the pack with each scenario, against the staged content"
+    VERBATIM)
+add_dependencies(manifest_validate_pack manifest_pack manifest_validate_mod)
+
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
     # Run from a directory with nothing of Manifest in it, given absolute paths, with no display:
     # nothing is found from the working directory or needs a window. The content is staged and

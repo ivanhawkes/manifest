@@ -28,5 +28,5 @@ manifest_add_module(policy
 if(TARGET manifest_policy_tests)
 	target_link_libraries(manifest_policy_tests PRIVATE manifest_host manifest_query Manifest::Space Jettison::Vfs)
 	target_compile_definitions(manifest_policy_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
-	add_dependencies(manifest_policy_tests manifest_validate_pack)
+	add_dependencies(manifest_policy_tests manifest_pack)
 endif()
