@@ -31,6 +31,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <jettison/core/Log.h>
+
 namespace
 {
 using namespace Manifest::Discord;
@@ -225,7 +227,7 @@ void Answer(int descriptor, const std::string &peer, Endpoint &endpoint)
 int Usage()
 {
 	std::fputs("usage: manifest-discord [--settings <file>] [--tokens <file>]\n", stderr);
-	return 2;
+	return Jettison::Core::kUsageExitCode;
 }
 } // namespace
 

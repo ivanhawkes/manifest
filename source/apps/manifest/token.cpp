@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include <jettison/core/Log.h>
 #include <jettison/net/Key.h>
 
 namespace
@@ -50,7 +51,7 @@ int Usage()
 	}
 	usage += "       manifest-token [--key <file>] key [--replace]\n";
 	std::fputs(usage.c_str(), stderr);
-	return 2;
+	return Jettison::Core::kUsageExitCode;
 }
 
 

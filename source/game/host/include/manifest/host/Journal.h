@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/host/Session.h>
 #include <jettison/script/ScriptHost.h>
 #include <jettison/sim/SimWorld.h>
@@ -62,7 +63,8 @@ struct Ran
 
 // The largest file of a snapshot a start reads: a world of 256 players was guessed at 110 MiB
 // (2026-11-24).
-inline constexpr std::uintmax_t kMaxSnapshotBytes = std::uintmax_t{4} * 1024 * 1024 * 1024;
+inline constexpr std::uintmax_t kMaxSnapshotBytes =
+    std::uintmax_t{4} * 1024 * Jettison::Core::kMebibyte;
 
 // Where a journal keeps its backups, and what a world may store (docs/persistence.md, "Backups" and
 // "What a world stores").

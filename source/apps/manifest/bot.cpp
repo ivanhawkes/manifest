@@ -71,7 +71,7 @@ int Usage()
 	        options)
 	        .c_str(),
 	    stderr);
-	return 2;
+	return Jettison::Core::kUsageExitCode;
 }
 
 

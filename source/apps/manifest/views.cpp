@@ -48,7 +48,7 @@ int Usage()
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
-	return 2;
+	return Jettison::Core::kUsageExitCode;
 }
 
 

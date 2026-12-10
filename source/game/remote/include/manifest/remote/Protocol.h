@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/net/Protocol.h>
 
 #include <manifest/command/Requests.h>
@@ -32,7 +33,7 @@ inline constexpr std::uint32_t kVersion = 5;
 // the 256 KiB at which an unreliable message still crosses whole. A longer view is logged and not
 // sent; a view holds only its player's own tenders and those of one venue, so the galaxy's do not
 // grow it (L75).
-inline constexpr std::size_t kMaxMessageBytes = std::size_t{512} * 1024;
+inline constexpr std::size_t kMaxMessageBytes = 512 * Jettison::Core::kKibibyte;
 
 enum class Kind : Jettison::Net::MessageKind
 {

@@ -11,6 +11,8 @@
 #include <string_view>
 #include <vector>
 
+#include <jettison/core/Log.h>
+
 #include <manifest/host/Locations.h>
 
 
@@ -20,7 +22,7 @@ int main(int argc, char **argv)
 	if (!arguments.empty() && (arguments.size() != 2 || arguments[0] != "--content"))
 	{
 		std::fputs("usage: manifest_tui [--content <directory-or-pack>]\n", stderr);
-		return 2;
+		return Jettison::Core::kUsageExitCode;
 	}
 	try
 	{

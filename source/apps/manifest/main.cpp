@@ -44,6 +44,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
 #include <jettison/net/Protocol.h>
@@ -73,9 +74,6 @@ constexpr int kMostStepsATurn = 60;
 constexpr int kFastStepsATurn = 8;
 constexpr std::uint32_t kMostSpeed = 1'000'000;
 
-constexpr double kKibibyte = 1024.0;
-constexpr double kMebibyte = kKibibyte * 1024.0;
-
 volatile std::sig_atomic_t g_stopping = 0;
 
 
@@ -93,7 +91,7 @@ int Usage()
 	        options, options, options)
 	        .c_str(),
 	    stderr);
-	return 2;
+	return Jettison::Core::kUsageExitCode;
 }
 
 
@@ -280,6 +278,10 @@ void LogStatus(
 	const std::uint64_t received = Bytes(traffic.received);
 	const auto now = std::chrono::steady_clock::now();
 	const double seconds = std::max(std::chrono::duration<double>(now - status.since).count(), 1e-3);
+	const auto mebibytes = [](std::uint64_t bytes)
+	{ return static_cast<double>(bytes) / static_cast<double>(Jettison::Core::kMebibyte); };
+	const auto kibibytesASecond = [seconds](std::uint64_t bytes)
+	{ return static_cast<double>(bytes) / static_cast<double>(Jettison::Core::kKibibyte) / seconds; };
 	Jettison::Core::Log(
 	    Jettison::Core::Severity::Info, kManifest,
 	    "status: step {}, {:.1f} s dropped ({:.1f} s since the last), {} sessions, {} requests run, "
@@ -289,12 +291,10 @@ void LogStatus(
 	    world.Clock().Step(), dropped, dropped - status.dropped, server.SessionCount(),
 	    costs.requestsRun, Milliseconds(status.longestPoll), Milliseconds(status.longestAdvance),
 	    Milliseconds(costs.longestFlush), Milliseconds(costs.longestSnapshot),
-	    Milliseconds(status.longestPublish), static_cast<double>(ResidentBytes()) / kMebibyte,
-	    static_cast<double>(DirectoryBytes(root)) / kMebibyte,
-	    static_cast<double>(DirectoryBytes(backups)) / kMebibyte, static_cast<double>(sent) / kMebibyte,
-	    static_cast<double>(sent - status.sent) / kKibibyte / seconds,
-	    static_cast<double>(received) / kMebibyte,
-	    static_cast<double>(received - status.received) / kKibibyte / seconds);
+	    Milliseconds(status.longestPublish), mebibytes(ResidentBytes()),
+	    mebibytes(DirectoryBytes(root)), mebibytes(DirectoryBytes(backups)), mebibytes(sent),
+	    kibibytesASecond(sent - status.sent), mebibytes(received),
+	    kibibytesASecond(received - status.received));
 	status = {.dropped = dropped, .due = status.due, .sent = sent, .received = received, .since = now};
 }
 

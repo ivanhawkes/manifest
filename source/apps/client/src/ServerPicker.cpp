@@ -12,12 +12,12 @@
 
 #include <manifest/host/Locations.h>
 
+#include "ClientLog.h"
+
 namespace Manifest::Client
 {
 namespace
 {
-constexpr Jettison::Core::Category kClient{"client"};
-
 constexpr std::string_view kSpace = " \t\r\n";
 } // namespace
 

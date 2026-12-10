@@ -1,4 +1,5 @@
 #include "ClientGame.h"
+#include "src/ClientLog.h"
 
 #include <RmlUi/Core/Variant.h>
 
@@ -63,8 +64,6 @@ constexpr std::int64_t kTenthStep = 1;
 
 // The detail a save's list shows of a client's save: its player.
 constexpr std::string_view kPlayerDetail = "manifest.player";
-
-constexpr Jettison::Core::Category kClient{"client"};
 
 // Why a save is refused while connected.
 constexpr const char *kServersWorld =

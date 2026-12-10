@@ -5,13 +5,15 @@
 #include <string_view>
 #include <variant>
 
+#include <jettison/core/Bytes.h>
+
 namespace Manifest::Discord
 {
 // What is read of a request before its signature is checked (L01, D-151), each bound refusing it: the
 // head whole, each of its lines, their number and the body. A slash command's interaction is a few
 // kilobytes.
 inline constexpr std::size_t kMaxHeadBytes = 8'192;
-inline constexpr std::size_t kMaxHeaderLineBytes = 1'024;
+inline constexpr std::size_t kMaxHeaderLineBytes = Jettison::Core::kKibibyte;
 inline constexpr std::size_t kMaxHeaders = 64;
 inline constexpr std::size_t kMaxBodyBytes = 32'768;
 

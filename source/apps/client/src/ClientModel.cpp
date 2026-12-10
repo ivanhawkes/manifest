@@ -22,6 +22,8 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/world/State.h>
 
+#include "ClientLog.h"
+
 namespace Manifest::Client
 {
 namespace
@@ -32,8 +34,6 @@ using Command::Result;
 
 // Who provisions a player: the trusted local harness, as the console's host does.
 const Command::Actor kHarness{ActorKind::Administrator, "Client"};
-
-constexpr Jettison::Core::Category kClient{"client"};
 
 using Jettison::Time::kSecondsPerDay;
 using Jettison::Time::kSecondsPerHour;

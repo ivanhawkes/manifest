@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/SimWorld.h>
@@ -65,7 +66,7 @@ int Usage()
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
-	return 2;
+	return Jettison::Core::kUsageExitCode;
 }
 
 

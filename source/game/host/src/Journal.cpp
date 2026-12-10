@@ -60,18 +60,18 @@ constexpr std::size_t kChecksumBytes = sizeof(std::uint64_t);
 // A batch is at most kMaxBatchRequests and a step's full queue, each request its payload, its actor's
 // ID and what else it holds; a content manifest is a few hundred KiB. A snapshot's is
 // kMaxSnapshotBytes.
-constexpr std::uintmax_t kMaxCatalogueBytes = std::uintmax_t{4} * 1024;
-constexpr std::uintmax_t kMaxBatchBytes = std::uintmax_t{32} * 1024 * 1024;
+constexpr std::uintmax_t kMaxCatalogueBytes = 4 * Jettison::Core::kKibibyte;
+constexpr std::uintmax_t kMaxBatchBytes = 32 * Jettison::Core::kMebibyte;
 
 // A request's command name, its numbers and their archive's framing: a command's name is a few dozen
 // bytes.
-constexpr std::uintmax_t kMaxRequestOverheadBytes = 1024;
+constexpr std::uintmax_t kMaxRequestOverheadBytes = Jettison::Core::kKibibyte;
 static_assert(
     (kMaxBatchRequests + Command::kQueueCapacity) *
             (Command::kMaxPayloadBytes + Command::kMaxActorIdBytes + kMaxRequestOverheadBytes) +
         kMaxRequestOverheadBytes <=
     kMaxBatchBytes);
-constexpr std::uintmax_t kMaxIdentityBytes = std::uintmax_t{64} * 1024 * 1024;
+constexpr std::uintmax_t kMaxIdentityBytes = 64 * Jettison::Core::kMebibyte;
 
 // The steps the world took, from `step`, and the requests that ran in them, in the order they ran.
 struct Batch
