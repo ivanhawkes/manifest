@@ -3,30 +3,53 @@
 Where Manifest stands and what comes next. How each task went is in [history](history.md); the
 open work, in order, is the [task queue](kanban/README.md).
 
-## Where things stand — 2026-12-09
+## Where things stand — 2026-12-10
 
-- L03 is done (2026-12-09): a company buys an AI-run region's rights ([buying a region](governance.md#buying-a-region),
-  D-147). Accounts with roles followed the same day ([accounts and roles](server.md#accounts-and-roles), D-148),
-  then the bundle's systemd service, its log kept 14 days and a daily copy of its backups kept 30
-  ([host it as a service](server.md#host-it-as-a-service), D-149), and the NixOS module
-  ([host it on NixOS](server.md#host-it-on-nixos), D-150), and Discord's `/join`
-  ([join from Discord](server.md#join-from-discord), D-151), fuzzed 30 minutes a target with nothing found
-  ([fuzzing](build-and-gates.md#fuzzing)). All of it is pushed (`6377c5e`). Next is the rest of L01's plan, the capacity
-  profile and the first soak; start it only at the user's word.
-- **Open from L01's work, 2026-12-09:**
-  - No full gate has run on the Discord commits (`febf94d`, `6377c5e`); it is due when L01 ends.
-  - The endpoint has not met the real Discord, Caddy or the user's OPNsense: the user makes the application, registers
-    `/join` and sets the proxy up from [join from Discord](server.md#join-from-discord).
-  - The token file moved to `accounts/tokens`; an install made before must move its file before the server restarts.
-- **Waiting on the user's word:**
-  - Jettison's first module-review pass is complete (`docs/reviews`, to `09e287c9`): the findings not yet fixed, the
-    16 of ui, app and script among them, and sim's finding 1 (the service preparation API, which changes Manifest too).
-  - Whether the 35% that the worst health takes of production caps health and happiness together, and whether player
-    governors set fines.
-- L58 is done and pushed: the client draws Manifest's own cooked model, `hauler-a`, by meshlets.
-  The next major piece of work is [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), a player
-  piloting their ship by hand, placed ahead of the queue (the user's, 2026-12-10); its open questions are settled with the
-  user before its plan. The queue then starts at [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md).
+The day went to a review-driven clean-up of both repositories; L81 waits behind it. Nothing of today's is pushed:
+Jettison's `feature-base` holds about 90 new commits, Manifest's about 35, and Manifest is pinned at Jettison
+`170638b`, which exists only locally until Jettison is pushed (a fresh fetch of the pin fails before then).
+
+- **Done and merged (both repositories):**
+  - The [DRY and YAGNI audit](../../jettison/docs/reviews/dry-yagni.md) of both repositories, taken up whole (the user's):
+    every finding fixed, kept with a recorded reason, or kept as planned work. Shared helpers in Jettison's core, math,
+    time, sim, reflect and `Jettison::TestSupport`, and Manifest's copies moved onto them; `market`, `EntityStore`
+    and the unused effect engines deleted (D-152); Manifest's scripts are Jettison's, found through
+    `scripts/lib/jettison.sh` from the build's own Jettison.
+  - Jettison's first-round module-review fixes for audio, scene, transit, host, dock, ai (but 2), ui, app and script
+    (but 1); Jettison's second Codex pass stopped after nine modules, at the user's word.
+  - Rules the user set: a dependency is used through its own interface, never wrapped without a compelling reason
+    (Jettison's coding standards, "Dependencies"); cross-reviews and module reviews check for DRY, YAGNI and wrappers,
+    and leave alone what an open card plans (Jettison's `scripts/cross-review-prompt.md`, `module-review-prompt.md`).
+  - [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) is placed first, with the user's
+    answers on latency (320 ms), rubber-banding and docking recorded on its card.
+- **Running when this was written (each lane's `build/lane.md` says what it holds):** Jettison lanes B and C, render
+  findings 12–22 and 1–11 (B also re-runs the steering benchmark for `docs/ai.md`'s costs); lane D, input, jobs,
+  profile, ecs and devtools; an agent worktree under `jettison/.claude/worktrees/`, ai 2, dock 4 and script 1 as the
+  user settled them (iterated projection, least-bad course; a departure stalled 30 s handed back with an event; old
+  script modules load with a warning); Manifest lane D, host findings 1 and 3 in Manifest's code. A lane whose agent
+  ended without merging is rebased onto `feature-base`, rebuilt, tested and fast-forwarded.
+- **Still to do, in order:**
+  1. Jettison's remaining first-round review findings: resource, vfs, core, platform, reflect, time, geometry,
+     serialise, net, sim, animation, physics, spatial, math 2 (`Random::FromKeys`, with Manifest's two `Policy`
+     sites), audio 4's rest (a playlist piece prepared off the frame thread); sim 1 changes Manifest's services too.
+  2. Manifest: pin past it all (ai 1 moved the steering replay hash; expect Manifest's hashes that ride on steering
+     to move, each shown to be that), dock 4's `Departing` step handing a stalled ship to its standing policy, and
+     `ci.sh` configuring before it reads Jettison's `gate.sh` (it reads it first, so the run after a pin change uses the
+     old copy).
+  3. Tidy and the full gate in both repositories (Jettison `--werror --asan`), then push Jettison, then Manifest.
+     Time the cook: it moved to the worker pool and may use fewer threads.
+  4. The cross-review of the day's work, when Codex's budget allows.
+- **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1` in front of `heavy.sh`; the gate
+  keeps the lock.
+- **Codex:** Manifest's first module reviews start after the weekly reset (about 18:15), run from `manifest.lane-c`
+  with `build/reviews/modules/codex/run.sh` (leaves first, `python3 ../jettison/scripts/module-review.py --repo .`
+  for the queue); records go to a new `docs/reviews/`. Pause early rather than leave a module locked halfway.
+- **Open from L01's work, 2026-12-09:** no full gate on the Discord commits (`febf94d`, `6377c5e`); the endpoint has not met
+  the real Discord, Caddy or OPNsense; an install made before must move its token file to `accounts/tokens`.
+- **Waiting on the user's word:** whether the 35% that the worst health takes of production caps health and happiness
+  together, and whether player governors set fines.
+- The queue: [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) first, then
+  [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s capacity profile and first soak.
 
 - All five [stages](glossary.md#stage) are closed. The last, persistence, recovery and the
   distribution, closed on 2026-11-25, and its cross-review ended after round 6
