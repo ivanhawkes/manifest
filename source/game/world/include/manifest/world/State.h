@@ -340,10 +340,12 @@ enum class Failure
 	// The pad given, or the place in the queue, was lost before the ship docked.
 	PadLost,
 	// A stargate would not clear the ship, or no lanes lead on to its destination.
-	GateRefused
+	GateRefused,
+	// The docks let the ship go short of its way out, held back for Dock::kStallSeconds.
+	DepartureStalled
 };
 
-inline constexpr std::size_t kFailureCount = 6;
+inline constexpr std::size_t kFailureCount = 7;
 
 // A ship's fuel (D-107, D-108), in kilograms, apart from its hold: the reaction mass in its tanks
 // and the fusion pellets in its drive's magazine, each at most what its hull and the systems fitted

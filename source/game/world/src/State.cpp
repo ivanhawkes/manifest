@@ -669,6 +669,7 @@ void RegisterTypes()
 		    .Value<Failure::PadRefused>("PadRefused")
 		    .Value<Failure::PadLost>("PadLost")
 		    .Value<Failure::GateRefused>("GateRefused")
+		    .Value<Failure::DepartureStalled>("DepartureStalled")
 		    .ExpectCount(kFailureCount);
 		RegisterType<Fuel>("Manifest.World.Fuel")
 		    .Field<&Fuel::reactionMass>("reactionMass", kSaved)

@@ -673,6 +673,22 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 }
 
 
+// Whether the docks let the ship go in this step short of its way out (Dock::DepartureStalled). They
+// run before this system, so the event is this step's own; none older is read, since the queue is
+// presentation's, emptied by a load and by whoever takes it.
+bool Stalled(SimWorld &world, entt::entity ship)
+{
+	const std::uint64_t step = world.Clock().Step();
+	return std::ranges::any_of(
+	    world.Events().Pending(),
+	    [&](const Jettison::Sim::SimEvent &raised)
+	    {
+		    const auto *pStalled = raised.event.try_cast<const Dock::DepartureStalled>();
+		    return raised.step == step && pStalled && pStalled->vehicle == ship;
+	    });
+}
+
+
 // The pad asked for at the destination, its station flying the ship in.
 void Ask(
     SimWorld &world, World::Journey &journey, entt::entity ship, entt::entity station,
@@ -718,9 +734,16 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 	{
 		case Leg::Departing:
 		{
+			// Let go short of its way out, the journey ends where the ship is, for its standing policy,
+			// or its player, to fly it on.
 			const auto *docking = registry.try_get<Dock::Docking>(ship);
 			if (!docking)
-				journey.leg = Leg::Clearing;
+			{
+				if (Stalled(world, ship))
+					Fail(journey, Failure::DepartureStalled);
+				else
+					journey.leg = Leg::Clearing;
+			}
 			else if (docking->stage != Dock::Stage::Leaving)
 			{
 				world.Apply(Dock::ReleaseBerth{sender, ship, true});

@@ -22,6 +22,8 @@
 
 #include <glm/geometric.hpp>
 
+#include <jettison/dock/Docks.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/transit/Profile.h>
@@ -823,6 +825,42 @@ TEST_CASE("Docked at its source, a job walks the live asks, cancels the rest, lo
 	CHECK(hosted.Resting("Company1") == 0);
 	CHECK(
 	    hosted.world.Registry().get<World::Journey>(hosted.Ship("Ship1")).venueId == "VenueBreidablik");
+}
+
+
+TEST_CASE("A departure the docks let go of, stalled short of its way out, is the standing policy's")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
+	World::Job &job = hosted.Job();
+	job.phase = World::Phase::ToSource;
+	job.itemId = "ItemFurs";
+	job.sourceId = "VenueKaupangr";
+	job.destinationId = "VenueBreidablik";
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	REQUIRE(registry.get<World::Journey>(ship).leg == World::Leg::Departing);
+
+	// Fixture bootstrap: thrusters too weak to lift the ship a metre off its pad in half a minute.
+	Jettison::Physics::Handling &handling = registry.get<Jettison::Physics::Handling>(ship);
+	handling.forward = handling.reverse = handling.lateral = handling.vertical = 1.0e-4f;
+	const std::uint64_t left = hosted.world.Clock().Step();
+	const auto stallSteps = static_cast<std::uint64_t>((Jettison::Dock::kStallSeconds + 2.0) * 60.0);
+	while (hosted.world.Clock().Step() < left + stallSteps &&
+	       !registry.get<World::Journey>(ship).Ended())
+		hosted.world.Step();
+
+	// Let go where it is: the journey over, and the job blocked by it, for the policy to take on.
+	const World::Journey &journey = registry.get<World::Journey>(ship);
+	CHECK(journey.leg == World::Leg::Failed);
+	CHECK(journey.failure == World::Failure::DepartureStalled);
+	CHECK_FALSE(registry.all_of<Jettison::Dock::Docking>(ship));
+	CHECK(registry.get<World::Ship>(ship).dockedAt.empty());
+	hosted.world.Step();
+	CHECK(hosted.Job().phase == World::Phase::Blocked);
+	CHECK(hosted.Job().blockage == World::Blockage::JourneyFailed);
 }
 
 
