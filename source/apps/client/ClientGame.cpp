@@ -92,6 +92,7 @@ std::string_view ClosedKey(Jettison::Net::Reason reason)
 		case Reason::KeyMismatch: return "manifest.closed.keyMismatch";
 		case Reason::Unresolved: return "manifest.servers.refused.unknownHost";
 		case Reason::TooManyAttempts: return "manifest.closed.tooManyAttempts";
+		case Reason::LockedOut: return "manifest.closed.lockedOut";
 	}
 	return "manifest.closed.closed";
 }

@@ -507,10 +507,10 @@ TEST_CASE(
 	REQUIRE(served.Welcome(player));
 	EditTokens(served.tokens.Path(), [](TokenFile &file) { Lock(file, "Ada", true); });
 	CHECK(served.Pump(player, [&] { return player.Closed().has_value(); }));
-	CHECK(player.Closed() == Reason::Revoked);
+	CHECK(player.Closed() == Reason::LockedOut);
 	Client locked = served.Connect(served.ada);
 	CHECK_FALSE(served.Welcome(locked));
-	CHECK(locked.Closed() == Reason::BadCredential);
+	CHECK(locked.Closed() == Reason::LockedOut);
 	EditTokens(served.tokens.Path(), [](TokenFile &file) { Lock(file, "Ada", false); });
 	Client unlocked = served.Connect(served.ada);
 	REQUIRE(served.Welcome(unlocked));
@@ -518,6 +518,7 @@ TEST_CASE(
 	// Deleted: closed, and as the next step runs she is the world's own, her ship on autopilot.
 	EditTokens(served.tokens.Path(), [](TokenFile &file) { Delete(file, "Ada", false); });
 	CHECK(served.Pump(unlocked, [&] { return unlocked.Closed().has_value(); }));
+	CHECK(unlocked.Closed() == Reason::Revoked);
 	served.Step();
 	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
 	const entt::registry &registry = served.pSession->World().Registry();
@@ -659,6 +660,12 @@ TEST_CASE("several players are served at once, and one actor holds at most three
 	Served served;
 	served.ProvisionPlayers();
 
+	// Four places in all, so a fourth session of Ada's admitted, even for a moment, would fill the last
+	// one as Bea dials beside it.
+	ServerSettings settings;
+	settings.sessions = 4;
+	served.pServer = std::make_unique<Server>(
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path(), settings);
 	Client first = served.Connect(served.ada);
 	Client second = served.Connect(served.ada);
 	Client third = served.Connect(served.ada);
@@ -666,12 +673,20 @@ TEST_CASE("several players are served at once, and one actor holds at most three
 	REQUIRE(served.Welcome(second));
 	REQUIRE(served.Welcome(third));
 	Client fourth = served.Connect(served.ada);
-	CHECK_FALSE(served.Welcome(fourth));
+	Client bea = served.Connect(served.bea);
+	fourth.Hold(served.content);
+	REQUIRE(served.Pump(
+	    bea,
+	    [&]
+	    {
+		    (void)fourth.Poll();
+		    return (bea.Welcomed() || bea.Closed()) && fourth.Closed();
+	    }));
+	CHECK_FALSE(fourth.Welcomed());
 	CHECK(fourth.Closed() == Reason::ServerFull);
 
 	// The cap is each actor's, not the server's.
-	Client bea = served.Connect(served.bea);
-	REQUIRE(served.Welcome(bea));
+	CHECK(bea.Welcomed());
 
 	served.Step();
 	for (Client *pAda : {&first, &second, &third})

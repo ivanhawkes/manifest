@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,7 +28,7 @@ inline constexpr std::string_view kServerActor = "Server";
 // Sealed to keys made with the server's secret key, which each client pins the public half of (D-081),
 // so it may be hosted on an open network. Single-threaded, as Jettison::Net is: the caller polls
 // between steps and steps the world itself, which steps the same with no session. An actor may hold
-// three sessions at once, each sent its own replies and the actor's snapshot; a fourth is closed as
+// three sessions at once, each sent its own replies and the actor's snapshot; a fourth is refused as
 // ServerFull. Each welcome carries the session's world content (Jettison::Host::DescribeWorldContent),
 // read once as the server is made, for the client to check against its own. Destroying it tells every
 // client Shutdown.
@@ -50,7 +51,7 @@ class Server
 
 	// Admits connections and requests, waiting up to wait for the first: every request gets its
 	// receipt. Reads the token file again when it has changed and closes, as Revoked, every session
-	// whose token is gone from it.
+	// whose token is gone from it, and as LockedOut every one whose account is locked.
 	void Poll(std::chrono::milliseconds wait);
 
 	// After a step: the completed requests' replies and each session's snapshot.
@@ -86,12 +87,11 @@ class Server
 
 		// The venue its last Watch named.
 		std::string watched;
-
-		// Its actor held every session it may when it was verified: closed as ServerFull on admission.
-		bool overCap{false};
 	};
 
-	bool Verify(Jettison::Net::SessionId id, std::span<const std::byte> credential);
+	// Records the session's actor only when it admits it (Jettison::Net::Verifier).
+	std::optional<Jettison::Net::Reason> Verify(
+	    Jettison::Net::SessionId id, std::span<const std::byte> credential);
 
 	void Admit(Jettison::Net::SessionId id, Session &session);
 

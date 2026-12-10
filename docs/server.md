@@ -82,15 +82,17 @@ sequenceDiagram
 with the credential. The verifier looks the token up in the token file, comparing digests in
 constant time (`Remote::Resolve`). It refuses a token issued to nobody, and a token naming a
 principal that is the world's own [NPC trader](glossary.md#npc-trader)
-([D-097](decision-ledger.md#d-097)): both are closed as `BadCredential`. Once admitted, the session
+([D-097](decision-ledger.md#d-097)), as `BadCredential`; a locked account's token as `LockedOut`; and
+an actor's fourth session as `ServerFull`. Only a session it admits is recorded. Once admitted, the session
 is sent its `Welcome`, with the next sequence the [request ledger](glossary.md#request-ledger)
 expects from that actor.
 
 **Three sessions an actor.** An actor may hold three sessions at once, for a few frontends watching
 one company ([D-082](decision-ledger.md#d-082)). Each is sent its own replies and the actor's
 snapshot. They share the actor's sequences, so two sessions sending one sequence with different
-content get `RequestConflict` for the second, and nothing runs twice. A fourth session is closed as
-`ServerFull` once admitted, because Jettison's verifier can refuse only as `BadCredential`. The cap
+content get `RequestConflict` for the second, and nothing runs twice. A fourth session is refused as
+`ServerFull` before it is admitted, so it never takes one of the server's places, and as a full server
+it does not count against its address's failed attempts. The cap
 is each actor's; the whole server admits 128 sessions (`kMaxSessions`), enough for a guild's 60
 players with two frontends each.
 
@@ -120,9 +122,10 @@ one view a second.
 | Reason | When |
 | --- | --- |
 | `BadCredential` | The token is in no credential, or names an NPC's principal. |
+| `LockedOut` | The token's account is locked out, at admission or once the token file says so. |
 | `ServerFull` | The actor already holds three sessions. |
 | `BadMessage` | A message that is not a request, or does not decode. |
-| `Revoked` | The token file no longer holds the session's token. |
+| `Revoked` | The token file no longer holds the session's token: revoked, replaced or its account deleted. |
 | `Shutdown` | The server is stopping, or a connection arrived after it began to stop. |
 
 Jettison adds its own: `InboundOverflow` for a session with too many messages waiting, `Closed` for
@@ -182,8 +185,8 @@ it came from. Each command takes `tokens.yaml.lock` beside the file while it rea
 writes it (`Remote::EditTokens`), so the CLI and the server never write over each other.
 
 A running server reads the file again when it changes. It closes, as `Revoked`, every session whose
-token is gone or replaced or whose account is locked or deleted, and refuses a locked account's
-connection as a bad credential. The same commands come from an admin's client, in its admin panel, as
+token is gone or replaced or whose account is deleted, and as `LockedOut` every one whose account is
+locked, and refuses a locked account's connection as `LockedOut`. The same commands come from an admin's client, in its admin panel, as
 `Account` messages, which the server runs on the file under its lock for a session whose account is
 an admin's or an administrator's. It never changes an admin's account or makes an admin from there,
 so a stolen admin login cannot shut the others out; a player's is refused. For each player the file lists as `retired` whom the world still

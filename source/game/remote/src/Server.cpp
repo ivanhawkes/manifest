@@ -143,12 +143,16 @@ std::uint16_t Server::Port() const
 }
 
 
-bool Server::Verify(Jettison::Net::SessionId id, std::span<const std::byte> credential)
+std::optional<Jettison::Net::Reason> Server::Verify(
+    Jettison::Net::SessionId id, std::span<const std::byte> credential)
 {
+	using Jettison::Net::Reason;
 	const std::string_view token = Jettison::Core::AsText(credential);
 	std::optional<Credential> resolved = Resolve(m_tokens, token);
-	if (!resolved || resolved->locked || IsNpc(m_hosted, *resolved))
-		return false;
+	if (!resolved || IsNpc(m_hosted, *resolved))
+		return Reason::BadCredential;
+	if (resolved->locked)
+		return Reason::LockedOut;
 	const auto held = static_cast<std::size_t>(std::ranges::count_if(
 	    m_sessions,
 	    [&](const auto &entry)
@@ -156,8 +160,15 @@ bool Server::Verify(Jettison::Net::SessionId id, std::span<const std::byte> cred
 		    return entry.second.credential.kind == resolved->kind &&
 		           entry.second.credential.id == resolved->id;
 	    }));
-	m_sessions[id] = {std::move(*resolved), {}, {}, held >= kSessionsPerActor};
-	return true;
+	if (held >= kSessionsPerActor)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Info, kServer, "{} already has {} sessions", resolved->id,
+		    kSessionsPerActor);
+		return Reason::ServerFull;
+	}
+	m_sessions[id] = {std::move(*resolved), {}, {}};
+	return std::nullopt;
 }
 
 
@@ -182,16 +193,6 @@ void Server::Poll(std::chrono::milliseconds wait)
 		if (m_stopped)
 		{
 			m_net.Disconnect(event.session, Jettison::Net::Reason::Shutdown);
-			m_sessions.erase(session);
-			continue;
-		}
-		if (session->second.overCap)
-		{
-			// Admitted by the engine, whose verifier can refuse only as BadCredential, so closed here.
-			Jettison::Core::Log(
-			    Jettison::Core::Severity::Info, kServer, "{} already has {} sessions", actor.id,
-			    kSessionsPerActor);
-			m_net.Disconnect(event.session, Jettison::Net::Reason::ServerFull);
 			m_sessions.erase(session);
 			continue;
 		}
@@ -340,20 +341,22 @@ void Server::ReloadTokens()
 	for (auto session = m_sessions.begin(); session != m_sessions.end();)
 	{
 		// Kept with its account as it now stands, its role changed perhaps; closed once its token is
-		// revoked or replaced, its account deleted or locked out.
-		const auto kept = std::ranges::find_if(
-		    m_tokens.tokens, [&](const Credential &credential)
-		    { return credential.digest == session->second.credential.digest && !credential.locked; });
-		if (kept != m_tokens.tokens.end())
+		// revoked or replaced or its account deleted, or its account is locked out.
+		const auto kept =
+		    std::ranges::find(m_tokens.tokens, session->second.credential.digest, &Credential::digest);
+		if (kept != m_tokens.tokens.end() && !kept->locked)
 		{
 			session->second.credential = *kept;
 			++session;
 			continue;
 		}
+		const Jettison::Net::Reason reason = kept != m_tokens.tokens.end()
+		                                         ? Jettison::Net::Reason::LockedOut
+		                                         : Jettison::Net::Reason::Revoked;
 		Jettison::Core::Log(
-		    Jettison::Core::Severity::Info, kServer, "{}'s token was revoked or locked out",
-		    session->second.credential.id);
-		m_net.Disconnect(session->first, Jettison::Net::Reason::Revoked);
+		    Jettison::Core::Severity::Info, kServer, "{} closed: {}", session->second.credential.id,
+		    Jettison::Net::ReasonName(reason));
+		m_net.Disconnect(session->first, reason);
 		session = m_sessions.erase(session);
 	}
 	RetireDeleted();

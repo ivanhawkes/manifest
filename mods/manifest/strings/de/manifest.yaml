@@ -177,6 +177,7 @@ manifest:
     shutdown: "Der Server wurde angehalten."
     keyMismatch: "Der Server besitzt nicht den Schlüssel, den deine Serverliste für ihn festlegt."
     tooManyAttempts: "Zu viele Fehlversuche von deiner Adresse: warte eine Minute."
+    lockedOut: "Dein Konto ist gesperrt: wende dich an den Betreiber des Servers."
     # The server's world content is not this client's: Jettison::Host::ContentDifference's words.
     content: "{0}"
   reconnecting: "Die Verbindung ist abgebrochen: sie wird wiederhergestellt. Deine Anfragen bleiben erhalten und werden gesendet, sobald sie zurück ist."
