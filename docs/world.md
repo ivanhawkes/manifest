@@ -122,7 +122,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a company | `Company`, `Stock`, `Paid`, `Licences`, `Claims`, `Debts` | its principal and name; its goods at each venue, available and reserved; the last price it paid for each item; the polities licensing it; the grants it has claimed; the fines it owes | [companies](companies.md) |
 | an organisation | `Organisation` | its kind and name, and the principal who directs it (empty for the AI's) | [governance](governance.md) |
 | a region | `Region`, `Knowledge`, `Facilities`, `Development` | planet, civilisation, governor, population, health, happiness, wage-tax rate; skills and recipes; facilities; a player governor's development policy | [governance](governance.md), [economy](economy.md) |
-| a gate | `GateFare` | its name, operator and kind, and its fare scale | [travel](travel.md#gate-fares) |
+| a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |

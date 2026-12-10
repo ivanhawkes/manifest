@@ -590,7 +590,9 @@ TEST_CASE(
 }
 
 
-TEST_CASE("A fare scale is refused to all but the operator's player and past its bounds, and is saved")
+TEST_CASE(
+    "A fare scale is refused to all but the operator's player and past its bounds, and it and the "
+    "gate's owner are saved")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
 	entt::registry &registry = hosted.world.Registry();
@@ -625,6 +627,7 @@ TEST_CASE("A fare scale is refused to all but the operator's player and past its
 	CHECK(fareOf(hosted, moongate).scaleBps == 10'000);
 	CHECK(set(stargate, 1000) == Result::Succeeded);
 	CHECK(set(moongate, 100'000) == Result::Succeeded);
+	fareOf(hosted, stargate).companyId = "Company1";
 
 	// Posted to every player.
 	const std::vector<World::GateFare> posted =
@@ -636,6 +639,8 @@ TEST_CASE("A fare scale is refused to all but the operator's player and past its
 	loaded.world.Load(hosted.world.Save());
 	CHECK(fareOf(loaded, stargate).scaleBps == 1000);
 	CHECK(fareOf(loaded, moongate).scaleBps == 100'000);
+	CHECK(fareOf(loaded, stargate).companyId == "Company1");
+	CHECK(fareOf(loaded, moongate).companyId.empty());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	fareOf(hosted, stargate).scaleBps = 0;
 	CHECK_THROWS_WITH_AS(
