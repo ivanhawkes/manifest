@@ -116,7 +116,7 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
    [kanban](kanban/README.md)'s cards (Jettison's `scripts/kanban.py --root`, and its
    `test_kanban.py`), on every run, before the cache below is read: under a second, and the only
    stage that reads `*.md`. These checks and the gate's record are Jettison's `scripts/lib/gate.sh`,
-   from the checkout beside this one (`../jettison`), as are the lock, tidy and fuzzing below.
+   as are the lock, tidy and fuzzing below ([Jettison's scripts](#jettisons-scripts)).
 2. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
 3. `clang-debug`: configure, build, CTest.
 4. `clang-notui`: the same.
@@ -134,6 +134,19 @@ Tidy runs last, so a finding fails the gate without hiding the results of the st
 large section of work is finished, such as a card or a stage, not for each push, which needs only the
 touched suites, clang-tidy on the changed files and the format check (the user's, 2026-12-09;
 Jettison's [coding standards](../../jettison/docs/coding-standards.md#commits)).
+
+### Jettison's scripts
+
+The gate's record, the lock (`heavy.sh`), `kanban.py`, `tidy.py`, `fuzz.sh`, `symbolise-crash.sh`
+and the review prompts are Jettison's, run from the engine the build uses, so they always match it and
+need no checkout beside this one (the user's, 2026-12-10). `scripts/lib/jettison.sh [preset]`
+(`clang-debug` by default) prints its root from the preset's `CMakeCache.txt`: `JETTISON_SOURCE_DIR`
+when set, else the pinned fetch under `FETCHCONTENT_BASE_DIR`. It fails, asking for
+`cmake --preset <preset>`, until that preset is configured; `balance.sh` reads `clang-release`.
+
+```bash
+"$(scripts/lib/jettison.sh)/scripts/kanban.py" --root . check
+```
 
 ### `ci.sh` options
 
@@ -295,12 +308,12 @@ At a [stage](glossary.md#stage)'s close, Codex reviews its commits adversarially
 ([cross-review](glossary.md#cross-review); Jettison's
 [cross-review](../../jettison/docs/build-and-gates.md#cross-review) describes the method). Manifest
 has no script for it: each round's prompt is written by hand and Codex run directly, and the
-prompt, which opens with Jettison's [context statement](../../jettison/scripts/review-context.md), the
-tree's state before, the review, the transcript and the exit status are kept under
+prompt, which opens with Jettison's context statement (`scripts/review-context.md`, [found
+so](#jettisons-scripts)), the tree's state before, the review, the transcript and the exit status are kept under
 `build/reviews/<stage>/` as `round-N.prompt`, `.before`, `.md`, `.log` and `.exit`. The tree
 is checked unchanged after a round. Three rounds by default; the user settles what is still open.
 Every round's prompt asks, beside the bugs, for DRY, YAGNI and wrappers over dependencies, in the words of
-Jettison's [prompt](../../jettison/scripts/cross-review-prompt.md) (the user's, 2026-12-10).
+Jettison's prompt, `scripts/cross-review-prompt.md` (the user's, 2026-12-10).
 
 ## Editors
 

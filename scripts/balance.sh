@@ -10,7 +10,8 @@ ships="${1:-15}"
 hours="${2:-120}"
 jobs="$(nproc)"
 [[ -f build/clang-release/CMakeCache.txt ]] || cmake --preset clang-release
-"$(cd .. && pwd)/jettison/scripts/heavy.sh" cmake --build --preset clang-release -j "$jobs"
+jettison="$(scripts/lib/jettison.sh clang-release)"
+"$jettison/scripts/heavy.sh" cmake --build --preset clang-release -j "$jobs"
 ctest --preset clang-release --no-tests=error -L '^balance$' -j "$jobs"
 ((hours > 0)) || exit 0
 

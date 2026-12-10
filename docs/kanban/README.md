@@ -237,8 +237,8 @@ holds up no card is here, each line going when it is settled:
 ## How to work the kanban
 
 Every step below runs from the repository's root, in the devenv shell. `kanban.py` is Jettison's,
-run from the checkout beside this one as `../jettison/scripts/kanban.py --root .`; the steps write
-it `kanban.py`.
+run from the engine the build uses as `"$(scripts/lib/jettison.sh)/scripts/kanban.py" --root .`
+([Jettison's scripts](../build-and-gates.md#jettisons-scripts)); the steps write it `kanban.py`.
 
 1. **Find work.** The open cards are `docs/kanban/01-to-do/<group>/`, the lowest priority digit
    first; `02-in-progress/` is what is being delivered. A card's `dependencies` name the cards to

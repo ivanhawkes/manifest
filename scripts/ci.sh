@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Jettison's checkout beside this one, whose scripts the gate runs with this repository's root.
-jettison="$(cd .. && pwd)/jettison"
+# The Jettison clang-debug is built against, whose scripts the gate runs with this repository's root.
+jettison="$(scripts/lib/jettison.sh)"
 
 # One gate or build at a time across every worktree of both repositories (Jettison's heavy.sh).
 [[ -n "${JETTISON_HEAVY_HELD:-}" ]] || exec "$jettison/scripts/heavy.sh" scripts/ci.sh "$@"

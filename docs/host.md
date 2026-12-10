@@ -312,7 +312,7 @@ debug files name later:
 
 ```sh
 tar -xzf debug-manifest-<version>-<tree>-linux-x86_64.tar.gz
-../jettison/scripts/symbolise-crash.sh crash-<time>-<pid>.txt debug-manifest-<version>-<tree>-linux-x86_64
+"$(scripts/lib/jettison.sh)/scripts/symbolise-crash.sh" crash-<time>-<pid>.txt debug-manifest-<version>-<tree>-linux-x86_64
 ```
 
 `scripts/bundle-smoke.sh <prefix>` runs a bundle, or a build tree, as an operator would: from an

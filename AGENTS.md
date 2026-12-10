@@ -6,8 +6,9 @@ For the current work, read the [task queue](docs/kanban/README.md) and the
 [session handoff](docs/session-handoff.md); for decisions and their status, read
 `docs/decision-ledger.md`.
 
-- The SDK is the Jettison commit pinned in `source/external/CMakeLists.txt`. The sibling
-  checkout is usually `../jettison`; `JETTISON_SOURCE_DIR` is an explicit local override.
+- The SDK is the Jettison commit pinned in `source/external/CMakeLists.txt`, fetched into the build;
+  `JETTISON_SOURCE_DIR` is an explicit local override. Jettison's scripts are run from that copy,
+  found by `scripts/lib/jettison.sh` ([Jettison's scripts](docs/build-and-gates.md#jettisons-scripts)).
 - Keep `devenv.nix`, `devenv.yaml` and `devenv.lock` identical to the selected engine SDK.
   Reuse its dependency targets rather than fetching second copies or changing ABI defines.
 - Follow the engine's naming, formatting, warnings and simulation rules. Keep authored
