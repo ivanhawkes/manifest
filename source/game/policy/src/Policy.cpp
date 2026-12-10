@@ -26,6 +26,7 @@
 #include <jettison/math/Random.h>
 #include <jettison/physics/Components.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/sim/Order.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
@@ -1824,13 +1825,14 @@ bool Decide(Context &context)
 }
 
 
-// Every enabled job's decisions this step, ship by ship in entity order.
+// Every enabled job's decisions this step, ship by ship in entity order, but for a ship its player
+// has the helm of (D-155).
 void Run(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
 	std::vector<entt::entity> ships;
 	for (const auto [ship, policy, job] : registry.view<const World::Policy, const World::Job>().each())
-		if (policy.enabled)
+		if (policy.enabled && !registry.all_of<Jettison::Sim::Helm>(ship))
 			ships.push_back(ship);
 	Jettison::Sim::SortByEntity(ships);
 	for (const entt::entity ship : ships)
@@ -2006,7 +2008,8 @@ std::uint64_t PurchaseNext(const SimWorld &world, const Rules &rules)
 
 // The first step a job has a decision in (Jettison::Sim::Quiet): the next while one is choosing,
 // trading or has its journey ended, a blocked one's retry, and never while every enabled job is on a
-// journey under way, which travel's quiet wakes the world for.
+// journey under way, which travel's quiet wakes the world for, or its ship at a player's helm, which
+// the helm's lease does.
 std::uint64_t RunNext(const SimWorld &world)
 {
 	const entt::registry &registry = world.Registry();
@@ -2014,7 +2017,7 @@ std::uint64_t RunNext(const SimWorld &world)
 	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
 	for (const auto [ship, policy, job] : registry.view<const World::Policy, const World::Job>().each())
 	{
-		if (!policy.enabled)
+		if (!policy.enabled || registry.all_of<Jettison::Sim::Helm>(ship))
 			continue;
 		if (job.phase == Phase::Blocked)
 			next = std::min(next, std::max(job.retry, now));
@@ -2200,16 +2203,17 @@ void Register(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What the commands it sends write, besides its own.
-	     .access = Access::Of<
-	                   World::Policy, World::Job, World::Ship, World::Company, World::Reports,
-	                   World::Sales, World::Fees, World::Journey, World::Account, World::Stock,
-	                   World::Order, World::Identity, World::Cargo, World::Systems, World::Paid,
-	                   World::Tender, World::Bid, World::Region, Jettison::Sim::Transform,
-	                   Jettison::Dock::Platform, Jettison::Physics::OnRails, Jettison::Sim::InFrame>()
-	                   .Writing<
-	                       World::Job, World::Order, World::Account, World::Stock, World::Identity,
-	                       World::Sales, World::Cargo, World::Journey, World::Arrears, World::Paid,
-	                       World::Tender, World::Bid, World::Region>(),
+	     .access =
+	         Access::Of<
+	             World::Policy, World::Job, World::Ship, World::Company, World::Reports, World::Sales,
+	             World::Fees, World::Journey, World::Account, World::Stock, World::Order,
+	             World::Identity, World::Cargo, World::Systems, World::Paid, World::Tender, World::Bid,
+	             World::Region, Jettison::Sim::Transform, Jettison::Dock::Platform,
+	             Jettison::Physics::OnRails, Jettison::Sim::InFrame, Jettison::Sim::Helm>()
+	             .Writing<
+	                 World::Job, World::Order, World::Account, World::Stock, World::Identity,
+	                 World::Sales, World::Cargo, World::Journey, World::Arrears, World::Paid,
+	                 World::Tender, World::Bid, World::Region>(),
 	     .after = {std::string{Trade::kBrokers}},
 	     .run = [rules, &world](entt::registry &, double) { Run(world, *rules); },
 	     .before = {std::string{Jettison::Spatial::FrameIndices::kSystemName}}},

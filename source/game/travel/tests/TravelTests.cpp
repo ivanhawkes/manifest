@@ -1,5 +1,6 @@
 #include "TestHelpers.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +17,9 @@
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/host/Session.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/transit/Path.h>
@@ -122,6 +125,34 @@ struct Hosted
 		return Run(
 		    kAda, Travel::kTravel, Travel::kVersion,
 		    Travel::Travel{"Ship1", std::string{venueId}, thrustBps, accelerationMilliG});
+	}
+
+
+	Result Helm(bool take, const Actor &actor = kAda, std::string shipId = "Ship1")
+	{
+		return Run(actor, Travel::kHelm, Travel::kHelmVersion, Travel::Helm{std::move(shipId), take});
+	}
+
+
+	Result Fly(const Travel::Fly &fly)
+	{
+		return Run(kAda, Travel::kFly, Travel::kHelmVersion, fly);
+	}
+
+
+	Result Undock()
+	{
+		return Run(kAda, Travel::kUndock, Travel::kHelmVersion, Travel::Undock{"Ship1"});
+	}
+
+
+	// The ship's helm taken at its pad and the ship lifted off it, held for its pilot.
+	void Lifted()
+	{
+		REQUIRE(Helm(true) == Result::Succeeded);
+		REQUIRE(Undock() == Result::Succeeded);
+		while (world.Registry().all_of<Dock::Docking>(Ship()))
+			Step();
 	}
 
 
@@ -331,6 +362,7 @@ TEST_CASE(
 	        "cruise",
 	        "gates",
 	        std::string{Travel::kSystem},
+	        std::string{Travel::kHelmSystem},
 	        std::string{Company::kLifeSupportSystem},
 	        std::string{Company::kPricingSystem},
 	        std::string{Company::kBerthSystem},
@@ -423,6 +455,7 @@ TEST_CASE("A ship travels by a stargate and a moongate past it, its tolls paid, 
 	CHECK(movedOff);
 	REQUIRE(onLane(hosted));
 	CHECK(hosted.Journey().leg == Leg::Transiting);
+	CHECK(hosted.Helm(true) == Result::Travelling);
 
 	// Saved on the first lane and loaded into another world, it ends the same.
 	Hosted loaded{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
@@ -626,6 +659,152 @@ TEST_CASE("Travel is refused, writing nothing, for what it cannot send")
 	CHECK_FALSE(registry.all_of<World::Journey>(hosted.Ship()));
 	CHECK(hosted.Record().dockedAt == kPhestos);
 	CHECK(registry.get<Dock::Docking>(hosted.Ship()).stage == Dock::Stage::Docked);
+}
+
+
+TEST_CASE("A ship's helm is its company's alone; Undock pays its arrears and lifts it for its pilot")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+
+	// Fixture bootstrap: Bea, a principal with no company.
+	registry.emplace<World::Principal>(
+	    hosted.services.identities.Create(registry, Kind::Principal, "Bea"), "Bea");
+	CHECK(hosted.Helm(true, kAda, "Ship9") == Result::UnknownTarget);
+	CHECK(hosted.Helm(true, kBea) == Result::NotAuthorised);
+	CHECK(hosted.Helm(false) == Result::NotAuthorised);
+	CHECK(hosted.Fly({"Ship1", {}, {}, true, {}}) == Result::NotAuthorised);
+	CHECK(hosted.Undock() == Result::NotAuthorised);
+	CHECK_FALSE(registry.all_of<Jettison::Sim::Helm>(ship));
+
+	// Taken on its pad.
+	REQUIRE(hosted.Helm(true) == Result::Succeeded);
+	CHECK(registry.get<Jettison::Sim::Helm>(ship).controller == Travel::ControllerOf("Company1"));
+	CHECK(registry.all_of<World::HelmLease>(ship));
+
+	// Arrears its account cannot pay keep it there; paid to the venue, it is lifted for its pilot.
+	registry.emplace<World::Arrears>(ship, 500);
+	const auto venue = [&]
+	{
+		return registry
+		    .get<World::Account>(
+		        hosted.services.identities.Find(Kind::VenueAccount, std::string{kPhestos}))
+		    .balance;
+	};
+	hosted.SetBalance(499);
+	CHECK(hosted.Undock() == Result::InsufficientFunds);
+	CHECK(hosted.Record().dockedAt == kPhestos);
+	hosted.SetBalance(1'000);
+	const std::int64_t before = venue();
+	REQUIRE(hosted.Undock() == Result::Succeeded);
+	CHECK(hosted.Balance() == 500);
+	CHECK(venue() == before + 500);
+	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
+	CHECK(hosted.Record().dockedAt.empty());
+	CHECK(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Leaving);
+	CHECK_FALSE(registry.get<Dock::Docking>(ship).fly);
+	CHECK(hosted.Undock() == Result::NotDocked);
+}
+
+
+TEST_CASE(
+    "A pilot's controls are 127ths against a station's frame, and the helm is left 5 s after them")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	hosted.Lifted();
+
+	CHECK(hosted.Fly({"Ship1", {}, {}, true, "VenueNowhere"}) == Result::UnknownTarget);
+	CHECK(hosted.Fly({"Ship1", {}, {}, true, std::string{kBriseis}}) == Result::UnknownTarget);
+	REQUIRE(
+	    hosted.Fly({"Ship1", {0, 127, -128}, {-127, 64, 0}, false, std::string{kPhestos}}) ==
+	    Result::Succeeded);
+	const auto &controls = registry.get<Jettison::Physics::FlightControls>(ship);
+	CHECK(controls.linear == glm::vec3{0.0f, 1.0f, -1.0f});
+	CHECK(controls.angular.x == -1.0f);
+	CHECK(controls.angular.y == doctest::Approx(64.0 / 127.0));
+	CHECK_FALSE(controls.assist);
+	CHECK(controls.reference == hosted.fleet->StationOf(registry, kPhestos));
+
+	// No Fly since: the lease runs out, and the ship holds where it is, its controls let go.
+	std::uint64_t steps = 0;
+	for (; steps < kJourneySteps && registry.all_of<Jettison::Sim::Helm>(ship); ++steps)
+		hosted.Step();
+	CHECK(steps == static_cast<std::uint64_t>(std::lround(Travel::kHelmLeaseSeconds / kStep)));
+	CHECK_FALSE(registry.all_of<World::HelmLease>(ship));
+	CHECK(registry.get<Jettison::Physics::FlightControls>(ship) == Jettison::Physics::FlightControls{});
+}
+
+
+TEST_CASE("The helm is refused while a journey departs, clears or cruises, and taken as it arrives")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
+	std::vector<Leg> refused;
+	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Journey().leg != Leg::Arriving; ++step)
+		if (std::ranges::find(refused, hosted.Journey().leg) == refused.end())
+		{
+			refused.push_back(hosted.Journey().leg);
+			CHECK(hosted.Helm(true) == Result::Travelling);
+		}
+		else
+			hosted.Step();
+	CHECK(refused == std::vector<Leg>{Leg::Departing, Leg::Clearing, Leg::Cruising});
+	REQUIRE(hosted.Journey().leg == Leg::Arriving);
+	CHECK_FALSE(registry.all_of<Jettison::Sim::Helm>(ship));
+
+	// Taken as it arrives: its berth kept, and the landing its pilot's, whom the docks leave to it.
+	REQUIRE(hosted.Helm(true) == Result::Succeeded);
+	const entt::entity berth = registry.get<Dock::Docking>(ship).berth;
+	CHECK(berth != entt::null);
+	CHECK_FALSE(registry.get<Dock::Docking>(ship).fly);
+	for (int wait = 0; wait < 120; ++wait)
+		hosted.Step();
+	CHECK(registry.get<Dock::Docking>(ship).berth == berth);
+	CHECK_FALSE(registry.all_of<Jettison::Ai::Destination>(ship));
+	CHECK(hosted.Journey().leg == Leg::Arriving);
+
+	// Left, the docks fly it in.
+	REQUIRE(hosted.Helm(false) == Result::Succeeded);
+	CHECK(registry.get<Dock::Docking>(ship).fly);
+	CHECK(hosted.RunJourney().back() == Leg::Arrived);
+}
+
+
+TEST_CASE(
+    "Travel from the helm is an approach by hand within the station's reach, and navigation's past it")
+{
+	// Within reach: no cruise and no fuel, the docking fee paid, and the pad the pilot's to land on.
+	{
+		Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
+		entt::registry &registry = hosted.world.Registry();
+		hosted.Lifted();
+		const World::Fuel fuel = hosted.Fuel();
+		const std::int64_t before = hosted.Balance();
+		REQUIRE(hosted.Go(kAda, kPhestos) == Result::Succeeded);
+		CHECK(hosted.Balance() == before - hosted.DockingFee(kPhestos));
+		CHECK(hosted.Fuel() == fuel);
+		for (int step = 0; step < 10 && hosted.Journey().leg != Leg::Arriving; ++step)
+			hosted.Step();
+		REQUIRE(hosted.Journey().leg == Leg::Arriving);
+		CHECK_FALSE(registry.get<Dock::Docking>(hosted.Ship()).fly);
+		CHECK(registry.all_of<Jettison::Sim::Helm>(hosted.Ship()));
+	}
+
+	// Further: the helm left as the ship clears, and the journey flown as any other.
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	REQUIRE(hosted.Helm(true) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
+	for (std::uint64_t step = 0; step < kJourneySteps && hosted.Journey().leg != Leg::Cruising; ++step)
+		hosted.Step();
+	CHECK_FALSE(registry.all_of<Jettison::Sim::Helm>(hosted.Ship()));
+	CHECK_FALSE(registry.all_of<World::HelmLease>(hosted.Ship()));
+	CHECK(hosted.RunJourney().back() == Leg::Arrived);
 }
 
 

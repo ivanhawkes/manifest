@@ -24,6 +24,7 @@
 
 #include <jettison/dock/Docks.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/transit/Profile.h>
@@ -861,6 +862,44 @@ TEST_CASE("A departure the docks let go of, stalled short of its way out, is the
 	hosted.world.Step();
 	CHECK(hosted.Job().phase == World::Phase::Blocked);
 	CHECK(hosted.Job().blockage == World::Blockage::JourneyFailed);
+}
+
+
+TEST_CASE("A ship at its player's helm is its standing policy's again once the helm's lease runs out")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Manifest::Travel::kHelm, Manifest::Travel::kHelmVersion,
+	        Manifest::Travel::Helm{"Ship1", true}) == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
+	World::Job &job = hosted.Job();
+	job.phase = World::Phase::ToSource;
+	job.itemId = "ItemFurs";
+	job.sourceId = "VenueKaupangr";
+	job.destinationId = "VenueBreidablik";
+
+	// Fixture bootstrap: the world's own traders stood down, so that only Ada's ship could wake it.
+	for (auto [each, policy] : registry.view<World::Policy>().each())
+		policy.enabled = each == ship;
+	hosted.world.Step();
+
+	// Passed over at the helm: nothing bought, no journey, and the world's quiet not held by it.
+	const std::uint64_t ends = registry.get<World::HelmLease>(ship).endsAt;
+	CHECK(hosted.world.FastForward(ends) > 1);
+	CHECK(hosted.Job().phase == World::Phase::ToSource);
+	CHECK_FALSE(registry.all_of<World::Journey>(ship));
+	CHECK(registry.all_of<Jettison::Sim::Helm>(ship));
+
+	// Its pilot gone, the lease leaves the helm, and the policy buys and sets off.
+	hosted.StepTo(ends + 2);
+	CHECK_FALSE(registry.all_of<Jettison::Sim::Helm>(ship));
+	CHECK(hosted.Job().phase == World::Phase::ToDestination);
+	REQUIRE(registry.all_of<World::Journey>(ship));
+	CHECK(registry.get<World::Journey>(ship).venueId == "VenueBreidablik");
 }
 
 

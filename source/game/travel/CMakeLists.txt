@@ -21,6 +21,7 @@ manifest_add_module(travel
 		Jettison::Core
 		Jettison::Physics
 		Jettison::Reflect
+		Jettison::Time
 		Manifest::Space
 		Jettison::Spatial
 )

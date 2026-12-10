@@ -2,6 +2,7 @@
 
 #include <entt/entt.hpp>
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -85,6 +86,11 @@ inline constexpr double kStandardGravity = 9.80665;
 // orbits, the far gate's where there are none, or the venue's account where there are none there
 // either. It is refused InsufficientFuel unless its tanks fly every cruise, kLaterFuelShare to spare on
 // those after the first, each burnt as it starts; and InvalidQuantity with an override.
+//
+// From a ship whose helm is held (Helm), to a venue whose station is within its reach, the journey is
+// an approach by hand (D-155): no cruise and no fuel, the docking fee paid, and the pad asked for with
+// the docks leaving its pilot to fly it in. To anywhere further, the helm is left as the ship clears
+// and the journey is flown as any other.
 struct Travel
 {
 	std::string shipId;
@@ -112,6 +118,57 @@ inline constexpr std::string_view kSetFareScale = "Manifest.Travel.SetFareScale"
 // Version 2 added the burn, version 3 the override; an earlier command is refused as one of no
 // registered version is.
 inline constexpr std::uint32_t kVersion = 3;
+
+// The commands by which a company's player flies its ship by hand (L81, D-155), each refused for a
+// ship the world does not have (UnknownTarget) and one of another company's (NotAuthorised).
+//
+// Helm takes the ship's helm (Jettison::Sim::Helm) for its company's controller (ControllerOf), or
+// leaves it. It is taken with the ship docked, in space with no journey under way, or Arriving, its
+// berth kept and the landing its pilot's; refused, Travelling, while its journey departs, clears,
+// cruises or transits. A company is at one helm at a time, so taking one leaves the one it held. Left
+// by its player, by its lease (kHelmLeaseSeconds) or by a journey flown past the station's reach, the
+// ship holds where it is and is its standing policy's again, and the docks fly in one that holds a
+// berth. Leaving a helm the company does not hold is refused NotAuthorised.
+struct Helm
+{
+	std::string shipId;
+	bool take{false};
+};
+
+// What the pilot asks of the ship from the next step until the next Fly
+// (Jettison::Physics::FlightControls): each demand along or about the ship's axes in 127ths, -128 taken
+// as -127, so no value out of range or not a number crosses the wire; flight assist; and the venue
+// whose station its velocity is taken against, by ID since an entity differs between worlds, or none
+// for the ship's own frame. Refused NotAuthorised from a company not at the ship's helm, and
+// UnknownTarget for a venue whose station is not in the ship's frame. Each renews the helm's lease.
+struct Fly
+{
+	std::string shipId;
+	std::array<std::int8_t, 3> linear{};
+	std::array<std::int8_t, 3> angular{};
+	bool assist{true};
+	std::string referenceVenueId;
+};
+
+// The docked ship let go of its pad and lifted clear of it for its pilot to fly
+// (Jettison::Dock::ReleaseBerth with fly false), paying its arrears to the venue as Travel does.
+// Refused NotAuthorised from a company not at its helm, NotDocked for a ship not docked,
+// InsufficientFunds for arrears its company's account cannot pay, and InvalidQuantity for a venue's
+// account that cannot hold them.
+struct Undock
+{
+	std::string shipId;
+};
+
+inline constexpr std::string_view kHelm = "Manifest.Travel.Helm";
+inline constexpr std::string_view kFly = "Manifest.Travel.Fly";
+inline constexpr std::string_view kUndock = "Manifest.Travel.Undock";
+inline constexpr std::uint32_t kHelmVersion = 1;
+
+// How long a helm is held with no Fly before manifest.helm leaves it: five of the client's
+// once-a-second Fly, so a dropped pilot's ship goes back to its standing policy within seconds and a
+// few lost on the way do not (D-155).
+inline constexpr double kHelmLeaseSeconds = 5.0;
 
 // The most a drive of the mode's profile can sustain, in thousandths of g, to the nearest.
 std::uint32_t MostMilliG(const Jettison::Transit::MotionProfile &mode);
@@ -197,8 +254,10 @@ std::optional<std::int64_t> OverrideFine(
     const Jettison::Sim::SimWorld &world, const Content::ContentSet &content, entt::entity ship,
     std::string_view venueId);
 
-// The system, by the name the step's table gives it.
+// The systems, by the names the step's table gives them: the journeys', and the one that leaves a
+// helm whose lease has run out (World::HelmLease).
 inline constexpr std::string_view kSystem = "manifest.travel";
+inline constexpr std::string_view kHelmSystem = "manifest.helm";
 
 // The payloads, with Reflect, and the engine's movement types. Safe to call again.
 void RegisterTypes();
@@ -305,12 +364,12 @@ class Fleet
 	Revoker m_revoker;
 };
 
-// Attaches Jettison's physics, its spatial index, steering, the docks, the lanes and cruising, as the
-// step's table orders them; defines the content's pad classes, dock hulls, station layouts and the
-// scenario's star systems in them; and registers the Travel command and the manifest.travel system,
-// after dock and cruise. The world, the identities and the content must outlive the world's last
-// step, and the returned fleet lives as long as the world. Throws std::invalid_argument for a content
-// set with no scenario selected.
+// Attaches Jettison's helm (Ai::Helm::Attach), physics, its spatial index, steering, the docks, the
+// lanes and cruising, as the step's table orders them; defines the content's pad classes, dock hulls,
+// station layouts and the scenario's star systems in them; and registers the commands and the
+// manifest.travel system, after dock and cruise, with manifest.helm after it. The world, the identities
+// and the content must outlive the world's last step, and the returned fleet lives as long as the
+// world. Throws std::invalid_argument for a content set with no scenario selected.
 Fleet &Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content);

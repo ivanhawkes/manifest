@@ -315,6 +315,37 @@ A ship's job also records the fuel its journeys burn while its lot is aboard
 charges that fuel to the lot when the ship docks, at the company's last prices, and chooses each
 trade's burn ([D-107](decision-ledger.md#d-107)).
 
+### Flying by hand
+
+A company's player can take its ship's helm and fly it themselves
+([D-155](decision-ledger.md#d-155), [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md)).
+`Register` attaches Jettison's helm (`Ai::Helm::Attach`), and three principal's commands (version 1)
+hand the ship over:
+
+| Command | What it does |
+| --- | --- |
+| `Manifest.Travel.Helm` | Takes the ship's helm for its company's controller, or leaves it. Taken docked, in space with no journey under way, or `Arriving`, the berth kept and the landing the pilot's; refused `Travelling` while a journey is `Departing`, `Clearing`, `Cruising` or `Transiting`. A company holds one helm at a time. |
+| `Manifest.Travel.Fly` | The pilot's controls until the next: six demands in 127ths (-128 read as -127, so no value out of range or not a number crosses the wire), flight assist, and the venue whose station the ship's velocity is taken against, by ID, since an entity differs between worlds. Sent as `Physics::SetFlightControls`; refused from a company not at the helm. |
+| `Manifest.Travel.Undock` | Pays the ship's arrears to the venue, as `Travel` does, then `Dock::ReleaseBerth` with `fly` false: the docks lift it clear of its pad and leave it to its pilot ([docks: leaving](../../jettison/docs/docks.md#leaving)). Refused `NotDocked` for a ship not docked. |
+
+`Travel` from the helm to a venue whose station is within the ship's reach (where a cruise would
+bring it) is an approach by hand: no cruise and no fuel, the docking fee paid, and the pad asked for
+with `fly` false, so the docks clamp the ship once its pilot sets it down within the clamp's limits.
+To anywhere further, `Clearing` leaves the helm and the journey is flown as any other.
+
+A helm is held on a lease, `World::HelmLease` on the ship: `manifest.helm`, after
+`manifest.travel`, leaves it `kHelmLeaseSeconds` of simulated time after the take or the
+last `Fly`, which the client sends at least once a second. A dropped pilot's ship then holds station,
+its controls let go, and is its [standing policy](policies.md)'s again; the policy passes over a ship
+whose helm is held. Left while the ship holds or waits for a berth, the docks fly it in. The lease is
+saved and runs on simulated steps, so a replay leaves the helm in the same step, and the system's
+quiet is the lease's end, so a fast-forward wakes for it. The client's own fast-forward passes
+nothing while its player holds a helm ([client](client.md#the-model)).
+
+The docks take whether they fly a ship in only with its request for a berth, so a helm taken or left
+on the way in sets `Dock::Docking::fly` on the ship itself (a `shortcut:` in `Travel.cpp`, until
+Jettison's docks hand an approach over by a command).
+
 ## Using it
 
 From the console ([the console](console.md)), a journey at 50% thrust and 0.5 g. The thrust is a
@@ -412,8 +443,9 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-088](decision-ledger.md#d-088) (star systems and each hull's drive),
 [D-090](decision-ledger.md#d-090) (the cruise limited by acceleration),
 [D-107](decision-ledger.md#d-107) (the burn as a choice),
-[D-108](decision-ledger.md#d-108) (the torch and its two fuels) and
-[D-132](decision-ledger.md#d-132) (moongates and the fare scale). How it was built is in the
+[D-108](decision-ledger.md#d-108) (the torch and its two fuels),
+[D-132](decision-ledger.md#d-132) (moongates and the fare scale) and
+[D-155](decision-ledger.md#d-155) (handing the helm over). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
 
@@ -424,7 +456,7 @@ it.
   `spatial`, and Manifest's `space`.
 - Header: `source/game/travel/include/manifest/travel/Travel.h` (the command, `Profile`, `Burned`,
   `TonnesAboard`, `Fleet`, `Register`, `OpenStations`).
-- State: `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel` and `World::Refuel` in
+- State: `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel`, `World::Refuel` and `World::HelmLease` in
   `source/game/world/include/manifest/world/State.h`; `Content::FuelTuning`,
   `Content::DriveDefinition` and `Content::CruiseModel` in `source/game/content/include/manifest/content/Definitions.h`.
 - Refuelling and `SetRefuel`: `source/game/company/src/Company.cpp`.

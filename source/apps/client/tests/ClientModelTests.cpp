@@ -2,22 +2,34 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include <jettison/dock/Docks.h>
 #include <jettison/host/Session.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
+#include <jettison/physics/Components.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/sim/Snapshot.h>
+#include <manifest/space/Cruise.h>
+#include <manifest/space/StarSystem.h>
 
 #include <manifest/client/ClientModel.h>
 #include <manifest/host/Start.h>
@@ -460,4 +472,164 @@ TEST_CASE("The client's model reconnects to a server restarted on its port and r
 	CHECK_FALSE(model.Reconnecting());
 	CHECK(model.Buy("ItemFurs").status == Receipt::Status::Refused);
 	CHECK(model.LastResult() == Result::NotAuthorised);
+}
+
+
+namespace
+{
+// A test pilot: flight-assist demands in the ship's axes that bring it to a point in its frame and
+// hold it there, each axis no faster than the ship can stop in the way left, in the 127ths the
+// client sends. Sent when they change and at least once a second, which keeps the helm's lease.
+class Pilot
+{
+  public:
+	Pilot(ClientModel &model, Jettison::Sim::SimWorld &world, entt::entity ship)
+	    : m_model{model}, m_world{world}, m_ship{ship}
+	{
+	}
+
+	// Where the pilot makes for, each step: a point in a station's axes moves with it round its planet.
+	using Point = std::function<glm::dvec3()>;
+
+	// One step flown towards the point: how far off it the ship was.
+	double Toward(const Point &point)
+	{
+		const entt::registry &registry = m_world.Registry();
+		const Jettison::Sim::Transform &at = registry.get<Jettison::Sim::Transform>(m_ship);
+		const double most = registry.get<Jettison::Physics::Handling>(m_ship).maxSpeed;
+		const glm::dvec3 off = glm::conjugate(at.orientation) * (point() - at.position);
+		std::array<std::int8_t, 3> linear{};
+		for (glm::length_t axis = 0; axis < off.length(); ++axis)
+		{
+			const double away = std::abs(off[axis]);
+			const double speed = std::min({most, std::sqrt(2.0 * kBraking * away), kGain * away});
+			linear[static_cast<std::size_t>(axis)] =
+			    static_cast<std::int8_t>(std::copysign(std::round(speed / most * kFull), off[axis]));
+		}
+		const std::uint64_t now = m_world.Clock().Step();
+		if (linear != m_sent || now >= m_sentAt + kKeepAliveSteps)
+		{
+			(void)m_model.Fly({{}, linear, {}, true, "VenueKaupangr"});
+			m_sent = linear;
+			m_sentAt = now;
+		}
+		m_world.Step();
+		m_model.Refresh();
+		return glm::length(off);
+	}
+
+	// Flown to the point and stopped there, within the steps: whether it got there.
+	bool To(const Point &point, std::uint64_t steps = kMostSteps)
+	{
+		for (std::uint64_t step = 0; step < steps; ++step)
+			if (Toward(point) < kThere && Speed() < kStill)
+				return true;
+		return false;
+	}
+
+	double Speed() const
+	{
+		return glm::length(m_world.Registry().get<Jettison::Physics::Velocity>(m_ship).linear);
+	}
+
+  private:
+	// Two thirds of the least of the starter's thrusters' accelerations, in m/s², and how fast it is
+	// let close on a point a metre off.
+	static constexpr double kBraking = 10.0;
+	static constexpr double kGain = 1.0;
+	static constexpr double kFull = 127.0;
+	static constexpr std::uint64_t kKeepAliveSteps = 60;
+	static constexpr std::uint64_t kMostSteps = std::uint64_t{60} * 120;
+	static constexpr double kThere = 1.0;
+	static constexpr double kStill = 0.25;
+
+	ClientModel &m_model;
+	Jettison::Sim::SimWorld &m_world;
+	entt::entity m_ship;
+	std::array<std::int8_t, 3> m_sent{};
+	std::uint64_t m_sentAt{0};
+};
+} // namespace
+
+
+TEST_CASE(
+    "A test pilot takes the helm at Phestos, flies out past its reach and back, and lands by hand")
+{
+	const CompressedContent content;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({content.Path(), {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const entt::registry &registry = world.Registry();
+	const entt::entity ship =
+	    services.identities.Find(Manifest::World::Kind::Ship, model.View().ships.front().shipId);
+	const entt::entity station = services.fleet.StationOf(registry, "VenueKaupangr");
+	namespace Dock = Jettison::Dock;
+	namespace Sim = Jettison::Sim;
+
+	// Where the ship rests on its pad and which way is up from it, in the station's axes, which turn
+	// with it as it goes round its planet; and the point over the pad a pilot comes down from.
+	const auto stationAt = [&] { return registry.get<Sim::Transform>(station); };
+	const Sim::Transform resting = registry.get<Sim::Transform>(ship);
+	const glm::dquat toStation = glm::conjugate(stationAt().orientation);
+	const glm::dvec3 rest = toStation * (resting.position - stationAt().position);
+	const glm::dvec3 up = toStation * (resting.orientation * glm::dvec3{0.0, 1.0, 0.0});
+	const auto over = [&](double metres) -> Pilot::Point
+	{ return [&, metres] { return Sim::ToWorld(stationAt(), rest + up * metres); }; };
+	const entt::entity left = registry.get<Dock::Docking>(ship).berth;
+
+	// The helm taken on the pad, and the ship lifted off it.
+	REQUIRE(Answer(model, world, model.Helm(true)) == Result::Succeeded);
+	REQUIRE(Answer(model, world, model.Undock()) == Result::Succeeded);
+	Pilot pilot{model, world, ship};
+	const Pilot::Point lifted = over(Dock::kLiftHeight);
+	for (int step = 0; step < 60 * 10 && registry.all_of<Dock::Docking>(ship); ++step)
+		(void)pilot.Toward(lifted);
+	REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
+	CHECK(model.View().ships.front().dockedAt.empty());
+
+	// Out past the station's reach, straight up from the pad, and back to a point over it.
+	const Manifest::Space::StarSystem &system = services.fleet.Content().systems.front();
+	const int body = system.Find("VenueKaupangr");
+	REQUIRE(body >= 0);
+	const double reach =
+	    Manifest::Space::CruiseTravel::ArrivalDistance(system.bodies[static_cast<std::size_t>(body)]) +
+	    Manifest::Space::CruiseTravel::kStationReach;
+	const auto fromStation = [&]
+	{
+		return glm::distance(
+		    registry.get<Sim::Transform>(ship).position,
+		    registry.get<Sim::Transform>(station).position);
+	};
+	const Pilot::Point out = over(reach);
+	CHECK(pilot.To(out));
+	CHECK(fromStation() > reach);
+	CHECK(model.FastForward(std::chrono::seconds{1}) == 0);
+	constexpr double kOver = 200.0;
+	CHECK(pilot.To(over(kOver)));
+	CHECK(fromStation() < reach);
+
+	// Asked for a pad by Travel, within reach: an approach by hand, the pad the pilot's to land on.
+	REQUIRE(Answer(model, world, model.Travel("VenueKaupangr")) == Result::Succeeded);
+	for (int step = 0; step < 60 && model.View().ships.front().leg != "Arriving"; ++step)
+		(void)pilot.Toward(over(kOver));
+	REQUIRE(model.View().ships.front().leg == "Arriving");
+	CHECK(registry.get<Dock::Docking>(ship).berth == left);
+	CHECK_FALSE(registry.get<Dock::Docking>(ship).fly);
+	CHECK(pilot.To(over(kOver)));
+
+	// Down onto it, and clamped.
+	const Pilot::Point onIt = over(0.0);
+	for (int step = 0; step < 60 * 120 && registry.all_of<Dock::Docking>(ship) &&
+	                   registry.get<Dock::Docking>(ship).stage != Dock::Stage::Docked;
+	     ++step)
+		(void)pilot.Toward(onIt);
+	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
+	world.Step();
+	model.Refresh();
+	CHECK(model.View().ships.front().leg == "Arrived");
+	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
+	CHECK(Answer(model, world, model.Helm(false)) == Result::Succeeded);
 }

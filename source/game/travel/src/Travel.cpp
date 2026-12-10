@@ -1,6 +1,7 @@
 #include <manifest/travel/Travel.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -14,6 +15,7 @@
 
 #include <glm/geometric.hpp>
 
+#include <jettison/ai/Helm.h>
 #include <jettison/ai/Steering.h>
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
@@ -24,6 +26,7 @@
 #include <jettison/sim/Order.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
+#include <jettison/time/FixedStep.h>
 #include <jettison/transit/Portal.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
@@ -67,6 +70,9 @@ struct Rules
 	World::Identities &identities;
 	const Content::ContentSet &content;
 	Fleet fleet;
+
+	// kHelmLeaseSeconds in whole steps, rounded up.
+	std::uint64_t leaseSteps{0};
 };
 
 
@@ -335,6 +341,93 @@ void Burn(entt::registry &registry, entt::entity ship, const World::Fuel &burned
 }
 
 
+// Whether the ship is where a cruise to the station would bring it, or nearer.
+bool Near(
+    const entt::registry &registry, const Space::StarSystem &system, entt::entity ship,
+    entt::entity station)
+{
+	const int body = system.Find(registry.get<Physics::OnRails>(station).body);
+	JETTISON_VERIFY(body >= 0);
+	return glm::distance(
+	           registry.get<Sim::Transform>(ship).position,
+	           registry.get<Sim::Transform>(station).position) <
+	       Space::CruiseTravel::ArrivalDistance(system.bodies[static_cast<std::size_t>(body)]) +
+	           Space::CruiseTravel::kStationReach;
+}
+
+
+// Whether the docks fly the ship in to the berth it holds or waits for, or leave it to its pilot.
+// shortcut: the docks take this only with a request for a berth (Dock::RequestBerth::fly), so a helm
+// taken or left on the way in sets it on the ship's Docking here; a Dock command that hands an
+// approach over to a pilot and back replaces this.
+void FlownIn(entt::registry &registry, entt::entity ship, bool byDocks)
+{
+	if (auto *pDocking = registry.try_get<Dock::Docking>(ship);
+	    pDocking && pDocking->stage != Dock::Stage::Docked && pDocking->stage != Dock::Stage::Leaving)
+		pDocking->fly = byDocks;
+}
+
+
+// The ship back from its pilot's hands (D-155): its lease ended, and a berth it holds flown in to by
+// the docks, as a journey's is.
+void HandBack(entt::registry &registry, entt::entity ship)
+{
+	registry.remove<World::HelmLease>(ship);
+	FlownIn(registry, ship, true);
+}
+
+
+void Leave(SimWorld &world, entt::entity ship, const Sim::Controller &sender)
+{
+	world.Apply(Ai::LeaveHelm{sender, ship});
+	HandBack(world.Registry(), ship);
+}
+
+
+bool AtHelm(const entt::registry &registry, entt::entity ship, const Sim::Controller &pilot)
+{
+	const auto *pHelm = registry.try_get<Sim::Helm>(ship);
+	return pHelm && pHelm->controller == pilot;
+}
+
+
+// Whether a journey to the station is an approach by hand: the ship's helm held and the station
+// within its reach in its system.
+bool ByHand(
+    const entt::registry &registry, const Space::StarSystem *pSystem, entt::entity ship,
+    entt::entity station)
+{
+	return registry.all_of<Sim::Helm>(ship) && pSystem &&
+	       registry.get<Sim::InFrame>(station).frame == Sim::FrameId(pSystem->name) &&
+	       Near(registry, *pSystem, ship, station);
+}
+
+
+// The ship's arrears paid from the account to the venue it is docked at, as it leaves (D-097): the
+// account and the venue's checked first.
+void PayArrears(SimWorld &world, const Rules &rules, entt::entity ship, World::Account &payer)
+{
+	entt::registry &registry = world.Registry();
+	const auto *pArrears = registry.try_get<World::Arrears>(ship);
+	if (!pArrears)
+		return;
+	const World::Ship &record = registry.get<World::Ship>(ship);
+	const std::int64_t owed = pArrears->owed;
+	payer.balance -= owed;
+	registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, record.dockedAt))
+	    .balance += owed;
+	registry.remove<World::Arrears>(ship);
+	if (owed > 0)
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "arrears",
+		        .companyId = record.companyId,
+		        .shipId = registry.get<World::Identity>(ship).id,
+		        .placeId = record.dockedAt,
+		        .credits = -owed});
+}
+
+
 Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Travel &travel)
 {
 	entt::registry &registry = world.Registry();
@@ -391,6 +484,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	const std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
 	if (!jumps.empty() && overridden)
 		return Result::InvalidQuantity;
+	const bool byHand =
+	    ByHand(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
 	const std::string target = jumps.empty() ? travel.venueId : jumps.front().gate;
 	const double metres =
 	    way ? way->hops.front().metres
@@ -405,14 +500,14 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	    balance < fee || balance - fee < owed || balance - fee - owed < toll)
 		return Result::InsufficientFunds;
 
-	// The burn and the leg's fuel, for a drive with a profile (D-107, D-108), refuelled first at the
-	// venue it leaves, keeping back what it pays as it starts.
+	// The burn and the leg's fuel, for a drive with a profile (D-107, D-108) and a leg it cruises,
+	// refuelled first at the venue it leaves, keeping back what it pays as it starts.
 	auto *pDrive = registry.try_get<Space::CruiseDrive>(ship);
 	std::optional<Jettison::Transit::MotionProfile> flown;
 	Space::CruiseDrive drive;
 	World::Fuel burned{};
 	Result result = Result::Succeeded;
-	if (pDrive && pDrive->profile)
+	if (pDrive && pDrive->profile && !byHand)
 	{
 		const auto authored = rules.content.drives.find(Content::RegistryName(record.hullId));
 		const Jettison::Transit::MotionProfile &mode =
@@ -488,7 +583,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 
 	// The fine as far as what is left covers it, the rest owed (D-140).
 	const std::int64_t finePaid = std::min(fine, account.balance - fee - owed - toll);
-	account.balance -= fee + owed + finePaid + toll;
+	account.balance -= fee + finePaid + toll;
 	const auto charge = [&](std::string_view what, const std::string &place, const std::string &to,
 	                        std::int64_t credits)
 	{
@@ -503,7 +598,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 			        .credits = -credits});
 	};
 	charge("docking", travel.venueId, {}, fee);
-	charge("arrears", record.dockedAt, {}, owed);
+	PayArrears(world, rules, ship, account);
 	charge("fine", record.dockedAt, travel.venueId, finePaid);
 	for (const Content::Jump &jump : jumps)
 		charge("toll", jump.gate, jump.arrivalGate, jump.toll);
@@ -513,11 +608,6 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		Inflict(
 		    world, rules, record.companyId, *Content::DriveOf(rules.content, record.hullId)->override,
 		    *overridden, finePaid);
-	if (pLeft)
-	{
-		pLeft->balance += owed;
-		registry.remove<World::Arrears>(ship);
-	}
 	if (flown)
 	{
 		*pDrive = std::move(drive);
@@ -673,32 +763,17 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 }
 
 
-// The pad asked for at the destination, its station flying the ship in.
+// The pad asked for at the destination, its station flying the ship in unless its pilot does.
 void Ask(
     SimWorld &world, World::Journey &journey, entt::entity ship, entt::entity station,
     const Sim::Controller &sender)
 {
-	world.Apply(Dock::RequestBerth{sender, ship, station, true});
+	world.Apply(Dock::RequestBerth{sender, ship, station, !world.Registry().all_of<Sim::Helm>(ship)});
 	const auto *docking = world.Registry().try_get<Dock::Docking>(ship);
 	if (docking && docking->platform == station)
 		journey.leg = Leg::Arriving;
 	else
 		Fail(journey, Failure::PadRefused);
-}
-
-
-// Whether the ship is where a cruise to the station would bring it, or nearer.
-bool Near(
-    const entt::registry &registry, const Space::StarSystem &system, entt::entity ship,
-    entt::entity station)
-{
-	const int body = system.Find(registry.get<Physics::OnRails>(station).body);
-	JETTISON_VERIFY(body >= 0);
-	return glm::distance(
-	           registry.get<Sim::Transform>(ship).position,
-	           registry.get<Sim::Transform>(station).position) <
-	       Space::CruiseTravel::ArrivalDistance(system.bodies[static_cast<std::size_t>(body)]) +
-	           Space::CruiseTravel::kStationReach;
 }
 
 
@@ -746,17 +821,21 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			const Space::StarSystem *system = SystemOf(registry, rules.content, ship);
 			if (!system)
 				return Fail(journey, Failure::CruiseRefused);
-			if (journey.gate.empty())
+			if (journey.gate.empty() && Near(registry, *system, ship, station))
+				return Ask(world, journey, ship, station, sender);
+
+			// Further, navigation flies it, not its pilot (D-155).
+			if (registry.all_of<Sim::Helm>(ship))
+				Leave(world, ship, sender);
+			if (!journey.gate.empty())
 			{
-				if (Near(registry, *system, ship, station))
-					return Ask(world, journey, ship, station, sender);
-			}
-			else if (const entt::entity gate =
-			             Space::Gates::FindGate(registry, Sim::FrameId(system->name), journey.gate);
-			         gate != entt::null && Near(registry, *system, ship, gate))
-			{
-				journey.leg = Leg::Transiting;
-				return;
+				const entt::entity gate =
+				    Space::Gates::FindGate(registry, Sim::FrameId(system->name), journey.gate);
+				if (gate != entt::null && Near(registry, *system, ship, gate))
+				{
+					journey.leg = Leg::Transiting;
+					return;
+				}
 			}
 
 			// Within a station's reach: flown out, or still flying out, its flight planned again if it
@@ -910,6 +989,148 @@ Result FareScaleSet(SimWorld &world, const Rules &rules, const Actor &actor, con
 	}
 	return Result::UnknownTarget;
 }
+
+// Helm, from the ship's company, checked before it writes.
+Result Helmed(SimWorld &world, const Rules &rules, const Actor &actor, const Helm &helm)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, helm.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const Sim::Controller pilot = ControllerOf(registry.get<World::Ship>(ship).companyId);
+	if (!helm.take)
+	{
+		if (!AtHelm(registry, ship, pilot))
+			return Result::NotAuthorised;
+		Leave(world, ship, pilot);
+		return Result::Succeeded;
+	}
+	if (const auto *pJourney = registry.try_get<World::Journey>(ship);
+	    pJourney && !pJourney->Ended() && pJourney->leg != Leg::Arriving)
+		return Result::Travelling;
+	world.Apply(Ai::TakeHelm{pilot, ship});
+	if (!AtHelm(registry, ship, pilot))
+		return Result::NotAuthorised;
+	FlownIn(registry, ship, false);
+	registry.emplace_or_replace<World::HelmLease>(ship, world.Clock().Step() + rules.leaseSteps);
+	return Result::Succeeded;
+}
+
+
+// A demand's share of full from its 127ths.
+glm::vec3 Demand(const std::array<std::int8_t, 3> &steps)
+{
+	constexpr int kFull = std::numeric_limits<std::int8_t>::max();
+	glm::vec3 demand{0.0f};
+	for (glm::length_t axis = 0; axis < demand.length(); ++axis)
+		demand[axis] =
+		    static_cast<float>(std::max<int>(steps[static_cast<std::size_t>(axis)], -kFull)) /
+		    static_cast<float>(kFull);
+	return demand;
+}
+
+
+// Fly, from the company at the ship's helm, checked before it writes.
+Result Flown(SimWorld &world, const Rules &rules, const Actor &actor, const Fly &fly)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, fly.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const Sim::Controller pilot = ControllerOf(registry.get<World::Ship>(ship).companyId);
+	if (!AtHelm(registry, ship, pilot))
+		return Result::NotAuthorised;
+	entt::entity reference = entt::null;
+	if (!fly.referenceVenueId.empty())
+	{
+		reference = rules.fleet.StationOf(registry, fly.referenceVenueId);
+		if (reference == entt::null ||
+		    Sim::FrameOf(registry, reference) != Sim::FrameOf(registry, ship) ||
+		    Physics::LocalFrameOf(registry, reference) != Physics::LocalFrameOf(registry, ship))
+			return Result::UnknownTarget;
+	}
+	world.Apply(
+	    Physics::SetFlightControls{
+	        pilot, ship, {Demand(fly.linear), Demand(fly.angular), fly.assist, reference}});
+	registry.emplace_or_replace<World::HelmLease>(ship, world.Clock().Step() + rules.leaseSteps);
+	return Result::Succeeded;
+}
+
+
+// Undock, from the company at the ship's helm, checked before it writes.
+Result Undocked(SimWorld &world, const Rules &rules, const Actor &actor, const Undock &undock)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, undock.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	World::Ship &record = registry.get<World::Ship>(ship);
+	const Sim::Controller pilot = ControllerOf(record.companyId);
+	if (!AtHelm(registry, ship, pilot))
+		return Result::NotAuthorised;
+	const auto *pDocking = registry.try_get<Dock::Docking>(ship);
+	if (record.dockedAt.empty() || !pDocking || pDocking->stage != Dock::Stage::Docked)
+		return Result::NotDocked;
+	const auto *pArrears = registry.try_get<World::Arrears>(ship);
+	const std::int64_t owed = pArrears ? pArrears->owed : 0;
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId));
+	if (account.balance < owed)
+		return Result::InsufficientFunds;
+	if (owed >
+	    Core::kMaxCredits -
+	        registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, record.dockedAt))
+	            .balance)
+		return Result::InvalidQuantity;
+	world.Apply(Dock::ReleaseBerth{pilot, ship, false});
+	JETTISON_VERIFY(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Leaving);
+	PayArrears(world, rules, ship, account);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "undock",
+	        .companyId = record.companyId,
+	        .shipId = undock.shipId,
+	        .placeId = record.dockedAt});
+	record.dockedAt.clear();
+	return Result::Succeeded;
+}
+
+
+// Each helm whose lease has run out left, in entity order, the ship holding where it is for its
+// standing policy; and a ship whose helm was left another way, by its company taking another,
+// handed back.
+void Expire(SimWorld &world)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
+	std::vector<entt::entity> ships;
+	for (const auto [ship, lease] : registry.view<const World::HelmLease>().each())
+		if (now >= lease.endsAt || !registry.all_of<Sim::Helm>(ship))
+			ships.push_back(ship);
+	Sim::SortByEntity(ships);
+	for (const entt::entity ship : ships)
+		if (registry.all_of<Sim::Helm>(ship))
+			Leave(world, ship, {});
+		else
+			HandBack(registry, ship);
+}
+
+
+// The first step a lease runs out in (Jettison::Sim::Quiet).
+std::uint64_t ExpireNext(const SimWorld &world)
+{
+	const entt::registry &registry = world.Registry();
+	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
+	for (const auto [ship, lease] : registry.view<const World::HelmLease>().each())
+		next = std::min(next, registry.all_of<Sim::Helm>(ship) ? lease.endsAt : world.Clock().Step());
+	return next;
+}
 } // namespace
 
 
@@ -932,6 +1153,17 @@ void RegisterTypes()
 		RegisterType<SetFareScale>("Manifest.Travel.SetFareScale")
 		    .Field<&SetFareScale::gateId>("gateId", Attribute::Saved)
 		    .Field<&SetFareScale::scaleBps>("scaleBps", Attribute::Saved);
+		RegisterType<Helm>("Manifest.Travel.Helm")
+		    .Field<&Helm::shipId>("shipId", Attribute::Saved)
+		    .Field<&Helm::take>("take", Attribute::Saved);
+		RegisterType<Fly>("Manifest.Travel.Fly")
+		    .Field<&Fly::shipId>("shipId", Attribute::Saved)
+		    .Field<&Fly::linear>("linear", Attribute::Saved)
+		    .Field<&Fly::angular>("angular", Attribute::Saved)
+		    .Field<&Fly::assist>("assist", Attribute::Saved)
+		    .Field<&Fly::referenceVenueId>("referenceVenueId", Attribute::Saved);
+		RegisterType<Undock>("Manifest.Travel.Undock")
+		    .Field<&Undock::shipId>("shipId", Attribute::Saved);
 		return true;
 	}();
 	(void)registered;
@@ -1248,6 +1480,7 @@ Fleet &Register(
 	world.RegisterComponent<Sim::Transform>();
 	world.RegisterComponent<Sim::InFrame>();
 	world.RegisterComponent<Sim::ControlledBy>();
+	Ai::Helm::Attach(world);
 	Physics::PhysicsWorld &physics = Physics::PhysicsWorld::Attach(world);
 	Ai::Steering::Attach(world, physics, Jettison::Spatial::FrameIndices::Attach(world));
 	Dock::Docks &docks = Dock::Docks::Attach(world, physics);
@@ -1271,7 +1504,10 @@ Fleet &Register(
 		gates.DefineStarSystem(system);
 	}
 
-	auto rules = std::make_shared<Rules>(identities, content, Fleet{docks, physics, gates, content});
+	auto rules = std::make_shared<Rules>(
+	    identities, content, Fleet{docks, physics, gates, content},
+	    Jettison::Time::StepsFor(kHelmLeaseSeconds, world.FixedStep(), Jettison::Time::StepRounding::Up)
+	        .value());
 	requests.Register<Travel>(
 	    std::string{kTravel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Travel &travel)
@@ -1280,25 +1516,49 @@ Fleet &Register(
 	    std::string{kSetFareScale}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFareScale &set)
 	    { return FareScaleSet(target, *rules, actor, set); });
+	requests.Register<Helm>(
+	    std::string{kHelm}, kHelmVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Helm &helm)
+	    { return Helmed(target, *rules, actor, helm); });
+	requests.Register<Fly>(
+	    std::string{kFly}, kHelmVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Fly &fly)
+	    { return Flown(target, *rules, actor, fly); });
+	requests.Register<Undock>(
+	    std::string{kUndock}, kHelmVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Undock &undock)
+	    { return Undocked(target, *rules, actor, undock); });
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What its engine commands write, besides its own.
-	     .access = Access::Of<
-	                   World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
-	                   Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
-	                   Space::Gate, Sim::InFrame>()
-	                   .Writing<
-	                       World::Journey, World::Ship, World::Fuel, World::Job, Dock::Docking,
-	                       Dock::Berth, Dock::Platform, Ai::Destination, Space::Cruising,
-	                       Sim::Transform, Physics::Body, Physics::Velocity, Physics::LocalFrame,
-	                       Physics::OnRails, Space::Transit, Space::Gate>(),
+	     .access =
+	         Access::Of<
+	             World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
+	             Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
+	             Space::Gate, Sim::InFrame, Sim::Helm>()
+	             .Writing<
+	                 World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
+	                 Dock::Docking, Dock::Berth, Dock::Platform, Ai::Destination, Space::Cruising,
+	                 Sim::Transform, Sim::Helm, Physics::Body, Physics::Velocity, Physics::LocalFrame,
+	                 Physics::OnRails, Physics::FlightControls, Space::Transit, Space::Gate>(),
 	     .after =
 	         {std::string{Dock::Docks::kSystemName}, std::string{Space::CruiseTravel::kSystemName},
 	          std::string{Space::Gates::kSystemName}},
 	     .run = [rules, &world](entt::registry &, double) { AdvanceAll(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return AdvanceNext(target, *rules); }});
+	world.RegisterSystem(
+	    {.name = std::string{kHelmSystem},
+	     .phase = Jettison::Ecs::TickPhase::Simulation,
+	     // What LeaveHelm writes, besides its own.
+	     .access = Access::Of<World::HelmLease, Sim::Helm, Dock::Docking>()
+	                   .Writing<
+	                       World::HelmLease, Sim::Helm, Dock::Docking, Physics::FlightControls,
+	                       Ai::Destination>(),
+	     .after = {std::string{kSystem}},
+	     .run = [&world](entt::registry &, double) { Expire(world); }},
+	    {.next = [](const SimWorld &target) { return ExpireNext(target); }});
 	return rules->fleet;
 }
 

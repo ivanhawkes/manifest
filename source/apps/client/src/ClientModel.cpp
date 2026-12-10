@@ -11,6 +11,7 @@
 #include <jettison/core/Log.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Controller.h>
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/client/ServerPicker.h>
@@ -735,6 +736,35 @@ Receipt ClientModel::Travel(std::string venueId)
 }
 
 
+Receipt ClientModel::Helm(bool take)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	namespace Journeys = Manifest::Travel;
+	return Send(
+	    Journeys::kHelm, Journeys::kHelmVersion, Journeys::Helm{m_screen.ships.front().shipId, take});
+}
+
+
+Receipt ClientModel::Fly(Manifest::Travel::Fly controls)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	controls.shipId = m_screen.ships.front().shipId;
+	return Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls);
+}
+
+
+Receipt ClientModel::Undock()
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	namespace Journeys = Manifest::Travel;
+	return Send(
+	    Journeys::kUndock, Journeys::kHelmVersion, Journeys::Undock{m_screen.ships.front().shipId});
+}
+
+
 Receipt ClientModel::Refill()
 {
 	if (m_screen.ships.empty())
@@ -907,6 +937,10 @@ std::uint64_t ClientModel::FastForward(std::chrono::nanoseconds budget)
 {
 	if (!m_screen.fastForward || m_pWorld == nullptr)
 		return 0;
+	for (const auto [entity, ship, helm] :
+	     m_pWorld->Registry().view<const World::Ship, const Jettison::Sim::Helm>().each())
+		if (ship.companyId == m_screen.companyId)
+			return 0;
 	const auto until = std::chrono::steady_clock::now() + budget;
 	const auto most = static_cast<std::uint64_t>(kMostSeconds / m_pWorld->FixedStep());
 	std::uint64_t taken = 0;

@@ -20,6 +20,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/remote/Client.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Travel.h>
 
 namespace Manifest::Client
 {
@@ -354,6 +355,16 @@ class ClientModel
 
 	Command::Receipt Travel(std::string venueId);
 
+	// The ship's helm taken or left (Travel::Helm); the pilot's controls, the ship's ID filled in
+	// (Travel::Fly), which a client at the helm sends at least once a second to keep its lease
+	// (Travel::kHelmLeaseSeconds); and the ship let go of its pad for its pilot to fly
+	// (Travel::Undock).
+	Command::Receipt Helm(bool take);
+
+	Command::Receipt Fly(Manifest::Travel::Fly controls);
+
+	Command::Receipt Undock();
+
 	// The ship's life support resupplied where it is docked: its tanks refilled, its scrubbers
 	// replaced; and whether it, or the ship named, refuels as it docks.
 	Command::Receipt Refill();
@@ -403,7 +414,8 @@ class ClientModel
 	// The world stepped on while a journey is under way, its quiet steps passed over
 	// (Jettison::Sim::SimWorld::FastForward), for at most the budget and to no further than the step
 	// the journey ends at: the steps taken. A frame calls it once; nothing is taken with fast-forward
-	// off, no journey under way or over a connection, whose server steps its own world.
+	// off, no journey under way, a helm the player holds, whose ship is flown in real time, or over a
+	// connection, whose server steps its own world.
 	std::uint64_t FastForward(std::chrono::nanoseconds budget);
 
   private:

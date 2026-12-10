@@ -124,7 +124,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a region | `Region`, `Knowledge`, `Facilities`, `Development` | planet, civilisation, governor, population, health, happiness, wage-tax rate; skills and recipes; facilities; a player governor's development policy | [governance](governance.md), [economy](economy.md) |
 | a gate | `GateFare` | its name, operator and kind, and its fare scale | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
-| a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
+| a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
 | an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
 | a market | `Sales`, `Fees`, `Pricing` | ships' recent trades and last sales; posted charges; the fee level | [trading](trading.md), [stations](stations.md) |
@@ -133,8 +133,8 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 
 Goods are counted in whole [totes](glossary.md#tote) and money in whole credits; a price is a
 [decimal price](glossary.md#decimal-price) saved as its raw microcredits, never as a `double`.
-`Travel::Register` attaches 19 engine components after these, a ship's place in space (transforms,
-bodies, docking, lanes and cruise, and the mark of a ship that came out of a cruise at rest; see
+`Travel::Register` attaches 23 engine components after these, a ship's place in space (transforms,
+who holds its helm, bodies, docking, lanes and cruise, and the mark of a ship that came out of a cruise at rest; see
 [travel](travel.md) and [space](space.md#cruising)). The world's three services, in the
 order they are added, are `Manifest.Identities` (the ID counters), `Manifest.Requests` (the
 request ledger) and Jettison's `physics`. The host suite pins both lists

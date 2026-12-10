@@ -647,6 +647,7 @@ void RegisterTypes()
 		    .Field<&GateFare::operatorId>("operatorId", kSaved)
 		    .Field<&GateFare::moongate>("moongate", kSaved)
 		    .Field<&GateFare::scaleBps>("scaleBps", kSaved);
+		RegisterType<HelmLease>("Manifest.World.HelmLease").Field<&HelmLease::endsAt>("endsAt", kSaved);
 		RegisterType<Account>("Manifest.World.Account").Field<&Account::balance>("balance", kSaved);
 		RegisterType<Ship>("Manifest.World.Ship")
 		    .Field<&Ship::companyId>("companyId", kSaved)

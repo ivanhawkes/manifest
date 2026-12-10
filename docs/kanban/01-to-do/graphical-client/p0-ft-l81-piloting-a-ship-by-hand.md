@@ -21,16 +21,24 @@ locally and on a server, and a suite flies the same with no window.
 
 ## What remains
 
-The engine has the parts; Manifest composes none of them for a player yet.
+The engine has the parts; Manifest composes some of them for a player.
 
 - **The engine's:** vehicle handling and the one at its helm (`Physics.Handling`, `FlightControls`,
   `Sim::Helm`), input that flies alike from a keyboard, a gamepad and a HOTAS (the input and physics
   suites), and a berth's approach, clamp and release ([docks](../../../../../jettison/docs/docks.md)).
   The retired space sample flew them so, with a flight stage in its smoke run, before the space
   extraction (Jettison's [space extraction](../../../../../jettison/docs/history/space-extraction.md)).
-- **Manifest's:** a helm in the client, its input context and a flight view; handing a ship between
-  the player's hands and its standing policy, navigation and journeys; how the fast-forward of a
-  journey stands with a ship flown in real time.
+- **Done, S3 (2026-12-10):** handing a ship between the player's hands and its standing policy,
+  navigation and journeys, and flying with no window locally: the travel module's `Helm`, `Fly` and
+  `Undock`, the helm's lease, and the client's local fast-forward passing nothing at the helm
+  ([D-155](../../../decision-ledger.md#d-155), [travel: flying by hand](../../../travel.md#flying-by-hand)).
+  The `client_model` suite's test pilot takes the helm at Phestos, undocks, flies out past the
+  station's reach and back, asks for a pad with `Travel` and lands on it by hand.
+- **Manifest's, still to do:** a helm in the client, its input context and a flight view; flying on a
+  server, the client predicting its ship and pulled back to the server's; damage for a landing too
+  fast.
+- **Jettison's, open:** no command hands a berth's approach from the docks to a pilot and back, so
+  `Travel.cpp` sets `Dock::Docking::fly` itself as the helm changes hands (a `shortcut:`).
 
 ## Decided (the user's, 2026-12-10)
 

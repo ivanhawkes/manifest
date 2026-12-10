@@ -30,7 +30,8 @@ of the owner's ships is docked at its venue and stale otherwise; how reports are
 `manifest.policy` is a native system of the [step](glossary.md#step). It runs after
 `manifest.brokers` and before Jettison's movement systems (`spatial` onwards), so a journey it
 starts is flown that same step and a buy meets the brokers' fresh quotes. The full order is in
-[the architecture](architecture.md). Each step it takes every ship whose policy is enabled, in
+[the architecture](architecture.md). Each step it takes every ship whose policy is enabled, but for
+one whose helm its player holds ([D-155](decision-ledger.md#d-155)), in
 entity order, and lets its job make up to four decisions (`kMaxDecisions`): choosing can lead at
 once to buying where the ship is docked, or a blocked job's retry to choosing.
 
@@ -243,7 +244,8 @@ The world can [fast-forward](glossary.md#fast-forward) over steps no system need
 ([Jettison simulation](../../jettison/docs/simulation.md#quiet-steps-and-fast-forward)).
 `manifest.policy` says when it next must run: the current step while any enabled job is choosing, trading or has a journey ended; a
 blocked job's retry step; and never while every enabled job is on a journey under way,
-which travel's own quiet wakes the world for.
+which travel's own quiet wakes the world for, or its ship at a player's helm, which the helm's lease
+does ([travel: flying by hand](travel.md#flying-by-hand)).
 
 ### NPC traders
 

@@ -569,6 +569,15 @@ struct GateFare
 	bool operator==(const GateFare &) const = default;
 };
 
+// A ship's helm held by its company's player (Jettison::Sim::Helm), and the step manifest.helm leaves
+// it at if no Fly comes first (Travel::kHelmLeaseSeconds, D-155).
+struct HelmLease
+{
+	std::uint64_t endsAt{0};
+
+	bool operator==(const HelmLease &) const = default;
+};
+
 // An employer's batches under way, at most one a market row it makes, in (venue, item) order; and its
 // withholding's carry, the part of a credit withheld toward the next whole one, in 1 / kWholeBps of a
 // credit, below kWholeBps, shared by its batches and kept across a change of rate; and what is left of
