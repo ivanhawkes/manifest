@@ -365,6 +365,7 @@ TEST_CASE(
 	        "gates",
 	        std::string{Travel::kSystem},
 	        std::string{Travel::kHelmSystem},
+	        std::string{Travel::kDamageSystem},
 	        std::string{Company::kLifeSupportSystem},
 	        std::string{Company::kPricingSystem},
 	        std::string{Company::kBerthSystem},

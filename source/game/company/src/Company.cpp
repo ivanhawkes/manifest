@@ -1684,7 +1684,7 @@ void RegisterCommands(
 	                   World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
 	                   World::Debts>()
 	                   .Writing<World::Account, World::Arrears, World::Job, World::Debts>(),
-	     .after = {std::string{kPricingSystem}},
+	     .after = {std::string{kPricingSystem}, std::string{Travel::kDamageSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});
 }

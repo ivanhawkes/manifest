@@ -349,7 +349,8 @@ Jettison's docks hand an approach over by a command).
 #### Hard contacts
 
 A hull that meets anything too hard is billed for its repair ([D-156](decision-ledger.md#d-156)), whoever
-is at the helm. `manifest.damage`, after `physics` and `manifest.travel`, reads `PhysicsWorld::Contacts()`
+is at the helm. `manifest.damage`, after `physics` and `manifest.travel` and before `manifest.berths`, which reads the
+arrears it adds to, reads `PhysicsWorld::Contacts()`
 for the step: each contact that began, was not a sensor's and closed at `damage.safeSpeed` (2 m/s) or more
 bills each ship in it, its own hull, `damage.creditsPerTonneSpeedSquared` (50) credits for each tonne of
 `mass` and each square metre a second its closing speed is past the safe one: 9,000 at 5 m/s and 64,000 at
@@ -364,6 +365,9 @@ bills each ship in it, its own hull, `damage.creditsPerTonneSpeedSquared` (50) c
   until paid (`Travel` and `Undock` take it with the berth debt, refused `InsufficientFunds` for less), growing
   by the venue's daily interest, and seized for after `charges.seizureGraceDays`
   ([stations: arrears and seizure](stations.md#arrears-and-seizure)).
+- **The docks' own landings are billed too.** In the fixture's run an NPC trader's flown descent onto Vingolf's
+  deck met it at 3.2 and then 3.75 m/s, 1,454 and 3,063 credits, because the docks' autopilot comes down
+  faster than it should there; that is Jettison's to fix, not a reason to exempt it here.
 - **Damage changes nothing else:** the ship flies as before and is never wrecked.
 - **Whole credits, deterministically.** The closing speed, a float from physics, is taken to the nearest
   millimetre a second, the one conversion; the rest is integer arithmetic held in 128 bits, a bill past the

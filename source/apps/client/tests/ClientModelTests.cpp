@@ -682,7 +682,7 @@ TEST_CASE(
 	CHECK_FALSE(registry.all_of<Manifest::World::Arrears>(ship));
 
 	// Lifted again and asked for the pad, the pilot dives at it at 6 m/s: the hull's bill, 16,000 at
-	// the starter's 20 tonnes, is the ship's arrears at Phestos once it is clamped.
+	// the starter's 20 tonnes, is the ship's arrears at Phestos.
 	REQUIRE(Answer(model, world, model.Undock()) == Result::Succeeded);
 	for (int step = 0; step < 60 * 10 && registry.all_of<Dock::Docking>(ship); ++step)
 		(void)pilot.Toward(lifted);
@@ -692,22 +692,16 @@ TEST_CASE(
 		(void)pilot.Toward(lifted);
 	REQUIRE(model.View().ships.front().leg == "Arriving");
 	constexpr double kHotDogSpeed = 6.0;
-	for (int step = 0; step < 60 * 30 && !registry.all_of<Manifest::World::Damage>(ship); ++step)
+	// The hull's contact at the pad, the one that clamps it, is the step the bill is made in, and a
+	// ship docked has it as arrears at once.
+	for (int step = 0; step < 60 * 30 && !registry.all_of<Manifest::World::Arrears>(ship); ++step)
 		pilot.Dive(kHotDogSpeed);
-	REQUIRE(registry.all_of<Manifest::World::Damage>(ship));
-	CHECK(pilot.To(over(kOver)));
-	for (int step = 0; step < 60 * 120 && registry.all_of<Dock::Docking>(ship) &&
-	                   registry.get<Dock::Docking>(ship).stage != Dock::Stage::Docked;
-	     ++step)
-		(void)pilot.Toward(onIt);
+	REQUIRE(registry.all_of<Manifest::World::Arrears>(ship));
 	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
-	world.Step();
 	model.Refresh();
 	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
 	CHECK_FALSE(registry.all_of<Manifest::World::Damage>(ship));
-	REQUIRE(registry.all_of<Manifest::World::Arrears>(ship));
-	CHECK(registry.get<Manifest::World::Arrears>(ship).owed >= 4'000);
-	CHECK(registry.get<Manifest::World::Arrears>(ship).owed <= 64'000);
+	CHECK(registry.get<Manifest::World::Arrears>(ship).owed == doctest::Approx(16'000).epsilon(0.1));
 	CHECK(Answer(model, world, model.Helm(false)) == Result::Succeeded);
 	CHECK_FALSE(model.AtHelm());
 	CHECK_FALSE(model.Readout().held);

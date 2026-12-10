@@ -8,6 +8,9 @@
 #include <string>
 #include <string_view>
 
+#include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/Element.h>
+
 #include <jettison/app/Fonts.h>
 #include <jettison/host/Session.h>
 #include <jettison/net/Key.h>
@@ -277,18 +280,28 @@ TEST_CASE("The helm's HUD shows the ship's speed and berth while the player hold
 	redraw();
 	REQUIRE(game.Model()->AtHelm());
 	CHECK(ui.IsShown(helm));
+	// Each of a pair of spans is in the document, and RmlUi hides the one its condition refuses.
+	const auto shown = [&](std::string_view id)
+	{
+		const Rml::Element *pElement = ui.Context().GetRootElement()->GetElementById(std::string{id});
+		return pElement != nullptr && pElement->IsVisible();
+	};
 	CHECK(ui.ElementText(helm, "helm-speed") == "0.0");
-	CHECK(ui.ElementText(helm, "helm-assist") == "Flight assist: on");
+	CHECK(ui.ElementText(helm, "helm-assist-on") == "Flight assist: on");
+	CHECK(shown("helm-assist-on"));
+	CHECK_FALSE(shown("helm-assist-off"));
 
 	// Docked, it rests on its berth: every limit is met.
 	CHECK_FALSE(ui.ElementText(helm, "helm-distance").empty());
-	CHECK(ui.ElementText(helm, "helm-across").ends_with("met"));
-	CHECK_FALSE(ui.ElementText(helm, "helm-across").ends_with("not met"));
-	CHECK(ui.ElementText(helm, "helm-closing").ends_with("met"));
+	CHECK(ui.ElementText(helm, "helm-across-met") == "met");
+	CHECK(shown("helm-across-met"));
+	CHECK_FALSE(shown("helm-across-unmet"));
+	CHECK(shown("helm-closing-met"));
+	CHECK_FALSE(shown("helm-closing-unmet"));
 	CHECK(ui.Problems() == 0);
 	ui.SetLanguage("de");
 	ui.Update(0.0);
-	CHECK(ui.ElementText(helm, "helm-assist") == "Flugassistent: an");
+	CHECK(ui.ElementText(helm, "helm-assist-on") == "Flugassistent: an");
 	CHECK(ui.ElementText(helm, "helm-speed") == "0,0");
 	ui.SetLanguage("en");
 
