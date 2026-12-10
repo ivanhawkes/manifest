@@ -17,6 +17,7 @@ manifest_add_module(procurement
 		Jettison::Sim
 	PRIVATE_LIBRARIES
 		Jettison::Core
+		Jettison::Math
 		Jettison::Profile
 		Jettison::Reflect
 )

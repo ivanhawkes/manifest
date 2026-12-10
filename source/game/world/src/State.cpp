@@ -6,6 +6,7 @@
 #include <iterator>
 #include <tuple>
 
+#include <jettison/math/Integer.h>
 #include <jettison/reflect/Reflect.h>
 
 #include <manifest/world/Identities.h>
@@ -351,8 +352,10 @@ std::int64_t Share(std::int64_t whole, std::uint64_t n, std::uint64_t t)
 {
 	if (n >= t || whole <= 0)
 		return n >= t ? whole : 0;
-	return static_cast<std::int64_t>(
-	    (static_cast<__int128>(whole) * n + static_cast<__int128>(t) - 1) / t);
+	return Jettison::Math::MulDiv(
+	           whole, static_cast<std::int64_t>(n), static_cast<std::int64_t>(t),
+	           Jettison::Math::Round::Up)
+	    .value();
 }
 
 
@@ -557,13 +560,10 @@ std::int64_t Owed(const Tender &tender)
 {
 	if (tender.totes == 0)
 		return 0;
-
-	// Exactly, with T = a Q + b: T q / Q = a q + b q / Q, b q below Q squared, so in 128 bits.
-	const auto whole = static_cast<std::int64_t>(tender.totes);
-	const auto part = static_cast<std::int64_t>(tender.delivered);
-	const __int128 rest = static_cast<__int128>(tender.price % whole) * part;
-	return tender.price / whole * part +
-	       static_cast<std::int64_t>((2 * rest + whole) / (2 * static_cast<__int128>(whole)));
+	return Jettison::Math::MulDiv(
+	           tender.price, static_cast<std::int64_t>(tender.delivered),
+	           static_cast<std::int64_t>(tender.totes), Jettison::Math::Round::HalfUp)
+	    .value();
 }
 
 

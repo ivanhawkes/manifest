@@ -22,9 +22,11 @@
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
+#include <jettison/math/Integer.h>
 #include <jettison/math/Random.h>
 #include <jettison/physics/Components.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Order.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
 #include <manifest/space/Cruise.h>
@@ -46,6 +48,10 @@ namespace
 {
 using Command::Actor;
 using Command::Result;
+using Jettison::Math::MulDiv;
+using Jettison::Math::Round;
+using Jettison::Math::SaturatingAdd;
+using Jettison::Math::SaturatingCast;
 using Jettison::Sim::SimWorld;
 using World::Kind;
 using World::Phase;
@@ -131,7 +137,7 @@ Result Retired(SimWorld &world, const World::Identities &identities, const Retir
 		if (registry.get<const World::Company>(identities.Require(Kind::Company, ship.companyId))
 		        .principalId == retire.principalId)
 			ships.push_back(entity);
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	Jettison::Sim::SortByEntity(ships);
 	const Actor owner{Command::ActorKind::Principal, retire.principalId};
 	for (const entt::entity ship : ships)
 	{
@@ -157,16 +163,6 @@ std::int64_t DockingFee(
 	    Content::FeeClass(content, ship.hullId));
 	JETTISON_VERIFY(pFees != nullptr);
 	return pFees->docking;
-}
-
-
-// The sum, held within the credits' range rather than overflowing: a sale's floor less its
-// allowance can be below 0.
-std::int64_t Added(std::int64_t left, std::int64_t right)
-{
-	return static_cast<std::int64_t>(std::clamp<__int128>(
-	    static_cast<__int128>(left) + right, std::numeric_limits<std::int64_t>::min(),
-	    Core::kMaxCredits));
 }
 
 
@@ -201,7 +197,7 @@ std::int64_t Worth(std::initializer_list<std::pair<double, std::int64_t>> amount
 	for (const auto &[quantity, price] : amounts)
 		micro += quantity * static_cast<double>(price);
 	const double credits = std::ceil(micro / static_cast<double>(Core::Decimal::kScale));
-	return credits < 0x1p63 ? static_cast<std::int64_t>(credits) : Core::kMaxCredits;
+	return SaturatingCast<std::int64_t>(credits);
 }
 
 
@@ -256,8 +252,8 @@ std::vector<Leg> Legs(
 	                     std::string_view body, std::string_view toId, bool laden)
 	{
 		const bool overrides = legs.empty() && fine;
-		const std::int64_t fee =
-		    Added(DockingFee(registry, identities, content, record, toId), overrides ? *fine : 0);
+		const std::int64_t fee = SaturatingAdd(
+		    DockingFee(registry, identities, content, record, toId), overrides ? *fine : 0);
 		const std::optional<Travel::Itinerary> way =
 		    Travel::Plan(registry, content, system, from, body, toId, overrides);
 		if (!way || (overrides && !way->jumps.empty()))
@@ -279,7 +275,7 @@ std::vector<Leg> Legs(
 		Leg &first = legs[legs.size() - way->hops.size()];
 		first.overridden = overrides;
 		for (const Content::Jump &jump : way->jumps)
-			first.fee = Added(first.fee, jump.toll);
+			first.fee = SaturatingAdd(first.fee, jump.toll);
 	};
 
 	// Where the ship is, its pad's place while docked, as Travel::Travel measures a leg from.
@@ -431,9 +427,9 @@ Route Priced(
 		    (flown ? Manifest::Space::CruiseSeconds(*flown, leg.metres) : 0.0) + leg.laneSeconds;
 		route.seconds += seconds + tuning.legAllowanceSeconds;
 		const double occupantDays = occupants * seconds / kSecondsPerDay;
-		route.charges = Added(
+		route.charges = SaturatingAdd(
 		    route.charges,
-		    Added(
+		    SaturatingAdd(
 		        leg.fee, Upkeep(
 		                     registry, identities, content, record.companyId,
 		                     occupantDays * lifeSupport.oxygenKilogramsPerOccupantDay, occupantDays)));
@@ -486,25 +482,13 @@ Route Priced(
 		    std::max(0.0, start.pellets - burned.pellets)};
 		const auto price = [&](const World::Line *pLine, const std::string &itemId)
 		{ return pLine ? pLine->Ask() : LastPaid(registry, identities, record.companyId, itemId); };
-		route.charges = Added(
+		route.charges = SaturatingAdd(
 		    route.charges,
 		    Worth(
 		        {{burned.reactionMass, price(pMass, tuning.reactionMassItemId)},
 		         {burned.pellets / pelletKilogramsPerUnit, price(pPellets, pClass->pelletItemId)}}));
 	}
 	return route;
-}
-
-
-// a * n / t rounded up, for an a of either sign.
-std::int64_t CeilDiv(std::int64_t a, std::uint64_t n, std::uint64_t t)
-{
-	const __int128 product = static_cast<__int128>(a) * n;
-	const __int128 divisor = t;
-
-	// Division truncates toward 0, which rounds a negative quotient up already.
-	return static_cast<std::int64_t>(
-	    product / divisor + (product > 0 && product % divisor != 0 ? 1 : 0));
 }
 
 
@@ -707,9 +691,9 @@ struct Context
 		const Route crossing = Priced(legs, Thrust(), 0.0);
 		const Route overriding = Priced(lit, Thrust(), 0.0);
 		const auto *pArrears = Registry().try_get<const World::Arrears>(ship);
-		const std::int64_t left = Added(estimate, crossing.charges - overriding.charges);
+		const std::int64_t left = SaturatingAdd(estimate, crossing.charges - overriding.charges);
 		return overriding.fuelled &&
-		       Balance() >= Added(overriding.charges, pArrears ? pArrears->owed : 0) &&
+		       Balance() >= SaturatingAdd(overriding.charges, pArrears ? pArrears->owed : 0) &&
 		       left > Policy().targetProfit &&
 		       static_cast<double>(left) * crossing.seconds >
 		           static_cast<double>(estimate) * overriding.seconds;
@@ -745,9 +729,9 @@ struct Context
 			return Block(World::Blockage::Refused);
 		std::int64_t fees = 0;
 		for (const Leg &leg : legs)
-			fees = Added(fees, Job().totes > 0 ? leg.fee : 0);
+			fees = SaturatingAdd(fees, Job().totes > 0 ? leg.fee : 0);
 		World::Job &job = Job();
-		job.charges = Added(job.charges, fees);
+		job.charges = SaturatingAdd(job.charges, fees);
 		job.phase = phase;
 	}
 };
@@ -915,7 +899,7 @@ std::optional<std::uint32_t> MostThrust(const std::function<bool(std::uint32_t)>
 // left, and the whole without the allowance. Cutting its losses, nothing but the way there.
 std::pair<std::int64_t, std::int64_t> Floor(const World::Job &job, const World::Policy &policy)
 {
-	const std::int64_t whole = Added(Added(job.cost, job.charges), policy.targetProfit);
+	const std::int64_t whole = SaturatingAdd(SaturatingAdd(job.cost, job.charges), policy.targetProfit);
 	const std::int64_t left = std::max<std::int64_t>(0, policy.lossAllowance - job.allowanceSpent);
 	const std::int64_t least = whole - left;
 	return {job.cutLosses ? std::min<std::int64_t>(least, 0) : least, whole};
@@ -1053,7 +1037,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			way.seconds =
 			    context.Priced(way.legs, fixed != 0 ? fixed : World::kFullThrustBps, 0.0).seconds;
 			for (const Leg &leg : way.legs)
-				way.fees = Added(way.fees, leg.fee);
+				way.fees = SaturatingAdd(way.fees, leg.fee);
 		}
 		return at->second;
 	};
@@ -1250,7 +1234,7 @@ std::optional<Sale> ChooseDestination(const Context &context)
 			continue;
 		const std::int64_t charges = route.charges;
 		const std::optional<std::int64_t> limit = WalkLimit(
-		    pBid, Added(Floor(job, context.Policy()).first, charges), job.totes, units,
+		    pBid, SaturatingAdd(Floor(job, context.Policy()).first, charges), job.totes, units,
 		    context.rules.feeBps);
 		if (!limit || pBid->Bid() < *limit)
 			continue;
@@ -1269,7 +1253,8 @@ std::optional<Sale> ChooseDestination(const Context &context)
 		if (best && (rate < bestRate || (rate == bestRate && (record.dockedAt != venueId ||
 		                                                      record.dockedAt == best->venueId))))
 			continue;
-		best = Sale{venueId, Added(sale->total - charges, -Added(job.cost, job.charges))};
+		best =
+		    Sale{venueId, SaturatingAdd(sale->total - charges, -SaturatingAdd(job.cost, job.charges))};
 		bestRate = rate;
 	}
 	return best;
@@ -1340,7 +1325,7 @@ std::optional<Supply> SupplyOf(
 		if (!thrust || !fuelled(*thrust))
 			continue;
 		const Route route = context.Priced(legs, *thrust, tonnes);
-		const std::int64_t spent = Added(buy->total, route.charges);
+		const std::int64_t spent = SaturatingAdd(buy->total, route.charges);
 		if (route.seconds > seconds || (best && spent >= best->spent))
 			continue;
 		best = Supply{sourceId, spent, *thrust, route.seconds};
@@ -1392,7 +1377,7 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 	const std::uint64_t free = context.FreeHold();
 	const std::int64_t balance = context.Balance();
 	const std::int64_t profit =
-	    std::max(context.Policy().targetProfit, trade ? Added(trade->estimate, 1) : 0);
+	    std::max(context.Policy().targetProfit, trade ? SaturatingAdd(trade->estimate, 1) : 0);
 	const double bondRate = context.rules.content.tuning.procurement.performanceSecurityRate;
 	for (const auto [entity, identity, tender] :
 	     registry.view<const World::Identity, const World::Tender>().each())
@@ -1405,11 +1390,10 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 		    context, tender, tender.totes, static_cast<double>(tender.deliveryDays) * kSecondsPerDay);
 		if (!supply)
 			continue;
-		const std::int64_t total = Added(supply->spent, profit);
+		const std::int64_t total = SaturatingAdd(supply->spent, profit);
 		const double bonded = std::ceil(static_cast<double>(total) * bondRate);
-		const std::int64_t bond =
-		    bonded < 0x1p63 ? static_cast<std::int64_t>(bonded) : Core::kMaxCredits;
-		if (total <= tender.budget && Added(supply->spent, bond) <= balance)
+		const auto bond = SaturatingCast<std::int64_t>(bonded);
+		if (total <= tender.budget && SaturatingAdd(supply->spent, bond) <= balance)
 			offers.push_back({identity.id, total, tender.budget - total});
 	}
 	if (offers.empty())
@@ -1791,8 +1775,8 @@ bool Decide(Context &context)
 				const entt::registry &registry = context.Registry();
 				const World::Identities &identities = context.rules.identities;
 				const Content::FuelTuning &fuel = context.rules.content.tuning.fuel;
-				job.charges = Added(
-				    Added(
+				job.charges = SaturatingAdd(
+				    SaturatingAdd(
 				        job.charges, Upkeep(
 				                         registry, identities, context.rules.content, record.companyId,
 				                         job.oxygenKilograms, job.cartridgeDays)),
@@ -1845,7 +1829,7 @@ void Run(SimWorld &world, const Rules &rules)
 	for (const auto [ship, policy, job] : registry.view<const World::Policy, const World::Job>().each())
 		if (policy.enabled)
 			ships.push_back(ship);
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	Jettison::Sim::SortByEntity(ships);
 	for (const entt::entity ship : ships)
 	{
 		const World::Ship &record = registry.get<const World::Ship>(ship);
@@ -1878,7 +1862,7 @@ void Seize(SimWorld &world, const Rules &rules)
 		// A start after the clock, as only a broken save can hold, waits rather than wraps.
 		if (arrears.since <= now && now - arrears.since >= rules.graceSteps)
 			ships.push_back(ship);
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	Jettison::Sim::SortByEntity(ships);
 	for (const entt::entity ship : ships)
 	{
 		const World::Ship &record = registry.get<const World::Ship>(ship);
@@ -1976,7 +1960,7 @@ void Purchase(SimWorld &world, const Rules &rules)
 		if (principal != entt::null && registry.get<const World::Principal>(principal).npc)
 			companies.push_back(entity);
 	}
-	std::ranges::sort(companies, {}, [](entt::entity company) { return entt::to_integral(company); });
+	Jettison::Sim::SortByEntity(companies);
 	for (const entt::entity company : companies)
 	{
 		const std::string principalId = registry.get<const World::Company>(company).principalId;
@@ -2082,7 +2066,12 @@ std::optional<std::int64_t> SellLimit(
 	double most = 0.0;
 	for (std::uint64_t n = 1; n <= totes; ++n)
 	{
-		const auto share = static_cast<double>(n == totes ? floor : CeilDiv(floor, n, totes));
+		const auto share = static_cast<double>(
+		    n == totes
+		        ? floor
+		        : MulDiv(
+		              floor, static_cast<std::int64_t>(n), static_cast<std::int64_t>(totes), Round::Up)
+		              .value());
 		const auto fills = static_cast<double>(std::min<std::uint64_t>(n, Trade::kMaxFills));
 		most = std::max(most, (share + 1.5 * fills) / (static_cast<double>(n) * unitsPerTote * keep));
 	}

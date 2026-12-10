@@ -20,8 +20,10 @@
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/ecs/Scheduler.h>
+#include <jettison/math/Integer.h>
 #include <jettison/physics/Components.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Order.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 
@@ -1136,10 +1138,7 @@ void DrawStep(
 // One step of every ship's life support (kLifeSupportSystem), in entity order.
 void Breathe(entt::registry &registry, const Rules &rules, double step)
 {
-	std::vector<entt::entity> ships;
-	for (const auto [ship, lifeSupport] : registry.view<const World::LifeSupport>().each())
-		ships.push_back(ship);
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	const std::vector<entt::entity> ships = Jettison::Sim::InEntityOrder<World::LifeSupport>(registry);
 
 	std::map<std::string, int, std::less<>> connected;
 	for (const entt::entity ship : ships)
@@ -1251,7 +1250,7 @@ void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps)
 {
 	const std::int64_t part = owed % World::kRateYear * rateBps + carry;
 	const std::int64_t interest = owed / World::kRateYear * rateBps + part / World::kRateYear;
-	owed += std::min(interest, Core::kMaxCredits - owed);
+	owed = Jettison::Math::SaturatingAdd(owed, interest);
 	carry = part % World::kRateYear;
 }
 
@@ -1262,7 +1261,7 @@ std::int64_t AtLevel(std::int64_t fee, int levelBps)
 	constexpr std::int64_t kWhole = World::kDefaultLevelBps;
 	if (levelBps > 0 && fee / kWhole >= Core::kMaxCredits / levelBps)
 		return Core::kMaxCredits;
-	return fee / kWhole * levelBps + (fee % kWhole * levelBps + kWhole / 2) / kWhole;
+	return Jettison::Math::MulDiv(fee, levelBps, kWhole, Jettison::Math::Round::HalfUp).value();
 }
 
 
@@ -1333,10 +1332,7 @@ std::uint64_t PriceNext(const SimWorld &world, const Rules &rules)
 void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
 {
 	entt::registry &registry = world.Registry();
-	std::vector<entt::entity> companies;
-	for (const entt::entity company : registry.view<const World::Debts>())
-		companies.push_back(company);
-	std::ranges::sort(companies, {}, [](entt::entity company) { return entt::to_integral(company); });
+	const std::vector<entt::entity> companies = Jettison::Sim::InEntityOrder<World::Debts>(registry);
 	for (const entt::entity company : companies)
 	{
 		const std::string &companyId = registry.get<const World::Identity>(company).id;
@@ -1398,8 +1394,7 @@ void Berth(SimWorld &world, const Rules &rules)
 		    occupants == 0
 		        ? 0
 		        : std::min(fees.berthPerOccupantHour, Core::kMaxCredits / occupants) * occupants;
-		const std::int64_t fee =
-		    pClass->berthPerHour + std::min(share, Core::kMaxCredits - pClass->berthPerHour);
+		const std::int64_t fee = Jettison::Math::SaturatingAdd(pClass->berthPerHour, share);
 		const auto *pArrears = registry.try_get<const World::Arrears>(ship);
 		World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
 		if (dayEnds)
@@ -1407,7 +1402,7 @@ void Berth(SimWorld &world, const Rules &rules)
 			    arrears.owed, arrears.carry,
 			    std::min(fees.arrearsRateBps, rules.content.tuning.charges.maxArrearsRateBps));
 		const std::int64_t owed = arrears.owed;
-		const std::int64_t due = owed + std::min(fee, Core::kMaxCredits - owed);
+		const std::int64_t due = Jettison::Math::SaturatingAdd(owed, fee);
 		World::Account &account =
 		    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, record.companyId));
 		World::Account &venue =
@@ -1426,7 +1421,7 @@ void Berth(SimWorld &world, const Rules &rules)
 
 		// The hour's fee is a holding charge of the lot a standing job has aboard (D-097).
 		if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
-			pJob->charges += std::min(fee, Core::kMaxCredits - pJob->charges);
+			pJob->charges = Jettison::Math::SaturatingAdd(pJob->charges, fee);
 		if (due > paid)
 			registry.emplace_or_replace<World::Arrears>(
 			    ship, due - paid, arrears.carry, pArrears ? arrears.since : world.Clock().Step());

@@ -21,6 +21,7 @@
 
 #include <jettison/core/Assert.h>
 #include <jettison/ecs/Scheduler.h>
+#include <jettison/math/Integer.h>
 #include <jettison/profile/Profile.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/spatial/FrameIndices.h>
@@ -434,11 +435,7 @@ std::optional<std::int64_t> Fee(std::int64_t gross, int feeBps)
 {
 	if (gross <= 0 || feeBps <= 0)
 		return 0;
-	const __int128 fee =
-	    (static_cast<__int128>(gross) * feeBps + Core::kWholeBps - 1) / Core::kWholeBps;
-	if (fee > Core::kMaxCredits)
-		return std::nullopt;
-	return static_cast<std::int64_t>(fee);
+	return Jettison::Math::MulDiv(gross, feeBps, Core::kWholeBps, Jettison::Math::Round::Up);
 }
 
 
@@ -1142,8 +1139,7 @@ void Requote(SimWorld &world, const Rules &rules)
 				    order.ownerKind == Kind::Broker)
 				{
 					resting[index].emplace_back(order.sequence, entity);
-					funds = order.escrow > Core::kMaxCredits - funds ? Core::kMaxCredits
-					                                                 : funds + order.escrow;
+					funds = Jettison::Math::SaturatingAdd(funds, order.escrow);
 				}
 
 		// What it holds of each good, available and reserved, in one pass of its stock.
@@ -1560,7 +1556,7 @@ std::int64_t MarkedUp(const Good &good, int spreadBps, double markup)
 	const std::int64_t reference =
 	    CurvePrice(good, 2 * good.target - Rung(good), spreadBps, Side::Sell);
 	const double limit = std::floor(static_cast<double>(reference) * markup);
-	return limit < 0x1p63 ? static_cast<std::int64_t>(limit) : Core::kMaxCredits;
+	return Jettison::Math::SaturatingCast<std::int64_t>(limit);
 }
 
 
@@ -1663,8 +1659,7 @@ void Supply(SimWorld &world, const Rules &rules)
 				const double limit = std::floor(static_cast<double>(ask) * (worth / cost));
 				(void)BuyTotes(
 				    world, rules, Kind::Employer, economy.regionId, row.venueId, input.itemId,
-				    wanted - held,
-				    limit < 0x1p63 ? static_cast<std::int64_t>(limit) : Core::kMaxCredits,
+				    wanted - held, Jettison::Math::SaturatingCast<std::int64_t>(limit),
 				    registry.get<const World::Account>(account).balance - wages);
 			}
 		}

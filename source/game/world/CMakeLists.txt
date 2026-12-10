@@ -20,6 +20,7 @@ manifest_add_module(world
 		Jettison::Sim
 	PRIVATE_LIBRARIES
 		Jettison::Core
+		Jettison::Math
 		Jettison::Reflect
 )
 if(TARGET manifest_world_tests)

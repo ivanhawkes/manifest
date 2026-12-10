@@ -19,6 +19,7 @@ manifest_add_module(policy
 		Jettison::Sim
 	PRIVATE_LIBRARIES
 		Jettison::Core
+		Jettison::Math
 		Jettison::Physics
 		Jettison::Reflect
 		Manifest::Space

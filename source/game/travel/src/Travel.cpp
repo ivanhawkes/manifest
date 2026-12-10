@@ -21,6 +21,7 @@
 #include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Order.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/transit/Profile.h>
@@ -874,7 +875,7 @@ void AdvanceAll(SimWorld &world, const Rules &rules)
 	for (const auto [ship, journey] : world.Registry().view<const World::Journey>().each())
 		if (!journey.Ended())
 			ships.push_back(ship);
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	Sim::SortByEntity(ships);
 	for (const entt::entity ship : ships)
 	{
 		const std::string dockedAt = world.Registry().get<const World::Ship>(ship).dockedAt;

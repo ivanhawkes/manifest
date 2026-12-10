@@ -22,6 +22,7 @@ manifest_add_module(trade
 		Jettison::Sim
 	PRIVATE_LIBRARIES
 		Jettison::Core
+		Jettison::Math
 		Jettison::Profile
 		Jettison::Reflect
 		Jettison::Spatial

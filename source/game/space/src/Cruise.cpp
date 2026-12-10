@@ -5,6 +5,7 @@
 #include <jettison/physics/Flight.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Order.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/time/FixedStep.h>
@@ -1158,7 +1159,7 @@ std::vector<entt::entity> CruiseTravel::Waiting(
 		        kStillThere)
 			waiting.push_back(ship);
 	}
-	std::ranges::sort(waiting, {}, [](entt::entity ship) { return entt::to_integral(ship); });
+	Jettison::Sim::SortByEntity(waiting);
 	return waiting;
 }
 
@@ -1187,12 +1188,9 @@ void CruiseTravel::Skip(Jettison::Sim::SimWorld &world) const
 void CruiseTravel::Place(Jettison::Sim::SimWorld &world) const
 {
 	entt::registry &registry = world.Registry();
-	std::vector<entt::entity> ships;
-	for (const entt::entity ship : registry.view<const Cruising>())
-		ships.push_back(ship);
+	const std::vector<entt::entity> ships = Jettison::Sim::InEntityOrder<Cruising>(registry);
 	if (ships.empty())
 		return;
-	std::ranges::sort(ships, {}, [](entt::entity ship) { return entt::to_integral(ship); });
 
 	// The step being run ends at the next count, and at this time.
 	const std::uint64_t ending = world.Clock().Step() + 1;

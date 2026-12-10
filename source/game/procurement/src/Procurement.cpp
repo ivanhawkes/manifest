@@ -15,6 +15,7 @@
 #include <vector>
 
 #include <jettison/core/Assert.h>
+#include <jettison/math/Integer.h>
 #include <jettison/profile/Profile.h>
 #include <jettison/reflect/Reflect.h>
 
@@ -465,8 +466,7 @@ void PruneUntaken(SimWorld &world, const Rules &rules)
 // The bond on a winning total: the rate's share of it, rounded up.
 std::int64_t BondOf(std::int64_t total, std::int64_t bps)
 {
-	return total / Core::kWholeBps * bps +
-	       (total % Core::kWholeBps * bps + Core::kWholeBps - 1) / Core::kWholeBps;
+	return Jettison::Math::MulDiv(total, bps, Core::kWholeBps, Jettison::Math::Round::Up).value();
 }
 
 
@@ -545,11 +545,8 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	const std::int64_t held = registry.get<const World::Account>(bond).balance;
 	const auto whole = static_cast<std::int64_t>(tender.totes);
 	const auto missing = static_cast<std::int64_t>(tender.totes - tender.delivered);
-
-	// Exactly, as World::Owed: the bond's remainder times the missing totes is below Q squared.
 	const std::int64_t forfeit =
-	    held / whole * missing +
-	    static_cast<std::int64_t>(static_cast<__int128>(held % whole) * missing / whole);
+	    Jettison::Math::MulDiv(held, missing, whole, Jettison::Math::Round::Down).value();
 	Credit(
 	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
 	    forfeit);
