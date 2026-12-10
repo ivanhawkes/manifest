@@ -820,10 +820,6 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	};
 	std::map<std::string, int> sales;
 	std::map<std::string, World::Job> jobs;
-
-	// What each company paid of its ships' arrears, which a hull's repair bill is among (D-156): a hard
-	// landing is not a trade's loss.
-	std::map<std::string, std::int64_t> arrearsPaid;
 	std::optional<std::vector<std::byte>> midJob;
 	std::uint64_t saved = 0;
 	std::uint64_t calls = 0;
@@ -832,10 +828,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	while (hosted.world.Clock().Step() < end)
 	{
 		hosted.world.FastForward(end);
-		for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
-			if (const auto *pActivity = raised.event.try_cast<World::Activity>();
-			    pActivity && pActivity->what == "arrears")
-				arrearsPaid[pActivity->companyId] -= pActivity->credits;
+		(void)hosted.world.Events().Take();
 		++calls;
 		for (const std::string &id : kTraderShips)
 		{
@@ -860,12 +853,9 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	{
 		CHECK_MESSAGE(sales[id] > 0, id);
 
-		// What it holds counted at what it paid, since the run may end with a lot aboard, and what it
-		// paid in arrears added back.
+		// What it holds counted at what it paid, since the run may end with a lot aboard.
 		const World::Job &job = registry.get<const World::Job>(ship(hosted, id));
-		const std::int64_t paid =
-		    arrearsPaid[registry.get<const World::Ship>(ship(hosted, id)).companyId];
-		CHECK_MESSAGE(balance(hosted, id) + (job.totes > 0 ? job.cost : 0) + paid > 25000, id);
+		CHECK_MESSAGE(balance(hosted, id) + (job.totes > 0 ? job.cost : 0) > 25000, id);
 	}
 
 	// Every arrival docked: none circled the point above its pad until the pad lapsed, as one did
@@ -901,7 +891,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x1aa8cfcc03e04c1eULL);
+	CHECK(hosted.world.StateHash() == 0xa29909ba8e5b370bULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).

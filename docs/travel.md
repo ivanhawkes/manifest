@@ -365,9 +365,6 @@ bills each ship in it, its own hull, `damage.creditsPerTonneSpeedSquared` (50) c
   until paid (`Travel` and `Undock` take it with the berth debt, refused `InsufficientFunds` for less), growing
   by the venue's daily interest, and seized for after `charges.seizureGraceDays`
   ([stations: arrears and seizure](stations.md#arrears-and-seizure)).
-- **The docks' own landings are billed too.** In the fixture's run an NPC trader's flown descent onto Vingolf's
-  deck met it at 3.2 and then 3.75 m/s, 1,454 and 3,063 credits, because the docks' autopilot comes down
-  faster than it should there; that is Jettison's to fix, not a reason to exempt it here.
 - **Damage changes nothing else:** the ship flies as before and is never wrecked.
 - **Whole credits, deterministically.** The closing speed, a float from physics, is taken to the nearest
   millimetre a second, the one conversion; the rest is integer arithmetic held in 128 bits, a bill past the
