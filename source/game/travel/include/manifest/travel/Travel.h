@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/physics/Flight.h>
 #include <jettison/sim/Controller.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/transit/Profile.h>
@@ -254,6 +255,10 @@ std::optional<std::int64_t> OverrideFine(
     const Jettison::Sim::SimWorld &world, const Content::ContentSet &content, entt::entity ship,
     std::string_view venueId);
 
+// The flight controls a Fly asks for, each demand its share of full from its 127ths, against the
+// reference given (null for the ship's own frame).
+Jettison::Physics::FlightControls ControlsOf(const Fly &fly, entt::entity reference);
+
 // The systems, by the names the step's table gives them: the journeys'; the one that leaves a helm
 // whose lease has run out (World::HelmLease); and the one that bills a hull for the contacts physics
 // began that step, after physics and manifest.travel, which a ship's bill (World::Damage) is held for
@@ -297,9 +302,15 @@ class Fleet
 	entt::entity FreePad(
 	    const entt::registry &registry, std::string_view venueId, std::string_view hullId) const;
 
-	// Makes the ship a body of its hull in space, of the hull's mass, with its cruise drive, commanded
-	// by its company (ControllerOf), and parks it on the pad, docked. The pad is FreePad's for the
-	// hull.
+	// Makes the ship a body of its hull in space at the station, in its frame, of the hull's mass,
+	// with its cruise drive, commanded by its company (ControllerOf): what Park parks, and what a
+	// client's predicted world flies.
+	void Embody(
+	    Jettison::Sim::SimWorld &world, entt::entity ship, entt::entity station,
+	    std::string_view hullId, std::string_view companyId) const;
+
+	// Embodies the ship at the pad's station and parks it on the pad, docked. The pad is FreePad's for
+	// the hull.
 	void Park(
 	    Jettison::Sim::SimWorld &world, entt::entity ship, entt::entity pad, std::string_view hullId,
 	    std::string_view companyId) const;
@@ -368,16 +379,25 @@ class Fleet
 };
 
 // Attaches Jettison's helm (Ai::Helm::Attach), physics, its spatial index, steering, the docks, the
-// lanes and cruising, as the step's table orders them; defines the content's pad classes, dock hulls,
-// station layouts and the scenario's star systems in them; and registers the commands and the
-// manifest.travel system, after dock and cruise, with manifest.helm and manifest.damage after it. The
-// world, the identities and the content must outlive the world's last step, and the returned fleet
-// lives as long as the world. Throws std::invalid_argument for a content set with no scenario selected.
+// lanes and cruising, as the step's table orders them, and defines the content's pad classes, dock
+// hulls, station layouts and the scenario's star systems in them: the physical part of Register, which
+// a client's predicted world is made of too. The world and the content must outlive the world's last
+// step. Throws std::invalid_argument for a content set with no scenario selected.
+Fleet AttachSpace(Jettison::Sim::SimWorld &world, const Content::ContentSet &content);
+
+// Attaches space (AttachSpace) and registers the commands and the manifest.travel system, after dock
+// and cruise, with manifest.helm and manifest.damage after it. The world, the identities and the
+// content must outlive the world's last step, and the returned fleet lives as long as the world.
+// Throws as AttachSpace does.
 Fleet &Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content);
 
-// The scenario's stations, venue by venue in its order, each built to its layout on its body's rails.
-// The initial state's; throws std::invalid_argument for a world that already has one.
+// The venue's station, built to its layout on its body's rails, and returned.
+entt::entity OpenStation(
+    Jettison::Sim::SimWorld &world, const Fleet &fleet, const Content::VenueDefinition &venue);
+
+// The scenario's stations, venue by venue in its order (OpenStation). The initial state's; throws
+// std::invalid_argument for a world that already has one.
 void OpenStations(Jettison::Sim::SimWorld &world, const Fleet &fleet);
 } // namespace Manifest::Travel

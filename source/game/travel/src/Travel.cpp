@@ -1129,9 +1129,7 @@ Result Flown(SimWorld &world, const Rules &rules, const Actor &actor, const Fly 
 		    Physics::LocalFrameOf(registry, reference) != Physics::LocalFrameOf(registry, ship))
 			return Result::UnknownTarget;
 	}
-	world.Apply(
-	    Physics::SetFlightControls{
-	        pilot, ship, {Demand(fly.linear), Demand(fly.angular), fly.assist, reference}});
+	world.Apply(Physics::SetFlightControls{pilot, ship, ControlsOf(fly, reference)});
 	registry.emplace_or_replace<World::HelmLease>(ship, world.Clock().Step() + rules.leaseSteps);
 	return Result::Succeeded;
 }
@@ -1243,6 +1241,12 @@ void RegisterTypes()
 		return true;
 	}();
 	(void)registered;
+}
+
+
+Physics::FlightControls ControlsOf(const Fly &fly, entt::entity reference)
+{
+	return {Demand(fly.linear), Demand(fly.angular), fly.assist, reference};
 }
 
 
@@ -1517,12 +1521,11 @@ entt::entity Fleet::FreePad(
 }
 
 
-void Fleet::Park(
-    SimWorld &world, entt::entity ship, entt::entity pad, std::string_view hullId,
+void Fleet::Embody(
+    SimWorld &world, entt::entity ship, entt::entity station, std::string_view hullId,
     std::string_view companyId) const
 {
 	entt::registry &registry = world.Registry();
-	const entt::entity station = registry.get<Dock::Berth>(pad).platform;
 	const std::string hull = Content::RegistryName(hullId);
 
 	// Content holds a scenario's starter hull to having a mass.
@@ -1542,13 +1545,19 @@ void Fleet::Park(
 	registry.emplace<Space::CruiseDrive>(ship, m_content.drives.at(hull));
 	registry.emplace<Ai::Steered>(ship);
 	registry.emplace<Sim::ControlledBy>(ship, ControllerOf(companyId));
+}
+
+
+void Fleet::Park(
+    SimWorld &world, entt::entity ship, entt::entity pad, std::string_view hullId,
+    std::string_view companyId) const
+{
+	Embody(world, ship, world.Registry().get<Dock::Berth>(pad).platform, hullId, companyId);
 	m_docks.Park(world, ship, pad);
 }
 
 
-Fleet &Register(
-    SimWorld &world, Command::Requests &requests, World::Identities &identities,
-    const Content::ContentSet &content)
+Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 {
 	if (!content.scenarios.contains(content.scenario))
 		throw std::invalid_argument{"the content set has no scenario selected"};
@@ -1579,9 +1588,16 @@ Fleet &Register(
 		cruises.DefineStarSystem(system);
 		gates.DefineStarSystem(system);
 	}
+	return {docks, physics, gates, content};
+}
 
+
+Fleet &Register(
+    SimWorld &world, Command::Requests &requests, World::Identities &identities,
+    const Content::ContentSet &content)
+{
 	auto rules = std::make_shared<Rules>(
-	    identities, content, Fleet{docks, physics, gates, content},
+	    identities, content, AttachSpace(world, content),
 	    Jettison::Time::StepsFor(kHelmLeaseSeconds, world.FixedStep(), Jettison::Time::StepRounding::Up)
 	        .value());
 	requests.Register<Travel>(
@@ -1648,6 +1664,12 @@ Fleet &Register(
 }
 
 
+entt::entity OpenStation(SimWorld &world, const Fleet &fleet, const Content::VenueDefinition &venue)
+{
+	return fleet.Docks().MakePlatform(world, Sim::FrameId(venue.systemId), venue.venueId, venue.layout);
+}
+
+
 void OpenStations(SimWorld &world, const Fleet &fleet)
 {
 	const Content::ContentSet &content = fleet.Content();
@@ -1656,7 +1678,7 @@ void OpenStations(SimWorld &world, const Fleet &fleet)
 	{
 		if (fleet.StationOf(world.Registry(), venue.venueId) != entt::null)
 			throw std::invalid_argument{std::format("the world already has '{}'", venue.venueId)};
-		fleet.Docks().MakePlatform(world, Sim::FrameId(venue.systemId), venue.venueId, venue.layout);
+		(void)OpenStation(world, fleet, venue);
 	}
 
 	// None where no lane leads through them, as each is moved every step.

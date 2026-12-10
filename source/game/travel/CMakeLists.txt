@@ -14,12 +14,12 @@ manifest_add_module(travel
 		tests/TravelTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock
+		Jettison::Physics
 		Jettison::Sim
 		Jettison::Transit
 	PRIVATE_LIBRARIES
 		Jettison::Ai
 		Jettison::Core
-		Jettison::Physics
 		Jettison::Reflect
 		Jettison::Time
 		Manifest::Space

@@ -44,20 +44,22 @@ cruises are timed ([D-090](decision-ledger.md#d-090)):
 
 ### Putting ships in space
 
-`Travel::Register` composes the world's movement. It attaches Jettison's physics, the spatial
-index, steering and the docks, and Manifest's lanes and cruising, in the order the step's table
-gives ([the step, in order](architecture.md#the-step-in-order)). It defines the content's pad
-classes, dock hulls, station layouts and star systems in them. Then it registers the `Travel`
-command and the `manifest.travel` system, which runs after the docks' and the cruise's systems.
-`OpenStations` builds each venue's station to its layout on its body's rails, once, in the initial
-state.
+`Travel::Register` composes the world's movement. Its physical part, `AttachSpace`, attaches
+Jettison's physics, the spatial index, steering and the docks, and Manifest's lanes and cruising, in
+the order the step's table gives ([the step, in order](architecture.md#the-step-in-order)), and
+defines the content's pad classes, dock hulls, station layouts and star systems in them. Then it
+registers the `Travel` command and the `manifest.travel` system, which runs after the docks' and
+the cruise's systems. `OpenStations` builds each venue's station to its layout on its body's rails
+(`OpenStation`), once, in the initial state. A client flying on a server makes its predicted world
+with `AttachSpace`, `OpenStation` and `Fleet::Embody` alone ([client: flying on a
+server](client.md#flying-on-a-server)).
 
 `Register` returns a `Fleet`, the world's handle on its ships in space:
 
 - `FreePad` finds the smallest free pad of a venue's station that the hull fits, the lowest
   numbered of those. The starter gets a skiff pad.
-- `Park` makes a new ship a dynamic body of its hull's mass, gives it its hull's cruise drive and
-  clamps it to the pad, docked. [Company provisioning](companies.md) parks every new ship this way.
+- `Park` makes a new ship a dynamic body of its hull's mass, gives it its hull's cruise drive
+  (`Embody`) and clamps it to the pad, docked. [Company provisioning](companies.md) parks every new ship this way.
 - `Refuel` buys a ship's fuel as a journey leaves. `company` supplies the rule
   (`Fleet::SetRefueller`), since buying goes through the market and the company's warehouse.
 
