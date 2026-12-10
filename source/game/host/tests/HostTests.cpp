@@ -415,7 +415,7 @@ TEST_CASE("A default place's directories are made private, and one already there
 {
 	using std::filesystem::perms;
 	const Jettison::Test::Scratch scratch{"host-private"};
-	const std::filesystem::path root = scratch.Directory();
+	const std::filesystem::path &root = scratch.Directory();
 	constexpr perms kShared = perms::owner_all | perms::group_read | perms::group_exec;
 	std::filesystem::permissions(root, kShared);
 	const auto mode = [](const std::filesystem::path &path)
