@@ -14,7 +14,6 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
-#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -31,6 +30,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <jettison/core/Descriptor.h>
 #include <jettison/core/Log.h>
 
 namespace
@@ -58,38 +58,14 @@ void Log(std::string_view line)
 }
 
 
-// A socket closed when it goes.
-class Socket
-{
-  public:
-	explicit Socket(int descriptor) : m_descriptor{descriptor}
-	{
-	}
-	Socket(const Socket &) = delete;
-	Socket &operator=(const Socket &) = delete;
-	~Socket()
-	{
-		if (m_descriptor >= 0)
-			::close(m_descriptor);
-	}
-	int Get() const
-	{
-		return m_descriptor;
-	}
-
-  private:
-	int m_descriptor;
-};
-
-
 std::runtime_error SystemError(std::string_view what)
 {
-	return std::runtime_error{std::format("{}: {}", what, std::strerror(errno))};
+	return std::runtime_error{std::format("{}: {}", what, Jettison::Core::ErrnoText())};
 }
 
 
 // Listens on the settings' address and port, and says on which.
-int Listen(const Settings &settings)
+Jettison::Core::UniqueDescriptor Listen(const Settings &settings)
 {
 	sockaddr_storage address{};
 	socklen_t length = 0;
@@ -110,7 +86,8 @@ int Listen(const Settings &settings)
 	else
 		throw std::runtime_error{std::format("{} is not an address", settings.address)};
 
-	const int descriptor = ::socket(address.ss_family, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	Jettison::Core::UniqueDescriptor socket{::socket(address.ss_family, SOCK_STREAM | SOCK_CLOEXEC, 0)};
+	const int descriptor = socket.Get();
 	if (descriptor < 0)
 		throw SystemError("no socket");
 	const int on = 1;
@@ -118,15 +95,11 @@ int Listen(const Settings &settings)
 	    ::bind(descriptor, reinterpret_cast<sockaddr *>(&address), length) != 0 ||
 	    ::listen(descriptor, kBacklog) != 0 ||
 	    ::getsockname(descriptor, reinterpret_cast<sockaddr *>(&address), &length) != 0)
-	{
-		const std::runtime_error error = SystemError(
+		throw SystemError(
 		    std::format("{} port {} cannot be listened on", settings.address, settings.port));
-		::close(descriptor);
-		throw error;
-	}
 	const std::uint16_t port = ntohs(address.ss_family == AF_INET ? pIpv4->sin_port : pIpv6->sin6_port);
 	Log(std::format("listening on {} port {}", settings.address, port));
-	return descriptor;
+	return socket;
 }
 
 
@@ -250,13 +223,13 @@ int main(int argc, char **argv)
 	}
 
 	std::optional<Endpoint> endpoint;
-	std::optional<Socket> listener;
+	Jettison::Core::UniqueDescriptor listener;
 	try
 	{
 		const Settings settings =
 		    ReadSettings(settingsPath ? *settingsPath : Manifest::Host::DefaultDiscordSettings());
 		endpoint.emplace(settings, tokensPath ? *tokensPath : Manifest::Host::DefaultTokens(), Log);
-		listener.emplace(Listen(settings));
+		listener = Listen(settings);
 	}
 	catch (const std::exception &error)
 	{
@@ -270,7 +243,7 @@ int main(int argc, char **argv)
 		sockaddr_storage address{};
 		socklen_t length = sizeof(address);
 		const int descriptor =
-		    ::accept4(listener->Get(), reinterpret_cast<sockaddr *>(&address), &length, SOCK_CLOEXEC);
+		    ::accept4(listener.Get(), reinterpret_cast<sockaddr *>(&address), &length, SOCK_CLOEXEC);
 		if (descriptor < 0)
 		{
 			// Out of descriptors, say: wait rather than spin.
@@ -287,7 +260,7 @@ int main(int argc, char **argv)
 		std::thread{[descriptor, peer = PeerOf(address), &endpoint, &connections]
 		            {
 			            {
-				            const Socket socket{descriptor};
+				            const Jettison::Core::UniqueDescriptor socket{descriptor};
 				            Answer(socket.Get(), peer, *endpoint);
 			            }
 			            --connections;

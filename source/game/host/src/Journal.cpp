@@ -260,18 +260,16 @@ std::filesystem::path Numbered(
 }
 
 
-// Whether the path is the directory or within it, as they are on disk.
+// Whether the path is the directory or within it, as they are on disk: each by its weakly canonical
+// path, without the empty last element a trailing separator leaves.
 bool Within(const std::filesystem::path &path, const std::filesystem::path &directory)
 {
 	const auto resolved = [](const std::filesystem::path &given)
 	{
-		// Without the empty last element a trailing separator leaves.
 		const std::filesystem::path on = std::filesystem::weakly_canonical(given);
 		return on.has_filename() ? on : on.parent_path();
 	};
-	const std::filesystem::path inner = resolved(path);
-	const std::filesystem::path outer = resolved(directory);
-	return std::mismatch(outer.begin(), outer.end(), inner.begin(), inner.end()).first == outer.end();
+	return Jettison::Core::IsWithin(resolved(path), resolved(directory));
 }
 
 
