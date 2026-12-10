@@ -6,6 +6,8 @@
 #include <jettison/core/Assert.h>
 #include <jettison/sim/Snapshot.h>
 
+#include <manifest/types/Sorted.h>
+
 namespace Manifest::World
 {
 Report Capture(
@@ -81,14 +83,14 @@ const Report *Markets::Find(std::string_view venueId) const
 		return &*at;
 	if (!pPublished)
 		return nullptr;
-	const auto at = std::ranges::lower_bound(pPublished->reports, venueId, {}, &Report::venueId);
-	if (at == pPublished->reports.end() || at->venueId != venueId)
+	const Report *pReport = Core::FindSorted(pPublished->reports, venueId, &Report::venueId);
+	if (!pReport)
 		return nullptr;
-	if (std::ranges::find(systems, at->system) != systems.end())
-		return &*at;
+	if (std::ranges::find(systems, pReport->system) != systems.end())
+		return pReport;
 	const auto past = std::ranges::upper_bound(pPublished->older, venueId, {}, &Report::venueId);
 	return past != pPublished->older.begin() && std::prev(past)->venueId == venueId ? &*std::prev(past)
-	                                                                                : &*at;
+	                                                                                : pReport;
 }
 
 

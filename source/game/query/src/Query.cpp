@@ -1,5 +1,6 @@
 #include <manifest/query/Query.h>
 
+#include <manifest/types/Sorted.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
 
@@ -47,9 +48,8 @@ Snapshot Observe(
 	for (const auto &[entity, identity, ship] :
 	     registry.view<const World::Identity, const World::Ship>().each())
 	{
-		const auto owner =
-		    std::ranges::lower_bound(snapshot.companies, ship.companyId, {}, &CompanyView::companyId);
-		if (owner != snapshot.companies.end() && owner->companyId == ship.companyId)
+		if (CompanyView *owner =
+		        Core::FindSorted(snapshot.companies, ship.companyId, &CompanyView::companyId))
 		{
 			const auto *pJourney = registry.try_get<World::Journey>(entity);
 			const auto *pSystems = registry.try_get<World::Systems>(entity);
@@ -70,17 +70,15 @@ Snapshot Observe(
 	{
 		if (order.ownerKind != World::Kind::Company)
 			continue;
-		const auto owner =
-		    std::ranges::lower_bound(snapshot.companies, order.ownerId, {}, &CompanyView::companyId);
-		if (owner != snapshot.companies.end() && owner->companyId == order.ownerId)
+		if (CompanyView *owner =
+		        Core::FindSorted(snapshot.companies, order.ownerId, &CompanyView::companyId))
 			owner->orders.push_back({identity.id, order});
 	}
 	for (const auto &[entity, identity, bid] :
 	     registry.view<const World::Identity, const World::Bid>().each())
 	{
-		const auto owner =
-		    std::ranges::lower_bound(snapshot.companies, bid.companyId, {}, &CompanyView::companyId);
-		if (owner != snapshot.companies.end() && owner->companyId == bid.companyId)
+		if (CompanyView *owner =
+		        Core::FindSorted(snapshot.companies, bid.companyId, &CompanyView::companyId))
 			owner->bids.push_back({identity.id, bid});
 	}
 	for (CompanyView &company : snapshot.companies)
@@ -150,10 +148,9 @@ Snapshot Observe(
 	for (const auto &[entity, identity, tender] :
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
-		const auto region =
-		    std::ranges::lower_bound(snapshot.regions, tender.regionId, {}, &RegionView::regionId);
-		const bool governs = region != snapshot.regions.end() && region->regionId == tender.regionId &&
-		                     region->treasury.has_value();
+		const RegionView *region =
+		    Core::FindSorted(snapshot.regions, tender.regionId, &RegionView::regionId);
+		const bool governs = region && region->treasury.has_value();
 		if (governs || tender.venueId == watched || bidOn.contains(identity.id) ||
 		    std::ranges::binary_search(
 		        snapshot.companies, tender.companyId, {}, &CompanyView::companyId))
@@ -164,10 +161,9 @@ Snapshot Observe(
 	for (const auto &[entity, project, stock] :
 	     registry.view<const World::Project, const World::Stock>().each())
 	{
-		const auto region =
-		    std::ranges::lower_bound(snapshot.regions, project.regionId, {}, &RegionView::regionId);
-		if (region != snapshot.regions.end() && region->regionId == project.regionId &&
-		    region->treasury.has_value())
+		if (RegionView *region =
+		        Core::FindSorted(snapshot.regions, project.regionId, &RegionView::regionId);
+		    region && region->treasury.has_value())
 			region->queue.push_back({project, stock.holdings});
 	}
 	for (RegionView &region : snapshot.regions)

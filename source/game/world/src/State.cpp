@@ -9,6 +9,7 @@
 #include <jettison/math/Integer.h>
 #include <jettison/reflect/Reflect.h>
 
+#include <manifest/types/Sorted.h>
 #include <manifest/world/Identities.h>
 
 namespace Manifest::World
@@ -465,8 +466,7 @@ std::optional<std::string> Broken(const Paid &paid)
 
 const PaidPrice *Find(const Paid &paid, std::string_view itemId)
 {
-	const auto found = std::ranges::lower_bound(paid.prices, itemId, {}, &PaidPrice::itemId);
-	return found == paid.prices.end() || found->itemId != itemId ? nullptr : &*found;
+	return Core::FindSorted(paid.prices, itemId, &PaidPrice::itemId);
 }
 
 
@@ -487,8 +487,7 @@ std::optional<std::string> Broken(const Knowledge &knowledge)
 
 const SkillRank *Find(const Knowledge &knowledge, std::string_view skillId)
 {
-	const auto found = std::ranges::lower_bound(knowledge.skills, skillId, {}, &SkillRank::skillId);
-	return found == knowledge.skills.end() || found->skillId != skillId ? nullptr : &*found;
+	return Core::FindSorted(knowledge.skills, skillId, &SkillRank::skillId);
 }
 
 
