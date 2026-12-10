@@ -9,10 +9,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# As in Jettison, a host consuming the library does not inherit its test build.
+# As in Jettison, a host consuming the library does not inherit its test build. Testing is enabled
+# without include(CTest), whose dashboard targets (Experimental and the rest) submit to a dashboard
+# Manifest has not, and are the top directory's, which a gate building what a change reaches builds.
 option(MANIFEST_BUILD_TESTS "Build Manifest's test suites" ${PROJECT_IS_TOP_LEVEL})
 if(MANIFEST_BUILD_TESTS)
-    include(CTest)
+    option(BUILD_TESTING "Build the testing tree" ON)
+    if(BUILD_TESTING)
+        enable_testing()
+    endif()
 endif()
 include(FetchContent)
 option(MANIFEST_BUILD_TUI "Build the development terminal interface" ${PROJECT_IS_TOP_LEVEL})
