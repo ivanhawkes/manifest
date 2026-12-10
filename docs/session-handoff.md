@@ -32,8 +32,8 @@ holds the queued Codex module reviews.
   about 245 s under ASan, bounds the wall time). ASan left the routine gate in both repositories: a routine
   gate is `--werror` (`--werror --tidy` in Manifest), and `--werror --full --asan` (`--tidy` too in
   Manifest) runs at the end of a card or a stage.
-- **J113** (GPU objects owned by RAII types, [card](../../jettison/docs/kanban/01-to-do/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)) merged into Jettison's `feature-base` at
-  `518c5b49`; its closing gate is `--werror --full --asan` from the primary checkout.
+- **J113** (GPU objects owned by RAII types, [card](../../jettison/docs/kanban/03-done/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)) merged into Jettison's `feature-base` at
+  `026f5d6a`; its closing gate is `--werror --full --asan` from the primary checkout.
 - **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
   finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
   reviews at once on 2026-12-10, so run two at a time); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
