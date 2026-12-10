@@ -500,6 +500,37 @@ TEST_CASE("Manifest's package is world content, which the server's pack keeps al
 }
 
 
+// The graphical client's check is of the files its session runs on, not of a pack on the disk since.
+TEST_CASE("A hosted game describes its session's own files, though its pack be replaced since")
+{
+	const Content content;
+	const auto session = Manifest::Host::Start(OptionsFor(content.Pack()));
+	const Jettison::Host::WorldContent started = Manifest::Host::HostedContent(session->GetGame());
+	CHECK(started == Jettison::Host::DescribeWorldContent(session->Files()));
+	REQUIRE(started.packages.size() == 1);
+	CHECK(started.packages.front().release == "0.0.1");
+
+	std::string description;
+	{
+		std::ifstream in{content.Directory() / "mod.yaml"};
+		description.assign(std::istreambuf_iterator<char>{in}, {});
+	}
+	const auto release = description.find("release: 0.0.1");
+	REQUIRE(release != std::string::npos);
+	content.Put("mod.yaml", description.replace(release, 14, "release: 0.0.2"));
+	const std::filesystem::path replacement = content.Pack().parent_path() / "replacement.pack";
+	(void)Jettison::Host::WriteServerPack(content.Directory(), replacement);
+	std::filesystem::rename(replacement, content.Pack());
+
+	CHECK(
+	    Manifest::Host::DescribeContent(OptionsFor(content.Pack())).packages.front().release ==
+	    "0.0.2");
+	CHECK(Manifest::Host::HostedContent(session->GetGame()) == started);
+	CHECK_THROWS_AS(
+	    Manifest::Host::HostedContent(*Manifest::Host::MakeGame("trading")), std::logic_error);
+}
+
+
 TEST_CASE("Overlays mount over the package in order, each as the shell mounts a mod")
 {
 	const std::filesystem::path overlays = MANIFEST_HOST_OVERLAYS;

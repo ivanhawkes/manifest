@@ -92,6 +92,11 @@ Services HostedServices(Jettison::Host::Session &session);
 // Throws std::bad_cast for another game, and std::logic_error for one no session has started.
 Services HostedServices(Jettison::Host::Game &game);
 
+// The world content of the session that started a game MakeGame made, read from that session's own
+// mounts as they were mounted: what a client playing it checks a server's against. Throws as
+// HostedServices does, and as Jettison::Host::DescribeWorldContent does.
+Jettison::Host::WorldContent HostedContent(Jettison::Host::Game &game);
+
 // What Start loads, with no world: the same sources, package rules and content set, failing as
 // Start fails. The validator's check.
 Content::ContentSet Validate(const Options &options);

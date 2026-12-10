@@ -14,6 +14,7 @@
 #include <utility>
 
 #include <jettison/host/Package.h>
+#include <jettison/host/WorldContent.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/vfs/FileSystem.h>
 
@@ -113,6 +114,7 @@ class Game final : public Jettison::Host::Game
 	    const Jettison::Vfs::FileSystem &files, std::span<const Package> packages,
 	    Jettison::Sim::DefinitionRegistry &definitions) override
 	{
+		m_pFiles = &files;
 		m_content = Host::LoadContent(files, packages, definitions, m_scenario);
 	}
 
@@ -148,11 +150,21 @@ class Game final : public Jettison::Host::Game
 		return {*m_pIdentities, *m_pRequests, *m_pFleet, m_content.identity};
 	}
 
+
+	Jettison::Host::WorldContent SessionContent() const
+	{
+		if (m_pRequests == nullptr)
+			throw std::logic_error{"Manifest's game has not been started by a session"};
+		return Jettison::Host::DescribeWorldContent(*m_pFiles);
+	}
+
   private:
 	std::string m_scenario;
 	Content::ContentSet m_content;
 
-	// The world's own services, which outlive every call the session makes here.
+	// The session's files and the world's own services, which outlive every call the session makes
+	// here.
+	const Jettison::Vfs::FileSystem *m_pFiles{nullptr};
 	World::Identities *m_pIdentities{nullptr};
 	Command::Requests *m_pRequests{nullptr};
 	Travel::Fleet *m_pFleet{nullptr};
@@ -232,6 +244,12 @@ Services HostedServices(Jettison::Host::Session &session)
 Services HostedServices(Jettison::Host::Game &game)
 {
 	return dynamic_cast<const Game &>(game).WorldServices();
+}
+
+
+Jettison::Host::WorldContent HostedContent(Jettison::Host::Game &game)
+{
+	return dynamic_cast<const Game &>(game).SessionContent();
 }
 
 

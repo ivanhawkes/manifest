@@ -137,7 +137,8 @@ class ClientGame final : public Jettison::App::Game
 	std::unique_ptr<Remote::Client> m_pPicked;
 	bool m_connecting{false};
 
-	// The shell's world content, which each connection holds to check the server's against.
+	// The world content each connection holds to check the server's against: its session's, or with
+	// none, the shell's.
 	std::optional<Jettison::Host::WorldContent> m_content;
 	std::optional<ClientModel> m_model;
 	Jettison::Ui::UiSystem *m_pUi{nullptr};

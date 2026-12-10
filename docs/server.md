@@ -141,7 +141,8 @@ need not match; a server's overlay mounts as `mod:<identifier>`, as the shell mo
 mod, so the same mod on both ends is the same package.
 
 The client is given its own content before the welcome can arrive (`Remote::Client::Hold`): the
-graphical client its shell's file system's, the console its content source's, mounted as the server
+graphical client its session's file system's (`Host::HostedContent`), or connected with no
+session its shell's, the player's writable directory left out, the console its content source's, mounted as the server
 mounts its package. A welcome whose content differs is not taken: the client disconnects, never
 welcomed, and `Refused` holds `Host::ContentDifference`'s words, which name the first package that
 differs, such as `This client's 'manifest' 0.0.1 is not the server's: its world content differs`.

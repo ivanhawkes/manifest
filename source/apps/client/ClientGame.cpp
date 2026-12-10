@@ -175,8 +175,11 @@ void ClientGame::Register(Jettison::App::Shell & /*shell*/)
 void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 {
 	// Before the connection is first polled, which the model does once the UI is open.
+	// The session's own files, as a server describes its; connected, the shell holds no session, and
+	// its assets are described, the player's writable directory left out.
 	if (m_pRemote != nullptr || m_picker)
-		m_content = Jettison::Host::DescribeWorldContent(shell.Assets());
+		m_content = m_pWorld != nullptr ? Host::HostedContent(*m_pWorld)
+		                                : Jettison::Host::DescribeWorldContent(shell.Assets());
 	if (m_pRemote != nullptr)
 		m_pRemote->Hold(*m_content);
 	OpenScreens(ui);
