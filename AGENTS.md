@@ -60,14 +60,12 @@ Before running any C++ code analysis, refactoring, or LSP queries:
 2. If missing, inspect `CMakeLists.txt` (and `CMakePresets.json` if present) and ensure `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` is enabled during CMake configuration (e.g., `cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON` or `set(CMAKE_EXPORT_COMPILE_COMMANDS ON)` in `CMakeLists.txt`).
 3. Symlink or copy `build/compile_commands.json` to the project root (`ln -sf build/compile_commands.json compile_commands.json`) if it is not already accessible there so LSPs and static analyzers detect it automatically.
 
-### 3. Language Services (LSP) & Code Intelligence
+### 3. Finding code
 
-You are running in a terminal TUI environment (Claude Code, Codex CLI, or Pi). Enable and prioritize native LSP / code-intelligence tools over brute-force text `grep` across our 100K-line codebase whenever those capabilities or extensions are available in your harness:
-
-- **C++:** Use `clangd` (backed by `compile_commands.json`) for symbol definitions, references, type hierarchy, and diagnostics.
-- **YAML:** Use `yaml-language-server` for schema validation and key/structure checks on engine configuration and entity definitions.
-- **CMake:** Use `cmake-language-server` / `neocmakelsp` for target, variable, and dependency resolution.
-- If your current TUI agent lacks direct MCP/LSP tool bindings in this session, run `clangd --check=<file>` or use `compile_commands.json` flags directly via bash before falling back to targeted `rg` searches on `.hpp` headers.
+Search with `rg` by default: it is fast and reliable over this codebase. Use `clangd` (the LSP
+tool, backed by the build's compile database) where text search is ambiguous or blind: the
+references to an overloaded or common name, a type's hierarchy, a file's diagnostics without a
+build.
 
 ## Coding standards
 

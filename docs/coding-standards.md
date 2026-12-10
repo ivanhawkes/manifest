@@ -48,8 +48,7 @@ per machine ([D-051](decision-ledger.md#d-051)). Both are in [build and gates](b
   the game modules on the simulation's side are held to the same
   [rules](../../jettison/docs/coding-standards.md#simulation-code), under the contract of
   [D-002](decision-ledger.md#d-002).
-- **Declaration spacing:** Jettison's
-  [rule](../../jettison/docs/coding-standards.md#declaration-spacing), the blank line above a comment
-  that follows code included, holds here too, applied by Jettison's script run on this repository:
-  `../jettison/scripts/space-declarations.py --root .`, after a Debug build. Like the engine's, it
-  is not in the gate, and it changes nothing inside a string or other literal.
+- **Declaration spacing:** as in Jettison
+  ([rule](../../jettison/docs/coding-standards.md#declaration-spacing)), the user's to apply when they
+  review the code themselves, with `../jettison/scripts/space-declarations.py --root .` after a Debug
+  build; agents neither apply nor check it, and reviews do not report it.
