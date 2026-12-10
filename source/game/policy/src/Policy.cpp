@@ -1198,7 +1198,8 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		return std::nullopt;
 	if (share < 1.0)
 	{
-		Jettison::Math::Random random{context.world.Clock().Step(), entt::to_integral(context.ship)};
+		auto random = Jettison::Math::Random::FromKeys(
+		    context.world.Clock().Step(), entt::to_integral(context.ship));
 		const auto last = static_cast<std::int32_t>(good.size()) - 1;
 		return std::move(good[static_cast<std::size_t>(random.Range(0, last))].deal);
 	}
@@ -1406,7 +1407,7 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 	std::size_t chosen = 0;
 	if (context.rules.content.tuning.autopilot.goodTradeShare < 1.0)
 	{
-		Jettison::Math::Random random{now, entt::to_integral(context.ship)};
+		auto random = Jettison::Math::Random::FromKeys(now, entt::to_integral(context.ship));
 		chosen =
 		    static_cast<std::size_t>(random.Range(0, static_cast<std::int32_t>(offers.size()) - 1));
 	}

@@ -2883,5 +2883,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xa3ebb41482aac791ULL);
+	CHECK(hosted.world.StateHash() == 0xa8395a978a3c45f7ULL);
 }
