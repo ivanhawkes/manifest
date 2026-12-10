@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# The Jettison clang-debug is built against, whose scripts the gate runs with this repository's root.
-jettison="$(scripts/lib/jettison.sh)"
-
-# One gate or build at a time across every worktree of both repositories (Jettison's heavy.sh).
-[[ -n "${JETTISON_HEAVY_HELD:-}" ]] || exec "$jettison/scripts/heavy.sh" scripts/ci.sh "$@"
 werror=OFF
 asan=false
 release=true
@@ -29,6 +24,15 @@ while (($#)); do
   esac
   shift
 done
+# One gate or build at a time across every worktree of both repositories (Jettison's heavy.sh). The
+# build tree is configured first, so the scripts come from the engine the tree is about to build
+# with, not from the previous pin's fetch.
+if [[ -z "${JETTISON_HEAVY_HELD:-}" ]]; then
+  cmake --preset clang-debug -DMANIFEST_WERROR="$werror"
+  exec "$(scripts/lib/jettison.sh)/scripts/heavy.sh" scripts/ci.sh "$@"
+fi
+# The Jettison clang-debug is built against, whose scripts the gate runs with this repository's root.
+jettison="$(scripts/lib/jettison.sh)"
 if [[ -n "$log" ]]; then
   mkdir -p "$(dirname "$log")"
   exec > >(tee "$log") 2>&1
