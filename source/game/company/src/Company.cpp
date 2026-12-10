@@ -1557,6 +1557,7 @@ void RegisterCommands(
 	std::ranges::sort(padClasses);
 	identities.SetCharges(std::move(padClasses), content.tuning.charges.maxArrearsRateBps);
 	std::vector<std::string> grants;
+	grants.reserve(scenario.grants.size());
 	for (const Content::GrantDefinition &grant : scenario.grants)
 		grants.push_back(grant.grantId);
 	identities.SetGrants(std::move(grants));

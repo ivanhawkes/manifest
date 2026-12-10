@@ -137,7 +137,7 @@ std::optional<std::int64_t> Number(Arguments arguments)
 	const Rml::Variant &argument = arguments.front();
 	if (argument.GetType() == Rml::Variant::STRING)
 	{
-		const std::string text = argument.Get<std::string>();
+		const auto text = argument.Get<std::string>();
 		std::int64_t value = 0;
 		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
 		return error == std::errc{} ? std::optional{value} : std::nullopt;
@@ -145,7 +145,7 @@ std::optional<std::int64_t> Number(Arguments arguments)
 	// A number with a fraction is 0, not rounded: a control gives whole numbers.
 	if (argument.GetType() == Rml::Variant::FLOAT || argument.GetType() == Rml::Variant::DOUBLE)
 	{
-		const double number = argument.Get<double>();
+		const auto number = argument.Get<double>();
 		return std::trunc(number) == number ? static_cast<std::int64_t>(number) : 0;
 	}
 	return argument.Get<std::int64_t>();

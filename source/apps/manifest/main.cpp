@@ -481,11 +481,12 @@ int main(int argc, char **argv)
 			RunRestore(*session, *restoring);
 		session->Shutdown();
 	}
-	catch (const std::runtime_error &error)
+	catch (const std::exception &error)
 	{
 		// A failed start-up (Jettison::Host::StartupError), the default content or place that cannot
 		// be found, the world's directory, journal, token file, key or address the server could not
-		// take, a write of the journal's that failed, or a backup that does not restore.
+		// take, a write of the journal's that failed, a backup that does not restore, or content the
+		// game's rules refuse (std::invalid_argument).
 		Jettison::Core::Log(Severity::Error, kManifest, "{}", error.what());
 		return 1;
 	}
