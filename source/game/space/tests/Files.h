@@ -5,24 +5,13 @@
 
 #include <doctest/doctest.h>
 
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 
-// What the space suite's file-based tests share: a fixture's text, an edit of it, and a system read
-// from it as content reads one, through its registered type, then resolved.
+// What the space suite's file-based tests share: an edit of a fixture's text, and a system read from
+// it as content reads one, through its registered type, then resolved.
 namespace Manifest::SpaceTests
 {
-inline std::string ReadFile(const std::string &path)
-{
-	std::ifstream file{path};
-	std::stringstream text;
-	text << file.rdbuf();
-	return text.str();
-}
-
-
 inline std::string Replace(std::string text, const std::string &from, const std::string &to)
 {
 	const auto at = text.find(from);

@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <regex>
 #include <stdexcept>
 #include <utility>
@@ -12,6 +10,8 @@
 #include <sodium.h>
 #include <yaml-cpp/yaml.h>
 
+#include <jettison/core/Bytes.h>
+#include <jettison/core/File.h>
 #include <jettison/core/Text.h>
 #include <jettison/net/Token.h>
 #include <jettison/reflect/Reflect.h>
@@ -183,14 +183,14 @@ void CheckSettings(const Settings &settings)
 Settings ReadSettings(const std::filesystem::path &path)
 {
 	RegisterSettings();
-	std::ifstream in{path, std::ios::binary};
-	if (!in)
+	const std::optional<std::vector<std::byte>> bytes = Jettison::Core::TryReadFile(path);
+	if (!bytes)
 		throw std::runtime_error{
 		    std::format("the Discord settings file {} cannot be read", path.string())};
-	const std::string text{std::istreambuf_iterator<char>{in}, {}};
 	try
 	{
-		auto settings = Jettison::Serialise::YamlArchive::Read<Settings>(text, kSettingsVersion);
+		auto settings = Jettison::Serialise::YamlArchive::Read<Settings>(
+		    Jettison::Core::AsText(*bytes), kSettingsVersion);
 		CheckSettings(settings);
 		return settings;
 	}

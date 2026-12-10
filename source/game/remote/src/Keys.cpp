@@ -2,10 +2,9 @@
 
 #include <algorithm>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/core/File.h>
 #include <jettison/net/Key.h>
 #include <jettison/serialise/Archive.h>
@@ -18,16 +17,14 @@ namespace
 {
 constexpr Jettison::Serialise::FormatVersion kServerListVersion{1};
 constexpr Jettison::Serialise::FormatVersion kServerSettingsVersion{1};
-constexpr std::filesystem::perms kOwnerOnly =
-    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
 
 
 std::string ReadText(const std::filesystem::path &path, std::string_view what)
 {
-	std::ifstream in{path, std::ios::binary};
-	if (!in)
+	const std::optional<std::vector<std::byte>> bytes = Jettison::Core::TryReadFile(path);
+	if (!bytes)
 		throw std::runtime_error{std::format("the {} {} cannot be read", what, path.string())};
-	return {std::istreambuf_iterator<char>{in}, {}};
+	return std::string{Jettison::Core::AsText(*bytes)};
 }
 } // namespace
 
@@ -52,7 +49,8 @@ std::string ReadServerKey(const std::filesystem::path &path)
 
 void WriteServerKey(const std::filesystem::path &path, std::string_view secretKey)
 {
-	Jettison::Core::WriteFileDurably(path, std::format("{}\n", secretKey), kOwnerOnly);
+	Jettison::Core::WriteFileDurably(
+	    path, std::format("{}\n", secretKey), Jettison::Core::kOwnerOnlyPermissions);
 }
 
 
@@ -76,7 +74,8 @@ void WriteServers(const std::filesystem::path &path, const ServerList &list)
 {
 	RegisterTypes();
 	Jettison::Core::WriteFileDurably(
-	    path, Jettison::Serialise::YamlArchive::Write(list, kServerListVersion), kOwnerOnly);
+	    path, Jettison::Serialise::YamlArchive::Write(list, kServerListVersion),
+	    Jettison::Core::kOwnerOnlyPermissions);
 }
 
 

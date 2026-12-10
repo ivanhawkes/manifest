@@ -2,6 +2,7 @@
 
 #include <manifest/space/StarSystem.h>
 
+#include <jettison/core/File.h>
 #include <jettison/serialise/Archive.h>
 
 #include <doctest/doctest.h>
@@ -18,7 +19,6 @@
 
 using namespace Manifest::Space;
 using Jettison::Serialise::FormatError;
-using Manifest::SpaceTests::ReadFile;
 using Manifest::SpaceTests::ReadSystem;
 using Manifest::SpaceTests::Replace;
 
@@ -74,8 +74,9 @@ TEST_CASE("Star system: read, the hierarchy resolved and the periods derived")
 
 TEST_CASE("Star system: a gate over a planet holds still over it and never turns")
 {
-	const StarSystem system =
-	    ReadSystem(ReadFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + "halcyon.yaml"));
+	const StarSystem system = ReadSystem(
+	    Jettison::Core::ReadTextFile(
+	        std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + "halcyon.yaml"));
 	const auto gate = static_cast<std::size_t>(system.Find("Halcyon Gate"));
 	const glm::dvec3 over = Evaluate(system.bodies[gate].orbit, 0.0);
 	CHECK(glm::length(over) > 0.0);
@@ -148,7 +149,8 @@ TEST_CASE("Star system: positions add up the hierarchy, the same bits by either 
 
 TEST_CASE("Star system: the sample system in the assets reads")
 {
-	const StarSystem system = ReadSystem(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/halcyon.yaml"));
+	const StarSystem system =
+	    ReadSystem(Jettison::Core::ReadTextFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/halcyon.yaml"));
 	CHECK(system.name == "Halcyon");
 	const int station = system.Find("Ostra Highport");
 	REQUIRE(station > 0);
@@ -180,7 +182,8 @@ TEST_CASE("Star system: the sample gates keep to their planets, moons and stars,
 	{
 		CAPTURE(gate.gate);
 		const StarSystem system = ReadSystem(
-		    ReadFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + gate.file + ".yaml"));
+		    Jettison::Core::ReadTextFile(
+		        std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/"} + gate.file + ".yaml"));
 		const auto index = static_cast<std::size_t>(system.Find(gate.gate));
 		REQUIRE(system.bodies[index].kind == BodyKind::JumpPoint);
 		CHECK(system.bodies[index].parentIndex == system.Find(gate.parent));

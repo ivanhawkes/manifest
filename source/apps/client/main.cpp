@@ -5,11 +5,9 @@
 #include <exception>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <iostream>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,6 +15,8 @@
 #include <vector>
 
 #include <jettison/app/RenderApplication.h>
+#include <jettison/core/Bytes.h>
+#include <jettison/core/File.h>
 #include <jettison/host/Session.h>
 
 #include <manifest/client/ServerPicker.h>
@@ -57,12 +57,10 @@ constexpr std::chrono::milliseconds kFarewell{100};
 // std::runtime_error naming the file when it cannot be read or holds none.
 std::string ReadToken(const std::string &path)
 {
-	std::ifstream in{path};
-	std::ostringstream text;
-	text << in.rdbuf();
-	if (!in)
+	const std::optional<std::vector<std::byte>> bytes = Jettison::Core::TryReadFile(path);
+	if (!bytes)
 		throw std::runtime_error{std::format("the token file {} cannot be read", path)};
-	std::string token = text.str();
+	std::string token{Jettison::Core::AsText(*bytes)};
 	token.erase(token.find_last_not_of(" \t\r\n") + 1);
 	if (token.empty())
 		throw std::runtime_error{std::format("the token file {} holds no token", path)};

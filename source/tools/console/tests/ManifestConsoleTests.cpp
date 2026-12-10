@@ -10,13 +10,13 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <jettison/core/File.h>
 #include <jettison/core/Log.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
@@ -467,9 +467,7 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 
 	// The server steps its own world: no one connected steps it, an administrator included.
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "the server steps its own world");
-	CHECK(
-	    Execute(session, "provision Ada \"Ada Freight\"").text ==
-	    "Sent request 1 to the server.");
+	CHECK(Execute(session, "provision Ada \"Ada Freight\"").text == "Sent request 1 to the server.");
 	CHECK(await("queued").starts_with("Request 1 queued in order 1"));
 	CHECK(await("Request 1:", true) == "Request 1: Succeeded at step 0.");
 
@@ -510,8 +508,7 @@ TEST_CASE("Manifest console: connect plays on a server as the token's actor, and
 	CHECK(Execute(session, "refuel Ship1 off").text == "Sent request 3 to the server.");
 	CHECK(await("queued").starts_with("Request 3 queued"));
 	CHECK(await("Request 3:", true) == "Request 3: Succeeded at step 3.");
-	CHECK(
-	    Execute(session, "policy Ship1 on 0 0 50 on").text == "Sent request 4 to the server.");
+	CHECK(Execute(session, "policy Ship1 on 0 0 50 on").text == "Sent request 4 to the server.");
 	CHECK(Execute(session, "tender bid T Company1").kind == ConsoleLine::Kind::Error);
 
 	// The last request was not heard complete: it is named as it is dropped.
@@ -829,9 +826,7 @@ class CheapFoundingContent
 		std::filesystem::copy(
 		    MANIFEST_MOD_DIRECTORY, m_directory.Path(), std::filesystem::copy_options::recursive);
 		const std::filesystem::path tuning = m_directory.Path() / "defs" / "tuning" / "balance.yaml";
-		std::ifstream in{tuning};
-		std::string text{std::istreambuf_iterator<char>{in}, {}};
-		in.close();
+		std::string text = Jettison::Core::ReadTextFile(tuning);
 		const std::string price = "foundingPrice: 200000";
 		REQUIRE(text.find(price) != std::string::npos);
 		text.replace(text.find(price), price.size(), "foundingPrice: 20000");

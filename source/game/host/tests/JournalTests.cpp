@@ -204,13 +204,6 @@ std::string Refusal(const Scratch &scratch, Hosted &hosted)
 }
 
 
-std::string Bytes(const std::filesystem::path &path)
-{
-	std::ifstream in{path, std::ios::binary};
-	return std::string{std::istreambuf_iterator<char>{in}, {}};
-}
-
-
 void Put(const std::filesystem::path &path, const std::string &contents)
 {
 	std::ofstream{path, std::ios::binary | std::ios::trunc} << contents;
@@ -219,7 +212,7 @@ void Put(const std::filesystem::path &path, const std::string &contents)
 
 void Damage(const std::filesystem::path &path)
 {
-	std::string contents = Bytes(path);
+	std::string contents = Jettison::Core::ReadTextFile(path);
 	contents[contents.size() / 2] ^= 1;
 	Put(path, contents);
 }
@@ -584,24 +577,24 @@ TEST_CASE("A batch missing, damaged or out of its chain, or a catalogue so, stop
 
 	// Each fault is in the first batch or before it, so the world it is recovered into is still new.
 	Hosted fresh;
-	const std::string first = Bytes(scratch.Batch(1));
+	const std::string first = Jettison::Core::ReadTextFile(scratch.Batch(1));
 	Damage(scratch.Batch(1));
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), scratch.Batch(1).string() + " is damaged");
 	Put(scratch.Batch(1), first.substr(0, first.size() - 1));
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), scratch.Batch(1).string() + " is damaged");
 	Put(scratch.Batch(1), "");
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), "no such file is 0 bytes long");
-	Put(scratch.Batch(1), Bytes(scratch.Batch(2)));
+	Put(scratch.Batch(1), Jettison::Core::ReadTextFile(scratch.Batch(2)));
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), "the chain is broken");
 	std::filesystem::remove(scratch.Batch(1));
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), scratch.Batch(1).string() + " is missing");
 	Put(scratch.Batch(1), first);
 
 	const std::filesystem::path catalogue = scratch.Root() / "catalogue";
-	const std::string named = Bytes(catalogue);
+	const std::string named = Jettison::Core::ReadTextFile(catalogue);
 	Put(catalogue, named.substr(0, named.size() / 2));
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), catalogue.string() + " is damaged");
-	Put(catalogue, Bytes(elsewhere.Root() / "catalogue"));
+	Put(catalogue, Jettison::Core::ReadTextFile(elsewhere.Root() / "catalogue"));
 	MANIFEST_CHECK_CONTAINS(Refusal(scratch, fresh), "is the catalogue of another world");
 
 	// A world with no catalogue is not made again over its journal.
@@ -640,9 +633,9 @@ TEST_CASE(
 		hash = hosted.world.StateHash();
 
 		// Stopped again with nothing since: nothing is written.
-		const std::string catalogue = Bytes(scratch.Root() / "catalogue");
+		const std::string catalogue = Jettison::Core::ReadTextFile(scratch.Root() / "catalogue");
 		journal.Stop(hosted.world);
-		CHECK(Bytes(scratch.Root() / "catalogue") == catalogue);
+		CHECK(Jettison::Core::ReadTextFile(scratch.Root() / "catalogue") == catalogue);
 	}
 
 	// The start needs no batch: it loads the snapshot, which is of the last step.
@@ -774,8 +767,9 @@ TEST_CASE("A backup restores into an empty directory, to its head, and is only r
 		head = journal.Head();
 		backup = Backup(backups, journal.World(), head);
 	}
-	const std::string catalogue = Bytes(backup / "catalogue");
-	const std::string snapshot = Bytes(backup / "snapshots" / std::format("{:020}", head));
+	const std::string catalogue = Jettison::Core::ReadTextFile(backup / "catalogue");
+	const std::string snapshot =
+	    Jettison::Core::ReadTextFile(backup / "snapshots" / std::format("{:020}", head));
 	{
 		Hosted again;
 		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Elsewhere("restored"));
@@ -792,8 +786,8 @@ TEST_CASE("A backup restores into an empty directory, to its head, and is only r
 		journal.Advance(again.world, 1);
 		journal.Stop(again.world);
 	}
-	CHECK(Bytes(backup / "catalogue") == catalogue);
-	CHECK(Bytes(backup / "snapshots" / std::format("{:020}", head)) == snapshot);
+	CHECK(Jettison::Core::ReadTextFile(backup / "catalogue") == catalogue);
+	CHECK(Jettison::Core::ReadTextFile(backup / "snapshots" / std::format("{:020}", head)) == snapshot);
 
 	// The restored world is one a server opens.
 	{

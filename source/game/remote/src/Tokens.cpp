@@ -4,12 +4,11 @@
 #include <cctype>
 #include <chrono>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <regex>
 #include <stdexcept>
 #include <thread>
 
+#include <jettison/core/Bytes.h>
 #include <jettison/core/File.h>
 #include <jettison/core/FileLock.h>
 #include <jettison/net/Token.h>
@@ -82,13 +81,13 @@ std::string BanDigest(const TokenFile &file, std::string_view value)
 TokenFile ReadTokens(const std::filesystem::path &path)
 {
 	RegisterTypes();
-	std::ifstream in{path, std::ios::binary};
-	if (!in)
+	const std::optional<std::vector<std::byte>> bytes = Jettison::Core::TryReadFile(path);
+	if (!bytes)
 		throw std::runtime_error{std::format("the token file {} cannot be read", path.string())};
-	const std::string text{std::istreambuf_iterator<char>{in}, {}};
 	try
 	{
-		return Jettison::Serialise::YamlArchive::Read<TokenFile>(text, kTokenFileVersion);
+		return Jettison::Serialise::YamlArchive::Read<TokenFile>(
+		    Jettison::Core::AsText(*bytes), kTokenFileVersion);
 	}
 	catch (const std::exception &error)
 	{

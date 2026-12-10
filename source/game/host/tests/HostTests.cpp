@@ -21,6 +21,7 @@
 #include <unistd.h>
 #include <vector>
 
+#include <jettison/core/File.h>
 #include <jettison/host/Package.h>
 #include <jettison/host/Session.h>
 #include <jettison/host/WorldContent.h>
@@ -633,10 +634,7 @@ TEST_CASE("The activity log writes only what the journal has, and each game day'
 		std::string text;
 		if (std::filesystem::exists(root))
 			for (const auto &entry : std::filesystem::directory_iterator{root})
-			{
-				std::ifstream in{entry.path(), std::ios::binary};
-				text.append(std::istreambuf_iterator<char>{in}, {});
-			}
+				text += Jettison::Core::ReadTextFile(entry.path());
 		return text;
 	};
 	const auto at = [](std::uint64_t step, auto event)
