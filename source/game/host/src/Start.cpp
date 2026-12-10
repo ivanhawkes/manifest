@@ -41,11 +41,6 @@ constexpr std::string_view kPackageName = "Manifest";
 // The package's mount, which an overlay's requires names.
 constexpr std::string_view kPackageMount = "manifest";
 
-// The engine's own assets, which Jettison's shell mounts below a game's content (App::MountAssets).
-constexpr std::string_view kEngineMount = "engine";
-
-constexpr std::string_view kPackExtension = ".pack";
-
 // shortcut: seed 0, nothing drawing on the world's generator yet; a scenario gives its seed once
 // something does.
 constexpr std::uint64_t kSeed = 0;
@@ -73,8 +68,8 @@ Content::ContentSet LoadContent(
     const Jettison::Vfs::FileSystem &files, std::span<const Package> packages,
     Jettison::Sim::DefinitionRegistry &definitions, std::string_view scenario)
 {
-	const auto package =
-	    std::ranges::find_if(packages, [](const Package &each) { return each.mount != kEngineMount; });
+	const auto package = std::ranges::find_if(
+	    packages, [](const Package &each) { return each.mount != Jettison::Host::kEngineMount; });
 	const auto mount = std::ranges::find(
 	    files.Mounts(), package != packages.end() ? package->mount : std::string{},
 	    &Jettison::Vfs::Mount::name);
@@ -201,13 +196,10 @@ std::vector<Jettison::Vfs::Mount> Mounts(const Options &options)
 	std::vector<Jettison::Vfs::Mount> mounts{{std::string{kPackageMount}, options.content}};
 	for (const std::filesystem::path &overlay : options.overlays)
 	{
-		// The shell's identifier: the directory's name, or the pack's without its extension, mounted as
-		// Jettison's shell mounts a player's mod (App::MountAssets), so the same world mod on a server
-		// and its client compares equal (Host::ContentDifference).
-		const std::filesystem::path named = overlay.has_filename() ? overlay : overlay.parent_path();
+		// Mounted as Jettison's shell mounts a player's mod (App::MountAssets), so the same world mod
+		// on a server and its client compares equal (Host::ContentDifference).
 		const std::string name =
-		    std::string{Jettison::Host::kModMountPrefix} +
-		    (named.extension() == kPackExtension ? named.stem().string() : named.filename().string());
+		    std::string{Jettison::Host::kModMountPrefix} + Jettison::Host::PackageIdentifier(overlay);
 		if (std::ranges::find(mounts, name, &Jettison::Vfs::Mount::name) != mounts.end())
 			throw StartupError{Phase::Mount, overlay, std::format("'{}' is already mounted", name)};
 		mounts.push_back({name, overlay});

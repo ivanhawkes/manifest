@@ -28,6 +28,7 @@
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/transit/Path.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
 
@@ -945,16 +946,6 @@ void ForwardTo(Hosted &hosted, std::uint64_t step)
 }
 
 
-// The metres of a cruise's course, waypoints included.
-double Metres(const Manifest::Space::Cruising &cruising)
-{
-	double metres = 0.0;
-	for (std::size_t point = 1; point < cruising.course.size(); ++point)
-		metres += glm::length(cruising.course[point] - cruising.course[point - 1]);
-	return metres;
-}
-
-
 // Ada provisioned at Phestos on the manned drive, her reports Phestos's Highport and Briseis's alone,
 // as Trader's, so her lot is copper to Briseis; the rest of her hold, for a heavy run, full of copper
 // of her own; her tanks 16 totes of reaction mass short, so she refuels as she leaves; and her ship's
@@ -1083,8 +1074,8 @@ TEST_CASE(
 	CHECK(fast.job.thrustBps == World::kFullThrustBps);
 
 	// Across its boost's end, at 2 g for its first hours and 1 g after.
-	const Jettison::Transit::ThrustSeconds fastThrust =
-	    Jettison::Transit::Thrust(*fast.cruising.profile, Metres(fast.cruising));
+	const Jettison::Transit::ThrustSeconds fastThrust = Jettison::Transit::Thrust(
+	    *fast.cruising.profile, Jettison::Transit::Length(fast.cruising.course));
 	REQUIRE(fastThrust.boost > 0.0);
 	Across(
 	    light, fast.cruising.departureStep + static_cast<std::uint64_t>(std::llround(
@@ -1113,8 +1104,8 @@ TEST_CASE(
 	                << " kg");
 
 	// Across its thrust's end, where it starts to coast.
-	const Jettison::Transit::ThrustSeconds slowThrust =
-	    Jettison::Transit::Thrust(*slow.cruising.profile, Metres(slow.cruising));
+	const Jettison::Transit::ThrustSeconds slowThrust = Jettison::Transit::Thrust(
+	    *slow.cruising.profile, Jettison::Transit::Length(slow.cruising.course));
 	Across(
 	    heavy, slow.cruising.departureStep +
 	               static_cast<std::uint64_t>(std::llround(
@@ -1231,7 +1222,8 @@ TEST_CASE(
 	            Travel::TonnesAboard(
 	                registry, hosted.services.identities, hosted.services.fleet.Content(), ship) +
 	                (journey.paid.reactionMass + journey.paid.pellets) / 1000.0,
-	            Metres(cruising) - cruising.departureClearance - cruising.arrivalClearance)
+	            Jettison::Transit::Length(cruising.course) - cruising.departureClearance -
+	                cruising.arrivalClearance)
 	            .reactionMass)
 	        .epsilon(0.001));
 	const double seconds =

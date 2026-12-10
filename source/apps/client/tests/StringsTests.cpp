@@ -1,5 +1,4 @@
 #include <doctest/doctest.h>
-#include <yaml-cpp/yaml.h>
 
 #include <algorithm>
 #include <array>
@@ -40,37 +39,13 @@ constexpr std::array<std::string_view, 6> kPluralCategories{"zero", "one",  "two
 // language writes its own (a 24-hour clock names no am or pm), and the engine's ui suite checks them.
 constexpr std::string_view kForms = "numbers.";
 
-void Flatten(const YAML::Node &node, const std::string &prefix, Table &table)
-{
-	for (const auto &entry : node)
-	{
-		const auto name = entry.first.as<std::string>();
-		const std::string key = prefix.empty() ? name : std::format("{}.{}", prefix, name);
-		if (entry.second.IsMap())
-			Flatten(entry.second, key, table);
-		else
-			table[key] = entry.second.as<std::string>();
-	}
-}
-
 // Every language's tables under strings/<language>/, each file read in every mount, as StringTable
 // reads them.
 Tables Read(const Jettison::Vfs::FileSystem &files)
 {
-	const std::string directory = std::string{StringTable::kDirectory} + "/";
 	Tables tables;
-	for (const std::string &path : files.Enumerate(StringTable::kDirectory))
-	{
-		const std::string language =
-		    path.substr(directory.size(), path.find('/', directory.size()) - directory.size());
-		for (const Jettison::Vfs::Layer &layer : files.ReadLayers(path))
-		{
-			YAML::Node root = YAML::Load(
-			    std::string(reinterpret_cast<const char *>(layer.bytes.data()), layer.bytes.size()));
-			root.remove("version");
-			Flatten(root, "", tables[language]);
-		}
-	}
+	for (const std::string &language : StringTable::Languages(files))
+		tables.emplace(language, StringTable::Entries(files, language));
 	return tables;
 }
 

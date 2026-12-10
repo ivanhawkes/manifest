@@ -74,7 +74,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# own texts with the client's, naming the same placeholders.
 	add_executable(manifest_client_strings_tests tests/StringsTests.cpp)
 	target_link_libraries(manifest_client_strings_tests PRIVATE
-		Jettison::Ui Jettison::Vfs yaml-cpp::yaml-cpp doctest::doctest_with_main manifest_warnings)
+		Jettison::Ui Jettison::Vfs doctest::doctest_with_main manifest_warnings)
 	target_compile_definitions(manifest_client_strings_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_ENGINE_ASSETS="${engine_assets}")
