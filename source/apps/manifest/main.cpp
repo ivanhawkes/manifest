@@ -377,8 +377,7 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		status.longestPoll = std::max<std::chrono::nanoseconds>(status.longestPoll, now - polling);
 		const double elapsed = std::chrono::duration<double>(now - last).count();
 		last = now;
-		const auto count = static_cast<std::uint64_t>(
-		    steps.Accumulate(world.Clock().ScaledDelta(elapsed * serve.speed)));
+		const auto count = static_cast<std::uint64_t>(steps.Accumulate(elapsed * serve.speed));
 		if (count == 0)
 			continue;
 

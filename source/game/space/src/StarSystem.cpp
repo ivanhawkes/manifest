@@ -66,7 +66,7 @@ void RegisterSystemTypes()
 		    .Field<&Body::radius>("radius", Attribute::Saved)
 		    .Field<&Body::gravitationalParameter>("gravitationalParameter", Attribute::Saved)
 		    .Field<&Body::layout>("layout", Attribute::Saved);
-		RegisterType<StarSystem>("Space.StarSystem", Attribute::Moddable)
+		RegisterType<StarSystem>("Space.StarSystem")
 		    .Field<&StarSystem::name>("name", Attribute::Saved)
 		    .Field<&StarSystem::bodies>("bodies", Attribute::Saved);
 		return true;

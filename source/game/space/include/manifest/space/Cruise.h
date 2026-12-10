@@ -32,7 +32,7 @@ namespace Manifest::Space
 {
 // A sphere a drive may not thrust within (D-108's exclusion radius): that many metres about a body of
 // the ship's system, a station or a populated planet. Registered with Reflect as "Space.Keepout",
-// every field Saved and Moddable, by RegisterTypes.
+// every field Saved, by RegisterTypes.
 struct Keepout
 {
 	std::string body;
@@ -50,7 +50,7 @@ struct Keepout
 // the distance to the exponent, slower than it, so one planet's stations are about a minute apart
 // and two planets a few; or, where it has a profile (Transit::MotionProfile), the profile's time,
 // the power law unused. The game puts one on each ship that cruises, from its own data (Manifest's
-// drives, by hull). Registered with Reflect as "Space.CruiseDrive", every field Saved and Moddable, by
+// drives, by hull). Registered with Reflect as "Space.CruiseDrive", every field Saved, by
 // RegisterTypes; a drive with no profile saves as one did before profiles.
 struct CruiseDrive
 {

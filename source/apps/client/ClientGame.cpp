@@ -1,8 +1,11 @@
 #include "ClientGame.h"
 
+#include <RmlUi/Core/Variant.h>
+
 #include <array>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <memory>
@@ -11,7 +14,6 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include <jettison/app/Game.h>
 #include <jettison/app/SmokeSequence.h>
@@ -29,8 +31,7 @@ namespace Manifest::Client
 {
 namespace
 {
-using Jettison::Ui::EventArgument;
-using Arguments = std::span<const EventArgument>;
+using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
 constexpr std::array<std::string_view, 10> kScreens{
@@ -118,14 +119,14 @@ std::string_view RefusalKey(PickRefusal refusal)
 
 std::string Text(Arguments arguments)
 {
-	return arguments.empty() ? std::string{} : Jettison::Ui::AsText(arguments.front());
+	return arguments.empty() ? std::string{} : arguments.front().Get<std::string>();
 }
 
 
 bool Flag(Arguments arguments)
 {
-	const bool *flag = arguments.empty() ? nullptr : std::get_if<bool>(&arguments.front());
-	return flag != nullptr && *flag;
+	return !arguments.empty() && arguments.front().GetType() == Rml::Variant::BOOL &&
+	       arguments.front().Get<bool>();
 }
 
 
@@ -134,13 +135,21 @@ std::optional<std::int64_t> Number(Arguments arguments)
 {
 	if (arguments.empty())
 		return std::nullopt;
-	if (const auto *text = std::get_if<std::string>(&arguments.front()))
+	const Rml::Variant &argument = arguments.front();
+	if (argument.GetType() == Rml::Variant::STRING)
 	{
+		const std::string text = argument.Get<std::string>();
 		std::int64_t value = 0;
-		const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), value);
+		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
 		return error == std::errc{} ? std::optional{value} : std::nullopt;
 	}
-	return Jettison::Ui::AsInteger(arguments.front());
+	// A number with a fraction is 0, not rounded: a control gives whole numbers.
+	if (argument.GetType() == Rml::Variant::FLOAT || argument.GetType() == Rml::Variant::DOUBLE)
+	{
+		const double number = argument.Get<double>();
+		return std::trunc(number) == number ? static_cast<std::int64_t>(number) : 0;
+	}
+	return argument.Get<std::int64_t>();
 }
 } // namespace
 

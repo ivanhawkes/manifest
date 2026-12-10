@@ -43,7 +43,7 @@ void RegisterTypes()
 		    .Value<Reason::InsideRadius>("inside_radius")
 		    .Value<Reason::NoSuchTarget>("no_such_target")
 		    .Value<Reason::NotCruising>("not_cruising");
-		constexpr Attribute kDefined = Attribute::Saved | Attribute::Moddable;
+		constexpr Attribute kDefined = Attribute::Saved;
 		RegisterType<OnLane>("Space.OnLane")
 		    .Field<&OnLane::from>("from", Attribute::Saved)
 		    .Field<&OnLane::departure>("departure", Attribute::Saved)
@@ -104,10 +104,10 @@ void RegisterTypes()
 		    .Field<&GatePassed::gate>("gate", Attribute::Saved)
 		    .Field<&GatePassed::reason>("reason", Attribute::Saved);
 
-		RegisterType<Keepout>("Space.Keepout", Attribute::Moddable)
+		RegisterType<Keepout>("Space.Keepout")
 		    .Field<&Keepout::body>("body", kDefined)
 		    .Field<&Keepout::radius>("radius", kDefined);
-		RegisterType<CruiseDrive>("Space.CruiseDrive", Attribute::Moddable)
+		RegisterType<CruiseDrive>("Space.CruiseDrive")
 		    .Field<&CruiseDrive::seconds>("seconds", kDefined)
 		    .Field<&CruiseDrive::reference>("reference", kDefined)
 		    .Field<&CruiseDrive::exponent>("exponent", kDefined)

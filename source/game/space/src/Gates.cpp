@@ -4,8 +4,10 @@
 #include <jettison/physics/Components.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/physics/Shape.h>
+#include <jettison/sim/Order.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 #include <jettison/transit/Path.h>
 #include <jettison/transit/Slot.h>
 #include <manifest/space/Cruise.h>
@@ -271,8 +273,10 @@ void Gates::Request(Jettison::Sim::SimWorld &world, const RequestTransit &comman
 void Gates::Clear(
     Jettison::Sim::SimWorld &world, entt::entity gate, entt::entity ship, std::int64_t toll)
 {
-	const std::uint64_t lapses =
-	    world.Clock().Step() + Jettison::Transit::Steps(kClearanceSeconds, world.FixedStep());
+	const std::uint64_t lapses = world.Clock().Step() + Jettison::Time::StepsFor(
+	                                                        kClearanceSeconds, world.FixedStep(),
+	                                                        Jettison::Time::StepRounding::Up, 1)
+	                                                        .value();
 	Jettison::Transit::Hold<Gate, Transit>(world.Registry(), gate, ship, lapses);
 	world.Events().Emit(TransitCleared{ship, gate, toll, lapses});
 }
@@ -321,12 +325,12 @@ void Gates::Serve(Jettison::Sim::SimWorld &world, entt::entity gate)
 void Gates::Step(Jettison::Sim::SimWorld &world)
 {
 	entt::registry &registry = world.Registry();
-	const std::vector<entt::entity> gates = Jettison::Transit::InOrder<Gate>(registry);
+	const std::vector<entt::entity> gates = Jettison::Sim::InEntityOrder<Gate>(registry);
 
 	// 1. What a ship can no longer hold.
 	for (const auto [ship, gate] : Jettison::Transit::DropGone<Gate>(registry, gates))
 		world.Events().Emit(TransitLapsed{ship, gate});
-	for (const entt::entity ship : Jettison::Transit::InOrder<Transit>(registry))
+	for (const entt::entity ship : Jettison::Sim::InEntityOrder<Transit>(registry))
 	{
 		const entt::entity gate = registry.get<Transit>(ship).slot;
 		if (registry.valid(gate) && registry.all_of<Gate>(gate) && AtGate(registry, ship, gate) &&

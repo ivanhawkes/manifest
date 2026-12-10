@@ -7,6 +7,7 @@
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 #include <jettison/transit/Passage.h>
 #include <jettison/transit/Path.h>
 #include <manifest/space/Lanes.h>
@@ -567,7 +568,11 @@ std::optional<Solved> Solve(
 	std::uint64_t steps = 0;
 	for (int round = 0; round <= CruiseTravel::kSolveIterations; ++round)
 	{
-		steps = Jettison::Transit::Steps(seconds, step);
+		const std::optional<std::uint64_t> whole =
+		    Jettison::Time::StepsFor(seconds, step, Jettison::Time::StepRounding::Up, 1);
+		if (!whole)
+			return std::nullopt;
+		steps = *whole;
 		std::optional<Course> plotted =
 		    planner.Plot(start, towards, arrives(steps), course ? &*course : nullptr);
 		if (!plotted)

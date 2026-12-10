@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include <jettison/app/Fonts.h>
 #include <jettison/host/Session.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
@@ -31,9 +32,7 @@ namespace
 constexpr int kWidth = 1920;
 constexpr int kHeight = 1080;
 
-// The mount the game's content is, above the engine's assets (0): where the shell looks for the game's
-// fonts, its Japanese face one.
-constexpr std::size_t kFirstGameMount = 1;
+// The fallback faces the game's content gives the shell: its Japanese face.
 constexpr std::size_t kGameFonts = 1;
 
 
@@ -45,10 +44,7 @@ std::unique_ptr<Jettison::Ui::UiSystem> MakeUi(Jettison::Vfs::FileSystem &files)
 	files.AddMount({"engine", MANIFEST_ENGINE_ASSETS});
 	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
 	auto pUi = std::make_unique<Jettison::Ui::UiSystem>(files, kWidth, kHeight);
-	for (const std::string_view font : {"fonts/Roboto-Medium.ttf", "fonts/Hack-Regular.ttf"})
-		pUi->LoadFont(font);
-	pUi->LoadFont("fonts/DroidSans.ttf", true);
-	CHECK(pUi->LoadFallbackFonts("fonts", kFirstGameMount) == kGameFonts);
+	CHECK(Jettison::App::LoadShellFonts(*pUi) == kGameFonts);
 	pUi->SetLanguage("en");
 	return pUi;
 }

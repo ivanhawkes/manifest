@@ -14,17 +14,9 @@ namespace Manifest::Space
 {
 using Jettison::Ai::FindPath;
 using Jettison::Ai::Graph;
+using Jettison::Ai::Join;
 using Jettison::Ai::NodeId;
 using Jettison::Ai::Path;
-
-namespace
-{
-void Join(Graph &graph, NodeId a, NodeId b, double cost)
-{
-	graph.adjacency[a].push_back({b, cost});
-	graph.adjacency[b].push_back({a, cost});
-}
-} // namespace
 
 
 std::optional<Route> PlotRoute(

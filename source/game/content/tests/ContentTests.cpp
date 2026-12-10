@@ -167,9 +167,9 @@ DefinitionType WidgetType()
 	using namespace Jettison::Reflect;
 	static const bool registered = []
 	{
-		RegisterType<Widget>("Manifest.Test.Widget", Attribute::Moddable)
-		    .Field<&Widget::widgetId>("widgetId", Attribute::Saved | Attribute::Moddable)
-		    .Field<&Widget::size>("size", Attribute::Saved | Attribute::Moddable);
+		RegisterType<Widget>("Manifest.Test.Widget")
+		    .Field<&Widget::widgetId>("widgetId", Attribute::Saved)
+		    .Field<&Widget::size>("size", Attribute::Saved);
 		return true;
 	}();
 	(void)registered;

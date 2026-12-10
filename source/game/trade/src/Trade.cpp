@@ -654,7 +654,7 @@ void Record(
 Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests = true)
 {
 	JETTISON_VERIFY(rests || order.side == Side::Buy);
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Post");
+	ZoneScopedN("Manifest.Trade.Post");
 	entt::registry &registry = world.Registry();
 	const std::uint64_t step = world.Clock().Step();
 	const double unitsPerTote = rules.unitsPerTote.at(order.itemId);
@@ -977,7 +977,7 @@ void RetireAll(
 
 void Expire(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Expire");
+	ZoneScopedN("Manifest.Trade.Expire");
 	const std::uint64_t step = world.Clock().Step();
 	std::vector<std::pair<std::uint64_t, entt::entity>> expired;
 	for (const auto [entity, order] : world.Registry().view<const World::Order>().each())
@@ -1119,7 +1119,7 @@ void Bids(
 // are retired and posted afresh, each at the share the goods before it leave.
 void Requote(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Requote");
+	ZoneScopedN("Manifest.Trade.Requote");
 	entt::registry &registry = world.Registry();
 	const std::uint64_t next = world.Clock().Step() + rules.turnSteps;
 	using Resting = std::vector<std::pair<std::uint64_t, entt::entity>>;
@@ -1398,7 +1398,7 @@ double RankRate(const Rules &rules, const World::Knowledge &knowledge, const Row
 // work left. A finished batch with no room in the warehouse waits, finished, for room.
 void Produce(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Produce");
+	ZoneScopedN("Manifest.Trade.Produce");
 	entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
@@ -1520,7 +1520,7 @@ std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
 // in its warehouse, offered again next turn.
 void Sell(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Sell");
+	ZoneScopedN("Manifest.Trade.Sell");
 	entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
@@ -1613,7 +1613,7 @@ std::uint64_t BuyTotes(
 // what the batch is worth over what its inputs cost, so all of them together never cost more.
 void Supply(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Supply");
+	ZoneScopedN("Manifest.Trade.Supply");
 	const entt::registry &registry = world.Registry();
 	const double fee = static_cast<double>(rules.feeBps) / Core::kWholeBps;
 	for (const Economy &economy : rules.economies)
@@ -1804,7 +1804,7 @@ void Furnish(
 // and what is on sale, which the work rate reads from the next step.
 void Households(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Households");
+	ZoneScopedN("Manifest.Trade.Households");
 	entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
@@ -2051,7 +2051,7 @@ void Steer(SimWorld &world, const Rules &rules)
 // well the rank is kept up; the rank itself is never lost.
 void Upkeep(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Upkeep");
+	ZoneScopedN("Manifest.Trade.Upkeep");
 	entt::registry &registry = world.Registry();
 	const Content::RanksTuning &ranks = rules.pContent->tuning.ranks;
 	for (const Economy &economy : rules.economies)
@@ -2191,7 +2191,7 @@ constexpr double kAdditionError = 0x1p-52;
 // only adds each batch's work to it, the same addition every step.
 std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.EconomyNext");
+	ZoneScopedN("Manifest.Trade.EconomyNext");
 	const entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
 	std::uint64_t next = std::min(TurnEnd(now, rules.turnSteps), TurnEnd(now, rules.daySteps));
@@ -2268,7 +2268,7 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 // adds it.
 void EconomySkip(SimWorld &world, const Rules &rules, std::uint64_t passed)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.EconomySkip");
+	ZoneScopedN("Manifest.Trade.EconomySkip");
 	entt::registry &registry = world.Registry();
 	EachUnderWay(
 	    world, rules,
@@ -2312,7 +2312,7 @@ std::uint64_t ReportSlot(const Rules &rules, std::size_t venue)
 // the clock may have moved over the steps.
 void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint64_t last)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Trade.Observe");
+	ZoneScopedN("Manifest.Trade.Observe");
 	for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
 		for (std::size_t venue = 0; venue < rules.venueOrder.size(); ++venue)
 		{

@@ -57,7 +57,7 @@ void RegisterTypes()
 		Manifest::Space::RegisterSystemTypes();
 		Manifest::Space::RegisterTypes();
 		using namespace Jettison::Reflect;
-		constexpr Attribute kDefined = Attribute::Saved | Attribute::Moddable;
+		constexpr Attribute kDefined = Attribute::Saved;
 
 		RegisterEnum<Core::TradeUnit>("Manifest.TradeUnit")
 		    .Value<Core::TradeUnit::Carat>("Carat")
@@ -82,16 +82,16 @@ void RegisterTypes()
 			auto stats = RegisterEnum<Core::EffectStat>("Manifest.EffectStat");
 			(stats.Value<Core::kStatTable[At].stat>(Core::kStatTable[At].key), ...);
 		}(std::make_index_sequence<Core::kStatTable.size()>{});
-		RegisterType<Core::AgeNode>("Manifest.Age", Attribute::Moddable)
+		RegisterType<Core::AgeNode>("Manifest.Age")
 		    .Field<&Core::AgeNode::ageId>("ageId", kDefined)
 		    .Field<&Core::AgeNode::displayName>("displayName", kDefined)
 		    .Field<&Core::AgeNode::description>("description", kDefined);
-		RegisterType<Core::CategoryNode>("Manifest.Category", Attribute::Moddable)
+		RegisterType<Core::CategoryNode>("Manifest.Category")
 		    .Field<&Core::CategoryNode::categoryId>("categoryId", kDefined)
 		    .Field<&Core::CategoryNode::displayName>("displayName", kDefined)
 		    .Field<&Core::CategoryNode::type>("type", kDefined)
 		    .Field<&Core::CategoryNode::description>("description", kDefined);
-		RegisterType<Core::ItemNode>("Manifest.Item", Attribute::Moddable)
+		RegisterType<Core::ItemNode>("Manifest.Item")
 		    .Field<&Core::ItemNode::itemId>("itemId", kDefined)
 		    .Field<&Core::ItemNode::categoryId>("categoryId", kDefined)
 		    .Field<&Core::ItemNode::ageId>("ageId", kDefined)
@@ -106,7 +106,7 @@ void RegisterTypes()
 		RegisterType<Core::Prerequisite>("Manifest.Prerequisite")
 		    .Field<&Core::Prerequisite::nodeId>("nodeId", kDefined)
 		    .Field<&Core::Prerequisite::requiredTier>("requiredTier", kDefined);
-		RegisterType<Core::SkillNode>("Manifest.Skill", Attribute::Moddable)
+		RegisterType<Core::SkillNode>("Manifest.Skill")
 		    .Field<&Core::SkillNode::skillId>("skillId", kDefined)
 		    .Field<&Core::SkillNode::displayName>("displayName", kDefined)
 		    .Field<&Core::SkillNode::description>("description", kDefined)
@@ -118,7 +118,7 @@ void RegisterTypes()
 		    .Field<&Core::SkillNode::exclusiveGroupId>("exclusiveGroupId", kDefined)
 		    .Field<&Core::SkillNode::gridX>("gridX", kDefined)
 		    .Field<&Core::SkillNode::gridY>("gridY", kDefined);
-		RegisterType<Core::ShipClassSpec>("Manifest.Hull", Attribute::Moddable)
+		RegisterType<Core::ShipClassSpec>("Manifest.Hull")
 		    .Field<&Core::ShipClassSpec::hullId>("hullId", kDefined)
 		    .Field<&Core::ShipClassSpec::className>("className", kDefined)
 		    .Field<&Core::ShipClassSpec::description>("description", kDefined)
@@ -131,13 +131,13 @@ void RegisterTypes()
 		    .Field<&Core::ShipClassSpec::driveId>("driveId", kDefined)
 		    .Field<&Core::ShipClassSpec::mass>("mass", kDefined);
 		RegisterEnum<OfferTarget>("Manifest.OfferTarget").Value<OfferTarget::Ship>("Ship");
-		RegisterType<OfferDefinition>("Manifest.Offer", Attribute::Moddable)
+		RegisterType<OfferDefinition>("Manifest.Offer")
 		    .Field<&OfferDefinition::offerId>("offerId", kDefined)
 		    .Field<&OfferDefinition::skillId>("skillId", kDefined)
 		    .Field<&OfferDefinition::target>("target", kDefined)
 		    .Field<&OfferDefinition::cost>("cost", kDefined)
 		    .Field<&OfferDefinition::maxTier>("maxTier", kDefined);
-		RegisterType<NamePoolDefinition>("Manifest.NamePool", Attribute::Moddable)
+		RegisterType<NamePoolDefinition>("Manifest.NamePool")
 		    .Field<&NamePoolDefinition::pool>("pool", kDefined)
 		    .Field<&NamePoolDefinition::names>("names", kDefined);
 
@@ -330,7 +330,7 @@ void RegisterTypes()
 		    .Field<&GateFareTuning::stargateMaxBps>("stargateMaxBps", kDefined)
 		    .Field<&GateFareTuning::moongateMaxBps>("moongateMaxBps", kDefined)
 		    .Field<&GateFareTuning::tollTaxBps>("tollTaxBps", kDefined);
-		RegisterType<TuningDefinition>("Manifest.Tuning", Attribute::Moddable)
+		RegisterType<TuningDefinition>("Manifest.Tuning")
 		    .Field<&TuningDefinition::economy>("economy", kDefined)
 		    .Field<&TuningDefinition::needs>("needs", kDefined)
 		    .Field<&TuningDefinition::optionalGoods>("optionalGoods", kDefined)
@@ -361,7 +361,7 @@ void RegisterTypes()
 		    .Field<&OverrideDefinition::fineCredits>("fineCredits", kDefined)
 		    .Field<&OverrideDefinition::health>("health", kDefined)
 		    .Field<&OverrideDefinition::happiness>("happiness", kDefined);
-		RegisterType<DriveDefinition>("Manifest.Drive", Attribute::Moddable)
+		RegisterType<DriveDefinition>("Manifest.Drive")
 		    .Field<&DriveDefinition::driveId>("driveId", kDefined)
 		    .Field<&DriveDefinition::exhaustKms>("exhaustKms", kDefined)
 		    .Field<&DriveDefinition::pelletItemId>("pelletItemId", kDefined)
@@ -372,7 +372,7 @@ void RegisterTypes()
 		    .Field<&DriveDefinition::cruise>("cruise", kDefined)
 		    .Field<&DriveDefinition::bodyExclusionRadius>("bodyExclusionRadius", kDefined)
 		    .Field<&DriveDefinition::override>("override", kDefined);
-		RegisterType<GameModeDefinition>("Manifest.GameMode", Attribute::Moddable)
+		RegisterType<GameModeDefinition>("Manifest.GameMode")
 		    .Field<&GameModeDefinition::ages>("ages", kDefined)
 		    .Field<&GameModeDefinition::items>("items", kDefined)
 		    .Field<&GameModeDefinition::skills>("skills", kDefined)
@@ -459,7 +459,7 @@ void RegisterTypes()
 		    .Field<&TraderDefinition::companyName>("companyName", kDefined);
 		RegisterType<VenueSelection>("Manifest.VenueSelection")
 		    .Field<&VenueSelection::venueId>("venueId", kDefined);
-		RegisterType<ScenarioDefinition>("Manifest.Scenario", Attribute::Moddable)
+		RegisterType<ScenarioDefinition>("Manifest.Scenario")
 		    .Field<&ScenarioDefinition::gameMode>("gameMode", kDefined)
 		    .Field<&ScenarioDefinition::starterHull>("starterHull", kDefined)
 		    .Field<&ScenarioDefinition::starterVenue>("starterVenue", kDefined)

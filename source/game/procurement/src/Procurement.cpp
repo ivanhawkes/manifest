@@ -214,7 +214,7 @@ void Advance(entt::registry &registry, std::string_view regionId)
 
 void Work(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Procurement.Work");
+	ZoneScopedN("Manifest.Procurement.Work");
 	entt::registry &registry = world.Registry();
 	for (const auto [entity, project, stock] : registry.view<World::Project, World::Stock>().each())
 	{
@@ -955,7 +955,7 @@ void Develop(entt::registry &registry, const Rules &rules, const std::string &re
 // The AI issuer's tenders, as kTenders gives them; reliefs only on a turn's last step.
 void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Procurement.Issue");
+	ZoneScopedN("Manifest.Procurement.Issue");
 	entt::registry &registry = world.Registry();
 	const Content::ProcurementTuning &tuning = rules.tuning;
 	for (const Area &area : rules.areas)
@@ -1073,7 +1073,7 @@ bool TurnEnds(std::uint64_t step, const Rules &rules)
 
 void Tenders(SimWorld &world, const Rules &rules)
 {
-	JETTISON_PROFILE_ZONE("Manifest.Procurement.Tenders");
+	ZoneScopedN("Manifest.Procurement.Tenders");
 	entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
 	std::vector<std::pair<std::string, entt::entity>> lapsing;

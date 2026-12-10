@@ -14,6 +14,7 @@
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 #include <jettison/transit/Path.h>
 #include <jettison/transit/Portal.h>
 
@@ -135,7 +136,9 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 	const double seconds = Space::PassageOf(*m_galaxy, m_galaxy->lanes[exit->lane], metres).seconds;
 	const OnLane lane{
 	    inSystem->frame, command.jumpPoint, destination, std::string{exit->arrival},
-	    world.Clock().Step() + Jettison::Transit::Steps(seconds, world.FixedStep())};
+	    world.Clock().Step() +
+	        Jettison::Time::StepsFor(seconds, world.FixedStep(), Jettison::Time::StepRounding::Up, 1)
+	            .value()};
 	registry.emplace_or_replace<OnLane>(command.entity, lane);
 
 	// Where it was going is in the system it left.
