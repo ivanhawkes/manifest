@@ -159,7 +159,6 @@ void Resolve(StarSystem &system)
 }
 
 
-
 std::vector<glm::dvec3> EvaluateSystem(const StarSystem &system, double simSeconds)
 {
 	std::vector<glm::dvec3> positions;
@@ -175,16 +174,22 @@ std::vector<glm::dvec3> EvaluateSystem(const StarSystem &system, double simSecon
 }
 
 
+std::vector<std::size_t> Ancestors(const StarSystem &system, std::size_t body)
+{
+	std::vector<std::size_t> chain;
+	for (int at = static_cast<int>(body); at >= 0;
+	     at = system.bodies[static_cast<std::size_t>(at)].parentIndex)
+		chain.push_back(static_cast<std::size_t>(at));
+	return chain;
+}
+
+
 glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSeconds)
 {
 	// Summed from the primary down, as EvaluateSystem sums: the same additions in the same order,
 	// so a body is at the same position to the bit whichever of the two placed it.
-	std::vector<std::size_t> chain;
-	for (int index = static_cast<int>(body); index >= 0;
-	     index = system.bodies[static_cast<std::size_t>(index)].parentIndex)
-		chain.push_back(static_cast<std::size_t>(index));
 	glm::dvec3 position{0.0};
-	for (const std::size_t link : std::views::reverse(chain))
+	for (const std::size_t link : std::views::reverse(Ancestors(system, body)))
 		position = position + Evaluate(system.bodies[link].orbit, simSeconds);
 	return position;
 }
@@ -201,13 +206,10 @@ glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double si
 	const glm::dvec3 from = at(body);
 
 	std::optional<std::size_t> target;
-	for (int parent = system.bodies[body].parentIndex; parent >= 0 && !target;
-	     parent = system.bodies[static_cast<std::size_t>(parent)].parentIndex)
-	{
-		const BodyKind kind = system.bodies[static_cast<std::size_t>(parent)].kind;
-		if (kind == BodyKind::Planet || kind == BodyKind::Moon)
-			target = static_cast<std::size_t>(parent);
-	}
+	for (const std::size_t parent : Ancestors(system, body) | std::views::drop(1))
+		if (const BodyKind kind = system.bodies[parent].kind;
+		    !target && (kind == BodyKind::Planet || kind == BodyKind::Moon))
+			target = parent;
 
 	// The nearest of a kind, the first listed of two as near.
 	for (const BodyKind kind : {BodyKind::Planet, BodyKind::Station})

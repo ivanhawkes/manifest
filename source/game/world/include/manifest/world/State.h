@@ -954,6 +954,10 @@ struct Job
 // The part of a whole for n of all t, rounded up; the whole for all of them.
 std::int64_t Share(std::int64_t whole, std::uint64_t n, std::uint64_t t);
 
+// The share of the one at that index of a whole split evenly among count, the remainder to the first;
+// 0 for no one.
+std::int64_t ShareOf(std::int64_t whole, std::size_t count, std::size_t at);
+
 // Totes of the item leaving the job's lot other than by a sale, seized or opened for its ship's
 // magazine, as a sale's do, with their shares of its cost and charges; a job left with no lot
 // chooses again. None for a job whose lot is of another item.

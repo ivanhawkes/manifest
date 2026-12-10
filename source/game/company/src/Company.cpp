@@ -687,9 +687,7 @@ Result Applied(SimWorld &world, const Rules &rules, const Actor &actor, const Ap
 			    identity.id,
 			    &registry.get<World::Account>(rules.identities.Find(Kind::PublicAccount, identity.id)));
 	std::ranges::sort(treasuries, {}, &std::pair<std::string, World::Account *>::first);
-	const auto count = static_cast<std::int64_t>(treasuries.size());
-	const auto shareOf = [&](std::size_t at)
-	{ return count == 0 ? 0 : fee / count + (at == 0 ? fee % count : 0); };
+	const auto shareOf = [&](std::size_t at) { return World::ShareOf(fee, treasuries.size(), at); };
 	for (std::size_t at = 0; at < treasuries.size(); ++at)
 		if (treasuries[at].second->balance > Core::kMaxCredits - shareOf(at))
 			return Result::CapacityExceeded;

@@ -203,6 +203,16 @@ TEST_CASE("A region's director, a ship's owner, and what a cargo, a stock and fa
 }
 
 
+TEST_CASE("A whole split evenly gives the remainder to the first, and nothing to no one")
+{
+	CHECK(ShareOf(10, 3, 0) == 4);
+	CHECK(ShareOf(10, 3, 1) == 3);
+	CHECK(ShareOf(10, 3, 2) == 3);
+	CHECK(ShareOf(10, 0, 0) == 0);
+	CHECK(ShareOf(-7, 2, 0) == -4);
+}
+
+
 TEST_CASE("A load rebuilds the lookup from the saved entities")
 {
 	Hosted hosted;

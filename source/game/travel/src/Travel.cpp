@@ -165,8 +165,7 @@ std::optional<Overridden> OverrideOf(
 		return std::nullopt;
 	const std::int64_t whole = pClass->override->fineCredits;
 	const Exclusion exclusion = ExclusionOf(content, *pSystem, *pClass, pFrame->body, venueId);
-	const std::vector<glm::dvec3> bodies =
-	    Space::EvaluateSystem(*pSystem, world.Clock().Now());
+	const std::vector<glm::dvec3> bodies = Space::EvaluateSystem(*pSystem, world.Clock().Now());
 	Overridden overridden;
 	for (const glm::dvec3 &end :
 	     {registry.get<const Sim::Transform>(ship).position,
@@ -180,14 +179,13 @@ std::optional<Overridden> OverrideOf(
 		}
 
 	// The drive's fine shared evenly, the remainder to the first, each share raised by its planet.
-	const auto count = static_cast<std::int64_t>(overridden.spheres.size());
-	std::int64_t remainder = count > 0 ? whole % count : 0;
-	for (Sphere &sphere : overridden.spheres)
+	for (std::size_t at = 0; at < overridden.spheres.size(); ++at)
 	{
+		Sphere &sphere = overridden.spheres[at];
 		const Content::VenueDefinition *pVenue = sphere.pBody->kind == Space::BodyKind::Station
 		                                             ? Content::FindVenue(content, sphere.pBody->name)
 		                                             : nullptr;
-		const std::int64_t share = whole / count + std::exchange(remainder, 0);
+		const std::int64_t share = World::ShareOf(whole, overridden.spheres.size(), at);
 		sphere.fine =
 		    share *
 		    HealthFineBps(registry, content.tuning, pVenue ? pVenue->planetId : sphere.pBody->name) /
@@ -256,12 +254,11 @@ void Inflict(
 			if (region.planetId == pSphere->name)
 				regions.emplace_back(identity.id, entity);
 		std::ranges::sort(regions);
-		const auto count = static_cast<std::int64_t>(regions.size());
 		for (std::size_t at = 0; at < regions.size(); ++at)
 			fined(
 			    Kind::PublicAccount, regions[at].first,
 			    registry.get<const World::Region>(regions[at].second).governorId,
-			    each / count + (at == 0 ? each % count : 0));
+			    World::ShareOf(each, regions.size(), at));
 		if (std::ranges::find(harmed, pSphere->name) != harmed.end())
 			continue;
 		harmed.push_back(pSphere->name);
@@ -321,10 +318,9 @@ void PayTolls(
 			}
 		if (regions.empty())
 			destination.balance += due;
-		const auto count = static_cast<std::int64_t>(regions.size());
 		for (std::size_t at = 0; at < regions.size(); ++at)
 			registry.get<World::Account>(rules.identities.Find(Kind::PublicAccount, regions[at]))
-			    .balance += due / count + (at == 0 ? due % count : 0);
+			    .balance += World::ShareOf(due, regions.size(), at);
 	}
 }
 

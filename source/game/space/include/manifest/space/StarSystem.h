@@ -68,6 +68,9 @@ inline constexpr std::uint32_t kStarSystemFormatVersion = 1;
 // Throws Jettison::Serialise::FormatError naming the system and the body.
 void Resolve(StarSystem &system);
 
+// The body and each body it orbits, out to the primary. The system must have been resolved.
+std::vector<std::size_t> Ancestors(const StarSystem &system, std::size_t body);
+
 // Every body's system-frame position at a simulation time, in the order of StarSystem::bodies,
 // which is parents before children. The system must have been resolved.
 std::vector<glm::dvec3> EvaluateSystem(const StarSystem &system, double simSeconds);

@@ -14,6 +14,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace Manifest::Space;
 using Jettison::Serialise::FormatError;
@@ -115,6 +116,14 @@ TEST_CASE("Star system: a hierarchy that does not hold is refused, naming the bo
 }
 
 
+TEST_CASE("Star system: a body's ancestors run from it out to the primary")
+{
+	const StarSystem system = ReadSystem(kSystem);
+	CHECK(Ancestors(system, 2) == std::vector<std::size_t>{2, 1, 0});
+	CHECK(Ancestors(system, 0) == std::vector<std::size_t>{0});
+}
+
+
 TEST_CASE("Star system: positions add up the hierarchy, the same bits by either path")
 {
 	const StarSystem system = ReadSystem(kSystem);
@@ -139,8 +148,7 @@ TEST_CASE("Star system: positions add up the hierarchy, the same bits by either 
 
 TEST_CASE("Star system: the sample system in the assets reads")
 {
-	const StarSystem system =
-	    ReadSystem(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/halcyon.yaml"));
+	const StarSystem system = ReadSystem(ReadFile(MANIFEST_SPACE_FIXTURE_DIR "/systems/halcyon.yaml"));
 	CHECK(system.name == "Halcyon");
 	const int station = system.Find("Ostra Highport");
 	REQUIRE(station > 0);

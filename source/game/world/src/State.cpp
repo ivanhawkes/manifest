@@ -338,6 +338,15 @@ const ClassFees *Find(const Fees &fees, std::string_view padClass)
 }
 
 
+std::int64_t ShareOf(std::int64_t whole, std::size_t count, std::size_t at)
+{
+	if (count == 0)
+		return 0;
+	const auto parts = static_cast<std::int64_t>(count);
+	return whole / parts + (at == 0 ? whole % parts : 0);
+}
+
+
 std::int64_t Share(std::int64_t whole, std::uint64_t n, std::uint64_t t)
 {
 	if (n >= t || whole <= 0)
