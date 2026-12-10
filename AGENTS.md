@@ -13,9 +13,9 @@ For the current work, read the [task queue](docs/kanban/README.md) and the
   Reuse its dependency targets rather than fetching second copies or changing ABI defines.
 - Follow the engine's naming, formatting, warnings and simulation rules. Keep authored
   YAML keys and IDs stable when renaming C++ identifiers.
-- Build and test with the presets. `./scripts/ci.sh --werror --asan --tidy` is the local
-  gate, run when a large section of work is finished (a card or a stage); a push needs only the
-  touched suites, clang-tidy on the changed files and the format check.
+- Build and test with the presets. `./scripts/ci.sh --werror --tidy` is the local gate, run when a
+  large section of work is finished, and `--werror --full --asan --tidy` at the end of a card or a
+  stage; a push needs only the touched suites, clang-tidy on the changed files and the format check.
 - Avoid running clang-tidy routinely on the underpowered laptop.
   It is opt-in with `--tidy`; it runs locally, on the changed files before a push and whole in
   the gate, not CI

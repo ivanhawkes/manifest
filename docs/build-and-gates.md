@@ -12,7 +12,8 @@ cmake --preset clang-debug
 cmake --build --preset clang-debug
 ctest --preset clang-debug                                   # every suite
 ctest --preset clang-debug -R '^console$'                    # one suite
-./scripts/ci.sh --werror --asan --tidy --log build/gate.log  # the gate, a large section finished
+./scripts/ci.sh --werror --tidy --log build/gate.log         # the gate, a large section finished
+./scripts/ci.sh --werror --full --asan --tidy --log build/gate.log  # at a card's or stage's end
 ```
 
 ## The SDK and the shell
@@ -132,9 +133,11 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
 
 Tidy runs straight after the build that makes its database, before any suite: its findings are the
 gate's commonest failure ([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate, and
-every run ends with a summary, a line per stage: run and timed, skipped and why, or failed. The full gate is
-`--werror --asan --tidy`; anything less is a partial run, and is reported as one. It runs when a
-large section of work is finished, such as a card or a stage, not for each push, which needs only the
+every run ends with a summary, a line per stage: run and timed, skipped and why, or failed. The gate
+is `--werror --tidy`, run when a large section of work is finished, and `--werror --full --asan
+--tidy` at the end of a card or a stage, as in [Jettison](../../jettison/docs/build-and-gates.md#the-gate)
+(under ASan the travel suite alone takes about 245 s); anything less is a partial run, and is
+reported as one. Neither runs for each push, which needs only the
 touched suites, clang-tidy on the changed files and the format check (the user's, 2026-12-09;
 Jettison's [coding standards](../../jettison/docs/coding-standards.md#commits)).
 
@@ -156,7 +159,7 @@ when set, else the pinned fetch under `FETCHCONTENT_BASE_DIR`. It fails, asking 
 | Flag | Effect |
 | --- | --- |
 | `--werror` | Configures every tree with `MANIFEST_WERROR=ON` |
-| `--asan` | Adds the `clang-asan` stage |
+| `--asan` | Adds the `clang-asan` stage; with `--full`, at the end of a card or a stage |
 | `--tidy` | Adds clang-tidy |
 | `--balance` | Adds the [balance check](#the-balance-check)'s scenarios |
 | `--skip-release` | Leaves out `clang-release`, for a shorter local pass |
@@ -221,7 +224,7 @@ to two workers each, the laptop's limit. On Lythir (12 cores, 24 threads) pass t
 
 ```bash
 CMAKE_BUILD_PARALLEL_LEVEL=24 CTEST_PARALLEL_LEVEL=24 MANIFEST_TIDY_JOBS=24 \
-  ./scripts/ci.sh --werror --asan --tidy --log build/gate.log
+  ./scripts/ci.sh --werror --tidy --log build/gate.log
 ```
 
 The three settings are independent. Read `MemAvailable` first: the memory a full-width run needs,

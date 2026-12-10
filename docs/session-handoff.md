@@ -7,7 +7,7 @@ open work, in order, is the [task queue](kanban/README.md).
 
 Both repositories' `feature-base` are pushed: Jettison `c65e787b`, Manifest `4448ea8`, pinned at Jettison
 `3ddbb4c2`. Every lane is parked on `feature-base` (each `build/lane.md` says so), except Manifest lane C, which
-holds the queued Codex module reviews.
+holds the queued Codex module reviews, and Jettison lane C, on J113.
 
 - **Done (2026-12-10 and 11):**
   - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), piloting a ship by hand,
@@ -26,21 +26,17 @@ holds the queued Codex module reviews.
   - Both gates run only what a change reaches (Jettison's `scripts/affected.py`, from CMake's target graph);
     `--full` runs everything. Rules from the user: run only the suites a change touches, and a pin proof
     re-runs only the suites whose pins moved.
-- **Next, in order (the user's, 2026-12-11):**
-  1. **Manifest's content validators out of the top directory.** The scoped gate measured a one-comment change
-     to `Travel.cpp` at 550 s against 554 s for everything: every test that reads the staged mod directory
-     depends on the top directory's custom targets, among them `manifest_validate_mod` and
-     `manifest_validate_pack`, which depend on `manifest-validate`, which links travel, so content, world and
-     every `fixture_*` suite are reached by any travel change. Move those targets where the tests that need
-     them name them, so a test depends on what it reads; re-measure the travel change.
-  2. **ASan leaves the routine gate:** in both repositories a routine gate runs without `--asan`; ASan runs
-     with `--full` at the end of a card or a stage (`--full --asan`, with `--tidy` in Manifest). Update
-     `scripts/ci.sh`'s usage, `docs/build-and-gates.md` in both repositories and Jettison's AGENTS.md gate
-     line, once each. Under ASan the travel suite alone takes about 245 s.
+- **Done after L81 (2026-12-11):** the content's validators moved beside their validator
+  (`source/apps/manifest`), so a suite reading the content depends on the pack alone; a travel change now
+  reaches 64 suites rather than 66 (content and world drop out; the rest link travel, and the travel suite,
+  about 245 s under ASan, bounds the wall time). ASan left the routine gate in both repositories: a routine
+  gate is `--werror` (`--werror --tidy` in Manifest), and `--werror --full --asan` (`--tidy` too in
+  Manifest) runs at the end of a card or a stage.
+- **In progress:** [J113](../../jettison/docs/kanban/01-to-do/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)
+  in `jettison.lane-c`; its closing gate is `--werror --full --asan` from the primary checkout.
 - **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
   finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
-  reviews at once on 2026-12-10, so run two at a time); [J113](../../jettison/docs/kanban/01-to-do/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)
-  (GPU objects owned by RAII types, the user's "soon"); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
+  reviews at once on 2026-12-10, so run two at a time); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak; [L84](kanban/01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md);
   [L83](kanban/01-to-do/economy/p3-ft-l83-fines-set-by-a-regions-governor.md).
 - **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1`; the gate keeps the lock.
