@@ -51,8 +51,7 @@ Jettison's `feature-base` holds about 90 new commits, Manifest's about 35, and M
   for the queue); records go to a new `docs/reviews/`. Pause early rather than leave a module locked halfway.
 - **Open from L01's work, 2026-12-09:** no full gate on the Discord commits (`febf94d`, `6377c5e`); the endpoint has not met
   the real Discord, Caddy or OPNsense; an install made before must move its token file to `accounts/tokens`.
-- **Waiting on the user's word:** whether the 35% that the worst health takes of production caps health and happiness
-  together, and whether player governors set fines.
+- **Waiting on the user's word:** whether player governors set fines. (Health and happiness multiply: D-153.)
 - The queue: [L81](kanban/01-to-do/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md) first, then
   [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s capacity profile and first soak.
 
