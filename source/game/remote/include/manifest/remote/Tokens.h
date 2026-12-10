@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -21,6 +22,10 @@ enum class Role
 	Moderator,
 	Admin
 };
+
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kRoleCount = 3;
 
 // An account the server's operator made: the actor it names, its token's digest
 // (Jettison::Net::DigestToken), never the token, and for a player its email, its role and whether it

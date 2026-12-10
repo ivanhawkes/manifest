@@ -616,7 +616,8 @@ void RegisterTypes()
 		    .Value<Kind::Tender>("Tender")
 		    .Value<Kind::TenderAccount>("TenderAccount")
 		    .Value<Kind::Bid>("Bid")
-		    .Value<Kind::BondAccount>("BondAccount");
+		    .Value<Kind::BondAccount>("BondAccount")
+		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
 		    .Field<&Identity::id>("id", kSaved);
@@ -660,14 +661,16 @@ void RegisterTypes()
 		    .Value<Leg::Transiting>("Transiting")
 		    .Value<Leg::Arriving>("Arriving")
 		    .Value<Leg::Arrived>("Arrived")
-		    .Value<Leg::Failed>("Failed");
+		    .Value<Leg::Failed>("Failed")
+		    .ExpectCount(kLegCount);
 		RegisterEnum<Failure>("Manifest.World.Failure")
 		    .Value<Failure::None>("None")
 		    .Value<Failure::DepartureRefused>("DepartureRefused")
 		    .Value<Failure::CruiseRefused>("CruiseRefused")
 		    .Value<Failure::PadRefused>("PadRefused")
 		    .Value<Failure::PadLost>("PadLost")
-		    .Value<Failure::GateRefused>("GateRefused");
+		    .Value<Failure::GateRefused>("GateRefused")
+		    .ExpectCount(kFailureCount);
 		RegisterType<Fuel>("Manifest.World.Fuel")
 		    .Field<&Fuel::reactionMass>("reactionMass", kSaved)
 		    .Field<&Fuel::pellets>("pellets", kSaved);
@@ -708,7 +711,10 @@ void RegisterTypes()
 		    .Field<&LifeSupport::connectedTo>("connectedTo", kSaved);
 		RegisterType<Refuel>("Manifest.World.Refuel").Field<&Refuel::enabled>("enabled", kSaved);
 		RegisterType<Broker>("Manifest.World.Broker").Field<&Broker::operatorId>("operatorId", kSaved);
-		RegisterEnum<Side>("Manifest.World.Side").Value<Side::Buy>("Buy").Value<Side::Sell>("Sell");
+		RegisterEnum<Side>("Manifest.World.Side")
+		    .Value<Side::Buy>("Buy")
+		    .Value<Side::Sell>("Sell")
+		    .ExpectCount(kSideCount);
 		RegisterType<Order>("Manifest.World.Order")
 		    .Field<&Order::ownerKind>("ownerKind", kSaved)
 		    .Field<&Order::ownerId>("ownerId", kSaved)
@@ -763,7 +769,8 @@ void RegisterTypes()
 		    .Field<&Sales::last>("last", kSaved);
 		RegisterEnum<Source>("Manifest.World.Source")
 		    .Value<Source::Docked>("Docked")
-		    .Value<Source::Published>("Published");
+		    .Value<Source::Published>("Published")
+		    .ExpectCount(kSourceCount);
 		RegisterType<Level>("Manifest.World.Level")
 		    .Field<&Level::price>("price", kSaved)
 		    .Field<&Level::totes>("totes", kSaved);
@@ -812,7 +819,8 @@ void RegisterTypes()
 		RegisterEnum<DevelopmentWait>("Manifest.World.DevelopmentWait")
 		    .Value<DevelopmentWait::None>("None")
 		    .Value<DevelopmentWait::SpendingLimit>("SpendingLimit")
-		    .Value<DevelopmentWait::InsufficientFunds>("InsufficientFunds");
+		    .Value<DevelopmentWait::InsufficientFunds>("InsufficientFunds")
+		    .ExpectCount(kDevelopmentWaitCount);
 		RegisterType<Development>("Manifest.World.Development")
 		    .Field<&Development::tender>("tender", kSaved)
 		    .Field<&Development::limit>("limit", kSaved)
@@ -830,12 +838,14 @@ void RegisterTypes()
 		    .Value<Phase::Buying>("Buying")
 		    .Value<Phase::ToDestination>("ToDestination")
 		    .Value<Phase::Selling>("Selling")
-		    .Value<Phase::Blocked>("Blocked");
+		    .Value<Phase::Blocked>("Blocked")
+		    .ExpectCount(kPhaseCount);
 		RegisterEnum<Blockage>("Manifest.World.Blockage")
 		    .Value<Blockage::None>("None")
 		    .Value<Blockage::NoTrade>("NoTrade")
 		    .Value<Blockage::JourneyFailed>("JourneyFailed")
-		    .Value<Blockage::Refused>("Refused");
+		    .Value<Blockage::Refused>("Refused")
+		    .ExpectCount(kBlockageCount);
 		RegisterType<Job>("Manifest.World.Job")
 		    .Field<&Job::phase>("phase", kSaved)
 		    .Field<&Job::itemId>("itemId", kSaved)
@@ -879,7 +889,8 @@ void RegisterTypes()
 		    .Value<ProjectPhase::Paused>("Paused")
 		    .Value<ProjectPhase::Done>("Done")
 		    .Value<ProjectPhase::Queued>("Queued")
-		    .Value<ProjectPhase::Cancelled>("Cancelled");
+		    .Value<ProjectPhase::Cancelled>("Cancelled")
+		    .ExpectCount(kProjectPhaseCount);
 		RegisterType<Project>("Manifest.World.Project")
 		    .Field<&Project::regionId>("regionId", kSaved)
 		    .Field<&Project::projectId>("projectId", kSaved)
@@ -891,14 +902,16 @@ void RegisterTypes()
 		    .Value<Award::Lowest>("Lowest")
 		    .Value<Award::PastUnbonded>("PastUnbonded")
 		    .Value<Award::NoBids>("NoBids")
-		    .Value<Award::Unbonded>("Unbonded");
+		    .Value<Award::Unbonded>("Unbonded")
+		    .ExpectCount(kAwardCount);
 		RegisterEnum<TenderState>("Manifest.World.TenderState")
 		    .Value<TenderState::Open>("Open")
 		    .Value<TenderState::Awarded>("Awarded")
 		    .Value<TenderState::Cancelled>("Cancelled")
 		    .Value<TenderState::Unawarded>("Unawarded")
 		    .Value<TenderState::Fulfilled>("Fulfilled")
-		    .Value<TenderState::Defaulted>("Defaulted");
+		    .Value<TenderState::Defaulted>("Defaulted")
+		    .ExpectCount(kTenderStateCount);
 		RegisterType<Tender>("Manifest.World.Tender")
 		    .Field<&Tender::regionId>("regionId", kSaved)
 		    .Field<&Tender::projectId>("projectId", kSaved)

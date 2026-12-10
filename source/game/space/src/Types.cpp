@@ -42,7 +42,8 @@ void RegisterTypes()
 		    .Value<Reason::HullTooLarge>("hull_too_large")
 		    .Value<Reason::InsideRadius>("inside_radius")
 		    .Value<Reason::NoSuchTarget>("no_such_target")
-		    .Value<Reason::NotCruising>("not_cruising");
+		    .Value<Reason::NotCruising>("not_cruising")
+		    .ExpectCount(kReasonCount);
 		constexpr Attribute kDefined = Attribute::Saved;
 		RegisterType<OnLane>("Space.OnLane")
 		    .Field<&OnLane::from>("from", Attribute::Saved)

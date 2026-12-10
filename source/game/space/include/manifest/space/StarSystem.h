@@ -21,6 +21,10 @@ enum class BodyKind
 	JumpPoint
 };
 
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kBodyKindCount = 5;
+
 struct Body
 {
 	std::string name;

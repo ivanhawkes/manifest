@@ -64,17 +64,6 @@ std::string PadRight(const std::string &text, std::size_t width)
 }
 
 
-template <typename Enum> std::string_view NameOf(Enum value)
-{
-	return Jettison::Reflect::EnumName(entt::meta_any{value});
-}
-
-
-std::string_view ResultName(Command::Result result)
-{
-	return NameOf(result);
-}
-
 using Jettison::Time::kSecondsPerDay;
 
 // The longest step asks for, in simulation seconds: a cruise between worlds takes days (D-090).
@@ -162,11 +151,13 @@ std::uint64_t ParseSteps(std::span<const std::string> arguments)
 std::string Describe(const World::Journey &journey, std::uint64_t step)
 {
 	if (journey.leg == World::Leg::Failed)
-		return std::format(", journey to {} failed: {}", journey.venueId, NameOf(journey.failure));
+		return std::format(
+		    ", journey to {} failed: {}", journey.venueId,
+		    Jettison::Reflect::EnumName(journey.failure));
 	if (journey.Ended())
 		return "";
 	return std::format(
-	    ", {} to {}, {:.2f} days out", NameOf(journey.leg), journey.venueId,
+	    ", {} to {}, {:.2f} days out", Jettison::Reflect::EnumName(journey.leg), journey.venueId,
 	    Days(step - journey.started));
 }
 
@@ -264,7 +255,7 @@ std::string Describe(const World::Policy &policy)
 
 std::string Describe(const World::Job &job)
 {
-	std::string text = std::format("\n    job: {}", NameOf(job.phase));
+	std::string text = std::format("\n    job: {}", Jettison::Reflect::EnumName(job.phase));
 	if (!job.tenderId.empty())
 		text += std::format(" on tender {}", job.tenderId);
 	if (!job.itemId.empty())
@@ -280,8 +271,8 @@ std::string Describe(const World::Job &job)
 	    static_cast<double>(job.thrustBps) / kBpsPerPercent);
 	if (job.blockage != World::Blockage::None)
 		text += std::format(
-		    ", blocked by {} since step {}, retrying at step {}", NameOf(job.blockage),
-		    job.blockedSince, job.retry);
+		    ", blocked by {} since step {}, retrying at step {}",
+		    Jettison::Reflect::EnumName(job.blockage), job.blockedSince, job.retry);
 	return text + std::format(
 	                  "\n      drawn with the lot: {:.3f} kg of oxygen, {:.3f} occupant-days of "
 	                  "cartridges, {:.3f} kg of reaction mass, {:.3f} kg of pellets",
@@ -307,10 +298,10 @@ std::string Describe(const Query::TenderView &view)
 	    "bids close at step {}, delivery in {} days",
 	    view.tenderId, tender.regionId,
 	    tender.projectId.empty() ? "relief of " + tender.needId : tender.projectId, tender.totes,
-	    tender.itemId, tender.venueId, tender.budget, NameOf(tender.state), tender.published,
-	    tender.bidClose, tender.deliveryDays);
+	    tender.itemId, tender.venueId, tender.budget, Jettison::Reflect::EnumName(tender.state),
+	    tender.published, tender.bidClose, tender.deliveryDays);
 	if (tender.award != World::Award::None)
-		text += std::format(", award {}", NameOf(tender.award));
+		text += std::format(", award {}", Jettison::Reflect::EnumName(tender.award));
 	if (!tender.companyId.empty())
 		text += std::format(
 		    " to {} for {} credits, bond {}, {} of {} totes delivered, delivery closes at step {}",
@@ -344,13 +335,13 @@ std::string Describe(const Query::RegionView &region)
 		    OnOff(region.development->tender), region.development->limit,
 		    region.development->wait == World::DevelopmentWait::None
 		        ? std::string{}
-		        : std::format(", waiting: {}", NameOf(region.development->wait)));
+		        : std::format(", waiting: {}", Jettison::Reflect::EnumName(region.development->wait)));
 	for (const Query::ProjectView &view : region.queue)
 	{
 		const World::Project &project = view.project;
 		text += std::format(
-		    "\n    {}: {}, queued {}, worked {} steps", project.projectId, NameOf(project.phase),
-		    project.queued, project.worked);
+		    "\n    {}: {}, queued {}, worked {} steps", project.projectId,
+		    Jettison::Reflect::EnumName(project.phase), project.queued, project.worked);
 		for (const World::Holding &holding : view.stock)
 			text += std::format(
 			    "\n      at {}: {} {} totes available, {} reserved", holding.venueId, holding.itemId,
@@ -1050,7 +1041,7 @@ std::string ManifestConsole::Admit(
 	const Command::Receipt receipt =
 	    requests.Admit(hosted.World(), actor, sequence, std::string{command}, version, payload);
 	if (receipt.status == Command::Receipt::Status::Refused)
-		return std::format("Refused: {}.", ResultName(receipt.result));
+		return std::format("Refused: {}.", Jettison::Reflect::EnumName(receipt.result));
 	m_unreported.emplace_back(actor, sequence);
 	return std::format(
 	    "Queued {}'s request {} in order {}: it runs at the next step.", actor.id, sequence,
@@ -1504,7 +1495,7 @@ std::string ManifestConsole::CommandBook(Arguments arguments)
 		book += std::format(
 		    "\n  {} {} {} totes at {}, {} by {} {}", order.itemId,
 		    order.side == World::Side::Buy ? "bid" : "ask", order.remaining, Price(order.limit),
-		    orderId, NameOf(order.ownerKind), order.ownerId);
+		    orderId, Jettison::Reflect::EnumName(order.ownerKind), order.ownerId);
 	return book;
 }
 
@@ -1582,8 +1573,11 @@ std::string ManifestConsole::StepReport(bool stopped)
 		const auto &journey = world.Registry().get<World::Journey>(ended);
 		report += std::format(
 		    "\n  {}'s journey to {}: {}{} at step {}, after {:.2f} days",
-		    world.Registry().get<World::Identity>(ended).id, journey.venueId, NameOf(journey.leg),
-		    journey.leg == World::Leg::Failed ? std::format(", {}", NameOf(journey.failure)) : "",
+		    world.Registry().get<World::Identity>(ended).id, journey.venueId,
+		    Jettison::Reflect::EnumName(journey.leg),
+		    journey.leg == World::Leg::Failed
+		        ? std::format(", {}", Jettison::Reflect::EnumName(journey.failure))
+		        : "",
 		    *HostedStep(), Days(*HostedStep() - journey.started));
 	}
 	std::vector<std::pair<Command::Actor, std::uint64_t>> unreported;
@@ -1592,7 +1586,7 @@ std::string ManifestConsole::StepReport(bool stopped)
 		if (const std::optional<Command::Completed> outcome = requests.Outcome(actor, sequence))
 			report += std::format(
 			    "\n  {}'s request {}, {}: {} at step {}", actor.id, sequence, outcome->request.command,
-			    ResultName(outcome->result), outcome->step);
+			    Jettison::Reflect::EnumName(outcome->result), outcome->step);
 		else
 			unreported.emplace_back(std::move(actor), sequence);
 	}
@@ -1733,12 +1727,14 @@ std::vector<std::string> ManifestConsole::Poll()
 			case Command::Receipt::Status::Completed:
 				lines.push_back(
 				    std::format(
-				        "Request {}: {} at step {}.", reply.sequence, ResultName(receipt.result),
-				        receipt.step));
+				        "Request {}: {} at step {}.", reply.sequence,
+				        Jettison::Reflect::EnumName(receipt.result), receipt.step));
 				break;
 			case Command::Receipt::Status::Refused:
 				lines.push_back(
-				    std::format("Request {} refused: {}.", reply.sequence, ResultName(receipt.result)));
+				    std::format(
+				        "Request {} refused: {}.", reply.sequence,
+				        Jettison::Reflect::EnumName(receipt.result)));
 				break;
 		}
 		m_outbox.Hear(reply);

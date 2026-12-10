@@ -34,6 +34,10 @@ struct Receipt
 		Refused
 	};
 
+	// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+	// (Reflect's ExpectCount).
+	static constexpr std::size_t kStatusCount = 3;
+
 	Status status{Status::Refused};
 	Result result{Result::Succeeded};
 	std::uint64_t order{0};

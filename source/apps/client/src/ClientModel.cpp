@@ -75,12 +75,6 @@ constexpr std::int64_t kMostTenths = 30;
 constexpr std::chrono::seconds kRedialInterval{1};
 
 
-template <typename Enum> std::string NameOf(Enum value)
-{
-	return std::string{Jettison::Reflect::EnumName(entt::meta_any{value})};
-}
-
-
 double Price(std::int64_t raw)
 {
 	return Core::Decimal::FromRaw(raw).ToDouble();
@@ -103,7 +97,7 @@ ShipRow MakeShip(const Query::ShipView &ship)
 	if (ship.journey)
 	{
 		row.destination = ship.journey->venueId;
-		row.leg = NameOf(ship.journey->leg);
+		row.leg = std::string{Jettison::Reflect::EnumName(ship.journey->leg)};
 		row.underWay = !ship.journey->Ended();
 	}
 	for (const World::Lot &lot : ship.cargo)
@@ -471,8 +465,9 @@ void ClientModel::MakeScreen()
 		    {holding.venueId, holding.itemId, holding.available, holding.reserved});
 	for (const Query::OrderView &order : company.orders)
 		screen.orders.push_back(
-		    {order.orderId, order.order.venueId, order.order.itemId, NameOf(order.order.side),
-		     Price(order.order.limit), order.order.remaining, order.order.totes});
+		    {order.orderId, order.order.venueId, order.order.itemId,
+		     std::string{Jettison::Reflect::EnumName(order.order.side)}, Price(order.order.limit),
+		     order.order.remaining, order.order.totes});
 
 	const Query::ShipView *ship = Ship();
 	const std::string docked = ship != nullptr ? ship->dockedAt : std::string{};

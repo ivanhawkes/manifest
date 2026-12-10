@@ -11,21 +11,23 @@
 #include <tuple>
 
 #include <jettison/core/Assert.h>
+#include <jettison/reflect/Reflect.h>
 
 namespace Manifest::World
 {
 namespace
 {
+// An issued ID is its kind's registered name and a number; other kinds are named by their owners.
 std::string_view IssuedPrefix(Kind kind)
 {
 	switch (kind)
 	{
-		case Kind::Principal: return "Principal";
-		case Kind::Company: return "Company";
-		case Kind::Organisation: return "Organisation";
-		case Kind::Ship: return "Ship";
-		case Kind::Order: return "Order";
-		case Kind::Tender: return "Tender";
+		case Kind::Principal:
+		case Kind::Company:
+		case Kind::Organisation:
+		case Kind::Ship:
+		case Kind::Order:
+		case Kind::Tender: return Jettison::Reflect::EnumName(kind);
 		default: return {};
 	}
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace Manifest::Space
@@ -46,6 +47,10 @@ enum class Reason : std::uint8_t
 	// A cruise broken off of a ship not cruising.
 	NotCruising
 };
+
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kReasonCount = 26;
 
 // Registers the module's types with Reflect: its reasons, lane travel's (Lanes.h), the gates'
 // (Gates.h) and cruising's (Cruise.h), under the module's own names ("Space.OnLane"), and the AI's

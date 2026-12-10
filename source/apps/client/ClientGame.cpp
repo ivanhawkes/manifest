@@ -456,8 +456,7 @@ void ClientGame::Present()
 		screen.status = strings.Text("manifest.result.waiting");
 	else if (const std::optional<Command::Result> result = m_model->LastResult())
 	{
-		const std::string key =
-		    std::format("manifest.result.{}", Jettison::Reflect::EnumName(entt::meta_any{*result}));
+		const std::string key = std::format("manifest.result.{}", Jettison::Reflect::EnumName(*result));
 		// The bound a name is refused at is the rule's, not the table's.
 		screen.status = *result == Command::Result::NameTooLong
 		                    ? strings.Format(key, Company::kMaxNameCodePoints)
@@ -551,8 +550,8 @@ void ClientGame::AddCommands(Jettison::DevTools::Console &console, Jettison::App
 		    m_shipName = arguments[1];
 		    const Command::Receipt receipt = m_model->Provision(m_name, m_companyName, m_shipName);
 		    if (receipt.status == Command::Receipt::Status::Refused)
-			    throw std::runtime_error{std::format(
-			        "found: refused, {}", Jettison::Reflect::EnumName(entt::meta_any{receipt.result}))};
+			    throw std::runtime_error{
+			        std::format("found: refused, {}", Jettison::Reflect::EnumName(receipt.result))};
 		    Present();
 	    });
 }

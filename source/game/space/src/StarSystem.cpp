@@ -39,7 +39,8 @@ void RegisterSystemTypes()
 		    .Value<BodyKind::Planet>("Planet")
 		    .Value<BodyKind::Moon>("Moon")
 		    .Value<BodyKind::Station>("Station")
-		    .Value<BodyKind::JumpPoint>("JumpPoint");
+		    .Value<BodyKind::JumpPoint>("JumpPoint")
+		    .ExpectCount(kBodyKindCount);
 		RegisterType<OrbitalElements>("Space.OrbitalElements")
 		    .Field<&OrbitalElements::semiMajorAxis>("semiMajorAxis", Attribute::Saved)
 		    .Field<&OrbitalElements::eccentricity>("eccentricity", Attribute::Saved)

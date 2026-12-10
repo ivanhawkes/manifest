@@ -71,10 +71,12 @@ void RegisterTypes()
 		    .Value<Core::TradeUnit::MMBtu>("MMBtu")
 		    .Value<Core::TradeUnit::Unit>("Unit")
 		    .Value<Core::TradeUnit::Sheet>("Sheet")
-		    .Value<Core::TradeUnit::SquareMetre>("SquareMetre");
+		    .Value<Core::TradeUnit::SquareMetre>("SquareMetre")
+		    .ExpectCount(Core::kTradeUnitCount);
 		RegisterEnum<Core::NodeType>("Manifest.NodeType")
 		    .Value<Core::NodeType::Tech>("Tech")
-		    .Value<Core::NodeType::Skill>("Skill");
+		    .Value<Core::NodeType::Skill>("Skill")
+		    .ExpectCount(Core::kNodeTypeCount);
 
 		// Every stat, under its enumerator's name: a hull's baseStats are keyed by it.
 		[]<std::size_t... At>(std::index_sequence<At...>)
@@ -130,7 +132,9 @@ void RegisterTypes()
 		    .Field<&Core::ShipClassSpec::pelletMagazine>("pelletMagazine", kDefined)
 		    .Field<&Core::ShipClassSpec::driveId>("driveId", kDefined)
 		    .Field<&Core::ShipClassSpec::mass>("mass", kDefined);
-		RegisterEnum<OfferTarget>("Manifest.OfferTarget").Value<OfferTarget::Ship>("Ship");
+		RegisterEnum<OfferTarget>("Manifest.OfferTarget")
+		    .Value<OfferTarget::Ship>("Ship")
+		    .ExpectCount(kOfferTargetCount);
 		RegisterType<OfferDefinition>("Manifest.Offer")
 		    .Field<&OfferDefinition::offerId>("offerId", kDefined)
 		    .Field<&OfferDefinition::skillId>("skillId", kDefined)
@@ -291,7 +295,9 @@ void RegisterTypes()
 		    .Field<&ProcurementTuning::keptClosed>("keptClosed", kDefined)
 		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined)
 		    .Field<&ProcurementTuning::mostBudgetTimes>("mostBudgetTimes", kDefined);
-		RegisterEnum<FacilityKind>("Manifest.FacilityKind").Value<FacilityKind::Workshop>("Workshop");
+		RegisterEnum<FacilityKind>("Manifest.FacilityKind")
+		    .Value<FacilityKind::Workshop>("Workshop")
+		    .ExpectCount(kFacilityKindCount);
 		RegisterType<ProjectDefinition>("Manifest.Project")
 		    .Field<&ProjectDefinition::projectId>("projectId", kDefined)
 		    .Field<&ProjectDefinition::requiredSkills>("requires", kDefined)
@@ -382,7 +388,8 @@ void RegisterTypes()
 
 		RegisterEnum<OrganisationKind>("Manifest.OrganisationKind")
 		    .Value<OrganisationKind::Polity>("Polity")
-		    .Value<OrganisationKind::Corporation>("Corporation");
+		    .Value<OrganisationKind::Corporation>("Corporation")
+		    .ExpectCount(kOrganisationKindCount);
 		RegisterType<SystemDefinition>("Manifest.System")
 		    .Field<&SystemDefinition::systemId>("systemId", kDefined)
 		    .Field<&SystemDefinition::displayName>("displayName", kDefined)

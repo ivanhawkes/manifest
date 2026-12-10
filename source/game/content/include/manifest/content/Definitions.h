@@ -3,6 +3,7 @@
 #include <entt/entt.hpp>
 #include <glm/vec3.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -316,6 +317,10 @@ enum class OfferTarget
 	Ship
 };
 
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kOfferTargetCount = 1;
+
 // What a company may buy with its own credits (docs/companies.md, "Upgrades"), named by its offerId: a
 // tier at a time of a Skill node fitted to its target, up to its maxTier, the skill's at most. What it
 // costs leaves the economy, paid to no one.
@@ -485,6 +490,8 @@ enum class FacilityKind
 	Workshop
 };
 
+inline constexpr std::size_t kFacilityKindCount = 1;
+
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
 // days of work, unlocking its recipe or teaching its skill in that region, one of the two (D-110).
 struct ProjectDefinition
@@ -624,6 +631,8 @@ enum class OrganisationKind
 	Polity,
 	Corporation
 };
+
+inline constexpr std::size_t kOrganisationKindCount = 2;
 
 // A star system: a Jettison frame, Sim::FrameId(systemId), its bodies in the Space.StarSystem of that
 // name (defs/systems).

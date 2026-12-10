@@ -581,7 +581,7 @@ TEST_CASE("A ledger holding every result saves and loads, each result by its nam
 	for (int value = 0; value <= static_cast<int>(Result::NotForSale); ++value)
 	{
 		const auto result = static_cast<Result>(value);
-		CHECK_FALSE(Jettison::Reflect::EnumName(entt::meta_any{result}).empty());
+		CHECK_FALSE(Jettison::Reflect::EnumName(result).empty());
 		ledger.completed.push_back(Completed{Queued("Ada", ledger.completed.size() + 1, 1), 0, result});
 	}
 

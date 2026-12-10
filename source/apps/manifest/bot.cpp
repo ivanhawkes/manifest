@@ -173,12 +173,6 @@ struct Player
 };
 
 
-std::string_view ResultName(Result result)
-{
-	return Jettison::Reflect::EnumName(entt::meta_any{result});
-}
-
-
 void Count(Player &player, const Receipt &receipt)
 {
 	if (receipt.status == Receipt::Status::Refused)
@@ -225,7 +219,8 @@ std::string Tally(const std::map<Result, std::uint64_t> &counts)
 {
 	std::string text;
 	for (const auto &[result, count] : counts)
-		text += std::format("{}{} {}", text.empty() ? "" : ", ", ResultName(result), count);
+		text += std::format(
+		    "{}{} {}", text.empty() ? "" : ", ", Jettison::Reflect::EnumName(result), count);
 	return text.empty() ? "none" : text;
 }
 
@@ -237,8 +232,7 @@ std::string Doing(const Player &player)
 	if (snapshot.companies.empty() || snapshot.companies.front().ships.empty())
 		return "no ship";
 	const Manifest::Query::ShipView &ship = snapshot.companies.front().ships.front();
-	const auto name = [](auto value)
-	{ return std::string{Jettison::Reflect::EnumName(entt::meta_any{value})}; };
+	const auto name = [](auto value) { return std::string{Jettison::Reflect::EnumName(value)}; };
 	std::string text = !ship.dockedAt.empty() ? "docked at " + ship.dockedAt
 	                   : ship.journey ? name(ship.journey->leg) + " for " + ship.journey->venueId
 	                                  : "adrift";

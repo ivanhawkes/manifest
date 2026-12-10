@@ -85,6 +85,10 @@ enum class Result
 	NotForSale
 };
 
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kResultCount = 43;
+
 enum class ActorKind
 {
 	// A player, by their Principal's ID, which must exist in the world.
@@ -92,6 +96,8 @@ enum class ActorKind
 	// The host itself, with the administrative capability. Only a trusted caller makes one.
 	Administrator
 };
+
+inline constexpr std::size_t kActorKindCount = 2;
 
 // Who sends a request, as the trusted local harness resolved it. Never read from a payload.
 struct Actor

@@ -22,7 +22,8 @@ void RegisterTypes()
 		RegisterEnum<Status>("Manifest.Command.ReceiptStatus")
 		    .Value<Status::Queued>("Queued")
 		    .Value<Status::Completed>("Completed")
-		    .Value<Status::Refused>("Refused");
+		    .Value<Status::Refused>("Refused")
+		    .ExpectCount(Command::Receipt::kStatusCount);
 		RegisterType<Command::Receipt>("Manifest.Command.Receipt")
 		    .Field<&Command::Receipt::status>("status", kSaved)
 		    .Field<&Command::Receipt::result>("result", kSaved)
@@ -98,7 +99,8 @@ void RegisterTypes()
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")
 		    .Value<Role::Moderator>("Moderator")
-		    .Value<Role::Admin>("Admin");
+		    .Value<Role::Admin>("Admin")
+		    .ExpectCount(kRoleCount);
 		RegisterType<Welcome>("Manifest.Remote.Welcome")
 		    .Field<&Welcome::actorKind>("actorKind", kSaved)
 		    .Field<&Welcome::actorId>("actorId", kSaved)

@@ -57,10 +57,12 @@ void RegisterTypes()
 		    .Value<Result::NameEmpty>("NameEmpty")
 		    .Value<Result::NameTooLong>("NameTooLong")
 		    .Value<Result::NameNotPrintable>("NameNotPrintable")
-		    .Value<Result::NotForSale>("NotForSale");
+		    .Value<Result::NotForSale>("NotForSale")
+		    .ExpectCount(kResultCount);
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")
-		    .Value<ActorKind::Administrator>("Administrator");
+		    .Value<ActorKind::Administrator>("Administrator")
+		    .ExpectCount(kActorKindCount);
 		RegisterType<Request>("Manifest.Command.Request")
 		    .Field<&Request::actorKind>("actorKind", kSaved)
 		    .Field<&Request::actorId>("actorId", kSaved)

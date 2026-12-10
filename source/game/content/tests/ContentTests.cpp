@@ -1345,7 +1345,7 @@ TEST_CASE("A hull's stats are a map, patched by stat, and every stat has its nam
 	// Each stat is registered under its row's key, which a file names it by.
 	RegisterTypes();
 	for (const Manifest::Core::StatInfo &info : Manifest::Core::kStatTable)
-		CHECK(Jettison::Reflect::EnumName(entt::forward_as_meta(info.stat)) == info.key);
+		CHECK(Jettison::Reflect::EnumName(info.stat) == info.key);
 }
 
 

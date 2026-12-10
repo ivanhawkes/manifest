@@ -341,9 +341,7 @@ void Report(
 			using enum Manifest::World::TenderState;
 			const bool taken =
 			    tender.state == Open || tender.state == Awarded || tender.state == Fulfilled;
-			++tenders
-			    [taken ? std::string{Jettison::Reflect::EnumName(entt::meta_any{tender.state})}
-			           : "Untaken"];
+			++tenders[taken ? std::string{Jettison::Reflect::EnumName(tender.state)} : "Untaken"];
 		}
 	std::fputs(("project tenders:" + line(tenders) + "\n").c_str(), stdout);
 

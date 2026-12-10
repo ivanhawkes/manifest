@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -49,6 +50,10 @@ enum class Kind
 	// The performance security a tender's winner holds while its contract runs, by the tender's ID.
 	BondAccount
 };
+
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kKindCount = 21;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -166,6 +171,8 @@ enum class ProjectPhase
 	Cancelled
 };
 
+inline constexpr std::size_t kProjectPhaseCount = 6;
+
 // A region's public project (W12). Tendering, it gathers its inputs in its Stock, at the venues they
 // were accepted at; once every one is held, its region knows its skills and has its
 // facility operational, they are consumed once and it is Working, a step at a time while that stays
@@ -200,6 +207,8 @@ enum class TenderState
 	Defaulted
 };
 
+inline constexpr std::size_t kTenderStateCount = 6;
+
 // Why a tender closed its bidding as it did, posted with its award.
 enum class Award
 {
@@ -212,6 +221,8 @@ enum class Award
 	NoBids,
 	Unbonded
 };
+
+inline constexpr std::size_t kAwardCount = 5;
 
 // A region's tender (W12, D-101): its terms, frozen when published and posted to every player. Its
 // goods are a project's input or, for a relief tender, an essential need's, for its region's
@@ -315,6 +326,8 @@ enum class Leg
 	Failed
 };
 
+inline constexpr std::size_t kLegCount = 7;
+
 // Why a journey failed, its ship left where it is and its cargo aboard.
 enum class Failure
 {
@@ -329,6 +342,8 @@ enum class Failure
 	// A stargate would not clear the ship, or no lanes lead on to its destination.
 	GateRefused
 };
+
+inline constexpr std::size_t kFailureCount = 6;
 
 // A ship's fuel (D-107, D-108), in kilograms, apart from its hold: the reaction mass in its tanks
 // and the fusion pellets in its drive's magazine, each at most what its hull and the systems fitted
@@ -474,6 +489,8 @@ enum class Side
 	Buy,
 	Sell
 };
+
+inline constexpr std::size_t kSideCount = 2;
 
 // An order resting in a venue's book, "Order<n>" by ID. A sell order's totes still to fill are
 // reserved in its owner's Holding there; a buy order holds the credits it may still spend in its
@@ -668,6 +685,8 @@ enum class Source
 	Docked,
 	Published
 };
+
+inline constexpr std::size_t kSourceCount = 2;
 
 // A price a side of a report's book rests at, a Core::Decimal's raw microcredits per the item's unit,
 // above 0, and the totes resting at it, at least one.
@@ -866,6 +885,8 @@ enum class DevelopmentWait
 	InsufficientFunds
 };
 
+inline constexpr std::size_t kDevelopmentWaitCount = 3;
+
 // A player's region's standing development policy (D-110), none before its governor's director first
 // sets one: whether the AI issuer tenders its head project's inputs as for an AI-run region, while its
 // live tenders' budgets together stay within the limit, whole credits at least 0; and why it last
@@ -892,6 +913,8 @@ enum class Phase
 	Blocked
 };
 
+inline constexpr std::size_t kPhaseCount = 6;
+
 enum class Blockage
 {
 	None,
@@ -903,6 +926,8 @@ enum class Blockage
 	// not move.
 	Refused
 };
+
+inline constexpr std::size_t kBlockageCount = 4;
 
 // A ship's standing job, beside its Policy: what it trades, from where to where, and the lot it
 // carries, its totes, what they cost (their fills' credits, fees included), the charges attributed to

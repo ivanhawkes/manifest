@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -18,6 +19,10 @@ enum class NodeType
 	Tech,
 	Skill
 };
+
+// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
+// (Reflect's ExpectCount).
+inline constexpr std::size_t kNodeTypeCount = 2;
 
 // Defines a prerequisite with a specific tier requirement.
 struct Prerequisite
@@ -74,6 +79,8 @@ enum class TradeUnit
 	Sheet,
 	SquareMetre
 };
+
+inline constexpr std::size_t kTradeUnitCount = 12;
 
 struct ItemNode
 {
