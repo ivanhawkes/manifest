@@ -998,6 +998,42 @@ TEST_CASE("A ship whose pad the docks will not let go of fails to depart, keepin
 }
 
 
+TEST_CASE("A ship whose departure stalled travels back to the pads it left, as saved and as loaded")
+{
+	for (const bool reloaded : {false, true})
+	{
+		CAPTURE(reloaded);
+		Hosted stalled;
+		entt::registry &registry = stalled.world.Registry();
+		const entt::entity ship = stalled.Ship();
+
+		// Fixture bootstrap: thrusters too weak to lift the ship a metre off its pad in the docks' half
+		// minute, so they let it go.
+		auto &handling = registry.get<Jettison::Physics::Handling>(ship);
+		const Jettison::Physics::Handling kept = handling;
+		handling.forward = handling.reverse = handling.lateral = handling.vertical = 1.0e-4f;
+		REQUIRE(stalled.Go(kAda, kBriseis) == Result::Succeeded);
+		REQUIRE(stalled.RunJourney() == std::vector<Leg>{Leg::Departing, Leg::Failed});
+		REQUIRE(stalled.Journey().failure == Failure::DepartureStalled);
+		REQUIRE(registry.all_of<Dock::LetGo>(ship));
+
+		// The docks' marker read only by the journey that waited for the release: a ship free of them
+		// clears at once, is charged once, and docks again.
+		Hosted loaded;
+		if (reloaded)
+			loaded.world.Load(stalled.world.Save());
+		Hosted &hosted = reloaded ? loaded : stalled;
+		hosted.world.Registry().get<Jettison::Physics::Handling>(hosted.Ship()) = kept;
+		const std::int64_t before = hosted.Balance();
+		REQUIRE(hosted.Go(kAda, kPhestos) == Result::Succeeded);
+		CHECK(hosted.Balance() == before - hosted.DockingFee(kPhestos));
+		CHECK(hosted.RunJourney() == std::vector<Leg>{Leg::Arriving, Leg::Arrived});
+		CHECK(hosted.Record().dockedAt == kPhestos);
+		CHECK_FALSE(hosted.world.Registry().all_of<Dock::LetGo>(hosted.Ship()));
+	}
+}
+
+
 TEST_CASE("At a station with every pad taken, a ship waits in its queue, cargo aboard, until one frees")
 {
 	Hosted hosted;

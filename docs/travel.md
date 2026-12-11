@@ -313,7 +313,8 @@ engine acts on that command from the next step. This diagram shows the legs and 
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Departing: Travel command
+    [*] --> Departing: Travel command, docks holding the ship
+    [*] --> Clearing: Travel command, ship free
     Departing --> Clearing: pad let go
     Departing --> Failed: DepartureRefused or DepartureStalled
     Clearing --> Clearing: flying out of a station's reach
@@ -330,7 +331,7 @@ stateDiagram-v2
 
 | Leg | What `manifest.travel` does |
 | --- | --- |
-| `Departing` | Sends `Dock::ReleaseBerth`. Once the pad lets go it clears `Ship::dockedAt`; once the docks have let the ship leave, the leg is `Clearing`. A pad that will not release fails `DepartureRefused`, the ship still docked. One the docks let go short of its way out, held back for half a minute, which the docks record as Jettison's `Dock::LetGo` on the ship, fails `DepartureStalled` where it is, for its [standing policy](policies.md) or its player to fly on. |
+| `Departing` | The first leg of a ship the docks hold or wait for; a ship free of them starts `Clearing`. Sends `Dock::ReleaseBerth`. Once the pad lets go it clears `Ship::dockedAt`; once the docks have let the ship leave, the leg is `Clearing`. A pad that will not release fails `DepartureRefused`, the ship still docked. One the docks let go short of its way out, held back for half a minute, which the docks record as Jettison's `Dock::LetGo` on the ship, fails `DepartureStalled` where it is, for its [standing policy](policies.md) or its player to fly on. |
 | `Clearing` | A ship within any station's reach gets a flight out from `Space::ClearOf`, through steering. Beyond reach it prepares the cruise to the venue (`Space::CruiseTravel::Prepare`), settles a crossing drive's fuel against that course, then starts it (`Launch`); `CruiseRefused` if either is refused, a refused cruise raising `Space::CruiseRefused`. A ship already near the destination asks for a pad at once. |
 | `Cruising` | Waits for the cruise to end, then sends `Dock::RequestBerth`. A ship granted a pad or a place in the queue moves to `Arriving`; one with no pad its hull fits fails `PadRefused`. |
 | `Transiting` | At a stargate on the way to another system: asks it for clearance (`Space::RequestTransit`), waits its turn, and once cleared flies into the ring, which sends the ship along the lane. Out at the far gate it burns the next cruise's fuel and is `Clearing` again, for the next gate or the venue. A gate that will not clear it, or no way on, fails `GateRefused`. |

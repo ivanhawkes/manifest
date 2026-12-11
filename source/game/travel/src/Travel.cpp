@@ -672,8 +672,10 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		*pDrive = std::move(drive);
 		Burn(registry, ship, burned);
 	}
+	// A ship the docks hold, or wait for, is released first; one already free clears from where it is.
+	const Leg first = registry.all_of<Dock::Docking>(ship) ? Leg::Departing : Leg::Clearing;
 	registry.emplace_or_replace<World::Journey>(
-	    ship, travel.venueId, Leg::Departing, Failure::None, world.Clock().Step(), burned,
+	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burned,
 	    travel.override, fine, jumps.empty() ? std::string{} : target);
 	return Result::Succeeded;
 }
@@ -854,8 +856,8 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			const auto *docking = registry.try_get<Dock::Docking>(ship);
 			if (!docking)
 			{
-				// The docks left Dock::LetGo on it: the stall is in the simulation's state, not the
-				// event queue, which is presentation's.
+				// The docks left Dock::LetGo on it as they gave up the release this journey waited for:
+				// the stall is in the simulation's state, not the event queue, which is presentation's.
 				if (registry.all_of<Dock::LetGo>(ship))
 					Fail(journey, Failure::DepartureStalled);
 				else
