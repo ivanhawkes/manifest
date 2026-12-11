@@ -266,7 +266,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold |
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |
-| `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default) and the least a trade must make of what its lot costs (0 by default) |
+| `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%] [influence]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default), the least a trade must make of what its lot costs (0 by default) and the credits of [influence](governance.md#corruption-and-influence) it may pay on each bid (0, the default, for none) |
 | `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |
 | `fees [principal] <venue> <occupant fee> <arrears bps> <class> <docking> <berth> ...` | Queues a venue operator's whole fees: the occupant's hourly fee, the arrears rate, then a class, its docking fee and its hourly berth fee for each of the venue's pad classes in name order, all whole credits |
 | `found [principal] <region> <company> <name>` | Queues the company's founding of a region no one governs |
@@ -274,7 +274,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `buy [principal] <region> <company> <most>` | Queues the company's buying of a region the AI runs, for its price if that is no more than most credits; `observe` shows each one's price |
 | `tender publish [principal] <region> <project> <item> <venue> <totes> <budget> <bid days> <delivery days>` | Queues a governor's tender for a project's input |
 | `tender cancel\|abandon [principal] <tender>` | Queues a governor's cancel of an open tender, or a company's abandoning of its contract |
-| `tender bid [principal] <tender> <company> <total> [revision]` | Queues a sealed bid: revision 0, the default, for a new one, the bid's current revision to replace it |
+| `tender bid [principal] <tender> <company> <total> [revision] [influence]` | Queues a sealed bid: revision 0, the default, for a new one, the bid's current revision to replace it; and the credits of [influence](governance.md#corruption-and-influence) paid with it, 0 by default |
 | `tender withdraw [principal] <tender> <company>` | Queues the withdrawal of a bid |
 | `tender deliver [principal] <tender> <ship>` | Queues a delivery to the company's contract from a docked ship |
 | `project queue\|cancel [principal] <region> <project>` | Queues a project onto a governed region's queue, or out of it |

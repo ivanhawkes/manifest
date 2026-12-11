@@ -297,6 +297,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `fine-forgiven` | A region `place`'s governor forgives the company the `credits` it owed it of its fines. |
 | `toll-earned` | What a company's gate `place` earns it of a toll, less the regions' tax. |
 | `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
+| `influence` | [Influence](governance.md#corruption-and-influence) paid with a bid on a tender of the region `place`. |
 | `start`, `ship`, `fitting`, `licence`, `founding` | A new company's credits, and what it spends on a claimed ship, a ship's systems, a licence or a polity. |
 | `produced`, `consumed` | Each game day's totes by venue and item, as the day ends. Goods used from a ship's hold have no `place`. |
 

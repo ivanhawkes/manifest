@@ -78,8 +78,9 @@ flowchart LR
 
 ## L02: corruption and abstract bribery
 
-<a id="l02"></a>Queue: [L02](kanban/02-in-progress/corporate-power/p1-ft-l02-corruption-and-bribery.md). A government that can be bribed connects
-commercial wealth to public decisions and makes governments differ.
+<a id="l02"></a>Built: [L02](kanban/03-done/corporate-power/p1-ft-l02-corruption-and-bribery.md), 2026-12-12, as
+[corruption and influence](governance.md#corruption-and-influence) ([D-157](decision-ledger.md#d-157)). A
+government that can be bribed connects commercial wealth to public decisions and makes governments differ.
 
 ### Selected
 
@@ -98,14 +99,19 @@ commercial wealth to public decisions and makes governments differ.
 - A standing bid policy needs an explicit influence allowance: disconnecting is not permission to
   bribe.
 
+### Settled (the lead's, 2026-12-12)
+
+- The trait is authored per region, `procurement.corruption` where none is, most low and a few corrupt.
+- A bid's influence takes the trait times itself off its scored total, at most `procurement.maxInfluenceShare`
+  of it; the lowest score wins, ties as before. The terms are versioned (`Procurement::kScoreVersion`).
+- It is charged as the bid is accepted, into no account, never refunded, and shown to its payer alone.
+- It is saved with the bid; the request ledger answers a retry.
+- A standing policy pays only from an explicit allowance, none by default.
+
 ### Open
 
-- The cost, the bounds of influence, whether it is disclosed, and whether a losing bribe is
-  refunded.
-- The score's terms and weights, versioned so a replay scores the same.
-- How the bribed bid is saved, so a retry or recovery cannot award twice or charge twice.
-- Tests: zero and non-zero corruption, influence on an invalid bid, equal totals, the bid-close
-  step, and recovery on either side of an award.
+- Whether players see a government's corruption, and a bid screen in the graphical client
+  ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 Patronage, investigations and scandals are later possibilities under
 [L14](#l14-influence-over-governments-and-media), not part of this slice.

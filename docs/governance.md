@@ -27,7 +27,9 @@ tenders and works its contracts is in [policies](policies.md#contracts).
 | [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own `World::Stock`; once it holds them all it works for some days, then unlocks a recipe or teaches a skill in its region. |
 | [Development queue](glossary.md#development-queue) | A region's projects in order. Only the head, the first not done, tenders and works. |
 | [Tender](glossary.md#tender) | `World::Tender`: a region's public call for a number of [totes](glossary.md#tote) of one item, delivered to one venue, within a budget in whole [credits](glossary.md#credit). Its terms are posted to every player. |
-| [Bid](glossary.md#bid) | `World::Bid`: a company's sealed offer to deliver a tender's totes for a total. Only its own company sees it. |
+| [Bid](glossary.md#bid) | `World::Bid`: a company's sealed offer to deliver a tender's totes for a total, with the influence it has paid on it. Only its own company sees it. |
+| [Corruption](glossary.md#corruption) | A region's `corruption`, 0 to 1: how far [influence](glossary.md#influence) sways its government's awards. Authored, never a player's to set. |
+| [Influence](glossary.md#influence) | Credits a company pays with a bid to sway a corrupt government's award: charged as the bid is accepted, removed from the economy, never refunded. |
 | Contract | A tender once awarded: the winning company owes the totes by the delivery close and is paid as it delivers. |
 | [Performance security](glossary.md#performance-security) | The bond the winner locks at award, a share of its total, returned on full delivery and partly forfeit on default. |
 | Relief tender | A tender for an essential its households are short of, delivered to the region's households rather than a project ([relief](glossary.md#relief)). |
@@ -212,15 +214,17 @@ may be at most `procurement.mostBudgetTimes` what the AI issuer would offer for 
 price for cannot be tendered: both are refused `InvalidPrice` ([D-147](decision-ledger.md#d-147)).
 
 **Bidding.** `Manifest.Procurement.Bid` places a company's one sealed bid on an open tender: a
-total from 1 to the budget, for all the totes by the delivery close. Send revision 0 for a new bid;
+total from 1 to the budget, for all the totes by the delivery close, and any
+[influence](#corruption-and-influence) paid with it. Send revision 0 for a new bid;
 a replacement sends the bid's current revision, and a stale one is refused `StaleRevision`.
 `Manifest.Procurement.Withdraw` takes it back. Each bid keeps the step and request order it was
 last accepted at. No goods or money are reserved for a bid.
 
 **The award.** As the bid close's step runs, after the step's commands, `manifest.tenders` closes
-each tender in ID order. The bids are ranked by lowest total, then earliest accepted, then company
-ID, and the first whose company can fund the bond wins (`Award::Lowest`, or `PastUnbonded` when
-lower bids were passed over). The bond, `procurement.performanceSecurityRate` of the total rounded
+each tender in ID order. The bids are ranked by lowest score, its total less what its influence
+sways ([below](#corruption-and-influence)), then earliest accepted, then company ID, and the first
+whose company can fund the bond wins (`Award::Lowest`, or `PastUnbonded` when lower bids were
+passed over). The contract is at the bid's total, never its score. The bond, `procurement.performanceSecurityRate` of the total rounded
 up, moves from the winner's account into the tender's `BondAccount`. Because awards run in order,
 an earlier award's bond can spend what a later one needed. The budget beyond the total returns to
 the treasury, the delivery window starts, and the winner, total, bond and reason are posted. With
@@ -240,7 +244,8 @@ of T, returns the whole bond, and the tender is `Fulfilled`.
 stand. The tender account's rest returns to the treasury. The bond's undelivered share,
 bond (Q - q) / Q rounded down, is forfeit to the treasury, and the rest goes back to the supplier.
 
-The money moves only between accounts, never minted or lost. The diagram shows its paths.
+The money moves only between accounts, never minted or lost, but for influence, which leaves the
+economy. The diagram shows its paths.
 
 ```mermaid
 flowchart LR
@@ -256,6 +261,37 @@ flowchart LR
 A worked example from the bond's rules: a winning total of 10,000 credits locks a 1,000-credit
 bond. Seven of ten totes delivered, then a default: the supplier has been paid 7,000, recovers 700
 of its bond and forfeits 300 to the treasury.
+
+### Corruption and influence
+
+Each region's government has one corruption trait, `World::Region`'s `corruption`, from 0 to 1
+([D-157](decision-ledger.md#d-157)). The scenario authors it per region, and a region it gives none
+takes `procurement.corruption` (0.1); in the shipped scenarios most are low and a few corrupt
+(Glaukos West 0.7, Phestos Deeps 0.6, Briseis Saltworks 0.8). No command sets it, and it stays with
+the region whoever governs it. It is saved.
+
+A bid may carry influence, whole credits at least 0. The award scores a bid at its total less the
+corruption times its influence, never less than its total less `procurement.maxInfluenceShare`
+(0.25) of it. The terms are `Procurement::kScoreVersion`'s, 1: the corruption in basis points to the
+nearest, the sway and the bound each rounded down, so a replay scores alike. A change to the terms
+takes the next version. With no corruption, influence changes nothing, and the award is the clean
+tender's. A worked example at 0.5: a 7,000-credit bid paying 2,002 scores 5,999 and beats a clean
+6,000; paying 2,000 it scores 6,000 and the earlier bid wins the tie.
+
+Influence sways preference only. It is checked after everything else a bid is refused for, so it
+never makes a late or invalid bid eligible, nor lifts a bid above the budget, and a winner still
+funds its bond from what is left. A region a player directs is protected: influence on its tender is
+refused `NotAuthorised`, and influence paid before a player came to direct it counts for nothing at
+the award.
+
+The company pays it from its own account as the bid is accepted, in the same step, never from public
+money; it goes to no account. A replacement's influence adds to what the bid holds. It is not
+refunded when the bid is withdrawn or loses or the tender lapses. It is the company's to see alone:
+on its own bid in its `CompanyView`, and in the [activity log](persistence.md#the-activity-log) as
+an `influence` line, apart from its trading and contract lines; no other player's view or market
+report shows it. The request ledger answers a retried `Bid`, so a retry never charges twice, and a
+bid with its influence is saved with the world. A ship's standing policy pays influence only from an
+allowance its owner sets, none by default ([policies](policies.md#contracts)).
 
 **Bounds.** `procurement` in `data/tuning/balance.yaml` holds the windows an issuer may set and the
 AI's own, and three bounds: a region's live tenders (`maxOpenTenders`, `LimitReached` beyond it),
@@ -332,8 +368,8 @@ governor's queue and policy, are not shown.
 
 ### Saves
 
-Regions, organisations, knowledge, facilities, development policies, projects and their stock,
-tenders, bids, and the tender and bond accounts are all saved. A load refuses a world whose
+Regions with their corruption, organisations, knowledge, facilities, development policies, projects
+and their stock, tenders, bids with their influence, and the tender and bond accounts are all saved. A load refuses a world whose
 procurement state breaks its own rules, for example a tender account that is not its reservation
 or a project holding what it does not take ([what a load refuses](world.md#what-a-load-refuses)).
 
@@ -412,7 +448,8 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - A queue is reordered only by cancelling and queueing again.
 - A player's governor cannot publish relief tenders, and a development policy issues none.
 - Nothing in the game takes a workshop out of action; only the suite does.
-- Corruption and bribery: [L02](kanban/02-in-progress/corporate-power/p1-ft-l02-corruption-and-bribery.md).
+- A region's corruption is not shown to players, nor does the graphical client bid; patronage,
+  investigations and scandals are [L14](planetary-development-plan.md#l14-influence-over-governments-and-media)'s.
 - Selling a region on, a portfolio's upkeep and a region throwing its governor out: not yet planned
   ([planetary plan](planetary-development-plan.md#l03)).
 - Private-port bookings: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md); corporate port construction:
@@ -436,6 +473,7 @@ The key ones:
   view.
 - [D-147](decision-ledger.md#d-147): buying an AI-run region, its price, NPC buyers and the cap on
   a player's tender budget.
+- [D-157](decision-ledger.md#d-157): corruption and influence on tenders.
 
 How it was built is recorded in the stage 4 plan's
 [tender contract](history/stage-4-trading-plan.md#tender-contract-w11-2026-11-21) and
@@ -458,9 +496,9 @@ sections, and the original proposals in
 
 | Suite | What it proves |
 | --- | --- |
-| `procurement` | Projects, queue, tenders, bids, awards, bonds, delivery, default, the AI issuer and the development policy, with saves; a treasury emptied into a tender refused. |
+| `procurement` | Projects, queue, tenders, bids, awards, bonds, delivery, default, the AI issuer and the development policy, with saves; a treasury emptied into a tender refused. Influence: no sway at no corruption, its sway and bound, equal totals, never past eligibility, the budget, the bid close or a protected region, charged once (a retry included) and never refunded, and a save on either side of a swayed award. |
 | `company` | Founding: each refusal, a race of two founders, a save. Buying: the price, each refusal, a governor's dearer second, a race of two buyers. |
-| `policy` | An NPC company buying the cheapest region at three times its price, and one alone. |
+| `policy` | An NPC company buying the cheapest region at three times its price, and one alone. A job's influence only from its allowance, and only on a government that can be swayed. |
 | `query` | The region view for its founder, a rival and the host. |
 | `fixture_governance` | Glaukos East's Bronze project tendered, supplied by a ship, worked and unlocked; saved and replayed. |
 | `fixture_development` | A founded homeworld developed with no client beside AI neighbours; a late joiner founds; the rest are refused. |

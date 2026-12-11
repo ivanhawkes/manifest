@@ -122,7 +122,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a principal | `Principal` | the display name and `npc` | [trading](trading.md) |
 | a company | `Company`, `Stock`, `Paid`, `Licences`, `Claims`, `Debts` | its principal and name; its goods at each venue, available and reserved; the last price it paid for each item; the polities licensing it; the grants it has claimed; the fines it owes | [companies](companies.md) |
 | an organisation | `Organisation` | its kind and name, and the principal who directs it (empty for the AI's) | [governance](governance.md) |
-| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines` | planet, civilisation, governor, population, health, happiness, wage-tax rate; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave | [governance](governance.md), [economy](economy.md) |
+| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines` | planet, civilisation, governor, population, health, happiness, wage-tax rate, corruption; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave | [governance](governance.md), [economy](economy.md) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease`, `Damage` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at; the repair bill not yet docked | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
@@ -131,7 +131,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a market | `Sales`, `Fees`, `Pricing` | ships' recent trades and last sales; posted charges; the fee level | [trading](trading.md), [stations](stations.md) |
 | the published reports, one entity of no ID ([D-131](decision-ledger.md#d-131)) | `Reports` | every market's report as published, those waiting out the delay and the older ones, and the steps a sales window spans | [trading](trading.md) |
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
-| a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total and revision | [governance](governance.md) |
+| a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total, revision and influence paid | [governance](governance.md) |
 
 Goods are counted in whole [totes](glossary.md#tote) and money in whole credits; a price is a
 [decimal price](glossary.md#decimal-price) saved as its raw microcredits, never as a `double`.

@@ -226,6 +226,12 @@ could not deliver would default. Of those it draws one, as it draws a trade, so 
 the same; with `autopilot.goodTradeShare` at 1 it takes the one with the most budget left over, then the
 first by ID.
 
+It pays [influence](governance.md#corruption-and-influence) with a bid only from the policy's
+`influence` allowance, none by default, so a policy set without one never bribes
+([D-157](decision-ledger.md#d-157)). With an allowance it pays all of it on each bid on a tender of a
+region the AI runs whose corruption is above 0, where the account holds it beside the outlay and the
+bond, and nothing elsewhere.
+
 Working a contract, it buys what the tender still owes at its source, walking the live asks, carries it to
 the tender's venue and delivers it, going back for more while the delivery close allows; a ship works one
 contract at a time. If the goods have gone, it looks for another source or trades meanwhile. Totes left
@@ -304,8 +310,9 @@ job blocks.
 | `thrustBps` | Every leg's thrust in basis points of the cruise, at most `World::kFullThrustBps` (10000); 0 lets the job choose per trade. |
 | `contracts` | Whether the job bids on tenders and works the contracts it wins. |
 | `leastMarginBps` | The least a trade must be estimated to make of what its lot costs, in basis points; 0 by default, any trade above the target. |
+| `influence` | The [influence](#contracts) the job may pay on each bid. At least 0; 0, the default, for none. |
 
-The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%]` sends
+The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] [influence]` sends
 it, the last `on|off` being `contracts`, and `observe` prints the policy and the job
 ([the console](console.md#the-commands)).
 

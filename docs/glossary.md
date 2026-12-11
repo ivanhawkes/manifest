@@ -191,6 +191,12 @@ checked, resolved for one [game mode](#game-mode) and, for a hosted world, one
 [scenario](#scenario), with its [content identity](#content-identity). It keeps no reference to the
 files it came from. See [content](content.md).
 
+### Corruption
+
+A region's government's trait, 0 to 1 (`World::Region`'s `corruption`): how far
+[influence](#influence) sways its tenders' awards. Authored per region, never a player's to set. See
+[governance](governance.md#corruption-and-influence).
+
 ### Credit
 
 The game's currency, held as whole credits in 64-bit [accounts](#account). Credits move instantly
@@ -405,6 +411,12 @@ for, its occupants, oxygen tanks, cartridges, pellet magazine and mass. The star
 
 An intermediate bulk container: one cubic metre of a good, its `unitsPerCubicMetre` in its unit,
 eight [totes](#tote) (`Core::kTotesPerIbc`). See [content](content.md).
+
+### Influence
+
+Whole credits a company pays with a [bid](#bid) to sway a [corrupt](#corruption) government's award:
+charged as the bid is accepted, removed from the economy, never refunded, and seen by its company
+alone. See [governance](governance.md#corruption-and-influence).
 
 ### Job
 
