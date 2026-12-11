@@ -34,9 +34,11 @@ holds the queued Codex module reviews.
   Manifest) runs at the end of a card or a stage.
 - **J113** (GPU objects owned by RAII types, [card](../../jettison/docs/kanban/03-done/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)) merged into Jettison's `feature-base` at
   `026f5d6a`; its closing gate is `--werror --full --asan` from the primary checkout.
-- **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
-  finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
-  reviews at once on 2026-12-10, so they run one at a time, as `run.sh` does, and none is left stuck partway); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
+- **Codex's module reviews of Manifest:** the first seven (progression, space, types, universe, effects, sim,
+  content) are fixed, every finding marked in `docs/reviews/` (2026-12-11, with Jettison `cdebd54c`'s
+  `Core::FindSorted` and `DefinitionRegistry::Sources`). The other twelve run one at a time from
+  `manifest.lane-c` (`build/reviews/modules/codex/run.sh`, from 15:28 on 2026-12-11, when the five-hour
+  window reset); their findings are fixed next, then [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak.
 - **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1`; the gate keeps the lock.
 - **Open from L01's work, 2026-12-09:** the Discord endpoint has not met the real Discord, Caddy or OPNsense; an
