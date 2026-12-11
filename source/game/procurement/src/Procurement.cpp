@@ -676,12 +676,9 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	if (lot == cargo.lots.end())
 		return Result::InsufficientStock;
 	World::Stock &stock = registry.get<World::Stock>(Recipient(rules, tender));
-	const auto key = std::tie(tender.venueId, tender.itemId);
-	const auto holding = std::ranges::lower_bound(
-	    stock.holdings, key, std::less<>{},
-	    [](const World::Holding &held) { return std::tie(held.venueId, held.itemId); });
-	const bool held =
-	    holding != stock.holdings.end() && std::tie(holding->venueId, holding->itemId) == key;
+	const World::HoldingKey key{tender.venueId, tender.itemId};
+	const auto holding = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
+	const bool held = holding != stock.holdings.end() && World::KeyOf(*holding) == key;
 	const std::uint64_t warehoused = held ? holding->available + holding->reserved : 0;
 	const std::uint64_t room =
 	    Core::kMaxWarehouseTotes > warehoused ? Core::kMaxWarehouseTotes - warehoused : 0;

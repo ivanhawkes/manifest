@@ -186,10 +186,8 @@ Snapshot Observe(
 
 std::uint64_t Held(const CompanyView &company, std::string_view venueId, std::string_view itemId)
 {
-	for (const World::Holding &holding : company.holdings)
-		if (holding.venueId == venueId && holding.itemId == itemId)
-			return holding.available;
-	return 0;
+	const World::Holding *pHolding = World::Find(company.holdings, venueId, itemId);
+	return pHolding == nullptr ? 0 : pHolding->available;
 }
 
 

@@ -40,8 +40,7 @@ std::optional<std::string> Broken(const Stock &stock)
 			return std::format(
 			    "the holding of '{}' at '{}' is over a warehouse's {} totes", holding.itemId,
 			    holding.venueId, Core::kMaxWarehouseTotes);
-		if (at > 0 && std::tie(stock.holdings[at - 1].venueId, stock.holdings[at - 1].itemId) >=
-		                  std::tie(holding.venueId, holding.itemId))
+		if (at > 0 && KeyOf(stock.holdings[at - 1]) >= KeyOf(holding))
 			return "the holdings are out of order or held twice";
 	}
 	return std::nullopt;
@@ -302,12 +301,10 @@ std::optional<std::string> Broken(const Fees &fees)
 }
 
 
-const Holding *Find(const Stock &stock, std::string_view venueId, std::string_view itemId)
+const Holding *Find(
+    std::span<const Holding> holdings, std::string_view venueId, std::string_view itemId)
 {
-	const auto found = std::ranges::find_if(
-	    stock.holdings,
-	    [&](const Holding &holding) { return holding.venueId == venueId && holding.itemId == itemId; });
-	return found == stock.holdings.end() ? nullptr : &*found;
+	return Jettison::Core::FindSorted(holdings, HoldingKey{venueId, itemId}, KeyOf);
 }
 
 

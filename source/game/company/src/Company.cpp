@@ -713,12 +713,6 @@ Result LicenceSet(SimWorld &world, const Rules &rules, const Actor &actor, const
 }
 
 
-auto HoldingKey(const World::Holding &holding)
-{
-	return std::tie(holding.venueId, holding.itemId);
-}
-
-
 // The sender's company's ship, or why a command on it is refused.
 std::variant<entt::entity, Result> Owned(
     const entt::registry &registry, const Rules &rules, const Actor &actor, const std::string &shipId)
@@ -753,11 +747,9 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 
 	World::Stock &stock = registry.get<World::Stock>(company);
 	World::Cargo &cargo = registry.get<World::Cargo>(shipEntity);
-	const World::Holding key{move.venueId, move.itemId};
-	const auto holding = std::ranges::lower_bound(
-	    stock.holdings, HoldingKey(key), std::less<>{},
-	    [](const World::Holding &held) { return HoldingKey(held); });
-	const bool held = holding != stock.holdings.end() && HoldingKey(*holding) == HoldingKey(key);
+	const World::HoldingKey key{move.venueId, move.itemId};
+	const auto holding = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
+	const bool held = holding != stock.holdings.end() && World::KeyOf(*holding) == key;
 	const auto lot =
 	    std::ranges::lower_bound(cargo.lots, move.itemId, std::less<>{}, &World::Lot::itemId);
 	const bool carried = lot != cargo.lots.end() && lot->itemId == move.itemId;
@@ -939,12 +931,10 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 		    bought > 0)
 		{
 			World::Stock &stock = registry.get<World::Stock>(company);
-			const World::Holding key{record.dockedAt, fuel.reactionMassItemId};
-			const auto holding = std::ranges::lower_bound(
-			    stock.holdings, HoldingKey(key), std::less<>{},
-			    [](const World::Holding &held) { return HoldingKey(held); });
+			const World::HoldingKey key{record.dockedAt, fuel.reactionMassItemId};
+			const auto holding = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
 			JETTISON_VERIFY(
-			    holding != stock.holdings.end() && HoldingKey(*holding) == HoldingKey(key) &&
+			    holding != stock.holdings.end() && World::KeyOf(*holding) == key &&
 			    holding->available >= bought);
 			holding->available -= bought;
 			if (holding->available == 0 && holding->reserved == 0)

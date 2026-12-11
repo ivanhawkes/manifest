@@ -126,6 +126,7 @@ consumed its entire lot. That snapshot can prevent the host from restarting.
 - **Checked:** Searched `HoldingKey`, `std::tie` on venue and item, and the two-field comparisons in
   both source trees. Read the listed lookups and the SDK's `Core::FindSorted` at the pin.
 - **Effort:** small, across the stock readers, writers and their existing tests.
+**Fixed 2026-12-12** (with query finding 2: `World::HoldingKey` and `World::KeyOf` own the key; `World::Find` is the one exact lookup over a span of holdings, by `Core::FindSorted`, which stock, the policy, trade and the query's `Held` call; trade's ledger, company's load, unload and refuel and procurement's delivery find their insertion place by `lower_bound` on `KeyOf`; the world test "A region's director, a ship's owner, and what a cargo, a stock and facilities hold" covers the same item at two venues and a missing one's place between them).
 
 ### 7. [docs] [medium] The save inventory describes the former ownership of market reports
 

@@ -191,10 +191,16 @@ TEST_CASE("A region's director, a ship's owner, and what a cargo, a stock and fa
 	CHECK(Aboard(cargo, "ItemB", 10.0) == 20.0);
 	CHECK(Aboard(cargo, "ItemC", 10.0) == 0.0);
 
+	// The same item at two venues, and a missing one whose place is between them.
 	const Stock stock{{{"VenueA", "ItemA", 4, 1}, {"VenueB", "ItemA", 2, 0}}};
-	REQUIRE(Find(stock, "VenueB", "ItemA") != nullptr);
-	CHECK(Find(stock, "VenueB", "ItemA")->available == 2);
-	CHECK(Find(stock, "VenueA", "ItemB") == nullptr);
+	REQUIRE(Find(stock.holdings, "VenueB", "ItemA") != nullptr);
+	CHECK(Find(stock.holdings, "VenueA", "ItemA")->available == 4);
+	CHECK(Find(stock.holdings, "VenueB", "ItemA")->available == 2);
+	CHECK(Find(stock.holdings, "VenueA", "ItemB") == nullptr);
+	const HoldingKey missing{"VenueA", "ItemB"};
+	CHECK(std::ranges::lower_bound(stock.holdings, missing, {}, KeyOf) == stock.holdings.begin() + 1);
+	CHECK(KeyOf(stock.holdings[0]) < missing);
+	CHECK(Broken(Stock{{{"VenueB", "ItemA", 1, 0}, {"VenueA", "ItemB", 1, 0}}}).has_value());
 
 	Facilities facilities;
 	facilities.facilities = {{"Shop", Manifest::Content::FacilityKind::Workshop, false}};

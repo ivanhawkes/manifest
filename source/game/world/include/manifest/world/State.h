@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <manifest/content/Definitions.h>
@@ -421,7 +423,15 @@ struct Holding
 	bool operator==(const Holding &) const = default;
 };
 
-// Every holding of the owner whose entity carries it, by (venue, item), none of them empty. The
+// What a stock's holdings are in order of: the venue, then the item.
+using HoldingKey = std::pair<std::string_view, std::string_view>;
+
+inline HoldingKey KeyOf(const Holding &holding)
+{
+	return {holding.venueId, holding.itemId};
+}
+
+// Every holding of the owner whose entity carries it, by KeyOf, none of them empty. The
 // owner is the entity's Identity, so equal IDs of two kinds hold apart.
 struct Stock
 {
@@ -1065,8 +1075,10 @@ struct Paid
 // Why a Stock or a Cargo breaks the rules above, for a load to refuse: none when it keeps them.
 std::optional<std::string> Broken(const Stock &stock);
 
-// The holding of the item at the venue, or null for none.
-const Holding *Find(const Stock &stock, std::string_view venueId, std::string_view itemId);
+// The holding of the item at the venue among holdings in KeyOf order, a stock's or a snapshot's, or
+// null for none.
+const Holding *Find(
+    std::span<const Holding> holdings, std::string_view venueId, std::string_view itemId);
 
 std::optional<std::string> Broken(const Cargo &cargo);
 

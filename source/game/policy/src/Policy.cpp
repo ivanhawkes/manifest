@@ -601,7 +601,7 @@ struct Context
 	{
 		const World::Stock &stock = Registry().get<const World::Stock>(
 		    rules.identities.Require(Kind::Company, Record().companyId));
-		const World::Holding *pHolding = World::Find(stock, venueId, itemId);
+		const World::Holding *pHolding = World::Find(stock.holdings, venueId, itemId);
 		return pHolding == nullptr ? 0 : pHolding->available;
 	}
 

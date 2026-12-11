@@ -480,16 +480,6 @@ namespace
 // Copies of what one unit of work changes, written back together by Commit: everything a command or
 // a system decides is planned here, so an expected refusal leaves the world as it was. An account
 // or an owner reached twice, by a self-trade or a broker's own venue, is the one copy.
-// Where the holding of the item at the venue is, or would go, in a stock's (venue, item) order.
-template <typename Holdings>
-auto Find(Holdings &holdings, const std::string &venueId, const std::string &itemId)
-{
-	return std::ranges::lower_bound(
-	    holdings, std::tie(venueId, itemId), std::less<>{},
-	    [](const World::Holding &held) { return std::tie(held.venueId, held.itemId); });
-}
-
-
 class Ledger
 {
   public:
@@ -529,10 +519,8 @@ class Ledger
 			return staged->second;
 		const std::vector<World::Holding> &holdings =
 		    m_registry.get<const World::Stock>(entity).holdings;
-		const auto at = Find(holdings, venueId, itemId);
-		World::Holding held = at != holdings.end() && at->venueId == venueId && at->itemId == itemId
-		                          ? *at
-		                          : World::Holding{venueId, itemId, 0, 0};
+		const World::Holding *pHeld = World::Find(holdings, venueId, itemId);
+		World::Holding held = pHeld ? *pHeld : World::Holding{venueId, itemId, 0, 0};
 		return m_holdings.emplace(std::tuple{entity, venueId, itemId}, std::move(held)).first->second;
 	}
 
@@ -562,8 +550,9 @@ class Ledger
 			const entt::entity entity = std::get<0>(key);
 			touched.insert(entity);
 			std::vector<World::Holding> &holdings = m_registry.get<World::Stock>(entity).holdings;
-			const auto at = Find(holdings, holding.venueId, holding.itemId);
-			if (at != holdings.end() && at->venueId == holding.venueId && at->itemId == holding.itemId)
+			const World::HoldingKey place = World::KeyOf(holding);
+			const auto at = std::ranges::lower_bound(holdings, place, {}, World::KeyOf);
+			if (at != holdings.end() && World::KeyOf(*at) == place)
 				*at = std::move(holding);
 			else
 				holdings.insert(at, std::move(holding));
@@ -1287,7 +1276,7 @@ std::uint64_t Available(
     const std::string &itemId)
 {
 	const World::Holding *pHolding =
-	    World::Find(registry.get<const World::Stock>(owner), venueId, itemId);
+	    World::Find(registry.get<const World::Stock>(owner).holdings, venueId, itemId);
 	return pHolding == nullptr ? 0 : pHolding->available;
 }
 
@@ -2316,7 +2305,7 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 			    {
 				    // Finished and waiting for room, which only a turn's sales or a trade makes.
 				    const World::Holding *pHeld = World::Find(
-				        registry.get<const World::Stock>(employer), row.venueId, row.itemId);
+				        registry.get<const World::Stock>(employer).holdings, row.venueId, row.itemId);
 				    const std::uint64_t stocked =
 				        pHeld == nullptr ? 0 : pHeld->available + pHeld->reserved;
 				    due = stocked <= Core::kMaxWarehouseTotes - batch->totes;
