@@ -161,8 +161,12 @@ Four kinds of owner place orders, all through the same reservation and matching 
 | --- | --- | --- |
 | Company | a player's or an [NPC trader](glossary.md#npc-trader)'s `Place` | yes, until filled, cancelled or expired |
 | Broker | its ladder, each [economic turn](glossary.md#economic-turn) | yes, until a requote replaces them |
-| Employer | a region's made goods, down to a floor | no: what does not fill is cancelled at once |
-| Household | a region's needs and optional goods | no: what does not fill is cancelled at once |
+| Employer | a region's made goods, down to a floor | no |
+| Household | a region's needs and optional goods | no |
+
+An employer's or a household's order fills what crosses it and gives back the rest in the same
+settlement, its escrow or its reserved totes, so it is never issued an ID and a full side of the
+book does not refuse it.
 
 The employers' and households' rules are in [The regional economy](economy.md) and their prices in
 [Prices](pricing.md#who-else-prices-orders). A ship's refuelling buys through `Trade::MakeBuyer`.

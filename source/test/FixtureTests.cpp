@@ -651,7 +651,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x0d8fc8bcfed3309dULL);
+	CHECK(hosted.world.StateHash() == 0xfc73ae2a15516fa6ULL);
 }
 
 
@@ -704,7 +704,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x0d8fc8bcfed3309dULL);
+	CHECK(restored.world.StateHash() == 0xfc73ae2a15516fa6ULL);
 }
 
 
@@ -891,7 +891,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0xe0b53f6b21308747ULL);
+	CHECK(hosted.world.StateHash() == 0x56a1a4e5f5e434a2ULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -2524,7 +2524,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x5e7081c6534a4762ULL);
+	CHECK(hosted.world.StateHash() == 0x76358c8f2ca9fd80ULL);
 }
 
 
@@ -2883,5 +2883,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x4e2c72275e4423b8ULL);
+	CHECK(hosted.world.StateHash() == 0xa019e7f03239e31bULL);
 }

@@ -147,6 +147,46 @@ struct Hosted
 	}
 
 
+	// A resting ask of a company's, "CompanyA" made at first, for the totes of the item at the venue,
+	// which never lapses: an offer the economy's buyers meet on the book.
+	void Offer(std::string_view venue, std::string_view item, std::uint64_t totes, std::int64_t limit)
+	{
+		entt::registry &registry = world.Registry();
+		entt::entity company = identities.Find(Kind::Company, "CompanyA");
+		if (company == entt::null)
+		{
+			company = identities.Create(registry, Kind::Company, "CompanyA");
+			registry.emplace<World::Stock>(company);
+		}
+		std::vector<World::Holding> &holdings = registry.get<World::Stock>(company).holdings;
+		const auto held = std::ranges::find_if(
+		    holdings, [&](const World::Holding &holding)
+		    { return holding.venueId == venue && holding.itemId == item; });
+		if (held == holdings.end())
+		{
+			holdings.push_back({std::string{venue}, std::string{item}, 0, totes});
+			std::ranges::sort(
+			    holdings, {}, [](const World::Holding &holding)
+			    { return std::tie(holding.venueId, holding.itemId); });
+		}
+		else
+			held->reserved += totes;
+		World::Order order;
+		order.ownerKind = Kind::Company;
+		order.ownerId = "CompanyA";
+		order.venueId = venue;
+		order.itemId = item;
+		order.side = World::Side::Sell;
+		order.limit = limit;
+		order.totes = totes;
+		order.remaining = totes;
+		std::string id = identities.MustIssue(Kind::Order);
+		order.sequence = identities.LastIssued(Kind::Order);
+		registry.emplace<World::Order>(
+		    identities.MustCreate(registry, Kind::Order, std::move(id)), std::move(order));
+	}
+
+
 	World::Region &RegionOf(std::string_view id)
 	{
 		const entt::entity entity = identities.Find(Kind::Region, std::string{id});
@@ -474,6 +514,32 @@ TEST_CASE("An employer keeps what its broker's bids do not pay its wages for")
 	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered);
 	for (const auto [entity, order] : hosted.world.Registry().view<const World::Order>().each())
 		CHECK(order.ownerKind != Kind::Employer);
+}
+
+TEST_CASE(
+    "An employer's sale takes what the bids do though its side of the book is full, and keeps the rest")
+{
+	Hosted hosted{OneBatch()};
+	entt::registry &registry = hosted.world.Registry();
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical);
+
+	// A company's 64 asks far over any bid fill the side the employer's sale would rest on.
+	for (std::size_t each = 0; each < Manifest::Trade::kMaxRestingOrders; ++each)
+		hosted.Offer(kBriseis, kMedical, 1, std::int64_t{1'000'000} * 1'000'000);
+	registry.get<World::Stock>(hosted.identities.Find(Kind::Employer, std::string{kBriseisCoast}))
+	    .holdings = {{std::string{kBriseis}, std::string{kMedical}, 1'000, 0}};
+	hosted.StepTo(60);
+	const std::uint64_t kept = hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kMedical);
+	CHECK(kept > 0);
+	CHECK(kept < 1'000);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kMedical) == brokered + 1'000 - kept);
+	std::size_t asks = 0;
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
+	{
+		CHECK(order.ownerKind != Kind::Employer);
+		asks += order.ownerKind == Kind::Company ? 1 : 0;
+	}
+	CHECK(asks == Manifest::Trade::kMaxRestingOrders);
 }
 
 

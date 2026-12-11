@@ -683,13 +683,34 @@ void Record(
 }
 
 
-// The order reserved, then matched against the book, the whole planned in one ledger and written only
-// when every check holds; what is left rests under a new ID, or for a buy that does not rest, its
-// escrow goes back.
-Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests = true)
+// What an order's remainder does once it has matched: it rests on the book, or goes back to its owner
+// at once, its fills an economy's or a ship's stores, which are not cargo in the market's sales.
+enum class Remainder
 {
-	JETTISON_VERIFY(rests || order.side == Side::Buy);
+	Rests,
+	Returned,
+	Stores,
+};
+
+
+// What a post did, and the totes it filled.
+struct Posted
+{
+	Result result{Result::Succeeded};
+	std::uint64_t filled{0};
+};
+
+
+// The order reserved, then matched against the book, the whole planned in one ledger and written only
+// when every check holds; what is left rests under a new ID, or, for one that does not rest, its
+// escrow or its totes go back in the same ledger, so a full side of the book refuses only a remainder
+// that would rest.
+Posted Post(
+    SimWorld &world, const Rules &rules, World::Order order, Remainder remainder = Remainder::Rests)
+{
 	ZoneScopedN("Manifest.Trade.Post");
+	const bool rests = remainder == Remainder::Rests;
+	const bool stores = remainder == Remainder::Stores;
 	entt::registry &registry = world.Registry();
 	const std::uint64_t step = world.Clock().Step();
 	const double unitsPerTote = rules.unitsPerTote.at(order.itemId);
@@ -704,7 +725,7 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 	                              : !MayBuy(
 	                                    registry, rules.identities, *rules.pContent, order.ownerId,
 	                                    order.venueId, order.itemId)))
-		return Result::NotAuthorised;
+		return {Result::NotAuthorised};
 	Ledger ledger{registry, rules.identities};
 
 	if (order.side == Side::Sell)
@@ -712,7 +733,7 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		World::Holding &holding =
 		    ledger.Holding(order.ownerKind, order.ownerId, order.venueId, order.itemId);
 		if (holding.available < order.totes)
-			return Result::InsufficientStock;
+			return {Result::InsufficientStock};
 		holding.available -= order.totes;
 		holding.reserved += order.totes;
 	}
@@ -721,11 +742,11 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		const std::optional<std::int64_t> perTote = PerTote(order.limit, unitsPerTote, order.feeBps);
 		if (!perTote || order.totes > static_cast<std::uint64_t>(
 		                                  Core::kMaxCredits / std::max<std::int64_t>(*perTote, 1)))
-			return Result::InvalidPrice;
+			return {Result::InvalidPrice};
 		const std::int64_t reservation = *perTote * static_cast<std::int64_t>(order.totes);
 		World::Account &account = ledger.Account(World::AccountOf(order.ownerKind), order.ownerId);
 		if (account.balance < reservation)
-			return Result::InsufficientFunds;
+			return {Result::InsufficientFunds};
 		account.balance -= reservation;
 		order.escrow = reservation;
 	}
@@ -754,7 +775,7 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		    ledger.Holding(order.ownerKind, order.ownerId, order.venueId, order.itemId);
 		const std::uint64_t held = holding.available + holding.reserved + buying;
 		if (held > Core::kMaxWarehouseTotes || order.totes > Core::kMaxWarehouseTotes - held)
-			return Result::CapacityExceeded;
+			return {Result::CapacityExceeded};
 	}
 
 	// The makers it crosses, best price first, then in time priority; an expired one no longer trades.
@@ -772,7 +793,7 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 	std::size_t fills = 0;
 	std::int64_t lastPrice = 0;
 
-	// What companies bought and sold as cargo: a buy that does not rest is a ship's stores.
+	// What companies bought and sold as cargo, a ship's stores aside.
 	std::uint64_t companiesBought = 0;
 	std::uint64_t companiesSold = 0;
 
@@ -797,12 +818,12 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		// The units of a whole fill are a double product of the totes, which can round up past what its
 		// totes reserved: refused, the ledger not yet committed.
 		if (!buyerFee || !sellerFee || *gross > buy.escrow || *buyerFee > buy.escrow - *gross)
-			return Result::InvalidPrice;
+			return {Result::InvalidPrice};
 		buy.escrow -= *gross + *buyerFee;
 		if (!ledger.Credit(World::AccountOf(sell.ownerKind), sell.ownerId, *gross - *sellerFee) ||
 		    !ledger.Credit(Kind::VenueAccount, order.venueId, *buyerFee) ||
 		    !ledger.Credit(Kind::VenueAccount, order.venueId, *sellerFee))
-			return Result::InvalidQuantity;
+			return {Result::InvalidQuantity};
 		World::Holding &sold =
 		    ledger.Holding(sell.ownerKind, sell.ownerId, order.venueId, order.itemId);
 		JETTISON_VERIFY(sold.reserved >= totes);
@@ -810,21 +831,21 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		World::Holding &bought =
 		    ledger.Holding(buy.ownerKind, buy.ownerId, order.venueId, order.itemId);
 		if (bought.available + bought.reserved > Core::kMaxWarehouseTotes - totes)
-			return Result::CapacityExceeded;
+			return {Result::CapacityExceeded};
 		bought.available += totes;
 		buy.remaining -= totes;
 		sell.remaining -= totes;
 		if (maker.remaining == 0 && !Retire(ledger, entity, maker))
-			return Result::InvalidQuantity;
+			return {Result::InvalidQuantity};
 		++fills;
 		lastPrice = maker.limit;
-		companiesBought += rests && buy.ownerKind == Kind::Company ? totes : 0;
+		companiesBought += !stores && buy.ownerKind == Kind::Company ? totes : 0;
 		companiesSold += sell.ownerKind == Kind::Company ? totes : 0;
 		if (buy.ownerKind == Kind::Company)
 		{
 			paid.emplace_back(buy.ownerId, maker.limit);
 			activities.push_back(
-			    {.what = rests ? "buy" : "stores",
+			    {.what = stores ? "stores" : "buy",
 			     .companyId = buy.ownerId,
 			     .placeId = order.venueId,
 			     .itemId = order.itemId,
@@ -841,14 +862,22 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 			     .credits = *gross - *sellerFee});
 	}
 
+	const std::uint64_t filled = order.totes - order.remaining;
 	if (order.remaining == 0 || !rests)
 	{
-		if (!ledger.Credit(World::AccountOf(order.ownerKind), order.ownerId, order.escrow))
-			return Result::InvalidQuantity;
+		if (order.side == Side::Sell)
+		{
+			World::Holding &holding =
+			    ledger.Holding(order.ownerKind, order.ownerId, order.venueId, order.itemId);
+			holding.reserved -= order.remaining;
+			holding.available += order.remaining;
+		}
+		else if (!ledger.Credit(World::AccountOf(order.ownerKind), order.ownerId, order.escrow))
+			return {Result::InvalidQuantity};
 		order.escrow = 0;
 	}
 	else if (restingHere >= kMaxRestingOrders)
-		return Result::BookFull;
+		return {Result::BookFull};
 
 	ledger.Commit();
 	for (World::Activity &activity : activities)
@@ -875,7 +904,7 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		const entt::entity created = rules.identities.MustCreate(registry, Kind::Order, std::move(id));
 		registry.emplace<World::Order>(created, std::move(order));
 	}
-	return Result::Succeeded;
+	return {Result::Succeeded, filled};
 }
 
 
@@ -934,7 +963,8 @@ std::uint64_t BoughtNow(
 	order.side = Side::Buy;
 	order.limit = limit;
 	order.totes = best;
-	return Post(world, rules, std::move(order), false) == Result::Succeeded ? best : 0;
+	const Posted posted = Post(world, rules, std::move(order), Remainder::Stores);
+	return posted.result == Result::Succeeded ? posted.filled : 0;
 }
 
 
@@ -971,7 +1001,7 @@ Result Placed(
 	order.limit = place.limit;
 	order.totes = place.totes;
 	order.request = requests.Running();
-	return Post(world, rules, std::move(order));
+	return Post(world, rules, std::move(order)).result;
 }
 
 
@@ -1238,7 +1268,7 @@ void Requote(SimWorld &world, const Rules &rules)
 				order.side = posting.side;
 				order.totes = posting.totes;
 				order.limit = posting.limit;
-				if (Post(world, rules, order) != Result::Succeeded)
+				if (Post(world, rules, order).result != Result::Succeeded)
 					break;
 			}
 		}
@@ -1520,17 +1550,6 @@ void Payroll(SimWorld &world, const Rules &rules)
 }
 
 
-// The owner's resting orders, cancelled in placement order.
-void CancelAll(SimWorld &world, const Rules &rules, Kind kind, const std::string &id)
-{
-	std::vector<std::pair<std::uint64_t, entt::entity>> resting;
-	for (const auto [entity, order] : world.Registry().view<const World::Order>().each())
-		if (order.ownerKind == kind && order.ownerId == id)
-			resting.emplace_back(order.sequence, entity);
-	RetireAll(world.Registry(), rules.identities, std::move(resting));
-}
-
-
 // What the next batch of each of the employer's rows it may work uses, by venue and item.
 std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
     const entt::registry &registry, const Rules &rules, const Economy &economy)
@@ -1545,9 +1564,9 @@ std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
 }
 
 
-// Each employer sells everything it has made, but its next batches' inputs, into its broker's bids,
-// down to a floor, a share of its base price (D-102): what does not sell at once is cancelled and kept
-// in its warehouse, offered again next turn.
+// Each employer sells everything it has made, but its next batches' inputs, into the bids at its
+// venue, down to a floor, a share of its base price (D-102): what does not sell at once stays in its
+// warehouse, offered again next turn.
 void Sell(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Sell");
@@ -1556,7 +1575,6 @@ void Sell(SimWorld &world, const Rules &rules)
 	{
 		if (economy.made.empty())
 			continue;
-		CancelAll(world, rules, Kind::Employer, economy.regionId);
 		const std::vector<World::Holding> holdings =
 		    registry.get<const World::Stock>(rules.identities.Require(Kind::Employer, economy.regionId))
 		        .holdings;
@@ -1577,9 +1595,10 @@ void Sell(SimWorld &world, const Rules &rules)
 			order.side = Side::Sell;
 			order.limit = static_cast<std::int64_t>(floor);
 			order.totes = holding.available - held;
-			(void)Post(world, rules, std::move(order));
+
+			// A refusal sells nothing and leaves the totes where they were, for the next turn.
+			(void)Post(world, rules, std::move(order), Remainder::Returned);
 		}
-		CancelAll(world, rules, Kind::Employer, economy.regionId);
 	}
 }
 
@@ -1607,7 +1626,7 @@ std::int64_t WagesKept(const World::Production &production)
 
 // The region's owner of the kind buys up to the totes of the item at the venue, at up to the limit and
 // within the credits it may spend and its warehouse's room, walking the asks; what does not fill at
-// once is cancelled, so its bid never rests. The totes it bought.
+// once goes back, so its bid never rests. The totes it bought.
 std::uint64_t BuyTotes(
     SimWorld &world, const Rules &rules, Kind kind, const std::string &regionId,
     const std::string &venueId, const std::string &itemId, std::uint64_t wanted, std::int64_t limit,
@@ -1632,9 +1651,7 @@ std::uint64_t BuyTotes(
 	order.side = Side::Buy;
 	order.limit = limit;
 	order.totes = totes;
-	(void)Post(world, rules, std::move(order));
-	CancelAt(world, rules.identities, kind, regionId, venueId, itemId);
-	return Available(world.Registry(), owner, venueId, itemId) - held;
+	return Post(world, rules, std::move(order), Remainder::Returned).filled;
 }
 
 

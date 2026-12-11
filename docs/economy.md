@@ -181,8 +181,8 @@ posted, and the console's `tax` command sends the player's.
 
 ### The employer's sales
 
-After payroll, each employer cancels its resting orders, offers every tote it holds into its
-broker's bids, and cancels what did not fill at once. Its floor is its wages per unit, the base
+After payroll, each employer offers every tote it holds into the bids at its venue; what does not
+fill at once stays in its warehouse, for no employer order rests. Its floor is its wages per unit, the base
 price times `wageShare`. It never sells below what the goods cost it in wages, and keeps unsold
 goods to offer again next turn. A glut fills the broker and lowers its bids, so the maker sells
 less, later ([prices](pricing.md)).
@@ -197,8 +197,7 @@ Then each region's households take each need in turn (`Households` in `Trade.cpp
    they buy whole totes enough for the shortfall, the cheapest ask among the need's goods first,
    within their funds and their warehouse's room. Their limit is `a × (1 + 3p)`: `a` is the ask the
    broker posts at its [target stock](glossary.md#target-stock), `p` the need's pressure. A fed
-   region pays the going ask, a starving one up to four times it. What does not fill at once is
-   cancelled, so no household bid rests.
+   region pays the going ask, a starving one up to four times it. No household bid rests.
 3. **Consuming.** They consume exactly the requirement, from opened totes first and then by opening
    whole ones, in the need's item order. What is left of an opened tote stays in the pantry.
 4. **Recording.** A shortfall adds to the need's unmet total, and the pressure moves a sixtieth of
