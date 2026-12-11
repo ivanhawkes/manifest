@@ -108,6 +108,7 @@ consumed its entire lot. That snapshot can prevent the host from restarting.
   hook and `source/engine/sim/src/SimWorld.cpp:437` runs it before committing. The SDK's
   `source/engine/transit/src/Passage.cpp:144` uses it with the rules its runtime system already owns.
 - **Effort:** medium, in world and the three feature registration and recovery paths.
+**Fixed 2026-12-12** (in part, as the review proposes to start: projects and tote sizes are now procurement's and trade's own load checks (`SimWorld::AddLoadCheck`) at registration, over their existing rules; `Identities` loses `SetProjects`, `SetTotes`, `ProjectNeeds` and `CheckProject`, and `docs/world.md` says which rules are a module's load check. Holds, fuel tanks, life support, grants and charges stay setters for now: `Hold` and `FuelTanks` are live lookups callers use, and moving the rest is a later step of the same shape. The procurement test "A save whose project holds or has worked what it may not does not load" and the company test "A save past content's bounds on fees, opened totes or a tax carry does not load" pass through the new checks).
 
 ### 6. [dry] [medium] Five modules repeat the key for looking up warehouse holdings
 

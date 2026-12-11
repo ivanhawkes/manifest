@@ -110,39 +110,6 @@ std::optional<std::string> Identities::Issue(Kind kind)
 }
 
 
-void Identities::CheckProject(
-    Jettison::Serialise::BinaryReader &reader, const Project &project, const Stock &stock) const
-{
-	const auto needs = m_projects->find(project.projectId);
-	if (needs == m_projects->end())
-		reader.Fail(std::format("'{}' names no project", project.projectId));
-	const ProjectNeeds &needed = needs->second;
-	const bool done = project.phase == ProjectPhase::Done;
-	if (done ? project.worked != needed.workSteps : project.worked >= needed.workSteps)
-		reader.Fail(
-		    std::format(
-		        "the project '{}' is worked {} of its {} steps", project.projectId, project.worked,
-		        needed.workSteps));
-	std::map<std::string, std::uint64_t, std::less<>> held;
-	for (const Holding &holding : stock.holdings)
-		held[holding.itemId] += holding.available + holding.reserved;
-	for (const auto &[itemId, totes] : held)
-	{
-		const auto input = needed.inputs.find(itemId);
-
-		// Delivered to before it starts, and kept when it is taken out of the queue (D-110).
-		const bool holds = project.phase == ProjectPhase::Tendering ||
-		                   project.phase == ProjectPhase::Queued ||
-		                   project.phase == ProjectPhase::Cancelled;
-		if (!holds || input == needed.inputs.end() || totes > input->second)
-			reader.Fail(
-			    std::format(
-			        "the project '{}' holds {} totes of '{}', more than it needs", project.projectId,
-			        totes, itemId));
-	}
-}
-
-
 void Identities::Save(Jettison::Serialise::BinaryWriter &writer) const
 {
 	writer.Write(m_counters);
@@ -167,22 +134,9 @@ std::any Identities::Prepare(
 		if (const std::optional<std::string> problem = Broken(stock))
 			reader.Fail(*problem);
 
-	// An opened tote holds at most a tote of its item.
-	const auto checkOpened = [&](const std::vector<Opened> &opened)
-	{
-		if (!m_unitsPerTote)
-			return;
-		for (const Opened &each : opened)
-			if (const auto perTote = m_unitsPerTote->find(each.itemId);
-			    perTote == m_unitsPerTote->end() || each.quantity > perTote->second)
-				reader.Fail(std::format("an opened tote holds more than a tote of '{}'", each.itemId));
-	};
 	for (const auto [entity, cargo] : loaded.view<const Cargo>().each())
-	{
 		if (const std::optional<std::string> problem = Broken(cargo))
 			reader.Fail(*problem);
-		checkOpened(cargo.opened);
-	}
 	for (const auto [entity, systems] : loaded.view<const Systems>().each())
 		if (const std::optional<std::string> problem = Broken(systems))
 			reader.Fail(*problem);
@@ -199,11 +153,8 @@ std::any Identities::Prepare(
 		if (const std::optional<std::string> problem = Broken(production))
 			reader.Fail(*problem);
 	for (const auto [entity, pantry] : loaded.view<const Pantry>().each())
-	{
 		if (const std::optional<std::string> problem = Broken(pantry))
 			reader.Fail(*problem);
-		checkOpened(pantry.opened);
-	}
 	for (const auto [entity, sales] : loaded.view<const Sales>().each())
 		if (const std::optional<std::string> problem = Broken(sales))
 			reader.Fail(*problem);
@@ -298,8 +249,6 @@ std::any Identities::Prepare(
 			    std::format(
 			        "the project '{}' is of '{}', a region the world does not hold", project.projectId,
 			        project.regionId));
-		if (m_projects)
-			CheckProject(reader, project, *pStock);
 	}
 	for (const auto [entity, identity, tender] : loaded.view<const Identity, const Tender>().each())
 	{

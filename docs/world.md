@@ -191,11 +191,13 @@ registration:
 | `SetFuelTanks` | `company` | each ship's fuel fits its tanks |
 | `SetLifeSupport` | `company` | each tank and cartridge holds no more than its hull's |
 | `SetCharges` | `company` | every market has `Fees` for every pad class, within the usury limit |
-| `SetTotes` | `trade` | an opened tote holds no more than one tote of its item |
-| `SetProjects` | `procurement` | each project is one the content defines, worked within its steps, holding only what it needs |
 
 Without a setter, as in a test world with no company commands, a load checks that component's own
-rules alone.
+rules alone. A rule that needs only its own module's content is that module's load check
+(`SimWorld::AddLoadCheck`), added at registration and run after every service's `Prepare`:
+`trade`'s, that an opened tote, in a hold or a pantry, holds no more than one tote of its item, and
+`procurement`'s, that each project is one the content defines, worked within its steps, holding only
+what it needs.
 
 ### Admission
 

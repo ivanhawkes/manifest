@@ -286,7 +286,6 @@ std::shared_ptr<const Rules> MakeRules(
 	rules->wageTax = content.tuning.economy.wageTax;
 	rules->production = content.tuning.production;
 	rules->condition = content.tuning.condition;
-	identities.SetTotes(rules->unitsPerTote);
 
 	// The whole market's scarcity (Core::MarketPrice), then each venue's own making and needing,
 	// up to kLocalBias of it either way: a venue that only makes a good prices it lowest, one that only
@@ -344,6 +343,28 @@ struct Compiled
 {
 	std::shared_ptr<const Rules> rules;
 };
+
+
+// An opened tote, in a hold or a pantry, of an item the world does not trade or holding more than a
+// tote of it; none for none.
+std::optional<std::string> Overfilled(const Rules &rules, const entt::registry &loaded)
+{
+	const auto overfilled = [&](const std::vector<World::Opened> &opened) -> std::optional<std::string>
+	{
+		for (const World::Opened &each : opened)
+			if (const auto perTote = rules.unitsPerTote.find(each.itemId);
+			    perTote == rules.unitsPerTote.end() || each.quantity > perTote->second)
+				return std::format("an opened tote holds more than a tote of '{}'", each.itemId);
+		return std::nullopt;
+	};
+	for (const auto [entity, cargo] : loaded.view<const World::Cargo>().each())
+		if (std::optional<std::string> problem = overfilled(cargo.opened))
+			return problem;
+	for (const auto [entity, pantry] : loaded.view<const World::Pantry>().each())
+		if (std::optional<std::string> problem = overfilled(pantry.opened))
+			return problem;
+	return std::nullopt;
+}
 
 
 std::shared_ptr<const Rules> RulesOf(
@@ -2479,6 +2500,8 @@ void Register(
 {
 	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	(void)World::BooksOf(world.Registry());
+	world.AddLoadCheck([rules](const entt::registry &loaded, double /*simSeconds*/)
+	                   { return Overfilled(*rules, loaded); });
 	requests.Register<Place>(
 	    std::string{kPlace}, kVersion, Command::ActorKind::Principal,
 	    [rules, &requests](SimWorld &on, const Actor &actor, const Place &place)

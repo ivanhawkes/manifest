@@ -185,9 +185,8 @@ std::string TenderId(
 void RegisterTypes();
 
 // Registers Queue, CancelProject, SetDevelopment, Publish, Cancel, Bid, Withdraw, Deliver and Abandon,
-// adds kTenders and kProjects, after Trade::Register has added the systems they run among, and gives
-// the identities what each project needs (World::Identities::SetProjects). The content must outlive the
-// world.
+// adds kTenders and kProjects, after Trade::Register has added the systems they run among, and adds the
+// load check that holds each project to what its plan needs. The content must outlive the world.
 void Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content);

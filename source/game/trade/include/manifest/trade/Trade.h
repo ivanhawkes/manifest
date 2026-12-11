@@ -155,7 +155,8 @@ World::Report Capture(
 // sweep, retiring in placement order every order whose expiresStep has come, then the regional economy
 // (kEconomy, manifest/trade/Economy.h), then on the last step of each economic turn every broker's
 // requote (Quote), all ahead of the movement Travel::Register attaches, which must be attached, and
-// after it the observation (kObserve). Every fill is recorded in its venue's Sales. The identities and
+// after it the observation (kObserve), and the load check that holds each opened tote to its item's
+// tote. Every fill is recorded in its venue's Sales. The identities and
 // the content must outlive the world. The market's rules are made from them once a world, kept in its
 // registry's context and not saved, and shared by every function here given the same pair: a world
 // just loaded, or another pair, makes them again. Throws std::invalid_argument for a content set with

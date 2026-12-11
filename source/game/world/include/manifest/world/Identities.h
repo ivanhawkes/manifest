@@ -26,13 +26,6 @@ struct Installed
 	std::size_t cartridges{0};
 };
 
-// What a project needs, by its ID: its inputs' totes, by item, and the steps of its work.
-struct ProjectNeeds
-{
-	std::map<std::string, std::uint64_t, std::less<>> inputs;
-	std::uint64_t workSteps{0};
-};
-
 // The saved part of Identities: how many IDs each issued kind has handed out.
 struct IdentityCounters
 {
@@ -137,13 +130,6 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_regionPrice;
 	}
 
-	// What each project needs, by project ID, which Prepare holds each Project and its Stock to. Unset,
-	// a load checks only each Project's own rules (Broken).
-	void SetProjects(std::map<std::string, ProjectNeeds, std::less<>> projects)
-	{
-		m_projects = std::move(projects);
-	}
-
 	// The pad classes every venue's Fees name, each once and in name order, and the highest arrears
 	// rate one may post (D-100), which Prepare holds each Fees to. Unset, a load checks each Fees' own
 	// rules alone.
@@ -160,14 +146,6 @@ class Identities final : public Jettison::Sim::WorldService
 		m_maxArrearsRateBps = maxArrearsRateBps;
 	}
 
-	// What one tote of each traded item holds in its unit, by item ID, which Prepare holds each opened
-	// tote in a hold or a pantry to. Unset, a load checks only that an opened tote holds more than
-	// nothing.
-	void SetTotes(std::map<std::string, double, std::less<>> unitsPerTote)
-	{
-		m_unitsPerTote = std::move(unitsPerTote);
-	}
-
 	void Save(Jettison::Serialise::BinaryWriter &writer) const override;
 
 	// Fails the save for two entities of one kind and ID, an empty ID, a Stock, Cargo, Order, Region,
@@ -181,16 +159,14 @@ class Identities final : public Jettison::Sim::WorldService
 	// together, and once SetLifeSupport has, more in a tank or a cartridge than its hull's holds; a
 	// Fuel of no number or less than nothing, or once SetFuelTanks has run, more of either than its
 	// ship holds; Knowledge, Facilities or a Project that break their rules, a Project with no Stock or
-	// of no region with its Knowledge and Facilities, and once SetProjects has run, a project of no ID
-	// it gave, worked past its steps or Done short of them, or holding what it does not need: an item
-	// it does not take, more than it takes, or anything once its inputs are consumed; a Tender that
+	// of no region with its Knowledge and Facilities; a Tender that
 	// breaks its rules, of a region or project the world does not hold, or open without its budget in
 	// its account, awarded without its total less what it paid (Owed) there or its bond in its
 	// BondAccount or to no company, or closed with either; a TenderAccount or BondAccount of no tender;
 	// and a Bid that breaks its rules, of no company, or on no open tender or past its budget, or not
 	// by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or past
-	// the highest arrears rate, and once SetTotes has, an opened tote holding more than a tote of its
-	// item.
+	// the highest arrears rate. What depends on a feature's own content, a project's needs and a tote's
+	// size, is that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;
@@ -198,9 +174,6 @@ class Identities final : public Jettison::Sim::WorldService
 	void Commit(std::any &prepared) noexcept override;
 
   private:
-	void CheckProject(
-	    Jettison::Serialise::BinaryReader &reader, const Project &project, const Stock &stock) const;
-
 	// What Prepare reads from a save, for Commit to move into place.
 	struct Loaded
 	{
@@ -215,10 +188,8 @@ class Identities final : public Jettison::Sim::WorldService
 	std::optional<std::map<std::string, Installed, std::less<>>> m_installed;
 	double m_freshCartridge{0.0};
 	std::optional<Content::RegionPriceTuning> m_regionPrice;
-	std::optional<std::map<std::string, ProjectNeeds, std::less<>>> m_projects;
 	std::optional<std::vector<std::string>> m_padClasses;
 	std::optional<std::vector<std::string>> m_grants;
 	int m_maxArrearsRateBps{0};
-	std::optional<std::map<std::string, double, std::less<>>> m_unitsPerTote;
 };
 } // namespace Manifest::World

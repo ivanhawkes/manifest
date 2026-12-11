@@ -39,10 +39,17 @@ using World::ProjectPhase;
 using World::TenderState;
 
 
+// What a project needs: its inputs' totes, by item, and the steps of its work.
+struct ProjectNeeds
+{
+	std::map<std::string, std::uint64_t, std::less<>> inputs;
+	std::uint64_t workSteps{0};
+};
+
 // A project as its definition gives it, by project ID: its inputs in its order.
 struct Plan
 {
-	World::ProjectNeeds needs;
+	ProjectNeeds needs;
 	std::vector<Content::ItemTotes> inputs;
 
 	// The ranks it requires, the one below its own among them.
@@ -1124,6 +1131,41 @@ std::uint64_t TendersNext(const SimWorld &world, const Rules &rules)
 }
 
 
+// Why a loaded project breaks its plan, or none: of no plan, worked past its steps or Done short of
+// them, or holding what it does not need, an item it does not take, more than it takes, or anything
+// once its inputs are consumed.
+std::optional<std::string> Unplanned(
+    const Rules &rules, const World::Project &project, const World::Stock &stock)
+{
+	const auto plan = rules.plans.find(project.projectId);
+	if (plan == rules.plans.end())
+		return std::format("'{}' names no project", project.projectId);
+	const ProjectNeeds &needed = plan->second.needs;
+	const bool done = project.phase == ProjectPhase::Done;
+	if (done ? project.worked != needed.workSteps : project.worked >= needed.workSteps)
+		return std::format(
+		    "the project '{}' is worked {} of its {} steps", project.projectId, project.worked,
+		    needed.workSteps);
+	std::map<std::string, std::uint64_t, std::less<>> held;
+	for (const World::Holding &holding : stock.holdings)
+		held[holding.itemId] += holding.available + holding.reserved;
+	for (const auto &[itemId, totes] : held)
+	{
+		const auto input = needed.inputs.find(itemId);
+
+		// Delivered to before it starts, and kept when it is taken out of the queue (D-110).
+		const bool holds = project.phase == ProjectPhase::Tendering ||
+		                   project.phase == ProjectPhase::Queued ||
+		                   project.phase == ProjectPhase::Cancelled;
+		if (!holds || input == needed.inputs.end() || totes > input->second)
+			return std::format(
+			    "the project '{}' holds {} totes of '{}', more than it needs", project.projectId, totes,
+			    itemId);
+	}
+	return std::nullopt;
+}
+
+
 std::shared_ptr<Rules> MakeRules(
     SimWorld &world, const Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
@@ -1251,10 +1293,15 @@ void Register(
     const Content::ContentSet &content)
 {
 	std::shared_ptr<const Rules> rules = MakeRules(world, requests, identities, content);
-	std::map<std::string, World::ProjectNeeds, std::less<>> needs;
-	for (const auto &[projectId, plan] : rules->plans)
-		needs.emplace(projectId, plan.needs);
-	identities.SetProjects(std::move(needs));
+	world.AddLoadCheck(
+	    [rules](const entt::registry &loaded, double /*simSeconds*/) -> std::optional<std::string>
+	    {
+		    for (const auto [entity, project, stock] :
+		         loaded.view<const World::Project, const World::Stock>().each())
+			    if (std::optional<std::string> problem = Unplanned(*rules, project, stock))
+				    return problem;
+		    return std::nullopt;
+	    });
 
 	requests.Register<Queue>(
 	    std::string{kQueue}, kVersion, Command::ActorKind::Principal,
