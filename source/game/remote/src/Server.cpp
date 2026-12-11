@@ -365,7 +365,10 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 			m_sessions.erase(id);
 			return;
 		}
-		const Steering steering = SteeringOf(submit);
+		// A sequence already admitted is the ledger's to answer as the request it named, whoever steers
+		// now, and a retry of one still queued takes no steering.
+		const bool retry = submit.sequence != 0 && submit.sequence < requests.NextSequence(actor);
+		const Steering steering = retry ? Steering::None : SteeringOf(submit);
 		if (steering == Steering::Steers && SteeredElsewhere(id, session.credential))
 		{
 			Send(

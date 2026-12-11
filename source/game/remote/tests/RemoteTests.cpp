@@ -1146,27 +1146,28 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 	const auto answer =
 	    [&](Client &client, std::string_view command, const std::vector<std::byte> &payload)
 	{
-		// Ada's sessions share her sequences, so one the other has used is sent again under the next
-		// (RequestConflict); a refusal consumes none, so the last one's reply goes first.
+		// Ada's sessions share her sequences, so one the other has used is answered as the other's
+		// request, run already for the same content or RequestConflict, and the next is sent; a refusal
+		// consumes none, so the last one's reply goes first.
 		std::uint64_t sequence = 0;
-		std::optional<Receipt> refused;
+		std::optional<Receipt> admitted;
 		do
 		{
 			served.replies[&client].clear();
 			sequence = client.Submit(command, Travel::kHelmVersion, payload).value();
-			const auto heard = [&](Receipt::Status status)
+			const auto heard = [&]() -> std::optional<Receipt>
 			{
-				return std::ranges::any_of(
-				    served.replies[&client], [&](const Reply &reply)
-				    { return reply.sequence == sequence && reply.receipt.status == status; });
+				for (const Reply &reply : served.replies[&client])
+					if (reply.sequence == sequence)
+						return reply.receipt;
+				return std::nullopt;
 			};
-			REQUIRE(served.Pump(
-			    client,
-			    [&] { return heard(Receipt::Status::Queued) || heard(Receipt::Status::Refused); }));
-			refused = served.Await(client, sequence, Receipt::Status::Refused);
-		} while (refused && refused->result == Result::RequestConflict);
-		if (refused)
-			return refused->result;
+			REQUIRE(served.Pump(client, [&] { return heard().has_value(); }));
+			admitted = heard();
+		} while (admitted->status == Receipt::Status::Completed ||
+		         admitted->result == Result::RequestConflict);
+		if (admitted->status == Receipt::Status::Refused)
+			return admitted->result;
 		served.Step();
 		return served.Await(client, sequence, Receipt::Status::Completed).value().result;
 	};
@@ -1247,6 +1248,62 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 	const std::uint64_t handed = served.pSession->World().Clock().Step();
 	CHECK_FALSE(newestOf(first, handed).steers);
 	CHECK(newestOf(second, handed).steers);
+}
+
+
+TEST_CASE("a steering request retried after another session took the helm is answered as it ran")
+{
+	namespace Travel = Manifest::Travel;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	Client first = served.Connect(served.ada);
+	REQUIRE(served.Welcome(first));
+	served.Step();
+	const Manifest::Query::Snapshot *pSeen = served.Current(first);
+	REQUIRE(pSeen != nullptr);
+	const std::string ship = pSeen->companies.at(0).ships.at(0).shipId;
+
+	// A request sent from the session given and run by the next step: its sequence and result.
+	const auto run =
+	    [&](Client &client, std::string_view command, const std::vector<std::byte> &payload)
+	{
+		const std::uint64_t sequence = client.Submit(command, Travel::kHelmVersion, payload).value();
+		REQUIRE(served.Await(client, sequence, Receipt::Status::Queued));
+		served.Step();
+		return std::pair{sequence, served.Await(client, sequence, Receipt::Status::Completed)->result};
+	};
+	REQUIRE(run(first, Travel::kHelm, Helmed(Travel::Helm{ship, true})).second == Result::Succeeded);
+	const std::vector<std::byte> undock = Helmed(Travel::Undock{ship});
+	const auto [undocked, result] = run(first, Travel::kUndock, undock);
+
+	// The first lost as if before it heard the Undock complete, and the second takes the helm.
+	first.Disconnect();
+	REQUIRE(served.Pump(first, [&] { return first.Closed().has_value(); }));
+	Client second = served.Connect(served.ada);
+	REQUIRE(served.Welcome(second));
+	REQUIRE(run(second, Travel::kHelm, Helmed(Travel::Helm{ship, true})).second == Result::Succeeded);
+
+	// The first back: its Undock sent again is answered as it ran, not refused for the steering.
+	Client third = served.Connect(served.ada);
+	REQUIRE(served.Welcome(third));
+	REQUIRE(third.Retry(undocked, Travel::kUndock, Travel::kHelmVersion, undock));
+	const std::optional<Receipt> again = served.Await(third, undocked, Receipt::Status::Completed);
+	REQUIRE(again);
+	CHECK(again->result == result);
+
+	// A retry of the second's queued Fly is answered queued and takes no steering: a new Fly from the
+	// third is refused, and the second's next is not.
+	const std::vector<std::byte> ahead =
+	    Helmed(Travel::Fly{ship, {0, 0, -127}, {}, true, "VenueKaupangr"});
+	const std::uint64_t flown = second.Submit(Travel::kFly, Travel::kHelmVersion, ahead).value();
+	REQUIRE(served.Await(second, flown, Receipt::Status::Queued));
+	REQUIRE(third.Retry(flown, Travel::kFly, Travel::kHelmVersion, ahead));
+	CHECK(served.Await(third, flown, Receipt::Status::Queued));
+	REQUIRE(third.Retry(flown + 1, Travel::kFly, Travel::kHelmVersion, ahead));
+	const std::optional<Receipt> refused = served.Await(third, flown + 1, Receipt::Status::Refused);
+	REQUIRE(refused);
+	CHECK(refused->result == Result::NotAuthorised);
+	CHECK(run(second, Travel::kFly, ahead).second == Result::Succeeded);
 }
 
 

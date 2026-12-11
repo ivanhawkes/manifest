@@ -70,6 +70,7 @@ forget a different request whose outcome is still unknown.
   `source/game/remote/tests/RemoteTests.cpp:784` checks reconnect without a handoff, and `:1068`
   checks handoff without a reconnect. The combined path was checked in source.
 - **Effort:** medium, in the admission boundary and a two-session regression.
+**Fixed 2026-12-12** (`Server::Admit` skips the steering check and the steering transfer for a sequence below the actor's next, so the ledger answers a retry as the request it named. Test: "a steering request retried after another session took the helm is answered as it ran" in `remote`, which also checks that a retried queued Fly takes no steering.)
 
 ### 4. [resilience] [medium] A full request queue can strand deleted players' companies
 

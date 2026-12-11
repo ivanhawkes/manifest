@@ -1155,12 +1155,12 @@ TEST_CASE(
 	CHECK(second.Predicted() == nullptr);
 
 	// The second takes it: the first leaves the helm once the handoff reaches it.
-	// Leaving a helm it does not steer is refused, which gives it the player's next sequence: before
-	// it, its own would be the first's taking of the helm, which the ledger would answer as already
-	// run.
+	// Its next sequence is the one the first took the helm under, which the ledger would answer as
+	// already run were it sent the same: leaving the helm under it is refused RequestConflict, which
+	// gives it the player's next.
 	REQUIRE(second.Helm(false).status == Receipt::Status::Queued);
 	REQUIRE(until([&] { return !second.Waiting(); }));
-	CHECK(second.LastResult() == Result::NotAuthorised);
+	CHECK(second.LastResult() == Result::RequestConflict);
 	REQUIRE(take(second) == Result::Succeeded);
 	REQUIRE(until([&] { return second.AtHelm() && !first.AtHelm(); }));
 	CHECK(first.Predicted() == nullptr);

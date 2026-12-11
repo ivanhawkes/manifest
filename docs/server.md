@@ -97,7 +97,8 @@ content get `RequestConflict` for the second, and nothing runs twice. One of the
 ship flown by hand: the session that last took the helm, or the first to fly while none steers,
 admits `Fly`, `Undock` and leaving the helm, which the others are refused `NotAuthorised` before
 the ledger sees them; they still watch and trade, and a session taking the helm takes the steering
-from another. A fourth session is refused as
+from another. A retry of a sequence already admitted is the ledger's to answer, as the request it
+named, whichever session steers now, and takes no steering. A fourth session is refused as
 `ServerFull` before it is admitted, so it never takes one of the server's places, and as a full server
 it does not count against its address's failed attempts. The cap
 is each actor's; the whole server admits 128 sessions (`kMaxSessions`), enough for a guild's 60
