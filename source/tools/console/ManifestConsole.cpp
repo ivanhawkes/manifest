@@ -324,8 +324,7 @@ std::string Describe(const Query::RegionView &region)
 	                                    "governed by {} ({}){}", region.governorName, region.governorId,
 	                                    region.playerGoverned ? ", a player's" : ""),
 	    region.population, region.health, region.happiness, region.quotaBps, region.fatigue,
-	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps,
-	    region.overrideFineBps);
+	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps, region.overrideFineBps);
 	for (const World::Pardon &pardon : region.pardons)
 		text += std::format(
 		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);
@@ -634,7 +633,8 @@ void ManifestConsole::RegisterCommands()
 	    3, 4, [this](Arguments arguments) { return CommandIncome(arguments); });
 	RegisterCommand(
 	    "fines",
-	    "fines [principal] <region> <override bps>: queues a governor's fine for an override lit within "
+	    "fines [principal] <region> <override bps>: queues a governor's fine for an override lit "
+	    "within "
 	    "its region, in basis points of the tuning's, 10000 being the tuning's own, for the overrides "
 	    "that start after it; the principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandFines(arguments); });

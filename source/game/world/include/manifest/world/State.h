@@ -873,9 +873,9 @@ struct Pardon
 };
 
 // What a region's governor has done with its fines (D-154), on the region once a player's governor has
-// set or forgiven any, and nowhere else: the rate of its override fine, in basis points of what the tuning
-// fines (kDefaultFineBps, 0 to the tuning's fines.overrideMaxBps), applied to the fines made after it,
-// never to those already owed; and the last kMostPardons fines forgiven, oldest first.
+// set or forgiven any, and nowhere else: the rate of its override fine, in basis points of what the
+// tuning fines (kDefaultFineBps, 0 to the tuning's fines.overrideMaxBps), applied to the fines made
+// after it, never to those already owed; and the last kMostPardons fines forgiven, oldest first.
 struct Fines
 {
 	int overrideBps{kDefaultFineBps};

@@ -1664,7 +1664,8 @@ void GovernedByAda(Pulse &hosted, std::string_view regionId)
 	const World::Region &region = registry.get<const World::Region>(
 	    hosted.services.identities.Require(Kind::Region, std::string{regionId}));
 	registry
-	    .get<World::Organisation>(hosted.services.identities.Require(Kind::Organisation, region.governorId))
+	    .get<World::Organisation>(
+	        hosted.services.identities.Require(Kind::Organisation, region.governorId))
 	    .principalId = "Ada";
 }
 } // namespace
@@ -1701,8 +1702,9 @@ TEST_CASE("A player governor sets what its region fines an override, within the 
 	CHECK_FALSE(hosted.world.Registry().all_of<World::Fines>(
 	    hosted.services.identities.Require(Kind::Region, vale)));
 
-	// Each of the five regions on Phestos is owed a fifth of its sphere's 200 credits, 40: its governor's
-	// rate scales that share alone, from nothing to the most, and 10,000 is the tuning's own.
+	// Each of the five regions on Phestos is owed a fifth of its sphere's 200 credits, 40: its
+	// governor's rate scales that share alone, from nothing to the most, and 10,000 is the tuning's
+	// own.
 	constexpr std::int64_t kWhole = 2800;
 	constexpr std::int64_t kShare = 40;
 	REQUIRE(most > World::kDefaultFineBps);
@@ -1711,13 +1713,16 @@ TEST_CASE("A player governor sets what its region fines an override, within the 
 	Pulse tuned;
 	CHECK(fineOf(tuned, World::kDefaultFineBps) == kWhole);
 	Pulse dearest;
-	CHECK(fineOf(dearest, most) == kWhole + kShare * (most - World::kDefaultFineBps) / World::kDefaultFineBps);
+	CHECK(
+	    fineOf(dearest, most) ==
+	    kWhole + kShare * (most - World::kDefaultFineBps) / World::kDefaultFineBps);
 
 	// Each fine owed is as the rate was when it was made, and the rate survives a save.
 	Pulse loaded;
 	loaded.world.Load(dearest.world.Save());
 	CHECK(
-	    loaded.world.Registry().get<const World::Fines>(loaded.services.identities.Require(Kind::Region, vale))
+	    loaded.world.Registry()
+	        .get<const World::Fines>(loaded.services.identities.Require(Kind::Region, vale))
 	        .overrideBps == most);
 	CHECK(loaded.world.StateHash() == dearest.world.StateHash());
 }
@@ -1789,8 +1794,8 @@ TEST_CASE("A save whose region fines less than nothing, or forgives nothing, is 
 	fines.overrideBps = -1;
 	Pulse loaded;
 	CHECK_THROWS_WITH_AS(
-	    loaded.world.Load(hosted.world.Save()), doctest::Contains("a region's fine is less than nothing"),
-	    Jettison::Serialise::FormatError);
+	    loaded.world.Load(hosted.world.Save()),
+	    doctest::Contains("a region's fine is less than nothing"), Jettison::Serialise::FormatError);
 	fines.overrideBps = World::kDefaultFineBps;
 	fines.pardons.push_back({"Company1", 0, 0});
 	CHECK_THROWS_WITH_AS(

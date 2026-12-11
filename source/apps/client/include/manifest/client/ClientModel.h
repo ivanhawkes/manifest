@@ -473,9 +473,9 @@ class ClientModel
 	// UnknownTarget when nothing has been.
 	Command::Receipt ApplyRegion(const std::string &regionId);
 
-	// The region's fine for an override moved by steps on the screen alone, kept with the basic income's
-	// until ApplyRegion; its fines put back to the tuning's, and a company's fines to it forgiven, are
-	// sent at once.
+	// The region's fine for an override moved by steps on the screen alone, kept with the basic
+	// income's until ApplyRegion; its fines put back to the tuning's, and a company's fines to it
+	// forgiven, are sent at once.
 	void AdjustFines(const std::string &regionId, std::int64_t steps);
 
 	Command::Receipt ResetFines(const std::string &regionId);

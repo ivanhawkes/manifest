@@ -1087,8 +1087,7 @@ Manifest::Travel::SetFines *ClientModel::FineDraft(const std::string &regionId)
 	if (region == m_snapshot.regions.end() || !region->treasury)
 		return nullptr;
 	return &m_fineDrafts
-	            .try_emplace(
-	                regionId, Manifest::Travel::SetFines{regionId, region->overrideFineBps})
+	            .try_emplace(regionId, Manifest::Travel::SetFines{regionId, region->overrideFineBps})
 	            .first->second;
 }
 

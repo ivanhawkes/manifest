@@ -126,9 +126,10 @@ struct SetFines
 };
 
 // The command by which the principal directing a region's governor forgives the whole of what a company
-// owes the region of its fines (D-154), at any time. The forgiving is kept on the region (World::Fines) and raised as an Activity, "fine-forgiven".
-// Refused for a region or company the world does not hold, or a company that owes the region nothing
-// (UnknownTarget), and a sender who does not direct the region's governor (NotAuthorised).
+// owes the region of its fines (D-154), at any time. The forgiving is kept on the region (World::Fines)
+// and raised as an Activity, "fine-forgiven". Refused for a region or company the world does not hold,
+// or a company that owes the region nothing (UnknownTarget), and a sender who does not direct the
+// region's governor (NotAuthorised).
 struct Forgive
 {
 	std::string regionId;

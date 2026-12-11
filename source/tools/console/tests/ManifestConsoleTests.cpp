@@ -975,7 +975,8 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text, ", basic income on (250 credits a thousand a day)");
 
-	// And its fine for an override, within the tuning's most, and forgiving a company that owes nothing.
+	// And its fine for an override, within the tuning's most, and forgiving a company that owes
+	// nothing.
 	Execute(session, "fines Ada RegionGlaukosNorth 0");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.SetFines: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", override fine 0 bps");

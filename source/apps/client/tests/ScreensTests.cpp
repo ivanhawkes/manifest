@@ -170,7 +170,8 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(vale.basicIncome == 0.05);
 	CHECK_FALSE(vale.edited);
 
-	// Its fine for an override, in percent of the tuning's, sent by the same Apply and put back by Reset.
+	// Its fine for an override, in percent of the tuning's, sent by the same Apply and put back by
+	// Reset.
 	const auto fine = [&]
 	{
 		return std::ranges::find(
