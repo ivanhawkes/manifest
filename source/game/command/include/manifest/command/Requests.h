@@ -1,6 +1,7 @@
 #pragma once
 
 #include <entt/entity/registry.hpp>
+#include <entt/meta/meta.hpp>
 
 #include <any>
 #include <cstddef>
@@ -90,24 +91,13 @@ class Requests final : public Jettison::Sim::WorldService
 		const Jettison::Serialise::FormatVersion format{version};
 		AddHandler(
 		    std::move(name),
-		    {version, sender, newcomers,
-		     [format](std::span<const std::byte> payload)
+		    {version, sender, newcomers, [format](std::span<const std::byte> payload)
+		     { return entt::meta_any{Jettison::Serialise::BinaryArchive::Read<T>(payload, format)}; },
+		     [apply = std::move(apply)](
+		         Jettison::Sim::SimWorld &world, const Actor &actor, const entt::meta_any &payload)
 		     {
-			     try
-			     {
-				     (void)Jettison::Serialise::BinaryArchive::Read<T>(payload, format);
-				     return true;
-			     }
-			     catch (const Jettison::Serialise::FormatError &)
-			     {
-				     return false;
-			     }
-		     },
-		     [format, apply = std::move(apply)](
-		         Jettison::Sim::SimWorld &world, const Actor &actor, std::span<const std::byte> payload)
-		     {
-			     return apply(
-			         world, actor, Jettison::Serialise::BinaryArchive::Read<T>(payload, format));
+			     const T *pPayload = payload.try_cast<const T>();
+			     return pPayload != nullptr ? apply(world, actor, *pPayload) : Result::MalformedPayload;
 		     }});
 	}
 
@@ -121,21 +111,16 @@ class Requests final : public Jettison::Sim::WorldService
 	// Runs the command's handler for the actor at once, as a request admitted for them would run, for
 	// an agent of the world's own, a standing policy's job (D-097): no admission, sequence, ledger or
 	// queue, and nothing recorded, since the state that sent it sends it again in a replay, as
-	// Jettison's SimWorld::Apply does. Running() is 0 while it runs. UnsupportedCommand for a command
-	// not registered at the version, NotAuthorised for an actor admission would refuse as
-	// one, MalformedPayload for a payload it cannot read.
-	Result Act(
-	    Jettison::Sim::SimWorld &world, const Actor &actor, const std::string &command,
-	    std::uint32_t version, std::span<const std::byte> payload);
-
+	// Jettison's SimWorld::Apply does. Running() is 0 while it runs. The payload is handed to the
+	// handler as it is, never written and read. UnsupportedCommand for a command not registered at the
+	// version, NotAuthorised for an actor admission would refuse as one, MalformedPayload for a payload
+	// not of the command's type.
 	template <typename T>
 	Result Act(
 	    Jettison::Sim::SimWorld &world, const Actor &actor, std::string_view command,
 	    std::uint32_t version, const T &payload)
 	{
-		const std::vector<std::byte> bytes = Jettison::Serialise::BinaryArchive::Write(
-		    payload, Jettison::Serialise::FormatVersion{version});
-		return Act(world, actor, std::string{command}, version, std::span<const std::byte>{bytes});
+		return ActOn(world, actor, command, version, entt::forward_as_meta(payload));
 	}
 
 	// The payload written at the version and admitted under the actor's next sequence.
@@ -189,14 +174,15 @@ class Requests final : public Jettison::Sim::WorldService
 	void Commit(std::any &prepared) noexcept override;
 
   private:
+	// A command's payload read from its bytes, throwing Jettison::Serialise::FormatError for bytes it
+	// cannot read, and the command run on a payload, MalformedPayload for one not of its type.
 	struct Handler
 	{
 		std::uint32_t version{1};
 		ActorKind sender{ActorKind::Principal};
 		Newcomers newcomers{Newcomers::Refused};
-		std::function<bool(std::span<const std::byte>)> decodes;
-		std::function<Result(Jettison::Sim::SimWorld &, const Actor &, std::span<const std::byte>)>
-		    apply;
+		std::function<entt::meta_any(std::span<const std::byte>)> read;
+		std::function<Result(Jettison::Sim::SimWorld &, const Actor &, const entt::meta_any &)> apply;
 	};
 
 	using Key = std::pair<ActorKind, std::string>;
@@ -209,6 +195,13 @@ class Requests final : public Jettison::Sim::WorldService
 	};
 
 	void AddHandler(std::string name, Handler handler);
+
+	Result ActOn(
+	    Jettison::Sim::SimWorld &world, const Actor &actor, std::string_view command,
+	    std::uint32_t version, const entt::meta_any &payload);
+
+	// Whether the payload reads as the handler's command.
+	static bool Decodes(const Handler &handler, std::span<const std::byte> payload);
 
 	// Whether admission takes the actor at all: an administrator, a principal the world has, or any
 	// principal for a command that admits newcomers. Null, a command not registered, checks the actor

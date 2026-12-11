@@ -571,11 +571,9 @@ TEST_CASE("An act runs the handler at once, with no sequence, ledger or recordin
 	CHECK(
 	    hosted.requests.Act(hosted.world, kAda, "Test.Grant", 2, Grant{"RegionA", 1}) ==
 	    Result::UnsupportedCommand);
-	const std::vector<std::byte> truncated{std::byte{1}};
 	CHECK(
-	    hosted.requests.Act(
-	        hosted.world, kAda, std::string{"Test.Grant"}, kGrantVersion,
-	        std::span<const std::byte>{truncated}) == Result::MalformedPayload);
+	    hosted.requests.Act(hosted.world, kAda, "Test.Grant", kGrantVersion, std::string{"RegionA"}) ==
+	    Result::MalformedPayload);
 	CHECK(hosted.Balance() == 105);
 }
 

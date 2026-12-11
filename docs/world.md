@@ -290,7 +290,8 @@ flush, and those sequences are then free again ([D-113](decision-ledger.md#d-113
 
 A standing policy's job trades for its ship's owner, a player's or an NPC's, through the same
 commands a player sends ([D-097](decision-ledger.md#d-097)). It calls `Requests::Act`, which checks
-the command, version, actor and payload and runs the handler at once. There is no admission,
+the command, version, actor and the payload's type and runs the handler at once on the payload as it
+is, never written and read. There is no admission,
 sequence, ledger entry or queue, and nothing is recorded, because the state that made the job act
 makes it act again in a replay, as Jettison's `SimWorld::Apply` does
 ([commands](../../jettison/docs/simulation.md#commands-controllers-and-the-helm)). `Running()` is 0

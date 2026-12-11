@@ -151,7 +151,7 @@ Receipt Requests::Admit(
 		return Refused(Result::NotAuthorised);
 	if (payload.size() > kMaxPayloadBytes)
 		return Refused(Result::PayloadTooLarge);
-	if (!handler->second.decodes(payload))
+	if (!Decodes(handler->second, payload))
 		return Refused(Result::MalformedPayload);
 	if (sequence != ledger.next)
 		return Refused(Result::SequenceGap);
@@ -173,17 +173,15 @@ Receipt Requests::Admit(
 }
 
 
-Result Requests::Act(
-    Jettison::Sim::SimWorld &world, const Actor &actor, const std::string &command,
-    std::uint32_t version, std::span<const std::byte> payload)
+Result Requests::ActOn(
+    Jettison::Sim::SimWorld &world, const Actor &actor, std::string_view command, std::uint32_t version,
+    const entt::meta_any &payload)
 {
-	const auto handler = m_handlers.find(command);
+	const auto handler = m_handlers.find(std::string{command});
 	if (handler == m_handlers.end() || handler->second.version != version)
 		return Result::UnsupportedCommand;
 	if (actor.id.empty() || !Known(&handler->second, actor) || !Sends(handler->second, actor))
 		return Result::NotAuthorised;
-	if (!handler->second.decodes(payload))
-		return Result::MalformedPayload;
 	const std::uint64_t running = std::exchange(m_running, 0);
 	const std::uint64_t order =
 	    std::exchange(m_runningOrder, std::numeric_limits<std::uint64_t>::max());
@@ -191,6 +189,19 @@ Result Requests::Act(
 	m_running = running;
 	m_runningOrder = order;
 	return result;
+}
+
+
+bool Requests::Decodes(const Handler &handler, std::span<const std::byte> payload)
+{
+	try
+	{
+		return static_cast<bool>(handler.read(payload));
+	}
+	catch (const Jettison::Serialise::FormatError &)
+	{
+		return false;
+	}
 }
 
 
@@ -277,7 +288,8 @@ void Requests::Execute(Jettison::Sim::SimWorld &world, const Request &request)
 	const Result result =
 	    handler == m_handlers.end() || handler->second.version != request.version
 	        ? Result::UnsupportedCommand
-	        : handler->second.apply(world, actor, std::as_bytes(std::span{request.payload}));
+	        : handler->second.apply(
+	              world, actor, handler->second.read(std::as_bytes(std::span{request.payload})));
 	m_running = 0;
 	m_runningOrder = std::numeric_limits<std::uint64_t>::max();
 	ledger.completed.push_back({request, world.Clock().Step(), result});
@@ -315,7 +327,7 @@ std::any Requests::Prepare(
 		for (const Request &request : ledger.pending)
 			if (const auto handler = m_handlers.find(request.command);
 			    handler != m_handlers.end() && handler->second.version == request.version &&
-			    !handler->second.decodes(std::as_bytes(std::span{request.payload})))
+			    !Decodes(handler->second, std::as_bytes(std::span{request.payload})))
 				reader.Fail(
 				    std::format(
 				        "request {} of '{}' has a payload its command cannot read", request.sequence,
