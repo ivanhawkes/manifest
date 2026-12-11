@@ -142,6 +142,12 @@ loaded, its book not yet listed". Not timed.)
   `source/game/procurement/src/Procurement.cpp:1138`. Searched `MakeRules` and the public
   trade entry points in both source trees and considered L16 and L50 in the open queue.
 - **Effort:** medium, in trade rule ownership, host setup and the test fixtures that set up a world.
+**Fixed 2026-12-12** (`RulesOf` makes the rules, and installs the tote lookup, once a world, kept in its
+registry's context with the content and identities they came from and not saved; `Register`,
+`MakeBuyer`, `MakePricer`, `Quote`, `Stagger` and `Publish` share that one copy, and a world just
+loaded or another content makes them again. The public entry points keep their signatures, so host
+setup and fixtures are unchanged; buyers and pricers hold the shared rules rather than slices of them.
+Test: "A world's rules are made once for its content and identities, and afresh for another content".)
 
 ### 7. [docs] [medium] The economy documents still make essentials a prerequisite for shopping
 

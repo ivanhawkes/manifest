@@ -337,6 +337,29 @@ std::shared_ptr<const Rules> MakeRules(
 }
 
 
+// A world's rules, in its registry's context: made once from its content and identities and shared by
+// its systems, commands, buyers and pricers. Not saved: a world just loaded makes them again when next
+// asked, and a different content or identities makes them afresh.
+struct Compiled
+{
+	std::shared_ptr<const Rules> rules;
+};
+
+
+std::shared_ptr<const Rules> RulesOf(
+    SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
+{
+	auto &context = world.Registry().ctx();
+	if (const Compiled *pCompiled = context.find<Compiled>();
+	    pCompiled && pCompiled->rules->pContent == &content &&
+	    &pCompiled->rules->identities == &identities)
+		return pCompiled->rules;
+	std::shared_ptr<const Rules> rules = MakeRules(world, identities, content);
+	context.insert_or_assign(Compiled{rules});
+	return rules;
+}
+
+
 } // namespace
 
 
@@ -2453,7 +2476,7 @@ void RegisterTypes()
 
 Buyer MakeBuyer(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = MakeRules(world, identities, content);
+	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	return [rules](
 	           SimWorld &on, const std::string &companyId, const std::string &venueId,
 	           const std::string &itemId, std::uint64_t totes, std::int64_t budget)
@@ -2465,7 +2488,7 @@ void Register(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = MakeRules(world, identities, content);
+	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	(void)World::BooksOf(world.Registry());
 	requests.Register<Place>(
 	    std::string{kPlace}, kVersion, Command::ActorKind::Principal,
@@ -2595,14 +2618,14 @@ void CancelAt(
 
 void Quote(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	Requote(world, *MakeRules(world, identities, content));
+	Requote(world, *RulesOf(world, identities, content));
 	Publish(world, identities, content);
 }
 
 
 void Stagger(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	const auto rules = MakeRules(world, identities, content);
+	const auto rules = RulesOf(world, identities, content);
 	entt::registry &registry = world.Registry();
 	double phase = 0.0;
 	for (const Economy &economy : rules->economies)
@@ -2626,7 +2649,7 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 
 void Publish(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	const auto rules = MakeRules(world, identities, content);
+	const auto rules = RulesOf(world, identities, content);
 	entt::registry &registry = world.Registry();
 	const auto held = registry.view<World::Reports>();
 	World::Reports &reports = registry.emplace_or_replace<World::Reports>(
@@ -2732,7 +2755,7 @@ std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules)
 
 Pricer MakePricer(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = MakeRules(world, identities, content);
+	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	return {
 	    [rules](SimWorld &on, std::string_view venueId, std::string_view itemId)
 	    { return PriceForTender(on.Registry(), *rules, std::string{venueId}, std::string{itemId}); },

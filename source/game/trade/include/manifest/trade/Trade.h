@@ -156,9 +156,11 @@ World::Report Capture(
 // (kEconomy, manifest/trade/Economy.h), then on the last step of each economic turn every broker's
 // requote (Quote), all ahead of the movement Travel::Register attaches, which must be attached, and
 // after it the observation (kObserve). Every fill is recorded in its venue's Sales. The identities and
-// the content must outlive the world. Throws std::invalid_argument for a content set with no scenario
-// selected, or an order life, economic interval, sales window or report delay that is not a whole
-// number of the world's steps, or a day that is not.
+// the content must outlive the world. The market's rules are made from them once a world, kept in its
+// registry's context and not saved, and shared by every function here given the same pair: a world
+// just loaded, or another pair, makes them again. Throws std::invalid_argument for a content set with
+// no scenario selected, or an order life, economic interval, sales window or report delay that is not a
+// whole number of the world's steps, or a day that is not.
 void Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content);
@@ -186,8 +188,8 @@ void CancelAt(
 // oldest, as many of the totes as the budget, in whole credits, holds the reservation of a buy at the
 // limit of the dearest ask it takes (PerTote): a buy that rests nothing, its fills in the company's
 // holding there, recorded as any fill is. Gives the totes bought, none for a venue or item the
-// scenario does not trade or nothing on offer. A ship's refuelling (W21). Made from the content once,
-// as Register's rules are; throws as Register does.
+// scenario does not trade or nothing on offer. A ship's refuelling (W21). On the world's rules, as
+// Register's are; throws as Register does.
 using Buyer = std::function<std::uint64_t(
     Jettison::Sim::SimWorld &, const std::string &companyId, const std::string &venueId,
     const std::string &itemId, std::uint64_t totes, std::int64_t budget)>;
@@ -243,8 +245,8 @@ struct Relief
 	std::int64_t budget{0};
 };
 
-// On the market's rules made once, as MakeBuyer's are, for a caller that asks them every turn (W12's
-// issuer). Throws as Register does.
+// On the world's rules, as Register's are, for a caller that asks them every turn (W12's issuer).
+// Throws as Register does.
 struct Pricer
 {
 	// What a tender at the venue prices the item at, raw microcredits per its unit: the lowest ask

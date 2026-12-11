@@ -1039,3 +1039,26 @@ TEST_CASE("A tender prices a good at the lowest ask on the venue's book, or its 
 	REQUIRE(hosted.Place(kBea, Side::Sell, 1, Credits(90)) == Result::Succeeded);
 	CHECK(price(kFurs) == Credits(90));
 }
+
+
+TEST_CASE(
+    "A world's rules are made once for its content and identities, and afresh for another content")
+{
+	// Phestos's market without its furs, which outlives the world it is asked of.
+	Manifest::Content::ContentSet other = Trading();
+	auto &market = std::ranges::find(
+	                   other.scenarios.at(other.scenario).venues, kPhestos,
+	                   &Manifest::Content::VenueDefinition::venueId)
+	                   ->market;
+	std::erase_if(
+	    market, [](const Manifest::Content::MarketEntry &entry) { return entry.itemId == kFurs; });
+	Hosted hosted;
+	const auto price = [&](const Manifest::Content::ContentSet &content)
+	{
+		return MakePricer(hosted.world, hosted.identities, content)
+		    .tenderPrice(hosted.world, kPhestos, kFurs);
+	};
+	CHECK(price(Trading()));
+	CHECK_FALSE(price(other));
+	CHECK(price(Trading()));
+}
