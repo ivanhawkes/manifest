@@ -6,6 +6,7 @@
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/spatial/FrameIndices.h>
 #include <jettison/transit/Path.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Lanes.h>
@@ -1212,6 +1213,48 @@ TEST_CASE("Cruise: a ship that came out at rest is made to move off when another
 	    doctest::Approx(
 	        glm::distance(firstAt, secondAt) + Manifest::Space::CruiseTravel::kMoveOffDistance)
 	        .epsilon(0.05));
+}
+
+
+TEST_CASE("Cruise: a ship its pilot flies where it came out is arrived clear of, not moved off (D-155)")
+{
+	Fixture fixture;
+	entt::registry &registry = fixture.world.Registry();
+	Jettison::Ai::Steering::Attach(
+	    fixture.world, fixture.physics, Jettison::Spatial::FrameIndices::Attach(fixture.world));
+
+	// As the move-off's, the first steered as a fleet's ships are, and taken by its pilot once out.
+	const glm::dvec3 offset{0.0, 0.0, 3000.0};
+	const entt::entity first = fixture.Ship("Ostra Highport", offset);
+	registry.emplace<Jettison::Physics::Handling>(first);
+	registry.emplace<Jettison::Ai::Steered>(first);
+	fixture.Run(5);
+	fixture.world.Commands().Push(Manifest::Space::Cruise{{}, first, "Pell"});
+	fixture.Run(3);
+	const entt::entity second = fixture.Ship("Ostra Highport", offset);
+	fixture.world.Commands().Push(Manifest::Space::Cruise{{}, second, "Pell"});
+	fixture.Run(1);
+	REQUIRE(registry.all_of<Manifest::Space::Cruising>(second));
+	const std::uint64_t secondArrives = registry.get<Manifest::Space::Cruising>(second).arrivalStep;
+	while (registry.all_of<Manifest::Space::Cruising>(first))
+		fixture.Run(1);
+	REQUIRE(registry.all_of<Manifest::Space::CameOut>(first));
+	const Jettison::Sim::Controller pilot{Jettison::Sim::ControllerKind::Player, 1};
+	registry.emplace<Jettison::Sim::ControlledBy>(first, pilot);
+	registry.emplace<Jettison::Sim::Helm>(first, pilot);
+
+	// The second comes out clear of it, and its pilot's controls are the ones it flies by.
+	fixture.Run(secondArrives - fixture.world.Clock().Step());
+	REQUIRE_FALSE(registry.all_of<Manifest::Space::Cruising>(second));
+	const auto place = [&](entt::entity ship)
+	{ return registry.get<Jettison::Sim::Transform>(ship).position; };
+	CHECK(glm::distance(place(first), place(second)) >= 2.0 * fixture.physics.ShapeRadius("hull"));
+	CHECK_FALSE(registry.all_of<Jettison::Ai::Destination>(first));
+	const Jettison::Physics::FlightControls ahead{{0.0f, 0.0f, -1.0f}};
+	fixture.world.Commands().Push(Jettison::Physics::SetFlightControls{pilot, first, ahead});
+	fixture.Run(2);
+	CHECK(registry.get<Jettison::Physics::FlightControls>(first) == ahead);
+	CHECK_FALSE(registry.all_of<Jettison::Ai::Destination>(first));
 }
 
 

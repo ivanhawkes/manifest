@@ -945,7 +945,8 @@ CruiseTravel &CruiseTravel::Attach(
 	    {std::string{kSystemName},
 	     Jettison::Ecs::TickPhase::Simulation,
 	     Jettison::Ecs::Access::Of<
-	         CruiseDrive, Jettison::Sim::InFrame, Jettison::Physics::OnRails, Jettison::Ai::Steered>()
+	         CruiseDrive, Jettison::Sim::InFrame, Jettison::Physics::OnRails, Jettison::Ai::Steered,
+	         Jettison::Sim::Helm>()
 	         .Writing<
 	             Cruising, CameOut, Jettison::Sim::Transform, Jettison::Physics::Body,
 	             Jettison::Physics::LocalFrame, Jettison::Physics::Velocity,
@@ -1160,7 +1161,8 @@ std::vector<entt::entity> CruiseTravel::Waiting(
 	             const Jettison::Physics::Body>()
 	         .each())
 	{
-		if (registry.any_of<Destination, Jettison::Physics::OnRails, Cruising>(ship) ||
+		if (registry.any_of<Destination, Jettison::Physics::OnRails, Cruising, Jettison::Sim::Helm>(
+		        ship) ||
 		    !m_systems.Find(inFrame.frame))
 			continue;
 		const auto *frame = registry.try_get<Jettison::Physics::LocalFrame>(ship);

@@ -28,6 +28,8 @@ another ship arrives nearby, then make the handover from physics to cruise use o
   traced in source and needs a regression run.
 - **Effort:** small, in the cruise system and a handover test.
 
+**Fixed 2026-12-11** (`CruiseTravel::Waiting` passes over a ship at a pilot's helm, which arrivals still come out clear of as an occupant, and the cruise system declares the helm read; `CruiseTests` flies two arrivals at Pell with the first piloted, steering attached).
+
 ### 2. [bug] [medium] A hosted cruise advances two steps of motion on its first update
 
 - **Where:** `source/game/space/src/Cruise.cpp:1033`, `:1074` and `:1258`, `Start` and `Place`.
@@ -83,6 +85,8 @@ another ship arrives nearby, then make the handover from physics to cruise use o
   `data/scenario-additions/stargates.yaml:192`. The count describes the code's work per tick, with wall
   time unmeasured. The gate suite exercises empty queues, lapse and promotion of the next ship.
 - **Effort:** small, in the slot caller and the galaxy's single-exit lookup.
+
+**Fixed 2026-12-11** (`Gates::Serve` returns before pricing a gate that is held or has no ship waiting, and `ExitThrough` scans the lane ends for the jump point and builds no exit list; wall time unmeasured, as the lanes were busy).
 
 ### 5. [docs] [medium] The guides omit hosted moongates and the gate step
 

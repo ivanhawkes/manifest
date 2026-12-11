@@ -201,9 +201,11 @@ struct BreakOffCruise
 
 // A ship that came out of a cruise at rest (L37's moving off): the local frame it came out in (none
 // for the system's own), and its place relative to that frame's origin then. While it is still there,
-// steered nowhere and clamped to nothing, an arrival that comes out where it is makes it move off: it
-// is given a Jettison::Ai::Destination CruiseTravel::kMoveOffDistance further from the arrival, and
-// loses this. Registered with Reflect, every field Saved, by RegisterTypes.
+// steered nowhere, clamped to nothing and at no pilot's helm (Jettison::Sim::Helm), an arrival that
+// comes out where it is makes it move off: it is given a Jettison::Ai::Destination
+// CruiseTravel::kMoveOffDistance further from the arrival, and loses this. One its pilot flies is
+// only arrived clear of, as any body is (D-155). Registered with Reflect, every field Saved, by
+// RegisterTypes.
 struct CameOut
 {
 	std::string frame;
@@ -375,8 +377,8 @@ class CruiseTravel
 	void Leave(
 	    Jettison::Sim::SimWorld &world, entt::entity ship, const Space::StarSystem &system) const;
 
-	// The ships that came out of a cruise at rest in a system and are still waiting there (CameOut), as
-	// the step ends at that time, in entity order.
+	// The ships that came out of a cruise at rest in a system and are still waiting there (CameOut), at
+	// no pilot's helm, as the step ends at that time, in entity order.
 	std::vector<entt::entity> Waiting(const Jettison::Sim::SimWorld &world, double endsAt) const;
 
 	glm::dvec3 FrameOrigin(std::uint64_t system, const std::string &frame, double time) const;
