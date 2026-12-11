@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -18,87 +19,42 @@ namespace
 using namespace Manifest::Core;
 
 
-// The long-haul trader of data/ships/hulls.yaml, read from the staged package.
-const ShipClassSpec &LongHaulTrader()
+// The staged package's manifest mode, loaded once.
+const Manifest::Content::ContentSet &Staged()
 {
-	static const ShipClassSpec trader = []
+	static const Manifest::Content::ContentSet content = []
 	{
 		const Jettison::Vfs::Mount source{"manifest", MANIFEST_MOD_DIRECTORY};
-		const Manifest::Content::ContentSet content =
-		    Manifest::Content::LoadContent({&source, 1}, "manifest");
-		const auto found =
-		    std::ranges::find(content.hulls, std::string{"HullTraderLongHaul"}, &ShipClassSpec::hullId);
-		if (found == content.hulls.end())
-			throw std::runtime_error{"the staged content has no HullTraderLongHaul"};
-		return *found;
+		return Manifest::Content::LoadContent({&source, 1}, "manifest");
 	}();
-	return trader;
+	return content;
 }
 
 
-// The 54 effects the shipped tree asks for: every non-null targetEffectID in
-// data/skill-tree, in the order the files list them. The tree names the effects, the
-// catalogue says what a tier of each is worth, and this is the list the two are
-// checked against.
-const std::vector<std::string> &ShippedEffectIds()
+// The long-haul trader of data/ships/hulls.yaml, read from the staged package.
+const ShipClassSpec &LongHaulTrader()
 {
-	static const std::vector<std::string> ids = {
-	    "AdmiraltyWarrant",
-	    "AttitudeControl",
-	    "BoardingParties",
-	    "CargoHolds",
-	    "CargoInsurance",
-	    "ClaimRefinery",
-	    "ClosedLoop",
-	    "ComputerNavigation",
-	    "ComputerTrader",
-	    "Convoy",
-	    "Countermeasures",
-	    "CrewTraining",
-	    "DamageControl",
-	    "DeepSurvey",
-	    "DockingLicence",
-	    "Drydock",
-	    "Education",
-	    "EmissionsControl",
-	    "EngineThrust",
-	    "EscortWing",
-	    "ExclusiveClaim",
-	    "FencingNetwork",
-	    "FuelBunkers",
-	    "GunFront",
-	    "GunRear",
-	    "HabitatDomes",
-	    "LaserFront",
-	    "LaserRear",
-	    "LifeSupport",
-	    "ManoeuvringJets",
-	    "MiningClaim",
-	    "ModularHulls",
-	    "PiratePardon",
-	    "PirateStanding",
-	    "PublicMedicine",
-	    "RaiderHulls",
-	    "RansomExchange",
-	    "RefitDocks",
-	    "RouteWard",
-	    "SafeHarbours",
-	    "SalvageRig",
-	    "SensorCommercial",
-	    "SensorFireControl",
-	    "SensorLongRange",
-	    "ShieldFront",
-	    "ShieldRear",
-	    "ShieldSide",
-	    "SparesLockers",
-	    "StealthCoating",
-	    "TerraformAtmosphere",
-	    "TerraformBiosphere",
-	    "TradeTribunal",
-	    "WardenPatrol",
-	    "YardOutfitting",
-	};
+	const auto &hulls = Staged().hulls;
+	const auto found =
+	    std::ranges::find(hulls, std::string{"HullTraderLongHaul"}, &ShipClassSpec::hullId);
+	if (found == hulls.end())
+		throw std::runtime_error{"the staged content has no HullTraderLongHaul"};
+	return *found;
+}
 
+
+// The effects the shipped tree asks for: every non-null targetEffectID of the staged mode's skills,
+// once each, in id order.
+const std::set<std::string> &ShippedEffectIds()
+{
+	static const std::set<std::string> ids = []
+	{
+		std::set<std::string> targets;
+		for (const SkillNode &skill : Staged().gameMode.skills)
+			if (!skill.targetEffectID.empty())
+				targets.insert(skill.targetEffectID);
+		return targets;
+	}();
 	return ids;
 }
 
@@ -126,32 +82,39 @@ EffectDefinition Effect(
     const std::string &effectId, EffectDomain domain, EffectOperator op, EffectStat stat,
     double perTier)
 {
-	EffectDefinition definition;
+	return EffectDefinition{effectId, domain, {{stat, op, perTier}}};
+}
 
-	definition.effectId = effectId;
-	definition.domain = domain;
-	definition.displayName = effectId;
-	definition.description = effectId;
-	definition.modifiers = {{stat, op, perTier}};
 
-	return definition;
+// Why a catalogue of the definitions is refused, empty when it is built.
+std::string Refusal(const std::vector<EffectDefinition> &definitions)
+{
+	try
+	{
+		(void)EffectCatalogue{definitions};
+		return {};
+	}
+	catch (const std::invalid_argument &error)
+	{
+		return error.what();
+	}
 }
 } // namespace
 
 
 TEST_CASE("the_shipped_tree_and_the_shipped_catalogue_agree")
 {
-	const EffectCatalogue catalogue = EffectCatalogue::Default();
-	std::string errorMessage;
+	const EffectCatalogue &catalogue = EffectCatalogue::Default();
 
 	// The join: the tree names the effects by id and says nothing about what a tier is
 	// worth, the catalogue says the numbers and nothing about the tree. Every effect the
 	// tree names is defined, in the six stores, and lands on the store its own domain names.
+	CHECK_EQ(ShippedEffectIds().size(), 54u);
 	for (const std::string &effectId : ShippedEffectIds())
 	{
 		const EffectDefinition *definition = catalogue.Find(effectId);
 
-		REQUIRE(definition != nullptr);
+		REQUIRE_MESSAGE(definition != nullptr, effectId);
 		CHECK(catalogue.Has(effectId));
 		CHECK(definition->modifiers.size() >= 1u);
 
@@ -165,56 +128,52 @@ TEST_CASE("the_shipped_tree_and_the_shipped_catalogue_agree")
 	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Survey).size(), 4u);
 	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Market).size(), 11u);
 	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Body).size(), 6u);
-	CHECK(catalogue.Validate(errorMessage));
 	CHECK(!catalogue.Has("DroneDefense"));
 
-	// A catalogue is built and checked: an empty id, an effect with no modifier, a
-	// modifier of zero, a stat of another domain and a duplicate id are all refused,
-	// because the join between an effect and its store is what this layer exists to check.
-	EffectCatalogue custom;
+	// A catalogue checks each effect as it goes in: an empty id, an effect with no modifier, a
+	// modifier of zero, a stat with no row, a stat of another domain and a duplicate id are all
+	// refused, naming the effect, because the join between an effect and its store is what this
+	// layer exists to check.
+	const EffectDefinition drones =
+	    Effect("DroneDefense", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 10.0);
+	MANIFEST_CHECK_CONTAINS(
+	    Refusal({Effect("", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 10.0)}),
+	    "effectId is empty");
+	MANIFEST_CHECK_CONTAINS(
+	    Refusal({EffectDefinition{"NoModifier", EffectDomain::Ship, {}}}),
+	    "'NoModifier': no modifiers");
+	MANIFEST_CHECK_CONTAINS(
+	    Refusal({Effect(
+	        "ZeroTier", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 0.0)}),
+	    "'ZeroTier': a modifier of Shield Front is zero");
+	MANIFEST_CHECK_CONTAINS(
+	    Refusal({Effect("Unlisted", EffectDomain::Ship, EffectOperator::Add, EffectStat::Count, 10.0)}),
+	    "'Unlisted': stat 46 has no row");
+	MANIFEST_CHECK_CONTAINS(
+	    Refusal({Effect(
+	        "WrongDomain", EffectDomain::Market, EffectOperator::Add, EffectStat::ShieldFront, 10.0)}),
+	    "'WrongDomain' is a Market effect and moves Shield Front");
+	MANIFEST_CHECK_CONTAINS(
+	    Refusal(
+	        {drones, Effect(
+	                     "DroneDefense", EffectDomain::Ship, EffectOperator::Add,
+	                     EffectStat::ShieldFront, 20.0)}),
+	    "'DroneDefense': the catalogue already defines it");
 
-	CHECK(!custom.Register(
-	    Effect("", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 10.0),
-	    errorMessage));
-	CHECK(!custom.Register(
-	    EffectDefinition{"NoModifier", EffectDomain::Ship, "No Modifier", "", {}}, errorMessage));
-	CHECK(!custom.Register(
-	    Effect("ZeroTier", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 0.0),
-	    errorMessage));
-	CHECK(!custom.Register(
-	    Effect("WrongDomain", EffectDomain::Market, EffectOperator::Add, EffectStat::ShieldFront, 10.0),
-	    errorMessage));
-	MANIFEST_CHECK_CONTAINS(errorMessage, "Shield Front");
-	CHECK(custom.Register(
-	    Effect("DroneDefense", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 10.0),
-	    errorMessage));
-	CHECK(!custom.Register(
-	    Effect("DroneDefense", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 20.0),
-	    errorMessage));
+	const EffectCatalogue custom{
+	    {drones, Effect(
+	                 "WardenDrones", EffectDomain::Route, EffectOperator::Add,
+	                 EffectStat::RouteRiskPremium, -4.0)}};
 	CHECK_EQ(custom.Find("DroneDefense")->modifiers[0].perTier, 10.0);
-	CHECK(custom.Validate(errorMessage));
+	CHECK_EQ(custom.Find("WardenDrones")->domain, EffectDomain::Route);
 	CHECK(!custom.Find("Nope"));
 	CHECK(!custom.Has("Nope"));
-
-	// A build replaces what the catalogue held, and a build that fails leaves it empty.
-	CHECK(custom.Build(
-	    {Effect("DroneDefense", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 10.0),
-	     Effect(
-	         "WardenDrones", EffectDomain::Route, EffectOperator::Add, EffectStat::RouteRiskPremium,
-	         -4.0)},
-	    errorMessage));
-	CHECK(custom.Has("DroneDefense"));
-	CHECK_EQ(custom.Find("WardenDrones")->domain, EffectDomain::Route);
-	CHECK(!custom.Build(
-	    {Effect("Broken", EffectDomain::Route, EffectOperator::Add, EffectStat::ShieldFront, 10.0)},
-	    errorMessage));
-	CHECK(!custom.Has("DroneDefense"));
 }
 
 
 TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 {
-	const EffectCatalogue catalogue = EffectCatalogue::Default();
+	const EffectCatalogue &catalogue = EffectCatalogue::Default();
 
 
 	// Every stat belongs to one store, and the store is the domain of the effect that
@@ -384,15 +343,12 @@ TEST_CASE("an_effect_applies_the_way_its_operator_says")
 	// A hull's stats apply the operators the catalogue gives: an Add is a step a tier at a
 	// time, a Multiply is a share of the hull's own base, and a Set is the number whatever
 	// the tiers. The stats it does not move are its base.
-	EffectCatalogue catalogue;
-	std::string errorMessage;
-
-	CHECK(catalogue.Build(
+	const EffectCatalogue catalogue{
 	    {Effect("ShieldFront", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 60.0),
 	     Effect(
 	         "ShieldSide", EffectDomain::Ship, EffectOperator::Multiply, EffectStat::ShieldSide, 0.5),
-	     Effect("ShieldRear", EffectDomain::Ship, EffectOperator::Set, EffectStat::ShieldRear, 1200.0)},
-	    errorMessage));
+	     Effect(
+	         "ShieldRear", EffectDomain::Ship, EffectOperator::Set, EffectStat::ShieldRear, 1200.0)}};
 
 	const ShipClassSpec &trader = LongHaulTrader();
 	const std::map<EffectStat, double> hull = ShipStats(
@@ -409,14 +365,11 @@ TEST_CASE("an_effect_applies_the_way_its_operator_says")
 
 	// The effects apply in sorted effect id order, so a share is of what the effects before
 	// it left: ScreenShare doubles the 120 MW base, then ScreenStep adds its 60.
-	EffectCatalogue ordered;
-
-	CHECK(ordered.Build(
+	const EffectCatalogue ordered{
 	    {Effect("ScreenStep", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 60.0),
 	     Effect(
 	         "ScreenShare", EffectDomain::Ship, EffectOperator::Multiply, EffectStat::ShieldFront,
-	         0.5)},
-	    errorMessage));
+	         0.5)}};
 	MANIFEST_CHECK_NEAR(
 	    ShipStats(ordered, trader.baseStats, {{"ScreenStep", 1}, {"ScreenShare", 2}})
 	        .at(EffectStat::ShieldFront),

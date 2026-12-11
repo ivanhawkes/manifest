@@ -25,6 +25,7 @@ valuable change is to build the shipped catalogue once and report a broken defin
   read of the callers found public construction and validation used externally only by the effects suite.
   The suite checks duplicate IDs directly. The failure in `Default` was traced in source.
 - **Effort:** small, in catalogue construction, the content and company callers and the effects suite.
+- **Fixed 2026-12-11** (the catalogue is built by a constructor that checks each row as it goes in and throws `std::invalid_argument` naming the effect, `Default` returns a reference to one built on first use so start-up reports the row's own error, and `Build`, `Validate` and the public `Register` are gone).
 
 ### 2. [tests] [medium] The tree-to-catalogue test uses a hand-copied list of targets
 
@@ -44,6 +45,7 @@ valuable change is to build the shipped catalogue once and report a broken defin
   read in the suite supplies the hull for `ShipStats`. `source/game/content/tests/ContentTests.cpp:588`
   already exercises the content loader's missing-effect diagnostic.
 - **Effort:** small, in the staged-content fixture, the effects suite and its description in the sandbox.
+- **Fixed 2026-12-11** (the suite loads the staged manifest mode once and takes the target IDs from its skills; the catalogue has no iteration, so orphaned entries stay unchecked).
 
 ### 3. [yagni] [medium] Catalogue labels and descriptions duplicate skill content with no reader
 
@@ -60,6 +62,7 @@ valuable change is to build the shipped catalogue once and report a broken defin
   found only assignments to the two fields. The open shipyard, fleet and algae upgrade cards use hulls,
   offers or skills and give these fields no role.
 - **Effort:** small, in the catalogue entries, their type and the effects suite.
+- **Fixed 2026-12-11** (`displayName` and `description` are removed from `EffectDefinition`, `MakeEffect` and the suite's builders).
 
 ## Looked at and sound
 

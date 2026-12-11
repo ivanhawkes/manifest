@@ -18,9 +18,6 @@ struct EffectDefinition
 
 	EffectDomain domain{EffectDomain::Ship};
 
-	std::string displayName;
-	std::string description;
-
 	// What one tier buys. An effect usually moves one stat, and an effect that makes
 	// a civilisation safer at market moves two: it lowers the risk of the venue and
 	// raises the depth the venue can absorb.
@@ -38,30 +35,26 @@ struct EffectDefinition
 class EffectCatalogue
 {
   public:
-	// Registers one effect. Rejects an empty id, an effect with no modifier, a
-	// modifier of zero, a stat that belongs to another domain, and a duplicate id.
-	bool Register(const EffectDefinition &definition, std::string &errorMessage);
-
-	// Registers every effect and then checks the whole catalogue. Replaces any state
-	// an earlier call built.
-	bool Build(const std::vector<EffectDefinition> &definitions, std::string &errorMessage);
+	// Registers every effect, checking each as it goes in. Throws std::invalid_argument naming the
+	// effect on an empty id, an effect with no modifier, a modifier of zero, a stat with no row in
+	// kStatTable or of another domain, and a duplicate id.
+	explicit EffectCatalogue(const std::vector<EffectDefinition> &definitions);
 
 	bool Has(const std::string &effectId) const;
 
 	// nullptr for an effect the catalogue does not define.
 	const EffectDefinition *Find(const std::string &effectId) const;
 
-	// True when every effect lands on the store its domain names, that is when every
-	// modifier of every effect has a stat of the effect's own domain.
-	bool Validate(std::string &errorMessage) const;
-
 	// The catalogue the shipped data drives: one effect for every non-null
 	// `targetEffectID` in data/skill-tree - the 25 systems of the long-haul trader, the
 	// 4 yards, the 4 lanes, the 4 survey claims, the 11 market effects of the law, the
-	// pirates and the trade offices, the 4 habitats and the 2 services.
-	static EffectCatalogue Default();
+	// pirates and the trade offices, the 4 habitats and the 2 services. Built on the first call;
+	// a broken row is a bug in EffectCatalogue.cpp, and that call throws the row's error.
+	static const EffectCatalogue &Default();
 
   private:
+	void Register(const EffectDefinition &definition);
+
 	// Keyed by effect id, so the registry iterates in sorted order on every platform.
 	std::map<std::string, EffectDefinition> m_registry;
 };

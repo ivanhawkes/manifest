@@ -172,9 +172,10 @@ Ship, 4 Yard, 4 Route, 4 Survey, 11 Market and 6 Body. The tree says which effec
 catalogue says what a tier of it is worth, beside the stat table and its units
 (`source/game/types/include/manifest/types/EffectTypes.h`). Each modifier moves one
 `EffectStat` by `Add` (per tier times tiers), `Multiply` (by one plus per tier times tiers) or
-`Set`. The catalogue refuses a modifier of zero and a stat of another domain; content refuses a
-node whose `targetEffectID` the catalogue does not define, and the `effects` suite checks the
-catalogue against the 54 ids the tree names.
+`Set`. The catalogue is built once, on first use, and refuses at start-up, naming the effect, an
+empty or duplicate id, an effect with no modifier, a modifier of zero, and a stat with no row in
+the table or of another domain; content refuses a node whose `targetEffectID` the catalogue does
+not define, and the `effects` suite checks the catalogue against the ids the staged tree names.
 
 `Core::ShipStats` gives a hull's stats: its base, the `ShipClassSpec` of `data/ships/hulls.yaml`,
 with each fitted effect at its tier applied in sorted effect-id order, so the same systems give the

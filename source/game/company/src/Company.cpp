@@ -150,7 +150,7 @@ struct Rules
 	const Travel::Fleet &fleet;
 	const Content::ContentSet &content;
 	const Content::ScenarioDefinition &scenario;
-	Core::EffectCatalogue catalogue = Core::EffectCatalogue::Default();
+	const Core::EffectCatalogue &catalogue = Core::EffectCatalogue::Default();
 	std::map<std::string, const Core::ItemNode *, std::less<>> items;
 	std::map<std::string, const Core::ShipClassSpec *, std::less<>> hulls;
 	std::map<std::string, const Core::SkillNode *, std::less<>> skills;

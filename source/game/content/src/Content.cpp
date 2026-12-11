@@ -251,7 +251,7 @@ void CheckItems(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 void CheckSkills(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
 	const auto ages = Ids<Core::AgeNode>(registry, &Core::AgeNode::ageId);
-	const Core::EffectCatalogue effects = Core::EffectCatalogue::Default();
+	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
 	for (const std::string &name : registry.Names<Core::SkillNode>())
 	{
 		const Core::SkillNode &skill = *registry.Find<Core::SkillNode>(name);
@@ -354,7 +354,7 @@ void CheckNamePools(Checker &checker, const Jettison::Sim::DefinitionRegistry &r
 
 void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
-	const Core::EffectCatalogue effects = Core::EffectCatalogue::Default();
+	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
 	for (const std::string &name : registry.Names<Core::ShipClassSpec>())
 	{
 		const Core::ShipClassSpec &hull = *registry.Find<Core::ShipClassSpec>(name);
@@ -403,7 +403,7 @@ void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 
 void CheckOffers(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
-	const Core::EffectCatalogue effects = Core::EffectCatalogue::Default();
+	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
 	for (const std::string &name : registry.Names<OfferDefinition>())
 	{
 		const OfferDefinition &offer = *registry.Find<OfferDefinition>(name);
