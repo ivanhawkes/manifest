@@ -47,7 +47,7 @@ and the `Flight` (L81), since the client and server ship together and no player 
 | `Reply` | server to client | the sequence, the ledger's [receipt](glossary.md#receipt), and the actor's next sequence | at admission, then again once the request has run |
 | `Account` | client to server | an admin's account command (`AccountRequest`): its verb, the player's ID, an email, a role and whether to ban | when an admin acts in the [admin panel](client.md#screens) |
 | `Accounts` | server to client | the answer (`AccountReply`): why it was refused, the token issued, once, and every player's account without its digest | for each `Account` |
-| `Flight` | server to client, unreliable | the step, the flown ship's transform, velocities, frame, controls and docking stage, and up to 16 ships within 10 km, all by ID | about 20 a second while the actor holds a helm |
+| `Flight` | server to client, unreliable | the step, the flown ship's transform, velocities, frame, controls and business with a berth, and up to 16 ships within 10 km, all by ID | about 20 a second while the actor holds a helm |
 
 Snapshots are not a Manifest kind. The server hands each session's `Query::Snapshot` to Jettison,
 which sends it on the unreliable channel with the step it was taken at. A client keeps only the
@@ -120,7 +120,8 @@ and tender and no market (see [the hosted world](world.md)).
 
 **Flights.** While an actor holds a helm, each of its sessions is sent a `Flight` on the unreliable
 channel at most every 50 ms (`kFlightInterval`), from `Publish`: the server's step, the flown ship's
-transform, velocities, physics frame, controls and docking stage, and the ships within 10 km of it,
+transform, velocities, physics frame, controls and business with a berth (its stage, its berth by
+number and the berth's state, `FlightDocking`), and the ships within 10 km of it,
 nearest first, at most 16 (`kNearMetres`, `kMostNearShips`), every one by its ID and with the dock hull it is drawn as. A lost one is
 passed by the next. A `Fly` is an ordinary `Submit`, journaled, and runs at the first step after
 it arrives, never back-dated; the server waits on no pilot, and one gone silent loses the helm to

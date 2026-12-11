@@ -11,8 +11,8 @@ holds the queued Codex module reviews.
 
 - **Done (2026-12-10 and 11):**
   - [L81](kanban/03-done/graphical-client/p0-ft-l81-piloting-a-ship-by-hand.md), piloting a ship by hand,
-    locally and on a server, closed in eight stages across both repositories; its card holds the record. Left
-    for [L84](kanban/01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md): the docks' lift
+    locally and on a server, closed in eight stages across both repositories; its card holds the record. Then
+    [L84](kanban/03-done/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md): the docks' lift
     and clamp predicted on the client. Not checked by anyone yet: real joysticks and a HOTAS, and the helm's
     view on screen (lighting, camera framing, the streamed ships drawn).
   - The review-driven clean-up of both repositories: every first-round Jettison module-review finding and every
@@ -37,7 +37,7 @@ holds the queued Codex module reviews.
 - **Then the queue:** Manifest's first Codex module reviews (held in `manifest.lane-c` until this overhaul was
   finished: `build/reviews/modules/codex/run.sh`, leaves first; Codex's five-hour window ran out at six
   reviews at once on 2026-12-10, so they run one at a time, as `run.sh` does, and none is left stuck partway); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
-  capacity profile and first soak; [L84](kanban/01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md);
+  capacity profile and first soak;
   [L83](kanban/01-to-do/economy/p3-ft-l83-fines-set-by-a-regions-governor.md).
 - **Lane builds run in parallel** while the local AI is down: `JETTISON_HEAVY_HELD=1`; the gate keeps the lock.
 - **Open from L01's work, 2026-12-09:** the Discord endpoint has not met the real Discord, Caddy or OPNsense; an

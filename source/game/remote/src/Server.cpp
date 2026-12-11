@@ -187,7 +187,20 @@ std::optional<Flight> FlightOf(
 				flight.referenceVenueId = pRails->body;
 	}
 	if (const auto *pDocking = registry.try_get<Jettison::Dock::Docking>(flown))
-		flight.docking = pDocking->stage;
+	{
+		FlightDocking &docking = flight.docking.emplace();
+		docking.stage = pDocking->stage;
+		docking.fly = pDocking->fly;
+		docking.feature = pDocking->feature;
+		if (registry.valid(pDocking->berth))
+		{
+			const auto &berth = registry.get<Jettison::Dock::Berth>(pDocking->berth);
+			docking.berth = berth.number;
+			docking.state = berth.state;
+			docking.lapses = berth.lapses;
+			docking.nearest = berth.nearest;
+		}
+	}
 	const std::uint64_t frame = registry.get<Sim::InFrame>(flown).frame;
 	std::vector<std::pair<double, entt::entity>> near;
 	for (const auto [ship, record, transform, inFrame] :

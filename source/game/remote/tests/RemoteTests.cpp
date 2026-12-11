@@ -1139,7 +1139,10 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 	const Flight &flight = *newest;
 	CHECK(flight.ship.shipId == ship);
 	CHECK(flight.frame == "VenueKaupangr");
-	CHECK(flight.docking == Jettison::Dock::Stage::Docked);
+	REQUIRE(flight.docking);
+	CHECK(flight.docking->stage == Jettison::Dock::Stage::Docked);
+	CHECK(flight.docking->berth > 0);
+	CHECK(flight.docking->state == Jettison::Dock::BerthState::Holding);
 	CHECK(flight.linear.z == doctest::Approx(-1.0));
 	CHECK(flight.assist);
 	CHECK(flight.referenceVenueId == "VenueKaupangr");

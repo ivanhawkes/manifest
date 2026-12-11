@@ -30,7 +30,7 @@ inline constexpr std::string_view kProtocol = "manifest";
 // 3: and its ships' life support and opened totes (W06).
 // 4: and its player's market reports (W07).
 // 5: and its ships' holds and systems (W08). In place at 5, as formats change until player testing
-// (D-109): the welcome's scenario and the Flight (L81).
+// (D-109): the welcome's scenario and the Flight (L81), and the Flight's berth (L84).
 inline constexpr std::uint32_t kVersion = 5;
 
 // The longest message either end sends or takes, as it expands, a snapshot being the longest: about
@@ -153,10 +153,24 @@ struct ShipMotion
 	Jettison::Physics::Velocity velocity;
 };
 
+// The flown ship's business with the docks of the station it flies at (Jettison::Dock::Docking), its
+// berth by number, none (0) while it is queued, and that berth's state (Jettison::Dock::Berth): what
+// the client's prediction puts on its own ship and berth (L84).
+struct FlightDocking
+{
+	Jettison::Dock::Stage stage{Jettison::Dock::Stage::Queued};
+	std::uint32_t berth{0};
+	bool fly{true};
+	std::string feature;
+	Jettison::Dock::BerthState state{Jettison::Dock::BerthState::Free};
+	std::uint64_t lapses{0};
+	double nearest{0.0};
+};
+
 // What a session whose actor holds a helm is sent about twenty times a second (D-082, L81): the
 // server's world at a step, as its clock read once the step had run. The flown ship's motion, the
 // physics frame it flies in (Jettison::Physics::LocalFrame's body), its controls as the server last
-// took them, its reference by its venue's ID, and its stage with a berth, if it holds one; and the
+// took them, its reference by its venue's ID, and its business with a berth, if it has any; and the
 // ships within kNearMetres of it, nearest first, at most kMostNearShips. Every entity by its ID, since
 // one differs between worlds.
 struct Flight
@@ -168,7 +182,7 @@ struct Flight
 	glm::vec3 angular{0.0f};
 	bool assist{true};
 	std::string referenceVenueId;
-	std::optional<Jettison::Dock::Stage> docking;
+	std::optional<FlightDocking> docking;
 	std::vector<ShipMotion> near;
 };
 

@@ -906,8 +906,13 @@ TEST_CASE(
 	REQUIRE(until([&] { return model.Predicted() != nullptr; }, 5s));
 	CHECK(model.AtHelm());
 	const Manifest::Client::Prediction &predicted = *model.Predicted();
+	const auto heard = [&]() -> std::optional<Dock::Stage>
+	{
+		const auto &docking = predicted.Newest().docking;
+		return docking ? std::optional{docking->stage} : std::nullopt;
+	};
 	CHECK(predicted.World().Registry().view<Dock::Platform>().size() == 1);
-	CHECK(predicted.Newest().docking == Dock::Stage::Docked);
+	CHECK(heard() == Dock::Stage::Docked);
 	CHECK_FALSE(predicted.Near().empty());
 
 	// Flown towards a point over the pad in the predicted world, the station's axes there, by the
@@ -937,13 +942,26 @@ TEST_CASE(
 		return false;
 	};
 
-	// Off the berth: let go of the pad and lifted clear by the docks, then flown up from it.
+	// Off the berth: let go of the pad and lifted clear by the docks, hands off, then flown up from it.
+	// The docks' lift is predicted: once the Flights show it, nothing is corrected (L84). A pilot's
+	// controls would act on the server's ship in the lift at the step they land, a step or two late.
 	REQUIRE(model.Undock().status == Receipt::Status::Queued);
 	REQUIRE(answered() == Result::Succeeded);
 	const auto deadline = std::chrono::steady_clock::now() + 20s;
-	while (registry.all_of<Dock::Docking>(ship) && std::chrono::steady_clock::now() < deadline)
-		(void)toward(Dock::kLiftHeight);
+	std::optional<std::uint64_t> lifting;
+	std::uint64_t lifted = 0;
+	while ((registry.all_of<Dock::Docking>(ship) || heard()) &&
+	       std::chrono::steady_clock::now() < deadline)
+	{
+		frame();
+		if (!lifting && heard() == Dock::Stage::Leaving)
+			lifting = predicted.Stats().corrections;
+		if (lifting && heard() == Dock::Stage::Leaving)
+			lifted = predicted.Stats().corrections - *lifting;
+	}
 	REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
+	REQUIRE(lifting);
+	CHECK(lifted == 0);
 
 	// Out and back.
 	constexpr double kOut = 100.0;
@@ -966,10 +984,23 @@ TEST_CASE(
 		(void)toward(0.0);
 	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
 
-	// Settled: the client's ship is where the server's is, on its pad, in the station's axes.
-	REQUIRE(until([&] { return predicted.Newest().docking == Dock::Stage::Docked; }, 5s));
+	// Settled: the client's ship is where the server's is, clamped on its pad, in the station's axes.
+	// The docks' clamp is predicted: once both ships are clamped, nothing is corrected (L84). Before,
+	// the two may clamp a few steps apart, the server's Flys having landed late, and the Flights of
+	// the steps between are corrected to, as the predictor's window passes them.
+	REQUIRE(until([&] { return heard() == Dock::Stage::Docked; }, 5s));
 	for (int settling = 0; settling < 60; ++settling)
 		(void)toward(0.0);
+	const std::uint64_t clamped = predicted.Stats().corrections;
+	for (int settling = 0; settling < 60; ++settling)
+		(void)toward(0.0);
+	CHECK(predicted.Stats().corrections == clamped);
+	const auto *pClamped = predicted.World().Registry().try_get<Dock::Docking>(predicted.Ship());
+	REQUIRE(pClamped != nullptr);
+	CHECK(pClamped->stage == Dock::Stage::Docked);
+	CHECK(
+	    predicted.World().Registry().get<Dock::Berth>(pClamped->berth).number ==
+	    registry.get<Dock::Berth>(registry.get<Dock::Docking>(ship).berth).number);
 	const entt::registry &own = predicted.World().Registry();
 	const glm::dvec3 client = inStation(
 	    own.get<Sim::Transform>(predicted.Station()),

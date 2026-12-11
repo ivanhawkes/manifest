@@ -44,7 +44,7 @@ Built in eight stages:
   twenty times a second, the client's predicted world of its station and ship shown by the shell, ships
   near it drawn from the stream ([client: flying on a server](../../../client.md#flying-on-a-server)).
 
-Left for [L84](../../01-to-do/graphical-client/p2-ft-l84-the-berth-in-a-flights-prediction.md): the
+Left for [L84](p2-ft-l84-the-berth-in-a-flights-prediction.md): the
 docks' lift and clamp predicted on the client rather than pulled back to the server's ship.
 
 ## Decided (the user's, 2026-12-10)

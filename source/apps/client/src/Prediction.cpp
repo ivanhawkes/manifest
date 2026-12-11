@@ -9,6 +9,7 @@
 
 #include <jettison/ai/Helm.h>
 #include <jettison/core/Assert.h>
+#include <jettison/dock/Docks.h>
 #include <jettison/physics/Flight.h>
 #include <jettison/time/FixedStep.h>
 
@@ -18,6 +19,7 @@ namespace Manifest::Client
 {
 namespace
 {
+namespace Dock = Jettison::Dock;
 namespace Physics = Jettison::Physics;
 namespace Sim = Jettison::Sim;
 
@@ -39,6 +41,19 @@ std::uint64_t MostLead(const Sim::SimWorld &world)
 	return Jettison::Time::StepsFor(
 	           kMostLeadSeconds, world.FixedStep(), Jettison::Time::StepRounding::Nearest)
 	    .value();
+}
+
+
+// The ship's stage with a berth, none for a ship with no business with one.
+std::optional<Dock::Stage> StageOf(const Dock::Docking *pDocking)
+{
+	return pDocking != nullptr ? std::optional{pDocking->stage} : std::nullopt;
+}
+
+
+std::optional<Dock::Stage> StageOf(const std::optional<Remote::FlightDocking> &docking)
+{
+	return docking ? std::optional{docking->stage} : std::nullopt;
 }
 } // namespace
 
@@ -89,7 +104,8 @@ void Prediction::Take(const Remote::Flight &flight)
 	    2.0 * std::acos(std::clamp(std::abs(glm::dot(was.orientation, is.orientation)), 0.0, 1.0)));
 	m_stats.lastMetres = metres;
 	m_stats.worstMetres = std::max(m_stats.worstMetres, metres);
-	if (metres <= kCorrectMetres && drift <= kCorrectMetresPerSecond && degrees <= kCorrectDegrees)
+	if (metres <= kCorrectMetres && drift <= kCorrectMetresPerSecond && degrees <= kCorrectDegrees &&
+	    predicted->second.stage == StageOf(flight.docking))
 		return;
 	(void)m_predictor->Correct(flight.step, [&](Sim::SimWorld &) { Write(flight); });
 	m_history.erase(m_history.upper_bound(flight.step), m_history.end());
@@ -111,7 +127,8 @@ void Prediction::Step()
 {
 	const entt::registry &registry = m_world.Registry();
 	m_history[m_world.Clock().Step()] = {
-	    registry.get<Sim::Transform>(m_ship), registry.get<Physics::Velocity>(m_ship)};
+	    registry.get<Sim::Transform>(m_ship), registry.get<Physics::Velocity>(m_ship),
+	    StageOf(registry.try_get<Dock::Docking>(m_ship))};
 	m_predictor->Step();
 
 	// No Flight older than the steps kept is compared.
@@ -199,6 +216,51 @@ void Prediction::Write(const Remote::Flight &flight)
 	                                   : m_fleet.StationOf(registry, flight.referenceVenueId);
 	registry.get<Physics::FlightControls>(m_ship) = {
 	    flight.linear, flight.angular, flight.assist, reference};
+
+	// Taken off its berth: let go, and the berth freed.
+	const Dock::Platform &platform = registry.get<Dock::Platform>(m_station);
+	for (const entt::entity berthEntity : platform.berths)
+		if (Dock::Berth &berth = registry.get<Dock::Berth>(berthEntity); berth.vehicle == m_ship)
+		{
+			berth.state = Dock::BerthState::Free;
+			berth.vehicle = entt::null;
+		}
+	registry.remove<Dock::Docking>(m_ship);
+	registry.remove<Physics::OnRails>(m_ship);
+	if (Physics::Body body = registry.get<Physics::Body>(m_ship);
+	    body.kind != Physics::BodyKind::Dynamic)
+	{
+		body.kind = Physics::BodyKind::Dynamic;
+		registry.replace<Physics::Body>(m_ship, body);
+	}
+
+	// Then put on the server's, by its number, a berth the station does not have taken as none. A ship
+	// queued is kept out of the platform's queue: the predicted world holds no other ship, so its docks
+	// would give it a berth at once, which the server gives only when one is free.
+	if (!flight.docking)
+		return;
+	const Remote::FlightDocking &docking = *flight.docking;
+	const entt::entity berthEntity = docking.berth >= 1 && docking.berth <= platform.berths.size()
+	                                     ? platform.berths[docking.berth - 1]
+	                                     : entt::entity{entt::null};
+	if (berthEntity == entt::null && docking.stage != Dock::Stage::Queued)
+		return;
+	if (docking.stage == Dock::Stage::Docked)
+	{
+		// Clamped as the docks clamp, on the berth's rails, where the server's ship is.
+		m_fleet.Docks().Park(m_world, m_ship, berthEntity);
+		registry.get<Sim::Transform>(m_ship) = flight.ship.transform;
+		registry.get<Physics::Velocity>(m_ship) = flight.ship.velocity;
+	}
+	registry.emplace_or_replace<Dock::Docking>(
+	    m_ship, Dock::Docking{m_station, berthEntity, docking.stage, docking.fly, docking.feature});
+	if (berthEntity == entt::null)
+		return;
+	Dock::Berth &berth = registry.get<Dock::Berth>(berthEntity);
+	berth.state = docking.state;
+	berth.vehicle = m_ship;
+	berth.lapses = docking.lapses;
+	berth.nearest = docking.nearest;
 }
 
 

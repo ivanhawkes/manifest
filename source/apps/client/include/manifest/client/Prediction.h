@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/dock/Docks.h>
 #include <jettison/physics/Components.h>
 #include <jettison/sim/Controller.h>
 #include <jettison/sim/Predictor.h>
@@ -49,17 +50,18 @@ struct PredictionStats
 
 // The client's own ship flown on a server, predicted (docs/client.md, "Flying on a server"; L81): a
 // world of its own made from the content, holding the station of the frame it flies in and the ship
-// alone, so a save a step costs little (Jettison's prediction). It runs ahead of the newest step heard
-// from the server by the lead, the steps a Fly takes to reach the server, measured from the step each
-// completed at and capped at kMostLeadSeconds; and it steps at the server's rate, measured from the
-// Flights, so the server's own pace (its --speed, its catching up) is followed rather than the wall
-// clock. A Flight is compared with what was predicted for its step, and beyond kCorrectMetres,
-// kCorrectMetresPerSecond or kCorrectDegrees the world goes back to it and runs again
-// (Jettison::Sim::Predictor::Correct); one outside the steps kept is joined at. The server's ship is
-// the truth: a Fly late at the server leaves the prediction to be pulled back. The other ships are not
-// predicted: Near interpolates them from the Flights. Its steps are a stepper's
-// (Jettison::Sim::Stepper, the shell's when it shows the world), paced by Seconds and stepping through
-// Step alone.
+// alone, so a save a step costs little (Jettison's prediction), and the ship's business with a berth as
+// the Flights hold it, so the docks lift and clamp it as the server's do (L84). It runs ahead of the
+// newest step heard from the server by the lead, the steps a Fly takes to reach the server, measured
+// from the step each completed at and capped at kMostLeadSeconds; and it steps at the server's rate,
+// measured from the Flights, so the server's own pace (its --speed, its catching up) is followed rather
+// than the wall clock. A Flight is compared with what was predicted for its step, and beyond
+// kCorrectMetres, kCorrectMetresPerSecond or kCorrectDegrees, or at another stage with its berth, the
+// world goes back to it and runs again (Jettison::Sim::Predictor::Correct); one outside the steps kept
+// is joined at. The server's ship is the truth: a Fly late at the server leaves the prediction to be
+// pulled back. The other ships are not predicted: Near interpolates them from the Flights. Its steps
+// are a stepper's (Jettison::Sim::Stepper, the shell's when it shows the world), paced by Seconds and
+// stepping through Step alone.
 class Prediction
 {
   public:
@@ -136,13 +138,15 @@ class Prediction
 	{
 		Jettison::Sim::Transform transform;
 		Jettison::Physics::Velocity velocity;
+		std::optional<Jettison::Dock::Stage> stage;
 	};
 
 	// The server's step now, from the newest heard and the time since at its rate, with the fraction of
 	// a step it is into the next.
 	double Estimated() const;
 
-	// The Flight's state written over the ship's: its motion and its controls.
+	// The Flight's state written over the ship's: its motion, its controls and its business with a
+	// berth, the predicted ship's taken off its berth first.
 	void Write(const Remote::Flight &flight);
 
 	// The world's clock put at the Flight's step and its state taken there, with nothing kept to go
