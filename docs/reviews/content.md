@@ -69,6 +69,8 @@ tuning change cannot turn a successful validation into a server abort.
   The duplicate-name journey was traced in source and needs a regression run.
 - **Effort:** small, in the route table and a route test.
 
+**Fixed 2026-12-11** (`ContentSet::routes` is keyed by the origin system, its body and the venue, in `RoutesOf` and `RouteTo`; the content suite's case of a moon of one name in Tiryns and Undina, routed to Kaupangr, failed before the fix with both routes in one entry).
+
 ### 4. [structure] [medium] A scenario can finish validation before its galaxy has been checked
 
 - **Where:** `source/game/content/src/Content.cpp:610` (`CheckDocks`), `:624` (`ResolvedSystem`),

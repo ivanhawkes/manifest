@@ -1,12 +1,13 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <utility>
+#include <tuple>
 #include <vector>
 
 #include <jettison/dock/Definitions.h>
@@ -94,10 +95,11 @@ struct ContentSet
 	Manifest::Space::Galaxy galaxy;
 
 	// The lanes a ship at each body but a station or a gate takes to each venue of another planet, in
-	// order, by the body's name and the venue's ID; none for a venue no lanes lead to, or one of the
-	// same system quicker to cruise to. The quickest, a crossing between two planets taken as two days
-	// whatever they are, so that no route changes as the planets move (RouteTo).
-	std::map<std::pair<std::string, std::string>, std::vector<Jump>> routes;
+	// order, by the body's system (an index in systems), its name and the venue's ID; none for a venue
+	// no lanes lead to, or one of the same system quicker to cruise to. The quickest, a crossing
+	// between two planets taken as two days whatever they are, so that no route changes as the planets
+	// move (RouteTo).
+	std::map<std::tuple<std::size_t, std::string, std::string>, std::vector<Jump>> routes;
 
 	// Over every definition loaded, the mode's or not, and the scenario selected.
 	ContentIdentity identity;

@@ -662,11 +662,10 @@ Manifest::Space::Galaxy GalaxyOf(
 
 
 // ContentSet::routes, of a content set with its systems and galaxy.
-std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
-    const ContentSet &content, const ScenarioDefinition &scenario)
+decltype(ContentSet::routes) RoutesOf(const ContentSet &content, const ScenarioDefinition &scenario)
 {
 	constexpr double kCrossingSeconds = 2.0 * Jettison::Time::kSecondsPerDay;
-	std::map<std::pair<std::string, std::string>, std::vector<Jump>> routes;
+	decltype(ContentSet::routes) routes;
 	if (content.galaxy.lanes.empty())
 		return routes;
 	const auto crossing = [&](std::size_t system, std::string_view from, std::string_view to)
@@ -689,7 +688,7 @@ std::map<std::pair<std::string, std::string>, std::vector<Jump>> RoutesOf(
 				    content.galaxy, {system, body.name}, {destination, venue.venueId}, crossing);
 				if (!route || route->jumps.empty())
 					continue;
-				std::vector<Jump> &jumps = routes[{body.name, venue.venueId}];
+				std::vector<Jump> &jumps = routes[{system, body.name, venue.venueId}];
 				std::size_t at = system;
 				for (const Manifest::Space::Exit &exit : route->jumps)
 				{
@@ -1893,7 +1892,7 @@ const std::vector<Jump> *RouteTo(
 {
 	const Manifest::Space::StarSystem &from = content.systems[system];
 	const auto at = static_cast<std::size_t>(std::max(0, from.Find(body)));
-	const auto route = content.routes.find({Orbited(from, at).name, std::string{venueId}});
+	const auto route = content.routes.find({system, Orbited(from, at).name, std::string{venueId}});
 	return route == content.routes.end() ? nullptr : &route->second;
 }
 

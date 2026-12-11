@@ -1338,6 +1338,35 @@ TEST_CASE("A hosted scenario's ships breathe and burn items of its mode, which a
 }
 
 
+TEST_CASE("Two systems' bodies of one name each take their own lanes to a venue of a third")
+{
+	const Overlay overlay;
+	const auto moon = [](std::string_view planet)
+	{
+		return std::format(
+		    "version: 1\nbodies: !append\n  - {{name: MoonEcho, kind: Moon, parent: {}, radius: 1.7e6, "
+		    "gravitationalParameter: 4.9e12, orbit: {{semiMajorAxis: 3.8e8}}}}\n",
+		    planet);
+	};
+	overlay.Put("defs/systems/system-tiryns.patch.yaml", moon("PlanetAriadne"));
+	overlay.Put("defs/systems/system-undina.patch.yaml", moon("PlanetKeleos"));
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"base", kModDirectory});
+	files.AddMount({"overlay", overlay.Directory()});
+	Jettison::Sim::DefinitionRegistry registry{files};
+	const ContentSet content = LoadScenario(registry, "stargates");
+	for (const std::string_view systemId : {"SystemTiryns", "SystemUndina"})
+	{
+		CAPTURE(systemId);
+		const auto system = static_cast<std::size_t>(content.galaxy.Find(systemId));
+		const std::vector<Jump> *pRoute = RouteTo(content, system, "MoonEcho", "VenueKaupangr");
+		REQUIRE(pRoute != nullptr);
+		CHECK(pRoute->size() == 1);
+		CHECK(pRoute->front().system == system);
+	}
+}
+
+
 TEST_CASE(
     "A refusal names only the layers the registry read: the topmost whole file and patches above it")
 {
