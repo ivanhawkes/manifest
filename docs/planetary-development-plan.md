@@ -78,7 +78,7 @@ flowchart LR
 
 ## L02: corruption and abstract bribery
 
-<a id="l02"></a>Queue: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md). A government that can be bribed connects
+<a id="l02"></a>Queue: [L02](kanban/02-in-progress/corporate-power/p1-ft-l02-corruption-and-bribery.md). A government that can be bribed connects
 commercial wealth to public decisions and makes governments differ.
 
 ### Selected

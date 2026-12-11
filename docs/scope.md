@@ -149,7 +149,7 @@ How: [regions, governors and public projects](governance.md). Open plans:
 | --- | --- | --- |
 | Several governed [regions](glossary.md#region) on one planet, each with its own people and accounts | In | [D-014](decision-ledger.md#d-014) |
 | Founding a homeworld, a development queue, competitive public [tenders](glossary.md#tender) | In | [D-110](decision-ledger.md#d-110), [D-040](decision-ledger.md#d-040) |
-| Simple corruption and abstract bribery | Planned, [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md) | Only after clean tendering works ([D-040](decision-ledger.md#d-040)) |
+| Simple corruption and abstract bribery | Planned, [L02](kanban/02-in-progress/corporate-power/p1-ft-l02-corruption-and-bribery.md) | Only after clean tendering works ([D-040](decision-ledger.md#d-040)) |
 | AI regional-control acquisition | Planned, [L03](kanban/03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) | Player-governed regions stay protected ([D-015](decision-ledger.md#d-015)) |
 | Private-port bookings and owner policy | Planned, [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md) | Basic docking, trade and delivery stay open to all ([D-048](decision-ledger.md#d-048)) |
 | Corporate port construction | Planned, [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md) | One opportunity per eligible region ([D-016](decision-ledger.md#d-016)) |

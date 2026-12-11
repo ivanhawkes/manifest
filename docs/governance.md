@@ -412,7 +412,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - A queue is reordered only by cancelling and queueing again.
 - A player's governor cannot publish relief tenders, and a development policy issues none.
 - Nothing in the game takes a workshop out of action; only the suite does.
-- Corruption and bribery: [L02](kanban/01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md).
+- Corruption and bribery: [L02](kanban/02-in-progress/corporate-power/p1-ft-l02-corruption-and-bribery.md).
 - Selling a region on, a portfolio's upkeep and a region throwing its governor out: not yet planned
   ([planetary plan](planetary-development-plan.md#l03)).
 - Private-port bookings: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md); corporate port construction:

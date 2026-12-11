@@ -141,7 +141,7 @@ plan](../space-plan.md); what is built is [space](../space.md).
 
 The end goal is a trading company grown into a corporation with a stranglehold on trade, economies
 and governments, with no win condition ([scope](../scope.md)). Its levers come in order: corruption in
-public tenders ([L02](01-to-do/corporate-power/p1-ft-l02-corruption-and-bribery.md)), buying AI regions' control
+public tenders ([L02](02-in-progress/corporate-power/p1-ft-l02-corruption-and-bribery.md)), buying AI regions' control
 ([L03](03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md)), private-port bookings and access ([L04](01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md)),
 company-built ports ([L05](01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md)), and resource concessions and company-run
 colonies ([L06](01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)). Frontier worlds are then settled and terraformed
