@@ -70,6 +70,7 @@ consumed its entire lot. That snapshot can prevent the host from restarting.
   and `:195`, and both capture callers. This gap in D-133's reports is also in
   `docs/reviews/trade.md` finding 4.
 - **Effort:** medium, in trade admission or capture and the market tests. The rule needs a decision.
+**Fixed 2026-12-12** (by trade finding 4, `60d8fcb` on feature-base, the brief's `ade4bb6` before its rebase: `Place` refuses an item the venue's market does not list, so the authored rows define the tradable pairs and every order admitted is one the live and delayed reports show; the trade test "A refused order writes nothing a trade would" refuses Phestos's unlisted tin).
 
 ### 4. [speed] [medium] Each reader rebuilds the same live market from the whole order book
 
@@ -88,6 +89,7 @@ consumed its entire lot. That snapshot can prevent the host from restarting.
   `source/game/policy/src/Policy.cpp:585`. This shares the traversal in `docs/reviews/trade.md`
   finding 5. L01 records publication times for whole snapshots. Capture's share is unmeasured.
 - **Effort:** medium, in the world and trade book boundary, query, server and their tests.
+**Fixed 2026-12-12** in part (the whole-book scan, by trade finding 5, `bdb86fd` on feature-base, the brief's `cc037d1` before its rebase: `World::Books` indexes the book by venue and item, rebuilt on first read after a load, and `Capture` reads its venue's orders from it). **Kept 2026-12-12** (reusing a venue's live capture across a publication's sessions: a capture now walks only its venue's own orders, the reuse would thread a cache through `Query::Observe`, `World::MarketsFor` and the server for a cost L01 has not measured, and policies already capture at their decision; revisit when publication timings show capture's share).
 
 ### 5. [structure] [medium] The identity service owns save rules that the feature modules already hold
 
