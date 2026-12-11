@@ -199,8 +199,9 @@ Then each region's households take each need in turn (`Households` in `Trade.cpp
 1. **The requirement** is fresh each interval: `perThousandPerDay × population / 1,000 × interval
    / 86,400`, in the need's unit, fractions kept. A missed interval adds no catch-up.
 2. **Buying.** If what they hold of the need's goods, opened and whole, is short of the requirement,
-   they buy whole totes enough for the shortfall, the cheapest ask among the need's goods first,
-   within their funds and their warehouse's room. Their limit is `a × (1 + 3p)`: `a` is the ask the
+   they buy whole totes enough for the shortfall, within their funds and their warehouse's room. They
+   take the asks resting on the book now, a broker's or a company's, the cheapest among all the need's
+   goods first and then the oldest, as the matcher does; an empty broker posts none. Their limit is `a × (1 + 3p)`: `a` is the ask the
    broker posts at its [target stock](glossary.md#target-stock), `p` the need's pressure. A fed
    region pays the going ask, a starving one up to four times it. No household bid rests.
 3. **Consuming.** They consume exactly the requirement, from opened totes first and then by opening

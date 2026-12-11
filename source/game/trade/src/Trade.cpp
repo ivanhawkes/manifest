@@ -1150,24 +1150,6 @@ const Good *GoodAt(const Rules &rules, const std::string &venueId, const std::st
 }
 
 
-// The best bid and ask the venue's broker quotes the item at as its stock stands, its ladder's top
-// rungs; none for a good its market does not price.
-std::optional<std::pair<std::int64_t, std::int64_t>> Quotes(
-    const entt::registry &registry, const Rules &rules, const std::string &venueId,
-    const std::string &itemId)
-{
-	const Good *pGood = GoodAt(rules, venueId, itemId);
-	if (!pGood)
-		return std::nullopt;
-	const std::uint64_t held =
-	    BrokerStock(registry, rules.identities.Find(Kind::Broker, venueId), itemId);
-	const std::uint64_t rung = Rung(*pGood);
-	return std::pair{
-	    CurvePrice(*pGood, 2 * held + rung, rules.spreadBps, Side::Buy),
-	    CurvePrice(*pGood, 2 * held - std::min(rung, held), rules.spreadBps, Side::Sell)};
-}
-
-
 // A rung of a broker's ladder as it would rest: its side, totes and limit, and a bid's escrow.
 struct Posting
 {
@@ -1792,38 +1774,51 @@ void Supply(SimWorld &world, const Rules &rules)
 }
 
 
-// The households buy the items, cheapest of the broker's asks first, at up to the markup over the ask
-// each one's broker posts at its target stock (D-102), walking its asks: whole totes enough for the
-// shortfall in the items' unit, within their funds and their warehouse's room. What does not fill at
-// once is cancelled, so their bids never rest; an item whose best ask is over its limit is not bid for.
+// The households buy the items whole totes at a time, enough for the shortfall in the items' unit,
+// within their funds and their warehouse's room: the cheapest ask resting among them first, then the
+// next, as the matcher takes them, best price first and then oldest, those whose expiry has come left
+// out; each item's at up to the markup over the ask its broker posts at its target stock (D-102).
+// Nothing of their bids rests.
 void Buy(
     SimWorld &world, const Rules &rules, const Economy &economy, std::span<const std::string> items,
     double shortfall, double markup)
 {
-	const entt::registry &registry = world.Registry();
+	entt::registry &registry = world.Registry();
 	const entt::entity account = rules.identities.Require(Kind::HouseholdAccount, economy.regionId);
-	std::vector<std::tuple<std::int64_t, std::int64_t, std::string>> asks;
+
+	// An ask they may take, copied, for a buy changes the book: its limit, place in time, totes and
+	// item.
+	struct Rung
+	{
+		std::int64_t limit{0};
+		std::uint64_t sequence{0};
+		std::uint64_t totes{0};
+		const std::string *pItem{nullptr};
+	};
+	std::vector<Rung> rungs;
 	for (const std::string &itemId : items)
 	{
-		const auto quotes = Quotes(registry, rules, economy.venueId, itemId);
-		if (!quotes)
+		const Good *pGood = GoodAt(rules, economy.venueId, itemId);
+		if (!pGood)
 			continue;
-		const std::int64_t capped =
-		    MarkedUp(*GoodAt(rules, economy.venueId, itemId), rules.spreadBps, markup);
-		if (quotes->second <= capped)
-			asks.emplace_back(quotes->second, capped, itemId);
+		const std::int64_t capped = MarkedUp(*pGood, rules.spreadBps, markup);
+		for (const World::Order *pAsk :
+		     Makers(registry, economy.venueId, itemId, Side::Buy, world.Clock().Step()))
+			if (pAsk->limit <= capped)
+				rungs.push_back({pAsk->limit, pAsk->sequence, pAsk->remaining, &itemId});
 	}
-	std::ranges::stable_sort(asks, {}, [](const auto &ask) { return std::get<0>(ask); });
-	for (const auto &[ask, limit, itemId] : asks)
+	std::ranges::sort(rungs, {}, [](const Rung &rung) { return std::pair{rung.limit, rung.sequence}; });
+	for (const Rung &rung : rungs)
 	{
 		if (shortfall <= 0.0)
 			break;
-		const double unitsPerTote = rules.unitsPerTote.at(itemId);
-		const double wanted = std::ceil(shortfall / unitsPerTote);
+		const double unitsPerTote = rules.unitsPerTote.at(*rung.pItem);
+		const double wanted =
+		    std::min(std::ceil(shortfall / unitsPerTote), static_cast<double>(rung.totes));
 		const std::uint64_t bought = BuyTotes(
-		    world, rules, Kind::Household, economy.regionId, economy.venueId, itemId,
-		    static_cast<std::uint64_t>(std::min(wanted, static_cast<double>(Core::kMaxWarehouseTotes))),
-		    limit, registry.get<const World::Account>(account).balance);
+		    world, rules, Kind::Household, economy.regionId, economy.venueId, *rung.pItem,
+		    static_cast<std::uint64_t>(wanted), rung.limit,
+		    registry.get<const World::Account>(account).balance);
 		shortfall -= static_cast<double>(bought) * unitsPerTote;
 	}
 }

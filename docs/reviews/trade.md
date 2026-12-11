@@ -52,6 +52,11 @@ shallow bids. In `stargates` over two days, recipe batches under way fell from 4
   the empty Phestos broker's calculated ask at 80.059313 and the household ceiling at 32.023725.
   The filter would rule out a company ask at 30 before matching. The existing case has no company ask.
 - **Effort:** medium, in household buying and the trade suite.
+**Fixed 2026-12-12** (`Buy` gathers the asks resting among the substitutes (`Makers`, with the
+matcher's expiry and price-time rules), each within its item's limit from the target-stock formula, and
+takes them cheapest first across all the items; `Quotes` is gone. Test: "Households buy a need's goods
+from the asks on the book, the cheapest first, whoever posts them": a company's medicine under the
+limit with the broker empty, and barley offered under the broker's cheapest grain.)
 
 ### 3. [bug] [medium] Immediate economy trades can lose executable fills on a full book
 

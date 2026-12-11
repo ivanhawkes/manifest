@@ -2524,7 +2524,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x76358c8f2ca9fd80ULL);
+	CHECK(hosted.world.StateHash() == 0x93815c37e5fe5549ULL);
 }
 
 
@@ -2883,5 +2883,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xa019e7f03239e31bULL);
+	CHECK(hosted.world.StateHash() == 0x5ab0dbee8a119474ULL);
 }

@@ -157,6 +157,8 @@ struct Hosted
 		{
 			company = identities.Create(registry, Kind::Company, "CompanyA");
 			registry.emplace<World::Stock>(company);
+			registry.emplace<World::Account>(
+			    identities.Create(registry, Kind::CompanyAccount, "CompanyA"));
 		}
 		std::vector<World::Holding> &holdings = registry.get<World::Stock>(company).holdings;
 		const auto held = std::ranges::find_if(
@@ -852,6 +854,33 @@ TEST_CASE("An essential that cannot be bought is recorded and lowers health, and
 	CHECK(pantry.shortIntervals == 2);
 	CHECK(pantry.unmet[0].quantity == doctest::Approx(2.0 * 125.0 / 1'440.0));
 	CHECK(pantry.unmet[0].pressure == doctest::Approx(1.0 / 60.0 + (1.0 - 1.0 / 60.0) / 60.0));
+}
+
+
+TEST_CASE(
+    "Households buy a need's goods from the asks on the book, the cheapest first, whoever posts them")
+{
+	// The broker out of medical supplies, a company offers them at 30 credits a kilogram: over the 80
+	// the broker's curve gives an empty stock, under the 32 a fed region pays.
+	ContentSet content = Trading();
+	Entry(content, kPhestos, kMedical).stock = 0;
+	Hosted hosted{std::move(content)};
+	hosted.Offer(kPhestos, kMedical, 2, 30'000'000);
+
+	// Barley offered under the broker's cheapest grain is the grain bought, though its curve is dearer.
+	const std::array<std::string_view, 4> grains{"ItemRice", "ItemWheat", "ItemOats", "ItemBarley"};
+	std::int64_t cheapest = std::numeric_limits<std::int64_t>::max();
+	for (const auto [entity, order] : hosted.world.Registry().view<const World::Order>().each())
+		if (order.side == World::Side::Sell && order.venueId == kPhestos &&
+		    std::ranges::find(grains, order.itemId) != grains.end())
+			cheapest = std::min(cheapest, order.limit);
+	hosted.Offer(kPhestos, "ItemBarley", 1, cheapest - 1);
+	hosted.StepTo(60);
+	CHECK(hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).unmet.empty());
+	CHECK(hosted.Totes(Kind::Company, "CompanyA", kPhestos, kMedical) == 1);
+	CHECK(hosted.Totes(Kind::Company, "CompanyA", kPhestos, "ItemBarley") == 0);
+	for (const std::string_view grain : grains)
+		CHECK((hosted.Opened(kPhestosHighlands, grain) > 0.0) == (grain == "ItemBarley"));
 }
 
 

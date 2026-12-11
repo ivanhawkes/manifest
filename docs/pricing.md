@@ -187,8 +187,8 @@ sequenceDiagram
 - **Households' limits.** For an essential [need](glossary.md#need), households bid up to
   `a × (1 + 3p)`, rounded down, where `a` is the broker's ask when it holds its target stock and `p`
   is the need's pressure. A fed region pays about the target's ask; a starving one pays up to the
-  curve's ceiling. They take the cheapest of the need's goods first, buy whole totes for the
-  shortfall, and rest none of it.
+  curve's ceiling. They take the cheapest ask resting among the need's goods first, whoever
+  posted it, buy whole totes for the shortfall, and rest none of it.
 - **Optional goods.** In an interval where every need was met, households buy each
   [optional good](glossary.md#optional-good) at up to `a × (1 + premium)`, for its bucket's
   `demandShare` of its authored demand (`optionalGoods` in `data/tuning/balance.yaml`).
