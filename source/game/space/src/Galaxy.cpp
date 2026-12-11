@@ -150,9 +150,11 @@ std::vector<Exit> Exits(const Galaxy &galaxy, std::size_t system)
 
 std::optional<Exit> ExitThrough(const Galaxy &galaxy, std::size_t system, std::string_view jumpPoint)
 {
-	for (const Exit &exit : Exits(galaxy, system))
-		if (exit.jumpPoint == jumpPoint)
-			return exit;
+	for (std::size_t lane = 0; lane < galaxy.lanes.size(); ++lane)
+		for (const bool fromA : {true, false})
+			if (const LaneEnd &end = fromA ? galaxy.lanes[lane].a : galaxy.lanes[lane].b;
+			    end.systemIndex == system && end.jumpPoint == jumpPoint)
+				return ExitOf(galaxy, lane, fromA);
 	return std::nullopt;
 }
 } // namespace Manifest::Space

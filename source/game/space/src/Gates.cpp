@@ -304,6 +304,11 @@ void Gates::Send(Jettison::Sim::SimWorld &world, entt::entity gate, entt::entity
 void Gates::Serve(Jettison::Sim::SimWorld &world, entt::entity gate)
 {
 	entt::registry &registry = world.Registry();
+
+	// Priced only with a ship to offer it to.
+	if (const Gate &state = registry.get<const Gate>(gate);
+	    state.holder != entt::null || state.queue.empty())
+		return;
 	const std::optional<std::int64_t> toll = TollThrough(registry, gate);
 	Jettison::Transit::Serve<Gate, Transit>(
 	    registry, gate,
