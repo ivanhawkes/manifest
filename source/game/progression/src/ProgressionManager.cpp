@@ -54,6 +54,7 @@ std::optional<SkillGraphError> Walk(GraphWalk &walk, std::size_t record)
 		{
 			std::vector<std::size_t> cycle(std::ranges::find(walk.stack, target), walk.stack.end());
 			std::vector<std::string> path;
+			path.reserve(cycle.size() + 1);
 			for (const std::size_t member : cycle)
 				path.push_back(walk.skills[member].skillId);
 			path.push_back(prerequisite.nodeId);
