@@ -908,6 +908,66 @@ Posted Post(
 }
 
 
+// The resting orders an order on the side would cross at the venue, best price first and then oldest,
+// as Post takes them, those whose expiry has come left out: at most kMaxFills, what one pass settles.
+std::vector<const World::Order *> Makers(
+    entt::registry &registry, const std::string &venueId, const std::string &itemId, Side taker,
+    std::uint64_t step)
+{
+	std::vector<const World::Order *> makers;
+	for (const entt::entity entity : Listing(registry, venueId, itemId))
+		if (const auto &resting = registry.get<const World::Order>(entity);
+		    resting.side != taker && (resting.expiresStep == 0 || step < resting.expiresStep))
+			makers.push_back(&resting);
+	std::ranges::sort(
+	    makers,
+	    [buying = taker == Side::Buy](const World::Order *pLeft, const World::Order *pRight)
+	    {
+		    if (pLeft->limit != pRight->limit)
+			    return buying ? pLeft->limit < pRight->limit : pLeft->limit > pRight->limit;
+		    return pLeft->sequence < pRight->sequence;
+	    });
+	makers.resize(std::min(makers.size(), kMaxFills));
+	return makers;
+}
+
+
+// What taking the makers in turn settles, up to the totes and no further than the worst limit, in whole
+// credits as Post settles it: the totes filled, what the taker pays with its fee for a buy or is paid
+// less it for a sell, and the last limit taken. A fill the ledger cannot hold ends it.
+struct Walked
+{
+	std::uint64_t totes{0};
+	std::int64_t credits{0};
+	std::int64_t limit{0};
+};
+
+
+Walked Walk(
+    std::span<const World::Order *const> makers, Side taker, std::int64_t worst, std::uint64_t totes,
+    double unitsPerTote, int feeBps)
+{
+	Walked walked;
+	for (const World::Order *pMaker : makers)
+	{
+		if (walked.totes == totes ||
+		    (taker == Side::Buy ? pMaker->limit > worst : pMaker->limit < worst))
+			break;
+		const std::uint64_t taken = std::min(totes - walked.totes, pMaker->remaining);
+		const std::optional<std::int64_t> gross =
+		    Cost(pMaker->limit, unitsPerTote * static_cast<double>(taken), false);
+		const std::optional<std::int64_t> fee = gross ? Fee(*gross, feeBps) : std::nullopt;
+		if (!fee)
+			break;
+		const std::int64_t credits = taker == Side::Buy ? *gross + *fee : *gross - *fee;
+		if (credits > Core::kMaxCredits - walked.credits)
+			break;
+		walked = {walked.totes + taken, walked.credits + credits, pMaker->limit};
+	}
+	return walked;
+}
+
+
 std::uint64_t BoughtNow(
     SimWorld &world, const Rules &rules, const std::string &companyId, const std::string &venueId,
     const std::string &itemId, std::uint64_t totes, std::int64_t budget)
@@ -916,29 +976,15 @@ std::uint64_t BoughtNow(
 	if (!rules.venues.contains(venueId) || perUnits == rules.unitsPerTote.end() || totes == 0 ||
 	    budget <= 0)
 		return 0;
-	entt::registry &registry = world.Registry();
-	const std::uint64_t step = world.Clock().Step();
-
-	// The asks it would cross, best first, as Post orders them.
-	std::vector<const World::Order *> asks;
-	for (const entt::entity entity : Listing(registry, venueId, itemId))
-		if (const auto &resting = registry.get<const World::Order>(entity);
-		    resting.side == Side::Sell && (resting.expiresStep == 0 || step < resting.expiresStep))
-			asks.push_back(&resting);
-	std::ranges::sort(
-	    asks,
-	    [](const World::Order *pLeft, const World::Order *pRight)
-	    {
-		    return std::pair{pLeft->limit, pLeft->sequence} <
-		           std::pair{pRight->limit, pRight->sequence};
-	    });
+	const std::vector<const World::Order *> asks =
+	    Makers(world.Registry(), venueId, itemId, Side::Buy, world.Clock().Step());
 
 	// The most totes a limit at one of them reserves within the budget, the asks up to it offer and
 	// one pass fills.
 	std::uint64_t best = 0;
 	std::uint64_t offered = 0;
 	std::int64_t limit = 0;
-	for (std::size_t each = 0; each < asks.size() && each < kMaxFills; ++each)
+	for (std::size_t each = 0; each < asks.size(); ++each)
 	{
 		offered += asks[each]->remaining;
 		const std::optional<std::int64_t> perTote =
@@ -1564,6 +1610,18 @@ std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
 }
 
 
+// The least an employer sells the item for, raw microcredits per its unit: what a unit cost in wages,
+// a share of its base price (D-102); none where that is no price.
+std::optional<std::int64_t> SaleFloor(const Rules &rules, const std::string &itemId)
+{
+	const double floor =
+	    std::ceil(static_cast<double>(rules.basePrices.at(itemId)) * rules.production.wageShare);
+	if (floor <= 0.0 || floor >= 0x1p63)
+		return std::nullopt;
+	return static_cast<std::int64_t>(floor);
+}
+
+
 // Each employer sells everything it has made, but its next batches' inputs, into the bids at its
 // venue, down to a floor, a share of its base price (D-102): what does not sell at once stays in its
 // warehouse, offered again next turn.
@@ -1581,11 +1639,10 @@ void Sell(SimWorld &world, const Rules &rules)
 		const auto kept = KeptInputs(registry, rules, economy);
 		for (const World::Holding &holding : holdings)
 		{
-			const double floor = std::ceil(
-			    static_cast<double>(rules.basePrices.at(holding.itemId)) * rules.production.wageShare);
+			const std::optional<std::int64_t> floor = SaleFloor(rules, holding.itemId);
 			const auto inputs = kept.find({holding.venueId, holding.itemId});
 			const std::uint64_t held = inputs == kept.end() ? 0 : inputs->second;
-			if (holding.available <= held || floor <= 0.0 || floor >= 0x1p63)
+			if (holding.available <= held || !floor)
 				continue;
 			World::Order order;
 			order.ownerKind = Kind::Employer;
@@ -1593,7 +1650,7 @@ void Sell(SimWorld &world, const Rules &rules)
 			order.venueId = holding.venueId;
 			order.itemId = holding.itemId;
 			order.side = Side::Sell;
-			order.limit = static_cast<std::int64_t>(floor);
+			order.limit = *floor;
 			order.totes = holding.available - held;
 
 			// A refusal sells nothing and leaves the totes where they were, for the next turn.
@@ -1655,14 +1712,17 @@ std::uint64_t BuyTotes(
 }
 
 
-// Each employer buys what its recipes' next batches lack at their venues, while a batch at the asks and
-// its wages costs no more than its broker bids for what it makes: each input at up to its ask times
-// what the batch is worth over what its inputs cost, so all of them together never cost more.
+// Each employer buys what its recipes' next batches lack at their venues, all of a batch's inputs at
+// once or none: only when the asks resting there now supply all of it, and that with their fees and the
+// batch's wages costs no more than its output fetches now from the bids there at or over its sale
+// floor, net of fees. So an input never waits on a deeper book, and what it spends on a batch is
+// covered by a sale it could make. It keeps back the wages of the batches it has under way and the next
+// one's.
 void Supply(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Supply");
-	const entt::registry &registry = world.Registry();
-	const double fee = static_cast<double>(rules.feeBps) / Core::kWholeBps;
+	entt::registry &registry = world.Registry();
+	const std::uint64_t step = world.Clock().Step();
 	for (const Economy &economy : rules.economies)
 	{
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
@@ -1676,43 +1736,57 @@ void Supply(SimWorld &world, const Rules &rules)
 		for (const Row &row : economy.made)
 		{
 			const std::optional<World::Batch> batch = Plan(rules, row);
-			const auto made = Quotes(registry, rules, row.venueId, row.itemId);
-			if (row.pRecipe == nullptr || !batch || !made ||
+			const std::optional<std::int64_t> floor = SaleFloor(rules, row.itemId);
+			if (row.pRecipe == nullptr || !batch || !floor ||
 			    !Workable(registry, rules, economy.regionId, row))
 				continue;
-			const std::vector<Content::ItemTotes> inputs = InputsOf(row, *batch);
-			double cost = 0.0;
-			bool sold = true;
-			for (const Content::ItemTotes &input : inputs)
-			{
-				const auto quotes = Quotes(registry, rules, row.venueId, input.itemId);
-				sold = sold && quotes;
-				if (quotes)
-					cost += Decimal::FromRaw(quotes->second).ToDouble() *
-					        rules.unitsPerTote.at(input.itemId) * static_cast<double>(input.totes) *
-					        (1.0 + fee);
-			}
-			const double worth = Decimal::FromRaw(made->first).ToDouble() *
-			                         rules.unitsPerTote.at(row.itemId) *
-			                         static_cast<double>(batch->totes) * (1.0 - fee) -
-			                     static_cast<double>(batch->wages);
-			const bool pays = sold && cost > 0.0 && worth >= cost;
-			for (const Content::ItemTotes &input : inputs)
+			std::vector<std::pair<std::string, std::uint64_t>> lacking;
+			for (const Content::ItemTotes &input : InputsOf(row, *batch))
 			{
 				std::uint64_t &used = claimed[{row.venueId, input.itemId}];
 				const std::uint64_t wanted = used + input.totes;
 				const std::uint64_t held = Available(registry, employer, row.venueId, input.itemId);
+				if (held < wanted)
+					lacking.emplace_back(input.itemId, wanted - std::max(held, used));
 				used = wanted;
-				if (!pays || held >= wanted)
-					continue;
-				const std::int64_t ask =
-				    Quotes(registry, rules, row.venueId, input.itemId).value().second;
-				const double limit = std::floor(static_cast<double>(ask) * (worth / cost));
-				(void)BuyTotes(
-				    world, rules, Kind::Employer, economy.regionId, row.venueId, input.itemId,
-				    wanted - held, Jettison::Math::SaturatingCast<std::int64_t>(limit),
-				    registry.get<const World::Account>(account).balance - wages);
 			}
+			if (lacking.empty())
+				continue;
+
+			// Each lacking input's walk of the asks, the limit of the dearest it takes, and what a buy
+			// at that limit reserves.
+			std::vector<std::int64_t> limits;
+			std::int64_t cost = 0;
+			__int128 reserved = 0;
+			for (const auto &[itemId, totes] : lacking)
+			{
+				const double units = rules.unitsPerTote.at(itemId);
+				const Walked bought = Walk(
+				    Makers(registry, row.venueId, itemId, Side::Buy, step), Side::Buy,
+				    std::numeric_limits<std::int64_t>::max(), totes, units, rules.feeBps);
+				const std::optional<std::int64_t> perTote = PerTote(bought.limit, units, rules.feeBps);
+				if (bought.totes < totes || !perTote || bought.credits > Core::kMaxCredits - cost)
+					break;
+				limits.push_back(bought.limit);
+				cost += bought.credits;
+				reserved += static_cast<__int128>(*perTote) * totes;
+			}
+			const Walked sold = Walk(
+			    Makers(registry, row.venueId, row.itemId, Side::Sell, step), Side::Sell, *floor,
+			    batch->totes, rules.unitsPerTote.at(row.itemId), rules.feeBps);
+			const std::int64_t spendable =
+			    registry.get<const World::Account>(account).balance - wages - batch->wages;
+			if (limits.size() < lacking.size() || cost > sold.credits - batch->wages ||
+			    reserved > spendable)
+				continue;
+
+			// A buy short of its walk is one its warehouse is too full for, which a later sale makes
+			// room in.
+			for (std::size_t at = 0; at < lacking.size(); ++at)
+				(void)BuyTotes(
+				    world, rules, Kind::Employer, economy.regionId, row.venueId, lacking[at].first,
+				    lacking[at].second, limits[at],
+				    registry.get<const World::Account>(account).balance - wages);
 		}
 	}
 }

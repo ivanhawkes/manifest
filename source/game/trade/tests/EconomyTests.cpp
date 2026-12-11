@@ -543,6 +543,27 @@ TEST_CASE(
 }
 
 
+// OneBatch's medical supplies made by a recipe from copper, whose project unlocks it if asked for, the
+// broker's stock of the medical supplies at their venue, and so the bids it posts, eight rungs of the
+// batch: deep enough for a batch, whose output its bids alone price.
+ContentSet Recipe(std::uint64_t copper, bool unlocked, std::uint64_t made = 40)
+{
+	ContentSet content = OneBatch();
+	content.tuning.recipes.push_back(
+	    {"RecipeTest", {{std::string{kCopper}, copper}}, {{std::string{kMedical}, made}}});
+	if (unlocked)
+	{
+		Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
+		project.projectId = "ProjectTest";
+		project.unlocksRecipe = "RecipeTest";
+	}
+	Content::MarketEntry &medical = Entry(content, kBriseis, kMedical);
+	medical.recipeId = "RecipeTest";
+	medical.stock = 8 * made;
+	return content;
+}
+
+
 TEST_CASE("At half the work rate a batch takes twice as long, for the same goods and wages")
 {
 	ContentSet content = OneBatch();
@@ -570,20 +591,7 @@ TEST_CASE(
 	constexpr std::uint64_t kDuration = 24'000;
 
 	// Forty totes of medical supplies, some 26,250 credits at base price, from the copper.
-	const auto recipe = [](std::uint64_t copper, bool unlocked)
-	{
-		ContentSet content = OneBatch();
-		content.tuning.recipes.push_back(
-		    {"RecipeTest", {{std::string{kCopper}, copper}}, {{std::string{kMedical}, 40}}});
-		if (unlocked)
-		{
-			Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
-			project.projectId = "ProjectTest";
-			project.unlocksRecipe = "RecipeTest";
-		}
-		Entry(content, kBriseis, kMedical).recipeId = "RecipeTest";
-		return content;
-	};
+	const auto recipe = [](std::uint64_t copper, bool unlocked) { return Recipe(copper, unlocked); };
 	Hosted hosted{recipe(1, false)};
 	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
 	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper);
@@ -632,6 +640,32 @@ TEST_CASE(
 	    .recipes = {"RecipeTest"};
 	locked.StepTo(181);
 	CHECK(locked.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
+}
+
+
+TEST_CASE(
+    "A recipe's inputs are bought together, only from the asks there now, as the bids there now pay")
+{
+	// Two totes of copper make eighty of medical supplies.
+	const auto bought = [](std::uint64_t copperStock, std::uint64_t medicalStock)
+	{
+		ContentSet content = Recipe(2, false, 80);
+		Entry(content, kBriseis, kCopper).stock = copperStock;
+		if (medicalStock > 0)
+			Entry(content, kBriseis, kMedical).stock = medicalStock;
+		Hosted hosted{std::move(content)};
+		hosted.StepTo(60);
+		return hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper);
+	};
+
+	// Both totes on offer, and bids for the whole batch: bought.
+	CHECK(bought(13, 0) == 2);
+
+	// One tote on offer: neither bought, rather than one waiting on a deeper book.
+	CHECK(bought(1, 0) == 0);
+
+	// Bids for two fifths of the batch, which do not pay for its copper: none bought.
+	CHECK(bought(13, 64) == 0);
 }
 
 

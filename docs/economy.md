@@ -121,11 +121,16 @@ from the land.
 - **A batch** is whole runs of the recipe, at least one. It starts only with its wages and all its inputs,
   which the employer owns and holds at the row's venue and are used up as it starts.
 - **Wages** are `production.recipeWageShare` (0.25) of the value the batch adds: its output's base price less its
-  inputs'.- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
-  its next batches lack from the broker, only while a batch at the broker's asks, with its wages and the
-  fees, costs no more than the broker bids for what it makes. It pays up to that worth, shared over the
-  inputs by their asks. It keeps back the wages of the batches it has under way, so a dear input never stops
-  the food or the water. Its next batches' inputs are not sold.
+  inputs'.
+- **Buying the inputs** (`Supply`). After the households, on the turn's last step, the employer buys what
+  its next batch of each row lacks, all of it at once or none. It walks the asks resting at the venue now,
+  best first, as the matcher does, and the bids there at or over its sale floor for the batch's output.
+  It buys only when the asks supply every input it lacks, and what they cost with their fees, in the
+  whole credits settlement charges, and the batch's wages are no more than the output would fetch from
+  those bids now, net of fees. Output the bids cannot take is worth nothing to it, and inputs it already
+  holds cost nothing more. So no input waits on a deeper book, and no batch's inputs cost more than a sale
+  it could make covers. It keeps back the wages of the batches under way and the next one's, so a dear
+  input never stops the food or the water. Its next batches' inputs are not sold.
 
 ### Ranks
 

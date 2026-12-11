@@ -27,6 +27,13 @@ valuable change is to use the executable book for those decisions, with its pric
   The traces are `build/reviews/modules/trade/recipe-quotes.log` and `first-turn.log` beside it.
   The recipe case at `source/game/trade/tests/EconomyTests.cpp:501` uses ample profitable depth.
 - **Effort:** large, in recipe supply, the employer's sales and the shared book walk.
+**Fixed 2026-12-12** (`Supply` walks the live asks for what each input lacks and the bids at or over
+the sale floor (`SaleFloor`, shared with `Sell`) for the batch's output, in settlement's whole credits
+and fees (`Makers`, `Walk`, which `BoughtNow` shares); it buys a batch's inputs all at once or none,
+only when the asks supply all of them and their cost and the wages are no more than the output fetches
+now, so inputs do not accumulate across turns and need no tracked spend. Tests: "A recipe's inputs are
+bought together, only from the asks there now, as the bids there now pay", with shallow asks and
+shallow bids. In `stargates` over two days, recipe batches under way fell from 4–6 to 2.)
 
 ### 2. [bug] [high] Households can go short while an affordable ask is on the book
 
