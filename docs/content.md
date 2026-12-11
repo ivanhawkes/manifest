@@ -370,6 +370,10 @@ Beyond the per-list rules, a scenario is held to what the game needs to run:
 - The starter venue is public and operational, and has more life-support connections and more
   non-display berths the starter hull fits than the scenario has traders, so a player can always
   start there ([D-089](decision-ledger.md#d-089), [stations](stations.md)).
+- Its mode selects what its ships breathe and burn, which a hosted game finds among the mode's items:
+  the tuning's `lifeSupport.oxygenItemId`, `lifeSupport.cartridgeItemId` and
+  `fuel.reactionMassItemId`, and the pellets of the starter hull's and each grant's drive. A mode no
+  scenario hosts need not select them.
 
 Three scenarios ship, each a test fixture whose numbers are initial test values, not balance results
 (each file's header says what it holds):

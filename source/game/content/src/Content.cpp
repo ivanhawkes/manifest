@@ -1575,6 +1575,28 @@ void CheckScenarios(
 		    std::format(
 		        "'{}' is not one of mode '{}''s hulls", scenario.starterHull, scenario.gameMode));
 
+		// A hosted game finds what its ships breathe and burn among its mode's items (FindItem): the
+		// tuning's supplies and the pellets of the hulls it starts ships in. The checks hold each hull
+		// to a drive.
+		const auto selected = [&](const std::string &itemId)
+		{ return Contains(pMode->items, itemId, &ItemSelection::itemId); };
+		for (const auto &[itemId, field] :
+		     {std::pair{tuning.lifeSupport.oxygenItemId, "lifeSupport.oxygenItemId"},
+		      {tuning.lifeSupport.cartridgeItemId, "lifeSupport.cartridgeItemId"},
+		      {tuning.fuel.reactionMassItemId, "fuel.reactionMassItemId"}})
+			checker.Require(
+			    selected(itemId), field,
+			    std::format(
+			        "'{}', the balance tuning's, is not one of mode '{}''s items", itemId,
+			        scenario.gameMode));
+		const auto pelletOf = [&](const Core::ShipClassSpec &hull) -> const std::string &
+		{ return FindAuthored(registry, hull.driveId, &DriveDefinition::driveId)->pelletItemId; };
+		checker.Require(
+		    selected(pelletOf(*pStarter)), "starterHull",
+		    std::format(
+		        "'{}' burns '{}', which is not one of mode '{}''s items", scenario.starterHull,
+		        pelletOf(*pStarter), scenario.gameMode));
+
 		(void)ListIds(checker, scenario.venues, &VenueDefinition::venueId, "venues");
 		(void)ListIds(checker, scenario.traders, &TraderDefinition::principalId, "traders");
 
@@ -1734,6 +1756,12 @@ void CheckScenarios(
 			checker.Require(
 			    Contains(pMode->hulls, grant.hullId, &HullSelection::hullId), "grants",
 			    problem(std::format("hull '{}' is not one of the mode's hulls", grant.hullId)));
+			checker.Require(
+			    selected(pelletOf(*pHull)), "grants",
+			    problem(
+			        std::format(
+			            "hull '{}' burns '{}', which is not one of mode '{}''s items", grant.hullId,
+			            pelletOf(*pHull), scenario.gameMode)));
 			const auto venue =
 			    std::ranges::find(scenario.venues, grant.venueId, &VenueDefinition::venueId);
 			const auto *pDock =

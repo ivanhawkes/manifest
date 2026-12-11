@@ -29,6 +29,8 @@ tuning change cannot turn a successful validation into a server abort.
   `source/game/content/tests/ContentTests.cpp:520` cover missing definitions and wrong units.
 - **Effort:** small, in scenario validation and content tests.
 
+**Fixed 2026-12-11** (each scenario's checks require its mode to select the tuning's oxygen, cartridge and reaction mass and the starter's and each grant's pellets, naming the scenario, field, mode and item; the content suite's new case refuses an unselected supply and loads a selected replacement, and failed before the fix).
+
 ### 2. [resilience] [medium] The validator accepts market timings the host refuses
 
 - **Where:** `source/game/content/src/Content.cpp:789` and `:1062` (`CheckTuning`),

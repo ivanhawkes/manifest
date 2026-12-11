@@ -1295,6 +1295,49 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 }
 
 
+TEST_CASE("A hosted scenario's ships breathe and burn items of its mode, which a sandbox mode may omit")
+{
+	// A good defined in full that the mode leaves out: the whole registry has it, but a hosted game
+	// finds a ship's supplies among its mode's items.
+	const std::pair<std::string_view, std::string_view> bottled{
+	    "defs/items/item-bottled-oxygen.yaml",
+	    "version: 1\nitemId: ItemBottledOxygen\ncategoryId: CategoryLifeSupport\nageId: AgeIndustrial\n"
+	    "displayName: Bottled oxygen\nunitsPerCubicMetre: 1026\nbasePrice: \"0.26\"\nunitType: "
+	    "Kilogram\ndensity: 1.14\npackFactor: 0.9\n"};
+	const std::pair<std::string_view, std::string_view> breathed{
+	    "defs/tuning/balance.patch.yaml",
+	    "version: 1\nlifeSupport: {oxygenItemId: ItemBottledOxygen}\n"};
+	CheckRefused(
+	    {bottled, breathed},
+	    "Manifest.Scenario 'governance': lifeSupport.oxygenItemId 'ItemBottledOxygen', the balance "
+	    "tuning's, is not one of mode 'manifest''s items");
+	CheckRefused(
+	    {bottled,
+	     {"defs/drive-classes/drive-torch.patch.yaml",
+	      "version: 1\npelletItemId: ItemBottledOxygen\n"}},
+	    "starterHull 'HullLoneTraderStarter' burns 'ItemBottledOxygen', which is not one of mode "
+	    "'manifest''s items");
+	CheckRefused(
+	    {bottled,
+	     {"defs/drive-classes/drive-pulse.patch.yaml",
+	      "version: 1\npelletItemId: ItemBottledOxygen\n"}},
+	    "grants 'GrantPulseCarrier' hull 'HullPulseCarrier' burns 'ItemBottledOxygen', which is not "
+	    "one of mode 'manifest''s items");
+
+	// Selected, it replaces the shipped oxygen; Astralis hosts no scenario and need not select it.
+	const Overlay overlay;
+	for (const auto &[path, text] : {bottled, breathed})
+		overlay.Put(std::string{path}, std::string{text});
+	overlay.Put(
+	    "defs/game-modes/manifest.patch.yaml",
+	    "version: 1\nitems: !append [{itemId: ItemBottledOxygen}]\n");
+	const ContentSet content = LoadWith(overlay);
+	CHECK(FindItem(content, content.tuning.lifeSupport.oxygenItemId) != nullptr);
+	const ContentSet astralis = LoadWith(overlay, "astralis");
+	CHECK(FindItem(astralis, astralis.tuning.lifeSupport.oxygenItemId) == nullptr);
+}
+
+
 TEST_CASE(
     "A refusal names only the layers the registry read: the topmost whole file and patches above it")
 {
