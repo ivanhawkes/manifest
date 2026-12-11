@@ -15,6 +15,7 @@
 
 #include <glm/geometric.hpp>
 
+#include <jettison/core/Assert.h>
 #include <jettison/core/Bytes.h>
 #include <jettison/core/Log.h>
 #include <jettison/dock/Docks.h>
@@ -289,6 +290,7 @@ std::optional<Jettison::Net::Reason> Server::Verify(
 void Server::Poll(std::chrono::milliseconds wait)
 {
 	ReloadTokens();
+	RetireDeleted();
 	using Event = Jettison::Net::ServerEvent;
 	for (const Event &event : m_net.Poll(wait))
 	{
@@ -514,7 +516,8 @@ void Server::ReloadTokens()
 		m_net.Disconnect(session->first, reason);
 		session = m_sessions.erase(session);
 	}
-	RetireDeleted();
+	m_retiring.clear();
+	m_retirementsDue = true;
 }
 
 
@@ -575,21 +578,38 @@ void Server::Account(Jettison::Net::SessionId id, const Session &session, const 
 
 void Server::RetireDeleted()
 {
+	if (!m_retirementsDue)
+		return;
 	const Host::Services services = Host::HostedServices(m_hosted);
 	const entt::registry &registry = m_hosted.World().Registry();
 	const Command::Actor host{Command::ActorKind::Administrator, std::string{kServerActor}};
+	bool unfinished = false;
 	for (const std::string &id : m_tokens.retired)
 	{
 		const entt::entity principal = services.identities.Find(World::Kind::Principal, id);
 		if (principal == entt::null || registry.get<const World::Principal>(principal).npc)
 			continue;
-		const Command::Receipt receipt =
-		    services.requests
-		        .Submit(m_hosted.World(), host, Policy::kRetire, Policy::kVersion, Policy::Retire{id})
-		        .receipt;
-		Jettison::Core::Log(
-		    Jettison::Core::Severity::Info, kServer, "{}'s company passes to the AI{}", id,
-		    receipt.status == Command::Receipt::Status::Queued ? "" : ": refused");
+		unfinished = true;
+
+		// Queued and not yet run.
+		const auto admitted = m_retiring.find(id);
+		if (admitted != m_retiring.end() && !services.requests.Outcome(host, admitted->second))
+			continue;
+		const Command::Submitted retire = services.requests.Submit(
+		    m_hosted.World(), host, Policy::kRetire, Policy::kVersion, Policy::Retire{id});
+
+		// The server's administrator sends a registered command, so only a full queue refuses it, and
+		// it goes again at a later poll.
+		JETTISON_ASSERT(
+		    retire.receipt.status == Command::Receipt::Status::Queued ||
+		    retire.receipt.result == Command::Result::QueueFull);
+		if (retire.receipt.status == Command::Receipt::Status::Queued)
+		{
+			m_retiring[id] = retire.sequence;
+			Jettison::Core::Log(
+			    Jettison::Core::Severity::Info, kServer, "{}'s company passes to the AI", id);
+		}
 	}
+	m_retirementsDue = unfinished;
 }
 } // namespace Manifest::Remote

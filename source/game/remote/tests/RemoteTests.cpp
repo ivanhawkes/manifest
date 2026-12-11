@@ -31,6 +31,7 @@
 #include <manifest/host/Journal.h>
 #include <manifest/host/Start.h>
 #include <manifest/host/WorldDirectory.h>
+#include <manifest/policy/Policy.h>
 #include <manifest/remote/Client.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Server.h>
@@ -556,6 +557,40 @@ TEST_CASE(
 		                               Manifest::World::Kind::Company, ship.companyId))
 		                           .principalId == "Ada"));
 	CHECK_FALSE(registry.view<const Manifest::World::Policy>().empty());
+}
+
+
+TEST_CASE("a deletion refused for the server's full queue is retired once it drains, with no edit")
+{
+	namespace Policy = Manifest::Policy;
+	Served served;
+	served.ProvisionPlayers();
+	Jettison::Sim::SimWorld &world = served.pSession->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	const Manifest::Command::Actor host{ActorKind::Administrator, std::string{kServerActor}};
+	const auto npc = [&]
+	{
+		return world.Registry()
+		    .get<Manifest::World::Principal>(
+		        services.identities.Find(Manifest::World::Kind::Principal, "Ada"))
+		    .npc;
+	};
+
+	// The server's places in the queue all taken, Ada deleted: her retirement is refused for now.
+	for (std::size_t queued = 0; queued < Manifest::Command::kPendingPerActor; ++queued)
+		REQUIRE(
+		    services.requests
+		        .Submit(world, host, Policy::kRetire, Policy::kVersion, Policy::Retire{"Nobody"})
+		        .receipt.status == Receipt::Status::Queued);
+	EditTokens(served.tokens.Path(), [](TokenFile &file) { Delete(file, "Ada", false); });
+	served.pServer->Poll(std::chrono::milliseconds{0});
+	served.Step();
+	CHECK_FALSE(npc());
+
+	// The queue drained, the next poll sends it again, and the next step retires her.
+	served.pServer->Poll(std::chrono::milliseconds{0});
+	served.Step();
+	CHECK(npc());
 }
 
 

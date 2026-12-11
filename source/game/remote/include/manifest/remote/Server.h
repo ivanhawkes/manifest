@@ -112,7 +112,8 @@ class Server
 	void Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request);
 
 	// Hands to the AI the company of each player the token file says was deleted and the world has not
-	// retired yet: Policy::Retire, admitted as the administrator kServerActor (D-148).
+	// retired yet: Policy::Retire, admitted as the administrator kServerActor (D-148). Runs at each
+	// Poll while one is unfinished, so one refused for a full queue is sent again once it drains.
 	void RetireDeleted();
 
 	Jettison::Host::Session &m_hosted;
@@ -124,6 +125,11 @@ class Server
 	TokenFile m_tokens;
 	std::map<Jettison::Net::SessionId, Session> m_sessions;
 	bool m_stopped{false};
+
+	// The retirements admitted since the file was read, by principal, with their sequences, and whether
+	// a retired player is still one in the world.
+	std::map<std::string, std::uint64_t> m_retiring;
+	bool m_retirementsDue{true};
 
 	// When views were last published, which how many the next publish makes is reckoned from.
 	std::chrono::steady_clock::time_point m_published{std::chrono::steady_clock::now()};

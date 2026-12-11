@@ -91,6 +91,7 @@ forget a different request whose outcome is still unknown.
   `source/game/remote/tests/RemoteTests.cpp:515` covers one deletion with space available.
   A batch recovery case would confirm the queue boundary through the server.
 - **Effort:** medium, in retirement scheduling, completion checks and recovery coverage.
+**Fixed 2026-12-12** (`Server::RetireDeleted` runs at each `Poll` while a retired player is still one in the world, remembers the sequences it queued so it never queues one twice, and sends a retirement refused for a full queue again once it drains. The only refusal the server's registered administrator command can meet is `QueueFull`, so no other is logged; an assertion holds that. Test: "a deletion refused for the server's full queue is retired once it drains, with no edit" in `remote`.)
 
 ### 5. [bug] [medium] The account tools can issue a token for a retired principal
 
