@@ -199,7 +199,8 @@ finer, in [decimal prices](#decimal-price). See [prices](pricing.md).
 
 ### Cross-review
 
-An adversarial review of a stage's commits by Codex, after the [gate](#gate-ci), its prompt and
+An adversarial review of a stage's commits by Codex, after the [gate](#gate-ci), only when the user
+asks for one (Codex's weekly review is Jettison's module review of every module), its prompt and
 findings under `build/reviews/`. Each finding is answered with a fix or evidence, for at most three
 rounds. Each stage's rounds are recorded in [history](history.md); see also Jettison's
 [cross-review](../../jettison/docs/glossary.md#cross-review).

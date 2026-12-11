@@ -329,8 +329,9 @@ under `env -i`, on this machine and in the containers named (Docker).
 
 ## Cross-review
 
-At a [stage](glossary.md#stage)'s close, Codex reviews its commits adversarially
-([cross-review](glossary.md#cross-review); Jettison's
+Codex reviews Manifest's code once a week, every module, after Jettison's (Jettison's
+[module review](../../jettison/docs/build-and-gates.md#the-module-review), the user's, 2026-12-11). A stage's
+commits are cross-reviewed only when the user asks for it ([cross-review](glossary.md#cross-review); Jettison's
 [cross-review](../../jettison/docs/build-and-gates.md#cross-review) describes the method). Manifest
 has no script for it: each round's prompt is written by hand and Codex run directly, and the
 prompt, which opens with Jettison's context statement (`scripts/review-context.md`, [found
