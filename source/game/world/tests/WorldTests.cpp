@@ -214,6 +214,35 @@ TEST_CASE("A whole split evenly gives the remainder to the first, and nothing to
 }
 
 
+TEST_CASE("A job's lot is cut to the sealed totes aboard, the spare ones the first to go")
+{
+	Job job;
+	job.phase = Phase::Selling;
+	job.itemId = "ItemTin";
+	job.destinationId = "VenueKaupangr";
+	job.totes = 4;
+	job.cost = 400;
+	job.charges = 40;
+	Cargo cargo;
+	cargo.lots = {{"ItemCopper", 2}, {"ItemTin", 5}};
+	ReconcileLot(job, cargo);
+	CHECK(job.totes == 4);
+	CHECK(job.cost == 400);
+
+	cargo.lots = {{"ItemCopper", 2}, {"ItemTin", 3}};
+	ReconcileLot(job, cargo);
+	CHECK(job.totes == 3);
+	CHECK(job.cost == 300);
+	CHECK(job.charges == 30);
+
+	// A tote opened is no longer the lot's.
+	cargo.lots = {{"ItemCopper", 2}};
+	cargo.opened = {{"ItemTin", 0.5}};
+	ReconcileLot(job, cargo);
+	CHECK(job == Job{});
+}
+
+
 TEST_CASE("A world's hour, day and turn are whole steps, and a period's last step is found")
 {
 	const Periods periods = PeriodsOf(1.0 / 60.0, 600.0);

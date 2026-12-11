@@ -988,12 +988,6 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	const double fits = byTheUnit ? std::floor(space / kilogramsPerUnit) : space;
 	if (const double given = std::min(fits, World::Aboard(cargo, pellets, pelletsPerTote)); given > 0.0)
 	{
-		const auto sealed = [&]
-		{
-			const auto lot = std::ranges::find(cargo.lots, pellets, &World::Lot::itemId);
-			return lot == cargo.lots.end() ? std::uint64_t{0} : lot->totes;
-		};
-		const std::uint64_t before = sealed();
 		Take(world, cargo, pellets, pelletsPerTote, given, 0.0);
 		held.pellets = given == space
 		                   ? tanks->pellets
@@ -1001,11 +995,7 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 
 		// The sealed totes opened leave a job's lot of pellets, after any aboard beyond it.
 		if (auto *pJob = registry.try_get<World::Job>(ship); pJob != nullptr)
-		{
-			const std::uint64_t opened = before - sealed();
-			const std::uint64_t spare = before > pJob->totes ? before - pJob->totes : 0;
-			World::LeaveLot(*pJob, pellets, opened > spare ? opened - spare : 0);
-		}
+			World::ReconcileLot(*pJob, cargo);
 	}
 }
 

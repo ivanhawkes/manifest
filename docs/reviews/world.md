@@ -51,6 +51,7 @@ consumed its entire lot. That snapshot can prevent the host from restarting.
   `InsufficientStock` branch. `source/game/policy/tests/PolicyTests.cpp:1606` covers the corresponding
   pellet case. The manual path was checked in source.
 - **Effort:** medium, across world, company and policy cargo accounting.
+**Fixed 2026-12-12** (`World::ReconcileLot` cuts a job's lot to the sealed totes of its item aboard, spare totes first; the policy runs it before each ship's decisions and pellet refuelling uses it in place of its own count; the world test "A job's lot is cut to the sealed totes aboard, the spare ones the first to go" and the policy test "A lot unloaded by hand while its policy is off leaves the job, all of it or part", which failed without the policy's call).
 
 ### 3. [bug] [medium] Market reports hide accepted orders in goods a venue does not list
 

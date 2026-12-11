@@ -1853,6 +1853,8 @@ void Run(SimWorld &world, const Rules &rules)
 		    ship,
 		    registry.get<const World::Identity>(ship).id,
 		    {Command::ActorKind::Principal, registry.get<const World::Company>(company).principalId}};
+		// What left the lot since its last decision, by hand or for the ship's own use, leaves the job.
+		World::ReconcileLot(context.Job(), registry.get<const World::Cargo>(ship));
 		int decisions = 0;
 		while (decisions < kMaxDecisions && Decide(context))
 			++decisions;

@@ -381,6 +381,15 @@ void LeaveLot(Job &job, std::string_view itemId, std::uint64_t totes)
 }
 
 
+void ReconcileLot(Job &job, const Cargo &cargo)
+{
+	const auto lot = std::ranges::find(cargo.lots, job.itemId, &Lot::itemId);
+	const std::uint64_t sealed = lot == cargo.lots.end() ? 0 : lot->totes;
+	if (job.totes > sealed)
+		LeaveLot(job, std::string{job.itemId}, job.totes - sealed);
+}
+
+
 std::optional<std::string> Broken(const Arrears &arrears)
 {
 	if (arrears.owed <= 0)

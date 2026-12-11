@@ -199,8 +199,10 @@ Once a lot is aboard, every cost that falls on it is added to its `charges`, and
 
 The docking fee and tolls of the way to the source are the estimate's alone: they are paid before the lot
 exists. A failed
-journey's fee is not refunded. Totes that leave the lot other than by a sale, seized or opened for
-the ship's pellet magazine, take their shares with them (`World::LeaveLot`). A departure whose
+journey's fee is not refunded. Totes that leave the lot other than by a sale take their shares with
+them (`World::LeaveLot`): seized, opened for the ship's pellet magazine, or unloaded, delivered or
+opened by hand, which the job finds at its next decision (`World::ReconcileLot`), the hold's spare
+totes of the item going first. A departure whose
 refuel opens the lot's last tote leaves the job `Choosing`, with no lot, until the journey ends.
 
 ### Contracts

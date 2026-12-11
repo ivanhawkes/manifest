@@ -1036,6 +1036,12 @@ std::int64_t ShareOf(std::int64_t whole, std::size_t count, std::size_t at);
 // chooses again. None for a job whose lot is of another item.
 void LeaveLot(Job &job, std::string_view itemId, std::uint64_t totes);
 
+// The job's lot cut to the sealed totes of its item the cargo holds, those gone leaving it as LeaveLot
+// has them, the hold's spare totes of the item, beyond the lot, the first to go: what an unload by
+// hand, a delivery or a tote opened for the ship's own use took. Between a job's decisions, since a
+// sale or seizure loads back what it does not sell before its job is read again.
+void ReconcileLot(Job &job, const Cargo &cargo);
+
 // The last price a company paid for an item, a Core::Decimal's raw microcredits per the item's unit,
 // above 0.
 struct PaidPrice

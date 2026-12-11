@@ -1683,6 +1683,57 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A lot unloaded by hand while its policy is off leaves the job, all of it or part")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	const std::string venueId = registry.get<const World::Ship>(ship).dockedAt;
+	REQUIRE_FALSE(venueId.empty());
+
+	// Fixture bootstrap: a job blocked a long while with three totes of tin aboard, and a target no
+	// trade makes, so a job left without its lot blocks rather than buys.
+	registry.get<World::Cargo>(ship).lots = {{"ItemTin", 3}};
+	World::Job &job = hosted.Job();
+	job.phase = World::Phase::Blocked;
+	job.blockage = World::Blockage::NoTrade;
+	job.itemId = "ItemTin";
+	job.sourceId = venueId;
+	job.totes = 3;
+	job.cost = 300;
+	job.charges = 30;
+	job.blockedSince = hosted.world.Clock().Step();
+	job.retry = hosted.world.Clock().Step() + 1'000'000;
+	const std::int64_t target = 1'000'000'000;
+	const auto unload = [&](std::uint64_t totes)
+	{
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, target, 0}) == Result::Succeeded);
+		REQUIRE(
+		    hosted.Run(
+		        kAda, Manifest::Company::kUnload, Manifest::Company::kVersion,
+		        Manifest::Company::Move{"Ship1", venueId, "ItemTin", totes}) == Result::Succeeded);
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, target, 0}) == Result::Succeeded);
+		hosted.world.Step();
+	};
+
+	// A tote unloaded leaves with its share; the job is otherwise as it was.
+	unload(1);
+	CHECK(hosted.Job().phase == World::Phase::Blocked);
+	CHECK(hosted.Job().totes == 2);
+	CHECK(hosted.Job().cost == 200);
+	CHECK(hosted.Job().charges == 20);
+
+	// The rest unloaded leaves no lot, and the job chooses again.
+	unload(2);
+	CHECK(hosted.Job().totes == 0);
+	CHECK(hosted.Job().cost == 0);
+	CHECK(hosted.Job().blockage == World::Blockage::NoTrade);
+	CHECK_FALSE(World::Broken(hosted.Job()));
+}
+
+
 // Ada's ship flown to Deeps, which refines pellets, its policy off and its magazine part spent on the
 // way; her company funded for tin, Deeps' and Briseis's her only reports.
 void ToDeeps(Hosted &hosted)
