@@ -882,6 +882,26 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "A report reads one market's orders, and the same from a world just loaded, its book not yet "
+    "listed")
+{
+	Hosted hosted;
+	hosted.Give("CompanyB", 3);
+	REQUIRE(hosted.Place(kBea, Side::Sell, 2, Credits(500)) == Result::Succeeded);
+	REQUIRE(hosted.Place(kAda, Side::Buy, 1, Credits(1)) == Result::Succeeded);
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	REQUIRE(loaded.world.Registry().ctx().find<World::Books>() == nullptr);
+	const std::uint64_t step = hosted.world.Clock().Step();
+	const World::Report report = Current(hosted, kPhestos, step);
+	CHECK(LineOf(report, kFurs).asks.front() == World::Level{Credits(500), 2});
+	CHECK(LineOf(report, kFurs).bids.front() == World::Level{Credits(1), 1});
+	CHECK(Current(loaded, kPhestos, step) == report);
+	CHECK(Current(loaded, kBriseis, step) == Current(hosted, kBriseis, step));
+}
+
+
 TEST_CASE("The markets' reports are taken in turn, no two in one step")
 {
 	Hosted hosted{true};

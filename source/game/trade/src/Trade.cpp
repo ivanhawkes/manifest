@@ -53,58 +53,6 @@ using World::Kind;
 using World::Side;
 
 
-// The book's orders by venue and item, in the registry's context, kept as each is made and retired,
-// so a post reads its own market's orders and not the whole book's. Not saved: a registry without it,
-// a world just loaded, lists its book on first reading it.
-struct Markets
-{
-	std::map<std::string, std::map<std::string, std::vector<entt::entity>, std::less<>>, std::less<>>
-	    orders;
-};
-
-
-void Listed(entt::registry &registry, entt::entity entity)
-{
-	const auto &order = registry.get<const World::Order>(entity);
-	registry.ctx().get<Markets>().orders[order.venueId][order.itemId].push_back(entity);
-}
-
-
-void Delisted(entt::registry &registry, entt::entity entity)
-{
-	const auto &order = registry.get<const World::Order>(entity);
-	std::vector<entt::entity> &listed =
-	    registry.ctx().get<Markets>().orders[order.venueId][order.itemId];
-	std::erase(listed, entity);
-}
-
-
-Markets &MarketsOf(entt::registry &registry)
-{
-	if (auto *pMarkets = registry.ctx().find<Markets>())
-		return *pMarkets;
-	auto &markets = registry.ctx().emplace<Markets>();
-	for (const auto [entity, order] : registry.view<const World::Order>().each())
-		markets.orders[order.venueId][order.itemId].push_back(entity);
-	registry.on_construct<World::Order>().connect<&Listed>();
-	registry.on_destroy<World::Order>().connect<&Delisted>();
-	return markets;
-}
-
-
-// The market's orders, by entity, in no order.
-std::span<const entt::entity> Listing(
-    entt::registry &registry, std::string_view venueId, std::string_view itemId)
-{
-	const Markets &markets = MarketsOf(registry);
-	const auto venue = markets.orders.find(venueId);
-	if (venue == markets.orders.end())
-		return {};
-	const auto item = venue->second.find(itemId);
-	return item == venue->second.end() ? std::span<const entt::entity>{} : item->second;
-}
-
-
 // A good a venue's broker prices (D-102): its native price, the curve's reference, and the stock it
 // is quoted at, the scenario's seeded totes, at least one.
 struct Good
@@ -755,7 +703,7 @@ Posted Post(
 	std::vector<std::pair<entt::entity, const World::Order *>> makers;
 	std::size_t restingHere = 0;
 	std::uint64_t buying = 0;
-	for (const entt::entity entity : Listing(registry, order.venueId, order.itemId))
+	for (const entt::entity entity : World::Listing(registry, order.venueId, order.itemId))
 	{
 		const auto &resting = registry.get<const World::Order>(entity);
 		if (resting.side == order.side)
@@ -915,7 +863,7 @@ std::vector<const World::Order *> Makers(
     std::uint64_t step)
 {
 	std::vector<const World::Order *> makers;
-	for (const entt::entity entity : Listing(registry, venueId, itemId))
+	for (const entt::entity entity : World::Listing(registry, venueId, itemId))
 		if (const auto &resting = registry.get<const World::Order>(entity);
 		    resting.side != taker && (resting.expiresStep == 0 || step < resting.expiresStep))
 			makers.push_back(&resting);
@@ -1227,7 +1175,7 @@ void Requote(SimWorld &world, const Rules &rules)
 		std::vector<Resting> resting(goods.size());
 		std::int64_t funds = registry.get<const World::Account>(account).balance;
 		for (std::size_t index = 0; index < goods.size(); ++index)
-			for (const entt::entity entity : Listing(registry, venueId, goods[index].itemId))
+			for (const entt::entity entity : World::Listing(registry, venueId, goods[index].itemId))
 				if (const auto &order = registry.get<const World::Order>(entity);
 				    order.ownerKind == Kind::Broker)
 				{
@@ -2518,7 +2466,7 @@ void Register(
     const Content::ContentSet &content)
 {
 	std::shared_ptr<const Rules> rules = MakeRules(world, identities, content);
-	(void)MarketsOf(world.Registry());
+	(void)World::BooksOf(world.Registry());
 	requests.Register<Place>(
 	    std::string{kPlace}, kVersion, Command::ActorKind::Principal,
 	    [rules, &requests](SimWorld &on, const Actor &actor, const Place &place)
@@ -2637,7 +2585,7 @@ void CancelAt(
     const std::string &venueId, const std::string &itemId)
 {
 	std::vector<std::pair<std::uint64_t, entt::entity>> resting;
-	for (const entt::entity entity : Listing(world.Registry(), venueId, itemId))
+	for (const entt::entity entity : World::Listing(world.Registry(), venueId, itemId))
 		if (const auto &order = world.Registry().get<const World::Order>(entity);
 		    order.ownerKind == kind && order.ownerId == id)
 			resting.emplace_back(order.sequence, entity);
@@ -2708,7 +2656,7 @@ std::optional<std::int64_t> PriceForTender(
 	if (!pGood)
 		return std::nullopt;
 	std::optional<std::int64_t> lowest;
-	for (const entt::entity entity : Listing(registry, venueId, itemId))
+	for (const entt::entity entity : World::Listing(registry, venueId, itemId))
 		if (const World::Order &order = registry.get<const World::Order>(entity);
 		    order.side == Side::Sell && (!lowest || order.limit < *lowest))
 			lowest = order.limit;

@@ -118,6 +118,11 @@ refused order writes nothing a trade would", tin at Kaupangr.)
   The traversal is confirmed by inspection. L01 measured publication time for whole snapshots.
   This scan's share of that time is unmeasured.
 - **Effort:** medium, in the world/trade boundary, restore and the report tests.
+**Fixed 2026-12-12** (the venue-and-item index moved to the world module as `World::Books`, with
+`BooksOf` and `Listing`, which trade's matching and requotes use; `World::Capture` reads only the
+venue's lines from it, and every order only in a world just loaded whose book trade has not listed yet,
+which the next trade does. Test: "A report reads one market's orders, and the same from a world just
+loaded, its book not yet listed". Not timed.)
 
 ### 6. [structure] [medium] One hosted world builds the same trade and economy rules six times
 

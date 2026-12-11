@@ -9,6 +9,48 @@
 
 namespace Manifest::World
 {
+namespace
+{
+void Listed(entt::registry &registry, entt::entity entity)
+{
+	const auto &order = registry.get<const Order>(entity);
+	registry.ctx().get<Books>().orders[order.venueId][order.itemId].push_back(entity);
+}
+
+
+void Delisted(entt::registry &registry, entt::entity entity)
+{
+	const auto &order = registry.get<const Order>(entity);
+	std::erase(registry.ctx().get<Books>().orders[order.venueId][order.itemId], entity);
+}
+} // namespace
+
+
+Books &BooksOf(entt::registry &registry)
+{
+	if (auto *pBooks = registry.ctx().find<Books>())
+		return *pBooks;
+	auto &books = registry.ctx().emplace<Books>();
+	for (const auto [entity, order] : registry.view<const Order>().each())
+		books.orders[order.venueId][order.itemId].push_back(entity);
+	registry.on_construct<Order>().connect<&Listed>();
+	registry.on_destroy<Order>().connect<&Delisted>();
+	return books;
+}
+
+
+std::span<const entt::entity> Listing(
+    entt::registry &registry, std::string_view venueId, std::string_view itemId)
+{
+	const Books &books = BooksOf(registry);
+	const auto venue = books.orders.find(venueId);
+	if (venue == books.orders.end())
+		return {};
+	const auto item = venue->second.find(itemId);
+	return item == venue->second.end() ? std::span<const entt::entity>{} : item->second;
+}
+
+
 Report Capture(
     const entt::registry &registry, const Identities &identities, std::string_view venueId,
     std::uint64_t system, std::span<const std::string> itemIds, std::uint64_t observed,
@@ -32,20 +74,30 @@ Report Capture(
 		return line == report.lines.end() ? nullptr : &*line;
 	};
 
-	for (const auto [entity, order] : registry.view<const Order>().each())
+	const auto add = [&](const Order &order, Line &line)
 	{
-		Line *pLine = order.venueId == venueId ? lineOf(order.itemId) : nullptr;
-
 		// An order that no longer matches after the observed step is not in the book it shows.
-		if (!pLine || (order.expiresStep != 0 && order.expiresStep <= observed))
-			continue;
-		std::vector<Level> &side = order.side == Side::Buy ? pLine->bids : pLine->asks;
+		if (order.expiresStep != 0 && order.expiresStep <= observed)
+			return;
+		std::vector<Level> &side = order.side == Side::Buy ? line.bids : line.asks;
 		const auto level = std::ranges::find(side, order.limit, &Level::price);
 		if (level == side.end())
 			side.push_back({order.limit, order.remaining});
 		else
 			level->totes += order.remaining;
+	};
+	if (const Books *pBooks = registry.ctx().find<Books>())
+	{
+		if (const auto venue = pBooks->orders.find(venueId); venue != pBooks->orders.end())
+			for (Line &line : report.lines)
+				if (const auto item = venue->second.find(line.itemId); item != venue->second.end())
+					for (const entt::entity entity : item->second)
+						add(registry.get<const Order>(entity), line);
 	}
+	else
+		for (const auto [entity, order] : registry.view<const Order>().each())
+			if (Line *pLine = order.venueId == venueId ? lineOf(order.itemId) : nullptr)
+				add(order, *pLine);
 	for (Line &line : report.lines)
 	{
 		std::ranges::sort(line.bids, std::greater{}, &Level::price);

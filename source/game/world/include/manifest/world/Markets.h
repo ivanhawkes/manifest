@@ -3,6 +3,8 @@
 #include <entt/entity/registry.hpp>
 
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,11 +15,28 @@
 
 namespace Manifest::World
 {
+// The book's orders by venue and item, in the registry's context once BooksOf has listed them, kept as
+// each order is made and retired, so a reader takes one market's orders and not the whole book's. Not
+// saved: a world just loaded has none until BooksOf lists its book again.
+struct Books
+{
+	std::map<std::string, std::map<std::string, std::vector<entt::entity>, std::less<>>, std::less<>>
+	    orders;
+};
+
+// The world's Books, listed from its orders the first time and kept from then on.
+Books &BooksOf(entt::registry &registry);
+
+// The market's orders, by entity, in no order.
+std::span<const entt::entity> Listing(
+    entt::registry &registry, std::string_view venueId, std::string_view itemId);
+
 // The venue's market as it stands (docs/trading.md, "Market observations"), in its star system's frame,
 // observed at the step, its sales window the steps before it: for each of the goods, in their order,
 // each side's best kReportLevels prices and the totes resting at each, the totes companies bought and
 // sold since the window began and over kDayWindows of them, and its last sale. The world must hold the
-// venue's Market.
+// venue's Market. It reads the venue's orders from the Books where the world keeps them, and every
+// order where it does not yet, as one just loaded.
 Report Capture(
     const entt::registry &registry, const Identities &identities, std::string_view venueId,
     std::uint64_t system, std::span<const std::string> itemIds, std::uint64_t observed,
