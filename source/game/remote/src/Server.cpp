@@ -407,9 +407,8 @@ void Server::Publish()
 		    session.pending,
 		    [&](std::uint64_t sequence)
 		    {
-			    const std::optional<Command::Completed> outcome =
-			        services.requests.Outcome(actor, sequence);
-			    if (outcome)
+			    const Command::Completed *outcome = services.requests.Outcome(actor, sequence);
+			    if (outcome != nullptr)
 				    Send(
 				        m_net, id,
 				        Reply{
@@ -417,7 +416,7 @@ void Server::Publish()
 				            {Command::Receipt::Status::Completed, outcome->result,
 				             outcome->request.order, outcome->step},
 				            services.requests.NextSequence(actor)});
-			    return outcome.has_value();
+			    return outcome != nullptr;
 		    });
 	}
 	const Jettison::Sim::SimWorld &world = m_hosted.World();

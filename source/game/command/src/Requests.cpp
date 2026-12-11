@@ -49,12 +49,14 @@ Receipt Refused(Result result)
 }
 
 
+// The completed run from floor in sequence (Broken), so the sequence is the index.
 const Completed *FindCompleted(const ActorLedger &ledger, std::uint64_t sequence)
 {
-	const auto found = std::ranges::find(
-	    ledger.completed, sequence,
-	    [](const Completed &completed) { return completed.request.sequence; });
-	return found == ledger.completed.end() ? nullptr : &*found;
+	if (sequence < ledger.floor || sequence - ledger.floor >= ledger.completed.size())
+		return nullptr;
+	const Completed &completed = ledger.completed[sequence - ledger.floor];
+	JETTISON_ASSERT(completed.request.sequence == sequence);
+	return &completed;
 }
 
 
@@ -238,13 +240,10 @@ std::uint64_t Requests::NextSequence(const Actor &actor) const
 }
 
 
-std::optional<Completed> Requests::Outcome(const Actor &actor, std::uint64_t sequence) const
+const Completed *Requests::Outcome(const Actor &actor, std::uint64_t sequence) const
 {
 	const auto known = m_actors.find({actor.kind, actor.id});
-	if (known == m_actors.end())
-		return std::nullopt;
-	const Completed *completed = FindCompleted(known->second, sequence);
-	return completed ? std::optional{*completed} : std::nullopt;
+	return known == m_actors.end() ? nullptr : FindCompleted(known->second, sequence);
 }
 
 
@@ -295,7 +294,7 @@ void Requests::Execute(Jettison::Sim::SimWorld &world, const Request &request)
 	ledger.completed.push_back({request, world.Clock().Step(), result});
 	if (ledger.completed.size() > kRetainedResults)
 	{
-		ledger.completed.erase(ledger.completed.begin());
+		ledger.completed.pop_front();
 		ledger.floor = ledger.completed.front().request.sequence;
 	}
 }

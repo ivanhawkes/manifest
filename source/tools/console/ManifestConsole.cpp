@@ -1625,7 +1625,7 @@ std::string ManifestConsole::StepReport(bool stopped)
 	std::vector<std::pair<Command::Actor, std::uint64_t>> unreported;
 	for (auto &[actor, sequence] : m_unreported)
 	{
-		if (const std::optional<Command::Completed> outcome = requests.Outcome(actor, sequence))
+		if (const Command::Completed *outcome = requests.Outcome(actor, sequence))
 			report += std::format(
 			    "\n  {}'s request {}, {}: {} at step {}", actor.id, sequence, outcome->request.command,
 			    Jettison::Reflect::EnumName(outcome->result), outcome->step);

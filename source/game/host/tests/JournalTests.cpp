@@ -325,7 +325,7 @@ TEST_CASE("A world recovered is the one that ran as its last flush left it, and 
 		// Run, answered, and never flushed: a crash now loses it.
 		REQUIRE(hosted.Provision("Ada").status == Receipt::Status::Queued);
 		journal.Advance(hosted.world, 5);
-		CHECK(hosted.requests.Outcome(kOperator, 3).has_value());
+		CHECK(hosted.requests.Outcome(kOperator, 3) != nullptr);
 		CHECK(journal.Head() == 7);
 	}
 
@@ -336,12 +336,12 @@ TEST_CASE("A world recovered is the one that ran as its last flush left it, and 
 	journal.Recover(again.world);
 	CHECK(again.world.Clock().Step() == step);
 	CHECK(again.world.StateHash() == hash);
-	const std::optional<Completed> first = again.requests.Outcome(kOperator, 1);
-	REQUIRE(first.has_value());
+	const Completed *first = again.requests.Outcome(kOperator, 1);
+	REQUIRE(first != nullptr);
 	CHECK(first->result == Result::Succeeded);
 	CHECK(first->step == 0);
-	const std::optional<Completed> second = again.requests.Outcome(kOperator, 2);
-	REQUIRE(second.has_value());
+	const Completed *second = again.requests.Outcome(kOperator, 2);
+	REQUIRE(second != nullptr);
 	CHECK(second->result == Result::AlreadyProvisioned);
 	CHECK(second->step == 601);
 
@@ -393,8 +393,8 @@ TEST_CASE(
 		CHECK(Refusal(scratch, again).empty());
 		CHECK(again.world.Clock().Step() == 130);
 		CHECK(again.world.StateHash() == hash);
-		const std::optional<Completed> outcome = again.requests.Outcome(kOperator, 1);
-		REQUIRE(outcome.has_value());
+		const Completed *outcome = again.requests.Outcome(kOperator, 1);
+		REQUIRE(outcome != nullptr);
 		CHECK(outcome->result == Result::Succeeded);
 	};
 	recovers();
@@ -521,8 +521,8 @@ TEST_CASE(
 	CHECK(journal.Head() == 1);
 	journal.Recover(again.world);
 	CHECK(again.world.Clock().Step() == 1);
-	const std::optional<Completed> outcome = again.requests.Outcome(kOperator, 1);
-	REQUIRE(outcome.has_value());
+	const Completed *outcome = again.requests.Outcome(kOperator, 1);
+	REQUIRE(outcome != nullptr);
 	CHECK(outcome->result == Result::Succeeded);
 	CHECK(outcome->step == 0);
 }
@@ -593,8 +593,8 @@ TEST_CASE(
 		REQUIRE(hosted.Provision("Ada").status == Receipt::Status::Queued);
 		journal.Stop(hosted.world);
 		CHECK(hosted.world.Clock().Step() == 11);
-		const std::optional<Completed> outcome = hosted.requests.Outcome(kOperator, 1);
-		REQUIRE(outcome.has_value());
+		const Completed *outcome = hosted.requests.Outcome(kOperator, 1);
+		REQUIRE(outcome != nullptr);
 		CHECK(outcome->result == Result::Succeeded);
 		CHECK(outcome->step == 10);
 		CHECK(journal.Head() == 1);

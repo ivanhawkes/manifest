@@ -277,8 +277,8 @@ TEST_CASE("Nothing runs before its step, and the second of two conflicting reque
 
 	hosted.world.Step();
 	CHECK(hosted.Balance() == 20);
-	const std::optional<Completed> bea = hosted.requests.Outcome(kBea, 1);
-	const std::optional<Completed> ada = hosted.requests.Outcome(kAda, 1);
+	const Completed *bea = hosted.requests.Outcome(kBea, 1);
+	const Completed *ada = hosted.requests.Outcome(kAda, 1);
 	REQUIRE(bea);
 	REQUIRE(ada);
 	CHECK(bea->result == Result::Succeeded);

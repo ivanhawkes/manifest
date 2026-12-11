@@ -69,6 +69,7 @@ in the ledger. This removes the two lists that admission, execution and loading 
   console result consumers and the SDK's sequence contract at `Archive.h:89`. The prune and
   save round-trip case at `CommandTests.cpp:328` checks the retention boundary. Wall time unmeasured.
 - **Effort:** small, in the ledger and completion readers, with the existing retention and replay tests.
+**Fixed 2026-12-12** (an actor's completed requests are a `std::deque`, pruned with `pop_front` and found by `sequence - floor`; `Requests::Outcome` returns a pointer to the completed request rather than a copy with its payload, the server, console and tests reading it in place. The archive writes a deque as it wrote the vector, so saves and pins are unchanged. Tests: `command`'s retention and save cases and every suite linking it pass, no pin moved.)
 
 ### 4. [docs] [medium] The command inventory omits steering and other live commands
 

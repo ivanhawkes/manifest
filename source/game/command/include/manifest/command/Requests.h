@@ -154,8 +154,9 @@ class Requests final : public Jettison::Sim::WorldService
 	// The sequence an actor submits next, advertised on reconnect: 1 for one never seen.
 	std::uint64_t NextSequence(const Actor &actor) const;
 
-	// None for a sequence pending, pruned or never admitted.
-	std::optional<Completed> Outcome(const Actor &actor, std::uint64_t sequence) const;
+	// The request as it completed, held until the next step or load: null for a sequence pending,
+	// pruned or never admitted.
+	const Completed *Outcome(const Actor &actor, std::uint64_t sequence) const;
 
 	// The world's handler for a Request, as admission queued it or a replay delivers it. A replayed
 	// request admitted after the start the replay began from advances its actor's ledger here, so

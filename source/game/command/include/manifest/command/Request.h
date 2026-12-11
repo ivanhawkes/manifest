@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -138,7 +139,9 @@ struct ActorLedger
 	std::string id;
 	std::uint64_t next{1};
 	std::uint64_t floor{1};
-	std::vector<Completed> completed;
+
+	// A deque, as each completion past retention drops the oldest.
+	std::deque<Completed> completed;
 	std::vector<Request> pending;
 };
 

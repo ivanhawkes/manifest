@@ -695,8 +695,8 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	{
 		const auto was = hosted.services.requests.Outcome(kAda, sequence);
 		const auto is = restored.services.requests.Outcome(kAda, sequence);
-		REQUIRE(was.has_value());
-		REQUIRE(is.has_value());
+		REQUIRE(was != nullptr);
+		REQUIRE(is != nullptr);
 		CHECK(is->result == was->result);
 		CHECK(is->step == was->step);
 	}
