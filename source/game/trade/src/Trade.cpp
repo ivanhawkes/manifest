@@ -374,34 +374,15 @@ std::shared_ptr<const Rules> MakeRules(
 			hosted.goodIndex.emplace(hosted.goods[at].itemId, at);
 	}
 
-	const std::optional<std::uint64_t> life = Jettison::Time::StepsFor(
-	    content.tuning.market.orderLifeSeconds, world.FixedStep(), Jettison::Time::StepRounding::Exact);
-	if (!life)
-		throw std::invalid_argument{std::format(
-		    "market.orderLifeSeconds, {}, is not a whole number of {} s steps",
-		    content.tuning.market.orderLifeSeconds, world.FixedStep())};
+	const World::MarketSteps market = World::MarketStepsOf(world.FixedStep(), content.tuning.market);
 	const World::Periods periods =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
-	rules->lifeSteps = *life;
+	rules->lifeSteps = market.lifeSteps;
 	rules->turnSteps = periods.turnSteps;
 	rules->daySteps = periods.daySteps;
-	rules->windowSteps = SalesWindowSteps(world, content);
-	const std::optional<std::uint64_t> delay = Jettison::Time::StepsFor(
-	    content.tuning.market.reportDelaySeconds, world.FixedStep(),
-	    Jettison::Time::StepRounding::Exact);
-	if (!delay || *delay == 0)
-		throw std::invalid_argument{std::format(
-		    "market.reportDelaySeconds, {}, is not a whole number of {} s steps above 0",
-		    content.tuning.market.reportDelaySeconds, world.FixedStep())};
-	rules->reportSteps = *delay;
-	const std::optional<std::uint64_t> far = Jettison::Time::StepsFor(
-	    content.tuning.market.farReportDelaySeconds, world.FixedStep(),
-	    Jettison::Time::StepRounding::Exact);
-	if (!far || *far == 0 || *far % *delay != 0)
-		throw std::invalid_argument{std::format(
-		    "market.farReportDelaySeconds, {}, is not a whole number of market.reportDelaySeconds, {}",
-		    content.tuning.market.farReportDelaySeconds, content.tuning.market.reportDelaySeconds)};
-	rules->olderReports = static_cast<std::size_t>(*far / *delay - 1);
+	rules->windowSteps = market.windowSteps;
+	rules->reportSteps = market.reportSteps;
+	rules->olderReports = market.olderReports;
 	rules->feeBps = content.tuning.market.listingFeeBps;
 	rules->spreadBps = content.tuning.brokers.spreadBps;
 	return rules;
@@ -2388,19 +2369,6 @@ void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint
 		}
 }
 } // namespace
-
-
-std::uint64_t SalesWindowSteps(const SimWorld &world, const Content::ContentSet &content)
-{
-	const double seconds = content.tuning.market.salesWindowSeconds;
-	const std::optional<std::uint64_t> window =
-	    Jettison::Time::StepsFor(seconds, world.FixedStep(), Jettison::Time::StepRounding::Exact);
-	if (!window || *window == 0)
-		throw std::invalid_argument{std::format(
-		    "market.salesWindowSeconds, {}, is not a whole number of {} s steps above 0", seconds,
-		    world.FixedStep())};
-	return *window;
-}
 
 
 World::Report Capture(

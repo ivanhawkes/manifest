@@ -143,11 +143,6 @@ std::optional<std::int64_t> PerTote(std::int64_t limit, double unitsPerTote, int
 // The payloads, with Reflect. Safe to call again.
 void RegisterTypes();
 
-// The content's sales window in the world's steps. Throws std::invalid_argument for one that is not
-// a whole number of them above 0.
-std::uint64_t SalesWindowSteps(
-    const Jettison::Sim::SimWorld &world, const Content::ContentSet &content);
-
 // The report of the venue's market as the world holds it now, observed at the step: the venue's goods
 // in its market's order, each side's best World::kReportLevels prices that still match after that step
 // and the totes resting at each, the totes companies bought and sold since the window began and over

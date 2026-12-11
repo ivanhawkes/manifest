@@ -51,6 +51,8 @@ tuning change cannot turn a successful validation into a server abort.
   cover refusals at registration. `source/apps/manifest/CMakeLists.txt:59` shows the pack check.
 - **Effort:** medium, across tuning validation, host registration and the validator tests.
 
+**Fixed 2026-12-11** (`World::MarketStepsOf` beside `PeriodsOf` converts the market's timings, Trade registers with both at the world's step and `Host::Validate` runs both at `Host::kFixedStep`, refusing in the world phase as a session does; the host suite's 1,500-over-600-second case failed before the fix, and both it and trade's take 300-second reports).
+
 ### 3. [bug] [medium] Same-named bodies in different systems share cached journeys
 
 - **Where:** `source/game/content/src/Content.cpp:699` (`RoutesOf`) and `:1894` (`RouteTo`),

@@ -532,6 +532,27 @@ TEST_CASE("A hosted game describes its session's own files, though its pack be r
 }
 
 
+TEST_CASE(
+    "The validator holds the market's cadence to the host's steps as the world's registration does")
+{
+	// A far report delay that is not a whole number of report delays: the world refuses it.
+	const Jettison::Test::Scratch cadence{Manifest::Test::ScratchName("host")};
+	cadence.Put(
+	    "defs/tuning/balance.patch.yaml", "version: 1\nmarket: {farReportDelaySeconds: 1500}\n");
+	const Manifest::Host::Options options = OptionsFor(MANIFEST_MOD_DIRECTORY, {cadence.Directory()});
+	CheckFails(
+	    options, Phase::World, {},
+	    "market.farReportDelaySeconds, 1500, is not a whole number of market.reportDelaySeconds, 600");
+
+	// Reports twice as often make it one.
+	cadence.Put(
+	    "defs/tuning/balance.patch.yaml",
+	    "version: 1\nmarket: {farReportDelaySeconds: 1500, reportDelaySeconds: 300}\n");
+	CHECK_NOTHROW((void)Manifest::Host::Validate(options));
+	CHECK_NOTHROW((void)Manifest::Host::Start(options));
+}
+
+
 TEST_CASE("Overlays mount over the package in order, each as the shell mounts a mod")
 {
 	const std::filesystem::path overlays = MANIFEST_HOST_OVERLAYS;

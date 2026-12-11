@@ -25,6 +25,7 @@
 #include <manifest/procurement/Procurement.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
 namespace Manifest::Host
@@ -266,7 +267,21 @@ Content::ContentSet Validate(const Options &options)
 			throw StartupError{Phase::Mount, mount.source, problem.what()};
 		}
 	Jettison::Sim::DefinitionRegistry definitions{files};
-	return LoadContent(files, Jettison::Host::DescribePackages(files), definitions, options.scenario);
+	Content::ContentSet content =
+	    LoadContent(files, Jettison::Host::DescribePackages(files), definitions, options.scenario);
+
+	// The timings in the host's steps, worked out as the world's registration works them out, and
+	// refused as a session refuses them.
+	try
+	{
+		(void)World::PeriodsOf(kFixedStep, content.tuning.economy.intervalSeconds);
+		(void)World::MarketStepsOf(kFixedStep, content.tuning.market);
+	}
+	catch (const std::invalid_argument &problem)
+	{
+		throw StartupError{Phase::World, {}, problem.what()};
+	}
+	return content;
 }
 
 

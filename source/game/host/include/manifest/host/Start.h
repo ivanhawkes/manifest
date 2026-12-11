@@ -97,8 +97,9 @@ Services HostedServices(Jettison::Host::Game &game);
 // HostedServices does, and as Jettison::Host::DescribeWorldContent does.
 Jettison::Host::WorldContent HostedContent(Jettison::Host::Game &game);
 
-// What Start loads, with no world: the same sources, package rules and content set, failing as
-// Start fails. The validator's check.
+// What Start loads, with no world: the same sources, package rules and content set, and the timings
+// in the steps of Start's world as its registration works them out (World::PeriodsOf,
+// World::MarketStepsOf), failing as Start fails. The validator's check.
 Content::ContentSet Validate(const Options &options);
 
 // The world content of the sources, mounted as Start mounts them, with no world: what a client

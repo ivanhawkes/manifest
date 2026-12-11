@@ -24,6 +24,7 @@
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Pricing.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;
@@ -650,9 +651,26 @@ TEST_CASE("An order life or a turn that is not whole steps refuses to start")
 	CHECK_THROWS_WITH_AS(
 	    Register(world, requests, identities, content), doctest::Contains("orderLifeSeconds"),
 	    std::invalid_argument);
+	Manifest::Content::MarketTuning market = content.tuning.market;
+	market.orderLifeSeconds = 0.0;
 	CHECK_THROWS_WITH_AS(
-	    SalesWindowSteps(world, content), doctest::Contains("salesWindowSeconds"),
+	    World::MarketStepsOf(world.FixedStep(), market), doctest::Contains("salesWindowSeconds"),
 	    std::invalid_argument);
+}
+
+
+TEST_CASE("A far report delay that is not a whole number of report delays refuses to start")
+{
+	Manifest::Content::ContentSet content = Trading();
+	content.tuning.market.farReportDelaySeconds = 1500.0;
+	CHECK_THROWS_WITH_AS(
+	    Hosted(false, content),
+	    "market.farReportDelaySeconds, 1500, is not a whole number of market.reportDelaySeconds, 600",
+	    std::invalid_argument);
+
+	// Reports twice as often make it one.
+	content.tuning.market.reportDelaySeconds = 300.0;
+	CHECK_NOTHROW(Hosted(false, content));
 }
 
 
@@ -797,7 +815,7 @@ World::Report Current(const Hosted &hosted, std::string_view venue, std::uint64_
 {
 	return Capture(
 	    hosted.world.Registry(), hosted.identities, Venue(venue), observed,
-	    SalesWindowSteps(hosted.world, Trading()));
+	    World::MarketStepsOf(hosted.world.FixedStep(), Trading().tuning.market).windowSteps);
 }
 } // namespace
 
@@ -879,7 +897,8 @@ TEST_CASE(
 {
 	Hosted hosted{true};
 	Provision(hosted, "Dee");
-	const std::uint64_t window = SalesWindowSteps(hosted.world, Trading());
+	const std::uint64_t window =
+	    World::MarketStepsOf(hosted.world.FixedStep(), Trading().tuning.market).windowSteps;
 	REQUIRE(window == 3600);
 
 	const World::Report quoted = ReportOf(hosted, "Dee", kPhestos);
