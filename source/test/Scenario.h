@@ -21,7 +21,7 @@ inline const Content::ContentSet &Scenario(const std::string &name)
 		Jettison::Vfs::FileSystem files;
 		files.AddMount({"manifest", MANIFEST_MOD_DIRECTORY});
 		Jettison::Sim::DefinitionRegistry definitions{files};
-		found = loaded.emplace(name, Content::LoadScenario(files, definitions, name)).first;
+		found = loaded.emplace(name, Content::LoadScenario(definitions, name)).first;
 	}
 	return found->second;
 }

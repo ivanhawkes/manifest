@@ -21,11 +21,6 @@
 #include <manifest/effects/ShipStats.h>
 #include <manifest/universe/Universe.h>
 
-namespace Jettison::Vfs
-{
-class FileSystem;
-}
-
 namespace Jettison::Sim
 {
 class DefinitionRegistry;
@@ -108,21 +103,17 @@ struct ContentSet
 	ContentIdentity identity;
 };
 
-// Loads every definition type into the registry, which reads through the file system, holds the
+// Loads every definition type into the registry, which reads through its file system, holds the
 // whole set to the schema's rules (docs/content.md, "Loading and validation"), every game mode
 // included, and builds the content set for the mode, a game-mode record's name. The defaults one field
 // takes from another (an empty skill display name is its ID) are filled in the set, not the registry.
 // Throws Jettison::Serialise::FormatError for a record that does not read, and ContentError for a
 // broken rule; the registry is then to be discarded.
-ContentSet LoadContent(
-    const Jettison::Vfs::FileSystem &files, Jettison::Sim::DefinitionRegistry &registry,
-    std::string_view gameMode);
+ContentSet LoadContent(Jettison::Sim::DefinitionRegistry &registry, std::string_view gameMode);
 
 // The same for a scenario, a scenario record's name: the set is for its game mode, and its name is
 // in the set's identity. What a host and the validator run.
-ContentSet LoadScenario(
-    const Jettison::Vfs::FileSystem &files, Jettison::Sim::DefinitionRegistry &registry,
-    std::string_view scenario);
+ContentSet LoadScenario(Jettison::Sim::DefinitionRegistry &registry, std::string_view scenario);
 
 // The same as LoadContent, over the sources mounted read-only in order, a later one over an earlier, in
 // a file system and a registry of its own that are gone when it returns: a failure anywhere leaves

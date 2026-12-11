@@ -105,6 +105,8 @@ tuning change cannot turn a successful validation into a server abort.
   duplicated selection in `../jettison/docs/reviews/vfs.md:193`.
 - **Effort:** medium, in the SDK registry, its Manifest callers and the layer-reporting test.
 
+**Fixed 2026-12-11** (with Jettison `cdebd54c`'s `DefinitionRegistry::Sources`: `Checker` names a record's layers from the registry, `ReadLayers` is gone from content, and `LoadContent` and `LoadScenario` take the registry alone, its file system being the one it read).
+
 ## Looked at and sound
 
 - The locked `clang-debug` build passed, validating all three scenarios from the directory and pack

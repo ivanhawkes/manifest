@@ -458,7 +458,7 @@ void ClientGame::Attach(Jettison::Sim::SimWorld &world)
 			contents = [this](std::string_view scenario)
 			{
 				Jettison::Sim::DefinitionRegistry definitions{*m_pAssets};
-				return Content::LoadScenario(*m_pAssets, definitions, scenario);
+				return Content::LoadScenario(definitions, scenario);
 			};
 		m_model.emplace(
 		    *m_pRemote,

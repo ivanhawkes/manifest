@@ -109,34 +109,31 @@ std::optional<double> PackedUnitsPerCubicMetre(const Core::ItemNode &item)
 class Checker
 {
   public:
-	explicit Checker(const Jettison::Vfs::FileSystem &files) : m_files{files}
+	explicit Checker(const Jettison::Sim::DefinitionRegistry &registry) : m_registry{registry}
 	{
 	}
 
 
 	// Names the record a failure is reported against.
-	void At(
-	    std::string_view directory, std::string_view name, std::string_view type, std::string_view id)
+	void At(const DefinitionType &type, std::string_view name, std::string_view id)
 	{
-		m_directory = directory;
+		m_type = type.type;
+		m_directory = type.directory;
 		m_name = name;
-		m_type = type;
+		m_format = type.migrations.Format();
 		m_id = id;
 	}
 
 
-	// The layers the registry read a record of the current type from: the topmost whole file, then
-	// the patches at or above its mount, in mount order. A layer under the whole file was replaced,
-	// and gave nothing.
+	// The layers the registry read a record of the current type from, as it selected them
+	// (DefinitionRegistry::Sources): the topmost whole file, then the patches over it.
 	std::string Layers(std::string_view name) const
 	{
-		const std::string path = std::format("{}/{}", m_directory, name);
-		const std::vector<Jettison::Vfs::Layer> wholes = m_files.ReadLayers(path + ".yaml");
-		const std::size_t top = wholes.empty() ? 0 : wholes.back().mount;
-		std::string layers = wholes.empty() ? "" : m_files.Mounts()[top].name;
-		for (const Jettison::Vfs::Layer &patch : m_files.ReadLayers(path + ".patch.yaml"))
-			if (patch.mount >= top)
-				layers += std::format(", {} (patch)", m_files.Mounts()[patch.mount].name);
+		const auto &mounts = m_registry.Files().Mounts();
+		std::string layers;
+		for (const Jettison::Sim::DefinitionSource &source : m_registry.Sources(m_type, name))
+			layers += source.patch ? std::format(", {} (patch)", mounts[source.mount].name)
+			                       : mounts[source.mount].name;
 		return layers;
 	}
 
@@ -146,15 +143,16 @@ class Checker
 		if (holds)
 			return;
 		throw ContentError{std::format(
-		    "{}/{}.yaml: {} '{}': {} {} (from {})", m_directory, m_name, m_type, m_id, field, problem,
+		    "{}/{}.yaml: {} '{}': {} {} (from {})", m_directory, m_name, m_format, m_id, field, problem,
 		    Layers(m_name))};
 	}
 
   private:
-	const Jettison::Vfs::FileSystem &m_files;
+	const Jettison::Sim::DefinitionRegistry &m_registry;
+	entt::meta_type m_type;
 	std::string m_directory;
 	std::string m_name;
-	std::string m_type;
+	std::string m_format;
 	std::string m_id;
 };
 
@@ -170,8 +168,7 @@ const DefinitionType &TypeOf(const entt::meta_type &type)
 
 template <typename T> void At(Checker &checker, std::string_view name, std::string_view id)
 {
-	const DefinitionType &type = TypeOf(entt::resolve<T>());
-	checker.At(type.directory, name, type.migrations.Format(), id);
+	checker.At(TypeOf(entt::resolve<T>()), name, id);
 }
 
 
@@ -1763,11 +1760,11 @@ void CheckScenarios(
 
 
 // Loads every definition type and holds the whole set to its rules.
-void LoadChecked(const Jettison::Vfs::FileSystem &files, Jettison::Sim::DefinitionRegistry &registry)
+void LoadChecked(Jettison::Sim::DefinitionRegistry &registry)
 {
 	LoadDefinitions(registry);
 
-	Checker checker{files};
+	Checker checker{registry};
 	CheckAges(checker, registry);
 	CheckCategories(checker, registry);
 	CheckItems(checker, registry);
@@ -1873,20 +1870,16 @@ const std::vector<Jump> *RouteTo(
 }
 
 
-ContentSet LoadContent(
-    const Jettison::Vfs::FileSystem &files, Jettison::Sim::DefinitionRegistry &registry,
-    std::string_view gameMode)
+ContentSet LoadContent(Jettison::Sim::DefinitionRegistry &registry, std::string_view gameMode)
 {
-	LoadChecked(files, registry);
+	LoadChecked(registry);
 	return Build(registry, gameMode, {});
 }
 
 
-ContentSet LoadScenario(
-    const Jettison::Vfs::FileSystem &files, Jettison::Sim::DefinitionRegistry &registry,
-    std::string_view scenario)
+ContentSet LoadScenario(Jettison::Sim::DefinitionRegistry &registry, std::string_view scenario)
 {
-	LoadChecked(files, registry);
+	LoadChecked(registry);
 	const auto *pScenario = registry.Find<ScenarioDefinition>(scenario);
 	if (pScenario == nullptr)
 		throw ContentError{std::format(
@@ -1902,7 +1895,7 @@ ContentSet LoadContent(std::span<const Jettison::Vfs::Mount> sources, std::strin
 	for (const Jettison::Vfs::Mount &source : sources)
 		files.AddMount({source.name, source.source});
 	Jettison::Sim::DefinitionRegistry registry{files};
-	return LoadContent(files, registry, gameMode);
+	return LoadContent(registry, gameMode);
 }
 
 
