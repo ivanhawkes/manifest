@@ -1826,6 +1826,22 @@ TEST_CASE("A player governor forgives what a company owes its region of its fine
 	const std::int64_t others = owedTo("RegionPhestosDeeps");
 	REQUIRE(others > 0);
 
+	// The debt is on the region's view to its governor and the Administrator alone.
+	const auto view = [&](const Actor &actor)
+	{
+		const Manifest::Query::Snapshot snapshot =
+		    Manifest::Query::Observe(hosted.world, hosted.services.identities, actor);
+		const auto found =
+		    std::ranges::find(snapshot.regions, vale, &Manifest::Query::RegionView::regionId);
+		REQUIRE(found != snapshot.regions.end());
+		return *found;
+	};
+	const std::vector<Manifest::Query::FineOwed> debt{{"Company1", owed}};
+	CHECK(view(kAda).owed == debt);
+	CHECK(view(kHost).owed == debt);
+	CHECK(view(kBea).owed.empty());
+	CHECK(view(kBea).pardons.empty());
+
 	// Another region's debt, a company that owes nothing and a region that is no one's are refused.
 	CHECK(forgive("RegionNowhere", "Company1") == Result::UnknownTarget);
 	CHECK(forgive(vale, "CompanyNobody") == Result::UnknownTarget);
@@ -1842,6 +1858,14 @@ TEST_CASE("A player governor forgives what a company owes its region of its fine
 	CHECK(fines.pardons.front().companyId == "Company1");
 	CHECK(fines.pardons.front().credits == owed);
 	CHECK(forgive(vale, "Company1") == Result::UnknownTarget);
+
+	// Off every view, and the pardon public.
+	for (const Actor &actor : {kAda, kHost, kBea})
+	{
+		const Manifest::Query::RegionView seen = view(actor);
+		CHECK(seen.owed.empty());
+		CHECK(seen.pardons == fines.pardons);
+	}
 
 	Pulse loaded;
 	loaded.world.Load(hosted.world.Save());

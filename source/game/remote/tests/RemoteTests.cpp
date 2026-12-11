@@ -97,7 +97,8 @@ TEST_CASE("an endpoint is a host and a port from 1 to 65535, split at the last c
 }
 
 
-TEST_CASE("a snapshot crosses the wire whole, its policies, jobs, bids and tenders with the rest")
+TEST_CASE(
+    "a snapshot crosses the wire whole, its policies, jobs, bids, tenders and fines with the rest")
 {
 	namespace World = Manifest::World;
 	namespace Query = Manifest::Query;
@@ -130,6 +131,12 @@ TEST_CASE("a snapshot crosses the wire whole, its policies, jobs, bids and tende
 	snapshot.companies = {company};
 	snapshot.tenders = {{"Tender1", tender}};
 	snapshot.tendersAt = "VenueJorvik";
+	Query::RegionView region;
+	region.regionId = "RegionPhestosVale";
+	region.overrideFineBps = 12'000;
+	region.pardons = {{"Company2", 40, 9}};
+	region.owed = {{"Company1", 80}};
+	snapshot.regions = {region};
 	const Jettison::Serialise::FormatVersion version{kVersion};
 	CHECK(
 	    Jettison::Serialise::BinaryArchive::Read<Query::Snapshot>(

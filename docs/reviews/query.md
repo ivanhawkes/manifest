@@ -63,6 +63,7 @@ sale.
   `source/apps/client/src/ClientModel.cpp:535`, and the registrations at
   `source/game/remote/src/Protocol.cpp:77` and `:94`. Both fields are present in the current code.
 - **Effort:** small, in the travel and remote suites.
+**Fixed 2026-12-12** (the travel test "A player governor forgives what a company owes its region of its fines, and it is kept" checks the region's view to the governor, the Administrator and a second player before and after forgiveness, the debt seen by the first two alone and the pardon by all; the remote test "a snapshot crosses the wire whole, its policies, jobs, bids, tenders and fines with the rest" round-trips a region with both fields populated).
 
 ### 4. [docs] [medium] The query contract describes the old market coverage and overstates delivery cadence
 
