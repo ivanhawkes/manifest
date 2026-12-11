@@ -129,6 +129,7 @@ forget a different request whose outcome is still unknown.
   times out. The server uses that helper synchronously, and `main.cpp:373` accounts for the elapsed
   time only after it returns. No two-client timing test was run.
 - **Effort:** small for a busy reply and a contention test. Moving durable writes needs a larger change.
+**Fixed 2026-12-12** (`EditTokens` takes how long to wait for the lock, `kTokenLockWait` by default for the CLI, console and Discord; the server's admin edits wait for none and answer "being changed" at once. Moving durable writes off the loop is left until the L01 profile shows a stall. Test: the admin account case in `remote` holds the lock and checks the refusal comes in under half the tools' wait.)
 
 ## Looked at and sound
 

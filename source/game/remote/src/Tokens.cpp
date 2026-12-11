@@ -25,8 +25,7 @@ constexpr Jettison::Serialise::FormatVersion kTokenFileVersion{1};
 // An email's most bytes, as the mail standards bound an address.
 constexpr std::size_t kMaxEmailBytes = 254;
 
-// How long and how often an edit waits for another's lock on the file.
-constexpr std::chrono::milliseconds kLockWait{2'000};
+// How often an edit tries again for another's lock on the file.
 constexpr std::chrono::milliseconds kLockRetry{20};
 
 
@@ -100,11 +99,13 @@ void WriteTokens(const std::filesystem::path &path, const TokenFile &file)
 }
 
 
-void EditTokens(const std::filesystem::path &path, const std::function<void(TokenFile &)> &change)
+void EditTokens(
+    const std::filesystem::path &path, const std::function<void(TokenFile &)> &change,
+    std::chrono::milliseconds wait)
 {
 	std::filesystem::path lockPath = path;
 	lockPath += ".lock";
-	const auto until = std::chrono::steady_clock::now() + kLockWait;
+	const auto until = std::chrono::steady_clock::now() + wait;
 	std::optional<Jettison::Core::FileLock> lock = Jettison::Core::FileLock::TryAcquire(lockPath);
 	while (!lock && std::chrono::steady_clock::now() < until)
 	{

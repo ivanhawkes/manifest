@@ -201,7 +201,9 @@ An admin account is made, locked out, demoted or deleted only here, on the serve
 A ban is kept as BLAKE2b of the file's `secret` and the email or username, trimmed and in lower
 case, so the file names no one banned to one who guesses addresses, and a ban outlives the account
 it came from. Each command takes `tokens.yaml.lock` beside the file while it reads, changes and
-writes it (`Remote::EditTokens`), so the CLI and the server never write over each other.
+writes it (`Remote::EditTokens`), so the CLI and the server never write over each other. A tool waits
+up to two seconds for another's lock (`kTokenLockWait`); the server, whose loop steps the world,
+waits for none, and refuses an admin's edit that finds the file being changed.
 
 A running server reads the file again when it changes. It closes, as `Revoked`, every session whose
 token is gone or replaced or whose account is deleted, and as `LockedOut` every one whose account is

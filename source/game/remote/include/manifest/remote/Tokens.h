@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -56,6 +57,10 @@ struct TokenFile
 	std::vector<std::string> retired{};
 };
 
+// How long a tool's edit of the token file waits for another's lock on it: long enough for another
+// tool's durable write.
+inline constexpr std::chrono::milliseconds kTokenLockWait{2'000};
+
 // Throws std::runtime_error naming the file when it cannot be read or is not a token file.
 TokenFile ReadTokens(const std::filesystem::path &path);
 
@@ -65,10 +70,12 @@ void WriteTokens(const std::filesystem::path &path, const TokenFile &file);
 
 // The file read, changed and written again while its lock file, the path with ".lock" added, is held
 // (Jettison::Core::FileLock), so the CLI, the console and the server never write over each other's
-// change; a file not there is changed from empty. Waits for the lock up to two seconds. Throws what
-// the change throws, writing nothing, and std::runtime_error naming the file when the lock is not had
-// or the file cannot be read or written.
-void EditTokens(const std::filesystem::path &path, const std::function<void(TokenFile &)> &change);
+// change; a file not there is changed from empty. Waits for the lock up to wait: the server's loop,
+// which steps the world, waits for none. Throws what the change throws, writing nothing, and
+// std::runtime_error naming the file when the lock is not had or the file cannot be read or written.
+void EditTokens(
+    const std::filesystem::path &path, const std::function<void(TokenFile &)> &change,
+    std::chrono::milliseconds wait = kTokenLockWait);
 
 // The credential the token matches, compared in constant time; none for a token issued to nobody.
 std::optional<Credential> Resolve(const TokenFile &file, std::string_view token);

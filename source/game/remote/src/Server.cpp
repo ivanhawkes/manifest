@@ -559,7 +559,8 @@ void Server::Account(Jettison::Net::SessionId id, const Session &session, const 
 				        .ban = request.ban};
 				    reply.token = RunAccountCommand(file, command);
 				    viewed(file);
-			    });
+			    },
+			    std::chrono::milliseconds::zero());
 		Jettison::Core::Log(
 		    Jettison::Core::Severity::Info, kServer, "{}: account {} {}", sender.id, request.verb,
 		    request.accountId);

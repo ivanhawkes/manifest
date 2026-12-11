@@ -645,6 +645,21 @@ TEST_CASE("an admin's client runs the account commands on players alone, and a p
 	const TokenFile after = ReadTokens(served.tokens.Path());
 	CHECK(Banned(after, "cyd@example.org"));
 	CHECK(after.retired == std::vector<std::string>{"Cyd"});
+
+	// While another holds the file's lock, an edit is refused at once, the server's loop waiting for
+	// none, and is done once the lock is let go.
+	std::filesystem::path lockPath = served.tokens.Path();
+	lockPath += ".lock";
+	{
+		const std::optional<Jettison::Core::FileLock> held =
+		    Jettison::Core::FileLock::TryAcquire(lockPath);
+		REQUIRE(held);
+		const auto from = std::chrono::steady_clock::now();
+		const AccountReply busy = ask(admin, "unlock", "Bea");
+		CHECK(std::chrono::steady_clock::now() - from < kTokenLockWait / 2);
+		CHECK(busy.refusal.find("is being changed") != std::string::npos);
+	}
+	CHECK(ask(admin, "unlock", "Bea").refusal.empty());
 }
 
 
