@@ -1406,14 +1406,24 @@ TEST_CASE("Refuelling buys a tote of pellets for a hold with none, where the ven
 	        kHost, Company::kProvision, Company::kVersion,
 	        Company::Provision{"Bea", "Bea", "Bea Co", "Kestrel"}) == Result::Succeeded);
 	registry.get<World::Stock>(hosted.services.identities.Find(Kind::Company, "Company2")).holdings = {
-	    {std::string{kPhestos}, "ItemFusionPellets", 1, 0}};
-	constexpr std::int64_t kPelletPrice = 1200'000'000;
-	REQUIRE(
-	    hosted.Run(
-	        kBea, Manifest::Trade::kPlace, Manifest::Trade::kVersion,
-	        Manifest::Trade::Place{
-	            std::string{kPhestos}, "ItemFusionPellets", World::Side::Sell, 1, kPelletPrice}) ==
-	    Result::Succeeded);
+	    {std::string{kPhestos}, "ItemFusionPellets", 0, 1}};
+
+	// Bea's tote on offer at Phestos, written straight to the book: Place refuses an item Phestos's
+	// market does not list, and refuelling buys whatever rests there.
+	World::Order offer;
+	offer.ownerKind = Kind::Company;
+	offer.ownerId = "Company2";
+	offer.venueId = kPhestos;
+	offer.itemId = "ItemFusionPellets";
+	offer.side = World::Side::Sell;
+	offer.limit = 1200'000'000;
+	offer.totes = 1;
+	offer.remaining = 1;
+	World::Identities &identities = hosted.services.identities;
+	std::string id = identities.MustIssue(Kind::Order);
+	offer.sequence = identities.LastIssued(Kind::Order);
+	registry.emplace<World::Order>(
+	    identities.MustCreate(registry, Kind::Order, std::move(id)), std::move(offer));
 	hosted.Fuel().pellets = 2.5;
 
 	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
