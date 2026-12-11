@@ -4,9 +4,8 @@
 #include <functional>
 
 #include <jettison/core/Assert.h>
+#include <jettison/core/Sorted.h>
 #include <jettison/sim/Snapshot.h>
-
-#include <manifest/types/Sorted.h>
 
 namespace Manifest::World
 {
@@ -83,7 +82,7 @@ const Report *Markets::Find(std::string_view venueId) const
 		return &*at;
 	if (!pPublished)
 		return nullptr;
-	const Report *pReport = Core::FindSorted(pPublished->reports, venueId, &Report::venueId);
+	const Report *pReport = Jettison::Core::FindSorted(pPublished->reports, venueId, &Report::venueId);
 	if (!pReport)
 		return nullptr;
 	if (std::ranges::find(systems, pReport->system) != systems.end())

@@ -3,7 +3,6 @@ manifest_add_module(types
 		include/manifest/types/Decimal.h
 		include/manifest/types/EffectTypes.h
 		include/manifest/types/Pricing.h
-		include/manifest/types/Sorted.h
 		include/manifest/types/Units.h
 	SOURCES
 		src/Decimal.cpp
@@ -11,7 +10,6 @@ manifest_add_module(types
 		src/Pricing.cpp
 	TESTS
 		tests/DecimalTests.cpp
-		tests/SortedTests.cpp
 	PRIVATE_LIBRARIES
 		Jettison::Core
 )

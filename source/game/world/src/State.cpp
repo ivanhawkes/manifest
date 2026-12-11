@@ -6,10 +6,10 @@
 #include <iterator>
 #include <tuple>
 
+#include <jettison/core/Sorted.h>
 #include <jettison/math/Integer.h>
 #include <jettison/reflect/Reflect.h>
 
-#include <manifest/types/Sorted.h>
 #include <manifest/world/Identities.h>
 
 namespace Manifest::World
@@ -487,7 +487,7 @@ std::optional<std::string> Broken(const Paid &paid)
 
 const PaidPrice *Find(const Paid &paid, std::string_view itemId)
 {
-	return Core::FindSorted(paid.prices, itemId, &PaidPrice::itemId);
+	return Jettison::Core::FindSorted(paid.prices, itemId, &PaidPrice::itemId);
 }
 
 
@@ -508,7 +508,7 @@ std::optional<std::string> Broken(const Knowledge &knowledge)
 
 const SkillRank *Find(const Knowledge &knowledge, std::string_view skillId)
 {
-	return Core::FindSorted(knowledge.skills, skillId, &SkillRank::skillId);
+	return Jettison::Core::FindSorted(knowledge.skills, skillId, &SkillRank::skillId);
 }
 
 

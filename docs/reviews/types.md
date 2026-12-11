@@ -84,6 +84,8 @@ settlement so ordinary fills and reservations round as specified.
   listed only Manifest consumers.
 - **Effort:** medium, across the engine consumers, Manifest's lookup sites and an SDK pin update.
 
+**Fixed 2026-12-11** (the engine side in Jettison `cdebd54c`, pinned in `53a75d2`: world and query call `Jettison::Core::FindSorted` and Manifest's `Sorted.h` and its test are gone; `Delivers` keeps `lower_bound`, since a missing holding is inserted at its position).
+
 ## Looked at and sound
 
 - The locked `clang-debug` build and `types` suite passed. The suite ran four cases and 40 assertions.
