@@ -15,6 +15,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/progression/ProgressionManager.h>
 #include <manifest/sim/Simulation.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/universe/Universe.h>
 
 
@@ -169,7 +170,7 @@ TEST_CASE("every_item_in_the_full_game_mode_has_a_price")
 		CHECK(std::regex_match(item.basePrice, numberPattern));
 		const auto price = Manifest::Core::Decimal::TryParse(item.basePrice);
 		REQUIRE(price.has_value());
-		CHECK(Manifest::Core::Simulation::BasePrice(item) == *price);
+		CHECK(Manifest::Core::BasePrice(item.basePrice) == *price);
 		CHECK(*price >= 0);
 	}
 }

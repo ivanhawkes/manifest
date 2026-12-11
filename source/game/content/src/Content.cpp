@@ -34,7 +34,7 @@
 #include <manifest/content/Definitions.h>
 #include <manifest/effects/EffectCatalogue.h>
 #include <manifest/progression/ProgressionManager.h>
-#include <manifest/sim/Simulation.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/types/Units.h>
 
 namespace Manifest::Content
@@ -246,7 +246,7 @@ void CheckItems(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		        "must be the {:.6g} a packed cube holds by its density and packFactor",
 		        packed.value_or(0.0)));
 		checker.Require(
-		    Core::Simulation::IsValidBasePrice(item.basePrice), "basePrice",
+		    Core::IsValidBasePrice(item.basePrice), "basePrice",
 		    std::format(
 		        "'{}' is not a nonnegative price in microcredits with room for the market's "
 		        "multipliers",
@@ -1088,8 +1088,8 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.brokers.treasury >= 0 && tuning.brokers.treasury <= kMaxFunds, "brokers.treasury",
 		    "must be in [0, 2^62]");
 		checker.Require(
-		    tuning.brokers.spreadBps >= 0 && tuning.brokers.spreadBps < 20000, "brokers.spreadBps",
-		    "must be in [0, 20000)");
+		    tuning.brokers.spreadBps >= 0 && tuning.brokers.spreadBps < Core::kHalfSpreadScale,
+		    "brokers.spreadBps", std::format("must be in [0, {})", Core::kHalfSpreadScale));
 		checker.Require(
 		    FinitePositive(tuning.concessions.termHours), "concessions.termHours", "must be above 0");
 		checker.Require(

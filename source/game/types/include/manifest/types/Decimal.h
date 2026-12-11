@@ -3,10 +3,8 @@
 #include <compare>
 #include <concepts>
 #include <cstdint>
-#include <format>
 #include <limits>
 #include <optional>
-#include <ostream>
 #include <string>
 #include <string_view>
 
@@ -110,54 +108,7 @@ class Decimal
 		return FromRaw(static_cast<std::int64_t>(negative ? -raw : raw));
 	}
 
-	static constexpr std::optional<Decimal> TryAdd(Decimal a, Decimal b)
-	{
-		return Narrow(static_cast<__int128_t>(a.m_raw) + b.m_raw);
-	}
-
-	static constexpr std::optional<Decimal> TrySubtract(Decimal a, Decimal b)
-	{
-		return Narrow(static_cast<__int128_t>(a.m_raw) - b.m_raw);
-	}
-
-	static constexpr std::optional<Decimal> TryDivide(Decimal value, std::int64_t divisor)
-	{
-		if (divisor == 0)
-			return std::nullopt;
-		return Narrow(static_cast<__int128_t>(value.m_raw) / divisor);
-	}
-
 	constexpr auto operator<=>(const Decimal &) const = default;
-
-	friend constexpr Decimal operator+(Decimal a, Decimal b)
-	{
-		return Value(TryAdd(a, b));
-	}
-
-	friend constexpr Decimal operator-(Decimal a, Decimal b)
-	{
-		return Value(TrySubtract(a, b));
-	}
-
-	friend constexpr Decimal operator/(Decimal value, std::int64_t divisor)
-	{
-		return Value(TryDivide(value, divisor));
-	}
-
-	constexpr Decimal operator-() const
-	{
-		return Value(TrySubtract({}, *this));
-	}
-
-	constexpr Decimal &operator+=(Decimal other)
-	{
-		return *this = *this + other;
-	}
-
-	constexpr Decimal &operator-=(Decimal other)
-	{
-		return *this = *this - other;
-	}
 
   private:
 	static constexpr bool Fits(__int128_t raw)
@@ -166,49 +117,13 @@ class Decimal
 		       raw <= std::numeric_limits<std::int64_t>::max();
 	}
 
-	static constexpr std::optional<Decimal> Narrow(__int128_t raw)
-	{
-		if (!Fits(raw))
-			return std::nullopt;
-		return FromRaw(static_cast<std::int64_t>(raw));
-	}
-
 	static constexpr void Require(bool condition)
 	{
 		if (!condition)
 			InvalidArithmetic();
 	}
 
-	static constexpr Decimal Value(std::optional<Decimal> result)
-	{
-		Require(result.has_value());
-		return *result;
-	}
-
 	[[noreturn]] static void InvalidArithmetic();
 	std::int64_t m_raw{0};
 };
-
-// The spelling is parsed as text, avoiding a compiler's binary floating-point literal.
-template <char... Characters> consteval Decimal operator""_dec()
-{
-	constexpr char text[] = {Characters...};
-	constexpr auto result = Decimal::TryParse(std::string_view{text, sizeof...(Characters)});
-	static_assert(result.has_value(), "decimal literal does not fit the millionth-unit contract");
-	return *result;
-}
-
-inline std::ostream &operator<<(std::ostream &stream, Decimal value)
-{
-	return stream << value.ToString();
-}
 } // namespace Manifest::Core
-
-template <> struct std::formatter<Manifest::Core::Decimal> : std::formatter<std::string_view>
-{
-	auto format(Manifest::Core::Decimal value, std::format_context &context) const
-	{
-		const std::string text = value.ToString();
-		return std::formatter<std::string_view>::format(text, context);
-	}
-};

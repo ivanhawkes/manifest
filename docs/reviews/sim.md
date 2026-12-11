@@ -52,6 +52,8 @@ Make the allowance count completed trades so a feasible shipment can get through
   ceiling, and L51 records the old mismatch.
 - **Effort:** medium, in sim, content and trade, their dependency edges and the existing price tests.
 
+**Fixed 2026-12-11** (with `docs/reviews/types.md` finding 3: `types` gains `Pricing.h`, holding `BasePrice`, `IsValidBasePrice`, `MarketPrice` and the venue bias, curve ceiling and half-spread scale, and the base-price ceiling is their product taken as an exact integer ratio, equal to the old `Max() / 52`; content checks the spread against `kHalfSpreadScale`, and content and trade no longer depend on `sim`).
+
 ### 3. [bug] [medium] Two generated worlds can have the same lookup name
 
 - **Where:** `source/game/sim/src/Simulation.cpp:160` (`BuildNameDeck`), `:287` (`Generate`) and

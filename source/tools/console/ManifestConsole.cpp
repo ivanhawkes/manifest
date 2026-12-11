@@ -29,6 +29,7 @@
 #include <manifest/remote/Tokens.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Tools
@@ -832,7 +833,7 @@ std::string ManifestConsole::CommandPrices(Arguments arguments)
 	std::vector<Priced> priced;
 	for (const auto &item : m_simulation.GetItems())
 	{
-		const sim::Decimal basePrice = sim::Simulation::BasePrice(item);
+		const sim::Decimal basePrice = sim::BasePrice(item.basePrice);
 		if (basePrice <= 0)
 		{
 			continue;

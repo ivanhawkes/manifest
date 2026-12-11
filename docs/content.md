@@ -199,7 +199,7 @@ is, what a unit is worth, and how many units and kilograms fill a cubic metre of
 
 The loader refuses an item with no `unitType`, a number that is not finite and above 0, a
 `packFactor` above 1, a price that is not a valid base price
-(`Core::Simulation::IsValidBasePrice`), or a good counted by mass or volume whose
+(`Core::IsValidBasePrice`), or a good counted by mass or volume whose
 `unitsPerCubicMetre` is not the packed figure below, within 0.1%.
 
 **Totes.** Goods are held, moved and traded in whole totes, an eighth of an IBC: a full container
@@ -442,7 +442,7 @@ defs/ages/age-stone.yaml: Manifest.Age 'AgeStone': displayName is required (from
 
 The overload of `LoadContent` over a span of mounts builds its own file system and registry and
 discards both, so a failure anywhere leaves the caller's content set as it was. The rules are
-reused, not copied: a base price is `Simulation::IsValidBasePrice`, a skill graph
+reused, not copied: a base price is `Core::IsValidBasePrice`, a skill graph
 `ValidateSkillGraph`, whose error names every skill behind it (a cycle's, or a skill and the rivals
 it needs) with their layers, an effect `EffectCatalogue::Default()`, and a dock record or star
 system the engine's own `Dock::Check*` and `Space::Resolve`.

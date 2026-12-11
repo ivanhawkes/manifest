@@ -11,6 +11,7 @@
 #include <jettison/core/Hash.h>
 #include <jettison/core/Text.h>
 #include <manifest/sim/Simulation.h>
+#include <manifest/types/Pricing.h>
 
 
 namespace
@@ -302,7 +303,7 @@ TEST_CASE("scarce_goods_cost_more")
 	std::size_t checked = 0;
 	for (const auto &item : simulation.GetItems())
 	{
-		const auto basePrice = Manifest::Core::Simulation::BasePrice(item);
+		const auto basePrice = Manifest::Core::BasePrice(item.basePrice);
 		CHECK(basePrice > 0);
 
 		const auto price = simulation.GetPrice(item.itemId);
@@ -527,13 +528,13 @@ TEST_CASE("base_price_must_be_a_number")
 	Manifest::Core::ItemNode item;
 	item.itemId = "Odd";
 	item.basePrice = "five pounds";
-	MANIFEST_CHECK_NEAR(Manifest::Core::Simulation::BasePrice(item), 0.0, 0.0001);
+	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice), 0.0, 0.0001);
 
 	item.basePrice = "5.6312";
-	MANIFEST_CHECK_NEAR(Manifest::Core::Simulation::BasePrice(item), 5.6312, 0.0001);
+	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice), 5.6312, 0.0001);
 
 	item.basePrice.clear();
-	MANIFEST_CHECK_NEAR(Manifest::Core::Simulation::BasePrice(item), 0.0, 0.0001);
+	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice), 0.0, 0.0001);
 
 	Scenario scenario;
 	std::string errorMessage;
@@ -774,7 +775,7 @@ TEST_CASE("the engine RNG produces the same generation and hundred-tick replay i
 		for (const auto &item : simulation.GetItems())
 		{
 			hash = HashCombine(
-			    hash, static_cast<std::uint64_t>(Manifest::Core::Simulation::BasePrice(item).Raw()));
+			    hash, static_cast<std::uint64_t>(Manifest::Core::BasePrice(item.basePrice).Raw()));
 			hash =
 			    HashCombine(hash, static_cast<std::uint64_t>(simulation.GetPrice(item.itemId).Raw()));
 		}
@@ -836,8 +837,8 @@ TEST_CASE("authored prices retain exact millionths and harmless trailing zeros")
 	scenario.items[1].basePrice = "5.6312000";
 	REQUIRE(simulation.Generate(
 	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(8, 42), error));
-	CHECK_EQ(Manifest::Core::Simulation::BasePrice(simulation.GetItems()[0]).Raw(), 1);
-	CHECK_EQ(Manifest::Core::Simulation::BasePrice(simulation.GetItems()[1]).Raw(), 5'631'200);
+	CHECK_EQ(Manifest::Core::BasePrice(simulation.GetItems()[0].basePrice).Raw(), 1);
+	CHECK_EQ(Manifest::Core::BasePrice(simulation.GetItems()[1].basePrice).Raw(), 5'631'200);
 }
 
 

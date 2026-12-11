@@ -16,10 +16,10 @@
 
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
-#include <manifest/sim/Simulation.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Trade;
@@ -676,7 +676,7 @@ TEST_CASE("A tote of drinking water is a credit at base price, to a part in a th
 	    std::ranges::find(items, std::string{"ItemDrinkingWater"}, &Manifest::Core::ItemNode::itemId);
 	REQUIRE(water != items.end());
 	MANIFEST_CHECK_NEAR(
-	    Manifest::Core::Simulation::BasePrice(*water).ToDouble() * water->unitsPerCubicMetre /
+	    Manifest::Core::BasePrice(water->basePrice).ToDouble() * water->unitsPerCubicMetre /
 	        static_cast<double>(Manifest::Core::kTotesPerIbc),
 	    1.0, 1e-3);
 }

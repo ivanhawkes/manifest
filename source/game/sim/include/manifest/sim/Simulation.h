@@ -106,8 +106,8 @@ class Simulation
 	//
 	// Fails when any input is empty, when the civilisation count is 0, when the pools
 	// cannot supply a name for each world, or when the specialty bounds do not fit the
-	// loaded categories. Authored base prices must be exact nonnegative microcredits
-	// with room for the maximum market/local multiplier; rejection preserves the run.
+	// loaded categories. Every authored base price must pass IsValidBasePrice
+	// (manifest/types/Pricing.h); rejection preserves the run.
 	bool Generate(
 	    const Ages &ages, const Categories &categories, const Items &items,
 	    const UniverseNamePools &names, const GenerateOptions &options, std::string &errorMessage);
@@ -123,13 +123,6 @@ class Simulation
 	// Looks a world up by id ("Civ-03") or by name, case insensitive.
 	const Civilisation *FindCivilisation(const std::string &idOrName) const;
 
-	// Whether the text is a base price Generate accepts: exact nonnegative microcredits, with
-	// room for the most the hosted multipliers reach. Content loading holds every item to it.
-	static bool IsValidBasePrice(std::string_view text);
-
-	// Exact microcredit price; zero when the field is invalid or negative.
-	static Decimal BasePrice(const ItemNode &item);
-
 	const ItemNode *FindItem(const std::string &itemId) const;
 
 	// Aggregate supply and demand of a good across every world, in units per tick.
@@ -140,12 +133,9 @@ class Simulation
 	// Market price: the base price scaled by how scarce the good is.
 	Decimal GetPrice(const std::string &itemId) const;
 
-	// The rules GetPrice and GetLocalPrice apply, for a caller with its own supply and demand: the
-	// base price scaled by the scarcity of the whole market, then that moved by one economy's own
-	// making and needing against the average economy's supply and demand. A base price within
-	// IsValidBasePrice's bound always gives a representable price.
-	static Decimal MarketPrice(Decimal basePrice, double supply, double demand);
-
+	// The rule GetLocalPrice applies to the shared MarketPrice (manifest/types/Pricing.h), for a caller
+	// with its own supply and demand: the market price moved by one economy's own making and needing
+	// against the average economy's supply and demand.
 	static Decimal LocalPrice(Decimal marketPrice, double made, double need, double average);
 
 	// Price at one world: the market price moved by that economy's own surplus or

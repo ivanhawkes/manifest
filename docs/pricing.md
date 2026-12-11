@@ -62,17 +62,13 @@ millionths of a credit: `kScale` is 1,000,000, so `0.05` is raw `50000` and `5.6
 - **Parsing.** `TryParse` reads exact decimal text: an optional sign, digits and at most one point.
   It refuses empty text, exponents, `nan`, `inf`, trailing characters, values out of range and any
   nonzero digit past the sixth decimal place. Extra trailing zeros are accepted.
-- **Literals.** `5.6312_dec` is parsed from its spelling at compile time, never through a binary
-  floating-point literal, and fails to compile if it does not fit.
 - **From a double.** `TryFromDouble` is the only way in from floating point, and it is explicit. It
   refuses non-finite and out-of-range values and rounds to the nearest microcredit, halves away
   from zero. `ToDouble` goes the other way, for ratios and display.
-- **Arithmetic.** `TryAdd`, `TrySubtract` and `TryDivide` (by an integer, truncating toward zero)
-  return an empty optional on overflow or division by zero. The operators `+`, `-` and `/` are for
-  established invariants: on overflow they fail through Jettison's `JETTISON_VERIFY` and abort,
-  never wrapping.
 - **Comparison and text.** Prices compare by their raw value, exactly. `ToString` prints the stored
-  value with no trailing fractional zeros (`std::format` and `<<` use it).
+  value with no trailing fractional zeros.
+- **No arithmetic.** A price is multiplied and divided in raw microcredits by the code that needs it
+  (`CurvePrice`, `Cost`), in 128 bits where the product can pass 64.
 
 The hosted world's state carries prices as the raw `std::int64_t`, not as `Decimal` objects: an
 order's `limit`, a `Trade::Place`'s `limit`, a report's price levels and last sale, and a company's
@@ -86,13 +82,16 @@ An item's `basePrice` is authored as text and stays text until it is used
 (`ItemNode::basePrice` in `source/game/config/include/manifest/config/SimulationConfig.h`).
 `data/build.sh` writes it double-quoted into the built records, so no YAML reader takes it for a
 float. Content validation (`source/game/content/src/Content.cpp`) holds every item to
-`Simulation::IsValidBasePrice`: exact by `TryParse`, not negative, and at most
-`Decimal::Max() / 52` (`kMaxPriceMultiplier`), the most the hosted multipliers reach
+`IsValidBasePrice` (`source/game/types/include/manifest/types/Pricing.h`, the price rules content,
+`trade` and the sandbox share): exact by `TryParse`, not negative, and at most the largest raw price
+over 52 (`kMaxBasePrice`), the most the hosted multipliers reach
 ([L51](kanban/03-done/economy/p2-ft-l51-price-inflation.md), 2026-11-28). They are the design's, not a fault, multiplied together: the
 whole market's scarcity is clamped at 5 (`MarketPrice`), a venue that only wants a good adds 1.3
-(`kLocalBias`), the [broker's curve](#the-brokers-curve) nears 4 as its stock nears 0
-(`kCurveCeiling`), and an ask adds half the spread, under 2 for the `brokers.spreadBps` below 20,000
-that content accepts. So an ask stays under 5 × 1.3 × 4 × 2 = 52 times its base price, and at the
+(`kVenueBiasBps`), the [broker's curve](#the-brokers-curve) nears 4 as its stock nears 0
+(`kCurveCeiling`), and an ask adds half the spread, under 2 for the `brokers.spreadBps` below
+`kHalfSpreadScale`, 20,000, that content accepts. The bound is computed from those constants as an
+exact ratio, so a change to one moves it. So an ask stays under 5 × 1.3 × 4 × 2 = 52 times its base
+price, and at the
 shipped spread of 1,000 under 27.3: the "about 27" the bound of 30 was set for on 2026-11-25. That 30
 let a spread above about 3,077 price a dear enough good to the curve's cap. The `trade` suite pins
 the dearest ask at the bound: 51.991 times the base at a spread of 19,999, within 0.02% of
@@ -110,12 +109,12 @@ As the hosted world's trade rules are built (`MakeRules` in `source/game/trade/s
 each venue's market row gets a native price in two steps, each quantised to a microcredit as it is
 made:
 
-1. **The market price**, `Simulation::MarketPrice`: the base price times
+1. **The market price**, `MarketPrice` (`Pricing.h`): the base price times
    `sqrt(demand / supply)`, clamped to 0.2 to 5, where supply and demand are the good's production
    and demand summed over every venue of the scenario.
 2. **The venue's bias**: the market price times
    `1 + 0.3 (demand - production) / (demand + production)` for the venue's own row
-   (`kLocalBias`). A venue that only makes a good prices it at 0.7 of the market, one that only
+   (`kVenueBiasBps`). A venue that only makes a good prices it at 0.7 of the market, one that only
    wants it at 1.3.
 
 The native price does not change after load. What moves prices from then on is the broker's stock.
@@ -236,7 +235,7 @@ chosen is in
 
 ### The sandbox's prices
 
-The [development sandbox](sandbox.md) uses the same `Simulation::MarketPrice` but its own local
+The [development sandbox](sandbox.md) uses the same `MarketPrice` but its own local
 price (`Simulation::LocalPrice`: a bias of 0.9 against the average economy, clamped to ±0.9). Its
 route settlement truncates cost and revenue to whole credits. It is not the hosted order book.
 
@@ -284,14 +283,13 @@ trade buy Ada VenueKaupangr ItemFurs 2 80
 book VenueKaupangr ItemFurs
 ```
 
-Decimal arithmetic and the explicit boundary from doubles
+Exact parsing and the explicit boundary from doubles
 (`source/game/types/tests/DecimalTests.cpp`):
 
 ```cpp
 CHECK(Decimal::TryParse("0.05")->Raw() == 50'000);
 CHECK_FALSE(Decimal::TryParse("0.0000001").has_value());
-CHECK(Decimal::TryFromDouble(0.0078125) == 0.007813_dec);
-CHECK((5.631201_dec / 2).Raw() == 2'815'600);
+CHECK(Decimal::TryFromDouble(0.0078125) == Decimal::FromRaw(7'813));
 ```
 
 A tender's budget (`TradeTests.cpp`): 10 units at 1.05 credits cost 10.5, rounded up to 11, and an
@@ -329,8 +327,9 @@ settled is recorded in
 | Where | What |
 | --- | --- |
 | `source/game/types/include/manifest/types/Decimal.h`, `src/Decimal.cpp` | The Decimal type; suite `types` |
+| `source/game/types/include/manifest/types/Pricing.h`, `src/Pricing.cpp` | `BasePrice`, `IsValidBasePrice`, `MarketPrice` and the hosted multipliers that bound a base price; suites `trade` (the bound) and `sim` |
 | `source/game/trade/include/manifest/trade/Trade.h`, `src/Trade.cpp` | Native prices, the curve, the ladder, households' and employers' limits, `Fee`, `Cost`, `PerTote`, `Budget`, `MakePricer` (the tender price and the reliefs); suite `trade` |
-| `source/game/sim/src/Simulation.cpp` | `BasePrice`, `IsValidBasePrice`, `MarketPrice`, the sandbox's `LocalPrice`; suite `sim` |
+| `source/game/sim/src/Simulation.cpp` | The sandbox's `LocalPrice`; suite `sim` |
 | `source/game/content/src/Content.cpp` | Base price validation; suite `content` |
 | `source/test/FixtureTests.cpp` | `fixture_prices`: a shortage pulls a cargo in, and eight days of two traders keep every broker's stock within half and twice its target |
 | `data/tuning/balance.yaml` | `market` (listing fee), `brokers` (treasury, spread), `production.wageShare`, `optionalGoods` |

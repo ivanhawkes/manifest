@@ -33,7 +33,7 @@ runs.
 | Part | In the hosted game? | Where |
 | --- | --- | --- |
 | `Simulation::Generate`, `AdvanceTick`, `PlanTrade` | No | Console and `sim` tests only |
-| `Simulation::IsValidBasePrice`, `BasePrice`, `MarketPrice` | Yes | Content holds every item's `basePrice` to `IsValidBasePrice`; `trade` seeds each venue's starting prices with `MarketPrice` ([prices](pricing.md)) |
+| `MarketPrice`, which `Simulation::GetPrice` applies | Yes | In `types` (`Pricing.h`) with `BasePrice` and `IsValidBasePrice`: content holds every item's `basePrice` to `IsValidBasePrice`, and `trade` seeds each venue's starting prices with `MarketPrice` ([prices](pricing.md)) |
 | `ProgressionManager` tiers and resources | No | Console and tests only |
 | `ValidateSkillGraph`, `ProgressionManager::Build` (graph validation) | Yes | Content refuses a tree with an unknown prerequisite, a cycle, an unreachable tier or a skill that needs two rivals ([content](content.md)) |
 | `EffectCatalogue::Default`, `Has`, `Find` | Yes | Content checks every `targetEffectID`, a hull's `fitableEffects` and an offer's skill against it |

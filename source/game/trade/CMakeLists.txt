@@ -6,7 +6,6 @@ manifest_add_module(trade
 		content
 		world
 		command
-		sim
 		travel
 		types
 	HEADERS

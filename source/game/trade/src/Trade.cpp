@@ -27,10 +27,10 @@
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/time/FixedStep.h>
 
-#include <manifest/sim/Simulation.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
@@ -221,10 +221,8 @@ struct Rules
 };
 
 
-// How far a venue's own making and needing move its price from the market's, either way (W19's
-// balance, 2026-11-21): a venue that only makes a good prices it at 0.7 of the market, one that only
-// wants it at 1.3.
-constexpr double kLocalBias = 0.3;
+constexpr double kLocalBias =
+    static_cast<double>(Core::kVenueBiasBps) / static_cast<double>(Core::kWholeBps);
 
 
 // The row's recipe, which the content set holds it to naming.
@@ -263,7 +261,7 @@ std::shared_ptr<const Rules> MakeRules(
 		JETTISON_VERIFY(pItem != nullptr);
 		items.emplace(selection.itemId, pItem);
 		rules->unitsPerTote.emplace(selection.itemId, Content::UnitsPerTote(*pItem));
-		rules->basePrices.emplace(selection.itemId, Core::Simulation::BasePrice(*pItem).Raw());
+		rules->basePrices.emplace(selection.itemId, Core::BasePrice(pItem->basePrice).Raw());
 	}
 
 	for (const Content::RegionDefinition &region : scenario.regions)
@@ -339,7 +337,7 @@ std::shared_ptr<const Rules> MakeRules(
 	rules->condition = content.tuning.condition;
 	identities.SetTotes(rules->unitsPerTote);
 
-	// The whole market's scarcity (Simulation::MarketPrice), then each venue's own making and needing,
+	// The whole market's scarcity (Core::MarketPrice), then each venue's own making and needing,
 	// up to kLocalBias of it either way: a venue that only makes a good prices it lowest, one that only
 	// wants it highest, however many venues trade it.
 	std::map<std::string, double, std::less<>> supply;
@@ -357,8 +355,8 @@ std::shared_ptr<const Rules> MakeRules(
 		rules->definitions.emplace(venue.venueId, &venue);
 		for (const Content::MarketEntry &entry : venue.market)
 		{
-			const Decimal market = Core::Simulation::MarketPrice(
-			    Core::Simulation::BasePrice(*items.at(entry.itemId)), supply[entry.itemId],
+			const Decimal market = Core::MarketPrice(
+			    Core::BasePrice(items.at(entry.itemId)->basePrice), supply[entry.itemId],
 			    demand[entry.itemId]);
 			const double own = entry.production + entry.demand;
 			const double bias = own > 0.0 ? kLocalBias * (entry.demand - entry.production) / own : 0.0;
@@ -967,25 +965,20 @@ void Expire(SimWorld &world, const Rules &rules)
 }
 
 
-// The curve's price empty, as a multiple of the native price: r C T / (T + (C - 1) h), r at the target
-// and r / C from (C + 1) T up (D-102).
-constexpr std::int64_t kCurveCeiling = 4;
-
-// Basis points of a price, doubled, over which half the spread is the spread's basis points.
-constexpr std::int64_t kHalfSpreadScale = 20'000;
-
-
 // A tote of the good at a point of the broker's stock, in half totes so a rung is priced at its
-// middle, about its native price r and target T on the curve (kCurveCeiling); half the spread above it
-// for an ask, rounded up, or below it for a bid, rounded down. Exact, so every build prices alike.
+// middle, about its native price r and target T on the curve (Core::kCurveCeiling); half the spread
+// above it for an ask, rounded up, or below it for a bid, rounded down. Exact, so every build prices
+// alike.
 std::int64_t CurvePrice(const Good &good, std::uint64_t halfTotes, int spreadBps, Side side)
 {
 	const __int128 target = good.target;
-	const __int128 stock = std::min<__int128>(halfTotes, target * 2 * (kCurveCeiling + 1));
+	const __int128 stock = std::min<__int128>(halfTotes, target * 2 * (Core::kCurveCeiling + 1));
 	const bool ask = side == Side::Sell;
-	const __int128 numerator = static_cast<__int128>(good.native.Raw()) * 2 * kCurveCeiling * target *
-	                           (ask ? kHalfSpreadScale + spreadBps : kHalfSpreadScale - spreadBps);
-	const __int128 denominator = (2 * target + (kCurveCeiling - 1) * stock) * kHalfSpreadScale;
+	const __int128 numerator =
+	    static_cast<__int128>(good.native.Raw()) * 2 * Core::kCurveCeiling * target *
+	    (ask ? Core::kHalfSpreadScale + spreadBps : Core::kHalfSpreadScale - spreadBps);
+	const __int128 denominator =
+	    (2 * target + (Core::kCurveCeiling - 1) * stock) * Core::kHalfSpreadScale;
 	const __int128 price = ask ? (numerator + denominator - 1) / denominator : numerator / denominator;
 	return static_cast<std::int64_t>(std::min<__int128>(price, Core::kMaxCredits));
 }
@@ -1876,7 +1869,8 @@ void Households(SimWorld &world, const Rules &rules)
 
 				// From the ask at the target when fed to the curve's ceiling when starving.
 				const double consumed = consume(
-				    need.items, required, 1.0 + static_cast<double>(kCurveCeiling - 1) * pressure);
+				    need.items, required,
+				    1.0 + static_cast<double>(Core::kCurveCeiling - 1) * pressure);
 				met.push_back({need.weight, required, consumed, need.healthLost});
 				if (consumed < required && unmet == pantry.unmet.end())
 					unmet = pantry.unmet.insert(

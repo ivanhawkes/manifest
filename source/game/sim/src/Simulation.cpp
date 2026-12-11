@@ -15,17 +15,15 @@
 #include <jettison/core/Text.h>
 #include <jettison/math/Random.h>
 
+#include <manifest/types/Pricing.h>
+
 
 namespace Manifest::Core
 {
 namespace
 {
-// Price model: a scarce good costs more, capped so one shortage cannot make a price
-// explode. A world's own deficit pushes its local price up, its surplus pushes it
-// down, and the gap between two worlds is the trade.
-constexpr double kPriceElasticity = 0.5;
-constexpr double kMinPriceFactor = 0.2;
-constexpr double kMaxPriceFactor = 5.0;
+// Price model: the market price is the shared MarketPrice. A world's own deficit pushes its local
+// price up, its surplus pushes it down, and the gap between two worlds is the trade.
 constexpr double kLocalPriceBias = 0.9;
 constexpr double kFreightRate = 0.08;
 constexpr double kTradeFraction = 0.8;
@@ -201,13 +199,13 @@ std::vector<PlannedRoute> PlanRoutes(const std::vector<Civilisation> &civilisati
 		const Civilisation &to = civilisations[buyer];
 		const double quantity =
 		    std::min(std::min(surplus, deficit) * kTradeFraction, LookUp(from.stockpile, itemId));
-		const Decimal basePrice = Simulation::BasePrice(item);
+		const Decimal basePrice = BasePrice(item.basePrice);
 		if (quantity <= 0.0 || basePrice <= 0)
 		{
 			continue;
 		}
 
-		const Decimal marketPrice = Simulation::MarketPrice(basePrice, supply, demand);
+		const Decimal marketPrice = MarketPrice(basePrice, supply, demand);
 		if (marketPrice <= 0)
 		{
 			continue;
@@ -533,26 +531,6 @@ const Civilisation *Simulation::FindCivilisation(const std::string &idOrName) co
 }
 
 
-bool Simulation::IsValidBasePrice(std::string_view text)
-{
-	// The most the hosted multipliers reach (L51, docs/pricing.md, "Limits and open work"): the whole
-	// market's scarcity, kMaxPriceFactor's 5; a venue that only wants the good, 1.3 by Trade's
-	// kLocalBias; the broker's curve with its stock near 0, its kCurveCeiling of 4; and an ask's half
-	// spread, under 2 for the brokers.spreadBps below 20,000 content accepts. 5 x 1.3 x 4 x 2 is 52;
-	// the shipped spread of 1,000 basis points gives 27.3. The sandbox's 5 x 1.9 is inside it.
-	constexpr std::int64_t kMaxPriceMultiplier = 52;
-	const auto price = Decimal::TryParse(text);
-	return price && *price >= 0 && *price <= Decimal::Max() / kMaxPriceMultiplier;
-}
-
-
-Decimal Simulation::BasePrice(const ItemNode &item)
-{
-	const auto price = Decimal::TryParse(item.basePrice);
-	return price && *price >= 0 ? *price : Decimal{0};
-}
-
-
 const ItemNode *Simulation::FindItem(const std::string &itemId) const
 {
 	for (const auto &item : m_items)
@@ -601,26 +579,13 @@ Decimal Simulation::GetPrice(const std::string &itemId) const
 		return Decimal{0};
 	}
 
-	const Decimal basePrice = BasePrice(*item);
+	const Decimal basePrice = BasePrice(item->basePrice);
 	if (basePrice <= 0)
 	{
 		return Decimal{0};
 	}
 
 	return MarketPrice(basePrice, GetSupply(itemId), GetDemand(itemId));
-}
-
-
-Decimal Simulation::MarketPrice(Decimal basePrice, double supply, double demand)
-{
-	const double factor = Clamp(
-	    std::pow(demand / std::max(supply, 0.001), kPriceElasticity), kMinPriceFactor, kMaxPriceFactor);
-
-	// Quantity ratios retain the harness's double model. Only the resulting price
-	// is quantized to microcredits, nearest with halfway values away from zero.
-	const auto price = Decimal::TryFromDouble(basePrice.ToDouble() * factor);
-	JETTISON_VERIFY(price.has_value());
-	return *price;
 }
 
 
@@ -775,7 +740,7 @@ double Simulation::GetPriceIndex() const
 
 	for (const auto &item : m_items)
 	{
-		const Decimal basePrice = BasePrice(item);
+		const Decimal basePrice = BasePrice(item.basePrice);
 		if (basePrice <= 0)
 		{
 			continue;

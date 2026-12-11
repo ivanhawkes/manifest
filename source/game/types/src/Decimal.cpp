@@ -23,8 +23,8 @@ std::optional<Decimal> Decimal::TryFromDouble(double value)
 
 void Decimal::InvalidArithmetic()
 {
-	// Recoverable boundary errors use Try* before mutating state. Reaching this is an
-	// invariant failure; neither signed overflow nor a release-only wrap is permitted.
+	// A whole number of credits outside the range: an invariant failure, since the checked ways in
+	// are TryParse and TryFromDouble; neither signed overflow nor a release-only wrap is permitted.
 	JETTISON_VERIFY(false);
 	std::abort();
 }

@@ -19,10 +19,10 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/company/Company.h>
-#include <manifest/sim/Simulation.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/World.h>
 
@@ -541,11 +541,11 @@ TEST_CASE("Each broker posts a ladder about its stock and requotes each turn, it
 
 TEST_CASE("The dearest ask is under 52 times its good's base price, and 27.3 at the shipped spread")
 {
-	// Furs at the dearest base price content accepts, Decimal::Max() / 52, wanted at Phestos alone and
-	// made nowhere: the market's scarcity cap, 5, and Phestos's want, 1.3, make Phestos's native
-	// price 6.5 times the base. Its broker holds 1 tote of a target of 10,000, so its one ask is on the
-	// curve at half a tote, 4 x 10,000 / (10,000 + 1.5) times the native price, then half the spread
-	// over it.
+	// Furs at the dearest base price content accepts, the largest price over 52, wanted at Phestos
+	// alone and made nowhere: the market's scarcity cap, 5, and Phestos's want, 1.3, make Phestos's
+	// native price 6.5 times the base. Its broker holds 1 tote of a target of 10,000, so its one ask is
+	// on the curve at half a tote, 4 x 10,000 / (10,000 + 1.5) times the native price, then half the
+	// spread over it.
 	const auto dearest = [](int spreadBps)
 	{
 		Manifest::Content::ContentSet content = Trading();
@@ -553,8 +553,8 @@ TEST_CASE("The dearest ask is under 52 times its good's base price, and 27.3 at 
 		    std::ranges::find(content.gameMode.items, kFurs, &Manifest::Core::ItemNode::itemId);
 		REQUIRE(furs != content.gameMode.items.end());
 		furs->basePrice = "177372539170.28415";
-		CHECK(Manifest::Core::Simulation::IsValidBasePrice(furs->basePrice));
-		CHECK_FALSE(Manifest::Core::Simulation::IsValidBasePrice("177372539170.284151"));
+		CHECK(Manifest::Core::IsValidBasePrice(furs->basePrice));
+		CHECK_FALSE(Manifest::Core::IsValidBasePrice("177372539170.284151"));
 		for (Manifest::Content::VenueDefinition &venue : content.scenarios.at(content.scenario).venues)
 			for (Manifest::Content::MarketEntry &entry : venue.market)
 				if (entry.itemId == kFurs)

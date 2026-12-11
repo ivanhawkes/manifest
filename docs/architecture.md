@@ -67,7 +67,6 @@ flowchart BT
         effects --> types
     end
     space
-    content --> sim
     content --> effects
     content --> space
     world --> content
@@ -91,7 +90,7 @@ flowchart BT
 
 | Module | Owns | Document |
 | --- | --- | --- |
-| `types` | `Decimal` prices; effect domains, stats, modifiers and operators | [Prices](pricing.md), [sandbox](sandbox.md) |
+| `types` | `Decimal` prices and the price rules content, `trade` and the sandbox share; effect domains, stats, modifiers and operators | [Prices](pricing.md), [sandbox](sandbox.md) |
 | `config`, `universe` | Configuration records (ages, categories, items, skills) and name pools | [Content](content.md) |
 | `progression`, `sim`, `effects` | The development sandbox: the skill tree, `Core::Simulation`, the effect catalogue and a hull's stats from it | [Sandbox](sandbox.md) |
 | `space` | Star systems and the galaxy, a system as a physics frame, cruising, lanes, gates and routes, on Jettison's transit | [Space](space.md) |
@@ -122,10 +121,10 @@ server, the console's hosted commands and every hosted suite run this world.
 
 The [sandbox](glossary.md#sandbox) is the earlier development model: `Core::Simulation` and the
 skill tree. Only the console's development commands and the sandbox's own suites use it. It is local
-to one console session, and nothing in it is saved or shared. The hosted game reuses three things
-from it: the price formulas (`Core::Simulation::BasePrice` and `MarketPrice`, in `trade`), the
-skill tree and effect catalogue that content validation checks, and a hull's stats
-(`Core::ShipStats`, in `company`). Its future is in [the sandbox](sandbox.md).
+to one console session, and nothing in it is saved or shared. The hosted game reuses two things
+from it: the skill tree and effect catalogue that content validation checks, and a hull's stats
+(`Core::ShipStats`, in `company`). Both share the market price and base-price rules in `types`
+(`Core::MarketPrice`, `Core::IsValidBasePrice`). Its future is in [the sandbox](sandbox.md).
 
 <a id="the-step-in-order"></a>
 

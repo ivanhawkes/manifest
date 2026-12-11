@@ -1,12 +1,12 @@
-# The engine-loaded definitions, their validation as one set and its identity. Above config,
-# universe, progression, sim and effects, which never depend back on it
+# The engine-loaded definitions, their validation as one set and its identity. Above types, config,
+# universe, progression and effects, which never depend back on it
 # (docs/content.md).
 manifest_add_module(content
 	DEPENDS
+		types
 		config
 		universe
 		progression
-		sim
 		effects
 	HEADERS
 		include/manifest/content/Content.h

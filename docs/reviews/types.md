@@ -60,6 +60,8 @@ settlement so ordinary fills and reservations round as specified.
   and `:848`. The open cards in both queues specify no use for those operators or adapters.
 - **Effort:** small, in `Decimal.h`, the base-price check, the types suite and the pricing document.
 
+**Fixed 2026-12-11** (with `docs/reviews/sim.md` finding 2: the base-price ceiling is computed once in raw microcredits in `Pricing.cpp`, and `TryAdd`, `TrySubtract`, `TryDivide`, the arithmetic operators, `_dec`, `<<` and the `std::format` adapter are gone; the types suite uses `FromRaw`).
+
 ### 4. [dry] [medium] The engine repeats the sorted lookup already shared in Manifest
 
 - **Where:** `source/game/types/include/manifest/types/Sorted.h:13` (`FindSorted`).
