@@ -114,7 +114,10 @@ enum class EffectStat
 	TerraformAtmosphere,
 	TerraformBiosphere,
 	MedicineCoverage,
-	EducationCoverage
+	EducationCoverage,
+
+	// Not a stat: the number of them, which kStatTable must match.
+	Count
 };
 
 // A stat's row: its enumerator's name, which a hull's baseStats are keyed by in a file, its display
@@ -128,10 +131,10 @@ struct StatInfo
 	EffectDomain domain;
 };
 
-// Every stat, in the declaration order of EffectStat: the one place a stat is named, so the files,
-// the UI and the catalogue's checks agree on the spelling, and adding a stat is one row here and one
-// enumerator.
-inline constexpr std::array<StatInfo, 46> kStatTable{
+// Every stat, in the declaration order of EffectStat, each row at its enumerator's index: the one
+// place a stat is named, so the files, the UI and the catalogue's checks agree on the spelling, and
+// adding a stat is one row here and one enumerator before Count.
+inline constexpr std::array kStatTable{
     StatInfo{EffectStat::ShieldFront, "ShieldFront", "Shield Front", "MW", EffectDomain::Ship},
     StatInfo{EffectStat::ShieldSide, "ShieldSide", "Shield Side", "MW", EffectDomain::Ship},
     StatInfo{EffectStat::ShieldRear, "ShieldRear", "Shield Rear", "MW", EffectDomain::Ship},

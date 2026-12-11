@@ -42,6 +42,7 @@ settlement so ordinary fills and reservations round as specified.
   a scratch compile. The reflection test at `source/game/content/tests/ContentTests.cpp:1314` also
   walks only the existing rows. Read the catalogue's domain check and the metadata fallback.
 - **Effort:** small, in the stat table, catalogue validation and its tests.
+- **Fixed 2026-12-11** (`EffectStat` ends in a `Count` sentinel, `kStatTable` infers its size and is checked to match it with each row at its index, lookups index the table, and the catalogue refuses a stat with no row).
 
 ### 3. [yagni] [medium] Decimal exposes arithmetic and formatting with no production caller
 

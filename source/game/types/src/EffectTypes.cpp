@@ -9,29 +9,24 @@ namespace Manifest::Core
 {
 namespace
 {
-// Each row at its enumerator's index, and the last enumerator the last row: none left out or out of
-// order.
+// A row for every enumerator before Count, each at its enumerator's index: none left out or out of
+// order, so a stat's row is found by its index.
+static_assert(kStatTable.size() == static_cast<std::size_t>(EffectStat::Count));
 static_assert(
     []
     {
 	    for (std::size_t at = 0; at < kStatTable.size(); ++at)
 		    if (kStatTable[at].stat != static_cast<EffectStat>(at))
 			    return false;
-	    return kStatTable.back().stat == EffectStat::EducationCoverage;
+	    return true;
     }());
 
 
 const StatInfo *FindStatInfo(EffectStat stat)
 {
-	for (const auto &info : kStatTable)
-	{
-		if (info.stat == stat)
-		{
-			return &info;
-		}
-	}
+	const auto at = static_cast<std::size_t>(stat);
 
-	return nullptr;
+	return at < kStatTable.size() ? &kStatTable[at] : nullptr;
 }
 } // namespace
 
