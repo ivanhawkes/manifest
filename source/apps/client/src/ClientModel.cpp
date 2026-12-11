@@ -625,8 +625,9 @@ void ClientModel::Receive()
 	}
 	for (const Remote::Reply &reply : replies)
 	{
-		m_outbox.Hear(reply);
-		if (reply.receipt.status == Receipt::Status::Queued)
+		// A reply to a request whose sequence a newer one has taken answers nothing the model sent
+		// under it now.
+		if (!m_outbox.Hear(reply) || reply.receipt.status == Receipt::Status::Queued)
 			continue;
 		if (m_pPrediction && reply.receipt.status == Receipt::Status::Completed)
 			m_pPrediction->Completed(reply.sequence, reply.receipt.step);

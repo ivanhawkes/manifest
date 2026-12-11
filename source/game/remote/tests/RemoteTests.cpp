@@ -1065,6 +1065,68 @@ TEST_CASE(
 }
 
 
+TEST_CASE("an outbox refused with a later request in flight keeps the new ones that take its sequences")
+{
+	Served served;
+	Outbox outbox;
+	Client first = served.Connect(served.admin);
+	REQUIRE(served.Welcome(first));
+	(void)outbox.Welcome(first);
+	std::vector<Reply> &heard = served.replies[&first];
+
+	// 1 refused, and 2 sent before its refusal is heard, which the server then refuses as a gap.
+	REQUIRE(outbox.Send(first, "Manifest.Nothing", Company::kVersion, Provision("Ada")));
+	REQUIRE(outbox.Send(first, Company::kProvision, Company::kVersion, Provision("Cai")));
+	REQUIRE(served.Await(first, 2, Receipt::Status::Refused));
+	REQUIRE(heard.size() == 2);
+	const Reply gap = heard[1];
+	CHECK(gap.receipt.result == Result::SequenceGap);
+
+	// The first refusal heard alone: two new requests take its sequence and the next.
+	CHECK(outbox.Hear(heard[0]));
+	heard.clear();
+	const std::optional<Outbox::Sent> ada =
+	    outbox.Send(first, Company::kProvision, Company::kVersion, Provision("Ada"));
+	const std::optional<Outbox::Sent> bea =
+	    outbox.Send(first, Company::kProvision, Company::kVersion, Provision("Bea"));
+	REQUIRE(ada);
+	REQUIRE(bea);
+	CHECK(ada->sequence == 1);
+	CHECK(bea->sequence == 2);
+
+	// The late refusal answers the request refused as a gap, not the new one under its sequence, and
+	// gives back no sequence.
+	CHECK_FALSE(outbox.Hear(gap));
+	CHECK(outbox.Kept() == std::vector<std::uint64_t>{1, 2});
+	CHECK(outbox.Next() == 3);
+	REQUIRE(served.Await(first, 2, Receipt::Status::Queued));
+	for (const Reply &reply : heard)
+	{
+		CHECK(reply.receipt.status == Receipt::Status::Queued);
+		CHECK(outbox.Hear(reply));
+	}
+	CHECK(outbox.Kept() == std::vector<std::uint64_t>{1, 2});
+
+	// The connection lost before they run: both go again on the next and are heard complete.
+	first.Disconnect();
+	REQUIRE(served.Pump(first, [&] { return first.Closed().has_value(); }));
+	Client second = served.Connect(served.admin);
+	REQUIRE(served.Welcome(second));
+	CHECK(outbox.Welcome(second).size() == 2);
+	CHECK(outbox.Next() == 3);
+	served.Step();
+	REQUIRE(served.Await(second, 1, Receipt::Status::Completed));
+	REQUIRE(served.Await(second, 2, Receipt::Status::Completed));
+	for (const Reply &reply : served.replies[&second])
+	{
+		(void)outbox.Hear(reply);
+		if (reply.receipt.status == Receipt::Status::Completed)
+			CHECK(reply.receipt.result == Result::Succeeded);
+	}
+	CHECK(outbox.Kept().empty());
+}
+
+
 TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight while it holds the helm")
 {
 	namespace Travel = Manifest::Travel;

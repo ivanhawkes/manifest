@@ -265,7 +265,11 @@ The `remote` suite proves this across a crash with two players on three sessions
 terminal UI and the graphical client dial again after a lost connection and send what they had not
 heard complete, each from a `Remote::Outbox` ([the console](console.md#connected-to-a-server), [server
 play](client.md#server-play), [D-125](decision-ledger.md#d-125), [D-126](decision-ledger.md#d-126));
-the `console` and `client_model` suites prove a buy resent so runs once.
+the `console` and `client_model` suites prove a buy resent so runs once. An outbox matches an
+admission's answer to the oldest request it sent under that sequence and has not heard answered, as
+the server answers in the order sent. After a refusal, the requests it had already sent are refused
+as a gap and give back no sequence, so the new requests that take their sequences are kept apart from
+them.
 
 ### Bounds
 

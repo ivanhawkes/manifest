@@ -1,6 +1,7 @@
 #include <manifest/remote/Client.h>
 
 #include <algorithm>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
@@ -201,31 +202,55 @@ std::optional<Outbox::Sent> Outbox::Send(
 	Request &request = m_kept.emplace_back(
 	    Request{(*m_next)++, std::string{command}, version, {payload.begin(), payload.end()}});
 	request.sent = client.Retry(request.sequence, command, version, payload);
+	request.awaiting = request.sent;
 	return Sent{request.sequence, request.sent};
 }
 
 
-void Outbox::Hear(const Reply &reply)
+bool Outbox::Hear(const Reply &reply)
 {
+	const auto under = [&](const Request &request) { return request.sequence == reply.sequence; };
+	auto heard = std::ranges::find_if(
+	    m_kept, [&](const Request &request) { return request.awaiting && under(request); });
+	if (heard == m_kept.end())
+		heard = std::ranges::find_if(m_kept, under);
+	if (heard == m_kept.end())
+		return true;
+	const bool newest = std::none_of(std::next(heard), m_kept.end(), under);
 	if (reply.receipt.status == Command::Receipt::Status::Queued)
-		return;
-	if (reply.receipt.status == Command::Receipt::Status::Refused)
+	{
+		heard->awaiting = false;
+		return newest;
+	}
+	if (reply.receipt.status == Command::Receipt::Status::Refused && !heard->gap)
+	{
 		m_next = reply.nextSequence;
-	std::erase_if(m_kept, [&](const Request &request) { return request.sequence == reply.sequence; });
+		for (Request &request : m_kept)
+			request.gap = request.gap || (request.awaiting && request.sequence > reply.sequence);
+	}
+	m_kept.erase(heard);
+	return newest;
 }
 
 
 std::vector<Outbox::Resent> Outbox::Welcome(Client &client)
 {
-	const std::uint64_t next = client.Welcomed()->nextSequence;
-	m_next = std::max(next, m_kept.empty() ? next : m_kept.back().sequence + 1);
+	// A request refused as a gap holds back no sequence: the server refuses it again.
+	m_next = client.Welcomed()->nextSequence;
+	for (const Request &request : m_kept)
+		if (!request.gap)
+			m_next = std::max(*m_next, request.sequence + 1);
 	std::vector<Resent> resent;
 	for (Request &request : m_kept)
-		if (client.Retry(request.sequence, request.command, request.version, request.payload))
+	{
+		request.awaiting =
+		    client.Retry(request.sequence, request.command, request.version, request.payload);
+		if (request.awaiting)
 		{
 			resent.push_back({request.sequence, request.sent});
 			request.sent = true;
 		}
+	}
 	return resent;
 }
 

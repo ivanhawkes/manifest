@@ -166,7 +166,8 @@ class Outbox
 		return m_next;
 	}
 
-	// The sequences kept, oldest first.
+	// The sequences kept, oldest first: one twice while a request refused as a gap (Hear) awaits its
+	// refusal.
 	std::vector<std::uint64_t> Kept() const;
 
 	// The request kept under the next sequence and sent on the connection, or kept to send once one
@@ -175,9 +176,13 @@ class Outbox
 	    Client &client, std::string_view command, std::uint32_t version,
 	    std::span<const std::byte> payload);
 
-	// A reply heard: a request complete or refused is no longer kept, and a refusal, which consumes
-	// no sequence nor any sent after it, makes the next sequence the server's.
-	void Hear(const Reply &reply);
+	// A reply heard: a request complete or refused is no longer kept. A refusal, which consumes no
+	// sequence, makes the next sequence the server's; the requests sent after it on the connection are
+	// then refused as a gap, so their refusals give none back while new requests take their sequences.
+	// An admission's answer is the oldest request's sent under its sequence and not yet answered, as
+	// the server answers in the order sent. False when a newer request is kept under the reply's
+	// sequence, so what a frontend recorded under that sequence is not the request answered.
+	bool Hear(const Reply &reply);
 
 	// The connection's welcome taken: the next sequence goes on from what is kept, or from a later one
 	// the welcome names, another session of the actor's having sent it, and everything kept is sent
@@ -200,6 +205,11 @@ class Outbox
 		std::uint32_t version{};
 		std::vector<std::byte> payload;
 		bool sent{false};
+
+		// Sent on this connection and its admission not yet answered; and sent before the refusal of
+		// one before it was heard, so refused as a gap.
+		bool awaiting{false};
+		bool gap{false};
 	};
 
 	std::vector<Request> m_kept;
