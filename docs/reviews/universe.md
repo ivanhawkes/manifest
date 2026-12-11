@@ -52,6 +52,8 @@ shipped pools can give two worlds the same name.
   call for generated places and leave the container API open.
 - **Effort:** small, in the pool type, its content builder, the sandbox, console and tests.
 
+**Fixed 2026-12-11** (`UniverseNamePools` is an ordered map of each pool's names with a free `NameCount`; content builds it with `emplace`, the sandbox walks it once as `[pool, names]`, and the content and simulation tests cover its order).
+
 ## Looked at and sound
 
 - The locked `clang-debug` build and `universe` CTest suite passed.

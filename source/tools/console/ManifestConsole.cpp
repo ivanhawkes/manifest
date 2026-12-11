@@ -694,8 +694,8 @@ std::string ManifestConsole::CommandStatus()
 	status << "content " << m_contentSource << (m_configLoaded ? " (loaded)" : " (not loaded)") << "\n"
 	       << "ages " << m_content.ages.size() << ", categories " << m_content.categories.size()
 	       << ", items " << m_content.gameMode.items.size() << ", skills "
-	       << m_content.gameMode.skills.size() << ", names " << m_content.names.NameCount() << " in "
-	       << m_content.names.PoolCount() << " pools\n"
+	       << m_content.gameMode.skills.size() << ", names " << sim::NameCount(m_content.names)
+	       << " in " << m_content.names.size() << " pools\n"
 	       << "sandbox: "
 	       << (m_configLoaded ? m_simulation.StatusLine() : std::string("no universe: run generate"))
 	       << "\n"
@@ -736,7 +736,7 @@ std::string ManifestConsole::CommandLoad(const std::string &source)
 	    "Loaded {}: ages {}, categories {}, items {}, skills {}, names {} in {} pools, content "
 	    "{:016x}.",
 	    target, m_content.ages.size(), m_content.categories.size(), m_content.gameMode.items.size(),
-	    m_content.gameMode.skills.size(), m_content.names.NameCount(), m_content.names.PoolCount(),
+	    m_content.gameMode.skills.size(), sim::NameCount(m_content.names), m_content.names.size(),
 	    m_content.identity.fingerprint);
 }
 

@@ -210,8 +210,11 @@ TEST_CASE(
 		    category.description ==
 		    (authored.description.empty() ? authored.displayName : authored.description));
 	}
-	CHECK(content.names.PoolNames() == loaded.registry.Names<NamePoolDefinition>());
-	CHECK(content.names.Find("latin") == Get<NamePoolDefinition>(loaded, "latin").names);
+	std::vector<std::string> pools;
+	for (const auto &[pool, names] : content.names)
+		pools.push_back(pool);
+	CHECK(pools == loaded.registry.Names<NamePoolDefinition>());
+	CHECK(content.names.at("latin") == Get<NamePoolDefinition>(loaded, "latin").names);
 	CHECK(content.identity.manifest == BuildContentIdentity(loaded.registry, {}).manifest);
 
 	// The Manifest mode is every record: the ones no mode selects are counted here too.

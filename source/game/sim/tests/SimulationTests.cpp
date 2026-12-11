@@ -76,8 +76,8 @@ Manifest::Core::UniverseNamePools MakePools(std::size_t namesPerPool)
 		greek.push_back("Greek" + std::to_string(index));
 	}
 
-	pools.AddPool("latin", latin);
-	pools.AddPool("greek", greek);
+	pools.emplace("latin", latin);
+	pools.emplace("greek", greek);
 
 	return pools;
 }

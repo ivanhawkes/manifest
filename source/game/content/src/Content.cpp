@@ -1811,7 +1811,7 @@ ContentSet Build(
 	}
 	content.gameMode = Resolve(registry, *pMode);
 	for (const NamePoolDefinition *pPool : All<NamePoolDefinition>(registry))
-		content.names.AddPool(pPool->pool, pPool->names);
+		content.names.emplace(pPool->pool, pPool->names);
 	content.tuning = *registry.Find<TuningDefinition>("balance");
 	for (const std::string &name : registry.Names<ScenarioDefinition>())
 		content.scenarios.emplace(name, *registry.Find<ScenarioDefinition>(name));

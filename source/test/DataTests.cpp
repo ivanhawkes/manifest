@@ -917,12 +917,13 @@ TEST_CASE("the_simple_game_mode_is_a_smaller_subset_of_the_full_one")
 TEST_CASE("the_universe_names_load")
 {
 	const Manifest::Core::UniverseNamePools &pools = Load("manifest").names;
-	CHECK(pools.PoolCount() > std::size_t(0));
-	CHECK(pools.NameCount() > std::size_t(100));
+	CHECK(pools.size() > std::size_t(0));
+	CHECK(Manifest::Core::NameCount(pools) > std::size_t(100));
 
-	for (const auto &poolName : pools.PoolNames())
+	for (const auto &[pool, names] : pools)
 	{
-		CHECK(!pools.Find(poolName).empty());
+		CAPTURE(pool);
+		CHECK(!names.empty());
 	}
 }
 

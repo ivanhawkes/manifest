@@ -162,11 +162,11 @@ std::vector<std::pair<std::string, std::string>> Simulation::BuildNameDeck(
 {
 	std::vector<std::pair<std::string, std::string>> deck;
 
-	for (const auto &poolName : names.PoolNames())
+	for (const auto &[pool, poolNames] : names)
 	{
-		for (const auto &name : names.Find(poolName))
+		for (const auto &name : poolNames)
 		{
-			deck.emplace_back(poolName, name);
+			deck.emplace_back(pool, name);
 		}
 	}
 
@@ -201,7 +201,7 @@ bool Simulation::Generate(
 		return false;
 	}
 
-	if (names.Empty())
+	if (names.empty())
 	{
 		errorMessage = "generation needs at least one universe name pool.";
 		return false;
