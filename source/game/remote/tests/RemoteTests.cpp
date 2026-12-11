@@ -193,6 +193,10 @@ TEST_CASE(
 	CHECK_THROWS_AS(Lock(file, "Nobody", true), std::invalid_argument);
 	CHECK_THROWS_AS(SetRole(file, "Operator", Role::Admin), std::invalid_argument);
 
+	// Revoked, and issued again: a new token for her account as it stands.
+	const std::string renewed = Issue(file, kPlayer, "Ada");
+	CHECK(Resolve(file, renewed)->email == "ada@example.org");
+
 	// Deleted and banned: her account gone, her company the AI's to come, her username and email
 	// banned by digest alone, however they are written.
 	(void)Issue(file, kPlayer, "Bea", "bea@example.org");
@@ -220,6 +224,10 @@ TEST_CASE(
 	CHECK(file.banned.size() == 2);
 	CHECK(file.retired == std::vector<std::string>{"Ada", "Bea"});
 	CHECK_THROWS_AS(Delete(file, "Bea", false), std::invalid_argument);
+
+	// A player deleted is never made an account again, as the world has their company the AI's.
+	CHECK_THROWS_AS(Issue(file, kPlayer, "Bea", "bea@example.org"), std::invalid_argument);
+	CHECK(Find(file, kPlayer, "Bea") == nullptr);
 
 	// Kept as written.
 	const Manifest::Test::TempFile written{"", ".tokens.yaml"};

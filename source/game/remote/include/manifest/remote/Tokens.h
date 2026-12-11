@@ -86,7 +86,8 @@ Credential *Find(TokenFile &file, Command::ActorKind kind, std::string_view id);
 // replaced, its email and role kept but for those given, or a new account, a player's of the email,
 // a player unless the role is given. Refused for a player's new account with no email, an email that
 // is not one (empty, over 254 bytes, with no @ or with spaces or control characters) or that another
-// account has, and a banned username or email; and a role or email given to an administrator.
+// account has, a banned username or email, and a deleted player's (TokenFile::retired); and a role or
+// email given to an administrator.
 std::string Issue(
     TokenFile &file, Command::ActorKind kind, const std::string &id,
     const std::optional<std::string> &email = std::nullopt,

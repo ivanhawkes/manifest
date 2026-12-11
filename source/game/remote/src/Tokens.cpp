@@ -160,6 +160,10 @@ std::string Issue(
 		throw std::invalid_argument{std::format("a new player, {}, needs an email", id)};
 	if (Banned(file, id) || (email && Banned(file, *email)))
 		throw std::invalid_argument{std::format("{} or their email is banned", id)};
+
+	// The world has handed a deleted player's company to the AI, and refuses their principal's token.
+	if (player && pAccount == nullptr && std::ranges::find(file.retired, id) != file.retired.end())
+		throw std::invalid_argument{std::format("{} was deleted, and their company is the AI's", id)};
 	if (email && std::ranges::any_of(
 	                 file.tokens, [&](const Credential &other)
 	                 { return &other != pAccount && Normalised(other.email) == Normalised(*email); }))

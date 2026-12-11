@@ -109,6 +109,7 @@ forget a different request whose outcome is still unknown.
   NPC refusal was checked in source. The Discord copy of the retired-ID check is at
   `source/apps/discord/src/Interactions.cpp:241`.
 - **Effort:** small, in shared issuance, Discord's refusal text, account tests and the operator guide.
+**Fixed 2026-12-12** (`Remote::Issue` refuses a new account for a player ID in `retired`, so the CLI, the console, the admin panel and Discord share the rule; Discord keeps its own check for its "name is taken" wording. Test: the account commands case in `remote` refuses reissue after an unbanned delete and renews a revoked account.)
 
 ### 6. [resilience] [medium] Waiting for an account edit can pause the whole server
 

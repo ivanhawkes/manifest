@@ -186,11 +186,11 @@ their role and whether they are locked out:
 
 | Command | What it does |
 | --- | --- |
-| `issue principal <id> --email <email> [--role player\|moderator\|admin]` | Makes a player's account, a player's role unless given, and prints its token. A player's email is required, an email belongs to one account, and a banned username or email is refused. Issued again, a new token replaces the old, the email and role kept unless given. |
+| `issue principal <id> --email <email> [--role player\|moderator\|admin]` | Makes a player's account, a player's role unless given, and prints its token. A player's email is required, an email belongs to one account, and a banned username or email, or the username of a player deleted, is refused. Issued again, a new token replaces the old, the email and role kept unless given. |
 | `revoke principal\|administrator <id>` | Takes the token away, keeping the account; `issue` gives a new one, as for a token lost. |
 | `lock <id>`, `unlock <id>` | Locks a player out, keeping the account and token, and lets them back in. |
 | `role <id> player\|moderator\|admin` | Sets a player's role. An admin's powers are the account commands; a moderator's are not yet known. |
-| `delete <id> [--ban]` | Deletes a player's account: their email and token go, and their company passes to the AI. With `--ban`, their username, email and Discord ID are banned. |
+| `delete <id> [--ban]` | Deletes a player's account: their email and token go, their company passes to the AI, and their username is never issued again. With `--ban`, their username, email and Discord ID are banned. |
 | `list` | Prints every account: its kind, ID, role, email, whether it has no token or is locked, and the Discord ID [`/join`](#join-from-discord) linked it to. |
 
 An email is ASCII alone, in the common form (`name@example.org`), so no letter of another script that
