@@ -29,6 +29,7 @@ constexpr double kMaxPriceFactor = 5.0;
 constexpr double kLocalPriceBias = 0.9;
 constexpr double kFreightRate = 0.08;
 constexpr double kTradeFraction = 0.8;
+// The most routes a tick settles, the best its buyers can pay for.
 constexpr unsigned kRoutesPerTick = 25;
 
 // Demand weight for the goods a population consumes whatever its age makes of it: the
@@ -716,12 +717,19 @@ bool Simulation::AdvanceTick(std::string &errorMessage)
 		}
 	}
 
-	const std::vector<PlannedRoute> planned = PlanRoutes(m_civilisations, m_items);
-	for (std::size_t at = 0; at < std::min<std::size_t>(planned.size(), kRoutesPerTick); ++at)
+	// Down the whole ranking, against the treasuries as earlier routes leave them: a route its buyer
+	// cannot pay takes none of the tick's trades from an affordable one below it.
+	unsigned settled = 0;
+	for (const PlannedRoute &planned : PlanRoutes(m_civilisations, m_items))
 	{
-		const TradeRoute &route = planned[at].route;
-		Civilisation &seller = m_civilisations[planned[at].seller];
-		Civilisation &buyer = m_civilisations[planned[at].buyer];
+		if (settled == kRoutesPerTick)
+		{
+			break;
+		}
+
+		const TradeRoute &route = planned.route;
+		Civilisation &seller = m_civilisations[planned.seller];
+		Civilisation &buyer = m_civilisations[planned.buyer];
 
 		const double cost = route.quantity * route.unitBuyPrice.ToDouble();
 		if (LookUp(seller.stockpile, route.itemId) < route.quantity ||
@@ -751,6 +759,7 @@ bool Simulation::AdvanceTick(std::string &errorMessage)
 
 		seller.treasury += received;
 		buyer.treasury -= paid;
+		++settled;
 	}
 
 	++m_tick;

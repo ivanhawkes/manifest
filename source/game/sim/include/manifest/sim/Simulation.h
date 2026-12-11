@@ -156,8 +156,8 @@ class Simulation
 	// freight are not returned.
 	std::vector<TradeRoute> PlanTrade(unsigned limit) const;
 
-	// One tick: production, consumption, then the trade of the best routes. Fails when
-	// nothing has been generated.
+	// One tick: production, consumption, then the trade of the best routes the buyers can pay for,
+	// at most 25. Fails when nothing has been generated.
 	bool AdvanceTick(std::string &errorMessage);
 
 	// One line for the UI: tick, worlds, population, price index, shortages, treasury.

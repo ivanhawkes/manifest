@@ -27,6 +27,8 @@ Make the allowance count completed trades so a feasible shipment can get through
   lists of routes still offered the same affordable cotton shipment.
 - **Effort:** small, in route selection, tick settlement and the sandbox replay tests.
 
+**Fixed 2026-12-11** (`AdvanceTick` walks the whole ranking and stops after 25 settlements, checking each route against the treasuries as earlier ones leave them, while `PlanTrade` keeps its limit for `plan`; a sim test with 26 unaffordable routes above an affordable one, and the shipped default sandbox over 100 ticks after its first, both failed before).
+
 ### 2. [dry] [medium] The hosted price ceiling is kept in step by hand
 
 - **Where:** `source/game/sim/src/Simulation.cpp:27` (`kMaxPriceFactor`) and `:416`

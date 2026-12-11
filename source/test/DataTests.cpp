@@ -960,6 +960,28 @@ TEST_CASE("the_generated_data_drives_a_universe")
 }
 
 
+TEST_CASE("the default sandbox keeps trading after its first tick")
+{
+	// Past the first tick the 25 most profitable routes all go to buyers who cannot pay; the
+	// affordable ones below them are the trade.
+	Manifest::Core::Simulation simulation;
+	std::string errorMessage;
+	REQUIRE(simulation.Generate(
+	    LoadAges(), LoadCategories(), LoadGameMode("manifest").items, Load("manifest").names, {},
+	    errorMessage));
+	REQUIRE(simulation.AdvanceTick(errorMessage));
+	std::vector<long long> treasuries;
+	for (const auto &civ : simulation.GetCivilisations())
+		treasuries.push_back(civ.treasury);
+	for (int tick = 0; tick < 100; ++tick)
+		REQUIRE(simulation.AdvanceTick(errorMessage));
+	std::vector<long long> after;
+	for (const auto &civ : simulation.GetCivilisations())
+		after.push_back(civ.treasury);
+	CHECK(after != treasuries);
+}
+
+
 TEST_CASE("every world the shipped pools name is found by its own name")
 {
 	// The Latin and Greek pools share names: at seed 9 two worlds drew Julius ten places apart.

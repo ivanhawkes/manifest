@@ -442,6 +442,49 @@ TEST_CASE("ticks_move_production_consumption_and_trade")
 }
 
 
+TEST_CASE("a tick settles an affordable route ranked below more routes than it trades")
+{
+	// One world makes 27 goods. A world with no credits wants the 26 dearest, which outrank the
+	// cheapest, Good0, which a funded world wants.
+	Scenario scenario;
+	scenario.items = MakeItems(27);
+	Manifest::Core::Simulation simulation;
+	std::string error;
+	REQUIRE(simulation.Generate(
+	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(3, 7), error));
+	auto &seller = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[0]);
+	auto &broke = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[1]);
+	auto &buyer = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[2]);
+	for (auto *pCiv : {&seller, &broke, &buyer})
+	{
+		pCiv->production.clear();
+		pCiv->demand.clear();
+		pCiv->stockpile.clear();
+	}
+	for (const auto &item : scenario.items)
+	{
+		seller.production[item.itemId] = 2.0;
+		seller.stockpile[item.itemId] = 10.0;
+		(item.itemId == "Good0" ? buyer : broke).demand[item.itemId] = 2.0;
+	}
+	broke.treasury = 0;
+	buyer.treasury = 1'000'000;
+	const long long sellerTreasury = seller.treasury;
+
+	const auto routes = simulation.PlanTrade(100);
+	REQUIRE_EQ(routes.size(), 27);
+	REQUIRE_EQ(routes.back().itemId, "Good0");
+	REQUIRE_EQ(routes.back().buyerId, buyer.id);
+
+	REQUIRE(simulation.AdvanceTick(error));
+	CHECK(buyer.treasury < 1'000'000);
+	CHECK(seller.treasury > sellerTreasury);
+	CHECK(buyer.stockpile["Good0"] > 0.0);
+	CHECK(seller.stockpile["Good0"] < 12.0);
+	CHECK_EQ(broke.treasury, 0);
+}
+
+
 TEST_CASE("advancing_needs_a_generated_universe")
 {
 	Manifest::Core::Simulation simulation;
