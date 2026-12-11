@@ -166,13 +166,14 @@ the step changes it first.
 | 8 | `dock` | Jettison | after `physics` | each step | pads, docking, transfers |
 | 9 | `lanes` | `space` | after `physics`, and after `dock` when it is registered | a step a jump arrives | lane state, arrivals |
 | 10 | `cruise` | `space` | after `lanes` | each step a ship cruises | cruise state, arrivals |
-| 11 | `manifest.travel` | `travel` | after `dock` and `cruise` | each step a journey moves on | journeys, `Ship::dockedAt` |
-| 12 | `manifest.lifeSupport` | `company` | after travel | each step | connections, onboard oxygen and cartridges, a job's draw |
-| 13 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
-| 14 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
-| 15 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
-| 16 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy` |
-| 17 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
+| 11 | `gates` | `space` | after `lanes`, and after `cruise` when it is registered | each step a ship holds or waits for a gate, and the step a clearance lapses | gates' clearances and queues, ships sent onto lanes |
+| 12 | `manifest.travel` | `travel` | after `dock`, `cruise` and `gates` | each step a journey moves on | journeys, `Ship::dockedAt` |
+| 13 | `manifest.lifeSupport` | `company` | after travel | each step | connections, onboard oxygen and cartridges, a job's draw |
+| 14 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
+| 15 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
+| 16 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
+| 17 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy` |
+| 18 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
 
 What the order guarantees:
 
@@ -189,10 +190,10 @@ What the order guarantees:
   has settled who is docked where ([stations](stations.md#where-it-runs-in-the-step)).
 - **Observation comes last**, so a report shows the completed step.
 
-The hosted world attaches neither Jettison's `behaviour` system (a ship's job is
-`manifest.policy`'s) nor the space module's `gates`: the scenario is one star system. How a
-failure part-way through a step is avoided is in
-[transaction boundaries](world.md#transaction-boundaries).
+The hosted world does not attach Jettison's `behaviour` system: a ship's job is
+`manifest.policy`'s. It attaches the space module's `gates`, whose rings are made only where a
+scenario has lanes (`Travel::OpenStations`), the stargates and moongates. How a failure part-way
+through a step is avoided is in [transaction boundaries](world.md#transaction-boundaries).
 
 Every system also tells the scheduler the next step it has work in (a `Sim::Quiet`), so a run of
 steps with nothing to do is passed over exactly, as if each were stepped. The server does this as it

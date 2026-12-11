@@ -346,8 +346,7 @@ A [scenario](#scenario) names the mode it runs. See [content](content.md).
 
 A jump point's stargate (`Space::Gate`): a ring the ship flies through once the gate has cleared it,
 which sends it along the [lane](#lane), its owner charged the lane's toll. It is built on Jettison's
-[gate (transit)](../../jettison/docs/glossary.md#gate-transit). The hosted world does not attach
-gates yet. See [space](space.md).
+[gate (transit)](../../jettison/docs/glossary.md#gate-transit). See [space](space.md).
 
 ### Gate (CI)
 
@@ -447,8 +446,9 @@ a side. See [prices](pricing.md).
 
 ### Lane
 
-A jump lane between jump points of two star systems (`Space::JumpLane`), travelled both ways, with a
-transit time and a toll from its length in light years. The lanes are the galaxy's graph
+A jump lane between two jump points (`Space::JumpLane`), travelled both ways, with a transit time and
+a toll: a stargate's, between two star systems, its toll from its length in light years; or a
+moongate's, between two planets of one, reckoned by the astronomical units between its ends. The lanes are the galaxy's graph
 (`Space::Galaxy`). See [space](space.md).
 
 ### Life support

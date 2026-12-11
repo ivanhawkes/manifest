@@ -20,7 +20,7 @@ makes, and the fuel they burn, are [travel](travel.md)'s; the open work on space
 | [Star system](glossary.md#star-system) | A star, its planets and moons, its stations and its jump points, each body on a Kepler orbit about its parent. One system is one physics frame. |
 | Body | One member of a system: a `Star`, `Planet`, `Moon`, `Station` or `JumpPoint` (`Space::BodyKind`). |
 | Galaxy | A graph: each star system is a node at a position in light years, and each [lane](glossary.md#lane) is an edge. |
-| [Lane](glossary.md#lane) | A two-way link between a jump point in one system and a jump point in another, with a transit time in simulation seconds and a toll. |
+| [Lane](glossary.md#lane) | A two-way link between two jump points, with a transit time in simulation seconds and a toll: a stargate's, between two systems, or a moongate's, between two planets of one system ([D-132](decision-ledger.md#d-132)). |
 | Jump point | A body where a lane ends. Each jump point ends at most one lane, so it says where it leads. |
 | [Jump](glossary.md#jump) | A ship's passage along a lane: out of its system, in none for the transit time, then out at the far jump point. |
 | [Gate](glossary.md#gate) | The entity at a jump point that clears ships, one at a time, and sends a cleared ship along its lane when it flies through the ring. |
@@ -70,8 +70,10 @@ flowchart LR
     dock --> lanes
     lanes --> gates["gates"]
     lanes --> cruise["cruise"]
+    cruise --> gates
     dock --> travel["manifest.travel"]
     cruise --> travel
+    gates --> travel
 ```
 
 A ship moves between three states. The diagram below shows them, and the command or event that
@@ -113,9 +115,17 @@ them changes through their day (the user's, 2026-12-08).
 
 The galaxy (`Space::Galaxy`, `Galaxy.h`), which content builds from the scenario, lists each
 system by name, with its position in light years, and each lane by its two ends and its transit
-time. `Space::Resolve` on a galaxy checks that lane ends are in two different listed systems and
-that no jump point ends two lanes. It also fills in each lane's toll: the light years between its
-systems at the galaxy's `tollPerLightYear`, rounded to whole [credits](glossary.md#credit).
+time. `Space::Resolve` on a galaxy checks that lane ends are in listed systems and that no jump
+point ends two lanes. It also fills in each lane's toll: the light years between its systems at the
+galaxy's `tollPerLightYear`, rounded to whole [credits](glossary.md#credit). A lane's ends are in
+two different systems unless the galaxy gives moongates their `secondsPerAu`: then a lane may join
+two jump points of one system, a moongate's ([D-132](decision-ledger.md#d-132)), whose passage is
+the astronomical units between its ends at `secondsPerAu` and `tollPerAu` (`Space::PassageOf`).
+As its planets move, it has three: its nominal passage, which content gives it at its planets'
+usual distance (the farther one's from the star) and routes are weighed by; the fare a journey
+pays as it starts, reckoned from where its gates are as it is planned
+([travel: gate fares](travel.md#gate-fares)); and the transit `EnterLane` times from where its ends are as a
+ship enters.
 `Space::CheckJumpPoints` checks a system against the lanes that end in it. A jump point no
 lane ends at is allowed: a gate that leads nowhere yet. `Space::Exits` and `Space::ExitThrough`
 give the lanes out of a system.
@@ -187,7 +197,8 @@ The toll rule (`Space::TollRule`, set by `Gates::SetTollRule`) is the game's say
 asked whether the ship's owner can pay a lane's toll, and its `charge` takes it. Without a rule,
 every lane is free.
 
-Each step, after the lanes', the `gates` system, in entity order:
+Each step, after the lanes' and the cruise's and before travel's, the `gates` system, in entity
+order:
 
 1. Gives up a clearance or a place whose ship has gone, is on a lane or cruising, or has left the
    gate's system or frame (`Space::TransitLapsed`).

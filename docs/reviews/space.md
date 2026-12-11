@@ -110,6 +110,8 @@ another ship arrives nearby, then make the handover from physics to cruise use o
   `source/game/travel/tests/TravelTests.cpp:345` and `:482`.
 - **Effort:** small, in the guides and the public galaxy contract.
 
+**Fixed 2026-12-11** (the space guide's lane contract and `Galaxy.h`'s `Resolve` admit a moongates' lane within one system and separate its nominal passage, its journey's prepaid fare and its live transit; the step table and the space diagram put `gates` after `cruise` and before travel, and the glossary's gate and lane entries no longer say the host has no gates or every lane joins two systems).
+
 ## Looked at and sound
 
 - The locked `clang-debug` build and `space` CTest suite passed, with 93 doctest cases in the suite.

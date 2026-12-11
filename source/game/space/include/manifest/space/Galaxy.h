@@ -15,7 +15,8 @@ struct StarSystem;
 
 // The galaxy (docs/space.md, "Star systems and the galaxy"): a graph whose nodes are the star systems,
 // each at a position in light years, and whose edges are the jump lanes, each lane joining a jump point
-// in one system to a jump point in another, travelled either way. A ship travels between systems only
+// in one system to a jump point in another, or two of one system (a moongates' lane), travelled either
+// way. A ship travels between systems only
 // along a lane, through a gate at each end, and the distance between the systems it joins is what its
 // toll is reckoned by. Route planning over it is the AI's; this is the graph.
 
@@ -101,9 +102,10 @@ struct Exit
 };
 
 // Checks the graph and fills in the ends' system indices: at least one system; system names unique and
-// not empty; each lane's ends in systems the galaxy lists, two different systems,
-// each naming a jump point; no jump point the end of two lanes, so a jump point says where it
-// leads; positions finite; transit times and the toll per light year not negative. Fills in each
+// not empty; each lane's ends in systems the galaxy lists, two different systems unless the galaxy
+// has seconds per astronomical unit (a moongates' lane), each naming a jump point; no jump point the
+// end of two lanes, so a jump point says where it leads; positions finite; transit times, the toll per
+// light year and the seconds and toll per astronomical unit not negative. Fills in each
 // lane's toll from its length. Throws Jettison::Serialise::FormatError naming the galaxy and the system
 // or the lane. Whether each jump point is one in its system's file is CheckJumpPoints', since this
 // reads no system file.
