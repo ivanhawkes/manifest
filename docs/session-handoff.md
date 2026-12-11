@@ -40,7 +40,7 @@ holds the queued Codex module reviews.
   `manifest.lane-c` (`build/reviews/modules/codex/run.sh`, from 15:28 on 2026-12-11, when the five-hour
   window reset); their findings are fixed next, then [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak.
-- **Lane builds run in parallel:** `JETTISON_HEAVY_HELD=1`; the gate keeps the lock. Since 2026-12-12 the local AI (Qwen 4 35B-A3B on llama.cpp) needs little RAM, so nothing waits on it; it holds most of the 5070 Ti's VRAM, so GPU runs keep off that card.
+- **Lane builds run in parallel:** `JETTISON_HEAVY_HELD=1`; the gate keeps the lock. Since 2026-12-12 the local AI (Qwen 4 35B-A3B on llama.cpp) needs little RAM, so nothing waits on it; it fills both GPUs' VRAM (1-2 GB left on each), so runs of the code outside the gate go to lavapipe while it is up; the gate picks its GPUs as before.
 - **Open from L01's work, 2026-12-09:** the Discord endpoint has not met the real Discord, Caddy or OPNsense; an
   install made before must move its token file to `accounts/tokens`.
 
