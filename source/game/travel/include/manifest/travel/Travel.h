@@ -310,8 +310,9 @@ class Fleet
   public:
 	Fleet(
 	    Jettison::Dock::Docks &docks, Jettison::Physics::PhysicsWorld &physics,
-	    const Space::Gates &gates, const Content::ContentSet &content)
-	    : m_docks{docks}, m_physics{physics}, m_gates{gates}, m_content{content}
+	    const Space::Gates &gates, const Space::CruiseTravel &cruises,
+	    const Content::ContentSet &content)
+	    : m_docks{docks}, m_physics{physics}, m_gates{gates}, m_cruises{cruises}, m_content{content}
 	{
 	}
 
@@ -353,6 +354,11 @@ class Fleet
 	const Space::Gates &Gates() const
 	{
 		return m_gates;
+	}
+
+	const Space::CruiseTravel &Cruises() const
+	{
+		return m_cruises;
 	}
 
 	// What a journey from a venue first buys for a ship whose drive has a profile, keeping back the
@@ -398,6 +404,7 @@ class Fleet
 	Jettison::Dock::Docks &m_docks;
 	Jettison::Physics::PhysicsWorld &m_physics;
 	const Space::Gates &m_gates;
+	const Space::CruiseTravel &m_cruises;
 	const Content::ContentSet &m_content;
 	Refueller m_refueller;
 	Revoker m_revoker;

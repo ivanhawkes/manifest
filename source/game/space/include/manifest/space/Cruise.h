@@ -260,6 +260,9 @@ std::optional<Jettison::Ai::Destination> ClearOf(
     const Jettison::Sim::SimWorld &world, const Jettison::Physics::PhysicsWorld &physics,
     const Space::StarSystem &system, entt::entity ship, entt::entity station, std::string_view body);
 
+struct Departure;
+struct Preparation;
+
 // Cruising in a simulation world: the CruiseDrive and Cruising components, the Cruise command, and
 // the system "cruise" (kSystemName), which runs after the lanes' (after physics') and places each
 // cruising ship where its course has it as the step ends:
@@ -364,6 +367,16 @@ class CruiseTravel
 	// How far from a body's centre a cruise to it arrives.
 	static double ArrivalDistance(const Space::Body &body);
 
+	// The cruise the command would start, checked and settled as a Cruise is, or the reason it would be
+	// refused, writing nothing: what a game prices before it starts it (Launch). Its course and steps
+	// count from the step the ship's place and velocity belong to: the clock's, or the next for one
+	// prepared after physics in a step (Jettison::Physics::PlacedAt), which the cruise is first placed
+	// a step on from (D-127).
+	Preparation Prepare(const Jettison::Sim::SimWorld &world, const Cruise &command) const;
+
+	// Starts the cruise prepared for the command in this step, as a Cruise accepted starts it.
+	void Launch(Jettison::Sim::SimWorld &world, const Cruise &command, Departure departure) const;
+
   private:
 	explicit CruiseTravel(const Jettison::Physics::PhysicsWorld &physics) : m_physics{physics}
 	{
@@ -420,6 +433,22 @@ struct Settlement
 {
 	std::optional<SettledCruise> cruise;
 	Reason refusal{Reason::NoCourse};
+};
+
+// A cruise prepared to start (CruiseTravel::Prepare): its course settled, the frame it arrives in
+// (Cruising::frame) and the step it sets out at (Cruising::departureStep).
+struct Departure
+{
+	SettledCruise settled;
+	std::string frame;
+	std::uint64_t step{0};
+};
+
+// A departure prepared, or the reason the Cruise is refused, as its CruiseRefused gives it.
+struct Preparation
+{
+	std::optional<Departure> departure;
+	Jettison::Sim::Reason refusal;
 };
 
 // Settles a cruise to the target from that place, in the frame of that body (a ship's

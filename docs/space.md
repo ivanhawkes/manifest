@@ -232,6 +232,11 @@ station's for a jump point that keeps station by one, as a lane's arrival does. 
 kept clear of other bodies in the same way as a lane's, it is marked `Space::CameOut`, and a
 `Space::CruiseEnded` is raised.
 
+A cruise's course and steps count from the step the ship's place and velocity belong to: the clock's
+for a command applied as the step begins, and the next for one a game's system starts after physics
+(`CruiseTravel::Prepare`, by Jettison's `Physics::PlacedAt`), so its first step out moves it one
+step on from where physics left it.
+
 How a course is solved, as the command is applied (`Space::SettleCruise`):
 
 - **The target's place.** The bodies are on rails, so where the target will be on arrival is solved,
@@ -306,8 +311,9 @@ thrusts or the ship crosses and each hour while it coasts, and sooner where a fa
 sphere, it may not thrust within any of the drive's `keepouts`, the spheres travel writes about each
 end's stations and populated planet. A sample too near lengthens that end's crossing past the sphere,
 and the cruise is solved again, at most `kClearanceRounds` (4) times before it is refused
-`InsideRadius`. Travel settles the same cruise to price a journey; the cruise's start settles it again
-from where the ship has cleared to and flies that.
+`InsideRadius`. Travel settles the same cruise to price a journey, then prepares it once from where
+the ship has cleared to (`CruiseTravel::Prepare`), settles the fuel against that course and starts it
+(`Launch`).
 
 Cruising works with [fast-forward](glossary.md#fast-forward): between departure and the step before
 arrival, a cruise to a body has nothing to decide, so its steps are [quiet](glossary.md#quiet-step)

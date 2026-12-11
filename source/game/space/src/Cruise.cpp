@@ -981,20 +981,26 @@ void CruiseTravel::DefineStarSystem(Space::StarSystem system)
 
 void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) const
 {
-	entt::registry &registry = world.Registry();
-	const auto refuse = [&](Reason reason, std::vector<Jettison::Sim::ReasonArgument> arguments = {})
-	{
-		world.Events().Emit(
-		    CruiseRefused{
-		        command.ship, command.body, Jettison::Sim::MakeReason(reason, std::move(arguments))});
-	};
+	Preparation prepared = Prepare(world, command);
+	if (prepared.departure)
+		Launch(world, command, *std::move(prepared.departure));
+	else
+		world.Events().Emit(CruiseRefused{command.ship, command.body, std::move(prepared.refusal)});
+}
+
+
+Preparation CruiseTravel::Prepare(const Jettison::Sim::SimWorld &world, const Cruise &command) const
+{
+	const entt::registry &registry = world.Registry();
+	const auto refuse = [](Reason reason, std::vector<Jettison::Sim::ReasonArgument> arguments = {})
+	{ return Preparation{std::nullopt, Jettison::Sim::MakeReason(reason, std::move(arguments))}; };
 	const entt::entity ship = command.ship;
 	if (const std::optional<Reason> reason = TravellerRefusal(registry, ship, command.sender))
 		return refuse(*reason);
 	const auto *inSystem = registry.try_get<const Jettison::Sim::InFrame>(ship);
-	const auto *body = registry.try_get<Jettison::Physics::Body>(ship);
-	const auto *drive = registry.try_get<CruiseDrive>(ship);
-	const auto *transform = registry.try_get<Jettison::Sim::Transform>(ship);
+	const auto *body = registry.try_get<const Jettison::Physics::Body>(ship);
+	const auto *drive = registry.try_get<const CruiseDrive>(ship);
+	const auto *transform = registry.try_get<const Jettison::Sim::Transform>(ship);
 	if (!body || body->kind != Jettison::Physics::BodyKind::Dynamic || !drive || !transform ||
 	    registry.all_of<Jettison::Physics::OnRails>(ship))
 		return refuse(Reason::CannotCruise);
@@ -1009,16 +1015,17 @@ void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) 
 	int targetIndex = -1;
 	if (targetShip != entt::null)
 	{
-		const auto *targetIn =
-		    registry.valid(targetShip) ? registry.try_get<Jettison::Sim::InFrame>(targetShip) : nullptr;
+		const auto *targetIn = registry.valid(targetShip)
+		                           ? registry.try_get<const Jettison::Sim::InFrame>(targetShip)
+		                           : nullptr;
 		const auto *targetPlace =
-		    targetIn ? registry.try_get<Jettison::Sim::Transform>(targetShip) : nullptr;
+		    targetIn ? registry.try_get<const Jettison::Sim::Transform>(targetShip) : nullptr;
 		if (targetShip == ship || !targetPlace || targetIn->frame != inSystem->frame)
 			return refuse(Reason::NoSuchTarget);
 		aim.place = targetPlace->position;
-		if (const auto *targetFrame = registry.try_get<Jettison::Physics::LocalFrame>(targetShip))
+		if (const auto *targetFrame = registry.try_get<const Jettison::Physics::LocalFrame>(targetShip))
 			aim.frame = targetFrame->body;
-		if (const auto *moving = registry.try_get<Jettison::Physics::Velocity>(targetShip))
+		if (const auto *moving = registry.try_get<const Jettison::Physics::Velocity>(targetShip))
 			aim.velocity = glm::dvec3{moving->linear};
 	}
 	else
@@ -1031,15 +1038,14 @@ void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) 
 		aim.body = command.body;
 	}
 
-	const double t0 = world.Clock().Now();
+	// The step the ship's Transform and Velocity belong to: a step on from the clock's for a cruise
+	// prepared after physics, as a station's frame moves hundreds of metres a step with its planet.
+	const double now = world.Clock().Now();
+	const std::uint64_t departure =
+	    world.Clock().Step() + (m_physics.PlacedAt().value_or(now) > now ? 1 : 0);
+	const double t0 = world.Clock().TimeAt(departure);
 	const glm::dvec3 from = transform->position;
-
-	// The reach measured where the bodies are as the ship's Transform has it
-	// (Jettison::Physics::PlacedAt), a step on from t0 for a cruise applied after physics, as a
-	// station's frame moves hundreds of metres a step with its planet. The course keeps t0, as the
-	// cruise's steps count from it.
-	const double placed = m_physics.PlacedAt().value_or(t0);
-	const std::vector<glm::dvec3> placedBodies = Space::EvaluateSystem(system, placed);
+	const std::vector<glm::dvec3> placedBodies = Space::EvaluateSystem(system, t0);
 	for (std::size_t station = 0; station < system.bodies.size(); ++station)
 		if (system.bodies[station].kind == Space::BodyKind::Station &&
 		    glm::distance(from, placedBodies[station]) < system.bodies[station].radius + kStationReach)
@@ -1053,40 +1059,53 @@ void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) 
 	if (targetIndex < 0 && glm::distance(from, aim.place) < kShipStandoff + kStationReach)
 		return refuse(Reason::AlreadyThere);
 
-	const auto *frame = registry.try_get<Jettison::Physics::LocalFrame>(ship);
-	const auto *moving = registry.try_get<Jettison::Physics::Velocity>(ship);
-	const Settlement settlement = SettleCruise(
+	const auto *frame = registry.try_get<const Jettison::Physics::LocalFrame>(ship);
+	const auto *moving = registry.try_get<const Jettison::Physics::Velocity>(ship);
+	Settlement settlement = SettleCruise(
 	    system, *drive, from, frame ? std::string_view{frame->body} : std::string_view{},
 	    moving ? glm::dvec3{moving->linear} : glm::dvec3{0.0}, aim, t0, world.FixedStep());
 	if (!settlement.cruise)
 		return refuse(settlement.refusal, {Jettison::Sim::ReasonArgument::Identifier(command.body)});
-	const SettledCruise &settled = *settlement.cruise;
-	const std::uint64_t steps = settled.steps;
+	return Preparation{
+	    Departure{
+	        *std::move(settlement.cruise),
+	        targetIndex >= 0
+	            ? system.bodies[static_cast<std::size_t>(ArrivalFrame(system, targetIndex))].name
+	            : aim.frame,
+	        departure},
+	    {}};
+}
+
+
+void CruiseTravel::Launch(
+    Jettison::Sim::SimWorld &world, const Cruise &command, Departure departure) const
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = command.ship;
+	const CruiseDrive &drive = registry.get<const CruiseDrive>(ship);
+	SettledCruise &settled = departure.settled;
 
 	Cruising cruising;
-	cruising.target = aim.body;
-	cruising.frame =
-	    targetIndex >= 0
-	        ? system.bodies[static_cast<std::size_t>(ArrivalFrame(system, targetIndex))].name
-	        : aim.frame;
-	cruising.targetShip = targetShip;
-	cruising.carrier = settled.carrier;
-	cruising.course = settled.course;
-	cruising.departureStep = world.Clock().Step();
-	cruising.arrivalStep = cruising.departureStep + steps;
+	cruising.target = command.targetShip == entt::null ? command.body : std::string{};
+	cruising.frame = std::move(departure.frame);
+	cruising.targetShip = command.targetShip;
+	cruising.carrier = std::move(settled.carrier);
+	cruising.course = std::move(settled.course);
+	cruising.departureStep = departure.step;
+	cruising.arrivalStep = departure.step + settled.steps;
 	cruising.body = Jettison::Transit::TakeOut(registry, ship);
-	cruising.profile = drive->profile;
+	cruising.profile = drive.profile;
 	cruising.departureClearance = settled.departureClearance;
 	cruising.arrivalClearance = settled.arrivalClearance;
-	cruising.crossingAcceleration = drive->crossingAcceleration;
+	cruising.crossingAcceleration = drive.crossingAcceleration;
 	cruising.departureVelocity = settled.departureVelocity;
 	cruising.arrivalVelocity = settled.arrivalVelocity;
 	registry.remove<CameOut>(ship);
 
 	world.Events().Emit(
 	    CruiseStarted{
-	        ship, aim.body, static_cast<double>(steps) * world.FixedStep(), settled.Metres(),
-	        cruising.arrivalStep});
+	        ship, cruising.target, static_cast<double>(settled.steps) * world.FixedStep(),
+	        settled.Metres(), cruising.arrivalStep});
 	registry.emplace_or_replace<Cruising>(ship, std::move(cruising));
 }
 

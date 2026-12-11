@@ -51,6 +51,8 @@ another ship arrives nearby, then make the handover from physics to cruise use o
   cases passed. The traces are in `build/reviews/modules/space/`.
 - **Effort:** medium, across cruise start, travel's settlement and the departure and replay cases.
 
+**Fixed 2026-12-11** (`CruiseTravel::Prepare` counts the course, its checks and `departureStep` from the step the ship's pose belongs to, the next for a cruise started after physics, so a hosted cruise's first update moves it one step; `CruiseTests` checks the first step against the departure velocity and a fast-forwarded world against a stepped one from that boundary, and five pinned state hashes in `fixture`, `fixture_alone`, `fixture_governance` and `fixture_development` moved, as hosted cruises now set out a step later).
+
 ### 3. [dry] [medium] A crossing cruise solves the same course twice at launch
 
 - **Where:** `source/game/travel/src/Travel.cpp:104`, `:663` and `:878`, `Settle`, `Resettled` and
@@ -67,6 +69,8 @@ another ship arrives nearby, then make the handover from physics to cruise use o
   `rg -n 'SettleCruise\(' source ../jettison/source` found the two production call sites and their tests.
   The separate fuel model change on L56 can use the prepared course too. Runtime cost remains to be measured.
 - **Effort:** medium, across cruise admission, travel's fuel accounting and the crossing cases.
+
+**Fixed 2026-12-11** (`CruiseTravel::Start` is `Prepare`, which checks and settles a cruise without writing, and `Launch`; travel's clearing prepares once through `Fleet::Cruises`, settles the fuel against that course and launches it, so no fuel is moved before a refusal; admission keeps its estimate).
 
 ### 4. [speed] [medium] Empty gate queues rebuild lane exits on every live step
 

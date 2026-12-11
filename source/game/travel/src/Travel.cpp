@@ -693,31 +693,28 @@ const std::string &TargetOf(const World::Journey &journey)
 }
 
 
-// The cruise of a drive that crosses settled again as it starts, from where the ship has cleared to,
-// and the fuel its admission burnt settled against that course's own metres on the mass admission
-// weighed, in whole units: more burnt from the fuel aboard, its job's share with it, and less returned
-// to the tanks and magazine. False for a course refused, or fuel aboard short of more and a gram.
-bool Resettled(SimWorld &world, const Rules &rules, entt::entity ship, World::Journey &journey)
+// For a drive that crosses, the fuel its admission burnt settled against the course its cruise is
+// prepared to fly from where the ship has cleared to (Space::CruiseTravel::Prepare), that course's
+// own metres on the mass admission weighed, in whole units: more burnt from the fuel aboard, its job's
+// share with it, and less returned to the tanks and magazine. False for fuel aboard short of more and a
+// gram.
+bool Resettled(
+    SimWorld &world, const Rules &rules, entt::entity ship, World::Journey &journey,
+    const Space::SettledCruise &settled)
 {
 	entt::registry &registry = world.Registry();
-	const auto *pDrive = registry.try_get<Space::CruiseDrive>(ship);
-	const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
-	if (!pDrive || !pSystem)
+	const Space::CruiseDrive &drive = registry.get<const Space::CruiseDrive>(ship);
+	if (!Space::Crosses(drive))
 		return true;
-	Result result = Result::Succeeded;
-	const std::optional<Space::SettledCruise> settled =
-	    Settle(world, *pSystem, *pDrive, ship, TargetOf(journey), result);
-	if (!settled)
-		return result == Result::Succeeded;
 	const Content::DriveDefinition *pClass =
 	    Content::DriveOf(rules.content, registry.get<World::Ship>(ship).hullId);
 	JETTISON_VERIFY(pClass != nullptr);
 	const World::Fuel &paid = journey.paid;
 	const World::Fuel burned = Burned(
-	    *pClass, *pDrive->profile,
+	    *pClass, *drive.profile,
 	    TonnesAboard(registry, rules.identities, rules.content, ship) +
 	        ((paid.reactionMass + paid.pellets) / Core::kKilogramsPerTonne),
-	    settled->DriveMetres(), Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
+	    settled.DriveMetres(), Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass)));
 	const World::Fuel more{burned.reactionMass - paid.reactionMass, burned.pellets - paid.pellets};
 	auto *pFuel = registry.try_get<World::Fuel>(ship);
 	const World::Fuel held = pFuel ? *pFuel : World::Fuel{};
@@ -912,13 +909,21 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 						Fail(journey, Failure::CruiseRefused);
 					return;
 				}
-			if (!Resettled(world, rules, ship, journey))
+
+			// The cruise checked and settled once, from where it has cleared to, and its fuel settled
+			// against that course before it sets out on it.
+			const Space::Cruise cruise{sender, ship, TargetOf(journey)};
+			Space::Preparation prepared = rules.fleet.Cruises().Prepare(world, cruise);
+			if (!prepared.departure)
+			{
+				world.Events().Emit(
+				    Space::CruiseRefused{ship, cruise.body, std::move(prepared.refusal)});
 				return Fail(journey, Failure::CruiseRefused);
-			world.Apply(Space::Cruise{sender, ship, TargetOf(journey)});
-			if (registry.all_of<Space::Cruising>(ship))
-				journey.leg = Leg::Cruising;
-			else
-				Fail(journey, Failure::CruiseRefused);
+			}
+			if (!Resettled(world, rules, ship, journey, prepared.departure->settled))
+				return Fail(journey, Failure::CruiseRefused);
+			rules.fleet.Cruises().Launch(world, cruise, *std::move(prepared.departure));
+			journey.leg = Leg::Cruising;
 			return;
 		}
 		case Leg::Cruising:
@@ -1700,7 +1705,7 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 		cruises.DefineStarSystem(system);
 		gates.DefineStarSystem(system);
 	}
-	return {docks, physics, gates, content};
+	return {docks, physics, gates, cruises, content};
 }
 
 

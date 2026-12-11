@@ -168,8 +168,9 @@ the ball holding them all, the most of the planet's sphere and each such station
 plus its radius, plus its station's own orbit: 192,000 km at each highport of the trading system.
 Any other drive keeps its `exclusionRadius` about each of those stations and crosses that radius
 less a station's reach (the hauler's 998 km). The journey saves the fuel it paid
-(`World::Journey::paid`). The cruise's start settles the course again from where the ship has
-cleared to, on the mass admission weighed, and settles the difference in whole units: more is burnt
+(`World::Journey::paid`). As it clears, its cruise is prepared once from where it has cleared to
+(`Space::CruiseTravel::Prepare`), and the fuel is settled against that course before the cruise
+starts, on the mass admission weighed, the difference in whole units: more is burnt
 from what is aboard, its job's share with it, and less is returned; a ship whose fuel is short of
 more and a gram fails `CruiseRefused`. Each total is rounded up to the gram. The pellets' curve makes a hard burn a decision, not a
 default: at 2 g the pellets cost four times as much for each km/s
@@ -330,7 +331,7 @@ stateDiagram-v2
 | Leg | What `manifest.travel` does |
 | --- | --- |
 | `Departing` | Sends `Dock::ReleaseBerth`. Once the pad lets go it clears `Ship::dockedAt`; once the docks have let the ship leave, the leg is `Clearing`. A pad that will not release fails `DepartureRefused`, the ship still docked. One the docks let go short of its way out, held back for half a minute, which the docks record as Jettison's `Dock::LetGo` on the ship, fails `DepartureStalled` where it is, for its [standing policy](policies.md) or its player to fly on. |
-| `Clearing` | A ship within any station's reach gets a flight out from `Space::ClearOf`, through steering. Beyond reach it settles a crossing drive's fuel against the course from there, then sends `Space::Cruise` to the venue (`CruiseRefused` if either is refused). A ship already near the destination asks for a pad at once. |
+| `Clearing` | A ship within any station's reach gets a flight out from `Space::ClearOf`, through steering. Beyond reach it prepares the cruise to the venue (`Space::CruiseTravel::Prepare`), settles a crossing drive's fuel against that course, then starts it (`Launch`); `CruiseRefused` if either is refused, a refused cruise raising `Space::CruiseRefused`. A ship already near the destination asks for a pad at once. |
 | `Cruising` | Waits for the cruise to end, then sends `Dock::RequestBerth`. A ship granted a pad or a place in the queue moves to `Arriving`; one with no pad its hull fits fails `PadRefused`. |
 | `Transiting` | At a stargate on the way to another system: asks it for clearance (`Space::RequestTransit`), waits its turn, and once cleared flies into the ring, which sends the ship along the lane. Out at the far gate it burns the next cruise's fuel and is `Clearing` again, for the next gate or the venue. A gate that will not clear it, or no way on, fails `GateRefused`. |
 | `Arriving` | Waits in the queue or as the station flies it in. On `Docked` it sets `Ship::dockedAt` to the venue and the journey is `Arrived`. A pad or queue place lost first fails `PadLost`. |

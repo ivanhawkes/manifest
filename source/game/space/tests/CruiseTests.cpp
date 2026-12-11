@@ -686,6 +686,81 @@ TEST_CASE("Cruise: after physics in a step, a station's reach is measured where 
 }
 
 
+TEST_CASE("Cruise: sent after the cruise's system, a ship sets out from the step physics placed it for")
+{
+	// Sent in a step as a journey sends it, by a system after the cruise's; one world then stepped on,
+	// and the other fast-forwarded from that step's end.
+	constexpr std::uint64_t kSent = 5;
+	Fixture stepped;
+	Fixture forwarded;
+	entt::entity ship = entt::null;
+	for (Fixture *fixture : {&stepped, &forwarded})
+	{
+		ship = fixture->Ship("Ostra Highport", {0.0, 0.0, 3000.0});
+		fixture->world.Registry().replace<Manifest::Space::CruiseDrive>(
+		    ship, Manifest::Space::CruiseDrive{.profile = kHard});
+		Jettison::Sim::SimWorld &world = fixture->world;
+		world.RegisterSystem(
+		    {"test.after_cruise",
+		     Jettison::Ecs::TickPhase::Simulation,
+		     Jettison::Ecs::Access::Of<
+		         Jettison::Sim::Transform, Jettison::Sim::InFrame, Jettison::Physics::OnRails,
+		         Jettison::Physics::Body, Jettison::Physics::LocalFrame, Manifest::Space::CruiseDrive>()
+		         .Writing<
+		             Jettison::Sim::Transform, Manifest::Space::Cruising, Manifest::Space::CameOut,
+		             Jettison::Physics::Body, Jettison::Physics::LocalFrame,
+		             Jettison::Physics::Velocity, Jettison::Physics::FlightControls>(),
+		     {std::string{Manifest::Space::CruiseTravel::kSystemName}},
+		     [&world, ship](entt::registry &, double)
+		     {
+			     if (world.Clock().Step() == kSent)
+				     world.Apply(Manifest::Space::Cruise{{}, ship, "Pell"});
+		     }},
+		    {.next = [](const Jettison::Sim::SimWorld &target)
+		     {
+			     return target.Clock().Step() <= kSent ? kSent
+			                                           : std::numeric_limits<std::uint64_t>::max();
+		     }});
+		fixture->Run(kSent + 1);
+	}
+	entt::registry &registry = stepped.world.Registry();
+	REQUIRE(registry.all_of<Manifest::Space::Cruising>(ship));
+	const Manifest::Space::Cruising cruising = registry.get<Manifest::Space::Cruising>(ship);
+
+	// Its course and its steps count from the step physics placed it for, the one the clock now reads.
+	CHECK(cruising.departureStep == stepped.world.Clock().Step());
+	const auto relative = [&]
+	{
+		return registry.get<Jettison::Sim::Transform>(ship).position -
+		       (cruising.carrier.empty()
+		            ? glm::dvec3{0.0}
+		            : Fixture::Where(cruising.carrier, stepped.world.Clock().Now()));
+	};
+	const glm::dvec3 launched = relative();
+	CHECK(glm::distance(launched, cruising.course.front()) < 1.0e-3);
+
+	// Its first step out covers a step of its departure velocity, not two.
+	stepped.Run(1);
+	const glm::dvec3 moved = relative() - launched;
+	const glm::dvec3 aStep = cruising.departureVelocity * kStep;
+	MESSAGE(
+	    "The first step moved it " << glm::length(moved) << " m, its departure velocity "
+	                               << glm::length(aStep) << " m a step");
+	REQUIRE(glm::length(aStep) > 1.0);
+	CHECK(glm::length(moved - aStep) < 0.1 * glm::length(aStep));
+
+	// Fast-forwarded from that step's end, a world is as stepping leaves it.
+	const std::uint64_t until = stepped.world.Clock().Step() + 600;
+	while (forwarded.world.Clock().Step() < until)
+	{
+		forwarded.world.FastForward(until);
+		while (stepped.world.Clock().Step() < forwarded.world.Clock().Step())
+			stepped.world.Step();
+		REQUIRE(forwarded.world.Save() == stepped.world.Save());
+	}
+}
+
+
 TEST_CASE(
     "Cruise: a steered ship gives up its destination and controls with it, a piloted one keeps them")
 {
