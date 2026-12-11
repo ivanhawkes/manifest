@@ -117,6 +117,11 @@ Snapshot Observe(
 		view.fatigue = region.fatigue;
 		view.basicIncomeOn = region.basicIncomeOn;
 		view.basicIncome = region.basicIncome;
+		if (const auto *pFines = registry.try_get<const World::Fines>(entity))
+		{
+			view.overrideFineBps = pFines->overrideBps;
+			view.pardons = pFines->pardons;
+		}
 		std::string_view director;
 		if (!region.governorId.empty())
 		{
@@ -134,6 +139,12 @@ Snapshot Observe(
 		const entt::entity treasury = identities.Require(World::Kind::PublicAccount, identity.id);
 		view.treasury = registry.get<World::Account>(treasury).balance;
 		view.development = Copied(registry.try_get<World::Development>(entity));
+		for (const auto &[company, owner, debts] :
+		     registry.view<const World::Identity, const World::Debts>().each())
+			for (const World::Debt &debt : debts.debts)
+				if (debt.kind == World::Kind::PublicAccount && debt.id == identity.id)
+					view.owed.push_back({owner.id, debt.owed});
+		std::ranges::sort(view.owed, {}, &FineOwed::companyId);
 	}
 	std::ranges::sort(snapshot.regions, {}, &RegionView::regionId);
 	for (const auto &[entity, fare] : registry.view<const World::GateFare>().each())

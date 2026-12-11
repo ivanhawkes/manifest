@@ -957,7 +957,7 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	    "totes of ItemCopper at VenueJorvik, budget 6000 credits, Cancelled");
 
 	// Her region's wage tax, posted with its condition; above the tuning's half it is refused.
-	MANIFEST_CHECK_CONTAINS(founded, ", wage tax 1000 bps, treasury ");
+	MANIFEST_CHECK_CONTAINS(founded, ", wage tax 1000 bps, override fine 10000 bps, treasury ");
 	Execute(session, "tax Ada RegionGlaukosNorth 1500");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetWageTax: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", wage tax 1500 bps");
@@ -974,6 +974,15 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetBasicIncome: Succeeded");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text, ", basic income on (250 credits a thousand a day)");
+
+	// And its fine for an override, within the tuning's most, and forgiving a company that owes nothing.
+	Execute(session, "fines Ada RegionGlaukosNorth 0");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.SetFines: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", override fine 0 bps");
+	Execute(session, "fines Ada RegionGlaukosNorth 1000000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.SetFines: RateTooHigh");
+	Execute(session, "forgive Ada RegionGlaukosNorth CompanyNobody");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.Forgive: UnknownTarget");
 
 	// A gate's fare, of which this scenario has none.
 	Execute(session, "fare Ada GatePhestosKeleos 5000");

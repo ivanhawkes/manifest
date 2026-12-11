@@ -51,8 +51,8 @@ A region has three states, by its governor:
 
 The rights follow from this. A command that acts for a region (publishing and cancelling tenders,
 queueing and cancelling projects, setting the policy, setting its
-[wage tax](economy.md#a-regions-wage-tax)) is the principal's who directs its governor, and no
-one's for an AI-run region, whose wage tax the AI steers. Bidding, delivering and abandoning are a company's, sent by its
+[wage tax](economy.md#a-regions-wage-tax), its [fines and their forgiving](travel.md#a-governors-fines)) is the principal's who directs its governor, and no
+one's for an AI-run region, whose wage tax the AI steers and whose fines are the tuning's. Bidding, delivering and abandoning are a company's, sent by its
 principal. The governor's own player bids through their company like anyone else, and the region's
 treasury and the company's account stay separate even when one player controls both.
 

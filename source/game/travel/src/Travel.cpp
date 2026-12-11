@@ -125,11 +125,13 @@ std::optional<Space::SettledCruise> Settle(
 }
 
 
-// A sphere an override lights its drive within, and what it is fined there.
+// A sphere an override lights its drive within, and what it is fined there: a planet's, each part owed
+// to a region on it, by region ID, as its governor's fines make it (D-154).
 struct Sphere
 {
 	const Space::Body *pBody{nullptr};
 	std::int64_t fine{0};
+	std::vector<std::int64_t> regionShares{};
 };
 
 // What an override (W22b) costs as its journey starts: the spheres the drive keeps from that either
@@ -158,10 +160,36 @@ std::int64_t HealthFineBps(
 }
 
 
+// The regions on a planet, by region ID.
+std::vector<std::pair<std::string, entt::entity>> RegionsOn(
+    const entt::registry &registry, std::string_view planetId)
+{
+	std::vector<std::pair<std::string, entt::entity>> regions;
+	for (const auto [entity, region, identity] :
+	     registry.view<const World::Region, const World::Identity>().each())
+		if (region.planetId == planetId)
+			regions.emplace_back(identity.id, entity);
+	std::ranges::sort(regions);
+	return regions;
+}
+
+
+// What a region fines an override, in basis points of the tuning's fine: its governor's, where a player
+// directs it, and the tuning's own where one the AI runs, or none, does (D-154).
+std::int64_t RegionFineBps(
+    const entt::registry &registry, const World::Identities &identities, entt::entity region)
+{
+	const std::optional<std::string_view> director =
+	    World::DirectorOf(registry, identities, registry.get<const World::Region>(region));
+	const auto *pFines = registry.try_get<const World::Fines>(region);
+	return director && !director->empty() && pFines ? pFines->overrideBps : World::kDefaultFineBps;
+}
+
+
 // None for a drive that has no override record, or no profile to fly.
 std::optional<Overridden> OverrideOf(
-    const SimWorld &world, const Content::ContentSet &content, entt::entity ship,
-    std::string_view venueId)
+    const SimWorld &world, const World::Identities &identities, const Content::ContentSet &content,
+    entt::entity ship, std::string_view venueId)
 {
 	const entt::registry &registry = world.Registry();
 	const Content::DriveDefinition *pClass =
@@ -186,18 +214,33 @@ std::optional<Overridden> OverrideOf(
 				overridden.spheres.push_back({&pSystem->bodies[static_cast<std::size_t>(body)], 0});
 		}
 
-	// The drive's fine shared evenly, the remainder to the first, each share raised by its planet.
+	// The drive's fine shared evenly, the remainder to the first, each share raised by its planet. A
+	// planet's is shared evenly again among its regions, each part as its region's governor fines.
 	for (std::size_t at = 0; at < overridden.spheres.size(); ++at)
 	{
 		Sphere &sphere = overridden.spheres[at];
-		const Content::VenueDefinition *pVenue = sphere.pBody->kind == Space::BodyKind::Station
-		                                             ? Content::FindVenue(content, sphere.pBody->name)
-		                                             : nullptr;
+		const bool station = sphere.pBody->kind == Space::BodyKind::Station;
+		const Content::VenueDefinition *pVenue =
+		    station ? Content::FindVenue(content, sphere.pBody->name) : nullptr;
 		const std::int64_t share = World::ShareOf(whole, overridden.spheres.size(), at);
 		sphere.fine =
 		    share *
 		    HealthFineBps(registry, content.tuning, pVenue ? pVenue->planetId : sphere.pBody->name) /
 		    Core::kWholeBps;
+		if (!station)
+		{
+			const auto regions = RegionsOn(registry, sphere.pBody->name);
+			std::int64_t scaled = 0;
+			for (std::size_t region = 0; region < regions.size(); ++region)
+			{
+				sphere.regionShares.push_back(
+				    World::ShareOf(sphere.fine, regions.size(), region) *
+				    RegionFineBps(registry, identities, regions[region].second) / Core::kWholeBps);
+				scaled += sphere.regionShares.back();
+			}
+			if (!regions.empty())
+				sphere.fine = scaled;
+		}
 		overridden.fine += sphere.fine;
 	}
 	return overridden;
@@ -248,7 +291,7 @@ void Inflict(
 		revoked(organisationId);
 	};
 	std::vector<std::string> harmed;
-	for (const auto &[pSphere, each] : overridden.spheres)
+	for (const auto &[pSphere, each, regionShares] : overridden.spheres)
 	{
 		if (pSphere->kind == Space::BodyKind::Station)
 		{
@@ -256,17 +299,11 @@ void Inflict(
 			fined(Kind::VenueAccount, pSphere->name, pVenue ? pVenue->operatorId : std::string{}, each);
 			continue;
 		}
-		std::vector<std::pair<std::string, entt::entity>> regions;
-		for (const auto [entity, region, identity] :
-		     registry.view<const World::Region, const World::Identity>().each())
-			if (region.planetId == pSphere->name)
-				regions.emplace_back(identity.id, entity);
-		std::ranges::sort(regions);
+		const auto regions = RegionsOn(registry, pSphere->name);
 		for (std::size_t at = 0; at < regions.size(); ++at)
 			fined(
 			    Kind::PublicAccount, regions[at].first,
-			    registry.get<const World::Region>(regions[at].second).governorId,
-			    World::ShareOf(each, regions.size(), at));
+			    registry.get<const World::Region>(regions[at].second).governorId, regionShares[at]);
 		if (std::ranges::find(harmed, pSphere->name) != harmed.end())
 			continue;
 		harmed.push_back(pSphere->name);
@@ -483,7 +520,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	std::optional<Overridden> overridden;
 	if (travel.override)
 	{
-		overridden = OverrideOf(world, rules.content, ship, travel.venueId);
+		overridden = OverrideOf(world, rules.identities, rules.content, ship, travel.venueId);
 		if (!overridden)
 			return Result::InvalidQuantity;
 	}
@@ -1041,6 +1078,75 @@ void BillContacts(SimWorld &world, const Rules &rules)
 }
 
 
+// Whether the sender directs the region's governor, and the region: an ungoverned or AI-run one is
+// no one's to direct.
+Result DirectedRegion(
+    const entt::registry &registry, const Rules &rules, const Actor &actor, const std::string &regionId,
+    entt::entity &region)
+{
+	region = rules.identities.Find(Kind::Region, regionId);
+	if (region == entt::null)
+		return Result::UnknownTarget;
+	const std::optional<std::string_view> director =
+	    World::DirectorOf(registry, rules.identities, registry.get<const World::Region>(region));
+	return !director || director->empty() || *director != actor.id ? Result::NotAuthorised
+	                                                               : Result::Succeeded;
+}
+
+
+// SetFines, from the principal directing the region's governor, checked before it writes.
+Result FinesSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetFines &set)
+{
+	entt::registry &registry = world.Registry();
+	entt::entity region = entt::null;
+	if (const Result directs = DirectedRegion(registry, rules, actor, set.regionId, region);
+	    directs != Result::Succeeded)
+		return directs;
+	if (set.overrideBps < 0)
+		return Result::InvalidQuantity;
+	if (set.overrideBps > rules.content.tuning.fines.overrideMaxBps)
+		return Result::RateTooHigh;
+	registry.get_or_emplace<World::Fines>(region).overrideBps = set.overrideBps;
+	return Result::Succeeded;
+}
+
+
+// Forgive, from the principal directing the region's governor: the company's debt to the region taken
+// off it whole, and kept among the region's last kMostPardons.
+Result Forgiven(SimWorld &world, const Rules &rules, const Actor &actor, const Forgive &forgive)
+{
+	entt::registry &registry = world.Registry();
+	entt::entity region = entt::null;
+	if (const Result directs = DirectedRegion(registry, rules, actor, forgive.regionId, region);
+	    directs != Result::Succeeded)
+		return directs;
+	const entt::entity company = rules.identities.Find(Kind::Company, forgive.companyId);
+	auto *pDebts = company == entt::null ? nullptr : registry.try_get<World::Debts>(company);
+	if (!pDebts)
+		return Result::UnknownTarget;
+	const auto debt = std::ranges::find_if(
+	    pDebts->debts, [&](const World::Debt &each)
+	    { return each.kind == Kind::PublicAccount && each.id == forgive.regionId; });
+	if (debt == pDebts->debts.end())
+		return Result::UnknownTarget;
+	const std::int64_t credits = debt->owed;
+	pDebts->debts.erase(debt);
+	if (pDebts->debts.empty())
+		registry.remove<World::Debts>(company);
+	std::vector<World::Pardon> &pardons = registry.get_or_emplace<World::Fines>(region).pardons;
+	pardons.push_back({forgive.companyId, credits, world.Clock().Step()});
+	if (pardons.size() > World::kMostPardons)
+		pardons.erase(pardons.begin());
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "fine-forgiven",
+	        .companyId = forgive.companyId,
+	        .placeId = forgive.regionId,
+	        .credits = credits});
+	return Result::Succeeded;
+}
+
+
 // SetFareScale, from the principal directing the gate's operator, checked before it writes.
 Result FareScaleSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetFareScale &set)
 {
@@ -1227,6 +1333,12 @@ void RegisterTypes()
 		RegisterType<SetFareScale>("Manifest.Travel.SetFareScale")
 		    .Field<&SetFareScale::gateId>("gateId", Attribute::Saved)
 		    .Field<&SetFareScale::scaleBps>("scaleBps", Attribute::Saved);
+		RegisterType<SetFines>("Manifest.Travel.SetFines")
+		    .Field<&SetFines::regionId>("regionId", Attribute::Saved)
+		    .Field<&SetFines::overrideBps>("overrideBps", Attribute::Saved);
+		RegisterType<Forgive>("Manifest.Travel.Forgive")
+		    .Field<&Forgive::regionId>("regionId", Attribute::Saved)
+		    .Field<&Forgive::companyId>("companyId", Attribute::Saved);
 		RegisterType<Helm>("Manifest.Travel.Helm")
 		    .Field<&Helm::shipId>("shipId", Attribute::Saved)
 		    .Field<&Helm::take>("take", Attribute::Saved);
@@ -1493,10 +1605,10 @@ std::optional<Itinerary> Plan(
 
 
 std::optional<std::int64_t> OverrideFine(
-    const SimWorld &world, const Content::ContentSet &content, entt::entity ship,
-    std::string_view venueId)
+    const SimWorld &world, const World::Identities &identities, const Content::ContentSet &content,
+    entt::entity ship, std::string_view venueId)
 {
-	const std::optional<Overridden> overridden = OverrideOf(world, content, ship, venueId);
+	const std::optional<Overridden> overridden = OverrideOf(world, identities, content, ship, venueId);
 	return overridden ? std::optional{overridden->fine} : std::nullopt;
 }
 
@@ -1608,6 +1720,14 @@ Fleet &Register(
 	    std::string{kSetFareScale}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetFareScale &set)
 	    { return FareScaleSet(target, *rules, actor, set); });
+	requests.Register<SetFines>(
+	    std::string{kSetFines}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SetFines &set)
+	    { return FinesSet(target, *rules, actor, set); });
+	requests.Register<Forgive>(
+	    std::string{kForgive}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Forgive &forgive)
+	    { return Forgiven(target, *rules, actor, forgive); });
 	requests.Register<Helm>(
 	    std::string{kHelm}, kHelmVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Helm &helm)

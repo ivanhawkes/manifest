@@ -312,8 +312,24 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    if (arguments.size() == kOperands)
 			    model.AdjustBasicIncome(Text(arguments), Number(arguments.subspan(1)).value_or(0));
 	    });
-	act("applyIncome",
-	    [](ClientModel &model, Arguments arguments) { model.ApplyBasicIncome(Text(arguments)); });
+	act("applyRegion",
+	    [](ClientModel &model, Arguments arguments) { model.ApplyRegion(Text(arguments)); });
+	act("adjustFines",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustFines(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("resetFines",
+	    [](ClientModel &model, Arguments arguments) { model.ResetFines(Text(arguments)); });
+	act("forgive",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.Forgive(Text(arguments), Text(arguments.subspan(1)));
+	    });
 
 	// The picker's fields, the token's never shown in full (a password input) nor logged.
 	data.BindEvent("serverName", [this](Arguments arguments) { m_serverName = Text(arguments); });

@@ -144,6 +144,11 @@ manifest:
     amount: "Betrag je Person und Tag, in Credits"
     price: "Zu verkaufen für"
     buy: "Kaufen"
+    fines: "Strafe für einen Notbetrieb, in Prozent der Regelstrafe"
+    finesReset: "Strafen auf Standard zurücksetzen"
+    finesOwed: "Dieser Region geschuldete Strafen"
+    forgive: "Erlassen"
+    forgiven: "Erlassene Strafen"
   result:
     waiting: "Gesendet; warte auf den nächsten Schritt."
     Succeeded: "Erledigt."

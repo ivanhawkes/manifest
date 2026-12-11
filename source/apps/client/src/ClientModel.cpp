@@ -66,6 +66,11 @@ constexpr std::int64_t kMostMarginBps = 1'000 * kBpsPerPercent;
 constexpr std::int64_t kPriceRoomPercent = 1;
 
 constexpr std::int64_t kIncomeStep = 50;
+
+// What a press moves a region's fine by, in basis points, and the most the screen goes to; the world
+// refuses one past its tuning's.
+constexpr int kFineStepBps = 10 * static_cast<int>(kBpsPerPercent);
+constexpr int kMostFineBps = 30'000;
 constexpr std::int64_t kMostIncome = 1'000'000;
 constexpr double kPerThousand = 1'000.0;
 constexpr std::int64_t kTenthsPerG = 10;
@@ -193,6 +198,9 @@ void RegisterTypes()
 		    .Field<&HelmReadout::top>("top", kSaved)
 		    .Field<&HelmReadout::nose>("nose", kSaved)
 		    .Field<&HelmReadout::closing>("closing", kSaved);
+		RegisterType<FineRow>("Manifest.Client.FineRow")
+		    .Field<&FineRow::companyId>("companyId", kSaved)
+		    .Field<&FineRow::credits>("credits", kSaved);
 		RegisterType<RegionRow>("Manifest.Client.RegionRow")
 		    .Field<&RegionRow::regionId>("regionId", kSaved)
 		    .Field<&RegionRow::governorName>("governorName", kSaved)
@@ -204,6 +212,9 @@ void RegisterTypes()
 		    .Field<&RegionRow::price>("price", kSaved)
 		    .Field<&RegionRow::governed>("governed", kSaved)
 		    .Field<&RegionRow::treasury>("treasury", kSaved)
+		    .Field<&RegionRow::finePercent>("finePercent", kSaved)
+		    .Field<&RegionRow::owed>("owed", kSaved)
+		    .Field<&RegionRow::forgiven>("forgiven", kSaved)
 		    .Field<&RegionRow::edited>("edited", kSaved);
 		RegisterType<AccountRow>("Manifest.Client.AccountRow")
 		    .Field<&AccountRow::id>("id", kSaved)
@@ -509,6 +520,22 @@ void ClientModel::MakeScreen()
 			}
 		}
 		row.basicIncome = static_cast<double>(perThousand) / kPerThousand;
+		int fineBps = region.overrideFineBps;
+		if (const auto draft = m_fineDrafts.find(region.regionId); draft != m_fineDrafts.end())
+		{
+			if (!row.governed || draft->second.overrideBps == region.overrideFineBps)
+				m_fineDrafts.erase(draft);
+			else
+			{
+				fineBps = draft->second.overrideBps;
+				row.edited = true;
+			}
+		}
+		row.finePercent = fineBps / kBpsPerPercent;
+		for (const Query::FineOwed &owed : region.owed)
+			row.owed.push_back({owed.companyId, owed.credits});
+		for (const World::Pardon &pardon : region.pardons)
+			row.forgiven.push_back({pardon.companyId, pardon.credits});
 	}
 	std::ranges::stable_partition(screen.regions, &RegionRow::governed);
 	for (const World::Holding &holding : company.holdings)
@@ -1054,12 +1081,57 @@ void ClientModel::AdjustBasicIncome(const std::string &regionId, std::int64_t st
 }
 
 
-Receipt ClientModel::ApplyBasicIncome(const std::string &regionId)
+Manifest::Travel::SetFines *ClientModel::FineDraft(const std::string &regionId)
 {
-	const auto draft = m_incomeDrafts.find(regionId);
-	if (draft == m_incomeDrafts.end())
+	const auto region = std::ranges::find(m_snapshot.regions, regionId, &Query::RegionView::regionId);
+	if (region == m_snapshot.regions.end() || !region->treasury)
+		return nullptr;
+	return &m_fineDrafts
+	            .try_emplace(
+	                regionId, Manifest::Travel::SetFines{regionId, region->overrideFineBps})
+	            .first->second;
+}
+
+
+void ClientModel::AdjustFines(const std::string &regionId, std::int64_t steps)
+{
+	if (Manifest::Travel::SetFines *pDraft = FineDraft(regionId))
+		pDraft->overrideBps = std::clamp<int>(
+		    pDraft->overrideBps + static_cast<int>(steps) * kFineStepBps, 0, kMostFineBps);
+}
+
+
+Receipt ClientModel::ResetFines(const std::string &regionId)
+{
+	m_fineDrafts.erase(regionId);
+	return Send(
+	    Manifest::Travel::kSetFines, Manifest::Travel::kVersion,
+	    Manifest::Travel::SetFines{regionId, World::kDefaultFineBps});
+}
+
+
+Receipt ClientModel::Forgive(const std::string &regionId, const std::string &companyId)
+{
+	return Send(
+	    Manifest::Travel::kForgive, Manifest::Travel::kVersion,
+	    Manifest::Travel::Forgive{regionId, companyId});
+}
+
+
+Receipt ClientModel::ApplyRegion(const std::string &regionId)
+{
+	const auto income = m_incomeDrafts.find(regionId);
+	const auto fines = m_fineDrafts.find(regionId);
+	if (income == m_incomeDrafts.end() && fines == m_fineDrafts.end())
 		return Refuse(Result::UnknownTarget);
-	return Send(Trade::kSetBasicIncome, Trade::kVersion, draft->second);
+	Receipt receipt{Receipt::Status::Refused, Result::UnknownTarget};
+	if (fines != m_fineDrafts.end())
+		receipt = Send(
+		    Manifest::Travel::kSetFines, Manifest::Travel::kVersion, fines->second,
+		    income == m_incomeDrafts.end());
+	if (income != m_incomeDrafts.end())
+		receipt = Send(Trade::kSetBasicIncome, Trade::kVersion, income->second);
+	return receipt;
 }
 
 

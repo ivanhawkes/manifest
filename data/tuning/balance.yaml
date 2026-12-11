@@ -253,6 +253,13 @@ healthFines:
   - {belowHealth: 40, fineBps: 20000}
   - {belowHealth: 20, fineBps: 25000}
 
+# What a player governor may set a region's fines to (D-154, the user's, 2026-12-10), in basis points of what the
+# tuning fines, from nothing up: every region starts at 10000. The most is three times the fine, a guess that
+# lets a governor make an override dear without making it ruinous (the carrier's 2,800 at most 8,400 before the
+# planet's health, which multiplies the fine first).
+fines:
+  overrideMaxBps: 30000
+
 # What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll; every gate starts at
 # 10000. A stargate's most is lower, as no ship can cruise between systems.
 gateFares:

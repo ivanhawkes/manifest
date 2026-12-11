@@ -391,6 +391,19 @@ std::optional<std::string> Broken(const Arrears &arrears)
 }
 
 
+std::optional<std::string> Broken(const Fines &fines)
+{
+	if (fines.overrideBps < 0)
+		return "a region's fine is less than nothing";
+	if (fines.pardons.size() > kMostPardons)
+		return "a region remembers more forgiven fines than it keeps";
+	for (const Pardon &pardon : fines.pardons)
+		if (pardon.credits <= 0)
+			return "a fine forgiven is not above 0";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Debts &debts)
 {
 	for (auto debt = debts.debts.begin(); debt != debts.debts.end(); ++debt)
@@ -827,6 +840,13 @@ void RegisterTypes()
 		    .Field<&Debt::owed>("owed", kSaved)
 		    .Field<&Debt::carry>("carry", kSaved);
 		RegisterType<Debts>("Manifest.World.Debts").Field<&Debts::debts>("debts", kSaved);
+		RegisterType<Pardon>("Manifest.World.Pardon")
+		    .Field<&Pardon::companyId>("companyId", kSaved)
+		    .Field<&Pardon::credits>("credits", kSaved)
+		    .Field<&Pardon::step>("step", kSaved);
+		RegisterType<Fines>("Manifest.World.Fines")
+		    .Field<&Fines::overrideBps>("overrideBps", kSaved)
+		    .Field<&Fines::pardons>("pardons", kSaved);
 		RegisterEnum<DevelopmentWait>("Manifest.World.DevelopmentWait")
 		    .Value<DevelopmentWait::None>("None")
 		    .Value<DevelopmentWait::SpendingLimit>("SpendingLimit")

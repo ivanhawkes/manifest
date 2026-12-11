@@ -833,6 +833,10 @@ struct Pricing
 
 inline constexpr int kDefaultLevelBps = 10'000;
 
+// A region's fines as the tuning makes them, and how many forgiven fines it remembers.
+inline constexpr int kDefaultFineBps = 10'000;
+inline constexpr std::size_t kMostPardons = 32;
+
 // What a company could not pay of its fines to one account (D-140), a venue's or a region's public one
 // by its kind and ID: whole credits above 0, and the part of a credit of interest as Arrears::carry
 // keeps it. The organisation is the venue's operator or the region's governor as it was fined, which
@@ -855,6 +859,29 @@ struct Debts
 	std::vector<Debt> debts;
 
 	bool operator==(const Debts &) const = default;
+};
+
+// A fine a governor let a company off (D-154), at the step it was forgiven: the whole credits it owed
+// the region then, interest included.
+struct Pardon
+{
+	std::string companyId;
+	std::int64_t credits{0};
+	std::uint64_t step{0};
+
+	bool operator==(const Pardon &) const = default;
+};
+
+// What a region's governor has done with its fines (D-154), on the region once a player's governor has
+// set or forgiven any, and nowhere else: the rate of its override fine, in basis points of what the tuning
+// fines (kDefaultFineBps, 0 to the tuning's fines.overrideMaxBps), applied to the fines made after it,
+// never to those already owed; and the last kMostPardons fines forgiven, oldest first.
+struct Fines
+{
+	int overrideBps{kDefaultFineBps};
+	std::vector<Pardon> pardons;
+
+	bool operator==(const Fines &) const = default;
 };
 
 // What a docked ship's company could not pay of its berth fees, in whole credits above 0, owed to the
@@ -1075,6 +1102,8 @@ const ClassFees *Find(const Fees &fees, std::string_view padClass);
 std::optional<std::string> Broken(const Arrears &arrears);
 
 std::optional<std::string> Broken(const Debts &debts);
+
+std::optional<std::string> Broken(const Fines &fines);
 
 std::optional<std::string> Broken(const Paid &paid);
 

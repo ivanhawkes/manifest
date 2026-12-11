@@ -109,6 +109,15 @@ struct ProjectView
 	bool operator==(const ProjectView &) const = default;
 };
 
+// A company's unpaid fines to a region, whole credits (D-154).
+struct FineOwed
+{
+	std::string companyId;
+	std::int64_t credits{0};
+
+	bool operator==(const FineOwed &) const = default;
+};
+
 // A region as every player sees it (D-110): its governor, none for one open to founding, whether a
 // player directs it, its condition and its wage-tax rate as posted (D-098), and for one the AI runs
 // its price to the actor (World::RegionPrice, D-147). Its treasury, queue and
@@ -131,6 +140,13 @@ struct RegionView
 	// Its basic income, in credits for each thousand of its people a day (D-145).
 	bool basicIncomeOn{false};
 	std::int64_t basicIncome{0};
+
+	// What it fines an override, in basis points of the tuning's (D-154), the last fines its governor
+	// forgave, and, to its governor and the Administrator alone, what each company owes it of its
+	// fines, by company ID.
+	int overrideFineBps{World::kDefaultFineBps};
+	std::vector<World::Pardon> pardons{};
+	std::vector<FineOwed> owed{};
 	std::optional<std::int64_t> price{};
 	std::optional<std::int64_t> treasury{};
 

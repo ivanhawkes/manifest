@@ -721,7 +721,7 @@ struct Context
 		};
 		bool overridden = false;
 		if (const std::optional<std::int64_t> fine =
-		        Travel::OverrideFine(world, rules.content, ship, venueId))
+		        Travel::OverrideFine(world, rules.identities, rules.content, ship, venueId))
 			if (std::vector<Leg> lit = Legs(via, to, fine);
 			    Overriding(legs, lit, estimate) && sent(true))
 			{

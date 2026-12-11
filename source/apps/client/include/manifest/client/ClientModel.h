@@ -134,6 +134,15 @@ struct TenderRow
 	bool operator==(const TenderRow &) const = default;
 };
 
+// A fine owed to a region or forgiven by it, of the company, in whole credits.
+struct FineRow
+{
+	std::string companyId;
+	std::int64_t credits{0};
+
+	bool operator==(const FineRow &) const = default;
+};
+
 // A region as the regions screen shows it: its health and happiness in whole points, and its basic
 // income in credits a person a day. Run by the AI, it has its price to the player (D-147). Governed by
 // the player, it has its treasury, and the player's changes not yet applied among it when edited.
@@ -149,6 +158,12 @@ struct RegionRow
 	std::int64_t price{0};
 	bool governed{false};
 	std::int64_t treasury{0};
+
+	// What it fines an override, in percent of the tuning's (D-154), and, as a governor's, what each
+	// company owes it of its fines, and the last it forgave; the governor's draft among the percent.
+	std::int64_t finePercent{0};
+	std::vector<FineRow> owed;
+	std::vector<FineRow> forgiven;
 	bool edited{false};
 
 	bool operator==(const RegionRow &) const = default;
@@ -449,12 +464,23 @@ class ClientModel
 	Command::Receipt ApplyAutopilot(const std::string &shipId);
 
 	// The basic income of a region the player governs, turned on or off, or its amount moved by steps,
-	// on the screen alone until ApplyBasicIncome sends both, kept as AdjustAutopilot's changes are.
+	// on the screen alone until ApplyRegion sends both, kept as AdjustAutopilot's changes are.
 	void TurnBasicIncome(const std::string &regionId);
 
 	void AdjustBasicIncome(const std::string &regionId, std::int64_t steps);
 
-	Command::Receipt ApplyBasicIncome(const std::string &regionId);
+	// What of the region's basic income and fines the player has changed, sent together; refused with
+	// UnknownTarget when nothing has been.
+	Command::Receipt ApplyRegion(const std::string &regionId);
+
+	// The region's fine for an override moved by steps on the screen alone, kept with the basic income's
+	// until ApplyRegion; its fines put back to the tuning's, and a company's fines to it forgiven, are
+	// sent at once.
+	void AdjustFines(const std::string &regionId, std::int64_t steps);
+
+	Command::Receipt ResetFines(const std::string &regionId);
+
+	Command::Receipt Forgive(const std::string &regionId, const std::string &companyId);
 
 	// An admin's account command sent to the server (Remote::AccountRequest, D-148): list, or lock,
 	// unlock, revoke, delete or ban (delete and ban) the player named, or issue a player's account of
@@ -526,6 +552,11 @@ class ClientModel
 
 	// The basic incomes, by region, likewise.
 	std::map<std::string, Trade::SetBasicIncome> m_incomeDrafts;
+
+	// And their fines, likewise; the region's draft, made from what it fines now.
+	std::map<std::string, Manifest::Travel::SetFines> m_fineDrafts;
+
+	Manifest::Travel::SetFines *FineDraft(const std::string &regionId);
 
 	// The region's draft, made from what it pays now; none for a region the player does not govern.
 	Trade::SetBasicIncome *IncomeDraft(const std::string &regionId);

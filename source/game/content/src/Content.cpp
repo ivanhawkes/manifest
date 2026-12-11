@@ -949,6 +949,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    "10000 to at most 1000000");
 			above = fine;
 		}
+		checker.Require(
+		    tuning.fines.overrideMaxBps >= Core::kWholeBps && tuning.fines.overrideMaxBps <= 1'000'000,
+		    "fines.overrideMaxBps", "must be in [10000, 1000000]");
 		const GateFareTuning &fares = tuning.gateFares;
 		checker.Require(
 		    fares.minBps > 0 && fares.minBps <= Core::kWholeBps &&

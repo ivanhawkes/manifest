@@ -144,6 +144,11 @@ manifest:
     amount: "Montant par personne et par jour, en crédits"
     price: "À vendre pour"
     buy: "Acheter"
+    fines: "Amende pour une dérogation d’urgence, en pourcentage de l’amende de base"
+    finesReset: "Rétablir les amendes par défaut"
+    finesOwed: "Amendes dues à cette région"
+    forgive: "Pardonner"
+    forgiven: "Amendes pardonnées"
   result:
     waiting: "Envoyé ; en attente de l’étape suivante."
     Succeeded: "Fait."

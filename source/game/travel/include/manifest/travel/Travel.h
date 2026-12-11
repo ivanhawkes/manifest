@@ -113,8 +113,32 @@ struct SetFareScale
 	int scaleBps{0};
 };
 
+// The command by which the principal directing a region's governing organisation sets what the region
+// fines an override (D-154), in basis points of what the tuning fines, for the overrides that start
+// after it, none already owed changed; 10,000, the tuning's own, puts every fine back. It checks before
+// it writes: the region (UnknownTarget), a sender who directs its governor, which no one does for an
+// ungoverned or AI-run one (NotAuthorised), a rate below 0 (InvalidQuantity) and one above the tuning's
+// fines.overrideMaxBps (RateTooHigh).
+struct SetFines
+{
+	std::string regionId;
+	int overrideBps{0};
+};
+
+// The command by which the principal directing a region's governor forgives the whole of what a company
+// owes the region of its fines (D-154), at any time. The forgiving is kept on the region (World::Fines) and raised as an Activity, "fine-forgiven".
+// Refused for a region or company the world does not hold, or a company that owes the region nothing
+// (UnknownTarget), and a sender who does not direct the region's governor (NotAuthorised).
+struct Forgive
+{
+	std::string regionId;
+	std::string companyId;
+};
+
 inline constexpr std::string_view kTravel = "Manifest.Travel.Travel";
 inline constexpr std::string_view kSetFareScale = "Manifest.Travel.SetFareScale";
+inline constexpr std::string_view kSetFines = "Manifest.Travel.SetFines";
+inline constexpr std::string_view kForgive = "Manifest.Travel.Forgive";
 
 // Version 2 added the burn, version 3 the override; an earlier command is refused as one of no
 // registered version is.
@@ -252,8 +276,8 @@ std::optional<Itinerary> Plan(
 // What the ship's company would be fined for an override to the venue, in its system, starting now;
 // none for a ship whose drive may not.
 std::optional<std::int64_t> OverrideFine(
-    const Jettison::Sim::SimWorld &world, const Content::ContentSet &content, entt::entity ship,
-    std::string_view venueId);
+    const Jettison::Sim::SimWorld &world, const World::Identities &identities,
+    const Content::ContentSet &content, entt::entity ship, std::string_view venueId);
 
 // The flight controls a Fly asks for, each demand its share of full from its 127ths, against the
 // reference given (null for the ship's own frame).

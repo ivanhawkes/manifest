@@ -316,14 +316,21 @@ std::string Describe(const Query::RegionView &region)
 {
 	std::string text = std::format(
 	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, quota {} bps, "
-	    "fatigue {:.2f}, basic income {} ({} credits a thousand a day), wage tax {} bps",
+	    "fatigue {:.2f}, basic income {} ({} credits a thousand a day), wage tax {} bps, override "
+	    "fine {} bps",
 	    region.regionId, region.planetId,
 	    region.governorId.empty() ? std::string{"open to founding"}
 	                              : std::format(
 	                                    "governed by {} ({}){}", region.governorName, region.governorId,
 	                                    region.playerGoverned ? ", a player's" : ""),
 	    region.population, region.health, region.happiness, region.quotaBps, region.fatigue,
-	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps);
+	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps,
+	    region.overrideFineBps);
+	for (const World::Pardon &pardon : region.pardons)
+		text += std::format(
+		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);
+	for (const Query::FineOwed &owed : region.owed)
+		text += std::format(", {} owes {} credits of fines", owed.companyId, owed.credits);
 	if (region.price)
 		text += std::format(", for sale at {} credits", *region.price);
 	if (region.treasury)
@@ -625,6 +632,17 @@ void ManifestConsole::RegisterCommands()
 	    "region, credits for each thousand of its people a day from its treasury; the principal only "
 	    "when not connected",
 	    3, 4, [this](Arguments arguments) { return CommandIncome(arguments); });
+	RegisterCommand(
+	    "fines",
+	    "fines [principal] <region> <override bps>: queues a governor's fine for an override lit within "
+	    "its region, in basis points of the tuning's, 10000 being the tuning's own, for the overrides "
+	    "that start after it; the principal only when not connected",
+	    2, 3, [this](Arguments arguments) { return CommandFines(arguments); });
+	RegisterCommand(
+	    "forgive",
+	    "forgive [principal] <region> <company>: queues a governor's forgiving of all a company owes "
+	    "its region of its fines; the principal only when not connected",
+	    2, 3, [this](Arguments arguments) { return CommandForgive(arguments); });
 	RegisterCommand(
 	    "fare",
 	    "fare [principal] <gate> <scale bps>: queues an operator's fare scale for its gate, in basis "
@@ -1442,6 +1460,30 @@ std::string ManifestConsole::CommandIncome(Arguments arguments)
 	return Queue(
 	    arguments, 0, Trade::kSetBasicIncome, Trade::kVersion,
 	    Encode(Trade::SetBasicIncome{o[0], ParseSwitch(o[1]), ParseCredits(o[2])}, Trade::kVersion));
+}
+
+
+std::string ManifestConsole::CommandFines(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 2> kNames{"region", "override bps"};
+	const Arguments o = Operands(arguments, 0, "fines", kNames, 0);
+	return Queue(
+	    arguments, 0, Travel::kSetFines, Travel::kVersion,
+	    Encode(
+	        Travel::SetFines{
+	            o[0], static_cast<int>(ParseCount(
+	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
+	        Travel::kVersion));
+}
+
+
+std::string ManifestConsole::CommandForgive(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 2> kNames{"region", "company"};
+	const Arguments o = Operands(arguments, 0, "forgive", kNames, 0);
+	return Queue(
+	    arguments, 0, Travel::kForgive, Travel::kVersion,
+	    Encode(Travel::Forgive{o[0], o[1]}, Travel::kVersion));
 }
 
 

@@ -170,6 +170,31 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(vale.basicIncome == 0.05);
 	CHECK_FALSE(vale.edited);
 
+	// Its fine for an override, in percent of the tuning's, sent by the same Apply and put back by Reset.
+	const auto fine = [&]
+	{
+		return std::ranges::find(
+		           game.Model()->Snapshot().regions, "RegionPhestosVale",
+		           &Manifest::Query::RegionView::regionId)
+		    ->overrideFineBps;
+	};
+	CHECK(ui.ElementText(regions, "fines-0") == "100");
+	for (const char *pButton : {"fines-more-0", "fines-more-0"})
+		REQUIRE(game.Press(pButton));
+	redraw();
+	CHECK(ui.ElementText(regions, "fines-0") == "120");
+	CHECK(fine() == Manifest::World::kDefaultFineBps);
+	REQUIRE(game.Press("income-apply-0"));
+	session->World().Step();
+	redraw();
+	CHECK(fine() == 12'000);
+	CHECK_FALSE(game.Model()->View().regions.at(0).edited);
+	REQUIRE(game.Press("fines-reset-0"));
+	session->World().Step();
+	redraw();
+	CHECK(fine() == Manifest::World::kDefaultFineBps);
+	CHECK(ui.ElementText(regions, "fines-0") == "100");
+
 	// A region the AI runs shows its price, and Buy makes it the player's, their company paying it.
 	const std::size_t offered = static_cast<std::size_t>(
 	    std::ranges::find_if(game.Model()->View().regions, &Manifest::Client::RegionRow::forSale) -

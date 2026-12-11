@@ -116,6 +116,8 @@ the polity or other organisation that ran it when the fine was made.
 - **Interest.** As each day ends they grow by `charges.arrearsRateBps`, 10% a year, as
   [arrears](stations.md#arrears-and-seizure) do. They hold no ship, and no cargo is seized for them.
 - **No licence.** No polity the company owes licenses it until that is paid.
+- **Forgiven.** The player governing a region can forgive what a company owes it, whole, at any time
+  ([a governor's fines](travel.md#a-governors-fines)).
 - **Saved.** A load refuses one owed to no venue or region, of nothing, or twice to the same account.
 
 A command on a ship is the owner's alone: the sender must be the principal its company names, or

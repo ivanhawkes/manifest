@@ -41,8 +41,36 @@
 						<button data-attr-id="'income-more-' + i" data-if="region.governed" data-event-click="adjustIncome(region.regionId, 1)">+</button>
 					</td>
 				</tr>
+				<tr>
+					<td class="setting">[[manifest.regions.fines]]</td>
+					<td><span data-attr-id="'fines-' + i">{{region.finePercent}}</span>%</td>
+					<td class="actions">
+						<button data-attr-id="'fines-less-' + i" data-if="region.governed" data-event-click="adjustFines(region.regionId, -1)">-</button>
+						<button data-attr-id="'fines-more-' + i" data-if="region.governed" data-event-click="adjustFines(region.regionId, 1)">+</button>
+					</td>
+				</tr>
 			</table>
-			<p><button data-attr-id="'income-apply-' + i" data-if="region.edited" data-event-click="applyIncome(region.regionId)">[[manifest.autopilot.apply]]</button></p>
+			<p>
+				<button data-attr-id="'income-apply-' + i" data-if="region.edited" data-event-click="applyRegion(region.regionId)">[[manifest.autopilot.apply]]</button>
+				<button data-attr-id="'fines-reset-' + i" data-if="region.governed" data-event-click="resetFines(region.regionId)">[[manifest.regions.finesReset]]</button>
+			</p>
+			<div data-if="region.governed">
+				<p data-if="region.owed.size > 0">[[manifest.regions.finesOwed]]</p>
+				<table>
+					<tr data-for="fine, j : region.owed">
+						<td data-attr-id="'owed-' + i + '-' + j">{{fine.companyId}}</td>
+						<td>{{fine.credits | thousands}}</td>
+						<td class="actions"><button data-attr-id="'forgive-' + i + '-' + j" data-event-click="forgive(region.regionId, fine.companyId)">[[manifest.regions.forgive]]</button></td>
+					</tr>
+				</table>
+				<p data-if="region.forgiven.size > 0">[[manifest.regions.forgiven]]</p>
+				<table>
+					<tr data-for="fine : region.forgiven">
+						<td>{{fine.companyId}}</td>
+						<td>{{fine.credits | thousands}}</td>
+					</tr>
+				</table>
+			</div>
 		</div>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>
 		<p id="status" class="warning">{{screen.status}}</p>

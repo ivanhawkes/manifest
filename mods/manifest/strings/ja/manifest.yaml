@@ -144,6 +144,11 @@ manifest:
     amount: "1人1日あたりの金額（クレジット）"
     price: "販売価格:"
     buy: "購入"
+    fines: "緊急オーバーライドの罰金（標準に対する割合、％）"
+    finesReset: "罰金を既定値に戻す"
+    finesOwed: "この地域に未払いの罰金"
+    forgive: "免除"
+    forgiven: "免除した罰金"
   result:
     waiting: "送信済み。次のステップを待っています。"
     Succeeded: "完了。"

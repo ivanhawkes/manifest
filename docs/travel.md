@@ -230,7 +230,8 @@ refused `InvalidQuantity`. As the journey starts, for each sphere the drive keep
 
 - **The fine**: the record's `fineCredits` (2,800), whatever the ship, shared by the spheres: a station's
   sphere's to its venue's account, a planet's evenly to the public accounts of the regions on it, the
-  remainder to the first by ID.
+  remainder to the first by ID, each region's part as its governor fines
+  ([a governor's fines](#a-governors-fines)).
 - **A fine is a price** ([D-140](decision-ledger.md#d-140)). A company that can pay it pays it with the docking
   fee, refuelling keeping it back, and keeps its licences. One that cannot flies all the same: it pays what it
   has left after the docking fee, the arrears and the tolls, and owes the rest
@@ -244,6 +245,39 @@ refused `InvalidQuantity`. As the journey starts, for each sphere the drive keep
   (`Fleet::SetRevoker`, which `company` sets to `Company::Revoke`).
 
 A standing policy overrides where that earns more ([policies](policies.md#crossing-or-overriding)).
+
+#### A governor's fines
+
+A region a player governs sets what it fines an override ([D-154](decision-ledger.md#d-154)); an AI-run region
+keeps the tuning's.
+
+- **`Manifest.Travel.SetFines`** (`Travel::SetFines{regionId, overrideBps}`), sent by the player directing the
+  region's governor, sets its fine in basis points of the tuning's own: 10,000 is the tuning's, the default every
+  region starts at and what *Reset to defaults* and `fines <region> 10000` put back. It scales that region's part
+  of a planet sphere's fine alone (a fifth of 200 on a five-region planet), after the planet's health has; a
+  station's sphere, owed to its venue, is the venue operator's and not scaled. The rate is kept on the region in
+  `World::Fines`, which a region has only once its governor has set or forgiven something.
+- **Bounds.** From 0, a fine set down to nothing, to `fines.overrideMaxBps` in `balance.yaml` (30,000, three
+  times the tuning's), a hard cap that no governor can pass. As often as the governor likes, as a wage tax is.
+  A change applies to the overrides that start after it: a fine already made or owed is in credits and stays so.
+- **`Manifest.Travel.Forgive`** (`Travel::Forgive{regionId, companyId}`), from the same player, forgives the
+  whole of what the company owes the region ([fines owed](companies.md#fines-owed)), at any time, so a governor can
+  let their own ships and their allies' off while fining everyone else. It is kept on the region (`World::Fines::pardons`,
+  the last 32: who, how many credits, at what step), shown to every player in `Query::RegionView::pardons` and
+  raised as the activity `fine-forgiven`. The licence a debt barred is not granted again by it: the polity
+  grants it (`SetLicence`).
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget` | No such region; for `Forgive`, a company that owes the region nothing or is not there |
+| `NotAuthorised` | The sender does not direct the region's governor, or it is ungoverned or the AI's |
+| `InvalidQuantity` | A fine below 0 |
+| `RateTooHigh` | A fine above `fines.overrideMaxBps` |
+
+Every player sees every region's rate (`overrideFineBps`) and its forgiven fines; its governor and the host also
+see what each company owes it (`owed`). The console's `fines Ada RegionPhestosVale 5000` and `forgive Ada
+RegionPhestosVale Company1` send them. A load refuses a fine below 0, a pardon of nothing, a region's fines on
+no region and a pardon of a company the world does not hold.
 
 The journey records `override` and its `fine`, shown in the ship's view. The fixture's pulse carrier
 overriding from Phestos's yards to Briseis's lies in seven spheres at each end, the yards', the planet's and

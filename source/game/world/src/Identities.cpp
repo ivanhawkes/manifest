@@ -246,6 +246,17 @@ std::any Identities::Prepare(
 				        "a fine is owed to '{}' of '{}', which the world does not hold", debt.id,
 				        debt.organisationId));
 	}
+	for (const auto [entity, fines] : loaded.view<const Fines>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(fines))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Region>(entity))
+			reader.Fail("fines are set by no region");
+		for (const Pardon &pardon : fines.pardons)
+			if (!index.contains({Kind::Company, pardon.companyId}))
+				reader.Fail(
+				    std::format("a fine was forgiven '{}', a company the world does not hold", pardon.companyId));
+	}
 	for (const auto [entity, policy] : loaded.view<const Policy>().each())
 		if (const std::optional<std::string> problem = Broken(policy))
 			reader.Fail(*problem);

@@ -116,6 +116,7 @@ sequenceDiagram
 | `quota` | `Manifest.Trade.SetQuota` |
 | `income` | `Manifest.Trade.SetBasicIncome` |
 | `fare` | `Manifest.Travel.SetFareScale` |
+| `fines`, `forgive` | `Manifest.Travel.SetFines`, `Forgive` |
 
 The commands' rules belong to their modules: [companies](companies.md), [trading](trading.md),
 [travel](travel.md), [stations](stations.md), [policies](policies.md) and

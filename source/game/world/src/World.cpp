@@ -45,6 +45,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Licences>();
 	world.RegisterComponent<Claims>();
 	world.RegisterComponent<Debts>();
+	world.RegisterComponent<Fines>();
 	world.RegisterComponent<Stock>();
 	world.RegisterComponent<Cargo>();
 	world.RegisterComponent<LifeSupport>();

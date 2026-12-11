@@ -1655,6 +1655,150 @@ TEST_CASE(
 }
 
 
+namespace
+{
+// The principal of the organisation governing the region set to Ada, whom it then answers to.
+void GovernedByAda(Pulse &hosted, std::string_view regionId)
+{
+	entt::registry &registry = hosted.world.Registry();
+	const World::Region &region = registry.get<const World::Region>(
+	    hosted.services.identities.Require(Kind::Region, std::string{regionId}));
+	registry
+	    .get<World::Organisation>(hosted.services.identities.Require(Kind::Organisation, region.governorId))
+	    .principalId = "Ada";
+}
+} // namespace
+
+
+TEST_CASE("A player governor sets what its region fines an override, within the tuning's bounds")
+{
+	const std::string vale = "RegionPhestosVale";
+	Pulse hosted;
+	const auto set = [&](const std::string &region, int bps)
+	{ return hosted.Run(kAda, Travel::kSetFines, Travel::kVersion, Travel::SetFines{region, bps}); };
+	const int most = hosted.fleet->Content().tuning.fines.overrideMaxBps;
+	const auto fineOf = [&](Pulse &on, int bps)
+	{
+		GovernedByAda(on, vale);
+		REQUIRE(
+		    on.Run(kAda, Travel::kSetFines, Travel::kVersion, Travel::SetFines{vale, bps}) ==
+		    Result::Succeeded);
+		on.SetBalance(1'000'000);
+		REQUIRE(
+		    on.Run(
+		        kAda, Travel::kTravel, Travel::kVersion,
+		        Travel::Travel{"Ship1", std::string{kBriseis}, 1000, 500, true}) == Result::Succeeded);
+		return on.world.Registry().get<World::Journey>(on.Ship()).fine;
+	};
+
+	// Not a region, and a region the AI runs, are refused; so are a fine below nothing and one past the
+	// tuning's most, and none of them writes.
+	CHECK(set("RegionNowhere", 0) == Result::UnknownTarget);
+	CHECK(set(vale, 0) == Result::NotAuthorised);
+	GovernedByAda(hosted, vale);
+	CHECK(set(vale, -1) == Result::InvalidQuantity);
+	CHECK(set(vale, most + 1) == Result::RateTooHigh);
+	CHECK_FALSE(hosted.world.Registry().all_of<World::Fines>(
+	    hosted.services.identities.Require(Kind::Region, vale)));
+
+	// Each of the five regions on Phestos is owed a fifth of its sphere's 200 credits, 40: its governor's
+	// rate scales that share alone, from nothing to the most, and 10,000 is the tuning's own.
+	constexpr std::int64_t kWhole = 2800;
+	constexpr std::int64_t kShare = 40;
+	REQUIRE(most > World::kDefaultFineBps);
+	Pulse nothing;
+	CHECK(fineOf(nothing, 0) == kWhole - kShare);
+	Pulse tuned;
+	CHECK(fineOf(tuned, World::kDefaultFineBps) == kWhole);
+	Pulse dearest;
+	CHECK(fineOf(dearest, most) == kWhole + kShare * (most - World::kDefaultFineBps) / World::kDefaultFineBps);
+
+	// Each fine owed is as the rate was when it was made, and the rate survives a save.
+	Pulse loaded;
+	loaded.world.Load(dearest.world.Save());
+	CHECK(
+	    loaded.world.Registry().get<const World::Fines>(loaded.services.identities.Require(Kind::Region, vale))
+	        .overrideBps == most);
+	CHECK(loaded.world.StateHash() == dearest.world.StateHash());
+}
+
+
+TEST_CASE("A player governor forgives what a company owes its region of its fines, and it is kept")
+{
+	const std::string vale = "RegionPhestosVale";
+	Pulse hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const auto forgive = [&](const std::string &region, const std::string &company)
+	{ return hosted.Run(kAda, Travel::kForgive, Travel::kVersion, Travel::Forgive{region, company}); };
+	const auto owedTo = [&](const std::string &region)
+	{
+		std::int64_t owed = 0;
+		if (const auto *pDebts = registry.try_get<const World::Debts>(
+		        hosted.services.identities.Require(Kind::Company, "Company1")))
+			for (const World::Debt &debt : pDebts->debts)
+				if (debt.id == region)
+					owed += debt.owed;
+		return owed;
+	};
+
+	// A fine the company cannot pay, past the docking fee, is owed to every region on the two planets.
+	GovernedByAda(hosted, vale);
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Travel::kSetFines, Travel::kVersion,
+	        Travel::SetFines{vale, hosted.fleet->Content().tuning.fines.overrideMaxBps}) ==
+	    Result::Succeeded);
+	hosted.SetBalance(hosted.DockingFee(kBriseis));
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Travel::kTravel, Travel::kVersion,
+	        Travel::Travel{"Ship1", std::string{kBriseis}, 1000, 500, true}) == Result::Succeeded);
+	const std::int64_t owed = owedTo(vale);
+	REQUIRE(owed > 0);
+	const std::int64_t others = owedTo("RegionPhestosDeeps");
+	REQUIRE(others > 0);
+
+	// Another region's debt, a company that owes nothing and a region that is no one's are refused.
+	CHECK(forgive("RegionNowhere", "Company1") == Result::UnknownTarget);
+	CHECK(forgive(vale, "CompanyNobody") == Result::UnknownTarget);
+	CHECK(forgive("RegionPhestosDeeps", "Company1") == Result::NotAuthorised);
+	CHECK(owedTo(vale) == owed);
+
+	// Forgiven whole, it is off the company's debts and on the region's record, and the others stay.
+	REQUIRE(forgive(vale, "Company1") == Result::Succeeded);
+	CHECK(owedTo(vale) == 0);
+	CHECK(owedTo("RegionPhestosDeeps") == others);
+	const World::Fines &fines =
+	    registry.get<const World::Fines>(hosted.services.identities.Require(Kind::Region, vale));
+	REQUIRE(fines.pardons.size() == 1);
+	CHECK(fines.pardons.front().companyId == "Company1");
+	CHECK(fines.pardons.front().credits == owed);
+	CHECK(forgive(vale, "Company1") == Result::UnknownTarget);
+
+	Pulse loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("A save whose region fines less than nothing, or forgives nothing, is refused")
+{
+	Pulse hosted;
+	const entt::entity region = hosted.services.identities.Require(Kind::Region, "RegionPhestosVale");
+	World::Fines &fines = hosted.world.Registry().emplace<World::Fines>(region);
+	fines.overrideBps = -1;
+	Pulse loaded;
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("a region's fine is less than nothing"),
+	    Jettison::Serialise::FormatError);
+	fines.overrideBps = World::kDefaultFineBps;
+	fines.pardons.push_back({"Company1", 0, 0});
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("a fine forgiven is not above 0"),
+	    Jettison::Serialise::FormatError);
+}
+
+
 TEST_CASE("A save whose journey paid less than nothing is refused")
 {
 	Pulse hosted;

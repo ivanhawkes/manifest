@@ -565,6 +565,13 @@ struct HealthFine
 	std::int64_t fineBps{0};
 };
 
+// What a region's governor may set its fines to (D-154), in basis points of what the tuning fines: from
+// nothing to overrideMaxBps, at least the 10,000 every region starts at.
+struct FinesTuning
+{
+	int overrideMaxBps{0};
+};
+
 // What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll: from minBps
 // to its kind's most, each range holding the 10,000 every gate starts at.
 struct GateFareTuning
@@ -620,6 +627,7 @@ struct TuningDefinition
 
 	// Their belowHealth falling and fineBps rising; the last that holds applies.
 	std::vector<HealthFine> healthFines;
+	FinesTuning fines;
 	GateFareTuning gateFares;
 	DamageTuning damage;
 	MarketTuning market;
