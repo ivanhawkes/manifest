@@ -97,6 +97,10 @@ though its side of the book is full, and keeps the rest".)
   and the graphical list and sell command at `source/apps/client/src/ClientModel.cpp:560`
   and `:791`. The command-to-report path was traced in source.
 - **Effort:** medium, in trade admission or market reports, the client and their tests.
+**Fixed 2026-12-12** (venue rows define the only tradable pairs: `Place` refuses `UnknownTarget` an item
+the venue's market does not list, so every accepted order is one its reports show. No save migration:
+an off-list order a save already rests fills, is cancelled or lapses within its day's life. Test: "A
+refused order writes nothing a trade would", tin at Kaupangr.)
 
 ### 5. [speed] [medium] Each market report scans the world order book
 

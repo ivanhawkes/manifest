@@ -432,6 +432,8 @@ TEST_CASE("A refused order writes nothing a trade would")
 		Result expected;
 	} refused[]{
 	    {Side::Buy, 1, Credits(100), "ItemBronze", kPhestos, Result::UnknownTarget},
+	    // The scenario's tin, which Phestos's market does not list, so its reports could never show it.
+	    {Side::Buy, 1, Credits(100), "ItemTin", kPhestos, Result::UnknownTarget},
 	    {Side::Buy, 1, Credits(100), kFurs, "VenueNowhere", Result::UnknownTarget},
 	    {Side::Buy, 0, Credits(100), kFurs, kPhestos, Result::InvalidQuantity},
 	    {Side::Buy, Manifest::Core::kMaxWarehouseTotes + 1, Credits(100), kFurs, kPhestos,

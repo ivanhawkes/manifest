@@ -1032,7 +1032,9 @@ Result Placed(
 	std::string company = CompanyOf(world.Registry(), actor);
 	if (company.empty())
 		return Result::NotAuthorised;
-	if (!rules.venues.contains(place.venueId) || !rules.unitsPerTote.contains(place.itemId))
+	// The venue's market rows are the pairs it trades, and the only ones its reports show.
+	const auto venue = rules.venues.find(place.venueId);
+	if (venue == rules.venues.end() || !venue->second.goodIndex.contains(place.itemId))
 		return Result::UnknownTarget;
 	if (place.totes == 0 || place.totes > Core::kMaxWarehouseTotes)
 		return Result::InvalidQuantity;

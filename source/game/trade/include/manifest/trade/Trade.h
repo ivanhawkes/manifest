@@ -22,7 +22,7 @@ namespace Manifest::Trade
 // venue's book, best price first and oldest first within a price, the resting order setting the price,
 // for at most kMaxFills fills; what is left rests as "Order<n>" until it fills, is cancelled or
 // expires. Everything is checked and planned before anything is written: the sender's company
-// (NotAuthorised), the venue and the scenario's item (UnknownTarget), totes above 0 and up to a
+// (NotAuthorised), the venue and an item its market lists (UnknownTarget), totes above 0 and up to a
 // warehouse's (InvalidQuantity), a limit above 0 whose reservation the ledger holds (InvalidPrice), for
 // a sell the totes available at the venue (InsufficientStock), for a buy the credits its reservation
 // takes (InsufficientFunds) and the warehouse's room for all it may fill (CapacityExceeded), every

@@ -48,7 +48,7 @@ the [receipt](glossary.md#receipt) names why. The checks, in order:
 | Result | Refused when |
 | --- | --- |
 | `NotAuthorised` | the principal directs no company |
-| `UnknownTarget` | the venue or item is not the scenario's |
+| `UnknownTarget` | the venue is not the scenario's, or its market does not list the item |
 | `InvalidQuantity` | totes are 0 or above a warehouse's limit (`kMaxWarehouseTotes`); or a credit a fill pays would overflow its account |
 | `InvalidPrice` | the limit is not above 0, the reservation cannot be held, or a fill would cost more than its escrow |
 | `InsufficientStock` | a sell's totes are more than the company has available at the venue |
