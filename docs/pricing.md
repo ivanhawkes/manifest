@@ -189,7 +189,7 @@ sequenceDiagram
   is the need's pressure. A fed region pays about the target's ask; a starving one pays up to the
   curve's ceiling. They take the cheapest ask resting among the need's goods first, whoever
   posted it, buy whole totes for the shortfall, and rest none of it.
-- **Optional goods.** In an interval where every need was met, households buy each
+- **Optional goods.** After the essentials, met or not, households buy each
   [optional good](glossary.md#optional-good) at up to `a × (1 + premium)`, for its bucket's
   `demandShare` of its authored demand (`optionalGoods` in `data/tuning/balance.yaml`).
 

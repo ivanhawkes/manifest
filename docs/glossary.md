@@ -393,7 +393,7 @@ and [architecture](architecture.md).
 
 A region's population as a buyer (`Kind::Household`): its money in the region's household account
 and its goods in a `World::Pantry`. On each economic turn it buys and consumes its [needs](#need),
-then, every need met, [optional goods](#optional-good). See [the regional economy](economy.md).
+then [optional goods](#optional-good), as far as each class will spend. See [the regional economy](economy.md).
 
 ### Hull
 
@@ -521,7 +521,7 @@ tote of the hold. See [companies, ships and cargo](companies.md).
 
 ### Optional good
 
-A good no [need](#need) names, which households buy only in a turn every need is met, at up to a
+A good no [need](#need) names, which households buy each turn after their needs, as far as each class will spend, at up to a
 premium over its native price and a share of its demand set by its category's bucket (`balance.yaml`
 `optionalGoods`). See [the regional economy](economy.md).
 

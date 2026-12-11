@@ -19,7 +19,7 @@ It is built and tested. What it leaves open is under [Limits and open work](#lim
 | [Household](glossary.md#household) | The region's population as one aggregate buyer and consumer (`Kind::Household`): its goods, its pantry, and the region's household account. No citizen or family is simulated. |
 | <a id="pantry"></a>Pantry | The households' state beyond whole totes (`World::Pantry`): what is left in opened totes, each need's unmet total and pressure, the last interval's severity and the count of short intervals. |
 | [Need](glossary.md#need) | An essential, from `needs` in `data/tuning/balance.yaml`: a weight, a rate per 1,000 people per simulation day in one unit, and the items that meet it, any of them 1:1 in that unit. |
-| [Optional good](glossary.md#optional-good) | A good no need names, wanted by a market row that names the region. Households buy optional goods only in an interval in which every need was met. |
+| [Optional good](glossary.md#optional-good) | A good no need names, wanted by a market row that names the region. Households buy them every interval after the essentials, short or not, as far as each class will spend ([happiness](#happiness)). |
 | <a id="severity"></a>Severity | The weighted share of the interval's needs that went unmet, 0 to 1 (`Trade::Severity`). |
 | [Condition](glossary.md#condition) | A region's health and happiness, each 0 to 100. A shortage lowers both; a fully supplied interval lets both recover. |
 | [Work rate](glossary.md#work-rate) | The share of its full rate the employer works at, from the condition (`Trade::WorkRate`). |
@@ -210,7 +210,9 @@ Then each region's households take each need in turn (`Households` in `Trade.cpp
    the way toward the interval's unmet share (an hour of 60 s turns). A need's entry appears at its
    first short interval and is updated every interval after, so its pressure falls once it is met.
 
-If every need was met, they then buy and consume each optional good: its row's demand times its
+Then, whether or not every need was met ([L80](kanban/01-to-do/economy/p1-ft-l80-happiness-of-its-own.md),
+[D-142](decision-ledger.md#d-142)), they buy and consume each optional good, as far as each class will spend
+([happiness](#happiness)): its row's demand times its
 bucket's `demandShare`, at up to its bucket's `premium` over `a`. The buckets group item categories
 (`optionalGoods`); a category in no bucket is bought at `a`, all of its demand.
 

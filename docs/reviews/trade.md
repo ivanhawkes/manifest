@@ -152,6 +152,9 @@ refused order writes nothing a trade would", tin at Kaupangr.)
   the unconditional call to `Furnish` at `source/game/trade/src/Trade.cpp:1943` and the passing
   shortage case at `source/game/trade/tests/EconomyTests.cpp:726`, which checks that shops stay open.
 - **Effort:** small, in the ledger, feature documents, glossary and public header contract.
+**Fixed 2026-12-12** (D-102's status marks its optional-goods clause superseded by D-142 (L80); the
+economy and pricing documents, the glossary's household and optional good, and `Economy.h`'s contract
+say households buy optional goods after the essentials, met or not, as far as each class will spend.)
 
 ## Looked at and sound
 

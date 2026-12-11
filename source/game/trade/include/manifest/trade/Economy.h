@@ -13,8 +13,9 @@ namespace Manifest::Trade
 // which Register adds. Each step every region's employer works its batches at its region's work rate,
 // as its condition was at the end of the step before; on the last step of each economic turn it pays
 // the wages earned, sells what it has made to the venue's broker at its bid, its households buy and
-// consume their essentials and then, every essential met, their optional goods, and the region's health
-// and happiness move with the interval's shortage. As each simulation day's last step ends, after
+// consume their essentials and then, met or not, their optional goods as far as each class will
+// spend (D-142), and the region's health and happiness move with the interval's shortage and what
+// they own. As each simulation day's last step ends, after
 // its turn, each region whose governor the AI runs steers its wage-tax rate (D-120): up
 // economy.wageTax.stepBps while its public account holds less than reservePerPerson credits for each
 // of its people, down by it while it holds more than surplusBps of that, within minBps and maxBps,
