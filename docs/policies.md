@@ -67,7 +67,7 @@ stateDiagram-v2
 
 | Phase | What the job does |
 | --- | --- |
-| `Choosing` | Picks a trade, or with a lot aboard a destination for it, or a contract's next leg. |
+| `Choosing` | Picks a trade, or with a lot aboard a destination for it, or a contract's next leg, once any journey under way has ended. |
 | `ToSource`, `ToDestination` | Waits for the journey. As the ship docks, charges the life support and fuel used on the way to the lot. |
 | `Buying` | Docked at the source: estimates again on the live report and buys. |
 | `Selling` | Docked at the destination: sells the lot, or delivers it to its contract's tender. |
@@ -200,7 +200,8 @@ Once a lot is aboard, every cost that falls on it is added to its `charges`, and
 The docking fee and tolls of the way to the source are the estimate's alone: they are paid before the lot
 exists. A failed
 journey's fee is not refunded. Totes that leave the lot other than by a sale, seized or opened for
-the ship's pellet magazine, take their shares with them (`World::LeaveLot`).
+the ship's pellet magazine, take their shares with them (`World::LeaveLot`). A departure whose
+refuel opens the lot's last tote leaves the job `Choosing`, with no lot, until the journey ends.
 
 ### Contracts
 
@@ -242,7 +243,8 @@ across retries that block again for the same reason, so the owner sees how long 
 
 The world can [fast-forward](glossary.md#fast-forward) over steps no system needs
 ([Jettison simulation](../../jettison/docs/simulation.md#quiet-steps-and-fast-forward)).
-`manifest.policy` says when it next must run: the current step while any enabled job is choosing, trading or has a journey ended; a
+`manifest.policy` says when it next must run: the current step while any enabled job is choosing, trading or has a journey ended,
+but for one choosing on a journey under way; a
 blocked job's retry step; and never while every enabled job is on a journey under way,
 which travel's own quiet wakes the world for, or its ship at a player's helm, which the helm's lease
 does ([travel: flying by hand](travel.md#flying-by-hand)).

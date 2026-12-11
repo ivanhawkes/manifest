@@ -730,10 +730,14 @@ struct Context
 			}
 		if (!overridden && !sent(false))
 			return Block(World::Blockage::Refused);
+		// Refuelling as it left can have opened the lot's last tote for the magazine (LeaveLot), so a
+		// job with no lot left chooses again once the journey it started ends.
+		World::Job &job = Job();
+		if (phase == Phase::ToDestination && job.totes == 0)
+			return;
 		std::int64_t fees = 0;
 		for (const Leg &leg : legs)
-			fees = SaturatingAdd(fees, Job().totes > 0 ? leg.fee : 0);
-		World::Job &job = Job();
+			fees = SaturatingAdd(fees, job.totes > 0 ? leg.fee : 0);
 		job.charges = SaturatingAdd(job.charges, fees);
 		job.phase = phase;
 	}
@@ -1803,7 +1807,11 @@ bool Decide(Context &context)
 				job.phase = toSource ? Phase::Buying : Phase::Selling;
 			return true;
 		}
-		case Phase::Choosing: return Choose(context);
+		case Phase::Choosing:
+		{
+			const auto *pJourney = context.Registry().try_get<const World::Journey>(context.ship);
+			return (!pJourney || pJourney->Ended()) && Choose(context);
+		}
 		case Phase::Buying:
 			if (record.dockedAt != job.sourceId)
 				job.phase = Phase::Choosing;
@@ -2008,8 +2016,8 @@ std::uint64_t PurchaseNext(const SimWorld &world, const Rules &rules)
 
 // The first step a job has a decision in (Jettison::Sim::Quiet): the next while one is choosing,
 // trading or has its journey ended, a blocked one's retry, and never while every enabled job is on a
-// journey under way, which travel's quiet wakes the world for, or its ship at a player's helm, which
-// the helm's lease does.
+// journey under way, choosing ones included, which travel's quiet wakes the world for, or its ship at a
+// player's helm, which the helm's lease does.
 std::uint64_t RunNext(const SimWorld &world)
 {
 	const entt::registry &registry = world.Registry();
@@ -2021,7 +2029,9 @@ std::uint64_t RunNext(const SimWorld &world)
 			continue;
 		if (job.phase == Phase::Blocked)
 			next = std::min(next, std::max(job.retry, now));
-		else if (job.phase == Phase::ToSource || job.phase == Phase::ToDestination)
+		else if (
+		    job.phase == Phase::ToSource || job.phase == Phase::ToDestination ||
+		    job.phase == Phase::Choosing)
 		{
 			const auto *pJourney = registry.try_get<const World::Journey>(ship);
 			if (!pJourney || pJourney->Ended())

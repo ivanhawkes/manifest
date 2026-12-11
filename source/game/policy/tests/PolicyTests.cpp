@@ -1645,6 +1645,44 @@ TEST_CASE("Pellets of a job's lot opened for its magazine leave the lot, which t
 }
 
 
+TEST_CASE(
+    "A policy whose departure opens its lot's last tote for the magazine chooses after the journey")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+
+	// Fixture bootstrap: a magazine part spent, and a job choosing where to sell its one tote of
+	// pellets.
+	registry.get<World::Fuel>(ship).pellets = 2.5;
+	registry.get<World::Cargo>(ship).lots = {{"ItemFusionPellets", 1}};
+	World::Job &job = hosted.Job();
+	job.itemId = "ItemFusionPellets";
+	job.sourceId = "VenueKaupangr";
+	job.totes = 1;
+	job.cost = 1;
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	hosted.world.Step();
+
+	// Refuelled as it left, the tote opened: the job has no lot, and waits out the journey it started.
+	const auto *pJourney = registry.try_get<const World::Journey>(ship);
+	REQUIRE(pJourney != nullptr);
+	REQUIRE_FALSE(pJourney->Ended());
+	CHECK(registry.get<const World::Cargo>(ship).lots.empty());
+	CHECK(hosted.Job() == World::Job{});
+	CHECK_FALSE(World::Broken(hosted.Job()));
+	hosted.world.Step();
+	CHECK(hosted.Job() == World::Job{});
+
+	// Saved and loaded under way.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
 // Ada's ship flown to Deeps, which refines pellets, its policy off and its magazine part spent on the
 // way; her company funded for tin, Deeps' and Briseis's her only reports.
 void ToDeeps(Hosted &hosted)
