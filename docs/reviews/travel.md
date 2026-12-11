@@ -92,6 +92,10 @@ it again.
   grant calls at `source/game/company/src/Company.cpp:397` and `:447`. The hosted cases check the starter's
   pad and the choice of pad class for other hulls.
 - **Effort:** small, in Jettison's docks API and Manifest's provisioning path.
+- **Fixed 2026-12-12** (Jettison `90a1a966` makes `Docks::FreeBerth` public, the rule `FreeBerthFor` now
+  calls; `Fleet::FreePad` resolves the station and hull and asks it, with `Content::PadFits` kept for
+  the authored layouts. The hosted cases on the starter's pad and other hulls' pad classes pass
+  unchanged, as do the provisioning fixtures).
 
 ## Looked at and sound
 

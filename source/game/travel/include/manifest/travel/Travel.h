@@ -322,9 +322,8 @@ class Fleet
 		return ::Manifest::Travel::StationOf(registry, m_content, venueId);
 	}
 
-	// The smallest free pad of the venue's station, not a display one, that the hull's dock hull fits,
-	// the lowest numbered of those, as the docks give one (Dock::RequestBerth); the hull a
-	// Manifest.Hull by ID. Null for none.
+	// The pad of the venue's station the docks would give an arrival of the hull
+	// (Jettison::Dock::Docks::FreeBerth); the hull a Manifest.Hull by ID. Null for none.
 	entt::entity FreePad(
 	    const entt::registry &registry, std::string_view venueId, std::string_view hullId) const;
 

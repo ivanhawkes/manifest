@@ -1636,16 +1636,7 @@ entt::entity Fleet::FreePad(
 	const Dock::VehicleDefinition *pHull = m_docks.FindVehicle(Content::RegistryName(hullId));
 	if (station == entt::null || !pHull)
 		return entt::null;
-	entt::entity found = entt::null;
-	for (const entt::entity pad : registry.get<Dock::Platform>(station).berths)
-		if (const Dock::Berth &held = registry.get<Dock::Berth>(pad);
-		    held.state == Dock::BerthState::Free && !held.display &&
-		    m_docks.Fits(*pHull, held.berthClass) &&
-		    (found == entt::null ||
-		     m_docks.FindBerthClass(held.berthClass)->rank <
-		         m_docks.FindBerthClass(registry.get<Dock::Berth>(found).berthClass)->rank))
-			found = pad;
-	return found;
+	return m_docks.FreeBerth(registry, registry.get<Dock::Platform>(station), *pHull);
 }
 
 

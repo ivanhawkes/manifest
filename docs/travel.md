@@ -56,8 +56,9 @@ server](client.md#flying-on-a-server)).
 
 `Register` returns a `Fleet`, the world's handle on its ships in space:
 
-- `FreePad` finds the smallest free pad of a venue's station that the hull fits, the lowest
-  numbered of those. The starter gets a skiff pad.
+- `FreePad` finds the pad of a venue's station that the docks would give an arriving ship of the
+  hull (Jettison's `Docks::FreeBerth`): the smallest free one it fits, the lowest numbered of those.
+  The starter gets a skiff pad.
 - `Park` makes a new ship a dynamic body of its hull's mass, gives it its hull's cruise drive
   (`Embody`) and clamps it to the pad, docked. [Company provisioning](companies.md) parks every new ship this way.
 - `Refuel` buys a ship's fuel as a journey leaves. `company` supplies the rule
