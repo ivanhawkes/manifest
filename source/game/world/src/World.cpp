@@ -198,7 +198,7 @@ std::size_t GovernedBy(
 
 std::optional<std::int64_t> RegionPrice(
     const entt::registry &registry, const Identities &identities, entt::entity region,
-    std::string_view principalId)
+    std::size_t governed)
 {
 	constexpr double kFullHappiness = 100.0;
 	const std::optional<Content::RegionPriceTuning> &tuning = identities.RegionPrice();
@@ -218,9 +218,7 @@ std::optional<std::int64_t> RegionPrice(
 	const double unhappy = 1.0 - std::clamp(state.happiness, 0.0, kFullHappiness) / kFullHappiness;
 	const double price = tuning->creditsPerPersonRank * state.population * rank *
 	                     (1.0 - tuning->mostUnhappyDiscount * unhappy) *
-	                     std::pow(
-	                         tuning->portfolioGrowth,
-	                         static_cast<double>(GovernedBy(registry, identities, principalId)));
+	                     std::pow(tuning->portfolioGrowth, static_cast<double>(governed));
 	// Half the ledger's most, so the conversion back cannot overflow.
 	constexpr double kMost = static_cast<double>(std::numeric_limits<std::int64_t>::max()) / 2.0;
 	return std::llround(std::min(price, kMost));

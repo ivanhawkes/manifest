@@ -45,10 +45,11 @@ std::size_t GovernedBy(
 // What the region's decision rights cost the principal (D-147), by the identities' RegionPrice tuning:
 // creditsPerPersonRank for each of its people for each rank of the mean of its skills' ranks, 1 where
 // it knows none, less mostUnhappyDiscount of it at no happiness and nothing at 100, times
-// portfolioGrowth for each region the principal governs already, rounded to the nearest credit and
-// held within half the ledger's int64. None for a region no one governs or a player governs, which are
-// not for sale, and none at all while the tuning is unset.
+// portfolioGrowth for each of the regions the principal governs already (GovernedBy, which a caller
+// quoting many regions counts once), rounded to the nearest credit and held within half the ledger's
+// int64. None for a region no one governs or a player governs, which are not for sale, and none at all
+// while the tuning is unset.
 std::optional<std::int64_t> RegionPrice(
     const entt::registry &registry, const Identities &identities, entt::entity region,
-    std::string_view principalId);
+    std::size_t governed);
 } // namespace Manifest::World

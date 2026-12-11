@@ -576,8 +576,8 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 		return Result::UnknownTarget;
 	if (registry.get<const World::Company>(company).principalId != actor.id)
 		return Result::NotAuthorised;
-	const std::optional<std::int64_t> price =
-	    World::RegionPrice(registry, identities, region, actor.id);
+	const std::optional<std::int64_t> price = World::RegionPrice(
+	    registry, identities, region, World::GovernedBy(registry, identities, actor.id));
 	if (!price)
 		return Result::NotForSale;
 	if (*price > buy.most)

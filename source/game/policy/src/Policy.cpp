@@ -1979,13 +1979,14 @@ void Purchase(SimWorld &world, const Rules &rules)
 	for (const entt::entity company : companies)
 	{
 		const std::string principalId = registry.get<const World::Company>(company).principalId;
-		if (World::GovernedBy(registry, identities, principalId) > 0)
+		const std::size_t governed = World::GovernedBy(registry, identities, principalId);
+		if (governed > 0)
 			continue;
 		std::optional<std::pair<std::int64_t, std::string>> cheapest;
 		for (const auto [entity, identity, region] :
 		     registry.view<const World::Identity, const World::Region>().each())
 			if (const std::optional<std::int64_t> price =
-			        World::RegionPrice(registry, identities, entity, principalId))
+			        World::RegionPrice(registry, identities, entity, governed))
 				cheapest = std::min(
 				    cheapest.value_or(std::pair{*price, identity.id}), std::pair{*price, identity.id});
 		const std::string companyId = registry.get<const World::Identity>(company).id;

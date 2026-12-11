@@ -24,6 +24,7 @@ sale.
   `source/game/policy/src/Policy.cpp:1972`. The scan count follows from the loops. Timing is unmeasured.
   `source/game/company/tests/CompanyTests.cpp:1831` exercises the higher second quote through `Buy`.
 - **Effort:** small, across query, world pricing and the NPC purchase loop.
+**Fixed 2026-12-12** (`World::RegionPrice` takes the principal's governed count; `Observe` counts it once a snapshot and the NPC purchase once a company, while `Company::Buy` counts it as it runs; the company test "A company buys the rights of a region the AI runs at its price, a governor's next dearer" quotes the dearer second region through `Observe`).
 
 ### 2. [dry] [medium] Snapshot and simulation warehouse reads spell the same holding key separately
 

@@ -102,6 +102,7 @@ Snapshot Observe(
 				     registry.get<World::Fees>(market)});
 			}
 	}
+	const std::size_t governed = World::GovernedBy(registry, identities, actor.id);
 	for (const auto &[entity, identity, region] :
 	     registry.view<const World::Identity, const World::Region>().each())
 	{
@@ -132,7 +133,7 @@ Snapshot Observe(
 			view.playerGoverned = !organisation.principalId.empty();
 			director = organisation.principalId;
 		}
-		view.price = World::RegionPrice(registry, identities, entity, actor.id);
+		view.price = World::RegionPrice(registry, identities, entity, governed);
 		if (actor.kind != Command::ActorKind::Administrator &&
 		    (director.empty() || director != actor.id))
 			continue;
