@@ -260,7 +260,8 @@ exactly as a player is provisioned: a company, an account and a starter ship at 
 [starter venue](glossary.md#starter-venue). It then marks the principal `npc` and sets its ship's
 policy as the NPC: enabled, target and allowance 0, thrust chosen, contracts on.
 
-NPCs read their own reports, seeded as a player's are, and pay the same charges. The content check
+NPCs read the same published reports as players, live where their ship is docked, and pay the same
+charges. The content check
 requires the starter venue to keep a pad and a life-support connection free for a player beyond the
 traders'; a venue that cannot take a trader stops the start with `std::runtime_error`. The server
 admits no client as an NPC principal, whatever the token file holds

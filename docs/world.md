@@ -61,8 +61,8 @@ saved record of every actor's progress: the next sequence, the pending requests,
 completed ones with their results. It is what makes a retry safe.
 
 **Snapshot.** A [snapshot](glossary.md#snapshot-query) is a value copy of what one actor may see:
-their own company, their own market reports, their own tenders and every region. Nothing in it points
-back into the world.
+their own company, every market's published report, live where their fleet is docked, the tenders
+they may see and every region. Nothing in it points back into the world.
 
 ## How it works
 
@@ -343,16 +343,16 @@ suite checks the state hash). What each actor sees:
 | --- | --- | --- |
 | `step` | the steps completed | the same |
 | `companies` | their own company, none before provisioning: credits, holdings, ships (name, dock, cargo, journey, life support, hold, systems, policy, job, fuel), resting orders oldest first, sealed bids | every company |
-| `markets` | their own [reports](glossary.md#report-market), each `live` only if observed by a docked ship at this step | none: it has no fleet |
+| `markets` | every market's published [report](glossary.md#report-market), `live` in its place where a ship of theirs is docked, observed at this step | none: it has no fleet |
 | `tenders` | open or kept closed: those their company bid on (while the bid stands) or was awarded, those of a region they direct, and every one at the `watched` venue, which `tendersAt` names | every tender |
 | `regions` | every region with its governor and condition; the treasury, queue and development policy only of a region they direct | every region in full |
 | `gates` | every gate's operator, kind and fare scale | the same |
 
 A principal the world does not have sees no company and no market, but still the regions and,
-watching a venue, its tenders. Market visibility follows the fleet-observation rule in [trading](trading.md): a venue
-the player has no report of is unknown to them, and no other company's stock, credits or orders
-are ever in a snapshot. The [server](server.md) sends each session its actor's snapshot after each
-step; frontends own all wording.
+watching a venue, its tenders. How late a published report is, and when one is live, is in
+[trading](trading.md#market-observations); no other company's stock, credits or orders are ever in a
+snapshot. A snapshot is of the step it was taken after; how often the [server](server.md#a-sessions-life) sends
+one to a session is its own cadence. Frontends own all wording.
 
 ## Using it
 

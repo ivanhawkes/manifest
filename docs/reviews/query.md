@@ -80,6 +80,7 @@ sale.
   `source/game/trade/src/Trade.cpp:2591`, `source/game/remote/src/Server.cpp:66` and `:433`, and
   `docs/trading.md:190`. The specialist guides already describe the settled behaviour.
 - **Effort:** small, in `Query.h` and the hosted-world guide.
+**Fixed 2026-12-12** (`Query.h`'s `Snapshot` and `docs/world.md` (the snapshot concept, the `markets` row and the paragraph after the table) describe the one published set with live substitutions, linking trading for the delays, and tell the step a snapshot is of from the server's delivery cadence, linking the server guide; `docs/server.md` points to the hosted world's table instead of restating it; the same stale "own reports" went from `docs/policies.md` and the console's header comment).
 
 ## Looked at and sound
 

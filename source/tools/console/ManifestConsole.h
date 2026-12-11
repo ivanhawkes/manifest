@@ -32,9 +32,10 @@ namespace Manifest::Tools
 // cargo, trade, cancel, travel, service, fit, policy, refuel, fees, found, tender, project,
 // development, tax, fare, step, stop) go through the hosted world's admission and queries, as a
 // player's would, and book shows a venue's orders as the host sees them, a development view, where a
-// player's observe shows only their own market reports (W07). There is at most one hosted world, the
-// one host started, and nothing in the sandbox reaches it. Connected to a server (connect), observe and
-// the players' requests go to it instead, as the token's actor.
+// player's observe shows only the published market reports, live where their fleet is docked (W07).
+// There is at most one hosted world, the one host started, and nothing in the sandbox reaches it.
+// Connected to a server (connect), observe and the players' requests go to it instead, as the token's
+// actor.
 class ManifestConsole
 {
   public:

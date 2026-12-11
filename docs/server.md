@@ -115,9 +115,8 @@ network never steps the world: requests wait for the next step, which runs them 
 request the session queued that has now run, with its result and step. It then asks Jettison to send
 snapshots. Jettison asks for a session's view at most once a second (`kSnapshotInterval`, chosen
 because the economy turns hourly and journeys take minutes to days), so a snapshot may follow its
-step's replies. The view is `Query::Observe` for the session's actor: a player sees their own
-company and market reports, their own tenders and every region; the administrator sees every company
-and tender and no market (see [the hosted world](world.md)).
+step's replies. The view is `Query::Observe` for the session's actor, as [the hosted
+world](world.md#queries) says.
 
 **Flights.** While an actor holds a helm, each of its sessions is sent a `Flight` on the unreliable
 channel at most every 50 ms (`kFlightInterval`), from `Publish`: the server's step, the flown ship's
