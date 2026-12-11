@@ -73,7 +73,9 @@ flowchart BT
 to reason about. `Generate` builds the worlds from the loaded content and a seed:
 
 1. Each world takes a name from the shuffled deck of the universe's name pools, and a suffix
-   (`Prime`, `Alpha`, ...) by its index; the pools themselves are [content](content.md).
+   (`Prime`, `Alpha`, ...) by its index; the pools themselves are [content](content.md). The pools
+   share names, so a name an earlier world has, compared without case as `show` compares it, gains
+   the world's id (`Julius Iota (Civ-60)`), and every name finds its own world.
 2. It takes an age, and its population and treasury scale with that age.
 3. Its production deck holds only goods whose `ageId` is at or before its own age, so a Stone Age
    world makes no antibiotics.

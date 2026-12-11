@@ -19,7 +19,9 @@ struct Civilisation
 {
 	std::string id; // "Civ-01"
 
-	// Planet name, drawn from a universe name pool, for example "Abigail Prime".
+	// Planet name, drawn from a universe name pool, for example "Abigail Prime", with the world's id
+	// after it, "Abigail Prime (Civ-12)", when an earlier world has the name, so each name finds its
+	// own world.
 	std::string name;
 
 	std::string systemName; // "Abigail Prime"
@@ -103,7 +105,7 @@ class Simulation
 	// age, so a world that cannot make medicine has to buy it.
 	//
 	// Fails when any input is empty, when the civilisation count is 0, when the pools
-	// cannot supply enough distinct names, or when the specialty bounds do not fit the
+	// cannot supply a name for each world, or when the specialty bounds do not fit the
 	// loaded categories. Authored base prices must be exact nonnegative microcredits
 	// with room for the maximum market/local multiplier; rejection preserves the run.
 	bool Generate(
@@ -168,7 +170,7 @@ class Simulation
 	double GetPriceIndex() const;
 
   private:
-	// A deterministic deck of (pool, name) pairs, so names never repeat in a run.
+	// A deterministic deck of (pool, name) pairs, in a shuffled order drawn from the seed.
 	std::vector<std::pair<std::string, std::string>> BuildNameDeck(
 	    const UniverseNamePools &names, unsigned seed) const;
 

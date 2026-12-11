@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <jettison/core/Hash.h>
+#include <jettison/core/Text.h>
 #include <manifest/sim/Simulation.h>
 
 
@@ -254,6 +255,33 @@ TEST_CASE("names_are_unique_and_come_from_the_pools")
 	CHECK(simulation.FindCivilisation("civ-01") != nullptr);
 	CHECK(simulation.FindCivilisation(simulation.GetCivilisations()[3].name) != nullptr);
 	CHECK(simulation.FindCivilisation("Civ-99") == nullptr);
+}
+
+
+TEST_CASE("a name a world already has gains the new world's id, so lookup finds each world")
+{
+	// Every entry folds to "julius", and the eleventh world comes back round to the first's suffix.
+	Scenario scenario;
+	scenario.pools = {{"greek", {"JULIUS"}}, {"latin", std::vector<std::string>(10, "Julius")}};
+	Manifest::Core::Simulation simulation;
+	std::string error;
+	REQUIRE(simulation.Generate(
+	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(11, 5), error));
+
+	std::vector<std::string> folded;
+	for (const auto &civ : simulation.GetCivilisations())
+	{
+		CAPTURE(civ.name);
+		CHECK(simulation.FindCivilisation(civ.name) == &civ);
+		CHECK_EQ(civ.systemName, civ.name);
+		folded.push_back(Jettison::Core::ToLowerAscii(civ.name));
+	}
+	std::ranges::sort(folded);
+	CHECK(std::ranges::adjacent_find(folded) == folded.end());
+	CHECK(
+	    std::ranges::count_if(
+	        simulation.GetCivilisations(),
+	        [](const auto &civ) { return civ.name.ends_with("(" + civ.id + ")"); }) == 1);
 }
 
 

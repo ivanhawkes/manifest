@@ -30,6 +30,8 @@ shipped pools can give two worlds the same name.
   `Julius Iota`. `FindCivilisation("Julius Iota")` returned `Civ-50`. The console uses that lookup.
 - **Effort:** small, in sandbox name assignment and the shipped-content generation test.
 
+**Fixed 2026-12-11** (with `docs/reviews/sim.md` finding 3: a name an earlier world has, folded as lookup folds it, gains the new world's id in parentheses, keeping the seeded draw and each name's pool; the data suite looks up all 500 shipped-pool names at seed 9, which failed on `Julius Iota` before).
+
 ### 2. [simplify] [medium] The pool API makes the generator look up every key it just copied
 
 - **Where:** `source/game/universe/include/manifest/universe/Universe.h:16` (`UniverseNamePools`),

@@ -960,6 +960,25 @@ TEST_CASE("the_generated_data_drives_a_universe")
 }
 
 
+TEST_CASE("every world the shipped pools name is found by its own name")
+{
+	// The Latin and Greek pools share names: at seed 9 two worlds drew Julius ten places apart.
+	Manifest::Core::GenerateOptions options;
+	options.civilisationCount = 500;
+	options.seed = 9;
+	Manifest::Core::Simulation simulation;
+	std::string errorMessage;
+	REQUIRE(simulation.Generate(
+	    LoadAges(), LoadCategories(), LoadGameMode("manifest").items, Load("manifest").names, options,
+	    errorMessage));
+	for (const auto &civ : simulation.GetCivilisations())
+	{
+		CAPTURE(civ.name);
+		CHECK(simulation.FindCivilisation(civ.name) == &civ);
+	}
+}
+
+
 int main(int argc, char **argv)
 {
 	if (argc != 2)

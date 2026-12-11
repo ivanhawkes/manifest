@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <format>
 #include <limits>
+#include <set>
 #include <sstream>
 #include <utility>
 
@@ -280,6 +281,10 @@ bool Simulation::Generate(
 		categoryIds.push_back(category.categoryId);
 	}
 
+	// The names already given, folded as lookup folds them: pools share names, and a name dealt a
+	// suffix's cycle after its twin would otherwise hide the later world from lookup by name.
+	std::set<std::string> takenNames;
+
 	for (unsigned index = 0; index < options.civilisationCount; ++index)
 	{
 		Civilisation civ;
@@ -289,6 +294,10 @@ bool Simulation::Generate(
 		civ.systemName =
 		    deck[index].second + " " +
 		    kSystemSuffixes[index % (sizeof(kSystemSuffixes) / sizeof(kSystemSuffixes[0]))];
+		if (!takenNames.insert(Jettison::Core::ToLowerAscii(civ.systemName)).second)
+		{
+			civ.systemName += " (" + civ.id + ")";
+		}
 		civ.name = civ.systemName;
 
 		double draw = engine.NextDouble() * totalWeight;

@@ -66,6 +66,8 @@ Make the allowance count completed trades so a feasible shipment can get through
   Civ-50 from the Greek pool. `show Civ-60` showed a second Julius Iota from the Latin pool.
 - **Effort:** small, in sandbox generation and its name lookup test.
 
+**Fixed 2026-12-11** (with `docs/reviews/universe.md` finding 1: `Generate` keeps the names given so far, folded by `ToLowerAscii` as lookup folds them, and a repeat gains the world's id, `Julius Iota (Civ-60)`; a sim test with one folded name in both pools and the shipped pools at 500 worlds, seed 9, each look up every printed name).
+
 ### 4. [speed] [medium] Route pricing keeps repeating the same market scan
 
 - **Where:** `source/game/sim/src/Simulation.cpp:450` (`GetSupply` and `GetDemand`), `:507`
