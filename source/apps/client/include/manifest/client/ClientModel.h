@@ -408,7 +408,8 @@ class ClientModel
 
 	// Whether the player's company is at a ship's helm, as the world has it: a ship flown by hand is
 	// flown in real time, so the client passes over nothing while it is (D-155). Over a connection,
-	// while the server's Flights come, none missing for kFlightLapseSeconds.
+	// while the server's Flights come, none missing for kFlightLapseSeconds, and say this session
+	// steers: one that says another does ends it at once.
 	bool AtHelm() const;
 
 	// The company's first ship and the station of the venue it flies by (the one it last docked at, or

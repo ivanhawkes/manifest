@@ -419,9 +419,9 @@ void Server::Publish()
 	const auto now = std::chrono::steady_clock::now();
 	for (auto &[id, session] : m_sessions)
 		if (now >= session.flightDue)
-			if (const std::optional<Flight> flight =
-			        FlightOf(world, services.identities, session.credential))
+			if (std::optional<Flight> flight = FlightOf(world, services.identities, session.credential))
 			{
+				flight->steers = !SteeredElsewhere(id, session.credential);
 				Send(m_net, id, *flight);
 				session.flightDue = now + kFlightInterval;
 			}

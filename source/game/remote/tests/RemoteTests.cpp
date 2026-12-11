@@ -1199,6 +1199,7 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 		    return newest && newest->step == step;
 	    }));
 	const Flight &flight = *newest;
+	CHECK(flight.steers);
 	CHECK(flight.ship.shipId == ship);
 	CHECK(flight.frame == "VenueKaupangr");
 	REQUIRE(flight.docking);
@@ -1220,10 +1221,32 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 		nearer = metres;
 	}
 
-	// Taking the helm again from the second makes it the one that steers.
+	// The second, watching, is sent the same flights, each saying another session steers.
+	const auto newestOf = [&](Client &client, std::uint64_t from)
+	{
+		std::optional<Flight> found;
+		REQUIRE(served.Pump(
+		    client,
+		    [&]
+		    {
+			    for (Flight &each : client.TakeFlights())
+				    if (each.step >= from)
+					    found = std::move(each);
+			    return found.has_value();
+		    }));
+		return *found;
+	};
+	CHECK_FALSE(newestOf(second, step).steers);
+
+	// Taking the helm again from the second makes it the one that steers, and the first watches.
 	CHECK(answer(second, Travel::kHelm, Helmed(Travel::Helm{ship, true})) == Result::Succeeded);
 	CHECK(answer(first, Travel::kFly, Helmed(ahead)) == Result::NotAuthorised);
 	CHECK(answer(second, Travel::kFly, Helmed(ahead)) == Result::Succeeded);
+	std::this_thread::sleep_for(std::chrono::milliseconds{60});
+	served.Step();
+	const std::uint64_t handed = served.pSession->World().Clock().Step();
+	CHECK_FALSE(newestOf(first, handed).steers);
+	CHECK(newestOf(second, handed).steers);
 }
 
 

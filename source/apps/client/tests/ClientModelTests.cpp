@@ -1093,6 +1093,80 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "Of two client models of one player, only the one that steers is at the helm, and it hands over")
+{
+	using namespace std::chrono_literals;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	const auto contents = [](std::string_view scenario)
+	{ return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); };
+	const std::unique_ptr<Manifest::Remote::Client> pFirst = served.Dial(served.ada);
+	const std::unique_ptr<Manifest::Remote::Client> pSecond = served.Dial(served.ada);
+	ClientModel first{*pFirst, {}, contents};
+	ClientModel second{*pSecond, {}, contents};
+
+	// The server steps against the wall clock; each model refreshes, and keeps its helm while at it, as
+	// the shell's input does.
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{served.pSession->World().FixedStep()});
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 10s;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(0ms);
+			for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+				served.Step();
+			for (ClientModel *pModel : {&first, &second})
+			{
+				pModel->Refresh();
+				if (pModel->AtHelm())
+					(void)pModel->Pilot({});
+			}
+			std::this_thread::sleep_until(due);
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return !first.View().ships.empty() && !second.View().ships.empty(); }));
+
+	// The helm taken from the model given, sent again under the next sequence while the other model's
+	// request has used it (RequestConflict), as the two share the player's sequences.
+	const auto take = [&](ClientModel &model)
+	{
+		std::optional<Result> result;
+		for (int tries = 0; tries < 10 && (!result || *result == Result::RequestConflict); ++tries)
+		{
+			REQUIRE(model.Helm(true).status == Receipt::Status::Queued);
+			REQUIRE(until([&] { return !model.Waiting(); }));
+			result = model.LastResult();
+		}
+		return result;
+	};
+
+	// The first takes the helm; the second, sent the same Flights for a second, watches.
+	REQUIRE(take(first) == Result::Succeeded);
+	REQUIRE(until([&] { return first.AtHelm(); }));
+	const auto watched = std::chrono::steady_clock::now() + 1s;
+	(void)until([&] { return second.AtHelm() || std::chrono::steady_clock::now() > watched; });
+	CHECK_FALSE(second.AtHelm());
+	CHECK(first.AtHelm());
+	CHECK(second.Predicted() == nullptr);
+
+	// The second takes it: the first leaves the helm once the handoff reaches it.
+	// Leaving a helm it does not steer is refused, which gives it the player's next sequence: before
+	// it, its own would be the first's taking of the helm, which the ledger would answer as already
+	// run.
+	REQUIRE(second.Helm(false).status == Receipt::Status::Queued);
+	REQUIRE(until([&] { return !second.Waiting(); }));
+	CHECK(second.LastResult() == Result::NotAuthorised);
+	REQUIRE(take(second) == Result::Succeeded);
+	REQUIRE(until([&] { return second.AtHelm() && !first.AtHelm(); }));
+	CHECK(first.Predicted() == nullptr);
+}
+
+
 TEST_CASE("A ship flown on a server shows the ships streamed near it, and not one that leaves 10 km")
 {
 	using namespace std::chrono_literals;

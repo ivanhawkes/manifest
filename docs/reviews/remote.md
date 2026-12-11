@@ -50,6 +50,7 @@ forget a different request whose outcome is still unknown.
   `source/game/remote/tests/RemoteTests.cpp:1068` checks server refusals and a successful retake.
   The graphical behaviour was checked in source and still needs a two-model regression.
 - **Effort:** medium, in the server, wire state, graphical client and two-session tests.
+**Fixed 2026-12-12** (each `Flight` carries `steers`, set per recipient from the server's steering record (the session steers, or may, no other steering), and the client model leaves the helm at a Flight that says another session steers. Tests: the `remote` helm case checks the watcher's and the former pilot's Flights; "Of two client models of one player, only the one that steers is at the helm, and it hands over" in `client_model`.)
 
 ### 3. [bug] [medium] A helm handoff can hide the outcome of a command that already ran
 

@@ -30,7 +30,7 @@ inline constexpr std::string_view kProtocol = "manifest";
 // 3: and its ships' life support and opened totes (W06).
 // 4: and its player's market reports (W07).
 // 5: and its ships' holds and systems (W08). In place at 5, as formats change until player testing
-// (D-109): the welcome's scenario and the Flight (L81), and the Flight's berth (L84).
+// (D-109): the welcome's scenario and the Flight (L81), the Flight's berth (L84) and its steering.
 inline constexpr std::uint32_t kVersion = 5;
 
 // The longest message either end sends or takes, as it expands, a snapshot being the longest: about
@@ -172,7 +172,8 @@ struct FlightDocking
 // physics frame it flies in (Jettison::Physics::LocalFrame's body), its controls as the server last
 // took them, its reference by its venue's ID, and its business with a berth, if it has any; and the
 // ships within kNearMetres of it, nearest first, at most kMostNearShips. Every entity by its ID, since
-// one differs between worlds.
+// one differs between worlds. Steers holds for the session sent it when it steers the ship, or may, no
+// other session of its actor steering it: a watching frontend shows the ship without flying it.
 struct Flight
 {
 	std::uint64_t step{0};
@@ -184,6 +185,7 @@ struct Flight
 	std::string referenceVenueId;
 	std::optional<FlightDocking> docking;
 	std::vector<ShipMotion> near;
+	bool steers{true};
 };
 
 // How near a Flight's other ships are, and how many it holds: those a pilot may meet within a few

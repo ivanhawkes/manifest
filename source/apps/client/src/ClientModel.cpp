@@ -649,6 +649,12 @@ void ClientModel::Follow()
 	const auto now = std::chrono::steady_clock::now();
 	for (const Remote::Flight &flight : m_pRemote->TakeFlights())
 	{
+		// Another of the actor's sessions steers: this one watches, and leaves the helm at once.
+		if (!flight.steers)
+		{
+			m_flightAt = {};
+			continue;
+		}
 		m_flightAt = now;
 
 		// Made at the first Flight of the company's first ship in a station's frame, and again once it
