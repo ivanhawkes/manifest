@@ -784,7 +784,7 @@ TEST_CASE("The helm is refused while a journey departs, clears or cruises, and t
 
 
 TEST_CASE(
-    "Travel from the helm is an approach by hand within the station's reach, and navigation's past it")
+    "Travel within a station's reach is an approach with no cruise, whoever flies it; past, a cruise")
 {
 	// Within reach: no cruise and no fuel, the docking fee paid, and the pad the pilot's to land on.
 	{
@@ -801,6 +801,23 @@ TEST_CASE(
 		REQUIRE(hosted.Journey().leg == Leg::Arriving);
 		CHECK_FALSE(registry.get<Dock::Docking>(hosted.Ship()).fly);
 		CHECK(registry.all_of<Jettison::Sim::Helm>(hosted.Ship()));
+	}
+
+	// Within reach with the helm left: the docks fly it in, still with no cruise, so on empty tanks.
+	{
+		Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
+		entt::registry &registry = hosted.world.Registry();
+		hosted.Lifted();
+		REQUIRE(hosted.Helm(false) == Result::Succeeded);
+		hosted.Fuel() = {};
+		const std::int64_t before = hosted.Balance();
+		REQUIRE(hosted.Go(kAda, kPhestos) == Result::Succeeded);
+		CHECK(hosted.Balance() == before - hosted.DockingFee(kPhestos));
+		CHECK(hosted.Fuel() == World::Fuel{});
+		CHECK(hosted.Journey().paid == World::Fuel{});
+		REQUIRE(hosted.Journey().leg == Leg::Arriving);
+		CHECK(registry.get<Dock::Docking>(hosted.Ship()).fly);
+		CHECK(hosted.RunJourney().back() == Leg::Arrived);
 	}
 
 	// Further: the helm left as the ship clears, and the journey flown as any other.

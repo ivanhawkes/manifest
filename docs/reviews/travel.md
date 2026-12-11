@@ -48,6 +48,10 @@ it again.
   0.001 kg of pellets, then `Ask` ran straight from `Clearing`. The fuel refusal follows from the comparison
   at `Travel.cpp:629`. The existing zero-burn case at `TravelTests.cpp:786` keeps the helm held.
 - **Effort:** medium, in journey admission and advancement, with a hosted return on empty cruise tanks.
+- **Fixed 2026-12-12** (`Travel::Local`, the station in the ship's system and within its reach, decides
+  the cruise at admission and in `Clearing` alike, whoever holds the helm; `Ask` already reads the helm
+  as it asks for the pad. The test "Travel within a station's reach is an approach with no cruise,
+  whoever flies it; past, a cruise" returns a ship with the helm left on empty tanks, the docks flying it in).
 
 ### 3. [speed] [medium] Clearing recalculates the system's orbits for each station it checks
 

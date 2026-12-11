@@ -366,9 +366,10 @@ hand the ship over:
 | `Manifest.Travel.Fly` | The pilot's controls until the next: six demands in 127ths (-128 read as -127, so no value out of range or not a number crosses the wire), flight assist, and the venue whose station the ship's velocity is taken against, by ID, since an entity differs between worlds. Sent as `Physics::SetFlightControls`; refused from a company not at the helm. |
 | `Manifest.Travel.Undock` | Pays the ship's arrears to the venue, as `Travel` does, then `Dock::ReleaseBerth` with `fly` false: the docks lift it clear of its pad and leave it to its pilot ([docks: leaving](../../jettison/docs/docks.md#leaving)). Refused `NotDocked` for a ship not docked. |
 
-`Travel` from the helm to a venue whose station is within the ship's reach (where a cruise would
-bring it) is an approach by hand: no cruise and no fuel, the docking fee paid, and the pad asked for
-with `fly` false, so the docks clamp the ship once its pilot sets it down within the clamp's limits.
+`Travel` to a venue whose station is within the ship's reach (where a cruise would bring it) is an
+approach with no cruise and no fuel, the docking fee paid, whether or not the helm is held. From the
+helm it is an approach by hand: the pad asked for with `fly` false, so the docks clamp the ship once
+its pilot sets it down within the clamp's limits. With the helm left, the docks fly it in.
 To anywhere further, `Clearing` leaves the helm and the journey is flown as any other.
 
 A helm is held on a lease, `World::HelmLease` on the ship: `manifest.helm`, after

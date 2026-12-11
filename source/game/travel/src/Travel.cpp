@@ -433,14 +433,13 @@ bool AtHelm(const entt::registry &registry, entt::entity ship, const Sim::Contro
 }
 
 
-// Whether a journey to the station is an approach by hand: the ship's helm held and the station
-// within its reach in its system.
-bool ByHand(
+// Whether a journey to the station is a local approach, with no cruise: the station in the ship's
+// system and within its reach. Who flies it in is read as the pad is asked for (Ask).
+bool Local(
     const entt::registry &registry, const Space::StarSystem *pSystem, entt::entity ship,
     entt::entity station)
 {
-	return registry.all_of<Sim::Helm>(ship) && pSystem &&
-	       registry.get<Sim::InFrame>(station).frame == Sim::FrameId(pSystem->name) &&
+	return pSystem && registry.get<Sim::InFrame>(station).frame == Sim::FrameId(pSystem->name) &&
 	       Near(registry, *pSystem, ship, station);
 }
 
@@ -543,8 +542,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	const std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
 	if (!jumps.empty() && overridden)
 		return Result::InvalidQuantity;
-	const bool byHand =
-	    ByHand(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
+	const bool local =
+	    Local(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
 	const std::string target = jumps.empty() ? travel.venueId : jumps.front().gate;
 	const double metres =
 	    way ? way->hops.front().metres
@@ -566,7 +565,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	Space::CruiseDrive drive;
 	World::Fuel burned{};
 	Result result = Result::Succeeded;
-	if (pDrive && pDrive->profile && !byHand)
+	if (pDrive && pDrive->profile && !local)
 	{
 		const auto authored = rules.content.drives.find(Content::RegistryName(record.hullId));
 		const Jettison::Transit::MotionProfile &mode =
@@ -879,7 +878,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			const Space::StarSystem *system = SystemOf(registry, rules.content, ship);
 			if (!system)
 				return Fail(journey, Failure::CruiseRefused);
-			if (journey.gate.empty() && Near(registry, *system, ship, station))
+			if (journey.gate.empty() && Local(registry, system, ship, station))
 				return Ask(world, journey, ship, station, sender);
 
 			// Further, navigation flies it, not its pilot (D-155).
