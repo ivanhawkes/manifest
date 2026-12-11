@@ -816,17 +816,19 @@ TEST_CASE("one_clean_choice_locks_the_rest_of_the_standing")
 	progression.SetResources(30);
 
 	CHECK_EQ(
-	    progression.TryUpgrade("SkillLawAdmiraltyWarrant"), Manifest::Core::UpgradeResult::Success);
+	    progression.TryUpgrade("SkillLawAdmiraltyWarrant").result,
+	    Manifest::Core::UpgradeResult::Success);
 	CHECK(progression.IsGroupLocked("CleanStanding"));
 	CHECK(progression.IsNodeLockedOut("SkillLawPirateStanding"));
 	CHECK(progression.IsNodeLockedOut("SkillTradeFencingNetwork"));
 	CHECK_EQ(
-	    progression.TryUpgrade("SkillLawPirateStanding"), Manifest::Core::UpgradeResult::ExclusiveLock);
+	    progression.TryUpgrade("SkillLawPirateStanding").result,
+	    Manifest::Core::UpgradeResult::ExclusiveLock);
 
 	// The warrant is the root the tribunal hangs off, and the tribunal is not in the
 	// group: the choice shuts the rivals out, it does not pull the branch under them.
 	CHECK(!progression.IsNodeLockedOut("SkillLawTribunal"));
-	CHECK_EQ(progression.TryUpgrade("SkillLawTribunal"), Manifest::Core::UpgradeResult::Success);
+	CHECK_EQ(progression.TryUpgrade("SkillLawTribunal").result, Manifest::Core::UpgradeResult::Success);
 	CHECK(progression.GetCurrentTier("SkillLawTribunal") >= 1);
 }
 

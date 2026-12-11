@@ -21,119 +21,121 @@ enum class Visit
 };
 
 
-// Depth first search with three colours: a node that is still on the stack is part of
-// a cycle, so the path from that node to the current one is reported.
-bool FindCycle(
-    const std::map<std::string, SkillNode> &registry, const std::string &nodeId,
-    std::vector<std::string> &stack, std::map<std::string, Visit> &states, std::string &cycle)
+// The walk ValidateSkillGraph makes over the prerequisites, depth first, each skill finished after
+// the skills it requires.
+struct GraphWalk
 {
-	states[nodeId] = Visit::Visiting;
-	stack.push_back(nodeId);
+	const Skills &skills;
+	const std::map<std::string, std::size_t, std::less<>> &records;
+	std::vector<Visit> states;
+	std::vector<std::size_t> stack;
 
-	const auto self = registry.find(nodeId);
-	for (const auto &prerequisite : self->second.requiredSkills)
+	// Per finished skill: the one member of each exclusive group it reaches, itself included.
+	std::vector<std::map<std::string, std::size_t, std::less<>>> rivals;
+};
+
+
+// A skill still on the stack closes a cycle; a group reached through two members is a conflict, found
+// at the skill that joins them, since the skills it requires were finished before it.
+std::optional<SkillGraphError> Walk(GraphWalk &walk, std::size_t record)
+{
+	walk.states[record] = Visit::Visiting;
+	walk.stack.push_back(record);
+
+	const SkillNode &skill = walk.skills[record];
+	std::map<std::string, std::size_t, std::less<>> reached;
+	if (!skill.exclusiveGroupId.empty())
+		reached.emplace(skill.exclusiveGroupId, record);
+
+	for (const Prerequisite &prerequisite : skill.requiredSkills)
 	{
-		const auto target = registry.find(prerequisite.nodeId);
-		if (target == registry.end())
+		const std::size_t target = walk.records.find(prerequisite.nodeId)->second;
+		if (walk.states[target] == Visit::Visiting)
 		{
-			// Reported as a missing prerequisite by Validate.
-			continue;
-		}
-
-		if (states[target->first] == Visit::Visiting)
-		{
-			const auto start = std::find(stack.begin(), stack.end(), target->first);
-			std::vector<std::string> path(start, stack.end());
+			std::vector<std::size_t> cycle(std::ranges::find(walk.stack, target), walk.stack.end());
+			std::vector<std::string> path;
+			for (const std::size_t member : cycle)
+				path.push_back(walk.skills[member].skillId);
 			path.push_back(prerequisite.nodeId);
-
-			cycle = Jettison::Core::Join(path, " -> ");
-
-			return true;
+			return SkillGraphError{
+			    std::move(cycle), "requires",
+			    std::format("form a prerequisite cycle: {}", Jettison::Core::Join(path, " -> "))};
 		}
 
-		if (states[target->first] == Visit::Unvisited &&
-		    FindCycle(registry, target->first, stack, states, cycle))
+		if (walk.states[target] == Visit::Unvisited)
+			if (std::optional<SkillGraphError> error = Walk(walk, target))
+				return error;
+
+		for (const auto &[group, member] : walk.rivals[target])
 		{
-			return true;
+			const auto [held, added] = reached.emplace(group, member);
+			if (added || held->second == member)
+				continue;
+			std::vector<std::size_t> records{record, held->second, member};
+			if (held->second == record)
+				records.erase(records.begin() + 1);
+			return SkillGraphError{
+			    std::move(records), "requires",
+			    std::format(
+			        "reach both '{}' and '{}' of exclusive group '{}': it can never be researched",
+			        walk.skills[held->second].skillId, walk.skills[member].skillId, group)};
 		}
 	}
 
-	stack.pop_back();
-	states[nodeId] = Visit::Visited;
+	walk.stack.pop_back();
+	walk.states[record] = Visit::Visited;
+	walk.rivals[record] = std::move(reached);
 
-	return false;
+	return std::nullopt;
 }
 } // namespace
 
 
-const char *DescribeUpgradeResult(UpgradeResult result)
+std::optional<SkillGraphError> ValidateSkillGraph(const Skills &skills)
 {
-	switch (result)
+	std::map<std::string, std::size_t, std::less<>> records;
+	for (std::size_t record = 0; record < skills.size(); ++record)
 	{
-		case UpgradeResult::Success: return "upgraded";
-		case UpgradeResult::UnknownNode: return "unknown node";
-		case UpgradeResult::MaxTier: return "already at maximum tier";
-		case UpgradeResult::ExclusiveLock: return "locked out by a rival choice";
-		case UpgradeResult::Prerequisites: return "prerequisites are not met";
-		case UpgradeResult::InsufficientResources: return "not enough resources";
+		const SkillNode &skill = skills[record];
+		if (skill.skillId.empty())
+			return SkillGraphError{{record}, "skillId", "is required"};
+		if (const auto [first, added] = records.emplace(skill.skillId, record); !added)
+			return SkillGraphError{{record, first->second}, "skillId", "is given twice"};
+		if (skill.maxTiers < 1)
+			return SkillGraphError{{record}, "maxTiers", "must be at least 1"};
+		if (skill.resourceCostPerTier < 0)
+			return SkillGraphError{{record}, "resourceCostPerTier", "must not be below 0"};
 	}
 
-	return "failed";
-}
-
-
-bool ProgressionManager::RegisterNode(const SkillNode &node, std::string &errorMessage)
-{
-	errorMessage.clear();
-
-	if (node.skillId.empty())
-	{
-		errorMessage = "a skill node needs a skillId.";
-		return false;
-	}
-
-	if (m_registry.find(node.skillId) != m_registry.end())
-	{
-		errorMessage = std::format("skill '{}' is registered twice.", node.skillId);
-		return false;
-	}
-
-	if (node.maxTiers < 1)
-	{
-		errorMessage = std::format(
-		    "skill '{}' has maxTiers {}: at least 1 is required.", node.skillId,
-		    std::to_string(node.maxTiers));
-		return false;
-	}
-
-	if (node.resourceCostPerTier < 0)
-	{
-		errorMessage = std::format(
-		    "skill '{}' has a negative resourceCostPerTier ({}).", node.skillId,
-		    std::to_string(node.resourceCostPerTier));
-		return false;
-	}
-
-	for (const auto &prerequisite : node.requiredSkills)
-	{
-		if (prerequisite.nodeId == node.skillId)
+	for (std::size_t record = 0; record < skills.size(); ++record)
+		for (const Prerequisite &prerequisite : skills[record].requiredSkills)
 		{
-			errorMessage = std::format("skill '{}' requires itself.", node.skillId);
-			return false;
+			const auto target = records.find(prerequisite.nodeId);
+			if (target == records.end())
+				return SkillGraphError{
+				    {record}, "requires", std::format("'{}' names no skill", prerequisite.nodeId)};
+			const int reach = skills[target->second].maxTiers;
+			if (prerequisite.requiredTier < 1 || prerequisite.requiredTier > reach)
+				return SkillGraphError{
+				    {record, target->second},
+				    "requires",
+				    std::format(
+				        "'{}' asks for tier {}, of {}", prerequisite.nodeId, prerequisite.requiredTier,
+				        reach)};
 		}
 
-		if (prerequisite.requiredTier < 1)
-		{
-			errorMessage = std::format(
-			    "skill '{}' requires tier {} of '{}': a prerequisite needs at least tier 1.",
-			    node.skillId, std::to_string(prerequisite.requiredTier), prerequisite.nodeId);
-			return false;
-		}
-	}
+	GraphWalk walk{
+	    .skills = skills,
+	    .records = records,
+	    .states = std::vector<Visit>(skills.size(), Visit::Unvisited),
+	    .stack = {},
+	    .rivals = std::vector<std::map<std::string, std::size_t, std::less<>>>(skills.size())};
+	for (std::size_t record = 0; record < skills.size(); ++record)
+		if (walk.states[record] == Visit::Unvisited)
+			if (std::optional<SkillGraphError> error = Walk(walk, record))
+				return error;
 
-	m_registry[node.skillId] = node;
-
-	return true;
+	return std::nullopt;
 }
 
 
@@ -146,79 +148,15 @@ bool ProgressionManager::Build(const Skills &nodes, std::string &errorMessage)
 	m_lockedExclusiveGroups.clear();
 	m_resources = 0;
 
-	for (const auto &node : nodes)
+	if (const std::optional<SkillGraphError> error = ValidateSkillGraph(nodes))
 	{
-		if (!RegisterNode(node, errorMessage))
-		{
-			m_registry.clear();
-			return false;
-		}
+		errorMessage = std::format(
+		    "skill '{}': {} {}.", nodes[error->records.front()].skillId, error->field, error->problem);
+		return false;
 	}
 
-	return Validate(errorMessage);
-}
-
-
-bool ProgressionManager::Validate(std::string &errorMessage) const
-{
-	errorMessage.clear();
-
-	for (const auto &entry : m_registry)
-	{
-		const SkillNode &node = entry.second;
-
-		for (const auto &prerequisite : node.requiredSkills)
-		{
-			const auto target = m_registry.find(prerequisite.nodeId);
-			if (target == m_registry.end())
-			{
-				errorMessage = std::format(
-				    "skill '{}' requires unknown node '{}'.", entry.first, prerequisite.nodeId);
-				return false;
-			}
-
-			if (prerequisite.requiredTier > target->second.maxTiers)
-			{
-				errorMessage = std::format(
-				    "skill '{}' requires tier {} of '{}', which has maxTiers {}.", entry.first,
-				    std::to_string(prerequisite.requiredTier), prerequisite.nodeId,
-				    std::to_string(target->second.maxTiers));
-				return false;
-			}
-
-			if (!node.exclusiveGroupId.empty() &&
-			    node.exclusiveGroupId == target->second.exclusiveGroupId)
-			{
-				errorMessage = std::format(
-				    "skill '{}' requires '{}', which competes with it in exclusive group '{}': that "
-				    "branch can never be researched.",
-				    entry.first, prerequisite.nodeId, node.exclusiveGroupId);
-				return false;
-			}
-		}
-	}
-
-	std::map<std::string, Visit> states;
-	for (const auto &entry : m_registry)
-	{
-		states[entry.first] = Visit::Unvisited;
-	}
-
-	for (const auto &entry : m_registry)
-	{
-		if (states[entry.first] != Visit::Unvisited)
-		{
-			continue;
-		}
-
-		std::vector<std::string> stack;
-		std::string cycle;
-		if (FindCycle(m_registry, entry.first, stack, states, cycle))
-		{
-			errorMessage = std::format("prerequisite cycle: {}.", cycle);
-			return false;
-		}
-	}
+	for (const SkillNode &node : nodes)
+		m_registry.emplace(node.skillId, node);
 
 	return true;
 }
@@ -265,79 +203,38 @@ bool ProgressionManager::IsNodeLockedOut(const std::string &nodeId) const
 }
 
 
-std::string ProgressionManager::UpgradeBlockReason(const std::string &nodeId) const
+UpgradeOutcome ProgressionManager::TryUpgrade(const std::string &nodeId)
 {
 	const auto entry = m_registry.find(nodeId);
 	if (entry == m_registry.end())
-	{
-		return "no skill '" + nodeId + "' in the tree.";
-	}
+		return {UpgradeResult::UnknownNode, std::format("no skill '{}' in the tree.", nodeId)};
 
 	const SkillNode &node = entry->second;
 	const int currentTier = GetCurrentTier(nodeId);
 
 	if (currentTier >= node.maxTiers)
-	{
-		return "already at tier " + std::to_string(node.maxTiers) + " of " + node.skillId + ".";
-	}
+		return {
+		    UpgradeResult::MaxTier,
+		    std::format("already at tier {} of {}.", node.maxTiers, node.skillId)};
 
 	if (IsNodeLockedOut(nodeId))
-	{
-		return "locked out: a rival of exclusive group '" + node.exclusiveGroupId + "' was chosen.";
-	}
+		return {
+		    UpgradeResult::ExclusiveLock,
+		    std::format(
+		        "locked out: a rival of exclusive group '{}' was chosen.", node.exclusiveGroupId)};
 
 	for (const auto &prerequisite : node.requiredSkills)
-	{
 		if (GetCurrentTier(prerequisite.nodeId) < prerequisite.requiredTier)
-		{
-			return "requires tier " + std::to_string(prerequisite.requiredTier) + " of '" +
-			       prerequisite.nodeId + "'.";
-		}
-	}
+			return {
+			    UpgradeResult::Prerequisites,
+			    std::format(
+			        "requires tier {} of '{}'.", prerequisite.requiredTier, prerequisite.nodeId)};
 
 	if (node.resourceCostPerTier > m_resources)
-	{
-		return "costs " + std::to_string(node.resourceCostPerTier) + " resources, only " +
-		       std::to_string(m_resources) + " available.";
-	}
-
-	return {};
-}
-
-
-UpgradeResult ProgressionManager::TryUpgrade(const std::string &nodeId)
-{
-	const auto entry = m_registry.find(nodeId);
-	if (entry == m_registry.end())
-	{
-		return UpgradeResult::UnknownNode;
-	}
-
-	const SkillNode &node = entry->second;
-	const int currentTier = GetCurrentTier(nodeId);
-
-	if (currentTier >= node.maxTiers)
-	{
-		return UpgradeResult::MaxTier;
-	}
-
-	if (IsNodeLockedOut(nodeId))
-	{
-		return UpgradeResult::ExclusiveLock;
-	}
-
-	for (const auto &prerequisite : node.requiredSkills)
-	{
-		if (GetCurrentTier(prerequisite.nodeId) < prerequisite.requiredTier)
-		{
-			return UpgradeResult::Prerequisites;
-		}
-	}
-
-	if (node.resourceCostPerTier > m_resources)
-	{
-		return UpgradeResult::InsufficientResources;
-	}
+		return {
+		    UpgradeResult::InsufficientResources,
+		    std::format(
+		        "costs {} resources, only {} available.", node.resourceCostPerTier, m_resources)};
 
 	m_resources -= node.resourceCostPerTier;
 
@@ -346,35 +243,9 @@ UpgradeResult ProgressionManager::TryUpgrade(const std::string &nodeId)
 
 	// The first tier of a node locks out every rival in its exclusive group.
 	if (tier == 1 && !node.exclusiveGroupId.empty())
-	{
 		m_lockedExclusiveGroups.insert(node.exclusiveGroupId);
-	}
 
-	return UpgradeResult::Success;
-}
-
-
-bool ProgressionManager::TryUpgrade(const std::string &nodeId, std::string &errorMessage)
-{
-	// The block reason spells out which prerequisite is missing, which tier was reached
-	// and what the tier costs, so the player gets one useful sentence.
-	const std::string reason = UpgradeBlockReason(nodeId);
-	if (!reason.empty())
-	{
-		errorMessage = std::format("Cannot upgrade '{}': {}", nodeId, reason);
-		return false;
-	}
-
-	const UpgradeResult result = TryUpgrade(nodeId);
-	if (result == UpgradeResult::Success)
-	{
-		errorMessage.clear();
-		return true;
-	}
-
-	errorMessage = std::format("Cannot upgrade '{}': {}.", nodeId, DescribeUpgradeResult(result));
-
-	return false;
+	return {};
 }
 
 

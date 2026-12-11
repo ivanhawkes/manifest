@@ -972,10 +972,10 @@ std::string ManifestConsole::CommandUpgrade(const std::string &argument)
 		throw std::runtime_error{"Usage: upgrade <skillId>"};
 	}
 
-	std::string errorMessage;
-	if (!m_progression.TryUpgrade(argument, errorMessage))
+	const sim::UpgradeOutcome outcome = m_progression.TryUpgrade(argument);
+	if (outcome.result != sim::UpgradeResult::Success)
 	{
-		throw std::runtime_error{errorMessage};
+		throw std::runtime_error{std::format("Cannot upgrade '{}': {}", argument, outcome.reason)};
 	}
 
 	return "Upgraded " + argument + " to tier " +

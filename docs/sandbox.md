@@ -35,7 +35,7 @@ runs.
 | `Simulation::Generate`, `AdvanceTick`, `PlanTrade` | No | Console and `sim` tests only |
 | `Simulation::IsValidBasePrice`, `BasePrice`, `MarketPrice` | Yes | Content holds every item's `basePrice` to `IsValidBasePrice`; `trade` seeds each venue's starting prices with `MarketPrice` ([prices](pricing.md)) |
 | `ProgressionManager` tiers and resources | No | Console and tests only |
-| `ProgressionManager::Build` (graph validation) | Yes | Content refuses a tree with an unknown prerequisite, a cycle, an unreachable tier or a rival prerequisite ([content](content.md)) |
+| `ValidateSkillGraph`, `ProgressionManager::Build` (graph validation) | Yes | Content refuses a tree with an unknown prerequisite, a cycle, an unreachable tier or a skill that needs two rivals ([content](content.md)) |
 | `EffectCatalogue::Default`, `Has`, `Find` | Yes | Content checks every `targetEffectID`, a hull's `fitableEffects` and an offer's skill against it |
 | `ShipStats` | Yes | `company` computes a hosted ship's stats (its hold's `CargoVolume`, its `FuelCapacity`) from its hull and fitted systems ([companies](companies.md)) |
 | The skill-tree records (`data/skill-tree`) | Yes, as content | Hosted regions know skills by id ([governance](governance.md)); hosted ships fit ship systems by skill id |
@@ -130,12 +130,13 @@ A node's fields, as `Core::SkillNode` reads them:
 
 `ProgressionManager::TryUpgrade` buys one tier when the node exists, is below its last tier, is
 not locked out, has every prerequisite at its required tier, and the pool can pay. It refuses
-otherwise and leaves the state untouched; `UpgradeBlockReason` says why in words.
+otherwise and leaves the state untouched; the outcome's `reason` says why in words.
 
 The tree's value is in the links that cross its files. The diagram shows them, and the one
 exclusive group: buying the warrant, the standing or the fence first locks the other two out,
-because the three are one reputation spent three ways. `Validate` refuses a group member that
-requires a rival, which is why the warrant and the standing are roots.
+because the three are one reputation spent three ways. `ValidateSkillGraph` refuses a skill whose
+prerequisites, itself included, reach two members of one group, which is why the warrant and the
+standing are roots and no skill hangs on two of the three.
 
 ```mermaid
 flowchart LR
@@ -233,7 +234,7 @@ simulation.AdvanceTick(error);
 Manifest::Core::ProgressionManager progression;
 progression.Build(content.gameMode.skills, error);
 progression.SetResources(20);
-progression.TryUpgrade("SkillTradeDockingLicence", error);
+progression.TryUpgrade("SkillTradeDockingLicence"); // .result, and .reason when refused
 ```
 
 `source/test/EffectsIntegrationTests.cpp` has the catalogue's and `ShipStats`'s worked examples.

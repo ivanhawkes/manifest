@@ -27,6 +27,7 @@ branches before play.
   and checked that each shipped skill's prerequisite closure is consistent. The case at
   `source/game/progression/tests/ProgressionTests.cpp:115` covers a direct rival only.
 - **Effort:** medium, in the graph validator, progression tests and a content overlay test.
+- **Fixed 2026-12-11** (`ValidateSkillGraph` walks each skill's prerequisites depth first and refuses a skill whose closure, itself included, reaches two members of one exclusive group, at the skill that joins them, with tests for a chained rival, a joining skill, shared prerequisites and a content overlay).
 
 ### 2. [structure] [medium] Content rebuilds the skill graph to recover error locations
 
@@ -48,6 +49,7 @@ branches before play.
   layer. The existing content test at `source/game/content/tests/ContentTests.cpp:597` checks the first
   record named in a cycle. Searching `RegisterNode` in both trees found only `Build` and the unit tests.
 - **Effort:** medium, across progression, content's error reporting and their suites.
+- **Fixed 2026-12-11** (`ValidateSkillGraph` returns the offending record, field and every record behind it, `Build` uses it and `RegisterNode` and `Validate` are gone, and `CheckSkills` keeps only the age, registry-name, effect, grid and one-point cost checks and names each record of a cycle or conflict with its layers).
 
 ### 3. [dry] [medium] The sandbox checks every successful purchase twice
 
@@ -65,6 +67,7 @@ branches before play.
   Jettison. The latter two have only local and test callers, and the enum overload's external callers
   are in `source/test/DataTests.cpp:818`. Neither kanban has work depending on the extra entry points.
 - **Effort:** small, in progression, the console command and the progression and data suites.
+- **Fixed 2026-12-11** (`TryUpgrade` checks once and returns an `UpgradeOutcome` of the result and the refusal's reason, which the console prints, and `UpgradeBlockReason`, the text overload and `DescribeUpgradeResult` are gone).
 
 ## Looked at and sound
 

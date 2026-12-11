@@ -125,22 +125,29 @@ class Checker
 	}
 
 
-	void Require(bool holds, std::string_view field, std::string_view problem) const
+	// The layers the registry read a record of the current type from: the topmost whole file, then
+	// the patches at or above its mount, in mount order. A layer under the whole file was replaced,
+	// and gave nothing.
+	std::string Layers(std::string_view name) const
 	{
-		if (holds)
-			return;
-		const std::string path = std::format("{}/{}", m_directory, m_name);
-
-		// What the registry read: the topmost whole file, then the patches at or above its mount,
-		// in mount order. A layer under the whole file was replaced, and gave nothing.
+		const std::string path = std::format("{}/{}", m_directory, name);
 		const std::vector<Jettison::Vfs::Layer> wholes = m_files.ReadLayers(path + ".yaml");
 		const std::size_t top = wholes.empty() ? 0 : wholes.back().mount;
 		std::string layers = wholes.empty() ? "" : m_files.Mounts()[top].name;
 		for (const Jettison::Vfs::Layer &patch : m_files.ReadLayers(path + ".patch.yaml"))
 			if (patch.mount >= top)
 				layers += std::format(", {} (patch)", m_files.Mounts()[patch.mount].name);
+		return layers;
+	}
+
+
+	void Require(bool holds, std::string_view field, std::string_view problem) const
+	{
+		if (holds)
+			return;
 		throw ContentError{std::format(
-		    "{}.yaml: {} '{}': {} {} (from {})", path, m_type, m_id, field, problem, layers)};
+		    "{}/{}.yaml: {} '{}': {} {} (from {})", m_directory, m_name, m_type, m_id, field, problem,
+		    Layers(m_name))};
 	}
 
   private:
@@ -252,15 +259,18 @@ void CheckSkills(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 {
 	const auto ages = Ids<Core::AgeNode>(registry, &Core::AgeNode::ageId);
 	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
-	for (const std::string &name : registry.Names<Core::SkillNode>())
+	const std::vector<std::string> names = registry.Names<Core::SkillNode>();
+	Core::Skills skills;
+	for (const std::string &name : names)
 	{
 		const Core::SkillNode &skill = *registry.Find<Core::SkillNode>(name);
+		skills.push_back(skill);
 		At<Core::SkillNode>(checker, name, skill.skillId);
-		checker.Require(!skill.skillId.empty(), "skillId", "is required");
 		checker.Require(
 		    skill.nodeType != Core::NodeType::Tech || ages.contains(skill.skillId), "nodeType",
 		    "is Tech, and the skillId names no age");
-		checker.Require(skill.maxTiers >= 1, "maxTiers", "must be at least 1");
+
+		// The authored minimum: the tree itself would take a free tier.
 		checker.Require(skill.resourceCostPerTier >= 1, "resourceCostPerTier", "must be at least 1");
 		checker.Require(std::isfinite(skill.gridX), "gridX", "must be finite");
 		checker.Require(std::isfinite(skill.gridY), "gridY", "must be finite");
@@ -268,68 +278,27 @@ void CheckSkills(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    skill.targetEffectID.empty() || effects.Has(skill.targetEffectID), "targetEffectID",
 		    std::format("'{}' names no effect", skill.targetEffectID));
 		for (const Core::Prerequisite &prerequisite : skill.requiredSkills)
-		{
-			const auto *pRequired =
-			    FindAuthored(registry, prerequisite.nodeId, &Core::SkillNode::skillId);
 			checker.Require(
-			    pRequired != nullptr, "requires",
-			    std::format("'{}' names no skill", prerequisite.nodeId));
-			checker.Require(
-			    prerequisite.requiredTier >= 1 && prerequisite.requiredTier <= pRequired->maxTiers,
-			    "requires",
-			    std::format(
-			        "'{}' asks for tier {}, of {}", prerequisite.nodeId, prerequisite.requiredTier,
-			        pRequired->maxTiers));
-		}
+			    FindAuthored(registry, prerequisite.nodeId, &Core::SkillNode::skillId) != nullptr,
+			    "requires", std::format("'{}' names no skill", prerequisite.nodeId));
 	}
 
 	// The whole graph, as well as each mode's: a cycle among skills no mode selects is still one.
-	std::vector<Core::SkillNode> all;
-	for (const Core::SkillNode *pSkill : All<Core::SkillNode>(registry))
-		all.push_back(*pSkill);
-	Core::ProgressionManager progression;
-	std::string problem;
-	if (progression.Build(all, problem))
+	// The error is reported against its first record, naming the others with their layers.
+	const std::optional<Core::SkillGraphError> error = Core::ValidateSkillGraph(skills);
+	if (!error)
 		return;
-
-	// Reported against the skill whose own prerequisites fail with the fewest skills behind it, the
-	// first in name order of those: a skill in the cycle, not one that only depends on it.
-	std::string blamed;
-	std::size_t smallest = 0;
-	std::string reason;
-	for (const std::string &name : registry.Names<Core::SkillNode>())
+	const std::string_view directory = TypeOf(entt::resolve<Core::SkillNode>()).directory;
+	std::string problem = error->problem;
+	for (std::size_t at = 1; at < error->records.size(); ++at)
 	{
-		std::vector<Core::SkillNode> closure;
-		std::set<std::string, std::less<>> reached;
-		std::vector<const Core::SkillNode *> pending{registry.Find<Core::SkillNode>(name)};
-		while (!pending.empty())
-		{
-			const Core::SkillNode *pNode = pending.back();
-			pending.pop_back();
-			if (!reached.insert(pNode->skillId).second)
-				continue;
-			closure.push_back(*pNode);
-			for (const Core::Prerequisite &prerequisite : pNode->requiredSkills)
-				pending.push_back(registry.Find<Core::SkillNode>(RegistryName(prerequisite.nodeId)));
-		}
-		std::string own;
-		if ((blamed.empty() || closure.size() < smallest) &&
-		    !Core::ProgressionManager{}.Build(closure, own))
-		{
-			blamed = name;
-			smallest = closure.size();
-			reason = std::move(own);
-		}
+		const std::string &name = names[error->records[at]];
+		problem += std::format(
+		    "{} {}/{}.yaml from {}", at == 1 ? ", with" : ";", directory, name, checker.Layers(name));
 	}
-	if (!blamed.empty())
-	{
-		if (reason.ends_with('.'))
-			reason.pop_back();
-		At<Core::SkillNode>(checker, blamed, registry.Find<Core::SkillNode>(blamed)->skillId);
-		checker.Require(false, "requires", reason);
-	}
-	throw ContentError{
-	    std::format("{}: {}", TypeOf(entt::resolve<Core::SkillNode>()).directory, problem)};
+	const std::size_t first = error->records.front();
+	At<Core::SkillNode>(checker, names[first], skills[first].skillId);
+	checker.Require(false, error->field, problem);
 }
 
 

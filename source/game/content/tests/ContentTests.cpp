@@ -600,12 +600,29 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	      "version: 1\nskillId: SkillReviewA\nrequires: [{nodeId: SkillReviewB}]\n"},
 	     {"defs/skills/skill-review-b.yaml",
 	      "version: 1\nskillId: SkillReviewB\nrequires: [{nodeId: SkillReviewA}]\n"}},
-	    "defs/skills/skill-review-a.yaml: Manifest.Skill 'SkillReviewA': requires "
-	    "prerequisite cycle");
+	    "defs/skills/skill-review-a.yaml: Manifest.Skill 'SkillReviewA': requires form a "
+	    "prerequisite cycle: SkillReviewA -> SkillReviewB -> SkillReviewA, with "
+	    "defs/skills/skill-review-b.yaml from overlay (from overlay)");
 	CheckRefused(
 	    mining, "version: 1\nrequires: [{nodeId: SkillMining}]\n",
-	    "defs/skills/skill-mining.yaml: Manifest.Skill 'SkillMining': requires skill "
-	    "'SkillMining' requires itself (from base, overlay (patch))");
+	    "defs/skills/skill-mining.yaml: Manifest.Skill 'SkillMining': requires form a prerequisite "
+	    "cycle: SkillMining -> SkillMining (from base, overlay (patch))");
+
+	// A cycle an overlay closes names the overlay's record, though the cycle is reported against
+	// another.
+	CheckRefused(
+	    patch(skills, "skill-habitat-domes"),
+	    "version: 1\nrequires: [{nodeId: SkillHabitatClosedLoop}]\n",
+	    "defs/skills/skill-habitat-domes.yaml from base, overlay (patch)");
+
+	// A rival reached through a chain: fencing needs insurance, which needs the tribunal, which needs
+	// the admiralty warrant, fencing's rival.
+	CheckRefused(
+	    patch(skills, "skill-trade-fencing-network"),
+	    "version: 1\nrequires: [{nodeId: SkillTradeInsurance}]\n",
+	    "defs/skills/skill-trade-fencing-network.yaml: Manifest.Skill 'SkillTradeFencingNetwork': "
+	    "requires reach both 'SkillTradeFencingNetwork' and 'SkillLawAdmiraltyWarrant' of exclusive "
+	    "group 'CleanStanding'");
 
 	// The whole graph holds, but the mode leaves a prerequisite out.
 	CheckRefused(

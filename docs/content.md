@@ -332,7 +332,8 @@ trades most ([D-067](decision-ledger.md#d-067)), the whole tree, and no cruise m
 ([D-061](decision-ledger.md#d-061)). `manifest` shows every hull and both drives; `astralis` the
 torch and the hulls that fly it. Every selection must name existing definitions, once; a selected
 hull's drive must be selected, and a scenario's starter hull must be one of its mode's hulls; and
-the tree a mode selects must build as a graph with no cycle and every prerequisite inside it.
+the tree a mode selects must build as a graph with no cycle, every prerequisite inside it, and no
+skill needing two rivals of one exclusive group.
 
 ### Scenarios
 
@@ -442,7 +443,8 @@ defs/ages/age-stone.yaml: Manifest.Age 'AgeStone': displayName is required (from
 The overload of `LoadContent` over a span of mounts builds its own file system and registry and
 discards both, so a failure anywhere leaves the caller's content set as it was. The rules are
 reused, not copied: a base price is `Simulation::IsValidBasePrice`, a skill graph
-`ProgressionManager::Build`, an effect `EffectCatalogue::Default()`, and a dock record or star
+`ValidateSkillGraph`, whose error names every skill behind it (a cycle's, or a skill and the rivals
+it needs) with their layers, an effect `EffectCatalogue::Default()`, and a dock record or star
 system the engine's own `Dock::Check*` and `Space::Resolve`.
 
 The dock records tie to the hulls one to one: every `Manifest.Hull` has a `Dock.VehicleDefinition`
