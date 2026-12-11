@@ -237,7 +237,7 @@ void Work(SimWorld &world, const Rules &rules)
 			    !Startable(plan, stock, registry.get<const World::Knowledge>(region.entity)))
 				continue;
 
-			// A project holds no more than its inputs (Identities::Load, and delivery owes no more).
+			// A project holds no more than its inputs (Unplanned, and delivery owes no more).
 			for (const World::Holding &holding : stock.holdings)
 				world.Events().Emit(
 				    Trade::Consumed{

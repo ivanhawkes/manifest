@@ -144,6 +144,7 @@ consumed its entire lot. That snapshot can prevent the host from restarting.
 - **Checked:** Compared the table with the registration and the host's exact component list, then
   traced the report entity's creation and the staged load at the SDK pin.
 - **Effort:** small, in `docs/world.md`.
+**Fixed 2026-12-12** (`docs/world.md`: the shared `Reports` entity has its own inventory row and the principal's lost it, the region row has `Fines`, registration points to the host suite's pinned list instead of a count, and a load is `Identities::Prepare` then `Commit`, with the rules local to a component, across entities, given by setters and as a module's load check each named; the stale `Identities::Load` in a procurement comment went too).
 
 ## Looked at and sound
 

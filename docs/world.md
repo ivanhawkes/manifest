@@ -71,7 +71,8 @@ back into the world.
 The host builds the world in a fixed order, because registration order is the save's order
 (`source/game/host/src/Start.cpp`):
 
-1. `World::RegisterWorld` registers the 32 hosted components and adds `Manifest.Identities`.
+1. `World::RegisterWorld` registers the hosted components, in the order the host suite pins
+   ([the state inventory](#the-state-inventory)), and adds `Manifest.Identities`.
 2. `Command::RegisterRequests` registers `Command::Request` as the world's one queued command
    type and adds `Manifest.Requests`.
 3. `Travel::Register`, `Company::RegisterCommands`, `Trade::Register`, `Policy::Register` and
@@ -118,16 +119,17 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | On | Components | Holds | Explained in |
 | --- | --- | --- | --- |
 | every hosted entity | `Identity` | its kind and ID | this document |
-| a principal | `Principal`, `Reports` | the display name and `npc`; the player's market reports, by venue | [trading](trading.md) |
+| a principal | `Principal` | the display name and `npc` | [trading](trading.md) |
 | a company | `Company`, `Stock`, `Paid`, `Licences`, `Claims`, `Debts` | its principal and name; its goods at each venue, available and reserved; the last price it paid for each item; the polities licensing it; the grants it has claimed; the fines it owes | [companies](companies.md) |
 | an organisation | `Organisation` | its kind and name, and the principal who directs it (empty for the AI's) | [governance](governance.md) |
-| a region | `Region`, `Knowledge`, `Facilities`, `Development` | planet, civilisation, governor, population, health, happiness, wage-tax rate; skills and recipes; facilities; a player governor's development policy | [governance](governance.md), [economy](economy.md) |
+| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines` | planet, civilisation, governor, population, health, happiness, wage-tax rate; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave | [governance](governance.md), [economy](economy.md) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease`, `Damage` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at; the repair bill not yet docked | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
 | an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
 | a market | `Sales`, `Fees`, `Pricing` | ships' recent trades and last sales; posted charges; the fee level | [trading](trading.md), [stations](stations.md) |
+| the published reports, one entity of no ID ([D-131](decision-ledger.md#d-131)) | `Reports` | every market's report as published, those waiting out the delay and the older ones, and the steps a sales window spans | [trading](trading.md) |
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
 | a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total and revision | [governance](governance.md) |
 
@@ -167,7 +169,8 @@ already holds any of these entities. No player exists yet: players arrive by pro
 
 A save is the world's own (`SimWorld::Save`); how the engine checks and commits one whole is in
 [Jettison's persistence](../../jettison/docs/persistence.md#the-worlds-save). On top of that,
-`Identities::Load` holds the loaded entities to Manifest's rules before anything is committed. A
+`Identities::Prepare` holds the staged entities to Manifest's rules, and `Identities::Commit` puts its
+counters and rebuilt lookup in place only once every service and load check has taken the save. A
 save that breaks one fails as a `FormatError` and leaves the running world as it was. Each
 component type has a `World::Broken` check for its own rules (sorted, none twice, no empty
 holding, finite and not below 0), and the cross-entity rules include:
