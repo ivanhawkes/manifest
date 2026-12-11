@@ -89,6 +89,8 @@ tuning change cannot turn a successful validation into a server abort.
   endpoints at `source/game/content/tests/ContentTests.cpp:964` and `:1024`.
 - **Effort:** medium, in content loading, scenario assembly and its suite.
 
+**Fixed 2026-12-11** (`CheckDocks` returns the systems it resolves, `CheckScenarios` builds every scenario's galaxy from them, lanes or none, reporting under `galaxy` with the scenario's path, and `Build` takes the selected one's; the content suite's case of governance's negative toll, with stargates and with governance selected, failed before the fix).
+
 ### 5. [dry] [medium] Validation reconstructs the registry's layer history from disk
 
 - **Where:** `source/game/content/src/Content.cpp:128` (`Checker::Require`),

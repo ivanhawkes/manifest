@@ -1368,6 +1368,28 @@ TEST_CASE("Two systems' bodies of one name each take their own lanes to a venue 
 
 
 TEST_CASE(
+    "Every scenario's galaxy is checked, lanes or none, whichever is selected, naming the scenario")
+{
+	const Overlay overlay;
+	overlay.Put("defs/scenarios/governance.patch.yaml", "version: 1\ntollPerLightYear: -1\n");
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"base", kModDirectory});
+	files.AddMount({"overlay", overlay.Directory()});
+	for (const std::string_view selected : {"stargates", "governance"})
+	{
+		CAPTURE(selected);
+		Jettison::Sim::DefinitionRegistry registry{files};
+		CHECK_THROWS_WITH_AS(
+		    (void)LoadScenario(registry, selected),
+		    doctest::Contains(
+		        "defs/scenarios/governance.yaml: Manifest.Scenario 'governance': galaxy Galaxy "
+		        "'Scenario': has a negative toll per light year (from base, overlay (patch))"),
+		    ContentError);
+	}
+}
+
+
+TEST_CASE(
     "A refusal names only the layers the registry read: the topmost whole file and patches above it")
 {
 	const Overlay patched;

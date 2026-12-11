@@ -503,11 +503,15 @@ void CheckDrives(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 }
 
 
+// The star systems, resolved, by name.
+using Systems = std::map<std::string, Manifest::Space::StarSystem, std::less<>>;
+
+
 // Jettison's ship, station and star-system definitions as Manifest authors them (D-062): each checked
 // as the engine checks it (a system as Resolve does), every Manifest.Hull with the
 // Dock.VehicleDefinition and the Space.CruiseDrive of its name, so a hull has a size, a pad class and a
-// drive, and the reverse, and each system named by its record.
-void CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
+// drive, and the reverse, and each system named by its record. Returns the systems it resolved.
+Systems CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
 	namespace Dock = Jettison::Dock;
 	const Dock::BerthClasses classes = PadClassesOf(registry);
@@ -573,6 +577,7 @@ void CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		    registry.Find<Manifest::Space::CruiseDrive>(name) != nullptr, "dock",
 		    std::format("has no Space.CruiseDrive '{}'", name));
 	}
+	Systems systems;
 	for (const std::string &name : registry.Names<Manifest::Space::StarSystem>())
 	{
 		Manifest::Space::StarSystem system = *registry.Find<Manifest::Space::StarSystem>(name);
@@ -581,28 +586,9 @@ void CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		    RegistryName(system.name) == name, "name",
 		    std::format("'{}' is not the system of the record's name", system.name));
 		RequireDock(checker, [&] { Manifest::Space::Resolve(system); });
+		systems.emplace(system.name, std::move(system));
 	}
-}
-
-
-// A scenario's system as its record has it, resolved; null for one with no record, or one that does
-// not resolve.
-std::optional<Manifest::Space::StarSystem> ResolvedSystem(
-    const Jettison::Sim::DefinitionRegistry &registry, std::string_view systemId)
-{
-	const auto *pSystem = FindAuthored(registry, systemId, &Manifest::Space::StarSystem::name);
-	if (pSystem == nullptr)
-		return std::nullopt;
-	Manifest::Space::StarSystem system = *pSystem;
-	try
-	{
-		Manifest::Space::Resolve(system);
-	}
-	catch (const Jettison::Serialise::FormatError &)
-	{
-		return std::nullopt;
-	}
-	return system;
+	return systems;
 }
 
 
@@ -1369,10 +1355,21 @@ void CheckProjects(
 }
 
 
-void CheckScenarios(
-    Checker &checker, const Jettison::Sim::DefinitionRegistry &registry, const TuningDefinition &tuning)
+// A scenario's systems, resolved, in its order, and its galaxy of them and its lanes.
+struct Prepared
+{
+	std::vector<Manifest::Space::StarSystem> systems;
+	Manifest::Space::Galaxy galaxy;
+};
+
+
+// Checks every scenario, and returns each one's systems and galaxy by its name.
+std::map<std::string, Prepared, std::less<>> CheckScenarios(
+    Checker &checker, const Jettison::Sim::DefinitionRegistry &registry, const TuningDefinition &tuning,
+    const Systems &starSystems)
 {
 	const Jettison::Dock::BerthClasses classes = PadClassesOf(registry);
+	std::map<std::string, Prepared, std::less<>> prepared;
 	for (const std::string &name : registry.Names<ScenarioDefinition>())
 	{
 		const ScenarioDefinition &scenario = *registry.Find<ScenarioDefinition>(name);
@@ -1398,18 +1395,16 @@ void CheckScenarios(
 			checker.Require(
 			    frames.insert(Jettison::Sim::FrameId(system)).second, "systems",
 			    std::format("'{}' has another system's frame ID", system));
-		std::map<std::string, Manifest::Space::StarSystem, std::less<>> bodies;
+		std::map<std::string, const Manifest::Space::StarSystem *, std::less<>> bodies;
 		for (const SystemDefinition &system : scenario.systems)
 		{
-			std::optional<Manifest::Space::StarSystem> resolved =
-			    ResolvedSystem(registry, system.systemId);
+			const auto resolved = starSystems.find(system.systemId);
 			checker.Require(
-			    resolved.has_value(), "systems",
+			    resolved != starSystems.end(), "systems",
 			    std::format(
 			        "'{}' has no Space.StarSystem '{}' that resolves", system.systemId,
 			        RegistryName(system.systemId)));
-			if (resolved)
-				bodies.emplace(system.systemId, *std::move(resolved));
+			bodies.emplace(system.systemId, &resolved->second);
 		}
 
 		// The body of that name and kind in the system, or null.
@@ -1420,9 +1415,9 @@ void CheckScenarios(
 			const auto system = bodies.find(systemId);
 			if (system == bodies.end())
 				return nullptr;
-			const int index = system->second.Find(name);
+			const int index = system->second->Find(name);
 			const Manifest::Space::Body *pBody =
-			    index < 0 ? nullptr : &system->second.bodies[static_cast<std::size_t>(index)];
+			    index < 0 ? nullptr : &system->second->bodies[static_cast<std::size_t>(index)];
 			return pBody && std::ranges::find(kinds, pBody->kind) != kinds.end() ? pBody : nullptr;
 		};
 
@@ -1474,20 +1469,16 @@ void CheckScenarios(
 			    "lanes",
 			    std::format("'{}' is moongates' and has a transit time of its own", lane.laneId));
 		}
-		if (!scenario.lanes.empty())
+		Prepared &ready = prepared[name];
+		for (const SystemDefinition &system : scenario.systems)
+			ready.systems.push_back(*bodies.at(system.systemId));
+		try
 		{
-			std::vector<Manifest::Space::StarSystem> resolved;
-			resolved.reserve(scenario.systems.size());
-			for (const SystemDefinition &system : scenario.systems)
-				resolved.push_back(bodies.at(system.systemId));
-			try
-			{
-				(void)GalaxyOf(scenario, resolved);
-			}
-			catch (const Jettison::Serialise::FormatError &problem)
-			{
-				checker.Require(false, "lanes", problem.what());
-			}
+			ready.galaxy = GalaxyOf(scenario, ready.systems);
+		}
+		catch (const Jettison::Serialise::FormatError &problem)
+		{
+			checker.Require(false, "galaxy", problem.what());
 		}
 
 		const auto civilisations = ListIds(
@@ -1783,11 +1774,13 @@ void CheckScenarios(
 			checker.Require(grant.price >= 0, "grants", problem("price must not be below 0"));
 		}
 	}
+	return prepared;
 }
 
 
-// Loads every definition type and holds the whole set to its rules.
-void LoadChecked(Jettison::Sim::DefinitionRegistry &registry)
+// Loads every definition type and holds the whole set to its rules. Returns each scenario's systems
+// and galaxy by its name.
+std::map<std::string, Prepared, std::less<>> LoadChecked(Jettison::Sim::DefinitionRegistry &registry)
 {
 	LoadDefinitions(registry);
 
@@ -1800,21 +1793,22 @@ void LoadChecked(Jettison::Sim::DefinitionRegistry &registry)
 	CheckDrives(checker, registry);
 	CheckHulls(checker, registry);
 	CheckOffers(checker, registry);
-	CheckDocks(checker, registry);
+	const Systems systems = CheckDocks(checker, registry);
 	CheckTuning(checker, registry);
 	CheckGameModes(checker, registry);
 	const auto *pTuning = registry.Find<TuningDefinition>("balance");
 	if (pTuning == nullptr)
 		throw ContentError{std::format(
 		    "{}: there is no balance tuning", TypeOf(entt::resolve<TuningDefinition>()).directory)};
-	CheckScenarios(checker, registry, *pTuning);
+	return CheckScenarios(checker, registry, *pTuning, systems);
 }
 
 
-// The set for a game mode of a checked registry, and the scenario selected, if one is.
+// The set for a game mode of a checked registry, and the scenario selected, if one is, with its
+// prepared systems and galaxy.
 ContentSet Build(
     const Jettison::Sim::DefinitionRegistry &registry, std::string_view gameMode,
-    std::string_view scenario)
+    std::string_view scenario, Prepared prepared)
 {
 	const auto *pMode = registry.Find<GameModeDefinition>(gameMode);
 	if (pMode == nullptr)
@@ -1875,10 +1869,8 @@ ContentSet Build(
 	content.scenario = scenario;
 	if (const auto selected = content.scenarios.find(scenario); selected != content.scenarios.end())
 	{
-		// The scenario checks hold each to resolving.
-		for (const SystemDefinition &system : selected->second.systems)
-			content.systems.push_back(*ResolvedSystem(registry, system.systemId));
-		content.galaxy = GalaxyOf(selected->second, content.systems);
+		content.systems = std::move(prepared.systems);
+		content.galaxy = std::move(prepared.galaxy);
 		content.routes = RoutesOf(content, selected->second);
 	}
 	content.identity = BuildContentIdentity(registry, scenario);
@@ -1899,20 +1891,20 @@ const std::vector<Jump> *RouteTo(
 
 ContentSet LoadContent(Jettison::Sim::DefinitionRegistry &registry, std::string_view gameMode)
 {
-	LoadChecked(registry);
-	return Build(registry, gameMode, {});
+	(void)LoadChecked(registry);
+	return Build(registry, gameMode, {}, {});
 }
 
 
 ContentSet LoadScenario(Jettison::Sim::DefinitionRegistry &registry, std::string_view scenario)
 {
-	LoadChecked(registry);
+	std::map<std::string, Prepared, std::less<>> prepared = LoadChecked(registry);
 	const auto *pScenario = registry.Find<ScenarioDefinition>(scenario);
 	if (pScenario == nullptr)
 		throw ContentError{std::format(
 		    "{}: there is no scenario '{}'", TypeOf(entt::resolve<ScenarioDefinition>()).directory,
 		    scenario)};
-	return Build(registry, pScenario->gameMode, scenario);
+	return Build(registry, pScenario->gameMode, scenario, std::move(prepared.find(scenario)->second));
 }
 
 

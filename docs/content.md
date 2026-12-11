@@ -422,7 +422,7 @@ Both load every type through the registry, check the whole set, then build an im
 flowchart TD
     load["LoadDefinitions:<br/>each type, through its migrations;<br/>each record's ID checked against its name"]
     load --> checks["Checks, in order: ages, categories, items, skills,<br/>name pools, hulls, offers, docks, tuning,<br/>game modes, scenarios"]
-    checks --> build["Build: the mode's ages, items and skills in order,<br/>every category, hull, offer, dock record and scenario;<br/>the selected scenario's star systems resolved"]
+    checks --> build["Build: the mode's ages, items and skills in order,<br/>every category, hull, offer, dock record and scenario;<br/>the selected scenario's star systems and galaxy,<br/>as the checks resolved them"]
     build --> id["BuildContentIdentity"]
     load -. "FormatError" .-> fail["refused; the registry is discarded"]
     checks -. "ContentError" .-> fail
@@ -430,7 +430,8 @@ flowchart TD
 
 The diagram shows `LoadChecked` and `Build` in `source/game/content/src/Content.cpp`. Every
 scenario is checked against its own game mode, whichever mode the set is for, so one bad scenario
-fails every load. The whole skill graph is checked as well as each mode's tree, so a cycle among
+fails every load. Each star system is resolved once, and every scenario's galaxy, with lanes or
+none, is checked from those systems; the selected scenario's are the ones the set holds. The whole skill graph is checked as well as each mode's tree, so a cycle among
 nodes no mode selects is still refused.
 
 Two kinds of failure stop a load, each naming where to look:
