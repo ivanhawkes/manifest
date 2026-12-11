@@ -140,6 +140,116 @@ int FindCivilisationIndex(const std::vector<Civilisation> &civilisations, const 
 
 	return -1;
 }
+
+// A route with the worlds it joins, by their place in the run's worlds, for settlement.
+struct PlannedRoute
+{
+	TradeRoute route;
+	std::size_t seller{0};
+	std::size_t buyer{0};
+};
+
+
+// Every route that pays its freight, best first: for each good the world with the largest surplus
+// sells to the one with the largest deficit. The scan that finds them also sums the good's supply and
+// demand, in the worlds' order as GetSupply and GetDemand sum them, so the prices are GetLocalPrice's.
+std::vector<PlannedRoute> PlanRoutes(const std::vector<Civilisation> &civilisations, const Items &items)
+{
+	std::vector<PlannedRoute> routes;
+	const auto worlds = static_cast<double>(std::max<std::size_t>(civilisations.size(), 1));
+
+	for (const auto &item : items)
+	{
+		const std::string &itemId = item.itemId;
+
+		std::size_t seller = civilisations.size();
+		std::size_t buyer = civilisations.size();
+		double surplus = 0.0;
+		double deficit = 0.0;
+		double supply = 0.0;
+		double demand = 0.0;
+
+		for (std::size_t index = 0; index < civilisations.size(); ++index)
+		{
+			const double made = LookUp(civilisations[index].production, itemId);
+			const double need = LookUp(civilisations[index].demand, itemId);
+			const double balance = made - need;
+
+			supply += made;
+			demand += need;
+
+			if (balance > surplus)
+			{
+				surplus = balance;
+				seller = index;
+			}
+
+			if (-balance > deficit)
+			{
+				deficit = -balance;
+				buyer = index;
+			}
+		}
+
+		if (seller == civilisations.size() || buyer == civilisations.size())
+		{
+			continue;
+		}
+
+		const Civilisation &from = civilisations[seller];
+		const Civilisation &to = civilisations[buyer];
+		const double quantity =
+		    std::min(std::min(surplus, deficit) * kTradeFraction, LookUp(from.stockpile, itemId));
+		const Decimal basePrice = Simulation::BasePrice(item);
+		if (quantity <= 0.0 || basePrice <= 0)
+		{
+			continue;
+		}
+
+		const Decimal marketPrice = Simulation::MarketPrice(basePrice, supply, demand);
+		if (marketPrice <= 0)
+		{
+			continue;
+		}
+
+		const double average = (supply + demand) / worlds;
+		const Decimal unitSellPrice = Simulation::LocalPrice(
+		    marketPrice, LookUp(from.production, itemId), LookUp(from.demand, itemId), average);
+		const Decimal unitBuyPrice = Simulation::LocalPrice(
+		    marketPrice, LookUp(to.production, itemId), LookUp(to.demand, itemId), average);
+		const double freight = marketPrice.ToDouble() * kFreightRate * quantity;
+		const double profit = quantity * (unitBuyPrice.ToDouble() - unitSellPrice.ToDouble()) - freight;
+
+		if (profit <= 0.0)
+		{
+			continue;
+		}
+
+		routes.push_back(
+		    {{itemId, from.id, to.id, quantity, unitSellPrice, unitBuyPrice, freight, profit},
+		     seller,
+		     buyer});
+	}
+
+	std::sort(
+	    routes.begin(), routes.end(),
+	    [](const PlannedRoute &left, const PlannedRoute &right)
+	    {
+		    if (left.route.profit != right.route.profit)
+		    {
+			    return left.route.profit > right.route.profit;
+		    }
+
+		    if (left.route.itemId != right.route.itemId)
+		    {
+			    return left.route.itemId < right.route.itemId;
+		    }
+
+		    return left.route.sellerId < right.route.sellerId;
+	    });
+
+	return routes;
+}
 } // namespace
 
 
@@ -553,92 +663,19 @@ std::vector<TradeRoute> Simulation::PlanTrade(unsigned limit) const
 {
 	std::vector<TradeRoute> routes;
 
-	if (!m_generated || limit == 0)
+	if (!m_generated)
 	{
 		return routes;
 	}
 
-	for (const auto &item : m_items)
+	for (PlannedRoute &planned : PlanRoutes(m_civilisations, m_items))
 	{
-		const std::string &itemId = item.itemId;
-
-		const Civilisation *seller = nullptr;
-		const Civilisation *buyer = nullptr;
-		double surplus = 0.0;
-		double deficit = 0.0;
-
-		for (const auto &civ : m_civilisations)
+		if (routes.size() == limit)
 		{
-			const double balance = LookUp(civ.production, itemId) - LookUp(civ.demand, itemId);
-
-			if (balance > surplus)
-			{
-				surplus = balance;
-				seller = &civ;
-			}
-
-			if (-balance > deficit)
-			{
-				deficit = -balance;
-				buyer = &civ;
-			}
+			break;
 		}
 
-		if (seller == nullptr || buyer == nullptr || surplus <= 0.0 || deficit <= 0.0)
-		{
-			continue;
-		}
-
-		const double quantity =
-		    std::min(std::min(surplus, deficit) * kTradeFraction, LookUp(seller->stockpile, itemId));
-		if (quantity <= 0.0)
-		{
-			continue;
-		}
-
-		const Decimal unitSellPrice = GetLocalPrice(seller->id, itemId);
-		const Decimal unitBuyPrice = GetLocalPrice(buyer->id, itemId);
-		const double freight = GetPrice(itemId).ToDouble() * kFreightRate * quantity;
-		const double profit = quantity * (unitBuyPrice.ToDouble() - unitSellPrice.ToDouble()) - freight;
-
-		if (profit <= 0.0)
-		{
-			continue;
-		}
-
-		TradeRoute route;
-		route.itemId = itemId;
-		route.sellerId = seller->id;
-		route.buyerId = buyer->id;
-		route.quantity = quantity;
-		route.unitSellPrice = unitSellPrice;
-		route.unitBuyPrice = unitBuyPrice;
-		route.freight = freight;
-		route.profit = profit;
-
-		routes.push_back(route);
-	}
-
-	std::sort(
-	    routes.begin(), routes.end(),
-	    [](const TradeRoute &left, const TradeRoute &right)
-	    {
-		    if (left.profit != right.profit)
-		    {
-			    return left.profit > right.profit;
-		    }
-
-		    if (left.itemId != right.itemId)
-		    {
-			    return left.itemId < right.itemId;
-		    }
-
-		    return left.sellerId < right.sellerId;
-	    });
-
-	if (routes.size() > limit)
-	{
-		routes.resize(limit);
+		routes.push_back(std::move(planned.route));
 	}
 
 	return routes;
@@ -679,18 +716,12 @@ bool Simulation::AdvanceTick(std::string &errorMessage)
 		}
 	}
 
-	for (const auto &route : PlanTrade(kRoutesPerTick))
+	const std::vector<PlannedRoute> planned = PlanRoutes(m_civilisations, m_items);
+	for (std::size_t at = 0; at < std::min<std::size_t>(planned.size(), kRoutesPerTick); ++at)
 	{
-		const int sellerIndex = FindCivilisationIndex(m_civilisations, route.sellerId);
-		const int buyerIndex = FindCivilisationIndex(m_civilisations, route.buyerId);
-
-		if (sellerIndex < 0 || buyerIndex < 0)
-		{
-			continue;
-		}
-
-		Civilisation &seller = m_civilisations[static_cast<std::size_t>(sellerIndex)];
-		Civilisation &buyer = m_civilisations[static_cast<std::size_t>(buyerIndex)];
+		const TradeRoute &route = planned[at].route;
+		Civilisation &seller = m_civilisations[planned[at].seller];
+		Civilisation &buyer = m_civilisations[planned[at].buyer];
 
 		const double cost = route.quantity * route.unitBuyPrice.ToDouble();
 		if (LookUp(seller.stockpile, route.itemId) < route.quantity ||

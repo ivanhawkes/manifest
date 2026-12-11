@@ -85,6 +85,8 @@ Make the allowance count completed trades so a feasible shipment can get through
   command to return. That is an end-to-end timing, including stock updates and console output.
 - **Effort:** medium, in the planner, its price and settlement paths, and the sandbox replay tests.
 
+**Fixed 2026-12-11** (`PlanRoutes` sums each good's supply and demand in the scan that finds its seller and buyer, in the same order, prices the market once and the two worlds directly, and carries their indices to settlement; the sim replay pins hold unchanged, so the prices and route order are the same).
+
 ## Looked at and sound
 
 - The locked `clang-debug` build and the `sim` CTest suite passed. The suite pins both the generated
