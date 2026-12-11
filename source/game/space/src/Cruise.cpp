@@ -903,7 +903,7 @@ std::optional<Destination> ClearOf(
 	const Space::Body &leaving = system.bodies[static_cast<std::size_t>(left)];
 	const glm::dvec3 centre = bodies[static_cast<std::size_t>(left)];
 	const glm::dvec3 at = transform->position;
-	if (glm::distance(at, centre) >= leaving.radius + CruiseTravel::kStationReach)
+	if (!WithinReach(system, bodies, static_cast<std::size_t>(left), at))
 		return std::nullopt;
 
 	// A point just beyond its reach, on the side of the body to cruise to.
@@ -922,6 +922,15 @@ std::optional<Destination> ClearOf(
 		for (std::size_t point = 1; point + 1 < course->points.size(); ++point)
 			flight.waypoints.push_back(course->points[point] - origin);
 	return flight;
+}
+
+
+bool WithinReach(
+    const Space::StarSystem &system, std::span<const glm::dvec3> bodies, std::size_t station,
+    const glm::dvec3 &place)
+{
+	return glm::distance(place, bodies[station]) <
+	       system.bodies[station].radius + CruiseTravel::kStationReach;
 }
 
 
@@ -1048,7 +1057,7 @@ Preparation CruiseTravel::Prepare(const Jettison::Sim::SimWorld &world, const Cr
 	const std::vector<glm::dvec3> placedBodies = Space::EvaluateSystem(system, t0);
 	for (std::size_t station = 0; station < system.bodies.size(); ++station)
 		if (system.bodies[station].kind == Space::BodyKind::Station &&
-		    glm::distance(from, placedBodies[station]) < system.bodies[station].radius + kStationReach)
+		    WithinReach(system, placedBodies, station, from))
 			return refuse(
 			    Reason::NearStation,
 			    {Jettison::Sim::ReasonArgument::Identifier(system.bodies[station].name)});

@@ -69,6 +69,11 @@ it again.
   `source/game/space/src/StarSystem.cpp:179`. Timing is unmeasured. Compare live clearing cost and the
   stepped and fast-forwarded outcomes when more than one ship clears at once.
 - **Effort:** medium, in the `space` reach query and its travel caller.
+- **Fixed 2026-12-12** (`Space::WithinReach` is the one reach test, used by `ClearOf` and
+  `CruiseTravel::Prepare`; `Clearing` evaluates the system once where physics left it, scans the venues
+  in the scenario's order as before, and plans a flight out with `ClearOf` only for a ship in reach
+  without a destination. The flight's step evaluates the system a second time, in `ClearOf`. No pin
+  moved; the `space` and `travel` suites and every fixture pass unchanged).
 
 ### 4. [dry] [medium] Provisioning and arrival choose a free pad with separate copies of the same rule
 

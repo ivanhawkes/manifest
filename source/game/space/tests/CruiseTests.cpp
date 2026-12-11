@@ -602,6 +602,13 @@ TEST_CASE(
 		    fixture.physics.ShapeRadius("hub"));
 
 	// Where the flight ends, the cruise is accepted; outside the reach, there is no flight to take.
+	const std::vector<glm::dvec3> bodies =
+	    Manifest::Space::EvaluateSystem(halcyon, fixture.world.Clock().Now());
+	const auto highport = static_cast<std::size_t>(halcyon.Find("Ostra Highport"));
+	CHECK(
+	    Manifest::Space::WithinReach(
+	        halcyon, bodies, highport, registry.get<Jettison::Sim::Transform>(ship).position));
+	CHECK_FALSE(Manifest::Space::WithinReach(halcyon, bodies, highport, end));
 	registry.get<Jettison::Sim::Transform>(ship).position = end;
 	CHECK_FALSE(
 	    Manifest::Space::ClearOf(fixture.world, fixture.physics, halcyon, ship, station, "Pell"));

@@ -542,8 +542,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	const std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
 	if (!jumps.empty() && overridden)
 		return Result::InvalidQuantity;
-	const bool local =
-	    Local(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
+	const bool local = Local(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
 	const std::string target = jumps.empty() ? travel.venueId : jumps.front().gate;
 	const double metres =
 	    way ? way->hops.front().metres
@@ -674,8 +673,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	// A ship the docks hold, or wait for, is released first; one already free clears from where it is.
 	const Leg first = registry.all_of<Dock::Docking>(ship) ? Leg::Departing : Leg::Clearing;
 	registry.emplace_or_replace<World::Journey>(
-	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burned,
-	    travel.override, fine, jumps.empty() ? std::string{} : target);
+	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burned, travel.override, fine,
+	    jumps.empty() ? std::string{} : target);
 	return Result::Succeeded;
 }
 
@@ -895,21 +894,32 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				}
 			}
 
-			// Within a station's reach: flown out, or still flying out, its flight planned again if it
-			// lost its way. Steering keeps a destination it has reached, so it is out once it is past.
+			// Within a station's reach, the first venue's in the scenario's order, the system's bodies
+			// placed once where physics left them: flown out, or still flying out, its flight planned
+			// again only if it lost its way. Steering keeps a destination it has reached, so it is out
+			// once it is past.
+			const glm::dvec3 at = registry.get<Sim::Transform>(ship).position;
+			const std::vector<glm::dvec3> bodies = Space::EvaluateSystem(
+			    *system, rules.fleet.Physics().PlacedAt().value_or(world.Clock().Now()));
 			const Content::ScenarioDefinition &scenario = Content::SelectedScenario(rules.content);
 			for (const Content::VenueDefinition &venue : scenario.venues)
-				if (std::optional<Ai::Destination> flight = Space::ClearOf(
-				        world, rules.fleet.Physics(), *system, ship,
-				        rules.fleet.StationOf(registry, venue.venueId), TargetOf(journey)))
-				{
-					if (registry.all_of<Ai::Destination>(ship))
-						return;
-					world.Apply(Ai::SetDestination{sender, ship, *std::move(flight)});
-					if (!registry.all_of<Ai::Destination>(ship))
-						Fail(journey, Failure::CruiseRefused);
+			{
+				const int body = venue.systemId == system->name ? system->Find(venue.venueId) : -1;
+				if (body < 0 ||
+				    !Space::WithinReach(*system, bodies, static_cast<std::size_t>(body), at))
+					continue;
+				if (registry.all_of<Ai::Destination>(ship))
 					return;
-				}
+				std::optional<Ai::Destination> flight = Space::ClearOf(
+				    world, rules.fleet.Physics(), *system, ship,
+				    rules.fleet.StationOf(registry, venue.venueId), TargetOf(journey));
+				if (!flight)
+					continue;
+				world.Apply(Ai::SetDestination{sender, ship, *std::move(flight)});
+				if (!registry.all_of<Ai::Destination>(ship))
+					Fail(journey, Failure::CruiseRefused);
+				return;
+			}
 
 			// The cruise checked and settled once, from where it has cleared to, and its fuel settled
 			// against that course before it sets out on it.

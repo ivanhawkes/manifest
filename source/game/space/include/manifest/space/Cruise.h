@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -259,6 +260,14 @@ inline constexpr double kReachMargin = 300.0;
 std::optional<Jettison::Ai::Destination> ClearOf(
     const Jettison::Sim::SimWorld &world, const Jettison::Physics::PhysicsWorld &physics,
     const Space::StarSystem &system, entt::entity ship, entt::entity station, std::string_view body);
+
+// Whether the place is within the reach (CruiseTravel::kStationReach) of the system's body at the
+// index, a station, with the bodies where EvaluateSystem places them: where a Cruise is refused
+// (NearStation) and ClearOf flies a ship out from. A caller scanning many stations evaluates the system
+// once for them all.
+bool WithinReach(
+    const Space::StarSystem &system, std::span<const glm::dvec3> bodies, std::size_t station,
+    const glm::dvec3 &place);
 
 struct Departure;
 struct Preparation;
