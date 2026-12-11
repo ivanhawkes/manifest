@@ -86,6 +86,7 @@ in the ledger. This removes the two lists that admission, execution and loading 
   `source/game/policy/src/Policy.cpp:2192` and `source/game/procurement/src/Procurement.cpp:1262`.
   `source/game/travel/include/manifest/travel/Travel.h:192` sets the helm version to 1.
 - **Effort:** small, in `docs/world.md`.
+**Fixed 2026-12-12** (the count of 27 and the table, which lacked `Buy`, `Helm`, `Fly`, `Undock` and `Retire` among the 36 registered, are gone from `docs/world.md`; it points to the features' registrations and to `Requests::Commands()` and the world's `identity` file.)
 
 ## Looked at and sound
 

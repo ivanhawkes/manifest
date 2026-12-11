@@ -411,21 +411,10 @@ CHECK(adas.companies[0].companyId == "Company1");
 
 ### The registered commands
 
-`Requests::Commands()` lists them in name order; a world's identity file records the list
-([D-111](decision-ledger.md#d-111)). The hosted build registers 27:
-
-| Command | Version | Sent by | Explained in |
-| --- | --- | --- | --- |
-| `Manifest.Company.Provision` | 1 | `Administrator`, or a principal for itself | [companies](companies.md) |
-| `Manifest.Company.Load`, `Unload`, `Refill`, `Replace`, `Upgrade`, `SetRefuel` | 1 | principal | [companies](companies.md), [stations](stations.md) |
-| `Manifest.Company.SetFees` | 1 | principal | [stations](stations.md) |
-| `Manifest.Company.Found` | 1 | principal | [governance](governance.md) |
-| `Manifest.Company.Claim`, `Apply`, `SetLicence` | 1 | principal | [companies](companies.md) |
-| `Manifest.Trade.Place`, `Cancel` | 1 | principal | [trading](trading.md) |
-| `Manifest.Trade.SetWageTax`, `SetQuota`, `SetBasicIncome` | 1 | principal | [economy](economy.md) |
-| `Manifest.Travel.Travel`, `SetFareScale`, `SetFines`, `Forgive` | 3 | principal | [travel](travel.md) |
-| `Manifest.Policy.Set` | 2 | principal | [policies](policies.md) |
-| `Manifest.Procurement.Queue`, `SetDevelopment`, `CancelProject`, `Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` | 1 | principal | [governance](governance.md) |
+Each feature registers its own commands, with their versions, senders and rules, beside its handlers
+(`Register` in `source/game/<feature>/src`, explained in that feature's document). The build's names
+and versions are `Requests::Commands()`, in name order, which a world's `identity` file records
+([D-111](decision-ledger.md#d-111)); no list is kept here, as one by hand falls behind.
 
 ## Limits and open work
 
