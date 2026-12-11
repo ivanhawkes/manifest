@@ -77,13 +77,46 @@ struct Hosted
 	}
 
 
-	// Fixture bootstrap: Ada directs Glaukos East's council, as W13's founding will let a player.
-	void Direct()
+	// Fixture bootstrap: Ada directs Glaukos East's council, as W13's founding will let a player, or
+	// the AI does again.
+	void Direct(const std::string &principal = "Ada")
 	{
 		world.Registry()
 		    .get<World::Organisation>(
 		        identities.Find(Kind::Organisation, "OrganisationGlaukosEastCouncil"))
-		    .principalId = "Ada";
+		    .principalId = principal;
+	}
+
+
+	// A tin tender Glaukos East's council publishes, its budget 10,000 credits and its bids closing in
+	// a day, the AI then running the council again, so its government can be swayed; its ID.
+	std::string AiTender()
+	{
+		Direct();
+		REQUIRE(Publishes("ItemTin", 1, 10'000, 1) == Result::Succeeded);
+		Direct("");
+		return TenderId(kEast, kBronze, "ItemTin", 1);
+	}
+
+
+	// Fixture bootstrap: Glaukos East's government at the corruption, as a scenario authors it.
+	void Corrupt(double corruption)
+	{
+		world.Registry()
+		    .get<World::Region>(identities.Find(Kind::Region, std::string{kEast}))
+		    .corruption = corruption;
+	}
+
+
+	// The credits of the influence activities raised since the last call, as the activity log has them.
+	std::int64_t Influenced()
+	{
+		std::int64_t credits = 0;
+		for (const Jettison::Sim::SimEvent &raised : world.Events().Take())
+			if (const auto *pActivity = raised.event.try_cast<const World::Activity>();
+			    pActivity != nullptr && pActivity->what == "influence")
+				credits += pActivity->credits;
+		return credits;
 	}
 
 
@@ -1136,6 +1169,206 @@ TEST_CASE("A save whose award or bids break their rules does not load")
 	awarded(good);
 	hosted.world.Load(good.world.Save());
 	CHECK(hosted.world.StateHash() == good.world.StateHash());
+}
+
+
+TEST_CASE("Influence sways a corrupt government's award as far as its bound, a clean one's not at all")
+{
+	const Actor cy{ActorKind::Principal, "Cy"};
+	const auto awardOf = [&](double corruption, std::int64_t total, std::int64_t influence)
+	{
+		Hosted hosted;
+		const std::string tin = hosted.AiTender();
+		hosted.Corrupt(corruption);
+		hosted.AddCompany("Bea", "CompanyB", 10'000);
+		hosted.AddCompany("Cy", "CompanyC", 10'000);
+		const std::int64_t treasury = hosted.Public();
+		const std::uint64_t beas = hosted.Queue(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0});
+		const std::uint64_t cys = hosted.Queue(cy, kBid, Bid{tin, "CompanyC", total, 0, influence});
+		hosted.world.Step();
+		CHECK(hosted.Outcome(kBea, beas) == Result::Succeeded);
+		CHECK(hosted.Outcome(cy, cys) == Result::Succeeded);
+
+		// Paid into no account: the public one is as it was.
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyC") == 10'000 - influence);
+		CHECK(hosted.Public() == treasury);
+		hosted.FastForwardTo(hosted.TenderOf(tin).bidClose + 1);
+		return hosted.TenderOf(tin);
+	};
+
+	// Equal totals: the earlier bid wins a clean tender; a corrupt one goes to influence it notices.
+	CHECK(awardOf(0.0, 6'000, 0).companyId == "CompanyB");
+	CHECK(awardOf(0.0, 6'000, 5'000).companyId == "CompanyB");
+	CHECK(awardOf(0.5, 6'000, 1).companyId == "CompanyB");
+	CHECK(awardOf(0.5, 6'000, 2).companyId == "CompanyC");
+
+	// A dearer bid, its score its total less half its influence, ties at 6,000 and then passes it.
+	CHECK(awardOf(0.5, 7'000, 2'000).companyId == "CompanyB");
+	CHECK(awardOf(0.5, 7'000, 2'002).companyId == "CompanyC");
+
+	// Never more than a quarter of its total off, however much is paid.
+	CHECK(awardOf(1.0, 8'000, 9'000).companyId == "CompanyB");
+	const World::Tender swayed = awardOf(1.0, 7'996, 9'000);
+	CHECK(swayed.companyId == "CompanyC");
+	CHECK(swayed.award == World::Award::Lowest);
+	CHECK(swayed.price == 7'996);
+	CHECK(swayed.bond == 800);
+}
+
+
+TEST_CASE("Influence never makes a bid eligible, lifts the budget or reaches a region a player directs")
+{
+	Hosted hosted;
+	const std::string tin = hosted.AiTender();
+	hosted.Corrupt(1.0);
+	hosted.AddCompany("Bea", "CompanyB", 10'000);
+	hosted.AddCompany("Cy", "CompanyC", 10'000);
+	(void)hosted.Influenced();
+	const auto bid = [&](std::int64_t total, std::int64_t influence, std::uint64_t revision = 0)
+	{ return hosted.Run(kBea, kBid, Bid{tin, "CompanyB", total, revision, influence}); };
+	CHECK(bid(10'001, 5'000) == Result::InvalidPrice);
+	CHECK(bid(0, 5'000) == Result::InvalidPrice);
+	CHECK(bid(6'000, -1) == Result::InvalidPrice);
+	CHECK(bid(6'000, 10'001) == Result::InsufficientFunds);
+	CHECK(bid(6'000, 5'000, 1) == Result::StaleRevision);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 10'000);
+	CHECK(hosted.Influenced() == 0);
+
+	// A region a player directs is protected: influence on its tender is refused, and influence paid
+	// before a player came to direct it counts for nothing at the award, nor comes back.
+	hosted.Direct();
+	CHECK(bid(6'000, 1) == Result::NotAuthorised);
+	hosted.Direct("");
+	CHECK(bid(7'000, 4'000) == Result::Succeeded);
+	CHECK(
+	    hosted.Run(Actor{ActorKind::Principal, "Cy"}, kBid, Bid{tin, "CompanyC", 6'500, 0}) ==
+	    Result::Succeeded);
+	hosted.Direct();
+
+	// At the bid close a bid is refused, its influence unpaid.
+	hosted.FastForwardTo(hosted.TenderOf(tin).bidClose);
+	const std::uint64_t late = hosted.Queue(kBea, kBid, Bid{tin, "CompanyB", 5'000, 1, 1'000});
+	hosted.world.Step();
+	CHECK(hosted.Outcome(kBea, late) == Result::Closed);
+	CHECK(hosted.TenderOf(tin).companyId == "CompanyC");
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 6'000);
+}
+
+
+TEST_CASE("Influence is charged once as its bid is accepted, seen by its company alone, never refunded")
+{
+	Hosted hosted;
+	const std::string tin = hosted.AiTender();
+	hosted.Corrupt(0.5);
+	hosted.AddCompany("Bea", "CompanyB", 10'000);
+	hosted.AddCompany("Cy", "CompanyC", 10'000);
+	(void)hosted.Influenced();
+	const Bid first{tin, "CompanyB", 8'000, 0, 300};
+	const std::uint64_t sequence = hosted.requests.NextSequence(kBea);
+	CHECK(hosted.Run(kBea, kBid, first) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 9'700);
+	CHECK(hosted.Influenced() == -300);
+
+	// The request retried is answered from the ledger, and charges nothing.
+	const Receipt retried = hosted.requests.Admit(
+	    hosted.world, kBea, sequence, std::string{kBid}, kVersion,
+	    Jettison::Serialise::BinaryArchive::Write(first, Jettison::Serialise::FormatVersion{kVersion}));
+	CHECK(retried.status == Receipt::Status::Completed);
+	CHECK(retried.result == Result::Succeeded);
+	hosted.world.Step();
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 9'700);
+
+	// A replacement's influence adds to the bid's.
+	CHECK(hosted.Run(kBea, kBid, Bid{tin, "CompanyB", 7'000, 1, 200}) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 9'500);
+	CHECK(hosted.Influenced() == -200);
+	const auto bidsOf = [&](const Actor &actor)
+	{
+		std::vector<Manifest::Query::BidView> bids;
+		for (const Manifest::Query::CompanyView &company :
+		     Manifest::Query::Observe(hosted.world, hosted.identities, actor).companies)
+			bids.insert(bids.end(), company.bids.begin(), company.bids.end());
+		return bids;
+	};
+	const std::vector<Manifest::Query::BidView> beas = bidsOf(kBea);
+	REQUIRE(beas.size() == 1);
+	CHECK(beas[0].bid.influence == 500);
+	CHECK(bidsOf(Actor{ActorKind::Principal, "Cy"}).empty());
+
+	// Withdrawn, it stays spent.
+	CHECK(hosted.Run(kBea, kWithdraw, Withdraw{tin, "CompanyB"}) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 9'500);
+}
+
+
+TEST_CASE("A swayed tender and its influence survive a save on either side of its award, paid once")
+{
+	const Actor cy{ActorKind::Principal, "Cy"};
+	Hosted hosted;
+	const std::string tin = hosted.AiTender();
+	hosted.Corrupt(0.5);
+	hosted.AddCompany("Bea", "CompanyB", 10'000);
+	hosted.AddCompany("Cy", "CompanyC", 10'000);
+	REQUIRE(hosted.Run(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0}) == Result::Succeeded);
+	const Bid swaying{tin, "CompanyC", 6'000, 0, 2};
+	const std::uint64_t sequence = hosted.Queue(cy, kBid, swaying);
+	const std::vector<std::byte> pending = hosted.world.Save();
+	hosted.world.Step();
+	REQUIRE(hosted.Outcome(cy, sequence) == Result::Succeeded);
+	const std::vector<std::byte> bidding = hosted.world.Save();
+	const std::uint64_t close = hosted.TenderOf(tin).bidClose;
+	hosted.FastForwardTo(close + 1);
+	const std::vector<std::byte> awarded = hosted.world.Save();
+	CHECK(hosted.TenderOf(tin).companyId == "CompanyC");
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyC") == 9'398);
+
+	for (const std::vector<std::byte> *pSave : {&pending, &bidding, &awarded})
+	{
+		Hosted loaded;
+		loaded.world.Load(*pSave);
+		if (pSave == &pending)
+		{
+			loaded.world.Step();
+
+			// Retried after the load, it is answered from the ledger and pays nothing more.
+			const Receipt retried = loaded.requests.Admit(
+			    loaded.world, cy, sequence, std::string{kBid}, kVersion,
+			    Jettison::Serialise::BinaryArchive::Write(
+			        swaying, Jettison::Serialise::FormatVersion{kVersion}));
+			CHECK(retried.status == Receipt::Status::Completed);
+			CHECK(retried.result == Result::Succeeded);
+		}
+		loaded.FastForwardTo(close + 1);
+		CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+		CHECK(loaded.TenderOf(tin).companyId == "CompanyC");
+		CHECK(loaded.Balance(Kind::CompanyAccount, "CompanyC") == 9'398);
+	}
+}
+
+
+TEST_CASE("A save whose region's corruption or bid's influence breaks its rules does not load")
+{
+	Hosted hosted;
+	const std::uint64_t before = hosted.world.StateHash();
+	const auto refused = [&](auto change)
+	{
+		Hosted broken;
+		const std::string tin = broken.AiTender();
+		broken.AddCompany("Bea", "CompanyB", 10'000);
+		REQUIRE(broken.Run(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0}) == Result::Succeeded);
+		change(broken, tin);
+		CHECK_THROWS_AS(hosted.world.Load(broken.world.Save()), Jettison::Serialise::FormatError);
+	};
+	refused([](Hosted &broken, const std::string &) { broken.Corrupt(1.5); });
+	refused([](Hosted &broken, const std::string &) { broken.Corrupt(-0.1); });
+	refused(
+	    [](Hosted &broken, const std::string &tin)
+	    {
+		    broken.world.Registry()
+		        .get<World::Bid>(broken.identities.Find(Kind::Bid, World::BidId(tin, "CompanyB")))
+		        .influence = -1;
+	    });
+	CHECK(hosted.world.StateHash() == before);
 }
 
 

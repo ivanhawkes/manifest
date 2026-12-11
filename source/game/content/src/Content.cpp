@@ -1093,6 +1093,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "procurement", "needs maxOpenTenders, maxBids, keptClosed and untakenDays above 0");
 		checker.Require(
 		    procurement.mostBudgetTimes >= 1, "procurement.mostBudgetTimes", "must be at least 1");
+		checker.Require(
+		    FiniteWithin(procurement.corruption, 0.0, 1.0) &&
+		        FiniteWithin(procurement.maxInfluenceShare, 0.0, 1.0),
+		    "procurement", "needs corruption and maxInfluenceShare in [0, 1]");
 
 		std::set<std::string, std::less<>> recipes;
 		for (const RecipeDefinition &recipe : tuning.recipes)
@@ -1537,6 +1541,9 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 				checker.Require(
 				    FiniteNonNegative(condition) && condition <= 100.0, "regions",
 				    problem("health and happiness must be in [0, 100]"));
+			checker.Require(
+			    !region.corruption || FiniteWithin(*region.corruption, 0.0, 1.0), "regions",
+			    problem("corruption must be in [0, 1]"));
 			for (const SkillRank &skill : region.skills)
 				checker.Require(
 				    Ranked(registry, skill), "regions",

@@ -483,6 +483,11 @@ struct ProcurementTuning
 	// The most a player's tender may offer, in times what the AI issuer would for the same goods
 	// (D-147), so a governor cannot empty a treasury into a tender their own company wins.
 	std::int64_t mostBudgetTimes{0};
+
+	// A government's corruption trait where its region's scenario gives none, and the most of a bid's
+	// total its influence can take off its scored price, both in [0, 1] (L02).
+	double corruption{0.0};
+	double maxInfluenceShare{0.0};
 };
 
 enum class FacilityKind
@@ -744,6 +749,9 @@ struct RegionDefinition
 
 	// Its public projects, each a tuning project.
 	std::vector<ProjectSelection> projects;
+
+	// Its government's corruption trait in [0, 1] (L02); procurement.corruption where none is given.
+	std::optional<double> corruption;
 };
 
 struct RegionSelection

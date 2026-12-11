@@ -106,6 +106,8 @@ std::optional<std::string> Broken(const Region &region)
 		return "a region's basic income is below 0";
 	if (region.wageTaxBps < 0 || region.wageTaxBps > Core::kWholeBps)
 		return "a region's wage-tax rate is not a share of its wages";
+	if (!std::isfinite(region.corruption) || region.corruption < 0.0 || region.corruption > 1.0)
+		return "a region's corruption is not in [0, 1]";
 	return std::nullopt;
 }
 
@@ -429,8 +431,8 @@ std::optional<std::string> Broken(const Debts &debts)
 
 std::optional<std::string> Broken(const Policy &policy)
 {
-	if (policy.targetProfit < 0 || policy.lossAllowance < 0)
-		return "a policy's target or allowance is below 0";
+	if (policy.targetProfit < 0 || policy.lossAllowance < 0 || policy.influence < 0)
+		return "a policy's target, allowance or influence is below 0";
 	if (policy.thrustBps > kFullThrustBps)
 		return "a policy's thrust is past full";
 	return std::nullopt;
@@ -597,6 +599,8 @@ std::optional<std::string> Broken(const Bid &bid)
 {
 	if (bid.tenderId.empty() || bid.companyId.empty() || bid.total < 1 || bid.revision == 0)
 		return "a bid names no tender or company, or has a total below a credit or no revision";
+	if (bid.influence < 0)
+		return "a bid's influence is below 0";
 	return std::nullopt;
 }
 
@@ -668,7 +672,8 @@ void RegisterTypes()
 		    .Field<&Region::quotaBps>("quotaBps", kSaved)
 		    .Field<&Region::fatigue>("fatigue", kSaved)
 		    .Field<&Region::basicIncomeOn>("basicIncomeOn", kSaved)
-		    .Field<&Region::basicIncome>("basicIncome", kSaved);
+		    .Field<&Region::basicIncome>("basicIncome", kSaved)
+		    .Field<&Region::corruption>("corruption", kSaved);
 		RegisterType<GateFare>("Manifest.World.GateFare")
 		    .Field<&GateFare::gateId>("gateId", kSaved)
 		    .Field<&GateFare::operatorId>("operatorId", kSaved)
@@ -868,7 +873,8 @@ void RegisterTypes()
 		    .Field<&Policy::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&Policy::thrustBps>("thrustBps", kSaved)
 		    .Field<&Policy::contracts>("contracts", kSaved)
-		    .Field<&Policy::leastMarginBps>("leastMarginBps", kSaved);
+		    .Field<&Policy::leastMarginBps>("leastMarginBps", kSaved)
+		    .Field<&Policy::influence>("influence", kSaved);
 		RegisterEnum<Phase>("Manifest.World.Phase")
 		    .Value<Phase::Choosing>("Choosing")
 		    .Value<Phase::ToSource>("ToSource")
@@ -974,7 +980,8 @@ void RegisterTypes()
 		    .Field<&Bid::total>("total", kSaved)
 		    .Field<&Bid::revision>("revision", kSaved)
 		    .Field<&Bid::step>("step", kSaved)
-		    .Field<&Bid::order>("order", kSaved);
+		    .Field<&Bid::order>("order", kSaved)
+		    .Field<&Bid::influence>("influence", kSaved);
 		RegisterType<IdentityCounters>("Manifest.World.IdentityCounters")
 		    .Field<&IdentityCounters::issued>("issued", kSaved);
 		return true;

@@ -359,6 +359,11 @@ procurement:
   # The most a player's tender may offer, in times what the AI issuer would offer for the same goods
   # (D-147): so a governor cannot empty a treasury into a tender their own company wins.
   mostBudgetTimes: 2
+  # A government's corruption trait where its scenario region gives none (L02): low, so a bribe
+  # buys little; a few authored regions are corrupt. Test values.
+  corruption: 0.1
+  # The most of a bid's total its influence can take off its scored price, a first guess (L02).
+  maxInfluenceShare: 0.25
 
 # The governance scenario's first technology: delivered project inputs, consumed once, then its
 # simulation days of work, unlock the recipe in one region (D-101). The recipe's wage bill is open.

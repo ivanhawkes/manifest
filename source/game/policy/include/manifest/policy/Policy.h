@@ -19,10 +19,11 @@ namespace Manifest::Policy
 // reads at its next decision, a lot aboard included; allowance the lot has spent stays spent. A ship
 // with no job is given one, choosing. Its thrust, in basis points, is every leg's (D-107), or 0 for
 // the job to choose one with each trade; and whether the job bids on tenders and works the contracts it
-// wins (D-101); and the least a trade must be estimated to make of what its lot costs, in basis points,
-// whatever the owner likes (D-135). Refused, writing nothing, for a ship the world does not have
-// (UnknownTarget), one of another company (NotAuthorised), and a target or an allowance below 0 or a
-// thrust past World::kFullThrustBps (InvalidQuantity).
+// wins (D-101); the least a trade must be estimated to make of what its lot costs, in basis points,
+// whatever the owner likes (D-135); and the influence it may pay on each bid, whole credits, 0, the
+// default, for none (L02). Refused, writing nothing, for a ship the world does not have
+// (UnknownTarget), one of another company (NotAuthorised), and a target, an allowance or an influence
+// below 0 or a thrust past World::kFullThrustBps (InvalidQuantity).
 struct Set
 {
 	std::string shipId;
@@ -32,6 +33,7 @@ struct Set
 	std::uint32_t thrustBps{0};
 	bool contracts{false};
 	std::uint32_t leastMarginBps{0};
+	std::int64_t influence{0};
 };
 
 // The least margin of a bot's ship or an NPC's, by its number, spread evenly from 2% to 12% (D-135): as
@@ -71,7 +73,9 @@ inline constexpr std::uint32_t kVersion = 2;
 // and, below one they cannot, the most they can; its legs then fly that thrust (W21). With the policy's
 // contracts on, a job choosing a trade also bids on an open tender it can estimate from its owner's
 // reports to make the target or a credit more than its best trade, whichever is more, within the
-// budget, through Procurement::Bid, and trades on (W12, D-101), its company's bids and contracts no
+// budget, with its policy's influence where the tender's region the AI runs has a corruption above 0
+// and the account holds it too (L02), through Procurement::Bid, and trades on (W12, D-101), its
+// company's bids and contracts no
 // more than its ships; a contract won, a ship free of a lot buys what the tender still owes, walking
 // the live asks, carries it to the tender's venue and delivers it there (Procurement::Deliver), again
 // while the delivery close allows, a ship one contract at a time. A job with nothing it can do blocks,

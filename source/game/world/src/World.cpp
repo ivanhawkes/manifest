@@ -95,9 +95,11 @@ void CreateInitialState(
 	for (const Content::RegionDefinition &region : scenario.regions)
 	{
 		const entt::entity created = CreateOrRefuse(world, identities, Kind::Region, region.regionId);
-		registry.emplace<Region>(
-		    created, region.planetId, region.civilisationId, region.governorId, region.population,
-		    region.health, region.happiness, content.tuning.economy.wageTax.initialBps);
+		registry
+		    .emplace<Region>(
+		        created, region.planetId, region.civilisationId, region.governorId, region.population,
+		        region.health, region.happiness, content.tuning.economy.wageTax.initialBps)
+		    .corruption = region.corruption.value_or(content.tuning.procurement.corruption);
 		Knowledge &knowledge = registry.emplace<Knowledge>(created);
 		for (const Content::SkillRank &skill : region.skills)
 			knowledge.skills.push_back({skill.skillId, skill.rank});

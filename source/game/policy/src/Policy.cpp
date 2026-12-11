@@ -111,11 +111,12 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 		return Result::UnknownTarget;
 	if (!World::Owns(registry, identities, actor.id, ship))
 		return Result::NotAuthorised;
-	if (set.targetProfit < 0 || set.lossAllowance < 0 || set.thrustBps > World::kFullThrustBps)
+	if (set.targetProfit < 0 || set.lossAllowance < 0 || set.influence < 0 ||
+	    set.thrustBps > World::kFullThrustBps)
 		return Result::InvalidQuantity;
 	registry.emplace_or_replace<World::Policy>(
 	    ship, set.enabled, set.targetProfit, set.lossAllowance, set.thrustBps, set.contracts,
-	    set.leastMarginBps);
+	    set.leastMarginBps, set.influence);
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
 	return Result::Succeeded;
@@ -1380,6 +1381,7 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 		std::string tenderId;
 		std::int64_t total{0};
 		std::int64_t headroom{0};
+		std::int64_t influence{0};
 	};
 	std::vector<Offer> offers;
 	const std::uint64_t free = context.FreeHold();
@@ -1401,8 +1403,17 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 		const std::int64_t total = SaturatingAdd(supply->spent, profit);
 		const double bonded = std::ceil(static_cast<double>(total) * bondRate);
 		const auto bond = SaturatingCast<std::int64_t>(bonded);
-		if (total <= tender.budget && SaturatingAdd(supply->spent, bond) <= balance)
-			offers.push_back({identity.id, total, tender.budget - total});
+
+		// Only a government that can be swayed is paid (L02): an AI's with some corruption.
+		const World::Region &region = registry.get<const World::Region>(
+		    context.rules.identities.Require(Kind::Region, tender.regionId));
+		const std::optional<std::string_view> director =
+		    World::DirectorOf(registry, context.rules.identities, region);
+		const std::int64_t influence =
+		    director && director->empty() && region.corruption > 0.0 ? context.Policy().influence : 0;
+		if (total <= tender.budget &&
+		    SaturatingAdd(SaturatingAdd(supply->spent, bond), influence) <= balance)
+			offers.push_back({identity.id, total, tender.budget - total, influence});
 	}
 	if (offers.empty())
 		return;
@@ -1418,7 +1429,8 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 	}
 	(void)context.Act(
 	    Procurement::kBid, Procurement::kVersion,
-	    Procurement::Bid{offers[chosen].tenderId, companyId, offers[chosen].total, 0});
+	    Procurement::Bid{
+	        offers[chosen].tenderId, companyId, offers[chosen].total, 0, offers[chosen].influence});
 }
 
 
@@ -2156,7 +2168,8 @@ void RegisterTypes()
 		    .Field<&Set::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&Set::thrustBps>("thrustBps", kSaved)
 		    .Field<&Set::contracts>("contracts", kSaved)
-		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved);
+		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved)
+		    .Field<&Set::influence>("influence", kSaved);
 		RegisterType<Retire>("Manifest.Policy.Retire")
 		    .Field<&Retire::principalId>("principalId", kSaved);
 		return true;

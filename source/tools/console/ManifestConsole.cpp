@@ -244,12 +244,13 @@ std::string Describe(const World::Policy &policy)
 	return std::format(
 	    "\n    policy: {}, target {} credits, loss allowance {} credits, {}, contracts {}, least "
 	    "margin "
-	    "{:g}%",
+	    "{:g}%{}",
 	    OnOff(policy.enabled), policy.targetProfit, policy.lossAllowance,
 	    policy.thrustBps == 0
 	        ? std::string{"thrust chosen with each trade"}
 	        : std::format("thrust {:g}%", static_cast<double>(policy.thrustBps) / kBpsPerPercent),
-	    OnOff(policy.contracts), static_cast<double>(policy.leastMarginBps) / kBpsPerPercent);
+	    OnOff(policy.contracts), static_cast<double>(policy.leastMarginBps) / kBpsPerPercent,
+	    policy.influence > 0 ? std::format(", influence {} credits a bid", policy.influence) : "");
 }
 
 
@@ -284,9 +285,12 @@ std::string Describe(const World::Job &job)
 std::string Describe(const Query::BidView &view)
 {
 	const World::Bid &bid = view.bid;
-	return std::format(
+	std::string text = std::format(
 	    "\n  {}: a sealed bid of {} credits on {}, revision {}, accepted at step {} in order {}",
 	    view.bidId, bid.total, bid.tenderId, bid.revision, bid.step, bid.order);
+	if (bid.influence > 0)
+		text += std::format(", {} credits of influence paid", bid.influence);
+	return text;
 }
 
 
@@ -558,13 +562,13 @@ void ManifestConsole::RegisterCommands()
 	    3, 4, [this](Arguments arguments) { return CommandFit(arguments); });
 	RegisterCommand(
 	    "policy",
-	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%]: queues a "
-	    "player's "
-	    "standing trade policy for their ship: the credits a trade must make above its cost, the "
-	    "credits a sale may lose, the thrust of every leg (0, the default, for the job to choose) and "
-	    "whether it bids on tenders (off by default), and the least a trade must make of what its lot "
-	    "costs (0 by default); the principal only when not connected",
-	    4, 8, [this](Arguments arguments) { return CommandPolicy(arguments); });
+	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] "
+	    "[influence]: queues a player's standing trade policy for their ship: the credits a trade "
+	    "must make above its cost, the credits a sale may lose, the thrust of every leg (0, the "
+	    "default, for the job to choose) and whether it bids on tenders (off by default), the least a "
+	    "trade must make of what its lot costs (0 by default), and the credits of influence it may "
+	    "pay on each bid (0, the default, for none); the principal only when not connected",
+	    4, 9, [this](Arguments arguments) { return CommandPolicy(arguments); });
 	RegisterCommand(
 	    "refuel",
 	    "refuel [principal] <ship> on|off: queues whether a journey from a venue first refuels the "
@@ -600,7 +604,8 @@ void ManifestConsole::RegisterCommands()
 	    "tender publish|cancel|bid|withdraw|deliver|abandon [principal] <operands>: queues a "
 	    "region's tender (publish <region> <project> <item> <venue> <totes> <budget> <bid days> "
 	    "<delivery days>; cancel <tender>) or a company's bid, withdrawal, delivery or abandoned "
-	    "contract (bid <tender> <company> <total> [revision]; withdraw <tender> <company>; deliver "
+	    "contract (bid <tender> <company> <total> [revision] [influence]; withdraw <tender> <company>; "
+	    "deliver "
 	    "<tender> <ship>; abandon <tender>); the principal only when not connected",
 	    2, 10, [this](Arguments arguments) { return CommandTender(arguments); });
 	RegisterCommand(
@@ -1247,9 +1252,9 @@ std::string ManifestConsole::CommandFit(Arguments arguments)
 
 std::string ManifestConsole::CommandPolicy(Arguments arguments)
 {
-	constexpr std::array<std::string_view, 7> kNames{"ship",    "on|off", "target", "allowance",
-	                                                 "thrust%", "on|off", "margin%"};
-	constexpr std::size_t kOptional = 3;
+	constexpr std::array<std::string_view, 8> kNames{
+	    "ship", "on|off", "target", "allowance", "thrust%", "on|off", "margin%", "influence"};
+	constexpr std::size_t kOptional = 4;
 
 	// Far past any trade there is.
 	constexpr unsigned kMostMarginPercent = 100'000;
@@ -1261,12 +1266,13 @@ std::string ManifestConsole::CommandPolicy(Arguments arguments)
 	policy.thrustBps = ParseCount(operands, 4, 0, 0, kPercent) * kBpsPerPercent;
 	policy.contracts = operands.size() > 5 && ParseSwitch(operands[5]);
 	policy.leastMarginBps = ParseCount(operands, 6, 0, 0, kMostMarginPercent) * kBpsPerPercent;
+	policy.influence = operands.size() > 7 ? ParseCredits(operands[7]) : 0;
 	return Queue(
 	    arguments, 0, Policy::kSet, Policy::kVersion,
 	    Encode(
 	        Policy::Set{
 	            operands[0], policy.enabled, policy.targetProfit, policy.lossAllowance,
-	            policy.thrustBps, policy.contracts, policy.leastMarginBps},
+	            policy.thrustBps, policy.contracts, policy.leastMarginBps, policy.influence},
 	        Policy::kVersion));
 }
 
@@ -1376,10 +1382,14 @@ std::string ManifestConsole::CommandTender(Arguments arguments)
 	}
 	if (verb == "bid")
 	{
-		constexpr std::array<std::string_view, 4> kNames{"tender", "company", "total", "revision"};
-		const Arguments o = operands(verb, kNames, 1);
+		constexpr std::array<std::string_view, 5> kNames{
+		    "tender", "company", "total", "revision", "influence"};
+		const Arguments o = operands(verb, kNames, 2);
 		return queue(
-		    Pro::kBid, Pro::Bid{o[0], o[1], ParseCredits(o[2]), ParseCount(o, 3, 0, 0, kMostCount)});
+		    Pro::kBid,
+		    Pro::Bid{
+		        o[0], o[1], ParseCredits(o[2]), ParseCount(o, 3, 0, 0, kMostCount),
+		        o.size() > 4 ? ParseCredits(o[4]) : 0});
 	}
 	if (verb == "withdraw")
 	{

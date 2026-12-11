@@ -82,8 +82,10 @@ struct Rules
 	World::Identities *pIdentities{nullptr};
 	const Command::Requests *pRequests{nullptr};
 
-	// The bond's rate, in basis points of a winning total.
+	// The bond's rate, in basis points of a winning total, and the most of a bid's total its influence
+	// can take off its score.
 	std::int64_t bondBps{0};
+	std::int64_t influenceShareBps{0};
 	Trade::Pricer pricer;
 	Content::ProcurementTuning tuning;
 	std::map<std::string, Plan, std::less<>> plans;
@@ -471,6 +473,15 @@ void PruneUntaken(SimWorld &world, const Rules &rules)
 }
 
 
+bool AiRun(const entt::registry &registry, const Rules &rules, const std::string &regionId)
+{
+	const std::optional<std::string_view> director = World::DirectorOf(
+	    registry, *rules.pIdentities,
+	    registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, regionId)));
+	return director && director->empty();
+}
+
+
 // The bond on a winning total: the rate's share of it, rounded up.
 std::int64_t BondOf(std::int64_t total, std::int64_t bps)
 {
@@ -478,23 +489,49 @@ std::int64_t BondOf(std::int64_t total, std::int64_t bps)
 }
 
 
-// An open tender's bidding closed: to its lowest bid, then its earliest accepted, then its company's
-// ID, whose company can fund the bond, moved into the tender's BondAccount, the budget beyond the
-// total returned; unawarded with none. Its bids are dropped either way.
+// A bid's score by kScoreVersion's terms, its region's corruption in basis points.
+std::int64_t Scored(const World::Bid &bid, std::int64_t corruptionBps, std::int64_t shareBps)
+{
+	using Jettison::Math::MulDiv;
+	using Jettison::Math::Round;
+	const std::int64_t swayed =
+	    MulDiv(bid.influence, corruptionBps, Core::kWholeBps, Round::Down).value();
+	const std::int64_t most = MulDiv(bid.total, shareBps, Core::kWholeBps, Round::Down).value();
+	return bid.total - std::min(swayed, most);
+}
+
+
+// An open tender's bidding closed: to its lowest scored bid, then its earliest accepted, then its
+// company's ID, whose company can fund the bond, moved into the tender's BondAccount, the budget
+// beyond the total returned; unawarded with none. Its bids are dropped either way.
 void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 {
 	entt::registry &registry = world.Registry();
 	const std::string id = registry.get<const World::Identity>(entity).id;
-	std::vector<std::tuple<std::int64_t, std::uint64_t, std::uint64_t, std::string, entt::entity>> bids;
+	const std::string &regionId = registry.get<const World::Tender>(entity).regionId;
+	const std::int64_t corruptionBps =
+	    AiRun(registry, rules, regionId)
+	        ? std::llround(
+	              registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, regionId))
+	                  .corruption *
+	              Core::kWholeBps)
+	        : 0;
+
+	// By score, then as the clean tender breaks ties; the companies differ, so the total never decides.
+	std::vector<
+	    std::tuple<std::int64_t, std::uint64_t, std::uint64_t, std::string, std::int64_t, entt::entity>>
+	    bids;
 	for (const auto [bid, placed] : registry.view<const World::Bid>().each())
 		if (placed.tenderId == id)
-			bids.emplace_back(placed.total, placed.step, placed.order, placed.companyId, bid);
+			bids.emplace_back(
+			    Scored(placed, corruptionBps, rules.influenceShareBps), placed.step, placed.order,
+			    placed.companyId, placed.total, bid);
 	std::ranges::sort(bids);
 	World::Award award = bids.empty() ? World::Award::NoBids : World::Award::Unbonded;
 	std::optional<std::size_t> won;
 	for (std::size_t at = 0; at < bids.size() && !won; ++at)
 	{
-		const auto &[total, step, order, companyId, bid] = bids[at];
+		const auto &[score, step, order, companyId, total, bid] = bids[at];
 		if (registry
 		        .get<const World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, companyId))
 		        .balance >= BondOf(total, rules.bondBps))
@@ -507,11 +544,11 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 	std::string companyId;
 	if (won)
 	{
-		total = std::get<0>(bids[*won]);
+		total = std::get<4>(bids[*won]);
 		companyId = std::get<3>(bids[*won]);
 	}
 	for (const auto &each : bids)
-		rules.pIdentities->Destroy(registry, std::get<4>(each));
+		rules.pIdentities->Destroy(registry, std::get<5>(each));
 	World::Tender &tender = registry.get<World::Tender>(entity);
 	tender.award = award;
 	if (!won)
@@ -600,28 +637,54 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 	const std::uint64_t now = world.Clock().Step();
 	if (tender.state != TenderState::Open || now >= tender.bidClose)
 		return Result::Closed;
-	if (bid.total < 1 || bid.total > tender.budget)
+	if (bid.total < 1 || bid.total > tender.budget || bid.influence < 0)
 		return Result::InvalidPrice;
+	if (bid.influence > 0 && !AiRun(registry, rules, tender.regionId))
+		return Result::NotAuthorised;
 	const std::string id = World::BidId(bid.tenderId, bid.companyId);
-	const std::uint64_t order = rules.pRequests->RunningOrder();
-	if (const entt::entity placed = rules.pIdentities->Find(Kind::Bid, id); placed != entt::null)
-	{
-		World::Bid &held = registry.get<World::Bid>(placed);
-		if (bid.revision != held.revision)
-			return Result::StaleRevision;
-		held = {bid.tenderId, bid.companyId, bid.total, held.revision + 1, now, order};
-		return Result::Succeeded;
-	}
-	if (bid.revision != 0)
+	const entt::entity placed = rules.pIdentities->Find(Kind::Bid, id);
+	World::Bid *pHeld = placed != entt::null ? &registry.get<World::Bid>(placed) : nullptr;
+	if (bid.revision != (pHeld != nullptr ? pHeld->revision : 0))
 		return Result::StaleRevision;
-	std::uint32_t placed = 0;
-	for (const auto [other, each] : registry.view<const World::Bid>().each())
-		placed += each.tenderId == bid.tenderId ? 1 : 0;
-	if (placed >= rules.tuning.maxBids)
-		return Result::LimitReached;
-	const entt::entity created = rules.pIdentities->MustCreate(registry, Kind::Bid, id);
-	registry.emplace<World::Bid>(
-	    created, bid.tenderId, bid.companyId, bid.total, std::uint64_t{1}, now, order);
+	if (pHeld == nullptr)
+	{
+		std::uint32_t bids = 0;
+		for (const auto [other, each] : registry.view<const World::Bid>().each())
+			bids += each.tenderId == bid.tenderId ? 1 : 0;
+		if (bids >= rules.tuning.maxBids)
+			return Result::LimitReached;
+	}
+	const std::int64_t paid = pHeld != nullptr ? pHeld->influence : 0;
+	if (bid.influence > Core::kMaxCredits - paid)
+		return Result::InvalidPrice;
+	World::Account &account = registry.get<World::Account>(
+	    rules.pIdentities->Require(Kind::CompanyAccount, bid.companyId));
+	if (account.balance < bid.influence)
+		return Result::InsufficientFunds;
+
+	if (bid.influence > 0)
+	{
+		account.balance -= bid.influence;
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "influence",
+		        .companyId = bid.companyId,
+		        .placeId = tender.regionId,
+		        .credits = -bid.influence});
+	}
+	const World::Bid accepted{
+	    bid.tenderId,
+	    bid.companyId,
+	    bid.total,
+	    pHeld != nullptr ? pHeld->revision + 1 : 1,
+	    now,
+	    rules.pRequests->RunningOrder(),
+	    paid + bid.influence};
+	if (pHeld != nullptr)
+		*pHeld = accepted;
+	else
+		registry.emplace<World::Bid>(
+		    rules.pIdentities->MustCreate(registry, Kind::Bid, id), accepted);
 	return Result::Succeeded;
 }
 
@@ -922,15 +985,6 @@ Result ProjectCancels(
 }
 
 
-bool AiRun(const entt::registry &registry, const Rules &rules, const std::string &regionId)
-{
-	const std::optional<std::string_view> director = World::DirectorOf(
-	    registry, *rules.pIdentities,
-	    registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, regionId)));
-	return director && director->empty();
-}
-
-
 // An AI-run region with nothing under way queues the lowest rank it does not know (L79), of those it
 // could work today with goods some venue makes; of equals, the first by project ID.
 void Develop(entt::registry &registry, const Rules &rules, const std::string &regionId)
@@ -1177,6 +1231,8 @@ std::shared_ptr<Rules> MakeRules(
 	rules->pricer = Trade::MakePricer(world, identities, content);
 	rules->tuning = content.tuning.procurement;
 	rules->bondBps = std::llround(content.tuning.procurement.performanceSecurityRate * Core::kWholeBps);
+	rules->influenceShareBps =
+	    std::llround(content.tuning.procurement.maxInfluenceShare * Core::kWholeBps);
 	const World::Periods periods =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	rules->stepsPerDay = periods.daySteps;
@@ -1273,7 +1329,8 @@ void RegisterTypes()
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)
 		    .Field<&Bid::total>("total", kSaved)
-		    .Field<&Bid::revision>("revision", kSaved);
+		    .Field<&Bid::revision>("revision", kSaved)
+		    .Field<&Bid::influence>("influence", kSaved);
 		RegisterType<Withdraw>("Manifest.Procurement.Withdraw")
 		    .Field<&Withdraw::tenderId>("tenderId", kSaved)
 		    .Field<&Withdraw::companyId>("companyId", kSaved);

@@ -47,18 +47,23 @@ struct Cancel
 
 // The players' command that places or replaces their company's sealed bid on an open tender (D-101):
 // its total in whole credits for all the tender's totes by its delivery close, from 1 to the budget,
-// with no goods or money reserved. A new bid gives revision 0, a replacement the bid's current
-// revision, and each is accepted at its step and request order. Refused, writing nothing, for a tender
-// or company the world does not have (UnknownTarget), another's company (NotAuthorised), a tender
-// closed or run at or past its bid close (Closed), a total outside 1 to the budget (InvalidPrice), a
-// revision not the bid's (StaleRevision), and a new bid on a tender with procurement.maxBids
-// (LimitReached).
+// with no goods or money reserved; and an influence payment (L02), whole credits at least 0, charged
+// to the company's account as the bid is accepted, removed from the economy and never refunded, and
+// added to the bid's, which its company alone sees. A new bid gives revision 0, a replacement the
+// bid's current revision, and each is accepted at its step and request order. Refused, writing
+// nothing, for a tender or company the world does not have (UnknownTarget), another's company
+// (NotAuthorised), a tender closed or run at or past its bid close (Closed), a total outside 1 to the
+// budget or an influence below 0 (InvalidPrice), influence on a tender of a region a player directs,
+// whose government no one sways (NotAuthorised), a revision not the bid's (StaleRevision), a new bid
+// on a tender with procurement.maxBids (LimitReached), an influence the bid cannot hold (InvalidPrice),
+// and an account short of it (InsufficientFunds).
 struct Bid
 {
 	std::string tenderId;
 	std::string companyId;
 	std::int64_t total{0};
 	std::uint64_t revision{0};
+	std::int64_t influence{0};
 };
 
 // The players' command that withdraws their company's bid before the bid close. Refused as Bid is,
@@ -143,11 +148,18 @@ inline constexpr std::string_view kDeliver = "Manifest.Procurement.Deliver";
 inline constexpr std::string_view kAbandon = "Manifest.Procurement.Abandon";
 inline constexpr std::uint32_t kVersion = 1;
 
+// The terms an award scores a bid by (L02), version 1: its total less its region's corruption, in
+// basis points to the nearest, times its influence, rounded down, and never less than its total less
+// procurement.maxInfluenceShare of it, rounded down; a region a player directs has no corruption. A
+// change to the terms takes the next version, so a replay of a world saved under one scores alike.
+inline constexpr std::uint32_t kScoreVersion = 1;
+
 // The tenders' system, by the name the step's table gives it (docs/governance.md, "Where it runs in the
 // step"): after manifest.expiry and before kProjects. Each awarded tender whose delivery close it is,
 // in ID order, ends in default, as Abandon ends it. Then each open tender whose bid close it is, in ID
-// order, is awarded to its lowest bid, then the earliest accepted, then its company's ID, whose company
-// can fund the bond, procurement's rate of the total rounded up, moved into the tender's BondAccount,
+// order, is awarded to its lowest scored bid (kScoreVersion), then the earliest accepted, then its
+// company's ID, whose company can fund the bond, procurement's rate of the total rounded up, moved
+// into the tender's BondAccount,
 // the next bid's otherwise, so an earlier award's bond spends what a later one would need; the budget
 // beyond the total returns to the public account and the delivery window runs from the step. With none
 // it closes unawarded, its budget returned. Its bids are dropped either way, and each region keeps its

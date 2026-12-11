@@ -294,7 +294,9 @@ void RegisterTypes()
 		    .Field<&ProcurementTuning::maxBids>("maxBids", kDefined)
 		    .Field<&ProcurementTuning::keptClosed>("keptClosed", kDefined)
 		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined)
-		    .Field<&ProcurementTuning::mostBudgetTimes>("mostBudgetTimes", kDefined);
+		    .Field<&ProcurementTuning::mostBudgetTimes>("mostBudgetTimes", kDefined)
+		    .Field<&ProcurementTuning::corruption>("corruption", kDefined)
+		    .Field<&ProcurementTuning::maxInfluenceShare>("maxInfluenceShare", kDefined);
 		RegisterEnum<FacilityKind>("Manifest.FacilityKind")
 		    .Value<FacilityKind::Workshop>("Workshop")
 		    .ExpectCount(kFacilityKindCount);
@@ -440,7 +442,8 @@ void RegisterTypes()
 		    .Field<&RegionDefinition::happiness>("happiness", kDefined)
 		    .Field<&RegionDefinition::skills>("skills", kDefined)
 		    .Field<&RegionDefinition::facilities>("facilities", kDefined)
-		    .Field<&RegionDefinition::projects>("projects", kDefined);
+		    .Field<&RegionDefinition::projects>("projects", kDefined)
+		    .Field<&RegionDefinition::corruption>("corruption", kDefined);
 		RegisterType<RegionSelection>("Manifest.RegionSelection")
 		    .Field<&RegionSelection::regionId>("regionId", kDefined);
 		RegisterType<MarketEntry>("Manifest.MarketEntry")

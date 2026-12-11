@@ -1480,7 +1480,7 @@ const std::string kCopper = "RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCoppe
 // provisioned beside it, her policy's contracts on and her target 0, both docked at Jorvik
 // knowing it alone, so the copper tender, bought and delivered there, is the one either can source,
 // and both funded to buy its nine totes. Ada bids in the second step, Nia in the first.
-void Contracting(Hosted &hosted)
+void Contracting(Hosted &hosted, std::int64_t influence = 0)
 {
 	hosted.Fund("Company1", 200'000);
 	hosted.world.Registry().get<World::Policy>(hosted.Ship("Ship1")).targetProfit = 1'000;
@@ -1488,7 +1488,7 @@ void Contracting(Hosted &hosted)
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	hosted.Fund("Company2", 200'000);
 	hosted.Forget(kCassiopea);
-	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true}) == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true, 0, influence}) == Result::Succeeded);
 }
 
 
@@ -1540,6 +1540,43 @@ TEST_CASE(
 	CHECK(hosted.Job("Ship2").tenderId != kCopper);
 	CHECK(hosted.Job("Ship2").totes == 0);
 	CHECK(hosted.Job("Ship1").tenderId != kCopper);
+}
+
+
+TEST_CASE("A job pays influence on a bid only from its policy's allowance, and only where it can sway")
+{
+	const auto bidOf = [](Hosted &hosted, const std::string &companyId)
+	{
+		return hosted.world.Registry().get<World::Bid>(
+		    hosted.Find(Kind::Bid, World::BidId(kCopper, companyId)));
+	};
+	const auto credits = [](Hosted &hosted)
+	{
+		return hosted.world.Registry()
+		    .get<World::Account>(hosted.Find(Kind::CompanyAccount, "Company2"))
+		    .balance;
+	};
+
+	// No allowance, the default, pays nothing, though Glaukos East's government can be swayed.
+	Hosted clean{Governed()};
+	Contracting(clean);
+	CHECK(bidOf(clean, "Company2").influence == 0);
+	CHECK(bidOf(clean, "Company1").influence == 0);
+
+	Hosted paying{Governed()};
+	Contracting(paying, 500);
+	CHECK(bidOf(paying, "Company2").influence == 500);
+	CHECK(bidOf(paying, "Company2").total == bidOf(clean, "Company2").total);
+	CHECK(credits(paying) == credits(clean) - 500);
+
+	// A government with no corruption is not paid.
+	Hosted honest{Governed()};
+	honest.world.Registry()
+	    .get<World::Region>(honest.Find(Kind::Region, "RegionGlaukosEast"))
+	    .corruption = 0.0;
+	Contracting(honest, 500);
+	CHECK(bidOf(honest, "Company2").influence == 0);
+	CHECK(honest.SetPolicy(kAda, {"Ship2", true, 0, 0, 0, true, 0, -1}) == Result::InvalidQuantity);
 }
 
 

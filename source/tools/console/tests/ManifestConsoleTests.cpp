@@ -846,7 +846,8 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	for (const std::string command :
 	     {"policy", "policy Ada Ship1 on", "policy Ada Ship1 maybe 0 0", "policy Ada Ship1 on -1 0",
 	      "policy Ada Ship1 on 0 0 101", "policy Ada Ship1 on 0 0 50 perhaps",
-	      "policy Ada Ship1 on 0 0 50 on thin", "policy Ada Ship1 on 0 0 50 on 5 1", "refuel Ada Ship1",
+	      "policy Ada Ship1 on 0 0 50 on thin", "policy Ada Ship1 on 0 0 50 on 5 -1",
+	      "policy Ada Ship1 on 0 0 50 on 5 1 1", "refuel Ada Ship1",
 	      "refuel Ada Ship1 sometimes"})
 	{
 		CAPTURE(command);
@@ -907,7 +908,8 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	      "tender publish Ada R P I V 1 100 0 3",
 	      "tender bid Ada T Company1",
 	      "tender bid Ada T C 5 x",
-	      "tender bid Ada T C 5 1 2",
+	      "tender bid Ada T C 5 1 -2",
+	      "tender bid Ada T C 5 1 2 3",
 	      "tender withdraw Ada T",
 	      "tender deliver Ada T",
 	      "tender abandon"})
@@ -1023,11 +1025,12 @@ TEST_CASE("Manifest console: a company bids on a tender, sealed in its view, and
 	    std::format(": a sealed bid of 50000 credits on {}, revision 1, accepted at step ", tender);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, bid);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, tender + ": RegionGlaukosEast for");
-	Execute(session, std::format("tender bid Ada {} Company1 40000 1", tender));
+	Execute(session, std::format("tender bid Ada {} Company1 40000 1 7", tender));
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Bid: Succeeded");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text,
 	    std::format(": a sealed bid of 40000 credits on {}, revision 2,", tender));
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", 7 credits of influence paid");
 	Execute(session, std::format("tender bid Ada {} Company1 30000 1", tender));
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Procurement.Bid: StaleRevision");
 

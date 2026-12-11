@@ -120,6 +120,10 @@ struct Region
 	bool basicIncomeOn{false};
 	std::int64_t basicIncome{0};
 
+	// Its government's corruption trait, 0 to 1 (L02): how far an influence payment sways its tenders'
+	// awards. Authored, never a player's to set, and kept by whoever governs it.
+	double corruption{0.0};
+
 	bool operator==(const Region &) const = default;
 };
 
@@ -272,8 +276,9 @@ std::int64_t Owed(const Tender &tender);
 
 // A company's sealed bid on an open tender (D-101), seen by its company's principal alone: its total
 // in whole credits for all the tender's totes by its delivery close, from 1 to its budget; its
-// revision, from 1, the next for each replacement; and the step and the global request order it was
-// last accepted at, by which the earlier of two equal totals wins.
+// revision, from 1, the next for each replacement; the step and the global request order it was
+// last accepted at, by which the earlier of two equal scores wins; and the whole credits of influence
+// its company has paid on it, at least 0 (L02).
 struct Bid
 {
 	std::string tenderId;
@@ -282,6 +287,7 @@ struct Bid
 	std::uint64_t revision{0};
 	std::uint64_t step{0};
 	std::uint64_t order{0};
+	std::int64_t influence{0};
 
 	bool operator==(const Bid &) const = default;
 };
@@ -919,8 +925,9 @@ inline constexpr std::uint32_t kFullThrustBps = 10000;
 // a trade's estimate must be above and a sale must recover beyond its lot's cost and charges, and the
 // whole credits below that the owner allows a lot to sell for, each at least 0; the thrust every
 // leg flies (D-107), at most kFullThrustBps, 0 for the job to choose one with each trade; whether
-// the job bids on tenders and works the contracts it wins (D-101); and the least a trade's estimate
-// must make of what its lot costs, in basis points (D-135).
+// the job bids on tenders and works the contracts it wins (D-101); the least a trade's estimate
+// must make of what its lot costs, in basis points (D-135); and the whole credits of influence it may
+// pay on each bid, at least 0, none by default (L02).
 struct Policy
 {
 	bool enabled{false};
@@ -929,6 +936,7 @@ struct Policy
 	std::uint32_t thrustBps{0};
 	bool contracts{false};
 	std::uint32_t leastMarginBps{0};
+	std::int64_t influence{0};
 
 	bool operator==(const Policy &) const = default;
 };

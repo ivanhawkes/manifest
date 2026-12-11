@@ -93,6 +93,8 @@ regions:
     planetId: PlanetGlaukos
     civilisationId: CivilisationGlaukos
     governorId: OrganisationGlaukosWestCouncil
+    # A council that can be bought (L02).
+    corruption: 0.7
     population: 25000
     householdFunds: 5000000
     publicFunds: 1000000

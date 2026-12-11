@@ -113,6 +113,8 @@ regions:
     planetId: PlanetPhestos
     civilisationId: CivilisationAlbaMiners
     governorId: "OrganisationPhestosDeepsBoard"
+    # Boards that can be bought (L02).
+    corruption: 0.6
     population: 6000
     householdFunds: 3000000
     publicFunds: 1000000
@@ -183,6 +185,7 @@ regions:
     planetId: PlanetBriseis
     civilisationId: CivilisationAlbaMiners
     governorId: "OrganisationBriseisSaltworksBoard"
+    corruption: 0.8
     population: 6000
     householdFunds: 2500000
     publicFunds: 800000
