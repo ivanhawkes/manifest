@@ -26,6 +26,8 @@ settlement so ordinary fills and reservations round as specified.
   returned 1,243 and 1,258 for the two cases. Read the maker fill and the reservation debit in `Post`.
 - **Effort:** medium, in the price-to-credit conversion, trade tests and the pricing document.
 
+**Fixed 2026-12-11** (`Cost` multiplies the raw price by the units exactly in 128 bits and rounds once, a half up, so the furs cost 1,244 and 1,257 a tote and a buy funded to the credit rests, both failing before; the units are a whole count as it is or their decimal to 15 significant digits, not the binary significand proposed, which read an authored 0.0975 a tote as 0.0975000000000000033 and reserved 40 credits for a 39-credit tote in the governance fixture).
+
 ### 2. [resilience] [medium] The stat table can silently omit a newly added effect stat
 
 - **Where:** `source/game/types/include/manifest/types/EffectTypes.h:52` and `:134` (`EffectStat`,

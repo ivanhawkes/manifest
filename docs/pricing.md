@@ -221,15 +221,17 @@ request before writing anything.
 
 | Amount | Rule |
 | --- | --- |
-| A fill's gross | The maker's price times the units in the totes filled, rounded to the nearest credit. |
+| A fill's gross | The maker's price times the units in the totes filled, rounded to the nearest credit, a half up. |
 | A listing fee | `market.listingFeeBps` (40) basis points of the gross, rounded up, from each side, paid to the venue's account. |
 | A buy's reservation | `PerTote` times the totes: a tote's cost at the limit, rounded up, plus its fee. |
 | What a buy gets back | Whatever escrow is left once it fills, is cancelled or expires. |
 
 Reserving a tote at a time, each rounded up, means the escrow always covers a fill of any split at
-or below the limit. The mixed product is `price.ToDouble() × units` in doubles, checked finite
-and in range before it is narrowed to an integer. Units per tote are the item's
-`unitsPerCubicMetre` over 8 ([D-087](decision-ledger.md#d-087)). How the fills themselves are
+or below the limit. The product is exact: a whole count of units is taken as it is and any other
+is read as its decimal to 15 significant digits, the most every decimal keeps through a double, so an
+authored 18.75 or 0.0975 a tote, or a whole number of totes of it, counts as written. That times the
+raw price is held in 128 bits and rounded once, and an amount past the ledger is none. Units per
+tote are the item's `unitsPerCubicMetre` over 8 ([D-087](decision-ledger.md#d-087)). How the fills themselves are
 chosen is in
 [trading](trading.md).
 

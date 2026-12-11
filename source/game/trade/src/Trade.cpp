@@ -1,6 +1,8 @@
 #include <manifest/trade/Trade.h>
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -15,6 +17,7 @@
 #include <span>
 #include <stdexcept>
 #include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -420,15 +423,88 @@ std::optional<std::int64_t> Fee(std::int64_t gross, int feeBps)
 }
 
 
+namespace
+{
+// The significant digits a count of units is read to: every decimal of this many digits survives a
+// trip through a double, so an authored quantity, or a whole number of totes of it, reads as authored.
+constexpr int kUnitDigits = std::numeric_limits<double>::digits10;
+
+// The decimal places of a raw price.
+constexpr int kPriceDigits = 6;
+
+// One past the largest whole count of units 64 bits hold, exactly 2^64.
+constexpr double kPastWholeUnits =
+    static_cast<double>(std::uint64_t{1} << (std::numeric_limits<std::uint64_t>::digits - 1)) * 2.0;
+
+// The largest power of 10 in 128 bits. A raw price times a count, whole or of 15 digits, is under
+// 2^127, so divided by more than this it is under half a credit.
+constexpr int kMaxPowerOfTen = 38;
+
+
+unsigned __int128 PowerOfTen(int exponent)
+{
+	unsigned __int128 power = 1;
+	for (int at = 0; at < exponent; ++at)
+		power *= 10;
+	return power;
+}
+} // namespace
+
+
 // Whole credits for a count of the item's units at a price: the price times the units, rounded up
-// or to the nearest.
+// or to the nearest, a half up. A whole count is taken as it is and any other read as its decimal to
+// 15 significant digits, so the product is exact in 128 bits and rounded once (D-083).
 std::optional<std::int64_t> Cost(std::int64_t price, double units, bool roundUp)
 {
-	const double value = Decimal::FromRaw(price).ToDouble() * units;
-	const double whole = roundUp ? std::ceil(value) : std::round(value);
+	if (price < 0 || !std::isfinite(units) || units < 0.0)
+		return std::nullopt;
 
-	// 2^63 is exactly representable; INT64_MAX rounds up to it.
-	if (!std::isfinite(whole) || whole < 0.0 || whole >= 0x1p63)
+	// The units as a whole count times 10 to a power, then the credits as the product times 10 to it.
+	unsigned __int128 product = 0;
+	int power = -kPriceDigits;
+	if (units == std::floor(units) && units < kPastWholeUnits)
+		product = static_cast<std::uint64_t>(units);
+	else
+	{
+		// "d.dddddddddddddde+dd", rounded as printf rounds, which every standard library does alike.
+		std::array<char, 32> text{};
+		const std::to_chars_result written = std::to_chars(
+		    text.data(), text.data() + text.size(), units, std::chars_format::scientific,
+		    kUnitDigits - 1);
+		JETTISON_VERIFY(written.ec == std::errc{});
+		const char *pAt = text.data();
+		for (; *pAt != 'e'; ++pAt)
+			if (*pAt != '.')
+				product = product * 10 + static_cast<unsigned>(*pAt - '0');
+		int exponent = 0;
+		JETTISON_VERIFY(std::from_chars(pAt + 2, written.ptr, exponent).ec == std::errc{});
+		power += (pAt[1] == '-' ? -exponent : exponent) - (kUnitDigits - 1);
+	}
+	product *= static_cast<std::uint64_t>(price);
+	if (product == 0)
+		return 0;
+
+	if (power >= 0)
+	{
+		for (int at = 0; at < power; ++at)
+		{
+			if (product > static_cast<unsigned __int128>(Core::kMaxCredits))
+				return std::nullopt;
+			product *= 10;
+		}
+		if (product > static_cast<unsigned __int128>(Core::kMaxCredits))
+			return std::nullopt;
+		return static_cast<std::int64_t>(product);
+	}
+	if (-power > kMaxPowerOfTen)
+		return roundUp ? 1 : 0;
+
+	const unsigned __int128 divisor = PowerOfTen(-power);
+	unsigned __int128 whole = product / divisor;
+	const unsigned __int128 rest = product % divisor;
+	if (roundUp ? rest != 0 : rest >= divisor - rest)
+		++whole;
+	if (whole > static_cast<unsigned __int128>(Core::kMaxCredits))
 		return std::nullopt;
 	return static_cast<std::int64_t>(whole);
 }
@@ -737,8 +813,8 @@ Result Post(SimWorld &world, const Rules &rules, World::Order order, bool rests 
 		const std::optional<std::int64_t> buyerFee = gross ? Fee(*gross, buy.feeBps) : std::nullopt;
 		const std::optional<std::int64_t> sellerFee = gross ? Fee(*gross, sell.feeBps) : std::nullopt;
 
-		// Past a double's exact range a whole fill can cost more than the escrow its totes reserved,
-		// as can a loaded buy's: refused, the ledger not yet committed.
+		// The units of a whole fill are a double product of the totes, which can round up past what its
+		// totes reserved: refused, the ledger not yet committed.
 		if (!buyerFee || !sellerFee || *gross > buy.escrow || *buyerFee > buy.escrow - *gross)
 			return Result::InvalidPrice;
 		buy.escrow -= *gross + *buyerFee;

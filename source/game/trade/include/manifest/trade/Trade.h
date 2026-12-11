@@ -130,9 +130,10 @@ inline constexpr std::string_view kObserve = "manifest.observe";
 
 // The market price rules (docs/pricing.md, "From a price to credits"), in whole credits, none for an
 // amount the ledger cannot hold. Fee is a gross's listing fee at the rate in basis points, rounded up;
-// Cost a count of an item's units at a price, raw microcredits per unit, rounded up or to the nearest,
-// as a fill's gross is; and PerTote what a buy order at the limit holds in escrow for each tote, a
-// tote's cost rounded up and its fee.
+// Cost a count of an item's units at a price, raw microcredits per unit, the units read to 15
+// significant digits and the product rounded once, up or to the nearest, a half up, as a fill's gross
+// is; and PerTote what a buy order at the limit holds in
+// escrow for each tote, a tote's cost rounded up and its fee.
 std::optional<std::int64_t> Fee(std::int64_t gross, int feeBps);
 
 std::optional<std::int64_t> Cost(std::int64_t price, double units, bool roundUp);

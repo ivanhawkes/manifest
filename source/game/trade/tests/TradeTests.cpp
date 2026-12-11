@@ -292,6 +292,41 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "A fill and a reservation are a tote's exact cost rounded once, so a buy funded to the credit "
+    "rests")
+{
+	// A tote is 18.75 furs. At 66.32 a fur it costs 1,243.5, a half credit that rounds up; at 67.04
+	// exactly 1,257, which a buy reserves with its fee of 6.
+	CHECK(Cost(66'320'000, 18.75, false) == 1'244);
+	CHECK(Cost(66'320'000, 18.75, true) == 1'244);
+	CHECK(Cost(67'040'000, 18.75, false) == 1'257);
+	CHECK(Cost(67'040'000, 18.75, true) == 1'257);
+	CHECK(PerTote(67'040'000, 18.75, 40) == 1'263);
+
+	// Units a double holds a shade over their decimal, an authored 0.0975 a tote and three tenths
+	// reached by a product, cost their decimal.
+	CHECK(Cost(400'000'000, 0.0975, true) == 39);
+	CHECK(Cost(10'000'000, 0.1 * 3.0, true) == 3);
+
+	Hosted hosted;
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyA"))
+	    .balance = 1'263;
+	REQUIRE(hosted.Place(kAda, Side::Buy, 1, 67'040'000) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 0);
+	CHECK(hosted.Placed("CompanyA", 1)->second.escrow == 1'263);
+
+	// Bea's tote resting at 66.32 fills a bid above it at her price: 1,244 less a fee of 5 to her.
+	Hosted filled;
+	filled.Give("CompanyB", 1);
+	REQUIRE(filled.Place(kBea, Side::Sell, 1, 66'320'000) == Result::Succeeded);
+	REQUIRE(filled.Place(kAda, Side::Buy, 1, 67'000'000) == Result::Succeeded);
+	CHECK(filled.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 + 1'244 - 5);
+	CHECK(filled.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 1'244 - 5);
+}
+
+
 TEST_CASE("A sell's reserved totes cannot load, and come back when it is cancelled")
 {
 	Hosted hosted;
@@ -621,9 +656,12 @@ TEST_CASE("An order life or a turn that is not whole steps refuses to start")
 }
 
 
-TEST_CASE("A fill dearer than its buy's escrow is refused, and a buy short of escrow does not load")
+TEST_CASE(
+    "A whole fill near the ledger's limit costs no more than its escrow, and a buy short of escrow "
+    "does not load")
 {
-	// Past a double's exact range, a whole fill of these totes costs more than their escrow.
+	// Priced through a double, a whole fill of these totes cost more than their escrow and was refused;
+	// exact, it is at most the totes' reservations, each a tote's cost rounded up.
 	constexpr std::int64_t kLimit = 8'701'630'661'466'666'692;
 	constexpr std::uint64_t kTotes = 33'072;
 	Hosted hosted;
@@ -632,9 +670,9 @@ TEST_CASE("A fill dearer than its buy's escrow is refused, and a buy short of es
 	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyA"))
 	    .balance = std::numeric_limits<std::int64_t>::max();
 	REQUIRE(hosted.Place(kBea, Side::Sell, kTotes, kLimit) == Result::Succeeded);
-	const auto before = hosted.Now();
-	CHECK(hosted.Place(kAda, Side::Buy, kTotes, kLimit) == Result::InvalidPrice);
-	CHECK(hosted.Now() == before);
+	CHECK(hosted.Place(kAda, Side::Buy, kTotes, kLimit) == Result::Succeeded);
+	CHECK(hosted.Held(Kind::Company, "CompanyA").available == kTotes);
+	CHECK_FALSE(hosted.Placed("CompanyA", 1));
 
 	Hosted resting;
 	REQUIRE(resting.Place(kAda, Side::Buy, 1, Credits(100)) == Result::Succeeded);
