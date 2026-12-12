@@ -1717,12 +1717,20 @@ void RegisterTypes()
 		    .Field<&FundExpedition::venueId>("venueId", kSaved)
 		    .Field<&FundExpedition::jumpPoint>("jumpPoint", kSaved)
 		    .Field<&FundExpedition::targetSystemId>("targetSystemId", kSaved)
-		    .Field<&FundExpedition::targetJumpPoint>("targetJumpPoint", kSaved);
+		    .Field<&FundExpedition::targetJumpPoint>("targetJumpPoint", kSaved)
+		    .Field<&FundExpedition::regionId>("regionId", kSaved);
 		RegisterType<DeliverExpedition>("Manifest.Company.DeliverExpedition")
 		    .Field<&DeliverExpedition::expeditionId>("expeditionId", kSaved)
 		    .Field<&DeliverExpedition::shipId>("shipId", kSaved);
 		RegisterType<LaunchExpedition>("Manifest.Company.LaunchExpedition")
 		    .Field<&LaunchExpedition::expeditionId>("expeditionId", kSaved);
+		RegisterType<CancelExpedition>("Manifest.Company.CancelExpedition")
+		    .Field<&CancelExpedition::expeditionId>("expeditionId", kSaved);
+		RegisterType<ExtendExpedition>("Manifest.Company.ExtendExpedition")
+		    .Field<&ExtendExpedition::expeditionId>("expeditionId", kSaved);
+		RegisterType<RaiseExpeditionCap>("Manifest.Company.RaiseExpeditionCap")
+		    .Field<&RaiseExpeditionCap::expeditionId>("expeditionId", kSaved)
+		    .Field<&RaiseExpeditionCap::credits>("credits", kSaved);
 		RegisterType<SetPairBans>("Manifest.Company.SetPairBans")
 		    .Field<&SetPairBans::expeditionId>("expeditionId", kSaved)
 		    .Field<&SetPairBans::banned>("banned", kSaved);

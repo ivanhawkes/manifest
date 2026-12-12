@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include <manifest/content/Content.h>
 #include <manifest/world/Identities.h>
@@ -86,4 +87,12 @@ bool Admits(
 void Close(
     Jettison::Sim::SimWorld &world, const Identities &identities, entt::entity ship,
     BookingOutcome outcome);
+
+// Starts a preparing expedition's origin gate once its Stock at its venue holds all of the inputs, its
+// equipment (L09), whoever delivered them, its company's ships or a government's tenders (L88): the
+// Stock consumed and the work begun in this step, Building, raised as "expedition-building". Whether
+// it started.
+bool Equip(
+    Jettison::Sim::SimWorld &world, entt::entity expedition,
+    const std::vector<Content::ItemTotes> &inputs);
 } // namespace Manifest::World

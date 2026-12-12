@@ -35,9 +35,10 @@ void RegisterConcessions(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content, Observed observed);
 
-// Registers FundExpedition, DeliverExpedition and LaunchExpedition (L09), and returns what advances the
-// expeditions as the running clock is observed. The identities, the fleet and the content must
-// outlive the world.
+// Registers FundExpedition, DeliverExpedition and LaunchExpedition (L09), SetPairBans and
+// SetPairOutage (L10), and CancelExpedition, ExtendExpedition and RaiseExpeditionCap (L88), and returns
+// what advances the expeditions as the running clock is observed. The identities, the fleet and the
+// content must outlive the world.
 Observed RegisterExpeditions(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Travel::Fleet &fleet, const Content::ContentSet &content);

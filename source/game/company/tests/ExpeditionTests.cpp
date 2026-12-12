@@ -21,11 +21,14 @@
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
+#include <manifest/procurement/Procurement.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/space/Routes.h>
 #include <manifest/space/StarSystem.h>
+#include <manifest/trade/Economy.h>
+#include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -39,6 +42,7 @@ using Manifest::World::ExpeditionPhase;
 using Manifest::World::Kind;
 namespace Company = Manifest::Company;
 namespace Content = Manifest::Content;
+namespace Procurement = Manifest::Procurement;
 namespace Space = Manifest::Space;
 namespace World = Manifest::World;
 
@@ -72,6 +76,11 @@ constexpr std::string_view kRivalSite = "GateExpedition2";
 constexpr std::string_view kFrontier = "SystemFrontier1";
 constexpr std::string_view kFrontierGate = "GateFrontier1B";
 constexpr std::string_view kFrontierRegion = "RegionFrontier1B";
+
+// The region Birka serves, beside Bifrost on Ariadne, whose government a player may buy to sponsor an
+// expedition (L88), and Birka, which prices every piece of its equipment, fusion pellets included.
+constexpr std::string_view kRegion = "RegionAriadneBirka";
+constexpr std::string_view kPublicOrigin = "VenueBirka";
 
 constexpr std::int64_t kWealth = 10'000'000;
 constexpr std::uint64_t kHour = 3'600'000;
@@ -142,8 +151,189 @@ struct Hosted
 		return Run(
 		    actor, Company::kFundExpedition,
 		    Company::FundExpedition{
-		        companyId, std::string{venueId}, std::string{jumpPoint}, std::string{targetSystemId},
-		        std::string{targetJumpPoint}});
+		        companyId,
+		        std::string{venueId},
+		        std::string{jumpPoint},
+		        std::string{targetSystemId},
+		        std::string{targetJumpPoint},
+		        {}});
+	}
+
+
+	// A government's (L88), Birka's region's by default, to Pylos.
+	Result FundPublic(
+	    const Actor &actor = kAda, std::string_view regionId = kRegion,
+	    std::string_view venueId = kPublicOrigin, std::string_view jumpPoint = kOriginGate)
+	{
+		return Run(
+		    actor, Company::kFundExpedition,
+		    Company::FundExpedition{
+		        {},
+		        std::string{venueId},
+		        std::string{jumpPoint},
+		        std::string{kPylos},
+		        std::string{kPylosGate},
+		        std::string{regionId}});
+	}
+
+
+	// Ada buys Birka's region for her company, whose government she then directs, as rich as kWealth
+	// after, as its treasury is.
+	void Govern()
+	{
+		const std::optional<std::int64_t> price = World::RegionPrice(
+		    world.Registry(), services.identities, Find(Kind::Region, std::string{kRegion}), 0);
+		REQUIRE(price);
+		Balance("Company1") = *price;
+		REQUIRE(
+		    Run(kAda, Company::kBuy, Company::Buy{std::string{kRegion}, "Company1", *price}) ==
+		    Result::Succeeded);
+		Balance("Company1") = kWealth;
+		Treasury() = kWealth;
+	}
+
+
+	std::int64_t &Treasury()
+	{
+		return world.Registry()
+		    .get<World::Account>(Find(Kind::PublicAccount, std::string{kRegion}))
+		    .balance;
+	}
+
+
+	// The tender's ID for the item that is open for the expedition.
+	std::string OpenTender(std::string_view itemId, const std::string &expeditionId = "Expedition1")
+	{
+		for (const auto [entity, identity, tender] :
+		     world.Registry().view<const World::Identity, const World::Tender>().each())
+			if (tender.projectId == expeditionId && tender.itemId == itemId &&
+			    tender.state == World::TenderState::Open)
+				return identity.id;
+		FAIL("no tender open for ", itemId);
+		return {};
+	}
+
+
+	// What the AI issuer would offer for the goods at the expedition's venue, at its premium.
+	std::int64_t Offer(const Content::ItemTotes &good)
+	{
+		const std::optional<std::int64_t> price =
+		    Manifest::Trade::MakePricer(world, services.identities, Contents())
+		        .tenderPrice(world, kPublicOrigin, good.itemId);
+		REQUIRE_MESSAGE(price, good.itemId);
+		const auto item = std::ranges::find(
+		    Contents().gameMode.items, good.itemId, &Manifest::Core::ItemNode::itemId);
+		REQUIRE(item != Contents().gameMode.items.end());
+		const std::optional<std::int64_t> budget = Manifest::Trade::Budget(
+		    *price, static_cast<double>(good.totes) * Content::UnitsPerTote(*item),
+		    Contents().tuning.expeditions.priorityPremium);
+		REQUIRE(budget);
+		return *budget;
+	}
+
+
+	// The government tenders the goods for its expedition at its venue for the budget, and once it is
+	// published Bea's company bids all of it.
+	Result Publish(const Content::ItemTotes &good, std::int64_t budget)
+	{
+		const Content::ProcurementTuning &procurement = Contents().tuning.procurement;
+		const Result published =
+		    Run(kAda, Procurement::kPublish,
+		        Procurement::Publish{
+		            std::string{kRegion}, "Expedition1", good.itemId, std::string{kPublicOrigin},
+		            good.totes, budget, procurement.minBidDays, procurement.maxDeliveryDays},
+		        Procurement::kVersion);
+		if (published == Result::Succeeded)
+			REQUIRE(
+			    Run(kBea, Procurement::kBid,
+			        Procurement::Bid{OpenTender(good.itemId), "Company2", budget, 0, 0},
+			        Procurement::kVersion) == Result::Succeeded);
+		return published;
+	}
+
+
+	// Each of the goods tendered at its offer and bid on: what the budgets came to.
+	std::int64_t Tender(const std::vector<Content::ItemTotes> &goods)
+	{
+		std::int64_t budgets = 0;
+		for (const Content::ItemTotes &good : goods)
+		{
+			const std::int64_t budget = Offer(good);
+			REQUIRE(Publish(good, budget) == Result::Succeeded);
+			budgets += budget;
+		}
+		return budgets;
+	}
+
+
+	// Passes the tenders' bid close, each awarded as the step at it runs.
+	void Award()
+	{
+		std::uint64_t close = 0;
+		for (const auto [entity, tender] : world.Registry().view<const World::Tender>().each())
+			if (tender.state == World::TenderState::Open)
+				close = std::max(close, tender.bidClose);
+		PassTo(close + 1);
+	}
+
+
+	// Fixture bootstrap: Bea's ship docked at the government's origin with the tender's goods aboard as
+	// it delivers them to the contract, then back where it was.
+	Result Supply(const std::string &tenderId)
+	{
+		const World::Tender &tender =
+		    world.Registry().get<const World::Tender>(Find(Kind::Tender, tenderId));
+		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship2"));
+		const std::string was = ship.dockedAt;
+		ship.dockedAt = kPublicOrigin;
+		world.Registry().get<World::Cargo>(Find(Kind::Ship, "Ship2")).lots = {
+		    {tender.itemId, tender.totes}};
+		const Result result =
+		    Run(kBea, Procurement::kDeliver, Procurement::Deliver{tenderId, "Ship2"},
+		        Procurement::kVersion);
+		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship2")).dockedAt = was;
+		return result;
+	}
+
+
+	// Each awarded tender's goods supplied, in ID order.
+	void SupplyAll()
+	{
+		std::vector<std::string> awarded;
+		for (const auto [entity, identity, tender] :
+		     world.Registry().view<const World::Identity, const World::Tender>().each())
+			if (tender.state == World::TenderState::Awarded)
+				awarded.push_back(identity.id);
+		std::ranges::sort(awarded);
+		for (const std::string &id : awarded)
+			REQUIRE(Supply(id) == Result::Succeeded);
+	}
+
+
+	Result Cancel(const Actor &actor = kAda, const std::string &expeditionId = "Expedition1")
+	{
+		return Run(actor, Company::kCancelExpedition, Company::CancelExpedition{expeditionId});
+	}
+
+
+	Result Extend(const Actor &actor = kAda, const std::string &expeditionId = "Expedition1")
+	{
+		return Run(actor, Company::kExtendExpedition, Company::ExtendExpedition{expeditionId});
+	}
+
+
+	Result Raise(
+	    std::int64_t credits, const Actor &actor = kAda,
+	    const std::string &expeditionId = "Expedition1")
+	{
+		return Run(
+		    actor, Company::kRaiseExpeditionCap, Company::RaiseExpeditionCap{expeditionId, credits});
+	}
+
+
+	std::uint64_t DaySteps() const
+	{
+		return World::PeriodsOf(world.FixedStep(), Contents().tuning.economy.intervalSeconds).daySteps;
 	}
 
 
@@ -217,6 +407,8 @@ struct Hosted
 		const Result result =
 		    Run(actor, Company::kDeliverExpedition, Company::DeliverExpedition{expeditionId, shipId});
 		world.Registry().get<World::Ship>(Find(Kind::Ship, shipId)).dockedAt = was;
+		if (result != Result::Succeeded)
+			world.Registry().get<World::Cargo>(Find(Kind::Ship, shipId)).lots.clear();
 		return result;
 	}
 
@@ -403,6 +595,28 @@ struct Hosted
 		             : Space::PlotRoute(Contents().galaxy, from, to, crossing);
 	}
 };
+
+
+// The event replayed from a save before it lands on the same world, and a save after it loads as it
+// is.
+void Either(Hosted &hosted, const auto &event)
+{
+	const auto reloaded = [](const std::vector<std::byte> &save)
+	{
+		auto loaded = std::make_unique<Hosted>();
+		loaded->world.Load(save);
+		return loaded;
+	};
+	const std::vector<std::byte> before = hosted.world.Save();
+	REQUIRE(event(hosted) == Result::Succeeded);
+	const auto replayed = reloaded(before);
+	REQUIRE(event(*replayed) == Result::Succeeded);
+	CHECK(replayed->world.StateHash() == hosted.world.StateHash());
+	CHECK(replayed->Expedition() == hosted.Expedition());
+	const auto loaded = reloaded(hosted.world.Save());
+	CHECK(loaded->world.StateHash() == hosted.world.StateHash());
+	CHECK(loaded->Expedition() == hosted.Expedition());
+}
 } // namespace
 
 
@@ -595,6 +809,17 @@ TEST_CASE("A save whose expedition breaks its rules does not load")
 	refused();
 	expedition = kept;
 	expedition.phase = ExpeditionPhase::Building;
+	refused();
+
+	// Both sponsors, no deadline, or credits held once cancelled (L88).
+	expedition = kept;
+	expedition.regionId = kRegion;
+	refused();
+	expedition = kept;
+	expedition.deadline = 0;
+	refused();
+	expedition = kept;
+	expedition.phase = ExpeditionPhase::Cancelled;
 	refused();
 }
 
@@ -1322,4 +1547,285 @@ TEST_CASE("An expedition opens a generated system, whose empty frontier a colony
 	    World::PeriodsOf(hosted.world.FixedStep(), hosted.Contents().tuning.economy.intervalSeconds);
 	hosted.PassTo(hosted.world.Clock().Step() + (2 * periods.daySteps));
 	CHECK(registry.get<const World::Region>(region).population == colony.founders);
+}
+
+
+TEST_CASE(
+    "A government funds an expedition from its treasury, tenders its equipment and owns it in public")
+{
+	Hosted hosted;
+	const Content::ExpeditionTuning &tuning = hosted.Contents().tuning.expeditions;
+	const Content::ProcurementTuning &procurement = hosted.Contents().tuning.procurement;
+	entt::registry &registry = hosted.world.Registry();
+	const std::int64_t held = tuning.services * (10'000 + tuning.contingencyBps) / 10'000;
+	const std::int64_t mobilisation = tuning.services * tuning.mobilisationBps / 10'000;
+	const std::int64_t services = tuning.services - mobilisation;
+
+	// Only the principal directing a region's government sponsors for it, and one sponsor at a time.
+	CHECK(hosted.FundPublic() == Result::NotAuthorised);
+	CHECK(
+	    hosted.Run(
+	        kAda, Company::kFundExpedition,
+	        Company::FundExpedition{
+	            "Company1", std::string{kOrigin}, std::string{kOriginGate}, std::string{kPylos},
+	            std::string{kPylosGate}, std::string{kRegion}}) == Result::UnknownTarget);
+	CHECK(hosted.FundPublic(kAda, "RegionNowhere") == Result::UnknownTarget);
+	hosted.Govern();
+	CHECK(hosted.FundPublic(kBea) == Result::NotAuthorised);
+
+	// From a venue serving its region, from its treasury alone, never its director's company's.
+	CHECK(hosted.FundPublic(kAda, kRegion, kRivalOrigin, kTargetGate) == Result::WrongVenue);
+	hosted.Treasury() = held - 1;
+	CHECK(hosted.FundPublic() == Result::InsufficientFunds);
+	constexpr std::int64_t kTreasury = 100'000'000;
+	hosted.Treasury() = kTreasury;
+	Either(hosted, [](Hosted &world) { return world.FundPublic(); });
+	const World::Expedition &expedition = hosted.Expedition();
+	CHECK(hosted.Treasury() == kTreasury - held);
+	CHECK(hosted.Balance("Company1") == kWealth);
+	CHECK(expedition.regionId == kRegion);
+	CHECK(expedition.companyId.empty());
+	CHECK(expedition.reserved == held - mobilisation);
+	CHECK(
+	    expedition.deadline ==
+	    hosted.world.Clock().Step() - 1 + (hosted.DaySteps() * tuning.deadlineDays));
+
+	// Its equipment comes by tender alone, delivered at its venue, each budget held from what it holds.
+	CHECK(hosted.Deliver() == Result::Closed);
+	CHECK(
+	    hosted.Run(
+	        kAda, Procurement::kPublish,
+	        Procurement::Publish{
+	            std::string{kRegion}, "Expedition1", tuning.inputs.front().itemId, std::string{kOrigin},
+	            1, 1, procurement.minBidDays, procurement.maxDeliveryDays},
+	        Procurement::kVersion) == Result::WrongVenue);
+
+	// The goods cost more than it holds: a tender's budget it cannot cover waits for its cap raised by
+	// its sponsor's explicit command, by as much as it lacks.
+	std::int64_t budgets = 0;
+	std::int64_t raised = 0;
+	for (const Content::ItemTotes &good : tuning.inputs)
+	{
+		const std::int64_t budget = hosted.Offer(good);
+		if (budget > expedition.reserved)
+		{
+			CHECK(hosted.Publish(good, budget) == Result::InsufficientFunds);
+			const std::int64_t lacking = budget - expedition.reserved;
+			CHECK(hosted.Raise(lacking, kBea) == Result::NotAuthorised);
+			REQUIRE(hosted.Raise(lacking) == Result::Succeeded);
+			raised += lacking;
+		}
+		REQUIRE(hosted.Publish(good, budget) == Result::Succeeded);
+		budgets += budget;
+	}
+	MESSAGE("the equipment was tendered for ", budgets, " credits, ", raised, " of them raised");
+	REQUIRE(raised > 0);
+	CHECK(expedition.reserved == held - mobilisation + raised - budgets);
+	CHECK(hosted.Treasury() == kTreasury - held - raised);
+
+	// Bea's company wins each and supplies it; the last tote starts its origin gate.
+	hosted.Award();
+	CHECK(expedition.phase == ExpeditionPhase::Preparing);
+	hosted.SupplyAll();
+	CHECK(expedition.phase == ExpeditionPhase::Building);
+	CHECK_FALSE(registry.all_of<World::Stock>(hosted.Find(Kind::Expedition, "Expedition1")));
+
+	// What it holds short of its services waits for its cap raised again.
+	hosted.Work();
+	REQUIRE(expedition.reserved < services);
+	CHECK(hosted.Launch() == Result::InsufficientFunds);
+	const std::int64_t shortfall = services - expedition.reserved;
+	CHECK(hosted.Raise(0) == Result::InvalidQuantity);
+	CHECK(hosted.Raise(hosted.Treasury() + 1) == Result::InsufficientFunds);
+	Either(hosted, [&](Hosted &world) { return world.Raise(shortfall); });
+	CHECK(expedition.reserved == services);
+	Either(hosted, [](Hosted &world) { return world.Launch(); });
+	CHECK(expedition.reserved == 0);
+	CHECK(hosted.Raise(1) == Result::Closed);
+
+	// Open, its gates are public assets, run by the region's government, which Ada directs.
+	REQUIRE(hosted.Observe(expedition.flightMilliseconds) == Result::Succeeded);
+	REQUIRE(hosted.Observe(2 * kHour) == Result::Succeeded);
+	REQUIRE(expedition.phase == ExpeditionPhase::Open);
+	const std::string &governor =
+	    registry.get<const World::Region>(hosted.Find(Kind::Region, std::string{kRegion})).governorId;
+	for (const auto &[systemId, gate] :
+	     {std::pair{kOriginSystem, kOriginGate}, std::pair{kPylos, kPylosGate}})
+	{
+		const auto &fare = registry.get<const World::GateFare>(
+		    Space::Gates::FindGate(registry, Jettison::Sim::FrameId(systemId), gate));
+		CHECK(fare.operatorId == governor);
+		CHECK(fare.companyId.empty());
+	}
+	const auto scale = [&](const Actor &actor)
+	{
+		return hosted.Run(
+		    actor, Manifest::Travel::kSetFareScale,
+		    Manifest::Travel::SetFareScale{std::string{kOriginGate}, 20'000},
+		    Manifest::Travel::kVersion);
+	};
+	CHECK(scale(kBea) == Result::NotAuthorised);
+	CHECK(scale(kAda) == Result::Succeeded);
+
+	// No more equipment is tendered; its crossing supplies are its own store, and a crossing takes
+	// them, no fare reaching Ada's company.
+	CHECK(
+	    hosted.Run(
+	        kAda, Procurement::kPublish,
+	        Procurement::Publish{
+	            std::string{kRegion}, "Expedition1", tuning.inputs.front().itemId,
+	            std::string{kPublicOrigin}, 1, 1, procurement.minBidDays, procurement.maxDeliveryDays},
+	        Procurement::kVersion) == Result::InvalidQuantity);
+	World::Stock &store = registry.get<World::Stock>(hosted.Find(Kind::Expedition, "Expedition1"));
+	store.holdings = {{std::string{kPublicOrigin}, tuning.crossing.itemId, 10}};
+	const std::int64_t ada = hosted.Balance("Company1");
+	REQUIRE(hosted.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	CHECK(store.holdings.front().available < 10);
+	CHECK(hosted.Balance("Company1") == ada);
+}
+
+
+TEST_CASE("Cancelled before launch, an expedition gives back what it holds and frees its sites")
+{
+	Hosted hosted;
+	const Content::ExpeditionTuning &tuning = hosted.Contents().tuning.expeditions;
+	entt::registry &registry = hosted.world.Registry();
+	const std::int64_t mobilisation = tuning.services * tuning.mobilisationBps / 10'000;
+	REQUIRE(hosted.Fund() == Result::Succeeded);
+
+	// Fixture bootstrap: part of its steel aboard Ada's ship, docked at its venue as it delivers.
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
+	const std::string was = registry.get<World::Ship>(ship).dockedAt;
+	registry.get<World::Ship>(ship).dockedAt = kOrigin;
+	registry.get<World::Cargo>(ship).lots = {{"ItemSteel", 600}};
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Company::kDeliverExpedition, Company::DeliverExpedition{"Expedition1", "Ship1"}) ==
+	    Result::Succeeded);
+	registry.get<World::Ship>(ship).dockedAt = was;
+	const auto steel = [&]
+	{
+		const auto *pStock = registry.try_get<World::Stock>(hosted.Find(Kind::Company, "Company1"));
+		const World::Holding *pHeld =
+		    pStock ? World::Find(pStock->holdings, kOrigin, "ItemSteel") : nullptr;
+		return pHeld ? pHeld->available : 0;
+	};
+	const std::uint64_t stocked = steel();
+
+	// Its sponsor's alone: what it holds back to its company, the mobilisation spent, its steel back in
+	// its company's stock at the venue.
+	CHECK(hosted.Cancel(kBea) == Result::NotAuthorised);
+	Either(hosted, [](Hosted &world) { return world.Cancel(); });
+	const World::Expedition &expedition = hosted.Expedition();
+	CHECK(expedition.phase == ExpeditionPhase::Cancelled);
+	CHECK(expedition.reserved == 0);
+	CHECK(hosted.Balance("Company1") == kWealth - mobilisation);
+	CHECK(steel() == stocked + 600);
+	CHECK_FALSE(registry.all_of<World::Stock>(hosted.Find(Kind::Expedition, "Expedition1")));
+
+	// Nothing more of it: no delivery, launch, cap, extension or second cancellation.
+	CHECK(hosted.Deliver() == Result::Closed);
+	CHECK(hosted.Launch() == Result::Closed);
+	CHECK(hosted.Raise(1) == Result::Closed);
+	CHECK(hosted.Extend() == Result::Closed);
+	CHECK(hosted.Cancel() == Result::Closed);
+
+	// Its sites are free for another's, which once launched is cancelled no more.
+	REQUIRE(hosted.Fund(kBea, "Company2") == Result::Succeeded);
+	REQUIRE(hosted.Deliver("Expedition2", kBea, "Ship2") == Result::Succeeded);
+	hosted.Work("Expedition2");
+	REQUIRE(hosted.Launch(kBea, "Expedition2") == Result::Succeeded);
+	CHECK(hosted.Cancel(kBea, "Expedition2") == Result::Closed);
+}
+
+
+TEST_CASE("A government's cancelled expedition drops its open tenders, its awarded ones delivering on")
+{
+	Hosted hosted;
+	const Content::ExpeditionTuning &tuning = hosted.Contents().tuning.expeditions;
+	const Content::ProcurementTuning &procurement = hosted.Contents().tuning.procurement;
+	entt::registry &registry = hosted.world.Registry();
+	hosted.Govern();
+	REQUIRE(hosted.FundPublic() == Result::Succeeded);
+	const World::Expedition &expedition = hosted.Expedition();
+	const auto tender = [&](const std::string &id) -> const World::Tender &
+	{ return registry.get<const World::Tender>(hosted.Find(Kind::Tender, id)); };
+
+	// Its first good awarded to Bea's company, then its second tendered and bid on, still open.
+	const Content::ItemTotes &first = tuning.inputs[0];
+	const Content::ItemTotes &second = tuning.inputs[1];
+	(void)hosted.Tender({first});
+	const std::string awarded = hosted.OpenTender(first.itemId);
+	hosted.Award();
+	REQUIRE(tender(awarded).state == World::TenderState::Awarded);
+	const std::int64_t budget = hosted.Tender({second});
+	const std::string open = hosted.OpenTender(second.itemId);
+
+	// What it holds back in the treasury, and the open tender's budget as the step's tenders cancel it.
+	const std::int64_t treasury = hosted.Treasury();
+	const std::int64_t holding = expedition.reserved;
+	Either(hosted, [](Hosted &world) { return world.Cancel(); });
+	CHECK(hosted.Treasury() == treasury + holding + budget);
+	CHECK(tender(open).state == World::TenderState::Cancelled);
+	CHECK(expedition.reserved == 0);
+
+	// The awarded tender keeps its obligation, delivered into the expedition, which holds it for its
+	// region, and paid from the tender's account.
+	REQUIRE(hosted.Supply(awarded) == Result::Succeeded);
+	CHECK(tender(awarded).state == World::TenderState::Fulfilled);
+	const World::Holding *pHeld = World::Find(
+	    registry.get<World::Stock>(hosted.Find(Kind::Expedition, "Expedition1")).holdings,
+	    kPublicOrigin, first.itemId);
+	REQUIRE(pHeld);
+	CHECK(pHeld->available == first.totes);
+	CHECK(expedition.phase == ExpeditionPhase::Cancelled);
+	CHECK(hosted.Treasury() == treasury + holding + budget);
+
+	// Nothing more is tendered for it.
+	CHECK(
+	    hosted.Run(
+	        kAda, Procurement::kPublish,
+	        Procurement::Publish{
+	            std::string{kRegion}, "Expedition1", second.itemId, std::string{kPublicOrigin}, 1, 1,
+	            procurement.minBidDays, procurement.maxDeliveryDays},
+	        Procurement::kVersion) == Result::InvalidQuantity);
+}
+
+
+TEST_CASE("A preparation not launched by its deadline pauses until its sponsor extends it, at no cost")
+{
+	Hosted hosted;
+	const Content::ExpeditionTuning &tuning = hosted.Contents().tuning.expeditions;
+	const std::uint64_t day = hosted.DaySteps();
+	REQUIRE(hosted.Fund() == Result::Succeeded);
+	World::Expedition &expedition = hosted.Expedition();
+	const std::int64_t funded = expedition.reserved;
+	CHECK(expedition.deadline == hosted.world.Clock().Step() - 1 + (day * tuning.deadlineDays));
+	CHECK(hosted.Extend() == Result::Closed);
+
+	// Fixture bootstrap: its deadline three days into its origin gate's work, not 45 days on.
+	REQUIRE(hosted.Deliver() == Result::Succeeded);
+	const std::uint64_t begun = expedition.begun;
+	expedition.deadline = begun + (3 * day);
+	const std::uint64_t deadline = expedition.deadline;
+
+	// Paused there: its work's days passed, but not launched until extended, by its sponsor alone.
+	hosted.PassTo(begun + (tuning.workDays * day) + day);
+	CHECK(hosted.Launch() == Result::Closed);
+	CHECK(hosted.Extend(kBea) == Result::NotAuthorised);
+
+	// Extended, its work goes on from where it paused, its deadline as far again.
+	Either(hosted, [](Hosted &world) { return world.Extend(); });
+	const std::uint64_t extended = hosted.world.Clock().Step() - 1;
+	CHECK(expedition.deadline == extended + (day * tuning.deadlineDays));
+	CHECK(expedition.begun == begun + (extended - deadline));
+	hosted.PassTo(expedition.begun + (tuning.workDays * day) - 1);
+	CHECK(hosted.Launch() == Result::Closed);
+
+	// No penalty beyond the time: nothing charged to pause or extend it, the services paid and the
+	// contingency back as on time.
+	CHECK(expedition.reserved == funded);
+	const std::int64_t before = hosted.Balance("Company1");
+	REQUIRE(hosted.Launch() == Result::Succeeded);
+	CHECK(hosted.Balance("Company1") == before + (tuning.services * tuning.contingencyBps / 10'000));
 }

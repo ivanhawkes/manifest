@@ -529,6 +529,14 @@ Space::Takes TakesOf(
 }
 
 
+// What holds a pair's crossing supplies (L10): its company, or a government's pair itself (L88).
+entt::entity StoreOf(const Rules &rules, entt::entity pair, const World::Expedition &expedition)
+{
+	return expedition.regionId.empty() ? rules.identities.Require(Kind::Company, expedition.companyId)
+	                                   : pair;
+}
+
+
 // The totes of a pair's crossing supplies one crossing takes (L10): the tuning's for each
 // crossingLightYears of the pair, rounded up, at least once.
 std::uint64_t CrossingTotes(
@@ -646,8 +654,7 @@ std::optional<Admission> AdmissionOf(
 	for (const auto &[pair, totes] : wanted)
 	{
 		const World::Expedition &expedition = registry.get<const World::Expedition>(pair);
-		const auto *pStock = registry.try_get<const World::Stock>(
-		    rules.identities.Require(Kind::Company, expedition.companyId));
+		const auto *pStock = registry.try_get<const World::Stock>(StoreOf(rules, pair, expedition));
 		const World::Holding *pHeld =
 		    pStock ? World::Find(pStock->holdings, expedition.venueId, tuning.crossing.itemId)
 		           : nullptr;
@@ -665,10 +672,10 @@ void Admit(entt::registry &registry, const Rules &rules, const Admission &admiss
 {
 	const Content::ExpeditionTuning &tuning = rules.content.tuning.expeditions;
 	const std::string &shipId = registry.get<const World::Identity>(ship).id;
-	const auto storeOf = [&](const World::Expedition &expedition) -> World::Stock &
+	const auto storeOf = [&](entt::entity pair) -> World::Stock &
 	{
 		return registry.get_or_emplace<World::Stock>(
-		    rules.identities.Require(Kind::Company, expedition.companyId));
+		    StoreOf(rules, pair, registry.get<const World::Expedition>(pair)));
 	};
 	if (admission.returnPair != entt::null)
 	{
@@ -681,14 +688,15 @@ void Admit(entt::registry &registry, const Rules &rules, const Admission &admiss
 			        Kind::CompanyAccount, registry.get<const World::Ship>(ship).companyId))
 			    .balance += right->fee;
 			MoveTotes(
-			    storeOf(expedition), expedition.venueId, tuning.crossing.itemId, right->totes, true);
+			    storeOf(admission.returnPair), expedition.venueId, tuning.crossing.itemId, right->totes,
+			    true);
 		}
 		expedition.returns.erase(right);
 	}
 	for (const Admission::Taken &taken : admission.taken)
 	{
 		auto &expedition = registry.get<World::Expedition>(taken.pair);
-		MoveTotes(storeOf(expedition), expedition.venueId, tuning.crossing.itemId, taken.totes, false);
+		MoveTotes(storeOf(taken.pair), expedition.venueId, tuning.crossing.itemId, taken.totes, false);
 		if (taken.bought)
 			expedition.returns.insert(
 			    std::ranges::upper_bound(expedition.returns, shipId, {}, &World::PairReturn::shipId),

@@ -306,6 +306,32 @@ bool Admits(
 }
 
 
+bool Equip(
+    Jettison::Sim::SimWorld &world, entt::entity expedition,
+    const std::vector<Content::ItemTotes> &inputs)
+{
+	entt::registry &registry = world.Registry();
+	Expedition &record = registry.get<Expedition>(expedition);
+	const auto *pStock = registry.try_get<const Stock>(expedition);
+	if (record.phase != ExpeditionPhase::Preparing || !pStock ||
+	    !std::ranges::all_of(
+	        inputs,
+	        [&](const Content::ItemTotes &input)
+	        {
+		        const Holding *pHeld = Find(pStock->holdings, record.venueId, input.itemId);
+		        return pHeld && pHeld->available >= input.totes;
+	        }))
+		return false;
+	registry.remove<Stock>(expedition);
+	record.phase = ExpeditionPhase::Building;
+	record.begun = world.Clock().Step();
+	world.Events().Emit(
+	    Activity{
+	        .what = "expedition-building", .companyId = record.companyId, .placeId = record.venueId});
+	return true;
+}
+
+
 void Close(
     Jettison::Sim::SimWorld &world, const Identities &identities, entt::entity ship,
     BookingOutcome outcome)

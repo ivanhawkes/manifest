@@ -101,6 +101,7 @@ struct Rules
 	// In the scenario's order.
 	std::vector<Area> areas;
 	std::map<std::string, double, std::less<>> unitsPerTote;
+	Content::ExpeditionTuning expeditions;
 	std::uint64_t stepsPerDay{0};
 	std::uint64_t turnSteps{0};
 
@@ -355,25 +356,83 @@ struct Terms
 
 // The totes of the item the region's project still needs: its input, less what it holds and what its
 // live tenders call for; none for a project past tendering.
+// The expedition its region sponsors (L88) that a tender's project names, or null.
+entt::entity ExpeditionOf(
+    const entt::registry &registry, const Rules &rules, const std::string &regionId,
+    const std::string &projectId)
+{
+	const entt::entity entity = rules.pIdentities->Find(Kind::Expedition, projectId);
+	return entity != entt::null && registry.get<const World::Expedition>(entity).regionId == regionId
+	           ? entity
+	           : entt::null;
+}
+
+
+// The totes of the item an expedition its region sponsors takes by tender (L88): its equipment while
+// it prepares, and as an open pair its crossing supplies, as many as a warehouse holds.
+std::uint64_t ExpeditionNeeds(
+    const Rules &rules, const World::Expedition &expedition, std::string_view itemId)
+{
+	if (expedition.phase == World::ExpeditionPhase::Open)
+		return itemId == rules.expeditions.crossing.itemId ? Core::kMaxWarehouseTotes : 0;
+	const auto input = std::ranges::find(rules.expeditions.inputs, itemId, &Content::ItemTotes::itemId);
+	return expedition.phase == World::ExpeditionPhase::Preparing &&
+	               input != rules.expeditions.inputs.end()
+	           ? input->totes
+	           : 0;
+}
+
+
+// Where a tender's budget comes from and returns to: the credits its expedition holds while it
+// prepares (L88), and its region's public account otherwise.
+template <typename Registry>
+auto &FundsOf(
+    Registry &registry, const Rules &rules, const std::string &regionId, const std::string &projectId)
+{
+	if (const entt::entity expedition = ExpeditionOf(registry, rules, regionId, projectId);
+	    expedition != entt::null)
+		if (auto &record = registry.template get<World::Expedition>(expedition);
+		    record.phase == World::ExpeditionPhase::Preparing ||
+		    record.phase == World::ExpeditionPhase::Building)
+			return record.reserved;
+	return registry
+	    .template get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, regionId))
+	    .balance;
+}
+
+
 std::uint64_t StillNeeded(
     const entt::registry &registry, const Rules &rules, const std::string &regionId,
     const std::string &projectId, const std::string &itemId)
 {
-	const entt::entity entity =
-	    rules.pIdentities->Require(Kind::Project, World::ProjectId(regionId, projectId));
-	if (registry.get<const World::Project>(entity).phase != ProjectPhase::Tendering)
-		return 0;
-	const auto input = rules.plans.at(projectId).needs.inputs.find(itemId);
-	if (input == rules.plans.at(projectId).needs.inputs.end())
-		return 0;
-	std::uint64_t called = Held(registry.get<const World::Stock>(entity), itemId);
+	std::uint64_t needed = 0;
+	std::uint64_t called = 0;
+	if (const entt::entity expedition = ExpeditionOf(registry, rules, regionId, projectId);
+	    expedition != entt::null)
+	{
+		needed = ExpeditionNeeds(rules, registry.get<const World::Expedition>(expedition), itemId);
+		if (const auto *pStock = registry.try_get<const World::Stock>(expedition))
+			called = Held(*pStock, itemId);
+	}
+	else
+	{
+		const entt::entity entity =
+		    rules.pIdentities->Require(Kind::Project, World::ProjectId(regionId, projectId));
+		if (registry.get<const World::Project>(entity).phase != ProjectPhase::Tendering)
+			return 0;
+		const auto input = rules.plans.at(projectId).needs.inputs.find(itemId);
+		if (input == rules.plans.at(projectId).needs.inputs.end())
+			return 0;
+		needed = input->second;
+		called = Held(registry.get<const World::Stock>(entity), itemId);
+	}
 
 	// What a contract has delivered is held already.
 	for (const auto [other, tender] : registry.view<const World::Tender>().each())
 		if (Live(tender) && tender.regionId == regionId && tender.projectId == projectId &&
 		    tender.itemId == itemId)
 			called += tender.totes - tender.delivered;
-	return input->second > called ? input->second - called : 0;
+	return needed > called ? needed - called : 0;
 }
 
 
@@ -391,9 +450,7 @@ Result Check(const entt::registry &registry, const Rules &rules, const Terms &te
 		open += Live(tender) && tender.regionId == terms.regionId ? 1 : 0;
 	if (open >= rules.tuning.maxOpenTenders)
 		return Result::LimitReached;
-	if (registry
-	        .get<const World::Account>(rules.pIdentities->Require(Kind::PublicAccount, terms.regionId))
-	        .balance < terms.budget)
+	if (FundsOf(registry, rules, terms.regionId, terms.projectId) < terms.budget)
 		return Result::InsufficientFunds;
 	return Result::Succeeded;
 }
@@ -401,11 +458,11 @@ Result Check(const entt::registry &registry, const Rules &rules, const Terms &te
 
 // Credits the account. What procurement returns or pays out was the world's already, so only a
 // balance near the limit overflows, an invariant breach that stops the step rather than wrap.
-void Credit(World::Account &account, std::int64_t amount)
+void Credit(std::int64_t &balance, std::int64_t amount)
 {
-	if (amount > Core::kMaxCredits - account.balance)
+	if (amount > Core::kMaxCredits - balance)
 		throw std::overflow_error{"a procurement payment exceeds its account"};
-	account.balance += amount;
+	balance += amount;
 }
 
 
@@ -426,8 +483,7 @@ void Published(SimWorld &world, const Rules &rules, const Terms &terms)
 	    TenderState::Open, std::uint64_t{0});
 	const entt::entity account = identities.MustCreate(registry, Kind::TenderAccount, id);
 	registry.emplace<World::Account>(account, terms.budget);
-	registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, terms.regionId))
-	    .balance -= terms.budget;
+	FundsOf(registry, rules, terms.regionId, terms.projectId) -= terms.budget;
 }
 
 
@@ -439,7 +495,7 @@ void Close(SimWorld &world, const Rules &rules, entt::entity entity, TenderState
 	const std::string &id = registry.get<const World::Identity>(entity).id;
 	const entt::entity account = rules.pIdentities->Require(Kind::TenderAccount, id);
 	Credit(
-	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
+	    FundsOf(registry, rules, tender.regionId, tender.projectId),
 	    registry.get<const World::Account>(account).balance);
 	rules.pIdentities->Destroy(registry, account);
 	tender.state = state;
@@ -574,9 +630,7 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 	registry.emplace<World::Account>(held, bond);
 	World::Account &reserved =
 	    registry.get<World::Account>(rules.pIdentities->Require(Kind::TenderAccount, id));
-	Credit(
-	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
-	    reserved.balance - total);
+	Credit(FundsOf(registry, rules, tender.regionId, tender.projectId), reserved.balance - total);
 	reserved.balance = total;
 	tender.state = TenderState::Awarded;
 	tender.companyId = companyId;
@@ -601,11 +655,12 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 	const std::int64_t forfeit =
 	    Jettison::Math::MulDiv(held, missing, whole, Jettison::Math::Round::Down).value();
 	Credit(
-	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId)),
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::PublicAccount, tender.regionId))
+	        .balance,
 	    forfeit);
 	Credit(
-	    registry.get<World::Account>(
-	        rules.pIdentities->Require(Kind::CompanyAccount, tender.companyId)),
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, tender.companyId))
+	        .balance,
 	    held - forfeit);
 	world.Events().Emit(
 	    World::Activity{
@@ -721,6 +776,9 @@ Result Withdraws(SimWorld &world, const Rules &rules, const Actor &actor, const 
 // relief tender.
 entt::entity Recipient(const Rules &rules, const World::Tender &tender)
 {
+	if (const entt::entity expedition = rules.pIdentities->Find(Kind::Expedition, tender.projectId);
+	    expedition != entt::null)
+		return expedition;
 	return tender.projectId.empty()
 	           ? rules.pIdentities->Require(Kind::Household, tender.regionId)
 	           : rules.pIdentities->Require(
@@ -752,7 +810,12 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	const auto lot = std::ranges::find(cargo.lots, tender.itemId, &World::Lot::itemId);
 	if (lot == cargo.lots.end())
 		return Result::InsufficientStock;
-	World::Stock &stock = registry.get<World::Stock>(Recipient(rules, tender));
+	// A contract outliving its expedition's store delivers nowhere (L88).
+	const entt::entity recipient = Recipient(rules, tender);
+	auto *pStock = registry.try_get<World::Stock>(recipient);
+	if (!pStock)
+		return Result::Closed;
+	World::Stock &stock = *pStock;
 	const World::HoldingKey key{tender.venueId, tender.itemId};
 	const auto holding = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
 	const bool held = holding != stock.holdings.end() && World::KeyOf(*holding) == key;
@@ -804,6 +867,10 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 		Settle(world, rules, entity);
 		Prune(world, rules, regionId);
 	}
+
+	// A government's expedition equipped by its tenders starts as a company's does (L88).
+	if (registry.all_of<World::Expedition>(recipient))
+		(void)World::Equip(world, recipient, rules.expeditions.inputs);
 	return Result::Succeeded;
 }
 
@@ -843,18 +910,33 @@ bool Directs(
 Result Publishes(SimWorld &world, const Rules &rules, const Actor &actor, const Publish &publish)
 {
 	const entt::registry &registry = world.Registry();
-	if (rules.pIdentities->Find(Kind::Region, publish.regionId) == entt::null ||
-	    rules.pIdentities->Find(Kind::Project, World::ProjectId(publish.regionId, publish.projectId)) ==
-	        entt::null ||
-	    !rules.plans.at(publish.projectId).needs.inputs.contains(publish.itemId))
+	if (rules.pIdentities->Find(Kind::Region, publish.regionId) == entt::null)
+		return Result::UnknownTarget;
+
+	// Its project, or the expedition its region sponsors (L88), whose equipment, and as an open pair
+	// crossing supplies, it takes, delivered at the expedition's venue.
+	const entt::entity expedition = ExpeditionOf(registry, rules, publish.regionId, publish.projectId);
+	const World::Expedition *pExpedition =
+	    expedition == entt::null ? nullptr : &registry.get<const World::Expedition>(expedition);
+	const bool equipment =
+	    std::ranges::find(rules.expeditions.inputs, publish.itemId, &Content::ItemTotes::itemId) !=
+	    rules.expeditions.inputs.end();
+	if (pExpedition
+	        ? !equipment && publish.itemId != rules.expeditions.crossing.itemId
+	        : rules.pIdentities->Find(
+	              Kind::Project, World::ProjectId(publish.regionId, publish.projectId)) == entt::null ||
+	              !rules.plans.at(publish.projectId).needs.inputs.contains(publish.itemId))
 		return Result::UnknownTarget;
 	if (!Directs(registry, rules, actor, publish.regionId))
 		return Result::NotAuthorised;
 	// A port site no company has built takes no deliveries (L05).
 	if (const std::vector<std::string> &venues = rules.AreaOf(publish.regionId).venues;
-	    std::ranges::find(venues, publish.venueId) == venues.end() ||
-	    registry.get<const World::Broker>(rules.pIdentities->Require(Kind::Broker, publish.venueId))
-	        .operatorId.empty())
+	    pExpedition ? publish.venueId != pExpedition->venueId
+	                : std::ranges::find(venues, publish.venueId) == venues.end() ||
+	                      registry
+	                          .get<const World::Broker>(
+	                              rules.pIdentities->Require(Kind::Broker, publish.venueId))
+	                          .operatorId.empty())
 		return Result::WrongVenue;
 	const Content::ProcurementTuning &tuning = rules.tuning;
 	if (publish.bidDays < tuning.minBidDays || publish.bidDays > tuning.maxBidDays ||
@@ -870,7 +952,8 @@ Result Publishes(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	const std::optional<std::int64_t> offered =
 	    price ? Trade::Budget(
 	                *price, static_cast<double>(publish.totes) * rules.unitsPerTote.at(publish.itemId),
-	                rules.plans.at(publish.projectId).priorityPremium)
+	                pExpedition ? rules.expeditions.priorityPremium
+	                            : rules.plans.at(publish.projectId).priorityPremium)
 	          : std::nullopt;
 	if (!offered || publish.budget - *offered > (tuning.mostBudgetTimes - 1) * *offered)
 		return Result::InvalidPrice;
@@ -1181,6 +1264,25 @@ void Tenders(SimWorld &world, const Rules &rules)
 	ZoneScopedN("Manifest.Procurement.Tenders");
 	entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
+
+	// An expedition cancelled before launch takes no more (L88): its open tenders are cancelled, their
+	// budgets to the public account, and its awarded ones run on.
+	std::vector<std::pair<std::string, entt::entity>> unwanted;
+	for (const auto [entity, identity, tender] :
+	     registry.view<const World::Identity, const World::Tender>().each())
+		if (const entt::entity expedition =
+		        ExpeditionOf(registry, rules, tender.regionId, tender.projectId);
+		    tender.state == TenderState::Open && expedition != entt::null &&
+		    registry.get<const World::Expedition>(expedition).phase ==
+		        World::ExpeditionPhase::Cancelled)
+			unwanted.emplace_back(identity.id, entity);
+	std::ranges::sort(unwanted);
+	for (const auto &[id, entity] : unwanted)
+	{
+		const std::string regionId = registry.get<const World::Tender>(entity).regionId;
+		Withdrawn(world, rules, entity);
+		Prune(world, rules, regionId);
+	}
 	std::vector<std::pair<std::string, entt::entity>> lapsing;
 	std::vector<std::pair<std::string, entt::entity>> closing;
 	for (const auto [entity, identity, tender] :
@@ -1338,6 +1440,7 @@ std::shared_ptr<Rules> MakeRules(
 	}
 	for (const Core::ItemNode &item : content.gameMode.items)
 		rules->unitsPerTote.emplace(item.itemId, Content::UnitsPerTote(item));
+	rules->expeditions = content.tuning.expeditions;
 	return rules;
 }
 } // namespace
@@ -1469,7 +1572,7 @@ void Register(
 	             World::Order, World::Broker, World::Company, World::Development, World::Construction>()
 	             .Writing<
 	                 World::Tender, World::Account, World::Identity, World::Bid, World::Development,
-	                 World::Project, World::Stock>(),
+	                 World::Project, World::Stock, World::Expedition>(),
 	     .after = {std::string{Trade::kExpiry}},
 	     .run = [rules, &world](entt::registry &, double) { Tenders(world, *rules); },
 	     .before = {std::string{Trade::kEconomy}}},

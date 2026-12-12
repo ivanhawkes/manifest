@@ -1285,6 +1285,9 @@ enum class ExpeditionPhase
 	Preparing,
 	// Its equipment consumed, and its origin gate worked expeditions.workDays from the step it began.
 	Building,
+	// Cancelled before launch by its sponsor (L88): nothing held, its sites free, and what was
+	// delivered that its sponsor has no store for held in its Stock.
+	Cancelled,
 	// Launched: its carrier in no frame until the running clock reaches its arrival.
 	InFlight,
 	// Arrived at its target's jump point, its remote gate worked expeditions.commissioningHours of
@@ -1296,7 +1299,7 @@ enum class ExpeditionPhase
 	Open
 };
 
-inline constexpr std::size_t kExpeditionPhaseCount = 6;
+inline constexpr std::size_t kExpeditionPhaseCount = 7;
 
 // A ship's protected return through an open pair (L10, D-163), bought with its crossing in: the ship,
 // the pair's gate it returns through, in the system it visits, the credits its company paid to hold the
@@ -1313,11 +1316,13 @@ struct PairReturn
 	bool operator==(const PairReturn &) const = default;
 };
 
-// A company's stargate expedition (L09, D-163), its own Kind::Expedition entity: a pair of gates
-// built at its origin, a jump point of the system of the venue its equipment is delivered at, one
-// installed there and the other flown to a jump point of its target system, and joined as one lane
-// once both are ready. The credits still held from its company's account for its services and
-// contingency, released at launch; the step its origin gate's work began; and the terms frozen at
+// A stargate expedition (L09, D-163), its own Kind::Expedition entity, sponsored by a company or by a
+// region's government (L88), the other's ID empty: a pair of gates built at its origin, a jump point
+// of the system of the venue its equipment is delivered at, one installed there and the other flown to
+// a jump point of its target system, and joined as one lane once both are ready. The credits still
+// held from its sponsor's account for its services and contingency, and a government's tenders for
+// its equipment, released at launch; the step its origin gate's work began; the step its preparation
+// pauses at unless launched (L88), until its sponsor extends it; and the terms frozen at
 // launch: the light years flown, the FTL multiple and pacing, the convention they were reckoned by
 // (kFlightConvention), the running clock at launch and as it arrived, both in milliseconds, and the
 // running milliseconds its flight and commissioning take. In flight and commissioning, the entity is
@@ -1326,6 +1331,7 @@ struct PairReturn
 struct Expedition
 {
 	std::string companyId;
+	std::string regionId;
 	std::string venueId;
 	std::string jumpPoint;
 	std::string targetSystemId;
@@ -1333,6 +1339,7 @@ struct Expedition
 	ExpeditionPhase phase{ExpeditionPhase::Preparing};
 	std::int64_t reserved{0};
 	std::uint64_t begun{0};
+	std::uint64_t deadline{0};
 	double lightYears{0.0};
 	double ftlMultiple{0.0};
 	double pacing{0.0};

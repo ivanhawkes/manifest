@@ -116,10 +116,42 @@ bool Taken(
 	    Jettison::Transit::Through(registry, {FrameId(systemId), jumpPoint}))
 		return true;
 	for (const auto [entity, each] : registry.view<const World::Expedition>().each())
-		if ((OriginOf(rules, each) == systemId && each.jumpPoint == jumpPoint) ||
-		    (each.targetSystemId == systemId && each.targetJumpPoint == jumpPoint))
+		if (each.phase != ExpeditionPhase::Cancelled &&
+		    ((OriginOf(rules, each) == systemId && each.jumpPoint == jumpPoint) ||
+		     (each.targetSystemId == systemId && each.targetJumpPoint == jumpPoint)))
 			return true;
 	return false;
+}
+
+
+// Whether the principal directs an expedition's sponsor: the company's principal, or the director of
+// the region's governor (L88), whom an AI-run region has none of.
+bool Directs(
+    const entt::registry &registry, const ExpeditionRules &rules, std::string_view principalId,
+    const std::string &companyId, const std::string &regionId)
+{
+	const std::optional<std::string_view> director =
+	    regionId.empty()
+	        ? std::optional<std::string_view>{registry
+	                                              .get<const World::Company>(rules.identities.Require(
+	                                                  Kind::Company, companyId))
+	                                              .principalId}
+	        : World::DirectorOf(
+	              registry, rules.identities,
+	              registry.get<const World::Region>(rules.identities.Require(Kind::Region, regionId)));
+	return director && !director->empty() && *director == principalId;
+}
+
+
+// The account an expedition's sponsor pays from and is paid back to: its company's, or its region's
+// public account (L88).
+World::Account &AccountOf(
+    entt::registry &registry, const ExpeditionRules &rules, const std::string &companyId,
+    const std::string &regionId)
+{
+	return registry.get<World::Account>(
+	    regionId.empty() ? rules.identities.Require(Kind::CompanyAccount, companyId)
+	                     : rules.identities.Require(Kind::PublicAccount, regionId));
 }
 
 
@@ -132,20 +164,33 @@ std::int64_t Mobilisation(const Content::ExpeditionTuning &tuning)
 }
 
 
+// The steps a preparation may take before it pauses, from funding and from each extension (L88).
+std::uint64_t DeadlineSteps(const ExpeditionRules &rules)
+{
+	return std::uint64_t{rules.tuning.deadlineDays} * rules.periods.daySteps;
+}
+
+
 Result Funded(
     SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const FundExpedition &fund)
 {
 	entt::registry &registry = world.Registry();
-	const entt::entity company = rules.identities.Find(Kind::Company, fund.companyId);
+	const bool government = !fund.regionId.empty();
+	const entt::entity sponsor = government ? rules.identities.Find(Kind::Region, fund.regionId)
+	                                        : rules.identities.Find(Kind::Company, fund.companyId);
 	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, fund.venueId);
 	const std::optional<Place> target = PlaceOf(registry, rules, fund.targetSystemId);
-	if (company == entt::null || !pVenue || !target)
+	if (government != fund.companyId.empty() || sponsor == entt::null || !pVenue || !target)
 		return Result::UnknownTarget;
-	if (registry.get<const World::Company>(company).principalId != actor.id)
+	if (!Directs(registry, rules, actor.id, fund.companyId, fund.regionId))
 		return Result::NotAuthorised;
 
-	// An accessible origin: a venue whose station is there to deliver at.
-	if (rules.fleet.StationOf(registry, fund.venueId) == entt::null)
+	// An accessible origin: a venue whose station is there to deliver at, and for a government one
+	// serving its region, where its tenders deliver (L88).
+	if (rules.fleet.StationOf(registry, fund.venueId) == entt::null ||
+	    (government &&
+	     std::ranges::find(pVenue->regions, fund.regionId, &Content::RegionSelection::regionId) ==
+	         pVenue->regions.end()))
 		return Result::WrongVenue;
 	// A target jump point of none is a gate site of the expedition's own (L11), made as it arrives.
 	const bool site = fund.targetJumpPoint.empty();
@@ -164,8 +209,7 @@ Result Funded(
 	if (Taken(registry, rules, pVenue->systemId, fund.jumpPoint) ||
 	    (!site && Taken(registry, rules, fund.targetSystemId, fund.targetJumpPoint)))
 		return Result::SiteTaken;
-	World::Account &account =
-	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, fund.companyId));
+	World::Account &account = AccountOf(registry, rules, fund.companyId, fund.regionId);
 	const std::int64_t contingency = Jettison::Math::MulDiv(
 	                                     rules.tuning.services, rules.tuning.contingencyBps,
 	                                     Core::kWholeBps, Jettison::Math::Round::HalfUp)
@@ -180,11 +224,13 @@ Result Funded(
 	registry.emplace<World::Expedition>(
 	    created, World::Expedition{
 	                 .companyId = fund.companyId,
+	                 .regionId = fund.regionId,
 	                 .venueId = fund.venueId,
 	                 .jumpPoint = fund.jumpPoint,
 	                 .targetSystemId = fund.targetSystemId,
 	                 .targetJumpPoint = site ? "Gate" + id : fund.targetJumpPoint,
-	                 .reserved = cost - Mobilisation(rules.tuning)});
+	                 .reserved = cost - Mobilisation(rules.tuning),
+	                 .deadline = world.Clock().Step() + DeadlineSteps(rules)});
 	registry.emplace<World::Stock>(created);
 	world.Events().Emit(
 	    World::Activity{
@@ -221,19 +267,25 @@ Result Delivered(
 	        "expedition-goods"))
 		return Result::InsufficientStock;
 
-	// All in: consumed at once, the gates built from them, and the origin gate worked from this step.
-	if (AllIn(stock, rules.tuning.inputs))
-	{
-		registry.remove<World::Stock>(project);
-		expedition.phase = ExpeditionPhase::Building;
-		expedition.begun = world.Clock().Step();
-		world.Events().Emit(
-		    World::Activity{
-		        .what = "expedition-building",
-		        .companyId = expedition.companyId,
-		        .placeId = expedition.venueId});
-	}
+	(void)World::Equip(world, project, rules.tuning.inputs);
 	return Result::Succeeded;
+}
+
+
+// The expedition, and whether the actor's principal directs its sponsor: what a sponsor's command
+// first asks.
+std::pair<entt::entity, Result> Owned(
+    const entt::registry &registry, const ExpeditionRules &rules, const Actor &actor,
+    const std::string &expeditionId)
+{
+	const entt::entity project = rules.identities.Find(Kind::Expedition, expeditionId);
+	if (project == entt::null)
+		return {project, Result::UnknownTarget};
+	const World::Expedition &expedition = registry.get<const World::Expedition>(project);
+	return {
+	    project, Directs(registry, rules, actor.id, expedition.companyId, expedition.regionId)
+	                 ? Result::Succeeded
+	                 : Result::NotAuthorised};
 }
 
 
@@ -241,16 +293,14 @@ Result Launched(
     SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const LaunchExpedition &launch)
 {
 	entt::registry &registry = world.Registry();
-	const entt::entity project = rules.identities.Find(Kind::Expedition, launch.expeditionId);
-	if (project == entt::null)
-		return Result::UnknownTarget;
+	const auto [project, owned] = Owned(registry, rules, actor, launch.expeditionId);
+	if (owned != Result::Succeeded)
+		return owned;
 	World::Expedition &expedition = registry.get<World::Expedition>(project);
-	const entt::entity company = rules.identities.Require(Kind::Company, expedition.companyId);
-	if (registry.get<const World::Company>(company).principalId != actor.id)
-		return Result::NotAuthorised;
+	const std::uint64_t now = world.Clock().Step();
 	const std::uint64_t worked =
 	    expedition.begun + (std::uint64_t{rules.tuning.workDays} * rules.periods.daySteps);
-	if (expedition.phase != ExpeditionPhase::Building || world.Clock().Step() < worked)
+	if (expedition.phase != ExpeditionPhase::Building || now < worked || now >= expedition.deadline)
 		return Result::Closed;
 
 	// The flight quoted from the systems' positions, the terms frozen with it.
@@ -263,12 +313,13 @@ Result Launched(
 	if (!(flight < kMostFlightMilliseconds))
 		return Result::InvalidQuantity;
 
-	// The services paid from what is held, the contingency released.
-	const std::int64_t services =
-	    std::min(expedition.reserved, rules.tuning.services - Mobilisation(rules.tuning));
-	World::Account &account = registry.get<World::Account>(
-	    rules.identities.Require(Kind::CompanyAccount, expedition.companyId));
-	account.balance += expedition.reserved - services;
+	// The services paid from what is held, the rest released; what is held short of them waits for the
+	// cap raised (L88).
+	const std::int64_t services = rules.tuning.services - Mobilisation(rules.tuning);
+	if (expedition.reserved < services)
+		return Result::InsufficientFunds;
+	AccountOf(registry, rules, expedition.companyId, expedition.regionId).balance +=
+	    expedition.reserved - services;
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "expedition-launched",
@@ -294,24 +345,6 @@ Result Launched(
 	registry.emplace_or_replace<Jettison::Sim::InFrame>(project, FrameId(originId));
 	Jettison::Transit::Depart(registry, project);
 	return Result::Succeeded;
-}
-
-
-// The expedition, and whether the actor's principal owns its company: what an owner's command first
-// asks.
-std::pair<entt::entity, Result> Owned(
-    const entt::registry &registry, const ExpeditionRules &rules, const Actor &actor,
-    const std::string &expeditionId)
-{
-	const entt::entity project = rules.identities.Find(Kind::Expedition, expeditionId);
-	if (project == entt::null)
-		return {project, Result::UnknownTarget};
-	const entt::entity company = rules.identities.Require(
-	    Kind::Company, registry.get<const World::Expedition>(project).companyId);
-	return {
-	    project, registry.get<const World::Company>(company).principalId == actor.id
-	                 ? Result::Succeeded
-	                 : Result::NotAuthorised};
 }
 
 
@@ -354,6 +387,101 @@ Result Outaged(
 	        .what = milliseconds == 0 ? "pair-restored" : "pair-outage",
 	        .companyId = expedition.companyId,
 	        .placeId = expedition.targetSystemId});
+	return Result::Succeeded;
+}
+
+
+Result Cancelled(
+    SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const CancelExpedition &cancel)
+{
+	entt::registry &registry = world.Registry();
+	const auto [project, owned] = Owned(registry, rules, actor, cancel.expeditionId);
+	if (owned != Result::Succeeded)
+		return owned;
+	World::Expedition &expedition = registry.get<World::Expedition>(project);
+	if (expedition.phase != ExpeditionPhase::Preparing && expedition.phase != ExpeditionPhase::Building)
+		return Result::Closed;
+
+	// What it holds back to its sponsor, which it came from; the mobilisation and what was paid stay
+	// spent. A government's open tenders follow as the step's tenders run (Procurement::kTenders).
+	AccountOf(registry, rules, expedition.companyId, expedition.regionId).balance +=
+	    expedition.reserved;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "expedition-cancelled",
+	        .companyId = expedition.companyId,
+	        .placeId = expedition.venueId,
+	        .credits = expedition.reserved});
+	expedition.reserved = 0;
+	expedition.phase = ExpeditionPhase::Cancelled;
+
+	// A company's equipment delivered back into its stock at the venue, as far as the warehouse has
+	// room; the rest, and a government's, the expedition holds, as a cancelled project does.
+	auto *pStock = registry.try_get<World::Stock>(project);
+	if (!pStock || !expedition.regionId.empty())
+		return Result::Succeeded;
+	World::Stock &store = registry.get_or_emplace<World::Stock>(
+	    rules.identities.Require(Kind::Company, expedition.companyId));
+	for (World::Holding &holding : pStock->holdings)
+		holding.available -= AddTotes(store, holding.venueId, holding.itemId, holding.available);
+	std::erase_if(
+	    pStock->holdings, [](const World::Holding &holding) { return holding.available == 0; });
+	if (pStock->holdings.empty())
+		registry.remove<World::Stock>(project);
+	return Result::Succeeded;
+}
+
+
+Result Extended(
+    SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const ExtendExpedition &extend)
+{
+	entt::registry &registry = world.Registry();
+	const auto [project, owned] = Owned(registry, rules, actor, extend.expeditionId);
+	if (owned != Result::Succeeded)
+		return owned;
+	World::Expedition &expedition = registry.get<World::Expedition>(project);
+	const std::uint64_t now = world.Clock().Step();
+	if ((expedition.phase != ExpeditionPhase::Preparing &&
+	     expedition.phase != ExpeditionPhase::Building) ||
+	    now < expedition.deadline)
+		return Result::Closed;
+
+	// Its origin gate's work goes on from where it paused, or from now if it began paused.
+	if (expedition.phase == ExpeditionPhase::Building)
+		expedition.begun += now - std::max(expedition.deadline, expedition.begun);
+	expedition.deadline = now + DeadlineSteps(rules);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "expedition-extended",
+	        .companyId = expedition.companyId,
+	        .placeId = expedition.venueId});
+	return Result::Succeeded;
+}
+
+
+Result Raised(
+    SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const RaiseExpeditionCap &raise)
+{
+	entt::registry &registry = world.Registry();
+	const auto [project, owned] = Owned(registry, rules, actor, raise.expeditionId);
+	if (owned != Result::Succeeded)
+		return owned;
+	World::Expedition &expedition = registry.get<World::Expedition>(project);
+	if (expedition.phase != ExpeditionPhase::Preparing && expedition.phase != ExpeditionPhase::Building)
+		return Result::Closed;
+	if (raise.credits < 1 || raise.credits > Core::kMaxCredits - expedition.reserved)
+		return Result::InvalidQuantity;
+	World::Account &account = AccountOf(registry, rules, expedition.companyId, expedition.regionId);
+	if (account.balance < raise.credits)
+		return Result::InsufficientFunds;
+	account.balance -= raise.credits;
+	expedition.reserved += raise.credits;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "expedition-cap-raised",
+	        .companyId = expedition.companyId,
+	        .placeId = expedition.venueId,
+	        .credits = -raise.credits});
 	return Result::Succeeded;
 }
 
@@ -404,13 +532,24 @@ void Open(SimWorld &world, const ExpeditionRules &rules, entt::entity project)
 	               expedition.lightYears * rules.tuning.laneSecondsPerLightYear});
 
 	// Its gates' fares, at a scale of 1, and their tolls the sponsor's (L10): no organisation operates
-	// them, so its company's principal sets them (Travel::SetFareScale).
+	// a company's, so its principal sets them (Travel::SetFareScale). A government's are public assets
+	// (L88), run by its region's governor as a lane's are, their tolls the regions' below, and its
+	// crossing supplies stocked in the pair's own Stock, which its tenders deliver into.
+	const std::string operatorId =
+	    expedition.regionId.empty()
+	        ? std::string{}
+	        : registry
+	              .get<const World::Region>(rules.identities.Require(Kind::Region, expedition.regionId))
+	              .governorId;
+	if (!expedition.regionId.empty())
+		registry.emplace<World::Stock>(project);
 	for (const auto &[systemId, jumpPoint] :
 	     {std::pair{OriginOf(rules, expedition), expedition.jumpPoint},
 	      std::pair{expedition.targetSystemId, expedition.targetJumpPoint}})
 	{
 		World::GateFare fare;
 		fare.gateId = jumpPoint;
+		fare.operatorId = operatorId;
 		fare.companyId = expedition.companyId;
 		registry.emplace<World::GateFare>(
 		    Space::Gates::FindGate(registry, FrameId(systemId), jumpPoint), std::move(fare));
@@ -501,6 +640,18 @@ Observed RegisterExpeditions(
 	    std::string{kLaunchExpedition}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const LaunchExpedition &launch)
 	    { return Launched(target, *rules, actor, launch); });
+	requests.Register<CancelExpedition>(
+	    std::string{kCancelExpedition}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const CancelExpedition &cancel)
+	    { return Cancelled(target, *rules, actor, cancel); });
+	requests.Register<ExtendExpedition>(
+	    std::string{kExtendExpedition}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const ExtendExpedition &extend)
+	    { return Extended(target, *rules, actor, extend); });
+	requests.Register<RaiseExpeditionCap>(
+	    std::string{kRaiseExpeditionCap}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const RaiseExpeditionCap &raise)
+	    { return Raised(target, *rules, actor, raise); });
 	requests.Register<SetPairBans>(
 	    std::string{kSetPairBans}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetPairBans &set)

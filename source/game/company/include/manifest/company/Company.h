@@ -356,7 +356,15 @@ struct DeliverColony
 // its own a jump point of the target's to place it as (UnknownTarget), a target another system at least
 // expeditions.leastLightYears away (InvalidQuantity), each jump point free of a lane, a link and
 // another expedition's gate (SiteTaken), and the services and contingency in the company's account
-// (InsufficientFunds).
+// (InsufficientFunds). Its preparation pauses at expeditions.deadlineDays from this step unless
+// launched, until extended (ExtendExpedition).
+//
+// A government sponsors one (L88) with companyId empty and regionId its region's, sent by the principal
+// directing its governor (NotAuthorised otherwise, an AI's included), paid from the region's public
+// account, from a venue serving the region (WrongVenue): its gates public assets, run by the region's
+// governor as a lane's are and never its director's company's, and its equipment tendered for
+// (Procurement::Publish), the budgets paid from what it holds. A request naming both or neither
+// sponsor, or one the world does not have, is UnknownTarget.
 struct FundExpedition
 {
 	std::string companyId;
@@ -364,6 +372,7 @@ struct FundExpedition
 	std::string jumpPoint;
 	std::string targetSystemId;
 	std::string targetJumpPoint;
+	std::string regionId;
 };
 
 // The players' command that delivers an expedition's equipment (L09) from their company's ship docked
@@ -379,30 +388,67 @@ struct DeliverExpedition
 	std::string shipId;
 };
 
-// The players' command that launches their company's expedition (L09) once its origin gate has been
-// worked expeditions.workDays: its services paid from what is held and its contingency released, its
+// The players' command that launches their expedition (L09) once its origin gate has been worked
+// expeditions.workDays: its services paid from what is held and the rest released to its sponsor, its
 // flight quoted and frozen from the systems' galaxy positions, and its carrier sent from the origin
 // gate, in no frame (Jettison::Transit::Depart) until the running clock reaches its arrival
 // (ObserveRunning). Refused, writing nothing, for an expedition the world does not have
-// (UnknownTarget), another's (NotAuthorised), one not building or its gate not yet worked (Closed),
-// and a flight too long for the running clock to count (InvalidQuantity).
+// (UnknownTarget), one whose sponsor the sender does not direct (NotAuthorised), one not building, its
+// gate not yet worked or its preparation paused at its deadline (Closed), a flight too long for the
+// running clock to count (InvalidQuantity), and services more than it holds, which wait for its cap
+// raised (InsufficientFunds, L88).
 struct LaunchExpedition
 {
 	std::string expeditionId;
 };
 
-// The players' command by which an expedition's company bars companies from both gates of its pair
+// The players' command by which an expedition's sponsor cancels it before launch (L88, D-163): what it
+// holds released to its sponsor's account, its mobilisation and what was paid staying spent, its sites
+// free. The equipment delivered stays its sponsor's: a company's moved into its stock at the venue, as
+// much as the warehouse there has room for, and the rest, and a government's, held by the expedition;
+// a government's open tenders for it are cancelled as the step's tenders run, their budgets to the
+// public account, and its awarded ones run on, delivering into it. Refused, writing nothing, for an
+// expedition the world does not have (UnknownTarget), one whose sponsor the sender does not direct
+// (NotAuthorised), and one launched or cancelled (Closed).
+struct CancelExpedition
+{
+	std::string expeditionId;
+};
+
+// The players' command by which an expedition's sponsor extends its paused preparation (L88, D-163):
+// one not launched by its deadline pauses, its origin gate's work and its launch with it, until this
+// sets the deadline expeditions.deadlineDays from now and its work on from where it paused, with no
+// other penalty. Refused, writing nothing, for an expedition the world does not have (UnknownTarget),
+// one whose sponsor the sender does not direct (NotAuthorised), and one not paused (Closed).
+struct ExtendExpedition
+{
+	std::string expeditionId;
+};
+
+// The players' command by which an expedition's sponsor raises its cap (L88, D-163): whole credits
+// moved from its sponsor's account into what it holds, for a payment it cannot cover, its launch's
+// services or a government's tender's budget, which waits for this; nothing is borrowed. Refused,
+// writing nothing, for an expedition the world does not have (UnknownTarget), one whose sponsor the
+// sender does not direct (NotAuthorised), one launched or cancelled (Closed), credits below 1 or more
+// than it can hold (InvalidQuantity), and an account short of them (InsufficientFunds).
+struct RaiseExpeditionCap
+{
+	std::string expeditionId;
+	std::int64_t credits{0};
+};
+
+// The players' command by which an expedition's sponsor bars companies from both gates of its pair
 // (L10, D-163), replacing the list: each refused a crossing it holds no return for, as the journeys
 // after it start (Travel::Travel), and its NPC traders' routes through the pair with it. Refused,
 // writing nothing, for an expedition or a company the world does not have, or one named twice
-// (UnknownTarget), and another's expedition (NotAuthorised).
+// (UnknownTarget), and an expedition whose sponsor the sender does not direct (NotAuthorised).
 struct SetPairBans
 {
 	std::string expeditionId;
 	std::vector<std::string> banned;
 };
 
-// The players' command by which an expedition's company takes its launched pair out of service for so
+// The players' command by which an expedition's sponsor takes its launched pair out of service for so
 // many running hours from now (L10, D-163), or, for 0, back into service at once: an outage, counted on
 // the running clock, so a server stopped pauses it. Out of service, a journey through the pair is
 // refused Closed as it starts, and one already under way waits at the gate, every fare, return and
@@ -449,6 +495,9 @@ inline constexpr std::string_view kDeliverColony = "Manifest.Company.DeliverColo
 inline constexpr std::string_view kFundExpedition = "Manifest.Company.FundExpedition";
 inline constexpr std::string_view kDeliverExpedition = "Manifest.Company.DeliverExpedition";
 inline constexpr std::string_view kLaunchExpedition = "Manifest.Company.LaunchExpedition";
+inline constexpr std::string_view kCancelExpedition = "Manifest.Company.CancelExpedition";
+inline constexpr std::string_view kExtendExpedition = "Manifest.Company.ExtendExpedition";
+inline constexpr std::string_view kRaiseExpeditionCap = "Manifest.Company.RaiseExpeditionCap";
 inline constexpr std::string_view kSetPairBans = "Manifest.Company.SetPairBans";
 inline constexpr std::string_view kSetPairOutage = "Manifest.Company.SetPairOutage";
 

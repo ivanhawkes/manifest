@@ -307,13 +307,19 @@ std::any Identities::Prepare(
 	{
 		if (const std::optional<std::string> problem = Broken(expedition))
 			reader.Fail(*problem);
+		// Goods held while delivered, then once cancelled what its sponsor has no store for, and a
+		// government's open pair its crossing supplies (L88).
+		const bool holds = expedition.phase == ExpeditionPhase::Preparing ||
+		                   expedition.phase == ExpeditionPhase::Cancelled ||
+		                   (expedition.phase == ExpeditionPhase::Open && !expedition.regionId.empty());
 		if (identity.kind != Kind::Expedition ||
-		    !index.contains({Kind::Company, expedition.companyId}) ||
-		    loaded.all_of<Stock>(entity) != (expedition.phase == ExpeditionPhase::Preparing))
+		    !(expedition.regionId.empty() ? index.contains({Kind::Company, expedition.companyId})
+		                                  : index.contains({Kind::Region, expedition.regionId})) ||
+		    (loaded.all_of<Stock>(entity) ? !holds : expedition.phase == ExpeditionPhase::Preparing))
 			reader.Fail(
 			    std::format(
-			        "expedition '{}' is of a company the world does not hold, or holds equipment other "
-			        "than while it is delivered",
+			        "expedition '{}' is of a company or region the world does not hold, or holds goods "
+			        "other than while it is delivered, cancelled or a government's open pair",
 			        identity.id));
 		if (!std::ranges::all_of(
 		        expedition.banned,
@@ -411,10 +417,12 @@ std::any Identities::Prepare(
 			reader.Fail(*problem);
 		if (!index.contains({Kind::Region, tender.regionId}) ||
 		    (!tender.projectId.empty() &&
-		     !index.contains({Kind::Project, ProjectId(tender.regionId, tender.projectId)})))
+		     !index.contains({Kind::Project, ProjectId(tender.regionId, tender.projectId)}) &&
+		     !index.contains({Kind::Expedition, tender.projectId})))
 			reader.Fail(
 			    std::format(
-			        "the tender '{}' is of a region or project the world does not hold", identity.id));
+			        "the tender '{}' is of a region, project or expedition the world does not hold",
+			        identity.id));
 		const auto account = index.find({Kind::TenderAccount, identity.id});
 		const auto *pAccount =
 		    account == index.end() ? nullptr : loaded.try_get<const Account>(account->second);
