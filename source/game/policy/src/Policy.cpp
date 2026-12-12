@@ -100,6 +100,12 @@ struct Rules
 	// How long a job stays blocked with a lot before it cuts its losses (autopilot.cutLossHours), in
 	// steps.
 	std::uint64_t cutLossSteps{0};
+
+	// What a job waits after docking and before choosing again, and from a tender's publication before
+	// it bids on it (autopilot.dockedHours, choosingHours and biddingHours), in steps.
+	std::uint64_t dockedSteps{0};
+	std::uint64_t choosingSteps{0};
+	std::uint64_t biddingSteps{0};
 };
 
 
@@ -237,6 +243,9 @@ struct Leg
 	double laneSeconds{0.0};
 	bool reachable{true};
 	bool overridden{false};
+
+	// Whether the ship docks at its end: a journey's last.
+	bool docks{false};
 };
 
 
@@ -265,6 +274,7 @@ std::vector<Leg> Legs(
 			legs.push_back(
 			    {std::string{fromId}, 0.0, fee, laden, std::string{body}, std::string{toId}});
 			legs.back().reachable = false;
+			legs.back().docks = true;
 			return;
 		}
 		for (std::size_t hop = 0; hop < way->hops.size(); ++hop)
@@ -276,6 +286,7 @@ std::vector<Leg> Legs(
 			if (hop < way->jumps.size())
 				legs.back().laneSeconds = way->jumps[hop].transitSeconds;
 		}
+		legs.back().docks = true;
 		Leg &first = legs[legs.size() - way->hops.size()];
 		first.overridden = overrides;
 		for (const Content::Jump &jump : way->jumps)
@@ -556,11 +567,15 @@ struct Context
 	}
 
 
-	// What the route from where the ship is comes to at the thrust, with that many tonnes of lot.
+	// What the route from where the ship is comes to at the thrust, with that many tonnes of lot, its
+	// seconds with the job's wait at each docking (L76).
 	Route Priced(const std::vector<Leg> &legs, std::uint32_t thrustBps, double lotTonnes) const
 	{
-		return ::Manifest::Policy::Priced(
+		Route route = ::Manifest::Policy::Priced(
 		    Registry(), rules.identities, rules.content, ship, Markets(), legs, thrustBps, lotTonnes);
+		route.seconds += static_cast<double>(std::ranges::count_if(legs, &Leg::docks)) *
+		                 static_cast<double>(rules.dockedSteps) * world.FixedStep();
+		return route;
 	}
 
 
@@ -612,6 +627,21 @@ struct Context
 	{
 		const std::uint64_t free = HoldRoom(Registry(), rules.identities, ship);
 		return free - std::min(free, RefuelTotes(Registry(), rules.identities, rules.content, ship));
+	}
+
+
+	// Whether the job is waiting where a player would stop to think (World::Job's waitUntil).
+	bool Waiting() const
+	{
+		return world.Clock().Step() < Job().waitUntil;
+	}
+
+
+	// The job paused for so many steps from now, if any.
+	void Pause(std::uint64_t steps) const
+	{
+		if (steps != 0)
+			Job().waitUntil = world.Clock().Step() + steps;
 	}
 
 
@@ -826,8 +856,8 @@ std::optional<Walked> Walk(
 
 // The trade between a source's asks and a destination's bids, walking both (D-102): of the totes both
 // sides hold, the hold's free totes and what the account covers after the charges with them aboard at
-// the deepest ask's escrow, the count estimated to make the most, the fewest of equals. None for no
-// totes, or none the tanks can fly.
+// the deepest ask's escrow, the count estimated to make the most, the fewest of equals, then
+// autopilot.lotShare of it, rounded up. None for no totes, or none the tanks can fly.
 std::optional<Deal> Estimate(
     const Context &context, const std::string &itemId, const World::Line &ask, const World::Line &bid,
     const ChargesOf &chargesOf, std::int64_t balance, std::uint64_t free)
@@ -862,10 +892,8 @@ std::optional<Deal> Estimate(
 	for (const World::Level &level : bid.bids)
 		counts.push_back(bidden += level.totes);
 
-	std::optional<Deal> best;
-	for (std::uint64_t totes : counts)
+	const auto deal = [&](std::uint64_t totes) -> std::optional<Deal>
 	{
-		totes = std::min(totes, most);
 		const std::optional<std::int64_t> charges = totes > 0 ? chargesOf(totes) : std::nullopt;
 		const std::optional<Walked> buy =
 		    charges && balance > *charges ? Walk(ask.asks, totes, units, feeBps, true) : std::nullopt;
@@ -875,12 +903,29 @@ std::optional<Deal> Estimate(
 		    sale ? Trade::PerTote(buy->limit, units, feeBps) : std::nullopt;
 		if (!perTote || *perTote <= 0 ||
 		    totes > static_cast<std::uint64_t>((balance - *charges) / *perTote))
-			continue;
-		const std::int64_t estimate = sale->total - buy->total - *charges;
-		if (best && (estimate < best->estimate || (estimate == best->estimate && totes >= best->totes)))
-			continue;
-		best = Deal{itemId, {}, {}, totes, estimate, buy->limit, World::kFullThrustBps, buy->total};
+			return std::nullopt;
+		return Deal{itemId,
+		            {},
+		            {},
+		            totes,
+		            sale->total - buy->total - *charges,
+		            buy->limit,
+		            World::kFullThrustBps,
+		            buy->total};
+	};
+	std::optional<Deal> best;
+	for (const std::uint64_t count : counts)
+	{
+		const std::optional<Deal> each = deal(std::min(count, most));
+		if (each && (!best || each->estimate > best->estimate ||
+		             (each->estimate == best->estimate && each->totes < best->totes)))
+			best = each;
 	}
+
+	// Less than the most that pays, as a player seldom buys exactly that (L76).
+	const double share = context.rules.content.tuning.autopilot.lotShare;
+	if (best && share < 1.0)
+		best = deal(static_cast<std::uint64_t>(std::ceil(static_cast<double>(best->totes) * share)));
 	return best;
 }
 
@@ -1395,6 +1440,7 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
 		if (tender.state != World::TenderState::Open || now >= tender.bidClose || tender.totes > free ||
+		    now < tender.published + context.rules.biddingSteps ||
 		    context.rules.identities.Find(Kind::Bid, World::BidId(identity.id, companyId)) !=
 		        entt::null)
 			continue;
@@ -1657,13 +1703,14 @@ void Sell(const Context &context)
 	if (job.totes == 0)
 	{
 		job = World::Job{};
-		return;
+		return context.Pause(context.rules.choosingSteps);
 	}
 	if (context.Act(
 	        Company::kLoad, Company::kVersion,
 	        Company::Move{context.shipId, venueId, job.itemId, job.totes}) != Result::Succeeded)
 		return context.Block(World::Blockage::Refused);
 	job.phase = Phase::Choosing;
+	context.Pause(context.rules.choosingSteps);
 }
 
 
@@ -1745,6 +1792,7 @@ void DeliverLot(const Context &context)
 	else if (Contracted(context) == nullptr)
 		job = World::Job{};
 	job.phase = Phase::Choosing;
+	context.Pause(context.rules.choosingSteps);
 }
 
 
@@ -1814,6 +1862,7 @@ bool Decide(Context &context)
 				job.reactionMassKilograms = 0.0;
 				job.pelletKilograms = 0.0;
 			}
+			context.Pause(context.rules.dockedSteps);
 			const std::string &target = toSource ? job.sourceId : job.destinationId;
 			if (record.dockedAt != target)
 				job.phase = Phase::Choosing;
@@ -1824,9 +1873,11 @@ bool Decide(Context &context)
 		case Phase::Choosing:
 		{
 			const auto *pJourney = context.Registry().try_get<const World::Journey>(context.ship);
-			return (!pJourney || pJourney->Ended()) && Choose(context);
+			return (!pJourney || pJourney->Ended()) && !context.Waiting() && Choose(context);
 		}
 		case Phase::Buying:
+			if (context.Waiting())
+				return false;
 			if (record.dockedAt != job.sourceId)
 				job.phase = Phase::Choosing;
 			else if (job.tenderId.empty())
@@ -1835,6 +1886,8 @@ bool Decide(Context &context)
 				BuyOwed(context);
 			return false;
 		case Phase::Selling:
+			if (context.Waiting())
+				return false;
 			if (record.dockedAt != job.destinationId)
 				job.phase = Phase::Choosing;
 			else if (job.tenderId.empty())
@@ -2032,9 +2085,10 @@ std::uint64_t PurchaseNext(const SimWorld &world, const Rules &rules)
 
 
 // The first step a job has a decision in (Jettison::Sim::Quiet): the next while one is choosing,
-// trading or has its journey ended, a blocked one's retry, and never while every enabled job is on a
-// journey under way, choosing ones included, which travel's quiet wakes the world for, or its ship at a
-// player's helm, which the helm's lease does.
+// trading or has its journey ended, a blocked one's retry, a pausing one's end (World::Job's
+// waitUntil), and never while every enabled job is on a journey under way, choosing ones included,
+// which travel's quiet wakes the world for, or its ship at a player's helm, which the helm's lease
+// does.
 std::uint64_t RunNext(const SimWorld &world)
 {
 	const entt::registry &registry = world.Registry();
@@ -2045,17 +2099,20 @@ std::uint64_t RunNext(const SimWorld &world)
 		if (!policy.enabled || registry.all_of<Jettison::Sim::Helm>(ship))
 			continue;
 		if (job.phase == Phase::Blocked)
-			next = std::min(next, std::max(job.retry, now));
-		else if (
-		    job.phase == Phase::ToSource || job.phase == Phase::ToDestination ||
-		    job.phase == Phase::Choosing)
 		{
-			const auto *pJourney = registry.try_get<const World::Journey>(ship);
-			if (!pJourney || pJourney->Ended())
-				return now;
+			next = std::min(next, std::max(job.retry, now));
+			continue;
 		}
-		else
-			return now;
+		const bool arriving = job.phase == Phase::ToSource || job.phase == Phase::ToDestination;
+		const auto *pJourney = registry.try_get<const World::Journey>(ship);
+		if ((arriving || job.phase == Phase::Choosing) && pJourney && !pJourney->Ended())
+			continue;
+		if (!arriving && now < job.waitUntil)
+		{
+			next = std::min(next, job.waitUntil);
+			continue;
+		}
+		return now;
 	}
 	return next;
 }
@@ -2209,11 +2266,17 @@ void Register(
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	rules->turnSteps = periods.turnSteps;
 	rules->daySteps = periods.daySteps;
-	rules->cutLossSteps = Jettison::Time::StepsFor(
-	                          content.tuning.autopilot.cutLossHours *
-	                              static_cast<double>(Jettison::Time::kSecondsPerHour),
-	                          world.FixedStep(), Jettison::Time::StepRounding::Nearest)
-	                          .value();
+	const auto hours = [&](double count)
+	{
+		return Jettison::Time::StepsFor(
+		           count * static_cast<double>(Jettison::Time::kSecondsPerHour), world.FixedStep(),
+		           Jettison::Time::StepRounding::Nearest)
+		    .value();
+	};
+	rules->cutLossSteps = hours(content.tuning.autopilot.cutLossHours);
+	rules->dockedSteps = hours(content.tuning.autopilot.dockedHours);
+	rules->choosingSteps = hours(content.tuning.autopilot.choosingHours);
+	rules->biddingSteps = hours(content.tuning.autopilot.biddingHours);
 	rules->graceSteps =
 	    static_cast<std::uint64_t>(content.tuning.charges.seizureGraceDays) * rules->daySteps;
 

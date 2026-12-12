@@ -59,8 +59,14 @@ const Manifest::Content::ContentSet &Scenario(const std::string &name)
 	{
 		found = loaded.emplace(name, Manifest::Test::Scenario(name)).first;
 
-		// Only the best trade, for what makes one the best to be seen.
-		found->second.tuning.autopilot.goodTradeShare = 1.0;
+		// Only the best trade, for what makes one the best to be seen, and no pauses and a full hold,
+		// for what each decision does to be seen at once.
+		Manifest::Content::AutopilotTuning &autopilot = found->second.tuning.autopilot;
+		autopilot.goodTradeShare = 1.0;
+		autopilot.dockedHours = 0.0;
+		autopilot.choosingHours = 0.0;
+		autopilot.biddingHours = 0.0;
+		autopilot.lotShare = 1.0;
 	}
 	return found->second;
 }
@@ -303,12 +309,17 @@ TEST_CASE("A saved policy and job load, and a broken one does not")
 	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
 	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 5, 7}) == Result::Succeeded);
 	const entt::entity ship = hosted.Ship("Ship1");
+
+	// A pause under way is the job's, saved with it.
+	constexpr std::uint64_t kWaitUntil = 1'234'567;
+	hosted.Job().waitUntil = kWaitUntil;
 	const std::vector<std::byte> save = hosted.world.Save();
 
 	Hosted loaded;
 	loaded.world.Load(save);
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	CHECK(loaded.world.Registry().get<World::Policy>(ship) == World::Policy{true, 5, 7});
+	CHECK(loaded.Job().waitUntil == kWaitUntil);
 
 	World::Job broken;
 	broken.cost = 3;
@@ -826,6 +837,76 @@ TEST_CASE("Docked at its source, a job walks the live asks, cancels the rest, lo
 	CHECK(hosted.Resting("Company1") == 0);
 	CHECK(
 	    hosted.world.Registry().get<World::Journey>(hosted.Ship("Ship1")).venueId == "VenueBreidablik");
+}
+
+
+// The trading scenario with pauses a test can watch pass: 36 seconds after docking and 72 before
+// choosing again, and half the totes that would make the most bought.
+Manifest::Content::ContentSet Pausing()
+{
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.tuning.autopilot.dockedHours = 0.01;
+	content.tuning.autopilot.choosingHours = 0.02;
+	content.tuning.autopilot.lotShare = 0.5;
+	return content;
+}
+
+
+TEST_CASE(
+    "A job waits after docking and after selling, as a player stops to think, and buys less than it "
+    "could")
+{
+	constexpr std::uint64_t kDocked = 2'160;
+	constexpr std::uint64_t kChoosing = 4'320;
+	const Manifest::Content::ContentSet content = Pausing();
+	const auto docked = [](const Manifest::Content::ContentSet &set)
+	{
+		auto pHosted = std::make_unique<Hosted>(set);
+		REQUIRE(pHosted->Provision("Ada") == Result::Succeeded);
+		REQUIRE(pHosted->SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
+		World::Job &job = pHosted->Job();
+		job.phase = World::Phase::ToSource;
+		job.itemId = "ItemLentils";
+		job.sourceId = "VenueKaupangr";
+		job.destinationId = "VenueThingvellir";
+		REQUIRE(pHosted->SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+		return pHosted;
+	};
+
+	// Arrived at its source, it buys only once the pause after docking is over, the world passing over
+	// the steps between.
+	const std::unique_ptr<Hosted> pHosted = docked(content);
+	const World::Job &job = pHosted->Job();
+	const std::uint64_t until = job.waitUntil;
+	CHECK(job.phase == World::Phase::Buying);
+	CHECK(until >= pHosted->world.Clock().Step() + kDocked - 1);
+	CHECK(until <= pHosted->world.Clock().Step() + kDocked);
+	pHosted->PassTo(until);
+	CHECK(job.phase == World::Phase::Buying);
+	CHECK(job.totes == 0);
+	pHosted->StepTo(until + 1);
+	CHECK(job.phase == World::Phase::ToDestination);
+
+	// About half the lot it would buy.
+	const std::unique_ptr<Hosted> pFull = docked(Scenario("trading"));
+	CHECK(job.totes > 0);
+	CHECK(job.totes < pFull->Job().totes);
+
+	// Sold, it waits again before it chooses its next trade.
+	Hosted selling{content};
+	REQUIRE(selling.Provision("Ada") == Result::Succeeded);
+	selling.Lot(10, 100);
+	REQUIRE(
+	    selling.SetPolicy(kAda, {"Ship1", true, 0, std::numeric_limits<std::int64_t>::max()}) ==
+	    Result::Succeeded);
+	const World::Job &sold = selling.Job();
+	REQUIRE(sold.totes == 0);
+	CHECK(sold.phase == World::Phase::Choosing);
+	CHECK(sold.waitUntil >= selling.world.Clock().Step() + kChoosing - 1);
+	selling.PassTo(sold.waitUntil);
+	CHECK(sold.phase == World::Phase::Choosing);
+	selling.StepTo(sold.waitUntil + 1);
+	CHECK(sold.phase != World::Phase::Choosing);
 }
 
 
@@ -1637,6 +1718,28 @@ TEST_CASE("A contract the job could not deliver within its window is not bid on"
 
 	// Once it bid, won and defaulted, forfeiting its bond.
 	CHECK(hosted.identities.Find(Kind::Bid, World::BidId(kCopper, "Company2")) == entt::null);
+}
+
+
+TEST_CASE("A job bids on a tender only once the pause before a bid has passed since it was published")
+{
+	constexpr std::uint64_t kBidding = 2'160;
+	constexpr std::uint64_t kTurn = 3'600;
+	Manifest::Content::ContentSet content = Governed();
+	content.tuning.autopilot.biddingHours = 0.01;
+	Hosted hosted{content};
+	Contracting(hosted);
+	const auto bid = [&hosted]
+	{ return hosted.identities.Find(Kind::Bid, World::BidId(kCopper, "Company2")) != entt::null; };
+	CHECK_FALSE(bid());
+	const std::uint64_t published =
+	    hosted.world.Registry().get<World::Tender>(hosted.Find(Kind::Tender, kCopper)).published;
+	hosted.StepTo(published + kBidding - 1);
+	CHECK_FALSE(bid());
+
+	// Its job, blocked with no trade, looks again at the next turn's last step.
+	hosted.StepTo(published + kBidding + kTurn + 1);
+	CHECK(bid());
 }
 
 

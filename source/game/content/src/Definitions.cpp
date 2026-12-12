@@ -241,7 +241,11 @@ void RegisterTypes()
 		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined)
 		    .Field<&AutopilotTuning::cutLossHours>("cutLossHours", kDefined)
 		    .Field<&AutopilotTuning::volumeWeight>("volumeWeight", kDefined)
-		    .Field<&AutopilotTuning::margins>("margins", kDefined);
+		    .Field<&AutopilotTuning::margins>("margins", kDefined)
+		    .Field<&AutopilotTuning::dockedHours>("dockedHours", kDefined)
+		    .Field<&AutopilotTuning::choosingHours>("choosingHours", kDefined)
+		    .Field<&AutopilotTuning::biddingHours>("biddingHours", kDefined)
+		    .Field<&AutopilotTuning::lotShare>("lotShare", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<RegionPriceTuning>("Manifest.RegionPriceTuning")

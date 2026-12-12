@@ -40,7 +40,7 @@ An upper bound, not yet the number to build on. Starter ships on autopilot in th
   kept twice the ships at much the same earnings.
 - **At 63,000 people a ship the second day already lost money,** the first living off the opening price gaps.
   So a map needs more people a ship than that, with supply staggered and ships weighing volumes
-  ([L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md)).
+  ([L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md)).
 - **Too few haulers fails too:** with one ship, shortages spread from day 4 and every region was at 0 health by day
   12. Each starts with about ten days' stock, so 48 hours cannot show whether a fleet keeps people supplied.
 
@@ -57,7 +57,7 @@ Then 15 days on the rules of 2e641a6, one run each:
   ship earns nothing, and at 127,000 it earns well.
 - **Every fleet kept people fed,** so fewer ships than these, not more, is where hauling fails. The regions that
   died lacked water no ship could afford to bring
-  ([L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md#the-15-day-runs-2026-12-08)).
+  ([L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md#the-15-day-runs-2026-12-08)).
 
 ## Must complete first
 

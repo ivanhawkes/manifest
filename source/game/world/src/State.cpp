@@ -1018,7 +1018,8 @@ void RegisterTypes()
 		    .Field<&Job::thrustBps>("thrustBps", kSaved)
 		    .Field<&Job::reactionMassKilograms>("reactionMassKilograms", kSaved)
 		    .Field<&Job::pelletKilograms>("pelletKilograms", kSaved)
-		    .Field<&Job::tenderId>("tenderId", kSaved);
+		    .Field<&Job::tenderId>("tenderId", kSaved)
+		    .Field<&Job::waitUntil>("waitUntil", kSaved);
 		RegisterType<PaidPrice>("Manifest.World.PaidPrice")
 		    .Field<&PaidPrice::itemId>("itemId", kSaved)
 		    .Field<&PaidPrice::price>("price", kSaved);

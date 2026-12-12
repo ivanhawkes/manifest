@@ -79,7 +79,11 @@ inline constexpr std::uint32_t kVersion = 2;
 // more than its ships; a contract won, a ship free of a lot buys what the tender still owes, walking
 // the live asks, carries it to the tender's venue and delivers it there (Procurement::Deliver), again
 // while the delivery close allows, a ship one contract at a time. A job with nothing it can do blocks,
-// keeping its cargo, until the next economic turn's last step.
+// keeping its cargo, until the next economic turn's last step. Where a player would stop to think it
+// waits (L76, D-129): autopilot.dockedHours after its ship docks and autopilot.choosingHours after it
+// sells or delivers, counting the first in its routes' seconds, and it bids on a tender only
+// autopilot.biddingHours after its publication; and it buys autopilot.lotShare of the totes that would
+// make the most.
 inline constexpr std::string_view kSystem = "manifest.policy";
 
 // The system after manifest.berths that seizes cargo for arrears (D-100): as each simulation day's

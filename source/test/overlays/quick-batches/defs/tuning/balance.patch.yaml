@@ -2,6 +2,11 @@ version: 1
 # Batches of minutes rather than a day, so the fixture's loop sees them delivered (W09).
 production:
   batchSeconds: 300
-# Only the best trade, for what makes one the best to be seen (L76).
+# Only the best trade and the whole of its lot, for what makes one the best to be seen, and pauses of a
+# minute or so rather than hours, so the fixture's loop sees ships trade (L76).
 autopilot:
   goodTradeShare: 1
+  lotShare: 1
+  dockedHours: 0.02
+  choosingHours: 0.01
+  biddingHours: 0.01

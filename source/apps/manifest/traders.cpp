@@ -1,13 +1,15 @@
 // manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>] [--activity <directory>]
-// [--established <bps>]:
+// [--established <bps>] [--visits <minutes>]:
 // balances trading without a server (L01, L76), its activity log in the directory where one is given.
 // It provisions the players and puts each one's ship on a standing policy, as manifest-bot does, then
 // steps the world, printing each trade as it is chosen and, every few hours, how many ships make for
 // each venue, what the companies hold, what they have hauled and how the regions fare. Established, the
 // world is one well under way (the user's, 2026-12-09): the companies start with 50,000 to 500,000
 // credits, and Bot1 is a magnate who governs the Phestos Highlands, owns the scenario's freighter and
-// pulse carrier and scales every fare of Phestos's gates to the basis points. A development tool, not
-// shipped. A start that fails exits 1, a bad command line 2.
+// pulse carrier and scales every fare of Phestos's gates to the basis points. With visits, each ship
+// stands in for a player who looks in only in an evening of three hours and three visits of so many
+// minutes a day (L76): its policy is on only then. A development tool, not shipped. A start that fails
+// exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
 #include <manifest/host/ActivityLog.h>
 #include <manifest/host/Start.h>
@@ -18,6 +20,7 @@
 #include <manifest/world/State.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -43,6 +46,13 @@ using Manifest::World::Kind;
 
 constexpr std::uint64_t kStepsPerMinute = 3'600;
 constexpr std::uint64_t kMinutesPerHour = 60;
+constexpr std::uint64_t kMinutesPerDay = 24 * kMinutesPerHour;
+
+// The player L76 tunes a ship on its own against: an evening of three hours and three short visits a
+// day, from the run's start at midnight.
+constexpr std::uint64_t kEveningHour = 19;
+constexpr std::uint64_t kEveningHours = 3;
+constexpr std::array<std::uint64_t, 3> kVisitHours{8, 12, 16};
 
 
 struct Arguments
@@ -54,6 +64,10 @@ struct Arguments
 
 	// The magnate's gates' fare scale; 0 for a new world.
 	std::uint64_t established{0};
+
+	// The minutes of each short visit of a player, whose ships trade only in their visits; 0 for ships
+	// always on their policies.
+	std::uint64_t visits{0};
 };
 
 
@@ -62,7 +76,7 @@ int Usage()
 	std::fputs(
 	    std::format(
 	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>] "
-	        "[--activity <directory>] [--established <bps>]\n",
+	        "[--activity <directory>] [--established <bps>] [--visits <minutes>]\n",
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
@@ -86,6 +100,7 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 		                        : rest[index] == "--hours"       ? &arguments.hours
 		                        : rest[index] == "--every"       ? &arguments.every
 		                        : rest[index] == "--established" ? &arguments.established
+		                        : rest[index] == "--visits"      ? &arguments.visits
 		                                                         : nullptr;
 		const std::string_view text = rest[index + 1];
 		if (!pValue)
@@ -95,6 +110,17 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 			return std::nullopt;
 	}
 	return arguments;
+}
+
+
+// Whether the player looks in at the minute of the run (Arguments::visits): always without visits.
+bool Visiting(std::uint64_t minute, std::uint64_t visits)
+{
+	const std::uint64_t at = minute % kMinutesPerDay;
+	const auto within = [at](std::uint64_t hour, std::uint64_t minutes)
+	{ return at >= hour * kMinutesPerHour && at < hour * kMinutesPerHour + minutes; };
+	return visits == 0 || within(kEveningHour, kEveningHours * kMinutesPerHour) ||
+	       std::ranges::any_of(kVisitHours, [&](std::uint64_t hour) { return within(hour, visits); });
 }
 
 
@@ -346,6 +372,14 @@ void Report(
 		}
 	std::fputs(("project tenders:" + line(tenders) + "\n").c_str(), stdout);
 
+	// The contracts companies have won, project and relief alike, by how they stand: whether ships on
+	// policies deliver them (L76).
+	std::map<std::string, int> contracts;
+	for (const auto &[entity, tender] : registry.view<const Manifest::World::Tender>().each())
+		if (!tender.companyId.empty())
+			++contracts[std::string{Jettison::Reflect::EnumName(tender.state)}];
+	std::fputs(("contracts:" + line(contracts) + "\n").c_str(), stdout);
+
 	// What each class owns of what it would, the regions' mean, and its funds in thousands, from the
 	// poorest.
 	std::vector<std::pair<double, double>> classes;
@@ -424,11 +458,17 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		     {},
 		     arguments.established != 0 && principal == kMagnate});
 	}
-	std::uint64_t bot = 0;
-	for (const auto &[principal, shipId] : ships)
-		Run(world, services, Actor{ActorKind::Principal, principal}, pActivity, Manifest::Policy::kSet,
-		    Manifest::Policy::kVersion,
-		    Manifest::Policy::Set{shipId, true, 0, 0, 0, true, Manifest::Policy::BotMarginBps(++bot)});
+	const auto setPolicies = [&](bool enabled)
+	{
+		std::uint64_t bot = 0;
+		for (const auto &[principal, shipId] : ships)
+			Run(world, services, Actor{ActorKind::Principal, principal}, pActivity,
+			    Manifest::Policy::kSet, Manifest::Policy::kVersion,
+			    Manifest::Policy::Set{
+			        shipId, enabled, 0, 0, 0, true, Manifest::Policy::BotMarginBps(++bot)});
+	};
+	bool visiting = Visiting(0, arguments.visits);
+	setPolicies(visiting);
 
 	const std::uint64_t start = world.Clock().Step();
 	std::uint64_t full = 0;
@@ -436,6 +476,8 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 	for (std::uint64_t minute = 0; minute <= arguments.hours * kMinutesPerHour; ++minute)
 	{
 		full += StepTo(world, start + minute * kStepsPerMinute, pActivity);
+		if (Visiting(minute, arguments.visits) != visiting)
+			setPolicies(visiting = !visiting);
 		if (pActivity)
 			pActivity->Write(world.Clock().Step());
 		for (std::size_t index = 0; index < traders.size(); ++index)

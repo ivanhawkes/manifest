@@ -216,6 +216,18 @@ autopilot:
   # user's, 2026-12-08).
   # Prices move some 5% before a ship lands.
   margins: [0.1, 0.05]
+  # Where a player would stop to think (the user's, 2026-12-07, D-129), a ship trading on its own waits, in
+  # hours: after it docks; after it sells or delivers, before it chooses again; and from a tender's
+  # publication before it bids on it. A player who looks in for an evening and a few minutes now and then
+  # leaves a ship waiting about three hours a stop; the job is tuned to lose about twice that, so that it
+  # earns at most about half what such a player does (L76).
+  dockedHours: 5
+  choosingHours: 3
+  biddingHours: 1
+  # A player seldom buys exactly the most that pays: a trade buys this share of the totes that would make
+  # the most, rounded up. The hold seldom limits a trade: the bots' lots were 5 to 8 totes of the starter's
+  # 160 at the median (L76).
+  lotShare: 0.5
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

@@ -95,7 +95,8 @@ already aboard, it goes by the bids as reported.
 For each candidate it walks the price levels of both sides, best first, as fills would
 ([prices](pricing.md)). It tries the counts of totes at which the answer can change (each level's
 edge, the hold's free totes, what the account covers at a level's escrow) and keeps the count that
-makes the most, the fewest of equals. The count never exceeds what both sides hold, the free hold
+makes the most, the fewest of equals, then buys `autopilot.lotShare` (0.5) of it, rounded up
+([pauses](#pauses)). The count never exceeds what both sides hold, the free hold
 or what the company's account covers after the route's charges. The free hold keeps back the
 totes of pellets the magazine's next refuel needs, so that the refuel has room for them.
 
@@ -132,7 +133,7 @@ policies already making for it once they are as many as the totes it offers, or 
 may still buy.
 
 Trades are compared by what they make an hour: the estimate over the route's seconds (each leg's cruise plus
-`fuel.legAllowanceSeconds`). Any that makes `autopilot.goodTradeShare` (0.5) of the best will do, drawn by
+`fuel.legAllowanceSeconds`, and the job's [pause](#pauses) at each docking). Any that makes `autopilot.goodTradeShare` (0.5) of the best will do, drawn by
 the step and the ship, so a replay draws the same; at 1 only the best is taken. A policy with `thrustBps` 0 tries each thrust of
 `fuel.thrustSharesBps` and, where one of those cannot be flown, the most the tanks can manage, so
 a heavy lot may fly slower ([D-107](decision-ledger.md#d-107)). A policy with a thrust of its own
@@ -241,6 +242,24 @@ contract at a time. If the goods have gone, it looks for another source or trade
 aboard beyond what the tender owed, or a delivery refused, turn the lot into an ordinary trade's, to sell
 where it best can.
 
+### Pauses
+
+A ship trading on its own does worse than a player trading sensibly ([D-129](decision-ledger.md#d-129)), so its
+job waits where a player would stop to think, for longer than a player who looks in for an evening and a few
+minutes now and then leaves a ship at the dock:
+
+- after its ship docks, `autopilot.dockedHours` (5), before it buys, sells or chooses there;
+- after it sells or delivers, `autopilot.choosingHours` (3), before it chooses again;
+- before it bids on a tender, until `autopilot.biddingHours` (1) have passed since the tender was published.
+
+A pause is the job's `waitUntil`, the step it ends at, saved with the job. A route's seconds count the pause at
+each docking, so a trade is weighed by what it makes an hour with them, and a contract is bid on or taken only
+where it can still be delivered in time with them. It also chooses poorly: any trade making
+`autopilot.goodTradeShare` of the best an hour will do, and it buys only `autopilot.lotShare` of the totes that
+would make the most. The pauses and the share are the same for players' ships and the world's own. How they were
+tuned, against a player who looks in an evening of three hours and three short visits a day, is in
+[L76](kanban/03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md).
+
 ### Blocked jobs and retries
 
 A blocked job keeps its cargo and waits until the last step of the next
@@ -256,7 +275,7 @@ The world can [fast-forward](glossary.md#fast-forward) over steps no system need
 ([Jettison simulation](../../jettison/docs/simulation.md#quiet-steps-and-fast-forward)).
 `manifest.policy` says when it next must run: the current step while any enabled job is choosing, trading or has a journey ended,
 but for one choosing on a journey under way; a
-blocked job's retry step; and never while every enabled job is on a journey under way,
+blocked job's retry step; a pausing job's `waitUntil`; and never while every enabled job is on a journey under way,
 which travel's own quiet wakes the world for, or its ship at a player's helm, which the helm's lease
 does ([travel: flying by hand](travel.md#flying-by-hand)).
 

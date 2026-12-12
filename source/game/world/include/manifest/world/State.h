@@ -1169,6 +1169,10 @@ struct Job
 	// delivered at the destination, its venue; empty for a trade.
 	std::string tenderId{};
 
+	// The step before which it decides nothing, as a player stops to think after docking and before
+	// choosing again (L76, D-129).
+	std::uint64_t waitUntil{0};
+
 	bool operator==(const Job &) const = default;
 };
 

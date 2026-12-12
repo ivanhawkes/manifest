@@ -162,7 +162,7 @@ In this order; the engine's parts follow
    ([planetary development](../../../planetary-development-plan.md)): policy-run companies joining on days
    0, 30 and 180 of a 365-day run, with each company's wealth, its days to the 200,000 credits a region
    costs to found, and each region's health and happiness logged monthly. It runs after
-   [L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md), which changes what auto-trading earns. A full study, with
+   [L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md), which changes what auto-trading earns. A full study, with
    players that hoard and corner markets, waits for L02 to L06.
    *Under way (2026-12-07):* the session cap (128), `--speed` and the autopilot bots are built. At real
    time, 60 bots in the `stargates` world (24 stations) take 1.7 ms at most to advance and 10 ms to

@@ -857,7 +857,8 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
 - `source/apps/manifest/main.cpp`: `--serve`, its loop and status line;
   `source/apps/manifest/token.cpp`: `manifest-token`; `source/apps/manifest/bot.cpp`: `manifest-bot`; `source/apps/manifest/views.cpp`:
   `manifest-views`, a new player's views over a world's first days; `source/apps/manifest/traders.cpp`: `manifest-traders`,
-  companies on standing policies with no server, and where their ships go; `source/apps/manifest/servers.yaml`: the server list a build ships;
+  companies on standing policies with no server, and where their ships go, or with `--visits` ships on them only in a
+  player's visits (L76); `source/apps/manifest/servers.yaml`: the server list a build ships;
   `source/apps/manifest/service/`: the systemd services, the Discord endpoint's among them, the daily copy's script, timer and service, the
   journal's namespace and the user; `flake.nix` and `nix/`: the NixOS module, the bundle as a package
   and the module's VM test (`scripts/test-nixos.sh`).

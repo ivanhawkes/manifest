@@ -2533,8 +2533,8 @@ namespace
 constexpr std::string_view kNorth = "RegionGlaukosNorth";
 constexpr std::string_view kGuild = "ProjectSmeltersGuild";
 
-// Bea's good: soap, which Glaukos still offers by then, when its foods have sold out.
-constexpr std::string_view kSoap = "ItemSoap";
+// Bea's good: salt, which Glaukos still offers by then.
+constexpr std::string_view kSalt = "ItemSalt";
 const Actor kBea{ActorKind::Principal, "Bea"};
 const Actor kCara{ActorKind::Principal, "Cara"};
 
@@ -2615,12 +2615,12 @@ void Found(Hosted &hosted)
 }
 
 
-// Bea's buy of a tote of soap at the highport, at the limit.
-Result BuySoap(Hosted &hosted, std::int64_t limit)
+// Bea's buy of a tote of salt at the highport, at the limit.
+Result BuySalt(Hosted &hosted, std::int64_t limit)
 {
 	return hosted.Run(
 	    kBea, Trade::kPlace, Trade::kVersion,
-	    Trade::Place{std::string{kGlaukos}, std::string{kSoap}, Side::Buy, 1, limit});
+	    Trade::Place{std::string{kGlaukos}, std::string{kSalt}, Side::Buy, 1, limit});
 }
 
 
@@ -2689,15 +2689,15 @@ void Join(Hosted &hosted)
 	CHECK(treasury("RegionGlaukosSouth").has_value());
 	CHECK_FALSE(treasury(kNorth).has_value());
 
-	// A tote of soap bought at the ask of her live report, hers at the highport.
+	// A tote of salt bought at the ask of her live report, hers at the highport.
 	std::int64_t ask = 0;
 	for (const World::Line &line : market(kGlaukos).report.lines)
-		if (line.itemId == kSoap)
+		if (line.itemId == kSalt)
 			ask = line.Ask();
 	REQUIRE(ask > 0);
-	REQUIRE(BuySoap(hosted, ask) == Result::Succeeded);
+	REQUIRE(BuySalt(hosted, ask) == Result::Succeeded);
 	const CompanyView bea = beas().companies.at(0);
-	CHECK(HoldingOf(bea, kGlaukos, kSoap).available == 1);
+	CHECK(HoldingOf(bea, kGlaukos, kSalt).available == 1);
 	CHECK(bea.ships.at(0).cargo.empty());
 	CHECK(bea.orders.empty());
 	CHECK_FALSE(hosted.creditBreach);
@@ -2719,7 +2719,7 @@ void Away(Hosted &hosted)
 	const auto minute = static_cast<std::uint64_t>(std::llround(60.0 / fixedStep));
 	while (!out() && hosted.world.Clock().Step() < end)
 		ForwardTo(hosted, hosted.world.Clock().Step() + minute);
-	REQUIRE(BuySoap(hosted, 1) == Result::Succeeded);
+	REQUIRE(BuySalt(hosted, 1) == Result::Succeeded);
 	REQUIRE(out());
 	const CompanyView bea =
 	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea).companies.at(0);
@@ -2767,11 +2767,11 @@ void Develop(Hosted &hosted)
 	CHECK_FALSE(hosted.activityBreach);
 	CHECK_FALSE(hosted.goodsBreach);
 
-	// Bea's resting bid expired within its day, its escrow back, and her soap is where she bought it.
+	// Bea's resting bid expired within its day, its escrow back, and her salt is where she bought it.
 	const CompanyView bea =
 	    Manifest::Query::Observe(hosted.world, hosted.services.identities, kBea).companies.at(0);
 	CHECK(bea.orders.empty());
-	CHECK(HoldingOf(bea, kGlaukos, kSoap).available == 1);
+	CHECK(HoldingOf(bea, kGlaukos, kSalt).available == 1);
 }
 } // namespace
 

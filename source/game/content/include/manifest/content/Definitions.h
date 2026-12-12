@@ -286,6 +286,17 @@ struct AutopilotTuning
 	// What a trade is wanted to make as a share of what its lot costs, each above 0, the best first: it
 	// takes one making the first, else the next, else any the policy's own least margin allows.
 	std::vector<double> margins{};
+
+	// What a job waits where a player would stop to think (D-129), in hours, each at least 0: after its
+	// ship docks; after it sells or delivers, before it chooses again; and from a tender's publication
+	// before it bids on it.
+	double dockedHours{0.0};
+	double choosingHours{0.0};
+	double biddingHours{0.0};
+
+	// The share of the totes a trade would make the most with that it buys, above 0 and at most 1,
+	// rounded up.
+	double lotShare{0.0};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction

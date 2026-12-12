@@ -4,7 +4,7 @@ description: 'Thinking time, and a check it earns less'
 date: '2026-12-07'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-12'
     due: null
     dependencies: null
     references: null
@@ -101,7 +101,7 @@ Sixty ships for 48 hours in the bigger world, each setting run once:
   credits: short regions put out relief tenders, nearly every ship bid on the same one, and all but one waited
   docked up to a day for nothing. A ship now trades on while its bid stands
   ([policies](../../../policies.md#contracts)).
-- How many ships the world keeps busy: [L12](../space/p2-ft-l12-a-generated-frontier.md).
+- How many ships the world keeps busy: [L12](../../01-to-do/space/p2-ft-l12-a-generated-frontier.md).
 
 ## The 15-day runs (2026-12-08)
 
@@ -118,37 +118,74 @@ What 15, 30 and 60 ships did in the bigger world, and 60 in one of ten times, on
 - **Tolls take half of what trade makes:** 47% of it with 15 ships, 57% with 30 and 59% with 60.
 - **Trade dries up:** 30 ships' trades made 203,324 credits a day between them in the first five days, 150,587 in
   the next and 142,635 in the last. Nobody uses copper, tin, lime or scrubber cartridges: they made 31% of it at
-  first, until the brokers filled, and 15% at the end. [L50](../economy/p8-ft-l50-recipe-production.md)'s recipes
+  first, until the brokers filled, and 15% at the end. [L50](../../01-to-do/economy/p8-ft-l50-recipe-production.md)'s recipes
   would use them.
 
 **The levers hardly matter** (runs of c31b51e's rules, stopped on 2026-12-09 as later work replaced them). Credits a
 company at hour 144 with 30 ships: 38,237 as it was, 40,896 with water made at Brokkr and Jotunheimr, 40,436 with
 moongate tolls halved, 41,359 with all tolls halved and 41,742 with both. With both, 20 ships had 55,799 then and 45
 had 33,827 at hour 96. Sinks for the metals did far more
-([L79](../economy/p1-ft-l79-development-by-ranks.md#the-first-trials-2026-12-09)).
+([L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-first-trials-2026-12-09)).
 
-## Where it stands
+## Settled and built (2026-12-12)
 
-The job is the best trader in the game ([policies](../../../policies.md#choosing-a-trade)). It weighs every
-pair of venues it has reports of, every item and several thrusts, takes the count of totes that makes the
-most and the trade that makes the most an hour, and acts in the step it docks. Nobody at a screen does that
-day and night.
+The lead settled what was proposed for when this was planned, and it was built:
 
-## Proposed, to settle when this is planned
+- **Pauses as a wait in the job,** saved with it (`Job::waitUntil`): `autopilot.dockedHours` after its ship docks,
+  before it buys, sells or chooses there; `autopilot.choosingHours` after it sells or delivers, before it chooses
+  again; and `autopilot.biddingHours` from a tender's publication before it bids on it. A route's seconds count the
+  pause at each docking, so a trade is weighed by what it makes an hour with them, and a contract is bid on or taken
+  only where it can still be delivered in time. A quiet world passes over a pause.
+- **Hours, not minutes:** 5 after docking, 3 before choosing and 1 before a bid, tuned from a first guess of 4 and 2.
+  A stop where it sells and chooses again costs it eight hours, one where it only buys five, so short hops make at
+  most three or four stops a day.
+- **Poorer choices:** any good trade (`autopilot.goodTradeShare`, as before) and half the totes that would make the
+  most, rounded up (`autopilot.lotShare`, 0.5). A share of the hold, as proposed, changed nothing: the bots' lots were
+  5 to 8 totes of the starter's 160 at the median, so the hold seldom limits a trade, and the share is of the lot.
+- **The same for every ship on a policy,** players' and the world's own.
+- **The fixtures** keep pauses of a minute or so and whole lots (the `quick-batches` overlay), so their loops still
+  see ships trade. The development fixture, on the shipped tuning, moved its world hash, and Bea buys salt there now:
+  Glaukos has sold its soap by then.
 
-- **Pauses as a wait in the job,** saved with it, their lengths in `data/tuning/balance.yaml`: after docking,
-  before choosing a trade, before a bid. Counted in the route's seconds, so that a contract is bid on only if it
-  can still be delivered in time.
-- **Hours, not minutes.** The server runs in real time, so a player's ship waits at the dock while they sleep
-  or work, and the job's never does. The player above, with one evening of three hours and three short
-  visits in the day, leaves a ship that lands at any hour waiting about three hours on average. The job
-  should lose twice that at each stop: six hours to begin with, so at most four stops a day on the short
-  hops between one world's stations, where a player's evening alone makes many.
-- **And poorer choices,** since a cruise between worlds takes days and six hours matter less there: a good
-  trade rather than the best, and less than a full hold.
-- **The measure:** today's job, allowed to act only in those visits, stands in for the player. Run both from
-  the same start, on short routes and long, and tune until the new job earns at most about half as much on
-  each, a first guess.
-- The pauses apply to players' ships and the world's own alike, as everything in the job does.
+[Policies](../../../policies.md#pauses) describes it.
+
+## The runs (2026-12-12)
+
+`manifest-traders --scenario <scenario> --players <n> --hours <h> --every 12` in a new world, each company from
+25,000 credits, one run of each. The player is the job as it was (an overlay setting the three pauses to 0 and
+`lotShare` to 1) on its policy only in a player's visits, `--visits 10`: from 19:00 to 22:00 and ten minutes at 08:00,
+12:00 and 16:00 of each simulated day, the run starting at midnight. A company's earnings are its wealth (its account
+and its lot's cost) less the 25,000. Short routes are `stargates`'s, whose trades take hours by moongate and gate;
+long ones `trading`'s, whose trades that paid were the cruises of four and a half days between Phestos and Briseis,
+the companies' wealth flat for days at a time.
+
+Tuning, each against the player's earnings in the same world (bidding 1 hour throughout):
+
+| After docking, before choosing | Lot | `stargates`, 15 ships, 48 h | Of the player's 70,476 | `trading`, 8 ships, 240 h | Of the player's 18,264 |
+| --- | --- | --- | --- | --- | --- |
+| 4 h, 2 h | all | 45,942 | 65% | 15,018 | 82% |
+| 4 h, 2 h | 0.75 | 38,295 | 54% | 10,547 | 58% |
+| 4 h, 2 h | 0.5 | 31,410 | 45% | 11,118 | 61% |
+| 5 h, 3 h | 0.5 | 22,491 | 32% | 9,758 | 53% |
+| 6 h, 3 h | 0.5 | 17,674 | 25% | | |
+
+Kept at 5, 3 and 0.5. On those:
+
+| World | Ships | Hours | The job | The player | Its share | Lots bought, job and player | Contracts fulfilled and running, job; player |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `stargates` | 5 | 120 | 158,231 | 400,331 | 40% | 47, 93 | 14 and 1; 16 and 4 |
+| `stargates` | 15 | 48 | 22,491 | 70,476 | 32% | 60, 125 | 9 and 14; 11 and 14 |
+| `stargates` | 15 | 120 | 104,620 | 186,927 | 56% | 137, 286 | 36 and 12; 51 and 13 |
+| `stargates` | 30 | 48 | 18,725 | 39,945 | 47% | 111, 224 | 22 and 23; 22 and 24 |
+| `trading` | 8 | 240 | 9,758 | 18,264 | 53% | 41, 65 | 4 and 3; 1 and 4 |
+
+- **It delivers what it wins:** no contract defaulted in any run, the job's or the player's.
+- **The player's world runs short.** Each pair is two worlds: with 15 ships for five days the player's ships hauled
+  3,808 totes to the job's 814, and in the last day the job made 36,729 credits a company to the player's 22,332, from
+  markets the player's ships had drained in theirs. The share is highest there.
+- **At 6 hours and 3,** 5 ships for 120 hours made 105,285, 26% of the player's.
+
+**Open, for tuning as the game goes:** a world where players and ships on policies trade together, which needs the
+player's job without the pauses beside ships with them; and runs past five days in `stargates`.
 
 **Plan:** [Policies](../../../policies.md)
