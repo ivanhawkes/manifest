@@ -2,12 +2,17 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
+#include <jettison/core/Config.h>
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
+#include <jettison/test/LogCapture.h>
+#include <jettison/test/Scratch.h>
 
+#include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
 
 using Jettison::Input::Device;
@@ -16,6 +21,7 @@ using Jettison::Input::InputSystem;
 using Jettison::Input::Joysticks::Axis;
 using Jettison::Input::Joysticks::Button;
 using Jettison::Input::Keys::Character;
+using Manifest::Client::HelmSettings;
 using Manifest::Client::PilotInput;
 using Manifest::Client::Quantise;
 
@@ -26,10 +32,15 @@ constexpr InputCode kLeftX{Device::GamepadAxis, 0};
 constexpr InputCode kLeftY{Device::GamepadAxis, 1};
 constexpr InputCode kRightX{Device::GamepadAxis, 2};
 constexpr InputCode kRightY{Device::GamepadAxis, 3};
-constexpr InputCode kBumperLeft{Device::GamepadButton, 4};
-constexpr InputCode kBumperRight{Device::GamepadButton, 5};
+constexpr InputCode kL2{Device::GamepadAxis, 4};
+constexpr InputCode kR2{Device::GamepadAxis, 5};
+constexpr InputCode kSquare{Device::GamepadButton, 2};
+constexpr InputCode kTriangle{Device::GamepadButton, 3};
+constexpr InputCode kL1{Device::GamepadButton, 4};
+constexpr InputCode kR1{Device::GamepadButton, 5};
 constexpr InputCode kDpadUp{Device::GamepadButton, 11};
-constexpr InputCode kButtonY{Device::GamepadButton, 3};
+constexpr InputCode kDpadDown{Device::GamepadButton, 13};
+constexpr InputCode kDpadLeft{Device::GamepadButton, 14};
 
 // A HOTAS on the first joystick: the stick's X and Y, the throttle and the twist.
 const InputCode kStickX = Axis(0, 0);
@@ -40,22 +51,50 @@ const InputCode kTwist = Axis(0, 3);
 constexpr std::int8_t kFull = 127;
 
 // What a half push reads as in 127ths, to the rounding of the dead zone's edge.
-constexpr int kHalfLow = 60;
-constexpr int kHalfHigh = 68;
+constexpr int kHalfLow = 62;
+constexpr int kHalfHigh = 65;
 
-// A pilot's input as the shell has it while the helm's context is on top: a device fed, the frame
-// polled, the controls read as the client would send them.
+// A trigger at rest, half way and pressed home.
+constexpr float kRest = -1.0f;
+constexpr float kHalfway = 0.0f;
+constexpr float kHome = 1.0f;
+
+// A frame of the fake clock, and the default ramp's whole range.
+constexpr double kFrame = 0.1;
+constexpr double kRamp = 2.0;
+
+// A pilot's input as the shell has it while the helm's context is on top, a gamepad's triggers at
+// rest: a device fed, the frame polled, the controls read as the client would send them.
 struct Fixture
 {
 	Fixture() : pilot{input}
 	{
 		input.PushContext(PilotInput::kContext);
+		input.SetAxis(kL2, kRest);
+		input.SetAxis(kR2, kRest);
 	}
 
-	Manifest::Travel::Fly Flown()
+	Manifest::Travel::Fly Flown(double seconds = kFrame)
 	{
 		input.Poll();
-		return Quantise(pilot.Read(input));
+		return Quantise(pilot.Read(input, seconds));
+	}
+
+	// The throttle's setpoint after a frame.
+	float Throttle(double seconds = kFrame)
+	{
+		(void)Flown(seconds);
+		return pilot.Throttle();
+	}
+
+	// A button pressed for a frame and let go for the next: the setpoint after each.
+	float Tap(InputCode button)
+	{
+		input.SetButton(button, true);
+		const float pressed = Throttle();
+		input.SetButton(button, false);
+		CHECK(Throttle() == pressed);
+		return pressed;
 	}
 
 	InputSystem input;
@@ -73,15 +112,19 @@ struct Same
 TEST_CASE("A keyboard, a gamepad and a HOTAS that ask alike send the same controls")
 {
 	// Full ahead, the nose up, a turn left and a roll left: what a hand on each does, by the device's
-	// own axes. A stick pushed forward, or a throttle, reads negative.
+	// own axes. A stick pushed forward, or a throttle, reads negative; the held throttle is ramped for
+	// its whole range, and a HOTAS's is absolute.
 	const Same ahead{{0, 0, -kFull}, {kFull, kFull, kFull}};
 	const Same astern{{0, 0, kFull}, {-kFull, -kFull, -kFull}};
 
-	const auto check = [](const Same &expected, auto &&feed)
+	const auto check = [](const Same &expected, bool absolute, auto &&feed)
 	{
 		Fixture fixture;
+		HelmSettings settings;
+		settings.absoluteThrottle = absolute;
+		fixture.pilot.SetSettings(settings);
 		feed(fixture.input);
-		const Manifest::Travel::Fly fly = fixture.Flown();
+		const Manifest::Travel::Fly fly = fixture.Flown(kRamp);
 		CHECK(fly.linear == expected.linear);
 		CHECK(fly.angular == expected.angular);
 		CHECK(fly.assist);
@@ -89,7 +132,7 @@ TEST_CASE("A keyboard, a gamepad and a HOTAS that ask alike send the same contro
 	SUBCASE("keyboard")
 	{
 		check(
-		    ahead,
+		    ahead, false,
 		    [](InputSystem &input)
 		    {
 			    for (const char key : {'w', 'q'})
@@ -98,7 +141,7 @@ TEST_CASE("A keyboard, a gamepad and a HOTAS that ask alike send the same contro
 			    input.SetButton(Jettison::Input::Keys::Left, true);
 		    });
 		check(
-		    astern,
+		    astern, false,
 		    [](InputSystem &input)
 		    {
 			    for (const char key : {'s', 'e'})
@@ -110,28 +153,28 @@ TEST_CASE("A keyboard, a gamepad and a HOTAS that ask alike send the same contro
 	SUBCASE("gamepad")
 	{
 		check(
-		    ahead,
+		    ahead, false,
 		    [](InputSystem &input)
 		    {
-			    input.SetAxis(kLeftY, -1.0f);
-			    input.SetAxis(kRightY, 1.0f);
+			    input.SetAxis(kR2, kHome);
+			    input.SetAxis(kLeftY, 1.0f);
 			    input.SetAxis(kRightX, -1.0f);
-			    input.SetButton(kBumperLeft, true);
+			    input.SetAxis(kLeftX, -1.0f);
 		    });
 		check(
-		    astern,
+		    astern, false,
 		    [](InputSystem &input)
 		    {
-			    input.SetAxis(kLeftY, 1.0f);
-			    input.SetAxis(kRightY, -1.0f);
+			    input.SetAxis(kL2, kHome);
+			    input.SetAxis(kLeftY, -1.0f);
 			    input.SetAxis(kRightX, 1.0f);
-			    input.SetButton(kBumperRight, true);
+			    input.SetAxis(kLeftX, 1.0f);
 		    });
 	}
 	SUBCASE("HOTAS")
 	{
 		check(
-		    ahead,
+		    ahead, true,
 		    [](InputSystem &input)
 		    {
 			    input.SetAxis(kThrottle, -1.0f);
@@ -140,7 +183,7 @@ TEST_CASE("A keyboard, a gamepad and a HOTAS that ask alike send the same contro
 			    input.SetAxis(kStickX, -1.0f);
 		    });
 		check(
-		    astern,
+		    astern, true,
 		    [](InputSystem &input)
 		    {
 			    input.SetAxis(kThrottle, 1.0f);
@@ -160,51 +203,264 @@ TEST_CASE("A keyboard and a gamepad strafe and climb alike, and a stick's rest s
 	const Manifest::Travel::Fly fromKeys = keyboard.Flown();
 
 	Fixture gamepad;
-	gamepad.input.SetAxis(kLeftX, 1.0f);
-	gamepad.input.SetButton(kDpadUp, true);
+	gamepad.input.SetButton(kR1, true);
+	gamepad.input.SetAxis(kRightY, -1.0f);
 	const Manifest::Travel::Fly fromPad = gamepad.Flown();
 	CHECK(fromKeys.linear == std::array<std::int8_t, 3>{kFull, kFull, 0});
 	CHECK(fromPad.linear == fromKeys.linear);
+	gamepad.input.SetButton(kR1, false);
+	gamepad.input.SetButton(kL1, true);
+	CHECK(gamepad.Flown().linear[0] == -kFull);
 
-	// Inside the dead zone a stick's rest reads as nothing; a half push, past it, as about half.
+	// Inside the dead zone a stick's rest reads as nothing; past it, the rest of its travel starts
+	// again from 0: 0.55 is half of what lies past 0.1, to the rounding of the dead zone's edge.
 	Fixture stick;
-	stick.input.SetAxis(kLeftY, 0.05f);
-	stick.input.SetAxis(kThrottle, 0.05f);
-	CHECK(stick.Flown().linear == std::array<std::int8_t, 3>{0, 0, 0});
-	Fixture half;
-	half.input.SetAxis(kLeftY, -0.54f);
-	Fixture hotas;
-	hotas.input.SetAxis(kThrottle, -0.54f);
-	const Manifest::Travel::Fly fromHalf = half.Flown();
-	CHECK(fromHalf.linear[2] <= -kHalfLow);
-	CHECK(fromHalf.linear[2] >= -kHalfHigh);
-	CHECK(hotas.Flown().linear == fromHalf.linear);
+	stick.input.SetAxis(kLeftY, 0.08f);
+	stick.input.SetAxis(kRightX, -0.08f);
+	CHECK(stick.Flown().angular == std::array<std::int8_t, 3>{0, 0, 0});
+	stick.input.SetAxis(kLeftY, -0.55f);
+	const int half = stick.Flown().angular[0];
+	CHECK(half >= -kHalfHigh);
+	CHECK(half <= -kHalfLow);
+
+	// No gamepad, its triggers read as 0 by GLFW, moves nothing.
+	Fixture none;
+	none.input.SetAxis(kL2, 0.0f);
+	none.input.SetAxis(kR2, 0.0f);
+	CHECK(none.Throttle(kRamp) == 0.0f);
 }
 
 
-TEST_CASE("The assist and the view are buttons on every device, and a binding can be changed")
+TEST_CASE(
+    "The assist, the view and the auto-dock are buttons on every device, and a binding can be changed")
 {
 	Fixture fixture;
 	fixture.input.Poll();
 	CHECK_FALSE(fixture.pilot.AssistToggled(fixture.input));
-	fixture.input.SetButton(kButtonY, true);
+	fixture.input.SetButton(kTriangle, true);
 	fixture.input.Poll();
 	CHECK(fixture.pilot.AssistToggled(fixture.input));
 	CHECK_FALSE(fixture.pilot.ViewToggled(fixture.input));
-	fixture.input.SetButton(kButtonY, false);
+	fixture.input.SetButton(kTriangle, false);
 	fixture.input.SetButton(Button(0, 2), true);
 	fixture.input.Poll();
 	CHECK(fixture.pilot.ViewToggled(fixture.input));
+	CHECK_FALSE(fixture.pilot.DockToggled(fixture.input));
+	fixture.input.SetButton(kSquare, true);
+	fixture.input.Poll();
+	CHECK(fixture.pilot.DockToggled(fixture.input));
+	fixture.input.SetButton(kSquare, false);
+	fixture.input.SetButton(Character('g'), true);
+	fixture.input.Poll();
+	CHECK_FALSE(fixture.pilot.DockToggled(fixture.input));
+	fixture.input.SetButton(Character('g'), false);
+	fixture.input.Poll();
+	fixture.input.SetButton(Character('g'), true);
+	fixture.input.Poll();
+	CHECK(fixture.pilot.DockToggled(fixture.input));
 
-	// The throttle moved to T: W no longer asks for it, T does.
+	// The throttle's ramp moved to T: W no longer moves it, T does.
 	fixture.input.SetButton(Button(0, 2), false);
 	fixture.input.Rebind(
-	    std::string{PilotInput::kContext}, fixture.input.Action("throttle"),
+	    std::string{PilotInput::kContext}, fixture.input.Action("throttle_ramp"),
 	    std::vector<Jettison::Input::Binding>{Jettison::Input::Binding{Character('t')}});
 	fixture.input.SetButton(Character('w'), true);
-	CHECK(fixture.Flown().linear[2] == 0);
+	CHECK(fixture.Throttle(kRamp) == 0.0f);
 	fixture.input.SetButton(Character('t'), true);
-	CHECK(fixture.Flown().linear[2] == -kFull);
+	CHECK(fixture.Throttle(kRamp) == 1.0f);
+}
+
+
+TEST_CASE("The helm's settings invert the pitch, scale the turns and the thrust, and shape a stick")
+{
+	Fixture fixture;
+	fixture.input.SetAxis(kLeftY, 1.0f);
+	fixture.input.SetAxis(kLeftX, -1.0f);
+	fixture.input.SetButton(Character('d'), true);
+	CHECK(fixture.Flown().angular[0] == kFull);
+
+	HelmSettings settings;
+	settings.invertPitch = true;
+	settings.rotationScale = 0.5;
+	settings.thrustScale = 0.5;
+	fixture.pilot.SetSettings(settings);
+	const Manifest::Travel::Fly scaled = fixture.Flown();
+	CHECK(scaled.angular[0] == -64);
+	CHECK(scaled.angular[2] == 64);
+	CHECK(scaled.linear[0] == 64);
+
+	// A wider dead zone and a squared curve: 0.6 is half of what lies past 0.2, a quarter once squared.
+	settings = {};
+	settings.deadZone = 0.2;
+	settings.curve = 2.0;
+	CHECK(Manifest::Client::Shape(0.6f, settings) == doctest::Approx(0.25f));
+	CHECK(Manifest::Client::Shape(-0.6f, settings) == doctest::Approx(-0.25f));
+	CHECK(Manifest::Client::Shape(0.2f, settings) == 0.0f);
+	CHECK(Manifest::Client::Shape(1.0f, settings) == doctest::Approx(1.0f));
+
+	// Pushed past four fifths of its travel, a stick takes the ship back from the docks; a correction
+	// does not.
+	fixture.input.SetButton(Character('d'), false);
+	fixture.input.SetAxis(kLeftX, 0.0f);
+	fixture.input.SetAxis(kLeftY, 0.5f);
+	fixture.input.Poll();
+	CHECK_FALSE(fixture.pilot.TakesBack(fixture.input));
+	fixture.input.SetAxis(kLeftY, -0.9f);
+	fixture.input.Poll();
+	CHECK(fixture.pilot.TakesBack(fixture.input));
+}
+
+
+TEST_CASE(
+    "The held throttle ramps at a trigger's depth, holds on release, steps, stops at 0 and clamps")
+{
+	// With no dead zone, so the rate is the trigger's depth itself.
+	Fixture fixture;
+	HelmSettings linear;
+	linear.deadZone = 0.0;
+	fixture.pilot.SetSettings(linear);
+	constexpr double kStep = kFrame / kRamp;
+
+	// R2 half way ramps at half the rate: a fortieth of the range a tenth of a second, frame by frame.
+	fixture.input.SetAxis(kR2, kHalfway);
+	for (int frame = 1; frame <= 10; ++frame)
+		CHECK(fixture.Throttle() == doctest::Approx(0.5 * kStep * frame));
+
+	// Let go, it holds through any number of frames, and the ship is sent a quarter ahead.
+	fixture.input.SetAxis(kR2, kRest);
+	for (int frame = 0; frame < 30; ++frame)
+		CHECK(fixture.Throttle() == doctest::Approx(0.25));
+	CHECK(fixture.Flown().linear[2] == -32);
+
+	// The d-pad steps to the next quarter, from one or from between them, and its left stops it.
+	CHECK(fixture.Tap(kDpadUp) == doctest::Approx(0.5));
+	CHECK(fixture.Tap(kDpadUp) == doctest::Approx(0.75));
+	CHECK(fixture.Tap(kDpadDown) == doctest::Approx(0.5));
+	fixture.input.SetAxis(kR2, kHome);
+	CHECK(fixture.Throttle() == doctest::Approx(0.5 + kStep));
+	fixture.input.SetAxis(kR2, kRest);
+	CHECK(fixture.Tap(kDpadDown) == doctest::Approx(0.5));
+	CHECK(fixture.Tap(kDpadLeft) == 0.0f);
+	CHECK(fixture.Tap(Character('x')) == 0.0f);
+
+	// Held home it reaches full ahead in the ramp's time and no further.
+	fixture.input.SetAxis(kR2, kHome);
+	for (int frame = 0; frame < 30; ++frame)
+		(void)fixture.Throttle();
+	CHECK(fixture.Throttle() == 1.0f);
+	CHECK(fixture.Tap(kDpadUp) == 1.0f);
+
+	// L2 brings it down and stops at 0, held there while L2 is; let go and pressed again, it goes on
+	// into reverse, as far as full astern.
+	fixture.input.SetAxis(kR2, kRest);
+	fixture.input.SetAxis(kL2, kHome);
+	for (int frame = 0; frame < 40; ++frame)
+		CHECK(fixture.Throttle() >= 0.0f);
+	CHECK(fixture.Throttle() == 0.0f);
+	fixture.input.SetAxis(kL2, kRest);
+	CHECK(fixture.Throttle() == 0.0f);
+	fixture.input.SetAxis(kL2, kHome);
+	CHECK(fixture.Throttle() == doctest::Approx(-kStep));
+	for (int frame = 0; frame < 30; ++frame)
+		(void)fixture.Throttle();
+	CHECK(fixture.Throttle() == -1.0f);
+	CHECK(fixture.Tap(kDpadDown) == -1.0f);
+
+	// A slower ramp moves it less a frame; a reset puts it back to 0.
+	fixture.input.SetAxis(kL2, kRest);
+	fixture.pilot.ResetThrottle();
+	HelmSettings slow = linear;
+	slow.rampSeconds = 4.0;
+	fixture.pilot.SetSettings(slow);
+	fixture.input.SetButton(Character('w'), true);
+	CHECK(fixture.Throttle() == doctest::Approx(kFrame / slow.rampSeconds));
+}
+
+
+TEST_CASE("An absolute throttle follows its axis, inverted if asked, and the ramp moves nothing")
+{
+	Fixture fixture;
+	HelmSettings settings;
+	settings.absoluteThrottle = true;
+	fixture.pilot.SetSettings(settings);
+	fixture.input.SetAxis(kR2, kHome);
+	CHECK(fixture.Throttle(kRamp) == 0.0f);
+	fixture.input.SetAxis(kThrottle, -1.0f);
+	CHECK(fixture.Throttle() == 1.0f);
+	fixture.input.SetAxis(kThrottle, 0.0f);
+	CHECK(fixture.Throttle() == 0.0f);
+	settings.invertThrottle = true;
+	fixture.pilot.SetSettings(settings);
+	fixture.input.SetAxis(kThrottle, -1.0f);
+	CHECK(fixture.Throttle() == -1.0f);
+}
+
+
+TEST_CASE("The helm's settings are kept in the player's settings, a bad one its default with a warning")
+{
+	const Jettison::Test::Scratch scratch{"helm-settings"};
+	const std::filesystem::path file = scratch.Path("manifest/settings.yaml");
+	CHECK(Manifest::Client::ReadHelmSettings(file) == HelmSettings{});
+
+	// What else the file holds is kept.
+	(void)scratch.Put("manifest/settings.yaml", "other:\n  kept: yes\n");
+	HelmSettings changed;
+	changed.invertPitch = true;
+	changed.absoluteThrottle = true;
+	changed.invertThrottle = true;
+	changed.rampSeconds = 3.5;
+	changed.rotationScale = 0.4;
+	changed.thrustScale = 1.7;
+	changed.deadZone = 0.15;
+	changed.curve = 2.5;
+	Manifest::Client::WriteHelmSettings(file, changed);
+	CHECK(Manifest::Client::ReadHelmSettings(file) == changed);
+	Jettison::Core::Config config;
+	config.Load(file);
+	CHECK(config.GetString("other.kept") == "yes");
+	CHECK(config.GetString("helm.throttle") == "absolute");
+
+	// Out of bounds, not a number and no mode: each its default, said.
+	const Jettison::Test::LogCapture log;
+	(void)scratch.Put(
+	    "manifest/settings.yaml",
+	    "helm:\n  rotationScale: 5\n  curve: steep\n  throttle: sideways\n  thrustScale: 0.5\n");
+	HelmSettings expected;
+	expected.thrustScale = 0.5;
+	CHECK(Manifest::Client::ReadHelmSettings(file) == expected);
+	CHECK(log.Contains("helm.rotationScale"));
+	CHECK(log.Contains("helm.curve"));
+	CHECK(log.Contains("helm.throttle"));
+
+	// A file that does not read is every default, and kept aside by the next write.
+	(void)scratch.Put("manifest/settings.yaml", "helm: [\n");
+	CHECK(Manifest::Client::ReadHelmSettings(file) == HelmSettings{});
+	CHECK(log.Contains("defaults"));
+	Manifest::Client::WriteHelmSettings(file, changed);
+	CHECK(std::filesystem::exists(scratch.Path("manifest/settings.yaml.unread")));
+	CHECK(Manifest::Client::ReadHelmSettings(file) == changed);
+}
+
+
+TEST_CASE("The controls screen's presses step each setting within its bounds and turn the switches")
+{
+	using Manifest::Client::AdjustHelmSetting;
+	HelmSettings settings;
+	for (int press = 0; press < 15; ++press)
+		CHECK(AdjustHelmSetting(settings, "rotationScale", 1));
+	CHECK(settings.rotationScale == doctest::Approx(2.0));
+	for (int press = 0; press < 25; ++press)
+		CHECK(AdjustHelmSetting(settings, "rotationScale", -1));
+	CHECK(settings.rotationScale == doctest::Approx(0.1));
+	CHECK(AdjustHelmSetting(settings, "curve", 1));
+	CHECK(settings.curve == doctest::Approx(1.25));
+	CHECK(AdjustHelmSetting(settings, "deadZone", -1));
+	CHECK(settings.deadZone == doctest::Approx(0.05));
+	CHECK(AdjustHelmSetting(settings, "invertPitch", 1));
+	CHECK(settings.invertPitch);
+	CHECK(AdjustHelmSetting(settings, "throttle", 1));
+	CHECK(settings.absoluteThrottle);
+	CHECK_FALSE(AdjustHelmSetting(settings, "warp", 1));
 }
 
 

@@ -109,6 +109,16 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 		CHECK(ui.IsShown(game.Document(screen)));
 	}
 
+	// The controls screen steps a helm setting at a press; with no shell, no settings file is written.
+	REQUIRE(game.Press("nav-controls"));
+	ui.Update(0.0);
+	CHECK(game.Shown() == ClientGame::kControls);
+	const Jettison::Ui::DocumentHandle controls = game.Document(ClientGame::kControls);
+	CHECK(ui.ElementText(controls, "rotationScale") == "1.00");
+	REQUIRE(game.Press("rotationScale-more"));
+	ui.Update(0.0);
+	CHECK(ui.ElementText(controls, "rotationScale") == "1.10");
+
 	// The ship's least margin and its thrust changed, which the world hears of once they are applied.
 	game.Show(ClientGame::kAutopilot);
 	ui.Update(0.0);

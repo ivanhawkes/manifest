@@ -5,11 +5,13 @@
 
 #include <glm/geometric.hpp>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <format>
 #include <functional>
 #include <memory>
@@ -33,6 +35,7 @@
 #include <jettison/ui/DataModel.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/host/Locations.h>
 #include <manifest/host/Start.h>
 
 namespace Manifest::Client
@@ -42,11 +45,11 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 15> kScreens{
+constexpr std::array<std::string_view, 16> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
-    ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin};
+    ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls};
 
 
 // The screen command's usage, naming every screen it shows.
@@ -81,6 +84,13 @@ constexpr int kSmokeSettleFrames = 2;
 // How far the render test's piloting stage lifts the ship from where it began to fly, in metres: well
 // clear of a stopped ship's jitter, and a few seconds of the thrusters' lift.
 constexpr double kSmokeLiftMetres = 30.0;
+
+// The most a frame moves the held throttle by: a stall of the window, a drag or a breakpoint, is not
+// a long press of its trigger.
+constexpr double kLongestFrameSeconds = 0.1;
+
+// A setpoint of -1 to 1 as the HUD's whole percent.
+constexpr float kPercent = 100.0f;
 
 
 // The status line's words for why the connection ended.
@@ -191,6 +201,18 @@ void ClientGame::Register(Jettison::App::Shell &shell)
 
 	// Before the shell reads the player's bindings, which rebind the pilot's actions among the rest.
 	m_pilotInput.emplace(shell.Input());
+	try
+	{
+		m_settingsFile = Host::PlayerSettings();
+		m_controls = ReadHelmSettings(m_settingsFile);
+	}
+	catch (const std::exception &error)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Warning, kClient, "The helm's settings are not kept: {}",
+		    error.what());
+	}
+	m_pilotInput->SetSettings(m_controls);
 }
 
 
@@ -216,6 +238,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pData->Bind("screen", &m_screen);
 	m_pData->Bind("picker", &m_servers);
 	m_pData->Bind("helm", &m_helm);
+	m_pData->Bind("controls", &m_controls);
 	BindEvents(*m_pData);
 	for (const std::string_view screen : kScreens)
 		m_documents.emplace(screen, ui.LoadDocument(std::format("ui/manifest/{}.rml", screen)));
@@ -264,6 +287,16 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("takeHelm", [](ClientModel &model, Arguments) { model.Helm(true); });
 	act("leaveHelm", [](ClientModel &model, Arguments) { model.Helm(false); });
 	act("undock", [](ClientModel &model, Arguments) { model.Undock(); });
+	act("autoDock", [](ClientModel &model, Arguments) { model.AutoDock(); });
+	act("takeBack", [](ClientModel &model, Arguments) { model.TakeBack(); });
+	data.BindEvent(
+	    "control",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    Control(Text(arguments), static_cast<int>(Number(arguments.subspan(1)).value_or(0)));
+	    });
 
 	// Coming in to the station it flies by, by hand: Travel from the helm to it, which the docks clamp
 	// the ship at its pad for once the pilot has set it down within the limits.
@@ -623,6 +656,8 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	{
 		shell.SetGameContext(m_helm.held ? PilotInput::kContext : std::string_view{});
 		m_helmContext = m_helm.held;
+		if (m_pilotInput)
+			m_pilotInput->ResetThrottle();
 	}
 
 	m_helmView.Update(shell, *m_model);
@@ -631,16 +666,56 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 
 void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell & /*shell*/)
 {
+	const auto now = std::chrono::steady_clock::now();
+	const double seconds =
+	    m_polledAt
+	        ? std::min(std::chrono::duration<double>(now - *m_polledAt).count(), kLongestFrameSeconds)
+	        : 0.0;
+	m_polledAt = now;
 	if (!m_model || !m_pilotInput || !m_helm.held)
 		return;
+	if (m_helm.autoDocking)
+	{
+		if (m_pilotInput->DockToggled(input) || m_pilotInput->TakesBack(input))
+			(void)m_model->TakeBack();
+		return;
+	}
+	if (m_pilotInput->DockToggled(input))
+	{
+		m_pilotInput->ResetThrottle();
+		(void)m_model->AutoDock();
+		return;
+	}
 	if (m_pilotInput->AssistToggled(input))
 		m_assist = !m_assist;
 	if (m_pilotInput->ViewToggled(input))
 		m_helmView.ToggleView();
 	Jettison::Physics::FlightControls controls =
-	    m_smokeControls ? *m_smokeControls : m_pilotInput->Read(input);
+	    m_smokeControls ? *m_smokeControls : m_pilotInput->Read(input, seconds);
 	controls.assist = m_assist;
 	(void)m_model->Pilot(controls);
+}
+
+
+void ClientGame::Control(std::string_view name, int direction)
+{
+	if (!AdjustHelmSetting(m_controls, name, direction))
+		return;
+	m_pData->Changed("controls");
+	if (m_pilotInput)
+		m_pilotInput->SetSettings(m_controls);
+	if (m_settingsFile.empty())
+		return;
+	try
+	{
+		WriteHelmSettings(m_settingsFile, m_controls);
+	}
+	catch (const std::exception &error)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Warning, kClient, "The helm's settings are not saved: {}",
+		    error.what());
+	}
 }
 
 
@@ -698,9 +773,12 @@ void ClientGame::Present()
 	}
 
 	// The helm's HUD, while the player holds a helm.
-	if (m_model->Readout() != m_helm)
+	HelmReadout readout = m_model->Readout();
+	if (m_pilotInput)
+		readout.throttle = std::lround(m_pilotInput->Throttle() * kPercent);
+	if (readout != m_helm)
 	{
-		m_helm = m_model->Readout();
+		m_helm = std::move(readout);
 		m_pData->Changed("helm");
 	}
 	if (m_helm.held != m_pUi->IsShown(Document(kHelm)))
@@ -722,7 +800,7 @@ void ClientGame::Show(std::string_view screen)
 		if (!m_picker || (m_pRemote != nullptr && !m_connecting))
 			return;
 	}
-	else if (screen != kStart && !m_screen.provisioned)
+	else if (screen != kStart && screen != kControls && !m_screen.provisioned)
 		screen = kStart;
 	else if (screen == kAdmin)
 	{

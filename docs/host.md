@@ -121,6 +121,7 @@ default, and the option still overrides it.
 | The Discord endpoint's settings | `$XDG_CONFIG_HOME/manifest/discord.yaml` | `--settings` |
 | The server's secret key, 0600 | `$XDG_CONFIG_HOME/manifest/server-key` | `--key` |
 | The server's [settings](server.md#the-settings-file), read only when there | `$XDG_CONFIG_HOME/manifest/server.yaml` | `--settings` |
+| The graphical client's helm settings | `$XDG_CONFIG_HOME/manifest/settings.yaml`, written by its controls screen | none |
 | A client's server list | `$XDG_CONFIG_HOME/manifest/servers.yaml` when it is there, else `<bin>/../share/manifest/servers.yaml`; the player's written 0600 by the graphical client's server picker, since it holds their tokens | none |
 | The TUI's transcript | `$XDG_STATE_HOME/manifest/tui-session.log` | none |
 | The server's crash reports | `$XDG_STATE_HOME/manifest/crashes` | none |

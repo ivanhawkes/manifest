@@ -1,0 +1,87 @@
+<rml>
+<head>
+	<title>[[manifest.controls.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The controls screen (docs/client.md, "The helm"): the helm's settings, each changed at a press and
+     kept in the player's settings at once. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
+			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
+		</div>
+		<h1>[[manifest.controls.title]]</h1>
+		<p>[[manifest.controls.intro]]</p>
+		<table>
+			<tr>
+				<td class="setting">[[manifest.controls.throttle]]</td>
+				<td id="throttle"><span data-if="!controls.absoluteThrottle">[[manifest.controls.held]]</span><span data-if="controls.absoluteThrottle">[[manifest.controls.absolute]]</span></td>
+				<td class="actions"><button id="throttle-turn" data-event-click="control('throttle', 1)">[[manifest.controls.turn]]</button></td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.rampSeconds]]</td>
+				<td><span id="rampSeconds">{{controls.rampSeconds | decimal(2)}}</span> s</td>
+				<td class="actions">
+					<button id="rampSeconds-less" data-event-click="control('rampSeconds', -1)">-</button>
+					<button id="rampSeconds-more" data-event-click="control('rampSeconds', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.invertThrottle]]</td>
+				<td id="invertThrottle"><span data-if="controls.invertThrottle">[[manifest.controls.on]]</span><span data-if="!controls.invertThrottle">[[manifest.controls.off]]</span></td>
+				<td class="actions"><button id="invertThrottle-turn" data-event-click="control('invertThrottle', 1)">[[manifest.controls.turn]]</button></td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.invertPitch]]</td>
+				<td id="invertPitch"><span data-if="controls.invertPitch">[[manifest.controls.on]]</span><span data-if="!controls.invertPitch">[[manifest.controls.off]]</span></td>
+				<td class="actions"><button id="invertPitch-turn" data-event-click="control('invertPitch', 1)">[[manifest.controls.turn]]</button></td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.rotationScale]]</td>
+				<td><span id="rotationScale">{{controls.rotationScale | decimal(2)}}</span></td>
+				<td class="actions">
+					<button id="rotationScale-less" data-event-click="control('rotationScale', -1)">-</button>
+					<button id="rotationScale-more" data-event-click="control('rotationScale', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.thrustScale]]</td>
+				<td><span id="thrustScale">{{controls.thrustScale | decimal(2)}}</span></td>
+				<td class="actions">
+					<button id="thrustScale-less" data-event-click="control('thrustScale', -1)">-</button>
+					<button id="thrustScale-more" data-event-click="control('thrustScale', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.deadZone]]</td>
+				<td><span id="deadZone">{{controls.deadZone | decimal(2)}}</span></td>
+				<td class="actions">
+					<button id="deadZone-less" data-event-click="control('deadZone', -1)">-</button>
+					<button id="deadZone-more" data-event-click="control('deadZone', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.curve]]</td>
+				<td><span id="curve">{{controls.curve | decimal(2)}}</span></td>
+				<td class="actions">
+					<button id="curve-less" data-event-click="control('curve', -1)">-</button>
+					<button id="curve-more" data-event-click="control('curve', 1)">+</button>
+				</td>
+			</tr>
+		</table>
+		<p>[[manifest.controls.bindings]]</p>
+	</div>
+</body>
+</rml>

@@ -7,12 +7,15 @@
 <!-- The helm's HUD (docs/client.md, "The helm"), shown while the player holds a ship's helm: its speed
      against the station it flies by, flight assist, and, while it holds a berth, the berth's distance
      and bearing and each of the clamp's limits, met or not (Jettison's docs/docks.md, "The clamp"),
-     within which the docks clamp the ship; and the buttons that leave the helm, undock and come in to
-     the berth by hand. -->
+     within which the docks clamp the ship; the throttle's setpoint and an auto-dock under way; and the
+     buttons that leave the helm, undock, come in to the berth by hand or by the docks, and take the
+     ship back from them. -->
 <body data-model="manifest">
 	<div id="helm" class="panel">
 		<h2>[[manifest.helm.title]]</h2>
 		<p>[[manifest.helm.speed]] <span id="helm-speed">{{helm.speed | decimal(1)}}</span> m/s</p>
+		<p>[[manifest.helm.throttle]] <span id="helm-throttle">{{helm.throttle}}</span>%</p>
+		<p id="helm-auto-dock" data-if="helm.autoDocking" class="warning">[[manifest.helm.autoDocking]]</p>
 		<p id="helm-assist">
 			<span id="helm-assist-on" data-if="helm.assist">[[manifest.helm.assistOn]]</span>
 			<span id="helm-assist-off" data-if="!helm.assist" class="warning">[[manifest.helm.assistOff]]</span>
@@ -36,10 +39,14 @@
 				<span id="helm-closing-value">{{helm.closing.value | decimal(1)}}</span> / {{helm.closing.limit | decimal(1)}} m/s
 				<span id="helm-closing-met" data-if="helm.closing.met">[[manifest.helm.met]]</span><span id="helm-closing-unmet" data-if="!helm.closing.met">[[manifest.helm.unmet]]</span></p>
 		</div>
-		<p>
+		<p data-if="!helm.autoDocking">
 			<button id="undock" data-event-click="undock()">[[manifest.helm.undock]]</button>
 			<button id="land" data-if="helm.reference != ''" data-event-click="land()">[[manifest.helm.land]]</button>
+			<button id="auto-dock" data-if="helm.reference != ''" data-event-click="autoDock()">[[manifest.helm.autoDock]]</button>
 			<button id="leave-helm" data-event-click="leaveHelm()">[[manifest.helm.leave]]</button>
+		</p>
+		<p data-if="helm.autoDocking">
+			<button id="take-back" data-event-click="takeBack()">[[manifest.helm.takeBack]]</button>
 		</p>
 	</div>
 </body>

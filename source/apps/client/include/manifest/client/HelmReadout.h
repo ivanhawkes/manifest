@@ -28,7 +28,9 @@ struct ClampReading
 // it holds a berth, its distance and bearing to where it would rest there, in whole degrees to the
 // right of its nose and above it, and each of the clamp's limits: across the berth, above or below its
 // resting height, its top from the berth's normal, its nose from the berth's heading, and its speed
-// against the berth, which moves on a turning deck. The ship clamps once every one is met.
+// against the berth, which moves on a turning deck. The ship clamps once every one is met. Whether the
+// docks are flying the ship in for its pilot (ClientModel::AutoDock), and the throttle's setpoint in
+// whole percent, which is the client's (PilotInput::Throttle).
 struct HelmReadout
 {
 	bool held{false};
@@ -44,6 +46,8 @@ struct HelmReadout
 	ClampReading top;
 	ClampReading nose;
 	ClampReading closing;
+	bool autoDocking{false};
+	std::int64_t throttle{0};
 
 	bool operator==(const HelmReadout &) const = default;
 };

@@ -102,7 +102,7 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 {
 	entt::registry &scene = shell.Scene().Registry();
 	const entt::entity camera = shell.ActiveCamera();
-	const entt::entity ship = model.AtHelm() ? model.ShipEntity() : entt::null;
+	const entt::entity ship = model.AtHelm() || model.AutoDocking() ? model.ShipEntity() : entt::null;
 	const entt::entity station = ship != entt::null ? model.StationEntity() : entt::null;
 	if (m_built && (ship != m_ship || station != m_station))
 		Clear(scene, camera);

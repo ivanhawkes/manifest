@@ -18,6 +18,7 @@
 #include <jettison/sim/Controller.h>
 #include <jettison/time/FixedStep.h>
 
+#include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
@@ -268,7 +269,18 @@ void RegisterTypes()
 		    .Field<&HelmReadout::height>("height", kSaved)
 		    .Field<&HelmReadout::top>("top", kSaved)
 		    .Field<&HelmReadout::nose>("nose", kSaved)
-		    .Field<&HelmReadout::closing>("closing", kSaved);
+		    .Field<&HelmReadout::closing>("closing", kSaved)
+		    .Field<&HelmReadout::autoDocking>("autoDocking", kSaved)
+		    .Field<&HelmReadout::throttle>("throttle", kSaved);
+		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
+		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)
+		    .Field<&HelmSettings::absoluteThrottle>("absoluteThrottle", kSaved)
+		    .Field<&HelmSettings::invertThrottle>("invertThrottle", kSaved)
+		    .Field<&HelmSettings::rampSeconds>("rampSeconds", kSaved)
+		    .Field<&HelmSettings::rotationScale>("rotationScale", kSaved)
+		    .Field<&HelmSettings::thrustScale>("thrustScale", kSaved)
+		    .Field<&HelmSettings::deadZone>("deadZone", kSaved)
+		    .Field<&HelmSettings::curve>("curve", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);
@@ -615,7 +627,13 @@ bool ClientModel::Refresh()
 
 void ClientModel::MakeReadout()
 {
+	// An auto-dock is shown until the ship has docked, over a connection with nothing predicted too,
+	// so the pilot can take it back.
+	if (!m_screen.ships.empty() && !m_screen.ships.front().dockedAt.empty())
+		m_autoDocking = false;
 	m_readout = {};
+	m_readout.held = m_autoDocking;
+	m_readout.autoDocking = m_autoDocking;
 	if ((m_pWorld == nullptr && !m_pPrediction) || m_screen.ships.empty())
 		return;
 
@@ -625,7 +643,7 @@ void ClientModel::MakeReadout()
 		m_reference = ship.dockedAt;
 	else if (ship.leg == Jettison::Reflect::EnumName(World::Leg::Arriving) && !ship.destination.empty())
 		m_reference = ship.destination;
-	if (!AtHelm())
+	if (!AtHelm() && !m_autoDocking)
 	{
 		// The next helm sends its first controls as soon as they are asked.
 		m_flying = false;
@@ -636,6 +654,7 @@ void ClientModel::MakeReadout()
 	        ? ReadHelm(m_pPrediction->World(), m_pPrediction->Fleet(), ShipEntity(), StationEntity())
 	        : ReadHelm(*m_pWorld, m_services->fleet, ShipEntity(), StationEntity());
 	m_readout.held = true;
+	m_readout.autoDocking = m_autoDocking;
 	m_readout.assist = !m_flying || m_flown.assist;
 	m_readout.reference = m_reference;
 }
@@ -1407,6 +1426,36 @@ Receipt ClientModel::Helm(bool take)
 	m_flying = false;
 	return Send(
 	    Journeys::kHelm, Journeys::kHelmVersion, Journeys::Helm{m_screen.ships.front().shipId, take});
+}
+
+
+Receipt ClientModel::AutoDock()
+{
+	if (m_screen.ships.empty() || m_reference.empty())
+		return Refuse(Result::UnknownTarget);
+	if (!AtHelm())
+		return Refuse(Result::NotAuthorised);
+	const ShipRow &ship = m_screen.ships.front();
+	if (!ship.dockedAt.empty())
+		return Refuse(Result::AlreadyThere);
+
+	// Coming in to it already, its berth asked for, the docks need only the helm.
+	if (ship.leg != Jettison::Reflect::EnumName(World::Leg::Arriving) ||
+	    ship.destination != m_reference)
+		if (const Receipt asked = Travel(m_reference); asked.status == Receipt::Status::Refused)
+			return asked;
+	const Receipt left = Helm(false);
+	m_autoDocking = left.status != Receipt::Status::Refused;
+	return left;
+}
+
+
+Receipt ClientModel::TakeBack()
+{
+	if (!m_autoDocking)
+		return Refuse(Result::NotAuthorised);
+	m_autoDocking = false;
+	return Helm(true);
 }
 
 

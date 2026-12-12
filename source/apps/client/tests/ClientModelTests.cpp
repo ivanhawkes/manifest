@@ -947,6 +947,76 @@ TEST_CASE(
 }
 
 
+TEST_CASE("An auto-dock leaves the helm to the docks, which fly the ship in, and a pilot takes it back")
+{
+	const CompressedContent content;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({content.Path(), {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const entt::registry &registry = world.Registry();
+	const entt::entity ship =
+	    services.identities.Find(Manifest::World::Kind::Ship, model.View().ships.front().shipId);
+	namespace Dock = Jettison::Dock;
+
+	// Away from the helm, and docked, there is nothing to auto-dock; with none under way, nothing to
+	// take back.
+	CHECK(model.AutoDock().status == Receipt::Status::Refused);
+	CHECK(model.LastResult() == Result::NotAuthorised);
+	REQUIRE(Answer(model, world, model.Helm(true)) == Result::Succeeded);
+	CHECK(model.AutoDock().status == Receipt::Status::Refused);
+	CHECK(model.LastResult() == Result::AlreadyThere);
+	CHECK(model.TakeBack().status == Receipt::Status::Refused);
+	CHECK(model.LastResult() == Result::NotAuthorised);
+
+	// Lifted off the pad and held there, then handed to the docks: the helm left, the HUD kept.
+	const auto lift = [&]
+	{
+		REQUIRE(Answer(model, world, model.Undock()) == Result::Succeeded);
+		Pilot pilot{model, world, ship};
+		const glm::dvec3 hold = registry.get<Jettison::Sim::Transform>(ship).position;
+		for (int step = 0; step < 60 * 10 && registry.all_of<Dock::Docking>(ship); ++step)
+			(void)pilot.Toward([&] { return hold; });
+		REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
+	};
+	lift();
+	REQUIRE(Answer(model, world, model.AutoDock()) == Result::Succeeded);
+	CHECK(model.AutoDocking());
+	CHECK_FALSE(model.AtHelm());
+	CHECK(model.Readout().held);
+	CHECK(model.Readout().autoDocking);
+	for (int step = 0; step < 60 && model.View().ships.front().leg != "Arriving"; ++step)
+	{
+		world.Step();
+		model.Refresh();
+	}
+	REQUIRE(model.View().ships.front().leg == "Arriving");
+	REQUIRE(registry.all_of<Dock::Docking>(ship));
+	CHECK(registry.get<Dock::Docking>(ship).fly);
+
+	// Taken back on the way in, the berth kept and the landing the pilot's again.
+	REQUIRE(Answer(model, world, model.TakeBack()) == Result::Succeeded);
+	CHECK_FALSE(model.AutoDocking());
+	CHECK(model.AtHelm());
+	CHECK_FALSE(model.Readout().autoDocking);
+	REQUIRE(registry.all_of<Dock::Docking>(ship));
+	CHECK_FALSE(registry.get<Dock::Docking>(ship).fly);
+
+	// Coming in already, an auto-dock needs only the helm, and the docks bring the ship to its pad.
+	REQUIRE(Answer(model, world, model.AutoDock()) == Result::Succeeded);
+	for (int step = 0; step < 60 * 300 && model.View().ships.front().dockedAt.empty(); ++step)
+	{
+		world.Step();
+		model.Refresh();
+	}
+	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
+	CHECK_FALSE(model.AutoDocking());
+	CHECK_FALSE(model.Readout().held);
+}
+
+
 TEST_CASE("The helm sends the pilot's controls when they change and once a second, and no oftener")
 {
 	const CompressedContent content;

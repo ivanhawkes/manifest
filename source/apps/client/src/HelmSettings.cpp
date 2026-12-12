@@ -1,0 +1,156 @@
+#include <manifest/client/HelmSettings.h>
+
+#include "ClientLog.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <exception>
+#include <format>
+#include <optional>
+#include <string>
+
+#include <jettison/core/Config.h>
+
+#include <manifest/host/Locations.h>
+
+namespace Manifest::Client
+{
+namespace
+{
+// A number setting: its key's last segment, its field, its bounds and the step a press moves it by.
+// The ramp from a quarter of a second, a twitch, to ten, a liner's; the scales from a tenth, fine
+// work at a berth, to double; the dead zone to half a stick's travel; the curve from linear to cubed.
+struct Range
+{
+	std::string_view name;
+	double HelmSettings::*field;
+	double least;
+	double most;
+	double step;
+};
+
+constexpr std::array kRanges{
+    Range{"rampSeconds", &HelmSettings::rampSeconds, 0.25, 10.0, 0.25},
+    Range{"rotationScale", &HelmSettings::rotationScale, 0.1, 2.0, 0.1},
+    Range{"thrustScale", &HelmSettings::thrustScale, 0.1, 2.0, 0.1},
+    Range{"deadZone", &HelmSettings::deadZone, 0.0, 0.5, 0.05},
+    Range{"curve", &HelmSettings::curve, 1.0, 3.0, 0.25}};
+
+struct Switch
+{
+	std::string_view name;
+	bool HelmSettings::*field;
+};
+
+constexpr std::array kSwitches{
+    Switch{"invertPitch", &HelmSettings::invertPitch},
+    Switch{"invertThrottle", &HelmSettings::invertThrottle}};
+
+// The throttle's mode, by its key and its two values.
+constexpr std::string_view kThrottle = "throttle";
+constexpr std::string_view kHeld = "held";
+constexpr std::string_view kAbsolute = "absolute";
+
+std::string Key(std::string_view name)
+{
+	return std::format("helm.{}", name);
+}
+
+
+void Warn(std::string_view key, std::string_view why)
+{
+	Jettison::Core::Log(
+	    Jettison::Core::Severity::Warning, kClient, "The setting {} {}: its default is used", key, why);
+}
+} // namespace
+
+
+HelmSettings ReadHelmSettings(const std::filesystem::path &file)
+{
+	HelmSettings settings;
+	Jettison::Core::Config config;
+	try
+	{
+		config.Load(file);
+	}
+	catch (const std::exception &error)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Warning, kClient, "The helm's settings are the defaults: {}",
+		    error.what());
+		return settings;
+	}
+
+	// The config warns of a value not of the type asked for itself.
+	for (const Range &range : kRanges)
+		if (const std::optional<double> value = config.GetNumber(Key(range.name)))
+		{
+			if (*value >= range.least && *value <= range.most)
+				settings.*range.field = *value;
+			else
+				Warn(
+				    Key(range.name),
+				    std::format("is {}, outside {} to {}", *value, range.least, range.most));
+		}
+	for (const Switch &each : kSwitches)
+		if (const std::optional<bool> value = config.GetBool(Key(each.name)))
+			settings.*each.field = *value;
+	if (const std::optional<std::string> mode = config.GetString(Key(kThrottle)))
+	{
+		if (*mode == kHeld || *mode == kAbsolute)
+			settings.absoluteThrottle = *mode == kAbsolute;
+		else
+			Warn(Key(kThrottle), std::format("is {}, neither {} nor {}", *mode, kHeld, kAbsolute));
+	}
+	return settings;
+}
+
+
+void WriteHelmSettings(const std::filesystem::path &file, const HelmSettings &settings)
+{
+	Jettison::Core::Config config;
+	try
+	{
+		config.Load(file);
+	}
+	catch (const std::exception &)
+	{
+		// Kept, so an edit by hand that does not read is not lost with the rest of the file.
+		std::filesystem::path unread = file;
+		unread += ".unread";
+		std::filesystem::rename(file, unread);
+	}
+	for (const Range &range : kRanges)
+		config.SetNumber(Key(range.name), settings.*range.field);
+	for (const Switch &each : kSwitches)
+		config.Set(Key(each.name), settings.*each.field ? "true" : "false");
+	config.Set(Key(kThrottle), std::string{settings.absoluteThrottle ? kAbsolute : kHeld});
+	Host::MakePrivateDirectories(file.parent_path());
+	config.Save(file);
+}
+
+
+bool AdjustHelmSetting(HelmSettings &settings, std::string_view name, int direction)
+{
+	if (name == kThrottle)
+	{
+		settings.absoluteThrottle = !settings.absoluteThrottle;
+		return true;
+	}
+	if (const auto each = std::ranges::find(kSwitches, name, &Switch::name); each != kSwitches.end())
+	{
+		settings.*each->field = !(settings.*each->field);
+		return true;
+	}
+	const auto range = std::ranges::find(kRanges, name, &Range::name);
+	if (range == kRanges.end())
+		return false;
+
+	// On the step's grid, so tenths added up stay tenths.
+	double &value = settings.*range->field;
+	const double steps = std::round(value / range->step) + (direction > 0 ? 1.0 : -1.0);
+	value = std::clamp(steps * range->step, range->least, range->most);
+	return true;
+}
+} // namespace Manifest::Client

@@ -659,6 +659,21 @@ class ClientModel
 
 	Command::Receipt Undock();
 
+	// The ship docked by the docks (docs/client.md, "The helm"): from the helm, Travel to the reference
+	// venue, unless the ship is coming in to it already, and the helm left, which the docks fly a
+	// ship holding a berth in from (D-155). Refused NotAuthorised away from the helm, UnknownTarget
+	// with no reference venue and AlreadyThere docked; and as Travel or Helm refuse. TakeBack takes the
+	// helm again, the berth kept, refused NotAuthorised with no auto-dock under way. An auto-dock ends
+	// once the ship has docked.
+	Command::Receipt AutoDock();
+
+	Command::Receipt TakeBack();
+
+	bool AutoDocking() const
+	{
+		return m_autoDocking;
+	}
+
 	// The pilot's controls, quantised (Quantise) and sent as a Fly against the reference station when
 	// they change, no oftener than kFlyLeastSeconds of simulated time, and every kFlyKeepAliveSeconds
 	// whatever they are, which keeps the lease; none when nothing is due. Called once a frame while the
@@ -697,7 +712,8 @@ class ClientModel
 	// one's; none over a connection with nothing predicted.
 	const Manifest::Travel::Fleet *Fleet() const;
 
-	// What the helm's HUD shows, made again by each Refresh; none while the player is not at a helm.
+	// What the helm's HUD shows, made again by each Refresh; none while the player is not at a helm or
+	// auto-docking.
 	const HelmReadout &Readout() const
 	{
 		return m_readout;
@@ -962,5 +978,8 @@ class ClientModel
 	std::uint64_t m_flownAt{0};
 	bool m_flying{false};
 	HelmReadout m_readout;
+
+	// The helm left for the docks to fly the ship in (AutoDock), until it docks or is taken back.
+	bool m_autoDocking{false};
 };
 } // namespace Manifest::Client

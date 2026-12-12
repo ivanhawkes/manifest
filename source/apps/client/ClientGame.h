@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
@@ -17,6 +19,7 @@
 #include <jettison/physics/Flight.h>
 
 #include <manifest/client/ClientModel.h>
+#include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 
@@ -48,6 +51,7 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kFlight = "flight";
 	static constexpr std::string_view kHelm = "helm";
 	static constexpr std::string_view kServers = "servers";
+	static constexpr std::string_view kControls = "controls";
 
 	// The world is Manifest's (Host::MakeGame), which the shell's session holds and starts. With the
 	// server picker the client starts on it (kServers), where the player plays that world or connects
@@ -83,7 +87,8 @@ class ClientGame final : public Jettison::App::Game
 	void DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App::Shell &shell) override;
 
 	// The helm's actions, read once a frame while the player holds one: the pilot's controls sent to
-	// the model, the flight assist and the seat the camera is in turned over.
+	// the model, the flight assist and the seat the camera is in turned over, and an auto-dock begun;
+	// while one is under way, only what hands the ship back to the pilot.
 	void PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell) override;
 
 	// The scene is going: the helm's view made of it with it.
@@ -97,6 +102,10 @@ class ClientGame final : public Jettison::App::Game
 	// which have no mouse. found <company name> <ship name> names the player's company and its ship and
 	// starts them, as the start screen does.
 	void AddCommands(Jettison::Console::Console &console, Jettison::App::Shell &shell) override;
+
+	// A helm setting moved a step, or turned over (AdjustHelmSetting), flown by from now on and saved
+	// in the player's settings.
+	void Control(std::string_view name, int direction);
 
 	// A click on the element of the screen shown, or of the flight panel or the helm's; false for none.
 	bool Press(std::string_view element);
@@ -196,6 +205,13 @@ class ClientGame final : public Jettison::App::Game
 	// the flight assist the pilot has chosen, whether the helm's input context is on, and its view.
 	HelmReadout m_helm;
 	std::optional<PilotInput> m_pilotInput;
+
+	// The helm's controls as the controls screen shows them, which the pilot's input flies by; the
+	// player's settings file they are kept in, once the shell has registered the client; and when the
+	// helm's input was last read, which the held throttle moves by.
+	HelmSettings m_controls;
+	std::filesystem::path m_settingsFile;
+	std::optional<std::chrono::steady_clock::time_point> m_polledAt;
 	bool m_assist{true};
 	bool m_helmContext{false};
 	HelmView m_helmView;

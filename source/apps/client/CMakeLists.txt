@@ -10,12 +10,14 @@ manifest_add_module(client_model
 	HEADERS
 		include/manifest/client/ClientModel.h
 		include/manifest/client/HelmReadout.h
+		include/manifest/client/HelmSettings.h
 		include/manifest/client/PilotInput.h
 		include/manifest/client/Prediction.h
 		include/manifest/client/ServerPicker.h
 	SOURCES
 		src/ClientModel.cpp
 		src/HelmReadout.cpp
+		src/HelmSettings.cpp
 		src/PilotInput.cpp
 		src/Prediction.cpp
 		src/ServerPicker.cpp

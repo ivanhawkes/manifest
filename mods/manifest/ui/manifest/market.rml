@@ -22,6 +22,7 @@
 			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
 			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.market.title]]</h1>
 		<p data-if="screen.venueId == ''">[[manifest.market.notDocked]]</p>

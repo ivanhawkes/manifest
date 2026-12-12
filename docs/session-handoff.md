@@ -51,6 +51,10 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
+- **Done 2026-12-13 (lane B, `helm-gamepad`, not yet merged):** [L94](kanban/03-done/graphical-client/p0-ft-l94-helm-controls-for-a-gamepad-and-throttle.md),
+  the helm made flyable with a PS5 controller at the user's request (D-176): a held throttle on R2/L2, invert pitch, rotation
+  and thrust scales, dead zone and curve on a new controls screen, kept in `$XDG_CONFIG_HOME/manifest/settings.yaml`, and
+  auto-dock (Square) over the existing commands. Real hardware is the user's check. No pin moved.
 - **Done 2026-12-13 (lane C, `l14-influence`, not yet merged):** [L14](kanban/03-done/corporate-power/p3-ft-l14-government-and-media-influence.md),
   a company lobbies a government the AI runs, paying its treasury, to drive its people at a quota for three days
   (`Manifest.Company.Lobby`, `manifest.lobbies`; [D-173](decision-ledger.md#d-173), best guesses for the user's
