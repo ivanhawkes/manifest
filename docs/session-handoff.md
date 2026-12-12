@@ -115,6 +115,13 @@ holds the queued Codex module reviews.
   procurement, the company shards and the fixtures clean. Not done: reusing a reposted order's entity (its new ID,
   sequence and the entity's version are saved, so no pin could be shown to move by bytes alone), and travel and
   cruise per ship (a few ships' microseconds a step, as production's, cost more to share than they take).
+- **Done 2026-12-13 (lane B, `l90-settlers-on-sale`, not yet merged):** the settlers part of
+  [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md) (D-176, best guesses for the user's
+  review): the stargates world's populous highports (eight regions of 25 thousand people written or more) sell settlers
+  and habitat modules and stock the rest of a colony's goods, so a player founds a colony from one market, bought and
+  loaded, none by hand; the region that makes settlers loses them, never below `colony.emigrationFloor` (50,000, the
+  user's emigration from the core worlds). One household rule (`Trade::Eaten`) for the economy and a supplied colony.
+  Terraforming and a colony's own market stay in L90 (to-do).
 - **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest

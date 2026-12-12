@@ -404,6 +404,9 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\ncolony: {settlerItem: ItemSlaves}\n",
 	    "colony.settlerItem must be an item colony.inputs carry exactly the founders of");
+	CheckRefused(
+	    balance, "version: 1\ncolony: {emigrationFloor: -1}\n",
+	    "colony needs founders above 0, a growthPerDay in [0, 1] and an emigrationFloor of 0 or more");
 	const std::string_view guild =
 	    "{projectId: ProjectSmeltersGuild, inputs: [{itemId: ItemCopper, totes: 3}], "
 	    "workDays: 3";

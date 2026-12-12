@@ -32,6 +32,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/types/Pricing.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -45,6 +46,7 @@ using Manifest::World::Kind;
 namespace Company = Manifest::Company;
 namespace Content = Manifest::Content;
 namespace Procurement = Manifest::Procurement;
+namespace Trade = Manifest::Trade;
 namespace Space = Manifest::Space;
 namespace World = Manifest::World;
 
@@ -57,6 +59,7 @@ const Actor kBea{ActorKind::Principal, "Bea"};
 // The stargates world's gate sites no lane ends at: Ariadne's in Tiryns, its origin gate built from
 // Bifrost, and Zelia's in Undina, sqrt(116) light years away.
 constexpr std::string_view kOrigin = "VenueBifrost";
+constexpr std::string_view kOriginRegion = "RegionAriadneBifrost";
 constexpr std::string_view kOriginSystem = "SystemTiryns";
 constexpr std::string_view kOriginGate = "GateAriadneFrontier";
 constexpr std::string_view kTarget = "SystemUndina";
@@ -469,7 +472,16 @@ struct Hosted
 	// Ada's pair from Ariadne's gate site to Pylos's, the system no lane reaches, opened.
 	void OpenPylos()
 	{
-		REQUIRE(Fund(kAda, "Company1", kOrigin, kOriginGate, kPylos, kPylosGate) == Result::Succeeded);
+		OpenPair(kPylos, kPylosGate);
+	}
+
+
+	// Ada's pair from Ariadne's gate site to the target's, opened.
+	void OpenPair(std::string_view targetSystemId, std::string_view targetJumpPoint)
+	{
+		REQUIRE(
+		    Fund(kAda, "Company1", kOrigin, kOriginGate, targetSystemId, targetJumpPoint) ==
+		    Result::Succeeded);
 		REQUIRE(Deliver() == Result::Succeeded);
 		Work();
 		REQUIRE(Launch() == Result::Succeeded);
@@ -1623,6 +1635,100 @@ TEST_CASE(
 	CHECK(pantry.shortIntervals == 2);
 }
 
+
+TEST_CASE(
+    "A colony is founded from what a player buys at a populous market, whose region loses the settlers")
+{
+	Hosted hosted;
+	hosted.Crowd();
+	entt::registry &registry = hosted.world.Registry();
+	const Content::ColonyTuning &colony = hosted.Contents().tuning.colony;
+
+	// Bifrost's people, a thousand over what it keeps, are the ones its employer makes settlers of.
+	World::Region &home =
+	    registry.get<World::Region>(hosted.Find(Kind::Region, std::string{kOriginRegion}));
+	const double crowded = colony.emigrationFloor + 1'000.0;
+	home.population = crowded;
+	hosted.Interval();
+	REQUIRE(hosted.Generated());
+	CHECK(home.population < crowded);
+	CHECK(home.population >= colony.emigrationFloor);
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Company::kStartColony,
+	        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
+	    Result::Succeeded);
+	hosted.OpenPair(kFrontier, kFrontierGate);
+	REQUIRE(hosted.Go(kAda, "Ship1", kOrigin) == Result::Succeeded);
+	hosted.Fly("Ship1");
+	REQUIRE(registry.get<const World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt == kOrigin);
+
+	// Ada buys each of the colony's goods at Bifrost's market, at up to three times its base price,
+	// loads what the hold takes and delivers it, no cargo put aboard by hand.
+	const World::Stock &warehouse =
+	    registry.get<const World::Stock>(hosted.Find(Kind::Company, "Company1"));
+	const auto deliver = [&]
+	{ return hosted.Run(kAda, Company::kDeliverColony, Company::DeliverColony{"Colony1", "Ship1"}); };
+	const entt::entity shipEntity = hosted.Find(Kind::Ship, "Ship1");
+	const auto room = [&]
+	{
+		const std::uint64_t hold = hosted.services.identities
+		                               .Hold(
+		                                   registry.get<const World::Ship>(shipEntity),
+		                                   registry.try_get<const World::Systems>(shipEntity))
+		                               .value_or(0);
+		return hold - std::min(
+		                  hold, World::Carried(registry.get<const World::Cargo>(shipEntity)) +
+		                            World::Chartered(registry, "Ship1"));
+	};
+
+	// Loaded as the hold has room and delivered when it has none: a colony's settlers fill a hold many
+	// times.
+	const auto haul = [&](const Content::ItemTotes &good)
+	{
+		for (std::uint64_t left = good.totes; left > 0;)
+		{
+			const std::uint64_t totes = std::min(left, room());
+			if (totes == 0)
+			{
+				REQUIRE(deliver() == Result::Succeeded);
+				continue;
+			}
+			REQUIRE_MESSAGE(
+			    hosted.Run(
+			        kAda, Company::kLoad,
+			        Company::Move{"Ship1", std::string{kOrigin}, good.itemId, totes}) ==
+			        Result::Succeeded,
+			    good.itemId);
+			left -= totes;
+		}
+	};
+	const std::int64_t wealth = hosted.Balance("Company1");
+	for (const Content::ItemTotes &good : colony.inputs)
+	{
+		const Manifest::Core::ItemNode &item = *Content::FindItem(hosted.Contents(), good.itemId);
+		REQUIRE(
+		    hosted.Run(
+		        kAda, Trade::kPlace,
+		        Trade::Place{
+		            std::string{kOrigin}, good.itemId, World::Side::Buy, good.totes,
+		            3 * Manifest::Core::BasePrice(item.basePrice).Raw()},
+		        Trade::kVersion) == Result::Succeeded);
+		const World::Holding *pBought = World::Find(warehouse.holdings, kOrigin, good.itemId);
+		REQUIRE_MESSAGE(pBought != nullptr, good.itemId);
+		REQUIRE_MESSAGE(pBought->available == good.totes, good.itemId);
+		haul(good);
+	}
+	CHECK(hosted.Balance("Company1") < wealth);
+	CHECK(warehouse.holdings.empty());
+	const World::Region &founded =
+	    registry.get<const World::Region>(hosted.Find(Kind::Region, std::string{kFrontierRegion}));
+	CHECK(founded.population == 0.0);
+	REQUIRE(deliver() == Result::Succeeded);
+	CHECK(registry.get<const World::Cargo>(hosted.Find(Kind::Ship, "Ship1")).lots.empty());
+	CHECK(founded.population == colony.founders);
+	REQUIRE_FALSE(founded.governorId.empty());
+}
 
 TEST_CASE(
     "A government funds an expedition from its treasury, tenders its equipment and owns it in public")

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include <manifest/content/Definitions.h>
@@ -71,6 +73,36 @@ Condition Updated(
 void Earn(
     std::span<World::ClassHome> homes, std::span<const Content::PopulationClass> classes,
     double credits);
+
+// A household's consumption of one item, in the need's unit, the one rule the economy's households and
+// a colony's people (L13) both eat by: the quantity left is taken from the tote the pantry has opened,
+// and then from whole totes opened one at a time for as long as take() gives one (it takes a tote from
+// the household's stock, whether it held one), each holding unitsPerTote. What is left of the quantity,
+// 0 when all was consumed; a tote used up leaves the pantry.
+template <typename Take>
+double Eaten(
+    World::Pantry &pantry, const std::string &itemId, double unitsPerTote, double left, Take take)
+{
+	auto opened = std::ranges::find(pantry.opened, itemId, &World::Opened::itemId);
+	while (left > 0.0)
+	{
+		if (opened == pantry.opened.end() || opened->quantity <= 0.0)
+		{
+			if (!take())
+				break;
+			if (opened == pantry.opened.end())
+				opened = pantry.opened.insert(
+				    std::ranges::lower_bound(pantry.opened, itemId, {}, &World::Opened::itemId),
+				    {itemId, 0.0});
+			opened->quantity += unitsPerTote;
+		}
+		const double taken = std::min(left, opened->quantity);
+		opened->quantity -= taken;
+		left -= taken;
+	}
+	std::erase_if(pantry.opened, [](const World::Opened &each) { return each.quantity <= 0.0; });
+	return left;
+}
 
 // What a basic income of the credits given for each thousand people a day comes to in a turn, the turns
 // counted from 0 and each the days given long: whole credits, the parts of one made up over the turns.

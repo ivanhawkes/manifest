@@ -560,8 +560,19 @@ its company controls, apart from its concession.
   puppet is no homeworld: its player may still found one, it adds nothing to the price of the regions they
   buy, and a region a player directs is not for sale.
 - **Its people** grow by `colony.growthPerDay` at each day's end (`manifest.colonies`, after the
-  extraction) through which its households went short in no interval, and not otherwise. No other region's
-  people change.
+  extraction) through which its households went short in no interval, and not otherwise. The only other
+  people who change are a core world's, as it makes settlers (below).
+- **Settlers on sale** (L90, [D-176](decision-ledger.md#d-176)). The stargates world's populous regions, those of
+  25 thousand people written or more (`colonyGoods`, `data/scenario-additions/stargates.yaml`), each make
+  `colony.settlerItem` at their highport as their employer makes any good, from the land, its wages the usual
+  share of the item's base price, and sell it to the broker, so a player buys settlers from its asks as any good.
+  A batch's people leave the region as it is made, `World::Region::population` falling by its totes' people
+  (`Trade::Produce`); a batch that would leave fewer than `colony.emigrationFloor` is not started, so a region
+  never empties itself. The same highports make habitat modules and stock the rest of `colony.inputs`, so one
+  market outfits a colony. The goods' starting stock is what the broker holds at the start, its people already
+  among those waiting to leave, not taken from the written population.
+- **One household rule.** What a colony's people eat of their stock is what an economy's households eat of theirs,
+  `Trade::Eaten`: from the tote opened, then whole totes opened one at a time.
 - **Out of every economy** (a generated region, L13, [D-170](decision-ledger.md#d-170)), no market feeds its
   people: `DeliverColony` on the founded colony delivers every good a need names aboard into their stock at
   the venue serving the region, and at each day's end they consume a day of every need from it at the
@@ -577,6 +588,8 @@ its company controls, apart from its concession.
 | `colony.founders` | 1,000 people |
 | `colony.settlerItem` | `ItemPassengers`, of which `colony.inputs` carry exactly the founders |
 | `colony.growthPerDay` | 0.002, about 6% a month |
+| `colony.emigrationFloor` | 50,000 people a region keeps as it makes settlers |
+| `colonyGoods` (stargates) | settlers 0.5 a thousand people a day (0.05% of a region's people), 2,000 totes at the start; habitat modules 0.0001 a thousand a day, 20 totes; 10 totes of each other input |
 | `company.expansionCooldownDays` | 3 simulation days |
 
 The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
@@ -602,8 +615,8 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - A batch is never interrupted or cancelled. The selected settlement for cancellation (earned wages
   rounded up once, the rest of the reservation released) waits for facilities that can stop.
 - One employer and one household pool per region; work and residence in different regions have no
-  rules yet. Population does not change but a company's colony's growth
-  ([a company's colony](#a-companys-colony)): no decline or migration.
+  rules yet. Population does not change but a company's colony's growth and a core world's settlers leaving
+  ([a company's colony](#a-companys-colony)): no decline or other migration.
 - `condition.initial` is loaded and validated, but no rule reads it; a region starts at its
   scenario's `health` and `happiness`.
 - Money is fixed: only declared starting balances and each new company's `company.startingCredits`

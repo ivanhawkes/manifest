@@ -38,6 +38,7 @@ constexpr std::string_view kPhestosHighlands = "RegionPhestosHighlands";
 constexpr std::string_view kBriseisCoast = "RegionBriseisCoast";
 constexpr std::string_view kMedical = "ItemBasicMedicalSupplies";
 constexpr std::string_view kCopper = "ItemCopper";
+constexpr std::string_view kPassengers = "ItemPassengers";
 
 
 const ContentSet &Trading()
@@ -1443,4 +1444,95 @@ TEST_CASE("An AI governor steers its wage tax each day towards its budget, withi
 	Manifest::Host::ForwardTo(forwarded.world, 3 * kDay);
 	CHECK(rate(forwarded, kBriseisCoast) == 3000);
 	CHECK(rate(forwarded, "RegionPhestosVale") == 0);
+}
+
+
+// Briseis's coast makes settlers, a person every 600 s, as its only row: 144 people a day, wanted as
+// much at Kaupangr, so its price stays near its base, over its floor; its people, 1,000, and what the
+// colony tuning has it keep, 998; and no needs.
+namespace
+{
+ContentSet Settlers()
+{
+	ContentSet content = OneBatch();
+	Entry(content, kBriseis, kMedical).regionId.clear();
+	ScenarioOf(content).items.push_back({std::string{kPassengers}});
+	for (Content::VenueDefinition &venue : ScenarioOf(content).venues)
+	{
+		Content::MarketEntry entry;
+		entry.itemId = std::string{kPassengers};
+		if (venue.venueId == kBriseis)
+		{
+			entry.regionId = std::string{kBriseisCoast};
+			entry.production = 144.0;
+			entry.stock = 4;
+			venue.market.push_back(entry);
+		}
+		else if (venue.venueId == kPhestos)
+		{
+			entry.demand = 144.0;
+			entry.stock = 1;
+			venue.market.push_back(entry);
+		}
+	}
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kBriseisCoast)
+			region.population = 1'000.0;
+	content.tuning.colony.emigrationFloor = 998.0;
+
+	// With no need to go short of, its people's health holds and a batch takes the 600 s.
+	content.tuning.needs.clear();
+	return content;
+}
+} // namespace
+
+
+TEST_CASE("A region loses the people its employer makes as settlers, and keeps its floor of them")
+{
+	Hosted hosted{Settlers()};
+	const auto people = [&]
+	{ return hosted.Get<World::Region>(Kind::Region, kBriseisCoast).population; };
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
+	const std::uint64_t brokered = hosted.Totes(Kind::Broker, kBriseis, kBriseis, kPassengers);
+	CHECK(people() == 1'000.0);
+
+	// A batch is four totes of a quarter person, and its people leave as it is made, not before.
+	hosted.StepTo(599);
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].totes == 4);
+	CHECK(people() == 1'000.0);
+	hosted.StepTo(600);
+	CHECK(people() == 999.0);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kPassengers) > brokered);
+
+	// The second leaves it at the floor, and a third that would take it below is not started.
+	hosted.StepTo(1'200);
+	CHECK(people() == 998.0);
+	hosted.StepTo(1'800);
+	CHECK(people() == 998.0);
+	CHECK(production.batches.empty());
+
+	// Settlers are no other good: the region that makes medical supplies loses no one.
+	Hosted others{OneBatch()};
+	others.StepTo(1'200);
+	CHECK(others.Get<World::Region>(Kind::Region, kBriseisCoast).population == 0.0);
+}
+
+
+TEST_CASE("A household eats from the tote it has opened, then opens whole totes while it is given them")
+{
+	World::Pantry pantry;
+	pantry.opened = {{"ItemRice", 3.0}};
+	int totes = 2;
+	const auto take = [&totes] { return totes-- > 0; };
+
+	// 3 opened and two totes of 4 are 11 of the 12, the last tote used up and gone from the pantry.
+	CHECK(Eaten(pantry, "ItemRice", 4.0, 12.0, take) == 1.0);
+	CHECK(pantry.opened.empty());
+
+	// A tote opened for 1.5 keeps the 2.5 left, in its item's place.
+	pantry.opened = {{"ItemBeans", 1.0}};
+	totes = 1;
+	CHECK(Eaten(pantry, "ItemRice", 4.0, 1.5, take) == 0.0);
+	CHECK(pantry.opened == std::vector<World::Opened>{{"ItemBeans", 1.0}, {"ItemRice", 2.5}});
 }

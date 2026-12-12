@@ -1608,17 +1608,42 @@ void Raise(SimWorld &world, std::vector<EconomyEvent> &events)
 }
 
 
+// Whether the row makes the people who settle a colony (L90), whom its region loses as they are made.
+bool Emigrates(const Rules &rules, const Row &row)
+{
+	return row.itemId == rules.pContent->tuning.colony.settlerItem;
+}
+
+
+// The people a batch of the row makes, when it is of settlers.
+double PeopleIn(const Rules &rules, const Row &row, const World::Batch &batch)
+{
+	return static_cast<double>(batch.totes) * rules.unitsPerTote.at(row.itemId);
+}
+
+
+// Whether the batch of settlers would leave its region, of the given population, fewer people than
+// colony.emigrationFloor.
+bool Depopulates(
+    const Rules &rules, const Row &row, const World::Batch &batch, double population)
+{
+	return Emigrates(rules, row) &&
+	       population - PeopleIn(rules, row, batch) < rules.pContent->tuning.colony.emigrationFloor;
+}
+
+
 // A new batch of the row, its wages reserved from the employer's account and its inputs used from its
 // holdings at the row's venue: the planned batch, or as many whole runs of its recipe as it holds the
-// inputs of; none when it cannot fund them, holds none, or is not selling what it makes. The inputs
-// used go to events.
+// inputs of; none when it cannot fund them, holds none, or is not selling what it makes, or would leave
+// the region, of the given population, too few people. The inputs used go to events.
 std::optional<World::Batch> Start(
     const entt::registry &registry, Ledger &ledger, const Rules &rules, const Economy &economy,
-    const Row &row, std::vector<EconomyEvent> &events)
+    const Row &row, double population, std::vector<EconomyEvent> &events)
 {
 	const std::string &regionId = economy.regionId;
 	const std::optional<World::Batch> planned = Plan(rules, row);
 	if (!planned || !Workable(registry, rules, regionId, row) ||
+	    Depopulates(rules, row, *planned, population) ||
 	    Glutted(
 	        registry, rules, economy, row, planned->totes,
 	        ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available))
@@ -1683,6 +1708,9 @@ struct Worked
 	std::optional<World::Production> production;
 	std::optional<Ledger> ledger;
 	std::vector<EconomyEvent> events;
+
+	// The region's people as the production leaves them, fewer by those the settlers it finished left (L90).
+	std::optional<double> population;
 };
 
 
@@ -1720,6 +1748,7 @@ Worked Working(
 	worked.added.clear();
 	World::Production production = registry.get<const World::Production>(employer);
 	Ledger ledger{registry, rules.identities};
+	double population = region.population;
 	for (const Row &row : economy.made)
 	{
 		const auto key = std::tie(row.venueId, row.itemId);
@@ -1736,7 +1765,7 @@ Worked Working(
 			if (batch == production.batches.end())
 			{
 				std::optional<World::Batch> started =
-				    Start(registry, ledger, rules, economy, row, worked.events);
+				    Start(registry, ledger, rules, economy, row, population, worked.events);
 				if (!started)
 					break;
 				const auto at = std::ranges::lower_bound(
@@ -1757,6 +1786,8 @@ Worked Working(
 			if (holding.available + holding.reserved > Core::kMaxWarehouseTotes - batch->totes)
 				break;
 			holding.available += batch->totes;
+			if (Emigrates(rules, row))
+				population = std::max(0.0, population - PeopleIn(rules, row, *batch));
 			worked.events.emplace_back(Produced{row.itemId, batch->totes, row.venueId});
 			Pay(ledger, economy.regionId, taxBps, production, batch->wages - batch->paid);
 			production.batches.erase(batch);
@@ -1766,6 +1797,7 @@ Worked Working(
 	}
 	worked.production = std::move(production);
 	worked.ledger = std::move(ledger);
+	worked.population = population;
 	return worked;
 }
 
@@ -1809,6 +1841,9 @@ void Commit(SimWorld &world, const Rules &rules, const Economy &economy, Worked 
 	{
 		worked.ledger->CommitTo(registry, rules.identities);
 		registry.replace<World::Production>(employer, *std::move(worked.production));
+		if (worked.population)
+			registry.get<World::Region>(rules.identities.Require(Kind::Region, economy.regionId))
+			    .population = *worked.population;
 	}
 	else
 	{
@@ -2127,31 +2162,21 @@ double Consume(
 	double left = quantity;
 	for (const std::string &itemId : items)
 	{
-		auto opened = std::ranges::find(pantry.opened, itemId, &World::Opened::itemId);
 		World::Holding &holding =
 		    ledger.Holding(Kind::Household, economy.regionId, economy.venueId, itemId);
 		const std::uint64_t held = holding.available;
-		while (left > 0.0)
-		{
-			if (opened == pantry.opened.end() || opened->quantity <= 0.0)
-			{
-				if (holding.available == 0)
-					break;
-				--holding.available;
-				if (opened == pantry.opened.end())
-					opened = pantry.opened.insert(
-					    std::ranges::lower_bound(pantry.opened, itemId, {}, &World::Opened::itemId),
-					    {itemId, 0.0});
-				opened->quantity += rules.unitsPerTote.at(itemId);
-			}
-			const double taken = std::min(left, opened->quantity);
-			opened->quantity -= taken;
-			left -= taken;
-		}
+		left = Eaten(
+		    pantry, itemId, rules.unitsPerTote.at(itemId), left,
+		    [&holding]
+		    {
+			    if (holding.available == 0)
+				    return false;
+			    --holding.available;
+			    return true;
+		    });
 		if (holding.available < held)
 			world.Events().Emit(Consumed{itemId, held - holding.available, economy.venueId});
 	}
-	std::erase_if(pantry.opened, [](const World::Opened &opened) { return opened.quantity <= 0.0; });
 	return left <= 0.0 ? quantity : quantity - left;
 }
 
@@ -2719,6 +2744,7 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 				        rules, row, [&](const std::string &itemId)
 				        { return Available(registry, employer, row.venueId, itemId); });
 				    due = planned && startable &&
+				          !Depopulates(registry, rules, economy, row, *planned) &&
 				          !Glutted(
 				              registry, rules, economy, row, planned->totes,
 				              Available(registry, employer, row.venueId, row.itemId)) &&
@@ -3058,9 +3084,13 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 		    rules->identities.Require(Kind::Employer, economy.regionId));
 		Ledger ledger{registry, identities};
 		std::vector<EconomyEvent> events;
+		const double population =
+		    registry.get<const World::Region>(rules->identities.Require(Kind::Region, economy.regionId))
+		        .population;
 		for (const Row &row : economy.made)
 		{
-			std::optional<World::Batch> batch = Start(registry, ledger, *rules, economy, row, events);
+			std::optional<World::Batch> batch =
+			    Start(registry, ledger, *rules, economy, row, population, events);
 			phase = std::fmod(phase + std::numbers::phi, 1.0);
 			if (!batch)
 				continue;

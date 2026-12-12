@@ -436,7 +436,9 @@ extraction:
 # prices, and its settlers (L13), the people who arrive as it is founded, carried as passengers, four totes a
 # person: 1,000, a hauler's 4,000-tote hold, a million at base prices, so settling costs about half a port; and
 # the share they grow by each day all their needs are met, a fifth of a percent, about 6% a month, and none on a
-# day any went short. First guesses.
+# day any went short. Settlers are on sale in the populous core worlds (L90): their employers make them as any good
+# is made, and the region that makes them loses them, but never below emigrationFloor, half a populous region's
+# people. First guesses.
 colony:
   inputs:
     - {itemId: ItemHabitatModule, totes: 4}
@@ -449,6 +451,7 @@ colony:
   founders: 1000
   settlerItem: ItemPassengers
   growthPerDay: 0.002
+  emigrationFloor: 50000
 
 # A stargate expedition (L09, D-163), the lead's rules of 2026-12-12, first guesses scaled against a port's 2 million:
 # its services, 4 million for the pair, 5% of them charged as it is funded and never refunded, the rest held with a

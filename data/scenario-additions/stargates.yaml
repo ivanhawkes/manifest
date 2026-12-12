@@ -48,6 +48,25 @@ householdGoods:
   - {itemId: ItemRadio, perThousandPerDay: 0.2, stock: 3}
   - {itemId: ItemElectronics, perThousandPerDay: 1, stock: 2}
 
+# What a colony is founded from (L90, D-176), on sale at the highport of every region of fromThousands thousand people
+# or more, a thousand to the written count (the user's, 2026-12-13: the core worlds emigrate). build.sh adds each row
+# a highport does not list already: a good with perThousandPerDay is made there by its region's employer, whose people
+# the settlers are made from, so it loses them (colony.emigrationFloor); the rest stock the market as it is written,
+# for traders to keep. The settlers' 0.5 a thousand a day is 0.05% of a region's people, a fortnight's for a colony
+# of a thousand from a hundred thousand, and the market starts with 2,000 totes of them, 500 people, twice a
+# colony's totes to the ladder's half. Habitat modules, 0.0001 a thousand a day, a tote 1/800 of one, 2 totes a day
+# from 25 thousand. First guesses.
+colonyGoods:
+  fromThousands: 25
+  goods:
+    - {itemId: ItemPassengers, perThousandPerDay: 0.5, stock: 2000}
+    - {itemId: ItemHabitatModule, perThousandPerDay: 0.0001, stock: 20}
+    - {itemId: ItemMachinery, stock: 10}
+    - {itemId: ItemOxygen, stock: 10}
+    - {itemId: ItemCarbonScrubberCartridge, stock: 10}
+    - {itemId: ItemDrinkingWater, stock: 10}
+    - {itemId: ItemRice, stock: 10}
+
 items:
   - itemId: ItemCloth
   - itemId: ItemMedia
@@ -60,6 +79,8 @@ items:
   - itemId: ItemTitanium
   - itemId: ItemRobots
   - itemId: ItemElectronics
+  - itemId: ItemPassengers
+  - itemId: ItemHabitatModule
 
 # The rank each region starts its developed skills at (D-139): the developed and the mining colonies 4, the
 # ruined advanced 3 and the undeveloped 1. build.sh gives each the skills in developedSkills at its rank.
@@ -147,6 +168,9 @@ madeGoods:
 stationGoods:
   - {itemId: ItemCopper, production: 0, demand: 0.1428, stock: 1}
   - {itemId: ItemTools, production: 0, demand: 15, stock: 4}
+  # Where the colonies' goods are not made (colonyGoods), only wanted, so that the price of what is made is not at its floor.
+  - {itemId: ItemPassengers, production: 0, demand: 7, stock: 1}
+  - {itemId: ItemHabitatModule, production: 0, demand: 0.0014, stock: 1}
   - {itemId: ItemIron, production: 0, demand: 0.9444, stock: 10}
   - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 12}
   - {itemId: ItemMachinery, production: 0, demand: 0.04375, stock: 6}

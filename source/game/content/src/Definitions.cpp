@@ -325,7 +325,8 @@ void RegisterTypes()
 		    .Field<&ColonyTuning::inputs>("inputs", kDefined)
 		    .Field<&ColonyTuning::founders>("founders", kDefined)
 		    .Field<&ColonyTuning::settlerItem>("settlerItem", kDefined)
-		    .Field<&ColonyTuning::growthPerDay>("growthPerDay", kDefined);
+		    .Field<&ColonyTuning::growthPerDay>("growthPerDay", kDefined)
+		    .Field<&ColonyTuning::emigrationFloor>("emigrationFloor", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)
 		    .Field<&ExpeditionTuning::mobilisationBps>("mobilisationBps", kDefined)

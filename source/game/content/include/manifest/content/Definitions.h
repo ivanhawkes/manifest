@@ -550,13 +550,15 @@ struct ExtractionTuning
 
 // A company's colony on a frontier region (L87): its equipment, life support and settlers, delivered
 // to found it; the people who arrive as it is founded, carried among its inputs as settlerItem (L13);
-// and the share its people grow by each day their needs are met.
+// the share its people grow by each day their needs are met; and the people a region keeps as its
+// employer makes settlerItem for sale (L90): a batch of them that would leave it fewer is not started.
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
 	double founders{0.0};
 	std::string settlerItem;
 	double growthPerDay{0.0};
+	double emigrationFloor{0.0};
 };
 
 // A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged

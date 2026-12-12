@@ -18,6 +18,7 @@
 
 #include <manifest/company/Company.h>
 #include <manifest/space/StarSystem.h>
+#include <manifest/trade/Economy.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -541,30 +542,13 @@ void LiveOn(World::Stock &stock, World::Pantry &pantry, const ExtractionRules &r
 		for (const Content::ItemSelection &item : need.items)
 		{
 			// The content set holds every need's items to resolving.
-			const double perTote =
-			    Content::UnitsPerTote(*Content::FindItem(rules.content, item.itemId));
-			auto opened = std::ranges::find(pantry.opened, item.itemId, &World::Opened::itemId);
-			while (left > 0.0)
-			{
-				if (opened == pantry.opened.end() || opened->quantity <= 0.0)
-				{
-					if (!TakeTote(stock, item.itemId))
-						break;
-					if (opened == pantry.opened.end())
-						opened = pantry.opened.insert(
-						    std::ranges::lower_bound(
-						        pantry.opened, item.itemId, {}, &World::Opened::itemId),
-						    {item.itemId, 0.0});
-					opened->quantity += perTote;
-				}
-				const double taken = std::min(left, opened->quantity);
-				opened->quantity -= taken;
-				left -= taken;
-			}
+			left = Trade::Eaten(
+			    pantry, item.itemId,
+			    Content::UnitsPerTote(*Content::FindItem(rules.content, item.itemId)), left,
+			    [&] { return TakeTote(stock, item.itemId); });
 		}
 		met = met && left <= 0.0;
 	}
-	std::erase_if(pantry.opened, [](const World::Opened &opened) { return opened.quantity <= 0.0; });
 	if (!met)
 		++pantry.shortIntervals;
 }

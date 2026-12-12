@@ -1260,8 +1260,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "must be above 0");
 		checker.Require(
 		    FinitePositive(tuning.colony.founders) && tuning.colony.founders <= kMostFounders &&
-		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0),
-		    "colony", "needs founders above 0 and a growthPerDay in [0, 1]");
+		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0) &&
+		        FiniteWithin(tuning.colony.emigrationFloor, 0.0, kMostFounders),
+		    "colony",
+		    "needs founders above 0, a growthPerDay in [0, 1] and an emigrationFloor of 0 or more");
 		const auto *pSettler =
 		    FindAuthored(registry, tuning.colony.settlerItem, &Core::ItemNode::itemId);
 		const auto settlers =
