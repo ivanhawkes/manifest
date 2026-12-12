@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <set>
+#include <tuple>
 
 #include <jettison/core/Assert.h>
 #include <jettison/core/Sorted.h>
@@ -186,6 +187,27 @@ Snapshot Observe(
 			view.construction.reserved = 0;
 	}
 	std::ranges::sort(snapshot.ports, {}, &PortView::venueId);
+	for (const auto &[entity, identity, operation] :
+	     registry.view<const World::Identity, const World::Operation>().each())
+	{
+		OperationView &view = snapshot.operations.emplace_back(identity.id, operation);
+		if (actor.kind != Command::ActorKind::Administrator)
+			std::erase_if(
+			    view.operation.bids,
+			    [&snapshot](const World::OperatingBid &bid)
+			    {
+				    return !std::ranges::binary_search(
+				        snapshot.companies, bid.companyId, {}, &CompanyView::companyId);
+			    });
+	}
+	std::ranges::sort(snapshot.operations, {}, &OperationView::venueId);
+	for (const auto &[entity, identity, booking] :
+	     registry.view<const World::Identity, const World::Booking>().each())
+		if (booking.Open() && std::ranges::binary_search(snapshot.operated, booking.venueId))
+			snapshot.bookings.push_back({identity.id, booking});
+	std::ranges::sort(
+	    snapshot.bookings, {},
+	    [](const BookingView &view) { return std::tie(view.booking.venueId, view.shipId); });
 	for (const auto &[entity, clock] : registry.view<const World::RunningClock>().each())
 		snapshot.running = clock.milliseconds;
 	for (const auto &[entity, identity, deposits] :

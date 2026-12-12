@@ -197,6 +197,26 @@ struct PortView
 	bool operator==(const PortView &) const = default;
 };
 
+// A public port's operation as every player sees it (L85, D-164): its venue and what the world holds of
+// it. The bids are sealed: a player sees only those of their own companies, the Administrator all.
+struct OperationView
+{
+	std::string venueId;
+	World::Operation operation;
+
+	bool operator==(const OperationView &) const = default;
+};
+
+// A ship's booking at a venue the actor operates (L04), other companies' among them, which the venue's
+// owner sees to run it: the ship and its booking, open ones only.
+struct BookingView
+{
+	std::string shipId;
+	World::Booking booking;
+
+	bool operator==(const BookingView &) const = default;
+};
+
 // A region's ground as every player sees it (L06): its reserves left, whether it is on the frontier
 // with the term of running time a port there would be granted, published before anyone builds, and
 // its concession once granted, one with an empty ID before.
@@ -276,6 +296,11 @@ struct Snapshot
 
 	// Every port site held or built on, by venue ID; one open is in none.
 	std::vector<PortView> ports{};
+
+	// Every public port's operation, by venue ID (L85); and the open bookings at the venues in
+	// operated, by venue, then ship.
+	std::vector<OperationView> operations{};
+	std::vector<BookingView> bookings{};
 
 	// The world's running clock (L06), in milliseconds; every region with deposits, by ID; and every
 	// extraction project, by ID.

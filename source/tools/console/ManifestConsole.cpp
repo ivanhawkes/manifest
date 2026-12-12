@@ -91,6 +91,9 @@ std::string Price(std::int64_t raw)
 // The most a count argument takes; the world's own rules bound it further.
 constexpr unsigned kMostCount = std::numeric_limits<unsigned>::max();
 
+// The most a share of a public port's takings may be, in basis points (World::Operation).
+constexpr unsigned kMostShareBps = 10'000;
+
 // A thrust's percent of its cruise, in basis points.
 constexpr std::uint32_t kBpsPerPercent = World::kFullThrustBps / 100;
 constexpr unsigned kPercent = 100;
@@ -313,6 +316,24 @@ std::string Describe(const World::Booking &booking)
 }
 
 
+// A public port's operation (L85, D-164): the region's own, tendered, or a company's at its share.
+std::string Describe(const World::Operation &operation)
+{
+	std::string text = std::format("public port, ");
+	text += operation.companyId.empty()
+	            ? std::string{"run by its region"}
+	            : std::format(
+	                  "run by {} at {} bps until step {}, {} credits held, {} due", operation.companyId,
+	                  operation.shareBps, operation.termEnd, operation.security, operation.due);
+	if (operation.bidClose != 0)
+		text += std::format(", its operation tendered until step {}", operation.bidClose);
+	for (const World::OperatingBid &bid : operation.bids)
+		text += std::format(
+		    ", a sealed bid of {} bps by {} at step {}", bid.shareBps, bid.companyId, bid.step);
+	return text;
+}
+
+
 std::string Describe(const Query::BidView &view)
 {
 	const World::Bid &bid = view.bid;
@@ -456,6 +477,14 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << "\nmarkets (any other is unknown):";
 	for (const Query::MarketView &market : snapshot.markets)
 		view << Describe(market, snapshot.step);
+	if (!snapshot.bookings.empty())
+		view << "\nbookings at the venues you operate:";
+	for (const Query::BookingView &booking : snapshot.bookings)
+		view << std::format(
+		    "\n  {}: {} of {} at {}, {}, cap {} credits, {} taken, arrive by step {}", booking.shipId,
+		    Jettison::Reflect::EnumName(booking.booking.state), booking.booking.companyId,
+		    booking.booking.venueId, Jettison::Reflect::EnumName(booking.booking.priority),
+		    booking.booking.cap, booking.booking.taken, booking.booking.arriveBy);
 	if (!snapshot.tenders.empty())
 		view << "\ntenders:";
 	for (const Query::TenderView &tender : snapshot.tenders)
@@ -711,12 +740,14 @@ void ManifestConsole::RegisterCommands()
 	    2, 7, [this](Arguments arguments) { return CommandBooking(arguments); });
 	RegisterCommand(
 	    "port",
-	    "port sites|start|deliver|abandon [principal] [operands]: the scenario's port sites, the "
-	    "port's cost and goods and each site's construction, from the snapshot (sites); or queues a "
-	    "company's start of a port on a site (start <site> <company>), the delivery of its goods from "
-	    "a ship docked at a venue serving the site's region (deliver <site> <ship>) or its abandoning "
-	    "(abandon <site>); the principal only when not connected",
-	    1, 4, [this](Arguments arguments) { return CommandPort(arguments); });
+	    "port sites|start|deliver|abandon|bid [principal] [operands]: the scenario's port sites, the "
+	    "port's cost and goods and each site's construction or, at a public port, its operation and "
+	    "your bids on it, from the snapshot (sites); or queues a company's start of a port on a site "
+	    "(start <site> <company>), the delivery of its goods from a ship docked at a venue serving "
+	    "the site's region (deliver <site> <ship>), its abandoning (abandon <site>) or a company's "
+	    "sealed bid for a public port's operation, the share of its takings in basis points it would "
+	    "pay the region (bid <site> <company> <share>); the principal only when not connected",
+	    1, 5, [this](Arguments arguments) { return CommandPort(arguments); });
 	RegisterCommand(
 	    "concession",
 	    "concession state|start|deliver|colony|supply [principal] [operands]: the running clock, the "
@@ -1666,7 +1697,13 @@ std::optional<std::pair<Query::Snapshot, const Content::ContentSet *>> ManifestC
 	{
 		if (!m_pRemote->Latest())
 			return std::nullopt;
-		return std::pair{*m_pRemote->Latest(), &m_content};
+		const std::string &scenario = m_pRemote->Welcomed()->scenario;
+		if (!m_scenarioContent || m_scenarioName != scenario)
+		{
+			m_scenarioContent = Host::Validate({m_contentSource, {}, scenario});
+			m_scenarioName = scenario;
+		}
+		return std::pair{*m_pRemote->Latest(), &*m_scenarioContent};
 	}
 	Jettison::Host::Session &hosted = Hosted();
 	const Host::Services services = Host::HostedServices(hosted);
@@ -1706,7 +1743,16 @@ std::string ManifestConsole::CommandPort(Arguments arguments)
 		constexpr std::array<std::string_view, 1> kNames{"site"};
 		return queue(Company::kAbandonPort, Company::AbandonPort{operands(kNames)[0]});
 	}
-	throw std::runtime_error{std::format("expected sites, start, deliver or abandon, got '{}'", verb)};
+	if (verb == "bid")
+	{
+		constexpr std::array<std::string_view, 3> kNames{"site", "company", "share bps"};
+		const Arguments o = operands(kNames);
+		return queue(
+		    Company::kBidOperation,
+		    Company::BidOperation{o[0], o[1], ParseCount(o, 2, 0, 0, kMostShareBps)});
+	}
+	throw std::runtime_error{
+	    std::format("expected sites, start, deliver, abandon or bid, got '{}'", verb)};
 }
 
 
@@ -1730,7 +1776,14 @@ std::string ManifestConsole::Ports(const std::string &principalId)
 		if (venue.site.empty())
 			continue;
 		const auto view = std::ranges::find(snapshot.ports, venue.venueId, &Query::PortView::venueId);
+		const auto operation =
+		    std::ranges::find(snapshot.operations, venue.venueId, &Query::OperationView::venueId);
 		text += std::format("\n  {}, {}'s site: ", venue.venueId, venue.site);
+		if (operation != snapshot.operations.end())
+		{
+			text += Describe(operation->operation);
+			continue;
+		}
 		if (view == snapshot.ports.end())
 		{
 			text += "open";

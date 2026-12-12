@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <string>
@@ -18,14 +19,17 @@
 
 #include <jettison/core/File.h>
 #include <jettison/core/Log.h>
+#include <jettison/host/Session.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
+#include <jettison/sim/SimWorld.h>
 
 #include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Server.h>
 #include <manifest/remote/Tokens.h>
+#include <manifest/world/State.h>
 
 #include "RemoteFixture.h"
 #include "TestHelpers.h"
@@ -1132,6 +1136,18 @@ TEST_CASE("Manifest console: the port sites in view, and a company's start, deli
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
 	}
+	for (const std::string command :
+	     {"port bid", "port bid Ada VenueGlaukosNorthPort Company1",
+	      "port bid Ada VenueGlaukosNorthPort Company1 x",
+	      "port bid Ada VenueGlaukosNorthPort Company1 10001"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+
+	// No public port is tendered, so a bid is refused as the world refuses it.
+	Execute(session, "port bid Ada VenueGlaukosNorthPort Company1 5000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.BidOperation: Closed");
 	const std::string sites = Execute(session, "port sites Ada").text;
 	MANIFEST_CHECK_CONTAINS(sites, "A port costs 2000000 credits, 500 bps of it charged at its start");
 	MANIFEST_CHECK_CONTAINS(sites, "VenueGlaukosNorthPort, RegionGlaukosNorth's site: open");
@@ -1292,4 +1308,94 @@ TEST_CASE("Manifest console: what a stargate expedition costs and needs, and a c
 		MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, refused);
 	}
 	CHECK(Execute(session, "expedition raise Ada Expedition1 0").kind == ConsoleLine::Kind::Error);
+}
+
+
+TEST_CASE(
+    "Manifest console: a public port's operation and a venue's bookings are in view, and a bid is "
+    "sealed")
+{
+	namespace World = Manifest::World;
+	constexpr std::string_view kNorth = "VenueGlaukosNorthPort";
+	constexpr std::string_view kJorvik = "VenueJorvik";
+	Served served{"governance"};
+	const std::string endpoint = served.Endpoint();
+	const Manifest::Test::TempFile servers{std::format(
+	    "version: 1\nservers:\n  - endpoint: {}\n    key: {}\n", endpoint, served.key.publicKey)};
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY, servers.Path()};
+	std::vector<std::string> printed;
+
+	// Both ends polled, and the world stepped and published with each poll, until done holds.
+	const auto pump = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pSession->World().Step();
+			served.pServer->Publish();
+			served.pServer->Poll(std::chrono::milliseconds{1});
+			std::ranges::move(session.Poll(), std::back_inserter(printed));
+		}
+		return done();
+	};
+	Execute(session, "connect " + endpoint + " " + served.ada);
+	REQUIRE(pump(
+	    [&]
+	    {
+		    return std::ranges::any_of(
+		        printed, [](const std::string &line) { return line.starts_with("Connected to"); });
+	    }));
+	Execute(session, "provision Ada \"Ada Freight\"");
+	REQUIRE(
+	    pump([&] { return Execute(session, "observe").text.find("Company1") != std::string::npos; }));
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	entt::registry &registry = served.pSession->World().Registry();
+	const auto seen = [&](std::string_view command, std::string_view expected)
+	{
+		std::string text;
+		const bool found = pump(
+		    [&]
+		    {
+			    text = Execute(session, command).text;
+			    return text.find(expected) != std::string::npos;
+		    });
+		CHECK_MESSAGE(found, text);
+		return text;
+	};
+
+	// Fixture bootstrap: the north port's operation tendered, and Ada directing the organisation that
+	// runs Jorvik, where her ship is booked.
+	registry
+	    .emplace<World::Operation>(
+	        services.identities.Require(World::Kind::Market, std::string{kNorth}))
+	    .bidClose = 1'000'000;
+	const std::string &operatorId =
+	    registry
+	        .get<World::Broker>(services.identities.Require(World::Kind::Broker, std::string{kJorvik}))
+	        .operatorId;
+	registry
+	    .get<World::Organisation>(services.identities.Require(World::Kind::Organisation, operatorId))
+	    .principalId = "Ada";
+	registry
+	    .emplace_or_replace<World::Booking>(
+	        services.identities.Require(World::Kind::Ship, "Ship1"),
+	        World::Booking{
+	            .venueId = std::string{kJorvik}, .companyId = "Company1", .arriveBy = 1'000'000})
+	    .priority = World::PriorityClass::Priority;
+	seen(
+	    "port sites", "VenueGlaukosNorthPort, RegionGlaukosNorth's site: public port, run by its "
+	                  "region, its operation tendered until step 1000000");
+
+	// The bid, sent as the console's command, is sealed: it is in the bidder's view.
+	CHECK(
+	    Execute(session, "port bid VenueGlaukosNorthPort Company1 4000").text ==
+	    "Sent request 2 to the server.");
+	const std::string sites = seen("port sites", "a sealed bid of 4000 bps by Company1");
+	MANIFEST_CHECK_CONTAINS(sites, "its operation tendered until step 1000000");
+
+	// The venue's owner sees the bookings there.
+	const std::string state = seen("observe", "bookings at the venues you operate:");
+	MANIFEST_CHECK_CONTAINS(
+	    state, "Ship1: Accepted of Company1 at VenueJorvik, Priority, cap 0 credits");
+	CHECK(Execute(session, "disconnect").text == "Disconnected from " + endpoint + ".");
 }

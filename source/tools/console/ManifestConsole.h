@@ -284,6 +284,11 @@ class ManifestConsole
 	Jettison::Host::Session &Hosted();
 
 	Manifest::Content::ContentSet m_content;
+
+	// The content of the scenario a server names, which the views of its snapshots read (a port's
+	// sites, a venue's prices), loaded at the first and kept for the scenario's name.
+	std::optional<Manifest::Content::ContentSet> m_scenarioContent;
+	std::string m_scenarioName;
 	Manifest::Core::Simulation m_simulation;
 	Manifest::Core::ProgressionManager m_progression;
 

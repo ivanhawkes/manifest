@@ -1050,6 +1050,46 @@ TEST_CASE("A public port's operation goes to the highest share whose company can
 }
 
 
+TEST_CASE("A public port's operation is in the snapshot, each sealed bid its company's alone")
+{
+	Hosted hosted{{"Ada", "Bea", "Cy"}};
+	const Actor cy{ActorKind::Principal, "Cy"};
+	const auto seen = [&](const Actor &actor)
+	{ return Manifest::Query::Observe(hosted.world, hosted.services.identities, actor); };
+	CHECK(seen(kAda).operations.empty());
+	Tendered(hosted);
+	const std::uint64_t close = Operation(hosted)->bidClose;
+	REQUIRE(BidFor(hosted, kAda, "Company1", 4000) == Result::Succeeded);
+	REQUIRE(BidFor(hosted, kBea, "Company2", 5000) == Result::Succeeded);
+
+	// Every player sees that it is tendered and until when, and their own bids, the host every bid.
+	const auto bids = [](const Manifest::Query::Snapshot &snapshot)
+	{
+		REQUIRE(snapshot.operations.size() == 1);
+		CHECK(snapshot.operations.front().venueId == kNorth);
+		return snapshot.operations.front().operation.bids;
+	};
+	CHECK(seen(kAda).operations.front().operation.bidClose == close);
+	const std::vector<World::OperatingBid> ada = bids(seen(kAda));
+	REQUIRE(ada.size() == 1);
+	CHECK(ada.front().companyId == "Company1");
+	CHECK(ada.front().shareBps == 4000);
+	REQUIRE(bids(seen(kBea)).size() == 1);
+	CHECK(bids(seen(kBea)).front().shareBps == 5000);
+	CHECK(bids(seen(cy)).empty());
+	CHECK(bids(seen(kHost)).size() == 2);
+
+	// Awarded, the operator and its share are public and the bids gone.
+	hosted.PassTo(close);
+	hosted.Step();
+	const World::Operation &run = seen(cy).operations.front().operation;
+	CHECK(run.companyId == "Company2");
+	CHECK(run.shareBps == 5000);
+	CHECK(run.security == hosted.Tuning().operation.security);
+	CHECK(run.bids.empty());
+}
+
+
 TEST_CASE("A public port's operator collects its takings and pays the region its share the day after")
 {
 	Hosted hosted;
