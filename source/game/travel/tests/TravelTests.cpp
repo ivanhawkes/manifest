@@ -374,7 +374,8 @@ TEST_CASE(
 	        std::string{Company::kBerthSystem},
 	        std::string{Manifest::Policy::kSeizureSystem},
 	        std::string{Manifest::Policy::kPurchaseSystem},
-	        std::string{Manifest::Trade::kObserve}});
+	        std::string{Manifest::Trade::kObserve},
+	        std::string{Company::kFrontierSystem}});
 	CHECK(scheduler.Ambiguities(Jettison::Ecs::TickPhase::Simulation).empty());
 }
 

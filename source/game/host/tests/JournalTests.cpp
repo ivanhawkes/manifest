@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -20,6 +21,7 @@
 #include <jettison/host/Session.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/sim/Snapshot.h>
 #include <jettison/test/LogCapture.h>
 
 #include <manifest/command/Requests.h>
@@ -27,6 +29,8 @@
 #include <manifest/host/RunningTime.h>
 #include <manifest/host/Start.h>
 #include <manifest/host/WorldDirectory.h>
+#include <manifest/space/StarSystem.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 
 namespace
@@ -1006,3 +1010,48 @@ TEST_CASE("A mod's script runs in the server's session, and what it keeps outliv
 	CHECK(pSession->World().Clock().Step() == 1);
 }
 #endif
+
+
+TEST_CASE("A frontier system generated as the map crowds is recovered from the journal as it ran")
+{
+	const Scratch scratch;
+
+	// A flush and a snapshot only when asked for.
+	const Host::Cadence cadence{
+	    std::numeric_limits<std::uint64_t>::max() / 2, std::numeric_limits<std::uint64_t>::max() / 2};
+	const std::uint64_t frame = Jettison::Sim::FrameId("SystemFrontier1");
+	std::uint64_t hash = 0;
+	Manifest::Space::GeneratedSystem generated;
+	{
+		Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, hosted.Identity(), cadence};
+
+		// Three ships for the trading world's 172,000 people, fewer than the frontier's for each ship:
+		// through its interval, a system is generated as its last step runs.
+		for (const std::string name : {"Ada", "Bea", "Cyd"})
+			REQUIRE(hosted.Provision(name).status == Receipt::Status::Queued);
+		const Manifest::Content::ContentSet &content =
+		    Host::HostedServices(*hosted.pSession).fleet.Content();
+		journal.Advance(
+		    hosted.world,
+		    Manifest::World::PeriodsOf(hosted.world.FixedStep(), content.tuning.economy.intervalSeconds)
+		            .daySteps *
+		        content.tuning.frontier.intervalDays);
+		const auto *pGenerated = Manifest::Space::GeneratedOf(hosted.world.Registry(), frame);
+		REQUIRE(pGenerated);
+		generated = *pGenerated;
+		journal.Flush();
+		hash = hosted.world.StateHash();
+	}
+
+	// Recovered after the crash, the replay generates it again, as it was.
+	Hosted again;
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+	const Host::Journal journal{directory, again.Identity(), cadence};
+	journal.Recover(again.world);
+	CHECK(again.world.StateHash() == hash);
+	const auto *pRecovered = Manifest::Space::GeneratedOf(again.world.Registry(), frame);
+	REQUIRE(pRecovered);
+	CHECK(*pRecovered == generated);
+}

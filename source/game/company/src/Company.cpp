@@ -1909,5 +1909,6 @@ void RegisterCommands(
 	RegisterConcessions(
 	    world, requests, identities, content,
 	    RegisterExpeditions(world, requests, identities, fleet, content));
+	RegisterFrontier(world, identities, fleet, content);
 }
 } // namespace Manifest::Company

@@ -19,6 +19,7 @@ manifest_add_module(company
 		src/Company.cpp
 		src/Concessions.cpp
 		src/Expeditions.cpp
+		src/Frontier.cpp
 		src/Ports.cpp
 	TESTS
 		tests/CompanyTests.cpp

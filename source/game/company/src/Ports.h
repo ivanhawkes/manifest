@@ -42,6 +42,13 @@ Observed RegisterExpeditions(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Travel::Fleet &fleet, const Content::ContentSet &content);
 
+// Registers the frontier's system (kFrontierSystem, L12) after the berths and the observation, the
+// step's last, as it creates what they read. The identities, the fleet and the content must outlive the
+// world.
+void RegisterFrontier(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Travel::Fleet &fleet,
+    const Content::ContentSet &content);
+
 // The running clock's count: none before its first observation.
 std::uint64_t RunningOf(const entt::registry &registry, const World::Identities &identities);
 

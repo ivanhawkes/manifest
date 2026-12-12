@@ -1,5 +1,6 @@
 #include "TestHelpers.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +25,7 @@
 #include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/space/Routes.h>
+#include <manifest/space/StarSystem.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -64,6 +66,12 @@ constexpr std::string_view kVinland = "VenueVinland";
 // Pylos, the second expedition's.
 constexpr std::string_view kRivalOrigin = "VenueMiklagardr";
 constexpr std::string_view kRivalSite = "GateExpedition2";
+
+// The first system a crowded world generates (L12), its first planet's gate site and empty frontier
+// region.
+constexpr std::string_view kFrontier = "SystemFrontier1";
+constexpr std::string_view kFrontierGate = "GateFrontier1B";
+constexpr std::string_view kFrontierRegion = "RegionFrontier1B";
 
 constexpr std::int64_t kWealth = 10'000'000;
 constexpr std::uint64_t kHour = 3'600'000;
@@ -281,6 +289,43 @@ struct Hosted
 		REQUIRE(Deliver("Expedition2", kBea, "Ship2", kRivalOrigin) == Result::Succeeded);
 		Work("Expedition2");
 		REQUIRE(Launch(kBea, "Expedition2") == Result::Succeeded);
+	}
+
+
+	// Fixture bootstrap: a thousand people in each region, fewer than the frontier's for each ship.
+	void Crowd()
+	{
+		for (auto [entity, region] : world.Registry().view<World::Region>().each())
+			region.population = 1'000.0;
+	}
+
+
+	// The last step of the frontier's interval the world is in.
+	std::uint64_t IntervalEnd() const
+	{
+		const World::Periods periods =
+		    World::PeriodsOf(world.FixedStep(), Contents().tuning.economy.intervalSeconds);
+		return World::LastStepOf(
+		    world.Clock().Step(), periods.daySteps * Contents().tuning.frontier.intervalDays);
+	}
+
+
+	// Through the frontier's interval, its last step run.
+	void Interval()
+	{
+		PassTo(IntervalEnd() + 1);
+	}
+
+
+	const Space::GeneratedSystem *Generated(std::string_view systemId = kFrontier) const
+	{
+		return Space::GeneratedOf(world.Registry(), Jettison::Sim::FrameId(systemId));
+	}
+
+
+	std::size_t GeneratedCount() const
+	{
+		return world.Registry().view<const Space::GeneratedSystem>().size();
 	}
 
 
@@ -1071,4 +1116,210 @@ TEST_CASE("A save whose gate sites break their system's rules does not load")
 	Hosted loaded;
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE("A crowded map grows a system at its edge each interval, the same from the same seed")
+{
+	Hosted hosted;
+	const entt::registry &registry = hosted.world.Registry();
+	const Content::FrontierTuning &tuning = hosted.Contents().tuning.frontier;
+
+	// Two ships for the world's people grow nothing.
+	hosted.Interval();
+	CHECK(hosted.GeneratedCount() == 0);
+
+	// Crowded, nothing until the interval's last step, then one system, as an activity.
+	hosted.Crowd();
+	hosted.PassTo(hosted.IntervalEnd());
+	CHECK(hosted.GeneratedCount() == 0);
+	(void)hosted.world.Events().Take();
+	hosted.world.Step();
+	REQUIRE(hosted.GeneratedCount() == 1);
+	bool told = false;
+	for (const Jettison::Sim::SimEvent &event : hosted.world.Events().Take())
+		if (const auto *pActivity = event.event.try_cast<const World::Activity>())
+			told = told || (pActivity->what == "frontier-generated" && pActivity->placeId == kFrontier);
+	CHECK(told);
+	const Space::GeneratedSystem *pFirst = hosted.Generated();
+	REQUIRE(pFirst);
+	const Space::GeneratedSystem first = *pFirst;
+
+	// At the edge: at least the tuning's light years from every system of the scenario's.
+	for (const Space::GalaxySystem &system : hosted.Contents().galaxy.systems)
+		CHECK(glm::distance(first.position, system.position) >= tuning.edgeLightYears);
+
+	// A star, then each planet with its gate site and gate, and on it an empty frontier region of no
+	// one's with each of the tuning's deposits, half to all of it.
+	const std::uint64_t frame = Jettison::Sim::FrameId(kFrontier);
+	CHECK(hosted.services.fleet.Physics().HasFrame(frame));
+	CHECK(first.system.bodies.front().kind == Space::BodyKind::Star);
+	std::size_t planets = 0;
+	for (const Space::Body &body : first.system.bodies)
+	{
+		if (body.kind != Space::BodyKind::Planet)
+			continue;
+		++planets;
+		const std::string letter = body.name.substr(std::string_view{"PlanetFrontier1"}.size());
+		CHECK(Space::Gates::FindGate(registry, frame, "GateFrontier1" + letter) != entt::null);
+		const entt::entity region = hosted.Find(Kind::Region, "RegionFrontier1" + letter);
+		const World::Region &held = registry.get<const World::Region>(region);
+		CHECK(held.planetId == body.name);
+		CHECK(held.population == 0.0);
+		CHECK(held.governorId.empty());
+		const World::Deposits &deposits = registry.get<const World::Deposits>(region);
+		CHECK(deposits.frontier);
+		REQUIRE(deposits.reserves.size() == tuning.deposits.size());
+		for (const Content::ItemTotes &deposit : tuning.deposits)
+		{
+			const World::Lot *pLot = nullptr;
+			for (const World::Lot &lot : deposits.reserves)
+				if (lot.itemId == deposit.itemId)
+					pLot = &lot;
+			REQUIRE(pLot);
+			CHECK(pLot->totes >= (deposit.totes + 1) / 2);
+			CHECK(pLot->totes <= deposit.totes);
+		}
+	}
+	CHECK(planets >= 1);
+	CHECK(planets <= tuning.mostPlanets);
+
+	// One an interval: the next is another, further out, the first as it was.
+	hosted.Interval();
+	REQUIRE(hosted.GeneratedCount() == 2);
+	REQUIRE(hosted.Generated("SystemFrontier2"));
+	CHECK(hosted.Generated("SystemFrontier2")->system.bodies != first.system.bodies);
+	CHECK(*hosted.Generated() == first);
+
+	// Another world from the same seed generates the same first system, whenever it crowds.
+	Hosted other;
+	other.Crowd();
+	other.Interval();
+	REQUIRE(other.Generated());
+	CHECK(*other.Generated() == first);
+	CHECK(
+	    other.world.Registry().get<const World::Deposits>(
+	        other.Find(Kind::Region, std::string{kFrontierRegion})) ==
+	    registry.get<const World::Deposits>(hosted.Find(Kind::Region, std::string{kFrontierRegion})));
+}
+
+
+TEST_CASE("A generated system is published whole in its step, and recovered from a save either side")
+{
+	Hosted hosted;
+	hosted.Crowd();
+	hosted.PassTo(hosted.IntervalEnd());
+	const std::vector<std::byte> before = hosted.world.Save();
+	hosted.world.Step();
+	REQUIRE(hosted.Generated());
+	const std::vector<std::byte> after = hosted.world.Save();
+	const std::uint64_t frame = Jettison::Sim::FrameId(kFrontier);
+
+	// The save before holds none of it: no system, frame, gate or region.
+	Hosted earlier;
+	earlier.world.Load(before);
+	CHECK(earlier.GeneratedCount() == 0);
+	CHECK_FALSE(earlier.services.fleet.Physics().HasFrame(frame));
+	CHECK(Space::Gates::FindGate(earlier.world.Registry(), frame, kFrontierGate) == entt::null);
+	CHECK(earlier.services.identities.Find(Kind::Region, std::string{kFrontierRegion}) == entt::null);
+
+	// Replayed from it, the step generates the same world.
+	earlier.world.Step();
+	CHECK(earlier.world.StateHash() == hosted.world.StateHash());
+	REQUIRE(earlier.Generated());
+	CHECK(*earlier.Generated() == *hosted.Generated());
+
+	// The save after holds all of it.
+	Hosted later;
+	later.world.Load(after);
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
+	REQUIRE(later.Generated());
+	CHECK(*later.Generated() == *hosted.Generated());
+	CHECK(later.services.fleet.Physics().HasFrame(frame));
+	CHECK(Space::Gates::FindGate(later.world.Registry(), frame, kFrontierGate) != entt::null);
+	CHECK(later.services.identities.Find(Kind::Region, std::string{kFrontierRegion}) != entt::null);
+
+	// One whose system breaks a system's rules does not load.
+	entt::registry &registry = hosted.world.Registry();
+	Space::GeneratedSystem &generated =
+	    registry.get<Space::GeneratedSystem>(registry.view<Space::GeneratedSystem>().front());
+	generated.system.bodies.back().parent = "PlanetNowhere";
+	Hosted broken;
+	CHECK_THROWS(broken.world.Load(hosted.world.Save()));
+}
+
+
+TEST_CASE("An expedition opens a generated system, whose empty frontier a colony is founded on")
+{
+	Hosted hosted;
+	const entt::registry &registry = hosted.world.Registry();
+	hosted.Crowd();
+	hosted.Interval();
+	REQUIRE(hosted.Generated());
+
+	// A colony started there has nowhere its goods are delivered until a pair reaches it.
+	const Content::ColonyTuning &colony = hosted.Contents().tuning.colony;
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Company::kStartColony,
+	        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
+	    Result::Succeeded);
+	const auto supply = [&]
+	{
+		World::Ship &ship = hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, "Ship1"));
+		const std::string was = ship.dockedAt;
+		ship.dockedAt = kOrigin;
+		World::Cargo &cargo =
+		    hosted.world.Registry().get<World::Cargo>(hosted.Find(Kind::Ship, "Ship1"));
+		cargo.lots.clear();
+		for (const Content::ItemTotes &good : colony.inputs)
+			cargo.lots.push_back({good.itemId, good.totes});
+		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
+		const Result result =
+		    hosted.Run(kAda, Company::kDeliverColony, Company::DeliverColony{"Colony1", "Ship1"});
+		hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt = was;
+		return result;
+	};
+	CHECK(supply() == Result::WrongVenue);
+
+	// Ada's pair from Ariadne's gate site to its first planet's, its flight from the systems'
+	// positions.
+	REQUIRE(
+	    hosted.Fund(kAda, "Company1", kOrigin, kOriginGate, kFrontier, kFrontierGate) ==
+	    Result::Succeeded);
+	REQUIRE(hosted.Deliver() == Result::Succeeded);
+	hosted.Work();
+	REQUIRE(hosted.Launch() == Result::Succeeded);
+	const glm::dvec3 tiryns =
+	    hosted.Contents().galaxy.systems[hosted.SystemIndex(kOriginSystem)].position;
+	CHECK(
+	    hosted.Expedition().lightYears ==
+	    doctest::Approx(glm::distance(tiryns, hosted.Generated()->position)));
+	REQUIRE(hosted.Observe(hosted.Expedition().flightMilliseconds) == Result::Succeeded);
+	CHECK(hosted.Expedition().phase == ExpeditionPhase::Commissioning);
+	CHECK(
+	    registry.get<const Jettison::Sim::InFrame>(hosted.Find(Kind::Expedition, "Expedition1"))
+	        .frame == Jettison::Sim::FrameId(kFrontier));
+	REQUIRE(hosted.Observe(2 * kHour) == Result::Succeeded);
+	CHECK(hosted.Expedition().phase == ExpeditionPhase::Open);
+	CHECK(hosted.Links() == 1);
+	const entt::entity gate =
+	    Space::Gates::FindGate(registry, Jettison::Sim::FrameId(kFrontier), kFrontierGate);
+	REQUIRE(gate != entt::null);
+	CHECK(registry.get<const World::GateFare>(gate).companyId == "Company1");
+
+	// Open, the pair's origin serves the region: the colony is founded, its founders the only people
+	// there, and with no economy to supply them it does not grow.
+	REQUIRE(supply() == Result::Succeeded);
+	const entt::entity region = hosted.Find(Kind::Region, std::string{kFrontierRegion});
+	const World::Region &founded = registry.get<const World::Region>(region);
+	CHECK(founded.population == colony.founders);
+	REQUIRE_FALSE(founded.governorId.empty());
+	CHECK(
+	    registry.get<const World::Puppet>(hosted.Find(Kind::Organisation, founded.governorId))
+	        .companyId == "Company1");
+	const World::Periods periods =
+	    World::PeriodsOf(hosted.world.FixedStep(), hosted.Contents().tuning.economy.intervalSeconds);
+	hosted.PassTo(hosted.world.Clock().Step() + (2 * periods.daySteps));
+	CHECK(registry.get<const World::Region>(region).population == colony.founders);
 }

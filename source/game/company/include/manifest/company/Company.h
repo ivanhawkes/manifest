@@ -505,6 +505,14 @@ inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 // grows its region's people by colony.growthPerDay; no other region's people change.
 inline constexpr std::string_view kColonySystem = "manifest.colonies";
 
+// The frontier's system (L12, D-167), the step's last, after the berths and the observation: as the
+// last step of every frontier.intervalDays ends, while the world has fewer people than
+// frontier.peoplePerShip for each ship, it generates a star system at the map's edge from the world's
+// seed and the count of those generated, its frame, gate sites and gates and an empty frontier region
+// on each of its planets published in that step (Space::GeneratedSystem); none in a world whose content
+// has no jump point over a planet to make one as.
+inline constexpr std::string_view kFrontierSystem = "manifest.frontier";
+
 // The system after it that charges the berth fee (D-097, D-100): as each simulation hour's last step
 // ends, each company first pays what its account holds of the fines it owes (World::Debts, D-140), as a
 // day ends grown by a day's interest at charges.arrearsRateBps. Then each ship docked then, in entity

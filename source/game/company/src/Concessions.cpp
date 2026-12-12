@@ -14,8 +14,10 @@
 #include <jettison/ecs/Scheduler.h>
 #include <jettison/math/Integer.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/sim/Snapshot.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/space/StarSystem.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -48,16 +50,40 @@ const World::Concession *ConcessionOf(const entt::registry &registry, entt::enti
 }
 
 
-// The venue serving the region, one with a station: one the scenario opens, or a port site built on.
-// Null for any other.
+// Whether the region is on a planet of a system the world generated (L12) that an open stargate pair
+// from the venue reaches: its far end has no venue, so the pair's origin serves it, as it holds the
+// pair's store (D-165).
+bool PairServes(
+    const entt::registry &registry, const ExtractionRules &rules, std::string_view venueId,
+    std::string_view regionId)
+{
+	const std::string &planetId =
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, std::string{regionId}))
+	        .planetId;
+	for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
+	{
+		const Space::GeneratedSystem *pGenerated =
+		    Space::GeneratedOf(registry, Jettison::Sim::FrameId(expedition.targetSystemId));
+		if (expedition.phase == World::ExpeditionPhase::Open && expedition.venueId == venueId &&
+		    pGenerated && pGenerated->system.Find(planetId) >= 0)
+			return true;
+	}
+	return false;
+}
+
+
+// The venue serving the region, one with a station: one the scenario opens, or a port site built on, or
+// the origin of a pair to the generated system the region is in. Null for any other.
 const Content::VenueDefinition *Serving(
     const entt::registry &registry, const ExtractionRules &rules, std::string_view venueId,
     std::string_view regionId)
 {
 	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, venueId);
-	if (!pVenue || std::ranges::find(pVenue->regions, regionId, &Content::RegionSelection::regionId) ==
-	                   pVenue->regions.end())
+	if (!pVenue)
 		return nullptr;
+	if (std::ranges::find(pVenue->regions, regionId, &Content::RegionSelection::regionId) ==
+	    pVenue->regions.end())
+		return PairServes(registry, rules, venueId, regionId) ? pVenue : nullptr;
 	if (pVenue->site.empty())
 		return pVenue;
 	const auto *pBuilt = registry.try_get<const World::Construction>(
@@ -462,7 +488,13 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 	for (const entt::entity entity : InIssuedOrder<World::Colony>(registry, Kind::Colony, idOf))
 	{
 		World::Colony &colony = registry.get<World::Colony>(entity);
-		if (colony.phase != ColonyPhase::Founded)
+
+		// A generated region (L12) is in no economy, so nothing supplies its households: no growth.
+		if (colony.phase != ColonyPhase::Founded ||
+		    std::ranges::none_of(
+		        Content::SelectedScenario(rules.content).regions,
+		        [&](const Content::RegionDefinition &region)
+		        { return region.regionId == colony.regionId; }))
 			continue;
 		const std::uint64_t shortIntervals =
 		    registry
@@ -619,8 +651,8 @@ void RegisterConcessions(
 	rules->periods = World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	requests.Register<ObserveRunning>(
 	    std::string{kObserveRunning}, kVersion, Command::ActorKind::Administrator,
-	    [&identities, observed = std::move(observed)](
-	        SimWorld &target, const Actor &, const ObserveRunning &observe)
+	    [&identities,
+	     observed = std::move(observed)](SimWorld &target, const Actor &, const ObserveRunning &observe)
 	    {
 		    const Result result = Observe(target, identities, observe);
 		    if (result == Result::Succeeded)
