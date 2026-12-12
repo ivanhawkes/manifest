@@ -220,6 +220,17 @@ struct ColonyView
 	bool operator==(const ColonyView &) const = default;
 };
 
+// A company's stargate expedition as every player sees it (L09): its ID and record, and the equipment
+// delivered to it while it is prepared, by (venue, item).
+struct ExpeditionView
+{
+	std::string expeditionId;
+	World::Expedition expedition;
+	std::vector<World::Holding> delivered{};
+
+	bool operator==(const ExpeditionView &) const = default;
+};
+
 // A company's extraction project as every player sees it (L06): its ID and record, and the equipment
 // delivered to it while it is gathered, by (venue, item).
 struct ExtractionView
@@ -269,6 +280,9 @@ struct Snapshot
 
 	// Every colony, by ID (L87).
 	std::vector<ColonyView> colonies{};
+
+	// Every stargate expedition, by ID (L09).
+	std::vector<ExpeditionView> expeditions{};
 
 	bool operator==(const Snapshot &) const = default;
 };

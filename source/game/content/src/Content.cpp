@@ -1168,6 +1168,25 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "extraction",
 		    "needs workers, a wage of 0 or more, a robot item and the workers a robot is");
 		CheckTotes(checker, registry, tuning.colony.inputs, "colony.inputs");
+		const ExpeditionTuning &expeditions = tuning.expeditions;
+		checker.Require(
+		    expeditions.services > 0 && expeditions.services <= Core::kMaxCredits / 2 &&
+		        expeditions.mobilisationBps >= 0 && expeditions.mobilisationBps <= Core::kWholeBps &&
+		        expeditions.contingencyBps >= 0 && expeditions.contingencyBps <= Core::kWholeBps &&
+		        expeditions.workDays > 0 && expeditions.workDays <= kMostPortDays,
+		    "expeditions",
+		    "needs services above 0, mobilisationBps and contingencyBps in [0, 10000] and workDays "
+		    "above 0");
+		checker.Require(
+		    std::isfinite(expeditions.ftlMultiple) && expeditions.ftlMultiple > 1.0 &&
+		        FinitePositive(expeditions.pacing) && FinitePositive(expeditions.leastLightYears) &&
+		        FinitePositive(expeditions.commissioningHours) &&
+		        expeditions.commissioningHours <= kMostConcessionHours &&
+		        FiniteWithin(expeditions.laneSecondsPerLightYear, 0.0, kMaxIntervalSeconds),
+		    "expeditions",
+		    "needs an ftlMultiple above 1, a pacing, leastLightYears and commissioningHours above 0, "
+		    "and laneSecondsPerLightYear of 0 or more");
+		CheckTotes(checker, registry, expeditions.inputs, "expeditions.inputs");
 		checker.Require(
 		    FinitePositive(tuning.colony.founders) && tuning.colony.founders <= kMostFounders &&
 		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0),

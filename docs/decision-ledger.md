@@ -369,6 +369,7 @@ hold to their ranges; the feature documents explain them.
 | Brokers' treasury and spread | `balance.yaml`: `brokers` | [Trading: brokers](trading.md#brokers) |
 | Station fees, arrears, seizure and the AI operator's pricing | `balance.yaml`: `charges` | [Stations: fees by fee class](stations.md#fees-by-fee-class) |
 | Frontier concession term | `balance.yaml`: `concessions` | [Planetary plan](planetary-development-plan.md) |
+| A stargate expedition's services, contingency, equipment, work, flight and commissioning | `balance.yaml`: `expeditions` | [Space plan: stargates](space-plan.md#stargates-l09-to-l12) |
 | Performance security, tender windows, a player's most budget, the default corruption and influence's bound | `balance.yaml`: `procurement` | [Governance: a tender's life](governance.md#a-tenders-life), [corruption and influence](governance.md#corruption-and-influence) |
 | Project inputs, work and recipes | `balance.yaml`: `projects`, `recipes` | [Governance: projects and the queue](governance.md#projects-and-the-queue) |
 | Hulls' cargo, occupants, oxygen banks, cartridges and mass; oxygen tank types | `data/ships/hulls.yaml`, `data/ships/oxygen-tanks.yaml` | [Companies: hulls](companies.md#hulls) |

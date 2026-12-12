@@ -12,10 +12,12 @@ manifest_add_module(company
 	SOURCES
 		src/Company.cpp
 		src/Concessions.cpp
+		src/Expeditions.cpp
 		src/Ports.cpp
 	TESTS
 		tests/CompanyTests.cpp
 		tests/ConcessionTests.cpp
+		tests/ExpeditionTests.cpp
 		tests/PortTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Sim

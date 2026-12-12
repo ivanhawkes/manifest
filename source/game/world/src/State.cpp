@@ -460,6 +460,25 @@ std::optional<std::string> Broken(const Extraction &extraction)
 }
 
 
+std::optional<std::string> Broken(const Expedition &expedition)
+{
+	const bool launched = expedition.phase >= ExpeditionPhase::InFlight;
+	const bool arrived = expedition.phase >= ExpeditionPhase::Commissioning;
+	if (expedition.companyId.empty() || expedition.venueId.empty() || expedition.jumpPoint.empty() ||
+	    expedition.targetSystemId.empty() || expedition.targetJumpPoint.empty() ||
+	    expedition.reserved < 0 ||
+	    (launched ? expedition.reserved > 0 || expedition.convention == 0 ||
+	                    expedition.flightMilliseconds == 0
+	              : expedition.launchedAt > 0 || expedition.flightMilliseconds > 0 ||
+	                    expedition.commissioningMilliseconds > 0 || expedition.convention != 0) ||
+	    (arrived && expedition.arrivedAt != expedition.launchedAt + expedition.flightMilliseconds) ||
+	    (!arrived && expedition.arrivedAt > 0))
+		return "an expedition names no company, origin or target, holds credits other than before its "
+		       "launch, or has launch or arrival terms other than once launched or arrived";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Colony &colony)
 {
 	if (colony.companyId.empty() || colony.regionId.empty() || colony.displayName.empty() ||
@@ -811,6 +830,7 @@ void RegisterTypes()
 		    .Value<Kind::Extraction>("Extraction")
 		    .Value<Kind::Clock>("Clock")
 		    .Value<Kind::Colony>("Colony")
+		    .Value<Kind::Expedition>("Expedition")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1123,6 +1143,30 @@ void RegisterTypes()
 		RegisterType<Acquired>("Manifest.World.Acquired")
 		    .Field<&Acquired::companyId>("companyId", kSaved)
 		    .Field<&Acquired::step>("step", kSaved);
+		RegisterEnum<ExpeditionPhase>("Manifest.World.ExpeditionPhase")
+		    .Value<ExpeditionPhase::Preparing>("Preparing")
+		    .Value<ExpeditionPhase::Building>("Building")
+		    .Value<ExpeditionPhase::InFlight>("InFlight")
+		    .Value<ExpeditionPhase::Commissioning>("Commissioning")
+		    .Value<ExpeditionPhase::Open>("Open")
+		    .ExpectCount(kExpeditionPhaseCount);
+		RegisterType<Expedition>("Manifest.World.Expedition")
+		    .Field<&Expedition::companyId>("companyId", kSaved)
+		    .Field<&Expedition::venueId>("venueId", kSaved)
+		    .Field<&Expedition::jumpPoint>("jumpPoint", kSaved)
+		    .Field<&Expedition::targetSystemId>("targetSystemId", kSaved)
+		    .Field<&Expedition::targetJumpPoint>("targetJumpPoint", kSaved)
+		    .Field<&Expedition::phase>("phase", kSaved)
+		    .Field<&Expedition::reserved>("reserved", kSaved)
+		    .Field<&Expedition::begun>("begun", kSaved)
+		    .Field<&Expedition::lightYears>("lightYears", kSaved)
+		    .Field<&Expedition::ftlMultiple>("ftlMultiple", kSaved)
+		    .Field<&Expedition::pacing>("pacing", kSaved)
+		    .Field<&Expedition::convention>("convention", kSaved)
+		    .Field<&Expedition::launchedAt>("launchedAt", kSaved)
+		    .Field<&Expedition::flightMilliseconds>("flightMilliseconds", kSaved)
+		    .Field<&Expedition::commissioningMilliseconds>("commissioningMilliseconds", kSaved)
+		    .Field<&Expedition::arrivedAt>("arrivedAt", kSaved);
 		RegisterType<Debt>("Manifest.World.Debt")
 		    .Field<&Debt::kind>("kind", kSaved)
 		    .Field<&Debt::id>("id", kSaved)

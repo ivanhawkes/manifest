@@ -60,12 +60,15 @@ enum class Kind
 	Clock,
 	// A company's colony on a frontier region (L87), by its issued ID, with its Stock while its goods
 	// are delivered.
-	Colony
+	Colony,
+	// A company's stargate expedition (L09), by its issued ID, with its Stock while its equipment is
+	// delivered; in flight, its carrier.
+	Expedition
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 25;
+inline constexpr std::size_t kKindCount = 26;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -1238,6 +1241,59 @@ struct Acquired
 	bool operator==(const Acquired &) const = default;
 };
 
+enum class ExpeditionPhase
+{
+	// Its equipment being delivered at its origin venue, into its Stock there.
+	Preparing,
+	// Its equipment consumed, and its origin gate worked expeditions.workDays from the step it began.
+	Building,
+	// Launched: its carrier in no frame until the running clock reaches its arrival.
+	InFlight,
+	// Arrived at its target's jump point, its remote gate worked expeditions.commissioningHours of
+	// running time.
+	Commissioning,
+	// Both gates ready: its pair joined as a link between its jump points (Jettison::Transit::Link).
+	Open
+};
+
+inline constexpr std::size_t kExpeditionPhaseCount = 5;
+
+// A company's stargate expedition (L09, D-163), its own Kind::Expedition entity: a pair of gates
+// built at its origin, a jump point of the system of the venue its equipment is delivered at, one
+// installed there and the other flown to a jump point of its target system, and joined as one lane
+// once both are ready. The credits still held from its company's account for its services and
+// contingency, released at launch; the step its origin gate's work began; and the terms frozen at
+// launch: the light years flown, the FTL multiple and pacing, the convention they were reckoned by
+// (kFlightConvention), the running clock at launch and as it arrived, both in milliseconds, and the
+// running milliseconds its flight and commissioning take. In flight and commissioning, the entity is
+// its carrier, with a Transform and an InFrame: none in flight, the target's once it has arrived.
+struct Expedition
+{
+	std::string companyId;
+	std::string venueId;
+	std::string jumpPoint;
+	std::string targetSystemId;
+	std::string targetJumpPoint;
+	ExpeditionPhase phase{ExpeditionPhase::Preparing};
+	std::int64_t reserved{0};
+	std::uint64_t begun{0};
+	double lightYears{0.0};
+	double ftlMultiple{0.0};
+	double pacing{0.0};
+	std::uint32_t convention{0};
+	std::uint64_t launchedAt{0};
+	std::uint64_t flightMilliseconds{0};
+	std::uint64_t commissioningMilliseconds{0};
+	std::uint64_t arrivedAt{0};
+
+	bool operator==(const Expedition &) const = default;
+};
+
+// The convention an expedition's flight is reckoned by: its running milliseconds are its light years
+// at the FTL multiple, in hours of the fiction (a light year a Julian year at light speed), over its
+// pacing. Raised with any change to that reckoning, so a launch keeps the one it was quoted by.
+inline constexpr std::uint32_t kFlightConvention = 1;
+
 // A booking's price at a venue's fees and terms (World::PriceOf).
 struct BookingPrice
 {
@@ -1480,6 +1536,8 @@ std::optional<std::string> Broken(const Concession &concession);
 std::optional<std::string> Broken(const Extraction &extraction);
 
 std::optional<std::string> Broken(const Colony &colony);
+
+std::optional<std::string> Broken(const Expedition &expedition);
 
 std::optional<std::string> Broken(const Debts &debts);
 

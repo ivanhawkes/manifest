@@ -160,6 +160,13 @@ bodies:
     parent: PlanetElektra
     radius: 500
     orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  # A gate site no lane ends at (L09): where an expedition may build a stargate pair's origin gate,
+  # beside Ariadne's other gates.
+  - name: GateAriadneFrontier
+    kind: JumpPoint
+    parent: PlanetAriadne
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3301}
   # The port sites' stations (L86), between the highports' orbit and the stargates'.
   - name: VenueBifrostPort
     kind: Station

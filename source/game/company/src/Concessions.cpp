@@ -41,30 +41,6 @@ struct ExtractionRules
 };
 
 
-// The running clock's count: none before its first observation.
-std::uint64_t RunningOf(const entt::registry &registry, const World::Identities &identities)
-{
-	const entt::entity clock = identities.Find(Kind::Clock, std::string{World::kRunningClockId});
-	return clock == entt::null ? 0 : registry.get<const World::RunningClock>(clock).milliseconds;
-}
-
-
-// The entities with the component, in the order of their issued IDs' numbers.
-template <typename T>
-std::vector<entt::entity> InIssuedOrder(const entt::registry &registry, Kind kind, auto idOf)
-{
-	std::vector<std::pair<std::uint64_t, entt::entity>> ordered;
-	for (const auto [entity, each] : registry.view<const T>().each())
-		ordered.emplace_back(World::IssuedNumber(kind, idOf(entity, each)).value_or(0), entity);
-	std::ranges::sort(ordered);
-	std::vector<entt::entity> entities;
-	entities.reserve(ordered.size());
-	for (const auto &[number, entity] : ordered)
-		entities.push_back(entity);
-	return entities;
-}
-
-
 // The region's concession, or null for none yet.
 const World::Concession *ConcessionOf(const entt::registry &registry, entt::entity region)
 {
@@ -108,7 +84,7 @@ bool Receives(
 }
 
 
-Result Observed(SimWorld &world, World::Identities &identities, const ObserveRunning &observe)
+Result Observe(SimWorld &world, World::Identities &identities, const ObserveRunning &observe)
 {
 	if (observe.milliseconds == 0)
 		return Result::InvalidQuantity;
@@ -179,47 +155,6 @@ Result Started(
 	    World::Activity{
 	        .what = "extraction-start", .companyId = start.companyId, .placeId = start.regionId});
 	return Result::Succeeded;
-}
-
-
-// Moves from the ship's cargo into the stock, at the venue it is docked at, as many totes of each of
-// the goods as the stock still needs, each an activity of the kind named; whether any moved.
-bool Unload(
-    SimWorld &world, const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo,
-    World::Stock &stock, const World::Ship &ship, const std::string &shipId, std::string_view what)
-{
-	bool delivered = false;
-	for (const Content::ItemTotes &good : goods)
-	{
-		const auto lot = std::ranges::find(cargo.lots, good.itemId, &World::Lot::itemId);
-		const std::uint64_t held = HeldTotes(stock, good.itemId);
-		if (lot == cargo.lots.end() || held >= good.totes)
-			continue;
-		const std::uint64_t accepted =
-		    AddTotes(stock, ship.dockedAt, good.itemId, std::min(lot->totes, good.totes - held));
-		lot->totes -= accepted;
-		if (lot->totes == 0)
-			cargo.lots.erase(lot);
-		delivered = true;
-		world.Events().Emit(
-		    World::Activity{
-		        .what = what,
-		        .companyId = ship.companyId,
-		        .shipId = shipId,
-		        .placeId = ship.dockedAt,
-		        .itemId = good.itemId,
-		        .totes = accepted});
-	}
-	return delivered;
-}
-
-
-// Whether the stock holds all of the goods.
-bool AllIn(const World::Stock &stock, const std::vector<Content::ItemTotes> &goods)
-{
-	return std::ranges::all_of(
-	    goods,
-	    [&](const Content::ItemTotes &good) { return HeldTotes(stock, good.itemId) >= good.totes; });
 }
 
 
@@ -600,6 +535,51 @@ std::uint64_t AdvanceNext(const SimWorld &world, const ExtractionRules &rules)
 } // namespace
 
 
+std::uint64_t RunningOf(const entt::registry &registry, const World::Identities &identities)
+{
+	const entt::entity clock = identities.Find(Kind::Clock, std::string{World::kRunningClockId});
+	return clock == entt::null ? 0 : registry.get<const World::RunningClock>(clock).milliseconds;
+}
+
+
+bool Unload(
+    SimWorld &world, const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo,
+    World::Stock &stock, const World::Ship &ship, const std::string &shipId, std::string_view what)
+{
+	bool delivered = false;
+	for (const Content::ItemTotes &good : goods)
+	{
+		const auto lot = std::ranges::find(cargo.lots, good.itemId, &World::Lot::itemId);
+		const std::uint64_t held = HeldTotes(stock, good.itemId);
+		if (lot == cargo.lots.end() || held >= good.totes)
+			continue;
+		const std::uint64_t accepted =
+		    AddTotes(stock, ship.dockedAt, good.itemId, std::min(lot->totes, good.totes - held));
+		lot->totes -= accepted;
+		if (lot->totes == 0)
+			cargo.lots.erase(lot);
+		delivered = true;
+		world.Events().Emit(
+		    World::Activity{
+		        .what = what,
+		        .companyId = ship.companyId,
+		        .shipId = shipId,
+		        .placeId = ship.dockedAt,
+		        .itemId = good.itemId,
+		        .totes = accepted});
+	}
+	return delivered;
+}
+
+
+bool AllIn(const World::Stock &stock, const std::vector<Content::ItemTotes> &goods)
+{
+	return std::ranges::all_of(
+	    goods,
+	    [&](const Content::ItemTotes &good) { return HeldTotes(stock, good.itemId) >= good.totes; });
+}
+
+
 void GrantConcession(
     SimWorld &world, World::Identities &identities, const std::string &regionId,
     const std::string &companyId)
@@ -633,14 +613,20 @@ void GrantConcession(
 
 void RegisterConcessions(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
-    const Content::ContentSet &content)
+    const Content::ContentSet &content, Observed observed)
 {
 	auto rules = std::make_shared<ExtractionRules>(identities, content, content.tuning.extraction);
 	rules->periods = World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	requests.Register<ObserveRunning>(
 	    std::string{kObserveRunning}, kVersion, Command::ActorKind::Administrator,
-	    [&identities](SimWorld &target, const Actor &, const ObserveRunning &observe)
-	    { return Observed(target, identities, observe); });
+	    [&identities, observed = std::move(observed)](
+	        SimWorld &target, const Actor &, const ObserveRunning &observe)
+	    {
+		    const Result result = Observe(target, identities, observe);
+		    if (result == Result::Succeeded)
+			    observed(target);
+		    return result;
+	    });
 	requests.Register<StartExtraction>(
 	    std::string{kStartExtraction}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const StartExtraction &start)

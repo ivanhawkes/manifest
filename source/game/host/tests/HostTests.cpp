@@ -226,13 +226,13 @@ TEST_CASE("A hosted world saves what the state inventory names, in its order, an
 	        "Manifest.World.Booking", "Manifest.World.Terms", "Manifest.World.Construction",
 	        "Manifest.World.RunningClock", "Manifest.World.Deposits", "Manifest.World.Concession",
 	        "Manifest.World.Extraction", "Manifest.World.Colony", "Manifest.World.Puppet",
-	        "Manifest.World.Acquired",
+	        "Manifest.World.Acquired", "Manifest.World.Expedition",
 	        // What Travel::Register attaches: a ship in space.
 	        "Sim.Transform", "Sim.InFrame", "Sim.ControlledBy", "Sim.Helm", "Physics.Body",
 	        "Physics.Velocity", "Physics.OnRails", "Physics.LocalFrame", "Physics.Handling",
 	        "Physics.FlightControls", "Ai.Steered", "Ai.Destination", "Dock.Vehicle", "Dock.Platform",
-	        "Dock.Berth", "Dock.Docking", "Dock.LetGo", "Space.OnLane", "Space.CruiseDrive",
-	        "Space.Cruising", "Space.CameOut", "Space.Gate", "Space.Transit"});
+	        "Dock.Berth", "Dock.Docking", "Dock.LetGo", "Space.OnLane", "Transit.Link",
+	        "Space.CruiseDrive", "Space.Cruising", "Space.CameOut", "Space.Gate", "Space.Transit"});
 	CHECK(
 	    world.ServiceNames() ==
 	    std::vector<std::string>{"Manifest.Identities", "Manifest.Requests", "physics"});

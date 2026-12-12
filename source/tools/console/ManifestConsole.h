@@ -223,6 +223,14 @@ class ManifestConsole
 	// the principal's snapshot when hosted, or the server's latest when connected.
 	std::string Concessions(const std::string &principalId);
 
+	// The stargate expeditions (L09): fund, deliver and launch queued, and the expeditions the
+	// principal's snapshot shows (Expeditions).
+	std::string CommandExpedition(Arguments arguments);
+
+	// What an expedition costs and needs, and each expedition, its phase, terms and running times,
+	// from the principal's snapshot when hosted, or the server's latest when connected.
+	std::string Expeditions(const std::string &principalId);
+
 	std::string CommandBook(Arguments arguments);
 
 	std::string CommandStep(Arguments arguments);

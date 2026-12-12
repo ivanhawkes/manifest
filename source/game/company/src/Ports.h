@@ -1,8 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include <jettison/sim/SimWorld.h>
 
@@ -19,13 +23,50 @@ void RegisterPorts(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     Travel::Fleet &fleet, const Content::ContentSet &content);
 
+// What a running observation advances besides the concessions: the expeditions (L09).
+using Observed = std::function<void(Jettison::Sim::SimWorld &)>;
+
 // Registers ObserveRunning, StartExtraction, DeliverExtraction, StartColony and DeliverColony, and the
 // extraction and colonies' systems (kExtractionSystem, L06; kColonySystem, L87) between the ports and
-// the berths. The identities and the content must
-// outlive the world.
+// the berths; each observation accepted then advances what is observed. The identities and the content
+// must outlive the world.
 void RegisterConcessions(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
-    const Content::ContentSet &content);
+    const Content::ContentSet &content, Observed observed);
+
+// Registers FundExpedition, DeliverExpedition and LaunchExpedition (L09), and returns what advances the
+// expeditions as the running clock is observed. The identities, the fleet and the content must
+// outlive the world.
+Observed RegisterExpeditions(
+    Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
+    const Travel::Fleet &fleet, const Content::ContentSet &content);
+
+// The running clock's count: none before its first observation.
+std::uint64_t RunningOf(const entt::registry &registry, const World::Identities &identities);
+
+// The entities with the component, in the order of their issued IDs' numbers.
+template <typename T>
+std::vector<entt::entity> InIssuedOrder(const entt::registry &registry, World::Kind kind, auto idOf)
+{
+	std::vector<std::pair<std::uint64_t, entt::entity>> ordered;
+	for (const auto [entity, each] : registry.view<const T>().each())
+		ordered.emplace_back(World::IssuedNumber(kind, idOf(entity, each)).value_or(0), entity);
+	std::ranges::sort(ordered);
+	std::vector<entt::entity> entities;
+	entities.reserve(ordered.size());
+	for (const auto &[number, entity] : ordered)
+		entities.push_back(entity);
+	return entities;
+}
+
+// Moves from the ship's cargo into the stock, at the venue it is docked at, as many totes of each of
+// the goods as the stock still needs, each an activity of the kind named; whether any moved.
+bool Unload(
+    Jettison::Sim::SimWorld &world, const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo,
+    World::Stock &stock, const World::Ship &ship, const std::string &shipId, std::string_view what);
+
+// Whether the stock holds all of the goods.
+bool AllIn(const World::Stock &stock, const std::vector<Content::ItemTotes> &goods);
 
 // Grants the frontier region's concession to the company whose port there is built (L06, D-160): for
 // the term its Deposits publish, of running time from the running clock's present count, over the

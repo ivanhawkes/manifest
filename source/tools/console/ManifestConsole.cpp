@@ -729,6 +729,15 @@ void ManifestConsole::RegisterCommands()
 	    "principal only when not connected",
 	    1, 5, [this](Arguments arguments) { return CommandConcession(arguments); });
 	RegisterCommand(
+	    "expedition",
+	    "expedition state|fund|deliver|launch [principal] [operands]: what an expedition costs and "
+	    "needs, and each expedition, from the snapshot (state); or queues a company's stargate "
+	    "expedition from a jump point of a venue's system to one of a target system's (fund <company> "
+	    "<venue> <jump point> <system> <jump point>), the delivery of its equipment from a ship docked "
+	    "at its venue (deliver <expedition> <ship>), or its launch (launch <expedition>); the "
+	    "principal only when not connected",
+	    1, 7, [this](Arguments arguments) { return CommandExpedition(arguments); });
+	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
 	    [this](Arguments arguments) { return CommandBook(arguments); });
 	RegisterCommand(
@@ -1844,6 +1853,87 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 		text += std::format(
 		    "\n  {}: {} of {} in {}, {}", view.colonyId, view.colony.displayName, view.colony.companyId,
 		    view.colony.regionId, Jettison::Reflect::EnumName(view.colony.phase));
+		for (const World::Holding &holding : view.delivered)
+			text += std::format(
+			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);
+	}
+	return text;
+}
+
+
+std::string ManifestConsole::CommandExpedition(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	const auto operands = [&](std::span<const std::string_view> names)
+	{ return Operands(arguments, 1, std::format("expedition {}", verb), names, 0); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{ return Queue(arguments, 1, command, Company::kVersion, Encode(payload, Company::kVersion)); };
+	if (verb == "state")
+	{
+		(void)operands({});
+		return Expeditions(m_pRemote ? std::string{} : arguments[1]);
+	}
+	if (verb == "fund")
+	{
+		constexpr std::array<std::string_view, 5> kNames{
+		    "company", "venue", "jump point", "system", "target jump point"};
+		const Arguments o = operands(kNames);
+		return queue(
+		    Company::kFundExpedition, Company::FundExpedition{o[0], o[1], o[2], o[3], o[4]});
+	}
+	if (verb == "deliver")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"expedition", "ship"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kDeliverExpedition, Company::DeliverExpedition{o[0], o[1]});
+	}
+	if (verb == "launch")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"expedition"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kLaunchExpedition, Company::LaunchExpedition{o[0]});
+	}
+	throw std::runtime_error{std::format("expected state, fund, deliver or launch, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::Expeditions(const std::string &principalId)
+{
+	const auto seen = SnapshotFor(principalId);
+	if (!seen)
+		return std::string{kNoSnapshot};
+	const Query::Snapshot &snapshot = seen->first;
+	const Content::ExpeditionTuning &tuning = seen->second->tuning.expeditions;
+	constexpr double kMillisecondsPerHour = 3'600'000.0;
+	const auto hours = [](std::uint64_t milliseconds)
+	{ return static_cast<double>(milliseconds) / kMillisecondsPerHour; };
+	std::string text = std::format(
+	    "Running {:.2f} h. An expedition's services cost {} credits, {} bps of them charged as it is "
+	    "funded and never refunded, the rest held with {} bps more until launch; its gate is worked "
+	    "{} days once its equipment is in; it flies at {} times light speed at a pacing of {:.4f} and "
+	    "is commissioned {:.2f} running hours. Its equipment:",
+	    hours(snapshot.running), tuning.services, tuning.mobilisationBps, tuning.contingencyBps,
+	    tuning.workDays, tuning.ftlMultiple, tuning.pacing, tuning.commissioningHours);
+	for (const Content::ItemTotes &input : tuning.inputs)
+		text += std::format(" {} {}", input.totes, input.itemId);
+	for (const Query::ExpeditionView &view : snapshot.expeditions)
+	{
+		const World::Expedition &expedition = view.expedition;
+		text += std::format(
+		    "\n  {}: {} from {} at {} to {} at {}, {}", view.expeditionId, expedition.companyId,
+		    expedition.venueId, expedition.jumpPoint, expedition.targetSystemId,
+		    expedition.targetJumpPoint, Jettison::Reflect::EnumName(expedition.phase));
+		if (expedition.reserved > 0)
+			text += std::format(", {} credits held", expedition.reserved);
+		if (expedition.phase == World::ExpeditionPhase::Building)
+			text += std::format(", worked from step {}", expedition.begun);
+		if (expedition.convention != 0)
+			text += std::format(
+			    ", {:.2f} light years, launched at {:.2f} h, arriving at {:.2f} h, commissioned "
+			    "{:.2f} h",
+			    expedition.lightYears, hours(expedition.launchedAt),
+			    hours(expedition.launchedAt + expedition.flightMilliseconds),
+			    hours(expedition.commissioningMilliseconds));
 		for (const World::Holding &holding : view.delivered)
 			text += std::format(
 			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);

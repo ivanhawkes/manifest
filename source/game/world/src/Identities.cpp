@@ -31,7 +31,8 @@ std::string_view IssuedPrefix(Kind kind)
 		case Kind::Tender:
 		case Kind::Concession:
 		case Kind::Extraction:
-		case Kind::Colony: return Jettison::Reflect::EnumName(kind);
+		case Kind::Colony:
+		case Kind::Expedition: return Jettison::Reflect::EnumName(kind);
 		default: return {};
 	}
 }
@@ -283,6 +284,20 @@ std::any Identities::Prepare(
 			    std::format(
 			        "colony '{}' is on no frontier region, of a company the world does not hold, or "
 			        "holds goods other than while they are delivered",
+			        identity.id));
+	}
+	for (const auto [entity, identity, expedition] :
+	     loaded.view<const Identity, const Expedition>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(expedition))
+			reader.Fail(*problem);
+		if (identity.kind != Kind::Expedition ||
+		    !index.contains({Kind::Company, expedition.companyId}) ||
+		    loaded.all_of<Stock>(entity) != (expedition.phase == ExpeditionPhase::Preparing))
+			reader.Fail(
+			    std::format(
+			        "expedition '{}' is of a company the world does not hold, or holds equipment other "
+			        "than while it is delivered",
 			        identity.id));
 	}
 	for (const auto [entity, puppet] : loaded.view<const Puppet>().each())

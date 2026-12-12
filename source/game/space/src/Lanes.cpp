@@ -15,6 +15,7 @@
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/time/FixedStep.h>
+#include <jettison/transit/Link.h>
 #include <jettison/transit/Path.h>
 #include <jettison/transit/Portal.h>
 
@@ -40,6 +41,8 @@ LaneTravel &LaneTravel::Attach(
 	// Shared by the command and the system, which the world keeps for as long as it lives.
 	std::shared_ptr<LaneTravel> lanes{new LaneTravel{physics}};
 	world.RegisterComponent<OnLane>();
+	// The stargate pairs joined while the world runs (L09), saved with it: ExitThrough's links.
+	world.RegisterComponent<Jettison::Transit::Link>();
 	world.RegisterCommand<EnterLane>([lanes](Jettison::Sim::SimWorld &target, const EnterLane &command)
 	                                 { lanes->Enter(target, command); });
 	world.RegisterSystem(

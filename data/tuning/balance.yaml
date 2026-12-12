@@ -420,6 +420,36 @@ colony:
   founders: 1000
   growthPerDay: 0.002
 
+# A stargate expedition (L09, D-163), the lead's rules of 2026-12-12, first guesses scaled against a port's 2 million:
+# its services, 4 million for the pair, 5% of them charged as it is funded and never refunded, the rest held with a
+# 10% contingency until launch, which pays them and releases the contingency. Its equipment is delivered at its
+# origin by its company's ships, bought at the market as a port's goods are: the origin gate's kit, the remote gate's
+# (the same, with the carrier's controls and power) and the carrier's FTL drive and charge, all one way. The origin
+# gate is worked 7 days once they are in. The flight takes 6 running hours a light year: 8766 times light speed, a light
+# year an hour of the fiction, each hour of which takes 1 / pacing = 6 running hours. A target is at least 0.01 light
+# years away, a minute and more of flight, so none arrives in the step it launches. The remote gate is commissioned for
+# 2 running hours, and the pair is crossed at 6 minutes a light year, as the galaxy's lanes are (D-130).
+expeditions:
+  services: 4000000
+  mobilisationBps: 500
+  contingencyBps: 1000
+  inputs:
+    # Each gate's kit, the remote's with 20 more of electronics and 40 of copper wire, its controls and power; and
+    # the carrier's, its drive and its charge of fusion pellets.
+    - {itemId: ItemSteel, totes: 1200}
+    - {itemId: ItemMachinery, totes: 350}
+    - {itemId: ItemElectronics, totes: 110}
+    - {itemId: ItemRobots, totes: 80}
+    - {itemId: ItemTitanium, totes: 120}
+    - {itemId: ItemCopperWire, totes: 40}
+    - {itemId: ItemFusionPellets, totes: 200}
+  workDays: 7
+  ftlMultiple: 8766
+  pacing: 0.16666666666666666
+  leastLightYears: 0.01
+  commissioningHours: 2
+  laneSecondsPerLightYear: 360
+
 procurement:
   # The performance security a supplier locks at award, as a share of its winning total offer.
   performanceSecurityRate: 0.1

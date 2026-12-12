@@ -257,7 +257,10 @@ struct AbandonPort
 // The host's command that records the running time it has observed its world running (L06, D-160):
 // the whole milliseconds since its last observation, which the world's World::RunningClock gains and
 // each exclusive World::Concession spends of its term, one spent closing for good, its region open to
-// all. An administrator's only, sent by the host before each flush, so it is journalled with the steps
+// all; and each expedition in flight whose arrival the clock reaches comes out at its target's gate
+// (Jettison::Transit::ComeOut) and is commissioned from its arrival, and one whose commissioning the
+// clock passes opens, its pair joined (Jettison::Transit::Join), in its ID's order (L09). An
+// administrator's only, sent by the host before each flush, so it is journalled with the steps
 // it covers and replayed as it ran; a replay reads no clock. Refused for no time (InvalidQuantity).
 struct ObserveRunning
 {
@@ -324,6 +327,51 @@ struct DeliverColony
 	std::string shipId;
 };
 
+// The players' command by which their company funds a stargate expedition (L09, D-163): a pair of
+// gates built at the origin, a jump point of the system of the venue its equipment is delivered at,
+// one installed there and the other flown to a jump point of the target system. Of
+// expeditions.services, mobilisationBps is charged to no one, never refunded, and the rest held from
+// the company's account with contingencyBps of it more, in the Kind::Expedition's World::Expedition,
+// until launch; a request it cannot pay for holds nothing. It checks before it writes: the company,
+// the venue and the target system (UnknownTarget), that the sender's principal owns the company
+// (NotAuthorised), a venue with its station (WrongVenue), a gate at each jump point (UnknownTarget), a
+// target another system at least expeditions.leastLightYears away (InvalidQuantity), each jump point
+// free of a lane, a link and another expedition's gate (SiteTaken), and the services and contingency
+// in the company's account (InsufficientFunds).
+struct FundExpedition
+{
+	std::string companyId;
+	std::string venueId;
+	std::string jumpPoint;
+	std::string targetSystemId;
+	std::string targetJumpPoint;
+};
+
+// The players' command that delivers an expedition's equipment (L09) from their company's ship docked
+// at its venue, as DeliverPort does a port's: of each of expeditions.inputs aboard, as many totes as
+// it still needs; all in, they are consumed, and its origin gate is worked from this step. Refused,
+// writing nothing, for an expedition or ship the world does not have (UnknownTarget), another's ship
+// (NotAuthorised), an expedition of another company or not preparing (Closed), a ship not docked
+// (NotDocked) or docked at another venue (WrongVenue), and none of the equipment still needed aboard
+// (InsufficientStock).
+struct DeliverExpedition
+{
+	std::string expeditionId;
+	std::string shipId;
+};
+
+// The players' command that launches their company's expedition (L09) once its origin gate has been
+// worked expeditions.workDays: its services paid from what is held and its contingency released, its
+// flight quoted and frozen from the systems' galaxy positions, and its carrier sent from the origin
+// gate, in no frame (Jettison::Transit::Depart) until the running clock reaches its arrival
+// (ObserveRunning). Refused, writing nothing, for an expedition the world does not have
+// (UnknownTarget), another's (NotAuthorised), one not building or its gate not yet worked (Closed),
+// and a flight too long for the running clock to count (InvalidQuantity).
+struct LaunchExpedition
+{
+	std::string expeditionId;
+};
+
 // The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
 // aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
 // fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.
@@ -353,6 +401,9 @@ inline constexpr std::string_view kStartExtraction = "Manifest.Company.StartExtr
 inline constexpr std::string_view kDeliverExtraction = "Manifest.Company.DeliverExtraction";
 inline constexpr std::string_view kStartColony = "Manifest.Company.StartColony";
 inline constexpr std::string_view kDeliverColony = "Manifest.Company.DeliverColony";
+inline constexpr std::string_view kFundExpedition = "Manifest.Company.FundExpedition";
+inline constexpr std::string_view kDeliverExpedition = "Manifest.Company.DeliverExpedition";
+inline constexpr std::string_view kLaunchExpedition = "Manifest.Company.LaunchExpedition";
 
 // The system, by the name the step's table gives it: after manifest.travel, it lets go of the
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while

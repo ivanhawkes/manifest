@@ -52,11 +52,11 @@ class Identities final : public Jettison::Sim::WorldService
 	// Null when the world has no such entity.
 	entt::entity Find(Kind kind, const std::string &id) const;
 
-	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession, Extraction or
-	// Colony, "<Kind>n" with n counting from 1, skipping any the kind already has, and never handed
-	// out twice, across saves. The number is spent here, so a caller checks everything that could
-	// reject the action first. None once the kind's counter is exhausted. A kind that is not issued (a
-	// region, an account) is a programming error.
+	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession, Extraction,
+	// Colony or Expedition, "<Kind>n" with n counting from 1, skipping any the kind already has, and
+	// never handed out twice, across saves. The number is spent here, so a caller checks everything
+	// that could reject the action first. None once the kind's counter is exhausted. A kind that is not
+	// issued (a region, an account) is a programming error.
 	std::optional<std::string> Issue(Kind kind);
 
 	// Find, for an entity the world must hold: a miss is a programming error.
@@ -185,9 +185,11 @@ class Identities final : public Jettison::Sim::WorldService
 	// Extraction that breaks its rules, in a region with no deposits, of no company the world holds, or
 	// with a Stock other than while Gathering (L06); a Colony that breaks its rules, on no frontier
 	// region, of no company the world holds, or with a Stock other than while Gathering; a Puppet on no
-	// polity or of no company the world holds; and an Acquired on no region or of no company the world
-	// holds (L87). What depends on a feature's own content, a project's needs and a tote's size, is
-	// that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
+	// polity or of no company the world holds; an Acquired on no region or of no company the world
+	// holds (L87); and an Expedition that breaks its rules, of no company the world holds, or with a
+	// Stock other than while Preparing (L09). What depends on a feature's own content, a project's
+	// needs and a tote's size, is that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck),
+	// run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;

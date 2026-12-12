@@ -1708,6 +1708,17 @@ void RegisterTypes()
 		RegisterType<DeliverColony>("Manifest.Company.DeliverColony")
 		    .Field<&DeliverColony::colonyId>("colonyId", kSaved)
 		    .Field<&DeliverColony::shipId>("shipId", kSaved);
+		RegisterType<FundExpedition>("Manifest.Company.FundExpedition")
+		    .Field<&FundExpedition::companyId>("companyId", kSaved)
+		    .Field<&FundExpedition::venueId>("venueId", kSaved)
+		    .Field<&FundExpedition::jumpPoint>("jumpPoint", kSaved)
+		    .Field<&FundExpedition::targetSystemId>("targetSystemId", kSaved)
+		    .Field<&FundExpedition::targetJumpPoint>("targetJumpPoint", kSaved);
+		RegisterType<DeliverExpedition>("Manifest.Company.DeliverExpedition")
+		    .Field<&DeliverExpedition::expeditionId>("expeditionId", kSaved)
+		    .Field<&DeliverExpedition::shipId>("shipId", kSaved);
+		RegisterType<LaunchExpedition>("Manifest.Company.LaunchExpedition")
+		    .Field<&LaunchExpedition::expeditionId>("expeditionId", kSaved);
 		return true;
 	}();
 	(void)registered;
@@ -1885,6 +1896,8 @@ void RegisterCommands(
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});
 	RegisterPorts(world, requests, identities, fleet, content);
-	RegisterConcessions(world, requests, identities, content);
+	RegisterConcessions(
+	    world, requests, identities, content,
+	    RegisterExpeditions(world, requests, identities, fleet, content));
 }
 } // namespace Manifest::Company

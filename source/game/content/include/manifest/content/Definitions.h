@@ -532,6 +532,27 @@ struct ColonyTuning
 	double growthPerDay{0.0};
 };
 
+// A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged
+// as it is funded and never refunded, the rest held with contingencyBps of it more until launch; its
+// equipment, delivered at its origin, both gates' kits and the carrier; the days its origin gate is
+// worked once that is in; its flight, at ftlMultiple times light speed in the fiction, each hour of
+// which takes 1 / pacing running hours, to a target at least leastLightYears away; the running hours
+// its remote gate is commissioned for; and the seconds a ship takes to cross each light year of the
+// pair it opens.
+struct ExpeditionTuning
+{
+	std::int64_t services{0};
+	int mobilisationBps{0};
+	int contingencyBps{0};
+	std::vector<ItemTotes> inputs;
+	std::uint32_t workDays{0};
+	double ftlMultiple{0.0};
+	double pacing{0.0};
+	double leastLightYears{0.0};
+	double commissioningHours{0.0};
+	double laneSecondsPerLightYear{0.0};
+};
+
 // Tenders' terms and bounds (D-101). Windows are whole simulation days: those an issuer may set, and
 // those an AI issuer sets.
 struct ProcurementTuning
@@ -744,6 +765,7 @@ struct TuningDefinition
 	ConcessionTuning concessions;
 	ExtractionTuning extraction;
 	ColonyTuning colony;
+	ExpeditionTuning expeditions;
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
 	RanksTuning ranks;

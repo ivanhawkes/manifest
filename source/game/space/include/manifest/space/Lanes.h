@@ -131,10 +131,12 @@ class LaneTravel
 	// ship's clearance (Jettison::Ai::Steered).
 	static constexpr double kArrivalClearance = 20.0;
 
-	// Registers OnLane as a component, the EnterLane command and the "lanes" system, ordered after
-	// physics', so physics has to be attached first (Jettison::Physics::PhysicsWorld::Attach), whose
-	// shapes say how far apart arrivals come out, and after the docks' whenever they are attached,
-	// before or after. Throws std::logic_error as SimWorld's registrations do, for one already made.
+	// Registers OnLane and Jettison::Transit::Link (the links joined between systems' jump points while
+	// the world runs, saved with it) as components, the EnterLane command and the "lanes" system,
+	// ordered after physics', so physics has to be attached first
+	// (Jettison::Physics::PhysicsWorld::Attach), whose shapes say how far apart arrivals come out, and
+	// after the docks' whenever they are attached, before or after. Throws std::logic_error as
+	// SimWorld's registrations do, for one already made.
 	static LaneTravel &Attach(
 	    Jettison::Sim::SimWorld &world, const Jettison::Physics::PhysicsWorld &physics);
 

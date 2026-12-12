@@ -1231,3 +1231,35 @@ TEST_CASE("Manifest console: Phestos to Briseis within its time budget" * doctes
 	MESSAGE(std::format("{:.2f} s from Phestos to Briseis, against {:.2f}", best, kJourneySeconds));
 	CHECK(best <= 1.5 * kJourneySeconds);
 }
+
+
+TEST_CASE("Manifest console: what a stargate expedition costs and needs, and a company's expedition")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	REQUIRE(Execute(session, "host stargates").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	for (const std::string command :
+	     {"expedition", "expedition fund Ada Company1 VenueBifrost", "expedition nothing Ada",
+	      "expedition launch Ada"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "expedition state Ada").text,
+	    "Running 0.00 h. An expedition's services cost 4000000 credits, 500 bps of them charged");
+
+	// A starting company cannot fund one; nor is there one to equip or launch.
+	Execute(
+	    session,
+	    "expedition fund Ada Company1 VenueBifrost GateAriadneFrontier SystemUndina GateZeliaFrontier");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.FundExpedition: InsufficientFunds");
+	Execute(session, "expedition deliver Ada Expedition1 Ship1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.DeliverExpedition: UnknownTarget");
+	Execute(session, "expedition launch Ada Expedition1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.LaunchExpedition: UnknownTarget");
+}

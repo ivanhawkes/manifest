@@ -118,6 +118,10 @@ void RegisterTypes()
 		    .Field<&Query::ColonyView::colonyId>("colonyId", kSaved)
 		    .Field<&Query::ColonyView::colony>("colony", kSaved)
 		    .Field<&Query::ColonyView::delivered>("delivered", kSaved);
+		RegisterType<Query::ExpeditionView>("Manifest.Query.ExpeditionView")
+		    .Field<&Query::ExpeditionView::expeditionId>("expeditionId", kSaved)
+		    .Field<&Query::ExpeditionView::expedition>("expedition", kSaved)
+		    .Field<&Query::ExpeditionView::delivered>("delivered", kSaved);
 		RegisterType<Query::Snapshot>("Manifest.Query.Snapshot")
 		    .Field<&Query::Snapshot::step>("step", kSaved)
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)
@@ -130,7 +134,8 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::running>("running", kSaved)
 		    .Field<&Query::Snapshot::deposits>("deposits", kSaved)
 		    .Field<&Query::Snapshot::extractions>("extractions", kSaved)
-		    .Field<&Query::Snapshot::colonies>("colonies", kSaved);
+		    .Field<&Query::Snapshot::colonies>("colonies", kSaved)
+		    .Field<&Query::Snapshot::expeditions>("expeditions", kSaved);
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")
 		    .Value<Role::Moderator>("Moderator")
