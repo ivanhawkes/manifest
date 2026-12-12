@@ -1,9 +1,11 @@
+#include "Scenario.h"
 #include "TestHelpers.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -90,13 +92,18 @@ constexpr std::uint64_t kHour = 3'600'000;
 // company is Company<n> and ship Ship<n>, as rich as kWealth.
 struct Hosted
 {
+	// The world's content overlays, which a rebuild of the same world mounts again (Either).
+	std::vector<std::filesystem::path> overlays;
 	std::unique_ptr<Jettison::Host::Session> session;
 	Jettison::Sim::SimWorld &world{session->World()};
 	Manifest::Host::Services services{Manifest::Host::HostedServices(*session)};
 
 
-	explicit Hosted(std::vector<std::string> players = {"Ada", "Bea"})
-	    : session{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "stargates"})}
+	explicit Hosted(
+	    std::vector<std::string> players = {"Ada", "Bea"},
+	    std::vector<std::filesystem::path> worldOverlays = {})
+	    : overlays{worldOverlays},
+	      session{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, overlays, "stargates"})}
 	{
 		for (std::size_t at = 0; at < players.size(); ++at)
 		{
@@ -601,9 +608,9 @@ struct Hosted
 // is.
 void Either(Hosted &hosted, const auto &event)
 {
-	const auto reloaded = [](const std::vector<std::byte> &save)
+	const auto reloaded = [&hosted](const std::vector<std::byte> &save)
 	{
-		auto loaded = std::make_unique<Hosted>();
+		auto loaded = std::make_unique<Hosted>(std::vector<std::string>{"Ada", "Bea"}, hosted.overlays);
 		loaded->world.Load(save);
 		return loaded;
 	};
@@ -1620,11 +1627,19 @@ TEST_CASE(
 TEST_CASE(
     "A government funds an expedition from its treasury, tenders its equipment and owns it in public")
 {
-	Hosted hosted;
+	// The shipped tuning holds its equipment's tenders at funding, and no tender's budget then
+	// exceeds what funding holds; this world starts over an overlay that holds none, so the raise
+	// path runs, and the budgets are checked against the shipped tuning's holding below.
+	Jettison::Test::Scratch overlay{Manifest::Test::ScratchName("expedition-overlay")};
+	overlay.Put(
+	    "mod.yaml", "version: 1\nname: ExpeditionOverlay\nrelease: 0.0.1\nrequires: [manifest]\n");
+	overlay.Put("defs/tuning/balance.patch.yaml", "version: 1\nexpeditions:\n  publicEquipment: 0\n");
+	Hosted hosted{{"Ada", "Bea"}, {overlay.Directory()}};
 	const Content::ExpeditionTuning &tuning = hosted.Contents().tuning.expeditions;
 	const Content::ProcurementTuning &procurement = hosted.Contents().tuning.procurement;
 	entt::registry &registry = hosted.world.Registry();
-	const std::int64_t held = tuning.services * (10'000 + tuning.contingencyBps) / 10'000;
+	const std::int64_t held =
+	    tuning.services * (10'000 + tuning.contingencyBps) / 10'000 + tuning.publicEquipment;
 	const std::int64_t mobilisation = tuning.services * tuning.mobilisationBps / 10'000;
 	const std::int64_t services = tuning.services - mobilisation;
 
@@ -1687,6 +1702,12 @@ TEST_CASE(
 	}
 	MESSAGE("the equipment was tendered for ", budgets, " credits, ", raised, " of them raised");
 	REQUIRE(raised > 0);
+	// With the shipped tuning, whose publicEquipment this overlay holds at 0, the whole equipment's
+	// budgets fit in what a government's funding holds for them, so it seldom raises its cap.
+	const Content::ExpeditionTuning &shipped = Manifest::Test::Scenario("stargates").tuning.expeditions;
+	CHECK(
+	    budgets <= shipped.services * (10'000 + shipped.contingencyBps) / 10'000 +
+	                   shipped.publicEquipment - mobilisation);
 	CHECK(expedition.reserved == held - mobilisation + raised - budgets);
 	CHECK(hosted.Treasury() == kTreasury - held - raised);
 
@@ -1813,6 +1834,9 @@ TEST_CASE("A government's cancelled expedition drops its open tenders, its award
 	const Content::ProcurementTuning &procurement = hosted.Contents().tuning.procurement;
 	entt::registry &registry = hosted.world.Registry();
 	hosted.Govern();
+	// The funding holds the services, the contingency and the equipment's public tenders (D-168),
+	// more than Govern leaves the treasury.
+	hosted.Treasury() = 100'000'000;
 	REQUIRE(hosted.FundPublic() == Result::Succeeded);
 	const World::Expedition &expedition = hosted.Expedition();
 	const auto tender = [&](const std::string &id) -> const World::Tender &

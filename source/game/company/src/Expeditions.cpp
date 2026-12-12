@@ -221,7 +221,10 @@ Result Funded(
 	                                     rules.tuning.services, rules.tuning.contingencyBps,
 	                                     Core::kWholeBps, Jettison::Math::Round::HalfUp)
 	                                     .value();
-	const std::int64_t cost = rules.tuning.services + contingency;
+	// A government holds its equipment's public tenders at funding too (L88, D-168); a company buys
+	// its equipment at the market with its own credits as it goes, and what it holds is none of it.
+	const std::int64_t equipment = government ? rules.tuning.publicEquipment : 0;
+	const std::int64_t cost = rules.tuning.services + contingency + equipment;
 	if (account.balance < cost)
 		return Result::InsufficientFunds;
 

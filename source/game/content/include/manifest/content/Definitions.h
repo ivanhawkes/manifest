@@ -554,8 +554,9 @@ struct ColonyTuning
 // its remote gate is commissioned for; the seconds a ship takes to cross each light year of the pair
 // it opens; what each crossing of it consumes (L10), the crossing's totes for each crossingLightYears
 // of the pair, rounded up, at least once; and its preparation's terms (L88): the days from funding,
-// and from each extension, a preparation not launched pauses at, and the premium a government's
-// tenders for its equipment are priced at (Trade::Budget).
+// and from each extension, a preparation not launched pauses at, the premium a government's
+// tenders for its equipment are priced at (Trade::Budget), and the credits a government's funding holds
+// for its equipment, so it seldom raises its cap.
 struct ExpeditionTuning
 {
 	std::int64_t services{0};
@@ -572,6 +573,7 @@ struct ExpeditionTuning
 	double crossingLightYears{0.0};
 	std::uint32_t deadlineDays{0};
 	double priorityPremium{0.0};
+	std::int64_t publicEquipment{0};
 };
 
 // A moongate pair hauled out to a planet with none (L35, D-169): the credits its company pays for the

@@ -293,7 +293,8 @@ so its equipment comes by tender under the rules above, `Publish` naming the exp
 
 In the `stargates` world, Birka prices every piece of the equipment, fusion pellets included, and Bifrost not
 the pellets: tendered at Birka, it came to 11.7 million credits, the quote's 4.2 million held short by 7.5
-million that the government raised.
+million that the government raised. Funding holds `expeditions.publicEquipment` (12 million credits) of its
+equipment's tenders as well, so it seldom has to raise.
 
 ### Corruption and influence
 

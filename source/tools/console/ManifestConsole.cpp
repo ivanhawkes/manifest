@@ -2025,11 +2025,13 @@ std::string ManifestConsole::Expeditions(const std::string &principalId)
 	{ return static_cast<double>(milliseconds) / kMillisecondsPerHour; };
 	std::string text = std::format(
 	    "Running {:.2f} h. An expedition's services cost {} credits, {} bps of them charged as it is "
-	    "funded and never refunded, the rest held with {} bps more until launch; its gate is worked "
-	    "{} days once its equipment is in; it flies at {} times light speed at a pacing of {:.4f} and "
-	    "is commissioned {:.2f} running hours. Its equipment:",
+	    "funded and never refunded, the rest held with {} bps more until launch, and a government's "
+	    "funding holds {} credits of its equipment's tenders more; its gate is worked {} days once "
+	    "its equipment is in; it flies at {} times light speed at a pacing of {:.4f} and is "
+	    "commissioned {:.2f} running hours. Its equipment:",
 	    hours(snapshot.running), tuning.services, tuning.mobilisationBps, tuning.contingencyBps,
-	    tuning.workDays, tuning.ftlMultiple, tuning.pacing, tuning.commissioningHours);
+	    tuning.publicEquipment, tuning.workDays, tuning.ftlMultiple, tuning.pacing,
+	    tuning.commissioningHours);
 	for (const Content::ItemTotes &input : tuning.inputs)
 		text += std::format(" {} {}", input.totes, input.itemId);
 	for (const Query::ExpeditionView &view : snapshot.expeditions)

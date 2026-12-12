@@ -68,7 +68,9 @@ settled what crossing a pair needs as [D-165](decision-ledger.md#d-165), and mov
 cancellation, the deadline and the cap to [L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md),
 which built them as [D-168](decision-ledger.md#d-168): a government's equipment tendered and paid from the
 reserve, the deadline on the step clock, a paused project's work resumed where it stopped, and the cap
-raised by `Manifest.Company.RaiseExpeditionCap`.
+raised by `Manifest.Company.RaiseExpeditionCap`. A government's funding holds
+`expeditions.publicEquipment` (12 million credits) of its equipment's tenders as well, so it seldom raises
+the cap.
 
 | Item | Rule |
 | --- | --- |

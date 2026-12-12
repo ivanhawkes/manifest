@@ -335,7 +335,8 @@ void RegisterTypes()
 		    .Field<&ExpeditionTuning::crossing>("crossing", kDefined)
 		    .Field<&ExpeditionTuning::crossingLightYears>("crossingLightYears", kDefined)
 		    .Field<&ExpeditionTuning::deadlineDays>("deadlineDays", kDefined)
-		    .Field<&ExpeditionTuning::priorityPremium>("priorityPremium", kDefined);
+		    .Field<&ExpeditionTuning::priorityPremium>("priorityPremium", kDefined)
+		    .Field<&ExpeditionTuning::publicEquipment>("publicEquipment", kDefined);
 		RegisterType<MoongateTuning>("Manifest.MoongateTuning")
 		    .Field<&MoongateTuning::services>("services", kDefined)
 		    .Field<&MoongateTuning::inputs>("inputs", kDefined);
