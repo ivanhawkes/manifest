@@ -1703,11 +1703,12 @@ TEST_CASE(
 	MESSAGE("the equipment was tendered for ", budgets, " credits, ", raised, " of them raised");
 	REQUIRE(raised > 0);
 	// With the shipped tuning, whose publicEquipment this overlay holds at 0, the whole equipment's
-	// budgets fit in what a government's funding holds for them, so it seldom raises its cap.
+	// budgets and the launch's services fit in what a government's funding holds, so it need not
+	// raise its cap.
 	const Content::ExpeditionTuning &shipped = Manifest::Test::Scenario("stargates").tuning.expeditions;
 	CHECK(
-	    budgets <= shipped.services * (10'000 + shipped.contingencyBps) / 10'000 +
-	                   shipped.publicEquipment - mobilisation);
+	    budgets + services <= shipped.services * (10'000 + shipped.contingencyBps) / 10'000 +
+	                              shipped.publicEquipment - mobilisation);
 	CHECK(expedition.reserved == held - mobilisation + raised - budgets);
 	CHECK(hosted.Treasury() == kTreasury - held - raised);
 

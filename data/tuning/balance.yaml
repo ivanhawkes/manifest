@@ -478,7 +478,8 @@ expeditions:
   # public build of the same kind.
   deadlineDays: 45
   priorityPremium: 0.5
-  # The equipment's tenders at the public premium in the stargates world cost about 11.7 million, rounded up (L88, D-168), so a government seldom raises its cap.
+  # What a government's funding holds more for its equipment's tenders: they cost about 11.7 million at the public
+  # premium in the stargates world, rounded up, so with the services it seldom raises its cap (L88, D-168).
   publicEquipment: 12000000
 
 # A moongate pair hauled out to a planet with none (L35, D-169): a tenth of a stargate pair's services, and a kit
