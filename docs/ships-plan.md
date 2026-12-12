@@ -406,7 +406,7 @@ Each is one commit chunk, its suites and tidy passing, in this order.
 
 ## Modular oxygen banks
 
-Queued as [L07](kanban/01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md). A ship's operating oxygen is a bank of tanks, not one
+Queued as [L07](kanban/02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md). A ship's operating oxygen is a bank of tanks, not one
 reserve, so a tank can be serviced while the others keep the occupants breathing
 ([D-050](decision-ledger.md#d-050)). The tanks sit outside the trade hold, and oxygen carried as
 cargo is not in the bank until it is poured in ([D-045](decision-ledger.md#d-045)).
@@ -430,8 +430,8 @@ without the others emptying first.
 kilogram's owner through consumption, partial refills, a save and a retry, refusing an overfill
 without losing the source's stock.
 
-L07's prerequisites ([W14](kanban/README.md) and [R09](kanban/README.md)) are done; like
-every later workstream, it waits until the user has played the first loop.
+L07's prerequisites ([W14](kanban/README.md) and [R09](kanban/README.md)) are done. It no longer
+waits for the first loop to be played: the user asked for it to start on 2026-12-12.
 
 ## Algae oxygen recycling
 

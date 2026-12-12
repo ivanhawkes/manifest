@@ -109,7 +109,7 @@ hauler's deuterium fusion and the pulse carrier the nuclear pulse drive, each wi
 exclusion radius it may not thrust within, the pulse drive's about populated bodies too, licensed by
 a polity and overridden at a fine ([W22b](03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md), [D-108](../decision-ledger.md#d-108),
 [D-117](../decision-ledger.md#d-117)). Life support grows with them: oxygen in a bank of separately
-exchangeable tanks scaled to the hull ([L07](01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md)), algae recycling that stretches
+exchangeable tanks scaled to the hull ([L07](02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md)), algae recycling that stretches
 a ship's reach ([L34](01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md)), and a consequence for running out
 ([L45](01-to-do/ships-and-drives/p7-ft-l45-running-out-of-oxygen.md)). Ships are bought and sold at a venue's shipyard, and the compact
 ship gets a settled purpose ([L48](01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)). The designs are in the

@@ -464,7 +464,7 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   outages.
 - Running out of oxygen or scrubbing has no consequence yet.
 - Exchanging a tank rather than refilling it, and authored banks for larger hulls:
-  [L07](kanban/01-to-do/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md), in the [ships plan](ships-plan.md).
+  [L07](kanban/02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md), in the [ships plan](ships-plan.md).
 - Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
