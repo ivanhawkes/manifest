@@ -30,7 +30,7 @@ savingsPerRank: 5
 # What each region's treasury is granted for its climb (L89, D-172), after economyScale: perRank credits for each
 # rank its developed skills start below lastRank. An undeveloped region's 500,000 was half its governor's reserve, so
 # it raised the wage tax a point a day from the start, and paid for no more than a few ranks. With 3 million more,
-# the climb world's region like it climbs to the last rank in 85 days with the tax at 15% at most, the most of the
+# the climb world's region like it climbs to the last rank in some 90 days with the tax at 10%, the most of the
 # grant going on the basic income its governor pays meanwhile. Best guesses, for the user's review.
 climbGrant: {perRank: 750000, lastRank: 5}
 

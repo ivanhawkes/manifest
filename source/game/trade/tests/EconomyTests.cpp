@@ -1293,6 +1293,57 @@ TEST_CASE(
 	// Its people afford all they want, so more would not buy them more: none, or less of it.
 	CHECK(SteeredIncome(0, 0.9, false, kRich, kPeople, tuning) == 0);
 	CHECK(SteeredIncome(300, 0.9, false, kRich, kPeople, tuning) == 250);
+
+	// A treasury short of its reserve has nothing to spare (L91).
+	CHECK(SteeredIncome(300, 0.9, true, -1'000.0, kPeople, tuning) == 0);
+}
+
+
+TEST_CASE(
+    "An AI governor pays a basic income from its treasury's spare, for its people's essentials too")
+{
+	// Phestos Vale's 25,000 people, miserable, want no optional goods, and its governor's reserve is
+	// 500,000 credits.
+	constexpr std::string_view kVale = "RegionPhestosVale";
+	constexpr std::uint64_t kDay = 86'400;
+	ContentSet content = Trading();
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kVale)
+			region.happiness = 20.0;
+	for (Content::VenueDefinition &venue : ScenarioOf(content).venues)
+		for (Content::MarketEntry &entry : venue.market)
+			if (entry.regionId == kVale)
+				entry.demand = 0.0;
+	const std::int64_t step = content.tuning.economy.basicIncome.step;
+
+	// The basic income it sets as its first day ends, its treasury and its households' funds as given
+	// before the day's last step.
+	const auto steered = [&](std::int64_t treasury, std::int64_t households)
+	{
+		Hosted hosted{content};
+		hosted.StepTo(kDay - 1);
+		entt::registry &registry = hosted.world.Registry();
+		registry.get<World::Account>(hosted.identities.Find(Kind::PublicAccount, std::string{kVale}))
+		    .balance = treasury;
+		registry.get<World::Account>(hosted.identities.Find(Kind::HouseholdAccount, std::string{kVale}))
+		    .balance = households;
+		auto &pantry =
+		    registry.get<World::Pantry>(hosted.identities.Find(Kind::Household, std::string{kVale}));
+		for (std::size_t at = 0; at < pantry.classes.size(); ++at)
+			pantry.classes[at].funds =
+			    static_cast<double>(households) * content.tuning.classes[at].people;
+		hosted.world.Step();
+		return hosted.RegionOf(kVale).basicIncome;
+	};
+
+	// Its people hold less than a day of their essentials, so more money would feed them.
+	CHECK(steered(10'000'000, 0) == step);
+
+	// They hold plenty: none.
+	CHECK(steered(10'000'000, 100'000'000) == 0);
+
+	// Its treasury below its reserve pays none, whatever its people lack.
+	CHECK(steered(400'000, 0) == 0);
 }
 
 

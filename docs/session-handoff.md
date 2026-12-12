@@ -89,6 +89,13 @@ holds the queued Codex module reviews.
   undeveloped one climbs with its wage tax at 15% at most (`fixture_climb`, its region made like Briseis Shoals).
   `fixture_governance`'s and `fixture_development`'s pins moved with the basic income. What such a region lives
   on after its climb is [L91](kanban/01-to-do/economy/p1-ft-l91-a-poor-regions-income.md).
+- **Lane D, `l91-poor-income` (2026-12-13, not yet merged; L91 stays in to-do):**
+  [D-173](decision-ledger.md#d-173), best guesses for the user's review: an AI governor's basic income is paid only
+  from what its treasury holds over its reserve, so it no longer spends the reserve and drives the wage tax to half
+  (`fixture_climb`, now run to day 150, keeps 0.94 million of its million), and it rises too while its people hold
+  less than a day of their essentials. No pin moved. The climb world's region still cannot live on its wages,
+  since no one else buys its goods; a 60-hour `stargates` trial of the three undeveloped regions at their fifth
+  ranks kept their treasuries over their reserves at 10%, too short to close the card. Its record says what remains.
 - **Next:** [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak, when the lanes are quiet. Waiting on the user: L87 (where a colony's people come
   from; today a region's population never changes). L07, oxygen banks and tank exchange, is built in lane C.

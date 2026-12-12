@@ -106,7 +106,7 @@ std::int64_t BasicIncomeDue(
 
 
 std::int64_t SteeredIncome(
-    std::int64_t perThousand, double worked, bool wanting, double treasury, double population,
+    std::int64_t perThousand, double worked, bool wanting, double spare, double population,
     const Content::BasicIncomeTuning &tuning)
 {
 	if (population <= 0.0)
@@ -115,7 +115,7 @@ std::int64_t SteeredIncome(
 		perThousand += tuning.step;
 	else if (worked > tuning.enoughAbove || !wanting)
 		perThousand -= tuning.step;
-	const double affordable = std::max(0.0, treasury) / tuning.reserveDays / (population / 1'000.0);
+	const double affordable = std::max(0.0, spare) / tuning.reserveDays / (population / 1'000.0);
 	return static_cast<std::int64_t>(std::clamp(
 	    static_cast<double>(perThousand), 0.0, std::min(affordable, static_cast<double>(tuning.most))));
 }

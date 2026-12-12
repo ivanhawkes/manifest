@@ -1954,19 +1954,45 @@ double WantedCost(const Economy &economy, std::span<const double> prices)
 }
 
 
-// Whether a class of a region's people cannot afford all the optional goods it wants (L80), so a basic
-// income would buy them more; a region with no venue wants none.
-bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pantry)
+// What a day of the essentials of the people given costs at a region's venue, each need at the ask of
+// its cheapest good there.
+double EssentialsCost(const Rules &rules, const Economy &economy, double population)
+{
+	double cost = 0.0;
+	for (const Need &need : rules.needs)
+	{
+		std::optional<double> cheapest;
+		for (const std::string &itemId : need.items)
+			if (const Good *pGood = GoodAt(rules, economy.venueId, itemId))
+			{
+				const double ask = Decimal::FromRaw(MarkedUp(*pGood, rules.spreadBps, 1.0)).ToDouble();
+				if (!cheapest || ask < *cheapest)
+					cheapest = ask;
+			}
+		cost += cheapest.value_or(0.0) * need.perThousandPerDay * population / 1'000.0;
+	}
+	return cost;
+}
+
+
+// Whether a region's people would buy more with a basic income (L80, L91): a class of them cannot
+// afford all the optional goods it wants, or together they hold less than a day of their essentials,
+// which those who can pay for those who cannot. A region with no venue wants none.
+bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pantry, double population)
 {
 	if (economy.venueId.empty())
 		return false;
 	const double cost = WantedCost(economy, WantedPrices(rules, economy));
 	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
 	const double spendPerDay = rules.pContent->tuning.happiness.spendPerDay;
+	double funds = 0.0;
 	for (std::size_t at = 0; at < classes.size(); ++at)
+	{
 		if (Afforded(spendPerDay * pantry.classes[at].funds, cost * classes[at].people) < 1.0)
 			return true;
-	return false;
+		funds += pantry.classes[at].funds;
+	}
+	return funds < EssentialsCost(rules, economy, population);
 }
 
 
@@ -2222,7 +2248,8 @@ Result BasicIncomeSet(
 // Each AI governor's wage-tax rate steered towards its budget as the day's last step ends (D-120),
 // the regions in the scenario's order: up a step while its treasury holds less than its commitments,
 // down one while it holds more than the surplus share of them, within the bounds. And its basic income
-// (D-145), towards its people working at their full rate.
+// (D-145), towards its people working at their full rate, from what its treasury holds over its
+// commitments, so that the two never pull against each other (L91).
 void Steer(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -2254,8 +2281,9 @@ void Steer(SimWorld &world, const Rules &rules)
 		    Wanting(
 		        rules, economy,
 		        registry.get<const World::Pantry>(
-		            rules.identities.Require(Kind::Household, economy.regionId))),
-		    treasury, region.population, rules.pContent->tuning.economy.basicIncome);
+		            rules.identities.Require(Kind::Household, economy.regionId)),
+		        region.population),
+		    treasury - commitments, region.population, rules.pContent->tuning.economy.basicIncome);
 		region.basicIncomeOn = region.basicIncome > 0;
 	}
 }

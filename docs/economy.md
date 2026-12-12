@@ -311,9 +311,11 @@ or off and sets its amount, in credits for each thousand people a day up to `eco
 refused as the wage tax is. It is paid each turn before the households buy, as far as the treasury has it.
 
 An AI governor decides its own as each day ends, to keep its region productive (`Trade::SteeredIncome`): 100 more
-while its people work at less than 95% of their full rate and a class of them cannot afford all the optional goods
-it wants, which more money would buy them; 100 less while at more than 98% or while every class can; and never more
-than its treasury could pay for 30 days ([D-172](decision-ledger.md#d-172)). Raised while what held its people's work
+while its people work at less than 95% of their full rate and more money would buy them something, a class of them
+unable to afford all the optional goods it wants or all of them together holding less than a day of their essentials
+at the asks; 100 less while at more than 98% or while neither is so; and never more than what its treasury holds over
+the [reserve its wage tax steers to](#a-regions-wage-tax) could pay for 30 days ([D-172](decision-ledger.md#d-172),
+[D-173](decision-ledger.md#d-173)). Raised while what held its people's work
 down was something money cannot buy, variety or public works, it ran at the most until the treasury was spent. The regions screen of the [client](client.md) shows every region's, and the player
 sets their own there or with the console's `income` command.
 
@@ -613,6 +615,9 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are the only base taxed; a sales or property tax would be a row of its own
   ([D-120](decision-ledger.md#d-120)). An AI governor's commitments are a reserve a head, not the
   projects and reliefs it plans.
+- Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
+  goods no one but its own people buys cannot live on them
+  ([L91](kanban/01-to-do/economy/p1-ft-l91-a-poor-regions-income.md)).
 - Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The power grid: [L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
   of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 

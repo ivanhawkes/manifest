@@ -2898,6 +2898,8 @@ TEST_CASE(
 	constexpr std::string_view kEast = "RegionGlaukosEast";
 	constexpr int kLastRank = 5;
 	constexpr std::uint64_t kMostDays = 120;
+	constexpr std::uint64_t kLongDays = 150;
+	constexpr double kKeptShare = 0.9;
 	constexpr int kQuarterBps = 2'500;
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_CLIMB_OVERLAY}, "climb"};
 
@@ -2935,6 +2937,20 @@ TEST_CASE(
 	// Paid for from its treasury, its governor never raising the wage tax to a quarter of the wages
 	// (L89).
 	CHECK(mostTaxBps < kQuarterBps);
+
+	// Its treasury kept at its governor's reserve after the climb, to day 150: the basic income paid
+	// only from what it holds over that (L91), where once it ran the treasury down to a seventh of it.
+	const auto &treasury = registry.get<const World::Account>(
+	    hosted.services.identities.Find(Kind::PublicAccount, std::string{kEast}));
+	const double reserve =
+	    region.population * hosted.services.fleet.Content().tuning.economy.wageTax.reservePerPerson;
+	auto leastTreasury = static_cast<double>(treasury.balance);
+	while (days < kLongDays)
+	{
+		ForwardTo(hosted, first + ++days * day);
+		leastTreasury = std::min(leastTreasury, static_cast<double>(treasury.balance));
+	}
+	CHECK(leastTreasury > kKeptShare * reserve);
 
 	// One rank at a time, each worked its two days after its goods are in: 24 ranks, more than 48 days.
 	CHECK(days > 48);
