@@ -512,7 +512,7 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 - Ports: a built port's broker makes no market; no bot or policy builds one yet (only a
   player's `StartPort`, as the bots' policies hold no such job); the leverage pilot, a public port-capacity tender with an operating or supply contract
-  ([L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
+  ([L85](kanban/02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
   ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 ## Decisions

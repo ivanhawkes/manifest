@@ -475,7 +475,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - Private-port bookings are built ([stations](stations.md#private-port-bookings), [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md)),
   and so is corporate port construction on a region's site, which another player's region refuses
   ([stations](stations.md#port-construction), [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md)); the leverage
-  pilot: [L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md); so are a frontier region's
+  pilot: [L85](kanban/02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md); so are a frontier region's
   [concession](glossary.md#concession) and extraction ([economy](economy.md#frontier-concessions-and-extraction),
   [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)); and so is a company's
   colony with its puppet government ([economy](economy.md#a-companys-colony),

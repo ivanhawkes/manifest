@@ -217,7 +217,7 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 
 ### Open
 
-- A first leverage pilot ([L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)): a public port-capacity project, supplied by tender, with one company
+- A first leverage pilot ([L85](kanban/02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md)): a public port-capacity project, supplied by tender, with one company
   holding an operating or supply contract. Name the parties, owner, term, payment and failure.
 - Measures before choosing balance rules: delivered throughput, alternative suppliers and routes,
   and the effect on public and company budgets.
