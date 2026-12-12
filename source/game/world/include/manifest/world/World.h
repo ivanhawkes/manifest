@@ -27,6 +27,14 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world);
 void CreateInitialState(
     Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content);
 
+// One region as CreateInitialState creates each of the scenario's, with its Knowledge, Facilities,
+// Deposits where it has any, accounts, households, employer and projects: what a frontier generated
+// while the world runs creates too (L12). Returns it. Throws std::invalid_argument for a world that
+// already holds any of them.
+entt::entity CreateRegion(
+    Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content,
+    const Content::RegionDefinition &region);
+
 // The ID of the principal who directs the region's governor: empty for a governor no player directs,
 // an AI's; none for a region no one governs, or governed by an organisation the world does not hold.
 std::optional<std::string_view> DirectorOf(

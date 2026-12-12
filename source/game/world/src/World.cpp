@@ -94,6 +94,68 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 }
 
 
+entt::entity CreateRegion(
+    Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content,
+    const Content::RegionDefinition &region)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity created = CreateOrRefuse(world, identities, Kind::Region, region.regionId);
+	registry
+	    .emplace<Region>(
+	        created, region.planetId, region.civilisationId, region.governorId, region.population,
+	        region.health, region.happiness, content.tuning.economy.wageTax.initialBps)
+	    .corruption = region.corruption.value_or(content.tuning.procurement.corruption);
+	Knowledge &knowledge = registry.emplace<Knowledge>(created);
+	for (const Content::SkillRank &skill : region.skills)
+		knowledge.skills.push_back({skill.skillId, skill.rank});
+	std::ranges::sort(knowledge.skills, {}, &SkillRank::skillId);
+	Facilities &facilities = registry.emplace<Facilities>(created);
+	for (const Content::FacilityDefinition &facility : region.facilities)
+		// The content set holds every facility to having a kind.
+		facilities.facilities.push_back(
+		    {facility.facilityId, facility.kind.value(), facility.operational});
+	std::ranges::sort(facilities.facilities, {}, &Facility::facilityId);
+	if (region.frontier || !region.deposits.empty())
+	{
+		// The content set holds the term above 0 and within a century.
+		constexpr double kMillisecondsPerHour = 3'600'000.0;
+		Deposits &deposits = registry.emplace<Deposits>(
+		    created, region.frontier,
+		    region.frontier ? static_cast<std::uint64_t>(std::llround(
+		                          content.tuning.concessions.termHours * kMillisecondsPerHour))
+		                    : 0);
+		for (const Content::ItemTotes &reserve : region.deposits)
+			deposits.reserves.push_back({reserve.itemId, reserve.totes});
+		std::ranges::sort(deposits.reserves, {}, &Lot::itemId);
+	}
+	CreateAccount(world, identities, Kind::PublicAccount, region.regionId, region.publicFunds);
+	CreateAccount(world, identities, Kind::HouseholdAccount, region.regionId, region.householdFunds);
+	const entt::entity household = CreateOrRefuse(world, identities, Kind::Household, region.regionId);
+	registry.emplace<Stock>(household);
+	Pantry &pantry = registry.emplace<Pantry>(household);
+	for (const Content::PopulationClass &people : content.tuning.classes)
+		pantry.classes.push_back({.funds = people.wealth * static_cast<double>(region.householdFunds)});
+	const entt::entity employer = CreateOrRefuse(world, identities, Kind::Employer, region.regionId);
+	registry.emplace<Stock>(employer);
+	registry.emplace<Production>(employer);
+	CreateAccount(world, identities, Kind::EmployerAccount, region.regionId, region.employerFunds);
+
+	// Queued in the scenario's order, the first its head (D-110).
+	std::uint64_t queued = 0;
+	for (const Content::ProjectSelection &project : region.projects)
+	{
+		const entt::entity entity = CreateOrRefuse(
+		    world, identities, Kind::Project, ProjectId(region.regionId, project.projectId));
+		registry.emplace<Project>(
+		    entity, region.regionId, project.projectId,
+		    queued == 0 ? ProjectPhase::Tendering : ProjectPhase::Queued, 0, queued);
+		registry.emplace<Stock>(entity);
+		++queued;
+	}
+	return created;
+}
+
+
 void CreateInitialState(
     Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content)
 {
@@ -107,65 +169,7 @@ void CreateInitialState(
 		    organisation.kind.value(), organisation.displayName, "");
 	}
 	for (const Content::RegionDefinition &region : scenario.regions)
-	{
-		const entt::entity created = CreateOrRefuse(world, identities, Kind::Region, region.regionId);
-		registry
-		    .emplace<Region>(
-		        created, region.planetId, region.civilisationId, region.governorId, region.population,
-		        region.health, region.happiness, content.tuning.economy.wageTax.initialBps)
-		    .corruption = region.corruption.value_or(content.tuning.procurement.corruption);
-		Knowledge &knowledge = registry.emplace<Knowledge>(created);
-		for (const Content::SkillRank &skill : region.skills)
-			knowledge.skills.push_back({skill.skillId, skill.rank});
-		std::ranges::sort(knowledge.skills, {}, &SkillRank::skillId);
-		Facilities &facilities = registry.emplace<Facilities>(created);
-		for (const Content::FacilityDefinition &facility : region.facilities)
-			// The content set holds every facility to having a kind.
-			facilities.facilities.push_back(
-			    {facility.facilityId, facility.kind.value(), facility.operational});
-		std::ranges::sort(facilities.facilities, {}, &Facility::facilityId);
-		if (region.frontier || !region.deposits.empty())
-		{
-			// The content set holds the term above 0 and within a century.
-			constexpr double kMillisecondsPerHour = 3'600'000.0;
-			Deposits &deposits = registry.emplace<Deposits>(
-			    created, region.frontier,
-			    region.frontier ? static_cast<std::uint64_t>(std::llround(
-			                          content.tuning.concessions.termHours * kMillisecondsPerHour))
-			                    : 0);
-			for (const Content::ItemTotes &reserve : region.deposits)
-				deposits.reserves.push_back({reserve.itemId, reserve.totes});
-			std::ranges::sort(deposits.reserves, {}, &Lot::itemId);
-		}
-		CreateAccount(world, identities, Kind::PublicAccount, region.regionId, region.publicFunds);
-		CreateAccount(
-		    world, identities, Kind::HouseholdAccount, region.regionId, region.householdFunds);
-		const entt::entity household =
-		    CreateOrRefuse(world, identities, Kind::Household, region.regionId);
-		registry.emplace<Stock>(household);
-		Pantry &pantry = registry.emplace<Pantry>(household);
-		for (const Content::PopulationClass &people : content.tuning.classes)
-			pantry.classes.push_back(
-			    {.funds = people.wealth * static_cast<double>(region.householdFunds)});
-		const entt::entity employer =
-		    CreateOrRefuse(world, identities, Kind::Employer, region.regionId);
-		registry.emplace<Stock>(employer);
-		registry.emplace<Production>(employer);
-		CreateAccount(world, identities, Kind::EmployerAccount, region.regionId, region.employerFunds);
-
-		// Queued in the scenario's order, the first its head (D-110).
-		std::uint64_t queued = 0;
-		for (const Content::ProjectSelection &project : region.projects)
-		{
-			const entt::entity entity = CreateOrRefuse(
-			    world, identities, Kind::Project, ProjectId(region.regionId, project.projectId));
-			registry.emplace<Project>(
-			    entity, region.regionId, project.projectId,
-			    queued == 0 ? ProjectPhase::Tendering : ProjectPhase::Queued, 0, queued);
-			registry.emplace<Stock>(entity);
-			++queued;
-		}
-	}
+		(void)CreateRegion(world, identities, content, region);
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
 		const entt::entity broker = CreateOrRefuse(world, identities, Kind::Broker, venue.venueId);
