@@ -1510,7 +1510,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0x4ed56c3ffbc505ceULL);
+	CHECK(hosted.world.StateHash() == 0x412343231035261eULL);
 }
 
 

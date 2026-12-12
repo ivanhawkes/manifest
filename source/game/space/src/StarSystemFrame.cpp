@@ -147,11 +147,17 @@ void AttachGateSites(
 		        registry.get<const Jettison::Physics::RunTimeFrame>(holder).frame;
 		    const Space::StarSystem *pDefinition = systems.Find(frame);
 		    const auto *pSites = registry.try_get<const GateSites>(holder);
-		    if (!pDefinition || !pSites)
+		    const auto *pGenerated = registry.try_get<const GeneratedSystem>(holder);
+
+		    // A defined system with its sites, or one generated (L12) with any added to it.
+		    if (pDefinition ? !pSites || pGenerated : !pGenerated)
 			    throw std::invalid_argument{std::format(
 			        "Space: frame {:#x} is held as no star system's with its gate sites", frame)};
-		    return std::make_unique<StarSystemFrame>(WithSites(*pDefinition, pSites->sites));
+		    return std::make_unique<StarSystemFrame>(WithSites(
+		        pDefinition ? *pDefinition : pGenerated->system,
+		        pSites ? pSites->sites : std::vector<Body>{}));
 	    });
 	world.RegisterComponent<GateSites>();
+	world.RegisterComponent<GeneratedSystem>();
 }
 } // namespace Manifest::Space

@@ -130,11 +130,11 @@ void Gates::SetTollRule(TollRule rule)
 
 std::vector<entt::entity> Gates::MakeGates(Jettison::Sim::SimWorld &world, std::uint64_t system) const
 {
-	const Space::StarSystem *pSystem = m_systems.Find(system);
+	entt::registry &registry = world.Registry();
+	const Space::StarSystem *pSystem = m_systems.Defined(system, registry);
 	if (!pSystem)
 		throw std::invalid_argument{
 		    std::format("Ai: gates for system {:#x}, which is not defined", system)};
-	entt::registry &registry = world.Registry();
 	for (const auto [entity, gate, inSystem] :
 	     registry.view<const Gate, const Jettison::Sim::InFrame>().each())
 		if (inSystem.frame == system)
@@ -174,7 +174,7 @@ entt::entity Gates::AddSite(
     Jettison::Sim::SimWorld &world, std::uint64_t system, Space::Body site) const
 {
 	entt::registry &registry = world.Registry();
-	const Space::StarSystem *pSystem = m_systems.Find(system);
+	const Space::StarSystem *pSystem = m_systems.Defined(system, registry);
 	if (!pSystem)
 		throw std::invalid_argument{
 		    std::format("Ai: a gate site for system {:#x}, which is not defined", system)};
@@ -220,7 +220,8 @@ entt::entity Gates::FindGate(
 const Space::Body *Gates::JumpPointOf(const entt::registry &registry, entt::entity gate) const
 {
 	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(gate);
-	const Space::StarSystem *pSystem = inSystem ? m_systems.Find(inSystem->frame) : nullptr;
+	const Space::StarSystem *pSystem =
+	    inSystem ? m_systems.Defined(inSystem->frame, registry) : nullptr;
 	return pSystem ? FindBody(*pSystem, registry, registry.get<Gate>(gate).jumpPoint) : nullptr;
 }
 

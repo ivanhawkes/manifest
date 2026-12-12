@@ -233,7 +233,7 @@ TEST_CASE("A hosted world saves what the state inventory names, in its order, an
 	        "Physics.FlightControls", "Ai.Steered", "Ai.Destination", "Dock.Vehicle", "Dock.Platform",
 	        "Dock.Berth", "Dock.Docking", "Dock.LetGo", "Space.OnLane", "Transit.Link",
 	        "Space.CruiseDrive", "Space.Cruising", "Space.CameOut", "Space.Gate", "Space.Transit",
-	        "Physics.RunTimeFrame", "Space.GateSites"});
+	        "Physics.RunTimeFrame", "Space.GateSites", "Space.GeneratedSystem"});
 	CHECK(
 	    world.ServiceNames() ==
 	    std::vector<std::string>{"Manifest.Identities", "Manifest.Requests", "physics"});

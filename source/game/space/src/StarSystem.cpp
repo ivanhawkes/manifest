@@ -51,15 +51,30 @@ const StarSystem *StarSystems::Find(std::uint64_t frame) const
 }
 
 
+const StarSystem *StarSystems::Defined(std::uint64_t frame, const entt::registry &registry) const
+{
+	if (const StarSystem *pDefinition = Find(frame))
+		return pDefinition;
+	const GeneratedSystem *pGenerated = GeneratedOf(registry, frame);
+	return pGenerated ? &pGenerated->system : nullptr;
+}
+
+
 const StarSystem *StarSystems::Find(std::uint64_t frame, const entt::registry &registry) const
 {
-	const StarSystem *pDefinition = Find(frame);
-	const GateSites *pSites = pDefinition ? SitesOf(registry, frame) : nullptr;
-	if (!pSites || pSites->sites.empty())
+	const StarSystem *pDefinition = Defined(frame, registry);
+	if (!pDefinition)
+		return nullptr;
+	const GateSites *pSites = SitesOf(registry, frame);
+	const std::vector<Body> sites = pSites ? pSites->sites : std::vector<Body>{};
+
+	// A generated system is resolved here, as content resolves a defined one as it loads it.
+	const bool generated = pDefinition != Find(frame);
+	if (sites.empty() && !generated)
 		return pDefinition;
 	Grown &grown = m_grown[frame];
-	if (grown.system.bodies.empty() || grown.sites != pSites->sites)
-		grown = {pSites->sites, WithSites(*pDefinition, pSites->sites)};
+	if (grown.system.bodies.empty() || grown.sites != sites || grown.definition != *pDefinition)
+		grown = {sites, *pDefinition, WithSites(*pDefinition, sites)};
 	return &grown.system;
 }
 
@@ -72,6 +87,18 @@ const GateSites *SitesOf(const entt::registry &registry, std::uint64_t frame)
 	     registry.view<const Jettison::Physics::RunTimeFrame, const GateSites>().each())
 		if (held.frame == frame)
 			return &sites;
+	return nullptr;
+}
+
+
+const GeneratedSystem *GeneratedOf(const entt::registry &registry, std::uint64_t frame)
+{
+	if (!registry.storage<GeneratedSystem>())
+		return nullptr;
+	for (const auto [holder, held, generated] :
+	     registry.view<const Jettison::Physics::RunTimeFrame, const GeneratedSystem>().each())
+		if (held.frame == frame)
+			return &generated;
 	return nullptr;
 }
 
@@ -149,6 +176,9 @@ void RegisterSystemTypes()
 		    .Field<&StarSystem::name>("name", Attribute::Saved)
 		    .Field<&StarSystem::bodies>("bodies", Attribute::Saved);
 		RegisterType<GateSites>("Space.GateSites").Field<&GateSites::sites>("sites", Attribute::Saved);
+		RegisterType<GeneratedSystem>("Space.GeneratedSystem")
+		    .Field<&GeneratedSystem::system>("system", Attribute::Saved)
+		    .Field<&GeneratedSystem::position>("position", Attribute::Saved);
 		return true;
 	}();
 	(void)registered;

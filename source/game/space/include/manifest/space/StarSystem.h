@@ -62,6 +62,8 @@ struct StarSystem
 
 	// The index of the body of that name, or -1.
 	int Find(std::string_view bodyName) const;
+
+	bool operator==(const StarSystem &) const = default;
 };
 
 // The star systems a service is given, each by its frame (Jettison::Sim::FrameId of its name); ordered,
@@ -75,15 +77,20 @@ class StarSystems
 	// The system of that frame, or null.
 	const StarSystem *Find(std::uint64_t frame) const;
 
-	// The system of that frame as the world has it now: its definition with the gate sites added to it
-	// in the registry (GateSites), made again only as they change; or null.
+	// The definition of the system of that frame: the one defined, or else the one generated in the
+	// registry while the world runs (GeneratedSystem, L12); or null.
+	const StarSystem *Defined(std::uint64_t frame, const entt::registry &registry) const;
+
+	// The system of that frame as the world has it now: its definition (Defined) with the gate sites
+	// added to it in the registry (GateSites), resolved, made again only as they change; or null.
 	const StarSystem *Find(std::uint64_t frame, const entt::registry &registry) const;
 
   private:
-	// A system with its sites, and the sites it was made with.
+	// A system with its sites, and the sites and definition it was made from.
 	struct Grown
 	{
 		std::vector<Body> sites;
+		StarSystem definition;
 		StarSystem system;
 	};
 
@@ -106,6 +113,22 @@ struct GateSites
 // The gate sites added in the registry to the system of that frame, or null for none.
 const GateSites *SitesOf(const entt::registry &registry, std::uint64_t frame);
 
+// A star system the world generated while it ran (L12): its definition, as a system file gives one,
+// and where it is in the galaxy, in light years, as a galaxy's systems are. On the entity holding its
+// frame as a Jettison::Physics::RunTimeFrame, with its GateSites if any are added to it, whose model is
+// the definition with them after its bodies (AttachGateSites, StarSystemFrame.h). Registered with
+// Reflect, every field Saved, by RegisterSystemTypes.
+struct GeneratedSystem
+{
+	StarSystem system;
+	glm::dvec3 position{0.0};
+
+	bool operator==(const GeneratedSystem &) const = default;
+};
+
+// The system generated in the registry of that frame, or null for none.
+const GeneratedSystem *GeneratedOf(const entt::registry &registry, std::uint64_t frame);
+
 // The definition with the sites after its bodies, resolved (Resolve). Throws std::invalid_argument for
 // a site that is no jump point, or one the system's rules refuse: a name it has, a parent it has not.
 StarSystem WithSites(const StarSystem &definition, const std::vector<Body> &sites);
@@ -115,8 +138,8 @@ StarSystem WithSites(const StarSystem &definition, const std::vector<Body> &site
 const Body *FindBody(
     const StarSystem &definition, const entt::registry &registry, std::string_view name);
 
-// Registers BodyKind, OrbitalElements, Rotation, Body, StarSystem and GateSites with Reflect.
-// Idempotent.
+// Registers BodyKind, OrbitalElements, Rotation, Body, StarSystem, GateSites and GeneratedSystem with
+// Reflect. Idempotent.
 void RegisterSystemTypes();
 
 inline constexpr std::uint32_t kStarSystemFormatVersion = 1;

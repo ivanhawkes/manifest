@@ -24,13 +24,15 @@ namespace Manifest::Space
 // whose frame is already defined.
 void DefineStarSystem(Jettison::Physics::PhysicsWorld &physics, Space::StarSystem system);
 
-// Lets the world add gate sites to the star systems given (GateSites, L11) while it runs, by Jettison's
-// frames defined while the world runs (Jettison::Physics::PhysicsWorld::AttachRunTimeFrames): registers
-// GateSites as a component, and makes the frame of a system an entity holds, as a
-// Jettison::Physics::RunTimeFrame with its GateSites, as DefineStarSystem does from its definition with
-// them (WithSites); a system no entity holds keeps the frame DefineStarSystem gave it. A holder of a
-// system not given, or with no GateSites, makes no frame (std::invalid_argument), and a save holding
-// one does not load. Throws as AttachRunTimeFrames does.
+// Lets the world add gate sites to the star systems given (GateSites, L11), and generate systems of
+// its own (GeneratedSystem, L12), while it runs, by Jettison's frames defined while the world runs
+// (Jettison::Physics::PhysicsWorld::AttachRunTimeFrames): registers GateSites and GeneratedSystem as
+// components, and makes the frame of a system an entity holds, as a Jettison::Physics::RunTimeFrame
+// with its GateSites, or with its GeneratedSystem and any GateSites, as DefineStarSystem does from its
+// definition with them (WithSites); a system no entity holds keeps the frame DefineStarSystem gave
+// it. A holder of a system given with no GateSites, or with a GeneratedSystem too, or of a system
+// neither given nor generated, makes no frame (std::invalid_argument), and a save holding one does
+// not load. Throws as AttachRunTimeFrames does.
 void AttachGateSites(
     Jettison::Sim::SimWorld &world, Jettison::Physics::PhysicsWorld &physics,
     Space::StarSystems systems);

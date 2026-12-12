@@ -183,14 +183,15 @@ class Gates
 	// The game's rule for tolls, replacing any given before.
 	void SetTollRule(TollRule rule);
 
-	// A gate for each jump point of the defined system (Jettison::Sim::FrameId), as a game makes them
-	// at its start, placed where the rails have it now; a save holds them after. Throws
+	// A gate for each jump point of the defined system (Jettison::Sim::FrameId), or of one generated in
+	// the registry (Space::GeneratedSystem, L12), as a game makes them at its start or as it generates
+	// the system, placed where the rails have it now; a save holds them after. Throws
 	// std::invalid_argument for a system not defined, and std::logic_error for one whose gates are
 	// already made. Returns them, in the jump points' order.
 	std::vector<entt::entity> MakeGates(Jettison::Sim::SimWorld &world, std::uint64_t system) const;
 
-	// A gate site added to the defined system while the world runs (L11): the jump point after the
-	// system's gate sites (GateSites, on the entity holding its frame as a
+	// A gate site added to the defined or generated system while the world runs (L11): the jump point
+	// after the system's gate sites (GateSites, on the entity holding its frame as a
 	// Jettison::Physics::RunTimeFrame, made if none does, its revision raised if one does), its frame
 	// made again (Jettison::Physics::PhysicsWorld::MakeFrames) and its gate made there, in the command
 	// that adds it, so a save holds them together or not at all. Its ring's shape has to be defined, as
