@@ -4,7 +4,7 @@ description: 'Bread and circuses, taxes, works and overwork'
 date: '2026-12-09'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-12'
     due: null
     dependencies: null
     references:
@@ -113,7 +113,7 @@ slowly: their savings grow, and with them what they spend (a share of what they 
 longer run.
 
 **After L76 (2026-12-12).** L79's fourth trials, fifteen days from the established world on feature-base with L76's
-pauses and half lots ([L79](p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)). What each class owns, from
+pauses and half lots ([L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)). What each class owns, from
 the destitute up, and happiness at day 15:
 
 | | Destitute, working poor, working class | Middle class and above | Happiness, and the worst region's |
@@ -127,7 +127,24 @@ the shops, and the staples' variety falls with them. Happiness follows its own d
 that falls short.
 
 **The world's own traders unhandicapped (2026-12-12).** L79's fifth trial, the same start and 15 ships
-([L79](p1-ft-l79-development-by-ranks.md#the-fifth-trials-2026-12-12)), at day 15: the destitute, working poor and
+([L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fifth-trials-2026-12-12)), at day 15: the destitute, working poor and
 working class own 39%, 41% and 68%, the middle class and above 97 to 99%, and happiness is 76.3, the worst region's
-59.7, back to the generous basic income's 77.0 and 62.4 before L76. The trader who cheers a miserable region and the
-overworked region are still to be shown.
+59.7, back to the generous basic income's 77.0 and 62.4 before L76.
+
+## Closed (2026-12-12)
+
+**Built:** no new mechanic; the two remaining claims were already true and are now each shown by a focused test in
+`source/game/trade/tests/EconomyTests.cpp`, on the trading fixture's small world, not a 15-day trial:
+
+- *A trader who sells luxuries to a miserable region cheers it up.* Phestos Highlands starts at happiness 20 with no
+  luxuries in its shops (glassware, wellness products, supplements); in one world a trader's resting asks for them
+  stand, in the other none. After a day the supplied region owns more (`possessions` 5.93 against 5.59) and is at
+  48.1 against 46.6, the bare one staying lower. Households buy optional goods whatever the essentials' state, so
+  the haulage is all it takes, and no driver but their own moves it.
+- *An overworked region makes more and grows unhappy.* The quota test ("A governor's quota drives the work on at
+  once, and wears its people down") already compares a region at `overwork.maxBps` with the same region at the normal
+  rate: 1.5 times the work in a step, and after two hours less health and over a point less happiness.
+
+**Decided:** nothing new; D-142 and D-145 stand as built. **Exit criterion met:** a region's happiness follows its
+own drivers and no essential's shortage, a trader who hauls luxuries to a miserable region sees it cheer up, and an
+overworked region makes more and grows unhappy, each proved by a suite.

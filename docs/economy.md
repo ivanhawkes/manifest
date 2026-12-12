@@ -213,7 +213,7 @@ Then each region's households take each need in turn (`Households` in `Trade.cpp
    the way toward the interval's unmet share (an hour of 60 s turns). A need's entry appears at its
    first short interval and is updated every interval after, so its pressure falls once it is met.
 
-Then, whether or not every need was met ([L80](kanban/01-to-do/economy/p1-ft-l80-happiness-of-its-own.md),
+Then, whether or not every need was met ([L80](kanban/03-done/economy/p1-ft-l80-happiness-of-its-own.md),
 [D-142](decision-ledger.md#d-142)), they buy and consume each optional good, as far as each class will spend
 ([happiness](#happiness)): its row's demand times its
 bucket's `demandShare`, at up to its bucket's `premium` over `a`. The buckets group item categories

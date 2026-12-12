@@ -159,7 +159,7 @@ Test: "A world's rules are made once for its content and identities, and afresh 
   spending. The old rule still reads as current in the pricing and economy descriptions.
 - **Better:** Mark that clause of D-102 superseded by L80/D-142. Explain that households handle
   essentials first and base optional buying on each class's remaining means.
-- **Checked:** Read L80 at `docs/kanban/01-to-do/economy/p1-ft-l80-happiness-of-its-own.md:66`,
+- **Checked:** Read L80 at `docs/kanban/03-done/economy/p1-ft-l80-happiness-of-its-own.md:66`,
   the unconditional call to `Furnish` at `source/game/trade/src/Trade.cpp:1943` and the passing
   shortage case at `source/game/trade/tests/EconomyTests.cpp:726`, which checks that shops stay open.
 - **Effort:** small, in the ledger, feature documents, glossary and public header contract.

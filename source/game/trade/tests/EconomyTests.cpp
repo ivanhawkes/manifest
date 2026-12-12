@@ -1233,6 +1233,45 @@ TEST_CASE("A governor's basic income goes from the treasury to everyone alike, w
 }
 
 
+TEST_CASE("A trader who sells luxuries to a miserable region cheers it up")
+{
+	// Phestos Highlands at 20 with none of the luxuries its households want in its shops, then a
+	// trader's resting asks for them in one world and not the other.
+	constexpr double kMiserable = 20.0;
+	constexpr std::uint64_t kDay = 86'400;
+	ContentSet content = Trading();
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kPhestosHighlands)
+			region.happiness = kMiserable;
+	constexpr std::array<std::string_view, 3> kLuxuries{
+	    "ItemGlassware", "ItemWellnessProducts", "ItemSupplements"};
+	for (Content::VenueDefinition &venue : ScenarioOf(content).venues)
+		if (venue.venueId == kPhestos)
+			for (Content::MarketEntry &entry : venue.market)
+				if (std::ranges::find(kLuxuries, entry.itemId) != kLuxuries.end())
+					entry.stock = 0.0;
+	Hosted bare{content};
+	Hosted supplied{content};
+	for (const std::string_view item : kLuxuries)
+		supplied.Offer(kPhestos, item, 1'000, 1'000);
+	bare.StepTo(kDay);
+	supplied.StepTo(kDay);
+	const auto possessions = [](Hosted &of)
+	{
+		double sum = 0.0;
+		for (const World::ClassHome &home :
+		     of.Get<World::Pantry>(Kind::Household, kPhestosHighlands).classes)
+			sum += home.possessions;
+		return sum;
+	};
+	const double cheered = supplied.RegionOf(kPhestosHighlands).happiness;
+	const double left = bare.RegionOf(kPhestosHighlands).happiness;
+	CHECK(possessions(supplied) > possessions(bare));
+	CHECK(cheered > left + 1.0);
+	CHECK(left < 50.0);
+}
+
+
 TEST_CASE("An AI governor pays a basic income while its people work below their best, as it can afford")
 {
 	const Content::BasicIncomeTuning tuning{1'000, 50, 0.95, 0.98, 60.0};
