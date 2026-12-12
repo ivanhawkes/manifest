@@ -451,11 +451,24 @@ inline HoldingKey KeyOf(const Holding &holding)
 	return {holding.venueId, holding.itemId};
 }
 
-// Every holding of the owner whose entity carries it, by KeyOf, none of them empty. The
-// owner is the entity's Identity, so equal IDs of two kinds hold apart.
+// What is left of the totes of an item opened at a venue's warehouse, in the item's unit, above 0 and
+// less than a tote: the oxygen of the tanks a company's ships exchanged there (L07). Whole totes of it
+// join the owner's Holding.
+struct Loose
+{
+	std::string venueId;
+	std::string itemId;
+	double quantity{0.0};
+
+	bool operator==(const Loose &) const = default;
+};
+
+// Every holding of the owner whose entity carries it, by KeyOf, none of them empty, and its loose
+// goods, by venue then item. The owner is the entity's Identity, so equal IDs of two kinds hold apart.
 struct Stock
 {
 	std::vector<Holding> holdings;
+	std::vector<Loose> loose{};
 
 	bool operator==(const Stock &) const = default;
 };
@@ -671,14 +684,16 @@ struct Pantry
 };
 
 // A ship's own life support (D-045, D-046, D-094): the oxygen left in each tank, in kilograms, and the
-// occupant-days left in each installed scrubber cartridge, in its hull's order; and the venue whose
-// station life support it is connected to, empty while it draws on its own. Provisioning fills it once;
-// only Refill and Replace add to it.
+// occupant-days left in each installed scrubber cartridge, in its hull's order; the venue whose station
+// life support it is connected to, empty while it draws on its own; and the step from which the tank
+// exchange under way keeps it docked no longer (L07), 0 for none. Provisioning fills it once; only
+// Refill, Replace and Exchange add to it.
 struct LifeSupport
 {
 	std::vector<double> tanks;
 	std::vector<double> cartridges;
 	std::string connectedTo;
+	std::uint64_t servicedUntil{0};
 
 	bool operator==(const LifeSupport &) const = default;
 };

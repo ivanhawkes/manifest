@@ -189,11 +189,12 @@ void CancelAt(
 // oldest, as many of the totes as the budget, in whole credits, holds the reservation of a buy at the
 // limit of the dearest ask it takes (PerTote): a buy that rests nothing, its fills in the company's
 // holding there, recorded as any fill is. Gives the totes bought, none for a venue or item the
-// scenario does not trade or nothing on offer. A ship's refuelling (W21). On the world's rules, as
-// Register's are; throws as Register does.
+// scenario does not trade or nothing on offer, and with all, none unless it buys every tote. A ship's
+// refuelling (W21) and a tank exchange (L07). On the world's rules, as Register's are; throws as
+// Register does.
 using Buyer = std::function<std::uint64_t(
     Jettison::Sim::SimWorld &, const std::string &companyId, const std::string &venueId,
-    const std::string &itemId, std::uint64_t totes, std::int64_t budget)>;
+    const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)>;
 
 Buyer MakeBuyer(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);

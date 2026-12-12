@@ -9,8 +9,12 @@
 #                      refused.
 #   occupants          The people it carries on a long journey; 0 for none, which a game mode
 #                      with a cruise limit flies at its unmanned profile (D-090).
-#   oxygenTanks        Its installed operating oxygen bank (D-050), each tank's capacity in
-#                      kilograms. It is outside the trade hold, as the installed scrubber is.
+#   oxygenBank         Its operating oxygen bank (D-050, L07): the tankId of its tanks
+#                      (ships/oxygen-tanks.yaml) and its endurance, the days of oxygen it carries
+#                      for its occupants. It holds as many tanks as they breathe in that time, at
+#                      lifeSupport.oxygenKilogramsPerOccupantDay, and never fewer than two, so one
+#                      is exchanged while another supplies. It is outside the trade hold, as the
+#                      installed scrubber is, and its tanks' dry mass is in the hull's mass.
 #   scrubberCartridges The cartridges its installed scrubber holds.
 #   pelletMagazine     The pellets its drive's magazine holds, in kilograms, outside the trade
 #                      hold (D-108); its reaction mass tanks are its FuelCapacity, in tonnes.
@@ -19,7 +23,7 @@
 #                      its thrusters are accelerations. A hull a scenario starts players in has one.
 #
 # A value the design has not selected is left out, not guessed: a stat it does not list is none,
-# no fitableEffects is no upgrade, and occupants, oxygenTanks and scrubberCartridges left out are
+# no fitableEffects is no upgrade, and occupants, oxygenBank and scrubberCartridges left out are
 # open (docs/history/stage-2-content-plan.md, "Item authoring"). The long-haul trader is the hull
 # the ship systems of skill-tree/spaceship.yaml are bought against, its numbers chosen so that the
 # three tiers of a system move it by a half to a third of what it starts at.
@@ -56,6 +60,9 @@ hull-base:
         CrewTraining: 1
         DamageControl: 1
         SparesCapacity: 1
+      # Six crew and the 45 days of its life support: 270 kg of oxygen, two standard tanks (L07).
+      occupants: 6
+      oxygenBank: {tankId: TankOxygenStandard, endurance: 45}
       fitableEffects: [
         ShieldFront, ShieldSide, ShieldRear, GunFront, GunRear, LaserFront, LaserRear,
         EngineThrust, ManoeuvringJets, AttitudeControl, SensorLongRange, SensorFireControl,
@@ -64,8 +71,8 @@ hull-base:
         CrewTraining, DamageControl, SparesLockers]
       driveId: DriveTorch
 
-  # The lone trader's first ship (D-045, D-050): a 160-tote hold, one occupant, three
-  # 10 kg oxygen tanks and one scrubber cartridge, provisioned once with every tank full and a fresh
+  # The lone trader's first ship (D-045, D-050): a 160-tote hold, one occupant, 30 days of oxygen in
+  # three 10 kg cylinders and one scrubber cartridge, provisioned once with every tank full and a fresh
   # cartridge; a loaded skiff's 20 t; 4 t of reaction mass tanks and a 12.5 kg pellet magazine, a
   # tote, provisioned full once (D-107, D-108); and slots for cargo holds, its company's first upgrade
   # (D-096), and fuel bunkers.
@@ -78,7 +85,7 @@ hull-base:
         FuelCapacity: 4
       fitableEffects: [CargoHolds, FuelBunkers]
       occupants: 1
-      oxygenTanks: [10, 10, 10]
+      oxygenBank: {tankId: TankOxygenCylinder, endurance: 30}
       scrubberCartridges: 1
       pelletMagazine: 12.5
       mass: 20000
@@ -86,7 +93,8 @@ hull-base:
 
   # The first larger hull (W22, D-108): a medium freighter of 2,500 t as it flies, on the hauler fusion
   # drive, its 4,000-tote hold 500 cubic metres, 400 t of reaction mass tanks and a 100 kg deuterium
-  # magazine; four crew, four 50 kg oxygen tanks and two scrubber cartridges. Docks at a destroyer pad.
+  # magazine; four crew, 100 days of oxygen in two standard tanks (L07) and two scrubber cartridges.
+  # Docks at a destroyer pad.
   # No command buys one yet (L48). Every number is a first guess for later balance.
   - hull:
       hullId: HullFreighterMedium
@@ -97,7 +105,7 @@ hull-base:
         FuelCapacity: 400
       fitableEffects: [CargoHolds, FuelBunkers]
       occupants: 4
-      oxygenTanks: [50, 50, 50, 50]
+      oxygenBank: {tankId: TankOxygenStandard, endurance: 100}
       scrubberCartridges: 2
       pelletMagazine: 100
       mass: 2500000
@@ -106,8 +114,8 @@ hull-base:
   # The first hull on the pulse drive (W22b; docs/ships-plan.md, "The pulse carrier"), a design of the
   # hauler as the medium freighter is of the freighter: 12,000 t as built, most of it the pusher plate
   # and its shock absorbers; a 160,000-tote hold, 20,000 cubic metres; no reaction mass tanks, its
-  # pulse units their own; a magazine of 25,000 units outside the hold; twelve crew, six 200 kg oxygen
-  # tanks and 30 cartridges, 100 and 75 days for them. Docks only at a dry dock, on a cruiser pad or
+  # pulse units their own; a magazine of 25,000 units outside the hold; twelve crew, 100 days of oxygen
+  # in six standard tanks and 30 cartridges, 75 days. Docks only at a dry dock, on a cruiser pad or
   # larger. Every number is a first guess for later balance.
   - hull:
       hullId: HullPulseCarrier
@@ -117,14 +125,15 @@ hull-base:
         CargoVolume: 160000
       fitableEffects: [CargoHolds]
       occupants: 12
-      oxygenTanks: [200, 200, 200, 200, 200, 200]
+      oxygenBank: {tankId: TankOxygenStandard, endurance: 100}
       scrubberCartridges: 30
       pelletMagazine: 2500000
       mass: 12000000
       driveId: DrivePulse
 
-  # The compact single-occupant ship (D-044): 32 totes of cargo and a truck-cab cabin. Its
-  # life support and its fittings against the 32-tote limit are open.
+  # The compact single-occupant ship (D-044): 32 totes of cargo and a truck-cab cabin, and 30 days of
+  # oxygen, which the least bank of two standard tanks more than holds (L07). Its scrubber and its
+  # fittings against the 32-tote limit are open.
   - hull:
       hullId: HullCompactSingle
       className: Compact single-seat
@@ -132,6 +141,7 @@ hull-base:
       baseStats:
         CargoVolume: 32
       occupants: 1
+      oxygenBank: {tankId: TankOxygenStandard, endurance: 30}
       driveId: DriveTorch
 
   # The size classes as ship types (data/docks/pads), each a hull of its own on the smallest pad class

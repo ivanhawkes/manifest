@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -407,6 +408,10 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		for (const World::Holding &holding : company.holdings)
 			view << "\n  at " << holding.venueId << ": " << holding.itemId << " " << holding.available
 			     << " totes available, " << holding.reserved << " reserved";
+		for (const World::Loose &loose : company.loose)
+			view << std::format(
+			    "\n  at {}: {} {:.3f} loose, of tanks exchanged", loose.venueId, loose.itemId,
+			    loose.quantity);
 		for (const Query::ShipView &ship : company.ships)
 		{
 			view << "\n  " << ship.shipId << " '" << ship.displayName << "' " << ship.hullId << ", "
@@ -585,8 +590,9 @@ void ManifestConsole::RegisterCommands()
 	    2, 5, [this](Arguments arguments) { return CommandTravel(arguments); });
 	RegisterCommand(
 	    "service",
-	    "service refill|replace [principal] <ship>: queues a player's oxygen refill or cartridge "
-	    "replacement from the ship's hold; the principal only when not connected",
+	    "service refill|replace|exchange [principal] <ship>: queues a player's oxygen refill or "
+	    "cartridge replacement from the ship's hold, or the exchange of its emptiest oxygen tank at "
+	    "the station it is docked at; the principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandService(arguments); });
 	RegisterCommand(
 	    "fit",
@@ -1288,17 +1294,20 @@ std::string ManifestConsole::CommandTravel(Arguments arguments)
 
 std::string ManifestConsole::CommandService(Arguments arguments)
 {
-	if (arguments[0] != "refill" && arguments[0] != "replace")
-		throw std::runtime_error{std::format("expected refill or replace, got '{}'", arguments[0])};
+	const std::map<std::string_view, std::string_view> commands{
+	    {"refill", Company::kRefill}, {"replace", Company::kReplace}, {"exchange", Company::kExchange}};
+	const auto command = commands.find(arguments[0]);
+	if (command == commands.end())
+		throw std::runtime_error{
+		    std::format("expected refill, replace or exchange, got '{}'", arguments[0])};
 	const Arguments operands = Operands(
 	    arguments, 1, 1,
-	    m_pRemote ? "service refill|replace <ship>" : "service refill|replace <principal> <ship>");
+	    m_pRemote ? "service refill|replace|exchange <ship>"
+	              : "service refill|replace|exchange <principal> <ship>");
 	using Jettison::Serialise::BinaryArchive;
 	const std::vector<std::byte> payload = BinaryArchive::Write(
 	    Company::Service{operands[0]}, Jettison::Serialise::FormatVersion{Company::kVersion});
-	return Queue(
-	    arguments, 1, arguments[0] == "refill" ? Company::kRefill : Company::kReplace,
-	    Company::kVersion, payload);
+	return Queue(arguments, 1, command->second, Company::kVersion, payload);
 }
 
 

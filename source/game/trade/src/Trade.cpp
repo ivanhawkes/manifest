@@ -346,7 +346,7 @@ struct Compiled
 
 
 // An opened tote, in a hold or a pantry, of an item the world does not trade or holding more than a
-// tote of it; none for none.
+// tote of it, or loose goods at a warehouse of a tote or more (World::Loose); none for none.
 std::optional<std::string> Overfilled(const Rules &rules, const entt::registry &loaded)
 {
 	const auto overfilled = [&](const std::vector<World::Opened> &opened) -> std::optional<std::string>
@@ -363,6 +363,11 @@ std::optional<std::string> Overfilled(const Rules &rules, const entt::registry &
 	for (const auto [entity, pantry] : loaded.view<const World::Pantry>().each())
 		if (std::optional<std::string> problem = overfilled(pantry.opened))
 			return problem;
+	for (const auto [entity, stock] : loaded.view<const World::Stock>().each())
+		for (const World::Loose &loose : stock.loose)
+			if (const auto perTote = rules.unitsPerTote.find(loose.itemId);
+			    perTote == rules.unitsPerTote.end() || loose.quantity >= perTote->second)
+				return std::format("a loose good is a tote or more of '{}'", loose.itemId);
 	return std::nullopt;
 }
 
@@ -951,7 +956,7 @@ Walked Walk(
 
 std::uint64_t BoughtNow(
     SimWorld &world, const Rules &rules, const std::string &companyId, const std::string &venueId,
-    const std::string &itemId, std::uint64_t totes, std::int64_t budget)
+    const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)
 {
 	const auto perUnits = rules.unitsPerTote.find(itemId);
 	if (!rules.venues.contains(venueId) || perUnits == rules.unitsPerTote.end() || totes == 0 ||
@@ -979,7 +984,7 @@ std::uint64_t BoughtNow(
 			limit = ask->limit;
 		}
 	}
-	if (best == 0)
+	if (best == 0 || (all && best < totes))
 		return 0;
 	World::Order order;
 	order.ownerKind = Kind::Company;
@@ -2524,8 +2529,8 @@ Buyer MakeBuyer(SimWorld &world, World::Identities &identities, const Content::C
 	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	return [rules](
 	           SimWorld &on, const std::string &companyId, const std::string &venueId,
-	           const std::string &itemId, std::uint64_t totes, std::int64_t budget)
-	{ return BoughtNow(on, *rules, companyId, venueId, itemId, totes, budget); };
+	           const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)
+	{ return BoughtNow(on, *rules, companyId, venueId, itemId, totes, budget, all); };
 }
 
 

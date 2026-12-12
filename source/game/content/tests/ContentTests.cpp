@@ -334,9 +334,23 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "Cruise drive 'drive-torch manned' has a profile");
 	CheckRefused(
 	    starter, "version: 1\nscrubberCartridges: 0\n", "scrubberCartridges must be at least 1");
-	CheckRefused(starter, "version: 1\noxygenTanks: []\n", "oxygenTanks holds none");
+
+	// An oxygen bank of a tank type there is, for some days, of at most kMaxOxygenTanks (L07).
 	CheckRefused(
-	    starter, "version: 1\noxygenTanks: [10, 0]\n", "oxygenTanks a capacity must be above 0");
+	    starter, "version: 1\noxygenBank: {tankId: TankNowhere, endurance: 30}\n",
+	    "oxygenBank 'TankNowhere' names no oxygen tank");
+	CheckRefused(
+	    starter, "version: 1\noxygenBank: {tankId: TankOxygenCylinder, endurance: 0}\n",
+	    "oxygenBank endurance must be above 0");
+	CheckRefused(
+	    starter, "version: 1\noxygenBank: {tankId: TankOxygenCylinder, endurance: 641}\n",
+	    "oxygenBank holds more than 64 tanks");
+	const std::string cylinder = patch("defs/oxygen-tanks/", "tank-oxygen-cylinder");
+	CheckRefused(
+	    cylinder, "version: 1\noxygen: 0\n",
+	    "Manifest.OxygenTank 'TankOxygenCylinder': oxygen must be above 0");
+	CheckRefused(cylinder, "version: 1\ndryMass: -1\n", "dryMass must be above 0");
+	CheckRefused(cylinder, "version: 1\npackedVolume: 0\n", "packedVolume must be above 0");
 	CheckRefused(starter, "version: 1\nmass: 0\n", "mass must be above 0");
 
 	// Above 0 as a double, and 0 as the float a body keeps.

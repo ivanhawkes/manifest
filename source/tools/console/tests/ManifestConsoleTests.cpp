@@ -763,6 +763,9 @@ TEST_CASE("Manifest console: a ship's life support in the view, and its resupply
 	Execute(session, "service replace Ada Ship1");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.Replace: InsufficientStock");
+	Execute(session, "service exchange Ada Ship1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.Exchange: CapacityExceeded");
 }
 
 

@@ -120,6 +120,14 @@ void RegisterTypes()
 		    .Field<&Core::SkillNode::exclusiveGroupId>("exclusiveGroupId", kDefined)
 		    .Field<&Core::SkillNode::gridX>("gridX", kDefined)
 		    .Field<&Core::SkillNode::gridY>("gridY", kDefined);
+		RegisterType<Core::OxygenBank>("Manifest.OxygenBank")
+		    .Field<&Core::OxygenBank::tankId>("tankId", kDefined)
+		    .Field<&Core::OxygenBank::endurance>("endurance", kDefined);
+		RegisterType<OxygenTankDefinition>("Manifest.OxygenTank")
+		    .Field<&OxygenTankDefinition::tankId>("tankId", kDefined)
+		    .Field<&OxygenTankDefinition::oxygen>("oxygen", kDefined)
+		    .Field<&OxygenTankDefinition::dryMass>("dryMass", kDefined)
+		    .Field<&OxygenTankDefinition::packedVolume>("packedVolume", kDefined);
 		RegisterType<Core::ShipClassSpec>("Manifest.Hull")
 		    .Field<&Core::ShipClassSpec::hullId>("hullId", kDefined)
 		    .Field<&Core::ShipClassSpec::className>("className", kDefined)
@@ -127,7 +135,7 @@ void RegisterTypes()
 		    .Field<&Core::ShipClassSpec::baseStats>("baseStats", kDefined)
 		    .Field<&Core::ShipClassSpec::fitableEffects>("fitableEffects", kDefined)
 		    .Field<&Core::ShipClassSpec::occupants>("occupants", kDefined)
-		    .Field<&Core::ShipClassSpec::oxygenTanks>("oxygenTanks", kDefined)
+		    .Field<&Core::ShipClassSpec::oxygenBank>("oxygenBank", kDefined)
 		    .Field<&Core::ShipClassSpec::scrubberCartridges>("scrubberCartridges", kDefined)
 		    .Field<&Core::ShipClassSpec::pelletMagazine>("pelletMagazine", kDefined)
 		    .Field<&Core::ShipClassSpec::driveId>("driveId", kDefined)
@@ -228,7 +236,9 @@ void RegisterTypes()
 		        "oxygenKilogramsPerOccupantDay", kDefined)
 		    .Field<&LifeSupportTuning::cartridgeOccupantDays>("cartridgeOccupantDays", kDefined)
 		    .Field<&LifeSupportTuning::oxygenItemId>("oxygenItemId", kDefined)
-		    .Field<&LifeSupportTuning::cartridgeItemId>("cartridgeItemId", kDefined);
+		    .Field<&LifeSupportTuning::cartridgeItemId>("cartridgeItemId", kDefined)
+		    .Field<&LifeSupportTuning::exchangeSeconds>("exchangeSeconds", kDefined)
+		    .Field<&LifeSupportTuning::exchangeFee>("exchangeFee", kDefined);
 		RegisterType<FuelTuning>("Manifest.FuelTuning")
 		    .Field<&FuelTuning::tankTonnesPerTonne>("tankTonnesPerTonne", kDefined)
 		    .Field<&FuelTuning::occupantKilograms>("occupantKilograms", kDefined)
@@ -562,6 +572,9 @@ std::span<const DefinitionType> DefinitionTypes()
 		    {YamlMigrations{"Manifest.Hull", kVersion1}, "defs/hulls",
 		     entt::resolve<Core::ShipClassSpec>(),
 		     &IdOf<Core::ShipClassSpec, &Core::ShipClassSpec::hullId>},
+		    {YamlMigrations{"Manifest.OxygenTank", kVersion1}, "defs/oxygen-tanks",
+		     entt::resolve<OxygenTankDefinition>(),
+		     &IdOf<OxygenTankDefinition, &OxygenTankDefinition::tankId>},
 		    {YamlMigrations{"Manifest.Drive", kVersion1}, "defs/drive-classes",
 		     entt::resolve<DriveDefinition>(), &IdOf<DriveDefinition, &DriveDefinition::driveId>},
 		    {YamlMigrations{"Manifest.Offer", kVersion1}, "defs/offers",

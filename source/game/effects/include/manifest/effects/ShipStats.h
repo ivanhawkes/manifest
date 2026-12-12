@@ -11,6 +11,15 @@
 
 namespace Manifest::Core
 {
+// A hull's oxygen bank as designed: its tanks' type (data/ships/oxygen-tanks.yaml) and its endurance,
+// the days of oxygen it carries for its occupants.
+struct OxygenBank
+{
+	std::string tankId;
+	double endurance{0.0};
+};
+
+
 // A class of hull, as data/ships/hulls.yaml defines it: the stats every ship of it starts with,
 // the systems it has a slot for, and its life support.
 //
@@ -34,7 +43,10 @@ struct ShipClassSpec
 	// Empty where the design has not selected the value (data/ships/hulls.yaml).
 	std::optional<int> occupants;
 
-	// The installed operating oxygen bank, each tank's capacity in kilograms (D-050).
+	// The operating oxygen bank it is built with (D-050, L07), by its tank type and the days of oxygen
+	// it carries for its occupants; and the bank as installed, each tank's capacity in kilograms, which
+	// content makes from it (Content::TanksOf), not authored.
+	std::optional<OxygenBank> oxygenBank;
 	std::optional<std::vector<double>> oxygenTanks;
 	std::optional<int> scrubberCartridges;
 

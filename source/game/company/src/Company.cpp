@@ -35,6 +35,7 @@
 #include <manifest/effects/ShipStats.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -918,6 +919,117 @@ Result Replaced(SimWorld &world, const Rules &rules, const Actor &actor, const S
 }
 
 
+// Exchange, from the ship's company, checked before it writes: the whole totes of oxygen its stock at
+// the venue lacks for a full tank bought, all or none, as the last check, then the tank swapped.
+Result Exchanged(SimWorld &world, const Rules &rules, const Actor &actor, const Service &service)
+{
+	entt::registry &registry = world.Registry();
+	const auto owned = Owned(registry, rules, actor, service.shipId);
+	if (const Result *refused = std::get_if<Result>(&owned))
+		return *refused;
+	const entt::entity ship = std::get<entt::entity>(owned);
+	const World::Ship &record = registry.get<World::Ship>(ship);
+	if (record.dockedAt.empty())
+		return Result::NotDocked;
+	const std::string &venueId = record.dockedAt;
+	const std::string &oxygen = rules.content.tuning.lifeSupport.oxygenItemId;
+	const auto venue =
+	    std::ranges::find(rules.scenario.venues, venueId, &Content::VenueDefinition::venueId);
+	if (venue == rules.scenario.venues.end() ||
+	    std::ranges::find(venue->market, oxygen, &Content::MarketEntry::itemId) == venue->market.end())
+		return Result::WrongVenue;
+	const std::vector<double> capacities =
+	    rules.hulls.at(record.hullId)->oxygenTanks.value_or(std::vector<double>{});
+	const std::vector<double> &tanks = registry.get<const World::LifeSupport>(ship).tanks;
+	JETTISON_VERIFY(capacities.size() == tanks.size());
+	const auto emptiest = std::ranges::min_element(tanks);
+	if (emptiest == tanks.end())
+		return Result::CapacityExceeded;
+	const auto tank = static_cast<std::size_t>(emptiest - tanks.begin());
+	if (*emptiest >= capacities[tank])
+		return Result::CapacityExceeded;
+	const double full = capacities[tank];
+	const double returned = *emptiest;
+
+	const Content::LifeSupportTuning &tuning = rules.content.tuning.lifeSupport;
+	const entt::entity company = rules.identities.Find(Kind::Company, record.companyId);
+	const entt::entity account = rules.identities.Require(Kind::CompanyAccount, record.companyId);
+	const entt::entity paid = rules.identities.Require(Kind::VenueAccount, venueId);
+	const std::int64_t funds = registry.get<const World::Account>(account).balance;
+	if (funds < tuning.exchangeFee)
+		return Result::InsufficientFunds;
+	if (tuning.exchangeFee > Core::kMaxCredits - registry.get<const World::Account>(paid).balance)
+		return Result::InvalidQuantity;
+
+	// The oxygen the company has there, then the whole totes it holds once the tank is swapped: what it
+	// has, the totes bought, less the full tank and with the returned tank's oxygen.
+	const World::Stock &stock = registry.get<const World::Stock>(company);
+	const auto byKey = [](const World::Loose &loose) { return std::tie(loose.venueId, loose.itemId); };
+	const auto loose = std::ranges::lower_bound(stock.loose, std::tie(venueId, oxygen), {}, byKey);
+	const double kept = loose != stock.loose.end() && byKey(*loose) == std::tie(venueId, oxygen)
+	                        ? loose->quantity
+	                        : 0.0;
+	const World::Holding *pHolding = World::Find(stock.holdings, venueId, oxygen);
+	const std::uint64_t available = pHolding ? pHolding->available : 0;
+	const double have = kept + static_cast<double>(available) * rules.oxygenPerTote;
+	const auto buying =
+	    have >= full ? 0 : static_cast<std::uint64_t>(std::ceil((full - have) / rules.oxygenPerTote));
+	const double after = have + static_cast<double>(buying) * rules.oxygenPerTote - full + returned;
+	const auto whole = static_cast<std::uint64_t>(std::floor(after / rules.oxygenPerTote));
+	std::uint64_t committed = pHolding ? pHolding->reserved : 0;
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
+		if (order.side == World::Side::Buy && order.ownerKind == Kind::Company &&
+		    order.ownerId == record.companyId && order.venueId == venueId && order.itemId == oxygen)
+			committed += order.remaining;
+	if (committed > Core::kMaxWarehouseTotes ||
+	    std::max(whole, available + buying) > Core::kMaxWarehouseTotes - committed)
+		return Result::CapacityExceeded;
+
+	if (buying > 0 &&
+	    rules.buy(world, record.companyId, venueId, oxygen, buying, funds - tuning.exchangeFee, true) ==
+	        0)
+	{
+		std::uint64_t offered = 0;
+		for (const entt::entity entity : World::Listing(registry, venueId, oxygen))
+			if (const auto &ask = registry.get<const World::Order>(entity);
+			    ask.side == World::Side::Sell &&
+			    (ask.expiresStep == 0 || world.Clock().Step() < ask.expiresStep))
+				offered += ask.remaining;
+		return offered < buying ? Result::InsufficientStock : Result::InsufficientFunds;
+	}
+
+	World::Stock &held = registry.get<World::Stock>(company);
+	const World::HoldingKey key{venueId, oxygen};
+	auto holding = std::ranges::lower_bound(held.holdings, key, {}, World::KeyOf);
+	if (holding == held.holdings.end() || World::KeyOf(*holding) != key)
+		holding = held.holdings.insert(holding, {venueId, oxygen, 0, 0});
+	holding->available = whole;
+	if (holding->available == 0 && holding->reserved == 0)
+		held.holdings.erase(holding);
+	const double left = after - static_cast<double>(whole) * rules.oxygenPerTote;
+	auto at = std::ranges::lower_bound(held.loose, std::tie(venueId, oxygen), {}, byKey);
+	const bool was = at != held.loose.end() && byKey(*at) == std::tie(venueId, oxygen);
+	if (left > 0.0)
+	{
+		if (was)
+			at->quantity = left;
+		else
+			held.loose.insert(at, {venueId, oxygen, left});
+	}
+	else if (was)
+		held.loose.erase(at);
+
+	registry.get<World::Account>(account).balance -= tuning.exchangeFee;
+	registry.get<World::Account>(paid).balance += tuning.exchangeFee;
+	World::LifeSupport &lifeSupport = registry.get<World::LifeSupport>(ship);
+	lifeSupport.tanks[tank] = full;
+	lifeSupport.servicedUntil =
+	    world.Clock().Step() +
+	    static_cast<std::uint64_t>(std::ceil(tuning.exchangeSeconds / world.FixedStep()));
+	return Result::Succeeded;
+}
+
+
 // A journey's refuelling at the venue the ship is docked at (SetRefuel), within its company's account
 // less the reserve.
 void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int64_t reserve)
@@ -952,7 +1064,8 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	        static_cast<double>(Core::kMaxWarehouseTotes)));
 	    totes > 0)
 		if (const std::uint64_t bought = rules.buy(
-		        world, record.companyId, record.dockedAt, fuel.reactionMassItemId, totes, budget());
+		        world, record.companyId, record.dockedAt, fuel.reactionMassItemId, totes, budget(),
+		        false);
 		    bought > 0)
 		{
 			World::Stock &stock = registry.get<World::Stock>(company);
@@ -985,7 +1098,7 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	    hold > carried ? hold - carried : 0);
 	if (wanted > 0)
 		if (const std::uint64_t bought =
-		        rules.buy(world, record.companyId, record.dockedAt, pellets, wanted, budget());
+		        rules.buy(world, record.companyId, record.dockedAt, pellets, wanted, budget(), false);
 		    bought > 0)
 		{
 			const Actor owner{
@@ -1722,6 +1835,10 @@ void RegisterCommands(
 	    std::string{kReplace}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Service &service)
 	    { return Replaced(target, *rules, actor, service); });
+	requests.Register<Service>(
+	    std::string{kExchange}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Service &service)
+	    { return Exchanged(target, *rules, actor, service); });
 	requests.Register<Upgrade>(
 	    std::string{kUpgrade}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Upgrade &upgrade)

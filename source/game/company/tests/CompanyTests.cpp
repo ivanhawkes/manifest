@@ -521,6 +521,159 @@ TEST_CASE("Refill and Replace take the life-support goods from the hold, opening
 }
 
 
+TEST_CASE("A larger hull's bank is exchanged a tank at a time, every kilogram keeping its owner (L07)")
+{
+	const std::string kaupangr = "VenueKaupangr";
+	const std::string oxygen = "ItemOxygen";
+	constexpr double kTote = 128.25;
+	Hosted hosted;
+	Manifest::Trade::Register(hosted.world, hosted.requests, hosted.identities, hosted.content);
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	Manifest::Trade::Quote(hosted.world, hosted.identities, hosted.content);
+	entt::registry &registry = hosted.world.Registry();
+	const auto credits = [&](Kind kind, const std::string &id) -> std::int64_t &
+	{ return registry.get<World::Account>(hosted.Find(kind, id)).balance; };
+	const auto broker = [&]() -> World::Stock &
+	{ return registry.get<World::Stock>(hosted.Find(Kind::Broker, kaupangr)); };
+
+	// What an owner holds of oxygen at Phestos's highport, in kilograms: its totes and its loose
+	// oxygen.
+	const auto warehoused = [&](const World::Stock &stock)
+	{
+		const World::Holding *pHolding = World::Find(stock.holdings, kaupangr, oxygen);
+		double held =
+		    pHolding ? static_cast<double>(pHolding->available + pHolding->reserved) * kTote : 0.0;
+		for (const World::Loose &loose : stock.loose)
+			if (loose.venueId == kaupangr && loose.itemId == oxygen)
+				held += loose.quantity;
+		return held;
+	};
+	const auto ada = [&]
+	{
+		const World::LifeSupport &lifeSupport = hosted.Support("Ship3");
+		return lifeSupport.tanks[0] + lifeSupport.tanks[1] + warehoused(hosted.Stock("Company1")) +
+		       World::Aboard(hosted.Hold("Ship3"), oxygen, kTote);
+	};
+
+	// Fixture bootstrap: Ada funded for the medium freighter, whose bank its four crew's 100 days give
+	// two standard tanks.
+	credits(Kind::CompanyAccount, "Company1") = 1'000'000;
+	REQUIRE(hosted.Run(kAda, kClaim, Claim{"GrantFreighterMedium"}) == Result::Succeeded);
+	CHECK(hosted.Support("Ship3").tanks == std::vector<double>{200.0, 200.0});
+
+	// Off its pad an hour, its crew draw the first tank alone.
+	hosted.Record("Ship3").dockedAt.clear();
+	for (int step = 0; step < 3600; ++step)
+		hosted.world.Step();
+	CHECK(hosted.Support("Ship3").tanks[0] == doctest::Approx(200.0 - 4.0 / 24.0).epsilon(1e-12));
+	CHECK(hosted.Support("Ship3").tanks[1] == 200.0);
+	CHECK(hosted.Service(kAda, kExchange, "Ship3") == Result::NotDocked);
+
+	// Fixture bootstrap: docked again, the first tank used to 40 kg; a tote aboard refills it in part.
+	hosted.Record("Ship3").dockedAt = kaupangr;
+	hosted.Support("Ship3").tanks[0] = 40.0;
+	hosted.Hold("Ship3").lots = {{oxygen, 1}};
+	REQUIRE(hosted.Service(kAda, kRefill, "Ship3") == Result::Succeeded);
+	CHECK(hosted.Support("Ship3").tanks == std::vector<double>{40.0 + kTote, 200.0});
+	CHECK(hosted.Hold("Ship3").lots.empty());
+	CHECK(hosted.Hold("Ship3").opened.empty());
+
+	// What is refused writes nothing: another's ship, too little for the fee, every tank full, and the
+	// warehouse's room all held for the company's orders.
+	const World::LifeSupport refilled = hosted.Support("Ship3");
+	const World::Stock brokered = broker();
+	CHECK(hosted.Service(kAda, kExchange, "Ship9") == Result::UnknownTarget);
+	CHECK(hosted.Service(kBea, kExchange, "Ship3") == Result::NotAuthorised);
+	hosted.Record("Ship3").dockedAt = "VenueThingvellir";
+	CHECK(hosted.Service(kAda, kExchange, "Ship3") == Result::WrongVenue);
+	hosted.Record("Ship3").dockedAt = kaupangr;
+	credits(Kind::CompanyAccount, "Company1") = 24;
+	CHECK(hosted.Service(kAda, kExchange, "Ship3") == Result::InsufficientFunds);
+	credits(Kind::CompanyAccount, "Company1") = 1'000'000;
+	hosted.Support("Ship3").tanks = {200.0, 200.0};
+	CHECK(hosted.Service(kAda, kExchange, "Ship3") == Result::CapacityExceeded);
+	hosted.Support("Ship3") = refilled;
+	hosted.Stock("Company1").holdings = {{kaupangr, oxygen, 0, Manifest::Core::kMaxWarehouseTotes}};
+	CHECK(hosted.Service(kAda, kExchange, "Ship3") == Result::CapacityExceeded);
+	CHECK(hosted.Stock("Company1").holdings.size() == 1);
+	hosted.Stock("Company1").holdings.clear();
+	CHECK(hosted.Support("Ship3") == refilled);
+	CHECK(hosted.Stock("Company1") == World::Stock{});
+	CHECK(broker() == brokered);
+	CHECK(credits(Kind::CompanyAccount, "Company1") == 1'000'000);
+
+	// The emptiest tank swapped: the two totes the full tank needs bought from the broker, and what
+	// they and the removed tank have over it Ada's at the venue, a whole tote and 96.5 kg loose.
+	const double adaBefore = ada();
+	const double brokerBefore = warehoused(broker());
+	const std::int64_t moneyBefore = credits(Kind::CompanyAccount, "Company1") +
+	                                 credits(Kind::BrokerAccount, kaupangr) +
+	                                 credits(Kind::VenueAccount, kaupangr);
+	const std::int64_t venueBefore = credits(Kind::VenueAccount, kaupangr);
+	const std::uint64_t ran = hosted.world.Clock().Step();
+	REQUIRE(hosted.Service(kAda, kExchange, "Ship3") == Result::Succeeded);
+	CHECK(hosted.Support("Ship3").tanks == std::vector<double>{200.0, 200.0});
+	CHECK(hosted.Stock("Company1").holdings == std::vector<World::Holding>{{kaupangr, oxygen, 1, 0}});
+	CHECK(hosted.Stock("Company1").loose == std::vector<World::Loose>{{kaupangr, oxygen, 96.5}});
+	CHECK(ada() == doctest::Approx(adaBefore + 2.0 * kTote).epsilon(1e-12));
+	CHECK(warehoused(broker()) == doctest::Approx(brokerBefore - 2.0 * kTote).epsilon(1e-12));
+	CHECK(
+	    credits(Kind::CompanyAccount, "Company1") + credits(Kind::BrokerAccount, kaupangr) +
+	        credits(Kind::VenueAccount, kaupangr) ==
+	    moneyBefore);
+	CHECK(credits(Kind::VenueAccount, kaupangr) - venueBefore >= 25);
+
+	// Ten minutes docked, the station swapping the tank.
+	const Manifest::Travel::Travel leave{"Ship3", "VenueBreidablik"};
+	CHECK(hosted.Support("Ship3").servicedUntil == ran + 600);
+	CHECK(
+	    hosted.Run(kAda, Manifest::Travel::kTravel, leave, Manifest::Travel::kVersion) ==
+	    Result::InService);
+
+	// Fixture bootstrap: the second tank drawn to 150 kg. Ada's own oxygen there fills the next tank,
+	// nothing bought, and the removed tank's joins what is left: a tote and 46.5 kg.
+	hosted.Support("Ship3").tanks[1] = 150.0;
+	const double adaOwn = ada();
+	const std::vector<std::byte> payload =
+	    BinaryArchive::Write(Service{"Ship3"}, FormatVersion{kVersion});
+	const Manifest::Command::Submitted exchange =
+	    hosted.requests.Submit(hosted.world, kAda, kExchange, kVersion, Service{"Ship3"});
+	hosted.world.Step();
+	CHECK(hosted.Outcome(kAda, exchange.sequence) == Result::Succeeded);
+	CHECK(hosted.Support("Ship3").tanks == std::vector<double>{200.0, 200.0});
+	CHECK(hosted.Stock("Company1").holdings == std::vector<World::Holding>{{kaupangr, oxygen, 1, 0}});
+	CHECK(hosted.Stock("Company1").loose.size() == 1);
+	CHECK(hosted.Stock("Company1").loose[0].quantity == doctest::Approx(46.5).epsilon(1e-12));
+	CHECK(ada() == doctest::Approx(adaOwn).epsilon(1e-12));
+	CHECK(warehoused(broker()) == doctest::Approx(brokerBefore - 2.0 * kTote).epsilon(1e-12));
+
+	// Saved and loaded, the tanks, the loose oxygen and the service carry on; an identical retry is
+	// answered by the ledger and exchanges nothing.
+	Hosted loaded;
+	Manifest::Trade::Register(loaded.world, loaded.requests, loaded.identities, loaded.content);
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	CHECK(loaded.Support("Ship3") == hosted.Support("Ship3"));
+	CHECK(loaded.Stock("Company1") == hosted.Stock("Company1"));
+	const Manifest::Command::Receipt retried = loaded.requests.Admit(
+	    loaded.world, kAda, exchange.sequence, std::string{kExchange}, kVersion, payload);
+	CHECK(retried.status == Receipt::Status::Completed);
+	CHECK(retried.result == Result::Succeeded);
+	loaded.world.Step();
+	CHECK(loaded.Support("Ship3").tanks == hosted.Support("Ship3").tanks);
+	CHECK(loaded.Stock("Company1") == hosted.Stock("Company1"));
+
+	// Free to leave once its service is done.
+	const std::uint64_t until = loaded.Support("Ship3").servicedUntil;
+	while (loaded.world.Clock().Step() < until)
+		loaded.world.Step();
+	CHECK(
+	    loaded.Run(kAda, Manifest::Travel::kTravel, leave, Manifest::Travel::kVersion) !=
+	    Result::InService);
+}
+
+
 TEST_CASE("A save whose life support its hull cannot hold, or connected to no venue, does not load")
 {
 	Hosted hosted;
@@ -1300,7 +1453,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0x41e3375ba88537feULL);
+	CHECK(hosted.world.StateHash() == 0x420513e308f80f2dULL);
 }
 
 
@@ -1616,7 +1769,7 @@ TEST_CASE("Saved fees and arrears load, and broken ones do not")
 }
 
 
-TEST_CASE("A save past content's bounds on fees, opened totes or a tax carry does not load")
+TEST_CASE("A save past content's bounds on fees, opened or loose totes or a tax carry does not load")
 {
 	const auto refused = [](auto change, std::string_view why)
 	{
@@ -1645,6 +1798,13 @@ TEST_CASE("A save past content's bounds on fees, opened totes or a tax carry doe
 	refused(
 	    [](Hosted &source) { source.Hold("Ship1").opened = {{"ItemOxygen", 1'000'000.0}}; },
 	    "more than a tote of 'ItemOxygen'");
+	refused(
+	    [](Hosted &source)
+	    { source.Stock("Company1").loose = {{"VenueKaupangr", "ItemOxygen", 128.25}}; },
+	    "a loose good is a tote or more of 'ItemOxygen'");
+	refused(
+	    [](Hosted &source) { source.Stock("Company1").loose = {{"VenueKaupangr", "ItemOxygen", 0.0}}; },
+	    "a loose good names no venue or item, or is nothing");
 	refused(
 	    [](Hosted &source)
 	    {

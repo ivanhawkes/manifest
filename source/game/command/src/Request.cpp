@@ -61,6 +61,7 @@ void RegisterTypes()
 		    .Value<Result::AlreadyBooked>("AlreadyBooked")
 		    .Value<Result::NotBookable>("NotBookable")
 		    .Value<Result::SiteTaken>("SiteTaken")
+		    .Value<Result::InService>("InService")
 		    .ExpectCount(kResultCount);
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")

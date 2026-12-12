@@ -318,6 +318,20 @@ void CheckNamePools(Checker &checker, const Jettison::Sim::DefinitionRegistry &r
 }
 
 
+void CheckOxygenTanks(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
+{
+	for (const std::string &name : registry.Names<OxygenTankDefinition>())
+	{
+		const OxygenTankDefinition &tank = *registry.Find<OxygenTankDefinition>(name);
+		At<OxygenTankDefinition>(checker, name, tank.tankId);
+		checker.Require(!tank.tankId.empty(), "tankId", "is required");
+		checker.Require(FinitePositive(tank.oxygen), "oxygen", "must be above 0");
+		checker.Require(FinitePositive(tank.dryMass), "dryMass", "must be above 0");
+		checker.Require(FinitePositive(tank.packedVolume), "packedVolume", "must be above 0");
+	}
+}
+
+
 void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
 	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
@@ -350,11 +364,22 @@ void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		    FinitePositive(hull.pelletMagazine.value_or(1.0)), "pelletMagazine", "must be above 0");
 		const auto *pDrive = FindAuthored(registry, hull.driveId, &DriveDefinition::driveId);
 		checker.Require(pDrive != nullptr, "driveId", std::format("'{}' names no drive", hull.driveId));
-		if (hull.oxygenTanks)
+		if (hull.oxygenBank)
 		{
-			checker.Require(!hull.oxygenTanks->empty(), "oxygenTanks", "holds none");
-			for (const double capacity : *hull.oxygenTanks)
-				checker.Require(FinitePositive(capacity), "oxygenTanks", "a capacity must be above 0");
+			const auto *pTank =
+			    FindAuthored(registry, hull.oxygenBank->tankId, &OxygenTankDefinition::tankId);
+			checker.Require(
+			    pTank != nullptr, "oxygenBank",
+			    std::format("'{}' names no oxygen tank", hull.oxygenBank->tankId));
+			checker.Require(
+			    FinitePositive(hull.oxygenBank->endurance), "oxygenBank", "endurance must be above 0");
+			const auto *pTuning = registry.Find<TuningDefinition>("balance");
+			checker.Require(
+			    pTuning == nullptr || !TanksOf(
+			                               hull.occupants.value_or(0), *hull.oxygenBank, *pTank,
+			                               pTuning->lifeSupport.oxygenKilogramsPerOccupantDay)
+			                               .empty(),
+			    "oxygenBank", std::format("holds more than {} tanks", kMaxOxygenTanks));
 		}
 
 		// Jolt keeps a body's mass as a float, which must hold it above 0.
@@ -985,6 +1010,12 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    FinitePositive(tuning.lifeSupport.cartridgeOccupantDays),
 		    "lifeSupport.cartridgeOccupantDays", "must be above 0");
+		checker.Require(
+		    FinitePositive(tuning.lifeSupport.exchangeSeconds), "lifeSupport.exchangeSeconds",
+		    "must be above 0");
+		checker.Require(
+		    tuning.lifeSupport.exchangeFee >= 0 && tuning.lifeSupport.exchangeFee <= Core::kMaxCredits,
+		    "lifeSupport.exchangeFee", "must be a whole number of credits the ledger holds");
 		for (const auto &[itemId, unit, field] :
 		     {std::tuple{
 		          tuning.lifeSupport.oxygenItemId, Core::TradeUnit::Kilogram,
@@ -1915,6 +1946,7 @@ std::map<std::string, Prepared, std::less<>> LoadChecked(Jettison::Sim::Definiti
 	CheckSkills(checker, registry);
 	CheckNamePools(checker, registry);
 	CheckDrives(checker, registry);
+	CheckOxygenTanks(checker, registry);
 	CheckHulls(checker, registry);
 	CheckOffers(checker, registry);
 	const Systems systems = CheckDocks(checker, registry);
@@ -1958,7 +1990,14 @@ ContentSet Build(
 	for (const std::string &name : registry.Names<ScenarioDefinition>())
 		content.scenarios.emplace(name, *registry.Find<ScenarioDefinition>(name));
 	for (const Core::ShipClassSpec *pHull : All<Core::ShipClassSpec>(registry))
-		content.hulls.push_back(*pHull);
+	{
+		Core::ShipClassSpec &hull = content.hulls.emplace_back(*pHull);
+		if (hull.oxygenBank)
+			hull.oxygenTanks = TanksOf(
+			    hull.occupants.value_or(0), *hull.oxygenBank,
+			    *FindAuthored(registry, hull.oxygenBank->tankId, &OxygenTankDefinition::tankId),
+			    content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay);
+	}
 	for (const OfferDefinition *pOffer : All<OfferDefinition>(registry))
 		content.offers.push_back(*pOffer);
 	for (const DriveDefinition *pDrive : All<DriveDefinition>(registry))
@@ -2118,6 +2157,18 @@ const Core::ShipClassSpec *FindHull(const ContentSet &content, std::string_view 
 {
 	const auto hull = std::ranges::find(content.hulls, hullId, &Core::ShipClassSpec::hullId);
 	return hull == content.hulls.end() ? nullptr : &*hull;
+}
+
+
+std::vector<double> TanksOf(
+    int occupants, const Core::OxygenBank &bank, const OxygenTankDefinition &tank,
+    double oxygenPerOccupantDay)
+{
+	const double needed = std::ceil(occupants * bank.endurance * oxygenPerOccupantDay / tank.oxygen);
+	if (!(needed <= static_cast<double>(kMaxOxygenTanks)))
+		return {};
+	return std::vector<double>(
+	    std::max(kMinOxygenTanks, static_cast<std::size_t>(std::max(needed, 0.0))), tank.oxygen);
 }
 
 

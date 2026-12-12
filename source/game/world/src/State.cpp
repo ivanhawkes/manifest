@@ -43,6 +43,16 @@ std::optional<std::string> Broken(const Stock &stock)
 		if (at > 0 && KeyOf(stock.holdings[at - 1]) >= KeyOf(holding))
 			return "the holdings are out of order or held twice";
 	}
+	for (std::size_t at = 0; at < stock.loose.size(); ++at)
+	{
+		const Loose &loose = stock.loose[at];
+		if (loose.venueId.empty() || loose.itemId.empty() || !std::isfinite(loose.quantity) ||
+		    loose.quantity <= 0.0)
+			return "a loose good names no venue or item, or is nothing";
+		if (at > 0 && std::tie(stock.loose[at - 1].venueId, stock.loose[at - 1].itemId) >=
+		                  std::tie(loose.venueId, loose.itemId))
+			return "the loose goods are out of order or held twice";
+	}
 	return std::nullopt;
 }
 
@@ -882,7 +892,13 @@ void RegisterTypes()
 		    .Field<&Holding::itemId>("itemId", kSaved)
 		    .Field<&Holding::available>("available", kSaved)
 		    .Field<&Holding::reserved>("reserved", kSaved);
-		RegisterType<Stock>("Manifest.World.Stock").Field<&Stock::holdings>("holdings", kSaved);
+		RegisterType<Loose>("Manifest.World.Loose")
+		    .Field<&Loose::venueId>("venueId", kSaved)
+		    .Field<&Loose::itemId>("itemId", kSaved)
+		    .Field<&Loose::quantity>("quantity", kSaved);
+		RegisterType<Stock>("Manifest.World.Stock")
+		    .Field<&Stock::holdings>("holdings", kSaved)
+		    .Field<&Stock::loose>("loose", kSaved);
 		RegisterType<Lot>("Manifest.World.Lot")
 		    .Field<&Lot::itemId>("itemId", kSaved)
 		    .Field<&Lot::totes>("totes", kSaved);
@@ -899,7 +915,8 @@ void RegisterTypes()
 		RegisterType<LifeSupport>("Manifest.World.LifeSupport")
 		    .Field<&LifeSupport::tanks>("tanks", kSaved)
 		    .Field<&LifeSupport::cartridges>("cartridges", kSaved)
-		    .Field<&LifeSupport::connectedTo>("connectedTo", kSaved);
+		    .Field<&LifeSupport::connectedTo>("connectedTo", kSaved)
+		    .Field<&LifeSupport::servicedUntil>("servicedUntil", kSaved);
 		RegisterType<Refuel>("Manifest.World.Refuel").Field<&Refuel::enabled>("enabled", kSaved);
 		RegisterType<Broker>("Manifest.World.Broker").Field<&Broker::operatorId>("operatorId", kSaved);
 		RegisterEnum<Side>("Manifest.World.Side")

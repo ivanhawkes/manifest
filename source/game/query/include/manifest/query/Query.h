@@ -90,6 +90,10 @@ struct CompanyView
 	// The scenario's grants it has claimed, in the order claimed (W22b).
 	std::vector<std::string> claims{};
 
+	// Its loose goods at every venue, by (venue, item): the oxygen of the tanks its ships exchanged
+	// (L07).
+	std::vector<World::Loose> loose{};
+
 	bool operator==(const CompanyView &) const = default;
 };
 

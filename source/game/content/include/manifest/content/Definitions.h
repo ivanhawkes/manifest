@@ -243,6 +243,11 @@ struct LifeSupportTuning
 	// the piece (D-094).
 	std::string oxygenItemId;
 	std::string cartridgeItemId;
+
+	// A tank exchange (L07): the seconds it keeps the ship docked, and its fee in whole credits, paid
+	// to the venue.
+	double exchangeSeconds{0.0};
+	std::int64_t exchangeFee{0};
 };
 
 // What every drive's fuel shares (D-108): the mass of its tanks for each tonne of reaction mass they
@@ -297,6 +302,17 @@ struct AutopilotTuning
 	// The share of the totes a trade would make the most with that it buys, above 0 and at most 1,
 	// rounded up.
 	double lotShare{0.0};
+};
+
+// A type of oxygen tank, which a hull's bank names (D-050, L07; data/ships/oxygen-tanks.yaml): the
+// oxygen it holds full and its dry mass, in kilograms, and its packed volume, in cubic metres, outside
+// the trade hold. The hulls built with it count its dry mass in their own.
+struct OxygenTankDefinition
+{
+	std::string tankId;
+	double oxygen{0.0};
+	double dryMass{0.0};
+	double packedVolume{0.0};
 };
 
 // A drive class, which a hull names (D-108; docs/ships-plan.md, "Drives past the torch"): its reaction

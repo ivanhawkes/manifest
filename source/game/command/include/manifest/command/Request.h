@@ -89,12 +89,14 @@ enum class Result
 	AlreadyBooked,
 	NotBookable,
 	// A port started on a site a company holds or has built on already: one opportunity a region (L05).
-	SiteTaken
+	SiteTaken,
+	// Travel or the helm for a ship whose oxygen tank is being exchanged (L07).
+	InService
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kResultCount = 46;
+inline constexpr std::size_t kResultCount = 47;
 
 enum class ActorKind
 {

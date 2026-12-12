@@ -1,6 +1,8 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <map>
 #include <regex>
@@ -275,7 +277,8 @@ TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 	CHECK(trader.baseStats.at(EffectStat::CargoVolume) == 7200.0);
 	CHECK(trader.baseStats.at(EffectStat::TraderComputer) == 1.5);
 	CHECK(trader.fitableEffects.size() == 25);
-	CHECK_FALSE(trader.occupants.has_value());
+	CHECK(trader.occupants == 6);
+	CHECK(trader.oxygenTanks == std::vector<double>{200.0, 200.0});
 	CHECK_FALSE(trader.mass.has_value());
 
 	const ShipClassSpec &starter = find("HullLoneTraderStarter");
@@ -295,6 +298,7 @@ TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 	    std::map<EffectStat, double>{
 	        {EffectStat::CargoVolume, 4000.0}, {EffectStat::FuelCapacity, 400.0}});
 	CHECK(freighter.occupants == 4);
+	CHECK(freighter.oxygenTanks == std::vector<double>{200.0, 200.0});
 	CHECK(freighter.pelletMagazine == 100.0);
 	CHECK(freighter.mass == 2.5e6);
 	CHECK(freighter.driveId == "DriveHaulerFusion");
@@ -316,10 +320,44 @@ TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 	const ShipClassSpec &compact = find("HullCompactSingle");
 	CHECK(compact.baseStats == std::map<EffectStat, double>{{EffectStat::CargoVolume, 32.0}});
 	CHECK(compact.occupants == 1);
-	CHECK_FALSE(compact.oxygenTanks.has_value());
+	CHECK(compact.oxygenTanks == std::vector<double>{200.0, 200.0});
 	CHECK_FALSE(compact.scrubberCartridges.has_value());
 	CHECK(compact.fitableEffects.empty());
 	CHECK_FALSE(compact.mass.has_value());
+}
+
+
+// Every hull's oxygen bank by L07's rule: standard tanks for its occupants' endurance, never fewer than
+// two, the starter's of its own cylinders; a larger bank for a larger crew.
+TEST_CASE("each_hulls_oxygen_bank_is_its_crews_endurance_in_tanks")
+{
+	const Manifest::Content::ContentSet &content = Load("manifest");
+	const double rate = content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay;
+	std::map<std::string, std::pair<std::string, std::size_t>> banks;
+	for (const Manifest::Core::ShipClassSpec &hull : content.hulls)
+	{
+		CAPTURE(hull.hullId);
+		CHECK(hull.oxygenBank.has_value() == hull.oxygenTanks.has_value());
+		if (!hull.oxygenBank)
+			continue;
+		const double tank = hull.oxygenBank->tankId == "TankOxygenStandard" ? 200.0 : 10.0;
+		const double needed = hull.occupants.value_or(0) * hull.oxygenBank->endurance * rate;
+		REQUIRE(hull.oxygenTanks.has_value());
+		CHECK(
+		    hull.oxygenTanks->size() ==
+		    std::max<std::size_t>(2, static_cast<std::size_t>(std::ceil(needed / tank))));
+		for (const double capacity : *hull.oxygenTanks)
+			CHECK(capacity == tank);
+		CHECK(static_cast<double>(hull.oxygenTanks->size()) * tank >= needed);
+		banks.emplace(hull.hullId, std::pair{hull.oxygenBank->tankId, hull.oxygenTanks->size()});
+	}
+	CHECK(
+	    banks == std::map<std::string, std::pair<std::string, std::size_t>>{
+	                 {"HullCompactSingle", {"TankOxygenStandard", 2}},
+	                 {"HullFreighterMedium", {"TankOxygenStandard", 2}},
+	                 {"HullLoneTraderStarter", {"TankOxygenCylinder", 3}},
+	                 {"HullPulseCarrier", {"TankOxygenStandard", 6}},
+	                 {"HullTraderLongHaul", {"TankOxygenStandard", 2}}});
 }
 
 

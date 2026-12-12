@@ -66,6 +66,20 @@ struct Move
 // the least left, which is thrown away with what it had. Each checks before it writes: the ship
 // (UnknownTarget), that the sender's company owns it (NotAuthorised), a hull with tanks to fill, not
 // full, or cartridges to replace (CapacityExceeded), and the goods aboard (InsufficientStock).
+//
+// Exchange swaps the ship's emptiest tank, the first of those as empty, for a full one at the venue it
+// is docked at, whose station does the work (L07): the full tank's oxygen is the company's at the
+// venue, its loose oxygen there (World::Loose) first, then its whole totes, and the whole totes it
+// still lacks are bought at the venue's asks, as refuelling buys, all or none; the removed tank's
+// oxygen joins the company's loose oxygen there, its whole totes its holding. The company pays the
+// venue lifeSupport.exchangeFee, and the ship stays docked lifeSupport.exchangeSeconds
+// (World::LifeSupport::servicedUntil), its other tanks supplying it as ever. It checks before it
+// writes: the ship (UnknownTarget), that the sender's company owns it (NotAuthorised), that it is
+// docked (NotDocked) at a venue whose market trades the tuning's oxygen (WrongVenue), a tank not full
+// (CapacityExceeded), the fee in the company's account (InsufficientFunds) and room for it in the
+// venue's (InvalidQuantity), room in the warehouse for the oxygen's totes, less what the company's
+// resting buy orders there may still fill (CapacityExceeded), and last, the totes on offer
+// (InsufficientStock) and their price in the account after the fee (InsufficientFunds).
 struct Service
 {
 	std::string shipId;
@@ -327,6 +341,7 @@ inline constexpr std::string_view kLoad = "Manifest.Company.Load";
 inline constexpr std::string_view kUnload = "Manifest.Company.Unload";
 inline constexpr std::string_view kRefill = "Manifest.Company.Refill";
 inline constexpr std::string_view kReplace = "Manifest.Company.Replace";
+inline constexpr std::string_view kExchange = "Manifest.Company.Exchange";
 inline constexpr std::string_view kUpgrade = "Manifest.Company.Upgrade";
 inline constexpr std::string_view kSetFees = "Manifest.Company.SetFees";
 inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";

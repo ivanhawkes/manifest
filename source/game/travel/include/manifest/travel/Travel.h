@@ -53,7 +53,8 @@ inline constexpr double kStandardGravity = 9.80665;
 // reach, the cruise and the pad asked for at the destination, one leg a step, to the ship docked and
 // its Ship::dockedAt the venue. It writes no engine state. Refused, writing nothing, for a ship or a
 // venue the world does not have (UnknownTarget), a ship of another company (NotAuthorised), one whose
-// journey is under way (Travelling), one docked at the venue already (AlreadyThere), a venue no pad of
+// journey is under way (Travelling), one docked at the venue already (AlreadyThere), one whose oxygen
+// tank is being exchanged (InService, Company::Exchange), a venue no pad of
 // which, display ones aside, the hull fits (NoPadFits, Content::PadFits), a private venue that denies
 // the company and where the ship holds no open booking (NotAuthorised, World::Admits), and a company
 // whose account lacks the venue's docking fee for the ship's fee class (World::Fees, Content::FeeClass)
@@ -244,9 +245,9 @@ struct Fly
 
 // The docked ship let go of its pad and lifted clear of it for its pilot to fly
 // (Jettison::Dock::ReleaseBerth with fly false), paying its arrears to the venue as Travel does.
-// Refused NotAuthorised from a company not at its helm, NotDocked for a ship not docked,
-// InsufficientFunds for arrears its company's account cannot pay, and InvalidQuantity for a venue's
-// account that cannot hold them.
+// Refused NotAuthorised from a company not at its helm, NotDocked for a ship not docked, InService
+// while its oxygen tank is being exchanged (Company::Exchange), InsufficientFunds for arrears its
+// company's account cannot pay, and InvalidQuantity for a venue's account that cannot hold them.
 struct Undock
 {
 	std::string shipId;

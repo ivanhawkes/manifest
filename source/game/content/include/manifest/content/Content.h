@@ -159,6 +159,18 @@ const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemI
 // The hull by its ID, or null for none.
 const Core::ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
 
+// The fewest tanks a hull's oxygen bank holds, so that one is serviced while another supplies (D-050),
+// and the most.
+inline constexpr std::size_t kMinOxygenTanks = 2;
+inline constexpr std::size_t kMaxOxygenTanks = 64;
+
+// A bank's tanks as installed (L07): as many of its tank type as the hull's occupants breathe at the
+// rate, in kilograms an occupant-day, over its endurance, at least kMinOxygenTanks, each holding the
+// tank's oxygen; none for more than kMaxOxygenTanks.
+std::vector<double> TanksOf(
+    int occupants, const Core::OxygenBank &bank, const OxygenTankDefinition &tank,
+    double oxygenPerOccupantDay);
+
 // The selected scenario's venue by its ID, or null for none or with no scenario selected.
 const VenueDefinition *FindVenue(const ContentSet &content, std::string_view venueId);
 

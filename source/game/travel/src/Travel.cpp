@@ -549,6 +549,14 @@ void SettleDamage(entt::registry &registry, entt::entity ship, std::uint64_t ste
 }
 
 
+// Whether a tank exchange keeps the ship docked at the step (L07).
+bool Servicing(const entt::registry &registry, entt::entity ship, std::uint64_t step)
+{
+	const auto *pLifeSupport = registry.try_get<const World::LifeSupport>(ship);
+	return pLifeSupport != nullptr && step < pLifeSupport->servicedUntil;
+}
+
+
 Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Travel &travel)
 {
 	entt::registry &registry = world.Registry();
@@ -564,6 +572,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		return Result::Travelling;
 	if (record.dockedAt == travel.venueId)
 		return Result::AlreadyThere;
+	if (Servicing(registry, ship, world.Clock().Step()))
+		return Result::InService;
 	if (travel.thrustBps == 0 || travel.thrustBps > kFullThrustBps ||
 	    travel.accelerationMilliG < kLeastAccelerationMilliG)
 		return Result::InvalidQuantity;
@@ -1528,6 +1538,8 @@ Result Undocked(SimWorld &world, const Rules &rules, const Actor &actor, const U
 	const auto *pDocking = registry.try_get<Dock::Docking>(ship);
 	if (record.dockedAt.empty() || !pDocking || pDocking->stage != Dock::Stage::Docked)
 		return Result::NotDocked;
+	if (Servicing(registry, ship, world.Clock().Step()))
+		return Result::InService;
 	const auto *pArrears = registry.try_get<World::Arrears>(ship);
 	const std::int64_t owed = pArrears ? pArrears->owed : 0;
 	World::Account &account =

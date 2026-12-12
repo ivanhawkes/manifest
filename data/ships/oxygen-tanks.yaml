@@ -1,0 +1,27 @@
+---
+# The types of oxygen tank a hull's operating bank is built of (D-050, L07; docs/ships-plan.md,
+# "Modular oxygen banks"). Each holds the refrigerated liquid:
+#
+#   tankId        What a hull's oxygenBank names it by.
+#   oxygen        The oxygen it holds full, in kilograms.
+#   dryMass       What it weighs empty, in kilograms, which the mass of a hull built with it counts.
+#   packedVolume  The room it takes outside the trade hold, in cubic metres, its insulation and
+#                 fittings included.
+#
+# First guesses for later balance.
+oxygen-tank-base:
+
+  # The standard tank every hull but the lone trader's starter is built with, as the pulse carrier's
+  # are: a dewar of some 175 litres of liquid oxygen.
+  - oxygenTank:
+      tankId: TankOxygenStandard
+      oxygen: 200
+      dryMass: 120
+      packedVolume: 0.4
+
+  # The starter's cylinder, which a skiff's cabin has room for.
+  - oxygenTank:
+      tankId: TankOxygenCylinder
+      oxygen: 10
+      dryMass: 9
+      packedVolume: 0.03

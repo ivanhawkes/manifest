@@ -659,7 +659,7 @@ TEST_CASE("A ledger holding every result saves and loads, each result by its nam
 {
 	RegisterTestTypes();
 	ActorLedger ledger = Ledger("Ada", 1, 1);
-	for (int value = 0; value <= static_cast<int>(Result::SiteTaken); ++value)
+	for (int value = 0; value <= static_cast<int>(Result::InService); ++value)
 	{
 		const auto result = static_cast<Result>(value);
 		CHECK_FALSE(Jettison::Reflect::EnumName(result).empty());
