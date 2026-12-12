@@ -103,8 +103,8 @@ flowchart LR
 
 **Open**
 
-- The extraction rules: rates, depletion and renewal. They come with resource exploitation,
-  [L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
+- Extraction beyond a frontier concession's project: L06 built its rate, depletion and upkeep, its haul
+  abstracted ([economy](economy.md#frontier-concessions-and-extraction)); labour and a real haul remain.
 - The surface and orbital transport jobs' capacity, timing and cost, and who runs them.
 - Each handling charge's rate, basis and payer for every leg, including a producer's inbound
   handling and the final local collection. Charges are set by their owner

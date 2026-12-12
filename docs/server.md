@@ -233,12 +233,12 @@ sees a world before recovery. This flowchart shows the loop that follows:
 flowchart TD
     A["Poll: admit sessions and requests, up to 10 ms"] --> B{"a step due by the wall clock?"}
     B -- no --> A
-    B -- yes --> C["Journal::Advance: the due steps, flushed when a flush is due"]
+    B -- yes --> C["Journal::Advance: the due steps, flushed when a flush is due, the running time observed before"]
     C --> S["Scripts: the world's events dispatched, the world as it stands to read"]
     S --> D["Publish: completed replies and snapshots"]
     D --> E{"SIGINT or SIGTERM?"}
     E -- no --> A
-    E -- yes --> F["Journal::Stop: run what was admitted, write a snapshot"]
+    E -- yes --> F["Journal::Stop: the running time observed, what was admitted run, a snapshot written"]
     F --> G["Publish, then Stop: close every session as Shutdown"]
     G --> H["Poll until the clients have their last replies, up to 2 s"]
 ```
@@ -248,7 +248,10 @@ The world steps at its fixed [step](glossary.md#step) against the wall clock
 steps](glossary.md#quiet-step) are passed over at once. A clean stop admits nothing more, runs what
 it admitted in one last step, answers it, and writes a snapshot, so it loses nothing. A crash loses
 what ran since the last flush, 30 s by default: a `Completed` reply is not a durable acknowledgement
-([D-113](decision-ledger.md#d-113)). How the journal, snapshots and backups work is in [saves, the
+([D-113](decision-ledger.md#d-113)). The world's [running clock](persistence.md#the-running-clock), which a
+frontier concession's term spends, counts from the moment the world is served: the server observes its
+monotonic clock before each flush and as it stops, never its speed or its steps, so `--speed` spends no
+term, and a crash loses at most the flush interval of running time with the steps. How the journal, snapshots and backups work is in [saves, the
 journal and backups](persistence.md).
 
 The mods' scripts run in the server's session as in a client playing alone ([the host](host.md)):

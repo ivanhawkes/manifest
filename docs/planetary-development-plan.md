@@ -24,12 +24,10 @@ live in their feature documents; this table says only what each task can rely on
 | [Tenders](glossary.md#tender) | A region's [project](glossary.md#project) buys its inputs by sealed [bids](glossary.md#bid). The lowest total wins, the earlier of two equal totals first, and the winner locks a [performance security](glossary.md#performance-security). Deliveries are paid as they arrive. | [Regions, governors and public projects](governance.md), [D-101](decision-ledger.md#d-101) |
 | [Venues](glossary.md#venue) | A station or port has an operator (an organisation), a `public` flag, the regions it delivers to, and fees its operator sets (`Manifest.Company.SetFees`). | [Stations: berths, life support and charges](stations.md) |
 | Docking | Every arrival asks Jettison's docks for a berth (`Dock::RequestBerth`, in `source/game/travel/src/Travel.cpp`); only a new player's starter ship is parked directly (`Docks::Park`, from `source/game/company/src/Company.cpp`). | [Travel and fuel](travel.md), [Jettison docks](../../jettison/docs/docks.md) |
-| The concession term | `concessions.termHours` (72) is loaded and validated (`source/game/content/src/Content.cpp`, `DataTests.cpp`). Nothing uses it yet. | [L06](#l06-resource-exploitation-concessions-and-colonies) below |
+| Concessions and extraction | A frontier region's port grants its company a concession for `concessions.termHours` (72) of the world's running clock; extraction projects take its reserves (L06). | [Economy: frontier concessions and extraction](economy.md#frontier-concessions-and-extraction) |
 
-Two gaps matter to every task here. The `public` flag is only checked when the scenario names its
-[starter venue](glossary.md#starter-venue): a private venue admits every ship today. And the server
-keeps no running clock of its own: `source/apps/manifest/main.cpp` reads the monotonic clock only
-to pace its [steps](glossary.md#step).
+One gap matters to every task here. The `public` flag is only checked when the scenario names its
+[starter venue](glossary.md#starter-venue): a private venue admits every ship today.
 
 ## Rules every task keeps
 
@@ -71,6 +69,7 @@ flowchart LR
   L05 --> L06["L06 Exploitation and colonies"]
   W13 --> L06
   L06 --> L12["L12 Generated frontier"]
+  L06 --> L87["L87 Colonies"]
   L12 --> L13["L13 Settlement"]
   L03 --> L14["L14 Influence"]
   L06 --> L14
@@ -229,8 +228,12 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 
 ## L06: resource exploitation, concessions and colonies
 
-<a id="l06"></a>Queue: [L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md). A port is an investment in access to a
-planet's resources. The frontier's riches start a gold rush: a race for rights and for the costly
+<a id="l06"></a>Built: [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md), 2026-12-12, its first
+slice: a static, authored planet with one port and one extraction project, as
+[frontier concessions and extraction](economy.md#frontier-concessions-and-extraction)
+([D-160](decision-ledger.md#d-160)); the colony is
+[L87](kanban/01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)'s. A port is an
+investment in access to a planet's resources. The frontier's riches start a gold rush: a race for rights and for the costly
 infrastructure that makes them pay.
 
 ### The core and the frontier
@@ -289,38 +292,41 @@ kept out of the region's resources.
   government has an explicit company-control link and its own public budget and policies; its
   public money is not company money.
 
-### Open: the running clock
+### Settled (the lead's, 2026-12-12)
 
-The term needs a clock the simulation can trust without reading the wall clock. The proposal:
+Built by L06's first slice ([D-160](decision-ledger.md#d-160),
+[economy: frontier concessions and extraction](economy.md#frontier-concessions-and-extraction)):
 
-- One saved, cumulative server-running clock per world, advanced by the host from its monotonic
-  clock while the world runs. A UTC expiry date cannot work, since downtime does not count; UTC is
-  kept only for display estimates.
-- The host records time observations and due expiries as ordered inputs before they change
-  access; systems read only saved rights and recorded events. Replay consumes the recorded inputs
-  and never reads the replaying machine's clock.
-- Each time observation is committed with the extraction it paid for, in the same
-  [journal](glossary.md#journal) batch, so a crash cannot keep the goods and lose the time. A crash
-  can lose time since the last commit; state how much at most, and never count downtime instead.
-- The running clock never goes back, and an expired concession never closes again. Startup,
-  recovery and stopping do not count as running.
-- Tests use an injected host clock: fast stepping alone never expires a real-time right.
-- A grant saves its ID, planet, region, company, scope, original term, the running-clock value at
-  grant, remaining entitlement and a revision.
+- The running clock is the proposal's: one saved, cumulative clock per world, advanced only by the
+  host's observations of its monotonic clock while the world runs, each a journalled request written in
+  the batch of the steps it covers. It never goes back; starting, recovering, stopping and downtime are
+  not running; a replay reads no clock; a crash loses at most the flush interval of running time, with
+  the steps it loses. A grant saves its ID, planet, region, company, scope, original term, the clock at
+  the grant, the term left and a revision.
+- The term, `concessions.termHours` (72), is in the world from its start with the frontier region's
+  reserves, so it is published before anyone builds.
+- Extraction is a project started by delivering authored equipment, with a daily credit upkeep, that
+  turns the region's authored reserves into surface stock, a haul in transit and goods received in its
+  company's warehouse, at a rate in `balance.yaml`. Returns come only from goods sold.
+- The right stays with the company granted it: a port changing hands does not move it. Deposits belong
+  to one region, and none crosses a boundary.
+- After expiry rivals extract too, hauling to a public venue or a port of their own; the incumbent keeps
+  its port and may refuse them its bookings. Nothing renews, extends or replenishes.
+- Measured: at the server's pace, 72 running hours of extraction return some 85% of the port and the
+  project at base prices
+  ([L06's record](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
 
-### Open: the rest
+### Open
 
-- Extraction rates, depletion, labour, equipment and upkeep.
-- Who receives an ownership transfer's existing right.
-- Boundaries between regions and attributing a deposit that crosses one.
-- A new colony against governing an existing population: what a port gives on an inhabited AI
-  world, and whether influence or acquisition can extend control across a planet.
-- Whether a company's extraction rate in 72 hours of running time makes the investment pay, at
-  the server's chosen pacing.
-
-The first slice is a static, authored planet: one port, one extraction project and one
-company-directed colony. A generated frontier waits for it ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md), in the
-[space plan](space-plan.md)).
+- Labour for extraction: none in this slice.
+- The company-directed colony and its puppet government
+  ([L87](kanban/01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)): a new
+  colony against governing an existing population, what a port gives on an inhabited AI world, and
+  whether influence or acquisition can extend control across a planet.
+- Frontier regions in the world servers play, with their port sites
+  ([L86](kanban/01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), and a generated
+  frontier ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md), in the
+  [space plan](space-plan.md)).
 
 ## L13: settlement and terraforming
 
@@ -416,4 +422,6 @@ What these tasks extend:
 - `source/game/travel/src/Travel.cpp`: where every arrival asks for a berth.
 - `source/game/content/include/manifest/content/Definitions.h`: `VenueDefinition`,
   `ConcessionTuning`.
-- `data/scenarios/governance.yaml`, `data/tuning/balance.yaml` (`concessions`).
+- `source/game/company/src/Concessions.cpp`, `source/game/host/include/manifest/host/RunningTime.h`: the
+  concession, extraction and the running clock (L06).
+- `data/scenarios/governance.yaml`, `data/tuning/balance.yaml` (`concessions`, `extraction`).

@@ -285,7 +285,9 @@ The diagram shows one site's construction (`World::Construction` on its market, 
 - **Built.** The held credits are spent; the station is made on the site's body
   (`Travel::OpenStation`, unless it is there already, so a replayed building makes one); the company's
   Corporation operates it, setting its fees and terms as any owner does; and its terms start at revision 1,
-  denying no one, with no premium. The site's opportunity is used: a later start is `SiteTaken`.
+  denying no one, with no premium. The site's opportunity is used: a later start is `SiteTaken`. On a
+  frontier region with no concession yet, its company is granted the region's
+  ([economy: frontier concessions and extraction](economy.md#frontier-concessions-and-extraction)).
 
 The port serves the regions its venue lists, so their tenders may be delivered there once it is built; its
 broker has no treasury or stock, so it trades only what ships offer there.

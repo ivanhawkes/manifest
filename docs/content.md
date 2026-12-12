@@ -356,7 +356,7 @@ are whole credits.
 | `planets` | `planetId`, `systemId`, `displayName`, `gateOperatorId` | A planet or moon of that name in its system's record. No population or account of its own. Its gates' operator is one of the scenario's organisations, or left out ([gate fares](travel.md#gate-fares)). |
 | `civilisations` | `civilisationId`, `displayName`, `ageId` | Cultural and technology identity; the age resolves. |
 | `organisations` | `organisationId`, `kind` (`Polity` or `Corporation`), `displayName` | `kind` is required. |
-| `regions` | `regionId`, `planetId`, `civilisationId`, `governorId`, `population`, `householdFunds`, `publicFunds`, `employerFunds`, `health`, `happiness`, `skills`, `facilities`, `projects`, `corruption` | The one owner of a population ([governance](governance.md)). The governor is an organisation, or empty for none. Population finite and not negative; funds 0 to 2^62; health and happiness 0 to 100. Skills resolve. A facility has a `kind` (`Workshop`). `corruption`, optional, 0 to 1, its government's ([governance](governance.md#corruption-and-influence)); `procurement.corruption` where none is given. |
+| `regions` | `regionId`, `planetId`, `civilisationId`, `governorId`, `population`, `householdFunds`, `publicFunds`, `employerFunds`, `health`, `happiness`, `skills`, `facilities`, `projects`, `corruption`, `frontier`, `deposits` | The one owner of a population ([governance](governance.md)). The governor is an organisation, or empty for none. Population finite and not negative; funds 0 to 2^62; health and happiness 0 to 100. Skills resolve. A facility has a `kind` (`Workshop`). `corruption`, optional, 0 to 1, its government's ([governance](governance.md#corruption-and-influence)); `procurement.corruption` where none is given. `frontier`, optional, puts it on the frontier, and `deposits: [{itemId, totes}]`, optional, are its reserves, each item once, a depleted one 0 ([economy](economy.md#frontier-concessions-and-extraction)). |
 | `venues` | `venueId`, `systemId`, `planetId`, `operatorId`, `site` (optional; [stations](stations.md#port-construction)), `public`, `operational`, `layout`, `lifeSupportCapacity`, `haulersPerGood` (optional; [policies](policies.md#choosing-a-trade)), `regions: [{regionId}]`, `market` | A station body of that name in its system's record, orbiting the venue's planet if it names one. The operator is an organisation; the layout a `Dock.PlatformLayout`. Its regions are on its planet, so a venue in open space serves none. A port site names the region whose site it is and no operator, is private, serves only regions a venue before it serves, and its market makes, wants and holds nothing. |
 | `market` (of a venue) | `itemId`, `regionId`, `production`, `demand`, `stock` | A scenario item, once. Rates finite and not negative. `regionId` is a region the venue serves: the employer that makes the row, the households that want it. Production needs a region. Stock at most a warehouse. |
 | `traders` | `principalId`, `displayName`, `companyName` | NPC traders started at the starter venue ([policies](policies.md), [D-097](decision-ledger.md#d-097)). |
@@ -390,7 +390,7 @@ Three scenarios ship, each a test fixture whose numbers are initial test values,
   what the other has.
 - `governance`: system Cales, four regions on Glaukos served by one public highport, and
   Cassiopea's region selling tin and industrial goods from a corporation's dock; Glaukos East works
-  the Bronze project. 19 goods.
+  the Bronze project, and Glaukos South is the frontier, tin in its ground. 19 goods.
 
 ### Tuning
 
@@ -406,7 +406,7 @@ explains it; the loader holds each value to its range and its references.
 | `fuel` | [Travel and fuel](travel.md) |
 | `company` | [Companies, ships and cargo](companies.md) |
 | `procurement`, `projects`, `recipes` | [Regions, governors and public projects](governance.md) |
-| `concessions` | Nothing yet ([planetary development](planetary-development-plan.md)) |
+| `concessions`, `extraction` | [Frontier concessions and extraction](economy.md#frontier-concessions-and-extraction) |
 
 A need, project or recipe patches by its ID (`!merge=needId`). A need's items must be traded in
 the need's unit, since they meet it one for one.

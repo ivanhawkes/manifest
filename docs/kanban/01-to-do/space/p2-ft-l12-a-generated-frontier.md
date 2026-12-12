@@ -62,6 +62,6 @@ Then 15 days on the rules of 2e641a6, one run each:
 ## Must complete first
 
 [L11](p2-ft-l11-rival-connections.md),
-[L06](../../02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
+[L06](../../03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
 
 **Plan:** [Space plan](../../../space-plan.md)

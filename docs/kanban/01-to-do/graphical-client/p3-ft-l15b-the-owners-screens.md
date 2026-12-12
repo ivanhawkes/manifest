@@ -31,6 +31,9 @@ company's quote, booking and cancelling (`Book`, `CancelBooking`) want a screen 
 snapshot's `MarketView::terms` and `ShipView::booking`, which only the console has so far. So do a company's
 port (L05, [D-159](../../../decision-ledger.md#d-159)): the port sites, starting, delivering and abandoning
 one (`StartPort`, `DeliverPort`, `AbandonPort`), and its construction from the snapshot's `ports`; and the
-built port's looks.
+built port's looks. So do the frontier's concessions and extraction (L06,
+[D-160](../../../decision-ledger.md#d-160)): the running clock, each region's deposits and concession, and
+starting and equipping an extraction project (`StartExtraction`, `DeliverExtraction`), from the snapshot's
+`running`, `deposits` and `extractions`.
 
 **Plan:** [Roadmap](../../README.md#the-graphical-client)

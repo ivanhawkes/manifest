@@ -447,6 +447,88 @@ The same file's hosted cases follow one batch of medical supplies at Briseis Coa
 reserved, 46 paid at the first turn (4 withheld, 0.6 carried), all 469 paid by 600 s (46 withheld),
 and its tote sold to the broker that turn.
 
+## Frontier concessions and extraction
+
+A port built on a frontier region gives its company a time-limited exclusive right to the region's
+remaining reserves, a [concession](glossary.md#concession), and an extraction project turns them into goods
+to sell (L06, [D-160](decision-ledger.md#d-160)). The rules as chosen are the
+[planetary plan's](planetary-development-plan.md#l06); this section is how they are built.
+
+### Deposits
+
+A region the scenario authors `frontier: true` or with `deposits` holds a `World::Deposits` from the start:
+whether it is on the frontier, the term of running time its concession is granted for
+(`concessions.termHours`, 72, in milliseconds, 0 off the frontier), and its reserves by item, separate from
+what its employer produces. Past exploitation is authored as a depleted reserve. Nothing replenishes a
+reserve, and a deposit is one region's. The governance scenario's Glaukos South is the frontier, 480 totes
+of tin in its ground; Cassiopea's tin is worked out (0).
+
+### The running clock
+
+Each world keeps one cumulative `World::RunningClock`, the milliseconds its host has observed it running,
+on a `Kind::Clock` entity made at the first observation. It is real server-running time, not the step
+clock, so fast stepping, `--speed` and a fixture's fast-forward never spend a term. Only the
+administrator's `Manifest.Company.ObserveRunning` advances it: the server observes before each flush and
+once as it stops ([saves: the running clock](persistence.md#the-running-clock)), so the clock never goes back
+and a replay reads no machine's clock. Each observation spends as much of every exclusive concession's term,
+in concession ID order.
+
+### The concession
+
+When `manifest.ports` builds a port on a frontier region that has none, it grants the port's company a
+`World::Concession` on the region's entity: its ID (`Concession<n>`, issued with no entity of its own), the
+planet and region, the company, its scope (the reserves' items), the term, the running clock at the grant,
+the term left and a revision, which each change raises. The right is the company's, whoever later operates
+the port; a region is granted once, and nothing renews or extends it. The diagram is the plan's: a site
+reserved or open grants nothing; `Exclusive` while any term is left; reopened, for good, once it is spent.
+
+| While | Who may start an extraction project there |
+| --- | --- |
+| No port built | No one (`Closed`): exploitation needs infrastructure |
+| Exclusive | Its company alone; another is refused `NotAuthorised` |
+| Spent | Any company |
+
+### Extraction
+
+`Manifest.Company.StartExtraction{regionId, companyId, venueId}` makes a `Kind::Extraction` project
+(`Extraction<n>`), one a company a region, its haul received at `venueId`: a venue serving the region with
+a station that takes the haul without leave, a public one or a port its company's own organisation
+operates, since another's private port may refuse it (L04). Its equipment, `extraction.inputs` in
+`balance.yaml`, is delivered from a docked ship by `DeliverExtraction{extractionId, shipId}` as a port's
+goods are; all in, it is consumed and the project is `Working`.
+
+`manifest.extraction`, after the ports and before the berths, works each project in ID order as each
+simulation hour ends: the haul in transit goes into the company's `Stock` at its venue (as far as the
+warehouse has room), what is on the surface goes into transit, and up to `extraction.totesPerHour` of the
+region's reserves go to the surface. A tote so takes two hours from the ground to the warehouse, and what
+left the surface, what is in transit and what was received are each saved (`World::Extraction`). Several
+projects share a region's reserves after expiry, the lower ID first each hour. As each day ends a working
+project pays `extraction.upkeep` for the day to come, or is idle through it; one whose reserves and haul are
+gone is `Exhausted` and costs nothing more. Returns come only from selling the goods. Labour is not
+modelled.
+
+| Tuning (`balance.yaml`) | Value |
+| --- | --- |
+| `concessions.termHours` | 72 running hours |
+| `extraction.inputs` | 100 totes of steel, 40 of machinery and 20 of robots, some 0.21 million at base prices |
+| `extraction.upkeep` | 10,000 credits a simulation day |
+| `extraction.totesPerHour` | 1 |
+
+At the server's pace a concession's 72 running hours yield 72 totes, 70 of them received, worth some
+2.52 million at tin's base price, against a port and project of some 2.98 million: about 85% back before
+expiry, the rest from extraction after it, shared with rivals
+([L06's record](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
+
+### Seeing it
+
+`Query::Snapshot` has the running clock (`running`), every region with deposits and its concession
+(`deposits`) and every extraction project (`extractions`), to every player. The console's
+`concession state|start|deliver` shows and queues them ([console](console.md)); the activity log adds
+`concession-granted`, `concession-expired` and the projects' lines ([saves](persistence.md#the-activity-log)).
+The graphical client shows none of it yet: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+
+Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the running clock).
+
 ## Limits and open work
 
 - A batch is never interrupted or cancelled. The selected settlement for cancellation (earned wages
@@ -488,4 +570,5 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | State: `Region`, `Batch`, `Production`, `Unmet`, `Pantry` | `source/game/world/include/manifest/world/State.h` |
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
+| Frontier concessions and extraction: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
 | Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays) and `fixture_prices` (`source/test/FixtureTests.cpp`) |

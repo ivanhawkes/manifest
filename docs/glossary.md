@@ -179,9 +179,10 @@ have companies too. See [companies, ships and cargo](companies.md).
 
 ### Concession
 
-Planned: a corporation's exclusive term to exploit a frontier, `concessions.termHours` (72) of real
-server-running hours, not simulation time. Only the tuning value exists; no rule reads it yet. See
-the [planetary development plan](planetary-development-plan.md).
+A company's exclusive right to exploit a frontier region's [deposits](#deposits), granted as its port there
+is built, for `concessions.termHours` (72) of the world's [running clock](#running-clock), not simulation
+time; spent, the region is open to every company for good (`World::Concession`). See
+[frontier concessions and extraction](economy.md#frontier-concessions-and-extraction).
 
 ### Condition
 
@@ -252,6 +253,13 @@ hull, a scenario, the tuning. Each file's name is its record name, the authored 
 with hyphens (`ItemCopper` is `item-copper`, `Content::RegistryName`). See [content](content.md) and
 Jettison's [definition](../../jettison/docs/glossary.md#definition).
 
+### Deposits
+
+What a region's ground holds (`World::Deposits`): its remaining reserves by item, separate from its
+employer's production, and whether it is on the frontier, with its [concession](#concession)'s published
+term. Authored; past exploitation is a depleted reserve, and nothing replenishes one. See
+[frontier concessions and extraction](economy.md#frontier-concessions-and-extraction).
+
 ### Development queue
 
 A region's public [projects](#project) in the order they run (D-110): only the head tenders and
@@ -292,6 +300,13 @@ economy](economy.md).
 The credits a resting buy [order](#order) holds back from its owner's account to pay for what it may
 still fill, fees included; what is left returns when the order leaves the book. See [orders, brokers
 and market observations](trading.md).
+
+### Extraction project
+
+A company's project in a frontier region (`World::Extraction`), started by delivering its equipment, that
+each simulation hour moves a region's [deposits](#deposits) to the surface, the surface into transit and
+the transit into its company's warehouse, for a daily upkeep. See
+[frontier concessions and extraction](economy.md#frontier-concessions-and-extraction).
 
 ### Facility
 
@@ -743,6 +758,12 @@ admission gave it. See [the hosted world](world.md).
 The saved record of every actor's requests (`Command::RequestLedger`): the next sequence, the
 completed results kept for retries (`kRetainedResults`, 256) and the pending ones. A retry is
 answered from it, across reconnects and restarts. See [the hosted world](world.md).
+
+### Running clock
+
+The milliseconds a world's server has run it (`World::RunningClock`): real server-running time, which only
+the host's journalled observations advance, so downtime, `--speed` and fast stepping spend no
+[concession](#concession)'s term. See [saves: the running clock](persistence.md#the-running-clock).
 
 ### Sales window
 

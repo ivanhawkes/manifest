@@ -88,7 +88,7 @@ compares neither.
 
 ### Kinds and their IDs
 
-The 21 kinds, and where each ID comes from:
+The 24 kinds, and where each ID comes from:
 
 | Kind | ID | Made by |
 | --- | --- | --- |
@@ -102,6 +102,9 @@ The 21 kinds, and where each ID comes from:
 | `Project` | `<region>:<project>` (`World::ProjectId`) | the scenario, or queueing a project |
 | `Tender`, `TenderAccount`, `BondAccount` | the tender's ID, from the tender counter | publishing a tender ([governance](governance.md)) |
 | `Bid` | `<tender>/<company>` (`World::BidId`) | bidding |
+| `Concession` | issued `Concession<n>`, kept in the `Concession` on its region's entity: no entity of its own | a port built on a frontier region ([economy](economy.md#frontier-concessions-and-extraction)) |
+| `Extraction` | issued `Extraction<n>` | starting an extraction project |
+| `Clock` | `Running` (`World::kRunningClockId`), one | the first running-time observation |
 
 `Identities::Issue` counts each issued kind up from 1, skips an ID the kind already holds, and never
 hands one out twice: the counters are saved, so a load carries on from them. The number is spent
@@ -122,7 +125,9 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a principal | `Principal` | the display name and `npc` | [trading](trading.md) |
 | a company | `Company`, `Stock`, `Paid`, `Licences`, `Claims`, `Debts` | its principal and name; its goods at each venue, available and reserved; the last price it paid for each item; the polities licensing it; the grants it has claimed; the fines it owes | [companies](companies.md) |
 | an organisation | `Organisation` | its kind and name, and the principal who directs it (empty for the AI's) | [governance](governance.md) |
-| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines` | planet, civilisation, governor, population, health, happiness, wage-tax rate, corruption; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave | [governance](governance.md), [economy](economy.md) |
+| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines`, `Deposits`, `Concession` | planet, civilisation, governor, population, health, happiness, wage-tax rate, corruption; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave; whether it is frontier, its concession's published term and its reserves; its concession, once granted | [governance](governance.md), [economy](economy.md) |
+| an extraction project | `Extraction`, `Stock` | its company, region and venue, phase, what is on the surface, in transit and received; its equipment while it is delivered | [economy](economy.md#frontier-concessions-and-extraction) |
+| the running clock | `RunningClock` | the milliseconds the server has run the world | [persistence](persistence.md#the-running-clock) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
 | a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease`, `Damage`, `Booking` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges and connection; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at; the repair bill not yet docked; its latest booking at a private venue, its price, windows, cap and what it took | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
