@@ -329,6 +329,39 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A count costs the same read afresh or kept from an earlier read")
+{
+	// Cost keeps the decimals it reads; asked again, and again once more counts than it keeps have
+	// been read, it costs a count as it did the first time.
+	REQUIRE(Cost(400'000'000, 0.0975, true) == 39);
+	CHECK(Cost(400'000'000, 0.0975, true) == 39);
+	for (int totes = 1; totes <= 4'096; ++totes)
+		CHECK(Cost(1'000'000, 0.0975 * totes, true) >= 0);
+	CHECK(Cost(400'000'000, 0.0975, true) == 39);
+	CHECK(Cost(10'000'000, 0.1 * 3.0, true) == 3);
+}
+
+
+TEST_CASE(
+    "An order lapses in its step in a world just loaded, its book not yet listed, as it does in "
+    "the world it came from")
+{
+	Hosted hosted;
+	hosted.Give("CompanyB", 2);
+	REQUIRE(hosted.Place(kBea, Side::Sell, 2, Credits(100)) == Result::Succeeded);
+	const auto placed = hosted.Placed("CompanyB", 1);
+	REQUIRE(placed);
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	REQUIRE(loaded.world.Registry().ctx().find<World::Books>() == nullptr);
+	Manifest::Host::ForwardTo(hosted.world, placed->second.expiresStep + 1);
+	Manifest::Host::ForwardTo(loaded.world, placed->second.expiresStep + 1);
+	CHECK_FALSE(hosted.Placed("CompanyB", 1));
+	CHECK_FALSE(loaded.Placed("CompanyB", 1));
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
 TEST_CASE("A sell's reserved totes cannot load, and come back when it is cancelled")
 {
 	Hosted hosted;
@@ -396,8 +429,9 @@ TEST_CASE("An order matches until the step it expires at, and that step's sweep 
 	// Brought to the step before: it still trades.
 	auto at = [&](std::uint64_t expires)
 	{
-		hosted.world.Registry().get<World::Order>(hosted.identities.Find(Kind::Order, id)).expiresStep =
-		    expires;
+		hosted.world.Registry().patch<World::Order>(
+		    hosted.identities.Find(Kind::Order, id),
+		    [&](World::Order &order) { order.expiresStep = expires; });
 	};
 	at(hosted.world.Clock().Step() + 1);
 	REQUIRE(hosted.Place(kAda, Side::Buy, 1, Credits(100)) == Result::Succeeded);
@@ -579,9 +613,9 @@ TEST_CASE("A save keeps a consignment, and refuses one that expires or is not a 
 	Manifest::Host::ForwardTo(loaded.world, kDay);
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 
-	World::Order &order = hosted.world.Registry().get<World::Order>(
-	    hosted.identities.Find(Kind::Order, Listing(hosted, "CompanyB")->first));
-	order.expiresStep = 5;
+	hosted.world.Registry().patch<World::Order>(
+	    hosted.identities.Find(Kind::Order, Listing(hosted, "CompanyB")->first),
+	    [](World::Order &order) { order.expiresStep = 5; });
 	CHECK_THROWS_WITH_AS(
 	    loaded.world.Load(hosted.world.Save()), doctest::Contains("a consignment that is not"),
 	    Jettison::Serialise::FormatError);

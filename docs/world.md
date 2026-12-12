@@ -113,8 +113,9 @@ hands one out twice: the counters are saved, so a load carries on from them. The
 when it is issued, so a handler checks everything that could refuse the action first. An exhausted
 counter is not a refusal: the handler throws, which stops the step. `Identities::Create` is the
 only way to make a named entity, and `Destroy` the only way to remove one (a filled or expired
-order is removed so). The lookup itself is not saved; every load rebuilds it from the loaded
-`Identity` components and refuses two entities of one kind and ID, or an empty ID.
+order is removed so). The lookup is hashed by kind and ID, since every step resolves its regions,
+owners and accounts through it, and nothing walks it in order. It is not saved; every load rebuilds it
+from the loaded `Identity` components and refuses two entities of one kind and ID, or an empty ID.
 
 ### The state inventory
 

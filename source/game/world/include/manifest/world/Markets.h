@@ -4,10 +4,11 @@
 
 #include <cstdint>
 #include <functional>
-#include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include <manifest/world/Identities.h>
@@ -20,8 +21,15 @@ namespace Manifest::World
 // saved: a world just loaded has none until BooksOf lists its book again.
 struct Books
 {
-	std::map<std::string, std::map<std::string, std::vector<entt::entity>, std::less<>>, std::less<>>
-	    orders;
+	// Hashed, not ordered: a reader finds one market, and nothing walks them all.
+	template <typename Value>
+	using ByText = std::unordered_map<std::string, Value, TextHash, std::equal_to<>>;
+	ByText<ByText<std::vector<entt::entity>>> orders;
+
+	// Every order by its expiresStep, 0 for none, so the sweep and its next step read the soonest and
+	// not the whole book. Kept as an order is made, replaced, patched and retired: a write to an
+	// order's expiresStep through a plain reference leaves it behind.
+	std::set<std::pair<std::uint64_t, entt::entity>> expiries;
 };
 
 // The world's Books, listed from its orders the first time and kept from then on.

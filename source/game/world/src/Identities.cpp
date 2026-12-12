@@ -1,6 +1,7 @@
 #include <manifest/world/Identities.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -18,31 +19,43 @@ namespace Manifest::World
 {
 namespace
 {
-// An issued ID is its kind's registered name and a number; other kinds are named by their owners.
+// The kinds an ID is issued for; other kinds are named by their owners.
+constexpr std::array kIssuedKinds{Kind::Principal,  Kind::Company,    Kind::Organisation,
+                                  Kind::Ship,       Kind::Order,      Kind::Tender,
+                                  Kind::Concession, Kind::Extraction, Kind::Colony,
+                                  Kind::Expedition, Kind::Freight};
+
+
+// An issued ID is its kind's registered name and a number. The names are read from the reflection once:
+// finding one there walks the enum's registered values, and every resting order is issued an ID.
 std::string_view IssuedPrefix(Kind kind)
 {
-	switch (kind)
+	static const std::array<std::string_view, kIssuedKinds.size()> kPrefixes = []
 	{
-		case Kind::Principal:
-		case Kind::Company:
-		case Kind::Organisation:
-		case Kind::Ship:
-		case Kind::Order:
-		case Kind::Tender:
-		case Kind::Concession:
-		case Kind::Extraction:
-		case Kind::Colony:
-		case Kind::Expedition:
-		case Kind::Freight: return Jettison::Reflect::EnumName(kind);
-		default: return {};
-	}
+		std::array<std::string_view, kIssuedKinds.size()> prefixes;
+		std::ranges::transform(
+		    kIssuedKinds, prefixes.begin(),
+		    [](Kind issued) { return Jettison::Reflect::EnumName(issued); });
+		return prefixes;
+	}();
+	const auto at = std::ranges::find(kIssuedKinds, kind);
+	return at == kIssuedKinds.end() ? std::string_view{}
+	                                : kPrefixes[static_cast<std::size_t>(at - kIssuedKinds.begin())];
 }
 } // namespace
 
 
+std::size_t Identities::NameHash::operator()(Name name) const
+{
+	// The ID's hash, its kind mixed in by the 64-bit golden ratio so two kinds' alike IDs part.
+	constexpr std::size_t kKindMix = 0x9E37'79B9'7F4A'7C15;
+	return TextHash{}(name.second) ^ (static_cast<std::size_t>(name.first) * kKindMix);
+}
+
+
 entt::entity Identities::Create(entt::registry &registry, Kind kind, std::string id)
 {
-	if (id.empty() || m_index.contains({kind, id}))
+	if (id.empty() || m_index.contains(Name{kind, id}))
 		return entt::null;
 	const entt::entity created = registry.create();
 	registry.emplace<Identity>(created, kind, id);
@@ -54,19 +67,21 @@ entt::entity Identities::Create(entt::registry &registry, Kind kind, std::string
 void Identities::Destroy(entt::registry &registry, entt::entity entity)
 {
 	const Identity &identity = registry.get<const Identity>(entity);
-	JETTISON_VERIFY(m_index.erase({identity.kind, identity.id}) == 1);
+	const auto found = m_index.find(Name{identity.kind, identity.id});
+	JETTISON_VERIFY(found != m_index.end());
+	m_index.erase(found);
 	registry.destroy(entity);
 }
 
 
-entt::entity Identities::Find(Kind kind, const std::string &id) const
+entt::entity Identities::Find(Kind kind, std::string_view id) const
 {
-	const auto found = m_index.find({kind, id});
+	const auto found = m_index.find(Name{kind, id});
 	return found == m_index.end() ? entt::null : found->second;
 }
 
 
-entt::entity Identities::Require(Kind kind, const std::string &id) const
+entt::entity Identities::Require(Kind kind, std::string_view id) const
 {
 	const entt::entity entity = Find(kind, id);
 	JETTISON_VERIFY(entity != entt::null);
@@ -109,7 +124,7 @@ std::optional<std::string> Identities::Issue(Kind kind)
 	while (issued < std::numeric_limits<std::uint64_t>::max())
 	{
 		std::string id = std::format("{}{}", prefix, ++issued);
-		if (!m_index.contains({kind, id}))
+		if (!m_index.contains(Name{kind, id}))
 			return id;
 	}
 	return std::nullopt;
@@ -652,7 +667,7 @@ std::any Identities::Prepare(
 			        "tanks",
 			        ship.hullId, fuel.reactionMass, fuel.pellets));
 	}
-	return Loaded{std::move(counters), std::move(index)};
+	return Loaded{std::move(counters), Index{index.begin(), index.end()}};
 }
 
 

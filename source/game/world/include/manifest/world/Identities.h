@@ -9,6 +9,8 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -24,6 +26,19 @@ struct Installed
 {
 	std::vector<double> tanks;
 	std::size_t cartridges{0};
+};
+
+// A hash of text that takes any view of it, so an unordered container keyed by std::string, with
+// std::equal_to<>, is looked up by a view and copies nothing. Not noexcept, on purpose: libstdc++ then
+// keeps each node's hash, so a lookup compares hashes before text and does not hash its bucket's other
+// keys again to find the bucket's end (a company expedition case 29.3 s to 28.1 s in Release).
+struct TextHash
+{
+	using is_transparent = void;
+	std::size_t operator()(std::string_view text) const
+	{
+		return std::hash<std::string_view>{}(text);
+	}
 };
 
 // The saved part of Identities: how many IDs each issued kind has handed out.
@@ -50,7 +65,7 @@ class Identities final : public Jettison::Sim::WorldService
 	void Destroy(entt::registry &registry, entt::entity entity);
 
 	// Null when the world has no such entity.
-	entt::entity Find(Kind kind, const std::string &id) const;
+	entt::entity Find(Kind kind, std::string_view id) const;
 
 	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession, Extraction,
 	// Colony, Expedition or Freight, "<Kind>n" with n counting from 1, skipping any the kind already
@@ -60,7 +75,7 @@ class Identities final : public Jettison::Sim::WorldService
 	std::optional<std::string> Issue(Kind kind);
 
 	// Find, for an entity the world must hold: a miss is a programming error.
-	entt::entity Require(Kind kind, const std::string &id) const;
+	entt::entity Require(Kind kind, std::string_view id) const;
 
 	// Create, for an ID the caller has checked is new: a refusal is a programming error.
 	entt::entity MustCreate(entt::registry &registry, Kind kind, std::string id);
@@ -200,14 +215,37 @@ class Identities final : public Jettison::Sim::WorldService
 	void Commit(std::any &prepared) noexcept override;
 
   private:
+	// A kind and an ID, viewed: the index hashes and compares one, so a lookup copies no ID.
+	using Name = std::pair<Kind, std::string_view>;
+
+	struct NameHash
+	{
+		using is_transparent = void;
+		// Not noexcept, as TextHash is not.
+		std::size_t operator()(Name name) const;
+	};
+
+	struct NameEqual
+	{
+		using is_transparent = void;
+		bool operator()(Name left, Name right) const noexcept
+		{
+			return left == right;
+		}
+	};
+
+	// Hashed, not ordered: every step looks entities up by name, and nothing walks the index, so its
+	// order decides nothing.
+	using Index = std::unordered_map<std::pair<Kind, std::string>, entt::entity, NameHash, NameEqual>;
+
 	// What Prepare reads from a save, for Commit to move into place.
 	struct Loaded
 	{
 		IdentityCounters counters;
-		std::map<std::pair<Kind, std::string>, entt::entity> index;
+		Index index;
 	};
 
-	std::map<std::pair<Kind, std::string>, entt::entity> m_index;
+	Index m_index;
 	IdentityCounters m_counters;
 	HoldOf m_holds;
 	FuelTanksOf m_fuelTanks;

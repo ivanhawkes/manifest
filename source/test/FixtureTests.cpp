@@ -1502,9 +1502,11 @@ TEST_CASE("A standing policy flies the pulse carrier between the yards, passing 
 	            std::string{kBriseis}, std::string{kGood}, Side::Buy, 2'000, 50'000'000'000}) ==
 	    Result::Succeeded);
 	// Bo's bids rest until filled, past the cruise a carrier takes to reach them.
-	for (const auto [entity, order] : registry.view<World::Order>().each())
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
 		if (order.ownerKind == Kind::Company && order.ownerId == "Company1")
-			order.expiresStep = std::numeric_limits<std::uint64_t>::max();
+			registry.patch<World::Order>(
+			    entity, [](World::Order &each)
+			    { each.expiresStep = std::numeric_limits<std::uint64_t>::max(); });
 	Trade::Publish(hosted.world, hosted.services.identities, content);
 	REQUIRE(
 	    hosted.Run(

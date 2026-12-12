@@ -281,6 +281,9 @@ std::uint64_t WorkNext(const SimWorld &world, const Rules &rules)
 	for (const auto [entity, project, stock] :
 	     registry.view<const World::Project, const World::Stock>().each())
 	{
+		// Most of a long world's projects are done or queued, and only those under way read a region.
+		if (!UnderWay(project.phase))
+			continue;
 		const Region region = RegionOf(registry, rules, project);
 		switch (project.phase)
 		{

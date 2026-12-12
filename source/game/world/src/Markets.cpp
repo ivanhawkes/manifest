@@ -14,14 +14,30 @@ namespace
 void Listed(entt::registry &registry, entt::entity entity)
 {
 	const auto &order = registry.get<const Order>(entity);
-	registry.ctx().get<Books>().orders[order.venueId][order.itemId].push_back(entity);
+	Books &books = registry.ctx().get<Books>();
+	books.orders[order.venueId][order.itemId].push_back(entity);
+	books.expiries.emplace(order.expiresStep, entity);
+}
+
+
+// The order's expiry, which a replace or a patch may have moved, indexed where it now is.
+void Expiring(entt::registry &registry, entt::entity entity)
+{
+	auto &expiries = registry.ctx().get<Books>().expiries;
+	const std::pair indexed{registry.get<const Order>(entity).expiresStep, entity};
+	if (expiries.contains(indexed))
+		return;
+	std::erase_if(expiries, [&](const auto &expiry) { return expiry.second == entity; });
+	expiries.insert(indexed);
 }
 
 
 void Delisted(entt::registry &registry, entt::entity entity)
 {
 	const auto &order = registry.get<const Order>(entity);
-	std::erase(registry.ctx().get<Books>().orders[order.venueId][order.itemId], entity);
+	Books &books = registry.ctx().get<Books>();
+	std::erase(books.orders[order.venueId][order.itemId], entity);
+	books.expiries.erase({order.expiresStep, entity});
 }
 } // namespace
 
@@ -32,8 +48,12 @@ Books &BooksOf(entt::registry &registry)
 		return *pBooks;
 	auto &books = registry.ctx().emplace<Books>();
 	for (const auto [entity, order] : registry.view<const Order>().each())
+	{
 		books.orders[order.venueId][order.itemId].push_back(entity);
+		books.expiries.emplace(order.expiresStep, entity);
+	}
 	registry.on_construct<Order>().connect<&Listed>();
+	registry.on_update<Order>().connect<&Expiring>();
 	registry.on_destroy<Order>().connect<&Delisted>();
 	return books;
 }

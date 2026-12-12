@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -99,6 +100,9 @@ struct Row
 	std::int64_t inputPrice{0};
 	const Content::ProjectDefinition *pUnlock{nullptr};
 	std::vector<Raised> raised{};
+
+	// A made row's planned batch (Plan): the rules alone decide it, so it is worked out with them.
+	std::optional<World::Batch> planned{};
 };
 
 
@@ -174,6 +178,12 @@ struct Rules
 
 constexpr double kLocalBias =
     static_cast<double>(Core::kVenueBiasBps) / static_cast<double>(Core::kWholeBps);
+
+// As many runs of a recipe as a batch plans.
+constexpr std::uint64_t kPlannedRuns = std::numeric_limits<std::uint64_t>::max();
+
+
+std::optional<World::Batch> Planned(const Rules &rules, const Row &row, std::uint64_t runs);
 
 
 // The row's recipe, which the content set holds it to naming.
@@ -332,6 +342,9 @@ std::shared_ptr<const Rules> MakeRules(
 	rules->olderReports = market.olderReports;
 	rules->feeBps = content.tuning.market.listingFeeBps;
 	rules->spreadBps = content.tuning.brokers.spreadBps;
+	for (Economy &economy : rules->economies)
+		for (Row &row : economy.made)
+			row.planned = Planned(*rules, row, kPlannedRuns);
 	return rules;
 }
 
@@ -426,6 +439,62 @@ unsigned __int128 PowerOfTen(int exponent)
 		power *= 10;
 	return power;
 }
+
+
+// A count of units that is not whole, as Cost reads it: its decimal's 15 significant digits as a whole
+// number, and the power of 10 that scales them.
+struct UnitDecimal
+{
+	std::uint64_t digits{0};
+	int power{0};
+};
+
+
+UnitDecimal ReadUnits(double units)
+{
+	// "d.dddddddddddddde+dd", rounded as printf rounds, which every standard library does alike.
+	std::array<char, 32> text{};
+	const std::to_chars_result written = std::to_chars(
+	    text.data(), text.data() + text.size(), units, std::chars_format::scientific, kUnitDigits - 1);
+	JETTISON_VERIFY(written.ec == std::errc{});
+	UnitDecimal read;
+	const char *pAt = text.data();
+	for (; *pAt != 'e'; ++pAt)
+		if (*pAt != '.')
+			read.digits = read.digits * 10 + static_cast<unsigned>(*pAt - '0');
+	int exponent = 0;
+	JETTISON_VERIFY(std::from_chars(pAt + 2, written.ptr, exponent).ec == std::errc{});
+	read.power = (pAt[1] == '-' ? -exponent : exponent) - (kUnitDigits - 1);
+	return read;
+}
+
+
+// The reads kept, by a count's bits: printing one was most of Cost's time (7% of a company suite's
+// expedition case), and a few counts recur, a tote of each item and a fill's totes of it. A kept read
+// is the read itself, so a hit is exact. One table a thread, so no lock and no thread sees another's.
+constexpr std::size_t kKeptReads = 1024;
+
+// The 64-bit golden ratio, which spreads a count's bits over the table.
+constexpr std::uint64_t kReadMix = 0x9E37'79B9'7F4A'7C15;
+
+
+UnitDecimal KeptRead(double units)
+{
+	struct Kept
+	{
+		std::uint64_t bits{0};
+		UnitDecimal read;
+		bool held{false};
+	};
+	thread_local std::array<Kept, kKeptReads> kept{};
+	const auto bits = std::bit_cast<std::uint64_t>(units);
+	Kept &slot = kept
+	    [(bits * kReadMix) >>
+	     (std::numeric_limits<std::uint64_t>::digits - std::countr_zero(kKeptReads))];
+	if (!slot.held || slot.bits != bits)
+		slot = {bits, ReadUnits(units), true};
+	return slot.read;
+}
 } // namespace
 
 
@@ -444,19 +513,9 @@ std::optional<std::int64_t> Cost(std::int64_t price, double units, bool roundUp)
 		product = static_cast<std::uint64_t>(units);
 	else
 	{
-		// "d.dddddddddddddde+dd", rounded as printf rounds, which every standard library does alike.
-		std::array<char, 32> text{};
-		const std::to_chars_result written = std::to_chars(
-		    text.data(), text.data() + text.size(), units, std::chars_format::scientific,
-		    kUnitDigits - 1);
-		JETTISON_VERIFY(written.ec == std::errc{});
-		const char *pAt = text.data();
-		for (; *pAt != 'e'; ++pAt)
-			if (*pAt != '.')
-				product = product * 10 + static_cast<unsigned>(*pAt - '0');
-		int exponent = 0;
-		JETTISON_VERIFY(std::from_chars(pAt + 2, written.ptr, exponent).ec == std::errc{});
-		power += (pAt[1] == '-' ? -exponent : exponent) - (kUnitDigits - 1);
+		const UnitDecimal read = KeptRead(units);
+		product = read.digits;
+		power += read.power;
 	}
 	product *= static_cast<std::uint64_t>(price);
 	if (product == 0)
@@ -1110,12 +1169,31 @@ void RetireAll(
 void Expire(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Expire");
+	entt::registry &registry = world.Registry();
 	const std::uint64_t step = world.Clock().Step();
+	const auto &expiries = World::BooksOf(registry).expiries;
 	std::vector<std::pair<std::uint64_t, entt::entity>> expired;
-	for (const auto [entity, order] : world.Registry().view<const World::Order>().each())
-		if (order.expiresStep != 0 && step >= order.expiresStep)
-			expired.emplace_back(order.sequence, entity);
-	RetireAll(world.Registry(), rules.identities, std::move(expired));
+	for (auto at = expiries.lower_bound({1, entt::entity{}}); at != expiries.end() && at->first <= step;
+	     ++at)
+		expired.emplace_back(registry.get<const World::Order>(at->second).sequence, at->second);
+	RetireAll(registry, rules.identities, std::move(expired));
+}
+
+
+// The step the soonest order lapses in, none for none: from the Books' expiries where the world keeps
+// them, and every order where it does not yet, as one just loaded.
+std::uint64_t ExpiryNext(const entt::registry &registry)
+{
+	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
+	if (const auto *pBooks = registry.ctx().find<World::Books>())
+	{
+		const auto soonest = pBooks->expiries.lower_bound({1, entt::entity{}});
+		return soonest == pBooks->expiries.end() ? next : soonest->first;
+	}
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
+		if (order.expiresStep != 0)
+			next = std::min(next, order.expiresStep);
+	return next;
 }
 
 
@@ -1365,14 +1443,10 @@ std::int64_t ValueAdded(const Rules &rules, const Row &row)
 }
 
 
-// As many runs of a recipe as a batch plans.
-constexpr std::uint64_t kPlannedRuns = std::numeric_limits<std::uint64_t>::max();
-
-
 // A new batch of the row, not yet funded: none when it cannot be one. About batchSeconds of the
 // row's rate, in whole totes, at least one, or in whole runs of its recipe, at least one and at most
 // the runs given.
-std::optional<World::Batch> Plan(const Rules &rules, const Row &row, std::uint64_t runs = kPlannedRuns)
+std::optional<World::Batch> Planned(const Rules &rules, const Row &row, std::uint64_t runs)
 {
 	const double unitsPerTote = rules.unitsPerTote.at(row.itemId);
 	const double perDayTotes = row.perDay / unitsPerTote;
@@ -1399,6 +1473,13 @@ std::optional<World::Batch> Plan(const Rules &rules, const Row &row, std::uint64
 		return std::nullopt;
 	batch.wages = *wages;
 	return batch;
+}
+
+
+// Planned, the row's own for as many runs as a batch plans.
+std::optional<World::Batch> Plan(const Rules &rules, const Row &row, std::uint64_t runs = kPlannedRuns)
+{
+	return runs == kPlannedRuns ? row.planned : Planned(rules, row, runs);
 }
 
 
@@ -1540,6 +1621,27 @@ void Produce(SimWorld &world, const Rules &rules)
 		const double rate = WorkedAt(rules, region);
 		const int taxBps = region.wageTaxBps;
 		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+
+		// Most steps each row's batch is under way and short of its end, and the step only adds its
+		// work: done in place, where the pass below copies the production and writes it back.
+		auto &underWay = registry.get<World::Production>(employer).batches;
+		std::vector<std::pair<World::Batch *, double>> adding;
+		for (const Row &row : economy.made)
+		{
+			const auto batch = std::ranges::find_if(
+			    underWay, [&](const World::Batch &held)
+			    { return held.venueId == row.venueId && held.itemId == row.itemId; });
+			const double work = world.FixedStep() * rate * RankRate(rules, knowledge, row);
+			if (batch == underWay.end() || !(work < batch->duration - batch->progress))
+				break;
+			adding.emplace_back(&*batch, work);
+		}
+		if (adding.size() == economy.made.size())
+		{
+			for (const auto &[pBatch, work] : adding)
+				pBatch->progress += work;
+			continue;
+		}
 		World::Production production = registry.get<const World::Production>(employer);
 		Ledger ledger{registry, rules.identities};
 		for (const Row &row : economy.made)
@@ -2726,14 +2828,7 @@ void Register(
 	     .run = [rules, &world](entt::registry &, double) { Expire(world, *rules); },
 	     .before = beforeMovement},
 	    // An order lapses in the step its expiry begins.
-	    {.next = [](const SimWorld &target)
-	     {
-		     std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
-		     for (const auto [entity, order] : target.Registry().view<const World::Order>().each())
-			     if (order.expiresStep != 0)
-				     next = std::min(next, order.expiresStep);
-		     return next;
-	     }});
+	    {.next = [](const SimWorld &target) { return ExpiryNext(target.Registry()); }});
 	world.RegisterSystem(
 	    {.name = std::string{kEconomy},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,

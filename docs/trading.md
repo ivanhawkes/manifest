@@ -145,7 +145,8 @@ A resting order lives `market.orderLifeSeconds`, one simulation day, converted t
 expiry ([D-085](decision-ledger.md#d-085)). Start-up refuses an order life that is not a whole
 number of the world's steps. The `manifest.expiry` system runs first each [step](glossary.md#step)
 after the commands. It retires, in placement order, every order whose `expiresStep` has come,
-refunding each. Its refunds were escrowed, so one that cannot be paid is an invariant breach and
+refunding each. It and the step it next has to run in read the book's index by expiry (`World::Books`),
+kept as orders are made, written and retired and listed again after a load, not every order. Its refunds were escrowed, so one that cannot be paid is an invariant breach and
 throws. A refund from an expiry is therefore spendable only from the next step's commands, and an
 order cancelled earlier in the same step is already gone. Where the sweep sits among the other
 systems is [the step, in order](architecture.md#the-step-in-order).

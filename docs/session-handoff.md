@@ -83,6 +83,20 @@ holds the queued Codex module reviews.
   world's start is 0.2 s and a save-and-replay case (3, 8) is 32 to 38 s, two stretches of the same stepping. So the
   cost is the simulated days, not the start or the save. A cheaper step (Requote's and Households' id lookups) or a
   smaller test world would cut it; no test was changed.
+- **Done 2026-12-13 (lane D, `step-cost`, not yet merged):** a cheaper step, serial, every pin and save byte as
+  before (the whole Debug `ctest -j 24`, 112 tests, passed with none moved). `Identities`' lookup is hashed and
+  copies no ID ([world](world.md#kinds-and-their-ids)), the Books' markets are hashed, the sweep and its next step read an
+  index of the book by expiry ([trading](trading.md#cancelling-and-expiry)), `Trade::Cost` keeps the decimals it reads, each made row's
+  planned batch is worked out with the rules, `Produce` adds a quiet step's work in place, the projects' next step
+  skips finished projects, and issued IDs' prefixes are read from the reflection once. Release, base and new run in
+  turn beside the other lanes: the expedition cases "A government funds an expedition..." 35.3 to 28.1 s, "An
+  outage refuses..." 49.4 to 40.3 s and "A ship crosses an open pair..." 38.8 to 32.7 s; a 2-hour `stargates` trial
+  (15 ships, `--established 10000`) 51.3 to 45.2 s, its output the same. Not done, and why: entity handles cached
+  by the rules (a load replaces the registry while the systems keep their rules, so a held handle could name another
+  entity), `EconomyNext` cached per region (its inputs are written through plain references in several systems, so
+  nothing could invalidate it exactly) and a star system's bodies hashed by name (tried: slower than the scan of its
+  few bodies). What is left is the orders' churn in `Requote` (about 38% of the expedition case: each reposted order
+  is an entity made, named and destroyed, which its policy decides) and physics' own lookups by name (Jettison).
 - **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest
