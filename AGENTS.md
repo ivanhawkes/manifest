@@ -13,12 +13,12 @@ For the current work, read the [task queue](docs/kanban/README.md) and the
   Reuse its dependency targets rather than fetching second copies or changing ABI defines.
 - Follow the engine's naming, formatting, warnings and simulation rules. Keep authored
   YAML keys and IDs stable when renaming C++ identifiers.
-- Build and test with the presets. `./scripts/ci.sh --werror --tidy` is the local gate, run when a
-  large section of work is finished, and `--werror --full --asan --tidy` at the end of a card or a
-  stage; a push needs only the touched suites, clang-tidy on the changed files and the format check.
-- Avoid running clang-tidy routinely on the underpowered laptop.
-  It is opt-in with `--tidy`; it runs locally, on the changed files before a push and whole in
-  the gate, not CI
+- Build and test with the presets. `./scripts/ci.sh --werror` is the local gate, run when a
+  large section of work is finished, and `--werror --full --asan` at the end of a card or a
+  stage; a push needs only the touched suites and the format check.
+- clang-tidy is not in the gate or before a push: it is the first step of the weekly module review
+  (the user's, 2026-12-13; order in [Jettison's build and gates](../jettison/docs/build-and-gates.md#the-module-review)), and `--tidy` opts a gate
+  into it. Avoid running it routinely on the underpowered laptop; not CI
   ([D-116](docs/decision-ledger.md#d-116)). Build concurrency is machine-specific;
   follow [D-051](docs/decision-ledger.md#d-051) and
   [the concurrency policy](docs/build-and-gates.md#machine-specific-concurrency).
@@ -89,7 +89,7 @@ does not restate it.
 - **CI runs on `feature-base` pushes, PRs to it and manual dispatch, not on `main` (M02).**
   Promote with `scripts/promote.sh`, which fast-forwards `main` only to a commit whose own
   `feature-base` run passed. CI is not the gate (D-116): it stages the bundle and smoke-tests
-  it on Ubuntu, and the gate, tidy included, runs locally. Name the stages that
+  it on Ubuntu, and the gate runs locally. Name the stages that
   actually ran.
 - **Next implementer work:** see the [task queue](docs/kanban/README.md)
   and the [session handoff](docs/session-handoff.md); how earlier tasks went is in

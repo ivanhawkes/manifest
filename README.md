@@ -99,5 +99,5 @@ all but `host`;
 
 MIT licensed; see [LICENSE](LICENSE).
 
-Clang-tidy is opt-in locally (`./scripts/ci.sh --tidy`), since it is expensive on the
+Clang-tidy is opt-in locally (`./scripts/ci.sh --tidy`) and runs in the weekly module review, since it is expensive on the
 development laptop. CI enables it. Local builds default to two compile and test jobs.

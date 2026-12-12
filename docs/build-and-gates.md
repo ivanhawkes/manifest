@@ -12,8 +12,8 @@ cmake --preset clang-debug
 cmake --build --preset clang-debug
 ctest --preset clang-debug                                   # every suite
 ctest --preset clang-debug -R '^console$'                    # one suite
-./scripts/ci.sh --werror --tidy --log build/gate.log         # the gate, a large section finished
-./scripts/ci.sh --werror --full --asan --tidy --log build/gate.log  # at a card's or stage's end
+./scripts/ci.sh --werror --log build/gate.log                 # the gate, a large section finished
+./scripts/ci.sh --werror --full --asan --log build/gate.log   # at a card's or stage's end
 ```
 
 ## The SDK and the shell
@@ -144,8 +144,8 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
 2. The scope: what the change since the last gate that passed reaches, or everything
    ([what a gate runs](#what-a-gate-runs)).
 3. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
-4. `clang-debug`: configure and build, then clang-tidy over Manifest's own units in it (Jettison's
-   `scripts/tidy.py`), with `--tidy`, then CTest.
+4. `clang-debug`: configure and build, then, with `--tidy` alone, clang-tidy over Manifest's own units in
+   it (Jettison's `scripts/tidy.py`), then CTest.
 5. `clang-notui`: the same.
 6. `clang-release`: the same, unless `--skip-release`.
 7. `clang-asan`: the same, with `--asan`, less the long fixture loops. Its test preset leaves out
@@ -154,14 +154,15 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
    `fixture_governance` already run sanitised. The other trees run them all, but for the
    [balance check](#the-balance-check)'s.
 
-Tidy runs straight after the build that makes its database, before any suite: its findings are the
-gate's commonest failure ([D-052](decision-ledger.md#d-052)). A stage that fails stops the gate, and
+With `--tidy`, tidy runs straight after the build that makes its database, before any suite
+([D-052](decision-ledger.md#d-052)); it is off by default, being the first step of the weekly module
+review since 2026-12-13 ([clang-tidy](#clang-tidy)). A stage that fails stops the gate, and
 every run ends with a summary, a line per stage: run and timed, skipped and why, or failed. The gate
-is `--werror --tidy`, run when a large section of work is finished, and `--werror --full --asan
---tidy` at the end of a card or a stage, as in [Jettison](../../jettison/docs/build-and-gates.md#the-gate)
+is `--werror`, run when a large section of work is finished, and `--werror --full --asan` at the end of
+a card or a stage, as in [Jettison](../../jettison/docs/build-and-gates.md#the-gate)
 (under ASan the travel suite alone takes about 245 s); anything less is a partial run, and is
 reported as one. Neither runs for each push, which needs only the
-touched suites, clang-tidy on the changed files and the format check (the user's, 2026-12-09;
+touched suites and the format check (the user's, 2026-12-09;
 Jettison's [coding standards](../../jettison/docs/coding-standards.md#commits)).
 
 ### Jettison's scripts
@@ -183,7 +184,7 @@ when set, else the pinned fetch under `FETCHCONTENT_BASE_DIR`. It fails, asking 
 | --- | --- |
 | `--werror` | Configures every tree with `MANIFEST_WERROR=ON` |
 | `--asan` | Adds the `clang-asan` stage; with `--full`, at the end of a card or a stage |
-| `--tidy` | Adds clang-tidy |
+| `--tidy` | Adds clang-tidy (off by default; the weekly module review runs it) |
 | `--balance` | Adds the [balance check](#the-balance-check)'s scenarios |
 | `--skip-release` | Leaves out `clang-release`, for a shorter local pass |
 | `--log FILE` | Writes the whole output to the file as well |
@@ -221,7 +222,7 @@ toolchain, kept under `build/gate-passed`. Each tree is configured with a query 
 API, and Jettison's `scripts/affected.py` maps the files to their targets, then to every target that
 depends on them, and picks the suites those reach. Each tree builds only those targets and runs only
 those suites; a tree with nothing reached skips its build or its suites, and says so in the
-summary. clang-tidy still runs over every unit, the unchanged ones from its cache.
+summary. With `--tidy`, clang-tidy still runs over every unit, the unchanged ones from its cache.
 
 A run builds and runs everything with `--full`, when no gate has passed with its options, against a
 local engine (its changes are not in Manifest's diff), or when the change holds a file that reaches
@@ -237,8 +238,17 @@ Jettison's `scripts/tidy.py --root <manifest> --sources 'source/.*\.(cpp|h)$'` r
 the checks in `.clang-tidy` on the units under `source/` alone, over `build/clang-debug`, and fails
 on any finding. It skips a unit that was clean and whose compile command, includes (from
 `ninja -t deps`), clang-tidy and `.clang-tidy` are unchanged since; the record is Jettison's cache,
-`~/.cache/jettison/tidy`. So a gate after a small change pays for little tidy. It is opt-in because
-it is expensive on the laptop; on Lythir every gate runs it.
+`~/.cache/jettison/tidy`. So a run after a small change pays for little tidy. It is not in the gate (the
+user's, 2026-12-13): its findings were mostly niggles, and it cost some 15 minutes of a full gate. It is
+the first step of the weekly module review, run over the whole repository from this worktree:
+
+```bash
+python3 "$(scripts/lib/jettison.sh)/scripts/tidy.py" --root "$PWD" --sources 'source/.*\.(cpp|h)$' \
+  --jobs 24 --summary                                      # Lythir's width; the laptop's default is 2
+```
+
+The review's order (clang-tidy, the local model, the fixes, then Codex) is Jettison's
+([the module review](../../jettison/docs/build-and-gates.md#the-module-review)); a finding is fixed when it matters, and is not a gate failure.
 
 ### Machine-specific concurrency
 
@@ -247,7 +257,7 @@ to two workers each, the laptop's limit. On Lythir (12 cores, 24 threads) pass t
 
 ```bash
 CMAKE_BUILD_PARALLEL_LEVEL=24 CTEST_PARALLEL_LEVEL=24 MANIFEST_TIDY_JOBS=24 \
-  ./scripts/ci.sh --werror --tidy --log build/gate.log
+  ./scripts/ci.sh --werror --tidy --log build/gate.log   # --tidy only for the weekly review's run
 ```
 
 The three settings are independent. Read `MemAvailable` first: the memory a full-width run needs,
@@ -262,7 +272,7 @@ Work happens in four kept worktrees beside the engine's four. The primary checko
 `manifest.lane-b`, `manifest.lane-c` or `manifest.lane-d`, cut from `feature-base` and merged back by
 fast-forward, so one lane can wait on a cross-review while the next tasks start in the others. Work runs in batches
 across both repositories' lanes: a piece is ready to merge when it builds and its suites pass, and
-the gate, tidy and the format check run once on `feature-base` after the batch is merged, before a
+the gate and the format check run once on `feature-base` after the batch is merged, before a
 push (Jettison's [batches](../../jettison/docs/build-and-gates.md#batches)). The engine's
 `scripts/lanes.sh` lists both repositories' lanes, and a task's plan warns of any clash with the
 other lanes' work before it begins. A lane builds
