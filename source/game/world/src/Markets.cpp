@@ -86,7 +86,7 @@ Report Capture(
 		else
 			level->totes += order.remaining;
 	};
-	if (const Books *pBooks = registry.ctx().find<Books>())
+	if (const auto pBooks = registry.ctx().find<Books>())
 	{
 		if (const auto venue = pBooks->orders.find(venueId); venue != pBooks->orders.end())
 			for (Line &line : report.lines)
