@@ -111,3 +111,17 @@ ending 5 to 17% below where they would have with none, and the three colonies' a
 as they fall. The stricter rule paid in half the regions and did next to nothing. The poor still lose what they own, more
 slowly: their savings grow, and with them what they spend (a share of what they hold each day), so where it settles is for a
 longer run.
+
+**After L76 (2026-12-12).** L79's fourth trials, fifteen days from the established world on feature-base with L76's
+pauses and half lots ([L79](p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)). What each class owns, from
+the destitute up, and happiness at day 15:
+
+| | Destitute, working poor, working class | Middle class and above | Happiness, and the worst region's |
+| --- | --- | --- | --- |
+| Generous basic income, before (15 ships) | 39%, 41%, 72% | 99 to 100% | 77.0, 62.4 |
+| 15 ships (g15) | 37%, 38%, 53% | 67 to 69% | 52.6, 35 |
+| 30 ships (g30) | 38%, 40%, 60% | 82 to 84% | 58.5, 39 |
+
+Even the well-off now go short: the ships on policies carry a twentieth of what they did, so few optional goods reach
+the shops, and the staples' variety falls with them. Happiness follows its own drivers, as built; it is the haulage
+that falls short. The trader who cheers a miserable region and the overworked region are still to be shown.

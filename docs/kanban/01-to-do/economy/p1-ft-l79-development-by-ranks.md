@@ -129,3 +129,48 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
   a rank and ten of them by half of one, health 99.2 for 98.7, happiness 78.6 for 75.1 and the saddest region 64 for 61.
   The companies hold 400,092 credits each for 657,051, with 11 ships blocked at the end for 3. Twice the ships build the
   regions about 40% faster, and each earns about 60% as much.
+
+## The fourth trials (2026-12-12)
+
+From the established start, as the third trials, on feature-base 0b4034c: L76's pauses and half lots, L02's
+bribes, L04's private ports, households buying from the asks resting on the book, and employers buying a
+recipe's inputs only as the live book pays for them. Fifteen days each:
+
+| Run | Ships | Health | Happiness, worst | Regions short | Contracts | Regions up a rank | A company | Totes hauled |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Third trials, b15 | 15 | 98.7 | 75.1, 61 | | 198 | 22 | 657,051 | |
+| As it was (s15) | 15 | 62.4 | 50.1, 34 | 21 | 136 | 4 | 605,780 | 4,922 |
+| Recipes by runs (f15) | 15 | 60.1 | 50.2, 35 | 22 | 149 | 6 | 656,422 | 4,054 |
+| And the data (g15) | 15 | 60.0 | 52.6, 35 | 22 | 133 | 5 | 702,901 | 4,131 |
+| Third trials, b30 | 30 | 99.2 | 78.6, 64 | | 277 | 22 | 400,092 | |
+| Recipes by runs (f30) | 30 | 70.9 | 56.7, 41 | 17 | 209 | 9 | 557,973 | 10,176 |
+| And the data (g30) | 30 | 68.5 | 58.5, 39 | 21 | 187 | 7 | 584,879 | 9,445 |
+
+- **The chains died** (s15): no steel was made in fifteen days, the iron mines slowed on day 8 and stopped on day 10 for
+  want of buyers ([D-144](../../../decision-ledger.md#d-144)), and no electronics were made. A broker's ladder shows half
+  its target stock, and the steel mills' 74-tote batches wanted 37 iron where Thingvellir's showed 28, so no
+  batch could start. An employer now buys for fewer of its batch's runs, down to one, as the asks supply them
+  and the bids pay for them, and starts a batch with the whole runs it holds (be85df1,
+  [recipes](../../../economy.md#recipes)); nothing it buys is more than the bids there pay for, as before.
+- **Iron does not pay to haul** (f15): a few hundred credits a tote, and no ship on a policy carried any in fifteen
+  days, so the mills made steel only from the iron their venues started with. With 30 ships some did (f30). The mills
+  now stand at the mines, Brokkr and Gimle, which feed them their own iron, and the machinery makers' brokers want 200
+  totes of steel. Electronics did not pay at Noatun and Uppsalir: their wire and tin cost more than a run of 25 fetched,
+  and the wire broker there showed four totes of the five a run takes. They are now made at half the rate, 2,000
+  units a day where households want some 2,400, with deeper brokers (e230318). First guesses.
+- **The metals at day 15**, made and used a day (g15; g30): iron 100 and 20; 100 and 37. Steel 74 and 70; 74 and 23.
+  Copper 22 and 8; 0 and 13. Copper wire 16 and 1; 16 and 1. Tin 4 and none, used a tote on the days a run of
+  electronics starts, the last on day 14 in both. Electronics none and 12; none and 17, made on 4 days of the 15 with
+  15 ships and 7 with 30. Each is still used.
+- **The world starves.** Health falls from day 4 in every run, to 60 at day 15 with 15 ships and 69 to 71 with 30:
+  nearly every region goes without soap (Hygiene), salt and medicine, and 14 of 22 without enough staple food. The
+  ships on policies carry some 300 totes a day where the first trials' carried some 6,000. With L76's pauses and half
+  lots off (the settings of L76's player, n2, on these changes), 15 ships had carried 11,775 by hour 48 and no region was
+  short, against 384 and 4 short with them. So the world's essentials rest on hauling that the world's own ships no
+  longer do; [L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md) is the user's, and
+  this is for them to weigh: more ships to a world, essentials made nearer where they are used, or the world's own
+  traders apart from the players'.
+- **Regions hardly rise:** most rank-4 regions' tenders for their fifth ranks stood open or untaken at the end, and
+  the three undeveloped ones stayed at rank 1, alive at health 53 to 60.
+
+**Still to do:** a run where the world is fed, then the climb from first rank to last with no player.
