@@ -156,7 +156,7 @@ Only limit orders exist. There is no market order and no immediate-or-cancel ord
 ### Consignment
 
 `Manifest.Trade.Consign` lists goods the company already holds at a venue's warehouse (a ship's go in by
-`Unload` first) as a sell [order](glossary.md#order) that never expires ([D-170](decision-ledger.md#d-170)),
+`Unload` first) as a sell [order](glossary.md#order) that never expires ([D-171](decision-ledger.md#d-171)),
 marked `consigned`. It is `Place`'s sell in every other way, its checks and matching, so a bid it crosses fills
 it at once; and it is refused `CapacityExceeded`, nothing written, when its totes with those already listed
 pass `market.consignmentMarketTotes` at the venue or `market.consignmentCompanyTotes` of the company's.
@@ -321,7 +321,7 @@ market:
   salesWindowSeconds: 3600   # a report's volumes cover the hour before it, and 24 of them
   reportDelaySeconds: 600    # a market's report is seen in its system ten minutes after it is taken
   farReportDelaySeconds: 1800 # and everywhere else half an hour after
-  consignmentFeePerToteDay: 20 # credits a listed tote pays each day (D-170)
+  consignmentFeePerToteDay: 20 # credits a listed tote pays each day (D-171)
   consignmentMarketTotes: 2000 # a market lists at most this many totes, in all
   consignmentCompanyTotes: 200 # and one company at most this many of them
 
@@ -361,7 +361,7 @@ in the ledger. The key ones:
   late in a ship's system and half an hour elsewhere, with ships' volumes; no reports for the
   Administrator.
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
-- [D-170](decision-ledger.md#d-170): consignment listings, their caps and daily fee.
+- [D-171](decision-ledger.md#d-171): consignment listings, their caps and daily fee.
 
 How the book was built is in the records:
 [order and settlement contract](history/stage-4-trading-plan.md#order-and-settlement-contract),

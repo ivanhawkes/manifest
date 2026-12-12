@@ -553,12 +553,12 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - Running out of oxygen or scrubbing has no consequence yet.
 - Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
-- Consignment storage fees ([D-170](decision-ledger.md#d-170)) are charged to the owner's account by the economy, not as a lot's charges; tolls
+- Consignment storage fees ([D-171](decision-ledger.md#d-171)) are charged to the owner's account by the economy, not as a lot's charges; tolls
   with gates, [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/03-done/space/p3-ft-l35-moongates.md).
 - Auctions of seized cargo: [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
 - Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate
   services, and storage would need collection terms a later ban cannot remove: consignment storage
-  ([D-170](decision-ledger.md#d-170)) lists goods at any market, with no booking. Their windows are fixed by the
+  ([D-171](decision-ledger.md#d-171)) lists goods at any market, with no booking. Their windows are fixed by the
   tuning, not chosen, and an owner cannot favour a company but by denying the rest.
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 - Ports: a built port's broker makes no market; no bot or policy builds one yet (only a

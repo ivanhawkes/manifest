@@ -167,7 +167,7 @@ may set fees and shipping priority and refuse rivals: the first lever of corpora
 ### Open
 
 - Storage collection terms that a later ban cannot remove: consignment storage
-  ([D-170](decision-ledger.md#d-170)) is open to every company at any market, so none is needed yet.
+  ([D-171](decision-ledger.md#d-171)) is open to every company at any market, so none is needed yet.
 - Station services beyond docking (storage, refuelling, repairs) as booked services: candidates.
 
 ## L05: port construction and corporate leverage

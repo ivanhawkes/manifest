@@ -30,7 +30,7 @@ withdraws the listing of an owner who cannot pay (`Storage`). The tuning validat
 within the market's, market within a warehouse); a save refuses a consignment that is not a company's sell with
 no expiry. The console verb, a client screen and the warehouse owner's own fee are left.
 
-## Decided (best guesses, for the user's review: [D-170](../../../decision-ledger.md#d-170))
+## Decided (best guesses, for the user's review: [D-171](../../../decision-ledger.md#d-171))
 
 - A listing is of goods already in the warehouse (a ship's go in by `Unload`), which keeps the code in one
   path with `Place`; repricing is cancel and list again.

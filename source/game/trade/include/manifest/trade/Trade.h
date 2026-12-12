@@ -41,7 +41,7 @@ struct Place
 	std::int64_t limit{0};
 };
 
-// A player's consignment (L16, D-170): the company's goods already in its warehouse at the venue,
+// A player's consignment (L16, D-171): the company's goods already in its warehouse at the venue,
 // listed for sale at a limit as a resting sell that never expires, until it fills or the company
 // cancels it, which gives the totes back as available to load. Place's checks and matching apply to a
 // sell, its order marked World::Order::consigned; and, before anything is written, that the totes are

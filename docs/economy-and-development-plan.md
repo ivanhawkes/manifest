@@ -151,7 +151,7 @@ Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
 A ship owner unloads goods into a market's warehouse and lists them for sale there, keeping title.
 The ship goes on trading while the goods wait for a better bid. Built 2026-12-12 as
 [L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md); decided in [D-072](decision-ledger.md#d-072) and
-[D-170](decision-ledger.md#d-170), how it works in [trading: consignment](trading.md#consignment).
+[D-171](decision-ledger.md#d-171), how it works in [trading: consignment](trading.md#consignment).
 
 **Selected**
 

@@ -57,6 +57,7 @@ holds the queued Codex module reviews.
   review). Terraforming, a colony's market there and settlers on sale moved to
   [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md). No pin moved.
 - **Done 2026-12-12 (lane B, `l16-consignment`):** [L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md),
+- **Done 2026-12-12 (lane B, `l16-consignment`):** [L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md),
   consignment storage (`Manifest.Trade.Consign`, D-171): a no-expiry sell of goods in a warehouse, 20 credits a tote a day,
   2,000 totes a market and 200 a company, an unpaid listing withdrawn. Its numbers and rules are best guesses, for the
   user's review. Four fixture pins moved by the order's one new saved byte (proved: unsaved, every old pin held). Left: a

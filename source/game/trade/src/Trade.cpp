@@ -2311,7 +2311,7 @@ void Upkeep(SimWorld &world, const Rules &rules)
 
 // The day's storage fee on each consigned listing, in placement order: its remaining totes at
 // market.consignmentFeePerToteDay, from its owner's account to the venue's. A listing whose owner
-// cannot pay is withdrawn, its totes back with the owner as available (D-170), the fee not taken.
+// cannot pay is withdrawn, its totes back with the owner as available (D-171), the fee not taken.
 void Storage(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Storage");
