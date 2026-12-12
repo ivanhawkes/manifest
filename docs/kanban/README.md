@@ -197,7 +197,7 @@ and must not block the native loop. Its text is in four languages, English, Fren
 German and Japanese ([languages](../client.md#languages)).
 
 Its first loop, L15a, is done ([history](README.md#stages)): the composition, and the start, company,
-market, travel, flight and service screens. The owners' screens, L15b, are done; what is still to come is its cards, L15c and L63 to L72; server play's tracer, reconnecting, a lost request resent and the server picker are done.
+market, travel, flight and service screens. The owners' screens, L15b and L15c, are done; what is still to come is its cards, L63 to L72; server play's tracer, reconnecting, a lost request resent and the server picker are done.
 
 ## Waiting on the user
 

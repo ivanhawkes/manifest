@@ -79,7 +79,7 @@ the four screens in French, German and Japanese with no problem. `client_strings
 `console` and `client_serve` pass. Frames of the ports and regions screens were captured on lavapipe.
 No saved state changed, so no pin moved.
 
-Left for [L15c](../../01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md): concessions,
+Left for [L15c](p3-ft-l15c-the-owners-screens-the-rest.md): concessions,
 extraction, colonies, expeditions, a tender bid's influence, the tank exchange, a public port's operating
 tender (in no snapshot yet) and a venue's bookings shown to its owner. Station looks and an owner's
 branding are [L63](../../01-to-do/graphical-client/p9-ft-l63-stations-branding.md)'s.

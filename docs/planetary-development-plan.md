@@ -109,9 +109,6 @@ government that can be bribed connects commercial wealth to public decisions and
 
 ### Open
 
-- Whether players see a government's corruption, and a bid screen in the graphical client
-  ([L15c](kanban/01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md)).
-
 Patronage, investigations and scandals are later possibilities under
 [L14](#l14-influence-over-governments-and-media), not part of this slice.
 
@@ -172,8 +169,6 @@ may set fees and shipping priority and refuse rivals: the first lever of corpora
 - Storage collection terms that a later ban cannot remove, with consignment storage
   ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)): no station offers storage yet.
 - Station services beyond docking (storage, refuelling, repairs) as booked services: candidates.
-- A venue's bookings shown to its owner in the graphical client
-  ([L15c](kanban/01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md)).
 
 ## L05: port construction and corporate leverage
 

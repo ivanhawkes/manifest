@@ -448,7 +448,10 @@ booking (`ShipView::booking`). Every player sees each port site some company hol
 (`Snapshot::ports`): its construction and the goods delivered to it, the credits held for it to its own
 company's principal alone. A snapshot names the venues and gates whose charges its player sets
 (`Snapshot::operated`): those of the organisations they direct, and the gates their company owns that no
-organisation operates. The graphical client's owners' screens are built on these
+organisation operates. Every player sees each public port's operation (`Snapshot::operations`, L15c):
+the operator and its share, the term and the tender's close, and of the sealed bids only their own companies';
+the administrator sees them all. The open bookings at the venues in `operated`, any company's, are the venue
+owner's to see (`Snapshot::bookings`). The graphical client's owners' screens are built on these
 ([the graphical client](client.md#screens)).
 
 ### Content
@@ -548,8 +551,6 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - The station's own oxygen is not modelled: a connection draws on nothing, and stations have no
   outages.
 - Running out of oxygen or scrubbing has no consequence yet.
-- The graphical client sends no exchange and shows no loose oxygen yet:
-  [L15c](kanban/01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md)'s.
 - Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
@@ -558,14 +559,13 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate
   services, and storage needs collection terms a later ban cannot remove, with consignment storage
   ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)). Their windows are fixed by the
-  tuning, not chosen, and an owner cannot favour a company but by denying the rest. A client shows
-  its owner no venue's bookings, as the snapshot holds only a player's own: [L15c](kanban/01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md).
+  tuning, not chosen, and an owner cannot favour a company but by denying the rest.
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 - Ports: a built port's broker makes no market; no bot or policy builds one yet (only a
-  player's `StartPort`, as the bots' policies hold no such job); a public port's operation and bids are in no
-  snapshot, console command or client yet, no bot bids for one, and its takings are all its venue's account
-  holds, not its docking and berth fees alone ([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its operating tender in a client
-  ([L15c](kanban/01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md)), and its looks ([L63](kanban/01-to-do/graphical-client/p9-ft-l63-stations-branding.md)).
+  player's `StartPort`, as the bots' policies hold no such job); no bot bids for a public port's operation, and
+  its takings are all its venue's account holds, not its docking and berth fees alone
+  ([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks are
+  [L63](kanban/01-to-do/graphical-client/p9-ft-l63-stations-branding.md)'s.
 
 ## Decisions
 

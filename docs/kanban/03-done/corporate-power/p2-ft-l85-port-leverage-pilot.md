@@ -86,5 +86,5 @@ save pin, by the saved `Operation` storage alone: with it unregistered each held
 **Exit criterion met:** a region's public port is supplied by tender and one company runs it under a contract
 whose parties, owner, term, payment and failure are settled and tested.
 
-**Open:** the operation and its bids in the snapshot, the console and a client; a bot or policy that bids; a
-public port's market.
+**Open:** a bot or policy that bids; a public port's market. The operation and its bids are in the snapshot, the
+console and the client since [L15c](../../03-done/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md).
