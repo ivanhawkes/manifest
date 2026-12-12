@@ -412,6 +412,7 @@ explains it; the loader holds each value to its range and its references.
 | `company` | [Companies, ships and cargo](companies.md) |
 | `procurement`, `projects`, `recipes` | [Regions, governors and public projects](governance.md) |
 | `concessions`, `extraction` | [Frontier concessions and extraction](economy.md#frontier-concessions-and-extraction) |
+| `frontier` | [A generated frontier](space-plan.md#a-generated-frontier-l12) |
 
 A need, project or recipe patches by its ID (`!merge=needId`). A need's items must be traded in
 the need's unit, since they meet it one for one.

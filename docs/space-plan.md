@@ -15,7 +15,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
 | [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
 | [L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
-| [L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
+| [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
 | [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
 | [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate refinements |
@@ -33,7 +33,7 @@ whoever owns a gate controls who may use it.
 The tasks build it in this order: the rules and the parts they need ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)),
 one pair to a system that exists but has no lane ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
 ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)), then systems generated during play
-([L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
+([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
 
 ### Selected rules
 
@@ -191,8 +191,8 @@ observed by the host and recorded with the world: the running clock L06 built
 ### Connection and topology
 
 Choosing a target, generating it, arriving, activating the lane and opening the system to trade are
-separate saved states. A target may be catalogued or generated before arrival; when to generate or
-reveal it is open.
+separate saved states. A target may be catalogued or generated before arrival: the world generates one as
+players crowd the map, and an expedition flies to it once it is ([a generated frontier](#a-generated-frontier-l12)).
 
 Activating a connection adds to the galaxy at one controlled point in the step:
 
@@ -282,13 +282,35 @@ first jump point; journeys go round a pair that refuses them and keep the route 
 origin is a free gate site its system has, so a parallel pair between two systems already joined, which needs a
 site added at its origin too, is open, as are a per-system gate limit and where a site is placed otherwise.
 
+### A generated frontier (L12)
+
+The map grows as players crowd it, by the ratio of ships to the people, planets and stations at which goods
+still get made and hauled (the user's, 2026-12-08). [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)
+built it and settled what that left open as [D-167](decision-ledger.md#d-167):
+
+- **When.** People a ship is the measure, the card's runs showed: at the end of every `frontier.intervalDays`
+  (7), while the world has fewer people than `frontier.peoplePerShip` (63,000) for each ship, one system is
+  generated, so at most one a week. At 63,000 a ship earned 811 credits a day and lost money on the second
+  day; at 32,000, nothing.
+- **What.** From the world's seed and the count of systems generated, the same in every run: a star, one to
+  `frontier.mostPlanets` (3) planets, each with a gate site and an empty frontier region whose deposits are
+  `frontier.deposits`, half to all of each; `frontier.edgeLightYears` (4) beyond the system farthest from
+  the galaxy's middle, so none established moves.
+- **Published whole.** Its record, frame, gates and regions in one step, by Jettison's frames defined while
+  the world runs (J115), saved with the world and generated again by a replay.
+- **Reached by an expedition alone**, to its gate site; an open pair's origin venue then serves its regions, as
+  it holds the pair's store, so a colony is founded on a truly empty region
+  ([economy: a company's colony](economy.md#a-companys-colony)).
+
+A venue or port site there, so that ships travel into it and a port's concession is granted, is open.
+
 ### Open questions
 
 - Post-launch cancellation, recall, failure and salvage; competing expeditions to one target.
 - A per-system gate limit, gate-site placement, retargeting, and delivering gate equipment through
   an existing network.
 - Joint ownership, selling one gate of a pair, transferring ships or gates, repair and compensation.
-- When a target system is generated and revealed.
+- A venue in a generated system, and revealing one before it is generated.
 - No random losses, combat or guaranteed exclusivity are selected.
 
 ### What the space module gives it, and the gaps
@@ -302,7 +324,8 @@ in a system (their cards).
 
 | Mechanic | What exists | The gap |
 | --- | --- | --- |
-| Another gate in a system | A gate site added to a system while the world runs, saved with its frame and published with its gate (`Space::GateSites`, `Gates::AddSite`, over Jettison's frames defined while the world runs, J115; L11) | A generated system (L12) needs a whole frame, its gates and its place in the galaxy added while the world runs. |
+| Another gate in a system | A gate site added to a system while the world runs, saved with its frame and published with its gate (`Space::GateSites`, `Gates::AddSite`, over Jettison's frames defined while the world runs, J115; L11) | None. |
+| A generated system | Its definition and place in the galaxy saved on its frame's entity, its frame, gates and regions published in one step (`Space::GeneratedSystem`, `Gates::MakeGates`, `World::CreateRegion`; L12) | A venue there; routes and the galaxy's toll over a pair into it. |
 
 ### Acceptance
 

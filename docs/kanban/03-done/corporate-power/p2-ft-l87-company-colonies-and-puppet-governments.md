@@ -107,5 +107,5 @@ step's order), `console`, `query`, `content`, `world`, `remote`, `data`, `procur
 homeworld's `Acquired`.
 
 Left open: an uninhabited frontier region to found on (the generated frontier,
-[L12](../../02-in-progress/space/p2-ft-l12-a-generated-frontier.md)), goods delivered to a colony whose region another
+[L12](../space/p2-ft-l12-a-generated-frontier.md)), goods delivered to a colony whose region another
 player founds first (they stay in its stock), the cooldown on a colony itself, and the client's screens.

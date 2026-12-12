@@ -564,8 +564,10 @@ its company controls, apart from its concession.
 | `company.expansionCooldownDays` | 3 simulation days |
 
 The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
-there; an uninhabited frontier waits for the generated one
-([L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md)).
+there. A generated frontier's regions have none ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md),
+[D-167](decision-ledger.md#d-167)): with no venue in their system, an open stargate pair's origin venue serves
+them, so a colony's goods are delivered there, and its founders, in no economy, are never supplied and do
+not grow.
 
 ### Seeing it
 

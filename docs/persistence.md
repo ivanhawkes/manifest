@@ -319,6 +319,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `extraction-start`, `extraction-goods`, `extraction-working`, `extracted`, `extraction-received`, `extraction-upkeep`, `extraction-exhausted` | A company's extraction project in the region `place`: started; the `totes` of its equipment's `item` a ship delivers at `place`; at work; the totes it takes from the reserves; the totes its haul brings to its company's warehouse at `place`; the day's upkeep in `credits`; and its reserves and haul gone. |
 | `extraction-wages`, `extraction-robots` | An extraction project's hour of labour in the region `place`, its wages in `credits`; and the `totes` of robots a ship installs at `place` to stand in for its workers ([economy](economy.md#extraction)). |
 | `colony-start`, `colony-goods`, `colony-founded` | A company's colony in the region `place`: started; the `totes` of its goods' `item` a ship delivers at `place`; and founded, its founders arrived and its puppet government governing ([economy: a company's colony](economy.md#a-companys-colony)). |
+| `frontier-generated` | A star system `place` generated at the map's edge, with no company ([space plan: a generated frontier](space-plan.md#a-generated-frontier-l12)). |
 | `toll-earned` | What a company's gate `place` earns it of a toll, less the regions' tax. |
 | `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
 | `influence` | [Influence](governance.md#corruption-and-influence) paid with a bid on a tender of the region `place`. |

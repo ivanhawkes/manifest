@@ -20,7 +20,7 @@ materials carried there, nothing made from nothing.
 
 ## Must complete first
 
-[L12](../../02-in-progress/space/p2-ft-l12-a-generated-frontier.md). Settle the environment and settlement contract;
+[L12](../../03-done/space/p2-ft-l12-a-generated-frontier.md). Settle the environment and settlement contract;
 terraforming need not come before habitation.
 
 **Plan:** [Planetary plan](../../../planetary-development-plan.md)

@@ -168,6 +168,23 @@ is the world's state instead, by Jettison's frames defined while the world runs
   (`StarSystems::Find` given the registry, made again only as they change), and content's routes take a site to
   be at its planet (`Space::FindBody`).
 
+#### Systems generated while the world runs
+
+A star system the world generates as players crowd the map ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md),
+[D-167](decision-ledger.md#d-167)) is the world's state too, by the same frames:
+
+- **Saved on its frame.** `Space::GeneratedSystem`, its definition as a system file gives one and its place in
+  the galaxy in light years, is on the entity holding its frame as a `Physics::RunTimeFrame`, with any gate sites
+  added to it since. `Space::AttachGateSites` makes that frame from it with them; one that breaks a system's
+  rules, or has a defined system's name, refuses the frame, and a save holding it does not load.
+- **Published in one step.** The frontier's system (`manifest.frontier`, `company`, the step's last) makes the entity, has physics
+  make the frame (`MakeFrames`), makes a gate at each of its jump points (`Gates::MakeGates`) and a region on
+  each planet, so a save holds all of it or none, and a replay generates it again.
+- **Seen as a system.** The lanes, the gates and the cruise find it by its frame (`StarSystems::Defined` and
+  `Find` given the registry); an expedition flies to it by its place (`Company::FundExpedition`). It is in no
+  galaxy content made, so no route leads into it and no lane's toll is reckoned to it: a ship goes there once
+  it has a venue, which is open.
+
 ### Jumps
 
 A jump carries an entity along a lane (`Lanes.h`), as one of Jettison's
@@ -492,8 +509,9 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   link routes take in ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)) and ships cross
   ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md); [travel: stargate pairs](travel.md#stargate-pairs)).
   A rival pair makes a gate site of its own in a system already connected
-  ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)); a generated frontier, a system added while the
-  world runs, is [L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md).
+  ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)); a generated frontier adds systems while the
+  world runs ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)), with no venue yet, so no ship's
+  route leads into one.
 - A gate site added while the world runs is no body of the system's content definition, so a cruise leaving
   it keeps clear of no ball about its planet (`Travel::ExclusionOf`), as one leaving a planet's own gate does.
 - A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).

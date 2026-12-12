@@ -101,7 +101,7 @@ Sixty ships for 48 hours in the bigger world, each setting run once:
   credits: short regions put out relief tenders, nearly every ship bid on the same one, and all but one waited
   docked up to a day for nothing. A ship now trades on while its bid stands
   ([policies](../../../policies.md#contracts)).
-- How many ships the world keeps busy: [L12](../../02-in-progress/space/p2-ft-l12-a-generated-frontier.md).
+- How many ships the world keeps busy: [L12](../space/p2-ft-l12-a-generated-frontier.md).
 
 ## The 15-day runs (2026-12-08)
 

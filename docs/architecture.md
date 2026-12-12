@@ -173,10 +173,12 @@ the step changes it first.
 | 14 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
 | 15 | `manifest.ports` | `company` | after pricing, before berths | a port's deadline and the end of its work | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |
 | 16 | `manifest.extraction` | `company` | after ports, before berths | each hour's last step, while a project works | extraction projects' haul, a region's reserves, the companies' goods and upkeep |
-| 17 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
-| 18 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
-| 19 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy` |
-| 20 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
+| 17 | `manifest.colonies` | `company` | after extraction, before berths | each day's last step, while a colony is founded | a colony's region's people |
+| 18 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
+| 19 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
+| 20 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy` |
+| 21 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
+| 22 | `manifest.frontier` | `company` | after berths, and after observe when it is registered | each `frontier.intervalDays`' last step | a generated star system, its frame, gates and regions ([D-167](decision-ledger.md#d-167)) |
 
 What the order guarantees:
 
@@ -191,7 +193,8 @@ What the order guarantees:
   commands follow from the state and are not recorded, so a replay sends them again, not twice.
 - **Station charges follow docking.** Life support, pricing, berth fees and seizure run once travel
   has settled who is docked where ([stations](stations.md#where-it-runs-in-the-step)).
-- **Observation comes last**, so a report shows the completed step.
+- **Observation comes last**, so a report shows the completed step; only the frontier follows it, since it
+  creates the regions and identities observation reads, and the next step's report sees them.
 
 The hosted world does not attach Jettison's `behaviour` system: a ship's job is
 `manifest.policy`'s. It attaches the space module's `gates`, whose rings are made only where a
