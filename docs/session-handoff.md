@@ -74,6 +74,15 @@ holds the queued Codex module reviews.
   (`fixture`, `fixture_alone`, `fixture_governance`, `fixture_development`, `company`), proved to be its registration
   alone (unregistered, every old pin held). Left: [L92](kanban/01-to-do/economy/p4-ft-l92-freight-in-the-console-and-screens.md),
   the console, a query and a client screen, and NPC carriers.
+- **Done 2026-12-13 (lane D, `tests-sharded`, not yet merged):** the slow suites run their cases side by side:
+  `company` (12 shards), `company_expeditions` (22) and `company_stargates_ports` (3) are CTest tests `<suite>/<i>`
+  ([sharded suites](build-and-gates.md#sharded-suites)). A whole Debug `ctest -j 24` 956 s to 224 to 267 s (the same
+  assertions run); the gate's four passes drop from ~830 s to ~250 s each. Where an expedition case's time goes (case 14,
+  75 s alone in Debug): 99% in the test's `PassTo` stepping the stargates world day by day (`Scheduler::Run` 87%,
+  of it the trade step 32%, `Requote` 43% and `Households` 16%, string comparisons in the id lookups a fifth); the
+  world's start is 0.2 s and a save-and-replay case (3, 8) is 32 to 38 s, two stretches of the same stepping. So the
+  cost is the simulated days, not the start or the save. A cheaper step (Requote's and Households' id lookups) or a
+  smaller test world would cut it; no test was changed.
 - **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest

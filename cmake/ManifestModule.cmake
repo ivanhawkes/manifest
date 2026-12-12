@@ -1,7 +1,17 @@
 # Mirror JettisonModule.cmake: one static library and public header set per game
 # module, with dependencies listed lowest tier first and an optional doctest suite.
+# Registers a doctest suite as CTest tests <name>/1 .. <name>/<shards>, so CTest runs its cases side by side
+# (cmake/RunShard.cmake): the test executable's doctest arguments follow, as for add_test. The names are fixed
+# at configure time, so the cases need no listing, and a case added is run by one of the shards.
+function(manifest_add_sharded_tests name target shards)
+    foreach(shard RANGE 1 ${shards})
+        add_test(NAME ${name}/${shard} COMMAND ${CMAKE_COMMAND} -DSHARD=${shard} -DSHARDS=${shards}
+            -P ${PROJECT_SOURCE_DIR}/cmake/RunShard.cmake $<TARGET_FILE:${target}> ${ARGN})
+    endforeach()
+endfunction()
+
 function(manifest_add_module name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "NAMESPACE"
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "NAMESPACE;SHARDS"
         "HEADERS;SOURCES;TESTS;TEST_ARGUMENTS;DEPENDS;PUBLIC_LIBRARIES;PRIVATE_LIBRARIES")
     if(arg_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "manifest_add_module(${name}): unknown arguments: ${arg_UNPARSED_ARGUMENTS}")
@@ -36,6 +46,10 @@ function(manifest_add_module name)
         target_link_libraries(${target}_tests PRIVATE ${target} manifest_test_helpers doctest::doctest_with_main manifest_warnings)
         target_compile_options(${target}_tests PRIVATE -ffp-contract=off)
         set_target_properties(${target}_tests PROPERTIES FOLDER "Test")
-        add_test(NAME ${name} COMMAND ${target}_tests ${arg_TEST_ARGUMENTS})
+        if(arg_SHARDS)
+            manifest_add_sharded_tests(${name} ${target}_tests ${arg_SHARDS} ${arg_TEST_ARGUMENTS})
+        else()
+            add_test(NAME ${name} COMMAND ${target}_tests ${arg_TEST_ARGUMENTS})
+        endif()
     endif()
 endfunction()

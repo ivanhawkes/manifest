@@ -84,14 +84,15 @@ How content is authored and checked is in [content](content.md).
 ## Suites
 
 The suites are CTest tests, named for what they test. `ctest --test-dir build/clang-debug -N`
-lists them: 71 in Debug. A module's unit tests live in its `tests/` directory; the cross-module
+lists them: 112 in Debug, the sharded suites counted by shard. A module's unit tests live in its `tests/` directory; the cross-module
 suites live in `source/test/`.
 
 | Suites | What they test | Source |
 | --- | --- | --- |
 | `types`, `universe`, `progression`, `sim` | The [sandbox](sandbox.md) modules. `sim` pins the generated and replayed state's hash | `source/game/<module>/tests` |
 | `space`, `content`, `world`, `command`, `travel`, `trade`, `company`, `procurement`, `policy`, `query`, `host`, `remote` | One per [hosted world](glossary.md#hosted-world) module | `source/game/<module>/tests` |
-| `company_expeditions`, `company_stargates_ports` | The `company` module's cases that start the stargates world, minutes each in a Debug build: the expeditions' file, and three port cases. Suites of their own so they run beside `company`, which runs every other case; unlabelled, so the gate runs them | `source/game/company/tests` |
+| `company_expeditions`, `company_stargates_ports` | The `company` module's cases that start the stargates world, minutes each in a Debug build: the expeditions' file, and three port cases. Suites of their own so they run beside `company`, which runs every other case; unlabelled, so the gate runs them. All three are [sharded](#sharded-suites) | `source/game/company/tests` |
+| `shard_runner_empty_shard`, `_cannot_count`, `_failed_case` | The [sharded suites](#sharded-suites)' runner, `cmake/RunShard.cmake`: a shard past the last case passes, one that cannot count the cases or whose case fails fails | `source/test` |
 | `effects` | The effect catalogue against the shipped tree, and a hull's stats from it | `source/test/EffectsIntegrationTests.cpp` |
 | `client_model` | The graphical client's model: the first loop played through it, Phestos to Briseis, with no window | `source/apps/client/tests` |
 | `client_screens`, `client_strings`, `client_smoke` | The client's screens loaded with no problem in each language, every string key in all four languages with English's placeholders, and the engine's render test played by the client offscreen on lavapipe, its cooked model drawn by meshlets. Not in `clang-notui` | `source/apps/client` |
@@ -108,6 +109,26 @@ suites live in `source/test/`.
 in `clang-release` on Lythir, the machine its figure was measured on. It fails when the journey
 takes over half as much again as that figure (`kJourneySeconds`). A change that makes the step
 dearer on purpose measures it again and moves the figure.
+
+### Sharded suites
+
+A suite of many slow cases is registered as CTest tests `<suite>/1` .. `<suite>/<n>` (`manifest_add_sharded_tests`,
+`cmake/ManifestModule.cmake`; `SHARDS` in `manifest_add_module`), so CTest runs its cases side by side:
+`company` in 12, `company_expeditions` in 22 (a case each) and `company_stargates_ports` in 3. A shard is
+`cmake/RunShard.cmake`: it asks the test executable how many cases its filters select (`--count`), then runs
+the ones numbered `i`, `i+n`, `i+2n`, ... each in a process of its own (`--first=k --last=k`, 0.2 s to start
+the stargates world). The names and the count are fixed at configure time, so a case added is run by a shard
+and the gate's `-R` selection of suites (which `affected.py` makes before the build) never goes stale; a
+change to the `company` module reaches every shard, they all run the one executable. Select a suite whole with
+`-R '^company/'`, or `'^company'` for all three. Doctest's own summary line counts the filtered cases in
+every shard (`test cases: 22 | 22 passed`), not the ones the shard ran: to count the cases run, compare the
+assertions (summed over the shards, they equal the unsharded suite's).
+
+A full `ctest -j 24` on the 3900X (Debug, every suite) took 956 s with the three suites whole, set by
+`company_expeditions` alone (955 s), and 224 to 267 s sharded, set by the longest single case (a port case,
+about 160 to 220 s with the machine full, the fixtures' singles ~150 s). The suites left over 100 s are single
+cases (`fixture_*`) or too even to gain from it (`trade`, `client_model`, `travel`: the run is bound by
+total CPU now, about 3,800 core-seconds over 24 threads).
 
 ## The gate
 

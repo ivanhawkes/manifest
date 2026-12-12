@@ -6,6 +6,19 @@ target_compile_definitions(manifest_effects_tests PRIVATE MANIFEST_MOD_DIRECTORY
 add_dependencies(manifest_effects_tests manifest_mod)
 add_test(NAME effects COMMAND manifest_effects_tests)
 
+# cmake/RunShard.cmake, the runner of the sharded suites (manifest_add_sharded_tests): a shard past the last
+# case runs none and passes; one that cannot count the cases, or whose case fails, fails.
+set(MANIFEST_SHARD_RUNNER -P ${PROJECT_SOURCE_DIR}/cmake/RunShard.cmake)
+set(MANIFEST_SHARD_FAILS_A_CASE ${BASH_PROGRAM} -c
+    "[[ \"$*\" == *--count* ]] && echo 'passing the current filters: 1' || exit 1" shard)
+add_test(NAME shard_runner_empty_shard
+    COMMAND ${CMAKE_COMMAND} -DSHARD=99 -DSHARDS=100 ${MANIFEST_SHARD_RUNNER} $<TARGET_FILE:manifest_effects_tests>)
+add_test(NAME shard_runner_cannot_count COMMAND ${CMAKE_COMMAND} -DSHARD=1 -DSHARDS=1 ${MANIFEST_SHARD_RUNNER}
+    ${CMAKE_COMMAND} -E false)
+add_test(NAME shard_runner_failed_case COMMAND ${CMAKE_COMMAND} -DSHARD=1 -DSHARDS=1 ${MANIFEST_SHARD_RUNNER}
+    ${MANIFEST_SHARD_FAILS_A_CASE})
+set_tests_properties(shard_runner_cannot_count shard_runner_failed_case PROPERTIES WILL_FAIL TRUE)
+
 # The trading fixture's whole loop, from the directory and the pack (W09).
 add_executable(manifest_fixture_tests FixtureTests.cpp)
 target_link_libraries(manifest_fixture_tests PRIVATE Manifest::Game manifest_host Manifest::Space manifest_test_helpers doctest::doctest_with_main manifest_warnings)

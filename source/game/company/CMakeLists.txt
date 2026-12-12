@@ -2,7 +2,8 @@
 # one admission path (docs/companies.md, "The commands").
 # The cases that start the stargates world take minutes in a Debug build, so they are suites of their own,
 # run beside the rest: the expeditions' file, and the three port cases that host the world. `company` is
-# every case they do not match, so a case added or renamed still runs.
+# every case they do not match, so a case added or renamed still runs. Each of the three is sharded
+# (manifest_add_sharded_tests): CTest tests <suite>/1 .. <suite>/<shards>, the cases side by side.
 set(MANIFEST_COMPANY_EXPEDITIONS "*ExpeditionTests.cpp")
 set(MANIFEST_COMPANY_STARGATES_PORTS
 	"*public port is supplied by tender*,*sites serve can have a port built*,*An AI-run region starts its public port*")
@@ -27,6 +28,7 @@ manifest_add_module(company
 		tests/ConcessionTests.cpp
 		tests/ExpeditionTests.cpp
 		tests/PortTests.cpp
+	SHARDS 12
 	TEST_ARGUMENTS
 		"--source-file-exclude=${MANIFEST_COMPANY_EXPEDITIONS}"
 		"--test-case-exclude=${MANIFEST_COMPANY_STARGATES_PORTS}"
@@ -43,8 +45,8 @@ if(TARGET manifest_company_tests)
 	target_link_libraries(manifest_company_tests PRIVATE manifest_host manifest_query Jettison::Vfs)
 	target_compile_definitions(manifest_company_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
 	add_dependencies(manifest_company_tests manifest_pack)
-	add_test(NAME company_expeditions COMMAND manifest_company_tests
+	manifest_add_sharded_tests(company_expeditions manifest_company_tests 22
 		"--source-file=${MANIFEST_COMPANY_EXPEDITIONS}")
-	add_test(NAME company_stargates_ports COMMAND manifest_company_tests
+	manifest_add_sharded_tests(company_stargates_ports manifest_company_tests 3
 		"--test-case=${MANIFEST_COMPANY_STARGATES_PORTS}")
 endif()
