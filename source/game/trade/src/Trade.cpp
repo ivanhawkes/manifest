@@ -1624,8 +1624,7 @@ double PeopleIn(const Rules &rules, const Row &row, const World::Batch &batch)
 
 // Whether the batch of settlers would leave its region, of the given population, fewer people than
 // colony.emigrationFloor.
-bool Depopulates(
-    const Rules &rules, const Row &row, const World::Batch &batch, double population)
+bool Depopulates(const Rules &rules, const Row &row, const World::Batch &batch, double population)
 {
 	return Emigrates(rules, row) &&
 	       population - PeopleIn(rules, row, batch) < rules.pContent->tuning.colony.emigrationFloor;
@@ -1709,7 +1708,8 @@ struct Worked
 	std::optional<Ledger> ledger;
 	std::vector<EconomyEvent> events;
 
-	// The region's people as the production leaves them, fewer by those the settlers it finished left (L90).
+	// The region's people as the production leaves them, fewer by those the settlers it finished left
+	// (L90).
 	std::optional<double> population;
 };
 
@@ -2744,7 +2744,12 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 				        rules, row, [&](const std::string &itemId)
 				        { return Available(registry, employer, row.venueId, itemId); });
 				    due = planned && startable &&
-				          !Depopulates(registry, rules, economy, row, *planned) &&
+				          !Depopulates(
+				              rules, row, *planned,
+				              registry
+				                  .get<const World::Region>(
+				                      rules.identities.Require(Kind::Region, economy.regionId))
+				                  .population) &&
 				          !Glutted(
 				              registry, rules, economy, row, planned->totes,
 				              Available(registry, employer, row.venueId, row.itemId)) &&
