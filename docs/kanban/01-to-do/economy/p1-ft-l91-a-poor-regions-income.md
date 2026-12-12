@@ -51,7 +51,7 @@ The user's rule (L79): every region can survive, and develop through each age, w
   it a step; with their funds, or with its treasury under its reserve, none) and in `fixture_climb`, its first case
   now run to day 150 with the treasury kept over nine tenths of the reserve after the climb.
 
-**Decided:** [D-173](../../../decision-ledger.md#d-173), best guesses for the user's review.
+**Decided:** [D-175](../../../decision-ledger.md#d-175), best guesses for the user's review.
 
 **Pins:** none moved; the suites the economy reaches passed as they were.
 

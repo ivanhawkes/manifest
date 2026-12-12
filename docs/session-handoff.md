@@ -90,7 +90,7 @@ holds the queued Codex module reviews.
   `fixture_governance`'s and `fixture_development`'s pins moved with the basic income. What such a region lives
   on after its climb is [L91](kanban/01-to-do/economy/p1-ft-l91-a-poor-regions-income.md).
 - **Lane D, `l91-poor-income` (2026-12-13, not yet merged; L91 stays in to-do):**
-  [D-173](decision-ledger.md#d-173), best guesses for the user's review: an AI governor's basic income is paid only
+  [D-175](decision-ledger.md#d-175), best guesses for the user's review: an AI governor's basic income is paid only
   from what its treasury holds over its reserve, so it no longer spends the reserve and drives the wage tax to half
   (`fixture_climb`, now run to day 150, keeps 0.94 million of its million), and it rises too while its people hold
   less than a day of their essentials. No pin moved. The climb world's region still cannot live on its wages,

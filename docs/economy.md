@@ -315,7 +315,7 @@ while its people work at less than 95% of their full rate and more money would b
 unable to afford all the optional goods it wants or all of them together holding less than a day of their essentials
 at the asks; 100 less while at more than 98% or while neither is so; and never more than what its treasury holds over
 the [reserve its wage tax steers to](#a-regions-wage-tax) could pay for 30 days ([D-172](decision-ledger.md#d-172),
-[D-173](decision-ledger.md#d-173)). Raised while what held its people's work
+[D-175](decision-ledger.md#d-175)). Raised while what held its people's work
 down was something money cannot buy, variety or public works, it ran at the most until the treasury was spent. The regions screen of the [client](client.md) shows every region's, and the player
 sets their own there or with the console's `income` command.
 
