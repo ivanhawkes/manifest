@@ -430,22 +430,25 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 }
 
 
+// The sender's company: the one its principal owns, a principal owning at most one (D-122), or null.
+entt::entity CompanyOf(const entt::registry &registry, const Actor &actor)
+{
+	for (const auto [entity, owned] : registry.view<const World::Company>().each())
+		if (owned.principalId == actor.id)
+			return entity;
+	return entt::null;
+}
+
+
 Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &claim)
 {
 	entt::registry &registry = world.Registry();
-	entt::entity company = entt::null;
-	std::string companyId;
-	for (const auto [entity, owned, identity] :
-	     registry.view<const World::Company, const World::Identity>().each())
-		if (owned.principalId == actor.id)
-		{
-			company = entity;
-			companyId = identity.id;
-		}
+	const entt::entity company = CompanyOf(registry, actor);
 	const auto grant =
 	    std::ranges::find(rules.scenario.grants, claim.grantId, &Content::GrantDefinition::grantId);
 	if (company == entt::null || grant == rules.scenario.grants.end())
 		return Result::UnknownTarget;
+	const std::string &companyId = registry.get<const World::Identity>(company).id;
 	if (const auto *pClaims = registry.try_get<const World::Claims>(company);
 	    pClaims && std::ranges::find(pClaims->grants, claim.grantId) != pClaims->grants.end())
 		return Result::AlreadyClaimed;
@@ -644,18 +647,11 @@ bool Owes(const entt::registry &registry, entt::entity company, const std::strin
 Result Applied(SimWorld &world, const Rules &rules, const Actor &actor, const Apply &apply)
 {
 	entt::registry &registry = world.Registry();
-	entt::entity company = entt::null;
-	std::string companyId;
-	for (const auto [entity, owned, identity] :
-	     registry.view<const World::Company, const World::Identity>().each())
-		if (owned.principalId == actor.id)
-		{
-			company = entity;
-			companyId = identity.id;
-		}
+	const entt::entity company = CompanyOf(registry, actor);
 	const entt::entity polity = PolityOf(registry, rules, apply.organisationId);
 	if (company == entt::null || polity == entt::null)
 		return Result::UnknownTarget;
+	const std::string &companyId = registry.get<const World::Identity>(company).id;
 	if (!registry.get<const World::Organisation>(polity).principalId.empty())
 		return Result::NotAuthorised;
 	const auto *pHeld = registry.try_get<const World::Licences>(company);
