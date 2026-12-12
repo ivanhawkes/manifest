@@ -105,6 +105,14 @@ void RegisterTypes()
 		    .Field<&Query::PortView::venueId>("venueId", kSaved)
 		    .Field<&Query::PortView::construction>("construction", kSaved)
 		    .Field<&Query::PortView::delivered>("delivered", kSaved);
+		RegisterType<Query::DepositsView>("Manifest.Query.DepositsView")
+		    .Field<&Query::DepositsView::regionId>("regionId", kSaved)
+		    .Field<&Query::DepositsView::deposits>("deposits", kSaved)
+		    .Field<&Query::DepositsView::concession>("concession", kSaved);
+		RegisterType<Query::ExtractionView>("Manifest.Query.ExtractionView")
+		    .Field<&Query::ExtractionView::extractionId>("extractionId", kSaved)
+		    .Field<&Query::ExtractionView::extraction>("extraction", kSaved)
+		    .Field<&Query::ExtractionView::delivered>("delivered", kSaved);
 		RegisterType<Query::Snapshot>("Manifest.Query.Snapshot")
 		    .Field<&Query::Snapshot::step>("step", kSaved)
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)
@@ -113,7 +121,10 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::tendersAt>("tendersAt", kSaved)
 		    .Field<&Query::Snapshot::regions>("regions", kSaved)
 		    .Field<&Query::Snapshot::gates>("gates", kSaved)
-		    .Field<&Query::Snapshot::ports>("ports", kSaved);
+		    .Field<&Query::Snapshot::ports>("ports", kSaved)
+		    .Field<&Query::Snapshot::running>("running", kSaved)
+		    .Field<&Query::Snapshot::deposits>("deposits", kSaved)
+		    .Field<&Query::Snapshot::extractions>("extractions", kSaved);
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")
 		    .Value<Role::Moderator>("Moderator")

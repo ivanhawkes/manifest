@@ -3,6 +3,7 @@
 #include <manifest/host/Journal.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -25,8 +26,10 @@
 
 #include <manifest/command/Requests.h>
 #include <manifest/company/Company.h>
+#include <manifest/host/RunningTime.h>
 #include <manifest/host/Start.h>
 #include <manifest/host/WorldDirectory.h>
+#include <manifest/world/State.h>
 
 namespace
 {
@@ -356,6 +359,79 @@ TEST_CASE("A world recovered is the one that ran as its last flush left it, and 
 	journal.Advance(again.world, 1);
 	again.Take(1);
 	CHECK_THROWS_AS(journal.Advance(again.world, 1), std::logic_error);
+}
+
+
+TEST_CASE(
+    "The running clock is the host's observations, written with the steps they cover: it survives a "
+    "stop and a crash, never goes back, counts no downtime, and a replay reads no clock")
+{
+	using namespace std::chrono_literals;
+	const Scratch scratch;
+
+	// A flush every hundred steps, and no snapshot. Any time point will do: the test is the clock.
+	const Host::Cadence cadence{100, 1'000'000};
+	const Host::RunningTime::Clock::time_point started{};
+	const auto running = [](Hosted &hosted)
+	{
+		const Manifest::Host::Services services = Host::HostedServices(*hosted.pSession);
+		const entt::entity clock = services.identities.Find(
+		    Manifest::World::Kind::Clock, std::string{Manifest::World::kRunningClockId});
+		return clock == entt::null
+		           ? std::uint64_t{0}
+		           : hosted.world.Registry().get<Manifest::World::RunningClock>(clock).milliseconds;
+	};
+	{
+		Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, hosted.Identity(), cadence};
+		Host::RunningTime host{started};
+
+		// Observed only as a flush is due, and written in its batch.
+		const auto observe = [&](Host::RunningTime::Clock::time_point now)
+		{ return [&, now] { (void)host.Observe(hosted.world, hosted.requests, now); }; };
+		journal.Advance(hosted.world, 50, observe(started + 1s));
+		CHECK(running(hosted) == 0);
+		journal.Advance(hosted.world, 100, observe(started + 2500ms));
+		CHECK(journal.Head() == 1);
+		CHECK(running(hosted) == 2500);
+
+		// A sub-millisecond, or a time before the last, observes nothing.
+		CHECK_FALSE(host.Observe(hosted.world, hosted.requests, started + 2500ms + 999us));
+		CHECK_FALSE(host.Observe(hosted.world, hosted.requests, started));
+
+		// Run and never flushed: a crash loses it, its running time with it.
+		journal.Advance(hosted.world, 10, observe(started + 3s));
+		CHECK(host.Observe(hosted.world, hosted.requests, started + 3s));
+		journal.Advance(hosted.world, 1);
+		CHECK(running(hosted) == 3000);
+		CHECK(journal.Head() == 1);
+	}
+	{
+		// Replayed from the journal, with no host clock at all.
+		Hosted again;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, again.Identity(), cadence};
+		journal.Recover(again.world);
+		CHECK(running(again) == 2500);
+
+		// An hour down is not running: the host counts from its start again.
+		Host::RunningTime host{started + 1h};
+		journal.Advance(
+		    again.world, 100,
+		    [&] { (void)host.Observe(again.world, again.requests, started + 1h + 500ms); });
+		CHECK(running(again) == 3000);
+
+		// A clean stop keeps the time run to it.
+		CHECK(host.Observe(again.world, again.requests, started + 1h + 800ms));
+		journal.Stop(again.world);
+		CHECK(running(again) == 3300);
+	}
+	Hosted last;
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+	const Host::Journal journal{directory, last.Identity(), cadence};
+	journal.Recover(last.world);
+	CHECK(running(last) == 3300);
 }
 
 

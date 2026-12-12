@@ -484,6 +484,16 @@ struct ConcessionTuning
 	double termHours{0.0};
 };
 
+// A frontier extraction project (L06, D-160): the equipment delivered to start it, consumed when all is
+// in, the credits its company pays each simulation day it works, and the totes it takes from its
+// region's reserves each simulation hour.
+struct ExtractionTuning
+{
+	std::vector<ItemTotes> inputs;
+	std::int64_t upkeep{0};
+	std::uint64_t totesPerHour{0};
+};
+
 // Tenders' terms and bounds (D-101). Windows are whole simulation days: those an issuer may set, and
 // those an AI issuer sets.
 struct ProcurementTuning
@@ -694,6 +704,7 @@ struct TuningDefinition
 	PortTuning ports;
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
+	ExtractionTuning extraction;
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
 	RanksTuning ranks;
@@ -807,6 +818,12 @@ struct RegionDefinition
 
 	// Its government's corruption trait in [0, 1] (L02); procurement.corruption where none is given.
 	std::optional<double> corruption;
+
+	// Whether it is on the frontier (L06, D-018): its port's company is granted a concession over its
+	// deposits. Its deposits: the reserves left in its ground by item, each once, separate from what
+	// its employer produces; past exploitation is authored as a depleted reserve.
+	bool frontier{false};
+	std::vector<ItemTotes> deposits;
 };
 
 struct RegionSelection

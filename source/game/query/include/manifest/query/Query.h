@@ -193,6 +193,29 @@ struct PortView
 	bool operator==(const PortView &) const = default;
 };
 
+// A region's ground as every player sees it (L06): its reserves left, whether it is on the frontier
+// with the term of running time a port there would be granted, published before anyone builds, and
+// its concession once granted, one with an empty ID before.
+struct DepositsView
+{
+	std::string regionId;
+	World::Deposits deposits;
+	World::Concession concession{};
+
+	bool operator==(const DepositsView &) const = default;
+};
+
+// A company's extraction project as every player sees it (L06): its ID and record, and the equipment
+// delivered to it while it is gathered, by (venue, item).
+struct ExtractionView
+{
+	std::string extractionId;
+	World::Extraction extraction;
+	std::vector<World::Holding> delivered{};
+
+	bool operator==(const ExtractionView &) const = default;
+};
+
 // What an actor may see of the hosted world, copied out at a completed step: nothing in it refers
 // back into the world, so a later step changes the next snapshot and never this one. Its markets are
 // the world's one published set, each live in its place where a ship of the player's fleet is docked
@@ -222,6 +245,12 @@ struct Snapshot
 
 	// Every port site held or built on, by venue ID; one open is in none.
 	std::vector<PortView> ports{};
+
+	// The world's running clock (L06), in milliseconds; every region with deposits, by ID; and every
+	// extraction project, by ID.
+	std::uint64_t running{0};
+	std::vector<DepositsView> deposits{};
+	std::vector<ExtractionView> extractions{};
 
 	bool operator==(const Snapshot &) const = default;
 };

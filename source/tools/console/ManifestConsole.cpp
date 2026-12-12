@@ -713,6 +713,14 @@ void ManifestConsole::RegisterCommands()
 	    "(abandon <site>); the principal only when not connected",
 	    1, 4, [this](Arguments arguments) { return CommandPort(arguments); });
 	RegisterCommand(
+	    "concession",
+	    "concession state|start|deliver [principal] [operands]: the running clock, the frontier's "
+	    "deposits and concessions and each extraction project, from the snapshot (state); or queues "
+	    "a company's extraction project in a region, its haul received at a venue serving it (start "
+	    "<region> <company> <venue>), or the delivery of its equipment from a ship docked at a venue "
+	    "serving its region (deliver <extraction> <ship>); the principal only when not connected",
+	    1, 5, [this](Arguments arguments) { return CommandConcession(arguments); });
+	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
 	    [this](Arguments arguments) { return CommandBook(arguments); });
 	RegisterCommand(
@@ -1711,6 +1719,92 @@ std::string ManifestConsole::Ports(const std::string &principalId)
 		if (held.reserved > 0)
 			text += std::format(", {} credits held", held.reserved);
 		for (const World::Holding &holding : view->delivered)
+			text += std::format(
+			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);
+	}
+	return text;
+}
+
+
+std::string ManifestConsole::CommandConcession(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	const auto operands = [&](std::span<const std::string_view> names)
+	{ return Operands(arguments, 1, std::format("concession {}", verb), names, 0); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{ return Queue(arguments, 1, command, Company::kVersion, Encode(payload, Company::kVersion)); };
+	if (verb == "state")
+	{
+		(void)operands({});
+		return Concessions(m_pRemote ? std::string{} : arguments[1]);
+	}
+	if (verb == "start")
+	{
+		constexpr std::array<std::string_view, 3> kNames{"region", "company", "venue"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kStartExtraction, Company::StartExtraction{o[0], o[1], o[2]});
+	}
+	if (verb == "deliver")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"extraction", "ship"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kDeliverExtraction, Company::DeliverExtraction{o[0], o[1]});
+	}
+	throw std::runtime_error{std::format("expected state, start or deliver, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::Concessions(const std::string &principalId)
+{
+	const auto seen = SnapshotFor(principalId);
+	if (!seen)
+		return std::string{kNoSnapshot};
+	const Query::Snapshot &snapshot = seen->first;
+	const Content::ExtractionTuning &tuning = seen->second->tuning.extraction;
+	constexpr double kMillisecondsPerHour = 3'600'000.0;
+	const auto hours = [](std::uint64_t milliseconds)
+	{ return static_cast<double>(milliseconds) / kMillisecondsPerHour; };
+	std::string text = std::format(
+	    "Running {:.2f} h. An extraction project takes {} totes an hour for {} credits a day, "
+	    "started with:",
+	    hours(snapshot.running), tuning.totesPerHour, tuning.upkeep);
+	for (const Content::ItemTotes &input : tuning.inputs)
+		text += std::format(" {} {}", input.totes, input.itemId);
+	for (const Query::DepositsView &view : snapshot.deposits)
+	{
+		text += std::format("\n  {}:", view.regionId);
+		for (const World::Lot &reserve : view.deposits.reserves)
+			text += std::format(" {} {}", reserve.totes, reserve.itemId);
+		if (!view.deposits.frontier)
+		{
+			text += ", the core";
+			continue;
+		}
+		const World::Concession &concession = view.concession;
+		if (concession.id.empty())
+			text += std::format(
+			    ", frontier: its first port's company is granted {:.2f} h",
+			    hours(view.deposits.termMilliseconds));
+		else
+			text += std::format(
+			    ", {} to {}, granted at {:.2f} h, {:.2f} h left, revision {}{}", concession.id,
+			    concession.companyId, hours(concession.grantedAt),
+			    hours(concession.remainingMilliseconds), concession.revision,
+			    concession.Exclusive() ? ", exclusive" : ", spent: open to all");
+	}
+	for (const Query::ExtractionView &view : snapshot.extractions)
+	{
+		const World::Extraction &extraction = view.extraction;
+		text += std::format(
+		    "\n  {}: {} in {} to {}, {}{}, extracted {}, received {}", view.extractionId,
+		    extraction.companyId, extraction.regionId, extraction.venueId,
+		    Jettison::Reflect::EnumName(extraction.phase), extraction.idle ? " (idle)" : "",
+		    extraction.extracted, extraction.received);
+		for (const World::Lot &lot : extraction.surface)
+			text += std::format(", {} {} on the surface", lot.totes, lot.itemId);
+		for (const World::Lot &lot : extraction.transit)
+			text += std::format(", {} {} in transit", lot.totes, lot.itemId);
+		for (const World::Holding &holding : view.delivered)
 			text += std::format(
 			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);
 	}

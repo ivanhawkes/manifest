@@ -56,31 +56,6 @@ const Content::VenueDefinition *SiteOf(const PortRules &rules, std::string_view 
 }
 
 
-// Adds the totes to the stock's holding of the item at the venue, at most what its warehouse there has
-// room for.
-void Add(
-    World::Stock &stock, const std::string &venueId, const std::string &itemId, std::uint64_t totes)
-{
-	const World::HoldingKey key{venueId, itemId};
-	const auto holding = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
-	if (holding != stock.holdings.end() && World::KeyOf(*holding) == key)
-		holding->available +=
-		    std::min(totes, Core::kMaxWarehouseTotes - holding->available - holding->reserved);
-	else
-		stock.holdings.insert(holding, {venueId, itemId, std::min(totes, Core::kMaxWarehouseTotes), 0});
-}
-
-
-// The totes of the item the stock holds, at every venue.
-std::uint64_t Held(const World::Stock &stock, std::string_view itemId)
-{
-	std::uint64_t held = 0;
-	for (const World::Holding &holding : stock.holdings)
-		held += holding.itemId == itemId ? holding.available : 0;
-	return held;
-}
-
-
 // Closes the site's construction unbuilt, abandoned or past its deadline: the credits held less the
 // share of its work done back to its company, the goods it was delivered to the company's stock where
 // they were delivered, and the site open again.
@@ -109,7 +84,7 @@ void Close(SimWorld &world, const PortRules &rules, entt::entity market, std::st
 		World::Stock &owned =
 		    registry.get<World::Stock>(rules.identities.Require(Kind::Company, construction.companyId));
 		for (const World::Holding &holding : pDelivered->holdings)
-			Add(owned, holding.venueId, holding.itemId, holding.available);
+			(void)AddTotes(owned, holding.venueId, holding.itemId, holding.available);
 	}
 	registry.remove<World::Construction, World::Stock>(market);
 	world.Events().Emit(
@@ -158,6 +133,7 @@ void Build(
 		(void)Travel::OpenStation(world, rules.fleet, site);
 	world.Events().Emit(
 	    World::Activity{.what = "port-built", .companyId = companyId, .placeId = site.venueId});
+	GrantConcession(world, rules.identities, site.site, companyId);
 }
 
 
@@ -181,7 +157,8 @@ void Advance(SimWorld &world, const PortRules &rules)
 		        rules.tuning.inputs,
 		        [&](const Content::ItemTotes &input)
 		        {
-			        return Held(registry.get<const World::Stock>(market), input.itemId) >= input.totes;
+			        return HeldTotes(registry.get<const World::Stock>(market), input.itemId) >=
+			               input.totes;
 		        }))
 		{
 			registry.remove<World::Stock>(market);
@@ -293,11 +270,11 @@ Result Delivered(
 	for (const Content::ItemTotes &input : rules.tuning.inputs)
 	{
 		const auto lot = std::ranges::find(cargo.lots, input.itemId, &World::Lot::itemId);
-		const std::uint64_t held = Held(stock, input.itemId);
+		const std::uint64_t held = HeldTotes(stock, input.itemId);
 		if (lot == cargo.lots.end() || held >= input.totes)
 			continue;
 		const std::uint64_t accepted = std::min(lot->totes, input.totes - held);
-		Add(stock, record.dockedAt, input.itemId, accepted);
+		(void)AddTotes(stock, record.dockedAt, input.itemId, accepted);
 		lot->totes -= accepted;
 		if (lot->totes == 0)
 			cargo.lots.erase(lot);
@@ -338,6 +315,34 @@ Result Abandoned(
 } // namespace
 
 
+std::uint64_t AddTotes(
+    World::Stock &stock, const std::string &venueId, const std::string &itemId, std::uint64_t totes)
+{
+	const World::HoldingKey key{venueId, itemId};
+	const auto holding = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
+	if (holding != stock.holdings.end() && World::KeyOf(*holding) == key)
+	{
+		const std::uint64_t added =
+		    std::min(totes, Core::kMaxWarehouseTotes - holding->available - holding->reserved);
+		holding->available += added;
+		return added;
+	}
+	const std::uint64_t added = std::min(totes, Core::kMaxWarehouseTotes);
+	if (added > 0)
+		stock.holdings.insert(holding, {venueId, itemId, added, 0});
+	return added;
+}
+
+
+std::uint64_t HeldTotes(const World::Stock &stock, std::string_view itemId)
+{
+	std::uint64_t held = 0;
+	for (const World::Holding &holding : stock.holdings)
+		held += holding.itemId == itemId ? holding.available : 0;
+	return held;
+}
+
+
 void RegisterPorts(
     SimWorld &world, Command::Requests &requests, World::Identities &identities, Travel::Fleet &fleet,
     const Content::ContentSet &content)
@@ -367,15 +372,17 @@ void RegisterPorts(
 	world.RegisterSystem(
 	    {.name = std::string{kPortSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What building a port writes: its operator and terms, and its station on its rails.
+	     // What building a port writes: its operator and terms, its station on its rails, and its
+	     // region's concession.
 	     .access =
 	         Access::Of<
 	             World::Construction, World::Stock, World::Company, World::Organisation,
-	             World::Identity, World::Account, World::Broker>()
+	             World::Identity, World::Account, World::Broker, World::Region, World::Deposits,
+	             World::RunningClock>()
 	             .Writing<
 	                 World::Construction, World::Stock, World::Account, World::Broker, World::Terms,
-	                 Jettison::Dock::Platform, Jettison::Dock::Berth, Jettison::Physics::Body,
-	                 Jettison::Physics::OnRails, Jettison::Physics::LocalFrame,
+	                 World::Concession, Jettison::Dock::Platform, Jettison::Dock::Berth,
+	                 Jettison::Physics::Body, Jettison::Physics::OnRails, Jettison::Physics::LocalFrame,
 	                 Jettison::Sim::Transform, Jettison::Sim::InFrame>(),
 	     .after = {std::string{kPricingSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },

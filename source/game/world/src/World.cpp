@@ -78,6 +78,10 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Booking>();
 	world.RegisterComponent<Terms>();
 	world.RegisterComponent<Construction>();
+	world.RegisterComponent<RunningClock>();
+	world.RegisterComponent<Deposits>();
+	world.RegisterComponent<Concession>();
+	world.RegisterComponent<Extraction>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
@@ -115,6 +119,19 @@ void CreateInitialState(
 			facilities.facilities.push_back(
 			    {facility.facilityId, facility.kind.value(), facility.operational});
 		std::ranges::sort(facilities.facilities, {}, &Facility::facilityId);
+		if (region.frontier || !region.deposits.empty())
+		{
+			// The content set holds the term above 0 and within a century.
+			constexpr double kMillisecondsPerHour = 3'600'000.0;
+			Deposits &deposits = registry.emplace<Deposits>(
+			    created, region.frontier,
+			    region.frontier ? static_cast<std::uint64_t>(std::llround(
+			                          content.tuning.concessions.termHours * kMillisecondsPerHour))
+			                    : 0);
+			for (const Content::ItemTotes &reserve : region.deposits)
+				deposits.reserves.push_back({reserve.itemId, reserve.totes});
+			std::ranges::sort(deposits.reserves, {}, &Lot::itemId);
+		}
 		CreateAccount(world, identities, Kind::PublicAccount, region.regionId, region.publicFunds);
 		CreateAccount(
 		    world, identities, Kind::HouseholdAccount, region.regionId, region.householdFunds);

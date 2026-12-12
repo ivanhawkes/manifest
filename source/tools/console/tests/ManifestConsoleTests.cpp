@@ -1148,6 +1148,34 @@ TEST_CASE("Manifest console: the port sites in view, and a company's start, deli
 }
 
 
+TEST_CASE(
+    "Manifest console: the frontier's deposits and concessions in view, and a company's extraction")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	HostGovernance(session);
+	for (const std::string command :
+	     {"concession", "concession state", "concession start Ada RegionGlaukosSouth Company1",
+	      "concession nothing Ada", "concession deliver Ada Extraction1"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+
+	// The term is published before anyone builds: no port there, no concession, nothing to exploit.
+	const std::string state = Execute(session, "concession state Ada").text;
+	MANIFEST_CHECK_CONTAINS(state, "Running 0.00 h. An extraction project takes 1 totes an hour");
+	MANIFEST_CHECK_CONTAINS(state, "RegionCassiopeaLowlands: 0 ItemTin, the core");
+	MANIFEST_CHECK_CONTAINS(
+	    state,
+	    "RegionGlaukosSouth: 480 ItemTin, frontier: its first port's company is granted 72.00 h");
+	Execute(session, "concession start Ada RegionGlaukosSouth Company1 VenueJorvik");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.StartExtraction: Closed");
+	Execute(session, "concession deliver Ada Extraction1 Ship1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.DeliverExtraction: UnknownTarget");
+}
+
+
 namespace
 {
 #if defined(NDEBUG) && !__has_feature(address_sanitizer)

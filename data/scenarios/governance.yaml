@@ -75,6 +75,9 @@ regions:
     employerFunds: 1000000
     health: 100
     happiness: 100
+    # The frontier (L06): tin in its ground, which its port's company is granted a concession over.
+    frontier: true
+    deposits: [{itemId: ItemTin, totes: 480}]
   # The AI neighbours. Glaukos East knows smelting and has the workshop the Bronze project needs.
   - regionId: RegionGlaukosEast
     planetId: PlanetGlaukos
@@ -111,6 +114,8 @@ regions:
     employerFunds: 1000000
     health: 100
     happiness: 100
+    # The core: its tin worked out long ago (L06), what it still makes its employer's capacity alone.
+    deposits: [{itemId: ItemTin, totes: 0}]
 
 venues:
   # One public station serving all four Glaukos regions, each a separate economy.

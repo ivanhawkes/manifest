@@ -50,12 +50,19 @@ enum class Kind
 	// A company's sealed bid on a tender, by BidId (W12).
 	Bid,
 	// The performance security a tender's winner holds while its contract runs, by the tender's ID.
-	BondAccount
+	BondAccount,
+	// A frontier region's exploitation concession's ID (L06), issued with no entity of its own: it is
+	// on its region's. A company's extraction project there, by its issued ID, with its Stock while its
+	// equipment is delivered.
+	Concession,
+	Extraction,
+	// The world's running clock, one, by kRunningClockId, from its first observation.
+	Clock
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 21;
+inline constexpr std::size_t kKindCount = 24;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -1076,6 +1083,96 @@ struct Construction
 	bool operator==(const Construction &) const = default;
 };
 
+// The ID of the world's one Kind::Clock entity.
+inline constexpr std::string_view kRunningClockId = "Running";
+
+// The world's server-running clock (L06, D-160): the whole milliseconds the host has observed its world
+// running, never the simulation's steps. Only an administrator's observation advances it, a request
+// journalled and replayed as it ran, so it never goes back and a replay never reads a machine's clock;
+// startup, recovery, stopping and downtime are not running.
+struct RunningClock
+{
+	std::uint64_t milliseconds{0};
+
+	bool operator==(const RunningClock &) const = default;
+};
+
+// What a region's ground holds (L06, D-018), on its entity from the scenario: whether it is frontier,
+// a classification no rename or governor changes, with the term of running time, in milliseconds, its
+// concession is granted for, published from the world's start (concessions.termHours), 0 for a region
+// not on the frontier; and its remaining reserves by item, each once in item order, separate from what
+// its employer produces. Authored, past exploitation as depleted reserves; extraction takes from them
+// and nothing replenishes them.
+struct Deposits
+{
+	bool frontier{false};
+	std::uint64_t termMilliseconds{0};
+	std::vector<Lot> reserves;
+
+	bool operator==(const Deposits &) const = default;
+};
+
+// A frontier region's exploitation concession (L06, D-030, D-160), on the region's entity from the step
+// its first port is built: its ID, issued as a Kind::Concession's, the planet and region, the company
+// it was granted to,
+// which keeps it whoever operates the port, its scope (the region's reserves' items, in item order),
+// the term it was granted for and the running clock at the grant, both in milliseconds of running
+// time, and the term still to run. Exclusive while any remains: no other company may exploit the
+// region. Spent, the region is open to all, for good: nothing renews or extends it. Its revision
+// rises with each change.
+struct Concession
+{
+	std::string id;
+	std::string planetId;
+	std::string regionId;
+	std::string companyId;
+	std::vector<std::string> scope;
+	std::uint64_t termMilliseconds{0};
+	std::uint64_t grantedAt{0};
+	std::uint64_t remainingMilliseconds{0};
+	std::uint32_t revision{0};
+
+	bool operator==(const Concession &) const = default;
+
+	bool Exclusive() const
+	{
+		return remainingMilliseconds > 0;
+	}
+};
+
+enum class ExtractionPhase
+{
+	// Its equipment being delivered, into its Stock at the venues it was delivered at.
+	Gathering,
+	// Its equipment consumed: extracting each hour, its upkeep paid each day.
+	Working,
+	// Its region's reserves gone and its last haul received: it does nothing more and costs nothing.
+	Exhausted
+};
+
+inline constexpr std::size_t kExtractionPhaseCount = 3;
+
+// A company's extraction project in a frontier region (L06, D-160), its own Kind::Extraction entity:
+// the company, the region and the venue serving it whose warehouse its haul goes to. Working, each
+// hour the haul in transit is received into the company's Stock at that venue, what is on the surface
+// goes into transit, and its reserves give up to extraction.totesPerHour to the surface; idle for a
+// day whose upkeep its company could not pay. What it has taken from the reserves and what the venue
+// has received, all told, in totes.
+struct Extraction
+{
+	std::string companyId;
+	std::string regionId;
+	std::string venueId;
+	ExtractionPhase phase{ExtractionPhase::Gathering};
+	bool idle{false};
+	std::vector<Lot> surface{};
+	std::vector<Lot> transit{};
+	std::uint64_t extracted{0};
+	std::uint64_t received{0};
+
+	bool operator==(const Extraction &) const = default;
+};
+
 // A booking's price at a venue's fees and terms (World::PriceOf).
 struct BookingPrice
 {
@@ -1310,6 +1407,12 @@ std::optional<std::string> Broken(const Booking &booking);
 std::optional<std::string> Broken(const Terms &terms);
 
 std::optional<std::string> Broken(const Construction &construction);
+
+std::optional<std::string> Broken(const Deposits &deposits);
+
+std::optional<std::string> Broken(const Concession &concession);
+
+std::optional<std::string> Broken(const Extraction &extraction);
 
 std::optional<std::string> Broken(const Debts &debts);
 

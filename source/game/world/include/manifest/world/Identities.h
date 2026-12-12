@@ -52,11 +52,11 @@ class Identities final : public Jettison::Sim::WorldService
 	// Null when the world has no such entity.
 	entt::entity Find(Kind kind, const std::string &id) const;
 
-	// An ID for a new Principal, Company, Organisation, Ship or Order, "<Kind>n" with n counting from
-	// 1, skipping any the kind already has, and never handed out twice, across saves. The number is
-	// spent here, so a caller checks everything that could reject the action first. None once the
-	// kind's counter is exhausted. A kind that is not issued (a region, an account) is a programming
-	// error.
+	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession or Extraction,
+	// "<Kind>n" with n counting from 1, skipping any the kind already has, and never handed out twice,
+	// across saves. The number is spent here, so a caller checks everything that could reject the
+	// action first. None once the kind's counter is exhausted. A kind that is not issued (a region, an
+	// account) is a programming error.
 	std::optional<std::string> Issue(Kind kind);
 
 	// Find, for an entity the world must hold: a miss is a programming error.
@@ -179,8 +179,13 @@ class Identities final : public Jettison::Sim::WorldService
 	// BondAccount or to no company, or closed with either; a TenderAccount or BondAccount of no tender;
 	// and a Bid that breaks its rules, of no company, or on no open tender or past its budget, or not
 	// by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or past
-	// the highest arrears rate. What depends on a feature's own content, a project's needs and a tote's
-	// size, is that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
+	// the highest arrears rate; a running clock but the world's one; Deposits that break their rules or
+	// in no region; a Concession that breaks its rules, on other than its own frontier region, of a
+	// company the world does not hold, its ID given twice, or run longer than the running clock; and an
+	// Extraction that breaks its rules, in a region with no deposits, of no company the world holds, or
+	// with a Stock other than while Gathering (L06). What depends on a feature's own content, a
+	// project's needs and a tote's size, is that feature's load check
+	// (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;

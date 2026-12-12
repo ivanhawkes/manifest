@@ -215,6 +215,14 @@ class ManifestConsole
 	std::optional<std::pair<Query::Snapshot, const Content::ContentSet *>> SnapshotFor(
 	    const std::string &principalId);
 
+	// The frontier's concessions and extraction (L06): start and deliver queued, and the regions'
+	// deposits, concessions and extraction projects the principal's snapshot shows (Concessions).
+	std::string CommandConcession(Arguments arguments);
+
+	// The running clock, each region with deposits, its concession, and each extraction project, from
+	// the principal's snapshot when hosted, or the server's latest when connected.
+	std::string Concessions(const std::string &principalId);
+
 	std::string CommandBook(Arguments arguments);
 
 	std::string CommandStep(Arguments arguments);

@@ -1,5 +1,6 @@
 #include <manifest/world/Identities.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -27,7 +28,9 @@ std::string_view IssuedPrefix(Kind kind)
 		case Kind::Organisation:
 		case Kind::Ship:
 		case Kind::Order:
-		case Kind::Tender: return Jettison::Reflect::EnumName(kind);
+		case Kind::Tender:
+		case Kind::Concession:
+		case Kind::Extraction: return Jettison::Reflect::EnumName(kind);
 		default: return {};
 	}
 }
@@ -213,6 +216,57 @@ std::any Identities::Prepare(
 			        "a port is built on no venue's market, by '{}', a company the world does not hold, "
 			        "or holds goods other than while they are delivered",
 			        construction.companyId));
+	}
+	std::uint64_t running = 0;
+	for (const auto [entity, clock] : loaded.view<const RunningClock>().each())
+	{
+		const auto *pIdentity = loaded.try_get<const Identity>(entity);
+		if (!pIdentity || pIdentity->kind != Kind::Clock || pIdentity->id != kRunningClockId)
+			reader.Fail("a running clock is not the world's one");
+		running = clock.milliseconds;
+	}
+	for (const auto [entity, deposits] : loaded.view<const Deposits>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(deposits))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Region>(entity))
+			reader.Fail("deposits lie in no region");
+	}
+	std::set<std::string_view> conceded;
+	for (const auto [entity, identity, concession] :
+	     loaded.view<const Identity, const Concession>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(concession))
+			reader.Fail(*problem);
+		const auto *pDeposits = loaded.try_get<const Deposits>(entity);
+		if (identity.kind != Kind::Region || identity.id != concession.regionId || !pDeposits ||
+		    !pDeposits->frontier || !index.contains({Kind::Company, concession.companyId}) ||
+		    !conceded.insert(concession.id).second ||
+		    concession.termMilliseconds - concession.remainingMilliseconds >
+		        running - std::min(running, concession.grantedAt) ||
+		    concession.grantedAt > running)
+			reader.Fail(
+			    std::format(
+			        "concession '{}' is on no frontier region's entity or not its own, to a company "
+			        "the "
+			        "world does not hold, an ID given twice, or has run longer than the running clock",
+			        concession.id));
+	}
+	for (const auto [entity, identity, extraction] :
+	     loaded.view<const Identity, const Extraction>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(extraction))
+			reader.Fail(*problem);
+		const auto region = index.find({Kind::Region, extraction.regionId});
+		if (identity.kind != Kind::Extraction || region == index.end() ||
+		    !loaded.all_of<Deposits>(region->second) ||
+		    !index.contains({Kind::Company, extraction.companyId}) ||
+		    loaded.all_of<Stock>(entity) != (extraction.phase == ExtractionPhase::Gathering))
+			reader.Fail(
+			    std::format(
+			        "extraction '{}' is in a region with no deposits, of a company the world does not "
+			        "hold, or holds equipment other than while it is delivered",
+			        identity.id));
 	}
 	for (const auto [entity, debts] : loaded.view<const Debts>().each())
 	{

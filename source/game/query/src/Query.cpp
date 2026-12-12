@@ -166,6 +166,26 @@ Snapshot Observe(
 			view.construction.reserved = 0;
 	}
 	std::ranges::sort(snapshot.ports, {}, &PortView::venueId);
+	for (const auto &[entity, clock] : registry.view<const World::RunningClock>().each())
+		snapshot.running = clock.milliseconds;
+	for (const auto &[entity, identity, deposits] :
+	     registry.view<const World::Identity, const World::Deposits>().each())
+	{
+		const auto *pConcession = registry.try_get<const World::Concession>(entity);
+		snapshot.deposits.push_back(
+		    {identity.id, deposits, pConcession ? *pConcession : World::Concession{}});
+	}
+	std::ranges::sort(snapshot.deposits, {}, &DepositsView::regionId);
+	for (const auto &[entity, identity, extraction] :
+	     registry.view<const World::Identity, const World::Extraction>().each())
+	{
+		ExtractionView &view = snapshot.extractions.emplace_back(identity.id, extraction);
+		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
+			view.delivered = pStock->holdings;
+	}
+	std::ranges::sort(
+	    snapshot.extractions, {}, [](const ExtractionView &view)
+	    { return World::IssuedNumber(World::Kind::Extraction, view.extractionId).value_or(0); });
 
 	std::set<std::string_view> bidOn;
 	for (const CompanyView &company : snapshot.companies)

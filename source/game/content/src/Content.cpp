@@ -708,6 +708,13 @@ constexpr double kMostBookingHours = 365.0 * 24.0;
 // The longest a port may take to build: a century.
 constexpr std::uint32_t kMostPortDays = 36'500;
 
+// The longest a concession's term may be, in hours: a century, well within its milliseconds' count.
+constexpr double kMostConcessionHours = 876'000.0;
+
+// The most totes a region's reserve of an item may hold, and an extraction may take an hour: past any
+// world's trade, and far within the counts they are kept in.
+constexpr std::uint64_t kMostReserveTotes = 1'000'000'000'000;
+
 
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
@@ -1107,7 +1114,15 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.brokers.spreadBps >= 0 && tuning.brokers.spreadBps < Core::kHalfSpreadScale,
 		    "brokers.spreadBps", std::format("must be in [0, {})", Core::kHalfSpreadScale));
 		checker.Require(
-		    FinitePositive(tuning.concessions.termHours), "concessions.termHours", "must be above 0");
+		    FinitePositive(tuning.concessions.termHours) &&
+		        tuning.concessions.termHours <= kMostConcessionHours,
+		    "concessions.termHours", "must be above 0 and at most a century");
+		const ExtractionTuning &extraction = tuning.extraction;
+		checker.Require(
+		    extraction.upkeep >= 0 && extraction.upkeep <= Core::kMaxCredits &&
+		        extraction.totesPerHour > 0 && extraction.totesPerHour <= kMostReserveTotes,
+		    "extraction", "needs an upkeep of 0 or more credits and totesPerHour above 0");
+		CheckTotes(checker, registry, extraction.inputs, "extraction.inputs");
 		checker.Require(
 		    FiniteWithin(tuning.procurement.performanceSecurityRate, 0.0, 1.0),
 		    "procurement.performanceSecurityRate", "must be in [0, 1]");
@@ -1584,6 +1599,16 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			checker.Require(
 			    !region.corruption || FiniteWithin(*region.corruption, 0.0, 1.0), "regions",
 			    problem("corruption must be in [0, 1]"));
+			std::set<std::string, std::less<>> deposited;
+			for (const ItemTotes &reserve : region.deposits)
+				checker.Require(
+				    FindAuthored(registry, reserve.itemId, &Core::ItemNode::itemId) != nullptr &&
+				        deposited.insert(reserve.itemId).second && reserve.totes <= kMostReserveTotes,
+				    "regions",
+				    problem(
+				        std::format(
+				            "deposit '{}' names no item, is given twice or holds past the most",
+				            reserve.itemId)));
 			for (const SkillRank &skill : region.skills)
 				checker.Require(
 				    Ranked(registry, skill), "regions",

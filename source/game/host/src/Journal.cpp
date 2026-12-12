@@ -459,7 +459,8 @@ void Journal::Expect(const Jettison::Sim::SimWorld &world) const
 }
 
 
-void Journal::Advance(Jettison::Sim::SimWorld &world, std::uint64_t steps)
+void Journal::Advance(
+    Jettison::Sim::SimWorld &world, std::uint64_t steps, const std::function<void()> &beforeFlush)
 {
 	Expect(world);
 	const std::uint64_t until = m_at + steps;
@@ -467,6 +468,13 @@ void Journal::Advance(Jettison::Sim::SimWorld &world, std::uint64_t steps)
 	// To each flush and snapshot due on the way, so a long advance keeps the cadence a short one does.
 	while (m_at < until)
 	{
+		const std::uint64_t snapshot =
+		    m_catalogue.snapshots.empty() ? 0 : m_catalogue.snapshots.back().step;
+		const std::uint64_t due =
+		    std::min(m_catalogue.step + m_cadence.flushSteps, snapshot + m_cadence.snapshotSteps);
+		if (beforeFlush &&
+		    (due <= until || m_ran.size() + world.Commands().Pending().size() >= kMaxBatchRequests))
+			beforeFlush();
 		for (const entt::meta_any &command : world.Commands().Pending())
 		{
 			// Anything else queued would run now and not in a replay.
@@ -475,10 +483,6 @@ void Journal::Advance(Jettison::Sim::SimWorld &world, std::uint64_t steps)
 			m_ran.push_back({m_at, *pRequest});
 			++m_costs.requestsRun;
 		}
-		const std::uint64_t snapshot =
-		    m_catalogue.snapshots.empty() ? 0 : m_catalogue.snapshots.back().step;
-		const std::uint64_t due =
-		    std::min(m_catalogue.step + m_cadence.flushSteps, snapshot + m_cadence.snapshotSteps);
 		ForwardTo(world, std::clamp(due, m_at + 1, until));
 		m_at = world.Clock().Step();
 		if (m_at - m_catalogue.step >= m_cadence.flushSteps || m_ran.size() >= kMaxBatchRequests)

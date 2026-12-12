@@ -392,6 +392,62 @@ std::optional<std::string> Broken(const Construction &construction)
 }
 
 
+namespace
+{
+// Whether the lots name each item once, in item order.
+bool InItemOrder(const std::vector<Lot> &lots)
+{
+	return std::ranges::adjacent_find(
+	           lots, [](const Lot &a, const Lot &b) { return a.itemId >= b.itemId; }) == lots.end();
+}
+
+
+// Whether the lots are each above 0, each item once, in item order.
+bool Ordered(const std::vector<Lot> &lots)
+{
+	return InItemOrder(lots) && std::ranges::all_of(lots, [](const Lot &lot) { return lot.totes > 0; });
+}
+} // namespace
+
+
+std::optional<std::string> Broken(const Deposits &deposits)
+{
+	if (!InItemOrder(deposits.reserves) || deposits.frontier != (deposits.termMilliseconds > 0) ||
+	    std::ranges::any_of(deposits.reserves, [](const Lot &lot) { return lot.itemId.empty(); }))
+		return "a region's reserves name no item, or an item twice or out of order, or it has a "
+		       "concession's term and is not on the frontier, or none and is";
+	return std::nullopt;
+}
+
+
+std::optional<std::string> Broken(const Concession &concession)
+{
+	if (!IssuedNumber(Kind::Concession, concession.id) || concession.planetId.empty() ||
+	    concession.regionId.empty() || concession.companyId.empty() ||
+	    concession.termMilliseconds == 0 ||
+	    concession.remainingMilliseconds > concession.termMilliseconds || concession.revision == 0 ||
+	    !std::ranges::is_sorted(concession.scope) ||
+	    std::ranges::adjacent_find(concession.scope) != concession.scope.end())
+		return "a concession has no issued ID, names no planet, region or company, has no term or more "
+		       "of it left than "
+		       "it was granted, no revision, or a scope out of order";
+	return std::nullopt;
+}
+
+
+std::optional<std::string> Broken(const Extraction &extraction)
+{
+	if (extraction.companyId.empty() || extraction.regionId.empty() || extraction.venueId.empty() ||
+	    !Ordered(extraction.surface) || !Ordered(extraction.transit) ||
+	    extraction.received > extraction.extracted ||
+	    (extraction.phase != ExtractionPhase::Working &&
+	     (!extraction.surface.empty() || !extraction.transit.empty() || extraction.idle)))
+		return "an extraction names no company, region or venue, holds empty lots or lots out of "
+		       "order, has received more than it extracted, or holds or idles while not working";
+	return std::nullopt;
+}
+
+
 std::optional<BookingPrice> PriceOf(
     const Fees &fees, int priorityBps, std::string_view padClass, std::int64_t occupants,
     bool lifeSupport, std::uint32_t hours, PriorityClass priority)
@@ -729,6 +785,9 @@ void RegisterTypes()
 		    .Value<Kind::TenderAccount>("TenderAccount")
 		    .Value<Kind::Bid>("Bid")
 		    .Value<Kind::BondAccount>("BondAccount")
+		    .Value<Kind::Concession>("Concession")
+		    .Value<Kind::Extraction>("Extraction")
+		    .Value<Kind::Clock>("Clock")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -988,6 +1047,37 @@ void RegisterTypes()
 		    .Field<&Construction::deadline>("deadline", kSaved)
 		    .Field<&Construction::begun>("begun", kSaved)
 		    .Field<&Construction::reserved>("reserved", kSaved);
+		RegisterType<RunningClock>("Manifest.World.RunningClock")
+		    .Field<&RunningClock::milliseconds>("milliseconds", kSaved);
+		RegisterType<Deposits>("Manifest.World.Deposits")
+		    .Field<&Deposits::frontier>("frontier", kSaved)
+		    .Field<&Deposits::termMilliseconds>("termMilliseconds", kSaved)
+		    .Field<&Deposits::reserves>("reserves", kSaved);
+		RegisterType<Concession>("Manifest.World.Concession")
+		    .Field<&Concession::id>("id", kSaved)
+		    .Field<&Concession::planetId>("planetId", kSaved)
+		    .Field<&Concession::regionId>("regionId", kSaved)
+		    .Field<&Concession::companyId>("companyId", kSaved)
+		    .Field<&Concession::scope>("scope", kSaved)
+		    .Field<&Concession::termMilliseconds>("termMilliseconds", kSaved)
+		    .Field<&Concession::grantedAt>("grantedAt", kSaved)
+		    .Field<&Concession::remainingMilliseconds>("remainingMilliseconds", kSaved)
+		    .Field<&Concession::revision>("revision", kSaved);
+		RegisterEnum<ExtractionPhase>("Manifest.World.ExtractionPhase")
+		    .Value<ExtractionPhase::Gathering>("Gathering")
+		    .Value<ExtractionPhase::Working>("Working")
+		    .Value<ExtractionPhase::Exhausted>("Exhausted")
+		    .ExpectCount(kExtractionPhaseCount);
+		RegisterType<Extraction>("Manifest.World.Extraction")
+		    .Field<&Extraction::companyId>("companyId", kSaved)
+		    .Field<&Extraction::regionId>("regionId", kSaved)
+		    .Field<&Extraction::venueId>("venueId", kSaved)
+		    .Field<&Extraction::phase>("phase", kSaved)
+		    .Field<&Extraction::idle>("idle", kSaved)
+		    .Field<&Extraction::surface>("surface", kSaved)
+		    .Field<&Extraction::transit>("transit", kSaved)
+		    .Field<&Extraction::extracted>("extracted", kSaved)
+		    .Field<&Extraction::received>("received", kSaved);
 		RegisterType<Debt>("Manifest.World.Debt")
 		    .Field<&Debt::kind>("kind", kSaved)
 		    .Field<&Debt::id>("id", kSaved)

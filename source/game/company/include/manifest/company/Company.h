@@ -237,6 +237,45 @@ struct AbandonPort
 	std::string venueId;
 };
 
+// The host's command that records the running time it has observed its world running (L06, D-160):
+// the whole milliseconds since its last observation, which the world's World::RunningClock gains and
+// each exclusive World::Concession spends of its term, one spent closing for good, its region open to
+// all. An administrator's only, sent by the host before each flush, so it is journalled with the steps
+// it covers and replayed as it ran; a replay reads no clock. Refused for no time (InvalidQuantity).
+struct ObserveRunning
+{
+	std::uint64_t milliseconds{0};
+};
+
+// The players' command by which their company starts an extraction project in a frontier region
+// (L06, D-160), its haul received at a venue serving the region that has a station and takes it
+// without leave: a public one, or a port the sender's own organisation operates. Exploitation needs
+// infrastructure: a region with no concession yet, its port unbuilt, admits none (Closed); while its
+// concession is exclusive, only the company granted it (NotAuthorised); once spent, any company. It
+// checks before it writes: the region, its deposits and the company (UnknownTarget), that the sender's
+// principal owns the company (NotAuthorised), the venue (WrongVenue), and the company's project there
+// already (AlreadyQueued). The project's equipment, extraction.inputs, is then delivered
+// (DeliverExtraction).
+struct StartExtraction
+{
+	std::string regionId;
+	std::string companyId;
+	std::string venueId;
+};
+
+// The players' command that delivers an extraction project's equipment (L06) from their company's ship
+// docked at a venue serving its region, as DeliverPort does a port's: of each of extraction.inputs
+// aboard, as many totes as it still needs; all in, they are consumed and it is Working from this step.
+// Refused, writing nothing, for a project or ship the world does not have (UnknownTarget), another's
+// ship (NotAuthorised), a project of another company or not gathering (Closed), a ship not docked
+// (NotDocked) or docked at a venue not serving the region (WrongVenue), and none of the equipment still
+// needed aboard (InsufficientStock).
+struct DeliverExtraction
+{
+	std::string extractionId;
+	std::string shipId;
+};
+
 // The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
 // aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
 // fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.
@@ -260,6 +299,9 @@ inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
 inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";
 inline constexpr std::string_view kDeliverPort = "Manifest.Company.DeliverPort";
 inline constexpr std::string_view kAbandonPort = "Manifest.Company.AbandonPort";
+inline constexpr std::string_view kObserveRunning = "Manifest.Company.ObserveRunning";
+inline constexpr std::string_view kStartExtraction = "Manifest.Company.StartExtraction";
+inline constexpr std::string_view kDeliverExtraction = "Manifest.Company.DeliverExtraction";
 
 // The system, by the name the step's table gives it: after manifest.travel, it lets go of the
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while
@@ -282,8 +324,18 @@ inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 // and one Working ports.workDays is Built, the credits held for it spent, its station made
 // (Travel::OpenStation) and operated by the Corporation its company's principal directs (StartPort), on
 // booking terms that deny no one and add no premium (L04). Building is once: a station already made is
-// not made again.
+// not made again. A port built in a frontier region with no concession grants one there (L06, D-160)
+// to its company, for concessions.termHours of running time from the running clock's present count.
 inline constexpr std::string_view kPortSystem = "manifest.ports";
+
+// The extraction system after it (L06, D-160), before the berths: as each simulation hour's last step
+// ends, each Working extraction project, in ID order, not idle receives the haul in transit into its
+// company's Stock at its venue, as far as the warehouse has room, sends what is on the surface into
+// transit, and takes up to extraction.totesPerHour from its region's reserves, in item order, to the
+// surface. One whose reserves are gone with nothing left on the surface or in transit is Exhausted. As
+// each day's last step ends, each Working project then pays extraction.upkeep from its company's
+// account for the day to come, or is idle through it.
+inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 
 // The system after it that charges the berth fee (D-097, D-100): as each simulation hour's last step
 // ends, each company first pays what its account holds of the fines it owes (World::Debts, D-140), as a
@@ -307,10 +359,10 @@ inline constexpr std::uint32_t kVersion = 1;
 // The payloads, with Reflect, and the command types. Safe to call again.
 void RegisterTypes();
 
-// Registers the commands with the requests, the life-support, pricing, ports and berth systems after
-// manifest.travel, the ships' holds with the identities (World::Identities::SetHolds), and their
-// refuelling with the fleet (Travel::Fleet::SetRefueller, SetRefuel). The
-// identities, the fleet and the content, whose scenario they run on, must outlive the world. Throws
+// Registers the commands with the requests, the life-support, pricing, ports, extraction and berth
+// systems after manifest.travel, the ships' holds with the identities (World::Identities::SetHolds),
+// and their refuelling with the fleet (Travel::Fleet::SetRefueller, SetRefuel). The identities, the
+// fleet and the content, whose scenario they run on, must outlive the world. Throws
 // std::invalid_argument for a content set with no scenario selected.
 void RegisterCommands(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,

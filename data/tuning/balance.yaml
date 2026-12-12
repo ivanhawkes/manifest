@@ -380,6 +380,18 @@ concessions:
   # The frontier concession's exclusive term, in real server-running hours, not simulation time.
   termHours: 72
 
+# A frontier extraction project (L06, D-160): the equipment delivered to start it, some 0.21 million at base prices,
+# the credits it costs each simulation day it works, and the totes it takes from its region's reserves each
+# simulation hour. First guesses: at the server's pace, a simulated second a real one, a 72-hour concession yields
+# some 70 totes, 2.5 million of tin at its base price, against a port and project of some 3 million.
+extraction:
+  inputs:
+    - {itemId: ItemSteel, totes: 100}
+    - {itemId: ItemMachinery, totes: 40}
+    - {itemId: ItemRobots, totes: 20}
+  upkeep: 10000
+  totesPerHour: 1
+
 procurement:
   # The performance security a supplier locks at award, as a share of its winning total offer.
   performanceSecurityRate: 0.1

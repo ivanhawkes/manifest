@@ -23,6 +23,7 @@
 #include <manifest/host/ActivityLog.h>
 #include <manifest/host/Journal.h>
 #include <manifest/host/Locations.h>
+#include <manifest/host/RunningTime.h>
 #include <manifest/host/Start.h>
 #include <manifest/host/WorldDirectory.h>
 #include <manifest/remote/Server.h>
@@ -360,6 +361,10 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	Jettison::Time::FixedStepAccumulator steps{
 	    world.FixedStep(), std::max(kMostStepsATurn, kFastStepsATurn * static_cast<int>(serve.speed))};
 	auto last = std::chrono::steady_clock::now();
+
+	// Running from here (L06): starting and recovering were not, and are not counted.
+	Manifest::Command::Requests &requests = Manifest::Host::HostedServices(session).requests;
+	Manifest::Host::RunningTime running{last};
 	const std::chrono::seconds statusInterval{serve.statusSeconds};
 	Status status{.due = last + statusInterval, .since = last};
 	while (g_stopping == 0)
@@ -382,7 +387,7 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		// The steps the time makes, quiet ones passed over at once (Jettison::Sim::Quiet), written to
 		// the journal when a flush is due. A write that fails throws, and the server stops: the next
 		// start finds what the journal holds.
-		journal.Advance(world, count);
+		journal.Advance(world, count, [&, now] { (void)running.Observe(world, requests, now); });
 		const auto advanced = std::chrono::steady_clock::now();
 		status.longestAdvance =
 		    std::max<std::chrono::nanoseconds>(status.longestAdvance, advanced - now);
@@ -404,8 +409,9 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		    status.longestPublish, std::chrono::steady_clock::now() - publishing);
 	}
 
-	// Nothing is admitted from here; what was is run, answered and kept. A write that fails throws, and
-	// no stop is reported.
+	// Nothing is admitted from here; what was is run, answered and kept, the running time to here with
+	// it. A write that fails throws, and no stop is reported.
+	(void)running.Observe(world, requests, std::chrono::steady_clock::now());
 	journal.Stop(world);
 	std::vector<Jettison::Sim::SimEvent> raised = world.Events().Take();
 	activity.Add(world.Registry(), raised, world.Clock().Step());

@@ -1559,6 +1559,15 @@ void RegisterTypes()
 		    .Field<&DeliverPort::shipId>("shipId", kSaved);
 		RegisterType<AbandonPort>("Manifest.Company.AbandonPort")
 		    .Field<&AbandonPort::venueId>("venueId", kSaved);
+		RegisterType<ObserveRunning>("Manifest.Company.ObserveRunning")
+		    .Field<&ObserveRunning::milliseconds>("milliseconds", kSaved);
+		RegisterType<StartExtraction>("Manifest.Company.StartExtraction")
+		    .Field<&StartExtraction::regionId>("regionId", kSaved)
+		    .Field<&StartExtraction::companyId>("companyId", kSaved)
+		    .Field<&StartExtraction::venueId>("venueId", kSaved);
+		RegisterType<DeliverExtraction>("Manifest.Company.DeliverExtraction")
+		    .Field<&DeliverExtraction::extractionId>("extractionId", kSaved)
+		    .Field<&DeliverExtraction::shipId>("shipId", kSaved);
 		return true;
 	}();
 	(void)registered;
@@ -1732,5 +1741,6 @@ void RegisterCommands(
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});
 	RegisterPorts(world, requests, identities, fleet, content);
+	RegisterConcessions(world, requests, identities, content);
 }
 } // namespace Manifest::Company

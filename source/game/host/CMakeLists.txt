@@ -14,12 +14,14 @@ manifest_add_module(host
 		include/manifest/host/ActivityLog.h
 		include/manifest/host/Journal.h
 		include/manifest/host/Locations.h
+		include/manifest/host/RunningTime.h
 		include/manifest/host/Start.h
 		include/manifest/host/WorldDirectory.h
 	SOURCES
 		src/ActivityLog.cpp
 		src/Journal.cpp
 		src/Locations.cpp
+		src/RunningTime.cpp
 		src/Start.cpp
 		src/WorldDirectory.cpp
 	TESTS
