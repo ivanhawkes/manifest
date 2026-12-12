@@ -218,7 +218,7 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 ### Open
 
 - Port sites in the world servers play
-  ([L86](kanban/01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)).
+  ([L86](kanban/02-in-progress/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)).
 - A first leverage pilot ([L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)): a public port-capacity project, supplied by tender, with one company
   holding an operating or supply contract. Name the parties, owner, term, payment and failure.
 - Measures before choosing balance rules: delivered throughput, alternative suppliers and routes,
@@ -324,7 +324,7 @@ Built by L06's first slice ([D-160](decision-ledger.md#d-160),
   colony against governing an existing population, what a port gives on an inhabited AI world, and
   whether influence or acquisition can extend control across a planet.
 - Frontier regions in the world servers play, with their port sites
-  ([L86](kanban/01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), and a generated
+  ([L86](kanban/02-in-progress/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), and a generated
   frontier ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md), in the
   [space plan](space-plan.md)).
 

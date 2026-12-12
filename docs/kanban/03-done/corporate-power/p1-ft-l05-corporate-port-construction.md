@@ -61,7 +61,7 @@ the build's ([stations: port construction](../../../stations.md#port-constructio
   start, but no station; it admits no one (`World::Admits`), takes no tender (`Publish` refuses `WrongVenue`),
   and `OpenStations` skips it. The governance scenario has three, North, South and West of Glaukos, each a
   station body on Jorvik's orbit in `system-cales.yaml`. The stargates world has none yet
-  ([L86](../../01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)).
+  ([L86](../../02-in-progress/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)).
 - **The recipe** is `ports` in `balance.yaml`, not a tuning project, as a project teaches a skill or a recipe in
   a region's queue: cost 2,000,000 credits, 500 bps mobilisation, 30 days' deadline, 7 days' work, 400 totes of
   steel, 100 of machinery, 10 of electronics and 30 of robots (some 0.75 million at base prices). It reuses
@@ -101,6 +101,6 @@ with `Construction` unregistered the trading ones held, and with the governance 
 governance ones held, so the moves are the new empty storage and the sites' initial state.
 
 Left open: the leverage pilot and its measures ([L85](../../01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)),
-sites in the hosted world ([L86](../../01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), the
+sites in the hosted world ([L86](../../02-in-progress/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), the
 port's market (a built port trades only what players offer there: its broker has no treasury or stock), station
 looks ([L15](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)) and the client's screens.
