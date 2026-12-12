@@ -1474,7 +1474,10 @@ TEST_CASE("A generated system is published whole in its step, and recovered from
 }
 
 
-TEST_CASE("An expedition opens a generated system, whose empty frontier a colony is founded on")
+TEST_CASE(
+    "An expedition opens a generated system, whose empty frontier is settled from what is carried "
+    "there "
+    "and grows on what its company delivers")
 {
 	Hosted hosted;
 	const entt::registry &registry = hosted.world.Registry();
@@ -1489,15 +1492,15 @@ TEST_CASE("An expedition opens a generated system, whose empty frontier a colony
 	        kAda, Company::kStartColony,
 	        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
 	    Result::Succeeded);
-	const auto supply = [&]
+	World::Cargo &cargo = hosted.world.Registry().get<World::Cargo>(hosted.Find(Kind::Ship, "Ship1"));
+	const auto deliver =
+	    [&](const std::vector<Content::ItemTotes> &goods, std::string_view at = kOrigin)
 	{
 		World::Ship &ship = hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, "Ship1"));
 		const std::string was = ship.dockedAt;
-		ship.dockedAt = kOrigin;
-		World::Cargo &cargo =
-		    hosted.world.Registry().get<World::Cargo>(hosted.Find(Kind::Ship, "Ship1"));
+		ship.dockedAt = at;
 		cargo.lots.clear();
-		for (const Content::ItemTotes &good : colony.inputs)
+		for (const Content::ItemTotes &good : goods)
 			cargo.lots.push_back({good.itemId, good.totes});
 		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
 		const Result result =
@@ -1505,6 +1508,7 @@ TEST_CASE("An expedition opens a generated system, whose empty frontier a colony
 		hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt = was;
 		return result;
 	};
+	const auto supply = [&] { return deliver(colony.inputs); };
 	CHECK(supply() == Result::WrongVenue);
 
 	// Ada's pair from Ariadne's gate site to its first planet's, its flight from the systems'
@@ -1533,20 +1537,83 @@ TEST_CASE("An expedition opens a generated system, whose empty frontier a colony
 	REQUIRE(gate != entt::null);
 	CHECK(registry.get<const World::GateFare>(gate).companyId == "Company1");
 
-	// Open, the pair's origin serves the region: the colony is founded, its founders the only people
-	// there, and with no economy to supply them it does not grow.
-	REQUIRE(supply() == Result::Succeeded);
+	// Open, the pair's origin serves the region, where no one lives: the colony is founded from its
+	// settlers, carried as passengers, and its goods, all of them consumed, its founders the only
+	// people there.
 	const entt::entity region = hosted.Find(Kind::Region, std::string{kFrontierRegion});
 	const World::Region &founded = registry.get<const World::Region>(region);
+	CHECK(founded.population == 0.0);
+	REQUIRE(
+	    std::ranges::find(colony.inputs, colony.settlerItem, &Content::ItemTotes::itemId) !=
+	    colony.inputs.end());
+	REQUIRE(supply() == Result::Succeeded);
+	CHECK(cargo.lots.empty());
 	CHECK(founded.population == colony.founders);
 	REQUIRE_FALSE(founded.governorId.empty());
 	CHECK(
 	    registry.get<const World::Puppet>(hosted.Find(Kind::Organisation, founded.governorId))
 	        .companyId == "Company1");
+
+	// In no economy, its people live on what their company delivers: with nothing, they go short and
+	// do not grow.
 	const World::Periods periods =
 	    World::PeriodsOf(hosted.world.FixedStep(), hosted.Contents().tuning.economy.intervalSeconds);
-	hosted.PassTo(hosted.world.Clock().Step() + (2 * periods.daySteps));
-	CHECK(registry.get<const World::Region>(region).population == colony.founders);
+	const entt::entity household = hosted.Find(Kind::Household, std::string{kFrontierRegion});
+	const World::Stock &stock = registry.get<const World::Stock>(household);
+	const World::Pantry &pantry = registry.get<const World::Pantry>(household);
+	const auto day = [&] { hosted.PassTo(hosted.world.Clock().Step() + periods.daySteps); };
+	day();
+	CHECK(founded.population == colony.founders);
+	CHECK(pantry.shortIntervals == 1);
+
+	// Provisions, refused with no good a need names aboard, or away from a venue serving the region.
+	CHECK(deliver({{"ItemMachinery", 1}}) == Result::InsufficientStock);
+	const Content::ContentSet &content = hosted.Contents();
+	const double grown = 1.0 + colony.growthPerDay;
+	std::vector<Content::ItemTotes> provisions;
+	std::vector<double> perTote;
+	for (const Content::NeedDefinition &need : content.tuning.needs)
+	{
+		perTote.push_back(
+		    Content::UnitsPerTote(*Content::FindItem(content, need.items.front().itemId)));
+		const double twoDays =
+		    need.perThousandPerDay * colony.founders * (grown + (grown * grown)) / 1'000.0;
+		provisions.push_back(
+		    {need.items.front().itemId,
+		     static_cast<std::uint64_t>(std::ceil(twoDays / perTote.back()))});
+	}
+	CHECK(deliver(provisions, kPublicOrigin) == Result::WrongVenue);
+	CHECK(stock.holdings.empty());
+
+	// Two days' worth of every need, at the origin: they grow each day they have it all, and consume
+	// what they eat and nothing more.
+	REQUIRE(deliver(provisions) == Result::Succeeded);
+	CHECK(cargo.lots.empty());
+	CHECK(stock.holdings.size() == provisions.size());
+	for (const World::Holding &holding : stock.holdings)
+		CHECK(holding.venueId == kOrigin);
+	day();
+	CHECK(founded.population == doctest::Approx(colony.founders * grown));
+	day();
+	CHECK(founded.population == doctest::Approx(colony.founders * grown * grown));
+	CHECK(pantry.shortIntervals == 1);
+	for (std::size_t at = 0; at < provisions.size(); ++at)
+	{
+		const std::string &itemId = provisions[at].itemId;
+		const auto held = std::ranges::find(stock.holdings, itemId, &World::Holding::itemId);
+		const auto opened = std::ranges::find(pantry.opened, itemId, &World::Opened::itemId);
+		const double left =
+		    (held == stock.holdings.end() ? 0.0 : static_cast<double>(held->available) * perTote[at]) +
+		    (opened == pantry.opened.end() ? 0.0 : opened->quantity);
+		const double eaten =
+		    content.tuning.needs[at].perThousandPerDay * colony.founders * (1.0 + grown) / 1'000.0;
+		CHECK(left == doctest::Approx(static_cast<double>(provisions[at].totes) * perTote[at] - eaten));
+	}
+
+	// Run out, they stop growing.
+	day();
+	CHECK(founded.population == doctest::Approx(colony.founders * grown * grown));
+	CHECK(pantry.shortIntervals == 2);
 }
 
 

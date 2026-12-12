@@ -416,8 +416,10 @@ extraction:
   workersPerRobot: 5
 
 # A company's colony on a frontier region (L87): its equipment and life support, some 0.31 million at base
-# prices; the people who arrive as it is founded; and the share they grow by each day all their needs are met,
-# a fifth of a percent, about 6% a month, and none on a day any went short. First guesses.
+# prices, and its settlers (L13), the people who arrive as it is founded, carried as passengers, four totes a
+# person: 1,000, a hauler's 4,000-tote hold, a million at base prices, so settling costs about half a port; and
+# the share they grow by each day all their needs are met, a fifth of a percent, about 6% a month, and none on a
+# day any went short. First guesses.
 colony:
   inputs:
     - {itemId: ItemHabitatModule, totes: 4}
@@ -426,7 +428,9 @@ colony:
     - {itemId: ItemCarbonScrubberCartridge, totes: 10}
     - {itemId: ItemDrinkingWater, totes: 20}
     - {itemId: ItemRice, totes: 20}
+    - {itemId: ItemPassengers, totes: 4000}
   founders: 1000
+  settlerItem: ItemPassengers
   growthPerDay: 0.002
 
 # A stargate expedition (L09, D-163), the lead's rules of 2026-12-12, first guesses scaled against a port's 2 million:

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -976,7 +977,16 @@ TEST_CASE(
 {
 	Hosted hosted;
 	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
-	const std::vector<Content::ItemTotes> &inputs = hosted.Contents().tuning.colony.inputs;
+
+	// The settlers first, more than a starter's hold, which a save refuses: the trips they would take
+	// in one. Then the rest aboard.
+	const Content::ColonyTuning &tuning = hosted.Contents().tuning.colony;
+	std::vector<Content::ItemTotes> inputs;
+	std::ranges::remove_copy(
+	    tuning.inputs, std::back_inserter(inputs), tuning.settlerItem, &Content::ItemTotes::itemId);
+	hosted.Load(
+	    "Ship1", {*std::ranges::find(tuning.inputs, tuning.settlerItem, &Content::ItemTotes::itemId)});
+	REQUIRE(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Succeeded);
 	hosted.Load("Ship1", inputs);
 	const std::vector<std::byte> gathering = hosted.world.Save();
 	const auto encoded = [](const auto &payload)

@@ -332,11 +332,12 @@ struct StartColony
 // the colony is founded in this step: colony.founders people join its region's, and a new polity of its
 // display name, its ID issued, directed by the sender, with a puppet's control link to the company
 // (World::Puppet), governs the region, whose treasury stays public money. The region records the
-// company gained it (World::Acquired). Refused, writing nothing, for a colony or ship the world does
-// not have (UnknownTarget), another's ship (NotAuthorised), a colony of another company or founded
-// (Closed), a region governed since it started (Governed), a ship not docked (NotDocked) or docked at
-// a venue not serving the region (WrongVenue), and none of the goods still needed aboard
-// (InsufficientStock).
+// company gained it (World::Acquired). Founded on a generated region (L13), in no economy, it delivers
+// instead every good a need names aboard into its people's stock, which they live on. Refused, writing
+// nothing, for a colony or ship the world does not have (UnknownTarget), another's ship
+// (NotAuthorised), a colony of another company or founded in an economy (Closed), a region governed
+// since it started (Governed), a ship not docked (NotDocked) or docked at a venue not serving the
+// region (WrongVenue), and none of the goods still needed aboard (InsufficientStock).
 struct DeliverColony
 {
 	std::string colonyId;

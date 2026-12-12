@@ -543,9 +543,9 @@ its company controls, apart from its concession.
 
 - **Founding.** `Manifest.Company.StartColony{regionId, companyId, displayName}` makes a `Kind::Colony`
   (`Colony<n>`), one a region, refused `Closed` off the frontier and `Governed` where someone governs.
-  `DeliverColony{colonyId, shipId}` delivers `colony.inputs`, its equipment and life support, from a
+  `DeliverColony{colonyId, shipId}` delivers `colony.inputs`, its equipment, life support and settlers, from a
   docked ship at a venue serving the region, as an extraction's equipment is. All in, in that step, they are
-  consumed, `colony.founders` people join the region's, and a new polity of its name, directed by the
+  consumed, `colony.founders` people, the settlers carried, join the region's, and a new polity of its name, directed by the
   sender, governs it, with `World::Puppet{companyId}` on its organisation as its control link.
 - **Its government.** The region's treasury, public money as every region's, is the puppet's budget, and its
   wage tax, quota, basic income and projects are set with the governor's commands
@@ -555,14 +555,20 @@ its company controls, apart from its concession.
 - **Its people** grow by `colony.growthPerDay` at each day's end (`manifest.colonies`, after the
   extraction) through which its households went short in no interval, and not otherwise. No other region's
   people change.
+- **Out of every economy** (a generated region, L13, [D-170](decision-ledger.md#d-170)), no market feeds its
+  people: `DeliverColony` on the founded colony delivers every good a need names aboard into their stock at
+  the venue serving the region, and at each day's end they consume a day of every need from it at the
+  economy's rates, opening whole totes into their pantry; a need short counts the day short. Their company
+  pays for what it delivers.
 - **A planet's cooldown.** Founding, buying and a colony save `World::Acquired{companyId, step}` on the
   region; a company buys another region on that planet only once `company.expansionCooldownDays` have
   passed ([buying a region](governance.md#buying-a-region)).
 
 | Tuning (`balance.yaml`) | Value |
 | --- | --- |
-| `colony.inputs` | 4 totes of habitat modules, 20 of machinery, 20 of oxygen, 10 of scrubber cartridges, 20 of drinking water and 20 of rice, some 0.31 million at base prices |
+| `colony.inputs` | 4 totes of habitat modules, 20 of machinery, 20 of oxygen, 10 of scrubber cartridges, 20 of drinking water and 20 of rice, some 0.31 million at base prices, and 4,000 of passengers, the settlers, a million |
 | `colony.founders` | 1,000 people |
+| `colony.settlerItem` | `ItemPassengers`, of which `colony.inputs` carry exactly the founders |
 | `colony.growthPerDay` | 0.002, about 6% a month |
 | `company.expansionCooldownDays` | 3 simulation days |
 

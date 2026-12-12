@@ -316,6 +316,7 @@ void RegisterTypes()
 		RegisterType<ColonyTuning>("Manifest.ColonyTuning")
 		    .Field<&ColonyTuning::inputs>("inputs", kDefined)
 		    .Field<&ColonyTuning::founders>("founders", kDefined)
+		    .Field<&ColonyTuning::settlerItem>("settlerItem", kDefined)
 		    .Field<&ColonyTuning::growthPerDay>("growthPerDay", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)

@@ -1242,6 +1242,15 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    FinitePositive(tuning.colony.founders) && tuning.colony.founders <= kMostFounders &&
 		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0),
 		    "colony", "needs founders above 0 and a growthPerDay in [0, 1]");
+		const auto *pSettler =
+		    FindAuthored(registry, tuning.colony.settlerItem, &Core::ItemNode::itemId);
+		const auto settlers =
+		    std::ranges::find(tuning.colony.inputs, tuning.colony.settlerItem, &ItemTotes::itemId);
+		checker.Require(
+		    pSettler && settlers != tuning.colony.inputs.end() &&
+		        static_cast<double>(settlers->totes) * UnitsPerTote(*pSettler) ==
+		            tuning.colony.founders,
+		    "colony.settlerItem", "must be an item colony.inputs carry exactly the founders of");
 		const FrontierTuning &frontier = tuning.frontier;
 		checker.Require(
 		    FiniteWithin(frontier.peoplePerShip, 0.0, kMostFounders) && frontier.intervalDays > 0 &&

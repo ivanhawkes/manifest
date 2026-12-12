@@ -174,7 +174,7 @@ half at each end, and the ship coasts between, burning no fuel. A policy can cho
 ### Colony
 
 A company's settlement on a frontier region no one governed (`World::Colony`): founded by delivering its
-equipment and life support, its founders arrive and a [puppet government](#puppet-government) governs it;
+equipment, life support and settlers, its founders arrive and a [puppet government](#puppet-government) governs it;
 its people grow through days their needs are met. See
 [economy: a company's colony](economy.md#a-companys-colony).
 

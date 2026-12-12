@@ -166,7 +166,7 @@ How: [space](space.md), [travel and fuel](travel.md). Open plans: [space plans](
 | --- | --- | --- |
 | [Star systems](glossary.md#star-system), [lanes](glossary.md#lane), [gates](glossary.md#gate) and cruising | In | A map Manifest owns, on Jettison's transit and docks, grown at its edge as players crowd it ([D-167](decision-ledger.md#d-167)) |
 | Stargates opening new systems | In, [L08](kanban/03-done/space/p2-ft-l08-multi-system-navigation.md) to [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md); a government sponsor planned, [L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A funded, unmanned delivery over server time ([D-017](decision-ledger.md#d-017)) |
-| Settlement and terraforming in the frontier | Planned, [L13](kanban/01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md) | |
+| Settlement and terraforming in the frontier | Planned, [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md) | |
 | Moongates | In, [L35](kanban/03-done/space/p3-ft-l35-moongates.md) | Gates between the planets of one system, one hauled out to a planet with none ([D-132](decision-ledger.md#d-132), [D-169](decision-ledger.md#d-169)) |
 | Gate refinements | Planned, [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | |
 | Station traffic lanes | Deferred, [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Parked |

@@ -528,13 +528,14 @@ struct ExtractionTuning
 	std::uint64_t workersPerRobot{0};
 };
 
-// A company's colony on a frontier region (L87): its equipment and life support, delivered to found
-// it, the people who arrive as it is founded, and the share its people grow by each day their needs
-// are met.
+// A company's colony on a frontier region (L87): its equipment, life support and settlers, delivered
+// to found it; the people who arrive as it is founded, carried among its inputs as settlerItem (L13);
+// and the share its people grow by each day their needs are met.
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
 	double founders{0.0};
+	std::string settlerItem;
 	double growthPerDay{0.0};
 };
 

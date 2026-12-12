@@ -356,7 +356,7 @@ Built by [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-pup
 
 ## L13: settlement and terraforming
 
-<a id="l13"></a>Queue: [L13](kanban/01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md). Once the frontier grows during play
+<a id="l13"></a>Queue: [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md). Once the frontier grows during play
 ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)), its uninhabited worlds can be settled.
 
 ### Selected
@@ -369,13 +369,21 @@ Built by [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-pup
 - Settlement is physical: equipment, materials, funds, transport and a recorded source of
   settlers. No colony makes cargo, labour or demand from nothing.
 
+### Settled (2026-12-12, best guesses for the user's review)
+
+Built by [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md)
+([D-170](decision-ledger.md#d-170), [economy: a company's colony](economy.md#a-companys-colony)): a generated
+world is settled before any terraforming, its sealed habitats its life support and its settlers carried as
+passengers; with no market there, its people live and grow on what their company delivers.
+
 ### Open
 
-- The environmental and settlement contract. Survey, claim, habitability, life support,
-  settlement and opening a market are distinct steps; sealed habitats might allow settlement
-  before terraforming, so no order is assumed.
+Moved to [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md):
+
+- Terraforming: a world's environment as saved state and a project that changes it.
 - How the existing habitat and terraform skills (`data/skill-tree/habitats.yaml`) become
   prerequisites: today they are sandbox [definitions](glossary.md#definition), not a mechanic.
+- A colony's market: a venue in a generated system, and with it a colony's earnings and returns.
 - Saved claim races, environment progress and waiting states.
 
 ## L14: influence over governments and media

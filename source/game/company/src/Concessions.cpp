@@ -43,6 +43,33 @@ struct ExtractionRules
 };
 
 
+// The people a need's daily quantity is for.
+constexpr double kPerThousand = 1'000.0;
+
+
+// Whether the scenario's economy holds the region: a generated one (L12) is in none.
+bool InEconomy(const ExtractionRules &rules, std::string_view regionId)
+{
+	return std::ranges::any_of(
+	    Content::SelectedScenario(rules.content).regions,
+	    [&](const Content::RegionDefinition &region) { return region.regionId == regionId; });
+}
+
+
+// Takes a tote of the item from the stock's first holding of it with one; whether it held one.
+bool TakeTote(World::Stock &stock, std::string_view itemId)
+{
+	const auto holding = std::ranges::find_if(
+	    stock.holdings,
+	    [&](const World::Holding &each) { return each.itemId == itemId && each.available > 0; });
+	if (holding == stock.holdings.end())
+		return false;
+	if (--holding->available == 0 && holding->reserved == 0)
+		stock.holdings.erase(holding);
+	return true;
+}
+
+
 // The region's concession, or null for none yet.
 const World::Concession *ConcessionOf(const entt::registry &registry, entt::entity region)
 {
@@ -442,6 +469,27 @@ void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, e
 }
 
 
+// Moves every good a need names from the ship's cargo into the stock of the people of the colony's
+// generated region (L13), at the venue it is docked at, each an activity; whether any moved.
+bool Provide(
+    SimWorld &world, const ExtractionRules &rules, const World::Colony &colony, entt::entity ship,
+    const std::string &shipId)
+{
+	entt::registry &registry = world.Registry();
+	World::Cargo &cargo = registry.get<World::Cargo>(ship);
+	World::Stock &stock =
+	    registry.get<World::Stock>(rules.identities.Require(Kind::Household, colony.regionId));
+	std::vector<Content::ItemTotes> goods;
+	for (const Content::NeedDefinition &need : rules.content.tuning.needs)
+		for (const Content::ItemSelection &item : need.items)
+			if (const auto lot = std::ranges::find(cargo.lots, item.itemId, &World::Lot::itemId);
+			    lot != cargo.lots.end())
+				goods.push_back({item.itemId, HeldTotes(stock, item.itemId) + lot->totes});
+	return Unload(
+	    world, goods, cargo, stock, registry.get<const World::Ship>(ship), shipId, "colony-provisions");
+}
+
+
 Result ColonySupplied(
     SimWorld &world, const ExtractionRules &rules, const Actor &actor, const DeliverColony &deliver)
 {
@@ -454,15 +502,20 @@ Result ColonySupplied(
 		return Result::NotAuthorised;
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const World::Colony &colony = registry.get<const World::Colony>(entity);
-	if (colony.companyId != record.companyId || colony.phase != ColonyPhase::Gathering)
+	const bool founded = colony.phase == ColonyPhase::Founded;
+	if (colony.companyId != record.companyId || (founded && InEconomy(rules, colony.regionId)))
 		return Result::Closed;
-	if (!registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
+	if (!founded &&
+	    !registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
 	         .governorId.empty())
 		return Result::Governed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
 	if (!Serving(registry, rules, record.dockedAt, colony.regionId))
 		return Result::WrongVenue;
+	if (founded)
+		return Provide(world, rules, colony, ship, deliver.shipId) ? Result::Succeeded
+		                                                           : Result::InsufficientStock;
 
 	const std::vector<Content::ItemTotes> &inputs = rules.content.tuning.colony.inputs;
 	World::Stock &stock = registry.get<World::Stock>(entity);
@@ -476,8 +529,49 @@ Result ColonySupplied(
 }
 
 
+// A day of every need of the people from their households' stock and the totes they have opened, each
+// need from its items in turn, whole totes opened as they are used, as an economy's households consume
+// (L13); a need not met in full counts the day short.
+void LiveOn(World::Stock &stock, World::Pantry &pantry, const ExtractionRules &rules, double population)
+{
+	bool met = true;
+	for (const Content::NeedDefinition &need : rules.content.tuning.needs)
+	{
+		double left = need.perThousandPerDay * population / kPerThousand;
+		for (const Content::ItemSelection &item : need.items)
+		{
+			// The content set holds every need's items to resolving.
+			const double perTote =
+			    Content::UnitsPerTote(*Content::FindItem(rules.content, item.itemId));
+			auto opened = std::ranges::find(pantry.opened, item.itemId, &World::Opened::itemId);
+			while (left > 0.0)
+			{
+				if (opened == pantry.opened.end() || opened->quantity <= 0.0)
+				{
+					if (!TakeTote(stock, item.itemId))
+						break;
+					if (opened == pantry.opened.end())
+						opened = pantry.opened.insert(
+						    std::ranges::lower_bound(
+						        pantry.opened, item.itemId, {}, &World::Opened::itemId),
+						    {item.itemId, 0.0});
+					opened->quantity += perTote;
+				}
+				const double taken = std::min(left, opened->quantity);
+				opened->quantity -= taken;
+				left -= taken;
+			}
+		}
+		met = met && left <= 0.0;
+	}
+	std::erase_if(pantry.opened, [](const World::Opened &opened) { return opened.quantity <= 0.0; });
+	if (!met)
+		++pantry.shortIntervals;
+}
+
+
 // As each day ends, each founded colony's people grow if its households went short in no interval
-// since the last.
+// since the last. A generated region's (L12), in no economy, live on what their company delivered.
 void Grow(SimWorld &world, const ExtractionRules &rules)
 {
 	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps))
@@ -488,22 +582,17 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 	for (const entt::entity entity : InIssuedOrder<World::Colony>(registry, Kind::Colony, idOf))
 	{
 		World::Colony &colony = registry.get<World::Colony>(entity);
-
-		// A generated region (L12) is in no economy, so nothing supplies its households: no growth.
-		if (colony.phase != ColonyPhase::Founded ||
-		    std::ranges::none_of(
-		        Content::SelectedScenario(rules.content).regions,
-		        [&](const Content::RegionDefinition &region)
-		        { return region.regionId == colony.regionId; }))
+		if (colony.phase != ColonyPhase::Founded)
 			continue;
-		const std::uint64_t shortIntervals =
-		    registry
-		        .get<const World::Pantry>(rules.identities.Require(Kind::Household, colony.regionId))
-		        .shortIntervals;
-		if (shortIntervals == colony.shortIntervals)
-			registry.get<World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
-			    .population *= 1.0 + rules.content.tuning.colony.growthPerDay;
-		colony.shortIntervals = shortIntervals;
+		const entt::entity household = rules.identities.Require(Kind::Household, colony.regionId);
+		World::Pantry &pantry = registry.get<World::Pantry>(household);
+		World::Region &region =
+		    registry.get<World::Region>(rules.identities.Require(Kind::Region, colony.regionId));
+		if (!InEconomy(rules, colony.regionId))
+			LiveOn(registry.get<World::Stock>(household), pantry, rules, region.population);
+		if (pantry.shortIntervals == colony.shortIntervals)
+			region.population *= 1.0 + rules.content.tuning.colony.growthPerDay;
+		colony.shortIntervals = pantry.shortIntervals;
 	}
 }
 
@@ -691,8 +780,9 @@ void RegisterConcessions(
 	world.RegisterSystem(
 	    {.name = std::string{kColonySystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<World::Colony, World::Identity, World::Pantry, World::Region>()
-	                   .Writing<World::Colony, World::Region>(),
+	     .access =
+	         Access::Of<World::Colony, World::Identity, World::Pantry, World::Region, World::Stock>()
+	             .Writing<World::Colony, World::Pantry, World::Region, World::Stock>(),
 	     .after = {std::string{kExtractionSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Grow(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},
