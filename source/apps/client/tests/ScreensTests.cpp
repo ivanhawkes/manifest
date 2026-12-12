@@ -158,6 +158,10 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 					organisation.principalId = game.Model()->View().principal;
 	redraw();
 	CHECK(ui.ElementText(regions, "region-0") == "RegionPhestosVale");
+	CHECK(game.Model()->View().regions.at(0).corruption == "Low");
+	// The element's markup, its other four bands hidden.
+	CHECK(
+	    ui.ElementText(regions, "corruption-0").find("'Low'\">Low</span>") != std::string::npos);
 	for (const char *pButton : {"income-turn-0", "income-more-0", "income-more-0", "income-less-0"})
 		REQUIRE(game.Press(pButton));
 	redraw();

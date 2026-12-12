@@ -1619,6 +1619,7 @@ void RegisterCommands(
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
 	identities.SetLifeSupport(std::move(installed), lifeSupport.cartridgeOccupantDays);
 	identities.SetRegionPrice(content.tuning.company.regionPrice);
+	identities.SetCorruptionBands(content.tuning.procurement.corruptionBands);
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		rules->connections.emplace(venue.venueId, venue.lifeSupportCapacity);
 

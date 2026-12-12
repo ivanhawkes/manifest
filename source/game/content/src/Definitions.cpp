@@ -286,6 +286,11 @@ void RegisterTypes()
 		    .Field<&BrokerTuning::spreadBps>("spreadBps", kDefined);
 		RegisterType<ConcessionTuning>("Manifest.ConcessionTuning")
 		    .Field<&ConcessionTuning::termHours>("termHours", kDefined);
+		RegisterType<CorruptionBandTuning>("Manifest.CorruptionBandTuning")
+		    .Field<&CorruptionBandTuning::cleanBelow>("cleanBelow", kDefined)
+		    .Field<&CorruptionBandTuning::lowBelow>("lowBelow", kDefined)
+		    .Field<&CorruptionBandTuning::moderateBelow>("moderateBelow", kDefined)
+		    .Field<&CorruptionBandTuning::highBelow>("highBelow", kDefined);
 		RegisterType<ProcurementTuning>("Manifest.ProcurementTuning")
 		    .Field<&ProcurementTuning::performanceSecurityRate>("performanceSecurityRate", kDefined)
 		    .Field<&ProcurementTuning::minBidDays>("minBidDays", kDefined)
@@ -300,7 +305,8 @@ void RegisterTypes()
 		    .Field<&ProcurementTuning::untakenDays>("untakenDays", kDefined)
 		    .Field<&ProcurementTuning::mostBudgetTimes>("mostBudgetTimes", kDefined)
 		    .Field<&ProcurementTuning::corruption>("corruption", kDefined)
-		    .Field<&ProcurementTuning::maxInfluenceShare>("maxInfluenceShare", kDefined);
+		    .Field<&ProcurementTuning::maxInfluenceShare>("maxInfluenceShare", kDefined)
+		    .Field<&ProcurementTuning::corruptionBands>("corruptionBands", kDefined);
 		RegisterEnum<FacilityKind>("Manifest.FacilityKind")
 		    .Value<FacilityKind::Workshop>("Workshop")
 		    .ExpectCount(kFacilityKindCount);

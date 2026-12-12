@@ -582,6 +582,13 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\nprocurement: {untakenDays: 0}\n",
 	    "needs maxOpenTenders, maxBids, keptClosed and untakenDays above 0");
+	for (const char *pBands : {"{lowBelow: 0.05}", "{highBelow: 1.5}", "{cleanBelow: -0.1}"})
+	{
+		CAPTURE(pBands);
+		CheckRefused(
+		    balance, std::string{"version: 1\nprocurement: {corruptionBands: "} + pBands + "}\n",
+		    "need ascending thresholds within [0, 1]");
+	}
 
 	const std::string mining = patch(skills, "skill-mining");
 

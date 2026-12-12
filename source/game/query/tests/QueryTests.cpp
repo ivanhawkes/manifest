@@ -2,11 +2,14 @@
 #include "Scenario.h"
 #include "TestHelpers.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/sim/SimWorld.h>
@@ -287,6 +290,41 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 
 	// Observed again, nothing has changed: a reconnecting player sees the same.
 	CHECK(hosted.Observe(kAda) == adas);
+}
+
+
+TEST_CASE("A region's corruption is shown to every player as a band, at each threshold's edge")
+{
+	Hosted hosted{"governance"};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	const Manifest::Content::CorruptionBandTuning &bands =
+	    hosted.content.tuning.procurement.corruptionBands;
+	const entt::entity region = hosted.identities.Find(Kind::Region, "RegionGlaukosEast");
+	const auto below = [](double edge) { return std::nextafter(edge, 0.0); };
+	const std::vector<std::pair<double, World::CorruptionBand>> cases{
+	    {0.0, World::CorruptionBand::Clean},
+	    {below(bands.cleanBelow), World::CorruptionBand::Clean},
+	    {bands.cleanBelow, World::CorruptionBand::Low},
+	    {below(bands.lowBelow), World::CorruptionBand::Low},
+	    {bands.lowBelow, World::CorruptionBand::Moderate},
+	    {below(bands.moderateBelow), World::CorruptionBand::Moderate},
+	    {bands.moderateBelow, World::CorruptionBand::High},
+	    {below(bands.highBelow), World::CorruptionBand::High},
+	    {bands.highBelow, World::CorruptionBand::Rampant},
+	    {1.0, World::CorruptionBand::Rampant}};
+	for (const auto &[trait, band] : cases)
+	{
+		CAPTURE(trait);
+		hosted.world.Registry().get<World::Region>(region).corruption = trait;
+		for (const Actor &actor : {kHost, kAda, kBea})
+		{
+			const Snapshot snapshot = hosted.Observe(actor);
+			const auto seen =
+			    std::ranges::find(snapshot.regions, "RegionGlaukosEast", &RegionView::regionId);
+			REQUIRE(seen != snapshot.regions.end());
+			CHECK(seen->corruption == band);
+		}
+	}
 }
 
 

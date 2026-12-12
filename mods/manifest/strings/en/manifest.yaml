@@ -140,6 +140,13 @@ manifest:
     ungoverned: "No governor"
     health: "Health:"
     happiness: "Happiness:"
+    corruption: "Corruption:"
+    band:
+      clean: "Clean"
+      low: "Low"
+      moderate: "Moderate"
+      high: "High"
+      rampant: "Rampant"
     treasury: "Treasury:"
     basicIncome: "Basic income"
     amount: "Amount a person a day, in credits"

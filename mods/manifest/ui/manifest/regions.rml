@@ -25,6 +25,7 @@
 			<p data-if="region.governorName != ''">[[manifest.regions.governor]] {{region.governorName}}</p>
 			<p data-if="region.governorName == ''">[[manifest.regions.ungoverned]]</p>
 			<p>[[manifest.regions.health]] {{region.health}} &nbsp; [[manifest.regions.happiness]] {{region.happiness}}</p>
+			<p>[[manifest.regions.corruption]] <span data-attr-id="'corruption-' + i"><span data-if="region.corruption == 'Clean'">[[manifest.regions.band.clean]]</span><span data-if="region.corruption == 'Low'">[[manifest.regions.band.low]]</span><span data-if="region.corruption == 'Moderate'">[[manifest.regions.band.moderate]]</span><span data-if="region.corruption == 'High'">[[manifest.regions.band.high]]</span><span data-if="region.corruption == 'Rampant'">[[manifest.regions.band.rampant]]</span></span></p>
 			<p data-if="region.governed">[[manifest.regions.treasury]] {{region.treasury | thousands}}</p>
 			<p data-if="region.forSale">[[manifest.regions.price]] <span data-attr-id="'price-' + i">{{region.price | thousands}}</span> <button data-attr-id="'buy-' + i" data-event-click="buyRegion(region.regionId)">[[manifest.regions.buy]]</button></p>
 			<table>

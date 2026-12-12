@@ -729,6 +729,19 @@ enum class Source
 
 inline constexpr std::size_t kSourceCount = 2;
 
+// How corrupt a region's government is, as every player is shown it (L02, D-157): a band of its
+// trait, never the trait and never the acts behind it.
+enum class CorruptionBand
+{
+	Clean,
+	Low,
+	Moderate,
+	High,
+	Rampant
+};
+
+inline constexpr std::size_t kCorruptionBandCount = 5;
+
 // A price a side of a report's book rests at, a Core::Decimal's raw microcredits per the item's unit,
 // above 0, and the totes resting at it, at least one.
 struct Level

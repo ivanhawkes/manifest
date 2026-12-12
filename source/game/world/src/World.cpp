@@ -232,6 +232,18 @@ std::optional<std::int64_t> RegionPrice(
 	return std::llround(std::min(price, kMost));
 }
 
+CorruptionBand CorruptionBandOf(const Identities &identities, double corruption)
+{
+	const std::optional<Content::CorruptionBandTuning> &bands = identities.CorruptionBands();
+	if (!bands || corruption < bands->cleanBelow)
+		return CorruptionBand::Clean;
+	if (corruption < bands->lowBelow)
+		return CorruptionBand::Low;
+	if (corruption < bands->moderateBelow)
+		return CorruptionBand::Moderate;
+	return corruption < bands->highBelow ? CorruptionBand::High : CorruptionBand::Rampant;
+}
+
 Terms TermsOf(
     const entt::registry &registry, const Identities &identities, std::string_view venueId,
     int defaultPriorityBps)

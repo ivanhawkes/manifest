@@ -130,6 +130,18 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_regionPrice;
 	}
 
+	// Where a region's corruption trait passes into the next band players see (CorruptionBandOf);
+	// unset, every region reads Clean.
+	void SetCorruptionBands(const Content::CorruptionBandTuning &tuning)
+	{
+		m_corruptionBands = tuning;
+	}
+
+	const std::optional<Content::CorruptionBandTuning> &CorruptionBands() const
+	{
+		return m_corruptionBands;
+	}
+
 	// The pad classes every venue's Fees name, each once and in name order, and the highest arrears
 	// rate one may post (D-100), which Prepare holds each Fees to. Unset, a load checks each Fees' own
 	// rules alone.
@@ -190,6 +202,7 @@ class Identities final : public Jettison::Sim::WorldService
 	std::optional<std::map<std::string, Installed, std::less<>>> m_installed;
 	double m_freshCartridge{0.0};
 	std::optional<Content::RegionPriceTuning> m_regionPrice;
+	std::optional<Content::CorruptionBandTuning> m_corruptionBands;
 	std::optional<std::vector<std::string>> m_padClasses;
 	std::optional<std::vector<std::string>> m_grants;
 	int m_maxArrearsRateBps{0};

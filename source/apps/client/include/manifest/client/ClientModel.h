@@ -143,7 +143,8 @@ struct FineRow
 	bool operator==(const FineRow &) const = default;
 };
 
-// A region as the regions screen shows it: its health and happiness in whole points, and its basic
+// A region as the regions screen shows it: its health and happiness in whole points, its corruption
+// band, and its basic
 // income in credits a person a day. Run by the AI, it has its price to the player (D-147). Governed by
 // the player, it has its treasury, and the player's changes not yet applied among it when edited.
 struct RegionRow
@@ -152,6 +153,9 @@ struct RegionRow
 	std::string governorName;
 	std::int64_t health{0};
 	std::int64_t happiness{0};
+
+	// How corrupt its government is, Manifest.World.CorruptionBand's name (D-157).
+	std::string corruption;
 	bool basicIncomeOn{false};
 	double basicIncome{0.0};
 	bool forSale{false};

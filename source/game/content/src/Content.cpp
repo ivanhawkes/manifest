@@ -1131,6 +1131,12 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    FiniteWithin(procurement.corruption, 0.0, 1.0) &&
 		        FiniteWithin(procurement.maxInfluenceShare, 0.0, 1.0),
 		    "procurement", "needs corruption and maxInfluenceShare in [0, 1]");
+		const CorruptionBandTuning &bands = procurement.corruptionBands;
+		checker.Require(
+		    FiniteWithin(bands.cleanBelow, 0.0, 1.0) && bands.cleanBelow < bands.lowBelow &&
+		        bands.lowBelow < bands.moderateBelow && bands.moderateBelow < bands.highBelow &&
+		        FiniteWithin(bands.highBelow, 0.0, 1.0),
+		    "procurement.corruptionBands", "need ascending thresholds within [0, 1]");
 
 		std::set<std::string, std::less<>> recipes;
 		for (const RecipeDefinition &recipe : tuning.recipes)

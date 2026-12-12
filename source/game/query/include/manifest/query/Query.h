@@ -140,6 +140,9 @@ struct RegionView
 	int quotaBps{0};
 	double fatigue{0.0};
 
+	// How corrupt its government is, a band every player sees (D-157), not the trait.
+	World::CorruptionBand corruption{World::CorruptionBand::Clean};
+
 	// Its basic income, in credits for each thousand of its people a day (D-145).
 	bool basicIncomeOn{false};
 	std::int64_t basicIncome{0};

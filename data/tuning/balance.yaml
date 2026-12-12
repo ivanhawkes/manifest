@@ -404,6 +404,13 @@ procurement:
   corruption: 0.1
   # The most of a bid's total its influence can take off its scored price, a first guess (L02).
   maxInfluenceShare: 0.25
+  # Where the trait passes into the next of the five bands players see, Clean to Rampant: below each
+  # of these it is the band named, from there Rampant (D-157). First guesses.
+  corruptionBands:
+    cleanBelow: 0.05
+    lowBelow: 0.25
+    moderateBelow: 0.5
+    highBelow: 0.75
 
 # The governance scenario's first technology: delivered project inputs, consumed once, then its
 # simulation days of work, unlock the recipe in one region (D-101). The recipe's wage bill is open.

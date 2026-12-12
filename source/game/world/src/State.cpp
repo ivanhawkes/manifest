@@ -886,6 +886,13 @@ void RegisterTypes()
 		RegisterType<Sales>("Manifest.World.Sales")
 		    .Field<&Sales::recent>("recent", kSaved)
 		    .Field<&Sales::last>("last", kSaved);
+		RegisterEnum<CorruptionBand>("Manifest.World.CorruptionBand")
+		    .Value<CorruptionBand::Clean>("Clean")
+		    .Value<CorruptionBand::Low>("Low")
+		    .Value<CorruptionBand::Moderate>("Moderate")
+		    .Value<CorruptionBand::High>("High")
+		    .Value<CorruptionBand::Rampant>("Rampant")
+		    .ExpectCount(kCorruptionBandCount);
 		RegisterEnum<Source>("Manifest.World.Source")
 		    .Value<Source::Docked>("Docked")
 		    .Value<Source::Published>("Published")

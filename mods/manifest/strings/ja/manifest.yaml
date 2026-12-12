@@ -139,6 +139,13 @@ manifest:
     ungoverned: "総督なし"
     health: "健康："
     happiness: "幸福度："
+    corruption: "汚職："
+    band:
+      clean: "清廉"
+      low: "低い"
+      moderate: "中程度"
+      high: "高い"
+      rampant: "蔓延"
     treasury: "財政："
     basicIncome: "ベーシックインカム"
     amount: "1人1日あたりの金額（クレジット）"

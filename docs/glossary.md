@@ -207,7 +207,8 @@ files it came from. See [content](content.md).
 ### Corruption
 
 A region's government's trait, 0 to 1 (`World::Region`'s `corruption`): how far
-[influence](#influence) sways its tenders' awards. Authored per region, never a player's to set. See
+[influence](#influence) sways its tenders' awards. Authored per region, never a player's to set. Players are shown its
+[band](governance.md#what-players-see-of-corruption), not the trait. See
 [governance](governance.md#corruption-and-influence).
 
 ### Credit

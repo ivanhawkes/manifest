@@ -139,6 +139,13 @@ manifest:
     ungoverned: "Kein Gouverneur"
     health: "Gesundheit:"
     happiness: "Zufriedenheit:"
+    corruption: "Korruption:"
+    band:
+      clean: "Sauber"
+      low: "Gering"
+      moderate: "Mäßig"
+      high: "Hoch"
+      rampant: "Grassierend"
     treasury: "Kasse:"
     basicIncome: "Grundeinkommen"
     amount: "Betrag je Person und Tag, in Credits"

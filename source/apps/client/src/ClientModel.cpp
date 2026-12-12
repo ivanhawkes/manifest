@@ -206,6 +206,7 @@ void RegisterTypes()
 		    .Field<&RegionRow::governorName>("governorName", kSaved)
 		    .Field<&RegionRow::health>("health", kSaved)
 		    .Field<&RegionRow::happiness>("happiness", kSaved)
+		    .Field<&RegionRow::corruption>("corruption", kSaved)
 		    .Field<&RegionRow::basicIncomeOn>("basicIncomeOn", kSaved)
 		    .Field<&RegionRow::basicIncome>("basicIncome", kSaved)
 		    .Field<&RegionRow::forSale>("forSale", kSaved)
@@ -500,6 +501,7 @@ void ClientModel::MakeScreen()
 		row.governorName = region.governorName;
 		row.health = std::llround(region.health);
 		row.happiness = std::llround(region.happiness);
+		row.corruption = std::string{Jettison::Reflect::EnumName(region.corruption)};
 		row.forSale = region.price.has_value();
 		row.price = region.price.value_or(0);
 		row.governed = region.treasury.has_value();

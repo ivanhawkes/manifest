@@ -358,6 +358,19 @@ struct RegionPriceTuning
 	bool operator==(const RegionPriceTuning &) const = default;
 };
 
+// Where a government's corruption trait, 0 to 1, passes into the next band players see (L02, D-157):
+// below cleanBelow it is Clean, below lowBelow Low, below moderateBelow Moderate, below highBelow
+// High, and from there Rampant; ascending, within [0, 1].
+struct CorruptionBandTuning
+{
+	double cleanBelow{0.0};
+	double lowBelow{0.0};
+	double moderateBelow{0.0};
+	double highBelow{0.0};
+
+	bool operator==(const CorruptionBandTuning &) const = default;
+};
+
 // A player's trading company as provisioning creates it.
 struct CompanyTuning
 {
@@ -499,6 +512,9 @@ struct ProcurementTuning
 	// total its influence can take off its scored price, both in [0, 1] (L02).
 	double corruption{0.0};
 	double maxInfluenceShare{0.0};
+
+	// The bands the trait is shown to players in, never the trait itself.
+	CorruptionBandTuning corruptionBands{};
 };
 
 enum class FacilityKind

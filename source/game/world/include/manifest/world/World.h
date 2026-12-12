@@ -53,6 +53,11 @@ std::optional<std::int64_t> RegionPrice(
     const entt::registry &registry, const Identities &identities, entt::entity region,
     std::size_t governed);
 
+// The band of a region's corruption trait, 0 to 1, by the identities' corruption bands: Clean below
+// the first threshold, and each next band below the next, Rampant from the last; a value on a
+// threshold is in the band above it. Clean while the tuning is unset.
+CorruptionBand CorruptionBandOf(const Identities &identities, double corruption);
+
 // The venue's booking terms (L04): its Market's, or for a venue whose owner has set none, revision 0,
 // the tuning's premium and no one denied.
 Terms TermsOf(

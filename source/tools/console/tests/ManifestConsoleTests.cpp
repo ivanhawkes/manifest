@@ -229,6 +229,11 @@ TEST_CASE("Manifest console: hosted commands go through admission and queries, a
 	    Execute(session, "step").text, "Manifest.Company.Provision: Succeeded at step 0");
 	const std::string adas = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(adas, "Company1 'Ada Co': 25000 credits");
+
+	// A region's corruption as its band, with its other fields: the scenario's 0.6 and 0.8.
+	MANIFEST_CHECK_CONTAINS(adas, "RegionPhestosDeeps on PlanetPhestos");
+	MANIFEST_CHECK_CONTAINS(adas, "corruption High, quota");
+	MANIFEST_CHECK_CONTAINS(adas, "corruption Rampant, quota");
 	MANIFEST_CHECK_CONTAINS(adas, "Ship1 'Kestrel' HullLoneTraderStarter, docked at VenueKaupangr");
 
 	// The hosted command's own rules answer: the company has no copper at the venue.

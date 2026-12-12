@@ -351,7 +351,8 @@ std::string Describe(const Query::TenderView &view)
 std::string Describe(const Query::RegionView &region)
 {
 	std::string text = std::format(
-	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, quota {} bps, "
+	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, corruption {}, "
+	    "quota {} bps, "
 	    "fatigue {:.2f}, basic income {} ({} credits a thousand a day), wage tax {} bps, override "
 	    "fine {} bps",
 	    region.regionId, region.planetId,
@@ -359,7 +360,8 @@ std::string Describe(const Query::RegionView &region)
 	                              : std::format(
 	                                    "governed by {} ({}){}", region.governorName, region.governorId,
 	                                    region.playerGoverned ? ", a player's" : ""),
-	    region.population, region.health, region.happiness, region.quotaBps, region.fatigue,
+	    region.population, region.health, region.happiness,
+	    Jettison::Reflect::EnumName(region.corruption), region.quotaBps, region.fatigue,
 	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps, region.overrideFineBps);
 	for (const World::Pardon &pardon : region.pardons)
 		text += std::format(

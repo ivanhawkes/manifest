@@ -293,6 +293,19 @@ report shows it. The request ledger answers a retried `Bid`, so a retry never ch
 bid with its influence is saved with the world. A ship's standing policy pays influence only from an
 allowance its owner sets, none by default ([policies](policies.md#contracts)).
 
+#### What players see of corruption
+
+Every player's snapshot carries each region's corruption as a band, not the trait: Clean, Low,
+Moderate, High or Rampant (`World::CorruptionBand`), by `procurement.corruptionBands` in
+`data/tuning/balance.yaml`: below `cleanBelow` (0.05) Clean, below `lowBelow` (0.25) Low, below
+`moderateBelow` (0.5) Moderate, below `highBelow` (0.75) High, from there Rampant, so a trait on a
+threshold is in the band above it. The content validator holds the four ascending and within 0 to 1.
+The console's `observe` prints the band with the region's other fields, and the client's regions
+screen shows its name in each language, beside health and happiness. It is a top-level view only:
+no ledger of corrupt acts is kept for players, nothing says who paid whom, and a company still sees
+its own bids' influence alone ([D-157](decision-ledger.md#d-157)). The server's own reading is of the
+exact trait, as a standing policy's is.
+
 **Bounds.** `procurement` in `data/tuning/balance.yaml` holds the windows an issuer may set and the
 AI's own, and three bounds: a region's live tenders (`maxOpenTenders`, `LimitReached` beyond it),
 a tender's bids (`maxBids`) and the closed tenders a region keeps for the record (`keptClosed`, the

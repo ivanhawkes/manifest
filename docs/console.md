@@ -129,7 +129,7 @@ The commands' rules belong to their modules: [companies](companies.md), [trading
 principal, or for the administrator with none. It shows the company's credits and holdings, each
 ship (its name, dock, journey, hold, systems, fuel, policy, job, booking, cargo, opened totes, life support),
 resting orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
-with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host), and every region with its governor, condition, wage-tax rate and, to its governor and
+with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host), and every region with its governor, condition, [corruption band](governance.md#what-players-see-of-corruption), wage-tax rate and, to its governor and
 the host, its treasury, development policy and project queue, then every gate with its operator and fare scale. `book <venue>
 [item]` is the host's development view instead: every resting order at the venue, by item, asks
 then bids, best price first, with its owner ([D-095](decision-ledger.md#d-095)).

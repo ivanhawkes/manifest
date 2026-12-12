@@ -156,6 +156,24 @@ TEST_CASE("Every language the client ships has every key, with the base's placeh
 	for (const std::string_view language : kLanguages)
 		for (const std::string &problem : Compare(base, language, tables.find(language)->second))
 			FAIL_CHECK(problem);
+
+	// A region's corruption band has a name in each language, one for each of the five bands
+	// (Manifest.World.CorruptionBand, lower-cased) and its label (D-157).
+	for (const std::string_view language : kLanguages)
+	{
+		CAPTURE(language);
+		const Table &table = tables.find(language)->second;
+		for (const std::string_view key :
+		     {"manifest.regions.corruption", "manifest.regions.band.clean", "manifest.regions.band.low",
+		      "manifest.regions.band.moderate", "manifest.regions.band.high",
+		      "manifest.regions.band.rampant"})
+		{
+			CAPTURE(key);
+			const auto found = table.find(key);
+			REQUIRE(found != table.end());
+			CHECK_FALSE(found->second.empty());
+		}
+	}
 }
 
 

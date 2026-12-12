@@ -117,6 +117,7 @@ Snapshot Observe(
 		view.wageTaxBps = region.wageTaxBps;
 		view.quotaBps = region.quotaBps;
 		view.fatigue = region.fatigue;
+		view.corruption = World::CorruptionBandOf(identities, region.corruption);
 		view.basicIncomeOn = region.basicIncomeOn;
 		view.basicIncome = region.basicIncome;
 		if (const auto *pFines = registry.try_get<const World::Fines>(entity))
