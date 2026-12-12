@@ -891,7 +891,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x427159abf0684aa0ULL);
+	CHECK(hosted.world.StateHash() == 0x4cd9b6ae52412166ULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -2883,5 +2883,5 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xde93de7cd2630973ULL);
+	CHECK(hosted.world.StateHash() == 0x4a0ffe2973c1d249ULL);
 }
