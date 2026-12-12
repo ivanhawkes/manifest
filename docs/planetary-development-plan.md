@@ -229,7 +229,7 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 
 ## L06: resource exploitation, concessions and colonies
 
-<a id="l06"></a>Queue: [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md). A port is an investment in access to a
+<a id="l06"></a>Queue: [L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md). A port is an investment in access to a
 planet's resources. The frontier's riches start a gold rush: a race for rights and for the costly
 infrastructure that makes them pay.
 

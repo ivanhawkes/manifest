@@ -21,6 +21,6 @@ Broader government and media influence, and political modelling.
 ## Must complete first
 
 Leverage proved in [L03](../../03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) to
-[L06](p1-ft-l06-resource-concessions-and-colonies.md). Select the mechanic first.
+[L06](../../02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md). Select the mechanic first.
 
 **Plan:** [Planetary plan](../../../planetary-development-plan.md)

@@ -146,7 +146,7 @@ public tenders ([L02](03-done/corporate-power/p1-ft-l02-corruption-and-bribery.m
 company-built ports ([L05](03-done/corporate-power/p1-ft-l05-corporate-port-construction.md), its leverage pilot
 [L85](01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md) and the hosted world's sites
 [L86](01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), and resource concessions and company-run
-colonies ([L06](01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)). Frontier worlds are then settled and terraformed
+colonies ([L06](02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)). Frontier worlds are then settled and terraformed
 ([L13](01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md)), and government and media influence follow once that leverage is
 proved ([L14](01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md)).
 

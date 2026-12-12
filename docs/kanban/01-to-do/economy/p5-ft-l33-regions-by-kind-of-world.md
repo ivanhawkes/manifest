@@ -23,7 +23,7 @@ kind's staple balance holds, and an undeveloped world grows into it.
 
 ## Must complete first
 
-[L06](../corporate-power/p1-ft-l06-resource-concessions-and-colonies.md),
+[L06](../../02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md),
 [L31](p5-ft-l31-the-power-grid-and-the-ai-economy.md). Settle each kind's ranges and the remediation
 projects.
 

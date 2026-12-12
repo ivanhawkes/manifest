@@ -15,7 +15,7 @@ The physical chain: the ends of the chain from a planet's ground to its consumer
 
 <!--more-->
 
-Extraction beyond [L06](../corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)'s
+Extraction beyond [L06](../../02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)'s
 concessions, with reserves apart from rates; surface and orbital transport jobs between an
 operation, a station's warehouse and local delivery; and warehouse handling charges at load-out and
 receipt. Every leg checks capacity, time and ownership and saves its progress; no leg makes or
@@ -24,7 +24,7 @@ once to its operator, and the chain survives a save.
 
 ## Must complete first
 
-[L06](../corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) for the extraction rules.
+[L06](../../02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) for the extraction rules.
 Settle the transport jobs' capacity, timing and cost, and each handling charge's rate, basis and
 payer.
 

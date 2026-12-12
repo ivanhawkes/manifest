@@ -55,7 +55,7 @@ A stargate opens access, and nothing else. Building a spaceport, taking a region
 granting resource rights are separate operations. The gate grants no planet, settles no colony and
 does not start the 72-hour exploitation term of a [concession](glossary.md#concession), which still
 starts at an operational spaceport ([planetary development](planetary-development-plan.md),
-[L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
+[L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
 
 ### An expedition's life
 
@@ -147,7 +147,7 @@ cannot open a second system at once.
 
 An expedition, like the exploitation term, counts server-running time: time the server is up,
 observed by the host and recorded with the world. No running-time clock exists in Manifest today;
-the same bridge is needed by [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
+the same bridge is needed by [L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
 
 - Shutdown consumes no flight time; disconnection does not pause it.
 - Wall-clock reads stay out of deterministic systems and replay. The host records elapsed

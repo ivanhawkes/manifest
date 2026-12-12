@@ -134,7 +134,7 @@ How: [the regional economy](economy.md).
 | Item | Verdict | Why |
 | --- | --- | --- |
 | [Households](glossary.md#household), needs, [condition](glossary.md#condition), production, [payroll](glossary.md#payroll) and [wage tax](glossary.md#wage-tax) | In | A region's people buy what they need and work what they can |
-| The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); extraction comes with [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) |
+| The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); extraction comes with [L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) |
 | Tax rates set by a region's governor | In | A player governor sets the wage tax, an AI one steers it to its budget ([a region's wage tax](economy.md#a-regions-wage-tax)) |
 | Regional debt, merchant and banking classes | Planned, [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md) | |
 | The power grid, compute and the AI economy | Planned, [L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md) | |
@@ -153,7 +153,7 @@ How: [regions, governors and public projects](governance.md). Open plans:
 | AI regional-control acquisition | Planned, [L03](kanban/03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md) | Player-governed regions stay protected ([D-015](decision-ledger.md#d-015)) |
 | Private-port bookings and owner policy | In, [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md), [D-158](decision-ledger.md#d-158) | Basic docking, trade and delivery stay open to all ([D-048](decision-ledger.md#d-048)) |
 | Corporate port construction | Built, [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md) ([D-159](decision-ledger.md#d-159)); the leverage pilot is [L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md) | One opportunity per eligible region ([D-016](decision-ledger.md#d-016)) |
-| Resource exploitation, [concessions](glossary.md#concession) and company-controlled colonies | Planned, [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) | Exclusivity runs on real server time ([D-030](decision-ledger.md#d-030)) |
+| Resource exploitation, [concessions](glossary.md#concession) and company-controlled colonies | Planned, [L06](kanban/02-in-progress/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) | Exclusivity runs on real server time ([D-030](decision-ledger.md#d-030)) |
 | New regions generated as players join | Planned | Keeps regions open to founding ([D-076](decision-ledger.md#d-076)); no queue row yet |
 | Government and media influence | Planned, [L14](kanban/01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md) | A bounded next mechanic after L03 to L06 |
 | Detailed politics; whole-civilisation sovereignty | Deferred | One region's control is not a planet's or a civilisation's |
