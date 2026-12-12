@@ -489,25 +489,24 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		         (number - 1) * arguments.jobs / arguments.players});
 	}
 
-	// Each ship's policy, the jobs' always on and set only at the start. The rest stand in for the
-	// world's own traders, which a player's company is not, so the tool marks them so itself.
-	const auto setPolicies = [&](bool enabled, bool start)
+	// Each ship's policy, set off so that its job decides nothing before the tool marks the rest as the
+	// world's own traders, which a player's company is not, then turned on, the jobs' always and the
+	// rest's only in visits, between steps so that a visit's first decision is the world's trader's too.
+	for (std::size_t index = 0; index < ships.size(); ++index)
 	{
-		for (std::size_t index = 0; index < ships.size(); ++index)
-		{
-			const Trader &trader = traders[index];
-			if (trader.job && !start)
-				continue;
-			Run(world, services, Actor{ActorKind::Principal, ships[index].first}, pActivity,
-			    Manifest::Policy::kSet, Manifest::Policy::kVersion,
-			    Manifest::Policy::Set{
-			        ships[index].second, enabled || trader.job, 0, 0, 0, true,
-			        Manifest::Policy::BotMarginBps(index + 1)});
-			registry.get<Manifest::World::Policy>(trader.ship).worldTrader = !trader.job;
-		}
+		Run(world, services, Actor{ActorKind::Principal, ships[index].first}, pActivity,
+		    Manifest::Policy::kSet, Manifest::Policy::kVersion,
+		    Manifest::Policy::Set{
+		        ships[index].second, false, 0, 0, 0, true, Manifest::Policy::BotMarginBps(index + 1)});
+		registry.get<Manifest::World::Policy>(traders[index].ship).worldTrader = !traders[index].job;
+	}
+	const auto setPolicies = [&](bool enabled)
+	{
+		for (const Trader &trader : traders)
+			registry.get<Manifest::World::Policy>(trader.ship).enabled = enabled || trader.job;
 	};
 	bool visiting = Visiting(0, arguments.visits);
-	setPolicies(visiting, true);
+	setPolicies(visiting);
 
 	const std::uint64_t start = world.Clock().Step();
 	std::uint64_t full = 0;
@@ -517,7 +516,7 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 	{
 		full += StepTo(world, start + minute * kStepsPerMinute, pActivity);
 		if (Visiting(minute, arguments.visits) != visiting)
-			setPolicies(visiting = !visiting, false);
+			setPolicies(visiting = !visiting);
 		if (pActivity)
 			pActivity->Write(world.Clock().Step());
 		for (std::size_t index = 0; index < traders.size(); ++index)
