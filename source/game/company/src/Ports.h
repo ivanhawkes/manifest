@@ -44,6 +44,12 @@ Observed RegisterExpeditions(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Travel::Fleet &fleet, const Content::ContentSet &content);
 
+// Registers Lobby and the lobbies' system (kLobbySystem, L14) after the colonies' and before the
+// berths. The identities and the content must outlive the world.
+void RegisterLobbies(
+    Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
+    const Content::ContentSet &content);
+
 // Registers the frontier's system (kFrontierSystem, L12) after the berths and the observation, the
 // step's last, as it creates what they read. The identities, the fleet and the content must outlive the
 // world.

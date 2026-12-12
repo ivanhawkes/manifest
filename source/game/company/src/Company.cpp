@@ -1661,6 +1661,10 @@ void RegisterTypes()
 		    .Field<&Buy::regionId>("regionId", kSaved)
 		    .Field<&Buy::companyId>("companyId", kSaved)
 		    .Field<&Buy::most>("most", kSaved);
+		RegisterType<Lobby>("Manifest.Company.Lobby")
+		    .Field<&Lobby::regionId>("regionId", kSaved)
+		    .Field<&Lobby::companyId>("companyId", kSaved)
+		    .Field<&Lobby::quotaBps>("quotaBps", kSaved);
 		RegisterType<Move>("Manifest.Company.Move")
 		    .Field<&Move::shipId>("shipId", kSaved)
 		    .Field<&Move::venueId>("venueId", kSaved)
@@ -1921,6 +1925,7 @@ void RegisterCommands(
 	RegisterConcessions(
 	    world, requests, identities, content,
 	    RegisterExpeditions(world, requests, identities, fleet, content));
+	RegisterLobbies(world, requests, identities, content);
 	RegisterFrontier(world, identities, fleet, content);
 }
 } // namespace Manifest::Company

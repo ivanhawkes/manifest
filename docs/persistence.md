@@ -323,6 +323,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `toll-earned` | What a company's gate `place` earns it of a toll, less the regions' tax. |
 | `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
 | `influence` | [Influence](governance.md#corruption-and-influence) paid with a bid on a tender of the region `place`. |
+| `lobby`, `lobby-ended`, `lobby-resisted` | A company's [lobby](governance.md#lobbying-a-government) of the region `place`'s government: its price in `credits`, and its end, by its term or a player's government, or early by its people's resistance. |
 | `start`, `ship`, `fitting`, `licence`, `founding` | A new company's credits, and what it spends on a claimed ship, a ship's systems, a licence or a polity. |
 | `produced`, `consumed` | Each game day's totes by venue and item, as the day ends. Goods used from a ship's hold have no `place`. |
 

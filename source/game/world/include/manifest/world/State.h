@@ -1283,6 +1283,19 @@ struct Acquired
 	bool operator==(const Acquired &) const = default;
 };
 
+// A company's lobby of the government the AI runs (L14, D-173), on the region's entity: the region
+// works at quotaBps until the first day's end at or after endsStep, or one where its people's
+// happiness is below company.lobby.resistHappiness, when its quota returns to the normal rate; or until
+// a day's end finds a player directing it, when the quota stays theirs to set.
+struct Lobbied
+{
+	std::string companyId;
+	int quotaBps{0};
+	std::uint64_t endsStep{0};
+
+	bool operator==(const Lobbied &) const = default;
+};
+
 enum class ExpeditionPhase
 {
 	// Its equipment being delivered at its origin venue, into its Stock there.

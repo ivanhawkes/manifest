@@ -982,6 +982,14 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetQuota: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", quota 12000 bps");
 
+	// A lobby drives an AI-run neighbour's people likewise; her own region is lobbied by no one.
+	Execute(session, "lobby Ada RegionGlaukosNorth Company1 12000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Lobby: NotAuthorised");
+	Execute(session, "lobby Ada RegionGlaukosEast Company1 11000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Lobby: Succeeded");
+	const std::string lobbied = Execute(session, "observe Ada").text;
+	MANIFEST_CHECK_CONTAINS(lobbied.substr(lobbied.find("RegionGlaukosEast on")), ", quota 11000 bps");
+
 	// And its basic income.
 	Execute(session, "income Ada RegionGlaukosNorth on 250");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetBasicIncome: Succeeded");

@@ -1510,7 +1510,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0x412343231035261eULL);
+	CHECK(hosted.world.StateHash() == 0xe4c888c6604cf7b1ULL);
 }
 
 
@@ -2149,4 +2149,128 @@ TEST_CASE("A company buys the rights of a region the AI runs at its price, a gov
 	CHECK(race.Outcome(kBea, 1) == Result::Succeeded);
 	CHECK(race.Outcome(kAda, 1) == Result::NotForSale);
 	CHECK(Credits(race, "Company1").balance == 1'000'000);
+}
+
+
+TEST_CASE(
+    "A company lobbies a government the AI runs to drive its people, till its term, resistance or a "
+    "player ends it")
+{
+	Hosted hosted{"governance"};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const auto region = [&](const std::string &regionId) -> World::Region &
+	{ return registry.get<World::Region>(hosted.Find(Kind::Region, regionId)); };
+	const auto lobbied = [&](const std::string &regionId)
+	{ return registry.try_get<World::Lobbied>(hosted.Find(Kind::Region, regionId)); };
+	const auto treasury = [&](const std::string &regionId)
+	{ return registry.get<World::Account>(hosted.Find(Kind::PublicAccount, regionId)).balance; };
+	const auto lobby =
+	    [&](const Actor &actor, const std::string &regionId, const std::string &companyId, int quotaBps)
+	{ return hosted.Run(actor, kLobby, Lobby{regionId, companyId, quotaBps}); };
+	const std::uint64_t daySteps =
+	    World::PeriodsOf(hosted.world.FixedStep(), hosted.content.tuning.economy.intervalSeconds)
+	        .daySteps;
+	const auto runTo = [&](std::uint64_t step)
+	{
+		while (hosted.world.Clock().Step() < step)
+			if (hosted.world.FastForward(step) == 0)
+				hosted.world.Step();
+	};
+	// To the end of the day the clock is in: its last step run.
+	const auto endDay = [&] { runTo(World::LastStepOf(hosted.world.Clock().Step(), daySteps) + 1); };
+	const Manifest::Content::LobbyTuning &tuning = hosted.content.tuning.company.lobby;
+	const int most = hosted.content.tuning.overwork.maxBps;
+	const std::string east = "RegionGlaukosEast";
+	const std::string west = "RegionGlaukosWest";
+	constexpr int kHalfPush = 12'500;
+
+	// Refused, writing nothing: a region no one governs has no government to lobby.
+	Credits(hosted, "Company1").balance = 1'000'000;
+	Credits(hosted, "Company2").balance = 0;
+	CHECK(lobby(kAda, "RegionNowhere", "Company1", kHalfPush) == Result::UnknownTarget);
+	CHECK(lobby(kAda, east, "Company9", kHalfPush) == Result::UnknownTarget);
+	CHECK(lobby(kBea, east, "Company1", kHalfPush) == Result::NotAuthorised);
+	CHECK(lobby(kAda, "RegionGlaukosNorth", "Company1", kHalfPush) == Result::NotAuthorised);
+	CHECK(lobby(kAda, east, "Company1", 10'000) == Result::InvalidQuantity);
+	CHECK(lobby(kAda, east, "Company1", most + 1) == Result::RateTooHigh);
+	CHECK(lobby(kBea, east, "Company2", kHalfPush) == Result::InsufficientFunds);
+	CHECK(Credits(hosted, "Company1").balance == 1'000'000);
+	CHECK(region(east).quotaBps == 10'000);
+	CHECK_FALSE(lobbied(east));
+
+	// Lobbied: the price, its share of the most push for the term, into the treasury; the people
+	// driven at once, till the term's end.
+	const double share = static_cast<double>(kHalfPush - 10'000) / static_cast<double>(most - 10'000);
+	const auto price = static_cast<std::int64_t>(
+	    std::ceil(tuning.perPersonDay * region(east).population * tuning.termDays * share));
+	CHECK(price > 0);
+	const std::int64_t held = treasury(east);
+	const std::uint64_t now = hosted.world.Clock().Step();
+	CHECK(lobby(kAda, east, "Company1", kHalfPush) == Result::Succeeded);
+	CHECK(Credits(hosted, "Company1").balance == 1'000'000 - price);
+	CHECK(treasury(east) == held + price);
+	CHECK(region(east).quotaBps == kHalfPush);
+	REQUIRE(lobbied(east));
+	const std::uint64_t term = std::uint64_t{tuning.termDays} * daySteps;
+	CHECK(lobbied(east)->companyId == "Company1");
+	CHECK(lobbied(east)->quotaBps == kHalfPush);
+	CHECK(lobbied(east)->endsStep >= now + term);
+	CHECK(lobbied(east)->endsStep <= hosted.world.Clock().Step() + term);
+	Credits(hosted, "Company2").balance = 1'000'000;
+	CHECK(lobby(kBea, east, "Company2", most) == Result::LimitReached);
+
+	// Saved and loaded, it stands; broken, it does not load.
+	{
+		Hosted loaded{"governance"};
+		loaded.world.Load(hosted.world.Save());
+		CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+		CHECK(
+		    loaded.world.Registry().get<World::Lobbied>(loaded.Find(Kind::Region, east)) ==
+		    *lobbied(east));
+	}
+	{
+		Hosted broken{"governance"};
+		broken.world.Load(hosted.world.Save());
+		broken.world.Registry().get<World::Lobbied>(broken.Find(Kind::Region, east)).companyId =
+		    "Company9";
+		Hosted loaded{"governance"};
+		CHECK_THROWS(loaded.world.Load(broken.world.Save()));
+	}
+
+	// Its people content, it holds through each day's end before its term's, and ends at the first
+	// after, their quota back at the normal rate.
+	const std::uint64_t ends = lobbied(east)->endsStep;
+	while (World::LastStepOf(hosted.world.Clock().Step(), daySteps) < ends)
+	{
+		region(east).happiness = 100.0;
+		endDay();
+		REQUIRE(lobbied(east));
+		CHECK(region(east).quotaBps == kHalfPush);
+	}
+	endDay();
+	CHECK_FALSE(lobbied(east));
+	CHECK(region(east).quotaBps == 10'000);
+
+	// Driven too hard, its people resist at the next day's end, ending it early.
+	REQUIRE(lobby(kBea, east, "Company2", most) == Result::Succeeded);
+	const std::uint64_t early = lobbied(east)->endsStep;
+	region(east).happiness = tuning.resistHappiness - 1.0;
+	endDay();
+	CHECK(hosted.world.Clock().Step() < early);
+	CHECK_FALSE(lobbied(east));
+	CHECK(region(east).quotaBps == 10'000);
+
+	// A region a player comes to direct: the lobby ends at the day's end, its quota left to her, and
+	// no one lobbies it after.
+	REQUIRE(lobby(kBea, west, "Company2", kHalfPush) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(kAda, kBuy, Buy{west, "Company1", std::numeric_limits<std::int64_t>::max()}) ==
+	    Result::Succeeded);
+	region(west).happiness = 100.0;
+	endDay();
+	CHECK_FALSE(lobbied(west));
+	CHECK(region(west).quotaBps == kHalfPush);
+	CHECK(lobby(kBea, west, "Company2", kHalfPush) == Result::NotAuthorised);
 }

@@ -388,7 +388,7 @@ Moved to [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colo
 
 ## L14: influence over governments and media
 
-<a id="l14"></a>Queue: [L14](kanban/01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md). The long-term aim is a corporation with power
+<a id="l14"></a>Queue: [L14](kanban/03-done/corporate-power/p3-ft-l14-government-and-media-influence.md). The long-term aim is a corporation with power
 over governments and media on the scale of Earth's largest ([D-010](decision-ledger.md#d-010)).
 
 ### Selected
@@ -402,10 +402,12 @@ over governments and media on the scale of Earth's largest ([D-010](decision-led
 
 ### Open
 
-- The channels: candidates are procurement and public financing, infrastructure concessions,
-  dominant supply contracts, control of transport, and owning or financing media. Regional debt is
-  planned separately ([L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md), [economy plan](economy-and-development-plan.md)).
-- Choose one bounded mechanic only after L03 to L06 have shown real leverage.
+- The first bounded mechanic is built: a company [lobbies](governance.md#lobbying-a-government) a
+  government the AI runs, paying its treasury, to drive its people at a quota for a term
+  ([D-173](decision-ledger.md#d-173), best guesses for the user's review). Still open: NPC companies
+  lobbying, a client screen for it, and the other channels, dominant supply contracts, owning or
+  financing media, patronage, investigations and scandals. Regional debt is planned separately
+  ([L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md), [economy plan](economy-and-development-plan.md)).
 
 ## Room for players who join later
 

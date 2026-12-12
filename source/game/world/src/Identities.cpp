@@ -343,6 +343,12 @@ std::any Identities::Prepare(
 		if (!loaded.all_of<Region>(entity) || !index.contains({Kind::Company, acquired.companyId}))
 			reader.Fail(
 			    "a region's acquisition is no region's, or of a company the world does not hold");
+	for (const auto [entity, lobbied] : loaded.view<const Lobbied>().each())
+		if (!loaded.all_of<Region>(entity) || !index.contains({Kind::Company, lobbied.companyId}) ||
+		    lobbied.quotaBps <= Core::kWholeBps)
+			reader.Fail(
+			    "a lobby is on no region, of a company the world does not hold, or for no quota above "
+			    "the normal rate");
 	for (const auto [entity, debts] : loaded.view<const Debts>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(debts))

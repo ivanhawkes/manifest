@@ -349,6 +349,48 @@ oldest closed dropped). Within those, a tender no company was awarded, closed un
 is dropped at the first turn's end more than `untakenDays` (1) after it closed, so the AI's daily
 reliefs do not crowd the awards out of the record.
 
+### Lobbying a government
+
+A company may lobby a government the AI runs to drive its region's people harder
+([L14](kanban/03-done/corporate-power/p3-ft-l14-government-and-media-influence.md),
+[D-173](decision-ledger.md#d-173)). An AI governor never sets a [quota](economy.md#overwork) of its own;
+a lobby is the one way above the normal rate for a region no player directs. It is public financing,
+not a bribe: the company pays the region's treasury, every player sees the region's quota rise, and
+the region's corruption plays no part. `Manifest.Company.Lobby` (`Company::Lobby`) names the region,
+the paying company and the quota, in basis points of the normal rate. From `company.lobby` in
+`data/tuning/balance.yaml`, the price is `perPersonDay` (0.1) for each of the region's people for each
+of `termDays` (3), times the share of the most push (`overwork.maxBps`) above the normal rate the quota
+is, rounded up: three days of a 100,000-person region at the most cost 30,000 credits, at half of it
+15,000. The command checks everything before it writes anything, in this order:
+
+| Refusal | When |
+| --- | --- |
+| `UnknownTarget` | The region or company does not exist. |
+| `NotAuthorised` | The sender is not the company's principal, or the AI does not run the region: no one governs it, or a player does, whose region is protected. |
+| `LimitReached` | A lobby already stands on the region, the payer's own or a rival's. |
+| `InvalidQuantity` | The quota is not above the normal rate (10,000). |
+| `RateTooHigh` | The quota is above `overwork.maxBps`. |
+| `InsufficientFunds` | The company's account holds less than the price. |
+| `CapacityExceeded` | The treasury has no room for the price. |
+
+Accepted, the price goes into the region's `PublicAccount`, the region works at the quota from that
+step, with what [overwork](economy.md#overwork) costs its people, and a `World::Lobbied` on the region
+records the company, the quota and the step its term ends. The company gains no right over the region,
+and the AI keeps steering its wage tax and basic income, now with the price in its treasury.
+`manifest.lobbies` ends a lobby as a day's last step ends:
+
+- **Its term:** at the first day's end at or after its end step, the quota back at the normal rate.
+- **Resistance:** at any day's end where the region's happiness is below `resistHappiness` (40), early,
+  the quota back at the normal rate. A hard push holds only where people were content.
+- **A player's government:** at the first day's end after a player comes to direct the region, by
+  buying it, the quota left as it stands, theirs to set.
+
+Nothing renews a lobby; a company lobbies again once the last has ended. The payer's activity log has a
+`lobby` line with the price, and `lobby-ended` or `lobby-resisted` as it ends. The lobby is saved with
+the region, and a load refuses one on no region, of a company the world does not hold, or for no quota
+above the normal rate. The console's `lobby` command sends one; the graphical client has no screen
+for it yet.
+
 ### The AI issuer
 
 The AI issuer runs inside `manifest.tenders`. It runs as the world starts, on each
@@ -499,8 +541,9 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - A queue is reordered only by cancelling and queueing again.
 - A player's governor cannot publish relief tenders, and a development policy issues none.
 - Nothing in the game takes a workshop out of action; only the suite does.
-- A region's corruption is not shown to players, nor does the graphical client bid; patronage,
-  investigations and scandals are [L14](planetary-development-plan.md#l14-influence-over-governments-and-media)'s.
+- A region's corruption is not shown to players, nor does the graphical client bid. Lobbying is built
+  (above); media, patronage, investigations and scandals are open in the
+  [planetary plan](planetary-development-plan.md#l14-influence-over-governments-and-media).
 - Selling a region on, a portfolio's upkeep and a region throwing its governor out: not yet planned
   ([planetary plan](planetary-development-plan.md#l03)).
 - Private-port bookings are built ([stations](stations.md#private-port-bookings), [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md)),
@@ -534,6 +577,7 @@ The key ones:
 - [D-157](decision-ledger.md#d-157): corruption and influence on tenders.
 - [D-161](decision-ledger.md#d-161): a company's colony and its puppet government, and a planet's cooldown
   on buying.
+- [D-173](decision-ledger.md#d-173): lobbying a government the AI runs for a quota.
 
 How it was built is recorded in the stage 4 plan's
 [tender contract](history/stage-4-trading-plan.md#tender-contract-w11-2026-11-21) and
@@ -547,6 +591,7 @@ sections, and the original proposals in
 | --- | --- |
 | `source/game/procurement/include/manifest/procurement/Procurement.h`, `src/Procurement.cpp` | The queue, policy and tender commands, `manifest.tenders` (awards, defaults, the AI issuer) and `manifest.projects`. |
 | `source/game/company/include/manifest/company/Company.h`, `src/Company.cpp` | `Found`, `Buy`. |
+| `source/game/company/src/Lobbies.cpp` | `Lobby` and `manifest.lobbies`. |
 | `source/game/world/include/manifest/world/World.h`, `src/World.cpp` | `RegionPrice`, `GovernedBy`. |
 | `source/game/policy/include/manifest/policy/Policy.h`, `src/Policy.cpp` | `manifest.purchases`, the NPC companies' purchases. |
 | `source/game/world/include/manifest/world/State.h` | `Region`, `Organisation`, `Knowledge`, `Facilities`, `Project`, `Tender`, `Bid`, `Development`, `Owed`. |
@@ -557,7 +602,7 @@ sections, and the original proposals in
 | Suite | What it proves |
 | --- | --- |
 | `procurement` | Projects, queue, tenders, bids, awards, bonds, delivery, default, the AI issuer and the development policy, with saves; a treasury emptied into a tender refused. Influence: no sway at no corruption, its sway and bound, equal totals, never past eligibility, the budget, the bid close or a protected region, charged once (a retry included) and never refunded, and a save on either side of a swayed award. |
-| `company` | Founding: each refusal, a race of two founders, a save. Buying: the price, each refusal, a governor's dearer second, a race of two buyers. |
+| `company` | Founding: each refusal, a race of two founders, a save. Buying: the price, each refusal, a governor's dearer second, a race of two buyers. Lobbying: each refusal, the price into the treasury, the quota through its term, resistance, a player's purchase, a save and a broken one. |
 | `policy` | An NPC company buying the cheapest region at three times its price, and one alone. A job's influence only from its allowance, and only on a government that can be swayed. |
 | `query` | The region view for its founder, a rival and the host. |
 | `fixture_governance` | Glaukos East's Bronze project tendered, supplied by a ship, worked and unlocked; saved and replayed. |

@@ -393,6 +393,17 @@ struct CorruptionBandTuning
 	bool operator==(const CorruptionBandTuning &) const = default;
 };
 
+// A company's lobby of a government the AI runs to drive its people at a quota (L14, D-173): the
+// credits it pays the region's treasury for each person for each day of its term at the most push,
+// overwork.maxBps, a lesser push paying its share; the term in whole simulation days; and the
+// happiness below which the region's people resist and the lobby ends early.
+struct LobbyTuning
+{
+	double perPersonDay{0.0};
+	std::uint32_t termDays{0};
+	double resistHappiness{0.0};
+};
+
 // A player's trading company as provisioning creates it.
 struct CompanyTuning
 {
@@ -415,6 +426,8 @@ struct CompanyTuning
 	// The whole simulation days after a company gains control of a region before it may buy another
 	// on the planet (L87).
 	std::uint32_t expansionCooldownDays{0};
+
+	LobbyTuning lobby{};
 };
 
 // A polity's licence to buy its venues' licensed goods (W22b): what an AI polity grants it for, in

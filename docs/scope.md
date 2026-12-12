@@ -155,7 +155,7 @@ How: [regions, governors and public projects](governance.md). Open plans:
 | Corporate port construction | Built, [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md) ([D-159](decision-ledger.md#d-159)), and a region's public port run under a tendered operating contract, [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md) ([D-164](decision-ledger.md#d-164)) | One opportunity per eligible region ([D-016](decision-ledger.md#d-016)) |
 | Resource exploitation, [concessions](glossary.md#concession) and company-controlled colonies | Built for concessions and extraction ([L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)); colonies planned, [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md) | Exclusivity runs on real server time ([D-030](decision-ledger.md#d-030), [D-160](decision-ledger.md#d-160)) |
 | New regions generated as players join | Planned | Keeps regions open to founding ([D-076](decision-ledger.md#d-076)); no queue row yet |
-| Government and media influence | Planned, [L14](kanban/01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md) | A bounded next mechanic after L03 to L06 |
+| Government and media influence | Built for lobbying a government the AI runs, [L14](kanban/03-done/corporate-power/p3-ft-l14-government-and-media-influence.md) ([D-173](decision-ledger.md#d-173)); the other channels planned | One bounded mechanic first, after L03 to L06 |
 | Detailed politics; whole-civilisation sovereignty | Deferred | One region's control is not a planet's or a civilisation's |
 
 ## Space

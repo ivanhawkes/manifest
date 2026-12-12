@@ -257,6 +257,15 @@ company:
   # The days after a company gains control of a region before it may buy another on the planet (L87), so no
   # company takes a new planet at once and its rivals have time to bid against it.
   expansionCooldownDays: 3
+  # A company's lobby of a government the AI runs to drive its people at a quota (L14, D-173), best guesses: a
+  # tenth of a credit for each person for each day at the most push, about a tenth of what they earn a day, so three
+  # days of a 100,000-person region at 15,000 bps cost 30,000, a few good cargo runs; three days, as overwork
+  # still pays for about that long before fatigue takes it back; and its people resist, ending it early, once
+  # their happiness falls below 40, so a hard push holds only where people were content.
+  lobby:
+    perPersonDay: 0.1
+    termDays: 3
+    resistHappiness: 40
 
 # A polity's licence to buy pulse units at its venues (W22b): what an AI polity grants it for, in whole
 # credits, paid to the treasuries of the regions it governs: two cargo-hold upgrades.

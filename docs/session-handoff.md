@@ -51,6 +51,11 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
+- **Done 2026-12-13 (lane C, `l14-influence`, not yet merged):** [L14](kanban/03-done/corporate-power/p3-ft-l14-government-and-media-influence.md),
+  a company lobbies a government the AI runs, paying its treasury, to drive its people at a quota for three days
+  (`Manifest.Company.Lobby`, `manifest.lobbies`; [D-173](decision-ledger.md#d-173), best guesses for the user's
+  review), ended early by its people's resistance or a player's government. Six pins moved by the new component's
+  empty storage alone (proved: unregistered, every old pin held). Left: NPCs lobbying, a client screen, other channels.
 - **Done 2026-12-12 (lane C, `l13-settlement`):** [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md),
   a generated world settled from its settlers, carried as passengers, and its goods, its people then living and
   growing on the provisions their company delivers ([D-170](decision-ledger.md#d-170), best guesses for the user's

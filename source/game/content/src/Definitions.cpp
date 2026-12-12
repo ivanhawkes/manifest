@@ -265,13 +265,18 @@ void RegisterTypes()
 		    .Field<&RegionPriceTuning::creditsPerPersonRank>("creditsPerPersonRank", kDefined)
 		    .Field<&RegionPriceTuning::mostUnhappyDiscount>("mostUnhappyDiscount", kDefined)
 		    .Field<&RegionPriceTuning::portfolioGrowth>("portfolioGrowth", kDefined);
+		RegisterType<LobbyTuning>("Manifest.LobbyTuning")
+		    .Field<&LobbyTuning::perPersonDay>("perPersonDay", kDefined)
+		    .Field<&LobbyTuning::termDays>("termDays", kDefined)
+		    .Field<&LobbyTuning::resistHappiness>("resistHappiness", kDefined);
 		RegisterType<CompanyTuning>("Manifest.CompanyTuning")
 		    .Field<&CompanyTuning::startingCredits>("startingCredits", kDefined)
 		    .Field<&CompanyTuning::foundingPrice>("foundingPrice", kDefined)
 		    .Field<&CompanyTuning::starterGateShare>("starterGateShare", kDefined)
 		    .Field<&CompanyTuning::regionPrice>("regionPrice", kDefined)
 		    .Field<&CompanyTuning::npcReserveTimes>("npcReserveTimes", kDefined)
-		    .Field<&CompanyTuning::expansionCooldownDays>("expansionCooldownDays", kDefined);
+		    .Field<&CompanyTuning::expansionCooldownDays>("expansionCooldownDays", kDefined)
+		    .Field<&CompanyTuning::lobby>("lobby", kDefined);
 		RegisterType<MarketTuning>("Manifest.MarketTuning")
 		    .Field<&MarketTuning::listingFeeBps>("listingFeeBps", kDefined)
 		    .Field<&MarketTuning::orderLifeSeconds>("orderLifeSeconds", kDefined)

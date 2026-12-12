@@ -518,6 +518,13 @@ What keeps a ship's occupants alive: its own [oxygen tanks](#oxygen-tank) and
 [cartridges](#cartridge) in transit, or a connection to a docked venue's life support, of which a
 venue has `lifeSupportCapacity` (`manifest.lifeSupport`). See [stations](stations.md).
 
+### Lobby
+
+A company's paid term in which a government the AI runs drives its region's people at a quota above
+the normal rate (`World::Lobbied`, D-173): paid into the region's treasury, ended by its term, its
+people's resistance or a player coming to govern. See
+[governance](governance.md#lobbying-a-government).
+
 ### Loss allowance
 
 The whole credits below a lot's floor (its cost, charges and the policy's target profit) that its

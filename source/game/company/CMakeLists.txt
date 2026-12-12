@@ -20,6 +20,7 @@ manifest_add_module(company
 		src/Concessions.cpp
 		src/Expeditions.cpp
 		src/Frontier.cpp
+		src/Lobbies.cpp
 		src/Ports.cpp
 	TESTS
 		tests/CompanyTests.cpp

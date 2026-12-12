@@ -168,6 +168,24 @@ struct Buy
 	std::int64_t most{0};
 };
 
+// The players' command by which their company lobbies a government the AI runs to drive its region's
+// people at a quota above the normal rate (L14, D-173), for company.lobby.termDays: the company pays
+// company.lobby.perPersonDay for each of the region's people for each day of the term, times the share
+// of the most push (overwork.maxBps) the quota is, rounded up, into the region's public account, and
+// from this step the region works at the quota under a World::Lobbied, until kLobbySystem ends it. The
+// company gains no right over the region, and its AI keeps the rest of its policies. It checks before
+// it writes: the region and the company (UnknownTarget), that the sender's principal owns the company
+// and a region the AI runs, no one's or a player's never lobbied (NotAuthorised), no lobby standing on
+// it (LimitReached), a quota above the normal rate (InvalidQuantity) and at most overwork.maxBps
+// (RateTooHigh), the price in the company's account (InsufficientFunds) and room for it in the public
+// account (CapacityExceeded).
+struct Lobby
+{
+	std::string regionId;
+	std::string companyId;
+	int quotaBps{0};
+};
+
 // The players' command by which their company applies to a polity the AI runs for its licence to buy
 // the licensed goods its venues sell (W22b; docs/ships-plan.md, "The licence"): granted at once, the
 // company paying licence.feeCredits evenly into the public accounts of the regions the polity governs,
@@ -494,6 +512,7 @@ inline constexpr std::string_view kApply = "Manifest.Company.Apply";
 inline constexpr std::string_view kSetLicence = "Manifest.Company.SetLicence";
 inline constexpr std::string_view kFound = "Manifest.Company.Found";
 inline constexpr std::string_view kBuy = "Manifest.Company.Buy";
+inline constexpr std::string_view kLobby = "Manifest.Company.Lobby";
 inline constexpr std::string_view kLoad = "Manifest.Company.Load";
 inline constexpr std::string_view kUnload = "Manifest.Company.Unload";
 inline constexpr std::string_view kRefill = "Manifest.Company.Refill";
@@ -574,6 +593,12 @@ inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 // grows its region's people by colony.growthPerDay; no other region's people change.
 inline constexpr std::string_view kColonySystem = "manifest.colonies";
 
+// The lobbies' system after it (L14, D-173), before the berths: as each day's last step ends, each
+// region's World::Lobbied, in the regions' ID order, ends where a player now directs the region, its
+// quota left to them, or where its term has run or its people's happiness is below
+// company.lobby.resistHappiness, its quota back at the normal rate.
+inline constexpr std::string_view kLobbySystem = "manifest.lobbies";
+
 // The frontier's system (L12, D-167), the step's last, after the berths and the observation: as the
 // last step of every frontier.intervalDays ends, while the world has fewer people than
 // frontier.peoplePerShip for each ship, it generates a star system at the map's edge from the world's
@@ -604,8 +629,8 @@ inline constexpr std::uint32_t kVersion = 1;
 // The payloads, with Reflect, and the command types. Safe to call again.
 void RegisterTypes();
 
-// Registers the commands with the requests, the life-support, pricing, ports, extraction, colonies and
-// berth systems after manifest.travel, the ships' holds with the identities
+// Registers the commands with the requests, the life-support, pricing, ports, extraction, colonies,
+// lobbies and berth systems after manifest.travel, the ships' holds with the identities
 // (World::Identities::SetHolds), and their refuelling with the fleet (Travel::Fleet::SetRefueller,
 // SetRefuel). The identities, the fleet and the content, whose scenario they run on, must outlive the
 // world. Throws std::invalid_argument for a content set with no scenario selected.

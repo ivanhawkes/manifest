@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `account`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -115,6 +115,7 @@ sequenceDiagram
 | `expedition fund`, `fund-public`, `deliver`, `launch`, `cancel`, `extend`, `raise` | `Manifest.Company.FundExpedition` (`expedition fund <principal> <company> <venue> <jump point> <system> [jump point]`, with no target jump point to a gate site of its own, a rival pair's; `expedition fund-public <principal> <region> ...` a region's government's, L88), `DeliverExpedition` (`expedition deliver <principal> <expedition> <ship>`, its equipment from a ship docked at its venue), `LaunchExpedition` (`expedition launch <principal> <expedition>`), `CancelExpedition` (`expedition cancel <principal> <expedition>`), `ExtendExpedition` (`expedition extend <principal> <expedition>`), `RaiseExpeditionCap` (`expedition raise <principal> <expedition> <credits>`), a company's or a government's [stargate expedition](space-plan.md#settled-rules-l09); `expedition state <principal>` shows what one costs and needs and each expedition, its sponsor, phase, deadline, terms and running times, from the snapshot, and sends nothing |
 | `found` | `Manifest.Company.Found` |
 | `buy` | `Manifest.Company.Buy` |
+| `lobby` | `Manifest.Company.Lobby` |
 | `tender publish`, `cancel`, `bid`, `withdraw`, `deliver`, `abandon` | `Manifest.Procurement.Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` |
 | `project queue`, `project cancel` | `Manifest.Procurement.Queue`, `CancelProject` |
 | `development` | `Manifest.Procurement.SetDevelopment` |
@@ -279,6 +280,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `found [principal] <region> <company> <name>` | Queues the company's founding of a region no one governs |
 | `account [--tokens <file>] <command>` | Runs an account command on the server's token file, the default one unless named, as `manifest-token` does: `issue`, `revoke`, `lock`, `unlock`, `role`, `delete` or `list` ([accounts and roles](server.md#accounts-and-roles)) |
 | `buy [principal] <region> <company> <most>` | Queues the company's buying of a region the AI runs, for its price if that is no more than most credits; `observe` shows each one's price |
+| `lobby [principal] <region> <company> <quota bps>` | Queues the company's [lobby](governance.md#lobbying-a-government) of a government the AI runs, its region driven at the quota for a term, paid into its treasury; `observe` shows each region's quota |
 | `tender publish [principal] <region> <project> <item> <venue> <totes> <budget> <bid days> <delivery days>` | Queues a governor's tender for a project's input |
 | `tender cancel\|abandon [principal] <tender>` | Queues a governor's cancel of an open tender, or a company's abandoning of its contract |
 | `tender bid [principal] <tender> <company> <total> [revision] [influence]` | Queues a sealed bid: revision 0, the default, for a new one, the bid's current revision to replace it; and the credits of [influence](governance.md#corruption-and-influence) paid with it, 0 by default |

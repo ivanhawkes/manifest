@@ -298,7 +298,8 @@ It costs people two ways:
 
 So a short push pays and a long one costs. At the most, a region makes 1.5 times as much at first, about 1.3 after a
 day and less than usual by the seventh, and settles at 0.87. A tenth over the normal rate, kept up, about breaks
-even. An AI governor never sets one. Every player sees each region's
+even. An AI governor never sets one; a company's [lobby](governance.md#lobbying-a-government) may, for a
+term. Every player sees each region's
 (`Query::RegionView::quotaBps`) and its people's fatigue, and the console's `quota` command sends the player's.
 
 ### Basic income

@@ -186,10 +186,11 @@ class Identities final : public Jettison::Sim::WorldService
 	// with a Stock other than while Gathering (L06); a Colony that breaks its rules, on no frontier
 	// region, of no company the world holds, or with a Stock other than while Gathering; a Puppet on no
 	// polity or of no company the world holds; an Acquired on no region or of no company the world
-	// holds (L87); and an Expedition that breaks its rules, of no company the world holds, or with a
-	// Stock other than while Preparing (L09). What depends on a feature's own content, a project's
-	// needs and a tote's size, is that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck),
-	// run after this.
+	// holds (L87); a Lobbied on no region, of no company the world holds or for no quota above the
+	// normal rate (L14); and an Expedition that breaks its rules, of no company the world holds, or
+	// with a Stock other than while Preparing (L09). What depends on a feature's own content, a
+	// project's needs and a tote's size, is that feature's load check
+	// (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;

@@ -775,6 +775,9 @@ constexpr std::uint64_t kMostReserveTotes = 1'000'000'000'000;
 constexpr double kMostFounders = 1'000'000'000.0;
 constexpr std::uint64_t kMostWorkers = 1'000'000'000;
 
+// A region's happiness, the most it holds.
+constexpr double kMostHappiness = 100.0;
+
 
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
@@ -1130,6 +1133,14 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.company.starterGateShare >= 0.0 && tuning.company.starterGateShare <= 1.0,
 		    "company.starterGateShare", "must be in [0, 1]");
+		const LobbyTuning &lobby = tuning.company.lobby;
+		checker.Require(
+		    FiniteNonNegative(lobby.perPersonDay) && lobby.termDays > 0 &&
+		        lobby.termDays <= kMostPortDays &&
+		        FiniteWithin(lobby.resistHappiness, 0.0, kMostHappiness),
+		    "company.lobby",
+		    "needs a perPersonDay of 0 or more, termDays from 1 to 36,500 and a resistHappiness in "
+		    "[0, 100]");
 		checker.Require(tuning.licence.feeCredits >= 0, "licence.feeCredits", "must not be below 0");
 		checker.Require(
 		    tuning.market.listingFeeBps >= 0 && tuning.market.listingFeeBps <= Core::kWholeBps,

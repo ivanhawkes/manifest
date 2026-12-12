@@ -1204,6 +1204,10 @@ void RegisterTypes()
 		RegisterType<Acquired>("Manifest.World.Acquired")
 		    .Field<&Acquired::companyId>("companyId", kSaved)
 		    .Field<&Acquired::step>("step", kSaved);
+		RegisterType<Lobbied>("Manifest.World.Lobbied")
+		    .Field<&Lobbied::companyId>("companyId", kSaved)
+		    .Field<&Lobbied::quotaBps>("quotaBps", kSaved)
+		    .Field<&Lobbied::endsStep>("endsStep", kSaved);
 		RegisterEnum<ExpeditionPhase>("Manifest.World.ExpeditionPhase")
 		    .Value<ExpeditionPhase::Preparing>("Preparing")
 		    .Value<ExpeditionPhase::Building>("Building")

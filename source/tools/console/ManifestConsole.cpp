@@ -669,6 +669,12 @@ void ManifestConsole::RegisterCommands()
 	    "connected",
 	    3, 4, [this](Arguments arguments) { return CommandBuy(arguments); });
 	RegisterCommand(
+	    "lobby",
+	    "lobby [principal] <region> <company> <quota bps>: queues a player's company lobbying a "
+	    "government the AI runs to drive its region's people at a quota above the normal rate for a "
+	    "term, paid into its treasury; the principal only when not connected",
+	    3, 4, [this](Arguments arguments) { return CommandLobby(arguments); });
+	RegisterCommand(
 	    "tender",
 	    "tender publish|cancel|bid|withdraw|deliver|abandon [principal] <operands>: queues a "
 	    "region's tender (publish <region> <project> <item> <venue> <totes> <budget> <bid days> "
@@ -1479,6 +1485,21 @@ std::string ManifestConsole::CommandBuy(Arguments arguments)
 	return Queue(
 	    arguments, 0, Company::kBuy, Company::kVersion,
 	    Encode(Company::Buy{operands[0], operands[1], ParseCredits(operands[2])}, Company::kVersion));
+}
+
+
+std::string ManifestConsole::CommandLobby(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 3> kNames{"region", "company", "quota bps"};
+	const Arguments o = Operands(arguments, 0, "lobby", kNames, 0);
+	return Queue(
+	    arguments, 0, Company::kLobby, Company::kVersion,
+	    Encode(
+	        Company::Lobby{
+	            o[0], o[1],
+	            static_cast<int>(
+	                ParseCount(o, 2, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
+	        Company::kVersion));
 }
 
 
