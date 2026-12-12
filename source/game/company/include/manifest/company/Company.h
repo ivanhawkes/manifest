@@ -125,7 +125,7 @@ struct SetRefuel
 // (UnknownTarget), that the sender's principal owns the company (NotAuthorised), a display name
 // (MalformedPayload), a region with no governor (Governed), a sender who directs no region's governor
 // yet (AlreadyFounded), the price in the company's account (InsufficientFunds) and room for it in the
-// public account (CapacityExceeded).
+// public account (CapacityExceeded). The region records the company gained it (World::Acquired, L87).
 struct Found
 {
 	std::string regionId;
@@ -143,7 +143,10 @@ struct Found
 // sets it. It checks before it writes: the region and the company (UnknownTarget), that the sender's
 // principal owns the company (NotAuthorised), a region the AI runs (NotForSale), the price no more
 // than most (InvalidPrice), the price in the company's account (InsufficientFunds) and room for it in
-// the public account (CapacityExceeded). Of two buyers in one step the first accepted buys it.
+// the public account (CapacityExceeded). Of two buyers in one step the first accepted buys it. A
+// company that gained control of a region on the planet (World::Acquired) fewer than
+// company.expansionCooldownDays ago is refused (LimitReached, L87) before the price is checked, so no
+// company takes a new planet at once.
 struct Buy
 {
 	std::string regionId;
@@ -269,10 +272,41 @@ struct StartExtraction
 // Refused, writing nothing, for a project or ship the world does not have (UnknownTarget), another's
 // ship (NotAuthorised), a project of another company or not gathering (Closed), a ship not docked
 // (NotDocked) or docked at a venue not serving the region (WrongVenue), and none of the equipment still
-// needed aboard (InsufficientStock).
+// needed aboard (InsufficientStock). Once it works (L87), it delivers the tuning's robotItem instead,
+// as many totes aboard as still stand in for none of its workers (InsufficientStock for none aboard,
+// Closed for none needed or a project exhausted).
 struct DeliverExtraction
 {
 	std::string extractionId;
+	std::string shipId;
+};
+
+// The players' command by which their company starts a colony on a frontier region no one governs
+// (L87), its puppet government to take the display name: a Kind::Colony gathering colony.inputs, its
+// equipment and life support (DeliverColony). It checks before it writes: the region and the company
+// (UnknownTarget), that the sender's principal owns the company (NotAuthorised), a display name
+// (MalformedPayload), a frontier region (Closed), no governor there (Governed) and no colony there
+// already (AlreadyQueued).
+struct StartColony
+{
+	std::string regionId;
+	std::string companyId;
+	std::string displayName;
+};
+
+// The players' command that delivers a colony's goods (L87) from their company's ship docked at a venue
+// serving its region, as DeliverExtraction does a project's equipment. All in, they are consumed and
+// the colony is founded in this step: colony.founders people join its region's, and a new polity of its
+// display name, its ID issued, directed by the sender, with a puppet's control link to the company
+// (World::Puppet), governs the region, whose treasury stays public money. The region records the
+// company gained it (World::Acquired). Refused, writing nothing, for a colony or ship the world does
+// not have (UnknownTarget), another's ship (NotAuthorised), a colony of another company or founded
+// (Closed), a region governed since it started (Governed), a ship not docked (NotDocked) or docked at
+// a venue not serving the region (WrongVenue), and none of the goods still needed aboard
+// (InsufficientStock).
+struct DeliverColony
+{
+	std::string colonyId;
 	std::string shipId;
 };
 
@@ -302,6 +336,8 @@ inline constexpr std::string_view kAbandonPort = "Manifest.Company.AbandonPort";
 inline constexpr std::string_view kObserveRunning = "Manifest.Company.ObserveRunning";
 inline constexpr std::string_view kStartExtraction = "Manifest.Company.StartExtraction";
 inline constexpr std::string_view kDeliverExtraction = "Manifest.Company.DeliverExtraction";
+inline constexpr std::string_view kStartColony = "Manifest.Company.StartColony";
+inline constexpr std::string_view kDeliverColony = "Manifest.Company.DeliverColony";
 
 // The system, by the name the step's table gives it: after manifest.travel, it lets go of the
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while
@@ -332,10 +368,18 @@ inline constexpr std::string_view kPortSystem = "manifest.ports";
 // ends, each Working extraction project, in ID order, not idle receives the haul in transit into its
 // company's Stock at its venue, as far as the warehouse has room, sends what is on the surface into
 // transit, and takes up to extraction.totesPerHour from its region's reserves, in item order, to the
-// surface. One whose reserves are gone with nothing left on the surface or in transit is Exhausted. As
-// each day's last step ends, each Working project then pays extraction.upkeep from its company's
-// account for the day to come, or is idle through it.
+// surface. That last needs labour (L87): extraction.workers less those its robots stand in for, hired
+// from its region's people not hired that hour by a project before it, their wages paid from its
+// company's account, the region's wage tax withheld for its treasury and the rest to its households;
+// short of people or of the wages, it takes nothing that hour. One whose reserves are gone with nothing
+// left on the surface or in transit is Exhausted. As each day's last step ends, each Working project
+// then pays extraction.upkeep from its company's account for the day to come, or is idle through it.
 inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
+
+// The colonies' system after it (L87), before the berths: as each day's last step ends, each founded
+// colony, in ID order, whose region's households went short in no interval since the last day's end
+// grows its region's people by colony.growthPerDay; no other region's people change.
+inline constexpr std::string_view kColonySystem = "manifest.colonies";
 
 // The system after it that charges the berth fee (D-097, D-100): as each simulation hour's last step
 // ends, each company first pays what its account holds of the fines it owes (World::Debts, D-140), as a
@@ -359,11 +403,11 @@ inline constexpr std::uint32_t kVersion = 1;
 // The payloads, with Reflect, and the command types. Safe to call again.
 void RegisterTypes();
 
-// Registers the commands with the requests, the life-support, pricing, ports, extraction and berth
-// systems after manifest.travel, the ships' holds with the identities (World::Identities::SetHolds),
-// and their refuelling with the fleet (Travel::Fleet::SetRefueller, SetRefuel). The identities, the
-// fleet and the content, whose scenario they run on, must outlive the world. Throws
-// std::invalid_argument for a content set with no scenario selected.
+// Registers the commands with the requests, the life-support, pricing, ports, extraction, colonies and
+// berth systems after manifest.travel, the ships' holds with the identities
+// (World::Identities::SetHolds), and their refuelling with the fleet (Travel::Fleet::SetRefueller,
+// SetRefuel). The identities, the fleet and the content, whose scenario they run on, must outlive the
+// world. Throws std::invalid_argument for a content set with no scenario selected.
 void RegisterCommands(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     Travel::Fleet &fleet, const Content::ContentSet &content);

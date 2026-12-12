@@ -249,6 +249,9 @@ company:
     portfolioGrowth: 1.25
   # An NPC company buys one region, the cheapest, once it holds this many times its price (D-147).
   npcReserveTimes: 3
+  # The days after a company gains control of a region before it may buy another on the planet (L87), so no
+  # company takes a new planet at once and its rivals have time to bid against it.
+  expansionCooldownDays: 3
 
 # A polity's licence to buy pulse units at its venues (W22b): what an AI polity grants it for, in whole
 # credits, paid to the treasuries of the regions it governs: two cargo-hold upgrades.
@@ -391,6 +394,27 @@ extraction:
     - {itemId: ItemRobots, totes: 20}
   upkeep: 10000
   totesPerHour: 1
+  # Its labour (L87): an hour takes 100 of its region's people, paid 2 credits each (4,800 a day), and a tote
+  # of robots delivered once it works stands in for 5 of them, so 20 totes, some 62,500 at base prices,
+  # replace them all and pay back in about two weeks. Short of people, an hour extracts nothing.
+  workers: 100
+  wagePerWorkerHour: 2
+  robotItem: ItemRobots
+  workersPerRobot: 5
+
+# A company's colony on a frontier region (L87): its equipment and life support, some 0.31 million at base
+# prices; the people who arrive as it is founded; and the share they grow by each day all their needs are met,
+# a fifth of a percent, about 6% a month, and none on a day any went short. First guesses.
+colony:
+  inputs:
+    - {itemId: ItemHabitatModule, totes: 4}
+    - {itemId: ItemMachinery, totes: 20}
+    - {itemId: ItemOxygen, totes: 20}
+    - {itemId: ItemCarbonScrubberCartridge, totes: 10}
+    - {itemId: ItemDrinkingWater, totes: 20}
+    - {itemId: ItemRice, totes: 20}
+  founders: 1000
+  growthPerDay: 0.002
 
 procurement:
   # The performance security a supplier locks at award, as a share of its winning total offer.

@@ -24,6 +24,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
 using namespace Manifest::Company;
@@ -1894,6 +1895,17 @@ TEST_CASE("A company buys the rights of a region the AI runs at its price, a gov
 	CHECK(region(east) == before);
 	CHECK_FALSE(price(kBea, east));
 	CHECK(buy(kBea, east, "Company2", kAny) == Result::NotForSale);
+
+	// Not another on the planet till its cooldown has passed (L87).
+	CHECK(buy(kAda, west, "Company1", kAny) == Result::LimitReached);
+	const std::uint64_t cooled =
+	    hosted.world.Clock().Step() +
+	    std::uint64_t{hosted.content.tuning.company.expansionCooldownDays} *
+	        World::PeriodsOf(hosted.world.FixedStep(), hosted.content.tuning.economy.intervalSeconds)
+	            .daySteps;
+	while (hosted.world.Clock().Step() < cooled)
+		if (hosted.world.FastForward(cooled) == 0)
+			hosted.world.Step();
 
 	// Her next costs her a quarter more than anyone else, and her polity governs it too; she founds no
 	// homeworld after.

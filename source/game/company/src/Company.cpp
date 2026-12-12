@@ -550,6 +550,7 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 	    identities.MustCreate(world.Registry(), Kind::Organisation, organisationId),
 	    Content::OrganisationKind::Polity, found.displayName, actor.id);
 	registry.get<World::Region>(region).governorId = organisationId;
+	registry.emplace_or_replace<World::Acquired>(region, found.companyId, world.Clock().Step());
 	TakeGates(registry, rules, found.regionId, organisationId, found.companyId);
 	paying.balance -= price;
 	treasury.balance += price;
@@ -563,14 +564,32 @@ Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Fo
 }
 
 
-// The polity the principal directs, or null for none: one at most, founded or bought (D-147).
+// The polity the principal directs, or null for none: one at most, founded or bought (D-147), its
+// colonies' puppet governments aside (L87).
 entt::entity PolityDirectedBy(const entt::registry &registry, const std::string &principalId)
 {
 	for (const auto [entity, organisation] : registry.view<const World::Organisation>().each())
 		if (organisation.kind == Content::OrganisationKind::Polity &&
-		    organisation.principalId == principalId)
+		    organisation.principalId == principalId && !registry.all_of<World::Puppet>(entity))
 			return entity;
 	return entt::null;
+}
+
+
+// Whether the company gained control of a region on the planet fewer than
+// company.expansionCooldownDays ago (L87).
+bool CoolingDown(
+    const entt::registry &registry, const Rules &rules, std::string_view planetId,
+    std::string_view companyId, std::uint64_t now)
+{
+	const std::uint64_t cooldown =
+	    std::uint64_t{rules.content.tuning.company.expansionCooldownDays} * rules.periods.daySteps;
+	for (const auto [entity, region, acquired] :
+	     registry.view<const World::Region, const World::Acquired>().each())
+		if (region.planetId == planetId && acquired.companyId == companyId &&
+		    now < acquired.step + cooldown)
+			return true;
+	return false;
 }
 
 
@@ -588,6 +607,10 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 	    registry, identities, region, World::GovernedBy(registry, identities, actor.id));
 	if (!price)
 		return Result::NotForSale;
+	if (CoolingDown(
+	        registry, rules, registry.get<const World::Region>(region).planetId, buy.companyId,
+	        world.Clock().Step()))
+		return Result::LimitReached;
 	if (*price > buy.most)
 		return Result::InvalidPrice;
 	World::Account &paying =
@@ -611,6 +634,7 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 		    Content::OrganisationKind::Polity, std::move(name), actor.id);
 	}
 	registry.get<World::Region>(region).governorId = organisationId;
+	registry.emplace_or_replace<World::Acquired>(region, buy.companyId, world.Clock().Step());
 	TakeGates(registry, rules, buy.regionId, organisationId, buy.companyId);
 	paying.balance -= *price;
 	treasury.balance += *price;
@@ -1564,6 +1588,13 @@ void RegisterTypes()
 		RegisterType<DeliverExtraction>("Manifest.Company.DeliverExtraction")
 		    .Field<&DeliverExtraction::extractionId>("extractionId", kSaved)
 		    .Field<&DeliverExtraction::shipId>("shipId", kSaved);
+		RegisterType<StartColony>("Manifest.Company.StartColony")
+		    .Field<&StartColony::regionId>("regionId", kSaved)
+		    .Field<&StartColony::companyId>("companyId", kSaved)
+		    .Field<&StartColony::displayName>("displayName", kSaved);
+		RegisterType<DeliverColony>("Manifest.Company.DeliverColony")
+		    .Field<&DeliverColony::colonyId>("colonyId", kSaved)
+		    .Field<&DeliverColony::shipId>("shipId", kSaved);
 		return true;
 	}();
 	(void)registered;

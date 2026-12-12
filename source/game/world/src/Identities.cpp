@@ -30,7 +30,8 @@ std::string_view IssuedPrefix(Kind kind)
 		case Kind::Order:
 		case Kind::Tender:
 		case Kind::Concession:
-		case Kind::Extraction: return Jettison::Reflect::EnumName(kind);
+		case Kind::Extraction:
+		case Kind::Colony: return Jettison::Reflect::EnumName(kind);
 		default: return {};
 	}
 }
@@ -268,6 +269,33 @@ std::any Identities::Prepare(
 			        "hold, or holds equipment other than while it is delivered",
 			        identity.id));
 	}
+	for (const auto [entity, identity, colony] : loaded.view<const Identity, const Colony>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(colony))
+			reader.Fail(*problem);
+		const auto region = index.find({Kind::Region, colony.regionId});
+		const auto *pDeposits =
+		    region == index.end() ? nullptr : loaded.try_get<const Deposits>(region->second);
+		if (identity.kind != Kind::Colony || !pDeposits || !pDeposits->frontier ||
+		    !index.contains({Kind::Company, colony.companyId}) ||
+		    loaded.all_of<Stock>(entity) != (colony.phase == ColonyPhase::Gathering))
+			reader.Fail(
+			    std::format(
+			        "colony '{}' is on no frontier region, of a company the world does not hold, or "
+			        "holds goods other than while they are delivered",
+			        identity.id));
+	}
+	for (const auto [entity, puppet] : loaded.view<const Puppet>().each())
+	{
+		const auto *pOrganisation = loaded.try_get<const Organisation>(entity);
+		if (!pOrganisation || pOrganisation->kind != Content::OrganisationKind::Polity ||
+		    !index.contains({Kind::Company, puppet.companyId}))
+			reader.Fail("a puppet government is no polity, or of a company the world does not hold");
+	}
+	for (const auto [entity, acquired] : loaded.view<const Acquired>().each())
+		if (!loaded.all_of<Region>(entity) || !index.contains({Kind::Company, acquired.companyId}))
+			reader.Fail(
+			    "a region's acquisition is no region's, or of a company the world does not hold");
 	for (const auto [entity, debts] : loaded.view<const Debts>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(debts))

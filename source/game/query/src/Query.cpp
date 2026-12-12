@@ -186,6 +186,16 @@ Snapshot Observe(
 	std::ranges::sort(
 	    snapshot.extractions, {}, [](const ExtractionView &view)
 	    { return World::IssuedNumber(World::Kind::Extraction, view.extractionId).value_or(0); });
+	for (const auto &[entity, identity, colony] :
+	     registry.view<const World::Identity, const World::Colony>().each())
+	{
+		ColonyView &view = snapshot.colonies.emplace_back(identity.id, colony);
+		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
+			view.delivered = pStock->holdings;
+	}
+	std::ranges::sort(
+	    snapshot.colonies, {}, [](const ColonyView &view)
+	    { return World::IssuedNumber(World::Kind::Colony, view.colonyId).value_or(0); });
 
 	std::set<std::string_view> bidOn;
 	for (const CompanyView &company : snapshot.companies)

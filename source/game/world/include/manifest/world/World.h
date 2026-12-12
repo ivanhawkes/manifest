@@ -38,7 +38,7 @@ bool Owns(
     const entt::registry &registry, const Identities &identities, std::string_view principalId,
     entt::entity ship);
 
-// The regions whose governor the principal directs.
+// The regions whose governor the principal directs, its colonies' puppet governments aside (L87).
 std::size_t GovernedBy(
     const entt::registry &registry, const Identities &identities, std::string_view principalId);
 

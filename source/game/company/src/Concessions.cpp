@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -11,9 +12,11 @@
 
 #include <jettison/core/Assert.h>
 #include <jettison/ecs/Scheduler.h>
+#include <jettison/math/Integer.h>
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/types/Units.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -25,6 +28,7 @@ namespace
 using Command::Actor;
 using Command::Result;
 using Jettison::Sim::SimWorld;
+using World::ColonyPhase;
 using World::ExtractionPhase;
 using World::Kind;
 
@@ -177,6 +181,77 @@ Result Started(
 }
 
 
+// Moves from the ship's cargo into the stock, at the venue it is docked at, as many totes of each of
+// the goods as the stock still needs, each an activity of the kind named; whether any moved.
+bool Unload(
+    SimWorld &world, const std::vector<Content::ItemTotes> &goods, World::Cargo &cargo,
+    World::Stock &stock, const World::Ship &ship, const std::string &shipId, std::string_view what)
+{
+	bool delivered = false;
+	for (const Content::ItemTotes &good : goods)
+	{
+		const auto lot = std::ranges::find(cargo.lots, good.itemId, &World::Lot::itemId);
+		const std::uint64_t held = HeldTotes(stock, good.itemId);
+		if (lot == cargo.lots.end() || held >= good.totes)
+			continue;
+		const std::uint64_t accepted =
+		    AddTotes(stock, ship.dockedAt, good.itemId, std::min(lot->totes, good.totes - held));
+		lot->totes -= accepted;
+		if (lot->totes == 0)
+			cargo.lots.erase(lot);
+		delivered = true;
+		world.Events().Emit(
+		    World::Activity{
+		        .what = what,
+		        .companyId = ship.companyId,
+		        .shipId = shipId,
+		        .placeId = ship.dockedAt,
+		        .itemId = good.itemId,
+		        .totes = accepted});
+	}
+	return delivered;
+}
+
+
+// Whether the stock holds all of the goods.
+bool AllIn(const World::Stock &stock, const std::vector<Content::ItemTotes> &goods)
+{
+	return std::ranges::all_of(
+	    goods,
+	    [&](const Content::ItemTotes &good) { return HeldTotes(stock, good.itemId) >= good.totes; });
+}
+
+
+// A working project's robots (L87) installed from the ship: as many totes of the tuning's robotItem
+// aboard as still stand in for none of its workers.
+Result Installed(
+    SimWorld &world, const ExtractionRules &rules, World::Extraction &extraction, World::Cargo &cargo,
+    const World::Ship &ship, const std::string &shipId)
+{
+	const std::uint64_t most =
+	    Jettison::Math::DivideUp(rules.tuning.workers, rules.tuning.workersPerRobot);
+	if (extraction.robots >= most)
+		return Result::Closed;
+	const auto lot = std::ranges::find(cargo.lots, rules.tuning.robotItem, &World::Lot::itemId);
+	if (lot == cargo.lots.end())
+		return Result::InsufficientStock;
+	const std::uint64_t installed = std::min(lot->totes, most - extraction.robots);
+	lot->totes -= installed;
+	if (lot->totes == 0)
+		cargo.lots.erase(lot);
+	extraction.robots += installed;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "extraction-robots",
+	        .companyId = ship.companyId,
+	        .shipId = shipId,
+	        .placeId = ship.dockedAt,
+	        .itemId = rules.tuning.robotItem,
+	        .totes = installed});
+	return Result::Succeeded;
+}
+
+
 Result Delivered(
     SimWorld &world, const ExtractionRules &rules, const Actor &actor, const DeliverExtraction &deliver)
 {
@@ -189,7 +264,7 @@ Result Delivered(
 		return Result::NotAuthorised;
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	World::Extraction &extraction = registry.get<World::Extraction>(project);
-	if (extraction.companyId != record.companyId || extraction.phase != ExtractionPhase::Gathering)
+	if (extraction.companyId != record.companyId || extraction.phase == ExtractionPhase::Exhausted)
 		return Result::Closed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
@@ -197,36 +272,14 @@ Result Delivered(
 		return Result::WrongVenue;
 
 	World::Cargo &cargo = registry.get<World::Cargo>(ship);
+	if (extraction.phase == ExtractionPhase::Working)
+		return Installed(world, rules, extraction, cargo, record, deliver.shipId);
 	World::Stock &stock = registry.get<World::Stock>(project);
-	bool delivered = false;
-	for (const Content::ItemTotes &input : rules.tuning.inputs)
-	{
-		const auto lot = std::ranges::find(cargo.lots, input.itemId, &World::Lot::itemId);
-		const std::uint64_t held = HeldTotes(stock, input.itemId);
-		if (lot == cargo.lots.end() || held >= input.totes)
-			continue;
-		const std::uint64_t accepted =
-		    AddTotes(stock, record.dockedAt, input.itemId, std::min(lot->totes, input.totes - held));
-		lot->totes -= accepted;
-		if (lot->totes == 0)
-			cargo.lots.erase(lot);
-		delivered = true;
-		world.Events().Emit(
-		    World::Activity{
-		        .what = "extraction-goods",
-		        .companyId = record.companyId,
-		        .shipId = deliver.shipId,
-		        .placeId = record.dockedAt,
-		        .itemId = input.itemId,
-		        .totes = accepted});
-	}
-	if (!delivered)
+	if (!Unload(world, rules.tuning.inputs, cargo, stock, record, deliver.shipId, "extraction-goods"))
 		return Result::InsufficientStock;
 
 	// All in: consumed at once, and worked from this step.
-	if (std::ranges::all_of(
-	        rules.tuning.inputs, [&](const Content::ItemTotes &input)
-	        { return HeldTotes(stock, input.itemId) >= input.totes; }))
+	if (AllIn(stock, rules.tuning.inputs))
 	{
 		registry.remove<World::Stock>(project);
 		extraction.phase = ExtractionPhase::Working;
@@ -251,8 +304,59 @@ void AddLot(std::vector<World::Lot> &lots, const std::string &itemId, std::uint6
 }
 
 
-// An hour of the project's work: its haul received, its surface sent, and its reserves taken from.
-void Work(SimWorld &world, const ExtractionRules &rules, World::Extraction &extraction)
+// Whether the project has its hour's labour (L87): extraction.workers less those its robots stand in
+// for, hired from its region's people not yet hired this hour (by region, in hired), their wages paid
+// from its company's account, the region's wage tax withheld for its treasury and the rest to its
+// households. Short of people, or of the wages, it has none, and pays nothing.
+bool Staffed(
+    SimWorld &world, const ExtractionRules &rules, const World::Extraction &extraction,
+    std::map<std::string, std::uint64_t, std::less<>> &hired)
+{
+	const Content::ExtractionTuning &tuning = rules.tuning;
+	const std::uint64_t needed =
+	    tuning.workers - std::min(tuning.workers, extraction.robots * tuning.workersPerRobot);
+	if (needed == 0)
+		return true;
+	entt::registry &registry = world.Registry();
+	const World::Region &region =
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, extraction.regionId));
+	std::uint64_t &taken = hired[extraction.regionId];
+	if (Jettison::Math::SaturatingCast<std::uint64_t>(region.population) - taken < needed)
+		return false;
+
+	// The content set holds the wages within the ledger.
+	const std::int64_t wages = static_cast<std::int64_t>(needed) * tuning.wagePerWorkerHour;
+	const std::int64_t tax =
+	    Jettison::Math::MulDiv(wages, region.wageTaxBps, Core::kWholeBps, Jettison::Math::Round::Down)
+	        .value_or(0);
+	World::Account &paying = registry.get<World::Account>(
+	    rules.identities.Require(Kind::CompanyAccount, extraction.companyId));
+	World::Account &treasury = registry.get<World::Account>(
+	    rules.identities.Require(Kind::PublicAccount, extraction.regionId));
+	World::Account &households = registry.get<World::Account>(
+	    rules.identities.Require(Kind::HouseholdAccount, extraction.regionId));
+	if (paying.balance < wages || treasury.balance > Core::kMaxCredits - tax ||
+	    households.balance > Core::kMaxCredits - (wages - tax))
+		return false;
+	paying.balance -= wages;
+	treasury.balance += tax;
+	households.balance += wages - tax;
+	taken += needed;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "extraction-wages",
+	        .companyId = extraction.companyId,
+	        .placeId = extraction.regionId,
+	        .credits = -wages});
+	return true;
+}
+
+
+// An hour of the project's work: its haul received, its surface sent, and, with its labour, its
+// reserves taken from.
+void Work(
+    SimWorld &world, const ExtractionRules &rules, World::Extraction &extraction,
+    std::map<std::string, std::uint64_t, std::less<>> &hired)
 {
 	entt::registry &registry = world.Registry();
 	World::Stock &owned =
@@ -279,7 +383,10 @@ void Work(SimWorld &world, const ExtractionRules &rules, World::Extraction &extr
 
 	World::Deposits &deposits =
 	    registry.get<World::Deposits>(rules.identities.Require(Kind::Region, extraction.regionId));
-	std::uint64_t room = rules.tuning.totesPerHour;
+	const bool reserved =
+	    std::ranges::any_of(deposits.reserves, [](const World::Lot &lot) { return lot.totes > 0; });
+	std::uint64_t room =
+	    reserved && Staffed(world, rules, extraction, hired) ? rules.tuning.totesPerHour : 0;
 	for (World::Lot &reserve : deposits.reserves)
 	{
 		const std::uint64_t taken = std::min(room, reserve.totes);
@@ -297,7 +404,7 @@ void Work(SimWorld &world, const ExtractionRules &rules, World::Extraction &extr
 		        .itemId = reserve.itemId,
 		        .totes = taken});
 	}
-	if (extraction.surface.empty() && extraction.transit.empty())
+	if (!reserved && extraction.surface.empty() && extraction.transit.empty())
 	{
 		extraction.phase = ExtractionPhase::Exhausted;
 		world.Events().Emit(
@@ -306,6 +413,140 @@ void Work(SimWorld &world, const ExtractionRules &rules, World::Extraction &extr
 		        .companyId = extraction.companyId,
 		        .placeId = extraction.regionId});
 	}
+}
+
+
+Result ColonyStarted(
+    SimWorld &world, const ExtractionRules &rules, const Actor &actor, const StartColony &start)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity region = rules.identities.Find(Kind::Region, start.regionId);
+	const entt::entity company = rules.identities.Find(Kind::Company, start.companyId);
+	if (region == entt::null || company == entt::null)
+		return Result::UnknownTarget;
+	if (registry.get<const World::Company>(company).principalId != actor.id)
+		return Result::NotAuthorised;
+	if (start.displayName.empty())
+		return Result::MalformedPayload;
+	const auto *pDeposits = registry.try_get<const World::Deposits>(region);
+	if (!pDeposits || !pDeposits->frontier)
+		return Result::Closed;
+	if (!registry.get<const World::Region>(region).governorId.empty())
+		return Result::Governed;
+	for (const auto [entity, colony] : registry.view<const World::Colony>().each())
+		if (colony.regionId == start.regionId)
+			return Result::AlreadyQueued;
+
+	const std::string id = rules.identities.MustIssue(Kind::Colony);
+	const entt::entity created = rules.identities.MustCreate(registry, Kind::Colony, id);
+	registry.emplace<World::Colony>(
+	    created, World::Colony{
+	                 .companyId = start.companyId,
+	                 .regionId = start.regionId,
+	                 .displayName = start.displayName});
+	registry.emplace<World::Stock>(created);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "colony-start", .companyId = start.companyId, .placeId = start.regionId});
+	return Result::Succeeded;
+}
+
+
+// The colony founded, its goods consumed: its founders arrive and a puppet government the sender
+// directs, linked to its company, governs its region.
+void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, entt::entity entity)
+{
+	entt::registry &registry = world.Registry();
+	World::Colony &colony = registry.get<World::Colony>(entity);
+	registry.remove<World::Stock>(entity);
+	const std::string organisationId = rules.identities.MustIssue(Kind::Organisation);
+	const entt::entity polity =
+	    rules.identities.MustCreate(registry, Kind::Organisation, organisationId);
+	registry.emplace<World::Organisation>(
+	    polity, Content::OrganisationKind::Polity, colony.displayName, actor.id);
+	registry.emplace<World::Puppet>(polity, colony.companyId);
+	const entt::entity region = rules.identities.Require(Kind::Region, colony.regionId);
+	World::Region &governed = registry.get<World::Region>(region);
+	governed.governorId = organisationId;
+	governed.population += rules.content.tuning.colony.founders;
+	registry.emplace_or_replace<World::Acquired>(region, colony.companyId, world.Clock().Step());
+	colony.phase = ColonyPhase::Founded;
+	colony.shortIntervals =
+	    registry.get<const World::Pantry>(rules.identities.Require(Kind::Household, colony.regionId))
+	        .shortIntervals;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "colony-founded", .companyId = colony.companyId, .placeId = colony.regionId});
+}
+
+
+Result ColonySupplied(
+    SimWorld &world, const ExtractionRules &rules, const Actor &actor, const DeliverColony &deliver)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity entity = rules.identities.Find(Kind::Colony, deliver.colonyId);
+	const entt::entity ship = rules.identities.Find(Kind::Ship, deliver.shipId);
+	if (entity == entt::null || ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const World::Colony &colony = registry.get<const World::Colony>(entity);
+	if (colony.companyId != record.companyId || colony.phase != ColonyPhase::Gathering)
+		return Result::Closed;
+	if (!registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
+	         .governorId.empty())
+		return Result::Governed;
+	if (record.dockedAt.empty())
+		return Result::NotDocked;
+	if (!Serving(registry, rules, record.dockedAt, colony.regionId))
+		return Result::WrongVenue;
+
+	const std::vector<Content::ItemTotes> &inputs = rules.content.tuning.colony.inputs;
+	World::Stock &stock = registry.get<World::Stock>(entity);
+	if (!Unload(
+	        world, inputs, registry.get<World::Cargo>(ship), stock, record, deliver.shipId,
+	        "colony-goods"))
+		return Result::InsufficientStock;
+	if (AllIn(stock, inputs))
+		Settle(world, rules, actor, entity);
+	return Result::Succeeded;
+}
+
+
+// As each day ends, each founded colony's people grow if its households went short in no interval
+// since the last.
+void Grow(SimWorld &world, const ExtractionRules &rules)
+{
+	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps))
+		return;
+	entt::registry &registry = world.Registry();
+	const auto idOf = [&](entt::entity entity, const World::Colony &)
+	{ return registry.get<const World::Identity>(entity).id; };
+	for (const entt::entity entity : InIssuedOrder<World::Colony>(registry, Kind::Colony, idOf))
+	{
+		World::Colony &colony = registry.get<World::Colony>(entity);
+		if (colony.phase != ColonyPhase::Founded)
+			continue;
+		const std::uint64_t shortIntervals =
+		    registry
+		        .get<const World::Pantry>(rules.identities.Require(Kind::Household, colony.regionId))
+		        .shortIntervals;
+		if (shortIntervals == colony.shortIntervals)
+			registry.get<World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
+			    .population *= 1.0 + rules.content.tuning.colony.growthPerDay;
+		colony.shortIntervals = shortIntervals;
+	}
+}
+
+
+// The day's last step, while any colony is founded; never with none.
+std::uint64_t GrowNext(const SimWorld &world, const ExtractionRules &rules)
+{
+	for (const auto [entity, colony] : world.Registry().view<const World::Colony>().each())
+		if (colony.phase == ColonyPhase::Founded)
+			return World::LastStepOf(world.Clock().Step(), rules.periods.daySteps);
+	return std::numeric_limits<std::uint64_t>::max();
 }
 
 
@@ -318,6 +559,7 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 	const bool dayEnds = World::EndsPeriod(now, rules.periods.daySteps);
 	const auto idOf = [&](entt::entity entity, const World::Extraction &)
 	{ return registry.get<const World::Identity>(entity).id; };
+	std::map<std::string, std::uint64_t, std::less<>> hired;
 	for (const entt::entity project :
 	     InIssuedOrder<World::Extraction>(registry, Kind::Extraction, idOf))
 	{
@@ -325,7 +567,7 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 		if (extraction.phase != ExtractionPhase::Working)
 			continue;
 		if (!extraction.idle)
-			Work(world, rules, extraction);
+			Work(world, rules, extraction, hired);
 		if (!dayEnds || extraction.phase != ExtractionPhase::Working)
 			continue;
 
@@ -405,18 +647,35 @@ void RegisterConcessions(
 	    std::string{kDeliverExtraction}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const DeliverExtraction &deliver)
 	    { return Delivered(target, *rules, actor, deliver); });
+	requests.Register<StartColony>(
+	    std::string{kStartColony}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const StartColony &start)
+	    { return ColonyStarted(target, *rules, actor, start); });
+	requests.Register<DeliverColony>(
+	    std::string{kDeliverColony}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const DeliverColony &deliver)
+	    { return ColonySupplied(target, *rules, actor, deliver); });
 
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kExtractionSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<
-	             World::Extraction, World::Identity, World::Deposits, World::Stock, World::Account>()
-	             .Writing<World::Extraction, World::Deposits, World::Stock, World::Account>(),
+	     .access = Access::Of<
+	                   World::Extraction, World::Identity, World::Deposits, World::Stock,
+	                   World::Account, World::Region>()
+	                   .Writing<World::Extraction, World::Deposits, World::Stock, World::Account>(),
 	     .after = {std::string{kPortSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},
 	    {.next = [rules](const SimWorld &target) { return AdvanceNext(target, *rules); }});
+	world.RegisterSystem(
+	    {.name = std::string{kColonySystem},
+	     .phase = Jettison::Ecs::TickPhase::Simulation,
+	     .access = Access::Of<World::Colony, World::Identity, World::Pantry, World::Region>()
+	                   .Writing<World::Colony, World::Region>(),
+	     .after = {std::string{kExtractionSystem}},
+	     .run = [rules, &world](entt::registry &, double) { Grow(world, *rules); },
+	     .before = {std::string{kBerthSystem}}},
+	    {.next = [rules](const SimWorld &target) { return GrowNext(target, *rules); }});
 }
 } // namespace Manifest::Company

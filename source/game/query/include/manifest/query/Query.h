@@ -205,6 +205,17 @@ struct DepositsView
 	bool operator==(const DepositsView &) const = default;
 };
 
+// A company's colony as every player sees it (L87): its ID and record, and the goods delivered to it
+// while it gathers them, by (venue, item). Its puppet government is its region's governor.
+struct ColonyView
+{
+	std::string colonyId;
+	World::Colony colony;
+	std::vector<World::Holding> delivered{};
+
+	bool operator==(const ColonyView &) const = default;
+};
+
 // A company's extraction project as every player sees it (L06): its ID and record, and the equipment
 // delivered to it while it is gathered, by (venue, item).
 struct ExtractionView
@@ -251,6 +262,9 @@ struct Snapshot
 	std::uint64_t running{0};
 	std::vector<DepositsView> deposits{};
 	std::vector<ExtractionView> extractions{};
+
+	// Every colony, by ID (L87).
+	std::vector<ColonyView> colonies{};
 
 	bool operator==(const Snapshot &) const = default;
 };

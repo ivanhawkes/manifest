@@ -370,6 +370,7 @@ TEST_CASE(
 	        std::string{Company::kPricingSystem},
 	        std::string{Company::kPortSystem},
 	        std::string{Company::kExtractionSystem},
+	        std::string{Company::kColonySystem},
 	        std::string{Company::kBerthSystem},
 	        std::string{Manifest::Policy::kSeizureSystem},
 	        std::string{Manifest::Policy::kPurchaseSystem},

@@ -57,12 +57,15 @@ enum class Kind
 	Concession,
 	Extraction,
 	// The world's running clock, one, by kRunningClockId, from its first observation.
-	Clock
+	Clock,
+	// A company's colony on a frontier region (L87), by its issued ID, with its Stock while its goods
+	// are delivered.
+	Colony
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 24;
+inline constexpr std::size_t kKindCount = 25;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -1157,7 +1160,8 @@ inline constexpr std::size_t kExtractionPhaseCount = 3;
 // hour the haul in transit is received into the company's Stock at that venue, what is on the surface
 // goes into transit, and its reserves give up to extraction.totesPerHour to the surface; idle for a
 // day whose upkeep its company could not pay. What it has taken from the reserves and what the venue
-// has received, all told, in totes.
+// has received, all told, in totes; and the totes of robots installed to stand in for its workers
+// (L87).
 struct Extraction
 {
 	std::string companyId;
@@ -1169,8 +1173,54 @@ struct Extraction
 	std::vector<Lot> transit{};
 	std::uint64_t extracted{0};
 	std::uint64_t received{0};
+	std::uint64_t robots{0};
 
 	bool operator==(const Extraction &) const = default;
+};
+
+enum class ColonyPhase
+{
+	// Its equipment and life support being delivered, into its Stock at the venues it was delivered at.
+	Gathering,
+	// Its goods consumed, its founders arrived and its puppet government governing its region.
+	Founded
+};
+
+inline constexpr std::size_t kColonyPhaseCount = 2;
+
+// A company's colony on a frontier region (L87), its own Kind::Colony entity: the company, the region
+// and the name its puppet government takes. Founded, the region's household pantry's count of short
+// intervals at the last day's end, so a day with none since grows its people (Company::kColonySystem).
+struct Colony
+{
+	std::string companyId;
+	std::string regionId;
+	std::string displayName;
+	ColonyPhase phase{ColonyPhase::Gathering};
+	std::uint64_t shortIntervals{0};
+
+	bool operator==(const Colony &) const = default;
+};
+
+// A puppet government's control link (L87), on its Organisation: the company whose colony it governs.
+// Its region's treasury stays public money, never the company's; its principal is the company's, who
+// sets its policies, and it is no homeworld (World::GovernedBy counts none).
+struct Puppet
+{
+	std::string companyId;
+
+	bool operator==(const Puppet &) const = default;
+};
+
+// The company that last gained control of a region (L87), by founding, buying or a colony, and the
+// step it did, on the region's entity: no company may buy another region on the planet until
+// company.expansionCooldownDays have passed since it last gained one there.
+struct Acquired
+{
+	std::string companyId;
+	std::uint64_t step{0};
+
+	bool operator==(const Acquired &) const = default;
 };
 
 // A booking's price at a venue's fees and terms (World::PriceOf).
@@ -1413,6 +1463,8 @@ std::optional<std::string> Broken(const Deposits &deposits);
 std::optional<std::string> Broken(const Concession &concession);
 
 std::optional<std::string> Broken(const Extraction &extraction);
+
+std::optional<std::string> Broken(const Colony &colony);
 
 std::optional<std::string> Broken(const Debts &debts);
 

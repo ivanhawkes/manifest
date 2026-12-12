@@ -715,6 +715,10 @@ constexpr double kMostConcessionHours = 876'000.0;
 // world's trade, and far within the counts they are kept in.
 constexpr std::uint64_t kMostReserveTotes = 1'000'000'000'000;
 
+// The most people a colony's founding may bring, and workers an extraction may need: past any world's.
+constexpr double kMostFounders = 1'000'000'000.0;
+constexpr std::uint64_t kMostWorkers = 1'000'000'000;
+
 
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
@@ -1123,6 +1127,20 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        extraction.totesPerHour > 0 && extraction.totesPerHour <= kMostReserveTotes,
 		    "extraction", "needs an upkeep of 0 or more credits and totesPerHour above 0");
 		CheckTotes(checker, registry, extraction.inputs, "extraction.inputs");
+		checker.Require(
+		    extraction.workers > 0 && extraction.workers <= kMostWorkers &&
+		        extraction.wagePerWorkerHour >= 0 &&
+		        extraction.wagePerWorkerHour <=
+		            Core::kMaxCredits / static_cast<std::int64_t>(kMostWorkers) &&
+		        extraction.workersPerRobot > 0 && extraction.workersPerRobot <= extraction.workers &&
+		        FindAuthored(registry, extraction.robotItem, &Core::ItemNode::itemId) != nullptr,
+		    "extraction",
+		    "needs workers, a wage of 0 or more, a robot item and the workers a robot is");
+		CheckTotes(checker, registry, tuning.colony.inputs, "colony.inputs");
+		checker.Require(
+		    FinitePositive(tuning.colony.founders) && tuning.colony.founders <= kMostFounders &&
+		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0),
+		    "colony", "needs founders above 0 and a growthPerDay in [0, 1]");
 		checker.Require(
 		    FiniteWithin(tuning.procurement.performanceSecurityRate, 0.0, 1.0),
 		    "procurement.performanceSecurityRate", "must be in [0, 1]");

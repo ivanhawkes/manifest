@@ -440,10 +440,22 @@ std::optional<std::string> Broken(const Extraction &extraction)
 	if (extraction.companyId.empty() || extraction.regionId.empty() || extraction.venueId.empty() ||
 	    !Ordered(extraction.surface) || !Ordered(extraction.transit) ||
 	    extraction.received > extraction.extracted ||
+	    (extraction.phase == ExtractionPhase::Gathering && extraction.robots > 0) ||
 	    (extraction.phase != ExtractionPhase::Working &&
 	     (!extraction.surface.empty() || !extraction.transit.empty() || extraction.idle)))
 		return "an extraction names no company, region or venue, holds empty lots or lots out of "
-		       "order, has received more than it extracted, or holds or idles while not working";
+		       "order, has received more than it extracted, has robots before it works, or holds or "
+		       "idles while not working";
+	return std::nullopt;
+}
+
+
+std::optional<std::string> Broken(const Colony &colony)
+{
+	if (colony.companyId.empty() || colony.regionId.empty() || colony.displayName.empty() ||
+	    (colony.phase == ColonyPhase::Gathering && colony.shortIntervals > 0))
+		return "a colony names no company, region or name, or counts short intervals before it is "
+		       "founded";
 	return std::nullopt;
 }
 
@@ -788,6 +800,7 @@ void RegisterTypes()
 		    .Value<Kind::Concession>("Concession")
 		    .Value<Kind::Extraction>("Extraction")
 		    .Value<Kind::Clock>("Clock")
+		    .Value<Kind::Colony>("Colony")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1077,7 +1090,22 @@ void RegisterTypes()
 		    .Field<&Extraction::surface>("surface", kSaved)
 		    .Field<&Extraction::transit>("transit", kSaved)
 		    .Field<&Extraction::extracted>("extracted", kSaved)
-		    .Field<&Extraction::received>("received", kSaved);
+		    .Field<&Extraction::received>("received", kSaved)
+		    .Field<&Extraction::robots>("robots", kSaved);
+		RegisterEnum<ColonyPhase>("Manifest.World.ColonyPhase")
+		    .Value<ColonyPhase::Gathering>("Gathering")
+		    .Value<ColonyPhase::Founded>("Founded")
+		    .ExpectCount(kColonyPhaseCount);
+		RegisterType<Colony>("Manifest.World.Colony")
+		    .Field<&Colony::companyId>("companyId", kSaved)
+		    .Field<&Colony::regionId>("regionId", kSaved)
+		    .Field<&Colony::displayName>("displayName", kSaved)
+		    .Field<&Colony::phase>("phase", kSaved)
+		    .Field<&Colony::shortIntervals>("shortIntervals", kSaved);
+		RegisterType<Puppet>("Manifest.World.Puppet").Field<&Puppet::companyId>("companyId", kSaved);
+		RegisterType<Acquired>("Manifest.World.Acquired")
+		    .Field<&Acquired::companyId>("companyId", kSaved)
+		    .Field<&Acquired::step>("step", kSaved);
 		RegisterType<Debt>("Manifest.World.Debt")
 		    .Field<&Debt::kind>("kind", kSaved)
 		    .Field<&Debt::id>("id", kSaved)

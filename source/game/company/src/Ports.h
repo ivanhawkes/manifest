@@ -19,8 +19,9 @@ void RegisterPorts(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     Travel::Fleet &fleet, const Content::ContentSet &content);
 
-// Registers ObserveRunning, StartExtraction and DeliverExtraction and the extraction system
-// (kExtractionSystem, L06) between the ports and the berths. The identities and the content must
+// Registers ObserveRunning, StartExtraction, DeliverExtraction, StartColony and DeliverColony, and the
+// extraction and colonies' systems (kExtractionSystem, L06; kColonySystem, L87) between the ports and
+// the berths. The identities and the content must
 // outlive the world.
 void RegisterConcessions(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,

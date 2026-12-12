@@ -389,6 +389,10 @@ struct CompanyTuning
 
 	// The times a region's price an NPC company holds before it buys one (D-147).
 	std::int64_t npcReserveTimes{0};
+
+	// The whole simulation days after a company gains control of a region before it may buy another
+	// on the planet (L87).
+	std::uint32_t expansionCooldownDays{0};
 };
 
 // A polity's licence to buy its venues' licensed goods (W22b): what an AI polity grants it for, in
@@ -492,6 +496,24 @@ struct ExtractionTuning
 	std::vector<ItemTotes> inputs;
 	std::int64_t upkeep{0};
 	std::uint64_t totesPerHour{0};
+
+	// Its labour (L87): the workers an hour of it takes from its region's people, each paid
+	// wagePerWorkerHour credits for the hour, and the robots, an item, delivered once it works, a tote
+	// of which stands in for workersPerRobot of them, unpaid.
+	std::uint64_t workers{0};
+	std::int64_t wagePerWorkerHour{0};
+	std::string robotItem;
+	std::uint64_t workersPerRobot{0};
+};
+
+// A company's colony on a frontier region (L87): its equipment and life support, delivered to found
+// it, the people who arrive as it is founded, and the share its people grow by each day their needs
+// are met.
+struct ColonyTuning
+{
+	std::vector<ItemTotes> inputs;
+	double founders{0.0};
+	double growthPerDay{0.0};
 };
 
 // Tenders' terms and bounds (D-101). Windows are whole simulation days: those an issuer may set, and
@@ -705,6 +727,7 @@ struct TuningDefinition
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
 	ExtractionTuning extraction;
+	ColonyTuning colony;
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
 	RanksTuning ranks;

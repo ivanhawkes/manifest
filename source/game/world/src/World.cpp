@@ -82,6 +82,9 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Deposits>();
 	world.RegisterComponent<Concession>();
 	world.RegisterComponent<Extraction>();
+	world.RegisterComponent<Colony>();
+	world.RegisterComponent<Puppet>();
+	world.RegisterComponent<Acquired>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
@@ -215,7 +218,8 @@ std::size_t GovernedBy(
 {
 	std::size_t governed = 0;
 	for (const auto [entity, region] : registry.view<const Region>().each())
-		if (DirectorOf(registry, identities, region) == principalId)
+		if (DirectorOf(registry, identities, region) == principalId &&
+		    !registry.all_of<Puppet>(identities.Find(Kind::Organisation, region.governorId)))
 			++governed;
 	return governed;
 }

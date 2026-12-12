@@ -714,11 +714,14 @@ void ManifestConsole::RegisterCommands()
 	    1, 4, [this](Arguments arguments) { return CommandPort(arguments); });
 	RegisterCommand(
 	    "concession",
-	    "concession state|start|deliver [principal] [operands]: the running clock, the frontier's "
-	    "deposits and concessions and each extraction project, from the snapshot (state); or queues "
-	    "a company's extraction project in a region, its haul received at a venue serving it (start "
-	    "<region> <company> <venue>), or the delivery of its equipment from a ship docked at a venue "
-	    "serving its region (deliver <extraction> <ship>); the principal only when not connected",
+	    "concession state|start|deliver|colony|supply [principal] [operands]: the running clock, the "
+	    "frontier's deposits and concessions, each extraction project and each colony, from the "
+	    "snapshot (state); or queues a company's extraction project in a region, its haul received at "
+	    "a venue serving it (start <region> <company> <venue>), the delivery of its equipment, or once "
+	    "it works its robots, from a ship docked at a venue serving its region (deliver <extraction> "
+	    "<ship>), a company's colony on a frontier region, its government named (colony <region> "
+	    "<company> <name>), or the delivery of a colony's goods (supply <colony> <ship>); the "
+	    "principal only when not connected",
 	    1, 5, [this](Arguments arguments) { return CommandConcession(arguments); });
 	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
@@ -1750,7 +1753,20 @@ std::string ManifestConsole::CommandConcession(Arguments arguments)
 		const Arguments o = operands(kNames);
 		return queue(Company::kDeliverExtraction, Company::DeliverExtraction{o[0], o[1]});
 	}
-	throw std::runtime_error{std::format("expected state, start or deliver, got '{}'", verb)};
+	if (verb == "colony")
+	{
+		constexpr std::array<std::string_view, 3> kNames{"region", "company", "name"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kStartColony, Company::StartColony{o[0], o[1], o[2]});
+	}
+	if (verb == "supply")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"colony", "ship"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kDeliverColony, Company::DeliverColony{o[0], o[1]});
+	}
+	throw std::runtime_error{
+	    std::format("expected state, start, deliver, colony or supply, got '{}'", verb)};
 }
 
 
@@ -1765,10 +1781,15 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 	const auto hours = [](std::uint64_t milliseconds)
 	{ return static_cast<double>(milliseconds) / kMillisecondsPerHour; };
 	std::string text = std::format(
-	    "Running {:.2f} h. An extraction project takes {} totes an hour for {} credits a day, "
-	    "started with:",
-	    hours(snapshot.running), tuning.totesPerHour, tuning.upkeep);
+	    "Running {:.2f} h. An extraction project takes {} totes an hour for {} credits a day and "
+	    "{} workers at {} credits an hour, a tote of {} standing in for {}, started with:",
+	    hours(snapshot.running), tuning.totesPerHour, tuning.upkeep, tuning.workers,
+	    tuning.wagePerWorkerHour, tuning.robotItem, tuning.workersPerRobot);
 	for (const Content::ItemTotes &input : tuning.inputs)
+		text += std::format(" {} {}", input.totes, input.itemId);
+	const Content::ColonyTuning &colony = seen->second->tuning.colony;
+	text += std::format(". A colony brings {:.0f} people, founded with:", colony.founders);
+	for (const Content::ItemTotes &input : colony.inputs)
 		text += std::format(" {} {}", input.totes, input.itemId);
 	for (const Query::DepositsView &view : snapshot.deposits)
 	{
@@ -1800,10 +1821,21 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 		    extraction.companyId, extraction.regionId, extraction.venueId,
 		    Jettison::Reflect::EnumName(extraction.phase), extraction.idle ? " (idle)" : "",
 		    extraction.extracted, extraction.received);
+		if (extraction.robots > 0)
+			text += std::format(", {} robots", extraction.robots);
 		for (const World::Lot &lot : extraction.surface)
 			text += std::format(", {} {} on the surface", lot.totes, lot.itemId);
 		for (const World::Lot &lot : extraction.transit)
 			text += std::format(", {} {} in transit", lot.totes, lot.itemId);
+		for (const World::Holding &holding : view.delivered)
+			text += std::format(
+			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);
+	}
+	for (const Query::ColonyView &view : snapshot.colonies)
+	{
+		text += std::format(
+		    "\n  {}: {} of {} in {}, {}", view.colonyId, view.colony.displayName, view.colony.companyId,
+		    view.colony.regionId, Jettison::Reflect::EnumName(view.colony.phase));
 		for (const World::Holding &holding : view.delivered)
 			text += std::format(
 			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);

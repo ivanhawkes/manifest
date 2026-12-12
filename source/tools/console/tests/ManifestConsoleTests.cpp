@@ -1173,6 +1173,17 @@ TEST_CASE(
 	Execute(session, "concession deliver Ada Extraction1 Ship1");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.DeliverExtraction: UnknownTarget");
+
+	// A colony (L87): started on the frontier, its goods yet to come.
+	MANIFEST_CHECK_CONTAINS(state, "A colony brings 1000 people, founded with: 4 ItemHabitatModule");
+	Execute(session, "concession colony Ada RegionGlaukosSouth Company1 Southmark");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.StartColony: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "concession state Ada").text,
+	    "Colony1: Southmark of Company1 in RegionGlaukosSouth, Gathering");
+	Execute(session, "concession supply Ada Colony1 Ship1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.DeliverColony: InsufficientStock");
 }
 
 

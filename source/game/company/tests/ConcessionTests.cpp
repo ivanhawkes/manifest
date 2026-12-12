@@ -17,6 +17,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
+#include <manifest/trade/Trade.h>
 #include <manifest/types/Pricing.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -92,10 +93,13 @@ struct Hosted
 	}
 
 
-	template <typename T> Result Run(const Actor &actor, std::string_view command, const T &payload)
+	template <typename T>
+	Result Run(
+	    const Actor &actor, std::string_view command, const T &payload,
+	    std::uint32_t version = Company::kVersion)
 	{
 		const Manifest::Command::Submitted submitted =
-		    services.requests.Submit(world, actor, command, Company::kVersion, payload);
+		    services.requests.Submit(world, actor, command, version, payload);
 		REQUIRE(submitted.receipt.status == Receipt::Status::Queued);
 		Step();
 		const auto completed = services.requests.Outcome(actor, submitted.sequence);
@@ -134,14 +138,12 @@ struct Hosted
 	}
 
 
-	// The credits the company has paid in upkeep, all told.
-	std::int64_t Upkeep(std::string_view companyId) const
+	// The credits the company has paid in upkeep, or of what is named, all told.
+	std::int64_t Upkeep(std::string_view companyId, std::string_view what = "extraction-upkeep") const
 	{
 		std::int64_t paid = 0;
 		for (const World::Activity &activity : raised)
-			paid -= activity.what == "extraction-upkeep" && activity.companyId == companyId
-			            ? activity.credits
-			            : 0;
+			paid -= activity.what == what && activity.companyId == companyId ? activity.credits : 0;
 		return paid;
 	}
 
@@ -203,6 +205,72 @@ struct Hosted
 	World::Extraction &Extraction(const std::string &extractionId)
 	{
 		return world.Registry().get<World::Extraction>(Find(Kind::Extraction, extractionId));
+	}
+
+
+	World::Colony &Colony(const std::string &colonyId = "Colony1")
+	{
+		return world.Registry().get<World::Colony>(Find(Kind::Colony, colonyId));
+	}
+
+
+	World::Region &Region(const std::string &regionId = kFrontier)
+	{
+		return world.Registry().get<World::Region>(Find(Kind::Region, regionId));
+	}
+
+
+	std::int64_t &Funds(Kind kind, const std::string &regionId = kFrontier)
+	{
+		return world.Registry().get<World::Account>(Find(kind, regionId)).balance;
+	}
+
+
+	Result StartColony(
+	    const Actor &actor, const std::string &companyId, const std::string &regionId = kFrontier,
+	    const std::string &name = "South Colony")
+	{
+		return Run(actor, Company::kStartColony, Company::StartColony{regionId, companyId, name});
+	}
+
+
+	Result Supply(const Actor &actor, const std::string &colonyId, const std::string &shipId)
+	{
+		return Run(actor, Company::kDeliverColony, Company::DeliverColony{colonyId, shipId});
+	}
+
+
+	// The company's colony on the frontier, started and its goods delivered from its ship at Jorvik.
+	void Settle(const Actor &actor = kAda, std::size_t at = 0)
+	{
+		REQUIRE(StartColony(actor, CompanyOf(at)) == Result::Succeeded);
+		Load(ShipOf(at), Contents().tuning.colony.inputs);
+		REQUIRE(Supply(actor, "Colony1", ShipOf(at)) == Result::Succeeded);
+		REQUIRE(Colony().phase == World::ColonyPhase::Founded);
+	}
+
+
+	// Fixture bootstrap: the region's households hold plenty of each need's first item at Jorvik, or
+	// none of anything and no funds to buy with.
+	void Feed(bool fed, const std::string &regionId = kFrontier)
+	{
+		constexpr std::uint64_t kPlenty = 1'000;
+		std::vector<World::Holding> &holdings =
+		    world.Registry().get<World::Stock>(Find(Kind::Household, regionId)).holdings;
+		holdings.clear();
+		Funds(Kind::HouseholdAccount, regionId) = 0;
+		if (!fed)
+			return;
+		for (const Content::NeedDefinition &need : Contents().tuning.needs)
+			holdings.push_back({std::string{kJorvik}, need.items.front().itemId, kPlenty, 0});
+		std::ranges::sort(holdings, {}, &World::KeyOf);
+	}
+
+
+	// Through the end of the simulation day under way, and so its colonies' growth.
+	void PassDay()
+	{
+		PassTo(World::LastStepOf(world.Clock().Step(), Periods().daySteps) + 1);
 	}
 
 
@@ -316,7 +384,7 @@ TEST_CASE(
 	hosted.Load("Ship1", hosted.Contents().tuning.extraction.inputs);
 	REQUIRE(hosted.Equip(kAda, "Extraction1", "Ship1") == Result::Succeeded);
 	CHECK(incumbent.phase == ExtractionPhase::Working);
-	CHECK(hosted.Equip(kAda, "Extraction1", "Ship1") == Result::Closed);
+	CHECK(hosted.Equip(kAda, "Extraction1", "Ship1") == Result::InsufficientStock);
 
 	// Each hour the reserves go to the surface, the surface into transit, and the transit to the
 	// port's warehouse.
@@ -637,6 +705,7 @@ TEST_CASE("Measure: a concession's 72 running hours of extraction against its po
 	}
 	const World::Extraction &extraction = hosted.Extraction("Extraction1");
 	const std::int64_t upkeep = hosted.Upkeep("Company1");
+	const std::int64_t wages = hosted.Upkeep("Company1", "extraction-wages");
 
 	const Content::ContentSet &content = hosted.Contents();
 	const auto value = [&](const std::vector<Content::ItemTotes> &goods)
@@ -653,13 +722,322 @@ TEST_CASE("Measure: a concession's 72 running hours of extraction against its po
 	const double tin = value({{kTin, extraction.received}});
 	const double invested = static_cast<double>(content.tuning.ports.cost) +
 	                        value(content.tuning.ports.inputs) +
-	                        value(content.tuning.extraction.inputs) + static_cast<double>(upkeep);
+	                        value(content.tuning.extraction.inputs) + static_cast<double>(upkeep) +
+	                        static_cast<double>(wages);
 	MESSAGE(
 	    "extracted ", extraction.extracted, ", received ", extraction.received, ", worth ", tin,
 	    " at base prices; port ", content.tuning.ports.cost, " and its goods ",
 	    value(content.tuning.ports.inputs), ", equipment ", value(content.tuning.extraction.inputs),
-	    ", upkeep ", upkeep, ": ", invested, " in all, ", tin / invested, " of it back");
+	    ", upkeep ", upkeep, ", wages ", wages, ": ", invested, " in all, ", tin / invested,
+	    " of it back; a colony's goods ", value(content.tuning.colony.inputs), ", robots for all ",
+	    value(
+	        {{content.tuning.extraction.robotItem,
+	          content.tuning.extraction.workers / content.tuning.extraction.workersPerRobot}}));
 	CHECK(extraction.extracted == 72);
 	CHECK(extraction.received == 70);
 	CHECK(tin < invested);
+}
+
+
+TEST_CASE(
+    "A colony is founded on the frontier from its goods, its founders arrive, and a puppet government "
+    "its company controls governs it with public money of its own")
+{
+	Hosted hosted;
+	const Content::ColonyTuning &tuning = hosted.Contents().tuning.colony;
+	const std::int64_t treasury = hosted.Funds(Kind::PublicAccount);
+
+	// An uninhabited frontier (none is authored yet): its people are the colony's alone.
+	hosted.Region().population = 0.0;
+
+	// Refused, writing nothing.
+	CHECK(hosted.StartColony(kAda, "Company1", "RegionNowhere") == Result::UnknownTarget);
+	CHECK(hosted.StartColony(kAda, "Company9") == Result::UnknownTarget);
+	CHECK(hosted.StartColony(kBea, "Company1") == Result::NotAuthorised);
+	CHECK(hosted.StartColony(kAda, "Company1", kFrontier, "") == Result::MalformedPayload);
+	CHECK(hosted.StartColony(kAda, "Company1", kCore) == Result::Closed);
+	CHECK(hosted.StartColony(kAda, "Company1", "RegionGlaukosNorth") == Result::Closed);
+	CHECK(hosted.services.identities.Find(Kind::Colony, "Colony1") == entt::null);
+
+	// Started: one colony a region.
+	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
+	CHECK(hosted.StartColony(kBea, "Company2") == Result::AlreadyQueued);
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Gathering);
+
+	// Its goods from Ada's ship alone, in parts; nothing happens until all are in.
+	hosted.Load("Ship1", {});
+	CHECK(hosted.Supply(kAda, "Colony1", "Ship1") == Result::InsufficientStock);
+	CHECK(hosted.Supply(kBea, "Colony1", "Ship1") == Result::NotAuthorised);
+	hosted.Load("Ship2", tuning.inputs);
+	CHECK(hosted.Supply(kBea, "Colony1", "Ship2") == Result::Closed);
+	hosted.Load("Ship1", {tuning.inputs.front()});
+	REQUIRE(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Succeeded);
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Gathering);
+	CHECK(hosted.Region().governorId.empty());
+	CHECK(hosted.Region().population == 0.0);
+	hosted.Load("Ship1", tuning.inputs);
+	REQUIRE(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Succeeded);
+
+	// Founded: its founders arrive, and a polity Ada directs, linked to her company, governs it.
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Founded);
+	CHECK(hosted.Region().population == tuning.founders);
+	CHECK(hosted.Region().governorId == "Organisation1");
+	const entt::entity polity = hosted.Find(Kind::Organisation, "Organisation1");
+	const entt::registry &registry = hosted.world.Registry();
+	CHECK(registry.get<World::Organisation>(polity).displayName == "South Colony");
+	CHECK(registry.get<World::Organisation>(polity).principalId == "Ada");
+	CHECK(registry.get<World::Puppet>(polity).companyId == "Company1");
+	CHECK(registry.get<World::Acquired>(hosted.Find(Kind::Region, kFrontier)).companyId == "Company1");
+	CHECK_FALSE(registry.all_of<World::Stock>(hosted.Find(Kind::Colony, "Colony1")));
+	CHECK(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Closed);
+
+	// Its treasury is public money, not the company's: neither moved, and the puppet's policies are
+	// Ada's to set, through its government, not her company.
+	CHECK(hosted.Balance("Company1") == kWealth);
+	CHECK(hosted.Funds(Kind::PublicAccount) == treasury);
+	const Manifest::Trade::SetBasicIncome income{kFrontier, true, 100};
+	CHECK(
+	    hosted.Run(kBea, Manifest::Trade::kSetBasicIncome, income, Manifest::Trade::kVersion) ==
+	    Result::NotAuthorised);
+	CHECK(
+	    hosted.Run(kAda, Manifest::Trade::kSetBasicIncome, income, Manifest::Trade::kVersion) ==
+	    Result::Succeeded);
+	CHECK(hosted.Region().basicIncomeOn);
+
+	// It is no homeworld and not for sale: Ada may found one still, and no one may buy the colony.
+	CHECK(World::GovernedBy(registry, hosted.services.identities, "Ada") == 0);
+	CHECK_FALSE(
+	    World::RegionPrice(
+	        registry, hosted.services.identities, hosted.Find(Kind::Region, kFrontier), 0));
+	CHECK(
+	    hosted.Run(kAda, Company::kFound, Company::Found{"RegionGlaukosNorth", "Company1", "North"}) ==
+	    Result::Succeeded);
+	CHECK(hosted.Region("RegionGlaukosNorth").governorId == "Organisation2");
+
+	// Every player sees it.
+	const Query::Snapshot seen = Query::Observe(hosted.world, hosted.services.identities, kBea);
+	REQUIRE(seen.colonies.size() == 1);
+	CHECK(seen.colonies[0].colonyId == "Colony1");
+	CHECK(seen.colonies[0].colony == hosted.Colony());
+}
+
+
+TEST_CASE("A colony grows only through days its needs were met, and no other region's people change")
+{
+	Hosted hosted;
+	hosted.Region().population = 0.0;
+	hosted.Feed(false);
+	hosted.Settle();
+	const double founders = hosted.Contents().tuning.colony.founders;
+	const double growth = hosted.Contents().tuning.colony.growthPerDay;
+	const double north = hosted.Region("RegionGlaukosNorth").population;
+
+	// Short of everything: no growth.
+	hosted.PassDay();
+	CHECK(hosted.Region().population == founders);
+
+	// A day well supplied grows it by the day's share; one short again does not.
+	hosted.Feed(true);
+	hosted.PassDay();
+	CHECK(hosted.Region().population == doctest::Approx(founders * (1.0 + growth)));
+	hosted.PassDay();
+	CHECK(hosted.Region().population == doctest::Approx(founders * (1.0 + growth) * (1.0 + growth)));
+	const double grown = hosted.Region().population;
+	hosted.Feed(false);
+	hosted.PassDay();
+	CHECK(hosted.Region().population == grown);
+	CHECK(hosted.Region("RegionGlaukosNorth").population == north);
+}
+
+
+TEST_CASE("A company that gains a region on a planet buys another there only after its cooldown")
+{
+	Hosted hosted;
+	hosted.Settle();
+	const std::string east = "RegionGlaukosEast";
+	const std::string west = "RegionGlaukosWest";
+	const auto buy = [&](const Actor &actor, const std::string &regionId, const std::string &companyId)
+	{
+		return hosted.Run(
+		    actor, Company::kBuy,
+		    Company::Buy{regionId, companyId, std::numeric_limits<std::int64_t>::max()});
+	};
+
+	// Her colony was gained this step: no other region on Glaukos, but another company may.
+	const std::uint64_t gained =
+	    hosted.world.Registry().get<World::Acquired>(hosted.Find(Kind::Region, kFrontier)).step;
+	CHECK(buy(kAda, east, "Company1") == Result::LimitReached);
+	CHECK(hosted.Region(east).governorId == "OrganisationGlaukosEastCouncil");
+	CHECK(buy(kBea, west, "Company2") == Result::Succeeded);
+
+	// Refused until its days have passed, then bought as any bidder buys.
+	const std::uint64_t cooled =
+	    gained + std::uint64_t{hosted.Contents().tuning.company.expansionCooldownDays} *
+	                 hosted.Periods().daySteps;
+	hosted.PassTo(cooled - 1);
+	CHECK(buy(kAda, east, "Company1") == Result::LimitReached);
+	CHECK(buy(kAda, east, "Company1") == Result::Succeeded);
+	CHECK(hosted.Region(east).governorId != "OrganisationGlaukosEastCouncil");
+}
+
+
+TEST_CASE("Extraction needs labour: its wages are paid with the wage tax withheld, and robots stand in")
+{
+	// Two worlds alike but for robots, so what labour costs is their difference over one hour's end.
+	Hosted staffed;
+	Hosted automated;
+	const Content::ExtractionTuning &tuning = staffed.Contents().tuning.extraction;
+	const std::uint64_t most = tuning.workers / tuning.workersPerRobot;
+	const std::uint64_t hourSteps = staffed.Periods().hourSteps;
+	for (Hosted *pHosted : {&staffed, &automated})
+	{
+		pHosted->BuildPort(kSouth);
+		pHosted->StartWorking("Extraction1", kSouth);
+		pHosted->Region().wageTaxBps = 1'000;
+		pHosted->PassHour();
+	}
+	staffed.Load("Ship1", {});
+	for (int tries = 0; tries < 2; ++tries)
+		CHECK(staffed.Equip(kAda, "Extraction1", "Ship1") == Result::InsufficientStock);
+	automated.Load("Ship1", {{tuning.robotItem, most + 5}});
+	REQUIRE(automated.Equip(kAda, "Extraction1", "Ship1") == Result::Succeeded);
+	CHECK(automated.Extraction("Extraction1").robots == most);
+	CHECK(automated.Equip(kAda, "Extraction1", "Ship1") == Result::Closed);
+	REQUIRE(staffed.world.Clock().Step() == automated.world.Clock().Step());
+
+	// The hour's last step: the staffed project pays its workers' wages, a tenth of them the
+	// treasury's.
+	struct Accounts
+	{
+		std::int64_t company{0};
+		std::int64_t treasury{0};
+		std::int64_t households{0};
+		std::int64_t wages{0};
+		std::uint64_t extracted{0};
+	};
+	const auto accounts = [](Hosted &hosted)
+	{
+		return Accounts{
+		    hosted.Balance("Company1"), hosted.Funds(Kind::PublicAccount),
+		    hosted.Funds(Kind::HouseholdAccount), hosted.Upkeep("Company1", "extraction-wages"),
+		    hosted.Extraction("Extraction1").extracted};
+	};
+	const auto across = [&](Hosted &hosted)
+	{
+		hosted.PassTo(World::LastStepOf(hosted.world.Clock().Step(), hourSteps));
+		const Accounts before = accounts(hosted);
+		hosted.Step();
+		const Accounts after = accounts(hosted);
+		return Accounts{
+		    after.company - before.company, after.treasury - before.treasury,
+		    after.households - before.households, after.wages - before.wages,
+		    after.extracted - before.extracted};
+	};
+	const Accounts paid = across(staffed);
+	const Accounts unpaid = across(automated);
+	const std::int64_t wages = static_cast<std::int64_t>(tuning.workers) * tuning.wagePerWorkerHour;
+	CHECK(paid.extracted == 1);
+	CHECK(unpaid.extracted == 1);
+	CHECK(paid.wages == wages);
+	CHECK(unpaid.wages == 0);
+	CHECK(paid.company - unpaid.company == -wages);
+	CHECK(paid.treasury - unpaid.treasury == wages / 10);
+	CHECK(paid.households - unpaid.households == wages - wages / 10);
+
+	// With no one there, it takes nothing and pays nothing, and is not exhausted; robots alone work it.
+	staffed.Region().population = 0.0;
+	automated.Region().population = 0.0;
+	const std::uint64_t left = staffed.Deposits().reserves[0].totes;
+	const std::uint64_t worked = automated.Extraction("Extraction1").extracted;
+	const std::int64_t spent = staffed.Upkeep("Company1", "extraction-wages");
+	for (int hour = 0; hour < 3; ++hour)
+	{
+		staffed.PassHour();
+		automated.PassHour();
+	}
+	CHECK(staffed.Deposits().reserves[0].totes == left);
+	CHECK(staffed.Upkeep("Company1", "extraction-wages") == spent);
+	CHECK(staffed.Extraction("Extraction1").phase == ExtractionPhase::Working);
+	CHECK(automated.Extraction("Extraction1").extracted == worked + 3);
+
+	// Half its labour in robots: half the people it needs, and half the wages.
+	staffed.Load("Ship1", {{tuning.robotItem, most / 2}});
+	REQUIRE(staffed.Equip(kAda, "Extraction1", "Ship1") == Result::Succeeded);
+	staffed.Region().population = static_cast<double>(tuning.workers / 2);
+	staffed.PassTo(World::LastStepOf(staffed.world.Clock().Step(), hourSteps));
+	staffed.Step();
+	CHECK(staffed.Deposits().reserves[0].totes == left - 1);
+	CHECK(staffed.Upkeep("Company1", "extraction-wages") == spent + wages / 2);
+}
+
+
+TEST_CASE(
+    "Saves either side of a colony's founding load as they were, and a retried delivery counts once")
+{
+	Hosted hosted;
+	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
+	const std::vector<Content::ItemTotes> &inputs = hosted.Contents().tuning.colony.inputs;
+	hosted.Load("Ship1", inputs);
+	const std::vector<std::byte> gathering = hosted.world.Save();
+	const auto encoded = [](const auto &payload)
+	{
+		return Jettison::Serialise::BinaryArchive::Write(
+		    payload, Jettison::Serialise::FormatVersion{Company::kVersion});
+	};
+	const auto supplied = hosted.services.requests.Submit(
+	    hosted.world, kAda, Company::kDeliverColony, Company::kVersion,
+	    Company::DeliverColony{"Colony1", "Ship1"});
+	hosted.Step();
+	REQUIRE(hosted.Colony().phase == World::ColonyPhase::Founded);
+	const std::vector<std::byte> founded = hosted.world.Save();
+
+	// The same request again is answered, not run: the goods are taken once.
+	hosted.Load("Ship1", inputs);
+	const Receipt retried = hosted.services.requests.Admit(
+	    hosted.world, kAda, supplied.sequence, std::string{Company::kDeliverColony}, Company::kVersion,
+	    encoded(Company::DeliverColony{"Colony1", "Ship1"}));
+	CHECK(retried.status == Receipt::Status::Completed);
+	CHECK(retried.result == Result::Succeeded);
+	hosted.Step();
+	CHECK(
+	    hosted.world.Registry().get<World::Cargo>(hosted.Find(Kind::Ship, "Ship1")).lots.size() ==
+	    inputs.size());
+	CHECK(hosted.Region().population == 25'000.0 + hosted.Contents().tuning.colony.founders);
+	{
+		Hosted loaded;
+		loaded.world.Load(gathering);
+		REQUIRE(loaded.Supply(kAda, "Colony1", "Ship1") == Result::Succeeded);
+		CHECK(loaded.Colony() == hosted.Colony());
+		CHECK(loaded.Region() == hosted.Region());
+	}
+	{
+		Hosted loaded;
+		loaded.world.Load(founded);
+		CHECK(loaded.Colony() == hosted.Colony());
+		CHECK(
+		    loaded.world.Registry().get<World::Puppet>(
+		        loaded.Find(Kind::Organisation, "Organisation1")) == World::Puppet{"Company1"});
+	}
+
+	// Broken, it does not load.
+	const auto refused = [&]
+	{
+		Hosted loaded;
+		CHECK_THROWS(loaded.world.Load(hosted.world.Save()));
+	};
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity colony = hosted.Find(Kind::Colony, "Colony1");
+	registry.emplace<World::Stock>(colony);
+	refused();
+	registry.remove<World::Stock>(colony);
+	hosted.Colony().regionId = kCore;
+	refused();
+	hosted.Colony().regionId = kFrontier;
+	World::Puppet &puppet =
+	    registry.get<World::Puppet>(hosted.Find(Kind::Organisation, "Organisation1"));
+	puppet.companyId = "Company9";
+	refused();
+	puppet.companyId = "Company1";
+	registry.get<World::Acquired>(hosted.Find(Kind::Region, kFrontier)).companyId = "Company9";
+	refused();
 }
