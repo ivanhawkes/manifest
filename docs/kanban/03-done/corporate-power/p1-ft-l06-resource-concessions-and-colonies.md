@@ -22,7 +22,7 @@ kept apart from the concession.
 
 Done as its first slice, the plan's: a static, authored planet with one port and one extraction project. The
 company-directed colony and its puppet government moved to
-[L87](../../01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md).
+[L87](../../02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md).
 
 ## Must complete first
 
@@ -121,7 +121,7 @@ unregistered every one held, so the moves are the new empty storage and, in gove
 `Deposits` as the world starts.
 
 Left open: labour, the colony and its puppet government
-([L87](../../01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)), frontier regions in
+([L87](../../02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)), frontier regions in
 the hosted world, a generated
 frontier ([L12](../../01-to-do/space/p2-ft-l12-a-generated-frontier.md)), extraction balance, and the client's
 screens.

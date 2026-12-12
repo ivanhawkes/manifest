@@ -147,7 +147,7 @@ company-built ports ([L05](03-done/corporate-power/p1-ft-l05-corporate-port-cons
 [L85](01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md) and the hosted world's sites
 [L86](03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), resource concessions
 ([L06](03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)) and company-run colonies
-([L87](01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)). Frontier worlds are then settled and terraformed
+([L87](02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)). Frontier worlds are then settled and terraformed
 ([L13](01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md)), and government and media influence follow once that leverage is
 proved ([L14](01-to-do/corporate-power/p3-ft-l14-government-and-media-influence.md)).
 

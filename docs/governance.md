@@ -471,7 +471,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
   pilot: [L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md); so are a frontier region's
   [concession](glossary.md#concession) and extraction ([economy](economy.md#frontier-concessions-and-extraction),
   [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)); a company's colony and
-  its puppet government: [L87](kanban/01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md) (all in
+  its puppet government: [L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md) (all in
   the [planetary plan](planetary-development-plan.md)).
 - Generating regions as players join ([D-076](decision-ledger.md#d-076)) and abandoned regions are
   unresolved server policy ([kanban](kanban/README.md)).

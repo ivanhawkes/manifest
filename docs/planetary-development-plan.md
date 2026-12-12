@@ -230,7 +230,7 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 slice: a static, authored planet with one port and one extraction project, as
 [frontier concessions and extraction](economy.md#frontier-concessions-and-extraction)
 ([D-160](decision-ledger.md#d-160)); the colony is
-[L87](kanban/01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)'s. A port is an
+[L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)'s. A port is an
 investment in access to a planet's resources. The frontier's riches start a gold rush: a race for rights and for the costly
 infrastructure that makes them pay.
 
@@ -318,7 +318,7 @@ Built by L06's first slice ([D-160](decision-ledger.md#d-160),
 
 - Labour for extraction: none in this slice.
 - The company-directed colony and its puppet government
-  ([L87](kanban/01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)): a new
+  ([L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)): a new
   colony against governing an existing population, what a port gives on an inhabited AI world, and
   whether influence or acquisition can extend control across a planet.
 - Frontier regions in the world servers play (their ports' sites are
