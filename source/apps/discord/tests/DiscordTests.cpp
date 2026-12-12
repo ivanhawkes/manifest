@@ -368,7 +368,7 @@ TEST_CASE("a member with the role joins with their email, and is issued a new to
 	CHECK_FALSE(Manifest::Remote::Resolve(again, *token).has_value());
 	CHECK(Manifest::Remote::Resolve(again, *second).has_value());
 
-	// A third join in ten minutes is refused; after them, one is allowed again.
+	// A fourth join in ten minutes is refused (three are allowed); after them, one is allowed again.
 	CHECK(TokenIn(send(JoinBody(ada, "ada.l", Quoted(kRole)))).has_value());
 	CHECK(Content(send(JoinBody(ada, "ada.l", Quoted(kRole))))
 	          ->starts_with("You have asked to join often"));

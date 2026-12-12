@@ -3,7 +3,6 @@
 manifest_add_module(discord
 	DEPENDS
 		remote
-		host
 	HEADERS
 		include/manifest/discord/Http.h
 		include/manifest/discord/Interactions.h
