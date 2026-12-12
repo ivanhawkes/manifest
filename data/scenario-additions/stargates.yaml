@@ -48,7 +48,7 @@ householdGoods:
   - {itemId: ItemRadio, perThousandPerDay: 0.2, stock: 3}
   - {itemId: ItemElectronics, perThousandPerDay: 1, stock: 2}
 
-# What a colony is founded from (L90, D-176), on sale at the highport of every region of fromThousands thousand people
+# What a colony is founded from (L90, D-177), on sale at the highport of every region of fromThousands thousand people
 # or more, a thousand to the written count (the user's, 2026-12-13: the core worlds emigrate). build.sh adds each row
 # a highport does not list already: a good with perThousandPerDay is made there by its region's employer, whose people
 # the settlers are made from, so it loses them (colony.emigrationFloor); the rest stock the market as it is written,

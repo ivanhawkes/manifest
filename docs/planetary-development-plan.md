@@ -375,7 +375,7 @@ Built by [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraform
 ([D-170](decision-ledger.md#d-170), [economy: a company's colony](economy.md#a-companys-colony)): a generated
 world is settled before any terraforming, its sealed habitats its life support and its settlers carried as
 passengers; with no market there, its people live and grow on what their company delivers. Its settlers are on sale in
-the core worlds, whose regions lose them ([D-176](decision-ledger.md#d-176), L90's first part, 2026-12-13).
+the core worlds, whose regions lose them ([D-177](decision-ledger.md#d-177), L90's first part, 2026-12-13).
 
 ### Open
 

@@ -562,7 +562,7 @@ its company controls, apart from its concession.
 - **Its people** grow by `colony.growthPerDay` at each day's end (`manifest.colonies`, after the
   extraction) through which its households went short in no interval, and not otherwise. The only other
   people who change are a core world's, as it makes settlers (below).
-- **Settlers on sale** (L90, [D-176](decision-ledger.md#d-176)). The stargates world's populous regions, those of
+- **Settlers on sale** (L90, [D-177](decision-ledger.md#d-177)). The stargates world's populous regions, those of
   25 thousand people written or more (`colonyGoods`, `data/scenario-additions/stargates.yaml`), each make
   `colony.settlerItem` at their highport as their employer makes any good, from the land, its wages the usual
   share of the item's base price, and sell it to the broker, so a player buys settlers from its asks as any good.

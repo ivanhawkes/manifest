@@ -116,7 +116,7 @@ holds the queued Codex module reviews.
   sequence and the entity's version are saved, so no pin could be shown to move by bytes alone), and travel and
   cruise per ship (a few ships' microseconds a step, as production's, cost more to share than they take).
 - **Done 2026-12-13 (lane B, `l90-settlers-on-sale`, not yet merged):** the settlers part of
-  [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md) (D-176, best guesses for the user's
+  [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md) (D-177, best guesses for the user's
   review): the stargates world's populous highports (eight regions of 25 thousand people written or more) sell settlers
   and habitat modules and stock the rest of a colony's goods, so a player founds a colony from one market, bought and
   loaded, none by hand; the region that makes settlers loses them, never below `colony.emigrationFloor` (50,000, the

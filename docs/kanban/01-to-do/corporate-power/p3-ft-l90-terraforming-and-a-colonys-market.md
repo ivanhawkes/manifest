@@ -35,7 +35,7 @@ a terraforming project changes its world's environment from delivered goods.
 
 The user's ruling of 2026-12-13: build the settlers part now; terraforming and a colony's own market stay above.
 
-- **Settlers and habitat modules on sale** ([D-176](../../../decision-ledger.md#d-176), best guesses for the user's
+- **Settlers and habitat modules on sale** ([D-177](../../../decision-ledger.md#d-177), best guesses for the user's
   review): the stargates world's eight regions of 25 thousand people written or more sell settlers and habitat modules
   at their highports, and stock the rest of `colony.inputs`, so a colony is founded from one market
   (`colonyGoods`, `data/build.sh`). The employer makes settlers from the land and the region loses them as a batch
