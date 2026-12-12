@@ -193,6 +193,15 @@ class ManifestConsole
 
 	std::string CommandFare(Arguments arguments);
 
+	std::string CommandTerms(Arguments arguments);
+
+	std::string CommandBooking(Arguments arguments);
+
+	// A private venue's price for the ship (L04), from the principal's snapshot when hosted, or the
+	// server's latest when connected, at its fees and terms there and the content's bookings tuning.
+	std::string Quote(
+	    const std::string &shipId, const std::string &venueId, const std::string &principalId);
+
 	std::string CommandBook(Arguments arguments);
 
 	std::string CommandStep(Arguments arguments);

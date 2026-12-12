@@ -208,6 +208,14 @@ std::string Describe(const Query::MarketView &market, std::uint64_t step)
 	                      Minutes(step - report.observed)),
 	    Minutes(report.observed - report.since));
 	text += Describe(market.fees);
+	if (market.terms)
+	{
+		text += std::format(
+		    "\n    booking terms: revision {}, priority premium {} bps", market.terms->revision,
+		    market.terms->priorityBps);
+		for (const std::string &companyId : market.terms->denied)
+			text += std::format(", denies {}", companyId);
+	}
 	for (const World::Line &line : report.lines)
 		text += std::format(
 		    "\n    {}: {}, {}, ships bought {} totes ({} in the day) and sold {} ({}), {}", line.itemId,
@@ -279,6 +287,26 @@ std::string Describe(const World::Job &job)
 	                  "cartridges, {:.3f} kg of reaction mass, {:.3f} kg of pellets",
 	                  job.oxygenKilograms, job.cartridgeDays, job.reactionMassKilograms,
 	                  job.pelletKilograms);
+}
+
+
+// A ship's booking at a private venue (L04): its state, class and price, its windows, and how it
+// closed.
+std::string Describe(const World::Booking &booking)
+{
+	std::string text = std::format(
+	    "\n    booking: {} at {}, {}, cap {} credits ({} to dock, {} an hour for {} hours{}), {} "
+	    "taken, "
+	    "{} hours served, arrive by step {}",
+	    Jettison::Reflect::EnumName(booking.state), booking.venueId,
+	    Jettison::Reflect::EnumName(booking.priority), booking.cap, booking.docking, booking.perHour,
+	    booking.hours, booking.lifeSupport ? ", life support included" : "", booking.taken,
+	    booking.served, booking.arriveBy);
+	if (booking.state == World::BookingState::Visit && !booking.docked)
+		text += std::format(", queued until step {}", booking.queueBy);
+	if (booking.outcome != World::BookingOutcome::None)
+		text += std::format(", closed {}", Jettison::Reflect::EnumName(booking.outcome));
+	return text;
 }
 
 
@@ -388,6 +416,8 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 				view << Describe(*ship.policy);
 			if (ship.job)
 				view << Describe(*ship.job);
+			if (ship.booking)
+				view << Describe(*ship.booking);
 			for (const World::Lot &lot : ship.cargo)
 				view << "\n    " << lot.itemId << " " << lot.totes << " totes";
 			for (const World::Opened &opened : ship.opened)
@@ -655,6 +685,20 @@ void ManifestConsole::RegisterCommands()
 	    "points of the lane's toll, for the journeys that start after it; the principal only when not "
 	    "connected",
 	    2, 3, [this](Arguments arguments) { return CommandFare(arguments); });
+	RegisterCommand(
+	    "terms",
+	    "terms [principal] <venue> <priority bps> [company]...: queues a private venue owner's booking "
+	    "terms, the premium of a priority booking in basis points of its standard price and the "
+	    "companies it denies, for the requests after it; the principal only when not connected",
+	    2, std::numeric_limits<std::size_t>::max(),
+	    [this](Arguments arguments) { return CommandTerms(arguments); });
+	RegisterCommand(
+	    "booking",
+	    "booking quote|book|cancel [principal] <ship> [operands]: a private venue's price for the ship "
+	    "(quote <ship> <venue>), from the snapshot; or queues a player's booking at its quote (book "
+	    "<ship> <venue> standard|priority <revision> <most>) or its cancelling (cancel <ship>); the "
+	    "principal only when not connected",
+	    2, 7, [this](Arguments arguments) { return CommandBooking(arguments); });
 	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
 	    [this](Arguments arguments) { return CommandBook(arguments); });
@@ -1252,8 +1296,8 @@ std::string ManifestConsole::CommandFit(Arguments arguments)
 
 std::string ManifestConsole::CommandPolicy(Arguments arguments)
 {
-	constexpr std::array<std::string_view, 8> kNames{
-	    "ship", "on|off", "target", "allowance", "thrust%", "on|off", "margin%", "influence"};
+	constexpr std::array<std::string_view, 8> kNames{"ship",    "on|off", "target",  "allowance",
+	                                                 "thrust%", "on|off", "margin%", "influence"};
 	constexpr std::size_t kOptional = 4;
 
 	// Far past any trade there is.
@@ -1386,10 +1430,9 @@ std::string ManifestConsole::CommandTender(Arguments arguments)
 		    "tender", "company", "total", "revision", "influence"};
 		const Arguments o = operands(verb, kNames, 2);
 		return queue(
-		    Pro::kBid,
-		    Pro::Bid{
-		        o[0], o[1], ParseCredits(o[2]), ParseCount(o, 3, 0, 0, kMostCount),
-		        o.size() > 4 ? ParseCredits(o[4]) : 0});
+		    Pro::kBid, Pro::Bid{
+		                   o[0], o[1], ParseCredits(o[2]), ParseCount(o, 3, 0, 0, kMostCount),
+		                   o.size() > 4 ? ParseCredits(o[4]) : 0});
 	}
 	if (verb == "withdraw")
 	{
@@ -1509,6 +1552,115 @@ std::string ManifestConsole::CommandFare(Arguments arguments)
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Travel::kVersion));
+}
+
+
+std::string ManifestConsole::CommandTerms(Arguments arguments)
+{
+	const std::size_t start = m_pRemote ? 0 : 1;
+	const Arguments o = Operands(
+	    arguments, 0, std::max(arguments.size(), start + 2) - start,
+	    "terms <principal> <venue> <priority bps> [company]...");
+	return Queue(
+	    arguments, 0, Travel::kSetTerms, Travel::kBookingVersion,
+	    Encode(
+	        Travel::SetTerms{
+	            o[0],
+	            static_cast<int>(
+	                ParseCount(o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max()))),
+	            {o.begin() + 2, o.end()}},
+	        Travel::kBookingVersion));
+}
+
+
+std::string ManifestConsole::CommandBooking(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	const auto operands = [&](std::span<const std::string_view> names)
+	{ return Operands(arguments, 1, std::format("booking {}", verb), names, 0); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{
+		return Queue(
+		    arguments, 1, command, Travel::kBookingVersion, Encode(payload, Travel::kBookingVersion));
+	};
+	if (verb == "quote")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"ship", "venue"};
+		const Arguments o = operands(kNames);
+		return Quote(o[0], o[1], m_pRemote ? std::string{} : arguments[1]);
+	}
+	if (verb == "book")
+	{
+		constexpr std::array<std::string_view, 5> kNames{
+		    "ship", "venue", "standard|priority", "revision", "most"};
+		const Arguments o = operands(kNames);
+		if (o[2] != "standard" && o[2] != "priority")
+			throw std::runtime_error{std::format("expected standard or priority, got '{}'", o[2])};
+		return queue(
+		    Travel::kBook,
+		    Travel::Book{
+		        o[0], o[1],
+		        o[2] == "priority" ? World::PriorityClass::Priority : World::PriorityClass::Standard,
+		        ParseCount(o, 3, 0, 0, std::numeric_limits<unsigned>::max()), ParseCredits(o[4])});
+	}
+	if (verb == "cancel")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"ship"};
+		return queue(Travel::kCancelBooking, Travel::CancelBooking{operands(kNames)[0]});
+	}
+	throw std::runtime_error{std::format("expected quote, book or cancel, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::Quote(
+    const std::string &shipId, const std::string &venueId, const std::string &principalId)
+{
+	Query::Snapshot snapshot;
+	const Content::ContentSet *pContent = &m_content;
+	if (m_pRemote)
+	{
+		if (!m_pRemote->Latest())
+			return "No snapshot yet: the server sends one after its next step.";
+		snapshot = *m_pRemote->Latest();
+	}
+	else
+	{
+		Jettison::Host::Session &hosted = Hosted();
+		const Host::Services services = Host::HostedServices(hosted);
+		snapshot = Query::Observe(
+		    hosted.World(), services.identities, {Command::ActorKind::Principal, principalId});
+		pContent = &services.fleet.Content();
+	}
+	const Content::ContentSet &content = *pContent;
+	const Query::ShipView *pShip = nullptr;
+	for (const Query::CompanyView &company : snapshot.companies)
+		for (const Query::ShipView &ship : company.ships)
+			pShip = ship.shipId == shipId ? &ship : pShip;
+	const auto market = std::ranges::find(
+	    snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
+	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
+	const Core::ShipClassSpec *pHull = pShip ? Content::FindHull(content, pShip->hullId) : nullptr;
+	if (!pHull || market == snapshot.markets.end() || !pVenue)
+		throw std::runtime_error{"No such ship of yours, or no report of that venue's fees."};
+	const Content::BookingsTuning &tuning = content.tuning.bookings;
+	const World::Terms terms = market->terms.value_or(World::Terms{0, tuning.priorityBps, {}});
+	std::string text = std::format(
+	    "Quote for {} at {}, terms revision {}{}:", shipId, venueId, terms.revision,
+	    pVenue->isPublic ? ", a public venue, which takes no bookings" : "");
+	for (const World::PriorityClass priority :
+	     {World::PriorityClass::Standard, World::PriorityClass::Priority})
+	{
+		const std::optional<World::BookingPrice> price = World::PriceOf(
+		    market->fees, terms.priorityBps, Content::FeeClass(content, pShip->hullId),
+		    pHull->occupants.value_or(0), pVenue->lifeSupportCapacity > 0, tuning.serviceHours,
+		    priority);
+		text += price ? std::format(
+		                    " {} {} credits ({} to dock, {} an hour for {} hours);",
+		                    Jettison::Reflect::EnumName(priority), price->cap, price->docking,
+		                    price->perHour, tuning.serviceHours)
+		              : std::format(" {} past the ledger;", Jettison::Reflect::EnumName(priority));
+	}
+	return text;
 }
 
 

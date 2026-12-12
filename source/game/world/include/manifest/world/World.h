@@ -52,4 +52,24 @@ std::size_t GovernedBy(
 std::optional<std::int64_t> RegionPrice(
     const entt::registry &registry, const Identities &identities, entt::entity region,
     std::size_t governed);
+
+// The venue's booking terms (L04): its Market's, or for a venue whose owner has set none, revision 0,
+// the tuning's premium and no one denied.
+Terms TermsOf(
+    const entt::registry &registry, const Identities &identities, std::string_view venueId,
+    int defaultPriorityBps);
+
+// Whether the venue admits the ship's company now (L04, D-048): a public venue everyone; a private one
+// all but the companies its terms deny, and those too for a ship that holds an open booking there,
+// accepted before the denial (D-041). False for a venue the content does not have.
+bool Admits(
+    const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
+    std::string_view venueId, entt::entity ship);
+
+// Closes the ship's open booking with the outcome, which is not None: what it holds of its cap goes
+// back to its company's account, and for a breach what it took too, as far as the venue's account
+// holds it; raised as an Activity, "booking-" and the outcome in kebab case, the credits returned.
+void Close(
+    Jettison::Sim::SimWorld &world, const Identities &identities, entt::entity ship,
+    BookingOutcome outcome);
 } // namespace Manifest::World

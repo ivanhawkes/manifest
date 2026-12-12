@@ -181,7 +181,7 @@ manifest:
     InsufficientFuel: "Pas assez de carburant pour cette poussée."
     Closed: "Cet appel d’offres est clos."
     LimitReached: "Une limite a été atteinte."
-    StaleRevision: "Cette offre a changé depuis."
+    StaleRevision: "Cela a changé depuis ; vérifiez à nouveau."
     Governed: "Cette région a un gouverneur."
     AlreadyFounded: "Vous gouvernez déjà une région."
     AlreadyQueued: "Ce projet est déjà en file d’attente."
@@ -189,6 +189,8 @@ manifest:
     NameTooLong: "Un nom compte au plus {0} caractères."
     NameNotPrintable: "Un nom ne peut pas contenir de caractères de contrôle."
     NotForSale: "Cette région n'est pas à vendre : seule une région gérée par l'IA l'est."
+    AlreadyBooked: "Le vaisseau a déjà une réservation."
+    NotBookable: "Cette station ne prend pas de réservations : seule une station privée en prend."
   closed:
     closed: "Le serveur a fermé la connexion, ou ne répond plus."
     unknownProtocol: "Ce serveur ne fait pas tourner Manifest."

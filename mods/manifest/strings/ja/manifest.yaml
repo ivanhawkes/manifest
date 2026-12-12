@@ -181,7 +181,7 @@ manifest:
     InsufficientFuel: "その噴射には燃料が足りません。"
     Closed: "その入札は締め切られました。"
     LimitReached: "上限に達しました。"
-    StaleRevision: "その入札はその後変更されています。"
+    StaleRevision: "その後変更されています。もう一度確認してください。"
     Governed: "その地域には総督がいます。"
     AlreadyFounded: "すでに地域を統治しています。"
     AlreadyQueued: "そのプロジェクトはすでに予定に入っています。"
@@ -189,6 +189,8 @@ manifest:
     NameTooLong: "名前は{0}文字以内にしてください。"
     NameNotPrintable: "名前に制御文字は使えません。"
     NotForSale: "この地域は売り物ではありません。売りに出るのはAIが統治する地域だけです。"
+    AlreadyBooked: "この船はすでに予約を持っています。"
+    NotBookable: "このステーションは予約を受け付けません。受け付けるのは私有のステーションだけです。"
   closed:
     closed: "サーバーが接続を閉じたか、応答しなくなりました。"
     unknownProtocol: "そのサーバーでは Manifest が動いていません。"

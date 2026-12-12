@@ -150,7 +150,9 @@ class Identities final : public Jettison::Sim::WorldService
 
 	// Fails the save for two entities of one kind and ID, an empty ID, a Stock, Cargo, Order, Region,
 	// Production, Pantry, Sales, Reports, Fees, Arrears, Policy or Job that breaks its rules (Broken),
-	// arrears on anything but a docked ship, Debts that break their rules, on no company or to an
+	// arrears on anything but a docked ship, a Booking or Terms that break their rules (L04), a booking
+	// on no ship of its company or at a venue the world does not hold, terms on no market or denying a
+	// company the world does not hold, Debts that break their rules, on no company or to an
 	// account or an organisation the world does not hold, Fines that break their rules, on no region or
 	// forgiving a company the world does not hold, a market report of a venue the world does not
 	// hold, a holding's reserved totes that are not its owner's sell orders' there, a LifeSupport of no

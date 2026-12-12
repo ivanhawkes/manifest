@@ -589,6 +589,19 @@ struct GateFareTuning
 	int tollTaxBps{0};
 };
 
+// A private venue's bookings (L04, D-158): the windows every booking is given, the hours after its
+// acceptance its ship may come in, the hours it may then wait queued and the hours of berth it pays
+// for; the premium of a priority booking, in basis points of its standard price, where the venue's
+// owner has set none, and the most an owner may set.
+struct BookingsTuning
+{
+	double arrivalHours{0.0};
+	double queueHours{0.0};
+	std::uint32_t serviceHours{0};
+	int priorityBps{0};
+	int maxPriorityBps{0};
+};
+
 // What a hull's contact costs its owner (D-156): one that closed at safeSpeed metres a second or more
 // bills its hull, in credits, creditsPerTonneSpeedSquared for each tonne it weighs and each square
 // metre a second its closing speed passes safeSpeed by.
@@ -637,6 +650,7 @@ struct TuningDefinition
 	DamageTuning damage;
 	MarketTuning market;
 	ChargesTuning charges;
+	BookingsTuning bookings;
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
 	ProcurementTuning procurement;

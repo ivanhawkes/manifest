@@ -1322,6 +1322,25 @@ void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
 }
 
 
+// The open bookings, in their ships' entity order, that the hour closes (L04): one whose arrival window
+// has passed with no visit, Missed, and one whose ship has left the venue it docked at, Served.
+void Sweep(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
+	for (const entt::entity ship : Jettison::Sim::InEntityOrder<World::Booking>(registry))
+	{
+		const World::Booking &booking = registry.get<const World::Booking>(ship);
+		if (booking.state == World::BookingState::Accepted && now > booking.arriveBy)
+			World::Close(world, rules.identities, ship, World::BookingOutcome::Missed);
+		else if (
+		    booking.state == World::BookingState::Visit && booking.docked &&
+		    registry.get<const World::Ship>(ship).dockedAt != booking.venueId)
+			World::Close(world, rules.identities, ship, World::BookingOutcome::Served);
+	}
+}
+
+
 // The fines owed (Collect), then the hour's berth fee of every docked ship, in entity order, as the
 // hour's last step ends (kBerthSystem), on the day's last its arrears' interest first.
 void Berth(SimWorld &world, const Rules &rules)
@@ -1336,6 +1355,7 @@ void Berth(SimWorld &world, const Rules &rules)
 	Jettison::Sim::SortByEntity(ships);
 	const bool dayEnds = World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps);
 	Collect(world, rules, dayEnds);
+	Sweep(world, rules);
 	for (const entt::entity ship : ships)
 	{
 		const World::Ship &record = registry.get<const World::Ship>(ship);
@@ -1347,14 +1367,27 @@ void Berth(SimWorld &world, const Rules &rules)
 
 		// The occupants' share while the venue's life support keeps them (D-047, D-100).
 		const auto *pSupport = registry.try_get<const World::LifeSupport>(ship);
-		const std::int64_t occupants = pSupport && pSupport->connectedTo == record.dockedAt
-		                                   ? rules.hulls.at(record.hullId)->occupants.value_or(0)
-		                                   : 0;
+		const bool connected = pSupport && pSupport->connectedTo == record.dockedAt;
+		const std::int64_t occupants =
+		    connected ? rules.hulls.at(record.hullId)->occupants.value_or(0) : 0;
 		const std::int64_t share =
 		    occupants == 0
 		        ? 0
 		        : std::min(fees.berthPerOccupantHour, Core::kMaxCredits / occupants) * occupants;
-		const std::int64_t fee = Jettison::Math::SaturatingAdd(pClass->berthPerHour, share);
+
+		// A booked hour is its booking's, at its price (L04, D-041), unless the venue cannot connect
+		// the life support it sold: then the booking is breached and the hour charged as any other's.
+		World::Booking *pBooking = registry.try_get<World::Booking>(ship);
+		if (pBooking && (pBooking->state != World::BookingState::Visit || !pBooking->docked ||
+		                 pBooking->venueId != record.dockedAt))
+			pBooking = nullptr;
+		if (pBooking && pBooking->lifeSupport && !connected)
+		{
+			World::Close(world, rules.identities, ship, World::BookingOutcome::Breached);
+			pBooking = nullptr;
+		}
+		const std::int64_t fee =
+		    pBooking ? 0 : Jettison::Math::SaturatingAdd(pClass->berthPerHour, share);
 		const auto *pArrears = registry.try_get<const World::Arrears>(ship);
 		World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
 		if (dayEnds)
@@ -1379,9 +1412,20 @@ void Berth(SimWorld &world, const Rules &rules)
 			        .placeId = record.dockedAt,
 			        .credits = -paid});
 
+		if (pBooking)
+		{
+			const std::int64_t held = std::min(pBooking->perHour, Core::kMaxCredits - venue.balance);
+			venue.balance += held;
+			pBooking->taken += held;
+			++pBooking->served;
+		}
+
 		// The hour's fee is a holding charge of the lot a standing job has aboard (D-097).
 		if (auto *pJob = registry.try_get<World::Job>(ship); pJob && pJob->totes > 0)
-			pJob->charges = Jettison::Math::SaturatingAdd(pJob->charges, fee);
+			pJob->charges =
+			    Jettison::Math::SaturatingAdd(pJob->charges, pBooking ? pBooking->perHour : fee);
+		if (pBooking && pBooking->served == pBooking->hours)
+			World::Close(world, rules.identities, ship, World::BookingOutcome::Served);
 		if (due > paid)
 			registry.emplace_or_replace<World::Arrears>(
 			    ship, due - paid, arrears.carry, pArrears ? arrears.since : world.Clock().Step());
@@ -1392,15 +1436,20 @@ void Berth(SimWorld &world, const Rules &rules)
 
 
 // The first step the berth fee has to run in (Jettison::Sim::Quiet): the hour's last, while a ship
-// is docked or a company owes a fine; otherwise never, as no other step charges anything.
+// is docked, a company owes a fine or a booking is open; otherwise never, as no other step charges
+// anything.
 std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 {
 	const entt::registry &registry = world.Registry();
 	const auto ships = registry.view<const World::Ship>();
+	const auto bookings = registry.view<const World::Booking>();
 	if (registry.view<const World::Debts>().empty() &&
 	    std::ranges::none_of(
 	        ships,
-	        [&](entt::entity ship) { return !ships.get<const World::Ship>(ship).dockedAt.empty(); }))
+	        [&](entt::entity ship) { return !ships.get<const World::Ship>(ship).dockedAt.empty(); }) &&
+	    std::ranges::none_of(
+	        bookings,
+	        [&](entt::entity ship) { return bookings.get<const World::Booking>(ship).Open(); }))
 		return std::numeric_limits<std::uint64_t>::max();
 	return World::LastStepOf(world.Clock().Step(), rules.periods.hourSteps);
 }
@@ -1660,10 +1709,11 @@ void RegisterCommands(
 	world.RegisterSystem(
 	    {.name = std::string{kBerthSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Jettison::Ecs::Access::Of<
-	                   World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
-	                   World::Debts>()
-	                   .Writing<World::Account, World::Arrears, World::Job, World::Debts>(),
+	     .access =
+	         Jettison::Ecs::Access::Of<
+	             World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
+	             World::Debts, World::Booking>()
+	             .Writing<World::Account, World::Arrears, World::Job, World::Debts, World::Booking>(),
 	     .after = {std::string{kPricingSystem}, std::string{Travel::kDamageSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});

@@ -62,7 +62,8 @@ Snapshot Observe(
 			     pSystems ? pSystems->fitted : std::vector<World::Fitting>{},
 			     Copied(registry.try_get<World::Policy>(entity)),
 			     Copied(registry.try_get<World::Job>(entity)), pFuel ? *pFuel : World::Fuel{},
-			     identities.FuelTanks(ship, pSystems).value_or(World::Fuel{})});
+			     identities.FuelTanks(ship, pSystems).value_or(World::Fuel{}),
+			     Copied(registry.try_get<World::Booking>(entity))});
 		}
 	}
 	for (const auto &[entity, identity, order] :
@@ -98,8 +99,8 @@ Snapshot Observe(
 				const World::Report &report = *markets.Find(published.venueId);
 				const entt::entity market = identities.Require(World::Kind::Market, report.venueId);
 				snapshot.markets.push_back(
-				    {report, report.source == World::Source::Docked,
-				     registry.get<World::Fees>(market)});
+				    {report, report.source == World::Source::Docked, registry.get<World::Fees>(market),
+				     Copied(registry.try_get<World::Terms>(market))});
 			}
 	}
 	const std::size_t governed = World::GovernedBy(registry, identities, actor.id);

@@ -58,6 +58,8 @@ void RegisterTypes()
 		    .Value<Result::NameTooLong>("NameTooLong")
 		    .Value<Result::NameNotPrintable>("NameNotPrintable")
 		    .Value<Result::NotForSale>("NotForSale")
+		    .Value<Result::AlreadyBooked>("AlreadyBooked")
+		    .Value<Result::NotBookable>("NotBookable")
 		    .ExpectCount(kResultCount);
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")

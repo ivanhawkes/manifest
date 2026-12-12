@@ -47,7 +47,8 @@ void RegisterTypes()
 		    .Field<&Query::ShipView::policy>("policy", kSaved)
 		    .Field<&Query::ShipView::job>("job", kSaved)
 		    .Field<&Query::ShipView::fuel>("fuel", kSaved)
-		    .Field<&Query::ShipView::fuelTanks>("fuelTanks", kSaved);
+		    .Field<&Query::ShipView::fuelTanks>("fuelTanks", kSaved)
+		    .Field<&Query::ShipView::booking>("booking", kSaved);
 		RegisterType<Query::OrderView>("Manifest.Query.OrderView")
 		    .Field<&Query::OrderView::orderId>("orderId", kSaved)
 		    .Field<&Query::OrderView::order>("order", kSaved);
@@ -70,7 +71,8 @@ void RegisterTypes()
 		RegisterType<Query::MarketView>("Manifest.Query.MarketView")
 		    .Field<&Query::MarketView::report>("report", kSaved)
 		    .Field<&Query::MarketView::live>("live", kSaved)
-		    .Field<&Query::MarketView::fees>("fees", kSaved);
+		    .Field<&Query::MarketView::fees>("fees", kSaved)
+		    .Field<&Query::MarketView::terms>("terms", kSaved);
 		RegisterType<Query::ProjectView>("Manifest.Query.ProjectView")
 		    .Field<&Query::ProjectView::project>("project", kSaved)
 		    .Field<&Query::ProjectView::stock>("stock", kSaved);

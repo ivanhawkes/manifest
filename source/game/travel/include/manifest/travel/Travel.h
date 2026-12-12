@@ -54,7 +54,8 @@ inline constexpr double kStandardGravity = 9.80665;
 // its Ship::dockedAt the venue. It writes no engine state. Refused, writing nothing, for a ship or a
 // venue the world does not have (UnknownTarget), a ship of another company (NotAuthorised), one whose
 // journey is under way (Travelling), one docked at the venue already (AlreadyThere), a venue no pad of
-// which, display ones aside, the hull fits (NoPadFits, Content::PadFits), and a company
+// which, display ones aside, the hull fits (NoPadFits, Content::PadFits), a private venue that denies
+// the company and where the ship holds no open booking (NotAuthorised, World::Admits), and a company
 // whose account lacks the venue's docking fee for the ship's fee class (World::Fees, Content::FeeClass)
 // and the ship's World::Arrears together
 // (InsufficientFunds), or a venue whose account cannot hold what it is paid (InvalidQuantity). A ship
@@ -67,6 +68,16 @@ inline constexpr double kStandardGravity = 9.80665;
 // one with none, the power law, burns nothing. As it starts it pays the fee to the venue's account and
 // the arrears to the account of the venue it leaves (D-097), and takes the leg's fuel from the tanks,
 // adding it to the ship's World::Job while the job's lot is aboard, for the job to charge to the lot.
+// A ship booked at the venue (Book) pays no fee then: its booking takes its docking fee as it docks.
+//
+// At a private venue (L04) the docks ask the game's admission (Jettison's Dock::Control): a ship whose
+// company the venue's terms deny is refused, its journey failing Denied, unless its booking there is
+// honoured. A booked ship asking for its pad in its arrival window begins its visit; past the window
+// its booking closes Missed and it asks as any other. Its pad refused it, or its place lost, the
+// booking closes Refused; waiting queued past its queue window, it gives its place up, the booking
+// closes TimedOut and the journey fails QueueTimeout; docked, its booking takes its docking fee. The
+// owner's queue serves a booked ship visiting before any other, the priority class first, then by the
+// step each was accepted and the lower ship ID; the rest first come, first served.
 //
 // With override (W22b's emergency override; docs/ships-plan.md, "The emergency override"), a drive
 // that has an override record lights within its radius: no crossing at either end, the ship flown out
@@ -135,6 +146,61 @@ struct Forgive
 	std::string regionId;
 	std::string companyId;
 };
+
+// The command by which the principal directing a private venue's operator (World::Broker's operatorId,
+// Organisation::principalId) sets its booking terms (L04, World::Terms): the premium of a priority
+// booking, in basis points of its standard price, and the companies it refuses, by ID, in any order,
+// kept each once in name order. The terms' revision rises by one, and the change applies to the
+// requests after it alone: a booking accepted earlier keeps its price and its admission (D-041), and a
+// Book quoted at the old revision is refused StaleRevision. Fees stay SetFees' (Company). It checks
+// before it writes: the venue (UnknownTarget), a sender who directs its operator, which no one does for
+// an AI-run one (NotAuthorised), a private venue, since a public one keeps basic access (NotBookable,
+// D-048), a premium not below 0 (InvalidQuantity) and at most the tuning's bookings.maxPriorityBps
+// (RateTooHigh), and companies the world holds (UnknownTarget).
+struct SetTerms
+{
+	std::string venueId;
+	int priorityBps{0};
+	std::vector<std::string> denied;
+};
+
+// A company's booking of its ship at a private venue (L04, D-158; World::Booking): the services,
+// docking with the venue's life support in the berth fee where it offers any, at the price its fees and
+// terms make now (World::PriceOf), for the tuning's bookings windows. Accepted, the price's cap is
+// taken from the company's account and held, and the booking admits the ship there in its arrival
+// window whatever the owner changes after. Refused, writing nothing, for a ship or venue the world does
+// not have (UnknownTarget), a ship of another company (NotAuthorised), a public venue (NotBookable), a
+// ship with an open booking (AlreadyBooked), terms of another revision than the quote's, so a stale
+// quote is shown the new terms before it is judged by them (StaleRevision), a venue that denies the
+// company (NotAuthorised), one where the ship is docked (AlreadyThere) or no pad of which the hull fits
+// (NoPadFits), a price past the ledger (InvalidQuantity), a cap above most, the quote's, rather than
+// accepting a higher price, as fees may have changed at the same revision (StaleRevision), and a cap
+// the company's account does not hold (InsufficientFunds). A retried request runs once, so pays once.
+struct Book
+{
+	std::string shipId;
+	std::string venueId;
+	World::PriorityClass priority{World::PriorityClass::Standard};
+	std::uint32_t revision{0};
+	std::int64_t most{0};
+};
+
+// A company's cancelling of its ship's open booking: it closes Cancelled, what it took kept and the
+// rest of its cap returned (World::Close). Refused for a ship the world does not have, or with no open
+// booking (UnknownTarget), and one of another company's (NotAuthorised).
+struct CancelBooking
+{
+	std::string shipId;
+};
+
+// Why the docks refuse a ship at a private venue whose owner denies its company (Jettison's
+// Dock::Control, J35): the game's own reason.
+inline constexpr std::string_view kDeniedReason = "reason.manifest.denied";
+
+inline constexpr std::string_view kSetTerms = "Manifest.Travel.SetTerms";
+inline constexpr std::string_view kBook = "Manifest.Travel.Book";
+inline constexpr std::string_view kCancelBooking = "Manifest.Travel.CancelBooking";
+inline constexpr std::uint32_t kBookingVersion = 1;
 
 inline constexpr std::string_view kTravel = "Manifest.Travel.Travel";
 inline constexpr std::string_view kSetFareScale = "Manifest.Travel.SetFareScale";

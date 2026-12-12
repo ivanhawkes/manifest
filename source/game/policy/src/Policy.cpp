@@ -628,10 +628,12 @@ struct Context
 	}
 
 
-	// Whether a pad of the venue takes the ship's hull (Content::PadFits).
+	// Whether a pad of the venue takes the ship's hull (Content::PadFits), and the venue admits its
+	// company (World::Admits): a job routes round a private port that denies it (L04).
 	bool Fits(const std::string &venueId) const
 	{
-		return Content::PadFits(rules.content, venueId, Record().hullId);
+		return Content::PadFits(rules.content, venueId, Record().hullId) &&
+		       World::Admits(Registry(), rules.identities, rules.content, venueId, ship);
 	}
 
 

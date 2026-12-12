@@ -504,6 +504,12 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\ngateFares: {minBps: 0}\n",
 	    "gateFares needs 0 < minBps <= 10000 <= each most <= 1000000");
 	CheckRefused(
+	    balance, "version: 1\nbookings: {queueHours: 0}\n",
+	    "bookings needs each window above 0 hours and at most a year");
+	CheckRefused(
+	    balance, "version: 1\nbookings: {priorityBps: 200000}\n",
+	    "bookings.priorityBps needs 0 <= priorityBps <= maxPriorityBps <= 1000000");
+	CheckRefused(
 	    balance, "version: 1\ndamage: {safeSpeed: 0}\n",
 	    "damage.safeSpeed must be above 0 and at most 100 metres a second");
 	CheckRefused(

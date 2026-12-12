@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/core/Assert.h>
+
 namespace Manifest::World
 {
 namespace
@@ -73,6 +75,8 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<GateFare>();
 	world.RegisterComponent<HelmLease>();
 	world.RegisterComponent<Damage>();
+	world.RegisterComponent<Booking>();
+	world.RegisterComponent<Terms>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
@@ -224,5 +228,77 @@ std::optional<std::int64_t> RegionPrice(
 	// Half the ledger's most, so the conversion back cannot overflow.
 	constexpr double kMost = static_cast<double>(std::numeric_limits<std::int64_t>::max()) / 2.0;
 	return std::llround(std::min(price, kMost));
+}
+
+Terms TermsOf(
+    const entt::registry &registry, const Identities &identities, std::string_view venueId,
+    int defaultPriorityBps)
+{
+	const entt::entity market = identities.Find(Kind::Market, std::string{venueId});
+	if (const auto *pTerms = market == entt::null ? nullptr : registry.try_get<const Terms>(market))
+		return *pTerms;
+	return Terms{0, defaultPriorityBps, {}};
+}
+
+
+bool Admits(
+    const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
+    std::string_view venueId, entt::entity ship)
+{
+	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
+	if (pVenue == nullptr)
+		return false;
+	if (pVenue->isPublic)
+		return true;
+	if (const auto *pBooking = registry.try_get<const Booking>(ship);
+	    pBooking && pBooking->Open() && pBooking->venueId == venueId)
+		return true;
+	const entt::entity market = identities.Find(Kind::Market, std::string{venueId});
+	const auto *pTerms = market == entt::null ? nullptr : registry.try_get<const Terms>(market);
+	return !pTerms ||
+	       !std::ranges::binary_search(pTerms->denied, registry.get<const Ship>(ship).companyId);
+}
+
+
+void Close(
+    Jettison::Sim::SimWorld &world, const Identities &identities, entt::entity ship,
+    BookingOutcome outcome)
+{
+	entt::registry &registry = world.Registry();
+	Booking &booking = registry.get<Booking>(ship);
+	JETTISON_VERIFY(booking.Open() && outcome != BookingOutcome::None);
+	std::int64_t back = booking.Held();
+	if (outcome == BookingOutcome::Breached)
+	{
+		Account &venue = registry.get<Account>(identities.Require(Kind::VenueAccount, booking.venueId));
+		const std::int64_t refund = std::min(booking.taken, venue.balance);
+		venue.balance -= refund;
+		booking.taken -= refund;
+		back += refund;
+	}
+	Account &account =
+	    registry.get<Account>(identities.Require(Kind::CompanyAccount, booking.companyId));
+	back = std::min(back, Core::kMaxCredits - account.balance);
+	account.balance += back;
+	booking.state = BookingState::Closed;
+	booking.outcome = outcome;
+	std::string_view what;
+	switch (outcome)
+	{
+		case BookingOutcome::Served: what = "booking-served"; break;
+		case BookingOutcome::Cancelled: what = "booking-cancelled"; break;
+		case BookingOutcome::Missed: what = "booking-missed"; break;
+		case BookingOutcome::Refused: what = "booking-refused"; break;
+		case BookingOutcome::TimedOut: what = "booking-timed-out"; break;
+		case BookingOutcome::Breached: what = "booking-breached"; break;
+		case BookingOutcome::None: break;
+	}
+	world.Events().Emit(
+	    Activity{
+	        .what = what,
+	        .companyId = booking.companyId,
+	        .shipId = registry.get<const Identity>(ship).id,
+	        .placeId = booking.venueId,
+	        .credits = back});
 }
 } // namespace Manifest::World

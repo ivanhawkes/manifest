@@ -81,7 +81,70 @@ struct Rules
 
 	// kHelmLeaseSeconds in whole steps, rounded up.
 	std::uint64_t leaseSteps{0};
+
+	// The tuning's bookings windows in whole steps, rounded up (L04).
+	std::uint64_t arrivalSteps{0};
+	std::uint64_t queueSteps{0};
 };
+
+
+// The ship's open booking at the venue, or null.
+World::Booking *Booked(entt::registry &registry, entt::entity ship, std::string_view venueId)
+{
+	auto *pBooking = registry.try_get<World::Booking>(ship);
+	return pBooking && pBooking->Open() && pBooking->venueId == venueId ? pBooking : nullptr;
+}
+
+
+// The ship's booking the platform's venue honours now: its visit there, begun in its arrival window.
+const World::Booking *Honoured(const entt::registry &registry, entt::entity platform, entt::entity ship)
+{
+	const auto *pBooking = registry.try_get<const World::Booking>(ship);
+	const auto *pRails = registry.try_get<const Physics::OnRails>(platform);
+	return pBooking && pRails && pBooking->state == World::BookingState::Visit &&
+	               pBooking->venueId == pRails->body
+	           ? pBooking
+	           : nullptr;
+}
+
+
+// The game's admission at a station (Dock::Control::admit, L04): a ship of the hosted world whose
+// company the venue's terms deny, with no booking there, refused; anything else admitted.
+std::optional<Sim::Reason> Admit(
+    const SimWorld &world, const Rules &rules, const Dock::RequestBerth &request)
+{
+	const entt::registry &registry = world.Registry();
+	const auto *pRails = registry.try_get<const Physics::OnRails>(request.platform);
+	if (!pRails || !registry.all_of<World::Ship>(request.vehicle) ||
+	    !Content::FindVenue(rules.content, pRails->body) ||
+	    World::Admits(registry, rules.identities, rules.content, pRails->body, request.vehicle))
+		return std::nullopt;
+	return Sim::Reason{std::string{kDeniedReason}, {}};
+}
+
+
+// The game's rank of a ship in a station's queue (Dock::Control::rank, L04): 0 for one whose visit
+// the venue does not honour, served first come, first served; above that, one more for each honoured
+// ship queued there it comes before, by its priority class, then the step it was accepted, then its ID.
+std::int64_t Rank(const SimWorld &world, entt::entity platform, entt::entity ship)
+{
+	const entt::registry &registry = world.Registry();
+	const World::Booking *pMine = Honoured(registry, platform, ship);
+	if (!pMine)
+		return 0;
+	const auto order = [&registry](const World::Booking &booking, entt::entity of)
+	{
+		return std::tuple{
+		    -static_cast<int>(booking.priority), booking.accepted,
+		    std::string_view{registry.get<const World::Identity>(of).id}};
+	};
+	std::int64_t rank = 1;
+	for (const entt::entity other : registry.get<const Dock::Platform>(platform).queue)
+		if (const World::Booking *pOther = Honoured(registry, platform, other);
+		    other != ship && pOther && order(*pMine, ship) < order(*pOther, other))
+			++rank;
+	return rank;
+}
 
 
 // The star system a ship is in, or null.
@@ -506,14 +569,16 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		return Result::InvalidQuantity;
 	if (!Content::PadFits(rules.content, travel.venueId, record.hullId))
 		return Result::NoPadFits;
+	if (!World::Admits(registry, rules.identities, rules.content, travel.venueId, ship))
+		return Result::NotAuthorised;
 
 	// The destination's docking fee for the ship's fee class and the ship's arrears where it is, paid
-	// as it starts (D-097, D-100).
+	// as it starts (D-097, D-100); a booking there holds its own, taken as the ship docks (L04).
 	const World::ClassFees *pFees = World::Find(
 	    registry.get<World::Fees>(rules.identities.Require(Kind::Market, travel.venueId)),
 	    Content::FeeClass(rules.content, record.hullId));
 	JETTISON_VERIFY(pFees != nullptr);
-	const std::int64_t fee = pFees->docking;
+	const std::int64_t fee = Booked(registry, ship, travel.venueId) ? 0 : pFees->docking;
 	const auto *pArrears = registry.try_get<World::Arrears>(ship);
 	const std::int64_t owed = pArrears ? pArrears->owed : 0;
 	std::optional<Overridden> overridden;
@@ -819,17 +884,53 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 }
 
 
-// The pad asked for at the destination, its station flying the ship in unless its pilot does.
+// The pad asked for at the destination, its station flying the ship in unless its pilot does. A
+// booking there begins its visit in its arrival window, and closes Missed past it (L04).
 void Ask(
-    SimWorld &world, World::Journey &journey, entt::entity ship, entt::entity station,
-    const Sim::Controller &sender)
+    SimWorld &world, const Rules &rules, World::Journey &journey, entt::entity ship,
+    entt::entity station, const Sim::Controller &sender)
 {
-	world.Apply(Dock::RequestBerth{sender, ship, station, !world.Registry().all_of<Sim::Helm>(ship)});
-	const auto *docking = world.Registry().try_get<Dock::Docking>(ship);
+	entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
+	if (World::Booking *pBooking = Booked(registry, ship, journey.venueId);
+	    pBooking && pBooking->state == World::BookingState::Accepted)
+	{
+		if (now > pBooking->arriveBy)
+			World::Close(world, rules.identities, ship, World::BookingOutcome::Missed);
+		else
+		{
+			pBooking->state = World::BookingState::Visit;
+			pBooking->queueBy = now + pBooking->queueSteps;
+		}
+	}
+	world.Apply(Dock::RequestBerth{sender, ship, station, !registry.all_of<Sim::Helm>(ship)});
+	const auto *docking = registry.try_get<Dock::Docking>(ship);
 	if (docking && docking->platform == station)
 		journey.leg = Leg::Arriving;
+	else if (!World::Admits(registry, rules.identities, rules.content, journey.venueId, ship))
+		Fail(journey, Failure::Denied);
 	else
+	{
+		if (Booked(registry, ship, journey.venueId))
+			World::Close(world, rules.identities, ship, World::BookingOutcome::Refused);
 		Fail(journey, Failure::PadRefused);
+	}
+}
+
+
+// The booked ship docked: its booking's docking fee taken from what it holds, to the venue (L04).
+void TakeDocking(SimWorld &world, const Rules &rules, entt::entity ship, const std::string &venueId)
+{
+	entt::registry &registry = world.Registry();
+	World::Booking *pBooking = Booked(registry, ship, venueId);
+	if (!pBooking || pBooking->state != World::BookingState::Visit || pBooking->docked)
+		return;
+	World::Account &venue =
+	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, venueId));
+	const std::int64_t paid = std::min(pBooking->docking, Core::kMaxCredits - venue.balance);
+	venue.balance += paid;
+	pBooking->taken += paid;
+	pBooking->docked = true;
 }
 
 
@@ -878,7 +979,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			if (!system)
 				return Fail(journey, Failure::CruiseRefused);
 			if (journey.gate.empty() && Local(registry, system, ship, station))
-				return Ask(world, journey, ship, station, sender);
+				return Ask(world, rules, journey, ship, station, sender);
 
 			// Further, navigation flies it, not its pilot (D-155).
 			if (registry.all_of<Sim::Helm>(ship))
@@ -941,7 +1042,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			if (registry.all_of<Space::Cruising>(ship))
 				return;
 			if (journey.gate.empty())
-				Ask(world, journey, ship, station, sender);
+				Ask(world, rules, journey, ship, station, sender);
 			else
 				journey.leg = Leg::Transiting;
 			return;
@@ -949,13 +1050,29 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 		case Leg::Arriving:
 		{
 			const auto *docking = registry.try_get<Dock::Docking>(ship);
+			const World::Booking *pBooking = Booked(registry, ship, journey.venueId);
+			const bool visiting = pBooking && pBooking->state == World::BookingState::Visit;
 			if (!docking || docking->platform != station)
+			{
+				if (visiting)
+					World::Close(world, rules.identities, ship, World::BookingOutcome::Refused);
 				Fail(journey, Failure::PadLost);
+			}
 			else if (docking->stage == Dock::Stage::Docked)
 			{
 				record.dockedAt = journey.venueId;
 				journey.leg = Leg::Arrived;
 				SettleDamage(registry, ship, world.Clock().Step());
+				TakeDocking(world, rules, ship, journey.venueId);
+			}
+			else if (
+			    visiting && docking->stage == Dock::Stage::Queued &&
+			    world.Clock().Step() > pBooking->queueBy)
+			{
+				// Never waiting on past its queue window: it gives its place up (L04).
+				world.Apply(Dock::ReleaseBerth{sender, ship, true});
+				World::Close(world, rules.identities, ship, World::BookingOutcome::TimedOut);
+				Fail(journey, Failure::QueueTimeout);
 			}
 			return;
 		}
@@ -995,6 +1112,12 @@ std::uint64_t AdvanceNext(const SimWorld &world, const Rules &rules)
 		    docking->platform != rules.fleet.StationOf(registry, journey.venueId) ||
 		    docking->stage == Dock::Stage::Docked)
 			return now;
+
+		// A booked ship waiting queued is given up as its queue window ends (L04).
+		if (const auto *pBooking = registry.try_get<const World::Booking>(ship);
+		    pBooking && pBooking->state == World::BookingState::Visit &&
+		    pBooking->venueId == journey.venueId && docking->stage == Dock::Stage::Queued)
+			next = std::min(next, pBooking->queueBy + 1);
 	}
 	return next;
 }
@@ -1159,6 +1282,137 @@ Result Forgiven(SimWorld &world, const Rules &rules, const Actor &actor, const F
 	        .companyId = forgive.companyId,
 	        .placeId = forgive.regionId,
 	        .credits = credits});
+	return Result::Succeeded;
+}
+
+
+// SetTerms, from the principal directing a private venue's operator, checked before it writes (L04).
+Result TermsSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetTerms &set)
+{
+	entt::registry &registry = world.Registry();
+	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, set.venueId);
+	const entt::entity broker = rules.identities.Find(Kind::Broker, set.venueId);
+	const entt::entity market = rules.identities.Find(Kind::Market, set.venueId);
+	if (!pVenue || broker == entt::null || market == entt::null)
+		return Result::UnknownTarget;
+	const entt::entity runBy =
+	    rules.identities.Find(Kind::Organisation, registry.get<const World::Broker>(broker).operatorId);
+	if (runBy == entt::null)
+		return Result::NotAuthorised;
+	const std::string &director = registry.get<const World::Organisation>(runBy).principalId;
+	if (director.empty() || director != actor.id)
+		return Result::NotAuthorised;
+	if (pVenue->isPublic)
+		return Result::NotBookable;
+	const Content::BookingsTuning &tuning = rules.content.tuning.bookings;
+	if (set.priorityBps < 0)
+		return Result::InvalidQuantity;
+	if (set.priorityBps > tuning.maxPriorityBps)
+		return Result::RateTooHigh;
+	std::vector<std::string> denied = set.denied;
+	std::ranges::sort(denied);
+	denied.erase(std::ranges::unique(denied).begin(), denied.end());
+	for (const std::string &companyId : denied)
+		if (rules.identities.Find(Kind::Company, companyId) == entt::null)
+			return Result::UnknownTarget;
+	const World::Terms was =
+	    World::TermsOf(registry, rules.identities, set.venueId, tuning.priorityBps);
+	registry.emplace_or_replace<World::Terms>(
+	    market, was.revision + 1, set.priorityBps, std::move(denied));
+	return Result::Succeeded;
+}
+
+
+// Book, from the ship's company, checked before it writes (L04).
+Result BookingMade(SimWorld &world, const Rules &rules, const Actor &actor, const Book &book)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, book.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, book.venueId);
+	const entt::entity market = rules.identities.Find(Kind::Market, book.venueId);
+	if (!pVenue || market == entt::null)
+		return Result::UnknownTarget;
+	if (pVenue->isPublic)
+		return Result::NotBookable;
+	if (const auto *pBooking = registry.try_get<const World::Booking>(ship);
+	    pBooking && pBooking->Open())
+		return Result::AlreadyBooked;
+
+	// A quote of older terms is shown the new ones before anything else is judged by them.
+	const Content::BookingsTuning &tuning = rules.content.tuning.bookings;
+	const World::Terms terms =
+	    World::TermsOf(registry, rules.identities, book.venueId, tuning.priorityBps);
+	if (book.revision != terms.revision)
+		return Result::StaleRevision;
+	if (!World::Admits(registry, rules.identities, rules.content, book.venueId, ship))
+		return Result::NotAuthorised;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	if (record.dockedAt == book.venueId)
+		return Result::AlreadyThere;
+	if (!Content::PadFits(rules.content, book.venueId, record.hullId))
+		return Result::NoPadFits;
+
+	// Docking, with the venue's life support in the berth fee where it offers any.
+	const Core::ShipClassSpec *pHull = Content::FindHull(rules.content, record.hullId);
+	JETTISON_VERIFY(pHull != nullptr);
+	const bool lifeSupport = pVenue->lifeSupportCapacity > 0;
+	const std::optional<World::BookingPrice> price = World::PriceOf(
+	    registry.get<const World::Fees>(market), terms.priorityBps,
+	    Content::FeeClass(rules.content, record.hullId), pHull->occupants.value_or(0), lifeSupport,
+	    tuning.serviceHours, book.priority);
+	if (!price)
+		return Result::InvalidQuantity;
+	if (price->cap > book.most)
+		return Result::StaleRevision;
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId));
+	if (account.balance < price->cap)
+		return Result::InsufficientFunds;
+
+	account.balance -= price->cap;
+	const std::uint64_t now = world.Clock().Step();
+	World::Booking booking;
+	booking.venueId = book.venueId;
+	booking.companyId = record.companyId;
+	booking.priority = book.priority;
+	booking.lifeSupport = lifeSupport;
+	booking.revision = terms.revision;
+	booking.accepted = now;
+	booking.arriveBy = now + rules.arrivalSteps;
+	booking.queueSteps = rules.queueSteps;
+	booking.hours = tuning.serviceHours;
+	booking.docking = price->docking;
+	booking.perHour = price->perHour;
+	booking.cap = price->cap;
+	registry.emplace_or_replace<World::Booking>(ship, std::move(booking));
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "booking",
+	        .companyId = record.companyId,
+	        .shipId = book.shipId,
+	        .placeId = book.venueId,
+	        .credits = -price->cap});
+	return Result::Succeeded;
+}
+
+
+// CancelBooking, from the ship's company, checked before it writes (L04).
+Result Cancelled(SimWorld &world, const Rules &rules, const Actor &actor, const CancelBooking &cancel)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, cancel.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const auto *pBooking = registry.try_get<const World::Booking>(ship);
+	if (!pBooking || !pBooking->Open())
+		return Result::UnknownTarget;
+	World::Close(world, rules.identities, ship, World::BookingOutcome::Cancelled);
 	return Result::Succeeded;
 }
 
@@ -1366,6 +1620,18 @@ void RegisterTypes()
 		    .Field<&Fly::referenceVenueId>("referenceVenueId", Attribute::Saved);
 		RegisterType<Undock>("Manifest.Travel.Undock")
 		    .Field<&Undock::shipId>("shipId", Attribute::Saved);
+		RegisterType<SetTerms>("Manifest.Travel.SetTerms")
+		    .Field<&SetTerms::venueId>("venueId", Attribute::Saved)
+		    .Field<&SetTerms::priorityBps>("priorityBps", Attribute::Saved)
+		    .Field<&SetTerms::denied>("denied", Attribute::Saved);
+		RegisterType<Book>("Manifest.Travel.Book")
+		    .Field<&Book::shipId>("shipId", Attribute::Saved)
+		    .Field<&Book::venueId>("venueId", Attribute::Saved)
+		    .Field<&Book::priority>("priority", Attribute::Saved)
+		    .Field<&Book::revision>("revision", Attribute::Saved)
+		    .Field<&Book::most>("most", Attribute::Saved);
+		RegisterType<CancelBooking>("Manifest.Travel.CancelBooking")
+		    .Field<&CancelBooking::shipId>("shipId", Attribute::Saved);
 		return true;
 	}();
 	(void)registered;
@@ -1747,21 +2013,51 @@ Fleet &Register(
 	    std::string{kUndock}, kHelmVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Undock &undock)
 	    { return Undocked(target, *rules, actor, undock); });
+	requests.Register<SetTerms>(
+	    std::string{kSetTerms}, kBookingVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SetTerms &set)
+	    { return TermsSet(target, *rules, actor, set); });
+	requests.Register<Book>(
+	    std::string{kBook}, kBookingVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const Book &book)
+	    { return BookingMade(target, *rules, actor, book); });
+	requests.Register<CancelBooking>(
+	    std::string{kCancelBooking}, kBookingVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const CancelBooking &cancel)
+	    { return Cancelled(target, *rules, actor, cancel); });
+
+	// Every ordinary arrival passes the game's admission and rank; Docks::Park, the initial state's,
+	// asks neither (L04).
+	const auto stepsOf = [&world](double hours)
+	{
+		return Jettison::Time::StepsFor(
+		           hours * static_cast<double>(Jettison::Time::kSecondsPerHour), world.FixedStep(),
+		           Jettison::Time::StepRounding::Up)
+		    .value();
+	};
+	rules->arrivalSteps = stepsOf(content.tuning.bookings.arrivalHours);
+	rules->queueSteps = stepsOf(content.tuning.bookings.queueHours);
+	rules->fleet.Docks().SetControl(
+	    {.admit = [rules](const SimWorld &target, const Dock::RequestBerth &request)
+	     { return Admit(target, *rules, request); },
+	     .rank = [](const SimWorld &target, entt::entity platform, entt::entity ship)
+	     { return Rank(target, platform, ship); }});
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What its engine commands write, besides its own.
-	     .access = Access::Of<
-	                   World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
-	                   Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
-	                   Space::Gate, Sim::InFrame, Sim::Helm>()
-	                   .Writing<
-	                       World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
-	                       World::Damage, World::Arrears, Dock::Docking, Dock::Berth, Dock::Platform,
-	                       Ai::Destination, Space::Cruising, Sim::Transform, Sim::Helm, Physics::Body,
-	                       Physics::Velocity, Physics::LocalFrame, Physics::OnRails,
-	                       Physics::FlightControls, Space::Transit, Space::Gate>(),
+	     .access =
+	         Access::Of<
+	             World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
+	             Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
+	             Space::Gate, Sim::InFrame, Sim::Helm>()
+	             .Writing<
+	                 World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
+	                 World::Damage, World::Arrears, World::Booking, World::Account, Dock::Docking,
+	                 Dock::Berth, Dock::Platform, Ai::Destination, Space::Cruising, Sim::Transform,
+	                 Sim::Helm, Physics::Body, Physics::Velocity, Physics::LocalFrame, Physics::OnRails,
+	                 Physics::FlightControls, Space::Transit, Space::Gate>(),
 	     .after =
 	         {std::string{Dock::Docks::kSystemName}, std::string{Space::CruiseTravel::kSystemName},
 	          std::string{Space::Gates::kSystemName}},

@@ -242,6 +242,12 @@ inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 // the other has room, what is left owed carried as its arrears from the step it began, the fee added to
 // the charges of the lot its World::Job has aboard. As each day's last step ends, first, the arrears
 // grow by a day's interest at the venue's arrearsRateBps, at most the tuning's usury limit.
+//
+// A ship docked on its booking's visit (L04, World::Booking) pays its service hours from the booking
+// instead, at the price it was accepted at, until they are served and it closes Served; one whose
+// booking includes life support the venue has not connected it to closes Breached first, and pays the
+// hour as any other. Before the ships, an open booking whose arrival window has passed closes Missed,
+// and one whose ship has left the venue it docked at closes Served (World::Close).
 inline constexpr std::string_view kBerthSystem = "manifest.berths";
 
 inline constexpr std::uint32_t kVersion = 1;

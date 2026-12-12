@@ -346,6 +346,73 @@ const ClassFees *Find(const Fees &fees, std::string_view padClass)
 	return found == fees.classes.end() ? nullptr : &*found;
 }
 
+std::optional<std::string> Broken(const Booking &booking)
+{
+	if (booking.venueId.empty() || booking.companyId.empty())
+		return "a booking names no venue or company";
+	if (booking.docking < 0 || booking.perHour < 0 || booking.taken < 0)
+		return "a booking's charge is below 0";
+	const std::optional<std::int64_t> stay =
+	    Jettison::Math::MulDiv(booking.perHour, booking.hours, 1, Jettison::Math::Round::Down);
+	if (!stay || *stay > Core::kMaxCredits - booking.docking || booking.cap != booking.docking + *stay)
+		return "a booking's cap is not its docking fee and its hours' berth fees";
+	if (booking.taken > booking.cap || booking.served > booking.hours)
+		return "a booking has taken more than its cap or served more than its hours";
+	if ((booking.state == BookingState::Closed) != (booking.outcome != BookingOutcome::None))
+		return "a booking's outcome does not match its state";
+	if (booking.state == BookingState::Accepted && (booking.docked || booking.taken != 0))
+		return "a booking not yet visited has taken a charge";
+	return std::nullopt;
+}
+
+
+std::optional<std::string> Broken(const Terms &terms)
+{
+	if (terms.priorityBps < 0)
+		return "a venue's priority premium is below 0";
+	for (auto each = terms.denied.begin(); each != terms.denied.end(); ++each)
+		if (each->empty() || (each != terms.denied.begin() && *std::prev(each) >= *each))
+			return "a venue's denied companies are not each named once, in name order";
+	return std::nullopt;
+}
+
+
+std::optional<BookingPrice> PriceOf(
+    const Fees &fees, int priorityBps, std::string_view padClass, std::int64_t occupants,
+    bool lifeSupport, std::uint32_t hours, PriorityClass priority)
+{
+	using Jettison::Math::MulDiv;
+	using Jettison::Math::Round;
+	const ClassFees *pClass = Find(fees, padClass);
+	if (pClass == nullptr)
+		return std::nullopt;
+
+	// Each part, and each sum, held within the ledger's credits.
+	const auto sum = [](std::int64_t a, std::optional<std::int64_t> b) -> std::optional<std::int64_t>
+	{
+		if (!b || *b < 0 || *b > Core::kMaxCredits || a > Core::kMaxCredits - *b)
+			return std::nullopt;
+		return a + *b;
+	};
+	const std::optional<std::int64_t> perHour =
+	    sum(pClass->berthPerHour,
+	        lifeSupport ? MulDiv(fees.berthPerOccupantHour, occupants, 1, Round::Down) : 0);
+	if (!perHour)
+		return std::nullopt;
+	const std::optional<std::int64_t> standard =
+	    sum(pClass->docking, MulDiv(*perHour, hours, 1, Round::Down));
+	if (!standard)
+		return std::nullopt;
+	const std::optional<std::int64_t> premium =
+	    priority == PriorityClass::Priority ? MulDiv(*standard, priorityBps, Core::kWholeBps, Round::Up)
+	                                        : std::optional<std::int64_t>{0};
+	const std::optional<std::int64_t> docking = sum(pClass->docking, premium);
+	const std::optional<std::int64_t> cap = sum(*standard, premium);
+	if (!docking || !cap)
+		return std::nullopt;
+	return BookingPrice{*docking, *perHour, *cap};
+}
+
 
 std::int64_t ShareOf(std::int64_t whole, std::size_t count, std::size_t at)
 {
@@ -705,6 +772,8 @@ void RegisterTypes()
 		    .Value<Failure::PadLost>("PadLost")
 		    .Value<Failure::GateRefused>("GateRefused")
 		    .Value<Failure::DepartureStalled>("DepartureStalled")
+		    .Value<Failure::Denied>("Denied")
+		    .Value<Failure::QueueTimeout>("QueueTimeout")
 		    .ExpectCount(kFailureCount);
 		RegisterType<Fuel>("Manifest.World.Fuel")
 		    .Field<&Fuel::reactionMass>("reactionMass", kSaved)
@@ -844,6 +913,47 @@ void RegisterTypes()
 		    .Field<&Arrears::owed>("owed", kSaved)
 		    .Field<&Arrears::carry>("carry", kSaved)
 		    .Field<&Arrears::since>("since", kSaved);
+		RegisterEnum<PriorityClass>("Manifest.World.PriorityClass")
+		    .Value<PriorityClass::Standard>("Standard")
+		    .Value<PriorityClass::Priority>("Priority")
+		    .ExpectCount(kPriorityClassCount);
+		RegisterEnum<BookingState>("Manifest.World.BookingState")
+		    .Value<BookingState::Accepted>("Accepted")
+		    .Value<BookingState::Visit>("Visit")
+		    .Value<BookingState::Closed>("Closed")
+		    .ExpectCount(kBookingStateCount);
+		RegisterEnum<BookingOutcome>("Manifest.World.BookingOutcome")
+		    .Value<BookingOutcome::None>("None")
+		    .Value<BookingOutcome::Served>("Served")
+		    .Value<BookingOutcome::Cancelled>("Cancelled")
+		    .Value<BookingOutcome::Missed>("Missed")
+		    .Value<BookingOutcome::Refused>("Refused")
+		    .Value<BookingOutcome::TimedOut>("TimedOut")
+		    .Value<BookingOutcome::Breached>("Breached")
+		    .ExpectCount(kBookingOutcomeCount);
+		RegisterType<Booking>("Manifest.World.Booking")
+		    .Field<&Booking::venueId>("venueId", kSaved)
+		    .Field<&Booking::companyId>("companyId", kSaved)
+		    .Field<&Booking::state>("state", kSaved)
+		    .Field<&Booking::outcome>("outcome", kSaved)
+		    .Field<&Booking::priority>("priority", kSaved)
+		    .Field<&Booking::lifeSupport>("lifeSupport", kSaved)
+		    .Field<&Booking::revision>("revision", kSaved)
+		    .Field<&Booking::accepted>("accepted", kSaved)
+		    .Field<&Booking::arriveBy>("arriveBy", kSaved)
+		    .Field<&Booking::queueSteps>("queueSteps", kSaved)
+		    .Field<&Booking::queueBy>("queueBy", kSaved)
+		    .Field<&Booking::hours>("hours", kSaved)
+		    .Field<&Booking::served>("served", kSaved)
+		    .Field<&Booking::docked>("docked", kSaved)
+		    .Field<&Booking::docking>("docking", kSaved)
+		    .Field<&Booking::perHour>("perHour", kSaved)
+		    .Field<&Booking::cap>("cap", kSaved)
+		    .Field<&Booking::taken>("taken", kSaved);
+		RegisterType<Terms>("Manifest.World.Terms")
+		    .Field<&Terms::revision>("revision", kSaved)
+		    .Field<&Terms::priorityBps>("priorityBps", kSaved)
+		    .Field<&Terms::denied>("denied", kSaved);
 		RegisterType<Debt>("Manifest.World.Debt")
 		    .Field<&Debt::kind>("kind", kSaved)
 		    .Field<&Debt::id>("id", kSaved)

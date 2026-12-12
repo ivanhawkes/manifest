@@ -182,6 +182,26 @@ std::any Identities::Prepare(
 		if (const auto *pShip = loaded.try_get<const Ship>(entity); !pShip || pShip->dockedAt.empty())
 			reader.Fail("arrears are owed by no docked ship");
 	}
+	for (const auto [entity, booking] : loaded.view<const Booking>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(booking))
+			reader.Fail(*problem);
+		if (const auto *pShip = loaded.try_get<const Ship>(entity);
+		    !pShip || pShip->companyId != booking.companyId ||
+		    !index.contains({Kind::Market, booking.venueId}))
+			reader.Fail("a booking is no ship's of its company, or at a venue the world does not hold");
+	}
+	for (const auto [entity, terms] : loaded.view<const Terms>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(terms))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Fees>(entity))
+			reader.Fail("booking terms are set on no venue's market");
+		for (const std::string &companyId : terms.denied)
+			if (!index.contains({Kind::Company, companyId}))
+				reader.Fail(
+				    std::format("a venue denies '{}', a company the world does not hold", companyId));
+	}
 	for (const auto [entity, debts] : loaded.view<const Debts>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(debts))

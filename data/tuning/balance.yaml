@@ -260,6 +260,17 @@ healthFines:
 fines:
   overrideMaxBps: 30000
 
+# A private venue's bookings (L04, D-158), best guesses for balance testing. A booked ship may come in for
+# a week after its booking is accepted, a profiled cruise across a system taking days; may then wait six
+# hours queued; and pays for a day of berth. A priority booking costs half as much again, where the venue's
+# owner has set no premium of their own, and an owner may set at most ten times.
+bookings:
+  arrivalHours: 168
+  queueHours: 6
+  serviceHours: 24
+  priorityBps: 5000
+  maxPriorityBps: 100000
+
 # What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll; every gate starts at
 # 10000. A stargate's most is lower, as no ship can cruise between systems.
 gateFares:

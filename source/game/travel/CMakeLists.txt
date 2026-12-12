@@ -11,6 +11,7 @@ manifest_add_module(travel
 	SOURCES
 		src/Travel.cpp
 	TESTS
+		tests/BookingTests.cpp
 		tests/TravelTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock
@@ -30,6 +31,7 @@ if(TARGET manifest_travel_tests)
 	target_compile_definitions(manifest_travel_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_MOD_PACK="${MANIFEST_PACK}"
-		MANIFEST_PULSE_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/pulse")
+		MANIFEST_PULSE_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/pulse"
+		MANIFEST_BOOKINGS_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/bookings")
 	add_dependencies(manifest_travel_tests manifest_pack)
 endif()

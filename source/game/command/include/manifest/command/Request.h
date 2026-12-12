@@ -83,12 +83,16 @@ enum class Result
 	NameNotPrintable,
 	// A region bought that no one governs or a player governs: only an AI-run region is for sale
 	// (D-147).
-	NotForSale
+	NotForSale,
+	// A booking asked for a ship that holds an open one, or of a venue that takes none: a public one
+	// (L04).
+	AlreadyBooked,
+	NotBookable
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kResultCount = 43;
+inline constexpr std::size_t kResultCount = 45;
 
 enum class ActorKind
 {

@@ -1,0 +1,4 @@
+version: 1
+# Dyflinn with one life-support connection, so a ship docked there first leaves a booked one none (L04).
+venues: !merge=venueId
+  - {venueId: VenueDyflinn, lifeSupportCapacity: 1}

@@ -182,7 +182,7 @@ manifest:
     InsufficientFuel: "Not enough fuel for that burn."
     Closed: "That tender is closed."
     LimitReached: "A limit has been reached."
-    StaleRevision: "That bid has changed since."
+    StaleRevision: "That has changed since; look again."
     Governed: "That region has a governor."
     AlreadyFounded: "You govern a region already."
     AlreadyQueued: "That project is queued already."
@@ -190,6 +190,8 @@ manifest:
     NameTooLong: "A name can be at most {0} characters long."
     NameNotPrintable: "A name cannot hold control characters."
     NotForSale: "That region is not for sale: only a region the AI runs is."
+    AlreadyBooked: "The ship holds a booking already."
+    NotBookable: "That station takes no bookings: only a private one does."
   closed:
     closed: "The server closed the connection, or stopped answering."
     unknownProtocol: "That server does not run Manifest."

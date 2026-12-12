@@ -350,10 +350,14 @@ enum class Failure
 	// A stargate would not clear the ship, or no lanes lead on to its destination.
 	GateRefused,
 	// The docks let the ship go short of its way out, held back for Dock::kStallSeconds.
-	DepartureStalled
+	DepartureStalled,
+	// A private venue's owner refused its company (World::Terms) and it held no booking there.
+	Denied,
+	// It waited in a private venue's queue past its booking's queue window (L04).
+	QueueTimeout
 };
 
-inline constexpr std::size_t kFailureCount = 7;
+inline constexpr std::size_t kFailureCount = 9;
 
 // A ship's fuel (D-107, D-108), in kilograms, apart from its hold: the reaction mass in its tanks
 // and the fusion pellets in its drive's magazine, each at most what its hull and the systems fitted
@@ -918,6 +922,132 @@ struct Arrears
 	bool operator==(const Arrears &) const = default;
 };
 
+// A booking's priority class at a private station (L04): what its owner's queue serves first, the
+// priority class before the standard, both before a ship that comes unbooked.
+enum class PriorityClass
+{
+	Standard,
+	Priority
+};
+
+inline constexpr std::size_t kPriorityClassCount = 2;
+
+// Where a booking has got (docs/stations.md, "Private-port bookings"). A quote, the terms a company
+// reads, and a pending request, its Book command in flight, are not saved: a booking is Accepted once
+// recorded, a Visit from the step its ship asks for a berth in its arrival window, and Closed with its
+// outcome.
+enum class BookingState
+{
+	Accepted,
+	Visit,
+	Closed
+};
+
+inline constexpr std::size_t kBookingStateCount = 3;
+
+// Why a booking closed; None while it is open.
+enum class BookingOutcome
+{
+	None,
+	// Its service hours charged, or its ship left once docked.
+	Served,
+	Cancelled,
+	// Its ship asked for no berth there in its arrival window.
+	Missed,
+	// The docks refused its ship for their own reasons, control, frame or fit, or lost its place.
+	Refused,
+	// Its ship waited past its queue window without a berth.
+	TimedOut,
+	// The station could not serve it: its life support had no connection free for the ship. All it
+	// took is refunded and the breach reported.
+	Breached
+};
+
+inline constexpr std::size_t kBookingOutcomeCount = 7;
+
+// A ship's booking at a private venue (L04, D-158), on the ship, kept closed until its next: admission,
+// a price and a priority class, not a berth or a time. The services are docking, with the venue's
+// life support connected in the berth fee where it offers any. Its price was fixed as it was
+// accepted, whatever the owner changes after (D-041): the docking fee of the ship's fee class with the
+// priority class's premium, taken as it docks, and each service hour's berth fee, perHour, life
+// support included, taken as each hour of its stay ends; cap, the most it may take, docking and every
+// service hour, was taken from its company's account as it was accepted and is held until it closes,
+// when what it has not taken goes back. Its windows: the last step its ship may ask for a berth at
+// (arriveBy), the steps it may then wait queued (queueSteps), counted to queueBy as its visit begins,
+// and the hours of berth it pays for (hours), of which served are charged. Whole credits, each at
+// least 0.
+struct Booking
+{
+	std::string venueId;
+	std::string companyId;
+	BookingState state{BookingState::Accepted};
+	BookingOutcome outcome{BookingOutcome::None};
+	PriorityClass priority{PriorityClass::Standard};
+	bool lifeSupport{false};
+
+	// The venue's Terms revision it was accepted at, and the step: its place in the owner's queue
+	// among the bookings of its class, a tie going to the lower ship ID.
+	std::uint32_t revision{0};
+	std::uint64_t accepted{0};
+	std::uint64_t arriveBy{0};
+	std::uint64_t queueSteps{0};
+	std::uint64_t queueBy{0};
+	std::uint32_t hours{0};
+	std::uint32_t served{0};
+
+	// Whether its ship has docked on this visit, its docking fee taken.
+	bool docked{false};
+	std::int64_t docking{0};
+	std::int64_t perHour{0};
+	std::int64_t cap{0};
+	std::int64_t taken{0};
+
+	bool operator==(const Booking &) const = default;
+
+	bool Open() const
+	{
+		return state != BookingState::Closed;
+	}
+
+	// What is still held of the cap: nothing once closed.
+	std::int64_t Held() const
+	{
+		return Open() ? cap - taken : 0;
+	}
+};
+
+// A private venue's booking terms (L04), on its Market once its operator's director first sets them;
+// a venue with none has revision 0, the tuning's bookings.priorityBps and denies no one. Its owner's to
+// set (D-048 keeps a public venue open to all), for the requests after: a booking accepted earlier
+// keeps its price and is still admitted (D-041). The premium of a priority booking, in basis points of
+// its standard price, at most the tuning's bookings.maxPriorityBps; and the companies it refuses, by
+// ID, each once in name order. Every change raises the revision, so a Book quoted at an older one is
+// refused StaleRevision.
+struct Terms
+{
+	std::uint32_t revision{0};
+	int priorityBps{0};
+	std::vector<std::string> denied;
+
+	bool operator==(const Terms &) const = default;
+};
+
+// A booking's price at a venue's fees and terms (World::PriceOf).
+struct BookingPrice
+{
+	std::int64_t docking{0};
+	std::int64_t perHour{0};
+	std::int64_t cap{0};
+};
+
+// The price of a booking for a ship of the pad class with so many occupants: the class's docking fee
+// and, for each of the hours, its hourly berth fee with each occupant's where the booking includes
+// life support; a priority booking adds the premium, rounded up, to its docking fee. None for a class
+// the fees post nothing for, or a price past the ledger's credits.
+std::optional<BookingPrice> PriceOf(
+    const Fees &fees, int priorityBps, std::string_view padClass, std::int64_t occupants,
+    bool lifeSupport, std::uint32_t hours, PriorityClass priority);
+
 // A journey's thrust when its engines thrust to the midpoint, in basis points of its cruise's time.
 inline constexpr std::uint32_t kFullThrustBps = 10000;
 
@@ -1126,6 +1256,10 @@ std::optional<std::string> Broken(const Fees &fees);
 const ClassFees *Find(const Fees &fees, std::string_view padClass);
 
 std::optional<std::string> Broken(const Arrears &arrears);
+
+std::optional<std::string> Broken(const Booking &booking);
+
+std::optional<std::string> Broken(const Terms &terms);
 
 std::optional<std::string> Broken(const Debts &debts);
 

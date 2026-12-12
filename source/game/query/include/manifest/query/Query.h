@@ -44,6 +44,9 @@ struct ShipView
 	World::Fuel fuel{};
 	World::Fuel fuelTanks{};
 
+	// Its latest booking at a private venue, open or closed (L04); none before its first.
+	std::optional<World::Booking> booking{};
+
 	bool operator==(const ShipView &) const = default;
 };
 
@@ -167,6 +170,10 @@ struct MarketView
 	// The venue's fees as posted at the snapshot's step, however old the report: a venue posts them
 	// to every ship that may come, so a player sees what a journey there would pay before it starts.
 	World::Fees fees{};
+
+	// A private venue's booking terms as posted at the snapshot's step (L04), what a quote is priced
+	// at with its fees; none where its owner has set none, which are the tuning's.
+	std::optional<World::Terms> terms{};
 
 	bool operator==(const MarketView &) const = default;
 };

@@ -847,8 +847,7 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	     {"policy", "policy Ada Ship1 on", "policy Ada Ship1 maybe 0 0", "policy Ada Ship1 on -1 0",
 	      "policy Ada Ship1 on 0 0 101", "policy Ada Ship1 on 0 0 50 perhaps",
 	      "policy Ada Ship1 on 0 0 50 on thin", "policy Ada Ship1 on 0 0 50 on 5 -1",
-	      "policy Ada Ship1 on 0 0 50 on 5 1 1", "refuel Ada Ship1",
-	      "refuel Ada Ship1 sometimes"})
+	      "policy Ada Ship1 on 0 0 50 on 5 1 1", "refuel Ada Ship1", "refuel Ada Ship1 sometimes"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -1078,6 +1077,39 @@ TEST_CASE(
 	    Execute(session, "fees Ada VenueJorvik 2 100 shuttle 60 12 titan 495000 99000").text,
 	    "Ada's request 1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.SetFees: NotAuthorised");
+}
+
+
+TEST_CASE("Manifest console: a private venue's terms, and a company's quote, booking and cancel")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	HostGovernance(session);
+	for (const std::string command :
+	     {"terms Ada VenueDyflinn", "terms Ada VenueDyflinn x", "booking", "booking quote Ada Ship1",
+	      "booking book Ada Ship1 VenueDyflinn first 0 100", "booking nothing Ada Ship1",
+	      "booking quote Ada Ship9 VenueDyflinn"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+
+	// The AI runs Dyflinn's operator, so no principal's terms are authorised.
+	Execute(session, "terms Ada VenueDyflinn 20000 Company1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.SetTerms: NotAuthorised");
+
+	// A quote at revision 0 for each class; a most below it is refused, the priority one booked.
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "booking quote Ada Ship1 VenueDyflinn").text,
+	    "Quote for Ship1 at VenueDyflinn, terms revision 0: Standard ");
+	Execute(session, "booking book Ada Ship1 VenueDyflinn standard 0 1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.Book: StaleRevision");
+	Execute(session, "booking book Ada Ship1 VenueDyflinn priority 0 1000000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.Book: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "booking: Accepted at VenueDyflinn, Priority, cap ");
+	Execute(session, "booking cancel Ada Ship1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.CancelBooking: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", closed Cancelled");
 }
 
 

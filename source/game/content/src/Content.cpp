@@ -702,6 +702,9 @@ constexpr double kMostSafeSpeed = 100.0;
 // The most a tonne is billed for each square metre a second, as the other rates' bound of a million.
 constexpr std::int64_t kMostDamageRate = 1'000'000;
 
+// The longest a booking's window may be, in hours: a year, past which a reserve would outlive any plan.
+constexpr double kMostBookingHours = 365.0 * 24.0;
+
 
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
@@ -903,6 +906,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.fines.overrideMaxBps >= Core::kWholeBps && tuning.fines.overrideMaxBps <= 1'000'000,
 		    "fines.overrideMaxBps", "must be in [10000, 1000000]");
+		const BookingsTuning &bookings = tuning.bookings;
+		checker.Require(
+		    FinitePositive(bookings.arrivalHours) && bookings.arrivalHours <= kMostBookingHours &&
+		        FinitePositive(bookings.queueHours) && bookings.queueHours <= kMostBookingHours &&
+		        bookings.serviceHours > 0 && bookings.serviceHours <= kMostBookingHours,
+		    "bookings", "needs each window above 0 hours and at most a year");
+		checker.Require(
+		    bookings.priorityBps >= 0 && bookings.priorityBps <= bookings.maxPriorityBps &&
+		        bookings.maxPriorityBps <= 1'000'000,
+		    "bookings.priorityBps", "needs 0 <= priorityBps <= maxPriorityBps <= 1000000");
 		const GateFareTuning &fares = tuning.gateFares;
 		checker.Require(
 		    fares.minBps > 0 && fares.minBps <= Core::kWholeBps &&

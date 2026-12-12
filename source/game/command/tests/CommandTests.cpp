@@ -582,7 +582,7 @@ TEST_CASE("A ledger holding every result saves and loads, each result by its nam
 {
 	RegisterTestTypes();
 	ActorLedger ledger = Ledger("Ada", 1, 1);
-	for (int value = 0; value <= static_cast<int>(Result::NotForSale); ++value)
+	for (int value = 0; value <= static_cast<int>(Result::NotBookable); ++value)
 	{
 		const auto result = static_cast<Result>(value);
 		CHECK_FALSE(Jettison::Reflect::EnumName(result).empty());
