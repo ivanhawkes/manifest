@@ -165,6 +165,8 @@ starterVenues:
 systems:
   - {systemId: SystemTiryns, displayName: Tiryns, position: [3.2, 2.4, 0]}
   - {systemId: SystemUndina, displayName: Undina, position: [-6, 8, 0]}
+  # Joined to none by a lane (L10): 4 light years from Tiryns, reached only by a stargate pair.
+  - {systemId: SystemPylos, displayName: Pylos, position: [3.2, 6.4, 0]}
 
 planets:
   - {planetId: PlanetAriadne, systemId: SystemTiryns, displayName: Ariadne,
@@ -187,6 +189,7 @@ planets:
   - {planetId: PlanetOcypete, systemId: SystemUndina, displayName: Ocypete,
      gateOperatorId: OrganisationUppsalirCouncil}
   - {planetId: PlanetZelia, systemId: SystemUndina, displayName: Zelia}
+  - {planetId: PlanetPenelope, systemId: SystemPylos, displayName: Penelope}
 
 # The stargates, a pair a lane, each planet's gates in its system's record. Phestos is the hub, joined to
 # three planets; every other planet hangs off one of those. A lane takes 6 minutes a light year. A toll
@@ -266,6 +269,7 @@ organisations:
   - {organisationId: OrganisationSkalholtCouncil, kind: Polity, displayName: Skalholt Council}
   - {organisationId: OrganisationStraumfjordrCouncil, kind: Polity, displayName: Straumfjordr Council}
   - {organisationId: OrganisationUppsalirCouncil, kind: Polity, displayName: Uppsalir Council}
+  - {organisationId: OrganisationVinlandFactors, kind: Corporation, displayName: Vinland Factors}
 
 regions:
   - regionId: RegionAriadneBifrost
@@ -817,6 +821,22 @@ venues:
       - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
       - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
       - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  # Pylos's outpost (L10): no region, so it makes nothing; it holds a stock of metals and wants fuel and food,
+  # for the first ships through a pair to trade.
+  - venueId: VenueVinland
+    systemId: SystemPylos
+    planetId: PlanetPenelope
+    operatorId: OrganisationVinlandFactors
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 10
+    market:
+      - {itemId: ItemTitanium, production: 0, demand: 0, stock: 40}
+      - {itemId: ItemGold, production: 0, demand: 0, stock: 2}
+      - {itemId: ItemDeuteriumPellets, production: 0, demand: 2, stock: 0}
+      - {itemId: ItemRice, production: 0, demand: 1, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 2, stock: 0}
   - venueId: VenueHolmgardrPort
     systemId: SystemTiryns
     planetId: PlanetCirce

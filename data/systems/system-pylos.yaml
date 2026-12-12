@@ -1,0 +1,29 @@
+# The stargates scenario's unconnected system (L10), a star system (Space.StarSystem) as system-tiryns.yaml
+# is: no lane ends in it, so only a stargate pair an expedition opens reaches it. A Sun-like star, Penelope
+# an Earth-like planet, its outpost Vinland 12,000 km out and a gate site at 14,000 km. Initial test
+# values, not a balance result.
+version: 1
+name: SystemPylos
+bodies:
+  - name: StarPylos
+    kind: Star
+    radius: 6.957e8
+    gravitationalParameter: 1.32712440018e20
+  - name: PlanetPenelope
+    kind: Planet
+    parent: StarPylos
+    radius: 6.371e6
+    gravitationalParameter: 3.986004418e14
+    orbit: {semiMajorAxis: 1.2e11, eccentricity: 0.02, meanAnomalyAtEpoch: 0.00}
+    rotation: {period: 86164.0905, axialTilt: 0.4091}
+  - name: VenueVinland
+    kind: Station
+    parent: PlanetPenelope
+    radius: 763
+    orbit: {semiMajorAxis: 1.2e7, meanAnomalyAtEpoch: 0.00}
+  # A gate site no lane ends at (L09): where an expedition may deploy a stargate pair's remote gate.
+  - name: GatePenelopeFrontier
+    kind: JumpPoint
+    parent: PlanetPenelope
+    radius: 500
+    orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3000}

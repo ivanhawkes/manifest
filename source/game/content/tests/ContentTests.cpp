@@ -978,13 +978,13 @@ TEST_CASE("Each hull docks at the highport on the pads its class and size fit (D
 
 
 TEST_CASE(
-    "The stargates scenario joins every planet to a hub, and by moongates those of a system with "
-    "stations")
+    "The stargates scenario joins every planet but Pylos's to a hub, and by moongates those of a "
+    "system with stations")
 {
 	const Overlay none;
 	const ContentSet content = LoadWith(none);
 	const ScenarioDefinition &stargates = content.scenarios.at("stargates");
-	CHECK(stargates.systems.size() == 3);
+	CHECK(stargates.systems.size() == 4);
 	const auto systemOf = [&](const std::string &planetId)
 	{ return std::ranges::find(stargates.planets, planetId, &PlanetDefinition::planetId)->systemId; };
 	std::map<std::string, int> gates;
@@ -1001,12 +1001,19 @@ TEST_CASE(
 	}
 	CHECK(moongates == 8);
 	CHECK(gates.at("PlanetPhestos") == 3);
-	CHECK(gates.size() == stargates.planets.size());
-	CHECK(stargates.lanes.size() - moongates + 1 == stargates.planets.size());
+	// Pylos's planet, which only a stargate pair reaches (L10), aside.
+	CHECK(!gates.contains("PlanetPenelope"));
+	CHECK(gates.size() + 1 == stargates.planets.size());
+	CHECK(stargates.lanes.size() - moongates + 2 == stargates.planets.size());
 
 	// One planet of each new system has no station yet, so no one to operate its gates.
 	for (const PlanetDefinition &planet : stargates.planets)
 	{
+		if (planet.planetId == "PlanetPenelope")
+		{
+			CHECK(planet.gateOperatorId.empty());
+			continue;
+		}
 		const auto main =
 		    std::ranges::find(stargates.venues, planet.planetId, &VenueDefinition::planetId);
 		CHECK(
