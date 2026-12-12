@@ -16,6 +16,8 @@
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
 			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.regions.title]]</h1>
@@ -40,6 +42,14 @@
 					<td class="actions">
 						<button data-attr-id="'income-less-' + i" data-if="region.governed" data-event-click="adjustIncome(region.regionId, -1)">-</button>
 						<button data-attr-id="'income-more-' + i" data-if="region.governed" data-event-click="adjustIncome(region.regionId, 1)">+</button>
+					</td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.regions.tax]]</td>
+					<td><span data-attr-id="'tax-' + i">{{region.taxPercent}}</span>%</td>
+					<td class="actions">
+						<button data-attr-id="'tax-less-' + i" data-if="region.governed" data-event-click="adjustTax(region.regionId, -1)">-</button>
+						<button data-attr-id="'tax-more-' + i" data-if="region.governed" data-event-click="adjustTax(region.regionId, 1)">+</button>
 					</td>
 				</tr>
 				<tr>

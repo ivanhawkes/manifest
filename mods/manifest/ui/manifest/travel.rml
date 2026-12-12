@@ -4,8 +4,9 @@
 	<link type="text/rcss" href="/ui/base.rcss"/>
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
-<!-- The travel screen (docs/client.md, "Screens"): the venues the player has a report of, and the
-     journey's burn (D-107): its thrust in percent of the cruise, and its acceleration in g. -->
+<!-- The travel screen (docs/client.md, "Screens"): the venues the player has a report of, the
+     journey's burn (D-107): its thrust in percent of the cruise, and its acceleration in g; and the
+     private venues' bookings (L04), quoted and booked, and the ship's open one cancelled. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -15,6 +16,8 @@
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
 			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.travel.title]]</h1>
@@ -34,6 +37,29 @@
 			<tr data-for="venue, i : screen.destinations">
 				<td>{{venue}}</td>
 				<td><button data-attr-id="'travel-' + i" data-event-click="travel(venue)">[[manifest.travel.go]]</button></td>
+			</tr>
+		</table>
+		<h2>[[manifest.travel.bookings]]</h2>
+		<div data-for="ship : screen.ships">
+			<p data-if="ship.bookedAt != ''" id="booked">[[manifest.travel.booked]] <button id="cancel-booking" data-event-click="cancelBooking()">[[manifest.travel.cancelBooking]]</button></p>
+		</div>
+		<p id="no-quotes" data-if="screen.quotes.size == 0">[[manifest.travel.noQuotes]]</p>
+		<table data-if="screen.quotes.size > 0">
+			<tr>
+				<td></td>
+				<td>[[manifest.travel.standard]]</td>
+				<td>[[manifest.travel.priority]]</td>
+				<td></td>
+			</tr>
+			<tr data-for="quote, i : screen.quotes">
+				<td data-attr-id="'quote-' + i">{{quote.venueId}}</td>
+				<td data-attr-id="'standard-' + i">{{quote.standard | thousands}}</td>
+				<td data-attr-id="'priority-' + i">{{quote.priority | thousands}}</td>
+				<td class="actions">
+					<span data-if="quote.denied">[[manifest.travel.denied]]</span>
+					<button data-attr-id="'book-' + i" data-event-click="book(quote.venueId, false)">[[manifest.travel.book]]</button>
+					<button data-attr-id="'book-priority-' + i" data-event-click="book(quote.venueId, true)">[[manifest.travel.bookPriority]]</button>
+				</td>
 			</tr>
 		</table>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>

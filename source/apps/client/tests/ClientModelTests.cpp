@@ -231,6 +231,196 @@ TEST_CASE("The client's model shows a market's open tenders while its screen is 
 }
 
 
+TEST_CASE(
+    "The client's model runs a company's port and its owner's charges as the console's commands do")
+{
+	constexpr std::string_view kNorth = "VenueGlaukosNorthPort";
+	constexpr std::string_view kSouth = "VenueGlaukosSouthPort";
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	ClientModel ada{world, services};
+	ClientModel bea{world, services};
+	REQUIRE(Answer(ada, world, ada.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	REQUIRE(Answer(bea, world, bea.Provision("Bea", "Bea Co", "Wren")) == Result::Succeeded);
+	const auto entity = [&](Manifest::World::Kind kind, std::string_view id)
+	{
+		const entt::entity found = services.identities.Find(kind, std::string{id});
+		REQUIRE(found != entt::null);
+		return found;
+	};
+	// Fixture bootstrap: both companies as rich as a port and more.
+	for (const char *pCompany : {"Company1", "Company2"})
+		registry.get<Manifest::World::Account>(entity(Manifest::World::Kind::CompanyAccount, pCompany))
+		    .balance = 10'000'000;
+	const Manifest::Content::PortTuning &tuning = services.fleet.Content().tuning.ports;
+	const auto site = [](const ClientModel &model, std::string_view venueId)
+	{
+		const auto &sites = model.View().sites;
+		const auto found = std::ranges::find(sites, venueId, &Manifest::Client::SiteRow::venueId);
+		REQUIRE(found != sites.end());
+		return *found;
+	};
+	ada.Refresh();
+	CHECK(ada.View().portCost == tuning.cost);
+	CHECK(site(ada, kNorth).companyId.empty());
+	CHECK(site(ada, kNorth).regionId == "RegionGlaukosNorth");
+	CHECK(ada.View().venues.empty());
+
+	// A site started, taken for a second company, and another started and abandoned.
+	CHECK(Answer(ada, world, ada.StartPort(std::string{kNorth})) == Result::Succeeded);
+	CHECK(site(ada, kNorth).own);
+	CHECK(site(ada, kNorth).phase == "Gathering");
+	CHECK(site(ada, kNorth).deadlineDay == 1 + tuning.deadlineDays);
+	CHECK(Answer(bea, world, bea.StartPort(std::string{kNorth})) == Result::SiteTaken);
+	CHECK_FALSE(site(bea, kNorth).own);
+	CHECK(Answer(bea, world, bea.StartPort(std::string{kSouth})) == Result::Succeeded);
+	CHECK(Answer(bea, world, bea.AbandonPort(std::string{kSouth})) == Result::Succeeded);
+	CHECK(site(bea, kSouth).companyId.empty());
+
+	// Its goods delivered from the ship docked at Jorvik (fixture bootstrap: aboard), then worked.
+	Manifest::World::Cargo &cargo =
+	    registry.get<Manifest::World::Cargo>(entity(Manifest::World::Kind::Ship, "Ship1"));
+	cargo.lots.clear();
+	for (const Manifest::Content::ItemTotes &input : tuning.inputs)
+		cargo.lots.push_back({input.itemId, input.totes});
+	std::ranges::sort(cargo.lots, {}, &Manifest::World::Lot::itemId);
+	CHECK(Answer(ada, world, ada.DeliverPort(std::string{kNorth})) == Result::Succeeded);
+	CHECK(site(ada, kNorth).phase == "Working");
+	const auto &construction =
+	    registry.get<Manifest::World::Construction>(entity(Manifest::World::Kind::Market, kNorth));
+	while (construction.phase != Manifest::World::PortPhase::Built)
+		if (world.FastForward(construction.deadline) == 0)
+			world.Step();
+	ada.Refresh();
+	CHECK(site(ada, kNorth).phase == "Built");
+
+	// Its owner's fees and terms, changed on the screen and applied together, are the world's.
+	REQUIRE(ada.View().venues.size() == 1);
+	const Manifest::Client::VenueRow venue = ada.View().venues.front();
+	CHECK(venue.venueId == kNorth);
+	CHECK(venue.bookable);
+	CHECK(venue.priorityPercent == 0);
+	REQUIRE_FALSE(venue.fees.empty());
+	const std::string padClass = venue.fees.front().padClass;
+	const std::int64_t docking = venue.fees.front().docking;
+	ada.AdjustVenue(std::string{kNorth}, "docking-" + padClass, 1);
+	ada.AdjustVenue(std::string{kNorth}, "priority", 3);
+	ada.Deny(std::string{kNorth}, "Company2", true);
+	ada.Refresh();
+	CHECK(ada.View().venues.front().edited);
+	CHECK(
+	    ada.View().venues.front().fees.front().docking ==
+	    docking + std::max<std::int64_t>(1, docking / 10));
+	CHECK(Answer(ada, world, ada.ApplyVenue(std::string{kNorth})) == Result::Succeeded);
+	const entt::entity market = entity(Manifest::World::Kind::Market, kNorth);
+	CHECK(
+	    Manifest::World::Find(registry.get<Manifest::World::Fees>(market), padClass)->docking ==
+	    docking + std::max<std::int64_t>(1, docking / 10));
+	CHECK(registry.get<Manifest::World::Terms>(market).priorityBps == 3'000);
+	CHECK(registry.get<Manifest::World::Terms>(market).denied == std::vector<std::string>{"Company2"});
+	CHECK_FALSE(ada.View().venues.front().edited);
+	CHECK(ada.View().venues.front().denied == std::vector<std::string>{"Company2"});
+	CHECK(ada.ApplyVenue(std::string{kNorth}).status == Receipt::Status::Refused);
+
+	// Bea's ship quoted there, denied, then booked once Ada allows her, and the booking cancelled.
+	bea.Refresh();
+	const auto quote = [&bea]
+	{
+		const auto &quotes = bea.View().quotes;
+		const auto found =
+		    std::ranges::find(quotes, "VenueGlaukosNorthPort", &Manifest::Client::QuoteRow::venueId);
+		REQUIRE(found != quotes.end());
+		return *found;
+	};
+	CHECK(quote().denied);
+	CHECK(quote().priority > quote().standard);
+	CHECK(Answer(bea, world, bea.Book(std::string{kNorth}, true)) == Result::NotAuthorised);
+	ada.Deny(std::string{kNorth}, "Company2", false);
+	CHECK(Answer(ada, world, ada.ApplyVenue(std::string{kNorth})) == Result::Succeeded);
+	bea.Refresh();
+	CHECK_FALSE(quote().denied);
+	const std::int64_t cap = quote().priority;
+	CHECK(Answer(bea, world, bea.Book(std::string{kNorth}, true)) == Result::Succeeded);
+	CHECK(bea.View().ships.front().bookedAt == kNorth);
+	CHECK(bea.View().ships.front().bookedPriority);
+	CHECK(bea.View().ships.front().bookingCap == cap);
+	CHECK(Answer(bea, world, bea.CancelBooking()) == Result::Succeeded);
+	CHECK(bea.View().ships.front().bookedAt.empty());
+
+	// A region's wage tax, once Ada governs it (fixture bootstrap: its government hers), by a percent.
+	const auto west = std::ranges::find(
+	    ada.Snapshot().regions, "RegionGlaukosWest", &Manifest::Query::RegionView::regionId);
+	REQUIRE(west != ada.Snapshot().regions.end());
+	registry
+	    .get<Manifest::World::Organisation>(
+	        entity(Manifest::World::Kind::Organisation, west->governorId))
+	    .principalId = "Ada";
+	ada.Refresh();
+	const int rate =
+	    registry
+	        .get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, "RegionGlaukosWest"))
+	        .wageTaxBps;
+	ada.AdjustTax("RegionGlaukosWest", 5);
+	CHECK(Answer(ada, world, ada.ApplyRegion("RegionGlaukosWest")) == Result::Succeeded);
+	CHECK(
+	    registry
+	        .get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, "RegionGlaukosWest"))
+	        .wageTaxBps == rate + 500);
+}
+
+
+TEST_CASE(
+    "The client's model sets a gate's fare and a public venue's fees, and shows a refusal's reason")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "stargates"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	CHECK(model.View().gates.empty());
+
+	// Fixture bootstrap: the port authority, which runs Alba's gates and highports, directed by Ada.
+	entt::registry &registry = world.Registry();
+	registry
+	    .get<Manifest::World::Organisation>(services.identities.Find(
+	        Manifest::World::Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	    .principalId = "Ada";
+	model.Refresh();
+	const auto gate =
+	    std::ranges::find(model.View().gates, "GatePhestosKeleos", &Manifest::Client::GateRow::gateId);
+	REQUIRE(gate != model.View().gates.end());
+	CHECK(gate->farePercent == 100);
+	model.AdjustFare("GatePhestosKeleos", 2);
+	model.Refresh();
+	CHECK(
+	    std::ranges::find(model.View().gates, "GatePhestosKeleos", &Manifest::Client::GateRow::gateId)
+	        ->edited);
+	CHECK(Answer(model, world, model.ApplyFare("GatePhestosKeleos")) == Result::Succeeded);
+	CHECK(
+	    std::ranges::find(
+	        model.Snapshot().gates, "GatePhestosKeleos", &Manifest::World::GateFare::gateId)
+	        ->scaleBps == 12'000);
+
+	// Kaupangr is public: its fees are its owner's, its terms not.
+	const auto kaupangr =
+	    std::ranges::find(model.View().venues, "VenueKaupangr", &Manifest::Client::VenueRow::venueId);
+	REQUIRE(kaupangr != model.View().venues.end());
+	CHECK_FALSE(kaupangr->bookable);
+	const std::int64_t arrears = kaupangr->arrearsPercent;
+	model.AdjustVenue("VenueKaupangr", "arrears", 1);
+	CHECK(Answer(model, world, model.ApplyVenue("VenueKaupangr")) == Result::Succeeded);
+	CHECK(
+	    std::ranges::find(model.View().venues, "VenueKaupangr", &Manifest::Client::VenueRow::venueId)
+	        ->arrearsPercent == arrears + 1);
+	model.Deny("VenueKaupangr", "Company1", true);
+	CHECK(Answer(model, world, model.ApplyVenue("VenueKaupangr")) == Result::NotBookable);
+}
+
+
 TEST_CASE("The client's model refuses an action with nothing to act on before it is sent")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =

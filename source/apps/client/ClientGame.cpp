@@ -42,10 +42,11 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 11> kScreens{
-    ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket, ClientGame::kTravel,
-    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight, ClientGame::kHelm,
-    ClientGame::kServers, ClientGame::kRegions,   ClientGame::kAdmin};
+constexpr std::array<std::string_view, 13> kScreens{
+    ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket,   ClientGame::kTravel,
+    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight,   ClientGame::kHelm,
+    ClientGame::kServers, ClientGame::kRegions,   ClientGame::kStations, ClientGame::kPorts,
+    ClientGame::kAdmin};
 
 
 // The screen command's usage, naming every screen it shows.
@@ -321,6 +322,50 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    if (arguments.size() == kOperands)
 			    model.AdjustFines(Text(arguments), Number(arguments.subspan(1)).value_or(0));
 	    });
+	act("adjustTax",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustTax(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("adjustVenue",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 3;
+		    if (arguments.size() == kOperands)
+			    model.AdjustVenue(
+			        Text(arguments), Text(arguments.subspan(1)),
+			        Number(arguments.subspan(2)).value_or(0));
+	    });
+	data.BindEvent("denyId", [this](Arguments arguments) { m_denyId = Text(arguments); });
+	act("deny", [this](ClientModel &model, Arguments arguments)
+	    { model.Deny(Text(arguments), m_denyId, true); });
+	act("allow",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.Deny(Text(arguments), Text(arguments.subspan(1)), false);
+	    });
+	act("applyVenue",
+	    [](ClientModel &model, Arguments arguments) { model.ApplyVenue(Text(arguments)); });
+	act("adjustFare",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustFare(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("applyFare", [](ClientModel &model, Arguments arguments) { model.ApplyFare(Text(arguments)); });
+	act("startPort", [](ClientModel &model, Arguments arguments) { model.StartPort(Text(arguments)); });
+	act("deliverPort",
+	    [](ClientModel &model, Arguments arguments) { model.DeliverPort(Text(arguments)); });
+	act("abandonPort",
+	    [](ClientModel &model, Arguments arguments) { model.AbandonPort(Text(arguments)); });
+	act("book", [](ClientModel &model, Arguments arguments)
+	    { model.Book(Text(arguments), arguments.size() > 1 && Flag(arguments.subspan(1))); });
+	act("cancelBooking", [](ClientModel &model, Arguments) { model.CancelBooking(); });
 	act("resetFines",
 	    [](ClientModel &model, Arguments arguments) { model.ResetFines(Text(arguments)); });
 	act("forgive",

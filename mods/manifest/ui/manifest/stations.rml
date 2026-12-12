@@ -1,0 +1,97 @@
+<rml>
+<head>
+	<title>[[manifest.stations.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The stations screen (docs/client.md, "Screens"): the venues the player's organisation operates, their
+     fees and, at a private one, its booking terms (L04): the priority premium and the companies it denies;
+     and the gates whose fares the player sets (D-132). Changes wait for Apply. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+		</div>
+		<h1>[[manifest.stations.title]]</h1>
+		<p>[[manifest.stations.intro]]</p>
+		<p id="no-stations" data-if="screen.venues.size == 0 && screen.gates.size == 0">[[manifest.stations.none]]</p>
+		<div data-for="venue, i : screen.venues">
+			<h2 data-attr-id="'venue-' + i">{{venue.venueId}}</h2>
+			<table>
+				<tr>
+					<td class="setting">[[manifest.stations.padClass]]</td>
+					<td>[[manifest.stations.docking]]</td>
+					<td></td>
+					<td>[[manifest.stations.berth]]</td>
+					<td></td>
+				</tr>
+				<tr data-for="fee, j : venue.fees">
+					<td>{{fee.padClass}}</td>
+					<td data-attr-id="'docking-' + i + '-' + j">{{fee.docking | thousands}}</td>
+					<td class="actions">
+						<button data-attr-id="'docking-less-' + i + '-' + j" data-event-click="adjustVenue(venue.venueId, 'docking-' + fee.padClass, -1)">-</button>
+						<button data-attr-id="'docking-more-' + i + '-' + j" data-event-click="adjustVenue(venue.venueId, 'docking-' + fee.padClass, 1)">+</button>
+					</td>
+					<td data-attr-id="'berth-' + i + '-' + j">{{fee.berthPerHour | thousands}}</td>
+					<td class="actions">
+						<button data-attr-id="'berth-less-' + i + '-' + j" data-event-click="adjustVenue(venue.venueId, 'berth-' + fee.padClass, -1)">-</button>
+						<button data-attr-id="'berth-more-' + i + '-' + j" data-event-click="adjustVenue(venue.venueId, 'berth-' + fee.padClass, 1)">+</button>
+					</td>
+				</tr>
+			</table>
+			<table>
+				<tr>
+					<td class="setting">[[manifest.stations.occupant]]</td>
+					<td data-attr-id="'occupant-' + i">{{venue.berthPerOccupantHour | thousands}}</td>
+					<td class="actions"><button data-attr-id="'occupant-less-' + i" data-event-click="adjustVenue(venue.venueId, 'occupant', -1)">-</button><button data-attr-id="'occupant-more-' + i" data-event-click="adjustVenue(venue.venueId, 'occupant', 1)">+</button></td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.stations.arrears]]</td>
+					<td><span data-attr-id="'arrears-' + i">{{venue.arrearsPercent}}</span>%</td>
+					<td class="actions"><button data-attr-id="'arrears-less-' + i" data-event-click="adjustVenue(venue.venueId, 'arrears', -1)">-</button><button data-attr-id="'arrears-more-' + i" data-event-click="adjustVenue(venue.venueId, 'arrears', 1)">+</button></td>
+				</tr>
+				<tr data-if="venue.bookable">
+					<td class="setting">[[manifest.stations.priority]]</td>
+					<td><span data-attr-id="'priority-' + i">{{venue.priorityPercent}}</span>%</td>
+					<td class="actions"><button data-attr-id="'priority-less-' + i" data-event-click="adjustVenue(venue.venueId, 'priority', -1)">-</button><button data-attr-id="'priority-more-' + i" data-event-click="adjustVenue(venue.venueId, 'priority', 1)">+</button></td>
+				</tr>
+			</table>
+			<div data-if="venue.bookable">
+				<p data-if="venue.denied.size == 0">[[manifest.stations.noneDenied]]</p>
+				<p data-if="venue.denied.size > 0">[[manifest.stations.denied]]</p>
+				<table>
+					<tr data-for="company, j : venue.denied">
+						<td data-attr-id="'denied-' + i + '-' + j">{{company}}</td>
+						<td class="actions"><button data-attr-id="'allow-' + i + '-' + j" data-event-click="allow(venue.venueId, company)">[[manifest.stations.allow]]</button></td>
+					</tr>
+				</table>
+				<p>[[manifest.stations.denyCompany]]</p>
+				<input type="text" data-attr-id="'deny-id-' + i" data-event-change="denyId(ev.value)"/>
+				<button data-attr-id="'deny-' + i" data-event-click="deny(venue.venueId)">[[manifest.stations.deny]]</button>
+			</div>
+			<p><button data-attr-id="'venue-apply-' + i" data-if="venue.edited" data-event-click="applyVenue(venue.venueId)">[[manifest.autopilot.apply]]</button></p>
+		</div>
+		<h2 data-if="screen.gates.size > 0">[[manifest.stations.gates]]</h2>
+		<table>
+			<tr data-for="gate, i : screen.gates">
+				<td data-attr-id="'gate-' + i">{{gate.gateId}}</td>
+				<td>[[manifest.stations.fare]] <span data-attr-id="'fare-' + i">{{gate.farePercent}}</span>%</td>
+				<td class="actions">
+					<button data-attr-id="'fare-less-' + i" data-event-click="adjustFare(gate.gateId, -1)">-</button><button data-attr-id="'fare-more-' + i" data-event-click="adjustFare(gate.gateId, 1)">+</button>
+					<button data-attr-id="'fare-apply-' + i" data-if="gate.edited" data-event-click="applyFare(gate.gateId)">[[manifest.autopilot.apply]]</button>
+				</td>
+			</tr>
+		</table>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

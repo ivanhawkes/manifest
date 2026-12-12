@@ -17,6 +17,8 @@
 			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
 			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.market.title]]</h1>

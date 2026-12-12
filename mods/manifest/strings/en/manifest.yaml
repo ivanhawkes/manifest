@@ -10,6 +10,8 @@ manifest:
     service: Service
     autopilot: Autopilot
     regions: "Regions"
+    stations: "Stations"
+    ports: "Ports"
     admin: "Admin"
   admin:
     title: "Accounts"
@@ -77,6 +79,15 @@ manifest:
     byHand: "By hand"
     byHandIntro: "Fly the ship yourself: undock, fly about, and land on a berth."
     takeHelm: "Take the helm"
+    bookings: "Bookings at private stations"
+    booked: "{{ship.displayName}} is booked at {{ship.bookedAt}}, up to {{ship.bookingCap | thousands}} credits."
+    cancelBooking: "Cancel the booking"
+    noQuotes: "No private station to book."
+    standard: "Standard"
+    priority: "Priority"
+    denied: "Denied here"
+    book: "Book"
+    bookPriority: "Book priority"
   helm:
     title: Helm
     speed: "Speed against {{helm.reference}}:"
@@ -135,7 +146,7 @@ manifest:
     apply: Apply
   regions:
     title: "Regions"
-    intro: "How each region's people fare, and the basic income its treasury pays everyone there. Your own regions come first. Changes wait for Apply."
+    intro: "How each region's people fare, and the basic income, wage tax and fines its government sets. Your own regions come first. Changes wait for Apply."
     governor: "Governor:"
     ungoverned: "No governor"
     health: "Health:"
@@ -150,6 +161,7 @@ manifest:
     treasury: "Treasury:"
     basicIncome: "Basic income"
     amount: "Amount a person a day, in credits"
+    tax: "Wage tax, of the gross wage"
     price: "For sale at"
     buy: "Buy"
     fines: "Fine for an override, in percent of the standard"
@@ -157,6 +169,39 @@ manifest:
     finesOwed: "Fines owed to this region"
     forgive: "Forgive"
     forgiven: "Forgiven"
+  stations:
+    title: "Stations"
+    intro: "The stations your organisation runs: their fees, and at a private one its booking terms; and the gates whose fares you set. Changes wait for Apply."
+    none: "You run no station or gate. Build a port on the Ports screen."
+    padClass: "Pad class"
+    docking: "Docking fee"
+    berth: "Berth fee an hour"
+    occupant: "Berth fee for each occupant an hour"
+    arrears: "Interest on arrears, a year"
+    priority: "Premium of a priority booking"
+    noneDenied: "No company is denied here."
+    denied: "Companies denied here:"
+    allow: "Allow"
+    denyCompany: "Deny a company, by its ID:"
+    deny: "Deny"
+    gates: "Gates"
+    fare: "Fare, of the lane's toll:"
+  ports:
+    title: "Ports"
+    intro: "A port costs {{screen.portCost | thousands}} credits. Start one on an open site, deliver its goods from your ship docked nearby, and it is built and yours to run."
+    none: "This world has no port sites."
+    site: "Site"
+    region: "Region"
+    state: "State"
+    goods: "Goods delivered"
+    deadline: "Built by day"
+    open: "Open"
+    gathering: "Gathering its goods"
+    working: "Being built"
+    built: "Built"
+    start: "Start a port"
+    deliver: "Deliver goods"
+    abandon: "Abandon"
   result:
     waiting: Sent; waiting for the next step.
     Succeeded: "Done."

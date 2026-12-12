@@ -1,0 +1,52 @@
+<rml>
+<head>
+	<title>[[manifest.ports.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The ports screen (docs/client.md, "Screens"): the scenario's port sites (L05), open or held, with the
+     construction's phase, deadline and goods; a port started on an open site by the player's company, its
+     goods delivered from the ship docked at a venue serving the site's region, or abandoned. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+		</div>
+		<h1>[[manifest.ports.title]]</h1>
+		<p>[[manifest.ports.intro]]</p>
+		<p id="no-sites" data-if="screen.sites.size == 0">[[manifest.ports.none]]</p>
+		<table data-if="screen.sites.size > 0">
+			<tr>
+				<td class="site">[[manifest.ports.site]]</td>
+				<td class="site">[[manifest.ports.region]]</td>
+				<td>[[manifest.ports.state]]</td>
+				<td>[[manifest.ports.goods]]</td>
+				<td>[[manifest.ports.deadline]]</td>
+				<td></td>
+			</tr>
+			<tr data-for="site, i : screen.sites">
+				<td data-attr-id="'site-' + i">{{site.venueId}}</td>
+				<td>{{site.regionId}}</td>
+				<td data-attr-id="'site-state-' + i"><span data-if="site.companyId == ''">[[manifest.ports.open]]</span><span data-if="site.phase == 'Gathering'">[[manifest.ports.gathering]]</span><span data-if="site.phase == 'Working'">[[manifest.ports.working]]</span><span data-if="site.phase == 'Built'">[[manifest.ports.built]]</span></td>
+				<td><span data-if="site.phase == 'Gathering'" data-attr-id="'site-goods-' + i">{{site.delivered | thousands}} / {{site.needed | thousands}}</span></td>
+				<td><span data-if="site.companyId != '' && site.phase != 'Built'" data-attr-id="'site-deadline-' + i">{{site.deadlineDay}}</span></td>
+				<td class="actions">
+					<button data-attr-id="'start-' + i" data-if="site.companyId == ''" data-event-click="startPort(site.venueId)">[[manifest.ports.start]]</button>
+					<button data-attr-id="'deliver-' + i" data-if="site.own && site.phase == 'Gathering'" data-event-click="deliverPort(site.venueId)">[[manifest.ports.deliver]]</button>
+					<button data-attr-id="'abandon-' + i" data-if="site.own && site.phase != 'Built'" data-event-click="abandonPort(site.venueId)">[[manifest.ports.abandon]]</button>
+				</td>
+			</tr>
+		</table>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

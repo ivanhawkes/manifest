@@ -82,6 +82,12 @@ struct ShipRow
 	std::int64_t scrubbers{0};
 	std::string connectedTo;
 
+	// Its open booking at a private venue (L04), empty for none: the venue, whether it is priority, and
+	// its cap, the most it takes, in whole credits.
+	std::string bookedAt;
+	bool bookedPriority{false};
+	std::int64_t bookingCap{0};
+
 	// Its standing trade policy as the autopilot screen shows it, the player's changes to it not yet
 	// applied among it when edited: its least margin and its thrust in percent, 0 for a thrust chosen
 	// with each trade.
@@ -166,11 +172,83 @@ struct RegionRow
 	// What it fines an override, in percent of the tuning's (D-154), and, as a governor's, what each
 	// company owes it of its fines, and the last it forgave; the governor's draft among the percent.
 	std::int64_t finePercent{0};
+
+	// Its wage tax in percent (D-098), the governor's draft among it.
+	std::int64_t taxPercent{0};
 	std::vector<FineRow> owed;
 	std::vector<FineRow> forgiven;
 	bool edited{false};
 
 	bool operator==(const RegionRow &) const = default;
+};
+
+// What a venue charges ships of one fee class, in whole credits (World::ClassFees).
+struct FeeRow
+{
+	std::string padClass;
+	std::int64_t docking{0};
+	std::int64_t berthPerHour{0};
+
+	bool operator==(const FeeRow &) const = default;
+};
+
+// A venue the player's organisation operates, as the stations screen shows it: its posted fees, the
+// interest on arrears in percent a year, and, at a private one (bookable), its booking terms (L04): the
+// priority premium in percent and the companies it denies; the owner's changes not yet applied among
+// them when edited.
+struct VenueRow
+{
+	std::string venueId;
+	std::vector<FeeRow> fees;
+	std::int64_t berthPerOccupantHour{0};
+	std::int64_t arrearsPercent{0};
+	bool bookable{false};
+	std::int64_t priorityPercent{0};
+	std::vector<std::string> denied;
+	bool edited{false};
+
+	bool operator==(const VenueRow &) const = default;
+};
+
+// A gate whose fare the player sets (D-132), in percent of its lane's toll, likewise.
+struct GateRow
+{
+	std::string gateId;
+	std::int64_t farePercent{0};
+	bool edited{false};
+
+	bool operator==(const GateRow &) const = default;
+};
+
+// A port site (L05) as the ports screen shows it: the region whose it is, and the company holding it,
+// empty for an open one, with its construction's phase (Manifest.World.PortPhase's name), the day it
+// must be built by, whether it is the player's own, and the totes delivered of those it needs.
+struct SiteRow
+{
+	std::string venueId;
+	std::string regionId;
+	std::string companyId;
+	std::string phase;
+	std::uint64_t deadlineDay{0};
+	bool own{false};
+	std::uint64_t delivered{0};
+	std::uint64_t needed{0};
+
+	bool operator==(const SiteRow &) const = default;
+};
+
+// A private venue's booking for the company's first ship as the travel screen quotes it
+// (World::PriceOf): its terms' revision and the most each class would take, in whole credits, 0 where
+// it is past the ledger; and whether the venue denies the company.
+struct QuoteRow
+{
+	std::string venueId;
+	std::uint32_t revision{0};
+	std::int64_t standard{0};
+	std::int64_t priority{0};
+	bool denied{false};
+
+	bool operator==(const QuoteRow &) const = default;
 };
 
 // A player's account as the admin panel shows it (D-148): its role a word, player or moderator.
@@ -208,6 +286,16 @@ struct Screen
 	bool tendersKnown{false};
 	std::vector<TenderRow> tenders;
 	std::vector<std::string> destinations;
+
+	// The private destinations' bookings quoted.
+	std::vector<QuoteRow> quotes;
+
+	// What the player owns: the venues and gates whose charges they set, and the port sites with what
+	// a port costs, in whole credits.
+	std::vector<VenueRow> venues;
+	std::vector<GateRow> gates;
+	std::vector<SiteRow> sites;
+	std::int64_t portCost{0};
 
 	// The player's own first.
 	std::vector<RegionRow> regions;
@@ -498,6 +586,41 @@ class ClientModel
 	// UnknownTarget for a region not for sale.
 	Command::Receipt BuyRegion(const std::string &regionId);
 
+	// The wage tax of a region the player governs moved by steps of a percent, kept with its basic
+	// income until ApplyRegion (Trade::SetWageTax).
+	void AdjustTax(const std::string &regionId, std::int64_t steps);
+
+	// A setting of a venue the player's organisation operates changed on the screen alone, by steps:
+	// `docking-<pad class>` and `berth-<pad class>` by a tenth of the fee, at least a credit,
+	// `occupant` by a credit, `arrears` and `priority` by a percent and ten; and a company denied or
+	// allowed again. ApplyVenue sends what changed, its fees (Company::SetFees) and its terms
+	// (Travel::SetTerms), each kept as AdjustAutopilot's changes are; UnknownTarget when nothing has.
+	void AdjustVenue(const std::string &venueId, std::string_view setting, std::int64_t steps);
+
+	void Deny(const std::string &venueId, const std::string &companyId, bool denied);
+
+	Command::Receipt ApplyVenue(const std::string &venueId);
+
+	// A gate's fare moved by steps of ten percent, and sent (Travel::SetFareScale).
+	void AdjustFare(const std::string &gateId, std::int64_t steps);
+
+	Command::Receipt ApplyFare(const std::string &gateId);
+
+	// A port started on the site by the player's company, the first ship's goods for it delivered, or
+	// the port abandoned (Company::StartPort, DeliverPort, AbandonPort).
+	Command::Receipt StartPort(const std::string &venueId);
+
+	Command::Receipt DeliverPort(const std::string &venueId);
+
+	Command::Receipt AbandonPort(const std::string &venueId);
+
+	// The first ship booked at a private venue at the price quoted (Travel::Book), its terms' revision
+	// and the quote's cap the most it pays; UnknownTarget for a venue not quoted. And its open booking
+	// cancelled.
+	Command::Receipt Book(const std::string &venueId, bool priority);
+
+	Command::Receipt CancelBooking();
+
 	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
 	// way: of a server's world, as its newest snapshot shows it.
 	void SetFastForward(bool enabled);
@@ -544,6 +667,10 @@ class ClientModel
 
 	void MakeScreen();
 
+	// The screen's rows of what the player owns, of the port sites and of the private destinations'
+	// quotes, a step lasting the seconds given.
+	void MakeOwned(double step);
+
 	// The reference venue followed, and the helm's readout made from the world.
 	void MakeReadout();
 
@@ -562,6 +689,21 @@ class ClientModel
 	std::map<std::string, Manifest::Travel::SetFines> m_fineDrafts;
 
 	Manifest::Travel::SetFines *FineDraft(const std::string &regionId);
+
+	// The wage taxes, the venues' fees and terms, and the gates' fares, likewise.
+	std::map<std::string, Trade::SetWageTax> m_taxDrafts;
+	std::map<std::string, std::pair<World::Fees, World::Terms>> m_venueDrafts;
+	std::map<std::string, int> m_fareDrafts;
+
+	// The venue's draft, made from what it posts now; none for a venue the player does not operate.
+	std::pair<World::Fees, World::Terms> *VenueDraft(const std::string &venueId);
+
+	// A venue's booking terms as posted, the tuning's where its owner has set none.
+	World::Terms Posted(const Query::MarketView &market);
+
+	// The content the world is made of: the local world's, or the server's scenario's, loaded at the
+	// first need; none over a connection given no contents or before its welcome.
+	const Content::ContentSet *Loaded();
 
 	// The region's draft, made from what it pays now; none for a region the player does not govern.
 	Trade::SetBasicIncome *IncomeDraft(const std::string &regionId);

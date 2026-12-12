@@ -18,6 +18,7 @@
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
+#include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
 #include <manifest/remote/Protocol.h>
 #include <manifest/trade/Trade.h>
@@ -73,6 +74,18 @@ constexpr std::int64_t kMostIncome = 1'000'000;
 constexpr int kFineStepBps = 10 * static_cast<int>(kBpsPerPercent);
 constexpr int kMostFineBps = 30'000;
 constexpr double kPerThousand = 1'000.0;
+
+// What a press moves a venue's charges by: a fee by a tenth of itself, at least a credit, and the
+// interest on its arrears by a percent; its priority premium and a gate's fare by ten percent; and a
+// region's wage tax by one. The world refuses a rate past its tuning's; the screen goes no further than
+// kMostRateBps.
+constexpr std::int64_t kFeeTenth = 10;
+constexpr int kPercentBps = static_cast<int>(kBpsPerPercent);
+constexpr int kArrearsStepBps = kPercentBps;
+constexpr int kPremiumStepBps = 10 * kPercentBps;
+constexpr int kFareStepBps = 10 * kPercentBps;
+constexpr int kTaxStepBps = kPercentBps;
+constexpr int kMostRateBps = 100'000;
 constexpr std::int64_t kTenthsPerG = 10;
 constexpr std::int64_t kLeastTenths =
     Travel::kLeastAccelerationMilliG * kTenthsPerG / Travel::kMilliGPerG;
@@ -122,6 +135,12 @@ ShipRow MakeShip(const Query::ShipView &ship)
 	row.oxygen = Whole(std::accumulate(life.tanks.begin(), life.tanks.end(), 0.0));
 	row.scrubbers = Whole(std::accumulate(life.cartridges.begin(), life.cartridges.end(), 0.0));
 	row.connectedTo = life.connectedTo;
+	if (ship.booking && ship.booking->Open())
+	{
+		row.bookedAt = ship.booking->venueId;
+		row.bookedPriority = ship.booking->priority == World::PriorityClass::Priority;
+		row.bookingCap = ship.booking->cap;
+	}
 	return row;
 }
 } // namespace
@@ -173,6 +192,9 @@ void RegisterTypes()
 		    .Field<&ShipRow::oxygen>("oxygen", kSaved)
 		    .Field<&ShipRow::scrubbers>("scrubbers", kSaved)
 		    .Field<&ShipRow::connectedTo>("connectedTo", kSaved)
+		    .Field<&ShipRow::bookedAt>("bookedAt", kSaved)
+		    .Field<&ShipRow::bookedPriority>("bookedPriority", kSaved)
+		    .Field<&ShipRow::bookingCap>("bookingCap", kSaved)
 		    .Field<&ShipRow::autopilot>("autopilot", kSaved)
 		    .Field<&ShipRow::contracts>("contracts", kSaved)
 		    .Field<&ShipRow::marginPercent>("marginPercent", kSaved)
@@ -214,9 +236,42 @@ void RegisterTypes()
 		    .Field<&RegionRow::governed>("governed", kSaved)
 		    .Field<&RegionRow::treasury>("treasury", kSaved)
 		    .Field<&RegionRow::finePercent>("finePercent", kSaved)
+		    .Field<&RegionRow::taxPercent>("taxPercent", kSaved)
 		    .Field<&RegionRow::owed>("owed", kSaved)
 		    .Field<&RegionRow::forgiven>("forgiven", kSaved)
 		    .Field<&RegionRow::edited>("edited", kSaved);
+		RegisterType<FeeRow>("Manifest.Client.FeeRow")
+		    .Field<&FeeRow::padClass>("padClass", kSaved)
+		    .Field<&FeeRow::docking>("docking", kSaved)
+		    .Field<&FeeRow::berthPerHour>("berthPerHour", kSaved);
+		RegisterType<VenueRow>("Manifest.Client.VenueRow")
+		    .Field<&VenueRow::venueId>("venueId", kSaved)
+		    .Field<&VenueRow::fees>("fees", kSaved)
+		    .Field<&VenueRow::berthPerOccupantHour>("berthPerOccupantHour", kSaved)
+		    .Field<&VenueRow::arrearsPercent>("arrearsPercent", kSaved)
+		    .Field<&VenueRow::bookable>("bookable", kSaved)
+		    .Field<&VenueRow::priorityPercent>("priorityPercent", kSaved)
+		    .Field<&VenueRow::denied>("denied", kSaved)
+		    .Field<&VenueRow::edited>("edited", kSaved);
+		RegisterType<GateRow>("Manifest.Client.GateRow")
+		    .Field<&GateRow::gateId>("gateId", kSaved)
+		    .Field<&GateRow::farePercent>("farePercent", kSaved)
+		    .Field<&GateRow::edited>("edited", kSaved);
+		RegisterType<SiteRow>("Manifest.Client.SiteRow")
+		    .Field<&SiteRow::venueId>("venueId", kSaved)
+		    .Field<&SiteRow::regionId>("regionId", kSaved)
+		    .Field<&SiteRow::companyId>("companyId", kSaved)
+		    .Field<&SiteRow::phase>("phase", kSaved)
+		    .Field<&SiteRow::deadlineDay>("deadlineDay", kSaved)
+		    .Field<&SiteRow::own>("own", kSaved)
+		    .Field<&SiteRow::delivered>("delivered", kSaved)
+		    .Field<&SiteRow::needed>("needed", kSaved);
+		RegisterType<QuoteRow>("Manifest.Client.QuoteRow")
+		    .Field<&QuoteRow::venueId>("venueId", kSaved)
+		    .Field<&QuoteRow::revision>("revision", kSaved)
+		    .Field<&QuoteRow::standard>("standard", kSaved)
+		    .Field<&QuoteRow::priority>("priority", kSaved)
+		    .Field<&QuoteRow::denied>("denied", kSaved);
 		RegisterType<AccountRow>("Manifest.Client.AccountRow")
 		    .Field<&AccountRow::id>("id", kSaved)
 		    .Field<&AccountRow::email>("email", kSaved)
@@ -257,6 +312,11 @@ void RegisterTypes()
 		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::destinations>("destinations", kSaved)
+		    .Field<&Screen::quotes>("quotes", kSaved)
+		    .Field<&Screen::venues>("venues", kSaved)
+		    .Field<&Screen::gates>("gates", kSaved)
+		    .Field<&Screen::sites>("sites", kSaved)
+		    .Field<&Screen::portCost>("portCost", kSaved)
 		    .Field<&Screen::regions>("regions", kSaved)
 		    .Field<&Screen::thrustPercent>("thrustPercent", kSaved)
 		    .Field<&Screen::accelerationTenths>("accelerationTenths", kSaved)
@@ -459,6 +519,11 @@ void ClientModel::MakeScreen()
 	screen.tendersKnown = false;
 	screen.tenders.clear();
 	screen.destinations.clear();
+	screen.quotes.clear();
+	screen.venues.clear();
+	screen.gates.clear();
+	screen.sites.clear();
+	screen.portCost = 0;
 	screen.regions.clear();
 
 	const double step = m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep;
@@ -534,6 +599,18 @@ void ClientModel::MakeScreen()
 			}
 		}
 		row.finePercent = fineBps / kBpsPerPercent;
+		int taxBps = region.wageTaxBps;
+		if (const auto draft = m_taxDrafts.find(region.regionId); draft != m_taxDrafts.end())
+		{
+			if (!row.governed || draft->second.rateBps == region.wageTaxBps)
+				m_taxDrafts.erase(draft);
+			else
+			{
+				taxBps = draft->second.rateBps;
+				row.edited = true;
+			}
+		}
+		row.taxPercent = taxBps / kPercentBps;
 		for (const Query::FineOwed &owed : region.owed)
 			row.owed.push_back({owed.companyId, owed.credits});
 		for (const World::Pardon &pardon : region.pardons)
@@ -576,6 +653,7 @@ void ClientModel::MakeScreen()
 			screen.goods.push_back(std::move(good));
 		}
 	}
+	MakeOwned(step);
 	screen.tendersKnown = !screen.venueId.empty() && m_snapshot.tendersAt == screen.venueId;
 	if (!screen.tendersKnown)
 		return;
@@ -586,6 +664,138 @@ void ClientModel::MakeScreen()
 			     static_cast<std::int64_t>(std::ceil(
 			         (static_cast<double>(tender.bidClose) * step - seconds) / kSecondsPerHour)),
 			     tender.deliveryDays});
+}
+
+
+void ClientModel::MakeOwned(double step)
+{
+	Screen &screen = m_screen;
+	const Content::ContentSet *pContent = Loaded();
+	const auto operated = [this](const std::string &id)
+	{ return std::ranges::binary_search(m_snapshot.operated, id); };
+	const auto built = [this](const std::string &venueId)
+	{
+		const auto port = std::ranges::find(m_snapshot.ports, venueId, &Query::PortView::venueId);
+		return port != m_snapshot.ports.end() && port->construction.phase == World::PortPhase::Built;
+	};
+	const auto dayOf = [step](std::uint64_t at)
+	{ return static_cast<std::uint64_t>(static_cast<double>(at) * step / kSecondsPerDay) + 1; };
+	const Query::ShipView *pShip = Ship();
+	for (const Query::MarketView &market : m_snapshot.markets)
+	{
+		const std::string &venueId = market.report.venueId;
+		const World::Terms terms = Posted(market);
+		const Content::VenueDefinition *pVenue =
+		    pContent != nullptr ? Content::FindVenue(*pContent, venueId) : nullptr;
+		const bool bookable = pVenue != nullptr && !pVenue->isPublic;
+		if (operated(venueId))
+		{
+			VenueRow &row = screen.venues.emplace_back();
+			std::pair<World::Fees, World::Terms> shown{market.fees, terms};
+			if (const auto draft = m_venueDrafts.find(venueId); draft != m_venueDrafts.end())
+			{
+				const World::Terms &drafted = draft->second.second;
+				if (draft->second.first == market.fees && drafted.priorityBps == terms.priorityBps &&
+				    drafted.denied == terms.denied)
+					m_venueDrafts.erase(draft);
+				else
+				{
+					shown = draft->second;
+					row.edited = true;
+				}
+			}
+			row.venueId = venueId;
+			for (const World::ClassFees &fees : shown.first.classes)
+				row.fees.push_back({fees.padClass, fees.docking, fees.berthPerHour});
+			row.berthPerOccupantHour = shown.first.berthPerOccupantHour;
+			row.arrearsPercent = shown.first.arrearsRateBps / kPercentBps;
+			row.bookable = bookable;
+			row.priorityPercent = shown.second.priorityBps / kPercentBps;
+			row.denied = shown.second.denied;
+		}
+
+		// A site's venue takes a booking once its port is built, and none where the ship is docked.
+		if (!bookable || pShip == nullptr || pShip->dockedAt == venueId ||
+		    (!pVenue->site.empty() && !built(venueId)))
+			continue;
+		const Core::ShipClassSpec *pHull = Content::FindHull(*pContent, pShip->hullId);
+		if (pHull == nullptr)
+			continue;
+		QuoteRow &quote = screen.quotes.emplace_back(venueId, terms.revision);
+		quote.denied = std::ranges::binary_search(terms.denied, screen.companyId);
+		for (const World::PriorityClass priority :
+		     {World::PriorityClass::Standard, World::PriorityClass::Priority})
+		{
+			const std::optional<World::BookingPrice> price = World::PriceOf(
+			    market.fees, terms.priorityBps, Content::FeeClass(*pContent, pShip->hullId),
+			    pHull->occupants.value_or(0), pVenue->lifeSupportCapacity > 0,
+			    pContent->tuning.bookings.serviceHours, priority);
+			(priority == World::PriorityClass::Priority ? quote.priority : quote.standard) =
+			    price ? price->cap : 0;
+		}
+	}
+	for (const World::GateFare &fare : m_snapshot.gates)
+	{
+		if (!operated(fare.gateId))
+			continue;
+		GateRow &row = screen.gates.emplace_back();
+		int scaleBps = fare.scaleBps;
+		if (const auto draft = m_fareDrafts.find(fare.gateId); draft != m_fareDrafts.end())
+		{
+			if (draft->second == fare.scaleBps)
+				m_fareDrafts.erase(draft);
+			else
+			{
+				scaleBps = draft->second;
+				row.edited = true;
+			}
+		}
+		row.gateId = fare.gateId;
+		row.farePercent = scaleBps / kPercentBps;
+	}
+
+	if (pContent == nullptr)
+		return;
+	const Content::PortTuning &port = pContent->tuning.ports;
+	screen.portCost = port.cost;
+	std::uint64_t needed = 0;
+	for (const Content::ItemTotes &input : port.inputs)
+		needed += input.totes;
+	for (const Content::VenueDefinition &venue : Content::SelectedScenario(*pContent).venues)
+	{
+		if (venue.site.empty())
+			continue;
+		SiteRow &row = screen.sites.emplace_back(venue.venueId, venue.site);
+		row.needed = needed;
+		const auto view = std::ranges::find(m_snapshot.ports, venue.venueId, &Query::PortView::venueId);
+		if (view == m_snapshot.ports.end())
+			continue;
+		const World::Construction &held = view->construction;
+		row.companyId = held.companyId;
+		row.phase = std::string{Jettison::Reflect::EnumName(held.phase)};
+		row.deadlineDay = dayOf(held.deadline);
+		row.own = held.companyId == screen.companyId;
+		for (const World::Holding &holding : view->delivered)
+			row.delivered += holding.available;
+	}
+}
+
+
+World::Terms ClientModel::Posted(const Query::MarketView &market)
+{
+	const Content::ContentSet *pContent = Loaded();
+	return market.terms.value_or(
+	    World::Terms{0, pContent != nullptr ? pContent->tuning.bookings.priorityBps : 0, {}});
+}
+
+
+const Content::ContentSet *ClientModel::Loaded()
+{
+	if (m_services)
+		return &m_services->fleet.Content();
+	if (!m_content && m_contents && m_pRemote->Welcomed())
+		m_content = m_contents(m_pRemote->Welcomed()->scenario);
+	return m_content ? &*m_content : nullptr;
 }
 
 
@@ -1130,14 +1340,21 @@ Receipt ClientModel::ApplyRegion(const std::string &regionId)
 {
 	const auto income = m_incomeDrafts.find(regionId);
 	const auto fines = m_fineDrafts.find(regionId);
-	if (income == m_incomeDrafts.end() && fines == m_fineDrafts.end())
+	const auto tax = m_taxDrafts.find(regionId);
+	const bool incomeLast = income != m_incomeDrafts.end();
+	if (!incomeLast && fines == m_fineDrafts.end() && tax == m_taxDrafts.end())
 		return Refuse(Result::UnknownTarget);
+
+	// The last sent is the one the screen waits on.
 	Receipt receipt{Receipt::Status::Refused, Result::UnknownTarget};
-	if (fines != m_fineDrafts.end())
+	if (tax != m_taxDrafts.end())
 		receipt = Send(
-		    Manifest::Travel::kSetFines, Manifest::Travel::kVersion, fines->second,
-		    income == m_incomeDrafts.end());
-	if (income != m_incomeDrafts.end())
+		    Trade::kSetWageTax, Trade::kVersion, tax->second,
+		    !incomeLast && fines == m_fineDrafts.end());
+	if (fines != m_fineDrafts.end())
+		receipt =
+		    Send(Manifest::Travel::kSetFines, Manifest::Travel::kVersion, fines->second, !incomeLast);
+	if (incomeLast)
 		receipt = Send(Trade::kSetBasicIncome, Trade::kVersion, income->second);
 	return receipt;
 }
@@ -1165,6 +1382,164 @@ Receipt ClientModel::BuyRegion(const std::string &regionId)
 	    Company::Buy{
 	        regionId, m_screen.companyId,
 	        region->price + region->price * kPriceRoomPercent / kFullPercent});
+}
+
+
+void ClientModel::AdjustTax(const std::string &regionId, std::int64_t steps)
+{
+	const auto region = std::ranges::find(m_snapshot.regions, regionId, &Query::RegionView::regionId);
+	if (region == m_snapshot.regions.end() || !region->treasury)
+		return;
+	Trade::SetWageTax &draft =
+	    m_taxDrafts.try_emplace(regionId, Trade::SetWageTax{regionId, region->wageTaxBps})
+	        .first->second;
+	draft.rateBps =
+	    std::clamp<int>(draft.rateBps + static_cast<int>(steps) * kTaxStepBps, 0, kMostRateBps);
+}
+
+
+std::pair<World::Fees, World::Terms> *ClientModel::VenueDraft(const std::string &venueId)
+{
+	const auto row = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
+	const auto market = std::ranges::find(
+	    m_snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
+	if (row == m_screen.venues.end() || market == m_snapshot.markets.end())
+		return nullptr;
+	return &m_venueDrafts.try_emplace(venueId, market->fees, Posted(*market)).first->second;
+}
+
+
+void ClientModel::AdjustVenue(const std::string &venueId, std::string_view setting, std::int64_t steps)
+{
+	std::pair<World::Fees, World::Terms> *pDraft = VenueDraft(venueId);
+	if (pDraft == nullptr)
+		return;
+	auto &[fees, terms] = *pDraft;
+	const auto fee = [steps](std::int64_t &value)
+	{
+		value = std::max<std::int64_t>(0, value + steps * std::max<std::int64_t>(1, value / kFeeTenth));
+	};
+	const auto rate = [steps](int &value, int step)
+	{ value = std::clamp<int>(value + static_cast<int>(steps) * step, 0, kMostRateBps); };
+	for (World::ClassFees &each : fees.classes)
+	{
+		if (setting == "docking-" + each.padClass)
+			fee(each.docking);
+		else if (setting == "berth-" + each.padClass)
+			fee(each.berthPerHour);
+	}
+	if (setting == "occupant")
+		fees.berthPerOccupantHour = std::max<std::int64_t>(0, fees.berthPerOccupantHour + steps);
+	else if (setting == "arrears")
+		rate(fees.arrearsRateBps, kArrearsStepBps);
+	else if (setting == "priority")
+		rate(terms.priorityBps, kPremiumStepBps);
+}
+
+
+void ClientModel::Deny(const std::string &venueId, const std::string &companyId, bool denied)
+{
+	std::pair<World::Fees, World::Terms> *pDraft = VenueDraft(venueId);
+	if (pDraft == nullptr || companyId.empty())
+		return;
+	std::vector<std::string> &list = pDraft->second.denied;
+	std::erase(list, companyId);
+	if (denied)
+		list.insert(std::ranges::lower_bound(list, companyId), companyId);
+}
+
+
+Receipt ClientModel::ApplyVenue(const std::string &venueId)
+{
+	const auto draft = m_venueDrafts.find(venueId);
+	const auto market = std::ranges::find(
+	    m_snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
+	if (draft == m_venueDrafts.end() || market == m_snapshot.markets.end())
+		return Refuse(Result::UnknownTarget);
+	const auto &[fees, terms] = draft->second;
+	const World::Terms posted = Posted(*market);
+	const bool termsChanged = terms.priorityBps != posted.priorityBps || terms.denied != posted.denied;
+	if (fees == market->fees && !termsChanged)
+		return Refuse(Result::UnknownTarget);
+	Receipt receipt{Receipt::Status::Refused, Result::UnknownTarget};
+	if (fees != market->fees)
+		receipt =
+		    Send(Company::kSetFees, Company::kVersion, Company::SetFees{venueId, fees}, !termsChanged);
+	if (termsChanged)
+		receipt = Send(
+		    Manifest::Travel::kSetTerms, Manifest::Travel::kBookingVersion,
+		    Manifest::Travel::SetTerms{venueId, terms.priorityBps, terms.denied});
+	return receipt;
+}
+
+
+void ClientModel::AdjustFare(const std::string &gateId, std::int64_t steps)
+{
+	const auto fare = std::ranges::find(m_snapshot.gates, gateId, &World::GateFare::gateId);
+	if (fare == m_snapshot.gates.end() || !std::ranges::binary_search(m_snapshot.operated, gateId))
+		return;
+	int &draft = m_fareDrafts.try_emplace(gateId, fare->scaleBps).first->second;
+	draft = std::clamp<int>(draft + static_cast<int>(steps) * kFareStepBps, 0, kMostRateBps);
+}
+
+
+Receipt ClientModel::ApplyFare(const std::string &gateId)
+{
+	const auto draft = m_fareDrafts.find(gateId);
+	if (draft == m_fareDrafts.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kSetFareScale, Manifest::Travel::kVersion,
+	    Manifest::Travel::SetFareScale{gateId, draft->second});
+}
+
+
+Receipt ClientModel::StartPort(const std::string &venueId)
+{
+	if (m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kStartPort, Company::kVersion, Company::StartPort{venueId, m_screen.companyId});
+}
+
+
+Receipt ClientModel::DeliverPort(const std::string &venueId)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kDeliverPort, Company::kVersion,
+	    Company::DeliverPort{venueId, m_screen.ships.front().shipId});
+}
+
+
+Receipt ClientModel::AbandonPort(const std::string &venueId)
+{
+	return Send(Company::kAbandonPort, Company::kVersion, Company::AbandonPort{venueId});
+}
+
+
+Receipt ClientModel::Book(const std::string &venueId, bool priority)
+{
+	const auto quote = std::ranges::find(m_screen.quotes, venueId, &QuoteRow::venueId);
+	if (quote == m_screen.quotes.end() || m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kBook, Manifest::Travel::kBookingVersion,
+	    Manifest::Travel::Book{
+	        m_screen.ships.front().shipId, venueId,
+	        priority ? World::PriorityClass::Priority : World::PriorityClass::Standard, quote->revision,
+	        priority ? quote->priority : quote->standard});
+}
+
+
+Receipt ClientModel::CancelBooking()
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kCancelBooking, Manifest::Travel::kBookingVersion,
+	    Manifest::Travel::CancelBooking{m_screen.ships.front().shipId});
 }
 
 

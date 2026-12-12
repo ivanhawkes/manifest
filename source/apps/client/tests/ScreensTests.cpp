@@ -159,8 +159,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(ui.ElementText(regions, "region-0") == "RegionPhestosVale");
 	CHECK(game.Model()->View().regions.at(0).corruption == "Low");
 	// The element's markup, its other four bands hidden.
-	CHECK(
-	    ui.ElementText(regions, "corruption-0").find("'Low'\">Low</span>") != std::string::npos);
+	CHECK(ui.ElementText(regions, "corruption-0").find("'Low'\">Low</span>") != std::string::npos);
 	for (const char *pButton : {"income-turn-0", "income-more-0", "income-more-0", "income-less-0"})
 		REQUIRE(game.Press(pButton));
 	redraw();
@@ -276,6 +275,138 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	game.Present();
 	ui.Update(0.0);
 	CHECK(ui.ElementText(game.Document(ClientGame::kCompany), "status") == "完了。");
+}
+
+
+// The owners' screens: a venue's fees and a gate's fare on the stations screen, a wage tax on the
+// regions screen and a port started on the ports screen, each applied as its command is, a refusal
+// shown in the player's words; and every screen of them in each language.
+TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and start a port")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "stargates"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	for (const std::string_view screen : {ClientGame::kStations, ClientGame::kPorts})
+	{
+		CAPTURE(screen);
+		REQUIRE(game.Press(std::string{"nav-"} + std::string{screen}));
+		ui.Update(0.0);
+		CHECK(game.Shown() == screen);
+	}
+	const Jettison::Ui::DocumentHandle stations = game.Document(ClientGame::kStations);
+	CHECK(
+	    ui.ElementText(stations, "no-stations") ==
+	    "You run no station or gate. Build a port on the Ports screen.");
+
+	// Fixture bootstrap: Alba's port authority, which runs its highports and Phestos's gates, and
+	// Phestos Vale's government directed by the player.
+	entt::registry &registry = session->World().Registry();
+	for (const auto &[entity, organisation, identity] :
+	     registry.view<Manifest::World::Organisation, const Manifest::World::Identity>().each())
+		if (identity.id == "OrganisationAlbaPortAuthority" ||
+		    identity.id == "OrganisationPhestosValeCouncil")
+			organisation.principalId = game.Model()->View().principal;
+	game.Show(ClientGame::kStations);
+	redraw();
+	const auto &view = game.Model()->View();
+	const auto gate = static_cast<std::size_t>(
+	    std::ranges::find(view.gates, "GatePhestosKeleos", &Manifest::Client::GateRow::gateId) -
+	    view.gates.begin());
+	REQUIRE(gate < view.gates.size());
+	CHECK(ui.ElementText(stations, std::format("fare-{}", gate)) == "100");
+	REQUIRE(game.Press(std::format("fare-more-{}", gate)));
+	redraw();
+	CHECK(ui.ElementText(stations, std::format("fare-{}", gate)) == "110");
+	REQUIRE(game.Press(std::format("fare-apply-{}", gate)));
+	redraw();
+	CHECK(
+	    std::ranges::find(
+	        game.Model()->Snapshot().gates, "GatePhestosKeleos", &Manifest::World::GateFare::gateId)
+	        ->scaleBps == 11'000);
+
+	const auto venue = static_cast<std::size_t>(
+	    std::ranges::find(view.venues, "VenueKaupangr", &Manifest::Client::VenueRow::venueId) -
+	    view.venues.begin());
+	REQUIRE(venue < view.venues.size());
+	const std::int64_t docking = view.venues.at(venue).fees.at(0).docking;
+	REQUIRE(game.Press(std::format("docking-more-{}-0", venue)));
+	redraw();
+	CHECK(view.venues.at(venue).edited);
+	REQUIRE(game.Press(std::format("venue-apply-{}", venue)));
+	redraw();
+	const auto kaupangr = std::ranges::find(
+	    game.Model()->Snapshot().markets, "VenueKaupangr",
+	    [](const Manifest::Query::MarketView &market) { return market.report.venueId; });
+	CHECK(kaupangr->fees.classes.at(0).docking == docking + std::max<std::int64_t>(1, docking / 10));
+	CHECK_FALSE(view.venues.at(venue).edited);
+	CHECK(ui.ElementText(stations, "status") == "Done.");
+
+	// The wage tax of a region the player governs, a percent a press, sent by Apply.
+	game.Show(ClientGame::kRegions);
+	redraw();
+	const Jettison::Ui::DocumentHandle regions = game.Document(ClientGame::kRegions);
+	REQUIRE(view.regions.at(0).regionId == "RegionPhestosVale");
+	const std::int64_t tax = view.regions.at(0).taxPercent;
+	REQUIRE(game.Press("tax-more-0"));
+	redraw();
+	CHECK(ui.ElementText(regions, "tax-0") == std::to_string(tax + 1));
+	REQUIRE(game.Press("income-apply-0"));
+	redraw();
+	CHECK(
+	    std::ranges::find(
+	        game.Model()->Snapshot().regions, "RegionPhestosVale",
+	        &Manifest::Query::RegionView::regionId)
+	        ->wageTaxBps == (tax + 1) * 100);
+	CHECK_FALSE(view.regions.at(0).edited);
+
+	// A port started on the first site: refused for its cost, then started once the company can pay.
+	game.Show(ClientGame::kPorts);
+	redraw();
+	const Jettison::Ui::DocumentHandle ports = game.Document(ClientGame::kPorts);
+	CHECK(ui.ElementText(ports, "site-state-0").find(">Open<") != std::string::npos);
+	REQUIRE(game.Press("start-0"));
+	redraw();
+	CHECK(ui.ElementText(ports, "status") == "Not enough credits.");
+	for (auto [entity, account, identity] :
+	     registry.view<Manifest::World::Account, const Manifest::World::Identity>().each())
+		if (identity.id == view.companyId)
+			account.balance = 10 * view.portCost;
+	redraw();
+	REQUIRE(game.Press("start-0"));
+	redraw();
+	CHECK(view.sites.at(0).own);
+	CHECK(view.sites.at(0).phase == "Gathering");
+	CHECK(ui.IsShown(ports));
+	CHECK(ui.Problems() == 0);
+
+	for (const std::string_view language : {"fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const std::string_view screen :
+		     {ClientGame::kStations, ClientGame::kPorts, ClientGame::kRegions, ClientGame::kTravel})
+		{
+			CAPTURE(screen);
+			game.Show(screen);
+			ui.Update(0.0);
+			CHECK(ui.IsShown(game.Document(screen)));
+		}
+		CHECK(ui.Problems() == 0);
+	}
 }
 
 
