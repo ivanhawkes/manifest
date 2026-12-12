@@ -142,7 +142,8 @@ The lead settled what was proposed for when this was planned, and it was built:
 - **Poorer choices:** any good trade (`autopilot.goodTradeShare`, as before) and half the totes that would make the
   most, rounded up (`autopilot.lotShare`, 0.5). A share of the hold, as proposed, changed nothing: the bots' lots were
   5 to 8 totes of the starter's 160 at the median, so the hold seldom limits a trade, and the share is of the lot.
-- **The same for every ship on a policy,** players' and the world's own.
+- **The same for every ship on a policy,** players' and the world's own, until the world's own were set apart
+  ([below](#decided-the-users-2026-12-12)).
 - **The fixtures** keep pauses of a minute or so and whole lots (the `quick-batches` overlay), so their loops still
   see ships trade. The development fixture, on the shipped tuning, moved its world hash, and Bea buys salt there now:
   Glaukos has sold its soap by then.
@@ -185,7 +186,57 @@ Kept at 5, 3 and 0.5. On those:
   markets the player's ships had drained in theirs. The share is highest there.
 - **At 6 hours and 3,** 5 ships for 120 hours made 105,285, 26% of the player's.
 
-**Open, for tuning as the game goes:** a world where players and ships on policies trade together, which needs the
-player's job without the pauses beside ships with them; and runs past five days in `stargates`.
+## Decided (the user's, 2026-12-12)
+
+- **The world's own traders run without the players' handicap,** or with a lighter one of their own, so that they
+  keep the world fed as their purpose says: with it, [L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)'s
+  world starved, its ships carrying about a twentieth of what they had. Players' standing policies keep the pauses and
+  half lots.
+- **The fair measure is in one world:** the stand-in player and the paused job trading side by side from the same
+  start, on short and long routes as before, tuned until the job earns at most about half as much.
+- **Then L79's 15-day trial again,** to see the world fed.
+
+## The world's own traders (2026-12-12)
+
+Built on the smallest design, a tuning block each and a flag on the policy:
+
+- **Two handicaps:** `autopilot.players` (5, 3 and 1 hours, half lots) and `autopilot.world` (none, whole lots), each
+  the three pauses and `lotShare`; `goodTradeShare` and the rest stay one for both.
+- **A policy is the world's own** (`World::Policy`'s `worldTrader`, saved) when its owner is the world's as it is set:
+  a scenario's NPC traders and a retired player's ships. A player cannot set it.
+- **`manifest-traders`** marks its ships the world's own traders, as the world's own companies would be but for buying
+  regions, which its established start would set off at once. `--jobs <n>` makes n of them, spread among the rest,
+  players' ships on policies, always on, so that with `--visits` the two trade in one world.
+- **The pins:** `fixture_alone`'s moved with the saved flag's bytes and with Nia, the overlay's NPC, now unpaused;
+  `fixture_development`'s with the bytes alone (each shown by building without the flag, then without its use).
+
+## One world (2026-12-12)
+
+`manifest-traders --scenario <scenario> --players <n> --jobs <n/2> --visits 10` in a new world, each company from
+25,000 credits, one run of each: half the ships the stand-in player, today's job on the world's handicap, on only in a
+player's visits as before; the other half the job on the players' handicap, always on. Earnings as before.
+
+| Players' handicap | `stargates`, 15 and 15 ships, 120 h: the job | The player | Its share | `trading`, 4 and 4 ships, 720 h: the job | The player | Its share |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5 h, 3 h, half lots | 49,489 | 179,529 | 28% | 23,940 | 89,042 | 27% |
+| 4 h, 2 h, half lots | 64,741 | 154,637 | 42% | 33,720 | 93,980 | 36% |
+| 4 h, 2 h, three quarters | 81,711 | 161,984 | 50% | 65,334 | 83,697 | 78% |
+| 8 h, 4 h, half lots | | | | 16,022 | 104,229 | 15% |
+| 5 h, 3 h, a quarter | | | | 17,802 | 99,614 | 18% |
+
+- **Kept at 5, 3 and half lots:** the job earns 28% of the player on short routes and 27% on long ones. Over 240 hours of
+  `trading`, whose few paying trades are cruises of days, it made 7,508 to the player's 11,995 (63%), a share that
+  swings with which ship lands which cruise. 4 and 2 hours would bring the short routes to 42%, if a lighter
+  handicap is wanted.
+- **In one world the job does better than apart:** at 48 hours on `stargates` it made 23% of the player's, where in
+  separate worlds it made 32%; the player no longer drains a world of its own.
+- **Lots and contracts,** `stargates` at 5 and 3: the job bought 125 lots to the player's 285, and fulfilled 40
+  contracts with 9 running, to the player's 34 and 3. No contract defaulted.
+- **A stand-in turned on by its command** decides once, in that step, as a player's job: each evening began with a
+  five-hour pause after docking, and the job earned 121% of the player's. The tool now turns policies on and off
+  between steps.
+
+**Open, for tuning as the game goes:** runs past five days in `stargates`, and whether the world's own traders
+need a lighter handicap of their own once players trade beside them.
 
 **Plan:** [Policies](../../../policies.md)
