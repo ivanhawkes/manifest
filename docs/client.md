@@ -349,7 +349,6 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
 - It is not in the [bundle](glossary.md#bundle) yet.
 - Connected from the server picker, the local world the shell started goes on unplayed, and the picker
   is not shown again in that run.
-- The ships near a ship flown on a server are not drawn.
 - Goods and venues are shown by their IDs, not their names.
 - The Japanese font is one weight, Regular.
 - What is still to come is listed in [the graphical client](kanban/README.md#the-graphical-client).

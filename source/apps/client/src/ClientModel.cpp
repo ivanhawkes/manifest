@@ -59,19 +59,19 @@ constexpr std::int64_t kMostCredits = 1'000'000'000;
 constexpr std::int64_t kThrustStepBps = 5 * kBpsPerPercent;
 constexpr std::int64_t kMostMarginBps = 1'000 * kBpsPerPercent;
 
-// What a press moves a region's basic income by, in credits for each thousand people a day, and the
-// most the screen goes to; the world refuses one past its tuning's.
 // The most a Buy offers past a region's price as shown: its people's happiness moves it a little from
 // one step to the next, and a credit more would refuse it (D-147).
 constexpr std::int64_t kPriceRoomPercent = 1;
 
+// What a press moves a region's basic income by, in credits for each thousand people a day, and the
+// most the screen goes to; the world refuses one past its tuning's.
 constexpr std::int64_t kIncomeStep = 50;
+constexpr std::int64_t kMostIncome = 1'000'000;
 
 // What a press moves a region's fine by, in basis points, and the most the screen goes to; the world
 // refuses one past its tuning's.
 constexpr int kFineStepBps = 10 * static_cast<int>(kBpsPerPercent);
 constexpr int kMostFineBps = 30'000;
-constexpr std::int64_t kMostIncome = 1'000'000;
 constexpr double kPerThousand = 1'000.0;
 constexpr std::int64_t kTenthsPerG = 10;
 constexpr std::int64_t kLeastTenths =
