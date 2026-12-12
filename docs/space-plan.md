@@ -12,7 +12,8 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | Task | What it delivers |
 | --- | --- |
 | [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
-| [L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
+| [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
+| [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
 | [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
 | [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
@@ -30,7 +31,7 @@ whoever owns a gate controls who may use it.
 <a id="l09"></a><a id="l10"></a><a id="l11"></a><a id="l12"></a>
 
 The tasks build it in this order: the rules and the parts they need ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)),
-one pair to a system that exists but has no lane ([L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
+one pair to a system that exists but has no lane ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
 ([L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md)), then systems generated during play
 ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
 
@@ -62,7 +63,9 @@ starts at an operational spaceport ([planetary development](planetary-developmen
 The lead's rules of 2026-12-12 ([D-163](decision-ledger.md#d-163)), proposed by the engine lane from
 the selected rules above, settle what they left open. The numbers are best guesses for balance
 testing, in `balance.yaml`'s `expeditions`; what [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)
-built and what it leaves to [L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md) is in its card.
+built and what it leaves to [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) is in its card. L10
+settled what crossing a pair needs as [D-164](decision-ledger.md#d-164), and moved a government sponsor,
+cancellation, the deadline and the cap to [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md).
 
 | Item | Rule |
 | --- | --- |
@@ -83,7 +86,7 @@ built and what it leaves to [L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-
 | Opening | Ready once worked; open in the first step both gates are ready, the origin gate commissioned and in no outage; ready with the origin unavailable is Blocked, shown, and opens when it is ready. The pair is joined as a Jettison `Transit::Link` between the two jump points in the step and the command that open it, so a save, a journal batch and a replay hold both or neither, at the galaxy's 6 minutes and 110 credits a light year ([D-130](decision-ledger.md#d-130)). Journeys under way keep their exits. |
 | Ownership and fees | The sponsor owns both gates. Each gate's fare scale is 0.1 to 3 times the lane's toll, set by its owner ([D-132](decision-ledger.md#d-132)), 20% of a company owner's tolls to the regions below ([D-143](decision-ledger.md#d-143)). The owner may refuse any company by a saved ban list a gate, a reason NPC traders and route queries see. |
 | The protected return | At admission the outward and return fees are quoted at the two gates' fares and reserved from the ship's company, the outward charged as the crossing commits. The right is the ship's and the pair's, saved with its visit, with no expiry while it stays; its first departure closes it: back through the pair at the held fee whatever the fare or ban, or out another way releasing it. A return mints no right; an arrival the other way mints one for its own way back. The carrier holds none. |
-| Operating supplies | Each crossing consumes 1 tote of deuterium pellets for each 5 light years of the lane, rounded up, at least 1, from the departure gate's store at the venue its planet's gate serves, which its owner stocks as cargo; no idle upkeep. At admission the return gate reserves the return's pellets, never promised twice. A shortage stops new admissions only. An outage (an operator's or a test's; no random faults) blocks crossing visibly and keeps every right, fee and reservation; closure refuses new admissions and honours accepted passages and returns; dismantling is not in L09. |
+| Operating supplies | Each crossing consumes 1 tote of deuterium pellets for each 5 light years of the lane, rounded up, at least 1, from the departure gate's store at the venue its planet's gate serves, which its owner stocks as cargo (L10: one store for both gates, the origin venue's, [D-164](decision-ledger.md#d-164)); no idle upkeep. At admission the return gate reserves the return's pellets, never promised twice. A shortage stops new admissions only. An outage (an operator's or a test's; no random faults) blocks crossing visibly and keeps every right, fee and reservation; closure refuses new admissions and honours accepted passages and returns; dismantling is not in L09. |
 
 ### An expedition's life
 
@@ -286,12 +289,11 @@ affordable or profitable has not been measured.
 The parts are Manifest's `space` module since the space extraction; Jettison keeps only the
 neutral transit parts ([Jettison's transit](../../jettison/docs/transit.md)). A gap below is
 Manifest's to close unless it is a reusable engine seam, which goes to Jettison with a consumer
-of its own there. L09 closed the flight, arrival, pair and added-lane gaps (its card).
+of its own there. L09 closed the flight, arrival, pair and added-lane gaps, and L10 crossing a pair with its
+owner's fares and refusals, which travel applies as a journey starts, not the gates' `TollRule` (their cards).
 
 | Mechanic | What exists | The gap |
 | --- | --- | --- |
-| Owner's fees and refusals | `TollRule`'s `refuses` and `charge` are given the registry, the ship and the toll (`Gates.h`) | The rule is not told which gate or lane, so it cannot apply one owner's policy; tolls are one galaxy-wide rate a light year. |
-| Crossing a joined pair | `ExitThrough` and `PlotRoute` given the registry take in the joined links (`Galaxy.h`, `Routes.h`) | The gates and lanes (`Gates.cpp`, `Lanes.cpp`) still look a jump point up in the galaxy alone, the pair's gates have no `GateFare`, and travel's routes are content's, planned at load (`Content::RoutesTo`). |
 | Another gate in a system | `Gates::DefineStarSystem` refuses a system defined twice, and `MakeGates` makes a system's gates once, together (`Gates.h`); so does `Space::DefineStarSystem` for its frame (`StarSystemFrame.h`), and Jettison's `DefineFrame` refuses a frame twice | A gate site is authored in its system's record, a jump point no lane ends at (L09's `GateAriadneFrontier` and `GateZeliaFrontier`); one added at run time, or a generated system (L12), needs a frame and its gates added while the world runs. |
 
 ### Acceptance
@@ -317,7 +319,7 @@ The tests each task must add. L09's are in its card.
       A crash round arrival, deployment or publication neither duplicates a gate nor shows a
       half-connected route. Journeys under way still arrive.
 - [ ] Each pair connects only its own gates and cannot be switched to an unfunded destination.
-- [ ] Permits: both fees reserved and each charged once; price and ban changes before and after
+- [x] Permits: both fees reserved and each charged once; price and ban changes before and after
       acceptance; a return after a long stay; another exit releasing the return fee; a reverse
       arrival minting no right; NPCs and players treated alike; restart at acceptance and at each
       crossing.

@@ -159,7 +159,8 @@ that commands the entity, sends it out through a jump point:
 
 The refusals, each a `Space::LaneRefused` with a reason, are: a sender that does not command it,
 an entity in no system of the galaxy (on a lane already, say), a cruising entity, and a jump point
-no lane leaves through.
+no lane leaves through nor link is joined at. A link's (a stargate pair's, L10) transit is its own
+seconds; `ExitThrough` given the registry finds it, as the gates' tolls do.
 
 The `lanes` system brings each entity out in the step its transit ends, and raises a
 `Space::LaneLeft`. A ship with a body comes out:
@@ -193,7 +194,7 @@ gate's clearance is the slot; the ship's `Space::Transit` is its claim. The chec
 - the sender commands the ship;
 - the ship is a dynamic body off rails, not on a lane or cruising, in the gate's system and frame;
 - it is not already cleared or waiting at a gate;
-- a lane leaves through the gate, to a defined system;
+- a lane leaves through the gate, or a link is joined there (a stargate pair), to a defined system;
 - the hull fits the ring (its shape's radius against the jump point's);
 - the game's toll rule does not refuse it.
 
@@ -466,9 +467,10 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 ## Limits and open work
 
 - Every lane is the scenario's, there from the start; a stargate pair an expedition opens is a joined
-  link routes take in ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)), which no ship
-  crosses yet: the gates and lanes, fares and travel's routes taking it in are
-  [L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md), to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+  link routes take in ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)) and ships cross
+  ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md); [travel: stargate pairs](travel.md#stargate-pairs)).
+  Rival pairs and a generated frontier are [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) and
+  [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
 - A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).

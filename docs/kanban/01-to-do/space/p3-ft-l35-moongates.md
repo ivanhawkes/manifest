@@ -54,7 +54,7 @@ who controls a gate, of either kind, changes its fare.
    graphical client shows no owner's charges yet: its control is
    [L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s, with the wage tax's. Founding a homeworld in a
    region its planet's main station serves hands the player the planet's gates (the user's, 2026-12-09).
-3. A gate hauled out to a planet with none, with the parts [L10](../../02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md) needs for a
+3. A gate hauled out to a planet with none, with the parts [L10](../../03-done/space/p2-ft-l10-a-fixed-gate-pair.md) needs for a
    lane and a gate added to a running world.
 
 **Plan:** [Space plan](../../../space-plan.md#moongates-l35)

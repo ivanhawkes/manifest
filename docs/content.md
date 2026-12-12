@@ -383,14 +383,16 @@ Three scenarios ship, each a test fixture whose numbers are initial test values,
   own station, and each planet's yards, a dry dock serving its port region, which makes the ships'
   fuels and keeps stores of the rest (W22b); 26 goods. A new player starts at Phestos's highport,
   `VenueKaupangr`, whose region is ungoverned.
-- `stargates`: `trading` and two more systems, `economyScale` (5) times as big, the world servers, bots and the graphical client play.
+- `stargates`: `trading` and three more systems, `economyScale` (5) times as big, the world servers, bots and the graphical client play.
   `data/build.sh` makes it by appending the lists of `data/scenario-additions/stargates.yaml` to
   `trading`'s. Tiryns has five planets and Undina six, all but one of each with stations: 24 in all, and a port site
   ([L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)) for each of their twelve
   regions, on its own orbit between the stations' and the stargates'.
   Phestos is the hub, its stargates leading to Ariadne, Circe and Keleos; every other planet hangs off
   one of those. Tiryns farms and mines, Undina makes soap, medicine, rice and wheat, and each is short of
-  what the other has.
+  what the other has. Pylos, 4 light years from Tiryns, no lane reaches: its planet Penelope has an outpost,
+  Vinland, serving no region, so wanting no household goods, which holds metals and wants fuel and food, and a
+  gate site a stargate pair opens it by ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md)).
 - `governance`: system Cales, four regions on Glaukos served by one public highport, and
   Cassiopea's region selling tin and industrial goods from a corporation's dock; Glaukos East works
   the Bronze project, and Glaukos South is the frontier, tin in its ground. 19 goods.

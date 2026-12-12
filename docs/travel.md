@@ -103,7 +103,7 @@ The refusals, each a `Command::Result`:
 | Result | When |
 | --- | --- |
 | `UnknownTarget` | The world has no such ship, or the venue has no station |
-| `NotAuthorised` | The ship belongs to another principal's company, or the venue is a private one whose owner denies its company and it holds no booking there ([stations: private-port bookings](stations.md#private-port-bookings)) |
+| `NotAuthorised` | The ship belongs to another principal's company, or the venue is a private one whose owner denies its company and it holds no booking there ([stations: private-port bookings](stations.md#private-port-bookings)), or a stargate pair on its way bars its company and it holds no return through that gate ([stargate pairs](#stargate-pairs)) |
 | `Travelling` | The ship's journey is still under way |
 | `AlreadyThere` | The ship is docked at that venue |
 | `InService` | An oxygen tank exchange keeps the ship docked ([stations: exchange](stations.md#exchange)) |
@@ -113,6 +113,8 @@ The refusals, each a `Command::Result`:
 | `InsideRadius` | Its drive would still thrust within a sphere it keeps from once the course is settled |
 | `NoCourse` | The settled course comes within a body however it is planned again |
 | `NoPadFits` | No pad of the venue's station, display ones aside, takes the ship's hull (`Content::PadFits`), checked before any refuel |
+| `Closed` | A stargate pair on its way is out of service ([stargate pairs](#stargate-pairs)) |
+| `InsufficientStock` | A pair's owner's store lacks the crossing's supplies, and its return's ([stargate pairs](#stargate-pairs)) |
 
 As the journey starts, the company pays the destination's docking fee for the ship's
 [fee class](glossary.md#fee-class) to the destination venue's account, unless the ship holds a
@@ -212,7 +214,9 @@ tolls to that company, less `gateFares.tollTaxBps` (2,000, a fifth) to the treas
   station serves takes the planet's gates over, their polity the operator and their company the owner: in the `stargates`
   world, Phestos's, by founding in the Highlands (the user's, 2026-12-09).
 - **`Manifest.Travel.SetFareScale`** (`Travel::SetFareScale{gateId, scaleBps}`), sent by the player directing the
-  operator, sets it for the journeys that start after it. No one else can, so an AI-run gate stays at 1.
+  operator, sets it for the journeys that start after it. No one else can, so an AI-run gate stays at 1. A
+  [stargate pair](#stargate-pairs)'s gates have no operator: the player directing the company that owns them sets
+  theirs.
 
 | Result | When |
 | --- | --- |
@@ -223,6 +227,38 @@ tolls to that company, less `gateFares.tollTaxBps` (2,000, a fifth) to the treas
 
 Every player sees every gate's fare in their snapshot (`Query::Snapshot::gates`). `observe` prints them, and the
 console's `fare Ada GatePhestosKeleos 15000` sets one. A load refuses a scale that is not above 0.
+
+### Stargate pairs
+
+A stargate pair an expedition opens ([space plan: settled rules](space-plan.md#settled-rules-l09),
+[L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), [D-164](decision-ledger.md#d-164)) is crossed as a
+lane's gates are. In the `stargates` world it reaches Pylos, which no lane does: from Ariadne's gate site to
+Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
+
+- **Its route.** `Travel::Plan` takes a route over the lanes and the pairs open (`Content::RouteOver`), planned
+  again from the world while any pair is open, at the crossings content's routes are planned by.
+- **Its fares.** Opening a pair gives both its gates a `World::GateFare` at a scale of 1, owned by the sponsor's
+  company and operated by no organisation, so the player directing that company scales them. The toll in is
+  paid to it, less the regions' tax, as any company's gate's is.
+- **Its supplies.** Each crossing takes `expeditions.crossing` from the owner's stock at the pair's origin venue:
+  a tote of deuterium pellets for each 5 light years of the pair, rounded up, at least one. Both gates draw on that
+  one store, which the owner stocks as cargo. A store short of what a journey needs refuses it
+  `InsufficientStock`.
+- **The protected return.** A journey that ends beyond the pair holds the return's fare, at the far gate's fare
+  now, and its supplies, both saved on the pair by ship (`World::PairReturn`). The ship's first journey out of
+  that system uses it: back through the same gate at the fare held, whatever the fare or a ban then, with
+  nothing more charged or taken. Leaving another way gives the fare and the supplies back. A return buys none.
+- **Bans.** `Manifest.Company.SetPairBans` (`{expeditionId, banned}`), from the player directing the sponsor,
+  bars companies from both gates: a journey across the pair is refused `NotAuthorised` unless the ship holds a
+  return through that gate, and an NPC trader's route through it is none.
+- **Outages.** `Manifest.Company.SetPairOutage` (`{expeditionId, hours}`), from the same player, takes a
+  launched pair out of service for so many running hours, or back at once for 0, on the running clock, so
+  stopping the server pauses it. While it lasts a journey across the pair is refused `Closed`, and one already
+  under way waits at the gate, keeping every fare, return and supply, and crosses as it ends. A pair
+  commissioned during one is `Blocked`, and opens with the observation that ends it.
+
+The console's `expedition ban <principal> <expedition> [company]...` and `expedition outage <principal>
+<expedition> <hours>` send them, and `expedition state` shows each pair's bans, outage and returns.
 
 ### The emergency override
 
@@ -492,7 +528,9 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
 - A course passing another populated body while the drive thrusts is not checked: the spheres are
   about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
 - A journey to another planet takes the route content works out once (`Content::RouteTo`), by stargates and
-  moongates, or cruises where none lead; an override always cruises. A policy weighs the fares in choosing a
+  moongates, or cruises where none lead; an override always cruises. Once a stargate pair is open, routes are
+  planned again at each call (`Content::RouteOver`, a `shortcut:` until a profile asks for a cache), and a
+  route through a pair that refuses a company is none, not one round it. A policy weighs the fares in choosing a
   trade, but no ship takes another route, or cruises, to avoid a dear gate.
 - No player directs a gate's operator in play yet: founding makes an organisation of its own, which operates no
   gate.
@@ -509,8 +547,9 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-090](decision-ledger.md#d-090) (the cruise limited by acceleration),
 [D-107](decision-ledger.md#d-107) (the burn as a choice),
 [D-108](decision-ledger.md#d-108) (the torch and its two fuels),
-[D-132](decision-ledger.md#d-132) (moongates and the fare scale) and
-[D-155](decision-ledger.md#d-155) (handing the helm over). How it was built is in the
+[D-132](decision-ledger.md#d-132) (moongates and the fare scale),
+[D-155](decision-ledger.md#d-155) (handing the helm over) and
+[D-164](decision-ledger.md#d-164) (crossing a stargate pair). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
 
