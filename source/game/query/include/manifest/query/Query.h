@@ -269,6 +269,11 @@ struct Snapshot
 	// Every gate's fare as posted (D-132), by gate ID.
 	std::vector<World::GateFare> gates{};
 
+	// The venues and gates whose charges the actor sets, by ID: those of the organisations it directs
+	// (Company::SetFees, Travel::SetTerms, Travel::SetFareScale), and the gates its company owns that
+	// no one operates (L10); none for the Administrator.
+	std::vector<std::string> operated{};
+
 	// Every port site held or built on, by venue ID; one open is in none.
 	std::vector<PortView> ports{};
 

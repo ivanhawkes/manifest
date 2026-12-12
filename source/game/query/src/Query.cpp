@@ -154,6 +154,25 @@ Snapshot Observe(
 	for (const auto &[entity, fare] : registry.view<const World::GateFare>().each())
 		snapshot.gates.push_back(fare);
 	std::ranges::sort(snapshot.gates, {}, &World::GateFare::gateId);
+	if (actor.kind == Command::ActorKind::Principal)
+	{
+		std::set<std::string_view> directed;
+		for (const auto &[entity, identity, organisation] :
+		     registry.view<const World::Identity, const World::Organisation>().each())
+			if (organisation.principalId == actor.id)
+				directed.insert(identity.id);
+		for (const auto &[entity, identity, broker] :
+		     registry.view<const World::Identity, const World::Broker>().each())
+			if (directed.contains(broker.operatorId))
+				snapshot.operated.push_back(identity.id);
+		for (const World::GateFare &fare : snapshot.gates)
+			if (directed.contains(fare.operatorId) ||
+			    (fare.operatorId.empty() &&
+			     std::ranges::binary_search(
+			         snapshot.companies, fare.companyId, {}, &CompanyView::companyId)))
+				snapshot.operated.push_back(fare.gateId);
+		std::ranges::sort(snapshot.operated);
+	}
 	for (const auto &[entity, identity, construction] :
 	     registry.view<const World::Identity, const World::Construction>().each())
 	{
