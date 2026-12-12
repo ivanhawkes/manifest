@@ -53,7 +53,7 @@ flowchart TD
 | Content | `Game::LoadContent` | The first package must be Manifest's; then `Content::LoadScenario` loads the definitions as one content set |
 | World | `Game::RegisterWorld` | Components, services, commands and systems, in the order that is the save's order |
 | Scripts | none | The engine's: every mod's script (`defs/scripts/`) loaded into the session's `Script::ScriptHost`, as in a client playing alone |
-| Initial state | `Game::CreateInitialState` | `World::CreateInitialState`, `Travel::OpenStations`, `Trade::Quote`, `Policy::ProvisionTraders` |
+| Initial state | `Game::CreateInitialState` | `World::CreateInitialState`, `Travel::OpenStations`, `Trade::Quote`, `Trade::Stagger`, `Policy::ProvisionTraders` |
 
 The engine checks every package's description: its format, its engine requirement and the packages
 it requires
