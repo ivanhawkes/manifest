@@ -730,13 +730,15 @@ void ManifestConsole::RegisterCommands()
 	    1, 5, [this](Arguments arguments) { return CommandConcession(arguments); });
 	RegisterCommand(
 	    "expedition",
-	    "expedition state|fund|deliver|launch [principal] [operands]: what an expedition costs and "
-	    "needs, and each expedition, from the snapshot (state); or queues a company's stargate "
-	    "expedition from a jump point of a venue's system to one of a target system's, or to a gate "
-	    "site of its own there without one (fund <company> <venue> <jump point> <system> [jump "
-	    "point]), "
+	    "expedition state|fund|fund-public|deliver|launch|cancel|extend|raise [principal] [operands]: "
+	    "what an expedition costs and needs, and each expedition, from the snapshot (state); or queues "
+	    "a company's stargate expedition from a jump point of a venue's system to one of a target "
+	    "system's, or to a gate site of its own there without one (fund <company> <venue> <jump point> "
+	    "<system> [jump point]), or a region's government's (fund-public <region> ...), "
 	    "the delivery of its equipment from a ship docked "
-	    "at its venue (deliver <expedition> <ship>), its launch (launch <expedition>), the companies "
+	    "at its venue (deliver <expedition> <ship>), its launch (launch <expedition>), its "
+	    "cancellation before launch (cancel <expedition>), its paused preparation extended (extend "
+	    "<expedition>), its cap raised by whole credits (raise <expedition> <credits>), the companies "
 	    "barred from its pair (ban <expedition> [company]...) or its pair out of service for whole "
 	    "running hours, 0 to end it (outage <expedition> <hours>); the principal only when not "
 	    "connected",
@@ -1877,14 +1879,33 @@ std::string ManifestConsole::CommandExpedition(Arguments arguments)
 		(void)operands({});
 		return Expeditions(m_pRemote ? std::string{} : arguments[1]);
 	}
-	if (verb == "fund")
+	if (verb == "fund" || verb == "fund-public")
 	{
+		const bool government = verb == "fund-public";
 		constexpr std::array<std::string_view, 5> kNames{
-		    "company", "venue", "jump point", "system", "target jump point"};
+		    "sponsor", "venue", "jump point", "system", "target jump point"};
 		const Arguments o = Operands(arguments, 1, std::format("expedition {}", verb), kNames, 1);
 		return queue(
 		    Company::kFundExpedition,
-		    Company::FundExpedition{o[0], o[1], o[2], o[3], o.size() > 4 ? o[4] : std::string{}});
+		    Company::FundExpedition{
+		        government ? std::string{} : o[0], o[1], o[2], o[3],
+		        o.size() > 4 ? o[4] : std::string{}, government ? o[0] : std::string{}});
+	}
+	if (verb == "cancel" || verb == "extend")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"expedition"};
+		const Arguments o = operands(kNames);
+		return verb == "cancel" ? queue(Company::kCancelExpedition, Company::CancelExpedition{o[0]})
+		                        : queue(Company::kExtendExpedition, Company::ExtendExpedition{o[0]});
+	}
+	if (verb == "raise")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"expedition", "credits"};
+		const Arguments o = operands(kNames);
+		const unsigned credits = ParseCount(o, 1, 1, 1, std::numeric_limits<unsigned>::max());
+		return queue(
+		    Company::kRaiseExpeditionCap,
+		    Company::RaiseExpeditionCap{o[0], static_cast<std::int64_t>(credits)});
 	}
 	if (verb == "deliver")
 	{
@@ -1915,8 +1936,10 @@ std::string ManifestConsole::CommandExpedition(Arguments arguments)
 		    Company::kSetPairOutage,
 		    Company::SetPairOutage{o[0], static_cast<double>(ParseCount(o, 1, 0, 0, kMostHours))});
 	}
-	throw std::runtime_error{
-	    std::format("expected state, fund, deliver, launch, ban or outage, got '{}'", verb)};
+	throw std::runtime_error{std::format(
+	    "expected state, fund, fund-public, deliver, launch, cancel, extend, raise, ban or outage, "
+	    "got '{}'",
+	    verb)};
 }
 
 
@@ -1943,13 +1966,16 @@ std::string ManifestConsole::Expeditions(const std::string &principalId)
 	{
 		const World::Expedition &expedition = view.expedition;
 		text += std::format(
-		    "\n  {}: {} from {} at {} to {} at {}, {}", view.expeditionId, expedition.companyId,
+		    "\n  {}: {} from {} at {} to {} at {}, {}", view.expeditionId,
+		    expedition.regionId.empty() ? expedition.companyId : expedition.regionId,
 		    expedition.venueId, expedition.jumpPoint, expedition.targetSystemId,
 		    expedition.targetJumpPoint, Jettison::Reflect::EnumName(expedition.phase));
 		if (expedition.reserved > 0)
 			text += std::format(", {} credits held", expedition.reserved);
 		if (expedition.phase == World::ExpeditionPhase::Building)
 			text += std::format(", worked from step {}", expedition.begun);
+		if (expedition.phase <= World::ExpeditionPhase::Building)
+			text += std::format(", paused from step {} unless launched", expedition.deadline);
 		if (expedition.convention != 0)
 			text += std::format(
 			    ", {:.2f} light years, launched at {:.2f} h, arriving at {:.2f} h, commissioned "

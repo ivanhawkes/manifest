@@ -1274,4 +1274,22 @@ TEST_CASE("Manifest console: what a stargate expedition costs and needs, and a c
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.SetPairOutage: UnknownTarget");
 	CHECK(Execute(session, "expedition outage Ada Expedition1").kind == ConsoleLine::Kind::Error);
+
+	// A government's (L88), by the principal directing it, which no one does of an AI's; and its
+	// cancellation, extension and cap, sent and refused alike.
+	Execute(
+	    session, "expedition fund-public Ada RegionAriadneBifrost VenueBifrost GateAriadneFrontier "
+	             "SystemUndina GateZeliaFrontier");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.FundExpedition: NotAuthorised");
+	for (const auto &[command, refused] :
+	     {std::pair{"expedition cancel Ada Expedition1", "CancelExpedition: UnknownTarget"},
+	      std::pair{"expedition extend Ada Expedition1", "ExtendExpedition: UnknownTarget"},
+	      std::pair{"expedition raise Ada Expedition1 500", "RaiseExpeditionCap: UnknownTarget"}})
+	{
+		CAPTURE(command);
+		Execute(session, command);
+		MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, refused);
+	}
+	CHECK(Execute(session, "expedition raise Ada Expedition1 0").kind == ConsoleLine::Kind::Error);
 }
