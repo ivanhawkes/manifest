@@ -197,3 +197,36 @@ TEST_CASE("Routes: a link joined between two systems' jump points is a way, as E
 	// The galaxy alone has no such way.
 	CHECK_FALSE(Manifest::Space::PlotRoute(galaxy, {3, ""}, {2, ""}));
 }
+
+
+TEST_CASE(
+    "Routes: a link joined within a system is a moongates' way, priced by the units it stands for")
+{
+	using Manifest::Space::kJoinedLink;
+	Manifest::Space::Galaxy galaxy = Triangle(10.0, 10.0, 30.0);
+	galaxy.secondsPerAu = 360.0;
+	galaxy.tollPerAu = 250;
+	entt::registry links;
+	(void)Transit::Join(
+	    links, {{Sim::FrameId("A"), "A Moongate"}, {Sim::FrameId("A"), "A Other Moongate"}, 720.0});
+
+	// Its seconds are its usual passage, 2 AU, and its toll the same units' at the galaxy's rate.
+	const auto through = Manifest::Space::ExitThrough(galaxy, links, 0, "A Moongate");
+	REQUIRE(through);
+	CHECK(through->lane == kJoinedLink);
+	CHECK(through->destination == 0);
+	CHECK(through->arrival == "A Other Moongate");
+	CHECK(through->transitSeconds == 720.0);
+	CHECK(through->toll == 500);
+
+	// As a ship enters, by the metres between its ends then, as a lane within a system does; between
+	// systems, its own.
+	const double metres = Manifest::Space::kMetresPerAu / 2.0;
+	const Manifest::Space::Passage within = Manifest::Space::PassageOf(galaxy, *through, 0, metres);
+	CHECK(within.seconds == doctest::Approx(180.0));
+	CHECK(within.toll == 125);
+	const Manifest::Space::Passage across = Manifest::Space::PassageOf(galaxy, *through, 1, metres);
+	CHECK(across.seconds == 720.0);
+	CHECK(across.toll == 500);
+	CHECK(Manifest::Space::PassageWithin(galaxy, 0.0).toll == 0);
+}

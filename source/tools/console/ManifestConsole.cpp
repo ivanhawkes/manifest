@@ -725,6 +725,13 @@ void ManifestConsole::RegisterCommands()
 	    "connected",
 	    2, 3, [this](Arguments arguments) { return CommandFare(arguments); });
 	RegisterCommand(
+	    "haul",
+	    "haul [principal] <ship> <planet> <partner planet>: queues a company's hauling of a moongate "
+	    "pair "
+	    "out to a planet with none, joining it to a partner planet that has one, by its ship docked in "
+	    "their system with the kit aboard; the principal only when not connected",
+	    3, 4, [this](Arguments arguments) { return CommandHaul(arguments); });
+	RegisterCommand(
 	    "terms",
 	    "terms [principal] <venue> <priority bps> [company]...: queues a private venue owner's booking "
 	    "terms, the premium of a priority booking in basis points of its standard price and the "
@@ -1630,6 +1637,16 @@ std::string ManifestConsole::CommandFare(Arguments arguments)
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Travel::kVersion));
+}
+
+
+std::string ManifestConsole::CommandHaul(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 3> kNames{"ship", "planet", "partner planet"};
+	const Arguments o = Operands(arguments, 0, "haul", kNames, 0);
+	return Queue(
+	    arguments, 0, Company::kHaulMoongate, Company::kVersion,
+	    Encode(Company::HaulMoongate{o[0], o[1], o[2]}, Company::kVersion));
 }
 
 

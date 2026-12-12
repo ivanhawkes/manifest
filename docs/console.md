@@ -122,6 +122,7 @@ sequenceDiagram
 | `quota` | `Manifest.Trade.SetQuota` |
 | `income` | `Manifest.Trade.SetBasicIncome` |
 | `fare` | `Manifest.Travel.SetFareScale` |
+| `haul` | `Manifest.Company.HaulMoongate` |
 | `fines`, `forgive` | `Manifest.Travel.SetFines`, `Forgive` |
 
 The commands' rules belong to their modules: [companies](companies.md), [trading](trading.md),
@@ -287,6 +288,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `development [principal] <region> on\|off <limit>` | Queues the region's standing development policy: whether the AI issuer tenders its head project's inputs, within a limit in credits of live budgets |
 | `tax [principal] <region> <rate bps>` | Queues a governor's wage-tax rate for the region, in basis points of the wages paid, withheld from the next payroll |
 | `fare [principal] <gate> <scale bps>` | Queues an operator's fare scale for the gate, in basis points of the lane's toll, for the journeys that start after it |
+| `haul [principal] <ship> <planet> <partner planet>` | Queues a company's hauling of a moongate pair out to a planet with none, from its ship docked in the system with the kit aboard |
 | `book <venue> [item]` | The host's view of a venue's resting orders |
 | `step [count\|time]`, `stop` | Advances the hosted world; ends a run |
 | `connect <host:port> <token>`, `disconnect` | Plays on a server; leaves it |

@@ -120,7 +120,8 @@ point ends two lanes. It also fills in each lane's toll: the light years between
 galaxy's `tollPerLightYear`, rounded to whole [credits](glossary.md#credit). A lane's ends are in
 two different systems unless the galaxy gives moongates their `secondsPerAu`: then a lane may join
 two jump points of one system, a moongate's ([D-132](decision-ledger.md#d-132)), whose passage is
-the astronomical units between its ends at `secondsPerAu` and `tollPerAu` (`Space::PassageOf`).
+the astronomical units between its ends at `secondsPerAu` and `tollPerAu` (`Space::PassageOf`; a link joined within a
+system is priced the same, its seconds standing for its usual units).
 As its planets move, it has three: its nominal passage, which content gives it at its planets'
 usual distance (the farther one's from the star) and routes are weighed by; the fare a journey
 pays as it starts, reckoned from where its gates are as it is planned
@@ -514,7 +515,8 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   route leads into one.
 - A gate site added while the world runs is no body of the system's content definition, so a cruise leaving
   it keeps clear of no ball about its planet (`Travel::ExclusionOf`), as one leaving a planet's own gate does.
-- A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
+- A moongate pair hauled out to a planet with none is a joined link within a system, priced by distance as a lane
+  is ([L35](kanban/03-done/space/p3-ft-l35-moongates.md); [travel: hauled moongates](travel.md#hauled-moongates)).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - A ship waiting at a gate is not placed; no command gives up a clearance; no licence or standing

@@ -47,6 +47,10 @@ holds the queued Codex module reviews.
     [L76](kanban/03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md) and
     [L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md); their open questions settled by the lead, each in its
     decision. Jettison: `Docks::FreeBerth` (`90a1a966`, pinned), pi on the new local model.
+- **Done 2026-12-12 (lane C, `l35-moongates`, not yet merged):** [L35](kanban/03-done/space/p3-ft-l35-moongates.md), a moongate pair
+  hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
+  its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
+  (both proved in the `travel` and `company` suites). No pin moved.
 - **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest

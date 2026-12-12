@@ -1254,6 +1254,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        kMostFrontierPlanets));
 		CheckTotes(checker, registry, frontier.deposits, "frontier.deposits");
 		checker.Require(
+		    tuning.moongates.services > 0 && tuning.moongates.services <= Core::kMaxCredits / 2,
+		    "moongates.services", "must be above 0 and at most 2^61");
+		CheckTotes(checker, registry, tuning.moongates.inputs, "moongates.inputs");
+		checker.Require(
 		    FiniteWithin(tuning.procurement.performanceSecurityRate, 0.0, 1.0),
 		    "procurement.performanceSecurityRate", "must be in [0, 1]");
 		const ProcurementTuning &procurement = tuning.procurement;

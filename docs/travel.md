@@ -279,6 +279,32 @@ Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
 The console's `expedition ban <principal> <expedition> [company]...` and `expedition outage <principal>
 <expedition> <hours>` send them, and `expedition state` shows each pair's bans, outage and returns.
 
+### Hauled moongates
+
+A planet with no moongate gets one hauled out ([L35](kanban/03-done/space/p3-ft-l35-moongates.md),
+[D-169](decision-ledger.md#d-169)): `Manifest.Company.HaulMoongate` (`{shipId, planetId, partnerPlanetId}`), from the
+player owning a ship docked at a venue of the planets' system, joins the planet to a partner that has one. The ship's
+hold gives up the kit (`moongates.inputs`) and its company pays `moongates.services`; the pair is made in the same
+step, as an expedition's is opened: two gate sites (`Gates::AddSite`), `Moongate<planet><partner>` over each planet
+60 km past its last gate, and one `Jettison::Transit::Join` between them whose seconds are the planets' usual passage
+(the farther one's distance from the star, as content gives the galaxy's moongates). Each gate has a
+`World::GateFare` of the moongates' kind at a scale of 1, owned by the ship's company and operated by none, so its
+principal sets it as a [stargate pair](#stargate-pairs)'s owner does, and its tolls come to the company less the
+regions' tax. A ship enters it, and a journey is charged for it, as for a lane within a system: by the metres between
+its ends then (`Space::PassageOf`). Nothing new is saved: the sites, the link and the fares are already.
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget` | No such ship, planet or partner in the system, a scenario with no moongates, or a partner with none |
+| `NotAuthorised` | The ship is not the sender's |
+| `NotDocked` | The ship is in flight |
+| `InvalidQuantity` | The planet and its partner are one |
+| `SiteTaken` | The planet has a moongate already, or a gate stands in the name its own would take |
+| `InsufficientFunds`, `InsufficientStock` | The company is short of the services, or the hold of the kit |
+
+The console's `haul [principal] <ship> <planet> <partner planet>` sends it. A route weighs seconds alone, so a gate to
+the farthest planet is taken only where the ways round it are longer.
+
 ### The emergency override
 
 `Manifest.Travel.Travel` version 3 adds `override`. With it, a drive with an `override` record in

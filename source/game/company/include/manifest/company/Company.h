@@ -462,6 +462,24 @@ struct SetPairOutage
 	double hours{0.0};
 };
 
+// The players' command by which a ship's company hauls a moongate pair out to a planet with none (L35,
+// D-169): the ship, docked at a venue of the planet's system, carries the tuning's moongates.inputs,
+// consumed, and its company pays moongates.services. Two gate sites are made, one over each planet, 60
+// km past its last gate, joined as a link (Jettison::Transit::Join) of the planets' usual passage, each
+// with a fare at 1 for the moongates' kind, owned by the company, which no organisation operates, so
+// its principal sets it (Travel::SetFareScale). It is built in the step the command runs. Refused,
+// writing nothing, for a ship, planet or partner the system does not have, a scenario without
+// moongates, or a partner with no moongate to join (UnknownTarget), a ship not its sender's
+// (NotAuthorised), not docked (NotDocked), the same planet twice (InvalidQuantity), a planet that has a
+// moongate already or whose gate's name is taken (SiteTaken), a company short of the services
+// (InsufficientFunds) and a hold short of the kit (InsufficientStock).
+struct HaulMoongate
+{
+	std::string shipId;
+	std::string planetId;
+	std::string partnerPlanetId;
+};
+
 // The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
 // aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
 // fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.
@@ -500,6 +518,7 @@ inline constexpr std::string_view kExtendExpedition = "Manifest.Company.ExtendEx
 inline constexpr std::string_view kRaiseExpeditionCap = "Manifest.Company.RaiseExpeditionCap";
 inline constexpr std::string_view kSetPairBans = "Manifest.Company.SetPairBans";
 inline constexpr std::string_view kSetPairOutage = "Manifest.Company.SetPairOutage";
+inline constexpr std::string_view kHaulMoongate = "Manifest.Company.HaulMoongate";
 
 // The system, by the name the step's table gives it: after manifest.travel, it lets go of the
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while

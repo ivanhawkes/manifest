@@ -1829,3 +1829,223 @@ TEST_CASE("A preparation not launched by its deadline pauses until its sponsor e
 	REQUIRE(hosted.Launch() == Result::Succeeded);
 	CHECK(hosted.Balance("Company1") == before + (tuning.services * tuning.contingencyBps / 10'000));
 }
+
+
+// Iphis, the planet of Tiryns with no moongate, hauled one from Ariadne's (L35), and where each gate
+// stands.
+constexpr std::string_view kIphis = "PlanetIphis";
+constexpr std::string_view kAriadne = "PlanetAriadne";
+constexpr std::string_view kIphisGate = "MoongateIphisAriadne";
+constexpr std::string_view kAriadneGate = "MoongateAriadneIphis";
+constexpr std::string_view kKeleos = "VenueMiklagardr";
+
+
+TEST_CASE(
+    "A hauled moongate joins a planet that had none, its fare set by its owner, and a ship crosses it")
+{
+	Hosted hosted;
+	const Content::ContentSet &content = hosted.Contents();
+	entt::registry &registry = hosted.world.Registry();
+	const Content::MoongateTuning &tuning = content.tuning.moongates;
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
+
+	// Ada's ship flown from Phestos to Bifrost, on Ariadne in Tiryns, where it hauls.
+	REQUIRE(hosted.Go(kAda, "Ship1", kOrigin) == Result::Succeeded);
+	hosted.Fly("Ship1");
+	const auto haul = [&](const Actor &actor, std::string_view shipId, std::string_view planet,
+	                      std::string_view partner)
+	{
+		return hosted.Run(
+		    actor, Company::kHaulMoongate,
+		    Company::HaulMoongate{std::string{shipId}, std::string{planet}, std::string{partner}});
+	};
+	const auto lots = [&](std::uint64_t spare)
+	{
+		World::Cargo &cargo = registry.get<World::Cargo>(ship);
+		cargo.lots.clear();
+		for (const Content::ItemTotes &good : tuning.inputs)
+			cargo.lots.push_back({good.itemId, good.totes + spare});
+		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
+	};
+
+	// Refused, writing nothing: for what the haul needs and what it cannot be.
+	const std::size_t links = hosted.Links();
+	const std::int64_t wealth = hosted.Balance("Company1");
+	CHECK(haul(kAda, "Ship9", kIphis, kAriadne) == Result::UnknownTarget);
+	CHECK(haul(kBea, "Ship1", kIphis, kAriadne) == Result::NotAuthorised);
+	CHECK(haul(kAda, "Ship1", kIphis, kAriadne) == Result::InsufficientStock);
+	lots(0);
+	CHECK(haul(kAda, "Ship1", kIphis, kIphis) == Result::InvalidQuantity);
+	CHECK(haul(kAda, "Ship1", "PlanetNowhere", kAriadne) == Result::UnknownTarget);
+	CHECK(haul(kAda, "Ship1", "PlanetKeleos", kAriadne) == Result::UnknownTarget);
+	CHECK(haul(kAda, "Ship1", kIphis, "PlanetKeleos") == Result::UnknownTarget);
+	CHECK(haul(kAda, "Ship1", kAriadne, kIphis) == Result::UnknownTarget);
+	CHECK(haul(kAda, "Ship1", kAriadne, "PlanetBrontes") == Result::SiteTaken);
+	hosted.Balance("Company1") = tuning.services - 1;
+	CHECK(haul(kAda, "Ship1", kIphis, kAriadne) == Result::InsufficientFunds);
+	hosted.Balance("Company1") = wealth;
+	World::Ship &record = registry.get<World::Ship>(ship);
+	const std::string docked = record.dockedAt;
+	record.dockedAt.clear();
+	CHECK(haul(kAda, "Ship1", kIphis, kAriadne) == Result::NotDocked);
+	record.dockedAt = docked;
+	CHECK(hosted.Links() == links);
+	CHECK(
+	    Space::Gates::FindGate(registry, Jettison::Sim::FrameId(kOriginSystem), kIphisGate) ==
+	    entt::null);
+
+	// Hauled with a spare tote of each aboard: the kit consumed and the services paid, the spare kept.
+	lots(1);
+	const std::vector<std::byte> saved = hosted.world.Save();
+	REQUIRE(haul(kAda, "Ship1", kIphis, kAriadne) == Result::Succeeded);
+	CHECK(hosted.Balance("Company1") == wealth - tuning.services);
+	World::Cargo &cargo = registry.get<World::Cargo>(ship);
+	REQUIRE(cargo.lots.size() == tuning.inputs.size());
+	for (const World::Lot &lot : cargo.lots)
+		CHECK(lot.totes == 1);
+	CHECK(hosted.Links() == links + 1);
+	const std::uint64_t tiryns = Jettison::Sim::FrameId(kOriginSystem);
+	const entt::entity there = Space::Gates::FindGate(registry, tiryns, kIphisGate);
+	const entt::entity hub = Space::Gates::FindGate(registry, tiryns, kAriadneGate);
+	REQUIRE(there != entt::null);
+	REQUIRE(hub != entt::null);
+	for (const entt::entity gate : {there, hub})
+	{
+		const World::GateFare &fare = registry.get<const World::GateFare>(gate);
+		CHECK(fare.moongate);
+		CHECK(fare.companyId == "Company1");
+		CHECK(fare.operatorId.empty());
+		CHECK(fare.scaleBps == 10'000);
+	}
+
+	// Its link's usual passage is a moongates': the farther planet's distance from the star.
+	const Space::StarSystem &tirynsSystem = content.systems[hosted.SystemIndex(kOriginSystem)];
+	const double metres = std::max(
+	    tirynsSystem.bodies[static_cast<std::size_t>(tirynsSystem.Find(kIphis))].orbit.semiMajorAxis,
+	    tirynsSystem.bodies[static_cast<std::size_t>(tirynsSystem.Find(kAriadne))].orbit.semiMajorAxis);
+	const auto link = Jettison::Transit::Through(registry, {tiryns, std::string{kIphisGate}});
+	REQUIRE(link);
+	CHECK(
+	    registry.get<const Jettison::Transit::Link>(link->link).seconds ==
+	    doctest::Approx(Space::PassageWithin(content.galaxy, metres).seconds));
+
+	// Planned from Ariadne to Keleos by its stargate, Iphis's moongate is a moongate's toll for the two
+	// gates' distance now, scaled by its owner: Ada sets it from a tenth to ten, Bea cannot. (Iphis is
+	// the farthest planet, so its passage the longest: an ordinary journey still goes by Brontes or
+	// Elektra, and the plan is held to this route.)
+	const std::vector<std::string> route{std::string{kAriadneGate}, "GateIphisKeleos"};
+	const auto planned = [&]
+	{
+		const auto way = Manifest::Travel::Plan(
+		    registry, content, registry.get<const Jettison::Sim::InFrame>(ship).frame,
+		    registry.get<const Jettison::Sim::Transform>(ship).position,
+		    registry.get<const World::Ship>(ship).dockedAt, kKeleos, false, ship, route);
+		REQUIRE(way);
+		REQUIRE(way->jumps.size() == 2);
+		CHECK(way->jumps[0].gate == kAriadneGate);
+		CHECK(way->jumps[0].arrivalGate == kIphisGate);
+		CHECK(way->jumps[1].gate == "GateIphisKeleos");
+		return way->jumps[0].toll;
+	};
+	const auto scale = [&](const Actor &actor, int scaleBps)
+	{
+		return hosted.Run(
+		    actor, Manifest::Travel::kSetFareScale,
+		    Manifest::Travel::SetFareScale{std::string{kAriadneGate}, scaleBps},
+		    Manifest::Travel::kVersion);
+	};
+	CHECK(scale(kBea, 20'000) == Result::NotAuthorised);
+	CHECK(scale(kAda, 999) == Result::InvalidQuantity);
+	CHECK(scale(kAda, 100'001) == Result::RateTooHigh);
+	const auto tollNow = [&](int scaleBps)
+	{
+		const double au = glm::distance(
+		                      registry.get<const Jettison::Sim::Transform>(there).position,
+		                      registry.get<const Jettison::Sim::Transform>(hub).position) /
+		                  Space::kMetresPerAu;
+		return std::llround(au * 125.0) * scaleBps / 10'000;
+	};
+	CHECK(planned() == tollNow(10'000));
+	for (const int scaleBps : {1000, 100'000})
+	{
+		REQUIRE(scale(kAda, scaleBps) == Result::Succeeded);
+		CHECK(planned() == tollNow(scaleBps));
+		CHECK(tollNow(scaleBps) > 0);
+	}
+
+	// A ship enters it at Ariadne's gate and comes out at Iphis's, in the seconds the distance then
+	// takes, and the same loaded from a save made on the lane.
+	hosted.world.Commands().Push(Space::EnterLane{{}, ship, std::string{kAriadneGate}});
+	const double apart = glm::distance(
+	    registry.get<const Jettison::Sim::Transform>(there).position,
+	    registry.get<const Jettison::Sim::Transform>(hub).position);
+	hosted.world.Step();
+	REQUIRE(registry.all_of<Space::OnLane>(ship));
+	CHECK(registry.get<const Space::OnLane>(ship).arrival == kIphisGate);
+	const double seconds = Space::PassageWithin(content.galaxy, apart).seconds;
+	const std::uint64_t arrives = registry.get<const Space::OnLane>(ship).arrivalStep;
+	CHECK(
+	    arrives == hosted.world.Clock().Step() - 1 +
+	                   Jettison::Time::StepsFor(
+	                       seconds, hosted.world.FixedStep(), Jettison::Time::StepRounding::Up, 1)
+	                       .value());
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	hosted.PassTo(arrives + 1);
+	loaded.PassTo(arrives + 1);
+	CHECK_FALSE(registry.all_of<Space::OnLane>(ship));
+	CHECK(
+	    glm::distance(
+	        registry.get<const Jettison::Sim::Transform>(ship).position,
+	        registry.get<const Jettison::Sim::Transform>(there).position) < 1000.0);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// The haul replayed from the save before it is the same world.
+	Hosted replayed;
+	replayed.world.Load(saved);
+	REQUIRE(
+	    replayed.Run(
+	        kAda, Company::kHaulMoongate,
+	        Company::HaulMoongate{"Ship1", std::string{kIphis}, std::string{kAriadne}}) ==
+	    Result::Succeeded);
+	CHECK(Space::Gates::FindGate(replayed.world.Registry(), tiryns, kIphisGate) != entt::null);
+	CHECK(replayed.Links() == links + 1);
+}
+
+
+TEST_CASE(
+    "A planet with a moongate, or a gate of the name its hauled one would take, is no site for a haul")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	REQUIRE(hosted.Go(kAda, "Ship1", kOrigin) == Result::Succeeded);
+	hosted.Fly("Ship1");
+	World::Cargo &cargo = registry.get<World::Cargo>(hosted.Find(Kind::Ship, "Ship1"));
+	for (const Content::ItemTotes &good : hosted.Contents().tuning.moongates.inputs)
+		cargo.lots.push_back({good.itemId, good.totes});
+	std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
+	const auto haul = [&](std::string_view planet, std::string_view partner)
+	{
+		return hosted.Run(
+		    kAda, Company::kHaulMoongate,
+		    Company::HaulMoongate{"Ship1", std::string{planet}, std::string{partner}});
+	};
+
+	// A gate that leads nowhere, standing in the name Iphis's moongate would take (L11's gate sites).
+	Space::Body site;
+	site.name = std::string{kIphisGate};
+	site.kind = Space::BodyKind::JumpPoint;
+	site.parent = std::string{kIphis};
+	site.radius = 500.0;
+	site.orbit.semiMajorAxis = 1.4e7;
+	site.orbit.meanAnomalyAtEpoch = 1.0;
+	(void)hosted.services.fleet.Gates().AddSite(
+	    hosted.world, Jettison::Sim::FrameId(kOriginSystem), site);
+	CHECK(haul(kIphis, kAriadne) == Result::SiteTaken);
+	CHECK(hosted.Links() == 0);
+
+	// A planet with a moongate already.
+	CHECK(haul("PlanetBrontes", kAriadne) == Result::SiteTaken);
+	CHECK(hosted.Links() == 0);
+}

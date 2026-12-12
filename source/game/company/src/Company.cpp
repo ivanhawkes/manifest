@@ -1737,6 +1737,10 @@ void RegisterTypes()
 		RegisterType<SetPairOutage>("Manifest.Company.SetPairOutage")
 		    .Field<&SetPairOutage::expeditionId>("expeditionId", kSaved)
 		    .Field<&SetPairOutage::hours>("hours", kSaved);
+		RegisterType<HaulMoongate>("Manifest.Company.HaulMoongate")
+		    .Field<&HaulMoongate::shipId>("shipId", kSaved)
+		    .Field<&HaulMoongate::planetId>("planetId", kSaved)
+		    .Field<&HaulMoongate::partnerPlanetId>("partnerPlanetId", kSaved);
 		return true;
 	}();
 	(void)registered;

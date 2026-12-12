@@ -128,11 +128,10 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		};
 		metres = glm::distance(place(command.jumpPoint), place(exit->arrival));
 	}
-	// A joined pair's are its link's own.
 	const double seconds =
-	    exit->lane == Space::kJoinedLink
-	        ? exit->transitSeconds
-	        : Space::PassageOf(*m_galaxy, m_galaxy->lanes[exit->lane], metres).seconds;
+	    Space::PassageOf(
+	        *m_galaxy, *exit, static_cast<std::size_t>(system - m_galaxy->systems.begin()), metres)
+	        .seconds;
 	const OnLane lane{
 	    inSystem->frame, command.jumpPoint, destination, std::string{exit->arrival},
 	    world.Clock().Step() +

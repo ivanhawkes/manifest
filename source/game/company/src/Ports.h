@@ -36,7 +36,8 @@ void RegisterConcessions(
     const Content::ContentSet &content, Observed observed);
 
 // Registers FundExpedition, DeliverExpedition and LaunchExpedition (L09), SetPairBans and
-// SetPairOutage (L10), and CancelExpedition, ExtendExpedition and RaiseExpeditionCap (L88), and returns
+// SetPairOutage (L10), CancelExpedition, ExtendExpedition and RaiseExpeditionCap (L88) and HaulMoongate
+// (L35, a gate site and a link added to a running world, as an opened pair's are), and returns
 // what advances the expeditions as the running clock is observed. The identities, the fleet and the
 // content must outlive the world.
 Observed RegisterExpeditions(

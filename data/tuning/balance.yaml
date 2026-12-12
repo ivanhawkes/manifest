@@ -468,6 +468,20 @@ expeditions:
   deadlineDays: 45
   priorityPremium: 0.5
 
+# A moongate pair hauled out to a planet with none (L35, D-169): a tenth of a stargate pair's services, and a kit
+# of 142 totes, of the same goods in the stargate gate's proportions but for the fusion pellets (the hauler tows
+# the gates by its own drive), so that a lone trader's 160-totes hold carries it in one load. The hauler's company
+# pays the services and carries the kit to a dock in the system.
+moongates:
+  services: 400000
+  inputs:
+    - {itemId: ItemSteel, totes: 90}
+    - {itemId: ItemMachinery, totes: 25}
+    - {itemId: ItemElectronics, totes: 9}
+    - {itemId: ItemRobots, totes: 6}
+    - {itemId: ItemTitanium, totes: 9}
+    - {itemId: ItemCopperWire, totes: 3}
+
 # A generated frontier (L12, D-167). The map grows as players crowd it: at the end of every intervalDays, while
 # the world has fewer people than peoplePerShip for each ship, a star system is generated edgeLightYears past the
 # farthest from the galaxy's middle, of one to mostPlanets planets, each with a gate site and an empty frontier

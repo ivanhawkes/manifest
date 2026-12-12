@@ -88,8 +88,12 @@ struct Passage
 
 Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres);
 
+// What a ship entering a lane within a system takes and pays, its ends so many metres apart: the
+// galaxy's seconds and toll for each astronomical unit.
+Passage PassageWithin(const Galaxy &galaxy, double metres);
+
 // An Exit's lane for a link joined while the world runs (Jettison::Transit::Link), not one of the
-// galaxy's: a stargate pair an expedition opened (L09).
+// galaxy's: a stargate pair an expedition opened (L09), or a moongate pair hauled out (L35).
 inline constexpr std::size_t kJoinedLink = std::numeric_limits<std::size_t>::max();
 
 // A way out of a system: a lane, or a joined link, seen from the end in that system.
@@ -107,6 +111,10 @@ struct Exit
 	double transitSeconds{0.0};
 	std::int64_t toll{0};
 };
+
+// What a ship entering the exit from the system takes and pays, its ends so many metres apart: within
+// the system (a moongates' lane, or link) PassageWithin; otherwise the exit's own.
+Passage PassageOf(const Galaxy &galaxy, const Exit &exit, std::size_t system, double metres);
 
 // Checks the graph and fills in the ends' system indices: at least one system; system names unique and
 // not empty; each lane's ends in systems the galaxy lists, two different systems unless the galaxy
@@ -134,8 +142,10 @@ std::optional<Exit> ExitThrough(const Galaxy &galaxy, std::size_t system, std::s
 // The lane leaving the system through that jump point, or else the link joined there in the registry
 // (Jettison::Transit::Through; a link's ends are a system's Jettison::Sim::FrameId and a jump point),
 // of lane kJoinedLink, its seconds the link's and its toll the galaxy's for the light years between
-// its systems. None for neither, or a link to a system the galaxy does not have. Its views are into
-// the galaxy and the registry's link, which outlive it.
+// its systems; for a link within the system (a moongates'), the link's seconds are its usual passage,
+// and its toll the galaxy's for the astronomical units they stand for. None for neither, or a link to a
+// system the galaxy does not have. Its views are into the galaxy and the registry's link, which outlive
+// it.
 std::optional<Exit> ExitThrough(
     const Galaxy &galaxy, const entt::registry &links, std::size_t system, std::string_view jumpPoint);
 

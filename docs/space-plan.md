@@ -16,7 +16,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | [L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
 | [L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
 | [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
-| [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
+| [L35](kanban/03-done/space/p3-ft-l35-moongates.md) | Moongates |
 | [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
 | [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate refinements |
 
@@ -371,8 +371,9 @@ The tests each task must add. L09's are in its card.
 <a id="l35"></a>
 
 A moongate works as a stargate does but joins the planets of one star system
-([D-132](decision-ledger.md#d-132)). What is decided, what is proposed and the steps are in
-[L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
+([D-132](decision-ledger.md#d-132)), and one is hauled out to a planet with none ([D-169](decision-ledger.md#d-169)).
+Built (2026-12-12); what was decided and built is in [L35](kanban/03-done/space/p3-ft-l35-moongates.md), and how
+it works in [travel](travel.md#hauled-moongates).
 
 The fixture systems' "moon gates" (`halcyon.yaml`, `vesper.yaml`) are not moongates: they are lane
 ends that orbit a planet rather than the star.

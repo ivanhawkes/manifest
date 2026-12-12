@@ -598,6 +598,65 @@ TEST_CASE(
 
 
 TEST_CASE(
+    "A moongate's controller, a player, sets its fare from a tenth to ten times, and the next ship "
+    "pays it")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, "stargates"};
+	entt::registry &registry = hosted.world.Registry();
+	registry
+	    .get<World::Organisation>(
+	        hosted.services.identities.Find(Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	    .principalId = kAda.id;
+	hosted.SetBalance(1'000'000);
+	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
+	const std::uint64_t alba = Jettison::Sim::FrameId("SystemAlba");
+	const auto place = [&](std::string_view gate)
+	{
+		return registry
+		    .get<const Jettison::Sim::Transform>(Space::Gates::FindGate(registry, alba, gate))
+		    .position;
+	};
+	const auto tollAt = [&](int scaleBps)
+	{
+		const double au =
+		    glm::distance(place("MoongatePhestosBriseis"), place("MoongateBriseisPhestos")) /
+		    Space::kMetresPerAu;
+		return std::llround(au * 125.0) * scaleBps / 10'000;
+	};
+	const auto planned = [&]
+	{
+		const std::optional<Travel::Itinerary> way =
+		    Travel::Plan(registry, hosted.fleet->Content(), alba, {}, kPhestos, kBriseis);
+		REQUIRE(way);
+		REQUIRE(way->jumps.size() == 1);
+		return way->jumps[0].toll;
+	};
+	const auto scale = [&](int scaleBps)
+	{
+		return hosted.Run(
+		    kAda, Travel::kSetFareScale, Travel::kVersion,
+		    Travel::SetFareScale{"MoongatePhestosBriseis", scaleBps});
+	};
+	CHECK(planned() == tollAt(10'000));
+
+	// From a tenth to ten times, each the toll of the next journey, its entering end's alone.
+	for (const int scaleBps : {1000, 100'000})
+	{
+		REQUIRE(scale(scaleBps) == Result::Succeeded);
+		CHECK(planned() == tollAt(scaleBps));
+	}
+	CHECK(scale(999) == Result::InvalidQuantity);
+	CHECK(scale(100'001) == Result::RateTooHigh);
+	CHECK(planned() == tollAt(100'000));
+	const std::int64_t fee = hosted.DockingFee(kBriseis);
+	const std::int64_t dear = tollAt(100'000);
+	REQUIRE(dear > 0);
+	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
+	CHECK(hosted.Balance() == 1'000'000 - fee - dear);
+}
+
+
+TEST_CASE(
     "A fare scale is refused to all but the operator's player and past its bounds, and it and the "
     "gate's owner are saved")
 {

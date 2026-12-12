@@ -2199,10 +2199,10 @@ std::optional<Itinerary> Plan(
 			if (jump.system == jump.arrivalSystem)
 			{
 				const std::optional<Space::Exit> exit =
-				    Space::ExitThrough(content.galaxy, jump.system, jump.gate);
+				    Space::ExitThrough(content.galaxy, registry, jump.system, jump.gate);
 				JETTISON_VERIFY(exit);
 				const Space::Passage passage = Space::PassageOf(
-				    content.galaxy, content.galaxy.lanes[exit->lane],
+				    content.galaxy, *exit, jump.system,
 				    glm::distance(registry.get<const Sim::Transform>(gate).position, left));
 				jump.transitSeconds = passage.seconds;
 				jump.toll = passage.toll;

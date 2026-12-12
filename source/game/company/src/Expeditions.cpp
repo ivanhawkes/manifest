@@ -1,8 +1,10 @@
 #include "Ports.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -56,6 +58,11 @@ constexpr double kMostOutageHours = 876'000.0;
 // How far round its planet a gate site an expedition makes (L11) is from the system's first jump point,
 // for each site the system has with it: the golden angle, so no two ever stand together.
 constexpr double kSiteTurn = 2.0 * std::numbers::pi * (2.0 - std::numbers::phi);
+
+// How far past its planet's last gate a hauled moongate's stands, in metres: as the content's gates do.
+constexpr double kGateSpacingMetres = 60'000.0;
+constexpr std::string_view kPlanetPrefix = "Planet";
+constexpr std::string_view kMoongatePrefix = "Moongate";
 
 struct ExpeditionRules
 {
@@ -344,6 +351,153 @@ Result Launched(
 	    project, registry.get<const Jettison::Sim::Transform>(gate));
 	registry.emplace_or_replace<Jettison::Sim::InFrame>(project, FrameId(originId));
 	Jettison::Transit::Depart(registry, project);
+	return Result::Succeeded;
+}
+
+
+// The jump points round the planet: its system's, and those added while the world runs.
+std::vector<const Space::Body *> GatesOf(
+    const entt::registry &registry, const Space::StarSystem &system, std::string_view planet)
+{
+	std::vector<const Space::Body *> gates;
+	const auto take = [&](const std::vector<Space::Body> &bodies)
+	{
+		for (const Space::Body &body : bodies)
+			if (body.kind == Space::BodyKind::JumpPoint && body.parent == planet)
+				gates.push_back(&body);
+	};
+	take(system.bodies);
+	if (const Space::GateSites *pSites = Space::SitesOf(registry, FrameId(system.name)))
+		take(pSites->sites);
+	return gates;
+}
+
+
+// Whether one of the planet's gates leads to another planet of its system.
+bool HasMoongate(
+    const entt::registry &registry, const ExpeditionRules &rules, std::size_t system,
+    const std::vector<const Space::Body *> &gates)
+{
+	return std::ranges::any_of(
+	    gates,
+	    [&](const Space::Body *pGate)
+	    {
+		    const std::optional<Space::Exit> exit =
+		        Space::ExitThrough(rules.content.galaxy, registry, system, pGate->name);
+		    return exit && exit->destination == system;
+	    });
+}
+
+
+// A moongate's site over the planet, past its last gate, named for the planet it leads to.
+Space::Body MoongateSite(
+    const Space::Body &model, std::string_view planet, std::string_view toward,
+    const std::vector<const Space::Body *> &gates)
+{
+	const auto bare = [](std::string_view name)
+	{ return name.starts_with(kPlanetPrefix) ? name.substr(kPlanetPrefix.size()) : name; };
+	Space::Body site = model;
+	site.name = std::format("{}{}{}", kMoongatePrefix, bare(planet), bare(toward));
+	site.parent = planet;
+	for (const Space::Body *pGate : gates)
+		site.orbit.meanAnomalyAtEpoch = std::max(
+		    site.orbit.meanAnomalyAtEpoch,
+		    pGate->orbit.meanAnomalyAtEpoch + kGateSpacingMetres / model.orbit.semiMajorAxis);
+	return site;
+}
+
+
+Result Hauled(
+    SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const HaulMoongate &haul)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, haul.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, rules.identities, actor.id, ship))
+		return Result::NotAuthorised;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	if (record.dockedAt.empty())
+		return Result::NotDocked;
+	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, record.dockedAt);
+	const Space::Galaxy &galaxy = rules.content.galaxy;
+	const int found = pVenue ? galaxy.Find(pVenue->systemId) : -1;
+	if (found < 0 || !(galaxy.secondsPerAu > 0.0))
+		return Result::UnknownTarget;
+	const auto index = static_cast<std::size_t>(found);
+	const Space::StarSystem &system = rules.content.systems[index];
+	const auto planetOf = [&](const std::string &name) -> const Space::Body *
+	{
+		const int at = system.Find(name);
+		return at >= 0 && system.bodies[static_cast<std::size_t>(at)].kind == Space::BodyKind::Planet
+		           ? &system.bodies[static_cast<std::size_t>(at)]
+		           : nullptr;
+	};
+	const Space::Body *pPlanet = planetOf(haul.planetId);
+	const Space::Body *pPartner = planetOf(haul.partnerPlanetId);
+	const Space::Body *pModel = ModelSite(system);
+	if (!pPlanet || !pPartner || !pModel)
+		return Result::UnknownTarget;
+	if (pPlanet == pPartner)
+		return Result::InvalidQuantity;
+	const std::vector<const Space::Body *> planetGates = GatesOf(registry, system, haul.planetId);
+	const std::vector<const Space::Body *> partnerGates =
+	    GatesOf(registry, system, haul.partnerPlanetId);
+	if (!HasMoongate(registry, rules, index, partnerGates))
+		return Result::UnknownTarget;
+	const std::array<Space::Body, 2> sites{
+	    MoongateSite(*pModel, haul.planetId, haul.partnerPlanetId, planetGates),
+	    MoongateSite(*pModel, haul.partnerPlanetId, haul.planetId, partnerGates)};
+	if (HasMoongate(registry, rules, index, planetGates) ||
+	    std::ranges::any_of(
+	        sites, [&](const Space::Body &site)
+	        { return Space::FindBody(system, registry, site.name) != nullptr; }))
+		return Result::SiteTaken;
+
+	const Content::MoongateTuning &tuning = rules.content.tuning.moongates;
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId));
+	if (account.balance < tuning.services)
+		return Result::InsufficientFunds;
+	World::Cargo &cargo = registry.get<World::Cargo>(ship);
+	const auto held = [&](const Content::ItemTotes &good)
+	{
+		const auto lot = std::ranges::find(cargo.lots, good.itemId, &World::Lot::itemId);
+		return lot != cargo.lots.end() && lot->totes >= good.totes;
+	};
+	if (!std::ranges::all_of(tuning.inputs, held))
+		return Result::InsufficientStock;
+
+	account.balance -= tuning.services;
+	for (const Content::ItemTotes &good : tuning.inputs)
+		std::ranges::find(cargo.lots, good.itemId, &World::Lot::itemId)->totes -= good.totes;
+	std::erase_if(cargo.lots, [](const World::Lot &lot) { return lot.totes == 0; });
+
+	// The planets' usual passage, the farther one's distance from the star, as a galaxy's moongates'
+	// are.
+	const double usualMetres = std::max(pPlanet->orbit.semiMajorAxis, pPartner->orbit.semiMajorAxis);
+	const std::uint64_t frame = FrameId(system.name);
+	const entt::entity first = rules.fleet.Gates().AddSite(world, frame, sites[0]);
+	const entt::entity second = rules.fleet.Gates().AddSite(world, frame, sites[1]);
+	(void)Jettison::Transit::Join(
+	    registry, {{frame, sites[0].name},
+	               {frame, sites[1].name},
+	               Space::PassageWithin(galaxy, usualMetres).seconds});
+	for (const auto &[gate, site] : {std::pair{first, &sites[0]}, std::pair{second, &sites[1]}})
+		registry.emplace<World::GateFare>(
+		    gate, World::GateFare{
+		              .gateId = site->name,
+		              .operatorId = {},
+		              .moongate = true,
+		              .companyId = record.companyId});
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "moongate-hauled",
+	        .companyId = record.companyId,
+	        .shipId = haul.shipId,
+	        .placeId = haul.planetId,
+	        .toId = haul.partnerPlanetId,
+	        .credits = -tuning.services});
 	return Result::Succeeded;
 }
 
@@ -660,6 +814,10 @@ Observed RegisterExpeditions(
 	    std::string{kSetPairOutage}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetPairOutage &set)
 	    { return Outaged(target, *rules, actor, set); });
+	requests.Register<HaulMoongate>(
+	    std::string{kHaulMoongate}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const HaulMoongate &haul)
+	    { return Hauled(target, *rules, actor, haul); });
 	return [rules](SimWorld &target) { Advance(target, *rules); };
 }
 } // namespace Manifest::Company

@@ -104,12 +104,25 @@ void Resolve(Galaxy &galaxy)
 }
 
 
+Passage PassageWithin(const Galaxy &galaxy, double metres)
+{
+	const double au = metres / kMetresPerAu;
+	return {au * galaxy.secondsPerAu, std::llround(au * static_cast<double>(galaxy.tollPerAu))};
+}
+
+
 Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres)
 {
 	if (lane.a.systemIndex != lane.b.systemIndex)
 		return {lane.transitSeconds, lane.toll};
-	const double au = metres / kMetresPerAu;
-	return {au * galaxy.secondsPerAu, std::llround(au * static_cast<double>(galaxy.tollPerAu))};
+	return PassageWithin(galaxy, metres);
+}
+
+
+Passage PassageOf(const Galaxy &galaxy, const Exit &exit, std::size_t system, double metres)
+{
+	return exit.destination == system ? PassageWithin(galaxy, metres)
+	                                  : Passage{exit.transitSeconds, exit.toll};
 }
 
 
@@ -182,10 +195,20 @@ std::optional<Exit> ExitThrough(
 	const auto &link = links.get<const Jettison::Transit::Link>(hop->link);
 	const Jettison::Transit::Place &far = link.a == hop->from ? link.b : link.a;
 	const auto destination = static_cast<std::size_t>(there - galaxy.systems.begin());
+
+	// A link within the system, a moongates', is priced by the AU its seconds stand for, at the usual
+	// distance it was joined at.
+	const double usualAu = galaxy.secondsPerAu > 0.0 ? link.seconds / galaxy.secondsPerAu : 0.0;
 	return Exit{
-	    kJoinedLink, jumpPoint, destination, far.name, link.seconds,
-	    std::llround(
-	        LightYears(galaxy, system, destination) * static_cast<double>(galaxy.tollPerLightYear))};
+	    kJoinedLink,
+	    jumpPoint,
+	    destination,
+	    far.name,
+	    link.seconds,
+	    destination == system ? std::llround(usualAu * static_cast<double>(galaxy.tollPerAu))
+	                          : std::llround(
+	                                LightYears(galaxy, system, destination) *
+	                                static_cast<double>(galaxy.tollPerLightYear))};
 }
 
 

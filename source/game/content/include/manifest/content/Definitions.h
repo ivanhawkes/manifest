@@ -566,6 +566,14 @@ struct ExpeditionTuning
 	double priorityPremium{0.0};
 };
 
+// A moongate pair hauled out to a planet with none (L35, D-169): the credits its company pays for the
+// haul, at the dock, and the kit the hauler carries, consumed.
+struct MoongateTuning
+{
+	std::int64_t services{0};
+	std::vector<ItemTotes> inputs;
+};
+
 // A frontier generated while the world runs (L12, D-167): at the end of every intervalDays, while the
 // world has fewer people than peoplePerShip for each ship, a star system is generated edgeLightYears
 // beyond the farthest from the galaxy's middle, of one to mostPlanets planets (at most
@@ -813,6 +821,7 @@ struct TuningDefinition
 	ColonyTuning colony;
 	ExpeditionTuning expeditions;
 	FrontierTuning frontier;
+	MoongateTuning moongates;
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
 	RanksTuning ranks;
