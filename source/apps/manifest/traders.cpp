@@ -568,5 +568,10 @@ int main(int argc, char **argv)
 		std::fputs(std::format("{}\n", error.what()).c_str(), stderr);
 		return 1;
 	}
+	catch (...)
+	{
+		std::fputs("an exception of an unknown type\n", stderr);
+		return 1;
+	}
 	return 0;
 }

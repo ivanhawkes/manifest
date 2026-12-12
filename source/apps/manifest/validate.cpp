@@ -74,9 +74,14 @@ int main(int argc, char **argv)
 	}
 
 	// Content that would not start (Jettison::Host::StartupError), or the default that cannot be found.
-	catch (const std::runtime_error &error)
+	catch (const std::exception &error)
 	{
 		Log(Severity::Error, kValidate, "{}", error.what());
+		return 1;
+	}
+	catch (...)
+	{
+		Log(Severity::Error, kValidate, "an exception of an unknown type");
 		return 1;
 	}
 	return 0;

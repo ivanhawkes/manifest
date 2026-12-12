@@ -496,5 +496,10 @@ int main(int argc, char **argv)
 		Jettison::Core::Log(Severity::Error, kManifest, "{}", error.what());
 		return 1;
 	}
+	catch (...)
+	{
+		Jettison::Core::Log(Severity::Error, kManifest, "an exception of an unknown type");
+		return 1;
+	}
 	return 0;
 }

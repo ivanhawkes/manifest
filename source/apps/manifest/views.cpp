@@ -135,5 +135,10 @@ int main(int argc, char **argv)
 		Jettison::Core::Log(Jettison::Core::Severity::Error, kViews, "{}", error.what());
 		return 1;
 	}
+	catch (...)
+	{
+		Jettison::Core::Log(Jettison::Core::Severity::Error, kViews, "an exception of an unknown type");
+		return 1;
+	}
 	return 0;
 }

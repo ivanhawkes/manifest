@@ -33,9 +33,14 @@ int main(int argc, char **argv)
 		Manifest::Tui::ManifestTui repl{content, transcript};
 		repl.Run();
 	}
-	catch (const std::runtime_error &error)
+	catch (const std::exception &error)
 	{
 		std::fputs(std::format("{}\n", error.what()).c_str(), stderr);
+		return 1;
+	}
+	catch (...)
+	{
+		std::fputs("an exception of an unknown type\n", stderr);
 		return 1;
 	}
 	return 0;

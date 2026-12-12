@@ -343,4 +343,9 @@ int main(int argc, char **argv)
 		Jettison::Core::Log(Jettison::Core::Severity::Error, kBot, "{}", error.what());
 		return 1;
 	}
+	catch (...)
+	{
+		Jettison::Core::Log(Jettison::Core::Severity::Error, kBot, "an exception of an unknown type");
+		return 1;
+	}
 }

@@ -148,6 +148,11 @@ int main(int argc, char **argv)
 			std::cerr << std::format("{}: {}\n", argv[0], error.what());
 			return EXIT_FAILURE;
 		}
+		catch (...)
+		{
+			std::cerr << std::format("{}: an exception of an unknown type\n", argv[0]);
+			return EXIT_FAILURE;
+		}
 		std::unique_ptr<Jettison::Host::Game> world =
 		    Manifest::Host::MakeGame(options[kScenario].value.value_or(std::string{kDefaultScenario}));
 		Manifest::Client::ClientGame game{*world, std::move(picker)};
@@ -166,6 +171,11 @@ int main(int argc, char **argv)
 	catch (const std::exception &error)
 	{
 		std::cerr << std::format("{}: {}\n", argv[0], error.what());
+		return EXIT_FAILURE;
+	}
+	catch (...)
+	{
+		std::cerr << std::format("{}: an exception of an unknown type\n", argv[0]);
 		return EXIT_FAILURE;
 	}
 

@@ -236,6 +236,11 @@ int main(int argc, char **argv)
 		Log(error.what());
 		return 1;
 	}
+	catch (...)
+	{
+		Log("an exception of an unknown type");
+		return 1;
+	}
 
 	std::atomic<int> connections{0};
 	while (true)

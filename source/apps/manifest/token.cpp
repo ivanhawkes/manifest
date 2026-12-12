@@ -108,6 +108,11 @@ int main(int argc, char **argv)
 			std::fputs(std::format("{}\n", error.what()).c_str(), stderr);
 			return 1;
 		}
+		catch (...)
+		{
+			std::fputs("an exception of an unknown type\n", stderr);
+			return 1;
+		}
 	}
 
 	const bool named = all.size() >= 2 && all[0] == "--tokens";
@@ -125,6 +130,11 @@ int main(int argc, char **argv)
 	catch (const std::exception &error)
 	{
 		std::fputs(std::format("{}\n", error.what()).c_str(), stderr);
+		return 1;
+	}
+	catch (...)
+	{
+		std::fputs("an exception of an unknown type\n", stderr);
 		return 1;
 	}
 	return 0;
