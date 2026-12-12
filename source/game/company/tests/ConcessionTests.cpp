@@ -963,7 +963,7 @@ TEST_CASE("Extraction needs labour: its wages are paid with the wage tax withhel
 	// Half its labour in robots: half the people it needs, and half the wages.
 	staffed.Load("Ship1", {{tuning.robotItem, most / 2}});
 	REQUIRE(staffed.Equip(kAda, "Extraction1", "Ship1") == Result::Succeeded);
-	staffed.Region().population = static_cast<double>(tuning.workers / 2);
+	staffed.Region().population = static_cast<double>(tuning.workers) / 2.0;
 	staffed.PassTo(World::LastStepOf(staffed.world.Clock().Step(), hourSteps));
 	staffed.Step();
 	CHECK(staffed.Deposits().reserves[0].totes == left - 1);

@@ -582,7 +582,7 @@ TEST_CASE("A larger hull's bank is exchanged a tank at a time, every kilogram ke
 	// What is refused writes nothing: another's ship, too little for the fee, every tank full, and the
 	// warehouse's room all held for the company's orders.
 	const World::LifeSupport refilled = hosted.Support("Ship3");
-	const World::Stock brokered = broker();
+	const World::Stock &brokered = broker();
 	CHECK(hosted.Service(kAda, kExchange, "Ship9") == Result::UnknownTarget);
 	CHECK(hosted.Service(kBea, kExchange, "Ship3") == Result::NotAuthorised);
 	hosted.Record("Ship3").dockedAt = "VenueThingvellir";
