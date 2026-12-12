@@ -1327,9 +1327,14 @@ std::int64_t ValueAdded(const Rules &rules, const Row &row)
 }
 
 
+// As many runs of a recipe as a batch plans.
+constexpr std::uint64_t kPlannedRuns = std::numeric_limits<std::uint64_t>::max();
+
+
 // A new batch of the row, not yet funded: none when it cannot be one. About batchSeconds of the
-// row's rate, in whole totes, at least one, or in whole runs of its recipe.
-std::optional<World::Batch> Plan(const Rules &rules, const Row &row)
+// row's rate, in whole totes, at least one, or in whole runs of its recipe, at least one and at most
+// the runs given.
+std::optional<World::Batch> Plan(const Rules &rules, const Row &row, std::uint64_t runs = kPlannedRuns)
 {
 	const double unitsPerTote = rules.unitsPerTote.at(row.itemId);
 	const double perDayTotes = row.perDay / unitsPerTote;
@@ -1337,7 +1342,10 @@ std::optional<World::Batch> Plan(const Rules &rules, const Row &row)
 	    row.pRecipe == nullptr ? 1.0 : static_cast<double>(row.pRecipe->outputs.front().totes);
 	const double totes =
 	    run *
-	    std::max(1.0, std::round(perDayTotes * rules.production.batchSeconds / kSecondsPerDay / run));
+	    std::min(
+	        static_cast<double>(std::max<std::uint64_t>(runs, 1)),
+	        std::max(
+	            1.0, std::round(perDayTotes * rules.production.batchSeconds / kSecondsPerDay / run)));
 	if (!std::isfinite(totes) || totes > static_cast<double>(Core::kMaxWarehouseTotes))
 		return std::nullopt;
 	World::Batch batch;
@@ -1403,26 +1411,39 @@ bool Glutted(
 }
 
 
+// The batch the row starts with what the held function says the employer holds of each input at the
+// row's venue: the planned one, or the whole runs of its recipe those cover, none with none.
+template <typename Held>
+std::optional<World::Batch> Startable(const Rules &rules, const Row &row, Held held)
+{
+	std::uint64_t runs = kPlannedRuns;
+	if (row.pRecipe != nullptr)
+		for (const Content::ItemTotes &input : row.pRecipe->inputs)
+			runs = std::min(runs, held(input.itemId) / std::max<std::uint64_t>(input.totes, 1));
+	return runs == 0 ? std::nullopt : Plan(rules, row, runs);
+}
+
+
 // A new batch of the row, its wages reserved from the employer's account and its inputs used from its
-// holdings at the row's venue: none when it cannot fund them, lacks one, or is not selling what it
-// makes.
+// holdings at the row's venue: the planned batch, or as many whole runs of its recipe as it holds the
+// inputs of; none when it cannot fund them, holds none, or is not selling what it makes.
 std::optional<World::Batch> Start(
     SimWorld &world, Ledger &ledger, const Rules &rules, const Economy &economy, const Row &row)
 {
 	const std::string &regionId = economy.regionId;
-	std::optional<World::Batch> batch = Plan(rules, row);
-	if (!batch || !Workable(world.Registry(), rules, regionId, row) ||
+	const std::optional<World::Batch> planned = Plan(rules, row);
+	if (!planned || !Workable(world.Registry(), rules, regionId, row) ||
 	    Glutted(
-	        world.Registry(), rules, economy, row, batch->totes,
+	        world.Registry(), rules, economy, row, planned->totes,
 	        ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available))
 		return std::nullopt;
+	std::optional<World::Batch> batch = Startable(
+	    rules, row, [&](const std::string &itemId)
+	    { return ledger.Holding(Kind::Employer, regionId, row.venueId, itemId).available; });
 	World::Account &account = ledger.Account(Kind::EmployerAccount, regionId);
-	if (account.balance < batch->wages)
+	if (!batch || account.balance < batch->wages)
 		return std::nullopt;
 	const std::vector<Content::ItemTotes> inputs = InputsOf(row, *batch);
-	for (const Content::ItemTotes &input : inputs)
-		if (ledger.Holding(Kind::Employer, regionId, row.venueId, input.itemId).available < input.totes)
-			return std::nullopt;
 	for (const Content::ItemTotes &input : inputs)
 	{
 		ledger.Holding(Kind::Employer, regionId, row.venueId, input.itemId).available -= input.totes;
@@ -1677,81 +1698,100 @@ std::uint64_t BuyTotes(
 }
 
 
-// Each employer buys what its recipes' next batches lack at their venues, all of a batch's inputs at
-// once or none: only when the asks resting there now supply all of it, and that with their fees and the
-// batch's wages costs no more than its output fetches now from the bids there at or over its sale
-// floor, net of fees. So an input never waits on a deeper book, and what it spends on a batch is
-// covered by a sale it could make. It keeps back the wages of the batches it has under way and the next
-// one's.
+// Whether the employer is done buying for the batch of the row: it holds all its inputs past what the
+// rows before claim, or has bought what it lacks, all at once. It buys only when the asks resting at
+// the venue now supply all of it, and that with their fees and the batch's wages costs no more than its
+// output fetches now from the bids there at or over its sale floor, net of fees, keeping back the wages
+// of the batches under way and the batch's own. So an input never waits on a deeper book, and what it
+// spends on a batch is covered by a sale it could make.
+bool Bought(
+    SimWorld &world, const Rules &rules, const Economy &economy, const Row &row,
+    const World::Batch &batch, std::int64_t floor,
+    const std::map<std::pair<std::string, std::string>, std::uint64_t> &claimed, std::int64_t wages)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t step = world.Clock().Step();
+	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+	const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
+	std::vector<std::pair<std::string, std::uint64_t>> lacking;
+	for (const Content::ItemTotes &input : InputsOf(row, batch))
+	{
+		const auto before = claimed.find({row.venueId, input.itemId});
+		const std::uint64_t used = before == claimed.end() ? 0 : before->second;
+		const std::uint64_t held = Available(registry, employer, row.venueId, input.itemId);
+		if (held < used + input.totes)
+			lacking.emplace_back(input.itemId, used + input.totes - std::max(held, used));
+	}
+	if (lacking.empty())
+		return true;
+
+	// Each lacking input's walk of the asks, the limit of the dearest it takes, and what a buy at that
+	// limit reserves.
+	std::vector<std::int64_t> limits;
+	std::int64_t cost = 0;
+	__int128 reserved = 0;
+	for (const auto &[itemId, totes] : lacking)
+	{
+		const double units = rules.unitsPerTote.at(itemId);
+		const Walked bought = Walk(
+		    Makers(registry, row.venueId, itemId, Side::Buy, step), Side::Buy,
+		    std::numeric_limits<std::int64_t>::max(), totes, units, rules.feeBps);
+		const std::optional<std::int64_t> perTote = PerTote(bought.limit, units, rules.feeBps);
+		if (bought.totes < totes || !perTote || bought.credits > Core::kMaxCredits - cost)
+			return false;
+		limits.push_back(bought.limit);
+		cost += bought.credits;
+		reserved += static_cast<__int128>(*perTote) * totes;
+	}
+	const Walked sold = Walk(
+	    Makers(registry, row.venueId, row.itemId, Side::Sell, step), Side::Sell, floor, batch.totes,
+	    rules.unitsPerTote.at(row.itemId), rules.feeBps);
+	const std::int64_t spendable =
+	    registry.get<const World::Account>(account).balance - wages - batch.wages;
+	if (cost > sold.credits - batch.wages || reserved > spendable)
+		return false;
+
+	// A buy short of its walk is one its warehouse is too full for, which a later sale makes room in.
+	for (std::size_t at = 0; at < lacking.size(); ++at)
+		(void)BuyTotes(
+		    world, rules, Kind::Employer, economy.regionId, row.venueId, lacking[at].first,
+		    lacking[at].second, limits[at],
+		    registry.get<const World::Account>(account).balance - wages);
+	return true;
+}
+
+
+// Each employer buys what its recipes' next batches lack at their venues (Bought): the planned batch's
+// inputs, or fewer of its runs while the asks there lack those or the bids do not pay for them, down to
+// one. A broker's ladder shows half its target stock at a time, so a batch bigger than that is started
+// smaller rather than never.
 void Supply(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Supply");
 	entt::registry &registry = world.Registry();
-	const std::uint64_t step = world.Clock().Step();
 	for (const Economy &economy : rules.economies)
 	{
 		if (std::ranges::none_of(economy.made, [](const Row &row) { return row.pRecipe != nullptr; }))
 			continue;
-		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
-		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
-		const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
+		const std::int64_t wages = WagesKept(registry.get<const World::Production>(
+		    rules.identities.Require(Kind::Employer, economy.regionId)));
 
 		// What the rows before have of what is held, so two rows do not count one tote.
 		std::map<std::pair<std::string, std::string>, std::uint64_t> claimed;
 		for (const Row &row : economy.made)
 		{
-			const std::optional<World::Batch> batch = Plan(rules, row);
+			const std::optional<World::Batch> planned = Plan(rules, row);
 			const std::optional<std::int64_t> floor = SaleFloor(rules, row.itemId);
-			if (row.pRecipe == nullptr || !batch || !floor ||
+			if (row.pRecipe == nullptr || !planned || !floor ||
 			    !Workable(registry, rules, economy.regionId, row))
 				continue;
-			std::vector<std::pair<std::string, std::uint64_t>> lacking;
-			for (const Content::ItemTotes &input : InputsOf(row, *batch))
-			{
-				std::uint64_t &used = claimed[{row.venueId, input.itemId}];
-				const std::uint64_t wanted = used + input.totes;
-				const std::uint64_t held = Available(registry, employer, row.venueId, input.itemId);
-				if (held < wanted)
-					lacking.emplace_back(input.itemId, wanted - std::max(held, used));
-				used = wanted;
-			}
-			if (lacking.empty())
-				continue;
-
-			// Each lacking input's walk of the asks, the limit of the dearest it takes, and what a buy
-			// at that limit reserves.
-			std::vector<std::int64_t> limits;
-			std::int64_t cost = 0;
-			__int128 reserved = 0;
-			for (const auto &[itemId, totes] : lacking)
-			{
-				const double units = rules.unitsPerTote.at(itemId);
-				const Walked bought = Walk(
-				    Makers(registry, row.venueId, itemId, Side::Buy, step), Side::Buy,
-				    std::numeric_limits<std::int64_t>::max(), totes, units, rules.feeBps);
-				const std::optional<std::int64_t> perTote = PerTote(bought.limit, units, rules.feeBps);
-				if (bought.totes < totes || !perTote || bought.credits > Core::kMaxCredits - cost)
+			for (std::uint64_t runs = planned->totes / row.pRecipe->outputs.front().totes; runs > 0;
+			     --runs)
+				if (const std::optional<World::Batch> batch = Plan(rules, row, runs);
+				    batch && Bought(world, rules, economy, row, *batch, *floor, claimed, wages))
 					break;
-				limits.push_back(bought.limit);
-				cost += bought.credits;
-				reserved += static_cast<__int128>(*perTote) * totes;
-			}
-			const Walked sold = Walk(
-			    Makers(registry, row.venueId, row.itemId, Side::Sell, step), Side::Sell, *floor,
-			    batch->totes, rules.unitsPerTote.at(row.itemId), rules.feeBps);
-			const std::int64_t spendable =
-			    registry.get<const World::Account>(account).balance - wages - batch->wages;
-			if (limits.size() < lacking.size() || cost > sold.credits - batch->wages ||
-			    reserved > spendable)
-				continue;
-
-			// A buy short of its walk is one its warehouse is too full for, which a later sale makes
-			// room in.
-			for (std::size_t at = 0; at < lacking.size(); ++at)
-				(void)BuyTotes(
-				    world, rules, Kind::Employer, economy.regionId, row.venueId, lacking[at].first,
-				    lacking[at].second, limits[at],
-				    registry.get<const World::Account>(account).balance - wages);
+			for (const Content::ItemTotes &input : InputsOf(row, *planned))
+				claimed[{row.venueId, input.itemId}] += input.totes;
 		}
 	}
 }
@@ -2305,21 +2345,17 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 			    if (batch == production.batches.end())
 			    {
 				    const std::optional<World::Batch> planned = Plan(rules, row);
-				    due = planned &&
+				    const std::optional<World::Batch> startable = Startable(
+				        rules, row, [&](const std::string &itemId)
+				        { return Available(registry, employer, row.venueId, itemId); });
+				    due = planned && startable &&
 				          !Glutted(
 				              registry, rules, economy, row, planned->totes,
 				              Available(registry, employer, row.venueId, row.itemId)) &&
 				          registry.get<const World::Account>(
 				                      rules.identities.Require(Kind::EmployerAccount, economy.regionId))
-				                  .balance >= planned->wages &&
-				          Workable(registry, rules, economy.regionId, row) &&
-				          std::ranges::all_of(
-				              InputsOf(row, *planned),
-				              [&](const Content::ItemTotes &input)
-				              {
-					              return Available(registry, employer, row.venueId, input.itemId) >=
-					                     input.totes;
-				              });
+				                  .balance >= startable->wages &&
+				          Workable(registry, rules, economy.regionId, row);
 				    continue;
 			    }
 			    if (batch->progress >= batch->duration)

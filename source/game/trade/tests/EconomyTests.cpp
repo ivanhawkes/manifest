@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <limits>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -668,6 +669,39 @@ TEST_CASE(
 
 	// Bids for two fifths of the batch, which do not pay for its copper: none bought.
 	CHECK(bought(13, 64) == 0);
+}
+
+
+TEST_CASE("A recipe's batch bigger than the book pays for starts with the whole runs it does")
+{
+	// Two runs of a tote of copper to forty totes of medical supplies, and on offer a company's tote of
+	// copper at 2,000 credits a tonne and the broker's last at 25,000: the bids pay for one run alone.
+	const auto offered = []
+	{
+		ContentSet content = Recipe(1, false, 40);
+		content.tuning.production.batchSeconds = 1'200.0;
+		Entry(content, kBriseis, kCopper).stock = 1;
+		auto hosted = std::make_unique<Hosted>(std::move(content));
+		hosted->Offer(kBriseis, kCopper, 1, std::int64_t{2'000} * 1'000'000);
+		return hosted;
+	};
+	const auto pHosted = offered();
+	Hosted &hosted = *pHosted;
+	hosted.StepTo(60);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
+	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == 1);
+	hosted.world.Step();
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].totes == 40);
+	CHECK(production.batches[0].duration == 24'000);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+
+	// Steps passed over leave the bytes stepping does.
+	const auto pPassed = offered();
+	Manifest::Host::ForwardTo(pPassed->world, 300);
+	hosted.StepTo(300);
+	CHECK(pPassed->world.StateHash() == hosted.world.StateHash());
 }
 
 
