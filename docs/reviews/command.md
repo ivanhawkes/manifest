@@ -29,6 +29,7 @@ in the ledger. This removes the two lists that admission, execution and loading 
   save and replay separately. `source/game/command/tests/CommandTests.cpp:316` exercises the
   per-actor limit.
 - **Effort:** medium, in admission, ledger persistence and command tests, with a journal check.
+**Fixed 2026-12-12** in `edf7dbc` (an `ActorLedger` holds no pending requests: those from its last completed sequence to `next` are the world's queue's alone. A pending retry is answered from the queue, `Execute` checks a request is its actor's next pending sequence in admission's order, and `Prepare` checks the queue holds exactly each actor's pending sequences, in sequence and admission's order, each within the payload limit and readable. Tests: `command` checks a retry before and after a save answered once, a replay from a save with requests pending running each once, a 1,024-request queue across 32 actors through a save, a retry and a step, and the broken saves refused; every suite passes, with five state-hash pins moved by the save's bytes alone.)
 
 ### 2. [simplify] [medium] Native policies serialise a typed command and decode it twice to run it
 
