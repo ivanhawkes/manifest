@@ -63,12 +63,15 @@ enum class Kind
 	Colony,
 	// A company's stargate expedition (L09), by its issued ID, with its Stock while its equipment is
 	// delivered; in flight, its carrier.
-	Expedition
+	Expedition,
+	// A company's freight contract (L18), by its issued ID, its fee reserved in a TenderAccount and its
+	// carrier's bond in a BondAccount of the same ID.
+	Freight
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 26;
+inline constexpr std::size_t kKindCount = 27;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -282,6 +285,53 @@ struct Tender
 
 	bool operator==(const Tender &) const = default;
 };
+
+// A company's freight contract (L18, D-173): the shipper's goods at an origin venue, carried to a
+// destination venue by the company whose bid wins, on a tender's terms (D-101): the goods leave the
+// shipper's warehouse as it posts, its most fee reserved in its TenderAccount, and the winner's bond
+// held in its BondAccount, then goods are collected into the carrier's ship (collected, the totes the
+// ship has taken aboard, which keep their shipper) and delivered into the shipper's warehouse at the
+// destination (delivered), each delivery paying its share of the price (Owed). The goods are never in
+// the ship's Cargo, but occupy its hold (Chartered). Closed, it is kept for the record with the step
+// it closed at.
+struct Freight
+{
+	// The shipper.
+	std::string companyId;
+	std::string itemId;
+	std::string originId;
+	std::string destinationId;
+	std::uint64_t totes{0};
+
+	// The most fee, in whole credits.
+	std::int64_t budget{0};
+	std::uint64_t published{0};
+	std::uint64_t bidClose{0};
+	std::uint32_t deliveryDays{0};
+	TenderState state{TenderState::Open};
+	std::uint64_t closed{0};
+
+	// Posted at its bid close, as a tender's: why, and for an award its carrier company, the fee in
+	// whole credits, the bond in the BondAccount and the step its delivery closes at.
+	Award award{Award::None};
+	std::string carrierId{};
+	std::int64_t price{0};
+	std::int64_t bond{0};
+	std::uint64_t deliveryClose{0};
+
+	// The carrier's ship, fixed by its first collection; the totes collected and, of them, delivered.
+	std::string shipId{};
+	std::uint64_t collected{0};
+	std::uint64_t delivered{0};
+
+	bool operator==(const Freight &) const = default;
+};
+
+// What a freight's carrier is owed for the totes delivered, as a tender's supplier is.
+std::int64_t Owed(const Freight &freight);
+
+// The totes of live freight aboard the ship: collected and not yet delivered. They take its hold.
+std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId);
 
 // What a contracted tender's supplier is owed for the totes delivered, q of Q: its total T q / Q to
 // the nearest credit, a half up (D-101), T once every tote is delivered.
@@ -1660,6 +1710,8 @@ bool Operational(const Facilities &facilities, Content::FacilityKind kind);
 std::optional<std::string> Broken(const Project &project);
 
 std::optional<std::string> Broken(const Tender &tender);
+
+std::optional<std::string> Broken(const Freight &freight);
 
 std::optional<std::string> Broken(const Bid &bid);
 

@@ -8,8 +8,10 @@ manifest_add_module(procurement
 		command
 		trade
 	HEADERS
+		include/manifest/procurement/Freight.h
 		include/manifest/procurement/Procurement.h
 	SOURCES
+		src/Freight.cpp
 		src/Procurement.cpp
 	TESTS
 		tests/ProcurementTests.cpp

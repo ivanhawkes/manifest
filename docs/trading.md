@@ -166,6 +166,30 @@ fill transfers title as any does. On each day's last step `manifest.economy` tak
 for each tote still listed, in placement order, from the owner's account to the venue account. An owner who
 cannot pay a day's fee has that listing withdrawn instead, its totes back as available and nothing owed.
 
+### Freight contracts
+
+`Manifest.Freight.Post` ([D-173](decision-ledger.md#d-173)) offers totes of an item from the company's warehouse at one
+venue for carriage to another, its goods taken out of the holding and its most fee, in whole credits, moved from its
+account into the contract's own. It follows [a tender's life](governance.md#a-tenders-life) with the shipper in the
+region's place, in `Manifest.Freight.*` and `World::Freight`: its bid and delivery windows, its open limit, its bid
+limit and its closed ones kept are `procurement`'s tuning, and its states, award reasons, bids and accounts are a
+tender's (`TenderState`, `Award`, `World::Bid`, a `TenderAccount` and a `BondAccount` by the contract's ID).
+
+- **Bidding.** `Bid` and `Withdraw` are a tender's, a fee in place of a total and no influence. At the bid close
+  `manifest.freight` awards the lowest fee, then the earliest accepted, then the company's ID, whose company can fund
+  the bond, `procurement.performanceSecurityRate` of the fee rounded up; with none the contract is `Unawarded` and the
+  goods and fee go back. A shipper may `Cancel` an open contract before its bid close.
+- **Carriage.** `Collect` takes the goods aboard from the carrier's ship docked at the origin, as many as its hold has
+  room for, and the first collection fixes the contract's ship. They are never in the ship's `Cargo`, so only the
+  contract can move them, but they take its hold (`World::Chartered`), which `Load`, a policy's loading and a refit
+  count. `Deliver` unloads them from that ship docked at the destination into the shipper's holding there, as many as
+  its warehouse has room for, and pays the carrier the fee's share for the totes delivered, to the nearest credit; the
+  last tote returns the bond.
+- **Failure.** At the delivery close, or at the carrier's `Abandon`, a contract short of its totes is `Defaulted`: the
+  bond's share of the totes undelivered, rounded down, is forfeit to the shipper, the rest of the bond returns to the
+  carrier, the fee for what was not delivered returns to the shipper, and every tote not delivered, collected or not,
+  is back in the shipper's holding at the origin, those it has no room for lost.
+
 ### Who trades on the book
 
 Four kinds of owner place orders, all through the same reservation and matching path:
@@ -335,6 +359,9 @@ brokers:
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
 - A tote is too coarse for the densest goods: gold never trades until cases land
   ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
+- Freight contracts have no console verb, query or client screen yet, no NPC bids on them, and the goods
+  they carry cannot be lost to anything but a default (cargo loss and insurance are
+  [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
 - Consignment has no console verb or client screen yet, and its fee is the tuning's one rate, not the
   warehouse owner's ([D-098](decision-ledger.md#d-098)); an owner who cannot pay loses the listing, not the goods,
   until [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md) sells them.
@@ -362,6 +389,7 @@ in the ledger. The key ones:
   Administrator.
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
 - [D-171](decision-ledger.md#d-171): consignment listings, their caps and daily fee.
+- [D-173](decision-ledger.md#d-173): freight contracts, carried and paid on a tender's lifecycle.
 
 How the book was built is in the records:
 [order and settlement contract](history/stage-4-trading-plan.md#order-and-settlement-contract),
@@ -380,7 +408,8 @@ How the book was built is in the records:
 | A load's checks | `source/game/world/src/State.cpp`, `source/game/world/src/Identities.cpp` |
 | `MarketView`, `OrderView` | `source/game/query/include/manifest/query/Query.h` |
 | Console `trade`, `cancel`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
-| Tests | ctest `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
+| Freight contracts | `source/game/procurement/include/manifest/procurement/Freight.h`, `source/game/procurement/src/Freight.cpp`, `World::Freight` in `State.h` |
+| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
 
 The module also raises `Trade::Consumed` as whole totes leave the world (households, projects, life
 support, reaction mass): an event for presentation and the goods ledger, not state.

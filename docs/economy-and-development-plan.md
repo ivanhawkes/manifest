@@ -111,7 +111,7 @@ flowchart LR
   ([D-098](decision-ledger.md#d-098)).
 - Whether a public supply contract's price includes handling, and which delivery point passes
   ownership to the region and triggers payment.
-- Third-party custody: one company's goods carried in another's ship (freight,
+- Third-party custody: one company's goods carried in another's ship (freight, built as
   [L18](#l18-freight-contracts)).
 
 ## L50 Recipe production
@@ -197,11 +197,18 @@ and a central clearing house (needed only if futures go ahead).
 ### L18 Freight contracts
 
 A trader posts cargo to be carried between venues, and ship owners bid to carry it for a fee. A
-ship gets work without the capital to buy cargo. Queue: [L18](kanban/01-to-do/economy/p3-ft-l18-freight-contracts.md).
+ship gets work without the capital to buy cargo. Built 2026-12-12 as
+[L18](kanban/03-done/economy/p3-ft-l18-freight-contracts.md); decided in [D-074](decision-ledger.md#d-074) and
+[D-173](decision-ledger.md#d-173), how it works in [trading: freight contracts](trading.md#freight-contracts).
 
 - **Selected:** the cargo keeps its owner while a carrier has custody of it; the carrier sets its
   own rates ([D-098](decision-ledger.md#d-098)).
-- **Open:** posting, bidding, delivery deadlines and what happens when a delivery fails.
+- **Settled** (best guesses, 2026-12-12, for the user's review): a tender's lifecycle with the shipper in the
+  region's place, so posting, bidding, the bond, delivery windows and their bounds are the tender tuning's; the
+  carrier needs the tender's bond rate of its fee, never the goods' price; a failed delivery forfeits the bond's
+  share to the shipper and returns the goods to the origin.
+- **Open:** a console verb, a query and a client screen for freight; NPC carriers bidding on it; a carrier's
+  own rates posted ahead of a bid; cargo lost in carriage (insurance is [L23](#l23-cargo-insurance)).
 
 ### L19 Warehouse receipts
 

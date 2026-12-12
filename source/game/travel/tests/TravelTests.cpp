@@ -352,6 +352,7 @@ TEST_CASE(
 	        "manifest.expiry",
 	        "manifest.tenders",
 	        "manifest.projects",
+	        "manifest.freight",
 	        "manifest.economy",
 	        "manifest.brokers",
 	        "manifest.policy",

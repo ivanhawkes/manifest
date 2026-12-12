@@ -384,6 +384,12 @@ governs it pays `company.foundingPrice` into the region's public account, and a 
 [polity](#polity) the player directs governs the region. A player founds at most one. See [regions,
 governors and public projects](governance.md).
 
+### Freight contract
+
+A company's goods posted for carriage from one venue's warehouse to another (`World::Freight`, D-173): bid for as a
+[tender](#tender) is, by fee, carried in the winner's ship and paid as it is delivered. See [trading: freight
+contracts](trading.md#freight-contracts).
+
 ### Fusion pellets
 
 The torch's dear fuel, the good `ItemFusionPellets`, by the kilogram, refined at few stations. They

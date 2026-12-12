@@ -21,6 +21,7 @@
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/config/SimulationConfig.h>
+#include <manifest/procurement/Freight.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
@@ -1520,6 +1521,7 @@ void RegisterTypes()
 		    .Field<&Deliver::shipId>("shipId", kSaved);
 		RegisterType<Abandon>("Manifest.Procurement.Abandon")
 		    .Field<&Abandon::tenderId>("tenderId", kSaved);
+		Freight::RegisterTypes();
 		return true;
 	}();
 	(void)registered;
@@ -1603,5 +1605,6 @@ void Register(
 	     .before = {std::string{Trade::kEconomy}}},
 	    {.next = [rules](const SimWorld &target) { return WorkNext(target, *rules); },
 	     .skip = [](SimWorld &target, std::uint64_t passed, double) { WorkSkip(target, passed); }});
+	Freight::Register(world, requests, identities, content);
 }
 } // namespace Manifest::Procurement

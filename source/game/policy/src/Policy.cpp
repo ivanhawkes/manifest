@@ -334,7 +334,10 @@ std::uint64_t HoldRoom(
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const std::uint64_t hold =
 	    identities.Hold(record, registry.try_get<const World::Systems>(ship)).value_or(0);
-	return hold - std::min(hold, World::Carried(registry.get<const World::Cargo>(ship)));
+	return hold -
+	       std::min(
+	           hold, World::Carried(registry.get<const World::Cargo>(ship)) +
+	                     World::Chartered(registry, registry.get<const World::Identity>(ship).id));
 }
 
 

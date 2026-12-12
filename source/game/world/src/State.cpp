@@ -808,14 +808,77 @@ std::optional<std::string> Broken(const Tender &tender)
 }
 
 
-std::int64_t Owed(const Tender &tender)
+namespace
 {
-	if (tender.totes == 0)
+std::int64_t PaidFor(std::int64_t price, std::uint64_t delivered, std::uint64_t totes)
+{
+	if (totes == 0)
 		return 0;
 	return Jettison::Math::MulDiv(
-	           tender.price, static_cast<std::int64_t>(tender.delivered),
-	           static_cast<std::int64_t>(tender.totes), Jettison::Math::Round::HalfUp)
+	           price, static_cast<std::int64_t>(delivered), static_cast<std::int64_t>(totes),
+	           Jettison::Math::Round::HalfUp)
 	    .value();
+}
+} // namespace
+
+
+std::int64_t Owed(const Tender &tender)
+{
+	return PaidFor(tender.price, tender.delivered, tender.totes);
+}
+
+
+std::int64_t Owed(const Freight &freight)
+{
+	return PaidFor(freight.price, freight.delivered, freight.totes);
+}
+
+
+std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId)
+{
+	std::uint64_t aboard = 0;
+	for (const auto [entity, freight] : registry.view<const Freight>().each())
+		if (freight.state == TenderState::Awarded && freight.shipId == shipId)
+			aboard += freight.collected - freight.delivered;
+	return aboard;
+}
+
+
+std::optional<std::string> Broken(const Freight &freight)
+{
+	if (freight.companyId.empty() || freight.itemId.empty() || freight.originId.empty() ||
+	    freight.destinationId.empty() || freight.originId == freight.destinationId)
+		return "a freight names no company or item, or an origin that is not another venue than its "
+		       "destination";
+	if (freight.totes == 0 || freight.totes > Core::kMaxWarehouseTotes || freight.budget <= 0 ||
+	    freight.deliveryDays == 0)
+		return "a freight's totes, fee or delivery window is not above 0, or its totes past a "
+		       "warehouse's";
+	if (freight.bidClose <= freight.published)
+		return "a freight's bids close before it is posted";
+	const bool closed = freight.state != TenderState::Open && freight.state != TenderState::Awarded;
+	if (closed == (freight.closed == 0) || (closed && freight.closed < freight.published))
+		return "a freight closes before it is posted, or is open with a close";
+	const bool awarded = freight.state == TenderState::Awarded ||
+	                     freight.state == TenderState::Fulfilled ||
+	                     freight.state == TenderState::Defaulted;
+	if (awarded != (freight.award == Award::Lowest || freight.award == Award::PastUnbonded) ||
+	    (freight.state == TenderState::Unawarded) !=
+	        (freight.award == Award::NoBids || freight.award == Award::Unbonded))
+		return "a freight's award is not its state's";
+	if (awarded ? freight.carrierId.empty() || freight.price < 1 || freight.price > freight.budget ||
+	                  freight.bond < 0 || freight.deliveryClose <= freight.bidClose
+	            : !freight.carrierId.empty() || freight.price != 0 || freight.bond != 0 ||
+	                  freight.deliveryClose != 0)
+		return "a freight's award names no carrier, a fee past its most or a bond below 0, or one not "
+		       "awarded names one";
+	if (freight.delivered > freight.collected || freight.collected > (awarded ? freight.totes : 0) ||
+	    freight.shipId.empty() != (freight.collected == 0) ||
+	    (freight.state == TenderState::Fulfilled) != (awarded && freight.delivered == freight.totes))
+		return "a freight is collected more than its totes or before its award, delivered more than "
+		       "collected, names a ship before a collection, or is fulfilled other than when every "
+		       "tote is delivered";
+	return std::nullopt;
 }
 
 
@@ -876,6 +939,7 @@ void RegisterTypes()
 		    .Value<Kind::Clock>("Clock")
 		    .Value<Kind::Colony>("Colony")
 		    .Value<Kind::Expedition>("Expedition")
+		    .Value<Kind::Freight>("Freight")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1376,6 +1440,26 @@ void RegisterTypes()
 		    .Field<&Tender::bond>("bond", kSaved)
 		    .Field<&Tender::deliveryClose>("deliveryClose", kSaved)
 		    .Field<&Tender::delivered>("delivered", kSaved);
+		RegisterType<Freight>("Manifest.World.Freight")
+		    .Field<&Freight::companyId>("companyId", kSaved)
+		    .Field<&Freight::itemId>("itemId", kSaved)
+		    .Field<&Freight::originId>("originId", kSaved)
+		    .Field<&Freight::destinationId>("destinationId", kSaved)
+		    .Field<&Freight::totes>("totes", kSaved)
+		    .Field<&Freight::budget>("budget", kSaved)
+		    .Field<&Freight::published>("published", kSaved)
+		    .Field<&Freight::bidClose>("bidClose", kSaved)
+		    .Field<&Freight::deliveryDays>("deliveryDays", kSaved)
+		    .Field<&Freight::state>("state", kSaved)
+		    .Field<&Freight::closed>("closed", kSaved)
+		    .Field<&Freight::award>("award", kSaved)
+		    .Field<&Freight::carrierId>("carrierId", kSaved)
+		    .Field<&Freight::price>("price", kSaved)
+		    .Field<&Freight::bond>("bond", kSaved)
+		    .Field<&Freight::deliveryClose>("deliveryClose", kSaved)
+		    .Field<&Freight::shipId>("shipId", kSaved)
+		    .Field<&Freight::collected>("collected", kSaved)
+		    .Field<&Freight::delivered>("delivered", kSaved);
 		RegisterType<Bid>("Manifest.World.Bid")
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)

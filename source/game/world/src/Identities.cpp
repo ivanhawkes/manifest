@@ -32,7 +32,8 @@ std::string_view IssuedPrefix(Kind kind)
 		case Kind::Concession:
 		case Kind::Extraction:
 		case Kind::Colony:
-		case Kind::Expedition: return Jettison::Reflect::EnumName(kind);
+		case Kind::Expedition:
+		case Kind::Freight: return Jettison::Reflect::EnumName(kind);
 		default: return {};
 	}
 }
@@ -455,10 +456,49 @@ std::any Identities::Prepare(
 			        "the tender '{}' holds other than its bond, or is awarded to no company",
 			        identity.id));
 	}
+	for (const auto [entity, identity, freight] : loaded.view<const Identity, const Freight>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(freight))
+			reader.Fail(*problem);
+		const auto ship = index.find({Kind::Ship, freight.shipId});
+		if (!index.contains({Kind::Company, freight.companyId}) ||
+		    !index.contains({Kind::Market, freight.originId}) ||
+		    !index.contains({Kind::Market, freight.destinationId}) ||
+		    (freight.carrierId.empty() ? !freight.shipId.empty()
+		                               : !index.contains({Kind::Company, freight.carrierId})) ||
+		    (!freight.shipId.empty() &&
+		     (ship == index.end() ||
+		      loaded.get<const Ship>(ship->second).companyId != freight.carrierId)))
+			reader.Fail(
+			    std::format(
+			        "the freight '{}' is of a company, venue, carrier or ship the world does not hold",
+			        identity.id));
+		const auto account = index.find({Kind::TenderAccount, identity.id});
+		const auto *pAccount =
+		    account == index.end() ? nullptr : loaded.try_get<const Account>(account->second);
+		const bool open = freight.state == TenderState::Open;
+		const bool awarded = freight.state == TenderState::Awarded;
+		if (open || awarded
+		        ? pAccount == nullptr ||
+		              pAccount->balance != (open ? freight.budget : freight.price - Owed(freight))
+		        : account != index.end())
+			reader.Fail(
+			    std::format(
+			        "the freight '{}' reserves other than its fee while open, or its price less what "
+			        "it paid once awarded",
+			        identity.id));
+		const auto bond = index.find({Kind::BondAccount, identity.id});
+		const auto *pBond = bond == index.end() ? nullptr : loaded.try_get<const Account>(bond->second);
+		if (awarded ? pBond == nullptr || pBond->balance != freight.bond : bond != index.end())
+			reader.Fail(
+			    std::format(
+			        "the freight '{}' holds other than its bond, or one not awarded", identity.id));
+	}
 	for (const auto [entity, identity, account] : loaded.view<const Identity, const Account>().each())
 		if ((identity.kind == Kind::TenderAccount || identity.kind == Kind::BondAccount) &&
-		    !index.contains({Kind::Tender, identity.id}))
-			reader.Fail(std::format("'{}' reserves money for no tender", identity.id));
+		    !index.contains({Kind::Tender, identity.id}) &&
+		    !index.contains({Kind::Freight, identity.id}))
+			reader.Fail(std::format("'{}' reserves money for no tender or freight", identity.id));
 	for (const auto [entity, bid] : loaded.view<const Bid>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(bid))
@@ -466,12 +506,19 @@ std::any Identities::Prepare(
 		const auto tender = index.find({Kind::Tender, bid.tenderId});
 		const auto *pTender =
 		    tender == index.end() ? nullptr : loaded.try_get<const Tender>(tender->second);
-		if (pTender == nullptr || pTender->state != TenderState::Open || bid.total > pTender->budget ||
-		    !index.contains({Kind::Company, bid.companyId}) ||
+		const auto freight = index.find({Kind::Freight, bid.tenderId});
+		const auto *pFreight =
+		    freight == index.end() ? nullptr : loaded.try_get<const Freight>(freight->second);
+		const bool unbiddable = pTender != nullptr
+		                            ? pTender->state != TenderState::Open || bid.total > pTender->budget
+		                            : pFreight == nullptr || pFreight->state != TenderState::Open ||
+		                                  bid.total > pFreight->budget;
+		if (unbiddable || !index.contains({Kind::Company, bid.companyId}) ||
 		    !index.contains({Kind::Bid, BidId(bid.tenderId, bid.companyId)}))
 			reader.Fail(
 			    std::format(
-			        "a bid of '{}' on '{}' is of no company, no open tender or past its budget",
+			        "a bid of '{}' on '{}' is of no company, no open tender or freight or past its "
+			        "budget",
 			        bid.companyId, bid.tenderId));
 	}
 	for (const auto [entity, paid] : loaded.view<const Paid>().each())

@@ -786,7 +786,8 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 			return Result::InsufficientStock;
 		const std::uint64_t hold =
 		    rules.identities.Hold(ship, registry.try_get<World::Systems>(shipEntity)).value_or(0);
-		const std::uint64_t free = hold - std::min(hold, World::Carried(cargo));
+		const std::uint64_t free =
+		    hold - std::min(hold, World::Carried(cargo) + World::Chartered(registry, move.shipId));
 		if (move.totes > free)
 			return Result::CapacityExceeded;
 
@@ -1088,7 +1089,8 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	// for them, loaded as Load would.
 	const std::uint64_t hold =
 	    rules.identities.Hold(record, registry.try_get<World::Systems>(ship)).value_or(0);
-	const std::uint64_t carried = World::Carried(registry.get<World::Cargo>(ship));
+	const std::uint64_t carried = World::Carried(registry.get<World::Cargo>(ship)) +
+	                              World::Chartered(registry, registry.get<World::Identity>(ship).id);
 	const double kilogramsPerTote = pelletsPerTote * kilogramsPerUnit;
 	const std::uint64_t wanted = std::min(
 	    PelletTotes(
@@ -1182,7 +1184,8 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 
 	// A system that took room away could leave the cargo aboard more than the hold.
 	const std::optional<std::uint64_t> hold = Hold(rules, ship, &systems);
-	if (!hold || *hold < World::Carried(registry.get<World::Cargo>(shipEntity)))
+	if (!hold || *hold < World::Carried(registry.get<World::Cargo>(shipEntity)) +
+	                         World::Chartered(registry, registry.get<World::Identity>(shipEntity).id))
 		return Result::CapacityExceeded;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, ship.companyId));

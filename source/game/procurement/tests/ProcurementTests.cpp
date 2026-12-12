@@ -15,6 +15,7 @@
 #include <manifest/command/Requests.h>
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
+#include <manifest/procurement/Freight.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/trade/Economy.h>
@@ -32,6 +33,7 @@ using Manifest::World::Kind;
 using Manifest::World::ProjectPhase;
 using Manifest::World::TenderState;
 namespace World = Manifest::World;
+namespace Fr = Manifest::Freight;
 
 namespace
 {
@@ -342,12 +344,12 @@ TEST_CASE("A region's project starts tendering with nothing held, its region's k
 
 	const Jettison::Ecs::Scheduler &scheduler = hosted.world.Scheduler();
 	const std::vector<std::string> order = scheduler.Order(Jettison::Ecs::TickPhase::Simulation);
-	REQUIRE(order.size() >= 4);
+	REQUIRE(order.size() >= 5);
 	CHECK(
-	    std::vector<std::string>{order.begin(), order.begin() + 4} ==
+	    std::vector<std::string>{order.begin(), order.begin() + 5} ==
 	    std::vector<std::string>{
 	        std::string{Manifest::Trade::kExpiry}, std::string{kTenders}, std::string{kProjects},
-	        std::string{Manifest::Trade::kEconomy}});
+	        std::string{Fr::kFreight}, std::string{Manifest::Trade::kEconomy}});
 	CHECK(scheduler.Ambiguities(Jettison::Ecs::TickPhase::Simulation).empty());
 }
 
@@ -1918,4 +1920,496 @@ TEST_CASE("A player's development policy tenders the head's inputs within its li
 	CHECK(hosted.Run(kAda, kCancel, Cancel{tenderId}) == Result::Succeeded);
 	hosted.FastForwardTo(360);
 	CHECK(wests().size() == 1);
+}
+
+
+namespace
+{
+constexpr std::string_view kFar = "VenueDyflinn";
+
+// Companies Company1 (Gil, the shipper, holding 12 tin at Jorvik), Company2 (Fay) and Company3 (Gus),
+// each with a ship, Ship1 to Ship3, docked at Jorvik.
+struct Shipping
+{
+	Shipping()
+	{
+		hosted.AddHauler("Gil", {});
+		hosted.AddHauler("Fay", {});
+		hosted.AddHauler("Gus", {});
+		Stock().holdings = {{std::string{kGlaukos}, "ItemTin", 12, 0}};
+	}
+
+
+	World::Stock &Stock()
+	{
+		return hosted.world.Registry().get<World::Stock>(
+		    hosted.identities.Find(Kind::Company, "Company1"));
+	}
+
+
+	std::uint64_t Held(std::string_view venue)
+	{
+		const World::Holding *pHolding = World::Find(Stock().holdings, venue, "ItemTin");
+		return pHolding != nullptr ? pHolding->available + pHolding->reserved : 0;
+	}
+
+
+	std::uint64_t Hold()
+	{
+		return hosted.identities
+		    .Hold(
+		        hosted.Ship("Ship3"), hosted.world.Registry().try_get<World::Systems>(
+		                                  hosted.identities.Find(Kind::Ship, "Ship3")))
+		    .value();
+	}
+
+
+	// Each company's credits from freight, its bonds and their return or forfeit since the last call,
+	// as the activity log has them: what the berth fees and the like leave out.
+	std::map<std::string, std::int64_t> Flows()
+	{
+		std::map<std::string, std::int64_t> flows;
+		for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+			if (const auto *pActivity = raised.event.try_cast<const World::Activity>();
+			    pActivity != nullptr &&
+			    (pActivity->what == "freight" || pActivity->what.starts_with("bond")))
+				flows[pActivity->companyId] += pActivity->credits;
+		return flows;
+	}
+
+
+	// Gil's post of tin from Jorvik to Dyflinn, bids closing in a day, ten days to deliver; its ID.
+	Result Posts(std::uint64_t totes, std::int64_t fee, std::string *pId = nullptr)
+	{
+		const Result result = hosted.Run(
+		    kGil, Fr::kPost,
+		    Fr::Post{
+		        "Company1", "ItemTin", std::string{kGlaukos}, std::string{kFar}, totes, fee, 1, 10});
+		if (pId != nullptr && result == Result::Succeeded)
+			*pId = std::format("Freight{}", hosted.identities.LastIssued(Kind::Freight));
+		return result;
+	}
+
+
+	Result BidsAt(
+	    const std::string &id, const Actor &actor, const std::string &company, std::int64_t fee)
+	{
+		return hosted.Run(actor, Fr::kBid, Fr::Bid{id, company, fee, 0});
+	}
+
+
+	World::Freight FreightOf(const std::string &id) const
+	{
+		const entt::entity entity = hosted.identities.Find(Kind::Freight, id);
+		REQUIRE(entity != entt::null);
+		return hosted.world.Registry().get<World::Freight>(entity);
+	}
+
+
+	// Gus's bid of 600 wins Gil's post of tin for 1,000, after Fay's of 800: the contract awarded.
+	std::string Awarded(std::uint64_t totes = 6)
+	{
+		std::string id;
+		REQUIRE(Posts(totes, 1'000, &id) == Result::Succeeded);
+		REQUIRE(BidsAt(id, kFay, "Company2", 800) == Result::Succeeded);
+		REQUIRE(BidsAt(id, kGus, "Company3", 600) == Result::Succeeded);
+		hosted.FastForwardTo(FreightOf(id).bidClose + 1);
+		REQUIRE(FreightOf(id).state == TenderState::Awarded);
+		return id;
+	}
+
+
+	Result Collects(const std::string &id, const std::string &ship, const Actor &actor = kGus)
+	{
+		return hosted.Run(actor, Fr::kCollect, Fr::Collect{id, ship});
+	}
+
+
+	Result Delivers(const std::string &id, const std::string &ship, const Actor &actor = kGus)
+	{
+		return hosted.Run(actor, Fr::kDeliver, Fr::Deliver{id, ship});
+	}
+
+
+	static inline const Actor kGil{ActorKind::Principal, "Gil"};
+	static inline const Actor kFay{ActorKind::Principal, "Fay"};
+	static inline const Actor kGus{ActorKind::Principal, "Gus"};
+	Hosted hosted;
+};
+} // namespace
+
+
+TEST_CASE("A posted load is carried by the winning bidder and paid on delivery")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	REQUIRE(shipping.Hold() >= 6);
+	(void)shipping.Flows();
+	std::string id;
+	REQUIRE(shipping.Posts(6, 1'000, &id) == Result::Succeeded);
+	CHECK(id == "Freight1");
+
+	// Posted, its goods and fee are the contract's.
+	CHECK(shipping.Held(kGlaukos) == 6);
+	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company1", -1'000}});
+	CHECK(hosted.Balance(Kind::TenderAccount, id) == 1'000);
+	const World::Freight posted = shipping.FreightOf(id);
+	CHECK(posted.state == TenderState::Open);
+	CHECK(posted.bidClose == posted.published + kDay);
+	CHECK(posted.destinationId == kFar);
+
+	// The lowest bid wins at the bid close and locks its bond; the fee beyond its price returns.
+	CHECK(shipping.BidsAt(id, shipping.kFay, "Company2", 800) == Result::Succeeded);
+	CHECK(shipping.BidsAt(id, shipping.kGus, "Company3", 600) == Result::Succeeded);
+	hosted.FastForwardTo(posted.bidClose + 1);
+	const World::Freight awarded = shipping.FreightOf(id);
+	CHECK(awarded.state == TenderState::Awarded);
+	CHECK(awarded.award == World::Award::Lowest);
+	CHECK(awarded.carrierId == "Company3");
+	CHECK(awarded.price == 600);
+	CHECK(awarded.bond == 60);
+	CHECK(awarded.deliveryClose == posted.bidClose + 10 * kDay);
+	CHECK(
+	    shipping.Flows() == std::map<std::string, std::int64_t>{{"Company1", 400}, {"Company3", -60}});
+	CHECK(hosted.Balance(Kind::BondAccount, id) == 60);
+	CHECK(hosted.Balance(Kind::TenderAccount, id) == 600);
+	CHECK(shipping.BidsAt(id, shipping.kFay, "Company2", 1) == Result::Closed);
+
+	// Only the carrier's ships carry it; the goods take the ship's hold and stay no one's cargo.
+	CHECK(shipping.Collects(id, "Ship2", shipping.kFay) == Result::NotAuthorised);
+	CHECK(shipping.Collects(id, "Ship3", shipping.kFay) == Result::NotAuthorised);
+	hosted.Ship("Ship3").dockedAt = kFar;
+	CHECK(shipping.Collects(id, "Ship3") == Result::WrongVenue);
+	CHECK(shipping.Delivers(id, "Ship3") == Result::InsufficientStock);
+	hosted.Ship("Ship3").dockedAt.clear();
+	CHECK(shipping.Collects(id, "Ship3") == Result::NotDocked);
+	hosted.Ship("Ship3").dockedAt = kGlaukos;
+	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).collected == 6);
+	CHECK(shipping.FreightOf(id).shipId == "Ship3");
+	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 6);
+	CHECK(hosted.Cargo("Ship3").lots.empty());
+	CHECK(shipping.Collects(id, "Ship3") == Result::Closed);
+	CHECK(shipping.Delivers(id, "Ship3") == Result::WrongVenue);
+
+	// Delivered docked at the destination, into the shipper's holding, paying the carrier and returning
+	// its bond.
+	hosted.Ship("Ship3").dockedAt = kFar;
+	CHECK(shipping.Delivers(id, "Ship3", shipping.kFay) == Result::NotAuthorised);
+	CHECK(shipping.Delivers(id, "Ship3") == Result::Succeeded);
+	const World::Freight done = shipping.FreightOf(id);
+	CHECK(done.state == TenderState::Fulfilled);
+	CHECK(done.delivered == 6);
+	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company3", 660}});
+	CHECK(shipping.Held(kFar) == 6);
+	CHECK(shipping.Held(kGlaukos) == 6);
+	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 0);
+	CHECK(hosted.identities.Find(Kind::TenderAccount, id) == entt::null);
+	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
+	CHECK(shipping.Delivers(id, "Ship3") == Result::Closed);
+}
+
+
+TEST_CASE("A load bigger than the hold is carried in trips, each paid its share, the last the rest")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	const std::uint64_t hold = shipping.Hold();
+	REQUIRE(hold >= 2);
+	shipping.Stock().holdings = {{std::string{kGlaukos}, "ItemTin", hold + 3, 0}};
+	const std::string id = shipping.Awarded(hold + 3);
+	(void)shipping.Flows();
+	hosted.Cargo("Ship3").lots = {{"ItemCopper", 1}};
+
+	// The cargo aboard takes the hold's room first; a ship full of freight takes no other load.
+	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).collected == hold - 1);
+	CHECK(shipping.Collects(id, "Ship3") == Result::CapacityExceeded);
+	hosted.Cargo("Ship3").lots.clear();
+	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).collected == hold);
+	hosted.world.Registry()
+	    .get<World::Stock>(hosted.identities.Find(Kind::Company, "Company3"))
+	    .holdings = {{std::string{kGlaukos}, "ItemTin", 1, 0}};
+	CHECK(
+	    hosted.Run(
+	        shipping.kGus, Manifest::Company::kLoad,
+	        Manifest::Company::Move{"Ship3", std::string{kGlaukos}, "ItemTin", 1}) ==
+	    Result::CapacityExceeded);
+
+	// A trip's delivery is paid its share, rounded to the nearest credit.
+	hosted.Ship("Ship3").dockedAt = kFar;
+	CHECK(shipping.Delivers(id, "Ship3") == Result::Succeeded);
+	const World::Freight trip = shipping.FreightOf(id);
+	CHECK(trip.delivered == hold);
+	CHECK(trip.state == TenderState::Awarded);
+	const std::int64_t first = World::Owed(trip);
+	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company3", first}});
+	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 0);
+
+	hosted.Ship("Ship3").dockedAt = std::string{kGlaukos};
+	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
+	hosted.Ship("Ship3").dockedAt = kFar;
+	CHECK(shipping.Delivers(id, "Ship3") == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).state == TenderState::Fulfilled);
+	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company3", 600 - first + 60}});
+	CHECK(shipping.Held(kFar) == hold + 3);
+}
+
+
+TEST_CASE("A contract short of its totes at its delivery close is in default, its goods returned")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	const std::string id = shipping.Awarded();
+	REQUIRE(shipping.Collects(id, "Ship3") == Result::Succeeded);
+
+	// A warehouse with room for two of the six takes two; the rest stays aboard.
+	hosted.Ship("Ship3").dockedAt = kFar;
+	shipping.Stock().holdings.insert(
+	    shipping.Stock().holdings.begin(),
+	    {std::string{kFar}, "ItemTin", Manifest::Core::kMaxWarehouseTotes - 2, 0});
+	CHECK(shipping.Delivers(id, "Ship3") == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).delivered == 2);
+	CHECK(shipping.Delivers(id, "Ship3") == Result::CapacityExceeded);
+
+	// At its delivery close: its 600 less the 200 paid, 400, back to the shipper, who is paid the
+	// bond's share of the four missing, 40, and has the four back at the origin, the carrier's other 20
+	// returned.
+	const std::uint64_t close = shipping.FreightOf(id).deliveryClose;
+	hosted.FastForwardTo(close);
+	(void)shipping.Flows();
+	const std::uint64_t origin = shipping.Held(kGlaukos);
+	const std::uint64_t abandon = hosted.Queue(shipping.kGus, Fr::kAbandon, Fr::Abandon{id});
+	const std::uint64_t collect = hosted.Queue(shipping.kGus, Fr::kCollect, Fr::Collect{id, "Ship3"});
+	hosted.world.Step();
+	CHECK(hosted.Outcome(shipping.kGus, abandon) == Result::Closed);
+	CHECK(hosted.Outcome(shipping.kGus, collect) == Result::Closed);
+	const World::Freight defaulted = shipping.FreightOf(id);
+	CHECK(defaulted.state == TenderState::Defaulted);
+	CHECK(defaulted.closed == close);
+	CHECK(
+	    shipping.Flows() ==
+	    std::map<std::string, std::int64_t>{{"Company1", 400 + 40}, {"Company3", 20}});
+	CHECK(shipping.Held(kGlaukos) == origin + 4);
+	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 0);
+	CHECK(hosted.identities.Find(Kind::TenderAccount, id) == entt::null);
+	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
+}
+
+
+TEST_CASE("The carrier may abandon its contract at once; the shipper cannot")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	const std::string id = shipping.Awarded();
+	(void)shipping.Flows();
+	CHECK(hosted.Run(shipping.kGil, Fr::kAbandon, Fr::Abandon{id}) == Result::NotAuthorised);
+	CHECK(hosted.Run(shipping.kFay, Fr::kAbandon, Fr::Abandon{id}) == Result::NotAuthorised);
+	CHECK(hosted.Run(shipping.kGus, Fr::kAbandon, Fr::Abandon{"Freight99"}) == Result::UnknownTarget);
+	CHECK(hosted.Run(shipping.kGus, Fr::kAbandon, Fr::Abandon{id}) == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).state == TenderState::Defaulted);
+
+	// Nothing delivered: the whole bond, the whole fee and all six totes are the shipper's again.
+	CHECK(
+	    shipping.Flows() ==
+	    std::map<std::string, std::int64_t>{{"Company1", 600 + 60}, {"Company3", 0}});
+	CHECK(shipping.Held(kGlaukos) == 12);
+	CHECK(hosted.Run(shipping.kGus, Fr::kAbandon, Fr::Abandon{id}) == Result::Closed);
+	CHECK(hosted.Run(shipping.kFay, Fr::kAbandon, Fr::Abandon{"Freight1"}) == Result::NotAuthorised);
+}
+
+
+TEST_CASE("A post is refused, writing nothing, for what the shipper cannot send")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	const auto post = [&](const Actor &actor, Fr::Post terms)
+	{ return hosted.Run(actor, Fr::kPost, terms); };
+	const Fr::Post good{"Company1", "ItemTin", std::string{kGlaukos}, std::string{kFar}, 6, 1'000,
+	                    1,          10};
+	const auto changed = [&](auto change)
+	{
+		Fr::Post terms = good;
+		change(terms);
+		return terms;
+	};
+	CHECK(
+	    post(shipping.kGil, changed([](Fr::Post &p) { p.companyId = "CompanyNowhere"; })) ==
+	    Result::UnknownTarget);
+	CHECK(post(shipping.kFay, good) == Result::NotAuthorised);
+	CHECK(
+	    post(shipping.kGil, changed([](Fr::Post &p) { p.originId = "VenueNowhere"; })) ==
+	    Result::UnknownTarget);
+	CHECK(
+	    post(shipping.kGil, changed([](Fr::Post &p) { p.destinationId = p.originId; })) ==
+	    Result::WrongVenue);
+	CHECK(post(shipping.kGil, changed([](Fr::Post &p) { p.totes = 0; })) == Result::InvalidQuantity);
+	CHECK(post(shipping.kGil, changed([](Fr::Post &p) { p.bidDays = 0; })) == Result::InvalidQuantity);
+	CHECK(
+	    post(shipping.kGil, changed([](Fr::Post &p) { p.deliveryDays = 61; })) ==
+	    Result::InvalidQuantity);
+	CHECK(post(shipping.kGil, changed([](Fr::Post &p) { p.fee = 0; })) == Result::InvalidPrice);
+	CHECK(post(shipping.kGil, changed([](Fr::Post &p) { p.totes = 13; })) == Result::InsufficientStock);
+	CHECK(
+	    post(shipping.kGil, changed([](Fr::Post &p) { p.itemId = "ItemOats"; })) ==
+	    Result::InsufficientStock);
+	CHECK(
+	    post(shipping.kGil, changed([](Fr::Post &p) { p.fee = Manifest::Core::kMaxCredits; })) ==
+	    Result::InsufficientFunds);
+	CHECK(hosted.identities.Find(Kind::Freight, "Freight1") == entt::null);
+	CHECK(shipping.Held(kGlaukos) == 12);
+
+	// A shipper has at most procurement.maxOpenTenders contracts open at once.
+	shipping.Stock().holdings = {{std::string{kGlaukos}, "ItemTin", 100, 0}};
+	const auto one = changed(
+	    [](Fr::Post &p)
+	    {
+		    p.totes = 1;
+		    p.fee = 1;
+	    });
+	for (int open = 0; open < 16; ++open)
+		REQUIRE(post(shipping.kGil, one) == Result::Succeeded);
+	CHECK(post(shipping.kGil, one) == Result::LimitReached);
+}
+
+
+TEST_CASE("A post nobody bids on, or whose bidders cannot bond, closes unawarded and is returned")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	(void)shipping.Flows();
+	std::string idle;
+	REQUIRE(shipping.Posts(6, 1'000, &idle) == Result::Succeeded);
+	hosted.FastForwardTo(shipping.FreightOf(idle).bidClose + 1);
+	CHECK(shipping.FreightOf(idle).state == TenderState::Unawarded);
+	CHECK(shipping.FreightOf(idle).award == World::Award::NoBids);
+	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company1", 0}});
+	CHECK(shipping.Held(kGlaukos) == 12);
+	CHECK(hosted.identities.Find(Kind::TenderAccount, idle) == entt::null);
+
+	// The lowest bid's company cannot fund its bond, so the next wins, and with only it, none does.
+	std::string passed;
+	REQUIRE(shipping.Posts(6, 1'000, &passed) == Result::Succeeded);
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "Company2"))
+	    .balance = 0;
+	CHECK(shipping.BidsAt(passed, shipping.kFay, "Company2", 100) == Result::Succeeded);
+	CHECK(shipping.BidsAt(passed, shipping.kGus, "Company3", 200) == Result::Succeeded);
+	hosted.FastForwardTo(shipping.FreightOf(passed).bidClose + 1);
+	CHECK(shipping.FreightOf(passed).award == World::Award::PastUnbonded);
+	CHECK(shipping.FreightOf(passed).carrierId == "Company3");
+	std::string broke;
+	REQUIRE(shipping.Posts(2, 1'000, &broke) == Result::Succeeded);
+	CHECK(shipping.BidsAt(broke, shipping.kFay, "Company2", 100) == Result::Succeeded);
+	hosted.FastForwardTo(shipping.FreightOf(broke).bidClose + 1);
+	CHECK(shipping.FreightOf(broke).state == TenderState::Unawarded);
+	CHECK(shipping.FreightOf(broke).award == World::Award::Unbonded);
+	CHECK(hosted.identities.Find(Kind::Bid, World::BidId(broke, "Company2")) == entt::null);
+}
+
+
+TEST_CASE("A shipper cancels its open post before the bid close, and bids are bounded as a tender's")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	std::string id;
+	REQUIRE(shipping.Posts(6, 1'000, &id) == Result::Succeeded);
+	const auto bid =
+	    [&](const Actor &actor, const std::string &company, std::int64_t fee, std::uint64_t revision)
+	{ return hosted.Run(actor, Fr::kBid, Fr::Bid{id, company, fee, revision}); };
+	CHECK(bid(shipping.kFay, "Company2", 1'001, 0) == Result::InvalidPrice);
+	CHECK(bid(shipping.kFay, "Company2", 0, 0) == Result::InvalidPrice);
+	CHECK(bid(shipping.kGus, "Company2", 500, 0) == Result::NotAuthorised);
+	CHECK(bid(shipping.kFay, "CompanyNowhere", 500, 0) == Result::UnknownTarget);
+	CHECK(
+	    hosted.Run(shipping.kFay, Fr::kBid, Fr::Bid{"Freight99", "Company2", 500, 0}) ==
+	    Result::UnknownTarget);
+	CHECK(bid(shipping.kFay, "Company2", 500, 0) == Result::Succeeded);
+	CHECK(bid(shipping.kFay, "Company2", 400, 0) == Result::StaleRevision);
+	CHECK(bid(shipping.kFay, "Company2", 400, 1) == Result::Succeeded);
+	CHECK(
+	    hosted.Run(shipping.kFay, Fr::kWithdraw, Fr::Withdraw{id, "Company3"}) ==
+	    Result::NotAuthorised);
+	CHECK(
+	    hosted.Run(shipping.kGus, Fr::kWithdraw, Fr::Withdraw{id, "Company3"}) ==
+	    Result::UnknownTarget);
+	CHECK(
+	    hosted.Run(shipping.kFay, Fr::kWithdraw, Fr::Withdraw{"Freight99", "Company2"}) ==
+	    Result::UnknownTarget);
+	CHECK(bid(shipping.kGus, "Company3", 450, 0) == Result::Succeeded);
+	CHECK(hosted.Run(shipping.kFay, Fr::kWithdraw, Fr::Withdraw{id, "Company2"}) == Result::Succeeded);
+	CHECK(bid(shipping.kFay, "Company2", 450, 0) == Result::Succeeded);
+	(void)shipping.Flows();
+
+	hosted.FastForwardTo(shipping.FreightOf(id).bidClose - 8);
+	CHECK(hosted.Run(shipping.kGus, Fr::kCancel, Fr::Cancel{id}) == Result::NotAuthorised);
+	CHECK(hosted.Run(shipping.kGil, Fr::kCancel, Fr::Cancel{"Freight99"}) == Result::UnknownTarget);
+
+	// A warehouse the origin has no room in again cannot take the goods back.
+	const std::uint64_t held = shipping.Held(kGlaukos);
+	shipping.Stock().holdings = {
+	    {std::string{kGlaukos}, "ItemTin", Manifest::Core::kMaxWarehouseTotes, 0}};
+	CHECK(hosted.Run(shipping.kGil, Fr::kCancel, Fr::Cancel{id}) == Result::CapacityExceeded);
+	shipping.Stock().holdings = {{std::string{kGlaukos}, "ItemTin", held, 0}};
+	CHECK(hosted.Run(shipping.kGil, Fr::kCancel, Fr::Cancel{id}) == Result::Succeeded);
+	CHECK(shipping.FreightOf(id).state == TenderState::Cancelled);
+	CHECK(shipping.Held(kGlaukos) == 12);
+	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company1", 1'000}});
+	CHECK(hosted.identities.Find(Kind::Bid, World::BidId(id, "Company3")) == entt::null);
+	CHECK(hosted.Run(shipping.kGil, Fr::kCancel, Fr::Cancel{id}) == Result::Closed);
+	CHECK(bid(shipping.kFay, "Company2", 450, 0) == Result::Closed);
+	CHECK(hosted.Run(shipping.kFay, Fr::kWithdraw, Fr::Withdraw{id, "Company2"}) == Result::Closed);
+}
+
+
+TEST_CASE(
+    "A freight contract survives a save on either side of its award, and breaking saves are refused")
+{
+	Shipping shipping;
+	Hosted &hosted = shipping.hosted;
+	std::string id;
+	REQUIRE(shipping.Posts(6, 1'000, &id) == Result::Succeeded);
+	REQUIRE(shipping.BidsAt(id, shipping.kGus, "Company3", 600) == Result::Succeeded);
+	const std::vector<std::byte> bidding = hosted.world.Save();
+	const World::Freight open = shipping.FreightOf(id);
+	hosted.FastForwardTo(open.bidClose + 1);
+	REQUIRE(shipping.Collects(id, "Ship3") == Result::Succeeded);
+	const std::vector<std::byte> awarded = hosted.world.Save();
+	Shipping reopened;
+	CHECK_NOTHROW(reopened.hosted.world.Load(bidding));
+	CHECK(reopened.FreightOf(id) == open);
+	Shipping loaded;
+	CHECK_NOTHROW(loaded.hosted.world.Load(awarded));
+	CHECK(World::Chartered(loaded.hosted.world.Registry(), "Ship3") == 6);
+	hosted.world.Step();
+	loaded.hosted.world.Step();
+	CHECK(loaded.hosted.world.StateHash() == hosted.world.StateHash());
+
+	const auto refused = [&](auto change)
+	{
+		Shipping broken;
+		broken.hosted.world.Load(awarded);
+		change(broken);
+		CHECK_THROWS_AS(
+		    hosted.world.Load(broken.hosted.world.Save()), Jettison::Serialise::FormatError);
+	};
+	const auto freight = [&](Shipping &broken) -> World::Freight &
+	{
+		return broken.hosted.world.Registry().get<World::Freight>(
+		    broken.hosted.identities.Find(Kind::Freight, id));
+	};
+	refused([&](Shipping &broken) { freight(broken).delivered = 7; });
+	refused([&](Shipping &broken) { freight(broken).collected = 7; });
+	refused([&](Shipping &broken) { freight(broken).shipId = "Ship1"; });
+	refused([&](Shipping &broken) { freight(broken).shipId.clear(); });
+	refused([&](Shipping &broken) { freight(broken).destinationId = freight(broken).originId; });
+	refused([&](Shipping &broken) { freight(broken).carrierId = "CompanyNowhere"; });
+	refused(
+	    [&](Shipping &broken)
+	    {
+		    broken.hosted.world.Registry()
+		        .get<World::Account>(broken.hosted.identities.Find(Kind::BondAccount, id))
+		        .balance = 1;
+	    });
 }
