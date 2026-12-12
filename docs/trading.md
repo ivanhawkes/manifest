@@ -186,6 +186,7 @@ tender's (`TenderState`, `Award`, `World::Bid`, a `TenderAccount` and a `BondAcc
   count. `Deliver` unloads them from that ship docked at the destination into the shipper's holding there, as many as
   its warehouse has room for, and pays the carrier the fee's share for the totes delivered, to the nearest credit; the
   last tote returns the bond.
+- **Seen and played** ([L92](kanban/03-done/economy/p4-ft-l92-freight-in-the-console-and-screens.md), [D-179](decision-ledger.md#d-179)). A snapshot's `freight` holds the contracts open for bids with their origin at the venue it watches, the actor's companies' as shipper or carrier in any state kept, and those it has bid on, so no view grows with the galaxy (L75); a company's own sealed bid is in its `bids` and no other's, so another player sees the contract and no bid. The console's `freight` verbs, `freight list <venue>` and `observe`, and the client's freight screen show and send each rule above, and nothing else.
 - **Failure.** At the delivery close, or at the carrier's `Abandon`, a contract short of its totes is `Defaulted`: the
   bond's share of the totes undelivered, rounded down, is forfeit to the shipper, the rest of the bond returns to the
   carrier, the fee for what was not delivered returns to the shipper, and every tote not delivered, collected or not,

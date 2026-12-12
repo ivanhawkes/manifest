@@ -25,6 +25,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
+#include <manifest/procurement/Freight.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/remote/Protocol.h>
 #include <manifest/space/Galaxy.h>
@@ -449,6 +450,29 @@ void RegisterTypes()
 		    .Field<&TenderRow::influencePaid>("influencePaid", kSaved)
 		    .Field<&TenderRow::bidInfluence>("bidInfluence", kSaved)
 		    .Field<&TenderRow::bidEdited>("bidEdited", kSaved);
+		RegisterType<FreightRow>("Manifest.Client.FreightRow")
+		    .Field<&FreightRow::freightId>("freightId", kSaved)
+		    .Field<&FreightRow::itemId>("itemId", kSaved)
+		    .Field<&FreightRow::totes>("totes", kSaved)
+		    .Field<&FreightRow::originId>("originId", kSaved)
+		    .Field<&FreightRow::destinationId>("destinationId", kSaved)
+		    .Field<&FreightRow::mostFee>("mostFee", kSaved)
+		    .Field<&FreightRow::hoursLeft>("hoursLeft", kSaved)
+		    .Field<&FreightRow::deliveryDays>("deliveryDays", kSaved)
+		    .Field<&FreightRow::state>("state", kSaved)
+		    .Field<&FreightRow::shipper>("shipper", kSaved)
+		    .Field<&FreightRow::carrier>("carrier", kSaved)
+		    .Field<&FreightRow::carrierId>("carrierId", kSaved)
+		    .Field<&FreightRow::price>("price", kSaved)
+		    .Field<&FreightRow::bond>("bond", kSaved)
+		    .Field<&FreightRow::deliveryCloseDay>("deliveryCloseDay", kSaved)
+		    .Field<&FreightRow::shipId>("shipId", kSaved)
+		    .Field<&FreightRow::collected>("collected", kSaved)
+		    .Field<&FreightRow::delivered>("delivered", kSaved)
+		    .Field<&FreightRow::bidPlaced>("bidPlaced", kSaved)
+		    .Field<&FreightRow::bidFee>("bidFee", kSaved)
+		    .Field<&FreightRow::bidRevision>("bidRevision", kSaved)
+		    .Field<&FreightRow::bidEdited>("bidEdited", kSaved);
 		RegisterType<Screen>("Manifest.Client.Screen")
 		    .Field<&Screen::principal>("principal", kSaved)
 		    .Field<&Screen::companyName>("companyName", kSaved)
@@ -462,6 +486,7 @@ void RegisterTypes()
 		    .Field<&Screen::goods>("goods", kSaved)
 		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
 		    .Field<&Screen::tenders>("tenders", kSaved)
+		    .Field<&Screen::freight>("freight", kSaved)
 		    .Field<&Screen::destinations>("destinations", kSaved)
 		    .Field<&Screen::quotes>("quotes", kSaved)
 		    .Field<&Screen::venues>("venues", kSaved)
@@ -686,6 +711,7 @@ void ClientModel::MakeScreen()
 	screen.goods.clear();
 	screen.tendersKnown = false;
 	screen.tenders.clear();
+	screen.freight.clear();
 	screen.destinations.clear();
 	screen.quotes.clear();
 	screen.venues.clear();
@@ -835,6 +861,7 @@ void ClientModel::MakeScreen()
 	MakeFrontier(step);
 	for (const World::Loose &loose : company.loose)
 		screen.loose.push_back({loose.venueId, loose.itemId, loose.quantity});
+	MakeFreight(step);
 	screen.tendersKnown = !screen.venueId.empty() && m_snapshot.tendersAt == screen.venueId;
 	if (!screen.tendersKnown)
 		return;
@@ -860,6 +887,55 @@ void ClientModel::MakeScreen()
 			else
 			{
 				std::tie(row.bidTotal, row.bidInfluence) = draft->second;
+				row.bidEdited = true;
+			}
+		}
+	}
+}
+
+
+void ClientModel::MakeFreight(double step)
+{
+	Screen &screen = m_screen;
+	const Query::CompanyView &company = m_snapshot.companies.front();
+	const double seconds = static_cast<double>(m_snapshot.step) * step;
+	for (const Query::FreightView &view : m_snapshot.freight)
+	{
+		const World::Freight &freight = view.freight;
+		FreightRow &row = screen.freight.emplace_back();
+		row.freightId = view.freightId;
+		row.itemId = freight.itemId;
+		row.totes = freight.totes;
+		row.originId = freight.originId;
+		row.destinationId = freight.destinationId;
+		row.mostFee = freight.budget;
+		row.hoursLeft =
+		    freight.state == World::TenderState::Open ? HoursUntil(freight.bidClose, step, seconds) : 0;
+		row.deliveryDays = freight.deliveryDays;
+		row.state = std::string{Jettison::Reflect::EnumName(freight.state)};
+		row.shipper = freight.companyId == screen.companyId;
+		row.carrier = !freight.carrierId.empty() && freight.carrierId == screen.companyId;
+		row.carrierId = freight.carrierId;
+		row.price = freight.price;
+		row.bond = freight.bond;
+		row.deliveryCloseDay = freight.deliveryClose != 0 ? DayOf(freight.deliveryClose, step) : 0;
+		row.shipId = freight.shipId;
+		row.collected = freight.collected;
+		row.delivered = freight.delivered;
+
+		// The company's bid as the world holds it, and the player's change to it not yet sent.
+		const auto placed = std::ranges::find(
+		    company.bids, view.freightId, [](const Query::BidView &bid) { return bid.bid.tenderId; });
+		row.bidPlaced = placed != company.bids.end();
+		row.bidFee = row.bidPlaced ? placed->bid.total : freight.budget;
+		row.bidRevision = row.bidPlaced ? placed->bid.revision : 0;
+		if (const auto draft = m_freightDrafts.find(view.freightId); draft != m_freightDrafts.end())
+		{
+			if (draft->second == row.bidFee)
+				m_freightDrafts.erase(draft);
+			else
+			{
+				row.bidFee = draft->second;
 				row.bidEdited = true;
 			}
 		}
@@ -2031,6 +2107,98 @@ Receipt ClientModel::PlaceBid(const std::string &tenderId)
 	const Procurement::Bid bid{tenderId, m_screen.companyId, total, row->bidRevision, influence};
 	m_bidDrafts.erase(tenderId);
 	return Send(Procurement::kBid, Procurement::kVersion, bid);
+}
+
+
+Receipt ClientModel::PostFreight(
+    std::string itemId, std::string destinationId, std::uint64_t totes, std::int64_t fee,
+    std::uint32_t bidDays, std::uint32_t deliveryDays)
+{
+	if (m_screen.companyId.empty() || m_screen.ships.empty() || m_screen.ships.front().dockedAt.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Freight::kPost, Freight::kVersion,
+	    Freight::Post{
+	        m_screen.companyId, std::move(itemId), m_screen.ships.front().dockedAt,
+	        std::move(destinationId), totes, fee, bidDays, deliveryDays});
+}
+
+
+Receipt ClientModel::CancelFreight(const std::string &freightId)
+{
+	return Send(Freight::kCancel, Freight::kVersion, Freight::Cancel{freightId});
+}
+
+
+void ClientModel::AdjustFreightBid(const std::string &freightId, std::int64_t steps)
+{
+	const auto row = std::ranges::find(m_screen.freight, freightId, &FreightRow::freightId);
+	if (row == m_screen.freight.end() || row->state != "Open")
+		return;
+	std::int64_t &fee = m_freightDrafts.try_emplace(freightId, row->bidFee).first->second;
+	const std::int64_t step = std::max<std::int64_t>(1, row->mostFee / kBidStepDivisor);
+	fee = std::clamp<std::int64_t>(fee + steps * step, 1, row->mostFee);
+}
+
+
+Receipt ClientModel::BidFreight(const std::string &freightId)
+{
+	const auto row = std::ranges::find(m_screen.freight, freightId, &FreightRow::freightId);
+	if (row == m_screen.freight.end() || m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+
+	// What the player changed, which the screen may not have caught up with, else the bid as it stands.
+	const auto draft = m_freightDrafts.find(freightId);
+	const std::int64_t fee = draft != m_freightDrafts.end() ? draft->second : row->bidFee;
+	m_freightDrafts.erase(freightId);
+	return Send(
+	    Freight::kBid, Freight::kVersion,
+	    Freight::Bid{freightId, m_screen.companyId, fee, row->bidRevision});
+}
+
+
+Receipt ClientModel::WithdrawFreight(const std::string &freightId)
+{
+	if (m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	m_freightDrafts.erase(freightId);
+	return Send(
+	    Freight::kWithdraw, Freight::kVersion, Freight::Withdraw{freightId, m_screen.companyId});
+}
+
+
+std::string ClientModel::FreightShip(const std::string &freightId) const
+{
+	const auto row = std::ranges::find(m_screen.freight, freightId, &FreightRow::freightId);
+	if (row == m_screen.freight.end())
+		return {};
+	if (!row->shipId.empty())
+		return row->shipId;
+	return m_screen.ships.empty() ? std::string{} : m_screen.ships.front().shipId;
+}
+
+
+Receipt ClientModel::CollectFreight(const std::string &freightId)
+{
+	const std::string shipId = FreightShip(freightId);
+	if (shipId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(Freight::kCollect, Freight::kVersion, Freight::Collect{freightId, shipId});
+}
+
+
+Receipt ClientModel::DeliverFreight(const std::string &freightId)
+{
+	const std::string shipId = FreightShip(freightId);
+	if (shipId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(Freight::kDeliver, Freight::kVersion, Freight::Deliver{freightId, shipId});
+}
+
+
+Receipt ClientModel::AbandonFreight(const std::string &freightId)
+{
+	return Send(Freight::kAbandon, Freight::kVersion, Freight::Abandon{freightId});
 }
 
 

@@ -29,7 +29,7 @@ namespace Manifest::Tools
 // Rendering, refresh and transcripts belong to the frontend; no terminal is needed here.
 // Two kinds of command, kept apart: the sandbox's (generate, tick, upgrade and the rest) play the
 // local development simulation, which no player shares; the hosted ones (host, observe, provision,
-// cargo, trade, cancel, travel, service, fit, policy, refuel, fees, found, tender, project,
+// cargo, trade, cancel, travel, service, fit, policy, refuel, fees, found, tender, freight, project,
 // development, tax, fare, step, stop) go through the hosted world's admission and queries, as a
 // player's would, and book shows a venue's orders as the host sees them, a development view, where a
 // player's observe shows only the published market reports, live where their fleet is docked (W07).
@@ -148,7 +148,8 @@ class ManifestConsole
 
 	std::string CommandObserve(Arguments arguments);
 
-	std::string CommandTenders(const std::string &venueId);
+	// The tenders at the venue, or its freight contracts.
+	std::string CommandTenders(const std::string &venueId, bool freight = false);
 
 	std::string CommandProvision(
 	    const std::string &principalId, const std::string &companyName, const std::string &shipName);
@@ -177,6 +178,8 @@ class ManifestConsole
 	std::string CommandAccount(Arguments arguments);
 
 	std::string CommandTender(Arguments arguments);
+
+	std::string CommandFreight(Arguments arguments);
 
 	std::string CommandProject(Arguments arguments);
 
@@ -311,9 +314,11 @@ class ManifestConsole
 	// What the link has sent and not yet heard complete or refused.
 	Remote::Outbox m_outbox;
 
-	// The venue whose tenders the server was last asked for, and whether they are still to print.
+	// The venue whose tenders or freight the server was last asked for, and whether they are still to
+	// print.
 	std::string m_watched;
 	bool m_tendersAwaited{false};
+	bool m_freightAwaited{false};
 
 	Jettison::Console::Console m_console;
 };

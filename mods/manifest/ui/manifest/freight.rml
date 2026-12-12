@@ -1,0 +1,84 @@
+<rml>
+<head>
+	<title>[[manifest.freight.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The freight screen (docs/client.md, "Screens"): the freight contracts (L18, L92) open for bids at the venue
+     where the ship is docked, the company's own as shipper or carrier, and those it has bid on, each with its
+     state and progress; a load posted from the venue the ship is docked at, a contract bid on with a sealed fee
+     and withdrawn or cancelled while open, and an awarded one collected, delivered or abandoned by its
+     carrier's ship. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
+			<button id="nav-freight" data-event-click="show('freight')">[[manifest.nav.freight]]</button>
+			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
+		</div>
+		<h1>[[manifest.freight.title]]</h1>
+		<p>[[manifest.freight.intro]]</p>
+		<p id="no-freight" data-if="screen.freight.size == 0">[[manifest.freight.none]]</p>
+		<table data-if="screen.freight.size > 0">
+			<tr>
+				<td>[[manifest.freight.item]]</td>
+				<td class="number">[[manifest.freight.load]]</td>
+				<td>[[manifest.freight.from]]</td>
+				<td>[[manifest.freight.to]]</td>
+				<td class="number">[[manifest.freight.fee]]</td>
+				<td>[[manifest.freight.state]]</td>
+				<td>[[manifest.freight.progress]]</td>
+				<td></td>
+			</tr>
+			<tr data-for="contract, i : screen.freight">
+				<td data-attr-id="'freight-' + i">{{contract.itemId}}</td>
+				<td class="number">{{contract.totes}} [[manifest.totes]]</td>
+				<td>{{contract.originId}}</td>
+				<td>{{contract.destinationId}}</td>
+				<td class="number" data-attr-id="'freight-fee-' + i"><span data-if="contract.carrierId == ''">{{contract.mostFee | thousands}}</span><span data-if="contract.carrierId != ''">{{contract.price | thousands}}</span></td>
+				<td data-attr-id="'freight-state-' + i"><span data-if="contract.state == 'Open'">[[manifest.freight.open]]</span><span data-if="contract.state == 'Awarded'">[[manifest.freight.awarded]]</span><span data-if="contract.state == 'Cancelled'">[[manifest.freight.cancelled]]</span><span data-if="contract.state == 'Unawarded'">[[manifest.freight.unawarded]]</span><span data-if="contract.state == 'Fulfilled'">[[manifest.freight.fulfilled]]</span><span data-if="contract.state == 'Defaulted'">[[manifest.freight.defaulted]]</span></td>
+				<td data-attr-id="'freight-progress-' + i"><span data-if="contract.state == 'Open'">[[manifest.freight.bidsClose]]</span><span data-if="contract.carrierId != ''">[[manifest.freight.carriedBy]]</span></td>
+				<td class="actions">
+					<span data-if="contract.state == 'Open' && !contract.shipper"><span data-attr-id="'freight-bid-fee-' + i">{{contract.bidFee | thousands}}</span>
+						<button data-attr-id="'freight-bid-less-' + i" data-event-click="adjustFreightBid(contract.freightId, -1)">-</button><button data-attr-id="'freight-bid-more-' + i" data-event-click="adjustFreightBid(contract.freightId, 1)">+</button>
+						<button data-attr-id="'freight-bid-' + i" data-if="!contract.bidPlaced" data-event-click="bidFreight(contract.freightId)">[[manifest.freight.bid]]</button><button data-attr-id="'freight-rebid-' + i" data-if="contract.bidPlaced" data-event-click="bidFreight(contract.freightId)">[[manifest.freight.replaceBid]]</button><button data-attr-id="'freight-withdraw-' + i" data-if="contract.bidPlaced" data-event-click="withdrawFreight(contract.freightId)">[[manifest.freight.withdraw]]</button></span>
+					<button data-attr-id="'freight-cancel-' + i" data-if="contract.state == 'Open' && contract.shipper" data-event-click="cancelFreight(contract.freightId)">[[manifest.freight.cancel]]</button>
+					<button data-attr-id="'freight-collect-' + i" data-if="contract.state == 'Awarded' && contract.carrier" data-event-click="collectFreight(contract.freightId)">[[manifest.freight.collect]]</button>
+					<button data-attr-id="'freight-deliver-' + i" data-if="contract.state == 'Awarded' && contract.carrier" data-event-click="deliverFreight(contract.freightId)">[[manifest.freight.deliver]]</button>
+					<button data-attr-id="'freight-abandon-' + i" data-if="contract.state == 'Awarded' && contract.carrier" data-event-click="abandonFreight(contract.freightId)">[[manifest.freight.abandon]]</button>
+				</td>
+			</tr>
+		</table>
+		<h2>[[manifest.freight.post]]</h2>
+		<p id="not-docked" data-if="screen.venueId == ''">[[manifest.freight.notDocked]]</p>
+		<div data-if="screen.venueId != ''">
+			<p>[[manifest.freight.postIntro]]</p>
+			<p>[[manifest.freight.item]]</p>
+			<input id="freight-item" type="text" data-event-change="freightField('item', ev.value)"/>
+			<p>[[manifest.freight.to]]</p>
+			<input id="freight-destination" type="text" data-event-change="freightField('destination', ev.value)"/>
+			<p>[[manifest.freight.load]]</p>
+			<input id="freight-totes" type="text" data-event-change="freightField('totes', ev.value)"/>
+			<p>[[manifest.freight.mostFee]]</p>
+			<input id="freight-fee" type="text" data-event-change="freightField('fee', ev.value)"/>
+			<p>[[manifest.freight.bidDays]]</p>
+			<input id="freight-bid-days" type="text" data-event-change="freightField('bidDays', ev.value)"/>
+			<p>[[manifest.freight.deliveryDays]]</p>
+			<input id="freight-delivery-days" type="text" data-event-change="freightField('deliveryDays', ev.value)"/>
+			<p><button id="post-freight" data-event-click="postFreight()">[[manifest.freight.postButton]]</button></p>
+		</div>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

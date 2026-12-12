@@ -45,11 +45,12 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 16> kScreens{
+constexpr std::array<std::string_view, 17> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
-    ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls};
+    ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls,
+    ClientGame::kFreight};
 
 
 // The screen command's usage, naming every screen it shows.
@@ -448,6 +449,51 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
 	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
+
+	// The freight screen's post form, its fields kept as typed, and a contract's actions.
+	data.BindEvent(
+	    "freightField",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    m_freightForm[Text(arguments)] = Text(arguments.subspan(1));
+	    });
+	act("postFreight",
+	    [this](ClientModel &model, Arguments)
+	    {
+		    const auto field = [this](const std::string &name)
+		    {
+			    const std::string &text = m_freightForm[name];
+			    std::int64_t value = 0;
+			    std::from_chars(text.data(), text.data() + text.size(), value);
+			    return std::max<std::int64_t>(0, value);
+		    };
+		    model.PostFreight(
+		        m_freightForm["item"], m_freightForm["destination"],
+		        static_cast<std::uint64_t>(field("totes")), field("fee"),
+		        static_cast<std::uint32_t>(field("bidDays")),
+		        static_cast<std::uint32_t>(field("deliveryDays")));
+	    });
+	act("cancelFreight",
+	    [](ClientModel &model, Arguments arguments) { model.CancelFreight(Text(arguments)); });
+	act("adjustFreightBid",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustFreightBid(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("bidFreight",
+	    [](ClientModel &model, Arguments arguments) { model.BidFreight(Text(arguments)); });
+	act("withdrawFreight",
+	    [](ClientModel &model, Arguments arguments) { model.WithdrawFreight(Text(arguments)); });
+	act("collectFreight",
+	    [](ClientModel &model, Arguments arguments) { model.CollectFreight(Text(arguments)); });
+	act("deliverFreight",
+	    [](ClientModel &model, Arguments arguments) { model.DeliverFreight(Text(arguments)); });
+	act("abandonFreight",
+	    [](ClientModel &model, Arguments arguments) { model.AbandonFreight(Text(arguments)); });
 	act("adjustOperationBid",
 	    [](ClientModel &model, Arguments arguments)
 	    {
@@ -766,7 +812,7 @@ void ClientGame::Present()
 {
 	if (!m_model || m_pUi == nullptr)
 		return;
-	m_model->WatchMarket(m_shown == kMarket);
+	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
 	{

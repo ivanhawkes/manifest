@@ -1077,6 +1077,138 @@ TEST_CASE("Manifest console: a company bids on a tender, sealed in its view, and
 
 
 TEST_CASE(
+    "Manifest console: a player posts a load, another bids and wins it and carries it, each seeing it")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	const std::string spawned = Execute(session, "observe Ada").text;
+	Execute(
+	    session, "trade buy Ada VenueKaupangr ItemFurs 2 " +
+	                 Reported(spawned, "VenueKaupangr", "ItemFurs", "ask"));
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Place: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "at VenueKaupangr: ItemFurs 2 totes available");
+
+	// A post needs its operands, and each verb names what it takes.
+	for (const std::string command :
+	     {"freight", "freight swap Ada X", "freight list", "freight list A B", "freight cancel Ada",
+	      "freight post Ada Company1 ItemFurs VenueKaupangr VenueBreidablik 2 5000 1",
+	      "freight post Ada Company1 ItemFurs VenueKaupangr VenueBreidablik 0 5000 1 5",
+	      "freight post Ada Company1 ItemFurs VenueKaupangr VenueBreidablik 2 -5 1 5",
+	      "freight bid Ada Freight1 Company2", "freight bid Ada Freight1 Company2 5 x",
+	      "freight withdraw Ada Freight1", "freight collect Ada Freight1", "freight deliver Ada",
+	      "freight abandon"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "freight post Ada Company1 ItemFurs VenueKaupangr").text,
+	    "usage: freight post <principal> <company> <item> <origin> <destination> <totes> <most fee> "
+	    "<bid days> <delivery days>");
+
+	// Posted, the load is the shipper's contract, and open to every player at its origin.
+	CHECK(Execute(session, "freight list VenueKaupangr").text == "No freight at VenueKaupangr.");
+	Execute(session, "freight post Ada Company1 ItemFurs VenueKaupangr VenueBreidablik 2 5000 1 30");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Post: Succeeded");
+	const std::string open =
+	    "Freight1: Company1 ships 2 totes of ItemFurs from VenueKaupangr to VenueBreidablik, most fee "
+	    "5000 credits, Open, published at step ";
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "\nfreight:\n  " + open);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "freight list VenueKaupangr").text, open);
+	CHECK(Execute(session, "freight list VenueBreidablik").text == "No freight at VenueBreidablik.");
+
+	// Another player's view holds it once it has bid, its sealed bid theirs alone.
+	CHECK(Execute(session, "observe Bea").text.find("Freight1") == std::string::npos);
+	Execute(session, "freight bid Bea Freight1 Company2 4000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Bid: Succeeded");
+	const std::string beas = Execute(session, "observe Bea").text;
+	MANIFEST_CHECK_CONTAINS(beas, ": a sealed bid of 4000 credits on Freight1, revision 1,");
+	MANIFEST_CHECK_CONTAINS(beas, open);
+	const std::string adas = Execute(session, "observe Ada").text;
+	CHECK(adas.find("sealed bid") == std::string::npos);
+	CHECK(adas.find("Freight1/Company2") == std::string::npos);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe").text, "a sealed bid of 4000 credits");
+
+	// The bid close awards it to the bid, the bond locked; a carrier's ship at the origin collects.
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step 1d").text, "Hosted world at step");
+	const std::string awarded = "Awarded, published at step ";
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, awarded);
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Bea").text,
+	    ", award Lowest to Company2 for 4000 credits, bond 400, 0 of 2 totes collected by no ship, 0 "
+	    "delivered");
+	CHECK(Execute(session, "observe Bea").text.find("sealed bid") == std::string::npos);
+	Execute(session, "freight collect Ada Freight1 Ship1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Collect: NotAuthorised");
+	Execute(session, "freight collect Bea Freight1 Ship2");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Collect: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "2 of 2 totes collected by Ship2, 0 delivered");
+	Execute(session, "freight deliver Bea Freight1 Ship2");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Deliver: WrongVenue");
+
+	// Flown to the destination, delivered, paid, and fulfilled for both.
+	Execute(session, "travel Bea Ship2 VenueBreidablik");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step 2m").text, "Manifest.Travel.Travel: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step 20d").text, "Ship2's journey to VenueBreidablik: Arrived at step");
+	Execute(session, "freight deliver Bea Freight1 Ship2");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Deliver: Succeeded");
+	for (const std::string player : {"Ada", "Bea"})
+		MANIFEST_CHECK_CONTAINS(
+		    Execute(session, "observe " + player).text, "Fulfilled, published at step ");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "2 of 2 totes collected by Ship2, 2 delivered");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "at VenueBreidablik: ItemFurs 2 totes available");
+}
+
+
+TEST_CASE("Manifest console: a carrier withdraws its bid, and a shipper cancels its open post")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	const std::string spawned = Execute(session, "observe Ada").text;
+	Execute(
+	    session, "trade buy Ada VenueKaupangr ItemFurs 2 " +
+	                 Reported(spawned, "VenueKaupangr", "ItemFurs", "ask"));
+	Execute(session, "step");
+	Execute(session, "freight post Ada Company1 ItemFurs VenueKaupangr VenueBreidablik 2 5000 1 30");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Post: Succeeded");
+
+	// A bid is replaced at its revision, and withdrawn.
+	Execute(session, "freight bid Bea Freight1 Company2 4000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Bid: Succeeded");
+	Execute(session, "freight bid Bea Freight1 Company2 3000 1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Bid: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Bea").text,
+	    ": a sealed bid of 3000 credits on Freight1, revision 2,");
+	Execute(session, "freight withdraw Bea Freight1 Company2");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Withdraw: Succeeded");
+	CHECK(Execute(session, "observe Bea").text.find("sealed bid") == std::string::npos);
+
+	// Only its shipper cancels it, and the goods come back.
+	Execute(session, "freight cancel Bea Freight1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Cancel: NotAuthorised");
+	Execute(session, "freight cancel Ada Freight1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Cancel: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", Cancelled, published at step ");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "at VenueKaupangr: ItemFurs 2 totes available");
+	Execute(session, "freight abandon Bea Freight1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Abandon: Closed");
+}
+
+
+TEST_CASE(
     "Manifest console: a venue's fees sent as its whole posted classes, refused to one who does "
     "not "
     "operate it")

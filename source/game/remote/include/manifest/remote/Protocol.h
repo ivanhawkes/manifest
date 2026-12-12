@@ -37,8 +37,8 @@ inline constexpr std::uint32_t kVersion = 5;
 // 7.5 KB for each market its player knows (2026-12-07), so twice what the trading scenario's 24 make. A
 // view crosses packed or as a delta (Jettison's J108 and J109), well under
 // the 256 KiB at which an unreliable message still crosses whole. A longer view is logged and not
-// sent; a view holds only its player's own tenders and those of one venue, so the galaxy's do not
-// grow it (L75).
+// sent; a view holds only its player's own tenders and freight contracts and those open at one venue,
+// so the galaxy's do not grow it (L75, L92).
 inline constexpr std::size_t kMaxMessageBytes = 512 * Jettison::Core::kKibibyte;
 
 enum class Kind : Jettison::Net::MessageKind
@@ -50,7 +50,8 @@ enum class Kind : Jettison::Net::MessageKind
 	Submit,
 	// Server to client: a request's receipt at admission, then Completed once it has run.
 	Reply,
-	// Client to server: the venue whose tenders the session's snapshots also hold from now on.
+	// Client to server: the venue whose tenders and open freight contracts the session's snapshots also
+	// hold from now on.
 	Watch,
 	// Client to server: an admin's account command (L01, D-148).
 	Account,

@@ -102,7 +102,7 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 
 	for (const std::string_view screen :
 	     {ClientGame::kMarket, ClientGame::kTravel, ClientGame::kService, ClientGame::kAutopilot,
-	      ClientGame::kRegions, ClientGame::kCompany})
+	      ClientGame::kRegions, ClientGame::kFreight, ClientGame::kCompany})
 	{
 		CAPTURE(screen);
 		REQUIRE(game.Press(std::string{"nav-"} + std::string{screen}));
@@ -585,6 +585,116 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 		for (const std::string_view screen :
 		     {ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kMarket, ClientGame::kPorts,
 		      ClientGame::kService, ClientGame::kStations})
+		{
+			CAPTURE(screen);
+			game.Show(screen);
+			ui.Update(0.0);
+			CHECK(ui.IsShown(game.Document(screen)));
+		}
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
+// The freight screen over the trading world: another company's open post at the docked venue, bid on
+// and awarded, collected by the carrier's ship, and one's own post cancelled, every state in each
+// language.
+TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and cancels one's own")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+
+	// Bea, another player, posts a tote of furs from the venue Ada's ship is docked at.
+	Manifest::Client::ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	const auto beaDoes = [&](const Manifest::Command::Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Manifest::Command::Receipt::Status::Queued);
+		world.Step();
+		bea.Refresh();
+		REQUIRE(bea.LastResult() == Manifest::Command::Result::Succeeded);
+	};
+	beaDoes(bea.Provision("Bea", "Bea Co", "Wren"));
+	beaDoes(bea.Buy("ItemFurs"));
+	beaDoes(bea.PostFreight("ItemFurs", "VenueBreidablik", 1, 3'000, 1, 30));
+
+	// Shown, the screen watches the venue, and lists the contract open for bids.
+	game.Show(ClientGame::kFreight);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle freight = game.Document(ClientGame::kFreight);
+	CHECK(ui.IsShown(freight));
+	CHECK(ui.ElementText(freight, "freight-0") == "ItemFurs");
+	CHECK(ui.ElementText(freight, "freight-state-0").find("Open for bids") != std::string::npos);
+	CHECK(ui.ElementText(freight, "freight-fee-0").find("3,000") != std::string::npos);
+	CHECK(ui.ElementText(freight, "freight-bid-fee-0") == "3,000");
+	CHECK(ui.Problems() == 0);
+
+	// The fee stepped down a press at a time, then sent as a sealed bid, which stays until withdrawn.
+	REQUIRE(game.Press("freight-bid-less-0"));
+	redraw();
+	CHECK(ui.ElementText(freight, "freight-bid-fee-0") == "2,970");
+	REQUIRE(game.Press("freight-bid-0"));
+	redraw();
+	CHECK(ui.ElementText(freight, "status") == "Done.");
+	CHECK(game.Model()->View().freight.at(0).bidPlaced);
+	CHECK(ui.ElementText(freight, "freight-bid-fee-0") == "2,970");
+	REQUIRE(game.Press("freight-rebid-0"));
+	redraw();
+	CHECK(game.Model()->View().freight.at(0).bidRevision == 2);
+
+	// A post of one's own from the form refuses what the world does, and a good one is the shipper's to
+	// cancel.
+	REQUIRE(game.Press("post-freight"));
+	redraw();
+	CHECK(ui.ElementText(freight, "status") != "Done.");
+	REQUIRE(game.Model()->Buy("ItemFurs").status == Manifest::Command::Receipt::Status::Queued);
+	redraw();
+	REQUIRE(
+	    game.Model()->PostFreight("ItemFurs", "VenueBreidablik", 1, 3'000, 1, 30).status ==
+	    Manifest::Command::Receipt::Status::Queued);
+	redraw();
+	REQUIRE(game.Model()->View().freight.size() == 2);
+	CHECK(ui.ElementText(freight, "freight-1") == "ItemFurs");
+	REQUIRE(game.Press("freight-cancel-1"));
+	redraw();
+	CHECK(ui.ElementText(freight, "freight-state-1").find("Cancelled") != std::string::npos);
+
+	// Awarded to Ada's bid at the bid close, the carrier's buttons show, and her ship collects the
+	// tote.
+	const std::uint64_t close = game.Model()->Snapshot().freight.front().freight.bidClose;
+	while (world.Clock().Step() <= close)
+		if (world.FastForward(close + 1) == 0)
+			world.Step();
+	redraw();
+	CHECK(ui.ElementText(freight, "freight-state-0").find("Awarded") != std::string::npos);
+	REQUIRE(game.Press("freight-collect-0"));
+	redraw();
+	CHECK(ui.ElementText(freight, "status") == "Done.");
+	CHECK(ui.ElementText(freight, "freight-progress-0").find("1 collected") != std::string::npos);
+	CHECK(game.Model()->View().freight.at(0).collected == 1);
+	CHECK(ui.Problems() == 0);
+
+	for (const std::string_view language : {"fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const std::string_view screen : {ClientGame::kFreight, ClientGame::kMarket})
 		{
 			CAPTURE(screen);
 			game.Show(screen);

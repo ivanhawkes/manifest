@@ -106,6 +106,16 @@ struct TenderView
 	bool operator==(const TenderView &) const = default;
 };
 
+// A freight contract's terms and progress (L18, D-174, L92). Its bids are not in it: a company's own
+// are in its CompanyView, sealed from every other.
+struct FreightView
+{
+	std::string freightId;
+	World::Freight freight;
+
+	bool operator==(const FreightView &) const = default;
+};
+
 // A region's project as its governor sees it (D-110): its phase, work and place in the queue, and what
 // it holds, by (venue, item).
 struct ProjectView
@@ -283,6 +293,11 @@ struct Snapshot
 	std::vector<TenderView> tenders{};
 	std::string tendersAt{};
 
+	// By issue order: the freight contracts open for bids with their origin at tendersAt, those of the
+	// actor's companies as shipper or carrier in any state kept, and those it has bid on. Bounded as
+	// the tenders are (L75), and the same for every viewer of a contract open for bids.
+	std::vector<FreightView> freight{};
+
 	// Every region, by ID.
 	std::vector<RegionView> regions{};
 
@@ -319,8 +334,8 @@ struct Snapshot
 
 // The actor's snapshot of the world. Called between steps, never from a command's handler, so it
 // reads only completed state. A command's result is the requests' Outcome, which is the sender's
-// alone in the same way. A tender's terms are posted to every player, so any venue may be watched,
-// the actor's ships there or not.
+// alone in the same way. A tender's terms, and a freight contract's open for bids, are posted to every
+// player, so any venue may be watched, the actor's ships there or not.
 Snapshot Observe(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
     const Command::Actor &actor, std::string_view watched = {});

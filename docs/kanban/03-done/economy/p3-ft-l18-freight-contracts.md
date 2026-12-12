@@ -24,7 +24,7 @@ tender's lifecycle with the shipper in the region's place: a `World::Freight` (`
 `TenderAccount` and its carrier's bond in a `BondAccount`, the tender's states, award reasons and `World::Bid`.
 The goods take the ship's hold (`World::Chartered`, counted by `Load`, a policy's loading and a refit) and are never
 in its `Cargo`. A save checks a contract's accounts, ship and bids. Console verbs, a query and a client screen are
-[L92](../../01-to-do/economy/p4-ft-l92-freight-in-the-console-and-screens.md).
+[L92](p4-ft-l92-freight-in-the-console-and-screens.md).
 
 ## Decided (best guesses, for the user's review: [D-174](../../../decision-ledger.md#d-174))
 

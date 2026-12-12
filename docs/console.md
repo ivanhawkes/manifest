@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -117,6 +117,7 @@ sequenceDiagram
 | `buy` | `Manifest.Company.Buy` |
 | `lobby` | `Manifest.Company.Lobby` |
 | `tender publish`, `cancel`, `bid`, `withdraw`, `deliver`, `abandon` | `Manifest.Procurement.Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` |
+| `freight post`, `cancel`, `bid`, `withdraw`, `collect`, `deliver`, `abandon` | `Manifest.Freight.Post`, `Cancel`, `Bid`, `Withdraw`, `Collect`, `Deliver`, `Abandon` ([freight contracts](trading.md#freight-contracts)); `freight list <venue>` sends nothing |
 | `project queue`, `project cancel` | `Manifest.Procurement.Queue`, `CancelProject` |
 | `development` | `Manifest.Procurement.SetDevelopment` |
 | `tax` | `Manifest.Trade.SetWageTax` |
@@ -134,7 +135,7 @@ The commands' rules belong to their modules: [companies](companies.md), [trading
 principal, or for the administrator with none. It shows the company's credits and holdings, each
 ship (its name, dock, journey, hold, systems, fuel, policy, job, booking, cargo, opened totes, life support),
 resting orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
-with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host), and every region with its governor, condition, [corruption band](governance.md#what-players-see-of-corruption), wage-tax rate and, to its governor and
+with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host) and [freight contracts](trading.md#freight-contracts) (those it ships, carries or has bid on, and, with `freight list`, the open ones at a venue; its own sealed bid is among its bids, no other's), and every region with its governor, condition, [corruption band](governance.md#what-players-see-of-corruption), wage-tax rate and, to its governor and
 the host, its treasury, development policy and project queue, then every gate with its operator and fare scale, every public port's operation with the bids of the principal's companies, and the open bookings at the venues the principal operates, any company's. `book <venue>
 [item]` is the host's development view instead: every resting order at the venue, by item, asks
 then bids, best price first, with its owner ([D-095](decision-ledger.md#d-095)).
@@ -188,8 +189,8 @@ new one replaces it. While connected:
 - Each is sent to the server (`Sent request 1 to the server.`). `Poll` prints the server's
   replies: the welcome, each request's receipt and outcome, and why the connection closed.
 - `observe` takes no argument and prints the latest snapshot the server sent.
-- `tenders <venue>` asks the server to send that venue's tenders, printed once a snapshot holds them;
-  `observe` then shows them too.
+- `tenders <venue>` and `freight list <venue>` ask the server to send that venue's tenders, or its open freight
+  contracts, printed once a snapshot holds them; `observe` then shows them too.
 - `step` and `book` are refused: the server steps its own world, and the book is the host's view.
 
 The console keeps each request it sent until it hears it complete or refused, and numbers them
@@ -286,6 +287,12 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `tender bid [principal] <tender> <company> <total> [revision] [influence]` | Queues a sealed bid: revision 0, the default, for a new one, the bid's current revision to replace it; and the credits of [influence](governance.md#corruption-and-influence) paid with it, 0 by default |
 | `tender withdraw [principal] <tender> <company>` | Queues the withdrawal of a bid |
 | `tender deliver [principal] <tender> <ship>` | Queues a delivery to the company's contract from a docked ship |
+| `freight post [principal] <company> <item> <origin> <destination> <totes> <most fee> <bid days> <delivery days>` | Queues a company's post of totes from its warehouse at the origin for carriage, its most fee, in whole credits, held until the bid close |
+| `freight cancel\|abandon [principal] <freight>` | Queues the shipper's cancel of an open contract, or the carrier's abandoning of its contract |
+| `freight bid [principal] <freight> <company> <fee> [revision]` | Queues a sealed bid, a fee from 1 to the most: revision 0, the default, for a new one, the bid's current revision to replace it |
+| `freight withdraw [principal] <freight> <company>` | Queues the withdrawal of a bid |
+| `freight collect\|deliver [principal] <freight> <ship>` | Queues the carrier's taking the goods aboard from its ship docked at the origin, or delivering them docked at the destination |
+| `freight list <venue>` | The freight contracts open for bids at a venue, which `observe` shows with the principal's own |
 | `project queue\|cancel [principal] <region> <project>` | Queues a project onto a governed region's queue, or out of it |
 | `development [principal] <region> on\|off <limit>` | Queues the region's standing development policy: whether the AI issuer tenders its head project's inputs, within a limit in credits of live budgets |
 | `tax [principal] <region> <rate bps>` | Queues a governor's wage-tax rate for the region, in basis points of the wages paid, withheld from the next payroll |
@@ -296,7 +303,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `connect <host:port> <token>`, `disconnect` | Plays on a server; leaves it |
 | `quit`, `exit` | Ends the session |
 
-The principal argument is given only when not connected. A tender's ID, such as `RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCopper:1`, is read off `tenders <venue>`; each
+The principal argument is given only when not connected. A tender's ID, such as `RegionGlaukosEast:ProjectBronzeMetallurgy:ItemCopper:1`, is read off `tenders <venue>`, and a freight contract's, such as `Freight1`, off `freight list <venue>`; each
 command's refusals are the world's, reported at the next step.
 
 ### A session on the trading scenario

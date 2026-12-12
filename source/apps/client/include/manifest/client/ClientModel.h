@@ -149,6 +149,41 @@ struct TenderRow
 	bool operator==(const TenderRow &) const = default;
 };
 
+// A freight contract (L18, D-174, L92) the freight screen shows, its fee in whole credits: one open for
+// bids at the venue where the ship is docked, one the company shipped or carries, or one it has bid on.
+// Its state is Manifest.World.TenderState's name; the hours left to bid, rounded up, while it is open,
+// and the day its delivery closes once awarded. The company is its shipper or its carrier (shipper,
+// carrier), whose ship and totes collected and delivered it shows with the award's price and bond. The
+// company's sealed bid, none placed (bidPlaced) until it is: its fee, the revision a replacement names,
+// and the player's change to it not yet sent when edited.
+struct FreightRow
+{
+	std::string freightId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::string originId;
+	std::string destinationId;
+	std::int64_t mostFee{0};
+	std::int64_t hoursLeft{0};
+	std::uint32_t deliveryDays{0};
+	std::string state;
+	bool shipper{false};
+	bool carrier{false};
+	std::string carrierId;
+	std::int64_t price{0};
+	std::int64_t bond{0};
+	std::uint64_t deliveryCloseDay{0};
+	std::string shipId;
+	std::uint64_t collected{0};
+	std::uint64_t delivered{0};
+	bool bidPlaced{false};
+	std::int64_t bidFee{0};
+	std::uint64_t bidRevision{0};
+	bool bidEdited{false};
+
+	bool operator==(const FreightRow &) const = default;
+};
+
 // A fine owed to a region or forgiven by it, of the company, in whole credits.
 struct FineRow
 {
@@ -436,6 +471,10 @@ struct Screen
 	std::vector<TenderRow> tenders;
 	std::vector<std::string> destinations;
 
+	// The freight contracts the snapshot holds, by issue order: the open ones are those at the docked
+	// venue while the freight screen is shown (WatchMarket).
+	std::vector<FreightRow> freight;
+
 	// The private destinations' bookings quoted.
 	std::vector<QuoteRow> quotes;
 
@@ -590,8 +629,9 @@ class ClientModel
 
 	void Restore(const ClientState &state);
 
-	// Whether the market screen is shown: the snapshots then hold the tenders at the venue where the
-	// ship is docked, and only then, so that no other view carries them (L75).
+	// Whether the market or freight screen is shown: the snapshots then hold the tenders and the open
+	// freight contracts at the venue where the ship is docked, and only then, so that no other view
+	// carries them (L75).
 	void WatchMarket(bool shown)
 	{
 		m_marketShown = shown;
@@ -836,6 +876,31 @@ class ClientModel
 
 	Command::Receipt PlaceBid(const std::string &tenderId);
 
+	// A freight contract of the company's, sent as the console's freight verbs are (Freight::Post and
+	// the rest): totes of an item from the venue the first ship is docked at to a destination, for the
+	// most fee, its bids open and its delivery given the days (UnknownTarget with no ship docked);
+	// cancelled while open; and, by the carrier's first ship or the contract's, collected, delivered or
+	// abandoned. The fee of a bid moves by steps of a hundredth of the most fee, at least a credit,
+	// from 1 to the most, on the screen alone until BidFreight sends it, the company's bid or its
+	// replacement at the revision shown; WithdrawFreight takes it back.
+	Command::Receipt PostFreight(
+	    std::string itemId, std::string destinationId, std::uint64_t totes, std::int64_t fee,
+	    std::uint32_t bidDays, std::uint32_t deliveryDays);
+
+	Command::Receipt CancelFreight(const std::string &freightId);
+
+	void AdjustFreightBid(const std::string &freightId, std::int64_t steps);
+
+	Command::Receipt BidFreight(const std::string &freightId);
+
+	Command::Receipt WithdrawFreight(const std::string &freightId);
+
+	Command::Receipt CollectFreight(const std::string &freightId);
+
+	Command::Receipt DeliverFreight(const std::string &freightId);
+
+	Command::Receipt AbandonFreight(const std::string &freightId);
+
 	// The ship's emptiest oxygen tank exchanged for a full one where it is docked (Company::Exchange).
 	Command::Receipt ExchangeTank();
 
@@ -896,6 +961,12 @@ class ClientModel
 	// quotes, a step lasting the seconds given.
 	void MakeOwned(double step);
 
+	// The freight rows, made from the snapshot at its step; and the ship that collects or delivers a
+	// contract, the one the first collection fixed, else the first, empty for no contract or ship.
+	void MakeFreight(double step);
+
+	std::string FreightShip(const std::string &freightId) const;
+
 	// Its rows of the frontier and the expeditions, likewise.
 	void MakeFrontier(double step);
 
@@ -927,6 +998,9 @@ class ClientModel
 	// operation bids, by venue, in basis points; likewise.
 	std::map<std::string, std::pair<std::int64_t, std::int64_t>> m_bidDrafts;
 	std::map<std::string, int> m_operationDrafts;
+
+	// The freight contracts' bids, by contract: the fee; likewise.
+	std::map<std::string, std::int64_t> m_freightDrafts;
 
 	// The venue's draft, made from what it posts now; none for a venue the player does not operate.
 	std::pair<World::Fees, World::Terms> *VenueDraft(const std::string &venueId);

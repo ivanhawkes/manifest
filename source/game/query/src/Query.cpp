@@ -267,6 +267,17 @@ Snapshot Observe(
 	}
 	std::ranges::sort(snapshot.tenders, {}, &TenderView::tenderId);
 
+	const auto actors = [&snapshot](const std::string &companyId)
+	{ return std::ranges::binary_search(snapshot.companies, companyId, {}, &CompanyView::companyId); };
+	for (const auto &[entity, identity, freight] :
+	     registry.view<const World::Identity, const World::Freight>().each())
+		if ((freight.state == World::TenderState::Open && freight.originId == watched) ||
+		    bidOn.contains(identity.id) || actors(freight.companyId) || actors(freight.carrierId))
+			snapshot.freight.push_back({identity.id, freight});
+	std::ranges::sort(
+	    snapshot.freight, {}, [](const FreightView &view)
+	    { return World::IssuedNumber(World::Kind::Freight, view.freightId).value_or(0); });
+
 	for (const auto &[entity, project, stock] :
 	     registry.view<const World::Project, const World::Stock>().each())
 	{

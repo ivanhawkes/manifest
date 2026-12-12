@@ -1807,6 +1807,191 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "The client's model posts a load, another company bids and wins it, collects and delivers it, and "
+    "each sees the contract's state")
+{
+	namespace World = Manifest::World;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	ClientModel ada{world, Manifest::Host::HostedServices(*session)};
+	ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	REQUIRE(Answer(ada, world, ada.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	REQUIRE(Answer(bea, world, bea.Provision("Bea", "Bea Co", "Wren")) == Result::Succeeded);
+	const auto sync = [&]
+	{
+		ada.Refresh();
+		bea.Refresh();
+	};
+	const Manifest::Client::Screen &adas = ada.View();
+	const Manifest::Client::Screen &beas = bea.View();
+	CHECK(adas.freight.empty());
+	REQUIRE(Answer(ada, world, ada.Buy("ItemFurs")) == Result::Succeeded);
+	REQUIRE(Answer(ada, world, ada.Buy("ItemFurs")) == Result::Succeeded);
+	CHECK(adas.holdings.front().available == 2);
+	bea.WatchMarket(true);
+	sync();
+	CHECK(beas.freight.empty());
+
+	// A post needs a ship docked and a company, and goods in the warehouse: the world refuses the rest.
+	CHECK(
+	    Answer(ada, world, ada.PostFreight("ItemFurs", "VenueBreidablik", 3, 5'000, 1, 30)) ==
+	    Result::InsufficientStock);
+	REQUIRE(
+	    Answer(ada, world, ada.PostFreight("ItemFurs", "VenueBreidablik", 2, 5'000, 1, 30)) ==
+	    Result::Succeeded);
+	sync();
+	REQUIRE(adas.freight.size() == 1);
+	const std::string id = adas.freight.front().freightId;
+	CHECK(id == "Freight1");
+
+	// Open, it is the shipper's own and every watcher's of the venue; a bid is not the shipper's to
+	// see.
+	const Manifest::Client::FreightRow &mine = adas.freight.front();
+	CHECK(mine.state == "Open");
+	CHECK(mine.shipper);
+	CHECK_FALSE(mine.carrier);
+	CHECK(mine.itemId == "ItemFurs");
+	CHECK(mine.totes == 2);
+	CHECK(mine.originId == "VenueKaupangr");
+	CHECK(mine.destinationId == "VenueBreidablik");
+	CHECK(mine.mostFee == 5'000);
+	CHECK(mine.hoursLeft == 24);
+	CHECK(mine.deliveryDays == 30);
+	REQUIRE(beas.freight.size() == 1);
+	const Manifest::Client::FreightRow &seen = beas.freight.front();
+	CHECK(seen.freightId == id);
+	CHECK(seen.state == "Open");
+	CHECK_FALSE(seen.shipper);
+	CHECK_FALSE(seen.bidPlaced);
+	CHECK(seen.bidFee == 5'000);
+
+	// A press moves the fee within 1 to the most, the screen alone; sent, it is a sealed bid.
+	bea.AdjustFreightBid(id, 1);
+	bea.AdjustFreightBid(id, -3);
+	bea.AdjustFreightBid("Freight99", -1);
+	bea.Refresh();
+	CHECK(seen.bidFee == 5'000 - 3 * 50);
+	CHECK(seen.bidEdited);
+	CHECK(bea.Snapshot().companies.front().bids.empty());
+	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
+	ada.Refresh();
+	CHECK(seen.bidPlaced);
+	CHECK(seen.bidFee == 4'850);
+	CHECK(seen.bidRevision == 1);
+	CHECK_FALSE(seen.bidEdited);
+	REQUIRE(bea.Snapshot().companies.front().bids.size() == 1);
+	CHECK(bea.Snapshot().companies.front().bids.front().bid.tenderId == id);
+
+	// Another player sees the contract and no bid: not that one exists, nor its fee.
+	CHECK(ada.Snapshot().companies.front().bids.empty());
+	CHECK_FALSE(mine.bidPlaced);
+	CHECK(mine.bidFee == 5'000);
+	CHECK(mine.state == "Open");
+
+	// Replaced at its revision, withdrawn, and placed again.
+	bea.AdjustFreightBid(id, -2);
+	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
+	CHECK(seen.bidFee == 4'750);
+	CHECK(seen.bidRevision == 2);
+	CHECK(Answer(bea, world, bea.WithdrawFreight(id)) == Result::Succeeded);
+	CHECK_FALSE(seen.bidPlaced);
+	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
+	CHECK(seen.bidPlaced);
+	CHECK(seen.bidFee == 5'000);
+	bea.AdjustFreightBid(id, -2);
+	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
+	CHECK(seen.bidFee == 4'900);
+	CHECK(bea.BidFreight("Freight99").status == Receipt::Status::Refused);
+	CHECK(bea.LastResult() == Result::UnknownTarget);
+
+	// The bid close awards it to the bid, its bond locked; each sees the award.
+	const std::uint64_t close = ada.Snapshot().freight.front().freight.bidClose;
+	while (world.Clock().Step() <= close)
+		if (world.FastForward(close + 1) == 0)
+			world.Step();
+	sync();
+	CHECK(mine.state == "Awarded");
+	CHECK(mine.carrierId == "Company2");
+	CHECK(mine.price == 4'900);
+	CHECK(mine.bond == 490);
+	CHECK(mine.deliveryCloseDay > adas.day);
+	CHECK_FALSE(seen.shipper);
+	CHECK(seen.carrier);
+	CHECK(seen.state == "Awarded");
+	CHECK(seen.collected == 0);
+	CHECK(beas.credits < 25'000);
+
+	// Only the carrier collects; the goods are the shipper's still, aboard the carrier's ship.
+	CHECK(Answer(ada, world, ada.CollectFreight(id)) == Result::NotAuthorised);
+	CHECK(Answer(bea, world, bea.DeliverFreight(id)) == Result::WrongVenue);
+	REQUIRE(Answer(bea, world, bea.CollectFreight(id)) == Result::Succeeded);
+	ada.Refresh();
+	CHECK(mine.collected == 2);
+	CHECK(mine.delivered == 0);
+	CHECK(mine.shipId == beas.ships.front().shipId);
+	CHECK(seen.shipId == mine.shipId);
+	CHECK(Answer(bea, world, bea.DeliverFreight(id)) == Result::WrongVenue);
+
+	// Flown to the destination, delivered into the shipper's warehouse, and paid.
+	const std::int64_t before = beas.credits;
+	REQUIRE(Answer(bea, world, bea.Travel("VenueBreidablik")) == Result::Succeeded);
+	for (int frame = 0; frame < 10'000 && bea.UnderWay(); ++frame)
+		bea.FastForward(std::chrono::milliseconds{50});
+	REQUIRE_FALSE(bea.UnderWay());
+	sync();
+	REQUIRE(beas.ships.front().dockedAt == "VenueBreidablik");
+	REQUIRE(Answer(bea, world, bea.DeliverFreight(id)) == Result::Succeeded);
+	ada.Refresh();
+	CHECK(mine.state == "Fulfilled");
+	CHECK(mine.delivered == 2);
+	CHECK(seen.state == "Fulfilled");
+	CHECK(seen.delivered == 2);
+	CHECK(beas.credits > before + 4'900 - 1'000);
+	const auto &holdings = adas.holdings;
+	const auto held = std::ranges::find_if(
+	    holdings, [](const Manifest::Client::HoldingRow &row)
+	    { return row.venueId == "VenueBreidablik" && row.itemId == "ItemFurs"; });
+	REQUIRE(held != holdings.end());
+	CHECK(held->available == 2);
+}
+
+
+TEST_CASE(
+    "The client's model cancels an open post, and refuses the contract's actions to the wrong company")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	ClientModel ada{world, Manifest::Host::HostedServices(*session)};
+	ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	REQUIRE(Answer(ada, world, ada.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	REQUIRE(Answer(bea, world, bea.Provision("Bea", "Bea Co", "Wren")) == Result::Succeeded);
+	REQUIRE(Answer(ada, world, ada.Buy("ItemFurs")) == Result::Succeeded);
+	REQUIRE(
+	    Answer(ada, world, ada.PostFreight("ItemFurs", "VenueBreidablik", 1, 3'000, 1, 30)) ==
+	    Result::Succeeded);
+	ada.Refresh();
+	REQUIRE(ada.View().freight.size() == 1);
+	CHECK(ada.View().freight.front().state == "Open");
+
+	// Not Bea's to cancel nor abandon; the post's own company's, which gives the goods back.
+	CHECK(Answer(bea, world, bea.CancelFreight("Freight1")) == Result::NotAuthorised);
+	CHECK(Answer(bea, world, bea.AbandonFreight("Freight1")) == Result::Closed);
+	CHECK(Answer(ada, world, ada.CancelFreight("Freight1")) == Result::Succeeded);
+	CHECK(ada.View().freight.front().state == "Cancelled");
+	CHECK(ada.View().freight.front().shipper);
+	CHECK(bea.CollectFreight("Freight99").status == Receipt::Status::Refused);
+	CHECK(bea.LastResult() == Result::UnknownTarget);
+	CHECK(bea.DeliverFreight("Freight99").status == Receipt::Status::Refused);
+	CHECK(
+	    std::ranges::any_of(
+	        ada.View().holdings, [](const Manifest::Client::HoldingRow &row)
+	        { return row.itemId == "ItemFurs" && row.available == 1; }));
+}
+
+
 TEST_CASE("The client's model exchanges a ship's tank as the console's service does")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =

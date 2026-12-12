@@ -79,8 +79,10 @@ holds the queued Codex module reviews.
   tender's lifecycle, carried in the winner's ship and paid as delivered, a late or abandoned one forfeiting the bond's
   share to the shipper. Its rules are best guesses, for the user's review. The new component moved five pinned hashes
   (`fixture`, `fixture_alone`, `fixture_governance`, `fixture_development`, `company`), proved to be its registration
-  alone (unregistered, every old pin held). Left: [L92](kanban/01-to-do/economy/p4-ft-l92-freight-in-the-console-and-screens.md),
-  the console, a query and a client screen, and NPC carriers.
+  alone (unregistered, every old pin held). Left: NPC carriers.
+- **Done 2026-12-13 (lane C, `l92-freight`):** [L92](kanban/03-done/economy/p4-ft-l92-freight-in-the-console-and-screens.md),
+  freight seen and played (D-179): the snapshot's open and own contracts, the console's `freight` verbs and the client's
+  freight screen. No world state or pin changed.
 - **Done 2026-12-13 (lane D, `tests-sharded`, not yet merged):** the slow suites run their cases side by side:
   `company` (12 shards), `company_expeditions` (22) and `company_stargates_ports` (3) are CTest tests `<suite>/<i>`
   ([sharded suites](build-and-gates.md#sharded-suites)). A whole Debug `ctest -j 24` 956 s to 224 to 267 s (the same

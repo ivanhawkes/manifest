@@ -23,6 +23,7 @@
 #include <manifest/host/Locations.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
+#include <manifest/procurement/Freight.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
@@ -369,6 +370,30 @@ std::string Describe(const Query::TenderView &view)
 }
 
 
+std::string Describe(const Query::FreightView &view)
+{
+	const World::Freight &freight = view.freight;
+	std::string text = std::format(
+	    "\n  {}: {} ships {} totes of {} from {} to {}, most fee {} credits, {}, published at step {}, "
+	    "bids close at step {}, delivery in {} days",
+	    view.freightId, freight.companyId, freight.totes, freight.itemId, freight.originId,
+	    freight.destinationId, freight.budget, Jettison::Reflect::EnumName(freight.state),
+	    freight.published, freight.bidClose, freight.deliveryDays);
+	if (freight.award != World::Award::None)
+		text += std::format(", award {}", Jettison::Reflect::EnumName(freight.award));
+	if (!freight.carrierId.empty())
+		text += std::format(
+		    " to {} for {} credits, bond {}, {} of {} totes collected by {}, {} delivered, delivery "
+		    "closes at step {}",
+		    freight.carrierId, freight.price, freight.bond, freight.collected, freight.totes,
+		    freight.shipId.empty() ? "no ship" : freight.shipId, freight.delivered,
+		    freight.deliveryClose);
+	if (freight.closed != 0)
+		text += std::format(", closed at step {}", freight.closed);
+	return text;
+}
+
+
 std::string Describe(const Query::RegionView &region)
 {
 	std::string text = std::format(
@@ -489,6 +514,10 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << "\ntenders:";
 	for (const Query::TenderView &tender : snapshot.tenders)
 		view << Describe(tender);
+	if (!snapshot.freight.empty())
+		view << "\nfreight:";
+	for (const Query::FreightView &freight : snapshot.freight)
+		view << Describe(freight);
 	if (!snapshot.regions.empty())
 		view << "\nregions:";
 	for (const Query::RegionView &region : snapshot.regions)
@@ -513,6 +542,18 @@ std::string DescribeWatched(const Query::Snapshot &snapshot)
 			tenders += Describe(view);
 	return tenders.empty() ? std::format("No tenders at {}.", snapshot.tendersAt)
 	                       : std::format("tenders at {}:{}", snapshot.tendersAt, tenders);
+}
+
+
+// The freight contracts the snapshot holds that start at the venue its actor watches.
+std::string DescribeFreightAt(const Query::Snapshot &snapshot)
+{
+	std::string contracts;
+	for (const Query::FreightView &view : snapshot.freight)
+		if (view.freight.originId == snapshot.tendersAt)
+			contracts += Describe(view);
+	return contracts.empty() ? std::format("No freight at {}.", snapshot.tendersAt)
+	                         : std::format("freight at {}:{}", snapshot.tendersAt, contracts);
 }
 } // namespace
 
@@ -585,6 +626,18 @@ void ManifestConsole::RegisterCommands()
 	RegisterCommand(
 	    "tenders", "tenders <venue>: the tenders for goods delivered to a venue, open and kept closed",
 	    1, 1, [this](Arguments arguments) { return CommandTenders(arguments[0]); });
+	RegisterCommand(
+	    "freight",
+	    "freight post|cancel|bid|withdraw|collect|deliver|abandon|list [principal] <operands>: queues "
+	    "a "
+	    "company's post of goods to carry (post <company> <item> <origin> <destination> <totes> <most "
+	    "fee> <bid days> <delivery days>; cancel <freight>) or a carrier's bid, withdrawal, "
+	    "collection, "
+	    "delivery or abandoned contract (bid <freight> <company> <fee> [revision]; withdraw <freight> "
+	    "<company>; collect <freight> <ship>; deliver <freight> <ship>; abandon <freight>), or, with "
+	    "no principal, lists the contracts open at a venue (list <venue>); the principal only when not "
+	    "connected",
+	    2, 10, [this](Arguments arguments) { return CommandFreight(arguments); });
 	RegisterCommand(
 	    "provision",
 	    "provision <principal> <company name> [ship name]: queues a player's start, as the host, the "
@@ -1170,19 +1223,21 @@ std::string ManifestConsole::CommandObserve(Arguments arguments)
 }
 
 
-std::string ManifestConsole::CommandTenders(const std::string &venueId)
+std::string ManifestConsole::CommandTenders(const std::string &venueId, bool freight)
 {
 	if (m_pRemote)
 	{
 		if (venueId.size() > Remote::kMaxVenueIdBytes)
 			throw std::runtime_error{"No venue's ID is so long."};
 		m_watched = venueId;
-		m_tendersAwaited = true;
-		return std::format("Asked the server for the tenders at {}.", venueId);
+		(freight ? m_freightAwaited : m_tendersAwaited) = true;
+		return std::format(
+		    "Asked the server for the {} at {}.", freight ? "freight" : "tenders", venueId);
 	}
 	Jettison::Host::Session &hosted = Hosted();
-	return DescribeWatched(
-	    Query::Observe(hosted.World(), Host::HostedServices(hosted).identities, kHost, venueId));
+	const Query::Snapshot snapshot =
+	    Query::Observe(hosted.World(), Host::HostedServices(hosted).identities, kHost, venueId);
+	return freight ? DescribeFreightAt(snapshot) : DescribeWatched(snapshot);
 }
 
 
@@ -1554,6 +1609,65 @@ std::string ManifestConsole::CommandTender(Arguments arguments)
 	}
 	throw std::runtime_error{
 	    std::format("expected publish, cancel, bid, withdraw, deliver or abandon, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::CommandFreight(Arguments arguments)
+{
+	namespace Fr = Freight;
+	const std::string &verb = arguments[0];
+	if (verb == "list")
+	{
+		if (arguments.size() != 2)
+			throw std::runtime_error{"usage: freight list <venue>"};
+		return CommandTenders(arguments[1], true);
+	}
+	const auto operands =
+	    [&](std::string_view named, std::span<const std::string_view> names, std::size_t optional = 0)
+	{ return Operands(arguments, 1, std::format("freight {}", named), names, optional); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{ return Queue(arguments, 1, command, Fr::kVersion, Encode(payload, Fr::kVersion)); };
+	if (verb == "post")
+	{
+		constexpr std::array<std::string_view, 8> kNames{"company",     "item",         "origin",
+		                                                 "destination", "totes",        "most fee",
+		                                                 "bid days",    "delivery days"};
+		const Arguments o = operands(verb, kNames);
+		return queue(
+		    Fr::kPost,
+		    Fr::Post{
+		        o[0], o[1], o[2], o[3], ParseCount(o, 4, 0, 1, kMostCount), ParseCredits(o[5]),
+		        ParseCount(o, 6, 0, 1, kMostCount), ParseCount(o, 7, 0, 1, kMostCount)});
+	}
+	if (verb == "cancel" || verb == "abandon")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"freight"};
+		const Arguments o = operands(verb, kNames);
+		return verb == "cancel" ? queue(Fr::kCancel, Fr::Cancel{o[0]})
+		                        : queue(Fr::kAbandon, Fr::Abandon{o[0]});
+	}
+	if (verb == "bid")
+	{
+		constexpr std::array<std::string_view, 4> kNames{"freight", "company", "fee", "revision"};
+		const Arguments o = operands(verb, kNames, 1);
+		return queue(
+		    Fr::kBid, Fr::Bid{o[0], o[1], ParseCredits(o[2]), ParseCount(o, 3, 0, 0, kMostCount)});
+	}
+	if (verb == "withdraw")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"freight", "company"};
+		const Arguments o = operands(verb, kNames);
+		return queue(Fr::kWithdraw, Fr::Withdraw{o[0], o[1]});
+	}
+	if (verb == "collect" || verb == "deliver")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"freight", "ship"};
+		const Arguments o = operands(verb, kNames);
+		return verb == "collect" ? queue(Fr::kCollect, Fr::Collect{o[0], o[1]})
+		                         : queue(Fr::kDeliver, Fr::Deliver{o[0], o[1]});
+	}
+	throw std::runtime_error{std::format(
+	    "expected post, cancel, bid, withdraw, collect, deliver, abandon or list, got '{}'", verb)};
 }
 
 
@@ -2337,6 +2451,7 @@ std::string ManifestConsole::Abandon()
 		    std::format("{}{}", dropped.empty() ? " Requests not heard complete: " : ", ", sequence);
 	m_watched.clear();
 	m_tendersAwaited = false;
+	m_freightAwaited = false;
 	return dropped.empty() ? dropped : dropped + ".";
 }
 
@@ -2418,6 +2533,11 @@ std::vector<std::string> ManifestConsole::Poll()
 	{
 		lines.push_back(DescribeWatched(*m_pRemote->Latest()));
 		m_tendersAwaited = false;
+	}
+	if (m_freightAwaited && m_pRemote->Latest() && m_pRemote->Latest()->tendersAt == m_watched)
+	{
+		lines.push_back(DescribeFreightAt(*m_pRemote->Latest()));
+		m_freightAwaited = false;
 	}
 	if (!m_pRemote->Closed())
 		return lines;

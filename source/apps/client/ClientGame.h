@@ -53,6 +53,7 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kHelm = "helm";
 	static constexpr std::string_view kServers = "servers";
 	static constexpr std::string_view kControls = "controls";
+	static constexpr std::string_view kFreight = "freight";
 
 	// The world is Manifest's (Host::MakeGame), which the shell's session holds and starts. With the
 	// server picker the client starts on it (kServers), where the player plays that world or connects
@@ -252,6 +253,10 @@ class ClientGame final : public Jettison::App::Game
 	std::string m_jumpPoint;
 	std::string m_targetSystem;
 	std::string m_targetJumpPoint;
+
+	// The freight screen's post form: the item, destination, totes, most fee, bid days and delivery
+	// days, as typed, by field.
+	std::map<std::string, std::string> m_freightForm;
 
 	// What a save being loaded holds of the client, until the world has loaded.
 	std::optional<ClientState> m_loading;
