@@ -19,6 +19,6 @@ Auctions of goods left with unpaid storage fees, seized cargo and salvage.
 
 ## Must complete first
 
-[L16](p3-ft-l16-consignment-storage.md). Settle the auction form and what is sold.
+[L16](../../03-done/economy/p3-ft-l16-consignment-storage.md). Settle the auction form and what is sold.
 
 **Plan:** [Economy plan](../../../economy-and-development-plan.md#l24-auctions)

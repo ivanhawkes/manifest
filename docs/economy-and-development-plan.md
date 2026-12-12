@@ -149,8 +149,9 @@ Queue: [L50](kanban/01-to-do/economy/p8-ft-l50-recipe-production.md).
 <a id="consignment-storage-selected-2026-11-19"></a>
 
 A ship owner unloads goods into a market's warehouse and lists them for sale there, keeping title.
-The ship goes on trading while the goods wait for a better bid. Queue:
-[L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); decided in [D-072](decision-ledger.md#d-072).
+The ship goes on trading while the goods wait for a better bid. Built 2026-12-12 as
+[L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md); decided in [D-072](decision-ledger.md#d-072) and
+[D-170](decision-ledger.md#d-170), how it works in [trading: consignment](trading.md#consignment).
 
 **Selected**
 
@@ -166,19 +167,22 @@ The ship goes on trading while the goods wait for a better bid. Queue:
   ([D-098](decision-ledger.md#d-098)).
 - Goods are held in whole totes ([D-087](decision-ledger.md#d-087)), so space is counted in totes.
 
+**Settled** (best guesses, 2026-12-12, for the user's review)
+
+- The fee is 20 credits a tote a day, taken on each day's last step from the owner's account, and the
+  same at every market; an owner who cannot pay has the listing withdrawn, its goods back in the warehouse
+  to load, with no arrears.
+- A market lists 2,000 totes and one company 200 of them; both are tuning, uniform for every market, and
+  counted apart from brokers' and facilities' stock. The ship's cap is that company share, a ship's hold
+  already bounding what it unloads.
+- A listing is repriced by cancelling and listing again; withdrawing and loading cost nothing.
+
 **Open**
 
-- The fee's rate and cadence, and when it is paid: on deposit, from the proceeds, on collection or
-  accrued against the owner's account. Whether unpaid fees become [arrears](glossary.md#arrears)
-  as berth fees do ([stations](stations.md)).
-- What becomes of goods whose fees go unpaid (auction is [L24](#l24-auctions)).
-- Whether the ship cap is per ship or per company, and per market or across markets.
-- Whether a listing can be repriced in place, and whether withdrawal or collection has a handling
-  charge.
-- Where the caps are authored (venue, hull), and whether consignment shares warehouse space with
-  brokers' and facilities' stock.
-- Any reusable storage or custody seam it needs is provisioned in Jettison first; the rules, fees
-  and caps are Manifest's.
+- The warehouse owner setting its own fee ([D-098](decision-ledger.md#d-098)), and caps authored for each
+  venue.
+- What becomes of goods whose owner never pays or collects them (auction is [L24](#l24-auctions)).
+- A console verb and a client screen for consigning.
 
 ## L18 to L25 Further market services
 

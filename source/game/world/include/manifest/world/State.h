@@ -577,6 +577,10 @@ struct Order
 	// The sequence of its owner's principal's request that placed it; 0 for a broker's.
 	std::uint64_t request{0};
 
+	// A company's sell listed in the venue's warehouse for storage (L16, D-170): it never expires, and
+	// its remaining totes pay the storage fee each day. A sell order alone.
+	bool consigned{false};
+
 	bool operator==(const Order &) const = default;
 };
 

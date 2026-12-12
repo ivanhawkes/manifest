@@ -348,6 +348,13 @@ market:
   # The second is a whole number of the first, which is also how often a report is taken.
   reportDelaySeconds: 600
   farReportDelaySeconds: 1800
+  # Consignment storage (L16, D-170; first guesses, for review): a tote listed in a market's warehouse pays
+  # 20 credits at each day's end, about 1% of a tote of furs and a twentieth of a skiff's day at berth, so
+  # a listing is worth holding for a better bid, not for ever; a market lists at most 2,000 totes, one
+  # company at most 200 of them (about a dozen holds), so no one company fills a market's warehouse.
+  consignmentFeePerToteDay: 20
+  consignmentMarketTotes: 2000
+  consignmentCompanyTotes: 200
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

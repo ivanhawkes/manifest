@@ -51,11 +51,16 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
-- **Done 2026-12-12 (lane C, `l13-settlement`, not yet merged):** [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md),
+- **Done 2026-12-12 (lane C, `l13-settlement`):** [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md),
   a generated world settled from its settlers, carried as passengers, and its goods, its people then living and
   growing on the provisions their company delivers ([D-170](decision-ledger.md#d-170), best guesses for the user's
   review). Terraforming, a colony's market there and settlers on sale moved to
   [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md). No pin moved.
+- **Done 2026-12-12 (lane B, `l16-consignment`):** [L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md),
+  consignment storage (`Manifest.Trade.Consign`, D-171): a no-expiry sell of goods in a warehouse, 20 credits a tote a day,
+  2,000 totes a market and 200 a company, an unpaid listing withdrawn. Its numbers and rules are best guesses, for the
+  user's review. Four fixture pins moved by the order's one new saved byte (proved: unsaved, every old pin held). Left: a
+  console verb, a client screen and the warehouse owner's own fee (D-098).
 - **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest

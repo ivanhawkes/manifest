@@ -101,5 +101,5 @@ bookings and terms refused on load), `content` (the tuning's bounds), `host` (th
 moves are the save's two new empty storages, bytes alone.
 
 Left open: storage collection terms, with consignment storage
-([L16](../../01-to-do/economy/p3-ft-l16-consignment-storage.md)); services beyond docking; the client's screens
+([L16](../economy/p3-ft-l16-consignment-storage.md)); services beyond docking; the client's screens
 ([L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)).

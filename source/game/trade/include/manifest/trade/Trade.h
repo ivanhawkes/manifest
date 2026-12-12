@@ -41,6 +41,23 @@ struct Place
 	std::int64_t limit{0};
 };
 
+// A player's consignment (L16, D-170): the company's goods already in its warehouse at the venue,
+// listed for sale at a limit as a resting sell that never expires, until it fills or the company
+// cancels it, which gives the totes back as available to load. Place's checks and matching apply to a
+// sell, its order marked World::Order::consigned; and, before anything is written, that the totes are
+// within what the market's warehouse still lists (market.consignmentMarketTotes) and the company's
+// share of it (market.consignmentCompanyTotes), the whole refused CapacityExceeded. While it rests each
+// tote pays market.consignmentFeePerToteDay to the venue on each day's last step (Storage).
+struct Consign
+{
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t totes{0};
+
+	// A Core::Decimal's raw microcredits per the item's unit.
+	std::int64_t limit{0};
+};
+
 // Takes the sender's company's resting order off the book and gives back what it reserves: one the
 // book does not hold (UnknownTarget) or someone else's (NotAuthorised) is refused.
 struct Cancel
@@ -105,6 +122,7 @@ struct Produced
 
 inline constexpr std::string_view kPlace = "Manifest.Trade.Place";
 inline constexpr std::string_view kCancel = "Manifest.Trade.Cancel";
+inline constexpr std::string_view kConsign = "Manifest.Trade.Consign";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";
 inline constexpr std::string_view kSetBasicIncome = "Manifest.Trade.SetBasicIncome";

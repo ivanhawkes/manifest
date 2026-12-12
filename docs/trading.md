@@ -19,7 +19,7 @@ are in [Prices](pricing.md). The households and employers that also trade are in
 
 | Term | Meaning |
 | --- | --- |
-| [Order](glossary.md#order) | A limit order, `World::Order` on its own entity, `Order<n>` by ID: owner, venue, item, side, limit price, totes placed and remaining, a buy's escrow, its fee, sequence, expiry and the request that placed it. |
+| [Order](glossary.md#order) | A limit order, `World::Order` on its own entity, `Order<n>` by ID: owner, venue, item, side, limit price, totes placed and remaining, a buy's escrow, its fee, sequence, expiry, the request that placed it and whether it is a [consignment](#consignment). |
 | [Book](glossary.md#book) | The resting orders at one venue for one item, two sides. Each side holds at most `kMaxRestingOrders` (64). |
 | [Fill](glossary.md#fill) | One match of an incoming order against one resting order, at the resting order's price. |
 | Holding | An owner's goods at a venue's warehouse, `available` and `reserved` totes. A sell order's remaining totes are reserved. |
@@ -153,6 +153,19 @@ systems is [the step, in order](architecture.md#the-step-in-order).
 Only limit orders exist. There is no market order and no immediate-or-cancel order type; the
 [standing policies](policies.md) get the same effect by placing a buy and cancelling what rests.
 
+### Consignment
+
+`Manifest.Trade.Consign` lists goods the company already holds at a venue's warehouse (a ship's go in by
+`Unload` first) as a sell [order](glossary.md#order) that never expires ([D-170](decision-ledger.md#d-170)),
+marked `consigned`. It is `Place`'s sell in every other way, its checks and matching, so a bid it crosses fills
+it at once; and it is refused `CapacityExceeded`, nothing written, when its totes with those already listed
+pass `market.consignmentMarketTotes` at the venue or `market.consignmentCompanyTotes` of the company's.
+
+The listing rests until it fills or the owner cancels it, which gives its totes back as available to load; a
+fill transfers title as any does. On each day's last step `manifest.economy` takes `market.consignmentFeePerToteDay`
+for each tote still listed, in placement order, from the owner's account to the venue account. An owner who
+cannot pay a day's fee has that listing withdrawn instead, its totes back as available and nothing owed.
+
 ### Who trades on the book
 
 Four kinds of owner place orders, all through the same reservation and matching path:
@@ -242,6 +255,7 @@ refuses, among others:
 - an order with no owner, venue or item, a limit or sequence of 0, a fee outside 0 to 10,000 basis
   points, or remaining totes of 0 or above its totes;
 - a buy holding less than a credit of escrow for each remaining tote, or a sell holding any;
+- a consignment that is not a company's sell with no expiry;
 - reserved totes that do not equal their owner's sell orders at that venue;
 - sales or reports out of order, a report of a venue the world does not hold, or a report side of
   more than four prices, out of order, or with a price or totes not above 0.
@@ -307,6 +321,9 @@ market:
   salesWindowSeconds: 3600   # a report's volumes cover the hour before it, and 24 of them
   reportDelaySeconds: 600    # a market's report is seen in its system ten minutes after it is taken
   farReportDelaySeconds: 1800 # and everywhere else half an hour after
+  consignmentFeePerToteDay: 20 # credits a listed tote pays each day (D-170)
+  consignmentMarketTotes: 2000 # a market lists at most this many totes, in all
+  consignmentCompanyTotes: 200 # and one company at most this many of them
 
 brokers:
   treasury: 1000000          # each broker's starting account, in credits (D-084)
@@ -318,7 +335,10 @@ brokers:
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
 - A tote is too coarse for the densest goods: gold never trades until cases land
   ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
-- Open market services on the book: consignment listings ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)), warehouse
+- Consignment has no console verb or client screen yet, and its fee is the tuning's one rate, not the
+  warehouse owner's ([D-098](decision-ledger.md#d-098)); an owner who cannot pay loses the listing, not the goods,
+  until [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md) sells them.
+- Open market services on the book: warehouse
   receipts ([L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md)), paid price reports ([L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md)),
   forward contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), escrow between players
   ([L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) and options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
@@ -341,6 +361,7 @@ in the ledger. The key ones:
   late in a ship's system and half an hour elsewhere, with ships' volumes; no reports for the
   Administrator.
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
+- [D-170](decision-ledger.md#d-170): consignment listings, their caps and daily fee.
 
 How the book was built is in the records:
 [order and settlement contract](history/stage-4-trading-plan.md#order-and-settlement-contract),
@@ -359,7 +380,7 @@ How the book was built is in the records:
 | A load's checks | `source/game/world/src/State.cpp`, `source/game/world/src/Identities.cpp` |
 | `MarketView`, `OrderView` | `source/game/query/include/manifest/query/Query.h` |
 | Console `trade`, `cancel`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
-| Tests | ctest `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
+| Tests | ctest `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
 
 The module also raises `Trade::Consumed` as whole totes leave the world (households, projects, life
 support, reaction mass): an event for presentation and the goods ledger, not state.

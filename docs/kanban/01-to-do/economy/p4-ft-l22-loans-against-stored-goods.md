@@ -19,6 +19,6 @@ Loans against stored goods, at interest, the goods kept by the lender on default
 
 ## Must complete first
 
-[L16](p3-ft-l16-consignment-storage.md). Settle the lender, interest, limits and default.
+[L16](../../03-done/economy/p3-ft-l16-consignment-storage.md). Settle the lender, interest, limits and default.
 
 **Plan:** [Economy plan](../../../economy-and-development-plan.md#l22-loans-against-stored-goods)

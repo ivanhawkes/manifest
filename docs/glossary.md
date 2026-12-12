@@ -198,6 +198,12 @@ lowers the level they settle at; with every essential met it is 100
 (`Trade::Updated`, the `condition` block of `balance.yaml`). Condition sets the [work
 rate](#work-rate). See [the regional economy](economy.md).
 
+### Consignment
+
+Goods a company lists for sale from its warehouse at a venue with no expiry, a resting sell [order](#order)
+marked `consigned` that pays a storage fee for each tote a day while it rests. See
+[trading: consignment](trading.md#consignment).
+
 ### Content identity
 
 What a world is held to about its content (`Content::ContentIdentity`): the canonical content

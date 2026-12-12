@@ -19,6 +19,6 @@ Warehouse receipts: consigned goods carry a tradable title, sold where they lie 
 
 ## Must complete first
 
-[L16](p3-ft-l16-consignment-storage.md).
+[L16](../../03-done/economy/p3-ft-l16-consignment-storage.md).
 
 **Plan:** [Economy plan](../../../economy-and-development-plan.md#l19-warehouse-receipts)

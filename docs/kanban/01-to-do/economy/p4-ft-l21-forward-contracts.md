@@ -19,6 +19,6 @@ Forward contracts: a bilateral promise to deliver a quantity at a venue by a ste
 
 ## Must complete first
 
-[L16](p3-ft-l16-consignment-storage.md). Settle collateral and default.
+[L16](../../03-done/economy/p3-ft-l16-consignment-storage.md). Settle collateral and default.
 
 **Plan:** [Economy plan](../../../economy-and-development-plan.md#l21-forward-contracts)

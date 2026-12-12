@@ -1146,6 +1146,14 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    FinitePositive(tuning.market.farReportDelaySeconds), "market.farReportDelaySeconds",
 		    "must be above 0");
+		checker.Require(
+		    tuning.market.consignmentFeePerToteDay >= 0, "market.consignmentFeePerToteDay",
+		    "must not be below 0");
+		checker.Require(
+		    tuning.market.consignmentCompanyTotes <= tuning.market.consignmentMarketTotes &&
+		        tuning.market.consignmentMarketTotes <= Core::kMaxWarehouseTotes,
+		    "market.consignmentMarketTotes",
+		    "must be at least market.consignmentCompanyTotes and within a warehouse's totes");
 		std::set<std::string, std::less<>> charged;
 		for (const ClassChargesTuning &fees : tuning.charges.padClasses)
 		{

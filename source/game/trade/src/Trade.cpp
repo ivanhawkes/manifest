@@ -703,7 +703,7 @@ Posted Post(
 	order.remaining = order.totes;
 	order.feeBps = rules.feeBps;
 	order.escrow = 0;
-	order.expiresStep = rules.lifeSteps == 0 ? 0 : step + rules.lifeSteps;
+	order.expiresStep = rules.lifeSteps == 0 || order.consigned ? 0 : step + rules.lifeSteps;
 
 	// A licensed item only the venue sells, and only to a company its operator licenses.
 	if (order.ownerKind == Kind::Company &&
@@ -1010,9 +1010,32 @@ std::string CompanyOf(const entt::registry &registry, const Actor &actor)
 }
 
 
+// The totes the venue's warehouse lists as consignments, all and the company's.
+struct Consigned
+{
+	std::uint64_t market{0};
+	std::uint64_t company{0};
+};
+
+
+Consigned ConsignedAt(
+    const entt::registry &registry, const std::string &venueId, const std::string &companyId)
+{
+	Consigned listed;
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
+		if (order.consigned && order.venueId == venueId)
+		{
+			listed.market += order.remaining;
+			if (order.ownerId == companyId)
+				listed.company += order.remaining;
+		}
+	return listed;
+}
+
+
 Result Placed(
     SimWorld &world, const Rules &rules, const Command::Requests &requests, const Actor &actor,
-    const Place &place)
+    const Place &place, bool consigned = false)
 {
 	std::string company = CompanyOf(world.Registry(), actor);
 	if (company.empty())
@@ -1034,6 +1057,17 @@ Result Placed(
 	order.limit = place.limit;
 	order.totes = place.totes;
 	order.request = requests.Running();
+	order.consigned = consigned;
+	if (consigned)
+	{
+		const Content::MarketTuning &tuning = rules.pContent->tuning.market;
+		const Consigned listed = ConsignedAt(world.Registry(), place.venueId, order.ownerId);
+		if (listed.market > tuning.consignmentMarketTotes ||
+		    place.totes > tuning.consignmentMarketTotes - listed.market ||
+		    listed.company > tuning.consignmentCompanyTotes ||
+		    place.totes > tuning.consignmentCompanyTotes - listed.company)
+			return Result::CapacityExceeded;
+	}
 	return Post(world, rules, std::move(order)).result;
 }
 
@@ -2275,9 +2309,41 @@ void Upkeep(SimWorld &world, const Rules &rules)
 }
 
 
+// The day's storage fee on each consigned listing, in placement order: its remaining totes at
+// market.consignmentFeePerToteDay, from its owner's account to the venue's. A listing whose owner
+// cannot pay is withdrawn, its totes back with the owner as available (D-170), the fee not taken.
+void Storage(SimWorld &world, const Rules &rules)
+{
+	ZoneScopedN("Manifest.Trade.Storage");
+	entt::registry &registry = world.Registry();
+	std::vector<std::pair<std::uint64_t, entt::entity>> listed;
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
+		if (order.consigned)
+			listed.emplace_back(order.sequence, entity);
+	if (listed.empty())
+		return;
+	std::ranges::sort(listed);
+	Ledger ledger{registry, rules.identities};
+	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
+	for (const auto &[sequence, entity] : listed)
+	{
+		World::Order &order = ledger.Order(entity);
+		const auto due = Jettison::Math::MulDiv(
+		    fee, static_cast<std::int64_t>(order.remaining), 1, Jettison::Math::Round::Down);
+		World::Account &owner = ledger.Account(World::AccountOf(order.ownerKind), order.ownerId);
+		if (due && owner.balance >= *due && ledger.Credit(Kind::VenueAccount, order.venueId, *due))
+			owner.balance -= *due;
+		else if (!Retire(ledger, entity, order))
+			throw std::overflow_error{std::format("order {} cannot be withdrawn", sequence)};
+	}
+	ledger.Commit();
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
-// order, and on the day's last the ranks' upkeep and the AI governors' wage tax after them.
+// order, and on the day's last the ranks' upkeep, the AI governors' wage tax and the consignments'
+// storage fee after them.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -2293,6 +2359,7 @@ void Step(SimWorld &world, const Rules &rules)
 	{
 		Upkeep(world, rules);
 		Steer(world, rules);
+		Storage(world, rules);
 	}
 }
 
@@ -2507,6 +2574,11 @@ void RegisterTypes()
 		    .Field<&Place::side>("side", kSaved)
 		    .Field<&Place::totes>("totes", kSaved)
 		    .Field<&Place::limit>("limit", kSaved);
+		RegisterType<Consign>("Manifest.Trade.Consign")
+		    .Field<&Consign::venueId>("venueId", kSaved)
+		    .Field<&Consign::itemId>("itemId", kSaved)
+		    .Field<&Consign::totes>("totes", kSaved)
+		    .Field<&Consign::limit>("limit", kSaved);
 		RegisterType<Cancel>("Manifest.Trade.Cancel").Field<&Cancel::orderId>("orderId", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
@@ -2546,6 +2618,14 @@ void Register(
 	    std::string{kPlace}, kVersion, Command::ActorKind::Principal,
 	    [rules, &requests](SimWorld &on, const Actor &actor, const Place &place)
 	    { return Placed(on, *rules, requests, actor, place); });
+	requests.Register<Consign>(
+	    std::string{kConsign}, kVersion, Command::ActorKind::Principal,
+	    [rules, &requests](SimWorld &on, const Actor &actor, const Consign &consign)
+	    {
+		    return Placed(
+		        on, *rules, requests, actor,
+		        Place{consign.venueId, consign.itemId, Side::Sell, consign.totes, consign.limit}, true);
+	    });
 	requests.Register<Cancel>(
 	    std::string{kCancel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const Cancel &cancel)

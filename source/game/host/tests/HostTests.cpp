@@ -556,6 +556,30 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "The validator holds a company's consignment share within the market's, and a fee not below 0")
+{
+	const Jettison::Test::Scratch consignment{Manifest::Test::ScratchName("host")};
+	consignment.Put(
+	    "defs/tuning/balance.patch.yaml",
+	    "version: 1\nmarket: {consignmentMarketTotes: 10, consignmentCompanyTotes: 11}\n");
+	const Manifest::Host::Options options =
+	    OptionsFor(MANIFEST_MOD_DIRECTORY, {consignment.Directory()});
+	CheckFails(
+	    options, Phase::Content, MANIFEST_MOD_DIRECTORY,
+	    "market.consignmentMarketTotes must be at least market.consignmentCompanyTotes");
+	consignment.Put(
+	    "defs/tuning/balance.patch.yaml", "version: 1\nmarket: {consignmentFeePerToteDay: -1}\n");
+	CheckFails(
+	    options, Phase::Content, MANIFEST_MOD_DIRECTORY,
+	    "market.consignmentFeePerToteDay must not be below 0");
+	consignment.Put(
+	    "defs/tuning/balance.patch.yaml",
+	    "version: 1\nmarket: {consignmentMarketTotes: 10, consignmentCompanyTotes: 10}\n");
+	CHECK_NOTHROW((void)Manifest::Host::Validate(options));
+}
+
+
 TEST_CASE("Overlays mount over the package in order, each as the shell mounts a mod")
 {
 	const std::filesystem::path overlays = MANIFEST_HOST_OVERLAYS;

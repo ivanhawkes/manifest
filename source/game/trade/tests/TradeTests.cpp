@@ -19,6 +19,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/host/Start.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
@@ -411,6 +412,179 @@ TEST_CASE("An order matches until the step it expires at, and that step's sweep 
 	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == before - 1'883);
 	CHECK_FALSE(hosted.Placed("CompanyB", 1));
 	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 1, 0});
+}
+
+
+namespace
+{
+// Trading() with a market's warehouse listing 5 totes and one company 3 of them.
+const Manifest::Content::ContentSet &Capped()
+{
+	static const Manifest::Content::ContentSet capped = []
+	{
+		Manifest::Content::ContentSet set = Trading();
+		set.tuning.market.consignmentMarketTotes = 5;
+		set.tuning.market.consignmentCompanyTotes = 3;
+		return set;
+	}();
+	return capped;
+}
+
+
+// The company's resting order, by ID; its requests before the one that placed it may have been refused.
+std::optional<std::pair<std::string, World::Order>> Listing(
+    const Hosted &hosted, std::string_view company)
+{
+	for (const auto [entity, identity, order] :
+	     hosted.world.Registry().view<const World::Identity, const World::Order>().each())
+		if (order.ownerId == company)
+			return std::pair{identity.id, order};
+	return std::nullopt;
+}
+
+
+// The brokers with no goods or funds, so that none quotes a day's passing into the listings.
+void Unfunded(Hosted &hosted)
+{
+	for (const auto [entity, identity, account] :
+	     hosted.world.Registry().view<const World::Identity, World::Account>().each())
+		if (identity.kind == Kind::BrokerAccount)
+			account.balance = 0;
+	for (const auto [entity, identity, stock] :
+	     hosted.world.Registry().view<const World::Identity, World::Stock>().each())
+		if (identity.kind == Kind::Broker)
+			stock.holdings.clear();
+}
+
+
+constexpr std::uint64_t kDay = 86'400;
+constexpr std::int64_t kStorageFee = 20;
+
+
+Result Listed(
+    Hosted &hosted, const Actor &actor, std::uint64_t totes, std::int64_t limit,
+    std::string_view item = kFurs)
+{
+	return Manifest::Test::RunNext(
+	    hosted.world, hosted.requests, actor, kConsign, kVersion,
+	    Manifest::Trade::Consign{std::string{kPhestos}, std::string{item}, totes, limit});
+}
+} // namespace
+
+
+TEST_CASE("A consignment rests with no expiry, sells where it lies and pays its storage fee each day")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 4);
+	REQUIRE(Trading().tuning.market.consignmentFeePerToteDay == kStorageFee);
+
+	// Only what the warehouse holds available is listed; the rest, a tote, stays free to load.
+	CHECK(Listed(hosted, kBea, 5, Credits(10)) == Result::InsufficientStock);
+	CHECK(Listed(hosted, kBea, 0, Credits(10)) == Result::InvalidQuantity);
+	CHECK(Listed(hosted, kBea, 3, 0) == Result::InvalidPrice);
+	CHECK_FALSE(Listing(hosted, "CompanyB"));
+	REQUIRE(Listed(hosted, kBea, 3, Credits(10)) == Result::Succeeded);
+	const auto listing = Listing(hosted, "CompanyB");
+	REQUIRE(listing);
+	CHECK(listing->second.consigned);
+	CHECK(listing->second.expiresStep == 0);
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 1, 3});
+
+	// A day's last step takes the fee for its three totes, and the listing a day's life would have
+	// ended is still on the book.
+	const std::int64_t credits = hosted.Credits();
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 - 3 * kStorageFee);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 3 * kStorageFee);
+	CHECK(hosted.Credits() == credits);
+	REQUIRE(Listing(hosted, "CompanyB"));
+
+	// A buyer takes two where they lie, at the listed price, the fill's fees as any fill's.
+	REQUIRE(hosted.Place(kAda, Side::Buy, 2, Credits(10)) == Result::Succeeded);
+	CHECK(hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueKaupangr", "ItemFurs", 2, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 1, 1});
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 - 3 * kStorageFee + 375 - 2);
+	CHECK(Listing(hosted, "CompanyB")->second.remaining == 1);
+
+	// The next day's fee is for the tote left; withdrawing the listing gives it back to load.
+	const std::int64_t balance = hosted.Balance(Kind::CompanyAccount, "CompanyB");
+	Manifest::Host::ForwardTo(hosted.world, 2 * kDay);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == balance - kStorageFee);
+	REQUIRE(hosted.Cancel(kBea, Listing(hosted, "CompanyB")->first) == Result::Succeeded);
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 2, 0});
+	Manifest::Host::ForwardTo(hosted.world, 3 * kDay);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == balance - kStorageFee);
+}
+
+
+TEST_CASE("A consignment past the market's or the company's share is refused whole, until space frees")
+{
+	Hosted hosted{false, Capped()};
+	hosted.Give("CompanyA", 4);
+	hosted.Give("CompanyB", 4);
+	const Business before = hosted.Now();
+	CHECK(Listed(hosted, kAda, 4, Credits(100)) == Result::CapacityExceeded);
+	CHECK(hosted.Now() == before);
+	REQUIRE(Listed(hosted, kAda, 3, Credits(100)) == Result::Succeeded);
+	CHECK(Listed(hosted, kAda, 1, Credits(100)) == Result::CapacityExceeded);
+
+	// The market lists 2 totes more: Bea's 3 would pass her own share but not the market's.
+	CHECK(Listed(hosted, kBea, 3, Credits(100)) == Result::CapacityExceeded);
+	REQUIRE(Listed(hosted, kBea, 2, Credits(100)) == Result::Succeeded);
+	CHECK(Listed(hosted, kBea, 1, Credits(100)) == Result::CapacityExceeded);
+
+	// A listing that sold or was withdrawn frees its space.
+	REQUIRE(hosted.Cancel(kAda, Listing(hosted, "CompanyA")->first) == Result::Succeeded);
+	REQUIRE(Listed(hosted, kBea, 1, Credits(100)) == Result::Succeeded);
+	CHECK(Listed(hosted, kBea, 1, Credits(100)) == Result::CapacityExceeded);
+}
+
+
+TEST_CASE("A consignment whose owner cannot pay a day's fee is withdrawn, its totes back to load")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyA", 2);
+	hosted.Give("CompanyB", 3);
+	REQUIRE(Listed(hosted, kAda, 2, Credits(100)) == Result::Succeeded);
+	REQUIRE(Listed(hosted, kBea, 3, Credits(100)) == Result::Succeeded);
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyB"))
+	    .balance = 3 * kStorageFee - 1;
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+
+	// Ada, ahead in the book, paid; Bea's listing is gone and nothing was taken from her.
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 2 * kStorageFee);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 3 * kStorageFee - 1);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 2 * kStorageFee);
+	CHECK(Listing(hosted, "CompanyA"));
+	CHECK_FALSE(Listing(hosted, "CompanyB"));
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 3, 0});
+}
+
+
+TEST_CASE("A save keeps a consignment, and refuses one that expires or is not a company's sell")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	REQUIRE(Listed(hosted, kBea, 3, Credits(500)) == Result::Succeeded);
+	Hosted loaded;
+	Unfunded(loaded);
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.Now() == hosted.Now());
+	CHECK(Listing(loaded, "CompanyB")->second.consigned);
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+	Manifest::Host::ForwardTo(loaded.world, kDay);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	World::Order &order = hosted.world.Registry().get<World::Order>(
+	    hosted.identities.Find(Kind::Order, Listing(hosted, "CompanyB")->first));
+	order.expiresStep = 5;
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("a consignment that is not"),
+	    Jettison::Serialise::FormatError);
 }
 
 

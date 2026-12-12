@@ -443,6 +443,13 @@ struct MarketTuning
 	// long after everyone else does, a whole number of those.
 	double reportDelaySeconds{0.0};
 	double farReportDelaySeconds{0.0};
+
+	// Consignment storage (L16, D-170): a market's warehouse lists at most consignmentMarketTotes of
+	// goods in all, at most consignmentCompanyTotes of them one company's, each tote taking
+	// consignmentFeePerToteDay whole credits from its owner on each simulation day's last step.
+	std::int64_t consignmentFeePerToteDay{0};
+	std::uint64_t consignmentMarketTotes{0};
+	std::uint64_t consignmentCompanyTotes{0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as

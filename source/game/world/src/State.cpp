@@ -102,6 +102,10 @@ std::optional<std::string> Broken(const Order &order)
 	if (order.escrow < 0 || (order.side == Side::Sell && order.escrow != 0) ||
 	    (order.side == Side::Buy && order.escrow < static_cast<std::int64_t>(order.remaining)))
 		return std::format("order {} holds escrow it cannot", order.sequence);
+	if (order.consigned &&
+	    (order.side != Side::Sell || order.ownerKind != Kind::Company || order.expiresStep != 0))
+		return std::format(
+		    "order {} is a consignment that is not a company's sell with no expiry", order.sequence);
 	return std::nullopt;
 }
 
@@ -998,7 +1002,8 @@ void RegisterTypes()
 		    .Field<&Order::feeBps>("feeBps", kSaved)
 		    .Field<&Order::sequence>("sequence", kSaved)
 		    .Field<&Order::expiresStep>("expiresStep", kSaved)
-		    .Field<&Order::request>("request", kSaved);
+		    .Field<&Order::request>("request", kSaved)
+		    .Field<&Order::consigned>("consigned", kSaved);
 		RegisterType<Batch>("Manifest.World.Batch")
 		    .Field<&Batch::venueId>("venueId", kSaved)
 		    .Field<&Batch::itemId>("itemId", kSaved)
