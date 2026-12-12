@@ -58,6 +58,7 @@ std::vector<entt::entity> InIssuedOrder(const entt::registry &registry, Kind kin
 		ordered.emplace_back(World::IssuedNumber(kind, idOf(entity, each)).value_or(0), entity);
 	std::ranges::sort(ordered);
 	std::vector<entt::entity> entities;
+	entities.reserve(ordered.size());
 	for (const auto &[number, entity] : ordered)
 		entities.push_back(entity);
 	return entities;
@@ -609,6 +610,7 @@ void GrantConcession(
 	if (!pDeposits || !pDeposits->frontier || ConcessionOf(registry, region))
 		return;
 	std::vector<std::string> scope;
+	scope.reserve(pDeposits->reserves.size());
 	for (const World::Lot &reserve : pDeposits->reserves)
 		scope.push_back(reserve.itemId);
 

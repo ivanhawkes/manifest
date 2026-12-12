@@ -965,11 +965,10 @@ std::uint64_t BoughtNow(
 	std::uint64_t best = 0;
 	std::uint64_t offered = 0;
 	std::int64_t limit = 0;
-	for (std::size_t each = 0; each < asks.size(); ++each)
+	for (const World::Order *ask : asks)
 	{
-		offered += asks[each]->remaining;
-		const std::optional<std::int64_t> perTote =
-		    PerTote(asks[each]->limit, perUnits->second, rules.feeBps);
+		offered += ask->remaining;
+		const std::optional<std::int64_t> perTote = PerTote(ask->limit, perUnits->second, rules.feeBps);
 		if (!perTote)
 			break;
 		const std::uint64_t affordable =
@@ -977,7 +976,7 @@ std::uint64_t BoughtNow(
 		if (const std::uint64_t most = std::min({offered, affordable, totes}); most > best)
 		{
 			best = most;
-			limit = asks[each]->limit;
+			limit = ask->limit;
 		}
 	}
 	if (best == 0)
