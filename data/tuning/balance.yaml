@@ -462,6 +462,11 @@ expeditions:
   # each 5 light years of the pair, rounded up, at least one.
   crossing: {itemId: ItemDeuteriumPellets, totes: 1}
   crossingLightYears: 5
+  # A preparation not launched within deadlineDays of funding pauses until its sponsor extends it by as many again
+  # (L88, D-163's 45 days); a government's tenders for its equipment are priced at the public port's premium, a
+  # public build of the same kind.
+  deadlineDays: 45
+  priorityPremium: 0.5
 
 # A generated frontier (L12, D-167). The map grows as players crowd it: at the end of every intervalDays, while
 # the world has fewer people than peoplePerShip for each ship, a star system is generated edgeLightYears past the

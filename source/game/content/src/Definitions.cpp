@@ -329,7 +329,9 @@ void RegisterTypes()
 		    .Field<&ExpeditionTuning::commissioningHours>("commissioningHours", kDefined)
 		    .Field<&ExpeditionTuning::laneSecondsPerLightYear>("laneSecondsPerLightYear", kDefined)
 		    .Field<&ExpeditionTuning::crossing>("crossing", kDefined)
-		    .Field<&ExpeditionTuning::crossingLightYears>("crossingLightYears", kDefined);
+		    .Field<&ExpeditionTuning::crossingLightYears>("crossingLightYears", kDefined)
+		    .Field<&ExpeditionTuning::deadlineDays>("deadlineDays", kDefined)
+		    .Field<&ExpeditionTuning::priorityPremium>("priorityPremium", kDefined);
 		RegisterType<FrontierTuning>("Manifest.FrontierTuning")
 		    .Field<&FrontierTuning::peoplePerShip>("peoplePerShip", kDefined)
 		    .Field<&FrontierTuning::intervalDays>("intervalDays", kDefined)

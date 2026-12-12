@@ -544,8 +544,10 @@ struct ColonyTuning
 // worked once that is in; its flight, at ftlMultiple times light speed in the fiction, each hour of
 // which takes 1 / pacing running hours, to a target at least leastLightYears away; the running hours
 // its remote gate is commissioned for; the seconds a ship takes to cross each light year of the pair
-// it opens; and what each crossing of it consumes (L10), the crossing's totes for each
-// crossingLightYears of the pair, rounded up, at least once.
+// it opens; what each crossing of it consumes (L10), the crossing's totes for each crossingLightYears
+// of the pair, rounded up, at least once; and its preparation's terms (L88): the days from funding,
+// and from each extension, a preparation not launched pauses at, and the premium a government's
+// tenders for its equipment are priced at (Trade::Budget).
 struct ExpeditionTuning
 {
 	std::int64_t services{0};
@@ -560,6 +562,8 @@ struct ExpeditionTuning
 	double laneSecondsPerLightYear{0.0};
 	ItemTotes crossing;
 	double crossingLightYears{0.0};
+	std::uint32_t deadlineDays{0};
+	double priorityPremium{0.0};
 };
 
 // A frontier generated while the world runs (L12, D-167): at the end of every intervalDays, while the

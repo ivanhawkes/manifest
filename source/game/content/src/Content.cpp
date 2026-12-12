@@ -1218,10 +1218,12 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    expeditions.services > 0 && expeditions.services <= Core::kMaxCredits / 2 &&
 		        expeditions.mobilisationBps >= 0 && expeditions.mobilisationBps <= Core::kWholeBps &&
 		        expeditions.contingencyBps >= 0 && expeditions.contingencyBps <= Core::kWholeBps &&
-		        expeditions.workDays > 0 && expeditions.workDays <= kMostPortDays,
+		        expeditions.workDays > 0 && expeditions.workDays < expeditions.deadlineDays &&
+		        expeditions.deadlineDays <= kMostPortDays &&
+		        std::isfinite(expeditions.priorityPremium) && expeditions.priorityPremium >= 0.0,
 		    "expeditions",
-		    "needs services above 0, mobilisationBps and contingencyBps in [0, 10000] and workDays "
-		    "above 0");
+		    "needs services above 0, mobilisationBps and contingencyBps in [0, 10000], 0 < workDays < "
+		    "deadlineDays <= 36500 and a priorityPremium of 0 or more");
 		checker.Require(
 		    std::isfinite(expeditions.ftlMultiple) && expeditions.ftlMultiple > 1.0 &&
 		        FinitePositive(expeditions.pacing) && FinitePositive(expeditions.leastLightYears) &&
