@@ -33,7 +33,7 @@ standing jobs that pay these charges are in [policies](policies.md).
 
 ### Where it runs in the step
 
-Four systems run after `manifest.travel` has settled which ships are docked where. The order
+Five systems run after `manifest.travel` has settled which ships are docked where. The order
 below is part of the [step, in order](architecture.md#the-step-in-order), whose table is the
 canonical one; each system declares its edge, so none depends on registration order.
 
@@ -41,12 +41,14 @@ canonical one; each system declares its edge, so none depends on registration or
 flowchart LR
     T["manifest.travel<br/>each step"] --> L["manifest.lifeSupport<br/>each step"]
     L --> P["manifest.pricing<br/>each day's last step"]
-    P --> B["manifest.berths<br/>each hour's last step"]
+    P --> R["manifest.ports<br/>a port's deadline or work done"]
+    R --> B["manifest.berths<br/>each hour's last step"]
     B --> S["manifest.seizure<br/>each day's last step"]
     S --> O["manifest.observe"]
 ```
 
-The diagram shows the four systems in the order they run and how often each does its work. A
+The diagram shows the five systems in the order they run and how often each does its work; the ports'
+is under [port construction](#port-construction). A
 simulation hour and day are counted in fixed steps from the world's clock, so a day's last step is
 also an hour's last step: pricing, then the berth fee, then seizure all run in it.
 
@@ -242,6 +244,52 @@ ID; ships that came unbooked keep first come, first served behind them.
 it routes round it; a journey refused there or timed out ends `Failed` with its reason, and the job
 blocks `JourneyFailed` and chooses again ([policies](policies.md)).
 
+### Port construction
+
+A wealthy company builds a private port of its own on a [port site](glossary.md#port-site)
+([L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md),
+[D-016](decision-ledger.md#d-016), [D-159](decision-ledger.md#d-159)). A site is a scenario's venue whose
+`site` names the region whose one opportunity it is: private, with no operator, no station and a market
+that makes, wants and holds nothing. The world holds its broker, market, fees and accounts from the start;
+until a company builds it, it admits no one (`World::Admits`) and takes no tender. The governance scenario
+has one each for Glaukos North, South and West.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open
+    Open --> Gathering: StartPort, charged and funds held
+    Gathering --> Working: every good delivered
+    Gathering --> Open: AbandonPort or the deadline
+    Working --> Open: AbandonPort or the deadline
+    Working --> Built: its work days done
+    Built --> [*]
+```
+
+The diagram shows one site's construction (`World::Construction` on its market, none while it is open).
+
+- **Starting.** `Manifest.Company.StartPort{venueId, companyId}`, from the company's principal, where no one
+  governs the site's region, the AI does or the sender does; another player's region is `NotAuthorised`. A
+  site some company holds or has built on is `SiteTaken`, so the first start accepted in a step wins it. The
+  company pays `ports.mobilisationBps` of `ports.cost` to no one, never refunded, and the rest is held from
+  its account in the construction; with less than the cost it is `InsufficientFunds` and holds nothing. The
+  sender's Corporation, which will operate the port, is made then where they direct none, named for the company.
+- **The goods.** `Manifest.Company.DeliverPort{venueId, shipId}` unloads from the company's ship, docked at a
+  venue serving the site's region, as many totes of each of `ports.inputs` as the port still needs, into the
+  market's `Stock` at that venue, as a project's goods are delivered. When all are in, `manifest.ports`
+  consumes them at once and the port is worked for `ports.workDays`.
+- **The deadline.** `ports.deadlineDays` after the start, on the world's step clock: a port not built by then
+  closes as an abandoned one does. No delivery moves it, and a governor who changes meanwhile changes nothing.
+- **Abandoning.** `Manifest.Company.AbandonPort{venueId}`, from its company's principal, before it is built
+  (`Closed` after): the site opens again and the work is lost. The held credits come back less the share of
+  the work done, and goods not yet consumed go to the company's stock at the venues they were delivered at.
+- **Built.** The held credits are spent; the station is made on the site's body
+  (`Travel::OpenStation`, unless it is there already, so a replayed building makes one); the company's
+  Corporation operates it, setting its fees and terms as any owner does; and its terms start at revision 1,
+  denying no one, with no premium. The site's opportunity is used: a later start is `SiteTaken`.
+
+The port serves the regions its venue lists, so their tenders may be delivered there once it is built; its
+broker has no treasury or stock, so it trades only what ships offer there.
+
 ### Arrears and seizure
 
 When the company's account cannot pay an hour's berth fee and any arrears, the account pays what
@@ -295,14 +343,17 @@ floor covers them ([policies](policies.md) owns the floor and the estimate).
 
 ### Saves and the snapshot
 
-`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears`, `Paid`, `Booking` and `Terms`
-are saved with the [hosted world](glossary.md#hosted-world) ([world](world.md),
+`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears`, `Paid`, `Booking`, `Terms` and
+a port site's `Construction`, with the goods delivered to it, are saved with the
+[hosted world](glossary.md#hosted-world) ([world](world.md),
 [persistence](persistence.md)). A load is refused for a reserve below 0 or not a number, a tank or
 cartridge the hull does not have or holding more than it does, a connection to no venue, a hold
 over its size with opened totes counted, fees of other pad classes, out of order, below 0 or
 above the usury limit, a booking whose cap is not its docking fee and hours, past its cap or hours,
-of another company than its ship's or of no venue, and terms denying a company the world does not
-hold, twice or out of order, or with a premium below 0.
+of another company than its ship's or of no venue, terms denying a company the world does not
+hold, twice or out of order, or with a premium below 0, and a port's construction on no market, of no
+company, ending before it starts, holding credits below 0 or once built, begun outside its time, or holding
+goods other than while it gathers them.
 
 A player's snapshot (`Query::ShipView`) carries each of their ships' `lifeSupport` and
 `opened` totes. Each venue they know, the venues they hold a [market report](glossary.md#report-market)
@@ -311,19 +362,25 @@ theirs is docked is among them, since observation reports it at the end of the s
 The fees are as posted at the snapshot's step, however old the report, so a change shows from the next
 snapshot and a client sees what a journey there would pay before it starts. A private venue's terms come
 with them (`MarketView::terms`, none where its owner has set none), and each ship carries its latest
-booking (`ShipView::booking`).
+booking (`ShipView::booking`). Every player sees each port site some company holds or has built on
+(`Snapshot::ports`): its construction and the goods delivered to it, the credits held for it to its own
+company's principal alone.
 
 ### Content
 
 - **Venues** (`data/scenarios/*.yaml`) author `lifeSupportCapacity`, the connections a venue
   has, at least 0. A starter venue must be public and operational, with more connections than the
   scenario has NPC traders and more non-display berths the starter fits, so a player can always
-  start ([content](content.md)).
+  start ([content](content.md)). A port site (`site`, a region of the scenario) is private, names no
+  operator, serves its region and only regions a venue before it serves, its market making, wanting and
+  holding nothing, one site a region; no grant is at one.
 - **Hulls** (`data/ships/hulls.yaml`) author `occupants`, `oxygenTanks` and
   `scrubberCartridges`. A value left out is open, not 0: the compact hull authors one occupant and
   no tanks.
-- **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges` and `bookings` (windows
-  above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000). Content refuses
+- **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges`, `bookings` (windows
+  above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000) and `ports` (a
+  cost above 0, `mobilisationBps` up to 10,000, `workDays` above 0 and below `deadlineDays`, at most 36,500,
+  and its goods). Content refuses
   rates not above 0, a life-support item of no such ID or in another unit, a pad class unknown,
   charged twice or left out, a fee below 0, an arrears rate above the usury limit, a usury limit
   outside 0 to 1,000,000 and a grace outside 0 to 36,500 days.
@@ -418,6 +475,11 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   bookings' screens in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
+- Ports: sites only in the governance scenario, none yet in the world servers play
+  ([L86](kanban/01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)); a built port's broker
+  makes no market; the leverage pilot, a public port-capacity tender with an operating or supply contract
+  ([L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
+  ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 ## Decisions
 
@@ -437,6 +499,8 @@ in the ledger. The key ones:
   and transit life support charged to the lot.
 - [D-041](decision-ledger.md#d-041), [D-048](decision-ledger.md#d-048) and
   [D-158](decision-ledger.md#d-158): private-port bookings, honoured, and basic access at a public venue.
+- [D-016](decision-ledger.md#d-016) and [D-159](decision-ledger.md#d-159): a company's port, one site a
+  region, built by deadline and operated as a private venue.
 
 How these were built is recorded in
 [stage 4's W06](history/stage-4-trading-plan.md#delivered-w06-2026-11-20) and
@@ -448,13 +512,15 @@ How these were built is recorded in
 | --- | --- |
 | `source/game/company/include/manifest/company/Company.h` | `Service`, `SetFees`, `Provision`; `kLifeSupportSystem`, `kPricingSystem`, `kBerthSystem` |
 | `source/game/company/src/Company.cpp` | Connections and draw (`Breathe`), `Refilled`, `Replaced`, `FeesSet`, `Price`, `Berth`, `Accrue` |
+| `source/game/company/src/Ports.cpp` | `StartPort`, `DeliverPort`, `AbandonPort`, `kPortSystem` (`Advance`, `Build`, `Close`) |
 | `source/game/travel/src/Travel.cpp` | The docking fee and arrears paid as a journey starts; `SetTerms`, `Book`, `CancelBooking`, the docks' admission and rank (`Admit`, `Rank`), a visit's start, docking fee and queue window |
 | `source/game/policy/include/manifest/policy/Policy.h`, `src/Policy.cpp` | `kSeizureSystem` (`Seize`), `EstimateRoute`, the lot's life-support charge |
-| `source/game/world/include/manifest/world/State.h`, `World.h` | `LifeSupport`, `ClassFees`, `Fees`, `Pricing`, `Arrears`, `Paid`, `kRateYear`; `Booking`, `Terms`, `PriceOf`, `TermsOf`, `Admits`, `Close` |
-| `source/game/content/include/manifest/content/Definitions.h`, `Content.h` | `LifeSupportTuning`, `ChargesTuning`, `PricingTuning`, `VenueDefinition::lifeSupportCapacity`, `FeeClass` |
+| `source/game/world/include/manifest/world/State.h`, `World.h` | `LifeSupport`, `ClassFees`, `Fees`, `Pricing`, `Arrears`, `Paid`, `kRateYear`; `Booking`, `Terms`, `Construction`, `PriceOf`, `TermsOf`, `Admits`, `Close` |
+| `source/game/content/include/manifest/content/Definitions.h`, `Content.h` | `LifeSupportTuning`, `ChargesTuning`, `PricingTuning`, `PortTuning`, `VenueDefinition::lifeSupportCapacity` and `site`, `FeeClass` |
 | `data/tuning/balance.yaml`, `data/ships/hulls.yaml`, `data/trade-items/life-support.yaml`, `data/docks/pads` | Rates, charges, hull supplies, the two goods, the pad classes |
 
-Suites: `company` (connections, draw, Refill and Replace, fees, pricing, arrears, saves),
+Suites: `company` (connections, draw, Refill and Replace, fees, pricing, arrears, saves; `PortTests.cpp`: a
+port started, raced, built and operated, abandoned, expired, through a governor's change, saved and replayed),
 `travel` (a journey letting go and connecting, the docking fee, the step's order; `BookingTests.cpp`:
 terms, quotes, every outcome, the owner's queue, denial, a job's route, saves and broken loads), `policy`
 (transit life support charged to a lot, seizure), `content` (malformed tuning), `query` and

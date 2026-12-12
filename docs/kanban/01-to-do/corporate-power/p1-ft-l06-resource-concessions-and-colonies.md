@@ -21,7 +21,7 @@ kept apart from the concession.
 
 ## Must complete first
 
-[L05](../../02-in-progress/corporate-power/p1-ft-l05-corporate-port-construction.md). Settle the extraction, operating and
+[L05](../../03-done/corporate-power/p1-ft-l05-corporate-port-construction.md). Settle the extraction, operating and
 colonial-government rules.
 
 **Plan:** [Planetary plan](../../../planetary-development-plan.md)

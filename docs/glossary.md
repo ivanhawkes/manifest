@@ -627,6 +627,13 @@ NPC traders](policies.md).
 A government [organisation](#organisation) (`OrganisationKind::Polity`). A player gets one by
 [founding](#founding) their homeworld. See [regions, governors and public projects](governance.md).
 
+### Port site
+
+A scenario's [venue](#venue) authored with `site`, the region whose one opportunity it is to have a
+company's port (L05, D-159): no operator and no station until the first company to start it builds one,
+which that company's Corporation then operates as a [private venue](#private-venue). See
+[stations: port construction](stations.md#port-construction).
+
 ### Pressure
 
 How short a need has gone (`World::Unmet::pressure`): its unmet share smoothed over an hour, 0 to 1.

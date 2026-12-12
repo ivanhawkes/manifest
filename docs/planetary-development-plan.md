@@ -178,7 +178,7 @@ may set fees and shipping priority and refuse rivals: the first lever of corpora
 
 ## L05: port construction and corporate leverage
 
-<a id="l05"></a>Queue: [L05](kanban/02-in-progress/corporate-power/p1-ft-l05-corporate-port-construction.md). A wealthy company can build an orbital
+<a id="l05"></a>Queue: [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md). A wealthy company can build an orbital
 spaceport and use it, and the supplies it controls, as leverage.
 
 ### Selected
@@ -202,13 +202,25 @@ spaceport and use it, and the supplies it controls, as leverage.
 - Public money that builds a public asset does not make a company its owner. Operating or supply
   rights come from a separate agreement, won by tender.
 
+### Settled (the lead's, 2026-12-12)
+
+Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](stations.md#port-construction)):
+
+- Mobilisation is 5% of the port's cost (`ports` in `balance.yaml`), paid to no one and never to the
+  region's treasury; the rest of its cost is held from the company's account from the start.
+- The recipe is authored goods from the industrial chains, delivered physically at a venue serving the
+  site's region as projects' goods are.
+- The deadline is 30 days from the start on the world's step clock; no delivery extends it.
+- Abandonment or expiry reopens the site: the work done is lost, the held funds less what the work spent
+  return, and unused goods go to the company's stock where they were delivered.
+- A governor change during construction leaves it be.
+- Built, the port is a private station operated by the company's Corporation on open terms.
+
 ### Open
 
-- The mobilisation amount and who receives it, the reserved funds, the recipe, the deadline's
-  length and clock, and salvage of completed work.
-- Where unused goods go when a site reopens.
-- What happens if a region's governor changes during construction.
-- A first leverage pilot: a public port-capacity project, supplied by tender, with one company
+- Port sites in the world servers play
+  ([L86](kanban/01-to-do/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)).
+- A first leverage pilot ([L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)): a public port-capacity project, supplied by tender, with one company
   holding an operating or supply contract. Name the parties, owner, term, payment and failure.
 - Measures before choosing balance rules: delivered throughput, alternative suppliers and routes,
   and the effect on public and company budgets.

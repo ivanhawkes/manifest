@@ -23,11 +23,14 @@ as the command's does.
 ## Must complete first
 
 [L04](../../03-done/corporate-power/p1-ft-l04-private-port-bookings.md),
-[L05](../../02-in-progress/corporate-power/p1-ft-l05-corporate-port-construction.md). The tax settings send
+[L05](../../03-done/corporate-power/p1-ft-l05-corporate-port-construction.md). The tax settings send
 `Manifest.Trade.SetWageTax` (L29, [D-098](../../../decision-ledger.md#d-098)), and a gate's fare scale
 `Manifest.Travel.SetFareScale` (L35, [D-132](../../../decision-ledger.md#d-132)). A private venue's station
 policy is its booking terms, `Manifest.Travel.SetTerms` (L04, [D-158](../../../decision-ledger.md#d-158)); a
 company's quote, booking and cancelling (`Book`, `CancelBooking`) want a screen of their own, from the
-snapshot's `MarketView::terms` and `ShipView::booking`, which only the console has so far.
+snapshot's `MarketView::terms` and `ShipView::booking`, which only the console has so far. So do a company's
+port (L05, [D-159](../../../decision-ledger.md#d-159)): the port sites, starting, delivering and abandoning
+one (`StartPort`, `DeliverPort`, `AbandonPort`), and its construction from the snapshot's `ports`; and the
+built port's looks.
 
 **Plan:** [Roadmap](../../README.md#the-graphical-client)
