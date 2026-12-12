@@ -132,7 +132,7 @@ system by cruising. First they come into the game ([L08](03-done/space/p2-ft-l08
 are opened by funded stargate expeditions, timed by distance over the server's running time: their
 rules ([L09](03-done/space/p2-ft-l09-stargate-expedition-rules.md)), a first fixed gate pair ([L10](03-done/space/p2-ft-l10-a-fixed-gate-pair.md)), an expedition's
 government sponsors and deadlines ([L88](01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md)), rival
-connections ([L11](01-to-do/space/p2-ft-l11-rival-connections.md)) and a generated frontier ([L12](01-to-do/space/p2-ft-l12-a-generated-frontier.md)).
+connections ([L11](03-done/space/p2-ft-l11-rival-connections.md)) and a generated frontier ([L12](01-to-do/space/p2-ft-l12-a-generated-frontier.md)).
 Moongates join the planets of one system ([L35](01-to-do/space/p3-ft-l35-moongates.md)). Gates are
 refined ([L38](01-to-do/space/p6-ft-l38-gate-refinements.md)), and station traffic lanes are
 parked until traffic needs them ([L36](01-to-do/space/p6-ft-l36-station-traffic-lanes.md)). The design is the [space

@@ -132,10 +132,11 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a colony | `Colony`, `Stock` | its company, region and name, phase, and its households' short intervals at the last day's end; its goods while they are delivered | [economy](economy.md#a-companys-colony) |
 | a stargate expedition | `Expedition`, `Stock`; its carrier's `Sim::Transform` and `Sim::InFrame` | its company, origin venue and jump point, target system and jump point, phase, the credits held, the step its origin gate's work began, its launch's frozen terms and its arrival on the running clock; its equipment while it is delivered; in flight and commissioning, where its carrier is | [space plan](space-plan.md#settled-rules-l09) |
 | a joined stargate pair | Jettison's `Transit::Link` | its two jump points, each a system's frame and a name, and the seconds to cross it | [space: routes](space.md#routes) |
+| a star system's gate sites added while the world runs | Jettison's `Physics::RunTimeFrame`, `Space::GateSites` | the system's frame and its revision; each gate site a rival expedition's carrier made there, a jump point as a system file has one | [space: gate sites](space.md#gate-sites-added-while-the-world-runs) |
 | the running clock | `RunningClock` | the milliseconds the server has run the world | [persistence](persistence.md#the-running-clock) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
-| a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease`, `Damage`, `Booking` | hull and dock; journey leg, the fuel it paid and an override's fine; lots and opened totes; tanks, cartridges, connection and a tank exchange's end; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at; the repair bill not yet docked; its latest booking at a private venue, its price, windows, cap and what it took | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
+| a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Systems`, `Arrears`, `Policy`, `Job`, `HelmLease`, `Damage`, `Booking` | hull and dock; journey leg, the fuel it paid, an override's fine and the gates of the route it was admitted on; lots and opened totes; tanks, cartridges, connection and a tank exchange's end; fuel; the refuel choice; systems bought; berth debt; standing policy and job; the step its player's helm is left at; the repair bill not yet docked; its latest booking at a private venue, its price, windows, cap and what it took | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
 | an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
 | a market | `Sales`, `Fees`, `Pricing`, `Terms`, `Construction`, `Operation`, `Stock` | ships' recent trades and last sales; posted charges; the fee level; a private venue's booking terms, once its owner sets them; a port site's construction, and the goods delivered to it while they are gathered; a public port's operation, its contract and its operating tender's bids | [trading](trading.md), [stations](stations.md) |
@@ -145,9 +146,9 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 
 Goods are counted in whole [totes](glossary.md#tote) and money in whole credits; a price is a
 [decimal price](glossary.md#decimal-price) saved as its raw microcredits, never as a `double`.
-`Travel::Register` attaches 23 engine components after these, a ship's place in space (transforms,
+`Travel::Register` attaches 25 engine components after these, a ship's place in space (transforms,
 who holds its helm, bodies, docking, lanes and cruise, and the mark of a ship that came out of a cruise at rest; see
-[travel](travel.md) and [space](space.md#cruising)). The world's three services, in the
+[travel](travel.md) and [space](space.md#cruising)), and the gate sites added to a star system while the world runs. The world's three services, in the
 order they are added, are `Manifest.Identities` (the ID counters), `Manifest.Requests` (the
 request ledger) and Jettison's `physics`. The host suite pins both lists
 (`source/game/host/tests/HostTests.cpp`).

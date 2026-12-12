@@ -236,7 +236,22 @@ lane's gates are. In the `stargates` world it reaches Pylos, which no lane does:
 Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
 
 - **Its route.** `Travel::Plan` takes a route over the lanes and the pairs open (`Content::RouteOver`), planned
-  again from the world while any pair is open, at the crossings content's routes are planned by.
+  again from the world while any pair is open, at the crossings content's routes are planned by. Given the ship,
+  it goes round a pair that refuses it (out of service, or barring its company where it holds no return through
+  it), as a journey and an NPC trader do; a journey is refused as the first such pair refuses it only where no
+  other way leads ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md), [D-166](decision-ledger.md#d-166)).
+- **A journey keeps its route.** A journey saves the gates its route enters by as it is admitted
+  (`World::Journey::route`) and is planned again at each system over their lanes and links alone, so a pair
+  opened, barred or taken out of service since neither turns it aside nor carries it through one it has not
+  paid; one under way through a pair out of service waits at its gate, as before.
+- **Rival pairs.** Anyone may fund a pair into a system another pair reaches already, without its owner's leave:
+  `Manifest.Company.FundExpedition` with no target jump point flies to a gate site of the expedition's own,
+  `Gate<expedition ID>`, which its carrier makes as it arrives, round the planet of the system's first jump point
+  at its height, a golden angle (about 137.5 degrees) further round for each site the system has with it
+  ([space: gate sites](space.md#gate-sites-added-while-the-world-runs)). It is commissioned and opens as any pair
+  does, with its own gates, owner, fares, store, bans and returns; another pair's ban, outage and returns are its
+  own. In the `stargates` world, one from Zelia's gate site in Undina, built from Miklagardr, reaches Pylos 9.3
+  light years away, at 2 totes a crossing.
 - **Its fares.** Opening a pair gives both its gates a `World::GateFare` at a scale of 1, owned by the sponsor's
   company and operated by no organisation, so the player directing that company scales them. The toll in is
   paid to it, less the regions' tax, as any company's gate's is.
@@ -250,7 +265,7 @@ Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
   nothing more charged or taken. Leaving another way gives the fare and the supplies back. A return buys none.
 - **Bans.** `Manifest.Company.SetPairBans` (`{expeditionId, banned}`), from the player directing the sponsor,
   bars companies from both gates: a journey across the pair is refused `NotAuthorised` unless the ship holds a
-  return through that gate, and an NPC trader's route through it is none.
+  return through that gate, or goes round it where another way leads, as an NPC trader's route does.
 - **Outages.** `Manifest.Company.SetPairOutage` (`{expeditionId, hours}`), from the same player, takes a
   launched pair out of service for so many running hours, or back at once for 0, on the running clock, so
   stopping the server pauses it. While it lasts a journey across the pair is refused `Closed`, and one already
@@ -529,9 +544,11 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
 - A journey to another planet takes the route content works out once (`Content::RouteTo`), by stargates and
   moongates, or cruises where none lead; an override always cruises. Once a stargate pair is open, routes are
-  planned again at each call (`Content::RouteOver`, a `shortcut:` until a profile asks for a cache), and a
-  route through a pair that refuses a company is none, not one round it. A policy weighs the fares in choosing a
-  trade, but no ship takes another route, or cruises, to avoid a dear gate.
+  planned again at each call (`Content::RouteOver`, a `shortcut:` until a profile asks for a cache), round a
+  pair that refuses the ship. A policy weighs the fares in choosing a trade, but no ship takes another route, or
+  cruises, to avoid a dear gate.
+- A rival pair's origin is a gate site its system has, free: a parallel pair between two systems already
+  joined needs a site added at its origin too, which no expedition makes yet.
 - No player directs a gate's operator in play yet: founding makes an organisation of its own, which operates no
   gate.
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
@@ -548,8 +565,9 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-107](decision-ledger.md#d-107) (the burn as a choice),
 [D-108](decision-ledger.md#d-108) (the torch and its two fuels),
 [D-132](decision-ledger.md#d-132) (moongates and the fare scale),
-[D-155](decision-ledger.md#d-155) (handing the helm over) and
-[D-165](decision-ledger.md#d-165) (crossing a stargate pair). How it was built is in the
+[D-155](decision-ledger.md#d-155) (handing the helm over),
+[D-165](decision-ledger.md#d-165) (crossing a stargate pair) and
+[D-166](decision-ledger.md#d-166) (rival pairs, and a journey kept to its route). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
 

@@ -14,7 +14,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
 | [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
 | [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
-| [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
+| [L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
 | [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
 | [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
@@ -32,7 +32,7 @@ whoever owns a gate controls who may use it.
 
 The tasks build it in this order: the rules and the parts they need ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)),
 one pair to a system that exists but has no lane ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
-([L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md)), then systems generated during play
+([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)), then systems generated during play
 ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
 
 ### Selected rules
@@ -262,7 +262,7 @@ design.
 
 A government or a company may fund its own pair into a system that already has one, without the
 incumbent's permission, including a parallel pair between the same two systems
-([L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md)).
+([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)).
 
 - Each pair has its own gates, owner and access policy; no owner's gate is shared automatically.
 - The rival's remote gate flies on its own expedition, under the same rules, and the incumbent's
@@ -274,6 +274,13 @@ incumbent's permission, including a parallel pair between the same two systems
 
 Independent pairs let a rival break a gate monopoly with capital and time. Whether that is
 affordable or profitable has not been measured.
+
+[L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) built a company's rival pair into a system
+already connected and settled what this left open as [D-166](decision-ledger.md#d-166): a rival funded with no
+target jump point makes a gate site of its own as its carrier arrives, placed round the planet of the system's
+first jump point; journeys go round a pair that refuses them and keep the route they were admitted on. A rival's
+origin is a free gate site its system has, so a parallel pair between two systems already joined, which needs a
+site added at its origin too, is open, as are a per-system gate limit and where a site is placed otherwise.
 
 ### Open questions
 
@@ -290,11 +297,12 @@ The parts are Manifest's `space` module since the space extraction; Jettison kee
 neutral transit parts ([Jettison's transit](../../jettison/docs/transit.md)). A gap below is
 Manifest's to close unless it is a reusable engine seam, which goes to Jettison with a consumer
 of its own there. L09 closed the flight, arrival, pair and added-lane gaps, and L10 crossing a pair with its
-owner's fares and refusals, which travel applies as a journey starts, not the gates' `TollRule` (their cards).
+owner's fares and refusals, which travel applies as a journey starts, not the gates' `TollRule`, and L11 another gate
+in a system (their cards).
 
 | Mechanic | What exists | The gap |
 | --- | --- | --- |
-| Another gate in a system | `Gates::DefineStarSystem` refuses a system defined twice, and `MakeGates` makes a system's gates once, together (`Gates.h`); so does `Space::DefineStarSystem` for its frame (`StarSystemFrame.h`), and Jettison's `DefineFrame` refuses a frame twice | A gate site is authored in its system's record, a jump point no lane ends at (L09's `GateAriadneFrontier` and `GateZeliaFrontier`); one added at run time, or a generated system (L12), needs a frame and its gates added while the world runs. |
+| Another gate in a system | A gate site added to a system while the world runs, saved with its frame and published with its gate (`Space::GateSites`, `Gates::AddSite`, over Jettison's frames defined while the world runs, J115; L11) | A generated system (L12) needs a whole frame, its gates and its place in the galaxy added while the world runs. |
 
 ### Acceptance
 
@@ -326,9 +334,9 @@ The tests each task must add. L09's are in its card.
 - [ ] Operating: physical return supplies reserved by the owner and never promised twice;
       shortage and closure refusing new entries but keeping old rights; outage and repair;
       dismantling blocked by outstanding obligations.
-- [ ] Rivals: the incumbent's ban neither blocks the rival's expedition nor changes the rival's
+- [x] Rivals: the incumbent's ban neither blocks the rival's expedition nor changes the rival's
       policy, fees or ownership; existing journeys, gate obligations and concessions survive the
-      added gates and a recovery.
+      added gates and a recovery (L11; concessions, which no gate touches, not exercised).
 - [ ] Any engine seam provisioned for this has a consumer in Jettison that exercises it without
       Manifest's economy.
 

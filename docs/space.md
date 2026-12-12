@@ -144,7 +144,29 @@ time. Given the registry, a route also takes the stargate pairs joined while the
 each a way between its two jump points at its seconds and the galaxy's toll for its light years,
 of lane `Space::kJoinedLink`; `ExitThrough` given the registry finds such a link where no lane
 leaves a jump point. The search is Jettison's A* (`Ai::FindPath`) with no estimate, so Dijkstra's, and
-deterministic: the same galaxy and costs give the same route.
+deterministic: the same galaxy and costs give the same route. Given what it takes (`Space::Takes`), a route
+goes over those lanes and links alone: travel's round a pair that refuses a ship, or along a journey's own
+route ([travel: stargate pairs](travel.md#stargate-pairs)).
+
+#### Gate sites added while the world runs
+
+A star system's definition is its start-up's, the same every run. A jump point added to it while the world
+runs, the gate site a rival expedition's carrier makes ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)),
+is the world's state instead, by Jettison's frames defined while the world runs
+([physics](../../jettison/docs/physics.md#frames-and-places-defined-while-the-world-runs)):
+
+- **Saved on the system's frame.** `Space::GateSites`, the sites in the order they were added, is on the entity
+  holding the system's frame as a `Physics::RunTimeFrame`. `Space::AttachGateSites` (`StarSystemFrame.h`),
+  which travel calls as it defines the systems, registers it and has physics make that frame from the definition
+  with the sites after its bodies (`Space::WithSites`), as it steps and as a save loads; a site that is no jump
+  point, has a name the system has or a parent it has not refuses the frame, and a save holding one does not
+  load.
+- **Added in one command.** `Gates::AddSite` adds the site, raises the frame's revision, has physics make the
+  frame again (`MakeFrames`) and makes the site's gate there, so a save holds the site and its gate together or
+  not at all. Its ring's shape has to be defined already, as a jump point's of its radius is.
+- **Seen as the system's.** The lanes, the gates and the cruise find a system's bodies with its sites
+  (`StarSystems::Find` given the registry, made again only as they change), and content's routes take a site to
+  be at its planet (`Space::FindBody`).
 
 ### Jumps
 
@@ -469,8 +491,11 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 - Every lane is the scenario's, there from the start; a stargate pair an expedition opens is a joined
   link routes take in ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)) and ships cross
   ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md); [travel: stargate pairs](travel.md#stargate-pairs)).
-  Rival pairs and a generated frontier are [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) and
-  [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+  A rival pair makes a gate site of its own in a system already connected
+  ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)); a generated frontier, a system added while the
+  world runs, is [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+- A gate site added while the world runs is no body of the system's content definition, so a cruise leaving
+  it keeps clear of no ball about its planet (`Travel::ExclusionOf`), as one leaving a planet's own gate does.
 - A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
