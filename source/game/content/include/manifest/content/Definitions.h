@@ -556,6 +556,22 @@ struct ExpeditionTuning
 	double crossingLightYears{0.0};
 };
 
+// A frontier generated while the world runs (L12, D-167): at the end of every intervalDays, while the
+// world has fewer people than peoplePerShip for each ship, a star system is generated edgeLightYears
+// beyond the farthest from the galaxy's middle, of one to mostPlanets planets (at most
+// kMostFrontierPlanets, lettered b to z), each with a gate site and a frontier region no one lives in,
+// whose deposits are each of these, of half its totes to all of them.
+inline constexpr std::uint32_t kMostFrontierPlanets = 25;
+
+struct FrontierTuning
+{
+	double peoplePerShip{0.0};
+	std::uint32_t intervalDays{0};
+	double edgeLightYears{0.0};
+	std::uint32_t mostPlanets{0};
+	std::vector<ItemTotes> deposits;
+};
+
 // Tenders' terms and bounds (D-101). Windows are whole simulation days: those an issuer may set, and
 // those an AI issuer sets.
 struct ProcurementTuning
@@ -786,6 +802,7 @@ struct TuningDefinition
 	ExtractionTuning extraction;
 	ColonyTuning colony;
 	ExpeditionTuning expeditions;
+	FrontierTuning frontier;
 	ProcurementTuning procurement;
 	std::vector<ProjectDefinition> projects;
 	RanksTuning ranks;

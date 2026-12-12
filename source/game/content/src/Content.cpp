@@ -1234,6 +1234,17 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    FinitePositive(tuning.colony.founders) && tuning.colony.founders <= kMostFounders &&
 		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0),
 		    "colony", "needs founders above 0 and a growthPerDay in [0, 1]");
+		const FrontierTuning &frontier = tuning.frontier;
+		checker.Require(
+		    FiniteWithin(frontier.peoplePerShip, 0.0, kMostFounders) && frontier.intervalDays > 0 &&
+		        frontier.intervalDays <= kMostPortDays && FinitePositive(frontier.edgeLightYears) &&
+		        frontier.mostPlanets > 0 && frontier.mostPlanets <= kMostFrontierPlanets,
+		    "frontier",
+		    std::format(
+		        "needs peoplePerShip of 0 or more, intervalDays and edgeLightYears above 0 and "
+		        "mostPlanets in [1, {}]",
+		        kMostFrontierPlanets));
+		CheckTotes(checker, registry, frontier.deposits, "frontier.deposits");
 		checker.Require(
 		    FiniteWithin(tuning.procurement.performanceSecurityRate, 0.0, 1.0),
 		    "procurement.performanceSecurityRate", "must be in [0, 1]");

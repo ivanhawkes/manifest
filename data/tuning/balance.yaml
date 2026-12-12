@@ -462,6 +462,22 @@ expeditions:
   crossing: {itemId: ItemDeuteriumPellets, totes: 1}
   crossingLightYears: 5
 
+# A generated frontier (L12, D-167). The map grows as players crowd it: at the end of every intervalDays, while
+# the world has fewer people than peoplePerShip for each ship, a star system is generated edgeLightYears past the
+# farthest from the galaxy's middle, of one to mostPlanets planets, each with a gate site and an empty frontier
+# region, whose deposits are each of these, of half its totes to all of them. Best guesses: at 63,000 people a
+# ship, ships earned 811 credits a day over the last five of 15 days and lost money on the second, and at
+# 32,000 nothing (L12's measurements, 2026-12-08); a week is an expedition's origin gate's work; 4 light years
+# is Pylos from Tiryns; the deposits are a resource-rich frontier's (D-018), about the governance world's tin.
+frontier:
+  peoplePerShip: 63000
+  intervalDays: 7
+  edgeLightYears: 4
+  mostPlanets: 3
+  deposits:
+    - {itemId: ItemCopper, totes: 480}
+    - {itemId: ItemTin, totes: 480}
+
 procurement:
   # The performance security a supplier locks at award, as a share of its winning total offer.
   performanceSecurityRate: 0.1
