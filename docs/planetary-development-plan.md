@@ -110,7 +110,7 @@ government that can be bribed connects commercial wealth to public decisions and
 ### Open
 
 - Whether players see a government's corruption, and a bid screen in the graphical client
-  ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
+  ([L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 Patronage, investigations and scandals are later possibilities under
 [L14](#l14-influence-over-governments-and-media), not part of this slice.
@@ -173,7 +173,7 @@ may set fees and shipping priority and refuse rivals: the first lever of corpora
   ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)): no station offers storage yet.
 - Station services beyond docking (storage, refuelling, repairs) as booked services: candidates.
 - Owners' and bookings' screens in the graphical client
-  ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
+  ([L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 ## L05: port construction and corporate leverage
 
@@ -240,7 +240,7 @@ Built by [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md) 
   something draws ships to it. [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)'s first run, recorded on its card, found a public port on a
   site with no market drawing no ship in ten days, its region's spend not recovered.
 - Station looks and corporate branding are presentation, under the graphical client
-  ([L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
+  ([L15](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 
 ## L06: resource exploitation, concessions and colonies
 

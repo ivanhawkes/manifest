@@ -554,7 +554,7 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of
-  [L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md) ([kanban](kanban/README.md#the-graphical-client)).
+  [L15](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md) ([kanban](kanban/README.md#the-graphical-client)).
 
 ## Decisions
 

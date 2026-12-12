@@ -78,7 +78,7 @@ build's:
   a tote or more, of nothing, or out of order. No new component, so the inventory's list is as it was.
 - **Console:** `service exchange [principal] <ship>`, and `observe` lists loose oxygen; the snapshot's
   `CompanyView::loose` carries it. The graphical client sends no exchange yet:
-  [L15b](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 **Pins:** the five world-hash pins (`company`'s replay, and `fixture`, `fixture_alone`,
 `fixture_governance` and `fixture_development`) moved with the save's layout alone: with the two new

@@ -546,7 +546,7 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   outages.
 - Running out of oxygen or scrubbing has no consequence yet.
 - The graphical client sends no exchange and shows no loose oxygen yet:
-  [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  [L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 - Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
@@ -556,14 +556,14 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   services, and storage needs collection terms a later ban cannot remove, with consignment storage
   ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)). Their windows are fixed by the
   tuning, not chosen, and an owner cannot favour a company but by denying the rest. Owners' and
-  bookings' screens in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
-- Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
+  bookings' screens in a client: [L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md).
+- Showing and editing a venue's fees in a client: [L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 - Ports: a built port's broker makes no market; no bot or policy builds one yet (only a
   player's `StartPort`, as the bots' policies hold no such job); a public port's operation and bids are in no
   snapshot, console command or client yet, no bot bids for one, and its takings are all its venue's account
   holds, not its docking and berth fees alone ([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
-  ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
+  ([L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 ## Decisions
 

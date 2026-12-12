@@ -86,7 +86,7 @@ the build's ([stations: port construction](../../../stations.md#port-constructio
 - **Snapshot:** `Snapshot::ports`, each held or built site's `Construction` and goods delivered, its held
   credits to its own principal alone. **Console:** `port sites|start|deliver|abandon`. The activity log adds
   `port-start`, `port-goods`, `port-built`, `port-abandoned` and `port-expired`. The graphical client shows
-  nothing of ports yet: [L15b](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  nothing of ports yet: [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 Tested in `company` (`PortTests.cpp`: a funded port built, operated by Ada's Corporation, docking Bea's ship
 and then denying it; a start the company cannot pay for holding nothing; Bea's homeworld refusing Ada and a
@@ -103,4 +103,4 @@ governance ones held, so the moves are the new empty storage and the sites' init
 Left open: the leverage pilot and its measures ([L85](p2-ft-l85-port-leverage-pilot.md)),
 sites in the hosted world (built, [L86](../../03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), the
 port's market (a built port trades only what players offer there: its broker has no treasury or stock), station
-looks ([L15](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)) and the client's screens.
+looks ([L15](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)) and the client's screens.

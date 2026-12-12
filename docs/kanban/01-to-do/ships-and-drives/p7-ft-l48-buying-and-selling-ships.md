@@ -17,7 +17,7 @@ settled.
 <!--more-->
 
 It is the game side of the graphical client's shipyard screen
-([L15](../graphical-client/p3-ft-l15b-the-owners-screens.md)). **Done when** a player buys a hull a
+([L15](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)). **Done when** a player buys a hull a
 venue sells, pays its price, and sells a ship back, through the fast-forward and a save alike.
 
 ## Must complete first

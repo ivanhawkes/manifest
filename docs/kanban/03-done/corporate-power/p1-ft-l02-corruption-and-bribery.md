@@ -66,7 +66,7 @@ settled, with these choices of the build's ([corruption and influence](../../../
   bid on an AI-run region whose corruption is above 0, where its account holds it beside the outlay and the bond.
 - Console: `tender bid ... [revision] [influence]` and `policy ... [margin%] [influence]`; `observe` shows a
   bid's influence paid and a policy's allowance. The graphical client has no bid screen, so nothing was added
-  there; a bid screen is [L15b](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  there; a bid screen is [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 Tested in `procurement` (zero and non-zero corruption, the bound, equal totals, an invalid bid, the budget, the
 bid-close step, a protected region, charged once with a retry answered from the ledger, never refunded, its

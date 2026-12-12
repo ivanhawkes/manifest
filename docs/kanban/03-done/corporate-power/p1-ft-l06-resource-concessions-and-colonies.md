@@ -95,7 +95,7 @@ build's:
 - **Console:** `concession state|start|deliver`. The activity log adds `concession-granted`,
   `concession-expired`, `extraction-start`, `extraction-goods`, `extraction-working`, `extracted`,
   `extraction-received`, `extraction-upkeep` and `extraction-exhausted`. The graphical client shows none of
-  it yet: [L15b](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  it yet: [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 **The measure** (the plan's last open question), `ConcessionTests.cpp`'s "Measure" case: Ada builds Glaukos
 South's port and project and runs 72 hours of the world at the server's pace, a simulated second a real one,
