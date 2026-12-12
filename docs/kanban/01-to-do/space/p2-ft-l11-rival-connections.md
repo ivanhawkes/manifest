@@ -21,7 +21,7 @@ a restart.
 
 ## Must complete first
 
-[L10](p2-ft-l10-a-fixed-gate-pair.md). Incremental registration and its recovery proved in Jettison
+[L10](../../02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md). Incremental registration and its recovery proved in Jettison
 first.
 
 **Plan:** [Space plan](../../../space-plan.md)

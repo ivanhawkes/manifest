@@ -468,7 +468,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 - Every lane is the scenario's, there from the start; a stargate pair an expedition opens is a joined
   link routes take in ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)), which no ship
   crosses yet: the gates and lanes, fares and travel's routes taking it in are
-  [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md), to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+  [L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md), to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
 - A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).

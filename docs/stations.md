@@ -550,7 +550,7 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
-  with gates, [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
+  with gates, [L10](kanban/02-in-progress/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Auctions of seized cargo: [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
 - Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate
   services, and storage needs collection terms a later ban cannot remove, with consignment storage
