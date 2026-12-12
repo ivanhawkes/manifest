@@ -1,6 +1,5 @@
 #include "Hosted.h"
 #include "Scenario.h"
-#include "TestHelpers.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,7 +1,6 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <format>
 #include <memory>
