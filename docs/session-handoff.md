@@ -88,8 +88,10 @@ holds the queued Codex module reviews.
   world's treasury); and `stargates` grants each region 750,000 for each rank it starts below the fifth, so an
   undeveloped one climbs with its wage tax at 15% at most (`fixture_climb`, its region made like Briseis Shoals).
   `fixture_governance`'s and `fixture_development`'s pins moved with the basic income. What such a region lives
-  on after its climb is [L91](kanban/01-to-do/economy/p1-ft-l91-a-poor-regions-income.md).
-- **Lane D, `l91-poor-income` (2026-12-13, not yet merged; L91 stays in to-do):**
+  on after its climb is [L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md).
+- **L91 closed (2026-12-13) on the user's rulings:** wages stay fixed as prices rise (strikes and a minimum wage are
+  [L93](kanban/01-to-do/economy/p2-ft-l93-strikes-and-a-minimum-wage.md)), and a region nobody buys from stagnating is
+  gameplay. Built in lane D, `l91-poor-income`:
   [D-175](decision-ledger.md#d-175), best guesses for the user's review: an AI governor's basic income is paid only
   from what its treasury holds over its reserve, so it no longer spends the reserve and drives the wage tax to half
   (`fixture_climb`, now run to day 150, keeps 0.94 million of its million), and it rises too while its people hold

@@ -617,7 +617,7 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
   projects and reliefs it plans.
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
-  ([L91](kanban/01-to-do/economy/p1-ft-l91-a-poor-regions-income.md)).
+  ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
 - Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The power grid: [L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
   of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 

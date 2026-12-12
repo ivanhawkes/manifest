@@ -68,5 +68,5 @@ restored both pins held.
 
 **Done when, met:** an undeveloped `stargates` region pays for its climb from its first rank to its last
 (`fixture_climb`, the region made like Briseis Shoals), and a region the world's own trader buys goes on developing
-(`fixture_climb`'s second case). What it lives on after the climb is [L91](../../01-to-do/economy/p1-ft-l91-a-poor-regions-income.md):
+(`fixture_climb`'s second case). What it lives on after the climb is [L91](p1-ft-l91-a-poor-regions-income.md):
 in the same world its treasury runs down after the climb and its wage tax reaches half the wages by day 120.

@@ -4,7 +4,7 @@ description: 'A poor region lives on what it earns'
 date: '2026-12-12'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies:
         - p1-ft-l89-a-climb-paid-for-and-kept-going
@@ -20,7 +20,7 @@ governor's reserve with the wage tax under a quarter; or the user decides otherw
 
 ## What remains
 
-Found while closing [L89](../../03-done/economy/p1-ft-l89-a-climb-paid-for-and-kept-going.md) (2026-12-12). In
+Found while closing [L89](p1-ft-l89-a-climb-paid-for-and-kept-going.md) (2026-12-12). In
 `fixture_climb`'s world, Glaukos East made like Briseis Shoals (50,000 people, 5 credits each, the climb grant of
 [D-172](../../../decision-ledger.md#d-172)) climbs to the fifth rank in 85 days, and then its treasury runs down
 anyway: from 0.7 million on day 90 to 0.3 million on day 120, when the wage tax reached its most, half the wages,
@@ -78,10 +78,15 @@ there, 38 minutes): each kept its treasury over its reserve with the wage tax at
 working at their full rate. Their employers fell, Shoals' from 941k to 896k and Circe Hvammr's from 943k to 850k,
 paying their ranks' upkeep. The world: health 99.4, happiness 93.3, 15,472 totes hauled.
 
-## What remains
+## Closed (2026-12-13)
 
-- **A longer reading of a climbed `stargates` region**, served by traders: weeks, not hours, past the days its
-  people's happiness takes to settle and its governor starts a basic income, and whether its employer's fall, the
-  upkeep of 24 ranks, stops its making. The 60 hours meet the Done-when's letter; they are too short to call it met.
-- **What a region's goods fetch reaches its people only at the base price** (the second station, above): its
-  employer keeps the rest. For the user to weigh, with what is read in that run.
+The 60-hour trial meets the Done-when: the three climbed regions kept their treasuries over their reserves with the
+wage tax at 10%. The rest is the user's:
+
+- **Wages stay fixed as prices rise** (the user's, 2026-12-13): real companies don't share profits with their
+  employees as their prices increase; wages have to be forced up, by strikes or a higher legal minimum wage. Those
+  are [L93](../../01-to-do/economy/p2-ft-l93-strikes-and-a-minimum-wage.md).
+- **A region whose goods nobody else buys** stagnates (it never dies) until a trader opens a route for them:
+  gameplay, not a fault (the user's, 2026-12-13). The climb world's East is that region.
+- **A longer reading of a climbed `stargates` region**, weeks rather than hours, goes with the seven-day soak
+  ([L74](../../01-to-do/hosting-and-recovery/p3-ft-l74-the-seven-day-soak.md)).
