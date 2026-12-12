@@ -189,6 +189,16 @@ class Gates
 	// already made. Returns them, in the jump points' order.
 	std::vector<entt::entity> MakeGates(Jettison::Sim::SimWorld &world, std::uint64_t system) const;
 
+	// A gate site added to the defined system while the world runs (L11): the jump point after the
+	// system's gate sites (GateSites, on the entity holding its frame as a
+	// Jettison::Physics::RunTimeFrame, made if none does, its revision raised if one does), its frame
+	// made again (Jettison::Physics::PhysicsWorld::MakeFrames) and its gate made there, in the command
+	// that adds it, so a save holds them together or not at all. Its ring's shape has to be defined, as
+	// a jump point's of its radius is. Throws std::invalid_argument, changing nothing, for a system not
+	// defined, a site that is no jump point, has no ring defined or that the system cannot take
+	// (Space::WithSites). Returns the gate. The world has to have gate sites (Space::AttachGateSites).
+	entt::entity AddSite(Jettison::Sim::SimWorld &world, std::uint64_t system, Space::Body site) const;
+
 	// The gate of that jump point in the system, or none.
 	static entt::entity FindGate(
 	    const entt::registry &registry, std::uint64_t system, std::string_view jumpPoint);
@@ -203,7 +213,11 @@ class Gates
 
 	void Step(Jettison::Sim::SimWorld &world);
 
-	// The gate's jump point in its system's definition, or null.
+	// A gate for the jump point of the system, placed where the rails have it now.
+	entt::entity MakeGate(
+	    Jettison::Sim::SimWorld &world, std::uint64_t system, const Space::Body &jumpPoint) const;
+
+	// The gate's jump point in its system, its gate sites with it (GateSites), or null.
 	const Space::Body *JumpPointOf(const entt::registry &registry, entt::entity gate) const;
 
 	// The lane's toll through the gate, or a joined link's (L10), or none for a gate neither leaves

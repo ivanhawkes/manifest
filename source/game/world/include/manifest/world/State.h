@@ -426,6 +426,11 @@ struct Journey
 	// destination's.
 	std::string gate{};
 
+	// The gates its route enters by, in order, as it was admitted (L11): planned again at each system
+	// over their lanes and links alone, so a pair opened, barred or out of service since neither turns
+	// it aside nor takes it through one it has not paid; none within one system.
+	std::vector<std::string> route{};
+
 	bool operator==(const Journey &) const = default;
 
 	bool Ended() const

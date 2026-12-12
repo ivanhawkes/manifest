@@ -30,6 +30,11 @@ struct Place
 using CrossingCost =
     std::function<double(std::size_t system, std::string_view from, std::string_view to)>;
 
+// Whether a route may take a way, a lane or a link, seen from one of its ends: the system's index and
+// the way (its jump point there, and the system and jump point it arrives at). An empty one takes every
+// way.
+using Takes = std::function<bool(std::size_t system, const Space::Exit &way)>;
+
 struct Route
 {
 	// The lanes taken, in order, each seen from the end it is entered at; none for a route within
@@ -54,8 +59,9 @@ std::optional<Route> PlotRoute(
 // PlotRoute over the galaxy's lanes and the links joined in the registry between its systems' jump
 // points (Jettison::Transit::Link), each as ExitThrough sees it, so a jump by one is of lane
 // kJoinedLink; the links after the lanes, in entity order, so of two routes as quick the one by
-// lanes. Its views are into the galaxy and the registry's links.
+// lanes. Its views are into the galaxy and the registry's links. Given what it takes, it goes over
+// those ways alone: round a stargate pair that refuses a ship (L11), or along a journey's own route.
 std::optional<Route> PlotRoute(
     const Space::Galaxy &galaxy, const entt::registry &links, const Place &from, const Place &to,
-    const CrossingCost &crossing = {});
+    const CrossingCost &crossing = {}, const Takes &takes = {});
 } // namespace Manifest::Space

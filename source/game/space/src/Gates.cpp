@@ -141,27 +141,68 @@ std::vector<entt::entity> Gates::MakeGates(Jettison::Sim::SimWorld &world, std::
 			throw std::logic_error{
 			    std::format("Ai: the gates of '{}' are already made", pSystem->name)};
 
-	// The ring lies across the cylinder's Y axis, stood up to face along the jump point's -Z.
-	const glm::dquat standUp = glm::angleAxis(-glm::half_pi<double>(), glm::dvec3{1.0, 0.0, 0.0});
 	std::vector<entt::entity> gates;
 	for (const Space::Body &body : pSystem->bodies)
-	{
-		if (body.kind != Space::BodyKind::JumpPoint)
-			continue;
-		const Jettison::Physics::OnRails rails{body.name, glm::dvec3{0.0}, standUp};
-		Jettison::Physics::Body ring{Jettison::Physics::BodyKind::Kinematic, RingShape(body.radius)};
-		ring.sensor = true;
-		const entt::entity gate = registry.create();
-		registry.emplace<Gate>(gate, Gate{{}, body.name});
-		registry.emplace<Jettison::Sim::Transform>(
-		    gate, m_physics.RailsPlace(system, rails, world.Clock().Now()));
-		registry.emplace<Jettison::Sim::InFrame>(gate, system);
-		registry.emplace<Jettison::Physics::OnRails>(gate, rails);
-		registry.emplace<Jettison::Physics::LocalFrame>(gate, body.name);
-		registry.emplace<Jettison::Physics::Body>(gate, std::move(ring));
-		gates.push_back(gate);
-	}
+		if (body.kind == Space::BodyKind::JumpPoint)
+			gates.push_back(MakeGate(world, system, body));
 	return gates;
+}
+
+
+entt::entity Gates::MakeGate(
+    Jettison::Sim::SimWorld &world, std::uint64_t system, const Space::Body &jumpPoint) const
+{
+	// The ring lies across the cylinder's Y axis, stood up to face along the jump point's -Z.
+	const glm::dquat standUp = glm::angleAxis(-glm::half_pi<double>(), glm::dvec3{1.0, 0.0, 0.0});
+	entt::registry &registry = world.Registry();
+	const Jettison::Physics::OnRails rails{jumpPoint.name, glm::dvec3{0.0}, standUp};
+	Jettison::Physics::Body ring{Jettison::Physics::BodyKind::Kinematic, RingShape(jumpPoint.radius)};
+	ring.sensor = true;
+	const entt::entity gate = registry.create();
+	registry.emplace<Gate>(gate, Gate{{}, jumpPoint.name});
+	registry.emplace<Jettison::Sim::Transform>(
+	    gate, m_physics.RailsPlace(system, rails, world.Clock().Now()));
+	registry.emplace<Jettison::Sim::InFrame>(gate, system);
+	registry.emplace<Jettison::Physics::OnRails>(gate, rails);
+	registry.emplace<Jettison::Physics::LocalFrame>(gate, jumpPoint.name);
+	registry.emplace<Jettison::Physics::Body>(gate, std::move(ring));
+	return gate;
+}
+
+
+entt::entity Gates::AddSite(
+    Jettison::Sim::SimWorld &world, std::uint64_t system, Space::Body site) const
+{
+	entt::registry &registry = world.Registry();
+	const Space::StarSystem *pSystem = m_systems.Find(system);
+	if (!pSystem)
+		throw std::invalid_argument{
+		    std::format("Ai: a gate site for system {:#x}, which is not defined", system)};
+	if (!m_physics.HasShape(RingShape(site.radius)))
+		throw std::invalid_argument{
+		    std::format("Ai: gate site '{}' has no ring of its radius defined", site.name)};
+	entt::entity holder = entt::null;
+	for (const auto [entity, held] : registry.view<const Jettison::Physics::RunTimeFrame>().each())
+		if (held.frame == system)
+			holder = entity;
+	const GateSites *pSites = SitesOf(registry, system);
+	std::vector<Space::Body> sites = pSites ? pSites->sites : std::vector<Space::Body>{};
+
+	// As a save holds it: Resolve places it in the system.
+	site.parentIndex = -1;
+	sites.push_back(site);
+	(void)WithSites(*pSystem, sites);
+
+	if (holder == entt::null)
+	{
+		holder = registry.create();
+		registry.emplace<Jettison::Physics::RunTimeFrame>(holder, system);
+	}
+	else
+		++registry.get<Jettison::Physics::RunTimeFrame>(holder).revision;
+	registry.emplace_or_replace<GateSites>(holder, std::move(sites));
+	m_physics.MakeFrames(registry);
+	return MakeGate(world, system, site);
 }
 
 
@@ -180,10 +221,7 @@ const Space::Body *Gates::JumpPointOf(const entt::registry &registry, entt::enti
 {
 	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(gate);
 	const Space::StarSystem *pSystem = inSystem ? m_systems.Find(inSystem->frame) : nullptr;
-	if (!pSystem)
-		return nullptr;
-	const int body = pSystem->Find(registry.get<Gate>(gate).jumpPoint);
-	return body < 0 ? nullptr : &pSystem->bodies[static_cast<std::size_t>(body)];
+	return pSystem ? FindBody(*pSystem, registry, registry.get<Gate>(gate).jumpPoint) : nullptr;
 }
 
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -49,6 +50,10 @@ constexpr double kMostFlightMilliseconds = 0x1p62;
 // The longest outage a pair's owner may set, in running hours: a century, well within the clock.
 constexpr double kMostOutageHours = 876'000.0;
 
+// How far round its planet a gate site an expedition makes (L11) is from the system's first jump point,
+// for each site the system has with it: the golden angle, so no two ever stand together.
+constexpr double kSiteTurn = 2.0 * std::numbers::pi * (2.0 - std::numbers::phi);
+
 struct ExpeditionRules
 {
 	World::Identities &identities;
@@ -64,6 +69,16 @@ std::optional<std::size_t> SystemOf(const ExpeditionRules &rules, std::string_vi
 {
 	const int found = rules.content.galaxy.Find(systemId);
 	return found < 0 ? std::nullopt : std::optional{static_cast<std::size_t>(found)};
+}
+
+
+// The jump point of the system a gate site an expedition makes there is placed as (L11): its first, or
+// null for a system of none.
+const Space::Body *ModelSite(const ExpeditionRules &rules, std::size_t system)
+{
+	const auto &bodies = rules.content.systems[system].bodies;
+	const auto model = std::ranges::find(bodies, Space::BodyKind::JumpPoint, &Space::Body::kind);
+	return model == bodies.end() ? nullptr : &*model;
 }
 
 
@@ -114,11 +129,14 @@ Result Funded(
 	// An accessible origin: a venue whose station is there to deliver at.
 	if (rules.fleet.StationOf(registry, fund.venueId) == entt::null)
 		return Result::WrongVenue;
+	// A target jump point of none is a gate site of the expedition's own (L11), made as it arrives.
+	const bool site = fund.targetJumpPoint.empty();
 	const std::optional<std::size_t> origin = SystemOf(rules, pVenue->systemId);
 	if (!origin ||
 	    Space::Gates::FindGate(registry, FrameId(pVenue->systemId), fund.jumpPoint) == entt::null ||
-	    Space::Gates::FindGate(registry, FrameId(fund.targetSystemId), fund.targetJumpPoint) ==
-	        entt::null)
+	    (site ? !ModelSite(rules, *target)
+	          : Space::Gates::FindGate(registry, FrameId(fund.targetSystemId), fund.targetJumpPoint) ==
+	                entt::null))
 		return Result::UnknownTarget;
 
 	// Another system, far enough that no flight arrives in the step it launches.
@@ -126,7 +144,7 @@ Result Funded(
 	    Space::LightYears(rules.content.galaxy, *origin, *target) < rules.tuning.leastLightYears)
 		return Result::InvalidQuantity;
 	if (Taken(registry, rules, *origin, fund.jumpPoint) ||
-	    Taken(registry, rules, *target, fund.targetJumpPoint))
+	    (!site && Taken(registry, rules, *target, fund.targetJumpPoint)))
 		return Result::SiteTaken;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, fund.companyId));
@@ -147,7 +165,7 @@ Result Funded(
 	                 .venueId = fund.venueId,
 	                 .jumpPoint = fund.jumpPoint,
 	                 .targetSystemId = fund.targetSystemId,
-	                 .targetJumpPoint = fund.targetJumpPoint,
+	                 .targetJumpPoint = site ? "Gate" + id : fund.targetJumpPoint,
 	                 .reserved = cost - Mobilisation(rules.tuning)});
 	registry.emplace<World::Stock>(created);
 	world.Events().Emit(
@@ -322,17 +340,25 @@ Result Outaged(
 
 
 // The carrier comes out at its target's gate, through no gate and no lane, and its commissioning
-// starts as it arrives.
+// starts as it arrives. A site of its own (L11) it makes there as it comes out, with its gate: placed
+// as the system's first jump point is, kSiteTurn further round its planet for each site the system has
+// with it, its frame and gate published in this step (Space::Gates::AddSite).
 void Arrive(SimWorld &world, const ExpeditionRules &rules, entt::entity project)
 {
 	entt::registry &registry = world.Registry();
 	World::Expedition &expedition = registry.get<World::Expedition>(project);
 	const std::uint64_t frame = FrameId(expedition.targetSystemId);
-	Jettison::Transit::Exit exit{
-	    registry.get<const Jettison::Sim::Transform>(
-	        Space::Gates::FindGate(registry, frame, expedition.targetJumpPoint)),
-	    {},
-	    0.0};
+	entt::entity gate = Space::Gates::FindGate(registry, frame, expedition.targetJumpPoint);
+	if (gate == entt::null)
+	{
+		Space::Body site = *ModelSite(rules, *SystemOf(rules, expedition.targetSystemId));
+		const Space::GateSites *pSites = Space::SitesOf(registry, frame);
+		site.name = expedition.targetJumpPoint;
+		site.orbit.meanAnomalyAtEpoch +=
+		    kSiteTurn * static_cast<double>((pSites ? pSites->sites.size() : 0) + 1);
+		gate = rules.fleet.Gates().AddSite(world, frame, std::move(site));
+	}
+	Jettison::Transit::Exit exit{registry.get<const Jettison::Sim::Transform>(gate), {}, 0.0};
 	Jettison::Transit::ComeOut(
 	    registry, rules.fleet.Physics(), std::span{&project, 1}, std::span{&frame, 1},
 	    std::span{&exit, 1}, Space::LaneTravel::kArrivalClearance);

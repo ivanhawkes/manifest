@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -348,12 +349,14 @@ struct Itinerary
 // is in: by the gates between, the stargate pairs open in the registry among them
 // (Content::RouteOver), or the one cruise within a system where none lead or it is direct; none to
 // another system where no lanes lead. A moongate takes and costs what its planets' distance now makes
-// it, and every toll is scaled as its gate's fare is now (World::GateFare). Given the ship, none where
-// a pair the way crosses refuses it as Travel would: out of service, or barring its company (L10).
+// it, and every toll is scaled as its gate's fare is now (World::GateFare). Given the ship, round the
+// pairs that refuse it as Travel would (L11): out of service, or barring its company where it holds no
+// return through them (L10); none where only those lead. Given a journey's route
+// (World::Journey::route), over its gates' lanes and links alone.
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
     const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct = false,
-    entt::entity ship = entt::null);
+    entt::entity ship = entt::null, std::span<const std::string> route = {});
 
 // What the ship's company would be fined for an override to the venue, in its system, starting now;
 // none for a ship whose drive may not.

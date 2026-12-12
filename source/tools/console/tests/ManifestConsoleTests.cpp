@@ -1256,6 +1256,11 @@ TEST_CASE("Manifest console: what a stargate expedition costs and needs, and a c
 	    "expedition fund Ada Company1 VenueBifrost GateAriadneFrontier SystemUndina GateZeliaFrontier");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.FundExpedition: InsufficientFunds");
+
+	// With no target jump point, to a gate site of its own (L11): sent, and refused alike.
+	Execute(session, "expedition fund Ada Company1 VenueBifrost GateAriadneFrontier SystemPylos");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.FundExpedition: InsufficientFunds");
 	Execute(session, "expedition deliver Ada Expedition1 Ship1");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.DeliverExpedition: UnknownTarget");

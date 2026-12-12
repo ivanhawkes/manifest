@@ -945,7 +945,8 @@ void RegisterTypes()
 		    .Field<&Journey::paid>("paid", kSaved)
 		    .Field<&Journey::override>("override", kSaved)
 		    .Field<&Journey::fine>("fine", kSaved)
-		    .Field<&Journey::gate>("gate", kSaved);
+		    .Field<&Journey::gate>("gate", kSaved)
+		    .Field<&Journey::route>("route", kSaved);
 		RegisterType<Holding>("Manifest.World.Holding")
 		    .Field<&Holding::venueId>("venueId", kSaved)
 		    .Field<&Holding::itemId>("itemId", kSaved)

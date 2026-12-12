@@ -10,10 +10,12 @@
 #include <string>
 #include <utility>
 
+#include <entt/entt.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include <jettison/math/Vector.h>
+#include <jettison/physics/Components.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/Snapshot.h>
@@ -46,6 +48,66 @@ const StarSystem *StarSystems::Find(std::uint64_t frame) const
 {
 	const auto found = m_systems.find(frame);
 	return found == m_systems.end() ? nullptr : &found->second;
+}
+
+
+const StarSystem *StarSystems::Find(std::uint64_t frame, const entt::registry &registry) const
+{
+	const StarSystem *pDefinition = Find(frame);
+	const GateSites *pSites = pDefinition ? SitesOf(registry, frame) : nullptr;
+	if (!pSites || pSites->sites.empty())
+		return pDefinition;
+	Grown &grown = m_grown[frame];
+	if (grown.system.bodies.empty() || grown.sites != pSites->sites)
+		grown = {pSites->sites, WithSites(*pDefinition, pSites->sites)};
+	return &grown.system;
+}
+
+
+const GateSites *SitesOf(const entt::registry &registry, std::uint64_t frame)
+{
+	if (!registry.storage<GateSites>())
+		return nullptr;
+	for (const auto [holder, held, sites] :
+	     registry.view<const Jettison::Physics::RunTimeFrame, const GateSites>().each())
+		if (held.frame == frame)
+			return &sites;
+	return nullptr;
+}
+
+
+StarSystem WithSites(const StarSystem &definition, const std::vector<Body> &sites)
+{
+	StarSystem system = definition;
+	for (const Body &site : sites)
+	{
+		if (site.kind != BodyKind::JumpPoint)
+			throw std::invalid_argument{std::format(
+			    "Space: gate site '{}' of '{}' is no jump point", site.name, definition.name)};
+		system.bodies.push_back(site);
+	}
+	try
+	{
+		Resolve(system);
+	}
+	catch (const Jettison::Serialise::FormatError &error)
+	{
+		throw std::invalid_argument{error.what()};
+	}
+	return system;
+}
+
+
+const Body *FindBody(
+    const StarSystem &definition, const entt::registry &registry, std::string_view name)
+{
+	if (const int found = definition.Find(name); found >= 0)
+		return &definition.bodies[static_cast<std::size_t>(found)];
+	const GateSites *pSites = SitesOf(registry, Jettison::Sim::FrameId(definition.name));
+	if (!pSites)
+		return nullptr;
+	const auto site = std::ranges::find(pSites->sites, name, &Body::name);
+	return site == pSites->sites.end() ? nullptr : &*site;
 }
 
 
@@ -86,6 +148,7 @@ void RegisterSystemTypes()
 		RegisterType<StarSystem>("Space.StarSystem")
 		    .Field<&StarSystem::name>("name", Attribute::Saved)
 		    .Field<&StarSystem::bodies>("bodies", Attribute::Saved);
+		RegisterType<GateSites>("Space.GateSites").Field<&GateSites::sites>("sites", Attribute::Saved);
 		return true;
 	}();
 	(void)registered;

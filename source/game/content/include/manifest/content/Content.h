@@ -17,6 +17,7 @@
 #include <jettison/vfs/Mount.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Galaxy.h>
+#include <manifest/space/Routes.h>
 #include <manifest/space/StarSystem.h>
 
 #include <manifest/config/SimulationConfig.h>
@@ -132,10 +133,13 @@ const std::vector<Jump> *RouteTo(
     const ContentSet &content, std::size_t system, std::string_view body, std::string_view venueId);
 
 // RouteTo over the stargate pairs joined in the registry too (Jettison::Transit::Link, L10), planned
-// again from the registry as it is, at the same crossings, where it holds any; RouteTo's where none.
+// again from the registry as it is, at the same crossings, where it holds any or the ways are limited;
+// RouteTo's otherwise. A gate site added to a system while the world runs (Space::GateSites, L11) is at
+// its planet, as a system's own gates are. Given what it takes, over those ways alone
+// (Space::PlotRoute).
 std::optional<std::vector<Jump>> RouteOver(
     const ContentSet &content, const entt::registry &links, std::size_t system, std::string_view body,
-    std::string_view venueId);
+    std::string_view venueId, const Manifest::Space::Takes &takes = {});
 
 // A ship's fee class (D-100), the pad class of its hull's dock hull, which venues charge it by
 // (ChargesTuning, World::Fees); empty for a hull with no dock hull.

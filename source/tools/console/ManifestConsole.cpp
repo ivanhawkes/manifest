@@ -732,8 +732,10 @@ void ManifestConsole::RegisterCommands()
 	    "expedition",
 	    "expedition state|fund|deliver|launch [principal] [operands]: what an expedition costs and "
 	    "needs, and each expedition, from the snapshot (state); or queues a company's stargate "
-	    "expedition from a jump point of a venue's system to one of a target system's (fund <company> "
-	    "<venue> <jump point> <system> <jump point>), the delivery of its equipment from a ship docked "
+	    "expedition from a jump point of a venue's system to one of a target system's, or to a gate "
+	    "site of its own there without one (fund <company> <venue> <jump point> <system> [jump "
+	    "point]), "
+	    "the delivery of its equipment from a ship docked "
 	    "at its venue (deliver <expedition> <ship>), its launch (launch <expedition>), the companies "
 	    "barred from its pair (ban <expedition> [company]...) or its pair out of service for whole "
 	    "running hours, 0 to end it (outage <expedition> <hours>); the principal only when not "
@@ -1879,8 +1881,10 @@ std::string ManifestConsole::CommandExpedition(Arguments arguments)
 	{
 		constexpr std::array<std::string_view, 5> kNames{
 		    "company", "venue", "jump point", "system", "target jump point"};
-		const Arguments o = operands(kNames);
-		return queue(Company::kFundExpedition, Company::FundExpedition{o[0], o[1], o[2], o[3], o[4]});
+		const Arguments o = Operands(arguments, 1, std::format("expedition {}", verb), kNames, 1);
+		return queue(
+		    Company::kFundExpedition,
+		    Company::FundExpedition{o[0], o[1], o[2], o[3], o.size() > 4 ? o[4] : std::string{}});
 	}
 	if (verb == "deliver")
 	{

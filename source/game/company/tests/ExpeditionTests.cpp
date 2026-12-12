@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include <glm/geometric.hpp>
+
 #include <jettison/host/Session.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
@@ -57,6 +59,11 @@ const double kLightYears = std::sqrt(116.0);
 constexpr std::string_view kPylos = "SystemPylos";
 constexpr std::string_view kPylosGate = "GatePenelopeFrontier";
 constexpr std::string_view kVinland = "VenueVinland";
+
+// A rival pair (L11): from Zelia's gate site, built from Miklagardr in Undina, to a site of its own in
+// Pylos, the second expedition's.
+constexpr std::string_view kRivalOrigin = "VenueMiklagardr";
+constexpr std::string_view kRivalSite = "GateExpedition2";
 
 constexpr std::int64_t kWealth = 10'000'000;
 constexpr std::uint64_t kHour = 3'600'000;
@@ -132,9 +139,9 @@ struct Hosted
 	}
 
 
-	Result Launch(const Actor &actor = kAda)
+	Result Launch(const Actor &actor = kAda, const std::string &expeditionId = "Expedition1")
 	{
-		return Run(actor, Company::kLaunchExpedition, Company::LaunchExpedition{"Expedition1"});
+		return Run(actor, Company::kLaunchExpedition, Company::LaunchExpedition{expeditionId});
 	}
 
 
@@ -167,9 +174,9 @@ struct Hosted
 	}
 
 
-	World::Expedition &Expedition()
+	World::Expedition &Expedition(const std::string &expeditionId = "Expedition1")
 	{
-		return world.Registry().get<World::Expedition>(Find(Kind::Expedition, "Expedition1"));
+		return world.Registry().get<World::Expedition>(Find(Kind::Expedition, expeditionId));
 	}
 
 
@@ -185,21 +192,23 @@ struct Hosted
 	}
 
 
-	// Fixture bootstrap: Ada's ship docked at the origin with the equipment aboard as it delivers it,
-	// then back where it was.
-	Result Deliver()
+	// Fixture bootstrap: the ship docked at the expedition's origin with the equipment aboard as it
+	// delivers it, then back where it was; Ada's at Bifrost by default.
+	Result Deliver(
+	    const std::string &expeditionId = "Expedition1", const Actor &actor = kAda,
+	    const std::string &shipId = "Ship1", std::string_view venueId = kOrigin)
 	{
-		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1"));
+		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, shipId));
 		const std::string was = ship.dockedAt;
-		ship.dockedAt = kOrigin;
-		World::Cargo &cargo = world.Registry().get<World::Cargo>(Find(Kind::Ship, "Ship1"));
+		ship.dockedAt = venueId;
+		World::Cargo &cargo = world.Registry().get<World::Cargo>(Find(Kind::Ship, shipId));
 		cargo.lots.clear();
 		for (const Content::ItemTotes &good : Contents().tuning.expeditions.inputs)
 			cargo.lots.push_back({good.itemId, good.totes});
 		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
 		const Result result =
-		    Run(kAda, Company::kDeliverExpedition, Company::DeliverExpedition{"Expedition1", "Ship1"});
-		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1")).dockedAt = was;
+		    Run(actor, Company::kDeliverExpedition, Company::DeliverExpedition{expeditionId, shipId});
+		world.Registry().get<World::Ship>(Find(Kind::Ship, shipId)).dockedAt = was;
 		return result;
 	}
 
@@ -214,35 +223,37 @@ struct Hosted
 
 
 	// Through the days its origin gate is worked.
-	void Work()
+	void Work(const std::string &expeditionId = "Expedition1")
 	{
 		const World::Periods periods =
 		    World::PeriodsOf(world.FixedStep(), Contents().tuning.economy.intervalSeconds);
-		PassTo(Expedition().begun + (periods.daySteps * Contents().tuning.expeditions.workDays));
+		PassTo(
+		    Expedition(expeditionId).begun +
+		    (periods.daySteps * Contents().tuning.expeditions.workDays));
 	}
 
 
-	// Fixture bootstrap: the company's store of the pair's crossing supplies at the origin venue.
-	void Store(const std::string &companyId, std::uint64_t totes)
+	// Fixture bootstrap: the company's store of the pair's crossing supplies at its origin venue.
+	void Store(const std::string &companyId, std::uint64_t totes, std::string_view venueId = kOrigin)
 	{
 		World::Stock &stock =
 		    world.Registry().get_or_emplace<World::Stock>(Find(Kind::Company, companyId));
 		const std::string &item = Contents().tuning.expeditions.crossing.itemId;
 		std::erase_if(
 		    stock.holdings,
-		    [&](const World::Holding &each) { return each.venueId == kOrigin && each.itemId == item; });
+		    [&](const World::Holding &each) { return each.venueId == venueId && each.itemId == item; });
 		if (totes > 0)
 		{
-			stock.holdings.push_back({std::string{kOrigin}, item, totes});
+			stock.holdings.push_back({std::string{venueId}, item, totes});
 			std::ranges::sort(stock.holdings, {}, World::KeyOf);
 		}
 	}
 
 
-	std::uint64_t Stored(const std::string &companyId) const
+	std::uint64_t Stored(const std::string &companyId, std::string_view venueId = kOrigin) const
 	{
 		const World::Holding *pHeld = World::Find(
-		    world.Registry().get<World::Stock>(Find(Kind::Company, companyId)).holdings, kOrigin,
+		    world.Registry().get<World::Stock>(Find(Kind::Company, companyId)).holdings, venueId,
 		    Contents().tuning.expeditions.crossing.itemId);
 		return pHeld ? pHeld->available : 0;
 	}
@@ -258,6 +269,30 @@ struct Hosted
 		REQUIRE(Observe(Expedition().flightMilliseconds) == Result::Succeeded);
 		REQUIRE(Observe(2 * kHour) == Result::Succeeded);
 		REQUIRE(Expedition().phase == ExpeditionPhase::Open);
+	}
+
+
+	// Bea's rival pair from Zelia's gate site to a site of its own in Pylos, beside Ada's, funded,
+	// equipped, worked and launched.
+	void LaunchRival()
+	{
+		REQUIRE(Fund(kBea, "Company2", kRivalOrigin, kTargetGate, kPylos, "") == Result::Succeeded);
+		REQUIRE(Expedition("Expedition2").targetJumpPoint == kRivalSite);
+		REQUIRE(Deliver("Expedition2", kBea, "Ship2", kRivalOrigin) == Result::Succeeded);
+		Work("Expedition2");
+		REQUIRE(Launch(kBea, "Expedition2") == Result::Succeeded);
+	}
+
+
+	// The way the ship would take to the venue now, round the pairs that refuse it.
+	std::optional<Manifest::Travel::Itinerary> Plan(const std::string &shipId, std::string_view venueId)
+	{
+		const entt::registry &registry = world.Registry();
+		const entt::entity ship = Find(Kind::Ship, shipId);
+		return Manifest::Travel::Plan(
+		    registry, Contents(), registry.get<const Jettison::Sim::InFrame>(ship).frame,
+		    registry.get<const Jettison::Sim::Transform>(ship).position,
+		    registry.get<const World::Ship>(ship).dockedAt, venueId, false, ship);
 	}
 
 
@@ -844,4 +879,196 @@ TEST_CASE(
 	expedition.phase = ExpeditionPhase::Blocked;
 	expedition.returns = {{"Ship2", std::string{kPylosGate}, 1, 1}};
 	refused();
+}
+
+
+TEST_CASE(
+    "A rival pair into a connected system makes its own gate site, and routes round a pair barring")
+{
+	Hosted hosted;
+	const entt::registry &registry = hosted.world.Registry();
+	const std::uint64_t pylos = Jettison::Sim::FrameId(kPylos);
+	hosted.OpenPylos();
+
+	// Barred from Ada's pair, Bea has no way to Pylos; the ban does not stop her own expedition there.
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairBans, Company::SetPairBans{"Expedition1", {"Company2"}}) ==
+	    Result::Succeeded);
+	CHECK_FALSE(hosted.Plan("Ship2", kVinland));
+	CHECK(hosted.Go(kBea, "Ship2", kVinland) == Result::NotAuthorised);
+	CHECK(
+	    hosted.Fund(kBea, "Company2", kRivalOrigin, kTargetGate, kPylos, kPylosGate) ==
+	    Result::SiteTaken);
+	hosted.LaunchRival();
+	CHECK(Space::Gates::FindGate(registry, pylos, kRivalSite) == entt::null);
+	CHECK_FALSE(Space::SitesOf(registry, pylos));
+
+	// It comes out at a site its carrier makes round Penelope, as Pylos's own is, and its gate with it;
+	// nothing joins it yet, and Ada's pair is as it was.
+	REQUIRE(hosted.Observe(hosted.Expedition("Expedition2").flightMilliseconds) == Result::Succeeded);
+	CHECK(hosted.Expedition("Expedition2").phase == ExpeditionPhase::Commissioning);
+	const Space::GateSites *pSites = Space::SitesOf(registry, pylos);
+	REQUIRE(pSites);
+	REQUIRE(pSites->sites.size() == 1);
+	CHECK(pSites->sites[0].name == kRivalSite);
+	CHECK(pSites->sites[0].parent == "PlanetPenelope");
+	CHECK(pSites->sites[0].kind == Space::BodyKind::JumpPoint);
+	const entt::entity site = Space::Gates::FindGate(registry, pylos, kRivalSite);
+	const entt::entity first = Space::Gates::FindGate(registry, pylos, kPylosGate);
+	REQUIRE(site != entt::null);
+	CHECK(
+	    glm::distance(
+	        registry.get<const Jettison::Sim::Transform>(site).position,
+	        registry.get<const Jettison::Sim::Transform>(first).position) > 1'000'000.0);
+	CHECK(
+	    registry.get<const Jettison::Sim::InFrame>(hosted.Find(Kind::Expedition, "Expedition2"))
+	        .frame == pylos);
+	CHECK(hosted.Links() == 1);
+	CHECK_FALSE(hosted.Plan("Ship2", kVinland));
+	CHECK(hosted.Expedition().phase == ExpeditionPhase::Open);
+	CHECK(registry.get<const World::GateFare>(first).companyId == "Company1");
+
+	// Open: a second link, its gates Bea's, and Bea's way to Pylos round Ada's pair, by Undina and her
+	// own; Ada, whom nothing bars, keeps to her quicker one.
+	REQUIRE(hosted.Observe(2 * kHour) == Result::Succeeded);
+	CHECK(hosted.Expedition("Expedition2").phase == ExpeditionPhase::Open);
+	CHECK(hosted.Links() == 2);
+	CHECK(registry.get<const World::GateFare>(site).companyId == "Company2");
+	const auto way = hosted.Plan("Ship2", kVinland);
+	REQUIRE(way);
+	REQUIRE(way->jumps.size() >= 2);
+	CHECK(way->jumps.back().gate == kTargetGate);
+	CHECK(way->jumps.back().arrivalGate == kRivalSite);
+	const auto ada = hosted.Plan("Ship1", kVinland);
+	REQUIRE(ada);
+	CHECK(ada->jumps.back().gate == kOriginGate);
+
+	// Bea goes by it, its supplies from her store at Miklagardr, her return held at her own gate, and
+	// keeps to the route she was admitted on.
+	hosted.Store("Company2", 10, kRivalOrigin);
+	REQUIRE(hosted.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	std::vector<std::string> route;
+	for (const Content::Jump &jump : way->jumps)
+		route.push_back(jump.gate);
+	CHECK(hosted.Journey("Ship2").route == route);
+	CHECK(hosted.Stored("Company2", kRivalOrigin) == 6);
+	REQUIRE(hosted.Expedition("Expedition2").returns.size() == 1);
+	CHECK(hosted.Expedition("Expedition2").returns[0].gateId == kRivalSite);
+	CHECK(hosted.Expedition().returns.empty());
+	hosted.Fly("Ship2");
+	CHECK(registry.get<const World::Ship>(hosted.Find(Kind::Ship, "Ship2")).dockedAt == kVinland);
+	CHECK(hosted.Journey("Ship2").route == route);
+}
+
+
+TEST_CASE("Journeys and returns on a pair are kept as a rival is added, recovered from either side")
+{
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.Store("Company1", 10);
+
+	// Bea goes to Pylos by Ada's pair, holding her return through it.
+	REQUIRE(hosted.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	hosted.Fly("Ship2");
+	REQUIRE(hosted.Expedition().returns.size() == 1);
+	const World::PairReturn held = hosted.Expedition().returns[0];
+	hosted.LaunchRival();
+
+	// Its site added as it arrives and its pair opened, each replayed from the save before it to the
+	// same world, and each save after loaded as it was.
+	const auto reloaded = [](const std::vector<std::byte> &save)
+	{
+		auto loaded = std::make_unique<Hosted>();
+		loaded->world.Load(save);
+		return loaded;
+	};
+	const auto either = [&](auto &&event)
+	{
+		const std::vector<std::byte> before = hosted.world.Save();
+		REQUIRE(event(hosted) == Result::Succeeded);
+		const std::vector<std::byte> after = hosted.world.Save();
+		const auto replayed = reloaded(before);
+		REQUIRE(event(*replayed) == Result::Succeeded);
+		CHECK(replayed->world.StateHash() == hosted.world.StateHash());
+		auto loaded = reloaded(after);
+		CHECK(loaded->world.StateHash() == hosted.world.StateHash());
+		CHECK(loaded->Expedition("Expedition2") == hosted.Expedition("Expedition2"));
+		CHECK(loaded->Links() == hosted.Links());
+		const Space::GateSites *pSites =
+		    Space::SitesOf(hosted.world.Registry(), Jettison::Sim::FrameId(kPylos));
+		const Space::GateSites *pLoaded =
+		    Space::SitesOf(loaded->world.Registry(), Jettison::Sim::FrameId(kPylos));
+		REQUIRE(pSites);
+		REQUIRE(pLoaded);
+		CHECK(pLoaded->sites == pSites->sites);
+		return loaded;
+	};
+	const std::uint64_t flight = hosted.Expedition("Expedition2").flightMilliseconds;
+	const auto restarted = either([&](Hosted &world) { return world.Observe(flight); });
+
+	// Ada's ship sets out by her pair before the rival opens, and keeps to it as it opens.
+	REQUIRE(hosted.Go(kAda, "Ship1", kVinland) == Result::Succeeded);
+	const std::vector<std::string> route = hosted.Journey("Ship1").route;
+	CHECK(route.back() == kOriginGate);
+	CHECK(hosted.Stored("Company1") == 6);
+	(void)either([](Hosted &world) { return world.Observe(2 * kHour); });
+	CHECK(hosted.Expedition("Expedition2").phase == ExpeditionPhase::Open);
+	CHECK(hosted.Links() == 2);
+	hosted.Fly("Ship1");
+	CHECK(
+	    hosted.world.Registry().get<const World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt ==
+	    kVinland);
+	CHECK(hosted.Journey("Ship1").route == route);
+
+	// Bea's return is kept: barred since, she goes back by Ada's pair, at the fare she holds.
+	REQUIRE(hosted.Expedition().returns.size() == 2);
+	CHECK(hosted.Expedition().returns[1] == held);
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairBans, Company::SetPairBans{"Expedition1", {"Company2"}}) ==
+	    Result::Succeeded);
+	const std::int64_t bea = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	REQUIRE(hosted.Go(kBea, "Ship2", kOrigin) == Result::Succeeded);
+	CHECK(hosted.Journey("Ship2").route.front() == kPylosGate);
+	CHECK(hosted.Balance("Company2") == bea - hosted.DockingFee("Ship2", kOrigin));
+	CHECK(hosted.Expedition().returns.size() == 1);
+
+	// Restarted from the save after the site was added, the rival opens there as it did here.
+	REQUIRE(restarted->Observe(2 * kHour) == Result::Succeeded);
+	CHECK(restarted->Expedition("Expedition2").phase == ExpeditionPhase::Open);
+	CHECK(restarted->Links() == 2);
+	const auto out = Space::ExitThrough(
+	    restarted->Contents().galaxy, restarted->world.Registry(), restarted->SystemIndex(kPylos),
+	    kRivalSite);
+	REQUIRE(out);
+	CHECK(out->destination == restarted->SystemIndex(kTarget));
+	CHECK(out->arrival == kTargetGate);
+}
+
+
+TEST_CASE("A save whose gate sites break their system's rules does not load")
+{
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.LaunchRival();
+	REQUIRE(hosted.Observe(hosted.Expedition("Expedition2").flightMilliseconds) == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	Space::GateSites &sites = registry.get<Space::GateSites>(registry.view<Space::GateSites>().front());
+	const Space::GateSites kept = sites;
+	const auto refused = [&]
+	{
+		Hosted loaded;
+		CHECK_THROWS(loaded.world.Load(hosted.world.Save()));
+	};
+	sites.sites[0].kind = Space::BodyKind::Planet;
+	refused();
+	sites = kept;
+	sites.sites[0].parent = "PlanetNowhere";
+	refused();
+	sites = kept;
+	sites.sites[0].name = std::string{kPylosGate};
+	refused();
+	sites = kept;
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 }

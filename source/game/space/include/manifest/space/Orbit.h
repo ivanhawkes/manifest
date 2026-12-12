@@ -26,6 +26,8 @@ struct OrbitalElements
 	// Seconds per revolution. Zero in data means "from the parent's gravitational parameter",
 	// which StarSystem's Resolve fills in; Evaluate needs it positive for a non-zero orbit.
 	double period{0.0};
+
+	bool operator==(const OrbitalElements &) const = default;
 };
 
 // A body's position and velocity relative to its parent.
@@ -58,6 +60,8 @@ struct Rotation
 	double period{0.0};
 	double axialTilt{0.0};
 	double angleAtEpoch{0.0};
+
+	bool operator==(const Rotation &) const = default;
 };
 
 // The body-to-system rotation at a simulation time: tilt, then spin about the tilted axis.

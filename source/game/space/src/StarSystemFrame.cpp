@@ -14,7 +14,9 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/physics/Components.h>
 #include <jettison/physics/PhysicsWorld.h>
+#include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 
 namespace Manifest::Space
@@ -128,5 +130,28 @@ void DefineStarSystem(Jettison::Physics::PhysicsWorld &physics, Space::StarSyste
 		throw std::invalid_argument{
 		    std::format("Space: star system '{}' is already defined", system.name)};
 	physics.DefineFrame(frame, std::make_unique<StarSystemFrame>(std::move(system)));
+}
+
+
+void AttachGateSites(
+    Jettison::Sim::SimWorld &world, Jettison::Physics::PhysicsWorld &physics,
+    Space::StarSystems systems)
+{
+	Space::RegisterSystemTypes();
+	physics.AttachRunTimeFrames(
+	    world,
+	    [systems = std::move(systems)](const entt::registry &registry, entt::entity holder)
+	        -> std::unique_ptr<const Jettison::Physics::FrameModel>
+	    {
+		    const std::uint64_t frame =
+		        registry.get<const Jettison::Physics::RunTimeFrame>(holder).frame;
+		    const Space::StarSystem *pDefinition = systems.Find(frame);
+		    const auto *pSites = registry.try_get<const GateSites>(holder);
+		    if (!pDefinition || !pSites)
+			    throw std::invalid_argument{std::format(
+			        "Space: frame {:#x} is held as no star system's with its gate sites", frame)};
+		    return std::make_unique<StarSystemFrame>(WithSites(*pDefinition, pSites->sites));
+	    });
+	world.RegisterComponent<GateSites>();
 }
 } // namespace Manifest::Space

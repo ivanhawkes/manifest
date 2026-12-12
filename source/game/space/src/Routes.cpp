@@ -34,13 +34,18 @@ struct Way
 
 
 // The galaxy's lanes in its order, then the links between its systems' jump points in entity order.
-std::vector<Way> WaysOf(const Space::Galaxy &galaxy, const entt::registry *pLinks)
+std::vector<Way> WaysOf(const Space::Galaxy &galaxy, const entt::registry *pLinks, const Takes &takes)
 {
 	std::vector<Way> ways;
+	const auto take = [&](Way way)
+	{
+		if (!takes || takes(way.system, way.exit))
+			ways.push_back(std::move(way));
+	};
 	for (std::size_t lane = 0; lane < galaxy.lanes.size(); ++lane)
 	{
 		const Space::JumpLane &edge = galaxy.lanes[lane];
-		ways.push_back(
+		take(
 		    {edge.a.systemIndex,
 		     {lane, edge.a.jumpPoint, edge.b.systemIndex, edge.b.jumpPoint, edge.transitSeconds,
 		      edge.toll}});
@@ -58,7 +63,7 @@ std::vector<Way> WaysOf(const Space::Galaxy &galaxy, const entt::registry *pLink
 		const auto index = static_cast<std::size_t>(system - galaxy.systems.begin());
 		const std::optional<Space::Exit> exit = Space::ExitThrough(galaxy, *pLinks, index, a.name);
 		if (exit && exit->lane == Space::kJoinedLink)
-			ways.push_back({index, *exit});
+			take({index, *exit});
 	}
 	return ways;
 }
@@ -66,7 +71,7 @@ std::vector<Way> WaysOf(const Space::Galaxy &galaxy, const entt::registry *pLink
 
 std::optional<Route> Plot(
     const Space::Galaxy &galaxy, const entt::registry *pLinks, const Place &from, const Place &to,
-    const CrossingCost &crossing)
+    const CrossingCost &crossing, const Takes &takes)
 {
 	const std::size_t systems = galaxy.systems.size();
 	if (from.system >= systems || to.system >= systems)
@@ -77,7 +82,7 @@ std::optional<Route> Plot(
 	// Node 0 is where the route starts and node 1 where it ends; each way's two ends follow.
 	constexpr NodeId kFrom = 0;
 	constexpr NodeId kTo = 1;
-	const std::vector<Way> ways = WaysOf(galaxy, pLinks);
+	const std::vector<Way> ways = WaysOf(galaxy, pLinks, takes);
 	const auto end = [](std::size_t way, bool b) { return static_cast<NodeId>(2 + (2 * way) + b); };
 	const auto endOf = [&](NodeId node) -> std::pair<std::size_t, std::string_view>
 	{
@@ -132,14 +137,14 @@ std::optional<Route> Plot(
 std::optional<Route> PlotRoute(
     const Space::Galaxy &galaxy, const Place &from, const Place &to, const CrossingCost &crossing)
 {
-	return Plot(galaxy, nullptr, from, to, crossing);
+	return Plot(galaxy, nullptr, from, to, crossing, {});
 }
 
 
 std::optional<Route> PlotRoute(
     const Space::Galaxy &galaxy, const entt::registry &links, const Place &from, const Place &to,
-    const CrossingCost &crossing)
+    const CrossingCost &crossing, const Takes &takes)
 {
-	return Plot(galaxy, &links, from, to, crossing);
+	return Plot(galaxy, &links, from, to, crossing, takes);
 }
 } // namespace Manifest::Space

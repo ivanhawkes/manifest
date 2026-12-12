@@ -1013,7 +1013,7 @@ Preparation CruiseTravel::Prepare(const Jettison::Sim::SimWorld &world, const Cr
 	if (!body || body->kind != Jettison::Physics::BodyKind::Dynamic || !drive || !transform ||
 	    registry.all_of<Jettison::Physics::OnRails>(ship))
 		return refuse(Reason::CannotCruise);
-	const Space::StarSystem *pSystem = m_systems.Find(inSystem->frame);
+	const Space::StarSystem *pSystem = m_systems.Find(inSystem->frame, registry);
 	if (!pSystem)
 		return refuse(Reason::SystemUndefined);
 	const Space::StarSystem &system = *pSystem;
@@ -1132,7 +1132,7 @@ void CruiseTravel::BreakOff(Jettison::Sim::SimWorld &world, const BreakOffCruise
 	if (!Jettison::Sim::MayCommand(registry, command.ship, command.sender))
 		return refuse(Reason::NotController);
 	const auto *inSystem = registry.try_get<Jettison::Sim::InFrame>(command.ship);
-	const Space::StarSystem *pSystem = inSystem ? m_systems.Find(inSystem->frame) : nullptr;
+	const Space::StarSystem *pSystem = inSystem ? m_systems.Find(inSystem->frame, registry) : nullptr;
 	if (!registry.all_of<Cruising>(command.ship) || !pSystem)
 		return refuse(Reason::NotCruising);
 	Leave(world, command.ship, *pSystem);
@@ -1191,7 +1191,7 @@ std::vector<entt::entity> CruiseTravel::Waiting(
 	{
 		if (registry.any_of<Destination, Jettison::Physics::OnRails, Cruising, Jettison::Sim::Helm>(
 		        ship) ||
-		    !m_systems.Find(inFrame.frame))
+		    !m_systems.Find(inFrame.frame, registry))
 			continue;
 		const auto *frame = registry.try_get<Jettison::Physics::LocalFrame>(ship);
 		const std::string local = frame ? frame->body : std::string{};
@@ -1216,7 +1216,7 @@ void CruiseTravel::Skip(Jettison::Sim::SimWorld &world) const
 	for (const auto [ship, cruising, inFrame] :
 	     registry.view<const Cruising, const Jettison::Sim::InFrame>().each())
 	{
-		const Space::StarSystem *pSystem = m_systems.Find(inFrame.frame);
+		const Space::StarSystem *pSystem = m_systems.Find(inFrame.frame, registry);
 		JETTISON_VERIFY(pSystem != nullptr);
 		const Space::StarSystem &starSystem = *pSystem;
 		const int carrier = starSystem.Find(cruising.carrier);
@@ -1249,7 +1249,7 @@ void CruiseTravel::Place(Jettison::Sim::SimWorld &world) const
 	{
 		const Cruising &cruising = registry.get<const Cruising>(ship);
 		const std::uint64_t system = registry.get<const Jettison::Sim::InFrame>(ship).frame;
-		const Space::StarSystem *pSystem = m_systems.Find(system);
+		const Space::StarSystem *pSystem = m_systems.Find(system, registry);
 		const int carrier = pSystem ? pSystem->Find(cruising.carrier) : -1;
 		const int target = pSystem ? pSystem->Find(cruising.target) : -1;
 		const bool toShip = cruising.targetShip != entt::null;

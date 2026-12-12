@@ -675,17 +675,30 @@ Manifest::Space::Galaxy GalaxyOf(
 }
 
 
+// The body a body of the system goes round (Orbited), or a gate site's added to it in the registry
+// (L11), its parent's; the system's primary for a body of neither.
+const Manifest::Space::Body &OrbitedBy(
+    const Manifest::Space::StarSystem &system, const entt::registry *pLinks, std::string_view body)
+{
+	int at = system.Find(body);
+	if (const Manifest::Space::Body *pSite =
+	        at < 0 && pLinks ? Manifest::Space::FindBody(system, *pLinks, body) : nullptr)
+		at = system.Find(pSite->parent);
+	return Orbited(system, static_cast<std::size_t>(std::max(0, at)));
+}
+
+
 // What crossing a system between two of its bodies costs a route (ContentSet::routes): nothing about
 // one planet, and two days between two, whatever their distance.
-Manifest::Space::CrossingCost CrossingOf(const ContentSet &content)
+Manifest::Space::CrossingCost CrossingOf(
+    const ContentSet &content, const entt::registry *pLinks = nullptr)
 {
 	constexpr double kCrossingSeconds = 2.0 * Jettison::Time::kSecondsPerDay;
-	return [&content](std::size_t system, std::string_view from, std::string_view to)
+	return [&content, pLinks](std::size_t system, std::string_view from, std::string_view to)
 	{
 		const Manifest::Space::StarSystem &crossed = content.systems[system];
-		const auto planet = [&](std::string_view body) -> const Manifest::Space::Body *
-		{ return &Orbited(crossed, static_cast<std::size_t>(crossed.Find(body))); };
-		return planet(from) == planet(to) ? 0.0 : kCrossingSeconds;
+		return &OrbitedBy(crossed, pLinks, from) == &OrbitedBy(crossed, pLinks, to) ? 0.0
+		                                                                            : kCrossingSeconds;
 	};
 }
 
@@ -2111,11 +2124,11 @@ const std::vector<Jump> *RouteTo(
 
 std::optional<std::vector<Jump>> RouteOver(
     const ContentSet &content, const entt::registry &links, std::size_t system, std::string_view body,
-    std::string_view venueId)
+    std::string_view venueId, const Manifest::Space::Takes &takes)
 {
 	// shortcut: planned again at each call once a pair is open; cache by the links' count if a
 	// profile shows it.
-	if (links.view<const Jettison::Transit::Link>().empty())
+	if (!takes && links.view<const Jettison::Transit::Link>().empty())
 	{
 		const std::vector<Jump> *pRoute = RouteTo(content, system, body, venueId);
 		return pRoute ? std::optional{*pRoute} : std::nullopt;
@@ -2124,11 +2137,10 @@ std::optional<std::vector<Jump>> RouteOver(
 	const int destination = pVenue ? content.galaxy.Find(pVenue->systemId) : -1;
 	if (destination < 0)
 		return std::nullopt;
-	const Manifest::Space::StarSystem &from = content.systems[system];
-	const auto at = static_cast<std::size_t>(std::max(0, from.Find(body)));
 	const std::optional<Manifest::Space::Route> route = Manifest::Space::PlotRoute(
-	    content.galaxy, links, {system, Orbited(from, at).name},
-	    {static_cast<std::size_t>(destination), std::string{venueId}}, CrossingOf(content));
+	    content.galaxy, links, {system, OrbitedBy(content.systems[system], &links, body).name},
+	    {static_cast<std::size_t>(destination), std::string{venueId}}, CrossingOf(content, &links),
+	    takes);
 	if (!route || route->jumps.empty())
 		return std::nullopt;
 	return JumpsOf(system, *route);

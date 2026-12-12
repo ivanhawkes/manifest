@@ -7,6 +7,11 @@ namespace Jettison::Physics
 class PhysicsWorld;
 }
 
+namespace Jettison::Sim
+{
+class SimWorld;
+}
+
 namespace Manifest::Space
 {
 // Defines a star system as the physics frame of its name (Jettison::Sim::FrameId,
@@ -18,4 +23,15 @@ namespace Manifest::Space
 // reading one does. Throws std::invalid_argument for one that is not, or has no name or bodies, or
 // whose frame is already defined.
 void DefineStarSystem(Jettison::Physics::PhysicsWorld &physics, Space::StarSystem system);
+
+// Lets the world add gate sites to the star systems given (GateSites, L11) while it runs, by Jettison's
+// frames defined while the world runs (Jettison::Physics::PhysicsWorld::AttachRunTimeFrames): registers
+// GateSites as a component, and makes the frame of a system an entity holds, as a
+// Jettison::Physics::RunTimeFrame with its GateSites, as DefineStarSystem does from its definition with
+// them (WithSites); a system no entity holds keeps the frame DefineStarSystem gave it. A holder of a
+// system not given, or with no GateSites, makes no frame (std::invalid_argument), and a save holding
+// one does not load. Throws as AttachRunTimeFrames does.
+void AttachGateSites(
+    Jettison::Sim::SimWorld &world, Jettison::Physics::PhysicsWorld &physics,
+    Space::StarSystems systems);
 } // namespace Manifest::Space

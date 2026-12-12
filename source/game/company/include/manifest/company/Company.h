@@ -345,15 +345,18 @@ struct DeliverColony
 
 // The players' command by which their company funds a stargate expedition (L09, D-163): a pair of
 // gates built at the origin, a jump point of the system of the venue its equipment is delivered at,
-// one installed there and the other flown to a jump point of the target system. Of
+// one installed there and the other flown to a jump point of the target system, or, with no target jump
+// point, to a gate site of its own its carrier makes there as it arrives (L11), "Gate" and the
+// expedition's ID, beside a system's pairs already there whoever owns them. Of
 // expeditions.services, mobilisationBps is charged to no one, never refunded, and the rest held from
 // the company's account with contingencyBps of it more, in the Kind::Expedition's World::Expedition,
 // until launch; a request it cannot pay for holds nothing. It checks before it writes: the company,
 // the venue and the target system (UnknownTarget), that the sender's principal owns the company
-// (NotAuthorised), a venue with its station (WrongVenue), a gate at each jump point (UnknownTarget), a
-// target another system at least expeditions.leastLightYears away (InvalidQuantity), each jump point
-// free of a lane, a link and another expedition's gate (SiteTaken), and the services and contingency
-// in the company's account (InsufficientFunds).
+// (NotAuthorised), a venue with its station (WrongVenue), a gate at each jump point, or for a site of
+// its own a jump point of the target's to place it as (UnknownTarget), a target another system at least
+// expeditions.leastLightYears away (InvalidQuantity), each jump point free of a lane, a link and
+// another expedition's gate (SiteTaken), and the services and contingency in the company's account
+// (InsufficientFunds).
 struct FundExpedition
 {
 	std::string companyId;

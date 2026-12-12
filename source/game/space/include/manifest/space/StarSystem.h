@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include <entt/entity/fwd.hpp>
+
 #include <manifest/space/Orbit.h>
 
 namespace Manifest::Space
@@ -49,6 +51,8 @@ struct Body
 	// Runtime: the parent's index in StarSystem::bodies, or -1 for the primary. Filled in by
 	// Resolve, not written to the system file.
 	int parentIndex{-1};
+
+	bool operator==(const Body &) const = default;
 };
 
 struct StarSystem
@@ -71,11 +75,48 @@ class StarSystems
 	// The system of that frame, or null.
 	const StarSystem *Find(std::uint64_t frame) const;
 
+	// The system of that frame as the world has it now: its definition with the gate sites added to it
+	// in the registry (GateSites), made again only as they change; or null.
+	const StarSystem *Find(std::uint64_t frame, const entt::registry &registry) const;
+
   private:
+	// A system with its sites, and the sites it was made with.
+	struct Grown
+	{
+		std::vector<Body> sites;
+		StarSystem system;
+	};
+
 	std::map<std::uint64_t, StarSystem> m_systems;
+	mutable std::map<std::uint64_t, Grown> m_grown;
 };
 
-// Registers BodyKind, OrbitalElements, Rotation, Body and StarSystem with Reflect. Idempotent.
+// The jump points added to a star system while the world runs (L11), each the gate site an expedition's
+// carrier made as it arrived, in the order they were added: on the entity holding the system's frame as
+// a Jettison::Physics::RunTimeFrame, whose model is the system's definition with these after its bodies
+// (AttachGateSites, StarSystemFrame.h). Registered with Reflect, every field Saved, by
+// RegisterSystemTypes.
+struct GateSites
+{
+	std::vector<Body> sites;
+
+	bool operator==(const GateSites &) const = default;
+};
+
+// The gate sites added in the registry to the system of that frame, or null for none.
+const GateSites *SitesOf(const entt::registry &registry, std::uint64_t frame);
+
+// The definition with the sites after its bodies, resolved (Resolve). Throws std::invalid_argument for
+// a site that is no jump point, or one the system's rules refuse: a name it has, a parent it has not.
+StarSystem WithSites(const StarSystem &definition, const std::vector<Body> &sites);
+
+// The body of that name in the system's definition, or else the gate site of that name added to it in
+// the registry; null for neither.
+const Body *FindBody(
+    const StarSystem &definition, const entt::registry &registry, std::string_view name);
+
+// Registers BodyKind, OrbitalElements, Rotation, Body, StarSystem and GateSites with Reflect.
+// Idempotent.
 void RegisterSystemTypes();
 
 inline constexpr std::uint32_t kStarSystemFormatVersion = 1;

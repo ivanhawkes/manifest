@@ -395,8 +395,9 @@ void PayTolls(
 	entt::registry &registry = world.Registry();
 	const auto regionsBy = [&](std::size_t system, std::string_view gate)
 	{
-		const Space::StarSystem &in = rules.content.systems[system];
-		const std::string &planet = in.bodies[static_cast<std::size_t>(in.Find(gate))].parent;
+		const Space::Body *pGate = Space::FindBody(rules.content.systems[system], registry, gate);
+		JETTISON_VERIFY(pGate != nullptr);
+		const std::string &planet = pGate->parent;
 		std::vector<std::string> regions;
 		for (const auto [entity, region, identity] :
 		     registry.view<const World::Region, const World::Identity>().each())
@@ -493,6 +494,38 @@ std::optional<Result> PairRefusal(
 			return Result::NotAuthorised;
 	}
 	return std::nullopt;
+}
+
+
+// What a plan may take (Space::Takes): a journey's own route's lanes and links alone, where it has one
+// (L11); for a ship, every way but a pair that refuses it from either end, as PairRefusal would; else
+// every way.
+Space::Takes TakesOf(
+    const entt::registry &registry, const Content::ContentSet &content, entt::entity ship,
+    std::span<const std::string> route)
+{
+	// Every way while no pair is open: the galaxy's routes are the same every time.
+	if (registry.view<const Jettison::Transit::Link>().empty())
+		return {};
+	if (!route.empty())
+		return [route](std::size_t, const Space::Exit &way)
+		{
+			return std::ranges::find(route, way.jumpPoint) != route.end() ||
+			       std::ranges::find(route, way.arrival) != route.end();
+		};
+	if (ship == entt::null)
+		return {};
+	return [&registry, &content, ship](std::size_t system, const Space::Exit &way)
+	{
+		const auto refused = [&](std::size_t from, std::string_view gate)
+		{
+			Content::Jump jump;
+			jump.system = from;
+			jump.gate = gate;
+			return PairRefusal(registry, content, {std::move(jump)}, ship).has_value();
+		};
+		return !refused(system, way.jumpPoint) || !refused(way.destination, way.arrival);
+	};
 }
 
 
@@ -838,22 +871,30 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	std::optional<Itinerary> way;
 	if (pSystem)
 	{
-		way = Plan(
-		    registry, rules.content, Sim::FrameId(pSystem->name), here,
-		    pFrame ? std::string_view{pFrame->body} : std::string_view{}, travel.venueId,
-		    travel.override);
+		// Round the stargate pairs that refuse it (L11); where only they lead, refused as the first of
+		// them refuses it (L10).
+		const auto plan = [&](entt::entity refused)
+		{
+			return Plan(
+			    registry, rules.content, Sim::FrameId(pSystem->name), here,
+			    pFrame ? std::string_view{pFrame->body} : std::string_view{}, travel.venueId,
+			    travel.override, refused);
+		};
+		way = plan(ship);
 		if (!way)
-			return Result::NoCourse;
+		{
+			const std::optional<Itinerary> barred = plan(entt::null);
+			const std::optional<Result> refused =
+			    barred ? PairRefusal(registry, rules.content, barred->jumps, ship) : std::nullopt;
+			return refused.value_or(Result::NoCourse);
+		}
 	}
 	std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
 	if (!jumps.empty() && overridden)
 		return Result::InvalidQuantity;
 
-	// The stargate pairs it crosses (L10): refused one out of service or barred to its company, or
-	// whose owner's store lacks the crossings' supplies; a return bought is held with the tolls, one
-	// used paid.
-	if (const std::optional<Result> refused = PairRefusal(registry, rules.content, jumps, ship))
-		return *refused;
+	// The stargate pairs it crosses (L10): refused where an owner's store lacks the crossings'
+	// supplies; a return bought is held with the tolls, one used paid.
 	const std::optional<Admission> admission = AdmissionOf(registry, rules, jumps, ship);
 	if (!admission)
 		return Result::InsufficientStock;
@@ -993,9 +1034,12 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	}
 	// A ship the docks hold, or wait for, is released first; one already free clears from where it is.
 	const Leg first = registry.all_of<Dock::Docking>(ship) ? Leg::Departing : Leg::Clearing;
+	std::vector<std::string> route;
+	for (const Content::Jump &jump : jumps)
+		route.push_back(jump.gate);
 	registry.emplace_or_replace<World::Journey>(
 	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burned, travel.override, fine,
-	    jumps.empty() ? std::string{} : target);
+	    jumps.empty() ? std::string{} : target, std::move(route));
 	return Result::Succeeded;
 }
 
@@ -1068,7 +1112,8 @@ bool SetOn(SimWorld &world, const Rules &rules, entt::entity ship, World::Journe
 		return false;
 	const std::optional<Itinerary> way = Plan(
 	    registry, rules.content, Sim::FrameId(pSystem->name),
-	    registry.get<Sim::Transform>(ship).position, pFrame->body, journey.venueId);
+	    registry.get<Sim::Transform>(ship).position, pFrame->body, journey.venueId, false, entt::null,
+	    journey.route);
 	if (!way)
 		return false;
 	journey.gate = way->jumps.empty() ? std::string{} : way->jumps.front().gate;
@@ -2104,7 +2149,7 @@ entt::entity StationOf(
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
     const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct,
-    entt::entity ship)
+    entt::entity ship, std::span<const std::string> route)
 {
 	const auto at = std::ranges::find(
 	    content.systems, system, [](const Space::StarSystem &each) { return Sim::FrameId(each.name); });
@@ -2116,18 +2161,17 @@ std::optional<Itinerary> Plan(
 	Hop hop{&*at, std::string{body}, std::string{venueId}};
 	glm::dvec3 left = from;
 	const bool within = at->name == pVenue->systemId;
-	const std::optional<std::vector<Content::Jump>> route =
-	    within && direct ? std::nullopt
-	                     : Content::RouteOver(
-	                           content, registry,
-	                           static_cast<std::size_t>(at - content.systems.begin()), body, venueId);
-	if (!route && !within)
+	const std::optional<std::vector<Content::Jump>> jumps =
+	    within && direct
+	        ? std::nullopt
+	        : Content::RouteOver(
+	              content, registry, static_cast<std::size_t>(at - content.systems.begin()), body,
+	              venueId, TakesOf(registry, content, ship, route));
+	if (!jumps && !within)
 		return std::nullopt;
-	if (route && ship != entt::null && PairRefusal(registry, content, *route, ship))
-		return std::nullopt;
-	if (route)
+	if (jumps)
 	{
-		way.jumps = *route;
+		way.jumps = *jumps;
 		for (Content::Jump &jump : way.jumps)
 		{
 			const Space::StarSystem &arrived = content.systems[jump.arrivalSystem];
@@ -2244,13 +2288,18 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 		docks.DefineVehicle(name, hull);
 	for (const auto &[name, layout] : content.layouts)
 		docks.DefineLayout(name, layout);
+	Space::StarSystems systems;
 	for (const Space::StarSystem &system : content.systems)
 	{
 		Space::DefineStarSystem(physics, system);
 		lanes.DefineStarSystem(system);
 		cruises.DefineStarSystem(system);
 		gates.DefineStarSystem(system);
+		systems.Define(system);
 	}
+
+	// The gate sites expeditions add while the world runs (L11).
+	Space::AttachGateSites(world, physics, std::move(systems));
 	return {docks, physics, gates, cruises, content};
 }
 

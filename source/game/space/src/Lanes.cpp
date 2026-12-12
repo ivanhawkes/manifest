@@ -109,7 +109,7 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		    Reason::NoLane, {Jettison::Sim::ReasonArgument::Identifier(system->name),
 		                     Jettison::Sim::ReasonArgument::Identifier(command.jumpPoint)});
 	const std::uint64_t destination = Jettison::Sim::FrameId(m_galaxy->systems[exit->destination].name);
-	const Space::StarSystem *pDestination = m_systems.Find(destination);
+	const Space::StarSystem *pDestination = m_systems.Find(destination, registry);
 	if (!pDestination)
 		return refuse(
 		    Reason::ArrivalUndefined,
@@ -163,7 +163,7 @@ void LaneTravel::Arrive(Jettison::Sim::SimWorld &world) const
 	for (const entt::entity entity : arriving)
 	{
 		const OnLane &lane = registry.get<const OnLane>(entity);
-		const Space::StarSystem *pSystem = m_systems.Find(lane.to);
+		const Space::StarSystem *pSystem = m_systems.Find(lane.to, registry);
 		const int found = pSystem ? pSystem->Find(lane.arrival) : -1;
 		if (found < 0 ||
 		    pSystem->bodies[static_cast<std::size_t>(found)].kind != Space::BodyKind::JumpPoint)
