@@ -306,6 +306,14 @@ ports:
     - {itemId: ItemMachinery, totes: 100}
     - {itemId: ItemElectronics, totes: 10}
     - {itemId: ItemRobots, totes: 30}
+  # The days from the world's start an AI-run region leaves its open site to the companies before it starts
+  # its own public port there, ProjectPublicPort (L85): a company's build window first. A first guess.
+  publicAfterDays: 30
+  # A region's public port, ProjectPublicPort's (L85, D-163, the lead's, 2026-12-12): its operation tendered
+  # for bidDays, run for termDays by the company bidding the highest share of its takings, then tendered
+  # again; the winner holds security credits until its term ends, forfeit in proportion to the term left if
+  # it cannot pay its share. First guesses.
+  operation: {bidDays: 2, termDays: 30, security: 50000}
 
 # What a gate's operator may scale its fare to (D-132), in basis points of the lane's toll; every gate starts at
 # 10000. A stargate's most is lower, as no ship can cruise between systems.
@@ -502,6 +510,12 @@ projects:
     workDays: 3
     priorityPremium: 0.5
     teachesSkill: SkillSmelting
+  # A region's public port on its port site (L85, D-163): a company's port's goods (ports.inputs), tendered in
+  # lots as the ranks' are and paid from the treasury, which an AI-run region starts once its treasury holds
+  # what they would be tendered for. Its operation is tendered once it is built (ports.operation).
+  - {projectId: ProjectPublicPort, buildsPort: true, workDays: 7, priorityPremium: 0.5, lotCredits: 45000,
+     inputs: [{itemId: ItemSteel, totes: 400}, {itemId: ItemMachinery, totes: 100},
+              {itemId: ItemElectronics, totes: 10}, {itemId: ItemRobots, totes: 30}]}
   # The ranks (D-139, L79), each built from goods of its own ages or earlier that pay to haul: the timber,
   # clay and stone come from where it is built. ProjectSmeltersGuild is smelting's first. Their tenders go out in lots of
   # about 45,000 credits, as much as a small company can buy and a broker's ladder shows. First guesses.

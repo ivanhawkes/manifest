@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <jettison/dock/Docks.h>
@@ -18,6 +19,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
+#include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Periods.h>
@@ -582,15 +584,17 @@ TEST_CASE("Each region the stargates world's sites serve can have a port built t
 	const Manifest::Content::ScenarioDefinition &scenario =
 	    hosted.services.fleet.Content().scenarios.at("stargates");
 
-	// One site a region of the added systems, its market as authored: it makes, wants and holds nothing.
+	// One site a region of the added systems, its market as authored: it makes, wants and holds
+	// nothing.
 	std::size_t sites = 0;
 	for (const Manifest::Content::VenueDefinition &venue : scenario.venues)
 		if (!venue.site.empty())
 		{
 			++sites;
-			CHECK(std::ranges::all_of(
-			    venue.market, [](const Manifest::Content::MarketEntry &entry)
-			    { return entry.production == 0.0 && entry.demand == 0.0 && entry.stock == 0; }));
+			CHECK(
+			    std::ranges::all_of(
+			        venue.market, [](const Manifest::Content::MarketEntry &entry)
+			        { return entry.production == 0.0 && entry.demand == 0.0 && entry.stock == 0; }));
 		}
 	CHECK(sites == 12);
 
@@ -601,10 +605,11 @@ TEST_CASE("Each region the stargates world's sites serve can have a port built t
 	for (; at < kGuild && !pSite; ++at)
 	{
 		hosted.Provision("Player" + std::to_string(at));
-		const std::string &dockedAt =
-		    hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, Hosted::ShipOf(at))).dockedAt;
-		const auto here = std::ranges::find(
-		    scenario.venues, dockedAt, &Manifest::Content::VenueDefinition::venueId);
+		const std::string &dockedAt = hosted.world.Registry()
+		                                  .get<World::Ship>(hosted.Find(Kind::Ship, Hosted::ShipOf(at)))
+		                                  .dockedAt;
+		const auto here =
+		    std::ranges::find(scenario.venues, dockedAt, &Manifest::Content::VenueDefinition::venueId);
 		REQUIRE(here != scenario.venues.end());
 		for (const Manifest::Content::VenueDefinition &venue : scenario.venues)
 			if (!pSite && !venue.site.empty() &&
@@ -622,4 +627,795 @@ TEST_CASE("Each region the stargates world's sites serve can have a port built t
 	hosted.Step();
 	CHECK(hosted.Construction(pSite->venueId)->phase == PortPhase::Built);
 	CHECK(hosted.Stations(pSite->venueId) == 1);
+}
+
+
+namespace
+{
+namespace Procurement = Manifest::Procurement;
+constexpr std::string_view kPublicPort = "ProjectPublicPort";
+constexpr std::string_view kNorthRegion = "RegionGlaukosNorth";
+
+// A day's fees at the port, as a ship docked there would pay them: fixture bootstrap.
+constexpr std::int64_t kTakings = 10'001;
+
+
+// Steps once: the activities the step raised.
+std::vector<World::Activity> Stepped(Hosted &hosted)
+{
+	hosted.world.Step();
+	std::vector<World::Activity> raised;
+	for (const auto &each : hosted.world.Events().Take())
+		if (const auto *pActivity = each.event.try_cast<const World::Activity>())
+			raised.push_back(*pActivity);
+	return raised;
+}
+
+
+// The credits of the step's one activity of the kind, which must be there.
+std::int64_t CreditsOf(const std::vector<World::Activity> &raised, std::string_view what)
+{
+	const auto found = std::ranges::find(raised, what, &World::Activity::what);
+	REQUIRE_MESSAGE(found != raised.end(), what);
+	return found->credits;
+}
+
+
+World::Project &PublicProject(Hosted &hosted, std::string_view regionId = kNorthRegion)
+{
+	return hosted.world.Registry().get<World::Project>(
+	    hosted.Find(Kind::Project, World::ProjectId(regionId, kPublicPort)));
+}
+
+
+World::Operation *Operation(Hosted &hosted, std::string_view venueId = kNorth)
+{
+	return hosted.world.Registry().try_get<World::Operation>(hosted.Market(venueId));
+}
+
+
+std::int64_t &Funds(Hosted &hosted, Kind kind, std::string_view id)
+{
+	return hosted.world.Registry().get<World::Account>(hosted.Find(kind, std::string{id})).balance;
+}
+
+
+std::int64_t &Treasury(Hosted &hosted)
+{
+	return Funds(hosted, Kind::PublicAccount, kNorthRegion);
+}
+
+
+std::int64_t &Till(Hosted &hosted)
+{
+	return Funds(hosted, Kind::VenueAccount, kNorth);
+}
+
+
+const std::string &OperatorOf(Hosted &hosted, std::string_view venueId = kNorth)
+{
+	return hosted.world.Registry()
+	    .get<World::Broker>(hosted.Find(Kind::Broker, std::string{venueId}))
+	    .operatorId;
+}
+
+
+// Steps, fast-forwarding where the world is quiet, until the condition holds, within the days given.
+template <typename Condition> void RunUntil(Hosted &hosted, Condition condition, std::uint64_t days)
+{
+	const std::uint64_t until = hosted.world.Clock().Step() + days * hosted.DaySteps();
+	while (!condition())
+	{
+		REQUIRE(hosted.world.Clock().Step() < until);
+		if (hosted.world.FastForward(until) == 0)
+			hosted.Step();
+	}
+}
+
+
+// Ada founds Glaukos North and queues its public port there.
+void QueuePublic(Hosted &hosted)
+{
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Company::kFound,
+	        Company::Found{std::string{kNorthRegion}, "Company1", "North Republic"}) ==
+	    Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Procurement::kQueue, Procurement::kVersion,
+	        Procurement::Queue{std::string{kNorthRegion}, std::string{kPublicPort}}) ==
+	    Result::Succeeded);
+}
+
+
+// Fixture bootstrap: the queued port holding its goods at Jorvik, so it is worked and built.
+void BuildPublic(Hosted &hosted)
+{
+	QueuePublic(hosted);
+	World::Stock &stock = hosted.world.Registry().get<World::Stock>(
+	    hosted.Find(Kind::Project, World::ProjectId(kNorthRegion, kPublicPort)));
+	stock.holdings.clear();
+	for (const Manifest::Content::ItemTotes &input : hosted.Tuning().inputs)
+		stock.holdings.push_back({std::string{kJorvik}, input.itemId, input.totes, 0});
+	std::ranges::sort(stock.holdings, {}, World::KeyOf);
+
+	// No wage tax, so the treasury moves only with the port.
+	hosted.world.Registry()
+	    .get<World::Region>(hosted.Find(Kind::Region, std::string{kNorthRegion}))
+	    .wageTaxBps = 0;
+	RunUntil(hosted, [&] { return Operation(hosted) != nullptr; }, hosted.Tuning().workDays + 1);
+}
+
+
+// Built, until its operation's tender is open.
+void Tendered(Hosted &hosted)
+{
+	BuildPublic(hosted);
+	RunUntil(hosted, [&] { return Operation(hosted)->bidClose != 0; }, 1);
+}
+
+
+Result BidFor(Hosted &hosted, const Actor &actor, const std::string &companyId, std::int64_t shareBps)
+{
+	return hosted.Run(
+	    actor, Company::kBidOperation, Company::BidOperation{std::string{kNorth}, companyId, shareBps});
+}
+
+
+// Tendered and awarded to Bea's company at the share; the step it was awarded at.
+std::uint64_t Awarded(Hosted &hosted, std::int64_t shareBps)
+{
+	Tendered(hosted);
+	REQUIRE(BidFor(hosted, kBea, "Company2", shareBps) == Result::Succeeded);
+	hosted.PassTo(Operation(hosted)->bidClose);
+	hosted.Step();
+	REQUIRE(Operation(hosted)->companyId == "Company2");
+	return Operation(hosted)->awarded;
+}
+
+
+// The company wins every tender for the region's public port at its budget and delivers its goods from
+// its ship, bootstrapped aboard, docked where they are tendered, until the port is worked: what its
+// contracts were paid in all.
+std::int64_t SupplyByTender(
+    Hosted &hosted, const Actor &actor, const std::string &companyId, const std::string &shipId,
+    std::string_view regionId)
+{
+	entt::registry &registry = hosted.world.Registry();
+	const std::string &dockedAt = registry.get<World::Ship>(hosted.Find(Kind::Ship, shipId)).dockedAt;
+	const auto ours = [&](const World::Tender &tender)
+	{
+		return tender.state == World::TenderState::Open && tender.projectId == kPublicPort &&
+		       tender.regionId == regionId;
+	};
+	std::int64_t paid = 0;
+	while (PublicProject(hosted, regionId).phase == World::ProjectPhase::Tendering)
+	{
+		std::vector<std::pair<std::string, std::int64_t>> open;
+		std::uint64_t close = 0;
+		for (const auto [entity, identity, tender] :
+		     registry.view<const World::Identity, const World::Tender>().each())
+			if (ours(tender))
+			{
+				CHECK(tender.venueId == dockedAt);
+				open.emplace_back(identity.id, tender.budget);
+				close = std::max(close, tender.bidClose);
+			}
+		if (open.empty())
+		{
+			RunUntil(
+			    hosted,
+			    [&]
+			    {
+				    for (const auto [entity, tender] : registry.view<const World::Tender>().each())
+					    if (ours(tender))
+						    return true;
+				    return false;
+			    },
+			    1);
+			continue;
+		}
+		std::ranges::sort(open);
+		for (const auto &[id, budget] : open)
+			REQUIRE(
+			    hosted.Run(
+			        actor, Procurement::kBid, Procurement::kVersion,
+			        Procurement::Bid{id, companyId, budget, 0, 0}) == Result::Succeeded);
+		hosted.PassTo(close);
+		hosted.Step();
+		for (const auto &[id, budget] : open)
+		{
+			const auto tender = [&]() -> const World::Tender &
+			{ return registry.get<const World::Tender>(hosted.Find(Kind::Tender, id)); };
+			REQUIRE(tender().state == World::TenderState::Awarded);
+			REQUIRE(tender().companyId == companyId);
+			registry.get<World::Cargo>(hosted.Find(Kind::Ship, shipId)).lots = {
+			    {tender().itemId, tender().totes}};
+			REQUIRE(
+			    hosted.Run(
+			        actor, Procurement::kDeliver, Procurement::kVersion,
+			        Procurement::Deliver{id, shipId}) == Result::Succeeded);
+			CHECK(tender().state == World::TenderState::Fulfilled);
+			paid += tender().price;
+		}
+	}
+	return paid;
+}
+
+
+// The stargates world's first player to start where a port site's region is served: their index and
+// that site.
+std::pair<std::size_t, const Manifest::Content::VenueDefinition *> SitedPlayer(Hosted &hosted)
+{
+	const Manifest::Content::ScenarioDefinition &scenario =
+	    hosted.services.fleet.Content().scenarios.at("stargates");
+	constexpr std::size_t kGuild = 60;
+	for (std::size_t at = 0; at < kGuild; ++at)
+	{
+		hosted.Provision("Player" + std::to_string(at));
+		const std::string &dockedAt = hosted.world.Registry()
+		                                  .get<World::Ship>(hosted.Find(Kind::Ship, Hosted::ShipOf(at)))
+		                                  .dockedAt;
+		const auto here =
+		    std::ranges::find(scenario.venues, dockedAt, &Manifest::Content::VenueDefinition::venueId);
+		REQUIRE(here != scenario.venues.end());
+		for (const Manifest::Content::VenueDefinition &venue : scenario.venues)
+			if (!venue.site.empty() &&
+			    std::ranges::find(
+			        here->regions, venue.site, &Manifest::Content::RegionSelection::regionId) !=
+			        here->regions.end())
+				return {at, &venue};
+	}
+	FAIL("no player starts where a site's region is served");
+	return {0, nullptr};
+}
+} // namespace
+
+
+TEST_CASE("A region's public port is supplied by tender, built with public money and is the region's")
+{
+	// In the stargates world, whose venues price the port's goods; bought by a player who governs it.
+	Hosted hosted{{}, "stargates"};
+	const auto [at, pSite] = SitedPlayer(hosted);
+	const Actor player{ActorKind::Principal, "Player" + std::to_string(at)};
+	const std::string companyId = Hosted::CompanyOf(at);
+	const std::string &regionId = pSite->site;
+	const std::string &venueId = pSite->venueId;
+	const Procurement::Queue queue{regionId, std::string{kPublicPort}};
+	CHECK(
+	    hosted.Run(player, Procurement::kQueue, Procurement::kVersion, queue) == Result::NotAuthorised);
+	const std::optional<std::int64_t> price = World::RegionPrice(
+	    hosted.world.Registry(), hosted.services.identities, hosted.Find(Kind::Region, regionId), 0);
+	REQUIRE(price);
+	REQUIRE(
+	    hosted.Run(player, Company::kBuy, Company::Buy{regionId, companyId, *price}) ==
+	    Result::Succeeded);
+
+	// Fixture bootstrap: nothing under way there, so the port is its head once queued.
+	for (const auto [entity, project] : hosted.world.Registry().view<World::Project>().each())
+		if (project.regionId == regionId)
+			project.phase = World::ProjectPhase::Cancelled;
+
+	// Only the region's governor queues it, on its own site, which no company may then start.
+	REQUIRE(hosted.Run(player, Procurement::kQueue, Procurement::kVersion, queue) == Result::Succeeded);
+	CHECK(hosted.Start(player, venueId, companyId) == Result::SiteTaken);
+	CHECK(
+	    hosted.Run(player, Procurement::kQueue, Procurement::kVersion, queue) == Result::AlreadyQueued);
+
+	// Its goods tendered from the treasury under the governor's policy, as a rank's are, and delivered
+	// by the company that wins them: the governor's own here, bidding like anyone else.
+	std::int64_t &treasury = Funds(hosted, Kind::PublicAccount, regionId);
+	treasury = 100'000'000;
+	REQUIRE(
+	    hosted.Run(
+	        player, Procurement::kSetDevelopment, Procurement::kVersion,
+	        Procurement::SetDevelopment{regionId, true, treasury}) == Result::Succeeded);
+	const std::int64_t paid = SupplyByTender(hosted, player, companyId, Hosted::ShipOf(at), regionId);
+	MESSAGE("the public port's goods were tendered for ", paid, " credits");
+	CHECK(paid > 0);
+	CHECK(PublicProject(hosted, regionId).phase == World::ProjectPhase::Working);
+	CHECK(Operation(hosted, venueId) == nullptr);
+
+	// Worked its days, it is built once: the region's, its government running it on open terms.
+	RunUntil(
+	    hosted, [&] { return Operation(hosted, venueId) != nullptr; }, hosted.Tuning().workDays + 1);
+	CHECK(PublicProject(hosted, regionId).phase == World::ProjectPhase::Done);
+	CHECK(Operation(hosted, venueId)->companyId.empty());
+	CHECK(hosted.Construction(venueId) == nullptr);
+	CHECK(hosted.Stations(venueId) == 1);
+	CHECK(
+	    OperatorOf(hosted, venueId) ==
+	    hosted.world.Registry().get<World::Region>(hosted.Find(Kind::Region, regionId)).governorId);
+	CHECK(hosted.Start(player, venueId, companyId) == Result::SiteTaken);
+	CHECK(
+	    hosted.Run(player, Procurement::kQueue, Procurement::kVersion, queue) == Result::AlreadyQueued);
+	hosted.PassTo(hosted.world.Clock().Step() + hosted.WorkSteps());
+	CHECK(hosted.Stations(venueId) == 1);
+}
+
+
+TEST_CASE("A public port is queued only on its region's open site")
+{
+	Hosted hosted;
+	REQUIRE(
+	    hosted.Run(
+	        kBea, Company::kFound,
+	        Company::Found{"RegionGlaukosSouth", "Company2", "South Republic"}) == Result::Succeeded);
+	REQUIRE(hosted.Start(kBea, kSouth, "Company2") == Result::Succeeded);
+	CHECK(
+	    hosted.Run(
+	        kBea, Procurement::kQueue, Procurement::kVersion,
+	        Procurement::Queue{"RegionGlaukosSouth", std::string{kPublicPort}}) == Result::SiteTaken);
+	const std::string lowlands = "RegionCassiopeaLowlands";
+	const std::optional<std::int64_t> price = World::RegionPrice(
+	    hosted.world.Registry(), hosted.services.identities, hosted.Find(Kind::Region, lowlands), 0);
+	REQUIRE(price);
+	REQUIRE(
+	    hosted.Run(kAda, Company::kBuy, Company::Buy{lowlands, "Company1", *price}) ==
+	    Result::Succeeded);
+	CHECK(
+	    hosted.Run(
+	        kAda, Procurement::kQueue, Procurement::kVersion,
+	        Procurement::Queue{"RegionCassiopeaLowlands", std::string{kPublicPort}}) ==
+	    Result::UnknownTarget);
+}
+
+
+TEST_CASE("A public port's operation goes to the highest share whose company can lock the security")
+{
+	Hosted hosted{{"Ada", "Bea", "Cy"}};
+	const Actor cy{ActorKind::Principal, "Cy"};
+	const std::int64_t security = hosted.Tuning().operation.security;
+
+	// Built, it takes no bids until its tender opens as the day ends.
+	BuildPublic(hosted);
+	CHECK(BidFor(hosted, kBea, "Company2", 5000) == Result::Closed);
+	RunUntil(hosted, [&] { return Operation(hosted)->bidClose != 0; }, 1);
+	const std::uint64_t close = Operation(hosted)->bidClose;
+	CHECK(
+	    close ==
+	    hosted.world.Clock().Step() - 1 + hosted.DaySteps() * hosted.Tuning().operation.bidDays);
+
+	// Refused, writing nothing.
+	CHECK(
+	    hosted.Run(
+	        kBea, Company::kBidOperation, Company::BidOperation{std::string{kJorvik}, "Company2", 1}) ==
+	    Result::UnknownTarget);
+	CHECK(BidFor(hosted, kAda, "Company2", 5000) == Result::NotAuthorised);
+	CHECK(BidFor(hosted, kBea, "Company2", 0) == Result::InvalidPrice);
+	CHECK(BidFor(hosted, kBea, "Company2", 10'001) == Result::InvalidPrice);
+	CHECK(Operation(hosted)->bids.empty());
+
+	// Cy's 6,000 first, then Ada's and Bea's 5,000, Bea's replaced to its tie.
+	REQUIRE(BidFor(hosted, cy, "Company3", 6000) == Result::Succeeded);
+	REQUIRE(BidFor(hosted, kAda, "Company1", 5000) == Result::Succeeded);
+	REQUIRE(BidFor(hosted, kBea, "Company2", 4000) == Result::Succeeded);
+	REQUIRE(BidFor(hosted, kBea, "Company2", 5000) == Result::Succeeded);
+	CHECK(Operation(hosted)->bids.size() == 3);
+
+	SUBCASE("The highest share wins and locks its security; its Corporation runs the port")
+	{
+		hosted.PassTo(close);
+		const auto bid = hosted.services.requests.Submit(
+		    hosted.world, kBea, Company::kBidOperation, Company::kVersion,
+		    Company::BidOperation{std::string{kNorth}, "Company2", 9000});
+		const std::vector<World::Activity> raised = Stepped(hosted);
+		CHECK(hosted.services.requests.Outcome(kBea, bid.sequence)->result == Result::Closed);
+		CHECK(CreditsOf(raised, "operation-awarded") == -security);
+		const World::Operation &operation = *Operation(hosted);
+		CHECK(operation.companyId == "Company3");
+		CHECK(operation.shareBps == 6000);
+		CHECK(operation.security == security);
+		CHECK(operation.bids.empty());
+		CHECK(operation.bidClose == 0);
+		CHECK(
+		    operation.termEnd - operation.awarded ==
+		    hosted.DaySteps() * hosted.Tuning().operation.termDays);
+		CHECK(
+		    hosted.world.Registry()
+		        .get<World::Organisation>(hosted.Find(Kind::Organisation, OperatorOf(hosted)))
+		        .principalId == "Cy");
+
+		// It sets a premium, but denies no one: the port is public.
+		CHECK(
+		    hosted.Run(
+		        cy, Travel::kSetTerms, Travel::kBookingVersion,
+		        Travel::SetTerms{std::string{kNorth}, 2000, {"Company1"}}) == Result::NotAuthorised);
+		CHECK(
+		    hosted.Run(
+		        cy, Travel::kSetTerms, Travel::kBookingVersion,
+		        Travel::SetTerms{std::string{kNorth}, 2000, {}}) == Result::Succeeded);
+	}
+	SUBCASE("One that cannot fund it is passed over; of equal shares the earlier accepted wins")
+	{
+		hosted.Balance("Company3") = security - 1;
+		hosted.PassTo(close);
+		hosted.Step();
+		CHECK(Operation(hosted)->companyId == "Company1");
+		CHECK(Operation(hosted)->shareBps == 5000);
+	}
+	SUBCASE("With none fundable it is tendered again")
+	{
+		for (const char *companyId : {"Company1", "Company2", "Company3"})
+			hosted.Balance(companyId) = 0;
+		hosted.PassTo(close);
+		hosted.Step();
+		CHECK(Operation(hosted)->companyId.empty());
+		CHECK(Operation(hosted)->bids.empty());
+		CHECK(
+		    Operation(hosted)->bidClose ==
+		    close + hosted.DaySteps() * hosted.Tuning().operation.bidDays);
+	}
+}
+
+
+TEST_CASE("A public port's operator collects its takings and pays the region its share the day after")
+{
+	Hosted hosted;
+	const std::uint64_t awarded = Awarded(hosted, 5000);
+	const std::uint64_t day = hosted.DaySteps();
+
+	// The day it is awarded the region took the takings; from then they are the operator's.
+	Till(hosted) = kTakings;
+	const std::int64_t treasury = Treasury(hosted);
+	hosted.PassTo(awarded + day);
+	CHECK(CreditsOf(Stepped(hosted), "operation-takings") == kTakings);
+	CHECK(Till(hosted) == 0);
+	CHECK(Treasury(hosted) == treasury);
+	CHECK(Operation(hosted)->due == 5001);
+
+	// Paid as the next day ends, from whatever its account holds.
+	hosted.PassTo(awarded + 2 * day);
+	CHECK(CreditsOf(Stepped(hosted), "operation-share") == -5001);
+	CHECK(Treasury(hosted) == treasury + 5001);
+	CHECK(Operation(hosted)->due == 0);
+	CHECK(Operation(hosted)->companyId == "Company2");
+}
+
+
+TEST_CASE(
+    "An operator that cannot pay its share is in default, and the port is the region's to run again")
+{
+	Hosted hosted;
+	const std::uint64_t awarded = Awarded(hosted, 5000);
+	const std::uint64_t day = hosted.DaySteps();
+	const World::Operation contract = *Operation(hosted);
+	Till(hosted) = kTakings;
+	hosted.PassTo(awarded + day);
+	hosted.Step();
+	REQUIRE(Operation(hosted)->due == 5001);
+
+	// Short a credit of it: the security forfeit for the term left, the rest returned.
+	hosted.PassTo(awarded + 2 * day);
+	hosted.Balance("Company2") = 5000;
+	Till(hosted) = 7;
+	const std::int64_t treasury = Treasury(hosted);
+	const std::vector<World::Activity> raised = Stepped(hosted);
+	const std::uint64_t now = awarded + 2 * day;
+	const std::int64_t forfeit = contract.security * static_cast<std::int64_t>(contract.termEnd - now) /
+	                             static_cast<std::int64_t>(contract.termEnd - contract.awarded);
+	CHECK(forfeit > 0);
+	CHECK(Treasury(hosted) == treasury + forfeit + 7);
+	CHECK(CreditsOf(raised, "operation-defaulted") == contract.security - forfeit);
+	CHECK(std::ranges::find(raised, "operation-share", &World::Activity::what) == raised.end());
+
+	// Run by the region again, its operation tendered once more.
+	CHECK(Operation(hosted)->companyId.empty());
+	CHECK(Operation(hosted)->due == 0);
+	CHECK(Operation(hosted)->bidClose == now + day * hosted.Tuning().operation.bidDays);
+	CHECK(
+	    OperatorOf(hosted) ==
+	    hosted.world.Registry()
+	        .get<World::Region>(hosted.Find(Kind::Region, std::string{kNorthRegion}))
+	        .governorId);
+	Till(hosted) = 11;
+	hosted.PassTo(now + day);
+	hosted.Step();
+	CHECK(Treasury(hosted) == treasury + forfeit + 7 + 11);
+}
+
+
+TEST_CASE("A public port's operation is tendered again at the end of its term, its security returned")
+{
+	Hosted hosted;
+	Awarded(hosted, 2500);
+	const World::Operation contract = *Operation(hosted);
+	hosted.PassTo(contract.termEnd);
+	CHECK(Operation(hosted)->companyId == "Company2");
+	CHECK(CreditsOf(Stepped(hosted), "operation-ended") == contract.security);
+	CHECK(Operation(hosted)->companyId.empty());
+	CHECK(
+	    Operation(hosted)->bidClose ==
+	    contract.termEnd + hosted.DaySteps() * hosted.Tuning().operation.bidDays);
+
+	// Won again by whoever bids most then.
+	REQUIRE(BidFor(hosted, kAda, "Company1", 100) == Result::Succeeded);
+	hosted.PassTo(Operation(hosted)->bidClose);
+	hosted.Step();
+	CHECK(Operation(hosted)->companyId == "Company1");
+}
+
+
+TEST_CASE(
+    "A public port saved either side of its award and its default loads as it was, a retry paying once")
+{
+	Hosted hosted;
+	Tendered(hosted);
+	const Company::BidOperation bid{std::string{kNorth}, "Company2", 5000};
+	const auto submitted = hosted.services.requests.Submit(
+	    hosted.world, kBea, Company::kBidOperation, Company::kVersion, bid);
+	const std::vector<std::byte> pending = hosted.world.Save();
+	hosted.Step();
+	REQUIRE(Operation(hosted)->bids.size() == 1);
+
+	// The bid retried is answered from the ledger: one bid.
+	Hosted retried;
+	retried.world.Load(pending);
+	retried.Step();
+	CHECK(retried.world.StateHash() == hosted.world.StateHash());
+	const Receipt again = retried.services.requests.Admit(
+	    retried.world, kBea, submitted.sequence, std::string{Company::kBidOperation}, Company::kVersion,
+	    Jettison::Serialise::BinaryArchive::Write(
+	        bid, Jettison::Serialise::FormatVersion{Company::kVersion}));
+	CHECK(again.status == Receipt::Status::Completed);
+	CHECK(again.result == Result::Succeeded);
+	retried.Step();
+	CHECK(Operation(retried)->bids.size() == 1);
+
+	// Saved the step before its award, and after: the same contract, the security locked once.
+	const std::uint64_t close = Operation(hosted)->bidClose;
+	hosted.PassTo(close);
+	const std::vector<std::byte> before = hosted.world.Save();
+	hosted.Step();
+	REQUIRE(Operation(hosted)->companyId == "Company2");
+	const std::vector<std::byte> after = hosted.world.Save();
+	Hosted early;
+	early.world.Load(before);
+	early.Step();
+	CHECK(early.world.StateHash() == hosted.world.StateHash());
+	Hosted late;
+	late.world.Load(after);
+	CHECK(*Operation(late) == *Operation(hosted));
+	CHECK(late.Balance("Company2") == hosted.Balance("Company2"));
+
+	// In default: saved the step before and after, the security forfeit once.
+	Till(hosted) = kTakings;
+	const std::uint64_t day = hosted.DaySteps();
+	hosted.PassTo(close + day);
+	hosted.Step();
+	hosted.Balance("Company2") = 0;
+	hosted.PassTo(close + 2 * day);
+	const std::vector<std::byte> owing = hosted.world.Save();
+	hosted.Step();
+	REQUIRE(Operation(hosted)->companyId.empty());
+	const std::vector<std::byte> reverted = hosted.world.Save();
+	Hosted replayed;
+	replayed.world.Load(owing);
+	replayed.Step();
+	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
+	CHECK(replayed.Balance("Company2") == hosted.Balance("Company2"));
+	Hosted loaded;
+	loaded.world.Load(reverted);
+	CHECK(*Operation(loaded) == *Operation(hosted));
+	CHECK(Treasury(loaded) == Treasury(hosted));
+}
+
+
+TEST_CASE("A save whose public port breaks its rules does not load")
+{
+	Hosted hosted;
+	Awarded(hosted, 5000);
+	World::Operation &operation = *Operation(hosted);
+	const World::Operation kept = operation;
+	const auto refused = [&]
+	{
+		Hosted loaded;
+		CHECK_THROWS(loaded.world.Load(hosted.world.Save()));
+	};
+	operation.companyId = "Company9";
+	refused();
+	operation = kept;
+	operation.shareBps = 0;
+	refused();
+	operation = kept;
+	operation.termEnd = operation.awarded;
+	refused();
+	operation = kept;
+	operation.bidClose = operation.awarded;
+	refused();
+	operation = World::Operation{};
+	operation.bids = {{"Company1", 100, 0, 0}};
+	refused();
+	operation.bidClose = 1;
+	operation.bids = {{"Company2", 100, 0, 0}, {"Company1", 100, 0, 0}};
+	refused();
+}
+
+
+TEST_CASE(
+    "An AI-run region starts its public port once its site has stood open and its treasury can fund it")
+{
+	// In the stargates world, whose venues price the port's goods.
+	Hosted hosted{{"Ada"}, "stargates"};
+	const std::string region = "RegionAriadneBifrost";
+	entt::registry &registry = hosted.world.Registry();
+	const auto queued = [&]
+	{
+		return hosted.services.identities.Find(Kind::Project, World::ProjectId(region, kPublicPort)) !=
+		       entt::null;
+	};
+
+	// Fixture bootstrap: nothing under way there, so its next project is the AI's to choose.
+	const auto idle = [&]
+	{
+		for (const auto [entity, project] : registry.view<World::Project>().each())
+			if (project.regionId == region)
+				project.phase = World::ProjectPhase::Cancelled;
+	};
+	const std::uint64_t day = hosted.DaySteps();
+	const std::uint64_t from = day * hosted.Tuning().publicAfterDays;
+
+	// Rich from the start, it leaves its site to the companies' race until the window ends.
+	Funds(hosted, Kind::PublicAccount, region) = 1'000'000'000;
+	hosted.PassTo(from - day);
+	CHECK_FALSE(queued());
+
+	// Then a treasury short of the goods' tenders starts nothing; one that holds them starts the port.
+	idle();
+	Funds(hosted, Kind::PublicAccount, region) = 0;
+	hosted.PassTo(from + day);
+	CHECK_FALSE(queued());
+	idle();
+	Funds(hosted, Kind::PublicAccount, region) = 1'000'000'000;
+	hosted.PassTo(from + 2 * day);
+	REQUIRE(queued());
+	CHECK(PublicProject(hosted, region).phase == World::ProjectPhase::Tendering);
+	CHECK(hosted.Start(kAda, "VenueBifrostPort", "Company1") == Result::SiteTaken);
+}
+
+
+namespace
+{
+// What a run of days at a venue took: its fees, by its account's gain, and the ships docked there as
+// each day ended, summed over the days.
+struct Taken
+{
+	std::int64_t fees{0};
+	std::size_t docked{0};
+};
+
+
+// Runs the days from the day's end given, fast-forwarding where the world is quiet, a public port's
+// takings read as each day ends, before they are swept: what the venues took.
+std::vector<Taken> RunDays(
+    Hosted &hosted, std::uint64_t from, std::uint64_t days, const std::vector<std::string> &venues)
+{
+	std::vector<Taken> taken(venues.size());
+	std::vector<std::int64_t> before;
+	for (const std::string &venueId : venues)
+		before.push_back(Funds(hosted, Kind::VenueAccount, venueId));
+	for (std::uint64_t day = 1; day <= days; ++day)
+	{
+		hosted.PassTo(from + day * hosted.DaySteps());
+		for (std::size_t at = 0; at < venues.size(); ++at)
+		{
+			for (const auto [entity, ship] : hosted.world.Registry().view<const World::Ship>().each())
+				taken[at].docked += ship.dockedAt == venues[at] ? 1 : 0;
+			taken[at].fees += Funds(hosted, Kind::VenueAccount, venues[at]) - before[at];
+		}
+		hosted.Step();
+		for (std::size_t at = 0; at < venues.size(); ++at)
+			before[at] = Funds(hosted, Kind::VenueAccount, venues[at]);
+	}
+	return taken;
+}
+} // namespace
+
+
+// Two stargates worlds for some 23 days each, minutes in a Debug build: run by name with --no-skip when
+// the pilot's balance is next looked at, not in the suite.
+TEST_CASE(
+    "Measure: a public port's pilot in the stargates world against the same world without it" *
+    doctest::skip())
+{
+	// Two worlds alike: a player buys a sited region, nothing under way there and its treasury topped
+	// up to fund the port's goods; in one the governor queues the public port, in the other nothing.
+	constexpr std::int64_t kTreasury = 5'000'000;
+	constexpr std::uint64_t kOperatingDays = 10;
+	constexpr std::int64_t kShareBps = 2500;
+	struct Run
+	{
+		Hosted hosted{{}, "stargates"};
+		std::size_t at{0};
+		const Manifest::Content::VenueDefinition *pSite{nullptr};
+		Actor player{};
+	};
+	const auto prepare = [](Run &run)
+	{
+		std::tie(run.at, run.pSite) = SitedPlayer(run.hosted);
+		run.player = {ActorKind::Principal, "Player" + std::to_string(run.at)};
+		const std::string &regionId = run.pSite->site;
+		const std::optional<std::int64_t> price = World::RegionPrice(
+		    run.hosted.world.Registry(), run.hosted.services.identities,
+		    run.hosted.Find(Kind::Region, regionId), 0);
+		REQUIRE(price);
+		REQUIRE(
+		    run.hosted.Run(
+		        run.player, Company::kBuy, Company::Buy{regionId, Hosted::CompanyOf(run.at), *price}) ==
+		    Result::Succeeded);
+		for (const auto [entity, project] : run.hosted.world.Registry().view<World::Project>().each())
+			if (project.regionId == regionId)
+				project.phase = World::ProjectPhase::Cancelled;
+		Funds(run.hosted, Kind::PublicAccount, regionId) = kTreasury;
+
+		// The operator to be: a player with no ship trading meanwhile.
+		run.hosted.Provision("Operator");
+	};
+	Run pilot;
+	Run plain;
+	prepare(pilot);
+	prepare(plain);
+	REQUIRE(pilot.pSite->venueId == plain.pSite->venueId);
+	const std::string &regionId = pilot.pSite->site;
+	const std::string &venueId = pilot.pSite->venueId;
+	Hosted &hosted = pilot.hosted;
+	const std::string operatorId = Hosted::CompanyOf(pilot.at + 1);
+	const Actor operating{ActorKind::Principal, "Operator"};
+	const std::uint64_t started = hosted.world.Clock().Step();
+
+	REQUIRE(
+	    hosted.Run(
+	        pilot.player, Procurement::kQueue, Procurement::kVersion,
+	        Procurement::Queue{regionId, std::string{kPublicPort}}) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(
+	        pilot.player, Procurement::kSetDevelopment, Procurement::kVersion,
+	        Procurement::SetDevelopment{regionId, true, kTreasury}) == Result::Succeeded);
+	const std::int64_t paid = SupplyByTender(
+	    hosted, pilot.player, Hosted::CompanyOf(pilot.at), Hosted::ShipOf(pilot.at), regionId);
+	RunUntil(
+	    hosted, [&] { return Operation(hosted, venueId) != nullptr; }, hosted.Tuning().workDays + 1);
+	const std::uint64_t built = hosted.world.Clock().Step();
+	RunUntil(hosted, [&] { return Operation(hosted, venueId)->bidClose != 0; }, 1);
+	REQUIRE(
+	    hosted.Run(
+	        operating, Company::kBidOperation, Company::BidOperation{venueId, operatorId, kShareBps}) ==
+	    Result::Succeeded);
+	const std::int64_t operatorBefore = hosted.Balance(operatorId);
+	hosted.PassTo(Operation(hosted, venueId)->bidClose + 1);
+	REQUIRE(Operation(hosted, venueId)->companyId == operatorId);
+	const std::uint64_t awarded = Operation(hosted, venueId)->awarded;
+
+	const std::string &firstVenue = [&]() -> const std::string &
+	{
+		for (const Manifest::Content::VenueDefinition &venue :
+		     hosted.services.fleet.Content().scenarios.at("stargates").venues)
+			if (venue.site.empty() &&
+			    std::ranges::find(
+			        venue.regions, regionId, &Manifest::Content::RegionSelection::regionId) !=
+			        venue.regions.end())
+				return venue.venueId;
+		FAIL("no venue serves the region");
+		return venueId;
+	}();
+	const std::int64_t share0 = Funds(hosted, Kind::PublicAccount, regionId);
+	const std::vector<Taken> taken = RunDays(hosted, awarded, kOperatingDays, {venueId, firstVenue});
+	plain.hosted.PassTo(awarded + 1);
+	const std::vector<Taken> plainTaken = RunDays(plain.hosted, awarded, kOperatingDays, {firstVenue});
+	const double day = static_cast<double>(hosted.DaySteps());
+	MESSAGE(
+	    regionId, ": goods tendered for ", paid, " credits, built in ",
+	    static_cast<double>(built - started) / day, " days, operation awarded ",
+	    static_cast<double>(awarded - built) / day, " days later at ", kShareBps, " bps; over ",
+	    kOperatingDays, " days the port took ", taken[0].fees, " credits in fees with ",
+	    taken[0].docked, " ship-days docked, ", firstVenue, " ", taken[1].fees, " with ",
+	    taken[1].docked, " (", plainTaken[0].fees, " with ", plainTaken[0].docked,
+	    " without the pilot); the region's treasury ", Funds(hosted, Kind::PublicAccount, regionId),
+	    " with the pilot (", share0, " at the award) and ",
+	    Funds(plain.hosted, Kind::PublicAccount, regionId), " without; the operator's account ",
+	    hosted.Balance(operatorId) - operatorBefore, " since it bid, its security ",
+	    Operation(hosted, venueId)->security, " held");
+	CHECK(paid > 0);
+	CHECK(Operation(hosted, venueId)->companyId == operatorId);
 }

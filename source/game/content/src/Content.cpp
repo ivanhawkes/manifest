@@ -965,6 +965,14 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        ports.deadlineDays <= kMostPortDays,
 		    "ports", "needs 0 < workDays < deadlineDays <= 36500");
 		CheckTotes(checker, registry, ports.inputs, "ports.inputs");
+		const PortOperationTuning &operation = ports.operation;
+		checker.Require(
+		    operation.bidDays > 0 && operation.bidDays < operation.termDays &&
+		        operation.termDays <= kMostPortDays && operation.security >= 0 &&
+		        operation.security <= Core::kMaxCredits,
+		    "ports.operation", "needs 0 < bidDays < termDays <= 36500 and a security of 0 or above");
+		checker.Require(
+		    ports.publicAfterDays <= kMostPortDays, "ports.publicAfterDays", "needs at most 36500");
 		const GateFareTuning &fares = tuning.gateFares;
 		checker.Require(
 		    fares.minBps > 0 && fares.minBps <= Core::kWholeBps &&
@@ -1233,6 +1241,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		}
 		std::set<std::string, std::less<>> projects;
 		std::set<std::pair<std::string, int>> taught;
+		bool port = false;
 		for (const ProjectDefinition &project : tuning.projects)
 		{
 			checker.Require(!project.projectId.empty(), "projects", "a projectId is required");
@@ -1256,9 +1265,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::isfinite(project.priorityPremium) && project.priorityPremium >= 0.0, "projects",
 			    std::format("'{}' priorityPremium must be 0 or above", project.projectId));
 			checker.Require(
-			    project.unlocksRecipe.empty() != project.teachesSkill.empty(), "projects",
+			    (project.unlocksRecipe.empty() ? 0 : 1) + (project.teachesSkill.empty() ? 0 : 1) +
+			            (project.buildsPort ? 1 : 0) ==
+			        1,
+			    "projects",
 			    std::format(
-			        "'{}' must unlock a recipe or teach a skill, one of the two", project.projectId));
+			        "'{}' must unlock a recipe, teach a skill or build a port, one of the three",
+			        project.projectId));
+			checker.Require(
+			    !project.buildsPort || !std::exchange(port, true), "projects",
+			    std::format("'{}' builds a port, as another does", project.projectId));
 			checker.Require(
 			    project.unlocksRecipe.empty() || recipes.contains(project.unlocksRecipe), "projects",
 			    std::format(

@@ -448,7 +448,15 @@ TEST_CASE("the_balance_tuning_reproduces_the_plans_worked_examples")
 		return result;
 	};
 	using Totes = std::vector<std::pair<std::string, std::uint64_t>>;
-	REQUIRE(tuning.projects.size() == 31);
+	REQUIRE(tuning.projects.size() == 32);
+
+	// L85's public port: a company's port's goods, its operation run for a term of a month.
+	const auto port =
+	    std::ranges::find_if(tuning.projects, [](const auto &project) { return project.buildsPort; });
+	REQUIRE(port != tuning.projects.end());
+	CHECK(port->projectId == "ProjectPublicPort");
+	CHECK(totes(port->inputs) == totes(tuning.ports.inputs));
+	CHECK(tuning.ports.operation.termDays == 30);
 	CHECK(tuning.projects[0].unlocksRecipe == "RecipeBronze");
 
 	// D-110's guild, queued before Bronze where smelting is not known.

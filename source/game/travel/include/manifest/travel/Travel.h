@@ -157,7 +157,8 @@ struct Forgive
 // before it writes: the venue (UnknownTarget), a sender who directs its operator, which no one does for
 // an AI-run one (NotAuthorised), a private venue, since a public one keeps basic access (NotBookable,
 // D-048), a premium not below 0 (InvalidQuantity) and at most the tuning's bookings.maxPriorityBps
-// (RateTooHigh), and companies the world holds (UnknownTarget).
+// (RateTooHigh), companies the world holds (UnknownTarget), and none denied at a region's public port,
+// whoever runs it (NotAuthorised, L85).
 struct SetTerms
 {
 	std::string venueId;

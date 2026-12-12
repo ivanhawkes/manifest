@@ -1104,6 +1104,39 @@ struct Construction
 	bool operator==(const Construction &) const = default;
 };
 
+// A company's sealed bid for a public port's operation (L85): the share of the port's takings, in basis
+// points, it would pay the port's region, and the step and global request order it was last accepted
+// at.
+struct OperatingBid
+{
+	std::string companyId;
+	int shareBps{0};
+	std::uint64_t step{0};
+	std::uint64_t order{0};
+
+	bool operator==(const OperatingBid &) const = default;
+};
+
+// A region's public port (L85, D-163), on its port site's market from the step the region's port
+// project builds it: the region's and public (D-048), whoever runs it. With no companyId its region
+// runs it, and its venue's takings go to the region's public account as each day ends; while bidClose
+// is set, its operation is tendered, the bids one a company in ID order. Otherwise the company whose
+// bid won runs it from the step awarded to termEnd, holding security from its account: the takings go
+// to its account as each day ends, and due, shareBps of them, is owed the region as the next one does.
+struct Operation
+{
+	std::uint64_t bidClose{0};
+	std::vector<OperatingBid> bids;
+	std::string companyId;
+	int shareBps{0};
+	std::int64_t security{0};
+	std::uint64_t awarded{0};
+	std::uint64_t termEnd{0};
+	std::int64_t due{0};
+
+	bool operator==(const Operation &) const = default;
+};
+
 // The ID of the world's one Kind::Clock entity.
 inline constexpr std::string_view kRunningClockId = "Running";
 
@@ -1528,6 +1561,8 @@ std::optional<std::string> Broken(const Booking &booking);
 std::optional<std::string> Broken(const Terms &terms);
 
 std::optional<std::string> Broken(const Construction &construction);
+
+std::optional<std::string> Broken(const Operation &operation);
 
 std::optional<std::string> Broken(const Deposits &deposits);
 

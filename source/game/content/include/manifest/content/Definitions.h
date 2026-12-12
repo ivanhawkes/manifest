@@ -594,7 +594,8 @@ enum class FacilityKind
 inline constexpr std::size_t kFacilityKindCount = 1;
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
-// days of work, unlocking its recipe or teaching its skill in that region, one of the two (D-110).
+// days of work, unlocking its recipe, teaching its skill or building the region's public port on its
+// port site (L85), one of the three (D-110).
 struct ProjectDefinition
 {
 	std::string projectId;
@@ -610,6 +611,7 @@ struct ProjectDefinition
 	double priorityPremium{0.0};
 	std::string unlocksRecipe;
 	std::string teachesSkill;
+	bool buildsPort{false};
 
 	// The rank it raises its skill to, from the one below (L79).
 	int rank{1};
@@ -698,10 +700,20 @@ struct BookingsTuning
 	int maxPriorityBps{0};
 };
 
+// A public port's operating contract (L85, D-163): the days its operation's tender takes bids, the days
+// a winner runs it before it is tendered again, and the performance security the winner holds for it,
+// in whole credits.
+struct PortOperationTuning
+{
+	std::uint32_t bidDays{0};
+	std::uint32_t termDays{0};
+	std::int64_t security{0};
+};
+
 // A company's orbital port (L05, D-159): its cost in whole credits, mobilisationBps of it charged as a
 // company starts building one, never refunded, the rest held until it is built; the days from that
 // start it must be built within; the days it is then worked once its goods are all delivered; and the
-// goods, consumed at once as a project's are.
+// goods, consumed at once as a project's are; and a public port's operation (L85).
 struct PortTuning
 {
 	std::int64_t cost{0};
@@ -709,6 +721,11 @@ struct PortTuning
 	std::uint32_t deadlineDays{0};
 	std::uint32_t workDays{0};
 	std::vector<ItemTotes> inputs;
+
+	// The days from the world's start an AI-run region leaves its open site to the companies' race
+	// before it starts its own public port there (L85).
+	std::uint32_t publicAfterDays{0};
+	PortOperationTuning operation;
 };
 
 // What a hull's contact costs its owner (D-156): one that closed at safeSpeed metres a second or more

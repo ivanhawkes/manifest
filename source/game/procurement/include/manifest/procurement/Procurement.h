@@ -103,8 +103,10 @@ struct Abandon
 // directing its governor: behind every project queued there, its head at once when the region has
 // none, so Tendering. A Cancelled one is taken up again, at the back, with what it was delivered.
 // Refused, writing nothing, for a region or project the world or the tuning does not have
-// (UnknownTarget), a region no one governs, one the AI runs or another directs (NotAuthorised), and
-// a project queued there, under way or done (AlreadyQueued).
+// (UnknownTarget), a region no one governs, one the AI runs or another directs (NotAuthorised); for
+// the project that builds the region's public port (L85), a region with no port site (UnknownTarget)
+// or one a company holds or has built on (SiteTaken); and a project queued there, under way or done
+// (AlreadyQueued).
 struct Queue
 {
 	std::string regionId;
@@ -167,10 +169,12 @@ inline constexpr std::uint32_t kScoreVersion = 1;
 // each economic turn's last step, in a step a tender's bidding closed and in one a tender closed or its
 // contract ended, the AI issuer: for each region whose governor the AI runs, or whose player's
 // development policy tenders within its limit (SetDevelopment), in the scenario's order, one the AI
-// runs with no project under way queues the lowest rank of a skill it does not know that it could work
-// today with goods some venue makes (L79), and at the first venue serving it, each input its head
-// project still needs, in the project's order, is tendered while none is open for it, the totes still
-// needed at the tender price (Trade::Pricer) times one and the project's priorityPremium
+// runs with no project under way queues its public port (L85), from ports.publicAfterDays of the
+// world's start, where its port site is open and its public account holds what the port's goods would
+// be tendered for at its first venue, and otherwise the lowest rank of a skill it does not know that it
+// could work today with goods some venue makes (L79), and at the first venue serving it, each input its
+// head project still needs, in the project's order, is tendered while none is open for it, the totes
+// still needed at the tender price (Trade::Pricer) times one and the project's priorityPremium
 // (Trade::Budget), with procurement's AI windows; a project with lotCredits is tendered in lots of
 // about lotCredits instead, so several tenders for one item may be open, each for its lot's totes; and
 // on a turn's last step each relief Trade::Pricer calls for of such a region with no relief tender
@@ -185,7 +189,8 @@ inline constexpr std::string_view kTenders = "manifest.tenders";
 // all at once, and works from that step. One that is Working or Paused works the step while that
 // facility is operational, and is Paused for a step it is not. The step that makes its work's last it
 // is Done, its recipe unlocked or its skill raised to its rank in its region's World::Knowledge, which
-// no facility's loss takes back, and its region's next Queued project, the lowest queued, is its head,
+// no facility's loss takes back, or its public port left to the ports' system to build (L85), and its
+// region's next Queued project, the lowest queued, is its head,
 // Tendering. Queued and Cancelled ones wait.
 inline constexpr std::string_view kProjects = "manifest.projects";
 

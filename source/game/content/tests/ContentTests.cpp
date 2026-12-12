@@ -401,15 +401,23 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	const std::string_view guild =
 	    "{projectId: ProjectSmeltersGuild, inputs: [{itemId: ItemCopper, totes: 3}], "
 	    "workDays: 3";
-	CheckRefused(
-	    balance, std::format("version: 1\nprojects: [{}}}]\n", guild),
-	    "'ProjectSmeltersGuild' must unlock a recipe or teach a skill, one of the two");
+	constexpr std::string_view kOneOfThree =
+	    "'ProjectSmeltersGuild' must unlock a recipe, teach a skill or build a port, one of the three";
+	CheckRefused(balance, std::format("version: 1\nprojects: [{}}}]\n", guild), kOneOfThree);
 	CheckRefused(
 	    balance,
 	    std::format(
 	        "version: 1\nprojects: [{}, teachesSkill: SkillSmelting, unlocksRecipe: RecipeBronze}}]\n",
 	        guild),
-	    "'ProjectSmeltersGuild' must unlock a recipe or teach a skill, one of the two");
+	    kOneOfThree);
+	CheckRefused(
+	    balance,
+	    std::format(
+	        "version: 1\nprojects: [{}, teachesSkill: SkillSmelting, buildsPort: true}}]\n", guild),
+	    kOneOfThree);
+	CheckRefused(
+	    balance, "version: 1\nports: {operation: {bidDays: 30, termDays: 30, security: 1}}\n",
+	    "ports.operation needs 0 < bidDays < termDays <= 36500 and a security of 0 or above");
 	CheckRefused(
 	    balance, std::format("version: 1\nprojects: [{}, teachesSkill: SkillNone}}]\n", guild),
 	    "'ProjectSmeltersGuild' teaches 'SkillNone' at rank 1, which names no skill and rank");

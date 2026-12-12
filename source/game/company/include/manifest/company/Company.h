@@ -223,7 +223,8 @@ struct Claim
 // made then where they direct none, named for the company, its ID issued. It checks before it writes:
 // the site and the company (UnknownTarget), that the sender's principal owns the company
 // (NotAuthorised), a region another player governs (NotAuthorised), a site some company holds or has
-// built on (SiteTaken), and the cost in the company's account (InsufficientFunds). Of two starts in one
+// built on, or whose region's public port is queued or built (SiteTaken, L85), and the cost in the
+// company's account (InsufficientFunds). Of two starts in one
 // step the first accepted holds the site; a governor who changes later changes nothing of it.
 struct StartPort
 {
@@ -252,6 +253,21 @@ struct DeliverPort
 struct AbandonPort
 {
 	std::string venueId;
+};
+
+// The players' command that places or replaces their company's sealed bid for a public port's operation
+// (L85, D-163) while its tender is open: the share of the port's takings, in basis points, it would pay
+// the port's region each day, accepted at its step and request order; nothing is reserved, but the
+// sender's Corporation, which would run the port, is made where they direct none. Refused,
+// writing nothing, for a site or company the world does not have (UnknownTarget), another's company
+// (NotAuthorised), a port with no operating tender open, or run at or past its bid close (Closed), a
+// share outside 1 to 10,000 (InvalidPrice), and a new bid on a tender with procurement.maxBids
+// (LimitReached).
+struct BidOperation
+{
+	std::string venueId;
+	std::string companyId;
+	std::int64_t shareBps{0};
 };
 
 // The host's command that records the running time it has observed its world running (L06, D-160):
@@ -396,6 +412,7 @@ inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
 inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";
 inline constexpr std::string_view kDeliverPort = "Manifest.Company.DeliverPort";
 inline constexpr std::string_view kAbandonPort = "Manifest.Company.AbandonPort";
+inline constexpr std::string_view kBidOperation = "Manifest.Company.BidOperation";
 inline constexpr std::string_view kObserveRunning = "Manifest.Company.ObserveRunning";
 inline constexpr std::string_view kStartExtraction = "Manifest.Company.StartExtraction";
 inline constexpr std::string_view kDeliverExtraction = "Manifest.Company.DeliverExtraction";
@@ -428,6 +445,17 @@ inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 // booking terms that deny no one and add no premium (L04). Building is once: a station already made is
 // not made again. A port built in a frontier region with no concession grants one there (L06, D-160)
 // to its company, for concessions.termHours of running time from the running clock's present count.
+// A site whose region's public port project is Done (L85, D-163) has its station made, unless it is
+// there, run by the region's government on such terms, and a World::Operation on its market. As each
+// day's last step ends, each public port in turn: its operator pays the region the share it owes
+// (due), or is in default, its security forfeit for the share of its term left, rounded down, and the
+// rest returned; a term that ends then ends, its security returned; the venue's account's takings go to
+// the operator, which then owes shareBps of them, rounded to the nearest, a half up, or to the region's
+// public account; and with no operator its operation's tender opens for ports.operation.bidDays, or at
+// its bid close goes to the highest share, then the earliest accepted, then the company's ID, whose
+// company can lock ports.operation.security, its Corporation running the port for
+// ports.operation.termDays, or opens again. A new operator, or the region's government again, starts on
+// terms that deny no one and add no premium.
 inline constexpr std::string_view kPortSystem = "manifest.ports";
 
 // The extraction system after it (L06, D-160), before the berths: as each simulation hour's last step

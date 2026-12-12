@@ -353,6 +353,7 @@ void RegisterTypes()
 		    .Field<&ProjectDefinition::priorityPremium>("priorityPremium", kDefined)
 		    .Field<&ProjectDefinition::unlocksRecipe>("unlocksRecipe", kDefined)
 		    .Field<&ProjectDefinition::teachesSkill>("teachesSkill", kDefined)
+		    .Field<&ProjectDefinition::buildsPort>("buildsPort", kDefined)
 		    .Field<&ProjectDefinition::rank>("rank", kDefined)
 		    .Field<&ProjectDefinition::lotCredits>("lotCredits", kDefined);
 		RegisterType<RankedSkill>("Manifest.RankedSkill")
@@ -385,12 +386,18 @@ void RegisterTypes()
 		    .Field<&BookingsTuning::serviceHours>("serviceHours", kDefined)
 		    .Field<&BookingsTuning::priorityBps>("priorityBps", kDefined)
 		    .Field<&BookingsTuning::maxPriorityBps>("maxPriorityBps", kDefined);
+		RegisterType<PortOperationTuning>("Manifest.PortOperationTuning")
+		    .Field<&PortOperationTuning::bidDays>("bidDays", kDefined)
+		    .Field<&PortOperationTuning::termDays>("termDays", kDefined)
+		    .Field<&PortOperationTuning::security>("security", kDefined);
 		RegisterType<PortTuning>("Manifest.PortTuning")
 		    .Field<&PortTuning::cost>("cost", kDefined)
 		    .Field<&PortTuning::mobilisationBps>("mobilisationBps", kDefined)
 		    .Field<&PortTuning::deadlineDays>("deadlineDays", kDefined)
 		    .Field<&PortTuning::workDays>("workDays", kDefined)
-		    .Field<&PortTuning::inputs>("inputs", kDefined);
+		    .Field<&PortTuning::inputs>("inputs", kDefined)
+		    .Field<&PortTuning::publicAfterDays>("publicAfterDays", kDefined)
+		    .Field<&PortTuning::operation>("operation", kDefined);
 		RegisterType<GateFareTuning>("Manifest.GateFareTuning")
 		    .Field<&GateFareTuning::minBps>("minBps", kDefined)
 		    .Field<&GateFareTuning::stargateMaxBps>("stargateMaxBps", kDefined)

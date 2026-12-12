@@ -219,6 +219,22 @@ std::any Identities::Prepare(
 			        "or holds goods other than while they are delivered",
 			        construction.companyId));
 	}
+	for (const auto [entity, operation] : loaded.view<const Operation>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(operation))
+			reader.Fail(*problem);
+		const bool known = std::ranges::all_of(
+		    operation.bids,
+		    [&](const OperatingBid &bid) { return index.contains({Kind::Company, bid.companyId}); });
+		if (!loaded.all_of<Fees>(entity) || loaded.all_of<Construction>(entity) || !known ||
+		    (!operation.companyId.empty() && !index.contains({Kind::Company, operation.companyId})))
+			reader.Fail(
+			    std::format(
+			        "a public port is on no venue's market or on a company's, or its operator '{}' or "
+			        "a "
+			        "bidder is a company the world does not hold",
+			        operation.companyId));
+	}
 	std::uint64_t running = 0;
 	for (const auto [entity, clock] : loaded.view<const RunningClock>().each())
 	{

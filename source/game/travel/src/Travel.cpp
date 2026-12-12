@@ -1326,6 +1326,10 @@ Result TermsSet(SimWorld &world, const Rules &rules, const Actor &actor, const S
 	for (const std::string &companyId : denied)
 		if (rules.identities.Find(Kind::Company, companyId) == entt::null)
 			return Result::UnknownTarget;
+
+	// A region's public port keeps basic access whoever runs it (L85, D-048): a premium, but no denial.
+	if (!denied.empty() && registry.all_of<World::Operation>(market))
+		return Result::NotAuthorised;
 	const World::Terms was =
 	    World::TermsOf(registry, rules.identities, set.venueId, tuning.priorityBps);
 	registry.emplace_or_replace<World::Terms>(

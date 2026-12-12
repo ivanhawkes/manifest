@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -40,11 +41,19 @@ struct PortRules
 	Travel::Fleet &fleet;
 	const Content::ContentSet &content;
 	const Content::PortTuning &tuning;
+	const Command::Requests &requests;
 
 	// The scenario's port sites, in its order.
 	std::vector<const Content::VenueDefinition *> sites{};
 	std::uint64_t deadlineSteps{0};
 	std::uint64_t workSteps{0};
+
+	// The tuning's project that builds a region's public port, if it has one, and its operation's
+	// windows (L85).
+	std::string portProjectId{};
+	std::uint64_t daySteps{0};
+	std::uint64_t bidSteps{0};
+	std::uint64_t termSteps{0};
 };
 
 
@@ -107,6 +116,37 @@ entt::entity CorporationOf(const entt::registry &registry, const std::string &pr
 }
 
 
+// The Corporation the company's principal directs, made where they direct none, named for the company,
+// its ID issued.
+entt::entity CorporationFor(
+    entt::registry &registry, const PortRules &rules, const std::string &companyId)
+{
+	const World::Company owner =
+	    registry.get<const World::Company>(rules.identities.Require(Kind::Company, companyId));
+	if (const entt::entity runBy = CorporationOf(registry, owner.principalId); runBy != entt::null)
+		return runBy;
+	const entt::entity made = rules.identities.MustCreate(
+	    registry, Kind::Organisation, rules.identities.MustIssue(Kind::Organisation));
+	registry.emplace<World::Organisation>(
+	    made, Content::OrganisationKind::Corporation, owner.displayName, owner.principalId);
+	return made;
+}
+
+
+// The port run by the organisation from now, on booking terms that deny no one and add no premium: a
+// change from those before (L04), so a quote of them is stale.
+void Hand(
+    entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site,
+    entt::entity market, const std::string &operatorId)
+{
+	registry.get<World::Broker>(rules.identities.Require(Kind::Broker, site.venueId)).operatorId =
+	    operatorId;
+	const World::Terms was = World::TermsOf(
+	    registry, rules.identities, site.venueId, rules.content.tuning.bookings.priorityBps);
+	registry.emplace_or_replace<World::Terms>(market, was.revision + 1, 0, std::vector<std::string>{});
+}
+
+
 // The port built: the credits held spent, its operator its company's organisation, its terms open to
 // all at no premium, and its station made unless it is there.
 void Build(
@@ -123,12 +163,7 @@ void Build(
 	    registry, registry.get<const World::Company>(rules.identities.Require(Kind::Company, companyId))
 	                  .principalId);
 	JETTISON_VERIFY(runBy != entt::null);
-	registry.get<World::Broker>(rules.identities.Require(Kind::Broker, site.venueId)).operatorId =
-	    registry.get<const World::Identity>(runBy).id;
-
-	// Set once, a change from none (L04), so a quote of the site's open terms is stale.
-	constexpr std::uint32_t kBuiltRevision = 1;
-	registry.emplace_or_replace<World::Terms>(market, kBuiltRevision, 0, std::vector<std::string>{});
+	Hand(registry, rules, site, market, registry.get<const World::Identity>(runBy).id);
 	if (rules.fleet.StationOf(registry, site.venueId) == entt::null)
 		(void)Travel::OpenStation(world, rules.fleet, site);
 	world.Events().Emit(
@@ -137,15 +172,235 @@ void Build(
 }
 
 
+// The region's public port project, or null where it has none or the tuning builds no port (L85).
+const World::Project *PortProject(
+    const entt::registry &registry, const PortRules &rules, const std::string &regionId)
+{
+	if (rules.portProjectId.empty())
+		return nullptr;
+	const entt::entity project =
+	    rules.identities.Find(Kind::Project, World::ProjectId(regionId, rules.portProjectId));
+	return project == entt::null ? nullptr : &registry.get<const World::Project>(project);
+}
+
+
+// Whether the region's public port project is done and its port not yet built.
+bool Unbuilt(
+    const entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site)
+{
+	const World::Project *pPublic = PortProject(registry, rules, site.site);
+	return pPublic && pPublic->phase == World::ProjectPhase::Done &&
+	       !registry.all_of<World::Operation>(rules.identities.Require(Kind::Market, site.venueId));
+}
+
+
+// Pays into the account what was the world's already, so only a broken invariant overflows it.
+void Credit(World::Account &account, std::int64_t credits)
+{
+	JETTISON_VERIFY(credits <= Core::kMaxCredits - account.balance);
+	account.balance += credits;
+}
+
+
+// The region's public port built by its project (L85): its station made unless it is there, run by the
+// region's government on open terms until its operation is tendered.
+void BuildPublic(
+    SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market)
+{
+	entt::registry &registry = world.Registry();
+	Hand(
+	    registry, rules, site, market,
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, site.site))
+	        .governorId);
+	registry.emplace<World::Operation>(market);
+	if (rules.fleet.StationOf(registry, site.venueId) == entt::null)
+		(void)Travel::OpenStation(world, rules.fleet, site);
+	world.Events().Emit(
+	    World::Activity{.what = "port-built", .companyId = {}, .placeId = site.venueId});
+}
+
+
+// The operator's contract ended, at its term or in default (L85): its security back to it, less in
+// default the share of the term left, rounded down, forfeit to the region (D-042); and the port run by
+// the region's government again until it is tendered.
+void End(
+    SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market,
+    bool defaulted)
+{
+	using Jettison::Math::MulDiv;
+	entt::registry &registry = world.Registry();
+	const World::Operation ended = std::exchange(registry.get<World::Operation>(market), {});
+	const std::uint64_t now = world.Clock().Step();
+	const std::int64_t forfeit =
+	    defaulted
+	        ? MulDiv(
+	              ended.security,
+	              static_cast<std::int64_t>(ended.termEnd - std::min(now, ended.termEnd)),
+	              static_cast<std::int64_t>(ended.termEnd - ended.awarded), Jettison::Math::Round::Down)
+	              .value()
+	        : 0;
+	Credit(
+	    registry.get<World::Account>(rules.identities.Require(Kind::PublicAccount, site.site)),
+	    forfeit);
+	Credit(
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, ended.companyId)),
+	    ended.security - forfeit);
+	Hand(
+	    registry, rules, site, market,
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, site.site))
+	        .governorId);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = defaulted ? "operation-defaulted" : "operation-ended",
+	        .companyId = ended.companyId,
+	        .placeId = site.venueId,
+	        .credits = ended.security - forfeit});
+}
+
+
+// The operation's tender closed (L85): to the highest share, then the earliest accepted, then the
+// company's ID, whose company can fund the security, moved from its account into the operation, its
+// Corporation running the port for the term; with none it is tendered again. Its bids are dropped.
+void Award(
+    SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
+	World::Operation &operation = registry.get<World::Operation>(market);
+	std::vector<World::OperatingBid> bids = std::exchange(operation.bids, {});
+	std::ranges::sort(
+	    bids, {}, [](const World::OperatingBid &bid)
+	    { return std::tuple{-bid.shareBps, bid.step, bid.order, bid.companyId}; });
+	const std::int64_t security = rules.tuning.operation.security;
+	const auto won = std::ranges::find_if(
+	    bids,
+	    [&](const World::OperatingBid &bid)
+	    {
+		    return registry
+		               .get<const World::Account>(
+		                   rules.identities.Require(Kind::CompanyAccount, bid.companyId))
+		               .balance >= security;
+	    });
+	if (won == bids.end())
+	{
+		operation.bidClose = now + rules.bidSteps;
+		return;
+	}
+	registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, won->companyId))
+	    .balance -= security;
+	operation = {
+	    .bidClose = 0,
+	    .bids = {},
+	    .companyId = won->companyId,
+	    .shareBps = won->shareBps,
+	    .security = security,
+	    .awarded = now,
+	    .termEnd = now + rules.termSteps,
+	    .due = 0};
+	// Made as it bid, if its principal directed none.
+	const entt::entity runBy = CorporationOf(
+	    registry,
+	    registry.get<const World::Company>(rules.identities.Require(Kind::Company, won->companyId))
+	        .principalId);
+	JETTISON_VERIFY(runBy != entt::null);
+	Hand(registry, rules, site, market, registry.get<const World::Identity>(runBy).id);
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "operation-awarded",
+	        .companyId = won->companyId,
+	        .placeId = site.venueId,
+	        .credits = -security});
+}
+
+
+// A public port's day ended (L85): its operator pays the region the share it owes of the day before, or
+// is in default; a term that ends now ends; the day's takings in its venue's account go to its
+// operator, which owes the region its share of them, or to the region; and its operation's tender
+// opens, or closes.
+void Operate(
+    SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
+	World::Account &treasury =
+	    registry.get<World::Account>(rules.identities.Require(Kind::PublicAccount, site.site));
+	World::Operation &operation = registry.get<World::Operation>(market);
+	const auto operatorAccount = [&]() -> World::Account &
+	{
+		return registry.get<World::Account>(
+		    rules.identities.Require(Kind::CompanyAccount, operation.companyId));
+	};
+	if (!operation.companyId.empty())
+	{
+		World::Account &account = operatorAccount();
+		if (account.balance < operation.due)
+			End(world, rules, site, market, true);
+		else if (operation.due > 0)
+		{
+			account.balance -= operation.due;
+			Credit(treasury, operation.due);
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "operation-share",
+			        .companyId = operation.companyId,
+			        .placeId = site.venueId,
+			        .credits = -operation.due});
+			operation.due = 0;
+		}
+	}
+	if (!operation.companyId.empty() && now >= operation.termEnd)
+		End(world, rules, site, market, false);
+
+	const std::int64_t takings = std::exchange(
+	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, site.venueId))
+	        .balance,
+	    0);
+	if (!operation.companyId.empty())
+	{
+		Credit(operatorAccount(), takings);
+		operation.due = Jettison::Math::MulDiv(
+		                    takings, std::int64_t{operation.shareBps}, Core::kWholeBps,
+		                    Jettison::Math::Round::HalfUp)
+		                    .value();
+		if (takings > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "operation-takings",
+			        .companyId = operation.companyId,
+			        .placeId = site.venueId,
+			        .credits = takings});
+		return;
+	}
+	Credit(treasury, takings);
+	if (operation.bidClose == 0)
+		operation.bidClose = now + rules.bidSteps;
+	else if (now >= operation.bidClose)
+		Award(world, rules, site, market);
+}
+
+
 void Advance(SimWorld &world, const PortRules &rules)
 {
 	entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
+	const bool dayEnds = World::EndsPeriod(now, rules.daySteps);
 	for (const Content::VenueDefinition *pSite : rules.sites)
 	{
 		const entt::entity market = rules.identities.Require(Kind::Market, pSite->venueId);
+		if (registry.all_of<World::Operation>(market))
+		{
+			if (dayEnds)
+				Operate(world, rules, *pSite, market);
+			continue;
+		}
 		auto *pConstruction = registry.try_get<World::Construction>(market);
-		if (!pConstruction || pConstruction->phase == PortPhase::Built)
+		if (!pConstruction)
+		{
+			if (Unbuilt(registry, rules, *pSite))
+				BuildPublic(world, rules, *pSite, market);
+			continue;
+		}
+		if (pConstruction->phase == PortPhase::Built)
 			continue;
 		if (now >= pConstruction->deadline)
 		{
@@ -176,7 +431,16 @@ void Advance(SimWorld &world, const PortRules &rules)
 // step it runs.
 std::uint64_t AdvanceNext(const SimWorld &world, const PortRules &rules)
 {
+	const entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
 	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
+	for (const Content::VenueDefinition *pSite : rules.sites)
+	{
+		if (registry.all_of<World::Operation>(rules.identities.Require(Kind::Market, pSite->venueId)))
+			next = std::min(next, World::LastStepOf(now, rules.daySteps));
+		else if (Unbuilt(registry, rules, *pSite))
+			return now;
+	}
 	for (const auto [market, construction] : world.Registry().view<const World::Construction>().each())
 	{
 		if (construction.phase == PortPhase::Built)
@@ -207,7 +471,11 @@ Result Started(SimWorld &world, const PortRules &rules, const Actor &actor, cons
 	if (director && !director->empty() && *director != actor.id)
 		return Result::NotAuthorised;
 	const entt::entity market = rules.identities.Require(Kind::Market, start.venueId);
-	if (registry.all_of<World::Construction>(market))
+
+	// Its region's public port, queued or built, holds it too (L85).
+	const World::Project *pPublic = PortProject(registry, rules, pSite->site);
+	if (registry.all_of<World::Construction>(market) ||
+	    (pPublic && pPublic->phase != World::ProjectPhase::Cancelled))
 		return Result::SiteTaken;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, start.companyId));
@@ -219,12 +487,7 @@ Result Started(SimWorld &world, const PortRules &rules, const Actor &actor, cons
 	    MulDiv(cost, rules.tuning.mobilisationBps, Core::kWholeBps, Jettison::Math::Round::HalfUp)
 	        .value();
 	const std::uint64_t now = world.Clock().Step();
-	const World::Company &owner = registry.get<const World::Company>(company);
-	if (CorporationOf(registry, owner.principalId) == entt::null)
-		registry.emplace<World::Organisation>(
-		    rules.identities.MustCreate(
-		        registry, Kind::Organisation, rules.identities.MustIssue(Kind::Organisation)),
-		    Content::OrganisationKind::Corporation, owner.displayName, owner.principalId);
+	(void)CorporationFor(registry, rules, start.companyId);
 	account.balance -= cost;
 	registry.emplace<World::Construction>(
 	    market, start.companyId, PortPhase::Gathering, now, now + rules.deadlineSteps, 0,
@@ -312,6 +575,38 @@ Result Abandoned(
 	Close(world, rules, market, "port-abandoned");
 	return Result::Succeeded;
 }
+
+
+Result OperationBid(
+    SimWorld &world, const PortRules &rules, const Actor &actor, const BidOperation &bid)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity company = rules.identities.Find(Kind::Company, bid.companyId);
+	if (!SiteOf(rules, bid.venueId) || company == entt::null)
+		return Result::UnknownTarget;
+	if (registry.get<const World::Company>(company).principalId != actor.id)
+		return Result::NotAuthorised;
+	auto *pOperation =
+	    registry.try_get<World::Operation>(rules.identities.Require(Kind::Market, bid.venueId));
+	const std::uint64_t now = world.Clock().Step();
+	if (!pOperation || pOperation->bidClose == 0 || now >= pOperation->bidClose)
+		return Result::Closed;
+	if (bid.shareBps < 1 || bid.shareBps > Core::kWholeBps)
+		return Result::InvalidPrice;
+	const auto at =
+	    std::ranges::lower_bound(pOperation->bids, bid.companyId, {}, &World::OperatingBid::companyId);
+	const bool replaces = at != pOperation->bids.end() && at->companyId == bid.companyId;
+	if (!replaces && pOperation->bids.size() >= rules.content.tuning.procurement.maxBids)
+		return Result::LimitReached;
+	(void)CorporationFor(registry, rules, bid.companyId);
+	const World::OperatingBid accepted{
+	    bid.companyId, static_cast<int>(bid.shareBps), now, rules.requests.RunningOrder()};
+	if (replaces)
+		*at = accepted;
+	else
+		pOperation->bids.insert(at, accepted);
+	return Result::Succeeded;
+}
 } // namespace
 
 
@@ -347,7 +642,8 @@ void RegisterPorts(
     SimWorld &world, Command::Requests &requests, World::Identities &identities, Travel::Fleet &fleet,
     const Content::ContentSet &content)
 {
-	auto rules = std::make_shared<PortRules>(identities, fleet, content, content.tuning.ports);
+	auto rules =
+	    std::make_shared<PortRules>(identities, fleet, content, content.tuning.ports, requests);
 	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
 		if (!venue.site.empty())
 			rules->sites.push_back(&venue);
@@ -355,6 +651,12 @@ void RegisterPorts(
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps;
 	rules->deadlineSteps = daySteps * content.tuning.ports.deadlineDays;
 	rules->workSteps = daySteps * content.tuning.ports.workDays;
+	rules->daySteps = daySteps;
+	rules->bidSteps = daySteps * content.tuning.ports.operation.bidDays;
+	rules->termSteps = daySteps * content.tuning.ports.operation.termDays;
+	for (const Content::ProjectDefinition &project : content.tuning.projects)
+		if (project.buildsPort)
+			rules->portProjectId = project.projectId;
 	requests.Register<StartPort>(
 	    std::string{kStartPort}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const StartPort &start)
@@ -367,23 +669,27 @@ void RegisterPorts(
 	    std::string{kAbandonPort}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const AbandonPort &abandon)
 	    { return Abandoned(target, *rules, actor, abandon); });
+	requests.Register<BidOperation>(
+	    std::string{kBidOperation}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const BidOperation &bid)
+	    { return OperationBid(target, *rules, actor, bid); });
 
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kPortSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What building a port writes: its operator and terms, its station on its rails, and its
-	     // region's concession.
+	     // region's concession; and what a public port's operation moves (L85).
 	     .access =
 	         Access::Of<
 	             World::Construction, World::Stock, World::Company, World::Organisation,
 	             World::Identity, World::Account, World::Broker, World::Region, World::Deposits,
-	             World::RunningClock>()
+	             World::RunningClock, World::Project, World::Operation>()
 	             .Writing<
 	                 World::Construction, World::Stock, World::Account, World::Broker, World::Terms,
-	                 World::Concession, Jettison::Dock::Platform, Jettison::Dock::Berth,
-	                 Jettison::Physics::Body, Jettison::Physics::OnRails, Jettison::Physics::LocalFrame,
-	                 Jettison::Sim::Transform, Jettison::Sim::InFrame>(),
+	                 World::Concession, World::Operation, Jettison::Dock::Platform,
+	                 Jettison::Dock::Berth, Jettison::Physics::Body, Jettison::Physics::OnRails,
+	                 Jettison::Physics::LocalFrame, Jettison::Sim::Transform, Jettison::Sim::InFrame>(),
 	     .after = {std::string{kPricingSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},

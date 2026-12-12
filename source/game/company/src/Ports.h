@@ -17,8 +17,9 @@
 
 namespace Manifest::Company
 {
-// Registers StartPort, DeliverPort and AbandonPort and the ports' system (kPortSystem, L05) between
-// pricing and the berths. The identities, the fleet and the content must outlive the world.
+// Registers StartPort, DeliverPort, AbandonPort and BidOperation and the ports' system (kPortSystem,
+// L05, L85) between pricing and the berths. The requests, the identities, the fleet and the content
+// must outlive the world.
 void RegisterPorts(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
     Travel::Fleet &fleet, const Content::ContentSet &content);

@@ -56,10 +56,11 @@ struct Plan
 	std::vector<Content::SkillRank> skills;
 	std::optional<Content::FacilityKind> facility;
 
-	// What it gives its region once done: a recipe or a skill at its rank.
+	// What it gives its region once done: a recipe, a skill at its rank, or its public port (L85).
 	std::string recipeId;
 	std::string skillId;
 	int rank{1};
+	bool port{false};
 
 	// How well its region must keep up the rank below.
 	double climbKept{0.0};
@@ -70,11 +71,13 @@ struct Plan
 	bool supplied{false};
 };
 
-// A region as the scenario gives it: the venues serving it, in the scenario's order.
+// A region as the scenario gives it: the venues serving it, in the scenario's order, and its port site,
+// if it has one (L05).
 struct Area
 {
 	std::string regionId;
 	std::vector<std::string> venues;
+	std::string site;
 };
 
 struct Rules
@@ -89,6 +92,11 @@ struct Rules
 	Trade::Pricer pricer;
 	Content::ProcurementTuning tuning;
 	std::map<std::string, Plan, std::less<>> plans;
+
+	// The tuning's project that builds a region's public port, if it has one, and the step from which
+	// an AI-run region may start it (L85).
+	std::string portProjectId;
+	std::uint64_t publicFrom{0};
 
 	// In the scenario's order.
 	std::vector<Area> areas;
@@ -940,6 +948,16 @@ Result Queues(SimWorld &world, const Rules &rules, const Actor &actor, const Que
 		return Result::UnknownTarget;
 	if (!Directs(registry, rules, actor, queue.regionId))
 		return Result::NotAuthorised;
+
+	// A public port is built on its region's port site, none a company holds (L85).
+	if (rules.plans.at(queue.projectId).port)
+	{
+		const std::string &site = rules.AreaOf(queue.regionId).site;
+		if (site.empty())
+			return Result::UnknownTarget;
+		if (registry.all_of<World::Construction>(rules.pIdentities->Require(Kind::Market, site)))
+			return Result::SiteTaken;
+	}
 	return Enqueue(registry, rules, queue.regionId, queue.projectId);
 }
 
@@ -987,12 +1005,52 @@ Result ProjectCancels(
 }
 
 
-// An AI-run region with nothing under way queues the lowest rank it does not know (L79), of those it
-// could work today with goods some venue makes; of equals, the first by project ID.
-void Develop(entt::registry &registry, const Rules &rules, const std::string &regionId)
+// What the AI issuer offers for the totes of the item at the venue: Trade::Budget of its tender price
+// with the premium; none for goods the venue has no price for.
+std::optional<std::int64_t> Offered(
+    SimWorld &world, const Rules &rules, const std::string &venueId, const std::string &itemId,
+    std::uint64_t totes, double premium)
 {
+	const std::optional<std::int64_t> price = rules.pricer.tenderPrice(world, venueId, itemId);
+	return price ? Trade::Budget(
+	                   *price, static_cast<double>(totes) * rules.unitsPerTote.at(itemId), premium)
+	             : std::nullopt;
+}
+
+
+// An AI-run region with nothing under way queues its public port where its port site is open, from
+// ports.publicAfterDays, and its treasury holds what the port's goods would be tendered for at its
+// first venue (L85); otherwise the lowest rank it does not know (L79), of those it could work today
+// with goods some venue makes; of equals, the first by project ID.
+void Develop(SimWorld &world, const Rules &rules, const Area &area)
+{
+	entt::registry &registry = world.Registry();
+	const std::string &regionId = area.regionId;
 	if (Head(registry, regionId) != nullptr)
 		return;
+	if (!rules.portProjectId.empty() && !area.site.empty() &&
+	    world.Clock().Step() >= rules.publicFrom &&
+	    !registry.all_of<World::Construction>(rules.pIdentities->Require(Kind::Market, area.site)) &&
+	    rules.pIdentities->Find(Kind::Project, World::ProjectId(regionId, rules.portProjectId)) ==
+	        entt::null)
+	{
+		const Plan &port = rules.plans.at(rules.portProjectId);
+		std::optional<std::int64_t> cost = 0;
+		for (const Content::ItemTotes &input : port.inputs)
+			if (const std::optional<std::int64_t> offered = Offered(
+			        world, rules, area.venues.front(), input.itemId, input.totes, port.priorityPremium);
+			    cost && offered)
+				*cost += *offered;
+			else
+				cost.reset();
+		if (cost && registry.get<const World::Account>(
+		                        rules.pIdentities->Require(Kind::PublicAccount, regionId))
+		                    .balance >= *cost)
+		{
+			(void)Enqueue(registry, rules, regionId, rules.portProjectId);
+			return;
+		}
+	}
 	const entt::entity region = rules.pIdentities->Require(Kind::Region, regionId);
 	const auto &knowledge = registry.get<const World::Knowledge>(region);
 	const auto &facilities = registry.get<const World::Facilities>(region);
@@ -1035,7 +1093,7 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 					committed += tender.budget;
 		}
 		else
-			Develop(registry, rules, area.regionId);
+			Develop(world, rules, area);
 		if (const World::Project *pHead = Head(registry, area.regionId); pHead != nullptr)
 		{
 			const std::string &projectId = pHead->projectId;
@@ -1054,15 +1112,10 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 				    });
 				if (totes == 0 || (open && plan.lotCredits == 0))
 					return false;
-				const std::optional<std::int64_t> price =
-				    rules.pricer.tenderPrice(world, area.venues.front(), input.itemId);
 				const auto budgetOf = [&](std::uint64_t count)
 				{
-					return price ? Trade::Budget(
-					                   *price,
-					                   static_cast<double>(count) * rules.unitsPerTote.at(input.itemId),
-					                   plan.priorityPremium)
-					             : std::nullopt;
+					return Offered(
+					    world, rules, area.venues.front(), input.itemId, count, plan.priorityPremium);
 				};
 				if (const std::optional<std::int64_t> one = budgetOf(1);
 				    one && *one > 0 && plan.lotCredits > 0)
@@ -1239,6 +1292,7 @@ std::shared_ptr<Rules> MakeRules(
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	rules->stepsPerDay = periods.daySteps;
 	rules->turnSteps = periods.turnSteps;
+	rules->publicFrom = periods.daySteps * content.tuning.ports.publicAfterDays;
 	std::set<std::string, std::less<>> made;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		for (const Content::MarketEntry &entry : venue.market)
@@ -1261,6 +1315,9 @@ std::shared_ptr<Rules> MakeRules(
 		plan.recipeId = project.unlocksRecipe;
 		plan.skillId = project.teachesSkill;
 		plan.rank = project.rank;
+		plan.port = project.buildsPort;
+		if (project.buildsPort)
+			rules->portProjectId = project.projectId;
 		plan.climbKept = content.tuning.ranks.climbKept;
 		plan.priorityPremium = project.priorityPremium;
 		plan.lotCredits = project.lotCredits;
@@ -1275,6 +1332,9 @@ std::shared_ptr<Rules> MakeRules(
 			        venue.regions, region.regionId, &Content::RegionSelection::regionId) !=
 			    venue.regions.end())
 				area.venues.push_back(venue.venueId);
+		for (const Content::VenueDefinition &venue : scenario.venues)
+			if (venue.site == region.regionId)
+				area.site = venue.venueId;
 	}
 	for (const Core::ItemNode &item : content.gameMode.items)
 		rules->unitsPerTote.emplace(item.itemId, Content::UnitsPerTote(item));
@@ -1403,12 +1463,13 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kTenders},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<
-	                   World::Region, World::Organisation, World::Knowledge, World::Facilities,
-	                   World::Pantry, World::Order, World::Broker, World::Company, World::Development>()
-	                   .Writing<
-	                       World::Tender, World::Account, World::Identity, World::Bid,
-	                       World::Development, World::Project, World::Stock>(),
+	     .access =
+	         Access::Of<
+	             World::Region, World::Organisation, World::Knowledge, World::Facilities, World::Pantry,
+	             World::Order, World::Broker, World::Company, World::Development, World::Construction>()
+	             .Writing<
+	                 World::Tender, World::Account, World::Identity, World::Bid, World::Development,
+	                 World::Project, World::Stock>(),
 	     .after = {std::string{Trade::kExpiry}},
 	     .run = [rules, &world](entt::registry &, double) { Tenders(world, *rules); },
 	     .before = {std::string{Trade::kEconomy}}},

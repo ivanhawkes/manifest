@@ -1692,6 +1692,10 @@ void RegisterTypes()
 		    .Field<&DeliverPort::shipId>("shipId", kSaved);
 		RegisterType<AbandonPort>("Manifest.Company.AbandonPort")
 		    .Field<&AbandonPort::venueId>("venueId", kSaved);
+		RegisterType<BidOperation>("Manifest.Company.BidOperation")
+		    .Field<&BidOperation::venueId>("venueId", kSaved)
+		    .Field<&BidOperation::companyId>("companyId", kSaved)
+		    .Field<&BidOperation::shareBps>("shareBps", kSaved);
 		RegisterType<ObserveRunning>("Manifest.Company.ObserveRunning")
 		    .Field<&ObserveRunning::milliseconds>("milliseconds", kSaved);
 		RegisterType<StartExtraction>("Manifest.Company.StartExtraction")

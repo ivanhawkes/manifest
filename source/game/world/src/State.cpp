@@ -402,6 +402,27 @@ std::optional<std::string> Broken(const Construction &construction)
 }
 
 
+std::optional<std::string> Broken(const Operation &operation)
+{
+	const auto share = [](int bps) { return bps >= 1 && bps <= static_cast<int>(Core::kWholeBps); };
+	for (auto each = operation.bids.begin(); each != operation.bids.end(); ++each)
+		if (each->companyId.empty() || !share(each->shareBps) ||
+		    (each != operation.bids.begin() && std::prev(each)->companyId >= each->companyId))
+			return "a port's operating bids are not each a company's once, in ID order, of a share in "
+			       "basis points";
+	const bool run = !operation.companyId.empty();
+	if ((operation.bidClose == 0 && !operation.bids.empty()) || (run && operation.bidClose != 0))
+		return "a port's operation holds bids with no tender open, or is tendered while it is run";
+	if (run ? !share(operation.shareBps) || operation.security < 0 || operation.due < 0 ||
+	              operation.termEnd <= operation.awarded
+	        : operation.shareBps != 0 || operation.security != 0 || operation.due != 0 ||
+	              operation.awarded != 0 || operation.termEnd != 0)
+		return "a port's operator owes no share, holds below 0, or its term ends before it starts; or "
+		       "its region runs it with an operator's terms";
+	return std::nullopt;
+}
+
+
 namespace
 {
 // Whether the lots name each item once, in item order.
@@ -1097,6 +1118,20 @@ void RegisterTypes()
 		    .Field<&Construction::deadline>("deadline", kSaved)
 		    .Field<&Construction::begun>("begun", kSaved)
 		    .Field<&Construction::reserved>("reserved", kSaved);
+		RegisterType<OperatingBid>("Manifest.World.OperatingBid")
+		    .Field<&OperatingBid::companyId>("companyId", kSaved)
+		    .Field<&OperatingBid::shareBps>("shareBps", kSaved)
+		    .Field<&OperatingBid::step>("step", kSaved)
+		    .Field<&OperatingBid::order>("order", kSaved);
+		RegisterType<Operation>("Manifest.World.Operation")
+		    .Field<&Operation::bidClose>("bidClose", kSaved)
+		    .Field<&Operation::bids>("bids", kSaved)
+		    .Field<&Operation::companyId>("companyId", kSaved)
+		    .Field<&Operation::shareBps>("shareBps", kSaved)
+		    .Field<&Operation::security>("security", kSaved)
+		    .Field<&Operation::awarded>("awarded", kSaved)
+		    .Field<&Operation::termEnd>("termEnd", kSaved)
+		    .Field<&Operation::due>("due", kSaved);
 		RegisterType<RunningClock>("Manifest.World.RunningClock")
 		    .Field<&RunningClock::milliseconds>("milliseconds", kSaved);
 		RegisterType<Deposits>("Manifest.World.Deposits")

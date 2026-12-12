@@ -86,6 +86,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Puppet>();
 	world.RegisterComponent<Acquired>();
 	world.RegisterComponent<Expedition>();
+	world.RegisterComponent<Operation>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
