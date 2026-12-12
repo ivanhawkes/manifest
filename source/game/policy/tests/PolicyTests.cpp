@@ -858,7 +858,8 @@ TEST_CASE(
 	{
 		auto pHosted = std::make_unique<Hosted>(set);
 		REQUIRE(pHosted->Provision("Ada") == Result::Succeeded);
-		pHosted->world.Registry().get<World::Principal>(pHosted->Find(Kind::Principal, "Ada")).npc = npc;
+		pHosted->world.Registry().get<World::Principal>(pHosted->Find(Kind::Principal, "Ada")).npc =
+		    npc;
 		REQUIRE(pHosted->SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
 		World::Job &job = pHosted->Job();
 		job.phase = World::Phase::ToSource;

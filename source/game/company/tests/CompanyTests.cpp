@@ -696,8 +696,9 @@ TEST_CASE("A ship held by its tank exchange refuses Undock InService, and accept
 	hosted.Record("Ship3").dockedAt = kaupangr;
 	hosted.Support("Ship3").tanks[0] = 40.0;
 	REQUIRE(
-	    hosted.Run(kAda, Manifest::Travel::kHelm, Manifest::Travel::Helm{"Ship3", true},
-	               Manifest::Travel::kHelmVersion) == Result::Succeeded);
+	    hosted.Run(
+	        kAda, Manifest::Travel::kHelm, Manifest::Travel::Helm{"Ship3", true},
+	        Manifest::Travel::kHelmVersion) == Result::Succeeded);
 
 	// The exchange holds the ship docked: Undock is refused InService and writes nothing.
 	std::uint64_t ran = hosted.world.Clock().Step();
@@ -709,8 +710,9 @@ TEST_CASE("A ship held by its tank exchange refuses Undock InService, and accept
 	const std::int64_t companyBefore = credits(Kind::CompanyAccount, "Company1");
 	const std::int64_t venueBefore = credits(Kind::VenueAccount, kaupangr);
 	CHECK(
-	    hosted.Run(kAda, Manifest::Travel::kUndock, Manifest::Travel::Undock{"Ship3"},
-	               Manifest::Travel::kHelmVersion) == Result::InService);
+	    hosted.Run(
+	        kAda, Manifest::Travel::kUndock, Manifest::Travel::Undock{"Ship3"},
+	        Manifest::Travel::kHelmVersion) == Result::InService);
 	CHECK(hosted.Record("Ship3") == shipBefore);
 	CHECK(registry.get<Jettison::Dock::Docking>(ship) == docked);
 	CHECK(credits(Kind::CompanyAccount, "Company1") == companyBefore);
@@ -721,11 +723,13 @@ TEST_CASE("A ship held by its tank exchange refuses Undock InService, and accept
 	while (hosted.world.Clock().Step() < until)
 		hosted.world.Step();
 	REQUIRE(
-	    hosted.Run(kAda, Manifest::Travel::kHelm, Manifest::Travel::Helm{"Ship3", true},
-	               Manifest::Travel::kHelmVersion) == Result::Succeeded);
+	    hosted.Run(
+	        kAda, Manifest::Travel::kHelm, Manifest::Travel::Helm{"Ship3", true},
+	        Manifest::Travel::kHelmVersion) == Result::Succeeded);
 	CHECK(
-	    hosted.Run(kAda, Manifest::Travel::kUndock, Manifest::Travel::Undock{"Ship3"},
-	               Manifest::Travel::kHelmVersion) == Result::Succeeded);
+	    hosted.Run(
+	        kAda, Manifest::Travel::kUndock, Manifest::Travel::Undock{"Ship3"},
+	        Manifest::Travel::kHelmVersion) == Result::Succeeded);
 	CHECK(hosted.Record("Ship3").dockedAt.empty());
 	CHECK(registry.get<Jettison::Dock::Docking>(ship).stage == Jettison::Dock::Stage::Leaving);
 }

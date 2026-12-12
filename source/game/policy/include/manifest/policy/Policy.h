@@ -22,9 +22,10 @@ namespace Manifest::Policy
 // wins (D-101); the least a trade must be estimated to make of what its lot costs, in basis points,
 // whatever the owner likes (D-135); and the influence it may pay on each bid, whole credits, 0, the
 // default, for none (L02); and, from whether its owner is the world's own (World::Principal's npc),
-// whether it is one of the world's own traders (World::Policy's worldTrader, L76). Refused, writing nothing, for a ship the world does not have
-// (UnknownTarget), one of another company (NotAuthorised), and a target, an allowance or an influence
-// below 0 or a thrust past World::kFullThrustBps (InvalidQuantity).
+// whether it is one of the world's own traders (World::Policy's worldTrader, L76). Refused, writing
+// nothing, for a ship the world does not have (UnknownTarget), one of another company (NotAuthorised),
+// and a target, an allowance or an influence below 0 or a thrust past World::kFullThrustBps
+// (InvalidQuantity).
 struct Set
 {
 	std::string shipId;

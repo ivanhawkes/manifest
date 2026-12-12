@@ -9,10 +9,10 @@
 // credits, and Bot1 is a magnate who governs the Phestos Highlands, owns the scenario's freighter and
 // pulse carrier and scales every fare of Phestos's gates to the basis points. With visits, each ship
 // stands in for a player who looks in only in an evening of three hours and three visits of so many
-// minutes a day (L76): its policy is on only then, unhandicapped as the world's own traders are. The jobs,
-// spread among them, are players' ships on standing policies, handicapped as players' are and always on,
-// so the two trade side by side in one world. A development tool, not shipped. A start that fails
-// exits 1, a bad command line 2.
+// minutes a day (L76): its policy is on only then, unhandicapped as the world's own traders are. The
+// jobs, spread among them, are players' ships on standing policies, handicapped as players' are and
+// always on, so the two trade side by side in one world. A development tool, not shipped. A start that
+// fails exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
 #include <manifest/host/ActivityLog.h>
 #include <manifest/host/Start.h>
@@ -425,10 +425,11 @@ void Report(
 		shortOf += pantry.severity > 0.0 ? 1 : 0;
 	std::fputs(
 	    std::format(
-	        "world: {} totes hauled, {} by jobs, {} batches, {} waiting; health {:.1f}, happiness {:.1f}, "
+	        "world: {} totes hauled, {} by jobs, {} batches, {} waiting; health {:.1f}, happiness "
+	        "{:.1f}, "
 	        "worst {:.1f}, {} of {} regions short; {} blocked laden\n",
-	        hauled, hauledByJobs, batches, waiting, health / regions, happiness / regions, worst, shortOf, regions,
-	        laden)
+	        hauled, hauledByJobs, batches, waiting, health / regions, happiness / regions, worst,
+	        shortOf, regions, laden)
 	        .c_str(),
 	    stdout);
 	if (magnate)
@@ -491,7 +492,8 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 
 	// Each ship's policy, set off so that its job decides nothing before the tool marks the rest as the
 	// world's own traders, which a player's company is not, then turned on, the jobs' always and the
-	// rest's only in visits, between steps so that a visit's first decision is the world's trader's too.
+	// rest's only in visits, between steps so that a visit's first decision is the world's trader's
+	// too.
 	for (std::size_t index = 0; index < ships.size(); ++index)
 	{
 		Run(world, services, Actor{ActorKind::Principal, ships[index].first}, pActivity,
