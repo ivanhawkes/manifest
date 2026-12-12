@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <limits>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -462,18 +463,21 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("postFreight",
 	    [this](ClientModel &model, Arguments)
 	    {
-		    const auto field = [this](const std::string &name)
+		    const auto field = [this](
+		                           const std::string &name,
+		                           std::int64_t most = std::numeric_limits<std::int64_t>::max())
 		    {
 			    const std::string &text = m_freightForm[name];
 			    std::int64_t value = 0;
 			    std::from_chars(text.data(), text.data() + text.size(), value);
-			    return std::max<std::int64_t>(0, value);
+			    return std::clamp<std::int64_t>(value, 0, most);
 		    };
+		    constexpr std::int64_t kMostDays = std::numeric_limits<std::uint32_t>::max();
 		    model.PostFreight(
 		        m_freightForm["item"], m_freightForm["destination"],
 		        static_cast<std::uint64_t>(field("totes")), field("fee"),
-		        static_cast<std::uint32_t>(field("bidDays")),
-		        static_cast<std::uint32_t>(field("deliveryDays")));
+		        static_cast<std::uint32_t>(field("bidDays", kMostDays)),
+		        static_cast<std::uint32_t>(field("deliveryDays", kMostDays)));
 	    });
 	act("cancelFreight",
 	    [](ClientModel &model, Arguments arguments) { model.CancelFreight(Text(arguments)); });
