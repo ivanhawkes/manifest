@@ -613,6 +613,19 @@ struct BookingsTuning
 	int maxPriorityBps{0};
 };
 
+// A company's orbital port (L05, D-159): its cost in whole credits, mobilisationBps of it charged as a
+// company starts building one, never refunded, the rest held until it is built; the days from that
+// start it must be built within; the days it is then worked once its goods are all delivered; and the
+// goods, consumed at once as a project's are.
+struct PortTuning
+{
+	std::int64_t cost{0};
+	int mobilisationBps{0};
+	std::uint32_t deadlineDays{0};
+	std::uint32_t workDays{0};
+	std::vector<ItemTotes> inputs;
+};
+
 // What a hull's contact costs its owner (D-156): one that closed at safeSpeed metres a second or more
 // bills its hull, in credits, creditsPerTonneSpeedSquared for each tonne it weighs and each square
 // metre a second its closing speed passes safeSpeed by.
@@ -662,6 +675,7 @@ struct TuningDefinition
 	MarketTuning market;
 	ChargesTuning charges;
 	BookingsTuning bookings;
+	PortTuning ports;
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
 	ProcurementTuning procurement;
@@ -812,6 +826,10 @@ struct VenueDefinition
 	// The planet it serves from; empty for one in open space.
 	std::string planetId;
 	std::string operatorId;
+
+	// The region whose port site it is (L05): no operator and no station until a company builds one
+	// there, which operates it; empty for a venue the scenario opens.
+	std::string site;
 
 	// Open to every company on equal terms, as the scenario's starter venue must be.
 	bool isPublic{false};

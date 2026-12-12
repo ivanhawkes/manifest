@@ -42,6 +42,9 @@ namespace
 // The mode the development commands play.
 constexpr std::string_view kGameMode = "manifest";
 
+// What a view from the snapshot says while connected before the server has sent one.
+constexpr std::string_view kNoSnapshot = "No snapshot yet: the server sends one after its next step.";
+
 
 unsigned ParseCount(
     std::span<const std::string> arguments, std::size_t index, unsigned fallback, unsigned minimum,
@@ -700,6 +703,14 @@ void ManifestConsole::RegisterCommands()
 	    "principal only when not connected",
 	    2, 7, [this](Arguments arguments) { return CommandBooking(arguments); });
 	RegisterCommand(
+	    "port",
+	    "port sites|start|deliver|abandon [principal] [operands]: the scenario's port sites, the "
+	    "port's cost and goods and each site's construction, from the snapshot (sites); or queues a "
+	    "company's start of a port on a site (start <site> <company>), the delivery of its goods from "
+	    "a ship docked at a venue serving the site's region (deliver <site> <ship>) or its abandoning "
+	    "(abandon <site>); the principal only when not connected",
+	    1, 4, [this](Arguments arguments) { return CommandPort(arguments); });
+	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
 	    [this](Arguments arguments) { return CommandBook(arguments); });
 	RegisterCommand(
@@ -1071,7 +1082,7 @@ std::string ManifestConsole::CommandObserve(Arguments arguments)
 		if (!arguments.empty())
 			throw std::runtime_error{"Connected: observe shows only your own view; disconnect first."};
 		if (!m_pRemote->Latest())
-			return "No snapshot yet: the server sends one after its next step.";
+			return std::string{kNoSnapshot};
 		return Describe(*m_pRemote->Latest(), m_pRemote->Welcomed()->actorId);
 	}
 	Jettison::Host::Session &hosted = Hosted();
@@ -1612,26 +1623,107 @@ std::string ManifestConsole::CommandBooking(Arguments arguments)
 }
 
 
-std::string ManifestConsole::Quote(
-    const std::string &shipId, const std::string &venueId, const std::string &principalId)
+std::optional<std::pair<Query::Snapshot, const Content::ContentSet *>> ManifestConsole::SnapshotFor(
+    const std::string &principalId)
 {
-	Query::Snapshot snapshot;
-	const Content::ContentSet *pContent = &m_content;
 	if (m_pRemote)
 	{
 		if (!m_pRemote->Latest())
-			return "No snapshot yet: the server sends one after its next step.";
-		snapshot = *m_pRemote->Latest();
+			return std::nullopt;
+		return std::pair{*m_pRemote->Latest(), &m_content};
 	}
-	else
+	Jettison::Host::Session &hosted = Hosted();
+	const Host::Services services = Host::HostedServices(hosted);
+	return std::pair{
+	    Query::Observe(
+	        hosted.World(), services.identities, {Command::ActorKind::Principal, principalId}),
+	    &services.fleet.Content()};
+}
+
+
+std::string ManifestConsole::CommandPort(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	const auto operands = [&](std::span<const std::string_view> names)
+	{ return Operands(arguments, 1, std::format("port {}", verb), names, 0); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{ return Queue(arguments, 1, command, Company::kVersion, Encode(payload, Company::kVersion)); };
+	if (verb == "sites")
 	{
-		Jettison::Host::Session &hosted = Hosted();
-		const Host::Services services = Host::HostedServices(hosted);
-		snapshot = Query::Observe(
-		    hosted.World(), services.identities, {Command::ActorKind::Principal, principalId});
-		pContent = &services.fleet.Content();
+		(void)operands({});
+		return Ports(m_pRemote ? std::string{} : arguments[1]);
 	}
-	const Content::ContentSet &content = *pContent;
+	if (verb == "start")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"site", "company"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kStartPort, Company::StartPort{o[0], o[1]});
+	}
+	if (verb == "deliver")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"site", "ship"};
+		const Arguments o = operands(kNames);
+		return queue(Company::kDeliverPort, Company::DeliverPort{o[0], o[1]});
+	}
+	if (verb == "abandon")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"site"};
+		return queue(Company::kAbandonPort, Company::AbandonPort{operands(kNames)[0]});
+	}
+	throw std::runtime_error{std::format("expected sites, start, deliver or abandon, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::Ports(const std::string &principalId)
+{
+	const auto seen = SnapshotFor(principalId);
+	if (!seen)
+		return std::string{kNoSnapshot};
+	const Query::Snapshot &snapshot = seen->first;
+	const Content::ContentSet &content = *seen->second;
+	const Content::PortTuning &port = content.tuning.ports;
+	std::string text = std::format(
+	    "A port costs {} credits, {} bps of it charged at its start and never refunded; it must be "
+	    "built "
+	    "within {} days, {} of them worked once its goods are in:",
+	    port.cost, port.mobilisationBps, port.deadlineDays, port.workDays);
+	for (const Content::ItemTotes &input : port.inputs)
+		text += std::format(" {} {}", input.totes, input.itemId);
+	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
+	{
+		if (venue.site.empty())
+			continue;
+		const auto view = std::ranges::find(snapshot.ports, venue.venueId, &Query::PortView::venueId);
+		text += std::format("\n  {}, {}'s site: ", venue.venueId, venue.site);
+		if (view == snapshot.ports.end())
+		{
+			text += "open";
+			continue;
+		}
+		const World::Construction &held = view->construction;
+		text += std::format(
+		    "{}, {}, started step {}, deadline step {}", held.companyId,
+		    Jettison::Reflect::EnumName(held.phase), held.started, held.deadline);
+		if (held.phase == World::PortPhase::Working)
+			text += std::format(", worked from step {}", held.begun);
+		if (held.reserved > 0)
+			text += std::format(", {} credits held", held.reserved);
+		for (const World::Holding &holding : view->delivered)
+			text += std::format(
+			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);
+	}
+	return text;
+}
+
+
+std::string ManifestConsole::Quote(
+    const std::string &shipId, const std::string &venueId, const std::string &principalId)
+{
+	const auto seen = SnapshotFor(principalId);
+	if (!seen)
+		return std::string{kNoSnapshot};
+	const Query::Snapshot &snapshot = seen->first;
+	const Content::ContentSet &content = *seen->second;
 	const Query::ShipView *pShip = nullptr;
 	for (const Query::CompanyView &company : snapshot.companies)
 		for (const Query::ShipView &ship : company.ships)

@@ -77,6 +77,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Damage>();
 	world.RegisterComponent<Booking>();
 	world.RegisterComponent<Terms>();
+	world.RegisterComponent<Construction>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));
@@ -152,9 +153,10 @@ void CreateInitialState(
 			if (entry.stock > 0)
 				stock.holdings.push_back({venue.venueId, entry.itemId, entry.stock, 0});
 		std::ranges::sort(stock.holdings, {}, &Holding::itemId);
+		// A port site's broker has nothing to make a market in (L05).
 		CreateAccount(
 		    world, identities, Kind::BrokerAccount, venue.venueId,
-		    scenario.brokerTreasury.value_or(content.tuning.brokers.treasury));
+		    venue.site.empty() ? scenario.brokerTreasury.value_or(content.tuning.brokers.treasury) : 0);
 		CreateAccount(world, identities, Kind::VenueAccount, venue.venueId, 0);
 		const entt::entity market = CreateOrRefuse(world, identities, Kind::Market, venue.venueId);
 		registry.emplace<Sales>(market);
@@ -250,6 +252,11 @@ bool Admits(
 		return false;
 	if (pVenue->isPublic)
 		return true;
+
+	// A port site no company has built has no operator, and admits no one (L05).
+	if (registry.get<const Broker>(identities.Require(Kind::Broker, std::string{venueId}))
+	        .operatorId.empty())
+		return false;
 	if (const auto *pBooking = registry.try_get<const Booking>(ship);
 	    pBooking && pBooking->Open() && pBooking->venueId == venueId)
 		return true;

@@ -705,6 +705,9 @@ constexpr std::int64_t kMostDamageRate = 1'000'000;
 // The longest a booking's window may be, in hours: a year, past which a reserve would outlive any plan.
 constexpr double kMostBookingHours = 365.0 * 24.0;
 
+// The longest a port may take to build: a century.
+constexpr std::uint32_t kMostPortDays = 36'500;
+
 
 // Whether it names a skill, at a rank from 1 to the skill's last tier.
 bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &skill)
@@ -916,6 +919,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    bookings.priorityBps >= 0 && bookings.priorityBps <= bookings.maxPriorityBps &&
 		        bookings.maxPriorityBps <= 1'000'000,
 		    "bookings.priorityBps", "needs 0 <= priorityBps <= maxPriorityBps <= 1000000");
+		const PortTuning &ports = tuning.ports;
+		checker.Require(
+		    ports.cost > 0 && ports.cost <= Core::kMaxCredits && ports.mobilisationBps >= 0 &&
+		        ports.mobilisationBps <= Core::kWholeBps,
+		    "ports", "needs a cost above 0 and mobilisationBps in [0, 10000]");
+		checker.Require(
+		    ports.workDays > 0 && ports.workDays < ports.deadlineDays &&
+		        ports.deadlineDays <= kMostPortDays,
+		    "ports", "needs 0 < workDays < deadlineDays <= 36500");
+		CheckTotes(checker, registry, ports.inputs, "ports.inputs");
 		const GateFareTuning &fares = tuning.gateFares;
 		checker.Require(
 		    fares.minBps > 0 && fares.minBps <= Core::kWholeBps &&
@@ -1619,10 +1632,37 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 		(void)ListIds(checker, scenario.traders, &TraderDefinition::principalId, "traders");
 
 
+		// A port site serves regions a venue the scenario opens serves before it (L05), its own among
+		// them, one site a region.
+		std::set<std::string, std::less<>> opened;
+		std::set<std::string, std::less<>> sited;
 		for (const VenueDefinition &venue : scenario.venues)
 		{
 			const auto problem = [&](std::string_view text)
 			{ return std::format("'{}' {}", venue.venueId, text); };
+			if (venue.site.empty())
+				for (const RegionSelection &selection : venue.regions)
+					opened.insert(selection.regionId);
+			else
+			{
+				checker.Require(
+				    sited.insert(venue.site).second && !venue.isPublic &&
+				        Contains(venue.regions, venue.site, &RegionSelection::regionId) &&
+				        std::ranges::all_of(
+				            venue.regions, [&](const RegionSelection &selection)
+				            { return opened.contains(selection.regionId); }),
+				    "venues",
+				    problem(
+				        std::format(
+				            "is a private site of '{}', the region's only one, that serves it and "
+				            "regions a venue before it serves",
+				            venue.site)));
+				checker.Require(
+				    std::ranges::all_of(
+				        venue.market, [](const MarketEntry &entry)
+				        { return entry.production == 0.0 && entry.demand == 0.0 && entry.stock == 0; }),
+				    "venues", problem("is a site, whose market makes, wants and holds nothing"));
+			}
 			checker.Require(
 			    systems.contains(venue.systemId), "venues",
 			    problem(std::format("system '{}' names nothing", venue.systemId)));
@@ -1642,8 +1682,12 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			    !pStation || pStation->layout.empty(), "venues",
 			    problem("station names a layout of its own; the venue names it"));
 			checker.Require(
-			    organisations.contains(venue.operatorId), "venues",
-			    problem(std::format("operator '{}' names no organisation", venue.operatorId)));
+			    venue.site.empty() ? organisations.contains(venue.operatorId)
+			                       : venue.operatorId.empty(),
+			    "venues",
+			    problem(
+			        std::format(
+			            "operator '{}' names no organisation, or a site names one", venue.operatorId)));
 			checker.Require(
 			    registry.Find<Jettison::Dock::PlatformLayout>(venue.layout) != nullptr, "venues",
 			    problem(std::format("layout '{}' names nothing", venue.layout)));
@@ -1800,6 +1844,9 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			    problem(
 			        std::format("hull '{}' fits no pad of venue '{}'", grant.hullId, grant.venueId)));
 			checker.Require(grant.price >= 0, "grants", problem("price must not be below 0"));
+			checker.Require(
+			    venue == scenario.venues.end() || venue->site.empty(), "grants",
+			    problem("is at a port site, which has no station yet"));
 		}
 	}
 	return prepared;

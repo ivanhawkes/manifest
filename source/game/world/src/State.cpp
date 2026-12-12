@@ -377,6 +377,21 @@ std::optional<std::string> Broken(const Terms &terms)
 }
 
 
+std::optional<std::string> Broken(const Construction &construction)
+{
+	const bool working = construction.phase != PortPhase::Gathering;
+	if (construction.companyId.empty() || construction.deadline <= construction.started ||
+	    construction.reserved < 0 ||
+	    (construction.phase == PortPhase::Built && construction.reserved != 0) ||
+	    (working
+	         ? construction.begun < construction.started || construction.begun >= construction.deadline
+	         : construction.begun != 0))
+		return "a port's construction is no company's, ends before it starts, holds below 0 or holds "
+		       "credits once built, or began its work outside its time";
+	return std::nullopt;
+}
+
+
 std::optional<BookingPrice> PriceOf(
     const Fees &fees, int priorityBps, std::string_view padClass, std::int64_t occupants,
     bool lifeSupport, std::uint32_t hours, PriorityClass priority)
@@ -954,6 +969,18 @@ void RegisterTypes()
 		    .Field<&Terms::revision>("revision", kSaved)
 		    .Field<&Terms::priorityBps>("priorityBps", kSaved)
 		    .Field<&Terms::denied>("denied", kSaved);
+		RegisterEnum<PortPhase>("Manifest.World.PortPhase")
+		    .Value<PortPhase::Gathering>("Gathering")
+		    .Value<PortPhase::Working>("Working")
+		    .Value<PortPhase::Built>("Built")
+		    .ExpectCount(kPortPhaseCount);
+		RegisterType<Construction>("Manifest.World.Construction")
+		    .Field<&Construction::companyId>("companyId", kSaved)
+		    .Field<&Construction::phase>("phase", kSaved)
+		    .Field<&Construction::started>("started", kSaved)
+		    .Field<&Construction::deadline>("deadline", kSaved)
+		    .Field<&Construction::begun>("begun", kSaved)
+		    .Field<&Construction::reserved>("reserved", kSaved);
 		RegisterType<Debt>("Manifest.World.Debt")
 		    .Field<&Debt::kind>("kind", kSaved)
 		    .Field<&Debt::id>("id", kSaved)

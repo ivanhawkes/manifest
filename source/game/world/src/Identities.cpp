@@ -202,6 +202,18 @@ std::any Identities::Prepare(
 				reader.Fail(
 				    std::format("a venue denies '{}', a company the world does not hold", companyId));
 	}
+	for (const auto [entity, construction] : loaded.view<const Construction>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(construction))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Fees>(entity) || !index.contains({Kind::Company, construction.companyId}) ||
+		    loaded.all_of<Stock>(entity) != (construction.phase == PortPhase::Gathering))
+			reader.Fail(
+			    std::format(
+			        "a port is built on no venue's market, by '{}', a company the world does not hold, "
+			        "or holds goods other than while they are delivered",
+			        construction.companyId));
+	}
 	for (const auto [entity, debts] : loaded.view<const Debts>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(debts))

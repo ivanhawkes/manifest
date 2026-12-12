@@ -494,7 +494,8 @@ Fleet &Register(
 entt::entity OpenStation(
     Jettison::Sim::SimWorld &world, const Fleet &fleet, const Content::VenueDefinition &venue);
 
-// The scenario's stations, venue by venue in its order (OpenStation). The initial state's; throws
-// std::invalid_argument for a world that already has one.
+// The scenario's stations, venue by venue in its order (OpenStation), a port site's left for the
+// company that builds it (L05). The initial state's; throws std::invalid_argument for a world that
+// already has one.
 void OpenStations(Jettison::Sim::SimWorld &world, const Fleet &fleet);
 } // namespace Manifest::Travel

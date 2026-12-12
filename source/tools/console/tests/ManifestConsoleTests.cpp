@@ -1113,6 +1113,36 @@ TEST_CASE("Manifest console: a private venue's terms, and a company's quote, boo
 }
 
 
+TEST_CASE("Manifest console: the port sites in view, and a company's start, delivery and abandoning")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	HostGovernance(session);
+	for (const std::string command :
+	     {"port", "port sites", "port start Ada VenueGlaukosNorthPort", "port nothing Ada",
+	      "port abandon Ada"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	const std::string sites = Execute(session, "port sites Ada").text;
+	MANIFEST_CHECK_CONTAINS(sites, "A port costs 2000000 credits, 500 bps of it charged at its start");
+	MANIFEST_CHECK_CONTAINS(sites, "VenueGlaukosNorthPort, RegionGlaukosNorth's site: open");
+
+	// The starter company cannot pay for one, so it holds nothing: nothing to deliver to or abandon.
+	Execute(session, "port start Ada VenueGlaukosNorthPort Company1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.StartPort: InsufficientFunds");
+	Execute(session, "port deliver Ada VenueGlaukosNorthPort Ship1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.DeliverPort: Closed");
+	Execute(session, "port abandon Ada VenueGlaukosNorthPort");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.AbandonPort: UnknownTarget");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "port sites Ada").text,
+	    "VenueGlaukosNorthPort, RegionGlaukosNorth's site: open");
+}
+
+
 namespace
 {
 #if defined(NDEBUG) && !__has_feature(address_sanitizer)

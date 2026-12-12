@@ -18,12 +18,12 @@ namespace Manifest::Procurement
 // credits, moved from the region's public account to the tender's own, and whole days of bid and
 // delivery windows within procurement's bounds, at a venue serving the region. Refused, writing
 // nothing, for a region, project or input the world does not have (UnknownTarget); a region no one
-// governs, one the AI runs or another principal directs (NotAuthorised); a venue not serving it
-// (WrongVenue); no totes, more than are still needed, a project past tendering or a window out of
-// bounds (InvalidQuantity); a budget below a credit (InvalidPrice); a region with
-// procurement.maxOpenTenders not yet closed (LimitReached); a public account short of the budget
-// (InsufficientFunds); and then a budget above procurement.mostBudgetTimes what the AI issuer would
-// offer for the totes at the venue, or goods it has no price for there (InvalidPrice, D-147).
+// governs, one the AI runs or another principal directs (NotAuthorised); a venue not serving it, or a
+// port site no company has built (WrongVenue, L05); no totes, more than are still needed, a project
+// past tendering or a window out of bounds (InvalidQuantity); a budget below a credit (InvalidPrice); a
+// region with procurement.maxOpenTenders not yet closed (LimitReached); a public account short of the
+// budget (InsufficientFunds); and then a budget above procurement.mostBudgetTimes what the AI issuer
+// would offer for the totes at the venue, or goods it has no price for there (InvalidPrice, D-147).
 struct Publish
 {
 	std::string regionId;

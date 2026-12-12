@@ -61,7 +61,8 @@ Terms TermsOf(
 
 // Whether the venue admits the ship's company now (L04, D-048): a public venue everyone; a private one
 // all but the companies its terms deny, and those too for a ship that holds an open booking there,
-// accepted before the denial (D-041). False for a venue the content does not have.
+// accepted before the denial (D-041). False for a venue the content does not have, and for a port site
+// no company has built (L05).
 bool Admits(
     const entt::registry &registry, const Identities &identities, const Content::ContentSet &content,
     std::string_view venueId, entt::entity ship);

@@ -100,6 +100,10 @@ void RegisterTypes()
 		    .Field<&Query::RegionView::treasury>("treasury", kSaved)
 		    .Field<&Query::RegionView::queue>("queue", kSaved)
 		    .Field<&Query::RegionView::development>("development", kSaved);
+		RegisterType<Query::PortView>("Manifest.Query.PortView")
+		    .Field<&Query::PortView::venueId>("venueId", kSaved)
+		    .Field<&Query::PortView::construction>("construction", kSaved)
+		    .Field<&Query::PortView::delivered>("delivered", kSaved);
 		RegisterType<Query::Snapshot>("Manifest.Query.Snapshot")
 		    .Field<&Query::Snapshot::step>("step", kSaved)
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)
@@ -107,7 +111,8 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::tenders>("tenders", kSaved)
 		    .Field<&Query::Snapshot::tendersAt>("tendersAt", kSaved)
 		    .Field<&Query::Snapshot::regions>("regions", kSaved)
-		    .Field<&Query::Snapshot::gates>("gates", kSaved);
+		    .Field<&Query::Snapshot::gates>("gates", kSaved)
+		    .Field<&Query::Snapshot::ports>("ports", kSaved);
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")
 		    .Value<Role::Moderator>("Moderator")

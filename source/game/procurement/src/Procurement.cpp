@@ -657,8 +657,8 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 	const std::int64_t paid = pHeld != nullptr ? pHeld->influence : 0;
 	if (bid.influence > Core::kMaxCredits - paid)
 		return Result::InvalidPrice;
-	World::Account &account = registry.get<World::Account>(
-	    rules.pIdentities->Require(Kind::CompanyAccount, bid.companyId));
+	World::Account &account =
+	    registry.get<World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, bid.companyId));
 	if (account.balance < bid.influence)
 		return Result::InsufficientFunds;
 
@@ -683,8 +683,7 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 	if (pHeld != nullptr)
 		*pHeld = accepted;
 	else
-		registry.emplace<World::Bid>(
-		    rules.pIdentities->MustCreate(registry, Kind::Bid, id), accepted);
+		registry.emplace<World::Bid>(rules.pIdentities->MustCreate(registry, Kind::Bid, id), accepted);
 	return Result::Succeeded;
 }
 
@@ -843,8 +842,11 @@ Result Publishes(SimWorld &world, const Rules &rules, const Actor &actor, const 
 		return Result::UnknownTarget;
 	if (!Directs(registry, rules, actor, publish.regionId))
 		return Result::NotAuthorised;
+	// A port site no company has built takes no deliveries (L05).
 	if (const std::vector<std::string> &venues = rules.AreaOf(publish.regionId).venues;
-	    std::ranges::find(venues, publish.venueId) == venues.end())
+	    std::ranges::find(venues, publish.venueId) == venues.end() ||
+	    registry.get<const World::Broker>(rules.pIdentities->Require(Kind::Broker, publish.venueId))
+	        .operatorId.empty())
 		return Result::WrongVenue;
 	const Content::ProcurementTuning &tuning = rules.tuning;
 	if (publish.bidDays < tuning.minBidDays || publish.bidDays > tuning.maxBidDays ||

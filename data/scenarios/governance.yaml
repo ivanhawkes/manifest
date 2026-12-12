@@ -180,3 +180,75 @@ venues:
       - {itemId: ItemDeuteriumPellets, regionId: RegionCassiopeaLowlands, production: 200, demand: 0,
         stock: 16}
       - {itemId: ItemFusionPellets, regionId: RegionCassiopeaLowlands, production: 2, demand: 0, stock: 2}
+  # Port sites (L05): one a Glaukos region, for a company to build a private port on. Until one is
+  # built a site has no station, operator or trade; its market makes, wants and holds nothing, and its
+  # rows are the essentials a venue serving a region trades.
+  - venueId: VenueGlaukosNorthPort
+    systemId: SystemCales
+    planetId: PlanetGlaukos
+    operatorId: ""
+    site: RegionGlaukosNorth
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionGlaukosNorth}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueGlaukosSouthPort
+    systemId: SystemCales
+    planetId: PlanetGlaukos
+    operatorId: ""
+    site: RegionGlaukosSouth
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionGlaukosSouth}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueGlaukosWestPort
+    systemId: SystemCales
+    planetId: PlanetGlaukos
+    operatorId: ""
+    site: RegionGlaukosWest
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionGlaukosWest}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}

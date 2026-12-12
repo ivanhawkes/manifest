@@ -152,6 +152,19 @@ Snapshot Observe(
 	for (const auto &[entity, fare] : registry.view<const World::GateFare>().each())
 		snapshot.gates.push_back(fare);
 	std::ranges::sort(snapshot.gates, {}, &World::GateFare::gateId);
+	for (const auto &[entity, identity, construction] :
+	     registry.view<const World::Identity, const World::Construction>().each())
+	{
+		PortView &view = snapshot.ports.emplace_back(identity.id, construction);
+		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
+			view.delivered = pStock->holdings;
+		if (actor.kind != Command::ActorKind::Administrator &&
+		    registry.get<const World::Company>(
+		                identities.Require(World::Kind::Company, construction.companyId))
+		            .principalId != actor.id)
+			view.construction.reserved = 0;
+	}
+	std::ranges::sort(snapshot.ports, {}, &PortView::venueId);
 
 	std::set<std::string_view> bidOn;
 	for (const CompanyView &company : snapshot.companies)

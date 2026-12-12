@@ -197,6 +197,46 @@ struct Claim
 	std::string grantId;
 };
 
+// The players' command by which their company starts building an orbital port on one of the scenario's
+// port sites (L05, D-159), Content::VenueDefinition::site, one a region: a region no one governs, one
+// the AI runs or one the sender governs (D-016), never another player's. The company pays
+// ports.mobilisationBps of ports.cost to no one, never refunded, and the rest is held from its account
+// in the site's World::Construction, which must be built within ports.deadlineDays of this step; a
+// request it cannot pay for holds nothing. The sender's Corporation, which will operate the port, is
+// made then where they direct none, named for the company, its ID issued. It checks before it writes:
+// the site and the company (UnknownTarget), that the sender's principal owns the company
+// (NotAuthorised), a region another player governs (NotAuthorised), a site some company holds or has
+// built on (SiteTaken), and the cost in the company's account (InsufficientFunds). Of two starts in one
+// step the first accepted holds the site; a governor who changes later changes nothing of it.
+struct StartPort
+{
+	std::string venueId;
+	std::string companyId;
+};
+
+// The players' command that delivers a port's goods (L05) from their company's ship docked at a venue
+// serving the site's region, one the scenario opens: of each of ports.inputs aboard, as many totes as
+// the port still needs, unloaded into its World::Stock at that venue, the rest staying aboard. Refused,
+// writing nothing, for a site or ship the world does not have (UnknownTarget), another's ship
+// (NotAuthorised), a site the ship's company does not hold gathering its goods (Closed), a ship not
+// docked (NotDocked) or docked at a venue not serving the site's region (WrongVenue), and none of the
+// goods still needed aboard (InsufficientStock).
+struct DeliverPort
+{
+	std::string venueId;
+	std::string shipId;
+};
+
+// The players' command that abandons their company's port before it is built (L05): the site opens
+// again and the work done is lost. The credits held for it come back less the share of its work done,
+// and the goods delivered and not yet consumed go to the company's stock at the venues they were
+// delivered at; the mobilisation charge does not. Refused for a site the world does not have or no
+// company holds (UnknownTarget), one another's company holds (NotAuthorised), and one built (Closed).
+struct AbandonPort
+{
+	std::string venueId;
+};
+
 // The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
 // aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
 // fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.
@@ -217,6 +257,9 @@ inline constexpr std::string_view kReplace = "Manifest.Company.Replace";
 inline constexpr std::string_view kUpgrade = "Manifest.Company.Upgrade";
 inline constexpr std::string_view kSetFees = "Manifest.Company.SetFees";
 inline constexpr std::string_view kSetRefuel = "Manifest.Company.SetRefuel";
+inline constexpr std::string_view kStartPort = "Manifest.Company.StartPort";
+inline constexpr std::string_view kDeliverPort = "Manifest.Company.DeliverPort";
+inline constexpr std::string_view kAbandonPort = "Manifest.Company.AbandonPort";
 
 // The system, by the name the step's table gives it: after manifest.travel, it lets go of the
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while
@@ -232,6 +275,15 @@ inline constexpr std::string_view kLifeSupportSystem = "manifest.lifeSupport";
 // maxLevelBps, and each of its World::Fees is then the default at that level, to the nearest credit,
 // the arrears rate the default's.
 inline constexpr std::string_view kPricingSystem = "manifest.pricing";
+
+// The ports' system after it (L05), before the berths and observation: in the scenario's order of its
+// port sites, a construction not built by its deadline closes as AbandonPort leaves it; one Gathering
+// whose Stock holds all of ports.inputs has them consumed, all at once, and is Working from that step;
+// and one Working ports.workDays is Built, the credits held for it spent, its station made
+// (Travel::OpenStation) and operated by the Corporation its company's principal directs (StartPort), on
+// booking terms that deny no one and add no premium (L04). Building is once: a station already made is
+// not made again.
+inline constexpr std::string_view kPortSystem = "manifest.ports";
 
 // The system after it that charges the berth fee (D-097, D-100): as each simulation hour's last step
 // ends, each company first pays what its account holds of the fines it owes (World::Debts, D-140), as a
@@ -255,7 +307,7 @@ inline constexpr std::uint32_t kVersion = 1;
 // The payloads, with Reflect, and the command types. Safe to call again.
 void RegisterTypes();
 
-// Registers the commands with the requests, the life-support, pricing and berth systems after
+// Registers the commands with the requests, the life-support, pricing, ports and berth systems after
 // manifest.travel, the ships' holds with the identities (World::Identities::SetHolds), and their
 // refuelling with the fleet (Travel::Fleet::SetRefueller, SetRefuel). The
 // identities, the fleet and the content, whose scenario they run on, must outlive the world. Throws

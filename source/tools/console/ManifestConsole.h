@@ -202,6 +202,19 @@ class ManifestConsole
 	std::string Quote(
 	    const std::string &shipId, const std::string &venueId, const std::string &principalId);
 
+	// The players' port construction (L05): start, deliver and abandon queued, and the scenario's port
+	// sites with what the principal's snapshot shows of each (Ports).
+	std::string CommandPort(Arguments arguments);
+
+	// The scenario's port sites, the tuning's port, and each site's construction, from the principal's
+	// snapshot when hosted, or the server's latest when connected.
+	std::string Ports(const std::string &principalId);
+
+	// The principal's snapshot when hosted, with its world's content, or the server's latest and the
+	// console's content when connected; none before the server has sent one.
+	std::optional<std::pair<Query::Snapshot, const Content::ContentSet *>> SnapshotFor(
+	    const std::string &principalId);
+
 	std::string CommandBook(Arguments arguments);
 
 	std::string CommandStep(Arguments arguments);

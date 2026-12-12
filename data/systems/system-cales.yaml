@@ -21,6 +21,22 @@ bodies:
     parent: PlanetGlaukos
     radius: 763
     orbit: {semiMajorAxis: 4.2e7}
+  # Glaukos's port sites (L05), on Jorvik's orbit a sixth, a third and two thirds of it ahead.
+  - name: VenueGlaukosNorthPort
+    kind: Station
+    parent: PlanetGlaukos
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 2.0944}
+  - name: VenueGlaukosSouthPort
+    kind: Station
+    parent: PlanetGlaukos
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 4.1888}
+  - name: VenueGlaukosWestPort
+    kind: Station
+    parent: PlanetGlaukos
+    radius: 763
+    orbit: {semiMajorAxis: 4.2e7, meanAnomalyAtEpoch: 1.0472}
   - name: PlanetCassiopea
     kind: Planet
     parent: StarCales

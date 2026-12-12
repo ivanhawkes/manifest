@@ -750,6 +750,9 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 	for (const ScenarioDefinition *scenario : {&trading, &content.scenarios.at("governance")})
 		for (const VenueDefinition &venue : scenario->venues)
 		{
+			// A port site is no station until a company builds it (L05).
+			if (!venue.site.empty())
+				continue;
 			CAPTURE(venue.venueId);
 			const auto mass = std::ranges::find(venue.market, "ItemReactionMass", &MarketEntry::itemId);
 			REQUIRE(mass != venue.market.end());

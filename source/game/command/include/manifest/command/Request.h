@@ -87,12 +87,14 @@ enum class Result
 	// A booking asked for a ship that holds an open one, or of a venue that takes none: a public one
 	// (L04).
 	AlreadyBooked,
-	NotBookable
+	NotBookable,
+	// A port started on a site a company holds or has built on already: one opportunity a region (L05).
+	SiteTaken
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kResultCount = 45;
+inline constexpr std::size_t kResultCount = 46;
 
 enum class ActorKind
 {

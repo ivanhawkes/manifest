@@ -1,5 +1,7 @@
 #include <manifest/company/Company.h>
 
+#include "Ports.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -337,6 +339,9 @@ std::string StartOf(const entt::registry &registry, const Rules &rules)
 	std::map<std::string, double, std::less<>> pads;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
+		// A port site has no pads until a company builds it (L05).
+		if (!venue.site.empty())
+			continue;
 		planetOf[venue.venueId] = venue.planetId;
 		pads[venue.planetId] += static_cast<double>(std::ranges::count(
 		    rules.content.layouts.at(venue.layout).berths, false,
@@ -1546,6 +1551,14 @@ void RegisterTypes()
 		RegisterType<SetRefuel>("Manifest.Company.SetRefuel")
 		    .Field<&SetRefuel::shipId>("shipId", kSaved)
 		    .Field<&SetRefuel::enabled>("enabled", kSaved);
+		RegisterType<StartPort>("Manifest.Company.StartPort")
+		    .Field<&StartPort::venueId>("venueId", kSaved)
+		    .Field<&StartPort::companyId>("companyId", kSaved);
+		RegisterType<DeliverPort>("Manifest.Company.DeliverPort")
+		    .Field<&DeliverPort::venueId>("venueId", kSaved)
+		    .Field<&DeliverPort::shipId>("shipId", kSaved);
+		RegisterType<AbandonPort>("Manifest.Company.AbandonPort")
+		    .Field<&AbandonPort::venueId>("venueId", kSaved);
 		return true;
 	}();
 	(void)registered;
@@ -1717,5 +1730,6 @@ void RegisterCommands(
 	     .after = {std::string{kPricingSystem}, std::string{Travel::kDamageSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});
+	RegisterPorts(world, requests, identities, fleet, content);
 }
 } // namespace Manifest::Company

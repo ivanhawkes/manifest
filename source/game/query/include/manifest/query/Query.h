@@ -178,6 +178,18 @@ struct MarketView
 	bool operator==(const MarketView &) const = default;
 };
 
+// A port site some company holds or has built on, as every player sees it (L05): its venue, its
+// construction, and the goods delivered to it while they are gathered, by (venue, item). The credits
+// held for it are its company's principal's and the Administrator's to see, 0 to everyone else.
+struct PortView
+{
+	std::string venueId;
+	World::Construction construction;
+	std::vector<World::Holding> delivered{};
+
+	bool operator==(const PortView &) const = default;
+};
+
 // What an actor may see of the hosted world, copied out at a completed step: nothing in it refers
 // back into the world, so a later step changes the next snapshot and never this one. Its markets are
 // the world's one published set, each live in its place where a ship of the player's fleet is docked
@@ -204,6 +216,9 @@ struct Snapshot
 
 	// Every gate's fare as posted (D-132), by gate ID.
 	std::vector<World::GateFare> gates{};
+
+	// Every port site held or built on, by venue ID; one open is in none.
+	std::vector<PortView> ports{};
 
 	bool operator==(const Snapshot &) const = default;
 };

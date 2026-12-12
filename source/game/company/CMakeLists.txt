@@ -11,8 +11,10 @@ manifest_add_module(company
 		include/manifest/company/Company.h
 	SOURCES
 		src/Company.cpp
+		src/Ports.cpp
 	TESTS
 		tests/CompanyTests.cpp
+		tests/PortTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Sim
 	PRIVATE_LIBRARIES

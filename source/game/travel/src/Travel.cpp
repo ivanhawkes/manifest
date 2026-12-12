@@ -1005,15 +1005,16 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			const Content::ScenarioDefinition &scenario = Content::SelectedScenario(rules.content);
 			for (const Content::VenueDefinition &venue : scenario.venues)
 			{
+				// A port site no company has built has no station to clear (L05).
 				const int body = venue.systemId == system->name ? system->Find(venue.venueId) : -1;
-				if (body < 0 ||
+				const entt::entity reached = rules.fleet.StationOf(registry, venue.venueId);
+				if (body < 0 || reached == entt::null ||
 				    !Space::WithinReach(*system, bodies, static_cast<std::size_t>(body), at))
 					continue;
 				if (registry.all_of<Ai::Destination>(ship))
 					return;
 				std::optional<Ai::Destination> flight = Space::ClearOf(
-				    world, rules.fleet.Physics(), *system, ship,
-				    rules.fleet.StationOf(registry, venue.venueId), TargetOf(journey));
+				    world, rules.fleet.Physics(), *system, ship, reached, TargetOf(journey));
 				if (!flight)
 					continue;
 				world.Apply(Ai::SetDestination{sender, ship, *std::move(flight)});
@@ -2101,7 +2102,10 @@ void OpenStations(SimWorld &world, const Fleet &fleet)
 	{
 		if (fleet.StationOf(world.Registry(), venue.venueId) != entt::null)
 			throw std::invalid_argument{std::format("the world already has '{}'", venue.venueId)};
-		(void)OpenStation(world, fleet, venue);
+
+		// A port site's station is made as a company builds it (L05).
+		if (venue.site.empty())
+			(void)OpenStation(world, fleet, venue);
 	}
 
 	// None where no lane leads through them, as each is moved every step.

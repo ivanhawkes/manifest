@@ -368,6 +368,7 @@ TEST_CASE(
 	        std::string{Travel::kDamageSystem},
 	        std::string{Company::kLifeSupportSystem},
 	        std::string{Company::kPricingSystem},
+	        std::string{Company::kPortSystem},
 	        std::string{Company::kBerthSystem},
 	        std::string{Manifest::Policy::kSeizureSystem},
 	        std::string{Manifest::Policy::kPurchaseSystem},

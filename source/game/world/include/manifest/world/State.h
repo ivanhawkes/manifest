@@ -1032,6 +1032,37 @@ struct Terms
 	bool operator==(const Terms &) const = default;
 };
 
+enum class PortPhase
+{
+	// Its goods being delivered, into its market's Stock at the venues they were delivered at.
+	Gathering,
+	// Its goods consumed, worked from the step begun.
+	Working,
+	Built
+};
+
+inline constexpr std::size_t kPortPhaseCount = 3;
+
+// A port site's construction (L05, D-159), on the site's market from the step a company starts it;
+// none while the site is open. Gathering, the market's Stock holds the goods delivered to it; abandoned
+// or past its deadline, both are taken off and the site is open again. The company holding the site;
+// the step it started at and the step it must be built by; the step its work began, 0 until it is
+// Working; and the credits held for it from the company's account, the port's cost less its
+// mobilisation charge, of which the share of its work done is spent. Built, it is kept, holding
+// nothing: the site's one opportunity used, its station made and operated by the company's
+// organisation.
+struct Construction
+{
+	std::string companyId;
+	PortPhase phase{PortPhase::Gathering};
+	std::uint64_t started{0};
+	std::uint64_t deadline{0};
+	std::uint64_t begun{0};
+	std::int64_t reserved{0};
+
+	bool operator==(const Construction &) const = default;
+};
+
 // A booking's price at a venue's fees and terms (World::PriceOf).
 struct BookingPrice
 {
@@ -1264,6 +1295,8 @@ std::optional<std::string> Broken(const Arrears &arrears);
 std::optional<std::string> Broken(const Booking &booking);
 
 std::optional<std::string> Broken(const Terms &terms);
+
+std::optional<std::string> Broken(const Construction &construction);
 
 std::optional<std::string> Broken(const Debts &debts);
 

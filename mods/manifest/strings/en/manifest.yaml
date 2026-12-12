@@ -192,6 +192,7 @@ manifest:
     NotForSale: "That region is not for sale: only a region the AI runs is."
     AlreadyBooked: "The ship holds a booking already."
     NotBookable: "That station takes no bookings: only a private one does."
+    SiteTaken: "That port site is taken: another company holds it, or a port is built there."
   closed:
     closed: "The server closed the connection, or stopped answering."
     unknownProtocol: "That server does not run Manifest."
