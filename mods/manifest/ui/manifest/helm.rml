@@ -45,6 +45,10 @@
 			<button id="auto-dock" data-if="helm.reference != ''" data-event-click="autoDock()">[[manifest.helm.autoDock]]</button>
 			<button id="leave-helm" data-event-click="leaveHelm()">[[manifest.helm.leave]]</button>
 		</p>
+		<p>
+			<button id="change-view" data-event-click="changeView()">[[manifest.helm.changeView]]</button>
+			<button id="turn-screen" data-event-click="turnScreen()">[[manifest.helm.turnScreen]]</button>
+		</p>
 		<p data-if="helm.autoDocking">
 			<button id="take-back" data-event-click="takeBack()">[[manifest.helm.takeBack]]</button>
 		</p>

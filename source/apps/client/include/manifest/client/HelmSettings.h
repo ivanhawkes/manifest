@@ -38,4 +38,8 @@ void WriteHelmSettings(const std::filesystem::path &file, const HelmSettings &se
 // The setting of the field's name a step up (direction above 0) or down, held within its bounds, or a
 // switch turned over; throttle turns the throttle's mode. False for no setting of that name.
 bool AdjustHelmSetting(HelmSettings &settings, std::string_view name, int direction);
+
+// The number setting of the field's name as the player typed it, with a decimal point or comma, held
+// within its bounds. False, changing nothing, for no such setting or what is not a number.
+bool TypeHelmSetting(HelmSettings &settings, std::string_view name, std::string_view typed);
 } // namespace Manifest::Client

@@ -21,6 +21,7 @@
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
+#include <manifest/client/ShipCameras.h>
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
@@ -281,6 +282,18 @@ void RegisterTypes()
 		    .Field<&HelmSettings::thrustScale>("thrustScale", kSaved)
 		    .Field<&HelmSettings::deadZone>("deadZone", kSaved)
 		    .Field<&HelmSettings::curve>("curve", kSaved);
+		RegisterType<FixedView>("Manifest.Client.FixedView")
+		    .Field<&FixedView::name>("name", kSaved)
+		    .Field<&FixedView::eye>("eye", kSaved)
+		    .Field<&FixedView::focus>("focus", kSaved)
+		    .Field<&FixedView::panDegrees>("panDegrees", kSaved)
+		    .Field<&FixedView::panArc>("panArc", kSaved)
+		    .Field<&FixedView::cycle>("cycle", kSaved);
+		RegisterType<ShipCameras>("Manifest.Client.ShipCameras")
+		    .Field<&ShipCameras::follow>("follow", kSaved)
+		    .Field<&ShipCameras::lookAhead>("lookAhead", kSaved)
+		    .Field<&ShipCameras::seat>("seat", kSaved)
+		    .Field<&ShipCameras::views>("views", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);

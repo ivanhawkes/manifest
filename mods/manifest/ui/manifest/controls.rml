@@ -4,8 +4,8 @@
 	<link type="text/rcss" href="/ui/base.rcss"/>
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
-<!-- The controls screen (docs/client.md, "The helm"): the helm's settings, each changed at a press and
-     kept in the player's settings at once. -->
+<!-- The controls screen (docs/client.md, "The helm"): the helm's settings, each changed at a press, or
+     typed into its box, and kept in the player's settings at once. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -32,7 +32,7 @@
 			</tr>
 			<tr>
 				<td class="setting">[[manifest.controls.rampSeconds]]</td>
-				<td><span id="rampSeconds">{{controls.rampSeconds | decimal(2)}}</span> s</td>
+				<td><input type="text" class="setting" id="rampSeconds" data-attr-value="controls.rampSeconds | decimal(2)" data-event-change="typeControl('rampSeconds', ev.value, ev.linebreak)" data-event-blur="enterControl()"/> s</td>
 				<td class="actions">
 					<button id="rampSeconds-less" data-event-click="control('rampSeconds', -1)">-</button>
 					<button id="rampSeconds-more" data-event-click="control('rampSeconds', 1)">+</button>
@@ -50,7 +50,7 @@
 			</tr>
 			<tr>
 				<td class="setting">[[manifest.controls.rotationScale]]</td>
-				<td><span id="rotationScale">{{controls.rotationScale | decimal(2)}}</span></td>
+				<td><input type="text" class="setting" id="rotationScale" data-attr-value="controls.rotationScale | decimal(2)" data-event-change="typeControl('rotationScale', ev.value, ev.linebreak)" data-event-blur="enterControl()"/></td>
 				<td class="actions">
 					<button id="rotationScale-less" data-event-click="control('rotationScale', -1)">-</button>
 					<button id="rotationScale-more" data-event-click="control('rotationScale', 1)">+</button>
@@ -58,7 +58,7 @@
 			</tr>
 			<tr>
 				<td class="setting">[[manifest.controls.thrustScale]]</td>
-				<td><span id="thrustScale">{{controls.thrustScale | decimal(2)}}</span></td>
+				<td><input type="text" class="setting" id="thrustScale" data-attr-value="controls.thrustScale | decimal(2)" data-event-change="typeControl('thrustScale', ev.value, ev.linebreak)" data-event-blur="enterControl()"/></td>
 				<td class="actions">
 					<button id="thrustScale-less" data-event-click="control('thrustScale', -1)">-</button>
 					<button id="thrustScale-more" data-event-click="control('thrustScale', 1)">+</button>
@@ -66,7 +66,7 @@
 			</tr>
 			<tr>
 				<td class="setting">[[manifest.controls.deadZone]]</td>
-				<td><span id="deadZone">{{controls.deadZone | decimal(2)}}</span></td>
+				<td><input type="text" class="setting" id="deadZone" data-attr-value="controls.deadZone | decimal(2)" data-event-change="typeControl('deadZone', ev.value, ev.linebreak)" data-event-blur="enterControl()"/></td>
 				<td class="actions">
 					<button id="deadZone-less" data-event-click="control('deadZone', -1)">-</button>
 					<button id="deadZone-more" data-event-click="control('deadZone', 1)">+</button>
@@ -74,7 +74,7 @@
 			</tr>
 			<tr>
 				<td class="setting">[[manifest.controls.curve]]</td>
-				<td><span id="curve">{{controls.curve | decimal(2)}}</span></td>
+				<td><input type="text" class="setting" id="curve" data-attr-value="controls.curve | decimal(2)" data-event-change="typeControl('curve', ev.value, ev.linebreak)" data-event-blur="enterControl()"/></td>
 				<td class="actions">
 					<button id="curve-less" data-event-click="control('curve', -1)">-</button>
 					<button id="curve-more" data-event-click="control('curve', 1)">+</button>

@@ -55,7 +55,8 @@ an event, which calls the model.
 | `servers` | The [server picker](#choosing-a-server): the servers the player saved, by name and endpoint, each with *Connect* and *Remove*; a server saved by its name, host:port, key and the player's token; *Play here alone*. Shown first when the command line names no server and no scenario |
 
 Every screen but the start and the server picker shows the day and the last request's answer, in the player's words. The
-navigation buttons change screen, and Escape goes back to the company's. A frame gives the journey's
+navigation buttons change screen, and Escape goes back to the company's, or at the helm shows and hides the
+screen. A frame gives the journey's
 fast-forward 4 ms (`ClientModel::FastForward`), then takes the shell's snapshots again
 (`Shell::Resync`).
 
@@ -172,15 +173,21 @@ station (`Travel` from the helm, an approach by hand), *Auto-dock* and *Leave th
   back* or a stick pushed past 80% of its travel takes the helm again (`TakeBack`), the berth kept.
 - **Settings** (`HelmSettings`): the `controls` screen sets the throttle's mode and ramp time (2 s),
   its axis inverted, pitch inverted, the rotation and thrust scales (0.1 to 2, 1), the dead zone (0.1)
-  and the curve (1 to 3, 1), each saved at the press under `helm.*` in
+  and the curve (1 to 3, 1), a number a hundredth at a press (the ramp a tenth of a second) or typed into
+  its box, taken by Enter or on leaving it, and each saved at once under `helm.*` in
   `$XDG_CONFIG_HOME/manifest/settings.yaml` and read as the client starts; a value out of bounds or not
   read is its default, with a warning. The bindings themselves are changed with the console's `bind`.
 
 *View.* `HelmView` builds, while a helm is held, scene proxies of the flown ship (the cooked hauler's
 model scaled to its hull), the station's decks and piers as boxes and the ships within 5 km as boxes,
-and puts the engine's pilot camera on the ship: a chase camera and a cockpit one, the view button
-changing between them. They are taken away when the helm is left. The scene has a sun and a sky, since
-the stations are far from its lamp. The berths are not drawn: the HUD's bearing and limits guide the
+and puts the engine's pilot camera on the ship. The view button (Create, V, or *Change view* on the HUD)
+goes round the common views: follow, cockpit, a side view and a slow orbit. `camera view <name>` in the
+console shows any of them and the rest (`pursuit`, `window` at the cockpit's side, `far` and `bow`),
+`camera pan <degrees a second>` pans a fixed view at that speed, either way, 0 holding it, and `camera` lists
+them. Where each stands is the ship's to author, in shares of its length: `mods/manifest/cameras/<hull>.yaml`,
+or `default.yaml` for a hull with none ([D-180](decision-ledger.md#d-180)). The screen shown is put away as the
+helm is taken, and Escape or the HUD's button shows and hides it. The proxies are taken away when
+the helm is left. The scene has a sun and a sky, since the stations are far from its lamp. The berths are not drawn: the HUD's bearing and limits guide the
 landing.
 
 ### Saves
@@ -391,7 +398,7 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
   `ClientGame.h`, its screens on the shell.
 - `mods/manifest/ui/manifest/` and `mods/manifest/scene/main.yaml`: the documents and the scene.
 - `source/apps/client/HelmView.h` (the helm's scene and cameras) and `include/manifest/client/PilotInput.h`,
-  `HelmReadout.h`, `HelmSettings.h` (the helm's input, readout and settings), `Prediction.h` (a ship flown on a server, predicted).
+  `HelmReadout.h`, `HelmSettings.h`, `ShipCameras.h` (the helm's input, readout, settings and views), `Prediction.h` (a ship flown on a server, predicted).
 - `source/apps/client/tests/ScreensTests.cpp`, `StringsTests.cpp`, `client-smoke.sh` and
   `client-serve.sh`: the screens check, the languages' check, the smoke run and server play.
 - `mods/manifest/strings/<tag>/`: the four languages' tables.

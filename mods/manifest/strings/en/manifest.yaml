@@ -117,9 +117,11 @@ manifest:
     autoDocking: "The docks are flying the ship in. Press auto-dock again, or push a stick, to take it back."
     autoDock: "Auto-dock"
     takeBack: "Take the helm back"
+    changeView: "Change view"
+    turnScreen: "Show or hide the screens (Escape)"
   controls:
     title: "Controls"
-    intro: "How the helm flies, kept in your settings. A held throttle stays where you leave it: a gamepad's R2 and L2 move it, the further pressed the faster, the d-pad's up and down step it a quarter and its left stops it. An absolute throttle follows a flight throttle's axis."
+    intro: "How the helm flies, kept in your settings. A held throttle stays where you leave it: a gamepad's R2 and L2 move it, the further pressed the faster, the d-pad's up and down step it a quarter and its left stops it. An absolute throttle follows a flight throttle's axis. A number is changed a step at a press, or typed into its box and entered."
     throttle: "Throttle"
     held: "held"
     absolute: "absolute"

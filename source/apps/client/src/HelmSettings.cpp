@@ -11,6 +11,7 @@
 #include <string>
 
 #include <jettison/core/Config.h>
+#include <jettison/core/Text.h>
 
 #include <manifest/host/Locations.h>
 
@@ -18,7 +19,8 @@ namespace Manifest::Client
 {
 namespace
 {
-// A number setting: its key's last segment, its field, its bounds and the step a press moves it by.
+// A number setting: its key's last segment, its field, its bounds and how many of a press's steps are
+// in one: hundredths, a ramp's seconds tenths.
 // The ramp from a quarter of a second, a twitch, to ten, a liner's; the scales from a tenth, fine
 // work at a berth, to double; the dead zone to half a stick's travel; the curve from linear to cubed.
 struct Range
@@ -27,15 +29,15 @@ struct Range
 	double HelmSettings::*field;
 	double least;
 	double most;
-	double step;
+	double steps;
 };
 
 constexpr std::array kRanges{
-    Range{"rampSeconds", &HelmSettings::rampSeconds, 0.25, 10.0, 0.25},
-    Range{"rotationScale", &HelmSettings::rotationScale, 0.1, 2.0, 0.1},
-    Range{"thrustScale", &HelmSettings::thrustScale, 0.1, 2.0, 0.1},
-    Range{"deadZone", &HelmSettings::deadZone, 0.0, 0.5, 0.05},
-    Range{"curve", &HelmSettings::curve, 1.0, 3.0, 0.25}};
+    Range{"rampSeconds", &HelmSettings::rampSeconds, 0.25, 10.0, 10.0},
+    Range{"rotationScale", &HelmSettings::rotationScale, 0.1, 2.0, 100.0},
+    Range{"thrustScale", &HelmSettings::thrustScale, 0.1, 2.0, 100.0},
+    Range{"deadZone", &HelmSettings::deadZone, 0.0, 0.5, 100.0},
+    Range{"curve", &HelmSettings::curve, 1.0, 3.0, 100.0}};
 
 struct Switch
 {
@@ -147,10 +149,27 @@ bool AdjustHelmSetting(HelmSettings &settings, std::string_view name, int direct
 	if (range == kRanges.end())
 		return false;
 
-	// On the step's grid, so tenths added up stay tenths.
+	// On the steps' grid, so hundredths added up stay hundredths.
 	double &value = settings.*range->field;
-	const double steps = std::round(value / range->step) + (direction > 0 ? 1.0 : -1.0);
-	value = std::clamp(steps * range->step, range->least, range->most);
+	const double step = std::round(value * range->steps) + (direction > 0 ? 1.0 : -1.0);
+	value = std::clamp(step / range->steps, range->least, range->most);
+	return true;
+}
+
+
+bool TypeHelmSetting(HelmSettings &settings, std::string_view name, std::string_view typed)
+{
+	const auto range = std::ranges::find(kRanges, name, &Range::name);
+	if (range == kRanges.end())
+		return false;
+
+	// French and German write a decimal comma.
+	std::string text{typed};
+	std::ranges::replace(text, ',', '.');
+	const std::optional<double> value = Jettison::Core::ParseNumber<double>(text);
+	if (!value || !std::isfinite(*value))
+		return false;
+	settings.*range->field = std::clamp(*value, range->least, range->most);
 	return true;
 }
 } // namespace Manifest::Client

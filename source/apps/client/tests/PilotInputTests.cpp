@@ -446,21 +446,43 @@ TEST_CASE("The controls screen's presses step each setting within its bounds and
 {
 	using Manifest::Client::AdjustHelmSetting;
 	HelmSettings settings;
-	for (int press = 0; press < 15; ++press)
+	CHECK(AdjustHelmSetting(settings, "rotationScale", 1));
+	CHECK(settings.rotationScale == 1.01);
+	for (int press = 0; press < 105; ++press)
 		CHECK(AdjustHelmSetting(settings, "rotationScale", 1));
-	CHECK(settings.rotationScale == doctest::Approx(2.0));
-	for (int press = 0; press < 25; ++press)
+	CHECK(settings.rotationScale == 2.0);
+	for (int press = 0; press < 195; ++press)
 		CHECK(AdjustHelmSetting(settings, "rotationScale", -1));
-	CHECK(settings.rotationScale == doctest::Approx(0.1));
+	CHECK(settings.rotationScale == 0.1);
 	CHECK(AdjustHelmSetting(settings, "curve", 1));
-	CHECK(settings.curve == doctest::Approx(1.25));
+	CHECK(settings.curve == 1.01);
 	CHECK(AdjustHelmSetting(settings, "deadZone", -1));
-	CHECK(settings.deadZone == doctest::Approx(0.05));
+	CHECK(settings.deadZone == 0.09);
+	CHECK(AdjustHelmSetting(settings, "rampSeconds", 1));
+	CHECK(settings.rampSeconds == 2.1);
 	CHECK(AdjustHelmSetting(settings, "invertPitch", 1));
 	CHECK(settings.invertPitch);
 	CHECK(AdjustHelmSetting(settings, "throttle", 1));
 	CHECK(settings.absoluteThrottle);
 	CHECK_FALSE(AdjustHelmSetting(settings, "warp", 1));
+}
+
+
+TEST_CASE("A setting typed is taken within its bounds, with a point or a comma, and nothing else is")
+{
+	using Manifest::Client::TypeHelmSetting;
+	HelmSettings settings;
+	CHECK(TypeHelmSetting(settings, "rotationScale", "0.87"));
+	CHECK(settings.rotationScale == 0.87);
+	CHECK(TypeHelmSetting(settings, "thrustScale", "1,25"));
+	CHECK(settings.thrustScale == 1.25);
+	CHECK(TypeHelmSetting(settings, "curve", "40"));
+	CHECK(settings.curve == 3.0);
+	const HelmSettings before = settings;
+	for (const char *pTyped : {"", "fast", "0.5x", "nan", "inf"})
+		CHECK_FALSE(TypeHelmSetting(settings, "deadZone", pTyped));
+	CHECK_FALSE(TypeHelmSetting(settings, "invertPitch", "1"));
+	CHECK(settings == before);
 }
 
 

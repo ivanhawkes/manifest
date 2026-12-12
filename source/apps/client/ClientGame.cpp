@@ -297,6 +297,20 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    if (arguments.size() == kOperands)
 			    Control(Text(arguments), static_cast<int>(Number(arguments.subspan(1)).value_or(0)));
 	    });
+	data.BindEvent(
+	    "typeControl",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 3;
+		    if (arguments.size() != kOperands)
+			    return;
+		    TypeControl(Text(arguments), Text(arguments.subspan(1)));
+		    if (Flag(arguments.subspan(2)))
+			    EnterControl();
+	    });
+	data.BindEvent("enterControl", [this](Arguments) { EnterControl(); });
+	data.BindEvent("turnScreen", [this](Arguments) { TurnScreen(); });
+	data.BindEvent("changeView", [this](Arguments) { m_helmView.TurnView(); });
 
 	// Coming in to the station it flies by, by hand: Travel from the helm to it, which the docks clamp
 	// the ship at its pad for once the pilot has set it down within the limits.
@@ -689,7 +703,7 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	if (m_pilotInput->AssistToggled(input))
 		m_assist = !m_assist;
 	if (m_pilotInput->ViewToggled(input))
-		m_helmView.ToggleView();
+		m_helmView.TurnView();
 	Jettison::Physics::FlightControls controls =
 	    m_smokeControls ? *m_smokeControls : m_pilotInput->Read(input, seconds);
 	controls.assist = m_assist;
@@ -699,8 +713,31 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 
 void ClientGame::Control(std::string_view name, int direction)
 {
-	if (!AdjustHelmSetting(m_controls, name, direction))
+	if (AdjustHelmSetting(m_controls, name, direction))
+		KeepControls();
+}
+
+
+void ClientGame::TypeControl(std::string name, std::string typed)
+{
+	m_typedControl.emplace(std::move(name), std::move(typed));
+}
+
+
+void ClientGame::EnterControl()
+{
+	const auto entered = std::exchange(m_typedControl, std::nullopt);
+	if (!entered)
 		return;
+	if (TypeHelmSetting(m_controls, entered->first, entered->second))
+		KeepControls();
+	else
+		m_pData->Changed("controls"); // Its box shows the setting again, not what was typed.
+}
+
+
+void ClientGame::KeepControls()
+{
 	m_pData->Changed("controls");
 	if (m_pilotInput)
 		m_pilotInput->SetSettings(m_controls);
@@ -783,11 +820,27 @@ void ClientGame::Present()
 	}
 	if (m_helm.held != m_pUi->IsShown(Document(kHelm)))
 	{
+		// The screen shown gives way to the view, which it would cover, until the helm is left.
 		if (m_helm.held)
+		{
 			m_pUi->Show(Document(kHelm));
+			m_pUi->Hide(Document(m_shown));
+		}
 		else
+		{
 			m_pUi->Hide(Document(kHelm));
+			m_pUi->Show(Document(m_shown));
+		}
 	}
+}
+
+
+void ClientGame::TurnScreen()
+{
+	if (m_pUi->IsShown(Document(m_shown)))
+		m_pUi->Hide(Document(m_shown));
+	else
+		m_pUi->Show(Document(m_shown));
 }
 
 
@@ -849,6 +902,13 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 		        Jettison::Core::Severity::Info, kClient, "{} {}: {}", m_shown, arguments.front(), text);
 	    });
 	console.RegisterCommand(
+	    "camera",
+	    "camera view <name>: see the ship flown by a view of its own; camera pan <degrees a second>: "
+	    "pan a "
+	    "fixed view, either way, 0 to hold it; camera: list the views",
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
+	    { Camera(arguments); });
+	console.RegisterCommand(
 	    "found",
 	    "found <company name> <ship name>: name your company and its ship and start trading, as the "
 	    "start screen does",
@@ -867,6 +927,33 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 			        std::format("found: refused, {}", Jettison::Reflect::EnumName(receipt.result))};
 		    Present();
 	    });
+}
+
+
+void ClientGame::Camera(std::span<const std::string> arguments)
+{
+	std::string views = std::format("{}, {}", kFollowView, kCockpitView);
+	for (const FixedView &view : m_helmView.Cameras().views)
+		views += ", " + view.name;
+	if (arguments.empty())
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Info, kClient, "camera: {}, of {}", m_helmView.View(), views);
+		return;
+	}
+	if (arguments.size() == 2 && arguments[0] == "view")
+	{
+		if (!m_helmView.SetView(arguments[1]))
+			throw std::runtime_error{std::format("camera: no view '{}', of {}", arguments[1], views)};
+		return;
+	}
+	const std::optional<double> degrees = arguments.size() == 2 && arguments[0] == "pan"
+	                                          ? Jettison::Core::ParseNumber<double>(arguments[1])
+	                                          : std::nullopt;
+	if (!degrees || !std::isfinite(*degrees))
+		throw std::runtime_error{"usage: camera [view <name> | pan <degrees a second>]"};
+	if (!m_helmView.SetPan(*degrees))
+		throw std::runtime_error{std::format("camera: the {} view does not pan", m_helmView.View())};
 }
 
 
@@ -920,8 +1007,7 @@ void ClientGame::DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App:
 	{
 		if (!m_model || m_pRemote != nullptr)
 			return false;
-		if ((m_helmView.View() == Jettison::Scene::PilotView::Cockpit) != cockpit)
-			m_helmView.ToggleView();
+		(void)m_helmView.SetView(cockpit ? kCockpitView : kFollowView);
 		m_smokeLands = cockpit;
 		m_smokeFrom.reset();
 		return true;
@@ -1025,6 +1111,10 @@ bool ClientGame::SmokeFlies(Jettison::App::Shell &shell)
 		return true;
 	}
 	m_smokeControls = Jettison::Physics::FlightControls{};
+
+	// Until the ship it flies is drawn, which the stage waits on and the watchdog ends.
+	if (!m_helmView.ShipPosed(shell.Scene().Registry()))
+		return true;
 	if (!m_smokeLands)
 		return false;
 
@@ -1044,6 +1134,11 @@ bool ClientGame::SmokeFlies(Jettison::App::Shell &shell)
 
 bool ClientGame::Back(Jettison::App::Shell & /*shell*/)
 {
+	if (m_helm.held)
+	{
+		TurnScreen();
+		return true;
+	}
 	if (m_shown == kStart || m_shown == kCompany || m_shown == kServers)
 		return false;
 	Show(kCompany);

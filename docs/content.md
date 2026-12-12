@@ -36,9 +36,9 @@ build.
 ```mermaid
 flowchart LR
     src["data/*.yaml<br/>(authored)"] -->|"data/build.sh<br/>(manifest_data)"| defs["definitions/<br/>one record per file"]
-    defs --> mod["mods/manifest/<br/>mod.yaml, defs/ (definitions,<br/>scenarios), scene, ui, strings (manifest_mod)"]
+    defs --> mod["mods/manifest/<br/>mod.yaml, defs/ (definitions,<br/>scenarios), scene, ui, strings, cameras (manifest_mod)"]
     scen["data/scenarios/*.yaml"] --> mod
-    ui["mods/manifest/scene, ui, strings<br/>(the graphical client's)"] --> mod
+    ui["mods/manifest/scene, ui, strings, cameras<br/>(the graphical client's)"] --> mod
     mod -->|"manifest-validate,<br/>each scenario"| vmod["manifest_validate_mod"]
     mod -->|"jettison_add_pack"| pack["manifest.pack<br/>(manifest_pack)"]
     pack -->|"manifest-validate,<br/>compare manifests"| vpack["manifest_validate_pack"]

@@ -14,6 +14,7 @@ manifest_add_module(client_model
 		include/manifest/client/PilotInput.h
 		include/manifest/client/Prediction.h
 		include/manifest/client/ServerPicker.h
+		include/manifest/client/ShipCameras.h
 	SOURCES
 		src/ClientModel.cpp
 		src/HelmReadout.cpp
@@ -21,10 +22,12 @@ manifest_add_module(client_model
 		src/PilotInput.cpp
 		src/Prediction.cpp
 		src/ServerPicker.cpp
+		src/ShipCameras.cpp
 	TESTS
 		tests/ClientModelTests.cpp
 		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp
+		tests/ShipCamerasTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock
 		Jettison::Input
@@ -36,6 +39,7 @@ manifest_add_module(client_model
 		Jettison::Reflect
 		Jettison::Serialise
 		Jettison::Time
+		Jettison::Vfs
 )
 if(TARGET manifest_client_model_tests)
 	target_compile_definitions(manifest_client_model_tests PRIVATE

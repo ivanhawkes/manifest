@@ -9,6 +9,8 @@
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/Input.h>
 
 #include <jettison/app/Fonts.h>
 #include <jettison/host/Session.h>
@@ -113,11 +115,38 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	REQUIRE(game.Press("nav-controls"));
 	ui.Update(0.0);
 	CHECK(game.Shown() == ClientGame::kControls);
-	const Jettison::Ui::DocumentHandle controls = game.Document(ClientGame::kControls);
-	CHECK(ui.ElementText(controls, "rotationScale") == "1.00");
+	Rml::Element *pScale = nullptr;
+	for (int at = 0; at < ui.Context().GetNumDocuments() && pScale == nullptr; ++at)
+		pScale = ui.Context().GetDocument(at)->GetElementById("rotationScale");
+	REQUIRE(pScale != nullptr);
+	const auto shown = [&] { return pScale->GetAttribute<Rml::String>("value", ""); };
+	CHECK(shown() == "1.00");
 	REQUIRE(game.Press("rotationScale-more"));
 	ui.Update(0.0);
-	CHECK(ui.ElementText(controls, "rotationScale") == "1.10");
+	CHECK(shown() == "1.01");
+
+	// Typed over, it is the setting once entered, by Enter or by leaving the box; what is no number
+	// leaves the setting, and its box shows it again.
+	const auto type = [&](const char *pText)
+	{
+		REQUIRE(pScale->Focus());
+		(void)ui.Context().ProcessKeyDown(Rml::Input::KI_A, Rml::Input::KM_CTRL);
+		(void)ui.Context().ProcessTextInput(Rml::String{pText});
+		ui.Update(0.0);
+		CHECK(shown() == pText);
+	};
+	type("0,876");
+	(void)ui.Context().ProcessKeyDown(Rml::Input::KI_RETURN, 0);
+	ui.Update(0.0);
+	CHECK(shown() == "0.88");
+	type("1.5");
+	pScale->Blur();
+	ui.Update(0.0);
+	CHECK(shown() == "1.50");
+	type("fast");
+	pScale->Blur();
+	ui.Update(0.0);
+	CHECK(shown() == "1.50");
 
 	// The ship's least margin and its thrust changed, which the world hears of once they are applied.
 	game.Show(ClientGame::kAutopilot);
@@ -597,6 +626,15 @@ TEST_CASE("The helm's HUD shows the ship's speed and berth while the player hold
 	redraw();
 	REQUIRE(game.Model()->AtHelm());
 	CHECK(ui.IsShown(helm));
+
+	// The screen it was taken from gives way to the view, until it is asked for.
+	const Jettison::Ui::DocumentHandle travel = game.Document(ClientGame::kTravel);
+	CHECK_FALSE(ui.IsShown(travel));
+	REQUIRE(game.Press("turn-screen"));
+	CHECK(ui.IsShown(travel));
+	REQUIRE(game.Press("turn-screen"));
+	CHECK_FALSE(ui.IsShown(travel));
+
 	// Each of a pair of spans is in the document, and RmlUi hides the one its condition refuses.
 	const auto shown = [&](std::string_view id)
 	{
@@ -639,6 +677,7 @@ TEST_CASE("The helm's HUD shows the ship's speed and berth while the player hold
 	redraw();
 	CHECK_FALSE(game.Model()->AtHelm());
 	CHECK_FALSE(ui.IsShown(helm));
+	CHECK(ui.IsShown(travel));
 	CHECK(ui.Problems() == 0);
 }
 

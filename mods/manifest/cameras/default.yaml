@@ -1,0 +1,27 @@
+version: 1
+# Where a ship is seen from while it is flown (docs/client.md, "The helm"), in shares of its length in its
+# own axes: right, up, and astern, its nose at about -0.5. A hull with a cameras/<hull>.yaml of its own uses
+# that in place of this whole file; every ship is drawn as the one hauler today, so this serves them all.
+#
+#   follow, lookAhead  The follow camera, and how far ahead of the ship it looks.
+#   seat               The pilot's eye in the cockpit.
+#   views              The fixed views outside: the camera's place (eye), what it looks at and pans about
+#                      (focus), the pan in degrees a second, over panArc degrees to each side or, with none,
+#                      all the way round. cycle puts one in the view button's turn, after follow and cockpit;
+#                      the console's "camera view <name>" reaches every one.
+follow: [0, 0.4, 1.8]
+lookAhead: 3
+seat: [0, 0.085, -0.4]
+views:
+  # The whole ship broadside on, a little ahead of the beam.
+  - {name: side, eye: [1.15, 0.16, -0.35], focus: [0, 0, -0.03], cycle: true}
+  # Slowly all the way round.
+  - {name: orbit, eye: [0, 0.45, 1.5], panDegrees: 12, cycle: true}
+  # Low and close off the quarter, the engines filling the near side of the frame.
+  - {name: pursuit, eye: [0.4, 0.14, 0.95], focus: [0, 0.04, -0.6]}
+  # In at the cockpit's side window.
+  - {name: window, eye: [0.3, 0.07, -0.56], focus: [0, 0.02, -0.4]}
+  # A long shot from abeam, drifting past.
+  - {name: far, eye: [3.4, 0.45, -0.9], panDegrees: 2, panArc: 35}
+  # From ahead, over the bow, as she comes on.
+  - {name: bow, eye: [0.45, 0.2, -1.1], focus: [0, 0, -0.15]}

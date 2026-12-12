@@ -116,9 +116,11 @@ manifest:
     autoDocking: "Die Docks fliegen das Schiff ein. Erneut Auto-Andocken drücken oder einen Stick bewegen, um es zurückzunehmen."
     autoDock: "Auto-Andocken"
     takeBack: "Steuer zurücknehmen"
+    changeView: "Ansicht wechseln"
+    turnScreen: "Bildschirme ein- oder ausblenden (Esc)"
   controls:
     title: "Steuerung"
-    intro: "Wie das Steuer fliegt, in Ihren Einstellungen gespeichert. Gehaltener Schub bleibt, wo Sie ihn lassen: R2 und L2 verändern ihn, je tiefer gedrückt, desto schneller, das Steuerkreuz oben und unten ändert ihn um ein Viertel und links stoppt ihn. Absoluter Schub folgt der Achse eines Schubhebels."
+    intro: "Wie das Steuer fliegt, in Ihren Einstellungen gespeichert. Gehaltener Schub bleibt, wo Sie ihn lassen: R2 und L2 verändern ihn, je tiefer gedrückt, desto schneller, das Steuerkreuz oben und unten ändert ihn um ein Viertel und links stoppt ihn. Absoluter Schub folgt der Achse eines Schubhebels. Eine Zahl ändert sich mit jedem Druck um eine Stufe oder wird in ihr Feld eingegeben und bestätigt."
     throttle: "Schub"
     held: "gehalten"
     absolute: "absolut"

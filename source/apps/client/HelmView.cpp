@@ -1,21 +1,28 @@
 #include "HelmView.h"
 
 #include <algorithm>
-#include <cstdint>
+#include <exception>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
 
+#include <jettison/animation/Components.h>
+#include <jettison/animation/Rig.h>
+#include <jettison/core/Log.h>
 #include <jettison/dock/Docks.h>
+#include <jettison/resource/ResourceManager.h>
 #include <jettison/scene/Scene.h>
 #include <jettison/scene/Shape.h>
 #include <jettison/sim/Snapshot.h>
 
 #include <manifest/remote/Protocol.h>
 #include <manifest/world/State.h>
+
+#include "src/ClientLog.h"
 
 namespace Manifest::Client
 {
@@ -39,12 +46,6 @@ constexpr double kNearbyMetres = 5000.0;
 // chase and the seat, in seconds.
 constexpr double kPilotTransition = 1.0;
 constexpr double kViewTransition = 0.6;
-
-// The camera's places, in shares of the ship's length, so a skiff and a hauler are watched alike: the
-// chase camera behind and above, looking ahead of it; the seat above the middle and forward of it.
-constexpr glm::dvec3 kChaseOffset{0.0, 0.4, 1.8};
-constexpr double kChaseLookAhead = 3.0;
-constexpr glm::dvec3 kSeat{0.0, 0.1, -0.15};
 
 // The boxes' colours: a deck, a pier, and a ship that is not the player's, which is the ground
 // sample's rover orange.
@@ -105,7 +106,7 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 	const entt::entity ship = model.AtHelm() || model.AutoDocking() ? model.ShipEntity() : entt::null;
 	const entt::entity station = ship != entt::null ? model.StationEntity() : entt::null;
 	if (m_built && (ship != m_ship || station != m_station))
-		Clear(scene, camera);
+		Clear(shell.Scene(), camera);
 	const Manifest::Travel::Fleet *pFleet = model.Fleet();
 	if (ship == entt::null || pFleet == nullptr)
 		return;
@@ -131,15 +132,34 @@ void HelmView::Build(
 	m_ship = ship;
 	m_station = station;
 	m_length = pHull->length;
+	try
+	{
+		m_cameras = ReadShipCameras(shell.Assets(), vehicle->definition);
+	}
+	catch (const std::exception &error)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Warning, kClient, "The ship is seen by its plain views alone: {}",
+		    error.what());
+		m_cameras = {};
+	}
+	if (!SetView(m_view))
+		(void)SetView(kFollowView);
 
 	// The ship's own model on its proxy, sized to its hull.
 	m_shipProxy = MakeProxy(scene, ship, glm::vec3{1.0f});
 	Scene::MeshComponent model;
 	model.model = kShipModel;
 	m_parts.push_back(m_shipProxy);
-	m_parts.push_back(MakePart(
+
+	// A model is drawn once its rig poses it, which a built entity is given here, as the scene's own
+	// are as its file loads.
+	const auto rig = shell.Resources().Load<Jettison::Animation::Rig>(model.model);
+	m_shipModel = MakePart(
 	    scene, m_shipProxy, glm::dvec3{0.0}, glm::vec3{static_cast<float>(m_length / kModelLength)},
-	    std::move(model)));
+	    std::move(model));
+	scene.emplace<Scene::RigComponent>(m_shipModel, rig);
+	m_parts.push_back(m_shipModel);
 
 	// The station's decks and piers as boxes, on its proxy, which turns with it.
 	const auto *platform = world.valid(station) ? world.try_get<Dock::Platform>(station) : nullptr;
@@ -162,11 +182,19 @@ void HelmView::Build(
 }
 
 
-void HelmView::Clear(entt::registry &scene, entt::entity camera)
+bool HelmView::ShipPosed(const entt::registry &scene) const
 {
+	return scene.valid(m_shipModel) &&
+	       scene.all_of<Jettison::Animation::SkeletonComponent>(m_shipModel);
+}
+
+
+void HelmView::Clear(Scene::Scene &shown, entt::entity camera)
+{
+	entt::registry &scene = shown.Registry();
 	for (const entt::entity part : m_parts)
 		if (scene.valid(part))
-			scene.destroy(part);
+			shown.Destroy(part);
 	for (const auto &[ship, proxy] : m_nearby)
 		if (scene.valid(proxy))
 			scene.destroy(proxy);
@@ -188,14 +216,35 @@ void HelmView::Forget()
 	m_ship = entt::null;
 	m_station = entt::null;
 	m_shipProxy = entt::null;
+	m_shipModel = entt::null;
 	m_stationProxy = entt::null;
 	m_built = false;
 }
 
 
-void HelmView::ToggleView()
+void HelmView::TurnView()
 {
-	m_view = m_view == Scene::PilotView::Chase ? Scene::PilotView::Cockpit : Scene::PilotView::Chase;
+	(void)SetView(NextView(m_cameras, m_view));
+}
+
+
+bool HelmView::SetView(std::string_view name)
+{
+	const FixedView *pFixed = FindView(m_cameras, name);
+	if (pFixed == nullptr && name != kFollowView && name != kCockpitView)
+		return false;
+	m_view = name;
+	m_panDegrees = pFixed != nullptr ? pFixed->panDegrees : 0.0;
+	return true;
+}
+
+
+bool HelmView::SetPan(double degrees)
+{
+	if (FindView(m_cameras, m_view) == nullptr)
+		return false;
+	m_panDegrees = degrees;
+	return true;
 }
 
 
@@ -262,31 +311,45 @@ void HelmView::PlaceCamera(entt::registry &scene, entt::entity camera)
 		return;
 	const auto *pose = scene.try_get<Scene::CameraPoseComponent>(camera);
 	auto *pilot = scene.try_get<Scene::PilotCameraComponent>(camera);
-
-	// Eased from where the camera is now, so neither the taking of a helm nor a change of seat swings.
-	const auto from = [pose](double seconds)
-	{
-		return pose != nullptr ? Scene::CameraTransition{{pose->position, pose->orientation}, seconds}
-		                       : Scene::CameraTransition{};
-	};
-	if (pilot == nullptr)
+	const bool taken = pilot == nullptr;
+	if (taken)
 	{
 		pilot = &scene.emplace<Scene::PilotCameraComponent>(camera);
 		Scene::ChaseCameraSettings chase;
-		chase.offset = kChaseOffset * m_length;
-		chase.lookAhead = kChaseLookAhead * m_length;
+		chase.offset = m_cameras.follow * m_length;
+		chase.lookAhead = m_cameras.lookAhead * m_length;
 		pilot->chase = Scene::ChaseCamera{chase};
 		Scene::CockpitCameraSettings cockpit;
-		cockpit.eye = kSeat * m_length;
+		cockpit.eye = m_cameras.seat * m_length;
 		pilot->cockpit = Scene::CockpitCamera{cockpit};
-		pilot->view = m_view;
-		pilot->transition = from(kPilotTransition);
 	}
-	else if (pilot->view != m_view)
+	const FixedView *pFixed = FindView(m_cameras, m_view);
+	if (taken || m_placedView != m_view)
 	{
-		pilot->transition = from(kViewTransition);
-		pilot->view = m_view;
+		// Between the follow camera and the seat it is eased from where the camera is now, so neither
+		// the taking of a helm nor a change of seat swings; to and from a fixed view it cuts, as a film
+		// does, rather than fly through the ship.
+		const bool eased =
+		    pose != nullptr && pFixed == nullptr && (taken || pilot->view != Scene::PilotView::Mounted);
+		pilot->transition =
+		    eased
+		        ? Scene::
+		              CameraTransition{{pose->position, pose->orientation}, taken ? kPilotTransition : kViewTransition}
+		        : Scene::CameraTransition{};
+		pilot->view = pFixed != nullptr        ? Scene::PilotView::Mounted
+		              : m_view == kCockpitView ? Scene::PilotView::Cockpit
+		                                       : Scene::PilotView::Chase;
+		if (pFixed != nullptr)
+		{
+			Scene::MountedCameraSettings mounted;
+			mounted.eye = pFixed->eye * m_length;
+			mounted.focus = pFixed->focus * m_length;
+			mounted.panArc = glm::radians(pFixed->panArc);
+			pilot->mounted = Scene::MountedCamera{mounted};
+		}
+		m_placedView = m_view;
 	}
+	pilot->mounted.SetPanRate(glm::radians(m_panDegrees));
 	pilot->target = m_shipProxy;
 	pilot->frame = m_stationProxy;
 }

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <jettison/app/Game.h>
 #include <jettison/host/Session.h>
@@ -94,7 +95,8 @@ class ClientGame final : public Jettison::App::Game
 	// The scene is going: the helm's view made of it with it.
 	void SceneUnloading(Jettison::App::Shell &shell) override;
 
-	// Escape: a screen other than the company's goes back to it.
+	// Escape: a screen other than the company's goes back to it; at the helm, the screen that gave way
+	// to the view is shown over it, or put away again.
 	bool Back(Jettison::App::Shell &shell) override;
 
 	// screen <name> shows a screen and press <element> clicks one of the screen shown or the flight
@@ -103,9 +105,19 @@ class ClientGame final : public Jettison::App::Game
 	// starts them, as the start screen does.
 	void AddCommands(Jettison::Console::Console &console, Jettison::App::Shell &shell) override;
 
+	// The camera command's words: view <name>, pan <degrees a second>, or none, which lists the views.
+	// Throws std::runtime_error, which the console shows, for a view the ship has not or words it does
+	// not know.
+	void Camera(std::span<const std::string> arguments);
+
 	// A helm setting moved a step, or turned over (AdjustHelmSetting), flown by from now on and saved
 	// in the player's settings.
 	void Control(std::string_view name, int direction);
+
+	// What is being typed into a helm setting's box, taken (TypeHelmSetting) once it is entered: by
+	// Enter, or as the box is left.
+	void TypeControl(std::string name, std::string typed);
+	void EnterControl();
 
 	// A click on the element of the screen shown, or of the flight panel or the helm's; false for none.
 	bool Press(std::string_view element);
@@ -145,6 +157,12 @@ class ClientGame final : public Jettison::App::Game
 
   private:
 	void BindEvents(Jettison::Ui::DataModel &data);
+
+	// The screen shown put away, so the view is clear, or shown again.
+	void TurnScreen();
+
+	// The helm's settings as they now are, shown, flown by and saved in the player's settings.
+	void KeepControls();
 
 	// The server picker's actions, each refusal shown in its status line, and a connection it made
 	// taken once welcomed or dropped once refused, the world here played again.
@@ -211,6 +229,9 @@ class ClientGame final : public Jettison::App::Game
 	// helm's input was last read, which the held throttle moves by.
 	HelmSettings m_controls;
 	std::filesystem::path m_settingsFile;
+
+	// A setting's box typed in and not yet entered: the setting's name and its text.
+	std::optional<std::pair<std::string, std::string>> m_typedControl;
 	std::optional<std::chrono::steady_clock::time_point> m_polledAt;
 	bool m_assist{true};
 	bool m_helmContext{false};
