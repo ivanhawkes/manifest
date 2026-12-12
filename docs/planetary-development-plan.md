@@ -132,7 +132,7 @@ never for sale ([D-015](decision-ledger.md#d-015)).
 
 ## L04: private-port bookings and owner policy
 
-<a id="l04"></a>Queue: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md). A station's owner may set fees and shipping
+<a id="l04"></a>Queue: [L04](kanban/02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md). A station's owner may set fees and shipping
 priority and refuse rivals. That is the first lever of corporate power over shipping.
 
 ### Selected

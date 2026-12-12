@@ -22,7 +22,7 @@ players' governed regions refuse an unsolicited build.
 
 ## Must complete first
 
-[L04](p1-ft-l04-private-port-bookings.md). Settle the funded site, the deadline and salvage, and
+[L04](../../02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md). Settle the funded site, the deadline and salvage, and
 local delivery.
 
 **Plan:** [Planetary plan](../../../planetary-development-plan.md)

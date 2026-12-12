@@ -22,7 +22,7 @@ as the command's does.
 
 ## Must complete first
 
-[L04](../corporate-power/p1-ft-l04-private-port-bookings.md),
+[L04](../../02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md),
 [L05](../corporate-power/p1-ft-l05-corporate-port-construction.md). The tax settings send
 `Manifest.Trade.SetWageTax` (L29, [D-098](../../../decision-ledger.md#d-098)), and a gate's fare scale
 `Manifest.Travel.SetFareScale` (L35, [D-132](../../../decision-ledger.md#d-132)).

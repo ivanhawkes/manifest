@@ -324,7 +324,7 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
   with gates, [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Auctions of seized cargo: [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
-- Private-port bookings and owner access policy: [L04](kanban/01-to-do/corporate-power/p1-ft-l04-private-port-bookings.md).
+- Private-port bookings and owner access policy: [L04](kanban/02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md).
 - Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 
