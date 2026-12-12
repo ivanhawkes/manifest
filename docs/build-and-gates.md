@@ -265,7 +265,7 @@ the first step of the weekly module review, run over the whole repository from t
 
 ```bash
 python3 "$(scripts/lib/jettison.sh)/scripts/tidy.py" --root "$PWD" --sources 'source/.*\.(cpp|h)$' \
-  --jobs 24 --summary                                      # Lythir's width; the laptop's default is 2
+  --jobs 24 --summary                                      # Lythir's width
 ```
 
 The review's order (clang-tidy, the sanitisers, the local model, the fixes, then Codex) is Jettison's
@@ -274,11 +274,12 @@ The review's order (clang-tidy, the sanitisers, the local model, the fixes, then
 ### Machine-specific concurrency
 
 Concurrency is set per machine ([D-051](decision-ledger.md#d-051)). `ci.sh` and its tidy default
-to two workers each, the laptop's limit. On Lythir (12 cores, 24 threads) pass the machine's width:
+to 24 workers each, Lythir's width (12 cores, 24 threads), where almost every build runs. On the laptop
+pass its limit:
 
 ```bash
-CMAKE_BUILD_PARALLEL_LEVEL=24 CTEST_PARALLEL_LEVEL=24 MANIFEST_TIDY_JOBS=24 \
-  ./scripts/ci.sh --werror --tidy --log build/gate.log   # --tidy only for the weekly review's run
+CMAKE_BUILD_PARALLEL_LEVEL=2 CTEST_PARALLEL_LEVEL=2 MANIFEST_TIDY_JOBS=2 \
+  ./scripts/ci.sh --werror --log build/gate.log
 ```
 
 The three settings are independent. Read `MemAvailable` first: the memory a full-width run needs,

@@ -102,4 +102,5 @@ all but `host`;
 MIT licensed; see [LICENSE](LICENSE).
 
 Clang-tidy is opt-in locally (`./scripts/ci.sh --tidy`) and runs in the weekly module review, since it is expensive on the
-development laptop. CI enables it. Local builds default to two compile and test jobs.
+development laptop. CI enables it. Local builds default to 24 compile and test jobs, the development desktop's width; set
+`CMAKE_BUILD_PARALLEL_LEVEL` and `CTEST_PARALLEL_LEVEL` lower on a smaller machine.

@@ -13,9 +13,9 @@ balance=false
 full=false
 # The arguments as given, for the run that holds the lock: parsing below shifts them all away.
 arguments=("$@")
-# Keep local builds modest; CI can override these limits.
-export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
-export CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}"
+# Lythir's width, where almost every build runs (D-051); a smaller machine sets these lower.
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-24}"
+export CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-24}"
 while (($#)); do
   case "$1" in
     --werror) werror=ON ;;
@@ -198,7 +198,7 @@ run_tidy() {
   if "$tidy"; then
     stage 'clang-tidy (Manifest units, clang-debug database)'
     python3 "$jettison/scripts/tidy.py" --root "$PWD" --sources 'source/.*\.(cpp|h)$' \
-      --jobs "${MANIFEST_TIDY_JOBS:-2}"
+      --jobs "${MANIFEST_TIDY_JOBS:-24}"
   else
     skip clang-tidy 'no --tidy'
   fi
