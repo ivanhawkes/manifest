@@ -13,7 +13,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | --- | --- |
 | [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
 | [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
-| [L88](kanban/02-in-progress/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
+| [L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
 | [L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
 | [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
@@ -65,7 +65,10 @@ the selected rules above, settle what they left open. The numbers are best guess
 testing, in `balance.yaml`'s `expeditions`; what [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)
 built and what it leaves to [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) is in its card. L10
 settled what crossing a pair needs as [D-165](decision-ledger.md#d-165), and moved a government sponsor,
-cancellation, the deadline and the cap to [L88](kanban/02-in-progress/space/p2-ft-l88-expedition-sponsors-and-deadlines.md).
+cancellation, the deadline and the cap to [L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md),
+which built them as [D-168](decision-ledger.md#d-168): a government's equipment tendered and paid from the
+reserve, the deadline on the step clock, a paused project's work resumed where it stopped, and the cap
+raised by `Manifest.Company.RaiseExpeditionCap`.
 
 | Item | Rule |
 | --- | --- |
@@ -333,12 +336,12 @@ The tests each task must add. L09's are in its card.
 
 - [ ] Two systems that exist, plus one with no lane; then a generated target added, and a rival
       pair into a system already connected.
-- [ ] A government and a company fund expeditions without mixing accounts.
+- [x] A government and a company fund expeditions without mixing accounts (L88).
 - [x] Launch refused, all or nothing, for missing equipment or funds, or an uncommissioned origin
       gate.
-- [ ] The budget reserved and paid without double spending; an overrun waits for an explicit
-      increase; a launched mission needs no top-up.
-- [ ] Cancellation before launch keeps equipment ownership and supplier obligations.
+- [x] The budget reserved and paid without double spending; an overrun waits for an explicit
+      increase; a launched mission needs no top-up (L88).
+- [x] Cancellation before launch keeps equipment ownership and supplier obligations (L88).
 - [ ] A flight progresses with no client; different distances give the quoted durations; a
       shutdown pauses it; fast stepping does not replace elapsed time. All on an injected host
       clock.

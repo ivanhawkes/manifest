@@ -254,11 +254,15 @@ Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
   light years away, at 2 totes a crossing.
 - **Its fares.** Opening a pair gives both its gates a `World::GateFare` at a scale of 1, owned by the sponsor's
   company and operated by no organisation, so the player directing that company scales them. The toll in is
-  paid to it, less the regions' tax, as any company's gate's is.
+  paid to it, less the regions' tax, as any company's gate's is. A government's pair
+  ([L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md), [D-168](decision-ledger.md#d-168))
+  is public: its gates are operated by its region's governor, as a lane's are, so the player directing that
+  government scales them and its tolls go to the regions below, never to its director's company.
 - **Its supplies.** Each crossing takes `expeditions.crossing` from the owner's stock at the pair's origin venue:
   a tote of deuterium pellets for each 5 light years of the pair, rounded up, at least one. Both gates draw on that
   one store, which the owner stocks as cargo. A store short of what a journey needs refuses it
-  `InsufficientStock`.
+  `InsufficientStock`. A government, which has no ships, keeps its pair's store in the pair's own `World::Stock`
+  and tenders for it ([governance: an expedition's tenders](governance.md#an-expeditions-tenders)).
 - **The protected return.** A journey that ends beyond the pair holds the return's fare, at the far gate's fare
   now, and its supplies, both saved on the pair by ship (`World::PairReturn`). The ship's first journey out of
   that system uses it: back through the same gate at the fare held, whatever the fare or a ban then, with
@@ -549,8 +553,8 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   cruises, to avoid a dear gate.
 - A rival pair's origin is a gate site its system has, free: a parallel pair between two systems already
   joined needs a site added at its origin too, which no expedition makes yet.
-- No player directs a gate's operator in play yet: founding makes an organisation of its own, which operates no
-  gate.
+- A player directs a gate's operator only through a government's stargate pair (L88): founding makes an
+  organisation of its own, which operates no lane's gate.
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of

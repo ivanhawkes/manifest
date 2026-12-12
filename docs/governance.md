@@ -270,6 +270,31 @@ A worked example from the bond's rules: a winning total of 10,000 credits locks 
 bond. Seven of ten totes delivered, then a default: the supplier has been paid 7,000, recovers 700
 of its bond and forfeits 300 to the treasury.
 
+#### An expedition's tenders
+
+A region's government may sponsor a stargate expedition
+([L88](kanban/03-done/space/p2-ft-l88-expedition-sponsors-and-deadlines.md), [D-168](decision-ledger.md#d-168);
+[space plan](space-plan.md#settled-rules-l09)), funded from its `PublicAccount` by the player directing its
+governor (`Manifest.Company.FundExpedition` with `regionId`; an AI-run region sponsors none). It has no ships,
+so its equipment comes by tender under the rules above, `Publish` naming the expedition's ID as its project:
+
+- **What it takes.** Its equipment (`expeditions.inputs`) while it prepares, at its origin venue alone
+  (`WrongVenue` elsewhere), priced at `expeditions.priorityPremium` (0.5, the public port's). Delivered into its
+  `Stock`, the last tote starts its origin gate's work, as a company's delivery does (`World::Equip`). Once open,
+  its pair's crossing supplies, as many as a warehouse holds, delivered into the pair's own store.
+- **Paid from what it holds.** While it prepares, a budget is held from, and returned to, the credits the
+  expedition holds, not the treasury: the plan's "delivered equipment is paid from the reserve". A budget it
+  cannot cover is refused `InsufficientFunds` until the player raises its cap
+  (`Manifest.Company.RaiseExpeditionCap`), moving credits from the treasury. Its open pair's supplies are
+  budgeted from the treasury.
+- **Cancelled.** An expedition cancelled before launch takes no more: `manifest.tenders` cancels its open
+  tenders in the step, their budgets to the treasury, and its awarded ones run on, delivering into the
+  cancelled expedition, which holds the goods for the region, as a cancelled project does.
+
+In the `stargates` world, Birka prices every piece of the equipment, fusion pellets included, and Bifrost not
+the pellets: tendered at Birka, it came to 11.7 million credits, the quote's 4.2 million held short by 7.5
+million that the government raised.
+
 ### Corruption and influence
 
 Each region's government has one corruption trait, `World::Region`'s `corruption`, from 0 to 1

@@ -44,7 +44,7 @@ The items L09's record left it, settled as best guesses from D-163 and the plan
    the fault criteria being open.
 5. **The return is saved on the pair by ship** (`World::PairReturn`), not as a component of the ship, so
    no new storage moves a pin; it is closed by the ship's first journey out of the system.
-6. **Moved to [L88](../../02-in-progress/space/p2-ft-l88-expedition-sponsors-and-deadlines.md):** a government
+6. **Moved to [L88](p2-ft-l88-expedition-sponsors-and-deadlines.md):** a government
    sponsor and its procurement, cancellation before launch, the 45-day deadline and raising the cap: the
    preparation's, before launch, which the pair needs none of, a government's procurement through tenders
    a piece of its own.
