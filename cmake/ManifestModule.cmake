@@ -2,7 +2,7 @@
 # module, with dependencies listed lowest tier first and an optional doctest suite.
 function(manifest_add_module name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "NAMESPACE"
-        "HEADERS;SOURCES;TESTS;DEPENDS;PUBLIC_LIBRARIES;PRIVATE_LIBRARIES")
+        "HEADERS;SOURCES;TESTS;TEST_ARGUMENTS;DEPENDS;PUBLIC_LIBRARIES;PRIVATE_LIBRARIES")
     if(arg_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "manifest_add_module(${name}): unknown arguments: ${arg_UNPARSED_ARGUMENTS}")
     endif()
@@ -36,6 +36,6 @@ function(manifest_add_module name)
         target_link_libraries(${target}_tests PRIVATE ${target} manifest_test_helpers doctest::doctest_with_main manifest_warnings)
         target_compile_options(${target}_tests PRIVATE -ffp-contract=off)
         set_target_properties(${target}_tests PROPERTIES FOLDER "Test")
-        add_test(NAME ${name} COMMAND ${target}_tests)
+        add_test(NAME ${name} COMMAND ${target}_tests ${arg_TEST_ARGUMENTS})
     endif()
 endfunction()

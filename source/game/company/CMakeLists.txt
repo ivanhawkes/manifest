@@ -1,5 +1,11 @@
 # A player's company in the hosted world: its provisioning and its ships' cargo, as commands on the
 # one admission path (docs/companies.md, "The commands").
+# The cases that start the stargates world take minutes in a Debug build, so they are suites of their own,
+# run beside the rest: the expeditions' file, and the three port cases that host the world. `company` is
+# every case they do not match, so a case added or renamed still runs.
+set(MANIFEST_COMPANY_EXPEDITIONS "*ExpeditionTests.cpp")
+set(MANIFEST_COMPANY_STARGATES_PORTS
+	"*public port is supplied by tender*,*sites serve can have a port built*,*An AI-run region starts its public port*")
 manifest_add_module(company
 	DEPENDS
 		content
@@ -19,6 +25,9 @@ manifest_add_module(company
 		tests/ConcessionTests.cpp
 		tests/ExpeditionTests.cpp
 		tests/PortTests.cpp
+	TEST_ARGUMENTS
+		"--source-file-exclude=${MANIFEST_COMPANY_EXPEDITIONS}"
+		"--test-case-exclude=${MANIFEST_COMPANY_STARGATES_PORTS}"
 	PUBLIC_LIBRARIES
 		Jettison::Sim
 	PRIVATE_LIBRARIES
@@ -32,4 +41,8 @@ if(TARGET manifest_company_tests)
 	target_link_libraries(manifest_company_tests PRIVATE manifest_host manifest_query Jettison::Vfs)
 	target_compile_definitions(manifest_company_tests PRIVATE MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
 	add_dependencies(manifest_company_tests manifest_pack)
+	add_test(NAME company_expeditions COMMAND manifest_company_tests
+		"--source-file=${MANIFEST_COMPANY_EXPEDITIONS}")
+	add_test(NAME company_stargates_ports COMMAND manifest_company_tests
+		"--test-case=${MANIFEST_COMPANY_STARGATES_PORTS}")
 endif()

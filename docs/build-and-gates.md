@@ -91,6 +91,7 @@ suites live in `source/test/`.
 | --- | --- | --- |
 | `types`, `universe`, `progression`, `sim` | The [sandbox](sandbox.md) modules. `sim` pins the generated and replayed state's hash | `source/game/<module>/tests` |
 | `space`, `content`, `world`, `command`, `travel`, `trade`, `company`, `procurement`, `policy`, `query`, `host`, `remote` | One per [hosted world](glossary.md#hosted-world) module | `source/game/<module>/tests` |
+| `company_expeditions`, `company_stargates_ports` | The `company` module's cases that start the stargates world, minutes each in a Debug build: the expeditions' file, and three port cases. Suites of their own so they run beside `company`, which runs every other case; unlabelled, so the gate runs them | `source/game/company/tests` |
 | `effects` | The effect catalogue against the shipped tree, and a hull's stats from it | `source/test/EffectsIntegrationTests.cpp` |
 | `client_model` | The graphical client's model: the first loop played through it, Phestos to Briseis, with no window | `source/apps/client/tests` |
 | `client_screens`, `client_strings`, `client_smoke` | The client's screens loaded with no problem in each language, every string key in all four languages with English's placeholders, and the engine's render test played by the client offscreen on lavapipe, its cooked model drawn by meshlets. Not in `clang-notui` | `source/apps/client` |
