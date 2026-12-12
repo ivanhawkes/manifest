@@ -12,6 +12,7 @@
 #include <jettison/host/Session.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
+#include <jettison/time/FixedStep.h>
 #include <jettison/transit/Link.h>
 
 #include <manifest/company/Company.h>
@@ -19,7 +20,9 @@
 #include <manifest/host/Start.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Gates.h>
+#include <manifest/space/Lanes.h>
 #include <manifest/space/Routes.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -49,6 +52,11 @@ constexpr std::string_view kOriginGate = "GateAriadneFrontier";
 constexpr std::string_view kTarget = "SystemUndina";
 constexpr std::string_view kTargetGate = "GateZeliaFrontier";
 const double kLightYears = std::sqrt(116.0);
+
+// Pylos, which no lane reaches (L10), its gate site 4 light years from Ariadne's, and its outpost.
+constexpr std::string_view kPylos = "SystemPylos";
+constexpr std::string_view kPylosGate = "GatePenelopeFrontier";
+constexpr std::string_view kVinland = "VenueVinland";
 
 constexpr std::int64_t kWealth = 10'000'000;
 constexpr std::uint64_t kHour = 3'600'000;
@@ -90,10 +98,13 @@ struct Hosted
 	}
 
 
-	template <typename T> Result Run(const Actor &actor, std::string_view command, const T &payload)
+	template <typename T>
+	Result Run(
+	    const Actor &actor, std::string_view command, const T &payload,
+	    std::uint32_t version = Company::kVersion)
 	{
 		const Manifest::Command::Submitted submitted =
-		    services.requests.Submit(world, actor, command, Company::kVersion, payload);
+		    services.requests.Submit(world, actor, command, version, payload);
 		REQUIRE(submitted.receipt.status == Receipt::Status::Queued);
 		world.Step();
 		const auto completed = services.requests.Outcome(actor, submitted.sequence);
@@ -186,8 +197,8 @@ struct Hosted
 		for (const Content::ItemTotes &good : Contents().tuning.expeditions.inputs)
 			cargo.lots.push_back({good.itemId, good.totes});
 		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
-		const Result result = Run(
-		    kAda, Company::kDeliverExpedition, Company::DeliverExpedition{"Expedition1", "Ship1"});
+		const Result result =
+		    Run(kAda, Company::kDeliverExpedition, Company::DeliverExpedition{"Expedition1", "Ship1"});
 		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1")).dockedAt = was;
 		return result;
 	}
@@ -208,6 +219,95 @@ struct Hosted
 		const World::Periods periods =
 		    World::PeriodsOf(world.FixedStep(), Contents().tuning.economy.intervalSeconds);
 		PassTo(Expedition().begun + (periods.daySteps * Contents().tuning.expeditions.workDays));
+	}
+
+
+	// Fixture bootstrap: the company's store of the pair's crossing supplies at the origin venue.
+	void Store(const std::string &companyId, std::uint64_t totes)
+	{
+		World::Stock &stock =
+		    world.Registry().get_or_emplace<World::Stock>(Find(Kind::Company, companyId));
+		const std::string &item = Contents().tuning.expeditions.crossing.itemId;
+		std::erase_if(
+		    stock.holdings,
+		    [&](const World::Holding &each) { return each.venueId == kOrigin && each.itemId == item; });
+		if (totes > 0)
+		{
+			stock.holdings.push_back({std::string{kOrigin}, item, totes});
+			std::ranges::sort(stock.holdings, {}, World::KeyOf);
+		}
+	}
+
+
+	std::uint64_t Stored(const std::string &companyId) const
+	{
+		const World::Holding *pHeld = World::Find(
+		    world.Registry().get<World::Stock>(Find(Kind::Company, companyId)).holdings, kOrigin,
+		    Contents().tuning.expeditions.crossing.itemId);
+		return pHeld ? pHeld->available : 0;
+	}
+
+
+	// Ada's pair from Ariadne's gate site to Pylos's, the system no lane reaches, opened.
+	void OpenPylos()
+	{
+		REQUIRE(Fund(kAda, "Company1", kOrigin, kOriginGate, kPylos, kPylosGate) == Result::Succeeded);
+		REQUIRE(Deliver() == Result::Succeeded);
+		Work();
+		REQUIRE(Launch() == Result::Succeeded);
+		REQUIRE(Observe(Expedition().flightMilliseconds) == Result::Succeeded);
+		REQUIRE(Observe(2 * kHour) == Result::Succeeded);
+		REQUIRE(Expedition().phase == ExpeditionPhase::Open);
+	}
+
+
+	Result Go(const Actor &actor, const std::string &shipId, std::string_view venueId)
+	{
+		return Run(
+		    actor, Manifest::Travel::kTravel, Manifest::Travel::Travel{shipId, std::string{venueId}},
+		    Manifest::Travel::kVersion);
+	}
+
+
+	const World::Journey &Journey(const std::string &shipId)
+	{
+		return world.Registry().get<World::Journey>(Find(Kind::Ship, shipId));
+	}
+
+
+	// Flies the ship's journey to its end, fast-forwarding, within a day.
+	void Fly(const std::string &shipId)
+	{
+		const std::uint64_t until =
+		    world.Clock().Step() +
+		    Jettison::Time::StepsFor(86'400.0, world.FixedStep(), Jettison::Time::StepRounding::Up)
+		        .value();
+		while (!Journey(shipId).Ended() && world.Clock().Step() < until)
+		{
+			if (world.FastForward(until) == 0)
+				world.Step();
+			(void)world.Events().Take();
+		}
+		REQUIRE(Journey(shipId).leg == World::Leg::Arrived);
+	}
+
+
+	// What the ship's company owes where it is docked, paid as its next journey starts.
+	std::int64_t Owed(const std::string &shipId)
+	{
+		const auto *pArrears = world.Registry().try_get<World::Arrears>(Find(Kind::Ship, shipId));
+		return pArrears ? pArrears->owed : 0;
+	}
+
+
+	std::int64_t DockingFee(const std::string &shipId, std::string_view venueId)
+	{
+		const entt::registry &registry = world.Registry();
+		return World::Find(
+		           registry.get<World::Fees>(Find(Kind::Market, std::string{venueId})),
+		           Content::FeeClass(
+		               Contents(), registry.get<World::Ship>(Find(Kind::Ship, shipId)).hullId))
+		    ->docking;
 	}
 
 
@@ -254,9 +354,7 @@ TEST_CASE("An expedition is refused, writing nothing, without the money, its gat
 	hosted.Balance("Company1") = held;
 	REQUIRE(hosted.Fund() == Result::Succeeded);
 	CHECK(hosted.Balance("Company1") == 0);
-	CHECK(
-	    hosted.Expedition().reserved ==
-	    held - (tuning.services * tuning.mobilisationBps / 10'000));
+	CHECK(hosted.Expedition().reserved == held - (tuning.services * tuning.mobilisationBps / 10'000));
 	CHECK(hosted.Expedition().phase == ExpeditionPhase::Preparing);
 
 	// Its sites are its own: no other expedition builds at them.
@@ -318,8 +416,9 @@ TEST_CASE(
 	    Jettison::Sim::FrameId(kTarget));
 	CHECK(hosted.Links() == 0);
 	const std::size_t target = hosted.SystemIndex(kTarget);
-	CHECK_FALSE(Space::ExitThrough(
-	    hosted.Contents().galaxy, hosted.world.Registry(), target, std::string{kTargetGate}));
+	CHECK_FALSE(
+	    Space::ExitThrough(
+	        hosted.Contents().galaxy, hosted.world.Registry(), target, std::string{kTargetGate}));
 
 	// Commissioned for two running hours, which stepping cannot hurry.
 	hosted.PassTo(hosted.world.Clock().Step() + 1'000'000);
@@ -416,5 +515,333 @@ TEST_CASE("A save whose expedition breaks its rules does not load")
 	refused();
 	expedition = kept;
 	expedition.phase = ExpeditionPhase::Building;
+	refused();
+}
+
+
+TEST_CASE("A ship crosses an open pair to a system no lane reaches, paying its fares and supplies")
+{
+	Hosted hosted;
+	const Content::ContentSet &content = hosted.Contents();
+	const entt::registry &registry = hosted.world.Registry();
+	const entt::entity bea = hosted.Find(Kind::Ship, "Ship2");
+	const auto plan = [&]
+	{
+		return Manifest::Travel::Plan(
+		    registry, content, registry.get<const Jettison::Sim::InFrame>(bea).frame,
+		    registry.get<const Jettison::Sim::Transform>(bea).position,
+		    registry.get<const World::Ship>(bea).dockedAt, kVinland, false, bea);
+	};
+
+	// Before the pair, no way there.
+	CHECK_FALSE(plan());
+	CHECK(hosted.Go(kBea, "Ship2", kVinland) == Result::NoCourse);
+	hosted.OpenPylos();
+
+	// The pair's gates are Ada's: she scales their fares, Bea cannot.
+	const auto fareOf = [&](std::string_view systemId, std::string_view gate) -> const World::GateFare &
+	{
+		return registry.get<const World::GateFare>(
+		    Space::Gates::FindGate(registry, Jettison::Sim::FrameId(systemId), gate));
+	};
+	CHECK(fareOf(kOriginSystem, kOriginGate).companyId == "Company1");
+	CHECK(fareOf(kPylos, kPylosGate).companyId == "Company1");
+	CHECK(fareOf(kPylos, kPylosGate).operatorId.empty());
+	const auto scale = [&](const Actor &actor, int scaleBps)
+	{
+		return hosted.Run(
+		    actor, Manifest::Travel::kSetFareScale,
+		    Manifest::Travel::SetFareScale{std::string{kOriginGate}, scaleBps},
+		    Manifest::Travel::kVersion);
+	};
+	CHECK(scale(kBea, 20'000) == Result::NotAuthorised);
+	REQUIRE(scale(kAda, 20'000) == Result::Succeeded);
+
+	// Routed through Ariadne and the pair, at twice the pair's toll in, and its return held at the far
+	// gate's fare; a crossing of 4 light years takes a tote of pellets, and the return's one more.
+	const auto way = plan();
+	REQUIRE(way);
+	REQUIRE(way->jumps.size() == 2);
+	CHECK(way->jumps[1].gate == kOriginGate);
+	CHECK(way->jumps[1].arrivalGate == kPylosGate);
+	const std::int64_t pairToll = std::llround(4.0 * 110.0);
+	CHECK(way->jumps[1].toll == 2 * pairToll);
+	hosted.Store("Company1", 1);
+	CHECK(hosted.Go(kBea, "Ship2", kVinland) == Result::InsufficientStock);
+	hosted.Store("Company1", 5);
+	const std::int64_t fee = hosted.DockingFee("Ship2", kVinland);
+	const std::int64_t tolls = way->jumps[0].toll + way->jumps[1].toll;
+	const std::int64_t ada = hosted.Balance("Company1");
+	const std::int64_t bea1 = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	REQUIRE(hosted.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	CHECK(hosted.Balance("Company2") == bea1 - fee - tolls - pairToll);
+	CHECK(hosted.Balance("Company1") == ada + (2 * pairToll) - (2 * pairToll * 2'000 / 10'000));
+	CHECK(hosted.Stored("Company1") == 3);
+	REQUIRE(hosted.Expedition().returns.size() == 1);
+	CHECK(
+	    hosted.Expedition().returns[0] ==
+	    World::PairReturn{"Ship2", std::string{kPylosGate}, pairToll, 1});
+	hosted.Fly("Ship2");
+	CHECK(registry.get<const World::Ship>(bea).dockedAt == kVinland);
+	CHECK(registry.get<const Jettison::Sim::InFrame>(bea).frame == Jettison::Sim::FrameId(kPylos));
+
+	// Barred after it entered, it still goes back, once, at the fare it holds, whatever the fare now.
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairBans, Company::SetPairBans{"Expedition1", {"Company2"}}) ==
+	    Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(
+	        kAda, Manifest::Travel::kSetFareScale,
+	        Manifest::Travel::SetFareScale{std::string{kPylosGate}, 30'000},
+	        Manifest::Travel::kVersion) == Result::Succeeded);
+	const std::int64_t back = hosted.DockingFee("Ship2", kOrigin);
+	const std::int64_t bea2 = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	const std::int64_t ada2 = hosted.Balance("Company1");
+	REQUIRE(hosted.Go(kBea, "Ship2", kOrigin) == Result::Succeeded);
+	CHECK(hosted.Balance("Company2") == bea2 - back);
+	CHECK(hosted.Balance("Company1") == ada2 + pairToll - (pairToll * 2'000 / 10'000));
+	CHECK(hosted.Stored("Company1") == 3);
+	CHECK(hosted.Expedition().returns.empty());
+	hosted.Fly("Ship2");
+
+	// A return mints none: barred, it may not cross again, and its route says so.
+	CHECK(hosted.Go(kBea, "Ship2", kVinland) == Result::NotAuthorised);
+	CHECK_FALSE(plan());
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairBans, Company::SetPairBans{"Expedition1", {}}) ==
+	    Result::Succeeded);
+	CHECK(plan());
+}
+
+
+TEST_CASE("An outage refuses a pair's crossings until the running clock ends it, keeping its returns")
+{
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.Store("Company1", 10);
+	const auto outage = [&](const Actor &actor, double hours)
+	{
+		return hosted.Run(actor, Company::kSetPairOutage, Company::SetPairOutage{"Expedition1", hours});
+	};
+	CHECK(outage(kBea, 1.0) == Result::NotAuthorised);
+	CHECK(outage(kAda, -1.0) == Result::InvalidQuantity);
+	CHECK(outage(kAda, std::nan("")) == Result::InvalidQuantity);
+	CHECK(
+	    hosted.Run(kAda, Company::kSetPairOutage, Company::SetPairOutage{"Expedition9", 1.0}) ==
+	    Result::UnknownTarget);
+
+	// Bea's ship goes out before it; Ada's is refused new passage while it lasts.
+	REQUIRE(hosted.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	hosted.Fly("Ship2");
+	REQUIRE(outage(kAda, 3.0) == Result::Succeeded);
+	CHECK(hosted.Expedition().outageUntil > 0);
+	CHECK(hosted.Go(kAda, "Ship1", kVinland) == Result::Closed);
+	CHECK(hosted.Go(kBea, "Ship2", kOrigin) == Result::Closed);
+	CHECK(hosted.Expedition().returns.size() == 1);
+
+	// Stepping does not end it; the running clock does, and the return is used after.
+	hosted.PassTo(hosted.world.Clock().Step() + 1'000'000);
+	CHECK(hosted.Go(kBea, "Ship2", kOrigin) == Result::Closed);
+	REQUIRE(hosted.Observe((3 * kHour) - 1) == Result::Succeeded);
+	CHECK(hosted.Go(kBea, "Ship2", kOrigin) == Result::Closed);
+	REQUIRE(hosted.Observe(1) == Result::Succeeded);
+	CHECK(hosted.Expedition().outageUntil == 0);
+	const std::int64_t bea = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	REQUIRE(hosted.Go(kBea, "Ship2", kOrigin) == Result::Succeeded);
+	CHECK(hosted.Balance("Company2") == bea - hosted.DockingFee("Ship2", kOrigin));
+	CHECK(hosted.Expedition().returns.empty());
+
+	// One under way waits at the gate through an outage begun as it flies, and crosses as it ends.
+	hosted.Fly("Ship2");
+	REQUIRE(hosted.Go(kAda, "Ship1", kVinland) == Result::Succeeded);
+	REQUIRE(outage(kAda, 1.0) == Result::Succeeded);
+	const std::uint64_t day =
+	    hosted.world.Clock().Step() +
+	    Jettison::Time::StepsFor(86'400.0, hosted.world.FixedStep(), Jettison::Time::StepRounding::Up)
+	        .value();
+	while (
+	    hosted.Journey("Ship1").leg != World::Leg::Transiting ||
+	    !hosted.world.Registry().all_of<Jettison::Sim::InFrame>(hosted.Find(Kind::Ship, "Ship1")) ||
+	    hosted.world.Registry().get<Jettison::Sim::InFrame>(hosted.Find(Kind::Ship, "Ship1")).frame !=
+	        Jettison::Sim::FrameId(kOriginSystem))
+	{
+		REQUIRE(hosted.world.Clock().Step() < day);
+		if (hosted.world.FastForward(day) == 0)
+			hosted.world.Step();
+		(void)hosted.world.Events().Take();
+	}
+	hosted.PassTo(hosted.world.Clock().Step() + 10'000);
+	CHECK(hosted.Journey("Ship1").leg == World::Leg::Transiting);
+	CHECK(
+	    hosted.world.Registry().get<Jettison::Sim::InFrame>(hosted.Find(Kind::Ship, "Ship1")).frame ==
+	    Jettison::Sim::FrameId(kOriginSystem));
+	REQUIRE(hosted.Observe(kHour) == Result::Succeeded);
+	hosted.Fly("Ship1");
+	CHECK(
+	    hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, "Ship1")).dockedAt ==
+	    kVinland);
+}
+
+
+TEST_CASE("A pair commissioned in an outage is Blocked, and opens once as it ends, across a stop")
+{
+	Hosted hosted;
+	REQUIRE(
+	    hosted.Fund(kAda, "Company1", kOrigin, kOriginGate, kPylos, kPylosGate) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairOutage, Company::SetPairOutage{"Expedition1", 1.0}) ==
+	    Result::Closed);
+	REQUIRE(hosted.Deliver() == Result::Succeeded);
+	hosted.Work();
+	REQUIRE(hosted.Launch() == Result::Succeeded);
+	REQUIRE(hosted.Observe(hosted.Expedition().flightMilliseconds) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairOutage, Company::SetPairOutage{"Expedition1", 5.0}) ==
+	    Result::Succeeded);
+	REQUIRE(hosted.Observe(2 * kHour) == Result::Succeeded);
+	CHECK(hosted.Expedition().phase == ExpeditionPhase::Blocked);
+	CHECK(hosted.Links() == 0);
+
+	// Stopped and started again: the time it was down counts for nothing, nor does stepping.
+	auto restarted = std::make_unique<Hosted>();
+	restarted->world.Load(hosted.world.Save());
+	restarted->PassTo(restarted->world.Clock().Step() + 1'000'000);
+	CHECK(restarted->Expedition().phase == ExpeditionPhase::Blocked);
+	REQUIRE(restarted->Observe((3 * kHour) - 1) == Result::Succeeded);
+	CHECK(restarted->Expedition().phase == ExpeditionPhase::Blocked);
+
+	// The observation that ends it opens the pair, the same replayed from the save before it, and
+	// only once however often it is observed after.
+	const std::vector<std::byte> before = restarted->world.Save();
+	REQUIRE(restarted->Observe(1) == Result::Succeeded);
+	CHECK(restarted->Expedition().phase == ExpeditionPhase::Open);
+	CHECK(restarted->Links() == 1);
+	Hosted replayed;
+	replayed.world.Load(before);
+	REQUIRE(replayed.Observe(1) == Result::Succeeded);
+	CHECK(replayed.world.StateHash() == restarted->world.StateHash());
+	REQUIRE(restarted->Observe(kHour) == Result::Succeeded);
+	CHECK(restarted->Links() == 1);
+	Hosted loaded;
+	loaded.world.Load(restarted->world.Save());
+	CHECK(loaded.Expedition() == restarted->Expedition());
+	CHECK(loaded.Links() == 1);
+}
+
+
+TEST_CASE("Saves either side of a pair's crossing load as they were, and fly on to the same world")
+{
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.Store("Company1", 4);
+
+	// Admitted: replayed from the save before, and loaded from the one after, alike.
+	const std::vector<std::byte> before = hosted.world.Save();
+	REQUIRE(hosted.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	Hosted replayed;
+	replayed.world.Load(before);
+	REQUIRE(replayed.Go(kBea, "Ship2", kVinland) == Result::Succeeded);
+	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
+
+	// Saved on the pair's link and loaded into another world, it arrives as the one saved does.
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship2");
+	const std::uint64_t day =
+	    hosted.world.Clock().Step() +
+	    Jettison::Time::StepsFor(86'400.0, hosted.world.FixedStep(), Jettison::Time::StepRounding::Up)
+	        .value();
+	const auto onPair = [&]
+	{
+		const auto *pLane = hosted.world.Registry().try_get<Space::OnLane>(ship);
+		return pLane && pLane->departure == kOriginGate;
+	};
+	while (!onPair())
+	{
+		REQUIRE(hosted.world.Clock().Step() < day);
+		if (hosted.world.FastForward(day) == 0)
+			hosted.world.Step();
+		(void)hosted.world.Events().Take();
+	}
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.Expedition() == hosted.Expedition());
+	hosted.Fly("Ship2");
+	loaded.Fly("Ship2");
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	CHECK(
+	    loaded.world.Registry().get<World::Ship>(loaded.Find(Kind::Ship, "Ship2")).dockedAt ==
+	    kVinland);
+}
+
+
+TEST_CASE("A ship that leaves a pair's far system another way has its held return given back")
+{
+	// Fixture bootstrap: Bea's ship at Bifrost holding a return into Pylos, as a ship that came out of
+	// Pylos would; Tiryns's lanes are another way out.
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.Store("Company1", 3);
+	World::Ship &ship = hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, "Ship2"));
+	REQUIRE(hosted.Go(kBea, "Ship2", kOrigin) == Result::Succeeded);
+	hosted.Fly("Ship2");
+	REQUIRE(ship.dockedAt == kOrigin);
+	hosted.Expedition().returns.push_back({"Ship2", std::string{kOriginGate}, 500, 1});
+	const std::int64_t bea = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	REQUIRE(hosted.Go(kBea, "Ship2", "VenueKaupangr") == Result::Succeeded);
+	CHECK(hosted.Expedition().returns.empty());
+	CHECK(hosted.Stored("Company1") == 4);
+	const std::int64_t paid = bea - hosted.Balance("Company2");
+	CHECK(
+	    paid == hosted.DockingFee("Ship2", "VenueKaupangr") +
+	                std::llround(
+	                    Space::LightYears(
+	                        hosted.Contents().galaxy, hosted.SystemIndex("SystemAlba"),
+	                        hosted.SystemIndex(kOriginSystem)) *
+	                    110.0) -
+	                500);
+}
+
+
+TEST_CASE(
+    "A pair's owner bars only companies the world holds, and a save that breaks a pair's rules "
+    "does not load")
+{
+	Hosted hosted;
+	hosted.OpenPylos();
+	const auto ban = [&](const Actor &actor, std::vector<std::string> banned)
+	{
+		return hosted.Run(
+		    actor, Company::kSetPairBans, Company::SetPairBans{"Expedition1", std::move(banned)});
+	};
+	CHECK(ban(kAda, {"Company9"}) == Result::UnknownTarget);
+	CHECK(ban(kAda, {"Company2", "Company2"}) == Result::UnknownTarget);
+	CHECK(ban(kBea, {"Company1"}) == Result::NotAuthorised);
+	CHECK(hosted.Expedition().banned.empty());
+	REQUIRE(ban(kAda, {"Company2", "Company1"}) == Result::Succeeded);
+	CHECK(hosted.Expedition().banned == std::vector<std::string>{"Company1", "Company2"});
+
+	World::Expedition &expedition = hosted.Expedition();
+	const World::Expedition kept = expedition;
+	const auto refused = [&]
+	{
+		Hosted loaded;
+		CHECK_THROWS(loaded.world.Load(hosted.world.Save()));
+	};
+	expedition.banned = {"Company2", "Company1"};
+	refused();
+	expedition = kept;
+	expedition.banned = {"Company9"};
+	refused();
+	expedition = kept;
+	expedition.returns = {{"Ship9", std::string{kPylosGate}, 1, 1}};
+	refused();
+	expedition = kept;
+	expedition.returns = {{"Ship2", "GateNowhere", 1, 1}};
+	refused();
+	expedition = kept;
+	expedition.returns = {{"Ship2", std::string{kPylosGate}, 1, 0}};
+	refused();
+	expedition = kept;
+	expedition.phase = ExpeditionPhase::Blocked;
+	expedition.returns = {{"Ship2", std::string{kPylosGate}, 1, 1}};
 	refused();
 }

@@ -268,7 +268,7 @@ std::vector<Leg> Legs(
 		const std::int64_t fee = SaturatingAdd(
 		    DockingFee(registry, identities, content, record, toId), overrides ? *fine : 0);
 		const std::optional<Travel::Itinerary> way =
-		    Travel::Plan(registry, content, system, from, body, toId, overrides);
+		    Travel::Plan(registry, content, system, from, body, toId, overrides, ship);
 		if (!way || (overrides && !way->jumps.empty()))
 		{
 			legs.push_back(

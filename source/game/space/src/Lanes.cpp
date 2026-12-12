@@ -102,7 +102,8 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 	if (system == m_galaxy->systems.end())
 		return refuse(Reason::SystemNotInGalaxy);
 	const std::optional<Space::Exit> exit = Space::ExitThrough(
-	    *m_galaxy, static_cast<std::size_t>(system - m_galaxy->systems.begin()), command.jumpPoint);
+	    *m_galaxy, registry, static_cast<std::size_t>(system - m_galaxy->systems.begin()),
+	    command.jumpPoint);
 	if (!exit)
 		return refuse(
 		    Reason::NoLane, {Jettison::Sim::ReasonArgument::Identifier(system->name),
@@ -127,7 +128,11 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 		};
 		metres = glm::distance(place(command.jumpPoint), place(exit->arrival));
 	}
-	const double seconds = Space::PassageOf(*m_galaxy, m_galaxy->lanes[exit->lane], metres).seconds;
+	// A joined pair's are its link's own.
+	const double seconds =
+	    exit->lane == Space::kJoinedLink
+	        ? exit->transitSeconds
+	        : Space::PassageOf(*m_galaxy, m_galaxy->lanes[exit->lane], metres).seconds;
 	const OnLane lane{
 	    inSystem->frame, command.jumpPoint, destination, std::string{exit->arrival},
 	    world.Clock().Step() +

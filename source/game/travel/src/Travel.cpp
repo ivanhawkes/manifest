@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -28,6 +29,7 @@
 #include <jettison/sim/Snapshot.h>
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/time/FixedStep.h>
+#include <jettison/transit/Link.h>
 #include <jettison/transit/Portal.h>
 #include <jettison/transit/Profile.h>
 #include <manifest/space/Cruise.h>
@@ -433,6 +435,235 @@ void PayTolls(
 }
 
 
+// The running clock's count (D-160): none before its first observation.
+std::uint64_t Running(const entt::registry &registry)
+{
+	const auto clocks = registry.view<const World::RunningClock>();
+	return clocks.empty() ? 0 : clocks.get<const World::RunningClock>(clocks.front()).milliseconds;
+}
+
+
+// The expedition whose open pair has that gate in the system (Sim::FrameId), or null (L10).
+entt::entity PairAt(
+    const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
+    std::string_view gate)
+{
+	for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
+	{
+		if (expedition.phase != World::ExpeditionPhase::Open)
+			continue;
+		const Content::VenueDefinition *pVenue = Content::FindVenue(content, expedition.venueId);
+		if ((pVenue && Sim::FrameId(pVenue->systemId) == system && expedition.jumpPoint == gate) ||
+		    (Sim::FrameId(expedition.targetSystemId) == system && expedition.targetJumpPoint == gate))
+			return entity;
+	}
+	return entt::null;
+}
+
+
+// The ship's protected return through the pair's gate, or null.
+const World::PairReturn *ReturnOf(
+    const World::Expedition &expedition, std::string_view shipId, std::string_view gate)
+{
+	const auto right = std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId);
+	return right != expedition.returns.end() && right->gateId == gate ? &*right : nullptr;
+}
+
+
+// Why the open pairs a journey's jumps cross refuse the ship (L10, D-163): one out of service
+// (Closed), and one whose owner bans its company where the ship holds no return through that gate
+// (NotAuthorised); none for neither.
+std::optional<Result> PairRefusal(
+    const entt::registry &registry, const Content::ContentSet &content,
+    const std::vector<Content::Jump> &jumps, entt::entity ship)
+{
+	const std::string &companyId = registry.get<const World::Ship>(ship).companyId;
+	const std::string &shipId = registry.get<const World::Identity>(ship).id;
+	for (const Content::Jump &jump : jumps)
+	{
+		const entt::entity pair =
+		    PairAt(registry, content, Sim::FrameId(content.systems[jump.system].name), jump.gate);
+		if (pair == entt::null)
+			continue;
+		const World::Expedition &expedition = registry.get<const World::Expedition>(pair);
+		if (Running(registry) < expedition.outageUntil)
+			return Result::Closed;
+		if (std::ranges::binary_search(expedition.banned, companyId) &&
+		    !ReturnOf(expedition, shipId, jump.gate))
+			return Result::NotAuthorised;
+	}
+	return std::nullopt;
+}
+
+
+// The totes of a pair's crossing supplies one crossing takes (L10): the tuning's for each
+// crossingLightYears of the pair, rounded up, at least once.
+std::uint64_t CrossingTotes(
+    const Content::ExpeditionTuning &tuning, const World::Expedition &expedition)
+{
+	const double lots = std::max(1.0, std::ceil(expedition.lightYears / tuning.crossingLightYears));
+	return tuning.crossing.totes * static_cast<std::uint64_t>(lots);
+}
+
+
+// Moves totes of the item at the venue into, or out of, the stock's holdings, kept in KeyOf order with
+// none empty: out of what is available, which must hold them, or in, as far as the warehouse has room.
+void MoveTotes(
+    World::Stock &stock, const std::string &venueId, const std::string &itemId, std::uint64_t totes,
+    bool in)
+{
+	const World::HoldingKey key{venueId, itemId};
+	auto at = std::ranges::lower_bound(stock.holdings, key, {}, World::KeyOf);
+	if (at == stock.holdings.end() || World::KeyOf(*at) != key)
+	{
+		if (!in)
+			return;
+		at = stock.holdings.insert(at, World::Holding{venueId, itemId});
+	}
+	if (in)
+		at->available += std::min(totes, Core::kMaxWarehouseTotes - at->available - at->reserved);
+	else
+		at->available -= std::min(totes, at->available);
+	if (at->available == 0 && at->reserved == 0)
+		stock.holdings.erase(at);
+}
+
+
+// What a journey's crossings of open pairs take as it starts (L10, D-163), reckoned before anything is
+// written: for each outward crossing, the supplies from its owner's store, and with the last into the
+// system the journey ends in, the return it buys, held at the far gate's fare, and its supplies; and
+// the ship's return, used by a journey back through its gate, its fare held already, or released by one
+// that leaves that system another way.
+struct Admission
+{
+	struct Taken
+	{
+		entt::entity pair{entt::null};
+		std::uint64_t totes{0};
+		std::optional<World::PairReturn> bought;
+	};
+	std::vector<Taken> taken;
+	std::int64_t held{0};
+
+	// The pair the ship holds a return through, and the jump that uses it, or none for one released.
+	entt::entity returnPair{entt::null};
+	std::optional<std::size_t> back;
+};
+
+
+// The journey's Admission, a used return's jump's toll set to its held fare. None where an owner's
+// store lacks the supplies.
+std::optional<Admission> AdmissionOf(
+    const entt::registry &registry, const Rules &rules, std::vector<Content::Jump> &jumps,
+    entt::entity ship)
+{
+	const Content::ContentSet &content = rules.content;
+	const Content::ExpeditionTuning &tuning = content.tuning.expeditions;
+	const std::string &shipId = registry.get<const World::Identity>(ship).id;
+	const auto pairOf = [&](const Content::Jump &jump)
+	{ return PairAt(registry, content, Sim::FrameId(content.systems[jump.system].name), jump.gate); };
+	Admission admission;
+
+	// The ship's return closes with the first jump out of the system it is in; a journey within it
+	// keeps it.
+	for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
+		if (std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId) !=
+		    expedition.returns.end())
+			admission.returnPair = entity;
+	const auto leaving = std::ranges::find_if(
+	    jumps, [&](const Content::Jump &jump) { return jump.arrivalSystem != jump.system; });
+	if (admission.returnPair != entt::null && leaving == jumps.end())
+		admission.returnPair = entt::null;
+	if (admission.returnPair != entt::null && pairOf(*leaving) == admission.returnPair)
+		if (const World::PairReturn *pRight = ReturnOf(
+		        registry.get<const World::Expedition>(admission.returnPair), shipId, leaving->gate))
+		{
+			admission.back = static_cast<std::size_t>(leaving - jumps.begin());
+			leaving->toll = pRight->fee;
+		}
+
+	std::map<entt::entity, std::uint64_t> wanted;
+	for (std::size_t at = 0; at < jumps.size(); ++at)
+	{
+		const Content::Jump &jump = jumps[at];
+		const entt::entity pair = pairOf(jump);
+		if (pair == entt::null || admission.back == at)
+			continue;
+		const World::Expedition &expedition = registry.get<const World::Expedition>(pair);
+		Admission::Taken taken{pair, CrossingTotes(tuning, expedition), std::nullopt};
+		if (std::ranges::all_of(
+		        jumps.begin() + static_cast<std::ptrdiff_t>(at) + 1, jumps.end(),
+		        [&](const Content::Jump &later) { return later.arrivalSystem == jump.arrivalSystem; }))
+		{
+			const std::optional<Space::Exit> back =
+			    Space::ExitThrough(content.galaxy, registry, jump.arrivalSystem, jump.arrivalGate);
+			const entt::entity far = Space::Gates::FindGate(
+			    registry, Sim::FrameId(content.systems[jump.arrivalSystem].name), jump.arrivalGate);
+			const auto *pFare =
+			    far == entt::null ? nullptr : registry.try_get<const World::GateFare>(far);
+			JETTISON_VERIFY(back && pFare);
+			const std::int64_t fee = back->toll * pFare->scaleBps / Core::kWholeBps;
+			taken.bought = World::PairReturn{shipId, jump.arrivalGate, fee, taken.totes};
+			admission.held += fee;
+			taken.totes *= 2;
+		}
+		wanted[pair] += taken.totes;
+		admission.taken.push_back(std::move(taken));
+	}
+	for (const auto &[pair, totes] : wanted)
+	{
+		const World::Expedition &expedition = registry.get<const World::Expedition>(pair);
+		const auto *pStock = registry.try_get<const World::Stock>(
+		    rules.identities.Require(Kind::Company, expedition.companyId));
+		const World::Holding *pHeld =
+		    pStock ? World::Find(pStock->holdings, expedition.venueId, tuning.crossing.itemId)
+		           : nullptr;
+		if (!pHeld || pHeld->available < totes)
+			return std::nullopt;
+	}
+	return admission;
+}
+
+
+// Takes what the admission reckoned: each crossing's supplies from its owner's store, the returns
+// bought, and the ship's return used, or released, its fare to the company's account and its supplies
+// to the owner's store.
+void Admit(entt::registry &registry, const Rules &rules, const Admission &admission, entt::entity ship)
+{
+	const Content::ExpeditionTuning &tuning = rules.content.tuning.expeditions;
+	const std::string &shipId = registry.get<const World::Identity>(ship).id;
+	const auto storeOf = [&](const World::Expedition &expedition) -> World::Stock &
+	{
+		return registry.get_or_emplace<World::Stock>(
+		    rules.identities.Require(Kind::Company, expedition.companyId));
+	};
+	if (admission.returnPair != entt::null)
+	{
+		auto &expedition = registry.get<World::Expedition>(admission.returnPair);
+		const auto right = std::ranges::find(expedition.returns, shipId, &World::PairReturn::shipId);
+		if (!admission.back)
+		{
+			registry
+			    .get<World::Account>(rules.identities.Require(
+			        Kind::CompanyAccount, registry.get<const World::Ship>(ship).companyId))
+			    .balance += right->fee;
+			MoveTotes(
+			    storeOf(expedition), expedition.venueId, tuning.crossing.itemId, right->totes, true);
+		}
+		expedition.returns.erase(right);
+	}
+	for (const Admission::Taken &taken : admission.taken)
+	{
+		auto &expedition = registry.get<World::Expedition>(taken.pair);
+		MoveTotes(storeOf(expedition), expedition.venueId, tuning.crossing.itemId, taken.totes, false);
+		if (taken.bought)
+			expedition.returns.insert(
+			    std::ranges::upper_bound(expedition.returns, shipId, {}, &World::PairReturn::shipId),
+			    *taken.bought);
+	}
+}
+
+
 // The fuel taken from the ship's tanks, its job's share with it.
 void Burn(entt::registry &registry, entt::entity ship, const World::Fuel &burned)
 {
@@ -614,9 +845,18 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		if (!way)
 			return Result::NoCourse;
 	}
-	const std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
+	std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
 	if (!jumps.empty() && overridden)
 		return Result::InvalidQuantity;
+
+	// The stargate pairs it crosses (L10): refused one out of service or barred to its company, or
+	// whose owner's store lacks the crossings' supplies; a return bought is held with the tolls, one
+	// used paid.
+	if (const std::optional<Result> refused = PairRefusal(registry, rules.content, jumps, ship))
+		return *refused;
+	const std::optional<Admission> admission = AdmissionOf(registry, rules, jumps, ship);
+	if (!admission)
+		return Result::InsufficientStock;
 	const bool local = Local(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
 	const std::string target = jumps.empty() ? travel.venueId : jumps.front().gate;
 	const double metres =
@@ -624,9 +864,10 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	        : glm::distance(
 	              here, registry.get<Sim::Transform>(rules.fleet.StationOf(registry, travel.venueId))
 	                        .position);
-	std::int64_t toll = 0;
-	for (const Content::Jump &jump : jumps)
-		toll += jump.toll;
+	std::int64_t toll = admission->held;
+	for (std::size_t at = 0; at < jumps.size(); ++at)
+		if (admission->back != at)
+			toll += jumps[at].toll;
 	const entt::entity payer = rules.identities.Require(Kind::CompanyAccount, record.companyId);
 	if (const std::int64_t balance = registry.get<World::Account>(payer).balance;
 	    balance < fee || balance - fee < owed || balance - fee - owed < toll)
@@ -732,10 +973,15 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	charge("docking", travel.venueId, {}, fee);
 	PayArrears(world, rules, ship, account);
 	charge("fine", record.dockedAt, travel.venueId, finePaid);
-	for (const Content::Jump &jump : jumps)
-		charge("toll", jump.gate, jump.arrivalGate, jump.toll);
+	for (std::size_t at = 0; at < jumps.size(); ++at)
+		if (admission->back != at)
+			charge("toll", jumps[at].gate, jumps[at].arrivalGate, jumps[at].toll);
+	for (const Admission::Taken &taken : admission->taken)
+		if (taken.bought)
+			charge("return-held", taken.bought->gateId, {}, taken.bought->fee);
 	destination.balance += fee;
 	PayTolls(world, rules, jumps, destination);
+	Admit(registry, rules, *admission, ship);
 	if (overridden)
 		Inflict(
 		    world, rules, record.companyId, *Content::DriveOf(rules.content, record.hullId)->override,
@@ -876,6 +1122,13 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 			Fail(journey, Failure::GateRefused);
 		return;
 	}
+	// A pair out of service blocks it at the gate, everything it paid and holds kept, until the outage
+	// ends (L10).
+	if (const entt::entity pair =
+	        PairAt(registry, rules.content, registry.get<const Sim::InFrame>(ship).frame, journey.gate);
+	    pair != entt::null &&
+	    Running(registry) < registry.get<const World::Expedition>(pair).outageUntil)
+		return;
 	if (!registry.all_of<Space::Transit>(ship))
 		world.Apply(Space::RequestTransit{sender, ship, gate});
 	const auto *pTransit = registry.try_get<const Space::Transit>(ship);
@@ -1440,10 +1693,15 @@ Result FareScaleSet(SimWorld &world, const Rules &rules, const Actor &actor, con
 	{
 		if (fare.gateId != set.gateId)
 			continue;
-		const entt::entity runBy = rules.identities.Find(Kind::Organisation, fare.operatorId);
+		// A stargate pair's gates no organisation operates are its owner's (L10).
+		const entt::entity runBy = fare.operatorId.empty()
+		                               ? rules.identities.Find(Kind::Company, fare.companyId)
+		                               : rules.identities.Find(Kind::Organisation, fare.operatorId);
 		if (runBy == entt::null)
 			return Result::NotAuthorised;
-		const std::string &director = registry.get<const World::Organisation>(runBy).principalId;
+		const std::string &director = fare.operatorId.empty()
+		                                  ? registry.get<const World::Company>(runBy).principalId
+		                                  : registry.get<const World::Organisation>(runBy).principalId;
 		if (director.empty() || director != actor.id)
 			return Result::NotAuthorised;
 		const Content::GateFareTuning &bounds = rules.content.tuning.gateFares;
@@ -1845,7 +2103,8 @@ entt::entity StationOf(
 
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
-    const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct)
+    const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct,
+    entt::entity ship)
 {
 	const auto at = std::ranges::find(
 	    content.systems, system, [](const Space::StarSystem &each) { return Sim::FrameId(each.name); });
@@ -1857,16 +2116,18 @@ std::optional<Itinerary> Plan(
 	Hop hop{&*at, std::string{body}, std::string{venueId}};
 	glm::dvec3 left = from;
 	const bool within = at->name == pVenue->systemId;
-	const std::vector<Content::Jump> *pRoute =
-	    within && direct
-	        ? nullptr
-	        : Content::RouteTo(
-	              content, static_cast<std::size_t>(at - content.systems.begin()), body, venueId);
-	if (!pRoute && !within)
+	const std::optional<std::vector<Content::Jump>> route =
+	    within && direct ? std::nullopt
+	                     : Content::RouteOver(
+	                           content, registry,
+	                           static_cast<std::size_t>(at - content.systems.begin()), body, venueId);
+	if (!route && !within)
 		return std::nullopt;
-	if (pRoute)
+	if (route && ship != entt::null && PairRefusal(registry, content, *route, ship))
+		return std::nullopt;
+	if (route)
 	{
-		way.jumps = *pRoute;
+		way.jumps = *route;
 		for (Content::Jump &jump : way.jumps)
 		{
 			const Space::StarSystem &arrived = content.systems[jump.arrivalSystem];
@@ -2068,7 +2329,8 @@ Fleet &Register(
 	         Access::Of<
 	             World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
 	             Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
-	             Space::Gate, Sim::InFrame, Sim::Helm>()
+	             Space::Gate, Sim::InFrame, Sim::Helm, World::Expedition, World::RunningClock,
+	             Jettison::Transit::Link>()
 	             .Writing<
 	                 World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
 	                 World::Damage, World::Arrears, World::Booking, World::Account, Dock::Docking,

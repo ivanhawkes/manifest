@@ -315,6 +315,16 @@ std::any Identities::Prepare(
 			        "expedition '{}' is of a company the world does not hold, or holds equipment other "
 			        "than while it is delivered",
 			        identity.id));
+		if (!std::ranges::all_of(
+		        expedition.banned,
+		        [&](const std::string &id) { return index.contains({Kind::Company, id}); }) ||
+		    !std::ranges::all_of(
+		        expedition.returns,
+		        [&](const PairReturn &right) { return index.contains({Kind::Ship, right.shipId}); }))
+			reader.Fail(
+			    std::format(
+			        "expedition '{}' bans a company or holds a ship's return the world does not hold",
+			        identity.id));
 	}
 	for (const auto [entity, puppet] : loaded.view<const Puppet>().each())
 	{

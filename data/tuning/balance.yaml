@@ -457,6 +457,10 @@ expeditions:
   leastLightYears: 0.01
   commissioningHours: 2
   laneSecondsPerLightYear: 360
+  # What each crossing of an open pair consumes from its owner's store (L10): a tote of deuterium pellets for
+  # each 5 light years of the pair, rounded up, at least one.
+  crossing: {itemId: ItemDeuteriumPellets, totes: 1}
+  crossingLightYears: 5
 
 procurement:
   # The performance security a supplier locks at award, as a share of its winning total offer.

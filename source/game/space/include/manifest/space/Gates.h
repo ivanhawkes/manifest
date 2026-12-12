@@ -206,7 +206,8 @@ class Gates
 	// The gate's jump point in its system's definition, or null.
 	const Space::Body *JumpPointOf(const entt::registry &registry, entt::entity gate) const;
 
-	// The lane's toll through the gate, or none for a gate no lane leaves through.
+	// The lane's toll through the gate, or a joined link's (L10), or none for a gate neither leaves
+	// through.
 	std::optional<std::int64_t> TollThrough(const entt::registry &registry, entt::entity gate) const;
 
 	// Why the game's rule refuses the ship, or nothing.

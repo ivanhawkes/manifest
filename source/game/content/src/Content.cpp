@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include <entt/entt.hpp>
+
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Definitions.h>
 #include <jettison/math/Vector.h>
@@ -25,6 +27,7 @@
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/time/FixedStep.h>
+#include <jettison/transit/Link.h>
 #include <jettison/vfs/FileSystem.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/Galaxy.h>
@@ -672,20 +675,44 @@ Manifest::Space::Galaxy GalaxyOf(
 }
 
 
-// ContentSet::routes, of a content set with its systems and galaxy.
-decltype(ContentSet::routes) RoutesOf(const ContentSet &content, const ScenarioDefinition &scenario)
+// What crossing a system between two of its bodies costs a route (ContentSet::routes): nothing about
+// one planet, and two days between two, whatever their distance.
+Manifest::Space::CrossingCost CrossingOf(const ContentSet &content)
 {
 	constexpr double kCrossingSeconds = 2.0 * Jettison::Time::kSecondsPerDay;
-	decltype(ContentSet::routes) routes;
-	if (content.galaxy.lanes.empty())
-		return routes;
-	const auto crossing = [&](std::size_t system, std::string_view from, std::string_view to)
+	return [&content](std::size_t system, std::string_view from, std::string_view to)
 	{
 		const Manifest::Space::StarSystem &crossed = content.systems[system];
 		const auto planet = [&](std::string_view body) -> const Manifest::Space::Body *
 		{ return &Orbited(crossed, static_cast<std::size_t>(crossed.Find(body))); };
 		return planet(from) == planet(to) ? 0.0 : kCrossingSeconds;
 	};
+}
+
+
+// A route's jumps from the system it starts in, as a route takes them.
+std::vector<Jump> JumpsOf(std::size_t system, const Manifest::Space::Route &route)
+{
+	std::vector<Jump> jumps;
+	std::size_t at = system;
+	for (const Manifest::Space::Exit &exit : route.jumps)
+	{
+		jumps.push_back(
+		    {at, std::string{exit.jumpPoint}, exit.destination, std::string{exit.arrival},
+		     exit.transitSeconds, exit.toll});
+		at = exit.destination;
+	}
+	return jumps;
+}
+
+
+// ContentSet::routes, of a content set with its systems and galaxy.
+decltype(ContentSet::routes) RoutesOf(const ContentSet &content, const ScenarioDefinition &scenario)
+{
+	decltype(ContentSet::routes) routes;
+	if (content.galaxy.lanes.empty())
+		return routes;
+	const Manifest::Space::CrossingCost crossing = CrossingOf(content);
 	for (const VenueDefinition &venue : scenario.venues)
 	{
 		const auto destination = static_cast<std::size_t>(content.galaxy.Find(venue.systemId));
@@ -697,17 +724,8 @@ decltype(ContentSet::routes) RoutesOf(const ContentSet &content, const ScenarioD
 					continue;
 				const std::optional<Manifest::Space::Route> route = Manifest::Space::PlotRoute(
 				    content.galaxy, {system, body.name}, {destination, venue.venueId}, crossing);
-				if (!route || route->jumps.empty())
-					continue;
-				std::vector<Jump> &jumps = routes[{system, body.name, venue.venueId}];
-				std::size_t at = system;
-				for (const Manifest::Space::Exit &exit : route->jumps)
-				{
-					jumps.push_back(
-					    {at, std::string{exit.jumpPoint}, exit.destination, std::string{exit.arrival},
-					     exit.transitSeconds, exit.toll});
-					at = exit.destination;
-				}
+				if (route && !route->jumps.empty())
+					routes[{system, body.name, venue.venueId}] = JumpsOf(system, *route);
 			}
 	}
 	return routes;
@@ -1195,6 +1213,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "needs an ftlMultiple above 1, a pacing, leastLightYears and commissioningHours above 0, "
 		    "and laneSecondsPerLightYear of 0 or more");
 		CheckTotes(checker, registry, expeditions.inputs, "expeditions.inputs");
+		CheckTotes(checker, registry, {expeditions.crossing}, "expeditions.crossing");
+		checker.Require(
+		    FinitePositive(expeditions.crossingLightYears), "expeditions.crossingLightYears",
+		    "must be above 0");
 		checker.Require(
 		    FinitePositive(tuning.colony.founders) && tuning.colony.founders <= kMostFounders &&
 		        FiniteWithin(tuning.colony.growthPerDay, 0.0, 1.0),
@@ -2084,6 +2106,32 @@ const std::vector<Jump> *RouteTo(
 	const auto at = static_cast<std::size_t>(std::max(0, from.Find(body)));
 	const auto route = content.routes.find({system, Orbited(from, at).name, std::string{venueId}});
 	return route == content.routes.end() ? nullptr : &route->second;
+}
+
+
+std::optional<std::vector<Jump>> RouteOver(
+    const ContentSet &content, const entt::registry &links, std::size_t system, std::string_view body,
+    std::string_view venueId)
+{
+	// shortcut: planned again at each call once a pair is open; cache by the links' count if a
+	// profile shows it.
+	if (links.view<const Jettison::Transit::Link>().empty())
+	{
+		const std::vector<Jump> *pRoute = RouteTo(content, system, body, venueId);
+		return pRoute ? std::optional{*pRoute} : std::nullopt;
+	}
+	const VenueDefinition *pVenue = FindVenue(content, venueId);
+	const int destination = pVenue ? content.galaxy.Find(pVenue->systemId) : -1;
+	if (destination < 0)
+		return std::nullopt;
+	const Manifest::Space::StarSystem &from = content.systems[system];
+	const auto at = static_cast<std::size_t>(std::max(0, from.Find(body)));
+	const std::optional<Manifest::Space::Route> route = Manifest::Space::PlotRoute(
+	    content.galaxy, links, {system, Orbited(from, at).name},
+	    {static_cast<std::size_t>(destination), std::string{venueId}}, CrossingOf(content));
+	if (!route || route->jumps.empty())
+		return std::nullopt;
+	return JumpsOf(system, *route);
 }
 
 

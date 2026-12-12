@@ -324,7 +324,9 @@ void RegisterTypes()
 		    .Field<&ExpeditionTuning::pacing>("pacing", kDefined)
 		    .Field<&ExpeditionTuning::leastLightYears>("leastLightYears", kDefined)
 		    .Field<&ExpeditionTuning::commissioningHours>("commissioningHours", kDefined)
-		    .Field<&ExpeditionTuning::laneSecondsPerLightYear>("laneSecondsPerLightYear", kDefined);
+		    .Field<&ExpeditionTuning::laneSecondsPerLightYear>("laneSecondsPerLightYear", kDefined)
+		    .Field<&ExpeditionTuning::crossing>("crossing", kDefined)
+		    .Field<&ExpeditionTuning::crossingLightYears>("crossingLightYears", kDefined);
 		RegisterType<ProcurementTuning>("Manifest.ProcurementTuning")
 		    .Field<&ProcurementTuning::performanceSecurityRate>("performanceSecurityRate", kDefined)
 		    .Field<&ProcurementTuning::minBidDays>("minBidDays", kDefined)

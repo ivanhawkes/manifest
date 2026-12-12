@@ -3,12 +3,15 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+#include <entt/entity/fwd.hpp>
 
 #include <jettison/dock/Definitions.h>
 #include <jettison/vfs/Mount.h>
@@ -127,6 +130,12 @@ ContentSet LoadContent(std::span<const Jettison::Vfs::Mount> sources, std::strin
 // lead.
 const std::vector<Jump> *RouteTo(
     const ContentSet &content, std::size_t system, std::string_view body, std::string_view venueId);
+
+// RouteTo over the stargate pairs joined in the registry too (Jettison::Transit::Link, L10), planned
+// again from the registry as it is, at the same crossings, where it holds any; RouteTo's where none.
+std::optional<std::vector<Jump>> RouteOver(
+    const ContentSet &content, const entt::registry &links, std::size_t system, std::string_view body,
+    std::string_view venueId);
 
 // A ship's fee class (D-100), the pad class of its hull's dock hull, which venues charge it by
 // (ChargesTuning, World::Fees); empty for a hull with no dock hull.

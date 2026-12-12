@@ -734,9 +734,11 @@ void ManifestConsole::RegisterCommands()
 	    "needs, and each expedition, from the snapshot (state); or queues a company's stargate "
 	    "expedition from a jump point of a venue's system to one of a target system's (fund <company> "
 	    "<venue> <jump point> <system> <jump point>), the delivery of its equipment from a ship docked "
-	    "at its venue (deliver <expedition> <ship>), or its launch (launch <expedition>); the "
-	    "principal only when not connected",
-	    1, 7, [this](Arguments arguments) { return CommandExpedition(arguments); });
+	    "at its venue (deliver <expedition> <ship>), its launch (launch <expedition>), the companies "
+	    "barred from its pair (ban <expedition> [company]...) or its pair out of service for whole "
+	    "running hours, 0 to end it (outage <expedition> <hours>); the principal only when not "
+	    "connected",
+	    1, 10, [this](Arguments arguments) { return CommandExpedition(arguments); });
 	RegisterCommand(
 	    "book", "book <venue> [item]: the resting orders at a venue, as the host sees them", 1, 2,
 	    [this](Arguments arguments) { return CommandBook(arguments); });
@@ -1878,8 +1880,7 @@ std::string ManifestConsole::CommandExpedition(Arguments arguments)
 		constexpr std::array<std::string_view, 5> kNames{
 		    "company", "venue", "jump point", "system", "target jump point"};
 		const Arguments o = operands(kNames);
-		return queue(
-		    Company::kFundExpedition, Company::FundExpedition{o[0], o[1], o[2], o[3], o[4]});
+		return queue(Company::kFundExpedition, Company::FundExpedition{o[0], o[1], o[2], o[3], o[4]});
 	}
 	if (verb == "deliver")
 	{
@@ -1893,7 +1894,25 @@ std::string ManifestConsole::CommandExpedition(Arguments arguments)
 		const Arguments o = operands(kNames);
 		return queue(Company::kLaunchExpedition, Company::LaunchExpedition{o[0]});
 	}
-	throw std::runtime_error{std::format("expected state, fund, deliver or launch, got '{}'", verb)};
+	if (verb == "ban")
+	{
+		const std::size_t start = m_pRemote ? 1 : 2;
+		const Arguments o = Operands(
+		    arguments, 1, std::max(arguments.size(), start + 1) - start,
+		    "expedition ban <principal> <expedition> [company]...");
+		return queue(Company::kSetPairBans, Company::SetPairBans{o[0], {o.begin() + 1, o.end()}});
+	}
+	if (verb == "outage")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"expedition", "hours"};
+		const Arguments o = operands(kNames);
+		constexpr unsigned kMostHours = 876'000;
+		return queue(
+		    Company::kSetPairOutage,
+		    Company::SetPairOutage{o[0], static_cast<double>(ParseCount(o, 1, 0, 0, kMostHours))});
+	}
+	throw std::runtime_error{
+	    std::format("expected state, fund, deliver, launch, ban or outage, got '{}'", verb)};
 }
 
 
@@ -1934,6 +1953,14 @@ std::string ManifestConsole::Expeditions(const std::string &principalId)
 			    expedition.lightYears, hours(expedition.launchedAt),
 			    hours(expedition.launchedAt + expedition.flightMilliseconds),
 			    hours(expedition.commissioningMilliseconds));
+		if (expedition.outageUntil > 0)
+			text += std::format(", out of service until {:.2f} h", hours(expedition.outageUntil));
+		for (const std::string &companyId : expedition.banned)
+			text += std::format("\n    bars {}", companyId);
+		for (const World::PairReturn &right : expedition.returns)
+			text += std::format(
+			    "\n    {} may return through {} for {} credits held", right.shipId, right.gateId,
+			    right.fee);
 		for (const World::Holding &holding : view.delivered)
 			text += std::format(
 			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);

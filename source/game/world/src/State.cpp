@@ -496,6 +496,24 @@ std::optional<std::string> Broken(const Expedition &expedition)
 	    (!arrived && expedition.arrivedAt > 0))
 		return "an expedition names no company, origin or target, holds credits other than before its "
 		       "launch, or has launch or arrival terms other than once launched or arrived";
+	if (!std::ranges::all_of(expedition.banned, [](const std::string &id) { return !id.empty(); }) ||
+	    std::ranges::adjacent_find(expedition.banned, std::ranges::greater_equal{}) !=
+	        expedition.banned.end() ||
+	    (!launched && expedition.outageUntil > 0))
+		return "an expedition's bans are not companies in name order, each once, or it has an outage "
+		       "before its launch";
+	const auto returnBroken = [&](const PairReturn &right)
+	{
+		return right.shipId.empty() || right.fee < 0 || right.totes == 0 ||
+		       (right.gateId != expedition.jumpPoint && right.gateId != expedition.targetJumpPoint);
+	};
+	if ((expedition.phase != ExpeditionPhase::Open && !expedition.returns.empty()) ||
+	    std::ranges::any_of(expedition.returns, returnBroken) ||
+	    std::ranges::adjacent_find(
+	        expedition.returns, std::ranges::greater_equal{}, &PairReturn::shipId) !=
+	        expedition.returns.end())
+		return "an expedition's returns are not each a ship's, once in name order, through one of its "
+		       "gates, holding a fare of 0 or more and supplies, of an open pair";
 	return std::nullopt;
 }
 
@@ -1183,8 +1201,14 @@ void RegisterTypes()
 		    .Value<ExpeditionPhase::Building>("Building")
 		    .Value<ExpeditionPhase::InFlight>("InFlight")
 		    .Value<ExpeditionPhase::Commissioning>("Commissioning")
+		    .Value<ExpeditionPhase::Blocked>("Blocked")
 		    .Value<ExpeditionPhase::Open>("Open")
 		    .ExpectCount(kExpeditionPhaseCount);
+		RegisterType<PairReturn>("Manifest.World.PairReturn")
+		    .Field<&PairReturn::shipId>("shipId", kSaved)
+		    .Field<&PairReturn::gateId>("gateId", kSaved)
+		    .Field<&PairReturn::fee>("fee", kSaved)
+		    .Field<&PairReturn::totes>("totes", kSaved);
 		RegisterType<Expedition>("Manifest.World.Expedition")
 		    .Field<&Expedition::companyId>("companyId", kSaved)
 		    .Field<&Expedition::venueId>("venueId", kSaved)
@@ -1201,7 +1225,10 @@ void RegisterTypes()
 		    .Field<&Expedition::launchedAt>("launchedAt", kSaved)
 		    .Field<&Expedition::flightMilliseconds>("flightMilliseconds", kSaved)
 		    .Field<&Expedition::commissioningMilliseconds>("commissioningMilliseconds", kSaved)
-		    .Field<&Expedition::arrivedAt>("arrivedAt", kSaved);
+		    .Field<&Expedition::arrivedAt>("arrivedAt", kSaved)
+		    .Field<&Expedition::banned>("banned", kSaved)
+		    .Field<&Expedition::outageUntil>("outageUntil", kSaved)
+		    .Field<&Expedition::returns>("returns", kSaved);
 		RegisterType<Debt>("Manifest.World.Debt")
 		    .Field<&Debt::kind>("kind", kSaved)
 		    .Field<&Debt::id>("id", kSaved)

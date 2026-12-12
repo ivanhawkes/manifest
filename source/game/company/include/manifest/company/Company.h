@@ -388,6 +388,31 @@ struct LaunchExpedition
 	std::string expeditionId;
 };
 
+// The players' command by which an expedition's company bars companies from both gates of its pair
+// (L10, D-163), replacing the list: each refused a crossing it holds no return for, as the journeys
+// after it start (Travel::Travel), and its NPC traders' routes through the pair with it. Refused,
+// writing nothing, for an expedition or a company the world does not have, or one named twice
+// (UnknownTarget), and another's expedition (NotAuthorised).
+struct SetPairBans
+{
+	std::string expeditionId;
+	std::vector<std::string> banned;
+};
+
+// The players' command by which an expedition's company takes its launched pair out of service for so
+// many running hours from now (L10, D-163), or, for 0, back into service at once: an outage, counted on
+// the running clock, so a server stopped pauses it. Out of service, a journey through the pair is
+// refused Closed as it starts, and one already under way waits at the gate, every fare, return and
+// supply kept; a pair commissioned during it is Blocked, opened as it ends (ObserveRunning). Refused,
+// writing nothing, for an expedition the world does not have (UnknownTarget), another's
+// (NotAuthorised), one not launched (Closed), and hours not finite, below 0 or past a century
+// (InvalidQuantity).
+struct SetPairOutage
+{
+	std::string expeditionId;
+	double hours{0.0};
+};
+
 // The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
 // aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
 // fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.
@@ -421,6 +446,8 @@ inline constexpr std::string_view kDeliverColony = "Manifest.Company.DeliverColo
 inline constexpr std::string_view kFundExpedition = "Manifest.Company.FundExpedition";
 inline constexpr std::string_view kDeliverExpedition = "Manifest.Company.DeliverExpedition";
 inline constexpr std::string_view kLaunchExpedition = "Manifest.Company.LaunchExpedition";
+inline constexpr std::string_view kSetPairBans = "Manifest.Company.SetPairBans";
+inline constexpr std::string_view kSetPairOutage = "Manifest.Company.SetPairOutage";
 
 // The system, by the name the step's table gives it: after manifest.travel, it lets go of the
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while

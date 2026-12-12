@@ -1285,11 +1285,28 @@ enum class ExpeditionPhase
 	// Arrived at its target's jump point, its remote gate worked expeditions.commissioningHours of
 	// running time.
 	Commissioning,
+	// Commissioned while its pair is out of service (L10): opened as the outage ends.
+	Blocked,
 	// Both gates ready: its pair joined as a link between its jump points (Jettison::Transit::Link).
 	Open
 };
 
-inline constexpr std::size_t kExpeditionPhaseCount = 5;
+inline constexpr std::size_t kExpeditionPhaseCount = 6;
+
+// A ship's protected return through an open pair (L10, D-163), bought with its crossing in: the ship,
+// the pair's gate it returns through, in the system it visits, the credits its company paid to hold the
+// return's fare, and the totes of crossing supplies taken from the owner's store for it. Its first
+// departure from that system closes it: back through the gate at the fare held, whatever the fare or a
+// ban then, or another way, the fare and the supplies given back.
+struct PairReturn
+{
+	std::string shipId;
+	std::string gateId;
+	std::int64_t fee{0};
+	std::uint64_t totes{0};
+
+	bool operator==(const PairReturn &) const = default;
+};
 
 // A company's stargate expedition (L09, D-163), its own Kind::Expedition entity: a pair of gates
 // built at its origin, a jump point of the system of the venue its equipment is delivered at, one
@@ -1299,7 +1316,8 @@ inline constexpr std::size_t kExpeditionPhaseCount = 5;
 // launch: the light years flown, the FTL multiple and pacing, the convention they were reckoned by
 // (kFlightConvention), the running clock at launch and as it arrived, both in milliseconds, and the
 // running milliseconds its flight and commissioning take. In flight and commissioning, the entity is
-// its carrier, with a Transform and an InFrame: none in flight, the target's once it has arrived.
+// its carrier, with a Transform and an InFrame: none in flight, the target's once it has arrived,
+// until its pair opens.
 struct Expedition
 {
 	std::string companyId;
@@ -1318,6 +1336,13 @@ struct Expedition
 	std::uint64_t flightMilliseconds{0};
 	std::uint64_t commissioningMilliseconds{0};
 	std::uint64_t arrivedAt{0};
+
+	// Its owner's policy for the pair (L10): the companies refused at both gates, by ID in name order,
+	// each once; the running clock's count it is out of service until, 0 for none; and the protected
+	// returns its crossings have bought, by ship ID in name order.
+	std::vector<std::string> banned{};
+	std::uint64_t outageUntil{0};
+	std::vector<PairReturn> returns{};
 
 	bool operator==(const Expedition &) const = default;
 };

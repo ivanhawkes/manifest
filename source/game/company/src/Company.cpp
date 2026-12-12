@@ -1723,6 +1723,12 @@ void RegisterTypes()
 		    .Field<&DeliverExpedition::shipId>("shipId", kSaved);
 		RegisterType<LaunchExpedition>("Manifest.Company.LaunchExpedition")
 		    .Field<&LaunchExpedition::expeditionId>("expeditionId", kSaved);
+		RegisterType<SetPairBans>("Manifest.Company.SetPairBans")
+		    .Field<&SetPairBans::expeditionId>("expeditionId", kSaved)
+		    .Field<&SetPairBans::banned>("banned", kSaved);
+		RegisterType<SetPairOutage>("Manifest.Company.SetPairOutage")
+		    .Field<&SetPairOutage::expeditionId>("expeditionId", kSaved)
+		    .Field<&SetPairOutage::hours>("hours", kSaved);
 		return true;
 	}();
 	(void)registered;

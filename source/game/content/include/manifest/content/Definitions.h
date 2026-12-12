@@ -537,8 +537,9 @@ struct ColonyTuning
 // equipment, delivered at its origin, both gates' kits and the carrier; the days its origin gate is
 // worked once that is in; its flight, at ftlMultiple times light speed in the fiction, each hour of
 // which takes 1 / pacing running hours, to a target at least leastLightYears away; the running hours
-// its remote gate is commissioned for; and the seconds a ship takes to cross each light year of the
-// pair it opens.
+// its remote gate is commissioned for; the seconds a ship takes to cross each light year of the pair
+// it opens; and what each crossing of it consumes (L10), the crossing's totes for each
+// crossingLightYears of the pair, rounded up, at least once.
 struct ExpeditionTuning
 {
 	std::int64_t services{0};
@@ -551,6 +552,8 @@ struct ExpeditionTuning
 	double leastLightYears{0.0};
 	double commissioningHours{0.0};
 	double laneSecondsPerLightYear{0.0};
+	ItemTotes crossing;
+	double crossingLightYears{0.0};
 };
 
 // Tenders' terms and bounds (D-101). Windows are whole simulation days: those an issuer may set, and

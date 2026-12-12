@@ -58,8 +58,10 @@ struct OnLane
 // for it, as Jettison::Ai::ClearDestination does; a pilot's are kept. Refused, with a LaneRefused, for
 // a sender that does not command the entity (Jettison::Sim::MayCommand), an entity not in a system of
 // the galaxy (one already on a lane is in none), a cruising one, or a jump point no lane leaves
-// through. A gate sends a ship it cleared as no one in particular, the game's rule; a player asks for a
-// gate's clearance (RequestTransit). Registered with Reflect, every field Saved, by RegisterTypes.
+// through nor link joined at (ExitThrough's registry form: a stargate pair, L10), whose transit is the
+// link's seconds. A gate sends a ship it cleared as no one in particular, the game's rule; a player
+// asks for a gate's clearance (RequestTransit). Registered with Reflect, every field Saved, by
+// RegisterTypes.
 struct EnterLane
 {
 	Jettison::Sim::Controller sender;

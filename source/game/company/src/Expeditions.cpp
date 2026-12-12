@@ -1,5 +1,6 @@
 #include "Ports.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -8,6 +9,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include <jettison/math/Integer.h>
 #include <jettison/sim/SimWorld.h>
@@ -42,6 +45,9 @@ constexpr double kMillisecondsPerHour = 3'600'000.0;
 // The longest flight the running clock counts, in milliseconds: half its range, so an arrival's count
 // never overflows.
 constexpr double kMostFlightMilliseconds = 0x1p62;
+
+// The longest outage a pair's owner may set, in running hours: a century, well within the clock.
+constexpr double kMostOutageHours = 876'000.0;
 
 struct ExpeditionRules
 {
@@ -124,11 +130,10 @@ Result Funded(
 		return Result::SiteTaken;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, fund.companyId));
-	const std::int64_t contingency =
-	    Jettison::Math::MulDiv(
-	        rules.tuning.services, rules.tuning.contingencyBps, Core::kWholeBps,
-	        Jettison::Math::Round::HalfUp)
-	        .value();
+	const std::int64_t contingency = Jettison::Math::MulDiv(
+	                                     rules.tuning.services, rules.tuning.contingencyBps,
+	                                     Core::kWholeBps, Jettison::Math::Round::HalfUp)
+	                                     .value();
 	const std::int64_t cost = rules.tuning.services + contingency;
 	if (account.balance < cost)
 		return Result::InsufficientFunds;
@@ -176,8 +181,8 @@ Result Delivered(
 
 	World::Stock &stock = registry.get<World::Stock>(project);
 	if (!Unload(
-	        world, rules.tuning.inputs, registry.get<World::Cargo>(ship), stock, record,
-	        deliver.shipId, "expedition-goods"))
+	        world, rules.tuning.inputs, registry.get<World::Cargo>(ship), stock, record, deliver.shipId,
+	        "expedition-goods"))
 		return Result::InsufficientStock;
 
 	// All in: consumed at once, the gates built from them, and the origin gate worked from this step.
@@ -255,6 +260,67 @@ Result Launched(
 }
 
 
+// The expedition, and whether the actor's principal owns its company: what an owner's command first
+// asks.
+std::pair<entt::entity, Result> Owned(
+    const entt::registry &registry, const ExpeditionRules &rules, const Actor &actor,
+    const std::string &expeditionId)
+{
+	const entt::entity project = rules.identities.Find(Kind::Expedition, expeditionId);
+	if (project == entt::null)
+		return {project, Result::UnknownTarget};
+	const entt::entity company = rules.identities.Require(
+	    Kind::Company, registry.get<const World::Expedition>(project).companyId);
+	return {
+	    project, registry.get<const World::Company>(company).principalId == actor.id
+	                 ? Result::Succeeded
+	                 : Result::NotAuthorised};
+}
+
+
+Result Banned(SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const SetPairBans &set)
+{
+	entt::registry &registry = world.Registry();
+	const auto [project, owned] = Owned(registry, rules, actor, set.expeditionId);
+	std::vector<std::string> banned = set.banned;
+	std::ranges::sort(banned);
+	if (project == entt::null || std::ranges::adjacent_find(banned) != banned.end() ||
+	    !std::ranges::all_of(
+	        banned, [&](const std::string &id)
+	        { return rules.identities.Find(Kind::Company, id) != entt::null; }))
+		return Result::UnknownTarget;
+	if (owned != Result::Succeeded)
+		return owned;
+	registry.get<World::Expedition>(project).banned = std::move(banned);
+	return Result::Succeeded;
+}
+
+
+Result Outaged(
+    SimWorld &world, const ExpeditionRules &rules, const Actor &actor, const SetPairOutage &set)
+{
+	entt::registry &registry = world.Registry();
+	const auto [project, owned] = Owned(registry, rules, actor, set.expeditionId);
+	if (owned != Result::Succeeded)
+		return owned;
+	World::Expedition &expedition = registry.get<World::Expedition>(project);
+	if (expedition.phase < ExpeditionPhase::InFlight)
+		return Result::Closed;
+	if (!std::isfinite(set.hours) || set.hours < 0.0 || set.hours > kMostOutageHours)
+		return Result::InvalidQuantity;
+	const auto milliseconds =
+	    static_cast<std::uint64_t>(std::llround(set.hours * kMillisecondsPerHour));
+	expedition.outageUntil =
+	    milliseconds == 0 ? 0 : RunningOf(registry, rules.identities) + milliseconds;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = milliseconds == 0 ? "pair-restored" : "pair-outage",
+	        .companyId = expedition.companyId,
+	        .placeId = expedition.targetSystemId});
+	return Result::Succeeded;
+}
+
+
 // The carrier comes out at its target's gate, through no gate and no lane, and its commissioning
 // starts as it arrives.
 void Arrive(SimWorld &world, const ExpeditionRules &rules, entt::entity project)
@@ -291,6 +357,19 @@ void Open(SimWorld &world, const ExpeditionRules &rules, entt::entity project)
 	    registry, {{FrameId(OriginOf(rules, expedition)), expedition.jumpPoint},
 	               {FrameId(expedition.targetSystemId), expedition.targetJumpPoint},
 	               expedition.lightYears * rules.tuning.laneSecondsPerLightYear});
+
+	// Its gates' fares, at a scale of 1, and their tolls the sponsor's (L10): no organisation operates
+	// them, so its company's principal sets them (Travel::SetFareScale).
+	for (const auto &[systemId, jumpPoint] :
+	     {std::pair{OriginOf(rules, expedition), expedition.jumpPoint},
+	      std::pair{expedition.targetSystemId, expedition.targetJumpPoint}})
+	{
+		World::GateFare fare;
+		fare.gateId = jumpPoint;
+		fare.companyId = expedition.companyId;
+		registry.emplace<World::GateFare>(
+		    Space::Gates::FindGate(registry, FrameId(systemId), jumpPoint), std::move(fare));
+	}
 	registry.remove<Jettison::Sim::Transform, Jettison::Sim::InFrame>(project);
 	expedition.phase = ExpeditionPhase::Open;
 	world.Events().Emit(
@@ -301,8 +380,38 @@ void Open(SimWorld &world, const ExpeditionRules &rules, entt::entity project)
 }
 
 
-// As the running clock is observed: each expedition whose arrival it has reached arrives, and each
-// whose commissioning it has passed opens, in its ID's order.
+// Commissioned: ready, and Blocked until its pair is back in service, if it is out (L10).
+void Block(SimWorld &world, entt::entity project)
+{
+	World::Expedition &expedition = world.Registry().get<World::Expedition>(project);
+	expedition.phase = ExpeditionPhase::Blocked;
+	if (expedition.outageUntil > 0)
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "expedition-blocked",
+		        .companyId = expedition.companyId,
+		        .placeId = expedition.targetSystemId});
+}
+
+
+// The pair back in service as its outage ends.
+void Restore(SimWorld &world, entt::entity project)
+{
+	World::Expedition &expedition = world.Registry().get<World::Expedition>(project);
+	if (expedition.outageUntil == 0)
+		return;
+	expedition.outageUntil = 0;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "pair-restored",
+	        .companyId = expedition.companyId,
+	        .placeId = expedition.targetSystemId});
+}
+
+
+// As the running clock is observed: each expedition whose arrival it has reached arrives, each whose
+// commissioning it has passed is ready, each pair whose outage it has passed is back in service, and
+// each ready and in service opens, in its ID's order.
 void Advance(SimWorld &world, const ExpeditionRules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -318,6 +427,10 @@ void Advance(SimWorld &world, const ExpeditionRules &rules)
 			Arrive(world, rules, project);
 		if (expedition.phase == ExpeditionPhase::Commissioning &&
 		    running >= expedition.arrivedAt + expedition.commissioningMilliseconds)
+			Block(world, project);
+		if (running >= expedition.outageUntil)
+			Restore(world, project);
+		if (expedition.phase == ExpeditionPhase::Blocked && expedition.outageUntil == 0)
 			Open(world, rules, project);
 	}
 }
@@ -343,6 +456,14 @@ Observed RegisterExpeditions(
 	    std::string{kLaunchExpedition}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const LaunchExpedition &launch)
 	    { return Launched(target, *rules, actor, launch); });
+	requests.Register<SetPairBans>(
+	    std::string{kSetPairBans}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SetPairBans &set)
+	    { return Banned(target, *rules, actor, set); });
+	requests.Register<SetPairOutage>(
+	    std::string{kSetPairOutage}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SetPairOutage &set)
+	    { return Outaged(target, *rules, actor, set); });
 	return [rules](SimWorld &target) { Advance(target, *rules); };
 }
 } // namespace Manifest::Company

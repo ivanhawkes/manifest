@@ -100,6 +100,15 @@ inline constexpr double kStandardGravity = 9.80665;
 // either. It is refused InsufficientFuel unless its tanks fly every cruise, kLaterFuelShare to spare on
 // those after the first, each burnt as it starts; and InvalidQuantity with an override.
 //
+// Its route takes the stargate pairs open (L10, D-164): across one it is refused Closed while the pair
+// is out of service, NotAuthorised where its owner bars the company and the ship holds no return
+// through that gate, and InsufficientStock where the owner's store at the pair's origin venue lacks the
+// crossing's supplies (expeditions.crossing), and its return's where it ends beyond the pair. As it
+// starts it takes those supplies, pays the toll in to the owner, less the regions' tax, and holds the
+// return's at the far gate's fare (World::PairReturn); its first journey out of that system uses the
+// return, paying the fare held whatever the fare or a ban then, or, leaving another way, is given it
+// and its supplies back. One under way waits at the pair's gate while an outage lasts.
+//
 // From a ship whose helm is held (Helm), to a venue whose station is within its reach, the journey is
 // an approach by hand (D-155): no cruise and no fuel, the docking fee paid, and the pad asked for with
 // the docks leaving its pilot to fly it in. To anywhere further, the helm is left as the ship clears
@@ -114,8 +123,9 @@ struct Travel
 };
 
 // The command by which the principal directing a gate's operator (World::GateFare's operatorId,
-// Organisation::principalId) scales its fare, in basis points of its lane's toll (D-132), for the
-// journeys that start after it, none already paid changed. It checks before it writes: the gate
+// Organisation::principalId), or for a stargate pair's gate none operates its owning company's
+// (World::Company::principalId, L10), scales its fare, in basis points of its lane's toll (D-132), for
+// the journeys that start after it, none already paid changed. It checks before it writes: the gate
 // (UnknownTarget), a sender who directs its operator, which no one does for an AI-run one or a gate
 // with none (NotAuthorised), and a scale at least the tuning's gateFares.minBps (InvalidQuantity) and
 // at most its stargateMaxBps or moongateMaxBps (RateTooHigh).
@@ -335,12 +345,15 @@ struct Itinerary
 };
 
 // The way to the venue from a place in a system (Jettison::Sim::FrameId), and the body whose frame it
-// is in: by the gates between, or the one cruise within a system where none lead or it is direct; none
-// to another system where no lanes lead. A moongate takes and costs what its planets' distance now
-// makes it, and every toll is scaled as its gate's fare is now (World::GateFare).
+// is in: by the gates between, the stargate pairs open in the registry among them
+// (Content::RouteOver), or the one cruise within a system where none lead or it is direct; none to
+// another system where no lanes lead. A moongate takes and costs what its planets' distance now makes
+// it, and every toll is scaled as its gate's fare is now (World::GateFare). Given the ship, none where
+// a pair the way crosses refuses it as Travel would: out of service, or barring its company (L10).
 std::optional<Itinerary> Plan(
     const entt::registry &registry, const Content::ContentSet &content, std::uint64_t system,
-    const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct = false);
+    const glm::dvec3 &from, std::string_view body, std::string_view venueId, bool direct = false,
+    entt::entity ship = entt::null);
 
 // What the ship's company would be fined for an override to the venue, in its system, starting now;
 // none for a ship whose drive may not.

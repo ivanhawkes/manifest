@@ -1262,4 +1262,11 @@ TEST_CASE("Manifest console: what a stargate expedition costs and needs, and a c
 	Execute(session, "expedition launch Ada Expedition1");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.LaunchExpedition: UnknownTarget");
+	Execute(session, "expedition ban Ada Expedition1 Company1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.SetPairBans: UnknownTarget");
+	Execute(session, "expedition outage Ada Expedition1 3");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.SetPairOutage: UnknownTarget");
+	CHECK(Execute(session, "expedition outage Ada Expedition1").kind == ConsoleLine::Kind::Error);
 }
