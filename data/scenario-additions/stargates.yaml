@@ -86,23 +86,26 @@ startingRanks:
 # come smelted from the mines; the rest works a recipe. With them, what households buy (householdGoods): cloth
 # from the undeveloped regions and media from the ruined advanced, whose wages they raise. First guesses.
 madeGoods:
+  # The steel mills stand at the mines, so no ship need haul iron, worth too little a tote to pay.
   VenueBrokkr:
     - {itemId: ItemIron, regionId: RegionBrontesBrokkr, production: 7.87, demand: 0, stock: 20}
+    - {itemId: ItemSteel, regionId: RegionBrontesBrokkr, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueGimle:
     - {itemId: ItemIron, regionId: RegionBriseisSaltworks, production: 7.87, demand: 0, stock: 20}
+    - {itemId: ItemSteel, regionId: RegionBriseisSaltworks, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueHiminbjorg:
     - {itemId: ItemTitanium, regionId: RegionPhestosDeeps, production: 591.9, demand: 0, stock: 6}
   VenueJotunheimr:
     - {itemId: ItemTitanium, regionId: RegionElektraJotunheimr, production: 591.9, demand: 0, stock: 6}
-  VenueThingvellir:
-    - {itemId: ItemSteel, regionId: RegionPhestosVale, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
-  VenueBifrost:
-    - {itemId: ItemSteel, regionId: RegionAriadneBifrost, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
+  # Where machinery is made, a broker's target of 200 totes of steel, so that its bids for a hundred bring
+  # lots worth a ship's journey.
   VenueAndvari:
     - {itemId: ItemMachinery, regionId: RegionBriseisDelta, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
+    - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 40}
     - {itemId: ItemRadio, regionId: RegionBriseisDelta, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
   VenueHolmgardr:
     - {itemId: ItemMachinery, regionId: RegionCirceHolmgardr, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
+    - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 40}
     - {itemId: ItemRadio, regionId: RegionCirceHolmgardr, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
   VenueGrimsey:
     - {itemId: ItemTools, regionId: RegionBriseisShoals, production: 150, demand: 0, recipeId: RecipeTools, stock: 8}
@@ -122,11 +125,13 @@ madeGoods:
     - {itemId: ItemCopperWire, regionId: RegionBriseisCoast, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
   VenueMiklagardr:
     - {itemId: ItemCopperWire, regionId: RegionKeleosMiklagardr, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
+  # Electronics are made at half the rate households want them, so that they fetch more than their wire
+  # and tin cost; and a broker bids for half its stock at a time: twelve, so that it bids for a run of 25.
   VenueNoatun:
-    - {itemId: ItemElectronics, regionId: RegionPhestosSteppe, production: 400, demand: 0, recipeId: RecipeElectronics, stock: 8}
+    - {itemId: ItemElectronics, regionId: RegionPhestosSteppe, production: 200, demand: 0, recipeId: RecipeElectronics, stock: 12}
     - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
   VenueUppsalir:
-    - {itemId: ItemElectronics, regionId: RegionOcypeteUppsalir, production: 400, demand: 0, recipeId: RecipeElectronics, stock: 8}
+    - {itemId: ItemElectronics, regionId: RegionOcypeteUppsalir, production: 200, demand: 0, recipeId: RecipeElectronics, stock: 12}
     - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
   VenueStraumfjordr:
     - {itemId: ItemMedia, regionId: RegionNereidaStraumfjordr, production: 456, demand: 0, stock: 6}
@@ -138,7 +143,8 @@ stationGoods:
   - {itemId: ItemIron, production: 0, demand: 0.9444, stock: 10}
   - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 12}
   - {itemId: ItemMachinery, production: 0, demand: 0.04375, stock: 6}
-  - {itemId: ItemCopperWire, production: 0, demand: 0.1008, stock: 1}
+  # Two totes of wire, so that a broker's asks offer the five a run of electronics takes.
+  - {itemId: ItemCopperWire, production: 0, demand: 0.1008, stock: 2}
   - {itemId: ItemTitanium, production: 0, demand: 69.06, stock: 6}
   - {itemId: ItemRobots, production: 0, demand: 0.01563, stock: 4}
   - {itemId: ItemElectronics, production: 0, demand: 15, stock: 1}
