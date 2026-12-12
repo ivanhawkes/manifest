@@ -296,9 +296,14 @@ of a batch's wages begins none.
   back for a tenth of the normal wage more, to 15,000 at most, and call no other strike for 14 days, nor in a world's
   first 14. What they win is never lost (`Production::wageBps`).
 - **A minimum wage.** `Manifest.Trade.SetMinimumWage` (`Trade::SetMinimumWage{regionId, wageBps}`), sent by the
-  principal directing the region's governor, sets it from 10,000, the normal wage, to `economy.minimumWageMaxBps`
+  principal directing the region's governor, sets it from 10,000, the normal wage, to `economy.minimumWage.mostBps`
   (20,000), refused as the wage tax is. A company's [extraction project](#frontier-concessions-and-extraction) there
-  pays its workers by it too. An AI governor never sets one.
+  pays its workers by it too. A governor no player directs, the AI's or an NPC's, moves its own a point of the normal
+  wage as each day ends (`Trade::SteeredMinimumWage`, [D-181](decision-ledger.md#d-181)): up while its people's
+  happiness is below 50 and their employer's gains of late are at least twice the wages it paid, down while they are
+  no more than the wages or it pays none. A region no one governs keeps the normal wage.
+
+Each strike's start and end are in the [activity log](persistence.md#the-activity-log).
 
 Every player sees what each region's employer pays, its minimum and the strike it is in (`Query::RegionView`). The
 console's `wage` command and the client's regions screen set the player's.
@@ -427,8 +432,8 @@ weight or rate not above 0; a need's item that names nothing, appears twice or i
 need's unit; a category in two buckets; a `demandShare` outside (0, 1]; a `wageShare` outside
 [0, 1); and a `wageTax` whose bounds are not 0 <= `minBps` <= `initialBps` <= `maxBps` <= 10,000,
 a `stepBps` outside [0, 10,000], a `reservePerPerson` below 0 or a `surplusBps` outside [10,000,
-1,000,000]; a `minimumWageMaxBps` below 10,000, or one that with `strikes.mostBps` takes wages past a good's
-base price; and `strikes` of no days, no raise or a most below the normal wage.
+1,000,000]; a `minimumWage.mostBps` below 10,000, or one that with `strikes.mostBps` takes wages past a good's
+base price, a `stepBps` outside [0, 10,000], or a `lowerGainsBps` not below `raiseGainsBps`; and `strikes` of no days, no raise or a most below the normal wage.
 
 ### A region in a scenario
 

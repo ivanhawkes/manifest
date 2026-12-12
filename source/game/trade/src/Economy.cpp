@@ -121,6 +121,20 @@ std::int64_t SteeredIncome(
 }
 
 
+int SteeredMinimumWage(
+    int minimumBps, double happiness, std::int64_t gains, std::int64_t wages,
+    const Content::MinimumWageTuning &tuning)
+{
+	const double gained = static_cast<double>(gains) * static_cast<double>(Core::kWholeBps);
+	const auto paid = static_cast<double>(wages);
+	if (wages > 0 && happiness < tuning.happinessBelow && gained >= paid * tuning.raiseGainsBps)
+		minimumBps += tuning.stepBps;
+	else if (gained <= paid * tuning.lowerGainsBps)
+		minimumBps -= tuning.stepBps;
+	return std::clamp(minimumBps, static_cast<int>(Core::kWholeBps), tuning.mostBps);
+}
+
+
 void PayTogether(std::span<World::ClassHome> homes, std::span<const double> weights, double credits)
 {
 	const double total = std::accumulate(weights.begin(), weights.end(), 0.0);

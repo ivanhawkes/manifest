@@ -323,6 +323,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `toll-earned` | What a company's gate `place` earns it of a toll, less the regions' tax. |
 | `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
 | `freight`, `bond-forfeit` | A freight contract's fee: charged to its shipper as it posts and returned to it, paid to its carrier for the totes it delivered; and the bond's share a defaulting carrier forfeits to the shipper, its bond locked and returned as a tender's is ([trading: freight contracts](trading.md#freight-contracts)). |
+| `strike`, `strike-ended` | A region `place`'s workers [strike](economy.md#wages-forced-up), with no company, and the `seconds` the strike lasts; and it ends, on its last step. |
 | `influence` | [Influence](governance.md#corruption-and-influence) paid with a bid on a tender of the region `place`. |
 | `lobby`, `lobby-ended`, `lobby-resisted` | A company's [lobby](governance.md#lobbying-a-government) of the region `place`'s government: its price in `credits`, and its end, by its term or a player's government, or early by its people's resistance. |
 | `start`, `ship`, `fitting`, `licence`, `founding` | A new company's credits, and what it spends on a claimed ship, a ship's systems, a licence or a polity. |

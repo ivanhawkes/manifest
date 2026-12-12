@@ -428,7 +428,7 @@ Open:
 - Late joiners enter an evolved economy. Any catch-up help needs an authored source and limits;
   earlier players' development is never undone to even the map.
 - Long simulated runs, for short and long server lives, measuring concentration, entrants'
-  chances, save growth and recovery time ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
+  chances, save growth and recovery time ([L01](kanban/01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md)).
 
 ## Open engine dependencies
 

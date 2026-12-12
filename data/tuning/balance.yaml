@@ -33,8 +33,15 @@ economy:
     reserveDays: 30
   # Wages are a fixed share of a good's base price (production, below) and never follow what it fetches: only these
   # two force them up (D-178, the user's, 2026-12-13). Both in basis points of the normal wage.
-  # The most a governor may set its region's minimum wage.
-  minimumWageMaxBps: 20000
+  # A region's minimum wage: the most its governor may set. A governor no player directs moves its own by stepBps as
+  # each day ends: up while its people's happiness is below happinessBelow and their employer's gains of late (below)
+  # are at least raiseGainsBps of the wages it paid, down while at most lowerGainsBps of them. Best guesses.
+  minimumWage:
+    mostBps: 20000
+    stepBps: 100
+    happinessBelow: 50
+    raiseGainsBps: 20000
+    lowerGainsBps: 10000
   # A region's workers strike as a day ends if their employer's sales of late, less its inputs, came to gainsBps of
   # the wages it paid and their happiness is below happinessBelow: no work and no wages for days, then raiseBps more
   # of the normal wage, to mostBps at most, and no other strike for restDays. Best guesses.

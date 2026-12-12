@@ -22,7 +22,7 @@ unattended, and the security a public host needs.
 
 Settle the operating platform, the security and the measured release limits. Encryption is in: every
 connection sealed to the server's key, Jettison's
-[J01](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md)
+[J01](../../03-done/network-and-scripts/p2-ft-j01-encryption.md)
 ([D-081](../../../decision-ledger.md#d-081)).
 
 ## Decided (the user's, 2026-12-06)
@@ -34,11 +34,11 @@ connection sealed to the server's key, Jettison's
 - **How many:** a typical server 4 to 5 players at once, 10 at its peak; a guild's 50 to 60. Larger
   servers are designed for, not deployed.
 - **Bandwidth:** both compression and deltas, Jettison's
-  [J108](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j108-snapshots-compressed.md) and [J109](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j109-snapshot-deltas.md).
+  [J108](../../03-done/network-and-scripts/p2-ft-j108-snapshots-compressed.md) and [J109](../../03-done/network-and-scripts/p2-ft-j109-snapshot-deltas.md).
 - **Who may join:** invited, each with an issued token; a token service comes later, as a project
   of its own.
 - **The soak:** a short one first, lengthened as the project nears completion, up to the
-  [seven-day soak](p3-ft-l74-the-seven-day-soak.md).
+  [seven-day soak](p4-ft-l74-the-seven-day-soak.md).
 - **Saves off the step's thread** ([L40](p7-ft-l40-saves-off-the-steps-thread.md)) are pulled
   ahead only if a snapshot stalls the server's loop past a bound L01 sets, such as 250 ms.
 
@@ -85,7 +85,7 @@ ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regi
 1. **The server's YAML file:** port, sessions (128), places waiting (64, for 8), connections an address (10) and attempts an address a minute (4).
    Attempts that are admitted do not count, or a household reconnecting after a restart would lock itself out. The waiting places and the
    limits are Jettison's first.
-   *Built (2026-12-09):* Jettison's [J112](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p0-ft-j112-connections-limited-by-address.md) bounds an
+   *Built (2026-12-09):* Jettison's [J112](../../03-done/network-and-scripts/p0-ft-j112-connections-limited-by-address.md) bounds an
    address's connections and its failed attempts in a window, and `--serve` reads its
    [settings file](../../../server.md#the-settings-file) ([D-146](../../../decision-ledger.md#d-146)), `remote` testing it.
 2. **Accounts:** username, email and the token's digest, as now, never the token, which a stolen file would give away; a lost one is issued again.
@@ -118,12 +118,12 @@ ban outliving a deletion). [L03](../../03-done/corporate-power/p1-ft-l03-ai-regi
 ## The plan
 
 In this order; the engine's parts follow
-[game integration](../../../../../jettison/docs/game-integration.md#provisioning-a-capability).
+[game integration](../../../game-integration.md#provisioning-a-capability).
 
 1. **Measure first.** The server logs a status line every minute: steps behind the wall clock, the
    longest poll, flush and snapshot, sessions, requests run, resident memory, the journal's and
    backups' sizes, and traffic from Jettison's counts per session
-   ([J107](../../../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)). A bot client, `manifest-bot`, opens N
+   ([J107](../../03-done/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)). A bot client, `manifest-bot`, opens N
    sessions with tokens from a file and plays a scripted trading loop through `Remote::Client`,
    reconnecting and retrying as the console does, and reconciles every request it sent against the
    ledger's answers at the end.
@@ -186,7 +186,7 @@ In this order; the engine's parts follow
    `kill -9` and restart and one restore from a backup into a fresh directory, the bots
    reconnecting through both. It passes with no crash and no fault in the log, steps behind never
    over a second, memory flat but for the world's growth, disk and traffic within budget, and every
-   bot request accounted for. Later soaks lengthen it ([L74](p3-ft-l74-the-seven-day-soak.md)).
+   bot request accounted for. Later soaks lengthen it ([L74](p4-ft-l74-the-seven-day-soak.md)).
 6. **Record.** The measured capacity and limits in [the server](../../../server.md), the decisions in
    the ledger, and this card done.
 

@@ -89,4 +89,4 @@ wage tax at 10%. The rest is the user's:
 - **A region whose goods nobody else buys** stagnates (it never dies) until a trader opens a route for them:
   gameplay, not a fault (the user's, 2026-12-13). The climb world's East is that region.
 - **A longer reading of a climbed `stargates` region**, weeks rather than hours, goes with the seven-day soak
-  ([L74](../../01-to-do/hosting-and-recovery/p3-ft-l74-the-seven-day-soak.md)).
+  ([L74](../../01-to-do/hosting-and-recovery/p4-ft-l74-the-seven-day-soak.md)).

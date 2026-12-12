@@ -39,7 +39,7 @@ alone: with the new fields left out of the save, every old pin held.
 
 ## What remains
 
-Nothing of this card. An AI governor sets no minimum wage, and a strike raises no event for the activity log.
+Nothing: the governors no player directs set theirs, and strikes are logged, in [L96](p0-ft-l96-governors-minimum-wage-strikes-logged.md).
 
 ## Why
 

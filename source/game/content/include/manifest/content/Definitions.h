@@ -140,6 +140,19 @@ struct BasicIncomeTuning
 	double reserveDays{0.0};
 };
 
+// A region's minimum wage (D-178), in basis points of the normal one: the most any governor may set,
+// and how one no player directs steers its own as each day ends: up by stepBps while its people's
+// happiness is below happinessBelow and their employer's gains of late (World::Production) are at
+// least raiseGainsBps of the wages it paid, down by it while they are at most lowerGainsBps.
+struct MinimumWageTuning
+{
+	int mostBps{0};
+	int stepBps{0};
+	double happinessBelow{0.0};
+	int raiseGainsBps{0};
+	int lowerGainsBps{0};
+};
+
 // When a region's workers strike (D-178), judged as each day ends: their employer's gains of late, its
 // sales less its inputs (World::Production), at least gainsBps of the wages it paid, and their
 // happiness below happinessBelow. They stop work, unpaid, for days, win raiseBps more of the normal
@@ -161,9 +174,7 @@ struct EconomyTuning
 	double intervalSeconds{0.0};
 	WageTaxTuning wageTax;
 	BasicIncomeTuning basicIncome;
-
-	// The most a governor may set its region's minimum wage, in basis points of the normal wage.
-	int minimumWageMaxBps{0};
+	MinimumWageTuning minimumWage;
 	StrikeTuning strikes;
 };
 

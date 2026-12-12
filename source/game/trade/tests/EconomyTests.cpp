@@ -1551,6 +1551,9 @@ TEST_CASE("Unhappy workers strike against an employer that gains far more than i
 	    .raiseBps = 1'000,
 	    .mostBps = 11'500};
 
+	// Their governor leaves the minimum wage alone, so the rise is the strike's own.
+	content.tuning.economy.minimumWage.stepBps = 0;
+
 	// The world at the step, its people as happy as given from the start.
 	const auto run = [](Hosted &hosted, double happiness, std::uint64_t step)
 	{
@@ -1596,6 +1599,22 @@ TEST_CASE("Unhappy workers strike against an employer that gains far more than i
 	CHECK(production.wageBps == 11'500);
 	CHECK(production.strikeEndsStep == 4 * kDay);
 
+	// Each strike's start and its end are in the activity log, the day's last step theirs.
+	std::vector<std::string> logged;
+	for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+		if (const auto *pActivity = raised.event.try_cast<const World::Activity>();
+		    pActivity != nullptr && pActivity->what.starts_with("strike"))
+			logged.push_back(
+			    std::format(
+			        "{} {} {} {:.0f}", pActivity->what, pActivity->placeId, raised.step / kDay,
+			        pActivity->seconds));
+	CHECK(
+	    logged == std::vector<std::string>{
+	                  std::format("strike {} 0 86400", kBriseisCoast),
+	                  std::format("strike-ended {} 1 0", kBriseisCoast),
+	                  std::format("strike {} 2 86400", kBriseisCoast),
+	                  std::format("strike-ended {} 3 0", kBriseisCoast)});
+
 	// Happier people do not strike, nor any whose employer gains no more than it should.
 	Hosted content50{content};
 	run(content50, 50.0, 3 * kDay);
@@ -1614,7 +1633,7 @@ TEST_CASE(
 	using Manifest::Command::ActorKind;
 	using Manifest::Command::Result;
 	const ContentSet content = OneBatch();
-	const int most = content.tuning.economy.minimumWageMaxBps;
+	const int most = content.tuning.economy.minimumWage.mostBps;
 	Hosted hosted{content};
 	const Actor ada{ActorKind::Principal, "Ada"};
 	REQUIRE(
@@ -1662,4 +1681,52 @@ TEST_CASE(
 	hosted.world.Step();
 	REQUIRE(production.batches.size() == 1);
 	CHECK(production.batches[0].wages == 328);
+}
+
+
+TEST_CASE(
+    "A governor no player directs steers its region's minimum wage by its people and their employer")
+{
+	const Content::MinimumWageTuning tuning{12'000, 100, 50.0, 20'000, 10'000};
+	CHECK(SteeredMinimumWage(10'000, 20.0, 200, 100, tuning) == 10'100);
+	CHECK(SteeredMinimumWage(12'000, 20.0, 200, 100, tuning) == 12'000);
+
+	// Content people, or an employer that gains less than twice its wages, leave it as it is.
+	CHECK(SteeredMinimumWage(11'000, 50.0, 200, 100, tuning) == 11'000);
+	CHECK(SteeredMinimumWage(11'000, 20.0, 199, 100, tuning) == 11'000);
+
+	// An employer that pays what it gains or more, or pays no one, has it lowered, to the normal wage.
+	CHECK(SteeredMinimumWage(11'000, 20.0, 100, 100, tuning) == 10'900);
+	CHECK(SteeredMinimumWage(11'000, 20.0, 0, 0, tuning) == 10'900);
+	CHECK(SteeredMinimumWage(11'000, 80.0, -50, 100, tuning) == 10'900);
+	CHECK(SteeredMinimumWage(10'000, 20.0, 0, 100, tuning) == 10'000);
+
+	// In the world, as each day ends: the AI's governor and an NPC's, and never a player's.
+	constexpr std::uint64_t kDay = 86'400;
+	ContentSet content = OneBatch();
+	content.tuning.economy.minimumWage.raiseGainsBps = 15'000;
+	const auto after = [&content](std::string principalId, bool npc)
+	{
+		Hosted hosted{content};
+		REQUIRE(
+		    hosted.Run(
+		        Manifest::Command::Actor{Manifest::Command::ActorKind::Administrator, "host"},
+		        Manifest::Company::kProvision, Manifest::Company::kVersion,
+		        Manifest::Company::Provision{"Ada", "Ada", "Co", "Kestrel"}) ==
+		    Manifest::Command::Result::Succeeded);
+		hosted.world.Registry()
+		    .get<World::Principal>(hosted.identities.Find(Kind::Principal, "Ada"))
+		    .npc = npc;
+		hosted.GovernorOf(kBriseisCoast).principalId = std::move(principalId);
+		hosted.world.Registry()
+		    .get<World::Region>(hosted.identities.Find(Kind::Region, std::string{kBriseisCoast}))
+		    .happiness = 20.0;
+		Manifest::Host::ForwardTo(hosted.world, kDay - 1);
+		CHECK(hosted.RegionOf(kBriseisCoast).minimumWageBps == 10'000);
+		hosted.world.Step();
+		return hosted.RegionOf(kBriseisCoast).minimumWageBps;
+	};
+	CHECK(after("", false) == 10'100);
+	CHECK(after("Ada", true) == 10'100);
+	CHECK(after("Ada", false) == 10'000);
 }

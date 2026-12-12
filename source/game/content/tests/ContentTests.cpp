@@ -556,11 +556,14 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\nproduction: {wageShare: 1}\n", "production.wageShare must be in [0, 1)");
 	CheckRefused(
-	    balance, "version: 1\neconomy: {minimumWageMaxBps: 9999}\n",
-	    "economy.minimumWageMaxBps must be");
+	    balance, "version: 1\neconomy: {minimumWage: {mostBps: 9999}}\n",
+	    "economy.minimumWage.mostBps must be");
 	CheckRefused(
-	    balance, "version: 1\neconomy: {minimumWageMaxBps: 30000}\n",
+	    balance, "version: 1\neconomy: {minimumWage: {mostBps: 30000}}\n",
 	    "leave production.wageShare at most 1");
+	CheckRefused(
+	    balance, "version: 1\neconomy: {minimumWage: {lowerGainsBps: 20000}}\n",
+	    "economy.minimumWage needs stepBps");
 	CheckRefused(
 	    balance, "version: 1\neconomy: {strikes: {days: 0}}\n", "economy.strikes needs gainsBps");
 	CheckRefused(

@@ -681,7 +681,7 @@ Give the player role to whom you invite, and they type `/join email:you@example.
 ### Watch it run
 
 Every status interval the server logs what a soak watches
-([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)):
+([L01](kanban/01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md)):
 
 ```console
 [info] [manifest] status: step 60, 0.0 s dropped (0.0 s since the last), 3 sessions, 3 requests run, longest poll 10.8 ms, advance 22.4 ms (flush 22.3 ms, snapshot 0.0 ms), publish 0.1 ms, resident 28.1 MiB, world 0.3 MiB, backups 0.0 MiB, sent 0.0 MiB (9.4 KiB/s), received 0.0 MiB (1.6 KiB/s)
@@ -813,7 +813,7 @@ CHECK(
 - One key a server, pinned: a new key means every client given its public half. A client with no
   entry for an endpoint does not connect; there is no trust on first use.
 - Capacity profiling and an unattended soak before public hosting
-  ([L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)).
+  ([L01](kanban/01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md)).
 - A request pending when its session closes is reported to a later session only when it is retried.
 - A session closing while its actor reconnects in the same poll counts against the cap until the
   server hears it go, so the reconnect may meet `ServerFull` and try again.

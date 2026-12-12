@@ -2536,7 +2536,7 @@ Result MinimumWageSet(
 		return directs;
 	if (set.wageBps < Core::kWholeBps)
 		return Result::InvalidQuantity;
-	if (set.wageBps > rules.pContent->tuning.economy.minimumWageMaxBps)
+	if (set.wageBps > rules.pContent->tuning.economy.minimumWage.mostBps)
 		return Result::RateTooHigh;
 	world.Registry()
 	    .get<World::Region>(rules.identities.Require(Kind::Region, set.regionId))
@@ -2586,7 +2586,8 @@ Result BasicIncomeSet(
 // the regions in the scenario's order: up a step while its treasury holds less than its commitments,
 // down one while it holds more than the surplus share of them, within the bounds. And its basic income
 // (D-145), towards its people working at their full rate, from what its treasury holds over its
-// commitments, so that the two never pull against each other (L91).
+// commitments, so that the two never pull against each other (L91). And its minimum wage (D-178),
+// before the day's figures it goes by are halved (Strike).
 void Steer(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -2596,8 +2597,22 @@ void Steer(SimWorld &world, const Rules &rules)
 		World::Region &region =
 		    registry.get<World::Region>(rules.identities.Require(Kind::Region, economy.regionId));
 		const entt::entity governor = rules.identities.Find(Kind::Organisation, region.governorId);
-		if (governor == entt::null ||
-		    !registry.get<const World::Organisation>(governor).principalId.empty())
+		if (governor == entt::null)
+			continue;
+		const std::string &principalId = registry.get<const World::Organisation>(governor).principalId;
+
+		// Its minimum wage, which one of the world's own traders steers as the AI does.
+		const entt::entity principal = rules.identities.Find(Kind::Principal, principalId);
+		if (principalId.empty() ||
+		    (principal != entt::null && registry.get<const World::Principal>(principal).npc))
+		{
+			const auto &production = registry.get<const World::Production>(
+			    rules.identities.Require(Kind::Employer, economy.regionId));
+			region.minimumWageBps = SteeredMinimumWage(
+			    region.minimumWageBps, region.happiness, production.recentGains, production.recentWages,
+			    rules.pContent->tuning.economy.minimumWage);
+		}
+		if (!principalId.empty())
 			continue;
 		const auto treasury =
 		    static_cast<double>(registry
@@ -2640,6 +2655,9 @@ void Strike(SimWorld &world, const Rules &rules)
 		    registry.get<const World::Region>(rules.identities.Require(Kind::Region, economy.regionId));
 		auto &production =
 		    registry.get<World::Production>(rules.identities.Require(Kind::Employer, economy.regionId));
+		if (next == production.strikeEndsStep)
+			world.Events().Emit(
+			    World::Activity{.what = "strike-ended", .companyId = {}, .placeId = economy.regionId});
 		const std::int64_t gains = production.recentGains;
 		const std::int64_t wages = production.recentWages;
 		production.recentGains /= 2;
@@ -2652,6 +2670,12 @@ void Strike(SimWorld &world, const Rules &rules)
 			continue;
 		production.wageBps = std::min(paidBps + rule.raiseBps, rule.mostBps);
 		production.strikeEndsStep = next + rule.days * rules.daySteps;
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "strike",
+		        .companyId = {},
+		        .placeId = economy.regionId,
+		        .seconds = static_cast<double>(rule.days * kSecondsPerDay)});
 	}
 }
 

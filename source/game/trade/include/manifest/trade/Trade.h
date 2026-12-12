@@ -80,7 +80,7 @@ struct SetWageTax
 // The command by which the principal directing a region's governor sets its minimum wage (D-178), in
 // basis points of the normal one: what its employer pays for each batch it begins from now on, and a
 // company's extraction project there for each hour. It checks as SetWageTax does, the wage at least
-// 10,000 (InvalidQuantity) and at most the tuning's economy.minimumWageMaxBps (RateTooHigh).
+// 10,000 (InvalidQuantity) and at most the tuning's economy.minimumWage.mostBps (RateTooHigh).
 struct SetMinimumWage
 {
 	std::string regionId;

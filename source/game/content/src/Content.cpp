@@ -843,6 +843,15 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "above "
 		    "0");
 
+		const MinimumWageTuning &minimumWage = tuning.economy.minimumWage;
+		checker.Require(
+		    minimumWage.stepBps >= 0 && minimumWage.stepBps <= Core::kWholeBps &&
+		        FiniteNonNegative(minimumWage.happinessBelow) && minimumWage.lowerGainsBps >= 0 &&
+		        minimumWage.lowerGainsBps < minimumWage.raiseGainsBps,
+		    "economy.minimumWage",
+		    "needs stepBps in [0, 10000], happinessBelow at least 0 and 0 <= lowerGainsBps < "
+		    "raiseGainsBps");
+
 		const StrikeTuning &strikes = tuning.economy.strikes;
 		checker.Require(
 		    strikes.gainsBps >= 0 && FiniteNonNegative(strikes.happinessBelow) && strikes.days > 0 &&
@@ -1055,11 +1064,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 
 		// The normal wage is wageShare of a good's base price, which a raised one is held to at most.
 		checker.Require(
-		    tuning.economy.minimumWageMaxBps >= Core::kWholeBps &&
+		    tuning.economy.minimumWage.mostBps >= Core::kWholeBps &&
 		        tuning.production.wageShare *
-		                std::max(tuning.economy.minimumWageMaxBps, tuning.economy.strikes.mostBps) <=
+		                std::max(tuning.economy.minimumWage.mostBps, tuning.economy.strikes.mostBps) <=
 		            static_cast<double>(Core::kWholeBps),
-		    "economy.minimumWageMaxBps",
+		    "economy.minimumWage.mostBps",
 		    "must be at least 10000 and, with strikes.mostBps, leave production.wageShare at most 1");
 		checker.Require(
 		    FiniteWithin(tuning.production.recipeWageShare, 0.0, 1.0), "production.recipeWageShare",

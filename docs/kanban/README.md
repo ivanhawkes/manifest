@@ -119,7 +119,7 @@ ship gets a settled purpose ([L48](01-to-do/ships-and-drives/p7-ft-l48-buying-an
 
 The dedicated server runs a world with no player connected, and recovers it after a crash. Before it
 is hosted for the public, the service is hardened, profiled and soaked unattended
-([L01](01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)); its connections are already sealed to the server's key (Jettison's
+([L01](01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md)); its connections are already sealed to the server's key (Jettison's
 [J01](../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md), [D-081](../decision-ledger.md#d-081)). Saves move off the thread
 that steps the world, so a growing world's writes stall neither a step nor a frame
 ([L40](01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md)). The built contracts are [the

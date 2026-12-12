@@ -118,6 +118,14 @@ std::int64_t SteeredIncome(
     std::int64_t perThousand, double worked, bool wanting, double spare, double population,
     const Content::BasicIncomeTuning &tuning);
 
+// The minimum wage a governor no player directs sets after a day of the one given, in basis points of
+// the normal wage (Content::MinimumWageTuning), by its people's happiness and their employer's gains
+// and wages of late: never below the normal wage, and down again where the employer pays more than it
+// gains or employs no one, so that it is not what keeps them from work.
+int SteeredMinimumWage(
+    int minimumBps, double happiness, std::int64_t gains, std::int64_t wages,
+    const Content::MinimumWageTuning &tuning);
+
 // The classes pay the credits by the weights given, each no more than it has, and what that leaves
 // unpaid by what each has left.
 void PayTogether(std::span<World::ClassHome> homes, std::span<const double> weights, double credits);

@@ -123,8 +123,8 @@ struct Region
 	int wageTaxBps{0};
 
 	// The least any employer there may pay for work begun from now on, in basis points of the normal
-	// wage (D-178): kWholeBps, which asks no more than that, to the tuning's economy.minimumWageMaxBps,
-	// posted to every player and set by its governor.
+	// wage (D-178): kWholeBps, which asks no more than that, to the tuning's
+	// economy.minimumWage.mostBps, posted to every player and set by its governor.
 	int minimumWageBps{static_cast<int>(Core::kWholeBps)};
 
 	// The rate its employer drives people to work at, in basis points of the normal one (D-142):
