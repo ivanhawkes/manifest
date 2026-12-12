@@ -295,6 +295,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `gate-in`, `gate-out` | A ship goes into the gate `place` for the gate `to`, with the seconds the lane takes, and comes out at `place`. |
 | `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, arrears paid on leaving or from a seizure, and a fine owed, paid later to `place` with no ship. |
 | `fine-forgiven` | A region `place`'s governor forgives the company the `credits` it owed it of its fines. |
+| `booking`, `booking-served`, `booking-cancelled`, `booking-missed`, `booking-refused`, `booking-timed-out`, `booking-breached` | A ship's [booking](glossary.md#booking) at the private venue `place`: its cap held as it is accepted, then the `credits` returned as it closes, a breach's refund among them ([stations: private-port bookings](stations.md#private-port-bookings)). |
 | `toll-earned` | What a company's gate `place` earns it of a toll, less the regions' tax. |
 | `contract`, `bond`, `bond-returned` | A tender's payment for what was delivered, and its bond. |
 | `influence` | [Influence](governance.md#corruption-and-influence) paid with a bid on a tender of the region `place`. |

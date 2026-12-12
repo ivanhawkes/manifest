@@ -160,6 +160,88 @@ Every class fee and the occupant fee is then the default at that level, to the n
 a half rounded up. The arrears rate stays the default's. A venue a player directs keeps the fees
 its director posts, and its level is left alone.
 
+### Private-port bookings
+
+A [private venue](glossary.md#private-venue) (`public: false`) is run on its owner's terms
+([L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md),
+[D-158](decision-ledger.md#d-158)). A public one keeps basic access for everyone
+([D-048](decision-ledger.md#d-048)): no one denies or ranks there, and it takes no bookings.
+
+**The owner's terms.** `Manifest.Travel.SetTerms` (`Travel::SetTerms{venueId, priorityBps,
+denied}`), sent by the principal directing the venue's operator, posts its
+[booking terms](glossary.md#booking-terms) (`World::Terms`, on its market): the premium a
+[priority class](glossary.md#priority-class) booking pays, in basis points of its standard price, and
+the companies it denies. Each change raises the terms' revision and applies to the requests after it
+([D-041](decision-ledger.md#d-041)); a venue whose owner has set none has revision 0, the tuning's
+`bookings.priorityBps` and denies no one. Fees stay `SetFees`'. It is refused `UnknownTarget` for
+no such venue or company, `NotAuthorised` from anyone else, `NotBookable` for a public venue,
+`InvalidQuantity` for a premium below 0 and `RateTooHigh` above `bookings.maxPriorityBps`.
+
+**Admission.** Every ordinary arrival, player's or NPC's, asks the docks for a pad, and the docks ask
+Manifest's rules (Jettison's `Dock::Control`,
+[J35](../../jettison/docs/kanban/03-done/simulation/p2-ft-j35-dock-control-a-game-decides.md)). A ship
+whose company the terms deny is refused (`reason.manifest.denied`), its journey failing `Denied`,
+unless it holds a booking there; `Travel` to such a venue is refused `NotAuthorised` at once.
+`Docks::Park`, the initial state's, asks nothing. A ban seizes nothing: a docked ship leaves as
+ever.
+
+**A booking.** `Manifest.Travel.Book` (`Travel::Book{shipId, venueId, priority, revision, most}`)
+books a company's ship at the price its fees and terms make now (`World::PriceOf`): the docking fee of
+its fee class with the priority premium, and `bookings.serviceHours` hours of berth, each with its
+occupants' share where the venue has life support to connect. A [booking](glossary.md#booking)
+(`World::Booking`, on the ship) reserves admission, a price and a class, not a pad or a time.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Quote: terms shown, revisioned
+  Quote --> Pending: Book sent
+  Pending --> Quote: terms changed first, StaleRevision
+  Pending --> Accepted: checked and recorded, cap held
+  Accepted --> Visit: ship asks for a pad in its arrival window
+  Visit --> Closed: Served, TimedOut, Refused or Breached
+  Accepted --> Closed: Missed, Refused or Cancelled
+  Closed --> [*]
+```
+
+A quote is the snapshot's terms and fees (`Query::MarketView::terms`), a pending request the `Book`
+in flight: neither is saved. Accepted, the cap, docking and every service hour, is taken from the
+company's account and held by the booking; only what is served is taken from it, and the rest goes
+back as it closes. `Book` checks before it writes: the ship and venue (`UnknownTarget`), the sender's
+ship (`NotAuthorised`), a private venue (`NotBookable`), no open booking already (`AlreadyBooked`),
+the quote's revision (`StaleRevision`, so the new terms are read before anything is judged by them),
+a company not denied (`NotAuthorised`), a ship not docked there (`AlreadyThere`), a pad its hull fits
+(`NoPadFits`), a price within the ledger (`InvalidQuantity`), the cap at most the quote's `most`
+(`StaleRevision`) and the cap in the account (`InsufficientFunds`). A retried request is answered
+from the ledger, so it pays once. `Manifest.Travel.CancelBooking` closes an open one `Cancelled`.
+
+**Its windows**, from `balance.yaml`'s `bookings`: the ship may ask for its pad up to
+`arrivalHours` (168) after acceptance, may then wait queued `queueHours` (6), and pays for
+`serviceHours` (24) of berth.
+
+| Outcome | When | What goes back |
+| --- | --- | --- |
+| `Served` | Its service hours charged, or its ship left the venue it docked at | The cap less what was taken |
+| `Cancelled` | Its company cancelled it | The cap less what was taken |
+| `Missed` | No pad asked for in its arrival window | The whole cap |
+| `Refused` | The docks' own refusal, of control, frame or fit, or its place lost | The whole cap |
+| `TimedOut` | Queued past its window: it gives its place up and the journey fails `QueueTimeout` | The whole cap |
+| `Breached` | The station did not connect the life support it sold by the hour's end | The whole cap and what it took, refunded from the venue's account and reported (`booking-breached`) |
+
+**Its visit.** A booked ship asking for its pad in its window begins its visit: `Travel` charged it no
+docking fee, and its booking takes the fee it was accepted at as it docks. Each hour docked there, the
+berth system takes the booking's `perHour` from what it holds instead of the venue's posted fees,
+added to a job's lot as any berth fee; once its hours are served it closes and later hours are
+charged as posted. An open booking past its arrival window closes `Missed`, and one whose ship has
+left closes `Served`, as an hour ends.
+
+**The owner's queue.** The docks rank a station's queue by the game's rule: a booked ship on its visit
+before any other, the priority class first, then by the step each was accepted and the lower ship
+ID; ships that came unbooked keep first come, first served behind them.
+
+**Automation.** A standing job counts a venue that denies its company as one its ship cannot use, so
+it routes round it; a journey refused there or timed out ends `Failed` with its reason, and the job
+blocks `JourneyFailed` and chooses again ([policies](policies.md)).
+
 ### Arrears and seizure
 
 When the company's account cannot pay an hour's berth fee and any arrears, the account pays what
@@ -213,19 +295,23 @@ floor covers them ([policies](policies.md) owns the floor and the estimate).
 
 ### Saves and the snapshot
 
-`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears` and `Paid` are saved
-with the [hosted world](glossary.md#hosted-world) ([world](world.md),
+`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears`, `Paid`, `Booking` and `Terms`
+are saved with the [hosted world](glossary.md#hosted-world) ([world](world.md),
 [persistence](persistence.md)). A load is refused for a reserve below 0 or not a number, a tank or
 cartridge the hull does not have or holding more than it does, a connection to no venue, a hold
-over its size with opened totes counted, and fees of other pad classes, out of order, below 0 or
-above the usury limit.
+over its size with opened totes counted, fees of other pad classes, out of order, below 0 or
+above the usury limit, a booking whose cap is not its docking fee and hours, past its cap or hours,
+of another company than its ship's or of no venue, and terms denying a company the world does not
+hold, twice or out of order, or with a premium below 0.
 
 A player's snapshot (`Query::ShipView`) carries each of their ships' `lifeSupport` and
 `opened` totes. Each venue they know, the venues they hold a [market report](glossary.md#report-market)
 of, carries its `Fees` beside the report (`Query::MarketView::fees`). A venue where a ship of
 theirs is docked is among them, since observation reports it at the end of the step the ship docks.
 The fees are as posted at the snapshot's step, however old the report, so a change shows from the next
-snapshot and a client sees what a journey there would pay before it starts.
+snapshot and a client sees what a journey there would pay before it starts. A private venue's terms come
+with them (`MarketView::terms`, none where its owner has set none), and each ship carries its latest
+booking (`ShipView::booking`).
 
 ### Content
 
@@ -236,7 +322,8 @@ snapshot and a client sees what a journey there would pay before it starts.
 - **Hulls** (`data/ships/hulls.yaml`) author `occupants`, `oxygenTanks` and
   `scrubberCartridges`. A value left out is open, not 0: the compact hull authors one occupant and
   no tanks.
-- **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport` and `charges`. Content refuses
+- **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges` and `bookings` (windows
+  above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000). Content refuses
   rates not above 0, a life-support item of no such ID or in another unit, a pad class unknown,
   charged twice or left out, a fee below 0, an arrears rate above the usury limit, a usury limit
   outside 0 to 1,000,000 and a grace outside 0 to 36,500 days.
@@ -324,7 +411,11 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
   with gates, [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Auctions of seized cargo: [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
-- Private-port bookings and owner access policy: [L04](kanban/02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md).
+- Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate
+  services, and storage needs collection terms a later ban cannot remove, with consignment storage
+  ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)). Their windows are fixed by the
+  tuning, not chosen, and an owner cannot favour a company but by denying the rest. Owners' and
+  bookings' screens in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 
@@ -344,6 +435,8 @@ in the ledger. The key ones:
   set by its owner.
 - [D-100](decision-ledger.md#d-100): fees by fee class, the AI operator's rule, arrears and seizure,
   and transit life support charged to the lot.
+- [D-041](decision-ledger.md#d-041), [D-048](decision-ledger.md#d-048) and
+  [D-158](decision-ledger.md#d-158): private-port bookings, honoured, and basic access at a public venue.
 
 How these were built is recorded in
 [stage 4's W06](history/stage-4-trading-plan.md#delivered-w06-2026-11-20) and
@@ -355,13 +448,14 @@ How these were built is recorded in
 | --- | --- |
 | `source/game/company/include/manifest/company/Company.h` | `Service`, `SetFees`, `Provision`; `kLifeSupportSystem`, `kPricingSystem`, `kBerthSystem` |
 | `source/game/company/src/Company.cpp` | Connections and draw (`Breathe`), `Refilled`, `Replaced`, `FeesSet`, `Price`, `Berth`, `Accrue` |
-| `source/game/travel/src/Travel.cpp` | The docking fee and arrears paid as a journey starts |
+| `source/game/travel/src/Travel.cpp` | The docking fee and arrears paid as a journey starts; `SetTerms`, `Book`, `CancelBooking`, the docks' admission and rank (`Admit`, `Rank`), a visit's start, docking fee and queue window |
 | `source/game/policy/include/manifest/policy/Policy.h`, `src/Policy.cpp` | `kSeizureSystem` (`Seize`), `EstimateRoute`, the lot's life-support charge |
-| `source/game/world/include/manifest/world/State.h` | `LifeSupport`, `ClassFees`, `Fees`, `Pricing`, `Arrears`, `Paid`, `kRateYear` |
+| `source/game/world/include/manifest/world/State.h`, `World.h` | `LifeSupport`, `ClassFees`, `Fees`, `Pricing`, `Arrears`, `Paid`, `kRateYear`; `Booking`, `Terms`, `PriceOf`, `TermsOf`, `Admits`, `Close` |
 | `source/game/content/include/manifest/content/Definitions.h`, `Content.h` | `LifeSupportTuning`, `ChargesTuning`, `PricingTuning`, `VenueDefinition::lifeSupportCapacity`, `FeeClass` |
 | `data/tuning/balance.yaml`, `data/ships/hulls.yaml`, `data/trade-items/life-support.yaml`, `data/docks/pads` | Rates, charges, hull supplies, the two goods, the pad classes |
 
 Suites: `company` (connections, draw, Refill and Replace, fees, pricing, arrears, saves),
-`travel` (a journey letting go and connecting, the docking fee, the step's order), `policy`
+`travel` (a journey letting go and connecting, the docking fee, the step's order; `BookingTests.cpp`:
+terms, quotes, every outcome, the owner's queue, denial, a job's route, saves and broken loads), `policy`
 (transit life support charged to a lot, seizure), `content` (malformed tuning), `query` and
 `console` (the view, its fees, and the commands), and `fixture_alone` (an NPC and a player trading alone).

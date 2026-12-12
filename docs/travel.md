@@ -103,7 +103,7 @@ The refusals, each a `Command::Result`:
 | Result | When |
 | --- | --- |
 | `UnknownTarget` | The world has no such ship, or the venue has no station |
-| `NotAuthorised` | The ship belongs to another principal's company |
+| `NotAuthorised` | The ship belongs to another principal's company, or the venue is a private one whose owner denies its company and it holds no booking there ([stations: private-port bookings](stations.md#private-port-bookings)) |
 | `Travelling` | The ship's journey is still under way |
 | `AlreadyThere` | The ship is docked at that venue |
 | `InvalidQuantity` | A thrust of 0 or above 10,000, an acceleration below 0.1 g or above the ship's profile's sustained acceleration, or a venue account that cannot hold what it is paid |
@@ -114,7 +114,8 @@ The refusals, each a `Command::Result`:
 | `NoPadFits` | No pad of the venue's station, display ones aside, takes the ship's hull (`Content::PadFits`), checked before any refuel |
 
 As the journey starts, the company pays the destination's docking fee for the ship's
-[fee class](glossary.md#fee-class) to the destination venue's account. It pays any arrears to the
+[fee class](glossary.md#fee-class) to the destination venue's account, unless the ship holds a
+[booking](glossary.md#booking) there, which takes its own as the ship docks. It pays any arrears to the
 venue the ship is leaving, and the arrears are cleared ([stations](stations.md) owns fees and
 arrears). A command of an earlier version than 3 is refused as one of no registered version is.
 
@@ -321,11 +322,11 @@ stateDiagram-v2
     Clearing --> Clearing: flying out of a station's reach
     Clearing --> Cruising: cruise accepted
     Clearing --> Arriving: already near the destination
-    Clearing --> Failed: CruiseRefused or PadRefused
+    Clearing --> Failed: CruiseRefused, PadRefused or Denied
     Cruising --> Arriving: cruise over, pad granted
-    Cruising --> Failed: PadRefused
+    Cruising --> Failed: PadRefused or Denied
     Arriving --> Arrived: docked
-    Arriving --> Failed: PadLost
+    Arriving --> Failed: PadLost or QueueTimeout
     Arrived --> [*]
     Failed --> [*]
 ```
@@ -334,9 +335,9 @@ stateDiagram-v2
 | --- | --- |
 | `Departing` | The first leg of a ship the docks hold or wait for; a ship free of them starts `Clearing`. Sends `Dock::ReleaseBerth`. Once the pad lets go it clears `Ship::dockedAt`; once the docks have let the ship leave, the leg is `Clearing`. A pad that will not release fails `DepartureRefused`, the ship still docked. One the docks let go short of its way out, held back for half a minute, which the docks record as Jettison's `Dock::LetGo` on the ship, fails `DepartureStalled` where it is, for its [standing policy](policies.md) or its player to fly on. |
 | `Clearing` | A ship within any station's reach gets a flight out from `Space::ClearOf`, through steering. Beyond reach it prepares the cruise to the venue (`Space::CruiseTravel::Prepare`), settles a crossing drive's fuel against that course, then starts it (`Launch`); `CruiseRefused` if either is refused, a refused cruise raising `Space::CruiseRefused`. A ship already near the destination asks for a pad at once. |
-| `Cruising` | Waits for the cruise to end, then sends `Dock::RequestBerth`. A ship granted a pad or a place in the queue moves to `Arriving`; one with no pad its hull fits fails `PadRefused`. |
+| `Cruising` | Waits for the cruise to end, then sends `Dock::RequestBerth`. A ship granted a pad or a place in the queue moves to `Arriving`; one with no pad its hull fits fails `PadRefused`, and one a private venue's owner denies, with no booking there, `Denied`. A booked ship asking in its arrival window begins its visit, so the docks admit it and its owner's queue ranks it; past the window its booking closes `Missed` first ([stations: private-port bookings](stations.md#private-port-bookings)). |
 | `Transiting` | At a stargate on the way to another system: asks it for clearance (`Space::RequestTransit`), waits its turn, and once cleared flies into the ring, which sends the ship along the lane. Out at the far gate it burns the next cruise's fuel and is `Clearing` again, for the next gate or the venue. A gate that will not clear it, or no way on, fails `GateRefused`. |
-| `Arriving` | Waits in the queue or as the station flies it in. On `Docked` it sets `Ship::dockedAt` to the venue and the journey is `Arrived`. A pad or queue place lost first fails `PadLost`. |
+| `Arriving` | Waits in the queue or as the station flies it in. On `Docked` it sets `Ship::dockedAt` to the venue and the journey is `Arrived`, a booking's docking fee taken. A pad or queue place lost first fails `PadLost`. A booked ship still queued past its booking's queue window gives its place up and fails `QueueTimeout`, never waiting on. |
 
 A failed journey leaves its ship where it is, cargo aboard. Load and unload need the ship docked at
 the venue, so a ship in transit or queued cannot trade. The player sends a new `Travel` to try

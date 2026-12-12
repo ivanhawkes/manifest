@@ -132,8 +132,10 @@ never for sale ([D-015](decision-ledger.md#d-015)).
 
 ## L04: private-port bookings and owner policy
 
-<a id="l04"></a>Queue: [L04](kanban/02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md). A station's owner may set fees and shipping
-priority and refuse rivals. That is the first lever of corporate power over shipping.
+<a id="l04"></a>Built: [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md), 2026-12-12, as
+[private-port bookings](stations.md#private-port-bookings) ([D-158](decision-ledger.md#d-158)), on Jettison's
+[J35](../../jettison/docs/kanban/03-done/simulation/p2-ft-j35-dock-control-a-game-decides.md). A station's owner
+may set fees and shipping priority and refuse rivals: the first lever of corporate power over shipping.
 
 ### Selected
 
@@ -152,58 +154,27 @@ priority and refuse rivals. That is the first lever of corporate power over ship
 - A ban does not seize anything. A docked ship can always leave through the normal release, and
   its cargo, orders and escrow keep their owners.
 
+### Settled (the lead's, 2026-12-12)
+
+- A booking moves Quote, Pending, Accepted, Visit, Closed, reserving admission, a price and a priority
+  class, not a berth or a time; the accepted booking saves its company, ship, venue, services, fee
+  cap, class and windows (arrival, queue wait, service), the cap held and only completed service taken.
+- A stale quote is refused with the new terms; a technical refusal, a missed arrival, a queue timeout
+  and a station that cannot serve (refunded, the breach reported) are distinct outcomes.
+- Ties go by accepted order, then ship ID; automation routes round a denying port or reports its
+  blocked job's reason, never waiting for ever.
+- Owners set fees, priority and denial on a private station they operate; changed terms apply to later
+  requests only. The windows are balance numbers (`bookings` in `balance.yaml`).
+- Every ordinary arrival, player or NPC, passes the game's admission; `Docks::Park` stays the trusted
+  path for the initial world.
+
 ### Open
 
-A booking moves through these states. The proposal reserves admission, a price and a priority
-class, not a particular berth or time.
-
-```mermaid
-stateDiagram-v2
-  [*] --> Quote: terms shown, revisioned
-  Quote --> Pending: company asks
-  Pending --> Quote: terms changed first
-  Pending --> Accepted: checked and recorded
-  Accepted --> Visit: ship arrives in its window
-  Visit --> Closed: service done, used fees taken
-  Accepted --> Closed: missed, expired or cancelled
-  Closed --> [*]
-```
-
-- What an accepted booking saves: the company, ship and station, the services, a fee cap, the
-  priority class and its windows (arrival, queue wait, service). The maximum charge is reserved on
-  acceptance; only completed service is taken, and the rest is released at close.
-- A stale quote returns the new terms rather than accepting a higher price silently.
-- Distinct outcomes for a technical refusal, a missed arrival, a queue timeout and a station that
-  cannot serve; refunds and reported breach for the last.
-- Tie-breaks by accepted order, then stable ship identity.
-- How automation reacts to a refusal: reroute or report a blocked job with its reason, never wait
-  forever.
-- Storage, if a station offers it, needs collection terms that a later ban cannot remove.
-- Station services beyond docking (storage, refuelling, repairs) are candidates, not a list.
-
-The scenario already has both kinds of venue, but the private one admits every ship. From
-`data/scenarios/governance.yaml`:
-
-```yaml
-  # A private dock, on its owner's terms.
-  - venueId: VenueDyflinn
-    systemId: SystemCales
-    planetId: PlanetCassiopea
-    operatorId: OrganisationCassiopeaMining
-    public: false
-    operational: true
-    layout: highport
-    lifeSupportCapacity: 4
-```
-
-**Engine dependency.** Jettison's docks refuse a request only for control, frame or fit, and serve
-the queue first come, first served
-([Jettison docks](../../jettison/docs/docks.md#asking-for-a-berth-and-giving-it-up)). There is no
-seam for a game to admit or refuse a vehicle, or to rank the queue: that is Jettison's
-[J35](../../jettison/docs/kanban/03-done/simulation/p2-ft-j35-dock-control-a-game-decides.md), a game-agnostic interface that supplies the core
-functions and leaves every rule of admission, refusal and rank to the game. L04 needs it, proved
-by a consumer that is not Manifest, before Manifest's policy goes on it. Every ordinary arrival, player or NPC, must pass it; `Docks::Park`
-stays the trusted path for the world's initial state.
+- Storage collection terms that a later ban cannot remove, with consignment storage
+  ([L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md)): no station offers storage yet.
+- Station services beyond docking (storage, refuelling, repairs) as booked services: candidates.
+- Owners' and bookings' screens in the graphical client
+  ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 ## L05: port construction and corporate leverage
 
@@ -406,11 +377,9 @@ Open:
 
 ## Open engine dependencies
 
-| Need | Task | Jettison today |
-| --- | --- | --- |
-| Admission and refusal of a vehicle by game policy, and ranking of a platform's queue | [L04](#l04-private-port-bookings-and-owner-policy) | Not provided: Jettison's [J35](../../jettison/docs/kanban/03-done/simulation/p2-ft-j35-dock-control-a-game-decides.md) |
-
-Everything else here is Manifest's: tenders, bribery, offers, concessions and colonies use the
+None: L04's admission and rank are Jettison's
+[J35](../../jettison/docs/kanban/03-done/simulation/p2-ft-j35-dock-control-a-game-decides.md). Everything else here is
+Manifest's: tenders, bribery, offers, concessions and colonies use the
 engine's commands, saved world and journal as they are.
 
 ## Decisions

@@ -75,7 +75,9 @@ stateDiagram-v2
 
 A command that is refused, such as a journey the company cannot pay for or a load that does not
 fit, blocks the job with `Refused`. A journey that fails blocks it with `JourneyFailed`; the ship
-stays where it is with its cargo.
+stays where it is with its cargo, and its journey's failure says why: a private port that denied it
+(`Denied`) or a booking's queue window run out (`QueueTimeout`) among them, so a job never waits on
+a port for ever ([stations: private-port bookings](stations.md#private-port-bookings)).
 
 ### Choosing a trade
 
@@ -121,7 +123,8 @@ NPCs have 2% to 12%, spread evenly (`Policy::BotMarginBps`), so that as prices c
 haulers leave it a few at a time, not all at once ([D-135](decision-ledger.md#d-135)).
 
 Only venues with a pad the ship's hull fits are weighed, as source, destination or a tender's venue
-(`Content::PadFits`), so a pulse carrier is never sent to a highport.
+(`Content::PadFits`), so a pulse carrier is never sent to a highport; and only those that admit the
+ship's company (`World::Admits`), so a job routes round a private port whose owner denies it (L04).
 
 Ships reading the same reports would all make for the same few totes, so a good is left to the ships on
 policies already making for it once they are as many as the totes it offers, or as the station's

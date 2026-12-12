@@ -101,6 +101,19 @@ A venue's resting [orders](#order) for one item, buys on one side and sells on t
 is best price first, then oldest, at the resting order's price, and each side holds at most
 `Trade::kMaxRestingOrders` (64). See [orders, brokers and market observations](trading.md).
 
+### Booking
+
+A company's reservation of its ship at a [private venue](#private-venue) (`World::Booking`, L04): admission,
+a price fixed as it is accepted and a [priority class](#priority-class), not a berth or a time. Its cap is
+held from the company's account and only completed service is taken; it closes Served, Cancelled,
+Missed, Refused, TimedOut or Breached. See [stations: private-port bookings](stations.md#private-port-bookings).
+
+### Booking terms
+
+A private venue's owner's terms (`World::Terms`): the premium of a priority booking and the companies
+it denies, revisioned, each change applying to later requests only. See
+[stations: private-port bookings](stations.md#private-port-bookings).
+
 ### Broker
 
 A venue's market maker (`World::Broker`), a trading principal of the venue's operator, by the
@@ -630,6 +643,18 @@ bounds. See [stations](stations.md).
 
 A player's control identity in the world (`World::Principal`). Credentials and connections are not
 world state. An NPC's principal is the world's own. See [the hosted world](world.md).
+
+### Priority class
+
+A [booking](#booking)'s class, standard or priority, which the owner's queue serves in that order
+before ships that came unbooked; priority costs the owner's premium. See
+[stations: private-port bookings](stations.md#private-port-bookings).
+
+### Private venue
+
+A [venue](#venue) authored `public: false`: its owner may deny companies and its queue serves
+[bookings](#booking) first. A public one keeps basic access for all (D-048). See
+[stations: private-port bookings](stations.md#private-port-bookings).
 
 ### Project
 

@@ -142,7 +142,7 @@ plan](../space-plan.md); what is built is [space](../space.md).
 The end goal is a trading company grown into a corporation with a stranglehold on trade, economies
 and governments, with no win condition ([scope](../scope.md)). Its levers come in order: corruption in
 public tenders ([L02](03-done/corporate-power/p1-ft-l02-corruption-and-bribery.md)), buying AI regions' control
-([L03](03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md)), private-port bookings and access ([L04](02-in-progress/corporate-power/p1-ft-l04-private-port-bookings.md)),
+([L03](03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md)), private-port bookings and access ([L04](03-done/corporate-power/p1-ft-l04-private-port-bookings.md)),
 company-built ports ([L05](01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md)), and resource concessions and company-run
 colonies ([L06](01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)). Frontier worlds are then settled and terraformed
 ([L13](01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md)), and government and media influence follow once that leverage is
@@ -226,8 +226,8 @@ holds up no card is here, each line going when it is settled:
     expedition right to be refused outright?
   - Economy: a condition's `initial` is never read; the trading fixture's regions grow 150% of
     their staple need, against [D-105](../decision-ledger.md#d-105)'s "about 100 to 110%". Which?
-  - Planetary: a venue's `public: false` is not enforced at the dock. Should founding require a
-    reachable public station?
+  - Planetary: should founding require a reachable public station? (A private venue's owner can deny
+    companies at the dock since [L04](03-done/corporate-power/p1-ft-l04-private-port-bookings.md).)
   - Sandbox: `spaceship.yaml` says the bunkers feed the drive, but `SkillShipFuelBunkers` has no
     prerequisite. Is the data or the comment wrong?
   - Trading: observation rebuilds each docked venue's report every step (a shortcut), and ships

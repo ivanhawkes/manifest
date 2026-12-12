@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `found`, `buy`, `account`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `found`, `buy`, `account`, `tender`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -107,6 +107,8 @@ sequenceDiagram
 | `policy` | `Manifest.Policy.Set` |
 | `refuel` | `Manifest.Company.SetRefuel` |
 | `fees` | `Manifest.Company.SetFees` |
+| `terms` | `Manifest.Travel.SetTerms`, a private venue's [booking terms](glossary.md#booking-terms): `terms <principal> <venue> <priority bps> [company]...` |
+| `booking book`, `booking cancel` | `Manifest.Travel.Book` (`booking book <principal> <ship> <venue> standard\|priority <revision> <most>`), `CancelBooking`; `booking quote <principal> <ship> <venue>` prices both classes from the snapshot's fees and terms and sends nothing |
 | `found` | `Manifest.Company.Found` |
 | `buy` | `Manifest.Company.Buy` |
 | `tender publish`, `cancel`, `bid`, `withdraw`, `deliver`, `abandon` | `Manifest.Procurement.Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` |
@@ -124,9 +126,9 @@ The commands' rules belong to their modules: [companies](companies.md), [trading
 
 `observe [principal]` prints `Query::Observe`'s [snapshot](glossary.md#snapshot-query) for that
 principal, or for the administrator with none. It shows the company's credits and holdings, each
-ship (its name, dock, journey, hold, systems, fuel, policy, job, cargo, opened totes, life support), resting
-orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
-with their age and each with its venue's posted fees, the player's own tenders (every one, to the host), and every region with its governor, condition, wage-tax rate and, to its governor and
+ship (its name, dock, journey, hold, systems, fuel, policy, job, booking, cargo, opened totes, life support),
+resting orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
+with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host), and every region with its governor, condition, wage-tax rate and, to its governor and
 the host, its treasury, development policy and project queue, then every gate with its operator and fare scale. `book <venue>
 [item]` is the host's development view instead: every resting order at the venue, by item, asks
 then bids, best price first, with its owner ([D-095](decision-ledger.md#d-095)).

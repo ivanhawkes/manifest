@@ -64,6 +64,8 @@ command changes nothing.
 | `Manifest.Company.Refill`, `Replace` | `Service` | the ship's owner | [stations](stations.md) |
 | `Manifest.Company.SetRefuel` | `SetRefuel` | the ship's owner | [travel](travel.md) |
 | `Manifest.Company.SetFees` | `SetFees` | the venue operator's principal | [stations](stations.md) |
+| `Manifest.Travel.SetTerms` | `Travel::SetTerms` | a private venue operator's principal | [stations: private-port bookings](stations.md#private-port-bookings) |
+| `Manifest.Travel.Book`, `CancelBooking` | `Travel::Book`, `Travel::CancelBooking` | the ship's owner | [stations: private-port bookings](stations.md#private-port-bookings) |
 | `Manifest.Company.Found` | `Found` | the company's principal | [governance](governance.md) |
 | `Manifest.Company.Claim` | `Claim` | the company's principal | [Hull grants](#hull-grants) |
 | `Manifest.Company.Apply` | `Apply` | the company's principal | [Licences](#licences) |
