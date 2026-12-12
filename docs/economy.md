@@ -565,7 +565,7 @@ its company controls, apart from its concession.
 
 The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
 there; an uninhabited frontier waits for the generated one
-([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)).
+([L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md)).
 
 ### Seeing it
 

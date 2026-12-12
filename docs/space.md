@@ -493,7 +493,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md); [travel: stargate pairs](travel.md#stargate-pairs)).
   A rival pair makes a gate site of its own in a system already connected
   ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)); a generated frontier, a system added while the
-  world runs, is [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+  world runs, is [L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md).
 - A gate site added while the world runs is no body of the system's content definition, so a cruise leaving
   it keeps clear of no ball about its planet (`Travel::ExclusionOf`), as one leaving a planet's own gate does.
 - A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).

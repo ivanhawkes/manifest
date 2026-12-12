@@ -15,7 +15,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
 | [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
 | [L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
-| [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
+| [L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
 | [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md) | Station traffic lanes (parked) |
 | [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | Gate refinements |
@@ -33,7 +33,7 @@ whoever owns a gate controls who may use it.
 The tasks build it in this order: the rules and the parts they need ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)),
 one pair to a system that exists but has no lane ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
 ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)), then systems generated during play
-([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
+([L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
 
 ### Selected rules
 

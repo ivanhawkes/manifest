@@ -123,5 +123,5 @@ unregistered every one held, so the moves are the new empty storage and, in gove
 Left open: labour, the colony and its puppet government
 ([L87](p2-ft-l87-company-colonies-and-puppet-governments.md)), frontier regions in
 the hosted world, a generated
-frontier ([L12](../../01-to-do/space/p2-ft-l12-a-generated-frontier.md)), extraction balance, and the client's
+frontier ([L12](../../02-in-progress/space/p2-ft-l12-a-generated-frontier.md)), extraction balance, and the client's
 screens.

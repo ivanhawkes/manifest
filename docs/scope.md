@@ -165,7 +165,7 @@ How: [space](space.md), [travel and fuel](travel.md). Open plans: [space plans](
 | Item | Verdict | Why |
 | --- | --- | --- |
 | [Star systems](glossary.md#star-system), [lanes](glossary.md#lane), [gates](glossary.md#gate) and cruising | In | A static map Manifest owns, on Jettison's transit and docks |
-| Stargates opening new systems | Planned, [L08](kanban/03-done/space/p2-ft-l08-multi-system-navigation.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | A funded, unmanned delivery over server time ([D-017](decision-ledger.md#d-017)) |
+| Stargates opening new systems | Planned, [L08](kanban/03-done/space/p2-ft-l08-multi-system-navigation.md) to [L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md) | A funded, unmanned delivery over server time ([D-017](decision-ledger.md#d-017)) |
 | Settlement and terraforming in the frontier | Planned, [L13](kanban/01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md) | |
 | Moongates | Planned, [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Gates between the planets of one system ([D-132](decision-ledger.md#d-132)) |
 | Gate refinements | Planned, [L38](kanban/01-to-do/space/p6-ft-l38-gate-refinements.md) | |

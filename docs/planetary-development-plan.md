@@ -357,13 +357,13 @@ Built by [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-pup
   whom a colony's founders join.
 - Frontier regions in the world servers play (their ports' sites are
   [L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)'s, built), and a generated
-  frontier ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md), in the
+  frontier ([L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md), in the
   [space plan](space-plan.md)).
 
 ## L13: settlement and terraforming
 
 <a id="l13"></a>Queue: [L13](kanban/01-to-do/corporate-power/p3-ft-l13-settlement-and-terraforming.md). Once the frontier grows during play
-([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)), its uninhabited worlds can be settled.
+([L12](kanban/02-in-progress/space/p2-ft-l12-a-generated-frontier.md)), its uninhabited worlds can be settled.
 
 ### Selected
 
