@@ -113,7 +113,7 @@ slowly: their savings grow, and with them what they spend (a share of what they 
 longer run.
 
 **After L76 (2026-12-12).** L79's fourth trials, fifteen days from the established world on feature-base with L76's
-pauses and half lots ([L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)). What each class owns, from
+pauses and half lots ([L79](p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)). What each class owns, from
 the destitute up, and happiness at day 15:
 
 | | Destitute, working poor, working class | Middle class and above | Happiness, and the worst region's |
@@ -127,7 +127,7 @@ the shops, and the staples' variety falls with them. Happiness follows its own d
 that falls short.
 
 **The world's own traders unhandicapped (2026-12-12).** L79's fifth trial, the same start and 15 ships
-([L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fifth-trials-2026-12-12)), at day 15: the destitute, working poor and
+([L79](p1-ft-l79-development-by-ranks.md#the-fifth-trials-2026-12-12)), at day 15: the destitute, working poor and
 working class own 39%, 41% and 68%, the middle class and above 97 to 99%, and happiness is 76.3, the worst region's
 59.7, back to the generous basic income's 77.0 and 62.4 before L76.
 

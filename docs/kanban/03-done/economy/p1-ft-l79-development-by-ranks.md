@@ -4,7 +4,7 @@ description: 'Regions climb the ages, using up goods'
 date: '2026-12-08'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-12'
     due: null
     dependencies:
         - p8-ft-l50-recipe-production
@@ -105,7 +105,7 @@ governs the Phestos Highlands, owns a freighter and a pulse carrier, and scales 
 
 ## The third trials (2026-12-09)
 
-- **Regions rise.** With 15 ships and the household goods ([L80](../../03-done/economy/p1-ft-l80-happiness-of-its-own.md)), none had by hour 120, and
+- **Regions rise.** With 15 ships and the household goods ([L80](p1-ft-l80-happiness-of-its-own.md)), none had by hour 120, and
   16 of 22 had their first new rank by hour 240, with 123 contracts done. With 30 ships, 5 had by hour 144.
 - **The magnate loses to berth fees.** Over those 240 hours Bot1's pulse carrier never left its pad and paid 1.69 million
   credits, 7,000 an hour; the freighter was docked 176 of them, for 421,000 in berths and 257,000 in docking. The gates'
@@ -167,7 +167,7 @@ recipe's inputs only as the live book pays for them. Fifteen days each:
   ships on policies carry some 300 totes a day where the first trials' carried some 6,000. With L76's pauses and half
   lots off (the settings of L76's player, n2, on these changes), 15 ships had carried 11,775 by hour 48 and no region was
   short, against 384 and 4 short with them. So the world's essentials rest on hauling that the world's own ships no
-  longer do; [L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md) is the user's, and
+  longer do; [L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md) is the user's, and
   this is for them to weigh: more ships to a world, essentials made nearer where they are used, or the world's own
   traders apart from the players'.
 - **Regions hardly rise:** most rank-4 regions' tenders for their fifth ranks stood open or untaken at the end, and
@@ -176,7 +176,7 @@ recipe's inputs only as the live book pays for them. Fifteen days each:
 ## The fifth trials (2026-12-12)
 
 The world's own traders without the players' pauses and half lots
-([L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md#the-worlds-own-traders-2026-12-12)): the
+([L76](../players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md#the-worlds-own-traders-2026-12-12)): the
 fourth trials' start and fifteen days, `manifest-traders`'s ships now standing in for them (x15):
 
 | Run | Ships | Health | Happiness, worst | Regions short | Contracts | Regions up a rank | A company | Totes hauled |
@@ -195,5 +195,33 @@ fourth trials' start and fifteen days, `manifest-traders`'s ships now standing i
   ranks' buildings and irrigation, and 17 tenders stand open. The three undeveloped regions are at 1.17 to 1.67.
 - **With 30 ships** the run was stopped at hour 60, the machine busy: health 99.7, one region short, 51 contracts.
 
-**Still to do:** the climb from first rank to last with no player, which fifteen days do not show: the undeveloped
-regions have climbed a sixth to two thirds of a rank.
+## The climb (2026-12-12)
+
+**What paces it** is the queue. A region works one project at a time, the lowest rank first; each takes a day of
+bids, then its two days of work once its goods are in. Six developments from rank 1 to 5 are 24 projects, at least
+72 days. Fifteen days hold four or five of them, a sixth to two thirds of a rank across the six, which is what the
+trials showed. A region reaching the AI age in about three months suits a world that runs for months, so the
+shipped pace is kept.
+
+**What stopped it** in the test worlds tried on the way, none of them the shipped balance's doing:
+
+- **Upkeep.** A rank kept below `climbKept` holds back the next. Where no trader stocks the region's broker with
+  the upkeep's goods, how well a rank is kept falls in days: with Cassiopea making them for Glaukos, Jorvik's tools
+  ran out on day 17 and agriculture's first rank was kept at 0.05 by day 30.
+- **Ladders.** A tender is taken only where one station's asks hold all its totes, and a broker shows half its
+  target stock: construction's 50 totes of steel want a broker holding 100.
+- **The traders' capital.** Docked with nothing to haul, two traders paying berths fell from 25,000 credits to 0 in
+  135 days, and construction's third rank, 50 totes of steel and their bond, stood untaken from day 25.
+- **Money and buyers**, recorded in [L89](../../01-to-do/economy/p1-ft-l89-a-climb-paid-for-and-kept-going.md): a poor region's treasury
+  cannot pay for the climb, and a trader that buys a region stops its climb.
+
+**Built:** `fixture_climb` (labelled `balance`, about 18 s), on the `climb` scenario of the test overlay
+`source/test/overlays/climb`: one station, Jorvik, where Glaukos South makes what both regions need and the
+ranks' goods, and Glaukos East, an AI council's, starts at the first rank of the six. The shipped tuning is
+untouched. Its two traders start with 150,000 credits each, under the three times a region's price at which one
+buys it, and East with 20 million. With no player, East climbs to the fifth rank of all six in 85 days, every
+contract a trader's, every rank kept up.
+
+**Done when, met:** the climb is `fixture_climb`'s. A region not served stays alive where it is (the fourth trials'
+three undeveloped regions at health 53 to 60), and a 15-day run ends with copper, tin, iron and steel still used
+(the fifth trials); nothing they rest on changed.

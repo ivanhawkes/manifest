@@ -55,7 +55,12 @@ holds the queued Codex module reviews.
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest
   from its own worktree, `manifest.pi` (`PI_REPO`; refresh it to `feature-base` before a review).
-- **Next:** read lane B's L79 trials and close them (L80 closed 2026-12-12: its trader and overwork tests are in the trade suite); [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
+- **Done 2026-12-12, lane D:** [L79](kanban/03-done/economy/p1-ft-l79-development-by-ranks.md) closed. The climb's
+  pace is its queue's, one project at a time, some three months from rank 1 to 5, and is kept; `fixture_climb`
+  (labelled `balance`) shows a region climbing all six developments with no player in 85 days, on a test world.
+  What stops a climb in the shipped world, a poor treasury and a trader that buys the region, is
+  [L89](kanban/01-to-do/economy/p1-ft-l89-a-climb-paid-for-and-kept-going.md), the user's to weigh.
+- **Next:** [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak, when the lanes are quiet. Waiting on the user: L87 (where a colony's people come
   from; today a region's population never changes). L07, oxygen banks and tank exchange, is built in lane C.
 - **Lane builds run in parallel:** `JETTISON_HEAVY_HELD=1`; the gate keeps the lock. Since 2026-12-12 the local AI (Qwen 4 35B-A3B on llama.cpp) needs little RAM, so nothing waits on it; it fills both GPUs' VRAM (1-2 GB left on each), so runs of the code outside the gate go to lavapipe while it is up; the gate picks its GPUs as before.

@@ -125,7 +125,7 @@ What 15, 30 and 60 ships did in the bigger world, and 60 in one of ten times, on
 company at hour 144 with 30 ships: 38,237 as it was, 40,896 with water made at Brokkr and Jotunheimr, 40,436 with
 moongate tolls halved, 41,359 with all tolls halved and 41,742 with both. With both, 20 ships had 55,799 then and 45
 had 33,827 at hour 96. Sinks for the metals did far more
-([L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-first-trials-2026-12-09)).
+([L79](../economy/p1-ft-l79-development-by-ranks.md#the-first-trials-2026-12-09)).
 
 ## Settled and built (2026-12-12)
 
@@ -189,7 +189,7 @@ Kept at 5, 3 and 0.5. On those:
 ## Decided (the user's, 2026-12-12)
 
 - **The world's own traders run without the players' handicap,** or with a lighter one of their own, so that they
-  keep the world fed as their purpose says: with it, [L79](../../01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)'s
+  keep the world fed as their purpose says: with it, [L79](../economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)'s
   world starved, its ships carrying about a twentieth of what they had. Players' standing policies keep the pauses and
   half lots.
 - **The fair measure is in one world:** the stand-in player and the paused job trading side by side from the same

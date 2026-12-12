@@ -261,7 +261,7 @@ would make the most.
 
 The world's own traders are not held back so (the user's, 2026-12-12): they exist to fill out the world, keep
 it ticking over and help fulfil the contracts regions need, and with a player's handicap they carried a
-twentieth of what the world needs ([L79](kanban/01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)).
+twentieth of what the world needs ([L79](kanban/03-done/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)).
 A policy is one of theirs (`World::Policy`'s `worldTrader`, saved) when its owner is the world's own as it is
 set: an [NPC trader](#npc-traders) or a retired player's company. Their job takes `autopilot.world`'s handicap
 in place of the players', no pauses and whole lots; `goodTradeShare` and the rest are the same for both. How

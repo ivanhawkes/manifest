@@ -151,6 +151,9 @@ A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to k
   of its upkeep it had. Its goods are made at 75% of their rate with none paid (`upkeepFloor`), and below
   one half (`climbKept`) the next rank cannot be built. The rank is never lost, and the rest comes back as
   the upkeep does.
+- **The pace is the queue's.** A region works one project at a time, the lowest rank first, each a day of bids
+  and two days' work once its goods are in, so six developments from rank 1 to 5, 24 projects, take some three
+  months: 85 days in `fixture_climb` ([L79](kanban/03-done/economy/p1-ft-l79-development-by-ranks.md)).
 
 ### Payroll and wage tax
 
@@ -626,4 +629,4 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
 | Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
-| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays) and `fixture_prices` (`source/test/FixtureTests.cpp`) |
+| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`) (`source/test/FixtureTests.cpp`) |
