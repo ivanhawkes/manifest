@@ -18,6 +18,8 @@
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
 			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.stations.title]]</h1>
@@ -77,6 +79,28 @@
 				<input type="text" data-attr-id="'deny-id-' + i" data-event-change="denyId(ev.value)"/>
 				<button data-attr-id="'deny-' + i" data-event-click="deny(venue.venueId)">[[manifest.stations.deny]]</button>
 			</div>
+			<h3>[[manifest.stations.bookings]]</h3>
+			<p data-if="venue.bookings.size == 0" data-attr-id="'no-bookings-' + i">[[manifest.stations.noBookings]]</p>
+			<table data-if="venue.bookings.size > 0">
+				<tr>
+					<td>[[manifest.stations.ship]]</td>
+					<td>[[manifest.stations.company]]</td>
+					<td></td>
+					<td>[[manifest.stations.state]]</td>
+					<td class="number">[[manifest.stations.cap]]</td>
+					<td class="number">[[manifest.stations.taken]]</td>
+					<td class="number">[[manifest.stations.arriveBy]]</td>
+				</tr>
+				<tr data-for="booking, j : venue.bookings">
+					<td data-attr-id="'booking-ship-' + i + '-' + j">{{booking.shipId}}</td>
+					<td data-attr-id="'booking-company-' + i + '-' + j">{{booking.companyId}}</td>
+					<td><span data-if="booking.priority">[[manifest.travel.priority]]</span><span data-if="!booking.priority">[[manifest.travel.standard]]</span></td>
+					<td><span data-if="booking.state == 'Accepted'">[[manifest.stations.accepted]]</span><span data-if="booking.state == 'Visit'">[[manifest.stations.visit]]</span></td>
+					<td class="number">{{booking.cap | thousands}}</td>
+					<td class="number">{{booking.taken | thousands}}</td>
+					<td class="number">{{booking.arriveByDay}}</td>
+				</tr>
+			</table>
 			<p><button data-attr-id="'venue-apply-' + i" data-if="venue.edited" data-event-click="applyVenue(venue.venueId)">[[manifest.autopilot.apply]]</button></p>
 		</div>
 		<h2 data-if="screen.gates.size > 0">[[manifest.stations.gates]]</h2>

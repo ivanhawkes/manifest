@@ -42,11 +42,11 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 13> kScreens{
-    ClientGame::kStart,   ClientGame::kCompany,   ClientGame::kMarket,   ClientGame::kTravel,
-    ClientGame::kService, ClientGame::kAutopilot, ClientGame::kFlight,   ClientGame::kHelm,
-    ClientGame::kServers, ClientGame::kRegions,   ClientGame::kStations, ClientGame::kPorts,
-    ClientGame::kAdmin};
+constexpr std::array<std::string_view, 15> kScreens{
+    ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
+    ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
+    ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
+    ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin};
 
 
 // The screen command's usage, naming every screen it shows.
@@ -366,6 +366,50 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("book", [](ClientModel &model, Arguments arguments)
 	    { model.Book(Text(arguments), arguments.size() > 1 && Flag(arguments.subspan(1))); });
 	act("cancelBooking", [](ClientModel &model, Arguments) { model.CancelBooking(); });
+	act("startExtraction",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.StartExtraction(Text(arguments), Text(arguments.subspan(1)));
+	    });
+	act("deliverExtraction",
+	    [](ClientModel &model, Arguments arguments) { model.DeliverExtraction(Text(arguments)); });
+	data.BindEvent("colonyName", [this](Arguments arguments) { m_colonyName = Text(arguments); });
+	act("startColony", [this](ClientModel &model, Arguments arguments)
+	    { model.StartColony(Text(arguments), m_colonyName); });
+	act("deliverColony",
+	    [](ClientModel &model, Arguments arguments) { model.DeliverColony(Text(arguments)); });
+	data.BindEvent("jumpPoint", [this](Arguments arguments) { m_jumpPoint = Text(arguments); });
+	data.BindEvent("targetSystem", [this](Arguments arguments) { m_targetSystem = Text(arguments); });
+	data.BindEvent(
+	    "targetJumpPoint", [this](Arguments arguments) { m_targetJumpPoint = Text(arguments); });
+	act("fundExpedition", [this](ClientModel &model, Arguments)
+	    { model.FundExpedition(m_jumpPoint, m_targetSystem, m_targetJumpPoint); });
+	act("deliverExpedition",
+	    [](ClientModel &model, Arguments arguments) { model.DeliverExpedition(Text(arguments)); });
+	act("launchExpedition",
+	    [](ClientModel &model, Arguments arguments) { model.LaunchExpedition(Text(arguments)); });
+	act("adjustBid",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 3;
+		    if (arguments.size() == kOperands)
+			    model.AdjustBid(
+			        Text(arguments), Text(arguments.subspan(1)),
+			        Number(arguments.subspan(2)).value_or(0));
+	    });
+	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
+	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
+	act("adjustOperationBid",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustOperationBid(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("bidOperation",
+	    [](ClientModel &model, Arguments arguments) { model.BidOperation(Text(arguments)); });
 	act("resetFines",
 	    [](ClientModel &model, Arguments arguments) { model.ResetFines(Text(arguments)); });
 	act("forgive",

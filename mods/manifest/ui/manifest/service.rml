@@ -17,6 +17,8 @@
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
 			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.service.title]]</h1>
@@ -31,7 +33,9 @@
 		<p>
 			<button id="refill" data-event-click="refill()">[[manifest.service.refill]]</button>
 			<button id="replace" data-event-click="replace()">[[manifest.service.replace]]</button>
+			<button id="exchange" data-event-click="exchange()">[[manifest.service.exchange]]</button>
 		</p>
+		<p data-for="loose, i : screen.loose" data-attr-id="'loose-' + i">[[manifest.service.loose]]</p>
 		<p>
 			<button id="refuel-on" data-event-click="refuel(true)">[[manifest.service.refuelOn]]</button>
 			<button id="refuel-off" data-event-click="refuel(false)">[[manifest.service.refuelOff]]</button>

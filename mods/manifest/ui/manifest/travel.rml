@@ -18,6 +18,8 @@
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
 			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.travel.title]]</h1>

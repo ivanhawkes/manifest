@@ -1,0 +1,98 @@
+<rml>
+<head>
+	<title>[[manifest.frontier.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The frontier screen (docs/client.md, "Screens"): each region's reserves and concession (L06), the venues
+     an extraction project may haul to and the projects (started, equipped from the first ship), and the
+     colonies (L87), a frontier region no one governs colonised under a name the player gives. -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
+			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+		</div>
+		<h1>[[manifest.frontier.title]]</h1>
+		<p>[[manifest.frontier.intro]]</p>
+		<p id="running">[[manifest.frontier.running]]</p>
+		<h2>[[manifest.frontier.ground]]</h2>
+		<p id="no-deposits" data-if="screen.deposits.size == 0">[[manifest.frontier.none]]</p>
+		<table data-if="screen.deposits.size > 0">
+			<tr>
+				<td class="site">[[manifest.frontier.region]]</td>
+				<td class="number">[[manifest.frontier.reserves]]</td>
+				<td>[[manifest.frontier.concession]]</td>
+				<td></td>
+			</tr>
+			<tr data-for="deposit, i : screen.deposits">
+				<td data-attr-id="'deposit-' + i">{{deposit.regionId}}</td>
+				<td class="number" data-attr-id="'reserves-' + i">{{deposit.reserves | thousands}}</td>
+				<td data-attr-id="'concession-' + i">
+					<span data-if="!deposit.frontier">[[manifest.frontier.core]]</span>
+					<span data-if="deposit.frontier && deposit.concessionCompanyId == ''">[[manifest.frontier.firstPort]]</span>
+					<span data-if="deposit.frontier && deposit.concessionCompanyId != '' && deposit.exclusive">[[manifest.frontier.exclusive]]</span>
+					<span data-if="deposit.frontier && deposit.concessionCompanyId != '' && !deposit.exclusive">[[manifest.frontier.spent]]</span>
+				</td>
+				<td class="actions">
+					<button data-attr-id="'found-' + i" data-if="deposit.colonisable" data-event-click="startColony(deposit.regionId)">[[manifest.frontier.found]]</button>
+				</td>
+			</tr>
+		</table>
+		<h2>[[manifest.frontier.extraction]]</h2>
+		<p id="no-hauls" data-if="screen.hauls.size == 0">[[manifest.frontier.noHauls]]</p>
+		<table data-if="screen.hauls.size > 0">
+			<tr data-for="haul, i : screen.hauls">
+				<td data-attr-id="'haul-region-' + i">{{haul.regionId}}</td>
+				<td>[[manifest.frontier.haulTo]] <span data-attr-id="'haul-venue-' + i">{{haul.venueId}}</span></td>
+				<td class="actions"><button data-attr-id="'extract-' + i" data-event-click="startExtraction(haul.regionId, haul.venueId)">[[manifest.frontier.start]]</button></td>
+			</tr>
+		</table>
+		<p id="no-extractions" data-if="screen.extractions.size == 0">[[manifest.frontier.noExtractions]]</p>
+		<table data-if="screen.extractions.size > 0">
+			<tr>
+				<td class="site">[[manifest.frontier.region]]</td>
+				<td>[[manifest.frontier.company]]</td>
+				<td>[[manifest.frontier.state]]</td>
+				<td class="number">[[manifest.frontier.equipment]]</td>
+				<td class="number">[[manifest.frontier.extracted]]</td>
+				<td class="number">[[manifest.frontier.robots]]</td>
+				<td></td>
+			</tr>
+			<tr data-for="extraction, i : screen.extractions">
+				<td data-attr-id="'extraction-' + i">{{extraction.regionId}}</td>
+				<td>{{extraction.companyId}}</td>
+				<td data-attr-id="'extraction-state-' + i"><span data-if="extraction.phase == 'Gathering'">[[manifest.frontier.gathering]]</span><span data-if="extraction.phase == 'Working'">[[manifest.frontier.working]]</span><span data-if="extraction.phase == 'Working' && extraction.idle"> ([[manifest.frontier.idle]])</span><span data-if="extraction.phase == 'Exhausted'">[[manifest.frontier.exhausted]]</span></td>
+				<td class="number"><span data-if="extraction.phase == 'Gathering'" data-attr-id="'extraction-goods-' + i">{{extraction.delivered | thousands}} / {{extraction.needed | thousands}}</span></td>
+				<td class="number" data-attr-id="'extracted-' + i">{{extraction.extracted | thousands}} / {{extraction.received | thousands}}</td>
+				<td class="number">{{extraction.robots}}</td>
+				<td class="actions"><button data-attr-id="'extraction-deliver-' + i" data-if="extraction.own && extraction.phase != 'Exhausted'" data-event-click="deliverExtraction(extraction.extractionId)">[[manifest.frontier.deliver]]</button></td>
+			</tr>
+		</table>
+		<h2>[[manifest.frontier.colonies]]</h2>
+		<p>[[manifest.frontier.colonyName]]</p>
+		<input id="colony-name" type="text" data-event-change="colonyName(ev.value)"/>
+		<p id="no-colonies" data-if="screen.colonies.size == 0">[[manifest.frontier.noColonies]]</p>
+		<table data-if="screen.colonies.size > 0">
+			<tr data-for="colony, i : screen.colonies">
+				<td data-attr-id="'colony-' + i">{{colony.displayName}}</td>
+				<td>{{colony.regionId}}</td>
+				<td>{{colony.companyId}}</td>
+				<td data-attr-id="'colony-state-' + i"><span data-if="colony.phase == 'Gathering'">[[manifest.frontier.gathering]] <span data-attr-id="'colony-goods-' + i">{{colony.delivered | thousands}} / {{colony.needed | thousands}}</span></span><span data-if="colony.phase == 'Founded'">[[manifest.frontier.founded]]</span></td>
+				<td class="actions"><button data-attr-id="'colony-supply-' + i" data-if="colony.own && colony.phase == 'Gathering'" data-event-click="deliverColony(colony.colonyId)">[[manifest.frontier.supply]]</button></td>
+			</tr>
+		</table>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

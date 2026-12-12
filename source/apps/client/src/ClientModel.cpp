@@ -6,8 +6,11 @@
 #include <exception>
 #include <numeric>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
+
+#include <glm/geometric.hpp>
 
 #include <jettison/core/Log.h>
 #include <jettison/reflect/Reflect.h>
@@ -20,7 +23,10 @@
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
+#include <manifest/procurement/Procurement.h>
 #include <manifest/remote/Protocol.h>
+#include <manifest/space/Galaxy.h>
+#include <manifest/space/StarSystem.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
@@ -86,6 +92,18 @@ constexpr int kPremiumStepBps = 10 * kPercentBps;
 constexpr int kFareStepBps = 10 * kPercentBps;
 constexpr int kTaxStepBps = kPercentBps;
 constexpr int kMostRateBps = 100'000;
+
+// What a press moves a tender's bid, or the influence paid with it, by: a percent of its budget, at
+// least a credit. And a public port's operation bid: a percent of its takings, from a tenth of them
+// where the company has none, within a percent to all of them (D-164). Best guesses, as the rest.
+constexpr std::int64_t kBidStepDivisor = 100;
+constexpr int kShareStepBps = kPercentBps;
+constexpr int kFirstShareBps = 10 * kPercentBps;
+constexpr int kMostShareBps = 100 * kPercentBps;
+
+// The systems an expedition's screen lists, the nearest of those far enough away.
+constexpr std::size_t kMostSystems = 12;
+constexpr double kMillisecondsPerHour = 3'600'000.0;
 constexpr std::int64_t kTenthsPerG = 10;
 constexpr std::int64_t kLeastTenths =
     Travel::kLeastAccelerationMilliG * kTenthsPerG / Travel::kMilliGPerG;
@@ -105,6 +123,37 @@ double Price(std::int64_t raw)
 std::int64_t Whole(double value)
 {
 	return std::llround(value);
+}
+
+
+// The day, from 1, of a step of the world's, which lasts the seconds given.
+std::uint64_t DayOf(std::uint64_t steps, double step)
+{
+	return static_cast<std::uint64_t>(static_cast<double>(steps) * step / kSecondsPerDay) + 1;
+}
+
+
+// The whole hours, rounded up, that the step is after the seconds the clock has run to.
+std::int64_t HoursUntil(std::uint64_t steps, double step, double seconds)
+{
+	return static_cast<std::int64_t>(
+	    std::ceil((static_cast<double>(steps) * step - seconds) / kSecondsPerHour));
+}
+
+
+std::uint64_t Totes(const std::vector<World::Holding> &holdings)
+{
+	return std::accumulate(
+	    holdings.begin(), holdings.end(), std::uint64_t{0},
+	    [](std::uint64_t sum, const World::Holding &holding) { return sum + holding.available; });
+}
+
+
+std::uint64_t Totes(const std::vector<Content::ItemTotes> &inputs)
+{
+	return std::accumulate(
+	    inputs.begin(), inputs.end(), std::uint64_t{0},
+	    [](std::uint64_t sum, const Content::ItemTotes &input) { return sum + input.totes; });
 }
 
 
@@ -252,6 +301,7 @@ void RegisterTypes()
 		    .Field<&VenueRow::bookable>("bookable", kSaved)
 		    .Field<&VenueRow::priorityPercent>("priorityPercent", kSaved)
 		    .Field<&VenueRow::denied>("denied", kSaved)
+		    .Field<&VenueRow::bookings>("bookings", kSaved)
 		    .Field<&VenueRow::edited>("edited", kSaved);
 		RegisterType<GateRow>("Manifest.Client.GateRow")
 		    .Field<&GateRow::gateId>("gateId", kSaved)
@@ -265,7 +315,77 @@ void RegisterTypes()
 		    .Field<&SiteRow::deadlineDay>("deadlineDay", kSaved)
 		    .Field<&SiteRow::own>("own", kSaved)
 		    .Field<&SiteRow::delivered>("delivered", kSaved)
-		    .Field<&SiteRow::needed>("needed", kSaved);
+		    .Field<&SiteRow::needed>("needed", kSaved)
+		    .Field<&SiteRow::publicPort>("publicPort", kSaved)
+		    .Field<&SiteRow::bidHours>("bidHours", kSaved)
+		    .Field<&SiteRow::operatorId>("operatorId", kSaved)
+		    .Field<&SiteRow::sharePercent>("sharePercent", kSaved)
+		    .Field<&SiteRow::termEndDay>("termEndDay", kSaved)
+		    .Field<&SiteRow::bidPlaced>("bidPlaced", kSaved)
+		    .Field<&SiteRow::bidPercent>("bidPercent", kSaved)
+		    .Field<&SiteRow::bidEdited>("bidEdited", kSaved);
+		RegisterType<BookingRow>("Manifest.Client.BookingRow")
+		    .Field<&BookingRow::shipId>("shipId", kSaved)
+		    .Field<&BookingRow::companyId>("companyId", kSaved)
+		    .Field<&BookingRow::priority>("priority", kSaved)
+		    .Field<&BookingRow::state>("state", kSaved)
+		    .Field<&BookingRow::cap>("cap", kSaved)
+		    .Field<&BookingRow::taken>("taken", kSaved)
+		    .Field<&BookingRow::arriveByDay>("arriveByDay", kSaved);
+		RegisterType<DepositRow>("Manifest.Client.DepositRow")
+		    .Field<&DepositRow::regionId>("regionId", kSaved)
+		    .Field<&DepositRow::reserves>("reserves", kSaved)
+		    .Field<&DepositRow::frontier>("frontier", kSaved)
+		    .Field<&DepositRow::concessionCompanyId>("concessionCompanyId", kSaved)
+		    .Field<&DepositRow::exclusive>("exclusive", kSaved)
+		    .Field<&DepositRow::hoursLeft>("hoursLeft", kSaved)
+		    .Field<&DepositRow::colonisable>("colonisable", kSaved);
+		RegisterType<HaulRow>("Manifest.Client.HaulRow")
+		    .Field<&HaulRow::regionId>("regionId", kSaved)
+		    .Field<&HaulRow::venueId>("venueId", kSaved);
+		RegisterType<ExtractionRow>("Manifest.Client.ExtractionRow")
+		    .Field<&ExtractionRow::extractionId>("extractionId", kSaved)
+		    .Field<&ExtractionRow::regionId>("regionId", kSaved)
+		    .Field<&ExtractionRow::venueId>("venueId", kSaved)
+		    .Field<&ExtractionRow::companyId>("companyId", kSaved)
+		    .Field<&ExtractionRow::phase>("phase", kSaved)
+		    .Field<&ExtractionRow::own>("own", kSaved)
+		    .Field<&ExtractionRow::idle>("idle", kSaved)
+		    .Field<&ExtractionRow::extracted>("extracted", kSaved)
+		    .Field<&ExtractionRow::received>("received", kSaved)
+		    .Field<&ExtractionRow::robots>("robots", kSaved)
+		    .Field<&ExtractionRow::delivered>("delivered", kSaved)
+		    .Field<&ExtractionRow::needed>("needed", kSaved);
+		RegisterType<ColonyRow>("Manifest.Client.ColonyRow")
+		    .Field<&ColonyRow::colonyId>("colonyId", kSaved)
+		    .Field<&ColonyRow::displayName>("displayName", kSaved)
+		    .Field<&ColonyRow::regionId>("regionId", kSaved)
+		    .Field<&ColonyRow::companyId>("companyId", kSaved)
+		    .Field<&ColonyRow::phase>("phase", kSaved)
+		    .Field<&ColonyRow::own>("own", kSaved)
+		    .Field<&ColonyRow::delivered>("delivered", kSaved)
+		    .Field<&ColonyRow::needed>("needed", kSaved);
+		RegisterType<ExpeditionRow>("Manifest.Client.ExpeditionRow")
+		    .Field<&ExpeditionRow::expeditionId>("expeditionId", kSaved)
+		    .Field<&ExpeditionRow::sponsorId>("sponsorId", kSaved)
+		    .Field<&ExpeditionRow::venueId>("venueId", kSaved)
+		    .Field<&ExpeditionRow::jumpPoint>("jumpPoint", kSaved)
+		    .Field<&ExpeditionRow::targetSystemId>("targetSystemId", kSaved)
+		    .Field<&ExpeditionRow::targetJumpPoint>("targetJumpPoint", kSaved)
+		    .Field<&ExpeditionRow::phase>("phase", kSaved)
+		    .Field<&ExpeditionRow::own>("own", kSaved)
+		    .Field<&ExpeditionRow::delivered>("delivered", kSaved)
+		    .Field<&ExpeditionRow::needed>("needed", kSaved)
+		    .Field<&ExpeditionRow::reserved>("reserved", kSaved)
+		    .Field<&ExpeditionRow::deadlineDay>("deadlineDay", kSaved)
+		    .Field<&ExpeditionRow::readyDay>("readyDay", kSaved);
+		RegisterType<SystemRow>("Manifest.Client.SystemRow")
+		    .Field<&SystemRow::systemId>("systemId", kSaved)
+		    .Field<&SystemRow::lightYears>("lightYears", kSaved);
+		RegisterType<LooseRow>("Manifest.Client.LooseRow")
+		    .Field<&LooseRow::venueId>("venueId", kSaved)
+		    .Field<&LooseRow::itemId>("itemId", kSaved)
+		    .Field<&LooseRow::quantity>("quantity", kSaved);
 		RegisterType<QuoteRow>("Manifest.Client.QuoteRow")
 		    .Field<&QuoteRow::venueId>("venueId", kSaved)
 		    .Field<&QuoteRow::revision>("revision", kSaved)
@@ -297,7 +417,13 @@ void RegisterTypes()
 		    .Field<&TenderRow::totes>("totes", kSaved)
 		    .Field<&TenderRow::budget>("budget", kSaved)
 		    .Field<&TenderRow::hoursLeft>("hoursLeft", kSaved)
-		    .Field<&TenderRow::deliveryDays>("deliveryDays", kSaved);
+		    .Field<&TenderRow::deliveryDays>("deliveryDays", kSaved)
+		    .Field<&TenderRow::bidPlaced>("bidPlaced", kSaved)
+		    .Field<&TenderRow::bidTotal>("bidTotal", kSaved)
+		    .Field<&TenderRow::bidRevision>("bidRevision", kSaved)
+		    .Field<&TenderRow::influencePaid>("influencePaid", kSaved)
+		    .Field<&TenderRow::bidInfluence>("bidInfluence", kSaved)
+		    .Field<&TenderRow::bidEdited>("bidEdited", kSaved);
 		RegisterType<Screen>("Manifest.Client.Screen")
 		    .Field<&Screen::principal>("principal", kSaved)
 		    .Field<&Screen::companyName>("companyName", kSaved)
@@ -317,6 +443,16 @@ void RegisterTypes()
 		    .Field<&Screen::gates>("gates", kSaved)
 		    .Field<&Screen::sites>("sites", kSaved)
 		    .Field<&Screen::portCost>("portCost", kSaved)
+		    .Field<&Screen::runningHours>("runningHours", kSaved)
+		    .Field<&Screen::deposits>("deposits", kSaved)
+		    .Field<&Screen::hauls>("hauls", kSaved)
+		    .Field<&Screen::extractions>("extractions", kSaved)
+		    .Field<&Screen::colonies>("colonies", kSaved)
+		    .Field<&Screen::expeditions>("expeditions", kSaved)
+		    .Field<&Screen::expeditionServices>("expeditionServices", kSaved)
+		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
+		    .Field<&Screen::systems>("systems", kSaved)
+		    .Field<&Screen::loose>("loose", kSaved)
 		    .Field<&Screen::regions>("regions", kSaved)
 		    .Field<&Screen::thrustPercent>("thrustPercent", kSaved)
 		    .Field<&Screen::accelerationTenths>("accelerationTenths", kSaved)
@@ -524,6 +660,16 @@ void ClientModel::MakeScreen()
 	screen.gates.clear();
 	screen.sites.clear();
 	screen.portCost = 0;
+	screen.runningHours = 0;
+	screen.deposits.clear();
+	screen.hauls.clear();
+	screen.extractions.clear();
+	screen.colonies.clear();
+	screen.expeditions.clear();
+	screen.expeditionServices = 0;
+	screen.jumpPoints.clear();
+	screen.systems.clear();
+	screen.loose.clear();
 	screen.regions.clear();
 
 	const double step = m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep;
@@ -654,16 +800,38 @@ void ClientModel::MakeScreen()
 		}
 	}
 	MakeOwned(step);
+	MakeFrontier(step);
+	for (const World::Loose &loose : company.loose)
+		screen.loose.push_back({loose.venueId, loose.itemId, loose.quantity});
 	screen.tendersKnown = !screen.venueId.empty() && m_snapshot.tendersAt == screen.venueId;
 	if (!screen.tendersKnown)
 		return;
 	for (const auto &[tenderId, tender] : m_snapshot.tenders)
-		if (tender.venueId == screen.venueId && tender.state == World::TenderState::Open)
-			screen.tenders.push_back(
-			    {tenderId, tender.itemId, tender.totes, tender.budget,
-			     static_cast<std::int64_t>(std::ceil(
-			         (static_cast<double>(tender.bidClose) * step - seconds) / kSecondsPerHour)),
-			     tender.deliveryDays});
+	{
+		if (tender.venueId != screen.venueId || tender.state != World::TenderState::Open)
+			continue;
+		TenderRow &row = screen.tenders.emplace_back(
+		    tenderId, tender.itemId, tender.totes, tender.budget,
+		    HoursUntil(tender.bidClose, step, seconds), tender.deliveryDays);
+
+		// The company's bid as the world holds it, and the player's change to it not yet sent.
+		const auto placed = std::ranges::find(
+		    company.bids, tenderId, [](const Query::BidView &view) { return view.bid.tenderId; });
+		row.bidPlaced = placed != company.bids.end();
+		row.bidTotal = row.bidPlaced ? placed->bid.total : tender.budget;
+		row.bidRevision = row.bidPlaced ? placed->bid.revision : 0;
+		row.influencePaid = row.bidPlaced ? placed->bid.influence : 0;
+		if (const auto draft = m_bidDrafts.find(tenderId); draft != m_bidDrafts.end())
+		{
+			if (draft->second == std::pair<std::int64_t, std::int64_t>{row.bidTotal, 0})
+				m_bidDrafts.erase(draft);
+			else
+			{
+				std::tie(row.bidTotal, row.bidInfluence) = draft->second;
+				row.bidEdited = true;
+			}
+		}
+	}
 }
 
 
@@ -678,8 +846,8 @@ void ClientModel::MakeOwned(double step)
 		const auto port = std::ranges::find(m_snapshot.ports, venueId, &Query::PortView::venueId);
 		return port != m_snapshot.ports.end() && port->construction.phase == World::PortPhase::Built;
 	};
-	const auto dayOf = [step](std::uint64_t at)
-	{ return static_cast<std::uint64_t>(static_cast<double>(at) * step / kSecondsPerDay) + 1; };
+	const auto dayOf = [step](std::uint64_t at) { return DayOf(at, step); };
+	const double seconds = static_cast<double>(m_snapshot.step) * step;
 	const Query::ShipView *pShip = Ship();
 	for (const Query::MarketView &market : m_snapshot.markets)
 	{
@@ -712,6 +880,13 @@ void ClientModel::MakeOwned(double step)
 			row.bookable = bookable;
 			row.priorityPercent = shown.second.priorityBps / kPercentBps;
 			row.denied = shown.second.denied;
+			for (const Query::BookingView &view : m_snapshot.bookings)
+				if (view.booking.venueId == venueId)
+					row.bookings.push_back(
+					    {view.shipId, view.booking.companyId,
+					     view.booking.priority == World::PriorityClass::Priority,
+					     std::string{Jettison::Reflect::EnumName(view.booking.state)}, view.booking.cap,
+					     view.booking.taken, DayOf(view.booking.arriveBy, step)});
 		}
 
 		// A site's venue takes a booking once its port is built, and none where the ship is docked.
@@ -767,6 +942,36 @@ void ClientModel::MakeOwned(double step)
 			continue;
 		SiteRow &row = screen.sites.emplace_back(venue.venueId, venue.site);
 		row.needed = needed;
+		const auto operation =
+		    std::ranges::find(m_snapshot.operations, venue.venueId, &Query::OperationView::venueId);
+		if (operation != m_snapshot.operations.end())
+		{
+			// A public port's: tendered for a company to run, whose sealed bid is shown, or run.
+			const World::Operation &held = operation->operation;
+			row.publicPort = true;
+			row.operatorId = held.companyId;
+			row.sharePercent = held.shareBps / kPercentBps;
+			row.termEndDay = held.companyId.empty() ? 0 : dayOf(held.termEnd);
+			if (held.bidClose != 0)
+				row.bidHours = std::max<std::int64_t>(1, HoursUntil(held.bidClose, step, seconds));
+			const auto bid =
+			    std::ranges::find(held.bids, screen.companyId, &World::OperatingBid::companyId);
+			row.bidPlaced = bid != held.bids.end();
+			int shareBps = row.bidPlaced ? bid->shareBps : kFirstShareBps;
+			if (const auto draft = m_operationDrafts.find(venue.venueId);
+			    draft != m_operationDrafts.end())
+			{
+				if (row.bidHours == 0 || (row.bidPlaced && draft->second == bid->shareBps))
+					m_operationDrafts.erase(draft);
+				else
+				{
+					shareBps = draft->second;
+					row.bidEdited = true;
+				}
+			}
+			row.bidPercent = shareBps / kPercentBps;
+			continue;
+		}
 		const auto view = std::ranges::find(m_snapshot.ports, venue.venueId, &Query::PortView::venueId);
 		if (view == m_snapshot.ports.end())
 			continue;
@@ -778,6 +983,125 @@ void ClientModel::MakeOwned(double step)
 		for (const World::Holding &holding : view->delivered)
 			row.delivered += holding.available;
 	}
+}
+
+
+void ClientModel::MakeFrontier(double step)
+{
+	Screen &screen = m_screen;
+	const Content::ContentSet *pContent = Loaded();
+	const auto hours = [](std::uint64_t milliseconds)
+	{
+		return static_cast<std::int64_t>(
+		    std::ceil(static_cast<double>(milliseconds) / kMillisecondsPerHour));
+	};
+	screen.runningHours =
+	    static_cast<std::int64_t>(static_cast<double>(m_snapshot.running) / kMillisecondsPerHour);
+	for (const Query::DepositsView &view : m_snapshot.deposits)
+	{
+		DepositRow &row = screen.deposits.emplace_back();
+		row.regionId = view.regionId;
+		for (const World::Lot &reserve : view.deposits.reserves)
+			row.reserves += reserve.totes;
+		row.frontier = view.deposits.frontier;
+		row.concessionCompanyId = view.concession.companyId;
+		row.exclusive = view.concession.Exclusive();
+		row.hoursLeft = view.concession.id.empty() ? hours(view.deposits.termMilliseconds)
+		                                           : hours(view.concession.remainingMilliseconds);
+		const auto region =
+		    std::ranges::find(m_snapshot.regions, view.regionId, &Query::RegionView::regionId);
+		row.colonisable = row.frontier && region != m_snapshot.regions.end() &&
+		                  region->governorId.empty() &&
+		                  std::ranges::none_of(
+		                      m_snapshot.colonies, [&](const Query::ColonyView &colony)
+		                      { return colony.colony.regionId == view.regionId; });
+		if (!row.frontier || pContent == nullptr)
+			continue;
+
+		// The venues its haul may go to: one the scenario opens, or a port built, that is public or the
+		// player's organisation's.
+		for (const Content::VenueDefinition &venue : Content::SelectedScenario(*pContent).venues)
+		{
+			const auto port =
+			    std::ranges::find(m_snapshot.ports, venue.venueId, &Query::PortView::venueId);
+			const bool built =
+			    venue.site.empty() ||
+			    (port != m_snapshot.ports.end() && port->construction.phase == World::PortPhase::Built);
+			if (built &&
+			    (venue.isPublic || std::ranges::binary_search(m_snapshot.operated, venue.venueId)) &&
+			    std::ranges::find(venue.regions, view.regionId, &Content::RegionSelection::regionId) !=
+			        venue.regions.end())
+				screen.hauls.push_back({view.regionId, venue.venueId});
+		}
+	}
+	const std::uint64_t equipment = pContent != nullptr ? Totes(pContent->tuning.extraction.inputs) : 0;
+	for (const Query::ExtractionView &view : m_snapshot.extractions)
+	{
+		const World::Extraction &held = view.extraction;
+		screen.extractions.push_back(
+		    {view.extractionId, held.regionId, held.venueId, held.companyId,
+		     std::string{Jettison::Reflect::EnumName(held.phase)}, held.companyId == screen.companyId,
+		     held.idle, held.extracted, held.received, held.robots, Totes(view.delivered), equipment});
+	}
+	const std::uint64_t supplies = pContent != nullptr ? Totes(pContent->tuning.colony.inputs) : 0;
+	for (const Query::ColonyView &view : m_snapshot.colonies)
+	{
+		const World::Colony &held = view.colony;
+		screen.colonies.push_back(
+		    {view.colonyId, held.displayName, held.regionId, held.companyId,
+		     std::string{Jettison::Reflect::EnumName(held.phase)}, held.companyId == screen.companyId,
+		     Totes(view.delivered), supplies});
+	}
+	if (pContent == nullptr)
+		return;
+	const Content::ExpeditionTuning &tuning = pContent->tuning.expeditions;
+	screen.expeditionServices = tuning.services;
+	const std::uint64_t kit = Totes(tuning.inputs);
+	for (const Query::ExpeditionView &view : m_snapshot.expeditions)
+	{
+		const World::Expedition &held = view.expedition;
+		const auto region =
+		    std::ranges::find(m_snapshot.regions, held.regionId, &Query::RegionView::regionId);
+		ExpeditionRow &row = screen.expeditions.emplace_back();
+		row.expeditionId = view.expeditionId;
+		row.sponsorId = held.companyId.empty() ? held.regionId : held.companyId;
+		row.venueId = held.venueId;
+		row.jumpPoint = held.jumpPoint;
+		row.targetSystemId = held.targetSystemId;
+		row.targetJumpPoint = held.targetJumpPoint;
+		row.phase = std::string{Jettison::Reflect::EnumName(held.phase)};
+		row.own = held.companyId.empty()
+		              ? region != m_snapshot.regions.end() && region->treasury.has_value()
+		              : held.companyId == screen.companyId;
+		row.delivered = Totes(view.delivered);
+		row.needed = kit;
+		row.reserved = held.reserved;
+		if (held.phase <= World::ExpeditionPhase::Building)
+			row.deadlineDay = DayOf(held.deadline, step);
+		if (held.phase == World::ExpeditionPhase::Building)
+			row.readyDay = DayOf(held.begun, step) + tuning.workDays;
+	}
+
+	// A new one's choices, from the venue the first ship is docked at.
+	const Query::ShipView *pShip = Ship();
+	const Content::VenueDefinition *pVenue =
+	    pShip != nullptr ? Content::FindVenue(*pContent, pShip->dockedAt) : nullptr;
+	const int origin = pVenue != nullptr ? pContent->galaxy.Find(pVenue->systemId) : -1;
+	if (origin < 0)
+		return;
+	const auto &here = pContent->galaxy.systems[static_cast<std::size_t>(origin)];
+	for (const Space::Body &body : pContent->systems[static_cast<std::size_t>(origin)].bodies)
+		if (body.kind == Space::BodyKind::JumpPoint)
+			screen.jumpPoints.push_back(body.name);
+	for (const Space::GalaxySystem &system : pContent->galaxy.systems)
+	{
+		const double lightYears = glm::distance(here.position, system.position);
+		if (lightYears >= tuning.leastLightYears)
+			screen.systems.push_back({system.name, lightYears});
+	}
+	std::ranges::sort(screen.systems, {}, &SystemRow::lightYears);
+	if (screen.systems.size() > kMostSystems)
+		screen.systems.resize(kMostSystems);
 }
 
 
@@ -1540,6 +1864,146 @@ Receipt ClientModel::CancelBooking()
 	return Send(
 	    Manifest::Travel::kCancelBooking, Manifest::Travel::kBookingVersion,
 	    Manifest::Travel::CancelBooking{m_screen.ships.front().shipId});
+}
+
+
+Receipt ClientModel::StartExtraction(const std::string &regionId, const std::string &venueId)
+{
+	if (m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kStartExtraction, Company::kVersion,
+	    Company::StartExtraction{regionId, m_screen.companyId, venueId});
+}
+
+
+Receipt ClientModel::DeliverExtraction(const std::string &extractionId)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kDeliverExtraction, Company::kVersion,
+	    Company::DeliverExtraction{extractionId, m_screen.ships.front().shipId});
+}
+
+
+Receipt ClientModel::StartColony(const std::string &regionId, std::string displayName)
+{
+	if (m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kStartColony, Company::kVersion,
+	    Company::StartColony{regionId, m_screen.companyId, std::move(displayName)});
+}
+
+
+Receipt ClientModel::DeliverColony(const std::string &colonyId)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kDeliverColony, Company::kVersion,
+	    Company::DeliverColony{colonyId, m_screen.ships.front().shipId});
+}
+
+
+Receipt ClientModel::FundExpedition(
+    std::string jumpPoint, std::string targetSystemId, std::string targetJumpPoint)
+{
+	if (m_screen.companyId.empty() || m_screen.ships.empty() || m_screen.ships.front().dockedAt.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kFundExpedition, Company::kVersion,
+	    Company::FundExpedition{
+	        m_screen.companyId,
+	        m_screen.ships.front().dockedAt,
+	        std::move(jumpPoint),
+	        std::move(targetSystemId),
+	        std::move(targetJumpPoint),
+	        {}});
+}
+
+
+Receipt ClientModel::DeliverExpedition(const std::string &expeditionId)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kDeliverExpedition, Company::kVersion,
+	    Company::DeliverExpedition{expeditionId, m_screen.ships.front().shipId});
+}
+
+
+Receipt ClientModel::LaunchExpedition(const std::string &expeditionId)
+{
+	return Send(Company::kLaunchExpedition, Company::kVersion, Company::LaunchExpedition{expeditionId});
+}
+
+
+void ClientModel::AdjustBid(const std::string &tenderId, std::string_view setting, std::int64_t steps)
+{
+	const auto row = std::ranges::find(m_screen.tenders, tenderId, &TenderRow::tenderId);
+	if (row == m_screen.tenders.end())
+		return;
+	auto &[total, influence] =
+	    m_bidDrafts.try_emplace(tenderId, row->bidTotal, row->bidInfluence).first->second;
+	const std::int64_t step = std::max<std::int64_t>(1, row->budget / kBidStepDivisor);
+	if (setting == "total")
+		total = std::clamp<std::int64_t>(total + steps * step, 1, row->budget);
+	else if (setting == "influence")
+		influence = std::clamp<std::int64_t>(influence + steps * step, 0, kMostCredits);
+}
+
+
+Receipt ClientModel::PlaceBid(const std::string &tenderId)
+{
+	const auto row = std::ranges::find(m_screen.tenders, tenderId, &TenderRow::tenderId);
+	if (row == m_screen.tenders.end() || m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+
+	// What the player changed, which the screen may not have caught up with, else the bid as it stands.
+	// Influence is paid as the bid is accepted, so what was sent is no longer to pay.
+	const auto draft = m_bidDrafts.find(tenderId);
+	const auto [total, influence] =
+	    draft != m_bidDrafts.end() ? draft->second : std::pair{row->bidTotal, std::int64_t{0}};
+	const Procurement::Bid bid{tenderId, m_screen.companyId, total, row->bidRevision, influence};
+	m_bidDrafts.erase(tenderId);
+	return Send(Procurement::kBid, Procurement::kVersion, bid);
+}
+
+
+Receipt ClientModel::ExchangeTank()
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(Company::kExchange, Company::kVersion, Company::Service{m_screen.ships.front().shipId});
+}
+
+
+void ClientModel::AdjustOperationBid(const std::string &venueId, std::int64_t steps)
+{
+	const auto row = std::ranges::find(m_screen.sites, venueId, &SiteRow::venueId);
+	if (row == m_screen.sites.end() || !row->publicPort || row->bidHours == 0)
+		return;
+	int &draft = m_operationDrafts.try_emplace(venueId, static_cast<int>(row->bidPercent) * kPercentBps)
+	                 .first->second;
+	draft =
+	    std::clamp<int>(draft + static_cast<int>(steps) * kShareStepBps, kShareStepBps, kMostShareBps);
+}
+
+
+Receipt ClientModel::BidOperation(const std::string &venueId)
+{
+	const auto row = std::ranges::find(m_screen.sites, venueId, &SiteRow::venueId);
+	if (row == m_screen.sites.end() || !row->publicPort || m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	const auto draft = m_operationDrafts.find(venueId);
+	const int shareBps = draft != m_operationDrafts.end()
+	                         ? draft->second
+	                         : static_cast<int>(row->bidPercent) * kPercentBps;
+	return Send(
+	    Company::kBidOperation, Company::kVersion,
+	    Company::BidOperation{venueId, m_screen.companyId, shareBps});
 }
 
 

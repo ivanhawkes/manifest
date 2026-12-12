@@ -19,6 +19,8 @@
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
 			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.market.title]]</h1>
@@ -43,6 +45,14 @@
 					<td class="number">{{tender.deliveryDays}}</td>
 				</tr>
 			</table>
+			<div data-for="tender, i : screen.tenders">
+				<p>{{tender.itemId}}: [[manifest.market.bidTotal]] <span data-attr-id="'bid-total-' + i">{{tender.bidTotal | thousands}}</span>
+					<button data-attr-id="'bid-total-less-' + i" data-event-click="adjustBid(tender.tenderId, 'total', -1)">-</button><button data-attr-id="'bid-total-more-' + i" data-event-click="adjustBid(tender.tenderId, 'total', 1)">+</button>
+					[[manifest.market.influence]] <span data-attr-id="'bid-influence-' + i">{{tender.bidInfluence | thousands}}</span>
+					<button data-attr-id="'bid-influence-less-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', -1)">-</button><button data-attr-id="'bid-influence-more-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', 1)">+</button>
+					<button data-attr-id="'place-bid-' + i" data-if="!tender.bidPlaced" data-event-click="placeBid(tender.tenderId)">[[manifest.market.placeBid]]</button><button data-attr-id="'replace-bid-' + i" data-if="tender.bidPlaced" data-event-click="placeBid(tender.tenderId)">[[manifest.market.replaceBid]]</button></p>
+				<p data-if="tender.bidPlaced" data-attr-id="'bid-placed-' + i">[[manifest.market.bidPlaced]]</p>
+			</div>
 			<h2>[[manifest.market.goods]]</h2>
 			<table>
 				<tr>

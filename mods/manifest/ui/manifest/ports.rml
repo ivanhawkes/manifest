@@ -18,6 +18,8 @@
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
 			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 		</div>
 		<h1>[[manifest.ports.title]]</h1>
@@ -35,12 +37,17 @@
 			<tr data-for="site, i : screen.sites">
 				<td data-attr-id="'site-' + i">{{site.venueId}}</td>
 				<td>{{site.regionId}}</td>
-				<td data-attr-id="'site-state-' + i"><span data-if="site.companyId == ''">[[manifest.ports.open]]</span><span data-if="site.phase == 'Gathering'">[[manifest.ports.gathering]]</span><span data-if="site.phase == 'Working'">[[manifest.ports.working]]</span><span data-if="site.phase == 'Built'">[[manifest.ports.built]]</span></td>
+				<td data-attr-id="'site-state-' + i"><span data-if="site.companyId == '' && !site.publicPort">[[manifest.ports.open]]</span><span data-if="site.publicPort">[[manifest.ports.publicPort]]. </span><span data-if="site.publicPort && site.bidHours > 0">[[manifest.ports.tendered]]</span><span data-if="site.publicPort && site.bidHours == 0 && site.operatorId != ''">[[manifest.ports.runBy]]</span><span data-if="site.publicPort && site.bidHours == 0 && site.operatorId == ''">[[manifest.ports.runByRegion]]</span><span data-if="site.phase == 'Gathering'">[[manifest.ports.gathering]]</span><span data-if="site.phase == 'Working'">[[manifest.ports.working]]</span><span data-if="site.phase == 'Built'">[[manifest.ports.built]]</span></td>
 				<td><span data-if="site.phase == 'Gathering'" data-attr-id="'site-goods-' + i">{{site.delivered | thousands}} / {{site.needed | thousands}}</span></td>
 				<td><span data-if="site.companyId != '' && site.phase != 'Built'" data-attr-id="'site-deadline-' + i">{{site.deadlineDay}}</span></td>
 				<td class="actions">
-					<button data-attr-id="'start-' + i" data-if="site.companyId == ''" data-event-click="startPort(site.venueId)">[[manifest.ports.start]]</button>
+					<button data-attr-id="'start-' + i" data-if="site.companyId == '' && !site.publicPort" data-event-click="startPort(site.venueId)">[[manifest.ports.start]]</button>
 					<button data-attr-id="'deliver-' + i" data-if="site.own && site.phase == 'Gathering'" data-event-click="deliverPort(site.venueId)">[[manifest.ports.deliver]]</button>
+					<span data-if="site.publicPort && site.bidHours > 0">[[manifest.ports.share]] <span data-attr-id="'share-' + i">{{site.bidPercent}}</span>%</span>
+					<button data-attr-id="'share-less-' + i" data-if="site.publicPort && site.bidHours > 0" data-event-click="adjustOperationBid(site.venueId, -1)">-</button>
+					<button data-attr-id="'share-more-' + i" data-if="site.publicPort && site.bidHours > 0" data-event-click="adjustOperationBid(site.venueId, 1)">+</button>
+					<button data-attr-id="'bid-' + i" data-if="site.publicPort && site.bidHours > 0 && !site.bidPlaced" data-event-click="bidOperation(site.venueId)">[[manifest.ports.bid]]</button>
+					<button data-attr-id="'rebid-' + i" data-if="site.publicPort && site.bidHours > 0 && site.bidPlaced" data-event-click="bidOperation(site.venueId)">[[manifest.ports.replaceBid]]</button>
 					<button data-attr-id="'abandon-' + i" data-if="site.own && site.phase != 'Built'" data-event-click="abandonPort(site.venueId)">[[manifest.ports.abandon]]</button>
 				</td>
 			</tr>

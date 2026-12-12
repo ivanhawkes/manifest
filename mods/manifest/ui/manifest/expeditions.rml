@@ -1,0 +1,77 @@
+<rml>
+<head>
+	<title>[[manifest.expeditions.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The expeditions screen (docs/client.md, "Screens"): every stargate expedition (L09), the player's own
+     delivered to from the first ship and launched, and a new one funded from the venue the ship is docked
+     at, its jump points and the systems far enough away listed for the fields the player fills in.  -->
+<body data-model="manifest">
+	<div id="window" class="panel">
+		<div id="nav">
+			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
+			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
+			<button id="nav-travel" data-event-click="show('travel')">[[manifest.nav.travel]]</button>
+			<button id="nav-service" data-event-click="show('service')">[[manifest.nav.service]]</button>
+			<button id="nav-autopilot" data-event-click="show('autopilot')">[[manifest.nav.autopilot]]</button>
+			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
+			<button id="nav-stations" data-event-click="show('stations')">[[manifest.nav.stations]]</button>
+			<button id="nav-ports" data-event-click="show('ports')">[[manifest.nav.ports]]</button>
+			<button id="nav-frontier" data-event-click="show('frontier')">[[manifest.nav.frontier]]</button>
+			<button id="nav-expeditions" data-event-click="show('expeditions')">[[manifest.nav.expeditions]]</button>
+			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
+		</div>
+		<h1>[[manifest.expeditions.title]]</h1>
+		<p>[[manifest.expeditions.intro]]</p>
+		<p id="no-expeditions" data-if="screen.expeditions.size == 0">[[manifest.expeditions.none]]</p>
+		<table data-if="screen.expeditions.size > 0">
+			<tr>
+				<td>[[manifest.expeditions.sponsor]]</td>
+				<td>[[manifest.expeditions.from]]</td>
+				<td>[[manifest.expeditions.to]]</td>
+				<td>[[manifest.expeditions.state]]</td>
+				<td class="number">[[manifest.expeditions.equipment]]</td>
+				<td class="number">[[manifest.expeditions.held]]</td>
+				<td></td>
+			</tr>
+			<tr data-for="expedition, i : screen.expeditions">
+				<td data-attr-id="'expedition-' + i">{{expedition.sponsorId}}</td>
+				<td>{{expedition.venueId}}, {{expedition.jumpPoint}}</td>
+				<td>{{expedition.targetSystemId}}, {{expedition.targetJumpPoint}}</td>
+				<td data-attr-id="'expedition-state-' + i">
+					<span data-if="expedition.phase == 'Preparing'">[[manifest.expeditions.preparing]]</span><span data-if="expedition.phase == 'Building'">[[manifest.expeditions.building]]</span><span data-if="expedition.phase == 'Cancelled'">[[manifest.expeditions.cancelled]]</span><span data-if="expedition.phase == 'InFlight'">[[manifest.expeditions.inFlight]]</span><span data-if="expedition.phase == 'Commissioning'">[[manifest.expeditions.commissioning]]</span><span data-if="expedition.phase == 'Blocked'">[[manifest.expeditions.blocked]]</span><span data-if="expedition.phase == 'Open'">[[manifest.expeditions.open]]</span>
+					<span data-if="expedition.deadlineDay != 0">, [[manifest.expeditions.pausesOn]] {{expedition.deadlineDay}}</span><span data-if="expedition.readyDay != 0">, [[manifest.expeditions.readyBy]] {{expedition.readyDay}}</span>
+				</td>
+				<td class="number"><span data-if="expedition.phase == 'Preparing'" data-attr-id="'expedition-goods-' + i">{{expedition.delivered | thousands}} / {{expedition.needed | thousands}}</span></td>
+				<td class="number">{{expedition.reserved | thousands}}</td>
+				<td class="actions">
+					<button data-attr-id="'expedition-deliver-' + i" data-if="expedition.own && expedition.phase == 'Preparing'" data-event-click="deliverExpedition(expedition.expeditionId)">[[manifest.expeditions.deliver]]</button>
+					<button data-attr-id="'expedition-launch-' + i" data-if="expedition.own && expedition.phase == 'Building'" data-event-click="launchExpedition(expedition.expeditionId)">[[manifest.expeditions.launch]]</button>
+				</td>
+			</tr>
+		</table>
+		<h2>[[manifest.expeditions.fund]]</h2>
+		<p id="not-docked" data-if="screen.jumpPoints.size == 0">[[manifest.expeditions.notDocked]]</p>
+		<div data-if="screen.jumpPoints.size > 0">
+			<p>[[manifest.expeditions.jumpPoints]] <span data-for="point, i : screen.jumpPoints" data-attr-id="'point-' + i">{{point}} </span></p>
+			<p>[[manifest.expeditions.systems]]</p>
+			<table>
+				<tr data-for="system, i : screen.systems">
+					<td data-attr-id="'system-' + i">{{system.systemId}}</td>
+					<td class="number">{{system.lightYears | decimal(1)}} [[manifest.expeditions.lightYears]]</td>
+				</tr>
+			</table>
+			<p>[[manifest.expeditions.jumpPoint]]</p>
+			<input id="jump-point" type="text" data-event-change="jumpPoint(ev.value)"/>
+			<p>[[manifest.expeditions.targetSystem]]</p>
+			<input id="target-system" type="text" data-event-change="targetSystem(ev.value)"/>
+			<p>[[manifest.expeditions.targetJumpPoint]]</p>
+			<input id="target-jump-point" type="text" data-event-change="targetJumpPoint(ev.value)"/>
+			<p><button id="fund" data-event-click="fundExpedition()">[[manifest.expeditions.fundButton]]</button></p>
+		</div>
+		<p id="clock">[[manifest.clock.dayAndTime]]</p>
+		<p id="status" class="warning">{{screen.status}}</p>
+	</div>
+</body>
+</rml>

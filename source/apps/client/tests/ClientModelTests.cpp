@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -32,6 +33,7 @@
 #include <jettison/time/FixedStep.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/StarSystem.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 
 #include <manifest/client/ClientModel.h>
@@ -347,8 +349,22 @@ TEST_CASE(
 	CHECK(bea.View().ships.front().bookedAt == kNorth);
 	CHECK(bea.View().ships.front().bookedPriority);
 	CHECK(bea.View().ships.front().bookingCap == cap);
+
+	// The venue's owner sees the booking, another company's, among its own; Bea runs no venue.
+	ada.Refresh();
+	REQUIRE(ada.View().venues.front().bookings.size() == 1);
+	const Manifest::Client::BookingRow &booking = ada.View().venues.front().bookings.front();
+	CHECK(booking.shipId == "Ship2");
+	CHECK(booking.companyId == "Company2");
+	CHECK(booking.priority);
+	CHECK(booking.cap == cap);
+	CHECK(booking.state == "Accepted");
+	CHECK(bea.View().venues.empty());
+	CHECK(bea.Snapshot().bookings.empty());
 	CHECK(Answer(bea, world, bea.CancelBooking()) == Result::Succeeded);
 	CHECK(bea.View().ships.front().bookedAt.empty());
+	ada.Refresh();
+	CHECK(ada.View().venues.front().bookings.empty());
 
 	// A region's wage tax, once Ada governs it (fixture bootstrap: its government hers), by a percent.
 	const auto west = std::ranges::find(
@@ -1414,4 +1430,437 @@ TEST_CASE("A ship flown on a server shows the ships streamed near it, and not on
 	flight.near.clear();
 	streamed.Take(flight);
 	CHECK(streamed.Near().empty());
+}
+
+
+TEST_CASE("The client's model runs the frontier's extraction and colony as the console's commands do")
+{
+	constexpr std::string_view kSouth = "VenueGlaukosSouthPort";
+	constexpr std::string_view kJorvik = "VenueJorvik";
+	const std::string frontier = "RegionGlaukosSouth";
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	ClientModel ada{world, services};
+	ClientModel bea{world, services};
+	REQUIRE(Answer(ada, world, ada.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	REQUIRE(Answer(bea, world, bea.Provision("Bea", "Bea Co", "Wren")) == Result::Succeeded);
+	const auto entity = [&](Manifest::World::Kind kind, std::string_view id)
+	{
+		const entt::entity found = services.identities.Find(kind, std::string{id});
+		REQUIRE(found != entt::null);
+		return found;
+	};
+	// Fixture bootstrap: both companies rich, and a ship's hold holding the goods given.
+	for (const char *pCompany : {"Company1", "Company2"})
+		registry.get<Manifest::World::Account>(entity(Manifest::World::Kind::CompanyAccount, pCompany))
+		    .balance = 10'000'000;
+	const auto load =
+	    [&](std::string_view shipId, const std::vector<Manifest::Content::ItemTotes> &goods)
+	{
+		Manifest::World::Cargo &cargo =
+		    registry.get<Manifest::World::Cargo>(entity(Manifest::World::Kind::Ship, shipId));
+		cargo.lots.clear();
+		for (const Manifest::Content::ItemTotes &good : goods)
+			cargo.lots.push_back({good.itemId, good.totes});
+		std::ranges::sort(cargo.lots, {}, &Manifest::World::Lot::itemId);
+	};
+	const Manifest::Content::ContentSet &content = services.fleet.Content();
+	const auto deposit = [&](const ClientModel &model)
+	{
+		const auto &rows = model.View().deposits;
+		const auto found = std::ranges::find(rows, frontier, &Manifest::Client::DepositRow::regionId);
+		REQUIRE(found != rows.end());
+		return *found;
+	};
+	const auto hauls = [&](const ClientModel &model)
+	{
+		std::vector<std::string> venues;
+		for (const Manifest::Client::HaulRow &haul : model.View().hauls)
+			if (haul.regionId == frontier)
+				venues.push_back(haul.venueId);
+		return venues;
+	};
+
+	// Before anyone builds there, the term is published, no concession is granted and a public venue is
+	// the only haul; an extraction is Closed, a colony's blank name refused.
+	ada.Refresh();
+	CHECK(ada.View().deposits.size() == 2);
+	CHECK(deposit(ada).frontier);
+	CHECK(deposit(ada).reserves == 480);
+	CHECK(deposit(ada).concessionCompanyId.empty());
+	CHECK(deposit(ada).hoursLeft == 72);
+	CHECK(deposit(ada).colonisable);
+	CHECK(hauls(ada) == std::vector<std::string>{std::string{kJorvik}});
+	CHECK(Answer(bea, world, bea.StartExtraction(frontier, std::string{kJorvik})) == Result::Closed);
+	CHECK(Answer(bea, world, bea.StartColony(frontier, "")) == Result::MalformedPayload);
+
+	// Ada builds her port there, which grants her the concession, and it joins her hauls, not Bea's.
+	CHECK(Answer(ada, world, ada.StartPort(std::string{kSouth})) == Result::Succeeded);
+	load("Ship1", content.tuning.ports.inputs);
+	CHECK(Answer(ada, world, ada.DeliverPort(std::string{kSouth})) == Result::Succeeded);
+	const auto &construction =
+	    registry.get<Manifest::World::Construction>(entity(Manifest::World::Kind::Market, kSouth));
+	while (construction.phase != Manifest::World::PortPhase::Built)
+		if (world.FastForward(construction.deadline) == 0)
+			world.Step();
+	ada.Refresh();
+	bea.Refresh();
+	CHECK(deposit(ada).concessionCompanyId == "Company1");
+	CHECK(deposit(ada).exclusive);
+	CHECK(deposit(ada).hoursLeft == 72);
+	CHECK(hauls(ada) == std::vector<std::string>{std::string{kJorvik}, std::string{kSouth}});
+	CHECK(hauls(bea) == std::vector<std::string>{std::string{kJorvik}});
+
+	// Exclusive: Bea may not extract, nor haul to Ada's port; Ada may not haul to another region's.
+	CHECK(
+	    Answer(bea, world, bea.StartExtraction(frontier, std::string{kJorvik})) ==
+	    Result::NotAuthorised);
+	CHECK(
+	    Answer(ada, world, ada.StartExtraction(frontier, "VenueGlaukosNorthPort")) ==
+	    Result::WrongVenue);
+
+	// Ada's project started, refused its equipment she has not aboard, then equipped and working.
+	REQUIRE(
+	    Answer(ada, world, ada.StartExtraction(frontier, std::string{kSouth})) == Result::Succeeded);
+	CHECK(
+	    Answer(ada, world, ada.StartExtraction(frontier, std::string{kJorvik})) ==
+	    Result::AlreadyQueued);
+	REQUIRE(ada.View().extractions.size() == 1);
+	const Manifest::Client::ExtractionRow project = ada.View().extractions.front();
+	CHECK(project.regionId == frontier);
+	CHECK(project.venueId == kSouth);
+	CHECK(project.own);
+	CHECK(project.phase == "Gathering");
+	CHECK(
+	    project.needed == std::accumulate(
+	                          content.tuning.extraction.inputs.begin(),
+	                          content.tuning.extraction.inputs.end(), std::uint64_t{0},
+	                          [](std::uint64_t sum, const Manifest::Content::ItemTotes &input)
+	                          { return sum + input.totes; }));
+	CHECK(project.delivered == 0);
+	bea.Refresh();
+	REQUIRE(bea.View().extractions.size() == 1);
+	CHECK_FALSE(bea.View().extractions.front().own);
+	load("Ship1", {});
+	CHECK(Answer(ada, world, ada.DeliverExtraction(project.extractionId)) == Result::InsufficientStock);
+	CHECK(Answer(bea, world, bea.DeliverExtraction(project.extractionId)) == Result::Closed);
+	load("Ship1", content.tuning.extraction.inputs);
+	CHECK(Answer(ada, world, ada.DeliverExtraction(project.extractionId)) == Result::Succeeded);
+	CHECK(ada.View().extractions.front().phase == "Working");
+
+	// The colony: started by Ada's company once she names it, the goods supplied until it is founded.
+	CHECK(Answer(ada, world, ada.StartColony("RegionGlaukosNorth", "North")) == Result::Closed);
+	REQUIRE(Answer(ada, world, ada.StartColony(frontier, "South Colony")) == Result::Succeeded);
+	CHECK(Answer(bea, world, bea.StartColony(frontier, "Rival")) == Result::AlreadyQueued);
+	REQUIRE(ada.View().colonies.size() == 1);
+	CHECK(ada.View().colonies.front().displayName == "South Colony");
+	CHECK(ada.View().colonies.front().phase == "Gathering");
+	CHECK(ada.View().colonies.front().own);
+	CHECK_FALSE(deposit(ada).colonisable);
+	load("Ship1", {});
+	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::InsufficientStock);
+	load("Ship1", content.tuning.colony.inputs);
+	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::Succeeded);
+	CHECK(ada.View().colonies.front().phase == "Founded");
+	CHECK_FALSE(registry.get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, frontier))
+	                .governorId.empty());
+	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::Closed);
+}
+
+
+TEST_CASE("The client's model funds, equips and launches an expedition as the console's commands do")
+{
+	constexpr std::string_view kOrigin = "VenueBifrost";
+	constexpr std::string_view kOriginGate = "GateAriadneFrontier";
+	constexpr std::string_view kTarget = "SystemUndina";
+	constexpr std::string_view kTargetGate = "GateZeliaFrontier";
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "stargates"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	ClientModel ada{world, services};
+	REQUIRE(Answer(ada, world, ada.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const auto entity = [&](Manifest::World::Kind kind, std::string_view id)
+	{
+		const entt::entity found = services.identities.Find(kind, std::string{id});
+		REQUIRE(found != entt::null);
+		return found;
+	};
+	const Manifest::Content::ExpeditionTuning &tuning = services.fleet.Content().tuning.expeditions;
+	registry.get<Manifest::World::Account>(entity(Manifest::World::Kind::CompanyAccount, "Company1"))
+	    .balance = 10'000'000;
+
+	// Fixture bootstrap: the ship docked at Bifrost, in the system of Ariadne's gate site.
+	Manifest::World::Ship &ship =
+	    registry.get<Manifest::World::Ship>(entity(Manifest::World::Kind::Ship, "Ship1"));
+	ship.dockedAt = kOrigin;
+	ada.Refresh();
+	const Manifest::Client::Screen &view = ada.View();
+	CHECK(view.expeditionServices == tuning.services);
+	CHECK(view.expeditions.empty());
+	CHECK(std::ranges::find(view.jumpPoints, kOriginGate) != view.jumpPoints.end());
+	const auto far = std::ranges::find(view.systems, kTarget, &Manifest::Client::SystemRow::systemId);
+	REQUIRE(far != view.systems.end());
+	CHECK(far->lightYears == doctest::Approx(std::sqrt(116.0)));
+	CHECK(view.systems.size() <= 12);
+	CHECK(std::ranges::is_sorted(view.systems, {}, &Manifest::Client::SystemRow::lightYears));
+
+	// Refused as the command is: an unknown jump point, a target too near, and the world's own.
+	CHECK(
+	    Answer(
+	        ada, world,
+	        ada.FundExpedition("GateNowhere", std::string{kTarget}, std::string{kTargetGate})) ==
+	    Result::UnknownTarget);
+	CHECK(
+	    Answer(ada, world, ada.FundExpedition(std::string{kOriginGate}, "SystemTiryns", {})) ==
+	    Result::InvalidQuantity);
+	const std::int64_t before = view.credits;
+	REQUIRE(
+	    Answer(
+	        ada, world,
+	        ada.FundExpedition(
+	            std::string{kOriginGate}, std::string{kTarget}, std::string{kTargetGate})) ==
+	    Result::Succeeded);
+	CHECK(view.credits < before);
+	REQUIRE(view.expeditions.size() == 1);
+	const Manifest::Client::ExpeditionRow &row = view.expeditions.front();
+	CHECK(row.sponsorId == "Company1");
+	CHECK(row.venueId == kOrigin);
+	CHECK(row.jumpPoint == kOriginGate);
+	CHECK(row.targetSystemId == kTarget);
+	CHECK(row.targetJumpPoint == kTargetGate);
+	CHECK(row.own);
+	CHECK(row.phase == "Preparing");
+	CHECK(row.deadlineDay == 1 + tuning.deadlineDays);
+	CHECK(row.readyDay == 0);
+	CHECK(row.delivered == 0);
+	CHECK(row.needed > 0);
+	CHECK(row.reserved > 0);
+	CHECK(
+	    Answer(
+	        ada, world,
+	        ada.FundExpedition(
+	            std::string{kOriginGate}, std::string{kTarget}, std::string{kTargetGate})) ==
+	    Result::SiteTaken);
+
+	// Not launched before its gate is worked; its equipment delivered from the ship, which is empty
+	// first, then worked the days it takes.
+	CHECK(Answer(ada, world, ada.LaunchExpedition("Expedition1")) == Result::Closed);
+	CHECK(Answer(ada, world, ada.DeliverExpedition("Expedition1")) == Result::InsufficientStock);
+	Manifest::World::Cargo &cargo =
+	    registry.get<Manifest::World::Cargo>(entity(Manifest::World::Kind::Ship, "Ship1"));
+	for (const Manifest::Content::ItemTotes &good : tuning.inputs)
+		cargo.lots.push_back({good.itemId, good.totes});
+	std::ranges::sort(cargo.lots, {}, &Manifest::World::Lot::itemId);
+	CHECK(Answer(ada, world, ada.DeliverExpedition("Expedition1")) == Result::Succeeded);
+	CHECK(row.phase == "Building");
+	CHECK(row.readyDay > 0);
+	CHECK(Answer(ada, world, ada.LaunchExpedition("Expedition1")) == Result::Closed);
+	const Manifest::World::Periods periods = Manifest::World::PeriodsOf(
+	    world.FixedStep(), services.fleet.Content().tuning.economy.intervalSeconds);
+	const std::uint64_t ready =
+	    registry
+	        .get<Manifest::World::Expedition>(entity(Manifest::World::Kind::Expedition, "Expedition1"))
+	        .begun +
+	    periods.daySteps * tuning.workDays;
+	while (world.Clock().Step() < ready)
+		if (world.FastForward(ready) == 0)
+			world.Step();
+	CHECK(Answer(ada, world, ada.LaunchExpedition("Expedition1")) == Result::Succeeded);
+	CHECK(row.phase == "InFlight");
+	CHECK(row.deadlineDay == 0);
+}
+
+
+TEST_CASE(
+    "The client's model bids on a tender with influence, and replaces the bid, as the console does")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	ClientModel model{world, Manifest::Host::HostedServices(*session)};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const Manifest::Client::Screen &view = model.View();
+	model.WatchMarket(true);
+	model.Refresh();
+	REQUIRE(view.tenders.size() == 2);
+	const std::string tenderId = view.tenders[0].tenderId;
+	const std::int64_t budget = view.tenders[0].budget;
+	const std::int64_t step = std::max<std::int64_t>(1, budget / 100);
+	CHECK_FALSE(view.tenders[0].bidPlaced);
+	CHECK(view.tenders[0].bidTotal == budget);
+	CHECK(view.tenders[0].bidInfluence == 0);
+	CHECK_FALSE(view.tenders[0].bidEdited);
+
+	// A press moves the bid within 1 to the budget and the influence from 0, the screen alone.
+	model.AdjustBid(tenderId, "total", 1);
+	CHECK(view.tenders[0].bidTotal == budget);
+	model.AdjustBid(tenderId, "total", -3);
+	model.AdjustBid(tenderId, "influence", -1);
+	model.AdjustBid(tenderId, "influence", 2);
+	model.AdjustBid("TenderNothing", "total", 1);
+	model.Refresh();
+	CHECK(view.tenders[0].bidTotal == budget - 3 * step);
+	CHECK(view.tenders[0].bidInfluence == 2 * step);
+	CHECK(view.tenders[0].bidEdited);
+	CHECK(model.Snapshot().companies.front().bids.empty());
+	const std::int64_t credits = view.credits;
+
+	// Sent, the bid is the world's with its influence paid; what was sent is no longer to pay.
+	CHECK(Answer(model, world, model.PlaceBid(tenderId)) == Result::Succeeded);
+	REQUIRE(model.Snapshot().companies.front().bids.size() == 1);
+	const Manifest::World::Bid &bid = model.Snapshot().companies.front().bids.front().bid;
+	CHECK(bid.tenderId == tenderId);
+	CHECK(bid.total == budget - 3 * step);
+	CHECK(bid.influence == 2 * step);
+	CHECK(view.credits == credits - 2 * step);
+	CHECK(view.tenders[0].bidPlaced);
+	CHECK(view.tenders[0].bidTotal == bid.total);
+	CHECK(view.tenders[0].influencePaid == 2 * step);
+	CHECK(view.tenders[0].bidInfluence == 0);
+	CHECK_FALSE(view.tenders[0].bidEdited);
+
+	// Replaced at its revision, a credit more of influence added to the bid's.
+	model.AdjustBid(tenderId, "total", -1);
+	model.AdjustBid(tenderId, "influence", 1);
+	CHECK(Answer(model, world, model.PlaceBid(tenderId)) == Result::Succeeded);
+	REQUIRE(model.Snapshot().companies.front().bids.size() == 1);
+	CHECK(model.Snapshot().companies.front().bids.front().bid.total == budget - 4 * step);
+	CHECK(model.Snapshot().companies.front().bids.front().bid.influence == 3 * step);
+	CHECK(view.tenders[0].influencePaid == 3 * step);
+	CHECK(model.PlaceBid("TenderNothing").status == Receipt::Status::Refused);
+	CHECK(model.LastResult() == Result::UnknownTarget);
+}
+
+
+TEST_CASE("The client's model exchanges a ship's tank as the console's service does")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const Manifest::Client::Screen &view = model.View();
+	CHECK(view.loose.empty());
+
+	// Every tank full, nothing to exchange.
+	CHECK(Answer(model, world, model.ExchangeTank()) == Result::CapacityExceeded);
+
+	// Fixture bootstrap: the tank drawn down. Exchanged for a full one, the removed tank's oxygen is
+	// the company's at the venue, whole totes held and what is less than a tote loose, as the world has
+	// it.
+	Manifest::World::LifeSupport &support = world.Registry().get<Manifest::World::LifeSupport>(
+	    services.identities.Require(Manifest::World::Kind::Ship, "Ship1"));
+	const double full = support.tanks.front();
+	support.tanks.front() = 2.5;
+	CHECK(Answer(model, world, model.ExchangeTank()) == Result::Succeeded);
+	CHECK(support.tanks.front() == full);
+	CHECK(
+	    view.ships.front().oxygen ==
+	    std::llround(std::accumulate(support.tanks.begin(), support.tanks.end(), 0.0)));
+	const auto &loose = model.Snapshot().companies.front().loose;
+	REQUIRE(view.loose.size() == loose.size());
+	for (std::size_t at = 0; at < loose.size(); ++at)
+	{
+		CHECK(view.loose[at].venueId == loose[at].venueId);
+		CHECK(view.loose[at].itemId == loose[at].itemId);
+		CHECK(view.loose[at].quantity == loose[at].quantity);
+	}
+	REQUIRE(view.loose.size() == 1);
+	CHECK(view.loose.front().itemId == services.fleet.Content().tuning.lifeSupport.oxygenItemId);
+	CHECK(view.loose.front().quantity > 0.0);
+	CHECK(Answer(model, world, model.ExchangeTank()) == Result::CapacityExceeded);
+}
+
+
+TEST_CASE("The client's model bids for a public port's operation, its bid sealed to its company")
+{
+	constexpr std::string_view kNorth = "VenueGlaukosNorthPort";
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel ada{world, services};
+	ClientModel bea{world, services};
+	REQUIRE(Answer(ada, world, ada.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	REQUIRE(Answer(bea, world, bea.Provision("Bea", "Bea Co", "Wren")) == Result::Succeeded);
+	const auto site = [&](const ClientModel &model)
+	{
+		const auto &sites = model.View().sites;
+		const auto found = std::ranges::find(sites, kNorth, &Manifest::Client::SiteRow::venueId);
+		REQUIRE(found != sites.end());
+		return *found;
+	};
+	ada.Refresh();
+	CHECK_FALSE(site(ada).publicPort);
+	CHECK(ada.Snapshot().operations.empty());
+
+	// No operation, nothing to move or bid on.
+	ada.AdjustOperationBid(std::string{kNorth}, 1);
+	CHECK(ada.BidOperation(std::string{kNorth}).status == Receipt::Status::Refused);
+	CHECK(ada.LastResult() == Result::UnknownTarget);
+
+	// Fixture bootstrap: a public port, its operation tendered for three days.
+	const std::uint64_t days = 3;
+	Manifest::World::Operation &operation = world.Registry().emplace<Manifest::World::Operation>(
+	    services.identities.Require(Manifest::World::Kind::Market, std::string{kNorth}));
+	operation.bidClose =
+	    world.Clock().Step() +
+	    days * Manifest::World::PeriodsOf(
+	               world.FixedStep(), services.fleet.Content().tuning.economy.intervalSeconds)
+	               .daySteps;
+	ada.Refresh();
+	bea.Refresh();
+	CHECK(site(ada).publicPort);
+	CHECK(site(ada).operatorId.empty());
+	CHECK(site(ada).bidHours > 0);
+	CHECK(site(ada).bidHours <= static_cast<std::int64_t>(days * 24));
+	CHECK_FALSE(site(ada).bidPlaced);
+	CHECK(site(ada).bidPercent == 10);
+
+	// A press moves the share a percent; sent, it is the company's sealed bid, and Bea's own is hers.
+	ada.AdjustOperationBid(std::string{kNorth}, 5);
+	ada.Refresh();
+	CHECK(site(ada).bidPercent == 15);
+	CHECK(site(ada).bidEdited);
+	CHECK(operation.bids.empty());
+	CHECK(Answer(ada, world, ada.BidOperation(std::string{kNorth})) == Result::Succeeded);
+	REQUIRE(operation.bids.size() == 1);
+	CHECK(operation.bids.front().companyId == "Company1");
+	CHECK(operation.bids.front().shareBps == 1'500);
+	CHECK(site(ada).bidPlaced);
+	CHECK(site(ada).bidPercent == 15);
+	CHECK_FALSE(site(ada).bidEdited);
+	bea.Refresh();
+	CHECK_FALSE(site(bea).bidPlaced);
+	CHECK(bea.Snapshot().operations.front().operation.bids.empty());
+	CHECK(Answer(bea, world, bea.BidOperation(std::string{kNorth})) == Result::Succeeded);
+	REQUIRE(operation.bids.size() == 2);
+	ada.Refresh();
+	REQUIRE(ada.Snapshot().operations.front().operation.bids.size() == 1);
+	CHECK(ada.Snapshot().operations.front().operation.bids.front().shareBps == 1'500);
+
+	// Replaced down to 12 percent, the share held within 1 to 100 percent.
+	ada.AdjustOperationBid(std::string{kNorth}, -3);
+	CHECK(Answer(ada, world, ada.BidOperation(std::string{kNorth})) == Result::Succeeded);
+	CHECK(operation.bids.size() == 2);
+	CHECK(operation.bids.front().shareBps == 1'200);
+	ada.AdjustOperationBid(std::string{kNorth}, -100);
+	ada.Refresh();
+	CHECK(site(ada).bidPercent == 1);
+	ada.AdjustOperationBid(std::string{kNorth}, 1'000);
+	ada.Refresh();
+	CHECK(site(ada).bidPercent == 100);
+
+	// Past its close, it takes no bid as the command refuses it, and the screen offers none.
+	while (world.Clock().Step() < operation.bidClose)
+		if (world.FastForward(operation.bidClose) == 0)
+			world.Step();
+	ada.Refresh();
+	CHECK(Answer(ada, world, ada.BidOperation(std::string{kNorth})) == Result::Closed);
 }

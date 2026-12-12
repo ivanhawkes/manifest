@@ -342,6 +342,7 @@ TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and
 	    std::ranges::find(view.venues, "VenueKaupangr", &Manifest::Client::VenueRow::venueId) -
 	    view.venues.begin());
 	REQUIRE(venue < view.venues.size());
+	CHECK(ui.ElementText(stations, std::format("no-bookings-{}", venue)) == "No ship has booked here.");
 	const std::int64_t docking = view.venues.at(venue).fees.at(0).docking;
 	REQUIRE(game.Press(std::format("docking-more-{}-0", venue)));
 	redraw();
@@ -398,7 +399,153 @@ TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and
 		CAPTURE(language);
 		ui.SetLanguage(language);
 		for (const std::string_view screen :
-		     {ClientGame::kStations, ClientGame::kPorts, ClientGame::kRegions, ClientGame::kTravel})
+		     {ClientGame::kStations, ClientGame::kPorts, ClientGame::kRegions, ClientGame::kTravel,
+		      ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kMarket,
+		      ClientGame::kService})
+		{
+			CAPTURE(screen);
+			game.Show(screen);
+			ui.Update(0.0);
+			CHECK(ui.IsShown(game.Document(screen)));
+		}
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
+// The frontier, expeditions, market, ports and service screens of L15c over the governance world: a
+// refusal in the player's words as the command's is, a colony and an extraction refused as the
+// console's are, a tender bid with influence, a public port's operation bid, and every one in each
+// language.
+TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act as their commands do")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	for (const std::string_view screen : {ClientGame::kFrontier, ClientGame::kExpeditions})
+	{
+		CAPTURE(screen);
+		REQUIRE(game.Press(std::string{"nav-"} + std::string{screen}));
+		ui.Update(0.0);
+		CHECK(game.Shown() == screen);
+	}
+
+	// The frontier: the core region and the frontier's, its term published before any port, and a haul
+	// to the public venue; an extraction there refused, a colony with no name given refused.
+	game.Show(ClientGame::kFrontier);
+	redraw();
+	const Jettison::Ui::DocumentHandle frontier = game.Document(ClientGame::kFrontier);
+	CHECK(ui.ElementText(frontier, "deposit-1") == "RegionGlaukosSouth");
+	CHECK(ui.ElementText(frontier, "reserves-1") == "480");
+	CHECK(ui.ElementText(frontier, "concession-1").find("72 hours") != std::string::npos);
+	CHECK(ui.ElementText(frontier, "haul-venue-0") == "VenueJorvik");
+	REQUIRE(game.Press("extract-0"));
+	redraw();
+	CHECK(game.Model()->LastResult() == Manifest::Command::Result::Closed);
+	CHECK(ui.ElementText(frontier, "status") == "That tender is closed.");
+	REQUIRE(game.Press("found-1"));
+	redraw();
+	CHECK(ui.ElementText(frontier, "status") == "The request could not be read.");
+	CHECK(game.Model()->View().colonies.empty());
+
+	// An expedition from where the ship is docked, with nothing filled in, is refused.
+	game.Show(ClientGame::kExpeditions);
+	redraw();
+	const Jettison::Ui::DocumentHandle expeditions = game.Document(ClientGame::kExpeditions);
+	CHECK(ui.ElementText(expeditions, "no-expeditions") == "No expedition has been funded.");
+	REQUIRE(game.Press("fund"));
+	redraw();
+	CHECK(ui.ElementText(expeditions, "status") == "There is no such thing to act on.");
+
+	// A tender's bid: the total pressed down, influence added, and sent, the bid the world's.
+	game.Show(ClientGame::kMarket);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+	const auto &view = game.Model()->View();
+	REQUIRE(view.tenders.size() == 2);
+	const std::int64_t budget = view.tenders.at(0).budget;
+	const std::int64_t step = std::max<std::int64_t>(1, budget / 100);
+	REQUIRE(game.Press("bid-total-less-0"));
+	REQUIRE(game.Press("bid-influence-more-0"));
+	REQUIRE(game.Press("bid-influence-more-0"));
+	game.Model()->Refresh();
+	game.Present();
+	ui.Update(0.0);
+	CHECK(view.tenders.at(0).bidTotal == budget - step);
+	CHECK(view.tenders.at(0).bidInfluence == 2 * step);
+	REQUIRE(game.Press("place-bid-0"));
+	redraw();
+	CHECK(ui.ElementText(market, "status") == "Done.");
+	REQUIRE(game.Model()->Snapshot().companies.front().bids.size() == 1);
+	CHECK(game.Model()->Snapshot().companies.front().bids.front().bid.influence == 2 * step);
+	CHECK(ui.ElementText(market, "bid-placed-0").find("credits") != std::string::npos);
+	CHECK(ui.IsShown(market));
+
+	// A public port's operation, tendered (fixture bootstrap): the share pressed up, and bid.
+	constexpr std::string_view kNorth = "VenueGlaukosNorthPort";
+	const auto &services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = session->World().Registry();
+	registry
+	    .emplace<Manifest::World::Operation>(
+	        services.identities.Require(Manifest::World::Kind::Market, std::string{kNorth}))
+	    .bidClose = 1'000'000;
+	game.Show(ClientGame::kPorts);
+	redraw();
+	const Jettison::Ui::DocumentHandle ports = game.Document(ClientGame::kPorts);
+	const auto site = static_cast<std::size_t>(
+	    std::ranges::find(view.sites, kNorth, &Manifest::Client::SiteRow::venueId) -
+	    view.sites.begin());
+	REQUIRE(site < view.sites.size());
+	CHECK(
+	    ui.ElementText(ports, std::format("site-state-{}", site)).find("Public port") !=
+	    std::string::npos);
+	CHECK(ui.ElementText(ports, std::format("share-{}", site)) == "10");
+	for (int press = 0; press < 5; ++press)
+		REQUIRE(game.Press(std::format("share-more-{}", site)));
+	game.Model()->Refresh();
+	game.Present();
+	ui.Update(0.0);
+	CHECK(ui.ElementText(ports, std::format("share-{}", site)) == "15");
+	REQUIRE(game.Press(std::format("bid-{}", site)));
+	redraw();
+	CHECK(ui.ElementText(ports, "status") == "Done.");
+	const auto &bids = game.Model()->Snapshot().operations.front().operation.bids;
+	REQUIRE(bids.size() == 1);
+	CHECK(bids.front().shareBps == 1'500);
+	CHECK(ui.IsShown(ports));
+	REQUIRE(game.Press(std::format("rebid-{}", site)));
+
+	// The ship's tank exchanged where it is docked: refused as the command is, in words.
+	game.Show(ClientGame::kService);
+	redraw();
+	REQUIRE(game.Press("exchange"));
+	redraw();
+	const Jettison::Ui::DocumentHandle service = game.Document(ClientGame::kService);
+	CHECK(ui.ElementText(service, "status") != "Sent; waiting for the next step.");
+	CHECK(ui.Problems() == 0);
+
+	for (const std::string_view language : {"fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const std::string_view screen :
+		     {ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kMarket, ClientGame::kPorts,
+		      ClientGame::kService, ClientGame::kStations})
 		{
 			CAPTURE(screen);
 			game.Show(screen);

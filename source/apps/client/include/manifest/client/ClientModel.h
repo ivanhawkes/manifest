@@ -127,7 +127,10 @@ struct OrderRow
 };
 
 // An open tender at the venue where the ship is docked, its budget in whole credits: the hours left to
-// bid, rounded up, and the days its delivery has from its award.
+// bid, rounded up, and the days its delivery has from its award. The company's bid on it (D-101), none
+// placed (bidPlaced) until it is: its total, the revision a replacement names, the influence paid with
+// it so far (L02) and what the next press would add; the player's changes not yet sent among the total
+// and the influence when edited.
 struct TenderRow
 {
 	std::string tenderId;
@@ -136,6 +139,12 @@ struct TenderRow
 	std::int64_t budget{0};
 	std::int64_t hoursLeft{0};
 	std::uint32_t deliveryDays{0};
+	bool bidPlaced{false};
+	std::int64_t bidTotal{0};
+	std::uint64_t bidRevision{0};
+	std::int64_t influencePaid{0};
+	std::int64_t bidInfluence{0};
+	bool bidEdited{false};
 
 	bool operator==(const TenderRow &) const = default;
 };
@@ -192,10 +201,26 @@ struct FeeRow
 	bool operator==(const FeeRow &) const = default;
 };
 
+// An open booking at a venue the player's organisation operates, any company's (L04): its ship and
+// company, whether it is priority, its state (Manifest.World.BookingState's name), the most it takes
+// and what it has taken, in whole credits, and the day its ship must arrive by.
+struct BookingRow
+{
+	std::string shipId;
+	std::string companyId;
+	bool priority{false};
+	std::string state;
+	std::int64_t cap{0};
+	std::int64_t taken{0};
+	std::uint64_t arriveByDay{0};
+
+	bool operator==(const BookingRow &) const = default;
+};
+
 // A venue the player's organisation operates, as the stations screen shows it: its posted fees, the
 // interest on arrears in percent a year, and, at a private one (bookable), its booking terms (L04): the
 // priority premium in percent and the companies it denies; the owner's changes not yet applied among
-// them when edited.
+// them when edited. The open bookings there are of every company, the owner's to see.
 struct VenueRow
 {
 	std::string venueId;
@@ -205,6 +230,7 @@ struct VenueRow
 	bool bookable{false};
 	std::int64_t priorityPercent{0};
 	std::vector<std::string> denied;
+	std::vector<BookingRow> bookings;
 	bool edited{false};
 
 	bool operator==(const VenueRow &) const = default;
@@ -222,7 +248,11 @@ struct GateRow
 
 // A port site (L05) as the ports screen shows it: the region whose it is, and the company holding it,
 // empty for an open one, with its construction's phase (Manifest.World.PortPhase's name), the day it
-// must be built by, whether it is the player's own, and the totes delivered of those it needs.
+// must be built by, whether it is the player's own, and the totes delivered of those it needs. A public
+// port (publicPort, L85, D-164) is held by none and has its operation: the hours of bidding left while
+// it is tendered, else 0; the company running it, none while its region does, its share of the takings
+// in percent and the day its term ends; and the company's sealed bid, none placed until it is
+// (bidPlaced), with the player's change to it, not yet sent, among bidPercent when edited.
 struct SiteRow
 {
 	std::string venueId;
@@ -233,6 +263,14 @@ struct SiteRow
 	bool own{false};
 	std::uint64_t delivered{0};
 	std::uint64_t needed{0};
+	bool publicPort{false};
+	std::int64_t bidHours{0};
+	std::string operatorId;
+	std::int64_t sharePercent{0};
+	std::uint64_t termEndDay{0};
+	bool bidPlaced{false};
+	std::int64_t bidPercent{0};
+	bool bidEdited{false};
 
 	bool operator==(const SiteRow &) const = default;
 };
@@ -249,6 +287,117 @@ struct QuoteRow
 	bool denied{false};
 
 	bool operator==(const QuoteRow &) const = default;
+};
+
+// A region's ground as the frontier screen shows it (L06): its reserves left in totes, and, on the
+// frontier, its concession: the company it is granted to, empty before a first port gives it one,
+// whether it is exclusive still and the hours of its term left; before one, the hours it will be
+// granted. A frontier region no one governs and no colony is on can be colonised (L87).
+struct DepositRow
+{
+	std::string regionId;
+	std::uint64_t reserves{0};
+	bool frontier{false};
+	std::string concessionCompanyId;
+	bool exclusive{false};
+	std::int64_t hoursLeft{0};
+	bool colonisable{false};
+
+	bool operator==(const DepositRow &) const = default;
+};
+
+// A venue an extraction project in the region may haul to: one serving the region that the player's
+// company's haul may go to without leave, a public one or one their organisation operates.
+struct HaulRow
+{
+	std::string regionId;
+	std::string venueId;
+
+	bool operator==(const HaulRow &) const = default;
+};
+
+// A company's extraction project (L06): its region and the venue its haul goes to, its phase
+// (Manifest.World.ExtractionPhase's name), whether it is the player's own, the totes extracted and
+// received, the robots installed and whether it stands idle; and the totes of its equipment delivered
+// of those it needs.
+struct ExtractionRow
+{
+	std::string extractionId;
+	std::string regionId;
+	std::string venueId;
+	std::string companyId;
+	std::string phase;
+	bool own{false};
+	bool idle{false};
+	std::uint64_t extracted{0};
+	std::uint64_t received{0};
+	std::uint64_t robots{0};
+	std::uint64_t delivered{0};
+	std::uint64_t needed{0};
+
+	bool operator==(const ExtractionRow &) const = default;
+};
+
+// A company's colony (L87), likewise: its display name, phase (Manifest.World.ColonyPhase's name) and
+// the totes of its goods delivered of those it needs.
+struct ColonyRow
+{
+	std::string colonyId;
+	std::string displayName;
+	std::string regionId;
+	std::string companyId;
+	std::string phase;
+	bool own{false};
+	std::uint64_t delivered{0};
+	std::uint64_t needed{0};
+
+	bool operator==(const ColonyRow &) const = default;
+};
+
+// A stargate expedition (L09) as the expeditions screen shows it: its sponsor, a company or, for a
+// government's, a region; the venue it is built at and its two jump points, with the target system;
+// its phase (Manifest.World.ExpeditionPhase's name); whether it is the player's own; the totes of its
+// equipment delivered of those it needs; the credits held for it; the day its preparation pauses at
+// unless launched, 0 once it is launched or cancelled; and the day its origin gate is worked by, 0
+// before it is being built.
+struct ExpeditionRow
+{
+	std::string expeditionId;
+	std::string sponsorId;
+	std::string venueId;
+	std::string jumpPoint;
+	std::string targetSystemId;
+	std::string targetJumpPoint;
+	std::string phase;
+	bool own{false};
+	std::uint64_t delivered{0};
+	std::uint64_t needed{0};
+	std::int64_t reserved{0};
+	std::uint64_t deadlineDay{0};
+	std::uint64_t readyDay{0};
+
+	bool operator==(const ExpeditionRow &) const = default;
+};
+
+// A system an expedition from the ship's venue may go to: at least the tuning's least distance away, in
+// light years.
+struct SystemRow
+{
+	std::string systemId;
+	double lightYears{0.0};
+
+	bool operator==(const SystemRow &) const = default;
+};
+
+// The company's loose goods at a venue (L07): the oxygen of the tanks its ships exchanged there, in
+// kilograms, less than a tote.
+struct LooseRow
+{
+	std::string venueId;
+	std::string itemId;
+	double quantity{0.0};
+
+	bool operator==(const LooseRow &) const = default;
 };
 
 // A player's account as the admin panel shows it (D-148): its role a word, player or moderator.
@@ -296,6 +445,25 @@ struct Screen
 	std::vector<GateRow> gates;
 	std::vector<SiteRow> sites;
 	std::int64_t portCost{0};
+
+	// The frontier (L06, L87): the running clock in whole hours, each region's ground, the venues an
+	// extraction may haul to, every company's extraction projects and colonies.
+	std::int64_t runningHours{0};
+	std::vector<DepositRow> deposits;
+	std::vector<HaulRow> hauls;
+	std::vector<ExtractionRow> extractions;
+	std::vector<ColonyRow> colonies;
+
+	// Expeditions (L09): every one, what its services cost in whole credits, and, for a new one from
+	// the venue the first ship is docked at, that venue's system's jump points and the systems far
+	// enough away, the nearest first.
+	std::vector<ExpeditionRow> expeditions;
+	std::int64_t expeditionServices{0};
+	std::vector<std::string> jumpPoints;
+	std::vector<SystemRow> systems;
+
+	// The company's loose goods (L07), and the venues' open bookings it operates are in their rows.
+	std::vector<LooseRow> loose;
 
 	// The player's own first.
 	std::vector<RegionRow> regions;
@@ -621,6 +789,47 @@ class ClientModel
 
 	Command::Receipt CancelBooking();
 
+	// An extraction project started by the player's company in a frontier region, its haul received at
+	// the venue; its equipment, and once it works its robots, delivered from the first ship; and a
+	// colony started in a region, its puppet government named, and its goods delivered likewise
+	// (Company::StartExtraction, DeliverExtraction, StartColony, DeliverColony).
+	Command::Receipt StartExtraction(const std::string &regionId, const std::string &venueId);
+
+	Command::Receipt DeliverExtraction(const std::string &extractionId);
+
+	Command::Receipt StartColony(const std::string &regionId, std::string displayName);
+
+	Command::Receipt DeliverColony(const std::string &colonyId);
+
+	// An expedition funded by the player's company from the venue the first ship is docked at, from a
+	// jump point there to the target system's, an empty one for a gate site of its own; its equipment
+	// delivered from the first ship, and its launch (Company::FundExpedition, DeliverExpedition,
+	// LaunchExpedition).
+	Command::Receipt FundExpedition(
+	    std::string jumpPoint, std::string targetSystemId, std::string targetJumpPoint);
+
+	Command::Receipt DeliverExpedition(const std::string &expeditionId);
+
+	Command::Receipt LaunchExpedition(const std::string &expeditionId);
+
+	// A tender's bid changed on the screen alone, by steps of a percent of its budget, at least a
+	// credit: `total` within 1 to the budget, and `influence`, the credits paid with the bid, at least
+	// 0. PlaceBid sends the bid as it stands, a new one or the replacement of the company's, with its
+	// influence (Procurement::Bid); UnknownTarget for a tender not shown.
+	void AdjustBid(const std::string &tenderId, std::string_view setting, std::int64_t steps);
+
+	Command::Receipt PlaceBid(const std::string &tenderId);
+
+	// The ship's emptiest oxygen tank exchanged for a full one where it is docked (Company::Exchange).
+	Command::Receipt ExchangeTank();
+
+	// A public port's operation bid moved by steps of a percent of its takings on the screen alone, and
+	// sent as the company's sealed bid (Company::BidOperation); UnknownTarget for a site not a public
+	// port.
+	void AdjustOperationBid(const std::string &venueId, std::int64_t steps);
+
+	Command::Receipt BidOperation(const std::string &venueId);
+
 	// Whether the client passes over a journey's steps, and whether a ship of the player's is under
 	// way: of a server's world, as its newest snapshot shows it.
 	void SetFastForward(bool enabled);
@@ -671,6 +880,9 @@ class ClientModel
 	// quotes, a step lasting the seconds given.
 	void MakeOwned(double step);
 
+	// Its rows of the frontier and the expeditions, likewise.
+	void MakeFrontier(double step);
+
 	// The reference venue followed, and the helm's readout made from the world.
 	void MakeReadout();
 
@@ -694,6 +906,11 @@ class ClientModel
 	std::map<std::string, Trade::SetWageTax> m_taxDrafts;
 	std::map<std::string, std::pair<World::Fees, World::Terms>> m_venueDrafts;
 	std::map<std::string, int> m_fareDrafts;
+
+	// The tenders' bids, by tender: the total and the influence to pay with it; and the public ports'
+	// operation bids, by venue, in basis points; likewise.
+	std::map<std::string, std::pair<std::int64_t, std::int64_t>> m_bidDrafts;
+	std::map<std::string, int> m_operationDrafts;
 
 	// The venue's draft, made from what it posts now; none for a venue the player does not operate.
 	std::pair<World::Fees, World::Terms> *VenueDraft(const std::string &venueId);

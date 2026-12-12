@@ -42,6 +42,8 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kRegions = "regions";
 	static constexpr std::string_view kStations = "stations";
 	static constexpr std::string_view kPorts = "ports";
+	static constexpr std::string_view kFrontier = "frontier";
+	static constexpr std::string_view kExpeditions = "expeditions";
 	static constexpr std::string_view kAdmin = "admin";
 	static constexpr std::string_view kFlight = "flight";
 	static constexpr std::string_view kHelm = "helm";
@@ -205,8 +207,14 @@ class ClientGame final : public Jettison::App::Game
 	std::string m_accountId;
 	std::string m_accountEmail;
 
-	// The stations screen's field for a company to deny at a venue.
+	// The stations screen's field for a company to deny at a venue, the frontier screen's for a
+	// colony's name, and the expeditions screen's for a new one's jump point, target system and target
+	// jump point.
 	std::string m_denyId;
+	std::string m_colonyName;
+	std::string m_jumpPoint;
+	std::string m_targetSystem;
+	std::string m_targetJumpPoint;
 
 	// What a save being loaded holds of the client, until the world has loaded.
 	std::optional<ClientState> m_loading;
