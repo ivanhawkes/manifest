@@ -11,7 +11,7 @@ params:
     references: null
 ---
 
-What [L13](p3-ft-l13-settlement-and-terraforming.md) left: terraforming a settled world, and the venue
+What [L13](../../03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md) left: terraforming a settled world, and the venue
 that puts a colony on a generated world into an economy, so that it buys, sells, earns and pays back.
 
 <!--more-->
