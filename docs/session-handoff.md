@@ -3,7 +3,7 @@
 Where Manifest stands and what comes next. How each task went is in [history](history.md); the
 open work, in order, is the [task queue](kanban/README.md).
 
-## Where things stand — 2026-12-11
+## Where things stand — 2026-12-12
 
 Both repositories' `feature-base` are pushed: Jettison `c65e787b`, Manifest `4448ea8`, pinned at Jettison
 `3ddbb4c2`. Every lane is parked on `feature-base` (each `build/lane.md` says so), except Manifest lane C, which
@@ -34,12 +34,26 @@ holds the queued Codex module reviews.
   Manifest) runs at the end of a card or a stage.
 - **J113** (GPU objects owned by RAII types, [card](../../jettison/docs/kanban/03-done/rendering/p1-is-j113-gpu-objects-owned-by-raii-types.md)) merged into Jettison's `feature-base` at
   `026f5d6a`; its closing gate is `--werror --full --asan` from the primary checkout.
-- **Codex's module reviews of Manifest:** the first seven (progression, space, types, universe, effects, sim,
-  content) are fixed, every finding marked in `docs/reviews/` (2026-12-11, with Jettison `cdebd54c`'s
-  `Core::FindSorted` and `DefinitionRegistry::Sources`). The other twelve run one at a time from
-  `manifest.lane-c` (`build/reviews/modules/codex/run.sh`, from 15:28 on 2026-12-11, when the five-hour
-  window reset); their findings are fixed next, then [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
-  capacity profile and first soak.
+- **Done 2026-12-12 (no gate run; the user's call, merged with the suites each change reaches):**
+  - Module reviews of Manifest, all fixed: Codex's travel, trade, world, remote, command and query (command 1,
+    one owner for pending requests, left open: it changes the save layout), then the local model's (pi) company,
+    procurement, policy, host, client_model and discord, records in `docs/reviews/`. The trade fix makes an employer
+    buy a recipe's inputs only as the live bids would take the output, which roughly halved `stargates`' batches
+    under way; the L79 trials read what follows.
+  - [L02](kanban/03-done/corporate-power/p1-ft-l02-corruption-and-bribery.md) (D-157; players see a region's corruption as a band, the user's),
+    [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md) (D-158), [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md) (D-159),
+    [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)'s first slice (D-160; the colony moved to
+    [L87](kanban/01-to-do/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)),
+    [L76](kanban/03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md) and
+    [L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md); their open questions settled by the lead, each in its
+    decision. Jettison: `Docks::FreeBerth` (`90a1a966`, pinned), pi on the new local model.
+- **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
+  Company (its session kept), procurement, policy, host, client_model and discord wait in
+  `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest
+  from its own worktree, `manifest.pi` (`PI_REPO`; refresh it to `feature-base` before a review).
+- **Next:** read lane B's L79 and L80 trials and close them; [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
+  capacity profile and first soak, when the lanes are quiet. Waiting on the user: L87 (where a colony's people come
+  from; today a region's population never changes), and L07, which waits until the first loop has been played.
 - **Lane builds run in parallel:** `JETTISON_HEAVY_HELD=1`; the gate keeps the lock. Since 2026-12-12 the local AI (Qwen 4 35B-A3B on llama.cpp) needs little RAM, so nothing waits on it; it fills both GPUs' VRAM (1-2 GB left on each), so runs of the code outside the gate go to lavapipe while it is up; the gate picks its GPUs as before.
 - **Open from L01's work, 2026-12-09:** the Discord endpoint has not met the real Discord, Caddy or OPNsense; an
   install made before must move its token file to `accounts/tokens`.
