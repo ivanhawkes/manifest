@@ -26,4 +26,4 @@ contract's ID or see its state. NPC carriers do not bid on freight either; a sta
 place for that (policy scripts, [L39](../../01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
 
 **Plan:** [Economy plan](../../../economy-and-development-plan.md#l18-freight-contracts),
-[D-173](../../../decision-ledger.md#d-173)
+[D-174](../../../decision-ledger.md#d-174)

@@ -199,7 +199,7 @@ and a central clearing house (needed only if futures go ahead).
 A trader posts cargo to be carried between venues, and ship owners bid to carry it for a fee. A
 ship gets work without the capital to buy cargo. Built 2026-12-12 as
 [L18](kanban/03-done/economy/p3-ft-l18-freight-contracts.md); decided in [D-074](decision-ledger.md#d-074) and
-[D-173](decision-ledger.md#d-173), how it works in [trading: freight contracts](trading.md#freight-contracts).
+[D-174](decision-ledger.md#d-174), how it works in [trading: freight contracts](trading.md#freight-contracts).
 
 - **Selected:** the cargo keeps its owner while a carrier has custody of it; the carrier sets its
   own rates ([D-098](decision-ledger.md#d-098)).

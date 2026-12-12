@@ -122,7 +122,7 @@ NPC traders](policies.md).
 | Exact decimal prices from supply and demand | In | [D-001](decision-ledger.md#d-001), [D-102](decision-ledger.md#d-102) |
 | Standing policies and NPC traders | In | Trade goes on while the player is away |
 | Consignment storage | In | [D-171](decision-ledger.md#d-171), [trading](trading.md#consignment) |
-| Freight contracts | In | [D-173](decision-ledger.md#d-173), [trading](trading.md#freight-contracts) |
+| Freight contracts | In | [D-174](decision-ledger.md#d-174), [trading](trading.md#freight-contracts) |
 | Warehouse receipts, paid price reports, forward contracts, loans, auctions, escrow | Planned, [L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md) to [L22](kanban/01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md), [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md), [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
 | Cargo insurance | Planned, [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md) | Needs a way to lose cargo first, so it follows combat and piracy |
 | Options and futures | Planned, [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md) | A stretch goal ([D-073](decision-ledger.md#d-073)) |

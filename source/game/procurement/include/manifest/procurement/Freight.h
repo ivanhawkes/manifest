@@ -10,7 +10,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/world/Identities.h>
 
-// Freight contracts (L18, D-173): a company posts goods to be carried between two venues and companies
+// Freight contracts (L18, D-174): a company posts goods to be carried between two venues and companies
 // bid to carry them, on a tender's lifecycle (D-101, docs/governance.md, "A tender's life") with the
 // shipper in the region's place: its goods and its most fee are reserved as it posts, the lowest bid
 // wins at the bid close and locks a performance security, the carrier collects the goods from its ship

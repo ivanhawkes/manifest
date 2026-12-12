@@ -168,7 +168,7 @@ cannot pay a day's fee has that listing withdrawn instead, its totes back as ava
 
 ### Freight contracts
 
-`Manifest.Freight.Post` ([D-173](decision-ledger.md#d-173)) offers totes of an item from the company's warehouse at one
+`Manifest.Freight.Post` ([D-174](decision-ledger.md#d-174)) offers totes of an item from the company's warehouse at one
 venue for carriage to another, its goods taken out of the holding and its most fee, in whole credits, moved from its
 account into the contract's own. It follows [a tender's life](governance.md#a-tenders-life) with the shipper in the
 region's place, in `Manifest.Freight.*` and `World::Freight`: its bid and delivery windows, its open limit, its bid
@@ -389,7 +389,7 @@ in the ledger. The key ones:
   Administrator.
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
 - [D-171](decision-ledger.md#d-171): consignment listings, their caps and daily fee.
-- [D-173](decision-ledger.md#d-173): freight contracts, carried and paid on a tender's lifecycle.
+- [D-174](decision-ledger.md#d-174): freight contracts, carried and paid on a tender's lifecycle.
 
 How the book was built is in the records:
 [order and settlement contract](history/stage-4-trading-plan.md#order-and-settlement-contract),

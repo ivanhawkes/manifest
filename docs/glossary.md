@@ -386,7 +386,7 @@ governors and public projects](governance.md).
 
 ### Freight contract
 
-A company's goods posted for carriage from one venue's warehouse to another (`World::Freight`, D-173): bid for as a
+A company's goods posted for carriage from one venue's warehouse to another (`World::Freight`, D-174): bid for as a
 [tender](#tender) is, by fee, carried in the winner's ship and paid as it is delivered. See [trading: freight
 contracts](trading.md#freight-contracts).
 

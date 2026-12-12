@@ -286,7 +286,7 @@ struct Tender
 	bool operator==(const Tender &) const = default;
 };
 
-// A company's freight contract (L18, D-173): the shipper's goods at an origin venue, carried to a
+// A company's freight contract (L18, D-174): the shipper's goods at an origin venue, carried to a
 // destination venue by the company whose bid wins, on a tender's terms (D-101): the goods leave the
 // shipper's warehouse as it posts, its most fee reserved in its TenderAccount, and the winner's bond
 // held in its BondAccount, then goods are collected into the carrier's ship (collected, the totes the

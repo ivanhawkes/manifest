@@ -68,7 +68,7 @@ holds the queued Codex module reviews.
   user's review. Four fixture pins moved by the order's one new saved byte (proved: unsaved, every old pin held). Left: a
   console verb, a client screen and the warehouse owner's own fee (D-098).
 - **Done 2026-12-13 (lane B, `l18-freight`):** [L18](kanban/03-done/economy/p3-ft-l18-freight-contracts.md), freight
-  contracts (`Manifest.Freight.*`, D-173): a company's goods posted from one venue to another, the lowest fee wins on a
+  contracts (`Manifest.Freight.*`, D-174): a company's goods posted from one venue to another, the lowest fee wins on a
   tender's lifecycle, carried in the winner's ship and paid as delivered, a late or abandoned one forfeiting the bond's
   share to the shipper. Its rules are best guesses, for the user's review. The new component moved five pinned hashes
   (`fixture`, `fixture_alone`, `fixture_governance`, `fixture_development`, `company`), proved to be its registration

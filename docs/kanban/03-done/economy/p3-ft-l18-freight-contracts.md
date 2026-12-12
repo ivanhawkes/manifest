@@ -26,7 +26,7 @@ The goods take the ship's hold (`World::Chartered`, counted by `Load`, a policy'
 in its `Cargo`. A save checks a contract's accounts, ship and bids. Console verbs, a query and a client screen are
 [L92](../../01-to-do/economy/p4-ft-l92-freight-in-the-console-and-screens.md).
 
-## Decided (best guesses, for the user's review: [D-173](../../../decision-ledger.md#d-173))
+## Decided (best guesses, for the user's review: [D-174](../../../decision-ledger.md#d-174))
 
 - Posting and bidding are a tender's: the shipper's goods and most fee are taken at the post, the lowest sealed fee
   wins, a bidder who cannot fund the bond is passed over, and the tender tuning's bounds, open limit and bid limit
@@ -48,4 +48,4 @@ pinned world hashes of `fixture`, `fixture_alone`, `fixture_governance`, `fixtur
 `World::Freight` left unregistered every old pin held, the system and the new kind changing none.
 
 **Plan:** [Economy plan](../../../economy-and-development-plan.md#l18-freight-contracts),
-[D-074](../../../decision-ledger.md#d-074), [D-173](../../../decision-ledger.md#d-173)
+[D-074](../../../decision-ledger.md#d-074), [D-174](../../../decision-ledger.md#d-174)
