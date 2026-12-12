@@ -507,8 +507,16 @@ region's reserves go to the surface. A tote so takes two hours from the ground t
 left the surface, what is in transit and what was received are each saved (`World::Extraction`). Several
 projects share a region's reserves after expiry, the lower ID first each hour. As each day ends a working
 project pays `extraction.upkeep` for the day to come, or is idle through it; one whose reserves and haul are
-gone is `Exhausted` and costs nothing more. Returns come only from selling the goods. Labour is not
-modelled.
+gone is `Exhausted` and costs nothing more. Returns come only from selling the goods.
+
+**Labour** (L87, [D-161](decision-ledger.md#d-161)). Taking from the reserves needs `extraction.workers` of
+the region's people each hour, as an employer's batches need its people: hired from those no project before
+it hired that hour, each paid `wagePerWorkerHour` from its company's account, the region's
+[wage tax](#a-regions-wage-tax) withheld for its treasury and the rest to its households. Robots stand in for
+them: once a project works, `DeliverExtraction` installs totes of `robotItem` from a docked ship, each
+replacing `workersPerRobot` workers, unpaid, up to all of them. Short of people or of the wages, a project
+takes nothing from the reserves that hour, though its haul still moves; so an uninhabited region is worked
+by robots alone.
 
 | Tuning (`balance.yaml`) | Value |
 | --- | --- |
@@ -516,18 +524,56 @@ modelled.
 | `extraction.inputs` | 100 totes of steel, 40 of machinery and 20 of robots, some 0.21 million at base prices |
 | `extraction.upkeep` | 10,000 credits a simulation day |
 | `extraction.totesPerHour` | 1 |
+| `extraction.workers`, `wagePerWorkerHour` | 100 people, 2 credits each an hour (4,800 a day) |
+| `extraction.robotItem`, `workersPerRobot` | `ItemRobots`, a tote for 5 workers: 20 totes, some 62,500 at base prices, replace them all |
 
 At the server's pace a concession's 72 running hours yield 72 totes, 70 of them received, worth some
 2.52 million at tin's base price, against a port and project of some 2.98 million: about 85% back before
-expiry, the rest from extraction after it, shared with rivals
+expiry (84% with L87's wages), the rest from extraction after it, shared with rivals
 ([L06's record](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
+
+### A company's colony
+
+A company may found a [colony](glossary.md#colony) on a frontier region no one governs (L87,
+[D-161](decision-ledger.md#d-161)): its own people, governed by a [puppet government](glossary.md#puppet-government)
+its company controls, apart from its concession.
+
+- **Founding.** `Manifest.Company.StartColony{regionId, companyId, displayName}` makes a `Kind::Colony`
+  (`Colony<n>`), one a region, refused `Closed` off the frontier and `Governed` where someone governs.
+  `DeliverColony{colonyId, shipId}` delivers `colony.inputs`, its equipment and life support, from a
+  docked ship at a venue serving the region, as an extraction's equipment is. All in, in that step, they are
+  consumed, `colony.founders` people join the region's, and a new polity of its name, directed by the
+  sender, governs it, with `World::Puppet{companyId}` on its organisation as its control link.
+- **Its government.** The region's treasury, public money as every region's, is the puppet's budget, and its
+  wage tax, quota, basic income and projects are set with the governor's commands
+  ([governance](governance.md#who-governs-a-region)); the company pays nothing into it and cannot spend it. A
+  puppet is no homeworld: its player may still found one, it adds nothing to the price of the regions they
+  buy, and a region a player directs is not for sale.
+- **Its people** grow by `colony.growthPerDay` at each day's end (`manifest.colonies`, after the
+  extraction) through which its households went short in no interval, and not otherwise. No other region's
+  people change.
+- **A planet's cooldown.** Founding, buying and a colony save `World::Acquired{companyId, step}` on the
+  region; a company buys another region on that planet only once `company.expansionCooldownDays` have
+  passed ([buying a region](governance.md#buying-a-region)).
+
+| Tuning (`balance.yaml`) | Value |
+| --- | --- |
+| `colony.inputs` | 4 totes of habitat modules, 20 of machinery, 20 of oxygen, 10 of scrubber cartridges, 20 of drinking water and 20 of rice, some 0.31 million at base prices |
+| `colony.founders` | 1,000 people |
+| `colony.growthPerDay` | 0.002, about 6% a month |
+| `company.expansionCooldownDays` | 3 simulation days |
+
+The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
+there; an uninhabited frontier waits for the generated one
+([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)).
 
 ### Seeing it
 
 `Query::Snapshot` has the running clock (`running`), every region with deposits and its concession
-(`deposits`) and every extraction project (`extractions`), to every player. The console's
-`concession state|start|deliver` shows and queues them ([console](console.md)); the activity log adds
-`concession-granted`, `concession-expired` and the projects' lines ([saves](persistence.md#the-activity-log)).
+(`deposits`), every extraction project (`extractions`) and every colony (`colonies`), to every player. The
+console's `concession state|start|deliver|colony|supply` shows and queues them ([console](console.md)); the
+activity log adds `concession-granted`, `concession-expired`, the projects' and the colonies' lines
+([saves](persistence.md#the-activity-log)).
 The graphical client shows none of it yet: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the running clock).
@@ -537,7 +583,8 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - A batch is never interrupted or cancelled. The selected settlement for cancellation (earned wages
   rounded up once, the rest of the reservation released) waits for facilities that can stop.
 - One employer and one household pool per region; work and residence in different regions have no
-  rules yet. Population does not change: no growth, decline or migration.
+  rules yet. Population does not change but a company's colony's growth
+  ([a company's colony](#a-companys-colony)): no decline or migration.
 - `condition.initial` is loaded and validated, but no rule reads it; a region starts at its
   scenario's `health` and `happiness`.
 - Money is fixed: only declared starting balances and each new company's `company.startingCredits`
@@ -559,8 +606,10 @@ key ones: aggregate population, with rates per 1,000 people a day
 ([D-022](decision-ledger.md#d-022)); condition, severity, the work rate and the turn's order
 ([D-024](decision-ledger.md#d-024) to [D-027](decision-ledger.md#d-027)); the employer, its batches
 and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water at a credit a tote
-([D-093](decision-ledger.md#d-093)); and prices by need, pressure and optional goods
-([D-102](decision-ledger.md#d-102)). How the economy was built is recorded in
+([D-093](decision-ledger.md#d-093)); prices by need, pressure and optional goods
+([D-102](decision-ledger.md#d-102)); the frontier's concessions and extraction
+([D-160](decision-ledger.md#d-160)); and a company's colony, its growth and extraction's labour
+([D-161](decision-ledger.md#d-161)). How the economy was built is recorded in
 [W04](history/stage-4-trading-plan.md#delivered-w04-2026-11-20) and
 [W19](history/stage-4-trading-plan.md#delivered-w19-2026-11-22).
 
@@ -573,5 +622,5 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | State: `Region`, `Batch`, `Production`, `Unmet`, `Pantry` | `source/game/world/include/manifest/world/State.h` |
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
-| Frontier concessions and extraction: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
+| Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
 | Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays) and `fixture_prices` (`source/test/FixtureTests.cpp`) |

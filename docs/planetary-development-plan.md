@@ -229,8 +229,9 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 <a id="l06"></a>Built: [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md), 2026-12-12, its first
 slice: a static, authored planet with one port and one extraction project, as
 [frontier concessions and extraction](economy.md#frontier-concessions-and-extraction)
-([D-160](decision-ledger.md#d-160)); the colony is
-[L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)'s. A port is an
+([D-160](decision-ledger.md#d-160)); the colony, its puppet government and labour,
+[L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md), 2026-12-12
+([D-161](decision-ledger.md#d-161)). A port is an
 investment in access to a planet's resources. The frontier's riches start a gold rush: a race for rights and for the costly
 infrastructure that makes them pay.
 
@@ -314,13 +315,28 @@ Built by L06's first slice ([D-160](decision-ledger.md#d-160),
   project at base prices
   ([L06's record](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
 
+### Settled (the user's, 2026-12-12): the colony and labour
+
+Built by [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)
+([D-161](decision-ledger.md#d-161), [economy: a company's colony](economy.md#a-companys-colony)):
+
+- A colony is new people, not an existing population governed: a fixed number of founders arrive as it is
+  founded from its delivered equipment and life support, and it grows slowly while its needs are met, and
+  not otherwise. No other region loses people; population stays fixed elsewhere.
+- Its puppet government has an explicit control link to its company and governs it with the region's own
+  treasury and policies, never the company's money.
+- A port confers no formal control over a planet, only the leverage holding its migration and its imports
+  of food and fuel gives; on an inhabited AI world it gives nothing more.
+- A company with a region on a planet takes others there as any bidder does (buying,
+  [L03](#l03)), but only once a cooldown of a few days (`company.expansionCooldownDays`, 3) has passed since it
+  last gained one there, so no one takes a new planet at once and rivals keep competing for it.
+- Extraction needs labour: workers from its region's people, paid wages as an employer pays them, and robots,
+  an authored good, standing in for them to cut the cost.
+
 ### Open
 
-- Labour for extraction: none in this slice.
-- The company-directed colony and its puppet government
-  ([L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)): a new
-  colony against governing an existing population, what a port gives on an inhabited AI world, and
-  whether influence or acquisition can extend control across a planet.
+- An uninhabited frontier region to found a colony on: the governance world's frontier has 25,000 people,
+  whom a colony's founders join.
 - Frontier regions in the world servers play (their ports' sites are
   [L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)'s, built), and a generated
   frontier ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md), in the

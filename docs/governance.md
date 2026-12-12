@@ -50,6 +50,7 @@ A region has three states, by its governor:
 | None (`governorId` empty) | No one. It is open to founding. Its economy still runs. |
 | An organisation with no `principalId` | The AI: the AI issuer tenders for its projects and its households' relief. It is for sale. |
 | An organisation directed by a player | That player, by command. With a development policy set, the AI issuer also tenders for it, within the policy's limit. |
+| A company's puppet government | Its player, by command, as for any polity they direct: a polity with a control link to the company whose [colony](economy.md#a-companys-colony) it governs (`World::Puppet`, [D-161](decision-ledger.md#d-161)). Its treasury stays public money. It is no homeworld and not for sale. |
 
 The rights follow from this. A command that acts for a region (publishing and cancelling tenders,
 queueing and cancelling projects, setting the policy, setting its
@@ -72,7 +73,7 @@ polity's display name. It checks everything before it writes anything, in this o
 | `NotAuthorised` | The sender is not the company's principal. |
 | `MalformedPayload` | The display name is empty. |
 | `Governed` | The region already has a governor. |
-| `AlreadyFounded` | The sender already directs a region's governor, founded or bought: one homeworld each. |
+| `AlreadyFounded` | The sender already directs a region's governor, founded or bought, a colony's puppet aside: one homeworld each. |
 | `InsufficientFunds` | The company's account holds less than `company.foundingPrice`. |
 | `CapacityExceeded` | The treasury has no room for the price. |
 
@@ -112,6 +113,7 @@ in this order:
 | `UnknownTarget` | The region or company does not exist. |
 | `NotAuthorised` | The sender is not the company's principal. |
 | `NotForSale` | No one governs the region (it is founded, not bought) or a player does. |
+| `LimitReached` | The company gained a region on the planet, by founding, buying or a colony, fewer than `company.expansionCooldownDays` (3) ago ([D-161](decision-ledger.md#d-161)). |
 | `InvalidPrice` | The price is more than the most named. |
 | `InsufficientFunds` | The company's account holds less than the price. |
 | `CapacityExceeded` | The treasury has no room for the price. |
@@ -126,6 +128,11 @@ governor changes by command. The development policy is off until they set it, so
 tenders nothing more for the region, and its relief tenders stop. The planet's gates come with the
 region whose main station serves them, as at founding. Two buyers in one step race by request order:
 the second is refused `NotForSale`.
+
+**A planet's cooldown.** A company that has just gained a region on a planet, by founding, buying or a
+[colony](economy.md#a-companys-colony), may buy another there only once `company.expansionCooldownDays` (3
+simulation days) have passed since, so no company takes a new planet at once and its rivals have time to
+bid against it ([D-161](decision-ledger.md#d-161)). Holding a port there gives no control of its own.
 
 **NPC companies** buy too, through the same command. As each day's last step ends,
 `manifest.purchases` lets each company whose principal is the world's own and governs no region buy
@@ -470,8 +477,9 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
   ([stations](stations.md#port-construction), [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md)); the leverage
   pilot: [L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md); so are a frontier region's
   [concession](glossary.md#concession) and extraction ([economy](economy.md#frontier-concessions-and-extraction),
-  [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)); a company's colony and
-  its puppet government: [L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md) (all in
+  [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)); and so is a company's
+  colony with its puppet government ([economy](economy.md#a-companys-colony),
+  [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)) (all in
   the [planetary plan](planetary-development-plan.md)).
 - Generating regions as players join ([D-076](decision-ledger.md#d-076)) and abandoned regions are
   unresolved server policy ([kanban](kanban/README.md)).
@@ -492,6 +500,8 @@ The key ones:
 - [D-147](decision-ledger.md#d-147): buying an AI-run region, its price, NPC buyers and the cap on
   a player's tender budget.
 - [D-157](decision-ledger.md#d-157): corruption and influence on tenders.
+- [D-161](decision-ledger.md#d-161): a company's colony and its puppet government, and a planet's cooldown
+  on buying.
 
 How it was built is recorded in the stage 4 plan's
 [tender contract](history/stage-4-trading-plan.md#tender-contract-w11-2026-11-21) and

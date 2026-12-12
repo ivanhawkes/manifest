@@ -43,7 +43,7 @@ holds the queued Codex module reviews.
   - [L02](kanban/03-done/corporate-power/p1-ft-l02-corruption-and-bribery.md) (D-157; players see a region's corruption as a band, the user's),
     [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md) (D-158), [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md) (D-159),
     [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)'s first slice (D-160; the colony moved to
-    [L87](kanban/02-in-progress/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)),
+    [L87](kanban/03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)),
     [L76](kanban/03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md) and
     [L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md); their open questions settled by the lead, each in its
     decision. Jettison: `Docks::FreeBerth` (`90a1a966`, pinned), pi on the new local model.

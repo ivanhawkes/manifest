@@ -94,7 +94,7 @@ The 24 kinds, and where each ID comes from:
 | --- | --- | --- |
 | `Principal` | the principal's own ID | provisioning ([companies](companies.md)), or a scenario's NPC trader ([policies](policies.md)) |
 | `Company`, `CompanyAccount` | issued `Company<n>` | provisioning |
-| `Organisation` | the scenario's, or issued `Organisation<n>` | the scenario, or founding a homeworld ([governance](governance.md)) |
+| `Organisation` | the scenario's, or issued `Organisation<n>` | the scenario, or founding a homeworld, buying a region or founding a colony ([governance](governance.md)) |
 | `Region`, `PublicAccount`, `HouseholdAccount`, `Household`, `Employer`, `EmployerAccount` | the region's ID | the scenario |
 | `Ship` | issued `Ship<n>` | provisioning |
 | `Broker`, `BrokerAccount`, `VenueAccount`, `Market` | the venue's ID | the scenario |
@@ -104,6 +104,7 @@ The 24 kinds, and where each ID comes from:
 | `Bid` | `<tender>/<company>` (`World::BidId`) | bidding |
 | `Concession` | issued `Concession<n>`, kept in the `Concession` on its region's entity: no entity of its own | a port built on a frontier region ([economy](economy.md#frontier-concessions-and-extraction)) |
 | `Extraction` | issued `Extraction<n>` | starting an extraction project |
+| `Colony` | issued `Colony<n>` | starting a company's colony ([economy](economy.md#a-companys-colony)) |
 | `Clock` | `Running` (`World::kRunningClockId`), one | the first running-time observation |
 
 `Identities::Issue` counts each issued kind up from 1, skips an ID the kind already holds, and never
@@ -124,9 +125,10 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | every hosted entity | `Identity` | its kind and ID | this document |
 | a principal | `Principal` | the display name and `npc` | [trading](trading.md) |
 | a company | `Company`, `Stock`, `Paid`, `Licences`, `Claims`, `Debts` | its principal and name; its goods at each venue, available and reserved; the last price it paid for each item; the polities licensing it; the grants it has claimed; the fines it owes | [companies](companies.md) |
-| an organisation | `Organisation` | its kind and name, and the principal who directs it (empty for the AI's) | [governance](governance.md) |
-| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines`, `Deposits`, `Concession` | planet, civilisation, governor, population, health, happiness, wage-tax rate, corruption; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave; whether it is frontier, its concession's published term and its reserves; its concession, once granted | [governance](governance.md), [economy](economy.md) |
-| an extraction project | `Extraction`, `Stock` | its company, region and venue, phase, what is on the surface, in transit and received; its equipment while it is delivered | [economy](economy.md#frontier-concessions-and-extraction) |
+| an organisation | `Organisation`, `Puppet` | its kind and name, and the principal who directs it (empty for the AI's); a colony's puppet government's company | [governance](governance.md) |
+| a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines`, `Deposits`, `Concession`, `Acquired` | planet, civilisation, governor, population, health, happiness, wage-tax rate, corruption; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave; whether it is frontier, its concession's published term and its reserves; its concession, once granted; the company that last gained it and the step | [governance](governance.md), [economy](economy.md) |
+| an extraction project | `Extraction`, `Stock` | its company, region and venue, phase, what is on the surface, in transit and received, its robots; its equipment while it is delivered | [economy](economy.md#frontier-concessions-and-extraction) |
+| a colony | `Colony`, `Stock` | its company, region and name, phase, and its households' short intervals at the last day's end; its goods while they are delivered | [economy](economy.md#a-companys-colony) |
 | the running clock | `RunningClock` | the milliseconds the server has run the world | [persistence](persistence.md#the-running-clock) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |

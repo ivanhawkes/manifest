@@ -171,6 +171,13 @@ The middle of a cruise flown at less than full thrust: the engines thrust for a 
 half at each end, and the ship coasts between, burning no fuel. A policy can choose a softer
 [burn](#burn) to save fuel. See [travel and fuel](travel.md).
 
+### Colony
+
+A company's settlement on a frontier region no one governed (`World::Colony`): founded by delivering its
+equipment and life support, its founders arrive and a [puppet government](#puppet-government) governs it;
+its people grow through days their needs are met. See
+[economy: a company's colony](economy.md#a-companys-colony).
+
 ### Company
 
 A player's trading business (`World::Company`), owned by a [principal](#principal), with an account,
@@ -694,6 +701,12 @@ for anyone and a player's for themselves ([D-122](decision-ledger.md#d-122)):
 their principal, a company with `company.startingCredits`, and the starter hull
 parked at the [starter venue](#starter-venue), fuelled and connected to its life support. See
 [companies, ships and cargo](companies.md).
+
+### Puppet government
+
+The [polity](#polity) governing a company's [colony](#colony), directed by the company's player and linked
+to the company (`World::Puppet`): it sets the colony's policies and spends its treasury, public money that
+is never the company's. It is no homeworld. See [economy: a company's colony](economy.md#a-companys-colony).
 
 ### Quiet step
 
