@@ -1082,7 +1082,8 @@ TEST_CASE("A public port's operation is in the snapshot, each sealed bid its com
 	// Awarded, the operator and its share are public and the bids gone.
 	hosted.PassTo(close);
 	hosted.Step();
-	const World::Operation &run = seen(cy).operations.front().operation;
+	// A copy: the snapshot seen() returns is a temporary.
+	const World::Operation run = seen(cy).operations.front().operation;
 	CHECK(run.companyId == "Company2");
 	CHECK(run.shareBps == 5000);
 	CHECK(run.security == hosted.Tuning().operation.security);
