@@ -1483,6 +1483,7 @@ void Pay(
 		return;
 	const Withholding withheld = Withhold(gross, production.taxCarry, rateBps);
 	production.taxCarry = withheld.carry;
+	production.recentWages += gross;
 	if (!ledger.Credit(Kind::HouseholdAccount, regionId, withheld.households) ||
 	    !ledger.Credit(Kind::PublicAccount, regionId, withheld.treasury))
 		throw std::overflow_error{std::format("'{}''s wages exceed its accounts", regionId)};
@@ -1534,6 +1535,33 @@ std::optional<World::Batch> Planned(const Rules &rules, const Row &row, std::uin
 std::optional<World::Batch> Plan(const Rules &rules, const Row &row, std::uint64_t runs = kPlannedRuns)
 {
 	return runs == kPlannedRuns ? row.planned : Planned(rules, row, runs);
+}
+
+
+// What the region's employer pays for a batch it begins now, in basis points of the normal wage.
+int PaidBps(const entt::registry &registry, const Rules &rules, const std::string &regionId)
+{
+	return World::PaidBps(
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, regionId)),
+	    registry.get<const World::Production>(rules.identities.Require(Kind::Employer, regionId)));
+}
+
+
+// The batch with its normal wages raised to those paid.
+std::optional<World::Batch> AtWage(std::optional<World::Batch> batch, int paidBps)
+{
+	if (batch)
+		batch->wages =
+		    Jettison::Math::MulDiv(batch->wages, paidBps, Core::kWholeBps, Jettison::Math::Round::Up)
+		        .value_or(Core::kMaxCredits);
+	return batch;
+}
+
+
+// Whether the employer's workers are on strike at the step (D-178).
+bool Struck(const World::Production &production, std::uint64_t step)
+{
+	return step < production.strikeEndsStep;
 }
 
 
@@ -1647,9 +1675,11 @@ std::optional<World::Batch> Start(
 	        registry, rules, economy, row, planned->totes,
 	        ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available))
 		return std::nullopt;
-	std::optional<World::Batch> batch = Startable(
-	    rules, row, [&](const std::string &itemId)
-	    { return ledger.Holding(Kind::Employer, regionId, row.venueId, itemId).available; });
+	std::optional<World::Batch> batch = AtWage(
+	    Startable(
+	        rules, row, [&](const std::string &itemId)
+	        { return ledger.Holding(Kind::Employer, regionId, row.venueId, itemId).available; }),
+	    PaidBps(registry, rules, regionId));
 	World::Account &account = ledger.Account(Kind::EmployerAccount, regionId);
 	if (!batch || account.balance < batch->wages)
 		return std::nullopt;
@@ -1716,12 +1746,17 @@ struct Worked
 
 // The region's batches worked for a step at its rate; a finished batch's totes go into the employer's
 // holding at its venue and the rest of its wages are paid, and the next starts with the work left. A
-// finished batch with no room in the warehouse waits, finished, for room.
+// finished batch with no room in the warehouse waits, finished, for room. Nothing is worked in a
+// strike.
 Worked Working(
-    const entt::registry &registry, const Rules &rules, const Economy &economy, double fixedStep)
+    const entt::registry &registry, const Rules &rules, const Economy &economy, double fixedStep,
+    std::uint64_t step)
 {
 	Worked worked;
-	if (economy.made.empty())
+	if (economy.made.empty() || Struck(
+	                                registry.get<const World::Production>(
+	                                    rules.identities.Require(Kind::Employer, economy.regionId)),
+	                                step))
 		return worked;
 	const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 	const World::Region &region = registry.get<const World::Region>(regionEntity);
@@ -1874,9 +1909,10 @@ void Produce(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Produce");
 	const double fixedStep = world.FixedStep();
+	const std::uint64_t step = world.Clock().Step();
 	EachRegion(
 	    world, rules, [&](const entt::registry &registry, const Economy &economy)
-	    { return Working(registry, rules, economy, fixedStep); });
+	    { return Working(registry, rules, economy, fixedStep, step); });
 }
 
 
@@ -1902,15 +1938,34 @@ std::map<std::pair<std::string, std::string>, std::uint64_t> KeptInputs(
 }
 
 
-// The least an employer sells the item for, raw microcredits per its unit: what a unit cost in wages,
-// a share of its base price (D-102); none where that is no price.
-std::optional<std::int64_t> SaleFloor(const Rules &rules, const std::string &itemId)
+// The least an employer paying the wage given sells the item for, raw microcredits per its unit: what a
+// unit costs in wages, a share of its base price (D-102); none where that is no price.
+std::optional<std::int64_t> SaleFloor(const Rules &rules, const std::string &itemId, int paidBps)
 {
-	const double floor =
-	    std::ceil(static_cast<double>(rules.basePrices.at(itemId)) * rules.production.wageShare);
+	const double floor = std::ceil(
+	    static_cast<double>(rules.basePrices.at(itemId)) * rules.production.wageShare *
+	    (static_cast<double>(paidBps) / static_cast<double>(Core::kWholeBps)));
 	if (floor <= 0.0 || floor >= 0x1p63)
 		return std::nullopt;
 	return static_cast<std::int64_t>(floor);
+}
+
+
+// The employer's credits.
+std::int64_t Funds(const entt::registry &registry, const Rules &rules, const Economy &economy)
+{
+	return registry
+	    .get<const World::Account>(rules.identities.Require(Kind::EmployerAccount, economy.regionId))
+	    .balance;
+}
+
+
+// What the employer's credits have moved by since they were as given, by its sales or its buying of
+// inputs, added to its recent gains.
+void Gained(entt::registry &registry, const Rules &rules, const Economy &economy, std::int64_t before)
+{
+	registry.get<World::Production>(rules.identities.Require(Kind::Employer, economy.regionId))
+	    .recentGains += Funds(registry, rules, economy) - before;
 }
 
 
@@ -1929,9 +1984,11 @@ void Sell(SimWorld &world, const Rules &rules)
 		    registry.get<const World::Stock>(rules.identities.Require(Kind::Employer, economy.regionId))
 		        .holdings;
 		const auto kept = KeptInputs(registry, rules, economy);
+		const int paidBps = PaidBps(registry, rules, economy.regionId);
+		const std::int64_t before = Funds(registry, rules, economy);
 		for (const World::Holding &holding : holdings)
 		{
-			const std::optional<std::int64_t> floor = SaleFloor(rules, holding.itemId);
+			const std::optional<std::int64_t> floor = SaleFloor(rules, holding.itemId, paidBps);
 			const auto inputs = kept.find({holding.venueId, holding.itemId});
 			const std::uint64_t held = inputs == kept.end() ? 0 : inputs->second;
 			if (holding.available <= held || !floor)
@@ -1948,6 +2005,7 @@ void Sell(SimWorld &world, const Rules &rules)
 			// A refusal sells nothing and leaves the totes where they were, for the next turn.
 			(void)Post(world, rules, std::move(order), Remainder::Returned);
 		}
+		Gained(registry, rules, economy, before);
 	}
 }
 
@@ -2081,24 +2139,27 @@ void Supply(SimWorld &world, const Rules &rules)
 			continue;
 		const std::int64_t wages = WagesKept(registry.get<const World::Production>(
 		    rules.identities.Require(Kind::Employer, economy.regionId)));
+		const int paidBps = PaidBps(registry, rules, economy.regionId);
+		const std::int64_t before = Funds(registry, rules, economy);
 
 		// What the rows before have of what is held, so two rows do not count one tote.
 		std::map<std::pair<std::string, std::string>, std::uint64_t> claimed;
 		for (const Row &row : economy.made)
 		{
 			const std::optional<World::Batch> planned = Plan(rules, row);
-			const std::optional<std::int64_t> floor = SaleFloor(rules, row.itemId);
+			const std::optional<std::int64_t> floor = SaleFloor(rules, row.itemId, paidBps);
 			if (row.pRecipe == nullptr || !planned || !floor ||
 			    !Workable(registry, rules, economy.regionId, row))
 				continue;
 			for (std::uint64_t runs = planned->totes / row.pRecipe->outputs.front().totes; runs > 0;
 			     --runs)
-				if (const std::optional<World::Batch> batch = Plan(rules, row, runs);
+				if (const std::optional<World::Batch> batch = AtWage(Plan(rules, row, runs), paidBps);
 				    batch && Bought(world, rules, economy, row, *batch, *floor, claimed, wages))
 					break;
 			for (const Content::ItemTotes &input : InputsOf(row, *planned))
 				claimed[{row.venueId, input.itemId}] += input.totes;
 		}
+		Gained(registry, rules, economy, before);
 	}
 }
 
@@ -2466,6 +2527,24 @@ Result QuotaSet(SimWorld &world, const Rules &rules, const Actor &actor, const S
 }
 
 
+// SetMinimumWage, from the principal directing the region's governor, checked before it writes.
+Result MinimumWageSet(
+    SimWorld &world, const Rules &rules, const Actor &actor, const SetMinimumWage &set)
+{
+	if (const Result directs = Directs(world.Registry(), rules, actor, set.regionId);
+	    directs != Result::Succeeded)
+		return directs;
+	if (set.wageBps < Core::kWholeBps)
+		return Result::InvalidQuantity;
+	if (set.wageBps > rules.pContent->tuning.economy.minimumWageMaxBps)
+		return Result::RateTooHigh;
+	world.Registry()
+	    .get<World::Region>(rules.identities.Require(Kind::Region, set.regionId))
+	    .minimumWageBps = set.wageBps;
+	return Result::Succeeded;
+}
+
+
 // SetWageTax, from the principal directing the region's governor, checked before it writes.
 Result WageTaxSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetWageTax &set)
 {
@@ -2543,6 +2622,36 @@ void Steer(SimWorld &world, const Rules &rules)
 		        region.population),
 		    treasury - commitments, region.population, rules.pContent->tuning.economy.basicIncome);
 		region.basicIncomeOn = region.basicIncome > 0;
+	}
+}
+
+
+// Each region's workers judging their employer as the day's last step ends (D-178): unhappy, and paid
+// little of what it gained of late, they strike from the next step. The raise they win is for the
+// batches begun after it, so it is written as the strike is called, none being begun until it ends.
+void Strike(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const Content::StrikeTuning &rule = rules.pContent->tuning.economy.strikes;
+	const std::uint64_t next = world.Clock().Step() + 1;
+	for (const Economy &economy : rules.economies)
+	{
+		const auto &region =
+		    registry.get<const World::Region>(rules.identities.Require(Kind::Region, economy.regionId));
+		auto &production =
+		    registry.get<World::Production>(rules.identities.Require(Kind::Employer, economy.regionId));
+		const std::int64_t gains = production.recentGains;
+		const std::int64_t wages = production.recentWages;
+		production.recentGains /= 2;
+		production.recentWages /= 2;
+		const int paidBps = World::PaidBps(region, production);
+		if (wages <= 0 || region.happiness >= rule.happinessBelow || paidBps >= rule.mostBps ||
+		    next < production.strikeEndsStep + rule.restDays * rules.daySteps ||
+		    static_cast<double>(gains) * static_cast<double>(Core::kWholeBps) <
+		        static_cast<double>(wages) * rule.gainsBps)
+			continue;
+		production.wageBps = std::min(paidBps + rule.raiseBps, rule.mostBps);
+		production.strikeEndsStep = next + rule.days * rules.daySteps;
 	}
 }
 
@@ -2666,8 +2775,8 @@ void Storage(SimWorld &world, const Rules &rules)
 
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
-// order, and on the day's last the ranks' upkeep, the AI governors' wage tax and the consignments'
-// storage fee after them.
+// order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the strikes called and
+// the consignments' storage fee after them.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -2683,6 +2792,7 @@ void Step(SimWorld &world, const Rules &rules)
 	{
 		Upkeep(world, rules);
 		Steer(world, rules);
+		Strike(world, rules);
 		Storage(world, rules);
 	}
 }
@@ -2696,14 +2806,14 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 	const entt::registry &registry = world.Registry();
 	for (const Economy &economy : rules.economies)
 	{
-		if (economy.made.empty())
+		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+		if (economy.made.empty() ||
+		    Struck(registry.get<const World::Production>(employer), world.Clock().Step()))
 			continue;
 		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 		const World::Region &region = registry.get<const World::Region>(regionEntity);
 		const double work = world.FixedStep() * WorkedAt(rules, region);
-		visit(
-		    economy, rules.identities.Require(Kind::Employer, economy.regionId), work,
-		    registry.get<const World::Knowledge>(regionEntity));
+		visit(economy, employer, work, registry.get<const World::Knowledge>(regionEntity));
 	}
 }
 
@@ -2740,9 +2850,11 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 			    if (batch == production.batches.end())
 			    {
 				    const std::optional<World::Batch> planned = Plan(rules, row);
-				    const std::optional<World::Batch> startable = Startable(
-				        rules, row, [&](const std::string &itemId)
-				        { return Available(registry, employer, row.venueId, itemId); });
+				    const std::optional<World::Batch> startable = AtWage(
+				        Startable(
+				            rules, row, [&](const std::string &itemId)
+				            { return Available(registry, employer, row.venueId, itemId); }),
+				        PaidBps(registry, rules, economy.regionId));
 				    due = planned && startable &&
 				          !Depopulates(
 				              rules, row, *planned,
@@ -2913,6 +3025,9 @@ void RegisterTypes()
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
+		RegisterType<SetMinimumWage>("Manifest.Trade.SetMinimumWage")
+		    .Field<&SetMinimumWage::regionId>("regionId", kSaved)
+		    .Field<&SetMinimumWage::wageBps>("wageBps", kSaved);
 		RegisterType<SetQuota>("Manifest.Trade.SetQuota")
 		    .Field<&SetQuota::regionId>("regionId", kSaved)
 		    .Field<&SetQuota::quotaBps>("quotaBps", kSaved);
@@ -2964,6 +3079,10 @@ void Register(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)
 	    { return WageTaxSet(on, *rules, actor, set); });
+	requests.Register<SetMinimumWage>(
+	    std::string{kSetMinimumWage}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const SetMinimumWage &set)
+	    { return MinimumWageSet(on, *rules, actor, set); });
 	requests.Register<SetQuota>(
 	    std::string{kSetQuota}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetQuota &set)

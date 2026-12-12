@@ -314,8 +314,11 @@ bool Staffed(
 	if (Jettison::Math::SaturatingCast<std::uint64_t>(region.population) - taken < needed)
 		return false;
 
-	// The content set holds the wages within the ledger.
-	const std::int64_t wages = static_cast<std::int64_t>(needed) * tuning.wagePerWorkerHour;
+	// The content set holds the normal wages within the ledger; its minimum wage raises them (D-178).
+	const std::int64_t wages = Jettison::Math::MulDiv(
+	                               static_cast<std::int64_t>(needed) * tuning.wagePerWorkerHour,
+	                               region.minimumWageBps, Core::kWholeBps, Jettison::Math::Round::Up)
+	                               .value_or(Core::kMaxCredits);
 	const std::int64_t tax =
 	    Jettison::Math::MulDiv(wages, region.wageTaxBps, Core::kWholeBps, Jettison::Math::Round::Down)
 	        .value_or(0);

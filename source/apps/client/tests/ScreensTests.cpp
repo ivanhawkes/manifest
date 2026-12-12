@@ -413,6 +413,18 @@ TEST_CASE("The owners' screens set a venue's fees, a gate's fare, a wage tax and
 	        ->wageTaxBps == (tax + 1) * 100);
 	CHECK_FALSE(view.regions.at(0).edited);
 
+	// Its minimum wage, five percent a press, with another change in the same Apply.
+	CHECK(ui.ElementText(regions, "wages-0") == "100");
+	REQUIRE(game.Press("wage-more-0"));
+	REQUIRE(game.Press("tax-more-0"));
+	redraw();
+	CHECK(ui.ElementText(regions, "wage-0") == "105");
+	REQUIRE(game.Press("income-apply-0"));
+	redraw();
+	CHECK(ui.ElementText(regions, "wages-0") == "105");
+	CHECK(view.regions.at(0).taxPercent == tax + 2);
+	CHECK_FALSE(view.regions.at(0).edited);
+
 	// A port started on the first site: refused for its cost, then started once the company can pay.
 	game.Show(ClientGame::kPorts);
 	redraw();

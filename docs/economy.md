@@ -92,7 +92,7 @@ row's batch (`Produce` in `source/game/trade/src/Trade.cpp`).
 - **Starting a batch.** A batch is about `production.batchSeconds` (86,400 s, a day) of the row's
   rate, rounded to whole totes and at least one; its duration is what that many totes take at the
   full rate. Its gross wage bill is `production.wageShare` of the output's value at its base price,
-  in whole credits. The bill is reserved from the employer's account as the batch starts. An
+  in whole credits, raised by what its workers or its governor have [forced](#wages-forced-up). The bill is reserved from the employer's account as the batch starts. An
   employer that cannot fund it starts none until sales refill its account.
 - **What does not sell is not made** ([D-144](decision-ledger.md#d-144)). An employer starts no batch of a good while
   it holds more than five batches of it unsold (`production.unsoldBatches`), about five days' output, its own
@@ -194,7 +194,7 @@ posted, and the console's `tax` command sends the player's.
 
 After payroll, each employer offers every tote it holds into the bids at its venue; what does not
 fill at once stays in its warehouse, for no employer order rests. Its floor is its wages per unit, the base
-price times `wageShare`. It never sells below what the goods cost it in wages, and keeps unsold
+price times `wageShare`, raised as [they are](#wages-forced-up). It never sells below what the goods cost it in wages, and keeps unsold
 goods to offer again next turn. A glut fills the broker and lowers its bids, so the maker sells
 less, later ([prices](pricing.md)).
 
@@ -281,6 +281,28 @@ and `savingsPerRank` in `data/scenario-additions/stargates.yaml`). Each region's
 its developments start below the fifth (`climbGrant`, [D-172](decision-ledger.md#d-172)), so an undeveloped region,
 whose 500,000 is half its governor's reserve, can pay for its climb.
 
+### Wages forced up
+
+Wages are a share of a good's base price, whatever it fetches, and no employer raises them of itself. Two things
+force them up ([D-178](decision-ledger.md#d-178)), each in basis points of the normal wage, and an employer pays the
+higher (`World::PaidBps`) for every batch it begins from then on; one under way keeps its bill. The least it
+[sells](#the-employers-sales) for rises with them, so dear labour can price its goods out of its venue, and one short
+of a batch's wages begins none.
+
+- **A strike** (`Strike` in `Trade.cpp`, `economy.strikes`). As each day ends, a region's workers strike if their
+  happiness is below 50 and their employer's gains of late are at least 3 times the wages it paid: its sales less the
+  inputs it bought (`Production::recentGains`, `recentWages`, halved each night, as a day's sales are lumpy). For 2
+  days no batch is worked, no wages are paid and none of its goods are made, while it sells what it holds. They come
+  back for a tenth of the normal wage more, to 15,000 at most, and call no other strike for 14 days, nor in a world's
+  first 14. What they win is never lost (`Production::wageBps`).
+- **A minimum wage.** `Manifest.Trade.SetMinimumWage` (`Trade::SetMinimumWage{regionId, wageBps}`), sent by the
+  principal directing the region's governor, sets it from 10,000, the normal wage, to `economy.minimumWageMaxBps`
+  (20,000), refused as the wage tax is. A company's [extraction project](#frontier-concessions-and-extraction) there
+  pays its workers by it too. An AI governor never sets one.
+
+Every player sees what each region's employer pays, its minimum and the strike it is in (`Query::RegionView`). The
+console's `wage` command and the client's regions screen set the player's.
+
 ### Overwork
 
 A governor may drive a region's people past the normal rate of work. `Manifest.Trade.SetQuota`
@@ -331,11 +353,11 @@ finishing, a batch that can start, or a finished batch with room. Its `skip` add
 
 ### State and saves
 
-The economy's state is saved world state: `Region` (population, health, happiness, wage-tax rate), the employer's
+The economy's state is saved world state: `Region` (population, health, happiness, wage-tax rate, minimum wage), the employer's
 `Production` and `Stock`, the household's `Pantry` and `Stock`, and the three accounts. All are
 made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
 world is refused for a batch past its duration or paid past its wages, batches out of order, a tax
-carry of a whole withheld credit or more, a wage-tax rate outside 0 to 10,000 basis points, or a
+carry of a whole withheld credit or more, a wage-tax rate outside 0 to 10,000 basis points, a wage below the normal one, or a
 pantry value out of range (`World::Broken`;
 [saves](persistence.md)).
 
@@ -405,7 +427,8 @@ weight or rate not above 0; a need's item that names nothing, appears twice or i
 need's unit; a category in two buckets; a `demandShare` outside (0, 1]; a `wageShare` outside
 [0, 1); and a `wageTax` whose bounds are not 0 <= `minBps` <= `initialBps` <= `maxBps` <= 10,000,
 a `stepBps` outside [0, 10,000], a `reservePerPerson` below 0 or a `surplusBps` outside [10,000,
-1,000,000].
+1,000,000]; a `minimumWageMaxBps` below 10,000, or one that with `strikes.mostBps` takes wages past a good's
+base price; and `strikes` of no days, no raise or a most below the normal wage.
 
 ### A region in a scenario
 
@@ -521,7 +544,7 @@ gone is `Exhausted` and costs nothing more. Returns come only from selling the g
 
 **Labour** (L87, [D-161](decision-ledger.md#d-161)). Taking from the reserves needs `extraction.workers` of
 the region's people each hour, as an employer's batches need its people: hired from those no project before
-it hired that hour, each paid `wagePerWorkerHour` from its company's account, the region's
+it hired that hour, each paid `wagePerWorkerHour`, raised by the region's [minimum wage](#wages-forced-up), from its company's account, the region's
 [wage tax](#a-regions-wage-tax) withheld for its treasury and the rest to its households. Robots stand in for
 them: once a project works, `DeliverExtraction` installs totes of `robotItem` from a docked ship, each
 replacing `workersPerRobot` workers, unpaid, up to all of them. Short of people or of the wages, a project
@@ -555,7 +578,7 @@ its company controls, apart from its concession.
   consumed, `colony.founders` people, the settlers carried, join the region's, and a new polity of its name, directed by the
   sender, governs it, with `World::Puppet{companyId}` on its organisation as its control link.
 - **Its government.** The region's treasury, public money as every region's, is the puppet's budget, and its
-  wage tax, quota, basic income and projects are set with the governor's commands
+  wage tax, minimum wage, quota, basic income and projects are set with the governor's commands
   ([governance](governance.md#who-governs-a-region)); the company pays nothing into it and cannot spend it. A
   puppet is no homeworld: its player may still found one, it adds nothing to the price of the regions they
   buy, and a region a player directs is not for sale.

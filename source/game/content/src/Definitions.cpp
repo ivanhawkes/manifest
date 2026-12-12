@@ -182,10 +182,19 @@ void RegisterTypes()
 		    .Field<&BasicIncomeTuning::needBelow>("needBelow", kDefined)
 		    .Field<&BasicIncomeTuning::enoughAbove>("enoughAbove", kDefined)
 		    .Field<&BasicIncomeTuning::reserveDays>("reserveDays", kDefined);
+		RegisterType<StrikeTuning>("Manifest.StrikeTuning")
+		    .Field<&StrikeTuning::gainsBps>("gainsBps", kDefined)
+		    .Field<&StrikeTuning::happinessBelow>("happinessBelow", kDefined)
+		    .Field<&StrikeTuning::days>("days", kDefined)
+		    .Field<&StrikeTuning::restDays>("restDays", kDefined)
+		    .Field<&StrikeTuning::raiseBps>("raiseBps", kDefined)
+		    .Field<&StrikeTuning::mostBps>("mostBps", kDefined);
 		RegisterType<EconomyTuning>("Manifest.EconomyTuning")
 		    .Field<&EconomyTuning::intervalSeconds>("intervalSeconds", kDefined)
 		    .Field<&EconomyTuning::wageTax>("wageTax", kDefined)
-		    .Field<&EconomyTuning::basicIncome>("basicIncome", kDefined);
+		    .Field<&EconomyTuning::basicIncome>("basicIncome", kDefined)
+		    .Field<&EconomyTuning::minimumWageMaxBps>("minimumWageMaxBps", kDefined)
+		    .Field<&EconomyTuning::strikes>("strikes", kDefined);
 		RegisterType<NeedDefinition>("Manifest.Need")
 		    .Field<&NeedDefinition::needId>("needId", kDefined)
 		    .Field<&NeedDefinition::weight>("weight", kDefined)

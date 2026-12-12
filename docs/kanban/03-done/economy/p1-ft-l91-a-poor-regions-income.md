@@ -85,7 +85,7 @@ wage tax at 10%. The rest is the user's:
 
 - **Wages stay fixed as prices rise** (the user's, 2026-12-13): real companies don't share profits with their
   employees as their prices increase; wages have to be forced up, by strikes or a higher legal minimum wage. Those
-  are [L93](../../01-to-do/economy/p2-ft-l93-strikes-and-a-minimum-wage.md).
+  are [L93](p2-ft-l93-strikes-and-a-minimum-wage.md).
 - **A region whose goods nobody else buys** stagnates (it never dies) until a trader opens a route for them:
   gameplay, not a fault (the user's, 2026-12-13). The climb world's East is that region.
 - **A longer reading of a climbed `stargates` region**, weeks rather than hours, goes with the seven-day soak

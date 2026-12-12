@@ -31,6 +31,20 @@ economy:
     needBelow: 0.95
     enoughAbove: 0.98
     reserveDays: 30
+  # Wages are a fixed share of a good's base price (production, below) and never follow what it fetches: only these
+  # two force them up (D-178, the user's, 2026-12-13). Both in basis points of the normal wage.
+  # The most a governor may set its region's minimum wage.
+  minimumWageMaxBps: 20000
+  # A region's workers strike as a day ends if their employer's sales of late, less its inputs, came to gainsBps of
+  # the wages it paid and their happiness is below happinessBelow: no work and no wages for days, then raiseBps more
+  # of the normal wage, to mostBps at most, and no other strike for restDays. Best guesses.
+  strikes:
+    gainsBps: 30000
+    happinessBelow: 50
+    days: 2
+    restDays: 14
+    raiseBps: 1000
+    mostBps: 15000
 
 # The household's essential needs, each by the people it feeds: a rate per 1,000 people per
 # simulation day, in its unit, met by any of its items 1:1 in that unit. Weights combine the

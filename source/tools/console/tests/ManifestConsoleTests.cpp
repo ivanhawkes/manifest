@@ -977,6 +977,14 @@ TEST_CASE("Manifest console: a governor founds a region, queues a project and te
 	Execute(session, "tax Ada RegionGlaukosNorth 5001");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetWageTax: RateTooHigh");
 
+	// Its minimum wage, which its employer pays from then on (D-178).
+	MANIFEST_CHECK_CONTAINS(founded, ", wages 10000 bps of the normal, at least 10000 bps by law, ");
+	Execute(session, "wage Ada RegionGlaukosNorth 12000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetMinimumWage: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text,
+	    ", wages 12000 bps of the normal, at least 12000 bps by law, ");
+
 	// And its quota.
 	Execute(session, "quota Ada RegionGlaukosNorth 12000");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.SetQuota: Succeeded");

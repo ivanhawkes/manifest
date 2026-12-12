@@ -945,6 +945,12 @@ TEST_CASE("Extraction needs labour: its wages are paid with the wage tax withhel
 	CHECK(paid.treasury - unpaid.treasury == wages / 10);
 	CHECK(paid.households - unpaid.households == wages - wages / 10);
 
+	// The region's minimum wage a fifth over the normal one, a fifth more (D-178).
+	staffed.Region().minimumWageBps = 12'000;
+	CHECK(across(staffed).wages == wages + wages / 5);
+	staffed.Region().minimumWageBps = 10'000;
+	REQUIRE(across(automated).wages == 0);
+
 	// With no one there, it takes nothing and pays nothing, and is not exhausted; robots alone work it.
 	staffed.Region().population = 0.0;
 	automated.Region().population = 0.0;

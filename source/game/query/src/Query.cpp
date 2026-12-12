@@ -117,6 +117,12 @@ Snapshot Observe(
 		view.health = region.health;
 		view.happiness = region.happiness;
 		view.wageTaxBps = region.wageTaxBps;
+		view.minimumWageBps = region.minimumWageBps;
+		const auto &production = registry.get<const World::Production>(
+		    identities.Require(World::Kind::Employer, view.regionId));
+		view.wageBps = World::PaidBps(region, production);
+		if (snapshot.step < production.strikeEndsStep)
+			view.strikeEndsStep = production.strikeEndsStep;
 		view.quotaBps = region.quotaBps;
 		view.fatigue = region.fatigue;
 		view.corruption = World::CorruptionBandOf(identities, region.corruption);

@@ -151,6 +151,12 @@ struct RegionView
 	double health{0.0};
 	double happiness{0.0};
 	int wageTaxBps{0};
+
+	// What its employer pays for work it begins, its governor's minimum wage, both in basis points of
+	// the normal wage, and the step its workers return from the strike they are on, 0 for none (D-178).
+	int wageBps{0};
+	int minimumWageBps{0};
+	std::uint64_t strikeEndsStep{0};
 	int quotaBps{0};
 	double fatigue{0.0};
 

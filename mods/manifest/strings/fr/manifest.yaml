@@ -179,7 +179,7 @@ manifest:
     apply: "Appliquer"
   regions:
     title: "Régions"
-    intro: "L’état des habitants de chaque région, et le revenu de base, l’impôt sur les salaires et les amendes que fixe son gouvernement. Vos régions d’abord. Les changements attendent Appliquer."
+    intro: "L’état des habitants de chaque région, et le revenu de base, l’impôt sur les salaires, le salaire minimum et les amendes que fixe son gouvernement. Vos régions d’abord. Les changements attendent Appliquer."
     governor: "Gouverneur :"
     ungoverned: "Sans gouverneur"
     health: "Santé :"
@@ -195,6 +195,9 @@ manifest:
     basicIncome: "Revenu de base"
     amount: "Montant par personne et par jour, en crédits"
     tax: "Impôt sur les salaires, du salaire brut"
+    wages: "Salaires versés, du salaire normal"
+    minimumWage: "Salaire minimum, du salaire normal"
+    strike: "En grève jusqu’au jour {{region.strikeEndsDay}}"
     price: "À vendre pour"
     buy: "Acheter"
     fines: "Amende pour une dérogation d’urgence, en pourcentage de l’amende de base"

@@ -122,6 +122,7 @@ sequenceDiagram
 | `development` | `Manifest.Procurement.SetDevelopment` |
 | `tax` | `Manifest.Trade.SetWageTax` |
 | `quota` | `Manifest.Trade.SetQuota` |
+| `wage` | `Manifest.Trade.SetMinimumWage` |
 | `income` | `Manifest.Trade.SetBasicIncome` |
 | `fare` | `Manifest.Travel.SetFareScale` |
 | `haul` | `Manifest.Company.HaulMoongate` |

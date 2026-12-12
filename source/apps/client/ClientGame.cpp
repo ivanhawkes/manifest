@@ -13,8 +13,8 @@
 #include <cstdint>
 #include <exception>
 #include <format>
-#include <limits>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -377,6 +377,13 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    constexpr std::size_t kOperands = 2;
 		    if (arguments.size() == kOperands)
 			    model.AdjustTax(Text(arguments), Number(arguments.subspan(1)).value_or(0));
+	    });
+	act("adjustWage",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.AdjustWage(Text(arguments), Number(arguments.subspan(1)).value_or(0));
 	    });
 	act("adjustVenue",
 	    [](ClientModel &model, Arguments arguments)

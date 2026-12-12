@@ -179,7 +179,7 @@ manifest:
     apply: "Anwenden"
   regions:
     title: "Regionen"
-    intro: "Wie es den Menschen jeder Region geht, und welches Grundeinkommen, welche Lohnsteuer und welche Strafen ihre Regierung festlegt. Eigene Regionen zuerst. Änderungen warten auf Anwenden."
+    intro: "Wie es den Menschen jeder Region geht, und welches Grundeinkommen, welche Lohnsteuer, welchen Mindestlohn und welche Strafen ihre Regierung festlegt. Eigene Regionen zuerst. Änderungen warten auf Anwenden."
     governor: "Gouverneur:"
     ungoverned: "Kein Gouverneur"
     health: "Gesundheit:"
@@ -195,6 +195,9 @@ manifest:
     basicIncome: "Grundeinkommen"
     amount: "Betrag je Person und Tag, in Credits"
     tax: "Lohnsteuer, vom Bruttolohn"
+    wages: "Gezahlte Löhne, vom Normallohn"
+    minimumWage: "Mindestlohn, vom Normallohn"
+    strike: "Im Streik bis Tag {{region.strikeEndsDay}}"
     price: "Zu verkaufen für"
     buy: "Kaufen"
     fines: "Strafe für einen Notbetrieb, in Prozent der Regelstrafe"

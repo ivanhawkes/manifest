@@ -219,6 +219,13 @@ struct RegionRow
 
 	// Its wage tax in percent (D-098), the governor's draft among it.
 	std::int64_t taxPercent{0};
+
+	// What its employer pays, in percent of the normal wage, and the least its law allows, the
+	// governor's draft among the latter; and the day its workers return from the strike they are on, 0
+	// for none (D-178).
+	std::int64_t wagePercent{0};
+	std::int64_t minimumWagePercent{0};
+	std::uint64_t strikeEndsDay{0};
 	std::vector<FineRow> owed;
 	std::vector<FineRow> forgiven;
 	bool edited{false};
@@ -814,6 +821,9 @@ class ClientModel
 	// income until ApplyRegion (Trade::SetWageTax).
 	void AdjustTax(const std::string &regionId, std::int64_t steps);
 
+	// Its minimum wage likewise, by steps of five percent of the normal wage (Trade::SetMinimumWage).
+	void AdjustWage(const std::string &regionId, std::int64_t steps);
+
 	// A setting of a venue the player's organisation operates changed on the screen alone, by steps:
 	// `docking-<pad class>` and `berth-<pad class>` by a tenth of the fee, at least a credit,
 	// `occupant` by a credit, `arrears` and `priority` by a percent and ten; and a company denied or
@@ -989,8 +999,9 @@ class ClientModel
 
 	Manifest::Travel::SetFines *FineDraft(const std::string &regionId);
 
-	// The wage taxes, the venues' fees and terms, and the gates' fares, likewise.
+	// The wage taxes and minimum wages, the venues' fees and terms, and the gates' fares, likewise.
 	std::map<std::string, Trade::SetWageTax> m_taxDrafts;
+	std::map<std::string, Trade::SetMinimumWage> m_wageDrafts;
 	std::map<std::string, std::pair<World::Fees, World::Terms>> m_venueDrafts;
 	std::map<std::string, int> m_fareDrafts;
 

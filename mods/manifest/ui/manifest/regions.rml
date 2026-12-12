@@ -57,6 +57,19 @@
 					</td>
 				</tr>
 				<tr>
+					<td class="setting">[[manifest.regions.wages]]</td>
+					<td><span data-attr-id="'wages-' + i">{{region.wagePercent}}</span>%</td>
+					<td><span data-attr-id="'strike-' + i" data-if="region.strikeEndsDay != 0">[[manifest.regions.strike]]</span></td>
+				</tr>
+				<tr>
+					<td class="setting">[[manifest.regions.minimumWage]]</td>
+					<td><span data-attr-id="'wage-' + i">{{region.minimumWagePercent}}</span>%</td>
+					<td class="actions">
+						<button data-attr-id="'wage-less-' + i" data-if="region.governed" data-event-click="adjustWage(region.regionId, -1)">-</button>
+						<button data-attr-id="'wage-more-' + i" data-if="region.governed" data-event-click="adjustWage(region.regionId, 1)">+</button>
+					</td>
+				</tr>
+				<tr>
 					<td class="setting">[[manifest.regions.fines]]</td>
 					<td><span data-attr-id="'fines-' + i">{{region.finePercent}}</span>%</td>
 					<td class="actions">

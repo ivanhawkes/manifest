@@ -77,6 +77,16 @@ struct SetWageTax
 	int rateBps{0};
 };
 
+// The command by which the principal directing a region's governor sets its minimum wage (D-178), in
+// basis points of the normal one: what its employer pays for each batch it begins from now on, and a
+// company's extraction project there for each hour. It checks as SetWageTax does, the wage at least
+// 10,000 (InvalidQuantity) and at most the tuning's economy.minimumWageMaxBps (RateTooHigh).
+struct SetMinimumWage
+{
+	std::string regionId;
+	int wageBps{0};
+};
+
 // The command by which the principal directing a region's governor sets the rate its employer drives
 // people to work at (D-142), in basis points of the normal one, from the next step. It checks as
 // SetWageTax does, the quota at least 10,000 (InvalidQuantity) and at most the tuning's overwork.maxBps
@@ -124,6 +134,7 @@ inline constexpr std::string_view kPlace = "Manifest.Trade.Place";
 inline constexpr std::string_view kCancel = "Manifest.Trade.Cancel";
 inline constexpr std::string_view kConsign = "Manifest.Trade.Consign";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
+inline constexpr std::string_view kSetMinimumWage = "Manifest.Trade.SetMinimumWage";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";
 inline constexpr std::string_view kSetBasicIncome = "Manifest.Trade.SetBasicIncome";
 inline constexpr std::uint32_t kVersion = 1;

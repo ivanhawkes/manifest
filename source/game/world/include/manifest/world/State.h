@@ -122,6 +122,11 @@ struct Region
 	// within the tuning's bounds, posted to every player and set by its governor.
 	int wageTaxBps{0};
 
+	// The least any employer there may pay for work begun from now on, in basis points of the normal
+	// wage (D-178): kWholeBps, which asks no more than that, to the tuning's economy.minimumWageMaxBps,
+	// posted to every player and set by its governor.
+	int minimumWageBps{static_cast<int>(Core::kWholeBps)};
+
 	// The rate its employer drives people to work at, in basis points of the normal one (D-142):
 	// kWholeBps to the tuning's overwork.maxBps, posted to every player and set by its governor.
 	int quotaBps{static_cast<int>(Core::kWholeBps)};
@@ -703,8 +708,27 @@ struct Production
 	std::int64_t taxCarry{0};
 	std::vector<Opened> opened;
 
+	// What its workers have won by striking, in basis points of the normal wage (D-178): it never
+	// falls.
+	int wageBps{static_cast<int>(Core::kWholeBps)};
+
+	// The first step its workers are back from their last strike; 0 when they have called none.
+	std::uint64_t strikeEndsStep{0};
+
+	// Whole credits, halved as each day ends, so the last few days' count: its sales less the inputs it
+	// bought, and the gross wages it paid.
+	std::int64_t recentGains{0};
+	std::int64_t recentWages{0};
+
 	bool operator==(const Production &) const = default;
 };
+
+// What an employer pays for a batch it begins, in basis points of the normal wage: what its workers
+// have won, or its region's minimum wage when that is more.
+inline int PaidBps(const Region &region, const Production &production)
+{
+	return std::max(region.minimumWageBps, production.wageBps);
+}
 
 // What a need has gone without, in the need's unit, over every interval.
 struct Unmet

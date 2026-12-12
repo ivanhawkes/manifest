@@ -140,6 +140,20 @@ struct BasicIncomeTuning
 	double reserveDays{0.0};
 };
 
+// When a region's workers strike (D-178), judged as each day ends: their employer's gains of late, its
+// sales less its inputs (World::Production), at least gainsBps of the wages it paid, and their
+// happiness below happinessBelow. They stop work, unpaid, for days, win raiseBps more of the normal
+// wage, to mostBps at most, and call no other for restDays after, nor in a world's first restDays.
+struct StrikeTuning
+{
+	int gainsBps{0};
+	double happinessBelow{0.0};
+	std::uint64_t days{0};
+	std::uint64_t restDays{0};
+	int raiseBps{0};
+	int mostBps{0};
+};
+
 // The balance inputs (data/tuning/balance.yaml), named by its file, held to their ranges
 // (docs/content.md, "Tuning").
 struct EconomyTuning
@@ -147,6 +161,10 @@ struct EconomyTuning
 	double intervalSeconds{0.0};
 	WageTaxTuning wageTax;
 	BasicIncomeTuning basicIncome;
+
+	// The most a governor may set its region's minimum wage, in basis points of the normal wage.
+	int minimumWageMaxBps{0};
+	StrikeTuning strikes;
 };
 
 struct NeedDefinition

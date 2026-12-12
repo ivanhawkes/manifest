@@ -1536,3 +1536,130 @@ TEST_CASE("A household eats from the tote it has opened, then opens whole totes 
 	CHECK(Eaten(pantry, "ItemRice", 4.0, 1.5, take) == 0.0);
 	CHECK(pantry.opened == std::vector<World::Opened>{{"ItemBeans", 1.0}, {"ItemRice", 2.5}});
 }
+
+
+TEST_CASE("Unhappy workers strike against an employer that gains far more than it pays, and win a rise")
+{
+	constexpr std::uint64_t kDay = 86'400;
+	ContentSet content = OneBatch();
+	Content::StrikeTuning &strikes = content.tuning.economy.strikes;
+	strikes = {
+	    .gainsBps = 15'000,
+	    .happinessBelow = 50.0,
+	    .days = 1,
+	    .restDays = 1,
+	    .raiseBps = 1'000,
+	    .mostBps = 11'500};
+
+	// The world at the step, its people as happy as given from the start.
+	const auto run = [](Hosted &hosted, double happiness, std::uint64_t step)
+	{
+		hosted.world.Registry()
+		    .get<World::Region>(hosted.identities.Find(Kind::Region, std::string{kBriseisCoast}))
+		    .happiness = happiness;
+		Manifest::Host::ForwardTo(hosted.world, step);
+	};
+	Hosted hosted{content};
+	run(hosted, 20.0, kDay - 1);
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
+	REQUIRE(production.recentWages > 0);
+	REQUIRE(production.recentGains > 2 * production.recentWages);
+	CHECK(production.wageBps == 10'000);
+	CHECK(production.strikeEndsStep == 0);
+
+	// Called as the day ends, for a day: no work is done and no wages are paid.
+	hosted.world.Step();
+	CHECK(production.strikeEndsStep == 2 * kDay);
+	const std::vector<World::Batch> idle = production.batches;
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kBriseisCoast);
+	Hosted loaded{content};
+	loaded.world.Load(hosted.world.Save());
+	Manifest::Host::ForwardTo(hosted.world, 2 * kDay);
+	CHECK(production.batches == idle);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) == households);
+
+	// Saved and loaded as it began, and stepped rather than passed over, it ends the same.
+	loaded.StepTo(2 * kDay);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// Back at work, every batch begun pays a tenth more: 164 credits, and 16.4.
+	Manifest::Host::ForwardTo(hosted.world, 2 * kDay + 1'200);
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].wages == 181);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kBriseisCoast) > households);
+
+	// They rest a day after, strike again for what is left to the most, and then never.
+	Manifest::Host::ForwardTo(hosted.world, 3 * kDay);
+	CHECK(production.wageBps == 11'500);
+	CHECK(production.strikeEndsStep == 4 * kDay);
+	Manifest::Host::ForwardTo(hosted.world, 8 * kDay);
+	CHECK(production.wageBps == 11'500);
+	CHECK(production.strikeEndsStep == 4 * kDay);
+
+	// Happier people do not strike, nor any whose employer gains no more than it should.
+	Hosted content50{content};
+	run(content50, 50.0, 3 * kDay);
+	CHECK(content50.Get<World::Production>(Kind::Employer, kBriseisCoast).strikeEndsStep == 0);
+	strikes.gainsBps = 100'000;
+	Hosted fair{content};
+	run(fair, 20.0, 3 * kDay);
+	CHECK(fair.Get<World::Production>(Kind::Employer, kBriseisCoast).strikeEndsStep == 0);
+}
+
+
+TEST_CASE(
+    "A governor's minimum wage raises what its employer pays, and one that cannot pay makes nothing")
+{
+	using Manifest::Command::Actor;
+	using Manifest::Command::ActorKind;
+	using Manifest::Command::Result;
+	const ContentSet content = OneBatch();
+	const int most = content.tuning.economy.minimumWageMaxBps;
+	Hosted hosted{content};
+	const Actor ada{ActorKind::Principal, "Ada"};
+	REQUIRE(
+	    hosted.Run(
+	        Actor{ActorKind::Administrator, "host"}, Manifest::Company::kProvision,
+	        Manifest::Company::kVersion,
+	        Manifest::Company::Provision{"Ada", "Ada", "Co", "Kestrel"}) == Result::Succeeded);
+	const auto set = [&](std::string_view region, int wageBps)
+	{
+		return hosted.Run(ada, kSetMinimumWage, kVersion, SetMinimumWage{std::string{region}, wageBps});
+	};
+	CHECK(set("RegionNowhere", 12'000) == Result::UnknownTarget);
+	CHECK(set(kBriseisCoast, 12'000) == Result::NotAuthorised);
+	hosted.GovernorOf(kBriseisCoast).principalId = ada.id;
+	CHECK(set(kBriseisCoast, 9'999) == Result::InvalidQuantity);
+	CHECK(set(kBriseisCoast, most + 1) == Result::RateTooHigh);
+
+	// The batch under way keeps its wages; the next pays the fifth more.
+	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
+	REQUIRE(set(kBriseisCoast, 12'000) == Result::Succeeded);
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].wages == 164);
+	hosted.StepTo(700);
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].wages == 197);
+
+	// What its workers have won by striking is paid where it is more.
+	const entt::entity employer = hosted.identities.Find(Kind::Employer, std::string{kBriseisCoast});
+	hosted.world.Registry().get<World::Production>(employer).wageBps = 15'000;
+	hosted.StepTo(1'300);
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].wages == 246);
+
+	// Short of the wages, it begins no batch, and its region's people earn nothing.
+	REQUIRE(set(kBriseisCoast, most) == Result::Succeeded);
+	const entt::entity account =
+	    hosted.identities.Find(Kind::EmployerAccount, std::string{kBriseisCoast});
+	while (!production.batches.empty())
+	{
+		hosted.world.Registry().get<World::Account>(account).balance = 327;
+		hosted.world.Step();
+		REQUIRE(hosted.world.Clock().Step() < 3'600);
+	}
+	hosted.world.Registry().get<World::Account>(account).balance = 328;
+	hosted.world.Step();
+	REQUIRE(production.batches.size() == 1);
+	CHECK(production.batches[0].wages == 328);
+}

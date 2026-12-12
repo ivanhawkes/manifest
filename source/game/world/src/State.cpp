@@ -116,6 +116,8 @@ std::optional<std::string> Broken(const Region &region)
 		return "a region's fatigue is not in [0, 1]";
 	if (region.quotaBps < Core::kWholeBps)
 		return "a region's quota is below the normal rate";
+	if (region.minimumWageBps < Core::kWholeBps)
+		return "a region's minimum wage is below the normal wage";
 	if (region.basicIncome < 0)
 		return "a region's basic income is below 0";
 	if (region.wageTaxBps < 0 || region.wageTaxBps > Core::kWholeBps)
@@ -148,6 +150,8 @@ std::optional<std::string> Broken(const Production &production)
 		return "a production's tax carry is below 0";
 	if (production.taxCarry >= Core::kWholeBps)
 		return "a production's tax carry is a withheld credit or more";
+	if (production.wageBps < Core::kWholeBps || production.recentWages < 0)
+		return "a production's wage is below the normal one, or the wages it paid are below 0";
 	for (auto each = production.opened.begin(); each != production.opened.end(); ++each)
 		if (each->itemId.empty() || !std::isfinite(each->quantity) || each->quantity <= 0.0 ||
 		    (each != production.opened.begin() && std::prev(each)->itemId >= each->itemId))
@@ -962,6 +966,7 @@ void RegisterTypes()
 		    .Field<&Region::health>("health", kSaved)
 		    .Field<&Region::happiness>("happiness", kSaved)
 		    .Field<&Region::wageTaxBps>("wageTaxBps", kSaved)
+		    .Field<&Region::minimumWageBps>("minimumWageBps", kSaved)
 		    .Field<&Region::quotaBps>("quotaBps", kSaved)
 		    .Field<&Region::fatigue>("fatigue", kSaved)
 		    .Field<&Region::basicIncomeOn>("basicIncomeOn", kSaved)
@@ -1079,7 +1084,11 @@ void RegisterTypes()
 		RegisterType<Production>("Manifest.World.Production")
 		    .Field<&Production::batches>("batches", kSaved)
 		    .Field<&Production::taxCarry>("taxCarry", kSaved)
-		    .Field<&Production::opened>("opened", kSaved);
+		    .Field<&Production::opened>("opened", kSaved)
+		    .Field<&Production::wageBps>("wageBps", kSaved)
+		    .Field<&Production::strikeEndsStep>("strikeEndsStep", kSaved)
+		    .Field<&Production::recentGains>("recentGains", kSaved)
+		    .Field<&Production::recentWages>("recentWages", kSaved);
 		RegisterType<Unmet>("Manifest.World.Unmet")
 		    .Field<&Unmet::needId>("needId", kSaved)
 		    .Field<&Unmet::quantity>("quantity", kSaved)

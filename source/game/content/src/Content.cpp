@@ -748,6 +748,9 @@ decltype(ContentSet::routes) RoutesOf(const ContentSet &content, const ScenarioD
 // The longest economic turn: a year of simulation seconds, so its steps fit any count.
 constexpr double kMaxIntervalSeconds = 365.0 * Jettison::Time::kSecondsPerDay;
 
+// The longest strike, and rest after one, in days.
+constexpr std::uint64_t kMostStrikeDays = 365;
+
 // The most a starting balance holds: half the credits' range, so no payment into it overflows.
 constexpr std::int64_t kMaxFunds = std::int64_t{1} << 62;
 
@@ -839,6 +842,16 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "needs 0 <= step <= most <= 1000000, 0 <= needBelow <= enoughAbove <= 1 and reserveDays "
 		    "above "
 		    "0");
+
+		const StrikeTuning &strikes = tuning.economy.strikes;
+		checker.Require(
+		    strikes.gainsBps >= 0 && FiniteNonNegative(strikes.happinessBelow) && strikes.days > 0 &&
+		        strikes.days <= kMostStrikeDays && strikes.restDays <= kMostStrikeDays &&
+		        strikes.raiseBps > 0 && strikes.mostBps >= Core::kWholeBps &&
+		        strikes.raiseBps <= strikes.mostBps,
+		    "economy.strikes",
+		    "needs gainsBps and happinessBelow at least 0, days in [1, 365], restDays at most 365, "
+		    "mostBps at least 10000 and raiseBps in [1, mostBps]");
 
 		checker.Require(!tuning.needs.empty(), "needs", "holds none");
 		std::set<std::string, std::less<>> needs;
@@ -1039,6 +1052,15 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    FiniteWithin(tuning.production.wageShare, 0.0, 1.0) && tuning.production.wageShare < 1.0,
 		    "production.wageShare", "must be in [0, 1)");
+
+		// The normal wage is wageShare of a good's base price, which a raised one is held to at most.
+		checker.Require(
+		    tuning.economy.minimumWageMaxBps >= Core::kWholeBps &&
+		        tuning.production.wageShare *
+		                std::max(tuning.economy.minimumWageMaxBps, tuning.economy.strikes.mostBps) <=
+		            static_cast<double>(Core::kWholeBps),
+		    "economy.minimumWageMaxBps",
+		    "must be at least 10000 and, with strikes.mostBps, leave production.wageShare at most 1");
 		checker.Require(
 		    FiniteWithin(tuning.production.recipeWageShare, 0.0, 1.0), "production.recipeWageShare",
 		    "must be in [0, 1]");

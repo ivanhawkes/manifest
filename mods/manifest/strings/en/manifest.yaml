@@ -180,7 +180,7 @@ manifest:
     apply: Apply
   regions:
     title: "Regions"
-    intro: "How each region's people fare, and the basic income, wage tax and fines its government sets. Your own regions come first. Changes wait for Apply."
+    intro: "How each region's people fare, and the basic income, wage tax, minimum wage and fines its government sets. Your own regions come first. Changes wait for Apply."
     governor: "Governor:"
     ungoverned: "No governor"
     health: "Health:"
@@ -196,6 +196,9 @@ manifest:
     basicIncome: "Basic income"
     amount: "Amount a person a day, in credits"
     tax: "Wage tax, of the gross wage"
+    wages: "Wages paid, of the normal wage"
+    minimumWage: "Minimum wage, of the normal wage"
+    strike: "On strike until day {{region.strikeEndsDay}}"
     price: "For sale at"
     buy: "Buy"
     fines: "Fine for an override, in percent of the standard"

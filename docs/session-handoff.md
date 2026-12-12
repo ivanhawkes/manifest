@@ -51,6 +51,9 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
+- **Done 2026-12-13 (lane B, `l93-strikes`):** [L93](kanban/03-done/economy/p2-ft-l93-strikes-and-a-minimum-wage.md),
+  wages forced up (D-178): an unhappy region's workers strike against an employer gaining far more than it pays, and a
+  governor sets a minimum wage. Best guesses, for the user's review. Five pinned hashes moved by the saved bytes alone.
 - **Done 2026-12-13 (lane D, `small-followups`):** [L95](kanban/03-done/graphical-client/p0-ft-l95-helm-views-and-typed-settings.md),
   the ship drawn and seen from outside at the helm, fixed views its camera file authors (D-180), and the controls
   screen stepping by a hundredth or typed into. No pin moved.
@@ -143,7 +146,7 @@ holds the queued Codex module reviews.
   `fixture_governance`'s and `fixture_development`'s pins moved with the basic income. What such a region lives
   on after its climb is [L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md).
 - **L91 closed (2026-12-13) on the user's rulings:** wages stay fixed as prices rise (strikes and a minimum wage are
-  [L93](kanban/01-to-do/economy/p2-ft-l93-strikes-and-a-minimum-wage.md)), and a region nobody buys from stagnating is
+  [L93](kanban/03-done/economy/p2-ft-l93-strikes-and-a-minimum-wage.md)), and a region nobody buys from stagnating is
   gameplay. Built in lane D, `l91-poor-income`:
   [D-175](decision-ledger.md#d-175), best guesses for the user's review: an AI governor's basic income is paid only
   from what its treasury holds over its reserve, so it no longer spends the reserve and drives the wage tax to half

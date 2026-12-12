@@ -399,7 +399,9 @@ std::string Describe(const Query::RegionView &region)
 	std::string text = std::format(
 	    "\n  {} on {}: {}, population {:.0f}, health {:.1f}, happiness {:.1f}, corruption {}, "
 	    "quota {} bps, "
-	    "fatigue {:.2f}, basic income {} ({} credits a thousand a day), wage tax {} bps, override "
+	    "fatigue {:.2f}, basic income {} ({} credits a thousand a day), wages {} bps of the normal{}, "
+	    "at "
+	    "least {} bps by law, wage tax {} bps, override "
 	    "fine {} bps",
 	    region.regionId, region.planetId,
 	    region.governorId.empty() ? std::string{"open to founding"}
@@ -408,7 +410,10 @@ std::string Describe(const Query::RegionView &region)
 	                                    region.playerGoverned ? ", a player's" : ""),
 	    region.population, region.health, region.happiness,
 	    Jettison::Reflect::EnumName(region.corruption), region.quotaBps, region.fatigue,
-	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageTaxBps, region.overrideFineBps);
+	    OnOff(region.basicIncomeOn), region.basicIncome, region.wageBps,
+	    region.strikeEndsStep != 0 ? std::format(" (on strike until step {})", region.strikeEndsStep)
+	                               : std::string{},
+	    region.minimumWageBps, region.wageTaxBps, region.overrideFineBps);
 	for (const World::Pardon &pardon : region.pardons)
 		text += std::format(
 		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);
@@ -759,6 +764,13 @@ void ManifestConsole::RegisterCommands()
 	    "points of the normal rate of work, at a cost to its people's happiness and health; the "
 	    "principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandQuota(arguments); });
+	RegisterCommand(
+	    "wage",
+	    "wage [principal] <region> <wage bps>: queues a governor's minimum wage for its region, in "
+	    "basis "
+	    "points of the normal wage, paid for work begun from then on; the principal only when not "
+	    "connected",
+	    2, 3, [this](Arguments arguments) { return CommandWage(arguments); });
 	RegisterCommand(
 	    "income",
 	    "income [principal] <region> <on|off> <credits>: queues a governor's basic income for its "
@@ -1721,6 +1733,20 @@ std::string ManifestConsole::CommandQuota(Arguments arguments)
 	    arguments, 0, Trade::kSetQuota, Trade::kVersion,
 	    Encode(
 	        Trade::SetQuota{
+	            o[0], static_cast<int>(ParseCount(
+	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
+	        Trade::kVersion));
+}
+
+
+std::string ManifestConsole::CommandWage(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 2> kNames{"region", "wage bps"};
+	const Arguments o = Operands(arguments, 0, "wage", kNames, 0);
+	return Queue(
+	    arguments, 0, Trade::kSetMinimumWage, Trade::kVersion,
+	    Encode(
+	        Trade::SetMinimumWage{
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Trade::kVersion));

@@ -86,14 +86,15 @@ constexpr double kPerThousand = 1'000.0;
 
 // What a press moves a venue's charges by: a fee by a tenth of itself, at least a credit, and the
 // interest on its arrears by a percent; its priority premium and a gate's fare by ten percent; and a
-// region's wage tax by one. The world refuses a rate past its tuning's; the screen goes no further than
-// kMostRateBps.
+// region's wage tax by one and its minimum wage by five. The world refuses a rate past its tuning's;
+// the screen goes no further than kMostRateBps.
 constexpr std::int64_t kFeeTenth = 10;
 constexpr int kPercentBps = static_cast<int>(kBpsPerPercent);
 constexpr int kArrearsStepBps = kPercentBps;
 constexpr int kPremiumStepBps = 10 * kPercentBps;
 constexpr int kFareStepBps = 10 * kPercentBps;
 constexpr int kTaxStepBps = kPercentBps;
+constexpr int kWageStepBps = 5 * kPercentBps;
 constexpr int kMostRateBps = 100'000;
 
 // What a press moves a tender's bid, or the influence paid with it, by: a percent of its budget, at
@@ -312,6 +313,9 @@ void RegisterTypes()
 		    .Field<&RegionRow::treasury>("treasury", kSaved)
 		    .Field<&RegionRow::finePercent>("finePercent", kSaved)
 		    .Field<&RegionRow::taxPercent>("taxPercent", kSaved)
+		    .Field<&RegionRow::wagePercent>("wagePercent", kSaved)
+		    .Field<&RegionRow::minimumWagePercent>("minimumWagePercent", kSaved)
+		    .Field<&RegionRow::strikeEndsDay>("strikeEndsDay", kSaved)
 		    .Field<&RegionRow::owed>("owed", kSaved)
 		    .Field<&RegionRow::forgiven>("forgiven", kSaved)
 		    .Field<&RegionRow::edited>("edited", kSaved);
@@ -815,6 +819,20 @@ void ClientModel::MakeScreen()
 			}
 		}
 		row.taxPercent = taxBps / kPercentBps;
+		int minimumWageBps = region.minimumWageBps;
+		if (const auto draft = m_wageDrafts.find(region.regionId); draft != m_wageDrafts.end())
+		{
+			if (!row.governed || draft->second.wageBps == region.minimumWageBps)
+				m_wageDrafts.erase(draft);
+			else
+			{
+				minimumWageBps = draft->second.wageBps;
+				row.edited = true;
+			}
+		}
+		row.wagePercent = region.wageBps / kPercentBps;
+		row.minimumWagePercent = minimumWageBps / kPercentBps;
+		row.strikeEndsDay = region.strikeEndsStep != 0 ? DayOf(region.strikeEndsStep, step) : 0;
 		for (const Query::FineOwed &owed : region.owed)
 			row.owed.push_back({owed.companyId, owed.credits});
 		for (const World::Pardon &pardon : region.pardons)
@@ -1803,16 +1821,21 @@ Receipt ClientModel::ApplyRegion(const std::string &regionId)
 	const auto income = m_incomeDrafts.find(regionId);
 	const auto fines = m_fineDrafts.find(regionId);
 	const auto tax = m_taxDrafts.find(regionId);
+	const auto wage = m_wageDrafts.find(regionId);
 	const bool incomeLast = income != m_incomeDrafts.end();
-	if (!incomeLast && fines == m_fineDrafts.end() && tax == m_taxDrafts.end())
+	const bool finesLast = !incomeLast && fines != m_fineDrafts.end();
+	const bool taxLast = !incomeLast && !finesLast && tax != m_taxDrafts.end();
+	if (!incomeLast && !finesLast && !taxLast && wage == m_wageDrafts.end())
 		return Refuse(Result::UnknownTarget);
 
 	// The last sent is the one the screen waits on.
 	Receipt receipt{Receipt::Status::Refused, Result::UnknownTarget};
-	if (tax != m_taxDrafts.end())
+	if (wage != m_wageDrafts.end())
 		receipt = Send(
-		    Trade::kSetWageTax, Trade::kVersion, tax->second,
-		    !incomeLast && fines == m_fineDrafts.end());
+		    Trade::kSetMinimumWage, Trade::kVersion, wage->second,
+		    !incomeLast && !finesLast && !taxLast);
+	if (tax != m_taxDrafts.end())
+		receipt = Send(Trade::kSetWageTax, Trade::kVersion, tax->second, taxLast);
 	if (fines != m_fineDrafts.end())
 		receipt =
 		    Send(Manifest::Travel::kSetFines, Manifest::Travel::kVersion, fines->second, !incomeLast);
@@ -1857,6 +1880,20 @@ void ClientModel::AdjustTax(const std::string &regionId, std::int64_t steps)
 	        .first->second;
 	draft.rateBps =
 	    std::clamp<int>(draft.rateBps + static_cast<int>(steps) * kTaxStepBps, 0, kMostRateBps);
+}
+
+
+void ClientModel::AdjustWage(const std::string &regionId, std::int64_t steps)
+{
+	const auto region = std::ranges::find(m_snapshot.regions, regionId, &Query::RegionView::regionId);
+	if (region == m_snapshot.regions.end() || !region->treasury)
+		return;
+	Trade::SetMinimumWage &draft =
+	    m_wageDrafts.try_emplace(regionId, Trade::SetMinimumWage{regionId, region->minimumWageBps})
+	        .first->second;
+	draft.wageBps = std::clamp<int>(
+	    draft.wageBps + static_cast<int>(steps) * kWageStepBps, kFullPercent * kPercentBps,
+	    kMostRateBps);
 }
 
 
