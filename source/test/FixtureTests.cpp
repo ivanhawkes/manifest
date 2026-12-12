@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -2883,4 +2884,72 @@ TEST_CASE(
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
 	CHECK(hosted.world.StateHash() == 0xe22a3d1d572931d7ULL);
+}
+
+
+// L79's climb (docs/economy.md#ranks): Glaukos East, at the first rank of each of its six developments,
+// served by two of the world's own traders and no player, climbs to the last. The climb scenario makes
+// the ranks' goods at Jorvik, where the region buys its upkeep, so the traders buy what each tender
+// calls for there and deliver it; in the stargates world they haul them from the stations that make
+// them.
+TEST_CASE(
+    "A region the world's own traders serve climbs from its first rank to its last with no player")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr int kLastRank = 5;
+	constexpr std::uint64_t kMostDays = 120;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_CLIMB_OVERLAY}, "climb"};
+
+	// Fixture bootstrap: the traders' capital in a world under way, enough for a rank's largest lot and
+	// under the three times a region's price at which one buys it, which would end its AI's tenders.
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 150'000);
+	const entt::registry &registry = hosted.world.Registry();
+	const auto &knowledge = registry.get<const World::Knowledge>(
+	    hosted.services.identities.Find(Kind::Region, std::string{kEast}));
+	REQUIRE(knowledge.skills.size() == 6);
+	const auto climbed = [&]
+	{
+		return std::ranges::all_of(
+		    knowledge.skills, [](const World::SkillRank &skill) { return skill.rank == kLastRank; });
+	};
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	std::set<std::string> suppliers;
+	std::uint64_t days = 0;
+	while (!climbed() && days < kMostDays)
+	{
+		ForwardTo(hosted, first + ++days * day);
+		for (const auto [entity, tender] : registry.view<const World::Tender>().each())
+			if (tender.regionId == kEast && !tender.projectId.empty() &&
+			    tender.state == World::TenderState::Fulfilled)
+				suppliers.insert(tender.companyId);
+	}
+	CHECK(climbed());
+
+	// One rank at a time, each worked its two days after its goods are in: 24 ranks, more than 48 days.
+	CHECK(days > 48);
+
+	// Kept up all the way, its upkeep bought at Jorvik.
+	for (const World::SkillRank &skill : knowledge.skills)
+		CHECK(skill.kept >= hosted.services.fleet.Content().tuning.ranks.climbKept);
+
+	// Still the AI's: no trader bought it.
+	CHECK(
+	    registry
+	        .get<const World::Region>(hosted.services.identities.Find(Kind::Region, std::string{kEast}))
+	        .governorId == "OrganisationGlaukosEastCouncil");
+
+	// Every contract went to the world's own traders.
+	REQUIRE_FALSE(suppliers.empty());
+	const auto npc = [&](const std::string &companyId)
+	{
+		const World::Identities &identities = hosted.services.identities;
+		const auto &company =
+		    registry.get<const World::Company>(identities.Find(Kind::Company, companyId));
+		return registry
+		    .get<const World::Principal>(identities.Find(Kind::Principal, company.principalId))
+		    .npc;
+	};
+	CHECK(std::ranges::all_of(suppliers, npc));
 }
