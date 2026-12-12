@@ -105,6 +105,7 @@ The 24 kinds, and where each ID comes from:
 | `Concession` | issued `Concession<n>`, kept in the `Concession` on its region's entity: no entity of its own | a port built on a frontier region ([economy](economy.md#frontier-concessions-and-extraction)) |
 | `Extraction` | issued `Extraction<n>` | starting an extraction project |
 | `Colony` | issued `Colony<n>` | starting a company's colony ([economy](economy.md#a-companys-colony)) |
+| `Expedition` | issued `Expedition<n>` | funding a stargate expedition ([space plan](space-plan.md#settled-rules-l09)) |
 | `Clock` | `Running` (`World::kRunningClockId`), one | the first running-time observation |
 
 `Identities::Issue` counts each issued kind up from 1, skips an ID the kind already holds, and never
@@ -129,6 +130,8 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | a region | `Region`, `Knowledge`, `Facilities`, `Development`, `Fines`, `Deposits`, `Concession`, `Acquired` | planet, civilisation, governor, population, health, happiness, wage-tax rate, corruption; skills and recipes; facilities; a player governor's development policy; its override fine rate and the fines it forgave; whether it is frontier, its concession's published term and its reserves; its concession, once granted; the company that last gained it and the step | [governance](governance.md), [economy](economy.md) |
 | an extraction project | `Extraction`, `Stock` | its company, region and venue, phase, what is on the surface, in transit and received, its robots; its equipment while it is delivered | [economy](economy.md#frontier-concessions-and-extraction) |
 | a colony | `Colony`, `Stock` | its company, region and name, phase, and its households' short intervals at the last day's end; its goods while they are delivered | [economy](economy.md#a-companys-colony) |
+| a stargate expedition | `Expedition`, `Stock`; its carrier's `Sim::Transform` and `Sim::InFrame` | its company, origin venue and jump point, target system and jump point, phase, the credits held, the step its origin gate's work began, its launch's frozen terms and its arrival on the running clock; its equipment while it is delivered; in flight and commissioning, where its carrier is | [space plan](space-plan.md#settled-rules-l09) |
+| a joined stargate pair | Jettison's `Transit::Link` | its two jump points, each a system's frame and a name, and the seconds to cross it | [space: routes](space.md#routes) |
 | the running clock | `RunningClock` | the milliseconds the server has run the world | [persistence](persistence.md#the-running-clock) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |

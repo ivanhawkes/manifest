@@ -308,6 +308,13 @@ The credits a resting buy [order](#order) holds back from its owner's account to
 still fill, fees included; what is left returns when the order leaves the book. See [orders, brokers
 and market observations](trading.md).
 
+### Expedition
+
+A company's project to open a stargate pair (`World::Expedition`): funded, its equipment delivered
+at its origin and its origin gate worked, its carrier flown on the [running clock](#running-clock) to
+a jump point of another system and commissioned there, and its pair then joined as one link. See
+[space plan: settled rules](space-plan.md#settled-rules-l09).
+
 ### Extraction project
 
 A company's project in a frontier region (`World::Extraction`), started by delivering its equipment, that

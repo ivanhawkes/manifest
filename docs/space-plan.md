@@ -11,7 +11,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 
 | Task | What it delivers |
 | --- | --- |
-| [L09](kanban/02-in-progress/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
+| [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
 | [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
 | [L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
 | [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
@@ -29,7 +29,7 @@ whoever owns a gate controls who may use it.
 
 <a id="l09"></a><a id="l10"></a><a id="l11"></a><a id="l12"></a>
 
-The tasks build it in this order: the rules and the parts they need ([L09](kanban/02-in-progress/space/p2-ft-l09-stargate-expedition-rules.md)),
+The tasks build it in this order: the rules and the parts they need ([L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)),
 one pair to a system that exists but has no lane ([L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md)), rival pairs
 ([L11](kanban/01-to-do/space/p2-ft-l11-rival-connections.md)), then systems generated during play
 ([L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md)). The direction is [D-017](decision-ledger.md#d-017).
@@ -56,6 +56,34 @@ granting resource rights are separate operations. The gate grants no planet, set
 does not start the 72-hour exploitation term of a [concession](glossary.md#concession), which still
 starts at an operational spaceport ([planetary development](planetary-development-plan.md),
 [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)).
+
+### Settled rules (L09)
+
+The lead's rules of 2026-12-12 ([D-163](decision-ledger.md#d-163)), proposed by the engine lane from
+the selected rules above, settle what they left open. The numbers are best guesses for balance
+testing, in `balance.yaml`'s `expeditions`; what [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)
+built and what it leaves to [L10](kanban/01-to-do/space/p2-ft-l10-a-fixed-gate-pair.md) is in its card.
+
+| Item | Rule |
+| --- | --- |
+| Sponsor | A government (its region's treasury, public assets) or a company (its own credits, company assets). One expedition delivers one pair to one target. |
+| Quote | Fixed at funding: the pair's services, 4,000,000 credits. Its equipment is the sponsor's own, delivered by its ships and bought at the market, as a port's goods are, so the quote holds no goods (an adjustment of the proposal's 6 million, which counted some 2 million of goods the sponsor buys anyway). |
+| Reserve | The services less the mobilisation, and a 10% contingency of them, held whole at funding from the sponsor's account, refused all or nothing if it cannot hold them, and spendable on nothing else. |
+| Mobilisation | 5% of the services, charged at funding and never refunded, as a port's `mobilisationBps` is. |
+| Payment | The services are paid from the reserve as the origin gate is finished, at launch, and the contingency released; paid is spent. A payment the reserve cannot cover pauses the project until the sponsor raises the cap by an explicit command; nothing is borrowed. |
+| Equipment | Both gates' kits and the carrier, one list delivered at the origin venue: 1,200 totes of steel, 350 of machinery, 110 of electronics, 80 of robots, 120 of titanium, 40 of copper wire and 200 of fusion pellets (each kit 600 steel, 150 machinery, 40 electronics, 40 robots and 60 titanium; the remote's with 20 electronics and 40 copper wire more, its controls and power; the carrier 200 fusion pellets, its drive's charge, 50 machinery and 10 electronics). All in, it is consumed: committed, neither the sponsor's stock nor counted at the target. One way: the carrier is part of the remote gate, with no salvage. |
+| Construction | The origin gate is worked 7 simulation days once the equipment is in (as a port's `workDays`), the remote kit packed alongside. Both within 45 days of funding, or the project pauses for the sponsor's extension, with no penalty beyond the time. |
+| Public procurement | A government tenders the equipment through the existing tender rules; the gates stay public assets, never the governor's company's. |
+| Cancellation before launch | Releases the unspent reserve; the mobilisation, paid services and delivered goods stay spent or the sponsor's; awarded tenders keep their obligations. None after launch. |
+| Launch | All or nothing: the origin gate worked, the equipment in, the services paid; the target another system with no gate of this pair. |
+| Flight | Light years × 6 running hours, from the galaxy positions: an FTL multiple of 8,766 (a light year an hour of the fiction) at a pacing of 1/6. Frozen at launch: origin, target, distance, multiple, pacing, the convention's version and the quote. A target is at least 0.01 light years away, a minute of flight, so none arrives in the step it launches; zero distance, a non-finite value, a multiple of 1 or less, a pacing of 0 or less and an unknown system are refused. |
+| Running time | The world's running clock (L06, [D-160](decision-ledger.md#d-160)): shutdown consumes none, a disconnected client pauses none, fast stepping adds none. Arrival falls due with an observation and is applied once, in its step. |
+| Arrival | Saved apart from opening. The carrier comes out at the target's gate site, a jump point its record has, through no gate and no lane (Jettison's `Transit::ComeOut`). |
+| Commissioning | From arrival, while its equipment can operate (no fault in L09, so at once): 2 running hours, quoted before launch; a shutdown pauses it, done work is kept across a restart, with no second kit. |
+| Opening | Ready once worked; open in the first step both gates are ready, the origin gate commissioned and in no outage; ready with the origin unavailable is Blocked, shown, and opens when it is ready. The pair is joined as a Jettison `Transit::Link` between the two jump points in the step and the command that open it, so a save, a journal batch and a replay hold both or neither, at the galaxy's 6 minutes and 110 credits a light year ([D-130](decision-ledger.md#d-130)). Journeys under way keep their exits. |
+| Ownership and fees | The sponsor owns both gates. Each gate's fare scale is 0.1 to 3 times the lane's toll, set by its owner ([D-132](decision-ledger.md#d-132)), 20% of a company owner's tolls to the regions below ([D-143](decision-ledger.md#d-143)). The owner may refuse any company by a saved ban list a gate, a reason NPC traders and route queries see. |
+| The protected return | At admission the outward and return fees are quoted at the two gates' fares and reserved from the ship's company, the outward charged as the crossing commits. The right is the ship's and the pair's, saved with its visit, with no expiry while it stays; its first departure closes it: back through the pair at the held fee whatever the fare or ban, or out another way releasing it. A return mints no right; an arrival the other way mints one for its own way back. The carrier holds none. |
+| Operating supplies | Each crossing consumes 1 tote of deuterium pellets for each 5 light years of the lane, rounded up, at least 1, from the departure gate's store at the venue its planet's gate serves, which its owner stocks as cargo; no idle upkeep. At admission the return gate reserves the return's pellets, never promised twice. A shortage stops new admissions only. An outage (an operator's or a test's; no random faults) blocks crossing visibly and keeps every right, fee and reservation; closure refuses new admissions and honours accepted passages and returns; dismantling is not in L09. |
 
 ### An expedition's life
 
@@ -140,14 +168,14 @@ The launch terms are saved and frozen: origin and destination, distance, FTL mul
 unit convention's version and the quoted duration. A later change of settings applies to later
 launches only. Invalid terms are refused: values that are not finite, an FTL multiple of one or
 less, a pacing or duration of zero or less, an unknown system. Twice the distance takes twice the
-time; no clamp or fixed wait replaces that. The zero-distance case must be specified, so that it
-cannot open a second system at once.
+time; no clamp or fixed wait replaces that. A target nearer than the least distance is refused
+([settled rules](#settled-rules-l09)), so none opens a second system at once.
 
 ### Running time
 
 An expedition, like the exploitation term, counts server-running time: time the server is up,
-observed by the host and recorded with the world. No running-time clock exists in Manifest today;
-the same bridge is needed by [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md).
+observed by the host and recorded with the world: the running clock L06 built
+([D-160](decision-ledger.md#d-160)).
 
 - Shutdown consumes no flight time; disconnection does not pause it.
 - Wall-clock reads stay out of deterministic systems and replay. The host records elapsed
@@ -204,13 +232,13 @@ sequenceDiagram
   through disconnection and recovery.
 - The expedition carrier is not traffic and gets no return.
 
-Fee amounts, and the detailed quote and acceptance checks, are open. Fees are whole
+The fee amounts and the quote are the [settled rules](#settled-rules-l09)'. Fees are whole
 [credits](glossary.md#credit), on the existing ledger.
 
 ### Operating supplies, outages and closure
 
-Each crossing consumes energy and supplies; idle upkeep is deferred. The goods, quantities and
-recipes are open.
+Each crossing consumes energy and supplies; idle upkeep is deferred. The goods and quantities are
+the [settled rules](#settled-rules-l09)'.
 
 - **Reservation.** At admission the owner reserves the physical supplies the protected return will
   need, until the visit closes. They must exist, and cannot be promised to two ships. The
@@ -246,12 +274,11 @@ affordable or profitable has not been measured.
 
 ### Open questions
 
-- Equipment recipes, quantities, credit costs and origin construction time.
 - Post-launch cancellation, recall, failure and salvage; competing expeditions to one target.
 - A per-system gate limit, gate-site placement, retargeting, and delivering gate equipment through
   an existing network.
 - Joint ownership, selling one gate of a pair, transferring ships or gates, repair and compensation.
-- When a target system is generated and revealed, and the zero-distance case.
+- When a target system is generated and revealed.
 - No random losses, combat or guaranteed exclusivity are selected.
 
 ### What the space module gives it, and the gaps
@@ -259,26 +286,22 @@ affordable or profitable has not been measured.
 The parts are Manifest's `space` module since the space extraction; Jettison keeps only the
 neutral transit parts ([Jettison's transit](../../jettison/docs/transit.md)). A gap below is
 Manifest's to close unless it is a reusable engine seam, which goes to Jettison with a consumer
-of its own there.
+of its own there. L09 closed the flight, arrival, pair and added-lane gaps (its card).
 
 | Mechanic | What exists | The gap |
 | --- | --- | --- |
-| Distance | `GalaxySystem::position`, in light years (`Galaxy.h`) | None for the quote. |
-| Travel where no lane leads | `PlotRoute` and `EnterLane` need a lane (`Routes.h`, `Lanes.h`) | An expedition is not a lane journey: a new running-time movement of Manifest's own. |
-| Arrival over running time | A lane's transit is in simulation steps (`OnLane`) | A running-time clock and arrival events from the host (see [running time](#running-time)). |
 | Owner's fees and refusals | `TollRule`'s `refuses` and `charge` are given the registry, the ship and the toll (`Gates.h`) | The rule is not told which gate or lane, so it cannot apply one owner's policy; tolls are one galaxy-wide rate a light year. |
-| A fixed pair | A `JumpLane` joins two jump points, and `Resolve` lets a jump point end only one lane (`Galaxy.h`) | Making, delivering and activating the pair at once, and recovering it. |
-| A lane added while running | `LaneTravel::SetGalaxy` sets the galaxy whole | Adding a lane or a system without disturbing journeys on the others. |
-| Another gate in a system | `Gates::DefineStarSystem` refuses a system defined twice, and `MakeGates` makes a system's gates once, together (`Gates.h`); so does `Space::DefineStarSystem` for its frame (`StarSystemFrame.h`) | Adding a jump point and its gate to a defined system, keeping the existing ones and their saved state. |
+| Crossing a joined pair | `ExitThrough` and `PlotRoute` given the registry take in the joined links (`Galaxy.h`, `Routes.h`) | The gates and lanes (`Gates.cpp`, `Lanes.cpp`) still look a jump point up in the galaxy alone, the pair's gates have no `GateFare`, and travel's routes are content's, planned at load (`Content::RoutesTo`). |
+| Another gate in a system | `Gates::DefineStarSystem` refuses a system defined twice, and `MakeGates` makes a system's gates once, together (`Gates.h`); so does `Space::DefineStarSystem` for its frame (`StarSystemFrame.h`), and Jettison's `DefineFrame` refuses a frame twice | A gate site is authored in its system's record, a jump point no lane ends at (L09's `GateAriadneFrontier` and `GateZeliaFrontier`); one added at run time, or a generated system (L12), needs a frame and its gates added while the world runs. |
 
 ### Acceptance
 
-The tests each task must add. None has run.
+The tests each task must add. L09's are in its card.
 
 - [ ] Two systems that exist, plus one with no lane; then a generated target added, and a rival
       pair into a system already connected.
 - [ ] A government and a company fund expeditions without mixing accounts.
-- [ ] Launch refused, all or nothing, for missing equipment or funds, or an uncommissioned origin
+- [x] Launch refused, all or nothing, for missing equipment or funds, or an uncommissioned origin
       gate.
 - [ ] The budget reserved and paid without double spending; an overrun waits for an explicit
       increase; a launched mission needs no top-up.
