@@ -159,14 +159,12 @@ class Forged final : public Jettison::Sim::WorldService
 };
 
 
-ActorLedger Ledger(
-    const std::string &id, std::uint64_t next, std::uint64_t floor, std::vector<Request> pending = {})
+ActorLedger Ledger(const std::string &id, std::uint64_t next, std::uint64_t floor)
 {
 	ActorLedger ledger;
 	ledger.id = id;
 	ledger.next = next;
 	ledger.floor = floor;
-	ledger.pending = std::move(pending);
 	return ledger;
 }
 
@@ -358,15 +356,19 @@ TEST_CASE("A save keeps pending requests, progress and results, and the loaded w
 	hosted.Populate();
 	hosted.Send(kAda, 1, 10);
 	hosted.world.Step();
-	hosted.Send(kAda, 2, 20);
+	const Receipt queued = hosted.Send(kAda, 2, 20);
 	hosted.Send(kBea, 1, -1000);
+	CHECK(hosted.Send(kAda, 2, 20).order == queued.order);
 	const std::vector<std::byte> save = hosted.world.Save();
 
 	Hosted loaded;
 	loaded.world.Load(save);
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	CHECK(loaded.requests.NextSequence(kAda) == 3);
-	CHECK(loaded.Send(kAda, 2, 20).status == Status::Queued);
+	const Receipt retried = loaded.Send(kAda, 2, 20);
+	CHECK(retried.status == Status::Queued);
+	CHECK(retried.order == queued.order);
+	CHECK(loaded.Send(kAda, 2, 21).result == Result::RequestConflict);
 	CHECK(loaded.world.Commands().Pending().size() == 2);
 
 	hosted.world.Step();
@@ -408,6 +410,75 @@ TEST_CASE("A replay of the recorded requests rebuilds the world and its ledger w
 }
 
 
+TEST_CASE("A replay from a save with requests pending runs each once")
+{
+	Hosted hosted;
+	hosted.Populate();
+	hosted.Send(kAda, 1, 10);
+	hosted.world.Step();
+	hosted.Send(kAda, 2, 20);
+	hosted.Send(kBea, 1, -30);
+	const std::vector<std::byte> start = hosted.world.Save();
+	hosted.world.SetRecording(true);
+	hosted.world.Step();
+	hosted.Send(kBea, 2, 5);
+	hosted.world.Step();
+
+	// The pending requests are in the save's queue and recorded too, as a journal over its snapshot
+	// has them.
+	Hosted replayed;
+	replayed.world.Load(start);
+	for (std::uint64_t step = 1; step < 3; ++step)
+	{
+		for (const Jettison::Sim::AppliedCommand &applied : hosted.world.Recorded())
+			if (applied.step == step)
+				replayed.world.Commands().Push(applied.command);
+		replayed.world.Step();
+	}
+	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
+	CHECK(replayed.Balance() == 105);
+	CHECK(replayed.requests.NextSequence(kBea) == 3);
+	CHECK(replayed.Send(kAda, 2, 20).order == 2);
+}
+
+
+TEST_CASE("A queue at the global limit saves, answers each retry once and runs each request once")
+{
+	Hosted hosted;
+	hosted.Populate();
+	const std::vector<std::byte> audit = BinaryArchive::Write(Audit{"x"}, FormatVersion{1});
+	auto admit = [&](Hosted &target, std::size_t actor, std::uint64_t sequence)
+	{
+		const Actor host{ActorKind::Administrator, "Host" + std::to_string(actor)};
+		return target.requests.Admit(target.world, host, sequence, "Test.Audit", 1, audit);
+	};
+	constexpr std::size_t kActors = kQueueCapacity / kPendingPerActor;
+	for (std::uint64_t sequence = 1; sequence <= kPendingPerActor; ++sequence)
+		for (std::size_t actor = 0; actor < kActors; ++actor)
+			REQUIRE(admit(hosted, actor, sequence).status == Status::Queued);
+	CHECK(hosted.Send(kAda, 1, 1).result == Result::QueueFull);
+	const Receipt before = admit(hosted, 3, 7);
+	CHECK(before.status == Status::Queued);
+	CHECK(before.order == 6 * kActors + 4);
+
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	const Receipt after = admit(loaded, 3, 7);
+	CHECK(after.status == Status::Queued);
+	CHECK(after.order == before.order);
+	CHECK(loaded.world.Commands().Pending().size() == kQueueCapacity);
+	CHECK(loaded.Send(kAda, 1, 1).result == Result::QueueFull);
+
+	loaded.world.Step();
+	CHECK(loaded.world.Commands().Pending().empty());
+	const Receipt ran = admit(loaded, 3, 7);
+	CHECK(ran.status == Status::Completed);
+	CHECK(ran.order == before.order);
+	CHECK(admit(loaded, 3, kPendingPerActor + 1).status == Status::Queued);
+	CHECK(loaded.world.Commands().Pending().size() == 1);
+}
+
+
 TEST_CASE("A request its ledger cannot have admitted stops the step")
 {
 	Hosted hosted;
@@ -422,16 +493,24 @@ TEST_CASE("A saved ledger that breaks its rules does not load")
 	Hosted hosted;
 	hosted.Populate();
 	const std::uint64_t before = hosted.world.StateHash();
-	auto refused = [&](RequestLedger ledger)
+	auto refused = [&](RequestLedger ledger, const std::vector<Request> &queue = {})
 	{
 		CHECK_THROWS_AS(
-		    hosted.world.Load(ForgedSave(std::move(ledger))), Jettison::Serialise::FormatError);
+		    hosted.world.Load(ForgedSave(std::move(ledger), queue)), Jettison::Serialise::FormatError);
 		CHECK(hosted.world.StateHash() == before);
 	};
 	refused({0, {Ledger("Ada", 1, 0)}});
 	refused({0, {Ledger("Ada", 3, 1)}});
-	refused({0, {Ledger("Ada", 2, 1, {Queued("Ada", 1, 1)})}});
-	refused({1, {Ledger("Ada", 2, 1, {Queued("Bea", 1, 1)})}});
+	refused({1, {Ledger("Ada", kPendingPerActor + 2, 1)}});
+	refused({0, {Ledger("Ada", 2, 1)}}, {Queued("Ada", 1, 1)});
+	refused({1, {Ledger("Ada", 2, 1)}}, {Queued("Bea", 1, 1)});
+	refused({1, {Ledger("Ada", 2, 1)}}, {Queued("Ada", 2, 1)});
+	ActorLedger another = Ledger("Ada", 2, 1);
+	another.completed.push_back({Queued("Bea", 1, 1)});
+	refused({1, {another}});
+	ActorLedger past = Ledger("Ada", 1, 1);
+	past.completed.push_back({Queued("Ada", 1, 1)});
+	refused({1, {past}});
 	refused({0, {Ledger("Ada", 1, 1), Ledger("Ada", 1, 1)}});
 }
 
@@ -470,7 +549,7 @@ TEST_CASE("A save whose queue is not its ledger's pending requests, in order, do
 }
 
 
-TEST_CASE("A saved ledger whose pending requests the step could not run does not load")
+TEST_CASE("A save whose queued requests the step could not run does not load")
 {
 	Hosted hosted;
 	hosted.Populate();
@@ -483,20 +562,18 @@ TEST_CASE("A saved ledger whose pending requests the step could not run does not
 		return request;
 	};
 
-	// The queue in global order, but Ada's ledger holds her second request before her first.
+	// The queue in global order, but her second request before her first.
 	const Request first = granting(Queued("Ada", 1, 2));
 	const Request second = granting(Queued("Ada", 2, 1));
 
-	// A Grant whose payload is empty, in the queue and the ledger alike, and one over the limit.
+	// A Grant whose payload is empty, and one over the limit.
 	const Request empty = Queued("Ada", 1, 1);
 	Request large = granting(Queued("Ada", 1, 1));
 	large.payload.resize(kMaxPayloadBytes + 1);
 	for (const auto &[save, problem] :
-	     {std::pair{
-	          ForgedSave({2, {Ledger("Ada", 3, 1, {first, second})}}, {second, first}),
-	          "out of admission's order"},
-	      std::pair{ForgedSave({1, {Ledger("Ada", 2, 1, {empty})}}, {empty}), "cannot read"},
-	      std::pair{ForgedSave({1, {Ledger("Ada", 2, 1, {large})}}, {large}), "payload limit"},
+	     {std::pair{ForgedSave({2, {Ledger("Ada", 3, 1)}}, {second, first}), "queued out of order"},
+	      std::pair{ForgedSave({1, {Ledger("Ada", 2, 1)}}, {empty}), "cannot read"},
+	      std::pair{ForgedSave({1, {Ledger("Ada", 2, 1)}}, {large}), "payload limit"},
 	      std::pair{ForgedSave({0, {}}, std::vector<Request>(kQueueCapacity + 1, first)), "its limit"}})
 	{
 		CHECK_THROWS_WITH_AS(

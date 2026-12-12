@@ -138,7 +138,8 @@ struct Completed
 };
 
 // One actor's progress: every sequence below `next` has been admitted, those from `floor` are
-// completed (oldest first) then pending, and those below `floor` are pruned, refused as too old.
+// completed (oldest first) then pending, and those below `floor` are pruned, refused as too old. The
+// world's queue alone holds the pending requests.
 struct ActorLedger
 {
 	ActorKind kind{ActorKind::Principal};
@@ -148,7 +149,6 @@ struct ActorLedger
 
 	// A deque, as each completion past retention drops the oldest.
 	std::deque<Completed> completed;
-	std::vector<Request> pending;
 };
 
 // The saved part of Requests.

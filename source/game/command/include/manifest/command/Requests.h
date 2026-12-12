@@ -67,7 +67,8 @@ enum class Newcomers
 // The one admission path into the world and the ledger of every actor's requests
 // (docs/world.md, "Admission" and "Retries and the ledger"). Admission checks the actor, the command
 // and the sequence, assigns the next global order and queues the request on the world, so it runs at
-// the start of the next step in admission order. Running it rechecks nothing admission promised: its
+// the start of the next step in admission order. The queue holds a pending request; the ledger, its
+// actor's progress and completed requests. Running it rechecks nothing admission promised: its
 // command's handler checks the world as it then is. The ledger is saved; the handlers are registered
 // again at start-up, as the world's are.
 class Requests final : public Jettison::Sim::WorldService
@@ -166,8 +167,9 @@ class Requests final : public Jettison::Sim::WorldService
 
 	void Save(Jettison::Serialise::BinaryWriter &writer) const override;
 
-	// Fails the save for a ledger that breaks its own rules or the limits, or whose pending requests
-	// are not exactly the queued ones, in the order admission gave them.
+	// Fails the save for a ledger that breaks its own rules or the limits, or a queue that does not
+	// hold exactly every actor's pending sequences, in sequence and admission's order, each one a
+	// payload its command can read.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;

@@ -57,8 +57,8 @@ sequence. [Admission](glossary.md#admission) checks it, gives it the next global
 it; the [receipt](glossary.md#receipt) says it was queued, already completed, or refused and why.
 
 **Request ledger.** The [request ledger](glossary.md#request-ledger) is the `Requests` service's
-saved record of every actor's progress: the next sequence, the pending requests, and the last 256
-completed ones with their results. It is what makes a retry safe.
+saved record of every actor's progress: the next sequence and the last 256 completed requests with
+their results. The requests pending are the world's queue's alone. It is what makes a retry safe.
 
 **Snapshot.** A [snapshot](glossary.md#snapshot-query) is a value copy of what one actor may see:
 their own company, every market's published report, live where their fleet is docked, the tenders
@@ -217,7 +217,8 @@ console resolves the actor from its command line and the [server](server.md) fro
 1. The actor: an ID of 1 to 256 bytes (`kMaxActorIdBytes`) and, for a principal, one the world
    has, unless the command admits newcomers (`Newcomers::Admitted`: `Provision` alone, a player's
    own start, [D-122](decision-ledger.md#d-122)). Otherwise `NotAuthorised`.
-2. A sequence the actor has already used is answered from the ledger, before any handler is asked.
+2. A sequence the actor has already used is answered from the ledger, or from the world's queue
+   while it is pending, before any handler is asked.
    Below the retained range it is `RequestTooOld`. Otherwise an identical request (same command,
    version and bytes) gets its original receipt, `Queued` with its order or `Completed` with its
    result and step, and a different one is `RequestConflict`.
@@ -249,9 +250,9 @@ is held to them:
 
 `SimWorld::Step` first applies the queued commands in queue order, which is admission's global
 order, then runs the systems ([the step, in order](architecture.md#the-step-in-order)). Each
-request goes to `Requests::Execute`, which moves it from the actor's pending list to their
-completed list and calls the command's handler with the actor. The handler checks the world as it is
-now, not as it was at admission: ownership, docking, funds, stock and capacity. Its `Result` is
+request goes to `Requests::Execute`, which checks it is the actor's next pending sequence, adds it
+to their completed list and calls the command's handler with the actor. The handler checks the
+world as it is now, not as it was at admission: ownership, docking, funds, stock and capacity. Its `Result` is
 recorded with the step it ran at, which is the clock's step before the step advances it.
 
 While a handler runs, `Requests::Running()` and `RunningOrder()` give its request's sequence and
@@ -310,15 +311,16 @@ while it runs. NPC traders are provisioned the same way, with the `Administrator
 ### Saves and replay
 
 The ledger is saved as one `Command::RequestLedger`: the last global order and each actor's
-`next`, `floor`, completed and pending requests. A save loads only if the world's queue holds
-exactly every actor's pending requests, in admission's order, each one a payload its command can
-read. A pending request the queue lacked would answer its retry as queued for ever.
+`next`, `floor` and completed requests. The pending requests are saved once, in the world's queue.
+A save loads only if the queue holds exactly every actor's pending sequences, those from their last
+completed to `next`, in sequence and admission's order, each one a payload its command can read. A
+pending sequence the queue lacked would answer its retry as queued for ever.
 
 With recording on, the world keeps every request it ran with its step
 ([replay](../../jettison/docs/simulation.md#saving-hashing-and-replay)). Fed back to a world
 loaded from the same start, `Execute` rebuilds each actor's ledger as it runs them, without
 admission, and skips one already completed. A request no admission could have made (out of
-sequence, or not the one pending) throws `std::logic_error` and stops the step. The journal
+sequence, or out of admission's order) throws `std::logic_error` and stops the step. The journal
 ([persistence](persistence.md)) is built on this: it writes the requests of each run of steps, and
 a restart replays them over the last snapshot.
 

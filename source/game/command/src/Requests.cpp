@@ -60,16 +60,35 @@ const Completed *FindCompleted(const ActorLedger &ledger, std::uint64_t sequence
 }
 
 
-const Request *FindPending(const ActorLedger &ledger, std::uint64_t sequence)
+// The actor's first sequence not completed: those from it to next are pending, in the world's queue.
+std::uint64_t Done(const ActorLedger &ledger)
 {
-	const auto found = std::ranges::find(ledger.pending, sequence, &Request::sequence);
-	return found == ledger.pending.end() ? nullptr : &*found;
+	return ledger.floor + ledger.completed.size();
 }
 
 
-// The ledger's rules, as Prepare holds a save to them: completed then pending, contiguous from floor to
-// next and in increasing global order, each request its actor's, within the limits, none ordered
-// after the last order assigned.
+// The global order of the actor's last completed request, 0 for none.
+std::uint64_t LastOrder(const ActorLedger &ledger)
+{
+	return ledger.completed.empty() ? 0 : ledger.completed.back().request.order;
+}
+
+
+const Request *FindQueued(
+    std::span<const entt::meta_any> queued, const Actor &actor, std::uint64_t sequence)
+{
+	for (const entt::meta_any &command : queued)
+		if (const auto *request = command.try_cast<const Request>();
+		    request != nullptr && request->actorKind == actor.kind && request->actorId == actor.id &&
+		    request->sequence == sequence)
+			return request;
+	return nullptr;
+}
+
+
+// The ledger's rules, as Prepare holds a save to them: completed from floor in sequence, room left for
+// the pending up to next, in increasing global order, each request its actor's, within the limits,
+// none ordered after the last order assigned.
 std::optional<std::string> Broken(const ActorLedger &ledger, std::uint64_t lastOrder)
 {
 	if (ledger.id.empty())
@@ -78,10 +97,10 @@ std::optional<std::string> Broken(const ActorLedger &ledger, std::uint64_t lastO
 		return "an actor's ID is longer than the limit";
 	if (ledger.floor == 0 || ledger.floor > ledger.next)
 		return std::format("'{}' has its floor above its next sequence", ledger.id);
-	if (ledger.completed.size() > kRetainedResults || ledger.pending.size() > kPendingPerActor)
+	if (ledger.completed.size() > ledger.next - ledger.floor)
+		return std::format("'{}' has completed requests past its next sequence", ledger.id);
+	if (ledger.completed.size() > kRetainedResults || ledger.next - Done(ledger) > kPendingPerActor)
 		return std::format("'{}' holds more requests than the limits allow", ledger.id);
-	if (ledger.completed.size() + ledger.pending.size() != ledger.next - ledger.floor)
-		return std::format("'{}' is missing requests between its floor and next", ledger.id);
 	std::uint64_t sequence = ledger.floor;
 	std::uint64_t order = 0;
 	auto check = [&](const Request &request) -> std::optional<std::string>
@@ -101,9 +120,6 @@ std::optional<std::string> Broken(const ActorLedger &ledger, std::uint64_t lastO
 	};
 	for (const Completed &completed : ledger.completed)
 		if (auto problem = check(completed.request))
-			return problem;
-	for (const Request &request : ledger.pending)
-		if (auto problem = check(request))
 			return problem;
 	return std::nullopt;
 }
@@ -140,7 +156,7 @@ Receipt Requests::Admit(
 			           ? Receipt{Receipt::Status::Completed, completed->result,
 			                     completed->request.order, completed->step}
 			           : Refused(Result::RequestConflict);
-		const Request *pending = FindPending(ledger, sequence);
+		const Request *pending = FindQueued(world.Commands().Pending(), actor, sequence);
 		JETTISON_VERIFY(pending != nullptr);
 		return SameRequest(*pending, command, version, payload)
 		           ? Receipt{Receipt::Status::Queued, Result::Succeeded, pending->order}
@@ -159,7 +175,7 @@ Receipt Requests::Admit(
 		return Refused(Result::SequenceGap);
 	if (ledger.next == kLast || m_order == kLast)
 		return Refused(Result::SequenceExhausted);
-	if (ledger.pending.size() >= kPendingPerActor ||
+	if (ledger.next - Done(ledger) >= kPendingPerActor ||
 	    world.Commands().Pending().size() >= kQueueCapacity)
 		return Refused(Result::QueueFull);
 
@@ -167,10 +183,8 @@ Receipt Requests::Admit(
 	request.payload.reserve(payload.size());
 	for (const std::byte byte : payload)
 		request.payload.push_back(std::to_integer<std::uint8_t>(byte));
-	world.Commands().Push(request);
-	ActorLedger &admitted = m_actors.try_emplace({actor.kind, actor.id}, fresh).first->second;
-	admitted.pending.push_back(std::move(request));
-	++admitted.next;
+	world.Commands().Push(std::move(request));
+	++m_actors.try_emplace({actor.kind, actor.id}, fresh).first->second.next;
 	return {Receipt::Status::Queued, Result::Succeeded, m_order};
 }
 
@@ -254,16 +268,16 @@ void Requests::Execute(Jettison::Sim::SimWorld &world, const Request &request)
 	        .try_emplace(
 	            {request.actorKind, request.actorId}, Fresh(request.actorKind, request.actorId))
 	        .first->second;
-	if (!ledger.pending.empty() && ledger.pending.front().sequence == request.sequence)
+	const std::uint64_t done = Done(ledger);
+	if (done < ledger.next && request.sequence == done)
 	{
-		if (!SameRequest(ledger.pending.front(), request) ||
-		    ledger.pending.front().order != request.order)
+		// The queue holds a pending request alone, so its order is what is left to check.
+		if (request.order <= LastOrder(ledger) || request.order > m_order)
 			throw std::logic_error{std::format(
 			    "request {} of '{}' is not the one admitted", request.sequence, request.actorId)};
-		ledger.pending.erase(ledger.pending.begin());
 	}
 	else if (
-	    ledger.pending.empty() && request.sequence == ledger.next && request.order > m_order &&
+	    done == ledger.next && request.sequence == ledger.next && request.order > m_order &&
 	    ledger.next != kLast)
 	{
 		m_order = request.order;
@@ -320,50 +334,54 @@ std::any Requests::Prepare(
 	{
 		if (const std::optional<std::string> problem = Broken(ledger, saved.order))
 			reader.Fail(*problem);
-
-		// Execute takes a request off its ledger before decoding it, so one it cannot read is refused
-		// here rather than lost there.
-		for (const Request &request : ledger.pending)
-			if (const auto handler = m_handlers.find(request.command);
-			    handler != m_handlers.end() && handler->second.version == request.version &&
-			    !Decodes(handler->second, std::as_bytes(std::span{request.payload})))
-				reader.Fail(
-				    std::format(
-				        "request {} of '{}' has a payload its command cannot read", request.sequence,
-				        ledger.id));
 		Key key{ledger.kind, ledger.id};
 		if (!actors.emplace(std::move(key), std::move(ledger)).second)
 			reader.Fail("an actor's ledger is saved twice");
 	}
 
-	// A pending request the queue lacks would answer its retry as queued for ever, and two queued
+	// A pending sequence the queue lacks would answer its retry as queued for ever, and two queued
 	// out of admission's order would run out of it.
 	if (queued.size() > kQueueCapacity)
 		reader.Fail("the queue holds more commands than its limit");
-	std::size_t matched = 0;
+	std::map<Key, std::uint64_t> covered;
 	std::uint64_t lastOrder = 0;
 	for (const entt::meta_any &command : queued)
 	{
 		const auto *request = command.try_cast<const Request>();
 		if (request == nullptr)
 			continue;
-		const auto ledger = actors.find({request->actorKind, request->actorId});
-		const Request *admitted =
-		    ledger == actors.end() ? nullptr : FindPending(ledger->second, request->sequence);
-		if (admitted == nullptr || !SameRequest(*admitted, *request) ||
-		    admitted->order != request->order || request->order <= lastOrder)
+		Key key{request->actorKind, request->actorId};
+		const auto ledger = actors.find(key);
+		std::uint64_t &count = covered[key];
+		if (ledger == actors.end() || request->sequence != Done(ledger->second) + count ||
+		    request->sequence >= ledger->second.next || request->order <= lastOrder ||
+		    request->order <= LastOrder(ledger->second) || request->order > saved.order)
 			reader.Fail(
 			    std::format(
 			        "request {} of '{}' is queued out of order or not pending in its ledger",
 			        request->sequence, request->actorId));
+		if (request->payload.size() > kMaxPayloadBytes)
+			reader.Fail(
+			    std::format(
+			        "request {} of '{}' is larger than the payload limit", request->sequence,
+			        request->actorId));
+
+		// Execute reads a request's payload as the step runs it, so one it cannot read is refused here
+		// rather than stopping that step.
+		if (const auto handler = m_handlers.find(request->command);
+		    handler != m_handlers.end() && handler->second.version == request->version &&
+		    !Decodes(handler->second, std::as_bytes(std::span{request->payload})))
+			reader.Fail(
+			    std::format(
+			        "request {} of '{}' has a payload its command cannot read", request->sequence,
+			        request->actorId));
 		lastOrder = request->order;
-		++matched;
+		++count;
 	}
-	std::size_t pending = 0;
-	for (const ActorLedger &ledger : actors | std::views::values)
-		pending += ledger.pending.size();
-	if (matched != pending)
-		reader.Fail("the ledger has a request pending that the queue does not hold");
+	for (const auto &[key, ledger] : actors)
+		if (Done(ledger) + covered[key] != ledger.next)
+			reader.Fail(
+			    std::format("'{}' has a request pending that the queue does not hold", ledger.id));
 	return Loaded{saved.order, std::move(actors)};
 }
 

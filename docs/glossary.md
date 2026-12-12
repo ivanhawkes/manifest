@@ -755,8 +755,9 @@ admission gave it. See [the hosted world](world.md).
 
 ### Request ledger
 
-The saved record of every actor's requests (`Command::RequestLedger`): the next sequence, the
-completed results kept for retries (`kRetainedResults`, 256) and the pending ones. A retry is
+The saved record of every actor's requests (`Command::RequestLedger`): the next sequence and the
+completed results kept for retries (`kRetainedResults`, 256); the pending ones are the world's
+queue's. A retry is
 answered from it, across reconnects and restarts. See [the hosted world](world.md).
 
 ### Running clock

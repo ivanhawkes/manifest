@@ -83,8 +83,7 @@ void RegisterTypes()
 		    .Field<&ActorLedger::id>("id", kSaved)
 		    .Field<&ActorLedger::next>("next", kSaved)
 		    .Field<&ActorLedger::floor>("floor", kSaved)
-		    .Field<&ActorLedger::completed>("completed", kSaved)
-		    .Field<&ActorLedger::pending>("pending", kSaved);
+		    .Field<&ActorLedger::completed>("completed", kSaved);
 		RegisterType<Registered>("Manifest.Command.Registered")
 		    .Field<&Registered::name>("name", kSaved)
 		    .Field<&Registered::version>("version", kSaved);
