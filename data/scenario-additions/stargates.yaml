@@ -27,6 +27,13 @@ brokerTreasury: 1000000000
 # people could buy (L80).
 savingsPerRank: 5
 
+# What each region's treasury is granted for its climb (L89, D-170), after economyScale: perRank credits for each
+# rank its developed skills start below lastRank. An undeveloped region's 500,000 was half its governor's reserve, so
+# it raised the wage tax a point a day from the start, and paid for no more than a few ranks. With 3 million more,
+# the climb world's region like it climbs to the last rank in 85 days with the tax at 15% at most, the most of the
+# grant going on the basic income its governor pays meanwhile. Best guesses, for the user's review.
+climbGrant: {perRank: 750000, lastRank: 5}
+
 # What each yards makes of pulse units a day, in place of economyScale's 50,000 (the user's, 2026-12-09): a pulse
 # carrier's magazine holds 25,000 and no one was flying one, and the six batches its region's employer makes before it
 # stops (D-144) would cost it 1.35 million of its 5 million credits in wages.

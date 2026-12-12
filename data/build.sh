@@ -168,7 +168,7 @@ done
 
 # The stargates scenario: the trading fixture's record with its additions' lists appended to its own, its
 # regions and markets economyScale times as big, needsScale times as much made of what a need names, its people's
-# savings by their region's rank, householdGoods wanted by each region at its highport (an outpost serving none wants
+# savings by their region's rank, its treasuries granted their climb, householdGoods wanted by each region at its highport (an outpost serving none wants
 # none), and pulseUnitsPerDay made.
 # A port site's market stays as authored (L05: it makes, wants and holds nothing), so the goods skip it.
 mkdir -p "$records_dir/scenarios"
@@ -176,6 +176,7 @@ yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | (.regions[] | (.population, .householdFunds, .publicFunds, .employerFunds)) *= $scale
     | .developedSkills as $skills | .startingRanks as $ranks | .madeGoods as $made | .stationGoods as $goods
     | .savingsPerRank as $savings | .regions[] |= (.regionId as $id | .householdFunds = .population * $savings * $ranks[$id] | .skills = [$skills[] | {"skillId": ., "rank": $ranks[$id]}])
+    | .climbGrant as $grant | .regions[] |= (.publicFunds += $grant.perRank * ($grant.lastRank - $ranks[.regionId]))
     | .venues[] |= (.venueId as $id | .market += ($made[$id] // []))
     | (.venues[] | select(.layout == "highport" and (.site // "") == "")) |= (.market as $market
       | .market += [$goods[] | select(.itemId as $item | $market | any_c(.itemId == $item) | not)])
@@ -189,7 +190,7 @@ yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | .pulseUnitsPerDay as $units | (.venues[].market[] | select(.itemId == "ItemPulseUnits") | .production) = $units
     | .needsScale as $more | [load("tuning/balance.yaml").needs[].items[].itemId] as $needs
     | (.venues[].market[] | select(.itemId as $item | $needs | any_c(. == $item)) | .production) *= $more
-    | del(.economyScale, .needsScale, .pulseUnitsPerDay, .savingsPerRank, .householdGoods, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
+    | del(.economyScale, .needsScale, .pulseUnitsPerDay, .savingsPerRank, .climbGrant, .householdGoods, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
     | ... comments=""' scenarios/trading.yaml \
   scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
 

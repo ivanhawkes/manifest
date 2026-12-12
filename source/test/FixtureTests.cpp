@@ -2898,10 +2898,11 @@ TEST_CASE(
 	constexpr std::string_view kEast = "RegionGlaukosEast";
 	constexpr int kLastRank = 5;
 	constexpr std::uint64_t kMostDays = 120;
+	constexpr int kQuarterBps = 2'500;
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_CLIMB_OVERLAY}, "climb"};
 
 	// Fixture bootstrap: the traders' capital in a world under way, enough for a rank's largest lot and
-	// under the three times a region's price at which one buys it, which would end its AI's tenders.
+	// under the three times a region's price at which one buys it.
 	for (const char *principal : {"Nia", "Ola"})
 		Fund(hosted, principal, 150'000);
 	const entt::registry &registry = hosted.world.Registry();
@@ -2915,17 +2916,25 @@ TEST_CASE(
 	};
 	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
 	const std::uint64_t first = hosted.world.Clock().Step();
+	const auto &region = registry.get<const World::Region>(
+	    hosted.services.identities.Find(Kind::Region, std::string{kEast}));
 	std::set<std::string> suppliers;
 	std::uint64_t days = 0;
+	int mostTaxBps = 0;
 	while (!climbed() && days < kMostDays)
 	{
 		ForwardTo(hosted, first + ++days * day);
+		mostTaxBps = std::max(mostTaxBps, region.wageTaxBps);
 		for (const auto [entity, tender] : registry.view<const World::Tender>().each())
 			if (tender.regionId == kEast && !tender.projectId.empty() &&
 			    tender.state == World::TenderState::Fulfilled)
 				suppliers.insert(tender.companyId);
 	}
 	CHECK(climbed());
+
+	// Paid for from its treasury, its governor never raising the wage tax to a quarter of the wages
+	// (L89).
+	CHECK(mostTaxBps < kQuarterBps);
 
 	// One rank at a time, each worked its two days after its goods are in: 24 ranks, more than 48 days.
 	CHECK(days > 48);
@@ -2952,4 +2961,36 @@ TEST_CASE(
 		    .npc;
 	};
 	CHECK(std::ranges::all_of(suppliers, npc));
+}
+
+
+// L89: a region one of the world's own traders buys keeps the AI's development policy (D-170), so it
+// goes on climbing. Its traders hold more than three times its price, so one buys it as the first day
+// ends.
+TEST_CASE("A region the world's own trader buys still climbs from its first rank to its last")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr int kLastRank = 5;
+	constexpr std::uint64_t kMostDays = 120;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_CLIMB_OVERLAY}, "climb"};
+
+	// Fixture bootstrap: the traders' capital, past what buying the region takes.
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 1'000'000);
+	const entt::registry &registry = hosted.world.Registry();
+	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
+	const auto &knowledge = registry.get<const World::Knowledge>(east);
+	const auto climbed = [&]
+	{
+		return std::ranges::all_of(
+		    knowledge.skills, [](const World::SkillRank &skill) { return skill.rank == kLastRank; });
+	};
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	ForwardTo(hosted, first + day);
+	REQUIRE(registry.get<const World::Region>(east).governorId != "OrganisationGlaukosEastCouncil");
+	std::uint64_t days = 1;
+	while (!climbed() && days < kMostDays)
+		ForwardTo(hosted, first + ++days * day);
+	CHECK(climbed());
 }

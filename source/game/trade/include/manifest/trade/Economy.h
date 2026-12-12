@@ -78,9 +78,11 @@ std::int64_t BasicIncomeDue(
     std::int64_t perThousand, double population, std::uint64_t turn, double days);
 
 // The basic income an AI governor pays after a day of the one given, its people working at the share of
-// their full rate given (Content::BasicIncomeTuning); 0 for none.
+// their full rate given (Content::BasicIncomeTuning); 0 for none. It rises only while a class of them
+// cannot afford the goods it wants (wanting), the one way more money moves their work, and falls while
+// none is.
 std::int64_t SteeredIncome(
-    std::int64_t perThousand, double worked, double treasury, double population,
+    std::int64_t perThousand, double worked, bool wanting, double treasury, double population,
     const Content::BasicIncomeTuning &tuning);
 
 // The classes pay the credits by the weights given, each no more than it has, and what that leaves

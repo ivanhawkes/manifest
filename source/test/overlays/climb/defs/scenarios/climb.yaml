@@ -2,7 +2,9 @@ version: 1
 # A region climbing its ranks with no player (L79): Glaukos East, an AI council's, knows the six
 # developments at their first rank and has nothing queued; Glaukos South, ungoverned, makes at Jorvik
 # what both need and the goods the ranks use; and two of the world's own traders, with nothing to haul
-# between stations, serve the tenders from Jorvik's book. Rates are per simulation day; test values.
+# between stations, serve the tenders from Jorvik's book. East is an undeveloped stargates region (L89):
+# its people, savings, employer's funds and treasury as that world's Briseis Shoals', the treasury's
+# 500,000 with its climb grant (data/scenario-additions/stargates.yaml). Rates are per simulation day; test values.
 gameMode: manifest
 starterHull: HullLoneTraderStarter
 starterVenue: VenueJorvik
@@ -50,10 +52,10 @@ regions:
     planetId: PlanetGlaukos
     civilisationId: CivilisationGlaukos
     governorId: OrganisationGlaukosEastCouncil
-    population: 25000
-    householdFunds: 5000000
-    # Enough for the climb's tenders beside the basic income it pays over the months.
-    publicFunds: 20000000
+    population: 50000
+    householdFunds: 250000
+    # 500,000 and the climb grant for four ranks.
+    publicFunds: 3500000
     employerFunds: 1000000
     health: 100
     happiness: 100
@@ -92,7 +94,7 @@ venues:
     # them, held twice as deep as a rank's largest lot, so a broker's ladder, half its stock, offers the
     # whole of each tender.
     market:
-      - {itemId: ItemRice, regionId: RegionGlaukosEast, production: 15, demand: 12.5, stock: 300}
+      - {itemId: ItemRice, regionId: RegionGlaukosEast, production: 30, demand: 25, stock: 600}
       - {itemId: ItemWheat, regionId: RegionGlaukosSouth, production: 15, demand: 12.5, stock: 300}
       - {itemId: ItemOats, production: 0, demand: 0, stock: 10}
       - {itemId: ItemBarley, production: 0, demand: 0, stock: 10}
@@ -100,10 +102,10 @@ venues:
       - {itemId: ItemLentils, production: 0, demand: 0, stock: 10}
       - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 10}
       - {itemId: ItemPeas, production: 0, demand: 0, stock: 10}
-      - {itemId: ItemSalt, regionId: RegionGlaukosSouth, production: 3, demand: 2.5, stock: 80}
-      - {itemId: ItemSoap, regionId: RegionGlaukosSouth, production: 1800, demand: 1500, stock: 24}
-      - {itemId: ItemDrinkingWater, regionId: RegionGlaukosSouth, production: 180, demand: 150, stock: 6000}
-      - {itemId: ItemBasicMedicalSupplies, regionId: RegionGlaukosSouth, production: 300, demand: 250, stock: 24}
+      - {itemId: ItemSalt, regionId: RegionGlaukosSouth, production: 4.5, demand: 3.75, stock: 120}
+      - {itemId: ItemSoap, regionId: RegionGlaukosSouth, production: 2700, demand: 2250, stock: 36}
+      - {itemId: ItemDrinkingWater, regionId: RegionGlaukosSouth, production: 270, demand: 225, stock: 9000}
+      - {itemId: ItemBasicMedicalSupplies, regionId: RegionGlaukosSouth, production: 450, demand: 375, stock: 36}
       - {itemId: ItemCopper, regionId: RegionGlaukosEast, production: 3, demand: 1.5, stock: 27}
       - {itemId: ItemTools, regionId: RegionGlaukosSouth, production: 300, demand: 150, stock: 20}
       - {itemId: ItemIron, regionId: RegionGlaukosSouth, production: 6.3, demand: 3.15, stock: 80}

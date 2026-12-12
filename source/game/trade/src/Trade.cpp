@@ -1928,6 +1928,48 @@ double Consume(
 constexpr double kPressureSeconds = 3'600.0;
 
 
+// The optional goods' prices at a region's venue, by its wanted rows, at the most its households would
+// pay.
+std::vector<double> WantedPrices(const Rules &rules, const Economy &economy)
+{
+	std::vector<double> prices;
+	for (const Row &row : economy.wanted)
+	{
+		const Good *pGood = GoodAt(rules, economy.venueId, row.itemId);
+		JETTISON_VERIFY(pGood != nullptr);
+		prices.push_back(
+		    Decimal::FromRaw(MarkedUp(*pGood, rules.spreadBps, 1.0 + row.premium)).ToDouble());
+	}
+	return prices;
+}
+
+
+// What a day of the optional goods a region wants costs, at the prices given.
+double WantedCost(const Economy &economy, std::span<const double> prices)
+{
+	double cost = 0.0;
+	for (std::size_t at = 0; at < prices.size(); ++at)
+		cost += prices[at] * economy.wanted[at].perDay;
+	return cost;
+}
+
+
+// Whether a class of a region's people cannot afford all the optional goods it wants (L80), so a basic
+// income would buy them more; a region with no venue wants none.
+bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pantry)
+{
+	if (economy.venueId.empty())
+		return false;
+	const double cost = WantedCost(economy, WantedPrices(rules, economy));
+	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
+	const double spendPerDay = rules.pContent->tuning.happiness.spendPerDay;
+	for (std::size_t at = 0; at < classes.size(); ++at)
+		if (Afforded(spendPerDay * pantry.classes[at].funds, cost * classes[at].people) < 1.0)
+			return true;
+	return false;
+}
+
+
 // The optional goods a region's classes buy in the days given (L80): each class its people's share of
 // what the region would have, or as much of it as it will spend on at the most they would pay, whatever
 // the essentials' state; and what each then owns. The goods are bought together, and each class pays
@@ -1939,16 +1981,8 @@ void Furnish(
 {
 	const Content::HappinessTuning &tuning = rules.pContent->tuning.happiness;
 	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
-	std::vector<double> prices;
-	double cost = 0.0;
-	for (const Row &row : economy.wanted)
-	{
-		const Good *pGood = GoodAt(rules, economy.venueId, row.itemId);
-		JETTISON_VERIFY(pGood != nullptr);
-		prices.push_back(
-		    Decimal::FromRaw(MarkedUp(*pGood, rules.spreadBps, 1.0 + row.premium)).ToDouble());
-		cost += prices.back() * row.perDay;
-	}
+	const std::vector<double> prices = WantedPrices(rules, economy);
+	const double cost = WantedCost(economy, prices);
 	std::vector<double> afforded;
 	std::vector<double> asked;
 	for (std::size_t at = 0; at < classes.size(); ++at)
@@ -2216,8 +2250,12 @@ void Steer(SimWorld &world, const Rules &rules)
 		region.wageTaxBps = std::clamp(region.wageTaxBps, rule.minBps, rule.maxBps);
 		region.basicIncome = SteeredIncome(
 		    region.basicIncomeOn ? region.basicIncome : 0,
-		    WorkRate(region.health, region.happiness, rules.condition), treasury, region.population,
-		    rules.pContent->tuning.economy.basicIncome);
+		    WorkRate(region.health, region.happiness, rules.condition),
+		    Wanting(
+		        rules, economy,
+		        registry.get<const World::Pantry>(
+		            rules.identities.Require(Kind::Household, economy.regionId))),
+		    treasury, region.population, rules.pContent->tuning.economy.basicIncome);
 		region.basicIncomeOn = region.basicIncome > 0;
 	}
 }

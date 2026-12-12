@@ -546,6 +546,22 @@ bool AiRun(const entt::registry &registry, const Rules &rules, const std::string
 }
 
 
+// Whether the AI's development policy runs the region, its queue, tenders and reliefs: the AI's, or
+// one the world's own trader bought, whose principal sets none (D-170).
+bool AiDeveloped(const entt::registry &registry, const Rules &rules, const std::string &regionId)
+{
+	const std::optional<std::string_view> director = World::DirectorOf(
+	    registry, *rules.pIdentities,
+	    registry.get<const World::Region>(rules.pIdentities->Require(Kind::Region, regionId)));
+	if (!director)
+		return false;
+	if (director->empty())
+		return true;
+	const entt::entity principal = rules.pIdentities->Find(Kind::Principal, std::string{*director});
+	return principal != entt::null && registry.get<const World::Principal>(principal).npc;
+}
+
+
 // The bond on a winning total: the rate's share of it, rounded up.
 std::int64_t BondOf(std::int64_t total, std::int64_t bps)
 {
@@ -1101,8 +1117,8 @@ std::optional<std::int64_t> Offered(
 }
 
 
-// An AI-run region with nothing under way queues its public port where its port site is open, from
-// ports.publicAfterDays, and its treasury holds what the port's goods would be tendered for at its
+// A region the AI develops with nothing under way queues its public port where its port site is open,
+// from ports.publicAfterDays, and its treasury holds what the port's goods would be tendered for at its
 // first venue (L85); otherwise the lowest rank it does not know (L79), of those it could work today
 // with goods some venue makes; of equals, the first by project ID.
 void Develop(SimWorld &world, const Rules &rules, const Area &area)
@@ -1165,7 +1181,7 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 		// A player's region tenders under its policy, within its limit (D-110).
 		World::Development *pPolicy = nullptr;
 		std::int64_t committed = 0;
-		if (!AiRun(registry, rules, area.regionId))
+		if (!AiDeveloped(registry, rules, area.regionId))
 		{
 			pPolicy = registry.try_get<World::Development>(
 			    rules.pIdentities->Require(Kind::Region, area.regionId));
@@ -1235,7 +1251,7 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 		return;
 	for (const Trade::Relief &relief : rules.pricer.reliefs(world))
 	{
-		if (!AiRun(registry, rules, relief.regionId))
+		if (!AiDeveloped(registry, rules, relief.regionId))
 			continue;
 		const bool open = AnyLive(
 		    registry, [&](const World::Tender &tender)

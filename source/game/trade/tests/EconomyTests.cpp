@@ -1272,22 +1272,27 @@ TEST_CASE("A trader who sells luxuries to a miserable region cheers it up")
 }
 
 
-TEST_CASE("An AI governor pays a basic income while its people work below their best, as it can afford")
+TEST_CASE(
+    "An AI governor pays a basic income while its people want goods and work below par, as it can")
 {
 	const Content::BasicIncomeTuning tuning{1'000, 50, 0.95, 0.98, 60.0};
 	constexpr double kRich = 1e9;
 	constexpr double kPeople = 100'000.0;
-	CHECK(SteeredIncome(0, 0.9, kRich, kPeople, tuning) == 50);
-	CHECK(SteeredIncome(50, 0.9, kRich, kPeople, tuning) == 100);
-	CHECK(SteeredIncome(1'000, 0.9, kRich, kPeople, tuning) == 1'000);
-	CHECK(SteeredIncome(300, 0.96, kRich, kPeople, tuning) == 300);
-	CHECK(SteeredIncome(300, 0.99, kRich, kPeople, tuning) == 250);
-	CHECK(SteeredIncome(0, 1.0, kRich, kPeople, tuning) == 0);
+	CHECK(SteeredIncome(0, 0.9, true, kRich, kPeople, tuning) == 50);
+	CHECK(SteeredIncome(50, 0.9, true, kRich, kPeople, tuning) == 100);
+	CHECK(SteeredIncome(1'000, 0.9, true, kRich, kPeople, tuning) == 1'000);
+	CHECK(SteeredIncome(300, 0.96, true, kRich, kPeople, tuning) == 300);
+	CHECK(SteeredIncome(300, 0.99, true, kRich, kPeople, tuning) == 250);
+	CHECK(SteeredIncome(0, 1.0, true, kRich, kPeople, tuning) == 0);
 
 	// 600,000 credits pay 100,000 people 100 a thousand for 60 days.
-	CHECK(SteeredIncome(300, 0.9, 600'000.0, kPeople, tuning) == 100);
-	CHECK(SteeredIncome(300, 0.9, 0.0, kPeople, tuning) == 0);
-	CHECK(SteeredIncome(300, 0.9, kRich, 0.0, tuning) == 0);
+	CHECK(SteeredIncome(300, 0.9, true, 600'000.0, kPeople, tuning) == 100);
+	CHECK(SteeredIncome(300, 0.9, true, 0.0, kPeople, tuning) == 0);
+	CHECK(SteeredIncome(300, 0.9, true, kRich, 0.0, tuning) == 0);
+
+	// Its people afford all they want, so more would not buy them more: none, or less of it.
+	CHECK(SteeredIncome(0, 0.9, false, kRich, kPeople, tuning) == 0);
+	CHECK(SteeredIncome(300, 0.9, false, kRich, kPeople, tuning) == 250);
 }
 
 
