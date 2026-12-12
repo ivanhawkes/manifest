@@ -67,7 +67,7 @@ The engine lane's proposal, written from the space plan, adopted as the rules
   lane ends at, the stargates world's only.
 - The snapshot's `expeditions`, the console's `expedition state|fund|deliver|launch`, the saves'
   inventory (`Manifest.World.Expedition`, `Transit.Link`) and their load checks. The graphical client's
-  screens are for later ([L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s kind).
+  screens are for later ([L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s kind).
 
 **Met,** in the `company` suite (`ExpeditionTests.cpp`), `space` (`RoutesTests.cpp`) and `console`:
 funding refused without the money, by another's principal, for an unknown venue, system or gate site, a

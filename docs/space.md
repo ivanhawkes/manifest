@@ -525,7 +525,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   to rest, more than it burns leaving or arriving moving along its course, and the drift's
   acceleration is no thrust at all ([L56](kanban/01-to-do/ships-and-drives/p6-ft-l56-fuel-priced-as-it-is-flown.md)). A ship broken off past physics' speed limit is held to it.
 - The presentation (a jump's transition, a galaxy panel, a flight panel) is the graphical client's
-  ([L15](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
+  ([L15](kanban/03-done/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 
 All of it is in [space: open plans](space-plan.md).
 

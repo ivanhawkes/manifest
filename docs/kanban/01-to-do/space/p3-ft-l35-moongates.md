@@ -51,8 +51,8 @@ who controls a gate, of either kind, changes its fare.
    ([gate fares](../../../travel.md#gate-fares)): `Manifest.Travel.SetFareScale`, the save, every player's
    snapshot and the console's `fare`. A planet names its gates' operator (`gateOperatorId`). A policy weighs the
    scaled fares in choosing a trade; no ship yet takes another route, or cruises, to avoid a dear gate. The
-   graphical client shows no owner's charges yet: its control is
-   [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s, with the wage tax's. Founding a homeworld in a
+   graphical client sets them on its stations screen, and the wage tax on its regions screen
+   ([L15b](../../03-done/graphical-client/p3-ft-l15b-the-owners-screens.md)). Founding a homeworld in a
    region its planet's main station serves hands the player the planet's gates (the user's, 2026-12-09).
 3. A gate hauled out to a planet with none, with the parts [L10](../../03-done/space/p2-ft-l10-a-fixed-gate-pair.md) needs for a
    lane and a gate added to a running world.

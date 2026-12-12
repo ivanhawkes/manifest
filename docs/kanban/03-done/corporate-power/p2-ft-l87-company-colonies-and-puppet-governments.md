@@ -91,7 +91,7 @@ build's:
 - **Seen:** the snapshot's `colonies`; the console's `concession colony|supply`, its state listing
   colonies and robots; the activity log's `colony-start`, `colony-goods`, `colony-founded`,
   `extraction-wages` and `extraction-robots`. The graphical client shows none of it yet:
-  [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  [L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 Tested in `company` (`ConcessionTests.cpp`: founding and each refusal, the puppet's link and Ada's policy
 through it, the treasury and the company's account untouched, a homeworld still hers to found, the colony

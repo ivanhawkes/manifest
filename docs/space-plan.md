@@ -420,7 +420,7 @@ What a gate does not do yet ([gates](space.md#gates) is what it does):
 
 The presentation of space (a jump's cutscene, the destination's models held while they stream in,
 a body's look as data, the station dressing, thruster glow and ports) is the graphical client's:
-[L15](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md), in the [kanban](kanban/README.md#the-graphical-client).
+[L15](kanban/03-done/graphical-client/p3-ft-l15b-the-owners-screens.md), in the [kanban](kanban/README.md#the-graphical-client).
 
 ## Decisions
 

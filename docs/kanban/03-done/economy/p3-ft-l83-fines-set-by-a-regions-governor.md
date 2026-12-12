@@ -44,7 +44,7 @@ region's is the tuning's), so the journey's fine, the autopilot's estimate and t
 the venue operator's, unscaled. Every player sees `overrideFineBps` and the pardons in `Query::RegionView`, the governor
 `owed`; the console has `fines` and `forgive`; the client's regions screen has the fine's percent with - and +, sent with
 the basic income by *Apply*, *Reset to defaults* and a *Forgive* beside each company's fines, in four languages. The tax rate
-has no screen yet, so *Apply* sends the basic income and the fines ([L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)
+has no screen yet, so *Apply* sends the basic income and the fines ([L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)
 adds the tax). The `travel` suite shows the bounds, the scaled fine at 0, 10,000 and the most, forgiveness, and a save
 that loads and one that is refused; `console` and `client_screens` follow. Five world hash pins moved (company, fixture loop
 and its restore, alone, governance, development) and the host's component list: the registered component alone, bytes and

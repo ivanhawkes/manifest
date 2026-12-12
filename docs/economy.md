@@ -576,7 +576,7 @@ not grow.
 console's `concession state|start|deliver|colony|supply` shows and queues them ([console](console.md)); the
 activity log adds `concession-granted`, `concession-expired`, the projects' and the colonies' lines
 ([saves](persistence.md#the-activity-log)).
-The graphical client shows none of it yet: [L15b](kanban/02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+The graphical client shows none of it yet: [L15c](kanban/01-to-do/graphical-client/p3-ft-l15c-the-owners-screens-the-rest.md)'s.
 
 Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the running clock).
 

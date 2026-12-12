@@ -88,7 +88,7 @@ choices of the build's ([stations: private-port bookings](../../../stations.md#p
 - The snapshot carries `MarketView::terms` and `ShipView::booking`. Console: `terms`, `booking quote|book|cancel`
   (the quote priced from the snapshot); `observe` shows a booking and a venue's terms. The activity log adds
   `booking` and `booking-<outcome>` lines. The graphical client has no owner's or booking screen, so nothing
-  was added there; that is [L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
+  was added there; that is [L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 
 Tested in `travel` (`BookingTests.cpp`: the terms' refusals; a booking honoured through a denial, a dearer
 premium and doubled fees, its price taken by the hour and the rest returned; a stale quote; the owner's queue
@@ -102,4 +102,4 @@ moves are the save's two new empty storages, bytes alone.
 
 Left open: storage collection terms, with consignment storage
 ([L16](../../01-to-do/economy/p3-ft-l16-consignment-storage.md)); services beyond docking; the client's screens
-([L15b](../../02-in-progress/graphical-client/p3-ft-l15b-the-owners-screens.md)).
+([L15b](../graphical-client/p3-ft-l15b-the-owners-screens.md)).
