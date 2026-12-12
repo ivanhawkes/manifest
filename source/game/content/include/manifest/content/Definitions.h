@@ -700,7 +700,7 @@ struct BookingsTuning
 	int maxPriorityBps{0};
 };
 
-// A public port's operating contract (L85, D-163): the days its operation's tender takes bids, the days
+// A public port's operating contract (L85, D-164): the days its operation's tender takes bids, the days
 // a winner runs it before it is tendered again, and the performance security the winner holds for it,
 // in whole credits.
 struct PortOperationTuning

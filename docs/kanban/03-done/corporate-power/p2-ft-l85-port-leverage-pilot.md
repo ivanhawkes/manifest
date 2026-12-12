@@ -27,7 +27,7 @@ supplies it under a contract whose parties, owner, term, payment and failure are
 ## Record
 
 Done 2026-12-12. The lead settled the parties, owner, supply, contract and failure (recorded as
-[D-163](../../../decision-ledger.md#d-163) and in the [plan](../../../planetary-development-plan.md#l05)); the
+[D-164](../../../decision-ledger.md#d-164) and in the [plan](../../../planetary-development-plan.md#l05)); the
 rest are best guesses, marked below. How it works is in [stations: public ports](../../../stations.md#public-ports).
 
 **Built.**

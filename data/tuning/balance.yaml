@@ -309,7 +309,7 @@ ports:
   # The days from the world's start an AI-run region leaves its open site to the companies before it starts
   # its own public port there, ProjectPublicPort (L85): a company's build window first. A first guess.
   publicAfterDays: 30
-  # A region's public port, ProjectPublicPort's (L85, D-163, the lead's, 2026-12-12): its operation tendered
+  # A region's public port, ProjectPublicPort's (L85, D-164, the lead's, 2026-12-12): its operation tendered
   # for bidDays, run for termDays by the company bidding the highest share of its takings, then tendered
   # again; the winner holds security credits until its term ends, forfeit in proportion to the term left if
   # it cannot pay its share. First guesses.
@@ -510,7 +510,7 @@ projects:
     workDays: 3
     priorityPremium: 0.5
     teachesSkill: SkillSmelting
-  # A region's public port on its port site (L85, D-163): a company's port's goods (ports.inputs), tendered in
+  # A region's public port on its port site (L85, D-164): a company's port's goods (ports.inputs), tendered in
   # lots as the ranks' are and paid from the treasury, which an AI-run region starts once its treasury holds
   # what they would be tendered for. Its operation is tendered once it is built (ports.operation).
   - {projectId: ProjectPublicPort, buildsPort: true, workDays: 7, priorityPremium: 0.5, lotCredits: 45000,

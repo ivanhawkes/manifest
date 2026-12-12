@@ -714,7 +714,7 @@ parked at the [starter venue](#starter-venue), fuelled and connected to its life
 ### Public port
 
 A region's port on its [port site](#port-site), built by its public project with its treasury (L85,
-D-163): the region's and public whoever runs it, its operation tendered to the company bidding the
+D-164): the region's and public whoever runs it, its operation tendered to the company bidding the
 highest share of its takings for a term, or run by the region's government between terms. See
 [stations: public ports](stations.md#public-ports).
 

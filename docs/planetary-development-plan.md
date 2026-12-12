@@ -217,7 +217,7 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 
 ### Settled for the leverage pilot (the lead's, 2026-12-12)
 
-Built by [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md) ([D-163](decision-ledger.md#d-163), [stations: public ports](stations.md#public-ports)):
+Built by [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md) ([D-164](decision-ledger.md#d-164), [stations: public ports](stations.md#public-ports)):
 
 - **Parties and owner:** a region's government builds a public port on its port site with its treasury; the
   port is the region's and public ([D-048](decision-ledger.md#d-048)), never a company's.

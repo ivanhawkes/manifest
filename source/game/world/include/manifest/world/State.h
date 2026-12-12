@@ -1117,7 +1117,7 @@ struct OperatingBid
 	bool operator==(const OperatingBid &) const = default;
 };
 
-// A region's public port (L85, D-163), on its port site's market from the step the region's port
+// A region's public port (L85, D-164), on its port site's market from the step the region's port
 // project builds it: the region's and public (D-048), whoever runs it. With no companyId its region
 // runs it, and its venue's takings go to the region's public account as each day ends; while bidClose
 // is set, its operation is tendered, the bids one a company in ID order. Otherwise the company whose

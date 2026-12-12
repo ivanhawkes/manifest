@@ -326,7 +326,7 @@ broker has no treasury or stock, so it trades only what ships offer there.
 ### Public ports
 
 A region's government may build a public port on its [port site](glossary.md#port-site) with public money
-([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md), [D-163](decision-ledger.md#d-163)). The port is the region's whoever runs it, and public:
+([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md), [D-164](decision-ledger.md#d-164)). The port is the region's whoever runs it, and public:
 no one may deny a company there ([D-048](decision-ledger.md#d-048)), though a priority premium is allowed.
 
 ```mermaid

@@ -256,7 +256,7 @@ struct AbandonPort
 };
 
 // The players' command that places or replaces their company's sealed bid for a public port's operation
-// (L85, D-163) while its tender is open: the share of the port's takings, in basis points, it would pay
+// (L85, D-164) while its tender is open: the share of the port's takings, in basis points, it would pay
 // the port's region each day, accepted at its step and request order; nothing is reserved, but the
 // sender's Corporation, which would run the port, is made where they direct none. Refused,
 // writing nothing, for a site or company the world does not have (UnknownTarget), another's company
@@ -445,7 +445,7 @@ inline constexpr std::string_view kPricingSystem = "manifest.pricing";
 // booking terms that deny no one and add no premium (L04). Building is once: a station already made is
 // not made again. A port built in a frontier region with no concession grants one there (L06, D-160)
 // to its company, for concessions.termHours of running time from the running clock's present count.
-// A site whose region's public port project is Done (L85, D-163) has its station made, unless it is
+// A site whose region's public port project is Done (L85, D-164) has its station made, unless it is
 // there, run by the region's government on such terms, and a World::Operation on its market. As each
 // day's last step ends, each public port in turn: its operator pays the region the share it owes
 // (due), or is in default, its security forfeit for the share of its term left, rounded down, and the
