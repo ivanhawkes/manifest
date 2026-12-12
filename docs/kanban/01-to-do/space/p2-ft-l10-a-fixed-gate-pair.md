@@ -20,7 +20,7 @@ progress pauses while the server is down.
 
 ## Must complete first
 
-[L09](p2-ft-l09-stargate-expedition-rules.md). The engine provision committed and pinned before
+[L09](../../02-in-progress/space/p2-ft-l09-stargate-expedition-rules.md). The engine provision committed and pinned before
 Manifest consumes it.
 
 **Plan:** [Space plan](../../../space-plan.md)

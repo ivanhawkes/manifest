@@ -462,7 +462,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 ## Limits and open work
 
 - Every lane is the scenario's, there from the start; stargates that open new systems are
-  [L09](kanban/01-to-do/space/p2-ft-l09-stargate-expedition-rules.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
+  [L09](kanban/02-in-progress/space/p2-ft-l09-stargate-expedition-rules.md) to [L12](kanban/01-to-do/space/p2-ft-l12-a-generated-frontier.md).
 - A moongate hauled out to a planet with none: [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):
   [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
