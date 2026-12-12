@@ -1,5 +1,7 @@
 #include "Systems.h"
 
+#include <jettison/sim/Snapshot.h>
+#include <jettison/transit/Link.h>
 #include <manifest/space/Routes.h>
 
 #include <doctest/doctest.h>
@@ -147,4 +149,51 @@ TEST_CASE("Routes: a system no lane reaches has no route, and one the galaxy lac
 	{ return -1.0; };
 	CHECK_THROWS_AS(
 	    Manifest::Space::PlotRoute(galaxy, {0, "Station"}, {2, ""}, negative), std::invalid_argument);
+}
+
+
+TEST_CASE("Routes: a link joined between two systems' jump points is a way, as ExitThrough sees it")
+{
+	using Manifest::Space::kJoinedLink;
+	Manifest::Space::Galaxy galaxy = Triangle(10.0, 10.0, 30.0);
+	galaxy.systems[3].position = {3.0, 4.0, 0.0};
+	galaxy.tollPerLightYear = 100;
+	entt::registry links;
+	CHECK_FALSE(Manifest::Space::PlotRoute(galaxy, links, {3, ""}, {2, ""}));
+	CHECK_FALSE(Manifest::Space::ExitThrough(galaxy, links, 3, "Lonely Gate"));
+
+	(void)Transit::Join(
+	    links, {{Sim::FrameId("A"), "A Far Gate"}, {Sim::FrameId("Lonely"), "Lonely Gate"}, 50.0});
+	const auto through = Manifest::Space::ExitThrough(galaxy, links, 3, "Lonely Gate");
+	REQUIRE(through);
+	CHECK(through->lane == kJoinedLink);
+	CHECK(through->jumpPoint == "Lonely Gate");
+	CHECK(through->destination == 0);
+	CHECK(through->arrival == "A Far Gate");
+	CHECK(through->transitSeconds == 50.0);
+	CHECK(through->toll == 500);
+	CHECK(Manifest::Space::ExitThrough(galaxy, links, 0, "A Far Gate")->arrival == "Lonely Gate");
+	CHECK(Manifest::Space::ExitThrough(galaxy, links, 0, "A to B")->lane == 0);
+	CHECK_FALSE(Manifest::Space::ExitThrough(galaxy, links, 3, "Elsewhere"));
+
+	// Out through the link, then by the lanes the quicker way round; and back the same.
+	const auto out = Manifest::Space::PlotRoute(galaxy, links, {3, ""}, {2, ""});
+	REQUIRE(out);
+	CHECK(out->seconds == 70.0);
+	REQUIRE(out->jumps.size() == 3);
+	CHECK(out->jumps[0].lane == kJoinedLink);
+	CHECK(out->jumps[0].arrival == "A Far Gate");
+	CHECK(out->jumps[0].toll == 500);
+	CHECK(out->jumps[1].lane == 0);
+	CHECK(out->jumps[2].destination == 2);
+	const auto back = Manifest::Space::PlotRoute(galaxy, links, {2, ""}, {3, ""});
+	REQUIRE(back);
+	REQUIRE(back->jumps.size() == 3);
+	CHECK(back->jumps[2].lane == kJoinedLink);
+	CHECK(back->jumps[2].jumpPoint == "A Far Gate");
+	CHECK(back->jumps[2].destination == 3);
+	CHECK(back->jumps[2].arrival == "Lonely Gate");
+
+	// The galaxy alone has no such way.
+	CHECK_FALSE(Manifest::Space::PlotRoute(galaxy, {3, ""}, {2, ""}));
 }

@@ -1,5 +1,6 @@
 #include <manifest/space/Galaxy.h>
 
+#include <algorithm>
 #include <cmath>
 #include <glm/geometric.hpp>
 #include <map>
@@ -8,6 +9,8 @@
 
 #include <jettison/math/Vector.h>
 #include <jettison/serialise/Archive.h>
+#include <jettison/sim/Snapshot.h>
+#include <jettison/transit/Link.h>
 #include <manifest/space/StarSystem.h>
 
 namespace Manifest::Space
@@ -94,9 +97,9 @@ void Resolve(Galaxy &galaxy)
 			Refuse(galaxy, Describe(lane, index) + " joins a system to itself");
 		if (!std::isfinite(lane.transitSeconds) || lane.transitSeconds < 0.0)
 			Refuse(galaxy, Describe(lane, index) + " has a negative transit time");
-		const double lightYears = glm::distance(
-		    galaxy.systems[lane.a.systemIndex].position, galaxy.systems[lane.b.systemIndex].position);
-		lane.toll = std::llround(lightYears * static_cast<double>(galaxy.tollPerLightYear));
+		lane.toll = std::llround(
+		    LightYears(galaxy, lane.a.systemIndex, lane.b.systemIndex) *
+		    static_cast<double>(galaxy.tollPerLightYear));
 	}
 }
 
@@ -156,5 +159,38 @@ std::optional<Exit> ExitThrough(const Galaxy &galaxy, std::size_t system, std::s
 			    end.systemIndex == system && end.jumpPoint == jumpPoint)
 				return ExitOf(galaxy, lane, fromA);
 	return std::nullopt;
+}
+
+
+std::optional<Exit> ExitThrough(
+    const Galaxy &galaxy, const entt::registry &links, std::size_t system, std::string_view jumpPoint)
+{
+	if (std::optional<Exit> lane = ExitThrough(galaxy, system, jumpPoint))
+		return lane;
+	const std::uint64_t frame = Jettison::Sim::FrameId(galaxy.systems[system].name);
+	const std::optional<Jettison::Transit::Hop> hop =
+	    Jettison::Transit::Through(links, {frame, std::string{jumpPoint}});
+	if (!hop)
+		return std::nullopt;
+	const auto there = std::ranges::find(
+	    galaxy.systems, hop->to.frame,
+	    [](const GalaxySystem &each) { return Jettison::Sim::FrameId(each.name); });
+	if (there == galaxy.systems.end())
+		return std::nullopt;
+
+	// The far end as the registry holds it, for the view.
+	const auto &link = links.get<const Jettison::Transit::Link>(hop->link);
+	const Jettison::Transit::Place &far = link.a == hop->from ? link.b : link.a;
+	const auto destination = static_cast<std::size_t>(there - galaxy.systems.begin());
+	return Exit{
+	    kJoinedLink, jumpPoint, destination, far.name, link.seconds,
+	    std::llround(
+	        LightYears(galaxy, system, destination) * static_cast<double>(galaxy.tollPerLightYear))};
+}
+
+
+double LightYears(const Galaxy &galaxy, std::size_t a, std::size_t b)
+{
+	return glm::distance(galaxy.systems[a].position, galaxy.systems[b].position);
 }
 } // namespace Manifest::Space

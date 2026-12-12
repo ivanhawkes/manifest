@@ -2,11 +2,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <entt/entity/fwd.hpp>
 #include <glm/vec3.hpp>
 
 namespace Manifest::Space
@@ -86,9 +88,14 @@ struct Passage
 
 Passage PassageOf(const Galaxy &galaxy, const JumpLane &lane, double metres);
 
-// A way out of a system: a lane, seen from the end in that system.
+// An Exit's lane for a link joined while the world runs (Jettison::Transit::Link), not one of the
+// galaxy's: a stargate pair an expedition opened (L09).
+inline constexpr std::size_t kJoinedLink = std::numeric_limits<std::size_t>::max();
+
+// A way out of a system: a lane, or a joined link, seen from the end in that system.
 struct Exit
 {
+	// The galaxy's lane, or kJoinedLink.
 	std::size_t lane{0};
 
 	// The jump point the lane leaves from, in the system it is an exit of.
@@ -123,4 +130,15 @@ std::vector<Exit> Exits(const Galaxy &galaxy, std::size_t system);
 
 // The lane leaving the system through that jump point, if one does.
 std::optional<Exit> ExitThrough(const Galaxy &galaxy, std::size_t system, std::string_view jumpPoint);
+
+// The lane leaving the system through that jump point, or else the link joined there in the registry
+// (Jettison::Transit::Through; a link's ends are a system's Jettison::Sim::FrameId and a jump point),
+// of lane kJoinedLink, its seconds the link's and its toll the galaxy's for the light years between
+// its systems. None for neither, or a link to a system the galaxy does not have. Its views are into
+// the galaxy and the registry's link, which outlive it.
+std::optional<Exit> ExitThrough(
+    const Galaxy &galaxy, const entt::registry &links, std::size_t system, std::string_view jumpPoint);
+
+// The light years between two of the galaxy's systems, by index.
+double LightYears(const Galaxy &galaxy, std::size_t a, std::size_t b);
 } // namespace Manifest::Space

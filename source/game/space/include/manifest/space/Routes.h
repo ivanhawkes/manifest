@@ -50,4 +50,12 @@ struct Route
 // be resolved (Space::Resolve).
 std::optional<Route> PlotRoute(
     const Space::Galaxy &galaxy, const Place &from, const Place &to, const CrossingCost &crossing = {});
+
+// PlotRoute over the galaxy's lanes and the links joined in the registry between its systems' jump
+// points (Jettison::Transit::Link), each as ExitThrough sees it, so a jump by one is of lane
+// kJoinedLink; the links after the lanes, in entity order, so of two routes as quick the one by
+// lanes. Its views are into the galaxy and the registry's links.
+std::optional<Route> PlotRoute(
+    const Space::Galaxy &galaxy, const entt::registry &links, const Place &from, const Place &to,
+    const CrossingCost &crossing = {});
 } // namespace Manifest::Space
