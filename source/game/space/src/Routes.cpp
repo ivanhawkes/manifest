@@ -40,7 +40,7 @@ std::vector<Way> WaysOf(const Space::Galaxy &galaxy, const entt::registry *pLink
 	const auto take = [&](Way way)
 	{
 		if (!takes || takes(way.system, way.exit))
-			ways.push_back(std::move(way));
+			ways.push_back(way);
 	};
 	for (std::size_t lane = 0; lane < galaxy.lanes.size(); ++lane)
 	{

@@ -1333,6 +1333,7 @@ std::vector<Taken> RunDays(
 {
 	std::vector<Taken> taken(venues.size());
 	std::vector<std::int64_t> before;
+	before.reserve(venues.size());
 	for (const std::string &venueId : venues)
 		before.push_back(Funds(hosted, Kind::VenueAccount, venueId));
 	for (std::uint64_t day = 1; day <= days; ++day)
@@ -1443,7 +1444,7 @@ TEST_CASE(
 	const std::vector<Taken> taken = RunDays(hosted, awarded, kOperatingDays, {venueId, firstVenue});
 	plain.hosted.PassTo(awarded + 1);
 	const std::vector<Taken> plainTaken = RunDays(plain.hosted, awarded, kOperatingDays, {firstVenue});
-	const double day = static_cast<double>(hosted.DaySteps());
+	const auto day = static_cast<double>(hosted.DaySteps());
 	MESSAGE(
 	    regionId, ": goods tendered for ", paid, " credits, built in ",
 	    static_cast<double>(built - started) / day, " days, operation awarded ",

@@ -1043,6 +1043,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	// A ship the docks hold, or wait for, is released first; one already free clears from where it is.
 	const Leg first = registry.all_of<Dock::Docking>(ship) ? Leg::Departing : Leg::Clearing;
 	std::vector<std::string> route;
+	route.reserve(jumps.size());
 	for (const Content::Jump &jump : jumps)
 		route.push_back(jump.gate);
 	registry.emplace_or_replace<World::Journey>(

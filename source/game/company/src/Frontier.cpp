@@ -105,6 +105,8 @@ Space::Body Made(const Space::Body &model, std::string name, std::string parent,
 glm::dvec3 EdgeOf(const entt::registry &registry, const FrontierRules &rules, double turn)
 {
 	std::vector<std::pair<std::string, glm::dvec3>> systems;
+	systems.reserve(
+	    rules.content.galaxy.systems.size() + registry.view<const Space::GeneratedSystem>().size());
 	for (const Space::GalaxySystem &system : rules.content.galaxy.systems)
 		systems.emplace_back(system.name, system.position);
 	for (const auto [holder, generated] : registry.view<const Space::GeneratedSystem>().each())
