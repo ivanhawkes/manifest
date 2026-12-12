@@ -212,7 +212,7 @@ shipped pace is kept.
   target stock: construction's 50 totes of steel want a broker holding 100.
 - **The traders' capital.** Docked with nothing to haul, two traders paying berths fell from 25,000 credits to 0 in
   135 days, and construction's third rank, 50 totes of steel and their bond, stood untaken from day 25.
-- **Money and buyers**, recorded in [L89](../../01-to-do/economy/p1-ft-l89-a-climb-paid-for-and-kept-going.md): a poor region's treasury
+- **Money and buyers**, recorded in [L89](p1-ft-l89-a-climb-paid-for-and-kept-going.md): a poor region's treasury
   cannot pay for the climb, and a trader that buys a region stops its climb.
 
 **Built:** `fixture_climb` (labelled `balance`, about 18 s), on the `climb` scenario of the test overlay

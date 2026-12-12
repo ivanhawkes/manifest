@@ -124,8 +124,10 @@ company where they direct none, so a player has one government however many regi
 the decision rights change hands. The treasury stays public money; the companies, ships and stations
 in the region keep their owners; its people, condition, knowledge, facilities and projects carry on,
 and so do its open tenders, awarded contracts, queue, wage tax, quota and basic income, which the new
-governor changes by command. The development policy is off until they set it, so the AI issuer
-tenders nothing more for the region, and its relief tenders stop. The planet's gates come with the
+governor changes by command. A player's region's development policy is off until they set it, so the AI
+issuer tenders nothing more for the region, and its relief tenders stop; a region the world's own trader
+bought keeps the AI's, its queue, tenders and reliefs, since its principal sets none
+([D-170](decision-ledger.md#d-170)). The planet's gates come with the
 region whose main station serves them, as at founding. Two buyers in one step race by request order:
 the second is refused `NotForSale`.
 
