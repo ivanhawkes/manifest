@@ -353,7 +353,8 @@ std::uint64_t RefuelTotes(
 }
 
 
-// The route's legs flown at the thrust, as EstimateRoute is.
+// The route's legs flown at the thrust, as EstimateRoute is. lotTonnes is the mass of a lot not yet
+// bought; a lot already aboard is counted by Travel::TonnesAboard, so callers pass 0 for it.
 Route Priced(
     const entt::registry &registry, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship, const World::Markets &markets,
@@ -2063,7 +2064,8 @@ void Purchase(SimWorld &world, const Rules &rules)
 		            rules.content.tuning.company.npcReserveTimes <
 		        cheapest->first)
 			continue;
-		rules.requests.Act(
+		// A refused purchase costs nothing and is tried again at the next day's last step.
+		(void)rules.requests.Act(
 		    world, Actor{Command::ActorKind::Principal, principalId}, Company::kBuy, Company::kVersion,
 		    Company::Buy{cheapest->second, companyId, cheapest->first});
 	}
