@@ -13,7 +13,7 @@ A rule marked *selected* is the user's decision; everything else is a proposal o
 | --- | --- |
 | [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md) | The stargate rules, and the space and engine parts they need |
 | [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) | The first gate pair delivered to an unconnected system |
-| [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
+| [L88](kanban/02-in-progress/space/p2-ft-l88-expedition-sponsors-and-deadlines.md) | A government sponsor, cancellation, the deadline and the cap |
 | [L11](kanban/03-done/space/p2-ft-l11-rival-connections.md) | Rival gate pairs into systems that already have one |
 | [L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md) | Generated frontier systems published during live play |
 | [L35](kanban/01-to-do/space/p3-ft-l35-moongates.md) | Moongates |
@@ -65,7 +65,7 @@ the selected rules above, settle what they left open. The numbers are best guess
 testing, in `balance.yaml`'s `expeditions`; what [L09](kanban/03-done/space/p2-ft-l09-stargate-expedition-rules.md)
 built and what it leaves to [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md) is in its card. L10
 settled what crossing a pair needs as [D-165](decision-ledger.md#d-165), and moved a government sponsor,
-cancellation, the deadline and the cap to [L88](kanban/01-to-do/space/p2-ft-l88-expedition-sponsors-and-deadlines.md).
+cancellation, the deadline and the cap to [L88](kanban/02-in-progress/space/p2-ft-l88-expedition-sponsors-and-deadlines.md).
 
 | Item | Rule |
 | --- | --- |
