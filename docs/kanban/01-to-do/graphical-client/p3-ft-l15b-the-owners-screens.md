@@ -23,7 +23,7 @@ as the command's does.
 ## Must complete first
 
 [L04](../../03-done/corporate-power/p1-ft-l04-private-port-bookings.md),
-[L05](../corporate-power/p1-ft-l05-corporate-port-construction.md). The tax settings send
+[L05](../../02-in-progress/corporate-power/p1-ft-l05-corporate-port-construction.md). The tax settings send
 `Manifest.Trade.SetWageTax` (L29, [D-098](../../../decision-ledger.md#d-098)), and a gate's fare scale
 `Manifest.Travel.SetFareScale` (L35, [D-132](../../../decision-ledger.md#d-132)). A private venue's station
 policy is its booking terms, `Manifest.Travel.SetTerms` (L04, [D-158](../../../decision-ledger.md#d-158)); a

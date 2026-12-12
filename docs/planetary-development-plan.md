@@ -178,7 +178,7 @@ may set fees and shipping priority and refuse rivals: the first lever of corpora
 
 ## L05: port construction and corporate leverage
 
-<a id="l05"></a>Queue: [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md). A wealthy company can build an orbital
+<a id="l05"></a>Queue: [L05](kanban/02-in-progress/corporate-power/p1-ft-l05-corporate-port-construction.md). A wealthy company can build an orbital
 spaceport and use it, and the supplies it controls, as leverage.
 
 ### Selected

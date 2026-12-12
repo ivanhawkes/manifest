@@ -453,7 +453,7 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - Selling a region on, a portfolio's upkeep and a region throwing its governor out: not yet planned
   ([planetary plan](planetary-development-plan.md#l03)).
 - Private-port bookings are built ([stations](stations.md#private-port-bookings), [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md));
-  corporate port construction: [L05](kanban/01-to-do/corporate-power/p1-ft-l05-corporate-port-construction.md); exploitation and [concessions](glossary.md#concession):
+  corporate port construction: [L05](kanban/02-in-progress/corporate-power/p1-ft-l05-corporate-port-construction.md); exploitation and [concessions](glossary.md#concession):
   [L06](kanban/01-to-do/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md) (all in the [planetary plan](planetary-development-plan.md)).
 - Generating regions as players join ([D-076](decision-ledger.md#d-076)) and abandoned regions are
   unresolved server policy ([kanban](kanban/README.md)).
