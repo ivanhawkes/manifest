@@ -173,4 +173,27 @@ recipe's inputs only as the live book pays for them. Fifteen days each:
 - **Regions hardly rise:** most rank-4 regions' tenders for their fifth ranks stood open or untaken at the end, and
   the three undeveloped ones stayed at rank 1, alive at health 53 to 60.
 
-**Still to do:** a run where the world is fed, then the climb from first rank to last with no player.
+## The fifth trials (2026-12-12)
+
+The world's own traders without the players' pauses and half lots
+([L76](../../03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md#the-worlds-own-traders-2026-12-12)): the
+fourth trials' start and fifteen days, `manifest-traders`'s ships now standing in for them (x15):
+
+| Run | Ships | Health | Happiness, worst | Regions short | Contracts | Regions up a rank | A company | Totes hauled |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Third trials, b15 | 15 | 98.7 | 75.1, 61 | | 198 | 22 | 657,051 | |
+| Fourth trials, s15 | 15 | 62.4 | 50.1, 34 | 21 | 136 | 4 | 605,780 | 4,922 |
+| The world's own traders (x15) | 15 | 98.8 | 76.3, 60 | 3 | 203 | 21 | 640,176 | 94,053 |
+
+- **The world is fed again.** Health stays at 99 to 98.8 throughout (99.1 at day 5, 98.9 at day 10), one region short at
+  most until day 15's three; the ships carry some 6,300 totes a day where the fourth trials' carried some 300. The
+  shortages left are drinking water in the rank-3 regions (a fifth to a quarter of it unmet at Uppsalir, Skalholt,
+  Straumfjordr and the Phestos Steppe, health 97) and a little salt; nothing starved, so nothing more was changed.
+- **The metals at day 15,** made and used: iron 100 and 77, steel 148 and 204, copper 22 and 12, copper wire 16 and 11,
+  tin 6 and 2, electronics 50 and 23, made every third day. Each is still used.
+- **Regions rise:** every region but Skalholt is up at least a sixth of a rank, the rank-4 ones mostly at their fifth
+  ranks' buildings and irrigation, and 17 tenders stand open. The three undeveloped regions are at 1.17 to 1.67.
+- **With 30 ships** the run was stopped at hour 60, the machine busy: health 99.7, one region short, 51 contracts.
+
+**Still to do:** the climb from first rank to last with no player, which fifteen days do not show: the undeveloped
+regions have climbed a sixth to two thirds of a rank.

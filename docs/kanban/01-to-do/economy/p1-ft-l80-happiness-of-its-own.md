@@ -124,4 +124,10 @@ the destitute up, and happiness at day 15:
 
 Even the well-off now go short: the ships on policies carry a twentieth of what they did, so few optional goods reach
 the shops, and the staples' variety falls with them. Happiness follows its own drivers, as built; it is the haulage
-that falls short. The trader who cheers a miserable region and the overworked region are still to be shown.
+that falls short.
+
+**The world's own traders unhandicapped (2026-12-12).** L79's fifth trial, the same start and 15 ships
+([L79](p1-ft-l79-development-by-ranks.md#the-fifth-trials-2026-12-12)), at day 15: the destitute, working poor and
+working class own 39%, 41% and 68%, the middle class and above 97 to 99%, and happiness is 76.3, the worst region's
+59.7, back to the generous basic income's 77.0 and 62.4 before L76. The trader who cheers a miserable region and the
+overworked region are still to be shown.
