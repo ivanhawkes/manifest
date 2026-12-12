@@ -252,7 +252,7 @@ A wealthy company builds a private port of its own on a [port site](glossary.md#
 `site` names the region whose one opportunity it is: private, with no operator, no station and a market
 that makes, wants and holds nothing. The world holds its broker, market, fees and accounts from the start;
 until a company builds it, it admits no one (`World::Admits`) and takes no tender. The governance scenario
-has one each for Glaukos North, South and West.
+has one each for Glaukos North, South and West, and the stargates world one for each of its twelve regions past the stargates ([L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), none for the trading fixture's.
 
 ```mermaid
 stateDiagram-v2
@@ -477,9 +477,8 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   bookings' screens in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
-- Ports: sites only in the governance scenario, none yet in the world servers play
-  ([L86](kanban/02-in-progress/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)); a built port's broker
-  makes no market; the leverage pilot, a public port-capacity tender with an operating or supply contract
+- Ports: a built port's broker makes no market; no bot or policy builds one yet (only a
+  player's `StartPort`, as the bots' policies hold no such job); the leverage pilot, a public port-capacity tender with an operating or supply contract
   ([L85](kanban/01-to-do/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
   ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 

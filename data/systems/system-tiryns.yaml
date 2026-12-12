@@ -160,3 +160,34 @@ bodies:
     parent: PlanetElektra
     radius: 500
     orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  # The port sites' stations (L86), between the highports' orbit and the stargates'.
+  - name: VenueBifrostPort
+    kind: Station
+    parent: PlanetAriadne
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueBirkaPort
+    kind: Station
+    parent: PlanetAriadne
+    radius: 763
+    orbit: {semiMajorAxis: 1.32e7, meanAnomalyAtEpoch: 4.71}
+  - name: VenueBrokkrPort
+    kind: Station
+    parent: PlanetBrontes
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueHolmgardrPort
+    kind: Station
+    parent: PlanetCirce
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueHvammrPort
+    kind: Station
+    parent: PlanetCirce
+    radius: 763
+    orbit: {semiMajorAxis: 1.32e7, meanAnomalyAtEpoch: 4.71}
+  - name: VenueJotunheimrPort
+    kind: Station
+    parent: PlanetElektra
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}

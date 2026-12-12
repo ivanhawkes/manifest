@@ -739,3 +739,282 @@ venues:
         stock: 800}
       - {itemId: ItemDeuteriumPellets, regionId: RegionOcypeteUppsalir, production: 200, demand: 0,
         stock: 16}
+
+  # The port sites (L86): one a region, each its region's one opportunity (L05), its station body in the
+  # system record on its own orbit between the stations' and the stargates'. Open until a company builds it.
+  - venueId: VenueBifrostPort
+    systemId: SystemTiryns
+    planetId: PlanetAriadne
+    operatorId: ""
+    site: RegionAriadneBifrost
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionAriadneBifrost}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueBirkaPort
+    systemId: SystemTiryns
+    planetId: PlanetAriadne
+    operatorId: ""
+    site: RegionAriadneBirka
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionAriadneBirka}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueBrokkrPort
+    systemId: SystemTiryns
+    planetId: PlanetBrontes
+    operatorId: ""
+    site: RegionBrontesBrokkr
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionBrontesBrokkr}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueHolmgardrPort
+    systemId: SystemTiryns
+    planetId: PlanetCirce
+    operatorId: ""
+    site: RegionCirceHolmgardr
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionCirceHolmgardr}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueHvammrPort
+    systemId: SystemTiryns
+    planetId: PlanetCirce
+    operatorId: ""
+    site: RegionCirceHvammr
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionCirceHvammr}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueJotunheimrPort
+    systemId: SystemTiryns
+    planetId: PlanetElektra
+    operatorId: ""
+    site: RegionElektraJotunheimr
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionElektraJotunheimr}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueMiklagardrPort
+    systemId: SystemUndina
+    planetId: PlanetKeleos
+    operatorId: ""
+    site: RegionKeleosMiklagardr
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionKeleosMiklagardr}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueNidarosPort
+    systemId: SystemUndina
+    planetId: PlanetKeleos
+    operatorId: ""
+    site: RegionKeleosNidaros
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionKeleosNidaros}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueSigtunirPort
+    systemId: SystemUndina
+    planetId: PlanetMegara
+    operatorId: ""
+    site: RegionMegaraSigtunir
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionMegaraSigtunir}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueSkalholtPort
+    systemId: SystemUndina
+    planetId: PlanetNefeli
+    operatorId: ""
+    site: RegionNefeliSkalholt
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionNefeliSkalholt}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueStraumfjordrPort
+    systemId: SystemUndina
+    planetId: PlanetNereida
+    operatorId: ""
+    site: RegionNereidaStraumfjordr
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionNereidaStraumfjordr}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}
+  - venueId: VenueUppsalirPort
+    systemId: SystemUndina
+    planetId: PlanetOcypete
+    operatorId: ""
+    site: RegionOcypeteUppsalir
+    public: false
+    operational: false
+    layout: highport
+    lifeSupportCapacity: 10
+    regions: [{regionId: RegionOcypeteUppsalir}]
+    market:
+      - {itemId: ItemRice, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemWheat, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSalt, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemSoap, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemDrinkingWater, production: 0, demand: 0, stock: 0}
+      - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 0, stock: 0}

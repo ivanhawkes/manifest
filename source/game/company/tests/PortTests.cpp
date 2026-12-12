@@ -63,20 +63,27 @@ struct Hosted
 	std::unique_ptr<Jettison::Host::Session> session;
 	Jettison::Sim::SimWorld &world{session->World()};
 	Manifest::Host::Services services{Manifest::Host::HostedServices(*session)};
+	std::size_t provisioned{0};
 
 
-	explicit Hosted(std::vector<std::string> players = {"Ada", "Bea"})
-	    : session{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"})}
+	explicit Hosted(
+	    std::vector<std::string> players = {"Ada", "Bea"}, const std::string &scenario = "governance")
+	    : session{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, scenario})}
 	{
-		for (std::size_t at = 0; at < players.size(); ++at)
-		{
-			const std::string &name = players[at];
-			REQUIRE(
-			    Run(kHost, Company::kProvision, Company::kVersion,
-			        Company::Provision{name, name, name + " Co", "Kestrel"}) == Result::Succeeded);
-			world.Registry().get<Space::CruiseDrive>(Find(Kind::Ship, ShipOf(at))).profile.reset();
-			Balance(CompanyOf(at)) = kWealth;
-		}
+		for (const std::string &name : players)
+			Provision(name);
+	}
+
+
+	// The next player's company and ship, as rich as kWealth.
+	void Provision(const std::string &name)
+	{
+		const std::size_t at = provisioned++;
+		REQUIRE(
+		    Run(kHost, Company::kProvision, Company::kVersion,
+		        Company::Provision{name, name, name + " Co", "Kestrel"}) == Result::Succeeded);
+		world.Registry().get<Space::CruiseDrive>(Find(Kind::Ship, ShipOf(at))).profile.reset();
+		Balance(CompanyOf(at)) = kWealth;
 	}
 
 
@@ -566,4 +573,53 @@ TEST_CASE("A save whose port breaks its rules does not load")
 	construction = kept;
 	hosted.world.Registry().remove<World::Stock>(hosted.Market(kNorth));
 	refused();
+}
+
+
+TEST_CASE("Each region the stargates world's sites serve can have a port built there by a company")
+{
+	Hosted hosted{{}, "stargates"};
+	const Manifest::Content::ScenarioDefinition &scenario =
+	    hosted.services.fleet.Content().scenarios.at("stargates");
+
+	// One site a region of the added systems, its market as authored: it makes, wants and holds nothing.
+	std::size_t sites = 0;
+	for (const Manifest::Content::VenueDefinition &venue : scenario.venues)
+		if (!venue.site.empty())
+		{
+			++sites;
+			CHECK(std::ranges::all_of(
+			    venue.market, [](const Manifest::Content::MarketEntry &entry)
+			    { return entry.production == 0.0 && entry.demand == 0.0 && entry.stock == 0; }));
+		}
+	CHECK(sites == 12);
+
+	// Players start farther out as the hub fills; one starts where a site's region is served.
+	constexpr std::size_t kGuild = 60;
+	const Manifest::Content::VenueDefinition *pSite = nullptr;
+	std::size_t at = 0;
+	for (; at < kGuild && !pSite; ++at)
+	{
+		hosted.Provision("Player" + std::to_string(at));
+		const std::string &dockedAt =
+		    hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, Hosted::ShipOf(at))).dockedAt;
+		const auto here = std::ranges::find(
+		    scenario.venues, dockedAt, &Manifest::Content::VenueDefinition::venueId);
+		REQUIRE(here != scenario.venues.end());
+		for (const Manifest::Content::VenueDefinition &venue : scenario.venues)
+			if (!pSite && !venue.site.empty() &&
+			    std::ranges::any_of(
+			        here->regions, [&venue](const Manifest::Content::RegionSelection &selection)
+			        { return selection.regionId == venue.site; }))
+				pSite = &venue;
+	}
+	REQUIRE(pSite != nullptr);
+	--at;
+
+	const Actor player{ActorKind::Principal, "Player" + std::to_string(at)};
+	hosted.StartWorking(pSite->venueId, player, at);
+	hosted.PassTo(hosted.Construction(pSite->venueId)->begun + hosted.WorkSteps());
+	hosted.Step();
+	CHECK(hosted.Construction(pSite->venueId)->phase == PortPhase::Built);
+	CHECK(hosted.Stations(pSite->venueId) == 1);
 }

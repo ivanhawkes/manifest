@@ -167,3 +167,34 @@ bodies:
     parent: PlanetOcypete
     radius: 500
     orbit: {semiMajorAxis: 1.4e7, meanAnomalyAtEpoch: 0.3043}
+  # The port sites' stations (L86), between the highports' orbit and the stargates'.
+  - name: VenueMiklagardrPort
+    kind: Station
+    parent: PlanetKeleos
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueNidarosPort
+    kind: Station
+    parent: PlanetKeleos
+    radius: 763
+    orbit: {semiMajorAxis: 1.32e7, meanAnomalyAtEpoch: 4.71}
+  - name: VenueSigtunirPort
+    kind: Station
+    parent: PlanetMegara
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueSkalholtPort
+    kind: Station
+    parent: PlanetNefeli
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueStraumfjordrPort
+    kind: Station
+    parent: PlanetNereida
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}
+  - name: VenueUppsalirPort
+    kind: Station
+    parent: PlanetOcypete
+    radius: 763
+    orbit: {semiMajorAxis: 1.3e7, meanAnomalyAtEpoch: 1.57}

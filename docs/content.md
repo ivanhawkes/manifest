@@ -384,7 +384,9 @@ Three scenarios ship, each a test fixture whose numbers are initial test values,
   `VenueKaupangr`, whose region is ungoverned.
 - `stargates`: `trading` and two more systems, `economyScale` (5) times as big, the world servers, bots and the graphical client play.
   `data/build.sh` makes it by appending the lists of `data/scenario-additions/stargates.yaml` to
-  `trading`'s. Tiryns has five planets and Undina six, all but one of each with stations: 24 in all.
+  `trading`'s. Tiryns has five planets and Undina six, all but one of each with stations: 24 in all, and a port site
+  ([L86](kanban/03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)) for each of their twelve
+  regions, on its own orbit between the stations' and the stargates'.
   Phestos is the hub, its stargates leading to Ariadne, Circe and Keleos; every other planet hangs off
   one of those. Tiryns farms and mines, Undina makes soap, medicine, rice and wheat, and each is short of
   what the other has.
