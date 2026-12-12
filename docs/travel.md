@@ -231,7 +231,7 @@ console's `fare Ada GatePhestosKeleos 15000` sets one. A load refuses a scale th
 ### Stargate pairs
 
 A stargate pair an expedition opens ([space plan: settled rules](space-plan.md#settled-rules-l09),
-[L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), [D-164](decision-ledger.md#d-164)) is crossed as a
+[L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), [D-165](decision-ledger.md#d-165)) is crossed as a
 lane's gates are. In the `stargates` world it reaches Pylos, which no lane does: from Ariadne's gate site to
 Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
 
@@ -549,7 +549,7 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-108](decision-ledger.md#d-108) (the torch and its two fuels),
 [D-132](decision-ledger.md#d-132) (moongates and the fare scale),
 [D-155](decision-ledger.md#d-155) (handing the helm over) and
-[D-164](decision-ledger.md#d-164) (crossing a stargate pair). How it was built is in the
+[D-165](decision-ledger.md#d-165) (crossing a stargate pair). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
 

@@ -28,7 +28,7 @@ Manifest consumes it.
 ## Decided (2026-12-12)
 
 The items L09's record left it, settled as best guesses from D-163 and the plan
-([D-164](../../../decision-ledger.md#d-164)), each adjustment with its reason:
+([D-165](../../../decision-ledger.md#d-165)), each adjustment with its reason:
 
 1. **Admission is the journey's start,** as every toll's is (D-130): the toll in, the return's fare held,
    the supplies taken and a used return closed as the journey starts, not as the ship flies through the

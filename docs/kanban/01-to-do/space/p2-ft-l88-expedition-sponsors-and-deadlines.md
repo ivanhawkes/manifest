@@ -28,7 +28,7 @@ side.
 ## Must complete first
 
 [L10](../../03-done/space/p2-ft-l10-a-fixed-gate-pair.md), which moved these here
-([D-164](../../../decision-ledger.md#d-164)).
+([D-165](../../../decision-ledger.md#d-165)).
 
 **Plan:** [Space plan](../../../space-plan.md), its [settled rules](../../../space-plan.md#settled-rules-l09)
 

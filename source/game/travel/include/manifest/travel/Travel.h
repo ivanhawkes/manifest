@@ -100,7 +100,7 @@ inline constexpr double kStandardGravity = 9.80665;
 // either. It is refused InsufficientFuel unless its tanks fly every cruise, kLaterFuelShare to spare on
 // those after the first, each burnt as it starts; and InvalidQuantity with an override.
 //
-// Its route takes the stargate pairs open (L10, D-164): across one it is refused Closed while the pair
+// Its route takes the stargate pairs open (L10, D-165): across one it is refused Closed while the pair
 // is out of service, NotAuthorised where its owner bars the company and the ship holds no return
 // through that gate, and InsufficientStock where the owner's store at the pair's origin venue lacks the
 // crossing's supplies (expeditions.crossing), and its return's where it ends beyond the pair. As it
