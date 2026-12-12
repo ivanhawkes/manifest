@@ -9,6 +9,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -48,7 +49,15 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 
 	Jettison::Sim::Transform BodyAt(std::string_view body, double simSeconds) const override
 	{
-		return At(simSeconds).bodies[static_cast<std::size_t>(m_system.Find(body))];
+		const auto index = static_cast<std::size_t>(m_system.Find(body));
+		Placed &placed = At(simSeconds);
+		std::optional<Jettison::Sim::Transform> &transform = placed.bodies[index];
+		if (!transform)
+			transform.emplace(
+			    Position(placed, index),
+			    Space::BodyOrientation(
+			        m_system, index, simSeconds, [&](std::size_t of) { return Position(placed, of); }));
+		return *transform;
 	}
 
 
@@ -81,29 +90,43 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 	}
 
   private:
-	// Every body at a time.
+	// The bodies placed at a time, each the first time physics asks for it or for a body it orbits or
+	// a gate faces: a step asks for each station and gate several times, at its start and its end, and
+	// for no other body.
 	struct Placed
 	{
 		double simSeconds{0.0};
-		std::vector<Jettison::Sim::Transform> bodies;
+		std::vector<std::optional<glm::dvec3>> positions;
+		std::vector<std::optional<Jettison::Sim::Transform>> bodies;
 	};
 
 
-	// The bodies at a time, worked out once for everything physics asks of it: a step asks for each
-	// station and gate several times, at its start and its end.
-	const Placed &At(double simSeconds) const
+	// The body's position, its parent's and the orbit's summed as EvaluateSystem and EvaluateBody sum
+	// them, so to the bit theirs.
+	glm::dvec3 Position(Placed &placed, std::size_t body) const
 	{
-		for (const Placed &placed : m_placed)
+		std::optional<glm::dvec3> &position = placed.positions[body];
+		if (!position)
+		{
+			const int parent = m_system.bodies[body].parentIndex;
+			const glm::dvec3 from =
+			    parent < 0 ? glm::dvec3{0.0} : Position(placed, static_cast<std::size_t>(parent));
+			position = from + Space::Evaluate(m_system.bodies[body].orbit, placed.simSeconds);
+		}
+		return *position;
+	}
+
+
+	Placed &At(double simSeconds) const
+	{
+		for (Placed &placed : m_placed)
 			if (!placed.bodies.empty() && placed.simSeconds == simSeconds)
 				return placed;
 		std::ranges::rotate(m_placed, m_placed.begin() + 1);
 		Placed &placed = m_placed.back();
 		placed.simSeconds = simSeconds;
-		placed.bodies.clear();
-		const std::vector<glm::dvec3> positions = Space::EvaluateSystem(m_system, simSeconds);
-		for (std::size_t body = 0; body < positions.size(); ++body)
-			placed.bodies.emplace_back(
-			    positions[body], Space::BodyOrientation(m_system, body, simSeconds));
+		placed.positions.assign(m_system.bodies.size(), std::nullopt);
+		placed.bodies.assign(m_system.bodies.size(), std::nullopt);
 		return placed;
 	}
 

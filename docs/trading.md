@@ -219,8 +219,11 @@ seeds its `Stock` from the scenario's market `stock` for the venue, in totes, an
 and sells. There is no hidden mint, so a broker that has spent its treasury stops bidding.
 
 The `manifest.brokers` system requotes every broker on the last step of each economic turn, when
-`(s + 1) % N == 0` for step `s` and a turn of `N` steps. It goes venue by venue in the scenario's
-order, after `manifest.economy`, so the quotes see the turn's production and purchases. The host
+`(s + 1) % N == 0` for step `s` and a turn of `N` steps, after `manifest.economy`, so the quotes see
+the turn's production and purchases. A requote reads and writes only its own venue's broker, account
+and market, so each venue's ladders, and which of its orders stand, are worked out beside the others'
+([threads](architecture.md#threads)); its retirements and new orders are then made venue by venue in
+the scenario's order. The host
 also quotes once as the initial state opens (`Trade::Quote`). For each good of its market, a broker
 posts up to `kLevels` (4) asks and 4 bids, priced on its stock's curve about the good's native
 price with `brokers.spreadBps` between the sides ([D-102](decision-ledger.md#d-102)). Its asks

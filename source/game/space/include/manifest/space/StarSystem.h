@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -173,9 +174,21 @@ glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSe
 // std::invalid_argument for a body that is not a jump point; the system has to be resolved.
 glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double simSeconds);
 
+// A body's system-frame position at the time asked about, by its index: EvaluateBody's, or a
+// caller's own placing of the same positions to the bit, kept for the bodies it asks about again.
+using PositionOf = std::function<glm::dvec3(std::size_t)>;
+
+// JumpPointFacing, the bodies it looks at placed by positionOf.
+glm::dquat JumpPointFacing(
+    const StarSystem &system, std::size_t body, double simSeconds, const PositionOf &positionOf);
+
 // Which way a body is turned at a simulation time: a jump point the way it faces (JumpPointFacing),
 // and every other body as it spins (Orientation). What an entity on a body's rails turns with, so a
 // gate's ring (space/Gates.h) faces as the gate does.
 glm::dquat BodyOrientation(const StarSystem &system, std::size_t body, double simSeconds);
+
+// BodyOrientation, a jump point's facing from the bodies positionOf places.
+glm::dquat BodyOrientation(
+    const StarSystem &system, std::size_t body, double simSeconds, const PositionOf &positionOf);
 
 } // namespace Manifest::Space

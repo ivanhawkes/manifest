@@ -101,6 +101,20 @@ holds the queued Codex module reviews.
   nothing could invalidate it exactly) and a star system's bodies hashed by name (tried: slower than the scan of its
   few bodies). What is left is the orders' churn in `Requote` (about 38% of the expedition case: each reposted order
   is an entity made, named and destroyed, which its policy decides) and physics' own lookups by name (Jettison).
+- **Done 2026-12-13 (lane D, `parallel-step`, not yet merged):** the step shared over threads where it pays, every
+  pin as before. The pin moved to Jettison `e98c4648` (`SimWorld::ComputeThenApply`, the world's own pool, physics',
+  spatial's and the docks' cheaper bookkeeping). The brokers' requotes are worked out venue by venue beside each other
+  and applied in the venues' order ([trading](trading.md#brokers)); production and payroll are split per region the
+  same way but run on the stepping thread, and the households, sales, buying and policies stay serial: why, and the
+  numbers, are in [threads](architecture.md#threads). A star system's frame places only the bodies physics asks for,
+  each once a time ([space](space.md)). Release, before and after in turn: "A government funds an expedition..."
+  27.4 to 23.3 s, "An outage refuses..." 35.6 to 29.0 s, "A ship crosses an open pair..." 31.3 to 23.4 s, the
+  2-hour `stargates` trial 32.3 to 26.9 s with the same output. Every pin held with the shared work on the stepping
+  thread alone and on the default threads (the whole Debug `ctest -j 24` both ways), a fixture case compares a day
+  of the traders at 0 and 3 workers, and the `clang-tsan` preset ([presets](build-and-gates.md#presets)) ran trade,
+  procurement, the company shards and the fixtures clean. Not done: reusing a reposted order's entity (its new ID,
+  sequence and the entity's version are saved, so no pin could be shown to move by bytes alone), and travel and
+  cruise per ship (a few ships' microseconds a step, as production's, cost more to share than they take).
 - **Codex is on hold** until the user lifts it (Astra 6.3 at medium is set but this account cannot use it yet).
   Company (its session kept), procurement, policy, host, client_model and discord wait in
   `manifest.lane-c/build/reviews/modules/codex/queue.held`; pi has reviewed those six meanwhile. pi reviews Manifest

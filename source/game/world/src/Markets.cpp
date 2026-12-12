@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 #include <jettison/core/Assert.h>
 #include <jettison/core/Sorted.h>
@@ -62,7 +63,17 @@ Books &BooksOf(entt::registry &registry)
 std::span<const entt::entity> Listing(
     entt::registry &registry, std::string_view venueId, std::string_view itemId)
 {
-	const Books &books = BooksOf(registry);
+	(void)BooksOf(registry);
+	return Listing(std::as_const(registry), venueId, itemId);
+}
+
+
+std::span<const entt::entity> Listing(
+    const entt::registry &registry, std::string_view venueId, std::string_view itemId)
+{
+	const Books *pBooks = registry.ctx().find<Books>();
+	JETTISON_VERIFY(pBooks != nullptr);
+	const Books &books = *pBooks;
 	const auto venue = books.orders.find(venueId);
 	if (venue == books.orders.end())
 		return {};

@@ -307,12 +307,19 @@ glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSe
 
 glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double simSeconds)
 {
+	// Only the bodies it looks at.
+	return JumpPointFacing(
+	    system, body, simSeconds, [&](std::size_t of) { return EvaluateBody(system, of, simSeconds); });
+}
+
+
+glm::dquat JumpPointFacing(
+    const StarSystem &system, std::size_t body, double simSeconds, const PositionOf &positionOf)
+{
 	if (body >= system.bodies.size() || system.bodies[body].kind != BodyKind::JumpPoint)
 		throw std::invalid_argument{std::format(
 		    "Celestial: body {} of '{}' is not a jump point, and has no facing", body, system.name)};
-
-	// Only the bodies it looks at.
-	const auto at = [&](std::size_t of) { return EvaluateBody(system, of, simSeconds); };
+	const PositionOf &at = positionOf;
 	const glm::dvec3 from = at(body);
 
 	std::optional<std::size_t> target;
@@ -355,6 +362,15 @@ glm::dquat BodyOrientation(const StarSystem &system, std::size_t body, double si
 {
 	return system.bodies.at(body).kind == BodyKind::JumpPoint
 	           ? JumpPointFacing(system, body, simSeconds)
+	           : Orientation(system.bodies[body].rotation, simSeconds);
+}
+
+
+glm::dquat BodyOrientation(
+    const StarSystem &system, std::size_t body, double simSeconds, const PositionOf &positionOf)
+{
+	return system.bodies.at(body).kind == BodyKind::JumpPoint
+	           ? JumpPointFacing(system, body, simSeconds, positionOf)
 	           : Orientation(system.bodies[body].rotation, simSeconds);
 }
 } // namespace Manifest::Space

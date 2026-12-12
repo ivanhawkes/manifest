@@ -107,7 +107,10 @@ radius or period. Content resolves each system it loads.
 
 `Space::DefineStarSystem` (`StarSystemFrame.h`) makes a resolved system a physics frame, named by
 the system's name (`Sim::FrameId`). Its bodies are what rails and local frames name: an entity on a
-station's rails follows the station's orbit. Each body with a GM pulls as a point mass. A jump
+station's rails follows the station's orbit. The frame places a body at a time only when physics asks
+for it, with the bodies it orbits and the ones a gate faces, each once a time, and keeps the last two
+times' (a step asks at its start and end): to the bit `EvaluateSystem`'s, without solving the
+orbit of every body of the system each step. Each body with a GM pulls as a point mass. A jump
 point is turned the way it faces (`Space::JumpPointFacing`): towards the planet or moon it orbits,
 so a ship coming out sees its planet, with its station in front. One over a planet or moon holds still over
 it, where its orbit's epoch puts it, and never turns: its stations go round beneath it, so how far it is to

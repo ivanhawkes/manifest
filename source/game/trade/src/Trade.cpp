@@ -21,6 +21,7 @@
 #include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include <jettison/core/Assert.h>
@@ -569,15 +570,23 @@ class Ledger
 {
   public:
 	Ledger(entt::registry &registry, World::Identities &identities)
-	    : m_registry{registry}, m_identities{identities}
+	    : m_pReads{&registry}, m_pNames{&identities}, m_pRegistry{&registry}, m_pIdentities{&identities}
+	{
+	}
+
+
+	// A ledger staged from a registry several threads read at once (SimWorld::ComputeThenApply), which
+	// only CommitTo writes back, on the stepping thread.
+	Ledger(const entt::registry &registry, const World::Identities &identities)
+	    : m_pReads{&registry}, m_pNames{&identities}
 	{
 	}
 
 
 	World::Account &Account(Kind kind, const std::string &id)
 	{
-		const entt::entity entity = m_identities.Require(kind, id);
-		return m_accounts.try_emplace(entity, m_registry.get<const World::Account>(entity))
+		const entt::entity entity = m_pNames->Require(kind, id);
+		return m_accounts.try_emplace(entity, m_pReads->get<const World::Account>(entity))
 		    .first->second;
 	}
 
@@ -598,12 +607,12 @@ class Ledger
 	World::Holding &Holding(
 	    Kind owner, const std::string &ownerId, const std::string &venueId, const std::string &itemId)
 	{
-		const entt::entity entity = m_identities.Require(owner, ownerId);
+		const entt::entity entity = m_pNames->Require(owner, ownerId);
 		auto staged = m_holdings.find(std::tie(entity, venueId, itemId));
 		if (staged != m_holdings.end())
 			return staged->second;
 		const std::vector<World::Holding> &holdings =
-		    m_registry.get<const World::Stock>(entity).holdings;
+		    m_pReads->get<const World::Stock>(entity).holdings;
 		const World::Holding *pHeld = World::Find(holdings, venueId, itemId);
 		World::Holding held = pHeld ? *pHeld : World::Holding{venueId, itemId, 0, 0};
 		return m_holdings.emplace(std::tuple{entity, venueId, itemId}, std::move(held)).first->second;
@@ -612,7 +621,7 @@ class Ledger
 
 	World::Order &Order(entt::entity entity)
 	{
-		return m_orders.try_emplace(entity, m_registry.get<const World::Order>(entity)).first->second;
+		return m_orders.try_emplace(entity, m_pReads->get<const World::Order>(entity)).first->second;
 	}
 
 
@@ -625,8 +634,17 @@ class Ledger
 
 	void Commit()
 	{
+		JETTISON_VERIFY(m_pRegistry != nullptr && m_pIdentities != nullptr);
+		CommitTo(*m_pRegistry, *m_pIdentities);
+	}
+
+
+	// Writes what was staged to the registry it was staged from.
+	void CommitTo(entt::registry &registry, World::Identities &identities)
+	{
+		JETTISON_VERIFY(&registry == m_pReads && &identities == m_pNames);
 		for (const auto &[entity, account] : m_accounts)
-			m_registry.replace<World::Account>(entity, account);
+			registry.replace<World::Account>(entity, account);
 
 		// Each touched stock with its staged holdings in place, and none left empty.
 		std::set<entt::entity> touched;
@@ -634,7 +652,7 @@ class Ledger
 		{
 			const entt::entity entity = std::get<0>(key);
 			touched.insert(entity);
-			std::vector<World::Holding> &holdings = m_registry.get<World::Stock>(entity).holdings;
+			std::vector<World::Holding> &holdings = registry.get<World::Stock>(entity).holdings;
 			const World::HoldingKey place = World::KeyOf(holding);
 			const auto at = std::ranges::lower_bound(holdings, place, {}, World::KeyOf);
 			if (at != holdings.end() && World::KeyOf(*at) == place)
@@ -643,7 +661,7 @@ class Ledger
 				holdings.insert(at, std::move(holding));
 		}
 		for (const entt::entity entity : touched)
-			m_registry.patch<World::Stock>(
+			registry.patch<World::Stock>(
 			    entity,
 			    [](World::Stock &stock)
 			    {
@@ -653,14 +671,18 @@ class Ledger
 			    });
 		for (const auto &[entity, order] : m_orders)
 			if (!m_closed.contains(entity))
-				m_registry.replace<World::Order>(entity, order);
+				registry.replace<World::Order>(entity, order);
 		for (const entt::entity entity : m_closed)
-			m_identities.Destroy(m_registry, entity);
+			identities.Destroy(registry, entity);
 	}
 
   private:
-	entt::registry &m_registry;
-	World::Identities &m_identities;
+	const entt::registry *m_pReads;
+	const World::Identities *m_pNames;
+
+	// Where Commit writes; none for a ledger staged from a const registry.
+	entt::registry *m_pRegistry{nullptr};
+	World::Identities *m_pIdentities{nullptr};
 	std::map<entt::entity, World::Account> m_accounts;
 	std::map<std::tuple<entt::entity, std::string, std::string>, World::Holding, std::less<>>
 	    m_holdings;
@@ -1299,107 +1321,139 @@ void Bids(
 }
 
 
-// Each broker's ladders (Asks, then Bids within its share of the funds, the goods in its market's
-// order): a sale and its buy back meet at the same middles of the curve, so the round trip loses the
-// spread. A good whose resting orders are already the ladder its stock and share give, none filled or
-// lapsing before the next turn's requote, keeps them, as posting it again would leave them; the rest
-// are retired and posted afresh, each at the share the goods before it leave.
+// A broker's resting orders of a good, by their sequence and entity.
+using Resting = std::vector<std::pair<std::uint64_t, entt::entity>>;
+
+
+// What a broker's requote does at its venue, worked out from the step's state: the goods whose
+// resting orders are retired, those orders in the goods' order, and each good then posted afresh with
+// its budget.
+struct Requoted
+{
+	std::vector<Resting> retired;
+	std::vector<std::pair<const Good *, std::int64_t>> due;
+};
+
+
+// The venue's broker's ladders (Asks, then Bids within its share of the funds, the goods in its
+// market's order): a sale and its buy back meet at the same middles of the curve, so the round trip
+// loses the spread. A good whose resting orders are already the ladder its stock and share give, none
+// filled or lapsing before the next turn's requote, keeps them, as posting it again would leave them;
+// the rest are retired and posted afresh, each at the share the goods before it leave. Reads only, and
+// only the venue's own broker, account and market, which no other venue's requote writes.
+Requoted Requoting(
+    const entt::registry &registry, const Rules &rules, const std::string &venueId, std::uint64_t next)
+{
+	const entt::entity broker = rules.identities.Find(Kind::Broker, venueId);
+	const entt::entity account = rules.identities.Find(Kind::BrokerAccount, venueId);
+	JETTISON_VERIFY(broker != entt::null && account != entt::null);
+	const Venue &venue = rules.venues.at(venueId);
+	const std::vector<Good> &goods = venue.goods;
+
+	// Its resting orders by good, from the venue's markets, and the escrow they hold.
+	std::vector<Resting> resting(goods.size());
+	std::int64_t funds = registry.get<const World::Account>(account).balance;
+	for (std::size_t index = 0; index < goods.size(); ++index)
+		for (const entt::entity entity : World::Listing(registry, venueId, goods[index].itemId))
+			if (const auto &order = registry.get<const World::Order>(entity);
+			    order.ownerKind == Kind::Broker)
+			{
+				resting[index].emplace_back(order.sequence, entity);
+				funds = Jettison::Math::SaturatingAdd(funds, order.escrow);
+			}
+
+	// What it holds of each good, available and reserved, in one pass of its stock.
+	std::vector<std::uint64_t> stocked(goods.size(), 0);
+	for (const World::Holding &holding : registry.get<const World::Stock>(broker).holdings)
+		if (const auto good = venue.goodIndex.find(holding.itemId); good != venue.goodIndex.end())
+			stocked[good->second] = holding.available + holding.reserved;
+	auto left = static_cast<std::int64_t>(
+	    std::ranges::count_if(goods, [](const Good &good) { return good.native > Decimal{}; }));
+	Requoted requoted;
+	std::vector<Posting> ladder;
+	for (std::size_t index = 0; index < goods.size(); ++index)
+	{
+		const Good &good = goods[index];
+		if (good.native <= Decimal{})
+			continue;
+		const std::uint64_t held = stocked[index];
+		const std::int64_t budget = funds / left--;
+		ladder.clear();
+		Asks(good, held, rules.spreadBps, ladder);
+		Bids(rules, good, held, budget, ladder);
+		for (const Posting &posting : ladder)
+			funds -= posting.escrow;
+		Resting &orders = resting[index];
+		std::ranges::sort(orders);
+		const bool kept = std::ranges::equal(
+		    ladder, orders,
+		    [&](const Posting &posting, const std::pair<std::uint64_t, entt::entity> &held)
+		    {
+			    const auto &order = registry.get<const World::Order>(held.second);
+			    return order.side == posting.side && order.limit == posting.limit &&
+			           order.totes == posting.totes && order.remaining == posting.totes &&
+			           (order.expiresStep == 0 || order.expiresStep > next);
+		    });
+		if (kept)
+			continue;
+		requoted.retired.push_back(std::move(orders));
+		requoted.due.emplace_back(&good, budget);
+	}
+	return requoted;
+}
+
+
+// Each broker's requote (Requoting), its venue's worked out beside the others' and applied in the
+// scenario's order of the venues: its goods' orders retired, then each due good posted afresh, its asks
+// at its stock once those are back and its bids at what an ask's fill leaves.
 void Requote(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Requote");
 	entt::registry &registry = world.Registry();
 	const std::uint64_t next = world.Clock().Step() + rules.turnSteps;
-	using Resting = std::vector<std::pair<std::uint64_t, entt::entity>>;
-	std::vector<Posting> ladder;
-	for (const std::string &venueId : rules.venueOrder)
-	{
+	(void)World::BooksOf(registry);
+	const entt::registry &state = registry;
+	world.ComputeThenApply(
+	    rules.venueOrder.size(), 1,
+	    [&](std::size_t at) { return Requoting(state, rules, rules.venueOrder[at], next); },
+	    [&](std::size_t at, Requoted requoted)
+	    {
+		    const std::string &venueId = rules.venueOrder[at];
+		    const entt::entity broker = rules.identities.Find(Kind::Broker, venueId);
+		    for (Resting &orders : requoted.retired)
+			    RetireAll(registry, rules.identities, std::move(orders));
+		    std::vector<Posting> ladder;
+		    for (const auto &[pGood, budget] : requoted.due)
+		    {
+			    World::Order order;
+			    order.ownerKind = Kind::Broker;
+			    order.ownerId = venueId;
+			    order.venueId = venueId;
+			    order.itemId = pGood->itemId;
 
-		const entt::entity broker = rules.identities.Find(Kind::Broker, venueId);
-		const entt::entity account = rules.identities.Find(Kind::BrokerAccount, venueId);
-		JETTISON_VERIFY(broker != entt::null && account != entt::null);
-		const Venue &venue = rules.venues.at(venueId);
-		const std::vector<Good> &goods = venue.goods;
-
-		// Its resting orders by good, from the venue's markets, and the escrow they hold.
-		std::vector<Resting> resting(goods.size());
-		std::int64_t funds = registry.get<const World::Account>(account).balance;
-		for (std::size_t index = 0; index < goods.size(); ++index)
-			for (const entt::entity entity : World::Listing(registry, venueId, goods[index].itemId))
-				if (const auto &order = registry.get<const World::Order>(entity);
-				    order.ownerKind == Kind::Broker)
-				{
-					resting[index].emplace_back(order.sequence, entity);
-					funds = Jettison::Math::SaturatingAdd(funds, order.escrow);
-				}
-
-		// What it holds of each good, available and reserved, in one pass of its stock.
-		std::vector<std::uint64_t> stocked(goods.size(), 0);
-		for (const World::Holding &holding : registry.get<const World::Stock>(broker).holdings)
-			if (const auto good = venue.goodIndex.find(holding.itemId); good != venue.goodIndex.end())
-				stocked[good->second] = holding.available + holding.reserved;
-		auto left = static_cast<std::int64_t>(
-		    std::ranges::count_if(goods, [](const Good &good) { return good.native > Decimal{}; }));
-		std::vector<std::pair<const Good *, std::int64_t>> due;
-		for (std::size_t index = 0; index < goods.size(); ++index)
-		{
-			const Good &good = goods[index];
-			if (good.native <= Decimal{})
-				continue;
-			const std::uint64_t held = stocked[index];
-			const std::int64_t budget = funds / left--;
-			ladder.clear();
-			Asks(good, held, rules.spreadBps, ladder);
-			Bids(rules, good, held, budget, ladder);
-			for (const Posting &posting : ladder)
-				funds -= posting.escrow;
-			Resting &orders = resting[index];
-			std::ranges::sort(orders);
-			const bool kept = std::ranges::equal(
-			    ladder, orders,
-			    [&](const Posting &posting, const std::pair<std::uint64_t, entt::entity> &held)
+			    // Its orders retired, all it holds is free; an ask may fill, so the bids are at what is
+			    // left.
+			    ladder.clear();
+			    Asks(*pGood, BrokerStock(registry, broker, pGood->itemId), rules.spreadBps, ladder);
+			    for (const Posting &posting : ladder)
 			    {
-				    const auto &order = registry.get<const World::Order>(held.second);
-				    return order.side == posting.side && order.limit == posting.limit &&
-				           order.totes == posting.totes && order.remaining == posting.totes &&
-				           (order.expiresStep == 0 || order.expiresStep > next);
-			    });
-			if (kept)
-				continue;
-			RetireAll(registry, rules.identities, std::move(orders));
-			due.emplace_back(&good, budget);
-		}
-
-		for (const auto &[pGood, budget] : due)
-		{
-			World::Order order;
-			order.ownerKind = Kind::Broker;
-			order.ownerId = venueId;
-			order.venueId = venueId;
-			order.itemId = pGood->itemId;
-
-			// Its orders retired, all it holds is free; an ask may fill, so the bids are at what is
-			// left.
-			ladder.clear();
-			Asks(*pGood, BrokerStock(registry, broker, pGood->itemId), rules.spreadBps, ladder);
-			for (const Posting &posting : ladder)
-			{
-				order.side = posting.side;
-				order.totes = posting.totes;
-				order.limit = posting.limit;
-				(void)Post(world, rules, order);
-			}
-			ladder.clear();
-			Bids(rules, *pGood, BrokerStock(registry, broker, pGood->itemId), budget, ladder);
-			for (const Posting &posting : ladder)
-			{
-				order.side = posting.side;
-				order.totes = posting.totes;
-				order.limit = posting.limit;
-				if (Post(world, rules, order).result != Result::Succeeded)
-					break;
-			}
-		}
-	}
+				    order.side = posting.side;
+				    order.totes = posting.totes;
+				    order.limit = posting.limit;
+				    (void)Post(world, rules, order);
+			    }
+			    ladder.clear();
+			    Bids(rules, *pGood, BrokerStock(registry, broker, pGood->itemId), budget, ladder);
+			    for (const Posting &posting : ladder)
+			    {
+				    order.side = posting.side;
+				    order.totes = posting.totes;
+				    order.limit = posting.limit;
+				    if (Post(world, rules, order).result != Result::Succeeded)
+					    break;
+			    }
+		    }
+	    });
 }
 
 
@@ -1543,17 +1597,30 @@ std::optional<World::Batch> Startable(const Rules &rules, const Row &row, Held h
 }
 
 
+// What a region's production raises, held while it is worked out and raised in order as it is applied.
+using EconomyEvent = std::variant<Consumed, Produced>;
+
+
+void Raise(SimWorld &world, std::vector<EconomyEvent> &events)
+{
+	for (EconomyEvent &event : events)
+		std::visit([&](auto &raised) { world.Events().Emit(std::move(raised)); }, event);
+}
+
+
 // A new batch of the row, its wages reserved from the employer's account and its inputs used from its
 // holdings at the row's venue: the planned batch, or as many whole runs of its recipe as it holds the
-// inputs of; none when it cannot fund them, holds none, or is not selling what it makes.
+// inputs of; none when it cannot fund them, holds none, or is not selling what it makes. The inputs
+// used go to events.
 std::optional<World::Batch> Start(
-    SimWorld &world, Ledger &ledger, const Rules &rules, const Economy &economy, const Row &row)
+    const entt::registry &registry, Ledger &ledger, const Rules &rules, const Economy &economy,
+    const Row &row, std::vector<EconomyEvent> &events)
 {
 	const std::string &regionId = economy.regionId;
 	const std::optional<World::Batch> planned = Plan(rules, row);
-	if (!planned || !Workable(world.Registry(), rules, regionId, row) ||
+	if (!planned || !Workable(registry, rules, regionId, row) ||
 	    Glutted(
-	        world.Registry(), rules, economy, row, planned->totes,
+	        registry, rules, economy, row, planned->totes,
 	        ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available))
 		return std::nullopt;
 	std::optional<World::Batch> batch = Startable(
@@ -1566,7 +1633,7 @@ std::optional<World::Batch> Start(
 	for (const Content::ItemTotes &input : inputs)
 	{
 		ledger.Holding(Kind::Employer, regionId, row.venueId, input.itemId).available -= input.totes;
-		world.Events().Emit(Consumed{input.itemId, input.totes, row.venueId});
+		events.emplace_back(Consumed{input.itemId, input.totes, row.venueId});
 	}
 	account.balance -= batch->wages;
 	return batch;
@@ -1604,121 +1671,185 @@ double RankRate(const Rules &rules, const World::Knowledge &knowledge, const Row
 }
 
 
-// Each employer's batches worked for a step at its region's rate; a finished batch's totes go into the
-// employer's holding at its venue and the rest of its wages are paid, and the next starts with the
-// work left. A finished batch with no room in the warehouse waits, finished, for room.
-void Produce(SimWorld &world, const Rules &rules)
+// A region's economy for a step, worked out from the step's state apart from the other regions', which
+// write none of what it reads: its employer's production, region, knowledge, accounts and stock.
+struct Worked
 {
-	ZoneScopedN("Manifest.Trade.Produce");
-	entt::registry &registry = world.Registry();
-	for (const Economy &economy : rules.economies)
-	{
-		if (economy.made.empty())
-			continue;
-		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
-		const World::Region &region = registry.get<const World::Region>(regionEntity);
-		const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
-		const double rate = WorkedAt(rules, region);
-		const int taxBps = region.wageTaxBps;
-		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+	// A quiet step's work: each row's batch under way, by its place among the employer's batches, and
+	// the work added to it.
+	std::vector<std::pair<std::size_t, double>> added;
 
-		// Most steps each row's batch is under way and short of its end, and the step only adds its
-		// work: done in place, where the pass below copies the production and writes it back.
-		auto &underWay = registry.get<World::Production>(employer).batches;
-		std::vector<std::pair<World::Batch *, double>> adding;
-		for (const Row &row : economy.made)
-		{
-			const auto batch = std::ranges::find_if(
-			    underWay, [&](const World::Batch &held)
-			    { return held.venueId == row.venueId && held.itemId == row.itemId; });
-			const double work = world.FixedStep() * rate * RankRate(rules, knowledge, row);
-			if (batch == underWay.end() || !(work < batch->duration - batch->progress))
-				break;
-			adding.emplace_back(&*batch, work);
-		}
-		if (adding.size() == economy.made.size())
-		{
-			for (const auto &[pBatch, work] : adding)
-				pBatch->progress += work;
-			continue;
-		}
-		World::Production production = registry.get<const World::Production>(employer);
-		Ledger ledger{registry, rules.identities};
-		for (const Row &row : economy.made)
-		{
-			const auto key = std::tie(row.venueId, row.itemId);
-			const auto find = [&]
-			{
-				return std::ranges::find_if(
-				    production.batches, [&](const World::Batch &batch)
-				    { return std::tie(batch.venueId, batch.itemId) == key; });
-			};
-			double work = world.FixedStep() * rate * RankRate(rules, knowledge, row);
-			while (true)
-			{
-				auto batch = find();
-				if (batch == production.batches.end())
-				{
-					std::optional<World::Batch> started = Start(world, ledger, rules, economy, row);
-					if (!started)
-						break;
-					const auto at = std::ranges::lower_bound(
-					    production.batches, key, std::less<>{},
-					    [](const World::Batch &held) { return std::tie(held.venueId, held.itemId); });
-					batch = production.batches.insert(at, *std::move(started));
-				}
-				const double left = batch->duration - batch->progress;
-				if (work < left)
-				{
-					batch->progress += work;
-					break;
-				}
-				batch->progress = batch->duration;
-				work -= left;
-				World::Holding &holding =
-				    ledger.Holding(Kind::Employer, economy.regionId, row.venueId, row.itemId);
-				if (holding.available + holding.reserved > Core::kMaxWarehouseTotes - batch->totes)
-					break;
-				holding.available += batch->totes;
-				world.Events().Emit(Produced{row.itemId, batch->totes, row.venueId});
-				Pay(ledger, economy.regionId, taxBps, production, batch->wages - batch->paid);
-				production.batches.erase(batch);
-				if (work <= 0.0)
-					break;
-			}
-		}
-		ledger.Commit();
-		registry.replace<World::Production>(employer, std::move(production));
+	// Otherwise the employer's production as it is left, with its ledger and its events in order.
+	std::optional<World::Production> production;
+	std::optional<Ledger> ledger;
+	std::vector<EconomyEvent> events;
+};
+
+
+// The region's batches worked for a step at its rate; a finished batch's totes go into the employer's
+// holding at its venue and the rest of its wages are paid, and the next starts with the work left. A
+// finished batch with no room in the warehouse waits, finished, for room.
+Worked Working(
+    const entt::registry &registry, const Rules &rules, const Economy &economy, double fixedStep)
+{
+	Worked worked;
+	if (economy.made.empty())
+		return worked;
+	const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
+	const World::Region &region = registry.get<const World::Region>(regionEntity);
+	const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
+	const double rate = WorkedAt(rules, region);
+	const int taxBps = region.wageTaxBps;
+	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+
+	// Most steps each row's batch is under way and short of its end, and the step only adds its work,
+	// in place, where the pass below copies the production and writes it back.
+	const auto &underWay = registry.get<const World::Production>(employer).batches;
+	for (const Row &row : economy.made)
+	{
+		const auto batch = std::ranges::find_if(
+		    underWay, [&](const World::Batch &held)
+		    { return held.venueId == row.venueId && held.itemId == row.itemId; });
+		const double work = fixedStep * rate * RankRate(rules, knowledge, row);
+		if (batch == underWay.end() || !(work < batch->duration - batch->progress))
+			break;
+		worked.added.emplace_back(static_cast<std::size_t>(batch - underWay.begin()), work);
 	}
+	if (worked.added.size() == economy.made.size())
+		return worked;
+	worked.added.clear();
+	World::Production production = registry.get<const World::Production>(employer);
+	Ledger ledger{registry, rules.identities};
+	for (const Row &row : economy.made)
+	{
+		const auto key = std::tie(row.venueId, row.itemId);
+		const auto find = [&]
+		{
+			return std::ranges::find_if(
+			    production.batches, [&](const World::Batch &batch)
+			    { return std::tie(batch.venueId, batch.itemId) == key; });
+		};
+		double work = fixedStep * rate * RankRate(rules, knowledge, row);
+		while (true)
+		{
+			auto batch = find();
+			if (batch == production.batches.end())
+			{
+				std::optional<World::Batch> started =
+				    Start(registry, ledger, rules, economy, row, worked.events);
+				if (!started)
+					break;
+				const auto at = std::ranges::lower_bound(
+				    production.batches, key, std::less<>{},
+				    [](const World::Batch &held) { return std::tie(held.venueId, held.itemId); });
+				batch = production.batches.insert(at, *std::move(started));
+			}
+			const double left = batch->duration - batch->progress;
+			if (work < left)
+			{
+				batch->progress += work;
+				break;
+			}
+			batch->progress = batch->duration;
+			work -= left;
+			World::Holding &holding =
+			    ledger.Holding(Kind::Employer, economy.regionId, row.venueId, row.itemId);
+			if (holding.available + holding.reserved > Core::kMaxWarehouseTotes - batch->totes)
+				break;
+			holding.available += batch->totes;
+			worked.events.emplace_back(Produced{row.itemId, batch->totes, row.venueId});
+			Pay(ledger, economy.regionId, taxBps, production, batch->wages - batch->paid);
+			production.batches.erase(batch);
+			if (work <= 0.0)
+				break;
+		}
+	}
+	worked.production = std::move(production);
+	worked.ledger = std::move(ledger);
+	return worked;
 }
 
 
-// The wages each batch has earned and not yet been paid, rounded down.
-void Payroll(SimWorld &world, const Rules &rules)
+// The wages each of the region's batches has earned and not yet been paid, rounded down.
+Worked Paying(const entt::registry &registry, const Rules &rules, const Economy &economy)
+{
+	Worked worked;
+	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+	World::Production production = registry.get<const World::Production>(employer);
+	if (production.batches.empty())
+		return worked;
+	const int taxBps =
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, economy.regionId))
+	        .wageTaxBps;
+	Ledger ledger{registry, rules.identities};
+	for (World::Batch &batch : production.batches)
+	{
+		const std::int64_t earned = Earned(batch.wages, batch.progress, batch.duration);
+		if (earned > batch.paid)
+		{
+			Pay(ledger, economy.regionId, taxBps, production, earned - batch.paid);
+			batch.paid = earned;
+		}
+	}
+	worked.production = std::move(production);
+	worked.ledger = std::move(ledger);
+	return worked;
+}
+
+
+// A region's worked economy written back, on the stepping thread: a quiet step's work added in place,
+// or its production and ledger committed, then its events raised.
+void Commit(SimWorld &world, const Rules &rules, const Economy &economy, Worked &worked)
 {
 	entt::registry &registry = world.Registry();
-	for (const Economy &economy : rules.economies)
+	if (worked.added.empty() && !worked.production)
+		return;
+	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+	if (worked.production)
 	{
-		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
-		World::Production production = registry.get<const World::Production>(employer);
-		if (production.batches.empty())
-			continue;
-		const int taxBps =
-		    registry.get<const World::Region>(rules.identities.Require(Kind::Region, economy.regionId))
-		        .wageTaxBps;
-		Ledger ledger{registry, rules.identities};
-		for (World::Batch &batch : production.batches)
-		{
-			const std::int64_t earned = Earned(batch.wages, batch.progress, batch.duration);
-			if (earned > batch.paid)
-			{
-				Pay(ledger, economy.regionId, taxBps, production, earned - batch.paid);
-				batch.paid = earned;
-			}
-		}
-		ledger.Commit();
-		registry.replace<World::Production>(employer, std::move(production));
+		worked.ledger->CommitTo(registry, rules.identities);
+		registry.replace<World::Production>(employer, *std::move(worked.production));
 	}
+	else
+	{
+		std::vector<World::Batch> &batches = registry.get<World::Production>(employer).batches;
+		for (const auto &[at, work] : worked.added)
+			batches[at].progress += work;
+	}
+	Raise(world, worked.events);
+}
+
+
+// The regions' economies worked out from the step's state, then committed in the scenario's order of
+// the regions. shortcut: all in one chunk, so on the stepping thread: shared over threads, four regions
+// a chunk, the 2-hour stargates trial took 28.9 s rather than 27.0 s, a quiet step's work being less
+// than waking the workers costs; share them (a grain of a few regions) once a step's regions are
+// hundreds, or their work is more than a few rows' sums.
+template <typename Work> void EachRegion(SimWorld &world, const Rules &rules, const Work &work)
+{
+	const entt::registry &state = world.Registry();
+	world.ComputeThenApply(
+	    rules.economies.size(), std::max<std::size_t>(rules.economies.size(), 1),
+	    [&](std::size_t at) { return work(state, rules.economies[at]); },
+	    [&](std::size_t at, Worked worked) { Commit(world, rules, rules.economies[at], worked); });
+}
+
+
+void Produce(SimWorld &world, const Rules &rules)
+{
+	ZoneScopedN("Manifest.Trade.Produce");
+	const double fixedStep = world.FixedStep();
+	EachRegion(
+	    world, rules, [&](const entt::registry &registry, const Economy &economy)
+	    { return Working(registry, rules, economy, fixedStep); });
+}
+
+
+void Payroll(SimWorld &world, const Rules &rules)
+{
+	EachRegion(
+	    world, rules, [&](const entt::registry &registry, const Economy &economy)
+	    { return Paying(registry, rules, economy); });
 }
 
 
@@ -2926,9 +3057,10 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 		World::Production &production = registry.get<World::Production>(
 		    rules->identities.Require(Kind::Employer, economy.regionId));
 		Ledger ledger{registry, identities};
+		std::vector<EconomyEvent> events;
 		for (const Row &row : economy.made)
 		{
-			std::optional<World::Batch> batch = Start(world, ledger, *rules, economy, row);
+			std::optional<World::Batch> batch = Start(registry, ledger, *rules, economy, row, events);
 			phase = std::fmod(phase + std::numbers::phi, 1.0);
 			if (!batch)
 				continue;
@@ -2936,6 +3068,7 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 			production.batches.push_back(*std::move(batch));
 		}
 		ledger.Commit();
+		Raise(world, events);
 	}
 }
 

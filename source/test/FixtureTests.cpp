@@ -902,6 +902,41 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 }
 
+// The step's per-item work shared over threads (SimWorld::ComputeThenApply: the brokers' requotes, the
+// regions' production and payroll) leaves the world as the stepping thread alone does, to the bit.
+TEST_CASE("The traders' day on the stepping thread alone is the one shared over threads")
+{
+	const std::vector<std::filesystem::path> overlays{
+	    MANIFEST_FIXTURE_OVERLAY, MANIFEST_TRADER_OVERLAY};
+	Hosted alone{MANIFEST_MOD_DIRECTORY, overlays};
+	Hosted shared{MANIFEST_MOD_DIRECTORY, overlays};
+	alone.world.SetWorkerThreads(0);
+	shared.world.SetWorkerThreads(3);
+	for (Hosted *pHosted : {&alone, &shared})
+	{
+		REQUIRE(
+		    pHosted->Run(
+		        kHost, Company::kProvision, Company::kVersion,
+		        Company::Provision{"Ada", "Ada", "Ada Co", "Kestrel"}) == Result::Succeeded);
+
+		// Both cruises on the drive's power law, as the NPC run's above, so the day holds several
+		// trades.
+		for (const std::string &id : kTraderShips)
+			pHosted->world.Registry()
+			    .get<Manifest::Space::CruiseDrive>(pHosted->services.identities.Find(Kind::Ship, id))
+			    .profile.reset();
+		REQUIRE(
+		    pHosted->Run(
+		        kAda, Manifest::Policy::kSet, Manifest::Policy::kVersion,
+		        Manifest::Policy::Set{"Ship2", true, 0, 0}) == Result::Succeeded);
+		const std::uint64_t end = pHosted->world.Clock().Step() + std::uint64_t{60} * 60 * 24;
+		Manifest::Host::ForwardTo(pHosted->world, end, Manifest::Host::kDropEvents);
+	}
+	REQUIRE(shared.world.Workers().Threads() == 3);
+	CHECK(alone.world.Workers().Threads() == 0);
+	CHECK(shared.world.StateHash() == alone.world.StateHash());
+}
+
 
 // Fast-forwards the world to the step, passing over what it may.
 // Through the journal when given, as a server steps.

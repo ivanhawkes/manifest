@@ -216,3 +216,25 @@ TEST_CASE("Star system: the sample gates keep to their planets, moons and stars,
 	}
 	CHECK_THROWS_AS(JumpPointFacing(ReadSystem(kSystem), 0, 0.0), std::invalid_argument);
 }
+
+
+TEST_CASE("Star system: a body turned by positions placed for it is turned as by its own, to the bit")
+{
+	const StarSystem system = ReadSystem(
+	    Jettison::Core::ReadTextFile(std::string{MANIFEST_SPACE_FIXTURE_DIR "/systems/vesper.yaml"}));
+	for (const double time : {0.0, 86400.0, 3.0e7})
+	{
+		const std::vector<glm::dvec3> placed = EvaluateSystem(system, time);
+		for (std::size_t body = 0; body < system.bodies.size(); ++body)
+		{
+			CAPTURE(body);
+			const glm::dquat own = BodyOrientation(system, body, time);
+			const glm::dquat given =
+			    BodyOrientation(system, body, time, [&](std::size_t of) { return placed[of]; });
+			for (int axis = 0; axis < 4; ++axis)
+				CHECK(
+				    std::bit_cast<std::uint64_t>(given[axis]) ==
+				    std::bit_cast<std::uint64_t>(own[axis]));
+		}
+	}
+}

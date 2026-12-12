@@ -39,6 +39,10 @@ Books &BooksOf(entt::registry &registry);
 std::span<const entt::entity> Listing(
     entt::registry &registry, std::string_view venueId, std::string_view itemId);
 
+// The same of a registry whose Books are kept already (BooksOf), read from several threads at once.
+std::span<const entt::entity> Listing(
+    const entt::registry &registry, std::string_view venueId, std::string_view itemId);
+
 // The venue's market as it stands (docs/trading.md, "Market observations"), in its star system's frame,
 // observed at the step, its sales window the steps before it: for each of the goods, in their order,
 // each side's best kReportLevels prices and the totes resting at each, the totes companies bought and

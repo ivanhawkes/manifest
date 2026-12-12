@@ -217,6 +217,19 @@ due, and publishes replies and snapshots ([the server's loop](server.md#the-serv
 runs on Jolt's single-threaded job system
 ([Jettison's threads](../../jettison/docs/architecture.md#threading)).
 
+A system whose work is item by item may share it over the world's own threads with Jettison's
+compute-then-apply ([work over threads](../../jettison/docs/simulation.md#work-over-threads)): each
+item worked out from the step's state alone, then applied on the stepping thread in item order, so the
+world is the same to the bit on any number of threads (the fixture's "The traders' day on the stepping
+thread alone is the one shared over threads"). The brokers' requotes are, venue by venue
+([trading](trading.md#brokers)): the expedition cases ran 10 to 12% faster for it (release,
+2026-12-13). The economy's production and payroll are split the same way, each region's step worked
+out into a ledger and committed in the regions' order, but on the stepping thread: shared, a quiet
+step's few sums a region cost less than waking the workers, and the 2-hour `stargates` trial took
+28.9 s rather than 27.0 s. The households, the employers' sales and buying and the policies stay
+serial: households buy at the market other regions' households buy at, and a policy chooses against
+the state another policy's choice changes.
+
 Writing a save holds that thread: a flush takes about 11 ms and a snapshot about 60 ms against a
 16.7 ms step (measured 2026-11-25). Moving the saves off the step's thread is decided
 ([D-115](decision-ledger.md#d-115)) and queued as [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md).
