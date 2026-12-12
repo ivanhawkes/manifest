@@ -2204,6 +2204,8 @@ TEST_CASE("The carrier may abandon its contract at once; the shipper cannot")
 	Hosted &hosted = shipping.hosted;
 	const std::string id = shipping.Awarded();
 	(void)shipping.Flows();
+	const std::int64_t shipper = hosted.Balance(Kind::CompanyAccount, "Company1");
+	const std::int64_t carrier = hosted.Balance(Kind::CompanyAccount, "Company3");
 	CHECK(hosted.Run(shipping.kGil, Fr::kAbandon, Fr::Abandon{id}) == Result::NotAuthorised);
 	CHECK(hosted.Run(shipping.kFay, Fr::kAbandon, Fr::Abandon{id}) == Result::NotAuthorised);
 	CHECK(hosted.Run(shipping.kGus, Fr::kAbandon, Fr::Abandon{"Freight99"}) == Result::UnknownTarget);
@@ -2214,6 +2216,8 @@ TEST_CASE("The carrier may abandon its contract at once; the shipper cannot")
 	CHECK(
 	    shipping.Flows() ==
 	    std::map<std::string, std::int64_t>{{"Company1", 600 + 60}, {"Company3", 0}});
+	CHECK(hosted.Balance(Kind::CompanyAccount, "Company1") == shipper + 600 + 60);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "Company3") == carrier);
 	CHECK(shipping.Held(kGlaukos) == 12);
 	CHECK(hosted.Run(shipping.kGus, Fr::kAbandon, Fr::Abandon{id}) == Result::Closed);
 	CHECK(hosted.Run(shipping.kFay, Fr::kAbandon, Fr::Abandon{"Freight1"}) == Result::NotAuthorised);

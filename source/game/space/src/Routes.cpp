@@ -6,10 +6,7 @@
 #include <jettison/transit/Link.h>
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 #include <format>
-#include <memory>
 #include <stdexcept>
 #include <utility>
 
