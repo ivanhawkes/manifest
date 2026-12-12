@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include <jettison/dock/Docks.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SimWorld.h>
 
@@ -672,6 +673,61 @@ TEST_CASE("A larger hull's bank is exchanged a tank at a time, every kilogram ke
 	CHECK(
 	    loaded.Run(kAda, Manifest::Travel::kTravel, leave, Manifest::Travel::kVersion) !=
 	    Result::InService);
+}
+
+
+TEST_CASE("A ship held by its tank exchange refuses Undock InService, and accepts it once done (L07)")
+{
+	const std::string kaupangr = "VenueKaupangr";
+	Hosted hosted;
+	Manifest::Trade::Register(hosted.world, hosted.requests, hosted.identities, hosted.content);
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	Manifest::Trade::Quote(hosted.world, hosted.identities, hosted.content);
+	entt::registry &registry = hosted.world.Registry();
+	const auto credits = [&](Kind kind, const std::string &id) -> std::int64_t &
+	{ return registry.get<World::Account>(hosted.Find(kind, id)).balance; };
+
+	// Fixture bootstrap: Ada funded for the medium freighter, its first tank used to 40 kg, and it
+	// docked at the highport with its helm taken.
+	credits(Kind::CompanyAccount, "Company1") = 1'000'000;
+	REQUIRE(hosted.Run(kAda, kClaim, Claim{"GrantFreighterMedium"}) == Result::Succeeded);
+	CHECK(hosted.Support("Ship3").tanks == std::vector<double>{200.0, 200.0});
+	hosted.Record("Ship3").dockedAt = kaupangr;
+	hosted.Support("Ship3").tanks[0] = 40.0;
+	REQUIRE(
+	    hosted.Run(kAda, Manifest::Travel::kHelm, Manifest::Travel::Helm{"Ship3", true},
+	               Manifest::Travel::kHelmVersion) == Result::Succeeded);
+
+	// The exchange holds the ship docked: Undock is refused InService and writes nothing.
+	std::uint64_t ran = hosted.world.Clock().Step();
+	REQUIRE(hosted.Service(kAda, kExchange, "Ship3") == Result::Succeeded);
+	CHECK(hosted.Support("Ship3").servicedUntil == ran + 600);
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship3");
+	const World::Ship shipBefore = hosted.Record("Ship3");
+	const Jettison::Dock::Docking docked = registry.get<Jettison::Dock::Docking>(ship);
+	const std::int64_t companyBefore = credits(Kind::CompanyAccount, "Company1");
+	const std::int64_t venueBefore = credits(Kind::VenueAccount, kaupangr);
+	CHECK(
+	    hosted.Run(kAda, Manifest::Travel::kUndock, Manifest::Travel::Undock{"Ship3"},
+	               Manifest::Travel::kHelmVersion) == Result::InService);
+	CHECK(hosted.Record("Ship3") == shipBefore);
+	CHECK(registry.get<Jettison::Dock::Docking>(ship) == docked);
+	CHECK(credits(Kind::CompanyAccount, "Company1") == companyBefore);
+	CHECK(credits(Kind::VenueAccount, kaupangr) == venueBefore);
+
+	// Once the held time has passed, the helm is the company's again and Undock is accepted.
+	const std::uint64_t until = hosted.Support("Ship3").servicedUntil;
+	while (hosted.world.Clock().Step() < until)
+		hosted.world.Step();
+	REQUIRE(
+	    hosted.Run(kAda, Manifest::Travel::kHelm, Manifest::Travel::Helm{"Ship3", true},
+	               Manifest::Travel::kHelmVersion) == Result::Succeeded);
+	CHECK(
+	    hosted.Run(kAda, Manifest::Travel::kUndock, Manifest::Travel::Undock{"Ship3"},
+	               Manifest::Travel::kHelmVersion) == Result::Succeeded);
+	CHECK(hosted.Record("Ship3").dockedAt.empty());
+	CHECK(registry.get<Jettison::Dock::Docking>(ship).stage == Jettison::Dock::Stage::Leaving);
 }
 
 
