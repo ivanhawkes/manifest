@@ -13,7 +13,8 @@ cmake --build --preset clang-debug
 ctest --preset clang-debug                                   # every suite
 ctest --preset clang-debug -R '^console$'                    # one suite
 ./scripts/ci.sh --werror --log build/gate.log                 # the gate, a large section finished
-./scripts/ci.sh --werror --full --asan --log build/gate.log   # at a card's or stage's end
+./scripts/ci.sh --werror --full --log build/gate.log          # at a card's or stage's end
+./scripts/ci.sh --werror --weekly --tidy --log build/gate.log # the weekly review's run: sanitisers, full suites
 ```
 
 ## The SDK and the shell
@@ -52,7 +53,7 @@ executables in `bin/` and the packed content in `share/manifest/manifest.pack`. 
 | `clang-release` | Release with `MANIFEST_DISTRIBUTION=ON`: the build that is shipped ([the distribution](#the-distribution-and-the-bundle)) |
 | `clang-asan` | Debug with the address and undefined-behaviour sanitisers, no recovery |
 | `clang-fuzz` | `clang-asan` at `-O1` with `MANIFEST_FUZZ=ON`, without the TUI, the client or the engine's presentation: the [fuzz targets](#fuzzing) |
-| `clang-tsan` | Debug at `-O1` with the thread sanitiser on the engine's and the game's own code (Jettison's `JETTISON_SANITIZE=thread`, which Manifest's targets take through `manifest_warnings`), without the TUI, the client or the engine's presentation: run on demand for work shared over [threads](architecture.md#threads), e.g. `ctest --test-dir build/clang-tsan -R '^(trade|procurement|company.*|fixture.*)$'` |
+| `clang-tsan` | Debug at `-O1` with the thread sanitiser on the engine's and the game's own code (Jettison's `JETTISON_SANITIZE=thread`, which Manifest's targets take through `manifest_warnings`), without the TUI, the client or the engine's presentation: run weekly (`--tsan`, in `--weekly`) and on demand for work shared over [threads](architecture.md#threads). Its test preset runs the suites that share work over threads, `trade`, `procurement`, `company` and the `fixture` suites |
 
 A top-level `build/` holding `CivSim*` files is an ignored tree from before the project's rename.
 It is not a current build; remove it.
@@ -146,24 +147,42 @@ push. CI does not run it ([CI](#ci)). Its stages, in order:
 3. The format check (`scripts/format-check.sh`, clang-format 21 over `source/`).
 4. `clang-debug`: configure and build, then, with `--tidy` alone, clang-tidy over Manifest's own units in
    it (Jettison's `scripts/tidy.py`), then CTest.
-5. `clang-notui`: the same.
-6. `clang-release`: the same, unless `--skip-release`.
-7. `clang-asan`: the same, with `--asan`, less the long fixture loops. Its test preset leaves out
-   `fixture` and the `fixture_*` suites but `fixture_governance`: under the sanitisers each took 230
+5. `clang-notui`: its build, then the `smoke` suites alone ([below](#the-release-and-no-tui-passes)).
+6. `clang-release`: its build, then the `fingerprint` and `smoke` suites alone, unless `--skip-release`.
+7. `clang-asan`: the same as Debug, with `--asan` (in `--weekly`), less the long fixture loops. Its test preset
+   leaves out `fixture` and the `fixture_*` suites but `fixture_governance`: under the sanitisers each took 230
    to 630 s (2026-11-27), the stage's whole length, repeating the code the shorter suites and
    `fixture_governance` already run sanitised. The other trees run them all, but for the
    [balance check](#the-balance-check)'s.
+8. `clang-tsan`: the same, with `--tsan` (in `--weekly`), the suites that share work over threads.
 
 With `--tidy`, tidy runs straight after the build that makes its database, before any suite
 ([D-052](decision-ledger.md#d-052)); it is off by default, being the first step of the weekly module
 review since 2026-12-13 ([clang-tidy](#clang-tidy)). A stage that fails stops the gate, and
 every run ends with a summary, a line per stage: run and timed, skipped and why, or failed. The gate
-is `--werror`, run when a large section of work is finished, and `--werror --full --asan` at the end of
-a card or a stage, as in [Jettison](../../jettison/docs/build-and-gates.md#the-gate)
-(under ASan the travel suite alone takes about 245 s); anything less is a partial run, and is
-reported as one. Neither runs for each push, which needs only the
+is `--werror`, run when a large section of work is finished, and `--werror --full` at the end of
+a card or a stage, as in [Jettison](../../jettison/docs/build-and-gates.md#the-gate): every tree built with
+`-Werror`, the format and link checks, the Debug suites the change reaches (the slow `company` suites among
+them, [sharded](#sharded-suites)), and the release and no-TUI trees held to them by their fingerprint and
+smoke suites. The sanitisers (ASan, UBSan and LSan, then TSan), the full release and no-TUI suites and
+clang-tidy are the weekly module review's, `--weekly --tidy` (the user's, 2026-12-13); under ASan the travel
+suite alone takes about 245 s. Anything less than a gate is a partial run, and is reported as one. Neither runs for each push, which needs only the
 touched suites and the format check (the user's, 2026-12-09;
 Jettison's [coding standards](../../jettison/docs/coding-standards.md#commits)).
+
+### The release and no-TUI passes
+
+`clang-release` and `clang-notui` are built in every gate, but run only the suites that carry a CTest label
+(`set_tests_properties(... LABELS ...)`, as `balance` does), those the change reaches; `--weekly` runs the rest.
+The server runs release, so its hashes have to be debug's.
+
+| Label | Suites | Run in |
+| --- | --- | --- |
+| `fingerprint` | `fixture`, `fixture_cruise`, `_burn`, `_traffic`, `_governance`, and the balance check's `_alone`, `_prices`, `_development`, `_carrier`, `_climb`: the whole scenarios that pin a state hash | `clang-release` |
+| `smoke` | `cli_directory`, `cli_pack`, `cli_default_content` (start-up from the directory and from the pack), `bundle_smoke`, `cli_serve`, `bot_smoke`, `discord_smoke`, `client_smoke`, `client_serve` | `clang-release`; `clang-notui` less `client_*`, which it does not build |
+
+The `balance` suites stay out of a gate, the fingerprint ones among them, unless `--balance` adds them.
+A new suite that pins a hash or starts and serves a program takes its label where it is registered.
 
 ### Jettison's scripts
 
@@ -183,13 +202,15 @@ when set, else the pinned fetch under `FETCHCONTENT_BASE_DIR`. It fails, asking 
 | Flag | Effect |
 | --- | --- |
 | `--werror` | Configures every tree with `MANIFEST_WERROR=ON` |
-| `--asan` | Adds the `clang-asan` stage; with `--full`, at the end of a card or a stage |
+| `--asan` | Adds the `clang-asan` stage (weekly: [the gate](#the-gate)) |
+| `--tsan` | Adds the `clang-tsan` stage, the suites that share work over threads (weekly) |
+| `--weekly` | The weekly review's run: `--full --asan --tsan`, and every suite of the release and no-TUI trees; `--tidy` is added beside it |
 | `--tidy` | Adds clang-tidy (off by default; the weekly module review runs it) |
 | `--balance` | Adds the [balance check](#the-balance-check)'s scenarios |
 | `--skip-release` | Leaves out `clang-release`, for a shorter local pass |
 | `--log FILE` | Writes the whole output to the file as well |
 | `--force` | Runs even when the inputs are those of a gate that passed |
-| `--full` | Builds and runs everything, not only what the change reaches |
+| `--full` | Builds and runs everything the gate runs, not only what the change reaches; the sanitisers and the full release and no-TUI suites are `--weekly`'s |
 
 ### The balance check
 
@@ -247,7 +268,7 @@ python3 "$(scripts/lib/jettison.sh)/scripts/tidy.py" --root "$PWD" --sources 'so
   --jobs 24 --summary                                      # Lythir's width; the laptop's default is 2
 ```
 
-The review's order (clang-tidy, the local model, the fixes, then Codex) is Jettison's
+The review's order (clang-tidy, the sanitisers, the local model, the fixes, then Codex) is Jettison's
 ([the module review](../../jettison/docs/build-and-gates.md#the-module-review)); a finding is fixed when it matters, and is not a gate failure.
 
 ### Machine-specific concurrency

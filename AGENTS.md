@@ -14,11 +14,11 @@ For the current work, read the [task queue](docs/kanban/README.md) and the
 - Follow the engine's naming, formatting, warnings and simulation rules. Keep authored
   YAML keys and IDs stable when renaming C++ identifiers.
 - Build and test with the presets. `./scripts/ci.sh --werror` is the local gate, run when a
-  large section of work is finished, and `--werror --full --asan` at the end of a card or a
+  large section of work is finished, and `--werror --full` at the end of a card or a
   stage; a push needs only the touched suites and the format check.
-- clang-tidy is not in the gate or before a push: it is the first step of the weekly module review
-  (the user's, 2026-12-13; order in [Jettison's build and gates](../jettison/docs/build-and-gates.md#the-module-review)), and `--tidy` opts a gate
-  into it. Avoid running it routinely on the underpowered laptop; not CI
+- clang-tidy and the sanitisers are not in the gate or before a push: they are the weekly module review's
+  first steps, `--weekly --tidy` (the user's, 2026-12-13; order in [Jettison's build and gates](../jettison/docs/build-and-gates.md#the-module-review)), and `--tidy` opts a gate
+  into tidy. Avoid running it routinely on the underpowered laptop; not CI
   ([D-116](docs/decision-ledger.md#d-116)). Build concurrency is machine-specific;
   follow [D-051](docs/decision-ledger.md#d-051) and
   [the concurrency policy](docs/build-and-gates.md#machine-specific-concurrency).

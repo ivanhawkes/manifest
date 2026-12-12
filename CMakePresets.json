@@ -150,6 +150,21 @@
       "output": {
         "outputOnFailure": true
       }
+    },
+    {
+      "name": "clang-tsan",
+      "configurePreset": "clang-tsan",
+      "environment": {
+        "TSAN_OPTIONS": "halt_on_error=1 second_deadlock_stack=1"
+      },
+      "filter": {
+        "include": {
+          "name": "^(trade|procurement|company.*|fixture.*)$"
+        }
+      },
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

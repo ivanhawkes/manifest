@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 werror=OFF
 asan=false
+tsan=false
+weekly=false
 release=true
 log=''
 tidy=false
@@ -18,6 +20,8 @@ while (($#)); do
   case "$1" in
     --werror) werror=ON ;;
     --asan) asan=true ;;
+    --tsan) tsan=true ;;
+    --weekly) weekly=true asan=true tsan=true full=true ;;
     --tidy) tidy=true ;;
     --skip-release) release=false ;;
     --balance) balance=true ;;
@@ -97,9 +101,9 @@ finish() {
 # gate always runs everything and is not kept.
 # shellcheck source=/dev/null
 source "$jettison/scripts/lib/gate.sh"
-options=("$werror" "$asan" "$release" "$tidy" "$balance")
+options=("$werror" "$asan" "$tsan" "$weekly" "$release" "$tidy" "$balance")
 local_engine() {
-  grep -qs '^JETTISON_SOURCE_DIR:PATH=.' build/clang-{debug,release,asan,notui}/CMakeCache.txt
+  grep -qs '^JETTISON_SOURCE_DIR:PATH=.' build/clang-{debug,release,asan,notui,tsan}/CMakeCache.txt
 }
 gate_doc_checks
 head="$(gate_tree)"
@@ -151,11 +155,13 @@ if "$balance"; then
   labels=()
 fi
 # A tree's stages: configure, then build what the change reaches in it, then, once the command given
-# after the preset has run (clang-tidy, or :), its suites the change reaches; each skipped when it
-# reaches none.
+# after the preset and its label has run (clang-tidy, or :), its suites the change reaches; each skipped
+# when it reaches none. The label is a CTest label regex, or empty: a tree that runs only the suites
+# it labels (the fingerprint and smoke suites of the release and no-TUI trees in a gate).
 build_and_test() {
-  local preset="$1" found targets=() suites=() filter=()
-  shift
+  local preset="$1" only="$2" found targets=() suites=() filter=() select=("${labels[@]}")
+  shift 2
+  [[ -z "$only" ]] || select+=(-L "$only")
   stage "configure: $preset"
   configure "$preset"
   if "$everything"; then
@@ -178,11 +184,11 @@ build_and_test() {
   "$@"
   # The suites reached that the preset and the labels leave out are not run either.
   if ! "$everything" && { ((${#suites[@]} == 0)) ||
-    [[ "$(ctest --preset "$preset" "${labels[@]}" "${filter[@]}" -N)" == *$'\nTotal Tests: 0'* ]]; }; then
+    [[ "$(ctest --preset "$preset" "${select[@]}" "${filter[@]}" -N)" == *$'\nTotal Tests: 0'* ]]; }; then
     skip "tests: $preset" 'nothing they cover changed'
   else
-    stage "tests: $preset${suites[*]+ (${suites[*]})}"
-    ctest --preset "$preset" --no-tests=error "${labels[@]}" "${filter[@]}"
+    stage "tests: $preset${only:+ -L $only}${suites[*]+ (${suites[*]})}"
+    ctest --preset "$preset" --no-tests=error "${select[@]}" "${filter[@]}"
   fi
 }
 # Only Manifest translation units, using the SDK's compile commands and tidy rules. Straight after the
@@ -197,17 +203,31 @@ run_tidy() {
     skip clang-tidy 'no --tidy'
   fi
 }
-build_and_test clang-debug run_tidy
+# The release and no-TUI trees run, in a gate, their builds and the suites that hold them to the debug tree's:
+# the fingerprint suites that pin state hashes (the server runs release, so its hashes are debug's) and the
+# smoke suites that start and serve the programs. --weekly runs every suite in both.
+release_only='^(fingerprint|smoke)$'
+notui_only='^smoke$'
+if "$weekly"; then
+  release_only=''
+  notui_only=''
+fi
+build_and_test clang-debug '' run_tidy
 # The game's command and query coverage with the development terminal interface left out.
-build_and_test clang-notui :
+build_and_test clang-notui "$notui_only" :
 if "$release"; then
-  build_and_test clang-release :
+  build_and_test clang-release "$release_only" :
 else
   skip clang-release '--skip-release'
 fi
 if "$asan"; then
-  build_and_test clang-asan :
+  build_and_test clang-asan '' :
 else
-  skip clang-asan 'no --asan'
+  skip clang-asan 'no --asan or --weekly'
+fi
+if "$tsan"; then
+  build_and_test clang-tsan '' :
+else
+  skip clang-tsan 'no --tsan or --weekly'
 fi
 complete=true

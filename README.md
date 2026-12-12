@@ -38,11 +38,13 @@ are excluded from the default build.
 The complete gate is:
 
 ```bash
-./scripts/ci.sh --werror --asan --log build/gate.log
+./scripts/ci.sh --werror --log build/gate.log
 ```
 
-It checks formatting and builds and tests Debug, Release, and a build with AddressSanitizer
-and UndefinedBehaviorSanitizer. CI uses the same locked Nix environment. See [build and gates](docs/build-and-gates.md).
+It checks formatting and builds Debug, Release and a build without the terminal interface, running
+every Debug suite the change reaches and the fingerprint and smoke suites of the others. The weekly
+run adds the full suites, AddressSanitizer with UndefinedBehaviorSanitizer, and ThreadSanitizer
+(`--weekly`). CI uses the same locked Nix environment. See [build and gates](docs/build-and-gates.md).
 
 ## Development console
 

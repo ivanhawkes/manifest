@@ -33,6 +33,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The endpoint's socket: what it refuses before a signature is checked, and its limit by address.
 	add_test(NAME discord_smoke COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/discord-smoke.sh"
 		$<TARGET_FILE:manifest-discord>)
+	set_tests_properties(discord_smoke PROPERTIES LABELS smoke)
 endif()
 
 if(MANIFEST_FUZZ)

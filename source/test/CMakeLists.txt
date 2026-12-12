@@ -54,10 +54,14 @@ add_test(NAME fixture_governance COMMAND manifest_fixture_tests "--test-case=${M
 add_test(NAME fixture_development COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_DEVELOPMENT}")
 add_test(NAME fixture_carrier COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CARRIER}")
 add_test(NAME fixture_climb COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CLIMB}")
+# The fixtures pin state hashes, which the shipped release build has to give as the debug build does: the
+# gate's release pass runs the suites labelled fingerprint (docs/build-and-gates.md, "What a gate runs").
+set_tests_properties(fixture fixture_cruise fixture_burn fixture_traffic fixture_governance
+    PROPERTIES LABELS fingerprint)
 # The trade scenarios a change of the game's balance is checked with: scripts/balance.sh runs them, and the
 # gate only with --balance.
 set_tests_properties(
-    fixture_alone fixture_prices fixture_development fixture_carrier fixture_climb PROPERTIES LABELS balance)
+    fixture_alone fixture_prices fixture_development fixture_carrier fixture_climb PROPERTIES LABELS "balance;fingerprint")
 
 add_executable(manifest_data_tests DataTests.cpp)
 target_link_libraries(manifest_data_tests PRIVATE Manifest::Game manifest_test_helpers manifest_warnings)

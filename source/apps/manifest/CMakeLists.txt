@@ -140,6 +140,10 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
     add_test(NAME bot_smoke COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/bot-smoke.sh"
         $<TARGET_FILE:manifest> $<TARGET_FILE:manifest-token> $<TARGET_FILE:manifest-bot>
         "${MANIFEST_MOD_DIRECTORY}" WORKING_DIRECTORY "${elsewhere}")
+    # The programs started and served as shipped: the suites the gate's release and no-TUI passes run
+    # beside the fingerprint suites (docs/build-and-gates.md, "What a gate runs").
+    set_tests_properties(cli_directory cli_pack cli_default_content bundle_smoke cli_serve bot_smoke
+        PROPERTIES LABELS smoke)
     add_test(NAME token_revoke_none COMMAND $<TARGET_FILE:manifest-token>
         --tokens "${elsewhere}/none.yaml" revoke principal Ada WORKING_DIRECTORY "${elsewhere}")
     add_test(NAME token_player_no_email COMMAND $<TARGET_FILE:manifest-token>

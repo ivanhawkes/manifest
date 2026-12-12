@@ -104,7 +104,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	add_test(NAME client_smoke COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/client-smoke.sh"
 		$<TARGET_FILE:manifest_client> "${sdk_directory}/scripts/lib/headless.sh"
 		"${CMAKE_CURRENT_BINARY_DIR}/smoke-user")
-	set_tests_properties(client_smoke PROPERTIES TIMEOUT 900)
+	set_tests_properties(client_smoke PROPERTIES TIMEOUT 900 LABELS smoke)
 
 	# Server play end to end: a dedicated server on a new world, the client offscreen on lavapipe
 	# founding the player's company and buying a tote through the screens, and the tote still held
@@ -112,5 +112,5 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	add_test(NAME client_serve COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/client-serve.sh"
 		$<TARGET_FILE:manifest_client> $<TARGET_FILE:manifest> $<TARGET_FILE:manifest-token>
 		"${MANIFEST_MOD_DIRECTORY}" "${sdk_directory}/scripts/lib/headless.sh")
-	set_tests_properties(client_serve PROPERTIES TIMEOUT 900)
+	set_tests_properties(client_serve PROPERTIES TIMEOUT 900 LABELS smoke)
 endif()
