@@ -144,7 +144,7 @@ and governments, with no win condition ([scope](../scope.md)). Its levers come i
 public tenders ([L02](03-done/corporate-power/p1-ft-l02-corruption-and-bribery.md)), buying AI regions' control
 ([L03](03-done/corporate-power/p1-ft-l03-ai-regional-control-acquisition.md)), private-port bookings and access ([L04](03-done/corporate-power/p1-ft-l04-private-port-bookings.md)),
 company-built ports ([L05](03-done/corporate-power/p1-ft-l05-corporate-port-construction.md), its leverage pilot
-[L85](02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md) and the hosted world's sites
+[L85](03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md) and the hosted world's sites
 [L86](03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), resource concessions
 ([L06](03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)) and company-run colonies
 ([L87](03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)). Frontier worlds are then settled and terraformed

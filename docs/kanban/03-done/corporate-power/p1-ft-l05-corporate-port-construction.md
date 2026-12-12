@@ -47,7 +47,7 @@ The plan's selected points stand. Its open points, settled ([D-159](../../../dec
 7. **On completion,** created once however often it is replayed, the port is a private station operated by
    the company's organisation on L04's owner terms (none denied, no premium), serving regions on its planet.
 8. **Out of scope:** the leverage pilot and the measures before balance rules
-   ([L85](../../02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md)); station looks (L15).
+   ([L85](p2-ft-l85-port-leverage-pilot.md)); station looks (L15).
 
 ## Built (2026-12-12)
 
@@ -100,7 +100,7 @@ pins in `company`, `fixture` (twice), `fixture_alone`, `fixture_governance` and 
 with `Construction` unregistered the trading ones held, and with the governance sites taken out as well the
 governance ones held, so the moves are the new empty storage and the sites' initial state.
 
-Left open: the leverage pilot and its measures ([L85](../../02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md)),
+Left open: the leverage pilot and its measures ([L85](p2-ft-l85-port-leverage-pilot.md)),
 sites in the hosted world (built, [L86](../../03-done/corporate-power/p2-ft-l86-port-sites-in-the-hosted-world.md)), the
 port's market (a built port trades only what players offer there: its broker has no treasury or stock), station
 looks ([L15](../../01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)) and the client's screens.

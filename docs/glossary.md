@@ -663,8 +663,8 @@ A government [organisation](#organisation) (`OrganisationKind::Polity`). A playe
 
 A scenario's [venue](#venue) authored with `site`, the region whose one opportunity it is to have a
 company's port (L05, D-159): no operator and no station until the first company to start it builds one,
-which that company's Corporation then operates as a [private venue](#private-venue). See
-[stations: port construction](stations.md#port-construction).
+which that company's Corporation then operates as a [private venue](#private-venue), or its region's
+[public port](#public-port). See [stations: port construction](stations.md#port-construction).
 
 ### Pressure
 
@@ -699,8 +699,8 @@ A [venue](#venue) authored `public: false`: its owner may deny companies and its
 
 A region's public project (`World::Project`, a `Content::ProjectDefinition`): it gathers its inputs
 through [tenders](#tender), consumes them once all are held, works its days while the facility it
-names, if any, is operational, and then unlocks a [recipe](#recipe) or raises a skill a [rank](#rank) in
-that region. See
+names, if any, is operational, and then unlocks a [recipe](#recipe), raises a skill a [rank](#rank) in
+that region or builds its [public port](#public-port). See
 [regions, governors and public projects](governance.md).
 
 ### Provisioning
@@ -710,6 +710,13 @@ for anyone and a player's for themselves ([D-122](decision-ledger.md#d-122)):
 their principal, a company with `company.startingCredits`, and the starter hull
 parked at the [starter venue](#starter-venue), fuelled and connected to its life support. See
 [companies, ships and cargo](companies.md).
+
+### Public port
+
+A region's port on its [port site](#port-site), built by its public project with its treasury (L85,
+D-163): the region's and public whoever runs it, its operation tendered to the company bidding the
+highest share of its takings for a term, or run by the region's government between terms. See
+[stations: public ports](stations.md#public-ports).
 
 ### Puppet government
 

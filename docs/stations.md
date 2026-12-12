@@ -323,6 +323,51 @@ The diagram shows one site's construction (`World::Construction` on its market, 
 The port serves the regions its venue lists, so their tenders may be delivered there once it is built; its
 broker has no treasury or stock, so it trades only what ships offer there.
 
+### Public ports
+
+A region's government may build a public port on its [port site](glossary.md#port-site) with public money
+([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md), [D-163](decision-ledger.md#d-163)). The port is the region's whoever runs it, and public:
+no one may deny a company there ([D-048](decision-ledger.md#d-048)), though a priority premium is allowed.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Region: its project done, the station made
+    Region --> Tendered: the day ends
+    Tendered --> Operated: bid close, the highest fundable share
+    Tendered --> Tendered: bid close, none fundable
+    Operated --> Tendered: term over, or default
+```
+
+- **The project.** `ProjectPublicPort` (`buildsPort` in the tuning's `projects`) takes a company's port's goods.
+  Its region's governor queues it as any project; an AI-run region queues it itself once the world has run
+  `ports.publicAfterDays` (30), leaving the site to the companies' race until then, where the site is open and
+  its treasury holds what the goods would be tendered for at its first venue. Its goods are tendered from the
+  treasury and delivered as a rank's are ([governance](governance.md#the-ai-issuer)). Queued, under way or done,
+  it holds the site: a `StartPort` there is `SiteTaken`.
+- **Built.** As its work ends `manifest.ports` makes its station and puts a `World::Operation` on its market. The
+  region's government runs it on open terms, at the AI's pricing or its player's fees, and as each day ends its
+  venue's takings go to the treasury.
+- **The operating tender.** As the next day ends its operation is tendered for `ports.operation.bidDays` (2).
+  `Manifest.Company.BidOperation{venueId, companyId, shareBps}` places or replaces a company's sealed bid: the
+  share of the port's takings, 1 to 10,000 basis points, it will pay the region, at its step and request order.
+  At the bid close the highest share wins, then the earliest accepted, then the company's ID, whose company can
+  lock `ports.operation.security` (50,000 credits) from its account; with none it is tendered again. The
+  winner's Corporation, made as it bid where its principal directs none, runs the port for
+  `ports.operation.termDays` (30), on open terms at first, setting its fees and premium as any owner does;
+  `SetTerms` refuses a denial there `NotAuthorised`.
+- **Each day.** As a day ends the operator first pays the region the share it owes of the day before
+  (`due`); then the day's takings, all its venue's account holds (docking and berth fees, and arrears and
+  any other fee paid there), go to the operator, which owes the region its share of them, to the nearest
+  credit, a half up.
+- **Default.** An operator whose account cannot pay that share is in default: its contract ends, its security
+  is forfeit to the region for the share of its term left, rounded down, as [D-042](decision-ledger.md#d-042)'s
+  rule does, the rest returned, and the region's government runs the port, collecting its takings, until the
+  tender opened then is awarded.
+- **The term.** At its end the contract ends, the security returned whole, and the operation is tendered again.
+
+Each is in the [activity log](persistence.md#the-activity-log): `operation-awarded`, `operation-takings`,
+`operation-share`, `operation-defaulted` and `operation-ended`.
+
 ### Arrears and seizure
 
 When the company's account cannot pay an hour's berth fee and any arrears, the account pays what
@@ -376,8 +421,9 @@ floor covers them ([policies](policies.md) owns the floor and the estimate).
 
 ### Saves and the snapshot
 
-`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears`, `Paid`, `Booking`, `Terms` and
-a port site's `Construction`, with the goods delivered to it, are saved with the
+`LifeSupport`, the hold's opened totes, `Fees`, `Pricing`, `Arrears`, `Paid`, `Booking`, `Terms`,
+a port site's `Construction`, with the goods delivered to it, and a public port's `Operation`, with its
+bids, are saved with the
 [hosted world](glossary.md#hosted-world) ([world](world.md),
 [persistence](persistence.md)). A load is refused for a reserve below 0 or not a number, a tank or
 cartridge the hull does not have or holding more than it does, a connection to no venue, a hold
@@ -386,7 +432,10 @@ above the usury limit, a booking whose cap is not its docking fee and hours, pas
 of another company than its ship's or of no venue, terms denying a company the world does not
 hold, twice or out of order, or with a premium below 0, and a port's construction on no market, of no
 company, ending before it starts, holding credits below 0 or once built, begun outside its time, or holding
-goods other than while it gathers them.
+goods other than while it gathers them, and a public port's operation on a market with a construction, of
+an operator or bidder the world does not hold, with bids out of company order, of a share outside 1 to
+10,000 or with no tender open, tendered while it is run, or with an operator's terms when none runs it or
+a term that ends before it starts.
 
 A player's snapshot (`Query::ShipView`) carries each of their ships' `lifeSupport` and
 `opened` totes. Each venue they know, the venues they hold a [market report](glossary.md#report-market)
@@ -511,8 +560,9 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - Showing and editing a venue's fees in a client: [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md).
 - A failed journey's docking fee is not refunded, and berth fees are not estimated.
 - Ports: a built port's broker makes no market; no bot or policy builds one yet (only a
-  player's `StartPort`, as the bots' policies hold no such job); the leverage pilot, a public port-capacity tender with an operating or supply contract
-  ([L85](kanban/02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
+  player's `StartPort`, as the bots' policies hold no such job); a public port's operation and bids are in no
+  snapshot, console command or client yet, no bot bids for one, and its takings are all its venue's account
+  holds, not its docking and berth fees alone ([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)); its looks and screens in a client
   ([L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)).
 
 ## Decisions

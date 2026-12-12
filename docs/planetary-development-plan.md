@@ -215,12 +215,30 @@ Built by L05 ([D-159](decision-ledger.md#d-159), [stations: port construction](s
 - A governor change during construction leaves it be.
 - Built, the port is a private station operated by the company's Corporation on open terms.
 
+### Settled for the leverage pilot (the lead's, 2026-12-12)
+
+Built by [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md) ([D-163](decision-ledger.md#d-163), [stations: public ports](stations.md#public-ports)):
+
+- **Parties and owner:** a region's government builds a public port on its port site with its treasury; the
+  port is the region's and public ([D-048](decision-ledger.md#d-048)), never a company's.
+- **Supply:** the project's goods, a company's port's, are supplied by tender as a rank's are.
+- **The operating contract:** once built, its operation is tendered: companies bid the share of the port's
+  takings, in basis points, they will pay the region; the highest share wins, ties as tenders break them, with
+  a performance security as [D-042](decision-ledger.md#d-042)'s, for a term of 30 days (`ports.operation`),
+  then tendered again. The operator collects the takings and pays the region its share each day; it sets fees
+  and a priority premium, never a denial.
+- **Failure:** an operator that cannot pay its share is in default: the contract ends, its security is
+  forfeit for the share of its term left, and the region runs the port, collecting its takings, until it is
+  tendered again.
+- **The AI's rule** (a best guess): an AI-run region starts one once the world has run
+  `ports.publicAfterDays` (30), the companies' window, where its site is open and its treasury holds what
+  the goods would be tendered for; a player governor queues one by command.
+
 ### Open
 
-- A first leverage pilot ([L85](kanban/02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md)): a public port-capacity project, supplied by tender, with one company
-  holding an operating or supply contract. Name the parties, owner, term, payment and failure.
-- Measures before choosing balance rules: delivered throughput, alternative suppliers and routes,
-  and the effect on public and company budgets.
+- Measures before choosing balance rules: alternative suppliers and routes, and a port's throughput once
+  something draws ships to it. [L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)'s first run, recorded on its card, found a public port on a
+  site with no market drawing no ship in ten days, its region's spend not recovered.
 - Station looks and corporate branding are presentation, under the graphical client
   ([L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 

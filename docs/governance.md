@@ -148,8 +148,8 @@ what the AI issuer would offer for the same totes at the same venue (see
 
 A project is defined once, in the tuning's `projects` list (`Content::ProjectDefinition`): its
 required skills, its inputs in whole totes, its `workDays`, its `priorityPremium` (how urgently
-its tenders are priced), the `facility` it is worked at, if any, and exactly one of `unlocksRecipe` or
-`teachesSkill`. One that teaches a skill raises it to its `rank` (1 unless given, at most the skill's
+its tenders are priced), the `facility` it is worked at, if any, and exactly one of `unlocksRecipe`,
+`teachesSkill` or `buildsPort`, the last its region's [public port](stations.md#public-ports) (L85). One that teaches a skill raises it to its `rank` (1 unless given, at most the skill's
 `maxTiers`) and needs the rank below known. A region's `projects` in the scenario seed its queue, in
 order.
 
@@ -179,7 +179,7 @@ stateDiagram-v2
 - **Working.** It works one step at a time while its facility stays operational and is `Paused`
   while it does not. `workDays` are whole days at the fixed step.
 - **Done.** Its last step of work adds its recipe or skill to its region's `Knowledge`, a
-  skill at the project's rank. Nothing takes a rank back, the loss of a facility included. A skill taught can start a project queued behind
+  skill at the project's rank, or leaves its public port to the ports' system to build. Nothing takes a rank back, the loss of a facility included. A skill taught can start a project queued behind
   it: in the governance tuning, `ProjectSmeltersGuild` teaches `SkillSmelting`, which
   `ProjectBronzeMetallurgy` requires.
 
@@ -187,7 +187,8 @@ A project's goods are its own: nothing acts for a project, so no order or other 
 them.
 
 The governor's director manages the queue with two commands. `Manifest.Procurement.Queue` appends
-a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, or its rank is known); a
+a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, or its rank is known; the public port
+needs the region's port site, `UnknownTarget` with none and `SiteTaken` where a company holds it); a
 `Cancelled` one is taken up again at the back, with what it holds.
 `Manifest.Procurement.CancelProject` takes out a `Queued` or `Tendering` project (`Closed` once
 it is working, paused or done). Its open tenders are cancelled, their budgets returned. Its awarded
@@ -328,6 +329,8 @@ or a tender closed or its contract ended (by the system or by a command earlier 
 
 For each region in the scenario's order, it acts if the AI runs the region's governor, or a
 player's development policy has `tender` on. An AI-run region with no project under way first queues
+its [public port](stations.md#public-ports) where its port site is open, the world has run `ports.publicAfterDays`
+and its treasury holds what the port's goods would be tendered for at its first venue (L85); otherwise
 the lowest [rank](glossary.md#rank) of a skill it does not know that it could work today, the project's
 inputs all made at some venue; of equals, the first by project ID. It tenders each input of the head project that is
 still needed and has no live tender, at the first venue serving the region. The totes are what is
@@ -475,7 +478,8 @@ CHECK(bid(kAda, "CompanyA", 9'000, 0) == Result::Succeeded);     // the governor
 - Private-port bookings are built ([stations](stations.md#private-port-bookings), [L04](kanban/03-done/corporate-power/p1-ft-l04-private-port-bookings.md)),
   and so is corporate port construction on a region's site, which another player's region refuses
   ([stations](stations.md#port-construction), [L05](kanban/03-done/corporate-power/p1-ft-l05-corporate-port-construction.md)); the leverage
-  pilot: [L85](kanban/02-in-progress/corporate-power/p2-ft-l85-port-leverage-pilot.md); so are a frontier region's
+  pilot, a region's [public port](stations.md#public-ports) supplied by tender and run under a tendered operating
+  contract ([L85](kanban/03-done/corporate-power/p2-ft-l85-port-leverage-pilot.md)); so are a frontier region's
   [concession](glossary.md#concession) and extraction ([economy](economy.md#frontier-concessions-and-extraction),
   [L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)); and so is a company's
   colony with its puppet government ([economy](economy.md#a-companys-colony),
