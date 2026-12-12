@@ -102,10 +102,18 @@ struct Rules
 	std::uint64_t cutLossSteps{0};
 
 	// What a job waits after docking and before choosing again, and from a tender's publication before
-	// it bids on it (autopilot.dockedHours, choosingHours and biddingHours), in steps.
-	std::uint64_t dockedSteps{0};
-	std::uint64_t choosingSteps{0};
-	std::uint64_t biddingSteps{0};
+	// it bids on it, in steps, and the share of a lot it buys: a player's (autopilot.players) and the
+	// world's own traders' (autopilot.world).
+	struct Handicap
+	{
+		std::uint64_t dockedSteps{0};
+		std::uint64_t choosingSteps{0};
+		std::uint64_t biddingSteps{0};
+		double lotShare{1.0};
+	};
+
+	Handicap players;
+	Handicap world;
 };
 
 
@@ -120,9 +128,11 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	if (set.targetProfit < 0 || set.lossAllowance < 0 || set.influence < 0 ||
 	    set.thrustBps > World::kFullThrustBps)
 		return Result::InvalidQuantity;
+	const entt::entity principal = identities.Find(Kind::Principal, actor.id);
 	registry.emplace_or_replace<World::Policy>(
 	    ship, set.enabled, set.targetProfit, set.lossAllowance, set.thrustBps, set.contracts,
-	    set.leastMarginBps, set.influence);
+	    set.leastMarginBps, set.influence,
+	    principal != entt::null && registry.get<const World::Principal>(principal).npc);
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
 	return Result::Succeeded;
@@ -561,6 +571,13 @@ struct Context
 	}
 
 
+	// What holds the job back: the world's own traders' handicap or a player's (L76).
+	const Rules::Handicap &Handicap() const
+	{
+		return Policy().worldTrader ? rules.world : rules.players;
+	}
+
+
 	// The thrust the job's legs fly: its policy's own, or the one chosen with its trade.
 	std::uint32_t Thrust() const
 	{
@@ -575,7 +592,7 @@ struct Context
 		Route route = ::Manifest::Policy::Priced(
 		    Registry(), rules.identities, rules.content, ship, Markets(), legs, thrustBps, lotTonnes);
 		route.seconds += static_cast<double>(std::ranges::count_if(legs, &Leg::docks)) *
-		                 static_cast<double>(rules.dockedSteps) * world.FixedStep();
+		                 static_cast<double>(Handicap().dockedSteps) * world.FixedStep();
 		return route;
 	}
 
@@ -858,7 +875,7 @@ std::optional<Walked> Walk(
 // The trade between a source's asks and a destination's bids, walking both (D-102): of the totes both
 // sides hold, the hold's free totes and what the account covers after the charges with them aboard at
 // the deepest ask's escrow, the count estimated to make the most, the fewest of equals, then
-// autopilot.lotShare of it, rounded up. None for no totes, or none the tanks can fly.
+// its handicap's lotShare of it, rounded up. None for no totes, or none the tanks can fly.
 std::optional<Deal> Estimate(
     const Context &context, const std::string &itemId, const World::Line &ask, const World::Line &bid,
     const ChargesOf &chargesOf, std::int64_t balance, std::uint64_t free)
@@ -924,7 +941,7 @@ std::optional<Deal> Estimate(
 	}
 
 	// Less than the most that pays, as a player seldom buys exactly that (L76).
-	const double share = context.rules.content.tuning.autopilot.lotShare;
+	const double share = context.Handicap().lotShare;
 	if (best && share < 1.0)
 		best = deal(static_cast<std::uint64_t>(std::ceil(static_cast<double>(best->totes) * share)));
 	return best;
@@ -1441,7 +1458,7 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
 		if (tender.state != World::TenderState::Open || now >= tender.bidClose || tender.totes > free ||
-		    now < tender.published + context.rules.biddingSteps ||
+		    now < tender.published + context.Handicap().biddingSteps ||
 		    context.rules.identities.Find(Kind::Bid, World::BidId(identity.id, companyId)) !=
 		        entt::null)
 			continue;
@@ -1704,14 +1721,14 @@ void Sell(const Context &context)
 	if (job.totes == 0)
 	{
 		job = World::Job{};
-		return context.Pause(context.rules.choosingSteps);
+		return context.Pause(context.Handicap().choosingSteps);
 	}
 	if (context.Act(
 	        Company::kLoad, Company::kVersion,
 	        Company::Move{context.shipId, venueId, job.itemId, job.totes}) != Result::Succeeded)
 		return context.Block(World::Blockage::Refused);
 	job.phase = Phase::Choosing;
-	context.Pause(context.rules.choosingSteps);
+	context.Pause(context.Handicap().choosingSteps);
 }
 
 
@@ -1793,7 +1810,7 @@ void DeliverLot(const Context &context)
 	else if (Contracted(context) == nullptr)
 		job = World::Job{};
 	job.phase = Phase::Choosing;
-	context.Pause(context.rules.choosingSteps);
+	context.Pause(context.Handicap().choosingSteps);
 }
 
 
@@ -1863,7 +1880,7 @@ bool Decide(Context &context)
 				job.reactionMassKilograms = 0.0;
 				job.pelletKilograms = 0.0;
 			}
-			context.Pause(context.rules.dockedSteps);
+			context.Pause(context.Handicap().dockedSteps);
 			const std::string &target = toSource ? job.sourceId : job.destinationId;
 			if (record.dockedAt != target)
 				job.phase = Phase::Choosing;
@@ -2276,9 +2293,14 @@ void Register(
 		    .value();
 	};
 	rules->cutLossSteps = hours(content.tuning.autopilot.cutLossHours);
-	rules->dockedSteps = hours(content.tuning.autopilot.dockedHours);
-	rules->choosingSteps = hours(content.tuning.autopilot.choosingHours);
-	rules->biddingSteps = hours(content.tuning.autopilot.biddingHours);
+	const auto handicap = [&](const Content::HandicapTuning &tuning)
+	{
+		return Rules::Handicap{
+		    hours(tuning.dockedHours), hours(tuning.choosingHours), hours(tuning.biddingHours),
+		    tuning.lotShare};
+	};
+	rules->players = handicap(content.tuning.autopilot.players);
+	rules->world = handicap(content.tuning.autopilot.world);
 	rules->graceSteps =
 	    static_cast<std::uint64_t>(content.tuning.charges.seizureGraceDays) * rules->daySteps;
 

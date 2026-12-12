@@ -95,7 +95,7 @@ already aboard, it goes by the bids as reported.
 For each candidate it walks the price levels of both sides, best first, as fills would
 ([prices](pricing.md)). It tries the counts of totes at which the answer can change (each level's
 edge, the hold's free totes, what the account covers at a level's escrow) and keeps the count that
-makes the most, the fewest of equals, then buys `autopilot.lotShare` (0.5) of it, rounded up
+makes the most, the fewest of equals, then buys its handicap's `lotShare` (a player's 0.5) of it, rounded up
 ([pauses](#pauses)). The count never exceeds what both sides hold, the free hold
 or what the company's account covers after the route's charges. The free hold keeps back the
 totes of pellets the magazine's next refuel needs, so that the refuel has room for them.
@@ -244,20 +244,28 @@ where it best can.
 
 ### Pauses
 
-A ship trading on its own does worse than a player trading sensibly ([D-129](decision-ledger.md#d-129)), so its
-job waits where a player would stop to think, for longer than a player who looks in for an evening and a few
-minutes now and then leaves a ship at the dock:
+A player's ship trading on its own does worse than a player trading sensibly
+([D-129](decision-ledger.md#d-129)), so its job waits where a player would stop to think, for longer than a
+player who looks in for an evening and a few minutes now and then leaves a ship at the dock. Its handicap,
+`autopilot.players`:
 
-- after its ship docks, `autopilot.dockedHours` (5), before it buys, sells or chooses there;
-- after it sells or delivers, `autopilot.choosingHours` (3), before it chooses again;
-- before it bids on a tender, until `autopilot.biddingHours` (1) have passed since the tender was published.
+- after its ship docks, `dockedHours` (5), before it buys, sells or chooses there;
+- after it sells or delivers, `choosingHours` (3), before it chooses again;
+- before it bids on a tender, until `biddingHours` (1) have passed since the tender was published.
 
 A pause is the job's `waitUntil`, the step it ends at, saved with the job. A route's seconds count the pause at
 each docking, so a trade is weighed by what it makes an hour with them, and a contract is bid on or taken only
 where it can still be delivered in time with them. It also chooses poorly: any trade making
-`autopilot.goodTradeShare` of the best an hour will do, and it buys only `autopilot.lotShare` of the totes that
-would make the most. The pauses and the share are the same for players' ships and the world's own. How they were
-tuned, against a player who looks in an evening of three hours and three short visits a day, is in
+`autopilot.goodTradeShare` of the best an hour will do, and it buys only `lotShare` (0.5) of the totes that
+would make the most.
+
+The world's own traders are not held back so (the user's, 2026-12-12): they exist to fill out the world, keep
+it ticking over and help fulfil the contracts regions need, and with a player's handicap they carried a
+twentieth of what the world needs ([L79](kanban/01-to-do/economy/p1-ft-l79-development-by-ranks.md#the-fourth-trials-2026-12-12)).
+A policy is one of theirs (`World::Policy`'s `worldTrader`, saved) when its owner is the world's own as it is
+set: an [NPC trader](#npc-traders) or a retired player's company. Their job takes `autopilot.world`'s handicap
+in place of the players', no pauses and whole lots; `goodTradeShare` and the rest are the same for both. How
+they were tuned, against a player who looks in an evening of three hours and three short visits a day, is in
 [L76](kanban/03-done/players-tools/p1-ft-l76-auto-trading-worse-than-a-player.md).
 
 ### Blocked jobs and retries
@@ -286,7 +294,8 @@ name and company name. As the last part of the initial state, after the brokers'
 `Policy::ProvisionTraders` provisions each in order through `Company::Provision` sent by the host,
 exactly as a player is provisioned: a company, an account and a starter ship at the scenario's
 [starter venue](glossary.md#starter-venue). It then marks the principal `npc` and sets its ship's
-policy as the NPC: enabled, target and allowance 0, thrust chosen, contracts on.
+policy as the NPC: enabled, target and allowance 0, thrust chosen, contracts on, and one of the world's own
+traders' ([pauses](#pauses)).
 
 NPCs read the same published reports as players, live where their ship is docked, and pay the same
 charges. The content check

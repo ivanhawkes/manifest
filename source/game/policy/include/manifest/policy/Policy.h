@@ -21,7 +21,8 @@ namespace Manifest::Policy
 // the job to choose one with each trade; and whether the job bids on tenders and works the contracts it
 // wins (D-101); the least a trade must be estimated to make of what its lot costs, in basis points,
 // whatever the owner likes (D-135); and the influence it may pay on each bid, whole credits, 0, the
-// default, for none (L02). Refused, writing nothing, for a ship the world does not have
+// default, for none (L02); and, from whether its owner is the world's own (World::Principal's npc),
+// whether it is one of the world's own traders (World::Policy's worldTrader, L76). Refused, writing nothing, for a ship the world does not have
 // (UnknownTarget), one of another company (NotAuthorised), and a target, an allowance or an influence
 // below 0 or a thrust past World::kFullThrustBps (InvalidQuantity).
 struct Set
@@ -80,10 +81,10 @@ inline constexpr std::uint32_t kVersion = 2;
 // the live asks, carries it to the tender's venue and delivers it there (Procurement::Deliver), again
 // while the delivery close allows, a ship one contract at a time. A job with nothing it can do blocks,
 // keeping its cargo, until the next economic turn's last step. Where a player would stop to think it
-// waits (L76, D-129): autopilot.dockedHours after its ship docks and autopilot.choosingHours after it
-// sells or delivers, counting the first in its routes' seconds, and it bids on a tender only
-// autopilot.biddingHours after its publication; and it buys autopilot.lotShare of the totes that would
-// make the most.
+// waits (L76, D-129), by its handicap, autopilot.world's for the world's own traders and
+// autopilot.players' for the rest: dockedHours after its ship docks and choosingHours after it sells
+// or delivers, counting the first in its routes' seconds, and it bids on a tender only biddingHours
+// after its publication; and it buys lotShare of the totes that would make the most.
 inline constexpr std::string_view kSystem = "manifest.policy";
 
 // The system after manifest.berths that seizes cargo for arrears (D-100): as each simulation day's

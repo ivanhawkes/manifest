@@ -220,18 +220,19 @@ autopilot:
   # user's, 2026-12-08).
   # Prices move some 5% before a ship lands.
   margins: [0.1, 0.05]
-  # Where a player would stop to think (the user's, 2026-12-07, D-129), a ship trading on its own waits, in
-  # hours: after it docks; after it sells or delivers, before it chooses again; and from a tender's
-  # publication before it bids on it. A player who looks in for an evening and a few minutes now and then
-  # leaves a ship waiting about three hours a stop; the job is tuned to lose about twice that, so that it
-  # earns at most about half what such a player does (L76).
-  dockedHours: 5
-  choosingHours: 3
-  biddingHours: 1
-  # A player seldom buys exactly the most that pays: a trade buys this share of the totes that would make
-  # the most, rounded up. The hold seldom limits a trade: the bots' lots were 5 to 8 totes of the starter's
-  # 160 at the median (L76).
-  lotShare: 0.5
+  # A player's ship on a standing policy is held back where a player would stop to think (the user's,
+  # 2026-12-07, D-129): it waits, in hours, after it docks (dockedHours); after it sells or delivers,
+  # before it chooses again (choosingHours); and from a tender's publication before it bids on it
+  # (biddingHours). A player who looks in for an evening and a few minutes now and then leaves a ship
+  # waiting about three hours a stop; the job is tuned to lose about twice that, so that it earns at most
+  # about half what such a player does (L76). A player seldom buys exactly the most that pays: a trade
+  # buys lotShare of the totes that would make the most, rounded up. The hold seldom limits a trade: the
+  # bots' lots were 5 to 8 totes of the starter's 160 at the median.
+  players: {dockedHours: 5, choosingHours: 3, biddingHours: 1, lotShare: 0.5}
+  # The world's own traders exist to fill out the world, keep it ticking over and help fulfil the contracts
+  # regions need (the user's, 2026-12-12): held back like a player's, they carried a twentieth of what the
+  # world eats (L79), so they are not.
+  world: {dockedHours: 0, choosingHours: 0, biddingHours: 0, lotShare: 1}
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

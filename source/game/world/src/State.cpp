@@ -1260,7 +1260,8 @@ void RegisterTypes()
 		    .Field<&Policy::thrustBps>("thrustBps", kSaved)
 		    .Field<&Policy::contracts>("contracts", kSaved)
 		    .Field<&Policy::leastMarginBps>("leastMarginBps", kSaved)
-		    .Field<&Policy::influence>("influence", kSaved);
+		    .Field<&Policy::influence>("influence", kSaved)
+		    .Field<&Policy::worldTrader>("worldTrader", kSaved);
 		RegisterEnum<Phase>("Manifest.World.Phase")
 		    .Value<Phase::Choosing>("Choosing")
 		    .Value<Phase::ToSource>("ToSource")

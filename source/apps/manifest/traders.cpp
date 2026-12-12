@@ -1,14 +1,17 @@
 // manifest-traders <options> [--players <n>] [--hours <h>] [--every <h>] [--activity <directory>]
-// [--established <bps>] [--visits <minutes>]:
+// [--established <bps>] [--visits <minutes>] [--jobs <n>]:
 // balances trading without a server (L01, L76), its activity log in the directory where one is given.
-// It provisions the players and puts each one's ship on a standing policy, as manifest-bot does, then
+// It provisions the players and puts each one's ship on a standing policy, as manifest-bot does, each
+// standing in for one of the world's own traders (World::Policy's worldTrader) but the jobs, then
 // steps the world, printing each trade as it is chosen and, every few hours, how many ships make for
 // each venue, what the companies hold, what they have hauled and how the regions fare. Established, the
 // world is one well under way (the user's, 2026-12-09): the companies start with 50,000 to 500,000
 // credits, and Bot1 is a magnate who governs the Phestos Highlands, owns the scenario's freighter and
 // pulse carrier and scales every fare of Phestos's gates to the basis points. With visits, each ship
 // stands in for a player who looks in only in an evening of three hours and three visits of so many
-// minutes a day (L76): its policy is on only then. A development tool, not shipped. A start that fails
+// minutes a day (L76): its policy is on only then, unhandicapped as the world's own traders are. The jobs,
+// spread among them, are players' ships on standing policies, handicapped as players' are and always on,
+// so the two trade side by side in one world. A development tool, not shipped. A start that fails
 // exits 1, a bad command line 2.
 #include <manifest/company/Company.h>
 #include <manifest/host/ActivityLog.h>
@@ -27,6 +30,7 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -68,6 +72,9 @@ struct Arguments
 	// The minutes of each short visit of a player, whose ships trade only in their visits; 0 for ships
 	// always on their policies.
 	std::uint64_t visits{0};
+
+	// How many of the ships are players' on standing policies (L76's measure in one world).
+	std::uint64_t jobs{0};
 };
 
 
@@ -76,7 +83,7 @@ int Usage()
 	std::fputs(
 	    std::format(
 	        "usage: manifest-traders {} [--players <n>] [--hours <h>] [--every <h>] "
-	        "[--activity <directory>] [--established <bps>] [--visits <minutes>]\n",
+	        "[--activity <directory>] [--established <bps>] [--visits <minutes>] [--jobs <n>]\n",
 	        Manifest::Host::kOptionsUsage)
 	        .c_str(),
 	    stderr);
@@ -101,6 +108,7 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 		                        : rest[index] == "--every"       ? &arguments.every
 		                        : rest[index] == "--established" ? &arguments.established
 		                        : rest[index] == "--visits"      ? &arguments.visits
+		                        : rest[index] == "--jobs"        ? &arguments.jobs
 		                                                         : nullptr;
 		const std::string_view text = rest[index + 1];
 		if (!pValue)
@@ -109,6 +117,8 @@ std::optional<Arguments> ParseArguments(const std::vector<std::string_view> &res
 		if (*pValue == 0)
 			return std::nullopt;
 	}
+	if (arguments.jobs > arguments.players)
+		return std::nullopt;
 	return arguments;
 }
 
@@ -231,17 +241,23 @@ struct Trader
 
 	// Not counted in the companies' wealth.
 	bool magnate{false};
+
+	// A player's ship on a standing policy (Arguments::jobs), counted apart.
+	bool job{false};
 };
 
 
 void Report(
     const entt::registry &registry, const std::vector<Trader> &traders, std::uint64_t minute,
-    std::uint64_t full, std::uint64_t hauled)
+    std::uint64_t full, std::uint64_t hauled, std::uint64_t hauledByJobs)
 {
 	std::map<std::string, int> making;
 	std::map<std::string, int> trades;
 	std::int64_t wealth = 0;
 	std::int64_t companies = 0;
+	std::int64_t jobWealth = 0;
+	std::int64_t jobs = 0;
+	std::set<std::string> jobCompanies;
 	std::optional<std::int64_t> magnate;
 	int blocked = 0;
 	int laden = 0;
@@ -254,8 +270,14 @@ void Report(
 		    registry.get<const Manifest::World::Account>(trader.account).balance;
 		if (trader.magnate)
 			magnate = magnate.value_or(balance) + job.cost;
-		wealth += trader.magnate ? 0 : balance + job.cost;
-		companies += trader.magnate ? 0 : 1;
+		if (trader.job)
+		{
+			jobWealth += balance + job.cost;
+			++jobs;
+			jobCompanies.insert(registry.get<const Manifest::World::Ship>(trader.ship).companyId);
+		}
+		wealth += trader.magnate || trader.job ? 0 : balance + job.cost;
+		companies += trader.magnate || trader.job ? 0 : 1;
 		blocked += job.blockage != Manifest::World::Blockage::None ? 1 : 0;
 		laden += job.blockage != Manifest::World::Blockage::None && job.totes > 0 ? 1 : 0;
 	}
@@ -377,7 +399,9 @@ void Report(
 	std::map<std::string, int> contracts;
 	for (const auto &[entity, tender] : registry.view<const Manifest::World::Tender>().each())
 		if (!tender.companyId.empty())
-			++contracts[std::string{Jettison::Reflect::EnumName(tender.state)}];
+			++contracts
+			    [(jobCompanies.contains(tender.companyId) ? "job" : "") +
+			     std::string{Jettison::Reflect::EnumName(tender.state)}];
 	std::fputs(("contracts:" + line(contracts) + "\n").c_str(), stdout);
 
 	// What each class owns of what it would, the regions' mean, and its funds in thousands, from the
@@ -401,15 +425,16 @@ void Report(
 		shortOf += pantry.severity > 0.0 ? 1 : 0;
 	std::fputs(
 	    std::format(
-	        "world: {} totes hauled, {} batches, {} waiting; health {:.1f}, happiness {:.1f}, worst "
-	        "{:.1f}, "
-	        "{} of {} regions short; {} blocked laden\n",
-	        hauled, batches, waiting, health / regions, happiness / regions, worst, shortOf, regions,
+	        "world: {} totes hauled, {} by jobs, {} batches, {} waiting; health {:.1f}, happiness {:.1f}, "
+	        "worst {:.1f}, {} of {} regions short; {} blocked laden\n",
+	        hauled, hauledByJobs, batches, waiting, health / regions, happiness / regions, worst, shortOf, regions,
 	        laden)
 	        .c_str(),
 	    stdout);
 	if (magnate)
 		std::fputs(std::format("magnate: {} credits\n", *magnate).c_str(), stdout);
+	if (jobs > 0)
+		std::fputs(std::format("jobs: wealth {} a company\n", jobWealth / jobs).c_str(), stdout);
 	std::fputs(
 	    std::format(
 	        "hour {}: {} full steps, wealth {} a company, {} blocked; {} venues:{}; {} trades:{}\n",
@@ -452,32 +477,47 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 		if (!principal.starts_with("Bot"))
 			continue;
 		ships.emplace_back(principal, identity.id);
+
+		// The jobs spread evenly among the ships.
+		const std::uint64_t number = ships.size();
 		traders.push_back(
 		    {entity,
 		     services.identities.Find(Kind::CompanyAccount, ship.companyId),
 		     {},
-		     arguments.established != 0 && principal == kMagnate});
+		     arguments.established != 0 && principal == kMagnate,
+		     number * arguments.jobs / arguments.players >
+		         (number - 1) * arguments.jobs / arguments.players});
 	}
-	const auto setPolicies = [&](bool enabled)
+
+	// Each ship's policy, the jobs' always on and set only at the start. The rest stand in for the
+	// world's own traders, which a player's company is not, so the tool marks them so itself.
+	const auto setPolicies = [&](bool enabled, bool start)
 	{
-		std::uint64_t bot = 0;
-		for (const auto &[principal, shipId] : ships)
-			Run(world, services, Actor{ActorKind::Principal, principal}, pActivity,
+		for (std::size_t index = 0; index < ships.size(); ++index)
+		{
+			const Trader &trader = traders[index];
+			if (trader.job && !start)
+				continue;
+			Run(world, services, Actor{ActorKind::Principal, ships[index].first}, pActivity,
 			    Manifest::Policy::kSet, Manifest::Policy::kVersion,
 			    Manifest::Policy::Set{
-			        shipId, enabled, 0, 0, 0, true, Manifest::Policy::BotMarginBps(++bot)});
+			        ships[index].second, enabled || trader.job, 0, 0, 0, true,
+			        Manifest::Policy::BotMarginBps(index + 1)});
+			registry.get<Manifest::World::Policy>(trader.ship).worldTrader = !trader.job;
+		}
 	};
 	bool visiting = Visiting(0, arguments.visits);
-	setPolicies(visiting);
+	setPolicies(visiting, true);
 
 	const std::uint64_t start = world.Clock().Step();
 	std::uint64_t full = 0;
 	std::uint64_t hauled = 0;
+	std::uint64_t hauledByJobs = 0;
 	for (std::uint64_t minute = 0; minute <= arguments.hours * kMinutesPerHour; ++minute)
 	{
 		full += StepTo(world, start + minute * kStepsPerMinute, pActivity);
 		if (Visiting(minute, arguments.visits) != visiting)
-			setPolicies(visiting = !visiting);
+			setPolicies(visiting = !visiting, false);
 		if (pActivity)
 			pActivity->Write(world.Clock().Step());
 		for (std::size_t index = 0; index < traders.size(); ++index)
@@ -489,18 +529,20 @@ void Trade(const Manifest::Host::Options &options, const Arguments &arguments)
 			     job.destinationId != trader.last.destinationId || job.totes != trader.last.totes))
 				std::fputs(
 				    std::format(
-				        "minute {} {} {} {} {}>{} totes {} cost {} estimate {}{}\n", minute,
+				        "minute {} {} {} {} {}>{} totes {} cost {} estimate {}{}{}\n", minute,
 				        ships[index].first, job.totes > 0 ? "bought" : "chose", job.itemId,
 				        job.sourceId, job.destinationId, job.totes, job.cost, job.estimate,
-				        job.tenderId.empty() ? "" : " tender")
+				        job.tenderId.empty() ? "" : " tender", trader.job ? " job" : "")
 				        .c_str(),
 				    stdout);
 			const std::uint64_t left = job.itemId == trader.last.itemId ? job.totes : 0;
-			hauled += trader.last.totes - std::min(trader.last.totes, left);
+			const std::uint64_t unloaded = trader.last.totes - std::min(trader.last.totes, left);
+			hauled += unloaded;
+			hauledByJobs += trader.job ? unloaded : 0;
 			trader.last = job;
 		}
 		if (minute % (arguments.every * kMinutesPerHour) == 0)
-			Report(registry, traders, minute, full, hauled);
+			Report(registry, traders, minute, full, hauled, hauledByJobs);
 	}
 	session->Shutdown();
 }

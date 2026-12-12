@@ -246,16 +246,19 @@ void RegisterTypes()
 		    .Field<&FuelTuning::thrustSharesBps>("thrustSharesBps", kDefined)
 		    .Field<&FuelTuning::legAllowanceSeconds>("legAllowanceSeconds", kDefined)
 		    .Field<&FuelTuning::magazineFillShare>("magazineFillShare", kDefined);
+		RegisterType<HandicapTuning>("Manifest.HandicapTuning")
+		    .Field<&HandicapTuning::dockedHours>("dockedHours", kDefined)
+		    .Field<&HandicapTuning::choosingHours>("choosingHours", kDefined)
+		    .Field<&HandicapTuning::biddingHours>("biddingHours", kDefined)
+		    .Field<&HandicapTuning::lotShare>("lotShare", kDefined);
 		RegisterType<AutopilotTuning>("Manifest.AutopilotTuning")
 		    .Field<&AutopilotTuning::goodTradeShare>("goodTradeShare", kDefined)
 		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined)
 		    .Field<&AutopilotTuning::cutLossHours>("cutLossHours", kDefined)
 		    .Field<&AutopilotTuning::volumeWeight>("volumeWeight", kDefined)
 		    .Field<&AutopilotTuning::margins>("margins", kDefined)
-		    .Field<&AutopilotTuning::dockedHours>("dockedHours", kDefined)
-		    .Field<&AutopilotTuning::choosingHours>("choosingHours", kDefined)
-		    .Field<&AutopilotTuning::biddingHours>("biddingHours", kDefined)
-		    .Field<&AutopilotTuning::lotShare>("lotShare", kDefined);
+		    .Field<&AutopilotTuning::players>("players", kDefined)
+		    .Field<&AutopilotTuning::world>("world", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<RegionPriceTuning>("Manifest.RegionPriceTuning")

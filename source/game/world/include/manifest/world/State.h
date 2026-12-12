@@ -1382,7 +1382,9 @@ inline constexpr std::uint32_t kFullThrustBps = 10000;
 // leg flies (D-107), at most kFullThrustBps, 0 for the job to choose one with each trade; whether
 // the job bids on tenders and works the contracts it wins (D-101); the least a trade's estimate
 // must make of what its lot costs, in basis points (D-135); and the whole credits of influence it may
-// pay on each bid, at least 0, none by default (L02).
+// pay on each bid, at least 0, none by default (L02). Whether it is one of the world's own traders, set
+// as it is set from whether its owner is the world's (Principal's npc): its job is held back by
+// autopilot.world's handicap rather than a player's, autopilot.players' (L76).
 struct Policy
 {
 	bool enabled{false};
@@ -1392,6 +1394,7 @@ struct Policy
 	bool contracts{false};
 	std::uint32_t leastMarginBps{0};
 	std::int64_t influence{0};
+	bool worldTrader{false};
 
 	bool operator==(const Policy &) const = default;
 };

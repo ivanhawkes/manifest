@@ -6,7 +6,4 @@ production:
 # minute or so rather than hours, so the fixture's loop sees ships trade (L76).
 autopilot:
   goodTradeShare: 1
-  lotShare: 1
-  dockedHours: 0.02
-  choosingHours: 0.01
-  biddingHours: 0.01
+  players: {dockedHours: 0.02, choosingHours: 0.01, biddingHours: 0.01, lotShare: 1}

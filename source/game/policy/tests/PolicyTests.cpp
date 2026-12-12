@@ -62,10 +62,8 @@ const Manifest::Content::ContentSet &Scenario(const std::string &name)
 		// for what each decision does to be seen at once.
 		Manifest::Content::AutopilotTuning &autopilot = found->second.tuning.autopilot;
 		autopilot.goodTradeShare = 1.0;
-		autopilot.dockedHours = 0.0;
-		autopilot.choosingHours = 0.0;
-		autopilot.biddingHours = 0.0;
-		autopilot.lotShare = 1.0;
+		autopilot.players = {.lotShare = 1.0};
+		autopilot.world = autopilot.players;
 	}
 	return found->second;
 }
@@ -844,9 +842,7 @@ TEST_CASE("Docked at its source, a job walks the live asks, cancels the rest, lo
 Manifest::Content::ContentSet Pausing()
 {
 	Manifest::Content::ContentSet content = Scenario("trading");
-	content.tuning.autopilot.dockedHours = 0.01;
-	content.tuning.autopilot.choosingHours = 0.02;
-	content.tuning.autopilot.lotShare = 0.5;
+	content.tuning.autopilot.players = {.dockedHours = 0.01, .choosingHours = 0.02, .lotShare = 0.5};
 	return content;
 }
 
@@ -858,10 +854,11 @@ TEST_CASE(
 	constexpr std::uint64_t kDocked = 2'160;
 	constexpr std::uint64_t kChoosing = 4'320;
 	const Manifest::Content::ContentSet content = Pausing();
-	const auto docked = [](const Manifest::Content::ContentSet &set)
+	const auto docked = [](const Manifest::Content::ContentSet &set, bool npc = false)
 	{
 		auto pHosted = std::make_unique<Hosted>(set);
 		REQUIRE(pHosted->Provision("Ada") == Result::Succeeded);
+		pHosted->world.Registry().get<World::Principal>(pHosted->Find(Kind::Principal, "Ada")).npc = npc;
 		REQUIRE(pHosted->SetPolicy(kAda, {"Ship1", false, 0, 0}) == Result::Succeeded);
 		World::Job &job = pHosted->Job();
 		job.phase = World::Phase::ToSource;
@@ -890,6 +887,12 @@ TEST_CASE(
 	const std::unique_ptr<Hosted> pFull = docked(Scenario("trading"));
 	CHECK(job.totes > 0);
 	CHECK(job.totes < pFull->Job().totes);
+
+	// The world's own trader, on autopilot.world's handicap, none here, buys the whole lot at once.
+	const std::unique_ptr<Hosted> pWorld = docked(content, true);
+	CHECK(pWorld->world.Registry().get<World::Policy>(pWorld->Ship("Ship1")).worldTrader);
+	CHECK(pWorld->Job().phase == World::Phase::ToDestination);
+	CHECK(pWorld->Job().totes == pFull->Job().totes);
 
 	// Sold, it waits again before it chooses its next trade.
 	Hosted selling{content};
@@ -1437,7 +1440,7 @@ TEST_CASE("A scenario's NPC traders start provisioned, the world's own, their jo
 	CHECK(registry.get<World::Ship>(hosted.Ship("Ship1")).displayName == "Nia Freight 1");
 	CHECK(
 	    registry.get<World::Policy>(hosted.Ship("Ship1")) ==
-	    World::Policy{true, 0, 0, 0, true, BotMarginBps(1)});
+	    World::Policy{true, 0, 0, 0, true, BotMarginBps(1), 0, true});
 	CHECK(hosted.Job().phase == World::Phase::Choosing);
 
 	// A player provisioned beside it is not the world's.
@@ -1482,7 +1485,7 @@ TEST_CASE(
 	CHECK(hosted.Run(kHost, kRetire, kVersion, Retire{"Ada"}) == Result::Succeeded);
 	CHECK(registry.get<World::Principal>(hosted.Find(Kind::Principal, "Ada")).npc);
 	const World::Policy &policy = registry.get<World::Policy>(hosted.Ship("Ship1"));
-	CHECK(policy == World::Policy{true, 0, 0, 0, true, BotMarginBps(1)});
+	CHECK(policy == World::Policy{true, 0, 0, 0, true, BotMarginBps(1), 0, true});
 	CHECK(council.principalId.empty());
 
 	// Again, nothing changes.
@@ -1725,7 +1728,7 @@ TEST_CASE("A job bids on a tender only once the pause before a bid has passed si
 	constexpr std::uint64_t kBidding = 2'160;
 	constexpr std::uint64_t kTurn = 3'600;
 	Manifest::Content::ContentSet content = Governed();
-	content.tuning.autopilot.biddingHours = 0.01;
+	content.tuning.autopilot.players.biddingHours = 0.01;
 	Hosted hosted{content};
 	Contracting(hosted);
 	const auto bid = [&hosted]

@@ -270,6 +270,18 @@ struct FuelTuning
 	double magazineFillShare{0.0};
 };
 
+// How a ship on a standing policy is held back where a player would stop to think (D-129): what its job
+// waits, in hours, each at least 0, after its ship docks, after it sells or delivers before it chooses
+// again, and from a tender's publication before it bids on it; and the share of the totes a trade would
+// make the most with that it buys, above 0 and at most 1, rounded up.
+struct HandicapTuning
+{
+	double dockedHours{0.0};
+	double choosingHours{0.0};
+	double biddingHours{0.0};
+	double lotShare{0.0};
+};
+
 // How a ship on a standing policy falls short of a diligent player (L76, D-129).
 struct AutopilotTuning
 {
@@ -292,16 +304,10 @@ struct AutopilotTuning
 	// takes one making the first, else the next, else any the policy's own least margin allows.
 	std::vector<double> margins{};
 
-	// What a job waits where a player would stop to think (D-129), in hours, each at least 0: after its
-	// ship docks; after it sells or delivers, before it chooses again; and from a tender's publication
-	// before it bids on it.
-	double dockedHours{0.0};
-	double choosingHours{0.0};
-	double biddingHours{0.0};
-
-	// The share of the totes a trade would make the most with that it buys, above 0 and at most 1,
-	// rounded up.
-	double lotShare{0.0};
+	// The handicap of a player's ship on a standing policy, and the lighter one of the world's own
+	// traders (World::Policy's worldTrader), which keep the world fed (L76).
+	HandicapTuning players{};
+	HandicapTuning world{};
 };
 
 // A type of oxygen tank, which a hull's bank names (D-050, L07; data/ships/oxygen-tanks.yaml): the

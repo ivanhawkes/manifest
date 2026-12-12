@@ -1098,14 +1098,20 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    std::ranges::all_of(tuning.autopilot.margins, FinitePositive) &&
 		        std::ranges::is_sorted(tuning.autopilot.margins, std::greater{}),
 		    "autopilot.margins", "must each be above 0, the best first");
-		for (const auto &[hours, key] :
-		     {std::pair{tuning.autopilot.dockedHours, "autopilot.dockedHours"},
-		      std::pair{tuning.autopilot.choosingHours, "autopilot.choosingHours"},
-		      std::pair{tuning.autopilot.biddingHours, "autopilot.biddingHours"}})
-			checker.Require(FiniteNonNegative(hours), key, "must not be below 0");
-		checker.Require(
-		    FinitePositive(tuning.autopilot.lotShare) && tuning.autopilot.lotShare <= 1.0,
-		    "autopilot.lotShare", "must be above 0 and at most 1");
+		for (const auto &[handicap, block] :
+		     {std::pair{&tuning.autopilot.players, "autopilot.players."},
+		      std::pair{&tuning.autopilot.world, "autopilot.world."}})
+		{
+			for (const auto &[hours, key] :
+			     {std::pair{handicap->dockedHours, "dockedHours"},
+			      std::pair{handicap->choosingHours, "choosingHours"},
+			      std::pair{handicap->biddingHours, "biddingHours"}})
+				checker.Require(
+				    FiniteNonNegative(hours), std::string{block} + key, "must not be below 0");
+			checker.Require(
+			    FinitePositive(handicap->lotShare) && handicap->lotShare <= 1.0,
+			    std::string{block} + "lotShare", "must be above 0 and at most 1");
+		}
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
