@@ -278,7 +278,7 @@ through the shops. The region's happiness goes by each class's numbers: the top 
 In the `stargates` world every region wants cloth, media, radios and electronics, some 0.4 credits a head a day, where
 the essentials cost as much, and people start with 5 credits each for every rank of their region (`householdGoods`
 and `savingsPerRank` in `data/scenario-additions/stargates.yaml`). Each region's treasury is granted 750,000 credits for each rank
-its developments start below the fifth (`climbGrant`, [D-170](decision-ledger.md#d-170)), so an undeveloped region,
+its developments start below the fifth (`climbGrant`, [D-172](decision-ledger.md#d-172)), so an undeveloped region,
 whose 500,000 is half its governor's reserve, can pay for its climb.
 
 ### Overwork
@@ -312,7 +312,7 @@ refused as the wage tax is. It is paid each turn before the households buy, as f
 An AI governor decides its own as each day ends, to keep its region productive (`Trade::SteeredIncome`): 100 more
 while its people work at less than 95% of their full rate and a class of them cannot afford all the optional goods
 it wants, which more money would buy them; 100 less while at more than 98% or while every class can; and never more
-than its treasury could pay for 30 days ([D-170](decision-ledger.md#d-170)). Raised while what held its people's work
+than its treasury could pay for 30 days ([D-172](decision-ledger.md#d-172)). Raised while what held its people's work
 down was something money cannot buy, variety or public works, it ran at the most until the treasury was spent. The regions screen of the [client](client.md) shows every region's, and the player
 sets their own there or with the console's `income` command.
 

@@ -547,7 +547,7 @@ bool AiRun(const entt::registry &registry, const Rules &rules, const std::string
 
 
 // Whether the AI's development policy runs the region, its queue, tenders and reliefs: the AI's, or
-// one the world's own trader bought, whose principal sets none (D-170).
+// one the world's own trader bought, whose principal sets none (D-172).
 bool AiDeveloped(const entt::registry &registry, const Rules &rules, const std::string &regionId)
 {
 	const std::optional<std::string_view> director = World::DirectorOf(

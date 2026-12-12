@@ -61,12 +61,12 @@ The user's rule (L79): every region can survive, and develop through each age, w
   days with its wage tax at 15% at most (25% is checked); a second case gives the traders a million each, one buys
   East as the first day ends, and East still climbs. With a 2 million grant the tax reached 45%.
 
-**Decided:** [D-170](../../../decision-ledger.md#d-170), best guesses for the user's review.
+**Decided:** [D-172](../../../decision-ledger.md#d-172), best guesses for the user's review.
 
 **Pins moved:** `fixture_governance` and `fixture_development`, by the basic income alone: with the old rule
 restored both pins held.
 
 **Done when, met:** an undeveloped `stargates` region pays for its climb from its first rank to its last
 (`fixture_climb`, the region made like Briseis Shoals), and a region the world's own trader buys goes on developing
-(`fixture_climb`'s second case). What it lives on after the climb is [L90](../../01-to-do/economy/p1-ft-l90-a-poor-regions-income.md):
+(`fixture_climb`'s second case). What it lives on after the climb is [L91](../../01-to-do/economy/p1-ft-l91-a-poor-regions-income.md):
 in the same world its treasury runs down after the climb and its wage tax reaches half the wages by day 120.

@@ -27,7 +27,7 @@ brokerTreasury: 1000000000
 # people could buy (L80).
 savingsPerRank: 5
 
-# What each region's treasury is granted for its climb (L89, D-170), after economyScale: perRank credits for each
+# What each region's treasury is granted for its climb (L89, D-172), after economyScale: perRank credits for each
 # rank its developed skills start below lastRank. An undeveloped region's 500,000 was half its governor's reserve, so
 # it raised the wage tax a point a day from the start, and paid for no more than a few ranks. With 3 million more,
 # the climb world's region like it climbs to the last rank in 85 days with the tax at 15% at most, the most of the

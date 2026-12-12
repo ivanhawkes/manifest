@@ -2964,7 +2964,7 @@ TEST_CASE(
 }
 
 
-// L89: a region one of the world's own traders buys keeps the AI's development policy (D-170), so it
+// L89: a region one of the world's own traders buys keeps the AI's development policy (D-172), so it
 // goes on climbing. Its traders hold more than three times its price, so one buys it as the first day
 // ends.
 TEST_CASE("A region the world's own trader buys still climbs from its first rank to its last")

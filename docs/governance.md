@@ -127,7 +127,7 @@ and so do its open tenders, awarded contracts, queue, wage tax, quota and basic 
 governor changes by command. A player's region's development policy is off until they set it, so the AI
 issuer tenders nothing more for the region, and its relief tenders stop; a region the world's own trader
 bought keeps the AI's, its queue, tenders and reliefs, since its principal sets none
-([D-170](decision-ledger.md#d-170)). The planet's gates come with the
+([D-172](decision-ledger.md#d-172)). The planet's gates come with the
 region whose main station serves them, as at founding. Two buyers in one step race by request order:
 the second is refused `NotForSale`.
 

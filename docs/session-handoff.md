@@ -70,13 +70,13 @@ holds the queued Codex module reviews.
   pace is its queue's, one project at a time, some three months from rank 1 to 5, and is kept; `fixture_climb`
   (labelled `balance`) shows a region climbing all six developments with no player in 85 days, on a test world.
 - **Done 2026-12-12, lane D (`l89-climb-paid`, not yet merged):**
-  [L89](kanban/03-done/economy/p1-ft-l89-a-climb-paid-for-and-kept-going.md), D-170, best guesses for the user's
+  [L89](kanban/03-done/economy/p1-ft-l89-a-climb-paid-for-and-kept-going.md), D-172, best guesses for the user's
   review: a region the world's own trader buys keeps the AI's development policy; the AI's basic income rises only
   while its people cannot afford the goods they want (raised for what money cannot buy, it had emptied the climb
   world's treasury); and `stargates` grants each region 750,000 for each rank it starts below the fifth, so an
   undeveloped one climbs with its wage tax at 15% at most (`fixture_climb`, its region made like Briseis Shoals).
   `fixture_governance`'s and `fixture_development`'s pins moved with the basic income. What such a region lives
-  on after its climb is [L90](kanban/01-to-do/economy/p1-ft-l90-a-poor-regions-income.md).
+  on after its climb is [L91](kanban/01-to-do/economy/p1-ft-l91-a-poor-regions-income.md).
 - **Next:** [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak, when the lanes are quiet. Waiting on the user: L87 (where a colony's people come
   from; today a region's population never changes). L07, oxygen banks and tank exchange, is built in lane C.
