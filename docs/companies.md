@@ -20,7 +20,7 @@ in [travel](travel.md). Founding a homeworld, a command of this module, is in
 | [Account](glossary.md#account) | A company's money, `World::Account`, in whole [credits](glossary.md#credit), on its own entity of kind `CompanyAccount`. |
 | Holding | The company's goods of one item at one venue's warehouse, in [totes](glossary.md#tote): `available` and `reserved` (backing a sell order). All of a company's holdings are its `World::Stock`. |
 | Ship | `World::Ship`, its ID `Ship<n>`: its company, its hull and the venue it is docked at, empty while it is away. |
-| Hull | What a ship is built on, a record in `data/ships/hulls.yaml` (`Core::ShipClassSpec`): its base stats, slots, occupants, oxygen tanks, cartridges, pellet magazine and mass. |
+| Hull | What a ship is built on, a record in `data/ships/hulls.yaml` (`Core::ShipClassSpec`): its base stats, slots, occupants, oxygen bank, cartridges, pellet magazine and mass. |
 | Hold | How many totes a ship carries: its hull's `CargoVolume` with its systems' effects. |
 | Lot | The totes of one item in a ship's hold, `World::Lot`. A ship's lots, with the totes opened for its life support, are its `World::Cargo`. |
 | System | A tier of a ship [skill node](glossary.md#skill-node) the company bought for the ship, a `World::Fitting` in the ship's `World::Systems`. |
@@ -61,7 +61,7 @@ command changes nothing.
 | `Manifest.Company.Provision` | `Provision` | the Administrator, or a player for themselves | [Provisioning](#provisioning-a-player) |
 | `Manifest.Company.Load`, `Unload` | `Move` | the ship's owner | [Loading and unloading](#loading-and-unloading) |
 | `Manifest.Company.Upgrade` | `Upgrade` | the ship's owner | [Upgrades](#upgrades) |
-| `Manifest.Company.Refill`, `Replace` | `Service` | the ship's owner | [stations](stations.md) |
+| `Manifest.Company.Refill`, `Replace`, `Exchange` | `Service` | the ship's owner | [stations](stations.md) |
 | `Manifest.Company.SetRefuel` | `SetRefuel` | the ship's owner | [travel](travel.md) |
 | `Manifest.Company.SetFees` | `SetFees` | the venue operator's principal | [stations](stations.md) |
 | `Manifest.Travel.SetTerms` | `Travel::SetTerms` | a private venue operator's principal | [stations: private-port bookings](stations.md#private-port-bookings) |
@@ -278,18 +278,18 @@ chosen is left out, not guessed.
 | `baseStats` | Stats by `EffectStat` name. `CargoVolume` is the hold in totes; `FuelCapacity` the reaction mass tanks in tonnes. |
 | `fitableEffects` | The effects it has a slot for; none means no upgrade. |
 | `occupants` | The people aboard on a long journey; life support and berth fees scale with them. |
-| `oxygenTanks` | Each installed [oxygen tank](glossary.md#oxygen-tank)'s capacity in kilograms, outside the hold. |
+| `oxygenBank` | Its [oxygen tanks](glossary.md#oxygen-tank)' type (`data/ships/oxygen-tanks.yaml`) and its endurance in days, from which content makes its tanks: as many as its occupants breathe in that time, never fewer than two ([D-162](decision-ledger.md#d-162)). Outside the hold. |
 | `scrubberCartridges` | The [cartridges](glossary.md#cartridge) its scrubber holds. |
 | `pelletMagazine` | The pellets its drive's magazine holds, in kilograms, outside the hold: [fusion pellets](glossary.md#fusion-pellets) for the torch, deuterium for the hauler, pulse units for the pulse drive. |
 | `mass` | Kilograms, felt only in collisions. Required of a scenario's starter hull. |
 
 | Hull | Hold | Notes |
 | --- | --- | --- |
-| `HullLoneTraderStarter` | 160 totes | The starter: one occupant, three 10 kg tanks, one cartridge, 4 t of tanks, a 12.5 kg magazine, 20 t; slots for cargo holds and fuel bunkers. |
-| `HullCompactSingle` | 32 totes | One occupant in a truck-cab cabin ([D-044](decision-ledger.md#d-044)); its life support, fittings and purpose are open. |
-| `HullTraderLongHaul` | 7,200 totes | The hull the full ship skill tree is balanced against; no scenario starts a player in it or sells its tiers. |
-| `HullFreighterMedium` | 4,000 totes | A 2,500 t freighter on the hauler fusion drive, four crew; the trading scenario grants one ([Hull grants](#hull-grants)). |
-| `HullPulseCarrier` | 160,000 totes | A 12,000 t bulk carrier on the pulse drive, twelve crew, a 25,000-unit magazine and no reaction mass tanks; on a cruiser pad, so it docks only at a dry dock ([ships plan](ships-plan.md#the-pulse-carrier)). |
+| `HullLoneTraderStarter` | 160 totes | The starter: one occupant, three 10 kg cylinders of oxygen, one cartridge, 4 t of tanks, a 12.5 kg magazine, 20 t; slots for cargo holds and fuel bunkers. |
+| `HullCompactSingle` | 32 totes | One occupant in a truck-cab cabin ([D-044](decision-ledger.md#d-044)) and two standard oxygen tanks; its scrubber, fittings and purpose are open. |
+| `HullTraderLongHaul` | 7,200 totes | The hull the full ship skill tree is balanced against, six crew and two standard oxygen tanks; no scenario starts a player in it or sells its tiers. |
+| `HullFreighterMedium` | 4,000 totes | A 2,500 t freighter on the hauler fusion drive, four crew, two standard oxygen tanks; the trading scenario grants one ([Hull grants](#hull-grants)). |
+| `HullPulseCarrier` | 160,000 totes | A 12,000 t bulk carrier on the pulse drive, twelve crew, six standard oxygen tanks, a 25,000-unit magazine and no reaction mass tanks; on a cruiser pad, so it docks only at a dry dock ([ships plan](ships-plan.md#the-pulse-carrier)). |
 | `HullShuttle` to `HullTitan` | 21 to 1.7 million totes | One military type for each [pad class](glossary.md#pad-class); a name, a description, a drive and a first-guess hold alone. |
 | `HullSloop`, `HullBrig`, `HullGalleon`, `HullFreighter`, `HullHauler`, `HullBarge`, `HullCarrier`, `HullSupercarrier`, `HullArk` | 270 to 20 million totes | Civilian and merchant types, each on the smallest military class it fits, as sparsely authored. |
 
@@ -375,9 +375,8 @@ hull take it, list the skill's effect in the hull's `fitableEffects`.
 - One company and one ship a player; no command buys, sells or transfers a ship.
 - No command refits or removes a system, and a system adds no mass.
 - Only tier 1 of two systems is on sale; the long-haul trader's tiers are not offered.
-- The compact ship's purpose, price and life support are open ([ships plan](ships-plan.md)).
+- The compact ship's purpose, price and scrubber are open ([ships plan](ships-plan.md)).
 - A shipyard that builds and sells hulls ([L48](kanban/01-to-do/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)); a scenario grants them so far.
-- Modular oxygen banks on other hulls: [L07](kanban/02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md).
 
 ## Decisions
 

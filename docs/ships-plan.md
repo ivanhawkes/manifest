@@ -21,11 +21,12 @@ build next. What is built is documented elsewhere: hulls, cargo and upgrades in
   [torch](glossary.md#torch), burning [reaction mass](glossary.md#reaction-mass) and
   [fusion pellets](glossary.md#fusion-pellets), the hauler fusion drive, and the pulse drive,
   below.
-- **Only the starter has life support authored**: three 10 kg
-  [oxygen tanks](glossary.md#oxygen-tank) and one scrubber [cartridge](glossary.md#cartridge).
+- **Oxygen banks by the crew's endurance** ([below](#modular-oxygen-banks)): the starter's three
+  10 kg cylinders and every other bank of standard 200 kg [oxygen tanks](glossary.md#oxygen-tank).
   The world keeps each tank's oxygen apart (`World::LifeSupport::tanks`), draws them in order,
-  first tank first, and refills them in order from the hold. The compact ship and the long-haul
-  trader have no tanks or cartridges authored.
+  first tank first, refills them in order from the hold and exchanges them one at a time at a
+  station. Only the starter, the freighter and the carrier have scrubber
+  [cartridges](glossary.md#cartridge) authored.
 
 ## Drives past the torch
 
@@ -192,7 +193,7 @@ design of the hauler (`HullHauler`), as the medium freighter is of the freighter
 | `FuelCapacity` | Left out: no reaction mass tanks |
 | `pelletMagazine` | 2,500,000 kg, 25,000 pulse units, outside the hold |
 | `occupants` | 12 |
-| `oxygenTanks`, `scrubberCartridges` | Six tanks of 200 kg and 30 cartridges: 100 and 75 days for the crew |
+| `oxygenBank`, `scrubberCartridges` | 100 days of oxygen, six standard tanks of 200 kg, and 30 cartridges, 75 days for the crew |
 | `fitableEffects` | `CargoHolds` |
 | `driveId` | `DrivePulse` |
 
@@ -406,32 +407,44 @@ Each is one commit chunk, its suites and tidy passing, in this order.
 
 ## Modular oxygen banks
 
-Queued as [L07](kanban/02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md). A ship's operating oxygen is a bank of tanks, not one
-reserve, so a tank can be serviced while the others keep the occupants breathing
-([D-050](decision-ledger.md#d-050)). The tanks sit outside the trade hold, and oxygen carried as
-cargo is not in the bank until it is poured in ([D-045](decision-ledger.md#d-045)).
+Built by [L07](kanban/03-done/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md) (2026-12-12), started at the user's
+asking rather than after the first loop was played. A ship's operating oxygen is a bank of tanks, not
+one reserve, so a tank can be serviced while the others keep the occupants breathing
+([D-050](decision-ledger.md#d-050), [D-162](decision-ledger.md#d-162)). The tanks sit outside the trade
+hold, and oxygen carried as cargo is not in the bank until it is poured in
+([D-045](decision-ledger.md#d-045)).
 
-**Built** for the starter: per-tank state, drawn and refilled in order, validated against the hull
-and saved ([stations](stations.md#resupply-refill-and-replace)). A partly full tank is topped up
-without the others emptying first.
+- **The bank's size.** A hull authors its `oxygenBank`: a tank type and an endurance, the days of
+  oxygen it carries for its occupants. It holds as many tanks as its occupants breathe in that time, at
+  `lifeSupport.oxygenKilogramsPerOccupantDay`, rounded up and never fewer than two, so one is
+  exchanged while another supplies (`Content::TanksOf`). Neither cargo volume nor the starter's bank
+  enters it.
+- **The tank.** A type in `data/ships/oxygen-tanks.yaml`: the oxygen it holds, its dry mass, counted
+  in the mass of the hulls built with it, and its packed volume, outside the trade hold. Every hull
+  but the starter is built of the standard tank, 200 kg as the carrier's are; the starter keeps its
+  10 kg cylinders. First guesses: the standard tank 120 kg dry and 0.4 m³, the cylinder 9 kg and
+  0.03 m³.
+- **Exchanging a tank** (`Manifest.Company.Exchange`, [stations](stations.md#exchange)): only docked,
+  at a venue whose market trades oxygen, the station's crew doing it, never in flight. The emptiest
+  tank is swapped for a full one, whose oxygen is the company's at the venue, its own first and the
+  whole totes it lacks bought at the venue's asks; the removed tank's oxygen stays the company's
+  there. It pays the venue `lifeSupport.exchangeFee` (25 credits) and stays docked
+  `lifeSupport.exchangeSeconds` (600). The draw order stays first tank first.
 
-**Open**, for L07:
+| Hull | Crew | Endurance (days) | Tank | Tanks | Oxygen (kg) |
+| --- | --- | --- | --- | --- | --- |
+| `HullLoneTraderStarter` | 1 | 30 | cylinder | 3 | 30 |
+| `HullCompactSingle` | 1 | 30 | standard | 2, the least | 400 |
+| `HullTraderLongHaul` | 6, authored by L07 | 45, its `LifeSupportDays` | standard | 2 | 400 |
+| `HullFreighterMedium` | 4 | 100 | standard | 2 | 400 |
+| `HullPulseCarrier` | 12 | 100 | standard | 6 | 1,200 |
 
-- **Exchanging a tank.** Swapping a tank rather than refilling it. The oxygen left in the removed
-  tank must go somewhere, with an owner; it may not vanish or be refilled silently.
-- **Banks for other hulls.** Larger hulls get proportionally more storage, but the scaling rule is
-  not chosen. Do not derive it from cargo volume or copy the starter's tanks onto every hull. The
-  compact ship's and the long-haul trader's banks are unauthored.
-- **The tank as a thing.** Its dry mass, packed volume, access, how long a transfer takes, whether
-  it is automated, and whether it can be serviced in flight. Whether the draw order stays first
-  tank first.
+The medium freighter had four 50 kg tanks, 50 days; it now carries the carrier's 100 days. The size
+classes author no occupants and no bank.
 
 **Done when** an authored larger bank works under the chosen rule, and an exchange keeps every
 kilogram's owner through consumption, partial refills, a save and a retry, refusing an overfill
-without losing the source's stock.
-
-L07's prerequisites ([W14](kanban/README.md) and [R09](kanban/README.md)) are done. It no longer
-waits for the first loop to be played: the user asked for it to start on 2026-12-12.
+without losing the source's stock: met 2026-12-12 (`company`, `data`, `content`).
 
 ## Algae oxygen recycling
 

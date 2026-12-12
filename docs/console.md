@@ -102,7 +102,7 @@ sequenceDiagram
 | `trade buy`, `trade sell` | `Manifest.Trade.Place`, a limit [order](glossary.md#order) |
 | `cancel` | `Manifest.Trade.Cancel` |
 | `travel` | `Manifest.Travel.Travel` |
-| `service refill`, `service replace` | `Manifest.Company.Refill`, `Manifest.Company.Replace` |
+| `service refill`, `service replace`, `service exchange` | `Manifest.Company.Refill`, `Manifest.Company.Replace`, `Manifest.Company.Exchange` |
 | `fit` | `Manifest.Company.Upgrade` |
 | `policy` | `Manifest.Policy.Set` |
 | `refuel` | `Manifest.Company.SetRefuel` |
@@ -268,7 +268,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `trade buy\|sell [principal] <venue> <item> <totes> <price>` | Queues a limit order, the price per the item's unit |
 | `cancel [principal] <order>` | Queues an order's cancel |
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
-| `service refill\|replace [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold |
+| `service refill\|replace\|exchange [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold, or an oxygen tank's exchange at the station |
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |
 | `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%] [influence]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default), the least a trade must make of what its lot costs (0 by default) and the credits of [influence](governance.md#corruption-and-influence) it may pay on each bid (0, the default, for none) |
 | `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |

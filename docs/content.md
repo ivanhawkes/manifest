@@ -113,6 +113,7 @@ is presentation.
 | `trade-items/*.yaml` (`item-base`) | `Manifest.Item` | `items` | 160 |
 | `skill-tree/*.yaml` (`skill-base`) | `Manifest.Skill` | `skills` | 85 |
 | `ships/hulls.yaml` (`hull-base`) | `Manifest.Hull` | `hulls` | 4 |
+| `ships/oxygen-tanks.yaml` (`oxygen-tank-base`) | `Manifest.OxygenTank` | `oxygen-tanks` | 2 |
 | `ships/drives.yaml` (`drive-base`) | `Manifest.Drive` | `drive-classes` | 2 |
 | `offers/*.yaml` | `Manifest.Offer` | `offers` | 2 |
 | `docks/pads/*.yaml` | `Dock.BerthClassDefinition` | `pads` | 5 |

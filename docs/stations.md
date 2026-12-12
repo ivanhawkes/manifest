@@ -21,7 +21,7 @@ standing jobs that pay these charges are in [policies](policies.md).
 | [Fee class](glossary.md#fee-class) | The pad class a ship is charged by: the berth class its hull's [vehicle](../../jettison/docs/glossary.md#vehicle) definition names (`Content::FeeClass`), the smallest it fits, whichever berth it is given. The starter is a `skiff`. |
 | [Life support](glossary.md#life-support) | Oxygen and carbon-dioxide scrubbing for a ship's occupants. A docked ship may be connected to the station's; otherwise it draws on its own. |
 | Connection | One of a venue's `lifeSupportCapacity` places on its life support. A connected ship uses none of its own supplies. |
-| [Oxygen tank](glossary.md#oxygen-tank) | One tank of the ship's installed oxygen bank, its capacity in kilograms (`oxygenTanks` in `data/ships/hulls.yaml`), outside the trade hold. |
+| [Oxygen tank](glossary.md#oxygen-tank) | One tank of the ship's installed oxygen bank, of the type and number its hull's `oxygenBank` gives (`data/ships/hulls.yaml`, `data/ships/oxygen-tanks.yaml`), outside the trade hold. |
 | [Cartridge](glossary.md#cartridge) | One scrubber cartridge installed in the ship, holding occupant-days of scrubbing; a fresh one holds `lifeSupport.cartridgeOccupantDays`. |
 | Opened tote | A [tote](glossary.md#tote) of oxygen or cartridges opened to resupply the ship. It stays in the hold, taking its tote of room, until used up, and cannot be sold or unloaded. |
 | Fees | A venue's posted charges (`World::Fees`): a docking fee and an hourly berth fee for each pad class, a berth fee for each connected occupant-hour, and the yearly interest rate on arrears. |
@@ -89,7 +89,7 @@ Provisioning a player (`Company::Provision`, in [companies](companies.md)) gives
 every tank full and every cartridge fresh, once, connected at the
 [starter venue](glossary.md#starter-venue). It is refused `NoServiceFree` when the starter venue
 has no connection free. Nothing else restores supplies: not docking, not connecting, not a retried
-command, not a load. Only Refill and Replace add to them.
+command, not a load. Only Refill, Replace and Exchange add to them.
 
 ### Resupply: Refill and Replace
 
@@ -113,6 +113,37 @@ Both take a `Company::Service{shipId}`. Each checks everything before it writes 
 | `NotAuthorised` | The sender's company does not own the ship. |
 | `CapacityExceeded` | Refill: the tanks are full, or the hull has none. Replace: the hull has no cartridges. |
 | `InsufficientStock` | No oxygen aboard, or less than one whole cartridge aboard. |
+
+### Exchange
+
+**`Manifest.Company.Exchange`** swaps a docked ship's emptiest oxygen tank, the first of those as
+empty, for a full one ([D-162](decision-ledger.md#d-162)), the station's crew doing the work: never
+in flight, and only at a venue whose market trades `lifeSupport.oxygenItemId`. The ship's other
+tanks supply it as ever, first tank first. It takes a `Company::Service{shipId}`, and every kilogram
+keeps its owner:
+
+1. The full tank's oxygen is the company's at the venue: its loose oxygen there (`World::Loose`, on
+   its `Stock`) first, then its whole totes, a tote opened at a time. The whole totes it still lacks
+   it buys at the venue's asks, through the [book](glossary.md#book) as refuelling buys, all or none.
+2. The removed tank's oxygen joins the company's loose oxygen at the venue. Whatever is a whole tote
+   of it joins the company's holding there, to trade or load as any tote; less than a tote stays
+   loose, for the next exchange, and the snapshot shows it (`CompanyView::loose`).
+3. The company pays the venue `lifeSupport.exchangeFee` (25 credits), and the ship stays docked
+   `lifeSupport.exchangeSeconds` (600) from the step it ran (`World::LifeSupport::servicedUntil`):
+   `Travel` and `Undock` are refused `InService` until then.
+
+It checks everything before it writes anything:
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget` | No such ship. |
+| `NotAuthorised` | The sender's company does not own the ship. |
+| `NotDocked` | The ship is not docked. |
+| `WrongVenue` | The venue's market does not trade oxygen. |
+| `CapacityExceeded` | Every tank is full, or the hull has none; or the oxygen's totes, with what the company's warehouse there holds reserved and its resting buy orders may still fill, are past `kMaxWarehouseTotes`. |
+| `InsufficientFunds` | The fee is more than the company's account holds, or, last, the totes it must buy cost more than the account holds after the fee. |
+| `InvalidQuantity` | The venue's account cannot hold the fee. |
+| `InsufficientStock` | The venue's asks offer fewer totes than it must buy. |
 
 ### Fees by fee class
 
@@ -376,9 +407,9 @@ company's principal alone.
   start ([content](content.md)). A port site (`site`, a region of the scenario) is private, names no
   operator, serves its region and only regions a venue before it serves, its market making, wanting and
   holding nothing, one site a region; no grant is at one.
-- **Hulls** (`data/ships/hulls.yaml`) author `occupants`, `oxygenTanks` and
-  `scrubberCartridges`. A value left out is open, not 0: the compact hull authors one occupant and
-  no tanks.
+- **Hulls** (`data/ships/hulls.yaml`) author `occupants`, `oxygenBank` (a tank type of
+  `data/ships/oxygen-tanks.yaml` and an endurance above 0, at most 64 tanks) and
+  `scrubberCartridges`. A value left out is open, not 0: the compact hull authors no cartridges.
 - **Tuning** (`data/tuning/balance.yaml`) authors `lifeSupport`, `charges`, `bookings` (windows
   above 0 and at most a year, `priorityBps` at most `maxPriorityBps`, at most 1,000,000) and `ports` (a
   cost above 0, `mobilisationBps` up to 10,000, `workDays` above 0 and below `deadlineDays`, at most 36,500,
@@ -398,6 +429,8 @@ lifeSupport:
   # What Refill and Replace take from a ship's hold (D-094).
   oxygenItemId: ItemOxygen
   cartridgeItemId: ItemCarbonScrubberCartridge
+  exchangeSeconds: 600
+  exchangeFee: 25
 
 charges:
   padClasses:
@@ -422,7 +455,7 @@ The starter's life support, from `data/ships/hulls.yaml`, and a venue's connecti
   - hull:
       hullId: HullLoneTraderStarter
       occupants: 1
-      oxygenTanks: [10, 10, 10]
+      oxygenBank: {tankId: TankOxygenCylinder, endurance: 30}
       scrubberCartridges: 1
 
   - venueId: VenueKaupangr
@@ -463,8 +496,8 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - The station's own oxygen is not modelled: a connection draws on nothing, and stations have no
   outages.
 - Running out of oxygen or scrubbing has no consequence yet.
-- Exchanging a tank rather than refilling it, and authored banks for larger hulls:
-  [L07](kanban/02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md), in the [ships plan](ships-plan.md).
+- The graphical client sends no exchange and shows no loose oxygen yet:
+  [L15b](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md)'s.
 - Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
   [ships plan](ships-plan.md).
 - Storage fees join a lot's charges with consignment storage, [L16](kanban/01-to-do/economy/p3-ft-l16-consignment-storage.md); tolls
@@ -494,6 +527,8 @@ in the ledger. The key ones:
 - [D-047](decision-ledger.md#d-047): players start connected at a station that can take them.
 - [D-094](decision-ledger.md#d-094): connections, resupply from the hold, and no consequence of
   exhaustion yet.
+- [D-162](decision-ledger.md#d-162): a bank's size by its crew's endurance, and a tank exchanged at a
+  station, every kilogram keeping its owner.
 - [D-097](decision-ledger.md#d-097) and [D-098](decision-ledger.md#d-098): each venue's own charges,
   set by its owner.
 - [D-100](decision-ledger.md#d-100): fees by fee class, the AI operator's rule, arrears and seizure,
@@ -512,15 +547,15 @@ How these were built is recorded in
 | Where | What |
 | --- | --- |
 | `source/game/company/include/manifest/company/Company.h` | `Service`, `SetFees`, `Provision`; `kLifeSupportSystem`, `kPricingSystem`, `kBerthSystem` |
-| `source/game/company/src/Company.cpp` | Connections and draw (`Breathe`), `Refilled`, `Replaced`, `FeesSet`, `Price`, `Berth`, `Accrue` |
+| `source/game/company/src/Company.cpp` | Connections and draw (`Breathe`), `Refilled`, `Replaced`, `Exchanged`, `FeesSet`, `Price`, `Berth`, `Accrue` |
 | `source/game/company/src/Ports.cpp` | `StartPort`, `DeliverPort`, `AbandonPort`, `kPortSystem` (`Advance`, `Build`, `Close`) |
 | `source/game/travel/src/Travel.cpp` | The docking fee and arrears paid as a journey starts; `SetTerms`, `Book`, `CancelBooking`, the docks' admission and rank (`Admit`, `Rank`), a visit's start, docking fee and queue window |
 | `source/game/policy/include/manifest/policy/Policy.h`, `src/Policy.cpp` | `kSeizureSystem` (`Seize`), `EstimateRoute`, the lot's life-support charge |
 | `source/game/world/include/manifest/world/State.h`, `World.h` | `LifeSupport`, `ClassFees`, `Fees`, `Pricing`, `Arrears`, `Paid`, `kRateYear`; `Booking`, `Terms`, `Construction`, `PriceOf`, `TermsOf`, `Admits`, `Close` |
 | `source/game/content/include/manifest/content/Definitions.h`, `Content.h` | `LifeSupportTuning`, `ChargesTuning`, `PricingTuning`, `PortTuning`, `VenueDefinition::lifeSupportCapacity` and `site`, `FeeClass` |
-| `data/tuning/balance.yaml`, `data/ships/hulls.yaml`, `data/trade-items/life-support.yaml`, `data/docks/pads` | Rates, charges, hull supplies, the two goods, the pad classes |
+| `data/tuning/balance.yaml`, `data/ships/hulls.yaml`, `data/ships/oxygen-tanks.yaml`, `data/trade-items/life-support.yaml`, `data/docks/pads` | Rates, charges, hull supplies, the tank types, the two goods, the pad classes |
 
-Suites: `company` (connections, draw, Refill and Replace, fees, pricing, arrears, saves; `PortTests.cpp`: a
+Suites: `company` (connections, draw, Refill, Replace and Exchange, fees, pricing, arrears, saves; `PortTests.cpp`: a
 port started, raced, built and operated, abandoned, expired, through a governor's change, saved and replayed),
 `travel` (a journey letting go and connecting, the docking fee, the step's order; `BookingTests.cpp`:
 terms, quotes, every outcome, the owner's queue, denial, a job's route, saves and broken loads), `policy`

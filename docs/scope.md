@@ -105,7 +105,7 @@ How: [companies, ships and cargo](companies.md), [stations](stations.md),
 | [Berths](glossary.md#berth), [life support](glossary.md#life-support), station charges, [arrears](glossary.md#arrears) and [seizure](glossary.md#seizure) | In | A ship lives on what it can pay for |
 | Travel by [torch](glossary.md#torch), fuel and cruise profiles | In | |
 | Drives past the torch | Built, [W22a and W22b](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md) | The torch, the hauler fusion drive and the pulse drive ([travel](travel.md)) |
-| Modular oxygen banks for larger hulls | Planned, [L07](kanban/02-in-progress/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md) | [Ships plan](ships-plan.md) |
+| Modular oxygen banks for larger hulls | Built, [L07](kanban/03-done/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md) | [Ships plan](ships-plan.md#modular-oxygen-banks) |
 | Algae oxygen recycling | Planned, [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) | [Ships plan](ships-plan.md) |
 | Station appearance: cultures, corporate colours and logos | Planned, [L15](kanban/01-to-do/graphical-client/p3-ft-l15b-the-owners-screens.md) | Detailed visual design waits for the graphical client |
 | Combat and piracy | Deferred | Not designed; the first loop is trade and development |

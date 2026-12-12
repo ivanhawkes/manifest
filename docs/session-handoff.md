@@ -53,7 +53,7 @@ holds the queued Codex module reviews.
   from its own worktree, `manifest.pi` (`PI_REPO`; refresh it to `feature-base` before a review).
 - **Next:** read lane B's L79 and L80 trials and close them; [L01](kanban/01-to-do/hosting-and-recovery/p1-ft-l01-hardening-capacity-and-a-soak.md)'s
   capacity profile and first soak, when the lanes are quiet. Waiting on the user: L87 (where a colony's people come
-  from; today a region's population never changes), and L07, which waits until the first loop has been played.
+  from; today a region's population never changes). L07, oxygen banks and tank exchange, is built in lane C.
 - **Lane builds run in parallel:** `JETTISON_HEAVY_HELD=1`; the gate keeps the lock. Since 2026-12-12 the local AI (Qwen 4 35B-A3B on llama.cpp) needs little RAM, so nothing waits on it; it fills both GPUs' VRAM (1-2 GB left on each), so runs of the code outside the gate go to lavapipe while it is up; the gate picks its GPUs as before.
 - **Open from L01's work, 2026-12-09:** the Discord endpoint has not met the real Discord, Caddy or OPNsense; an
   install made before must move its token file to `accounts/tokens`.

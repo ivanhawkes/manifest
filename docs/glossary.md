@@ -440,7 +440,7 @@ then [optional goods](#optional-good), as far as each class will spend. See [the
 ### Hull
 
 A ship's build (`Manifest.Hull`, `data/ships/hulls.yaml`): its base stats, the effects it has slots
-for, its occupants, oxygen tanks, cartridges, pellet magazine and mass. The starter is
+for, its occupants, oxygen bank, cartridges, pellet magazine and mass. The starter is
 `HullLoneTraderStarter`. See [companies, ships and cargo](companies.md).
 
 ### IBC
@@ -594,9 +594,11 @@ directory's or pack's name, D-124), a later one winning (D-070). Tests use overl
 
 ### Oxygen tank
 
-A tank of a hull's installed oxygen bank (the hull's `oxygenTanks`, in kilograms). In transit each
-occupant draws `lifeSupport.oxygenKilogramsPerOccupantDay`; `Manifest.Company.Refill` fills the
-tanks from `ItemOxygen` in the hold. See [stations](stations.md).
+A tank of a hull's installed oxygen bank, of a type in `data/ships/oxygen-tanks.yaml` (the standard
+tank holds 200 kg), as many as the hull's `oxygenBank` gives. In transit each occupant draws
+`lifeSupport.oxygenKilogramsPerOccupantDay`, first tank first; `Manifest.Company.Refill` fills the
+tanks from `ItemOxygen` in the hold, and `Manifest.Company.Exchange` swaps the emptiest for a full one
+at a station. See [stations](stations.md).
 
 ### Pack
 

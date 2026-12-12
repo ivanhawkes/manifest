@@ -106,6 +106,7 @@ The refusals, each a `Command::Result`:
 | `NotAuthorised` | The ship belongs to another principal's company, or the venue is a private one whose owner denies its company and it holds no booking there ([stations: private-port bookings](stations.md#private-port-bookings)) |
 | `Travelling` | The ship's journey is still under way |
 | `AlreadyThere` | The ship is docked at that venue |
+| `InService` | An oxygen tank exchange keeps the ship docked ([stations: exchange](stations.md#exchange)) |
 | `InvalidQuantity` | A thrust of 0 or above 10,000, an acceleration below 0.1 g or above the ship's profile's sustained acceleration, or a venue account that cannot hold what it is paid |
 | `InsufficientFunds` | The company's [account](glossary.md#account) lacks the destination's docking fee and the ship's [arrears](glossary.md#arrears) together |
 | `InsufficientFuel` | The tanks or the magazine, after refuelling, hold less than the leg burns |
