@@ -1,0 +1,15 @@
+# A station's walls and undersides: plate with lit windows, a tile of it 32 m, as the deck's.
+version: 1
+program: mesh_triplanar
+parameters:
+  - name: metallicRoughness
+    value: [0, 0.6, 0, 0]
+  - name: emissive
+    value: [1, 1, 1, 1.5]
+  - name: triplanar
+    value: [0.03125, 6, 0, 0]
+textures:
+  - slot: baseColor
+    path: textures/stations/station-wall/station-wall-color.ktx2
+  - slot: emissive
+    path: textures/stations/station-wall/station-wall-emissive.ktx2

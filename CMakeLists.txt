@@ -168,6 +168,8 @@ add_custom_target(manifest_mod
         "${MANIFEST_COOKED_DIRECTORY}/models" "${MANIFEST_MOD_DIRECTORY}/models"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${MANIFEST_COOKED_DIRECTORY}/materials" "${MANIFEST_MOD_DIRECTORY}/materials"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${MANIFEST_COOKED_DIRECTORY}/textures" "${MANIFEST_MOD_DIRECTORY}/textures"
     VERBATIM)
 add_dependencies(manifest_mod manifest_cook)
 # The client's fallback face for Japanese, fetched by source/external, loaded from fonts/ by the shell.

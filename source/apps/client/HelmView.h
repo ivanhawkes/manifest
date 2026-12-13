@@ -20,6 +20,7 @@
 #include <manifest/client/ShipCameras.h>
 #include <manifest/travel/Travel.h>
 
+#include "StationView.h"
 #include "Thrusters.h"
 
 namespace Jettison::Dock
@@ -30,7 +31,7 @@ struct VehicleDefinition;
 namespace Manifest::Client
 {
 // The helm's view in the shell's scene (docs/client.md, "The helm"): while the player holds a ship's
-// helm, proxies of the ship, the station it flies by (its decks and piers as boxes) and the ships near
+// helm, proxies of the ship, the station it flies by with its pads (StationView) and the ships near
 // it, each ship drawn by its look (ShipLook) with what its thrusters fire, and the engine's pilot
 // camera (Scene::PilotCameraComponent) on the ship's proxy, at the views authored for it (ShipCameras);
 // taken away again when the helm is left. The proxies are built entities that show the simulation's own
@@ -129,20 +130,27 @@ class HelmView
 	    Jettison::App::Shell &shell, const Manifest::Travel::Fleet &fleet,
 	    const Prediction *pPrediction);
 
+	// The station's pads as the flown ship finds them, and its landing light.
+	void ShowStation(
+	    Jettison::Scene::Scene &shown, const entt::registry &world, const Prediction *pPrediction);
+
 	void PlaceCamera(entt::registry &scene, entt::entity camera);
 
 	entt::entity m_ship{entt::null};
 	entt::entity m_station{entt::null};
 
-	// The scene's entities it made: the flown ship's, the station's, its proxy first, and the nearby
-	// ships', by their IDs.
+	// The scene's entities it made: the flown ship's and its landing light, the station's, and the
+	// nearby ships', by their IDs.
 	ShownShip m_flown;
+	entt::entity m_landingLight{entt::null};
 	entt::entity m_stationProxy{entt::null};
-	std::vector<entt::entity> m_stationParts;
+	ShownStation m_shownStation;
 	std::map<std::string, ShownShip> m_nearby;
 
-	// The flown ship's length, which the camera's distances are in shares of.
+	// The flown ship's length, which the camera's distances are in shares of, and how far over a deck
+	// its middle rests.
 	double m_length{0.0};
+	double m_rest{0.0};
 	ShipCameras m_cameras;
 	std::string m_view{kFollowView};
 	double m_panDegrees{0.0};

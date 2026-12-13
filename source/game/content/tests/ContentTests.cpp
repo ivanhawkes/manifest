@@ -29,6 +29,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
+#include <manifest/content/PadPoles.h>
 
 using namespace Manifest::Content;
 using Jettison::Serialise::FormatError;
@@ -1007,6 +1008,45 @@ TEST_CASE("Each hull docks at the highport on the pads its class and size fit (D
 	CHECK(pads(starter) == 20);
 	CHECK(pads(hull("HullCompactSingle")) == 20);
 	CHECK(pads(hull("HullTraderLongHaul")) == 12);
+
+	// Each station's pads have poles on both long sides, on the deck, over the largest hull the pad
+	// takes and clear of every pad, so of where any hull is landed.
+	for (const std::string &name : loaded.registry.Names<Dock::PlatformLayout>())
+	{
+		CAPTURE(name);
+		const auto &layout = *loaded.registry.Find<Dock::PlatformLayout>(name);
+		const std::vector<Dock::Box> structure = Dock::Structure(layout);
+		std::vector<std::pair<int, int>> sides(layout.berths.size());
+		for (const Manifest::Content::PadPole &pole : Manifest::Content::PadPoles(layout, classes))
+		{
+			CAPTURE(pole.berth);
+			const auto off = [&](const Dock::BerthLayout &pad)
+			{ return glm::conjugate(Dock::BerthOrientation(pad)) * (pole.foot - pad.position); };
+			const Dock::BerthLayout &own = layout.berths.at(pole.berth);
+			(off(own).x < 0.0 ? sides[pole.berth].first : sides[pole.berth].second) += 1;
+			CHECK(std::abs(off(own).y) < 1.0e-6);
+			CHECK(pole.height > classes.at(own.berthClass).largestVehicle.z);
+			CHECK(
+			    std::ranges::any_of(
+			        structure,
+			        [&](const Dock::Box &box)
+			        {
+				        const glm::dvec3 out = glm::abs(pole.foot - box.centre) - box.size * 0.5;
+				        return out.x <= 0.0 && out.z <= 0.0 && std::abs(out.y) < 1.0e-6;
+			        }));
+			for (const Dock::BerthLayout &pad : layout.berths)
+			{
+				const glm::dvec2 half = glm::dvec2{classes.at(pad.berthClass).berthSize} * 0.5;
+				const glm::dvec3 beside = glm::abs(off(pad));
+				CHECK((beside.y > 1.0 || beside.x - half.x > 2.99 || beside.z - half.y > 2.99));
+			}
+		}
+		for (const auto &[left, right] : sides)
+		{
+			CHECK(left >= 1);
+			CHECK(right >= 1);
+		}
+	}
 }
 
 

@@ -15,6 +15,7 @@
 #include <jettison/core/Log.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/resource/ResourceManager.h>
+#include <jettison/scene/CameraRigs.h>
 #include <jettison/scene/Scene.h>
 #include <jettison/scene/Shape.h>
 #include <jettison/sim/Snapshot.h>
@@ -23,6 +24,7 @@
 #include <manifest/remote/Protocol.h>
 #include <manifest/world/State.h>
 
+#include "SceneParts.h"
 #include "src/ClientLog.h"
 
 namespace Manifest::Client
@@ -42,14 +44,8 @@ constexpr double kNearbyMetres = 5000.0;
 constexpr double kPilotTransition = 1.0;
 constexpr double kViewTransition = 0.6;
 
-// The boxes' colours: a deck, a pier, and a ship whose look does not read, which is the ground sample's
-// rover orange.
-constexpr glm::vec3 kDeckColour{0.55f, 0.57f, 0.62f};
-constexpr glm::vec3 kPierColour{0.45f, 0.47f, 0.52f};
+// A ship whose look does not read is a box in the ground sample's rover orange.
 constexpr glm::vec3 kShipColour{0.8f, 0.45f, 0.15f};
-
-// Half of a box's sides: the scale of the engine's unit box, which runs from -1 to 1.
-constexpr double kHalf = 0.5;
 
 // A built entity that shows a simulation entity, at its place; one of a ship the server streams has
 // none, and is placed by the caller.
@@ -61,29 +57,6 @@ entt::entity MakeProxy(entt::registry &scene, entt::entity simEntity)
 	if (simEntity != entt::null)
 		scene.emplace<Scene::SimProxyComponent>(proxy, simEntity);
 	return proxy;
-}
-
-
-// A built entity on a parent: a box of that centre and half its size in the parent's axes, or a model.
-entt::entity MakePart(
-    entt::registry &scene, entt::entity parent, const glm::dvec3 &centre, const glm::vec3 &scale,
-    Scene::MeshComponent mesh)
-{
-	const entt::entity part = scene.create();
-	scene.emplace<Scene::BuiltComponent>(part);
-	scene.emplace<Scene::TransformComponent>(part, centre, glm::vec3{0.0f}, scale);
-	scene.emplace<Scene::ParentComponent>(part, parent);
-	scene.emplace<Scene::MeshComponent>(part, std::move(mesh));
-	return part;
-}
-
-
-Scene::MeshComponent BoxOf(const glm::vec3 &colour)
-{
-	Scene::MeshComponent box;
-	box.shape = Scene::Shape::Box;
-	box.color = colour;
-	return box;
 }
 
 
@@ -118,6 +91,7 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 	if (!m_built)
 		return;
 	TrackNearby(shell, *pFleet, model.Predicted());
+	ShowStation(shell.Scene(), shell.World().Registry(), model.Predicted());
 	PlaceCamera(scene, camera);
 }
 
@@ -135,6 +109,7 @@ void HelmView::Build(
 	m_ship = ship;
 	m_station = station;
 	m_length = pHull->length;
+	m_rest = pHull->height * kHalf;
 	try
 	{
 		m_cameras = ReadShipCameras(shell.Assets(), vehicle->definition);
@@ -151,22 +126,19 @@ void HelmView::Build(
 
 	m_flown = MakeShip(shell, vehicle->definition, *pHull, ship);
 
-	// The station's decks and piers as boxes, on its proxy, which turns with it.
+	m_landingLight = m_flown.parts.emplace_back(MakeNode(
+	    scene, m_flown.parts.front(), {0.0, -m_rest, 0.0}, Scene::LookRotation({0.0, -1.0, 0.0})));
+	scene.emplace<Scene::LightComponent>(m_landingLight).active = false;
+
+	// The station, on its proxy, which turns with it.
 	const auto *platform = world.valid(station) ? world.try_get<Dock::Platform>(station) : nullptr;
 	const Dock::PlatformLayout *pLayout =
 	    platform != nullptr ? fleet.Docks().FindLayout(platform->layout) : nullptr;
 	if (pLayout != nullptr)
 	{
 		m_stationProxy = MakeProxy(scene, station);
-		m_stationParts.push_back(m_stationProxy);
-		const auto add = [&](const std::vector<Dock::Box> &boxes, const glm::vec3 &colour)
-		{
-			for (const Dock::Box &box : boxes)
-				m_stationParts.push_back(MakePart(
-				    scene, m_stationProxy, box.centre, glm::vec3{box.size * kHalf}, BoxOf(colour)));
-		};
-		add(pLayout->decks, kDeckColour);
-		add(pLayout->piers, kPierColour);
+		m_shownStation =
+		    MakeStation(scene, m_stationProxy, *pLayout, fleet.Docks().DefinedBerthClasses());
 	}
 	m_built = true;
 }
@@ -183,7 +155,9 @@ void HelmView::Clear(Scene::Scene &shown, entt::entity camera)
 {
 	entt::registry &scene = shown.Registry();
 	Destroy(shown, m_flown.parts);
-	Destroy(shown, m_stationParts);
+	for (const ShownPad &pad : m_shownStation.pads)
+		Destroy(shown, pad.marks);
+	Destroy(shown, m_shownStation.parts);
 	for (const auto &[id, ship] : m_nearby)
 		Destroy(shown, ship.parts);
 
@@ -200,7 +174,8 @@ void HelmView::Clear(Scene::Scene &shown, entt::entity camera)
 void HelmView::Forget()
 {
 	m_flown = {};
-	m_stationParts.clear();
+	m_landingLight = entt::null;
+	m_shownStation = {};
 	m_nearby.clear();
 	m_ship = entt::null;
 	m_station = entt::null;
@@ -252,7 +227,8 @@ HelmView::ShownShip HelmView::MakeShip(
 	{
 		Jettison::Core::Log(
 		    Jettison::Core::Severity::Warning, kClient, "A ship is drawn as a box: {}", error.what());
-		ship.parts.push_back(MakePart(scene, proxy, glm::dvec3{0.0}, HalfOf(size), BoxOf(kShipColour)));
+		ship.parts.push_back(MakePart(
+		    scene, proxy, glm::dvec3{0.0}, HalfOf(size), ShapeOf(Scene::Shape::Box, kShipColour)));
 		return ship;
 	}
 
@@ -356,6 +332,24 @@ void HelmView::TrackNearby(
 		    Destroy(shell.Scene(), entry.second.parts);
 		    return true;
 	    });
+}
+
+
+void HelmView::ShowStation(
+    Scene::Scene &shown, const entt::registry &world, const Prediction *pPrediction)
+{
+	const auto *at = world.try_get<Sim::Transform>(m_ship);
+	const auto *station = world.valid(m_station) ? world.try_get<Sim::Transform>(m_station) : nullptr;
+	if (at == nullptr || station == nullptr || m_shownStation.parts.empty())
+		return;
+	const glm::dvec3 ship = glm::conjugate(station->orientation) * (at->position - station->position);
+	ShowPads(
+	    shown, m_shownStation,
+	    PadSigns(
+	        world, m_station, m_ship, pPrediction != nullptr ? &pPrediction->Newest().berths : nullptr),
+	    ship);
+	ShowLandingLight(
+	    shown.Registry().get<Scene::LightComponent>(m_landingLight), m_shownStation, ship, m_rest);
 }
 
 

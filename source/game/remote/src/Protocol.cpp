@@ -191,6 +191,7 @@ void RegisterTypes()
 		    .Field<&Flight::assist>("assist", kSaved)
 		    .Field<&Flight::referenceVenueId>("referenceVenueId", kSaved)
 		    .Field<&Flight::docking>("docking", kSaved)
+		    .Field<&Flight::berths>("berths", kSaved)
 		    .Field<&Flight::near>("near", kSaved)
 		    .Field<&Flight::steers>("steers", kSaved);
 		RegisterType<AccountRequest>("Manifest.Remote.AccountRequest")

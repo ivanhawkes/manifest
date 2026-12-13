@@ -13,6 +13,9 @@ follow: [0, 0.4, 1.8]
 lookAhead: 3
 seat: [0, 0.085, -0.4]
 views:
+  # Straight down from just under the belly, the nose at the top of the picture, to set her down by: the pad grows in the
+  # frame, its centre line upright in the middle.
+  - {name: landing, eye: [0, -0.0865, 0], focus: [0, -1, -0.001], cycle: true}
   # The whole ship broadside on, a little ahead of the beam.
   - {name: side, eye: [1.15, 0.16, -0.35], focus: [0, 0, -0.03], cycle: true}
   # Slowly all the way round.

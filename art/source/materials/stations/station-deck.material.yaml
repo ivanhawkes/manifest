@@ -1,0 +1,12 @@
+# The tops of a station's decks and piers (docs/client.md, "The helm"): painted plate, a tile of it 32 m,
+# as scripts/make-station-textures.py drew it.
+version: 1
+program: mesh_triplanar
+parameters:
+  - name: metallicRoughness
+    value: [0, 0.7, 0, 0]
+  - name: triplanar
+    value: [0.03125, 6, 0, 0]
+textures:
+  - slot: baseColor
+    path: textures/stations/station-deck/station-deck-color.ktx2

@@ -1,0 +1,15 @@
+# The line along a station's drops: stripes, and a lamp in its middle each 8 m, a tile of it.
+version: 1
+program: mesh_triplanar
+parameters:
+  - name: metallicRoughness
+    value: [0, 0.7, 0, 0]
+  - name: emissive
+    value: [1, 0.8, 0.45, 10]
+  - name: triplanar
+    value: [0.125, 6, 0, 0]
+textures:
+  - slot: baseColor
+    path: textures/stations/station-edge/station-edge-color.ktx2
+  - slot: emissive
+    path: textures/stations/station-edge/station-edge-emissive.ktx2

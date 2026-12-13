@@ -205,6 +205,11 @@ std::optional<Flight> FlightOf(
 			docking.nearest = berth.nearest;
 		}
 	}
+	for (const auto [station, platform, rails] :
+	     registry.view<const Jettison::Dock::Platform, const Physics::OnRails>().each())
+		if (rails.body == flight.frame)
+			for (const entt::entity berth : platform.berths)
+				flight.berths.push_back(registry.get<Jettison::Dock::Berth>(berth).state);
 	const std::uint64_t frame = registry.get<Sim::InFrame>(flown).frame;
 	std::vector<std::pair<double, entt::entity>> near;
 	for (const auto [ship, record, transform, inFrame] :

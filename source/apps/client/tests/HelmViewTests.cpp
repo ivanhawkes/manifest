@@ -253,6 +253,27 @@ TEST_CASE(
 		}
 	CHECK(flownDrawn == 1);
 	CHECK(otherDrawn == 1);
+
+	// Docked, the box its model fills rests on the deck, a centimetre in its pad's plate.
+	const Sim::Transform &stands = registry.get<Sim::Transform>(flown);
+	const double rest = model.Fleet()
+	                        ->Docks()
+	                        .FindVehicle(registry.get<Jettison::Dock::Vehicle>(flown).definition)
+	                        ->height *
+	                    0.5;
+	std::size_t plates = 0;
+	for (const auto [entity, mesh, drawn] :
+	     scene.view<const Scene::MeshComponent, const Scene::WorldTransformComponent>().each())
+	{
+		const glm::dvec3 place = Sim::ToLocal(stands, glm::dvec3{drawn.matrix[3]});
+		const double half = glm::length(glm::dvec3{drawn.matrix[1]});
+		if (mesh.material.ends_with("station-pad.material.yaml") && glm::length(place) < 2.0)
+		{
+			++plates;
+			CHECK(place.y + half == doctest::Approx(0.01 - rest).epsilon(0.001));
+		}
+	}
+	CHECK(plates == 1);
 	std::size_t lit = 0;
 	for (const auto [entity, emitter] : scene.view<const Scene::ParticleEmitterComponent>().each())
 		if (emitter.active)

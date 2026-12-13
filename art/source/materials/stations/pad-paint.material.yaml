@@ -1,0 +1,9 @@
+# A landing pad's markings, the draw's own colour, glowing a little so they read in shadow: the glow is the
+# draw's to tint (Scene::MeshComponent::emissiveScale).
+version: 1
+program: mesh
+parameters:
+  - name: metallicRoughness
+    value: [0, 0.6, 0, 0]
+  - name: emissive
+    value: [1, 1, 1, 0.12]

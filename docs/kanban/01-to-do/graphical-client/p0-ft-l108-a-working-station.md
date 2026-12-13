@@ -19,7 +19,7 @@ there to be hit.
 <!--more-->
 
 Asked for by the user on 2026-12-13, beside the pads and the deck's surface
-([L107](p0-ft-l107-landing-pads-drawn.md)). It adds things of a known size, and things that move, to judge distance by.
+([L107](../../03-done/graphical-client/p0-ft-l107-landing-pads-drawn.md)). It adds things of a known size, and things that move, to judge distance by.
 
 **Done when**, in a local world and on a server:
 

@@ -177,10 +177,11 @@ struct FlightDocking
 // What a session whose actor holds a helm is sent about twenty times a second (D-082, L81): the
 // server's world at a step, as its clock read once the step had run. The flown ship's motion, the
 // physics frame it flies in (Jettison::Physics::LocalFrame's body), its controls as the server last
-// took them, its reference by its venue's ID, and its business with a berth, if it has any; and the
-// ships within kNearMetres of it, nearest first, at most kMostNearShips. Every entity by its ID, since
-// one differs between worlds. Steers holds for the session sent it when it steers the ship, or may, no
-// other session of its actor steering it: a watching frontend shows the ship without flying it.
+// took them, its reference by its venue's ID, and its business with a berth, if it has any; the
+// state of every berth of its station, by their numbers; and the ships within kNearMetres of it,
+// nearest first, at most kMostNearShips. Every entity by its ID, since one differs between worlds.
+// Steers holds for the session sent it when it steers the ship, or may, no other session of its actor
+// steering it: a watching frontend shows the ship without flying it.
 struct Flight
 {
 	std::uint64_t step{0};
@@ -191,6 +192,7 @@ struct Flight
 	bool assist{true};
 	std::string referenceVenueId;
 	std::optional<FlightDocking> docking;
+	std::vector<Jettison::Dock::BerthState> berths;
 	std::vector<ShipMotion> near;
 	bool steers{true};
 };

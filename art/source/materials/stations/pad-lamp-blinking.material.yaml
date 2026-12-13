@@ -1,0 +1,9 @@
+# The lamps of the pad that is the player's own: as pad-lamp, on and off once a second.
+version: 1
+program: unlit
+animated:
+  - name: color
+    wave: Square
+    period: 1
+    from: [1, 1, 1, 0.2]
+    to: [1, 1, 1, 10]

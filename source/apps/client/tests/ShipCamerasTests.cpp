@@ -3,9 +3,11 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
+#include <glm/geometric.hpp>
 
 #include <jettison/test/Scratch.h>
 #include <jettison/vfs/FileSystem.h>
@@ -18,7 +20,7 @@ using Manifest::Client::ReadShipCameras;
 using Manifest::Client::ShipCameras;
 
 
-TEST_CASE("The package's cameras read, the side and orbit views in the view button's turn")
+TEST_CASE("The package's cameras read, the landing, side and orbit views in the view button's turn")
 {
 	Jettison::Vfs::FileSystem files;
 	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
@@ -27,7 +29,28 @@ TEST_CASE("The package's cameras read, the side and orbit views in the view butt
 	do
 		turn.push_back(NextView(cameras, turn.back()));
 	while (turn.back() != "follow" && turn.size() < 10);
-	CHECK(turn == std::vector<std::string>{"follow", "cockpit", "side", "orbit", "follow"});
+	CHECK(turn == std::vector<std::string>{"follow", "cockpit", "landing", "side", "orbit", "follow"});
+
+	// Every ship's landing view looks straight down, its nose's way at the top, from over the deck it
+	// rests on.
+	const std::vector<std::pair<const char *, double>> hulls{
+	    {"hull-lone-trader-starter", 1.8 / 9.8},
+	    {"hull-trader-long-haul", 14.0 / 56.0},
+	    {"hull-freighter-medium", 25.0 / 120.0},
+	    {"hull-pulse-carrier", 56.0 / 280.0}};
+	for (const auto &[pHull, height] : hulls)
+	{
+		CAPTURE(pHull);
+		const ShipCameras own = ReadShipCameras(files, pHull);
+		const auto *pLanding = FindView(own, "landing");
+		REQUIRE(pLanding != nullptr);
+		// A hair ahead of straight down, which is what puts the nose at the top.
+		const glm::dvec3 way = glm::normalize(pLanding->focus - pLanding->eye);
+		CHECK(way.y < -0.9999);
+		CHECK(way.x == 0.0);
+		CHECK(way.z < -1.0e-6);
+		CHECK(pLanding->eye.y > -height / 2.0);
+	}
 
 	// One out of the turn is reached by its name alone, and turns back to follow.
 	REQUIRE(FindView(cameras, "far") != nullptr);

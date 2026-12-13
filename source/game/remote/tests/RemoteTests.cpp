@@ -1296,6 +1296,20 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 	CHECK(flight.linear.z == doctest::Approx(-1.0));
 	CHECK(flight.assist);
 	CHECK(flight.referenceVenueId == "VenueKaupangr");
+	const entt::registry &registry = served.pSession->World().Registry();
+	for (const auto [station, platform, rails] :
+	     registry.view<const Jettison::Dock::Platform, const Jettison::Physics::OnRails>().each())
+		if (rails.body == flight.frame)
+		{
+			REQUIRE(flight.berths.size() == platform.berths.size());
+			for (std::size_t index = 0; index < platform.berths.size(); ++index)
+				CHECK(
+				    flight.berths[index] ==
+				    registry.get<Jettison::Dock::Berth>(platform.berths[index]).state);
+		}
+	REQUIRE(flight.docking->berth <= flight.berths.size());
+	CHECK(flight.berths[flight.docking->berth - 1] == Jettison::Dock::BerthState::Holding);
+	CHECK(std::ranges::count(flight.berths, Jettison::Dock::BerthState::Free) > 0);
 	REQUIRE_FALSE(flight.near.empty());
 	CHECK(flight.near.size() <= kMostNearShips);
 	double nearer = 0.0;

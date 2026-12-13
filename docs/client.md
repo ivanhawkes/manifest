@@ -218,16 +218,34 @@ station (`Travel` from the helm, an approach by hand), *Auto-dock* and *Leave th
   acts at a time. Any other two would act together, or the helm would hide the other in flight.
 
 *View.* `HelmView` builds, while a helm is held, scene proxies of the flown ship and the ships within 5 km, each the
-model its look file names scaled to its hull, and of the station's decks and piers as boxes,
+model its look file names scaled to its hull, and of the station with its landing pads,
 and puts the engine's pilot camera on the ship. The view button (Create, V, or *Change view* on the HUD)
-goes round the common views: follow, cockpit, a side view and a slow orbit. `camera view <name>` in the
+goes round the common views: follow, cockpit, *landing*, which looks straight down from under the belly with the nose at the
+top, a side view and a slow orbit. `camera view <name>` in the
 console shows any of them and the rest (`pursuit`, `window` at the cockpit's side, `far` and `bow`),
 `camera pan <degrees a second>` pans a fixed view at that speed, either way, 0 holding it, and `camera` lists
 them. Where each stands is the ship's to author, in shares of its length: `mods/manifest/cameras/<hull>.yaml`,
 or `default.yaml` for a hull with none ([D-180](decision-ledger.md#d-180)). The screen shown is put away as the
 helm is taken, and *Back* or the HUD's button shows and hides it. The proxies are taken away when
-the helm is left. The scene has a sun and a sky, since the stations are far from its lamp. The berths are not drawn: the HUD's bearing and limits guide the
-landing.
+the helm is left. The scene has a sun and a sky, since the stations are far from its lamp.
+
+*Stations.* `StationView` builds a station from its layout, on its proxy ([D-186](decision-ledger.md#d-186)). Everything on it
+is of a size a pilot can learn, so distance, height and closing speed are read off it:
+
+- Decks are laid in 16 m bays of differing tone, for far off, over 4 by 2 m plates and 1.2 m hatches, for near. Walls
+  have storeys of 4 m with lit windows 1.2 m wide and doors 2.1 m high. A metre of hazard stripes with a light every
+  8 m runs along each drop. They are textures laid by the metre (`mesh_triplanar`), which `scripts/make-station-textures.py`
+  draws.
+- A pad is a plate the size of its berth's class, gridded by the metre and more heavily each 4 m, its top a centimetre
+  over the deck its ship rests on; with an outline, its number, a centre line and an arrow the nose's way. About its middle is a
+  ring as wide as the clamps reach across, 2 m, and one of half a metre, still in the `landing` view at 1 m.
+- The marks at its corners and the lamps on its poles say whose it is (`PadSigns`): a green ring, free; an amber bar, held
+  for another ship; a red cross, taken; a blinking blue ring, the player's own. The server's Flight has every berth's
+  state; one it does not give is left unmarked. The own pad's lamps grow with distance, to be picked out from 2 km.
+- Its poles stand where `Content::PadPoles` puts them, and are not solid. Their floodlights are lit within 150 m of the
+  ship, the own pad's within 2 km: at most 36 of the larger station's 108. Only the sun casts shadows.
+- Under the ship a landing light shines on its own pad over the last 60 m, its circle as wide across as twice the ship's
+  height over it: it closes as the ship comes down, where the deck is turned from the sun and the ship casts no shadow.
 
 *Thrusters.* A ship shows what its thrusters fired over the last step (`Travel::Fired`: Jettison's `Physics::Thrust`,
 none while a berth holds it), not what its pilot asked, so one holding its speed shows none. Its look file,
@@ -389,8 +407,8 @@ frame, so a join's catching up spreads over a few; a correction or a join resync
 shell holds the prediction (shared) while it shows it, so the model may drop it first. The HUD and
 `HelmView` read the predicted world (`ClientModel::Fleet`, `ShipEntity`, `StationEntity`); the
 ships near it are not in it, so `HelmView` draws `Prediction::Near` as it draws a local world's, each
-one by its dock hull's look, firing what its `ShipMotion` says, placed (`Scene::PlacementComponent`) on the station's proxy, and
-drops one when the server's Flights stop naming it, as it leaves 10 km. The client's content loader is the server's scenario
+one by its dock hull's look, firing what its `ShipMotion` says, placed (`Scene::PlacementComponent`) on the station's
+proxy, and drops one when the server's Flights stop naming it, as it leaves 10 km. The client's content loader is the server's scenario
 over the shell's own assets, which the server's welcome has checked are its. A console line at
 `@<seconds>s` runs at the shown world's time, which jumps to the server's as the flight is shown.
 
