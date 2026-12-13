@@ -28,7 +28,7 @@ sample on 2026-11-22, left for this client to take up. The client has never draw
 1. **The main engines** show a plume as dense as they fire ahead.
 2. **The manoeuvring jets** that push or turn the ship the way it is going fire a puff each, and no others: braking,
    a strafe, a lift, a pitch, a yaw and a roll each light their own.
-3. **The nozzles** glow dimly at rest, warm as they fire and cool more slowly, so engines just shut down still
+3. **The nozzles** are dark when cold, warm as they fire and cool more slowly, so engines just shut down still
    show warm.
 4. **What fired is shown, not what was asked:** a ship holding its speed shows no plume and its nozzles cool, whatever
    its throttle.

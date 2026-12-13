@@ -21,8 +21,7 @@ namespace Scene = Jettison::Scene;
 // held still by.
 constexpr float kIdleFiring = 0.02f;
 
-// A nozzle's glow at rest, as a share of its full glow.
-constexpr float kIdleGlow = 0.03f;
+// A nozzle's glow as it starts to show, and at full heat; a cold one has none.
 constexpr glm::vec3 kDullGlow{1.0f, 0.22f, 0.05f};
 constexpr glm::vec3 kHotGlow{1.0f, 0.66f, 0.34f};
 
@@ -121,7 +120,7 @@ glm::vec4 GlowOf(float warmth)
 {
 	// Metal's glow rises steeply with its heat, and it is red until it is nearly at its hottest.
 	const float glow = warmth * warmth;
-	return {glm::mix(kDullGlow, kHotGlow, glow), glm::mix(kIdleGlow, 1.0f, glow)};
+	return {glm::mix(kDullGlow, kHotGlow, glow), glow};
 }
 
 

@@ -39,7 +39,7 @@ TEST_CASE("A ship's ports show what its thrusters fired, each nozzle warming alo
 	CHECK(scene.get<Scene::ParentComponent>(ports[0].part).entity == proxy);
 	CHECK_FALSE(emitter(0).active);
 	CHECK(glow(0) == GlowOf(0.0f));
-	CHECK(GlowOf(0.0f).a == doctest::Approx(0.03));
+	CHECK(GlowOf(0.0f).a == 0.0f);
 
 	const Thrust ahead{{0.0f, 0.0f, -1.0f}, {}};
 	const Thrust halfAhead{{0.0f, 0.0f, -0.5f}, {}};
