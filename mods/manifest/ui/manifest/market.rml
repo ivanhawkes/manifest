@@ -6,7 +6,8 @@
 </head>
 <!-- The market screen (docs/client.md, "Screens"): the player's report of the market where the ship is
      docked, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
-     ask or sold at the best bid, and a good's totes loaded aboard or unloaded ashore; and the open tenders
+     ask or sold at the best bid, a good's totes held there consigned at the best ask, and its totes loaded
+     aboard or unloaded ashore; and the open tenders
      for goods delivered there. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
@@ -56,6 +57,7 @@
 				<p data-if="tender.bidPlaced" data-attr-id="'bid-placed-' + i">[[manifest.market.bidPlaced]]</p>
 			</div>
 			<h2>[[manifest.market.goods]]</h2>
+			<p id="consigning">[[manifest.market.consigning]]</p>
 			<table>
 				<tr>
 					<td class="name">[[manifest.market.good]]</td>
@@ -80,6 +82,8 @@
 						        data-event-click="buy(good.itemId)">[[manifest.market.buy]]</button>
 						<button data-attr-id="'sell-' + i" data-class-disabled="good.bidRaw == 0 || good.held == 0"
 						        data-event-click="sell(good.itemId)">[[manifest.market.sell]]</button>
+						<button data-attr-id="'consign-' + i" data-class-disabled="good.askRaw == 0 || good.held == 0"
+						        data-event-click="consign(good.itemId)">[[manifest.market.consign]]</button>
 						<button data-attr-id="'load-' + i" data-class-disabled="good.held == 0"
 						        data-event-click="load(good.itemId)">[[manifest.market.load]]</button>
 						<button data-attr-id="'unload-' + i" data-class-disabled="good.aboard == 0"

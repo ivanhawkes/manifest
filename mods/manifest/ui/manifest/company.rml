@@ -54,7 +54,8 @@
 			<tr data-for="order, i : screen.orders">
 				<td>{{order.orderId}}</td>
 				<td data-if="order.side == 'Buy'">[[manifest.market.buy]]</td>
-				<td data-if="order.side == 'Sell'">[[manifest.market.sell]]</td>
+				<td data-if="order.side == 'Sell' && !order.consigned">[[manifest.market.sell]]</td>
+				<td data-if="order.consigned" data-attr-id="'consigned-' + i">[[manifest.market.consigned]]</td>
 				<td>{{order.itemId}}</td>
 				<td>{{order.venueId}}</td>
 				<td class="number">{{order.remaining}} / {{order.totes}}</td>

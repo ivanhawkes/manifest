@@ -743,6 +743,10 @@ TEST_CASE(
 	const std::string cancelled = Execute(session, "observe Ada").text;
 	MANIFEST_CHECK_CONTAINS(cancelled, "26320 credits");
 	CHECK(cancelled.find("Order") == std::string::npos);
+
+	// Goods held there are consigned; none of it is.
+	Execute(session, "trade consign Ada VenueBreidablik ItemFurs 1 500");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Consign: InsufficientStock");
 }
 
 

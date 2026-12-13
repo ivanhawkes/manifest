@@ -100,6 +100,7 @@ sequenceDiagram
 | `provision` | `Manifest.Company.Provision`, as the administrator |
 | `cargo load`, `cargo unload` | `Manifest.Company.Load`, `Manifest.Company.Unload` |
 | `trade buy`, `trade sell` | `Manifest.Trade.Place`, a limit [order](glossary.md#order) |
+| `trade consign` | `Manifest.Trade.Consign`, a [consignment](trading.md#consignment) |
 | `cancel` | `Manifest.Trade.Cancel` |
 | `travel` | `Manifest.Travel.Travel` |
 | `service refill`, `service replace`, `service exchange` | `Manifest.Company.Refill`, `Manifest.Company.Replace`, `Manifest.Company.Exchange` |
@@ -271,7 +272,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `tenders <venue>` | The tenders for goods delivered to a venue, open and kept closed |
 | `provision <principal> <company name> [ship name]` | Queues a player's start, as the host; the ship named the company's name and 1 when no name is given |
 | `cargo load\|unload [principal] <ship> <venue> <item> <totes>` | Queues a move between a holding and a hold |
-| `trade buy\|sell [principal] <venue> <item> <totes> <price>` | Queues a limit order, the price per the item's unit |
+| `trade buy\|sell\|consign [principal] <venue> <item> <totes> <price>` | Queues a limit order, or lists goods held there as a [consignment](trading.md#consignment), the price per the item's unit |
 | `cancel [principal] <order>` | Queues an order's cancel |
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace\|exchange [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold, or an oxygen tank's exchange at the station |

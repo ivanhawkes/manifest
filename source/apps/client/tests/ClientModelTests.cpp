@@ -173,6 +173,17 @@ TEST_CASE(
 	// Unloaded and sold a tote at a time at the bid, for more than they cost.
 	CHECK(Answer(model, world, model.Unload("ItemFurs")) == Result::Succeeded);
 	CHECK(furs().held == 2);
+
+	// First consigned, both totes at the ask, and withdrawn again.
+	const double listed = furs().ask;
+	CHECK(Answer(model, world, model.Consign("ItemFurs")) == Result::Succeeded);
+	CHECK(furs().held == 0);
+	REQUIRE(view.orders.size() == 1);
+	CHECK(view.orders.front().consigned);
+	CHECK(view.orders.front().remaining == 2);
+	CHECK(view.orders.front().price == listed);
+	CHECK(Answer(model, world, model.Cancel(view.orders.front().orderId)) == Result::Succeeded);
+	CHECK(furs().held == 2);
 	CHECK(Answer(model, world, model.Sell("ItemFurs")) == Result::Succeeded);
 	CHECK(Answer(model, world, model.Sell("ItemFurs")) == Result::Succeeded);
 	CHECK(furs().held == 0);

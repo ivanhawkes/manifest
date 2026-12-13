@@ -112,7 +112,8 @@ struct HoldingRow
 	bool operator==(const HoldingRow &) const = default;
 };
 
-// A resting order: its side, Manifest.World.Side's name, and its limit in credits.
+// A resting order: its side, Manifest.World.Side's name, its limit in credits, and whether it is a
+// consignment (D-171).
 struct OrderRow
 {
 	std::string orderId;
@@ -122,6 +123,7 @@ struct OrderRow
 	double price{0.0};
 	std::uint64_t remaining{0};
 	std::uint64_t totes{0};
+	bool consigned{false};
 
 	bool operator==(const OrderRow &) const = default;
 };
@@ -509,6 +511,9 @@ struct Screen
 	// enough away, the nearest first.
 	std::vector<ExpeditionRow> expeditions;
 	std::int64_t expeditionServices{0};
+
+	// What a consigned tote pays the venue a day, in credits (D-171).
+	std::int64_t consignmentFee{0};
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
 
@@ -684,6 +689,10 @@ class ClientModel
 	Command::Receipt Buy(std::string_view itemId);
 
 	Command::Receipt Sell(std::string_view itemId);
+
+	// Every tote of the good the company holds where the ship is docked, consigned (D-171): listed at
+	// the best ask until it sells, or the order is withdrawn.
+	Command::Receipt Consign(std::string_view itemId);
 
 	Command::Receipt Cancel(std::string orderId);
 

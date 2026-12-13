@@ -499,7 +499,8 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		for (const auto &[orderId, order] : company.orders)
 			view << "\n  " << orderId << ": " << (order.side == World::Side::Buy ? "buy " : "sell ")
 			     << order.itemId << " at " << order.venueId << ", " << order.remaining << " of "
-			     << order.totes << " totes left at " << Price(order.limit);
+			     << order.totes << " totes left at " << Price(order.limit)
+			     << (order.consigned ? ", consigned" : "");
 		for (const Query::BidView &bid : company.bids)
 			view << Describe(bid);
 	}
@@ -662,8 +663,10 @@ void ManifestConsole::RegisterCommands()
 	    5, 6, [this](Arguments arguments) { return CommandCargo(arguments); });
 	RegisterCommand(
 	    "trade",
-	    "trade buy|sell [principal] <venue> <item> <totes> <price>: queues a player's limit order, the "
-	    "price per the item's unit; the principal only when not connected",
+	    "trade buy|sell|consign [principal] <venue> <item> <totes> <price>: queues a player's limit "
+	    "order, "
+	    "or goods held there listed until they sell, the price per the item's unit; the principal only "
+	    "when not connected",
 	    5, 6, [this](Arguments arguments) { return CommandTrade(arguments); });
 	RegisterCommand(
 	    "cancel",
@@ -1356,22 +1359,28 @@ std::string ManifestConsole::CommandCargo(Arguments arguments)
 
 std::string ManifestConsole::CommandTrade(Arguments arguments)
 {
-	if (arguments[0] != "buy" && arguments[0] != "sell")
-		throw std::runtime_error{std::format("expected buy or sell, got '{}'", arguments[0])};
+	const bool consign = arguments[0] == "consign";
+	if (arguments[0] != "buy" && arguments[0] != "sell" && !consign)
+		throw std::runtime_error{std::format("expected buy, sell or consign, got '{}'", arguments[0])};
 	const Arguments operands = Operands(
 	    arguments, 1, 4,
-	    m_pRemote ? "trade buy|sell <venue> <item> <totes> <price>"
-	              : "trade buy|sell <principal> <venue> <item> <totes> <price>");
+	    m_pRemote ? "trade buy|sell|consign <venue> <item> <totes> <price>"
+	              : "trade buy|sell|consign <principal> <venue> <item> <totes> <price>");
 	const std::optional<sim::Decimal> price = sim::Decimal::TryParse(operands[3]);
 	if (!price)
 		throw std::runtime_error{std::format("expected a price such as 12.5, got '{}'", operands[3])};
-	using Jettison::Serialise::BinaryArchive;
-	const std::vector<std::byte> payload = BinaryArchive::Write(
-	    Trade::Place{
-	        operands[0], operands[1], arguments[0] == "buy" ? World::Side::Buy : World::Side::Sell,
-	        ParseCount(operands, 2, 0, 1, std::numeric_limits<unsigned>::max()), price->Raw()},
-	    Jettison::Serialise::FormatVersion{Trade::kVersion});
-	return Queue(arguments, 1, Trade::kPlace, Trade::kVersion, payload);
+	const std::uint64_t totes = ParseCount(operands, 2, 0, 1, std::numeric_limits<unsigned>::max());
+	if (consign)
+		return Queue(
+		    arguments, 1, Trade::kConsign, Trade::kVersion,
+		    Encode(Trade::Consign{operands[0], operands[1], totes, price->Raw()}, Trade::kVersion));
+	return Queue(
+	    arguments, 1, Trade::kPlace, Trade::kVersion,
+	    Encode(
+	        Trade::Place{
+	            operands[0], operands[1], arguments[0] == "buy" ? World::Side::Buy : World::Side::Sell,
+	            totes, price->Raw()},
+	        Trade::kVersion));
 }
 
 

@@ -182,7 +182,6 @@ The ship goes on trading while the goods wait for a better bid. Built 2026-12-12
 - The warehouse owner setting its own fee ([D-098](decision-ledger.md#d-098)), and caps authored for each
   venue.
 - What becomes of goods whose owner never pays or collects them (auction is [L24](#l24-auctions)).
-- A console verb and a client screen for consigning.
 
 ## L18 to L25 Further market services
 

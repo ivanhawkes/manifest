@@ -442,7 +442,8 @@ void RegisterTypes()
 		    .Field<&OrderRow::side>("side", kSaved)
 		    .Field<&OrderRow::price>("price", kSaved)
 		    .Field<&OrderRow::remaining>("remaining", kSaved)
-		    .Field<&OrderRow::totes>("totes", kSaved);
+		    .Field<&OrderRow::totes>("totes", kSaved)
+		    .Field<&OrderRow::consigned>("consigned", kSaved);
 		RegisterType<TenderRow>("Manifest.Client.TenderRow")
 		    .Field<&TenderRow::tenderId>("tenderId", kSaved)
 		    .Field<&TenderRow::itemId>("itemId", kSaved)
@@ -506,6 +507,7 @@ void RegisterTypes()
 		    .Field<&Screen::colonies>("colonies", kSaved)
 		    .Field<&Screen::expeditions>("expeditions", kSaved)
 		    .Field<&Screen::expeditionServices>("expeditionServices", kSaved)
+		    .Field<&Screen::consignmentFee>("consignmentFee", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
@@ -731,6 +733,7 @@ void ClientModel::MakeScreen()
 	screen.colonies.clear();
 	screen.expeditions.clear();
 	screen.expeditionServices = 0;
+	screen.consignmentFee = 0;
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.loose.clear();
@@ -848,7 +851,7 @@ void ClientModel::MakeScreen()
 		screen.orders.push_back(
 		    {order.orderId, order.order.venueId, order.order.itemId,
 		     std::string{Jettison::Reflect::EnumName(order.order.side)}, Price(order.order.limit),
-		     order.order.remaining, order.order.totes});
+		     order.order.remaining, order.order.totes, order.order.consigned});
 
 	const Query::ShipView *ship = Ship();
 	const std::string docked = ship != nullptr ? ship->dockedAt : std::string{};
@@ -1198,6 +1201,7 @@ void ClientModel::MakeFrontier(double step)
 		return;
 	const Content::ExpeditionTuning &tuning = pContent->tuning.expeditions;
 	screen.expeditionServices = tuning.services;
+	screen.consignmentFee = pContent->tuning.market.consignmentFeePerToteDay;
 	const std::uint64_t kit = Totes(tuning.inputs);
 	for (const Query::ExpeditionView &view : m_snapshot.expeditions)
 	{
@@ -1481,6 +1485,17 @@ Receipt ClientModel::Sell(std::string_view itemId)
 	return Send(
 	    Trade::kPlace, Trade::kVersion,
 	    Trade::Place{m_screen.venueId, good->itemId, World::Side::Sell, 1, good->bidRaw});
+}
+
+
+Receipt ClientModel::Consign(std::string_view itemId)
+{
+	const auto good = std::ranges::find(m_screen.goods, itemId, &GoodRow::itemId);
+	if (good == m_screen.goods.end())
+		return Refuse(Result::NotDocked);
+	return Send(
+	    Trade::kConsign, Trade::kVersion,
+	    Trade::Consign{m_screen.venueId, good->itemId, good->held, good->askRaw});
 }
 
 

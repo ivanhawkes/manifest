@@ -66,6 +66,9 @@ manifest:
     aboard: Aboard
     buy: Buy
     sell: Sell
+    consign: "Consign"
+    consigned: "Consigned"
+    consigning: "Consign lists all you hold here of a good at the asking price until it sells, for {{screen.consignmentFee}} credits a tote a day."
     load: Load
     unload: Unload
     tenders: Tenders

@@ -270,6 +270,7 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [this](ClientModel &model, Arguments) { model.Provision(m_name, m_companyName, m_shipName); });
 	act("buy", [](ClientModel &model, Arguments arguments) { model.Buy(Text(arguments)); });
 	act("sell", [](ClientModel &model, Arguments arguments) { model.Sell(Text(arguments)); });
+	act("consign", [](ClientModel &model, Arguments arguments) { model.Consign(Text(arguments)); });
 	act("load", [](ClientModel &model, Arguments arguments) { model.Load(Text(arguments)); });
 	act("unload", [](ClientModel &model, Arguments arguments) { model.Unload(Text(arguments)); });
 	act("cancel", [](ClientModel &model, Arguments arguments) { model.Cancel(Text(arguments)); });

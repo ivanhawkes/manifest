@@ -367,7 +367,7 @@ brokers:
 - Freight contracts have no console verb, query or client screen yet, no NPC bids on them, and the goods
   they carry cannot be lost to anything but a default (cargo loss and insurance are
   [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
-- Consignment has no console verb or client screen yet, and its fee is the tuning's one rate, not the
+- Consignment's fee is the tuning's one rate, not the
   warehouse owner's ([D-098](decision-ledger.md#d-098)); an owner who cannot pay loses the listing, not the goods,
   until [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md) sells them.
 - Open market services on the book: warehouse
