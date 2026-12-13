@@ -40,4 +40,4 @@ changed, so no pinned hash should move.
 
 ## What remains
 
-The user's check with a real controller: no suite has one.
+Nothing. The user tested it with a PS5 controller, 2026-12-13; no joystick has been tried.

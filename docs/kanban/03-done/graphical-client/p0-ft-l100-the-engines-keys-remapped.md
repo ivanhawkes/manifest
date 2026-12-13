@@ -38,4 +38,4 @@ in the settings, and who may share), `client_screens`, which moves *Back* and pu
 
 ## What remains
 
-The user's check with a real controller: no suite has one.
+Nothing. The user tested it with a PS5 controller, 2026-12-13; no joystick has been tried.

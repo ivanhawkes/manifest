@@ -36,7 +36,8 @@ by frame on a fake clock, the absolute throttle, invert, scales, dead zone and c
 round trip and each bad value defaulted with a warning; `ClientModelTests`: an auto-dock refused,
 started, taken back on the way in and flown to the pad by the docks, with no window) and
 `client_screens` (the controls screen stepping a setting). `client_smoke`, `client_serve`,
-`client_strings` and `host` pass too. No pin moved. Real hardware is the user's check.
+`client_strings` and `host` pass too. No pin moved. The user flew it
+with a PS5 controller, 2026-12-13, and the stick's feel is good; a flight throttle is not tried yet.
 
 Built ([D-176](../../../decision-ledger.md#d-176)): `HelmSettings` with its file's read, write and the
 screen's steps; `PilotInput` with the held throttle, the new gamepad layout, shaping and `TakesBack`;

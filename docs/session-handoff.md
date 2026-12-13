@@ -56,7 +56,7 @@ holds the queued Codex module reviews.
   (Jettison's J120). No simulation code changed.
 - **Done 2026-12-13 (lane C, `l99-remap-controls`):** [L99](kanban/03-done/graphical-client/p0-ft-l99-remap-controls.md),
   the controls screen lists each control's key, gamepad and joystick input and remaps it by pressing the new one
-  (Jettison's J119). A real controller is the user's check. No simulation code changed.
+  (Jettison's J119). The user tested it with a PS5 controller. No simulation code changed.
 - **Done 2026-12-13 (lane B, `l98-one-settings-file`):** [L98](kanban/03-done/graphical-client/p0-ft-l98-one-settings-file.md),
   the client's rebound controls, settings, saves and log under `manifest`, not `jettison` (Jettison's J118). No pinned hash moved.
 - **Done 2026-12-13 (lane C, `l20-price-reports`):** [L20](kanban/03-done/economy/p4-ft-l20-paid-price-reports.md),
@@ -76,7 +76,7 @@ holds the queued Codex module reviews.
 - **Done 2026-12-13 (lane B, `helm-gamepad`):** [L94](kanban/03-done/graphical-client/p0-ft-l94-helm-controls-for-a-gamepad-and-throttle.md),
   the helm made flyable with a PS5 controller at the user's request (D-176): a held throttle on R2/L2, invert pitch, rotation
   and thrust scales, dead zone and curve on a new controls screen, kept in `$XDG_CONFIG_HOME/manifest/settings.yaml`, and
-  auto-dock (Square) over the existing commands. Real hardware is the user's check. No pin moved.
+  auto-dock (Square) over the existing commands. The user flew it with a PS5 controller. No pin moved.
 - **Done 2026-12-13 (lane C, `l14-influence`, not yet merged):** [L14](kanban/03-done/corporate-power/p3-ft-l14-government-and-media-influence.md),
   a company lobbies a government the AI runs, paying its treasury, to drive its people at a quota for three days
   (`Manifest.Company.Lobby`, `manifest.lobbies`; [D-173](decision-ledger.md#d-173), best guesses for the user's

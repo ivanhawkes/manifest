@@ -42,8 +42,8 @@ view and sets a pan's speed, and a setting steps by a hundredth or is typed.
 
 The criterion is met by `client_model` (the steps, typed values, and camera files read and refused),
 `client_screens` (typing, Enter, leaving the box, the screen put away and brought back), `client_smoke`
-and `client_serve`, and by eye in an offscreen capture of each view. No pin moved. How the views feel in
-flight, on a monitor with a gamepad, is the user's check.
+and `client_serve`, and by eye in an offscreen capture of each view. No pin moved. The user flew it
+with a PS5 controller, 2026-12-13: the camera's positions are good.
 
 ## What remains
 
