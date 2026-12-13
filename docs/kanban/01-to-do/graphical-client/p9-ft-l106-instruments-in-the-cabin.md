@@ -10,6 +10,7 @@ params:
     references:
         - p0-ft-l105-a-flight-hud
         - p0-ft-l104-ship-models
+        - p9-ft-l109-the-left-screen
 ---
 
 The HUD's readings move, in time, to instruments modelled in the cabin: screens, dials and lamps on the dash, as *Elite*
@@ -17,7 +18,35 @@ and *Star Citizen* have them.
 
 <!--more-->
 
-The user's direction, 2026-12-13, for after the flight HUD. Not yet planned in detail.
+The user's direction, 2026-12-13, for after the flight HUD.
+
+## The starter's three screens
+
+Asked for by the user on 2026-12-13: each of the three screens in the starter has a display material of its own, so that
+three different RmlUi documents can be put on them. The same screens take a video feed once the engine plays one.
+
+The dash has the three panels already (`scripts/make-ship-models.py`, "The cabin"), as plain boxes of the dark composite
+in steel frames:
+
+| Screen | Size | Shape | A document's size that fits it |
+| --- | --- | --- | --- |
+| Left and right, 0.45 m either side | 0.325 x 0.150 m | 2.17:1 | 780 x 360 |
+| Centre | 0.425 x 0.150 m | 2.83:1 | 1020 x 360 |
+
+- **Small on the player's display:** from the seat, 1.1 m away, the centre one is about 420 x 145 pixels of a 1920 x 1080
+  frame, measured by eye in a capture. A document is drawn at about 0.4 of its size there, so its text is 40 pixels or
+  more, and a screen holds a few large readings, not a page. All three are at the frame's foot, where the helm's panel
+  covers the right one.
+- **The model:** one flat face for each screen (the script's `sheet`), just proud of the panel, in a mesh apart as the
+  glass is. The ships have no texture coordinates today, so these faces need `TEXCOORD_0`, 0 to 1 across each, and the exporter
+  must keep it.
+- **The materials:** `ship-screen-left`, `ship-screen-centre` and `ship-screen-right`, in the script's `MATERIALS`: black,
+  smooth, with the screen in the emissive slot. Until J122 gives them one they would be three more draws for nothing, so
+  they come with it.
+- **Other ships:** a material is shared by every starter in sight, so J122 must settle how one ship's screens differ from
+  another's. Only the ship the player sits in needs live ones; the rest can be off.
+- **What each shows:** the left has the flight readings a pilot needs most, chosen by the user as the first to be made
+  ([L109](p9-ft-l109-the-left-screen.md)). The centre and the right are to be chosen.
 
 **Done when** a pilot in the cockpit of the starter flies, docks and reads a warning by the cabin's instruments alone,
 with the HUD off.
