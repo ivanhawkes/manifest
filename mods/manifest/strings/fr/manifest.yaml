@@ -128,6 +128,11 @@ manifest:
     takeBack: "Reprendre la barre"
     changeView: "Changer de vue"
     turnScreen: 'Afficher ou masquer les écrans <key action="shell.back"/>'
+  hull:
+    hard: "Trop vite : se poser à {{helm.descent | decimal(1)}} m/s coûterait environ {{helm.estimate | thousands}} crédits de réparations."
+    contact: "Choc à {{helm.contactSpeed | decimal(1)}} m/s : {{helm.contactBill | thousands}} crédits de réparations."
+    repairs: "Réparations à payer au prochain quai : {{helm.repairs | thousands}} crédits."
+    owed: "À payer ici avant le départ du vaisseau : {{helm.owed | thousands}} crédits."
   controls:
     title: "Commandes"
     intro: 'Le pilotage, gardé dans vos réglages. Une poussée maintenue reste où vous la laissez : <key action="helm.throttle_ramp"/> et <key action="helm.throttle_ramp" way="-"/> la font varier, une gâchette d''autant plus vite qu''elle est enfoncée, <key action="helm.throttle_step_up"/> et <key action="helm.throttle_step_down"/> la changent d''un quart, et <key action="helm.throttle_zero"/> l''arrête. Une poussée absolue suit l''axe d''une manette des gaz. Un nombre se change d''un cran par pression, ou se saisit dans sa case puis se valide.'

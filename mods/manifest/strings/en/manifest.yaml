@@ -129,6 +129,11 @@ manifest:
     takeBack: "Take the helm back"
     changeView: "Change view"
     turnScreen: 'Show or hide the screens <key action="shell.back"/>'
+  hull:
+    hard: "Too fast: touching down at {{helm.descent | decimal(1)}} m/s would cost about {{helm.estimate | thousands}} credits in repairs."
+    contact: "Hard contact at {{helm.contactSpeed | decimal(1)}} m/s: {{helm.contactBill | thousands}} credits of repairs."
+    repairs: "Repairs to pay at the next dock: {{helm.repairs | thousands}} credits."
+    owed: "To pay here before the ship leaves: {{helm.owed | thousands}} credits."
   controls:
     title: "Controls"
     intro: 'How the helm flies, kept in your settings. A held throttle stays where you leave it: <key action="helm.throttle_ramp"/> and <key action="helm.throttle_ramp" way="-"/> move it, a trigger the faster the further it is pressed, <key action="helm.throttle_step_up"/> and <key action="helm.throttle_step_down"/> step it a quarter, and <key action="helm.throttle_zero"/> stops it. An absolute throttle follows a flight throttle''s axis. A number is changed a step at a press, or typed into its box and entered.'

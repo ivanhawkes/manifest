@@ -16,6 +16,10 @@
 		<p>[[manifest.helm.speed]] <span id="helm-speed">{{helm.speed | decimal(1)}}</span> m/s</p>
 		<p>[[manifest.helm.throttle]] <span id="helm-throttle">{{helm.throttle}}</span>%</p>
 		<p id="helm-auto-dock" data-if="helm.autoDocking" class="warning">[[manifest.helm.autoDocking]]</p>
+		<p id="helm-hard" data-if="helm.hard" class="danger">[[manifest.hull.hard]]</p>
+		<p id="helm-contact" data-if="helm.contact" class="warning">[[manifest.hull.contact]]</p>
+		<p id="helm-repairs" data-if="helm.repairs > 0" class="warning">[[manifest.hull.repairs]]</p>
+		<p id="helm-owed" data-if="helm.owed > 0" class="warning">[[manifest.hull.owed]]</p>
 		<p id="helm-assist">
 			<span id="helm-assist-on" data-if="helm.assist">[[manifest.helm.assistOn]]</span>
 			<span id="helm-assist-off" data-if="!helm.assist" class="warning">[[manifest.helm.assistOff]]</span>

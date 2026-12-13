@@ -155,6 +155,15 @@ ship holds a berth, its distance and bearing and each of the clamp's limits
 ([Jettison: the clamp](../../jettison/docs/docks.md#the-clamp)) met or not. Over a connection the
 model flies by its prediction ([flying on a server](#flying-on-a-server)).
 
+*The hull's costs.* The readout also says what a hard contact costs ([travel: hard contacts](travel.md#hard-contacts)).
+Coming down on the berth it holds at the safe speed or more, and within ten seconds of reaching it
+(`kContactSoonSeconds`), it warns of the repairs a contact at that speed would cost: the closing speed along the
+berth's normal, as a contact with it is judged, through `Travel::RepairBill`, which makes the bill too. After a hard
+contact with anything it tells its speed and its repairs for ten seconds; then the repairs the ship carries to its next
+dock, and what it must pay where it is docked to leave, which the travel screen shows as well. What is paid there is one
+sum, the repairs no longer apart from the berth's debt. The last three come from the snapshot (`Query::ShipView`), so a
+server's client has them up to a second late, and reads nothing from a value no contact could have (`ReadHull`).
+
 *Input.* `PilotInput` (`client_model`) defines the helm's actions in the input context `helm`, with
 defaults for a keyboard, a gamepad (a PS5 controller through GLFW's gamepad mapping) and a HOTAS (its
 header has the table), on Jettison's input module as it is: rebindable, saved in the player's

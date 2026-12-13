@@ -32,6 +32,9 @@
 			<button id="slower" data-event-click="slower()">-</button>
 			<button id="faster" data-event-click="faster()">+</button>
 		</p>
+		<p id="travel-contact" data-if="helm.contact" class="warning">[[manifest.hull.contact]]</p>
+		<p id="travel-repairs" data-if="helm.repairs > 0" class="warning">[[manifest.hull.repairs]]</p>
+		<p id="travel-owed" data-if="helm.owed > 0" class="warning">[[manifest.hull.owed]]</p>
 		<h2>[[manifest.travel.byHand]]</h2>
 		<p>[[manifest.travel.byHandIntro]]
 			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>

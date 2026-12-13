@@ -487,6 +487,10 @@ bills each ship in it, its own hull, `damage.creditsPerTonneSpeedSquared` (50) c
   until paid (`Travel` and `Undock` take it with the berth debt, refused `InsufficientFunds` for less), growing
   by the venue's daily interest, and seized for after `charges.seizureGraceDays`
   ([stations: arrears and seizure](stations.md#arrears-and-seizure)).
+- **Its company is told.** `World::HardContact` holds a ship's last one, contacts within three seconds of each other
+  (`kOneContactSeconds`) being one, with the fastest's speed and the repairs of them all. It is not state: no save or
+  hash has it. The company's own snapshot carries it, with the bill and the arrears
+  ([client: the model](client.md#the-model)).
 - **Damage changes nothing else:** the ship flies as before and is never wrecked.
 - **Whole credits, deterministically.** The closing speed, a float from physics, is taken to the nearest
   millimetre a second, the one conversion; the rest is integer arithmetic held in 128 bits, a bill past the

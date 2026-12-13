@@ -56,6 +56,8 @@ Snapshot Observe(
 			const auto *pJourney = registry.try_get<World::Journey>(entity);
 			const auto *pSystems = registry.try_get<World::Systems>(entity);
 			const auto *pFuel = registry.try_get<World::Fuel>(entity);
+			const auto *pDamage = registry.try_get<World::Damage>(entity);
+			const auto *pArrears = registry.try_get<World::Arrears>(entity);
 			const World::Cargo &cargo = registry.get<World::Cargo>(entity);
 			owner->ships.push_back(
 			    {identity.id, ship.displayName, ship.hullId, ship.dockedAt, cargo.lots,
@@ -65,7 +67,8 @@ Snapshot Observe(
 			     Copied(registry.try_get<World::Policy>(entity)),
 			     Copied(registry.try_get<World::Job>(entity)), pFuel ? *pFuel : World::Fuel{},
 			     identities.FuelTanks(ship, pSystems).value_or(World::Fuel{}),
-			     Copied(registry.try_get<World::Booking>(entity))});
+			     Copied(registry.try_get<World::Booking>(entity)), pDamage ? pDamage->bill : 0,
+			     pArrears ? pArrears->owed : 0, Copied(registry.try_get<World::HardContact>(entity))});
 		}
 	}
 	for (const auto &[entity, identity, order] :

@@ -997,6 +997,10 @@ void RegisterTypes()
 		    .Field<&GateFare::companyId>("companyId", kSaved);
 		RegisterType<HelmLease>("Manifest.World.HelmLease").Field<&HelmLease::endsAt>("endsAt", kSaved);
 		RegisterType<Damage>("Manifest.World.Damage").Field<&Damage::bill>("bill", kSaved);
+		RegisterType<HardContact>("Manifest.World.HardContact")
+		    .Field<&HardContact::step>("step", kSaved)
+		    .Field<&HardContact::speed>("speed", kSaved)
+		    .Field<&HardContact::bill>("bill", kSaved);
 		RegisterType<Account>("Manifest.World.Account").Field<&Account::balance>("balance", kSaved);
 		RegisterType<Ship>("Manifest.World.Ship")
 		    .Field<&Ship::companyId>("companyId", kSaved)

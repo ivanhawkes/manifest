@@ -12,12 +12,19 @@
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/sim/Snapshot.h>
 
+#include <manifest/content/Content.h>
+#include <manifest/types/Units.h>
+#include <manifest/world/State.h>
+
 namespace Manifest::Client
 {
 namespace
 {
 // A vehicle rests on its berth with its centre half its height above the deck (Dock::Docks).
 constexpr double kRestingShare = 0.5;
+
+// The fastest contact a server's is believed, in metres a second: past any two ships' meeting.
+constexpr double kMostContactSpeed = 100'000.0;
 
 const glm::dvec3 kUp{0.0, 1.0, 0.0};
 const glm::dvec3 kNose{0.0, 0.0, -1.0};
@@ -99,7 +106,39 @@ HelmReadout ReadHelm(
 	readout.height = Reading(std::abs(off.y), Dock::kClampAbove);
 	readout.top = Reading(Between(turned * kUp, kUp), Dock::kClampUpDegrees);
 	readout.nose = Reading(Between(turned * kNose, kNose), Dock::kClampNoseDegrees);
-	readout.closing = Reading(glm::length(glm::dvec3{velocity->linear} - moving), Dock::kClampSpeed);
+	const glm::dvec3 against = glm::dvec3{velocity->linear} - moving;
+	readout.closing = Reading(glm::length(against), Dock::kClampSpeed);
+
+	// What a contact with the berth would be billed, from above it: the speed along its normal.
+	const Content::DamageTuning &damage = fleet.Content().tuning.damage;
+	const double descent = -(inverse * against).y;
+	const auto *body = registry.try_get<Physics::Body>(ship);
+	if (body != nullptr && off.y > 0.0 && descent >= damage.safeSpeed &&
+	    off.y <= descent * kContactSoonSeconds)
+	{
+		readout.hard = true;
+		readout.descent = descent;
+		readout.estimate =
+		    Manifest::Travel::RepairBill(damage, double{body->mass}, static_cast<float>(descent));
+	}
 	return readout;
+}
+
+
+void ReadHull(const Query::ShipView &ship, std::uint64_t step, double fixedStep, HelmReadout &readout)
+{
+	readout.repairs = std::clamp<std::int64_t>(ship.repairs, 0, Core::kMaxCredits);
+	readout.owed = std::clamp<std::int64_t>(ship.owed, 0, Core::kMaxCredits);
+	if (!ship.contact)
+		return;
+	const World::HardContact &contact = *ship.contact;
+	// One still to come is as old as the step count wraps to, so not told.
+	readout.contact = contact.bill > 0 && contact.bill <= Core::kMaxCredits && contact.speed > 0.0 &&
+	                  contact.speed <= kMostContactSpeed &&
+	                  static_cast<double>(step - contact.step) * fixedStep <= kContactShownSeconds;
+	if (!readout.contact)
+		return;
+	readout.contactSpeed = contact.speed;
+	readout.contactBill = contact.bill;
 }
 } // namespace Manifest::Client

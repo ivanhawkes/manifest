@@ -31,7 +31,8 @@ inline constexpr std::string_view kProtocol = "manifest";
 // 3: and its ships' life support and opened totes (W06).
 // 4: and its player's market reports (W07).
 // 5: and its ships' holds and systems (W08). In place at 5, as formats change until player testing
-// (D-109): the welcome's scenario and the Flight (L81), the Flight's berth (L84) and its steering.
+// (D-109): the welcome's scenario and the Flight (L81), the Flight's berth (L84) and its steering; and
+// a ship's repairs, debt and last hard contact (L102).
 inline constexpr std::uint32_t kVersion = 5;
 
 // The longest message either end sends or takes, as it expands, a snapshot being the longest: about

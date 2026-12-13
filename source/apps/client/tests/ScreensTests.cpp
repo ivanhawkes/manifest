@@ -29,6 +29,7 @@
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
+#include <manifest/world/State.h>
 
 #include "ClientGame.h"
 #include "ShellActions.h"
@@ -1085,6 +1086,47 @@ TEST_CASE("The helm's HUD shows the ship's speed and berth while the player hold
 		CHECK(ui.Problems() == 0);
 	}
 	ui.SetLanguage("en");
+
+	// What its hull costs it, in each language: the last contact, the repairs it carries and what it
+	// owes here, at the helm and on the travel screen, and the panel still within a frame of 720 lines.
+	const entt::entity ship = game.Model()->ShipEntity();
+	entt::registry &registry = session->World().Registry();
+	for (const std::string_view id : {"helm-hard", "helm-contact", "helm-repairs", "helm-owed"})
+		CHECK_FALSE(shown(id));
+	registry.emplace<Manifest::World::Damage>(ship, 900);
+	registry.emplace<Manifest::World::Arrears>(ship, 16'000);
+	registry.emplace<Manifest::World::HardContact>(ship, session->World().Clock().Step(), 6.0, 16'000);
+	redraw();
+	CHECK(
+	    ui.ElementText(helm, "helm-contact") == "Hard contact at 6.0 m/s: 16,000 credits of repairs.");
+	CHECK(ui.ElementText(helm, "helm-repairs") == "Repairs to pay at the next dock: 900 credits.");
+	CHECK(ui.ElementText(helm, "helm-owed") == "To pay here before the ship leaves: 16,000 credits.");
+	ui.SetSize(1280, 720);
+	REQUIRE(game.Press("turn-screen"));
+	for (const std::string_view language : {"fr", "de", "ja", "en"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		ui.Update(0.0);
+		for (const std::string_view id :
+		     {"helm-contact", "helm-repairs", "helm-owed", "travel-contact", "travel-repairs",
+		      "travel-owed"})
+		{
+			CAPTURE(id);
+			CHECK(shown(id));
+		}
+		Rml::Element *pPanel = ui.Context().GetRootElement()->GetElementById("helm");
+		REQUIRE(pPanel != nullptr);
+		CHECK(pPanel->GetAbsoluteTop() >= 0.0f);
+		CHECK(ui.Problems() == 0);
+	}
+	REQUIRE(game.Press("turn-screen"));
+	ui.SetSize(kWidth, kHeight);
+	registry.remove<Manifest::World::Damage, Manifest::World::Arrears, Manifest::World::HardContact>(
+	    ship);
+	redraw();
+	for (const std::string_view id : {"helm-contact", "helm-repairs", "helm-owed"})
+		CHECK_FALSE(shown(id));
 
 	// Let go of its pad, then the helm left: the HUD goes with it.
 	REQUIRE(game.Press("undock"));

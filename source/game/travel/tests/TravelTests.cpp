@@ -902,6 +902,7 @@ namespace
 {
 // How far above the hull a ship is let fall onto, between their centres, in metres.
 constexpr double kFallHeight = 8.0;
+constexpr double kBounceHeight = 1.0;
 constexpr int kFallSteps = 60 * 30;
 constexpr int kStepsPerSecond = 60;
 
@@ -970,6 +971,7 @@ TEST_CASE(
 	const std::int64_t bill = registry.get<World::Damage>(ship).bill;
 	CHECK(bill == doctest::Approx(16'000).epsilon(0.1));
 	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
+	CHECK(bill == Travel::RepairBill(hosted.fleet->Content().tuning.damage, 20'000.0, closed[0]));
 
 	// Saved with the ship, and a bill that is not above 0 refused.
 	Hosted loaded;
@@ -996,6 +998,55 @@ TEST_CASE(
 	REQUIRE(hosted.Go(kAda, kBriseis) == Result::Succeeded);
 	CHECK(hosted.Balance() <= 1'000'000 - bill);
 	CHECK_FALSE(registry.all_of<World::Arrears>(ship));
+}
+
+
+TEST_CASE(
+    "Contacts in quick succession are told as one, the fastest's speed and the repairs of them all")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	hosted.Lifted();
+
+	// Lifted off what it met and let fall on it again.
+	const auto again = [&](double speed)
+	{
+		registry.get<Jettison::Sim::Transform>(ship).position +=
+		    glm::dvec3{UpOf(registry, ship)} * kBounceHeight;
+		hosted.Step();
+		const std::vector<float> closed = Fall(hosted, speed);
+		REQUIRE(closed.size() == 1);
+		return closed.front();
+	};
+	REQUIRE(Fall(hosted, 6.0).size() == 1);
+	const World::HardContact first = registry.get<World::HardContact>(ship);
+	CHECK(first.speed == doctest::Approx(6.0).epsilon(0.05));
+	CHECK(first.bill == registry.get<World::Damage>(ship).bill);
+
+	// A hash does not see what is told, so neither does a save.
+	const std::uint64_t hash = hosted.world.StateHash();
+	registry.remove<World::HardContact>(ship);
+	CHECK(hosted.world.StateHash() == hash);
+	registry.emplace<World::HardContact>(ship, first);
+
+	(void)again(3.0);
+	const World::HardContact both = registry.get<World::HardContact>(ship);
+	REQUIRE(
+	    static_cast<double>(both.step - first.step) * hosted.world.FixedStep() <
+	    Travel::kOneContactSeconds);
+	CHECK(both.step > first.step);
+	CHECK(both.speed == first.speed);
+	CHECK(both.bill > first.bill);
+	CHECK(both.bill == registry.get<World::Damage>(ship).bill);
+
+	// After a while, the next is its own.
+	for (int step = 0; step < 4 * kStepsPerSecond; ++step)
+		hosted.Step();
+	(void)again(3.0);
+	const World::HardContact later = registry.get<World::HardContact>(ship);
+	CHECK(later.speed == doctest::Approx(3.0).epsilon(0.05));
+	CHECK(later.bill == registry.get<World::Damage>(ship).bill - both.bill);
 }
 
 

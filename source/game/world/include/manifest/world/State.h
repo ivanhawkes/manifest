@@ -698,6 +698,20 @@ struct Damage
 	bool operator==(const Damage &) const = default;
 };
 
+// A ship's hard contact as it was billed, for its own company to be told of: the step it was, the speed
+// it closed at in metres a second and its repair in whole credits. Contacts in quick succession are one
+// (Travel::kOneContactSeconds): the last one's step, the fastest one's speed and the repairs of them
+// all. Not state, as the engine's Physics::Thrust is not: nothing in the simulation reads it, and the
+// world neither registers, saves nor hashes it, so a world loaded has none until the next.
+struct HardContact
+{
+	std::uint64_t step{0};
+	double speed{0.0};
+	std::int64_t bill{0};
+
+	bool operator==(const HardContact &) const = default;
+};
+
 // An employer's batches under way, at most one a market row it makes, in (venue, item) order; and its
 // withholding's carry, the part of a credit withheld toward the next whole one, in 1 / kWholeBps of a
 // credit, below kWholeBps, shared by its batches and kept across a change of rate; and what is left of

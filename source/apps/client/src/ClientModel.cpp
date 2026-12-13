@@ -277,7 +277,15 @@ void RegisterTypes()
 		    .Field<&HelmReadout::closing>("closing", kSaved)
 		    .Field<&HelmReadout::autoDocking>("autoDocking", kSaved)
 		    .Field<&HelmReadout::throttle>("throttle", kSaved)
-		    .Field<&HelmReadout::engineWarmth>("engineWarmth", kSaved);
+		    .Field<&HelmReadout::engineWarmth>("engineWarmth", kSaved)
+		    .Field<&HelmReadout::hard>("hard", kSaved)
+		    .Field<&HelmReadout::descent>("descent", kSaved)
+		    .Field<&HelmReadout::estimate>("estimate", kSaved)
+		    .Field<&HelmReadout::contact>("contact", kSaved)
+		    .Field<&HelmReadout::contactSpeed>("contactSpeed", kSaved)
+		    .Field<&HelmReadout::contactBill>("contactBill", kSaved)
+		    .Field<&HelmReadout::repairs>("repairs", kSaved)
+		    .Field<&HelmReadout::owed>("owed", kSaved);
 		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
 		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)
 		    .Field<&HelmSettings::absoluteThrottle>("absoluteThrottle", kSaved)
@@ -717,6 +725,14 @@ void ClientModel::MakeReadout()
 	m_readout = {};
 	m_readout.held = m_autoDocking;
 	m_readout.autoDocking = m_autoDocking;
+	const auto readHull = [this]
+	{
+		if (const Query::ShipView *pShip = Ship())
+			ReadHull(
+			    *pShip, m_snapshot.step, m_pWorld != nullptr ? m_pWorld->FixedStep() : Host::kFixedStep,
+			    m_readout);
+	};
+	readHull();
 	if ((m_pWorld == nullptr && !m_pPrediction) || m_screen.ships.empty())
 		return;
 
@@ -736,6 +752,7 @@ void ClientModel::MakeReadout()
 	    m_pPrediction
 	        ? ReadHelm(m_pPrediction->World(), m_pPrediction->Fleet(), ShipEntity(), StationEntity())
 	        : ReadHelm(*m_pWorld, m_services->fleet, ShipEntity(), StationEntity());
+	readHull();
 	m_readout.held = true;
 	m_readout.autoDocking = m_autoDocking;
 	m_readout.assist = !m_flying || m_flown.assist;

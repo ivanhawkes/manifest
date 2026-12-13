@@ -128,6 +128,11 @@ manifest:
     takeBack: "操縦に戻る"
     changeView: "視点を切り替える"
     turnScreen: '画面の表示を切り替える <key action="shell.back"/>'
+  hull:
+    hard: "速すぎます：{{helm.descent | decimal(1)}} m/s で接地すると、修理費は約 {{helm.estimate | thousands}} クレジットです。"
+    contact: "{{helm.contactSpeed | decimal(1)}} m/s で強く接触：修理費 {{helm.contactBill | thousands}} クレジット。"
+    repairs: "次のドックで支払う修理費：{{helm.repairs | thousands}} クレジット。"
+    owed: "出港前にここで支払う額：{{helm.owed | thousands}} クレジット。"
   controls:
     title: "操作"
     intro: '操縦の設定です。 設定に保存されます。 保持スロットルは離した位置のままです。 <key action="helm.throttle_ramp"/> と <key action="helm.throttle_ramp" way="-"/> で変わり、トリガーは深く押すほど速く変わります。 <key action="helm.throttle_step_up"/> と <key action="helm.throttle_step_down"/> で4分の1ずつ変わり、 <key action="helm.throttle_zero"/> で停止します。 絶対スロットルはフライト用スロットルの軸に従います。 数値はボタンを押すごとに一段ずつ変わり、欄に直接入力して確定することもできます。'

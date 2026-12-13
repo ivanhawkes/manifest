@@ -871,6 +871,26 @@ class Pilot
 	std::array<std::int8_t, 3> m_sent{};
 	std::uint64_t m_sentAt{0};
 };
+
+
+// The ship as a server streams it to its pilot at the world's step: its motion and its berth.
+Manifest::Remote::Flight FlightOf(const Jettison::Sim::SimWorld &world, entt::entity ship)
+{
+	const entt::registry &registry = world.Registry();
+	Manifest::Remote::Flight flight;
+	flight.step = world.Clock().Step();
+	flight.ship.transform = registry.get<Jettison::Sim::Transform>(ship);
+	flight.ship.velocity = registry.get<Jettison::Physics::Velocity>(ship);
+	flight.frame = registry.get<Jettison::Physics::LocalFrame>(ship).body;
+	const auto &controls = registry.get<Jettison::Physics::FlightControls>(ship);
+	flight.linear = controls.linear;
+	flight.referenceVenueId = "VenueKaupangr";
+	const auto &docking = registry.get<Jettison::Dock::Docking>(ship);
+	const auto &berth = registry.get<Jettison::Dock::Berth>(docking.berth);
+	flight.docking = {docking.stage, berth.number, docking.fly,  docking.feature,
+	                  berth.state,   berth.lapses, berth.nearest};
+	return flight;
+}
 } // namespace
 
 
@@ -946,6 +966,7 @@ TEST_CASE(
 	// The HUD's readout holds the berth it is to land on: kOver metres above it, so straight below the
 	// ship, against the station it set out from, and none of the clamp's limits met but the angles.
 	const Manifest::Client::HelmReadout &readout = model.Readout();
+	CHECK_FALSE(readout.hard);
 	CHECK(readout.held);
 	CHECK(readout.reference == "VenueKaupangr");
 	REQUIRE(readout.berth);
@@ -957,10 +978,16 @@ TEST_CASE(
 
 	// Down onto it, and clamped.
 	const Pilot::Point onIt = over(0.0);
+	double near = kOver;
+	bool warnedNear = false;
 	for (int step = 0; step < 60 * 120 && registry.all_of<Dock::Docking>(ship) &&
 	                   registry.get<Dock::Docking>(ship).stage != Dock::Stage::Docked;
 	     ++step)
-		(void)pilot.Toward(onIt);
+	{
+		near = pilot.Toward(onIt);
+		warnedNear = warnedNear || (near < 1.0 && readout.hard);
+	}
+	CHECK_FALSE(warnedNear);
 	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
 	world.Step();
 	model.Refresh();
@@ -978,6 +1005,8 @@ TEST_CASE(
 	// A gentle landing costs nothing.
 	CHECK_FALSE(registry.all_of<Manifest::World::Damage>(ship));
 	CHECK_FALSE(registry.all_of<Manifest::World::Arrears>(ship));
+	CHECK_FALSE(readout.contact);
+	CHECK(readout.owed == 0);
 
 	// Lifted again and asked for the pad, the pilot dives at it at 6 m/s: the hull's bill, 16,000 at
 	// the starter's 20 tonnes, is the ship's arrears at Phestos.
@@ -990,16 +1019,54 @@ TEST_CASE(
 		(void)pilot.Toward(lifted);
 	REQUIRE(model.View().ships.front().leg == "Arriving");
 	constexpr double kHotDogSpeed = 6.0;
+	constexpr double kMidDive = 3.0;
 	// The hull's contact at the pad, the one that clamps it, is the step the bill is made in, and a
 	// ship docked has it as arrears at once.
+	Manifest::Client::HelmReadout warned;
+	std::optional<Manifest::Remote::Flight> flight;
 	for (int step = 0; step < 60 * 30 && !registry.all_of<Manifest::World::Arrears>(ship); ++step)
+	{
 		pilot.Dive(kHotDogSpeed);
+		if (!readout.hard)
+			continue;
+		warned = readout;
+		if (readout.descent > kHotDogSpeed - 0.5 && readout.distance > kMidDive)
+			flight = FlightOf(world, ship);
+	}
 	REQUIRE(registry.all_of<Manifest::World::Arrears>(ship));
 	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
 	model.Refresh();
 	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
 	CHECK_FALSE(registry.all_of<Manifest::World::Damage>(ship));
-	CHECK(registry.get<Manifest::World::Arrears>(ship).owed == doctest::Approx(16'000).epsilon(0.1));
+	const std::int64_t owed = registry.get<Manifest::World::Arrears>(ship).owed;
+	CHECK(owed == doctest::Approx(16'000).epsilon(0.1));
+
+	// It was warned of what the contact would cost on the way down, and is told what it did, and what
+	// it owes before it leaves; the contact no longer, after a while.
+	CHECK(warned.descent == doctest::Approx(kHotDogSpeed).epsilon(0.1));
+	CHECK(warned.estimate == doctest::Approx(16'000).epsilon(0.1));
+	CHECK_FALSE(readout.hard);
+	REQUIRE(readout.contact);
+	CHECK(readout.contactSpeed == doctest::Approx(kHotDogSpeed).epsilon(0.05));
+	CHECK(readout.contactBill == owed);
+	CHECK(readout.owed == owed);
+	CHECK(readout.repairs == 0);
+
+	// A server's client reads the same warning from the ship it predicts.
+	REQUIRE(flight);
+	Manifest::Client::Prediction predicted{
+	    services.fleet.Content(), *flight, model.View().ships.front().hullId, model.View().companyId};
+	predicted.Take(*flight);
+	predicted.Step();
+	const Manifest::Client::HelmReadout streamed = Manifest::Client::ReadHelm(
+	    predicted.World(), predicted.Fleet(), predicted.Ship(), predicted.Station());
+	CHECK(streamed.hard);
+	CHECK(streamed.descent == doctest::Approx(warned.descent).epsilon(0.1));
+	CHECK(streamed.estimate == doctest::Approx(16'000).epsilon(0.1));
+	for (int step = 0; step < 60 * (Manifest::Client::kContactShownSeconds + 1.0); ++step)
+		pilot.Dive(0.0);
+	CHECK_FALSE(readout.contact);
+	CHECK(readout.owed >= owed);
 	CHECK(Answer(model, world, model.Helm(false)) == Result::Succeeded);
 	CHECK_FALSE(model.AtHelm());
 	CHECK_FALSE(model.Readout().held);
@@ -1073,6 +1140,86 @@ TEST_CASE("An auto-dock leaves the helm to the docks, which fly the ship in, and
 	CHECK(model.View().ships.front().dockedAt == "VenueKaupangr");
 	CHECK_FALSE(model.AutoDocking());
 	CHECK_FALSE(model.Readout().held);
+}
+
+
+TEST_CASE("A ship's hard contact and debt are read from a server's snapshot within what they can be")
+{
+	using Manifest::Client::HelmReadout;
+	constexpr std::uint64_t kNow = 6'000;
+	constexpr double kStep = 1.0 / 60.0;
+	const auto read = [&](const Manifest::World::HardContact &contact)
+	{
+		Manifest::Query::ShipView ship;
+		ship.contact = contact;
+		HelmReadout readout;
+		Manifest::Client::ReadHull(ship, kNow, kStep, readout);
+		return readout;
+	};
+	CHECK(read({kNow - 60, 6.0, 16'000}).contact);
+	CHECK(read({kNow - 60, 6.0, 16'000}).contactBill == 16'000);
+	const double infinite = std::numeric_limits<double>::infinity();
+	for (const Manifest::World::HardContact &none : std::vector<Manifest::World::HardContact>{
+	         {kNow - 660, 6.0, 16'000},
+	         {kNow + 1, 6.0, 16'000},
+	         {kNow, std::numeric_limits<double>::quiet_NaN(), 16'000},
+	         {kNow, infinite, 16'000},
+	         {kNow, -1.0, 16'000},
+	         {kNow, 6.0, -1}})
+	{
+		CAPTURE(none.step);
+		CAPTURE(none.speed);
+		CHECK(read(none) == HelmReadout{});
+	}
+
+	Manifest::Query::ShipView ship;
+	ship.repairs = std::numeric_limits<std::int64_t>::min();
+	ship.owed = -5;
+	HelmReadout readout;
+	Manifest::Client::ReadHull(ship, kNow, kStep, readout);
+	CHECK(readout == HelmReadout{});
+}
+
+
+TEST_CASE("What a ship owes and its hard contact reach its own player over a connection, and no other")
+{
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	const std::unique_ptr<Manifest::Remote::Client> pAda = served.Dial(served.ada);
+	const std::unique_ptr<Manifest::Remote::Client> pBea = served.Dial(served.bea);
+	ClientModel ada{*pAda};
+	ClientModel bea{*pBea};
+	const auto until = [&](auto done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			// The world held at its step, which a fast loop would run past the contact's telling.
+			served.pServer->Poll(std::chrono::milliseconds{1});
+			served.pServer->Publish();
+			ada.Refresh();
+			bea.Refresh();
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return !ada.View().ships.empty() && !bea.View().ships.empty(); }));
+	entt::registry &registry = served.pSession->World().Registry();
+	const entt::entity ship =
+	    services.identities.Find(Manifest::World::Kind::Ship, ada.View().ships.front().shipId);
+	registry.emplace<Manifest::World::Damage>(ship, 900);
+	registry.emplace<Manifest::World::Arrears>(ship, 16'000);
+	const std::uint64_t now = served.pSession->World().Clock().Step();
+	registry.emplace<Manifest::World::HardContact>(ship, now, 6.0, 16'000);
+	REQUIRE(until([&] { return ada.Readout().contact; }));
+	const std::uint64_t told = ada.Snapshot().step;
+	CHECK(ada.Readout().contactSpeed == 6.0);
+	CHECK(ada.Readout().contactBill == 16'000);
+	CHECK(ada.Readout().repairs == 900);
+	CHECK(ada.Readout().owed >= 16'000);
+	REQUIRE(until([&] { return bea.Snapshot().step >= told; }));
+	CHECK(bea.Readout() == Manifest::Client::HelmReadout{});
+	CHECK(bea.Snapshot().companies.size() == 1);
 }
 
 

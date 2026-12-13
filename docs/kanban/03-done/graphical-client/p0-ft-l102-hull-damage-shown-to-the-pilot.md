@@ -4,7 +4,7 @@ description: 'A hard landing warned of, told and priced'
 date: '2026-12-13'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies: null
     references:
@@ -32,17 +32,22 @@ no rule.
 3. **While docked,** what the ship owes its venue is shown, with the part it owes for repairs where that is still
    known, before the player undocks or travels.
 
-**Must complete first:** L101, whose live key names change the same screen and string tables.
+**Done 2026-12-13.** Built:
 
-## Plan
+- **The warning** (`HelmReadout::hard`), through `Travel::RepairBill`, made public and the one home of the bill. It is for
+  the speed along the berth's normal, which a contact with it is judged by, and shows from ten seconds before the berth's
+  height is reached: holding a berth a kilometre off at 50 m/s is how a ship comes in, not a hard landing.
+- **The message**, from `World::HardContact`: the last contact's step, speed and repairs, contacts within three seconds being
+  one with their total. It is not state, as the engine's `Thrust` is not, so nothing is saved for it and no hash moves.
+- **What is owed:** `Query::ShipView` carries the repairs held, the arrears where it is docked and the last contact, to the
+  ship's own company alone. The sum owed is shown whole: the repairs' share is lost as they join the arrears, and keeping it
+  would be saved state for a label.
 
-- The estimate and the bill come from one function: `RepairBill` (`Travel.cpp`) made public, not a copy in the
-  client.
-- A remote client needs the contact and what its ship owes, so find what the snapshot and the session's messages
-  carry already before adding to the protocol. Only the ship's own company is sent them.
-- `World::Damage` becomes part of `World::Arrears` at the dock, so the repairs' share is not kept today. Show the
-  one sum unless keeping the share is cheap; no saved state is added for a label alone.
-- Contacts in quick succession, a bounce, make one message with their total, not a message each.
-- Tests: `client_model`'s 6 m/s dive already bills 16,000 credits, so it checks the warning, the message and the sum
-  owed; a landing under 2 m/s shows none of them; `client_screens` checks the texts fit in each language; and a
-  remote client is shown what a local one is.
+The criterion is met by `travel` (a bounce told as one, a later contact as its own, the hash the same without it),
+`client_model` (the 6 m/s dive warned of, told and owed for, a gentle landing none of them, the same warning from the world a
+server's client predicts, the message on the player's own connection and not another's, and values no contact could have not
+told) and `client_screens` (each text shown in four languages, the panel within 720 lines).
+
+## What remains
+
+The user's check in flight.

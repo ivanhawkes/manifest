@@ -87,6 +87,9 @@ struct Rules
 	// kHelmLeaseSeconds in whole steps, rounded up.
 	std::uint64_t leaseSteps{0};
 
+	// kOneContactSeconds likewise.
+	std::uint64_t oneContactSteps{0};
+
 	// The tuning's bookings windows in whole steps, rounded up (L04).
 	std::uint64_t arrivalSteps{0};
 	std::uint64_t queueSteps{0};
@@ -1485,30 +1488,6 @@ void AdvanceAll(SimWorld &world, const Rules &rules)
 }
 
 
-// What a hull of that many kilograms owes for a contact that closed at that speed, in whole credits: 0
-// below the tuning's safe speed, and above it the rate for each tonne and each square metre a second
-// the speed is past it (D-156). A bill past the credits' range is the most they hold.
-std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, float closingSpeed)
-{
-	const auto rounded = [](double value)
-	{ return Jettison::Math::SaturatingCast<std::int64_t>(std::round(value)); };
-	const std::int64_t excess = rounded(static_cast<double>(closingSpeed) * kMillimetresPerMetre) -
-	                            rounded(tuning.safeSpeed * kMillimetresPerMetre);
-	if (excess <= 0)
-		return 0;
-	const std::optional<std::int64_t> rate = Jettison::Math::MulDiv(
-	    rounded(kilograms), tuning.creditsPerTonneSpeedSquared, 1, Jettison::Math::Round::Down);
-	const std::optional<std::int64_t> square =
-	    Jettison::Math::MulDiv(excess, excess, 1, Jettison::Math::Round::Down);
-	if (!rate || !square)
-		return Core::kMaxCredits;
-	return Jettison::Math::MulDiv(
-	           *rate, *square, kKilogramsPerTonne * kSquareMillimetresPerSquareMetre,
-	           Jettison::Math::Round::HalfUp)
-	    .value_or(Core::kMaxCredits);
-}
-
-
 // Each contact the step's physics began between a ship's hull and anything else, a sensor's not, bills
 // the hull its owner's repair (D-156): both of two ships, each its own. The bill is the hull's, held
 // until the ship is docked.
@@ -1532,6 +1511,14 @@ void BillContacts(SimWorld &world, const Rules &rules)
 				continue;
 			World::Damage &damage = registry.get_or_emplace<World::Damage>(entity);
 			damage.bill = Jettison::Math::SaturatingAdd(damage.bill, bill);
+
+			World::HardContact &told = registry.get_or_emplace<World::HardContact>(entity);
+			const std::uint64_t step = world.Clock().Step();
+			if (step - told.step > rules.oneContactSteps)
+				told = {};
+			told = {
+			    step, std::max(told.speed, double{contact.speed}),
+			    Jettison::Math::SaturatingAdd(told.bill, bill)};
 			SettleDamage(registry, entity, world.Clock().Step());
 		}
 	}
@@ -1901,6 +1888,27 @@ std::uint64_t ExpireNext(const SimWorld &world)
 	return next;
 }
 } // namespace
+
+
+std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, float closingSpeed)
+{
+	const auto rounded = [](double value)
+	{ return Jettison::Math::SaturatingCast<std::int64_t>(std::round(value)); };
+	const std::int64_t excess = rounded(static_cast<double>(closingSpeed) * kMillimetresPerMetre) -
+	                            rounded(tuning.safeSpeed * kMillimetresPerMetre);
+	if (excess <= 0)
+		return 0;
+	const std::optional<std::int64_t> rate = Jettison::Math::MulDiv(
+	    rounded(kilograms), tuning.creditsPerTonneSpeedSquared, 1, Jettison::Math::Round::Down);
+	const std::optional<std::int64_t> square =
+	    Jettison::Math::MulDiv(excess, excess, 1, Jettison::Math::Round::Down);
+	if (!rate || !square)
+		return Core::kMaxCredits;
+	return Jettison::Math::MulDiv(
+	           *rate, *square, kKilogramsPerTonne * kSquareMillimetresPerSquareMetre,
+	           Jettison::Math::Round::HalfUp)
+	    .value_or(Core::kMaxCredits);
+}
 
 
 void RegisterTypes()
@@ -2340,6 +2348,9 @@ Fleet &Register(
 	auto rules = std::make_shared<Rules>(
 	    identities, content, AttachSpace(world, content),
 	    Jettison::Time::StepsFor(kHelmLeaseSeconds, world.FixedStep(), Jettison::Time::StepRounding::Up)
+	        .value(),
+	    Jettison::Time::StepsFor(
+	        kOneContactSeconds, world.FixedStep(), Jettison::Time::StepRounding::Up)
 	        .value());
 	requests.Register<Travel>(
 	    std::string{kTravel}, kVersion, Command::ActorKind::Principal,

@@ -7,6 +7,7 @@
 
 #include <jettison/sim/SimWorld.h>
 
+#include <manifest/query/Query.h>
 #include <manifest/travel/Travel.h>
 
 namespace Manifest::Client
@@ -51,8 +52,32 @@ struct HelmReadout
 	std::int64_t throttle{0};
 	double engineWarmth{0.0};
 
+	// The contact it is heading for (kContactSoonSeconds): whether it is coming down on its berth fast
+	// enough to be billed for (DamageTuning::safeSpeed), how fast along the berth's normal, which a
+	// contact with it is judged by, and what the repairs would cost at that speed (Travel::RepairBill).
+	bool hard{false};
+	double descent{0.0};
+	std::int64_t estimate{0};
+
+	// Its last hard contact, told for kContactShownSeconds: its speed and its repairs; the repairs it
+	// carries to its next dock, 0 for none; and what it must pay where it is docked to leave. Read at
+	// the helm or away from it.
+	bool contact{false};
+	double contactSpeed{0.0};
+	std::int64_t contactBill{0};
+	std::int64_t repairs{0};
+	std::int64_t owed{0};
+
 	bool operator==(const HelmReadout &) const = default;
 };
+
+// How soon a ship would reach its berth's height, at the speed it comes down at, for a hard landing to
+// be warned of: time enough to brake from any speed the assist holds, and not a warning the whole way
+// in.
+inline constexpr double kContactSoonSeconds = 10.0;
+
+// How long a hard contact is told of after it.
+inline constexpr double kContactShownSeconds = 10.0;
 
 // The readout of a ship in the world, its speed taken against the station (null for the world's
 // frame), and its berth's measures if it holds one. Held, the assist and the reference are the
@@ -60,4 +85,9 @@ struct HelmReadout
 HelmReadout ReadHelm(
     const Jettison::Sim::SimWorld &world, const Manifest::Travel::Fleet &fleet, entt::entity ship,
     entt::entity station);
+
+// What the ship owes and its last hard contact, from the snapshot at its step, which lasts fixedStep
+// seconds, put in the readout: the same over a connection, whose server's numbers are kept to what one
+// could be, so a contact still to come, or one with no speed or no bill, is not told.
+void ReadHull(const Query::ShipView &ship, std::uint64_t step, double fixedStep, HelmReadout &readout);
 } // namespace Manifest::Client

@@ -386,6 +386,16 @@ inline constexpr std::string_view kSystem = "manifest.travel";
 inline constexpr std::string_view kHelmSystem = "manifest.helm";
 inline constexpr std::string_view kDamageSystem = "manifest.damage";
 
+// What a hull of that many kilograms owes for a contact that closed at that speed, in whole credits: 0
+// below the tuning's safe speed, and above it the rate for each tonne and each square metre a second
+// the speed is past it (D-156). A bill past the credits' range is the most they hold. What
+// manifest.damage bills, and what a frontend estimates a contact to come with.
+std::int64_t RepairBill(const Content::DamageTuning &tuning, double kilograms, float closingSpeed);
+
+// How long after a hull's last hard contact another is told as the same one (World::HardContact), in
+// seconds: a bounce on a pad, not the next landing.
+inline constexpr double kOneContactSeconds = 3.0;
+
 // The payloads, with Reflect, and the engine's movement types. Safe to call again.
 void RegisterTypes();
 

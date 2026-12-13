@@ -48,7 +48,10 @@ void RegisterTypes()
 		    .Field<&Query::ShipView::job>("job", kSaved)
 		    .Field<&Query::ShipView::fuel>("fuel", kSaved)
 		    .Field<&Query::ShipView::fuelTanks>("fuelTanks", kSaved)
-		    .Field<&Query::ShipView::booking>("booking", kSaved);
+		    .Field<&Query::ShipView::booking>("booking", kSaved)
+		    .Field<&Query::ShipView::repairs>("repairs", kSaved)
+		    .Field<&Query::ShipView::owed>("owed", kSaved)
+		    .Field<&Query::ShipView::contact>("contact", kSaved);
 		RegisterType<Query::OrderView>("Manifest.Query.OrderView")
 		    .Field<&Query::OrderView::orderId>("orderId", kSaved)
 		    .Field<&Query::OrderView::order>("order", kSaved);

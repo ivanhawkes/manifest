@@ -51,6 +51,9 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
+- **Done 2026-12-13 (lane C, `l105-flight-hud`, not yet merged):** [L102](kanban/03-done/graphical-client/p0-ft-l102-hull-damage-shown-to-the-pilot.md),
+  a hard landing warned of, told and priced at the helm, and what a docked ship owes shown before it leaves. No saved state
+  changed.
 - **Done 2026-12-13 (lane C, `l101-text-names-the-bound-key`, not yet merged):** [L101](kanban/03-done/graphical-client/p0-ft-l101-the-texts-name-the-bound-keys.md),
   the client's texts name the input a control is on now, and the server suites read nothing of the user's
   (Jettison's J121). No simulation code changed.

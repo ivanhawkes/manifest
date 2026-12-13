@@ -128,6 +128,11 @@ manifest:
     takeBack: "Steuer zurücknehmen"
     changeView: "Ansicht wechseln"
     turnScreen: 'Bildschirme ein- oder ausblenden <key action="shell.back"/>'
+  hull:
+    hard: "Zu schnell: Ein Aufsetzen mit {{helm.descent | decimal(1)}} m/s würde etwa {{helm.estimate | thousands}} Credits an Reparaturen kosten."
+    contact: "Harter Kontakt mit {{helm.contactSpeed | decimal(1)}} m/s: {{helm.contactBill | thousands}} Credits an Reparaturen."
+    repairs: "Am nächsten Dock zu zahlende Reparaturen: {{helm.repairs | thousands}} Credits."
+    owed: "Hier vor dem Ablegen zu zahlen: {{helm.owed | thousands}} Credits."
   controls:
     title: "Steuerung"
     intro: 'Wie das Steuer fliegt, in Ihren Einstellungen gespeichert. Gehaltener Schub bleibt, wo Sie ihn lassen: <key action="helm.throttle_ramp"/> und <key action="helm.throttle_ramp" way="-"/> ändern ihn, ein Trigger umso schneller, je tiefer er gedrückt ist, <key action="helm.throttle_step_up"/> und <key action="helm.throttle_step_down"/> ändern ihn um ein Viertel, und <key action="helm.throttle_zero"/> stoppt ihn. Absoluter Schub folgt der Achse eines Schubhebels. Eine Zahl ändert sich mit jedem Druck um eine Stufe oder wird in ihr Feld eingegeben und bestätigt.'

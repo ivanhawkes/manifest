@@ -47,6 +47,13 @@ struct ShipView
 	// Its latest booking at a private venue, open or closed (L04); none before its first.
 	std::optional<World::Booking> booking{};
 
+	// What it owes, in whole credits: the repairs it carries to its next dock (World::Damage), and what
+	// it must pay the venue it is docked at to leave, those repairs then among it (World::Arrears); and
+	// its last hard contact, none before one since the world was loaded.
+	std::int64_t repairs{0};
+	std::int64_t owed{0};
+	std::optional<World::HardContact> contact{};
+
 	bool operator==(const ShipView &) const = default;
 };
 
