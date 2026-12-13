@@ -17,6 +17,8 @@
 
 #include <jettison/sim/SimWorld.h>
 
+#include <manifest/content/Content.h>
+#include <manifest/content/Growth.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::World
@@ -97,6 +99,24 @@ class Identities final : public Jettison::Sim::WorldService
 	{
 		const auto issued = m_counters.issued.find(kind);
 		return issued == m_counters.issued.end() ? 0 : issued->second;
+	}
+
+	// Copies the content set for the world to grow its own of, as the systems generated in it add to
+	// its lists (Content::Growth, L12), and gives that one: what the world's modules are registered
+	// with. Its address and all but those lists stay as they are. The base outlives this; a world whose
+	// content is never set does not grow.
+	const Content::ContentSet &SetContent(const Content::ContentSet &base);
+
+	// The world's content set grown by the systems the registry holds, for the one that adds a system
+	// to call as it does. Every pointer, reference and view into the lists is then dangling, so only on
+	// the stepping thread, between the passes a system shares over threads, where no caller keeps one;
+	// what is worked out from them is made again (FromContent). A load grows it so too.
+	void Grow(const entt::registry &registry);
+
+	// Moves as the content set grows and as a save is loaded.
+	std::uint64_t ContentVersion() const
+	{
+		return m_contentVersion;
 	}
 
 	// The totes a ship's hold carries, by its hull and the systems fitted to it, none for a ship with
@@ -225,10 +245,14 @@ class Identities final : public Jettison::Sim::WorldService
 	{
 		IdentityCounters counters;
 		Index index;
+		Content::Growth growth;
 	};
 
 	Index m_index;
 	IdentityCounters m_counters;
+	const Content::ContentSet *m_pBase{nullptr};
+	Content::ContentSet m_content;
+	std::uint64_t m_contentVersion{0};
 	HoldOf m_holds;
 	FuelTanksOf m_fuelTanks;
 	std::optional<Content::RegionPriceTuning> m_regionPrice;

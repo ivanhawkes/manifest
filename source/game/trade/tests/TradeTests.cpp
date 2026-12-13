@@ -90,11 +90,13 @@ struct Business
 // with 25,000 credits.
 struct Hosted
 {
-	explicit Hosted(bool quoted = false, const Manifest::Content::ContentSet &content = Trading())
+	explicit Hosted(bool quoted = false, const Manifest::Content::ContentSet &base = Trading())
 	    : identities{(
 	          Manifest::Company::RegisterTypes(), RegisterTypes(), World::RegisterWorld(world))},
 	      requests{Manifest::Command::RegisterRequests(world, identities)}
 	{
+		const Manifest::Content::ContentSet &content = identities.SetContent(base);
+		pContent = &content;
 		Manifest::Travel::Fleet &fleet =
 		    Manifest::Travel::Register(world, requests, identities, content);
 		Manifest::Company::RegisterCommands(world, requests, identities, fleet, content);
@@ -253,6 +255,7 @@ struct Hosted
 	SimWorld world{1.0, 0};
 	World::Identities &identities;
 	Manifest::Command::Requests &requests;
+	const Manifest::Content::ContentSet *pContent{nullptr};
 };
 } // namespace
 
@@ -1548,4 +1551,64 @@ TEST_CASE(
 	CHECK(price(Trading()));
 	CHECK_FALSE(price(other));
 	CHECK(price(Trading()));
+}
+
+
+TEST_CASE(
+    "A venue the world grows by has its report published, and no other's is taken at another step")
+{
+	Manifest::Content::ContentSet base = Trading();
+	Manifest::Content::VenueDefinition &site = base.scenarios.at(base.scenario).venues.back();
+	site.site = "RegionNowhere";
+	site.market.clear();
+	Hosted grown{true, base};
+	Hosted same{true, base};
+	grown.world.Step();
+	same.world.Step();
+
+	entt::registry &registry = grown.world.Registry();
+	Manifest::Space::Body star;
+	star.name = "StarFrontier1";
+	star.kind = Manifest::Space::BodyKind::Star;
+	Manifest::Space::Body planet;
+	planet.name = "PlanetFrontier1B";
+	planet.kind = Manifest::Space::BodyKind::Planet;
+	planet.parent = star.name;
+	Manifest::Space::Body station;
+	station.name = "VenueFrontier1B";
+	station.kind = Manifest::Space::BodyKind::Station;
+	station.parent = planet.name;
+	registry.emplace<Manifest::Space::GeneratedSystem>(
+	    registry.create(), Manifest::Space::StarSystem{"SystemFrontier1", {star, planet, station}},
+	    glm::dvec3{80.0});
+	grown.identities.Grow(registry);
+	const Manifest::Content::ContentSet &content = *grown.pContent;
+	World::CreateVenue(
+	    grown.world, grown.identities, content, *Manifest::Content::FindVenue(content, station.name));
+	PublishNew(grown.world, grown.identities, content, station.name);
+
+	const World::Reports &reports = Published(grown);
+	const std::uint64_t made = grown.world.Clock().Step();
+	const auto reportOf = [&]() -> const World::Report &
+	{ return *std::ranges::find(reports.reports, station.name, &World::Report::venueId); };
+	REQUIRE(reports.reports.size() == Published(same).reports.size() + 1);
+	CHECK(std::ranges::is_sorted(reports.reports, {}, &World::Report::venueId));
+	CHECK(std::ranges::is_sorted(reports.older, {}, &World::Report::venueId));
+	CHECK(reportOf().observed == made);
+	CHECK(reportOf().system == Jettison::Sim::FrameId("SystemFrontier1"));
+
+	// Step by step over two delays every other report is the one a world that grew nothing holds.
+	const std::uint64_t steps =
+	    2 * World::MarketStepsOf(grown.world.FixedStep(), base.tuning.market).reportSteps;
+	std::uint64_t differed = 0;
+	for (std::uint64_t step = 0; step < steps; ++step)
+	{
+		grown.world.Step();
+		same.world.Step();
+		std::vector<World::Report> others = reports.reports;
+		std::erase_if(others, [&](const World::Report &each) { return each.venueId == station.name; });
+		differed += others == Published(same).reports ? 0 : 1;
+	}
+	CHECK(differed == 0);
+	CHECK(reportOf().observed > made);
 }

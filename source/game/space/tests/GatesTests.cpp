@@ -44,6 +44,7 @@ struct Credits
 // Vesper's gates made.
 struct Fixture
 {
+	Manifest::Space::Galaxy galaxy{AiTests::Sample()};
 	Jettison::Sim::SimWorld world{kStep, 7};
 	Jettison::Physics::PhysicsWorld &physics;
 	Manifest::Space::LaneTravel &lanes;
@@ -75,9 +76,8 @@ struct Fixture
 			lanes.DefineStarSystem(system);
 			gates.DefineStarSystem(system);
 		}
-		Manifest::Space::Galaxy galaxy = AiTests::Sample();
 		galaxy.lanes[0].toll = kToll;
-		lanes.SetGalaxy(std::move(galaxy));
+		lanes.SetGalaxy(galaxy);
 		gates.SetTollRule(
 		    {[](const entt::registry &registry, entt::entity ship,
 		        std::int64_t toll) -> std::optional<Jettison::Sim::Reason>
@@ -424,7 +424,7 @@ TEST_CASE("Gates: a gate no lane leaves through clears nothing")
 	Fixture fixture;
 	Manifest::Space::Galaxy galaxy = AiTests::Sample();
 	galaxy.lanes.pop_back();
-	fixture.lanes.SetGalaxy(std::move(galaxy));
+	fixture.lanes.SetGalaxy(galaxy);
 	entt::registry &registry = fixture.world.Registry();
 	const entt::entity deep = Manifest::Space::Gates::FindGate(registry, kVesper, "Vesper Deep Gate");
 	const entt::entity ship = fixture.Ship(3000.0, 0.0f);

@@ -12,6 +12,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/content/Content.h>
+#include <manifest/world/FromContent.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
@@ -411,4 +412,40 @@ TEST_CASE("A save whose stock or cargo breaks its rules does not load, and the w
 		CHECK_THROWS_AS(hosted.world.Load(broken.world.Save()), Jettison::Serialise::FormatError);
 	}
 	CHECK(hosted.world.StateHash() == before);
+}
+
+
+TEST_CASE("What is worked out from the content is made once, and again only once that has grown")
+{
+	Hosted hosted;
+	const Manifest::Content::ContentSet &content = hosted.identities.SetContent(Trading());
+	int made = 0;
+	const FromContent<std::size_t> systems{
+	    hosted.identities, std::function{[&]
+	                                     {
+		                                     ++made;
+		                                     return content.systems.size();
+	                                     }}};
+	const FromContent<std::size_t> shared = systems;
+	CHECK(made == 1);
+	CHECK(*systems == Trading().systems.size());
+	CHECK(*shared == *systems);
+	CHECK(made == 1);
+
+	hosted.identities.Grow(hosted.world.Registry());
+	CHECK(*shared == Trading().systems.size());
+	CHECK(made == 2);
+	CHECK(*systems == *shared);
+	CHECK(made == 2);
+
+	// A load moves it too, and a load refused does not.
+	const std::vector<std::byte> save = hosted.world.Save();
+	hosted.world.Load(save);
+	CHECK(*systems == Trading().systems.size());
+	CHECK(made == 3);
+	hosted.world.Registry().emplace<Identity>(hosted.world.Registry().create(), Kind::Region, "");
+	const std::vector<std::byte> broken = hosted.world.Save();
+	CHECK_THROWS_AS(hosted.world.Load(broken), Jettison::Serialise::FormatError);
+	CHECK(*systems == Trading().systems.size());
+	CHECK(made == 3);
 }

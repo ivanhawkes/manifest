@@ -83,16 +83,13 @@ struct Place
 
 
 // The system of that ID: the scenario's, or one the world generated (L12); none for neither.
-std::optional<Place> PlaceOf(
-    const entt::registry &registry, const ExpeditionRules &rules, std::string_view systemId)
+std::optional<Place> PlaceOf(const ExpeditionRules &rules, std::string_view systemId)
 {
-	if (const int found = rules.content.galaxy.Find(systemId); found >= 0)
-	{
-		const auto system = static_cast<std::size_t>(found);
-		return Place{rules.content.galaxy.systems[system].position, &rules.content.systems[system]};
-	}
-	const Space::GeneratedSystem *pGenerated = Space::GeneratedOf(registry, FrameId(systemId));
-	return pGenerated ? std::optional{Place{pGenerated->position, &pGenerated->system}} : std::nullopt;
+	const int found = rules.content.galaxy.Find(systemId);
+	if (found < 0)
+		return std::nullopt;
+	const auto system = static_cast<std::size_t>(found);
+	return Place{rules.content.galaxy.systems[system].position, &rules.content.systems[system]};
 }
 
 
@@ -186,7 +183,7 @@ Result Funded(
 	const entt::entity sponsor = government ? rules.identities.Find(Kind::Region, fund.regionId)
 	                                        : rules.identities.Find(Kind::Company, fund.companyId);
 	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, fund.venueId);
-	const std::optional<Place> target = PlaceOf(registry, rules, fund.targetSystemId);
+	const std::optional<Place> target = PlaceOf(rules, fund.targetSystemId);
 	if (government != fund.companyId.empty() || sponsor == entt::null || !pVenue || !target)
 		return Result::UnknownTarget;
 	if (!Directs(registry, rules, actor.id, fund.companyId, fund.regionId))
@@ -201,7 +198,7 @@ Result Funded(
 		return Result::WrongVenue;
 	// A target jump point of none is a gate site of the expedition's own (L11), made as it arrives.
 	const bool site = fund.targetJumpPoint.empty();
-	const std::optional<Place> origin = PlaceOf(registry, rules, pVenue->systemId);
+	const std::optional<Place> origin = PlaceOf(rules, pVenue->systemId);
 	if (!origin ||
 	    Space::Gates::FindGate(registry, FrameId(pVenue->systemId), fund.jumpPoint) == entt::null ||
 	    (site ? !ModelSite(*target->pSystem)
@@ -318,8 +315,7 @@ Result Launched(
 	// The flight quoted from the systems' positions, the terms frozen with it.
 	const std::string &originId = OriginOf(rules, expedition);
 	const double lightYears = glm::distance(
-	    PlaceOf(registry, rules, originId)->position,
-	    PlaceOf(registry, rules, expedition.targetSystemId)->position);
+	    PlaceOf(rules, originId)->position, PlaceOf(rules, expedition.targetSystemId)->position);
 	const double flight = lightYears * kHoursPerLightYear / rules.tuning.ftlMultiple /
 	                      rules.tuning.pacing * kMillisecondsPerHour;
 	if (!(flight < kMostFlightMilliseconds))
@@ -659,7 +655,7 @@ void Arrive(SimWorld &world, const ExpeditionRules &rules, entt::entity project)
 	entt::entity gate = Space::Gates::FindGate(registry, frame, expedition.targetJumpPoint);
 	if (gate == entt::null)
 	{
-		Space::Body site = *ModelSite(*PlaceOf(registry, rules, expedition.targetSystemId)->pSystem);
+		Space::Body site = *ModelSite(*PlaceOf(rules, expedition.targetSystemId)->pSystem);
 		const Space::GateSites *pSites = Space::SitesOf(registry, frame);
 		site.name = expedition.targetJumpPoint;
 		site.orbit.meanAnomalyAtEpoch +=

@@ -12,11 +12,13 @@ manifest_add_module(content
 		include/manifest/content/ContentIdentity.h
 		include/manifest/content/Definitions.h
 		include/manifest/content/PadPoles.h
+		include/manifest/content/Growth.h
 	SOURCES
 		src/Content.cpp
 		src/ContentIdentity.cpp
 		src/Definitions.cpp
 		src/PadPoles.cpp
+		src/Growth.cpp
 	TESTS
 		tests/ContentTests.cpp
 	PUBLIC_LIBRARIES

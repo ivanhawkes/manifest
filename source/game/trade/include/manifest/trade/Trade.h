@@ -259,6 +259,12 @@ void Quote(
 void Stagger(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 
+// Publishes the report of a venue the world has just made (L90) as it stands now, the next of it and
+// those before it the same, as Publish does every market's; nothing in a world that has published none.
+void PublishNew(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content,
+    const std::string &venueId);
+
 // Publishes every market's report as it stands now (World::Reports), the next of each and those before
 // it the same: the initial state's. Throws as Register does.
 void Publish(

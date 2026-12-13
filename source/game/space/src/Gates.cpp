@@ -261,8 +261,8 @@ std::optional<std::int64_t> Gates::TollThrough(const entt::registry &registry, e
 	const std::optional<Space::Exit> exit = Space::ExitThrough(
 	    *galaxy, registry, static_cast<std::size_t>(system - galaxy->systems.begin()),
 	    registry.get<Gate>(gate).jumpPoint);
-	if (!exit ||
-	    !m_lanes.HasStarSystem(Jettison::Sim::FrameId(galaxy->systems[exit->destination].name)))
+	if (!exit || !m_lanes.HasStarSystem(
+	                 Jettison::Sim::FrameId(galaxy->systems[exit->destination].name), registry))
 		return std::nullopt;
 	return exit->toll;
 }

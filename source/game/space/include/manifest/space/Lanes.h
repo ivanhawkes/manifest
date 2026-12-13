@@ -142,13 +142,14 @@ class LaneTravel
 	static LaneTravel &Attach(
 	    Jettison::Sim::SimWorld &world, const Jettison::Physics::PhysicsWorld &physics);
 
-	// The galaxy the lanes are; resolved, as reading one does. Until it is given, every EnterLane is
-	// refused.
-	void SetGalaxy(Space::Galaxy galaxy);
+	// The galaxy the lanes are; resolved, as reading one does. Read where it is, so one that grows is
+	// followed, and it outlives the world's last step. Until it is given, every EnterLane is refused.
+	void SetGalaxy(const Space::Galaxy &galaxy);
+	void SetGalaxy(Space::Galaxy &&galaxy) = delete;
 
 	const Space::Galaxy *Galaxy() const
 	{
-		return m_galaxy ? &*m_galaxy : nullptr;
+		return m_pGalaxy;
 	}
 
 	// A star system, for where its jump points are as an entity arrives. It has to be resolved;
@@ -156,7 +157,8 @@ class LaneTravel
 	// defined is refused.
 	void DefineStarSystem(Space::StarSystem system);
 
-	bool HasStarSystem(std::uint64_t system) const;
+	// Whether the system is defined, or generated in the registry (GeneratedSystem, L12).
+	bool HasStarSystem(std::uint64_t system, const entt::registry &registry) const;
 
   private:
 	explicit LaneTravel(const Jettison::Physics::PhysicsWorld &physics) : m_physics{physics}
@@ -168,7 +170,7 @@ class LaneTravel
 	void Arrive(Jettison::Sim::SimWorld &world) const;
 
 	const Jettison::Physics::PhysicsWorld &m_physics;
-	std::optional<Space::Galaxy> m_galaxy;
+	const Space::Galaxy *m_pGalaxy{nullptr};
 	Space::StarSystems m_systems;
 };
 } // namespace Manifest::Space

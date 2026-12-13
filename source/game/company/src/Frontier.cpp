@@ -22,6 +22,7 @@
 #include <jettison/sim/Snapshot.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/content/Growth.h>
 #include <manifest/space/Gates.h>
 #include <manifest/space/StarSystem.h>
 #include <manifest/trade/Trade.h>
@@ -56,9 +57,9 @@ constexpr double kFullTurn = 2.0 * std::numbers::pi;
 // scenario's first system with a jump point over a planet, so its ring's shape is defined already.
 struct Model
 {
-	const Space::Body *pStar{nullptr};
-	const Space::Body *pPlanet{nullptr};
-	const Space::Body *pGate{nullptr};
+	Space::Body star;
+	Space::Body planet;
+	Space::Body gate;
 };
 
 struct FrontierRules
@@ -81,7 +82,7 @@ std::optional<Model> ModelOf(const Content::ContentSet &content)
 			if (gate.kind == Space::BodyKind::JumpPoint && parent >= 0 &&
 			    system.bodies[static_cast<std::size_t>(parent)].kind == Space::BodyKind::Planet)
 				return Model{
-				    &system.bodies.front(), &system.bodies[static_cast<std::size_t>(parent)], &gate};
+				    system.bodies.front(), system.bodies[static_cast<std::size_t>(parent)], gate};
 		}
 	return std::nullopt;
 }
@@ -100,17 +101,15 @@ Space::Body Made(const Space::Body &model, std::string name, std::string parent,
 }
 
 
-// Where the next system is: beyond the farthest of the galaxy's and those generated from their middle,
-// by the edge, at the turn round it. Taken in name order, so the sums are the same after a load.
-glm::dvec3 EdgeOf(const entt::registry &registry, const FrontierRules &rules, double turn)
+// Where the next system is: beyond the farthest of the galaxy's, those generated too, from their
+// middle, by the edge, at the turn round it. Taken in name order, so the sums are the same after a
+// load.
+glm::dvec3 EdgeOf(const FrontierRules &rules, double turn)
 {
 	std::vector<std::pair<std::string, glm::dvec3>> systems;
-	systems.reserve(
-	    rules.content.galaxy.systems.size() + registry.view<const Space::GeneratedSystem>().size());
+	systems.reserve(rules.content.galaxy.systems.size());
 	for (const Space::GalaxySystem &system : rules.content.galaxy.systems)
 		systems.emplace_back(system.name, system.position);
-	for (const auto [holder, generated] : registry.view<const Space::GeneratedSystem>().each())
-		systems.emplace_back(generated.system.name, generated.position);
 	std::ranges::sort(systems, {}, &std::pair<std::string, glm::dvec3>::first);
 	glm::dvec3 middle{0.0};
 	for (const auto &[name, position] : systems)
@@ -136,25 +135,25 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 	    Jettison::Math::Random::FromKeys(world.Random().State().state, count);
 	const std::string name = "Frontier" + std::to_string(count);
 	Space::StarSystem system{.name = "System" + name, .bodies = {}};
-	system.bodies.push_back(Made(*model.pStar, "Star" + name, "", 0.0));
+	system.bodies.push_back(Made(model.star, "Star" + name, "", 0.0));
 	const auto planets = static_cast<std::uint32_t>(
 	    random.Range(1, static_cast<std::int32_t>(rules.tuning.mostPlanets)));
 	double distance =
-	    model.pPlanet->orbit.semiMajorAxis * (kInnermost + (kInnermostSpread * random.NextDouble()));
+	    model.planet.orbit.semiMajorAxis * (kInnermost + (kInnermostSpread * random.NextDouble()));
 	std::vector<Content::RegionDefinition> regions;
 	for (std::uint32_t at = 0; at < planets; ++at)
 	{
 		const std::string planet = name + static_cast<char>(kFirstPlanet + at);
 		Space::Body &made = system.bodies.emplace_back(Made(
-		    *model.pPlanet, "Planet" + planet, system.bodies.front().name,
+		    model.planet, "Planet" + planet, system.bodies.front().name,
 		    kFullTurn * random.NextDouble()));
 		made.orbit.semiMajorAxis = distance;
 		distance *= kOrbitRatio;
 		system.bodies.push_back(
-		    Made(*model.pGate, "Gate" + planet, "Planet" + planet, kFullTurn * random.NextDouble()));
+		    Made(model.gate, "Gate" + planet, "Planet" + planet, kFullTurn * random.NextDouble()));
 
 		Content::RegionDefinition &region = regions.emplace_back();
-		region.regionId = "Region" + planet;
+		region.regionId = Content::RegionOn("Planet" + planet);
 		region.planetId = "Planet" + planet;
 		region.health = kEmptyHealth;
 		region.happiness = kEmptyHappiness;
@@ -169,7 +168,7 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 	}
 
 	const std::uint64_t frame = FrameId(system.name);
-	const glm::dvec3 position = EdgeOf(registry, rules, kFullTurn * random.NextDouble());
+	const glm::dvec3 position = EdgeOf(rules, kFullTurn * random.NextDouble());
 	const entt::entity holder = registry.create();
 	registry.emplace<Jettison::Physics::RunTimeFrame>(holder, frame);
 	registry.emplace<Space::GeneratedSystem>(holder, std::move(system), position);
@@ -177,6 +176,7 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 	(void)rules.fleet.Gates().MakeGates(world, frame);
 	for (const Content::RegionDefinition &region : regions)
 		(void)World::CreateRegion(world, rules.identities, rules.content, region);
+	rules.identities.Grow(registry);
 	world.Events().Emit(
 	    World::Activity{.what = "frontier-generated", .companyId = {}, .placeId = "System" + name});
 }

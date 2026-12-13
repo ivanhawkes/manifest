@@ -36,6 +36,7 @@ constexpr std::uint64_t kTransitSteps = 2400;
 // A world as a game's start-up makes one: physics, then lane travel, both given the sample galaxy.
 struct Fixture
 {
+	Manifest::Space::Galaxy galaxy{AiTests::Sample()};
 	Jettison::Sim::SimWorld world{kStep, 7};
 	Jettison::Physics::PhysicsWorld &physics;
 	Manifest::Space::LaneTravel &lanes;
@@ -55,7 +56,7 @@ struct Fixture
 				lanes.DefineStarSystem(std::move(system));
 		}
 		if (withGalaxy)
-			lanes.SetGalaxy(AiTests::Sample());
+			lanes.SetGalaxy(galaxy);
 	}
 
 

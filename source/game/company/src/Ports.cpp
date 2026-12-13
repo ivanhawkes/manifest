@@ -42,9 +42,6 @@ struct PortRules
 	const Content::ContentSet &content;
 	const Content::PortTuning &tuning;
 	const Command::Requests &requests;
-
-	// The scenario's port sites, in its order.
-	std::vector<const Content::VenueDefinition *> sites{};
 	std::uint64_t deadlineSteps{0};
 	std::uint64_t workSteps{0};
 
@@ -386,20 +383,22 @@ void Advance(SimWorld &world, const PortRules &rules)
 	entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
 	const bool dayEnds = World::EndsPeriod(now, rules.daySteps);
-	for (const Content::VenueDefinition *pSite : rules.sites)
+	for (const Content::VenueDefinition &site : Content::SelectedScenario(rules.content).venues)
 	{
-		const entt::entity market = rules.identities.Require(Kind::Market, pSite->venueId);
+		if (site.site.empty())
+			continue;
+		const entt::entity market = rules.identities.Require(Kind::Market, site.venueId);
 		if (registry.all_of<World::Operation>(market))
 		{
 			if (dayEnds)
-				Operate(world, rules, *pSite, market);
+				Operate(world, rules, site, market);
 			continue;
 		}
 		auto *pConstruction = registry.try_get<World::Construction>(market);
 		if (!pConstruction)
 		{
-			if (Unbuilt(registry, rules, *pSite))
-				BuildPublic(world, rules, *pSite, market);
+			if (Unbuilt(registry, rules, site))
+				BuildPublic(world, rules, site, market);
 			continue;
 		}
 		if (pConstruction->phase == PortPhase::Built)
@@ -417,7 +416,7 @@ void Advance(SimWorld &world, const PortRules &rules)
 			pConstruction->begun = now;
 		}
 		if (pConstruction->phase == PortPhase::Working && now - pConstruction->begun >= rules.workSteps)
-			Build(world, rules, *pSite, market);
+			Build(world, rules, site, market);
 	}
 }
 
@@ -430,11 +429,13 @@ std::uint64_t AdvanceNext(const SimWorld &world, const PortRules &rules)
 	const entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
 	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
-	for (const Content::VenueDefinition *pSite : rules.sites)
+	for (const Content::VenueDefinition &site : Content::SelectedScenario(rules.content).venues)
 	{
-		if (registry.all_of<World::Operation>(rules.identities.Require(Kind::Market, pSite->venueId)))
+		if (site.site.empty())
+			continue;
+		if (registry.all_of<World::Operation>(rules.identities.Require(Kind::Market, site.venueId)))
 			next = std::min(next, World::LastStepOf(now, rules.daySteps));
-		else if (Unbuilt(registry, rules, *pSite))
+		else if (Unbuilt(registry, rules, site))
 			return now;
 	}
 	for (const auto [market, construction] : world.Registry().view<const World::Construction>().each())
@@ -621,9 +622,6 @@ void RegisterPorts(
 {
 	auto rules =
 	    std::make_shared<PortRules>(identities, fleet, content, content.tuning.ports, requests);
-	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
-		if (!venue.site.empty())
-			rules->sites.push_back(&venue);
 	const std::uint64_t daySteps =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps;
 	rules->deadlineSteps = daySteps * content.tuning.ports.deadlineDays;

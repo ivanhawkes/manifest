@@ -36,6 +36,12 @@ entt::entity CreateRegion(
     Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content,
     const Content::RegionDefinition &region);
 
+// One venue as CreateInitialState creates each of the scenario's: what a port site of a generated
+// system is created as too (L90). Throws std::invalid_argument for a world that already holds it.
+void CreateVenue(
+    Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content,
+    const Content::VenueDefinition &venue);
+
 // The ID of the principal who directs the region's governor: empty for a governor no player directs,
 // an AI's; none for a region no one governs, or governed by an organisation the world does not hold.
 std::optional<std::string_view> DirectorOf(

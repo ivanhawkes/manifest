@@ -48,6 +48,7 @@ constexpr Transit::MotionProfile kCoasting{20000.0f, 20.0f, 5000.0f, 0.25f};
 // galaxy's systems.
 struct Fixture
 {
+	Manifest::Space::Galaxy galaxy{AiTests::Sample()};
 	Jettison::Sim::SimWorld world{kStep, 7};
 	Jettison::Physics::PhysicsWorld &physics;
 	Manifest::Space::LaneTravel &lanes;
@@ -68,7 +69,7 @@ struct Fixture
 			lanes.DefineStarSystem(system);
 			cruises.DefineStarSystem(system);
 		}
-		lanes.SetGalaxy(AiTests::Sample());
+		lanes.SetGalaxy(galaxy);
 	}
 
 

@@ -40,6 +40,7 @@
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/FromContent.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -2337,17 +2338,18 @@ void RegisterTypes()
 }
 
 
-void Register(
-    SimWorld &world, Command::Requests &requests, World::Identities &identities,
+namespace
+{
+Rules MakeRules(
+    const SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
-	auto rules = std::make_shared<Rules>(requests, identities, content);
+	Rules rules(requests, identities, content);
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
-		rules->venues.push_back(venue.venueId);
-		rules->haulers.push_back(
-		    venue.haulersPerGood.value_or(content.tuning.autopilot.haulersPerGood));
+		rules.venues.push_back(venue.venueId);
+		rules.haulers.push_back(venue.haulersPerGood.value_or(content.tuning.autopilot.haulersPerGood));
 	}
 	for (const Content::ItemSelection &selection : scenario.items)
 	{
@@ -2357,15 +2359,15 @@ void Register(
 		// A licensed item is never a policy's trade (W22b), whoever holds the licence.
 		if (pItem->licensed)
 			continue;
-		rules->items.push_back(
+		rules.items.push_back(
 		    {selection.itemId, Content::UnitsPerTote(*pItem),
 		     pItem->density * pItem->packFactor / static_cast<double>(Core::kTotesPerIbc)});
 	}
-	rules->feeBps = content.tuning.market.listingFeeBps;
+	rules.feeBps = content.tuning.market.listingFeeBps;
 	const World::Periods periods =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
-	rules->turnSteps = periods.turnSteps;
-	rules->daySteps = periods.daySteps;
+	rules.turnSteps = periods.turnSteps;
+	rules.daySteps = periods.daySteps;
 	const auto hours = [&](double count)
 	{
 		return Jettison::Time::StepsFor(
@@ -2373,18 +2375,29 @@ void Register(
 		           Jettison::Time::StepRounding::Nearest)
 		    .value();
 	};
-	rules->cutLossSteps = hours(content.tuning.autopilot.cutLossHours);
+	rules.cutLossSteps = hours(content.tuning.autopilot.cutLossHours);
 	const auto handicap = [&](const Content::HandicapTuning &tuning)
 	{
 		return Rules::Handicap{
 		    hours(tuning.dockedHours), hours(tuning.choosingHours), hours(tuning.biddingHours),
 		    tuning.lotShare};
 	};
-	rules->players = handicap(content.tuning.autopilot.players);
-	rules->world = handicap(content.tuning.autopilot.world);
-	rules->graceSteps =
-	    static_cast<std::uint64_t>(content.tuning.charges.seizureGraceDays) * rules->daySteps;
+	rules.players = handicap(content.tuning.autopilot.players);
+	rules.world = handicap(content.tuning.autopilot.world);
+	rules.graceSteps =
+	    static_cast<std::uint64_t>(content.tuning.charges.seizureGraceDays) * rules.daySteps;
+	return rules;
+}
+} // namespace
 
+
+void Register(
+    SimWorld &world, Command::Requests &requests, World::Identities &identities,
+    const Content::ContentSet &content)
+{
+	const World::FromContent<Rules> rules{
+	    identities, [&world, &requests, &identities, &content]
+	    { return MakeRules(world, requests, identities, content); }};
 	requests.Register<Set>(
 	    std::string{kSet}, kVersion, Command::ActorKind::Principal,
 	    [&identities](SimWorld &on, const Actor &actor, const Set &set)

@@ -4,6 +4,7 @@ manifest_add_module(world
 	DEPENDS
 		content
 	HEADERS
+		include/manifest/world/FromContent.h
 		include/manifest/world/Identities.h
 		include/manifest/world/Markets.h
 		include/manifest/world/Periods.h

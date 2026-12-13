@@ -126,21 +126,25 @@ class Game final : public Jettison::Host::Game
 	{
 		m_pIdentities = &World::RegisterWorld(world);
 		m_pRequests = &Command::RegisterRequests(world, *m_pIdentities);
-		m_pFleet = &Travel::Register(world, *m_pRequests, *m_pIdentities, m_content);
-		Company::RegisterCommands(world, *m_pRequests, *m_pIdentities, *m_pFleet, m_content);
-		Trade::Register(world, *m_pRequests, *m_pIdentities, m_content);
-		Policy::Register(world, *m_pRequests, *m_pIdentities, m_content);
-		Procurement::Register(world, *m_pRequests, *m_pIdentities, m_content);
+
+		// The world's own, which grows as its frontier does (L12).
+		const Content::ContentSet &content = m_pIdentities->SetContent(m_content);
+		m_pFleet = &Travel::Register(world, *m_pRequests, *m_pIdentities, content);
+		Company::RegisterCommands(world, *m_pRequests, *m_pIdentities, *m_pFleet, content);
+		Trade::Register(world, *m_pRequests, *m_pIdentities, content);
+		Policy::Register(world, *m_pRequests, *m_pIdentities, content);
+		Procurement::Register(world, *m_pRequests, *m_pIdentities, content);
 	}
 
 
 	void CreateInitialState(Jettison::Sim::SimWorld &world) override
 	{
-		World::CreateInitialState(world, *m_pIdentities, m_content);
+		const Content::ContentSet &content = m_pFleet->Content();
+		World::CreateInitialState(world, *m_pIdentities, content);
 		Travel::OpenStations(world, *m_pFleet);
-		Trade::Quote(world, *m_pIdentities, m_content);
-		Trade::Stagger(world, *m_pIdentities, m_content);
-		Policy::ProvisionTraders(world, *m_pRequests, *m_pIdentities, m_content);
+		Trade::Quote(world, *m_pIdentities, content);
+		Trade::Stagger(world, *m_pIdentities, content);
+		Policy::ProvisionTraders(world, *m_pRequests, *m_pIdentities, content);
 	}
 
 

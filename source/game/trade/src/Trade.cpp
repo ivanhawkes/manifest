@@ -37,6 +37,7 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Pricing.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/FromContent.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
@@ -146,6 +147,9 @@ struct Rules
 
 	// The venues in the scenario's order.
 	std::vector<std::string> venueOrder;
+
+	// The first of them that the scenario opens with, before any its world generated (L90).
+	std::size_t authored{0};
 	std::uint64_t lifeSteps{0};
 	std::uint64_t turnSteps{0};
 	std::uint64_t windowSteps{0};
@@ -155,8 +159,6 @@ struct Rules
 	std::uint64_t reportSteps{0};
 	std::size_t olderReports{0};
 
-	// The scenario's venues, by ID, for the reports of their markets.
-	std::map<std::string, const Content::VenueDefinition *, std::less<>> definitions;
 	int feeBps{0};
 	int spreadBps{0};
 
@@ -213,12 +215,12 @@ void SetRecipe(
 const Good *GoodAt(const Rules &rules, const std::string &venueId, const std::string &itemId);
 
 
-std::shared_ptr<const Rules> MakeRules(
+Rules MakeRules(
     const SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
-	auto rules = std::make_shared<Rules>(identities);
-	rules->pContent = &content;
+	Rules rules(identities);
+	rules.pContent = &content;
 
 	std::map<std::string, const Core::ItemNode *, std::less<>> items;
 	for (const Content::ItemSelection &selection : scenario.items)
@@ -226,15 +228,15 @@ std::shared_ptr<const Rules> MakeRules(
 		const Core::ItemNode *pItem = Content::FindItem(content, selection.itemId);
 		JETTISON_VERIFY(pItem != nullptr);
 		items.emplace(selection.itemId, pItem);
-		rules->unitsPerTote.emplace(selection.itemId, Content::UnitsPerTote(*pItem));
+		rules.unitsPerTote.emplace(selection.itemId, Content::UnitsPerTote(*pItem));
 		const std::optional<Decimal> base = Core::BasePrice(pItem->basePrice);
 		JETTISON_VERIFY(base.has_value());
-		rules->basePrices.emplace(selection.itemId, base->Raw());
+		rules.basePrices.emplace(selection.itemId, base->Raw());
 	}
 
 	for (const Content::RegionDefinition &region : scenario.regions)
 	{
-		Economy &economy = rules->economies.emplace_back();
+		Economy &economy = rules.economies.emplace_back();
 		economy.regionId = region.regionId;
 		for (const Content::VenueDefinition &venue : scenario.venues)
 		{
@@ -248,7 +250,7 @@ std::shared_ptr<const Rules> MakeRules(
 				{
 					Row &row = economy.made.emplace_back(venue.venueId, entry.itemId, entry.production);
 					if (!entry.recipeId.empty())
-						SetRecipe(row, *rules, content.tuning, entry.recipeId);
+						SetRecipe(row, rules, content.tuning, entry.recipeId);
 					for (const Content::RankedSkill &skill : content.tuning.ranks.skills)
 						if (std::ranges::find(
 						        skill.items, entry.itemId, &Content::ItemSelection::itemId) !=
@@ -293,16 +295,16 @@ std::shared_ptr<const Rules> MakeRules(
 	}
 	for (const Content::NeedDefinition &need : content.tuning.needs)
 	{
-		Need &rule = rules->needs.emplace_back(
-		    need.needId, need.weight, need.healthLost, need.perThousandPerDay);
+		Need &rule =
+		    rules.needs.emplace_back(need.needId, need.weight, need.healthLost, need.perThousandPerDay);
 		for (const Content::ItemSelection &item : need.items)
 			if (items.contains(item.itemId))
 				rule.items.push_back(item.itemId);
 	}
-	rules->intervalSeconds = content.tuning.economy.intervalSeconds;
-	rules->wageTax = content.tuning.economy.wageTax;
-	rules->production = content.tuning.production;
-	rules->condition = content.tuning.condition;
+	rules.intervalSeconds = content.tuning.economy.intervalSeconds;
+	rules.wageTax = content.tuning.economy.wageTax;
+	rules.production = content.tuning.production;
+	rules.condition = content.tuning.condition;
 
 	// The whole market's scarcity (Core::MarketPrice), then each venue's own making and needing,
 	// up to kLocalBias of it either way: a venue that only makes a good prices it lowest, one that only
@@ -316,15 +318,17 @@ std::shared_ptr<const Rules> MakeRules(
 			demand[entry.itemId] += entry.demand;
 		}
 	std::map<std::string, double, std::less<>> marketPrices;
-	for (const auto &[itemId, base] : rules->basePrices)
+	for (const auto &[itemId, base] : rules.basePrices)
 		marketPrices.emplace(
 		    itemId,
 		    Core::MarketPrice(Decimal::FromRaw(base), supply[itemId], demand[itemId]).ToDouble());
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
-		Venue &hosted = rules->venues[venue.venueId];
-		rules->venueOrder.push_back(venue.venueId);
-		rules->definitions.emplace(venue.venueId, &venue);
+		Venue &hosted = rules.venues[venue.venueId];
+		rules.venueOrder.push_back(venue.venueId);
+		if (std::ranges::find(scenario.systems, venue.systemId, &Content::SystemDefinition::systemId) !=
+		    scenario.systems.end())
+			++rules.authored;
 		for (const Content::MarketEntry &entry : venue.market)
 		{
 			const double own = entry.production + entry.demand;
@@ -334,7 +338,7 @@ std::shared_ptr<const Rules> MakeRules(
 			JETTISON_VERIFY(local.has_value());
 			hosted.goods.push_back(
 			    {entry.itemId, *local, std::max<std::uint64_t>(entry.stock, 1),
-			     rules->unitsPerTote.at(entry.itemId)});
+			     rules.unitsPerTote.at(entry.itemId)});
 		}
 		for (std::size_t at = 0; at < hosted.goods.size(); ++at)
 			hosted.goodIndex.emplace(hosted.goods[at].itemId, at);
@@ -343,34 +347,35 @@ std::shared_ptr<const Rules> MakeRules(
 	const World::MarketSteps market = World::MarketStepsOf(world.FixedStep(), content.tuning.market);
 	const World::Periods periods =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
-	rules->lifeSteps = market.lifeSteps;
-	rules->turnSteps = periods.turnSteps;
-	rules->daySteps = periods.daySteps;
-	rules->windowSteps = market.windowSteps;
-	rules->reportSteps = market.reportSteps;
-	rules->olderReports = market.olderReports;
-	rules->feeBps = content.tuning.market.listingFeeBps;
-	rules->spreadBps = content.tuning.brokers.spreadBps;
+	rules.lifeSteps = market.lifeSteps;
+	rules.turnSteps = periods.turnSteps;
+	rules.daySteps = periods.daySteps;
+	rules.windowSteps = market.windowSteps;
+	rules.reportSteps = market.reportSteps;
+	rules.olderReports = market.olderReports;
+	rules.feeBps = content.tuning.market.listingFeeBps;
+	rules.spreadBps = content.tuning.brokers.spreadBps;
 
 	// A good priced at nothing where it is wanted (a base price of 0, valid for one no broker quotes)
 	// is no household's optional want: nothing sells it at a price to want it at.
-	for (Economy &economy : rules->economies)
+	for (Economy &economy : rules.economies)
 		std::erase_if(
 		    economy.wanted,
-		    [&](const Row &row) { return GoodAt(*rules, row.venueId, row.itemId) == nullptr; });
-	for (Economy &economy : rules->economies)
+		    [&](const Row &row) { return GoodAt(rules, row.venueId, row.itemId) == nullptr; });
+	for (Economy &economy : rules.economies)
 		for (Row &row : economy.made)
-			row.planned = Planned(*rules, row, kPlannedRuns);
+			row.planned = Planned(rules, row, kPlannedRuns);
 	return rules;
 }
 
 
-// A world's rules, in its registry's context: made once from its content and identities and shared by
-// its systems, commands, buyers and pricers. Not saved: a world just loaded makes them again when next
-// asked, and a different content or identities makes them afresh.
+// A world's rules, in its registry's context: made from its content and identities, again as the world
+// grows its content (World::Identities::Grow), and shared by its systems, commands, buyers and pricers.
+// Not saved: a world just loaded makes them again when next asked, and a different content or
+// identities makes them afresh.
 struct Compiled
 {
-	std::shared_ptr<const Rules> rules;
+	World::FromContent<Rules> rules;
 };
 
 
@@ -413,7 +418,7 @@ std::optional<std::string> Unobserved(const entt::registry &loaded, std::uint64_
 }
 
 
-std::shared_ptr<const Rules> RulesOf(
+World::FromContent<Rules> RulesOf(
     SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
 	auto &context = world.Registry().ctx();
@@ -421,7 +426,8 @@ std::shared_ptr<const Rules> RulesOf(
 	    pCompiled && pCompiled->rules->pContent == &content &&
 	    &pCompiled->rules->identities == &identities)
 		return pCompiled->rules;
-	std::shared_ptr<const Rules> rules = MakeRules(world, identities, content);
+	World::FromContent<Rules> rules{
+	    identities, [&world, &identities, &content] { return MakeRules(world, identities, content); }};
 	context.insert_or_assign(Compiled{rules});
 	return rules;
 }
@@ -1195,8 +1201,8 @@ Result ReportBought(SimWorld &world, const Rules &rules, const Actor &actor, con
 	const std::string company = CompanyOf(registry, actor);
 	if (company.empty() || company != buy.companyId)
 		return Result::NotAuthorised;
-	const auto venue = rules.definitions.find(buy.venueId);
-	if (venue == rules.definitions.end())
+	const Content::VenueDefinition *pVenue = Content::FindVenue(*rules.pContent, buy.venueId);
+	if (!pVenue)
 		return Result::UnknownTarget;
 
 	// A docked ship reads the market live already.
@@ -1214,7 +1220,7 @@ Result ReportBought(SimWorld &world, const Rules &rules, const Actor &actor, con
 	ledger.Commit();
 
 	World::Report report =
-	    Capture(registry, rules.identities, *venue->second, world.Clock().Step(), rules.windowSteps);
+	    Capture(registry, rules.identities, *pVenue, world.Clock().Step(), rules.windowSteps);
 	report.source = World::Source::Bought;
 	auto &bought =
 	    registry.get_or_emplace<World::BoughtReports>(rules.identities.Require(Kind::Company, company))
@@ -3088,16 +3094,17 @@ void EconomySkip(SimWorld &world, const Rules &rules, std::uint64_t passed)
 
 const Content::VenueDefinition &DefinitionOf(const Rules &rules, std::string_view venueId)
 {
-	const auto definition = rules.definitions.find(venueId);
-	JETTISON_VERIFY(definition != rules.definitions.end());
-	return *definition->second;
+	const Content::VenueDefinition *pVenue = Content::FindVenue(*rules.pContent, venueId);
+	JETTISON_VERIFY(pVenue != nullptr);
+	return *pVenue;
 }
 
 
-// The step within each report delay a venue's report is taken at, spread evenly over it.
+// The step within each report delay a venue's report is taken at, the scenario's own spread evenly over
+// it and each the world generated at one of theirs in turn, so none of theirs moves as the world grows.
 std::uint64_t ReportSlot(const Rules &rules, std::size_t venue)
 {
-	return venue * rules.reportSteps / rules.venueOrder.size();
+	return venue % rules.authored * rules.reportSteps / rules.authored;
 }
 
 
@@ -3217,7 +3224,7 @@ void RegisterTypes()
 
 Buyer MakeBuyer(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
+	const World::FromContent<Rules> rules = RulesOf(world, identities, content);
 	return [rules](
 	           SimWorld &on, const std::string &companyId, const std::string &venueId,
 	           const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)
@@ -3229,7 +3236,7 @@ void Register(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
+	const World::FromContent<Rules> rules = RulesOf(world, identities, content);
 	(void)World::BooksOf(world.Registry());
 	world.AddLoadCheck(
 	    [rules, fixedStep = world.FixedStep()](
@@ -3412,6 +3419,39 @@ void Stagger(SimWorld &world, World::Identities &identities, const Content::Cont
 }
 
 
+namespace
+{
+// The venue's report as it stands now in its place among the others', the next of it and those before
+// it the same.
+void AddReport(
+    const SimWorld &world, const Rules &rules, World::Reports &reports, const std::string &venueId)
+{
+	World::Report report = Capture(
+	    world.Registry(), rules.identities, DefinitionOf(rules, venueId), world.Clock().Step(),
+	    rules.windowSteps);
+	report.source = World::Source::Published;
+	const auto insert = [&](std::vector<World::Report> &among, std::size_t count)
+	{
+		among.insert(
+		    std::ranges::lower_bound(among, venueId, {}, &World::Report::venueId), count, report);
+	};
+	insert(reports.reports, 1);
+	insert(reports.pending, 1);
+	insert(reports.older, rules.olderReports);
+}
+} // namespace
+
+
+void PublishNew(
+    SimWorld &world, World::Identities &identities, const Content::ContentSet &content,
+    const std::string &venueId)
+{
+	const auto rules = RulesOf(world, identities, content);
+	for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
+		AddReport(world, *rules, reports, venueId);
+}
+
+
 void Publish(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
 	const auto rules = RulesOf(world, identities, content);
@@ -3421,17 +3461,7 @@ void Publish(SimWorld &world, World::Identities &identities, const Content::Cont
 	    held.begin() == held.end() ? registry.create() : *held.begin());
 	reports.windowSteps = rules->windowSteps;
 	for (const std::string &venueId : rules->venueOrder)
-	{
-		reports.reports.push_back(Capture(
-		    registry, identities, DefinitionOf(*rules, venueId), world.Clock().Step(),
-		    rules->windowSteps));
-		reports.reports.back().source = World::Source::Published;
-	}
-	std::ranges::sort(reports.reports, {}, &World::Report::venueId);
-	reports.pending = reports.reports;
-	reports.older.clear();
-	for (const World::Report &report : reports.reports)
-		reports.older.insert(reports.older.end(), rules->olderReports, report);
+		AddReport(world, *rules, reports, venueId);
 }
 
 
@@ -3517,7 +3547,7 @@ std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules, std:
 
 Pricer MakePricer(SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
+	const World::FromContent<Rules> rules = RulesOf(world, identities, content);
 	return {
 	    [rules](SimWorld &on, std::string_view venueId, std::string_view itemId)
 	    {

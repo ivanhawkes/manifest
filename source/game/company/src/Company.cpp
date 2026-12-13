@@ -35,6 +35,7 @@
 #include <manifest/effects/ShipStats.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/FromContent.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -153,12 +154,12 @@ struct Rules
 	const Travel::Fleet &fleet;
 	const Content::ContentSet &content;
 	const Content::ScenarioDefinition &scenario;
+	World::FromContent<std::map<std::string, int, std::less<>>> connections;
 	const Core::EffectCatalogue &catalogue = Core::EffectCatalogue::Default();
 	std::map<std::string, const Core::ItemNode *, std::less<>> items;
 	std::map<std::string, const Content::ShipClassSpec *, std::less<>> hulls;
 	std::map<std::string, const Core::SkillNode *, std::less<>> skills;
 	std::map<std::string, const Content::OfferDefinition *, std::less<>> offers;
-	std::map<std::string, int, std::less<>> connections;
 	double oxygenPerTote{0.0};
 	double cartridgesPerTote{0.0};
 	double reactionMassPerTote{0.0};
@@ -364,7 +365,7 @@ std::string StartOf(const entt::registry &registry, const Rules &rules)
 	for (const std::string &venueId : venues)
 	{
 		if (rules.fleet.FreePad(registry, venueId, scenario.starterHull) == entt::null ||
-		    Connected(registry, venueId) >= rules.connections.at(venueId))
+		    Connected(registry, venueId) >= rules.connections->at(venueId))
 			continue;
 		const std::string &planetId = planetOf.at(venueId);
 		const auto out = gates.find(planetId);
@@ -401,7 +402,7 @@ Result Provisioned(SimWorld &world, Rules &rules, const Provision &provision)
 	const entt::entity pad = rules.fleet.FreePad(registry, venueId, rules.scenario.starterHull);
 	if (pad == entt::null)
 		return Result::NoPadFree;
-	if (Connected(registry, venueId) >= rules.connections.at(venueId))
+	if (Connected(registry, venueId) >= rules.connections->at(venueId))
 		return Result::NoServiceFree;
 
 	const std::string companyId = identities.MustIssue(Kind::Company);
@@ -474,7 +475,7 @@ Result Claimed(SimWorld &world, Rules &rules, const Actor &actor, const Claim &c
 	    world, rules, rules.identities.MustIssue(Kind::Ship),
 	    DefaultShipName(registry.get<const World::Company>(company).displayName, ships + 1), companyId,
 	    grant->hullId, grant->venueId, pad,
-	    Connected(registry, grant->venueId) < rules.connections.at(grant->venueId));
+	    Connected(registry, grant->venueId) < rules.connections->at(grant->venueId));
 	return Result::Succeeded;
 }
 
@@ -1284,7 +1285,7 @@ void Breathe(entt::registry &registry, const Rules &rules, double step)
 		World::LifeSupport &lifeSupport = registry.get<World::LifeSupport>(ship);
 		const World::Ship &record = registry.get<const World::Ship>(ship);
 		if (lifeSupport.connectedTo.empty() && !record.dockedAt.empty())
-			if (int &taken = connected[record.dockedAt]; taken < rules.connections.at(record.dockedAt))
+			if (int &taken = connected[record.dockedAt]; taken < rules.connections->at(record.dockedAt))
 			{
 				lifeSupport.connectedTo = record.dockedAt;
 				++taken;
@@ -1316,7 +1317,7 @@ std::uint64_t BreatheNext(const SimWorld &world, const Rules &rules)
 	for (const auto [ship, lifeSupport, record] :
 	     registry.view<const World::LifeSupport, const World::Ship>().each())
 		if (lifeSupport.connectedTo.empty() && !record.dockedAt.empty() &&
-		    connected[record.dockedAt] < rules.connections.at(record.dockedAt))
+		    connected[record.dockedAt] < rules.connections->at(record.dockedAt))
 			return world.Clock().Step();
 	return std::numeric_limits<std::uint64_t>::max();
 }
@@ -1827,7 +1828,16 @@ void RegisterCommands(
     const Content::ContentSet &content)
 {
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
-	auto rules = std::make_shared<Rules>(identities, fleet, content, scenario);
+	const auto connections = [&scenario]
+	{
+		std::map<std::string, int, std::less<>> byVenue;
+		for (const Content::VenueDefinition &venue : scenario.venues)
+			byVenue.emplace(venue.venueId, venue.lifeSupportCapacity);
+		return byVenue;
+	};
+	auto rules = std::make_shared<Rules>(
+	    identities, fleet, content, scenario,
+	    World::FromContent{identities, std::function{connections}});
 	rules->periods = World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	for (const Content::ItemSelection &selection : scenario.items)
 	{
@@ -1857,8 +1867,6 @@ void RegisterCommands(
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
 	identities.SetRegionPrice(content.tuning.company.regionPrice);
 	identities.SetCorruptionBands(content.tuning.procurement.corruptionBands);
-	for (const Content::VenueDefinition &venue : scenario.venues)
-		rules->connections.emplace(venue.venueId, venue.lifeSupportCapacity);
 
 	// Content holds both to items of the game mode traded in their units.
 	const auto perTote = [&content](const std::string &itemId)

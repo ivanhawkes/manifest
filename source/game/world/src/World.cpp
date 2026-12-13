@@ -159,6 +159,37 @@ entt::entity CreateRegion(
 }
 
 
+void CreateVenue(
+    Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content,
+    const Content::VenueDefinition &venue)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity broker = CreateOrRefuse(world, identities, Kind::Broker, venue.venueId);
+	registry.emplace<Broker>(broker, venue.operatorId);
+	Stock &stock = registry.emplace<Stock>(broker);
+	for (const Content::MarketEntry &entry : venue.market)
+		if (entry.stock > 0)
+			stock.holdings.push_back({venue.venueId, entry.itemId, entry.stock, 0});
+	std::ranges::sort(stock.holdings, {}, &Holding::itemId);
+	// A port site's broker has nothing to make a market in (L05).
+	CreateAccount(
+	    world, identities, Kind::BrokerAccount, venue.venueId,
+	    venue.site.empty() ? Content::SelectedScenario(content).brokerTreasury.value_or(
+	                             content.tuning.brokers.treasury)
+	                       : 0);
+	CreateAccount(world, identities, Kind::VenueAccount, venue.venueId, 0);
+	const entt::entity market = CreateOrRefuse(world, identities, Kind::Market, venue.venueId);
+	registry.emplace<Sales>(market);
+	Fees &fees = registry.emplace<Fees>(
+	    market, std::vector<ClassFees>{}, content.tuning.charges.berthFeePerOccupantHour,
+	    content.tuning.charges.arrearsRateBps);
+	for (const Content::ClassChargesTuning &charged : content.tuning.charges.padClasses)
+		fees.classes.push_back({charged.padClass, charged.dockingFee, charged.berthFeePerHour});
+	std::ranges::sort(fees.classes, {}, &ClassFees::padClass);
+	registry.emplace<Pricing>(market, kDefaultLevelBps);
+}
+
+
 void CreateInitialState(
     Jettison::Sim::SimWorld &world, Identities &identities, const Content::ContentSet &content)
 {
@@ -174,29 +205,7 @@ void CreateInitialState(
 	for (const Content::RegionDefinition &region : scenario.regions)
 		(void)CreateRegion(world, identities, content, region);
 	for (const Content::VenueDefinition &venue : scenario.venues)
-	{
-		const entt::entity broker = CreateOrRefuse(world, identities, Kind::Broker, venue.venueId);
-		registry.emplace<Broker>(broker, venue.operatorId);
-		Stock &stock = registry.emplace<Stock>(broker);
-		for (const Content::MarketEntry &entry : venue.market)
-			if (entry.stock > 0)
-				stock.holdings.push_back({venue.venueId, entry.itemId, entry.stock, 0});
-		std::ranges::sort(stock.holdings, {}, &Holding::itemId);
-		// A port site's broker has nothing to make a market in (L05).
-		CreateAccount(
-		    world, identities, Kind::BrokerAccount, venue.venueId,
-		    venue.site.empty() ? scenario.brokerTreasury.value_or(content.tuning.brokers.treasury) : 0);
-		CreateAccount(world, identities, Kind::VenueAccount, venue.venueId, 0);
-		const entt::entity market = CreateOrRefuse(world, identities, Kind::Market, venue.venueId);
-		registry.emplace<Sales>(market);
-		Fees &fees = registry.emplace<Fees>(
-		    market, std::vector<ClassFees>{}, content.tuning.charges.berthFeePerOccupantHour,
-		    content.tuning.charges.arrearsRateBps);
-		for (const Content::ClassChargesTuning &charged : content.tuning.charges.padClasses)
-			fees.classes.push_back({charged.padClass, charged.dockingFee, charged.berthFeePerHour});
-		std::ranges::sort(fees.classes, {}, &ClassFees::padClass);
-		registry.emplace<Pricing>(market, kDefaultLevelBps);
-	}
+		CreateVenue(world, identities, content, venue);
 }
 
 

@@ -30,6 +30,7 @@
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
 #include <manifest/content/PadPoles.h>
+#include <manifest/content/Growth.h>
 
 using namespace Manifest::Content;
 using Jettison::Serialise::FormatError;
@@ -1828,4 +1829,81 @@ TEST_CASE("An item, a hull and a venue are found by ID, and the selected scenari
 	REQUIRE(pVenue != nullptr);
 	CHECK(pVenue->venueId == venueId);
 	CHECK(FindVenue(content, "VenueNothing") == nullptr);
+}
+
+
+TEST_CASE(
+    "A content set grows by the systems a world generates, in their order, and by their port sites")
+{
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"base", kModDirectory});
+	Jettison::Sim::DefinitionRegistry registry{files};
+	const ContentSet base = LoadScenario(registry, "stargates");
+	ContentSet content = base;
+	const ScenarioDefinition &scenario = SelectedScenario(content);
+	const auto model = std::ranges::find_if(
+	    scenario.venues, [](const VenueDefinition &venue) { return !venue.site.empty(); });
+	REQUIRE(model != scenario.venues.end());
+	const VenueDefinition site = *model;
+
+	// Two systems as the scenario's first is, a station over each one's planet, the tenth given first.
+	const auto generated = [&](const std::string &count, double x)
+	{
+		const Manifest::Space::StarSystem &first = base.systems.front();
+		const auto of = [&](Manifest::Space::BodyKind kind)
+		{ return *std::ranges::find(first.bodies, kind, &Manifest::Space::Body::kind); };
+		Manifest::Space::Body star = of(Manifest::Space::BodyKind::Star);
+		Manifest::Space::Body planet = of(Manifest::Space::BodyKind::Planet);
+		Manifest::Space::Body station = of(Manifest::Space::BodyKind::Station);
+		star.name = "StarFrontier" + count;
+		planet.name = "PlanetFrontier" + count + "B";
+		planet.parent = star.name;
+		station.name = "VenueFrontier" + count + "B";
+		station.parent = planet.name;
+		for (Manifest::Space::Body *pBody : {&star, &planet, &station})
+			pBody->parentIndex = -1;
+		return Manifest::Space::GeneratedSystem{
+		    {"SystemFrontier" + count, {star, planet, station}}, {x, 0.0, 0.0}};
+	};
+	const std::vector<Manifest::Space::GeneratedSystem> both{
+	    generated("10", 90.0), generated("2", 80.0)};
+	Grow(content, GrownBy(base, both));
+
+	REQUIRE(content.systems.size() == base.systems.size() + 2);
+	REQUIRE(content.galaxy.systems.size() == content.systems.size());
+	for (std::size_t at = 0; at < content.systems.size(); ++at)
+		CHECK(content.systems[at].name == content.galaxy.systems[at].name);
+	CHECK(content.galaxy.Find("SystemFrontier2") == static_cast<int>(base.systems.size()));
+	CHECK(content.galaxy.systems.back().position.x == 90.0);
+	CHECK(content.systems.back().bodies[1].parentIndex == 0);
+	CHECK(content.systems.back().bodies[2].parentIndex == 1);
+
+	REQUIRE(scenario.venues.size() == SelectedScenario(base).venues.size() + 2);
+	CHECK(scenario.venues.back().venueId == "VenueFrontier10B");
+	const VenueDefinition *pVenue = FindVenue(content, "VenueFrontier2B");
+	REQUIRE(pVenue != nullptr);
+	CHECK(pVenue->systemId == "SystemFrontier2");
+	CHECK(pVenue->planetId == "PlanetFrontier2B");
+	CHECK(pVenue->site == "RegionFrontier2B");
+	CHECK(pVenue->operatorId.empty());
+	REQUIRE(pVenue->regions.size() == 1);
+	CHECK(pVenue->regions.front().regionId == "RegionFrontier2B");
+	CHECK(pVenue->layout == site.layout);
+	CHECK(pVenue->lifeSupportCapacity == site.lifeSupportCapacity);
+	CHECK(pVenue->market.empty());
+
+	// Grown again by fewer it holds fewer, and by a system that does not resolve it is refused.
+	Grow(content, GrownBy(base, {generated("2", 80.0)}));
+	CHECK(content.galaxy.Find("SystemFrontier10") == -1);
+	CHECK(FindVenue(content, "VenueFrontier10B") == nullptr);
+	Manifest::Space::GeneratedSystem broken = generated("3", 70.0);
+	broken.system.bodies.back().parent = "PlanetNowhere";
+	CHECK_THROWS_AS((void)GrownBy(base, {broken}), Jettison::Serialise::FormatError);
+
+	// A scenario with no port site gives a station no venue.
+	ContentSet closed = base;
+	std::erase_if(
+	    closed.scenarios.at("stargates").venues,
+	    [](const VenueDefinition &venue) { return !venue.site.empty(); });
+	CHECK(GrownBy(closed, both).venues.size() == closed.scenarios.at("stargates").venues.size());
 }

@@ -63,9 +63,9 @@ LaneTravel &LaneTravel::Attach(
 }
 
 
-void LaneTravel::SetGalaxy(Space::Galaxy galaxy)
+void LaneTravel::SetGalaxy(const Space::Galaxy &galaxy)
 {
-	m_galaxy = std::move(galaxy);
+	m_pGalaxy = &galaxy;
 }
 
 
@@ -75,9 +75,9 @@ void LaneTravel::DefineStarSystem(Space::StarSystem system)
 }
 
 
-bool LaneTravel::HasStarSystem(std::uint64_t system) const
+bool LaneTravel::HasStarSystem(std::uint64_t system, const entt::registry &registry) const
 {
-	return m_systems.Find(system) != nullptr;
+	return m_systems.Defined(system, registry) != nullptr;
 }
 
 
@@ -94,26 +94,27 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 	if (const std::optional<Reason> reason = TravellerRefusal(registry, command.entity, command.sender))
 		return refuse(*reason);
 	const auto *inSystem = registry.try_get<const Jettison::Sim::InFrame>(command.entity);
-	if (!m_galaxy)
+	if (!m_pGalaxy)
 		return refuse(Reason::NoGalaxy);
 	const auto system = std::ranges::find(
-	    m_galaxy->systems, inSystem->frame,
+	    m_pGalaxy->systems, inSystem->frame,
 	    [](const Space::GalaxySystem &entry) { return Jettison::Sim::FrameId(entry.name); });
-	if (system == m_galaxy->systems.end())
+	if (system == m_pGalaxy->systems.end())
 		return refuse(Reason::SystemNotInGalaxy);
 	const std::optional<Space::Exit> exit = Space::ExitThrough(
-	    *m_galaxy, registry, static_cast<std::size_t>(system - m_galaxy->systems.begin()),
+	    *m_pGalaxy, registry, static_cast<std::size_t>(system - m_pGalaxy->systems.begin()),
 	    command.jumpPoint);
 	if (!exit)
 		return refuse(
 		    Reason::NoLane, {Jettison::Sim::ReasonArgument::Identifier(system->name),
 		                     Jettison::Sim::ReasonArgument::Identifier(command.jumpPoint)});
-	const std::uint64_t destination = Jettison::Sim::FrameId(m_galaxy->systems[exit->destination].name);
+	const std::uint64_t destination =
+	    Jettison::Sim::FrameId(m_pGalaxy->systems[exit->destination].name);
 	const Space::StarSystem *pDestination = m_systems.Find(destination, registry);
 	if (!pDestination)
 		return refuse(
 		    Reason::ArrivalUndefined,
-		    {Jettison::Sim::ReasonArgument::Identifier(m_galaxy->systems[exit->destination].name)});
+		    {Jettison::Sim::ReasonArgument::Identifier(m_pGalaxy->systems[exit->destination].name)});
 
 	// As far apart as the two ends are now, for a lane within the system.
 	double metres = 0.0;
@@ -130,7 +131,7 @@ void LaneTravel::Enter(Jettison::Sim::SimWorld &world, const EnterLane &command)
 	}
 	const double seconds =
 	    Space::PassageOf(
-	        *m_galaxy, *exit, static_cast<std::size_t>(system - m_galaxy->systems.begin()), metres)
+	        *m_pGalaxy, *exit, static_cast<std::size_t>(system - m_pGalaxy->systems.begin()), metres)
 	        .seconds;
 	const OnLane lane{
 	    inSystem->frame, command.jumpPoint, destination, std::string{exit->arrival},

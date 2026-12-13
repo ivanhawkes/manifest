@@ -10,10 +10,13 @@
 #include <stdexcept>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include <jettison/core/Assert.h>
 #include <jettison/core/Text.h>
 #include <jettison/reflect/Reflect.h>
+
+#include <manifest/space/StarSystem.h>
 
 namespace Manifest::World
 {
@@ -42,7 +45,33 @@ std::string_view IssuedPrefix(Kind kind)
 	return at == kIssuedKinds.end() ? std::string_view{}
 	                                : kPrefixes[static_cast<std::size_t>(at - kIssuedKinds.begin())];
 }
+
+
+// The base's lists grown by the systems the registry holds.
+Content::Growth GrownOver(const Content::ContentSet &base, const entt::registry &registry)
+{
+	std::vector<Space::GeneratedSystem> generated;
+	for (const auto [holder, system] : registry.view<const Space::GeneratedSystem>().each())
+		generated.push_back(system);
+	return Content::GrownBy(base, std::move(generated));
+}
 } // namespace
+
+
+const Content::ContentSet &Identities::SetContent(const Content::ContentSet &base)
+{
+	m_pBase = &base;
+	m_content = base;
+	return m_content;
+}
+
+
+void Identities::Grow(const entt::registry &registry)
+{
+	JETTISON_VERIFY(m_pBase != nullptr);
+	Content::Grow(m_content, GrownOver(*m_pBase, registry));
+	++m_contentVersion;
+}
 
 
 std::size_t Identities::NameHash::operator()(Name name) const
@@ -651,7 +680,9 @@ std::any Identities::Prepare(
 			        "tanks",
 			        ship.hullId, fuel.reactionMass, fuel.pellets));
 	}
-	return Loaded{std::move(counters), Index{index.begin(), index.end()}};
+	return Loaded{
+	    std::move(counters), Index{index.begin(), index.end()},
+	    m_pBase ? GrownOver(*m_pBase, loaded) : Content::Growth{}};
 }
 
 
@@ -660,5 +691,9 @@ void Identities::Commit(std::any &prepared) noexcept
 	auto &loaded = *std::any_cast<Loaded>(&prepared);
 	m_counters = std::move(loaded.counters);
 	m_index = std::move(loaded.index);
+	if (!m_pBase)
+		return;
+	Content::Grow(m_content, std::move(loaded.growth));
+	++m_contentVersion;
 }
 } // namespace Manifest::World

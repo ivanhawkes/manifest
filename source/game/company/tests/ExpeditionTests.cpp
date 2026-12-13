@@ -6,10 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -1494,8 +1497,11 @@ TEST_CASE("A crowded map grows a system at its edge each interval, the same from
 	REQUIRE(pFirst);
 	const Space::GeneratedSystem first = *pFirst;
 
-	// At the edge: at least the tuning's light years from every system of the scenario's.
-	for (const Space::GalaxySystem &system : hosted.Contents().galaxy.systems)
+	// At the edge: at least the tuning's light years from every system of the scenario's, the last of
+	// the world's own being this one.
+	const std::vector<Space::GalaxySystem> &galaxy = hosted.Contents().galaxy.systems;
+	CHECK(galaxy.back().name == kFrontier);
+	for (const Space::GalaxySystem &system : galaxy | std::views::take(galaxy.size() - 1))
 		CHECK(glm::distance(first.position, system.position) >= tuning.edgeLightYears);
 
 	// A star, then each planet with its gate site and gate, and on it an empty frontier region of no
@@ -1588,13 +1594,65 @@ TEST_CASE("A generated system is published whole in its step, and recovered from
 	CHECK(Space::Gates::FindGate(later.world.Registry(), frame, kFrontierGate) != entt::null);
 	CHECK(later.services.identities.Find(Kind::Region, std::string{kFrontierRegion}) != entt::null);
 
-	// One whose system breaks a system's rules does not load.
+	// Each world's content holds what its own has generated: one that has generated nothing, in the
+	// same process, has the scenario's alone.
+	const Hosted fresh;
+	const std::size_t scenario = fresh.Contents().systems.size();
+	Space::StarSystem resolved = hosted.Generated()->system;
+	Space::Resolve(resolved);
+	const auto grown = [&](const Hosted &of)
+	{
+		const Content::ContentSet &set = of.Contents();
+		return set.systems.size() == scenario + 1 && set.systems.back() == resolved &&
+		       set.galaxy.systems.size() == scenario + 1 && set.galaxy.systems.back().name == kFrontier;
+	};
+	CHECK(fresh.Contents().galaxy.Find(kFrontier) < 0);
+	CHECK(grown(hosted));
+	CHECK(grown(earlier));
+	CHECK(grown(later));
+
+	// One whose system breaks a system's rules does not load, and the world it is refused by keeps its
+	// own, and steps on as the one it was saved from does.
 	entt::registry &registry = hosted.world.Registry();
 	Space::GeneratedSystem &generated =
 	    registry.get<Space::GeneratedSystem>(registry.view<Space::GeneratedSystem>().front());
-	generated.system.bodies.back().parent = "PlanetNowhere";
-	Hosted broken;
-	CHECK_THROWS(broken.world.Load(hosted.world.Save()));
+	const std::string parent = std::exchange(generated.system.bodies.back().parent, "PlanetNowhere");
+	const std::vector<std::byte> broken = hosted.world.Save();
+	generated.system.bodies.back().parent = parent;
+	CHECK_THROWS(later.world.Load(broken));
+	CHECK(grown(later));
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
+
+	// So does one refused by a module's check, once the content it would have is made: it bought a
+	// report observed after it was saved, in a world with another system.
+	Hosted two;
+	two.world.Load(after);
+	two.Crowd();
+	two.Interval();
+	REQUIRE(two.GeneratedCount() == 2);
+	World::Report unobserved;
+	unobserved.venueId = kOrigin;
+	unobserved.source = World::Source::Bought;
+	unobserved.observed = std::numeric_limits<std::uint64_t>::max();
+	two.world.Registry().emplace_or_replace<World::BoughtReports>(
+	    two.Find(Kind::Company, "Company1"), std::vector<World::Report>{unobserved});
+	CHECK_THROWS_WITH(
+	    later.world.Load(two.world.Save()), doctest::Contains("was observed after the saved step"));
+	CHECK(grown(later));
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
+	later.world.Step();
+	hosted.world.Step();
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
+
+	// The save before loaded into a world that has grown since takes that back, and the step that
+	// generates it again grows it alike.
+	later.world.Load(before);
+	CHECK(later.Contents().systems == fresh.Contents().systems);
+	CHECK(later.Contents().galaxy.Find(kFrontier) < 0);
+	later.world.Step();
+	CHECK(grown(later));
+	later.world.Step();
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
 }
 
 

@@ -28,6 +28,7 @@
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/FromContent.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/World.h>
 
@@ -1343,23 +1344,23 @@ std::optional<std::string> Unplanned(
 }
 
 
-std::shared_ptr<Rules> MakeRules(
+Rules MakeRules(
     SimWorld &world, const Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
-	auto rules = std::make_shared<Rules>();
-	rules->pIdentities = &identities;
-	rules->pRequests = &requests;
-	rules->pricer = Trade::MakePricer(world, identities, content);
-	rules->tuning = content.tuning.procurement;
-	rules->influenceShareBps =
+	Rules rules;
+	rules.pIdentities = &identities;
+	rules.pRequests = &requests;
+	rules.pricer = Trade::MakePricer(world, identities, content);
+	rules.tuning = content.tuning.procurement;
+	rules.influenceShareBps =
 	    std::llround(content.tuning.procurement.maxInfluenceShare * Core::kWholeBps);
 	const World::Periods periods =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
-	rules->stepsPerDay = periods.daySteps;
-	rules->turnSteps = periods.turnSteps;
-	rules->publicFrom = periods.daySteps * content.tuning.ports.publicAfterDays;
+	rules.stepsPerDay = periods.daySteps;
+	rules.turnSteps = periods.turnSteps;
+	rules.publicFrom = periods.daySteps * content.tuning.ports.publicAfterDays;
 	std::set<std::string, std::less<>> made;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		for (const Content::MarketEntry &entry : venue.market)
@@ -1382,15 +1383,15 @@ std::shared_ptr<Rules> MakeRules(
 		plan.rank = project.rank;
 		plan.port = project.buildsPort;
 		if (project.buildsPort)
-			rules->portProjectId = project.projectId;
+			rules.portProjectId = project.projectId;
 		plan.climbKept = content.tuning.ranks.climbKept;
 		plan.priorityPremium = project.priorityPremium;
 		plan.lotCredits = project.lotCredits;
-		rules->plans.emplace(project.projectId, std::move(plan));
+		rules.plans.emplace(project.projectId, std::move(plan));
 	}
 	for (const Content::RegionDefinition &region : scenario.regions)
 	{
-		Area &area = rules->areas.emplace_back();
+		Area &area = rules.areas.emplace_back();
 		area.regionId = region.regionId;
 		for (const Content::VenueDefinition &venue : scenario.venues)
 			if (std::ranges::find(
@@ -1402,8 +1403,8 @@ std::shared_ptr<Rules> MakeRules(
 				area.site = venue.venueId;
 	}
 	for (const Core::ItemNode &item : content.gameMode.items)
-		rules->unitsPerTote.emplace(item.itemId, Content::UnitsPerTote(item));
-	rules->expeditions = content.tuning.expeditions;
+		rules.unitsPerTote.emplace(item.itemId, Content::UnitsPerTote(item));
+	rules.expeditions = content.tuning.expeditions;
 	return rules;
 }
 } // namespace
@@ -1487,7 +1488,9 @@ void Register(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
     const Content::ContentSet &content)
 {
-	std::shared_ptr<const Rules> rules = MakeRules(world, requests, identities, content);
+	const World::FromContent<Rules> rules{
+	    identities, [&world, &requests, &identities, &content]
+	    { return MakeRules(world, requests, identities, content); }};
 	world.AddLoadCheck(
 	    [rules](const entt::registry &loaded, double /*simSeconds*/) -> std::optional<std::string>
 	    {
