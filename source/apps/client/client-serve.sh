@@ -6,7 +6,8 @@
 # player's company and names its ship, reads the ship's name, buys a tote on the market screen and
 # reads it held there. The server is stopped with SIGINT and started again on its world, and a second
 # run of the client, given no server, connects to it from the server picker, its token saved in the
-# player's list beside the pinned key, and reads the ship's name and the tote still held; then takes
+# player's list beside the pinned key, and reads the ship's name, the tote still held, and the control
+# and the helm setting the first run changed, kept in Manifest's settings file; then takes
 # the ship's helm, which shows the HUD over the flight predicted, and undocks it. An @<seconds>s line
 # runs at the shown world's time, which is the server's once the flight is shown: those after the helm
 # is taken run as it is shown, in order.
@@ -66,8 +67,8 @@ stop() {
 play() {
   local name="$1"
   shift
-  env -u DISPLAY -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$work/config" "$client" --offscreen \
-    --gpu llvmpipe --no-sound --user-dir "$work/user" "$@" > "$work/$name.log" 2>&1 \
+  env -u DISPLAY -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" \
+    "$client" --offscreen --gpu llvmpipe --no-sound "$@" > "$work/$name.log" 2>&1 \
     || fail "the client's $name run exited $?"
 }
 
@@ -81,20 +82,32 @@ play first --connect "127.0.0.1:$port" --token-file "$work/token" \
   --run '@2s found "Ada Freight" "Long Shot"' --run '@12s read company-name' \
   --run '@12s read ship-0' --run '@12s screen market' \
   --run '@12s press buy-0' --run '@18s read held-0' --run '@18s screen company' \
-  --run "@18s screenshot $work/company.png" --run '@19s quit'
+  --run "@18s screenshot $work/company.png" --run '@18s bind helm helm_view Key.B' \
+  --run '@18s screen controls' --run '@18s press invertPitch-turn' --run '@19s quit'
 grep -q 'company company-name: Ada Freight' "$work/first.log" || fail 'the company was not founded'
 grep -q 'company ship-0: Long Shot$' "$work/first.log" || fail 'the ship is not shown by its name'
 grep -q 'market held-0: 1$' "$work/first.log" || fail 'the tote bought is not held'
 [[ -s "$work/company.png" ]] || fail 'no screenshot was written'
+settings="$work/config/manifest/settings.yaml"
+grep -q 'helm_view: Key.B$' "$settings" || fail 'a control bound is not kept in the settings'
+grep -q 'invertPitch: true$' "$settings" || fail 'a helm setting is not kept in the settings'
+[[ ! -e "$work/config/jettison" && ! -e "$work/data/jettison" && ! -e "$work/state/jettison" ]] \
+  || fail "the client wrote to the engine's directories"
 stop
 
 serve
 play second --run '@2s read server-0' --run '@2s press connect-0' --run '@10s read ship-0' \
-  --run '@10s screen market' --run '@10s read held-0' --run '@11s screen travel' \
+  --run '@10s screen market' --run '@10s read held-0' --run '@10s screen controls' \
+  --run '@10s read invertPitch' --run '@10s press rampSeconds-more' --run '@11s screen travel' \
   --run '@11s press take-helm' --run '@12s read helm-assist-on' --run '@12s read helm-speed' \
   --run '@12s press undock' --run '@12s quit'
 grep -q 'servers server-0: Local$' "$work/second.log" || fail 'the picker does not list the saved server'
 grep -q 'market held-0: 1$' "$work/second.log" || fail 'the tote is not held after the restart'
+grep -q 'controls invertPitch: <span data-if="controls.invertPitch">on' "$work/second.log" \
+  || fail 'the helm setting is not read again'
+# Written again by the second run, whose shell writes only the bindings it read.
+grep -q 'rampSeconds: 2.1$' "$settings" || fail 'the second run did not write its settings'
+grep -q 'helm_view: Key.B$' "$settings" || fail 'the control bound is not read again'
 grep -q 'company ship-0: Long Shot$' "$work/second.log" || fail 'the ship lost its name in the restart'
 grep -q 'travel helm-assist-on: Flight assist: on$' "$work/second.log" || fail 'the helm is not shown'
 grep -qE 'travel helm-speed: [0-9]+\.[0-9]$' "$work/second.log" || fail 'the HUD reads no speed'

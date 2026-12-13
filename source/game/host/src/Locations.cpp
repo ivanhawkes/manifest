@@ -70,13 +70,6 @@ std::filesystem::path PlayerServers()
 }
 
 
-std::filesystem::path PlayerSettings()
-{
-	return Jettison::Platform::ResolvePath(Jettison::Platform::Directory::Config, "manifest") /
-	       "settings.yaml";
-}
-
-
 std::filesystem::path ShippedServers()
 {
 	return DefaultContent().parent_path() / "servers.yaml";

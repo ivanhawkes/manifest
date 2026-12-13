@@ -197,29 +197,28 @@ ClientGame::ClientGame(Remote::Client &remote, ClientModel::Dial dial)
 }
 
 
+std::string_view ClientGame::UserDirectoryName() const
+{
+	return "manifest";
+}
+
+
 void ClientGame::Register(Jettison::App::Shell &shell)
 {
 	RegisterTypes();
 
 	// Before the shell reads the player's bindings, which rebind the pilot's actions among the rest.
 	m_pilotInput.emplace(shell.Input());
-	try
-	{
-		m_settingsFile = Host::PlayerSettings();
-		m_controls = ReadHelmSettings(m_settingsFile);
-	}
-	catch (const std::exception &error)
-	{
-		Jettison::Core::Log(
-		    Jettison::Core::Severity::Warning, kClient, "The helm's settings are not kept: {}",
-		    error.what());
-	}
-	m_pilotInput->SetSettings(m_controls);
 }
 
 
 void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 {
+	m_pShell = &shell;
+	m_controls = ReadHelmSettings(shell.UserSettings());
+	if (m_pilotInput)
+		m_pilotInput->SetSettings(m_controls);
+
 	// Before the connection is first polled, which the model does once the UI is open.
 	// The session's own files, as a server describes its; connected, the shell holds no session, and
 	// its assets are described, the player's writable directory left out.
@@ -802,11 +801,12 @@ void ClientGame::KeepControls()
 	m_pData->Changed("controls");
 	if (m_pilotInput)
 		m_pilotInput->SetSettings(m_controls);
-	if (m_settingsFile.empty())
+	if (m_pShell == nullptr)
 		return;
 	try
 	{
-		WriteHelmSettings(m_settingsFile, m_controls);
+		WriteHelmSettings(m_pShell->UserSettings(), m_controls);
+		m_pShell->SaveSettings();
 	}
 	catch (const std::exception &error)
 	{

@@ -1,7 +1,11 @@
 #pragma once
 
-#include <filesystem>
 #include <string_view>
+
+namespace Jettison::Core
+{
+class Config;
+}
 
 namespace Manifest::Client
 {
@@ -25,15 +29,13 @@ struct HelmSettings
 	bool operator==(const HelmSettings &) const = default;
 };
 
-// The settings the file holds, each named as its field under helm. (helm.throttle is held or
-// absolute). One missing is its default; one not of its type, or outside its bounds, is its default
-// with a warning, as is every one of a file that does not read.
-HelmSettings ReadHelmSettings(const std::filesystem::path &file);
+// The helm's settings in the player's (Jettison::App::Shell::UserSettings), each named as its field
+// under helm. (helm.throttle is held or absolute). One missing is its default; one not of its type, or
+// outside its bounds, is its default with a warning.
+HelmSettings ReadHelmSettings(const Jettison::Core::Config &config);
 
-// The settings written to the file, anything else it holds kept; a file that did not read is kept
-// beside it as <file>.unread first. Throws std::runtime_error naming the file when it cannot be
-// written.
-void WriteHelmSettings(const std::filesystem::path &file, const HelmSettings &settings);
+// The helm's settings put in the player's, which the shell then saves.
+void WriteHelmSettings(Jettison::Core::Config &config, const HelmSettings &settings);
 
 // The setting of the field's name a step up (direction above 0) or down, held within its bounds, or a
 // switch turned over; throttle turns the throttle's mode. False for no setting of that name.

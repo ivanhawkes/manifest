@@ -399,11 +399,11 @@ TEST_CASE("An absolute throttle follows its axis, inverted if asked, and the ram
 TEST_CASE("The helm's settings are kept in the player's settings, a bad one its default with a warning")
 {
 	const Jettison::Test::Scratch scratch{"helm-settings"};
-	const std::filesystem::path file = scratch.Path("manifest/settings.yaml");
-	CHECK(Manifest::Client::ReadHelmSettings(file) == HelmSettings{});
+	Jettison::Core::Config config;
+	CHECK(Manifest::Client::ReadHelmSettings(config) == HelmSettings{});
 
-	// What else the file holds is kept.
-	(void)scratch.Put("manifest/settings.yaml", "other:\n  kept: yes\n");
+	// Beside the shell's own, such as a binding, through the file and back.
+	config.Set("input.helm.view", "Key.B");
 	HelmSettings changed;
 	changed.invertPitch = true;
 	changed.absoluteThrottle = true;
@@ -413,32 +413,28 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	changed.thrustScale = 1.7;
 	changed.deadZone = 0.15;
 	changed.curve = 2.5;
-	Manifest::Client::WriteHelmSettings(file, changed);
-	CHECK(Manifest::Client::ReadHelmSettings(file) == changed);
-	Jettison::Core::Config config;
-	config.Load(file);
-	CHECK(config.GetString("other.kept") == "yes");
-	CHECK(config.GetString("helm.throttle") == "absolute");
+	Manifest::Client::WriteHelmSettings(config, changed);
+	const std::filesystem::path file = scratch.Path("settings.yaml");
+	config.Save(file);
+	Jettison::Core::Config kept;
+	kept.Load(file);
+	CHECK(Manifest::Client::ReadHelmSettings(kept) == changed);
+	CHECK(kept.GetString("input.helm.view") == "Key.B");
+	CHECK(kept.GetString("helm.throttle") == "absolute");
 
 	// Out of bounds, not a number and no mode: each its default, said.
 	const Jettison::Test::LogCapture log;
-	(void)scratch.Put(
-	    "manifest/settings.yaml",
-	    "helm:\n  rotationScale: 5\n  curve: steep\n  throttle: sideways\n  thrustScale: 0.5\n");
+	Jettison::Core::Config bad;
+	bad.Set("helm.rotationScale", "5");
+	bad.Set("helm.curve", "steep");
+	bad.Set("helm.throttle", "sideways");
+	bad.Set("helm.thrustScale", "0.5");
 	HelmSettings expected;
 	expected.thrustScale = 0.5;
-	CHECK(Manifest::Client::ReadHelmSettings(file) == expected);
+	CHECK(Manifest::Client::ReadHelmSettings(bad) == expected);
 	CHECK(log.Contains("helm.rotationScale"));
 	CHECK(log.Contains("helm.curve"));
 	CHECK(log.Contains("helm.throttle"));
-
-	// A file that does not read is every default, and kept aside by the next write.
-	(void)scratch.Put("manifest/settings.yaml", "helm: [\n");
-	CHECK(Manifest::Client::ReadHelmSettings(file) == HelmSettings{});
-	CHECK(log.Contains("defaults"));
-	Manifest::Client::WriteHelmSettings(file, changed);
-	CHECK(std::filesystem::exists(scratch.Path("manifest/settings.yaml.unread")));
-	CHECK(Manifest::Client::ReadHelmSettings(file) == changed);
 }
 
 

@@ -39,9 +39,6 @@ std::filesystem::path DefaultServers();
 
 std::filesystem::path PlayerServers();
 
-// The graphical client's settings (Client::HelmSettings), $XDG_CONFIG_HOME/manifest/settings.yaml.
-std::filesystem::path PlayerSettings();
-
 std::filesystem::path ShippedServers();
 
 // Makes the directory and each one above it that is missing, durably

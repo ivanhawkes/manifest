@@ -5,15 +5,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <exception>
 #include <format>
 #include <optional>
 #include <string>
 
 #include <jettison/core/Config.h>
 #include <jettison/core/Text.h>
-
-#include <manifest/host/Locations.h>
 
 namespace Manifest::Client
 {
@@ -68,21 +65,9 @@ void Warn(std::string_view key, std::string_view why)
 } // namespace
 
 
-HelmSettings ReadHelmSettings(const std::filesystem::path &file)
+HelmSettings ReadHelmSettings(const Jettison::Core::Config &config)
 {
 	HelmSettings settings;
-	Jettison::Core::Config config;
-	try
-	{
-		config.Load(file);
-	}
-	catch (const std::exception &error)
-	{
-		Jettison::Core::Log(
-		    Jettison::Core::Severity::Warning, kClient, "The helm's settings are the defaults: {}",
-		    error.what());
-		return settings;
-	}
 
 	// The config warns of a value not of the type asked for itself.
 	for (const Range &range : kRanges)
@@ -109,27 +94,13 @@ HelmSettings ReadHelmSettings(const std::filesystem::path &file)
 }
 
 
-void WriteHelmSettings(const std::filesystem::path &file, const HelmSettings &settings)
+void WriteHelmSettings(Jettison::Core::Config &config, const HelmSettings &settings)
 {
-	Jettison::Core::Config config;
-	try
-	{
-		config.Load(file);
-	}
-	catch (const std::exception &)
-	{
-		// Kept, so an edit by hand that does not read is not lost with the rest of the file.
-		std::filesystem::path unread = file;
-		unread += ".unread";
-		std::filesystem::rename(file, unread);
-	}
 	for (const Range &range : kRanges)
 		config.SetNumber(Key(range.name), settings.*range.field);
 	for (const Switch &each : kSwitches)
 		config.Set(Key(each.name), settings.*each.field ? "true" : "false");
 	config.Set(Key(kThrottle), std::string{settings.absoluteThrottle ? kAbsolute : kHeld});
-	Host::MakePrivateDirectories(file.parent_path());
-	config.Save(file);
 }
 
 

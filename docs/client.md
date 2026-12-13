@@ -25,6 +25,11 @@ where the player plays `trading` here or connects to a server they saved. Every 
 ([the app shell](../../jettison/docs/app-shell.md)): `--content` names other content, and
 `--offscreen`, `--screenshot` and `--user-dir` work as they do for the engine's programs.
 
+The client names its user directories `manifest` (`ClientGame::UserDirectoryName`), so the player's
+settings, saves, mods, log and crash reports are Manifest's own ([where](host.md#the-default-places)),
+and nothing set in the engine's test programs reaches it, nor the other way
+([Jettison: the user's directories](../../jettison/docs/app-shell.md#the-users-directories)).
+
 ### Screens
 
 The screens are RmlUi documents in the package, `ui/manifest/<screen>.rml` over the engine's
@@ -177,7 +182,8 @@ station (`Travel` from the helm, an approach by hand), *Auto-dock* and *Leave th
   and the curve (1 to 3, 1), a number a hundredth at a press (the ramp a tenth of a second) or typed into
   its box, taken by Enter or on leaving it, and each saved at once under `helm.*` in
   `$XDG_CONFIG_HOME/manifest/settings.yaml` and read as the client starts; a value out of bounds or not
-  read is its default, with a warning. The bindings themselves are changed with the console's `bind`.
+  read is its default, with a warning. The bindings themselves are changed with the console's `bind`,
+  as `bind helm helm_view Key.B`, and kept in the same file under `input.*`.
 
 *View.* `HelmView` builds, while a helm is held, scene proxies of the flown ship (the cooked hauler's
 model scaled to its hull), the station's decks and piers as boxes and the ships within 5 km as boxes,

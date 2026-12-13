@@ -121,10 +121,12 @@ default, and the option still overrides it.
 | The Discord endpoint's settings | `$XDG_CONFIG_HOME/manifest/discord.yaml` | `--settings` |
 | The server's secret key, 0600 | `$XDG_CONFIG_HOME/manifest/server-key` | `--key` |
 | The server's [settings](server.md#the-settings-file), read only when there | `$XDG_CONFIG_HOME/manifest/server.yaml` | `--settings` |
-| The graphical client's helm settings | `$XDG_CONFIG_HOME/manifest/settings.yaml`, written by its controls screen | none |
+| The graphical client's settings: its rebound controls, helm settings, language and the rest of the shell's | `$XDG_CONFIG_HOME/manifest/settings.yaml` | `--user-dir` |
+| The graphical client's saves and mods | `$XDG_DATA_HOME/manifest/saves` and `mods`, the mods' order in `$XDG_CONFIG_HOME/manifest/mods.yaml` | `--user-dir` |
 | A client's server list | `$XDG_CONFIG_HOME/manifest/servers.yaml` when it is there, else `<bin>/../share/manifest/servers.yaml`; the player's written 0600 by the graphical client's server picker, since it holds their tokens | none |
 | The TUI's transcript | `$XDG_STATE_HOME/manifest/tui-session.log` | none |
-| The server's crash reports | `$XDG_STATE_HOME/manifest/crashes` | none |
+| The server's and the graphical client's crash reports | `$XDG_STATE_HOME/manifest/crashes` | the client's `--user-dir` |
+| The graphical client's log, its last run's | `$XDG_STATE_HOME/manifest/jettison.log` | `--user-dir` |
 | The server's log | stderr, for the service manager to keep | none |
 
 `DefaultContent` finds the executable from `/proc/self/exe` (`Jettison::Platform::ExecutablePath`).

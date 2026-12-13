@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
@@ -63,6 +62,10 @@ class ClientGame final : public Jettison::App::Game
 	// Over a server's connection, which outlives the game, and how to make another to the same
 	// server when it is lost.
 	ClientGame(Remote::Client &remote, ClientModel::Dial dial);
+
+	// Manifest's, so the player's bindings, settings and saves are beside its own files
+	// (Host::PlayerServers) and not the engine's.
+	std::string_view UserDirectoryName() const override;
 
 	// The client's types, before the shell closes the reflection tables to new ones.
 	void Register(Jettison::App::Shell &shell) override;
@@ -226,10 +229,10 @@ class ClientGame final : public Jettison::App::Game
 	std::optional<PilotInput> m_pilotInput;
 
 	// The helm's controls as the controls screen shows them, which the pilot's input flies by; the
-	// player's settings file they are kept in, once the shell has registered the client; and when the
-	// helm's input was last read, which the held throttle moves by.
+	// shell whose settings they are kept in, once it has opened the UI; and when the helm's input was
+	// last read, which the held throttle moves by.
 	HelmSettings m_controls;
-	std::filesystem::path m_settingsFile;
+	Jettison::App::Shell *m_pShell{nullptr};
 
 	// A setting's box typed in and not yet entered: the setting's name and its text.
 	std::optional<std::pair<std::string, std::string>> m_typedControl;
