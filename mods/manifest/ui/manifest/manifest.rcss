@@ -85,6 +85,11 @@ td.actions {
 	width: 180dp;
 }
 
+/* The market's five buttons on two lines, in German too. */
+td.trading {
+	width: 265dp;
+}
+
 /* The ports screen's sites and regions, by their IDs. */
 td.site {
 	width: 210dp;

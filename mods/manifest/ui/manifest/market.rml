@@ -67,7 +67,7 @@
 					<td class="number">[[manifest.market.sold]]</td>
 					<td class="number">[[manifest.market.held]]</td>
 					<td class="number">[[manifest.market.aboard]]</td>
-					<td class="actions"></td>
+					<td class="trading"></td>
 				</tr>
 				<tr data-for="good, i : screen.goods">
 					<td data-attr-id="'good-' + i">{{good.itemId}}</td>
