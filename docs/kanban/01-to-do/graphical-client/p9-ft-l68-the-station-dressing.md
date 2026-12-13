@@ -1,6 +1,6 @@
 ---
 title: 'The station dressing'
-description: 'Poles collided with, pads'' looks, shadows'
+description: 'Pads'' looks, display ships, shadows'
 date: '2026-12-05'
 author: Ivan Hawkes
 params:
@@ -10,8 +10,8 @@ params:
     references: null
 ---
 
-**The station dressing.** Floodlight poles and display ships collided with, not flown through; a
-pad's look as data (its paint, poles, floodlights' aim and a reserved pad's blinking lamps); and
-the floodlights' shadows.
+**The station dressing.** A pad's look as data (its paint, poles, floodlights' aim and a reserved
+pad's blinking lamps), display ships collided with, and the floodlights' shadows. Light poles that are
+collided with are [L108](p0-ft-l108-a-working-station.md)'s.
 
 <!--more-->

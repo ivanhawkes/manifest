@@ -33,6 +33,7 @@ on a server.
 | Engine heat | Not simulated. It shows the warmth L103 works out for the nozzles' glow, and affects nothing |
 | Shield strength | Not simulated: a hull's rating in MW only, which nothing drains. Shown for a hull that has one, marked as a rating; the starter has none |
 | Hull: what its repairs stand at, and the warning of a hard landing | [L102](p0-ft-l102-hull-damage-shown-to-the-pilot.md), delivered with this |
+| Height over the deck, or whatever is under the ship, and how fast it is closing | A ray down from the ship, with or without a berth held |
 | Reaction mass, fuel pellets and days of oxygen | Tracked |
 | Flight assist, and the station flown by | Tracked |
 | The berth's distance, its bearing as a mark in the view, and the clamp's limits | Tracked |
