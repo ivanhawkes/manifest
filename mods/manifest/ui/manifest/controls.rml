@@ -25,7 +25,7 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.controls.title]]</h1>
-		<p>[[manifest.controls.intro]]</p>
+		<p id="controls-intro">[[manifest.controls.intro]]</p>
 		<table>
 			<tr>
 				<td class="setting">[[manifest.controls.throttle]]</td>

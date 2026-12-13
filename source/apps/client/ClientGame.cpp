@@ -35,6 +35,7 @@
 #include <jettison/sim/SaveGame.h>
 #include <jettison/sim/Snapshot.h>
 #include <jettison/ui/DataModel.h>
+#include <jettison/ui/InputNames.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/host/Locations.h>
@@ -183,42 +184,6 @@ constexpr std::array<std::pair<std::string_view, InputColumn>, 3> kColumns{
 
 // The last part of the key of each heading of the controls screen's table, by ControlGroup.
 constexpr std::array<std::string_view, 3> kGroupNames{"helm", "camera", "game"};
-
-
-// An input in the player's words: a letter, a digit or an F-key as itself, the rest by its name in the
-// settings (Key.Space), a stick's with the way it is pushed. A joystick's are numbered as the settings
-// and the console number them.
-std::string InputName(
-    const Jettison::Ui::StringTable &strings, const Jettison::Input::HeardInput &heard)
-{
-	using Jettison::Input::Device;
-	using Jettison::Input::Keys::F1;
-	using Jettison::Input::Keys::Keypad0;
-	constexpr std::int32_t kDigits = 10;
-	const Jettison::Input::InputCode input = heard.input;
-	const int joystick = input.joystick + 1;
-	if (input.device == Device::JoystickAxis)
-		return strings.Format("manifest.input.joystickAxis", joystick, input.code);
-	if (input.device == Device::JoystickButton)
-		return strings.Format("manifest.input.joystickButton", joystick, input.code);
-	if (input.device == Device::Keyboard)
-	{
-		if ((input.code >= 'A' && input.code <= 'Z') || (input.code >= '0' && input.code <= '9'))
-			return std::string(1, static_cast<char>(input.code));
-		if (input.code >= F1.code && input.code < F1.code + Jettison::Input::Keys::kFunctionKeys)
-			return std::format("F{}", input.code - F1.code + 1);
-		if (input.code >= Keypad0.code && input.code < Keypad0.code + kDigits)
-			return strings.Format("manifest.input.keypadDigit", input.code - Keypad0.code);
-	}
-	std::string key = "manifest.input." + Jettison::Input::FormatInput(input);
-	if (IsTwoWay(input))
-		key += heard.direction > 0 ? "Plus" : "Minus";
-	if (const std::optional<std::string_view> name = strings.Find(key))
-		return std::string{*name};
-
-	// A key or button GLFW numbers and names no more than that.
-	return strings.Format("manifest.input.numbered", input.code);
-}
 
 
 // What a prediction has done to its world outside a step: gone back to a Flight's step, or joined at
@@ -989,7 +954,7 @@ void ClientGame::ListBindings()
 		if (inputs.empty())
 			return "-";
 		return Jettison::Core::Join(
-		    inputs, ", ", [&](const auto &input) { return InputName(strings, input); });
+		    inputs, ", ", [&](const auto &input) { return Jettison::Ui::InputName(strings, input); });
 	};
 	BindingScreen screen;
 	const PlayerControl *pLast = nullptr;

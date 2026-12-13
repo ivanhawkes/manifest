@@ -12,8 +12,8 @@ set -euo pipefail
 smoke=serve-smoke
 # shellcheck source=../../../scripts/lib/serve.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/serve.sh"
-# A crash report goes under the run's own state directory, never the real home's.
-export XDG_STATE_HOME="$work/state"
+# The server's own settings file, its backups and a crash report are the run's own, never the real home's.
+export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state"
 
 # Starts the server and gives the step it serves from.
 serve() {

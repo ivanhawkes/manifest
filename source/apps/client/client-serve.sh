@@ -24,8 +24,8 @@ source "$5"
 headless_use_lavapipe
 
 work="$(mktemp -d)"
-# A crash report goes under the run's own state directory, never the real home's.
-export XDG_STATE_HOME="$work/state"
+# Both programs' settings, saves and crash reports are the run's own, never the real home's.
+export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state"
 server=
 trap 'if [[ -n "$server" ]]; then kill -KILL "$server" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
 
@@ -67,8 +67,7 @@ stop() {
 play() {
   local name="$1"
   shift
-  env -u DISPLAY -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" \
-    "$client" --offscreen --gpu llvmpipe --no-sound "$@" > "$work/$name.log" 2>&1 \
+  env -u DISPLAY -u WAYLAND_DISPLAY "$client" --offscreen --gpu llvmpipe --no-sound "$@" > "$work/$name.log" 2>&1 \
     || fail "the client's $name run exited $?"
 }
 

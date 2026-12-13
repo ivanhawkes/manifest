@@ -10,7 +10,8 @@ set -euo pipefail
 smoke=bot-smoke
 # shellcheck source=../../../scripts/lib/serve.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/serve.sh"
-export XDG_STATE_HOME="$work/state"
+# As serve-smoke.sh: nothing of the real home's.
+export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state"
 
 serve() {
   local started

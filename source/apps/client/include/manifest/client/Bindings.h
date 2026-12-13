@@ -74,9 +74,6 @@ std::string_view ControlName(const PlayerControl &control, const HelmSettings &s
 // The column an input is listed in; none for the mouse's.
 std::optional<InputColumn> ColumnOf(Jettison::Input::InputCode input);
 
-// Whether the input moves both ways from a centre: a stick's or a joystick's axis, not a trigger.
-bool IsTwoWay(Jettison::Input::InputCode input);
-
 // The column's inputs the control is on, each with the way it is pushed for it.
 std::vector<Jettison::Input::HeardInput> InputsOf(
     const Jettison::Input::InputSystem &input, const PlayerControl &control, InputColumn column);

@@ -16,6 +16,7 @@ using Jettison::Input::Device;
 using Jettison::Input::HeardInput;
 using Jettison::Input::InputCode;
 using Jettison::Input::InputSystem;
+using Jettison::Input::IsTwoWay;
 
 constexpr std::array<std::string_view, 1> kHelmContexts{PilotInput::kContext};
 
@@ -60,9 +61,6 @@ constexpr std::array kControls{
     PlayerControl{"devTools", ControlGroup::Game, "toggle_ui", 0, 0, true},
     PlayerControl{"debugLines", ControlGroup::Game, "toggle_debug_draw"},
     PlayerControl{"debugView", ControlGroup::Game, "cycle_debug_view"}};
-
-// GLFW's first gamepad axis that is a trigger, the sticks' before it.
-constexpr std::int32_t kFirstTrigger = 4;
 
 // Whether the two are of one axis, whose ways share its bindings, or of one button.
 bool SameAxis(const PlayerControl &one, const PlayerControl &other)
@@ -192,38 +190,13 @@ std::optional<InputColumn> ColumnOf(InputCode input)
 }
 
 
-bool IsTwoWay(InputCode input)
-{
-	return input.device == Device::JoystickAxis ||
-	       (input.device == Device::GamepadAxis && input.code < kFirstTrigger);
-}
-
-
 std::vector<HeardInput> InputsOf(
     const InputSystem &input, const PlayerControl &control, InputColumn column)
 {
-	std::vector<HeardInput> inputs;
-	const auto add = [&](InputCode code, int way)
-	{
-		if (ColumnOf(code) != column)
-			return;
-		if (control.direction == 0)
-			inputs.push_back({code, 1});
-		else if (IsTwoWay(code))
-			inputs.push_back({code, way * control.direction});
-		else if (way == control.direction)
-			inputs.push_back({code, 1});
-	};
-	for (const Binding &binding :
-	     input.Bindings(ContextsOf(control).front(), input.Action(control.action)))
-	{
-		if (binding.component != control.component)
-			continue;
-		const int way = binding.scale < 0.0f ? -1 : 1;
-		add(binding.input, way);
-		if (binding.negative)
-			add(*binding.negative, -way);
-	}
+	std::vector<HeardInput> inputs = input.InputsOf(
+	    ContextsOf(control).front(), input.Action(control.action), control.direction,
+	    control.component);
+	std::erase_if(inputs, [column](const HeardInput &each) { return ColumnOf(each.input) != column; });
 	return inputs;
 }
 

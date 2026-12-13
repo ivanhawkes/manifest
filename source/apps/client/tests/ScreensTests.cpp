@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <tuple>
+#include <vector>
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
@@ -21,6 +21,7 @@
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/ui/StringTable.h>
 #include <jettison/ui/UiSystem.h>
 #include <jettison/vfs/FileSystem.h>
 
@@ -918,20 +919,6 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 		CAPTURE(language);
 		ui.SetLanguage(language);
 
-		// Every key and gamepad input the engine names has the player's name for it.
-		for (const auto &[device, first, last] :
-		     {std::tuple{Device::Keyboard, 32, 348}, std::tuple{Device::GamepadButton, 0, 14}})
-			for (std::int32_t code = first; code <= last; ++code)
-			{
-				const std::string name = Jettison::Input::FormatInput({device, code});
-				CAPTURE(name);
-				constexpr std::size_t kLongestOwnName = 7; // Key.F25; a letter's or digit's is shorter.
-				const bool own = name.size() <= kLongestOwnName && device == Device::Keyboard &&
-				                 name != "Key.Tab" && name != "Key.End" && name != "Key.Up";
-				const bool digit = name.starts_with("Key.Keypad") && name.size() == 11;
-				if (!own && !digit && name.find('#') == std::string::npos)
-					CHECK(ui.Strings().Find("manifest.input." + name));
-			}
 		press("bind-liftUp-joystick");
 		CHECK(text("bind-liftUp-joystick") == ui.Strings().Text("manifest.controls.press.joystick"));
 		press("bind-liftUp-cancel");
@@ -941,6 +928,86 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 		CHECK_FALSE(text("bind-view-note").empty());
 		feed(Character('g'), false);
 		press("bind-reset-all");
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
+// A text that asks for a control names what it is on now (Jettison's docs/ui.md, "Naming an input"),
+// and no text of any language names a control there is not.
+TEST_CASE("The client's texts name the inputs their controls are on, remapped or not")
+{
+	using Jettison::Input::Keys::Character;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	Jettison::Input::InputSystem input;
+	Manifest::Test::DefineShellActions(input);
+	ClientGame game{session->GetGame()};
+	game.UseInput(input);
+	ui.SetInput(input);
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	game.Show(ClientGame::kControls);
+	const auto text = [&](std::string_view screen, std::string_view element)
+	{
+		game.Present();
+		ui.Update(0.0);
+		return ui.ElementText(game.Document(screen), element);
+	};
+	const auto names = [](const std::string &shown, std::string_view key)
+	{ return shown.find(std::format(">{}</key>", key)) != std::string::npos; };
+	const auto action = [&input](std::string_view name) { return input.Action(name); };
+
+	std::string intro = text(ClientGame::kControls, "controls-intro");
+	for (const std::string_view key : {"W", "S", "D-pad up", "D-pad down", "X"})
+		CHECK(names(intro, key));
+	CHECK(names(text(ClientGame::kHelm, "helm-auto-dock"), "G"));
+	CHECK(names(text(ClientGame::kHelm, "turn-screen"), "Escape"));
+
+	input.Rebind("helm", action("throttle_ramp"), {{Character('i'), Character('k')}});
+	input.Rebind("helm", action("helm_dock"), {{Character('h')}});
+	input.Rebind("shell", action("back"), {});
+	intro = text(ClientGame::kControls, "controls-intro");
+	CHECK(names(intro, "I"));
+	CHECK(names(intro, "K"));
+	CHECK_FALSE(names(intro, "W"));
+	CHECK(names(text(ClientGame::kHelm, "helm-auto-dock"), "H"));
+	CHECK(names(text(ClientGame::kHelm, "turn-screen"), "not set"));
+	input.ResetBindings("helm", action("helm_dock"));
+
+	std::vector<std::string> keyed;
+	for (const auto &[key, entry] : Jettison::Ui::StringTable::Entries(files, "en"))
+		if (entry.find("<key ") != std::string::npos)
+			keyed.push_back(key);
+	CHECK(keyed.size() >= 5);
+	for (const std::string_view language : {"en", "fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		CHECK(names(text(ClientGame::kHelm, "helm-auto-dock"), "G"));
+
+		// Every text of the language that names a control: its markup read, and its action one there
+		// is.
+		std::string body;
+		for (const auto &[key, entry] : Jettison::Ui::StringTable::Entries(files, language))
+		{
+			CAPTURE(key);
+			const bool named = entry.find("<key ") != std::string::npos;
+			CHECK(named == (std::ranges::find(keyed, key) != keyed.end()));
+			if (named)
+				body += std::format("<p>[[{}]]</p>", key);
+		}
+		Rml::ElementDocument *pDocument = ui.Context().LoadDocumentFromMemory(
+		    std::format(
+		        "<rml><head><link type=\"text/rcss\" "
+		        "href=\"/ui/base.rcss\"/></head><body>{}</body></rml>",
+		        body));
+		REQUIRE(pDocument != nullptr);
+		ui.Update(0.0);
+		pDocument->Close();
 		CHECK(ui.Problems() == 0);
 	}
 }
