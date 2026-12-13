@@ -367,7 +367,8 @@ void RegisterTypes()
 		    .Field<&ShipLook::model>("model", kSaved)
 		    .Field<&ShipLook::modelLength>("modelLength", kSaved)
 		    .Field<&ShipLook::grip>("grip", kSaved)
-		    .Field<&ShipLook::ports>("ports", kSaved);
+		    .Field<&ShipLook::ports>("ports", kSaved)
+		    .Field<&ShipLook::screens>("screens", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);

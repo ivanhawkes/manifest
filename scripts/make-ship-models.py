@@ -51,6 +51,18 @@ MATERIALS = {
         (0.10, 0.08, 0.06), 0.0, 0.60, 1.0, (1.0, 0.50, 0.18, 0.10)),
 }
 PALE, OCHRE, STEEL, DARK, GLASS, LIT, GLOW = MATERIALS
+
+# The starter's screens, black glass that gives the light of the document the game shows there (Jettison's
+# docs/rendering.md, "A screen in the world"), each a material ship-screen-<place>: where on the dash, how wide. A face
+# has its document's shape, 780 x 360 at either side and 1020 x 360 in the middle (docs/client.md, "The left screen").
+SCREENS = {'left': (-0.45, 0.312), 'centre': (0.0, 0.408), 'right': (0.45, 0.312)}
+SCREEN_HEIGHT = 0.144
+SCREEN_LIGHT = 1.0
+MATERIALS.update({
+    f'ship-screen-{place}': (
+        f"The glass of the starter's {place} screen, black till the game shows a document there",
+        (0.01, 0.01, 0.012), 0.0, 0.25, 1.0, (1.0, 1.0, 1.0, SCREEN_LIGHT))
+    for place in SCREENS})
 GLASS_TINT = (0.97, 0.98, 0.985)
 NOZZLE = 'nozzle'  # the steel, browned: a tint of it and no material, and so no draw, of its own
 NOZZLE_TINT = (0.91, 0.82, 0.77)
@@ -422,7 +434,8 @@ class Ship:
 		self.grip = (side, -GRIP_ALONG * self.size.y, (GRIP_UP - 0.5) * self.size.z)
 		self.bm = bmesh.new()
 		self.ports = []
-		for mat in materials:
+		self.screens = {}
+		for mat in (*materials, *(m for m in MATERIALS if m.startswith('ship-screen'))):
 			_, colour, metallic, roughness, opacity, emitted = MATERIALS[mat]
 			m = bpy.data.materials.new(mat)
 			bsdf = m.node_tree.nodes['Principled BSDF']
@@ -450,6 +463,18 @@ class Ship:
 			self.bm.from_mesh(mesh)
 		bpy.data.meshes.remove(mesh)
 		part.bm.free()
+
+	def screen(self, place, corners):
+		# A display's face, its corners from the picture's top left clockwise as it is looked at. It is a mesh of its own
+		# with one material, which the engine needs to show a screen, and the only one with texture coordinates.
+		mesh = bpy.data.meshes.new(f'{self.name}-screen-{place}')
+		mesh.from_pydata([Vector(c) for c in corners], [], [(3, 2, 1, 0)])
+		uv = mesh.uv_layers.new(name='UVMap').data
+		for loop in mesh.loops:
+			# Blender's V runs up the picture, which the exporter turns over to glTF's.
+			uv[loop.index].uv = ((0, 1), (1, 1), (1, 0), (0, 0))[loop.vertex_index]
+		mesh.materials.append(bpy.data.materials[f'ship-screen-{place}'])
+		self.screens[place] = mesh
 
 	def port(self, kind, at, direction, radius, mirror):
 		for side in (1, -1) if mirror else (1,):
@@ -576,13 +601,15 @@ class Ship:
 			obj = bpy.data.objects.new(name, mesh)
 			bpy.context.scene.collection.objects.link(obj)
 			obj.modifiers.new('normals', 'WEIGHTED_NORMAL').keep_sharp = True
+		for mesh in self.screens.values():
+			bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
 		self.bm.free()
 		folder = os.path.join(ART, 'models', 'ships', self.name)
 		os.makedirs(folder, exist_ok=True)
 		bpy.ops.export_scene.gltf(
 		    filepath=os.path.join(folder, self.name + '.gltf'), export_format='GLTF_SEPARATE',
 		    export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
-		    export_animations=False, export_texcoords=False, export_image_format='NONE',
+		    export_animations=False, export_texcoords=True, export_image_format='NONE',
 		    export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 
 		# Blender's axes to the engine's, in metres or in shares of the ship's length.
@@ -593,7 +620,10 @@ class Ship:
 		with open(os.path.join(LOOKS, self.hull + '.yaml'), 'w') as f:
 			f.write('version: 1\n# Written by scripts/make-ship-models.py with its model; default.yaml says what each field is.\n'
 			        f'model: models/ships/{self.name}/{self.name}.glb\nmodelLength: {self.size.y:g}\n'
-			        f'grip: {engine(self.grip, share)}\nports:\n')
+			        f'grip: {engine(self.grip, share)}\n')
+			if self.screens:
+				f.write(f"screens: [{', '.join(self.screens)}]\n")
+			f.write('ports:\n')
 			for p in self.ports:
 				f.write(f"  - {{at: {engine(p['at'], share)}, exhaust: {engine(p['direction'])}, "
 				        f"radius: {p['radius'] * share:.5f}, kind: {p['kind'].capitalize()}}}\n")
@@ -1210,6 +1240,9 @@ def make_starter():
 	for x, w in ((-0.45, 0.36), (0.0, 0.46), (0.45, 0.36)):
 		part.box((x, -0.012, 0.004), (w, 0.185, 0.022), STEEL, 0.42, 0.007, face)
 		part.box((x, -0.012, 0.012), (w - 0.035, 0.15, 0.012), DARK, 0.5, 0.003, face)
+	for place, (x, w) in SCREENS.items():
+		ship.screen(place, [face @ Vector((x + sx * w / 2, -0.012 + sy * SCREEN_HEIGHT / 2, 0.019))
+		                    for sx, sy in ((-1, 1), (1, 1), (1, -1), (-1, -1))])
 	for s in (-1, 1):
 		for k in range(4):
 			part.box((s * 0.25, -0.075 + 0.04 * k, 0.008), (0.022, 0.018, 0.02), STEEL, 0.9, 0.003, face)
@@ -1929,6 +1962,8 @@ def write_library():
 			f.write(f'# {what}.\n# Written by scripts/make-ship-models.py.\nversion: 1\nprogram: {program}\nparameters:\n')
 			for key, value in values:
 				f.write(f"  - name: {key}\n    value: [{', '.join(f'{v:g}' for v in value)}]\n")
+			if name.startswith('ship-screen-'):
+				f.write(f"textures:\n  - {{slot: emissive, screen: {name.removeprefix('ship-screen-')}}}\n")
 
 
 def main():

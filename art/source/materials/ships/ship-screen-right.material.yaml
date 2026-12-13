@@ -1,0 +1,13 @@
+# The glass of the starter's right screen, black till the game shows a document there.
+# Written by scripts/make-ship-models.py.
+version: 1
+program: mesh
+parameters:
+  - name: baseColor
+    value: [0.01, 0.01, 0.012, 1]
+  - name: metallicRoughness
+    value: [0, 0.25, 0, 0]
+  - name: emissive
+    value: [1, 1, 1, 1]
+textures:
+  - {slot: emissive, screen: right}

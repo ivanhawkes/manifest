@@ -3,6 +3,7 @@ version: 1
 model: models/ships/starter-a/starter-a.glb
 modelLength: 9.8
 grip: [0.29898, -0.02939, 0.15]
+screens: [left, centre, right]
 ports:
   - {at: [0.23673, -0.00102, 0.5], exhaust: [0, 0, 1], radius: 0.04684, kind: Engine}
   - {at: [-0.23673, -0.00102, 0.5], exhaust: [0, 0, 1], radius: 0.04684, kind: Engine}
