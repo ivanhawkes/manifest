@@ -25,6 +25,8 @@ with the HUD off.
 **Must complete first:** [L105](p0-ft-l105-a-flight-hud.md), whose readings these show, and
 [L104](p0-ft-l104-ship-models.md), whose starter has the cockpit. A cabin's inside is to be modelled.
 
-**What the engine lacks:** a UI document drawn to a texture on a model's surface, which Jettison's scope names as the way
-to a screen in the world and has not built. It is provisioned there first. Pressing a cabin's button by pointing at it
+**What the engine lacks:** a UI document drawn to a texture on a model's surface, which is
+Jettison's [J122](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j122-a-screen-in-the-world.md), approved
+2026-12-13 to follow the flight work; [J123](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j123-video-on-a-screen.md)
+adds video to it. Pressing a cabin's button by pointing at it
 is a further step.
