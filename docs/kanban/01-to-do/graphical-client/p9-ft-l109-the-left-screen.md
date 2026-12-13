@@ -23,7 +23,7 @@ Asked for by the user on 2026-12-13, to start when the engine has its screens, a
 changes as the ship flies, and is read at a glance, in sun and in shadow and in all four languages.
 
 **Must complete first:** Jettison's
-[J122](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j122-a-screen-in-the-world.md), and the left screen's
+[J122](../../../../../jettison/docs/kanban/03-done/rendering/p3-ft-j122-a-screen-in-the-world.md), and the left screen's
 face and material from [L106](p9-ft-l106-instruments-in-the-cabin.md).
 
 ## Plan
