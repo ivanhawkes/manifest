@@ -55,19 +55,26 @@ Report Capture(
     std::uint64_t windowSteps);
 
 // What a player knows of the markets: each venue's published report (Reports), the latest in a system a
-// ship of theirs is in and the oldest kept in any other, and in its place a live one wherever a ship of
-// theirs is docked. It refers to the world's reports, which must outlive it and
-// not change meanwhile.
+// ship of theirs is in and the oldest kept in any other, in its place one their company bought that was
+// observed later (BoughtReports), and a live one wherever a ship of theirs is docked. It refers to the
+// world's reports, which must outlive it and not change meanwhile.
 struct Markets
 {
 	const Reports *pPublished{nullptr};
 	std::vector<Report> live{};
 
+	// The player's companies' bought reports, by venue ID.
+	std::vector<Report> bought{};
+
 	// The star systems' frames their ships are in.
 	std::vector<std::uint64_t> systems{};
 
-	// The live report where there is one, the published one where not; null for a venue with none.
+	// The live report where there is one, else the bought one where it was observed after the published
+	// one, else the published one; null for a venue with none.
 	const Report *Find(std::string_view venueId) const;
+
+	// The published report the player reads, by their ships' systems; null for a venue with none.
+	const Report *Published(std::string_view venueId) const;
 };
 
 // The player's, a live report captured for each venue a ship of their company is docked at, observed at
@@ -75,4 +82,8 @@ struct Markets
 Markets MarketsFor(
     const entt::registry &registry, const Identities &identities, std::string_view principalId,
     std::uint64_t observed);
+
+// Drops the bought reports that every published one a player may read of their venue is as new as, and
+// a company's component when none is left, as the step ends.
+void DropBought(entt::registry &registry);
 } // namespace Manifest::World

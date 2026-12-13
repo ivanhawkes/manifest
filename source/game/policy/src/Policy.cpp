@@ -2321,17 +2321,17 @@ void Register(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What the commands it sends write, besides its own.
-	     .access =
-	         Access::Of<
-	             World::Policy, World::Job, World::Ship, World::Company, World::Reports, World::Sales,
-	             World::Fees, World::Journey, World::Account, World::Stock, World::Order,
-	             World::Identity, World::Cargo, World::Systems, World::Paid, World::Tender, World::Bid,
-	             World::Region, Jettison::Sim::Transform, Jettison::Dock::Platform,
-	             Jettison::Physics::OnRails, Jettison::Sim::InFrame, Jettison::Sim::Helm>()
-	             .Writing<
-	                 World::Job, World::Order, World::Account, World::Stock, World::Identity,
-	                 World::Sales, World::Cargo, World::Journey, World::Arrears, World::Paid,
-	                 World::Tender, World::Bid, World::Region>(),
+	     .access = Access::Of<
+	                   World::Policy, World::Job, World::Ship, World::Company, World::Reports,
+	                   World::BoughtReports, World::Sales, World::Fees, World::Journey, World::Account,
+	                   World::Stock, World::Order, World::Identity, World::Cargo, World::Systems,
+	                   World::Paid, World::Tender, World::Bid, World::Region, Jettison::Sim::Transform,
+	                   Jettison::Dock::Platform, Jettison::Physics::OnRails, Jettison::Sim::InFrame,
+	                   Jettison::Sim::Helm>()
+	                   .Writing<
+	                       World::Job, World::Order, World::Account, World::Stock, World::Identity,
+	                       World::Sales, World::Cargo, World::Journey, World::Arrears, World::Paid,
+	                       World::Tender, World::Bid, World::Region>(),
 	     .after = {std::string{Trade::kBrokers}},
 	     .run = [rules, &world](entt::registry &, double) { Run(world, *rules); },
 	     .before = {std::string{Jettison::Spatial::FrameIndices::kSystemName}}},

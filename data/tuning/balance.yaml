@@ -386,6 +386,10 @@ market:
   consignmentFeePerToteDay: 20
   consignmentMarketTotes: 2000
   consignmentCompanyTotes: 200
+  # A paid price report (L20, D-182; a best guess, for review): a company buys a venue's market as a ship
+  # docked there reads it, in credits to the venue's account, to read it in place of a published one that is
+  # staler. 500 is about a tote of furs, so it pays on a lucrative route and not for every glance.
+  reportPrice: 500
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

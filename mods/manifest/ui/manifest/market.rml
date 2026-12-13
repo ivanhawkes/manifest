@@ -7,8 +7,8 @@
 <!-- The market screen (docs/client.md, "Screens"): the player's report of the market where the ship is
      docked, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
      ask or sold at the best bid, a good's totes held there consigned at the best ask, and its totes loaded
-     aboard or unloaded ashore; and the open tenders
-     for goods delivered there. -->
+     aboard or unloaded ashore; the open tenders for goods delivered there; and each other venue's report,
+     its age and the price of buying a fresher one. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -89,6 +89,40 @@
 						<button data-attr-id="'unload-' + i" data-class-disabled="good.aboard == 0"
 						        data-event-click="unload(good.itemId)">[[manifest.market.unload]]</button>
 					</td>
+				</tr>
+			</table>
+		</div>
+		<h2>[[manifest.market.reports]]</h2>
+		<p id="report-price">[[manifest.market.reportPrice]]</p>
+		<table>
+			<tr data-for="report, i : screen.reports">
+				<td data-attr-id="'report-' + i">{{report.venueId}}</td>
+				<td class="number" data-attr-id="'report-age-' + i">[[manifest.market.reportAge]]</td>
+				<td><span data-if="report.bought" data-attr-id="'report-bought-' + i">[[manifest.market.reportBought]]</span></td>
+				<td><button data-attr-id="'read-report-' + i" data-event-click="readReport(report.venueId)">[[manifest.market.readReport]]</button>
+					<button data-attr-id="'buy-report-' + i" data-event-click="buyReport(report.venueId)">[[manifest.market.buyReport]]</button></td>
+			</tr>
+		</table>
+		<div data-if="screen.readId != ''">
+			<h2 id="read">{{screen.readId}}</h2>
+			<table>
+				<tr>
+					<td class="name">[[manifest.market.good]]</td>
+					<td class="number">[[manifest.market.bid]]</td>
+					<td class="number">[[manifest.market.ask]]</td>
+					<td class="number">[[manifest.market.bought]]</td>
+					<td class="number">[[manifest.market.sold]]</td>
+					<td class="number">[[manifest.market.held]]</td>
+					<td class="number">[[manifest.market.aboard]]</td>
+				</tr>
+				<tr data-for="good, i : screen.readGoods">
+					<td data-attr-id="'read-good-' + i">{{good.itemId}}</td>
+					<td class="number" data-attr-id="'read-bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
+					<td class="number" data-attr-id="'read-ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
+					<td class="number">{{good.bought}} / {{good.boughtDay}}</td>
+					<td class="number">{{good.sold}} / {{good.soldDay}}</td>
+					<td class="number">{{good.held}}</td>
+					<td class="number">{{good.aboard}}</td>
 				</tr>
 			</table>
 		</div>

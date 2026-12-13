@@ -81,6 +81,12 @@ manifest:
     placeBid: "Soumettre l’offre"
     replaceBid: "Remplacer l’offre"
     bidPlaced: "Votre offre est de {{tender.bidTotal | thousands}} crédits, avec {{tender.influencePaid | thousands}} d’influence payée."
+    reports: "Rapports de prix"
+    reportPrice: "Acheter le rapport d’un autre marché le montre tel que le voit un vaisseau amarré là-bas, pour {{screen.reportPrice | thousands}} crédits versés à son site."
+    reportAge: "Vu il y a {{report.ageMinutes}} minutes"
+    reportBought: "Acheté."
+    buyReport: "Acheter le rapport"
+    readReport: "Lire"
   travel:
     title: "Voyage"
     thrust: "Poussée, en part de la croisière :"

@@ -506,6 +506,9 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments arguments) { model.DeliverFreight(Text(arguments)); });
 	act("abandonFreight",
 	    [](ClientModel &model, Arguments arguments) { model.AbandonFreight(Text(arguments)); });
+	act("buyReport", [](ClientModel &model, Arguments arguments) { model.BuyReport(Text(arguments)); });
+	act("readReport",
+	    [](ClientModel &model, Arguments arguments) { model.ReadReport(Text(arguments)); });
 	act("adjustOperationBid",
 	    [](ClientModel &model, Arguments arguments)
 	    {

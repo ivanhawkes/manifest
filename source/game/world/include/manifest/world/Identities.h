@@ -181,33 +181,33 @@ class Identities final : public Jettison::Sim::WorldService
 	// on no ship of its company or at a venue the world does not hold, terms on no market or denying a
 	// company the world does not hold, Debts that break their rules, on no company or to an
 	// account or an organisation the world does not hold, Fines that break their rules, on no region or
-	// forgiving a company the world does not hold, a market report of a venue the world does not
-	// hold, a holding's reserved totes that are not its owner's sell orders' there, a LifeSupport of no
-	// number or less than nothing, or connected to no venue, Systems that break their rules, or, once
-	// SetHolds has run, a ship with no hold or carrying more than it holds, lots and opened totes
-	// together, and once SetLifeSupport has, more in a tank or a cartridge than its hull's holds; a
-	// Fuel of no number or less than nothing, or once SetFuelTanks has run, more of either than its
-	// ship holds; Knowledge, Facilities or a Project that break their rules, a Project with no Stock or
-	// of no region with its Knowledge and Facilities; a Tender that
-	// breaks its rules, of a region or project the world does not hold, or open without its budget in
-	// its account, awarded without its total less what it paid (Owed) there or its bond in its
-	// BondAccount or to no company, or closed with either; a TenderAccount or BondAccount of no tender;
-	// and a Bid that breaks its rules, of no company, or on no open tender or past its budget, or not
-	// by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or past
-	// the highest arrears rate; a running clock but the world's one; Deposits that break their rules or
-	// in no region; a Concession that breaks its rules, on other than its own frontier region, of a
-	// company the world does not hold, its ID given twice, or run longer than the running clock; and an
-	// Extraction that breaks its rules, in a region with no deposits, of no company the world holds, or
-	// with a Stock other than while Gathering (L06); a Colony that breaks its rules, on no frontier
-	// region, of no company the world holds, or with a Stock other than while Gathering; a Puppet on no
-	// polity or of no company the world holds; an Acquired on no region or of no company the world
-	// holds (L87); a Lobbied on no region, of no company the world holds or for no quota above the
-	// normal rate (L14); an Expedition that breaks its rules, of no company the world holds, or with a
-	// Stock other than while Preparing (L09); and a Freight that breaks its rules, of a company, venue,
-	// carrier or ship the world does not hold, or open without its fee in its account, awarded without
-	// its price less what it paid there or its bond in its BondAccount, or closed with either (L18).
-	// What depends on a feature's own content, a project's needs and a tote's size, is that feature's
-	// load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
+	// forgiving a company the world does not hold, a market report, or a bought one, of a venue the
+	// world does not hold or a bought one held by no company, a holding's reserved totes that are not
+	// its owner's sell orders' there, a LifeSupport of no number or less than nothing, or connected to
+	// no venue, Systems that break their rules, or, once SetHolds has run, a ship with no hold or
+	// carrying more than it holds, lots and opened totes together, and once SetLifeSupport has, more in
+	// a tank or a cartridge than its hull's holds; a Fuel of no number or less than nothing, or once
+	// SetFuelTanks has run, more of either than its ship holds; Knowledge, Facilities or a Project that
+	// break their rules, a Project with no Stock or of no region with its Knowledge and Facilities; a
+	// Tender that breaks its rules, of a region or project the world does not hold, or open without its
+	// budget in its account, awarded without its total less what it paid (Owed) there or its bond in
+	// its BondAccount or to no company, or closed with either; a TenderAccount or BondAccount of no
+	// tender; and a Bid that breaks its rules, of no company, or on no open tender or past its budget,
+	// or not by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or
+	// past the highest arrears rate; a running clock but the world's one; Deposits that break their
+	// rules or in no region; a Concession that breaks its rules, on other than its own frontier region,
+	// of a company the world does not hold, its ID given twice, or run longer than the running clock;
+	// and an Extraction that breaks its rules, in a region with no deposits, of no company the world
+	// holds, or with a Stock other than while Gathering (L06); a Colony that breaks its rules, on no
+	// frontier region, of no company the world holds, or with a Stock other than while Gathering; a
+	// Puppet on no polity or of no company the world holds; an Acquired on no region or of no company
+	// the world holds (L87); a Lobbied on no region, of no company the world holds or for no quota
+	// above the normal rate (L14); an Expedition that breaks its rules, of no company the world holds,
+	// or with a Stock other than while Preparing (L09); and a Freight that breaks its rules, of a
+	// company, venue, carrier or ship the world does not hold, or open without its fee in its account,
+	// awarded without its price less what it paid there or its bond in its BondAccount, or closed with
+	// either (L18). What depends on a feature's own content, a project's needs and a tote's size, is
+	// that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;

@@ -492,6 +492,10 @@ struct MarketTuning
 	std::int64_t consignmentFeePerToteDay{0};
 	std::uint64_t consignmentMarketTotes{0};
 	std::uint64_t consignmentCompanyTotes{0};
+
+	// A paid price report (L20, D-182): what a company pays the venue for its market as a docked ship
+	// reads it, in whole credits, at least 0.
+	std::int64_t reportPrice{0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as

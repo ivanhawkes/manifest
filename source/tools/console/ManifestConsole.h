@@ -29,9 +29,9 @@ namespace Manifest::Tools
 // Rendering, refresh and transcripts belong to the frontend; no terminal is needed here.
 // Two kinds of command, kept apart: the sandbox's (generate, tick, upgrade and the rest) play the
 // local development simulation, which no player shares; the hosted ones (host, observe, provision,
-// cargo, trade, cancel, travel, service, fit, policy, refuel, fees, found, tender, freight, project,
-// development, tax, fare, step, stop) go through the hosted world's admission and queries, as a
-// player's would, and book shows a venue's orders as the host sees them, a development view, where a
+// cargo, trade, cancel, report, travel, service, fit, policy, refuel, fees, found, tender, freight,
+// project, development, tax, fare, step, stop) go through the hosted world's admission and queries, as
+// a player's would, and book shows a venue's orders as the host sees them, a development view, where a
 // player's observe shows only the published market reports, live where their fleet is docked (W07).
 // There is at most one hosted world, the one host started, and nothing in the sandbox reaches it.
 // Connected to a server (connect), observe and the players' requests go to it instead, as the token's
@@ -159,6 +159,8 @@ class ManifestConsole
 	std::string CommandTrade(Arguments arguments);
 
 	std::string CommandCancel(Arguments arguments);
+
+	std::string CommandReport(Arguments arguments);
 
 	std::string CommandTravel(Arguments arguments);
 

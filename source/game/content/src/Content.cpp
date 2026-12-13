@@ -1191,6 +1191,7 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.market.consignmentFeePerToteDay >= 0, "market.consignmentFeePerToteDay",
 		    "must not be below 0");
+		checker.Require(tuning.market.reportPrice >= 0, "market.reportPrice", "must not be below 0");
 		checker.Require(
 		    tuning.market.consignmentCompanyTotes <= tuning.market.consignmentMarketTotes &&
 		        tuning.market.consignmentMarketTotes <= Core::kMaxWarehouseTotes,

@@ -718,6 +718,73 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 }
 
 
+// The market screen's price reports: each venue the ship is not docked at, the age of the report read
+// and its price, bought with a press, in every language.
+TEST_CASE("The market screen offers the other venues' reports and buys one at its price")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	game.Show(ClientGame::kMarket);
+	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+	const auto &reports = game.Model()->View().reports;
+	const auto at =
+	    std::ranges::find(reports, "VenueBreidablik", &Manifest::Client::ReportRow::venueId);
+	REQUIRE(at != reports.end());
+	const auto position = static_cast<std::size_t>(at - reports.begin());
+	const std::string index = std::to_string(position);
+	CHECK(ui.ElementText(market, "report-price").find("500 credits") != std::string::npos);
+	CHECK(ui.ElementText(market, "report-" + index) == "VenueBreidablik");
+	CHECK(ui.ElementText(market, "report-age-" + index).find("minutes ago") != std::string::npos);
+	CHECK_FALSE(reports[position].bought);
+
+	// Pressed, the report is bought, and the screen says so.
+	const std::int64_t credits = game.Model()->View().credits;
+	REQUIRE(game.Press("buy-report-" + index));
+	redraw();
+	CHECK(ui.ElementText(market, "status") == "Done.");
+	CHECK(game.Model()->View().credits == credits - 500);
+	CHECK(reports[position].bought);
+	CHECK(ui.ElementText(market, "report-bought-" + index) == "Bought.");
+	CHECK(ui.ElementText(market, "read") == "VenueBreidablik");
+	CHECK(ui.ElementText(market, "read-good-0") == game.Model()->View().readGoods.front().itemId);
+	REQUIRE(game.Press("read-report-0"));
+	redraw();
+	CHECK(ui.ElementText(market, "read") == reports.front().venueId);
+	CHECK(ui.Problems() == 0);
+
+	for (const auto &[language, bought] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "Acheté"},
+	      {"de", "Gekauft"},
+	      {"ja", "購入済み"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		game.Show(ClientGame::kMarket);
+		ui.Update(0.0);
+		CHECK(ui.IsShown(market));
+		CHECK(ui.ElementText(market, "report-bought-" + index).find(bought) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
 // The helm's HUD: taken from the travel screen, shown while the helm is held with the ship's speed and
 // the berth it holds, its limits met or not, in every language, and gone once the helm is left.
 TEST_CASE("The helm's HUD shows the ship's speed and berth while the player holds a helm")

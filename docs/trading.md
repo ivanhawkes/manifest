@@ -253,6 +253,18 @@ company is docked at (`Ship::dockedAt`), in place of the published one, as it is
 flight, nearby or waiting for a berth is not docked. Once the last ship leaves, the player reads the
 published report again.
 
+**Bought reports.** A company buys a venue's report with `Manifest.Trade.BuyReport`
+([D-182](decision-ledger.md#d-182)): the venue's market as a ship docked there reads it, captured in the step
+the command runs (`Trade::Capture`), for `market.reportPrice` (500) credits paid to the venue's account as
+its fees are. It is refused `NotAuthorised` as a `Place` is, for a venue the scenario does not hold
+`UnknownTarget`, for credits the company lacks `InsufficientFunds` and, while a ship of the company is docked
+at the venue, which it reads live already, `AlreadyThere`; the credits are logged as a
+[`report` activity](persistence.md#the-activity-log). The report is kept for the company
+(`World::BoughtReports`, source `Bought`), one a venue, a new one replacing the last. The company's principal
+reads it in place of the published report while it was observed later (`Markets::Find`), and the standing
+policies read through the same path; once every published report of the venue a player may read is as new, the next step's
+observation drops it (`Trade::kObserve`). Policies and NPCs buy none.
+
 **What a report holds.** For each good of the venue's market, in the market's order:
 
 - each side's best `World::kReportLevels` (4) prices still matching after the observed step, best
@@ -267,7 +279,7 @@ observation; it is shorter for a market younger than that.
 
 **What the player sees.** A player's [snapshot](glossary.md#snapshot-query) carries every venue's
 report as `markets` (`Query::MarketView`). Each is `live` when a ship of theirs is docked there;
-otherwise its age is the steps since `observed`. Each also carries the
+otherwise its age is the steps since `observed` (a bought report's source is `Bought`). Each also carries the
 venue's fees as posted now ([stations](stations.md#saves-and-the-snapshot)). The Administrator's
 snapshot carries none, having no fleet. The same boundary binds the standing policies and NPC
 traders: they plan from what their owner sees and nothing else ([Standing policies](policies.md)).
@@ -278,7 +290,7 @@ what its own step would have taken.
 
 ### Saves
 
-Orders, holdings, broker stocks, accounts, `Sales` and `Reports` are all saved state. A load
+Orders, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
 refuses, among others:
 
 - an order with no owner, venue or item, a limit or sequence of 0, a fee outside 0 to 10,000 basis
@@ -287,7 +299,9 @@ refuses, among others:
 - a consignment that is not a company's sell with no expiry;
 - reserved totes that do not equal their owner's sell orders at that venue;
 - sales or reports out of order, a report of a venue the world does not hold, or a report side of
-  more than four prices, out of order, or with a price or totes not above 0.
+  more than four prices, out of order, or with a price or totes not above 0;
+- bought reports held by no company, of a venue the world does not hold, out of venue order or twice, not of
+  source `Bought` or observed after the step saved at.
 
 The full list of a load's checks is in [The hosted world](world.md#what-a-load-refuses).
 
@@ -353,6 +367,7 @@ market:
   consignmentFeePerToteDay: 20 # credits a listed tote pays each day (D-171)
   consignmentMarketTotes: 2000 # a market lists at most this many totes, in all
   consignmentCompanyTotes: 200 # and one company at most this many of them
+  reportPrice: 500           # credits for a venue's market as a docked ship reads it (L20, D-182)
 
 brokers:
   treasury: 1000000          # each broker's starting account, in credits (D-084)
@@ -370,8 +385,10 @@ brokers:
 - Consignment's fee is the tuning's one rate, not the
   warehouse owner's ([D-098](decision-ledger.md#d-098)); an owner who cannot pay loses the listing, not the goods,
   until [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md) sells them.
+- A bought report is one company's, not shared with its principal's others, and is a venue's whole market:
+  there is no cheaper report of one good.
 - Open market services on the book: warehouse
-  receipts ([L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md)), paid price reports ([L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md)),
+  receipts ([L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md)),
   forward contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), escrow between players
   ([L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) and options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
   [The economy: open plans](economy-and-development-plan.md).
@@ -395,6 +412,8 @@ in the ledger. The key ones:
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
 - [D-171](decision-ledger.md#d-171): consignment listings, their caps and daily fee.
 - [D-174](decision-ledger.md#d-174): freight contracts, carried and paid on a tender's lifecycle.
+- [D-182](decision-ledger.md#d-182): paid price reports, the venue's market as a docked ship reads it, for a
+  price, read until a published report is as new.
 
 How the book was built is in the records:
 [order and settlement contract](history/stage-4-trading-plan.md#order-and-settlement-contract),

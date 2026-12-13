@@ -448,6 +448,52 @@ TEST_CASE(
 }
 
 
+TEST_CASE("The client's model buys another market's report at the price its screen shows")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	ClientModel model{world, Manifest::Host::HostedServices(*session)};
+	CHECK(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	const Manifest::Client::Screen &view = model.View();
+	const auto report = [&](std::string_view venue)
+	{
+		const auto found =
+		    std::ranges::find(view.reports, venue, &Manifest::Client::ReportRow::venueId);
+		REQUIRE(found != view.reports.end());
+		return *found;
+	};
+
+	// Every venue but the one the ship is docked at, which it reads live.
+	CHECK(view.reports.size() == view.destinations.size());
+	CHECK_FALSE(
+	    std::ranges::any_of(
+	        view.reports,
+	        [&](const Manifest::Client::ReportRow &row) { return row.venueId == view.venueId; }));
+	CHECK_FALSE(report("VenueBreidablik").bought);
+	CHECK(view.reportPrice == 500);
+
+	// Bought, it is the player's report, as fresh as the step it was bought in, for the price.
+	const std::int64_t credits = view.credits;
+	CHECK(Answer(model, world, model.BuyReport("VenueBreidablik")) == Result::Succeeded);
+	CHECK(view.credits == credits - view.reportPrice);
+	CHECK(report("VenueBreidablik").bought);
+	CHECK(report("VenueBreidablik").ageMinutes == 0);
+
+	// Its goods are listed with the purchase, and any other venue's when asked for.
+	CHECK(view.readId == "VenueBreidablik");
+	CHECK_FALSE(view.readGoods.empty());
+	model.ReadReport("VenueAndvari");
+	model.Refresh();
+	CHECK(view.readId == "VenueAndvari");
+	CHECK_FALSE(view.readGoods.empty());
+
+	// Not where the ship is docked.
+	CHECK(Answer(model, world, model.BuyReport(view.venueId)) == Result::AlreadyThere);
+	CHECK(view.credits == credits - view.reportPrice);
+}
+
+
 TEST_CASE("The client's model refuses an action with nothing to act on before it is sent")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =
@@ -458,6 +504,8 @@ TEST_CASE("The client's model refuses an action with nothing to act on before it
 	CHECK(model.Travel("VenueBreidablik").status == Receipt::Status::Refused);
 	CHECK(model.LastResult() == Result::UnknownTarget);
 	CHECK_FALSE(model.UnderWay());
+	CHECK(model.BuyReport("VenueBreidablik").status == Receipt::Status::Refused);
+	CHECK(model.LastResult() == Result::UnknownTarget);
 
 	// A name the world does not have sends nothing it admits.
 	model.SetPrincipal("Nobody");

@@ -81,6 +81,12 @@ manifest:
     placeBid: "Gebot abgeben"
     replaceBid: "Gebot ersetzen"
     bidPlaced: "Ihr Gebot beträgt {{tender.bidTotal | thousands}} Credits, mit {{tender.influencePaid | thousands}} gezahltem Einfluss."
+    reports: "Preisberichte"
+    reportPrice: "Der gekaufte Bericht eines anderen Marktes zeigt ihn so, wie ihn ein dort angedocktes Schiff sieht, für {{screen.reportPrice | thousands}} Credits an seinen Standort."
+    reportAge: "Vor {{report.ageMinutes}} Minuten gesehen"
+    reportBought: "Gekauft."
+    buyReport: "Bericht kaufen"
+    readReport: "Lesen"
   travel:
     title: "Reisen"
     thrust: "Schub, Anteil am Reiseschub:"

@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -102,6 +102,7 @@ sequenceDiagram
 | `trade buy`, `trade sell` | `Manifest.Trade.Place`, a limit [order](glossary.md#order) |
 | `trade consign` | `Manifest.Trade.Consign`, a [consignment](trading.md#consignment) |
 | `cancel` | `Manifest.Trade.Cancel` |
+| `report` | `Manifest.Trade.BuyReport`, a venue's [market report](trading.md#market-observations) bought for the principal's company (`report [principal] <venue>`) |
 | `travel` | `Manifest.Travel.Travel` |
 | `service refill`, `service replace`, `service exchange` | `Manifest.Company.Refill`, `Manifest.Company.Replace`, `Manifest.Company.Exchange` |
 | `fit` | `Manifest.Company.Upgrade` |
@@ -273,6 +274,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `provision <principal> <company name> [ship name]` | Queues a player's start, as the host; the ship named the company's name and 1 when no name is given |
 | `cargo load\|unload [principal] <ship> <venue> <item> <totes>` | Queues a move between a holding and a hold |
 | `trade buy\|sell\|consign [principal] <venue> <item> <totes> <price>` | Queues a limit order, or lists goods held there as a [consignment](trading.md#consignment), the price per the item's unit |
+| `report [principal] <venue>` | Queues the purchase of the venue's market report for the principal's company, for `market.reportPrice` credits ([bought reports](trading.md#market-observations)); `observe` then shows the venue as `stale bought report` with its age while it is fresher than the published one |
 | `cancel [principal] <order>` | Queues an order's cancel |
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace\|exchange [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold, or an oxygen tank's exchange at the station |

@@ -1205,6 +1205,192 @@ TEST_CASE("A save keeps the published reports and each market's sales, and refus
 }
 
 
+// ─── Paid price reports (L20, D-182) ───
+
+namespace
+{
+Result Buy(Hosted &hosted, const Actor &actor, std::string_view company, std::string_view venue)
+{
+	return Manifest::Test::RunNext(
+	    hosted.world, hosted.requests, actor, kBuyReport, kVersion,
+	    BuyReport{std::string{company}, std::string{venue}});
+}
+
+
+const World::BoughtReports *BoughtBy(const Hosted &hosted, std::string_view company)
+{
+	return hosted.world.Registry().try_get<const World::BoughtReports>(
+	    hosted.identities.Find(Kind::Company, std::string{company}));
+}
+
+
+// Ada buys one salt at Briseis, so the market's last sale there moves.
+void Trade(Hosted &hosted)
+{
+	REQUIRE(
+	    hosted.Place(
+	        kAda, Side::Buy, 1, LineOf(ReportOf(hosted, "Ada", kBriseis), "ItemSalt").Ask(), "ItemSalt",
+	        kBriseis) == Result::Succeeded);
+}
+} // namespace
+
+
+TEST_CASE(
+    "A bought report replaces a stale one at its price, to the venue, and is dropped once a published "
+    "one is as new")
+{
+	Hosted hosted{true};
+	const std::int64_t price = Trading().tuning.market.reportPrice;
+	REQUIRE(price == 500);
+	Trade(hosted);
+	CHECK(LineOf(ReportOf(hosted, "Ada", kBriseis), "ItemSalt").lastPrice == 0);
+
+	// Paid from the company to the venue, and logged as the company's credits.
+	(void)hosted.world.Events().Take();
+	const std::int64_t funds = hosted.Balance(Kind::CompanyAccount, "CompanyA");
+	const std::int64_t takings = hosted.Balance(Kind::VenueAccount, kBriseis);
+	REQUIRE(Buy(hosted, kAda, "CompanyA", kBriseis) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == funds - price);
+	CHECK(hosted.Balance(Kind::VenueAccount, kBriseis) == takings + price);
+	std::vector<World::Activity> logged;
+	for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+		if (const auto *pActivity = raised.event.try_cast<const World::Activity>())
+			logged.push_back(*pActivity);
+	REQUIRE(logged.size() == 1);
+	CHECK(logged.front().what == "report");
+	CHECK(logged.front().companyId == "CompanyA");
+	CHECK(logged.front().placeId == kBriseis);
+	CHECK(logged.front().credits == -price);
+
+	// It is the market as it stood, in the step it was bought, in place of the older published one,
+	// and no one else's.
+	const World::Report bought = ReportOf(hosted, "Ada", kBriseis);
+	CHECK(bought.source == World::Source::Bought);
+	CHECK(bought.observed == hosted.world.Clock().Step() - 1);
+	CHECK(LineOf(bought, "ItemSalt").lastPrice != 0);
+	CHECK(ReportOf(hosted, "Bea", kBriseis).source == World::Source::Published);
+	CHECK(BoughtBy(hosted, "CompanyB") == nullptr);
+
+	// A later purchase replaces it, and one of another venue is held beside it in venue order.
+	for (int step = 0; step < 5; ++step)
+		hosted.world.Step();
+	REQUIRE(Buy(hosted, kAda, "CompanyA", kBriseis) == Result::Succeeded);
+	REQUIRE(Buy(hosted, kAda, "CompanyA", kPhestos) == Result::Succeeded);
+	REQUIRE(BoughtBy(hosted, "CompanyA") != nullptr);
+	const std::vector<World::Report> &held = BoughtBy(hosted, "CompanyA")->reports;
+	REQUIRE(held.size() == 2);
+	CHECK(held[0].venueId == kBriseis);
+	CHECK(held[1].venueId == kPhestos);
+	CHECK(held[0].observed > bought.observed);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == funds - 3 * price);
+
+	// A docked ship reads the market live, the report bought or not.
+	Provision(hosted, "Cai");
+	Dock(hosted, "Ship1", kBriseis);
+	CHECK(ReportOf(hosted, "Cai", kBriseis).source == World::Source::Docked);
+
+	// It is read until a published report is as new, and then dropped, each venue's as its own turn
+	// comes.
+	const std::uint64_t observed = held[0].observed;
+	for (int step = 0; step < 3000 && BoughtBy(hosted, "CompanyA") != nullptr; ++step)
+	{
+		const bool holds = std::ranges::any_of(
+		    BoughtBy(hosted, "CompanyA")->reports,
+		    [](const World::Report &each) { return each.venueId == kBriseis; });
+		CHECK((ReportOf(hosted, "Ada", kBriseis).source == World::Source::Bought) == holds);
+		hosted.world.Step();
+	}
+	CHECK(BoughtBy(hosted, "CompanyA") == nullptr);
+	const World::Report published = ReportOf(hosted, "Ada", kBriseis);
+	CHECK(published.source == World::Source::Published);
+	CHECK(published.observed >= observed);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == funds - 3 * price);
+}
+
+
+TEST_CASE(
+    "A report is bought by its company's principal, of a venue it has no ship docked at, with its "
+    "credits")
+{
+	Hosted hosted{true};
+	Provision(hosted, "Cai");
+	const Business before = hosted.Now();
+
+	// Not the sender's company (a principal the world does not hold is refused at admission).
+	CHECK(Buy(hosted, kAda, "CompanyB", kBriseis) == Result::NotAuthorised);
+	CHECK(Buy(hosted, kAda, "CompanyA", "VenueZNowhere") == Result::UnknownTarget);
+
+	// Where a ship of the company is docked it reads the market live already.
+	const Actor cai{ActorKind::Principal, "Cai"};
+	CHECK(Buy(hosted, cai, "Company1", kPhestos) == Result::AlreadyThere);
+
+	// Credits short of the price.
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyA"))
+	    .balance = Trading().tuning.market.reportPrice - 1;
+	CHECK(Buy(hosted, kAda, "CompanyA", kBriseis) == Result::InsufficientFunds);
+	CHECK(BoughtBy(hosted, "CompanyA") == nullptr);
+	CHECK(BoughtBy(hosted, "Company1") == nullptr);
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyA"))
+	    .balance = 25'000;
+	CHECK(hosted.Now().orders == before.orders);
+
+	// Ship left, the market is read in the other venues.
+	Dock(hosted, "Ship1", "");
+	CHECK(Buy(hosted, cai, "Company1", kPhestos) == Result::Succeeded);
+	CHECK(BoughtBy(hosted, "Company1") != nullptr);
+}
+
+
+TEST_CASE(
+    "A save keeps the reports bought, which a fast-forward drops as steps do, and refuses a broken one")
+{
+	Hosted hosted{true};
+	Trade(hosted);
+	REQUIRE(Buy(hosted, kAda, "CompanyA", kPhestos) == Result::Succeeded);
+	REQUIRE(Buy(hosted, kAda, "CompanyA", kBriseis) == Result::Succeeded);
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	REQUIRE(BoughtBy(loaded, "CompanyA") != nullptr);
+	CHECK(BoughtBy(loaded, "CompanyA")->reports == BoughtBy(hosted, "CompanyA")->reports);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// Stepped and passed over alike, to past the far delay, the reports are dropped.
+	constexpr std::uint64_t kEnd = 4000;
+	Hosted forwarded;
+	forwarded.world.Load(hosted.world.Save());
+	while (hosted.world.Clock().Step() < kEnd)
+		hosted.world.Step();
+	Manifest::Host::ForwardTo(forwarded.world, kEnd);
+	CHECK(BoughtBy(hosted, "CompanyA") == nullptr);
+	CHECK(forwarded.world.StateHash() == hosted.world.StateHash());
+
+	// A venue the world does not hold, reports out of order, one of another source, and one seen after
+	// the step the world was saved at, are refused.
+	World::BoughtReports &kept = loaded.world.Registry().get<World::BoughtReports>(
+	    loaded.identities.Find(Kind::Company, "CompanyA"));
+	const std::vector<World::Report> good = kept.reports;
+	const auto refused = [&](std::string_view why)
+	{
+		CHECK_THROWS_WITH_AS(
+		    forwarded.world.Load(loaded.world.Save()), doctest::Contains(std::string{why}),
+		    Jettison::Serialise::FormatError);
+		kept.reports = good;
+	};
+	kept.reports.back().venueId = "VenueZNowhere";
+	refused("a venue the world does not hold");
+	std::swap(kept.reports.front(), kept.reports.back());
+	refused("out of order");
+	kept.reports.front().source = World::Source::Docked;
+	refused("not of source Bought");
+	kept.reports.front().observed = loaded.world.Clock().Step() + 1;
+	refused("observed after the saved step");
+	forwarded.world.Load(loaded.world.Save());
+	CHECK(BoughtBy(forwarded, "CompanyA")->reports == good);
+}
+
+
 TEST_CASE("A tender's budget is its units at the price, times one and its urgency, rounded up")
 {
 	// 10 units at 1.5 credits are 15, and half again 22.5, so 23.

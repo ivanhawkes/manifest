@@ -386,6 +386,18 @@ std::optional<std::string> Overfilled(const Rules &rules, const entt::registry &
 }
 
 
+// A bought report observed after the step the world was saved at; none for none.
+std::optional<std::string> Unobserved(const entt::registry &loaded, std::uint64_t step)
+{
+	for (const auto [entity, bought] : loaded.view<const World::BoughtReports>().each())
+		for (const World::Report &report : bought.reports)
+			if (report.observed > step)
+				return std::format(
+				    "the report bought of '{}' was observed after the saved step", report.venueId);
+	return std::nullopt;
+}
+
+
 std::shared_ptr<const Rules> RulesOf(
     SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
@@ -1150,6 +1162,50 @@ Result Placed(
 			return Result::CapacityExceeded;
 	}
 	return Post(world, rules, std::move(order)).result;
+}
+
+
+// BuyReport, from the principal's company, checked before it writes.
+Result ReportBought(SimWorld &world, const Rules &rules, const Actor &actor, const BuyReport &buy)
+{
+	entt::registry &registry = world.Registry();
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty() || company != buy.companyId)
+		return Result::NotAuthorised;
+	const auto venue = rules.definitions.find(buy.venueId);
+	if (venue == rules.definitions.end())
+		return Result::UnknownTarget;
+
+	// A docked ship reads the market live already.
+	for (const auto [entity, ship] : registry.view<const World::Ship>().each())
+		if (ship.companyId == company && ship.dockedAt == buy.venueId)
+			return Result::AlreadyThere;
+	const std::int64_t price = rules.pContent->tuning.market.reportPrice;
+	Ledger ledger{registry, rules.identities};
+	World::Account &account = ledger.Account(Kind::CompanyAccount, company);
+	if (account.balance < price)
+		return Result::InsufficientFunds;
+	account.balance -= price;
+	if (!ledger.Credit(Kind::VenueAccount, buy.venueId, price))
+		return Result::InvalidQuantity;
+	ledger.Commit();
+
+	World::Report report =
+	    Capture(registry, rules.identities, *venue->second, world.Clock().Step(), rules.windowSteps);
+	report.source = World::Source::Bought;
+	auto &bought =
+	    registry.get_or_emplace<World::BoughtReports>(rules.identities.Require(Kind::Company, company))
+	        .reports;
+	const auto at = std::ranges::lower_bound(bought, buy.venueId, {}, &World::Report::venueId);
+	if (at != bought.end() && at->venueId == buy.venueId)
+		*at = std::move(report);
+	else
+		bought.insert(at, std::move(report));
+	if (price > 0)
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "report", .companyId = company, .placeId = buy.venueId, .credits = -price});
+	return Result::Succeeded;
 }
 
 
@@ -3009,6 +3065,7 @@ void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint
 				pending->source = World::Source::Published;
 			}
 		}
+	World::DropBought(world.Registry());
 }
 } // namespace
 
@@ -3045,6 +3102,9 @@ void RegisterTypes()
 		    .Field<&Consign::itemId>("itemId", kSaved)
 		    .Field<&Consign::totes>("totes", kSaved)
 		    .Field<&Consign::limit>("limit", kSaved);
+		RegisterType<BuyReport>("Manifest.Trade.BuyReport")
+		    .Field<&BuyReport::companyId>("companyId", kSaved)
+		    .Field<&BuyReport::venueId>("venueId", kSaved);
 		RegisterType<Cancel>("Manifest.Trade.Cancel").Field<&Cancel::orderId>("orderId", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
@@ -3081,8 +3141,14 @@ void Register(
 {
 	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	(void)World::BooksOf(world.Registry());
-	world.AddLoadCheck([rules](const entt::registry &loaded, double /*simSeconds*/)
-	                   { return Overfilled(*rules, loaded); });
+	world.AddLoadCheck(
+	    [rules, fixedStep = world.FixedStep()](
+	        const entt::registry &loaded, double simSeconds) -> std::optional<std::string>
+	    {
+		    if (std::optional<std::string> problem = Overfilled(*rules, loaded))
+			    return problem;
+		    return Unobserved(loaded, static_cast<std::uint64_t>(std::llround(simSeconds / fixedStep)));
+	    });
 	requests.Register<Place>(
 	    std::string{kPlace}, kVersion, Command::ActorKind::Principal,
 	    [rules, &requests](SimWorld &on, const Actor &actor, const Place &place)
@@ -3095,6 +3161,10 @@ void Register(
 		        on, *rules, requests, actor,
 		        Place{consign.venueId, consign.itemId, Side::Sell, consign.totes, consign.limit}, true);
 	    });
+	requests.Register<BuyReport>(
+	    std::string{kBuyReport}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const BuyReport &buy)
+	    { return ReportBought(on, *rules, actor, buy); });
 	requests.Register<Cancel>(
 	    std::string{kCancel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const Cancel &cancel)
@@ -3165,7 +3235,8 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kObserve},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<World::Order, World::Sales, World::Identity>().Writing<World::Reports>(),
+	     .access = Access::Of<World::Order, World::Sales, World::Identity>()
+	                   .Writing<World::Reports, World::BoughtReports>(),
 	     .after = {std::string{Travel::kSystem}},
 	     .run = [rules, &world](entt::registry &, double)
 	     { Observe(world, *rules, world.Clock().Step(), world.Clock().Step() + 1); }},

@@ -750,6 +750,45 @@ TEST_CASE(
 }
 
 
+TEST_CASE("Manifest console: a report of a market bought, read in place of the published one")
+{
+	const CompressedContent content;
+	ManifestConsole session{content.Path()};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	const auto credits = [&]
+	{
+		const std::string seen = Execute(session, "observe Ada").text;
+		const std::size_t at = seen.find("'Ada Co': ") + std::string_view{"'Ada Co': "}.size();
+		return std::stoll(seen.substr(at));
+	};
+	const std::int64_t before = credits();
+	for (const std::string command : {"report", "report Ada", "report Ada VenueBreidablik extra"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+
+	// Not of the venue her ship is docked at, which she reads live.
+	Execute(session, "report Ada VenueKaupangr");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BuyReport: AlreadyThere");
+	Execute(session, "report Ada VenueNowhere");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BuyReport: UnknownTarget");
+	CHECK(credits() == before);
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "VenueBreidablik: stale published report");
+
+	// Bought, at the price, it is read in place of the published one, as fresh as it was bought.
+	Execute(session, "report Ada VenueBreidablik");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BuyReport: Succeeded");
+	CHECK(credits() == before - 500);
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text,
+	    "VenueBreidablik: stale bought report, observed 0.0 simulation minutes ago");
+}
+
+
 TEST_CASE("Manifest console: a ship's life support in the view, and its resupply sent as service")
 {
 	const CompressedContent content;

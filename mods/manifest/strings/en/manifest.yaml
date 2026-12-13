@@ -82,6 +82,12 @@ manifest:
     placeBid: "Place the bid"
     replaceBid: "Replace the bid"
     bidPlaced: "Your bid is {{tender.bidTotal | thousands}} credits, with {{tender.influencePaid | thousands}} of influence paid."
+    reports: "Price reports"
+    reportPrice: "Buying another market’s report shows it as a ship docked there sees it, for {{screen.reportPrice | thousands}} credits paid to its venue."
+    reportAge: "Seen {{report.ageMinutes}} minutes ago"
+    reportBought: "Bought."
+    buyReport: "Buy the report"
+    readReport: "Read"
   travel:
     title: Travel
     thrust: "Thrust, of the cruise:"

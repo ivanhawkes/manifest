@@ -60,6 +60,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Pantry>();
 	world.RegisterComponent<Sales>();
 	world.RegisterComponent<Reports>();
+	world.RegisterComponent<BoughtReports>();
 	world.RegisterComponent<Fees>();
 	world.RegisterComponent<Arrears>();
 	world.RegisterComponent<Policy>();

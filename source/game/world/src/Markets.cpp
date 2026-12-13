@@ -163,6 +163,14 @@ const Report *Markets::Find(std::string_view venueId) const
 {
 	if (const auto at = std::ranges::find(live, venueId, &Report::venueId); at != live.end())
 		return &*at;
+	const Report *pReport = Published(venueId);
+	const auto own = std::ranges::find(bought, venueId, &Report::venueId);
+	return own != bought.end() && (!pReport || own->observed > pReport->observed) ? &*own : pReport;
+}
+
+
+const Report *Markets::Published(std::string_view venueId) const
+{
 	if (!pPublished)
 		return nullptr;
 	const Report *pReport = Jettison::Core::FindSorted(pPublished->reports, venueId, &Report::venueId);
@@ -186,6 +194,11 @@ Markets MarketsFor(
 	    identities.Find(Kind::Principal, std::string{principalId}) == entt::null)
 		return markets;
 	markets.pPublished = &published.get<const Reports>(*published.begin());
+	for (const auto [entity, company, held] :
+	     registry.view<const Company, const BoughtReports>().each())
+		if (company.principalId == principalId)
+			markets.bought.insert(markets.bought.end(), held.reports.begin(), held.reports.end());
+	std::ranges::sort(markets.bought, {}, &Report::venueId);
 	for (const auto [entity, ship] : registry.view<const Ship>().each())
 	{
 		if (registry.get<const Company>(identities.Find(Kind::Company, ship.companyId)).principalId !=
@@ -209,5 +222,30 @@ Markets MarketsFor(
 		    markets.pPublished->windowSteps));
 	}
 	return markets;
+}
+
+
+void DropBought(entt::registry &registry)
+{
+	const auto published = registry.view<const Reports>();
+	if (published.begin() == published.end())
+		return;
+
+	// With no ship anywhere, the oldest kept of each venue.
+	const Markets farthest{.pPublished = &published.get<const Reports>(*published.begin())};
+	const auto outdated = [&farthest](const Report &report)
+	{
+		const Report *pPublished = farthest.Published(report.venueId);
+		return pPublished && pPublished->observed >= report.observed;
+	};
+	std::vector<entt::entity> emptied;
+	for (const auto [entity, held] : registry.view<BoughtReports>().each())
+	{
+		std::erase_if(held.reports, outdated);
+		if (held.reports.empty())
+			emptied.push_back(entity);
+	}
+	for (const entt::entity entity : emptied)
+		registry.remove<BoughtReports>(entity);
 }
 } // namespace Manifest::World

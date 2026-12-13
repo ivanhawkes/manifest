@@ -211,7 +211,9 @@ std::string Describe(const Query::MarketView &market, std::uint64_t step)
 	    market.live ? std::string{"live"}
 	                : std::format(
 	                      "stale{}, observed {} ago",
-	                      report.source == World::Source::Published ? " published report" : "",
+	                      report.source == World::Source::Published ? " published report"
+	                      : report.source == World::Source::Bought  ? " bought report"
+	                                                                : "",
 	                      Minutes(step - report.observed)),
 	    Minutes(report.observed - report.since));
 	text += Describe(market.fees);
@@ -672,6 +674,12 @@ void ManifestConsole::RegisterCommands()
 	    "cancel",
 	    "cancel [principal] <order>: queues a player's cancel; the principal only when not connected",
 	    1, 2, [this](Arguments arguments) { return CommandCancel(arguments); });
+	RegisterCommand(
+	    "report",
+	    "report [principal] <venue>: queues a player's purchase of the venue's market report, as a "
+	    "ship docked there reads it, for the venue's price, which the player reads in place of the "
+	    "published one while it is fresher; the principal only when not connected",
+	    1, 2, [this](Arguments arguments) { return CommandReport(arguments); });
 	RegisterCommand(
 	    "travel",
 	    "travel [principal] <ship> <venue> [thrust%] [g]: queues a player's journey, the engines "
@@ -1392,6 +1400,22 @@ std::string ManifestConsole::CommandCancel(Arguments arguments)
 	const std::vector<std::byte> payload = BinaryArchive::Write(
 	    Trade::Cancel{operands[0]}, Jettison::Serialise::FormatVersion{Trade::kVersion});
 	return Queue(arguments, 0, Trade::kCancel, Trade::kVersion, payload);
+}
+
+
+std::string ManifestConsole::CommandReport(Arguments arguments)
+{
+	const Arguments operands =
+	    Operands(arguments, 0, 1, m_pRemote ? "report <venue>" : "report <principal> <venue>");
+	const auto seen = SnapshotFor(m_pRemote ? std::string{} : arguments[0]);
+	if (!seen)
+		return std::string{kNoSnapshot};
+	if (seen->first.companies.empty())
+		throw std::runtime_error{"You have no company to buy a report for."};
+	return Queue(
+	    arguments, 0, Trade::kBuyReport, Trade::kVersion,
+	    Encode(
+	        Trade::BuyReport{seen->first.companies.front().companyId, operands[0]}, Trade::kVersion));
 }
 
 

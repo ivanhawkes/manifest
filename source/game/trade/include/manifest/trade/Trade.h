@@ -41,6 +41,19 @@ struct Place
 	std::int64_t limit{0};
 };
 
+// A player's purchase of a venue's price report for their company (L20, D-182): its market as a ship
+// docked there reads it in the step the command runs (Capture), for market.reportPrice credits to the
+// venue's account, kept as the company's (World::BoughtReports) in place of the last it bought of the
+// venue. The principal reads it instead of the venue's published report while it was observed later,
+// and standing policies with them. It checks as Place does: the sender's company, which companyId must
+// be (NotAuthorised), a venue the scenario holds (UnknownTarget), no ship of the company docked there,
+// where it reads the market live (AlreadyThere), and the credits (InsufficientFunds).
+struct BuyReport
+{
+	std::string companyId;
+	std::string venueId;
+};
+
 // A player's consignment (L16, D-171): the company's goods already in its warehouse at the venue,
 // listed for sale at a limit as a resting sell that never expires, until it fills or the company
 // cancels it, which gives the totes back as available to load. Place's checks and matching apply to a
@@ -133,6 +146,7 @@ struct Produced
 inline constexpr std::string_view kPlace = "Manifest.Trade.Place";
 inline constexpr std::string_view kCancel = "Manifest.Trade.Cancel";
 inline constexpr std::string_view kConsign = "Manifest.Trade.Consign";
+inline constexpr std::string_view kBuyReport = "Manifest.Trade.BuyReport";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetMinimumWage = "Manifest.Trade.SetMinimumWage";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";
@@ -154,7 +168,8 @@ inline constexpr std::string_view kBrokers = "manifest.brokers";
 // After manifest.travel, at the completed step's boundary, it publishes the markets' reports
 // (World::Reports), each venue's once every market.reportDelaySeconds, their turns spread over it: the
 // one taken a delay ago, as it takes the next, those before it kept till they are
-// market.farReportDelaySeconds late (docs/trading.md, "Market observations").
+// market.farReportDelaySeconds late (docs/trading.md, "Market observations"); and drops the reports a
+// company bought (BuyReport) once every published one a player may read is as new.
 inline constexpr std::string_view kObserve = "manifest.observe";
 
 // The market price rules (docs/pricing.md, "From a price to credits"), in whole credits, none for an

@@ -835,10 +835,13 @@ struct Sales
 enum class Source
 {
 	Docked,
-	Published
+	Published,
+
+	// One a company bought (BoughtReports).
+	Bought
 };
 
-inline constexpr std::size_t kSourceCount = 2;
+inline constexpr std::size_t kSourceCount = 3;
 
 // How corrupt a region's government is, as every player is shown it (L02, D-157): a band of its
 // trait, never the trait and never the acts behind it.
@@ -926,6 +929,19 @@ struct Reports
 	std::uint64_t windowSteps{0};
 
 	bool operator==(const Reports &) const = default;
+};
+
+// The reports a company has bought (Trade::BuyReport, L20, D-182): at most one of a venue, by venue ID,
+// each as a ship docked there would have read it in the step it was bought, with source Bought; on its
+// Company, none for a company with none. A principal reads one of them in place of the venue's
+// published report while it was observed later (Markets::Find), and it is dropped once every one a
+// player may read is as new (Trade::kObserve). Saved, so that standing policies choose by the same
+// prices after a replay.
+struct BoughtReports
+{
+	std::vector<Report> reports;
+
+	bool operator==(const BoughtReports &) const = default;
 };
 
 // A yearly rate in basis points over a day of it: interest on arrears is owed * rate / kRateYear a day.
@@ -1682,6 +1698,11 @@ std::optional<std::string> Broken(const Journey &journey);
 std::optional<std::string> Broken(const Sales &sales);
 
 std::optional<std::string> Broken(const Reports &reports);
+
+// Bought reports out of venue order or held twice, one that is not of source Bought or breaks what a
+// report must. Whether a venue is held, and the step one was bought at, are checked where they are
+// known.
+std::optional<std::string> Broken(const BoughtReports &bought);
 
 std::optional<std::string> Broken(const Fees &fees);
 

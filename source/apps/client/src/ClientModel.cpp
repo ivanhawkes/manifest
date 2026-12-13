@@ -480,6 +480,10 @@ void RegisterTypes()
 		    .Field<&FreightRow::bidFee>("bidFee", kSaved)
 		    .Field<&FreightRow::bidRevision>("bidRevision", kSaved)
 		    .Field<&FreightRow::bidEdited>("bidEdited", kSaved);
+		RegisterType<ReportRow>("Manifest.Client.ReportRow")
+		    .Field<&ReportRow::venueId>("venueId", kSaved)
+		    .Field<&ReportRow::ageMinutes>("ageMinutes", kSaved)
+		    .Field<&ReportRow::bought>("bought", kSaved);
 		RegisterType<Screen>("Manifest.Client.Screen")
 		    .Field<&Screen::principal>("principal", kSaved)
 		    .Field<&Screen::companyName>("companyName", kSaved)
@@ -495,6 +499,10 @@ void RegisterTypes()
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::freight>("freight", kSaved)
 		    .Field<&Screen::destinations>("destinations", kSaved)
+		    .Field<&Screen::reports>("reports", kSaved)
+		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
+		    .Field<&Screen::readId>("readId", kSaved)
+		    .Field<&Screen::readGoods>("readGoods", kSaved)
 		    .Field<&Screen::quotes>("quotes", kSaved)
 		    .Field<&Screen::venues>("venues", kSaved)
 		    .Field<&Screen::gates>("gates", kSaved)
@@ -721,6 +729,9 @@ void ClientModel::MakeScreen()
 	screen.tenders.clear();
 	screen.freight.clear();
 	screen.destinations.clear();
+	screen.reports.clear();
+	screen.readId.clear();
+	screen.readGoods.clear();
 	screen.quotes.clear();
 	screen.venues.clear();
 	screen.gates.clear();
@@ -855,17 +866,12 @@ void ClientModel::MakeScreen()
 
 	const Query::ShipView *ship = Ship();
 	const std::string docked = ship != nullptr ? ship->dockedAt : std::string{};
-	for (const Query::MarketView &market : m_snapshot.markets)
+	const auto goodsOf = [&company, ship](const World::Report &report)
 	{
-		if (market.report.venueId != docked)
+		std::vector<GoodRow> goods;
+		for (const World::Line &line : report.lines)
 		{
-			screen.destinations.push_back(market.report.venueId);
-			continue;
-		}
-		screen.venueId = docked;
-		for (const World::Line &line : market.report.lines)
-		{
-			GoodRow good;
+			GoodRow &good = goods.emplace_back();
 			good.itemId = line.itemId;
 			good.bidRaw = line.Bid();
 			good.bid = Price(good.bidRaw);
@@ -875,10 +881,31 @@ void ClientModel::MakeScreen()
 			good.boughtDay = line.boughtDay;
 			good.sold = line.sold;
 			good.soldDay = line.soldDay;
-			good.held = Query::Held(company, docked, line.itemId);
-			good.aboard = Query::Aboard(*ship, line.itemId);
-			screen.goods.push_back(std::move(good));
+			good.held = Query::Held(company, report.venueId, line.itemId);
+			good.aboard = ship != nullptr ? Query::Aboard(*ship, line.itemId) : 0;
 		}
+		return goods;
+	};
+	for (const Query::MarketView &market : m_snapshot.markets)
+	{
+		if (market.report.venueId != docked)
+		{
+			screen.destinations.push_back(market.report.venueId);
+			screen.reports.push_back(
+			    {market.report.venueId,
+			     static_cast<std::uint64_t>(
+			         static_cast<double>(m_snapshot.step - market.report.observed) * step /
+			         kSecondsPerMinute),
+			     market.report.source == World::Source::Bought});
+			if (market.report.venueId == m_readId)
+			{
+				screen.readId = m_readId;
+				screen.readGoods = goodsOf(market.report);
+			}
+			continue;
+		}
+		screen.venueId = docked;
+		screen.goods = goodsOf(market.report);
 	}
 	MakeOwned(step);
 	MakeFrontier(step);
@@ -970,6 +997,7 @@ void ClientModel::MakeOwned(double step)
 {
 	Screen &screen = m_screen;
 	const Content::ContentSet *pContent = Loaded();
+	screen.reportPrice = pContent != nullptr ? pContent->tuning.market.reportPrice : 0;
 	const auto operated = [this](const std::string &id)
 	{ return std::ranges::binary_search(m_snapshot.operated, id); };
 	const auto built = [this](const std::string &venueId)
@@ -2175,6 +2203,15 @@ Receipt ClientModel::PlaceBid(const std::string &tenderId)
 	const Procurement::Bid bid{tenderId, m_screen.companyId, total, row->bidRevision, influence};
 	m_bidDrafts.erase(tenderId);
 	return Send(Procurement::kBid, Procurement::kVersion, bid);
+}
+
+
+Receipt ClientModel::BuyReport(const std::string &venueId)
+{
+	if (m_screen.companyId.empty())
+		return Refuse(Result::UnknownTarget);
+	ReadReport(venueId);
+	return Send(Trade::kBuyReport, Trade::kVersion, Trade::BuyReport{m_screen.companyId, venueId});
 }
 
 

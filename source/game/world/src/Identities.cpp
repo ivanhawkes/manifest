@@ -556,6 +556,19 @@ std::any Identities::Prepare(
 					        report.venueId));
 	}
 
+	for (const auto [entity, bought] : loaded.view<const BoughtReports>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(bought))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Company>(entity))
+			reader.Fail("bought reports are held by no company");
+		for (const Report &report : bought.reports)
+			if (!index.contains({Kind::Market, report.venueId}))
+				reader.Fail(
+				    std::format(
+				        "a bought report is of '{}', a venue the world does not hold", report.venueId));
+	}
+
 	// Every reserved tote backs the sell orders of its owner there, and the reverse.
 	std::map<std::tuple<Kind, std::string, std::string, std::string>, std::uint64_t> reserved;
 	for (const auto [entity, order] : loaded.view<const Order>().each())

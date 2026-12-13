@@ -306,6 +306,22 @@ std::optional<std::string> Broken(const Reports &reports)
 }
 
 
+std::optional<std::string> Broken(const BoughtReports &bought)
+{
+	for (const Report &report : bought.reports)
+	{
+		if (std::optional<std::string> problem = Broken(report))
+			return problem;
+		if (report.source != Source::Bought)
+			return "a bought report is not of source Bought";
+	}
+	if (std::ranges::adjacent_find(bought.reports, std::greater_equal{}, &Report::venueId) !=
+	    bought.reports.end())
+		return "the bought reports are out of order or held twice";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Fees &fees)
 {
 	if (fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0)
@@ -1126,6 +1142,7 @@ void RegisterTypes()
 		RegisterEnum<Source>("Manifest.World.Source")
 		    .Value<Source::Docked>("Docked")
 		    .Value<Source::Published>("Published")
+		    .Value<Source::Bought>("Bought")
 		    .ExpectCount(kSourceCount);
 		RegisterType<Level>("Manifest.World.Level")
 		    .Field<&Level::price>("price", kSaved)
@@ -1147,6 +1164,8 @@ void RegisterTypes()
 		    .Field<&Report::since>("since", kSaved)
 		    .Field<&Report::lines>("lines", kSaved)
 		    .Field<&Report::system>("system", kSaved);
+		RegisterType<BoughtReports>("Manifest.World.BoughtReports")
+		    .Field<&BoughtReports::reports>("reports", kSaved);
 		RegisterType<Reports>("Manifest.World.Reports")
 		    .Field<&Reports::reports>("reports", kSaved)
 		    .Field<&Reports::pending>("pending", kSaved)

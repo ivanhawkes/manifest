@@ -98,8 +98,8 @@ TEST_CASE("an endpoint is a host and a port from 1 to 65535, split at the last c
 
 
 TEST_CASE(
-    "a snapshot crosses the wire whole, its policies, jobs, bids, tenders, freight and fines with the "
-    "rest")
+    "a snapshot crosses the wire whole, its policies, jobs, bids, tenders, freight, bought reports and "
+    "fines with the rest")
 {
 	namespace World = Manifest::World;
 	namespace Query = Manifest::Query;
@@ -148,6 +148,9 @@ TEST_CASE(
 	snapshot.tenders = {{"Tender1", tender}};
 	snapshot.tendersAt = "VenueJorvik";
 	snapshot.freight = {{"Freight1", freight}};
+
+	// A report the company bought (L20), not live.
+	snapshot.markets = {{World::Report{"VenueDyflinn", World::Source::Bought, 5, 1, {}}, false}};
 	Query::RegionView region;
 	region.regionId = "RegionPhestosVale";
 	region.overrideFineBps = 12'000;

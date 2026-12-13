@@ -186,6 +186,18 @@ struct FreightRow
 	bool operator==(const FreightRow &) const = default;
 };
 
+// The market report of a venue the ship is not docked at that the player may buy a fresher one of (L20,
+// D-182), the market screen's: the report the player reads now, its age in whole simulation minutes,
+// and whether it is one the company bought.
+struct ReportRow
+{
+	std::string venueId;
+	std::uint64_t ageMinutes{0};
+	bool bought{false};
+
+	bool operator==(const ReportRow &) const = default;
+};
+
 // A fine owed to a region or forgiven by it, of the company, in whole credits.
 struct FineRow
 {
@@ -483,6 +495,14 @@ struct Screen
 	bool tendersKnown{false};
 	std::vector<TenderRow> tenders;
 	std::vector<std::string> destinations;
+
+	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
+	std::vector<ReportRow> reports;
+	std::int64_t reportPrice{0};
+
+	// The venue whose report the player reads (ReadReport), none for none, and its goods.
+	std::string readId;
+	std::vector<GoodRow> readGoods;
 
 	// The freight contracts the snapshot holds, by issue order: the open ones are those at the docked
 	// venue while the freight screen is shown (WatchMarket).
@@ -924,6 +944,15 @@ class ClientModel
 
 	Command::Receipt AbandonFreight(const std::string &freightId);
 
+	// A venue's report bought for the company (Trade::BuyReport), at the price the screen shows.
+	Command::Receipt BuyReport(const std::string &venueId);
+
+	// Shows the goods of the report the player has of another venue, as a purchase of one does.
+	void ReadReport(std::string venueId)
+	{
+		m_readId = std::move(venueId);
+	}
+
 	// The ship's emptiest oxygen tank exchanged for a full one where it is docked (Company::Exchange).
 	Command::Receipt ExchangeTank();
 
@@ -1014,6 +1043,9 @@ class ClientModel
 
 	// The wage taxes and minimum wages, the venues' fees and terms, and the gates' fares, likewise.
 	std::map<std::string, Trade::SetWageTax> m_taxDrafts;
+
+	// The venue whose report the market screen lists the goods of; none for none.
+	std::string m_readId;
 	std::map<std::string, Trade::SetMinimumWage> m_wageDrafts;
 	std::map<std::string, std::pair<World::Fees, World::Terms>> m_venueDrafts;
 	std::map<std::string, int> m_fareDrafts;

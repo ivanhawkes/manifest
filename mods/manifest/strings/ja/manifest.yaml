@@ -81,6 +81,12 @@ manifest:
     placeBid: "入札する"
     replaceBid: "入札を差し替える"
     bidPlaced: "入札額は{{tender.bidTotal | thousands}}クレジット、支払済みの影響力は{{tender.influencePaid | thousands}}です。"
+    reports: "価格レポート"
+    reportPrice: "ほかの市場のレポートを買うと、そこに停泊した船が見るとおりの市場が見えます。代金{{screen.reportPrice | thousands}}クレジットはその拠点に支払われます。"
+    reportAge: "{{report.ageMinutes}}分前に観測"
+    reportBought: "購入済み。"
+    buyReport: "レポートを買う"
+    readReport: "読む"
   travel:
     title: "航行"
     thrust: "推力（巡航比）："

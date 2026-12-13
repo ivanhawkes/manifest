@@ -217,6 +217,35 @@ TEST_CASE("A player's markets are the published reports, live where a ship of th
 }
 
 
+TEST_CASE("A player's bought report shows in place of an older published one, not live, to them alone")
+{
+	Hosted hosted{"trading"};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const std::uint64_t step = hosted.world.Clock().Step();
+	registry.emplace<World::Reports>(
+	    registry.create(), std::vector<World::Report>{
+	                           {"VenueBreidablik", World::Source::Published, step - 2, 0, {}},
+	                           {"VenueKaupangr", World::Source::Published, step - 2, 0, {}}});
+	const World::Report bought{"VenueBreidablik", World::Source::Bought, step - 1, 0, {}};
+	registry.emplace<World::BoughtReports>(
+	    hosted.identities.Find(Kind::Company, hosted.Observe(kAda).companies.front().companyId),
+	    std::vector<World::Report>{bought});
+
+	const Snapshot seen = hosted.Observe(kAda);
+	REQUIRE(seen.markets.size() == 2);
+	CHECK(seen.markets[0].report == bought);
+	CHECK_FALSE(seen.markets[0].live);
+	CHECK(hosted.Observe(kBea).markets[0].report.source == World::Source::Published);
+
+	// One no newer than the published report is not read.
+	registry.get<World::Reports>(*registry.view<World::Reports>().begin()).reports[0].observed =
+	    step - 1;
+	CHECK(hosted.Observe(kAda).markets[0].report.source == World::Source::Published);
+}
+
+
 TEST_CASE("Every player sees each region and its governor, and its governor its treasury and queue")
 {
 	Hosted hosted{"governance"};

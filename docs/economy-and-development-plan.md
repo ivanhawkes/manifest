@@ -221,9 +221,12 @@ them later. Queue: [L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md
 
 Fresher market information, sold over the delayed [observations](glossary.md#observation) players
 already have ([trading](trading.md)). The report is also the reference price contracts settle
-against. Queue: [L20](kanban/01-to-do/economy/p4-ft-l20-paid-price-reports.md).
+against. Queue: [L20](kanban/03-done/economy/p4-ft-l20-paid-price-reports.md).
 
-- **Open:** who sells reports, their price and how fresh they are.
+- **Built (2026-12-13, [D-182](decision-ledger.md#d-182)):** the venue sells its market as a docked ship reads
+  it, for `market.reportPrice` credits, and a company reads it in place of an older published report; see
+  [trading: bought reports](trading.md#market-observations).
+- **Open:** a report of one good, and the report as the reference price contracts settle against.
 
 ### L21 Forward contracts
 
