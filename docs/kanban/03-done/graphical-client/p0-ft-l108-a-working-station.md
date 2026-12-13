@@ -96,3 +96,14 @@ go, a pole hit by hand at 5.9 m/s and billed 15,257 credits, buggies calling, an
 its poles.
 
 **Not in it:** people on foot, poles that bend or break, and buggies that decide how fast cargo is loaded.
+
+**Timed 2026-12-13** at `bdc5dcc0`, the Release client off-screen at 1920 x 1080 over Phestos's highport, 3,600 frames, three
+runs each that agree within 0.02 ms:
+
+| The GPU's time a frame | RTX 5060 Ti | RTX 5070 Ti |
+| --- | --- | --- |
+| Docked, the length of the pier in view | 2.2 ms | 1.2 ms |
+| 53 m up, drifting along the pier | 1.8 ms | 1.0 ms |
+
+The sun's shadows and the opaque pass are about a third each. A whole frame, the CPU's part with it, is 2.6 to 2.8 ms. The
+drydock, and a station with many ships docked, are not timed.
