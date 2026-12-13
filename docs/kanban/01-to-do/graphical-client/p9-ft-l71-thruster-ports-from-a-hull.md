@@ -14,3 +14,5 @@ params:
 ([J24](../../../../../jettison/docs/kanban/03-done/rendering/p4-ft-j24-sorted-and-soft-particles.md)).
 
 <!--more-->
+
+To be built in [L103](p0-ft-l103-thrusters-seen.md), and closed with it.
