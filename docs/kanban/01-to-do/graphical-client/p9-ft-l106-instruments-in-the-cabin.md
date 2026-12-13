@@ -26,7 +26,7 @@ Asked for by the user on 2026-12-13: each of the three screens in the starter ha
 three different RmlUi documents can be put on them. The same screens take a video feed once the engine plays one.
 
 **Built 2026-12-13** with [L109](../../03-done/graphical-client/p9-ft-l109-the-left-screen.md):
-the three faces and their materials, and the left screen's document ([the left screen](../../../client.md#the-left-screen)). **Still to be chosen:** what the centre and the right show;
+the three faces and their materials, and the left screen's document ([the left screen](../../../client.md#the-left-screen)). **Still to be built:** the centre's and the right's contents;
 they are off till then. The rest of this section is the plan as it was.
 
 The dash has the three panels already (`scripts/make-ship-models.py`, "The cabin"), as plain boxes of the dark composite
@@ -49,8 +49,14 @@ in steel frames:
   they come with it.
 - **Other ships:** a material is shared by every starter in sight, so J122 must settle how one ship's screens differ from
   another's. Only the ship the player sits in needs live ones; the rest can be off.
-- **What each shows:** the left has the flight readings a pilot needs most, chosen by the user as the first to be made
-  ([L109](../../03-done/graphical-client/p9-ft-l109-the-left-screen.md)). The centre and the right are to be chosen.
+- **What each shows** (the user, 2026-12-13):
+  - Left: the flight readings a pilot needs most, built ([L109](../../03-done/graphical-client/p9-ft-l109-the-left-screen.md)).
+  - Right: more of the readings now on the HUD, which ones to be chosen.
+  - Centre: probably a map, of space, the solar system and the galaxy, which a video call can interrupt for role-play and
+    story ([J123](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j123-video-on-a-screen.md) plays the video).
+- **Type:** the left screen's was large and clear to the user on a 32-inch monitor at 1440p. Less important information and
+  design elements may be smaller than its 50 pixels: down to 24, which is smaller to the eye on a 24-inch monitor, and
+  39 or more for what is read in flight.
 
 **Done when** a pilot in the cockpit of the starter flies, docks and reads a warning by the cabin's instruments alone,
 with the HUD off.
