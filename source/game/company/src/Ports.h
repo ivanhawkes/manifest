@@ -67,6 +67,13 @@ bool Unload(
 // Whether the stock holds all of the goods.
 bool AllIn(const World::Stock &stock, const std::vector<Content::ItemTotes> &goods);
 
+// Whether the region is on a planet of a system the world generated (L12) that an open stargate pair
+// from the venue reaches: its far end has no station till a port is built there, so the pair's origin
+// serves it, as it holds the pair's store (D-165).
+bool PairServes(
+    const entt::registry &registry, const World::Identities &identities, std::string_view venueId,
+    std::string_view regionId);
+
 // Grants the frontier region's concession to the company whose port there is built (L06, D-160): for
 // the term its Deposits publish, of running time from the running clock's present count, over the
 // region's reserves. Nothing for a region not on the frontier, or one granted already: a grant is never

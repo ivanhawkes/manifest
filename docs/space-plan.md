@@ -307,7 +307,9 @@ built it and settled what that left open as [D-167](decision-ledger.md#d-167):
   it holds the pair's store, so a colony is founded on a truly empty region
   ([economy: a company's colony](economy.md#a-companys-colony)).
 
-A venue or port site there, so that ships travel into it and a port's concession is granted, is open.
+Each of its planets has a port site, where a company with a colony builds a port ([D-184](decision-ledger.md#d-184),
+[stations: port construction](stations.md#port-construction)): ships then travel into it through the pair, and the
+port's concession is granted.
 
 ### Open questions
 
@@ -315,7 +317,7 @@ A venue or port site there, so that ships travel into it and a port's concession
 - A per-system gate limit, gate-site placement, retargeting, and delivering gate equipment through
   an existing network.
 - Joint ownership, selling one gate of a pair, transferring ships or gates, repair and compensation.
-- A venue in a generated system, and revealing one before it is generated.
+- Revealing a generated system before it is generated.
 - No random losses, combat or guaranteed exclusivity are selected.
 
 ### What the space module gives it, and the gaps

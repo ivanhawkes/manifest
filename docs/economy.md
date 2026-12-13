@@ -631,8 +631,8 @@ its company controls, apart from its concession.
 
 The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
 there. A generated frontier's regions have none ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md),
-[D-167](decision-ledger.md#d-167)): with no venue in their system, an open stargate pair's origin venue serves
-them, so a colony's goods are delivered there, and its founders, in no economy, live on its company's deliveries.
+[D-167](decision-ledger.md#d-167)): with no port in their system till a colony's company builds one
+([D-184](decision-ledger.md#d-184)), an open stargate pair's origin venue serves them, so a colony's goods are delivered there, and its founders, in no economy, live on its company's deliveries.
 
 ### Seeing it
 

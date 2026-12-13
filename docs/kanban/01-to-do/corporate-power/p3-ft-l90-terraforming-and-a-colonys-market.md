@@ -21,10 +21,21 @@ a terraforming project changes its world's environment from delivered goods.
 
 ## What remains
 
-- **A colony's market:** a venue or port site in a generated system, so ships travel into it, its people buy
-  their needs with their own money, its employer works and pays them, and their health and happiness follow
-  the economy's rules; then a port's concession and extraction there, so a colony pays back. Today its company
-  delivers its provisions free and gets nothing back.
+- **A colony's market:** its people buy their needs at their port with their own money, its employer works and pays
+  them, and their health and happiness follow the economy's rules; and the port's concession, extraction and market
+  pay its company back, end to end. Today its company delivers its provisions free. The client knows no site of a
+  generated system yet.
+
+## Built (2026-12-13): a colony's port
+
+A generated system's planets have a port site each, where a company builds a port over its colony, putting up its
+market's working capital with the cost, and ships fly there and back through its pair
+([D-184](../../../decision-ledger.md#d-184), new best guesses for the user's review; [stations: port
+construction](../../../stations.md#port-construction)). Each world reads its systems, galaxy and venues in a content
+set of its own, which grows as it generates them ([the content a world grows](../../../world.md#the-content-a-world-grows)).
+Proved in `company_expeditions`: the site refused without a founded colony, delivered at the pair's origin alone, all
+held given back when it is abandoned or expires, built and paid into once either side of a save, and a flight there
+and back.
 
 ## Built (2026-12-13): terraforming
 
@@ -58,4 +69,3 @@ L13's Done-when, an uninhabited world settled and grown, needed none of these
 ([D-170](../../../decision-ledger.md#d-170)): sealed habitats let people live before any terraforming.
 
 **Plan:** [Planetary plan](../../../planetary-development-plan.md#l13)
-

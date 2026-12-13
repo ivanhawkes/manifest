@@ -1211,8 +1211,9 @@ inline constexpr std::size_t kPortPhaseCount = 3;
 // or past its deadline, both are taken off and the site is open again. The company holding the site;
 // the step it started at and the step it must be built by; the step its work began, 0 until it is
 // Working; and the credits held for it from the company's account, the port's cost less its
-// mobilisation charge, of which the share of its work done is spent. Built, it is kept, holding
-// nothing: the site's one opportunity used, its station made and operated by the company's
+// mobilisation charge, of which the share of its work done is spent, and on a generated system its
+// colony's working capital (colony.capital, L90), none of which is till it is built. Built, it is kept,
+// holding nothing: the site's one opportunity used, its station made and operated by the company's
 // organisation.
 struct Construction
 {

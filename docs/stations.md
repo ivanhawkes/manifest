@@ -305,22 +305,31 @@ stateDiagram-v2
 
 The diagram shows one site's construction (`World::Construction` on its market, none while it is open).
 
+A star system the world generates has a site on each of its planets too, made as the scenario's first is and
+published with it ([L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md),
+[D-184](decision-ledger.md#d-184)). A port there is a colony's, with three rules of its own, below.
+
 - **Starting.** `Manifest.Company.StartPort{venueId, companyId}`, from the company's principal, where no one
   governs the site's region, the AI does or the sender does; another player's region is `NotAuthorised`. A
   site some company holds or has built on is `SiteTaken`, so the first start accepted in a step wins it. The
   company pays `ports.mobilisationBps` of `ports.cost` to no one, never refunded, and the rest is held from
   its account in the construction; with less than the cost it is `InsufficientFunds` and holds nothing. The
   sender's Corporation, which will operate the port, is made then where they direct none, named for the company.
+  On a generated planet the company's colony has to be founded there first (`Closed`), and the colony's working
+  capital, `colony.capital`, is held with the cost.
 - **The goods.** `Manifest.Company.DeliverPort{venueId, shipId}` unloads from the company's ship, docked at a
   venue serving the site's region, as many totes of each of `ports.inputs` as the port still needs, into the
   market's `Stock` at that venue, as a project's goods are delivered. When all are in, `manifest.ports`
-  consumes them at once and the port is worked for `ports.workDays`.
+  consumes them at once and the port is worked for `ports.workDays`. For a generated planet's they are delivered at
+  the origin of an open stargate pair to its system, which serves its region.
 - **The deadline.** `ports.deadlineDays` after the start, on the world's step clock: a port not built by then
   closes as an abandoned one does. No delivery moves it, and a governor who changes meanwhile changes nothing.
 - **Abandoning.** `Manifest.Company.AbandonPort{venueId}`, from its company's principal, before it is built
   (`Closed` after): the site opens again and the work is lost. The held credits come back less the share of
-  the work done, and goods not yet consumed go to the company's stock at the venues they were delivered at.
-- **Built.** The held credits are spent; the station is made on the site's body
+  the work done, a colony's working capital whole, and goods not yet consumed go to the company's stock at the
+  venues they were delivered at.
+- **Built.** The held credits are spent, a colony's working capital paid to its region's employer and households
+  and the port's broker; the station is made on the site's body
   (`Travel::OpenStation`, unless it is there already, so a replayed building makes one); the company's
   Corporation operates it, setting its fees and terms as any owner does; and its terms start at revision 1,
   denying no one, with no premium. The site's opportunity is used: a later start is `SiteTaken`. On a

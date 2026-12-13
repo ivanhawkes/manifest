@@ -683,7 +683,8 @@ A government [organisation](#organisation) (`OrganisationKind::Polity`). A playe
 A scenario's [venue](#venue) authored with `site`, the region whose one opportunity it is to have a
 company's port (L05, D-159): no operator and no station until the first company to start it builds one,
 which that company's Corporation then operates as a [private venue](#private-venue), or its region's
-[public port](#public-port). See [stations: port construction](stations.md#port-construction).
+[public port](#public-port). Each planet of a system the world generates has one too, for a colony's port
+(L90, D-184). See [stations: port construction](stations.md#port-construction).
 
 ### Pressure
 

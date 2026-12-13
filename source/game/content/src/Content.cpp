@@ -1298,6 +1298,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        FiniteWithin(tuning.colony.emigrationFloor, 0.0, kMostFounders),
 		    "colony",
 		    "needs founders above 0, a growthPerDay in [0, 1] and an emigrationFloor of 0 or more");
+		// Each a third at most of what is left beside a port's cost, so a company can hold them all.
+		const CapitalTuning &capital = tuning.colony.capital;
+		checker.Require(
+		    std::min({capital.employer, capital.households, capital.broker}) >= 0 &&
+		        std::max({capital.employer, capital.households, capital.broker}) <=
+		            (Core::kMaxCredits - ports.cost) / 3,
+		    "colony.capital", "needs credits of 0 or more that a company can hold with a port's cost");
 		const auto *pSettler =
 		    FindAuthored(registry, tuning.colony.settlerItem, &Core::ItemNode::itemId);
 		const auto settlers =

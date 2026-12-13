@@ -54,12 +54,14 @@ constexpr double kEmptyHappiness = 100.0;
 constexpr double kFullTurn = 2.0 * std::numbers::pi;
 
 // What a generated system's bodies are made as: the star, a planet and the gate site over it of the
-// scenario's first system with a jump point over a planet, so its ring's shape is defined already.
+// scenario's first system with a jump point over a planet, so its ring's shape is defined already; and
+// the station of the scenario's first port site, none in a scenario with none (L90).
 struct Model
 {
 	Space::Body star;
 	Space::Body planet;
 	Space::Body gate;
+	std::optional<Space::Body> station;
 };
 
 struct FrontierRules
@@ -73,6 +75,19 @@ struct FrontierRules
 };
 
 
+std::optional<Space::Body> StationOf(const Content::ContentSet &content)
+{
+	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
+		if (!venue.site.empty())
+		{
+			const Space::StarSystem &system =
+			    *std::ranges::find(content.systems, venue.systemId, &Space::StarSystem::name);
+			return system.bodies[static_cast<std::size_t>(system.Find(venue.venueId))];
+		}
+	return std::nullopt;
+}
+
+
 std::optional<Model> ModelOf(const Content::ContentSet &content)
 {
 	for (const Space::StarSystem &system : content.systems)
@@ -82,7 +97,8 @@ std::optional<Model> ModelOf(const Content::ContentSet &content)
 			if (gate.kind == Space::BodyKind::JumpPoint && parent >= 0 &&
 			    system.bodies[static_cast<std::size_t>(parent)].kind == Space::BodyKind::Planet)
 				return Model{
-				    system.bodies.front(), system.bodies[static_cast<std::size_t>(parent)], gate};
+				    system.bodies.front(), system.bodies[static_cast<std::size_t>(parent)], gate,
+				    StationOf(content)};
 		}
 	return std::nullopt;
 }
@@ -125,8 +141,9 @@ glm::dvec3 EdgeOf(const FrontierRules &rules, double turn)
 
 // The next system, the count-th generated, from the world's generator as it stands (which nothing draws
 // on, so its seed) and the count, published in this step: its frame with its gate sites and their
-// gates (Jettison's frames defined while the world runs, J115), and a frontier region no one lives in
-// on each of its planets, so a save holds all of it or none.
+// gates (Jettison's frames defined while the world runs, J115), and on each of its planets a frontier
+// region no one lives in and, where the scenario has port sites, one for a colony's port (L90), half a
+// turn from the gate, so a save holds all of it or none.
 void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 {
 	entt::registry &registry = world.Registry();
@@ -149,8 +166,11 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 		    kFullTurn * random.NextDouble()));
 		made.orbit.semiMajorAxis = distance;
 		distance *= kOrbitRatio;
-		system.bodies.push_back(
-		    Made(model.gate, "Gate" + planet, "Planet" + planet, kFullTurn * random.NextDouble()));
+		const double turn = kFullTurn * random.NextDouble();
+		system.bodies.push_back(Made(model.gate, "Gate" + planet, "Planet" + planet, turn));
+		if (model.station)
+			system.bodies.push_back(
+			    Made(*model.station, "Venue" + planet, "Planet" + planet, turn + (kFullTurn / 2.0)));
 
 		Content::RegionDefinition &region = regions.emplace_back();
 		region.regionId = Content::RegionOn("Planet" + planet);
@@ -177,6 +197,12 @@ void Generate(SimWorld &world, const FrontierRules &rules, std::uint64_t count)
 	for (const Content::RegionDefinition &region : regions)
 		(void)World::CreateRegion(world, rules.identities, rules.content, region);
 	rules.identities.Grow(registry);
+	for (const Content::VenueDefinition &venue : Content::SelectedScenario(rules.content).venues)
+		if (venue.systemId == "System" + name)
+		{
+			World::CreateVenue(world, rules.identities, rules.content, venue);
+			Trade::PublishNew(world, rules.identities, rules.content, venue.venueId);
+		}
 	world.Events().Emit(
 	    World::Activity{.what = "frontier-generated", .companyId = {}, .placeId = "System" + name});
 }
@@ -231,12 +257,14 @@ void RegisterFrontier(
 	         Access::Of<
 	             World::Ship, World::Identity, World::Region, World::Knowledge, World::Facilities,
 	             World::Deposits, World::Account, World::Stock, World::Pantry, World::Production,
+	             World::Broker, World::Sales, World::Fees, World::Pricing, World::Reports, World::Order,
 	             Space::GeneratedSystem, Jettison::Physics::RunTimeFrame, Space::Gate,
 	             Jettison::Sim::Transform, Jettison::Sim::InFrame, Jettison::Physics::OnRails,
 	             Jettison::Physics::LocalFrame, Jettison::Physics::Body>()
 	             .Writing<
 	                 World::Identity, World::Region, World::Knowledge, World::Facilities,
 	                 World::Deposits, World::Account, World::Stock, World::Pantry, World::Production,
+	                 World::Broker, World::Sales, World::Fees, World::Pricing, World::Reports,
 	                 Space::GeneratedSystem, Jettison::Physics::RunTimeFrame, Space::Gate,
 	                 Jettison::Sim::Transform, Jettison::Sim::InFrame, Jettison::Physics::OnRails,
 	                 Jettison::Physics::LocalFrame, Jettison::Physics::Body>(),

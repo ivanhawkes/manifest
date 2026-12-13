@@ -186,9 +186,10 @@ A star system the world generates as players crowd the map ([L12](kanban/03-done
   make the frame (`MakeFrames`), makes a gate at each of its jump points (`Gates::MakeGates`) and a region on
   each planet, so a save holds all of it or none, and a replay generates it again.
 - **Seen as a system.** The lanes, the gates and the cruise find it by its frame (`StarSystems::Defined` and
-  `Find` given the registry); an expedition flies to it by its place (`Company::FundExpedition`). It is in no
-  galaxy content made, so no route leads into it and no lane's toll is reckoned to it: a ship goes there once
-  it has a venue, which is open.
+  `Find` given the registry); an expedition flies to it by its place (`Company::FundExpedition`). The world's own
+  content set has it in its systems and galaxy ([the content a world grows](world.md#the-content-a-world-grows)),
+  so routes lead into it through a stargate pair, and a ship goes there once a port is built on one of its sites
+  ([stations: port construction](stations.md#port-construction)).
 
 ### Jumps
 
@@ -521,8 +522,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   ([L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md); [travel: stargate pairs](travel.md#stargate-pairs)).
   A rival pair makes a gate site of its own in a system already connected
   ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)); a generated frontier adds systems while the
-  world runs ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)), with no venue yet, so no ship's
-  route leads into one.
+  world runs ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)), which only a stargate pair reaches.
 - A moongate pair hauled out to a planet with none is a joined link within a system, priced by distance as a lane
   is ([L35](kanban/03-done/space/p3-ft-l35-moongates.md); [travel: hauled moongates](travel.md#hauled-moongates)).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):

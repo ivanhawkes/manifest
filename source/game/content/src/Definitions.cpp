@@ -345,13 +345,18 @@ void RegisterTypes()
 		    .Field<&TerraformStage::inputsPerDay>("inputsPerDay", kDefined)
 		    .Field<&TerraformStage::relief>("relief", kDefined)
 		    .Field<&TerraformStage::growth>("growth", kDefined);
+		RegisterType<CapitalTuning>("Manifest.CapitalTuning")
+		    .Field<&CapitalTuning::employer>("employer", kDefined)
+		    .Field<&CapitalTuning::households>("households", kDefined)
+		    .Field<&CapitalTuning::broker>("broker", kDefined);
 		RegisterType<ColonyTuning>("Manifest.ColonyTuning")
 		    .Field<&ColonyTuning::inputs>("inputs", kDefined)
 		    .Field<&ColonyTuning::founders>("founders", kDefined)
 		    .Field<&ColonyTuning::settlerItem>("settlerItem", kDefined)
 		    .Field<&ColonyTuning::growthPerDay>("growthPerDay", kDefined)
 		    .Field<&ColonyTuning::emigrationFloor>("emigrationFloor", kDefined)
-		    .Field<&ColonyTuning::terraforming>("terraforming", kDefined);
+		    .Field<&ColonyTuning::terraforming>("terraforming", kDefined)
+		    .Field<&ColonyTuning::capital>("capital", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)
 		    .Field<&ExpeditionTuning::mobilisationBps>("mobilisationBps", kDefined)

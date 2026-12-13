@@ -18,8 +18,10 @@
 #include <jettison/physics/Components.h>
 #include <jettison/sim/Order.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/sim/Snapshot.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/space/StarSystem.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -62,10 +64,39 @@ const Content::VenueDefinition *SiteOf(const PortRules &rules, std::string_view 
 }
 
 
+// Whether the site is in a system the world generated (L12), where a port is a colony's (L90).
+bool OnGenerated(const entt::registry &registry, const Content::VenueDefinition &site)
+{
+	return Space::GeneratedOf(registry, Jettison::Sim::FrameId(site.systemId)) != nullptr;
+}
+
+
+// The working capital a port on the site holds beside its cost, for its colony's market (L90, D-184).
+std::int64_t CapitalOf(
+    const entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site)
+{
+	return OnGenerated(registry, site) ? rules.content.tuning.colony.capital.Total() : 0;
+}
+
+
+// Whether the company's colony stands on the region.
+bool Colonised(
+    const entt::registry &registry, const std::string &regionId, const std::string &companyId)
+{
+	for (const auto [entity, colony] : registry.view<const World::Colony>().each())
+		if (colony.regionId == regionId && colony.companyId == companyId &&
+		    colony.phase == World::ColonyPhase::Founded)
+			return true;
+	return false;
+}
+
+
 // Closes the site's construction unbuilt, abandoned or past its deadline: the credits held less the
-// share of its work done back to its company, the goods it was delivered to the company's stock where
-// they were delivered, and the site open again.
-void Close(SimWorld &world, const PortRules &rules, entt::entity market, std::string_view what)
+// share of its work done back to its company, its working capital whole, the goods it was delivered to
+// the company's stock where they were delivered, and the site open again.
+void Close(
+    SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market,
+    std::string_view what)
 {
 	using Jettison::Math::MulDiv;
 	entt::registry &registry = world.Registry();
@@ -77,8 +108,8 @@ void Close(SimWorld &world, const PortRules &rules, entt::entity market, std::st
 		const auto done = static_cast<std::int64_t>(
 		    std::min(world.Clock().Step() - construction.begun, rules.workSteps));
 		back -= MulDiv(
-		            construction.reserved, done, static_cast<std::int64_t>(rules.workSteps),
-		            Jettison::Math::Round::Down)
+		            construction.reserved - CapitalOf(registry, rules, site), done,
+		            static_cast<std::int64_t>(rules.workSteps), Jettison::Math::Round::Down)
 		            .value();
 	}
 	World::Account &account = registry.get<World::Account>(
@@ -144,8 +175,35 @@ void Hand(
 }
 
 
-// The port built: the credits held spent, its operator its company's organisation, its terms open to
-// all at no premium, and its station made unless it is there.
+// Pays into the account what was the world's already, so only a broken invariant overflows it.
+void Credit(World::Account &account, std::int64_t credits)
+{
+	JETTISON_VERIFY(credits <= Core::kMaxCredits - account.balance);
+	account.balance += credits;
+}
+
+
+// The colony's working capital paid in as its port is built (D-184): to its region's employer, its
+// households, shared among the classes as a region's opening funds are, and the market's broker.
+void Invest(entt::registry &registry, const PortRules &rules, const Content::VenueDefinition &site)
+{
+	const Content::CapitalTuning &capital = rules.content.tuning.colony.capital;
+	const auto pay = [&](Kind kind, const std::string &id, std::int64_t credits)
+	{ Credit(registry.get<World::Account>(rules.identities.Require(kind, id)), credits); };
+	pay(Kind::EmployerAccount, site.site, capital.employer);
+	pay(Kind::HouseholdAccount, site.site, capital.households);
+	pay(Kind::BrokerAccount, site.venueId, capital.broker);
+	std::vector<World::ClassHome> &classes =
+	    registry.get<World::Pantry>(rules.identities.Require(Kind::Household, site.site)).classes;
+	const std::vector<Content::PopulationClass> &people = rules.content.tuning.classes;
+	JETTISON_VERIFY(classes.size() == people.size());
+	for (std::size_t at = 0; at < classes.size(); ++at)
+		classes[at].funds += people[at].wealth * static_cast<double>(capital.households);
+}
+
+
+// The port built: the credits held spent, a colony's working capital paid in, its operator its
+// company's organisation, its terms open to all at no premium, and its station made unless it is there.
 void Build(
     SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market)
 {
@@ -154,6 +212,9 @@ void Build(
 	construction.phase = PortPhase::Built;
 	construction.reserved = 0;
 	const std::string companyId = construction.companyId;
+	if (OnGenerated(registry, site))
+		Invest(registry, rules, site);
+
 	Hand(registry, rules, site, market, construction.operatorId);
 	if (rules.fleet.StationOf(registry, site.venueId) == entt::null)
 		(void)Travel::OpenStation(world, rules.fleet, site);
@@ -182,14 +243,6 @@ bool Unbuilt(
 	const World::Project *pPublic = PortProject(registry, rules, site.site);
 	return pPublic && pPublic->phase == World::ProjectPhase::Done &&
 	       !registry.all_of<World::Operation>(rules.identities.Require(Kind::Market, site.venueId));
-}
-
-
-// Pays into the account what was the world's already, so only a broken invariant overflows it.
-void Credit(World::Account &account, std::int64_t credits)
-{
-	JETTISON_VERIFY(credits <= Core::kMaxCredits - account.balance);
-	account.balance += credits;
 }
 
 
@@ -405,7 +458,7 @@ void Advance(SimWorld &world, const PortRules &rules)
 			continue;
 		if (now >= pConstruction->deadline)
 		{
-			Close(world, rules, market, "port-expired");
+			Close(world, rules, site, market, "port-expired");
 			continue;
 		}
 		if (pConstruction->phase == PortPhase::Gathering &&
@@ -467,6 +520,8 @@ Result Started(SimWorld &world, const PortRules &rules, const Actor &actor, cons
 	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, pSite->site)));
 	if (director && !director->empty() && *director != actor.id)
 		return Result::NotAuthorised;
+	if (OnGenerated(registry, *pSite) && !Colonised(registry, pSite->site, start.companyId))
+		return Result::Closed;
 	const entt::entity market = rules.identities.Require(Kind::Market, start.venueId);
 
 	// Its region's public port, queued or built, holds it too (L85).
@@ -477,24 +532,25 @@ Result Started(SimWorld &world, const PortRules &rules, const Actor &actor, cons
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, start.companyId));
 	const std::int64_t cost = rules.tuning.cost;
-	if (account.balance < cost)
+	const std::int64_t capital = CapitalOf(registry, rules, *pSite);
+	if (account.balance < cost + capital)
 		return Result::InsufficientFunds;
 
 	const std::int64_t charge =
 	    MulDiv(cost, rules.tuning.mobilisationBps, Core::kWholeBps, Jettison::Math::Round::HalfUp)
 	        .value();
 	const std::uint64_t now = world.Clock().Step();
-	account.balance -= cost;
+	account.balance -= cost + capital;
 	registry.emplace<World::Construction>(
 	    market, start.companyId, CorporationFor(registry, rules, start.companyId), PortPhase::Gathering,
-	    now, now + rules.deadlineSteps, 0, cost - charge);
+	    now, now + rules.deadlineSteps, 0, cost - charge + capital);
 	registry.emplace<World::Stock>(market);
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "port-start",
 	        .companyId = start.companyId,
 	        .placeId = start.venueId,
-	        .credits = -cost});
+	        .credits = -(cost + capital)});
 	return Result::Succeeded;
 }
 
@@ -520,9 +576,11 @@ Result Delivered(
 	if (World::SettingOut(registry, ship))
 		return Result::Travelling;
 	const Content::VenueDefinition *pAt = Content::FindVenue(rules.content, record.dockedAt);
-	if (!pAt || !pAt->site.empty() ||
-	    std::ranges::find(pAt->regions, pSite->site, &Content::RegionSelection::regionId) ==
-	        pAt->regions.end())
+	const bool serves =
+	    pAt && pAt->site.empty() &&
+	    std::ranges::find(pAt->regions, pSite->site, &Content::RegionSelection::regionId) !=
+	        pAt->regions.end();
+	if (!serves && !PairServes(registry, rules.identities, record.dockedAt, pSite->site))
 		return Result::WrongVenue;
 
 	return Unload(
@@ -537,7 +595,8 @@ Result Abandoned(
     SimWorld &world, const PortRules &rules, const Actor &actor, const AbandonPort &abandon)
 {
 	entt::registry &registry = world.Registry();
-	if (!SiteOf(rules, abandon.venueId))
+	const Content::VenueDefinition *pSite = SiteOf(rules, abandon.venueId);
+	if (!pSite)
 		return Result::UnknownTarget;
 	const entt::entity market = rules.identities.Require(Kind::Market, abandon.venueId);
 	const auto *pConstruction = registry.try_get<const World::Construction>(market);
@@ -550,7 +609,7 @@ Result Abandoned(
 		return Result::NotAuthorised;
 	if (pConstruction->phase == PortPhase::Built)
 		return Result::Closed;
-	Close(world, rules, market, "port-abandoned");
+	Close(world, rules, *pSite, market, "port-abandoned");
 	return Result::Succeeded;
 }
 
@@ -654,15 +713,16 @@ void RegisterPorts(
 	    {.name = std::string{kPortSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     // What building a port writes: its operator and terms, its station on its rails, and its
-	     // region's concession; and what a public port's operation moves (L85).
+	     // region's concession and people's money; and what a public port's operation moves (L85).
 	     .access =
 	         Access::Of<
 	             World::Construction, World::Stock, World::Company, World::Organisation,
 	             World::Identity, World::Account, World::Broker, World::Region, World::Deposits,
-	             World::RunningClock, World::Project, World::Operation, World::Booking>()
+	             World::RunningClock, World::Project, World::Operation, World::Booking,
+	             World::Pantry, Space::GeneratedSystem>()
 	             .Writing<
 	                 World::Construction, World::Stock, World::Account, World::Broker, World::Terms,
-	                 World::Concession, World::Operation, Jettison::Dock::Platform,
+	                 World::Concession, World::Operation, World::Pantry, Jettison::Dock::Platform,
 	                 Jettison::Dock::Berth, Jettison::Physics::Body, Jettison::Physics::OnRails,
 	                 Jettison::Physics::LocalFrame, Jettison::Sim::Transform, Jettison::Sim::InFrame>(),
 	     .after = {std::string{kPricingSystem}},

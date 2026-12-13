@@ -651,11 +651,26 @@ struct TerraformStage
 	double growth{0.0};
 };
 
+// The working capital a company puts into its colony's market as its port is built (L90, D-184), in
+// whole credits: its region's employer's, for wages, its households', shared among the classes as a
+// region's opening funds are, and the market's broker's.
+struct CapitalTuning
+{
+	std::int64_t employer{0};
+	std::int64_t households{0};
+	std::int64_t broker{0};
+
+	std::int64_t Total() const
+	{
+		return employer + households + broker;
+	}
+};
+
 // A company's colony on a frontier region (L87): its equipment, life support and settlers, delivered
 // to found it; the people who arrive as it is founded, carried among its inputs as settlerItem (L13);
 // the share its people grow by each day their needs are met; and the people a region keeps as its
 // employer makes settlerItem for sale (L90): a batch of them that would leave it fewer is not started.
-// And the stages its world is terraformed by, in order.
+// The stages its world is terraformed by, in order; and its market's working capital.
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
@@ -664,6 +679,7 @@ struct ColonyTuning
 	double growthPerDay{0.0};
 	double emigrationFloor{0.0};
 	std::vector<TerraformStage> terraforming;
+	CapitalTuning capital;
 };
 
 // A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged

@@ -86,6 +86,9 @@ constexpr std::string_view kFrontier = "SystemFrontier1";
 constexpr std::string_view kFrontierGate = "GateFrontier1B";
 constexpr std::string_view kFrontierRegion = "RegionFrontier1B";
 
+// That region's port site (L90).
+constexpr std::string_view kFrontierPort = "VenueFrontier1B";
+
 // The region Birka serves, beside Bifrost on Ariadne, whose government a player may buy to sponsor an
 // expedition (L88), and Birka, which prices every piece of its equipment, fusion pellets included.
 constexpr std::string_view kRegion = "RegionAriadneBirka";
@@ -516,6 +519,55 @@ struct Hosted
 		    Run(kAda, Company::kDeliverColony, Company::DeliverColony{"Colony1", "Ship1"}) ==
 		    Result::Succeeded);
 		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1")).dockedAt = was;
+	}
+
+
+	Result StartPort(const Actor &actor = kAda, const std::string &companyId = "Company1")
+	{
+		return Run(
+		    actor, Company::kStartPort, Company::StartPort{std::string{kFrontierPort}, companyId});
+	}
+
+
+	// Fixture bootstrap: Ada's ship docked at the venue with the goods aboard as it delivers them to
+	// the port, then back where it was.
+	Result DeliverPort(const std::vector<Content::ItemTotes> &goods, std::string_view venueId = kOrigin)
+	{
+		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1"));
+		const std::string was = ship.dockedAt;
+		ship.dockedAt = venueId;
+		World::Cargo &cargo = world.Registry().get<World::Cargo>(Find(Kind::Ship, "Ship1"));
+		cargo.lots.clear();
+		for (const Content::ItemTotes &good : goods)
+			cargo.lots.push_back({good.itemId, good.totes});
+		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
+		const Result result =
+		    Run(kAda, Company::kDeliverPort, Company::DeliverPort{std::string{kFrontierPort}, "Ship1"});
+		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1")).dockedAt = was;
+		world.Registry().get<World::Cargo>(Find(Kind::Ship, "Ship1")).lots.clear();
+		return result;
+	}
+
+
+	Result AbandonPort()
+	{
+		return Run(kAda, Company::kAbandonPort, Company::AbandonPort{std::string{kFrontierPort}});
+	}
+
+
+	const World::Construction *Port() const
+	{
+		return world.Registry().try_get<const World::Construction>(
+		    Find(Kind::Market, std::string{kFrontierPort}));
+	}
+
+
+	// The credits the port holds as it starts: its cost less its charge, and its colony's capital.
+	std::int64_t Reserved() const
+	{
+		const Content::PortTuning &ports = Contents().tuning.ports;
+		return ports.cost - (ports.cost * ports.mobilisationBps / 10'000) +
+		       Contents().tuning.colony.capital.Total();
 	}
 
 
@@ -1888,13 +1940,191 @@ TEST_CASE("A colony's director is refused a tender and a public port, which no v
 
 	REQUIRE(queue("ProjectSmeltersGuild") == Result::Succeeded);
 	const Content::ProcurementTuning &tuning = hosted.Contents().tuning.procurement;
-	CHECK(
+	for (const std::string_view venueId : {kOrigin, kFrontierPort})
+		CHECK(
+		    hosted.Run(
+		        kAda, Procurement::kPublish,
+		        Procurement::Publish{
+		            region, "ProjectSmeltersGuild", "ItemCopper", std::string{venueId}, 3, 10'000,
+		            tuning.minBidDays, tuning.maxDeliveryDays},
+		        Procurement::kVersion) == Result::WrongVenue);
+}
+
+
+TEST_CASE("A port on a generated world waits for its company's colony, and holds that one's capital")
+{
+	Hosted hosted;
+	hosted.Crowd();
+	hosted.Interval();
+	entt::registry &registry = hosted.world.Registry();
+
+	// Its site is there with its system, its report published, its station unbuilt and its ring half a
+	// turn from its planet's gate.
+	const Content::VenueDefinition *pSite = Content::FindVenue(hosted.Contents(), kFrontierPort);
+	REQUIRE(pSite != nullptr);
+	CHECK(pSite->site == kFrontierRegion);
+	CHECK(hosted.services.fleet.StationOf(registry, kFrontierPort) == entt::null);
+	const std::vector<World::Report> &reports =
+	    registry.get<const World::Reports>(*registry.view<const World::Reports>().begin()).reports;
+	CHECK(std::ranges::find(reports, kFrontierPort, &World::Report::venueId) != reports.end());
+	const Space::StarSystem &system = hosted.Generated()->system;
+	const auto body = [&](std::string_view name) -> const Space::Body &
+	{ return system.bodies[static_cast<std::size_t>(system.Find(name))]; };
+	const double turn =
+	    body(kFrontierPort).orbit.meanAnomalyAtEpoch - body(kFrontierGate).orbit.meanAnomalyAtEpoch;
+	CHECK(std::cos(turn) == doctest::Approx(-1.0));
+	CHECK(body(kFrontierPort).orbit.semiMajorAxis > body(body(kFrontierPort).parent).radius);
+
+	// No one's colony, then one not yet founded.
+	CHECK(hosted.StartPort() == Result::Closed);
+	REQUIRE(
 	    hosted.Run(
-	        kAda, Procurement::kPublish,
-	        Procurement::Publish{
-	            region, "ProjectSmeltersGuild", "ItemCopper", std::string{kOrigin}, 3, 10'000,
-	            tuning.minBidDays, tuning.maxDeliveryDays},
-	        Procurement::kVersion) == Result::WrongVenue);
+	        kAda, Company::kStartColony,
+	        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
+	    Result::Succeeded);
+	CHECK(hosted.StartPort() == Result::Closed);
+	CHECK(hosted.Port() == nullptr);
+
+	// Founded, another player may not, nor its company short of the cost and the capital by a credit.
+	Hosted founded;
+	founded.FoundColony();
+	CHECK(founded.StartPort(kBea, "Company2") == Result::NotAuthorised);
+	const Content::PortTuning &ports = founded.Contents().tuning.ports;
+	const std::int64_t whole = ports.cost + founded.Contents().tuning.colony.capital.Total();
+	founded.Balance("Company1") = whole - 1;
+	CHECK(founded.StartPort() == Result::InsufficientFunds);
+	CHECK(founded.Balance("Company1") == whole - 1);
+	founded.Balance("Company1") = whole;
+	REQUIRE(founded.StartPort() == Result::Succeeded);
+	CHECK(founded.Balance("Company1") == 0);
+	REQUIRE(founded.Port() != nullptr);
+	CHECK(founded.Port()->reserved == founded.Reserved());
+	CHECK(founded.StartPort() == Result::SiteTaken);
+
+	// Its goods are taken at the origin of the pair that reaches it and nowhere else; abandoned short
+	// of some, they are the company's there, and all the credits held come back.
+	const Content::ItemTotes good = ports.inputs.front();
+	CHECK(founded.DeliverPort({good}, kRivalOrigin) == Result::WrongVenue);
+	REQUIRE(founded.DeliverPort({good}) == Result::Succeeded);
+	REQUIRE(founded.AbandonPort() == Result::Succeeded);
+	CHECK(founded.Port() == nullptr);
+	CHECK(founded.Balance("Company1") == founded.Reserved());
+	const World::Holding *pBack = World::Find(
+	    founded.world.Registry()
+	        .get<const World::Stock>(founded.Find(Kind::Company, "Company1"))
+	        .holdings,
+	    kOrigin, good.itemId);
+	REQUIRE(pBack != nullptr);
+	CHECK(pBack->available == good.totes);
+
+	// Past its deadline they do too.
+	founded.Balance("Company1") = whole;
+	REQUIRE(founded.StartPort() == Result::Succeeded);
+	founded.PassTo(founded.Port()->deadline + 1);
+	CHECK(founded.Port() == nullptr);
+	CHECK(founded.Balance("Company1") == founded.Reserved());
+
+	// Abandoned half worked, half its cost is spent and none of the capital.
+	founded.Balance("Company1") = whole;
+	REQUIRE(founded.StartPort() == Result::Succeeded);
+	REQUIRE(founded.DeliverPort(ports.inputs) == Result::Succeeded);
+	REQUIRE(founded.Port()->phase == World::PortPhase::Working);
+	founded.PassTo(founded.Port()->begun + founded.DaySteps() * ports.workDays / 2);
+	REQUIRE(founded.AbandonPort() == Result::Succeeded);
+	const std::int64_t capital = founded.Contents().tuning.colony.capital.Total();
+	CHECK(founded.Balance("Company1") == capital + ((founded.Reserved() - capital) / 2));
+}
+
+
+TEST_CASE("A colony's port is built and paid into once, and ships fly there and back through its pair")
+{
+	Hosted hosted;
+	hosted.FoundColony();
+	entt::registry &registry = hosted.world.Registry();
+	const Content::PortTuning &ports = hosted.Contents().tuning.ports;
+	const Content::CapitalTuning capital = hosted.Contents().tuning.colony.capital;
+	const std::string region{kFrontierRegion};
+	const std::string port{kFrontierPort};
+	REQUIRE(hosted.StartPort() == Result::Succeeded);
+	REQUIRE(hosted.DeliverPort(ports.inputs) == Result::Succeeded);
+	CHECK(hosted.Go(kBea, "Ship2", kFrontierPort) == Result::UnknownTarget);
+	const std::uint64_t built = hosted.Port()->begun + hosted.DaySteps() * ports.workDays;
+	hosted.PassTo(built);
+
+	// The step it is built in pays its capital in, and its station is there.
+	const auto balance = [&](Kind kind, const std::string &id)
+	{ return registry.get<const World::Account>(hosted.Find(kind, id)).balance; };
+	const auto funds = [&]
+	{
+		double held = 0.0;
+		for (const World::ClassHome &home :
+		     registry.get<const World::Pantry>(hosted.Find(Kind::Household, region)).classes)
+			held += home.funds;
+		return held;
+	};
+	const std::int64_t employer = balance(Kind::EmployerAccount, region);
+	const std::int64_t households = balance(Kind::HouseholdAccount, region);
+	const std::int64_t broker = balance(Kind::BrokerAccount, port);
+	const double held = funds();
+	REQUIRE(hosted.Port()->phase == World::PortPhase::Working);
+	const std::vector<std::byte> before = hosted.world.Save();
+	hosted.world.Step();
+	REQUIRE(hosted.Port()->phase == World::PortPhase::Built);
+	CHECK(hosted.Port()->reserved == 0);
+	CHECK(balance(Kind::EmployerAccount, region) == employer + capital.employer);
+	CHECK(balance(Kind::HouseholdAccount, region) == households + capital.households);
+	CHECK(balance(Kind::BrokerAccount, port) == broker + capital.broker);
+	CHECK(funds() == doctest::Approx(held + static_cast<double>(capital.households)));
+	CHECK(hosted.services.fleet.StationOf(registry, kFrontierPort) != entt::null);
+	const std::vector<std::byte> after = hosted.world.Save();
+
+	// Saved either side of that step it loads as it was, built once.
+	Hosted earlier;
+	earlier.world.Load(before);
+	earlier.world.Step();
+	CHECK(earlier.world.StateHash() == hosted.world.StateHash());
+	Hosted later;
+	later.world.Load(after);
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
+	CHECK(later.services.fleet.StationOf(later.world.Registry(), kFrontierPort) != entt::null);
+
+	// Bea's ship crosses Ada's pair to it, paying the toll and its docking fee, and goes back.
+	hosted.Store("Company1", 10);
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship2");
+	const auto way = Manifest::Travel::Plan(
+	    registry, hosted.Contents(), registry.get<const Jettison::Sim::InFrame>(ship).frame,
+	    registry.get<const Jettison::Sim::Transform>(ship).position,
+	    registry.get<const World::Ship>(ship).dockedAt, kFrontierPort, false, ship);
+	REQUIRE(way);
+	REQUIRE_FALSE(way->jumps.empty());
+	CHECK(way->jumps.back().gate == kOriginGate);
+	CHECK(way->jumps.back().arrivalGate == kFrontierGate);
+	std::int64_t tolls = way->jumps.back().toll;
+	for (const Content::Jump &jump : way->jumps)
+		tolls += jump.toll;
+	const std::int64_t fee = hosted.DockingFee("Ship2", kFrontierPort);
+	const std::int64_t bea = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	const std::int64_t ada = hosted.Balance("Company1");
+	REQUIRE(hosted.Go(kBea, "Ship2", kFrontierPort) == Result::Succeeded);
+	CHECK(hosted.Balance("Company2") == bea - fee - tolls);
+	CHECK(hosted.Balance("Company1") > ada);
+	hosted.Fly("Ship2");
+	CHECK(registry.get<const World::Ship>(ship).dockedAt == kFrontierPort);
+	CHECK(registry.get<const Jettison::Sim::InFrame>(ship).frame == Jettison::Sim::FrameId(kFrontier));
+
+	// Docked there, it loads alike and flies on alike.
+	later.world.Load(hosted.world.Save());
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
+	for (Hosted *pHosted : {&hosted, &later})
+	{
+		REQUIRE(pHosted->Go(kBea, "Ship2", kOrigin) == Result::Succeeded);
+		pHosted->Fly("Ship2");
+		CHECK(
+		    pHosted->world.Registry()
+		        .get<const World::Ship>(pHosted->Find(Kind::Ship, "Ship2"))
+		        .dockedAt == kOrigin);
+	}
+	CHECK(later.world.StateHash() == hosted.world.StateHash());
 }
 
 

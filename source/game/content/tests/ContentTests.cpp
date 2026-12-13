@@ -409,6 +409,12 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\ncolony: {emigrationFloor: -1}\n",
 	    "colony needs founders above 0, a growthPerDay in [0, 1] and an emigrationFloor of 0 or more");
+	CheckRefused(
+	    balance, "version: 1\ncolony: {capital: {broker: -1}}\n",
+	    "colony.capital needs credits of 0 or more that a company can hold with a port's cost");
+	CheckRefused(
+	    balance, "version: 1\ncolony: {capital: {households: 9223372036854775807}}\n",
+	    "colony.capital needs credits of 0 or more that a company can hold with a port's cost");
 	const std::string_view guild =
 	    "{projectId: ProjectSmeltersGuild, inputs: [{itemId: ItemCopper, totes: 3}], "
 	    "workDays: 3";

@@ -240,10 +240,12 @@ struct Claim
 // request it cannot pay for holds nothing. The sender's Corporation, which will operate the port, is
 // made then where they direct none, named for the company, its ID issued. It checks before it writes:
 // the site and the company (UnknownTarget), that the sender's principal owns the company
-// (NotAuthorised), a region another player governs (NotAuthorised), a site some company holds or has
-// built on, or whose region's public port is queued or built (SiteTaken, L85), and the cost in the
-// company's account (InsufficientFunds). Of two starts in one
-// step the first accepted holds the site; a governor who changes later changes nothing of it.
+// (NotAuthorised), a region another player governs (NotAuthorised), one of a generated system without a
+// colony of the company's founded on it (Closed, L90), a site some company holds or has built on, or
+// whose region's public port is queued or built (SiteTaken, L85), and the cost in the company's account
+// (InsufficientFunds), with its colony's working capital on a generated system (colony.capital, D-184),
+// held with it and paid into the colony's market as the port is built. Of two starts in one step the
+// first accepted holds the site; a governor who changes later changes nothing of it.
 struct StartPort
 {
 	std::string venueId;
@@ -251,12 +253,13 @@ struct StartPort
 };
 
 // The players' command that delivers a port's goods (L05) from their company's ship docked at a venue
-// serving the site's region, one the scenario opens: of each of ports.inputs aboard, as many totes as
-// the port still needs, unloaded into its World::Stock at that venue, the rest staying aboard. Refused,
-// writing nothing, for a site or ship the world does not have (UnknownTarget), another's ship
-// (NotAuthorised), a site the ship's company does not hold gathering its goods (Closed), a ship not
-// docked (NotDocked) or docked at a venue not serving the site's region (WrongVenue), and none of the
-// goods still needed aboard (InsufficientStock).
+// serving the site's region, one the scenario opens or the origin of an open stargate pair to the
+// generated system it is in (L90): of each of ports.inputs aboard, as many totes as the port still
+// needs, unloaded into its World::Stock at that venue, the rest staying aboard. Refused, writing
+// nothing, for a site or ship the world does not have (UnknownTarget), another's ship (NotAuthorised),
+// a site the ship's company does not hold gathering its goods (Closed), a ship not docked (NotDocked)
+// or docked at a venue not serving the site's region (WrongVenue), and none of the goods still needed
+// aboard (InsufficientStock).
 struct DeliverPort
 {
 	std::string venueId;
@@ -265,9 +268,10 @@ struct DeliverPort
 
 // The players' command that abandons their company's port before it is built (L05): the site opens
 // again and the work done is lost. The credits held for it come back less the share of its work done,
-// and the goods delivered and not yet consumed go to the company's stock at the venues they were
-// delivered at; the mobilisation charge does not. Refused for a site the world does not have or no
-// company holds (UnknownTarget), one another's company holds (NotAuthorised), and one built (Closed).
+// a colony's working capital whole (L90), and the goods delivered and not yet consumed go to the
+// company's stock at the venues they were delivered at; the mobilisation charge does not. Refused for a
+// site the world does not have or no company holds (UnknownTarget), one another's company holds
+// (NotAuthorised), and one built (Closed).
 struct AbandonPort
 {
 	std::string venueId;

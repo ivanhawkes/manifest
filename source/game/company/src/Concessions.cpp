@@ -78,28 +78,6 @@ const World::Concession *ConcessionOf(const entt::registry &registry, entt::enti
 }
 
 
-// Whether the region is on a planet of a system the world generated (L12) that an open stargate pair
-// from the venue reaches: its far end has no venue, so the pair's origin serves it, as it holds the
-// pair's store (D-165).
-bool PairServes(
-    const entt::registry &registry, const ExtractionRules &rules, std::string_view venueId,
-    std::string_view regionId)
-{
-	const std::string &planetId =
-	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, std::string{regionId}))
-	        .planetId;
-	for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
-	{
-		const Space::GeneratedSystem *pGenerated =
-		    Space::GeneratedOf(registry, Jettison::Sim::FrameId(expedition.targetSystemId));
-		if (expedition.phase == World::ExpeditionPhase::Open && expedition.venueId == venueId &&
-		    pGenerated && pGenerated->system.Find(planetId) >= 0)
-			return true;
-	}
-	return false;
-}
-
-
 // The venue serving the region, one with a station: one the scenario opens, or a port site built on, or
 // the origin of a pair to the generated system the region is in. Null for any other.
 const Content::VenueDefinition *Serving(
@@ -111,7 +89,7 @@ const Content::VenueDefinition *Serving(
 		return nullptr;
 	if (std::ranges::find(pVenue->regions, regionId, &Content::RegionSelection::regionId) ==
 	    pVenue->regions.end())
-		return PairServes(registry, rules, venueId, regionId) ? pVenue : nullptr;
+		return PairServes(registry, rules.identities, venueId, regionId) ? pVenue : nullptr;
 	if (pVenue->site.empty())
 		return pVenue;
 	const auto *pBuilt = registry.try_get<const World::Construction>(
@@ -701,6 +679,25 @@ std::uint64_t AdvanceNext(const SimWorld &world, const ExtractionRules &rules)
 	return std::numeric_limits<std::uint64_t>::max();
 }
 } // namespace
+
+
+bool PairServes(
+    const entt::registry &registry, const World::Identities &identities, std::string_view venueId,
+    std::string_view regionId)
+{
+	const std::string &planetId =
+	    registry.get<const World::Region>(identities.Require(Kind::Region, std::string{regionId}))
+	        .planetId;
+	for (const auto [entity, expedition] : registry.view<const World::Expedition>().each())
+	{
+		const Space::GeneratedSystem *pGenerated =
+		    Space::GeneratedOf(registry, Jettison::Sim::FrameId(expedition.targetSystemId));
+		if (expedition.phase == World::ExpeditionPhase::Open && expedition.venueId == venueId &&
+		    pGenerated && pGenerated->system.Find(planetId) >= 0)
+			return true;
+	}
+	return false;
+}
 
 
 std::uint64_t RunningOf(const entt::registry &registry, const World::Identities &identities)
