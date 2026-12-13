@@ -364,6 +364,16 @@ std::optional<std::int64_t> OverrideFine(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship, std::string_view venueId);
 
+// What the ship's thrusters fired over the last step (Jettison::Physics::Thrust), none for a ship not
+// flown: in a cruise or a gate, or on rails, which is how a berth holds one and where what its pilot
+// asks moves nothing, though the flight model works out a thrust for it.
+Jettison::Physics::Thrust Fired(const entt::registry &registry, entt::entity ship);
+
+// Shares of full along or about a ship's axes, each from -1 to 1, as they cross the wire: in 127ths,
+// one out of range taken as full and one that is not a number as none; and back, -128 taken as -127.
+std::array<std::int8_t, 3> InSteps(const glm::vec3 &shares);
+glm::vec3 OfSteps(const std::array<std::int8_t, 3> &steps);
+
 // The flight controls a Fly asks for, each demand its share of full from its 127ths, against the
 // reference given (null for the ship's own frame).
 Jettison::Physics::FlightControls ControlsOf(const Fly &fly, entt::entity reference);

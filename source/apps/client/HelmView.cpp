@@ -19,6 +19,7 @@
 #include <jettison/scene/Shape.h>
 #include <jettison/sim/Snapshot.h>
 
+#include <manifest/client/ShipLook.h>
 #include <manifest/remote/Protocol.h>
 #include <manifest/world/State.h>
 
@@ -32,12 +33,6 @@ namespace Dock = Jettison::Dock;
 namespace Scene = Jettison::Scene;
 namespace Sim = Jettison::Sim;
 
-// The model the flown ship is drawn as, and how long it is along its axis: the cooked hauler's box runs
-// from -11.5 to 10.2 along Z (art/source/models/ships/hauler-a), which a hull of any length is drawn
-// by scaling it to. The nose is along -Z, as the vehicle's.
-constexpr std::string_view kShipModel = "models/ships/hauler-a/hauler-a.glb";
-constexpr double kModelLength = 21.7;
-
 // How far from the flown ship another is still drawn, in metres: a hull of a few tens of metres is
 // more than a speck of a pixel there, and farther ones cost a draw each for nothing.
 constexpr double kNearbyMetres = 5000.0;
@@ -47,8 +42,8 @@ constexpr double kNearbyMetres = 5000.0;
 constexpr double kPilotTransition = 1.0;
 constexpr double kViewTransition = 0.6;
 
-// The boxes' colours: a deck, a pier, and a ship that is not the player's, which is the ground
-// sample's rover orange.
+// The boxes' colours: a deck, a pier, and a ship whose look does not read, which is the ground sample's
+// rover orange.
 constexpr glm::vec3 kDeckColour{0.55f, 0.57f, 0.62f};
 constexpr glm::vec3 kPierColour{0.45f, 0.47f, 0.52f};
 constexpr glm::vec3 kShipColour{0.8f, 0.45f, 0.15f};
@@ -56,20 +51,20 @@ constexpr glm::vec3 kShipColour{0.8f, 0.45f, 0.15f};
 // Half of a box's sides: the scale of the engine's unit box, which runs from -1 to 1.
 constexpr double kHalf = 0.5;
 
-// A built entity that shows a simulation entity, at its place, sized by the scale; one of a ship the
-// server streams has none, and is placed by the caller.
-entt::entity MakeProxy(entt::registry &scene, entt::entity simEntity, const glm::vec3 &scale)
+// A built entity that shows a simulation entity, at its place; one of a ship the server streams has
+// none, and is placed by the caller.
+entt::entity MakeProxy(entt::registry &scene, entt::entity simEntity)
 {
 	const entt::entity proxy = scene.create();
 	scene.emplace<Scene::BuiltComponent>(proxy);
-	scene.emplace<Scene::TransformComponent>(proxy, glm::dvec3{0.0}, glm::vec3{0.0f}, scale);
+	scene.emplace<Scene::TransformComponent>(proxy);
 	if (simEntity != entt::null)
 		scene.emplace<Scene::SimProxyComponent>(proxy, simEntity);
 	return proxy;
 }
 
 
-// A built entity on a parent: a box of that centre and whole size in the parent's axes, or the model.
+// A built entity on a parent: a box of that centre and half its size in the parent's axes, or a model.
 entt::entity MakePart(
     entt::registry &scene, entt::entity parent, const glm::dvec3 &centre, const glm::vec3 &scale,
     Scene::MeshComponent mesh)
@@ -96,6 +91,14 @@ glm::vec3 HalfOf(const Dock::VehicleDefinition &hull)
 {
 	return glm::vec3{hull.beam, hull.height, hull.length} * static_cast<float>(kHalf);
 }
+
+
+void Destroy(Scene::Scene &shown, const std::vector<entt::entity> &parts)
+{
+	for (const entt::entity part : parts)
+		if (shown.Registry().valid(part))
+			shown.Destroy(part);
+}
 } // namespace
 
 
@@ -114,7 +117,7 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 		Build(shell, scene, *pFleet, ship, station);
 	if (!m_built)
 		return;
-	TrackNearby(scene, shell.World().Registry(), *pFleet, model.Predicted());
+	TrackNearby(shell, *pFleet, model.Predicted());
 	PlaceCamera(scene, camera);
 }
 
@@ -146,20 +149,7 @@ void HelmView::Build(
 	if (!SetView(m_view))
 		(void)SetView(kFollowView);
 
-	// The ship's own model on its proxy, sized to its hull.
-	m_shipProxy = MakeProxy(scene, ship, glm::vec3{1.0f});
-	Scene::MeshComponent model;
-	model.model = kShipModel;
-	m_parts.push_back(m_shipProxy);
-
-	// A model is drawn once its rig poses it, which a built entity is given here, as the scene's own
-	// are as its file loads.
-	const auto rig = shell.Resources().Load<Jettison::Animation::Rig>(model.model);
-	m_shipModel = MakePart(
-	    scene, m_shipProxy, glm::dvec3{0.0}, glm::vec3{static_cast<float>(m_length / kModelLength)},
-	    std::move(model));
-	scene.emplace<Scene::RigComponent>(m_shipModel, rig);
-	m_parts.push_back(m_shipModel);
+	m_flown = MakeShip(shell, vehicle->definition, *pHull, ship);
 
 	// The station's decks and piers as boxes, on its proxy, which turns with it.
 	const auto *platform = world.valid(station) ? world.try_get<Dock::Platform>(station) : nullptr;
@@ -167,12 +157,12 @@ void HelmView::Build(
 	    platform != nullptr ? fleet.Docks().FindLayout(platform->layout) : nullptr;
 	if (pLayout != nullptr)
 	{
-		m_stationProxy = MakeProxy(scene, station, glm::vec3{1.0f});
-		m_parts.push_back(m_stationProxy);
+		m_stationProxy = MakeProxy(scene, station);
+		m_stationParts.push_back(m_stationProxy);
 		const auto add = [&](const std::vector<Dock::Box> &boxes, const glm::vec3 &colour)
 		{
 			for (const Dock::Box &box : boxes)
-				m_parts.push_back(MakePart(
+				m_stationParts.push_back(MakePart(
 				    scene, m_stationProxy, box.centre, glm::vec3{box.size * kHalf}, BoxOf(colour)));
 		};
 		add(pLayout->decks, kDeckColour);
@@ -184,20 +174,18 @@ void HelmView::Build(
 
 bool HelmView::ShipPosed(const entt::registry &scene) const
 {
-	return scene.valid(m_shipModel) &&
-	       scene.all_of<Jettison::Animation::SkeletonComponent>(m_shipModel);
+	return scene.valid(m_flown.model) &&
+	       scene.all_of<Jettison::Animation::SkeletonComponent>(m_flown.model);
 }
 
 
 void HelmView::Clear(Scene::Scene &shown, entt::entity camera)
 {
 	entt::registry &scene = shown.Registry();
-	for (const entt::entity part : m_parts)
-		if (scene.valid(part))
-			shown.Destroy(part);
-	for (const auto &[ship, proxy] : m_nearby)
-		if (scene.valid(proxy))
-			scene.destroy(proxy);
+	Destroy(shown, m_flown.parts);
+	Destroy(shown, m_stationParts);
+	for (const auto &[id, ship] : m_nearby)
+		Destroy(shown, ship.parts);
 
 	// The camera is where the scene has it again, not where the rig last left it.
 	if (camera != entt::null && scene.valid(camera))
@@ -211,12 +199,11 @@ void HelmView::Clear(Scene::Scene &shown, entt::entity camera)
 
 void HelmView::Forget()
 {
-	m_parts.clear();
+	m_flown = {};
+	m_stationParts.clear();
 	m_nearby.clear();
 	m_ship = entt::null;
 	m_station = entt::null;
-	m_shipProxy = entt::null;
-	m_shipModel = entt::null;
 	m_stationProxy = entt::null;
 	m_built = false;
 }
@@ -248,17 +235,80 @@ bool HelmView::SetPan(double degrees)
 }
 
 
-void HelmView::TrackNearby(
-    entt::registry &scene, const entt::registry &world, const Manifest::Travel::Fleet &fleet,
-    const Prediction *pPrediction)
+HelmView::ShownShip HelmView::MakeShip(
+    Jettison::App::Shell &shell, std::string_view hull, const Dock::VehicleDefinition &size,
+    entt::entity sim)
 {
+	entt::registry &scene = shell.Scene().Registry();
+	ShownShip ship;
+	ship.sim = sim;
+	const entt::entity proxy = ship.parts.emplace_back(MakeProxy(scene, sim));
+	ShipLook look;
+	try
+	{
+		look = ReadShipLook(shell.Assets(), hull);
+	}
+	catch (const std::exception &error)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Warning, kClient, "A ship is drawn as a box: {}", error.what());
+		ship.parts.push_back(MakePart(scene, proxy, glm::dvec3{0.0}, HalfOf(size), BoxOf(kShipColour)));
+		return ship;
+	}
+
+	// A model is drawn once its rig poses it, which a built entity is given here, as the scene's own
+	// are as its file loads.
+	const auto rigged = [&](entt::entity part)
+	{
+		scene.emplace<Scene::RigComponent>(
+		    part, shell.Resources().Load<Jettison::Animation::Rig>(
+		              scene.get<Scene::MeshComponent>(part).model));
+		ship.parts.push_back(part);
+	};
+	Scene::MeshComponent model;
+	model.model = look.model;
+	ship.model = MakePart(
+	    scene, proxy, glm::dvec3{0.0}, glm::vec3{static_cast<float>(size.length / look.modelLength)},
+	    std::move(model));
+	rigged(ship.model);
+	for (const ThrusterPort &port : look.ports)
+		rigged(ship.ports.emplace_back(MakePort(scene, proxy, port, size.length)).part);
+	return ship;
+}
+
+
+void HelmView::ShowThrusters(entt::registry &scene, const entt::registry &world, double seconds)
+{
+	const auto show = [&](ShownShip &ship)
+	{
+		ShowThrust(
+		    scene, ship.ports,
+		    ship.streamed ? ship.streamed->thrust : Manifest::Travel::Fired(world, ship.sim),
+		    m_stationProxy, seconds);
+	};
+	show(m_flown);
+	for (auto &[id, ship] : m_nearby)
+		show(ship);
+}
+
+
+void HelmView::TrackNearby(
+    Jettison::App::Shell &shell, const Manifest::Travel::Fleet &fleet, const Prediction *pPrediction)
+{
+	entt::registry &scene = shell.Scene().Registry();
+	const entt::registry &world = shell.World().Registry();
+
 	// The ships in sight, from the world's own, or from the server's Flights over a connection, where
 	// the predicted world holds the ship flown alone.
 	std::vector<Nearby> wanted;
-	if (pPrediction != nullptr)
+	if (pPrediction != nullptr && m_stationProxy != entt::null)
 	{
 		for (const Remote::ShipMotion &ship : pPrediction->Near())
-			wanted.push_back({ship.shipId, ship.hull, entt::null, ship.transform});
+			wanted.push_back(
+			    {ship.shipId, ship.hull, entt::null,
+			     Streamed{
+			         ship.transform,
+			         {Manifest::Travel::OfSteps(ship.thrust), Manifest::Travel::OfSteps(ship.turn)}}});
 	}
 	else if (const auto *at = world.try_get<Sim::Transform>(m_ship); at != nullptr)
 	{
@@ -277,20 +327,25 @@ void HelmView::TrackNearby(
 	for (const Nearby &ship : wanted)
 	{
 		seen.push_back(ship.id);
-		auto proxy = m_nearby.find(ship.id);
-		if (proxy == m_nearby.end())
+		auto shown = m_nearby.find(ship.id);
+		if (shown == m_nearby.end())
 		{
 			const Dock::VehicleDefinition *pHull = fleet.Docks().FindVehicle(ship.hull);
 			if (pHull == nullptr)
 				continue;
-			proxy = m_nearby.emplace(ship.id, MakeProxy(scene, ship.sim, HalfOf(*pHull))).first;
-			scene.emplace<Scene::MeshComponent>(proxy->second, BoxOf(kShipColour));
+			shown = m_nearby.emplace(ship.id, MakeShip(shell, ship.hull, *pHull, ship.sim)).first;
 		}
 
-		// A streamed ship is in the frame the flown one is, as a simulation entity's proxy is.
-		if (ship.at)
+		// A streamed ship is placed on the station as shown, whose own place moves with the frame's
+		// time.
+		shown->second.streamed = ship.streamed;
+		if (ship.streamed)
+		{
+			const entt::entity proxy = shown->second.parts.front();
+			scene.emplace_or_replace<Scene::ParentComponent>(proxy, m_stationProxy);
 			scene.emplace_or_replace<Scene::PlacementComponent>(
-			    proxy->second, ship.at->position, ship.at->orientation);
+			    proxy, ship.streamed->at.position, ship.streamed->at.orientation);
+		}
 	}
 	std::erase_if(
 	    m_nearby,
@@ -298,8 +353,7 @@ void HelmView::TrackNearby(
 	    {
 		    if (std::ranges::find(seen, entry.first) != seen.end())
 			    return false;
-		    if (scene.valid(entry.second))
-			    scene.destroy(entry.second);
+		    Destroy(shell.Scene(), entry.second.parts);
 		    return true;
 	    });
 }
@@ -350,7 +404,7 @@ void HelmView::PlaceCamera(entt::registry &scene, entt::entity camera)
 		m_placedView = m_view;
 	}
 	pilot->mounted.SetPanRate(glm::radians(m_panDegrees));
-	pilot->target = m_shipProxy;
+	pilot->target = m_flown.parts.front();
 	pilot->frame = m_stationProxy;
 }
 } // namespace Manifest::Client

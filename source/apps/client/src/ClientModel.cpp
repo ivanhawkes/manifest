@@ -23,6 +23,7 @@
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/client/ShipCameras.h>
+#include <manifest/client/ShipLook.h>
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
@@ -275,7 +276,8 @@ void RegisterTypes()
 		    .Field<&HelmReadout::nose>("nose", kSaved)
 		    .Field<&HelmReadout::closing>("closing", kSaved)
 		    .Field<&HelmReadout::autoDocking>("autoDocking", kSaved)
-		    .Field<&HelmReadout::throttle>("throttle", kSaved);
+		    .Field<&HelmReadout::throttle>("throttle", kSaved)
+		    .Field<&HelmReadout::engineWarmth>("engineWarmth", kSaved);
 		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
 		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)
 		    .Field<&HelmSettings::absoluteThrottle>("absoluteThrottle", kSaved)
@@ -310,6 +312,19 @@ void RegisterTypes()
 		    .Field<&ShipCameras::lookAhead>("lookAhead", kSaved)
 		    .Field<&ShipCameras::seat>("seat", kSaved)
 		    .Field<&ShipCameras::views>("views", kSaved);
+		RegisterEnum<PortKind>("Manifest.Client.PortKind")
+		    .Value<PortKind::Engine>("Engine")
+		    .Value<PortKind::Jet>("Jet")
+		    .ExpectCount(kPortKindCount);
+		RegisterType<ThrusterPort>("Manifest.Client.ThrusterPort")
+		    .Field<&ThrusterPort::at>("at", kSaved)
+		    .Field<&ThrusterPort::exhaust>("exhaust", kSaved)
+		    .Field<&ThrusterPort::radius>("radius", kSaved)
+		    .Field<&ThrusterPort::kind>("kind", kSaved);
+		RegisterType<ShipLook>("Manifest.Client.ShipLook")
+		    .Field<&ShipLook::model>("model", kSaved)
+		    .Field<&ShipLook::modelLength>("modelLength", kSaved)
+		    .Field<&ShipLook::ports>("ports", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);

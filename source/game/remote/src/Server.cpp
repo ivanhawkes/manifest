@@ -168,10 +168,13 @@ std::optional<Flight> FlightOf(
 	{
 		const auto *pVelocity = registry.try_get<Physics::Velocity>(ship);
 		const auto *pVehicle = registry.try_get<Jettison::Dock::Vehicle>(ship);
-		return ShipMotion{
-		    registry.get<World::Identity>(ship).id, pVehicle != nullptr ? pVehicle->definition : "",
-		    registry.get<Sim::Transform>(ship),
-		    pVelocity != nullptr ? *pVelocity : Physics::Velocity{}};
+		const Physics::Thrust thrust = Travel::Fired(registry, ship);
+		return ShipMotion{registry.get<World::Identity>(ship).id,
+		                  pVehicle != nullptr ? pVehicle->definition : "",
+		                  registry.get<Sim::Transform>(ship),
+		                  pVelocity != nullptr ? *pVelocity : Physics::Velocity{},
+		                  Travel::InSteps(thrust.linear),
+		                  Travel::InSteps(thrust.angular)};
 	};
 	Flight flight;
 	flight.step = world.Clock().Step();

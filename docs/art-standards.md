@@ -78,7 +78,7 @@ manifest-art/                            the art repository, outside Manifest's
   `jettison_cook --watch` while working, and a running game reloads what changes.
 - **Cooked files are not edited by hand.** The source tree is the authority; a re-cook overwrites.
 - **Until the art repository exists**, its source tree is `art/source/` in Manifest's repository,
-  and its one model, `hauler-a`, is made by `scripts/make-demo-models.py` in Blender rather than
+  and its models, `hauler-a` and a ship's `nozzle`, are made by `scripts/make-demo-models.py` in Blender rather than
   exported by hand ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)). The build cooks it (`manifest_cook`, running
   `jettison_cook`) into `cooked/` in the build tree, keeping the cook's record there, so only what
   changed is cooked again.

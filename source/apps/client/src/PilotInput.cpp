@@ -4,7 +4,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <string>
 
 #include <jettison/input/InputCode.h>
@@ -205,18 +204,9 @@ float Shape(float reading, const HelmSettings &settings)
 
 Manifest::Travel::Fly Quantise(const Jettison::Physics::FlightControls &controls)
 {
-	constexpr float kFull = std::numeric_limits<std::int8_t>::max();
-	const auto steps = [](const glm::vec3 &demand)
-	{
-		std::array<std::int8_t, 3> made{};
-		for (glm::length_t axis = 0; axis < demand.length(); ++axis)
-			made[static_cast<std::size_t>(axis)] =
-			    static_cast<std::int8_t>(std::round(std::clamp(demand[axis], -1.0f, 1.0f) * kFull));
-		return made;
-	};
 	Manifest::Travel::Fly fly;
-	fly.linear = steps(controls.linear);
-	fly.angular = steps(controls.angular);
+	fly.linear = Manifest::Travel::InSteps(controls.linear);
+	fly.angular = Manifest::Travel::InSteps(controls.angular);
 	fly.assist = controls.assist;
 	return fly;
 }

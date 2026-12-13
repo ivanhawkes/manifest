@@ -9,6 +9,7 @@
 #include <entt/entt.hpp>
 
 #include <jettison/app/Game.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/scene/CameraRigs.h>
 #include <jettison/scene/Components.h>
 #include <jettison/scene/Scene.h>
@@ -19,14 +20,21 @@
 #include <manifest/client/ShipCameras.h>
 #include <manifest/travel/Travel.h>
 
+#include "Thrusters.h"
+
+namespace Jettison::Dock
+{
+struct VehicleDefinition;
+}
+
 namespace Manifest::Client
 {
 // The helm's view in the shell's scene (docs/client.md, "The helm"): while the player holds a ship's
 // helm, proxies of the ship, the station it flies by (its decks and piers as boxes) and the ships near
-// it, and the engine's pilot camera (Scene::PilotCameraComponent) on the ship's proxy, at the views
-// authored for it (ShipCameras); taken away again when the helm is left. The proxies are built entities
-// that show the simulation's own (Scene::SimProxyComponent), so the scene file is the one that was
-// loaded.
+// it, each ship drawn by its look (ShipLook) with what its thrusters fire, and the engine's pilot
+// camera (Scene::PilotCameraComponent) on the ship's proxy, at the views authored for it (ShipCameras);
+// taken away again when the helm is left. The proxies are built entities that show the simulation's own
+// (Scene::SimProxyComponent), so the scene file is the one that was loaded.
 class HelmView
 {
   public:
@@ -34,6 +42,16 @@ class HelmView
 	// builds the view when the player has taken a helm, keeps the ships near it, and takes it away when
 	// they leave.
 	void Update(Jettison::App::Shell &shell, const ClientModel &model);
+
+	// Once a frame, its steps done: each ship's plumes, puffs and warm nozzles from what its thrusters
+	// fired in the world shown (ShowThrust), moved on by the seconds since the last frame.
+	void ShowThrusters(entt::registry &scene, const entt::registry &world, double seconds);
+
+	// How warm the flown ship's main engines show, from 0 to 1 (Client::EngineWarmth).
+	double EngineWarmth() const
+	{
+		return Client::EngineWarmth(m_flown.ports);
+	}
 
 	// The next view in the view button's turn (NextView).
 	void TurnView();
@@ -71,20 +89,44 @@ class HelmView
 
 	void Clear(Jettison::Scene::Scene &shown, entt::entity camera);
 
+	// What a ship the server streams does, which the world shown has not, placed in the station's axes.
+	struct Streamed
+	{
+		Jettison::Sim::Transform at;
+		Jettison::Physics::Thrust thrust;
+	};
+
 	// A ship in sight of the one flown, by its ID and the dock hull it is drawn as: an entity of the
-	// world shown, or one the server streams, with where it is.
+	// world shown, or one the server streams.
 	struct Nearby
 	{
 		std::string id;
 		std::string hull;
 		entt::entity sim{entt::null};
-		std::optional<Jettison::Sim::Transform> at;
+		std::optional<Streamed> streamed;
 	};
 
-	// Boxes for the ships within sight of the one flown, made and taken away as they come and go: the
-	// world's own, or over a connection the prediction's (Prediction::Near), not in its world.
+	// A ship as the scene shows it: the entities made for it, its proxy first; its model, and its
+	// ports; and the simulation's entity it shows, or what the server last streamed of it.
+	struct ShownShip
+	{
+		std::vector<entt::entity> parts;
+		entt::entity model{entt::null};
+		std::vector<ShownPort> ports;
+		entt::entity sim{entt::null};
+		std::optional<Streamed> streamed;
+	};
+
+	// The ship of the dock hull drawn by its look, sized to its hull; as a plain box with no ports, and
+	// a warning, where its look does not read.
+	ShownShip MakeShip(
+	    Jettison::App::Shell &shell, std::string_view hull,
+	    const Jettison::Dock::VehicleDefinition &size, entt::entity sim);
+
+	// The ships within sight of the one flown, made and taken away as they come and go: the world's
+	// own, or over a connection the prediction's (Prediction::Near), not in its world.
 	void TrackNearby(
-	    entt::registry &scene, const entt::registry &world, const Manifest::Travel::Fleet &fleet,
+	    Jettison::App::Shell &shell, const Manifest::Travel::Fleet &fleet,
 	    const Prediction *pPrediction);
 
 	void PlaceCamera(entt::registry &scene, entt::entity camera);
@@ -92,13 +134,12 @@ class HelmView
 	entt::entity m_ship{entt::null};
 	entt::entity m_station{entt::null};
 
-	// The scene's entities it made: the flown ship's proxy, its model on that, and the station's, and
-	// everything else but the nearby ships', which are kept by the ship they show.
-	entt::entity m_shipProxy{entt::null};
-	entt::entity m_shipModel{entt::null};
+	// The scene's entities it made: the flown ship's, the station's, its proxy first, and the nearby
+	// ships', by their IDs.
+	ShownShip m_flown;
 	entt::entity m_stationProxy{entt::null};
-	std::vector<entt::entity> m_parts;
-	std::map<std::string, entt::entity> m_nearby;
+	std::vector<entt::entity> m_stationParts;
+	std::map<std::string, ShownShip> m_nearby;
 
 	// The flown ship's length, which the camera's distances are in shares of.
 	double m_length{0.0};

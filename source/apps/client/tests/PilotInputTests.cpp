@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -486,4 +487,11 @@ TEST_CASE("Quantised controls hold the demands in 127ths and nothing past them")
 	CHECK(fly.linear == std::array<std::int8_t, 3>{kFull, -kFull, 64});
 	CHECK(fly.angular == std::array<std::int8_t, 3>{-kFull, kFull, 0});
 	CHECK_FALSE(fly.assist);
+
+	// Nothing out of range is sent, and nothing sent, whatever its bytes, is read as out of range.
+	constexpr float kInfinite = std::numeric_limits<float>::infinity();
+	CHECK(
+	    Manifest::Travel::InSteps({std::numeric_limits<float>::quiet_NaN(), kInfinite, -kInfinite}) ==
+	    std::array<std::int8_t, 3>{0, kFull, -kFull});
+	CHECK(Manifest::Travel::OfSteps({-128, -kFull, kFull}) == glm::vec3{-1.0f, -1.0f, 1.0f});
 }

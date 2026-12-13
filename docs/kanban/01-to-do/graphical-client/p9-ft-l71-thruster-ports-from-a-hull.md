@@ -15,4 +15,4 @@ params:
 
 <!--more-->
 
-To be built in [L103](p0-ft-l103-thrusters-seen.md), and closed with it.
+To be built in [L103](../../02-in-progress/graphical-client/p0-ft-l103-thrusters-seen.md), and closed with it.

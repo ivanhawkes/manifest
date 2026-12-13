@@ -27,10 +27,12 @@
 #include <jettison/console/Console.h>
 #include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
+#include <jettison/ecs/Scheduler.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/scene/Components.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SaveGame.h>
 #include <jettison/sim/Snapshot.h>
@@ -990,6 +992,19 @@ void ClientGame::ListBindings()
 }
 
 
+void ClientGame::RegisterFrame(Jettison::Ecs::Scheduler &frame, Jettison::App::Shell &shell)
+{
+	frame.Register(
+	    {"manifest.thrusters",
+	     Jettison::Ecs::TickPhase::Sync,
+	     Jettison::Ecs::Access::Of<>()
+	         .Writing<Jettison::Scene::ParticleEmitterComponent, Jettison::Scene::MeshComponent>(),
+	     {"sim.sync"},
+	     [this, &shell](entt::registry &scene, double deltaTime)
+	     { m_helmView.ShowThrusters(scene, shell.World().Registry(), deltaTime); }});
+}
+
+
 void ClientGame::SceneUnloading(Jettison::App::Shell & /*shell*/)
 {
 	m_helmView.Forget();
@@ -1049,6 +1064,7 @@ void ClientGame::Present()
 	HelmReadout readout = m_model->Readout();
 	if (m_pilotInput)
 		readout.throttle = std::lround(m_pilotInput->Throttle() * kPercent);
+	readout.engineWarmth = m_helmView.EngineWarmth();
 	if (readout != m_helm)
 	{
 		m_helm = std::move(readout);

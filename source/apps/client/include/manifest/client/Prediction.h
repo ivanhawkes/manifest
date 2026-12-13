@@ -92,7 +92,9 @@ class Prediction
 	void Completed(std::uint64_t sequence, std::uint64_t step);
 
 	// The ships about it, a Flight's interval behind the server's step as estimated now, interpolated
-	// between the two newest Flights.
+	// between the two newest Flights, each placed in the station's axes: the station moves tens of
+	// kilometres a second, so a place in the frame a step old is nowhere near it. Their velocities stay
+	// as the Flight has them: against the station, in the frame's axes.
 	std::vector<Remote::ShipMotion> Near() const;
 
 	const Remote::Flight &Newest() const
@@ -140,6 +142,9 @@ class Prediction
 		Jettison::Physics::Velocity velocity;
 		std::optional<Jettison::Dock::Stage> stage;
 	};
+
+	// The Flight's other ships, each placed in the station's axes as the station was at its step.
+	std::vector<Remote::ShipMotion> ByStation(const Remote::Flight &flight) const;
 
 	// The server's step now, from the newest heard and the time since at its rate, with the fraction of
 	// a step it is into the next.

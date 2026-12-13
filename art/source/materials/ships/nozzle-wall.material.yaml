@@ -1,0 +1,11 @@
+# The inside of a nozzle (models/ships/nozzle's material nozzle-wall): sooty steel, and its glow at full
+# heat, white, which the client scales and tints by how warm the nozzle is (MeshComponent's emissiveScale).
+version: 1
+program: mesh
+parameters:
+  - name: baseColor
+    value: [0.12, 0.12, 0.13, 1]
+  - name: metallicRoughness
+    value: [1, 0.7, 0, 0]
+  - name: emissive
+    value: [1, 1, 1, 0.9]

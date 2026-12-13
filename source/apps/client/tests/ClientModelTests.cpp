@@ -1545,6 +1545,19 @@ TEST_CASE("A ship flown on a server shows the ships streamed near it, and not on
 	CHECK_FALSE(near.front().hull.empty());
 	CHECK(model.Predicted()->World().Registry().view<Jettison::Dock::Vehicle>().size() == 1);
 
+	// Docked, it rests on its berth whenever it is asked for, though the station moves on with each
+	// step.
+	const entt::registry &world = served.pSession->World().Registry();
+	const entt::entity other = Manifest::Host::HostedServices(*served.pSession)
+	                               .identities.Find(Manifest::World::Kind::Ship, near.front().shipId);
+	const glm::dvec3 rests = world.get<Jettison::Physics::OnRails>(other).offset;
+	for (int flight = 0; flight < 5; ++flight)
+	{
+		const std::uint64_t heard = model.Predicted()->Newest().step;
+		REQUIRE(until([&] { return model.Predicted()->Newest().step > heard; }));
+		CHECK(glm::distance(model.Predicted()->Near().front().transform.position, rests) < 0.01);
+	}
+
 	// The server names only the ships within 10 km (Remote::kNearMetres): a Flight that leaves one out
 	// drops it from the interpolated ships. Run in a prediction of the test's own, since a ship docked
 	// in the server's world cannot be moved off from outside it.
@@ -1559,6 +1572,96 @@ TEST_CASE("A ship flown on a server shows the ships streamed near it, and not on
 	flight.near.clear();
 	streamed.Take(flight);
 	CHECK(streamed.Near().empty());
+}
+
+
+TEST_CASE("A server's ships show the client what they fired as the server's own world has it")
+{
+	using namespace std::chrono_literals;
+	namespace Physics = Jettison::Physics;
+	Served served{"trading"};
+	served.ProvisionPlayers();
+	const auto contents = [](std::string_view scenario)
+	{ return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); };
+	const std::unique_ptr<Manifest::Remote::Client> pAda = served.Dial(served.ada);
+	const std::unique_ptr<Manifest::Remote::Client> pBea = served.Dial(served.bea);
+	ClientModel ada{*pAda, {}, contents};
+	ClientModel bea{*pBea, {}, contents};
+
+	// Both at the helm, the server stepped against the wall clock, and what each asks of their ship.
+	Physics::FlightControls adaAsks;
+	Physics::FlightControls beaAsks;
+	auto due = std::chrono::steady_clock::now();
+	const auto stepDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+	    std::chrono::duration<double>{served.pSession->World().FixedStep()});
+	ShownPrediction shown;
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 15s;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(0ms);
+			for (; std::chrono::steady_clock::now() >= due; due += stepDuration)
+				served.Step();
+			ada.Refresh();
+			bea.Refresh();
+			shown.Frame(ada);
+			(void)ada.Pilot(adaAsks);
+			(void)bea.Pilot(beaAsks);
+			std::this_thread::sleep_until(due);
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return !ada.View().ships.empty() && !bea.View().ships.empty(); }));
+	REQUIRE(ada.Helm(true).status == Receipt::Status::Queued);
+	REQUIRE(bea.Helm(true).status == Receipt::Status::Queued);
+	REQUIRE(until([&] { return ada.AtHelm() && bea.AtHelm() && ada.Predicted() != nullptr; }));
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	const entt::registry &world = served.pSession->World().Registry();
+	const entt::entity beasShip =
+	    services.identities.Find(Manifest::World::Kind::Ship, bea.View().ships.front().shipId);
+
+	// What Ada sees Bea's ship fire, and what her own predicted ship does.
+	const auto seen = [&]
+	{
+		const auto near = ada.Predicted()->Near();
+		return near.empty() ? Physics::Thrust{}
+		                    : Physics::Thrust{
+		                          Manifest::Travel::OfSteps(near.front().thrust),
+		                          Manifest::Travel::OfSteps(near.front().turn)};
+	};
+	const auto own = [&]
+	{ return Manifest::Travel::Fired(ada.Predicted()->World().Registry(), ada.ShipEntity()); };
+	const auto beas = [&] { return Manifest::Travel::Fired(world, beasShip); };
+
+	// Docked, neither fires, whatever their pilots ask.
+	adaAsks.linear.y = beaAsks.linear.y = 1.0f;
+	const std::uint64_t asked = ada.Predicted()->Newest().step;
+	REQUIRE(until([&] { return ada.Predicted()->Newest().step > asked + 60; }));
+	CHECK(world.get<Physics::FlightControls>(beasShip).linear.y == 1.0f);
+	CHECK(beas() == Physics::Thrust{});
+	CHECK(seen() == Physics::Thrust{});
+	CHECK(own() == Physics::Thrust{});
+
+	// Let go, each climbs: Bea's is seen to fire up as the server's world has it, and Ada's in her
+	// predicted world. Held at a speed, they fire nothing.
+	REQUIRE(ada.Undock().status == Receipt::Status::Queued);
+	REQUIRE(bea.Undock().status == Receipt::Status::Queued);
+	const auto climbing = [](const Physics::Thrust &thrust) { return thrust.linear.y > 0.9f; };
+	bool ownClimbed = false;
+	CHECK(until(
+	    [&]
+	    {
+		    ownClimbed = ownClimbed || climbing(own());
+		    return ownClimbed && climbing(seen()) && climbing(beas());
+	    }));
+	beaAsks.angular.y = 1.0f;
+	CHECK(until([&] { return seen().angular.y > 0.1f; }));
+	beaAsks.angular.y = 0.0f;
+	const auto coasting = [](const Physics::Thrust &thrust)
+	{ return glm::length(thrust.linear) < 0.02f; };
+	adaAsks.linear.y = beaAsks.linear.y = 0.05f;
+	CHECK(until([&] { return coasting(seen()) && coasting(beas()) && coasting(own()); }));
 }
 
 

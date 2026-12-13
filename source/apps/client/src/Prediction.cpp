@@ -11,6 +11,7 @@
 #include <jettison/core/Assert.h>
 #include <jettison/dock/Docks.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/physics/PhysicsWorld.h>
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/host/Start.h>
@@ -170,24 +171,40 @@ void Prediction::Completed(std::uint64_t sequence, std::uint64_t step)
 }
 
 
+std::vector<Remote::ShipMotion> Prediction::ByStation(const Remote::Flight &flight) const
+{
+	// Where the station was as the server's step ended: it orbits hundreds of metres a step.
+	const entt::registry &registry = m_world.Registry();
+	const Sim::Transform station = m_fleet.Physics().RailsPlace(
+	    Sim::FrameOf(registry, m_station), registry.get<Physics::OnRails>(m_station),
+	    static_cast<double>(flight.step) * m_world.FixedStep());
+	std::vector<Remote::ShipMotion> ships = flight.near;
+	for (Remote::ShipMotion &ship : ships)
+		ship.transform = {
+		    Sim::ToLocal(station, ship.transform.position),
+		    glm::conjugate(station.orientation) * ship.transform.orientation};
+	return ships;
+}
+
+
 std::vector<Remote::ShipMotion> Prediction::Near() const
 {
+	std::vector<Remote::ShipMotion> shown = ByStation(m_newest);
 	if (m_heard.empty() || m_previous.step >= m_newest.step)
-		return m_newest.near;
+		return shown;
+	const std::vector<Remote::ShipMotion> previous = ByStation(m_previous);
 	const double alpha = std::clamp(
 	    (Estimated() - static_cast<double>(m_newest.step)) /
 	        static_cast<double>(m_newest.step - m_previous.step),
 	    0.0, 1.0);
-	std::vector<Remote::ShipMotion> shown;
-	for (const Remote::ShipMotion &to : m_newest.near)
+	for (Remote::ShipMotion &ship : shown)
 	{
-		Remote::ShipMotion &ship = shown.emplace_back(to);
-		const auto from = std::ranges::find(m_previous.near, to.shipId, &Remote::ShipMotion::shipId);
-		if (from == m_previous.near.end())
+		const auto from = std::ranges::find(previous, ship.shipId, &Remote::ShipMotion::shipId);
+		if (from == previous.end())
 			continue;
-		ship.transform.position = glm::mix(from->transform.position, to.transform.position, alpha);
+		ship.transform.position = glm::mix(from->transform.position, ship.transform.position, alpha);
 		ship.transform.orientation =
-		    glm::slerp(from->transform.orientation, to.transform.orientation, alpha);
+		    glm::slerp(from->transform.orientation, ship.transform.orientation, alpha);
 	}
 	return shown;
 }

@@ -1,0 +1,327 @@
+#include "HelmView.h"
+#include "RemoteFixture.h"
+
+#include <chrono>
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <thread>
+
+#include <doctest/doctest.h>
+#include <entt/entt.hpp>
+#include <glm/geometric.hpp>
+
+#include <jettison/animation/Components.h>
+#include <jettison/animation/RigLoader.h>
+#include <jettison/app/Game.h>
+#include <jettison/dock/Docks.h>
+#include <jettison/host/Session.h>
+#include <jettison/jobs/IoWorker.h>
+#include <jettison/physics/Components.h>
+#include <jettison/physics/Flight.h>
+#include <jettison/resource/ResourceManager.h>
+#include <jettison/scene/Components.h>
+#include <jettison/scene/Scene.h>
+#include <jettison/scene/SceneSystems.h>
+#include <jettison/scene/SimProxies.h>
+#include <jettison/sim/SimWorld.h>
+#include <jettison/sim/Snapshot.h>
+#include <jettison/vfs/FileSystem.h>
+
+#include <manifest/client/ClientModel.h>
+#include <manifest/client/Prediction.h>
+#include <manifest/host/Start.h>
+#include <manifest/world/State.h>
+
+namespace Scene = Jettison::Scene;
+namespace Sim = Jettison::Sim;
+using Manifest::Client::ClientModel;
+using Manifest::Client::HelmView;
+
+namespace
+{
+// The shell as the helm's view reads it, without a window: a world, a scene, and the package's content.
+// What the view does not read throws.
+class TestShell final : public Jettison::App::Shell
+{
+  public:
+	explicit TestShell(Sim::SimWorld &shown) : world{shown}
+	{
+		assets.AddMount({"base", MANIFEST_MOD_DIRECTORY});
+		Jettison::Animation::RegisterRigLoader(resources);
+	}
+
+
+	// A frame: the snapshot taken again, the proxies placed from it, and the scene composed.
+	void Frame()
+	{
+		resources.Update();
+		snapshot = Sim::Capture(world);
+		Scene::SyncSimProxies(scene.Registry(), snapshot, snapshot, 1.0, 0.0);
+		Scene::SceneUpdateSystem{&resources}.Update(scene.Registry(), 0.0f);
+	}
+
+
+	Sim::SimWorld &World() override
+	{
+		return world;
+	}
+
+
+	void Show(Sim::SimWorld * /*world*/, Jettison::App::ShownSteps /*steps*/) override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	void Resync() override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	Scene::Scene &Scene() override
+	{
+		return scene;
+	}
+
+
+	const Sim::Snapshot &Snapshot() const override
+	{
+		return snapshot;
+	}
+
+
+	const Sim::Snapshot &Previous() const override
+	{
+		return snapshot;
+	}
+
+
+	double Alpha() const override
+	{
+		return 1.0;
+	}
+
+
+	entt::entity ActiveCamera() const override
+	{
+		return entt::null;
+	}
+
+
+	void SetFade(const glm::vec3 & /*colour*/, float /*amount*/) override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	bool SceneReady() const override
+	{
+		return true;
+	}
+
+
+	Jettison::Vfs::FileSystem &Assets() override
+	{
+		return assets;
+	}
+
+
+	Jettison::Resource::ResourceManager &Resources() override
+	{
+		return resources;
+	}
+
+
+	Jettison::Input::InputSystem &Input() override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	void SetGameContext(std::string_view /*context*/) override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	Sim::Controller Player() const override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	void PlaySequence(std::string_view /*name*/, double /*from*/) override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	void SetPalette(std::string_view /*name*/) override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	std::string_view Palette() const override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	Jettison::Core::Config &UserSettings() override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+
+	void SaveSettings() override
+	{
+		throw std::logic_error{"not read"};
+	}
+
+	Sim::SimWorld &world;
+	Jettison::Vfs::FileSystem assets;
+	Jettison::Jobs::IoWorker worker;
+	Jettison::Resource::ResourceManager resources{
+	    assets, worker, {.hotReload = false, .pollInterval = {}, .settleLoads = true}};
+	Scene::Scene scene{&resources};
+	Sim::Snapshot snapshot;
+};
+} // namespace
+
+
+TEST_CASE(
+    "The helm shows its ship and another in sight by their looks, each firing its own, till it is left")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Sim::SimWorld &world = session->World();
+	entt::registry &registry = world.Registry();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel model{world, services};
+	const auto step = [&]
+	{
+		world.Step();
+		model.Refresh();
+	};
+	model.Provision("Ada", "Ada Co", "Kestrel");
+	step();
+	model.Helm(true);
+	step();
+	REQUIRE(model.AtHelm());
+	const entt::entity flown = model.ShipEntity();
+
+	// Another ship, 45 m ahead of the one flown, its engines full ahead.
+	const entt::entity other = registry.create();
+	Sim::Transform ahead = registry.get<Sim::Transform>(flown);
+	ahead.position += ahead.orientation * glm::dvec3{0.0, 0.0, -45.0};
+	registry.emplace<Sim::Transform>(other, ahead);
+	registry.emplace<Sim::InFrame>(other, registry.get<Sim::InFrame>(flown));
+	registry.emplace<Jettison::Dock::Vehicle>(other, registry.get<Jettison::Dock::Vehicle>(flown));
+	registry.emplace<Manifest::World::Ship>(other);
+	registry.emplace<Manifest::World::Identity>(other, Manifest::World::Kind::Ship, "Other.Ship");
+	registry.emplace<Jettison::Physics::Thrust>(other, glm::vec3{0.0f, 0.0f, -1.0f}, glm::vec3{0.0f});
+
+	TestShell shell{world};
+	HelmView view;
+	const entt::registry &scene = shell.scene.Registry();
+	for (int frame = 0; frame < 3; ++frame)
+	{
+		view.Update(shell, model);
+		shell.Frame();
+		view.ShowThrusters(shell.scene.Registry(), registry, 1.0);
+	}
+
+	// Each ship's model, posed, where its ship is; and of every nozzle, the other's two engines lit.
+	std::size_t flownDrawn = 0;
+	std::size_t otherDrawn = 0;
+	const auto at = [&](entt::entity entity)
+	{ return glm::dvec3{scene.get<Scene::WorldTransformComponent>(entity).matrix[3]}; };
+	for (const auto [entity, mesh] : scene.view<const Scene::MeshComponent>().each())
+		if (mesh.model.ends_with("hauler-a.glb"))
+		{
+			CHECK(scene.all_of<Jettison::Animation::SkeletonComponent>(entity));
+			flownDrawn +=
+			    glm::distance(at(entity), registry.get<Sim::Transform>(flown).position) < 0.01;
+			otherDrawn += glm::distance(at(entity), ahead.position) < 0.01;
+		}
+	CHECK(flownDrawn == 1);
+	CHECK(otherDrawn == 1);
+	std::size_t lit = 0;
+	for (const auto [entity, emitter] : scene.view<const Scene::ParticleEmitterComponent>().each())
+		if (emitter.active)
+		{
+			++lit;
+			CHECK(glm::distance(at(entity), ahead.position) < 20.0);
+			CHECK(scene.get<Scene::MeshComponent>(entity).emissiveScale.a > 0.5f);
+		}
+	CHECK(lit == 2);
+	CHECK(view.EngineWarmth() == 0.0);
+
+	// The helm left, nothing of either ship stays; the other, with no company, gone before the world
+	// steps.
+	registry.destroy(other);
+	model.Helm(false);
+	step();
+	view.Update(shell, model);
+	CHECK(scene.view<const Scene::BuiltComponent>().empty());
+}
+
+
+TEST_CASE("A ship the server streams is drawn on its berth, where the station is shown to be")
+{
+	using namespace std::chrono_literals;
+	Manifest::Test::Served served{"trading"};
+	served.ProvisionPlayers();
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + 10s;
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(0ms);
+			served.Step();
+			model.Refresh();
+			std::this_thread::sleep_for(5ms);
+		}
+		return done();
+	};
+	REQUIRE(until([&] { return !model.View().ships.empty(); }));
+	(void)model.Helm(true);
+	REQUIRE(until([&] { return model.Predicted() != nullptr && !model.Predicted()->Near().empty(); }));
+	const std::string id = model.Predicted()->Near().front().shipId;
+	const entt::entity other = Manifest::Host::HostedServices(*served.pSession)
+	                               .identities.Find(Manifest::World::Kind::Ship, id);
+	const glm::dvec3 rests =
+	    served.pSession->World().Registry().get<Jettison::Physics::OnRails>(other).offset;
+
+	// Shown a step behind or ahead of the server's, and each frame's own steps later: the other ship
+	// keeps its place on the station's decks.
+	Sim::SimWorld &predicted = model.Predicting()->World();
+	TestShell shell{predicted};
+	HelmView view;
+	const entt::registry &scene = shell.scene.Registry();
+	const Sim::Transform &station = predicted.Registry().get<Sim::Transform>(model.StationEntity());
+	for (int frame = 0; frame < 4; ++frame)
+	{
+		view.Update(shell, model);
+		predicted.Step();
+		shell.Frame();
+		std::size_t drawn = 0;
+		for (const auto [entity, mesh, world] :
+		     scene.view<const Scene::MeshComponent, const Scene::WorldTransformComponent>().each())
+			drawn += mesh.model.ends_with("hauler-a.glb") &&
+			         glm::distance(Sim::ToLocal(station, glm::dvec3{world.matrix[3]}), rests) < 0.01;
+		CHECK(drawn == 1);
+	}
+}

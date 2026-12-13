@@ -16,6 +16,7 @@ manifest_add_module(client_model
 		include/manifest/client/Prediction.h
 		include/manifest/client/ServerPicker.h
 		include/manifest/client/ShipCameras.h
+		include/manifest/client/ShipLook.h
 	SOURCES
 		src/Bindings.cpp
 		src/ClientModel.cpp
@@ -25,12 +26,14 @@ manifest_add_module(client_model
 		src/Prediction.cpp
 		src/ServerPicker.cpp
 		src/ShipCameras.cpp
+		src/ShipLook.cpp
 	TESTS
 		tests/BindingsTests.cpp
 		tests/ClientModelTests.cpp
 		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp
+		tests/ShipLookTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock
 		Jettison::Input
@@ -56,7 +59,7 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h)
+add_library(manifest_client_game STATIC ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
 	PUBLIC Manifest::Client Jettison::App Jettison::Scene Jettison::Ui
@@ -79,7 +82,8 @@ add_dependencies(manifest_client jettison_assets manifest_mod)
 
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
-	add_executable(manifest_client_screens_tests tests/ScreensTests.cpp)
+	add_executable(manifest_client_screens_tests tests/HelmViewTests.cpp tests/ScreensTests.cpp
+		tests/ThrustersTests.cpp)
 	target_link_libraries(manifest_client_screens_tests PRIVATE
 		manifest_client_game Manifest::Host Jettison::Vfs manifest_test_helpers doctest::doctest_with_main
 		manifest_warnings)

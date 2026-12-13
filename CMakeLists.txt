@@ -152,9 +152,11 @@ add_custom_target(manifest_mod
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/data/scenarios" "${MANIFEST_MOD_DIRECTORY}/defs/scenarios"
     # The graphical client's scene, screens and their words, at the paths the engine's shell reads, and
-    # where its ships are seen from.
+    # what its ships are drawn as and seen from.
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/cameras" "${MANIFEST_MOD_DIRECTORY}/cameras"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/looks" "${MANIFEST_MOD_DIRECTORY}/looks"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/scene" "${MANIFEST_MOD_DIRECTORY}/scene"
     COMMAND ${CMAKE_COMMAND} -E copy_directory

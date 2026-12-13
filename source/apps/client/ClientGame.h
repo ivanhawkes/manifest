@@ -98,6 +98,9 @@ class ClientGame final : public Jettison::App::Game
 	// while one is under way, only what hands the ship back to the pilot.
 	void PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell) override;
 
+	// What the thrusters of the ships in the helm's view fire, shown as each frame's snapshots are.
+	void RegisterFrame(Jettison::Ecs::Scheduler &frame, Jettison::App::Shell &shell) override;
+
 	// The scene is going: the helm's view made of it with it.
 	void SceneUnloading(Jettison::App::Shell &shell) override;
 

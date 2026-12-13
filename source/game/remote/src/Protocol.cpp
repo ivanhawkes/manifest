@@ -168,7 +168,9 @@ void RegisterTypes()
 		    .Field<&ShipMotion::shipId>("shipId", kSaved)
 		    .Field<&ShipMotion::hull>("hull", kSaved)
 		    .Field<&ShipMotion::transform>("transform", kSaved)
-		    .Field<&ShipMotion::velocity>("velocity", kSaved);
+		    .Field<&ShipMotion::velocity>("velocity", kSaved)
+		    .Field<&ShipMotion::thrust>("thrust", kSaved)
+		    .Field<&ShipMotion::turn>("turn", kSaved);
 		RegisterType<FlightDocking>("Manifest.Remote.FlightDocking")
 		    .Field<&FlightDocking::stage>("stage", kSaved)
 		    .Field<&FlightDocking::berth>("berth", kSaved)

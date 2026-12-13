@@ -1,4 +1,4 @@
-# Writes Manifest's demonstration model into the art source tree (docs/art-standards.md), with
+# Writes Manifest's demonstration models into the art source tree (docs/art-standards.md), with
 # Blender, headless, no window:
 #
 #   blender -b --factory-startup --python scripts/make-demo-models.py
@@ -7,28 +7,37 @@
 # engine block with two nozzles, each a solid of revolution about the ship's long axis, dense enough
 # (about 75,000 triangles) that the cook's meshlet hierarchy has several levels to stream. It is one
 # mesh with three materials, hauler-a-hull, hauler-a-cargo and hauler-a-engine, whose looks are the
-# library's (art/source/materials/ships). It stands in for the art repository's export
-# (decision D-119) until that repository exists. Nothing is random: the same script makes the same
-# files.
+# library's (art/source/materials/ships).
+#
+# nozzle is the part that glows in each of a ship's nozzles (Manifest's looks/, docs/client.md): a bell
+# whose mouth has a radius of one, at the origin and facing the nose's way, and 1.5 deep, dark outside
+# (nozzle-bell) and glowing within (nozzle-wall, nozzle-throat).
+#
+# They stand in for the art repository's export (decision D-119) until that repository exists. Nothing
+# is random: the same script makes the same files.
 import math
 import os
 import bpy
 import bmesh
 
 OUT = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'source', 'models', 'ships', 'hauler-a')
+    os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'source', 'models', 'ships')
 # Rings of a lathed part are about this far apart along its axis, in metres, so its quads stay near
 # square at the sides used.
 RING_SPACING = 0.12
+# A nozzle is a few pixels of a ship, and a ship has sixteen or so: its rings are as far apart as its
+# profile's points.
+NOZZLE_SPACING = 2.0
+NOZZLE_SIDES = 24
 
 
-def lathe(bm, profile, sides, centre, material):
+def lathe(bm, profile, sides, centre, material, spacing=RING_SPACING):
 	# A closed solid of revolution about Blender's +Y (the ship's nose), from (y, radius) pairs in
 	# order along the axis. Each run between two profile points is split into rings about
-	# RING_SPACING apart; a point of radius 0 is a pole, closed by a fan.
+	# the spacing apart; a point of radius 0 is a pole, closed by a fan.
 	points = [profile[0]]
 	for (y0, r0), (y1, r1) in zip(profile, profile[1:]):
-		steps = max(1, round(math.hypot(y1 - y0, r1 - r0) / RING_SPACING))
+		steps = max(1, round(math.hypot(y1 - y0, r1 - r0) / spacing))
 		points += [(y0 + (y1 - y0) * s / steps, r0 + (r1 - r0) * s / steps) for s in range(1, steps + 1)]
 	cx, cz = centre
 	rings = []
@@ -102,17 +111,41 @@ def make_hauler():
 		           (-10.5, 0.42), (-10.3, 0.0)], 48, (x, 0.0), engine)
 
 	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	export(mesh, bm)
+
+
+def make_nozzle():
+	bpy.ops.wm.read_factory_settings(use_empty=True)
+	mesh = bpy.data.meshes.new('nozzle')
+	for name in ('nozzle-bell', 'nozzle-wall', 'nozzle-throat'):
+		mesh.materials.append(material(name, (0.3, 0.3, 0.32), 1.0, 0.6))
+	bell, wall, throat = 0, 1, 2
+
+	# The wall is narrower than the mouth and the bell wider, so a hull's own nozzle holds it between.
+	bm = bmesh.new()
+	centre = (0.0, 0.0)
+	for profile, part in (([(-1.5, 0.0), (-1.5, 0.68), (-0.02, 1.06), (-0.02, 0.97)], bell),
+	                      ([(-0.02, 0.97), (-1.4, 0.64)], wall), ([(-1.4, 0.64), (-1.44, 0.0)], throat)):
+		lathe(bm, profile, NOZZLE_SIDES, centre, part, NOZZLE_SPACING)
+	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1.0e-5)
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	export(mesh, bm)
+
+
+def export(mesh, bm):
 	bmesh.ops.triangulate(bm, faces=bm.faces)
 	bm.to_mesh(mesh)
 	bm.free()
-	ship = bpy.data.objects.new('hauler-a', mesh)
-	bpy.context.scene.collection.objects.link(ship)
+	made = bpy.data.objects.new(mesh.name, mesh)
+	bpy.context.scene.collection.objects.link(made)
 
-	os.makedirs(OUT, exist_ok=True)
+	directory = os.path.join(OUT, mesh.name)
+	os.makedirs(directory, exist_ok=True)
 	bpy.ops.export_scene.gltf(
-	    filepath=os.path.join(OUT, 'hauler-a.gltf'), export_format='GLTF_SEPARATE', export_yup=True,
-	    export_apply=True, export_cameras=False, export_lights=False, export_animations=False,
-	    export_texcoords=False, export_image_format='NONE')
+	    filepath=os.path.join(directory, mesh.name + '.gltf'), export_format='GLTF_SEPARATE',
+	    export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
+	    export_animations=False, export_texcoords=False, export_image_format='NONE')
 
 
 make_hauler()
+make_nozzle()

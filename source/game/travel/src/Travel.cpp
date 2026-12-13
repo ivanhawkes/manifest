@@ -74,6 +74,9 @@ constexpr std::int64_t kSquareMillimetresPerSquareMetre = 1'000'000;
 // admission's, a gram, as a policy's estimate keeps.
 constexpr double kFuelMarginKilograms = 0.001;
 
+// A share of full as the wire has it, in this many steps either way.
+constexpr int kFullSteps = std::numeric_limits<std::int8_t>::max();
+
 // What the command and the system run on.
 struct Rules
 {
@@ -1798,19 +1801,6 @@ Result Helmed(SimWorld &world, const Rules &rules, const Actor &actor, const Hel
 }
 
 
-// A demand's share of full from its 127ths.
-glm::vec3 Demand(const std::array<std::int8_t, 3> &steps)
-{
-	constexpr int kFull = std::numeric_limits<std::int8_t>::max();
-	glm::vec3 demand{0.0f};
-	for (glm::length_t axis = 0; axis < demand.length(); ++axis)
-		demand[axis] =
-		    static_cast<float>(std::max<int>(steps[static_cast<std::size_t>(axis)], -kFull)) /
-		    static_cast<float>(kFull);
-	return demand;
-}
-
-
 // Fly, from the company at the ship's helm, checked before it writes.
 Result Flown(SimWorld &world, const Rules &rules, const Actor &actor, const Fly &fly)
 {
@@ -1967,9 +1957,39 @@ void RegisterTypes()
 }
 
 
+Physics::Thrust Fired(const entt::registry &registry, entt::entity ship)
+{
+	const auto *pThrust =
+	    registry.valid(ship) ? registry.try_get<const Physics::Thrust>(ship) : nullptr;
+	return pThrust && !registry.all_of<Physics::OnRails>(ship) ? *pThrust : Physics::Thrust{};
+}
+
+
+std::array<std::int8_t, 3> InSteps(const glm::vec3 &shares)
+{
+	std::array<std::int8_t, 3> steps{};
+	for (glm::length_t axis = 0; axis < shares.length(); ++axis)
+		if (!std::isnan(shares[axis]))
+			steps[static_cast<std::size_t>(axis)] = static_cast<std::int8_t>(
+			    std::round(std::clamp(shares[axis], -1.0f, 1.0f) * static_cast<float>(kFullSteps)));
+	return steps;
+}
+
+
+glm::vec3 OfSteps(const std::array<std::int8_t, 3> &steps)
+{
+	glm::vec3 shares{0.0f};
+	for (glm::length_t axis = 0; axis < shares.length(); ++axis)
+		shares[axis] =
+		    static_cast<float>(std::max<int>(steps[static_cast<std::size_t>(axis)], -kFullSteps)) /
+		    static_cast<float>(kFullSteps);
+	return shares;
+}
+
+
 Physics::FlightControls ControlsOf(const Fly &fly, entt::entity reference)
 {
-	return {Demand(fly.linear), Demand(fly.angular), fly.assist, reference};
+	return {OfSteps(fly.linear), OfSteps(fly.angular), fly.assist, reference};
 }
 
 

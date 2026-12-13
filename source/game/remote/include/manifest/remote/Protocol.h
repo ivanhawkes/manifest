@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -144,14 +145,18 @@ struct AccountReply
 	bool operator==(const AccountReply &) const = default;
 };
 
-// A ship as a Flight shows it, by its ID: where it is and how it moves, in its frame, and the dock
-// hull it is drawn as (Jettison::Dock::Vehicle), empty for a ship with none.
+// A ship as a Flight shows it, by its ID: where it is and how it moves, in its frame; the dock hull it
+// is drawn as (Jettison::Dock::Vehicle), empty for a ship with none; and what its thrusters fired
+// (Jettison::Physics::Thrust), each share in 127ths (Travel::InSteps), so none that is not a number or
+// is out of range crosses the wire, all 0 for a ship that fires nothing.
 struct ShipMotion
 {
 	std::string shipId;
 	std::string hull;
 	Jettison::Sim::Transform transform;
 	Jettison::Physics::Velocity velocity;
+	std::array<std::int8_t, 3> thrust{};
+	std::array<std::int8_t, 3> turn{};
 };
 
 // The flown ship's business with the docks of the station it flies at (Jettison::Dock::Docking), its
@@ -190,7 +195,7 @@ struct Flight
 };
 
 // How near a Flight's other ships are, and how many it holds: those a pilot may meet within a few
-// minutes of flying about a station, which keep a Flight about 2 KB.
+// minutes of flying about a station, which keep a Flight about 4 KB.
 inline constexpr double kNearMetres = 10'000.0;
 inline constexpr std::size_t kMostNearShips = 16;
 

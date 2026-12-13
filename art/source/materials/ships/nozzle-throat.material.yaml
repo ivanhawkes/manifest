@@ -1,0 +1,10 @@
+# The throat a nozzle narrows to (models/ships/nozzle's material nozzle-throat): as its wall, and hotter.
+version: 1
+program: mesh
+parameters:
+  - name: baseColor
+    value: [0.12, 0.12, 0.13, 1]
+  - name: metallicRoughness
+    value: [1, 0.7, 0, 0]
+  - name: emissive
+    value: [1, 1, 1, 7]

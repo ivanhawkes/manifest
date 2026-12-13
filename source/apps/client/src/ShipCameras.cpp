@@ -5,34 +5,19 @@
 #include <set>
 #include <stdexcept>
 
-#include <jettison/core/Text.h>
-#include <jettison/serialise/Archive.h>
-#include <jettison/vfs/FileSystem.h>
-
-#include <manifest/client/ClientModel.h>
+#include "HullFile.h"
 
 namespace Manifest::Client
 {
 namespace
 {
 constexpr Jettison::Serialise::FormatVersion kCamerasVersion{1};
-
-std::string FileOf(std::string_view name)
-{
-	return std::format("cameras/{}.yaml", name);
-}
 } // namespace
 
 
 ShipCameras ReadShipCameras(const Jettison::Vfs::FileSystem &files, std::string_view hull)
 {
-	RegisterTypes();
-	const std::string path = files.Exists(FileOf(hull)) ? FileOf(hull) : FileOf("default");
-	const auto bytes = files.Read(path);
-	if (!bytes)
-		throw std::runtime_error{std::format("{} is missing", path)};
-	auto cameras = Jettison::Serialise::YamlArchive::ReadNamed<ShipCameras>(
-	    Jettison::Core::AsText(*bytes), kCamerasVersion, path);
+	auto [cameras, path] = ReadHullFile<ShipCameras>(files, "cameras", hull, kCamerasVersion);
 	std::set<std::string_view> names{kFollowView, kCockpitView};
 	for (const FixedView &view : cameras.views)
 	{
