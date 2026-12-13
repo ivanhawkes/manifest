@@ -272,6 +272,9 @@ TEST_CASE(
 			otherDrawn += glm::distance(at(entity), ahead.position) < 0.01;
 		}
 	CHECK(flownDrawn == 1);
+	const entt::entity cabin = view.LeftScreenModel();
+	REQUIRE(scene.valid(cabin));
+	CHECK(glm::distance(at(cabin), registry.get<Sim::Transform>(flown).position) < 0.01);
 	CHECK(otherDrawn == 1);
 
 	// Docked, the box its model fills rests on the deck, a centimetre in its pad's plate.
@@ -347,6 +350,7 @@ TEST_CASE(
 	step();
 	view.Update(shell, model);
 	CHECK(scene.view<const Scene::BuiltComponent>().empty());
+	CHECK(view.LeftScreenModel() == entt::null);
 	registry.get_or_emplace<Manifest::World::Cargo>(flown).lots.push_back({"ItemFurs", 1});
 	step();
 	REQUIRE(model.View().ships.front().aboard == 1);

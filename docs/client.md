@@ -299,6 +299,20 @@ The readings keep to the middle 16:9 of a wider frame, on a dark ground with col
 be read over a lit planet. No colour is the only sign of a thing: a limit not met is an empty lamp, a warning has an edge.
 A frame in which nothing shown changes lays nothing out.
 
+#### The left screen
+
+The starter's left cockpit screen ([L109](kanban/03-done/graphical-client/p9-ft-l109-the-left-screen.md)) shows what a pilot
+needs most of the same `HelmReadout` as the HUD: far off, the speed and how fast the berth or the station nears; from 30 m
+over what is below, and until 33 m again, the height and its rate, larger (`ReadLeftScreen`). One warning at a time, a hard
+landing's, with a red edge round the whole screen, before low oxygen, reaction mass and pellets. Figures are in tenths below
+ten and whole above, so the screen is drawn again only as one of them changes.
+
+It is a [document on a screen](../../jettison/docs/ui.md#a-document-on-a-screen), `cabin-left.rml`, 780 x 360 with a data model
+of its own, `cabin`. `CabinScreens` makes it when a ship whose look file lists a `left` screen is flown and destroys it when
+that ship goes or another is taken. The other screens, and every other ship's, are off. The faces and their materials,
+`ship-screen-left`, `-centre` and `-right`, are written by `scripts/make-ship-models.py`, their glow at intensity 1. Nothing
+in the document is under 50 of its pixels, about 20 on a 1080p display; 29 is the floor.
+
 ### Saves
 
 The shell's saves (the quick save and load, and its saves screen) hold the world, and the client adds its section,

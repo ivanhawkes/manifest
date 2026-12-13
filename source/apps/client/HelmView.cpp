@@ -271,6 +271,7 @@ HelmView::ShownShip HelmView::MakeShip(
 		              scene.get<Scene::MeshComponent>(part).model));
 		ship.parts.push_back(part);
 	};
+	ship.leftScreen = std::ranges::find(look.screens, "left") != look.screens.end();
 	Scene::MeshComponent model;
 	model.model = look.model;
 	ship.model = MakePart(

@@ -4,7 +4,7 @@ description: 'The flight readings a pilot needs most'
 date: '2026-12-13'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies: null
     references:
@@ -24,7 +24,7 @@ changes as the ship flies, and is read at a glance, in sun and in shadow and in 
 
 **Must complete first:** Jettison's
 [J122](../../../../../jettison/docs/kanban/03-done/rendering/p3-ft-j122-a-screen-in-the-world.md), and the left screen's
-face and material from [L106](p9-ft-l106-instruments-in-the-cabin.md).
+face and material from [L106](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md).
 
 ## Plan
 
@@ -32,7 +32,7 @@ face and material from [L106](p9-ft-l106-instruments-in-the-cabin.md).
   to it. To start from: the speed, how fast the berth or the station nears, the height and its rate, and one warning at
   a time.
 - **The room there is:** about 320 x 145 pixels of a 1920 x 1080 frame, worked out from the centre screen's
-  ([L106](p9-ft-l106-instruments-in-the-cabin.md) has the sizes). That is three or four large readings, with short labels or
+  ([L106](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md) has the sizes). That is three or four large readings, with short labels or
   icons, since German runs long. No small print, thin lines or scrolling.
 - **The monitors to design for** (the user, 2026-12-13): 1080p or 1440p, 24 to 32 inches. The screen is 427 x 193 pixels
   at 1440p, but no larger to the eye: about 88 x 40 mm on a 24-inch monitor and 118 x 53 mm on a 32-inch one, at either
@@ -47,3 +47,16 @@ face and material from [L106](p9-ft-l106-instruments-in-the-cabin.md).
 - **Redrawn only as a shown figure changes,** so round them to what can be read.
 
 **Not in it:** the centre and right screens, and pressing anything on the screen.
+
+## Built
+
+**Done 2026-12-13** as [the left screen](../../../client.md#the-left-screen) describes. Decided on the way:
+
+- **Sizes** in the document's pixels: labels, units and the warning 50, the speeds 100, the height 160 and its rate 84. The
+  floor is 29 until the user has looked at 24 on their own monitor.
+- **Brightness:** the material's glow at 1, read in sun and in shadow in the captures, with no glare.
+- **The warnings** are a hard landing, then oxygen, reaction mass and pellets, each in words.
+
+Seen from the seat in captures on lavapipe, in English at 1920 x 1080 and 2560 x 1440 and in German at 1920 x 1080; French
+and Japanese are checked to fit by `client_screens` and not looked at. At 1080p the HUD's berth limits cover the screen's right end
+while a berth is held; with the HUD off it is clear.

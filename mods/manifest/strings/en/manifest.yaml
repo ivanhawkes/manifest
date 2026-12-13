@@ -162,6 +162,15 @@ manifest:
       right: "right"
       down: "down"
       up: "up"
+  cabin:
+    closing: "Closing"
+    opening: "Opening"
+    sinking: "Sinking"
+    rising: "Rising"
+    hard: "Too fast to land"
+    oxygen: "Oxygen low"
+    mass: "Reaction mass low"
+    pellets: "Pellets low"
   controls:
     title: "Controls"
     intro: 'How the helm flies, kept in your settings. A held throttle stays where you leave it: <key action="helm.throttle_ramp"/> and <key action="helm.throttle_ramp" way="-"/> move it, a trigger the faster the further it is pressed, <key action="helm.throttle_step_up"/> and <key action="helm.throttle_step_down"/> step it a quarter, and <key action="helm.throttle_zero"/> stops it. An absolute throttle follows a flight throttle''s axis. A number is changed a step at a press, or typed into its box and entered.'

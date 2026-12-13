@@ -21,6 +21,7 @@
 #include <manifest/client/Bindings.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/HudMarks.h>
+#include <manifest/client/LeftScreen.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/client/ShipCameras.h>
@@ -319,6 +320,18 @@ void RegisterTypes()
 		    .Field<&HudView::on>("on", kSaved)
 		    .Field<&HudView::drift>("drift", kSaved)
 		    .Field<&HudView::berth>("berth", kSaved);
+		RegisterType<ScreenFigure>("Manifest.Client.ScreenFigure")
+		    .Field<&ScreenFigure::value>("value", kSaved)
+		    .Field<&ScreenFigure::digits>("digits", kSaved);
+		RegisterType<LeftReadings>("Manifest.Client.LeftReadings")
+		    .Field<&LeftReadings::low>("low", kSaved)
+		    .Field<&LeftReadings::speed>("speed", kSaved)
+		    .Field<&LeftReadings::closing>("closing", kSaved)
+		    .Field<&LeftReadings::opening>("opening", kSaved)
+		    .Field<&LeftReadings::height>("height", kSaved)
+		    .Field<&LeftReadings::sinking>("sinking", kSaved)
+		    .Field<&LeftReadings::rising>("rising", kSaved)
+		    .Field<&LeftReadings::warning>("warning", kSaved);
 		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
 		    .Field<&HelmSettings::hud>("hud", kSaved)
 		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)

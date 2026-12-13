@@ -792,6 +792,7 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	}
 
 	m_helmView.Update(shell, *m_model);
+	m_cabinScreens.Update(*m_pUi, shell.Scene().Registry(), m_helmView.LeftScreenModel(), m_helm);
 	PlaceMarks(shell);
 }
 

@@ -161,6 +161,15 @@ manifest:
       right: "vers la droite"
       down: "vers le bas"
       up: "vers le haut"
+  cabin:
+    closing: "Approche"
+    opening: "Éloignement"
+    sinking: "Descente"
+    rising: "Montée"
+    hard: "Trop vite pour se poser"
+    oxygen: "Peu d’oxygène"
+    mass: "Peu de masse de réaction"
+    pellets: "Peu de pastilles"
   controls:
     title: "Commandes"
     intro: 'Le pilotage, gardé dans vos réglages. Une poussée maintenue reste où vous la laissez : <key action="helm.throttle_ramp"/> et <key action="helm.throttle_ramp" way="-"/> la font varier, une gâchette d''autant plus vite qu''elle est enfoncée, <key action="helm.throttle_step_up"/> et <key action="helm.throttle_step_down"/> la changent d''un quart, et <key action="helm.throttle_zero"/> l''arrête. Une poussée absolue suit l''axe d''une manette des gaz. Un nombre se change d''un cran par pression, ou se saisit dans sa case puis se valide.'

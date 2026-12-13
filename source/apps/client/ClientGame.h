@@ -26,6 +26,7 @@
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 
+#include "CabinScreens.h"
 #include "HelmView.h"
 
 namespace Manifest::Client
@@ -289,6 +290,7 @@ class ClientGame final : public Jettison::App::Game
 	bool m_assist{true};
 	bool m_helmContext{false};
 	HelmView m_helmView;
+	CabinScreens m_cabinScreens;
 	std::string m_name;
 	std::string m_companyName;
 	std::string m_shipName;

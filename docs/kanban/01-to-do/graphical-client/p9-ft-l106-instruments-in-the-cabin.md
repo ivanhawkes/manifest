@@ -25,6 +25,10 @@ The user's direction, 2026-12-13, for after the flight HUD.
 Asked for by the user on 2026-12-13: each of the three screens in the starter has a display material of its own, so that
 three different RmlUi documents can be put on them. The same screens take a video feed once the engine plays one.
 
+**Built 2026-12-13** with [L109](../../03-done/graphical-client/p9-ft-l109-the-left-screen.md):
+the three faces and their materials, and the left screen's document ([the left screen](../../../client.md#the-left-screen)). **Still to be chosen:** what the centre and the right show;
+they are off till then. The rest of this section is the plan as it was.
+
 The dash has the three panels already (`scripts/make-ship-models.py`, "The cabin"), as plain boxes of the dark composite
 in steel frames:
 
@@ -46,7 +50,7 @@ in steel frames:
 - **Other ships:** a material is shared by every starter in sight, so J122 must settle how one ship's screens differ from
   another's. Only the ship the player sits in needs live ones; the rest can be off.
 - **What each shows:** the left has the flight readings a pilot needs most, chosen by the user as the first to be made
-  ([L109](p9-ft-l109-the-left-screen.md)). The centre and the right are to be chosen.
+  ([L109](../../03-done/graphical-client/p9-ft-l109-the-left-screen.md)). The centre and the right are to be chosen.
 
 **Done when** a pilot in the cockpit of the starter flies, docks and reads a warning by the cabin's instruments alone,
 with the HUD off.

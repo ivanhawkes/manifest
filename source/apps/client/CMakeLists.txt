@@ -12,6 +12,7 @@ manifest_add_module(client_model
 		include/manifest/client/ClientModel.h
 		include/manifest/client/HelmReadout.h
 		include/manifest/client/HelmSettings.h
+		include/manifest/client/LeftScreen.h
 		include/manifest/client/PilotInput.h
 		include/manifest/client/Prediction.h
 		include/manifest/client/ServerPicker.h
@@ -23,6 +24,7 @@ manifest_add_module(client_model
 		src/HelmReadout.cpp
 		src/HelmSettings.cpp
 		src/HudMarks.cpp
+		src/LeftScreen.cpp
 		src/PilotInput.cpp
 		src/Prediction.cpp
 		src/ServerPicker.cpp
@@ -32,6 +34,7 @@ manifest_add_module(client_model
 		tests/BindingsTests.cpp
 		tests/ClientModelTests.cpp
 		tests/HudTests.cpp
+		tests/LeftScreenTests.cpp
 		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp
@@ -61,7 +64,7 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h SceneParts.h
+add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h SceneParts.h
 	StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
@@ -85,7 +88,7 @@ add_dependencies(manifest_client jettison_assets manifest_mod)
 
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
-	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/HelmViewTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
+	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/CabinScreensTests.cpp tests/HelmViewTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
 		tests/StationViewTests.cpp tests/ThrustersTests.cpp)
 	target_link_libraries(manifest_client_screens_tests PRIVATE
 		manifest_client_game Manifest::Host Jettison::Geometry Jettison::Vfs fastgltf manifest_test_helpers doctest::doctest_with_main

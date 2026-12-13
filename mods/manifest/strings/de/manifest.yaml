@@ -161,6 +161,15 @@ manifest:
       right: "nach rechts"
       down: "nach unten"
       up: "nach oben"
+  cabin:
+    closing: "Näher"
+    opening: "Weiter weg"
+    sinking: "Sinkt"
+    rising: "Steigt"
+    hard: "Zu schnell zum Landen"
+    oxygen: "Wenig Sauerstoff"
+    mass: "Wenig Stützmasse"
+    pellets: "Wenig Pellets"
   controls:
     title: "Steuerung"
     intro: 'Wie das Steuer fliegt, in Ihren Einstellungen gespeichert. Gehaltener Schub bleibt, wo Sie ihn lassen: <key action="helm.throttle_ramp"/> und <key action="helm.throttle_ramp" way="-"/> ändern ihn, ein Trigger umso schneller, je tiefer er gedrückt ist, <key action="helm.throttle_step_up"/> und <key action="helm.throttle_step_down"/> ändern ihn um ein Viertel, und <key action="helm.throttle_zero"/> stoppt ihn. Absoluter Schub folgt der Achse eines Schubhebels. Eine Zahl ändert sich mit jedem Druck um eine Stufe oder wird in ihr Feld eingegeben und bestätigt.'
