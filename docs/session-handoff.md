@@ -51,13 +51,18 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
-- **Done 2026-12-13 (lane C, `l105-flight-hud`, not yet merged):** [L102](kanban/03-done/graphical-client/p0-ft-l102-hull-damage-shown-to-the-pilot.md),
+- **Done 2026-12-13 (lane B, `l104-ship-models`):** [L104](kanban/03-done/graphical-client/p0-ft-l104-ship-models.md), a model for
+  each of the four hulls in play, made by `scripts/make-ship-models.py`, each filling its collision box. No simulation code changed.
+- **Done 2026-12-13 (lane D, `l103-thrusters-seen`):** [L103](kanban/03-done/graphical-client/p0-ft-l103-thrusters-seen.md), plumes,
+  jets and nozzles that warm, from what the thrusters fire; a server's ships are drawn on their station, and no longer
+  hundreds of metres off it. L69 and L71 closed with it. No pinned hash moved.
+- **Done 2026-12-13 (lane C, `l105-flight-hud`):** [L102](kanban/03-done/graphical-client/p0-ft-l102-hull-damage-shown-to-the-pilot.md),
   a hard landing warned of, told and priced at the helm, and what a docked ship owes shown before it leaves. No saved state
   changed.
-- **Done 2026-12-13 (lane C, `l105-flight-hud`, not yet merged):** [L105](kanban/03-done/graphical-client/p0-ft-l105-a-flight-hud.md),
+- **Done 2026-12-13 (lane C, `l105-flight-hud`):** [L105](kanban/03-done/graphical-client/p0-ft-l105-a-flight-hud.md),
   a HUD over the helm's view, with the height over what is below the ship and the engines' heat. No
   simulation code changed.
-- **Done 2026-12-13 (lane C, `l101-text-names-the-bound-key`, not yet merged):** [L101](kanban/03-done/graphical-client/p0-ft-l101-the-texts-name-the-bound-keys.md),
+- **Done 2026-12-13 (lane C, `l101-text-names-the-bound-key`):** [L101](kanban/03-done/graphical-client/p0-ft-l101-the-texts-name-the-bound-keys.md),
   the client's texts name the input a control is on now, and the server suites read nothing of the user's
   (Jettison's J121). No simulation code changed.
 - **Done 2026-12-13 (lane C, `l100-remap-the-engines-keys`):** [L100](kanban/03-done/graphical-client/p0-ft-l100-the-engines-keys-remapped.md),

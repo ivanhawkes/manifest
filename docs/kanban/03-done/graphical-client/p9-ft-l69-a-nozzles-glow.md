@@ -4,7 +4,7 @@ description: 'On an emissive scale per draw'
 date: '2026-12-05'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies: null
     references: null
@@ -16,4 +16,4 @@ so a hull drawn from a model can glow too.
 
 <!--more-->
 
-To be built in [L103](../../02-in-progress/graphical-client/p0-ft-l103-thrusters-seen.md), and closed with it.
+Built in [L103](p0-ft-l103-thrusters-seen.md), and closed with it.

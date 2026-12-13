@@ -51,7 +51,7 @@ at `52c1102d^`, `DressStation`, `Paint`, `Floodlights` and `ShowPadStates` in
 - Tests: each berth of each layout has one pad at its place, way and size; the lamps for each state; the plate's height
   against a ship at rest. By eye: captures at 2 km, 200 m, 30 m and at rest, in sunlight and in shadow.
 
-**Must complete first:** [L103](p0-ft-l103-thrusters-seen.md), which changes the same view.
+**Must complete first:** [L103](../../03-done/graphical-client/p0-ft-l103-thrusters-seen.md), which changes the same view.
 
 **Not in it:** clamps that move, buggies and poles that are collided with, which are
 [L108](p0-ft-l108-a-working-station.md), next after this; and [L68](p9-ft-l68-the-station-dressing.md)'s pad's look as data and

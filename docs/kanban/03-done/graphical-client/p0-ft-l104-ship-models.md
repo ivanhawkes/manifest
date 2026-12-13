@@ -4,7 +4,7 @@ description: 'A model for each size of ship that flies'
 date: '2026-12-13'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies: null
     references:
@@ -26,7 +26,7 @@ to touch, or to miss, where it does not.
 helm's views and another player's ship; its ports are where its nozzles are modelled; and each model has been seen by
 the user.
 
-**Built 2026-12-13, its cost with 16 ships near still to be measured** ([D-185](../../../decision-ledger.md#d-185),
+**Built 2026-12-13** ([D-185](../../../decision-ledger.md#d-185),
 [client: the helm](../../../client.md#the-model)). The user saw the models that day: "Canopy glass is properly
 transparent. The models look great!"
 
@@ -46,7 +46,7 @@ transparent. The models look great!"
   meshlets (1080p, lavapipe). It is a single sheet, since the glass program draws both sides and a closed pane tints twice.
 - **Seats:** the starter has a camera file, its seat in the canopy, from which nothing of the ship is before the pilot but
   the windscreen's posts; its braking jets are on the nacelles, behind the eye, so their puffs are not seen from it, and need not
-  be: the [HUD](../../01-to-do/graphical-client/p0-ft-l105-a-flight-hud.md) shows the thrust there.
+  be: the [HUD](p0-ft-l105-a-flight-hud.md) shows the thrust there.
   The medium freighter has one too, the default's seat being in its bridge's roof. The trader and the carrier keep the
   default's, which is just ahead of their bridges' windows.
 - **Any other hull is drawn as the pulse carrier**, the default look, scaled evenly to its length: the nearest by length of
@@ -64,9 +64,17 @@ hull's), `client_screens`, `client_smoke`, `client_serve` and `mod`; and by eye,
 starter on its pad, climbing, full ahead, braking, yawing and pitching from the follow, cockpit and fixed views, the
 freighter full ahead, and the other two on a pad, all before the steel was changed.
 
-## What remains
+**What twenty cost**, five of each and a sky, no plumes or station, in Jettison's `render_test` (Release, 1920 x 1080, 300 frames,
+medians of three runs, 2026-12-13, other lanes building):
 
-- The cost with 16 ships near, on the GPU and on lavapipe.
+| | By meshlets | By index |
+| --- | --- | --- |
+| RTX 5060 Ti | 0.90 ms a frame | 1.71 ms |
+| RTX 5070 Ti | 0.49 ms | 0.90 ms |
+| lavapipe, 3 frames | 713 ms | 1,971 ms |
+
+## Not done
+
 - Another player's ship is drawn by its look (`client_screens`), but no picture of one has been taken.
 - In the sun's light alone, a bridge's inside is nearly black.
 

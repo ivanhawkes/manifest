@@ -81,7 +81,7 @@ manifest-art/                            the art repository, outside Manifest's
   and its models are made in Blender by script rather than exported by hand: `hauler-a` and a ship's `nozzle` by
   `scripts/make-demo-models.py` ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)),
   and a ship for each hull in play, with its look file, by `scripts/make-ship-models.py`
-  ([L104](kanban/02-in-progress/graphical-client/p0-ft-l104-ship-models.md)). The build cooks it (`manifest_cook`, running
+  ([L104](kanban/03-done/graphical-client/p0-ft-l104-ship-models.md)). The build cooks it (`manifest_cook`, running
   `jettison_cook`) into `cooked/` in the build tree, keeping the cook's record there, so only what
   changed is cooked again.
 - **The art repository is Git with Git LFS** ([D-119](decision-ledger.md#d-119)): binary files

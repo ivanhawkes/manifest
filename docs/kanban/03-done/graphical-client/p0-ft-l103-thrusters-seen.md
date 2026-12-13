@@ -4,7 +4,7 @@ description: 'Plumes, jets and nozzles that glow warm'
 date: '2026-12-13'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies: null
     references:
@@ -34,10 +34,10 @@ sample on 2026-11-22, left for this client to take up. The client has never draw
    its throttle.
 5. **Other ships in sight** show theirs too, so a ship the docks or an autopilot fly is seen to manoeuvre.
 
-This card takes in [L69](../../01-to-do/graphical-client/p9-ft-l69-a-nozzles-glow.md) and [L71](../../01-to-do/graphical-client/p9-ft-l71-thruster-ports-from-a-hull.md), which close
+This card takes in [L69](p9-ft-l69-a-nozzles-glow.md) and [L71](p9-ft-l71-thruster-ports-from-a-hull.md), which close
 with it.
 
-**Built 2026-12-13, the criterion met; its cost on a GPU is not measured** (see *What remains*; [D-185](../../../decision-ledger.md#d-185), [client: the helm](../../../client.md#the-model)):
+**Built 2026-12-13, the criterion met** ([D-185](../../../decision-ledger.md#d-185), [client: the helm](../../../client.md#the-model)):
 
 - **Look files**: `mods/manifest/looks/default.yaml`, the hauler with two engines and fourteen jets, and a hull's own in
   its place. Read and refused as the camera files are, by the one reader (`HullFile.h`).
@@ -66,14 +66,12 @@ the system's frame, so hundreds of metres off the station as shown. It is now pl
 (`Prediction::Near`); `client_model` and `client_screens` see it on its berth, and a second capture shows all sixteen
 from the follow view, their engines and jets firing. Two ships of a real server have not been captured.
 
-## What remains
+**The cost with sixteen ships near** was measured on lavapipe only, a Debug build at 1280 x 720 beside another lane's client:
+88 ms a frame with none, 643 ms with sixteen haulers at rest, 621 ms with all sixteen firing. Firing costs nothing that
+shows beside the ships themselves, whose cost on a GPU is [L104](p0-ft-l104-ship-models.md)'s: under a millisecond for twenty. The
+plumes of sixteen have not been timed on a GPU.
 
-- **The cost with sixteen ships near, on a GPU.** On lavapipe, a Debug build at 1280 x 720 in one run of 2026-12-13, 90
-  frames each: 88 ms a frame with none, 643 ms with sixteen at rest 25 m ahead, 621 ms with all sixteen firing. The figures
-  are rough: another lane's client took five to seven of the 24 threads through the last two and not the first, so they
-  overstate the difference. What they do say is that the firing costs nothing beside the ships, whose model is 75,000
-  triangles drawn sixteen times and shadowed. The first run's figures (87, 91 and 233 ms) had the ships out of view.
-- [L69](../../01-to-do/graphical-client/p9-ft-l69-a-nozzles-glow.md) and [L71](../../01-to-do/graphical-client/p9-ft-l71-thruster-ports-from-a-hull.md) close with this card.
+[L69](p9-ft-l69-a-nozzles-glow.md) and [L71](p9-ft-l71-thruster-ports-from-a-hull.md) closed with this card.
 
 ## What there is to build on
 
