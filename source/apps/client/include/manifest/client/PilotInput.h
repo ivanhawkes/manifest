@@ -31,6 +31,7 @@ namespace Manifest::Client
 //   helm_assist        Z             Y (Triangle)         button 1
 //   helm_view          V             back (Create)        button 2
 //   helm_dock          G             X (Square)           button 3
+//   helm_hud           H             d-pad right          -
 //
 // The throttle is held (HelmSettings): a setpoint the ramp moves at the depth it is pressed to, a
 // trigger's whole travel from nothing to the full rate, which stays where it is left; or, absolute,
@@ -64,6 +65,11 @@ class PilotInput
 	bool DockToggled(const Jettison::Input::InputSystem &input) const
 	{
 		return input.WasPressedThisFrame(m_dock);
+	}
+
+	bool HudToggled(const Jettison::Input::InputSystem &input) const
+	{
+		return input.WasPressedThisFrame(m_hud);
 	}
 
 	// Whether a turn, a strafe or a lift is asked for past kTakeBackShare of its travel: the pilot
@@ -112,6 +118,7 @@ class PilotInput
 	Jettison::Input::ActionId m_assist;
 	Jettison::Input::ActionId m_view;
 	Jettison::Input::ActionId m_dock;
+	Jettison::Input::ActionId m_hud;
 	HelmSettings m_settings;
 
 	// The held throttle, and whether a ramp that brought it to 0 holds it there until it is let go,

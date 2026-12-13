@@ -51,6 +51,11 @@
 				<td class="actions"><button id="invertPitch-turn" data-event-click="control('invertPitch', 1)">[[manifest.controls.turn]]</button></td>
 			</tr>
 			<tr>
+				<td class="setting">[[manifest.controls.hud]]</td>
+				<td id="hud-setting"><span data-if="controls.hud">[[manifest.controls.on]]</span><span data-if="!controls.hud">[[manifest.controls.off]]</span></td>
+				<td class="actions"><button id="hud-turn" data-event-click="control('hud', 1)">[[manifest.controls.turn]]</button></td>
+			</tr>
+			<tr>
 				<td class="setting">[[manifest.controls.rotationScale]]</td>
 				<td><input type="text" class="setting" id="rotationScale" data-attr-value="controls.rotationScale | decimal(2)" data-event-change="typeControl('rotationScale', ev.value, ev.linebreak)" data-event-blur="enterControl()"/></td>
 				<td class="actions">

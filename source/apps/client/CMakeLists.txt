@@ -22,6 +22,7 @@ manifest_add_module(client_model
 		src/ClientModel.cpp
 		src/HelmReadout.cpp
 		src/HelmSettings.cpp
+		src/HudMarks.cpp
 		src/PilotInput.cpp
 		src/Prediction.cpp
 		src/ServerPicker.cpp
@@ -30,6 +31,7 @@ manifest_add_module(client_model
 	TESTS
 		tests/BindingsTests.cpp
 		tests/ClientModelTests.cpp
+		tests/HudTests.cpp
 		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp

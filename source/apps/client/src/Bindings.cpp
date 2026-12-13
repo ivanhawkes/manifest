@@ -46,6 +46,7 @@ constexpr std::array kControls{
     PlayerControl{"assist", ControlGroup::Helm, "helm_assist"},
     PlayerControl{"view", ControlGroup::Helm, "helm_view"},
     PlayerControl{"dock", ControlGroup::Helm, "helm_dock"},
+    PlayerControl{"hud", ControlGroup::Helm, "helm_hud"},
     PlayerControl{"cameraRight", ControlGroup::Camera, "camera_orbit", 1},
     PlayerControl{"cameraLeft", ControlGroup::Camera, "camera_orbit", -1},
     PlayerControl{"cameraUp", ControlGroup::Camera, "camera_orbit", 1, 1},

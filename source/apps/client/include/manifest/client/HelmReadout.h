@@ -1,13 +1,17 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 
 #include <entt/entt.hpp>
+#include <glm/vec3.hpp>
 
 #include <jettison/sim/SimWorld.h>
 
+#include <manifest/content/Content.h>
 #include <manifest/query/Query.h>
+#include <manifest/remote/Protocol.h>
 #include <manifest/travel/Travel.h>
 
 namespace Manifest::Client
@@ -33,6 +37,9 @@ struct ClampReading
 // docks are flying the ship in for its pilot (ClientModel::AutoDock); and, which are the client's, the
 // throttle's setpoint in whole percent (PilotInput::Throttle) and how warm its main engines show, from
 // 0 to 1 (HelmView::EngineWarmth).
+//
+// What else its instruments read (docs/client.md, "The HUD"): the HUD, the panel and the cabin to come
+// work nothing out for themselves.
 struct HelmReadout
 {
 	bool held{false};
@@ -52,9 +59,55 @@ struct HelmReadout
 	std::int64_t throttle{0};
 	double engineWarmth{0.0};
 
-	// The contact it is heading for (kContactSoonSeconds): whether it is coming down on its berth fast
-	// enough to be billed for (DamageTuning::safeSpeed), how fast along the berth's normal, which a
-	// contact with it is judged by, and what the repairs would cost at that speed (Travel::RepairBill).
+	// How fast it nears where it would rest on its berth or, with none, the station's centre, negative
+	// as it draws away; its velocity against the station, in the world's axes, and that resting place
+	// in the station's, which the marks in the view are placed by.
+	double approach{0.0};
+	glm::dvec3 drift{0.0};
+	glm::dvec3 berthAt{0.0};
+
+	// What its thrusters fire (Travel::Fired), in whole percent of each way's thrust: to
+	// its right, up and ahead, less than 0 the other way; and whether it flies by them, which a ship
+	// clamped to its berth does not.
+	bool flown{false};
+	std::int64_t thrustRight{0};
+	std::int64_t thrustUp{0};
+	std::int64_t thrustAhead{0};
+
+	// What the pilot feels of that thrust, in g, and which way it presses them, opposite the way it
+	// pushes the ship: back, forward, left, right, down or up, the most of it, empty for none. Not its
+	// turning, and not felt of a ship that rests on a deck, which holds it against its thrust.
+	bool felt{false};
+	double gravity{0.0};
+	std::string pressed;
+
+	// The height of its underside over what is below it, along its own down axis, within kHeightMetres;
+	// how fast it comes down on that, along the surface's normal, negative as it rises; and whether it
+	// is in the last kLowMetres.
+	bool over{false};
+	double above{0.0};
+	double sinking{0.0};
+	bool low{false};
+
+	// Its stores: reaction mass and fuel pellets in whole kilograms, and the days its occupants can
+	// breathe, each with whether it is low (kLowShare, kLowOxygenDays). Its hull's shields, each way's
+	// rating in MW, shown for a hull that has any: nothing drains them.
+	std::int64_t reactionMass{0};
+	std::int64_t pellets{0};
+	double oxygenDays{0.0};
+	bool massLow{false};
+	bool pelletsLow{false};
+	bool oxygenLow{false};
+	bool shielded{false};
+	double shieldFront{0.0};
+	double shieldSide{0.0};
+	double shieldRear{0.0};
+
+	// The contact it is heading for (kContactSoonSeconds): whether it is coming down fast enough to be
+	// billed for (DamageTuning::safeSpeed) on what is below it or, further off than its height is
+	// read, on its berth; how fast along that surface's normal, which a contact with it is judged by,
+	// so sinking where there is a height; and what the repairs would cost at that speed
+	// (Travel::RepairBill).
 	bool hard{false};
 	double descent{0.0};
 	std::int64_t estimate{0};
@@ -76,15 +129,30 @@ struct HelmReadout
 // in.
 inline constexpr double kContactSoonSeconds = 10.0;
 
+// The furthest off that what is below a ship is read, in metres, a station's decks and the approach to
+// them; and the last of them, where the height matters most.
+inline constexpr double kHeightMetres = 250.0;
+inline constexpr double kLowMetres = 30.0;
+
+// The share of its tanks a ship's reaction mass or pellets are low at, and the days of oxygen.
+inline constexpr double kLowShare = 0.2;
+inline constexpr double kLowOxygenDays = 5.0;
+
 // How long a hard contact is told of after it.
 inline constexpr double kContactShownSeconds = 10.0;
 
 // The readout of a ship in the world, its speed taken against the station (null for the world's
-// frame), and its berth's measures if it holds one. Held, the assist and the reference are the
-// caller's to fill in.
+// frame), and its berth's measures if it holds one. The ships near it that are not in the world, as a
+// server's client has them (Prediction::Near: placed in the station's axes, their velocities in the
+// world's, against the station's local frame as the ship's own is), may be what is below it too, given
+// the station. Held, the assist and the reference are the caller's to fill in.
 HelmReadout ReadHelm(
     const Jettison::Sim::SimWorld &world, const Manifest::Travel::Fleet &fleet, entt::entity ship,
-    entt::entity station);
+    entt::entity station, std::span<const Remote::ShipMotion> near = {});
+
+// The ship's stores and its hull's shields, from the snapshot and the content, put in the readout: a
+// hull the content has not has no days of oxygen and no shields.
+void ReadStores(const Query::ShipView &ship, const Content::ContentSet &content, HelmReadout &readout);
 
 // What the ship owes and its last hard contact, from the snapshot at its step, which lasts fixedStep
 // seconds, put in the readout: the same over a connection, whose server's numbers are kept to what one

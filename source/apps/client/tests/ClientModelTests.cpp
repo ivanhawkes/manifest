@@ -976,18 +976,39 @@ TEST_CASE(
 	CHECK_FALSE(readout.height.met);
 	CHECK(readout.top.met);
 
+	// Over the deck it is to land on, the height its underside is above it, still; with nothing fired
+	// at rest, so nothing felt.
+	const double kHalfHeight =
+	    double{
+	        services.fleet.Docks().FindVehicle(registry.get<Dock::Vehicle>(ship).definition)->height} /
+	    2.0;
+	REQUIRE(readout.over);
+	CHECK(readout.above == doctest::Approx(kOver).epsilon(kReadoutTolerance));
+	CHECK(std::abs(readout.sinking) < kStillSpeed);
+	CHECK_FALSE(readout.low);
+	CHECK(readout.flown);
+
 	// Down onto it, and clamped.
 	const Pilot::Point onIt = over(0.0);
 	double near = kOver;
 	bool warnedNear = false;
+	double lowest = kOver;
 	for (int step = 0; step < 60 * 120 && registry.all_of<Dock::Docking>(ship) &&
 	                   registry.get<Dock::Docking>(ship).stage != Dock::Stage::Docked;
 	     ++step)
 	{
 		near = pilot.Toward(onIt);
 		warnedNear = warnedNear || (near < 1.0 && readout.hard);
+		if (readout.over && readout.low && readout.above > 1.0)
+		{
+			// The height agrees with the berth's, and both close on it at the rate the ship comes down.
+			lowest = readout.above;
+			CHECK(readout.above == doctest::Approx(readout.height.value).epsilon(0.05));
+			CHECK(readout.sinking == doctest::Approx(readout.approach).epsilon(0.1));
+		}
 	}
 	CHECK_FALSE(warnedNear);
+	CHECK(lowest < 2.0);
 	REQUIRE(registry.get<Dock::Docking>(ship).stage == Dock::Stage::Docked);
 	world.Step();
 	model.Refresh();
@@ -1001,6 +1022,12 @@ TEST_CASE(
 	CHECK(readout.top.met);
 	CHECK(readout.nose.met);
 	CHECK(readout.closing.met);
+
+	// Clamped, it is over nothing, and flown by nothing to be felt, whatever its pilot asks.
+	pilot.Dive(1.0);
+	CHECK_FALSE(readout.over);
+	CHECK_FALSE(readout.flown);
+	CHECK_FALSE(readout.felt);
 
 	// A gentle landing costs nothing.
 	CHECK_FALSE(registry.all_of<Manifest::World::Damage>(ship));
@@ -1030,6 +1057,7 @@ TEST_CASE(
 		if (!readout.hard)
 			continue;
 		warned = readout;
+		CHECK(readout.descent == readout.sinking);
 		if (readout.descent > kHotDogSpeed - 0.5 && readout.distance > kMidDive)
 			flight = FlightOf(world, ship);
 	}
@@ -1063,6 +1091,48 @@ TEST_CASE(
 	CHECK(streamed.hard);
 	CHECK(streamed.descent == doctest::Approx(warned.descent).epsilon(0.1));
 	CHECK(streamed.estimate == doctest::Approx(16'000).epsilon(0.1));
+	CHECK(streamed.over);
+	CHECK(streamed.above == doctest::Approx(streamed.height.value).epsilon(0.05));
+
+	// Over a ship the server streams, which is not in that world, it reads the height over that.
+	const entt::registry &held = predicted.World().Registry();
+	const auto &flownAt = held.get<Sim::Transform>(predicted.Ship());
+	constexpr double kBetween = 2.5;
+	Manifest::Remote::ShipMotion under;
+	under.shipId = "Under";
+	under.hull = registry.get<Dock::Vehicle>(ship).definition;
+	const glm::dvec3 below =
+	    flownAt.position - flownAt.orientation * glm::dvec3{0.0, 2.0 * kHalfHeight + kBetween, 0.0};
+	const auto onStation = [&]
+	{
+		const auto &station = held.get<Sim::Transform>(predicted.Station());
+		under.transform = {
+		    Sim::ToLocal(station, below), glm::conjugate(station.orientation) * flownAt.orientation};
+	};
+	onStation();
+	under.velocity.linear = held.get<Jettison::Physics::Velocity>(predicted.Ship()).linear;
+	const Manifest::Client::HelmReadout above = Manifest::Client::ReadHelm(
+	    predicted.World(), predicted.Fleet(), predicted.Ship(), predicted.Station(), {&under, 1});
+	REQUIRE(above.over);
+	CHECK(above.above == doctest::Approx(kBetween).epsilon(0.01));
+	CHECK(above.above < streamed.above);
+	CHECK(std::abs(above.sinking) < 0.01);
+	CHECK_FALSE(above.hard);
+
+	// The streamed ship is placed on the station wherever that is and however it is turned; with no
+	// station it has no place.
+	auto &moved = predicted.World().Registry().get<Sim::Transform>(predicted.Station());
+	moved.position += glm::dvec3{4.0e7, -3.0e6, 2.0e7};
+	moved.orientation = glm::angleAxis(2.0, glm::normalize(glm::dvec3{1.0, 2.0, -3.0}));
+	onStation();
+	const Manifest::Client::HelmReadout turned = Manifest::Client::ReadHelm(
+	    predicted.World(), predicted.Fleet(), predicted.Ship(), predicted.Station(), {&under, 1});
+	CHECK(turned.above == doctest::Approx(kBetween).epsilon(0.01));
+	CHECK(std::abs(turned.sinking) < 0.01);
+	under.transform = {below, flownAt.orientation};
+	const Manifest::Client::HelmReadout adrift = Manifest::Client::ReadHelm(
+	    predicted.World(), predicted.Fleet(), predicted.Ship(), entt::null, {&under, 1});
+	CHECK(adrift.above == streamed.above);
 	for (int step = 0; step < 60 * (Manifest::Client::kContactShownSeconds + 1.0); ++step)
 		pilot.Dive(0.0);
 	CHECK_FALSE(readout.contact);
@@ -1070,6 +1140,111 @@ TEST_CASE(
 	CHECK(Answer(model, world, model.Helm(false)) == Result::Succeeded);
 	CHECK_FALSE(model.AtHelm());
 	CHECK_FALSE(model.Readout().held);
+}
+
+
+TEST_CASE(
+    "The helm reads its thrust as the pilot feels it, and the height over a deck, a ship and nothing")
+{
+	const CompressedContent content;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({content.Path(), {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	ClientModel other{world, services};
+	REQUIRE(Answer(other, world, other.Provision("Bea", "Bea Co", "Merlin")) == Result::Succeeded);
+	ClientModel model{world, services};
+	REQUIRE(Answer(model, world, model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	namespace Dock = Jettison::Dock;
+	namespace Sim = Jettison::Sim;
+	const entt::registry &registry = world.Registry();
+	const auto shipOf = [&](const ClientModel &from)
+	{ return services.identities.Find(Manifest::World::Kind::Ship, from.View().ships.front().shipId); };
+	const entt::entity ship = shipOf(model);
+	const entt::entity parked = shipOf(other);
+	REQUIRE(ship != parked);
+	const entt::entity station = services.fleet.StationOf(registry, "VenueKaupangr");
+	const double height =
+	    services.fleet.Docks().FindVehicle(registry.get<Dock::Vehicle>(ship).definition)->height;
+
+	// A point that many metres over where a ship rests now, kept in the station's axes.
+	const auto overShip = [&](entt::entity below, double metres, double aside = 0.0) -> Pilot::Point
+	{
+		const auto &stationAt = registry.get<Sim::Transform>(station);
+		const auto &at = registry.get<Sim::Transform>(below);
+		const glm::dvec3 place =
+		    glm::conjugate(stationAt.orientation) *
+		    (at.position + at.orientation * glm::dvec3{aside, metres, 0.0} - stationAt.position);
+		return [&registry, station, place]
+		{ return Sim::ToWorld(registry.get<Sim::Transform>(station), place); };
+	};
+	constexpr double kHigh = 40.0;
+	constexpr double kAside = 2000.0;
+	const Pilot::Point overPad = overShip(ship, kHigh);
+	const Pilot::Point overParked = overShip(parked, kHigh);
+	const Pilot::Point overNothing = overShip(ship, kHigh, kAside);
+	REQUIRE(Answer(model, world, model.Helm(true)) == Result::Succeeded);
+	REQUIRE(Answer(model, world, model.Undock()) == Result::Succeeded);
+	const Manifest::Client::HelmReadout &readout = model.Readout();
+	Pilot pilot{model, world, ship};
+	for (int step = 0; step < 60 * 10 && registry.all_of<Dock::Docking>(ship); ++step)
+		(void)pilot.Toward(overPad);
+	REQUIRE(pilot.To(overPad));
+	REQUIRE(readout.over);
+	CHECK(readout.above == doctest::Approx(kHigh).epsilon(0.05));
+
+	// Over the other's hull, it is that much nearer; off the deck's edge there is nothing to read.
+	REQUIRE(pilot.To(overParked));
+	REQUIRE(readout.over);
+	CHECK(readout.above == doctest::Approx(kHigh - height).epsilon(0.05));
+	REQUIRE(pilot.To(overNothing));
+	CHECK_FALSE(readout.over);
+	CHECK_FALSE(readout.hard);
+
+	// Full ahead from still: all of that way's thrust, felt as a little over 3 g to the back; then up,
+	// half as much, pressing down; then astern against its way, pressing forward.
+	const auto burn = [&](const std::array<std::int8_t, 3> &linear)
+	{
+		for (int step = 0; step < 5; ++step)
+		{
+			pilot.Send(linear);
+			world.Step();
+			model.Refresh();
+		}
+	};
+	burn({0, 0, -127});
+	CHECK(readout.thrustAhead == 100);
+	CHECK(readout.thrustUp == 0);
+	CHECK(readout.felt);
+	CHECK(readout.gravity == doctest::Approx(30.0 / 9.80665).epsilon(0.01));
+	CHECK(readout.pressed == "back");
+	burn({0, 0, 127});
+	CHECK(readout.thrustAhead == -100);
+	CHECK(readout.gravity == doctest::Approx(15.0 / 9.80665).epsilon(0.01));
+	CHECK(readout.pressed == "forward");
+	REQUIRE(pilot.To(overNothing));
+	burn({0, 127, 0});
+	CHECK(readout.thrustUp == 100);
+	CHECK(readout.pressed == "down");
+	REQUIRE(pilot.To(overNothing));
+	burn({127, 0, 0});
+	CHECK(readout.thrustRight == 100);
+	CHECK(readout.pressed == "left");
+
+	// Held still by its assist it fires nothing, whatever it did before.
+	REQUIRE(pilot.To(overNothing));
+	for (int step = 0; step < 60; ++step)
+		burn({0, 0, 0});
+	CHECK(readout.gravity == doctest::Approx(0.0));
+	CHECK(readout.pressed.empty());
+	CHECK(readout.thrustAhead == 0);
+
+	// Its way and how fast it nears the station, by the world's axes and by where the station is.
+	burn({0, 0, -127});
+	const glm::dvec3 off =
+	    registry.get<Sim::Transform>(station).position - registry.get<Sim::Transform>(ship).position;
+	CHECK(glm::length(readout.drift) == doctest::Approx(readout.speed));
+	CHECK(readout.approach == doctest::Approx(glm::dot(readout.drift, glm::normalize(off))));
 }
 
 

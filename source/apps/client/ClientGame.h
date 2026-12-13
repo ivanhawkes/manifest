@@ -22,6 +22,7 @@
 #include <manifest/client/Bindings.h>
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/HelmSettings.h>
+#include <manifest/client/HudMarks.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 
@@ -37,7 +38,8 @@ class ClientGame final : public Jettison::App::Game
 {
   public:
 	// The screens, by the document each is in: ui/manifest/<name>.rml. The flight panel is shown
-	// beside them while a journey is under way, and the helm's HUD while the player holds a helm.
+	// beside them while a journey is under way, and the helm's panel while the player holds a helm,
+	// with the HUD over the view behind them while it is on.
 	static constexpr std::string_view kStart = "start";
 	static constexpr std::string_view kCompany = "company";
 	static constexpr std::string_view kMarket = "market";
@@ -52,6 +54,7 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kAdmin = "admin";
 	static constexpr std::string_view kFlight = "flight";
 	static constexpr std::string_view kHelm = "helm";
+	static constexpr std::string_view kHud = "hud";
 	static constexpr std::string_view kServers = "servers";
 	static constexpr std::string_view kControls = "controls";
 	static constexpr std::string_view kFreight = "freight";
@@ -94,8 +97,8 @@ class ClientGame final : public Jettison::App::Game
 	void DriveSmoke(Jettison::App::SmokeActions &actions, Jettison::App::Shell &shell) override;
 
 	// The helm's actions, read once a frame while the player holds one: the pilot's controls sent to
-	// the model, the flight assist and the seat the camera is in turned over, and an auto-dock begun;
-	// while one is under way, only what hands the ship back to the pilot.
+	// the model, the flight assist, the seat the camera is in and the HUD turned over, and an auto-dock
+	// begun; while one is under way, only the HUD and what hands the ship back to the pilot.
 	void PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell) override;
 
 	// What the thrusters of the ships in the helm's view fire, shown as each frame's snapshots are.
@@ -113,6 +116,11 @@ class ClientGame final : public Jettison::App::Game
 	// which have no mouse. found <company name> <ship name> names the player's company and its ship and
 	// starts them, as the start screen does.
 	void AddCommands(Jettison::Console::Console &console, Jettison::App::Shell &shell) override;
+
+	// The fly command's words: the demands ahead, right, up, pitch, yaw and roll, each -1 to 1 and 0
+	// for those left out, held in place of the pilot's until off. Throws std::runtime_error, which the
+	// console shows, for anything else.
+	void FlyBy(std::span<const std::string> arguments);
 
 	// The camera command's words: view <name>, pan <degrees a second>, or none, which lists the views.
 	// Throws std::runtime_error, which the console shows, for a view the ship has not or words it does
@@ -151,6 +159,9 @@ class ClientGame final : public Jettison::App::Game
 
 	// The helm's input context kept to whether the player holds a helm, and its view.
 	void UpdateHelm(Jettison::App::Shell &shell);
+
+	// The HUD's marks placed in the view by the scene's camera, as it stands this frame.
+	void PlaceMarks(Jettison::App::Shell &shell);
 
 	// The world the model predicts shown in place of the shell's, stepped at the prediction's pace and
 	// through it alone, while there is one; the shell's own world shown again when there is none.
@@ -254,6 +265,7 @@ class ClientGame final : public Jettison::App::Game
 	// The helm: its HUD's data as the model reads it, its input (once the shell has registered it),
 	// the flight assist the pilot has chosen, whether the helm's input context is on, and its view.
 	HelmReadout m_helm;
+	HudView m_hud;
 	std::optional<PilotInput> m_pilotInput;
 
 	// The helm's controls as the controls screen shows them, which the pilot's input flies by; the
@@ -305,9 +317,9 @@ class ClientGame final : public Jettison::App::Game
 	int m_smokePresses{0};
 	int m_smokeFrames{0};
 
-	// The render test's flying: the controls its stage holds in place of the pilot's, where the ship
-	// was when it began to move, whether the stage lands the ship again and how far it has got with
-	// that, and whether it has undocked.
+	// The render test's flying, and the fly command's: the controls held in place of the pilot's, where
+	// the ship was when it began to move, whether the stage lands the ship again and how far it has got
+	// with that, and whether it has undocked.
 	enum class SmokeLanding : std::uint8_t
 	{
 		Flying,

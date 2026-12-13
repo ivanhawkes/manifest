@@ -40,6 +40,7 @@ constexpr InputCode kTriangle{Device::GamepadButton, 3};
 constexpr InputCode kL1{Device::GamepadButton, 4};
 constexpr InputCode kR1{Device::GamepadButton, 5};
 constexpr InputCode kDpadUp{Device::GamepadButton, 11};
+constexpr InputCode kDpadRight{Device::GamepadButton, 12};
 constexpr InputCode kDpadDown{Device::GamepadButton, 13};
 constexpr InputCode kDpadLeft{Device::GamepadButton, 14};
 
@@ -266,6 +267,24 @@ TEST_CASE(
 }
 
 
+TEST_CASE("The HUD is turned over by a key and a gamepad's button of its own")
+{
+	Fixture fixture;
+	fixture.input.Poll();
+	for (const InputCode button : {Character('h'), kDpadRight})
+	{
+		fixture.input.SetButton(button, true);
+		fixture.input.Poll();
+		CHECK(fixture.pilot.HudToggled(fixture.input));
+		CHECK_FALSE(fixture.pilot.ViewToggled(fixture.input));
+		CHECK_FALSE(fixture.pilot.DockToggled(fixture.input));
+		fixture.input.SetButton(button, false);
+		fixture.input.Poll();
+		CHECK_FALSE(fixture.pilot.HudToggled(fixture.input));
+	}
+}
+
+
 TEST_CASE("The helm's settings invert the pitch, scale the turns and the thrust, and shape a stick")
 {
 	Fixture fixture;
@@ -400,6 +419,7 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	// Beside the shell's own, such as a binding, through the file and back.
 	config.Set("input.helm.view", "Key.B");
 	HelmSettings changed;
+	changed.hud = false;
 	changed.invertPitch = true;
 	changed.absoluteThrottle = true;
 	changed.invertThrottle = true;
@@ -455,6 +475,9 @@ TEST_CASE("The controls screen's presses step each setting within its bounds and
 	CHECK(settings.invertPitch);
 	CHECK(AdjustHelmSetting(settings, "throttle", 1));
 	CHECK(settings.absoluteThrottle);
+	CHECK(settings.hud);
+	CHECK(AdjustHelmSetting(settings, "hud", 1));
+	CHECK_FALSE(settings.hud);
 	CHECK_FALSE(AdjustHelmSetting(settings, "warp", 1));
 }
 

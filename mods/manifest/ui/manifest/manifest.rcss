@@ -1,6 +1,6 @@
 /* The graphical client's screens (docs/client.md): a panel against the frame's left edge, the flight
-   panel against its right while a journey is under way, and the helm's HUD under that while the player
-   holds a helm. Over the engine's ui/base.rcss, whose palette (the dev tools', Mocha) gives the panels,
+   panel against its right while a journey is under way, and the helm's panel under that while the player
+   holds a helm, with the HUD over the view. Over the engine's ui/base.rcss, whose palette (the dev tools', Mocha) gives the panels,
    the text roles and the buttons their colours: this file gives the metrics, and the colours of the
    inputs the base has no rule for, by the same roles. */
 
@@ -38,7 +38,7 @@ scrollbarvertical sliderbar {
 	border-radius: 4dp;
 }
 
-/* The helm's HUD, against the right edge's foot, clear of the flight panel at its head: a journey flown in
+/* The helm's panel, against the right edge's foot, clear of the flight panel at its head: a journey flown in
    by hand shows both. */
 #helm {
 	position: absolute;
@@ -48,6 +48,324 @@ scrollbarvertical sliderbar {
 	padding: 12dp 16dp;
 	border-width: 1dp;
 	border-radius: 4dp;
+}
+
+/* The HUD, over the view: its readings within the frame's middle 16:9, so a wider one does not part them,
+   each on a dark ground that keeps them read over a lit planet. Its colours are its own, not the theme's:
+   a light theme's text is dark, which space hides. ClientGame's arrows ride clear of the groups. */
+#hud-frame {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	margin: 0 auto;
+	max-width: 177.8vh;
+}
+
+.readings {
+	padding: 6dp 10dp;
+	border-radius: 4dp;
+	background-color: #11111beb;
+	color: #bac2de;
+	font-size: 13dp;
+}
+
+.readings p {
+	margin: 0;
+}
+
+.readings .value, .readings .large, .readings .metres, .readings .figure {
+	color: #cdd6f4;
+}
+
+.readings .large {
+	font-size: 28dp;
+}
+
+.readings .alert, .readings.alert {
+	color: #f9e2af;
+}
+
+.readings .hidden {
+	visibility: hidden;
+}
+
+#hud-stores {
+	position: absolute;
+	left: 20dp;
+	top: 20dp;
+	max-width: 300dp;
+}
+
+#hud-alerts {
+	position: absolute;
+	left: 50%;
+	top: 20dp;
+	width: 460dp;
+	margin-left: -230dp;
+	text-align: center;
+}
+
+#hud-alerts p {
+	margin: 0 0 6dp 0;
+	font-size: 15dp;
+}
+
+/* A warning is edged as well as red. */
+.readings.danger {
+	border-width: 2dp;
+	border-color: #f38ba8;
+	color: #f38ba8;
+}
+
+#hud-flight {
+	position: absolute;
+	left: 20dp;
+	bottom: 20dp;
+	width: 260dp;
+}
+
+.axis {
+	position: relative;
+	height: 18dp;
+}
+
+.axis .name {
+	position: absolute;
+	left: 0;
+}
+
+.axis .figure {
+	position: absolute;
+	right: 0;
+}
+
+.axis .bar {
+	position: absolute;
+	left: 66dp;
+	top: 5dp;
+	width: 140dp;
+	height: 8dp;
+	background-color: #585b70;
+}
+
+/* The thrust fired, from the middle either way; and the throttle asked for, a mark across the bar. */
+.axis .fired {
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 50%;
+	height: 100%;
+	background-color: #89b4fa;
+	transform-origin: 0 50%;
+}
+
+/* The engines' heat, from none at the left. */
+.axis .heat {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	background-color: #fab387;
+	transform-origin: 0 50%;
+}
+
+.axis .rest {
+	position: absolute;
+	left: 50%;
+	top: -2dp;
+	width: 1dp;
+	height: 12dp;
+	background-color: #a6adc8;
+}
+
+.axis .asked {
+	position: absolute;
+	top: -4dp;
+	width: 3dp;
+	height: 16dp;
+	margin-left: -1dp;
+	background-color: #f9e2af;
+}
+
+/* What is below the ship in the middle of the frame's foot, and the berth's limits beside it. */
+#hud-landing {
+	position: absolute;
+	left: 50%;
+	bottom: 20dp;
+}
+
+#hud-height {
+	position: absolute;
+	left: -80dp;
+	bottom: 0;
+	width: 160dp;
+	text-align: center;
+}
+
+#hud-height .metres {
+	font-size: 24dp;
+}
+
+#hud-height.near .metres {
+	font-size: 40dp;
+}
+
+#hud-height.danger .metres {
+	color: #f38ba8;
+}
+
+#hud-limits {
+	position: absolute;
+	left: -320dp;
+	bottom: 0;
+	width: 210dp;
+}
+
+.limit {
+	position: relative;
+	height: 18dp;
+}
+
+.limit .name {
+	position: absolute;
+	left: 16dp;
+}
+
+.limit .figure {
+	position: absolute;
+	right: 0;
+}
+
+/* A limit met is a lamp lit; one not met is an empty one, and its figure is the warning's colour. */
+.limit .lamp {
+	position: absolute;
+	left: 0;
+	top: 4dp;
+	width: 6dp;
+	height: 6dp;
+	border-width: 1dp;
+	border-color: #a6e3a1;
+	background-color: #a6e3a1;
+}
+
+.limit.unmet .lamp {
+	border-color: #f9e2af;
+	background-color: transparent;
+}
+
+.limit.unmet .figure {
+	color: #f9e2af;
+}
+
+/* The marks: each stands on a point of the view, its parts set about it. A shadow edges every line dark. */
+.mark {
+	position: absolute;
+	margin: -40dp 0 0 -40dp;
+	width: 80dp;
+	height: 80dp;
+	filter: drop-shadow(#11111b 0 0 1dp) drop-shadow(#11111b 0 0 1dp) drop-shadow(#11111b 0 0 2dp);
+}
+
+.mark .middle {
+	position: absolute;
+	left: 40dp;
+	top: 40dp;
+}
+
+/* Where the ship is drifting: a ring with wings and a fin. */
+.drift {
+	position: absolute;
+	left: -9dp;
+	top: -9dp;
+	width: 14dp;
+	height: 14dp;
+	border-width: 2dp;
+	border-radius: 9dp;
+	border-color: #94e2d5;
+}
+
+.drift div {
+	position: absolute;
+	background-color: #94e2d5;
+}
+
+.drift .port, .drift .starboard {
+	top: 6dp;
+	width: 8dp;
+	height: 2dp;
+}
+
+.drift .port {
+	left: -10dp;
+}
+
+.drift .starboard {
+	left: 16dp;
+}
+
+.drift .fin {
+	left: 6dp;
+	top: -10dp;
+	width: 2dp;
+	height: 8dp;
+}
+
+/* Where the berth is: a square on its corner. */
+.berth {
+	position: absolute;
+	left: -10dp;
+	top: -10dp;
+	width: 16dp;
+	height: 16dp;
+	border-width: 2dp;
+	border-color: #fab387;
+	transform: rotate(45deg);
+}
+
+.mark .distance {
+	position: absolute;
+	left: 0;
+	top: 54dp;
+	width: 80dp;
+	text-align: center;
+	font-size: 13dp;
+	color: #fab387;
+}
+
+/* Out of sight, an arrow: a chevron that points up until it is turned. The drift's has a tail. */
+.turned {
+	position: absolute;
+	left: -12dp;
+	top: -12dp;
+	width: 24dp;
+	height: 24dp;
+}
+
+.arrow {
+	position: absolute;
+	left: 4dp;
+	top: 6dp;
+	width: 13dp;
+	height: 13dp;
+	border-width: 3dp 0 0 3dp;
+	border-color: #94e2d5;
+	transform: rotate(45deg);
+}
+
+.arrow.berthward {
+	border-color: #fab387;
+}
+
+.tail {
+	position: absolute;
+	left: 11dp;
+	top: 6dp;
+	width: 2dp;
+	height: 16dp;
+	background-color: #94e2d5;
 }
 
 #nav {

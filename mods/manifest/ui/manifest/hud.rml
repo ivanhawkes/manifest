@@ -1,0 +1,69 @@
+<rml>
+<head>
+	<title>[[manifest.helm.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The HUD (docs/client.md, "The HUD"), over the view while the player holds a helm and has it on: the
+     marks in the view, the warnings at its head, the ship's motion and thrust at its left foot, what is
+     below it and the berth's limits at the middle of its foot, and its stores and debts at its left
+     head. What is at rest is dim; a colour is never the only sign of a thing. -->
+<body data-model="manifest">
+	<div class="mark" data-if="hud.drift.shown" data-style-left="hud.drift.x + 'px'" data-style-top="hud.drift.y + 'px'">
+		<div class="middle">
+		<div id="hud-drift" class="drift" data-if="!hud.drift.edge"><div class="port"/><div class="starboard"/><div class="fin"/></div>
+		<div id="hud-drift-edge" class="turned" data-if="hud.drift.edge" data-style-transform="'rotate(' + hud.drift.angle + 'deg)'"><div class="arrow"/><div class="tail"/></div>
+		</div>
+	</div>
+	<div class="mark" data-if="hud.berth.shown" data-style-left="hud.berth.x + 'px'" data-style-top="hud.berth.y + 'px'">
+		<div class="middle">
+		<div id="hud-berth" class="berth" data-if="!hud.berth.edge"/>
+		<div id="hud-berth-edge" class="turned" data-if="hud.berth.edge" data-style-transform="'rotate(' + hud.berth.angle + 'deg)'"><div class="arrow berthward"/></div>
+		</div>
+		<div class="distance"><span id="hud-berth-distance">{{helm.distance | decimal(0)}}</span> m</div>
+	</div>
+	<div id="hud-frame">
+		<div id="hud-stores" class="readings">
+			<p data-class-alert="helm.massLow">[[manifest.hud.reactionMass]] <span id="hud-mass">{{helm.reactionMass | thousands}}</span> kg <span data-if="helm.massLow">[[manifest.hud.low]]</span></p>
+			<p data-class-alert="helm.pelletsLow">[[manifest.hud.pellets]] <span id="hud-pellets">{{helm.pellets | thousands}}</span> kg <span data-if="helm.pelletsLow">[[manifest.hud.low]]</span></p>
+			<p data-class-alert="helm.oxygenLow">[[manifest.hud.oxygen]] <span id="hud-oxygen">{{helm.oxygenDays | decimal(0)}}</span> [[manifest.hud.days]] <span data-if="helm.oxygenLow">[[manifest.hud.low]]</span></p>
+			<p id="hud-shield" data-if="helm.shielded">[[manifest.hud.shield]] {{helm.shieldFront | decimal(0)}} / {{helm.shieldSide | decimal(0)}} / {{helm.shieldRear | decimal(0)}} MW</p>
+			<p id="hud-repairs" class="alert" data-if="helm.repairs > 0">[[manifest.hull.repairs]]</p>
+			<p id="hud-owed" class="alert" data-if="helm.owed > 0">[[manifest.hull.owed]]</p>
+		</div>
+		<div id="hud-alerts">
+			<p id="hud-hard" class="readings danger" data-if="helm.hard">[[manifest.hull.hard]]</p>
+			<p id="hud-contact" class="readings alert" data-if="helm.contact">[[manifest.hull.contact]]</p>
+			<p id="hud-auto-dock" class="readings" data-if="helm.autoDocking">[[manifest.helm.autoDocking]]</p>
+		</div>
+		<div id="hud-flight" class="readings">
+			<p>[[manifest.hud.speed]]</p>
+			<p><span id="hud-speed" class="large">{{helm.speed | decimal(1)}}</span> m/s
+				<span data-if="helm.approach >= 0.05"><span id="hud-closing" class="value">{{helm.approach | decimal(1)}}</span> [[manifest.hud.closing]]</span>
+				<span data-if="helm.approach <= -0.05"><span id="hud-opening" class="value">{{0 - helm.approach | decimal(1)}}</span> [[manifest.hud.opening]]</span></p>
+			<div class="axis"><span class="name">[[manifest.hud.ahead]]</span><div class="bar"><div id="hud-thrust-ahead" class="fired" data-style-transform="'scaleX(' + helm.thrustAhead / 100 + ')'"/><div class="rest"/><div id="hud-throttle-tick" class="asked" data-style-left="(50 + helm.throttle / 2) + '%'"/></div><span class="value figure"><span id="hud-throttle">{{helm.throttle}}</span>%</span></div>
+			<div class="axis"><span class="name">[[manifest.hud.right]]</span><div class="bar"><div id="hud-thrust-right" class="fired" data-style-transform="'scaleX(' + helm.thrustRight / 100 + ')'"/><div class="rest"/></div></div>
+			<div class="axis"><span class="name">[[manifest.hud.up]]</span><div class="bar"><div id="hud-thrust-up" class="fired" data-style-transform="'scaleX(' + helm.thrustUp / 100 + ')'"/><div class="rest"/></div></div>
+			<div class="axis"><span class="name">[[manifest.hud.heat]]</span><div class="bar"><div id="hud-heat" class="heat" data-style-transform="'scaleX(' + helm.engineWarmth + ')'"/></div></div>
+			<p id="hud-felt" data-class-hidden="!helm.felt"><span id="hud-gravity" class="value">{{helm.gravity | decimal(1)}}</span> g
+				<span data-if="helm.pressed == 'back'">[[manifest.hud.pressed.back]]</span><span data-if="helm.pressed == 'forward'">[[manifest.hud.pressed.forward]]</span><span data-if="helm.pressed == 'left'">[[manifest.hud.pressed.left]]</span><span data-if="helm.pressed == 'right'">[[manifest.hud.pressed.right]]</span><span data-if="helm.pressed == 'down'">[[manifest.hud.pressed.down]]</span><span data-if="helm.pressed == 'up'">[[manifest.hud.pressed.up]]</span></p>
+			<p><span id="hud-assist-on" data-if="helm.assist">[[manifest.helm.assistOn]]</span><span id="hud-assist-off" class="alert" data-if="!helm.assist">[[manifest.helm.assistOff]]</span></p>
+		</div>
+		<div id="hud-landing">
+			<div id="hud-limits" class="readings" data-if="helm.berth && helm.flown">
+				<p>[[manifest.hud.berth]] <span class="value">{{helm.distance | decimal(1)}}</span> m</p>
+				<div class="limit" data-class-unmet="!helm.across.met"><div class="lamp"/><span class="name">[[manifest.hud.across]]</span><span class="figure">{{helm.across.value | decimal(1)}} / {{helm.across.limit | decimal(1)}} m</span></div>
+				<div class="limit" data-class-unmet="!helm.height.met"><div class="lamp"/><span class="name">[[manifest.hud.height]]</span><span class="figure">{{helm.height.value | decimal(1)}} / {{helm.height.limit | decimal(1)}} m</span></div>
+				<div class="limit" data-class-unmet="!helm.top.met"><div class="lamp"/><span class="name">[[manifest.hud.top]]</span><span class="figure">{{helm.top.value | decimal(1)}} / {{helm.top.limit | decimal(1)}} °</span></div>
+				<div class="limit" data-class-unmet="!helm.nose.met"><div class="lamp"/><span class="name">[[manifest.hud.nose]]</span><span class="figure">{{helm.nose.value | decimal(1)}} / {{helm.nose.limit | decimal(1)}} °</span></div>
+				<div class="limit" data-class-unmet="!helm.closing.met"><div class="lamp"/><span class="name">[[manifest.hud.match]]</span><span class="figure">{{helm.closing.value | decimal(1)}} / {{helm.closing.limit | decimal(1)}} m/s</span></div>
+			</div>
+			<div id="hud-height" class="readings" data-if="helm.over" data-class-near="helm.low" data-class-danger="helm.hard">
+				<p>[[manifest.hud.below]]</p>
+				<p><span id="hud-above" class="metres">{{helm.above | decimal(1)}}</span> m</p>
+				<p id="hud-sinking"><span data-if="helm.sinking >= 0.05"><span class="value">{{helm.sinking | decimal(1)}}</span> m/s [[manifest.hud.closing]]</span><span data-if="helm.sinking <= -0.05"><span class="value">{{0 - helm.sinking | decimal(1)}}</span> m/s [[manifest.hud.opening]]</span><span data-if="helm.sinking > -0.05 && helm.sinking < 0.05"><span class="value">{{0 | decimal(1)}}</span> m/s</span></p>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

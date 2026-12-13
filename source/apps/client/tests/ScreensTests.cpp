@@ -1,12 +1,14 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <RmlUi/Core/Context.h>
@@ -15,11 +17,13 @@
 #include <RmlUi/Core/Input.h>
 
 #include <jettison/app/Fonts.h>
+#include <jettison/dock/Docks.h>
 #include <jettison/host/Session.h>
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
+#include <jettison/physics/Flight.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/ui/StringTable.h>
 #include <jettison/ui/UiSystem.h>
@@ -1016,7 +1020,7 @@ TEST_CASE("The client's texts name the inputs their controls are on, remapped or
 
 // The helm's HUD: taken from the travel screen, shown while the helm is held with the ship's speed and
 // the berth it holds, its limits met or not, in every language, and gone once the helm is left.
-TEST_CASE("The helm's HUD shows the ship's speed and berth while the player holds a helm")
+TEST_CASE("The helm's panel shows the ship's speed and berth while the player holds a helm")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =
 	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
@@ -1035,6 +1039,9 @@ TEST_CASE("The helm's HUD shows the ship's speed and berth while the player hold
 	};
 	REQUIRE(game.Press("provision"));
 	redraw();
+
+	// The HUD turned off, so the panel has the readings.
+	game.Control("hud", 1);
 	const Jettison::Ui::DocumentHandle helm = game.Document(ClientGame::kHelm);
 	CHECK_FALSE(ui.IsShown(helm));
 
@@ -1137,6 +1144,164 @@ TEST_CASE("The helm's HUD shows the ship's speed and berth while the player hold
 	CHECK_FALSE(game.Model()->AtHelm());
 	CHECK_FALSE(ui.IsShown(helm));
 	CHECK(ui.IsShown(travel));
+	CHECK(ui.Problems() == 0);
+}
+
+
+TEST_CASE("The HUD has the helm's readings over the view, apart in every language, and gives them back")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto element = [&](std::string_view id)
+	{ return ui.Context().GetRootElement()->GetElementById(std::string{id}); };
+	const auto shown = [&](std::string_view id)
+	{
+		const Rml::Element *pElement = element(id);
+		return pElement != nullptr && pElement->IsVisible(true);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	const Jettison::Ui::DocumentHandle hud = game.Document(ClientGame::kHud);
+	CHECK_FALSE(ui.IsShown(hud));
+	game.Show(ClientGame::kTravel);
+	REQUIRE(game.Press("take-helm"));
+	redraw();
+	REQUIRE(game.Model()->AtHelm());
+
+	// The HUD is not a screen to be shown as one.
+	game.Show(ClientGame::kHud);
+	CHECK(game.Shown() == ClientGame::kTravel);
+
+	// On from the start: the panel keeps its buttons alone. A screen over the view, or the setting
+	// turned off, takes it away and gives the panel its readings back.
+	const auto on = [&](bool expected)
+	{
+		redraw();
+		CHECK(ui.IsShown(hud) == expected);
+		CHECK(shown("helm-speed") == !expected);
+		CHECK(shown("undock"));
+	};
+	on(true);
+	REQUIRE(game.Press("turn-screen"));
+	on(false);
+	REQUIRE(game.Press("turn-screen"));
+	on(true);
+	game.Show(ClientGame::kControls);
+	redraw();
+	CHECK(shown("hud-setting"));
+	REQUIRE(game.Press("hud-turn"));
+	REQUIRE(game.Press("turn-screen"));
+	on(false);
+	REQUIRE(game.Press("hud-turn"));
+	on(true);
+
+	// Clamped, nothing is below it, no limit is to be met and no thrust is felt.
+	CHECK(ui.ElementText(hud, "hud-speed") == "0.0");
+	CHECK(ui.ElementText(hud, "hud-mass") == "4,000");
+	for (const std::string_view id :
+	     {"hud-height", "hud-limits", "hud-felt", "hud-hard", "hud-contact", "hud-repairs", "hud-owed",
+	      "hud-shield", "hud-auto-dock", "hud-drift", "hud-berth"})
+	{
+		CAPTURE(id);
+		CHECK_FALSE(shown(id));
+	}
+
+	// Let go of its pad and come down on it too fast, owing for the last time.
+	const entt::entity ship = game.Model()->ShipEntity();
+	entt::registry &registry = session->World().Registry();
+	REQUIRE(game.Press("undock"));
+	redraw();
+	for (int step = 0; step < 60 * 10 && registry.all_of<Jettison::Dock::Docking>(ship); ++step)
+		redraw();
+	REQUIRE_FALSE(registry.all_of<Jettison::Dock::Docking>(ship));
+	REQUIRE(game.Press("land"));
+	redraw();
+	Jettison::Physics::FlightControls down;
+	down.linear.y = -0.04f;
+	const Manifest::Client::HelmReadout &readout = game.Model()->Readout();
+	for (int step = 0; step < 60 * 20 && !(readout.hard && readout.low); ++step)
+	{
+		(void)game.Model()->Pilot(down);
+		redraw();
+	}
+	REQUIRE(readout.hard);
+	registry.emplace<Manifest::World::Damage>(ship, 900);
+	registry.emplace<Manifest::World::Arrears>(ship, 16'000);
+	registry.emplace<Manifest::World::HardContact>(ship, session->World().Clock().Step(), 6.0, 16'000);
+	redraw();
+	REQUIRE(readout.over);
+	CHECK(ui.ElementText(hud, "hud-above") == std::format("{:.1f}", readout.above));
+	CHECK(ui.ElementText(hud, "hud-contact") == "Hard contact at 6.0 m/s: 16,000 credits of repairs.");
+	CHECK(element("hud-height")->IsClassSet("danger"));
+	CHECK(element("hud-height")->IsClassSet("near"));
+
+	// Each group within the frame, and clear of the others and of the panels, with every reading shown.
+	struct Edges
+	{
+		float left, top, right, bottom;
+	};
+	const auto edges = [&](std::string_view id) -> Edges
+	{
+		Rml::Element *pElement = element(id);
+		REQUIRE(pElement != nullptr);
+		CHECK(pElement->IsVisible(true));
+		const Rml::Vector2f at = pElement->GetAbsoluteOffset(Rml::BoxArea::Border);
+		const Rml::Vector2f size = pElement->GetBox().GetSize(Rml::BoxArea::Border);
+		return {at.x, at.y, at.x + size.x, at.y + size.y};
+	};
+	constexpr std::array<std::string_view, 7> kGroups{
+	    "hud-stores", "hud-alerts", "hud-flight", "hud-limits", "hud-height", "helm", "flight"};
+	for (const auto &[width, height] :
+	     {std::pair{1280, 720}, std::pair{1920, 1080}, std::pair{2560, 1080}})
+	{
+		ui.SetSize(width, height);
+		for (const std::string_view language : {"fr", "de", "ja", "en"})
+		{
+			CAPTURE(width);
+			CAPTURE(language);
+			ui.SetLanguage(language);
+			ui.Update(0.0);
+			std::array<Edges, kGroups.size()> boxes{};
+			std::ranges::transform(kGroups, boxes.begin(), edges);
+			for (std::size_t one = 0; one < kGroups.size(); ++one)
+			{
+				CAPTURE(kGroups[one]);
+				CHECK(boxes[one].left >= 0.0f);
+				CHECK(boxes[one].top >= 0.0f);
+				CHECK(boxes[one].right <= static_cast<float>(width));
+				CHECK(boxes[one].bottom <= static_cast<float>(height));
+				for (std::size_t two = one + 1; two < kGroups.size(); ++two)
+				{
+					CAPTURE(kGroups[two]);
+					const bool apart =
+					    boxes[one].right <= boxes[two].left || boxes[two].right <= boxes[one].left ||
+					    boxes[one].bottom <= boxes[two].top || boxes[two].bottom <= boxes[one].top;
+					CHECK(apart);
+				}
+			}
+			CHECK(ui.Problems() == 0);
+		}
+	}
+
+	// The helm left, it goes.
+	registry.remove<Manifest::World::Damage, Manifest::World::Arrears, Manifest::World::HardContact>(
+	    ship);
+	REQUIRE(game.Press("leave-helm"));
+	redraw();
+	CHECK_FALSE(ui.IsShown(hud));
 	CHECK(ui.Problems() == 0);
 }
 

@@ -43,7 +43,7 @@ struct Switch
 };
 
 constexpr std::array kSwitches{
-    Switch{"invertPitch", &HelmSettings::invertPitch},
+    Switch{"hud", &HelmSettings::hud}, Switch{"invertPitch", &HelmSettings::invertPitch},
     Switch{"invertThrottle", &HelmSettings::invertThrottle}};
 
 // The throttle's mode, by its key and its two values.

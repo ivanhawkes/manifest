@@ -3,7 +3,10 @@
 
 #include <RmlUi/Core/Variant.h>
 
+#include <RmlUi/Core/Context.h>
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/trigonometric.hpp>
 
 #include <algorithm>
 #include <array>
@@ -50,12 +53,22 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 17> kScreens{
+constexpr std::array<std::string_view, 18> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
     ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls,
-    ClientGame::kFreight};
+    ClientGame::kFreight,  ClientGame::kHud};
+
+// Those laid beside the screen shown, not shown as one.
+constexpr std::array<std::string_view, 3> kPanels{
+    ClientGame::kFlight, ClientGame::kHelm, ClientGame::kHud};
+
+
+bool IsPanel(std::string_view screen)
+{
+	return std::ranges::find(kPanels, screen) != kPanels.end();
+}
 
 
 // The screen command's usage, naming every screen it shows.
@@ -94,6 +107,16 @@ constexpr double kSmokeLiftMetres = 30.0;
 // The most a frame moves the held throttle by: a stall of the window, a drag or a breakpoint, is not
 // a long press of its trigger.
 constexpr double kLongestFrameSeconds = 0.1;
+
+// How near the frame's edge a HUD's mark in sight may stand, and how far in from the frame's sides, top
+// and foot the arrows for those out of sight ride, clear of its readings, in dp (manifest.rcss).
+constexpr double kMarkMargin = 16.0;
+constexpr double kArrowSide = 48.0;
+constexpr double kArrowTop = 130.0;
+constexpr double kArrowBottom = 150.0;
+
+// How much further in the drift's arrow rides than the berth's, so one is not drawn over the other.
+constexpr double kArrowApart = 28.0;
 
 // A setpoint of -1 to 1 as the HUD's whole percent.
 constexpr float kPercent = 100.0f;
@@ -260,6 +283,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pData->Bind("screen", &m_screen);
 	m_pData->Bind("picker", &m_servers);
 	m_pData->Bind("helm", &m_helm);
+	m_pData->Bind("hud", &m_hud);
 	m_pData->Bind("controls", &m_controls);
 	m_pData->Bind("bindings", &m_bindings);
 	BindEvents(*m_pData);
@@ -768,6 +792,7 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	}
 
 	m_helmView.Update(shell, *m_model);
+	PlaceMarks(shell);
 }
 
 
@@ -782,6 +807,8 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	m_polledAt = now;
 	if (!m_model || !m_pilotInput || !m_helm.held)
 		return;
+	if (m_pilotInput->HudToggled(input))
+		Control("hud", 1);
 	if (m_helm.autoDocking)
 	{
 		if (m_pilotInput->DockToggled(input) || m_pilotInput->TakesBack(input))
@@ -1084,6 +1111,69 @@ void ClientGame::Present()
 			m_pUi->Show(Document(m_shown));
 		}
 	}
+
+	// The HUD, unless a screen is over the view: the panel has the readings then.
+	const bool hud = m_helm.held && m_controls.hud && !m_pUi->IsShown(Document(m_shown));
+	if (hud == m_hud.on)
+		return;
+	m_hud = {};
+	m_hud.on = hud;
+	m_pData->Changed("hud");
+	if (hud)
+		m_pUi->Show(Document(kHud));
+	else
+		m_pUi->Hide(Document(kHud));
+}
+
+
+void ClientGame::PlaceMarks(Jettison::App::Shell &shell)
+{
+	if (!m_hud.on)
+		return;
+	const entt::registry &scene = shell.Scene().Registry();
+	const entt::entity camera = shell.ActiveCamera();
+	HudView placed;
+	placed.on = true;
+	const auto *pose = scene.try_get<Jettison::Scene::CameraPoseComponent>(camera);
+	const auto *lens = scene.try_get<Jettison::Scene::CameraComponent>(camera);
+	const auto *pilot = scene.try_get<Jettison::Scene::PilotCameraComponent>(camera);
+	if (pose != nullptr && lens != nullptr && pilot != nullptr)
+	{
+		const double fov =
+		    pose->verticalFovDegrees > 0.0f ? pose->verticalFovDegrees : lens->verticalFovDegrees;
+		const Rml::Context &context = m_pUi->Context();
+		const Rml::Vector2i size = context.GetDimensions();
+		const double dp = context.GetDensityIndependentPixelRatio();
+		HudFrame frame{
+		    .size = {size.x, size.y},
+		    .tanHalfFov = std::tan(glm::radians(fov) / 2.0),
+		    .margin = kMarkMargin * dp,
+		    .side = kArrowSide * dp,
+		    .top = kArrowTop * dp,
+		    .bottom = kArrowBottom * dp};
+		const glm::dquat toCamera = glm::conjugate(pose->orientation);
+
+		// The berth where the station is shown, between its steps.
+		const auto *station =
+		    scene.valid(pilot->frame)
+		        ? scene.try_get<Jettison::Scene::WorldTransformComponent>(pilot->frame)
+		        : nullptr;
+		if (m_helm.berth && m_helm.flown && station != nullptr)
+			placed.berth = PlaceMark(
+			    toCamera *
+			        (glm::dvec3{station->matrix * glm::dvec4{m_helm.berthAt, 1.0}} - pose->position),
+			    frame, m_hud.berth);
+
+		frame.side += kArrowApart * dp;
+		frame.top += kArrowApart * dp;
+		frame.bottom += kArrowApart * dp;
+		if (MarksDrift(m_helm.speed, m_hud.drift.shown))
+			placed.drift = PlaceMark(toCamera * m_helm.drift, frame, m_hud.drift);
+	}
+	if (placed == m_hud)
+		return;
+	m_hud = placed;
+	m_pData->Changed("hud");
 }
 
 
@@ -1098,7 +1188,7 @@ void ClientGame::TurnScreen()
 
 void ClientGame::Show(std::string_view screen)
 {
-	if (m_pUi == nullptr || !m_documents.contains(screen) || screen == kFlight || screen == kHelm)
+	if (m_pUi == nullptr || !m_documents.contains(screen) || IsPanel(screen))
 		return;
 	if (screen == kServers)
 	{
@@ -1114,7 +1204,7 @@ void ClientGame::Show(std::string_view screen)
 		m_model->Accounts("list");
 	}
 	for (const auto &[name, document] : m_documents)
-		if (name != kFlight && name != kHelm && name != screen)
+		if (!IsPanel(name) && name != screen)
 			m_pUi->Hide(document);
 	m_pUi->Show(Document(screen));
 	m_shown = screen;
@@ -1147,7 +1237,7 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 		    if (arguments.size() != 1 || m_pUi == nullptr)
 			    throw std::runtime_error{"usage: read <element of the screen shown>"};
 		    std::string text = m_pUi->ElementText(Document(m_shown), arguments.front());
-		    for (const std::string_view panel : {kFlight, kHelm})
+		    for (const std::string_view panel : kPanels)
 			    if (text.empty() && m_pUi->IsShown(Document(panel)))
 				    text = m_pUi->ElementText(Document(panel), arguments.front());
 		    Jettison::Core::Log(
@@ -1160,6 +1250,12 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 	    "fixed view, either way, 0 to hold it; camera: list the views",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    { Camera(arguments); });
+	console.RegisterCommand(
+	    "fly",
+	    "fly <ahead> [right] [up] [pitch] [yaw] [roll]: hold the helm's controls so, each -1 to 1; fly "
+	    "off: give them back to the pilot's inputs",
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
+	    { FlyBy(arguments); });
 	console.RegisterCommand(
 	    "found",
 	    "found <company name> <ship name>: name your company and its ship and start trading, as the "
@@ -1179,6 +1275,30 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 			        std::format("found: refused, {}", Jettison::Reflect::EnumName(receipt.result))};
 		    Present();
 	    });
+}
+
+
+void ClientGame::FlyBy(std::span<const std::string> arguments)
+{
+	std::array<float, 6> demands{};
+	if (arguments.size() == 1 && arguments.front() == "off")
+	{
+		m_smokeControls.reset();
+		return;
+	}
+	if (arguments.empty() || arguments.size() > demands.size())
+		throw std::runtime_error{"usage: fly <ahead> [right] [up] [pitch] [yaw] [roll], or fly off"};
+	for (std::size_t each = 0; each < arguments.size(); ++each)
+	{
+		const std::optional<float> demand = Jettison::Core::ParseNumber<float>(arguments[each]);
+		if (!demand || !(std::abs(*demand) <= 1.0f))
+			throw std::runtime_error{
+			    std::format("fly: '{}' is not a demand of -1 to 1", arguments[each])};
+		demands[each] = *demand;
+	}
+	const auto [ahead, right, up, pitch, yaw, roll] = demands;
+	m_smokeControls =
+	    Jettison::Physics::FlightControls{.linear = {right, up, -ahead}, .angular = {pitch, yaw, roll}};
 }
 
 

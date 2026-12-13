@@ -54,6 +54,9 @@ holds the queued Codex module reviews.
 - **Done 2026-12-13 (lane C, `l105-flight-hud`, not yet merged):** [L102](kanban/03-done/graphical-client/p0-ft-l102-hull-damage-shown-to-the-pilot.md),
   a hard landing warned of, told and priced at the helm, and what a docked ship owes shown before it leaves. No saved state
   changed.
+- **Done 2026-12-13 (lane C, `l105-flight-hud`, not yet merged):** [L105](kanban/03-done/graphical-client/p0-ft-l105-a-flight-hud.md),
+  a HUD over the helm's view, with the height over what is below the ship and the engines' heat. No
+  simulation code changed.
 - **Done 2026-12-13 (lane C, `l101-text-names-the-bound-key`, not yet merged):** [L101](kanban/03-done/graphical-client/p0-ft-l101-the-texts-name-the-bound-keys.md),
   the client's texts name the input a control is on now, and the server suites read nothing of the user's
   (Jettison's J121). No simulation code changed.

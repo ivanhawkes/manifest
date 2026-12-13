@@ -20,6 +20,7 @@
 
 #include <manifest/client/Bindings.h>
 #include <manifest/client/HelmSettings.h>
+#include <manifest/client/HudMarks.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/client/ShipCameras.h>
@@ -278,6 +279,28 @@ void RegisterTypes()
 		    .Field<&HelmReadout::autoDocking>("autoDocking", kSaved)
 		    .Field<&HelmReadout::throttle>("throttle", kSaved)
 		    .Field<&HelmReadout::engineWarmth>("engineWarmth", kSaved)
+		    .Field<&HelmReadout::approach>("approach", kSaved)
+		    .Field<&HelmReadout::flown>("flown", kSaved)
+		    .Field<&HelmReadout::thrustRight>("thrustRight", kSaved)
+		    .Field<&HelmReadout::thrustUp>("thrustUp", kSaved)
+		    .Field<&HelmReadout::thrustAhead>("thrustAhead", kSaved)
+		    .Field<&HelmReadout::felt>("felt", kSaved)
+		    .Field<&HelmReadout::gravity>("gravity", kSaved)
+		    .Field<&HelmReadout::pressed>("pressed", kSaved)
+		    .Field<&HelmReadout::over>("over", kSaved)
+		    .Field<&HelmReadout::above>("above", kSaved)
+		    .Field<&HelmReadout::sinking>("sinking", kSaved)
+		    .Field<&HelmReadout::low>("low", kSaved)
+		    .Field<&HelmReadout::reactionMass>("reactionMass", kSaved)
+		    .Field<&HelmReadout::pellets>("pellets", kSaved)
+		    .Field<&HelmReadout::oxygenDays>("oxygenDays", kSaved)
+		    .Field<&HelmReadout::massLow>("massLow", kSaved)
+		    .Field<&HelmReadout::pelletsLow>("pelletsLow", kSaved)
+		    .Field<&HelmReadout::oxygenLow>("oxygenLow", kSaved)
+		    .Field<&HelmReadout::shielded>("shielded", kSaved)
+		    .Field<&HelmReadout::shieldFront>("shieldFront", kSaved)
+		    .Field<&HelmReadout::shieldSide>("shieldSide", kSaved)
+		    .Field<&HelmReadout::shieldRear>("shieldRear", kSaved)
 		    .Field<&HelmReadout::hard>("hard", kSaved)
 		    .Field<&HelmReadout::descent>("descent", kSaved)
 		    .Field<&HelmReadout::estimate>("estimate", kSaved)
@@ -286,7 +309,18 @@ void RegisterTypes()
 		    .Field<&HelmReadout::contactBill>("contactBill", kSaved)
 		    .Field<&HelmReadout::repairs>("repairs", kSaved)
 		    .Field<&HelmReadout::owed>("owed", kSaved);
+		RegisterType<HudMark>("Manifest.Client.HudMark")
+		    .Field<&HudMark::shown>("shown", kSaved)
+		    .Field<&HudMark::edge>("edge", kSaved)
+		    .Field<&HudMark::x>("x", kSaved)
+		    .Field<&HudMark::y>("y", kSaved)
+		    .Field<&HudMark::angle>("angle", kSaved);
+		RegisterType<HudView>("Manifest.Client.HudView")
+		    .Field<&HudView::on>("on", kSaved)
+		    .Field<&HudView::drift>("drift", kSaved)
+		    .Field<&HudView::berth>("berth", kSaved);
 		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
+		    .Field<&HelmSettings::hud>("hud", kSaved)
 		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)
 		    .Field<&HelmSettings::absoluteThrottle>("absoluteThrottle", kSaved)
 		    .Field<&HelmSettings::invertThrottle>("invertThrottle", kSaved)
@@ -748,11 +782,14 @@ void ClientModel::MakeReadout()
 		m_flying = false;
 		return;
 	}
-	m_readout =
-	    m_pPrediction
-	        ? ReadHelm(m_pPrediction->World(), m_pPrediction->Fleet(), ShipEntity(), StationEntity())
-	        : ReadHelm(*m_pWorld, m_services->fleet, ShipEntity(), StationEntity());
+	const Manifest::Travel::Fleet &fleet = m_pPrediction ? m_pPrediction->Fleet() : m_services->fleet;
+	m_readout = m_pPrediction ? ReadHelm(
+	                                m_pPrediction->World(), fleet, ShipEntity(), StationEntity(),
+	                                m_pPrediction->Near())
+	                          : ReadHelm(*m_pWorld, fleet, ShipEntity(), StationEntity());
 	readHull();
+	if (const Query::ShipView *pShip = Ship())
+		ReadStores(*pShip, fleet.Content(), m_readout);
 	m_readout.held = true;
 	m_readout.autoDocking = m_autoDocking;
 	m_readout.assist = !m_flying || m_flown.assist;

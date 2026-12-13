@@ -31,6 +31,7 @@ constexpr std::int32_t kLeftBumper = 4;
 constexpr std::int32_t kRightBumper = 5;
 constexpr std::int32_t kBack = 6;
 constexpr std::int32_t kDpadUp = 11;
+constexpr std::int32_t kDpadRight = 12;
 constexpr std::int32_t kDpadDown = 13;
 constexpr std::int32_t kDpadLeft = 14;
 
@@ -84,6 +85,7 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 	m_assist = input.DefineAction("helm_assist", ActionType::Button);
 	m_view = input.DefineAction("helm_view", ActionType::Button);
 	m_dock = input.DefineAction("helm_dock", ActionType::Button);
+	m_hud = input.DefineAction("helm_hud", ActionType::Button);
 	const std::string context{kContext};
 	input.DefineContext(context);
 
@@ -117,6 +119,8 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 	input.Bind(context, m_dock, Binding{Character('g')});
 	input.Bind(context, m_dock, Binding{Pad(kButtonX)});
 	input.Bind(context, m_dock, Binding{Button(kHotas, kDockButton)});
+	input.Bind(context, m_hud, Binding{Character('h')});
+	input.Bind(context, m_hud, Binding{Pad(kDpadRight)});
 }
 
 

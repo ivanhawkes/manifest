@@ -47,7 +47,7 @@ at `52c1102d^`, `DressStation`, `Paint`, `Floodlights` and `ShowPadStates` in
   the ship. The frame's cost is measured at the largest station, on the GPU and lavapipe.
 - The plating is a material, not geometry: the engine's `mesh_triplanar` textures a box by its metres with no texture
   coordinates. Coarse detail must carry at 500 m and fine detail appear near the deck, with no shimmer in between.
-- The HUD's berth mark ([L105](p0-ft-l105-a-flight-hud.md)) and the pad's number agree.
+- The HUD's berth mark ([L105](../../03-done/graphical-client/p0-ft-l105-a-flight-hud.md)) and the pad's number agree.
 - Tests: each berth of each layout has one pad at its place, way and size; the lamps for each state; the plate's height
   against a ship at rest. By eye: captures at 2 km, 200 m, 30 m and at rest, in sunlight and in shadow.
 

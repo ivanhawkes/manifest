@@ -106,6 +106,7 @@ TEST_CASE("The table lists each way of an axis on the input that pushes it, by i
 	CHECK(on("pitchDown", InputColumn::Gamepad) == Inputs{{kLeftY, -1}});
 	CHECK(on("rollLeft", InputColumn::Gamepad) == Inputs{{kLeftX, -1}});
 	CHECK(on("dock", InputColumn::Joystick) == Inputs{{Button(0, 3), 1}});
+	CHECK(on("hud", InputColumn::Keyboard) == Inputs{{Character('h'), 1}});
 
 	// A vector's four ways are four rows.
 	CHECK(on("cameraLeft", InputColumn::Keyboard) == Inputs{{Character('a'), 1}});

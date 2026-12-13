@@ -22,7 +22,7 @@ The user's direction, 2026-12-13, for after the flight HUD. Not yet planned in d
 **Done when** a pilot in the cockpit of the starter flies, docks and reads a warning by the cabin's instruments alone,
 with the HUD off.
 
-**Must complete first:** [L105](p0-ft-l105-a-flight-hud.md), whose readings these show, and
+**Must complete first:** [L105](../../03-done/graphical-client/p0-ft-l105-a-flight-hud.md), whose readings these show, and
 [L104](p0-ft-l104-ship-models.md), whose starter has the cockpit. A cabin's inside is to be modelled.
 
 **What the engine lacks:** a UI document drawn to a texture on a model's surface, which is
