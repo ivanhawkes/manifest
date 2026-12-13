@@ -49,9 +49,11 @@ Asked for by the user on 2026-12-13, beside the pads and the deck's surface
 - **Buggies are for show:** presentation's alone, worked out from the world's clock and what is docked, so nothing is
   saved, hashed or sent, and two players see much the same. They are not collided with, and one under a landing ship gets
   out of the way. Cargo moves as it does today, and the buggies follow it.
-- **Poles are the engine's first:** a platform's layout gains fixtures it collides with, provisioned in Jettison with its
-  own test, and their places come from the one function that draws them, so what is seen is what is hit. Check the docks'
-  ways in and out and a neighbouring pad's largest hull against them.
+- **Poles need nothing new of the engine:** a thin box among a layout's decks is already collided with, counted in a pad's
+  headroom and flown round by the docks. Jettison's dock suite proves it (2026-12-13): a pad's largest hull lands and
+  leaves between poles 3 m out from its edges, from four sides, and a skiff flown into one at 6 m/s is stopped. Manifest
+  adds the boxes to each layout as its content is loaded, from the one function that says where to draw them, so what is
+  seen is what is hit; every layout's pads are then flown to and from in its own tests.
 - **The server and the client's prediction** build the same shape. A pinned hash may move with the poles: show that it is
   the shape alone before moving one.
 - Their cost is measured at the largest station, on the GPU and lavapipe, and the physics step's with its poles.
