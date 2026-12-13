@@ -364,7 +364,7 @@ brokers:
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
 - A tote is too coarse for the densest goods: gold never trades until cases land
   ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
-- Freight contracts have no console verb, query or client screen yet, no NPC bids on them, and the goods
+- Freight contracts have no NPC bids on them, and the goods
   they carry cannot be lost to anything but a default (cargo loss and insurance are
   [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
 - Consignment's fee is the tuning's one rate, not the

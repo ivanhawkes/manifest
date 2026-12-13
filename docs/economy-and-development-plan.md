@@ -206,7 +206,7 @@ ship gets work without the capital to buy cargo. Built 2026-12-12 as
   region's place, so posting, bidding, the bond, delivery windows and their bounds are the tender tuning's; the
   carrier needs the tender's bond rate of its fee, never the goods' price; a failed delivery forfeits the bond's
   share to the shipper and returns the goods to the origin.
-- **Open:** a console verb, a query and a client screen for freight; NPC carriers bidding on it; a carrier's
+- **Open:** NPC carriers bidding on it; a carrier's
   own rates posted ahead of a bid; cargo lost in carriage (insurance is [L23](#l23-cargo-insurance)).
 
 ### L19 Warehouse receipts
