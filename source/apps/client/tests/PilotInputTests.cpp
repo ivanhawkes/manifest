@@ -55,8 +55,8 @@ constexpr int kHalfLow = 62;
 constexpr int kHalfHigh = 65;
 
 // A trigger at rest, half way and pressed home.
-constexpr float kRest = -1.0f;
-constexpr float kHalfway = 0.0f;
+constexpr float kRest = 0.0f;
+constexpr float kHalfway = 0.5f;
 constexpr float kHome = 1.0f;
 
 // A frame of the fake clock, and the default ramp's whole range.
@@ -222,12 +222,6 @@ TEST_CASE("A keyboard and a gamepad strafe and climb alike, and a stick's rest s
 	const int half = stick.Flown().angular[0];
 	CHECK(half >= -kHalfHigh);
 	CHECK(half <= -kHalfLow);
-
-	// No gamepad, its triggers read as 0 by GLFW, moves nothing.
-	Fixture none;
-	none.input.SetAxis(kL2, 0.0f);
-	none.input.SetAxis(kR2, 0.0f);
-	CHECK(none.Throttle(kRamp) == 0.0f);
 }
 
 

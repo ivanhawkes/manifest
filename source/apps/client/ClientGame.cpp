@@ -29,6 +29,7 @@
 #include <jettison/core/Text.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/input/Actions.h>
+#include <jettison/input/InputCode.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SaveGame.h>
@@ -174,6 +175,49 @@ std::optional<std::int64_t> Number(Arguments arguments)
 }
 
 
+// The column's word in the screen's events and its texts' keys.
+constexpr std::array<std::pair<std::string_view, InputColumn>, 3> kColumns{
+    {{"keyboard", InputColumn::Keyboard},
+     {"gamepad", InputColumn::Gamepad},
+     {"joystick", InputColumn::Joystick}}};
+
+
+// An input in the player's words: a letter, a digit or an F-key as itself, the rest by its name in the
+// settings (Key.Space), a stick's with the way it is pushed. A joystick's are numbered as the settings
+// and the console number them.
+std::string InputName(
+    const Jettison::Ui::StringTable &strings, const Jettison::Input::HeardInput &heard)
+{
+	using Jettison::Input::Device;
+	using Jettison::Input::Keys::F1;
+	using Jettison::Input::Keys::Keypad0;
+	constexpr std::int32_t kDigits = 10;
+	const Jettison::Input::InputCode input = heard.input;
+	const int joystick = input.joystick + 1;
+	if (input.device == Device::JoystickAxis)
+		return strings.Format("manifest.input.joystickAxis", joystick, input.code);
+	if (input.device == Device::JoystickButton)
+		return strings.Format("manifest.input.joystickButton", joystick, input.code);
+	if (input.device == Device::Keyboard)
+	{
+		if ((input.code >= 'A' && input.code <= 'Z') || (input.code >= '0' && input.code <= '9'))
+			return std::string(1, static_cast<char>(input.code));
+		if (input.code >= F1.code && input.code < F1.code + Jettison::Input::Keys::kFunctionKeys)
+			return std::format("F{}", input.code - F1.code + 1);
+		if (input.code >= Keypad0.code && input.code < Keypad0.code + kDigits)
+			return strings.Format("manifest.input.keypadDigit", input.code - Keypad0.code);
+	}
+	std::string key = "manifest.input." + Jettison::Input::FormatInput(input);
+	if (IsTwoWay(input))
+		key += heard.direction > 0 ? "Plus" : "Minus";
+	if (const std::optional<std::string_view> name = strings.Find(key))
+		return std::string{*name};
+
+	// A key or button GLFW numbers and names no more than that.
+	return strings.Format("manifest.input.numbered", input.code);
+}
+
+
 // What a prediction has done to its world outside a step: gone back to a Flight's step, or joined at
 // one.
 std::uint64_t Changes(const Prediction &prediction)
@@ -208,7 +252,14 @@ void ClientGame::Register(Jettison::App::Shell &shell)
 	RegisterTypes();
 
 	// Before the shell reads the player's bindings, which rebind the pilot's actions among the rest.
-	m_pilotInput.emplace(shell.Input());
+	UseInput(shell.Input());
+}
+
+
+void ClientGame::UseInput(Jettison::Input::InputSystem &input)
+{
+	m_pInput = &input;
+	m_pilotInput.emplace(input);
 }
 
 
@@ -240,6 +291,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pData->Bind("picker", &m_servers);
 	m_pData->Bind("helm", &m_helm);
 	m_pData->Bind("controls", &m_controls);
+	m_pData->Bind("bindings", &m_bindings);
 	BindEvents(*m_pData);
 	for (const std::string_view screen : kScreens)
 		m_documents.emplace(screen, ui.LoadDocument(std::format("ui/manifest/{}.rml", screen)));
@@ -311,6 +363,17 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 			    EnterControl();
 	    });
 	data.BindEvent("enterControl", [this](Arguments) { EnterControl(); });
+	data.BindEvent(
+	    "listenFor",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    ListenFor(Text(arguments), Text(arguments.subspan(1)));
+	    });
+	data.BindEvent("stopListening", [this](Arguments) { StopListening(); });
+	data.BindEvent("resetBinding", [this](Arguments arguments) { ResetBinding(Text(arguments)); });
+	data.BindEvent("resetBindings", [this](Arguments) { ResetBindings(); });
 	data.BindEvent("turnScreen", [this](Arguments) { TurnScreen(); });
 	data.BindEvent("changeView", [this](Arguments) { m_helmView.TurnView(); });
 
@@ -740,6 +803,7 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 
 void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell & /*shell*/)
 {
+	HearBinding();
 	const auto now = std::chrono::steady_clock::now();
 	const double seconds =
 	    m_polledAt
@@ -801,18 +865,150 @@ void ClientGame::KeepControls()
 	m_pData->Changed("controls");
 	if (m_pilotInput)
 		m_pilotInput->SetSettings(m_controls);
+	if (m_pShell != nullptr)
+		WriteHelmSettings(m_pShell->UserSettings(), m_controls);
+	SaveControls();
+}
+
+
+void ClientGame::SaveControls()
+{
 	if (m_pShell == nullptr)
 		return;
 	try
 	{
-		WriteHelmSettings(m_pShell->UserSettings(), m_controls);
 		m_pShell->SaveSettings();
 	}
 	catch (const std::exception &error)
 	{
 		Jettison::Core::Log(
-		    Jettison::Core::Severity::Warning, kClient, "The helm's settings are not saved: {}",
+		    Jettison::Core::Severity::Warning, kClient, "The controls' settings are not saved: {}",
 		    error.what());
+	}
+}
+
+
+void ClientGame::ListenFor(std::string_view control, std::string_view column)
+{
+	const auto found = std::ranges::find(kColumns, column, [](const auto &each) { return each.first; });
+	const PlayerControl *pControl = FindControl(control);
+	if (m_pInput == nullptr || pControl == nullptr || found == kColumns.end())
+		return;
+	m_pListening = pControl;
+	m_listeningColumn = found->second;
+	m_pChanged = nullptr;
+	m_pInput->Listen();
+}
+
+
+void ClientGame::StopListening()
+{
+	if (m_pListening == nullptr)
+		return;
+	m_pListening = nullptr;
+	m_pInput->StopListening();
+}
+
+
+void ClientGame::HearBinding()
+{
+	if (m_pListening == nullptr)
+		return;
+	if (!m_pUi->IsShown(Document(kControls)))
+	{
+		StopListening();
+		return;
+	}
+	const std::optional<Jettison::Input::HeardInput> heard = m_pInput->TakeHeard();
+	if (!heard)
+		return;
+	if (heard->input == Jettison::Input::Keys::Escape)
+	{
+		StopListening();
+		return;
+	}
+	if (!Takes(*m_pListening, m_listeningColumn, *heard))
+	{
+		m_pInput->Listen();
+		return;
+	}
+	m_lost = AssignInput(*m_pInput, *m_pListening, *heard);
+	m_pChanged = std::exchange(m_pListening, nullptr);
+	SaveControls();
+}
+
+
+void ClientGame::ResetBinding(std::string_view control)
+{
+	const PlayerControl *pControl = FindControl(control);
+	if (m_pInput == nullptr || pControl == nullptr)
+		return;
+	StopListening();
+	m_lost = ResetControl(*m_pInput, *pControl);
+	m_pChanged = pControl;
+	SaveControls();
+}
+
+
+void ClientGame::ResetBindings()
+{
+	if (m_pInput == nullptr)
+		return;
+	StopListening();
+	ResetControls(*m_pInput);
+	m_pChanged = nullptr;
+	SaveControls();
+}
+
+
+void ClientGame::ListBindings()
+{
+	if (m_pInput == nullptr || m_shown != kControls)
+		return;
+	const Jettison::Ui::StringTable &strings = m_pUi->Strings();
+	const auto name = [&](const PlayerControl &control)
+	{
+		return std::string{
+		    strings.Text(std::format("manifest.controls.action.{}", ControlName(control, m_controls)))};
+	};
+	const auto cell = [&](const PlayerControl &control, InputColumn column) -> std::string
+	{
+		if (&control == m_pListening && column == m_listeningColumn)
+		{
+			// A button control takes no stick.
+			const auto found =
+			    std::ranges::find(kColumns, column, [](const auto &each) { return each.second; });
+			const bool button = control.direction == 0 && column != InputColumn::Keyboard;
+			return std::string{strings.Text(
+			    std::format("manifest.controls.press.{}", button ? "button" : found->first))};
+		}
+		const auto inputs = InputsOf(*m_pInput, control, column);
+		if (inputs.empty())
+			return "-";
+		return Jettison::Core::Join(
+		    inputs, ", ", [&](const auto &input) { return InputName(strings, input); });
+	};
+	BindingScreen screen;
+	for (const PlayerControl &control : Controls())
+	{
+		BindingRow row;
+		row.id = control.id;
+		row.name = name(control);
+		row.keyboard = cell(control, InputColumn::Keyboard);
+		row.gamepad = cell(control, InputColumn::Gamepad);
+		row.joystick = cell(control, InputColumn::Joystick);
+		row.listening = &control == m_pListening;
+		if (&control == m_pChanged && !m_lost.empty())
+			row.note = strings.Format(
+			    "manifest.controls.taken",
+			    Jettison::Core::Join(
+			        m_lost, ", ", [&](const PlayerControl *pLost) { return name(*pLost); }));
+		screen.rows.push_back(std::move(row));
+	}
+	if (screen != m_bindings)
+	{
+		m_bindings = std::move(screen);
+		m_pData->Changed("bindings");
 	}
 }
 
@@ -857,6 +1053,8 @@ void ClientGame::Present()
 		m_screen = std::move(screen);
 		m_pData->Changed("screen");
 	}
+
+	ListBindings();
 
 	// The start screen gives way to the company's once the player has a company.
 	if (m_screen.provisioned && m_shown == kStart)

@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
@@ -14,6 +16,8 @@
 
 #include <jettison/app/Fonts.h>
 #include <jettison/host/Session.h>
+#include <jettison/input/Actions.h>
+#include <jettison/input/InputCode.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
 #include <jettison/sim/SimWorld.h>
@@ -780,6 +784,152 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 		ui.Update(0.0);
 		CHECK(ui.IsShown(market));
 		CHECK(ui.ElementText(market, "report-bought-" + index).find(bought) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
+// The controls screen's table of inputs, in every language: a cell pressed listens, the input fed is
+// its control's from then on, Escape gives it up, and each is put back to its defaults.
+TEST_CASE("The controls screen lists each control's inputs and remaps one by pressing the new input")
+{
+	using Jettison::Input::ActionType;
+	using Jettison::Input::Device;
+	using Jettison::Input::InputCode;
+	using Jettison::Input::Keys::Character;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+
+	// The shell's input as the client finds it, on a frame of the shell's own.
+	Jettison::Input::InputSystem input;
+	input.DefineContext("shell");
+	const Jettison::Input::ActionId quickSave = input.DefineAction("quicksave", ActionType::Button);
+	input.Bind("shell", quickSave, {Jettison::Input::Keys::F5});
+	input.Bind(
+	    "shell", input.DefineAction("quickload", ActionType::Button), {Jettison::Input::Keys::F9});
+	input.Bind("shell", input.DefineAction("toggle_saves", ActionType::Button), {Character('l')});
+	input.PushContext("shell");
+	ClientGame game{session->GetGame()};
+	game.UseInput(input);
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	game.Show(ClientGame::kControls);
+	const auto frame = [&]
+	{
+		input.Poll();
+		game.HearBinding();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto text = [&](std::string_view element)
+	{ return ui.ElementText(game.Document(ClientGame::kControls), element); };
+	const auto press = [&](std::string_view element)
+	{
+		REQUIRE(game.Press(element));
+		frame();
+	};
+	const auto feed = [&](InputCode code, bool down)
+	{
+		input.SetButton(code, down);
+		frame();
+	};
+	constexpr InputCode kCross{Device::GamepadButton, 0};
+	constexpr InputCode kL2{Device::GamepadAxis, 4};
+	feed(kCross, false);
+	CHECK(text("bind-throttleUp-keyboard") == "W");
+	CHECK(text("bind-throttleUp-gamepad") == "RT / R2");
+	CHECK(text("bind-throttleUp-joystick") == "-");
+	CHECK(text("bind-pitchDown-gamepad") == "Left stick up");
+	CHECK(text("bind-throttleLever-joystick") == "Joystick 1 axis 2");
+	CHECK(text("bind-dock-joystick") == "Joystick 1 button 3");
+	CHECK(text("bind-quickSave-keyboard") == "F5");
+
+	// Another device's input is passed over and the cell listens on; its own is taken, from the
+	// control that had it, and the row says so.
+	press("bind-assist-gamepad");
+	CHECK(text("bind-assist-gamepad") == "Press a button...");
+	input.SetButton(Character('t'), false);
+	frame();
+	feed(Character('t'), true);
+	CHECK(text("bind-assist-gamepad") == "Press a button...");
+	input.SetAxis(kL2, 0.0f);
+	frame();
+	input.SetAxis(kL2, 1.0f);
+	frame();
+	CHECK(text("bind-assist-gamepad") == "LT / L2");
+	CHECK(text("bind-throttleDown-gamepad") == "-");
+	CHECK(text("bind-assist-note") == "Taken from: Throttle down");
+	input.SetAxis(kL2, 0.0f);
+
+	// Escape gives up, and so does Cancel: the cell is as it was and the input does its own again.
+	input.SetButton(Jettison::Input::Keys::Escape, false);
+	press("bind-view-keyboard");
+	feed(Jettison::Input::Keys::Escape, true);
+	CHECK(text("bind-view-keyboard") == "V");
+	CHECK_FALSE(input.Listening());
+	press("bind-view-keyboard");
+	press("bind-view-cancel");
+	CHECK(text("bind-view-keyboard") == "V");
+	CHECK_FALSE(input.Listening());
+
+	// The key heard saves nothing as it is put on the quick save, and does when next pressed.
+	input.SetButton(Jettison::Input::Keys::F6, false);
+	press("bind-quickSave-keyboard");
+	feed(Jettison::Input::Keys::F6, true);
+	CHECK(text("bind-quickSave-keyboard") == "F6");
+	CHECK_FALSE(input.WasPressedThisFrame(quickSave));
+	frame();
+	CHECK_FALSE(input.WasPressedThisFrame(quickSave));
+	feed(Jettison::Input::Keys::F6, false);
+	feed(Jettison::Input::Keys::F6, true);
+	CHECK(input.WasPressedThisFrame(quickSave));
+
+	// One put back takes its default from the control that has it; then every one.
+	press("bind-throttleUp-reset");
+	CHECK(text("bind-throttleDown-gamepad") == "LT / L2");
+	CHECK(text("bind-assist-gamepad") == "-");
+	press("bind-reset-all");
+	CHECK(text("bind-assist-gamepad") == "Y / Triangle");
+	CHECK(text("bind-quickSave-keyboard") == "F5");
+
+	// The screen put away stops the listening.
+	press("bind-view-keyboard");
+	game.Show(ClientGame::kStart);
+	frame();
+	CHECK_FALSE(input.Listening());
+	game.Show(ClientGame::kControls);
+
+	for (const std::string_view language : {"en", "fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+
+		// Every key and gamepad input the engine names has the player's name for it.
+		for (const auto &[device, first, last] :
+		     {std::tuple{Device::Keyboard, 32, 348}, std::tuple{Device::GamepadButton, 0, 14}})
+			for (std::int32_t code = first; code <= last; ++code)
+			{
+				const std::string name = Jettison::Input::FormatInput({device, code});
+				CAPTURE(name);
+				constexpr std::size_t kLongestOwnName = 7; // Key.F25; a letter's or digit's is shorter.
+				const bool own = name.size() <= kLongestOwnName && device == Device::Keyboard &&
+				                 name != "Key.Tab" && name != "Key.End" && name != "Key.Up";
+				const bool digit = name.starts_with("Key.Keypad") && name.size() == 11;
+				if (!own && !digit && name.find('#') == std::string::npos)
+					CHECK(ui.Strings().Find("manifest.input." + name));
+			}
+		press("bind-liftUp-joystick");
+		CHECK(text("bind-liftUp-joystick") == ui.Strings().Text("manifest.controls.press.joystick"));
+		press("bind-liftUp-cancel");
+		press("bind-view-keyboard");
+		feed(Character('g'), false);
+		feed(Character('g'), true);
+		CHECK_FALSE(text("bind-view-note").empty());
+		feed(Character('g'), false);
+		press("bind-reset-all");
 		CHECK(ui.Problems() == 0);
 	}
 }

@@ -18,6 +18,7 @@
 #include <jettison/sim/Controller.h>
 #include <jettison/time/FixedStep.h>
 
+#include <manifest/client/Bindings.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
 #include <manifest/client/ServerPicker.h>
@@ -284,6 +285,16 @@ void RegisterTypes()
 		    .Field<&HelmSettings::thrustScale>("thrustScale", kSaved)
 		    .Field<&HelmSettings::deadZone>("deadZone", kSaved)
 		    .Field<&HelmSettings::curve>("curve", kSaved);
+		RegisterType<BindingRow>("Manifest.Client.BindingRow")
+		    .Field<&BindingRow::id>("id", kSaved)
+		    .Field<&BindingRow::name>("name", kSaved)
+		    .Field<&BindingRow::keyboard>("keyboard", kSaved)
+		    .Field<&BindingRow::gamepad>("gamepad", kSaved)
+		    .Field<&BindingRow::joystick>("joystick", kSaved)
+		    .Field<&BindingRow::note>("note", kSaved)
+		    .Field<&BindingRow::listening>("listening", kSaved);
+		RegisterType<BindingScreen>("Manifest.Client.BindingScreen")
+		    .Field<&BindingScreen::rows>("rows", kSaved);
 		RegisterType<FixedView>("Manifest.Client.FixedView")
 		    .Field<&FixedView::name>("name", kSaved)
 		    .Field<&FixedView::eye>("eye", kSaved)

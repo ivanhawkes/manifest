@@ -14,8 +14,8 @@ namespace Manifest::Client
 // the client pushes with Shell::SetGameContext while the player holds a helm, so the keys that move
 // the screens fly the ship instead. Defaults for a keyboard, a gamepad (GLFW's mapping: a PS5
 // controller's Cross, Circle, Square and Triangle are A, B, X and Y, its Create button back) and a
-// HOTAS, every one rebindable (Jettison::Input::InputSystem::Rebind) and saved in the player's
-// settings, a HOTAS's joysticks named by their devices.
+// HOTAS, every one remapped on the controls screen (Bindings.h) and saved in the player's settings, a
+// HOTAS's joysticks named by their devices.
 //
 //   action             keyboard      gamepad              joystick 1, a HOTAS's stick
 //   throttle_ramp      W / S         R2 / L2              -

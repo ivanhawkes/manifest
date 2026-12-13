@@ -8,6 +8,7 @@ manifest_add_module(client_model
 		host
 		remote
 	HEADERS
+		include/manifest/client/Bindings.h
 		include/manifest/client/ClientModel.h
 		include/manifest/client/HelmReadout.h
 		include/manifest/client/HelmSettings.h
@@ -16,6 +17,7 @@ manifest_add_module(client_model
 		include/manifest/client/ServerPicker.h
 		include/manifest/client/ShipCameras.h
 	SOURCES
+		src/Bindings.cpp
 		src/ClientModel.cpp
 		src/HelmReadout.cpp
 		src/HelmSettings.cpp
@@ -24,6 +26,7 @@ manifest_add_module(client_model
 		src/ServerPicker.cpp
 		src/ShipCameras.cpp
 	TESTS
+		tests/BindingsTests.cpp
 		tests/ClientModelTests.cpp
 		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp

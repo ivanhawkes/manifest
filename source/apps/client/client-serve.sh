@@ -98,7 +98,8 @@ stop
 serve
 play second --run '@2s read server-0' --run '@2s press connect-0' --run '@10s read ship-0' \
   --run '@10s screen market' --run '@10s read held-0' --run '@10s screen controls' \
-  --run '@10s read invertPitch' --run '@10s press rampSeconds-more' --run '@11s screen travel' \
+  --run '@10s read invertPitch' --run '@10s press rampSeconds-more' --run '@11s read bind-view-keyboard' \
+  --run '@11s screen travel' \
   --run '@11s press take-helm' --run '@12s read helm-assist-on' --run '@12s read helm-speed' \
   --run '@12s press undock' --run '@12s quit'
 grep -q 'servers server-0: Local$' "$work/second.log" || fail 'the picker does not list the saved server'
@@ -108,6 +109,8 @@ grep -q 'controls invertPitch: <span data-if="controls.invertPitch">on' "$work/s
 # Written again by the second run, whose shell writes only the bindings it read.
 grep -q 'rampSeconds: 2.1$' "$settings" || fail 'the second run did not write its settings'
 grep -q 'helm_view: Key.B$' "$settings" || fail 'the control bound is not read again'
+grep -q 'controls bind-view-keyboard: B$' "$work/second.log" \
+  || fail 'the controls screen does not show the control bound'
 grep -q 'company ship-0: Long Shot$' "$work/second.log" || fail 'the ship lost its name in the restart'
 grep -q 'travel helm-assist-on: Flight assist: on$' "$work/second.log" || fail 'the helm is not shown'
 grep -qE 'travel helm-speed: [0-9]+\.[0-9]$' "$work/second.log" || fail 'the HUD reads no speed'

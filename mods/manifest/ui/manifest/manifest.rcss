@@ -100,6 +100,25 @@ td.setting {
 	width: 420dp;
 }
 
+/* The controls screen's table of inputs: the control, its three cells and its button. */
+td.control {
+	width: 215dp;
+}
+
+td.input {
+	width: 170dp;
+}
+
+button.input {
+	display: block;
+	margin-left: 0dp;
+	text-align: center;
+}
+
+td.reset {
+	width: 115dp;
+}
+
 #status {
 	margin-top: 8dp;
 }

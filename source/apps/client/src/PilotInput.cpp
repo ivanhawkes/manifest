@@ -35,11 +35,6 @@ constexpr std::int32_t kDpadUp = 11;
 constexpr std::int32_t kDpadDown = 13;
 constexpr std::int32_t kDpadLeft = 14;
 
-// A trigger reads -1 at rest and 1 pressed home: half the one less half the other is how far the
-// first is pressed past the second, 0 to 1 of its travel, and nothing with both at rest, or with no
-// gamepad, when GLFW reads both as 0.
-constexpr float kTriggerScale = 0.5f;
-
 // A HOTAS's raw axes and buttons on the first joystick, as GLFW numbers them: the stick's X and Y, the
 // throttle and the twist.
 constexpr std::uint8_t kHotas = 0;
@@ -95,7 +90,7 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 
 	// The dead zone and the curve are the settings', applied as the actions are read.
 	input.Bind(context, m_ramp, {Character('w'), Character('s')});
-	input.Bind(context, m_ramp, {Stick(kRightTrigger), Stick(kLeftTrigger), kTriggerScale});
+	input.Bind(context, m_ramp, {Stick(kRightTrigger), Stick(kLeftTrigger)});
 	input.Bind(context, m_throttle, {Axis(kHotas, kThrottle), {}, kForwardScale});
 	input.Bind(context, m_stepUp, Binding{Pad(kDpadUp)});
 	input.Bind(context, m_stepDown, Binding{Pad(kDpadDown)});

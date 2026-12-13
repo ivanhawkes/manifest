@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <jettison/app/Game.h>
 #include <jettison/host/Session.h>
@@ -18,6 +19,7 @@
 
 #include <jettison/physics/Flight.h>
 
+#include <manifest/client/Bindings.h>
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
@@ -123,6 +125,14 @@ class ClientGame final : public Jettison::App::Game
 	void TypeControl(std::string name, std::string typed);
 	void EnterControl();
 
+	// The input system whose bindings the controls screen lists and changes, the helm's actions defined
+	// on it: the shell's, or with no shell a test's, which has the shell's save actions too.
+	void UseInput(Jettison::Input::InputSystem &input);
+
+	// What the controls screen listens for, taken once the frame's input is polled: the control is put
+	// on it and the player's settings saved. Escape, or the screen put away, stops the listening.
+	void HearBinding();
+
 	// A click on the element of the screen shown, or of the flight panel or the helm's; false for none.
 	bool Press(std::string_view element);
 
@@ -167,6 +177,21 @@ class ClientGame final : public Jettison::App::Game
 
 	// The helm's settings as they now are, shown, flown by and saved in the player's settings.
 	void KeepControls();
+
+	// The player's settings written, the bindings among them; a failure is logged.
+	void SaveControls();
+
+	// The controls screen's table of inputs: a cell pressed, which listens for its input, that given
+	// up, a control or every one put back to its defaults, and the rows made again.
+	void ListenFor(std::string_view control, std::string_view column);
+
+	void StopListening();
+
+	void ResetBinding(std::string_view control);
+
+	void ResetBindings();
+
+	void ListBindings();
 
 	// The server picker's actions, each refusal shown in its status line, and a connection it made
 	// taken once welcomed or dropped once refused, the world here played again.
@@ -233,6 +258,15 @@ class ClientGame final : public Jettison::App::Game
 	// last read, which the held throttle moves by.
 	HelmSettings m_controls;
 	Jettison::App::Shell *m_pShell{nullptr};
+
+	// The table of inputs: what it shows, the cell listening, if one is, and the control last changed
+	// with those it took its inputs from.
+	Jettison::Input::InputSystem *m_pInput{nullptr};
+	BindingScreen m_bindings;
+	const PlayerControl *m_pListening{nullptr};
+	InputColumn m_listeningColumn{InputColumn::Keyboard};
+	const PlayerControl *m_pChanged{nullptr};
+	std::vector<const PlayerControl *> m_lost;
 
 	// A setting's box typed in and not yet entered: the setting's name and its text.
 	std::optional<std::pair<std::string, std::string>> m_typedControl;

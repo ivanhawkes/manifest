@@ -5,7 +5,8 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The controls screen (docs/client.md, "The helm"): the helm's settings, each changed at a press, or
-     typed into its box, and kept in the player's settings at once. -->
+     typed into its box, and the input each control is on, changed by pressing its cell and then the
+     input, all kept in the player's settings at once. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -82,7 +83,25 @@
 				</td>
 			</tr>
 		</table>
-		<p>[[manifest.controls.bindings]]</p>
+		<h2>[[manifest.controls.inputs]]</h2>
+		<p>[[manifest.controls.inputsIntro]]</p>
+		<p><button id="bind-reset-all" data-event-click="resetBindings()">[[manifest.controls.resetAll]]</button></p>
+		<table>
+			<tr>
+				<td class="control"></td>
+				<td class="input">[[manifest.controls.keyboard]]</td>
+				<td class="input">[[manifest.controls.gamepad]]</td>
+				<td class="input">[[manifest.controls.joystick]]</td>
+				<td class="reset"></td>
+			</tr>
+			<tr data-for="row : bindings.rows">
+				<td class="control">{{row.name}}<p class="warning" data-if="row.note != ''" data-attr-id="'bind-' + row.id + '-note'">{{row.note}}</p></td>
+				<td class="input"><button class="input" data-attr-id="'bind-' + row.id + '-keyboard'" data-event-click="listenFor(row.id, 'keyboard')">{{row.keyboard}}</button></td>
+				<td class="input"><button class="input" data-attr-id="'bind-' + row.id + '-gamepad'" data-event-click="listenFor(row.id, 'gamepad')">{{row.gamepad}}</button></td>
+				<td class="input"><button class="input" data-attr-id="'bind-' + row.id + '-joystick'" data-event-click="listenFor(row.id, 'joystick')">{{row.joystick}}</button></td>
+				<td class="reset"><button data-attr-id="'bind-' + row.id + '-reset'" data-if="!row.listening" data-event-click="resetBinding(row.id)">[[manifest.controls.reset]]</button><button data-attr-id="'bind-' + row.id + '-cancel'" data-if="row.listening" data-event-click="stopListening()">[[manifest.controls.cancel]]</button></td>
+			</tr>
+		</table>
 	</div>
 </body>
 </rml>
