@@ -491,6 +491,30 @@ struct Hosted
 	}
 
 
+	// Ada's colony on the first generated system's region, founded through her pair there.
+	void FoundColony()
+	{
+		Crowd();
+		Interval();
+		REQUIRE(
+		    Run(kAda, Company::kStartColony,
+		        Company::StartColony{std::string{kFrontierRegion}, "Company1", "New Ithaca"}) ==
+		    Result::Succeeded);
+		OpenPair(kFrontier, kFrontierGate);
+		World::Ship &ship = world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1"));
+		const std::string was = ship.dockedAt;
+		ship.dockedAt = kOrigin;
+		World::Cargo &cargo = world.Registry().get<World::Cargo>(Find(Kind::Ship, "Ship1"));
+		for (const Content::ItemTotes &good : Contents().tuning.colony.inputs)
+			cargo.lots.push_back({good.itemId, good.totes});
+		std::ranges::sort(cargo.lots, {}, &World::Lot::itemId);
+		REQUIRE(
+		    Run(kAda, Company::kDeliverColony, Company::DeliverColony{"Colony1", "Ship1"}) ==
+		    Result::Succeeded);
+		world.Registry().get<World::Ship>(Find(Kind::Ship, "Ship1")).dockedAt = was;
+	}
+
+
 	// Bea's rival pair from Zelia's gate site to a site of its own in Pylos, beside Ada's, funded,
 	// equipped, worked and launched.
 	void LaunchRival()
@@ -1707,6 +1731,31 @@ TEST_CASE(
 	CHECK(World::Broken(record).has_value());
 	record.terraformedDays = 0;
 	CHECK_FALSE(World::Broken(record).has_value());
+}
+
+
+TEST_CASE("A colony's director is refused a tender and a public port, which no venue there serves")
+{
+	Hosted hosted;
+	hosted.FoundColony();
+	const std::string region{kFrontierRegion};
+	const auto queue = [&](std::string_view projectId)
+	{
+		return hosted.Run(
+		    kAda, Procurement::kQueue, Procurement::Queue{region, std::string{projectId}},
+		    Procurement::kVersion);
+	};
+	CHECK(queue("ProjectPublicPort") == Result::UnknownTarget);
+
+	REQUIRE(queue("ProjectSmeltersGuild") == Result::Succeeded);
+	const Content::ProcurementTuning &tuning = hosted.Contents().tuning.procurement;
+	CHECK(
+	    hosted.Run(
+	        kAda, Procurement::kPublish,
+	        Procurement::Publish{
+	            region, "ProjectSmeltersGuild", "ItemCopper", std::string{kOrigin}, 3, 10'000,
+	            tuning.minBidDays, tuning.maxDeliveryDays},
+	        Procurement::kVersion) == Result::WrongVenue);
 }
 
 

@@ -627,6 +627,11 @@ TEST_CASE("Each region the stargates world's sites serve can have a port built t
 	hosted.Step();
 	CHECK(hosted.Construction(pSite->venueId)->phase == PortPhase::Built);
 	CHECK(hosted.Stations(pSite->venueId) == 1);
+
+	// Fixture bootstrap: the player's ship docked at the port. Others still join.
+	hosted.world.Registry().get<World::Ship>(hosted.Find(Kind::Ship, Hosted::ShipOf(at))).dockedAt =
+	    pSite->venueId;
+	hosted.Provision("Late");
 }
 
 

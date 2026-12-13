@@ -353,8 +353,9 @@ std::string StartOf(const entt::registry &registry, const Rules &rules)
 	{
 		const auto *pJourney = registry.try_get<const World::Journey>(entity);
 		const std::string &venueId = pJourney && !pJourney->Ended() ? pJourney->venueId : ship.dockedAt;
-		if (!venueId.empty())
-			++ships[planetOf.at(venueId)];
+		// A ship at a port built on a site is on none of the pads counted.
+		if (const auto planet = planetOf.find(venueId); planet != planetOf.end())
+			++ships[planet->second];
 	}
 
 	const std::map<std::string, int, std::less<>> gates = GatesOut(scenario);

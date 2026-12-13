@@ -107,11 +107,11 @@ struct Rules
 	std::uint64_t turnSteps{0};
 
 
-	const Area &AreaOf(std::string_view regionId) const
+	// Null for a generated region (L12), which the scenario does not give.
+	const Area *AreaOf(std::string_view regionId) const
 	{
 		const auto area = std::ranges::find(areas, regionId, &Area::regionId);
-		JETTISON_VERIFY(area != areas.end());
-		return *area;
+		return area == areas.end() ? nullptr : &*area;
 	}
 };
 
@@ -949,14 +949,16 @@ Result Publishes(SimWorld &world, const Rules &rules, const Actor &actor, const 
 		return Result::UnknownTarget;
 	if (!Directs(registry, rules, actor, publish.regionId))
 		return Result::NotAuthorised;
-	// A port site no company has built takes no deliveries (L05).
-	if (const std::vector<std::string> &venues = rules.AreaOf(publish.regionId).venues;
-	    pExpedition ? publish.venueId != pExpedition->venueId
-	                : std::ranges::find(venues, publish.venueId) == venues.end() ||
-	                      registry
-	                          .get<const World::Broker>(
-	                              rules.pIdentities->Require(Kind::Broker, publish.venueId))
-	                          .operatorId.empty())
+	// A port site no company has built takes no deliveries (L05), and no venue serves a generated
+	// region.
+	if (const Area *pArea = rules.AreaOf(publish.regionId);
+	    pExpedition
+	        ? publish.venueId != pExpedition->venueId
+	        : !pArea || std::ranges::find(pArea->venues, publish.venueId) == pArea->venues.end() ||
+	              registry
+	                  .get<const World::Broker>(
+	                      rules.pIdentities->Require(Kind::Broker, publish.venueId))
+	                  .operatorId.empty())
 		return Result::WrongVenue;
 	const Content::ProcurementTuning &tuning = rules.tuning;
 	if (publish.bidDays < tuning.minBidDays || publish.bidDays > tuning.maxBidDays ||
@@ -1055,10 +1057,10 @@ Result Queues(SimWorld &world, const Rules &rules, const Actor &actor, const Que
 	// A public port is built on its region's port site, none a company holds (L85).
 	if (rules.plans.at(queue.projectId).port)
 	{
-		const std::string &site = rules.AreaOf(queue.regionId).site;
-		if (site.empty())
+		const Area *pArea = rules.AreaOf(queue.regionId);
+		if (!pArea || pArea->site.empty())
 			return Result::UnknownTarget;
-		if (registry.all_of<World::Construction>(rules.pIdentities->Require(Kind::Market, site)))
+		if (registry.all_of<World::Construction>(rules.pIdentities->Require(Kind::Market, pArea->site)))
 			return Result::SiteTaken;
 	}
 	return Enqueue(registry, rules, queue.regionId, queue.projectId);
