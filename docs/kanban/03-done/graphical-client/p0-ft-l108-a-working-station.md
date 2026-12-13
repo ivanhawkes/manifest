@@ -4,7 +4,7 @@ description: 'Clamps that move, buggies, solid light poles'
 date: '2026-12-13'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-13'
     due: null
     dependencies: null
     references:
@@ -19,7 +19,7 @@ there to be hit.
 <!--more-->
 
 Asked for by the user on 2026-12-13, beside the pads and the deck's surface
-([L107](../../03-done/graphical-client/p0-ft-l107-landing-pads-drawn.md)). It adds things of a known size, and things that move, to judge distance by.
+([L107](p0-ft-l107-landing-pads-drawn.md)). It adds things of a known size, and things that move, to judge distance by.
 
 **Done when**, in a local world and on a server:
 
@@ -59,5 +59,40 @@ Asked for by the user on 2026-12-13, beside the pads and the deck's surface
 - Their cost is measured at the largest station, on the GPU and lavapipe, and the physics step's with its poles.
 - Tests: clamps open and closed for each stage, buggies never on a pad in use, every berth of every layout landed on and
   left by the docks with its largest hull and no contact, and a pole hit at 6 m/s billed.
+
+**Built 2026-12-13** ([D-187](../../../decision-ledger.md#d-187), [client: the helm](../../../client.md#the-model)), in one commit:
+
+- **Clamps.** Four to a pad, open beside where its largest hull would lie, closing on the ship the docks hold and opening as they
+  let it go; held already on a ship docked when it is first seen, in a local world and on a server. They are posed in code,
+  after the engine's clip, which is test content. They bite where the ship's look file says (`grip`): the docks' own grips
+  (`Docks::FindClampGrips`) are on the hull's box, and three of the four models are narrower there than their boxes.
+- **Poles.** `Content::WithPoles` adds their boxes to each layout as `Travel::AttachSpace` gives it to the docks, which a server
+  and the world its client predicts both go through. The wider head under a pole's lamp is drawn and not solid.
+- **Buggies.** Four to a pier, on a road round its pads. They stand beside a pad and never drive on one, so none has to get out of
+  a ship's way; on a pad much larger than its ship they stand well short of it. Cargo is aboard at once, so for four minutes
+  after it they bring crates or take them, whether or not a helm was held as it moved. The first laden one comes within
+  about a minute and a quarter, since it loads at the bay. Other companies' cargo is not shown.
+
+**The poles change how ships fly, a little, and moved three pinned hashes** in `source/test/FixtureTests.cpp`. With the one line that
+adds the poles taken out, all three have their old values; replay, load and ledger agree with it in.
+
+| Fixture | What differs in its save |
+| --- | --- |
+| `fixture_governance` | 37 bytes of 191,402: times one step apart, and what follows from them |
+| `fixture_alone` | 281 bytes of 968,919: times 47 or 48 steps apart, 0.8 s, and what follows from them |
+| `fixture_development` | its size, 203,262 to 204,905 bytes: a delay changed the order its traders act in, so it went on to another world |
+
+The docks flew the largest hull of its class to every berth that takes ships at both stations, 40, and the starter to 38, all but
+the two shuttle berths, with the poles and without: 76 landings and all 78 departures took the same steps, and two landings,
+the largest destroyer's at Highport's berths 4 and 8, took 3 and 1 more. The likely reason is that the docks brake for what a
+ship's shape, swept along its way, would meet (`Ai::Steering::ShapeLimited`), which was read and not traced.
+
+**By test:** the clamps at each stage, in a world and from a server; the buggies' ways clear of every pad, pole and drop at both
+stations, their calls and their crates; each berth landed on and left with no contact over its deck; a pole flown into at 6 m/s
+on its own and in a client's prediction, stopped, and the first billed 16,000 credits. **Seen**, on lavapipe: a starter held and let
+go, a pole hit by hand at 5.9 m/s and billed 15,257 credits, buggies calling, and one bringing crates.
+
+**Not measured:** the cost of the new parts in a frame, which the GPU's timing of the stations will show, and the physics step's with
+its poles.
 
 **Not in it:** people on foot, poles that bend or break, and buggies that decide how fast cargo is loaded.

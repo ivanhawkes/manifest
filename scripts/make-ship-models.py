@@ -410,10 +410,16 @@ def box_of(hull):
 	return Vector(float(re.search(rf'^{side}: ([\d.]+)$', text, re.M)[1]) for side in ('beam', 'length', 'height'))
 
 
+# Where a berth's clamps bite, the same for every ship: this far fore and aft of its middle in shares of its length, and this
+# far up in shares of its height, which is the dock's own (Dock::kClampGripHeight). Each ship says how far out its side is there.
+GRIP_ALONG, GRIP_UP = 0.15, 0.34
+
+
 class Ship:
-	def __init__(self, name, hull, materials):
+	def __init__(self, name, hull, materials, side):
 		# hull is the dock hull it is drawn for, size that hull's collision box: beam, length, height.
 		self.name, self.hull, self.size, self.materials = name, hull, box_of(hull), materials
+		self.grip = (side, -GRIP_ALONG * self.size.y, (GRIP_UP - 0.5) * self.size.z)
 		self.bm = bmesh.new()
 		self.ports = []
 		for mat in materials:
@@ -586,7 +592,8 @@ class Ship:
 		share = 1 / self.size.y
 		with open(os.path.join(LOOKS, self.hull + '.yaml'), 'w') as f:
 			f.write('version: 1\n# Written by scripts/make-ship-models.py with its model; default.yaml says what each field is.\n'
-			        f'model: models/ships/{self.name}/{self.name}.glb\nmodelLength: {self.size.y:g}\nports:\n')
+			        f'model: models/ships/{self.name}/{self.name}.glb\nmodelLength: {self.size.y:g}\n'
+			        f'grip: {engine(self.grip, share)}\nports:\n')
 			for p in self.ports:
 				f.write(f"  - {{at: {engine(p['at'], share)}, exhaust: {engine(p['direction'])}, "
 				        f"radius: {p['radius'] * share:.5f}, kind: {p['kind'].capitalize()}}}\n")
@@ -897,7 +904,7 @@ STARTER_EYE = (0.0, 2.50, 0.52)
 
 def make_starter():
 	# 6.4 x 9.8 x 1.8 m: a cab, an open hold with its containers, and an engine nacelle either side.
-	ship = Ship('starter-a', 'hull-lone-trader-starter', [PALE, OCHRE, STEEL, DARK, GLASS, GLOW])
+	ship = Ship('starter-a', 'hull-lone-trader-starter', [PALE, OCHRE, STEEL, DARK, GLASS, GLOW], side=2.93)
 	gap, lift = 0.005, 0.007
 
 	cab = [(1.2, 1.16, 0.40, -0.68), (3.0, 1.14, 0.38, -0.67), (3.9, 1.04, 0.29, -0.62),
@@ -1255,7 +1262,7 @@ def make_starter():
 
 def make_trader():
 	# 28 x 56 x 14 m: a crewed head, a spine with a propellant tank above and below, and four cargo holds.
-	ship = Ship('trader-long-haul-a', 'hull-trader-long-haul', [PALE, OCHRE, STEEL, GLASS, LIT])
+	ship = Ship('trader-long-haul-a', 'hull-trader-long-haul', [PALE, OCHRE, STEEL, GLASS, LIT], side=13.8)
 	gap, lift = 0.028, 0.035
 	slate, brick, dark = (0.26, 0.33, 0.40), (0.47, 0.265, 0.185), (0.12, 0.125, 0.14)
 
@@ -1447,7 +1454,7 @@ def make_trader():
 
 def make_freighter():
 	# 40 x 120 x 25 m: a crewed head with a bridge above the load, twelve stacks of containers, three engines.
-	ship = Ship('freighter-medium-a', 'hull-freighter-medium', [PALE, OCHRE, STEEL, GLASS, LIT])
+	ship = Ship('freighter-medium-a', 'hull-freighter-medium', [PALE, OCHRE, STEEL, GLASS, LIT], side=19.4)
 	gap, lift = 0.05, 0.06
 	dark = (0.12, 0.125, 0.14)
 	colours = [(0.26, 0.33, 0.40), (0.47, 0.265, 0.185), (0.30, 0.34, 0.29), (0.66, 0.65, 0.62), (0.20, 0.24, 0.30),
@@ -1642,7 +1649,7 @@ def make_freighter():
 def make_carrier():
 	# 76 x 280 x 56 m: a bulk carrier on a nuclear pulse drive. From the stern: the pusher plate, its two stages of
 	# shock absorbers, the thrust frame, a shadow shield, the pulse units' magazine, ten holds and the crew.
-	ship = Ship('pulse-carrier-a', 'hull-pulse-carrier', [PALE, OCHRE, STEEL, GLASS, LIT])
+	ship = Ship('pulse-carrier-a', 'hull-pulse-carrier', [PALE, OCHRE, STEEL, GLASS, LIT], side=30.9)
 	gap, lift = 0.09, 0.11
 	dark, slate, brick = (0.12, 0.125, 0.14), (0.26, 0.33, 0.40), (0.36, 0.20, 0.14)
 	astern = (0, -1, 0)

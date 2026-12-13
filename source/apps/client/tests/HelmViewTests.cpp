@@ -193,6 +193,26 @@ class TestShell final : public Jettison::App::Shell
 	Scene::Scene scene{&resources};
 	Sim::Snapshot snapshot;
 };
+
+
+// How many clamps' jaws are on the sides of the ship of the look and size that stands there.
+std::size_t Biting(
+    const entt::registry &scene, const Manifest::Client::ShipLook &look,
+    const Jettison::Dock::VehicleDefinition &size, const Sim::Transform &stands)
+{
+	std::size_t biting = 0;
+	for (const auto [entity, mesh, world] :
+	     scene.view<const Scene::MeshComponent, const Scene::WorldTransformComponent>().each())
+	{
+		const glm::dvec3 off = glm::abs(Sim::ToLocal(stands, glm::dvec3{world.matrix[3]}));
+		const glm::dvec3 grip = glm::abs(look.grip) * double{size.length};
+		biting += mesh.shape == Scene::Shape::Box && mesh.color == glm::vec3{0.07f, 0.07f, 0.08f} &&
+		          off.x > grip.x && off.x < grip.x + 0.1 * double{size.height} &&
+		          std::abs(off.y - grip.y) < 0.05 * double{size.height} &&
+		          std::abs(off.z - grip.z) < 0.01;
+	}
+	return biting;
+}
 } // namespace
 
 
@@ -235,7 +255,7 @@ TEST_CASE(
 	{
 		view.Update(shell, model);
 		shell.Frame();
-		view.ShowThrusters(shell.scene.Registry(), registry, 1.0);
+		view.Animate(shell.scene.Registry(), registry, 1.0);
 	}
 
 	// Each ship's model, posed, where its ship is; and of every nozzle, the other's two engines lit.
@@ -274,6 +294,19 @@ TEST_CASE(
 		}
 	}
 	CHECK(plates == 1);
+
+	// Held by its pad's clamps from the first, till the docks let it go.
+	const Jettison::Dock::VehicleDefinition &size =
+	    *model.Fleet()->Docks().FindVehicle(registry.get<Jettison::Dock::Vehicle>(flown).definition);
+	const Manifest::Client::ShipLook look = Manifest::Client::ReadShipLook(
+	    shell.Assets(), registry.get<Jettison::Dock::Vehicle>(flown).definition);
+	CHECK(Biting(scene, look, size, stands) == 4);
+	registry.get<Jettison::Dock::Docking>(flown).stage = Jettison::Dock::Stage::Leaving;
+	view.Update(shell, model);
+	view.Animate(shell.scene.Registry(), registry, 10.0);
+	shell.Frame();
+	CHECK(Biting(scene, look, size, stands) == 0);
+	registry.get<Jettison::Dock::Docking>(flown).stage = Jettison::Dock::Stage::Docked;
 	std::size_t lit = 0;
 	for (const auto [entity, emitter] : scene.view<const Scene::ParticleEmitterComponent>().each())
 		if (emitter.active)
@@ -285,9 +318,44 @@ TEST_CASE(
 	CHECK(lit == 2);
 	CHECK(view.EngineWarmth() == 0.0);
 
-	// The helm left, nothing of either ship stays; the other, with no company, gone before the world
-	// steps.
+	// The other, with no company, gone before the world steps.
 	registry.destroy(other);
+
+	// Cargo put aboard it is brought by the buggies, which carry nothing till then, though it was put
+	// there while nobody was at the helm.
+	const auto crates = [&]
+	{
+		std::size_t shown = 0;
+		for (const auto [entity, mesh, transform] :
+		     scene.view<const Scene::MeshComponent, const Scene::TransformComponent>().each())
+			shown += mesh.color == glm::vec3{0.82f, 0.82f, 0.78f} && transform.scale.x > 0.0f;
+		return shown;
+	};
+	const auto drive = [&](int seconds)
+	{
+		std::size_t most = 0;
+		for (int frame = 0; frame < seconds * 10; ++frame)
+		{
+			view.Update(shell, model);
+			view.Animate(shell.scene.Registry(), registry, 0.1);
+			most = std::max(most, crates());
+		}
+		return most;
+	};
+	CHECK(drive(200) == 0);
+	model.Helm(false);
+	step();
+	view.Update(shell, model);
+	CHECK(scene.view<const Scene::BuiltComponent>().empty());
+	registry.get_or_emplace<Manifest::World::Cargo>(flown).lots.push_back({"ItemFurs", 1});
+	step();
+	REQUIRE(model.View().ships.front().aboard == 1);
+	view.Update(shell, model);
+	model.Helm(true);
+	step();
+	CHECK(drive(200) >= 4);
+
+	// The helm left, nothing of either ship stays.
 	model.Helm(false);
 	step();
 	view.Update(shell, model);
@@ -349,4 +417,15 @@ TEST_CASE("A ship the server streams is drawn on its berth, where the station is
 			         glm::distance(Sim::ToLocal(station, glm::dvec3{world.matrix[3]}), rests) < 0.01;
 		CHECK(drawn == 1);
 	}
+
+	// Held there by its clamps from the first frame it is shown.
+	view.Update(shell, model);
+	view.Animate(shell.scene.Registry(), predicted.Registry(), 0.0);
+	shell.Frame();
+	Sim::Transform stands = station;
+	stands.position += station.orientation * rests;
+	stands.orientation =
+	    station.orientation *
+	    served.pSession->World().Registry().get<Jettison::Physics::OnRails>(other).turn;
+	CHECK(Biting(scene, look, *model.Fleet()->Docks().FindVehicle(hull), stands) == 4);
 }

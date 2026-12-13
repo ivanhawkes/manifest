@@ -4,9 +4,11 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -93,7 +95,7 @@ TEST_CASE("Each berth of each station has one pad, at its place, its way and its
 		}
 
 		// However many parts it has, as few draws a view as it has looks.
-		CHECK(batches.size() == 9);
+		CHECK(batches.size() == 11);
 
 		// About each pad's middle a ring as wide as the clamps reach.
 		std::size_t rings = 0;
@@ -221,6 +223,104 @@ TEST_CASE("Each sign has a mark of its own, and the ship's own pad is picked out
 		marks += mesh.material.find("pad-lamp") != std::string::npos &&
 		         mesh.shape != Scene::Shape::IcoSphere;
 	CHECK(marks == 8 + 4 + 8 + 4);
+}
+
+
+TEST_CASE("A pad's clamps stand clear, close on the hull it holds, and open as it is let go")
+{
+	using Manifest::Client::ClampFit;
+	for (const std::string_view name : {"highport", "drydock"})
+	{
+		CAPTURE(name);
+		const Dock::PlatformLayout &layout = *Docks().FindLayout(name);
+		Built built{layout, Docks().DefinedBerthClasses()};
+		const auto parts = [&](const ShownPad &pad)
+		{
+			built.Compose();
+			std::vector<glm::dmat4> in;
+			for (const entt::entity part : pad.clamps)
+				in.push_back(
+				    glm::inverse(
+				        glm::dmat4{built.scene.Registry()
+				                       .get<Scene::WorldTransformComponent>(pad.node)
+				                       .matrix}) *
+				    glm::dmat4{
+				        built.scene.Registry().get<Scene::WorldTransformComponent>(part).matrix});
+			return in;
+		};
+		// How near the pad's middle, across it, a clamp's parts come, and how far from it they go.
+		const auto across = [](const std::vector<glm::dmat4> &clamps)
+		{
+			double nearest = 1.0e9;
+			double farthest = 0.0;
+			for (const glm::dmat4 &part : clamps)
+			{
+				const double half = std::abs(part[0].x) + std::abs(part[1].x) + std::abs(part[2].x);
+				nearest = std::min(nearest, std::abs(part[3].x) - half);
+				farthest = std::max(farthest, std::abs(part[3].x) + half);
+			}
+			return std::pair{nearest, farthest};
+		};
+
+		std::vector<std::optional<ClampFit>> holds(layout.berths.size());
+		Manifest::Client::ShowClamps(built.scene.Registry(), built.station, {}, 1.0);
+		CHECK(!built.station.pads.front().closed);
+		Manifest::Client::ShowClamps(built.scene.Registry(), built.station, holds, 1.0);
+		for (std::size_t index = 0; index < layout.berths.size(); ++index)
+		{
+			const Dock::BerthClassDefinition &berthClass =
+			    Docks().DefinedBerthClasses().at(layout.berths[index].berthClass);
+			const glm::dvec3 largest{berthClass.largestVehicle};
+			CAPTURE(layout.berths[index].berthClass);
+			const ShownPad &pad = built.station.pads[index];
+			REQUIRE(pad.clamps.size() == 12);
+			const auto [nearest, farthest] = across(parts(pad));
+			CHECK(nearest > largest.y * 0.5);
+			CHECK(farthest < berthClass.berthSize.x * 0.5);
+
+			// A hull of half the class's size, gripped a little in from its box's side.
+			holds[index] = Manifest::Client::FitClamps(
+			    {largest.y * 0.24, -0.16 * largest.z * 0.5, largest.x * 0.1}, largest.z * 0.5);
+		}
+
+		// Half closed, none has touched the hull; closed, each jaw is on its side, where it is gripped.
+		const auto jaws = [&](std::size_t index)
+		{
+			const std::vector<glm::dmat4> clamps = parts(built.station.pads[index]);
+			const double height =
+			    Docks().DefinedBerthClasses().at(layout.berths[index].berthClass).largestVehicle.z *
+			    0.5;
+			std::size_t biting = 0;
+			for (std::size_t jaw = 2; jaw < clamps.size(); jaw += 3)
+				biting += std::abs(across({clamps[jaw]}).first - holds[index]->out) < 0.06 * height &&
+				          std::abs(clamps[jaw][3].y - 0.34 * height) < 0.06 * height &&
+				          std::abs(std::abs(clamps[jaw][3].z) - holds[index]->along) < 1.0e-3 * height;
+			return biting;
+		};
+		for (int step = 0; step < 4; ++step)
+		{
+			Manifest::Client::ShowClamps(built.scene.Registry(), built.station, holds, 0.25);
+			for (std::size_t index = 0; index < layout.berths.size(); ++index)
+			{
+				CHECK(jaws(index) == 0);
+				CHECK(across(parts(built.station.pads[index])).first > holds[index]->out);
+			}
+		}
+		Manifest::Client::ShowClamps(built.scene.Registry(), built.station, holds, 10.0);
+		for (std::size_t index = 0; index < layout.berths.size(); ++index)
+			CHECK(jaws(index) == 4);
+
+		// One built with the ship on it already shows it held; let go, the clamps are soon open.
+		Built late{layout, Docks().DefinedBerthClasses()};
+		Manifest::Client::ShowClamps(late.scene.Registry(), late.station, holds, 0.0);
+		CHECK(late.station.pads.front().closed == 1.0);
+		holds.assign(holds.size(), std::nullopt);
+		Manifest::Client::ShowClamps(built.scene.Registry(), built.station, holds, 0.1);
+		CHECK(built.station.pads.front().closed < 1.0);
+		CHECK(built.station.pads.front().closed > 0.0);
+		Manifest::Client::ShowClamps(built.scene.Registry(), built.station, holds, 10.0);
+		CHECK(built.station.pads.front().closed == 0.0);
+	}
 }
 
 

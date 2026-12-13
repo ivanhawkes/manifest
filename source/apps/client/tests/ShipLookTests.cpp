@@ -186,7 +186,7 @@ TEST_CASE("A hull's own look replaces the default's, and a file no ship could be
 	    "looks/hull-own.yaml",
 	    port("at: [0.1, 0, 0.5], exhaust: [0, 0, 4], radius: 0.02, kind: Engine"));
 	files.AddMount({"base", scratch.Path("")});
-	CHECK(ReadShipLook(files, "hull-skiff") == ShipLook{"models/one.glb", 10.0, {}});
+	CHECK(ReadShipLook(files, "hull-skiff") == ShipLook{"models/one.glb", 10.0, {}, {}});
 	const ShipLook own = ReadShipLook(files, "hull-own");
 	REQUIRE(own.ports.size() == 1);
 	CHECK(own.ports.front() == ThrusterPort{{0.1, 0, 0.5}, {0, 0, 1}, 0.02, PortKind::Engine});
@@ -198,6 +198,8 @@ TEST_CASE("A hull's own look replaces the default's, and a file no ship could be
 	      std::string{"version: 1\nmodel: models/one.glb\nmodelLength: -10\n"},
 	      std::string{"version: 1\nmodel: models/one.glb\nmodelLength: .nan\n"},
 	      std::string{"version: 2\nmodel: models/one.glb\nmodelLength: 10\n"}, good + "nozzles: []\n",
+	      good + "grip: [5, 0, 0.1]\n", good + "grip: [-0.1, 0, 0.1]\n",
+	      good + "grip: [0.1, .nan, 0.1]\n",
 	      port("at: [0, 0, 0.5], exhaust: [0, 0, 1], radius: 0.02, kind: Sail"),
 	      port("at: [0, 0, 5], exhaust: [0, 0, 1], radius: 0.02, kind: Jet"),
 	      port("at: [.nan, 0, 0.5], exhaust: [0, 0, 1], radius: 0.02, kind: Jet"),

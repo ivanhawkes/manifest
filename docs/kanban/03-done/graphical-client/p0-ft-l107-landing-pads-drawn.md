@@ -79,7 +79,7 @@ boxes took 88 with the old, lighter ship; the drydock, and a GPU, are not timed 
 Not seen: a pad held or taken, a server's station, and a planet's shadow, which the client does not draw: its sun is a fixed
 light in the scene. No pinned hash was changed.
 
-For [L108](../../01-to-do/graphical-client/p0-ft-l108-a-working-station.md): `Content::PadPoles` gives the poles' places from a
+For [L108](p0-ft-l108-a-working-station.md): `Content::PadPoles` gives the poles' places from a
 layout. Boxes added to its decks to make them solid are not to be drawn as decks too.
 
 ## Plan
@@ -99,5 +99,5 @@ layout. Boxes added to its decks to make them solid are not to be drawn as decks
 **Must complete first:** [L103](p0-ft-l103-thrusters-seen.md), which changes the same view.
 
 **Not in it:** clamps that move, buggies and poles that are collided with, which are
-[L108](../../01-to-do/graphical-client/p0-ft-l108-a-working-station.md), next after this; and [L68](../../01-to-do/graphical-client/p9-ft-l68-the-station-dressing.md)'s pad's look as data and
+[L108](p0-ft-l108-a-working-station.md), next after this; and [L68](../../01-to-do/graphical-client/p9-ft-l68-the-station-dressing.md)'s pad's look as data and
 floodlights' shadows past the ship's own.

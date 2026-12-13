@@ -15,6 +15,12 @@ namespace Manifest::Client
 // Half of a box's sides: the scale of the engine's unit box, which runs from -1 to 1.
 inline constexpr double kHalf = 0.5;
 
+// The colours of a station's machinery, few, since each is a draw of its own: its frames, what moves on
+// them, and what grips and rolls.
+inline constexpr glm::vec3 kFrameColour{0.36f, 0.37f, 0.4f};
+inline constexpr glm::vec3 kArmColour{0.86f, 0.62f, 0.1f};
+inline constexpr glm::vec3 kJawColour{0.07f, 0.07f, 0.08f};
+
 // A built entity with nothing drawn, at the place and turned the way given in its parent's axes.
 inline entt::entity MakeNode(
     entt::registry &scene, entt::entity parent, const glm::dvec3 &place, const glm::dquat &turn)

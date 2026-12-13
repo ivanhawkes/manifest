@@ -2,6 +2,7 @@ version: 1
 # Written by scripts/make-ship-models.py with its model; default.yaml says what each field is.
 model: models/ships/freighter-medium-a/freighter-medium-a.glb
 modelLength: 120
+grip: [0.16167, -0.03333, 0.15]
 ports:
   - {at: [0.0969, -0.02167, -0.46], exhaust: [1, 0, 0], radius: 0.00345, kind: Jet}
   - {at: [-0.0969, -0.02167, -0.46], exhaust: [-1, 0, 0], radius: 0.00345, kind: Jet}

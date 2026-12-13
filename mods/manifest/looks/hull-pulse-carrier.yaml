@@ -2,6 +2,7 @@ version: 1
 # Written by scripts/make-ship-models.py with its model; default.yaml says what each field is.
 model: models/ships/pulse-carrier-a/pulse-carrier-a.glb
 modelLength: 280
+grip: [0.11036, -0.032, 0.15]
 ports:
   - {at: [0, 0, 0.49321], exhaust: [0, 0, 1], radius: 0.00714, kind: Engine}
   - {at: [0.11571, -0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}

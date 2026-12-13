@@ -61,7 +61,7 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h SceneParts.h
+add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h ClientGame.cpp ClientGame.h HelmView.cpp HelmView.h SceneParts.h
 	StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
@@ -85,7 +85,7 @@ add_dependencies(manifest_client jettison_assets manifest_mod)
 
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
-	add_executable(manifest_client_screens_tests tests/HelmViewTests.cpp tests/ScreensTests.cpp
+	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/HelmViewTests.cpp tests/ScreensTests.cpp
 		tests/StationViewTests.cpp tests/ThrustersTests.cpp)
 	target_link_libraries(manifest_client_screens_tests PRIVATE
 		manifest_client_game Manifest::Host Jettison::Vfs manifest_test_helpers doctest::doctest_with_main

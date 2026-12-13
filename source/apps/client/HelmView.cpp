@@ -39,6 +39,14 @@ namespace Sim = Jettison::Sim;
 // more than a speck of a pixel there, and farther ones cost a draw each for nothing.
 constexpr double kNearbyMetres = 5000.0;
 
+// How near where it would rest on a held pad a ship the server streams is for that pad's clamps to be
+// about it: more than a message's rounding, and less than the docks clamp from.
+constexpr double kOnPadMetres = 0.25;
+
+// How long the buggies are at moving a ship's cargo, which is aboard or ashore at once: time for two of
+// them to come round to it from the bay, in seconds.
+constexpr double kCargoSeconds = 240.0;
+
 // How long the camera takes to come to the ship from where the scene has it, and to move between the
 // chase and the seat, in seconds.
 constexpr double kPilotTransition = 1.0;
@@ -77,6 +85,15 @@ void Destroy(Scene::Scene &shown, const std::vector<entt::entity> &parts)
 
 void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 {
+	// Whether a helm is held or not, since cargo is mostly moved before one is taken.
+	for (const ShipRow &row : model.View().ships)
+	{
+		Cargo &cargo = m_cargo.try_emplace(row.shipId, Cargo{row.aboard}).first->second;
+		if (row.aboard != cargo.aboard)
+			cargo = {
+			    row.aboard, row.aboard > cargo.aboard ? PadWork::Load : PadWork::Unload, kCargoSeconds};
+	}
+
 	entt::registry &scene = shell.Scene().Registry();
 	const entt::entity camera = shell.ActiveCamera();
 	const entt::entity ship = model.AtHelm() || model.AutoDocking() ? model.ShipEntity() : entt::null;
@@ -91,7 +108,7 @@ void HelmView::Update(Jettison::App::Shell &shell, const ClientModel &model)
 	if (!m_built)
 		return;
 	TrackNearby(shell, *pFleet, model.Predicted());
-	ShowStation(shell.Scene(), shell.World().Registry(), model.Predicted());
+	ShowStation(shell.Scene(), shell.World().Registry(), model);
 	PlaceCamera(scene, camera);
 }
 
@@ -109,7 +126,6 @@ void HelmView::Build(
 	m_ship = ship;
 	m_station = station;
 	m_length = pHull->length;
-	m_rest = pHull->height * kHalf;
 	try
 	{
 		m_cameras = ReadShipCameras(shell.Assets(), vehicle->definition);
@@ -127,7 +143,8 @@ void HelmView::Build(
 	m_flown = MakeShip(shell, vehicle->definition, *pHull, ship);
 
 	m_landingLight = m_flown.parts.emplace_back(MakeNode(
-	    scene, m_flown.parts.front(), {0.0, -m_rest, 0.0}, Scene::LookRotation({0.0, -1.0, 0.0})));
+	    scene, m_flown.parts.front(), {0.0, -m_flown.rest, 0.0},
+	    Scene::LookRotation({0.0, -1.0, 0.0})));
 	scene.emplace<Scene::LightComponent>(m_landingLight).active = false;
 
 	// The station, on its proxy, which turns with it.
@@ -139,6 +156,12 @@ void HelmView::Build(
 		m_stationProxy = MakeProxy(scene, station);
 		m_shownStation =
 		    MakeStation(scene, m_stationProxy, *pLayout, fleet.Docks().DefinedBerthClasses());
+		const Sim::SimWorld &sim = shell.World();
+		m_buggies = MakeBuggies(
+		    scene, m_stationProxy, *pLayout, fleet.Docks().DefinedBerthClasses(),
+		    static_cast<double>(sim.Clock().Step()) * sim.FixedStep());
+		m_shownStation.parts.insert(
+		    m_shownStation.parts.end(), m_buggies.parts.begin(), m_buggies.parts.end());
 	}
 	m_built = true;
 }
@@ -176,6 +199,9 @@ void HelmView::Forget()
 	m_flown = {};
 	m_landingLight = entt::null;
 	m_shownStation = {};
+	m_holds.clear();
+	m_buggies = {};
+	m_work.clear();
 	m_nearby.clear();
 	m_ship = entt::null;
 	m_station = entt::null;
@@ -217,6 +243,7 @@ HelmView::ShownShip HelmView::MakeShip(
 	entt::registry &scene = shell.Scene().Registry();
 	ShownShip ship;
 	ship.sim = sim;
+	ship.rest = double{size.height} * kHalf;
 	const entt::entity proxy = ship.parts.emplace_back(MakeProxy(scene, sim));
 	ShipLook look;
 	try
@@ -231,6 +258,9 @@ HelmView::ShownShip HelmView::MakeShip(
 		    scene, proxy, glm::dvec3{0.0}, HalfOf(size), ShapeOf(Scene::Shape::Box, kShipColour)));
 		return ship;
 	}
+
+	if (look.grip.x > 0.0)
+		ship.grip = FitClamps(look.grip * double{size.length}, size.height);
 
 	// A model is drawn once its rig poses it, which a built entity is given here, as the scene's own
 	// are as its file loads.
@@ -253,7 +283,7 @@ HelmView::ShownShip HelmView::MakeShip(
 }
 
 
-void HelmView::ShowThrusters(entt::registry &scene, const entt::registry &world, double seconds)
+void HelmView::Animate(entt::registry &scene, const entt::registry &world, double seconds)
 {
 	const auto show = [&](ShownShip &ship)
 	{
@@ -265,6 +295,11 @@ void HelmView::ShowThrusters(entt::registry &scene, const entt::registry &world,
 	show(m_flown);
 	for (auto &[id, ship] : m_nearby)
 		show(ship);
+	ShowClamps(scene, m_shownStation, m_holds, seconds);
+	for (auto &[id, cargo] : m_cargo)
+		if (cargo.left > 0.0 && (cargo.left -= seconds) <= 0.0)
+			cargo.work = PadWork::Call;
+	DriveBuggies(scene, m_buggies, m_work, seconds);
 }
 
 
@@ -335,9 +370,9 @@ void HelmView::TrackNearby(
 }
 
 
-void HelmView::ShowStation(
-    Scene::Scene &shown, const entt::registry &world, const Prediction *pPrediction)
+void HelmView::ShowStation(Scene::Scene &shown, const entt::registry &world, const ClientModel &model)
 {
+	const Prediction *pPrediction = model.Predicted();
 	const auto *at = world.try_get<Sim::Transform>(m_ship);
 	const auto *station = world.valid(m_station) ? world.try_get<Sim::Transform>(m_station) : nullptr;
 	if (at == nullptr || station == nullptr || m_shownStation.parts.empty())
@@ -349,7 +384,44 @@ void HelmView::ShowStation(
 	        world, m_station, m_ship, pPrediction != nullptr ? &pPrediction->Newest().berths : nullptr),
 	    ship);
 	ShowLandingLight(
-	    shown.Registry().get<Scene::LightComponent>(m_landingLight), m_shownStation, ship, m_rest);
+	    shown.Registry().get<Scene::LightComponent>(m_landingLight), m_shownStation, ship,
+	    m_flown.rest);
+
+	// A ship of the world's is held on the berth it is docked on, till it is let go; one the server
+	// streams, on the held pad it rests on.
+	m_holds.assign(m_shownStation.pads.size(), std::nullopt);
+	m_work.assign(m_shownStation.pads.size(), PadWork::None);
+	if (pPrediction != nullptr && pPrediction->Newest().berths.empty())
+		m_holds.clear();
+	const auto hold = [&](const std::string &id, const ShownShip &shownShip)
+	{
+		const auto held = [&](std::size_t index)
+		{
+			// None to set while the server has not said how its berths are.
+			if (index >= m_holds.size())
+				return;
+			const auto cargo = m_cargo.find(id);
+			m_holds[index] = shownShip.grip;
+			m_work.at(index) = cargo != m_cargo.end() ? cargo->second.work : PadWork::Call;
+		};
+		if (shownShip.streamed)
+		{
+			const std::vector<Dock::BerthState> &berths = pPrediction->Newest().berths;
+			for (std::size_t index = 0; index < std::min(m_holds.size(), berths.size()); ++index)
+			{
+				const ShownPad &pad = m_shownStation.pads[index];
+				if (berths[index] == Dock::BerthState::Holding &&
+				    glm::distance(shownShip.streamed->at.position, pad.at + pad.up * shownShip.rest) <
+				        kOnPadMetres)
+					held(index);
+			}
+		}
+		else if (Dock::IsDocked(world, shownShip.sim, m_station))
+			held(world.get<Dock::Berth>(world.get<Dock::Docking>(shownShip.sim).berth).number - 1);
+	};
+	hold(model.View().ships.empty() ? std::string{} : model.View().ships.front().shipId, m_flown);
+	for (const auto &[id, nearby] : m_nearby)
+		hold(id, nearby);
 }
 
 

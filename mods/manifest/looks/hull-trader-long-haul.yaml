@@ -2,6 +2,7 @@ version: 1
 # Written by scripts/make-ship-models.py with its model; default.yaml says what each field is.
 model: models/ships/trader-long-haul-a/trader-long-haul-a.glb
 modelLength: 56
+grip: [0.24643, -0.04, 0.15]
 ports:
   - {at: [0.13911, -0.01607, -0.41071], exhaust: [1, 0, 0], radius: 0.00482, kind: Jet}
   - {at: [-0.13911, -0.01607, -0.41071], exhaust: [-1, 0, 0], radius: 0.00482, kind: Jet}

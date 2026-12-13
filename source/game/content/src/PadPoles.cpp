@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include <glm/common.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec2.hpp>
 
@@ -44,11 +45,28 @@ std::vector<PadPole> PadPoles(const Dock::PlatformLayout &layout, const Dock::Be
 			for (int pole = 0; pole <= spans; ++pole)
 			{
 				const double along = half.y * (2.0 * pole / spans - 1.0);
+				const glm::dvec3 foot = berth.position + turn * glm::dvec3{side * half.x, 0.0, along};
+
+				// shortcut: the box is the pole's own only where the pad is square to the station's
+				// axes, as every layout's are; a pad turned from them wants a turned box, which a
+				// layout has not.
 				poles.push_back(
-				    {index, berth.position + turn * glm::dvec3{side * half.x, 0.0, along}, height,
-				     width});
+				    {index,
+				     foot,
+				     height,
+				     width,
+				     {foot + berth.normal * (height * kHalf),
+				      glm::abs(turn * glm::dvec3{width, height, width})}});
 			}
 	}
 	return poles;
+}
+
+
+Dock::PlatformLayout WithPoles(Dock::PlatformLayout layout, const Dock::BerthClasses &classes)
+{
+	for (const PadPole &pole : PadPoles(layout, classes))
+		layout.decks.push_back(pole.box);
+	return layout;
 }
 } // namespace Manifest::Content

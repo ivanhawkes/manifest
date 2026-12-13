@@ -47,7 +47,6 @@ constexpr float kHalfLayer = 0.005f;
 
 constexpr glm::vec3 kWhite{1.0f};
 constexpr glm::vec3 kLineColour{0.95f, 0.72f, 0.12f};
-constexpr glm::vec3 kPoleColour{0.36f, 0.37f, 0.4f};
 
 // A pad's markings as shares of its width: its lines, at least as wide as a hand is long; its number's
 // height; its corner marks' size; and half its arrow's width.
@@ -113,6 +112,35 @@ constexpr float kFloodReach = 2.5f;
 constexpr float kFloodInner = 0.45f;
 constexpr float kFloodOuter = 0.85f;
 constexpr double kFloodAlong = 0.6;
+
+// A clamp, in its own units, its root on the deck and +X towards the hull: a post that rises out of the
+// deck, an arm hinged on its top that swings over, and a jaw that slides out of the arm, biting this
+// high and with its face this far out (after the retired space sample's). The size of one is the
+// height it bites at over that.
+constexpr double kJawHeight = 0.85;
+constexpr double kJawReach = 0.94;
+constexpr glm::dvec3 kPostHalf{0.14, 0.5, 0.22};
+constexpr glm::dvec3 kArmHalf{0.07, 0.35, 0.12};
+constexpr glm::dvec3 kJawHalf{0.12, 0.08, 0.3};
+constexpr double kHingeSunk = -0.8;
+constexpr double kHingeRaised = 1.0;
+constexpr double kJawIn = 0.7;
+constexpr double kJawOut = 0.85;
+constexpr double kArmSwing = 1.75;
+constexpr std::size_t kClampParts = 3;
+
+// Open, a clamp stands this much raised, where one for the pad's largest hull would. Closing, it sinks,
+// rises where it fits the hull, swings and bites, each done at this share of the way; in this many
+// seconds, and in fewer opening, since the ship lifts at once.
+constexpr double kStanding = 0.3;
+constexpr double kSunk = 0.2;
+constexpr double kRaised = 0.6;
+constexpr double kSwung = 0.9;
+constexpr double kCloseSeconds = 2.5;
+constexpr double kOpenSeconds = 1.2;
+
+// How far fore and aft of its middle, as a share of its length, the pad's largest hull would be held.
+constexpr double kOpenAlong = 0.15;
 
 // How far from a ship a pad's edge is floodlit, and from its own ship.
 constexpr double kFloodMetres = 150.0;
@@ -265,11 +293,11 @@ void MakePole(
 	const double half = pole.height * kHalf;
 	parts.push_back(MakePart(
 	    scene, node, {0.0, half, 0.0}, {width * 0.5f, static_cast<float>(half), width * 0.5f},
-	    ShapeOf(Shape::Box, kPoleColour)));
+	    ShapeOf(Shape::Box, kFrameColour)));
 	const glm::dvec3 head{0.0, pole.height, 0.0};
 	parts.push_back(MakePart(
 	    scene, node, head, glm::vec3{width * kHeadWidths, width, width * kHeadWidths} * 0.5f,
-	    ShapeOf(Shape::Box, kPoleColour)));
+	    ShapeOf(Shape::Box, kFrameColour)));
 	pad.lampRadius = width * kLampWidths * 0.5f;
 	pad.lamps.push_back(parts.emplace_back(MakePart(
 	    scene, node, head + glm::dvec3{0.0, width, 0.0}, glm::vec3{pad.lampRadius},
@@ -290,6 +318,42 @@ void MakePole(
 	light.active = false;
 	scene.emplace<Scene::LightComponent>(flood, light);
 	pad.floodlights.push_back(flood);
+}
+
+
+// A pad's clamps placed for how far closed they are.
+void PoseClamps(entt::registry &scene, const ShownPad &pad)
+{
+	const double closed = pad.closed.value_or(0.0);
+	const auto share = [&](double from, double to)
+	{ return std::clamp((closed - from) / (to - from), 0.0, 1.0); };
+	const ClampFit &fit = closed < kSunk ? pad.open : pad.held;
+	const double raised =
+	    closed < kSunk ? kStanding * (1.0 - share(0.0, kSunk)) : share(kSunk, kRaised);
+	const double hinge = glm::mix(kHingeSunk, kHingeRaised, raised);
+	const double swing = kArmSwing * share(kRaised, kSwung);
+	const double jaw = glm::mix(kJawIn, kJawOut, share(kSwung, 1.0));
+	const glm::dvec2 arm{std::sin(swing), std::cos(swing)};
+	for (std::size_t index = 0; index < pad.clamps.size(); ++index)
+	{
+		const std::size_t clamp = index / kClampParts;
+		const double side = clamp < 2 ? 1.0 : -1.0;
+		const double end = clamp % 2 == 0 ? -1.0 : 1.0;
+		glm::dvec2 middle{0.0, raised * kHalf};
+		glm::dvec3 half{kPostHalf.x, kPostHalf.y * raised, kPostHalf.z};
+		double turn = 0.0;
+		if (const std::size_t part = index % kClampParts; part != 0)
+		{
+			middle = glm::dvec2{0.0, hinge} + arm * (part == 1 ? kArmHalf.y : jaw);
+			half = part == 1 ? kArmHalf : kJawHalf;
+			turn = swing;
+		}
+		auto &transform = scene.get<Scene::TransformComponent>(pad.clamps[index]);
+		transform.translation = {
+		    side * (fit.out + (kJawReach - middle.x) * fit.size), middle.y * fit.size, end * fit.along};
+		transform.rotation = {0.0f, 0.0f, static_cast<float>(side * turn)};
+		transform.scale = glm::vec3{half * fit.size};
+	}
 }
 
 
@@ -365,8 +429,11 @@ ShownStation MakeStation(
 {
 	ShownStation station;
 	station.parts.push_back(proxy);
+	const std::vector<Content::PadPole> poles = Content::PadPoles(layout, classes);
 	for (const Dock::Box &box : Dock::Structure(layout))
-		MakeDeck(scene, proxy, box, station.parts);
+		if (std::ranges::none_of(
+		        poles, [&](const Content::PadPole &pole) { return pole.box.centre == box.centre; }))
+			MakeDeck(scene, proxy, box, station.parts);
 	for (const Dock::BerthLayout &berth : layout.berths)
 	{
 		ShownPad &pad = station.pads.emplace_back();
@@ -376,8 +443,24 @@ ShownStation MakeStation(
 		pad.node = station.parts.emplace_back(
 		    MakeNode(scene, proxy, berth.position, Dock::BerthOrientation(berth)));
 		PaintPad(scene, pad, station.pads.size(), station.parts);
+
+		// Its largest hull held by the sides of its box.
+		const glm::dvec3 largest{
+		    Dock::BerthClassOf(classes, berth.berthClass, layout.displayName).largestVehicle};
+		pad.open = FitClamps(
+		    {largest.y * kHalf, (Dock::kClampGripHeight - kHalf) * largest.z, kOpenAlong * largest.x},
+		    largest.z);
+
+		// And small enough to stand on the pad beside it.
+		pad.open.size =
+		    std::min(pad.open.size, (pad.size.x * kHalf - pad.open.out) / (kJawReach + kPostHalf.x));
+		pad.held = pad.open;
+		for (std::size_t clamp = 0; clamp < Dock::kClamps; ++clamp)
+			for (const glm::vec3 &colour : {kFrameColour, kArmColour, kJawColour})
+				pad.clamps.push_back(station.parts.emplace_back(MakePart(
+				    scene, pad.node, glm::dvec3{0.0}, glm::vec3{0.0f}, ShapeOf(Shape::Box, colour))));
 	}
-	for (const Content::PadPole &pole : Content::PadPoles(layout, classes))
+	for (const Content::PadPole &pole : poles)
 		MakePole(scene, proxy, pole, station.pads[pole.berth], station.parts);
 	return station;
 }
@@ -410,6 +493,33 @@ void ShowPads(
 		        : pad.lampRadius;
 		for (const entt::entity lamp : pad.lamps)
 			scene.get<Scene::TransformComponent>(lamp).scale = glm::vec3{radius};
+	}
+}
+
+
+ClampFit FitClamps(const glm::dvec3 &grip, double height)
+{
+	return {grip.x, grip.z, (grip.y + height * kHalf) / kJawHeight};
+}
+
+
+void ShowClamps(
+    entt::registry &scene, ShownStation &station, std::span<const std::optional<ClampFit>> holds,
+    double seconds)
+{
+	for (std::size_t index = 0; index < std::min(station.pads.size(), holds.size()); ++index)
+	{
+		ShownPad &pad = station.pads[index];
+		const std::optional<ClampFit> &hold = holds[index];
+		if (hold)
+			pad.held = *hold;
+		const double to = hold ? 1.0 : 0.0;
+		if (pad.closed == to)
+			continue;
+		pad.closed = !pad.closed ? to
+		             : hold      ? std::min(*pad.closed + seconds / kCloseSeconds, to)
+		                         : std::max(*pad.closed - seconds / kOpenSeconds, to);
+		PoseClamps(scene, pad);
 	}
 }
 

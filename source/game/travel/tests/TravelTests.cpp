@@ -1,10 +1,12 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -31,6 +33,7 @@
 #include <manifest/space/Lanes.h>
 
 #include <manifest/company/Company.h>
+#include <manifest/content/PadPoles.h>
 #include <manifest/host/Start.h>
 #include <manifest/policy/Policy.h>
 #include <manifest/query/Query.h>
@@ -904,6 +907,9 @@ namespace
 constexpr double kFallHeight = 8.0;
 constexpr double kBounceHeight = 1.0;
 constexpr int kFallSteps = 60 * 30;
+
+// As long as the docks take, at most, to land a ship or to see one off.
+constexpr int kLandingSteps = 60 * 600;
 constexpr int kStepsPerSecond = 60;
 
 // The ship's up, in its frame's axes.
@@ -1047,6 +1053,147 @@ TEST_CASE(
 	const World::HardContact later = registry.get<World::HardContact>(ship);
 	CHECK(later.speed == doctest::Approx(3.0).epsilon(0.05));
 	CHECK(later.bill == registry.get<World::Damage>(ship).bill - both.bill);
+}
+
+
+TEST_CASE("A ship flown into a pad's light pole at 6 m/s is stopped by it, and billed")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship();
+	hosted.Lifted();
+
+	// 8 m from the middle of a pole over the pad's side of it, high over the deck, its belly to it.
+	const entt::entity station = hosted.fleet->StationOf(registry, kPhestos);
+	const Dock::PlatformLayout &layout =
+	    *hosted.fleet->Docks().FindLayout(registry.get<Dock::Platform>(station).layout);
+	const Manifest::Content::PadPole pole =
+	    Manifest::Content::PadPoles(layout, hosted.fleet->Docks().DefinedBerthClasses()).front();
+	const Dock::BerthLayout &pad = layout.berths.at(pole.berth);
+	const glm::dvec3 off = glm::conjugate(Dock::BerthOrientation(pad)) * (pole.foot - pad.position);
+	const glm::dvec3 back =
+	    Dock::BerthOrientation(pad) * glm::dvec3{off.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0};
+	const Jettison::Sim::Transform &base = registry.get<Jettison::Sim::Transform>(station);
+	Jettison::Sim::Transform place;
+	place.position = base.position + base.orientation * (pole.box.centre + back * kFallHeight);
+	place.orientation =
+	    base.orientation * glm::quat_cast(glm::dmat3{glm::cross(back, pad.heading), back, pad.heading});
+	registry.get<Jettison::Sim::Transform>(ship) = place;
+	registry.get<Jettison::Physics::Velocity>(ship) = {};
+	const std::vector<float> closed = Fall(hosted, 6.0);
+	REQUIRE(closed.size() == 1);
+	CHECK(closed[0] == doctest::Approx(6.0).epsilon(0.05));
+	CHECK(registry.get<World::Damage>(ship).bill == doctest::Approx(16'000).epsilon(0.1));
+
+	// Against its side, and no further after.
+	const double stopped = pole.width * 0.5 + 0.9;
+	const auto from = [&]
+	{
+		return glm::dot(
+		    Jettison::Sim::ToLocal(
+		        registry.get<Jettison::Sim::Transform>(station),
+		        registry.get<Jettison::Sim::Transform>(ship).position) -
+		        pole.box.centre,
+		    back);
+	};
+	CHECK(from() == doctest::Approx(stopped).epsilon(0.15));
+	for (int step = 0; step < kStepsPerSecond; ++step)
+		hosted.Step();
+	CHECK(from() > stopped * 0.9);
+}
+
+
+TEST_CASE("The docks land the largest hull of its class on each pad, and lift it, and meet no pole")
+{
+	Hosted hosted;
+	entt::registry &registry = hosted.world.Registry();
+	Dock::Docks &docks = hosted.fleet->Docks();
+	for (const auto &[name, berthClass] : docks.DefinedBerthClasses())
+		docks.DefineVehicle(
+		    "largest-" + name, {"Largest",
+		                        berthClass.largestVehicle.x,
+		                        berthClass.largestVehicle.y,
+		                        berthClass.largestVehicle.z,
+		                        name,
+		                        {}});
+
+	std::map<std::string, entt::entity> stations;
+	for (const auto [entity, platform] : registry.view<const Dock::Platform>().each())
+		stations.emplace(platform.layout, entity);
+	REQUIRE(stations.size() == 2);
+	for (const auto &[layoutName, station] : stations)
+	{
+		CAPTURE(layoutName);
+		const Dock::PlatformLayout &layout = *docks.FindLayout(layoutName);
+		const std::vector<entt::entity> berths = registry.get<Dock::Platform>(station).berths;
+		for (std::size_t index = 0; index < berths.size(); ++index)
+		{
+			if (layout.berths[index].display)
+				continue;
+			CAPTURE(index);
+
+			// The one berth the docks may give, the rest shown as display berths.
+			for (std::size_t other = 0; other < berths.size(); ++other)
+				registry.get<Dock::Berth>(berths[other]).display = other != index;
+
+			// From a side of the station by turns, and from over and under it.
+			constexpr std::array<glm::dvec3, 4> kFrom{
+			    {{2200.0, 500.0, 300.0},
+			     {-1800.0, 300.0, 900.0},
+			     {400.0, -2000.0, 0.0},
+			     {0.0, 1300.0, -1900.0}}};
+			const std::string definition = "largest-" + layout.berths[index].berthClass;
+			const entt::entity vehicle = registry.create();
+			Jettison::Sim::Transform at = registry.get<Jettison::Sim::Transform>(station);
+			at.position += at.orientation * kFrom[index % kFrom.size()];
+			registry.emplace<Jettison::Sim::Transform>(vehicle, at);
+			registry.emplace<Jettison::Sim::InFrame>(
+			    vehicle, registry.get<Jettison::Sim::InFrame>(station));
+			registry.emplace<Jettison::Physics::LocalFrame>(
+			    vehicle, registry.get<Jettison::Physics::OnRails>(station).body);
+			Jettison::Physics::Body body{
+			    Jettison::Physics::BodyKind::Dynamic, Dock::Docks::VehicleShape(definition), 20000.0f};
+			body.continuous = true;
+			registry.emplace<Jettison::Physics::Body>(vehicle, body);
+			registry.emplace<Jettison::Physics::Velocity>(vehicle);
+			registry.emplace<Jettison::Physics::Handling>(vehicle);
+			registry.emplace<Jettison::Physics::FlightControls>(
+			    vehicle, Jettison::Physics::FlightControls{{}, {}, true, station});
+			registry.emplace<Dock::Vehicle>(vehicle, definition);
+			registry.emplace<Jettison::Ai::Steered>(vehicle);
+			hosted.world.Commands().Push(Dock::RequestBerth{{}, vehicle, station, true});
+
+			// The highest over the pad anything touched it, in metres: the deck it lies on, at most.
+			double highest = 0.0;
+			const auto until = [&](const auto &done)
+			{
+				for (int step = 0; step < kLandingSteps && !done(); ++step)
+				{
+					hosted.Step();
+					for (const Jettison::Physics::ContactEvent &contact :
+					     hosted.fleet->Physics().Contacts())
+						if (contact.first == vehicle || contact.second == vehicle)
+							highest = std::max(
+							    highest, glm::dot(
+							                 Jettison::Sim::ToLocal(
+							                     registry.get<Jettison::Sim::Transform>(station),
+							                     contact.point) -
+							                     layout.berths[index].position,
+							                 layout.berths[index].normal));
+				}
+				return done();
+			};
+			REQUIRE(until([&] { return Dock::IsDocked(registry, vehicle, station); }));
+			CHECK(registry.get<Dock::Docking>(vehicle).berth == berths[index]);
+			hosted.world.Commands().Push(Dock::ReleaseBerth{{}, vehicle});
+			hosted.Step();
+			REQUIRE(until([&] { return !registry.all_of<Dock::Docking>(vehicle); }));
+			CHECK_FALSE(registry.all_of<Dock::LetGo>(vehicle));
+			CHECK(highest < 0.1);
+			registry.destroy(vehicle);
+			hosted.Step();
+		}
+	}
 }
 
 

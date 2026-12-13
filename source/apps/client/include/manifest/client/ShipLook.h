@@ -41,12 +41,14 @@ struct ThrusterPort
 };
 
 // What a ship is drawn as (docs/client.md, "The helm"): its model, nose along -Z, and that model's own
-// length in metres, which is drawn at the hull's; and its ports, in shares of the ship's length in its
-// own axes as its cameras are (ShipCameras).
+// length in metres, which is drawn at the hull's; where one of a berth's clamps bites its side, the
+// other three its mirrors across the ship and along it, none at its middle; and its ports, in shares of
+// the ship's length in its own axes as its cameras are (ShipCameras).
 struct ShipLook
 {
 	std::string model;
 	double modelLength{0.0};
+	glm::dvec3 grip{0.0};
 	std::vector<ThrusterPort> ports;
 
 	bool operator==(const ShipLook &) const = default;

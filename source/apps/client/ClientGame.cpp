@@ -1028,7 +1028,7 @@ void ClientGame::RegisterFrame(Jettison::Ecs::Scheduler &frame, Jettison::App::S
 	         .Writing<Jettison::Scene::ParticleEmitterComponent, Jettison::Scene::MeshComponent>(),
 	     {"sim.sync"},
 	     [this, &shell](entt::registry &scene, double deltaTime)
-	     { m_helmView.ShowThrusters(scene, shell.World().Registry(), deltaTime); }});
+	     { m_helmView.Animate(scene, shell.World().Registry(), deltaTime); }});
 }
 
 

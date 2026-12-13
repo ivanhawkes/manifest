@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -35,9 +36,25 @@ std::vector<PadSign> PadSigns(
     const entt::registry &world, entt::entity station, entt::entity ship,
     const std::vector<Jettison::Dock::BerthState> *pStreamed);
 
+// Where a pad's four clamps bite a hull that rests on it: how far out to each side of its middle, and
+// how far fore and aft, in metres; and the size of a clamp that bites as high as that.
+struct ClampFit
+{
+	double out{0.0};
+	double along{0.0};
+	double size{0.0};
+
+	bool operator==(const ClampFit &) const = default;
+};
+
+// The fit for a hull of the height whose side is gripped at the place from its middle: out, up and
+// along.
+ClampFit FitClamps(const glm::dvec3 &grip, double height);
+
 // A pad as the scene shows it: its place on the deck, its way up and its size, in the station's axes;
 // the node its parts stand on, in its own axes, +Y up and its nose's way -Z; the marks at its corners;
-// the lamps and the floodlights on its poles; and what they show.
+// the lamps and the floodlights on its poles; and what they show; and the parts of its clamps, how they
+// stand open and how they last held a hull, and how far closed they are, 0 to 1, none till first shown.
 struct ShownPad
 {
 	glm::dvec3 at{0.0};
@@ -48,6 +65,10 @@ struct ShownPad
 	std::vector<entt::entity> marks;
 	std::vector<entt::entity> lamps;
 	std::vector<entt::entity> floodlights;
+	std::vector<entt::entity> clamps;
+	ClampFit open;
+	ClampFit held;
+	std::optional<double> closed;
 
 	// A lamp's radius beside it.
 	float lampRadius{0.0f};
@@ -64,8 +85,8 @@ struct ShownStation
 // The station built to the layout, on the proxy given (docs/client.md, "The helm"): its decks and piers
 // plated, with windows in their walls and a lit line along each drop; and each pad a plate with its
 // outline, its number, a line to the arrow its ship's nose goes by, and the poles that light it
-// (Content::PadPoles), its floodlights off and its sign unknown. Built entities, which the caller takes
-// away.
+// (Content::PadPoles), its floodlights off, its sign unknown and its clamps not yet placed. Built
+// entities, which the caller takes away.
 ShownStation MakeStation(
     entt::registry &scene, entt::entity proxy, const Jettison::Dock::PlatformLayout &layout,
     const Jettison::Dock::BerthClasses &classes);
@@ -76,6 +97,13 @@ ShownStation MakeStation(
 void ShowPads(
     Jettison::Scene::Scene &shown, ShownStation &station, std::span<const PadSign> signs,
     const glm::dvec3 &ship);
+
+// The pads' clamps moved on by the seconds: closing on the hulls held, pad by pad, and opening on a pad
+// that holds none. First shown, they are as they would have come to be; with no holds, not known yet,
+// they are not shown.
+void ShowClamps(
+    entt::registry &scene, ShownStation &station, std::span<const std::optional<ClampFit>> holds,
+    double seconds);
 
 // The flown ship's landing light, a spot straight down from its underside, for the ship at the place in
 // the station's axes, its middle resting that far over a deck: lit over its own pad, a circle on it as

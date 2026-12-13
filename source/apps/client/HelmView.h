@@ -20,6 +20,7 @@
 #include <manifest/client/ShipCameras.h>
 #include <manifest/travel/Travel.h>
 
+#include "BuggyView.h"
 #include "StationView.h"
 #include "Thrusters.h"
 
@@ -45,8 +46,9 @@ class HelmView
 	void Update(Jettison::App::Shell &shell, const ClientModel &model);
 
 	// Once a frame, its steps done: each ship's plumes, puffs and warm nozzles from what its thrusters
-	// fired in the world shown (ShowThrust), moved on by the seconds since the last frame.
-	void ShowThrusters(entt::registry &scene, const entt::registry &world, double seconds);
+	// fired in the world shown (ShowThrust), the pads' clamps (ShowClamps) and the station's buggies
+	// (DriveBuggies), moved on by the seconds since the last frame.
+	void Animate(entt::registry &scene, const entt::registry &world, double seconds);
 
 	// How warm the flown ship's main engines show, from 0 to 1 (Client::EngineWarmth).
 	double EngineWarmth() const
@@ -108,12 +110,15 @@ class HelmView
 	};
 
 	// A ship as the scene shows it: the entities made for it, its proxy first; its model, and its
-	// ports; and the simulation's entity it shows, or what the server last streamed of it.
+	// ports; how clamps fit it, none where its look says nothing of it, and how far over a deck its
+	// middle rests; and the simulation's entity it shows, or what the server last streamed of it.
 	struct ShownShip
 	{
 		std::vector<entt::entity> parts;
 		entt::entity model{entt::null};
 		std::vector<ShownPort> ports;
+		std::optional<ClampFit> grip;
+		double rest{0.0};
 		entt::entity sim{entt::null};
 		std::optional<Streamed> streamed;
 	};
@@ -130,9 +135,10 @@ class HelmView
 	    Jettison::App::Shell &shell, const Manifest::Travel::Fleet &fleet,
 	    const Prediction *pPrediction);
 
-	// The station's pads as the flown ship finds them, and its landing light.
+	// The station's pads as the flown ship finds them, and its landing light, and what its clamps and
+	// its buggies have to do at each, which Animate moves them by.
 	void ShowStation(
-	    Jettison::Scene::Scene &shown, const entt::registry &world, const Prediction *pPrediction);
+	    Jettison::Scene::Scene &shown, const entt::registry &world, const ClientModel &model);
 
 	void PlaceCamera(entt::registry &scene, entt::entity camera);
 
@@ -145,12 +151,27 @@ class HelmView
 	entt::entity m_landingLight{entt::null};
 	entt::entity m_stationProxy{entt::null};
 	ShownStation m_shownStation;
+
+	// How the hulls on its pads are held, pad by pad, none on a pad with no ship in sight docked on it;
+	// empty till a server has said how its berths are.
+	std::vector<std::optional<ClampFit>> m_holds;
+
+	// What the buggies have to do at its pads, pad by pad; and by a company's ship's ID, the totes
+	// aboard it as last seen, and since they changed, the buggies' work there and the seconds left of
+	// it.
+	struct Cargo
+	{
+		std::uint64_t aboard{0};
+		PadWork work{PadWork::Call};
+		double left{0.0};
+	};
+	ShownBuggies m_buggies;
+	std::vector<PadWork> m_work;
+	std::map<std::string, Cargo> m_cargo;
 	std::map<std::string, ShownShip> m_nearby;
 
-	// The flown ship's length, which the camera's distances are in shares of, and how far over a deck
-	// its middle rests.
+	// The flown ship's length, which the camera's distances are in shares of.
 	double m_length{0.0};
-	double m_rest{0.0};
 	ShipCameras m_cameras;
 	std::string m_view{kFollowView};
 	double m_panDegrees{0.0};

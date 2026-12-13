@@ -42,6 +42,7 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/Content.h>
 #include <manifest/content/Definitions.h>
+#include <manifest/content/PadPoles.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -2324,7 +2325,7 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 	for (const auto &[name, hull] : content.dockHulls)
 		docks.DefineVehicle(name, hull);
 	for (const auto &[name, layout] : content.layouts)
-		docks.DefineLayout(name, layout);
+		docks.DefineLayout(name, Content::WithPoles(layout, content.padClasses));
 	Space::StarSystems systems;
 	for (const Space::StarSystem &system : content.systems)
 	{

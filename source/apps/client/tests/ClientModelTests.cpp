@@ -31,6 +31,7 @@
 #include <jettison/sim/Snapshot.h>
 #include <jettison/sim/Stepper.h>
 #include <jettison/time/FixedStep.h>
+#include <manifest/content/PadPoles.h>
 #include <manifest/space/Cruise.h>
 #include <manifest/space/StarSystem.h>
 #include <manifest/world/Periods.h>
@@ -1093,6 +1094,37 @@ TEST_CASE(
 	CHECK(streamed.estimate == doctest::Approx(16'000).epsilon(0.1));
 	CHECK(streamed.over);
 	CHECK(streamed.above == doctest::Approx(streamed.height.value).epsilon(0.05));
+
+	// And is stopped by the pads' light poles there, as on the server: flown at one at 6 m/s from 8 m
+	// off.
+	const Dock::PlatformLayout &layout = *predicted.Fleet().Docks().FindLayout("highport");
+	const Manifest::Content::PadPole pole =
+	    Manifest::Content::PadPoles(layout, predicted.Fleet().Docks().DefinedBerthClasses()).front();
+	Manifest::Client::Prediction struck{
+	    services.fleet.Content(), *flight, model.View().ships.front().hullId, model.View().companyId};
+	struck.Take(*flight);
+	struck.Step();
+	const entt::registry &after = struck.World().Registry();
+	const Sim::Transform stood = after.get<Sim::Transform>(struck.Station());
+	const glm::dvec3 back =
+	    glm::normalize(layout.berths.at(pole.berth).position - pole.foot) * glm::dvec3{1.0, 0.0, 1.0};
+	Manifest::Remote::Flight flown = *flight;
+	flown.step = struck.World().Clock().Step();
+	flown.docking.reset();
+	flown.linear = {};
+	flown.assist = false;
+	flown.ship.transform = {Sim::ToWorld(stood, pole.box.centre + back * 8.0), stood.orientation};
+	flown.ship.velocity = {glm::vec3{stood.orientation * back * -6.0}, {}};
+	struck.Take(flown);
+	for (int step = 0; step < 180; ++step)
+		struck.Step();
+	CHECK(
+	    glm::dot(
+	        Sim::ToLocal(
+	            after.get<Sim::Transform>(struck.Station()),
+	            after.get<Sim::Transform>(struck.Ship()).position) -
+	            pole.box.centre,
+	        back) > 0.0);
 
 	// Over a ship the server streams, which is not in that world, it reads the height over that.
 	const entt::registry &held = predicted.World().Registry();

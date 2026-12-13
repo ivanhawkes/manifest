@@ -18,8 +18,9 @@ namespace
 {
 constexpr Jettison::Serialise::FormatVersion kLookVersion{1};
 
-// A port is on its ship, within a length of its middle, and no wider than the ship is long.
-constexpr double kFarthestPort = 1.0;
+// A port and a grip are on their ship, within a length of its middle, and a port no wider than the ship
+// is long.
+constexpr double kFarthestPart = 1.0;
 constexpr double kWidestPort = 0.5;
 
 // The seconds over which a nozzle's warmth rises towards how hard it fires and falls back: a time
@@ -38,6 +39,13 @@ bool Finite(const glm::dvec3 &value)
 }
 
 
+bool OnShip(const glm::dvec3 &place)
+{
+	const glm::dvec3 off = glm::abs(place);
+	return Finite(place) && std::max({off.x, off.y, off.z}) <= kFarthestPart;
+}
+
+
 bool Positive(double value)
 {
 	return std::isfinite(value) && value > 0.0;
@@ -52,12 +60,14 @@ ShipLook ReadShipLook(const Jettison::Vfs::FileSystem &files, std::string_view h
 		throw std::runtime_error{std::format("{}: there is no model '{}'", path, look.model)};
 	if (!Positive(look.modelLength))
 		throw std::runtime_error{std::format("{}: the model's length is {}", path, look.modelLength)};
+	if (!OnShip(look.grip) || look.grip.x < 0.0 || look.grip.z < 0.0)
+		throw std::runtime_error{
+		    std::format("{}: the grip is not on the ship's starboard side, aft", path)};
 	for (std::size_t index = 0; index < look.ports.size(); ++index)
 	{
 		ThrusterPort &port = look.ports[index];
-		const glm::dvec3 off = glm::abs(port.at);
 		const double way = glm::length(port.exhaust);
-		if (!Finite(port.at) || std::max({off.x, off.y, off.z}) > kFarthestPort)
+		if (!OnShip(port.at))
 			throw std::runtime_error{std::format("{}: port {} is off the ship", path, index + 1)};
 		if (!Positive(way))
 			throw std::runtime_error{std::format("{}: port {}'s exhaust goes no way", path, index + 1)};

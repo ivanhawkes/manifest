@@ -5,10 +5,13 @@ version: 1
 # about -0.5.
 #
 #   model, modelLength  The model, nose along -Z, and its length in metres, which is scaled to the hull's.
+#   grip                Where one of a berth's four clamps bites its side, aft of its middle; the others bite the same
+#                       place across the ship and forward of it. With none, the clamps stay open.
 #   ports               Where its thrust leaves it. at is the middle of the nozzle's mouth, exhaust the way the
 #                       exhaust goes, radius the mouth's, inside its wall. An Engine shows a plume, a Jet a puff.
 model: models/ships/pulse-carrier-a/pulse-carrier-a.glb
 modelLength: 280
+grip: [0.11036, -0.032, 0.15]
 ports:
   - {at: [0, 0, 0.49321], exhaust: [0, 0, 1], radius: 0.00714, kind: Engine}
   - {at: [0.11571, -0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}

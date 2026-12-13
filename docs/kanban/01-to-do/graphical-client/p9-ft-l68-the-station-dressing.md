@@ -12,6 +12,6 @@ params:
 
 **The station dressing.** A pad's look as data (its paint, poles, floodlights' aim and a reserved
 pad's blinking lamps), display ships collided with, and the floodlights' shadows. Light poles that are
-collided with are [L108](p0-ft-l108-a-working-station.md)'s.
+collided with are [L108](../../03-done/graphical-client/p0-ft-l108-a-working-station.md)'s.
 
 <!--more-->
