@@ -51,6 +51,9 @@ holds the queued Codex module reviews.
   hauled out to a planet with none (`Manifest.Company.HaulMoongate`, D-169), a ship's kit and its company's services
   its cost, priced and entered as a galaxy's moongates are; a player directing a gate sets its fare from 0.1 to 10
   (both proved in the `travel` and `company` suites). No pin moved.
+- **Done 2026-12-13 (lane C, `l100-remap-the-engines-keys`, not yet merged):** [L100](kanban/03-done/graphical-client/p0-ft-l100-the-engines-keys-remapped.md),
+  the controls screen lists and remaps the engine's keys too, and only the helm and the free camera may share an input
+  (Jettison's J120). No simulation code changed.
 - **Done 2026-12-13 (lane C, `l99-remap-controls`):** [L99](kanban/03-done/graphical-client/p0-ft-l99-remap-controls.md),
   the controls screen lists each control's key, gamepad and joystick input and remaps it by pressing the new one
   (Jettison's J119). A real controller is the user's check. No simulation code changed.

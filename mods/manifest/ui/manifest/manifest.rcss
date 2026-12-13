@@ -105,6 +105,11 @@ td.control {
 	width: 215dp;
 }
 
+td.group {
+	padding-top: 12dp;
+	font-size: 16dp;
+}
+
 td.input {
 	width: 170dp;
 }

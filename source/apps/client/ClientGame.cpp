@@ -181,6 +181,9 @@ constexpr std::array<std::pair<std::string_view, InputColumn>, 3> kColumns{
      {"gamepad", InputColumn::Gamepad},
      {"joystick", InputColumn::Joystick}}};
 
+// The last part of the key of each heading of the controls screen's table, by ControlGroup.
+constexpr std::array<std::string_view, 3> kGroupNames{"helm", "camera", "game"};
+
 
 // An input in the player's words: a letter, a digit or an F-key as itself, the rest by its name in the
 // settings (Key.Space), a stick's with the way it is pushed. A joystick's are numbered as the settings
@@ -989,8 +992,17 @@ void ClientGame::ListBindings()
 		    inputs, ", ", [&](const auto &input) { return InputName(strings, input); });
 	};
 	BindingScreen screen;
+	const PlayerControl *pLast = nullptr;
 	for (const PlayerControl &control : Controls())
 	{
+		if (pLast == nullptr || pLast->group != control.group)
+			screen.groups.push_back(
+			    {std::string{strings.Text(
+			         std::format(
+			             "manifest.controls.group.{}",
+			             kGroupNames[static_cast<std::size_t>(control.group)]))},
+			     {}});
+		pLast = &control;
 		BindingRow row;
 		row.id = control.id;
 		row.name = name(control);
@@ -1003,7 +1015,7 @@ void ClientGame::ListBindings()
 			    "manifest.controls.taken",
 			    Jettison::Core::Join(
 			        m_lost, ", ", [&](const PlayerControl *pLost) { return name(*pLost); }));
-		screen.rows.push_back(std::move(row));
+		screen.groups.back().rows.push_back(std::move(row));
 	}
 	if (screen != m_bindings)
 	{

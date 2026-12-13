@@ -30,6 +30,7 @@
 #include <manifest/host/Start.h>
 
 #include "ClientGame.h"
+#include "ShellActions.h"
 
 using Manifest::Client::ClientGame;
 using Manifest::Client::ServerPicker;
@@ -793,7 +794,6 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 // its control's from then on, Escape gives it up, and each is put back to its defaults.
 TEST_CASE("The controls screen lists each control's inputs and remaps one by pressing the new input")
 {
-	using Jettison::Input::ActionType;
 	using Jettison::Input::Device;
 	using Jettison::Input::InputCode;
 	using Jettison::Input::Keys::Character;
@@ -805,12 +805,8 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 
 	// The shell's input as the client finds it, on a frame of the shell's own.
 	Jettison::Input::InputSystem input;
-	input.DefineContext("shell");
-	const Jettison::Input::ActionId quickSave = input.DefineAction("quicksave", ActionType::Button);
-	input.Bind("shell", quickSave, {Jettison::Input::Keys::F5});
-	input.Bind(
-	    "shell", input.DefineAction("quickload", ActionType::Button), {Jettison::Input::Keys::F9});
-	input.Bind("shell", input.DefineAction("toggle_saves", ActionType::Button), {Character('l')});
+	Manifest::Test::DefineShellActions(input);
+	const Jettison::Input::ActionId quickSave = input.Action("quicksave");
 	input.PushContext("shell");
 	ClientGame game{session->GetGame()};
 	game.UseInput(input);
@@ -846,6 +842,8 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 	CHECK(text("bind-throttleLever-joystick") == "Joystick 1 axis 2");
 	CHECK(text("bind-dock-joystick") == "Joystick 1 button 3");
 	CHECK(text("bind-quickSave-keyboard") == "F5");
+	CHECK(text("bind-cameraLeft-keyboard") == "A");
+	CHECK(text("bind-console-keyboard") == "Backtick");
 
 	// Another device's input is passed over and the cell listens on; its own is taken, from the
 	// control that had it, and the row says so.
@@ -874,6 +872,19 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 	press("bind-view-cancel");
 	CHECK(text("bind-view-keyboard") == "V");
 	CHECK_FALSE(input.Listening());
+
+	// "Back" moved to another key leaves Escape to give up by, and no control on it; the mouse alone
+	// undoes it.
+	input.SetButton(Jettison::Input::Keys::Escape, false);
+	input.SetButton(Character('b'), false);
+	press("bind-back-keyboard");
+	feed(Character('b'), true);
+	CHECK(text("bind-back-keyboard") == "B");
+	press("bind-view-keyboard");
+	feed(Jettison::Input::Keys::Escape, true);
+	CHECK(text("bind-view-keyboard") == "V");
+	press("bind-back-reset");
+	CHECK(text("bind-back-keyboard") == "Escape");
 
 	// The key heard saves nothing as it is put on the quick save, and does when next pressed.
 	input.SetButton(Jettison::Input::Keys::F6, false);

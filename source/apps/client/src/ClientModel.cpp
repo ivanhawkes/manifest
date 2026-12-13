@@ -293,8 +293,11 @@ void RegisterTypes()
 		    .Field<&BindingRow::joystick>("joystick", kSaved)
 		    .Field<&BindingRow::note>("note", kSaved)
 		    .Field<&BindingRow::listening>("listening", kSaved);
+		RegisterType<BindingGroup>("Manifest.Client.BindingGroup")
+		    .Field<&BindingGroup::name>("name", kSaved)
+		    .Field<&BindingGroup::rows>("rows", kSaved);
 		RegisterType<BindingScreen>("Manifest.Client.BindingScreen")
-		    .Field<&BindingScreen::rows>("rows", kSaved);
+		    .Field<&BindingScreen::groups>("groups", kSaved);
 		RegisterType<FixedView>("Manifest.Client.FixedView")
 		    .Field<&FixedView::name>("name", kSaved)
 		    .Field<&FixedView::eye>("eye", kSaved)

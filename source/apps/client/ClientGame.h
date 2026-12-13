@@ -101,7 +101,7 @@ class ClientGame final : public Jettison::App::Game
 	// The scene is going: the helm's view made of it with it.
 	void SceneUnloading(Jettison::App::Shell &shell) override;
 
-	// Escape: a screen other than the company's goes back to it; at the helm, the screen that gave way
+	// Back: a screen other than the company's goes back to it; at the helm, the screen that gave way
 	// to the view is shown over it, or put away again.
 	bool Back(Jettison::App::Shell &shell) override;
 
@@ -126,7 +126,7 @@ class ClientGame final : public Jettison::App::Game
 	void EnterControl();
 
 	// The input system whose bindings the controls screen lists and changes, the helm's actions defined
-	// on it: the shell's, or with no shell a test's, which has the shell's save actions too.
+	// on it: the shell's, or with no shell a test's, which has the shell's actions too.
 	void UseInput(Jettison::Input::InputSystem &input);
 
 	// What the controls screen listens for, taken once the frame's input is polled: the control is put

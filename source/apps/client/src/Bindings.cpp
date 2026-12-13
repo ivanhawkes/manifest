@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
+#include <utility>
 
 namespace Manifest::Client
 {
@@ -15,46 +17,74 @@ using Jettison::Input::HeardInput;
 using Jettison::Input::InputCode;
 using Jettison::Input::InputSystem;
 
-// The shell's own context, whose save keys the player changes here too (Jettison's docs/ui.md).
-constexpr std::string_view kShell = "shell";
+constexpr std::array<std::string_view, 1> kHelmContexts{PilotInput::kContext};
+
+// The shell's own, whose actions the player changes here too (Jettison's docs/ui.md, "The shell's
+// actions"): all of them but those the mouse works.
+constexpr std::array<std::string_view, 2> kShellContexts{"shell", "console"};
 
 // Each axis's two ways as PilotInput has them: a positive pitch lifts the nose, and a positive yaw or
 // roll is to the left.
 constexpr std::array kControls{
-    PlayerControl{"throttleUp", PilotInput::kContext, "throttle_ramp", 1},
-    PlayerControl{"throttleDown", PilotInput::kContext, "throttle_ramp", -1},
-    PlayerControl{"throttleStepUp", PilotInput::kContext, "throttle_step_up"},
-    PlayerControl{"throttleStepDown", PilotInput::kContext, "throttle_step_down"},
-    PlayerControl{"throttleStop", PilotInput::kContext, "throttle_zero"},
-    PlayerControl{"throttleLever", PilotInput::kContext, "throttle", 1},
-    PlayerControl{"strafeRight", PilotInput::kContext, "strafe", 1},
-    PlayerControl{"strafeLeft", PilotInput::kContext, "strafe", -1},
-    PlayerControl{"liftUp", PilotInput::kContext, "lift", 1},
-    PlayerControl{"liftDown", PilotInput::kContext, "lift", -1},
-    PlayerControl{"pitchUp", PilotInput::kContext, "pitch", 1},
-    PlayerControl{"pitchDown", PilotInput::kContext, "pitch", -1},
-    PlayerControl{"yawLeft", PilotInput::kContext, "yaw", 1},
-    PlayerControl{"yawRight", PilotInput::kContext, "yaw", -1},
-    PlayerControl{"rollLeft", PilotInput::kContext, "roll", 1},
-    PlayerControl{"rollRight", PilotInput::kContext, "roll", -1},
-    PlayerControl{"assist", PilotInput::kContext, "helm_assist"},
-    PlayerControl{"view", PilotInput::kContext, "helm_view"},
-    PlayerControl{"dock", PilotInput::kContext, "helm_dock"},
-    PlayerControl{"quickSave", kShell, "quicksave"},
-    PlayerControl{"quickLoad", kShell, "quickload"},
-    PlayerControl{"saves", kShell, "toggle_saves"}};
+    PlayerControl{"throttleUp", ControlGroup::Helm, "throttle_ramp", 1},
+    PlayerControl{"throttleDown", ControlGroup::Helm, "throttle_ramp", -1},
+    PlayerControl{"throttleStepUp", ControlGroup::Helm, "throttle_step_up"},
+    PlayerControl{"throttleStepDown", ControlGroup::Helm, "throttle_step_down"},
+    PlayerControl{"throttleStop", ControlGroup::Helm, "throttle_zero"},
+    PlayerControl{"throttleLever", ControlGroup::Helm, "throttle", 1},
+    PlayerControl{"strafeRight", ControlGroup::Helm, "strafe", 1},
+    PlayerControl{"strafeLeft", ControlGroup::Helm, "strafe", -1},
+    PlayerControl{"liftUp", ControlGroup::Helm, "lift", 1},
+    PlayerControl{"liftDown", ControlGroup::Helm, "lift", -1},
+    PlayerControl{"pitchUp", ControlGroup::Helm, "pitch", 1},
+    PlayerControl{"pitchDown", ControlGroup::Helm, "pitch", -1},
+    PlayerControl{"yawLeft", ControlGroup::Helm, "yaw", 1},
+    PlayerControl{"yawRight", ControlGroup::Helm, "yaw", -1},
+    PlayerControl{"rollLeft", ControlGroup::Helm, "roll", 1},
+    PlayerControl{"rollRight", ControlGroup::Helm, "roll", -1},
+    PlayerControl{"assist", ControlGroup::Helm, "helm_assist"},
+    PlayerControl{"view", ControlGroup::Helm, "helm_view"},
+    PlayerControl{"dock", ControlGroup::Helm, "helm_dock"},
+    PlayerControl{"cameraRight", ControlGroup::Camera, "camera_orbit", 1},
+    PlayerControl{"cameraLeft", ControlGroup::Camera, "camera_orbit", -1},
+    PlayerControl{"cameraUp", ControlGroup::Camera, "camera_orbit", 1, 1},
+    PlayerControl{"cameraDown", ControlGroup::Camera, "camera_orbit", -1, 1},
+    PlayerControl{"zoomIn", ControlGroup::Camera, "camera_zoom", 1},
+    PlayerControl{"zoomOut", ControlGroup::Camera, "camera_zoom", -1},
+    PlayerControl{"cameraNext", ControlGroup::Camera, "camera_next"},
+    PlayerControl{"back", ControlGroup::Game, "back", 0, 0, true},
+    PlayerControl{"quickSave", ControlGroup::Game, "quicksave"},
+    PlayerControl{"quickLoad", ControlGroup::Game, "quickload"},
+    PlayerControl{"saves", ControlGroup::Game, "toggle_saves"},
+    PlayerControl{"console", ControlGroup::Game, "toggle_console", 0, 0, true},
+    PlayerControl{"devTools", ControlGroup::Game, "toggle_ui", 0, 0, true},
+    PlayerControl{"debugLines", ControlGroup::Game, "toggle_debug_draw"},
+    PlayerControl{"debugView", ControlGroup::Game, "cycle_debug_view"}};
 
 // GLFW's first gamepad axis that is a trigger, the sticks' before it.
 constexpr std::int32_t kFirstTrigger = 4;
 
-// What the bindings come to without the inputs the predicate names: a pair keeps its other input, on
-// the side it was.
+// Whether the two are of one axis, whose ways share its bindings, or of one button.
+bool SameAxis(const PlayerControl &one, const PlayerControl &other)
+{
+	return one.action == other.action && one.component == other.component;
+}
+
+
+// What the bindings come to without the inputs the predicate names on the component's axis: a pair
+// keeps its other input, on the side it was, and the other component's are as they were.
 template <typename Predicate>
-std::vector<Binding> Without(const std::vector<Binding> &bindings, Predicate removed)
+std::vector<Binding> Without(
+    const std::vector<Binding> &bindings, std::uint8_t component, Predicate removed)
 {
 	std::vector<Binding> kept;
 	for (Binding binding : bindings)
 	{
+		if (binding.component != component)
+		{
+			kept.push_back(binding);
+			continue;
+		}
 		if (binding.negative && removed(*binding.negative))
 			binding.negative.reset();
 		if (removed(binding.input))
@@ -80,25 +110,31 @@ bool IsOn(const InputSystem &input, const PlayerControl &control, InputCode code
 }
 
 
-// The input taken off every control but the action's own; those that were on it are added to lost,
-// each once.
+// The input taken off every control of another axis that may not share it; those that were on it are
+// added to lost, each once.
 void TakeOff(
-    InputSystem &input, InputCode code, std::string_view action,
+    InputSystem &input, InputCode code, const PlayerControl &control,
     std::vector<const PlayerControl *> &lost)
 {
+	const auto conflicts = [&control](const PlayerControl &other)
+	{ return !SameAxis(control, other) && !MayShare(control, other); };
 	for (const PlayerControl &other : kControls)
-		if (other.action != action && IsOn(input, other, code) &&
+		if (conflicts(other) && IsOn(input, other, code) &&
 		    std::ranges::find(lost, &other) == lost.end())
 			lost.push_back(&other);
 	for (const PlayerControl &other : kControls)
 	{
-		if (other.action == action)
+		if (!conflicts(other))
 			continue;
 		const Jettison::Input::ActionId id = input.Action(other.action);
-		const std::vector<Binding> &bindings = input.Bindings(other.context, id);
-		std::vector<Binding> kept = Without(bindings, [code](InputCode each) { return each == code; });
-		if (kept != bindings)
-			input.Rebind(other.context, id, std::move(kept));
+		for (const std::string_view context : ContextsOf(other))
+		{
+			const std::vector<Binding> &bindings = input.Bindings(context, id);
+			std::vector<Binding> kept =
+			    Without(bindings, other.component, [code](InputCode each) { return each == code; });
+			if (kept != bindings)
+				input.Rebind(context, id, std::move(kept));
+		}
 	}
 }
 } // namespace
@@ -107,6 +143,21 @@ void TakeOff(
 std::span<const PlayerControl> Controls()
 {
 	return kControls;
+}
+
+
+std::span<const std::string_view> ContextsOf(const PlayerControl &control)
+{
+	if (control.group == ControlGroup::Helm)
+		return kHelmContexts;
+	return std::span{kShellContexts}.first(control.inConsole ? 2 : 1);
+}
+
+
+bool MayShare(const PlayerControl &one, const PlayerControl &other)
+{
+	return (one.group == ControlGroup::Helm && other.group == ControlGroup::Camera) ||
+	       (one.group == ControlGroup::Camera && other.group == ControlGroup::Helm);
 }
 
 
@@ -163,8 +214,11 @@ std::vector<HeardInput> InputsOf(
 		else if (way == control.direction)
 			inputs.push_back({code, 1});
 	};
-	for (const Binding &binding : input.Bindings(control.context, input.Action(control.action)))
+	for (const Binding &binding :
+	     input.Bindings(ContextsOf(control).front(), input.Action(control.action)))
 	{
+		if (binding.component != control.component)
+			continue;
 		const int way = binding.scale < 0.0f ? -1 : 1;
 		add(binding.input, way);
 		if (binding.negative)
@@ -186,21 +240,26 @@ std::vector<const PlayerControl *> AssignInput(
 {
 	const std::optional<InputColumn> column = ColumnOf(heard.input);
 	std::vector<const PlayerControl *> lost;
-	TakeOff(input, heard.input, control.action, lost);
+	TakeOff(input, heard.input, control, lost);
 
 	const Jettison::Input::ActionId action = input.Action(control.action);
 	std::vector<Binding> bindings = Without(
-	    input.Bindings(control.context, action),
+	    input.Bindings(ContextsOf(control).front(), action), control.component,
 	    [column](InputCode each) { return ColumnOf(each) == column; });
 	if (IsTwoWay(heard.input))
-		bindings.push_back({heard.input, {}, static_cast<float>(control.direction * heard.direction)});
+		bindings.push_back(
+		    {heard.input,
+		     {},
+		     static_cast<float>(control.direction * heard.direction),
+		     0.0f,
+		     control.component});
 	else
 	{
 		// What the axis's other way keeps, the first of them as the pair of the input heard.
 		std::vector<InputCode> kept;
 		for (const PlayerControl &other : kControls)
 		{
-			if (other.action != control.action || other.direction == control.direction)
+			if (!SameAxis(other, control) || other.direction == control.direction)
 				continue;
 			for (const HeardInput &on : InputsOf(input, other, *column))
 				if (on.input == heard.input)
@@ -209,16 +268,17 @@ std::vector<const PlayerControl *> AssignInput(
 					kept.push_back(on.input);
 		}
 		const auto scale = control.direction < 0 ? -1.0f : 1.0f;
-		Binding made{heard.input, {}, scale};
+		Binding made{heard.input, {}, scale, 0.0f, control.component};
 		if (!kept.empty() && scale > 0.0f)
 			made.negative = kept.front();
 		else if (!kept.empty())
-			made = {kept.front(), heard.input};
+			made = {kept.front(), heard.input, 1.0f, 0.0f, control.component};
 		bindings.push_back(made);
 		for (std::size_t other = 1; other < kept.size(); ++other)
-			bindings.push_back({kept[other], {}, -scale});
+			bindings.push_back({kept[other], {}, -scale, 0.0f, control.component});
 	}
-	input.Rebind(control.context, action, std::move(bindings));
+	for (const std::string_view context : ContextsOf(control))
+		input.Rebind(context, action, bindings);
 	return lost;
 }
 
@@ -226,14 +286,28 @@ std::vector<const PlayerControl *> AssignInput(
 std::vector<const PlayerControl *> ResetControl(InputSystem &input, const PlayerControl &control)
 {
 	const Jettison::Input::ActionId action = input.Action(control.action);
-	input.ResetBindings(control.context, action);
-	std::vector<const PlayerControl *> lost;
-	for (const Binding &binding : input.Bindings(control.context, action))
+	const auto anyInput = [](InputCode) { return true; };
+	for (const std::string_view context : ContextsOf(control))
 	{
-		TakeOff(input, binding.input, control.action, lost);
-		if (binding.negative)
-			TakeOff(input, *binding.negative, control.action, lost);
+		// The input system resets a whole action: a vector's other axis is put back as it was.
+		std::vector<Binding> others =
+		    Without(input.Bindings(context, action), control.component, anyInput);
+		input.ResetBindings(context, action);
+		const std::vector<Binding> &defaults = input.Bindings(context, action);
+		if (others == Without(defaults, control.component, anyInput))
+			continue;
+		std::ranges::copy_if(
+		    defaults, std::back_inserter(others),
+		    [&control](const Binding &binding) { return binding.component == control.component; });
+		input.Rebind(context, action, std::move(others));
 	}
+	std::vector<const PlayerControl *> lost;
+	for (const InputColumn column :
+	     {InputColumn::Keyboard, InputColumn::Gamepad, InputColumn::Joystick})
+		for (const PlayerControl &way : kControls)
+			if (SameAxis(way, control))
+				for (const HeardInput &on : InputsOf(input, way, column))
+					TakeOff(input, on.input, control, lost);
 	return lost;
 }
 
@@ -241,6 +315,7 @@ std::vector<const PlayerControl *> ResetControl(InputSystem &input, const Player
 void ResetControls(InputSystem &input)
 {
 	for (const PlayerControl &control : kControls)
-		input.ResetBindings(control.context, input.Action(control.action));
+		for (const std::string_view context : ContextsOf(control))
+			input.ResetBindings(context, input.Action(control.action));
 }
 } // namespace Manifest::Client

@@ -87,20 +87,23 @@
 		<p>[[manifest.controls.inputsIntro]]</p>
 		<p><button id="bind-reset-all" data-event-click="resetBindings()">[[manifest.controls.resetAll]]</button></p>
 		<table>
-			<tr>
+			<thead><tr>
 				<td class="control"></td>
 				<td class="input">[[manifest.controls.keyboard]]</td>
 				<td class="input">[[manifest.controls.gamepad]]</td>
 				<td class="input">[[manifest.controls.joystick]]</td>
 				<td class="reset"></td>
-			</tr>
-			<tr data-for="row : bindings.rows">
+			</tr></thead>
+			<tbody data-for="group : bindings.groups">
+			<tr><td class="group" colspan="5">{{group.name}}</td></tr>
+			<tr data-for="row : group.rows">
 				<td class="control">{{row.name}}<p class="warning" data-if="row.note != ''" data-attr-id="'bind-' + row.id + '-note'">{{row.note}}</p></td>
 				<td class="input"><button class="input" data-attr-id="'bind-' + row.id + '-keyboard'" data-event-click="listenFor(row.id, 'keyboard')">{{row.keyboard}}</button></td>
 				<td class="input"><button class="input" data-attr-id="'bind-' + row.id + '-gamepad'" data-event-click="listenFor(row.id, 'gamepad')">{{row.gamepad}}</button></td>
 				<td class="input"><button class="input" data-attr-id="'bind-' + row.id + '-joystick'" data-event-click="listenFor(row.id, 'joystick')">{{row.joystick}}</button></td>
 				<td class="reset"><button data-attr-id="'bind-' + row.id + '-reset'" data-if="!row.listening" data-event-click="resetBinding(row.id)">[[manifest.controls.reset]]</button><button data-attr-id="'bind-' + row.id + '-cancel'" data-if="row.listening" data-event-click="stopListening()">[[manifest.controls.cancel]]</button></td>
 			</tr>
+			</tbody>
 		</table>
 	</div>
 </body>

@@ -25,21 +25,44 @@ enum class InputColumn : std::uint8_t
 	Joystick
 };
 
+// What a row's control works, and the heading it is under.
+enum class ControlGroup : std::uint8_t
+{
+	Helm,
+	Camera,
+	Game
+};
+
 // A row: one thing the player does, a button action or one way of an axis action.
 struct PlayerControl
 {
 	// Its row's id on the screen, and its name's key in the string tables, under
 	// manifest.controls.action. (but see ControlName).
 	std::string_view id;
-	std::string_view context;
+	ControlGroup group{ControlGroup::Helm};
 	std::string_view action;
 
 	// The way of an axis action the row is for, 1 or -1; 0 for a button action.
 	int direction{0};
+
+	// Which of a vector action's axes the row is for; 0 for any other.
+	std::uint8_t component{0};
+
+	// Bound in the console's context as well as the shell's, so it works while the console is open.
+	bool inConsole{false};
 };
 
 // Every row, in the table's order.
 std::span<const PlayerControl> Controls();
+
+// The contexts the control's action is bound in, every change made in each: the pilot's, or the shell's
+// and for some the console's.
+std::span<const std::string_view> ContextsOf(const PlayerControl &control);
+
+// Whether two controls may be on one input: one of the helm's and one of the free camera's. While the
+// helm is held its context takes the input and the camera flies the ship's views, and while it is not
+// the helm reads nothing, so only one ever acts. Any other two would both act, or one hide the other.
+bool MayShare(const PlayerControl &one, const PlayerControl &other);
 
 // The row of the id, or null.
 const PlayerControl *FindControl(std::string_view id);
@@ -64,14 +87,14 @@ bool Takes(const PlayerControl &control, InputColumn column, const Jettison::Inp
 
 // The control put on the input in place of its column's others. A key, button or trigger leaves the
 // axis's other way on the keys, buttons and triggers it had there; a two-way axis takes both ways,
-// signed so that the way it was pushed is the control's. The input is taken off every other control,
-// and the controls that lost it are returned.
+// signed so that the way it was pushed is the control's. The input is taken off every other control
+// it may not be shared with (MayShare), and the controls that lost it are returned.
 std::vector<const PlayerControl *> AssignInput(
     Jettison::Input::InputSystem &input, const PlayerControl &control,
     const Jettison::Input::HeardInput &heard);
 
-// The control's action back on its defaults, an axis's two ways together, which are taken off every
-// other control: those that lost one are returned.
+// The control back on its defaults, an axis's two ways together, which are taken off every other
+// control they may not be shared with: those that lost one are returned.
 std::vector<const PlayerControl *> ResetControl(
     Jettison::Input::InputSystem &input, const PlayerControl &control);
 
@@ -92,9 +115,17 @@ struct BindingRow
 	bool operator==(const BindingRow &) const = default;
 };
 
+struct BindingGroup
+{
+	std::string name;
+	std::vector<BindingRow> rows;
+
+	bool operator==(const BindingGroup &) const = default;
+};
+
 struct BindingScreen
 {
-	std::vector<BindingRow> rows;
+	std::vector<BindingGroup> groups;
 
 	bool operator==(const BindingScreen &) const = default;
 };
