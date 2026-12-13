@@ -555,6 +555,19 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "production.batchSeconds must be above 0");
 	CheckRefused(
 	    balance, "version: 1\nproduction: {wageShare: 1}\n", "production.wageShare must be in [0, 1)");
+	const auto stage = [](std::string_view days, std::string_view item, std::string_view share)
+	{
+		return std::format(
+		    "version: 1\ncolony: {{terraforming: [{{stageId: Air, days: {}, inputsPerDay: [{{itemId: "
+		    "{}, "
+		    "totes: 1}}], relief: [{{needId: NeedStapleFood, share: {}}}], growth: 0}}]}}\n",
+		    days, item, share);
+	};
+	CheckRefused(balance, stage("0", "ItemNitrogen", "1"), "colony.terraforming needs a stageId");
+	CheckRefused(balance, stage("1", "ItemRice", "1"), "'ItemRice' is a need's");
+	CheckRefused(
+	    balance, stage("1", "ItemNitrogen", "1.1"),
+	    "'NeedStapleFood' must be a need, its shares at most");
 	CheckRefused(
 	    balance, "version: 1\neconomy: {minimumWage: {mostBps: 9999}}\n",
 	    "economy.minimumWage.mostBps must be");

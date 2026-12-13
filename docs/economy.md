@@ -606,6 +606,13 @@ its company controls, apart from its concession.
   the venue serving the region, and at each day's end they consume a day of every need from it at the
   economy's rates, opening whole totes into their pantry; a need short counts the day short. Their company
   pays for what it delivers.
+- **Terraforming** (L90, [D-183](decision-ledger.md#d-183)). A founded colony changes its generated world through the
+  stages of `colony.terraforming`, one after another: the atmosphere, then the biosphere. `DeliverColony` brings what
+  the stages left to do use with the provisions, and each day's end does a day's work if a day's goods are all in,
+  and none otherwise (`Terraform` in `Concessions.cpp`). The world's environment is the days worked
+  (`Colony::terraformedDays`), never lost. By the share of a stage done (`Content::StageDone`) the world meets
+  that much of a need itself, water and then food, so less is delivered, and its people grow faster. A region in an
+  economy is not terraformed.
 - **A planet's cooldown.** Founding, buying and a colony save `World::Acquired{companyId, step}` on the
   region; a company buys another region on that planet only once `company.expansionCooldownDays` have
   passed ([buying a region](governance.md#buying-a-region)).
@@ -617,14 +624,14 @@ its company controls, apart from its concession.
 | `colony.settlerItem` | `ItemPassengers`, of which `colony.inputs` carry exactly the founders |
 | `colony.growthPerDay` | 0.002, about 6% a month |
 | `colony.emigrationFloor` | 50,000 people a region keeps as it makes settlers |
-| `colonyGoods` (stargates) | settlers 0.5 a thousand people a day (0.05% of a region's people), 2,000 totes at the start; habitat modules 0.0001 a thousand a day, 20 totes; 10 totes of each other input |
+| `colony.terraforming` | Atmosphere, 30 days of 20 totes of nitrogen and 1 of machinery: 80% of the drinking water, and half as much growth again. Biosphere, 30 days of 10 of nitrogen and 2 of phosphorus: 80% of the staple food, and as much growth again. Some 1.25 million at base prices in all |
+| `colonyGoods` (stargates) | settlers 0.5 a thousand people a day (0.05% of a region's people), 2,000 totes at the start; habitat modules 0.0001 a thousand a day, 20 totes; nitrogen 0.3 t a thousand a day, 40 totes, and phosphorus 0.05 t, 10 totes, for terraforming; 10 totes of each other input |
 | `company.expansionCooldownDays` | 3 simulation days |
 
 The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
 there. A generated frontier's regions have none ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md),
 [D-167](decision-ledger.md#d-167)): with no venue in their system, an open stargate pair's origin venue serves
-them, so a colony's goods are delivered there, and its founders, in no economy, are never supplied and do
-not grow.
+them, so a colony's goods are delivered there, and its founders, in no economy, live on its company's deliveries.
 
 ### Seeing it
 

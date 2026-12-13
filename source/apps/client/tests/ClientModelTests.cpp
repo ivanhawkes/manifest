@@ -1629,6 +1629,7 @@ TEST_CASE("The client's model runs the frontier's extraction and colony as the c
 	CHECK(ada.View().colonies.front().displayName == "South Colony");
 	CHECK(ada.View().colonies.front().phase == "Gathering");
 	CHECK(ada.View().colonies.front().own);
+	CHECK(ada.View().colonies.front().takesGoods);
 	CHECK_FALSE(deposit(ada).colonisable);
 	load("Ship1", {});
 	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::InsufficientStock);
@@ -1638,6 +1639,15 @@ TEST_CASE("The client's model runs the frontier's extraction and colony as the c
 	CHECK_FALSE(registry.get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, frontier))
 	                .governorId.empty());
 	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::Closed);
+
+	// Founded in an economy, it takes no more; its world's terraforming is shown as it goes.
+	CHECK_FALSE(ada.View().colonies.front().takesGoods);
+	CHECK(ada.View().colonies.front().terraformedPercent == 0);
+	registry.get<Manifest::World::Colony>(entity(Manifest::World::Kind::Colony, "Colony1"))
+	    .terraformedDays = content.tuning.colony.terraforming.front().days;
+	world.Step();
+	ada.Refresh();
+	CHECK(ada.View().colonies.front().terraformedPercent == 50);
 }
 
 

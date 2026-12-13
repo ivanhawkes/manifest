@@ -375,17 +375,15 @@ Built by [L13](kanban/03-done/corporate-power/p3-ft-l13-settlement-and-terraform
 ([D-170](decision-ledger.md#d-170), [economy: a company's colony](economy.md#a-companys-colony)): a generated
 world is settled before any terraforming, its sealed habitats its life support and its settlers carried as
 passengers; with no market there, its people live and grow on what their company delivers. Its settlers are on sale in
-the core worlds, whose regions lose them ([D-177](decision-ledger.md#d-177), L90's first part, 2026-12-13).
+the core worlds, whose regions lose them ([D-177](decision-ledger.md#d-177), L90's first part, 2026-12-13), and it terraforms its world
+from delivered goods ([D-183](decision-ledger.md#d-183), its second).
 
 ### Open
 
 Moved to [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md):
 
-- Terraforming: a world's environment as saved state and a project that changes it.
-- How the existing habitat and terraform skills (`data/skill-tree/habitats.yaml`) become
-  prerequisites: today they are sandbox [definitions](glossary.md#definition), not a mechanic.
 - A colony's market: a venue in a generated system, and with it a colony's earnings and returns.
-- Saved claim races, environment progress and waiting states.
+- Saved claim races and waiting states.
 
 ## L14: influence over governments and media
 

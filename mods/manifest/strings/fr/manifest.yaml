@@ -321,6 +321,7 @@ manifest:
     found: "Fonder une colonie"
     noColonies: "Aucune colonie."
     founded: "Fondée"
+    terraformed: "terraformée à {{colony.terraformedPercent}} %"
     supply: "Ravitailler"
   expeditions:
     title: "Expéditions"

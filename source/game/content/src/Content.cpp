@@ -1304,6 +1304,38 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        static_cast<double>(settlers->totes) * UnitsPerTote(*pSettler) ==
 		            tuning.colony.founders,
 		    "colony.settlerItem", "must be an item colony.inputs carry exactly the founders of");
+		std::map<std::string, double, std::less<>> relieved;
+		for (const TerraformStage &stage : tuning.colony.terraforming)
+		{
+			checker.Require(
+			    !stage.stageId.empty() && stage.days > 0 && stage.days <= kMostPortDays &&
+			        FiniteNonNegative(stage.growth),
+			    "colony.terraforming",
+			    "needs a stageId, days in [1, 36500] and a growth of 0 or more in each stage");
+			CheckTotes(checker, registry, stage.inputsPerDay, "colony.terraforming.inputsPerDay");
+			for (const ItemTotes &input : stage.inputsPerDay)
+				checker.Require(
+				    std::ranges::none_of(
+				        tuning.needs,
+				        [&](const NeedDefinition &need)
+				        {
+					        return std::ranges::find(
+					                   need.items, input.itemId, &ItemSelection::itemId) !=
+					               need.items.end();
+				        }),
+				    "colony.terraforming.inputsPerDay",
+				    std::format("'{}' is a need's, which its people would use up", input.itemId));
+			for (const NeedRelief &relief : stage.relief)
+			{
+				const double met = relieved[relief.needId] += relief.share;
+				checker.Require(
+				    FiniteNonNegative(relief.share) && met <= 1.0 &&
+				        std::ranges::find(tuning.needs, relief.needId, &NeedDefinition::needId) !=
+				            tuning.needs.end(),
+				    "colony.terraforming.relief",
+				    std::format("'{}' must be a need, its shares at most 1 in all", relief.needId));
+			}
+		}
 		const FrontierTuning &frontier = tuning.frontier;
 		checker.Require(
 		    FiniteWithin(frontier.peoplePerShip, 0.0, kMostFounders) && frontier.intervalDays > 0 &&
@@ -2360,6 +2392,14 @@ const VenueDefinition *FindVenue(const ContentSet &content, std::string_view ven
 	const std::vector<VenueDefinition> &venues = selected->second.venues;
 	const auto venue = std::ranges::find(venues, venueId, &VenueDefinition::venueId);
 	return venue == venues.end() ? nullptr : &*venue;
+}
+
+
+double StageDone(const std::vector<TerraformStage> &stages, std::size_t at, std::uint64_t days)
+{
+	for (std::size_t before = 0; before < at; ++before)
+		days -= std::min(days, stages[before].days);
+	return std::min(1.0, static_cast<double>(days) / static_cast<double>(stages[at].days));
 }
 
 

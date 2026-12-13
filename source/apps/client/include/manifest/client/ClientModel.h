@@ -381,7 +381,9 @@ struct ExtractionRow
 };
 
 // A company's colony (L87), likewise: its display name, phase (Manifest.World.ColonyPhase's name) and
-// the totes of its goods delivered of those it needs.
+// the totes of its goods delivered of those it needs; how much of its world's terraforming is done, in
+// percent (L90); and whether it takes deliveries: while it gathers its goods, and after on a generated
+// world, whose people live on them.
 struct ColonyRow
 {
 	std::string colonyId;
@@ -392,6 +394,8 @@ struct ColonyRow
 	bool own{false};
 	std::uint64_t delivered{0};
 	std::uint64_t needed{0};
+	std::uint64_t terraformedPercent{0};
+	bool takesGoods{false};
 
 	bool operator==(const ColonyRow &) const = default;
 };

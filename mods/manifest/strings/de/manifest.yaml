@@ -321,6 +321,7 @@ manifest:
     found: "Kolonie gründen"
     noColonies: "Keine Kolonie."
     founded: "Gegründet"
+    terraformed: "zu {{colony.terraformedPercent}} % terraformt"
     supply: "Versorgen"
   expeditions:
     title: "Expeditionen"

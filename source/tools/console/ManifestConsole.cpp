@@ -2032,6 +2032,7 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 	const Query::Snapshot &snapshot = seen->first;
 	const Content::ExtractionTuning &tuning = seen->second->tuning.extraction;
 	constexpr double kMillisecondsPerHour = 3'600'000.0;
+	constexpr double kWholePercent = 100.0;
 	const auto hours = [](std::uint64_t milliseconds)
 	{ return static_cast<double>(milliseconds) / kMillisecondsPerHour; };
 	std::string text = std::format(
@@ -2045,6 +2046,12 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 	text += std::format(". A colony brings {:.0f} people, founded with:", colony.founders);
 	for (const Content::ItemTotes &input : colony.inputs)
 		text += std::format(" {} {}", input.totes, input.itemId);
+	for (const Content::TerraformStage &stage : colony.terraforming)
+	{
+		text += std::format(". {} days of {} take, each:", stage.days, stage.stageId);
+		for (const Content::ItemTotes &input : stage.inputsPerDay)
+			text += std::format(" {} {}", input.totes, input.itemId);
+	}
 	for (const Query::DepositsView &view : snapshot.deposits)
 	{
 		text += std::format("\n  {}:", view.regionId);
@@ -2090,6 +2097,12 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 		text += std::format(
 		    "\n  {}: {} of {} in {}, {}", view.colonyId, view.colony.displayName, view.colony.companyId,
 		    view.colony.regionId, Jettison::Reflect::EnumName(view.colony.phase));
+		for (std::size_t at = 0; view.colony.terraformedDays > 0 && at < colony.terraforming.size();
+		     ++at)
+			text += std::format(
+			    ", {} {:.0f}%", colony.terraforming[at].stageId,
+			    kWholePercent *
+			        Content::StageDone(colony.terraforming, at, view.colony.terraformedDays));
 		for (const World::Holding &holding : view.delivered)
 			text += std::format(
 			    "\n    delivered {} {} at {}", holding.available, holding.itemId, holding.venueId);

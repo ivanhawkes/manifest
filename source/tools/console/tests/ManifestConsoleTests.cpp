@@ -1348,6 +1348,9 @@ TEST_CASE(
 
 	// A colony (L87): started on the frontier, its goods yet to come.
 	MANIFEST_CHECK_CONTAINS(state, "A colony brings 1000 people, founded with: 4 ItemHabitatModule");
+	MANIFEST_CHECK_CONTAINS(
+	    state,
+	    ". 30 days of Atmosphere take, each: 20 ItemNitrogen 1 ItemMachinery. 30 days of Biosphere");
 	Execute(session, "concession colony Ada RegionGlaukosSouth Company1 Southmark");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.StartColony: Succeeded");
 	MANIFEST_CHECK_CONTAINS(

@@ -473,6 +473,27 @@ colony:
   settlerItem: ItemPassengers
   growthPerDay: 0.002
   emigrationFloor: 50000
+  # Its generated world terraformed (L90, D-183), a stage after the last: a day's work uses the totes given of what its
+  # company has delivered, and none is done on a day short of any. By the share of a stage done the world meets that
+  # much of a need itself and its people grow that much faster. Some 1.25 million at base prices in all, about what
+  # founding the colony costs. Best guesses.
+  terraforming:
+    - stageId: Atmosphere
+      days: 30
+      inputsPerDay:
+        - {itemId: ItemNitrogen, totes: 20}
+        - {itemId: ItemMachinery, totes: 1}
+      relief:
+        - {needId: NeedDrinkingWater, share: 0.8}
+      growth: 0.5
+    - stageId: Biosphere
+      days: 30
+      inputsPerDay:
+        - {itemId: ItemNitrogen, totes: 10}
+        - {itemId: ItemPhosphorus, totes: 2}
+      relief:
+        - {needId: NeedStapleFood, share: 0.8}
+      growth: 1
 
 # A stargate expedition (L09, D-163), the lead's rules of 2026-12-12, first guesses scaled against a port's 2 million:
 # its services, 4 million for the pair, 5% of them charged as it is funded and never refunded, the rest held with a

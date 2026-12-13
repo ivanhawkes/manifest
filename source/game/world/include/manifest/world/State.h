@@ -1324,7 +1324,9 @@ inline constexpr std::size_t kColonyPhaseCount = 2;
 
 // A company's colony on a frontier region (L87), its own Kind::Colony entity: the company, the region
 // and the name its puppet government takes. Founded, the region's household pantry's count of short
-// intervals at the last day's end, so a day with none since grows its people (Company::kColonySystem).
+// intervals at the last day's end, so a day with none since grows its people (Company::kColonySystem);
+// and the days of work done terraforming its world, through the stages of colony.terraforming in order
+// (Content::StageDone), only on a generated one (L90).
 struct Colony
 {
 	std::string companyId;
@@ -1332,6 +1334,7 @@ struct Colony
 	std::string displayName;
 	ColonyPhase phase{ColonyPhase::Gathering};
 	std::uint64_t shortIntervals{0};
+	std::uint64_t terraformedDays{0};
 
 	bool operator==(const Colony &) const = default;
 };

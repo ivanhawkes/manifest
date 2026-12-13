@@ -394,7 +394,9 @@ void RegisterTypes()
 		    .Field<&ColonyRow::phase>("phase", kSaved)
 		    .Field<&ColonyRow::own>("own", kSaved)
 		    .Field<&ColonyRow::delivered>("delivered", kSaved)
-		    .Field<&ColonyRow::needed>("needed", kSaved);
+		    .Field<&ColonyRow::needed>("needed", kSaved)
+		    .Field<&ColonyRow::terraformedPercent>("terraformedPercent", kSaved)
+		    .Field<&ColonyRow::takesGoods>("takesGoods", kSaved);
 		RegisterType<ExpeditionRow>("Manifest.Client.ExpeditionRow")
 		    .Field<&ExpeditionRow::expeditionId>("expeditionId", kSaved)
 		    .Field<&ExpeditionRow::sponsorId>("sponsorId", kSaved)
@@ -1177,6 +1179,20 @@ void ClientModel::MakeFrontier(double step)
 		    {view.colonyId, held.displayName, held.regionId, held.companyId,
 		     std::string{Jettison::Reflect::EnumName(held.phase)}, held.companyId == screen.companyId,
 		     Totes(view.delivered), supplies});
+		if (pContent == nullptr)
+			continue;
+		ColonyRow &row = screen.colonies.back();
+		std::uint64_t days = 0;
+		for (const Content::TerraformStage &stage : pContent->tuning.colony.terraforming)
+			days += stage.days;
+		constexpr std::uint64_t kWholePercent = 100;
+		if (days > 0)
+			row.terraformedPercent = std::min(days, held.terraformedDays) * kWholePercent / days;
+		row.takesGoods = held.phase == World::ColonyPhase::Gathering ||
+		                 std::ranges::none_of(
+		                     Content::SelectedScenario(*pContent).regions,
+		                     [&](const Content::RegionDefinition &region)
+		                     { return region.regionId == held.regionId; });
 	}
 	if (pContent == nullptr)
 		return;

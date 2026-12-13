@@ -577,10 +577,30 @@ struct ExtractionTuning
 	std::uint64_t workersPerRobot{0};
 };
 
+// How much less of a need a person is to have delivered once a stage of terraforming is done, 0 to 1.
+struct NeedRelief
+{
+	std::string needId;
+	double share{0.0};
+};
+
+// A stage of terraforming a generated world (L90, D-183), worked after those before it: the days of
+// work it takes, what each uses, and what the world gives by the share of the stage done: the needs it
+// meets itself, and the share more its colony's people grow by.
+struct TerraformStage
+{
+	std::string stageId;
+	std::uint64_t days{0};
+	std::vector<ItemTotes> inputsPerDay;
+	std::vector<NeedRelief> relief;
+	double growth{0.0};
+};
+
 // A company's colony on a frontier region (L87): its equipment, life support and settlers, delivered
 // to found it; the people who arrive as it is founded, carried among its inputs as settlerItem (L13);
 // the share its people grow by each day their needs are met; and the people a region keeps as its
 // employer makes settlerItem for sale (L90): a batch of them that would leave it fewer is not started.
+// And the stages its world is terraformed by, in order.
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
@@ -588,6 +608,7 @@ struct ColonyTuning
 	std::string settlerItem;
 	double growthPerDay{0.0};
 	double emigrationFloor{0.0};
+	std::vector<TerraformStage> terraforming;
 };
 
 // A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged

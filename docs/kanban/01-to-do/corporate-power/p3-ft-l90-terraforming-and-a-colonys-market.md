@@ -21,19 +21,24 @@ a terraforming project changes its world's environment from delivered goods.
 
 ## What remains
 
-- **Terraforming:** a world's environment as saved state (none is kept today: a generated region has no
-  atmosphere, temperature or water of its own), a project that changes it from delivered goods over time, and
-  what a changed environment gives (less life support a person, more growth, farming).
-- **The skills as prerequisites:** `data/skill-tree/habitats.yaml`'s habitat and terraform skills are sandbox
-  definitions, not a mechanic; L13 needs none of them.
 - **A colony's market:** a venue or port site in a generated system, so ships travel into it, its people buy
   their needs with their own money, its employer works and pays them, and their health and happiness follow
   the economy's rules; then a port's concession and extraction there, so a colony pays back. Today its company
   delivers its provisions free and gets nothing back.
 
+## Built (2026-12-13): terraforming
+
+A founded colony terraforms its generated world from delivered goods, the atmosphere and then the biosphere, and needs
+less water and food and grows faster as it does ([D-183](../../../decision-ledger.md#d-183), best guesses for the user's
+review; [a company's colony](../../../economy.md#a-companys-colony)). Proved in `company_expeditions`: a day's goods are
+a day's work and a day short of one does none, a stage's end is logged and its goods then refused, and with one stage
+done and half the next the people use that much less water and food and grow by that much more. The console's
+`concession state` and the client's `frontier` screen show how far it is, and the screen now delivers to a founded
+colony too, which only the console could. The skills are no prerequisite.
+
 ## Built (2026-12-13): settlers on sale
 
-The user's ruling of 2026-12-13: build the settlers part now; terraforming and a colony's own market stay above.
+The user's ruling of 2026-12-13: build the settlers part now.
 
 - **Settlers and habitat modules on sale** ([D-177](../../../decision-ledger.md#d-177), best guesses for the user's
   review): the stargates world's eight regions of 25 thousand people written or more sell settlers and habitat modules
@@ -45,7 +50,7 @@ The user's ruling of 2026-12-13: build the settlers part now; terraforming and a
   and founds a colony, no cargo put aboard by hand, Bifrost's people fallen and above its floor).
 - **One household rule:** `Trade::Eaten` (`Economy.h`) is the one rule a household eats a need by; the trade
   module's households and a supplied colony's people (`Concessions.cpp`) both call it.
-- Left in this card: terraforming, the skills as prerequisites and a colony's market, so its Done-when is not met.
+- Left in this card: a colony's market, so its Done-when is not met.
 
 ## Why
 

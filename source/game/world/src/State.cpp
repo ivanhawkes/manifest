@@ -531,9 +531,10 @@ std::optional<std::string> Broken(const Expedition &expedition)
 std::optional<std::string> Broken(const Colony &colony)
 {
 	if (colony.companyId.empty() || colony.regionId.empty() || colony.displayName.empty() ||
-	    (colony.phase == ColonyPhase::Gathering && colony.shortIntervals > 0))
-		return "a colony names no company, region or name, or counts short intervals before it is "
-		       "founded";
+	    (colony.phase == ColonyPhase::Gathering &&
+	     (colony.shortIntervals > 0 || colony.terraformedDays > 0)))
+		return "a colony names no company, region or name, or counts short intervals or terraforming "
+		       "before it is founded";
 	return std::nullopt;
 }
 
@@ -1272,7 +1273,8 @@ void RegisterTypes()
 		    .Field<&Colony::regionId>("regionId", kSaved)
 		    .Field<&Colony::displayName>("displayName", kSaved)
 		    .Field<&Colony::phase>("phase", kSaved)
-		    .Field<&Colony::shortIntervals>("shortIntervals", kSaved);
+		    .Field<&Colony::shortIntervals>("shortIntervals", kSaved)
+		    .Field<&Colony::terraformedDays>("terraformedDays", kSaved);
 		RegisterType<Puppet>("Manifest.World.Puppet").Field<&Puppet::companyId>("companyId", kSaved);
 		RegisterType<Acquired>("Manifest.World.Acquired")
 		    .Field<&Acquired::companyId>("companyId", kSaved)

@@ -89,8 +89,8 @@
 				<td data-attr-id="'colony-' + i">{{colony.displayName}}</td>
 				<td>{{colony.regionId}}</td>
 				<td>{{colony.companyId}}</td>
-				<td data-attr-id="'colony-state-' + i"><span data-if="colony.phase == 'Gathering'">[[manifest.frontier.gathering]] <span data-attr-id="'colony-goods-' + i">{{colony.delivered | thousands}} / {{colony.needed | thousands}}</span></span><span data-if="colony.phase == 'Founded'">[[manifest.frontier.founded]]</span></td>
-				<td class="actions"><button data-attr-id="'colony-supply-' + i" data-if="colony.own && colony.phase == 'Gathering'" data-event-click="deliverColony(colony.colonyId)">[[manifest.frontier.supply]]</button></td>
+				<td data-attr-id="'colony-state-' + i"><span data-if="colony.phase == 'Gathering'">[[manifest.frontier.gathering]] <span data-attr-id="'colony-goods-' + i">{{colony.delivered | thousands}} / {{colony.needed | thousands}}</span></span><span data-if="colony.phase == 'Founded'">[[manifest.frontier.founded]]</span><span data-if="colony.terraformedPercent > 0" data-attr-id="'colony-terraformed-' + i">, [[manifest.frontier.terraformed]]</span></td>
+				<td class="actions"><button data-attr-id="'colony-supply-' + i" data-if="colony.own && colony.takesGoods" data-event-click="deliverColony(colony.colonyId)">[[manifest.frontier.supply]]</button></td>
 			</tr>
 		</table>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>

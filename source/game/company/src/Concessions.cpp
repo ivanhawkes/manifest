@@ -473,8 +473,9 @@ void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, e
 }
 
 
-// Moves every good a need names from the ship's cargo into the stock of the people of the colony's
-// generated region (L13), at the venue it is docked at, each an activity; whether any moved.
+// Moves every good a need names, or a stage of terraforming still to be done uses (L90), from the
+// ship's cargo into the stock of the people of the colony's generated region (L13), at the venue it is
+// docked at, each an activity; whether any moved.
 bool Provide(
     SimWorld &world, const ExtractionRules &rules, const World::Colony &colony, entt::entity ship,
     const std::string &shipId)
@@ -484,11 +485,20 @@ bool Provide(
 	World::Stock &stock =
 	    registry.get<World::Stock>(rules.identities.Require(Kind::Household, colony.regionId));
 	std::vector<Content::ItemTotes> goods;
+	const auto take = [&](const std::string &itemId)
+	{
+		if (const auto lot = std::ranges::find(cargo.lots, itemId, &World::Lot::itemId);
+		    lot != cargo.lots.end())
+			goods.push_back({itemId, HeldTotes(stock, itemId) + lot->totes});
+	};
 	for (const Content::NeedDefinition &need : rules.content.tuning.needs)
 		for (const Content::ItemSelection &item : need.items)
-			if (const auto lot = std::ranges::find(cargo.lots, item.itemId, &World::Lot::itemId);
-			    lot != cargo.lots.end())
-				goods.push_back({item.itemId, HeldTotes(stock, item.itemId) + lot->totes});
+			take(item.itemId);
+	const std::vector<Content::TerraformStage> &stages = rules.content.tuning.colony.terraforming;
+	for (std::size_t at = 0; at < stages.size(); ++at)
+		if (Content::StageDone(stages, at, colony.terraformedDays) < 1.0)
+			for (const Content::ItemTotes &input : stages[at].inputsPerDay)
+				take(input.itemId);
 	return Unload(
 	    world, goods, cargo, stock, registry.get<const World::Ship>(ship), shipId, "colony-provisions");
 }
@@ -535,13 +545,22 @@ Result ColonySupplied(
 
 // A day of every need of the people from their households' stock and the totes they have opened, each
 // need from its items in turn, whole totes opened as they are used, as an economy's households consume
-// (L13); a need not met in full counts the day short.
-void LiveOn(World::Stock &stock, World::Pantry &pantry, const ExtractionRules &rules, double population)
+// (L13), less what their world, as terraformed, gives them itself (L90); a need not met in full counts
+// the day short.
+void LiveOn(
+    World::Stock &stock, World::Pantry &pantry, const ExtractionRules &rules, double population,
+    std::uint64_t terraformedDays)
 {
+	const std::vector<Content::TerraformStage> &stages = rules.content.tuning.colony.terraforming;
 	bool met = true;
 	for (const Content::NeedDefinition &need : rules.content.tuning.needs)
 	{
-		double left = need.perThousandPerDay * population / kPerThousand;
+		double given = 0.0;
+		for (std::size_t at = 0; at < stages.size(); ++at)
+			for (const Content::NeedRelief &relief : stages[at].relief)
+				if (relief.needId == need.needId)
+					given += relief.share * Content::StageDone(stages, at, terraformedDays);
+		double left = need.perThousandPerDay * population / kPerThousand * (1.0 - given);
 		for (const Content::ItemSelection &item : need.items)
 		{
 			// The content set holds every need's items to resolving.
@@ -557,8 +576,34 @@ void LiveOn(World::Stock &stock, World::Pantry &pantry, const ExtractionRules &r
 }
 
 
+// A day's work on the stage of terraforming the colony's world is at, from what its company delivered:
+// done whole, or not at all for want of any of its goods.
+void Terraform(
+    SimWorld &world, const ExtractionRules &rules, World::Colony &colony, World::Stock &stock)
+{
+	const std::vector<Content::TerraformStage> &stages = rules.content.tuning.colony.terraforming;
+	for (std::size_t at = 0; at < stages.size(); ++at)
+	{
+		if (Content::StageDone(stages, at, colony.terraformedDays) >= 1.0)
+			continue;
+		if (!AllIn(stock, stages[at].inputsPerDay))
+			return;
+		for (const Content::ItemTotes &input : stages[at].inputsPerDay)
+			for (std::uint64_t tote = 0; tote < input.totes; ++tote)
+				(void)TakeTote(stock, input.itemId);
+		++colony.terraformedDays;
+		if (Content::StageDone(stages, at, colony.terraformedDays) >= 1.0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "terraformed", .companyId = colony.companyId, .placeId = colony.regionId});
+		return;
+	}
+}
+
+
 // As each day ends, each founded colony's people grow if its households went short in no interval
-// since the last. A generated region's (L12), in no economy, live on what their company delivered.
+// since the last, faster on a world terraformed. A generated region's (L12), in no economy, live on
+// what their company delivered, which its terraforming is worked from too (L90).
 void Grow(SimWorld &world, const ExtractionRules &rules)
 {
 	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps))
@@ -575,11 +620,21 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		World::Pantry &pantry = registry.get<World::Pantry>(household);
 		World::Region &region =
 		    registry.get<World::Region>(rules.identities.Require(Kind::Region, colony.regionId));
-		if (!InEconomy(rules, colony.regionId))
-			LiveOn(registry.get<World::Stock>(household), pantry, rules, region.population);
+		const bool generated = !InEconomy(rules, colony.regionId);
+		if (generated)
+			LiveOn(
+			    registry.get<World::Stock>(household), pantry, rules, region.population,
+			    colony.terraformedDays);
+		const Content::ColonyTuning &tuning = rules.content.tuning.colony;
+		double faster = 1.0;
+		for (std::size_t at = 0; at < tuning.terraforming.size(); ++at)
+			faster += tuning.terraforming[at].growth *
+			          Content::StageDone(tuning.terraforming, at, colony.terraformedDays);
 		if (pantry.shortIntervals == colony.shortIntervals)
-			region.population *= 1.0 + rules.content.tuning.colony.growthPerDay;
+			region.population *= 1.0 + tuning.growthPerDay * faster;
 		colony.shortIntervals = pantry.shortIntervals;
+		if (generated)
+			Terraform(world, rules, colony, registry.get<World::Stock>(household));
 	}
 }
 

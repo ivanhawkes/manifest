@@ -321,6 +321,7 @@ manifest:
     found: "植民地を建設"
     noColonies: "植民地はありません。"
     founded: "建設済み"
+    terraformed: "テラフォーミング{{colony.terraformedPercent}}%"
     supply: "補給する"
   expeditions:
     title: "遠征"

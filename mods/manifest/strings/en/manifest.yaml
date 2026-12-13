@@ -322,6 +322,7 @@ manifest:
     found: "Found a colony"
     noColonies: "No colony."
     founded: "Founded"
+    terraformed: "terraformed {{colony.terraformedPercent}}%"
     supply: "Supply"
   expeditions:
     title: "Expeditions"

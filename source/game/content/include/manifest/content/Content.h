@@ -187,6 +187,10 @@ std::vector<double> TanksOf(
 // The selected scenario's venue by its ID, or null for none or with no scenario selected.
 const VenueDefinition *FindVenue(const ContentSet &content, std::string_view venueId);
 
+// How much of the stage of terraforming at the place given is done, 0 to 1, after the days of work
+// given on a world, those of the stages before it first.
+double StageDone(const std::vector<TerraformStage> &stages, std::size_t at, std::uint64_t days);
+
 // The item's traded units in a tote, an eighth of an IBC (Core::kTotesPerIbc).
 double UnitsPerTote(const Core::ItemNode &item);
 

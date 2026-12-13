@@ -336,12 +336,22 @@ void RegisterTypes()
 		    .Field<&ExtractionTuning::wagePerWorkerHour>("wagePerWorkerHour", kDefined)
 		    .Field<&ExtractionTuning::robotItem>("robotItem", kDefined)
 		    .Field<&ExtractionTuning::workersPerRobot>("workersPerRobot", kDefined);
+		RegisterType<NeedRelief>("Manifest.NeedRelief")
+		    .Field<&NeedRelief::needId>("needId", kDefined)
+		    .Field<&NeedRelief::share>("share", kDefined);
+		RegisterType<TerraformStage>("Manifest.TerraformStage")
+		    .Field<&TerraformStage::stageId>("stageId", kDefined)
+		    .Field<&TerraformStage::days>("days", kDefined)
+		    .Field<&TerraformStage::inputsPerDay>("inputsPerDay", kDefined)
+		    .Field<&TerraformStage::relief>("relief", kDefined)
+		    .Field<&TerraformStage::growth>("growth", kDefined);
 		RegisterType<ColonyTuning>("Manifest.ColonyTuning")
 		    .Field<&ColonyTuning::inputs>("inputs", kDefined)
 		    .Field<&ColonyTuning::founders>("founders", kDefined)
 		    .Field<&ColonyTuning::settlerItem>("settlerItem", kDefined)
 		    .Field<&ColonyTuning::growthPerDay>("growthPerDay", kDefined)
-		    .Field<&ColonyTuning::emigrationFloor>("emigrationFloor", kDefined);
+		    .Field<&ColonyTuning::emigrationFloor>("emigrationFloor", kDefined)
+		    .Field<&ColonyTuning::terraforming>("terraforming", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)
 		    .Field<&ExpeditionTuning::mobilisationBps>("mobilisationBps", kDefined)

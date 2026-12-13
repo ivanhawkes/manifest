@@ -1579,14 +1579,15 @@ TEST_CASE(
 	    World::PeriodsOf(hosted.world.FixedStep(), hosted.Contents().tuning.economy.intervalSeconds);
 	const entt::entity household = hosted.Find(Kind::Household, std::string{kFrontierRegion});
 	const World::Stock &stock = registry.get<const World::Stock>(household);
-	const World::Pantry &pantry = registry.get<const World::Pantry>(household);
+	World::Pantry &pantry = hosted.world.Registry().get<World::Pantry>(household);
 	const auto day = [&] { hosted.PassTo(hosted.world.Clock().Step() + periods.daySteps); };
 	day();
 	CHECK(founded.population == colony.founders);
 	CHECK(pantry.shortIntervals == 1);
 
-	// Provisions, refused with no good a need names aboard, or away from a venue serving the region.
-	CHECK(deliver({{"ItemMachinery", 1}}) == Result::InsufficientStock);
+	// Provisions, refused with no good a need names or terraforming uses aboard, or away from a venue
+	// serving the region.
+	CHECK(deliver({{"ItemSteel", 1}}) == Result::InsufficientStock);
 	const Content::ContentSet &content = hosted.Contents();
 	const double grown = 1.0 + colony.growthPerDay;
 	std::vector<Content::ItemTotes> provisions;
@@ -1633,6 +1634,79 @@ TEST_CASE(
 	day();
 	CHECK(founded.population == doctest::Approx(colony.founders * grown * grown));
 	CHECK(pantry.shortIntervals == 2);
+
+	// Terraforming (L90): a day's goods of the first stage are a day's work, and the next day, short of
+	// one of them, does none.
+	REQUIRE(colony.terraforming.size() == 2);
+	const Content::TerraformStage &air = colony.terraforming[0];
+	const Content::TerraformStage &soil = colony.terraforming[1];
+	World::Colony &record =
+	    hosted.world.Registry().get<World::Colony>(hosted.Find(Kind::Colony, "Colony1"));
+	REQUIRE(deliver(air.inputsPerDay) == Result::Succeeded);
+	REQUIRE(deliver({air.inputsPerDay.front()}) == Result::Succeeded);
+	day();
+	CHECK(record.terraformedDays == 1);
+	day();
+	CHECK(record.terraformedDays == 1);
+	REQUIRE(stock.holdings.size() == 1);
+	CHECK(stock.holdings[0].available == air.inputsPerDay.front().totes);
+
+	// Its last day ends the stage, whose goods are then refused but for what the next uses too.
+	record.terraformedDays = air.days - 1;
+	REQUIRE(deliver({air.inputsPerDay.back()}) == Result::Succeeded);
+	(void)hosted.world.Events().Take();
+	day();
+	CHECK(record.terraformedDays == air.days);
+	CHECK(stock.holdings.empty());
+	const auto events = hosted.world.Events().Take();
+	CHECK(
+	    std::ranges::count_if(
+	        events,
+	        [](const Jettison::Sim::SimEvent &raised)
+	        {
+		        const auto *pActivity = raised.event.try_cast<const World::Activity>();
+		        return pActivity != nullptr && pActivity->what == "terraformed" &&
+		               pActivity->placeId == kFrontierRegion;
+	        }) == 1);
+	CHECK(deliver({air.inputsPerDay.back()}) == Result::InsufficientStock);
+
+	// With its air made and its soil half made, a day's food and water are less, and its people grow
+	// faster: those two needs' share met by the world, and no more than the rest used.
+	record.terraformedDays = air.days + soil.days / 2;
+	pantry.opened.clear();
+	REQUIRE(deliver(provisions) == Result::Succeeded);
+	const double people = founded.population;
+	day();
+	CHECK(
+	    founded.population ==
+	    doctest::Approx(people * (1.0 + colony.growthPerDay * (1.0 + air.growth + soil.growth / 2))));
+	for (std::size_t at = 0; at < provisions.size(); ++at)
+	{
+		const Content::NeedDefinition &need = content.tuning.needs[at];
+		const double given = need.needId == air.relief[0].needId    ? air.relief[0].share
+		                     : need.needId == soil.relief[0].needId ? soil.relief[0].share / 2
+		                                                            : 0.0;
+		const auto held =
+		    std::ranges::find(stock.holdings, provisions[at].itemId, &World::Holding::itemId);
+		const auto opened =
+		    std::ranges::find(pantry.opened, provisions[at].itemId, &World::Opened::itemId);
+		const double left =
+		    (held == stock.holdings.end() ? 0.0 : static_cast<double>(held->available) * perTote[at]) +
+		    (opened == pantry.opened.end() ? 0.0 : opened->quantity);
+		CHECK(
+		    static_cast<double>(provisions[at].totes) * perTote[at] - left ==
+		    doctest::Approx(need.perThousandPerDay * people / 1'000.0 * (1.0 - given)));
+	}
+
+	// Saved part done, it loads alike, and is refused on a colony not yet founded.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	record.phase = World::ColonyPhase::Gathering;
+	record.shortIntervals = 0;
+	CHECK(World::Broken(record).has_value());
+	record.terraformedDays = 0;
+	CHECK_FALSE(World::Broken(record).has_value());
 }
 
 

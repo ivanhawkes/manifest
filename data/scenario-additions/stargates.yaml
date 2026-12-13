@@ -66,8 +66,13 @@ colonyGoods:
     - {itemId: ItemCarbonScrubberCartridge, stock: 10}
     - {itemId: ItemDrinkingWater, stock: 10}
     - {itemId: ItemRice, stock: 10}
+    # What terraforming uses (D-183): 900 totes of nitrogen and 60 of phosphorus a world.
+    - {itemId: ItemNitrogen, perThousandPerDay: 0.3, stock: 40}
+    - {itemId: ItemPhosphorus, perThousandPerDay: 0.05, stock: 10}
 
 items:
+  - itemId: ItemNitrogen
+  - itemId: ItemPhosphorus
   - itemId: ItemCloth
   - itemId: ItemMedia
   - itemId: ItemRadio
