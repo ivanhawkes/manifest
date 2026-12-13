@@ -167,7 +167,7 @@ The ship goes on trading while the goods wait for a better bid. Built 2026-12-12
   ([D-098](decision-ledger.md#d-098)).
 - Goods are held in whole totes ([D-087](decision-ledger.md#d-087)), so space is counted in totes.
 
-**Settled** (best guesses, 2026-12-12, for the user's review)
+**Settled** (best guesses, accepted by the user on 2026-12-13 to tune later)
 
 - The fee is 20 credits a tote a day, taken on each day's last step from the owner's account, and the
   same at every market; an owner who cannot pay has the listing withdrawn, its goods back in the warehouse
@@ -202,7 +202,7 @@ ship gets work without the capital to buy cargo. Built 2026-12-12 as
 
 - **Selected:** the cargo keeps its owner while a carrier has custody of it; the carrier sets its
   own rates ([D-098](decision-ledger.md#d-098)).
-- **Settled** (best guesses, 2026-12-12, for the user's review): a tender's lifecycle with the shipper in the
+- **Settled** (best guesses, accepted by the user on 2026-12-13 to tune later): a tender's lifecycle with the shipper in the
   region's place, so posting, bidding, the bond, delivery windows and their bounds are the tender tuning's; the
   carrier needs the tender's bond rate of its fee, never the goods' price; a failed delivery forfeits the bond's
   share to the shipper and returns the goods to the origin.
