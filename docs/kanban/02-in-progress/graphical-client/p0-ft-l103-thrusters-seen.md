@@ -93,7 +93,7 @@ from the follow view, their engines and jets firing. Two ships of a real server 
 - Place the ports by data for each hull, in a look file beside its cameras' ([D-180](../../../decision-ledger.md#d-180)),
   in shares of its length: the model it is drawn as, and each port's place, the way its exhaust goes, its radius and
   whether it is an engine or a jet. A default serves a hull that has none. The first is fitted to `hauler-a`;
-  [L104](../../01-to-do/graphical-client/p0-ft-l104-ship-models.md) brings the rest with its models.
+  [L104](p0-ft-l104-ship-models.md) brings the rest with its models.
 - **The glow is apart from the model** (the user's, 2026-12-13): each nozzle's inner cone is a part of its own, with its own
   `emissiveScale`, so one engine or jet warms alone and the hull's model never glows. `hauler-a` has its nozzles in a
   material of their own, but the model is one draw, which would warm them all together.

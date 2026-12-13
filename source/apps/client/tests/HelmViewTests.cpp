@@ -33,6 +33,7 @@
 
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/Prediction.h>
+#include <manifest/client/ShipLook.h>
 #include <manifest/host/Start.h>
 #include <manifest/world/State.h>
 
@@ -243,7 +244,7 @@ TEST_CASE(
 	const auto at = [&](entt::entity entity)
 	{ return glm::dvec3{scene.get<Scene::WorldTransformComponent>(entity).matrix[3]}; };
 	for (const auto [entity, mesh] : scene.view<const Scene::MeshComponent>().each())
-		if (mesh.model.ends_with("hauler-a.glb"))
+		if (mesh.model.ends_with("starter-a.glb"))
 		{
 			CHECK(scene.all_of<Jettison::Animation::SkeletonComponent>(entity));
 			flownDrawn +=
@@ -300,6 +301,8 @@ TEST_CASE("A ship the server streams is drawn on its berth, where the station is
 	(void)model.Helm(true);
 	REQUIRE(until([&] { return model.Predicted() != nullptr && !model.Predicted()->Near().empty(); }));
 	const std::string id = model.Predicted()->Near().front().shipId;
+	const std::string hull = model.Predicted()->Near().front().hull;
+	CAPTURE(hull);
 	const entt::entity other = Manifest::Host::HostedServices(*served.pSession)
 	                               .identities.Find(Manifest::World::Kind::Ship, id);
 	const glm::dvec3 rests =
@@ -312,6 +315,7 @@ TEST_CASE("A ship the server streams is drawn on its berth, where the station is
 	HelmView view;
 	const entt::registry &scene = shell.scene.Registry();
 	const Sim::Transform &station = predicted.Registry().get<Sim::Transform>(model.StationEntity());
+	const Manifest::Client::ShipLook look = Manifest::Client::ReadShipLook(shell.Assets(), hull);
 	for (int frame = 0; frame < 4; ++frame)
 	{
 		view.Update(shell, model);
@@ -320,7 +324,7 @@ TEST_CASE("A ship the server streams is drawn on its berth, where the station is
 		std::size_t drawn = 0;
 		for (const auto [entity, mesh, world] :
 		     scene.view<const Scene::MeshComponent, const Scene::WorldTransformComponent>().each())
-			drawn += mesh.model.ends_with("hauler-a.glb") &&
+			drawn += mesh.model == look.model &&
 			         glm::distance(Sim::ToLocal(station, glm::dvec3{world.matrix[3]}), rests) < 0.01;
 		CHECK(drawn == 1);
 	}

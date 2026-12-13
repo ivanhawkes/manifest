@@ -1,7 +1,7 @@
 version: 1
 # Where a ship is seen from while it is flown (docs/client.md, "The helm"), in shares of its length in its
 # own axes: right, up, and astern, its nose at about -0.5. A hull with a cameras/<hull>.yaml of its own uses
-# that in place of this whole file; every ship is drawn as the one hauler today, so this serves them all.
+# that in place of this whole file.
 #
 #   follow, lookAhead  The follow camera, and how far ahead of the ship it looks.
 #   seat               The pilot's eye in the cockpit.

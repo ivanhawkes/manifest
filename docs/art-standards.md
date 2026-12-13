@@ -78,8 +78,10 @@ manifest-art/                            the art repository, outside Manifest's
   `jettison_cook --watch` while working, and a running game reloads what changes.
 - **Cooked files are not edited by hand.** The source tree is the authority; a re-cook overwrites.
 - **Until the art repository exists**, its source tree is `art/source/` in Manifest's repository,
-  and its models, `hauler-a` and a ship's `nozzle`, are made by `scripts/make-demo-models.py` in Blender rather than
-  exported by hand ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)). The build cooks it (`manifest_cook`, running
+  and its models are made in Blender by script rather than exported by hand: `hauler-a` and a ship's `nozzle` by
+  `scripts/make-demo-models.py` ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)),
+  and a ship for each hull in play, with its look file, by `scripts/make-ship-models.py`
+  ([L104](kanban/02-in-progress/graphical-client/p0-ft-l104-ship-models.md)). The build cooks it (`manifest_cook`, running
   `jettison_cook`) into `cooked/` in the build tree, keeping the cook's record there, so only what
   changed is cooked again.
 - **The art repository is Git with Git LFS** ([D-119](decision-ledger.md#d-119)): binary files
@@ -174,7 +176,8 @@ letters and digits joined by single hyphens. The cook refuses a file that breaks
 - **Values:**
   - base colour has no lighting, shadow or occlusion in it. A non-metal sits between about 30 and
     240 sRGB (coal to snow); a metal's is its measured reflectance, about 180 to 255;
-  - metallic is 0 or 1. Values between are for texels that mix the two (dirt over steel);
+  - metallic is 0 or 1. Values between are for texels that mix the two (dirt over steel), and for
+    `ship-steel`, 0.4: a bare metal has only the sun to mirror in space, and is near black elsewhere;
   - roughness tells the surface's story: wear, grime and polish;
   - occlusion holds only the cavities the geometry cannot show, a few centimetres and smaller; ray
     tracing and screen-space occlusion supply the rest;

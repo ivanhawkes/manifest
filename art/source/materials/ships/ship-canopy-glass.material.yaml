@@ -1,0 +1,9 @@
+# The glass of canopies and bridges, a single sheet each, clear enough to fly by.
+# Written by scripts/make-ship-models.py.
+version: 1
+program: glass
+parameters:
+  - name: tint
+    value: [0.97, 0.98, 0.985, 1]
+  - name: surface
+    value: [0.04, 0, 0, 0]

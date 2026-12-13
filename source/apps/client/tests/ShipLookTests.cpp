@@ -11,11 +11,15 @@
 #include <doctest/doctest.h>
 #include <glm/geometric.hpp>
 
+#include <jettison/dock/Docks.h>
+#include <jettison/host/Session.h>
 #include <jettison/physics/Flight.h>
 #include <jettison/test/Scratch.h>
 #include <jettison/vfs/FileSystem.h>
 
 #include <manifest/client/ShipLook.h>
+#include <manifest/host/Start.h>
+#include <manifest/travel/Travel.h>
 
 using Jettison::Physics::Thrust;
 using Manifest::Client::PortFiring;
@@ -26,38 +30,66 @@ using Manifest::Client::ThrusterPort;
 using Manifest::Client::Warmed;
 
 
-TEST_CASE("The package's look lights the engines ahead, and each other move its own jets")
+TEST_CASE("Each of the package's looks lights the engines ahead, and each other move its own jets")
 {
 	Jettison::Vfs::FileSystem files;
 	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
-	const ShipLook look = ReadShipLook(files, "hull-skiff");
-	CHECK(std::ranges::count(look.ports, PortKind::Engine, &ThrusterPort::kind) == 2);
+	std::string hull;
+	std::ptrdiff_t engines = 0;
+	SUBCASE("starter")
+	{
+		hull = "hull-lone-trader-starter";
+		engines = 2;
+	}
+	SUBCASE("trader")
+	{
+		hull = "hull-trader-long-haul";
+		engines = 2;
+	}
+	SUBCASE("freighter")
+	{
+		hull = "hull-freighter-medium";
+		engines = 3;
+	}
+	SUBCASE("carrier")
+	{
+		hull = "hull-pulse-carrier";
+		engines = 5;
+	}
+	CAPTURE(hull);
+	const ShipLook look = ReadShipLook(files, hull);
+	CHECK(std::ranges::count(look.ports, PortKind::Engine, &ThrusterPort::kind) == engines);
 	for (const ThrusterPort &port : look.ports)
 		CHECK(glm::length(port.exhaust) == doctest::Approx(1.0));
 
-	// How many engines and how many jets fire, and the way the jets' exhaust goes together.
+	// How many engines and how many jets fire, the way the jets' exhaust goes together,
+	// and the way their push turns the ship.
 	struct Fired
 	{
 		int engines{0};
 		int jets{0};
 		glm::dvec3 exhaust{0.0};
+		glm::dvec3 turn{0.0};
 	};
 	const auto fired = [&](const glm::vec3 &linear, const glm::vec3 &angular)
 	{
 		Fired found;
 		for (const ThrusterPort &port : look.ports)
-			if (PortFiring(port, {linear, angular}) > 0.0f)
+			if (const float firing = PortFiring(port, {linear, angular}); firing > 0.0f)
 			{
 				++(port.kind == PortKind::Engine ? found.engines : found.jets);
 				if (port.kind == PortKind::Jet)
+				{
 					found.exhaust += port.exhaust;
+					found.turn += glm::cross(port.at, -port.exhaust) * double{firing};
+				}
 			}
 		return found;
 	};
 	const Fired still = fired({}, {});
 	CHECK(still.engines + still.jets == 0);
 	const Fired ahead = fired({0.0f, 0.0f, -1.0f}, {});
-	CHECK(ahead.engines == 2);
+	CHECK(ahead.engines == engines);
 	CHECK(ahead.jets == 0);
 
 	// Braking, strafing and lifting, the jets that push that way, out the other.
@@ -76,8 +108,8 @@ TEST_CASE("The package's look lights the engines ahead, and each other move its 
 		CHECK(glm::distance(moved.exhaust, glm::dvec3{linear} * -double{jets * 1.0f}) < 1.0e-6);
 	}
 
-	// A turn either way about each axis, jets that push no way together, but a yaw's bow jet that
-	// pushes its side of the bow back.
+	// A turn either way about each axis, jets that turn it that way together, a yaw's with a bow jet
+	// that pushes its side of the bow back.
 	for (glm::length_t axis = 0; axis < 3; ++axis)
 		for (const float way : {-1.0f, 1.0f})
 		{
@@ -87,16 +119,38 @@ TEST_CASE("The package's look lights the engines ahead, and each other move its 
 			angular[axis] = way;
 			const Fired turned = fired({}, angular);
 			CHECK(turned.engines == 0);
-			CHECK(turned.jets == (axis == 1 ? 3 : 4));
-			CHECK(std::abs(turned.exhaust.x) + std::abs(turned.exhaust.y) < 1.0e-6);
+			CHECK(turned.jets >= (axis == 1 ? 3 : 4));
+			CHECK(glm::dot(glm::normalize(turned.turn), glm::dvec3{angular}) > 0.95);
 		}
-	const auto half = [&](float share) { return PortFiring(look.ports.front(), {{0, 0, -share}, {}}); };
+	const auto engine = std::ranges::find(look.ports, PortKind::Engine, &ThrusterPort::kind);
+	const auto half = [&](float share) { return PortFiring(*engine, {{0, 0, -share}, {}}); };
 	CHECK(half(0.5f) == doctest::Approx(0.5f));
 	CHECK(half(5.0f) == 1.0f);
 
 	// An engine off the middle turns nothing, however the ship is turned.
 	CHECK(
 	    PortFiring({{0.5, 0.0, 0.5}, {0.0, 0.0, 1.0}, 0.1, PortKind::Engine}, {{}, {0, 1, 0}}) == 0.0f);
+}
+
+
+TEST_CASE(
+    "Each ship's model is its hull's length, and a hull with no look has the default's, the carrier's")
+{
+	const auto session = Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	const Jettison::Dock::Docks &docks = Manifest::Host::HostedServices(*session).fleet.Docks();
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"base", MANIFEST_MOD_DIRECTORY});
+	for (const char *pHull :
+	     {"hull-lone-trader-starter", "hull-trader-long-haul", "hull-freighter-medium",
+	      "hull-pulse-carrier"})
+	{
+		CAPTURE(pHull);
+		REQUIRE(docks.FindVehicle(pHull) != nullptr);
+		CHECK(
+		    ReadShipLook(files, pHull).modelLength ==
+		    doctest::Approx(docks.FindVehicle(pHull)->length));
+	}
+	CHECK(ReadShipLook(files, "hull-skiff") == ReadShipLook(files, "hull-pulse-carrier"));
 }
 
 

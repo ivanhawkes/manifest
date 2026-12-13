@@ -1,0 +1,9 @@
+# The ships' second paint, for what is to be seen: hatches, cranes and bands.
+# Written by scripts/make-ship-models.py.
+version: 1
+program: mesh
+parameters:
+  - name: baseColor
+    value: [0.52, 0.23, 0.045, 1]
+  - name: metallicRoughness
+    value: [0, 0.52, 0, 0]

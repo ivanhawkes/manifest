@@ -232,7 +232,9 @@ landing.
 *Thrusters.* A ship shows what its thrusters fired over the last step (`Travel::Fired`: Jettison's `Physics::Thrust`,
 none while a berth holds it), not what its pilot asked, so one holding its speed shows none. Its look file,
 `mods/manifest/looks/<hull>.yaml` or `default.yaml` ([D-185](decision-ledger.md#d-185)), places its ports in
-shares of its length; the default's comments are the format. An engine fires a plume as dense as the ship thrusts its way,
+shares of its length; the default's comments are the format. The hulls in play have a model and a look of their own,
+written together by `scripts/make-ship-models.py`, each filling its hull's collision box; a hull with none is drawn as
+the default's, the pulse carrier scaled to its length. An engine fires a plume as dense as the ship thrusts its way,
 and a jet a puff for a push or a turn it helps (`PortFiring`); under 2% shows nothing. The exhaust rests in the station's
 frame, so a turning ship leaves it behind. Each nozzle's inside is a part of its own (`models/ships/nozzle`), its
 `emissiveScale` following its own warmth: up over about 1 s of firing, down over 2.5 s (`Warmed`). The engines' mean

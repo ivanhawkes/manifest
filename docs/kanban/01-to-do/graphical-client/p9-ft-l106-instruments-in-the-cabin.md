@@ -23,7 +23,7 @@ The user's direction, 2026-12-13, for after the flight HUD. Not yet planned in d
 with the HUD off.
 
 **Must complete first:** [L105](../../03-done/graphical-client/p0-ft-l105-a-flight-hud.md), whose readings these show, and
-[L104](p0-ft-l104-ship-models.md), whose starter has the cockpit. A cabin's inside is to be modelled.
+[L104](../../02-in-progress/graphical-client/p0-ft-l104-ship-models.md), whose starter has the cockpit. A cabin's inside is to be modelled.
 
 **What the engine lacks:** a UI document drawn to a texture on a model's surface, which is
 Jettison's [J122](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j122-a-screen-in-the-world.md), approved

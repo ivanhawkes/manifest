@@ -1,27 +1,31 @@
 version: 1
 # What a ship is drawn as (docs/client.md, "The helm"). A hull with a looks/<hull>.yaml of its own uses that in
-# place of this whole file. Places are in shares of the ship's length in its own axes, as its cameras' are: right,
-# up, and astern, its nose at about -0.5.
+# place of this whole file, which draws the pulse carrier, the nearest in length to most of the hulls that have none.
+# Places are in shares of the ship's length in its own axes, as its cameras' are: right, up, and astern, its nose at
+# about -0.5.
 #
 #   model, modelLength  The model, nose along -Z, and its length in metres, which is scaled to the hull's.
 #   ports               Where its thrust leaves it. at is the middle of the nozzle's mouth, exhaust the way the
 #                       exhaust goes, radius the mouth's, inside its wall. An Engine shows a plume, a Jet a puff.
-model: models/ships/hauler-a/hauler-a.glb
-modelLength: 21.7
+model: models/ships/pulse-carrier-a/pulse-carrier-a.glb
+modelLength: 280
 ports:
-  - {at: [-0.0369, 0, 0.53], exhaust: [0, 0, 1], radius: 0.0295, kind: Engine}
-  - {at: [0.0369, 0, 0.53], exhaust: [0, 0, 1], radius: 0.0295, kind: Engine}
-  - {at: [-0.0415, 0, -0.4977], exhaust: [0, 0, -1], radius: 0.0065, kind: Jet}
-  - {at: [0.0415, 0, -0.4977], exhaust: [0, 0, -1], radius: 0.0065, kind: Jet}
-  - {at: [-0.0751, 0, -0.3779], exhaust: [-1, 0, 0], radius: 0.0065, kind: Jet}
-  - {at: [0.0751, 0, -0.3779], exhaust: [1, 0, 0], radius: 0.0065, kind: Jet}
-  - {at: [-0.0461, 0.059, -0.3502], exhaust: [0, 1, 0], radius: 0.0065, kind: Jet}
-  - {at: [-0.0461, -0.059, -0.3502], exhaust: [0, -1, 0], radius: 0.0065, kind: Jet}
-  - {at: [0.0461, 0.059, -0.3502], exhaust: [0, 1, 0], radius: 0.0065, kind: Jet}
-  - {at: [0.0461, -0.059, -0.3502], exhaust: [0, -1, 0], radius: 0.0065, kind: Jet}
-  - {at: [-0.0728, 0, 0.3963], exhaust: [-1, 0, 0], radius: 0.0065, kind: Jet}
-  - {at: [0.0728, 0, 0.3963], exhaust: [1, 0, 0], radius: 0.0065, kind: Jet}
-  - {at: [-0.0415, 0.0576, 0.3963], exhaust: [0, 1, 0], radius: 0.0065, kind: Jet}
-  - {at: [-0.0415, -0.0576, 0.3963], exhaust: [0, -1, 0], radius: 0.0065, kind: Jet}
-  - {at: [0.0415, 0.0576, 0.3963], exhaust: [0, 1, 0], radius: 0.0065, kind: Jet}
-  - {at: [0.0415, -0.0576, 0.3963], exhaust: [0, -1, 0], radius: 0.0065, kind: Jet}
+  - {at: [0, 0, 0.49321], exhaust: [0, 0, 1], radius: 0.00714, kind: Engine}
+  - {at: [0.11571, -0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}
+  - {at: [-0.11571, -0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}
+  - {at: [0.11571, 0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}
+  - {at: [-0.11571, 0.01393, 0.35357], exhaust: [0, 0, 1], radius: 0.00932, kind: Engine}
+  - {at: [0.13571, 0, 0.31071], exhaust: [1, 0, 0], radius: 0.00180, kind: Jet}
+  - {at: [-0.13571, 0, 0.31071], exhaust: [-1, 0, 0], radius: 0.00180, kind: Jet}
+  - {at: [0.12, 0.03681, 0.31071], exhaust: [0, 1, 0], radius: 0.00180, kind: Jet}
+  - {at: [-0.12, 0.03681, 0.31071], exhaust: [0, 1, 0], radius: 0.00180, kind: Jet}
+  - {at: [0.12, -0.03681, 0.31071], exhaust: [0, -1, 0], radius: 0.00180, kind: Jet}
+  - {at: [-0.12, -0.03681, 0.31071], exhaust: [0, -1, 0], radius: 0.00180, kind: Jet}
+  - {at: [0.06756, -0.01429, -0.44821], exhaust: [1, 0, 0], radius: 0.00199, kind: Jet}
+  - {at: [-0.06756, -0.01429, -0.44821], exhaust: [-1, 0, 0], radius: 0.00199, kind: Jet}
+  - {at: [0.05571, -0.00459, -0.44821], exhaust: [0, 1, 0], radius: 0.00199, kind: Jet}
+  - {at: [-0.05571, -0.00459, -0.44821], exhaust: [0, 1, 0], radius: 0.00199, kind: Jet}
+  - {at: [0.05571, -0.02399, -0.44821], exhaust: [0, -1, 0], radius: 0.00199, kind: Jet}
+  - {at: [-0.05571, -0.02399, -0.44821], exhaust: [0, -1, 0], radius: 0.00199, kind: Jet}
+  - {at: [0.05571, -0.01429, -0.46006], exhaust: [0, 0, -1], radius: 0.00199, kind: Jet}
+  - {at: [-0.05571, -0.01429, -0.46006], exhaust: [0, 0, -1], radius: 0.00199, kind: Jet}

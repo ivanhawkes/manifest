@@ -1,0 +1,22 @@
+version: 1
+# Written by scripts/make-ship-models.py with its model; default.yaml says what each field is.
+model: models/ships/freighter-medium-a/freighter-medium-a.glb
+modelLength: 120
+ports:
+  - {at: [0.0969, -0.02167, -0.46], exhaust: [1, 0, 0], radius: 0.00345, kind: Jet}
+  - {at: [-0.0969, -0.02167, -0.46], exhaust: [-1, 0, 0], radius: 0.00345, kind: Jet}
+  - {at: [0.08083, -0.0056, -0.46], exhaust: [0, 1, 0], radius: 0.00345, kind: Jet}
+  - {at: [-0.08083, -0.0056, -0.46], exhaust: [0, 1, 0], radius: 0.00345, kind: Jet}
+  - {at: [0.08083, -0.03773, -0.46], exhaust: [0, -1, 0], radius: 0.00345, kind: Jet}
+  - {at: [-0.08083, -0.03773, -0.46], exhaust: [0, -1, 0], radius: 0.00345, kind: Jet}
+  - {at: [0.08083, -0.02167, -0.48023], exhaust: [0, 0, -1], radius: 0.00345, kind: Jet}
+  - {at: [-0.08083, -0.02167, -0.48023], exhaust: [0, 0, -1], radius: 0.00345, kind: Jet}
+  - {at: [0, -0.0025, 0.5], exhaust: [0, 0, 1], radius: 0.02925, kind: Engine}
+  - {at: [0.08, -0.0025, 0.5], exhaust: [0, 0, 1], radius: 0.02925, kind: Engine}
+  - {at: [-0.08, -0.0025, 0.5], exhaust: [0, 0, 1], radius: 0.02925, kind: Engine}
+  - {at: [0.16667, -0.0025, 0.40208], exhaust: [1, 0, 0], radius: 0.00345, kind: Jet}
+  - {at: [-0.16667, -0.0025, 0.40208], exhaust: [-1, 0, 0], radius: 0.00345, kind: Jet}
+  - {at: [0.1506, 0.01357, 0.40208], exhaust: [0, 1, 0], radius: 0.00345, kind: Jet}
+  - {at: [-0.1506, 0.01357, 0.40208], exhaust: [0, 1, 0], radius: 0.00345, kind: Jet}
+  - {at: [0.1506, -0.01857, 0.40208], exhaust: [0, -1, 0], radius: 0.00345, kind: Jet}
+  - {at: [-0.1506, -0.01857, 0.40208], exhaust: [0, -1, 0], radius: 0.00345, kind: Jet}

@@ -19,7 +19,7 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	REQUIRE(files == pack.Enumerate(""));
 
 	// mod.yaml, one record per definition and scenario, the graphical client's scene, screens, words,
-	// fonts and cameras, and the cooked models with their library materials.
+	// fonts, cameras and looks, and the cooked models with their library materials.
 	const auto definitions = directory.Enumerate("defs");
 	const auto scenarios = directory.Enumerate("defs/scenarios");
 	const auto scene = directory.Enumerate("scene");
@@ -27,6 +27,7 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	const auto words = directory.Enumerate("strings");
 	const auto fonts = directory.Enumerate("fonts");
 	const auto cameras = directory.Enumerate("cameras");
+	const auto looks = directory.Enumerate("looks");
 	const auto models = directory.Enumerate("models");
 	const auto materials = directory.Enumerate("materials");
 	REQUIRE_FALSE(definitions.empty());
@@ -35,13 +36,15 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	REQUIRE_FALSE(words.empty());
 	REQUIRE_FALSE(scene.empty());
 	REQUIRE_FALSE(cameras.empty());
+	REQUIRE_FALSE(looks.empty());
 	CHECK(pack.Exists("models/ships/hauler-a/hauler-a.meshlets"));
 	CHECK(pack.Exists("materials/ships/hauler-a-hull.material.yaml"));
 	// The client's Japanese font is fetched only where the client is built.
 	CHECK(fonts.empty() == !MANIFEST_HAS_CLIENT);
 	REQUIRE(
 	    files.size() == 1 + definitions.size() + scene.size() + screens.size() + words.size() +
-	                        fonts.size() + cameras.size() + models.size() + materials.size());
+	                        fonts.size() + cameras.size() + looks.size() + models.size() +
+	                        materials.size());
 	for (const auto &path : files)
 	{
 		CAPTURE(path);
