@@ -52,12 +52,14 @@ with it.
 
 - Port the original's functions into the client beside `HelmView`, not into the engine: what a ship's ports are is the
   game's. Nothing in the simulation changes.
-- Place the ports by data for each hull, as a ship's cameras are ([D-180](../../../decision-ledger.md#d-180)), in shares
-  of its length, with a default for a hull that has none. Fit the first to `hauler-a`, the model every flown ship is
-  drawn as, at its modelled nozzles.
-- See whether `hauler-a`'s nozzles can glow alone. If its material covers more than them, the cones are parts of their
-  own, or the model is changed in Blender.
-- Other ships are plain boxes today and take the default ports. A local world has their thrust; a server's
+- Place the ports by data for each hull, in a look file beside its cameras' ([D-180](../../../decision-ledger.md#d-180)),
+  in shares of its length: the model it is drawn as, and each port's place, the way its exhaust goes, its radius and
+  whether it is an engine or a jet. A default serves a hull that has none. The first is fitted to `hauler-a`;
+  [L104](p0-ft-l104-ship-models.md) brings the rest with its models.
+- **The glow is apart from the model** (the user's, 2026-12-13): each nozzle's inner cone is a part of its own, with its own
+  `emissiveScale`, so one engine or jet warms alone and the hull's model never glows. `hauler-a` has its nozzles in a
+  material of their own, but the model is one draw, which would warm them all together.
+- Other ships are plain boxes until L104, and take the default ports. A local world has their thrust; a server's
   `ShipMotion` does not carry it, so it gains it in a few bytes a ship, the Flight's size measured before and after.
 - Particles are left in the frame of the station flown by, so a plume trails behind and does not turn with the ship.
 - The plume is checked from the cockpit and each fixed view, where it must not fill the screen, and its cost is measured
@@ -65,5 +67,5 @@ with it.
 - Tests: the original's cases for which ports fire and how a glow warms and cools, the ports' data read and refused, and
   a server's ships firing as a local world's do. By eye: captures of each axis fired, and of nozzles cooling.
 
-**Not in it:** a plume during a cruise, which no one at the helm sees, a light cast on the hull by the plume, sound,
-and models for the other ships.
+**Not in it:** a plume during a cruise, which no one at the helm sees, a light cast on the hull by the plume, and
+sound. The other ships' models are L104's.
