@@ -121,7 +121,9 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	add_test(NAME client_smoke COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/client-smoke.sh"
 		$<TARGET_FILE:manifest_client> "${sdk_directory}/scripts/lib/headless.sh"
 		"${CMAKE_CURRENT_BINARY_DIR}/smoke-user")
-	set_tests_properties(client_smoke PROPERTIES TIMEOUT 900 LABELS smoke)
+	# lavapipe draws on every core, and the sequence's watchdog counts wall time: beside 23 other suites
+	# a sanitised run was stopped by it.
+	set_tests_properties(client_smoke PROPERTIES TIMEOUT 900 LABELS smoke PROCESSORS 12)
 
 	# Server play end to end: a dedicated server on a new world, the client offscreen on lavapipe
 	# founding the player's company and buying a tote through the screens, and the tote still held
