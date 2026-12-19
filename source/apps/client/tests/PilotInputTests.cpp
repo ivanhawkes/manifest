@@ -28,21 +28,21 @@ using Manifest::Client::Quantise;
 
 namespace
 {
-// GLFW's gamepad numbers, as the input module takes them.
-constexpr InputCode kLeftX{Device::GamepadAxis, 0};
-constexpr InputCode kLeftY{Device::GamepadAxis, 1};
-constexpr InputCode kRightX{Device::GamepadAxis, 2};
-constexpr InputCode kRightY{Device::GamepadAxis, 3};
-constexpr InputCode kL2{Device::GamepadAxis, 4};
-constexpr InputCode kR2{Device::GamepadAxis, 5};
-constexpr InputCode kSquare{Device::GamepadButton, 2};
-constexpr InputCode kTriangle{Device::GamepadButton, 3};
-constexpr InputCode kL1{Device::GamepadButton, 4};
-constexpr InputCode kR1{Device::GamepadButton, 5};
-constexpr InputCode kDpadUp{Device::GamepadButton, 11};
-constexpr InputCode kDpadRight{Device::GamepadButton, 12};
-constexpr InputCode kDpadDown{Device::GamepadButton, 13};
-constexpr InputCode kDpadLeft{Device::GamepadButton, 14};
+// The gamepad by the names on a PS5 pad.
+constexpr InputCode kLeftX = Jettison::Input::Gamepad::LeftX;
+constexpr InputCode kLeftY = Jettison::Input::Gamepad::LeftY;
+constexpr InputCode kRightX = Jettison::Input::Gamepad::RightX;
+constexpr InputCode kRightY = Jettison::Input::Gamepad::RightY;
+constexpr InputCode kL2 = Jettison::Input::Gamepad::LeftTrigger;
+constexpr InputCode kR2 = Jettison::Input::Gamepad::RightTrigger;
+constexpr InputCode kSquare = Jettison::Input::Gamepad::X;
+constexpr InputCode kTriangle = Jettison::Input::Gamepad::Y;
+constexpr InputCode kL1 = Jettison::Input::Gamepad::LeftBumper;
+constexpr InputCode kR1 = Jettison::Input::Gamepad::RightBumper;
+constexpr InputCode kDpadUp = Jettison::Input::Gamepad::DpadUp;
+constexpr InputCode kDpadRight = Jettison::Input::Gamepad::DpadRight;
+constexpr InputCode kDpadDown = Jettison::Input::Gamepad::DpadDown;
+constexpr InputCode kDpadLeft = Jettison::Input::Gamepad::DpadLeft;
 
 // A HOTAS on the first joystick: the stick's X and Y, the throttle and the twist.
 const InputCode kStickX = Axis(0, 0);

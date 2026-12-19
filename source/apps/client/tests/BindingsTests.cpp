@@ -33,13 +33,13 @@ using Manifest::Client::Takes;
 
 namespace
 {
-constexpr InputCode kLeftX{Device::GamepadAxis, 0};
-constexpr InputCode kLeftY{Device::GamepadAxis, 1};
-constexpr InputCode kL2{Device::GamepadAxis, 4};
-constexpr InputCode kR2{Device::GamepadAxis, 5};
-constexpr InputCode kSquare{Device::GamepadButton, 2};
-constexpr InputCode kL1{Device::GamepadButton, 4};
-constexpr InputCode kR1{Device::GamepadButton, 5};
+constexpr InputCode kLeftX = Jettison::Input::Gamepad::LeftX;
+constexpr InputCode kLeftY = Jettison::Input::Gamepad::LeftY;
+constexpr InputCode kL2 = Jettison::Input::Gamepad::LeftTrigger;
+constexpr InputCode kR2 = Jettison::Input::Gamepad::RightTrigger;
+constexpr InputCode kSquare = Jettison::Input::Gamepad::X;
+constexpr InputCode kL1 = Jettison::Input::Gamepad::LeftBumper;
+constexpr InputCode kR1 = Jettison::Input::Gamepad::RightBumper;
 
 // The pilot's actions and the shell's that the table lists, on the shell's defaults.
 struct Fixture
@@ -269,7 +269,7 @@ TEST_CASE("A control the console has too is changed, taken and put back in both 
 	};
 	CHECK(fixture.Assign("console", Character('t')).empty());
 	CHECK(both("toggle_console") == "Key.T");
-	CHECK(fixture.Assign("back", {Device::GamepadButton, 1}).empty());
+	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::B).empty());
 	CHECK(both("back") == "Key.Escape, Gamepad.B");
 	CHECK(fixture.Assign("back", Jettison::Input::Keys::F4).empty());
 	CHECK(both("back") == "Gamepad.B, Key.F4");

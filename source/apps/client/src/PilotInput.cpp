@@ -14,26 +14,6 @@ namespace
 {
 using Jettison::Input::ActionType;
 using Jettison::Input::Binding;
-using Jettison::Input::Device;
-using Jettison::Input::InputCode;
-
-// GLFW's gamepad axes and buttons (GLFW_GAMEPAD_AXIS_*, GLFW_GAMEPAD_BUTTON_*), which the input
-// module takes by number.
-constexpr std::int32_t kLeftX = 0;
-constexpr std::int32_t kLeftY = 1;
-constexpr std::int32_t kRightX = 2;
-constexpr std::int32_t kRightY = 3;
-constexpr std::int32_t kLeftTrigger = 4;
-constexpr std::int32_t kRightTrigger = 5;
-constexpr std::int32_t kButtonX = 2;
-constexpr std::int32_t kButtonY = 3;
-constexpr std::int32_t kLeftBumper = 4;
-constexpr std::int32_t kRightBumper = 5;
-constexpr std::int32_t kBack = 6;
-constexpr std::int32_t kDpadUp = 11;
-constexpr std::int32_t kDpadRight = 12;
-constexpr std::int32_t kDpadDown = 13;
-constexpr std::int32_t kDpadLeft = 14;
 
 // A HOTAS's raw axes and buttons on the first joystick, as GLFW numbers them: the stick's X and Y, the
 // throttle and the twist.
@@ -49,22 +29,12 @@ constexpr std::int32_t kDockButton = 3;
 // Pushed forward, a stick or a throttle reads negative, so what asks for more of a demand when pushed
 // forward scales it by this.
 constexpr float kForwardScale = -1.0f;
-
-InputCode Stick(std::int32_t axis)
-{
-	return {Device::GamepadAxis, axis};
-}
-
-
-InputCode Pad(std::int32_t button)
-{
-	return {Device::GamepadButton, button};
-}
 } // namespace
 
 
 PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 {
+	namespace Gamepad = Jettison::Input::Gamepad;
 	using Jettison::Input::Joysticks::Axis;
 	using Jettison::Input::Joysticks::Button;
 	using Jettison::Input::Keys::Character;
@@ -91,36 +61,36 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 
 	// The dead zone and the curve are the settings', applied as the actions are read.
 	input.Bind(context, m_ramp, {Character('w'), Character('s')});
-	input.Bind(context, m_ramp, {Stick(kRightTrigger), Stick(kLeftTrigger)});
+	input.Bind(context, m_ramp, {Gamepad::RightTrigger, Gamepad::LeftTrigger});
 	input.Bind(context, m_throttle, {Axis(kHotas, kThrottle), {}, kForwardScale});
-	input.Bind(context, m_stepUp, Binding{Pad(kDpadUp)});
-	input.Bind(context, m_stepDown, Binding{Pad(kDpadDown)});
+	input.Bind(context, m_stepUp, Binding{Gamepad::DpadUp});
+	input.Bind(context, m_stepDown, Binding{Gamepad::DpadDown});
 	input.Bind(context, m_zero, Binding{Character('x')});
-	input.Bind(context, m_zero, Binding{Pad(kDpadLeft)});
+	input.Bind(context, m_zero, Binding{Gamepad::DpadLeft});
 	input.Bind(context, m_strafe, {Character('d'), Character('a')});
-	input.Bind(context, m_strafe, {Pad(kRightBumper), Pad(kLeftBumper)});
+	input.Bind(context, m_strafe, {Gamepad::RightBumper, Gamepad::LeftBumper});
 	input.Bind(context, m_lift, {Character('r'), Character('f')});
-	input.Bind(context, m_lift, {Stick(kRightY), {}, kForwardScale});
+	input.Bind(context, m_lift, {Gamepad::RightY, {}, kForwardScale});
 	input.Bind(context, m_pitch, {Down, Up});
-	input.Bind(context, m_pitch, {Stick(kLeftY)});
+	input.Bind(context, m_pitch, {Gamepad::LeftY});
 	input.Bind(context, m_pitch, {Axis(kHotas, kStickY)});
 	input.Bind(context, m_yaw, {Left, Right});
-	input.Bind(context, m_yaw, {Stick(kRightX), {}, -1.0f});
+	input.Bind(context, m_yaw, {Gamepad::RightX, {}, -1.0f});
 	input.Bind(context, m_yaw, {Axis(kHotas, kTwist), {}, -1.0f});
 	input.Bind(context, m_roll, {Character('q'), Character('e')});
-	input.Bind(context, m_roll, {Stick(kLeftX), {}, -1.0f});
+	input.Bind(context, m_roll, {Gamepad::LeftX, {}, -1.0f});
 	input.Bind(context, m_roll, {Axis(kHotas, kStickX), {}, -1.0f});
 	input.Bind(context, m_assist, Binding{Character('z')});
-	input.Bind(context, m_assist, Binding{Pad(kButtonY)});
+	input.Bind(context, m_assist, Binding{Gamepad::Y});
 	input.Bind(context, m_assist, Binding{Button(kHotas, kAssistButton)});
 	input.Bind(context, m_view, Binding{Character('v')});
-	input.Bind(context, m_view, Binding{Pad(kBack)});
+	input.Bind(context, m_view, Binding{Gamepad::Back});
 	input.Bind(context, m_view, Binding{Button(kHotas, kViewButton)});
 	input.Bind(context, m_dock, Binding{Character('g')});
-	input.Bind(context, m_dock, Binding{Pad(kButtonX)});
+	input.Bind(context, m_dock, Binding{Gamepad::X});
 	input.Bind(context, m_dock, Binding{Button(kHotas, kDockButton)});
 	input.Bind(context, m_hud, Binding{Character('h')});
-	input.Bind(context, m_hud, Binding{Pad(kDpadRight)});
+	input.Bind(context, m_hud, Binding{Gamepad::DpadRight});
 }
 
 

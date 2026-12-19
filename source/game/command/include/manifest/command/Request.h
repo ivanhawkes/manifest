@@ -91,12 +91,11 @@ enum class Result
 	// A port started on a site a company holds or has built on already: one opportunity a region (L05).
 	SiteTaken,
 	// Travel or the helm for a ship whose oxygen tank is being exchanged (L07).
-	InService
-};
+	InService,
 
-// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
-// (Reflect's ExpectCount).
-inline constexpr std::size_t kResultCount = 47;
+	// Not a result: the number of them, which its registration and the ledger's test are held to.
+	Count
+};
 
 enum class ActorKind
 {
@@ -106,6 +105,7 @@ enum class ActorKind
 	Administrator
 };
 
+// Raised with each enumerator added: its registration refuses fewer names (Reflect's ExpectCount).
 inline constexpr std::size_t kActorKindCount = 2;
 
 // Who sends a request, as the trusted local harness resolved it. Never read from a payload.

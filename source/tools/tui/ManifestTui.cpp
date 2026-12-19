@@ -195,15 +195,18 @@ void ManifestTui::Run()
 		    }
 		    if (event == Event::Tab)
 		    {
-			    const std::string completed = console.CompleteLine(inputData);
+			    const std::string completed = console.Tab(inputData);
 			    if (completed != inputData)
 			    {
 				    inputData = completed;
 				    inputCursorPosition = static_cast<int>(inputData.size());
 			    }
-			    else if (const auto candidates = console.Complete(inputData); candidates.size() > 1)
+			    else if (const auto candidates =
+			                 console.Complete(Jettison::Core::Trim(inputData, " \t"));
+			             candidates.size() > 1)
 			    {
-				    print(Jettison::Core::Join(candidates, "  "));
+				    // Tab has printed them.
+				    AppendSessionLog(Jettison::Core::Join(candidates, "  "));
 			    }
 			    return true;
 		    }

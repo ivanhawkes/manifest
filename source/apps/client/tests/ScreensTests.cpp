@@ -838,8 +838,8 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 		input.SetButton(code, down);
 		frame();
 	};
-	constexpr InputCode kCross{Device::GamepadButton, 0};
-	constexpr InputCode kL2{Device::GamepadAxis, 4};
+	constexpr InputCode kCross = Jettison::Input::Gamepad::A;
+	constexpr InputCode kL2 = Jettison::Input::Gamepad::LeftTrigger;
 	feed(kCross, false);
 	CHECK(text("bind-throttleUp-keyboard") == "W");
 	CHECK(text("bind-throttleUp-gamepad") == "RT / R2");
