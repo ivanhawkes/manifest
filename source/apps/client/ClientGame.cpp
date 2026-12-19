@@ -36,6 +36,7 @@
 #include <jettison/input/InputCode.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/scene/Components.h>
+#include <jettison/scene/Scene.h>
 #include <jettison/sim/DefinitionRegistry.h>
 #include <jettison/sim/SaveGame.h>
 #include <jettison/sim/Snapshot.h>
@@ -1136,12 +1137,10 @@ void ClientGame::PlaceMarks(Jettison::App::Shell &shell)
 	HudView placed;
 	placed.on = true;
 	const auto *pose = scene.try_get<Jettison::Scene::CameraPoseComponent>(camera);
-	const auto *lens = scene.try_get<Jettison::Scene::CameraComponent>(camera);
 	const auto *pilot = scene.try_get<Jettison::Scene::PilotCameraComponent>(camera);
-	if (pose != nullptr && lens != nullptr && pilot != nullptr)
+	if (pose != nullptr && pilot != nullptr)
 	{
-		const double fov =
-		    pose->verticalFovDegrees > 0.0f ? pose->verticalFovDegrees : lens->verticalFovDegrees;
+		const double fov = Jettison::Scene::CameraOf(scene, camera).verticalFovDegrees;
 		const Rml::Context &context = m_pUi->Context();
 		const Rml::Vector2i size = context.GetDimensions();
 		const double dp = context.GetDensityIndependentPixelRatio();

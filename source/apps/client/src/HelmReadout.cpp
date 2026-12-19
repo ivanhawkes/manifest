@@ -242,14 +242,13 @@ HelmReadout ReadHelm(
 	const glm::dquat inverse = glm::conjugate(berthAt->orientation);
 	const glm::dvec3 off = inverse * (at->position - berthAt->position) - glm::dvec3{0.0, rest, 0.0};
 	const glm::dquat turned = inverse * at->orientation;
-	const glm::dvec3 moving{
-	    fleet.Physics()
-	        .RailsVelocity(
-	            Sim::FrameOf(registry, docking->berth),
-	            {rails->body, rails->offset + rails->turn * glm::dvec3{0.0, rest, 0.0}, rails->turn},
-	            Physics::LocalFrameOf(registry, docking->berth),
-	            world.Clock().TimeAt(world.Clock().Step() + 1), world.FixedStep())
-	        .linear};
+	const glm::dvec3 moving{fleet.Physics()
+	                            .RailsVelocity(
+	                                Sim::FrameOf(registry, docking->berth),
+	                                Jettison::Physics::PlaceOn(*rails, {0.0, rest, 0.0}),
+	                                Physics::LocalFrameOf(registry, docking->berth),
+	                                world.Clock().TimeAt(world.Clock().Step() + 1), world.FixedStep())
+	                            .linear};
 	readout.across = Reading(std::hypot(off.x, off.z), Dock::kClampAcross);
 	readout.height = Reading(std::abs(off.y), Dock::kClampAbove);
 	readout.top = Reading(Between(turned * kUp, kUp), Dock::kClampUpDegrees);
