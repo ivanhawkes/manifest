@@ -965,7 +965,8 @@ TEST_CASE("A mod's script runs in the server's session, and what it keeps outliv
 	std::filesystem::copy(
 	    std::filesystem::path{MANIFEST_HOST_OVERLAYS} / "keeper", overlay,
 	    std::filesystem::copy_options::recursive);
-	std::filesystem::copy_file(MANIFEST_HOST_KEEPER, overlay / "keeper.wasm");
+	std::filesystem::create_directories(overlay / "scripts");
+	std::filesystem::copy_file(MANIFEST_HOST_KEEPER, overlay / "scripts/keeper.wasm");
 	const auto start = [&overlay]
 	{ return Host::Start({MANIFEST_MOD_DIRECTORY, {overlay}, "trading"}); };
 	const auto recall = [](Jettison::Host::Session &session)
