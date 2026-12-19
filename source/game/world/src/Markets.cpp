@@ -15,7 +15,7 @@ namespace
 void Listed(entt::registry &registry, entt::entity entity)
 {
 	const auto &order = registry.get<const Order>(entity);
-	Books &books = registry.ctx().get<Books>();
+	auto &books = registry.ctx().get<Books>();
 	books.orders[order.venueId][order.itemId].push_back(entity);
 	books.expiries.emplace(order.expiresStep, entity);
 }
@@ -36,7 +36,7 @@ void Expiring(entt::registry &registry, entt::entity entity)
 void Delisted(entt::registry &registry, entt::entity entity)
 {
 	const auto &order = registry.get<const Order>(entity);
-	Books &books = registry.ctx().get<Books>();
+	auto &books = registry.ctx().get<Books>();
 	std::erase(books.orders[order.venueId][order.itemId], entity);
 	books.expiries.erase({order.expiresStep, entity});
 }
@@ -71,7 +71,7 @@ std::span<const entt::entity> Listing(
 std::span<const entt::entity> Listing(
     const entt::registry &registry, std::string_view venueId, std::string_view itemId)
 {
-	const Books *pBooks = registry.ctx().find<Books>();
+	const auto *pBooks = registry.ctx().find<Books>();
 	JETTISON_VERIFY(pBooks != nullptr);
 	const Books &books = *pBooks;
 	const auto venue = books.orders.find(venueId);

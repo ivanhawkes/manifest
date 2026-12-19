@@ -112,6 +112,7 @@ TEST_CASE("Buggies drive every pier with pads, on its deck, off every pad and cl
 		{
 			std::ranges::fill(built.work, frame / 200 % 3 == 0 ? PadWork::None : PadWork::Call);
 			std::vector<glm::dvec3> before;
+			before.reserve(built.shown.buggies.size());
 			for (const Buggy &buggy : built.shown.buggies)
 				before.push_back(buggy.place);
 			built.Drive();

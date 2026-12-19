@@ -65,6 +65,7 @@ struct Fixture
 	static std::vector<std::string_view> Ids(const std::vector<const PlayerControl *> &controls)
 	{
 		std::vector<std::string_view> ids;
+		ids.reserve(controls.size());
 		for (const PlayerControl *pControl : controls)
 			ids.push_back(pControl->id);
 		return ids;

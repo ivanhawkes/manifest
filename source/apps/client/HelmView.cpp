@@ -298,8 +298,12 @@ void HelmView::Animate(entt::registry &scene, const entt::registry &world, doubl
 		show(ship);
 	ShowClamps(scene, m_shownStation, m_holds, seconds);
 	for (auto &[id, cargo] : m_cargo)
-		if (cargo.left > 0.0 && (cargo.left -= seconds) <= 0.0)
-			cargo.work = PadWork::Call;
+		if (cargo.left > 0.0)
+		{
+			cargo.left -= seconds;
+			if (cargo.left <= 0.0)
+				cargo.work = PadWork::Call;
+		}
 	DriveBuggies(scene, m_buggies, m_work, seconds);
 }
 

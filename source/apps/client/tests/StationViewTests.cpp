@@ -238,6 +238,7 @@ TEST_CASE("A pad's clamps stand clear, close on the hull it holds, and open as i
 		{
 			built.Compose();
 			std::vector<glm::dmat4> in;
+			in.reserve(pad.clamps.size());
 			for (const entt::entity part : pad.clamps)
 				in.push_back(
 				    glm::inverse(
