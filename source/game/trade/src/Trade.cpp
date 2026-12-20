@@ -784,6 +784,14 @@ struct Posted
 };
 
 
+// Whether a resting order can still be taken at the step: one at its expiry step rests until that
+// step's sweep, and fills nothing.
+bool Live(const World::Order &order, std::uint64_t step)
+{
+	return order.expiresStep == 0 || step < order.expiresStep;
+}
+
+
 // The order reserved, then matched against the book, the whole planned in one ledger and written only
 // when every check holds; what is left rests under a new ID, or, for one that does not rest, its
 // escrow or its totes go back in the same ledger, so a full side of the book refuses only a remainder
@@ -848,7 +856,7 @@ Posted Post(
 			    resting.ownerId == order.ownerId)
 				buying += resting.remaining;
 		}
-		else if ((resting.expiresStep == 0 || step < resting.expiresStep) && Crosses(order, resting))
+		else if (Live(resting, step) && Crosses(order, resting))
 			makers.emplace_back(entity, &resting);
 	}
 	if (order.side == Side::Buy)
@@ -1000,7 +1008,7 @@ std::vector<const World::Order *> Makers(
 	std::vector<const World::Order *> makers;
 	for (const entt::entity entity : World::Listing(registry, venueId, itemId))
 		if (const auto &resting = registry.get<const World::Order>(entity);
-		    resting.side != taker && (resting.expiresStep == 0 || step < resting.expiresStep))
+		    resting.side != taker && Live(resting, step))
 			makers.push_back(&resting);
 	std::ranges::sort(
 	    makers,
@@ -1719,29 +1727,40 @@ bool Depopulates(const Rules &rules, const Row &row, const World::Batch &batch, 
 }
 
 
-// A new batch of the row, its wages reserved from the employer's account and its inputs used from its
-// holdings at the row's venue: the planned batch, or as many whole runs of its recipe as it holds the
-// inputs of; none when it cannot fund them, holds none, or is not selling what it makes, or would leave
-// the region, of the given population, too few people. The inputs used go to events.
+// The batch the row can begin, at the wage paid: the planned one, or as many whole runs of its recipe
+// as the employer holds the inputs of, by what the held function says it has free of each item at the
+// row's venue. None when its balance does not cover the wages, it holds no run's inputs or is not
+// selling what it makes, or when it would leave the region, of the given population, too few people.
+// Production asks it of the step's ledger, and the forecast of when a step is due asks it of the
+// registry.
+template <typename Held>
+std::optional<World::Batch> Beginning(
+    const entt::registry &registry, const Rules &rules, const Economy &economy, const Row &row,
+    double population, std::int64_t balance, Held held)
+{
+	const std::optional<World::Batch> planned = Plan(rules, row);
+	if (!planned || !Workable(registry, rules, economy.regionId, row) ||
+	    Depopulates(rules, row, *planned, population) ||
+	    Glutted(registry, rules, economy, row, planned->totes, held(row.itemId)))
+		return std::nullopt;
+	std::optional<World::Batch> batch =
+	    AtWage(Startable(rules, row, held), PaidBps(registry, rules, economy.regionId));
+	return batch && balance >= batch->wages ? std::move(batch) : std::nullopt;
+}
+
+
+// The row's next batch (Beginning), its wages reserved from the employer's account and its inputs used
+// from its holdings at the row's venue, which go to events; none when it can begin none.
 std::optional<World::Batch> Start(
     const entt::registry &registry, Ledger &ledger, const Rules &rules, const Economy &economy,
     const Row &row, double population, std::vector<EconomyEvent> &events)
 {
 	const std::string &regionId = economy.regionId;
-	const std::optional<World::Batch> planned = Plan(rules, row);
-	if (!planned || !Workable(registry, rules, regionId, row) ||
-	    Depopulates(rules, row, *planned, population) ||
-	    Glutted(
-	        registry, rules, economy, row, planned->totes,
-	        ledger.Holding(Kind::Employer, regionId, row.venueId, row.itemId).available))
-		return std::nullopt;
-	std::optional<World::Batch> batch = AtWage(
-	    Startable(
-	        rules, row, [&](const std::string &itemId)
-	        { return ledger.Holding(Kind::Employer, regionId, row.venueId, itemId).available; }),
-	    PaidBps(registry, rules, regionId));
 	World::Account &account = ledger.Account(Kind::EmployerAccount, regionId);
-	if (!batch || account.balance < batch->wages)
+	std::optional<World::Batch> batch = Beginning(
+	    registry, rules, economy, row, population, account.balance, [&](const std::string &itemId)
+	    { return ledger.Holding(Kind::Employer, regionId, row.venueId, itemId).available; });
+	if (!batch)
 		return std::nullopt;
 	const std::vector<Content::ItemTotes> inputs = InputsOf(row, *batch);
 	for (const Content::ItemTotes &input : inputs)
@@ -2124,9 +2143,10 @@ std::uint64_t BuyTotes(
 
 // Whether the employer is done buying for the batch of the row: it holds all its inputs past what the
 // rows before claim, or has bought what it lacks, all at once. It buys only when the asks resting at
-// the venue now supply all of it, and that with their fees and the batch's wages costs no more than its
-// output fetches now from the bids there at or over its sale floor, net of fees, keeping back the wages
-// of the batches under way and the batch's own. So an input never waits on a deeper book, and what it
+// the venue now supply all of it, and that with their fees and the wages of the runs it makes possible
+// costs no more than those runs' output fetches now from the bids there at or over its sale floor, net
+// of fees, past what the runs it holds every input of already would take, keeping back the wages of the
+// batches under way and the batch's own. So an input never waits on a deeper book, and what it
 // spends on a batch is covered by a sale it could make.
 bool Bought(
     SimWorld &world, const Rules &rules, const Economy &economy, const Row &row,
@@ -2138,6 +2158,11 @@ bool Bought(
 	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 	const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
 	std::vector<std::pair<std::string, std::uint64_t>> lacking;
+
+	// The batch's runs, and those of them it holds every input of already.
+	const std::uint64_t perRun = row.pRecipe->outputs.front().totes;
+	const std::uint64_t runs = batch.totes / perRun;
+	std::uint64_t ready = runs;
 	for (const Content::ItemTotes &input : InputsOf(row, batch))
 	{
 		const auto before = claimed.find({row.venueId, input.itemId});
@@ -2145,6 +2170,8 @@ bool Bought(
 		const std::uint64_t held = Available(registry, employer, row.venueId, input.itemId);
 		if (held < used + input.totes)
 			lacking.emplace_back(input.itemId, used + input.totes - std::max(held, used));
+		if (input.totes > 0)
+			ready = std::min(ready, (held - std::min(held, used)) / (input.totes / runs));
 	}
 	if (lacking.empty())
 		return true;
@@ -2167,12 +2194,21 @@ bool Bought(
 		cost += bought.credits;
 		reserved += static_cast<__int128>(*perTote) * totes;
 	}
-	const Walked sold = Walk(
-	    Makers(registry, row.venueId, row.itemId, Side::Sell, step), Side::Sell, floor, batch.totes,
-	    rules.unitsPerTote.at(row.itemId), rules.feeBps);
+	const std::vector<const World::Order *> bids =
+	    Makers(registry, row.venueId, row.itemId, Side::Sell, step);
+	const auto fetched = [&](std::uint64_t totes)
+	{
+		return Walk(bids, Side::Sell, floor, totes, rules.unitsPerTote.at(row.itemId), rules.feeBps)
+		    .credits;
+	};
+	const std::int64_t added = fetched(batch.totes) - fetched(ready * perRun);
+	const std::int64_t wagesAdded = Jettison::Math::MulDiv(
+	                                    batch.wages, static_cast<std::int64_t>(runs - ready),
+	                                    static_cast<std::int64_t>(runs), Jettison::Math::Round::Up)
+	                                    .value_or(batch.wages);
 	const std::int64_t spendable =
 	    registry.get<const World::Account>(account).balance - wages - batch.wages;
-	if (cost > sold.credits - batch.wages || reserved > spendable)
+	if (cost > added - wagesAdded || reserved > spendable)
 		return false;
 
 	// A buy short of its walk is one its warehouse is too full for, which a later sale makes room in.
@@ -2413,6 +2449,30 @@ void Furnish(
 }
 
 
+// The share of the variety need's staples the venue's broker has an ask for that its people could take
+// at the step, 0 where the tuning names no such need: asked before any of them shops.
+double Offered(
+    const entt::registry &registry, const Rules &rules, const std::string &venueId, std::uint64_t step)
+{
+	const auto need =
+	    std::ranges::find(rules.needs, rules.pContent->tuning.happiness.varietyNeedId, &Need::needId);
+	if (need == rules.needs.end() || need->items.empty())
+		return 0.0;
+	const auto offered = [&](const std::string &itemId)
+	{
+		return std::ranges::any_of(
+		    World::Listing(registry, venueId, itemId),
+		    [&](entt::entity entity)
+		    {
+			    const auto &order = registry.get<const World::Order>(entity);
+			    return order.side == Side::Sell && order.ownerKind == Kind::Broker && Live(order, step);
+		    });
+	};
+	return static_cast<double>(std::ranges::count_if(need->items, offered)) /
+	       static_cast<double>(need->items.size());
+}
+
+
 // Each region's households' interval: what they have earned, by class; every need's fresh requirement,
 // scaled by the population and the interval, bought and consumed in the needs' order; the optional
 // goods; then the region's health, from what went unmet, and its happiness, from what its classes own
@@ -2470,6 +2530,7 @@ void Households(SimWorld &world, const Rules &rules)
 		double variety = 0.0;
 		if (population > 0.0 && !economy.venueId.empty())
 		{
+			variety = Offered(registry, rules, economy.venueId, world.Clock().Step());
 			const double days = rules.intervalSeconds / kSecondsPerDay;
 			const auto have = [&](std::span<const std::string> items)
 			{
@@ -2498,14 +2559,6 @@ void Households(SimWorld &world, const Rules &rules)
 			const double before = balance();
 			for (const Need &need : rules.needs)
 			{
-				if (need.needId == tuning.happiness.varietyNeedId && !need.items.empty())
-				{
-					const entt::entity broker = rules.identities.Require(Kind::Broker, economy.venueId);
-					const auto sold = [&](const std::string &itemId)
-					{ return Available(registry, broker, economy.venueId, itemId) > 0; };
-					variety = static_cast<double>(std::ranges::count_if(need.items, sold)) /
-					          static_cast<double>(need.items.size());
-				}
 				const double required = need.perThousandPerDay * population / 1'000.0 * days;
 				auto unmet = std::ranges::find(pantry.unmet, need.needId, &World::Unmet::needId);
 				const double pressure = unmet == pantry.unmet.end() ? 0.0 : unmet->pressure;
@@ -2933,26 +2986,19 @@ std::uint64_t EconomyNext(const SimWorld &world, const Rules &rules)
 			        { return held.venueId == row.venueId && held.itemId == row.itemId; });
 			    if (batch == production.batches.end())
 			    {
-				    const std::optional<World::Batch> planned = Plan(rules, row);
-				    const std::optional<World::Batch> startable = AtWage(
-				        Startable(
-				            rules, row, [&](const std::string &itemId)
-				            { return Available(registry, employer, row.venueId, itemId); }),
-				        PaidBps(registry, rules, economy.regionId));
-				    due = planned && startable &&
-				          !Depopulates(
-				              rules, row, *planned,
+				    due = Beginning(
+				              registry, rules, economy, row,
 				              registry
 				                  .get<const World::Region>(
 				                      rules.identities.Require(Kind::Region, economy.regionId))
-				                  .population) &&
-				          !Glutted(
-				              registry, rules, economy, row, planned->totes,
-				              Available(registry, employer, row.venueId, row.itemId)) &&
-				          registry.get<const World::Account>(
+				                  .population,
+				              registry
+				                  .get<const World::Account>(
 				                      rules.identities.Require(Kind::EmployerAccount, economy.regionId))
-				                  .balance >= startable->wages &&
-				          Workable(registry, rules, economy.regionId, row);
+				                  .balance,
+				              [&](const std::string &itemId)
+				              { return Available(registry, employer, row.venueId, itemId); })
+				              .has_value();
 				    continue;
 			    }
 			    if (batch->progress >= batch->duration)
@@ -3352,17 +3398,14 @@ void Publish(SimWorld &world, World::Identities &identities, const Content::Cont
 namespace
 {
 std::optional<std::int64_t> PriceForTender(
-    entt::registry &registry, const Rules &rules, const std::string &venueId, const std::string &itemId)
+    entt::registry &registry, const Rules &rules, const std::string &venueId, const std::string &itemId,
+    std::uint64_t step)
 {
 	const Good *pGood = GoodAt(rules, venueId, itemId);
 	if (!pGood)
 		return std::nullopt;
-	std::optional<std::int64_t> lowest;
-	for (const entt::entity entity : World::Listing(registry, venueId, itemId))
-		if (const World::Order &order = registry.get<const World::Order>(entity);
-		    order.side == Side::Sell && (!lowest || order.limit < *lowest))
-			lowest = order.limit;
-	return lowest ? lowest : pGood->native.Raw();
+	const std::vector<const World::Order *> asks = Makers(registry, venueId, itemId, Side::Buy, step);
+	return asks.empty() ? pGood->native.Raw() : asks.front()->limit;
 }
 } // namespace
 
@@ -3382,7 +3425,7 @@ std::optional<std::int64_t> Budget(std::int64_t price, double units, double urge
 namespace
 {
 // Reliefs, on rules made already.
-std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules)
+std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules, std::uint64_t step)
 {
 	const Rules *pRules = &rules;
 	std::vector<Relief> reliefs;
@@ -3405,7 +3448,7 @@ std::vector<Relief> ReliefsBy(entt::registry &registry, const Rules &rules)
 			const std::string *pItem = nullptr;
 			for (const std::string &itemId : need.items)
 				if (const std::optional<std::int64_t> price =
-				        PriceForTender(registry, *pRules, economy.venueId, itemId);
+				        PriceForTender(registry, *pRules, economy.venueId, itemId, step);
 				    price && (!cheapest || *price < *cheapest))
 				{
 					cheapest = price;
@@ -3437,7 +3480,10 @@ Pricer MakePricer(SimWorld &world, World::Identities &identities, const Content:
 	std::shared_ptr<const Rules> rules = RulesOf(world, identities, content);
 	return {
 	    [rules](SimWorld &on, std::string_view venueId, std::string_view itemId)
-	    { return PriceForTender(on.Registry(), *rules, std::string{venueId}, std::string{itemId}); },
-	    [rules](SimWorld &on) { return ReliefsBy(on.Registry(), *rules); }};
+	    {
+		    return PriceForTender(
+		        on.Registry(), *rules, std::string{venueId}, std::string{itemId}, on.Clock().Step());
+	    },
+	    [rules](SimWorld &on) { return ReliefsBy(on.Registry(), *rules, on.Clock().Step()); }};
 }
 } // namespace Manifest::Trade

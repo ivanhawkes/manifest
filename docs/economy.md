@@ -127,9 +127,10 @@ from the land.
   its next batch of each row lacks, all of it at once or none. It walks the asks resting at the venue now,
   best first, as the matcher does, and the bids there at or over its sale floor for the batch's output.
   It buys only when the asks supply every input it lacks, and what they cost with their fees, in the
-  whole credits settlement charges, and the batch's wages are no more than the output would fetch from
-  those bids now, net of fees. Output the bids cannot take is worth nothing to it, and inputs it already
-  holds cost nothing more. So no input waits on a deeper book, and no batch's inputs cost more than a sale
+  whole credits settlement charges, and the wages are no more than the output would fetch from
+  those bids now, net of fees. Output the bids cannot take is worth nothing to it. Runs it holds every
+  input of already cost nothing more and have the best of the bids: buying for more of them is judged by
+  what the added output would fetch after theirs and by the added wages. So no input waits on a deeper book, and no batch's inputs cost more than a sale
   it could make covers. Where the asks or bids are too thin for the batch planned, it buys for fewer of its
   runs, down to one: a broker's ladder shows half its target stock, so a batch bigger than that would
   otherwise never start. It keeps back the wages of the batches under way and the next one's, so a dear
@@ -252,7 +253,7 @@ Bread and circuses ([D-142](decision-ledger.md#d-142)), in points of 100 from `h
 | --- | --- | --- |
 | Possessions | 50 | What each class owns of the [optional goods](glossary.md#optional-good) it would, wearing out over 14 days |
 | Something new | 10 | What each class has bought of them these last 3 days |
-| Variety | 20 | How many of the eight staples its venue's broker has to sell |
+| Variety | 20 | How many of the eight staples its venue's broker has on offer as the households come to shop |
 | Public works | 20 | The ranks of buildings and roads, 4 each, as well as they are kept up ([ranks](#ranks)) |
 | Overwork | -40 | The quota its governor sets ([below](#overwork)) |
 

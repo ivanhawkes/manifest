@@ -449,6 +449,39 @@ TEST_CASE("An order matches until the step it expires at, and that step's sweep 
 }
 
 
+TEST_CASE("A tender is priced from the asks a buyer could take now, not from one at its expiry step")
+{
+	Hosted hosted;
+	const Manifest::Trade::Pricer pricer =
+	    Manifest::Trade::MakePricer(hosted.world, hosted.identities, Trading());
+	const auto price = [&] { return pricer.tenderPrice(hosted.world, kPhestos, kFurs); };
+	const std::optional<std::int64_t> native = price();
+	const auto ask =
+	    [&](const Manifest::Command::Actor &actor, const std::string &companyId, int credits)
+	{
+		hosted.Give(companyId, 1);
+		REQUIRE(hosted.Place(actor, Side::Sell, 1, Credits(credits)) == Result::Succeeded);
+	};
+	ask(kAda, "CompanyA", 100);
+	ask(kBea, "CompanyB", 60);
+	REQUIRE(price() == Credits(60));
+
+	// Both reach their expiry step one after the other, before its sweep has run.
+	const auto expire = [&](const std::string &companyId)
+	{
+		const auto placed = hosted.Placed(companyId, 1);
+		REQUIRE(placed);
+		hosted.world.Registry().patch<World::Order>(
+		    hosted.identities.Find(Kind::Order, placed->first),
+		    [&](World::Order &order) { order.expiresStep = hosted.world.Clock().Step(); });
+	};
+	expire("CompanyB");
+	CHECK(price() == Credits(100));
+	expire("CompanyA");
+	CHECK(price() == native);
+}
+
+
 namespace
 {
 // Trading() with a market's warehouse listing 5 totes and one company 3 of them.

@@ -675,22 +675,28 @@ TEST_CASE(
 
 TEST_CASE("A recipe's batch bigger than the book pays for starts with the whole runs it does")
 {
-	// Two runs of a tote of copper to forty totes of medical supplies, and on offer a company's tote of
-	// copper at 2,000 credits a tonne and the broker's last at 25,000: the bids pay for one run alone.
-	const auto offered = []
+	// Two runs planned, each a tote of copper to forty of medical supplies, and as many totes of copper
+	// on offer as given, at 2,000 credits a tonne.
+	const auto offered = [](std::uint64_t totes)
 	{
 		ContentSet content = Recipe(1, false, 40);
-		content.tuning.production.batchSeconds = 1'200.0;
-		Entry(content, kBriseis, kCopper).stock = 1;
+		content.tuning.production.batchSeconds = 48'000.0;
+		Entry(content, kBriseis, kCopper).stock = 0;
 		auto hosted = std::make_unique<Hosted>(std::move(content));
-		hosted->Offer(kBriseis, kCopper, 1, std::int64_t{2'000} * 1'000'000);
+		hosted->Offer(kBriseis, kCopper, totes, std::int64_t{2'000} * 1'000'000);
 		return hosted;
 	};
-	const auto pHosted = offered();
+	const auto pWhole = offered(2);
+	pWhole->StepTo(61);
+	const auto &whole = pWhole->Get<World::Production>(Kind::Employer, kBriseisCoast);
+	REQUIRE(whole.batches.size() == 1);
+	CHECK(whole.batches[0].totes == 80);
+
+	// Copper for one of them.
+	const auto pHosted = offered(1);
 	Hosted &hosted = *pHosted;
 	hosted.StepTo(60);
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
-	CHECK(hosted.Totes(Kind::Broker, kBriseis, kBriseis, kCopper) == 1);
 	hosted.world.Step();
 	const auto &production = hosted.Get<World::Production>(Kind::Employer, kBriseisCoast);
 	REQUIRE(production.batches.size() == 1);
@@ -699,10 +705,58 @@ TEST_CASE("A recipe's batch bigger than the book pays for starts with the whole 
 	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
 
 	// Steps passed over leave the bytes stepping does.
-	const auto pPassed = offered();
+	const auto pPassed = offered(1);
 	Manifest::Host::ForwardTo(pPassed->world, 300);
 	hosted.StepTo(300);
 	CHECK(pPassed->world.StateHash() == hosted.world.StateHash());
+
+	// For the next, a tote that pays and one that does not, past what the first run's output already
+	// has of the bids: refused this turn and the turns after, the first one held or not.
+	hosted.Offer(kBriseis, kCopper, 1, std::int64_t{16'000} * 1'000'000);
+	hosted.Offer(kBriseis, kCopper, 1, std::int64_t{38'000} * 1'000'000);
+	hosted.StepTo(360);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
+	hosted.StepTo(480);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 1);
+
+	// One that does pay is bought on top.
+	hosted.Offer(kBriseis, kCopper, 1, std::int64_t{16'000} * 1'000'000);
+	hosted.StepTo(540);
+	CHECK(hosted.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 2);
+}
+
+
+TEST_CASE("Variety is of the staples the broker has on offer, not of the stock behind its asks")
+{
+	constexpr std::string_view kBarley = "ItemBarley";
+
+	// Phestos's people's happiness after the first turn, the broker's barley as prepared before it.
+	const auto happiness = [&](bool offered, bool stocked)
+	{
+		Hosted hosted;
+		hosted.StepTo(59);
+		entt::registry &registry = hosted.world.Registry();
+		std::size_t asks = 0;
+		for (auto [entity, order] : registry.view<World::Order>().each())
+			if (order.ownerKind == Kind::Broker && order.venueId == kPhestos &&
+			    order.itemId == kBarley && order.side == World::Side::Sell)
+			{
+				++asks;
+				if (!offered)
+					order.expiresStep = hosted.world.Clock().Step();
+			}
+		REQUIRE(asks > 0);
+		for (World::Holding &holding :
+		     registry.get<World::Stock>(hosted.identities.Find(Kind::Broker, std::string{kPhestos}))
+		         .holdings)
+			if (holding.venueId == kPhestos && holding.itemId == kBarley)
+				holding.available = stocked ? std::max<std::uint64_t>(holding.available, 1) : 0;
+		hosted.world.Step();
+		return hosted.Get<World::Region>(Kind::Region, kPhestosHighlands).happiness;
+	};
+	CHECK(happiness(true, false) == happiness(true, true));
+	CHECK(happiness(false, true) == happiness(false, false));
+	CHECK(happiness(false, true) < happiness(true, true));
 }
 
 

@@ -10,6 +10,8 @@ batch is still running.
 
 ### 8. [bug] [high] Successive purchases for one batch can spend the same expected sale twice
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/trade/src/Trade.cpp:2127` (`Bought`), `:2188` (`Supply`) and `:1722` (`Start`).
 - **Now:** While a batch runs, the employer can buy inputs for fewer runs of the next batch, then
   top it up next turn. Each check charges only the missing inputs against the entire proposed output.
@@ -27,6 +29,8 @@ batch is still running.
 
 ### 9. [bug] [medium] Food on the broker's shelves can count as missing from the market
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/trade/src/Trade.cpp:2497` (`Households`), `:1527` (`Available`), `:816` (`Post`).
 - **Now:** Variety counts only unreserved stock. Posting the last four totes of a staple as four
   one-tote asks leaves zero available. Households can buy every tote, yet the staple contributes
@@ -39,6 +43,8 @@ batch is still running.
 - **Effort:** small, in household shopping and the economy suite.
 
 ### 10. [bug] [medium] An expired ask can lower the ceiling on a governor's tender
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/trade/src/Trade.cpp:3350` (`PriceForTender`), `:3436` (`MakePricer`) and
   `source/game/procurement/src/Procurement.cpp:973` (`Publishes`).
@@ -53,6 +59,8 @@ batch is still running.
 
 ### 11. [tests] [medium] The smaller-batch test plans only one run to begin with
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/trade/tests/EconomyTests.cpp:676` (smaller recipe batch), `:85` (`OneBatch`)
   and `source/game/trade/src/Trade.cpp:1571` (`Planned`).
 - **Now:** The test passes even if `Supply` never tries a smaller batch. At 144 output totes a day,
@@ -65,6 +73,8 @@ batch is still running.
 - **Effort:** small, confined to the economy tests.
 
 ### 12. [dry] [medium] Stepping and fast-forward decide separately whether a batch can start
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/trade/src/Trade.cpp:1722` (`Start`) and `:2932` (`EconomyNext`).
 - **Now:** Both assemble the checks for unlocks, facilities, population, unsold stock, input runs,
