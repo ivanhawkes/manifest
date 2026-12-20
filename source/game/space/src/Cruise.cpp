@@ -75,18 +75,6 @@ glm::dvec3 VelocityOf(const Space::StarSystem &system, int body, double time)
 }
 
 
-// The frame a cruise to the body arrives in: the body's own, or for a jump point that keeps station by
-// a station, the station's, as a lane's arrival is.
-int ArrivalFrame(const Space::StarSystem &system, int target)
-{
-	const int parent = system.bodies[static_cast<std::size_t>(target)].parentIndex;
-	const bool byStation =
-	    system.bodies[static_cast<std::size_t>(target)].kind == Space::BodyKind::JumpPoint &&
-	    parent >= 0 && system.bodies[static_cast<std::size_t>(parent)].kind == Space::BodyKind::Station;
-	return byStation ? parent : target;
-}
-
-
 static_assert(Jettison::Physics::Handling{}.reverse == CruiseTravel::kCrossingAcceleration);
 
 
@@ -728,8 +716,11 @@ Settlement SettleCruise(
 {
 	const bool toBody = !target.body.empty();
 	const int targetIndex = toBody ? system.Find(target.body) : -1;
-	const int targetFrame = toBody ? (targetIndex < 0 ? -1 : ArrivalFrame(system, targetIndex))
-	                               : (target.frame.empty() ? -1 : system.Find(target.frame));
+	const int targetFrame =
+	    toBody ? (targetIndex < 0 ? -1
+	                              : static_cast<int>(Space::ArrivalFrame(
+	                                    system, static_cast<std::size_t>(targetIndex))))
+	           : (target.frame.empty() ? -1 : system.Find(target.frame));
 	if ((toBody && targetIndex < 0) || (!toBody && !target.frame.empty() && targetFrame < 0))
 		return {std::nullopt, Reason::NoSuchBody};
 	std::vector<Kept> keeps;
@@ -988,6 +979,13 @@ void CruiseTravel::DefineStarSystem(Space::StarSystem system)
 }
 
 
+const Space::StarSystem *CruiseTravel::SystemIn(
+    std::uint64_t frame, const entt::registry &registry) const
+{
+	return m_systems.Find(frame, registry);
+}
+
+
 void CruiseTravel::Start(Jettison::Sim::SimWorld &world, const Cruise &command) const
 {
 	Preparation prepared = Prepare(world, command);
@@ -1079,7 +1077,7 @@ Preparation CruiseTravel::Prepare(const Jettison::Sim::SimWorld &world, const Cr
 	    Departure{
 	        *std::move(settlement.cruise),
 	        targetIndex >= 0
-	            ? system.bodies[static_cast<std::size_t>(ArrivalFrame(system, targetIndex))].name
+	            ? system.bodies[Space::ArrivalFrame(system, static_cast<std::size_t>(targetIndex))].name
 	            : aim.frame,
 	        departure},
 	    {}};

@@ -156,7 +156,17 @@ std::int64_t Rank(const SimWorld &world, entt::entity platform, entt::entity shi
 }
 
 
-// The star system a ship is in, or null.
+// The star system a ship is in as the world has it now, the gate sites added to it with it (L11), or
+// null: what a journey is flown in.
+const Space::StarSystem *LiveSystemOf(
+    const entt::registry &registry, const Fleet &fleet, entt::entity ship)
+{
+	const auto *inSystem = registry.try_get<Sim::InFrame>(ship);
+	return inSystem ? fleet.Cruises().SystemIn(inSystem->frame, registry) : nullptr;
+}
+
+
+// The star system a ship is in as content has it, or null.
 const Space::StarSystem *SystemOf(
     const entt::registry &registry, const Content::ContentSet &content, entt::entity ship)
 {
@@ -272,7 +282,8 @@ std::optional<Overridden> OverrideOf(
 	if (!pClass || !pClass->override || !pDrive || !pDrive->profile || !pSystem || !pFrame)
 		return std::nullopt;
 	const std::int64_t whole = pClass->override->fineCredits;
-	const Exclusion exclusion = ExclusionOf(content, *pSystem, *pClass, pFrame->body, venueId);
+	const Exclusion exclusion =
+	    ExclusionOf(registry, content, *pSystem, *pClass, pFrame->body, venueId);
 	const std::vector<glm::dvec3> bodies = Space::EvaluateSystem(*pSystem, world.Clock().Now());
 	Overridden overridden;
 	for (const glm::dvec3 &end :
@@ -880,7 +891,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	const std::int64_t fine = overridden ? overridden->fine : 0;
 
 	// The way there: one cruise in this system, or one to the first stargate and the lanes past it.
-	const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
+	const Space::StarSystem *pSystem = LiveSystemOf(registry, rules.fleet, ship);
 	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
 	const glm::dvec3 here = registry.get<Sim::Transform>(ship).position;
 	std::optional<Itinerary> way;
@@ -967,7 +978,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		}
 		else if (pSystem && pFrame)
 		{
-			Exclusion exclusion = ExclusionOf(rules.content, *pSystem, *pClass, pFrame->body, target);
+			Exclusion exclusion =
+			    ExclusionOf(registry, rules.content, *pSystem, *pClass, pFrame->body, target);
 			drive.departureClearance = exclusion.departureClearance;
 			drive.arrivalClearance = exclusion.arrivalClearance;
 			drive.keepouts = std::move(exclusion.keepouts);
@@ -986,7 +998,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 			const Hop &later = way->hops[hop];
 			Space::CruiseDrive clearing = drive;
 			const Exclusion exclusion =
-			    ExclusionOf(rules.content, *later.pSystem, *pClass, later.from, later.to);
+			    ExclusionOf(registry, rules.content, *later.pSystem, *pClass, later.from, later.to);
 			clearing.departureClearance = exclusion.departureClearance;
 			clearing.arrivalClearance = exclusion.arrivalClearance;
 			const World::Fuel more =
@@ -1122,7 +1134,7 @@ bool Resettled(
 bool SetOn(SimWorld &world, const Rules &rules, entt::entity ship, World::Journey &journey)
 {
 	entt::registry &registry = world.Registry();
-	const Space::StarSystem *pSystem = SystemOf(registry, rules.content, ship);
+	const Space::StarSystem *pSystem = LiveSystemOf(registry, rules.fleet, ship);
 	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
 	if (!pSystem || !pFrame)
 		return false;
@@ -1140,7 +1152,7 @@ bool SetOn(SimWorld &world, const Rules &rules, entt::entity ship, World::Journe
 	if (!pDrive || !pDrive->profile || !pClass)
 		return true;
 	Exclusion exclusion =
-	    ExclusionOf(rules.content, *pSystem, *pClass, pFrame->body, TargetOf(journey));
+	    ExclusionOf(registry, rules.content, *pSystem, *pClass, pFrame->body, TargetOf(journey));
 	pDrive->departureClearance = exclusion.departureClearance;
 	pDrive->arrivalClearance = exclusion.arrivalClearance;
 	pDrive->keepouts = std::move(exclusion.keepouts);
@@ -1184,7 +1196,8 @@ void Pass(SimWorld &world, const Rules &rules, entt::entity ship, const Sim::Con
 		return;
 	}
 	// A pair out of service blocks it at the gate, everything it paid and holds kept, until the outage
-	// ends (L10).
+	// ends (L10). One already on its way in holds in the ring, its clearance lapsed (AttachSpace), and
+	// is sent from there once it is cleared again.
 	if (const entt::entity pair =
 	        PairAt(registry, rules.content, registry.get<const Sim::InFrame>(ship).frame, journey.gate);
 	    pair != entt::null &&
@@ -1299,7 +1312,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 		}
 		case Leg::Clearing:
 		{
-			const Space::StarSystem *system = SystemOf(registry, rules.content, ship);
+			const Space::StarSystem *system = LiveSystemOf(registry, rules.fleet, ship);
 			if (!system)
 				return Fail(journey, Failure::CruiseRefused);
 			if (journey.gate.empty() && Local(registry, system, ship, station))
@@ -2061,7 +2074,7 @@ World::Fuel Burned(
 
 
 Exclusion ExclusionOf(
-    const Content::ContentSet &content, const Space::StarSystem &system,
+    const entt::registry &registry, const Content::ContentSet &content, const Space::StarSystem &system,
     const Content::DriveDefinition &drive, std::string_view from, std::string_view to)
 {
 	const double reach = Space::CruiseTravel::kStationReach;
@@ -2089,15 +2102,18 @@ Exclusion ExclusionOf(
 	// Each end's body, the ball about it and its spheres, and the clearance out of the ball.
 	const auto end = [&](std::string_view name)
 	{
-		int at = system.Find(name);
-		if (at < 0)
+		const Space::Body *pStation = Space::FindBody(system, registry, name);
+		if (!pStation)
 			return 0.0;
-		const Space::Body &station = system.bodies[static_cast<std::size_t>(at)];
+		const Space::Body &station = *pStation;
+
+		// By name, as a gate site has no index in the system as content has it.
 		const bool orbiting =
 		    (station.kind == Space::BodyKind::Station || station.kind == Space::BodyKind::JumpPoint) &&
-		    station.parentIndex >= 0;
-		if (orbiting)
-			at = station.parentIndex;
+		    !station.parent.empty();
+		const int at = system.Find(orbiting ? station.parent : station.name);
+		if (at < 0)
+			return 0.0;
 		const Space::Body &body = system.bodies[static_cast<std::size_t>(at)];
 		double ball = 0.0;
 		if (drive.bodyExclusionRadius && populated(body))
@@ -2317,8 +2333,18 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 	Space::LaneTravel &lanes = Space::LaneTravel::Attach(world, physics);
 	Space::CruiseTravel &cruises = Space::CruiseTravel::Attach(world, physics);
 
-	// No toll rule: a journey pays its tolls as it starts.
+	// No toll rule: a journey pays its tolls as it starts. A pair's gates are out of service through
+	// its outage (L10).
 	Space::Gates &gates = Space::Gates::Attach(world, physics, lanes);
+	gates.SetServiceRule(
+	    [&content](const entt::registry &registry, entt::entity gate)
+	    {
+		    const entt::entity pair = PairAt(
+		        registry, content, registry.get<const Sim::InFrame>(gate).frame,
+		        registry.get<const Space::Gate>(gate).jumpPoint);
+		    return pair == entt::null ||
+		           Running(registry) >= registry.get<const World::Expedition>(pair).outageUntil;
+	    });
 	lanes.SetGalaxy(content.galaxy);
 	for (const auto &[name, padClass] : content.padClasses)
 		docks.DefineBerthClass(name, padClass);

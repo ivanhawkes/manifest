@@ -38,6 +38,9 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
   public:
 	explicit StarSystemFrame(Space::StarSystem system) : m_system{std::move(system)}
 	{
+		for (std::size_t body = 0; body < m_system.bodies.size(); ++body)
+			if (m_system.bodies[body].gravitationalParameter > 0.0)
+				m_pulling.push_back(body);
 	}
 
 
@@ -64,12 +67,12 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 	std::function<glm::dvec3(const glm::dvec3 &)> GravityAt(double simSeconds) const override
 	{
 		std::vector<Well> wells;
-		const std::vector<glm::dvec3> positions = Space::EvaluateSystem(m_system, simSeconds);
-		for (std::size_t body = 0; body < m_system.bodies.size(); ++body)
-			if (m_system.bodies[body].gravitationalParameter > 0.0)
-				wells.push_back(
-				    {positions[body], m_system.bodies[body].gravitationalParameter,
-				     m_system.bodies[body].radius});
+		wells.reserve(m_pulling.size());
+		Placed &placed = At(simSeconds);
+		for (const std::size_t body : m_pulling)
+			wells.push_back(
+			    {Position(placed, body), m_system.bodies[body].gravitationalParameter,
+			     m_system.bodies[body].radius});
 		return [wells = std::move(wells)](const glm::dvec3 &position)
 		{
 			glm::dvec3 acceleration{0.0};
@@ -91,8 +94,8 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 
   private:
 	// The bodies placed at a time, each the first time physics asks for it or for a body it orbits or
-	// a gate faces: a step asks for each station and gate several times, at its start and its end, and
-	// for no other body.
+	// a gate faces: a step asks for each station and gate several times, at its start and its end, for
+	// the bodies that pull, and for no other.
 	struct Placed
 	{
 		double simSeconds{0.0};
@@ -132,6 +135,9 @@ class StarSystemFrame final : public Jettison::Physics::FrameModel
 
 
 	Space::StarSystem m_system;
+
+	// The bodies that pull, in the system's order, which their pulls are summed in.
+	std::vector<std::size_t> m_pulling;
 
 	// The last times asked for, the newest last; physics asks on the thread that steps its world.
 	mutable std::array<Placed, 2> m_placed;

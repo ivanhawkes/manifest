@@ -10,6 +10,8 @@ used for departure as well as arrival.
 
 ### 6. [bug] [high] A journey leaving through a gate built during play can abort the host
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/travel/src/Travel.cpp:160`, `:732` and `:1300`, `SystemOf`, `Near` and
   `Advance`; `source/game/space/src/Gates.cpp:173`, `AddSite`;
   `source/game/space/src/Cruise.cpp:895` and `:1016`, `ClearOf` and `Prepare`.
@@ -31,6 +33,8 @@ used for departure as well as arrival.
 
 ### 7. [bug] [medium] An outage can start after clearance and the gate still sends the ship
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/company/src/Expeditions.cpp:526`, `Outaged`;
   `source/game/space/src/Gates.cpp:321` and `:386`, `Send` and `Step`;
   `source/game/travel/src/Travel.cpp:1186` and `:2320`, `Pass` and `AttachSpace`.
@@ -51,6 +55,8 @@ used for departure as well as arrival.
 
 ### 8. [bug] [medium] A ship that cruises to a gate orbiting a station cannot get clearance there
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/space/src/Cruise.cpp:80`, `ArrivalFrame`;
   `source/game/space/src/Lanes.cpp:174`, `Arrive`;
   `source/game/space/src/Gates.cpp:44` and `:152`, `AtGate` and `MakeGate`.
@@ -70,6 +76,8 @@ used for departure as well as arrival.
 - **Effort:** medium, across gate frame placement, arrivals and saved gates.
 
 ### 9. [speed] [medium] Gravity places every station and gate on each live step
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/space/src/StarSystemFrame.cpp:64` and `:106`, `GravityAt` and `Position`.
 - **Now:** The frame places bodies on demand for rails. Gravity separately allocates a vector

@@ -305,6 +305,16 @@ glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSe
 }
 
 
+std::size_t ArrivalFrame(const StarSystem &system, std::size_t body)
+{
+	const Body &target = system.bodies[body];
+	if (target.kind != BodyKind::JumpPoint || target.parentIndex < 0)
+		return body;
+	const auto parent = static_cast<std::size_t>(target.parentIndex);
+	return system.bodies[parent].kind == BodyKind::Station ? parent : body;
+}
+
+
 glm::dquat JumpPointFacing(const StarSystem &system, std::size_t body, double simSeconds)
 {
 	// Only the bodies it looks at.

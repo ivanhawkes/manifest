@@ -446,9 +446,9 @@ Route Priced(
 		if (flown && pClass && leg.pSystem)
 		{
 			const Travel::Exclusion exclusion =
-			    leg.overridden
-			        ? Travel::Exclusion{}
-			        : Travel::ExclusionOf(content, *leg.pSystem, *pClass, leg.fromBody, leg.toId);
+			    leg.overridden ? Travel::Exclusion{}
+			                   : Travel::ExclusionOf(
+			                         registry, content, *leg.pSystem, *pClass, leg.fromBody, leg.toId);
 			flown->departureClearance = exclusion.departureClearance;
 			flown->arrivalClearance = exclusion.arrivalClearance;
 		}

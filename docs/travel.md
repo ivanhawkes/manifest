@@ -273,7 +273,8 @@ Penelope's, 4 light years, a toll of 440 credits and 1,440 seconds of transit.
 - **Outages.** `Manifest.Company.SetPairOutage` (`{expeditionId, hours}`), from the same player, takes a
   launched pair out of service for so many running hours, or back at once for 0, on the running clock, so
   stopping the server pauses it. While it lasts a journey across the pair is refused `Closed`, and one already
-  under way waits at the gate, keeping every fare, return and supply, and crosses as it ends. A pair
+  under way waits at the gate, or in its ring if it was flying in, keeping every fare, return and supply, and
+  crosses as it ends. A pair
   commissioned during one is `Blocked`, and opens with the observation that ends it.
 
 The console's `expedition ban <principal> <expedition> [company]...` and `expedition outage <principal>

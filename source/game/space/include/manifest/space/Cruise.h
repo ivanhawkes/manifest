@@ -373,6 +373,10 @@ class CruiseTravel
 	// for a system already defined. A Cruise in a system not defined is refused.
 	void DefineStarSystem(Space::StarSystem system);
 
+	// The system of that frame as the world has it now, its gate sites with it (StarSystems::Find), or
+	// null: what a cruise is prepared in, good until a site is next added to it.
+	const Space::StarSystem *SystemIn(std::uint64_t frame, const entt::registry &registry) const;
+
 	// How far from a body's centre a cruise to it arrives.
 	static double ArrivalDistance(const Space::Body &body);
 

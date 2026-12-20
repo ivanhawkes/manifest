@@ -1,6 +1,7 @@
 #include <manifest/space/Gates.h>
 
 #include <jettison/ai/Steering.h>
+#include <jettison/core/Assert.h>
 #include <jettison/physics/Components.h>
 #include <jettison/physics/PhysicsWorld.h>
 #include <jettison/physics/Shape.h>
@@ -128,6 +129,18 @@ void Gates::SetTollRule(TollRule rule)
 }
 
 
+void Gates::SetServiceRule(ServiceRule rule)
+{
+	m_inService = std::move(rule);
+}
+
+
+bool Gates::InService(const entt::registry &registry, entt::entity gate) const
+{
+	return !m_inService || m_inService(registry, gate);
+}
+
+
 std::vector<entt::entity> Gates::MakeGates(Jettison::Sim::SimWorld &world, std::uint64_t system) const
 {
 	entt::registry &registry = world.Registry();
@@ -155,6 +168,14 @@ entt::entity Gates::MakeGate(
 	// The ring lies across the cylinder's Y axis, stood up to face along the jump point's -Z.
 	const glm::dquat standUp = glm::angleAxis(-glm::half_pi<double>(), glm::dvec3{1.0, 0.0, 0.0});
 	entt::registry &registry = world.Registry();
+
+	// Resolved, and with the jump point in it, as a site's is only there.
+	const Space::StarSystem *pSystem = m_systems.Find(system, registry);
+	JETTISON_VERIFY(pSystem != nullptr);
+	const int body = pSystem->Find(jumpPoint.name);
+	JETTISON_VERIFY(body >= 0);
+	const std::string &frame =
+	    pSystem->bodies[Space::ArrivalFrame(*pSystem, static_cast<std::size_t>(body))].name;
 	const Jettison::Physics::OnRails rails{jumpPoint.name, glm::dvec3{0.0}, standUp};
 	Jettison::Physics::Body ring{Jettison::Physics::BodyKind::Kinematic, RingShape(jumpPoint.radius)};
 	ring.sensor = true;
@@ -164,7 +185,7 @@ entt::entity Gates::MakeGate(
 	    gate, m_physics.RailsPlace(system, rails, world.Clock().Now()));
 	registry.emplace<Jettison::Sim::InFrame>(gate, system);
 	registry.emplace<Jettison::Physics::OnRails>(gate, rails);
-	registry.emplace<Jettison::Physics::LocalFrame>(gate, jumpPoint.name);
+	registry.emplace<Jettison::Physics::LocalFrame>(gate, frame);
 	registry.emplace<Jettison::Physics::Body>(gate, std::move(ring));
 	return gate;
 }
@@ -298,7 +319,7 @@ void Gates::Request(Jettison::Sim::SimWorld &world, const RequestTransit &comman
 	if (std::optional<Jettison::Sim::Reason> reason = Refuses(registry, ship, *toll))
 		return refuse(std::move(*reason));
 
-	if (Jettison::Transit::Free(registry.get<Gate>(command.gate)))
+	if (Jettison::Transit::Free(registry.get<Gate>(command.gate)) && InService(registry, command.gate))
 		return Clear(world, command.gate, ship, *toll);
 	world.Events().Emit(
 	    TransitQueued{
@@ -346,7 +367,7 @@ void Gates::Serve(Jettison::Sim::SimWorld &world, entt::entity gate)
 
 	// Priced only with a ship to offer it to.
 	if (const Gate &state = registry.get<const Gate>(gate);
-	    state.holder != entt::null || state.queue.empty())
+	    state.holder != entt::null || state.queue.empty() || !InService(registry, gate))
 		return;
 	const std::optional<std::int64_t> toll = TollThrough(registry, gate);
 	Jettison::Transit::Serve<Gate, Transit>(
@@ -380,6 +401,13 @@ void Gates::Step(Jettison::Sim::SimWorld &world)
 		Jettison::Transit::GiveUp<Gate, Transit>(registry, ship);
 		world.Events().Emit(TransitLapsed{ship, gate});
 	}
+	for (const entt::entity gate : gates)
+		if (const entt::entity ship = registry.get<const Gate>(gate).holder;
+		    ship != entt::null && !InService(registry, gate))
+		{
+			Jettison::Transit::GiveUp<Gate, Transit>(registry, ship);
+			world.Events().Emit(TransitLapsed{ship, gate});
+		}
 
 	// 2. Through the rings: each cleared ship touching its gate's sent, and every other body that has
 	// begun to touch one passing through.

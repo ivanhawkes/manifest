@@ -110,7 +110,8 @@ the system's name (`Sim::FrameId`). Its bodies are what rails and local frames n
 station's rails follows the station's orbit. The frame places a body at a time only when physics asks
 for it, with the bodies it orbits and the ones a gate faces, each once a time, and keeps the last two
 times' (a step asks at its start and end): to the bit `EvaluateSystem`'s, without solving the
-orbit of every body of the system each step. Each body with a GM pulls as a point mass. A jump
+orbit of every body of the system each step. Each body with a GM pulls as a point mass, and gravity
+places those bodies alone. A jump
 point is turned the way it faces (`Space::JumpPointFacing`): towards the planet or moon it orbits,
 so a ship coming out sees its planet, with its station in front. One over a planet or moon holds still over
 it, where its orbit's epoch puts it, and never turns: its stations go round beneath it, so how far it is to
@@ -209,7 +210,8 @@ The `lanes` system brings each entity out in the step its transit ends, and rais
 `Space::LaneLeft`. A ship with a body comes out:
 
 - at rest in the frame of the station the far jump point orbits, or else the jump point's own
-  frame, so it meets and docks with the station without changing frames;
+  frame (`Space::ArrivalFrame`, a cruise's and the ring's too), so it meets and docks with the
+  station, and flies through the ring, without changing frames;
 - facing the way the gate faces, with its flight controls taken against nothing, since what they
   were taken against is a system away;
 - ahead of the ring, clear of its sensor by half the ring's depth (`Gates::kRingDepth`, 60 m), its
@@ -226,7 +228,8 @@ A gate (`Gates.h`) sends the ships it has cleared, as a gated portal whose clear
 [slot](../../jettison/docs/transit.md#slots-and-gated-portals). Each jump point's gate is an entity,
 `Space::Gate`, made at the start by `Gates::MakeGates` and saved after. It is a kinematic sensor on
 the jump point's rails: a cylinder of the jump point's radius and 60 m deep (`Gates::RingShape`),
-turned as the jump point faces (`Space::BodyOrientation`).
+turned as the jump point faces (`Space::BodyOrientation`), in the local frame a ship arrives there in
+(`Space::ArrivalFrame`).
 
 Who holds a gate is state every player sees the same, so it is given by commands in the order they
 apply, as a station's pad is. `Space::RequestTransit`, with its sender, clears a ship at once if the
@@ -245,18 +248,21 @@ The toll rule (`Space::TollRule`, set by `Gates::SetTollRule`) is the game's say
 asked whether the ship's owner can pay a lane's toll, and its `charge` takes it. Without a rule,
 every lane is free.
 
+The service rule (`Gates::SetServiceRule`) says whether a gate is in service; without one, every gate
+is. One out of service clears and sends nobody, and a ship that asks for it waits in its queue.
+
 Each step, after the lanes' and the cruise's and before travel's, the `gates` system, in entity
 order:
 
 1. Gives up a clearance or a place whose ship has gone, is on a lane or cruising, or has left the
-   gate's system or frame (`Space::TransitLapsed`).
+   gate's system or frame (`Space::TransitLapsed`), and a clearance through a gate out of service.
 2. Sends each gate's cleared ship that touches its ring along the lane, applying `EnterLane`, and
    charges its owner (`Space::TransitSent`, with the toll). The rule is asked again first, since
    the owner may have spent the credits; if it refuses, the ship passes through unsent. Any other
    body that began to touch a ring passes through too, saying why (`Space::GatePassed`), and is
    charged nothing.
 3. Lapses each clearance unused for `Gates::kClearanceSeconds` (120 s), freeing the gate.
-4. Clears the next ship in each free gate's queue (`Space::TransitCleared`, with the toll and the
+4. Clears the next ship in the queue of each free gate in service (`Space::TransitCleared`, with the toll and the
    step it lapses at).
 
 A ring is placed, not swept. A ship crossing it at under its depth a step, 60 m at 60 steps a
@@ -387,7 +393,8 @@ The [hosted world](glossary.md#hosted-world) uses only part of the module. `Trav
 scenario's systems in physics, the lanes, the cruises and the gates. The galaxy is the scenario's
 systems and `lanes` (`ContentSet::galaxy`), and a journey to another system goes by its gates
 ([travel](travel.md#flying-the-journey)). The gates have no toll rule: a journey pays its tolls as it
-starts.
+starts. A stargate pair's gates are out of service through its outage
+([travel](travel.md#stargate-pairs)).
 
 Lanes, gates and routes are built and tested in the `space` suite, on the sample galaxy of
 Halcyon, Vesper and Marrow (`source/game/space/tests/Systems.h`).
@@ -516,8 +523,6 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
   ([L11](kanban/03-done/space/p2-ft-l11-rival-connections.md)); a generated frontier adds systems while the
   world runs ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)), with no venue yet, so no ship's
   route leads into one.
-- A gate site added while the world runs is no body of the system's content definition, so a cruise leaving
-  it keeps clear of no ball about its planet (`Travel::ExclusionOf`), as one leaving a planet's own gate does.
 - A moongate pair hauled out to a planet with none is a joined link within a system, priced by distance as a lane
   is ([L35](kanban/03-done/space/p3-ft-l35-moongates.md); [travel: hauled moongates](travel.md#hauled-moongates)).
 - Station traffic lanes, for cruises sharing one line between a planet's stations (parked):

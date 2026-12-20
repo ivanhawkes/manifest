@@ -171,17 +171,13 @@ void LaneTravel::Arrive(Jettison::Sim::SimWorld &world) const
 			    lane.arrival, pSystem ? "without that jump point" : "not defined")};
 		const Space::StarSystem &starSystem = *pSystem;
 		const auto body = static_cast<std::size_t>(found);
-		const int parent = starSystem.bodies[body].parentIndex;
-		const bool atStation =
-		    parent >= 0 &&
-		    starSystem.bodies[static_cast<std::size_t>(parent)].kind == Space::BodyKind::Station;
 		const glm::dquat facing = Space::JumpPointFacing(starSystem, body, endsAt);
 		destinations.push_back(lane.to);
 
 		// Out ahead of the ring, clear of its sensor, so the gate does not see it pass through.
 		exits.push_back(
 		    {{Space::EvaluateBody(starSystem, body, endsAt), facing},
-		     atStation ? starSystem.bodies[static_cast<std::size_t>(parent)].name : lane.arrival,
+		     starSystem.bodies[Space::ArrivalFrame(starSystem, body)].name,
 		     Gates::kRingDepth / 2.0});
 	}
 	Jettison::Transit::ComeOut(registry, m_physics, arriving, destinations, exits, kArrivalClearance);

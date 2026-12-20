@@ -14,6 +14,7 @@
 
 #include <glm/geometric.hpp>
 
+#include <jettison/ai/Steering.h>
 #include <jettison/host/Session.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
@@ -1271,6 +1272,86 @@ TEST_CASE(
 	hosted.Fly("Ship2");
 	CHECK(registry.get<const World::Ship>(hosted.Find(Kind::Ship, "Ship2")).dockedAt == kVinland);
 	CHECK(hosted.Journey("Ship2").route == route);
+
+	// And back out through the gate her carrier made, on the return she holds there: Ada's pair still
+	// bars her.
+	const std::int64_t bea = hosted.Balance("Company2") - hosted.Owed("Ship2");
+	const auto back = hosted.Plan("Ship2", kRivalOrigin);
+	REQUIRE(back);
+	REQUIRE(!back->jumps.empty());
+	CHECK(back->jumps[0].gate == kRivalSite);
+	std::int64_t tolls = 0;
+	for (std::size_t at = 1; at < back->jumps.size(); ++at)
+		tolls += back->jumps[at].toll;
+	REQUIRE(hosted.Go(kBea, "Ship2", kRivalOrigin) == Result::Succeeded);
+
+	// The fare held for her gate is paid to its owner, her own company, less the regions' tax.
+	const std::int64_t earned = back->jumps[0].toll - (back->jumps[0].toll * 2'000 / 10'000);
+	CHECK(
+	    hosted.Balance("Company2") == bea - tolls - hosted.DockingFee("Ship2", kRivalOrigin) + earned);
+	CHECK(hosted.Expedition("Expedition2").returns.empty());
+	hosted.Fly("Ship2");
+	CHECK(registry.get<const World::Ship>(hosted.Find(Kind::Ship, "Ship2")).dockedAt == kRivalOrigin);
+}
+
+
+TEST_CASE("An outage begun as a cleared ship flies into the ring holds it there until it ends")
+{
+	Hosted hosted;
+	hosted.OpenPylos();
+	hosted.Store("Company1", 10);
+	const entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship1");
+	REQUIRE(hosted.Go(kAda, "Ship1", kVinland) == Result::Succeeded);
+	const std::uint64_t origin = Jettison::Sim::FrameId(kOriginSystem);
+	const auto here = [&](const entt::registry &of)
+	{
+		const auto *pIn = of.try_get<const Jettison::Sim::InFrame>(ship);
+		return pIn && pIn->frame == origin;
+	};
+	const std::uint64_t day =
+	    hosted.world.Clock().Step() +
+	    Jettison::Time::StepsFor(86'400.0, hosted.world.FixedStep(), Jettison::Time::StepRounding::Up)
+	        .value();
+	const entt::entity gate = Space::Gates::FindGate(registry, origin, kOriginGate);
+	const auto cleared = [&]
+	{
+		const auto *pTransit = registry.try_get<const Space::Transit>(ship);
+		const auto *pFlight = registry.try_get<const Jettison::Ai::Destination>(ship);
+		return pTransit && pTransit->held && pTransit->slot == gate && pFlight &&
+		       pFlight->entity == gate;
+	};
+	while (!cleared())
+	{
+		REQUIRE(hosted.world.Clock().Step() < day);
+		if (hosted.world.FastForward(day) == 0)
+			hosted.world.Step();
+		(void)hosted.world.Events().Take();
+	}
+	const std::int64_t ada = hosted.Balance("Company1");
+	const std::uint64_t stored = hosted.Stored("Company1");
+	REQUIRE(
+	    hosted.Run(kAda, Company::kSetPairOutage, Company::SetPairOutage{"Expedition1", 1.0}) ==
+	    Result::Succeeded);
+	hosted.PassTo(hosted.world.Clock().Step() + 20'000);
+	CHECK(here(registry));
+	CHECK(hosted.Journey("Ship1").leg == World::Leg::Transiting);
+	CHECK_FALSE(registry.all_of<Space::OnLane>(ship));
+
+	// Held the same from a save made in the outage, and sent once, with nothing more paid, as it ends.
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	for (Hosted *pEach : {&hosted, &loaded})
+	{
+		pEach->PassTo(pEach->world.Clock().Step() + 1'000);
+		CHECK(here(pEach->world.Registry()));
+		REQUIRE(pEach->Observe(kHour) == Result::Succeeded);
+		pEach->Fly("Ship1");
+		CHECK(pEach->world.Registry().get<const World::Ship>(ship).dockedAt == kVinland);
+		CHECK(pEach->Stored("Company1") == stored);
+	}
+	CHECK(hosted.Balance("Company1") == ada);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 }
 
 

@@ -9,6 +9,7 @@
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/transit/Path.h>
 #include <manifest/space/Cruise.h>
+#include <manifest/space/Gates.h>
 #include <manifest/space/Lanes.h>
 #include <manifest/space/StarSystemFrame.h>
 #include <manifest/space/Types.h>
@@ -341,6 +342,46 @@ TEST_CASE("Cruise: a ship crosses from Highport to Pell out of physics, and arri
 	            registry.get<Jettison::Sim::Transform>(ship).position,
 	            Fixture::Where("Halcyon Gate", fixture.world.Clock().Now())) -
 	        Manifest::Space::CruiseTravel::ArrivalDistance(BodyOf("Halcyon Gate"))) < 0.001);
+}
+
+
+TEST_CASE("Cruise: a ship come to a gate by a station is cleared there and crosses it")
+{
+	Fixture fixture;
+	entt::registry &registry = fixture.world.Registry();
+	Manifest::Space::Gates &gates =
+	    Manifest::Space::Gates::Attach(fixture.world, fixture.physics, fixture.lanes);
+	Jettison::Ai::Steering::Attach(
+	    fixture.world, fixture.physics, Jettison::Spatial::FrameIndices::Attach(fixture.world));
+	for (const Manifest::Space::StarSystem &system : {AiTests::Halcyon(), AiTests::Vesper()})
+		gates.DefineStarSystem(system);
+	gates.MakeGates(fixture.world, kHalcyon);
+	const entt::entity gate = Manifest::Space::Gates::FindGate(registry, kHalcyon, "Halcyon Gate");
+	REQUIRE(gate != entt::null);
+
+	const entt::entity ship = fixture.Ship("Pell", {0.0, 0.0, 4.0e6});
+	registry.emplace<Jettison::Physics::Handling>(ship);
+	registry.emplace<Jettison::Ai::Steered>(ship);
+	fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Halcyon Gate"});
+	fixture.Run(1);
+	REQUIRE(registry.all_of<Manifest::Space::Cruising>(ship));
+	fixture.Run(
+	    registry.get<Manifest::Space::Cruising>(ship).arrivalStep - fixture.world.Clock().Step());
+
+	// Cleared where it came out, and steered through the ring.
+	fixture.world.Commands().Push(Manifest::Space::RequestTransit{{}, ship, gate});
+	Jettison::Ai::Destination ring;
+	ring.entity = gate;
+	fixture.world.Commands().Push(Jettison::Ai::SetDestination{{}, ship, std::move(ring)});
+	fixture.Run(1);
+	REQUIRE(registry.all_of<Manifest::Space::Transit>(ship));
+	CHECK(registry.get<Manifest::Space::Transit>(ship).held);
+	for (int step = 0; step < 120 * 60 && !registry.all_of<Manifest::Space::OnLane>(ship); ++step)
+		fixture.Run(1);
+	REQUIRE(registry.all_of<Manifest::Space::OnLane>(ship));
+	fixture.Run(registry.get<Manifest::Space::OnLane>(ship).arrivalStep - fixture.world.Clock().Step());
+	CHECK_FALSE(registry.all_of<Manifest::Space::OnLane>(ship));
+	CHECK(registry.get<Jettison::Sim::InFrame>(ship).frame == Jettison::Sim::FrameId("Vesper"));
 }
 
 

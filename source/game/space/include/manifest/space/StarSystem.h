@@ -164,6 +164,11 @@ std::vector<glm::dvec3> EvaluateSystem(const StarSystem &system, double simSecon
 // few bodies of a large system.
 glm::dvec3 EvaluateBody(const StarSystem &system, std::size_t body, double simSeconds);
 
+// The body, by index, whose local frame a jump point's ring is in and a ship come to a body by a cruise
+// or a lane: for a jump point that keeps station by a station, the station, so a ship flies between the
+// two, and any other body itself. The system has to be resolved.
+std::size_t ArrivalFrame(const StarSystem &system, std::size_t body);
+
 // Which way a jump point faces at a simulation time: the orientation whose -Z looks at what a ship
 // coming out of it should see first, and whose +Y is as near the system's +Y as that allows (+X when
 // the two are the same line). That is the planet or moon it orbits, however far up its parents; or

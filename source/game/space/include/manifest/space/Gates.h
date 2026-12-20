@@ -135,14 +135,15 @@ struct TollRule
 // (kSystemName), after the lanes' ("lanes") and, when it is attached, the cruise's, which each step, in
 // entity order:
 //   1. Gives up what a ship can no longer hold: a clearance or a place whose ship has gone, is on a
-//      lane or cruising, or has left the gate's system or frame, and one at a gate that has gone.
+//      lane or cruising, or has left the gate's system or frame, and one at a gate that has gone; and
+//      a clearance through a gate out of service (ServiceRule), whose queue keeps its places.
 //   2. Sends each gate's cleared ship that touches its ring
 //   (Jettison::Physics::PhysicsWorld::Touching), so a
 //      ship cleared while already inside it goes too: along the lane (EnterLane, applied then), its
 //      owner charged the toll (TollRule) and the gate freed. A body that began to touch a ring in the
 //      step and was not sent passes through, saying why (GatePassed), and is charged nothing.
 //   3. Lapses each clearance whose step has come, freeing the gate.
-//   4. Serves each free gate's queue from the front.
+//   4. Serves each free gate's queue from the front, if it is in service.
 // A ring is placed, not swept, so it is kRingDepth deep along its axis: a ship crossing it at under
 // that many metres a step, 3.6 km/s at 60 steps a second, is seen.
 //
@@ -183,6 +184,11 @@ class Gates
 	// The game's rule for tolls, replacing any given before.
 	void SetTollRule(TollRule rule);
 
+	// Whether a gate is in service, replacing any rule given before; without one, every gate is. One
+	// out of service clears and sends nobody: a ship that asks for it waits in its queue.
+	using ServiceRule = std::function<bool(const entt::registry &registry, entt::entity gate)>;
+	void SetServiceRule(ServiceRule rule);
+
 	// A gate for each jump point of the defined system (Jettison::Sim::FrameId), or of one generated in
 	// the registry (Space::GeneratedSystem, L12), as a game makes them at its start or as it generates
 	// the system, placed where the rails have it now; a save holds them after. Throws
@@ -218,6 +224,8 @@ class Gates
 	entt::entity MakeGate(
 	    Jettison::Sim::SimWorld &world, std::uint64_t system, const Space::Body &jumpPoint) const;
 
+	bool InService(const entt::registry &registry, entt::entity gate) const;
+
 	// The gate's jump point in its system, its gate sites with it (GateSites), or null.
 	const Space::Body *JumpPointOf(const entt::registry &registry, entt::entity gate) const;
 
@@ -243,6 +251,7 @@ class Gates
 	Jettison::Physics::PhysicsWorld &m_physics;
 	const LaneTravel &m_lanes;
 	TollRule m_rule;
+	ServiceRule m_inService;
 	Space::StarSystems m_systems;
 };
 } // namespace Manifest::Space

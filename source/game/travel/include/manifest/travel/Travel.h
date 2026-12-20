@@ -305,7 +305,8 @@ World::Fuel Burned(
 // the most of the body's sphere and each such station's farthest orbit plus its radius, and the
 // station's own farthest from the body, so any course out leaves it. Any other drive with an exclusion
 // radius past a station's reach keeps that sphere about each station orbiting either end's body, and
-// crosses its radius less the reach. Any other crosses and keeps nothing.
+// crosses its radius less the reach. Any other crosses and keeps nothing. An end may be a gate site
+// added to the system in the registry (Space::GateSites).
 struct Exclusion
 {
 	double departureClearance{0.0};
@@ -314,7 +315,7 @@ struct Exclusion
 };
 
 Exclusion ExclusionOf(
-    const Content::ContentSet &content, const Space::StarSystem &system,
+    const entt::registry &registry, const Content::ContentSet &content, const Space::StarSystem &system,
     const Content::DriveDefinition &drive, std::string_view from, std::string_view to);
 
 // Everything the ship carries as a leg starts, in tonnes: its hull's mass, its tanks' and the fuel in

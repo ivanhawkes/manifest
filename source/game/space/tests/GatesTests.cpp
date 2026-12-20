@@ -119,9 +119,9 @@ struct Fixture
 	}
 
 
-	// A ship of the pilot's in Halcyon Gate's frame, so far behind its ring along the axis (ahead of
-	// it, for a negative distance), flying along the axis at that speed (through it, for a positive
-	// one), and the credits.
+	// A ship of the pilot's in the frame Halcyon Gate's ring is in, its station's, so far behind its
+	// ring along the axis (ahead of it, for a negative distance), flying along the axis at that speed
+	// (through it, for a positive one), and the credits.
 	entt::entity Ship(
 	    double behind, float speed, std::int64_t credits = 10000, std::string_view shape = "hull")
 	{
@@ -134,7 +134,7 @@ struct Fixture
 		                  facing * glm::dvec3{0.0, 0.0, behind},
 		              facing});
 		registry.emplace<Jettison::Sim::InFrame>(ship, kHalcyon);
-		registry.emplace<Jettison::Physics::LocalFrame>(ship, "Halcyon Gate");
+		registry.emplace<Jettison::Physics::LocalFrame>(ship, "Ostra Highport");
 		Jettison::Physics::Body body;
 		body.kind = Jettison::Physics::BodyKind::Dynamic;
 		body.shape = std::string{shape};
@@ -219,7 +219,10 @@ TEST_CASE("Gates: each jump point has a ring, a sensor on its rails facing as it
 	CHECK(body.kind == Jettison::Physics::BodyKind::Kinematic);
 	CHECK(body.sensor);
 	CHECK(body.shape == "rings/500");
-	CHECK(registry.get<Jettison::Physics::LocalFrame>(gate).body == "Halcyon Gate");
+
+	// In the frame of the station it keeps station by, where a ship arrives; a gate by no station is in
+	// its own.
+	CHECK(registry.get<Jettison::Physics::LocalFrame>(gate).body == "Ostra Highport");
 
 	// Its axis along the way the gate faces, as the jump point turns.
 	fixture.Run(600);
@@ -382,7 +385,7 @@ TEST_CASE("Gates: what cannot be cleared through a gate is refused, saying why")
 	const entt::entity poor = fixture.Ship(3200.0, 0.0f, kToll - 1);
 	const entt::entity wide = fixture.Ship(3500.0, 0.0f, 10000, "wide");
 	const entt::entity elsewhere = fixture.Ship(3800.0, 0.0f);
-	registry.replace<Jettison::Physics::LocalFrame>(elsewhere, "Ostra Highport");
+	registry.replace<Jettison::Physics::LocalFrame>(elsewhere, "Ostra");
 	const entt::entity gone = registry.create();
 	registry.destroy(gone);
 
@@ -426,7 +429,7 @@ TEST_CASE("Gates: a gate no lane leaves through clears nothing")
 	const entt::entity deep = Manifest::Space::Gates::FindGate(registry, kVesper, "Vesper Deep Gate");
 	const entt::entity ship = fixture.Ship(3000.0, 0.0f);
 	registry.replace<Jettison::Sim::InFrame>(ship, kVesper);
-	registry.replace<Jettison::Physics::LocalFrame>(ship, "Vesper Deep Gate");
+	registry.replace<Jettison::Physics::LocalFrame>(ship, "Corva Refinery");
 	fixture.world.Commands().Push(Manifest::Space::RequestTransit{kPilot, ship, deep});
 	fixture.Run(1);
 	const std::vector<Manifest::Space::TransitRefused> refused =
@@ -490,7 +493,7 @@ TEST_CASE("Gates: a clearance is given up as its ship leaves the gate's frame, o
 	fixture.Run(1);
 	fixture.world.Events().Take();
 
-	registry.replace<Jettison::Physics::LocalFrame>(leaving, "Ostra Highport");
+	registry.replace<Jettison::Physics::LocalFrame>(leaving, "Ostra");
 	fixture.Run(1);
 	std::vector<Manifest::Space::TransitLapsed> lapsed =
 	    fixture.Events<Manifest::Space::TransitLapsed>();
