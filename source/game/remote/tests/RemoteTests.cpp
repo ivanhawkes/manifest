@@ -18,12 +18,14 @@
 #include <glm/geometric.hpp>
 
 #include <jettison/core/FileLock.h>
+#include <jettison/core/Log.h>
 #include <jettison/host/WorldContent.h>
 #include <jettison/net/Client.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/Controller.h>
+#include <jettison/test/LogCapture.h>
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/command/Request.h>
@@ -622,6 +624,62 @@ TEST_CASE("a deletion refused for the server's full queue is retired once it dra
 }
 
 
+TEST_CASE("a player deleted as their company is founded has it retired once it is there")
+{
+	Served served;
+	EditTokens(served.tokens.Path(), [](TokenFile &file) { Delete(file, "Ada", false); });
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	Jettison::Sim::SimWorld &world = served.pSession->World();
+
+	// The founding queued before the deletion is seen, and run after.
+	REQUIRE(
+	    services.requests
+	        .Submit(
+	            world, {ActorKind::Administrator, "Operator"}, Company::kProvision, Company::kVersion,
+	            Company::Provision{"Ada", "Ada", "Ada Freight", "Kestrel"})
+	        .receipt.status == Receipt::Status::Queued);
+	served.pServer->Poll(std::chrono::milliseconds{0});
+	served.Step();
+	const auto ada = [&]
+	{
+		return world.Registry().get<Manifest::World::Principal>(
+		    services.identities.Find(Manifest::World::Kind::Principal, "Ada"));
+	};
+	CHECK_FALSE(ada().npc);
+	served.pServer->Poll(std::chrono::milliseconds{0});
+	served.Step();
+	CHECK(ada().npc);
+}
+
+
+TEST_CASE("a session that cannot be sent its answer is closed, so its client dials again")
+{
+	Served served;
+	TokenFile file;
+
+	// More accounts than a message holds.
+	constexpr int kAccounts = 10'000;
+	for (int account = 0; account < kAccounts; ++account)
+		file.tokens.push_back(
+		    {{},
+		     ActorKind::Principal,
+		     std::format("Player{:040}", account),
+		     std::format("player{}@example.org", account)});
+	file.tokens.push_back(
+	    {Jettison::Net::DigestToken(served.admin), ActorKind::Administrator, "Operator"});
+	WriteTokens(served.tokens.Path(), file);
+	Client client = served.Connect(served.admin);
+	REQUIRE(served.Welcome(client));
+	const Jettison::Test::LogCapture log{"server", Jettison::Core::Severity::Error};
+	REQUIRE(client.Account(AccountRequest{0, "list", {}, {}, {}, false}));
+	REQUIRE(served.Pump(client, [&] { return client.Closed().has_value(); }));
+	CHECK(client.Closed() == Jettison::Net::Reason::Closed);
+	CHECK(Redials(*client.Closed()));
+	REQUIRE(log.Messages().size() == 1);
+	MANIFEST_CHECK_CONTAINS(log.Messages()[0], "could not be sent its answer to an account command");
+}
+
+
 TEST_CASE("an admin's client runs the account commands on players alone, and a player's is refused")
 {
 	Served served;
@@ -1213,6 +1271,49 @@ TEST_CASE("an outbox refused with a later request in flight keeps the new ones t
 }
 
 
+TEST_CASE("two sessions trading at once: a request after a conflict keeps the sequence it ran under")
+{
+	Served served;
+	Client other = served.Connect(served.admin);
+	Client own = served.Connect(served.admin);
+	REQUIRE(served.Welcome(other));
+	REQUIRE(served.Welcome(own));
+	Outbox outbox;
+	(void)outbox.Welcome(own);
+	const auto provision = [](const std::string &principal) { return Provision(principal); };
+
+	// The other session takes 1; this one sends two under 1 and 2 before it hears of it.
+	REQUIRE(other.Submit(Company::kProvision, Company::kVersion, provision("Ada")) == 1);
+	REQUIRE(served.Await(other, 1, Receipt::Status::Queued));
+	REQUIRE(outbox.Send(own, Company::kProvision, Company::kVersion, provision("Bea")));
+	REQUIRE(outbox.Send(own, Company::kProvision, Company::kVersion, provision("Cai")));
+	const std::optional<Receipt> queued = served.Await(own, 2, Receipt::Status::Queued);
+	REQUIRE(queued);
+	std::vector<Reply> &heard = served.replies[&own];
+	REQUIRE(heard.size() == 2);
+	CHECK(heard[0].receipt.result == Result::RequestConflict);
+	for (const Reply &reply : heard)
+	{
+		(void)outbox.Hear(reply);
+		CHECK(outbox.Next() == 3);
+	}
+
+	// The same request again is another, not the first's answer.
+	REQUIRE(outbox.Send(own, Company::kProvision, Company::kVersion, provision("Cai")));
+	const std::optional<Receipt> again = served.Await(own, 3, Receipt::Status::Queued);
+	REQUIRE(again);
+	CHECK(again->order != queued->order);
+
+	// And a client's own count the same: two conflicts, then one admitted, all sent unheard.
+	CHECK(other.Submit(Company::kProvision, Company::kVersion, provision("Dee")) == 2);
+	CHECK(other.Submit(Company::kProvision, Company::kVersion, provision("Eli")) == 3);
+	CHECK(other.Submit(Company::kProvision, Company::kVersion, provision("Fay")) == 4);
+	REQUIRE(served.Await(other, 4, Receipt::Status::Queued));
+	CHECK(other.Submit(Company::kProvision, Company::kVersion, provision("Gus")) == 5);
+	CHECK(served.Await(other, 5, Receipt::Status::Queued));
+}
+
+
 TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight while it holds the helm")
 {
 	namespace Travel = Manifest::Travel;
@@ -1338,6 +1439,34 @@ TEST_CASE("one of an actor's sessions steers its ship, and is sent its flight wh
 		return *found;
 	};
 	CHECK_FALSE(newestOf(second, step).steers);
+
+	// A take that fails as it runs takes nothing from the first.
+	CHECK(
+	    answer(second, Travel::kHelm, Helmed(Travel::Helm{"ShipNone", true})) == Result::UnknownTarget);
+	CHECK(answer(first, Travel::kFly, Helmed(ahead)) == Result::Succeeded);
+	std::this_thread::sleep_for(std::chrono::milliseconds{60});
+	served.Step();
+	const std::uint64_t failed = served.pSession->World().Clock().Step();
+	CHECK(newestOf(first, failed).steers);
+	CHECK_FALSE(newestOf(second, failed).steers);
+
+	// Flights a client does not take go with the next poll.
+	for (int ignored = 0; ignored < 3; ++ignored)
+	{
+		std::this_thread::sleep_for(std::chrono::milliseconds{60});
+		served.Step();
+		served.pServer->Poll(std::chrono::milliseconds{5});
+		(void)second.Poll(std::chrono::milliseconds{20});
+	}
+	while (!second.TakeFlights().empty())
+		(void)second.Poll(std::chrono::milliseconds{20});
+	served.Step();
+	std::this_thread::sleep_for(std::chrono::milliseconds{60});
+	served.Step();
+	served.pServer->Poll(std::chrono::milliseconds{5});
+	(void)second.Poll(std::chrono::milliseconds{20});
+	(void)second.Poll();
+	CHECK(second.TakeFlights().empty());
 
 	// Taking the helm again from the second makes it the one that steers, and the first watches.
 	CHECK(answer(second, Travel::kHelm, Helmed(Travel::Helm{ship, true})) == Result::Succeeded);

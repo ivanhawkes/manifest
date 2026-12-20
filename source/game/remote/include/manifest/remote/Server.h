@@ -81,12 +81,21 @@ class Server
 	}
 
   private:
+	// A request queued for a session: its sequence, its global order and whether it steers its actor's
+	// ship or takes the helm.
+	struct Pending
+	{
+		std::uint64_t sequence{0};
+		std::uint64_t order{0};
+		bool steers{false};
+	};
+
 	struct Session
 	{
 		Credential credential;
 
 		// Queued here and not yet reported completed, oldest first.
-		std::vector<std::uint64_t> pending;
+		std::vector<Pending> pending;
 
 		// The venue its last Watch named.
 		std::string watched;
@@ -96,8 +105,15 @@ class Server
 		std::chrono::steady_clock::time_point flightDue{};
 	};
 
-	// Whether another session of the actor steers its ship.
-	bool SteeredElsewhere(Jettison::Net::SessionId id, const Credential &actor) const;
+	using Sessions = std::map<Jettison::Net::SessionId, Session>;
+
+	// Whether another session of the actor steers its ship: the one whose steering request last
+	// succeeded or, with the requests yet to run counted, the one that sent the last of those.
+	bool SteeredElsewhere(Jettison::Net::SessionId id, const Credential &actor, bool counted) const;
+
+	// Closes a session that could not be sent what it is owed, so its client dials again and asks the
+	// ledger. Returns the next.
+	Sessions::iterator Drop(Sessions::iterator session);
 
 	// Records the session's actor only when it admits it (Jettison::Net::Verifier).
 	std::optional<Jettison::Net::Reason> Verify(
@@ -109,7 +125,8 @@ class Server
 
 	// Runs an admin's account command on the token file and answers it (AccountRequest, D-148). The
 	// sessions it closes and the companies it retires follow at the next Poll's ReloadTokens.
-	void Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request);
+	// False when the answer could not be sent.
+	bool Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request);
 
 	// Hands to the AI the company of each player the token file says was deleted and the world has not
 	// retired yet: Policy::Retire, admitted as the administrator kServerActor (D-148). Runs at each
@@ -123,13 +140,17 @@ class Server
 	std::filesystem::path m_tokensPath;
 	std::filesystem::file_time_type m_tokensWritten;
 	TokenFile m_tokens;
-	std::map<Jettison::Net::SessionId, Session> m_sessions;
+	Sessions m_sessions;
 	bool m_stopped{false};
 
 	// The retirements admitted since the file was read, by principal, with their sequences, and whether
 	// a retired player is still one in the world.
 	std::map<std::string, std::uint64_t> m_retiring;
 	bool m_retirementsDue{true};
+
+	// How many principals the world had as that was last looked at: one founded since may be of a
+	// player deleted meanwhile.
+	std::size_t m_principals{0};
 
 	// When views were last published, which how many the next publish makes is reckoned from.
 	std::chrono::steady_clock::time_point m_published{std::chrono::steady_clock::now()};

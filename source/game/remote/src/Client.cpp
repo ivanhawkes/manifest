@@ -75,6 +75,7 @@ std::vector<Reply> Client::Poll(std::chrono::milliseconds wait)
 {
 	using Event = Jettison::Net::ClientEvent;
 	std::vector<Reply> replies;
+	m_flights.clear();
 	for (Event &event : m_net.Poll(wait))
 	{
 		// Refused, the connection closing: nothing more of the server's is taken.
@@ -109,15 +110,34 @@ std::vector<Reply> Client::Poll(std::chrono::milliseconds wait)
 				else if (event.message.kind == static_cast<Jettison::Net::MessageKind>(Kind::Reply))
 				{
 					replies.push_back(BinaryArchive::Read<Reply>(event.message.body, kFormat));
-
-					// The refused sequence was not consumed, nor any sent after it.
-					if (m_welcome && replies.back().receipt.status == Command::Receipt::Status::Refused)
-						m_welcome->nextSequence = replies.back().nextSequence;
+					Answered(replies.back());
 				}
 				break;
 		}
 	}
 	return replies;
+}
+
+
+void Client::Answered(const Reply &reply)
+{
+	const auto answered = std::ranges::find(m_unanswered, reply.sequence);
+	if (!m_welcome || answered == m_unanswered.end())
+		return;
+
+	// A refused sequence was not consumed, but a request sent after it under the server's next is
+	// admitted, and keeps it.
+	std::uint64_t &next = m_welcome->nextSequence;
+	if (reply.receipt.status == Command::Receipt::Status::Refused)
+	{
+		next = reply.nextSequence;
+		for (auto later = std::next(answered); later != m_unanswered.end(); ++later)
+			if (*later == next)
+				++next;
+	}
+	else
+		next = std::max(next, reply.sequence + 1);
+	m_unanswered.erase(answered);
 }
 
 
@@ -139,9 +159,12 @@ bool Client::Retry(
 	const auto *pFirst = reinterpret_cast<const std::uint8_t *>(payload.data());
 	const Remote::Submit submit{
 	    sequence, std::string{command}, version, {pFirst, pFirst + payload.size()}};
-	return m_net.Send(
+	const bool sent = m_net.Send(
 	    Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(Kind::Submit),
 	    BinaryArchive::Write(submit, kFormat));
+	if (sent)
+		m_unanswered.push_back(sequence);
+	return sent;
 }
 
 
@@ -217,16 +240,27 @@ bool Outbox::Hear(const Reply &reply)
 	if (heard == m_kept.end())
 		return true;
 	const bool newest = std::none_of(std::next(heard), m_kept.end(), under);
+	if (reply.receipt.status == Command::Receipt::Status::Refused)
+	{
+		// What was sent after it under the server's next, in turn, is admitted and keeps its sequence;
+		// past that it is refused as a gap. Another session of the actor's may have taken a sequence
+		// since, and the answers to come then say so.
+		m_next = reply.nextSequence;
+		for (auto later = std::next(heard); later != m_kept.end(); ++later)
+			if (later->awaiting)
+			{
+				later->gap = later->sequence > *m_next;
+				if (later->sequence == *m_next)
+					++*m_next;
+			}
+	}
+	else
+		m_next = std::max(*m_next, reply.sequence + 1);
 	if (reply.receipt.status == Command::Receipt::Status::Queued)
 	{
 		heard->awaiting = false;
+		heard->gap = false;
 		return newest;
-	}
-	if (reply.receipt.status == Command::Receipt::Status::Refused && !heard->gap)
-	{
-		m_next = reply.nextSequence;
-		for (Request &request : m_kept)
-			request.gap = request.gap || (request.awaiting && request.sequence > reply.sequence);
 	}
 	m_kept.erase(heard);
 	return newest;

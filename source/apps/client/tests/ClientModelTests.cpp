@@ -617,15 +617,37 @@ TEST_CASE("An admin's client model runs the account commands; a player's has no 
 	    admin.View().accounts.at(1) ==
 	    Manifest::Client::AccountRow{"Bea", "bea@example.org", "player", false, true});
 	admin.Accounts("issue", "Cyd", "cyd@example.org");
+
+	// One at a time: a refresh pressed before the answer is not sent, and so never replaces it.
+	CHECK(admin.View().accountBusy);
+	admin.Accounts("list");
+	for (int poll = 0; poll < 5; ++poll)
+		served.pServer->Poll(std::chrono::milliseconds{5});
 	REQUIRE(until([&] { return admin.View().accounts.size() == 3; }));
-	CHECK(admin.View().issuedToken.size() == 64);
+	CHECK_FALSE(admin.View().accountBusy);
+	const std::string token = admin.View().issuedToken;
+	CHECK(token.size() == 64);
 	admin.Accounts("lock", "Bea");
 	REQUIRE(until([&] { return admin.View().accounts.at(1).locked; }));
+
+	// The token stays through other commands' answers until it is dismissed.
+	CHECK(admin.View().issuedToken == token);
+	admin.DismissToken();
 
 	// Never an admin's own account.
 	admin.Accounts("lock", "Ada");
 	CHECK(until([&] { return !admin.View().accountStatus.empty(); }));
 	CHECK(admin.View().issuedToken.empty());
+
+	// One whose connection closes before its answer is said to be unanswered.
+	admin.Accounts("lock", "Cyd");
+	CHECK(admin.View().accountBusy);
+	served.pServer.reset();
+	served.pServer = std::make_unique<Manifest::Remote::Server>(
+	    *served.pSession, served.tokens.Path(), served.keyFile.Path());
+	CHECK(until([&] { return admin.View().accountUnanswered; }));
+	CHECK_FALSE(admin.View().accountBusy);
+	CHECK(admin.View().accountStatus.empty());
 
 	// A player's commands are not sent.
 	player.Accounts("list");

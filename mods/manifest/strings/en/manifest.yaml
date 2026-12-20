@@ -32,6 +32,8 @@ manifest:
     username: "Username"
     email: "Email"
     issueButton: "Make it"
+    dismissToken: "Done"
+    unanswered: "The connection closed before the server answered. Refresh to see whether it was done."
     token: "Their token, shown once, to send them:"
   clock:
     dayAndTime: "Day {{screen.day}}, {{screen.minutes | time}}"

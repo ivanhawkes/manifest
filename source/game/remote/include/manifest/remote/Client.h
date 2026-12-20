@@ -80,15 +80,16 @@ class Client
 		return m_latest;
 	}
 
-	// The Flights that arrived since the last call, oldest first: a Flight older than one given is
-	// dropped by the transport.
+	// The Flights that arrived with the last Poll, oldest first, and none of an earlier one's: a Flight
+	// older than one given is dropped by the transport.
 	std::vector<Flight> TakeFlights()
 	{
 		return std::exchange(m_flights, {});
 	}
 
 	// Sends a request under the next sequence and returns it; none before the welcome or after
-	// closing. Its receipt comes back as a Reply; after a refusal the next sequence is the server's.
+	// closing. Its receipt comes back as a Reply; after a refusal the next sequence is the server's,
+	// past any request sent since that the server admits.
 	std::optional<std::uint64_t> Submit(
 	    std::string_view command, std::uint32_t version, std::span<const std::byte> payload);
 
@@ -119,6 +120,9 @@ class Client
 	void Disconnect();
 
   private:
+	// Settles the next sequence on an admission's answer.
+	void Answered(const Reply &reply);
+
 	Jettison::Net::Client m_net;
 	std::optional<Jettison::Host::WorldContent> m_held;
 	std::optional<Welcome> m_welcome;
@@ -126,6 +130,9 @@ class Client
 	std::optional<std::string> m_refused;
 	std::optional<Query::Snapshot> m_latest;
 	std::vector<Flight> m_flights;
+
+	// The sequences of the requests sent and not yet answered, in the order sent.
+	std::vector<std::uint64_t> m_unanswered;
 
 	// As the server last heard it.
 	std::string m_watched;
@@ -177,8 +184,9 @@ class Outbox
 	    std::span<const std::byte> payload);
 
 	// A reply heard: a request complete or refused is no longer kept. A refusal, which consumes no
-	// sequence, makes the next sequence the server's; the requests sent after it on the connection are
-	// then refused as a gap, so their refusals give none back while new requests take their sequences.
+	// sequence, makes the next sequence the server's, past the requests sent after it on the connection
+	// that the server's next reaches, as it does when another session of the actor's had used the one
+	// refused; the rest are refused as a gap, and new requests take their sequences.
 	// An admission's answer is the oldest request's sent under its sequence and not yet answered, as
 	// the server answers in the order sent. False when a newer request is kept under the reply's
 	// sequence, so what a frontend recorded under that sequence is not the request answered.

@@ -31,6 +31,8 @@ manifest:
     username: "Benutzername"
     email: "E-Mail"
     issueButton: "Anlegen"
+    dismissToken: "Fertig"
+    unanswered: "Die Verbindung wurde vor der Antwort des Servers getrennt. Aktualisieren, um zu sehen, ob es ausgeführt wurde."
     token: "Sein Token, nur einmal angezeigt, zum Zusenden:"
   clock:
     dayAndTime: "Tag {{screen.day}}, {{screen.minutes | time}}"

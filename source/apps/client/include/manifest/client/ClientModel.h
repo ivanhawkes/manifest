@@ -551,12 +551,15 @@ struct Screen
 	bool connected{false};
 
 	// An admin's, over a server (D-148): every player's account as the server last answered, the token
-	// it last issued, for the admin to hand over, and why the last account command was refused, empty
-	// when it was done.
+	// it last issued, for the admin to hand over, until it is dismissed, why the last account command
+	// was refused, empty when it was done, whether one awaits its answer, and whether the last one's
+	// was lost with its connection.
 	bool admin{false};
 	std::vector<AccountRow> accounts;
 	std::string issuedToken;
 	std::string accountStatus;
+	bool accountBusy{false};
+	bool accountUnanswered{false};
 
 	bool operator==(const Screen &) const = default;
 };
@@ -841,9 +844,12 @@ class ClientModel
 
 	// An admin's account command sent to the server (Remote::AccountRequest, D-148): list, or lock,
 	// unlock, revoke, delete or ban (delete and ban) the player named, or issue a player's account of
-	// the email; the answer comes to the screen's accounts. Nothing over a local world or for a player
-	// not an admin.
+	// the email; the answer comes to the screen's accounts. Nothing over a local world, for a player
+	// not an admin or while the one before awaits its answer.
 	void Accounts(std::string verb, std::string accountId = {}, std::string email = {});
+
+	// Takes the issued token off the screen, the server never giving it again.
+	void DismissToken();
 
 	// The region bought by the player's company at its price, offering a percent more than the screen
 	// shows (Company::Buy, D-147), refused with no money paid if it has risen past that since;
@@ -990,6 +996,8 @@ class ClientModel
 	// a lost connection dialled again.
 	void Receive();
 
+	void TakeAccounts();
+
 	// What was kept sent again on a new connection, under its own sequences.
 	void TakeWelcome();
 
@@ -1079,8 +1087,8 @@ class ClientModel
 	Remote::Outbox m_outbox;
 	bool m_welcomed{false};
 
-	// The server's account answer last put on the screen.
-	std::optional<Remote::AccountReply> m_accountReply;
+	// The account command sent on this connection and not yet answered.
+	std::optional<std::uint64_t> m_accountAsked;
 	bool m_reconnecting{false};
 	std::chrono::steady_clock::time_point m_redialAt{};
 

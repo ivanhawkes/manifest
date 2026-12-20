@@ -31,6 +31,8 @@ manifest:
     username: "Nom d'utilisateur"
     email: "E-mail"
     issueButton: "Créer"
+    dismissToken: "Terminé"
+    unanswered: "La connexion s'est fermée avant la réponse du serveur. Actualisez pour voir si l'action a été faite."
     token: "Son jeton, montré une seule fois, à lui envoyer :"
   clock:
     dayAndTime: "Jour {{screen.day}}, {{screen.minutes | time}}"

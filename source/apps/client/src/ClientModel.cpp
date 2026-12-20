@@ -616,7 +616,9 @@ void RegisterTypes()
 		    .Field<&Screen::admin>("admin", kSaved)
 		    .Field<&Screen::accounts>("accounts", kSaved)
 		    .Field<&Screen::issuedToken>("issuedToken", kSaved)
-		    .Field<&Screen::accountStatus>("accountStatus", kSaved);
+		    .Field<&Screen::accountStatus>("accountStatus", kSaved)
+		    .Field<&Screen::accountBusy>("accountBusy", kSaved)
+		    .Field<&Screen::accountUnanswered>("accountUnanswered", kSaved);
 		RegisterType<SavedServer>("Manifest.Client.SavedServer")
 		    .Field<&SavedServer::name>("name", kSaved)
 		    .Field<&SavedServer::endpoint>("endpoint", kSaved);
@@ -728,18 +730,6 @@ bool ClientModel::Refresh()
 			m_screen.principal = welcome->actorId;
 			m_screen.admin =
 			    welcome->role == Remote::Role::Admin || welcome->actorKind == ActorKind::Administrator;
-		}
-		if (const std::optional<Remote::AccountReply> &reply = m_pRemote->Accounts();
-		    reply && reply != m_accountReply)
-		{
-			m_accountReply = reply;
-			m_screen.accounts.clear();
-			for (const Remote::AccountView &account : reply->accounts)
-				m_screen.accounts.push_back(
-				    {account.id, account.email, std::string{Remote::RoleName(account.role)},
-				     account.locked, account.token});
-			m_screen.issuedToken = reply->token;
-			m_screen.accountStatus = reply->refusal;
 		}
 		if (m_pRemote->Latest())
 			m_snapshot = *m_pRemote->Latest();
@@ -1447,8 +1437,36 @@ void ClientModel::Receive()
 	}
 	if (!m_welcomed && m_pRemote->Welcomed())
 		TakeWelcome();
+	TakeAccounts();
 	if (m_pRemote->Closed())
 		Redial();
+}
+
+
+void ClientModel::TakeAccounts()
+{
+	if (!m_accountAsked)
+		return;
+	const std::optional<Remote::AccountReply> &reply = m_pRemote->Accounts();
+	if (reply && reply->id == *m_accountAsked)
+	{
+		m_screen.accounts.clear();
+		for (const Remote::AccountView &account : reply->accounts)
+			m_screen.accounts.push_back(
+			    {account.id, account.email, std::string{Remote::RoleName(account.role)}, account.locked,
+			     account.token});
+
+		// The file holds only its digest, so it stays until the admin has it.
+		if (!reply->token.empty())
+			m_screen.issuedToken = reply->token;
+		m_screen.accountStatus = reply->refusal;
+	}
+	else if (m_pRemote->Closed())
+		m_screen.accountUnanswered = true;
+	else
+		return;
+	m_accountAsked.reset();
+	m_screen.accountBusy = false;
 }
 
 
@@ -2004,13 +2022,22 @@ Receipt ClientModel::ApplyRegion(const std::string &regionId)
 
 void ClientModel::Accounts(std::string verb, std::string accountId, std::string email)
 {
-	if (m_pRemote == nullptr || !m_screen.admin)
+	if (m_pRemote == nullptr || !m_screen.admin || m_accountAsked)
 		return;
 	const bool ban = verb == "ban";
-	m_pRemote->Account(
+	m_accountAsked = m_pRemote->Account(
 	    Remote::AccountRequest{
 	        0, ban ? std::string{"delete"} : std::move(verb), std::move(accountId),
 	        email.empty() ? std::nullopt : std::optional{std::move(email)}, std::nullopt, ban});
+	m_screen.accountBusy = m_accountAsked.has_value();
+	m_screen.accountUnanswered = !m_accountAsked;
+	m_screen.accountStatus.clear();
+}
+
+
+void ClientModel::DismissToken()
+{
+	m_screen.issuedToken.clear();
 }
 
 

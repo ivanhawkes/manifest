@@ -404,6 +404,7 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    if (arguments.size() == kOperands)
 			    model.Accounts(Text(arguments), Text(arguments.subspan(1)));
 	    });
+	act("dismissToken", [](ClientModel &model, Arguments) { model.DismissToken(); });
 	data.BindEvent(
 	    "issueAccount",
 	    [this](Arguments)

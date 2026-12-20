@@ -94,8 +94,8 @@ expects from that actor.
 one company ([D-082](decision-ledger.md#d-082)). Each is sent its own replies and the actor's
 snapshot. They share the actor's sequences, so two sessions sending one sequence with different
 content get `RequestConflict` for the second, and nothing runs twice. One of them steers the actor's
-ship flown by hand: the session that last took the helm, or the first to fly while none steers,
-admits `Fly`, `Undock` and leaving the helm, which the others are refused `NotAuthorised` before
+ship flown by hand: the session that last took the helm, or the first to fly while none steers, each
+once that has run and succeeded, so a take that fails leaves the pilot steering. That session admits `Fly`, `Undock` and leaving the helm, which the others are refused `NotAuthorised` before
 the ledger sees them; they still watch and trade, and a session taking the helm takes the steering
 from another. A retry of a sequence already admitted is the ledger's to answer, as the request it
 named, whichever session steers now, and takes no steering. A fourth session is refused as
@@ -216,7 +216,8 @@ counts as a player, it admits `Manifest.Policy.Retire` as the administrator `Ser
 becomes the world's own, so no client connects as them, their ships trade on autopilot as an NPC
 trader's do, and any polity they direct is the AI's, its regions AI-run and, a colony's aside, for sale.
 A port they were building or had bid to run goes to the Corporation that started it or bid. A server not
-running then does so as it next starts. A retirement the server's 32 places in the queue refuse goes
+running then does so as it next starts, and a player deleted as their company was being founded is
+retired once it is there. A retirement the server's 32 places in the queue refuse goes
 again at a later poll, once they drain, so a batch of deletions finishes with no further edit.
 
 The server reads the token file at start and fails if it cannot. Before each poll it checks the
@@ -277,9 +278,11 @@ heard complete, each from a `Remote::Outbox` ([the console](console.md#connected
 play](client.md#server-play), [D-125](decision-ledger.md#d-125), [D-126](decision-ledger.md#d-126));
 the `console` and `client_model` suites prove a buy resent so runs once. An outbox matches an
 admission's answer to the oldest request it sent under that sequence and has not heard answered, as
-the server answers in the order sent. After a refusal, the requests it had already sent are refused
-as a gap and give back no sequence, so the new requests that take their sequences are kept apart from
-them.
+the server answers in the order sent. After a refusal the next sequence is the server's, past any
+request already sent that the server reaches in turn: another of the actor's sessions may have used the
+refused sequence, and the ones after it are then admitted. The rest are refused as a gap and give back
+no sequence, so the new requests that take their sequences are kept apart from them. A session the
+server cannot queue an answer for is closed, so its client dials again and asks the ledger.
 
 ### Bounds
 

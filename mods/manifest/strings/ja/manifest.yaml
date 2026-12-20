@@ -31,6 +31,8 @@ manifest:
     username: "ユーザー名"
     email: "メール"
     issueButton: "作成"
+    dismissToken: "完了"
+    unanswered: "サーバーの応答前に接続が切れました。更新して、実行されたか確認してください。"
     token: "トークン（一度だけ表示、本人に送付）:"
   clock:
     dayAndTime: "{{screen.day}}日目 {{screen.minutes | time}}"

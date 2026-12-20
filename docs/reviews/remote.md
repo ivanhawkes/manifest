@@ -9,6 +9,8 @@ sessions trade together, a conflict can make the second order look successful wi
 
 ### 7. [bug] [high] A sequence clash can make two orders share one successful receipt
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/remote/src/Client.cpp:197-231` (`Outbox::Send`, `Hear`) and
   `source/game/command/src/Requests.cpp:152-163` (`Requests::Admit`).
 - **Now:** Session A uses sequence 1. B sends a different request at 1 and a buy at 2 before
@@ -29,6 +31,8 @@ sessions trade together, a conflict can make the second order look successful wi
 
 ### 8. [bug] [medium] A console watching a pilot retains every flight until disconnect
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/remote/src/Server.cpp:432-439` (`Publish`),
   `source/game/remote/src/Client.cpp:105-106` (`Poll`),
   `source/game/remote/include/manifest/remote/Client.h:85-88` (`TakeFlights`) and
@@ -47,6 +51,8 @@ sessions trade together, a conflict can make the second order look successful wi
 
 ### 9. [bug] [medium] A failed helm request can displace the pilot
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/remote/src/Server.cpp:380-403,414-437` (`Admit`, `Publish`) and
   `source/game/travel/src/Travel.cpp:1764-1787` (`Helmed`).
 - **Now:** A watcher asking to take a helm gets steering as soon as the command queues. If the
@@ -62,6 +68,8 @@ sessions trade together, a conflict can make the second order look successful wi
 - **Effort:** Medium, in session state, completion handling and the two-session test.
 
 ### 10. [bug] [medium] Deleting an account during founding can leave its company without a player
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/remote/src/Server.cpp:298-303,526-527,587-621` (`Poll`, `ReloadTokens`,
   `RetireDeleted`) and `source/game/company/src/Company.cpp:388-414` (`Provisioned`).
@@ -80,6 +88,8 @@ sessions trade together, a conflict can make the second order look successful wi
 
 ### 11. [bug] [medium] A refresh can discard a newly issued token before the admin sees it
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/remote/src/Client.cpp:107-108` (`Poll`),
   `source/apps/client/src/ClientModel.cpp:732-743,2005-2014` (`Refresh`, `Accounts`) and
   `source/apps/client/ClientGame.cpp:399-412` (account actions).
@@ -95,6 +105,8 @@ sessions trade together, a conflict can make the second order look successful wi
 - **Effort:** Small, in the client model, panel and account tests.
 
 ### 12. [resilience] [medium] The server discards completed replies even when sending fails
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/remote/src/Server.cpp:235-249,414-428,583` (`Send`, `Publish`, `Account`)
   and Jettison's `source/engine/net/src/Server.cpp:419-429` (`Server::Send`).

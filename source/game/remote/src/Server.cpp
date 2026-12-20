@@ -232,8 +232,9 @@ std::filesystem::file_time_type WrittenAt(const std::filesystem::path &path)
 }
 
 
+// False, logged, when a message that must arrive could not be queued.
 template <typename T>
-void Send(Jettison::Net::Server &net, Jettison::Net::SessionId id, const T &message)
+bool Send(Jettison::Net::Server &net, Jettison::Net::SessionId id, const T &message)
 {
 	constexpr Kind kKind = std::is_same_v<T, Welcome>        ? Kind::Welcome
 	                       : std::is_same_v<T, AccountReply> ? Kind::Accounts
@@ -243,9 +244,18 @@ void Send(Jettison::Net::Server &net, Jettison::Net::SessionId id, const T &mess
 	// A Flight is soon stale, so it is never sent again: a lost one is passed by the next.
 	constexpr Jettison::Net::Channel kChannel =
 	    kKind == Kind::Flight ? Jettison::Net::Channel::Unreliable : Jettison::Net::Channel::Reliable;
-	(void)net.Send(
-	    id, kChannel, static_cast<Jettison::Net::MessageKind>(kKind),
-	    BinaryArchive::Write(message, kFormat));
+	if (net.Send(
+	        id, kChannel, static_cast<Jettison::Net::MessageKind>(kKind),
+	        BinaryArchive::Write(message, kFormat)) ||
+	    kKind == Kind::Flight)
+		return true;
+	constexpr std::string_view kName = kKind == Kind::Welcome    ? "welcome"
+	                                   : kKind == Kind::Accounts ? "answer to an account command"
+	                                                             : "reply";
+	Jettison::Core::Log(
+	    Jettison::Core::Severity::Error, kServer, "session {} could not be sent its {}, and is closed",
+	    static_cast<std::uint32_t>(id), kName);
+	return false;
 }
 } // namespace
 
@@ -322,12 +332,13 @@ void Server::Poll(std::chrono::milliseconds wait)
 		}
 		Jettison::Core::Log(Jettison::Core::Severity::Info, kServer, "{} joined", actor.id);
 		const Command::Requests &requests = Host::HostedServices(m_hosted).requests;
-		Send(
-		    m_net, event.session,
-		    Welcome{
-		        actor.kind, actor.id, requests.NextSequence(actor), m_content,
-		        session->second.credential.role,
-		        Host::HostedServices(m_hosted).fleet.Content().scenario});
+		if (!Send(
+		        m_net, event.session,
+		        Welcome{
+		            actor.kind, actor.id, requests.NextSequence(actor), m_content,
+		            session->second.credential.role,
+		            Host::HostedServices(m_hosted).fleet.Content().scenario}))
+			Drop(session);
 	}
 
 	// A verified session whose admission has not yet been polled has no queue, so takes nothing.
@@ -359,7 +370,11 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 			}
 			if (message->kind == static_cast<Jettison::Net::MessageKind>(Kind::Account))
 			{
-				Account(id, session, BinaryArchive::Read<AccountRequest>(message->body, kFormat));
+				if (!Account(id, session, BinaryArchive::Read<AccountRequest>(message->body, kFormat)))
+				{
+					Drop(m_sessions.find(id));
+					return;
+				}
 				continue;
 			}
 			if (message->kind != static_cast<Jettison::Net::MessageKind>(Kind::Submit))
@@ -379,28 +394,19 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 		// now, and a retry of one still queued takes no steering.
 		const bool retry = submit.sequence != 0 && submit.sequence < requests.NextSequence(actor);
 		const Steering steering = retry ? Steering::None : SteeringOf(submit);
-		if (steering == Steering::Steers && SteeredElsewhere(id, session.credential))
-		{
-			Send(
-			    m_net, id,
-			    Reply{
-			        submit.sequence,
-			        {Command::Receipt::Status::Refused, Command::Result::NotAuthorised},
-			        requests.NextSequence(actor)});
-			continue;
-		}
-		const Command::Receipt receipt = requests.Admit(
-		    m_hosted.World(), actor, submit.sequence, submit.command, submit.version,
-		    std::as_bytes(std::span{submit.payload}));
+		const Command::Receipt receipt =
+		    steering == Steering::Steers && SteeredElsewhere(id, session.credential, true)
+		        ? Command::Receipt{Command::Receipt::Status::Refused, Command::Result::NotAuthorised}
+		        : requests.Admit(
+		              m_hosted.World(), actor, submit.sequence, submit.command, submit.version,
+		              std::as_bytes(std::span{submit.payload}));
 		if (receipt.status == Command::Receipt::Status::Queued)
+			session.pending.push_back({submit.sequence, receipt.order, steering != Steering::None});
+		if (!Send(m_net, id, Reply{submit.sequence, receipt, requests.NextSequence(actor)}))
 		{
-			session.pending.push_back(submit.sequence);
-			if (steering != Steering::None)
-				for (auto &[other, held] : m_sessions)
-					if (SameActor(held.credential, session.credential))
-						held.steering = other == id;
+			Drop(m_sessions.find(id));
+			return;
 		}
-		Send(m_net, id, Reply{submit.sequence, receipt, requests.NextSequence(actor)});
 	}
 }
 
@@ -408,33 +414,49 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 void Server::Publish()
 {
 	const Host::Services services = Host::HostedServices(m_hosted);
-	for (auto &[id, session] : m_sessions)
+
+	// The steering requests that succeeded, by global order, with their sessions.
+	std::map<std::uint64_t, Jettison::Net::SessionId> steered;
+	for (auto entry = m_sessions.begin(); entry != m_sessions.end();)
 	{
+		const Jettison::Net::SessionId id = entry->first;
+		Session &session = entry->second;
 		const Command::Actor actor = ActorOf(session.credential);
+		bool told = true;
 		std::erase_if(
 		    session.pending,
-		    [&](std::uint64_t sequence)
+		    [&](const Pending &request)
 		    {
-			    const Command::Completed *outcome = services.requests.Outcome(actor, sequence);
-			    if (outcome != nullptr)
-				    Send(
-				        m_net, id,
-				        Reply{
-				            sequence,
-				            {Command::Receipt::Status::Completed, outcome->result,
-				             outcome->request.order, outcome->step},
-				            services.requests.NextSequence(actor)});
-			    return outcome != nullptr;
+			    const Command::Completed *outcome = services.requests.Outcome(actor, request.sequence);
+			    if (outcome == nullptr)
+				    return false;
+			    if (request.steers && outcome->result == Command::Result::Succeeded)
+				    steered.emplace(request.order, id);
+			    told = Send(
+			               m_net, id,
+			               Reply{
+			                   request.sequence,
+			                   {Command::Receipt::Status::Completed, outcome->result,
+			                    outcome->request.order, outcome->step},
+			                   services.requests.NextSequence(actor)}) &&
+			           told;
+			    return true;
 		    });
+		entry = told ? std::next(entry) : Drop(entry);
 	}
+	for (const auto &[order, id] : steered)
+		if (const auto steers = m_sessions.find(id); steers != m_sessions.end())
+			for (auto &[other, held] : m_sessions)
+				if (SameActor(held.credential, steers->second.credential))
+					held.steering = other == id;
 	const Jettison::Sim::SimWorld &world = m_hosted.World();
 	const auto now = std::chrono::steady_clock::now();
 	for (auto &[id, session] : m_sessions)
 		if (now >= session.flightDue)
 			if (std::optional<Flight> flight = FlightOf(world, services.identities, session.credential))
 			{
-				flight->steers = !SteeredElsewhere(id, session.credential);
-				Send(m_net, id, *flight);
+				flight->steers = !SteeredElsewhere(id, session.credential, false);
+				(void)Send(m_net, id, *flight);
 				session.flightDue = now + kFlightInterval;
 			}
 	const double intervals = std::chrono::duration<double>(now - m_published) / kSnapshotInterval;
@@ -459,15 +481,31 @@ void Server::Publish()
 }
 
 
-bool Server::SteeredElsewhere(Jettison::Net::SessionId id, const Credential &actor) const
+bool Server::SteeredElsewhere(Jettison::Net::SessionId id, const Credential &actor, bool counted) const
 {
-	return std::ranges::any_of(
-	    m_sessions,
-	    [&](const auto &entry)
-	    {
-		    return entry.first != id && entry.second.steering &&
-		           SameActor(entry.second.credential, actor);
-	    });
+	std::optional<Jettison::Net::SessionId> steers;
+	std::uint64_t last = 0;
+	for (const auto &[other, session] : m_sessions)
+	{
+		if (!SameActor(session.credential, actor))
+			continue;
+		if (session.steering && last == 0)
+			steers = other;
+		for (const Pending &request : session.pending)
+			if (counted && request.steers && request.order > last)
+			{
+				steers = other;
+				last = request.order;
+			}
+	}
+	return steers && *steers != id;
+}
+
+
+Server::Sessions::iterator Server::Drop(Sessions::iterator session)
+{
+	m_net.Disconnect(session->first, Jettison::Net::Reason::Closed);
+	return m_sessions.erase(session);
 }
 
 
@@ -528,7 +566,7 @@ void Server::ReloadTokens()
 }
 
 
-void Server::Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request)
+bool Server::Account(Jettison::Net::SessionId id, const Session &session, const AccountRequest &request)
 {
 	const Credential &sender = session.credential;
 	AccountReply reply{.id = request.id, .refusal = {}, .token = {}, .accounts = {}};
@@ -580,16 +618,18 @@ void Server::Account(Jettison::Net::SessionId id, const Session &session, const 
 		    Jettison::Core::Severity::Info, kServer, "{}: account {} {} refused: {}", sender.id,
 		    request.verb, request.accountId, reply.refusal);
 	}
-	Send(m_net, id, reply);
+	return Send(m_net, id, reply);
 }
 
 
 void Server::RetireDeleted()
 {
-	if (!m_retirementsDue)
-		return;
-	const Host::Services services = Host::HostedServices(m_hosted);
 	const entt::registry &registry = m_hosted.World().Registry();
+	const std::size_t principals = registry.view<const World::Principal>().size();
+	if (!m_retirementsDue && principals == m_principals)
+		return;
+	m_principals = principals;
+	const Host::Services services = Host::HostedServices(m_hosted);
 	const Command::Actor host{Command::ActorKind::Administrator, std::string{kServerActor}};
 	bool unfinished = false;
 	for (const std::string &id : m_tokens.retired)
