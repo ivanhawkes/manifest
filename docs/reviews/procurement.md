@@ -9,6 +9,8 @@ projects in the promised entity order so that storage layout cannot decide when 
 
 ### 2. [bug] [medium] Storage order decides whether a ready successor works on the same step
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/procurement/src/Procurement.cpp:240` (`Work`), `:269` (call to `Advance`)
   and `:1040` (`Enqueue`).
 - **Now:** A cancelled project keeps its goods and its entity. Queue it behind another project with
@@ -25,6 +27,8 @@ projects in the promised entity order so that storage layout cannot decide when 
 - **Effort:** Small, in project stepping and the queue test.
 
 ### 3. [bug] [medium] A standing policy can reject a bid whose bond it can afford
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/policy/src/Policy.cpp:1473` (`BidOnTender`),
   `source/game/procurement/src/Procurement.cpp:570,1412` and
@@ -43,6 +47,8 @@ projects in the promised entity order so that storage layout cannot decide when 
 
 ### 4. [dry] [medium] Freight and tenders implement the same sealed auction twice
 
+**Fixed 2026-12-20.**
+
 - **Where:** In `source/game/procurement/src/Procurement.cpp` and `source/game/procurement/src/Freight.cpp`
   respectively, `Bids` at 710 and 368, `Withdraws` at 774 and 411, and `AwardAt` at 591 and 220.
 - **Now:** Both manage the same `World::Bid` revisions, limits, acceptance order, tie-breaks and
@@ -58,6 +64,8 @@ projects in the promised entity order so that storage layout cannot decide when 
 - **Effort:** Medium, within procurement. Check replay across simultaneous awards and bid removal.
 
 ### 5. [tests] [medium] Award tests let company ID win ahead of acceptance order
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/procurement/tests/ProcurementTests.cpp:967,1187,2344` (equal bids)
   and `:1004` (equal order).

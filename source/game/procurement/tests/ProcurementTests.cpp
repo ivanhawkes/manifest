@@ -964,10 +964,10 @@ TEST_CASE("At its bid close a tender goes to its lowest bid, then the earliest, 
 	REQUIRE(hosted.Publishes("ItemTin", 1, 10'000, 1, 30) == Result::Succeeded);
 	const std::string tin = TenderId(kEast, kBronze, "ItemTin", 1);
 
-	// Cy's is admitted after Bea's, in the same step, at the same total.
-	const std::uint64_t beas = hosted.Queue(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0});
+	// Bea's is admitted after Cy's, in the same step, at the same total, her company's ID the lower.
 	const std::uint64_t cys =
 	    hosted.Queue(Actor{ActorKind::Principal, "Cy"}, kBid, Bid{tin, "CompanyC", 6'000, 0});
+	const std::uint64_t beas = hosted.Queue(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0});
 	const std::uint64_t adas = hosted.Queue(kAda, kBid, Bid{tin, "CompanyA", 7'000, 0});
 	hosted.world.Step();
 	CHECK(hosted.Outcome(kBea, beas) == Result::Succeeded);
@@ -981,15 +981,15 @@ TEST_CASE("At its bid close a tender goes to its lowest bid, then the earliest, 
 	const World::Tender awarded = hosted.TenderOf(tin);
 	CHECK(awarded.state == TenderState::Awarded);
 	CHECK(awarded.award == World::Award::Lowest);
-	CHECK(awarded.companyId == "CompanyB");
+	CHECK(awarded.companyId == "CompanyC");
 	CHECK(awarded.price == 6'000);
 	CHECK(awarded.bond == 600);
 	CHECK(awarded.deliveryClose == close + 30 * kDay);
 	CHECK(hosted.Public() == before + 4'000);
 	CHECK(hosted.Balance(Kind::TenderAccount, tin) == 6'000);
 	CHECK(hosted.Balance(Kind::BondAccount, tin) == 600);
-	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 9'400);
-	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyC") == 10'000);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyC") == 9'400);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 10'000);
 	CHECK(hosted.world.Registry().view<const World::Bid>().empty());
 
 	// Posted: the winner and its total, seen by a player who did not bid.
@@ -998,6 +998,26 @@ TEST_CASE("At its bid close a tender goes to its lowest bid, then the earliest, 
 	std::erase_if(seen.tenders, [](const auto &view) { return view.tender.projectId.empty(); });
 	REQUIRE(seen.tenders.size() == 1);
 	CHECK(seen.tenders[0].tender == awarded);
+}
+
+
+TEST_CASE("Of equal totals the earlier step's wins, and a bid replaced is accepted anew")
+{
+	const Actor cy{ActorKind::Principal, "Cy"};
+	for (const bool replaced : {false, true})
+	{
+		CAPTURE(replaced);
+		Hosted hosted;
+		const std::string tin = hosted.AiTender();
+		hosted.AddCompany("Bea", "CompanyB", 10'000);
+		hosted.AddCompany("Cy", "CompanyC", 10'000);
+		REQUIRE(hosted.Run(cy, kBid, Bid{tin, "CompanyC", 6'000, 0}) == Result::Succeeded);
+		REQUIRE(hosted.Run(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0}) == Result::Succeeded);
+		if (replaced)
+			REQUIRE(hosted.Run(cy, kBid, Bid{tin, "CompanyC", 6'000, 1}) == Result::Succeeded);
+		hosted.FastForwardTo(hosted.TenderOf(tin).bidClose + 1);
+		CHECK(hosted.TenderOf(tin).companyId == (replaced ? "CompanyB" : "CompanyC"));
+	}
 }
 
 
@@ -1184,33 +1204,33 @@ TEST_CASE("Influence sways a corrupt government's award as far as its bound, a c
 		hosted.AddCompany("Bea", "CompanyB", 10'000);
 		hosted.AddCompany("Cy", "CompanyC", 10'000);
 		const std::int64_t treasury = hosted.Public();
-		const std::uint64_t beas = hosted.Queue(kBea, kBid, Bid{tin, "CompanyB", 6'000, 0});
-		const std::uint64_t cys = hosted.Queue(cy, kBid, Bid{tin, "CompanyC", total, 0, influence});
+		const std::uint64_t cys = hosted.Queue(cy, kBid, Bid{tin, "CompanyC", 6'000, 0});
+		const std::uint64_t beas = hosted.Queue(kBea, kBid, Bid{tin, "CompanyB", total, 0, influence});
 		hosted.world.Step();
 		CHECK(hosted.Outcome(kBea, beas) == Result::Succeeded);
 		CHECK(hosted.Outcome(cy, cys) == Result::Succeeded);
 
 		// Paid into no account: the public one is as it was.
-		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyC") == 10'000 - influence);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 10'000 - influence);
 		CHECK(hosted.Public() == treasury);
 		hosted.FastForwardTo(hosted.TenderOf(tin).bidClose + 1);
 		return hosted.TenderOf(tin);
 	};
 
 	// Equal totals: the earlier bid wins a clean tender; a corrupt one goes to influence it notices.
-	CHECK(awardOf(0.0, 6'000, 0).companyId == "CompanyB");
-	CHECK(awardOf(0.0, 6'000, 5'000).companyId == "CompanyB");
-	CHECK(awardOf(0.5, 6'000, 1).companyId == "CompanyB");
-	CHECK(awardOf(0.5, 6'000, 2).companyId == "CompanyC");
+	CHECK(awardOf(0.0, 6'000, 0).companyId == "CompanyC");
+	CHECK(awardOf(0.0, 6'000, 5'000).companyId == "CompanyC");
+	CHECK(awardOf(0.5, 6'000, 1).companyId == "CompanyC");
+	CHECK(awardOf(0.5, 6'000, 2).companyId == "CompanyB");
 
 	// A dearer bid, its score its total less half its influence, ties at 6,000 and then passes it.
-	CHECK(awardOf(0.5, 7'000, 2'000).companyId == "CompanyB");
-	CHECK(awardOf(0.5, 7'000, 2'002).companyId == "CompanyC");
+	CHECK(awardOf(0.5, 7'000, 2'000).companyId == "CompanyC");
+	CHECK(awardOf(0.5, 7'000, 2'002).companyId == "CompanyB");
 
 	// Never more than a quarter of its total off, however much is paid.
-	CHECK(awardOf(1.0, 8'000, 9'000).companyId == "CompanyB");
+	CHECK(awardOf(1.0, 8'000, 9'000).companyId == "CompanyC");
 	const World::Tender swayed = awardOf(1.0, 7'996, 9'000);
-	CHECK(swayed.companyId == "CompanyC");
+	CHECK(swayed.companyId == "CompanyB");
 	CHECK(swayed.award == World::Award::Lowest);
 	CHECK(swayed.price == 7'996);
 	CHECK(swayed.bond == 800);
@@ -1769,6 +1789,73 @@ TEST_CASE("A governor's queue runs its projects in order, and a cancel keeps wha
 }
 
 
+TEST_CASE(
+    "Projects work in entity order: a stocked one a head gives way to starts then or the step after")
+{
+	constexpr std::string_view kWest = "RegionGlaukosWest";
+	const std::string head = "ProjectHead";
+	const std::string next = "ProjectNext";
+	Manifest::Content::ContentSet content = Governance();
+	for (const auto &[projectId, skillId] :
+	     {std::pair{head, "SkillSmelting"}, std::pair{next, "SkillAgriculture"}})
+	{
+		Manifest::Content::ProjectDefinition &project = content.tuning.projects.emplace_back();
+		project.projectId = projectId;
+		project.inputs = {{"ItemCopper", 2}};
+		project.workDays = 1;
+		project.teachesSkill = skillId;
+		project.rank = 1;
+		project.lotCredits = 1;
+	}
+	for (const bool nextIsLater : {false, true})
+	{
+		CAPTURE(nextIsLater);
+		Hosted hosted{content};
+		entt::registry &registry = hosted.world.Registry();
+		registry
+		    .get<World::Organisation>(
+		        hosted.identities.Find(Kind::Organisation, "OrganisationGlaukosWestCouncil"))
+		    .principalId = "Ada";
+		const auto queue = [&](const std::string &projectId)
+		{
+			REQUIRE(
+			    hosted.Run(kAda, kQueue, Queue{std::string{kWest}, projectId}) == Result::Succeeded);
+		};
+		const auto entity = [&](const std::string &projectId)
+		{ return hosted.identities.Find(Kind::Project, World::ProjectId(kWest, projectId)); };
+
+		// Queued first and cancelled, the next keeps the entity before the head's.
+		if (!nextIsLater)
+		{
+			queue(next);
+			REQUIRE(
+			    hosted.Run(kAda, kCancelProject, CancelProject{std::string{kWest}, next}) ==
+			    Result::Succeeded);
+		}
+		queue(head);
+		queue(next);
+		REQUIRE((entt::to_integral(entity(next)) > entt::to_integral(entity(head))) == nextIsLater);
+
+		// Fixture bootstrap: both hold all they need.
+		for (const std::string &projectId : {head, next})
+			registry.get<World::Stock>(entity(projectId)).holdings = {
+			    {std::string{kGlaukos}, "ItemCopper", 2, 0}};
+		const World::Project &first = registry.get<World::Project>(entity(head));
+		const World::Project &second = registry.get<World::Project>(entity(next));
+		const std::uint64_t last = hosted.world.Clock().Step() + 2 * kDay;
+		while (first.phase != ProjectPhase::Done && hosted.world.Clock().Step() < last)
+			hosted.world.Step();
+		REQUIRE(first.phase == ProjectPhase::Done);
+		CHECK(second.phase == (nextIsLater ? ProjectPhase::Working : ProjectPhase::Tendering));
+		CHECK(second.worked == (nextIsLater ? 1 : 0));
+		CHECK(registry.get<World::Stock>(entity(next)).holdings.empty() == nextIsLater);
+		hosted.world.Step();
+		CHECK(second.phase == ProjectPhase::Working);
+		CHECK(second.worked == (nextIsLater ? 2 : 1));
+	}
+}
+
+
 TEST_CASE("An AI-run region develops its skills rank by rank, as far as goods are made for it")
 {
 	constexpr std::string_view kWest = "RegionGlaukosWest";
@@ -2310,6 +2397,26 @@ TEST_CASE("A post nobody bids on, or whose bidders cannot bond, closes unawarded
 	CHECK(shipping.FreightOf(broke).state == TenderState::Unawarded);
 	CHECK(shipping.FreightOf(broke).award == World::Award::Unbonded);
 	CHECK(hosted.identities.Find(Kind::Bid, World::BidId(broke, "Company2")) == entt::null);
+}
+
+
+TEST_CASE("Of equal fees the earlier accepted carries the goods, and a bid replaced is accepted anew")
+{
+	for (const bool replaced : {false, true})
+	{
+		CAPTURE(replaced);
+		Shipping shipping;
+		std::string id;
+		REQUIRE(shipping.Posts(6, 1'000, &id) == Result::Succeeded);
+		REQUIRE(shipping.BidsAt(id, shipping.kGus, "Company3", 450) == Result::Succeeded);
+		REQUIRE(shipping.BidsAt(id, shipping.kFay, "Company2", 450) == Result::Succeeded);
+		if (replaced)
+			REQUIRE(
+			    shipping.hosted.Run(shipping.kGus, Fr::kBid, Fr::Bid{id, "Company3", 450, 1}) ==
+			    Result::Succeeded);
+		shipping.hosted.FastForwardTo(shipping.FreightOf(id).bidClose + 1);
+		CHECK(shipping.FreightOf(id).carrierId == (replaced ? "Company2" : "Company3"));
+	}
 }
 
 

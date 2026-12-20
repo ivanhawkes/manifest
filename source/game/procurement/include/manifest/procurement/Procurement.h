@@ -201,6 +201,10 @@ inline constexpr std::string_view kTenders = "manifest.tenders";
 // Tendering. Queued and Cancelled ones wait.
 inline constexpr std::string_view kProjects = "manifest.projects";
 
+// The performance security on a winning total, a tender's or a freight contract's: procurement's rate
+// of it, to the basis point, rounded up.
+std::int64_t BondOf(const Content::ProcurementTuning &tuning, std::int64_t total);
+
 // The steps of whole days at the fixed step, rounded to the nearest, at least one.
 std::uint64_t Steps(std::uint32_t days, double fixedStep);
 

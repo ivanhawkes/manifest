@@ -11,6 +11,8 @@ manifest_add_module(procurement
 		include/manifest/procurement/Freight.h
 		include/manifest/procurement/Procurement.h
 	SOURCES
+		src/Auction.cpp
+		src/Auction.h
 		src/Freight.cpp
 		src/Procurement.cpp
 	TESTS

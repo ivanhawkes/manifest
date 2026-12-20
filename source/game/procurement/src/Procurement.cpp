@@ -1,5 +1,7 @@
 #include <manifest/procurement/Procurement.h>
 
+#include "Auction.h"
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -18,6 +20,7 @@
 #include <jettison/math/Integer.h>
 #include <jettison/profile/Profile.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/sim/Order.h>
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/config/SimulationConfig.h>
@@ -86,9 +89,7 @@ struct Rules
 	World::Identities *pIdentities{nullptr};
 	const Command::Requests *pRequests{nullptr};
 
-	// The bond's rate, in basis points of a winning total, and the most of a bid's total its influence
-	// can take off its score.
-	std::int64_t bondBps{0};
+	// The most of a bid's total its influence can take off its score, in basis points.
 	std::int64_t influenceShareBps{0};
 	Trade::Pricer pricer;
 	Content::ProcurementTuning tuning;
@@ -237,10 +238,15 @@ void Work(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Procurement.Work");
 	entt::registry &registry = world.Registry();
-	for (const auto [entity, project, stock] : registry.view<World::Project, World::Stock>().each())
+
+	// A head done makes the next project one under way, worked this step if it comes after it.
+	for (const entt::entity entity :
+	     Jettison::Sim::InEntityOrder<World::Project, World::Stock>(registry))
 	{
+		World::Project &project = registry.get<World::Project>(entity);
 		if (!UnderWay(project.phase))
 			continue;
+		World::Stock &stock = registry.get<World::Stock>(entity);
 		const Plan &plan = rules.plans.at(project.projectId);
 		const Region region = RegionOf(registry, rules, project);
 		if (project.phase == ProjectPhase::Tendering)
@@ -566,13 +572,6 @@ bool AiDeveloped(const entt::registry &registry, const Rules &rules, const std::
 }
 
 
-// The bond on a winning total: the rate's share of it, rounded up.
-std::int64_t BondOf(std::int64_t total, std::int64_t bps)
-{
-	return Jettison::Math::MulDiv(total, bps, Core::kWholeBps, Jettison::Math::Round::Up).value();
-}
-
-
 // A bid's score by kScoreVersion's terms, its region's corruption in basis points.
 std::int64_t Scored(const World::Bid &bid, std::int64_t corruptionBps, std::int64_t shareBps)
 {
@@ -601,61 +600,35 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 	              Core::kWholeBps)
 	        : 0;
 
-	// By score, then as the clean tender breaks ties; the companies differ, so the total never decides.
-	std::vector<
-	    std::tuple<std::int64_t, std::uint64_t, std::uint64_t, std::string, std::int64_t, entt::entity>>
-	    bids;
-	for (const auto [bid, placed] : registry.view<const World::Bid>().each())
-		if (placed.tenderId == id)
-			bids.emplace_back(
-			    Scored(placed, corruptionBps, rules.influenceShareBps), placed.step, placed.order,
-			    placed.companyId, placed.total, bid);
-	std::ranges::sort(bids);
-	World::Award award = bids.empty() ? World::Award::NoBids : World::Award::Unbonded;
-	std::optional<std::size_t> won;
-	for (std::size_t at = 0; at < bids.size() && !won; ++at)
-	{
-		const auto &[score, step, order, companyId, total, bid] = bids[at];
-		if (registry
-		        .get<const World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, companyId))
-		        .balance >= BondOf(total, rules.bondBps))
-		{
-			won = at;
-			award = at == 0 ? World::Award::Lowest : World::Award::PastUnbonded;
-		}
-	}
-	std::int64_t total = 0;
-	std::string companyId;
-	if (won)
-	{
-		total = std::get<4>(bids[*won]);
-		companyId = std::get<3>(bids[*won]);
-	}
-	for (const auto &each : bids)
-		rules.pIdentities->Destroy(registry, std::get<5>(each));
+	const Awarded awarded = CloseBids(
+	    registry, *rules.pIdentities, rules.tuning, id,
+	    [&](const World::Bid &bid) { return Scored(bid, corruptionBps, rules.influenceShareBps); });
 	World::Tender &tender = registry.get<World::Tender>(entity);
-	tender.award = award;
-	if (!won)
+	tender.award = awarded.award;
+	if (awarded.companyId.empty())
 	{
 		Close(world, rules, entity, TenderState::Unawarded);
 		return;
 	}
-	const std::int64_t bond = BondOf(total, rules.bondBps);
-	registry.get<World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, companyId)).balance -=
-	    bond;
+	registry.get<World::Account>(rules.pIdentities->Require(Kind::CompanyAccount, awarded.companyId))
+	    .balance -= awarded.bond;
 	world.Events().Emit(
 	    World::Activity{
-	        .what = "bond", .companyId = companyId, .placeId = tender.venueId, .credits = -bond});
+	        .what = "bond",
+	        .companyId = awarded.companyId,
+	        .placeId = tender.venueId,
+	        .credits = -awarded.bond});
 	const entt::entity held = rules.pIdentities->MustCreate(registry, Kind::BondAccount, id);
-	registry.emplace<World::Account>(held, bond);
+	registry.emplace<World::Account>(held, awarded.bond);
 	World::Account &reserved =
 	    registry.get<World::Account>(rules.pIdentities->Require(Kind::TenderAccount, id));
-	Credit(FundsOf(registry, rules, tender.regionId, tender.projectId), reserved.balance - total);
-	reserved.balance = total;
+	Credit(
+	    FundsOf(registry, rules, tender.regionId, tender.projectId), reserved.balance - awarded.total);
+	reserved.balance = awarded.total;
 	tender.state = TenderState::Awarded;
-	tender.companyId = companyId;
-	tender.price = total;
-	tender.bond = bond;
+	tender.companyId = awarded.companyId;
+	tender.price = awarded.total;
+	tender.bond = awarded.bond;
 	tender.deliveryClose = world.Clock().Step() + tender.deliveryDays * rules.stepsPerDay;
 }
 
@@ -693,27 +666,13 @@ void Settle(SimWorld &world, const Rules &rules, entt::entity entity)
 }
 
 
-// The company the actor is principal of, for its bids; none for a company the world does not have,
-// Result's UnknownTarget, or another's, NotAuthorised.
-Result Bidder(
-    const entt::registry &registry, const Rules &rules, const Actor &actor,
-    const std::string &companyId)
-{
-	const entt::entity company = rules.pIdentities->Find(Kind::Company, companyId);
-	if (company == entt::null)
-		return Result::UnknownTarget;
-	return registry.get<const World::Company>(company).principalId == actor.id ? Result::Succeeded
-	                                                                           : Result::NotAuthorised;
-}
-
-
 Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &bid)
 {
 	entt::registry &registry = world.Registry();
 	const entt::entity entity = rules.pIdentities->Find(Kind::Tender, bid.tenderId);
 	if (entity == entt::null)
 		return Result::UnknownTarget;
-	if (const Result bidder = Bidder(registry, rules, actor, bid.companyId);
+	if (const Result bidder = Bidder(registry, *rules.pIdentities, actor, bid.companyId);
 	    bidder != Result::Succeeded)
 		return bidder;
 	const World::Tender &tender = registry.get<const World::Tender>(entity);
@@ -724,20 +683,14 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 		return Result::InvalidPrice;
 	if (bid.influence > 0 && !AiRun(registry, rules, tender.regionId))
 		return Result::NotAuthorised;
-	const std::string id = World::BidId(bid.tenderId, bid.companyId);
-	const entt::entity placed = rules.pIdentities->Find(Kind::Bid, id);
-	World::Bid *pHeld = placed != entt::null ? &registry.get<World::Bid>(placed) : nullptr;
-	if (bid.revision != (pHeld != nullptr ? pHeld->revision : 0))
-		return Result::StaleRevision;
-	if (pHeld == nullptr)
-	{
-		std::uint32_t bids = 0;
-		for (const auto [other, each] : registry.view<const World::Bid>().each())
-			bids += each.tenderId == bid.tenderId ? 1 : 0;
-		if (bids >= rules.tuning.maxBids)
-			return Result::LimitReached;
-	}
-	const std::int64_t paid = pHeld != nullptr ? pHeld->influence : 0;
+	if (const Result may = MayBid(
+	        registry, *rules.pIdentities, rules.tuning.maxBids, bid.tenderId, bid.companyId,
+	        bid.revision);
+	    may != Result::Succeeded)
+		return may;
+	const entt::entity held =
+	    rules.pIdentities->Find(Kind::Bid, World::BidId(bid.tenderId, bid.companyId));
+	const std::int64_t paid = held != entt::null ? registry.get<const World::Bid>(held).influence : 0;
 	if (bid.influence > Core::kMaxCredits - paid)
 		return Result::InvalidPrice;
 	World::Account &account =
@@ -755,18 +708,14 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 		        .placeId = tender.regionId,
 		        .credits = -bid.influence});
 	}
-	const World::Bid accepted{
-	    bid.tenderId,
-	    bid.companyId,
-	    bid.total,
-	    pHeld != nullptr ? pHeld->revision + 1 : 1,
-	    now,
-	    rules.pRequests->RunningOrder(),
-	    paid + bid.influence};
-	if (pHeld != nullptr)
-		*pHeld = accepted;
-	else
-		registry.emplace<World::Bid>(rules.pIdentities->MustCreate(registry, Kind::Bid, id), accepted);
+	PlaceBid(
+	    registry, *rules.pIdentities,
+	    {.tenderId = bid.tenderId,
+	     .companyId = bid.companyId,
+	     .total = bid.total,
+	     .step = now,
+	     .order = rules.pRequests->RunningOrder(),
+	     .influence = bid.influence});
 	return Result::Succeeded;
 }
 
@@ -777,18 +726,13 @@ Result Withdraws(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	const entt::entity entity = rules.pIdentities->Find(Kind::Tender, withdraw.tenderId);
 	if (entity == entt::null)
 		return Result::UnknownTarget;
-	if (const Result bidder = Bidder(registry, rules, actor, withdraw.companyId);
+	if (const Result bidder = Bidder(registry, *rules.pIdentities, actor, withdraw.companyId);
 	    bidder != Result::Succeeded)
 		return bidder;
 	const World::Tender &tender = registry.get<const World::Tender>(entity);
 	if (tender.state != TenderState::Open || world.Clock().Step() >= tender.bidClose)
 		return Result::Closed;
-	const entt::entity placed =
-	    rules.pIdentities->Find(Kind::Bid, World::BidId(withdraw.tenderId, withdraw.companyId));
-	if (placed == entt::null)
-		return Result::UnknownTarget;
-	rules.pIdentities->Destroy(registry, placed);
-	return Result::Succeeded;
+	return WithdrawBid(registry, *rules.pIdentities, withdraw.tenderId, withdraw.companyId);
 }
 
 
@@ -814,7 +758,7 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	if (entity == entt::null || shipEntity == entt::null)
 		return Result::UnknownTarget;
 	const World::Ship &ship = registry.get<const World::Ship>(shipEntity);
-	if (const Result bidder = Bidder(registry, rules, actor, ship.companyId);
+	if (const Result bidder = Bidder(registry, *rules.pIdentities, actor, ship.companyId);
 	    bidder != Result::Succeeded)
 		return bidder;
 	World::Tender &tender = registry.get<World::Tender>(entity);
@@ -906,7 +850,7 @@ Result Abandons(SimWorld &world, const Rules &rules, const Actor &actor, const A
 	const World::Tender &tender = registry.get<const World::Tender>(entity);
 	if (tender.companyId.empty())
 		return Result::Closed;
-	if (const Result bidder = Bidder(registry, rules, actor, tender.companyId);
+	if (const Result bidder = Bidder(registry, *rules.pIdentities, actor, tender.companyId);
 	    bidder != Result::Succeeded)
 		return bidder;
 	if (tender.state != TenderState::Awarded || world.Clock().Step() >= tender.deliveryClose)
@@ -989,10 +933,8 @@ Result Publishes(SimWorld &world, const Rules &rules, const Actor &actor, const 
 // Cancels an open tender, its bids dropped and its budget returned.
 void Withdrawn(SimWorld &world, const Rules &rules, entt::entity entity)
 {
-	const std::string tenderId = world.Registry().get<const World::Identity>(entity).id;
-	for (const auto [bid, placed] : world.Registry().view<const World::Bid>().each())
-		if (placed.tenderId == tenderId)
-			rules.pIdentities->Destroy(world.Registry(), bid);
+	DropBids(
+	    world.Registry(), *rules.pIdentities, world.Registry().get<const World::Identity>(entity).id);
 	Close(world, rules, entity, TenderState::Cancelled);
 }
 
@@ -1411,7 +1353,6 @@ std::shared_ptr<Rules> MakeRules(
 	rules->pRequests = &requests;
 	rules->pricer = Trade::MakePricer(world, identities, content);
 	rules->tuning = content.tuning.procurement;
-	rules->bondBps = std::llround(content.tuning.procurement.performanceSecurityRate * Core::kWholeBps);
 	rules->influenceShareBps =
 	    std::llround(content.tuning.procurement.maxInfluenceShare * Core::kWholeBps);
 	const World::Periods periods =
@@ -1466,6 +1407,15 @@ std::shared_ptr<Rules> MakeRules(
 	return rules;
 }
 } // namespace
+
+
+std::int64_t BondOf(const Content::ProcurementTuning &tuning, std::int64_t total)
+{
+	return Jettison::Math::MulDiv(
+	           total, std::llround(tuning.performanceSecurityRate * Core::kWholeBps), Core::kWholeBps,
+	           Jettison::Math::Round::Up)
+	    .value();
+}
 
 
 std::uint64_t Steps(std::uint32_t days, double fixedStep)

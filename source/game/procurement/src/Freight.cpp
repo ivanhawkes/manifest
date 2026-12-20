@@ -1,8 +1,8 @@
 #include <manifest/procurement/Freight.h>
 
+#include "Auction.h"
+
 #include <algorithm>
-#include <cmath>
-#include <format>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -38,7 +38,6 @@ struct Rules
 	World::Identities *pIdentities{nullptr};
 	const Command::Requests *pRequests{nullptr};
 	Content::ProcurementTuning tuning;
-	std::int64_t bondBps{0};
 	std::uint64_t stepsPerDay{0};
 };
 
@@ -63,26 +62,6 @@ void Credit(std::int64_t &balance, std::int64_t amount)
 std::int64_t &BalanceOf(entt::registry &registry, const Rules &rules, Kind kind, const std::string &id)
 {
 	return registry.get<World::Account>(rules.pIdentities->Require(kind, id)).balance;
-}
-
-
-// The bond on a winning fee: the rate's share of it, rounded up.
-std::int64_t BondOf(std::int64_t fee, std::int64_t bps)
-{
-	return Jettison::Math::MulDiv(fee, bps, Core::kWholeBps, Jettison::Math::Round::Up).value();
-}
-
-
-// The company the actor is principal of: UnknownTarget for none, NotAuthorised for another's.
-Result Acts(
-    const entt::registry &registry, const Rules &rules, const Actor &actor,
-    const std::string &companyId)
-{
-	const entt::entity company = rules.pIdentities->Find(Kind::Company, companyId);
-	if (company == entt::null)
-		return Result::UnknownTarget;
-	return registry.get<const World::Company>(company).principalId == actor.id ? Result::Succeeded
-	                                                                           : Result::NotAuthorised;
 }
 
 
@@ -164,19 +143,6 @@ void Prune(SimWorld &world, const Rules &rules, const std::string &companyId)
 }
 
 
-// Drops a contract's bids.
-void DropBids(SimWorld &world, const Rules &rules, const std::string &id)
-{
-	entt::registry &registry = world.Registry();
-	std::vector<entt::entity> bids;
-	for (const auto [bid, placed] : registry.view<const World::Bid>().each())
-		if (placed.tenderId == id)
-			bids.push_back(bid);
-	for (const entt::entity bid : bids)
-		rules.pIdentities->Destroy(registry, bid);
-}
-
-
 // Ends an awarded contract: the bond's share of the totes undelivered, rounded down, forfeit to the
 // shipper as its compensation and the rest returned to the carrier, all of it once every tote is
 // delivered. Fulfilled then, in default otherwise.
@@ -221,33 +187,18 @@ void AwardAt(SimWorld &world, const Rules &rules, entt::entity entity)
 {
 	entt::registry &registry = world.Registry();
 	const std::string id = registry.get<const World::Identity>(entity).id;
-	std::vector<std::tuple<std::int64_t, std::uint64_t, std::uint64_t, std::string>> bids;
-	for (const auto [bid, placed] : registry.view<const World::Bid>().each())
-		if (placed.tenderId == id)
-			bids.emplace_back(placed.total, placed.step, placed.order, placed.companyId);
-	std::ranges::sort(bids);
-	World::Award award = bids.empty() ? World::Award::NoBids : World::Award::Unbonded;
-	std::optional<std::size_t> won;
-	for (std::size_t at = 0; at < bids.size() && !won; ++at)
-		if (BalanceOf(registry, rules, Kind::CompanyAccount, std::get<3>(bids[at])) >=
-		    BondOf(std::get<0>(bids[at]), rules.bondBps))
-		{
-			won = at;
-			award = at == 0 ? World::Award::Lowest : World::Award::PastUnbonded;
-		}
-	DropBids(world, rules, id);
+	const Procurement::Awarded awarded =
+	    Procurement::CloseBids(registry, *rules.pIdentities, rules.tuning, id, &World::Bid::total);
 	World::Freight &freight = registry.get<World::Freight>(entity);
-	freight.award = award;
-	if (!won)
+	freight.award = awarded.award;
+	if (awarded.companyId.empty())
 	{
 		const std::string shipper = freight.companyId;
 		Close(world, rules, entity, TenderState::Unawarded);
 		Prune(world, rules, shipper);
 		return;
 	}
-	const std::int64_t price = std::get<0>(bids[*won]);
-	const std::string &carrier = std::get<3>(bids[*won]);
-	const std::int64_t bond = BondOf(price, rules.bondBps);
+	const auto &[award, carrier, price, bond] = awarded;
 	BalanceOf(registry, rules, Kind::CompanyAccount, carrier) -= bond;
 	world.Events().Emit(
 	    World::Activity{
@@ -283,7 +234,8 @@ bool VenueOpen(const entt::registry &registry, const Rules &rules, const std::st
 Result Posts(SimWorld &world, const Rules &rules, const Actor &actor, const Post &post)
 {
 	entt::registry &registry = world.Registry();
-	if (const Result acts = Acts(registry, rules, actor, post.companyId); acts != Result::Succeeded)
+	if (const Result acts = Procurement::Bidder(registry, *rules.pIdentities, actor, post.companyId);
+	    acts != Result::Succeeded)
 		return acts;
 	const entt::entity broker = rules.pIdentities->Find(Kind::Broker, post.originId);
 	if (broker == entt::null || rules.pIdentities->Find(Kind::Broker, post.destinationId) == entt::null)
@@ -348,7 +300,8 @@ Result Cancels(SimWorld &world, const Rules &rules, const Actor &actor, const Ca
 	if (entity == entt::null)
 		return Result::UnknownTarget;
 	const World::Freight &freight = registry.get<const World::Freight>(entity);
-	if (const Result acts = Acts(registry, rules, actor, freight.companyId); acts != Result::Succeeded)
+	if (const Result acts = Procurement::Bidder(registry, *rules.pIdentities, actor, freight.companyId);
+	    acts != Result::Succeeded)
 		return acts;
 	if (freight.state != TenderState::Open || world.Clock().Step() >= freight.bidClose)
 		return Result::Closed;
@@ -358,7 +311,7 @@ Result Cancels(SimWorld &world, const Rules &rules, const Actor &actor, const Ca
 	        freight.originId, freight.itemId) < freight.totes)
 		return Result::CapacityExceeded;
 	const std::string shipper = freight.companyId;
-	DropBids(world, rules, cancel.freightId);
+	Procurement::DropBids(registry, *rules.pIdentities, cancel.freightId);
 	Close(world, rules, entity, TenderState::Cancelled);
 	Prune(world, rules, shipper);
 	return Result::Succeeded;
@@ -371,7 +324,8 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 	const entt::entity entity = rules.pIdentities->Find(Kind::Freight, bid.freightId);
 	if (entity == entt::null)
 		return Result::UnknownTarget;
-	if (const Result acts = Acts(registry, rules, actor, bid.companyId); acts != Result::Succeeded)
+	if (const Result acts = Procurement::Bidder(registry, *rules.pIdentities, actor, bid.companyId);
+	    acts != Result::Succeeded)
 		return acts;
 	const World::Freight &freight = registry.get<const World::Freight>(entity);
 	const std::uint64_t now = world.Clock().Step();
@@ -379,31 +333,18 @@ Result Bids(SimWorld &world, const Rules &rules, const Actor &actor, const Bid &
 		return Result::Closed;
 	if (bid.fee < 1 || bid.fee > freight.budget)
 		return Result::InvalidPrice;
-	const std::string id = World::BidId(bid.freightId, bid.companyId);
-	const entt::entity placed = rules.pIdentities->Find(Kind::Bid, id);
-	World::Bid *pHeld = placed != entt::null ? &registry.get<World::Bid>(placed) : nullptr;
-	if (bid.revision != (pHeld != nullptr ? pHeld->revision : 0))
-		return Result::StaleRevision;
-	if (pHeld == nullptr)
-	{
-		std::uint32_t bids = 0;
-		for (const auto [other, each] : registry.view<const World::Bid>().each())
-			bids += each.tenderId == bid.freightId ? 1 : 0;
-		if (bids >= rules.tuning.maxBids)
-			return Result::LimitReached;
-	}
-	const World::Bid accepted{
-	    bid.freightId,
-	    bid.companyId,
-	    bid.fee,
-	    pHeld != nullptr ? pHeld->revision + 1 : 1,
-	    now,
-	    rules.pRequests->RunningOrder(),
-	    0};
-	if (pHeld != nullptr)
-		*pHeld = accepted;
-	else
-		registry.emplace<World::Bid>(rules.pIdentities->MustCreate(registry, Kind::Bid, id), accepted);
+	if (const Result may = Procurement::MayBid(
+	        registry, *rules.pIdentities, rules.tuning.maxBids, bid.freightId, bid.companyId,
+	        bid.revision);
+	    may != Result::Succeeded)
+		return may;
+	Procurement::PlaceBid(
+	    registry, *rules.pIdentities,
+	    {.tenderId = bid.freightId,
+	     .companyId = bid.companyId,
+	     .total = bid.fee,
+	     .step = now,
+	     .order = rules.pRequests->RunningOrder()});
 	return Result::Succeeded;
 }
 
@@ -414,17 +355,15 @@ Result Withdraws(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	const entt::entity entity = rules.pIdentities->Find(Kind::Freight, withdraw.freightId);
 	if (entity == entt::null)
 		return Result::UnknownTarget;
-	if (const Result acts = Acts(registry, rules, actor, withdraw.companyId); acts != Result::Succeeded)
+	if (const Result acts =
+	        Procurement::Bidder(registry, *rules.pIdentities, actor, withdraw.companyId);
+	    acts != Result::Succeeded)
 		return acts;
 	const World::Freight &freight = registry.get<const World::Freight>(entity);
 	if (freight.state != TenderState::Open || world.Clock().Step() >= freight.bidClose)
 		return Result::Closed;
-	const entt::entity placed =
-	    rules.pIdentities->Find(Kind::Bid, World::BidId(withdraw.freightId, withdraw.companyId));
-	if (placed == entt::null)
-		return Result::UnknownTarget;
-	rules.pIdentities->Destroy(registry, placed);
-	return Result::Succeeded;
+	return Procurement::WithdrawBid(
+	    registry, *rules.pIdentities, withdraw.freightId, withdraw.companyId);
 }
 
 
@@ -440,7 +379,8 @@ Result Docked(
 	if (freightEntity == entt::null || shipEntity == entt::null)
 		return Result::UnknownTarget;
 	const World::Ship &ship = registry.get<const World::Ship>(shipEntity);
-	if (const Result acts = Acts(registry, rules, actor, ship.companyId); acts != Result::Succeeded)
+	if (const Result acts = Procurement::Bidder(registry, *rules.pIdentities, actor, ship.companyId);
+	    acts != Result::Succeeded)
 		return acts;
 	const World::Freight &freight = registry.get<const World::Freight>(freightEntity);
 	if (freight.state != TenderState::Awarded || world.Clock().Step() >= freight.deliveryClose)
@@ -541,7 +481,8 @@ Result Abandons(SimWorld &world, const Rules &rules, const Actor &actor, const A
 	const World::Freight &freight = registry.get<const World::Freight>(entity);
 	if (freight.carrierId.empty())
 		return Result::Closed;
-	if (const Result acts = Acts(registry, rules, actor, freight.carrierId); acts != Result::Succeeded)
+	if (const Result acts = Procurement::Bidder(registry, *rules.pIdentities, actor, freight.carrierId);
+	    acts != Result::Succeeded)
 		return acts;
 	if (freight.state != TenderState::Awarded || world.Clock().Step() >= freight.deliveryClose)
 		return Result::Closed;
@@ -653,7 +594,6 @@ void Register(
 	rules->pIdentities = &identities;
 	rules->pRequests = &requests;
 	rules->tuning = content.tuning.procurement;
-	rules->bondBps = std::llround(content.tuning.procurement.performanceSecurityRate * Core::kWholeBps);
 	rules->stepsPerDay =
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps;
 
