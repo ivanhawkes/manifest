@@ -259,6 +259,8 @@ Result Delivered(
 		return Result::Closed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
 	if (!Serving(registry, rules, record.dockedAt, extraction.regionId))
 		return Result::WrongVenue;
 
@@ -526,6 +528,8 @@ Result ColonySupplied(
 		return Result::Governed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
 	if (!Serving(registry, rules, record.dockedAt, colony.regionId))
 		return Result::WrongVenue;
 	if (founded)

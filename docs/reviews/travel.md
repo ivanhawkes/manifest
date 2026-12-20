@@ -10,6 +10,8 @@ carry goods without paying for their mass.
 
 ### 5. [bug] [high] Leaving through a gate built during play can abort the host
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/travel/src/Travel.cpp:160` (`SystemOf`), `:732` (`Near`), `:1315` (`Advance`)
   and `:2187` (`Plan`), and `source/game/space/src/Gates.cpp:173` (`AddSite`).
 - **Now:** A rival expedition creates a ring and saves its body in `GateSites`. A return journey can
@@ -27,6 +29,8 @@ carry goods without paying for their mass.
 
 ### 6. [bug] [high] Contract freight adds no mass to the ship that carries it
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/travel/src/Travel.cpp:2124` (`TonnesAboard`),
   `source/game/procurement/src/Freight.cpp:457` (`Collects`) and
   `source/game/world/src/State.cpp:858` (`Chartered`).
@@ -43,6 +47,8 @@ carry goods without paying for their mass.
 - **Effort:** medium, across world, travel and the freight tests.
 
 ### 7. [bug] [high] A ship can load cargo after paying for an empty departure
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/travel/src/Travel.cpp:980`, `:1051` (`Started`) and `:1296` (`Advance`),
   and `source/game/company/src/Company.cpp:756` (`Moved`) and `:926` (`Exchanged`).
@@ -63,6 +69,8 @@ carry goods without paying for their mass.
 
 ### 8. [bug] [medium] Changing a booking in flight can skip or double the docking fee
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/travel/src/Travel.cpp:870` (`Started`), `:1213` (`Ask`), `:1246` (`TakeDocking`),
   `:1640` (`BookingMade`) and `:1717` (`Cancelled`), and `source/game/world/src/World.cpp:338` (`Close`).
 - **Now:** Start booked and cancel during cruise. The cap comes back in full and an otherwise
@@ -80,6 +88,8 @@ carry goods without paying for their mass.
 
 ### 9. [bug] [medium] A paid visit can admit a second landing after the owner denies access
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/travel/src/Travel.cpp:101` (`Booked`), `:1246` (`TakeDocking`) and `:1857`
   (`Undocked`), `source/game/company/src/Company.cpp:1469` (`Sweep`) and
   `source/game/world/src/World.cpp:302` (`Admits`).
@@ -95,6 +105,8 @@ carry goods without paying for their mass.
 - **Effort:** small if settled on release, in travel and the hourly booking sweep.
 
 ### 10. [speed] [medium] Clearing searches every platform before checking whether it is near
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/travel/src/Travel.cpp:1334` (`Advance`) and `:2172` (`StationOf`),
   and `source/game/content/src/Content.cpp:2388` (`FindVenue`).

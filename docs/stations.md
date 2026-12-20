@@ -158,7 +158,8 @@ Every venue posts its own `World::Fees`, starting at the defaults in `balance.ya
 
 A journey is refused `InsufficientFunds` unless the company's account holds the destination's
 docking fee and the ship's arrears together. As it starts, the journey pays the docking fee to the
-destination and the arrears to the venue the ship leaves.
+destination and the arrears to the venue the ship leaves; a booked ship's is paid as it docks
+([private-port bookings](#private-port-bookings)).
 
 The default class fees rise with berth area, 1.25 credits a square metre to dock and a fifth of that
 an hour, from the shuttle's 60 and 12 to the titan's 495,000 and 99,000; a connected occupant adds 2
@@ -264,8 +265,14 @@ from the ledger, so it pays once. `Manifest.Travel.CancelBooking` closes an open
 docking fee, and its booking takes the fee it was accepted at as it docks. Each hour docked there, the
 berth system takes the booking's `perHour` from what it holds instead of the venue's posted fees,
 added to a job's lot as any berth fee; once its hours are served it closes and later hours are
-charged as posted. An open booking past its arrival window closes `Missed`, and one whose ship has
-left closes `Served`, as an hour ends.
+charged as posted. It closes `Served` as the ship's berth is released, so a return is a new visit; an
+open booking past its arrival window closes `Missed` as an hour ends.
+
+**One docking fee a visit.** The journey keeps the fee posted as it started and whether it was paid
+(`World::Journey::docking`, `dockingPaid`). A ship that set out booked and lost its booking on the way,
+cancelled or missed, pays that fee as it docks, and owes as arrears what its company lacks. One booked
+after it set out has the fee it paid credited against the booking's, so a priority booking takes only
+the premium.
 
 **The owner's queue.** The docks rank a station's queue by the game's rule: a booked ship on its visit
 before any other, the priority class first, then by the step each was accepted and the lower ship

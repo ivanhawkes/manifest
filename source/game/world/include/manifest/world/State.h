@@ -490,6 +490,11 @@ struct Journey
 	bool override{false};
 	std::int64_t fine{0};
 
+	// The destination's docking fee for its ship, as posted when it started, at least 0, and whether
+	// its company has paid it: not yet for a ship booked there, whose booking pays its own as it docks.
+	std::int64_t docking{0};
+	bool dockingPaid{false};
+
 	// The stargate it makes for next, in the system its ship is in (L08); empty once that is its
 	// destination's.
 	std::string gate{};

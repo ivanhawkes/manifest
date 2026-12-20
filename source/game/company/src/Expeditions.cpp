@@ -268,6 +268,8 @@ Result Delivered(
 		return Result::Closed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
 	if (record.dockedAt != expedition.venueId)
 		return Result::WrongVenue;
 
@@ -422,6 +424,8 @@ Result Hauled(
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
 	const Content::VenueDefinition *pVenue = Content::FindVenue(rules.content, record.dockedAt);
 	const Space::Galaxy &galaxy = rules.content.galaxy;
 	const int found = pVenue ? galaxy.Find(pVenue->systemId) : -1;

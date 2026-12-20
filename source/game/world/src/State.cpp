@@ -240,8 +240,8 @@ std::optional<std::string> Broken(const Journey &journey)
 	for (const double paid : {journey.paid.reactionMass, journey.paid.pellets})
 		if (!std::isfinite(paid) || paid < 0.0)
 			return "a journey's fuel paid is less than nothing, or no number";
-	if (journey.fine < 0)
-		return "a journey's fine is less than nothing";
+	if (journey.fine < 0 || journey.docking < 0)
+		return "a journey's fine or docking fee is less than nothing";
 	return std::nullopt;
 }
 
@@ -1053,6 +1053,8 @@ void RegisterTypes()
 		    .Field<&Journey::paid>("paid", kSaved)
 		    .Field<&Journey::override>("override", kSaved)
 		    .Field<&Journey::fine>("fine", kSaved)
+		    .Field<&Journey::docking>("docking", kSaved)
+		    .Field<&Journey::dockingPaid>("dockingPaid", kSaved)
 		    .Field<&Journey::gate>("gate", kSaved)
 		    .Field<&Journey::route>("route", kSaved);
 		RegisterType<Holding>("Manifest.World.Holding")

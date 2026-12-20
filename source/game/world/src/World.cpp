@@ -222,6 +222,13 @@ bool Owns(
 }
 
 
+bool SettingOut(const entt::registry &registry, entt::entity ship)
+{
+	const auto *pJourney = registry.try_get<const Journey>(ship);
+	return pJourney && pJourney->leg == Leg::Departing;
+}
+
+
 std::size_t GovernedBy(
     const entt::registry &registry, const Identities &identities, std::string_view principalId)
 {

@@ -120,7 +120,9 @@ As the journey starts, the company pays the destination's docking fee for the sh
 [fee class](glossary.md#fee-class) to the destination venue's account, unless the ship holds a
 [booking](glossary.md#booking) there, which takes its own as the ship docks. It pays any arrears to the
 venue the ship is leaving, and the arrears are cleared ([stations](stations.md) owns fees and
-arrears). A command of an earlier version than 3 is refused as one of no registered version is.
+arrears). The ship was weighed and its fuel paid for as it stood, so from then until its berth is
+released every dockside command on it (loading, deliveries, freight, upgrades, a tank exchange) is
+refused `Travelling` (`World::SettingOut`). A command of an earlier version than 3 is refused as one of no registered version is.
 
 ### The burn
 

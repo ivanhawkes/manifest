@@ -761,6 +761,8 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 	const entt::entity company = rules.identities.Find(Kind::Company, ship.companyId);
 	if (ship.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, shipEntity))
+		return Result::Travelling;
 	if (ship.dockedAt != move.venueId)
 		return Result::WrongVenue;
 	const auto item = rules.items.find(move.itemId);
@@ -930,6 +932,8 @@ Result Exchanged(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	const World::Ship &record = registry.get<World::Ship>(ship);
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
 	const std::string &venueId = record.dockedAt;
 	const std::string &oxygen = rules.content.tuning.lifeSupport.oxygenItemId;
 	const auto venue =
@@ -1152,6 +1156,8 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 	const World::Ship &ship = registry.get<World::Ship>(shipEntity);
 	if (ship.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, shipEntity))
+		return Result::Travelling;
 	if (upgrade.tier == 0)
 		return Result::InvalidQuantity;
 
@@ -1461,8 +1467,8 @@ void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
 }
 
 
-// The open bookings, in their ships' entity order, that the hour closes (L04): one whose arrival window
-// has passed with no visit, Missed, and one whose ship has left the venue it docked at, Served.
+// The open bookings, in their ships' entity order, whose arrival window has passed with no visit,
+// closed Missed as the hour ends (L04).
 void Sweep(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -1472,10 +1478,6 @@ void Sweep(SimWorld &world, const Rules &rules)
 		const World::Booking &booking = registry.get<const World::Booking>(ship);
 		if (booking.state == World::BookingState::Accepted && now > booking.arriveBy)
 			World::Close(world, rules.identities, ship, World::BookingOutcome::Missed);
-		else if (
-		    booking.state == World::BookingState::Visit && booking.docked &&
-		    registry.get<const World::Ship>(ship).dockedAt != booking.venueId)
-			World::Close(world, rules.identities, ship, World::BookingOutcome::Served);
 	}
 }
 

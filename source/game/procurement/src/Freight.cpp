@@ -449,6 +449,8 @@ Result Docked(
 		return Result::NotAuthorised;
 	if (ship.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, shipEntity))
+		return Result::Travelling;
 	return ship.dockedAt == (atOrigin ? freight.originId : freight.destinationId) ? Result::Succeeded
 	                                                                              : Result::WrongVenue;
 }

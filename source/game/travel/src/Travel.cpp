@@ -822,6 +822,18 @@ void PayArrears(SimWorld &world, const Rules &rules, entt::entity ship, World::A
 }
 
 
+// Credits more owed by the ship to the venue it is docked at, its arrears begun at the step where it
+// had none.
+void Owe(entt::registry &registry, entt::entity ship, std::int64_t credits, std::uint64_t step)
+{
+	const auto *pArrears = registry.try_get<const World::Arrears>(ship);
+	const World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
+	registry.emplace_or_replace<World::Arrears>(
+	    ship, Jettison::Math::SaturatingAdd(arrears.owed, credits), arrears.carry,
+	    pArrears ? arrears.since : step);
+}
+
+
 // The ship's damage bill moved into its arrears at the venue it is docked at, which begin now if it
 // owed none (D-156), so they are held, accrue and are seized for as any other. A ship not docked keeps
 // it.
@@ -830,11 +842,7 @@ void SettleDamage(entt::registry &registry, entt::entity ship, std::uint64_t ste
 	const auto *pDamage = registry.try_get<const World::Damage>(ship);
 	if (!pDamage || registry.get<const World::Ship>(ship).dockedAt.empty())
 		return;
-	const auto *pArrears = registry.try_get<const World::Arrears>(ship);
-	const World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
-	registry.emplace_or_replace<World::Arrears>(
-	    ship, Jettison::Math::SaturatingAdd(arrears.owed, pDamage->bill), arrears.carry,
-	    pArrears ? arrears.since : step);
+	Owe(registry, ship, pDamage->bill, step);
 	registry.remove<World::Damage>(ship);
 }
 
@@ -878,7 +886,8 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	    registry.get<World::Fees>(rules.identities.Require(Kind::Market, travel.venueId)),
 	    Content::FeeClass(rules.content, record.hullId));
 	JETTISON_VERIFY(pFees != nullptr);
-	const std::int64_t fee = Booked(registry, ship, travel.venueId) ? 0 : pFees->docking;
+	const bool booked = Booked(registry, ship, travel.venueId) != nullptr;
+	const std::int64_t fee = booked ? 0 : pFees->docking;
 	const auto *pArrears = registry.try_get<World::Arrears>(ship);
 	const std::int64_t owed = pArrears ? pArrears->owed : 0;
 	std::optional<Overridden> overridden;
@@ -1067,7 +1076,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		route.push_back(jump.gate);
 	registry.emplace_or_replace<World::Journey>(
 	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burned, travel.override, fine,
-	    jumps.empty() ? std::string{} : target, std::move(route));
+	    pFees->docking, !booked, jumps.empty() ? std::string{} : target, std::move(route));
 	return Result::Succeeded;
 }
 
@@ -1255,19 +1264,61 @@ void Ask(
 }
 
 
-// The booked ship docked: its booking's docking fee taken from what it holds, to the venue (L04).
-void TakeDocking(SimWorld &world, const Rules &rules, entt::entity ship, const std::string &venueId)
+// The visit's one docking fee, to the venue, as the ship docks (L04): its booking's from what that
+// holds, less what its journey paid as it started; or, for one that started booked and lost its booking
+// on the way, the fee posted then, from its company, what that lacks owed there.
+void TakeDocking(SimWorld &world, const Rules &rules, entt::entity ship, World::Journey &journey)
 {
 	entt::registry &registry = world.Registry();
-	World::Booking *pBooking = Booked(registry, ship, venueId);
-	if (!pBooking || pBooking->state != World::BookingState::Visit || pBooking->docked)
+	World::Booking *pBooking = Booked(registry, ship, journey.venueId);
+	if (pBooking && pBooking->state != World::BookingState::Visit)
+		pBooking = nullptr;
+	if (!pBooking && journey.dockingPaid)
 		return;
 	World::Account &venue =
-	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, venueId));
-	const std::int64_t paid = std::min(pBooking->docking, Core::kMaxCredits - venue.balance);
-	venue.balance += paid;
-	pBooking->taken += paid;
-	pBooking->docked = true;
+	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, journey.venueId));
+	const std::int64_t room = Core::kMaxCredits - venue.balance;
+	if (pBooking)
+	{
+		const std::int64_t credited = journey.dockingPaid ? journey.docking : 0;
+		const std::int64_t paid =
+		    std::min(std::max(pBooking->docking - credited, std::int64_t{0}), room);
+		venue.balance += paid;
+		pBooking->taken += paid;
+		pBooking->docked = true;
+	}
+	else
+	{
+		const std::string &companyId = registry.get<const World::Ship>(ship).companyId;
+		World::Account &account =
+		    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, companyId));
+		const std::int64_t paid = std::min({journey.docking, account.balance, room});
+		account.balance -= paid;
+		venue.balance += paid;
+		if (paid > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "docking",
+			        .companyId = companyId,
+			        .shipId = registry.get<const World::Identity>(ship).id,
+			        .placeId = journey.venueId,
+			        .credits = -paid});
+		if (paid < journey.docking)
+			Owe(registry, ship, journey.docking - paid, world.Clock().Step());
+	}
+	journey.dockingPaid = true;
+}
+
+
+// The ship's berth released: it is docked nowhere, and a booked visit there has been served (L04).
+void Released(SimWorld &world, const Rules &rules, entt::entity ship)
+{
+	entt::registry &registry = world.Registry();
+	World::Ship &record = registry.get<World::Ship>(ship);
+	if (const World::Booking *pBooking = Booked(registry, ship, record.dockedAt);
+	    pBooking && pBooking->docked)
+		World::Close(world, rules.identities, ship, World::BookingOutcome::Served);
+	record.dockedAt.clear();
 }
 
 
@@ -1306,7 +1357,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				if (docking && docking->stage != Dock::Stage::Leaving)
 					Fail(journey, Failure::DepartureRefused);
 				else
-					record.dockedAt.clear();
+					Released(world, rules, ship);
 			}
 			return;
 		}
@@ -1342,11 +1393,14 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 			const Content::ScenarioDefinition &scenario = Content::SelectedScenario(rules.content);
 			for (const Content::VenueDefinition &venue : scenario.venues)
 			{
-				// A port site no company has built has no station to clear (L05).
+				// Its station looked up only once it is near, the lookup visiting every platform; a
+				// port site no company has built has none to clear (L05).
 				const int body = venue.systemId == system->name ? system->Find(venue.venueId) : -1;
-				const entt::entity reached = rules.fleet.StationOf(registry, venue.venueId);
-				if (body < 0 || reached == entt::null ||
+				if (body < 0 ||
 				    !Space::WithinReach(*system, bodies, static_cast<std::size_t>(body), at))
+					continue;
+				const entt::entity reached = rules.fleet.StationOf(registry, venue.venueId);
+				if (reached == entt::null)
 					continue;
 				if (registry.all_of<Ai::Destination>(ship))
 					return;
@@ -1401,7 +1455,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				record.dockedAt = journey.venueId;
 				journey.leg = Leg::Arrived;
 				SettleDamage(registry, ship, world.Clock().Step());
-				TakeDocking(world, rules, ship, journey.venueId);
+				TakeDocking(world, rules, ship, journey);
 			}
 			else if (
 			    visiting && docking->stage == Dock::Stage::Queued &&
@@ -1867,7 +1921,7 @@ Result Undocked(SimWorld &world, const Rules &rules, const Actor &actor, const U
 	        .companyId = record.companyId,
 	        .shipId = undock.shipId,
 	        .placeId = record.dockedAt});
-	record.dockedAt.clear();
+	Released(world, rules, ship);
 	return Result::Succeeded;
 }
 

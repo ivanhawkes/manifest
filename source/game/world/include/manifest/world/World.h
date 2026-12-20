@@ -47,6 +47,10 @@ bool Owns(
     const entt::registry &registry, const Identities &identities, std::string_view principalId,
     entt::entity ship);
 
+// Whether a docked ship is setting out: its journey accepted this step, weighed and paid for as the
+// ship stood then, and its berth not yet released. Its hold and fittings are closed until it is.
+bool SettingOut(const entt::registry &registry, entt::entity ship);
+
 // The regions whose governor the principal directs, its colonies' puppet governments aside (L87).
 std::size_t GovernedBy(
     const entt::registry &registry, const Identities &identities, std::string_view principalId);

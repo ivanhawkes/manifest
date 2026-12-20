@@ -824,6 +824,8 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 		return Result::NotAuthorised;
 	if (ship.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, shipEntity))
+		return Result::Travelling;
 	if (ship.dockedAt != tender.venueId)
 		return Result::WrongVenue;
 	World::Cargo &cargo = registry.get<World::Cargo>(shipEntity);

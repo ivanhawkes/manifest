@@ -521,6 +521,8 @@ Result Delivered(
 		return Result::Closed;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
+	if (World::SettingOut(registry, ship))
+		return Result::Travelling;
 	const Content::VenueDefinition *pAt = Content::FindVenue(rules.content, record.dockedAt);
 	if (!pAt || !pAt->site.empty() ||
 	    std::ranges::find(pAt->regions, pSite->site, &Content::RegionSelection::regionId) ==

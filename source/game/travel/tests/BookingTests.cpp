@@ -238,6 +238,25 @@ struct Hosted
 	}
 
 
+	// The venue's posted docking fee for the starter hull.
+	std::int64_t PostedDocking(std::string_view venueId = kDyflinn) const
+	{
+		const World::ClassFees *pFees = World::Find(
+		    world.Registry().get<World::Fees>(Find(Kind::Market, std::string{venueId})),
+		    Manifest::Content::FeeClass(services.fleet.Content(), "HullLoneTraderStarter"));
+		REQUIRE(pFees != nullptr);
+		return pFees->docking;
+	}
+
+
+	void StepTo(const std::string &shipId, Leg leg)
+	{
+		for (std::uint64_t step = 0; step < kJourneySteps && Journey(shipId).leg != leg; ++step)
+			Step();
+		REQUIRE(Journey(shipId).leg == leg);
+	}
+
+
 	std::int64_t &Takings()
 	{
 		return world.Registry()
@@ -385,9 +404,12 @@ TEST_CASE("An owner's terms apply to later requests only, and an accepted bookin
 	CHECK(hosted.Booking("Ship1").taken == price.docking + price.perHour);
 	CHECK(hosted.Balance("Company1") == before);
 
-	// She leaves: the booking closes served, the rest of its cap returned to her, as Jorvik charges
-	// her hour there.
+	// She leaves: the booking closes served as her berth is released, the rest of its cap returned to
+	// her, and Jorvik charges her docking and her hour there.
 	REQUIRE(hosted.Go(kAda, "Ship1", kJorvik) == Result::Succeeded);
+	CHECK(
+	    hosted.Balance("Company1") ==
+	    before - hosted.PostedDocking(kJorvik) + price.cap - hosted.Booking("Ship1").taken);
 	hosted.RunJourney("Ship1");
 	const std::int64_t home = hosted.Balance("Company1") - hosted.HourAt(kJorvik, "Ship1");
 	hosted.PassHour();
@@ -395,7 +417,7 @@ TEST_CASE("An owner's terms apply to later requests only, and an accepted bookin
 	CHECK(closed.state == BookingState::Closed);
 	CHECK(closed.outcome == BookingOutcome::Served);
 	CHECK(closed.taken == price.docking + price.perHour * closed.served);
-	CHECK(hosted.Balance("Company1") == home + price.cap - closed.taken);
+	CHECK(hosted.Balance("Company1") == home);
 }
 
 
@@ -530,6 +552,150 @@ TEST_CASE("A booking closes cancelled, missed, refused or timed out, each its wh
 		CHECK(hosted.Balance("Company1") == adas);
 		const auto *pDocking = hosted.world.Registry().try_get<Dock::Docking>(hosted.Ship("Ship1"));
 		CHECK((pDocking == nullptr || pDocking->stage != Dock::Stage::Queued));
+	}
+}
+
+
+TEST_CASE("A ship setting out takes nothing more aboard that step, and one loaded first flies with it")
+{
+	// Both requests run in one step, in the order sent, before the docks release the ship.
+	const auto both = [](bool loadFirst)
+	{
+		Hosted hosted;
+		entt::registry &registry = hosted.world.Registry();
+		registry.get<World::Stock>(hosted.Find(Kind::Company, "Company1")).holdings = {
+		    {std::string{kJorvik}, "ItemCopper", 5, 0}};
+		registry.get<World::LifeSupport>(hosted.Ship("Ship1")).tanks.front() = 0.0;
+		Manifest::Command::Requests &requests = hosted.services.requests;
+		const auto go = [&]
+		{
+			return requests
+			    .Submit(
+			        hosted.world, kAda, Travel::kTravel, Travel::kVersion,
+			        Travel::Travel{"Ship1", std::string{kDyflinn}})
+			    .sequence;
+		};
+		const auto load = [&]
+		{
+			return requests
+			    .Submit(
+			        hosted.world, kAda, Company::kLoad, Company::kVersion,
+			        Company::Move{"Ship1", std::string{kJorvik}, "ItemCopper", 2})
+			    .sequence;
+		};
+		const std::uint64_t first = loadFirst ? load() : go();
+		const std::uint64_t second = loadFirst ? go() : load();
+		const std::uint64_t exchange = requests
+		                                   .Submit(
+		                                       hosted.world, kAda, Company::kExchange,
+		                                       Company::kVersion, Company::Service{"Ship1"})
+		                                   .sequence;
+		hosted.Step();
+		CHECK(requests.Outcome(kAda, first)->result == Result::Succeeded);
+		CHECK(
+		    requests.Outcome(kAda, second)->result ==
+		    (loadFirst ? Result::Succeeded : Result::Travelling));
+		CHECK(requests.Outcome(kAda, exchange)->result == Result::Travelling);
+		CHECK(
+		    World::Carried(registry.get<World::Cargo>(hosted.Ship("Ship1"))) == (loadFirst ? 2u : 0u));
+	};
+	both(true);
+	both(false);
+}
+
+
+TEST_CASE("A visit pays one docking fee, whatever becomes of its booking on the way")
+{
+	Hosted hosted;
+	const std::int64_t adas = hosted.Balance("Company1");
+	const std::int64_t posted = hosted.PostedDocking();
+	REQUIRE(posted > 0);
+	const auto setOut = [&]
+	{
+		REQUIRE(hosted.Go(kAda, "Ship1") == Result::Succeeded);
+		hosted.StepTo("Ship1", Leg::Cruising);
+	};
+	const auto book = [&](PriorityClass priority)
+	{ REQUIRE(hosted.Book(kAda, hosted.Quoted("Ship1", priority)) == Result::Succeeded); };
+	const auto arrive = [&]
+	{
+		hosted.RunJourney("Ship1");
+		REQUIRE(hosted.Journey("Ship1").leg == Leg::Arrived);
+	};
+	SUBCASE("Cancelled, it pays the fee posted as it set out, the same from a save")
+	{
+		book(PriorityClass::Standard);
+		setOut();
+		REQUIRE(hosted.Cancel(kAda, "Ship1") == Result::Succeeded);
+		REQUIRE(hosted.Balance("Company1") == adas);
+		Hosted loaded;
+		loaded.world.Load(hosted.world.Save());
+		arrive();
+		loaded.RunJourney("Ship1");
+		CHECK(hosted.Balance("Company1") == adas - posted);
+		CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	}
+	SUBCASE("Missed, it pays as one unbooked")
+	{
+		book(PriorityClass::Standard);
+		setOut();
+
+		// Fixture bootstrap: its arrival window's end brought to now, rather than a week's cruise.
+		hosted.Booking("Ship1").arriveBy = hosted.world.Clock().Step();
+		arrive();
+		CHECK(hosted.Booking("Ship1").outcome == BookingOutcome::Missed);
+		CHECK(hosted.Balance("Company1") == adas - posted);
+	}
+	SUBCASE("Cancelled by a company that cannot pay, it owes the fee there")
+	{
+		book(PriorityClass::Standard);
+		setOut();
+		REQUIRE(hosted.Cancel(kAda, "Ship1") == Result::Succeeded);
+		hosted.Balance("Company1") = posted - 1;
+		arrive();
+		CHECK(hosted.Balance("Company1") == 0);
+		const auto *pArrears = hosted.world.Registry().try_get<World::Arrears>(hosted.Ship("Ship1"));
+		REQUIRE(pArrears != nullptr);
+		CHECK(pArrears->owed == 1);
+		CHECK(pArrears->since + 1 == hosted.world.Clock().Step());
+	}
+	SUBCASE("Booked on the way, the fee it paid is credited to the booking")
+	{
+		setOut();
+		REQUIRE(hosted.Balance("Company1") == adas - posted);
+		book(PriorityClass::Priority);
+		arrive();
+		const World::Booking &booking = hosted.Booking("Ship1");
+		CHECK(booking.docked);
+		CHECK(booking.docking > posted);
+		CHECK(booking.taken == booking.docking - posted);
+	}
+}
+
+
+TEST_CASE("A booked visit ends as its ship leaves, and a return is asked for as any other's")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Book(kAda, hosted.Quoted("Ship1")) == Result::Succeeded);
+	REQUIRE(hosted.Go(kAda, "Ship1") == Result::Succeeded);
+	hosted.RunJourney("Ship1");
+	REQUIRE(hosted.Booking("Ship1").docked);
+	SUBCASE("Lifted by its pilot, and denied since")
+	{
+		REQUIRE(hosted.SetTerms(0, {"Company1"}) == Result::Succeeded);
+		REQUIRE(
+		    hosted.Run(kAda, Travel::kHelm, Travel::kHelmVersion, Travel::Helm{"Ship1", true}) ==
+		    Result::Succeeded);
+		REQUIRE(
+		    hosted.Run(kAda, Travel::kUndock, Travel::kHelmVersion, Travel::Undock{"Ship1"}) ==
+		    Result::Succeeded);
+		CHECK(hosted.Booking("Ship1").outcome == BookingOutcome::Served);
+		CHECK(hosted.Go(kAda, "Ship1") == Result::NotAuthorised);
+	}
+	SUBCASE("Setting out on a journey")
+	{
+		REQUIRE(hosted.Go(kAda, "Ship1", kJorvik) == Result::Succeeded);
+		CHECK(hosted.Booking("Ship1").outcome == BookingOutcome::Served);
 	}
 }
 
