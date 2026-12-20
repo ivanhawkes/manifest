@@ -1,81 +1,73 @@
 # Review: progression
 
-Reviewed at `875b53b`, 2026-12-11, by Sol at high effort.
+Reviewed at `40a81d22`, 2026-12-20, by Sol 6.2 at high effort.
 
-The shipped tree is consistent, and the sandbox suite covers spending, tier limits and rival choices. The
-most valuable change is to validate all the prerequisites of each skill together, so authors find impossible
-branches before play.
+The shipped graph validates and the purchase checks protect the tier and point balance. The most
+worthwhile change is to tell the developer which branches an irrevocable rival choice has closed.
 
 ## Findings
 
-### 1. [bug] [medium] Validation accepts branches that require mutually exclusive skills
+### 4. [bug] [medium] A rival choice leaves its blocked branches looking reachable
 
-- **Where:** `source/game/progression/src/ProgressionManager.cpp:162` (`Validate`), `:249`
-  (`IsNodeLockedOut`) and `:308` (`TryUpgrade`). The whole tree and each mode go through `Build` at
-  `source/game/content/src/Content.cpp:292` and `:1324`.
-- **Now:** `Validate` compares a node's exclusive group only with each immediate prerequisite's group.
-  Add Cargo Insurance as a prerequisite of Fencing Network and the tree still loads. Insurance needs Trade
-  Tribunal, which needs Admiralty Warrant. Buying the warrant permanently blocks Fencing Network. A skill
-  outside the group is also impossible if two branches require different members of the same group.
-  The shipped links are in `data/skill-tree/trade.yaml:39` and `:56` and `data/skill-tree/law.yaml:59`.
-- **Better:** After checking links and cycles, walk each skill's prerequisite closure including the skill
-  itself. Track one distinct skill per exclusive group and report the first conflict with the group and
-  both skill IDs. Cover a rival reached through a chain and a skill that joins two rival paths. Allow
-  two paths to share the same prerequisite and keep each rival on its own otherwise reachable branch.
-- **Checked:** The locked `manifest-validate` accepted `indirect-rival` and `joined-rivals` under
-  `build/reviews/modules/progression/` and refused the `direct-rival` control. Traced the purchase guard
-  and checked that each shipped skill's prerequisite closure is consistent. The case at
-  `source/game/progression/tests/ProgressionTests.cpp:115` covers a direct rival only.
-- **Effort:** medium, in the graph validator, progression tests and a content overlay test.
-- **Fixed 2026-12-11** (`ValidateSkillGraph` walks each skill's prerequisites depth first and refuses a skill whose closure, itself included, reaches two members of one exclusive group, at the skill that joins them, with tests for a chained rival, a joining skill, shared prerequisites and a content overlay).
+- **Where:** `source/game/progression/src/ProgressionManager.cpp:188` (`IsNodeLockedOut`), `:221`
+  (`TryUpgrade`) and `:288` (`Describe`), called by `source/tools/console/ManifestConsole.cpp:1164`
+  and `:1182` (`skills` and `upgrade`).
+- **Now:** Buy Standing Among The Crews, then Docking Licence. Cargo Insurance still looks like an
+  ordinary unbought skill. An upgrade asks for Trade Tribunal, which in turn asks for Admiralty
+  Warrant. The warrant is already locked for the rest of the session. Only the warrant's line
+  shows the lock, so working out why the branch is closed takes several lookups.
+- **Better:** Use the prerequisite walk's required rival members to check a node against the chosen
+  member of each group. Share that check between `Describe` and `TryUpgrade`. Name the required skill
+  and the rival that closes the branch, while keeping an unmet but reachable prerequisite as a
+  separate refusal. Test both outcomes on the shipped insurance branch.
+- **Checked:** Traced the shipped links in `data/skill-tree/trade.yaml:39` and
+  `data/skill-tree/law.yaml:59` and `:74` through both console handlers. The data test at
+  `source/test/DataTests.cpp:822` buys the warrant and checks the direct rivals and the winning branch.
+- **Effort:** medium, in the sandbox's graph, purchase and display paths, with a console or data test.
 
-### 2. [structure] [medium] Content rebuilds the skill graph to recover error locations
+### 5. [resilience] [medium] Rival conflict errors omit the links that introduced the conflict
 
-- **Where:** `source/game/progression/src/ProgressionManager.cpp:85`, `:140` and `:162` (`RegisterNode`,
-  `Build`, `Validate`) and `source/game/content/src/Content.cpp:251` (`CheckSkills`). `Checker::Require`
-  attaches a single record's path and layers at `source/game/content/src/Content.cpp:128`.
-- **Now:** Content repeats the skill ID, tier cap, tier cost and prerequisite checks to attach the file
-  and field. The cost rules already differ: `CheckSkills` requires one point, and `RegisterNode` accepts
-  zero. For failures reported by `Build`, content computes prerequisite closures and builds them again
-  to guess which file to blame. A cycle can be reported against a base file while the overlay that added
-  the closing link is absent from the diagnostic.
-- **Better:** Give progression one graph validator that returns the offending input record and field,
-  with the participating records for cycles and conflicts. Let content map those records to paths and
-  layers, keeping registry-name, age and effect checks at that boundary and preserving the authored
-  minimum cost of one. Use the same validator to build the sandbox tree and validate mode selections.
-  Make single-node registration private and exercise its checks through `Build`.
-- **Checked:** The `cycle-origin` scratch overlay made Habitat Domes require Closed Life Support Loop.
-  `manifest-validate` found the cycle and named only `skill-habitat-closed-loop.yaml` and its `manifest`
-  layer. The existing content test at `source/game/content/tests/ContentTests.cpp:597` checks the first
-  record named in a cycle. Searching `RegisterNode` in both trees found only `Build` and the unit tests.
-- **Effort:** medium, across progression, content's error reporting and their suites.
-- **Fixed 2026-12-11** (`ValidateSkillGraph` returns the offending record, field and every record behind it, `Build` uses it and `RegisterNode` and `Validate` are gone, and `CheckSkills` keeps only the age, registry-name, effect, grid and one-point cost checks and names each record of a cycle or conflict with its layers).
+- **Where:** `source/game/progression/src/ProgressionManager.cpp:33` and `:70` (`GraphWalk::rivals`
+  and `Walk`), and `source/game/content/src/Content.cpp:286` (`CheckSkills`).
+- **Now:** The walk retains only the rival reached for each group. Content can give layers for the
+  skill where the paths join and the two rivals. For example, an overlay making Docking Licence
+  require Standing Among The Crews would invalidate Cargo Insurance, whose other path needs the
+  warrant via the tribunal. The error would name three untouched records and omit the licence's patch.
+- **Better:** Keep the next prerequisite on each path to a rival. On conflict, follow both paths
+  from the joining skill and return their records in path order, deduplicated for the list of
+  layers. Add an overlay test where the changed link sits between the join and a rival.
+- **Checked:** The locked validator refused the existing `indirect-rival` overlay and named fencing
+  and the warrant, omitting the intervening insurance and tribunal. The current overlay test at
+  `source/game/content/tests/ContentTests.cpp:688` changes the joining skill itself. The licence
+  example was traced through `data/skill-tree/trade.yaml:25` and `:39`.
+- **Effort:** medium, in the graph diagnostic and its content overlay test.
 
-### 3. [dry] [medium] The sandbox checks every successful purchase twice
+### 6. [dry] [medium] Content repeats prerequisite checks and builds a throwaway sandbox tree
 
-- **Where:** `source/game/progression/src/ProgressionManager.cpp:268`, `:308` and `:357`
-  (`UpgradeBlockReason` and both `TryUpgrade` overloads). The live caller is `CommandUpgrade` at
-  `source/tools/console/ManifestConsole.cpp:950`.
-- **Now:** The two paths repeat the node, tier, rival, prerequisite and funds checks. The console invokes
-  the text overload, which runs both copies every time a purchase succeeds. A change to one copy can
-  alter which refusal the player sees or cause the two entry points to disagree.
-- **Better:** Evaluate an upgrade once. Have `TryUpgrade` return the outcome and the detail needed to
-  explain a refusal, such as the first missing prerequisite. Debit and raise the tier after the check
-  succeeds. Use that outcome for the console message and the tests, and remove `UpgradeBlockReason`
-  and the generic `DescribeUpgradeResult` fallback from the public API.
-- **Checked:** Searched `TryUpgrade`, `UpgradeBlockReason` and `DescribeUpgradeResult` in Manifest and
-  Jettison. The latter two have only local and test callers, and the enum overload's external callers
-  are in `source/test/DataTests.cpp:818`. Neither kanban has work depending on the extra entry points.
-- **Effort:** small, in progression, the console command and the progression and data suites.
-- **Fixed 2026-12-11** (`TryUpgrade` checks once and returns an `UpgradeOutcome` of the result and the refusal's reason, which the console prints, and `UpgradeBlockReason`, the text overload and `DescribeUpgradeResult` are gone).
+- **Where:** `source/game/content/src/Content.cpp:280` and `:1570` (`CheckSkills` and
+  `CheckGameModes`), and `source/game/progression/src/ProgressionManager.cpp:111` and `:143`
+  (`ValidateSkillGraph` and `Build`).
+- **Now:** Content checks every prerequisite ID with the registry and then the graph validator checks
+  it again. Both report the same field and missing ID. Mode validation also resolves the mode's goods
+  and constructs a progression manager, although it only needs to check the selected skill graph.
+- **Better:** Let the graph validator handle missing prerequisite IDs for the whole set and for mode
+  selections. Use the same skill resolution for mode validation and load, and call the validator
+  directly for the mode. Keep the registry's ID-to-filename rule and content's one-point minimum.
+- **Checked:** `LoadDefinitions` at `source/game/content/src/Definitions.cpp:700` already enforces
+  the filename rule for skills. Followed the two link checks and the temporary manager in
+  `CheckGameModes`. The tests at `source/game/content/tests/ContentTests.cpp:659` and `:697` cover
+  an unknown skill and a mode leaving out a known prerequisite. Searches in both trees found
+  no other production caller that constructs a manager for validation alone.
+- **Effort:** small, in content's skill resolution and mode error reporting.
 
 ## Looked at and sound
 
-- The locked `clang-debug` build and `progression` suite passed. The suite ran 13 cases and 90 assertions.
-- Sorted skill IDs give stable display and cycle paths. Tests cover resource debits, unchanged state on a
-  refused purchase and continued upgrades for the chosen rival.
-- A console reload builds a fresh tree before replacing the session
-  (`source/tools/console/ManifestConsole.cpp:698`). The console tests cover a failed reload with a
-  purchased tier and spent resources.
-- Cycle text uses the pinned SDK's `Core::Join`. `company` checks a ship's fitted set with its own hull
-  and effect constraints at `source/game/company/src/Company.cpp:175`.
+- The locked `clang-debug` build passed, including validation of all three scenarios from the staged
+  directory and pack. CTest at `-j 24` passed `progression` (16 cases, 97 assertions), `content`,
+  `console` and `data`.
+- The locked validator refused both the existing indirect and joined rival overlays. It also
+  named the layer on the record that closed the earlier habitat cycle.
+- One purchase path checks the tier cap, prerequisites and resources before changing the state.
+  The suite covers refusals leaving the balance alone and a chosen rival taking its next tier.
+- Display order is stable. The console suite confirms a failed reload preserves a spent resource
+  pool and the generated world.
