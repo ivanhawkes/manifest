@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -67,4 +68,9 @@ struct Response
 
 // The response as HTTP/1.1 sends it, the connection closed after it.
 std::string FormatResponse(const Response &response);
+
+// Writes the response to the socket whole. One that cannot be written, its client gone, say, gets a
+// line of the log, with its status and why and never its body, which may hold a token.
+void SendResponse(
+    int descriptor, const Response &response, const std::function<void(std::string_view)> &log);
 } // namespace Manifest::Discord

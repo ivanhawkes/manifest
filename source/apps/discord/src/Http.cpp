@@ -1,10 +1,14 @@
 #include <manifest/discord/Http.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <format>
 #include <regex>
 #include <utility>
 
+#include <sys/socket.h>
+
+#include <jettison/core/Descriptor.h>
 #include <jettison/core/Text.h>
 
 namespace Manifest::Discord
@@ -133,5 +137,25 @@ std::string FormatResponse(const Response &response)
 	    "HTTP/1.1 {} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n"
 	    "Connection: close\r\n\r\n{}",
 	    response.status, Reason(response.status), response.body.size(), response.body);
+}
+
+
+void SendResponse(
+    int descriptor, const Response &response, const std::function<void(std::string_view)> &log)
+{
+	const std::string bytes = FormatResponse(response);
+	std::string_view left{bytes};
+	while (!left.empty())
+	{
+		const ssize_t sent = ::send(descriptor, left.data(), left.size(), MSG_NOSIGNAL);
+		if (sent < 0 && errno == EINTR)
+			continue;
+		if (sent < 0)
+			return log(
+			    std::format(
+			        "a reply of status {} was not sent: {}", response.status,
+			        Jettison::Core::ErrnoText()));
+		left.remove_prefix(static_cast<std::size_t>(sent));
+	}
 }
 } // namespace Manifest::Discord

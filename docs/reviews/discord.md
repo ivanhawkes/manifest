@@ -9,6 +9,8 @@ renewal replacing a working token once Discord can no longer deliver the new one
 
 ### 3. [bug] [high] A queued renewal can replace a player's token after Discord's reply deadline
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/discord/main.cpp:162-196` (`Answer`),
   `source/apps/discord/src/Interactions.cpp:423-439` (`Endpoint::Answer`) and
   `source/game/remote/src/Tokens.cpp:102-121` (`EditTokens`).
@@ -28,6 +30,8 @@ renewal replacing a working token once Discord can no longer deliver the new one
 
 ### 4. [resilience] [medium] A failed reply write leaves only a successful issue in the log
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/discord/main.cpp:148-158,196` (`Send`, `Answer`) and
   `source/apps/discord/src/Interactions.cpp:428-439` (`Endpoint::Answer`).
 - **Now:** Once the file is written, the endpoint logs issuance. If the proxy resets the connection
@@ -43,6 +47,8 @@ renewal replacing a working token once Discord can no longer deliver the new one
 
 ### 5. [bug] [medium] An IPv4-mapped proxy setting puts all clients under one request limit
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/discord/main.cpp:106-118` (`PeerOf`) and
   `source/apps/discord/src/Interactions.cpp:84-96,270-271,282-299` (`Address`, `Endpoint::Screen`).
 - **Now:** A valid proxy setting of `::ffff:192.0.2.1` keeps its prefix. The same socket peer becomes
@@ -56,6 +62,8 @@ renewal replacing a working token once Discord can no longer deliver the new one
 - **Effort:** Small, in the two address conversions and the proxy test.
 
 ### 6. [tests] [medium] Renewal tests would miss an account lookup by username
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/apps/discord/tests/DiscordTests.cpp:348-369` (renewal) and
   `source/apps/discord/src/Interactions.cpp:220-240` (`Join`).

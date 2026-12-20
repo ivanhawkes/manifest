@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -56,6 +57,11 @@ struct Settings
 };
 
 inline constexpr std::size_t kMaxWelcomeBytes = 1'000;
+
+// How long after a request came its token may still be issued: Discord gives the reply up three seconds
+// after it posts, and the member's old token is gone by then, so the rest is for the file's write and
+// the reply.
+inline constexpr std::chrono::milliseconds kIssueWithin{2'000};
 
 // A reply that its member alone sees, its content as it is, UTF-8 and all, a JSON string.
 Response Reply(std::string_view content);
@@ -118,23 +124,26 @@ class Endpoint
 	// The request's answer: 401 unless its signature, of its timestamp and body, is the application's,
 	// the timestamp within kSignatureAgeSeconds of now and the same request not answered before; only
 	// then is the body parsed. A PING is answered PONG and /join as Join does, in a reply its member
-	// alone sees; another interaction is 400.
-	Response Handle(const RequestHead &head, std::string_view body, std::int64_t now);
+	// alone sees; another interaction is 400. A token is issued by the time given or not at all, the
+	// account as it was.
+	Response Handle(
+	    const RequestHead &head, std::string_view body, std::int64_t now,
+	    std::chrono::steady_clock::time_point issueBy);
 
 	static constexpr std::int64_t kSignatureAgeSeconds = 300;
 
   private:
 	bool Verify(const RequestHead &head, std::string_view body, std::int64_t now);
-	Response Answer(const YAML::Node &interaction, std::int64_t now);
+	Response Answer(
+	    const YAML::Node &interaction, std::int64_t now, std::chrono::steady_clock::time_point issueBy);
 
 	Settings m_settings;
 	std::filesystem::path m_tokens;
 	std::function<void(std::string_view)> m_log;
 	Jettison::Vfs::PackKey m_publicKey{};
 
-	// Guards the limits and the requests answered; m_accounts, the edits of the token file.
+	// Guards the limits and the requests answered.
 	std::mutex m_mutex;
-	std::mutex m_accounts;
 	RateLimit m_requests;
 	RateLimit m_joins;
 	std::unordered_map<std::string, std::int64_t> m_answered;

@@ -1,16 +1,23 @@
 #include "TestHelpers.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <variant>
 #include <vector>
 
 #include <doctest/doctest.h>
 #include <sodium.h>
+#include <sys/socket.h>
+
+#include <jettison/core/Descriptor.h>
+#include <jettison/core/FileLock.h>
 
 #include <manifest/discord/Http.h>
 #include <manifest/discord/Interactions.h>
@@ -124,6 +131,13 @@ std::optional<std::string> TokenIn(const Response &response)
 	if (open == std::string::npos || close == std::string::npos)
 		return std::nullopt;
 	return content->substr(open + 1, close - open - 1);
+}
+
+
+// The request answered as one that has just come.
+Response Ask(Endpoint &endpoint, const RequestHead &head, std::string_view body, std::int64_t now)
+{
+	return endpoint.Handle(head, body, now, std::chrono::steady_clock::now() + kIssueWithin);
 }
 
 
@@ -262,33 +276,33 @@ TEST_CASE("only a request the application signed, lately and once, is answered")
 	    SettingsOf(signer), tokens.Path(), [&](std::string_view line) { log.emplace_back(line); }};
 
 	const std::string ping = R"({"type":1})";
-	const Response pong = endpoint.Handle(signer.Head(ping), ping, kNow);
+	const Response pong = Ask(endpoint, signer.Head(ping), ping, kNow);
 	CHECK(pong.status == kOk);
 	CHECK(pong.body == R"({"type":1})");
 	// The same request again is a replay.
-	CHECK(endpoint.Handle(signer.Head(ping), ping, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, signer.Head(ping), ping, kNow).status == kUnauthorized);
 
 	const std::string other = R"({"type": 1, "id": "2"})";
-	CHECK(endpoint.Handle(signer.Head(other), other + " ", kNow).status == kUnauthorized);
-	CHECK(endpoint.Handle(signer.Head(other, kNow - 301), other, kNow).status == kUnauthorized);
-	CHECK(endpoint.Handle(signer.Head(other, kNow + 301), other, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, signer.Head(other), other + " ", kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, signer.Head(other, kNow - 301), other, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, signer.Head(other, kNow + 301), other, kNow).status == kUnauthorized);
 	RequestHead bad = signer.Head(other);
 	bad.signature[0] = bad.signature[0] == 'a' ? 'b' : 'a';
-	CHECK(endpoint.Handle(bad, other, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, bad, other, kNow).status == kUnauthorized);
 	bad = signer.Head(other);
 	bad.signature += "00";
-	CHECK(endpoint.Handle(bad, other, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, bad, other, kNow).status == kUnauthorized);
 	bad = signer.Head(other);
 	bad.timestamp = "+" + bad.timestamp;
-	CHECK(endpoint.Handle(bad, other, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, bad, other, kNow).status == kUnauthorized);
 	// Another application's signature.
 	const Signer stranger;
-	CHECK(endpoint.Handle(stranger.Head(other), other, kNow).status == kUnauthorized);
-	CHECK(endpoint.Handle(signer.Head(other, kNow + 1), other, kNow).status == kOk);
+	CHECK(Ask(endpoint, stranger.Head(other), other, kNow).status == kUnauthorized);
+	CHECK(Ask(endpoint, signer.Head(other, kNow + 1), other, kNow).status == kOk);
 
 	// Signed, but no interaction the endpoint knows.
 	for (const std::string body : {R"([1, 2])", R"({"type": 3})", R"({"type": "two"})", "{"})
-		CHECK(endpoint.Handle(signer.Head(body), body, kNow).status == kBadRequest);
+		CHECK(Ask(endpoint, signer.Head(body), body, kNow).status == kBadRequest);
 }
 
 
@@ -325,6 +339,20 @@ TEST_CASE("the requests a client sends are limited, the proxy's by the address i
 	CHECK(endpoint.Screen(head, "10.0.0.1", kNow)->status == kBadRequest);
 	head.forwardedFor = "１９２.0.2.9";
 	CHECK(endpoint.Screen(head, "10.0.0.1", kNow)->status == kBadRequest);
+
+	// The proxy, its socket's peer and a client it names are the same written as IPv4 or mapped into
+	// IPv6: each client still has its own allowance, and one client one.
+	Settings settings = SettingsOf(signer);
+	settings.proxy = "::ffff:192.0.2.1";
+	Endpoint mapped{settings, tokens.Path(), [](std::string_view) {}};
+	head.forwardedFor = "198.51.100.1";
+	for (int request = 0; request < 30; ++request)
+		CHECK(mapped.Screen(head, "192.0.2.1", kNow) == std::nullopt);
+	head.forwardedFor = "::ffff:198.51.100.1";
+	REQUIRE(mapped.Screen(head, "::ffff:192.0.2.1", kNow).has_value());
+	CHECK(mapped.Screen(head, "::ffff:192.0.2.1", kNow)->status == kTooManyRequests);
+	head.forwardedFor = "198.51.100.2";
+	CHECK(mapped.Screen(head, "192.0.2.1", kNow) == std::nullopt);
 }
 
 
@@ -341,7 +369,7 @@ TEST_CASE("a member with the role joins with their email, and is issued a new to
 	const auto send = [&](const std::string &body)
 	{
 		const std::int64_t at = now++;
-		return endpoint.Handle(signer.Head(body, at), body, at);
+		return Ask(endpoint, signer.Head(body, at), body, at);
 	};
 
 	const std::string ada = "53908232506183680";
@@ -374,6 +402,88 @@ TEST_CASE("a member with the role joins with their email, and is issued a new to
 	          ->starts_with("You have asked to join often"));
 	now += 600;
 	CHECK(TokenIn(send(JoinBody(ada, "ada.l", Quoted(kRole)))).has_value());
+
+	// Renamed since, the member is still the account of their Discord ID, and another member who has
+	// taken the old name is not.
+	const std::optional<std::string> renamed = TokenIn(send(JoinBody(ada, "ada.new", Quoted(kRole))));
+	REQUIRE(renamed.has_value());
+	const auto resolved = [&]
+	{ return Manifest::Remote::Resolve(Manifest::Remote::ReadTokens(tokens.Path()), *renamed); };
+	REQUIRE(resolved().has_value());
+	CHECK(resolved()->id == "ada.l");
+	CHECK(resolved()->email == "ada@example.org");
+	const Response other =
+	    send(JoinBody("53908232506183681", "ada.l", Quoted(kRole), EmailOption("eve@example.org")));
+	CHECK_FALSE(TokenIn(other).has_value());
+	CHECK(Content(other)->starts_with("The name ada.l is taken"));
+	CHECK(resolved().has_value());
+}
+
+
+TEST_CASE("a join that cannot be answered in Discord's time issues nothing, and the old token stays")
+{
+	const Signer signer;
+	const Manifest::Test::TempFile tokens{"", ".tokens.yaml"};
+	Manifest::Remote::TokenFile file;
+	const std::array<std::string, 2> old{
+	    Join(file, "1", "ada", "ada@example.org"), Join(file, "2", "bea", "bea@example.org")};
+	Manifest::Remote::WriteTokens(tokens.Path(), file);
+	Endpoint endpoint{SettingsOf(signer), tokens.Path(), [](std::string_view) {}};
+	const auto join = [&](std::string_view user, std::chrono::milliseconds within)
+	{
+		const std::string body = JoinBody(user, "renamed", Quoted(kRole));
+		return Content(endpoint.Handle(
+		                   signer.Head(body), body, kNow, std::chrono::steady_clock::now() + within))
+		    .value_or("(none)");
+	};
+	const auto kept = [&]
+	{
+		const Manifest::Remote::TokenFile now = Manifest::Remote::ReadTokens(tokens.Path());
+		for (const std::string &token : old)
+			CHECK(Manifest::Remote::Resolve(now, token).has_value());
+	};
+	constexpr std::string_view kBusy = "The server cannot make your account just now";
+
+	// Two at once while the operator's tool holds the file: both give up in their own time, the second
+	// not waiting the first's out before its own.
+	std::filesystem::path lockPath = tokens.Path();
+	lockPath += ".lock";
+	{
+		const auto lock = Jettison::Core::FileLock::TryAcquire(lockPath);
+		REQUIRE(lock.has_value());
+		std::array<std::string, 2> replies;
+		{
+			const std::jthread first{[&] { replies[0] = join("1", std::chrono::milliseconds{100}); }};
+			const std::jthread second{[&] { replies[1] = join("2", std::chrono::milliseconds{100}); }};
+		}
+		for (const std::string &reply : replies)
+			CHECK(reply.starts_with(kBusy));
+		kept();
+	}
+
+	// The file free again, but the time gone.
+	const std::string late = JoinBody("1", "ada.late", Quoted(kRole));
+	CHECK(Content(endpoint.Handle(signer.Head(late), late, kNow, std::chrono::steady_clock::now()))
+	          .value_or("(none)")
+	          .starts_with(kBusy));
+	kept();
+}
+
+
+TEST_CASE("a reply its client is no longer there for is logged once, with its status and not its text")
+{
+	std::array<int, 2> ends{};
+	REQUIRE(::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, ends.data()) == 0);
+	const Jettison::Core::UniqueDescriptor ours{ends[0]};
+	{
+		const Jettison::Core::UniqueDescriptor gone{ends[1]};
+	}
+	std::vector<std::string> log;
+	SendResponse(
+	    ours.Get(), Reply("a token: secret"), [&](std::string_view line) { log.emplace_back(line); });
+	REQUIRE(log.size() == 1);
+	CHECK(log.front().starts_with("a reply of status 200 was not sent: "));
+	CHECK(log.front().find("secret") == std::string::npos);
 }
 
 
@@ -402,7 +512,7 @@ TEST_CASE(
 	const auto reply = [&](const std::string &body)
 	{
 		const std::int64_t at = now++;
-		return Content(endpoint.Handle(signer.Head(body, at), body, at)).value_or("(none)");
+		return Content(Ask(endpoint, signer.Head(body, at), body, at)).value_or("(none)");
 	};
 	std::int64_t members = 0;
 	const auto member = [&] { return std::format("1000000000000{:05}", ++members); };
@@ -428,7 +538,7 @@ TEST_CASE(
 	CHECK(reply(unknown) == "Manifest knows /join alone.");
 	// A member's ID not of its form is no interaction of Discord's.
 	const std::string body = JoinBody("12ab", "bea", Quoted(kRole), email);
-	CHECK(endpoint.Handle(signer.Head(body, now), body, now).status == kBadRequest);
+	CHECK(Ask(endpoint, signer.Head(body, now), body, now).status == kBadRequest);
 	CHECK(Manifest::Remote::ReadTokens(tokens.Path()).tokens.empty());
 }
 

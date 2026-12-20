@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -28,7 +29,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *pData, std::size_t siz
 	}
 	const std::string_view body =
 	    end == std::string_view::npos ? std::string_view{} : request.substr(end + 4, kMaxBodyBytes);
-	harness.Check(harness.Get().Handle(*pHead, body, now));
-	harness.Check(harness.Get().Handle(harness.Signed(*pHead, body, now), body, now));
+	harness.Check(
+	    harness.Get().Handle(*pHead, body, now, std::chrono::steady_clock::now() + kIssueWithin));
+	harness.Check(harness.Get().Handle(
+	    harness.Signed(*pHead, body, now), body, now, std::chrono::steady_clock::now() + kIssueWithin));
 	return 0;
 }

@@ -80,7 +80,12 @@ bool IsUsername(std::string_view text)
 }
 
 
-// A numeric IPv4 or IPv6 address, written as inet_ntop writes it, or none.
+// How inet_ntop writes an IPv4 address mapped into IPv6, as an IPv6 socket has its IPv4 clients.
+constexpr std::string_view kMappedPrefix = "::ffff:";
+
+
+// A numeric IPv4 or IPv6 address, written as inet_ntop writes it, a mapped IPv4 one as itself, or none:
+// the one form the settings, a socket's peers and the proxy's clients are compared in.
 std::optional<std::string> Address(std::string_view text)
 {
 	static const std::regex pattern{"[0-9A-Fa-f:.]{2,45}"};
@@ -92,7 +97,12 @@ std::optional<std::string> Address(std::string_view text)
 	for (const int family : {AF_INET, AF_INET6})
 		if (inet_pton(family, written.c_str(), bytes.data()) == 1 &&
 		    inet_ntop(family, bytes.data(), canonical.data(), canonical.size()) != nullptr)
-			return std::string{canonical.data()};
+		{
+			std::string address{canonical.data()};
+			if (address.starts_with(kMappedPrefix) && address.find('.') != std::string::npos)
+				address.erase(0, kMappedPrefix.size());
+			return address;
+		}
 	return std::nullopt;
 }
 
@@ -279,8 +289,8 @@ std::optional<Response> Endpoint::Screen(
 {
 	if (head.target != m_settings.path)
 		return Response{kNotFound};
-	std::string client{peer};
-	if (!m_settings.proxy.empty() && peer == m_settings.proxy && !head.forwardedFor.empty())
+	std::string client = Address(peer).value_or(std::string{peer});
+	if (!m_settings.proxy.empty() && client == m_settings.proxy && !head.forwardedFor.empty())
 	{
 		// The proxy adds the address it was reached from last.
 		const std::size_t comma = head.forwardedFor.rfind(',');
@@ -339,7 +349,9 @@ bool Endpoint::Verify(const RequestHead &head, std::string_view body, std::int64
 }
 
 
-Response Endpoint::Handle(const RequestHead &head, std::string_view body, std::int64_t now)
+Response Endpoint::Handle(
+    const RequestHead &head, std::string_view body, std::int64_t now,
+    std::chrono::steady_clock::time_point issueBy)
 {
 	if (!Verify(head, body, now))
 	{
@@ -355,7 +367,7 @@ Response Endpoint::Handle(const RequestHead &head, std::string_view body, std::i
 		if (type == kPing)
 			return Response{kOk, std::format(R"({{"type":{}}})", kPong)};
 		if (type == kApplicationCommand)
-			return Answer(interaction, now);
+			return Answer(interaction, now, issueBy);
 	}
 	catch (const YAML::Exception &)
 	{
@@ -365,7 +377,8 @@ Response Endpoint::Handle(const RequestHead &head, std::string_view body, std::i
 }
 
 
-Response Endpoint::Answer(const YAML::Node &interaction, std::int64_t now)
+Response Endpoint::Answer(
+    const YAML::Node &interaction, std::int64_t now, std::chrono::steady_clock::time_point issueBy)
 {
 	static const std::regex name{"[a-z_]{1,32}"};
 	static const std::regex email{"[!-~]{1,254}"};
@@ -422,13 +435,18 @@ Response Endpoint::Answer(const YAML::Node &interaction, std::int64_t now)
 	const std::string who = std::format("{} ({})", username.Scalar(), *id);
 	try
 	{
+		// The file's lock holds off this process's other joins as it does the operator's tools.
 		std::string token;
-		{
-			const std::scoped_lock lock{m_accounts};
-			Remote::EditTokens(
-			    m_tokens,
-			    [&](Remote::TokenFile &file) { token = Join(file, *id, username.Scalar(), given); });
-		}
+		Remote::EditTokens(
+		    m_tokens,
+		    [&](Remote::TokenFile &file)
+		    {
+			    if (std::chrono::steady_clock::now() >= issueBy)
+				    throw std::runtime_error{"no time is left to reply"};
+			    token = Join(file, *id, username.Scalar(), given);
+		    },
+		    std::chrono::duration_cast<std::chrono::milliseconds>(
+		        issueBy - std::chrono::steady_clock::now()));
 		m_log(std::format("issued a token to {}", who));
 		std::string content = std::format(
 		    "Your Manifest token, which you alone see here: keep it secret.\n`{}`\nIt replaces any "

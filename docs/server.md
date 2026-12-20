@@ -611,9 +611,13 @@ can before it knows the request is Discord's:
 - **The fields it uses:** each bounded and matched whole by a pattern of ASCII alone: Discord IDs are
   digits, the username Discord's own form (`[a-z0-9_.]{2,32}`), the email as the accounts take it.
   What else Discord sends, a display name in any script, say, is not read.
+- **The time:** Discord gives a reply up after three seconds, so a token is issued within two of the
+  request's start or not at all: past them, waiting for the accounts while the operator's tools or other
+  joins change them, say, the member is told to try later and keeps the token they had. A reply that
+  cannot be sent is logged with its status and why.
 - **The limits:** 30 requests a minute from a client, counted before the body is read; behind the
   proxy, the client is the last address the proxy added to `X-Forwarded-For`, which the endpoint
-  trusts from the proxy's address alone. Three joins a member in ten minutes. Sixteen connections at
+  trusts from the proxy's address alone; an IPv4 address mapped into IPv6 counts as the IPv4 one. Three joins a member in ten minutes. Sixteen connections at
   once, a seventeenth closed unread, each given five seconds for its request. Every table it keeps is
   bounded, so a flood of addresses or requests cannot grow it.
 
@@ -859,7 +863,7 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
     `ServerList`, `ReadServers`, `PinnedKey`.
 - `source/apps/discord`: `manifest-discord` and its module, on `remote`, libsodium and yaml-cpp.
   - `include/manifest/discord/Http.h`: `ParseHead`, `RequestHead`, `Refusal`, `Response`,
-    `FormatResponse`, and the bounds.
+    `FormatResponse`, `SendResponse`, and the bounds.
   - `include/manifest/discord/Interactions.h`: `Settings`, `ReadSettings`, `CheckSettings`, `RateLimit`,
     `Join`, `Endpoint` (`Screen`, `Handle`).
   - `main.cpp`: the socket, a thread a connection.
@@ -878,8 +882,8 @@ clients](kanban/03-done/foundation/p2-ft-n03-several-clients-and-reconnects.md).
   every request answered, each reconnected, and the status line naming their sessions and traffic);
   `cli_serve_missing_tokens`, `cli_serve_no_home`, `token_no_home`, `token_revoke_none`,
   `token_no_arguments`; the `discord` suite (`source/apps/discord/tests/DiscordTests.cpp`: heads within
-  and past their bounds, settings of their form, signatures, replays, the limits, and joins made, renewed
-  and refused) and `discord_smoke` (`source/apps/discord/discord-smoke.sh`: the socket's refusals, its
+  and past their bounds, settings of their form, signatures, replays, the limits, joins made, renewed
+  and refused, one out of time issuing nothing, and a reply that cannot be sent) and `discord_smoke` (`source/apps/discord/discord-smoke.sh`: the socket's refusals, its
   connections at once, an idle one timed out and a client's limit), and its fuzz targets' seed replays
   `fuzz_discord_request` and `fuzz_discord_interaction`, in the `clang-fuzz` tree; the `console` suite's connect case; the graphical client's `client_model`
   server case and `client_serve` (`source/apps/client/client-serve.sh`).

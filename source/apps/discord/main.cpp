@@ -48,9 +48,6 @@ constexpr std::size_t kChunkBytes = 4'096;
 // The blank line that ends a head.
 constexpr std::string_view kHeadEnd = "\r\n\r\n";
 
-// An IPv4 client of an IPv6 socket, written as its IPv4 address.
-constexpr std::string_view kMappedPrefix = "::ffff:";
-
 
 void Log(std::string_view line)
 {
@@ -112,10 +109,7 @@ std::string PeerOf(const sockaddr_storage &address)
 	        : static_cast<const void *>(&reinterpret_cast<const sockaddr_in6 &>(address).sin6_addr);
 	if (inet_ntop(address.ss_family, pBytes, text.data(), text.size()) == nullptr)
 		return {};
-	std::string peer{text.data()};
-	if (peer.starts_with(kMappedPrefix) && peer.find('.') != std::string::npos)
-		peer.erase(0, kMappedPrefix.size());
-	return peer;
+	return text.data();
 }
 
 
@@ -145,23 +139,10 @@ bool ReadTo(
 }
 
 
-void Send(int descriptor, const Response &response)
-{
-	const std::string bytes = FormatResponse(response);
-	std::string_view left{bytes};
-	while (!left.empty())
-	{
-		const ssize_t sent = ::send(descriptor, left.data(), left.size(), MSG_NOSIGNAL);
-		if (sent <= 0)
-			return;
-		left.remove_prefix(static_cast<std::size_t>(sent));
-	}
-}
-
-
 void Answer(int descriptor, const std::string &peer, Endpoint &endpoint)
 {
-	const auto deadline = std::chrono::steady_clock::now() + kConnectionSeconds;
+	const auto started = std::chrono::steady_clock::now();
+	const auto deadline = started + kConnectionSeconds;
 	const auto now = []
 	{
 		return std::chrono::duration_cast<std::chrono::seconds>(
@@ -176,24 +157,24 @@ void Answer(int descriptor, const std::string &peer, Endpoint &endpoint)
 	while ((end = text.find(kHeadEnd)) == std::string::npos)
 	{
 		if (text.size() > kMaxHeadBytes + kHeadEnd.size())
-			return Send(descriptor, {kHeadersTooLarge});
+			return SendResponse(descriptor, {kHeadersTooLarge}, Log);
 		if (!ReadTo(descriptor, text, text.size() + 1, most, deadline))
-			return Send(descriptor, {kRequestTimeout});
+			return SendResponse(descriptor, {kRequestTimeout}, Log);
 	}
 	const std::variant<RequestHead, Refusal> parsed = ParseHead(std::string_view{text}.substr(0, end));
 	if (const auto *pRefusal = std::get_if<Refusal>(&parsed))
-		return Send(descriptor, {pRefusal->status});
+		return SendResponse(descriptor, {pRefusal->status}, Log);
 	const auto &head = std::get<RequestHead>(parsed);
 	if (std::optional<Response> refused = endpoint.Screen(head, peer, now()))
-		return Send(descriptor, *refused);
+		return SendResponse(descriptor, *refused, Log);
 
 	// The body, of its stated length and no more.
 	std::string body = text.substr(end + kHeadEnd.size());
 	if (body.size() > head.contentLength)
-		return Send(descriptor, {kBadRequest});
+		return SendResponse(descriptor, {kBadRequest}, Log);
 	if (!ReadTo(descriptor, body, head.contentLength, head.contentLength, deadline))
-		return Send(descriptor, {kRequestTimeout});
-	Send(descriptor, endpoint.Handle(head, body, now()));
+		return SendResponse(descriptor, {kRequestTimeout}, Log);
+	SendResponse(descriptor, endpoint.Handle(head, body, now(), started + kIssueWithin), Log);
 }
 
 
