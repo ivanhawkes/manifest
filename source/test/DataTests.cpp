@@ -13,12 +13,12 @@
 
 #include <jettison/vfs/Mount.h>
 
+#include <manifest/config/NamePools.h>
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/Content.h>
 #include <manifest/progression/ProgressionManager.h>
 #include <manifest/sim/Simulation.h>
 #include <manifest/types/Pricing.h>
-#include <manifest/universe/Universe.h>
 
 
 namespace
@@ -262,8 +262,8 @@ TEST_CASE("the_household_and_life_support_goods_are_distinct_manifest_mode_items
 // with only their selected values, the rest left unset.
 TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 {
+	using Manifest::Content::ShipClassSpec;
 	using Manifest::Core::EffectStat;
-	using Manifest::Core::ShipClassSpec;
 	const std::vector<ShipClassSpec> &hulls = Load("manifest").hulls;
 	const auto find = [&](const std::string &hullId) -> const ShipClassSpec &
 	{
@@ -334,7 +334,7 @@ TEST_CASE("each_hulls_oxygen_bank_is_its_crews_endurance_in_tanks")
 	const Manifest::Content::ContentSet &content = Load("manifest");
 	const double rate = content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay;
 	std::map<std::string, std::pair<std::string, std::size_t>> banks;
-	for (const Manifest::Core::ShipClassSpec &hull : content.hulls)
+	for (const Manifest::Content::ShipClassSpec &hull : content.hulls)
 	{
 		CAPTURE(hull.hullId);
 		CHECK(hull.oxygenBank.has_value() == hull.oxygenTanks.has_value());
@@ -993,6 +993,15 @@ TEST_CASE("the_simple_game_mode_is_a_smaller_subset_of_the_full_one")
 	{
 		CHECK(std::find(fullSkills.begin(), fullSkills.end(), skill.skillId) != fullSkills.end());
 	}
+}
+
+
+TEST_CASE("the name count is every pool's names")
+{
+	const Manifest::Core::UniverseNamePools pools{
+	    {"latin", {"Aaron", "Bolivar", "Caius"}}, {"greek", {"Andreas", "Bessas"}}, {"norse", {}}};
+	CHECK_EQ(Manifest::Core::NameCount(pools), std::size_t(5));
+	CHECK_EQ(Manifest::Core::NameCount({}), std::size_t(0));
 }
 
 

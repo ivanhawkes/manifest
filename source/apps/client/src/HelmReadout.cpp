@@ -281,7 +281,7 @@ void ReadStores(const Query::ShipView &ship, const Content::ContentSet &content,
 	store(ship.fuel.reactionMass, ship.fuelTanks.reactionMass, readout.reactionMass, readout.massLow);
 	store(ship.fuel.pellets, ship.fuelTanks.pellets, readout.pellets, readout.pelletsLow);
 
-	const Core::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
+	const Content::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
 	if (pHull == nullptr)
 		return;
 	const double daily = static_cast<double>(pHull->occupants.value_or(0)) *

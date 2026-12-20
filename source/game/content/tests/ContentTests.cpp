@@ -1542,7 +1542,7 @@ TEST_CASE("A hull's stats are a map, patched by stat, and every stat has its nam
 	    "version: 1\nbaseStats: {CargoVolume: 1000, GunRear: ~}\n");
 	const ContentSet content = LoadWith(overlay);
 	const auto trader = std::ranges::find(
-	    content.hulls, std::string{"HullTraderLongHaul"}, &Manifest::Core::ShipClassSpec::hullId);
+	    content.hulls, std::string{"HullTraderLongHaul"}, &Manifest::Content::ShipClassSpec::hullId);
 	REQUIRE(trader != content.hulls.end());
 	CHECK(trader->baseStats.at(Manifest::Core::EffectStat::CargoVolume) == 1000.0);
 	CHECK(trader->baseStats.at(Manifest::Core::EffectStat::ShieldFront) == 120.0);
@@ -1775,7 +1775,7 @@ TEST_CASE("An item, a hull and a venue are found by ID, and the selected scenari
 	CHECK(UnitsPerTote(*pCopper) == 7.616 / 8.0);
 	CHECK(PackedKilogramsPerCubicMetre(*pCopper) == pCopper->density * pCopper->packFactor * 1000.0);
 	CHECK(FindItem(content, "ItemNothing") == nullptr);
-	const Manifest::Core::ShipClassSpec *pHull = FindHull(content, "HullFreighterMedium");
+	const Manifest::Content::ShipClassSpec *pHull = FindHull(content, "HullFreighterMedium");
 	REQUIRE(pHull != nullptr);
 	CHECK(pHull->hullId == "HullFreighterMedium");
 	CHECK(FindHull(content, "HullNothing") == nullptr);

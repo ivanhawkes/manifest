@@ -894,7 +894,7 @@ TEST_CASE("The commands refuse a hull whose hold is not a whole number of totes 
 	{
 		CAPTURE(volume);
 		Manifest::Content::ContentSet content = Scenario("trading");
-		for (Manifest::Core::ShipClassSpec &hull : content.hulls)
+		for (Manifest::Content::ShipClassSpec &hull : content.hulls)
 			hull.baseStats[Manifest::Core::EffectStat::CargoVolume] = volume;
 		RegisterTypes();
 		SimWorld world{1.0, 0};
@@ -929,7 +929,7 @@ TEST_CASE("A save whose ship carries more than its hull's hold does not load")
 
 	// A hull with no CargoVolume carries nothing, though no hull has a hold to name.
 	Manifest::Content::ContentSet holdless = Scenario("trading");
-	for (Manifest::Core::ShipClassSpec &hull : holdless.hulls)
+	for (Manifest::Content::ShipClassSpec &hull : holdless.hulls)
 		hull.baseStats.erase(Manifest::Core::EffectStat::CargoVolume);
 	SimWorld world{1.0, 0};
 	World::Identities &identities = World::RegisterWorld(world);
@@ -1177,10 +1177,10 @@ TEST_CASE("A refused upgrade pays nothing and fits nothing")
 
 	// A hull with no slot for the system, a prerequisite the ship lacks, and a hold past the largest.
 	using Manifest::Content::ContentSet;
-	const auto starter = [](ContentSet &set) -> Manifest::Core::ShipClassSpec &
+	const auto starter = [](ContentSet &set) -> Manifest::Content::ShipClassSpec &
 	{
 		return *std::ranges::find(
-		    set.hulls, "HullLoneTraderStarter", &Manifest::Core::ShipClassSpec::hullId);
+		    set.hulls, "HullLoneTraderStarter", &Manifest::Content::ShipClassSpec::hullId);
 	};
 	ContentSet slotless = Scenario("trading");
 	starter(slotless).fitableEffects.clear();
@@ -1294,7 +1294,7 @@ TEST_CASE("Two systems of one exclusive group are neither bought nor loaded toge
 	for (Manifest::Core::SkillNode &skill : rivals.gameMode.skills)
 		if (skill.skillId == "SkillShipCargoHolds" || skill.skillId == "SkillShipStealthCoating")
 			skill.exclusiveGroupId = "GroupHull";
-	std::ranges::find(rivals.hulls, "HullLoneTraderStarter", &Manifest::Core::ShipClassSpec::hullId)
+	std::ranges::find(rivals.hulls, "HullLoneTraderStarter", &Manifest::Content::ShipClassSpec::hullId)
 	    ->fitableEffects.emplace_back("StealthCoating");
 	Manifest::Content::OfferDefinition coating = rivals.offers.at(0);
 	coating.offerId = "OfferStealthCoating";

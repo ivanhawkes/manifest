@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstddef>
-#include <map>
 
 
 namespace Manifest::Core
@@ -41,9 +40,8 @@ const char *DescribeEffectDomain(EffectDomain domain);
 // How a modifier moves a stat.
 enum class EffectOperator
 {
-	Add,      // value += perTier x tiers
-	Multiply, // value *= 1 + perTier x tiers
-	Set       // value = perTier, whatever the tier count, for a stat that caps
+	Add,     // value += perTier x tiers
+	Multiply // value *= 1 + perTier x tiers
 };
 
 // Every stat an effect can move. The order of the enumerators is the display order:
@@ -231,9 +229,6 @@ inline constexpr std::array kStatTable{
 // Display name of a stat, for the UI: "Shield Front", "Docking Clearance".
 const char *StatName(EffectStat stat);
 
-// Unit a stat counts in: "MW", "bps", "m3", "crew-days".
-const char *StatUnit(EffectStat stat);
-
 // Which store a stat belongs to.
 EffectDomain StatDomain(EffectStat stat);
 
@@ -248,10 +243,4 @@ struct EffectModifier
 	// RaiderHulls raises it, and both land on MarketRiskPremium.
 	double perTier{0.0};
 };
-
-// Applies every modifier of an effect, for a tier count, to a stat table. A stat that
-// is not in the table starts at 0.0, so an effect lands on a store that has never
-// seen it.
-void ApplyEffectModifiers(
-    std::map<EffectStat, double> &stats, const EffectModifier &modifier, int tiers);
 } // namespace Manifest::Core

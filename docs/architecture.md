@@ -51,7 +51,7 @@ public headers, private warnings, and a doctest suite named after the module. A 
 module not yet added fails configuration, so `source/game/CMakeLists.txt` adds them lowest tier
 first. `Manifest::Game` gathers every module below the host, as `Jettison::Engine` does;
 `Manifest::Core` is an older alias of it. The code's namespaces are `Manifest::<Module>`, except
-in `types`, `config`, `universe` and the sandbox's modules, which keep `Manifest::Core`.
+in `types`, `config` and the sandbox's modules, which keep `Manifest::Core`.
 
 This graph shows the game modules and the programs. Each arrow is a direct dependency from the
 CMake files; an arrow another path already implies is left out.
@@ -59,12 +59,11 @@ CMake files; an arrow another path already implies is left out.
 ```mermaid
 flowchart BT
     subgraph sandbox["The development sandbox"]
-        types; config; universe
+        types; config
         progression --> config
         sim --> types
         sim --> config
-        sim --> universe
-        effects --> types
+        effects
     end
     space
     content --> effects
@@ -90,9 +89,9 @@ flowchart BT
 
 | Module | Owns | Document |
 | --- | --- | --- |
-| `types` | `Decimal` prices and the price rules content, `trade` and the sandbox share; effect domains, stats, modifiers and operators | [Prices](pricing.md), [sandbox](sandbox.md) |
-| `config`, `universe` | Configuration records (ages, categories, items, skills) and name pools | [Content](content.md) |
-| `progression`, `sim`, `effects` | The development sandbox: the skill tree, `Core::Simulation`, the effect catalogue and a hull's stats from it | [Sandbox](sandbox.md) |
+| `types` | `Decimal` prices and the price rules content, `trade` and the sandbox share | [Prices](pricing.md) |
+| `config` | Configuration records (ages, categories, items, skills) and name pools | [Content](content.md) |
+| `progression`, `sim`, `effects` | The development sandbox: the skill tree, `Core::Simulation`, the effect stats and catalogue, and a hull's stats from them | [Sandbox](sandbox.md) |
 | `space` | Star systems and the galaxy, a system as a physics frame, cruising, lanes, gates and routes, on Jettison's transit | [Space](space.md) |
 | `content` | Reflected definitions in Jettison's registry, the content set, its validation, the content manifest and fingerprint | [Content](content.md) |
 | `world` | The hosted state on Jettison's `SimWorld`: identities, principals, companies, organisations, regions, accounts, ships, stock and the saved ID counters | [The hosted world](world.md) |

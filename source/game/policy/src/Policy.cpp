@@ -376,7 +376,7 @@ Route Priced(
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
-	const Core::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
+	const Content::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
 	const int occupants = pHull == nullptr ? 0 : pHull->occupants.value_or(0);
 
 	// The drive as Travel::Travel flies it: the authored one, on a profile at the thrust where the

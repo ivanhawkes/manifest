@@ -104,7 +104,7 @@ TEST_CASE("A ship's stores are told by what is left, and its shields only where 
 {
 	Manifest::Content::ContentSet content;
 	content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay = 0.8;
-	Manifest::Core::ShipClassSpec hull;
+	Manifest::Content::ShipClassSpec hull;
 	hull.hullId = "HullPlain";
 	hull.occupants = 2;
 	content.hulls.push_back(hull);

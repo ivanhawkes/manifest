@@ -10,6 +10,8 @@ pool type with the configuration types its callers already share.
 
 ### 3. [simplify] [medium] Fold the name-pool library into config
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/universe/include/manifest/universe/Universe.h:18` (`UniverseNamePools`),
   `source/game/universe/src/Universe.cpp:6` (`NameCount`), and
   `source/game/universe/CMakeLists.txt:1` (the library and its suite).

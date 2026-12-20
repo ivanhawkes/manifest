@@ -20,7 +20,7 @@ in [travel](travel.md). Founding a homeworld, a command of this module, is in
 | [Account](glossary.md#account) | A company's money, `World::Account`, in whole [credits](glossary.md#credit), on its own entity of kind `CompanyAccount`. |
 | Holding | The company's goods of one item at one venue's warehouse, in [totes](glossary.md#tote): `available` and `reserved` (backing a sell order). All of a company's holdings are its `World::Stock`. |
 | Ship | `World::Ship`, its ID `Ship<n>`: its company, its hull and the venue it is docked at, empty while it is away. |
-| Hull | What a ship is built on, a record in `data/ships/hulls.yaml` (`Core::ShipClassSpec`): its base stats, slots, occupants, oxygen bank, cartridges, pellet magazine and mass. |
+| Hull | What a ship is built on, a record in `data/ships/hulls.yaml` (`Content::ShipClassSpec`): its base stats, slots, occupants, oxygen bank, cartridges, pellet magazine and mass. |
 | Hold | How many totes a ship carries: its hull's `CargoVolume` with its systems' effects. |
 | Lot | The totes of one item in a ship's hold, `World::Lot`. A ship's lots, with the totes opened for its life support, are its `World::Cargo`. |
 | System | A tier of a ship [skill node](glossary.md#skill-node) the company bought for the ship, a `World::Fitting` in the ship's `World::Systems`. |

@@ -120,26 +120,26 @@ void RegisterTypes()
 		    .Field<&Core::SkillNode::exclusiveGroupId>("exclusiveGroupId", kDefined)
 		    .Field<&Core::SkillNode::gridX>("gridX", kDefined)
 		    .Field<&Core::SkillNode::gridY>("gridY", kDefined);
-		RegisterType<Core::OxygenBank>("Manifest.OxygenBank")
-		    .Field<&Core::OxygenBank::tankId>("tankId", kDefined)
-		    .Field<&Core::OxygenBank::endurance>("endurance", kDefined);
+		RegisterType<OxygenBank>("Manifest.OxygenBank")
+		    .Field<&OxygenBank::tankId>("tankId", kDefined)
+		    .Field<&OxygenBank::endurance>("endurance", kDefined);
 		RegisterType<OxygenTankDefinition>("Manifest.OxygenTank")
 		    .Field<&OxygenTankDefinition::tankId>("tankId", kDefined)
 		    .Field<&OxygenTankDefinition::oxygen>("oxygen", kDefined)
 		    .Field<&OxygenTankDefinition::dryMass>("dryMass", kDefined)
 		    .Field<&OxygenTankDefinition::packedVolume>("packedVolume", kDefined);
-		RegisterType<Core::ShipClassSpec>("Manifest.Hull")
-		    .Field<&Core::ShipClassSpec::hullId>("hullId", kDefined)
-		    .Field<&Core::ShipClassSpec::className>("className", kDefined)
-		    .Field<&Core::ShipClassSpec::description>("description", kDefined)
-		    .Field<&Core::ShipClassSpec::baseStats>("baseStats", kDefined)
-		    .Field<&Core::ShipClassSpec::fitableEffects>("fitableEffects", kDefined)
-		    .Field<&Core::ShipClassSpec::occupants>("occupants", kDefined)
-		    .Field<&Core::ShipClassSpec::oxygenBank>("oxygenBank", kDefined)
-		    .Field<&Core::ShipClassSpec::scrubberCartridges>("scrubberCartridges", kDefined)
-		    .Field<&Core::ShipClassSpec::pelletMagazine>("pelletMagazine", kDefined)
-		    .Field<&Core::ShipClassSpec::driveId>("driveId", kDefined)
-		    .Field<&Core::ShipClassSpec::mass>("mass", kDefined);
+		RegisterType<ShipClassSpec>("Manifest.Hull")
+		    .Field<&ShipClassSpec::hullId>("hullId", kDefined)
+		    .Field<&ShipClassSpec::className>("className", kDefined)
+		    .Field<&ShipClassSpec::description>("description", kDefined)
+		    .Field<&ShipClassSpec::baseStats>("baseStats", kDefined)
+		    .Field<&ShipClassSpec::fitableEffects>("fitableEffects", kDefined)
+		    .Field<&ShipClassSpec::occupants>("occupants", kDefined)
+		    .Field<&ShipClassSpec::oxygenBank>("oxygenBank", kDefined)
+		    .Field<&ShipClassSpec::scrubberCartridges>("scrubberCartridges", kDefined)
+		    .Field<&ShipClassSpec::pelletMagazine>("pelletMagazine", kDefined)
+		    .Field<&ShipClassSpec::driveId>("driveId", kDefined)
+		    .Field<&ShipClassSpec::mass>("mass", kDefined);
 		RegisterEnum<OfferTarget>("Manifest.OfferTarget")
 		    .Value<OfferTarget::Ship>("Ship")
 		    .ExpectCount(kOfferTargetCount);
@@ -643,9 +643,8 @@ std::span<const DefinitionType> DefinitionTypes()
 		     &IdOf<Core::ItemNode, &Core::ItemNode::itemId>},
 		    {YamlMigrations{"Manifest.Skill", kVersion1}, "defs/skills",
 		     entt::resolve<Core::SkillNode>(), &IdOf<Core::SkillNode, &Core::SkillNode::skillId>},
-		    {YamlMigrations{"Manifest.Hull", kVersion1}, "defs/hulls",
-		     entt::resolve<Core::ShipClassSpec>(),
-		     &IdOf<Core::ShipClassSpec, &Core::ShipClassSpec::hullId>},
+		    {YamlMigrations{"Manifest.Hull", kVersion1}, "defs/hulls", entt::resolve<ShipClassSpec>(),
+		     &IdOf<ShipClassSpec, &ShipClassSpec::hullId>},
 		    {YamlMigrations{"Manifest.OxygenTank", kVersion1}, "defs/oxygen-tanks",
 		     entt::resolve<OxygenTankDefinition>(),
 		     &IdOf<OxygenTankDefinition, &OxygenTankDefinition::tankId>},

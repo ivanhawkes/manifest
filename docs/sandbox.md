@@ -53,9 +53,8 @@ and the console that reach into them. An arrow points at what a module depends o
 flowchart BT
   sim --> types
   sim --> config
-  sim --> universe
   progression --> config
-  effects --> types
+  effects
   content["content (hosted)"] --> sim
   content --> progression
   content --> effects
@@ -175,16 +174,16 @@ spares lockers on damage control.
 `Core::EffectCatalogue` (`source/game/effects`) holds the 54 effects the shipped tree names: 25
 Ship, 4 Yard, 4 Route, 4 Survey, 11 Market and 6 Body. The tree says which effect a node buys; the
 catalogue says what a tier of it is worth, beside the stat table and its units
-(`source/game/types/include/manifest/types/EffectTypes.h`). Each modifier moves one
-`EffectStat` by `Add` (per tier times tiers), `Multiply` (by one plus per tier times tiers) or
-`Set`. The catalogue is built once, on first use, and refuses at start-up, naming the effect, an
+(`source/game/effects/include/manifest/effects/EffectTypes.h`). Each modifier moves one
+`EffectStat` by `Add` (per tier times tiers) or `Multiply` (by one plus per tier times tiers).
+The catalogue is built once, on first use, and refuses at start-up, naming the effect, an
 empty or duplicate id, an effect with no modifier, a modifier of zero, and a stat with no row in
 the table or of another domain; content refuses a node whose `targetEffectID` the catalogue does
 not define, and the `effects` suite checks the catalogue against the ids the staged tree names.
 
-`Core::ShipStats` gives a hull's stats: its base, the `ShipClassSpec` of `data/ships/hulls.yaml`,
-with each fitted effect at its tier applied in sorted effect-id order, so the same systems give the
-same numbers on every platform; an effect the catalogue does not define buys nothing. The hosted
+`Core::ShipStat` gives one of a hull's stats: its base, from the `Content::ShipClassSpec` of
+`data/ships/hulls.yaml`, with each fitted effect at its tier applied in sorted effect-id order, so
+the same systems give the same numbers on every platform; an effect the catalogue does not define buys nothing. The hosted
 game computes a ship's hold and fuel tanks with it ([companies](companies.md)). Nothing applies the
 other five domains' effects: they are catalogued and checked only.
 
@@ -241,7 +240,7 @@ progression.SetResources(20);
 progression.TryUpgrade("SkillTradeDockingLicence"); // .result, and .reason when refused
 ```
 
-`source/test/EffectsIntegrationTests.cpp` has the catalogue's and `ShipStats`'s worked examples.
+`source/test/EffectsIntegrationTests.cpp` has the catalogue's and `ShipStat`'s worked examples.
 
 ## Limits and open work
 
@@ -271,8 +270,7 @@ document: [D-001](decision-ledger.md#d-001) (prices are exact decimals, effect s
 | --- | --- | --- |
 | `source/game/sim` | `manifest/sim/Simulation.h` | `sim` |
 | `source/game/progression` | `manifest/progression/ProgressionManager.h` | `progression` |
-| `source/game/types` | `manifest/types/EffectTypes.h` (stats, domains, operators) | `types` |
-| `source/game/effects` | `EffectCatalogue.h`, `ShipStats.h` | `effects` (`source/test/EffectsIntegrationTests.cpp`) |
+| `source/game/effects` | `EffectTypes.h` (stats, domains, operators), `EffectCatalogue.h`, `ShipStats.h` | `effects` (`source/test/EffectsIntegrationTests.cpp`) |
 | `source/game/config` | `manifest/config/SimulationConfig.h` (`SkillNode`, `ItemNode`, ...) | through `content` |
 | `data/skill-tree/` | eleven files | `data` (`source/test/DataTests.cpp`) |
 | `source/tools/console` | `ManifestConsole.h` (the sandbox commands) | `console` |

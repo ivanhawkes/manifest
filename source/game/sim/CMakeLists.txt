@@ -2,7 +2,6 @@ manifest_add_module(sim
 	DEPENDS
 		types
 		config
-		universe
 	HEADERS
 		include/manifest/sim/Simulation.h
 	SOURCES

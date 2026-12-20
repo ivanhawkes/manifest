@@ -821,8 +821,8 @@ hour). See [orders, brokers and market observations](trading.md).
 
 ### Sandbox
 
-The development model from before the hosted world: the `sim`, `effects`, `progression` and
-`universe` modules, reached through the console's `generate`, `tick` and
+The development model from before the hosted world: the `sim`, `effects` and `progression`
+modules, reached through the console's `generate`, `tick` and
 `upgrade`. It does not touch the [hosted world](#hosted-world). See [the development
 sandbox](sandbox.md).
 

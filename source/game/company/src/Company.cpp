@@ -155,7 +155,7 @@ struct Rules
 	const Content::ScenarioDefinition &scenario;
 	const Core::EffectCatalogue &catalogue = Core::EffectCatalogue::Default();
 	std::map<std::string, const Core::ItemNode *, std::less<>> items;
-	std::map<std::string, const Core::ShipClassSpec *, std::less<>> hulls;
+	std::map<std::string, const Content::ShipClassSpec *, std::less<>> hulls;
 	std::map<std::string, const Core::SkillNode *, std::less<>> skills;
 	std::map<std::string, const Content::OfferDefinition *, std::less<>> offers;
 	std::map<std::string, int, std::less<>> connections;
@@ -175,7 +175,7 @@ struct Rules
 // effect, at most its maxTiers, the effect and the exclusive group of none another's, the hull with a
 // slot for each effect, and each prerequisite fitted among them at its tier. What Upgrade fits, and
 // what a save may hold.
-bool Fits(const Rules &rules, const Core::ShipClassSpec &hull, const World::Systems &systems)
+bool Fits(const Rules &rules, const Content::ShipClassSpec &hull, const World::Systems &systems)
 {
 	const auto tierOf = [&systems](std::string_view skillId)
 	{
@@ -224,10 +224,7 @@ std::optional<double> ShipStat(
 	std::map<std::string, int> tiers;
 	for (const World::Fitting &fitting : systems.fitted)
 		tiers[rules.skills.at(fitting.skillId)->targetEffectID] = fitting.tier;
-	const std::map<Core::EffectStat, double> stats =
-	    Core::ShipStats(rules.catalogue, hull->second->baseStats, tiers);
-	const auto found = stats.find(stat);
-	return found == stats.end() ? 0.0 : found->second;
+	return Core::ShipStat(rules.catalogue, hull->second->baseStats, tiers, stat);
 }
 
 
@@ -288,7 +285,7 @@ void Commissioned(
 	const entt::entity ship = rules.identities.MustCreate(world.Registry(), Kind::Ship, shipId);
 	registry.emplace<World::Ship>(ship, companyId, hullId, venueId, std::move(name));
 	registry.emplace<World::Cargo>(ship);
-	const Core::ShipClassSpec &hull = *rules.hulls.at(hullId);
+	const Content::ShipClassSpec &hull = *rules.hulls.at(hullId);
 	registry.emplace<World::LifeSupport>(
 	    ship, hull.oxygenTanks.value_or(std::vector<double>{}),
 	    std::vector<double>(
@@ -1768,7 +1765,7 @@ void RegisterCommands(
 		JETTISON_VERIFY(pItem != nullptr);
 		rules->items.emplace(selection.itemId, pItem);
 	}
-	for (const Core::ShipClassSpec &hull : content.hulls)
+	for (const Content::ShipClassSpec &hull : content.hulls)
 		rules->hulls.emplace(hull.hullId, &hull);
 	for (const Core::SkillNode &skill : content.gameMode.skills)
 		rules->skills.emplace(skill.skillId, &skill);
@@ -1777,7 +1774,7 @@ void RegisterCommands(
 			rules->offers.emplace(offer.offerId, &offer);
 
 	// Content refuses these too; a set built some other way is refused here.
-	for (const Core::ShipClassSpec &hull : content.hulls)
+	for (const Content::ShipClassSpec &hull : content.hulls)
 		if (!Hold(*rules, {{}, hull.hullId, {}, {}}, nullptr))
 			throw std::invalid_argument{std::format(
 			    "hull '{}' has a CargoVolume of {}, not a whole number of totes up to {}", hull.hullId,
@@ -1799,7 +1796,7 @@ void RegisterCommands(
 	                        { return FuelTanks(*rules, ship, pSystems); });
 
 	std::map<std::string, World::Installed, std::less<>> installed;
-	for (const Core::ShipClassSpec &hull : content.hulls)
+	for (const Content::ShipClassSpec &hull : content.hulls)
 	{
 		installed.emplace(
 		    hull.hullId, World::Installed{

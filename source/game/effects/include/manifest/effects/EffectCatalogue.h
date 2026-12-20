@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include <manifest/types/EffectTypes.h>
+#include <manifest/effects/EffectTypes.h>
 
 
 namespace Manifest::Core

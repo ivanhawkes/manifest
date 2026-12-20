@@ -1150,7 +1150,7 @@ void ClientModel::MakeOwned(double step)
 		if (!bookable || pShip == nullptr || pShip->dockedAt == venueId ||
 		    (!pVenue->site.empty() && !built(venueId)))
 			continue;
-		const Core::ShipClassSpec *pHull = Content::FindHull(*pContent, pShip->hullId);
+		const Content::ShipClassSpec *pHull = Content::FindHull(*pContent, pShip->hullId);
 		if (pHull == nullptr)
 			continue;
 		QuoteRow &quote = screen.quotes.emplace_back(venueId, terms.revision);

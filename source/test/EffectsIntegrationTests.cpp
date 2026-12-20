@@ -11,12 +11,13 @@
 
 #include <manifest/content/Content.h>
 #include <manifest/effects/EffectCatalogue.h>
+#include <manifest/effects/EffectTypes.h>
 #include <manifest/effects/ShipStats.h>
-#include <manifest/types/EffectTypes.h>
 
 namespace
 {
 using namespace Manifest::Core;
+using Manifest::Content::ShipClassSpec;
 
 
 // The staged package's manifest mode, loaded once.
@@ -281,13 +282,6 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 	}
 
 	CHECK_EQ(std::string(StatName(EffectStat::ShieldFront)), std::string("Shield Front"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::ShieldFront)), std::string("MW"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::MarketRiskPremium)), std::string("bps"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::RouteRiskPremium)), std::string("bps"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::SensorLongRange)), std::string("km"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::CargoVolume)), std::string("totes"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::SurveyRange)), std::string("AU"));
-	CHECK_EQ(std::string(StatUnit(EffectStat::BodyHabitatCapacity)), std::string("world units"));
 	CHECK_EQ(std::string(DescribeEffectDomain(EffectDomain::Market)), std::string("Market"));
 	CHECK_EQ(kStatTable.size(), 46u);
 }
@@ -295,73 +289,31 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 
 TEST_CASE("an_effect_applies_the_way_its_operator_says")
 {
-	// What a tier buys, and how a stat starts when nothing has written it: the three
-	// operators, the tier count, and the empty table.
-	std::map<EffectStat, double> stats;
-	auto read = [&stats](EffectStat stat) { return stats.contains(stat) ? stats.at(stat) : 0.0; };
-
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 0.0, 1e-9);
-	CHECK(stats.find(EffectStat::CargoVolume) == stats.end());
-
-	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 3);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 900.0, 1e-9);
-	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 1);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 1200.0, 1e-9);
-
-	// A multiplier is a share of what the stat already is: a bay of 1,200 that grows by
-	// half the bay twice more is 2,400, and a stat the table has never seen starts at
-	// 0.0, so a share of nothing is nothing, which is what a habitat dome built on a
-	// world with no capacity is worth.
-	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Multiply, 0.5}, 2);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 2400.0, 1e-9);
-	ApplyEffectModifiers(stats, {EffectStat::CrewTraining, EffectOperator::Multiply, 0.25}, 2);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CrewTraining), 0.0, 1e-9);
-
-	// A set caps: whatever the tier count, the stat is the number, which is what a stat
-	// that caps means, and the set leaves the stat for an Add after it to move.
-	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Set, 100.0}, 4);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 100.0, 1e-9);
-	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Set, 55.0}, 1);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 55.0, 1e-9);
-	ApplyEffectModifiers(stats, {EffectStat::CargoVolume, EffectOperator::Add, -5.0}, 1);
-	MANIFEST_CHECK_NEAR(read(EffectStat::CargoVolume), 50.0, 1e-9);
-	CHECK_EQ(stats.size(), 2u);
-
-	// The same modifiers on the same table reach the same numbers in the same order:
-	// the determinism the whole layer is built on.
-	std::map<EffectStat, double> mirror;
-
-	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 3);
-	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Add, 300.0}, 1);
-	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Multiply, 0.5}, 2);
-	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Set, 100.0}, 4);
-	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Set, 55.0}, 1);
-	ApplyEffectModifiers(mirror, {EffectStat::CargoVolume, EffectOperator::Add, -5.0}, 1);
-	ApplyEffectModifiers(mirror, {EffectStat::CrewTraining, EffectOperator::Multiply, 0.25}, 2);
-	CHECK(stats == mirror);
-
-	// A hull's stats apply the operators the catalogue gives: an Add is a step a tier at a
-	// time, a Multiply is a share of the hull's own base, and a Set is the number whatever
-	// the tiers. The stats it does not move are its base.
+	// A hull's stats apply the operators the catalogue gives: an Add is a step a tier at a time and a
+	// Multiply a share of the hull's own base. The stats it does not move are its base.
 	const EffectCatalogue catalogue{
 	    {Effect("ShieldFront", EffectDomain::Ship, EffectOperator::Add, EffectStat::ShieldFront, 60.0),
 	     Effect(
-	         "ShieldSide", EffectDomain::Ship, EffectOperator::Multiply, EffectStat::ShieldSide, 0.5),
-	     Effect(
-	         "ShieldRear", EffectDomain::Ship, EffectOperator::Set, EffectStat::ShieldRear, 1200.0)}};
+	         "ShieldSide", EffectDomain::Ship, EffectOperator::Multiply, EffectStat::ShieldSide, 0.5)}};
 
-	const ShipClassSpec &trader = LongHaulTrader();
-	const std::map<EffectStat, double> hull = ShipStats(
-	    catalogue, trader.baseStats, {{"ShieldFront", 2}, {"ShieldSide", 2}, {"ShieldRear", 3}});
+	const std::map<EffectStat, double> &base = LongHaulTrader().baseStats;
+	const std::map<std::string, int> fitted{{"ShieldFront", 2}, {"ShieldSide", 2}};
+	MANIFEST_CHECK_NEAR(
+	    ShipStat(catalogue, base, fitted, EffectStat::ShieldFront), 120.0 + 2 * 60.0, 1e-9);
+	MANIFEST_CHECK_NEAR(ShipStat(catalogue, base, fitted, EffectStat::ShieldSide), 80.0 * 2.0, 1e-9);
+	MANIFEST_CHECK_NEAR(ShipStat(catalogue, base, fitted, EffectStat::CargoVolume), 7200.0, 1e-9);
 
-	MANIFEST_CHECK_NEAR(hull.at(EffectStat::ShieldFront), 120.0 + 2 * 60.0, 1e-9);
-	MANIFEST_CHECK_NEAR(hull.at(EffectStat::ShieldSide), 80.0 * 2.0, 1e-9);
-	MANIFEST_CHECK_NEAR(hull.at(EffectStat::ShieldRear), 1200.0, 1e-9);
-	MANIFEST_CHECK_NEAR(hull.at(EffectStat::CargoVolume), 7200.0, 1e-9);
+	// A stat the hull does not list starts at nothing, which a step adds to and a share leaves at
+	// nothing.
+	CHECK(ShipStat(catalogue, {}, {{"ShieldFront", 3}}, EffectStat::ShieldFront) == 180.0);
+	CHECK(ShipStat(catalogue, {}, {{"ShieldSide", 3}}, EffectStat::ShieldSide) == 0.0);
 
-	// No system is the base, and an effect the catalogue does not define buys nothing.
-	CHECK(ShipStats(catalogue, trader.baseStats, {}) == trader.baseStats);
-	CHECK(ShipStats(catalogue, trader.baseStats, {{"DroneDefense", 3}}) == trader.baseStats);
+	// No system, or an effect the catalogue does not define, buys nothing.
+	for (const auto &[stat, value] : base)
+	{
+		CHECK(ShipStat(catalogue, base, {}, stat) == value);
+		CHECK(ShipStat(catalogue, base, {{"DroneDefense", 3}}, stat) == value);
+	}
 
 	// The effects apply in sorted effect id order, so a share is of what the effects before
 	// it left: ScreenShare doubles the 120 MW base, then ScreenStep adds its 60.
@@ -371,13 +323,11 @@ TEST_CASE("an_effect_applies_the_way_its_operator_says")
 	         "ScreenShare", EffectDomain::Ship, EffectOperator::Multiply, EffectStat::ShieldFront,
 	         0.5)}};
 	MANIFEST_CHECK_NEAR(
-	    ShipStats(ordered, trader.baseStats, {{"ScreenStep", 1}, {"ScreenShare", 2}})
-	        .at(EffectStat::ShieldFront),
+	    ShipStat(ordered, base, {{"ScreenStep", 1}, {"ScreenShare", 2}}, EffectStat::ShieldFront),
 	    120.0 * 2.0 + 60.0, 1e-9);
 
 	// The shipped catalogue: a tier of a shield bank is 60 MW of forward screen.
 	MANIFEST_CHECK_NEAR(
-	    ShipStats(EffectCatalogue::Default(), trader.baseStats, {{"ShieldFront", 2}})
-	        .at(EffectStat::ShieldFront),
+	    ShipStat(EffectCatalogue::Default(), base, {{"ShieldFront", 2}}, EffectStat::ShieldFront),
 	    240.0, 1e-9);
 }

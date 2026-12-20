@@ -18,5 +18,11 @@ namespace Manifest::Core
 using UniverseNamePools = std::map<std::string, std::vector<std::string>, std::less<>>;
 
 // Total names across every pool.
-std::size_t NameCount(const UniverseNamePools &pools);
+inline std::size_t NameCount(const UniverseNamePools &pools)
+{
+	std::size_t total = 0;
+	for (const auto &[pool, names] : pools)
+		total += names.size();
+	return total;
+}
 } // namespace Manifest::Core

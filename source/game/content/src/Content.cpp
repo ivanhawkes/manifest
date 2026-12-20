@@ -334,10 +334,10 @@ void CheckOxygenTanks(Checker &checker, const Jettison::Sim::DefinitionRegistry 
 void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
 	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
-	for (const std::string &name : registry.Names<Core::ShipClassSpec>())
+	for (const std::string &name : registry.Names<ShipClassSpec>())
 	{
-		const Core::ShipClassSpec &hull = *registry.Find<Core::ShipClassSpec>(name);
-		At<Core::ShipClassSpec>(checker, name, hull.hullId);
+		const ShipClassSpec &hull = *registry.Find<ShipClassSpec>(name);
+		At<ShipClassSpec>(checker, name, hull.hullId);
 		checker.Require(!hull.hullId.empty(), "hullId", "is required");
 		checker.Require(!hull.className.empty(), "className", "is required");
 		checker.Require(!hull.baseStats.empty(), "baseStats", "holds none");
@@ -551,7 +551,7 @@ Systems CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &re
 		    checker,
 		    [&] { Dock::CheckVehicle(name, *registry.Find<Dock::VehicleDefinition>(name), classes); });
 		checker.Require(
-		    registry.Find<Core::ShipClassSpec>(name) != nullptr, "dock",
+		    registry.Find<ShipClassSpec>(name) != nullptr, "dock",
 		    "is the dock hull of no Manifest.Hull of its name");
 	}
 	for (const std::string &name : registry.Names<Dock::PlatformLayout>())
@@ -572,12 +572,12 @@ Systems CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &re
 			        name, *registry.Find<Manifest::Space::CruiseDrive>(name));
 		    });
 		checker.Require(
-		    registry.Find<Core::ShipClassSpec>(name) != nullptr, "dock",
+		    registry.Find<ShipClassSpec>(name) != nullptr, "dock",
 		    "is the drive of no Manifest.Hull of its name");
 	}
-	for (const std::string &name : registry.Names<Core::ShipClassSpec>())
+	for (const std::string &name : registry.Names<ShipClassSpec>())
 	{
-		At<Core::ShipClassSpec>(checker, name, registry.Find<Core::ShipClassSpec>(name)->hullId);
+		At<ShipClassSpec>(checker, name, registry.Find<ShipClassSpec>(name)->hullId);
 		checker.Require(
 		    registry.Find<Dock::VehicleDefinition>(name) != nullptr, "dock",
 		    std::format("has no Dock.VehicleDefinition '{}'", name));
@@ -586,7 +586,7 @@ Systems CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &re
 		// two larger sides squared over 12, Jolt keeps and decomposes in floats: held far below a
 		// float's largest, so that arithmetic cannot overflow.
 		constexpr double kMaxInertia = 1e18;
-		if (const std::optional<double> mass = registry.Find<Core::ShipClassSpec>(name)->mass)
+		if (const std::optional<double> mass = registry.Find<ShipClassSpec>(name)->mass)
 		{
 			const Dock::VehicleDefinition &dock = *registry.Find<Dock::VehicleDefinition>(name);
 			std::array<double, 3> sides{dock.length, dock.beam, dock.height};
@@ -1546,13 +1546,12 @@ void CheckGameModes(Checker &checker, const Jettison::Sim::DefinitionRegistry &r
 		    checker, registry, mode.skills, &SkillSelection::skillId, &Core::SkillNode::skillId,
 		    "skills");
 		CheckSelections(
-		    checker, registry, mode.hulls, &HullSelection::hullId, &Core::ShipClassSpec::hullId,
-		    "hulls");
+		    checker, registry, mode.hulls, &HullSelection::hullId, &ShipClassSpec::hullId, "hulls");
 		CheckSelections(
 		    checker, registry, mode.drives, &DriveSelection::driveId, &DriveDefinition::driveId,
 		    "drives");
 		for (const HullSelection &selected : mode.hulls)
-			if (const auto *pHull = registry.Find<Core::ShipClassSpec>(RegistryName(selected.hullId)))
+			if (const auto *pHull = registry.Find<ShipClassSpec>(RegistryName(selected.hullId)))
 				checker.Require(
 				    Contains(mode.drives, pHull->driveId, &DriveSelection::driveId), "hulls",
 				    std::format(
@@ -1869,8 +1868,7 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			CheckProjects(checker, scenario, tuning, region);
 		}
 
-		const auto *pStarter =
-		    FindAuthored(registry, scenario.starterHull, &Core::ShipClassSpec::hullId);
+		const auto *pStarter = FindAuthored(registry, scenario.starterHull, &ShipClassSpec::hullId);
 		const bool starterResolves = pStarter != nullptr;
 		checker.Require(!scenario.starterHull.empty(), "starterHull", "is required");
 		checker.Require(
@@ -1897,7 +1895,7 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			    std::format(
 			        "'{}', the balance tuning's, is not one of mode '{}''s items", itemId,
 			        scenario.gameMode));
-		const auto pelletOf = [&](const Core::ShipClassSpec &hull) -> const std::string &
+		const auto pelletOf = [&](const ShipClassSpec &hull) -> const std::string &
 		{ return FindAuthored(registry, hull.driveId, &DriveDefinition::driveId)->pelletItemId; };
 		checker.Require(
 		    selected(pelletOf(*pStarter)), "starterHull",
@@ -2088,7 +2086,7 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 		{
 			const auto problem = [&](std::string_view text)
 			{ return std::format("'{}' {}", grant.grantId, text); };
-			const auto *pHull = FindAuthored(registry, grant.hullId, &Core::ShipClassSpec::hullId);
+			const auto *pHull = FindAuthored(registry, grant.hullId, &ShipClassSpec::hullId);
 			checker.Require(
 			    pHull != nullptr && pHull->mass.has_value(), "grants",
 			    problem(std::format("hull '{}' names no hull with a mass to fly with", grant.hullId)));
@@ -2186,9 +2184,9 @@ ContentSet Build(
 	content.tuning = *registry.Find<TuningDefinition>("balance");
 	for (const std::string &name : registry.Names<ScenarioDefinition>())
 		content.scenarios.emplace(name, *registry.Find<ScenarioDefinition>(name));
-	for (const Core::ShipClassSpec *pHull : All<Core::ShipClassSpec>(registry))
+	for (const ShipClassSpec *pHull : All<ShipClassSpec>(registry))
 	{
-		Core::ShipClassSpec &hull = content.hulls.emplace_back(*pHull);
+		ShipClassSpec &hull = content.hulls.emplace_back(*pHull);
 		if (hull.oxygenBank)
 			hull.oxygenTanks = TanksOf(
 			    hull.occupants.value_or(0), *hull.oxygenBank,
@@ -2209,7 +2207,7 @@ ContentSet Build(
 		        .first->second;
 
 		// The checks hold each drive to a hull of its name, and the hull to a drive class.
-		const Core::ShipClassSpec &hull = *registry.Find<Core::ShipClassSpec>(name);
+		const ShipClassSpec &hull = *registry.Find<ShipClassSpec>(name);
 		const DriveDefinition &driveClass = content.driveClasses.at(hull.driveId);
 		if (pMode->cruise)
 		{
@@ -2312,7 +2310,7 @@ std::string FeeClass(const ContentSet &content, std::string_view hullId)
 
 const DriveDefinition *DriveOf(const ContentSet &content, std::string_view hullId)
 {
-	const Core::ShipClassSpec *pHull = FindHull(content, hullId);
+	const ShipClassSpec *pHull = FindHull(content, hullId);
 	if (pHull == nullptr)
 		return nullptr;
 	const auto drive = content.driveClasses.find(pHull->driveId);
@@ -2375,15 +2373,15 @@ const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemI
 }
 
 
-const Core::ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId)
+const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId)
 {
-	const auto hull = std::ranges::find(content.hulls, hullId, &Core::ShipClassSpec::hullId);
+	const auto hull = std::ranges::find(content.hulls, hullId, &ShipClassSpec::hullId);
 	return hull == content.hulls.end() ? nullptr : &*hull;
 }
 
 
 std::vector<double> TanksOf(
-    int occupants, const Core::OxygenBank &bank, const OxygenTankDefinition &tank,
+    int occupants, const OxygenBank &bank, const OxygenTankDefinition &tank,
     double oxygenPerOccupantDay)
 {
 	const double needed = std::ceil(occupants * bank.endurance * oxygenPerOccupantDay / tank.oxygen);

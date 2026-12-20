@@ -33,6 +33,8 @@ it throughout market pricing.
 
 ### 6. [structure] [medium] The effect model is split between types and effects
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/types/include/manifest/types/EffectTypes.h:29`, `:137` and `:255`
   (`EffectDomain`, `kStatTable`, `ApplyEffectModifiers`) and `source/game/effects/CMakeLists.txt:2`.
 - **Now:** The catalogue checks domains and `ShipStats` applies tiers, but the stat schema and

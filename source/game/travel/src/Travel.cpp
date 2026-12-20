@@ -1517,7 +1517,7 @@ void BillContacts(SimWorld &world, const Rules &rules)
 			const auto *pShip = registry.try_get<const World::Ship>(entity);
 			if (!pShip)
 				continue;
-			const Core::ShipClassSpec *pHull = Content::FindHull(rules.content, pShip->hullId);
+			const Content::ShipClassSpec *pHull = Content::FindHull(rules.content, pShip->hullId);
 			JETTISON_VERIFY(pHull != nullptr);
 			const std::int64_t bill =
 			    RepairBill(rules.content.tuning.damage, pHull->mass.value_or(0.0), contact.speed);
@@ -1683,7 +1683,7 @@ Result BookingMade(SimWorld &world, const Rules &rules, const Actor &actor, cons
 		return Result::NoPadFits;
 
 	// Docking, with the venue's life support in the berth fee where it offers any.
-	const Core::ShipClassSpec *pHull = Content::FindHull(rules.content, record.hullId);
+	const Content::ShipClassSpec *pHull = Content::FindHull(rules.content, record.hullId);
 	JETTISON_VERIFY(pHull != nullptr);
 	const bool lifeSupport = pVenue->lifeSupportCapacity > 0;
 	const std::optional<World::BookingPrice> price = World::PriceOf(
@@ -2143,7 +2143,7 @@ double TonnesAboard(
 {
 	const World::Ship &record = registry.get<World::Ship>(ship);
 	const Content::FuelTuning &tuning = content.tuning.fuel;
-	const Core::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
+	const Content::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
 	JETTISON_VERIFY(pHull != nullptr);
 	double kilograms =
 	    pHull->mass.value_or(0.0) + (pHull->occupants.value_or(0) * tuning.occupantKilograms);
@@ -2290,7 +2290,7 @@ void Fleet::Embody(
 	const std::string hull = Content::RegistryName(hullId);
 
 	// Content holds a scenario's starter hull to having a mass.
-	const Core::ShipClassSpec *pSpec = Content::FindHull(m_content, hullId);
+	const Content::ShipClassSpec *pSpec = Content::FindHull(m_content, hullId);
 	JETTISON_VERIFY(pSpec != nullptr && pSpec->mass);
 	registry.emplace<Sim::Transform>(ship, registry.get<Sim::Transform>(station));
 	registry.emplace<Sim::InFrame>(ship, registry.get<Sim::InFrame>(station).frame);

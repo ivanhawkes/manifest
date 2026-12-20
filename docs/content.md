@@ -594,7 +594,7 @@ ages and lists were settled in [D-058](decision-ledger.md#d-058) to
 | The checks and the content set | `source/game/content/include/manifest/content/Content.h`, `src/Content.cpp` |
 | The content identity | `source/game/content/include/manifest/content/ContentIdentity.h`, `src/ContentIdentity.cpp` |
 | Ages, categories, items, skills, totes | `source/game/config/include/manifest/config/SimulationConfig.h` |
-| Name pools | `source/game/universe/include/manifest/universe/Universe.h` |
+| Name pools | `source/game/config/include/manifest/config/NamePools.h` |
 | The authored data and its build | `data/`, `data/build.sh`, `mods/manifest/mod.yaml`, the targets in `CMakeLists.txt` |
 | The validator | `source/apps/manifest/validate.cpp` |
-| Suites | `content` (`ContentTests.cpp`), `data` (`source/test/DataTests.cpp`, the shipped data's scale and IDs), `packaging` (`source/test/packaging-refusals.sh`), `mod` (directory and pack alike), `universe`, and the `validate_*` and `cli_broken_overlay` tests in `source/apps/manifest/CMakeLists.txt` |
+| Suites | `content` (`ContentTests.cpp`), `data` (`source/test/DataTests.cpp`, the shipped data's scale and IDs), `packaging` (`source/test/packaging-refusals.sh`), `mod` (directory and pack alike), and the `validate_*` and `cli_broken_overlay` tests in `source/apps/manifest/CMakeLists.txt` |

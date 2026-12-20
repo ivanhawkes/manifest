@@ -2293,7 +2293,7 @@ std::string ManifestConsole::Quote(
 	const auto market = std::ranges::find(
 	    snapshot.markets, venueId, [](const Query::MarketView &each) { return each.report.venueId; });
 	const Content::VenueDefinition *pVenue = Content::FindVenue(content, venueId);
-	const Core::ShipClassSpec *pHull = pShip ? Content::FindHull(content, pShip->hullId) : nullptr;
+	const Content::ShipClassSpec *pHull = pShip ? Content::FindHull(content, pShip->hullId) : nullptr;
 	if (!pHull || market == snapshot.markets.end() || !pVenue)
 		throw std::runtime_error{"No such ship of yours, or no report of that venue's fees."};
 	const Content::BookingsTuning &tuning = content.tuning.bookings;

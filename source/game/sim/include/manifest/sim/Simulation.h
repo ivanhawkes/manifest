@@ -6,9 +6,9 @@
 #include <string_view>
 #include <vector>
 
+#include <manifest/config/NamePools.h>
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/types/Decimal.h>
-#include <manifest/universe/Universe.h>
 
 
 namespace Manifest::Core

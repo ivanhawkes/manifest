@@ -1024,8 +1024,8 @@ TEST_CASE(
 	    hosted.Find(Kind::Company, "Company1"),
 	    std::vector<World::PaidPrice>{
 	        {"ItemCarbonScrubberCartridge", 800'000'000}, {"ItemOxygen", 260'000}});
-	const auto hull =
-	    std::ranges::find(hosted.content.hulls, record.hullId, &Manifest::Core::ShipClassSpec::hullId);
+	const auto hull = std::ranges::find(
+	    hosted.content.hulls, record.hullId, &Manifest::Content::ShipClassSpec::hullId);
 	REQUIRE(hull != hosted.content.hulls.end());
 	const auto at = [&](const std::string &venueId)
 	{

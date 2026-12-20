@@ -1,10 +1,10 @@
 manifest_add_module(effects
-	DEPENDS
-		types
 	HEADERS
 		include/manifest/effects/EffectCatalogue.h
+		include/manifest/effects/EffectTypes.h
 		include/manifest/effects/ShipStats.h
 	SOURCES
 		src/EffectCatalogue.cpp
+		src/EffectTypes.cpp
 		src/ShipStats.cpp
 )

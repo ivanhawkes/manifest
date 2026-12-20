@@ -20,11 +20,11 @@
 #include <manifest/space/Routes.h>
 #include <manifest/space/StarSystem.h>
 
+#include <manifest/config/NamePools.h>
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
 #include <manifest/effects/ShipStats.h>
-#include <manifest/universe/Universe.h>
 
 namespace Jettison::Sim
 {
@@ -68,7 +68,7 @@ struct ContentSet
 	Core::UniverseNamePools names;
 
 	// Every hull, in registry order.
-	std::vector<Core::ShipClassSpec> hulls;
+	std::vector<ShipClassSpec> hulls;
 
 	// Every offer a company may buy, in registry order.
 	std::vector<OfferDefinition> offers;
@@ -145,7 +145,7 @@ std::optional<std::vector<Jump>> RouteOver(
 // (ChargesTuning, World::Fees); empty for a hull with no dock hull.
 std::string FeeClass(const ContentSet &content, std::string_view hullId);
 
-// The drive class a hull flies (Core::ShipClassSpec::driveId), or null for a hull the set does not
+// The drive class a hull flies (ShipClassSpec::driveId), or null for a hull the set does not
 // have; content holds every hull's to a drive class.
 const DriveDefinition *DriveOf(const ContentSet &content, std::string_view hullId);
 
@@ -170,7 +170,7 @@ const ScenarioDefinition &SelectedScenario(const ContentSet &content);
 const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemId);
 
 // The hull by its ID, or null for none.
-const Core::ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
+const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
 
 // The fewest tanks a hull's oxygen bank holds, so that one is serviced while another supplies (D-050),
 // and the most.
@@ -181,7 +181,7 @@ inline constexpr std::size_t kMaxOxygenTanks = 64;
 // rate, in kilograms an occupant-day, over its endurance, at least kMinOxygenTanks, each holding the
 // tank's oxygen; none for more than kMaxOxygenTanks.
 std::vector<double> TanksOf(
-    int occupants, const Core::OxygenBank &bank, const OxygenTankDefinition &tank,
+    int occupants, const OxygenBank &bank, const OxygenTankDefinition &tank,
     double oxygenPerOccupantDay);
 
 // The selected scenario's venue by its ID, or null for none or with no scenario selected.

@@ -91,7 +91,7 @@ suites live in `source/test/`.
 
 | Suites | What they test | Source |
 | --- | --- | --- |
-| `types`, `universe`, `progression`, `sim` | The [sandbox](sandbox.md) modules. `sim` pins the generated and replayed state's hash | `source/game/<module>/tests` |
+| `types`, `progression`, `sim` | The [sandbox](sandbox.md) modules. `sim` pins the generated and replayed state's hash | `source/game/<module>/tests` |
 | `space`, `content`, `world`, `command`, `travel`, `trade`, `company`, `procurement`, `policy`, `query`, `host`, `remote` | One per [hosted world](glossary.md#hosted-world) module | `source/game/<module>/tests` |
 | `company_expeditions`, `company_stargates_ports` | The `company` module's cases that start the stargates world, minutes each in a Debug build: the expeditions' file, and three port cases. Suites of their own so they run beside `company`, which runs every other case; unlabelled, so the gate runs them. All three are [sharded](#sharded-suites) | `source/game/company/tests` |
 | `shard_runner_empty_shard`, `_cannot_count`, `_failed_case` | The [sharded suites](#sharded-suites)' runner, `cmake/RunShard.cmake`: a shard past the last case passes, one that cannot count the cases or whose case fails fails | `source/test` |

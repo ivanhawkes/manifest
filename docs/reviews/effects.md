@@ -9,6 +9,9 @@ The most worthwhile change is to make hosted capacity reads evaluate only the st
 
 ### 4. [structure] [medium] Reading one capacity rebuilds every fitted ship stat
 
+**Fixed 2026-12-20.** `ShipStat` reads one stat in place. The fittings are still checked at each read: a
+snapshot's two reads were left apart, as nothing measured shows they cost.
+
 - **Where:** `source/game/effects/src/ShipStats.cpp:6` (`ShipStats`),
   `source/game/company/src/Company.cpp:178` and `:214` (`Fits`, `ShipStat`), and
   `source/game/query/src/Query.cpp:65` and `:69` (ship snapshot).
@@ -28,6 +31,8 @@ The most worthwhile change is to make hosted capacity reads evaluate only the st
 - **Effort:** medium, across effects evaluation, the company capacity adapter and query.
 
 ### 5. [structure] [medium] Hull content is owned by the stat calculator
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/effects/include/manifest/effects/ShipStats.h:16` and `:30`
   (`OxygenBank`, `ShipClassSpec`), and `source/game/content/src/Definitions.cpp:123` and `:131`
