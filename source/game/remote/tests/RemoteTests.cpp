@@ -657,14 +657,14 @@ TEST_CASE("a session that cannot be sent its answer is closed, so its client dia
 	Served served;
 	TokenFile file;
 
-	// More accounts than a message holds.
-	constexpr int kAccounts = 10'000;
+	// More accounts than a message holds, few and long so that a sanitised build reads them in time.
+	constexpr int kAccounts = 2'500;
 	for (int account = 0; account < kAccounts; ++account)
 		file.tokens.push_back(
 		    {{},
 		     ActorKind::Principal,
 		     std::format("Player{:040}", account),
-		     std::format("player{}@example.org", account)});
+		     std::format("player{:0200}@example.org", account)});
 	file.tokens.push_back(
 	    {Jettison::Net::DigestToken(served.admin), ActorKind::Administrator, "Operator"});
 	WriteTokens(served.tokens.Path(), file);
