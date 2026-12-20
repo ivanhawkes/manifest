@@ -21,6 +21,7 @@
 #include <jettison/host/Session.h>
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
+#include <jettison/input/ShellActions.h>
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
 #include <jettison/physics/Flight.h>
@@ -36,7 +37,6 @@
 #include <manifest/world/State.h>
 
 #include "ClientGame.h"
-#include "ShellActions.h"
 
 using Manifest::Client::ClientGame;
 using Manifest::Client::ServerPicker;
@@ -811,7 +811,7 @@ TEST_CASE("The controls screen lists each control's inputs and remaps one by pre
 
 	// The shell's input as the client finds it, on a frame of the shell's own.
 	Jettison::Input::InputSystem input;
-	Manifest::Test::DefineShellActions(input);
+	Jettison::Input::DefineShellActions(input);
 	const Jettison::Input::ActionId quickSave = input.Action("quicksave");
 	input.PushContext("shell");
 	ClientGame game{session->GetGame()};
@@ -949,7 +949,7 @@ TEST_CASE("The client's texts name the inputs their controls are on, remapped or
 	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
 	Jettison::Ui::UiSystem &ui = *pUi;
 	Jettison::Input::InputSystem input;
-	Manifest::Test::DefineShellActions(input);
+	Jettison::Input::DefineShellActions(input);
 	ClientGame game{session->GetGame()};
 	game.UseInput(input);
 	ui.SetInput(input);

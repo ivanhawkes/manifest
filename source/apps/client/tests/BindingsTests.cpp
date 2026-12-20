@@ -7,12 +7,11 @@
 #include <jettison/core/Config.h>
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
+#include <jettison/input/ShellActions.h>
 
 #include <manifest/client/Bindings.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
-
-#include "ShellActions.h"
 
 using Jettison::Input::Device;
 using Jettison::Input::FormatBindings;
@@ -46,7 +45,7 @@ struct Fixture
 {
 	Fixture() : pilot{input}
 	{
-		Manifest::Test::DefineShellActions(input);
+		Jettison::Input::DefineShellActions(input);
 	}
 
 	const PlayerControl &Row(std::string_view id)
