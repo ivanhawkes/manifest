@@ -68,6 +68,81 @@ std::string PadRight(const std::string &text, std::size_t width)
 }
 
 
+// Two decimals, as the sandbox's tables show every quantity.
+std::string FormatNumber(double value)
+{
+	return std::format("{:.2f}", value);
+}
+
+
+std::string FormatNumber(sim::Decimal value)
+{
+	return FormatNumber(value.ToDouble());
+}
+
+
+// The sandbox in one line: its tick, worlds, population, price index, shortages and treasury.
+std::string SandboxLine(const sim::Simulation &simulation)
+{
+	if (!simulation.IsGenerated())
+		return "no universe: load the configuration and run generate.";
+
+	double population = 0.0;
+	double unmet = 0.0;
+	unsigned shortageTicks = 0;
+	long long treasury = 0;
+	for (const sim::Civilisation &civ : simulation.GetCivilisations())
+	{
+		population += civ.population;
+		unmet += civ.unmetDemand;
+		shortageTicks += civ.shortageTicks;
+		treasury += civ.treasury;
+	}
+	return std::format(
+	    "tick {}, {} worlds, population {} units, price index {}, shortages {} units over {} world "
+	    "ticks, treasury {}",
+	    simulation.GetTick(), simulation.GetCivilisations().size(), FormatNumber(population),
+	    FormatNumber(simulation.GetPriceIndex()), FormatNumber(unmet), shortageTicks, treasury);
+}
+
+
+// The most goods a world needs and does not make that show lists.
+constexpr std::size_t kShownNeeds = 5;
+
+
+// A world of a sandbox of so many goods, over several lines.
+std::string Described(const sim::Civilisation &civ, std::size_t goods)
+{
+	std::ostringstream line;
+	line << civ.id << " " << civ.name << " [" << civ.pool << "] age " << civ.ageId << "\n"
+	     << "  population " << FormatNumber(civ.population) << " units, treasury " << civ.treasury
+	     << ", goods produced " << civ.production.size() << "/" << goods << "\n"
+	     << "  specialties:";
+	for (const std::string &specialty : civ.specialties)
+		line << " " << specialty;
+
+	line << "\n  needs not produced:";
+	std::vector<std::pair<double, std::string>> gaps;
+	for (const auto &[itemId, need] : civ.demand)
+		if (!civ.production.contains(itemId))
+			gaps.emplace_back(need, itemId);
+	std::ranges::sort(
+	    gaps, [](const auto &left, const auto &right)
+	    { return left.first != right.first ? left.first > right.first : left.second < right.second; });
+	for (std::size_t at = 0; at < std::min(kShownNeeds, gaps.size()); ++at)
+	{
+		const auto &[need, itemId] = gaps[at];
+		const auto held = civ.stockpile.find(itemId);
+		line << " " << itemId << " " << FormatNumber(need) << "/"
+		     << FormatNumber(held == civ.stockpile.end() ? 0.0 : held->second);
+	}
+
+	line << "\n  shortages " << FormatNumber(civ.unmetDemand) << " units over " << civ.shortageTicks
+	     << " ticks";
+	return line.str();
+}
+
+
 using Jettison::Time::kSecondsPerDay;
 
 // The longest step asks for, in simulation seconds: a cruise between worlds takes days (D-090).
@@ -911,7 +986,7 @@ std::string ManifestConsole::CommandStatus()
 	       << m_content.gameMode.skills.size() << ", names " << sim::NameCount(m_content.names)
 	       << " in " << m_content.names.size() << " pools\n"
 	       << "sandbox: "
-	       << (m_configLoaded ? m_simulation.StatusLine() : std::string("no universe: run generate"))
+	       << (m_configLoaded ? SandboxLine(m_simulation) : std::string("no universe: run generate"))
 	       << "\n"
 	       << "sandbox skill tree: " << m_progression.Summary() << "\n"
 	       << "hosted: "
@@ -977,7 +1052,7 @@ std::string ManifestConsole::CommandGenerate(Arguments arguments)
 	std::ostringstream result;
 	result << "Generated " << m_simulation.GetCivilisations().size() << " civilisations with seed "
 	       << options.seed << ", " << m_content.gameMode.items.size() << " goods.\n"
-	       << m_simulation.StatusLine();
+	       << SandboxLine(m_simulation);
 
 	return result.str();
 }
@@ -996,7 +1071,7 @@ std::string ManifestConsole::CommandList()
 	for (const auto &civ : m_simulation.GetCivilisations())
 	{
 		list << PadRight(civ.id, 8) << PadRight(civ.name, 24) << PadRight(civ.pool, 8)
-		     << PadRight(civ.ageId, 22) << "pop " << PadRight(sim::FormatNumber(civ.population), 7)
+		     << PadRight(civ.ageId, 22) << "pop " << PadRight(FormatNumber(civ.population), 7)
 		     << " goods " << PadRight(std::to_string(civ.production.size()), 4) << " treasury "
 		     << civ.treasury << "\n";
 	}
@@ -1019,12 +1094,13 @@ std::string ManifestConsole::CommandShow(const std::string &argument)
 		throw std::runtime_error{"No universe: run generate first."};
 	}
 
-	if (!m_simulation.FindCivilisation(argument))
+	const sim::Civilisation *civ = m_simulation.FindCivilisation(argument);
+	if (civ == nullptr)
 	{
 		throw std::runtime_error{std::format("no civilisation '{}'", argument)};
 	}
 
-	return m_simulation.DescribeCivilisation(argument);
+	return Described(*civ, m_simulation.GetItems().size());
 }
 
 
@@ -1046,7 +1122,7 @@ std::string ManifestConsole::CommandPrices(Arguments arguments)
 	std::vector<Priced> priced;
 	for (const auto &item : m_simulation.GetItems())
 	{
-		const sim::Decimal basePrice = sim::BasePrice(item.basePrice);
+		const sim::Decimal basePrice = sim::BasePrice(item.basePrice).value();
 		if (basePrice <= 0)
 		{
 			continue;
@@ -1077,9 +1153,8 @@ std::string ManifestConsole::CommandPrices(Arguments arguments)
 	{
 		const Priced &entry = priced[index];
 		table << "  " << PadRight(entry.itemId, 26) << "base "
-		      << PadRight(sim::FormatNumber(entry.basePrice), 12) << "market "
-		      << PadRight(sim::FormatNumber(entry.price), 14) << "x" << sim::FormatNumber(entry.ratio)
-		      << "\n";
+		      << PadRight(FormatNumber(entry.basePrice), 12) << "market "
+		      << PadRight(FormatNumber(entry.price), 14) << "x" << FormatNumber(entry.ratio) << "\n";
 	}
 
 	// The scarce half of the table alone reads as if everything were unobtainium: the
@@ -1091,9 +1166,9 @@ std::string ManifestConsole::CommandPrices(Arguments arguments)
 		{
 			const Priced &entry = priced[index];
 			table << "  " << PadRight(entry.itemId, 26) << "base "
-			      << PadRight(sim::FormatNumber(entry.basePrice), 12) << "market "
-			      << PadRight(sim::FormatNumber(entry.price), 14) << "x"
-			      << sim::FormatNumber(entry.ratio) << "\n";
+			      << PadRight(FormatNumber(entry.basePrice), 12) << "market "
+			      << PadRight(FormatNumber(entry.price), 14) << "x" << FormatNumber(entry.ratio)
+			      << "\n";
 		}
 	}
 
@@ -1118,17 +1193,18 @@ std::string ManifestConsole::CommandPlan(Arguments arguments)
 
 	std::ostringstream plan;
 	plan << "best routes on tick " << m_simulation.GetTick() << "\n"
-	     << "  a merchant buys where the good is cheap and sells where it is scarce\n  "
+	     << "  ranked by profit, the spread less freight; the buyer pays the seller midway between\n  "
 	     << PadRight("good", 24) << PadRight("seller", 9) << PadRight("buyer", 9) << PadRight("qty", 9)
-	     << PadRight("buy at", 12) << PadRight("sell at", 12) << PadRight("freight", 11) << "profit\n";
+	     << PadRight("buy at", 12) << PadRight("sell at", 12) << PadRight("payment", 12)
+	     << PadRight("freight", 11) << "profit\n";
 	for (const auto &route : routes)
 	{
 		plan << "  " << PadRight(route.itemId, 24) << PadRight(route.sellerId, 9)
-		     << PadRight(route.buyerId, 9) << PadRight(sim::FormatNumber(route.quantity), 9)
-		     << PadRight(sim::FormatNumber(route.unitSellPrice), 12)
-		     << PadRight(sim::FormatNumber(route.unitBuyPrice), 12)
-		     << PadRight(sim::FormatNumber(route.freight), 11) << sim::FormatNumber(route.profit)
-		     << "\n";
+		     << PadRight(route.buyerId, 9) << PadRight(FormatNumber(route.quantity), 9)
+		     << PadRight(FormatNumber(route.unitSellPrice), 12)
+		     << PadRight(FormatNumber(route.unitBuyPrice), 12)
+		     << PadRight(FormatNumber(route.payment), 12) << PadRight(FormatNumber(route.freight), 11)
+		     << FormatNumber(route.profit) << "\n";
 	}
 
 	return plan.str();
@@ -1155,7 +1231,7 @@ std::string ManifestConsole::CommandTick(Arguments arguments)
 
 	std::ostringstream result;
 	result << "Advanced " << ticks << " tick" << (ticks == 1 ? "" : "s") << ".\n"
-	       << m_simulation.StatusLine();
+	       << SandboxLine(m_simulation);
 
 	return result.str();
 }

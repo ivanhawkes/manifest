@@ -223,7 +223,9 @@ std::shared_ptr<const Rules> MakeRules(
 		JETTISON_VERIFY(pItem != nullptr);
 		items.emplace(selection.itemId, pItem);
 		rules->unitsPerTote.emplace(selection.itemId, Content::UnitsPerTote(*pItem));
-		rules->basePrices.emplace(selection.itemId, Core::BasePrice(pItem->basePrice).Raw());
+		const std::optional<Decimal> base = Core::BasePrice(pItem->basePrice);
+		JETTISON_VERIFY(base.has_value());
+		rules->basePrices.emplace(selection.itemId, base->Raw());
 	}
 
 	for (const Content::RegionDefinition &region : scenario.regions)
@@ -309,6 +311,11 @@ std::shared_ptr<const Rules> MakeRules(
 			supply[entry.itemId] += entry.production;
 			demand[entry.itemId] += entry.demand;
 		}
+	std::map<std::string, double, std::less<>> marketPrices;
+	for (const auto &[itemId, base] : rules->basePrices)
+		marketPrices.emplace(
+		    itemId,
+		    Core::MarketPrice(Decimal::FromRaw(base), supply[itemId], demand[itemId]).ToDouble());
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
 		Venue &hosted = rules->venues[venue.venueId];
@@ -316,13 +323,10 @@ std::shared_ptr<const Rules> MakeRules(
 		rules->definitions.emplace(venue.venueId, &venue);
 		for (const Content::MarketEntry &entry : venue.market)
 		{
-			const Decimal market = Core::MarketPrice(
-			    Core::BasePrice(items.at(entry.itemId)->basePrice), supply[entry.itemId],
-			    demand[entry.itemId]);
 			const double own = entry.production + entry.demand;
 			const double bias = own > 0.0 ? kLocalBias * (entry.demand - entry.production) / own : 0.0;
 			const std::optional<Decimal> local =
-			    Decimal::TryFromDouble(market.ToDouble() * (1.0 + bias));
+			    Decimal::TryFromDouble(marketPrices.at(entry.itemId) * (1.0 + bias));
 			JETTISON_VERIFY(local.has_value());
 			hosted.goods.push_back(
 			    {entry.itemId, *local, std::max<std::uint64_t>(entry.stock, 1),

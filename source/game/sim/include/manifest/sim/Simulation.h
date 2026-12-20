@@ -75,10 +75,17 @@ struct TradeRoute
 	std::string buyerId;
 
 	double quantity{0.0};
-	Decimal unitSellPrice{0}; // paid to the seller
-	Decimal unitBuyPrice{0};  // charged to the buyer
+
+	// The good's local price at each end, and the spread between them over the whole quantity, less its
+	// freight: what ranks the route. Nobody is paid either.
+	Decimal unitSellPrice{0};
+	Decimal unitBuyPrice{0};
 	double freight{0.0};
 	double profit{0.0};
+
+	// What the buyer pays the seller for the whole quantity, at the price midway between the two, so a
+	// tick's trade moves credits between worlds and loses none.
+	double payment{0.0};
 };
 
 // A small deterministic supply and demand model over the loaded configuration.
@@ -106,7 +113,7 @@ class Simulation
 	//
 	// Fails when any input is empty, when the civilisation count is 0, when the pools
 	// cannot supply a name for each world, or when the specialty bounds do not fit the
-	// loaded categories. Every authored base price must pass IsValidBasePrice
+	// loaded categories. Every authored base price must be one BasePrice reads
 	// (manifest/types/Pricing.h); rejection preserves the run.
 	bool Generate(
 	    const Ages &ages, const Categories &categories, const Items &items,
@@ -124,11 +131,6 @@ class Simulation
 	const Civilisation *FindCivilisation(const std::string &idOrName) const;
 
 	const ItemNode *FindItem(const std::string &itemId) const;
-
-	// Aggregate supply and demand of a good across every world, in units per tick.
-	double GetSupply(const std::string &itemId) const;
-
-	double GetDemand(const std::string &itemId) const;
 
 	// Market price: the base price scaled by how scarce the good is.
 	Decimal GetPrice(const std::string &itemId) const;
@@ -150,31 +152,50 @@ class Simulation
 	// at most 25. Fails when nothing has been generated.
 	bool AdvanceTick(std::string &errorMessage);
 
-	// One line for the UI: tick, worlds, population, price index, shortages, treasury.
-	std::string StatusLine() const;
-
-	// A world as several lines for the UI.
-	std::string DescribeCivilisation(const std::string &idOrName) const;
-
 	// Mean market price divided by mean base price: 1.0 when nothing has moved.
 	double GetPriceIndex() const;
 
   private:
+	// A good's market, made once as a run is generated: a run's production and demand are fixed, so
+	// its prices and the two worlds that trade it are too. A tick changes only stocks and treasuries.
+	struct Market
+	{
+		Decimal basePrice{0};
+		Decimal price{0};    // 0 for a good worth nothing
+		double average{0.0}; // supply and demand together, over the worlds
+
+		// The world with the largest surplus and the one with the largest deficit, what they trade a
+		// tick while the stock lasts, 0 for a good nobody trades, and the local price at each.
+		std::size_t seller{0};
+		std::size_t buyer{0};
+		double quantity{0.0};
+		Decimal sellPrice{0};
+		Decimal buyPrice{0};
+	};
+
+	struct PlannedRoute;
+
+	// Null for a good the run does not have.
+	const Market *FindMarket(const std::string &itemId) const;
+
+	// The market of each good, its base prices in the goods' order.
+	void MakeMarkets(const std::vector<Decimal> &basePrices);
+
+	// Every route that pays its freight, best first.
+	std::vector<PlannedRoute> PlanRoutes() const;
+
 	// A deterministic deck of (pool, name) pairs, in a shuffled order drawn from the seed.
 	std::vector<std::pair<std::string, std::string>> BuildNameDeck(
 	    const UniverseNamePools &names, unsigned seed) const;
 
 	std::vector<Civilisation> m_civilisations;
 	std::vector<ItemNode> m_items;
+
+	// One for each good, in m_items' order.
+	std::vector<Market> m_markets;
 	std::vector<AgeNode> m_ages;
 	std::vector<CategoryNode> m_categories;
 	long long m_tick{0};
 	bool m_generated{false};
 };
-
-// Number formatting for the UI: two decimals, thousands separators are left to the
-// front-end.
-std::string FormatNumber(double value);
-
-std::string FormatNumber(Decimal value);
 } // namespace Manifest::Core

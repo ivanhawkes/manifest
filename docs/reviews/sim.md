@@ -10,6 +10,10 @@ for the credits that disappear when a shipment settles.
 
 ### 5. [bug] [high] Settlement drains the default sandbox of buying power
 
+**Fixed 2026-12-20.** Settlement loses no credit now. The default run trades for about 50 ticks
+instead of one, then stops, with nearly every credit in a world that never buys: an income to spend
+them back would be a new rule, and [the sandbox](../sandbox.md) records the limit.
+
 - **Where:** `source/game/sim/src/Simulation.cpp:219` (`PlanRoutes`), `:699` and `:725`
   (`AdvanceTick`), and `source/tools/console/ManifestConsole.cpp:1119` (`CommandPlan`).
 - **Now:** Settlement debits the buyer at its local price and pays the seller at its lower local
@@ -31,6 +35,8 @@ for the credits that disappear when a shipment settles.
 
 ### 6. [simplify] [medium] The sandbox works out the same market every tick
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/sim/src/Simulation.cpp:155` (`PlanRoutes`), `:548` to `:609`
   (price queries), `:688` (`AdvanceTick`) and `:736` (`GetPriceIndex`).
 - **Now:** Generation fixes each world's production and demand for the run. Each tick still
@@ -51,6 +57,8 @@ for the credits that disappear when a shipment settles.
   const getters.
 
 ### 7. [structure] [medium] The simulation owns the console's reports
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/sim/src/Simulation.cpp:255` (`FormatNumber`), `:757` (`StatusLine`)
   and `:787` (`DescribeCivilisation`). The console reaches them in

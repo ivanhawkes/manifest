@@ -81,8 +81,8 @@ marketplace use the `Decimal` type itself.
 An item's `basePrice` is authored as text and stays text until it is used
 (`ItemNode::basePrice` in `source/game/config/include/manifest/config/SimulationConfig.h`).
 `data/build.sh` writes it double-quoted into the built records, so no YAML reader takes it for a
-float. Content validation (`source/game/content/src/Content.cpp`) holds every item to
-`IsValidBasePrice` (`source/game/types/include/manifest/types/Pricing.h`, the price rules content,
+float. Content validation (`source/game/content/src/Content.cpp`) refuses an item whose text is not
+one `BasePrice` reads (`source/game/types/include/manifest/types/Pricing.h`, the price rules content,
 `trade` and the sandbox share): exact by `TryParse`, not negative, and at most the largest raw price
 over 52 (`kMaxBasePrice`), the most the hosted multipliers reach
 ([L51](kanban/03-done/economy/p2-ft-l51-price-inflation.md), 2026-11-28). They are the design's, not a fault, multiplied together: the
@@ -329,7 +329,7 @@ settled is recorded in
 | Where | What |
 | --- | --- |
 | `source/game/types/include/manifest/types/Decimal.h`, `src/Decimal.cpp` | The Decimal type; suite `types` |
-| `source/game/types/include/manifest/types/Pricing.h`, `src/Pricing.cpp` | `BasePrice`, `IsValidBasePrice`, `MarketPrice` and the hosted multipliers that bound a base price; suites `trade` (the bound) and `sim` |
+| `source/game/types/include/manifest/types/Pricing.h`, `src/Pricing.cpp` | `BasePrice`, `MarketPrice` and the hosted multipliers that bound a base price; suites `trade` (the bound) and `sim` |
 | `source/game/trade/include/manifest/trade/Trade.h`, `src/Trade.cpp` | Native prices, the curve, the ladder, households' and employers' limits, `Fee`, `Cost`, `PerTote`, `Budget`, `MakePricer` (the tender price and the reliefs); suite `trade` |
 | `source/game/sim/src/Simulation.cpp` | The sandbox's `LocalPrice`; suite `sim` |
 | `source/game/content/src/Content.cpp` | Base price validation; suite `content` |

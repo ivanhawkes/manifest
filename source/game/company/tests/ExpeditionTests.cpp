@@ -1916,7 +1916,7 @@ TEST_CASE(
 		        kAda, Trade::kPlace,
 		        Trade::Place{
 		            std::string{kOrigin}, good.itemId, World::Side::Buy, good.totes,
-		            3 * Manifest::Core::BasePrice(item.basePrice).Raw()},
+		            3 * Manifest::Core::BasePrice(item.basePrice).value().Raw()},
 		        Trade::kVersion) == Result::Succeeded);
 		const World::Holding *pBought = World::Find(warehouse.holdings, kOrigin, good.itemId);
 		REQUIRE_MESSAGE(pBought != nullptr, good.itemId);

@@ -799,8 +799,8 @@ TEST_CASE("The dearest ask is under 52 times its good's base price, and 27.3 at 
 		    std::ranges::find(content.gameMode.items, kFurs, &Manifest::Core::ItemNode::itemId);
 		REQUIRE(furs != content.gameMode.items.end());
 		furs->basePrice = "177372539170.28415";
-		CHECK(Manifest::Core::IsValidBasePrice(furs->basePrice));
-		CHECK_FALSE(Manifest::Core::IsValidBasePrice("177372539170.284151"));
+		CHECK(Manifest::Core::BasePrice(furs->basePrice));
+		CHECK_FALSE(Manifest::Core::BasePrice("177372539170.284151"));
 		for (Manifest::Content::VenueDefinition &venue : content.scenarios.at(content.scenario).venues)
 			for (Manifest::Content::MarketEntry &entry : venue.market)
 				if (entry.itemId == kFurs)

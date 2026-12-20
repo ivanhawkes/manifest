@@ -10,6 +10,8 @@ it throughout market pricing.
 
 ### 5. [structure] [medium] Price validation discards the value that pricing needs
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/types/src/Pricing.cpp:35` and `:42` (`BasePrice`, `IsValidBasePrice`).
   `source/game/content/src/Content.cpp:249` (`CheckItems`) and
   `source/game/sim/src/Simulation.cpp:354` (`Generate`) check the authored value.

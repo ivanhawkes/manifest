@@ -1,14 +1,11 @@
 #include <manifest/sim/Simulation.h>
 
 #include <algorithm>
-#include <cctype>
-#include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <format>
 #include <limits>
+#include <optional>
 #include <set>
-#include <sstream>
 #include <utility>
 
 #include <jettison/core/Assert.h>
@@ -139,132 +136,16 @@ int FindCivilisationIndex(const std::vector<Civilisation> &civilisations, const 
 
 	return -1;
 }
+} // namespace
+
 
 // A route with the worlds it joins, by their place in the run's worlds, for settlement.
-struct PlannedRoute
+struct Simulation::PlannedRoute
 {
 	TradeRoute route;
 	std::size_t seller{0};
 	std::size_t buyer{0};
 };
-
-
-// Every route that pays its freight, best first: for each good the world with the largest surplus
-// sells to the one with the largest deficit. The scan that finds them also sums the good's supply and
-// demand, in the worlds' order as GetSupply and GetDemand sum them, so the prices are GetLocalPrice's.
-std::vector<PlannedRoute> PlanRoutes(const std::vector<Civilisation> &civilisations, const Items &items)
-{
-	std::vector<PlannedRoute> routes;
-	const auto worlds = static_cast<double>(std::max<std::size_t>(civilisations.size(), 1));
-
-	for (const auto &item : items)
-	{
-		const std::string &itemId = item.itemId;
-
-		std::size_t seller = civilisations.size();
-		std::size_t buyer = civilisations.size();
-		double surplus = 0.0;
-		double deficit = 0.0;
-		double supply = 0.0;
-		double demand = 0.0;
-
-		for (std::size_t index = 0; index < civilisations.size(); ++index)
-		{
-			const double made = LookUp(civilisations[index].production, itemId);
-			const double need = LookUp(civilisations[index].demand, itemId);
-			const double balance = made - need;
-
-			supply += made;
-			demand += need;
-
-			if (balance > surplus)
-			{
-				surplus = balance;
-				seller = index;
-			}
-
-			if (-balance > deficit)
-			{
-				deficit = -balance;
-				buyer = index;
-			}
-		}
-
-		if (seller == civilisations.size() || buyer == civilisations.size())
-		{
-			continue;
-		}
-
-		const Civilisation &from = civilisations[seller];
-		const Civilisation &to = civilisations[buyer];
-		const double quantity =
-		    std::min(std::min(surplus, deficit) * kTradeFraction, LookUp(from.stockpile, itemId));
-		const Decimal basePrice = BasePrice(item.basePrice);
-		if (quantity <= 0.0 || basePrice <= 0)
-		{
-			continue;
-		}
-
-		const Decimal marketPrice = MarketPrice(basePrice, supply, demand);
-		if (marketPrice <= 0)
-		{
-			continue;
-		}
-
-		const double average = (supply + demand) / worlds;
-		const Decimal unitSellPrice = Simulation::LocalPrice(
-		    marketPrice, LookUp(from.production, itemId), LookUp(from.demand, itemId), average);
-		const Decimal unitBuyPrice = Simulation::LocalPrice(
-		    marketPrice, LookUp(to.production, itemId), LookUp(to.demand, itemId), average);
-		const double freight = marketPrice.ToDouble() * kFreightRate * quantity;
-		const double profit = quantity * (unitBuyPrice.ToDouble() - unitSellPrice.ToDouble()) - freight;
-
-		if (profit <= 0.0)
-		{
-			continue;
-		}
-
-		routes.push_back(
-		    {{itemId, from.id, to.id, quantity, unitSellPrice, unitBuyPrice, freight, profit},
-		     seller,
-		     buyer});
-	}
-
-	std::sort(
-	    routes.begin(), routes.end(),
-	    [](const PlannedRoute &left, const PlannedRoute &right)
-	    {
-		    if (left.route.profit != right.route.profit)
-		    {
-			    return left.route.profit > right.route.profit;
-		    }
-
-		    if (left.route.itemId != right.route.itemId)
-		    {
-			    return left.route.itemId < right.route.itemId;
-		    }
-
-		    return left.route.sellerId < right.route.sellerId;
-	    });
-
-	return routes;
-}
-} // namespace
-
-
-std::string FormatNumber(Decimal value)
-{
-	return FormatNumber(value.ToDouble());
-}
-
-
-std::string FormatNumber(double value)
-{
-	char buffer[32];
-	std::snprintf(buffer, sizeof(buffer), "%.2f", value);
-
-	return buffer;
-}
 
 
 std::vector<std::pair<std::string, std::string>> Simulation::BuildNameDeck(
@@ -349,14 +230,18 @@ bool Simulation::Generate(
 	}
 
 	// Validate before replacing the current world, so bad authored prices preserve the run.
+	std::vector<Decimal> basePrices;
+	basePrices.reserve(items.size());
 	for (const auto &item : items)
 	{
-		if (!IsValidBasePrice(item.basePrice))
+		const std::optional<Decimal> price = BasePrice(item.basePrice);
+		if (!price)
 		{
 			errorMessage = std::format(
 			    "item '{}' has invalid or oversized basePrice '{}'.", item.itemId, item.basePrice);
 			return false;
 		}
+		basePrices.push_back(*price);
 	}
 
 	m_ages = ages;
@@ -493,9 +378,120 @@ bool Simulation::Generate(
 		m_civilisations.push_back(std::move(civ));
 	}
 
+	MakeMarkets(basePrices);
 	m_generated = true;
 
 	return true;
+}
+
+
+void Simulation::MakeMarkets(const std::vector<Decimal> &basePrices)
+{
+	m_markets.clear();
+	m_markets.reserve(m_items.size());
+	const auto worlds = static_cast<double>(m_civilisations.size());
+
+	for (std::size_t item = 0; item < m_items.size(); ++item)
+	{
+		const std::string &itemId = m_items[item].itemId;
+		Market market;
+		market.basePrice = basePrices[item];
+
+		double surplus = 0.0;
+		double deficit = 0.0;
+		double supply = 0.0;
+		double demand = 0.0;
+
+		for (std::size_t index = 0; index < m_civilisations.size(); ++index)
+		{
+			const double made = LookUp(m_civilisations[index].production, itemId);
+			const double need = LookUp(m_civilisations[index].demand, itemId);
+			const double balance = made - need;
+
+			supply += made;
+			demand += need;
+
+			if (balance > surplus)
+			{
+				surplus = balance;
+				market.seller = index;
+			}
+
+			if (-balance > deficit)
+			{
+				deficit = -balance;
+				market.buyer = index;
+			}
+		}
+
+		market.average = (supply + demand) / worlds;
+		if (market.basePrice > 0)
+		{
+			market.price = MarketPrice(market.basePrice, supply, demand);
+		}
+
+		if (surplus > 0.0 && deficit > 0.0 && market.price > 0)
+		{
+			const Civilisation &from = m_civilisations[market.seller];
+			const Civilisation &to = m_civilisations[market.buyer];
+			market.quantity = std::min(surplus, deficit) * kTradeFraction;
+			market.sellPrice = LocalPrice(
+			    market.price, LookUp(from.production, itemId), LookUp(from.demand, itemId),
+			    market.average);
+			market.buyPrice = LocalPrice(
+			    market.price, LookUp(to.production, itemId), LookUp(to.demand, itemId), market.average);
+		}
+
+		m_markets.push_back(market);
+	}
+}
+
+
+std::vector<Simulation::PlannedRoute> Simulation::PlanRoutes() const
+{
+	std::vector<PlannedRoute> routes;
+
+	for (std::size_t item = 0; item < m_markets.size(); ++item)
+	{
+		const Market &market = m_markets[item];
+		const std::string &itemId = m_items[item].itemId;
+		const Civilisation &from = m_civilisations[market.seller];
+		const double quantity = std::min(market.quantity, LookUp(from.stockpile, itemId));
+		if (quantity <= 0.0)
+		{
+			continue;
+		}
+
+		const double sell = market.sellPrice.ToDouble();
+		const double buy = market.buyPrice.ToDouble();
+		const double freight = market.price.ToDouble() * kFreightRate * quantity;
+		const double profit = quantity * (buy - sell) - freight;
+
+		if (profit <= 0.0)
+		{
+			continue;
+		}
+
+		routes.push_back(
+		    {{itemId, from.id, m_civilisations[market.buyer].id, quantity, market.sellPrice,
+		      market.buyPrice, freight, profit, quantity * (sell + buy) / 2.0},
+		     market.seller,
+		     market.buyer});
+	}
+
+	std::sort(
+	    routes.begin(), routes.end(),
+	    [](const PlannedRoute &left, const PlannedRoute &right)
+	    {
+		    if (left.route.profit != right.route.profit)
+		    {
+			    return left.route.profit > right.route.profit;
+		    }
+
+		    return left.route.itemId < right.route.itemId;
+	    });
+
+	return routes;
 }
 
 
@@ -545,68 +541,34 @@ const ItemNode *Simulation::FindItem(const std::string &itemId) const
 }
 
 
-double Simulation::GetSupply(const std::string &itemId) const
+const Simulation::Market *Simulation::FindMarket(const std::string &itemId) const
 {
-	double supply = 0.0;
+	const ItemNode *item = FindItem(itemId);
 
-	for (const auto &civ : m_civilisations)
-	{
-		supply += LookUp(civ.production, itemId);
-	}
-
-	return supply;
-}
-
-
-double Simulation::GetDemand(const std::string &itemId) const
-{
-	double demand = 0.0;
-
-	for (const auto &civ : m_civilisations)
-	{
-		demand += LookUp(civ.demand, itemId);
-	}
-
-	return demand;
+	return item != nullptr ? &m_markets[static_cast<std::size_t>(item - m_items.data())] : nullptr;
 }
 
 
 Decimal Simulation::GetPrice(const std::string &itemId) const
 {
-	const ItemNode *item = FindItem(itemId);
-	if (item == nullptr)
-	{
-		return Decimal{0};
-	}
+	const Market *market = FindMarket(itemId);
 
-	const Decimal basePrice = BasePrice(item->basePrice);
-	if (basePrice <= 0)
-	{
-		return Decimal{0};
-	}
-
-	return MarketPrice(basePrice, GetSupply(itemId), GetDemand(itemId));
+	return market != nullptr ? market->price : Decimal{0};
 }
 
 
 Decimal Simulation::GetLocalPrice(const std::string &civilisationId, const std::string &itemId) const
 {
 	const Civilisation *civ = FindCivilisation(civilisationId);
-	const Decimal marketPrice = GetPrice(itemId);
+	const Market *market = FindMarket(itemId);
 
-	if (civ == nullptr || marketPrice <= 0)
+	if (civ == nullptr || market == nullptr || market->price <= 0)
 	{
 		return Decimal{0};
 	}
 
-	const double made = LookUp(civ->production, itemId);
-	const double need = LookUp(civ->demand, itemId);
-
-	// Compare the world's own balance with the average world, so the bias is a share of
-	// the typical economy and not of the whole universe.
-	const double average = (GetSupply(itemId) + GetDemand(itemId)) /
-	                       static_cast<double>(std::max<std::size_t>(m_civilisations.size(), 1));
-	return LocalPrice(marketPrice, made, need, average);
+	return LocalPrice(
+	    market->price, LookUp(civ->production, itemId), LookUp(civ->demand, itemId), market->average);
 }
 
 
@@ -634,7 +596,7 @@ std::vector<TradeRoute> Simulation::PlanTrade(unsigned limit) const
 		return routes;
 	}
 
-	for (PlannedRoute &planned : PlanRoutes(m_civilisations, m_items))
+	for (PlannedRoute &planned : PlanRoutes())
 	{
 		if (routes.size() == limit)
 		{
@@ -685,7 +647,7 @@ bool Simulation::AdvanceTick(std::string &errorMessage)
 	// Down the whole ranking, against the treasuries as earlier routes leave them: a route its buyer
 	// cannot pay takes none of the tick's trades from an affordable one below it.
 	unsigned settled = 0;
-	for (const PlannedRoute &planned : PlanRoutes(m_civilisations, m_items))
+	for (const PlannedRoute &planned : PlanRoutes())
 	{
 		if (settled == kRoutesPerTick)
 		{
@@ -696,25 +658,14 @@ bool Simulation::AdvanceTick(std::string &errorMessage)
 		Civilisation &seller = m_civilisations[planned.seller];
 		Civilisation &buyer = m_civilisations[planned.buyer];
 
-		const double cost = route.quantity * route.unitBuyPrice.ToDouble();
-		if (LookUp(seller.stockpile, route.itemId) < route.quantity ||
-		    static_cast<double>(buyer.treasury) < cost)
-		{
-			continue;
-		}
-
-		const double revenue = route.quantity * route.unitSellPrice.ToDouble();
-
 		// 2^63 rounds to double but LLONG_MAX does not. Check the exclusive bound
 		// before casting, then check the integer addition before moving goods.
-		if (!std::isfinite(cost) || !std::isfinite(revenue) || cost < 0.0 || revenue < 0.0 ||
-		    cost >= 0x1p63 || revenue >= 0x1p63)
+		if (LookUp(seller.stockpile, route.itemId) < route.quantity || !(route.payment < 0x1p63))
 		{
 			continue;
 		}
-		const auto paid = static_cast<long long>(cost);
-		const auto received = static_cast<long long>(revenue);
-		if (buyer.treasury < paid || seller.treasury > std::numeric_limits<long long>::max() - received)
+		const auto paid = static_cast<long long>(route.payment);
+		if (buyer.treasury < paid || seller.treasury > std::numeric_limits<long long>::max() - paid)
 		{
 			continue;
 		}
@@ -722,7 +673,7 @@ bool Simulation::AdvanceTick(std::string &errorMessage)
 		seller.stockpile[route.itemId] -= route.quantity;
 		buyer.stockpile[route.itemId] += route.quantity;
 
-		seller.treasury += received;
+		seller.treasury += paid;
 		buyer.treasury -= paid;
 		++settled;
 	}
@@ -738,100 +689,17 @@ double Simulation::GetPriceIndex() const
 	double ratioTotal = 0.0;
 	std::size_t counted = 0;
 
-	for (const auto &item : m_items)
+	for (const Market &market : m_markets)
 	{
-		const Decimal basePrice = BasePrice(item.basePrice);
-		if (basePrice <= 0)
+		if (market.basePrice <= 0)
 		{
 			continue;
 		}
 
-		ratioTotal += GetPrice(item.itemId).ToDouble() / basePrice.ToDouble();
+		ratioTotal += market.price.ToDouble() / market.basePrice.ToDouble();
 		++counted;
 	}
 
 	return counted > 0 ? ratioTotal / static_cast<double>(counted) : 0.0;
-}
-
-
-std::string Simulation::StatusLine() const
-{
-	if (!m_generated)
-	{
-		return "no universe: load the configuration and run generate.";
-	}
-
-	double population = 0.0;
-	double unmet = 0.0;
-	unsigned shortageTicks = 0;
-	long long treasury = 0;
-
-	for (const auto &civ : m_civilisations)
-	{
-		population += civ.population;
-		unmet += civ.unmetDemand;
-		shortageTicks += civ.shortageTicks;
-		treasury += civ.treasury;
-	}
-
-	std::ostringstream line;
-	line << "tick " << m_tick << ", " << m_civilisations.size() << " worlds, population "
-	     << FormatNumber(population) << " units, price index " << FormatNumber(GetPriceIndex())
-	     << ", shortages " << FormatNumber(unmet) << " units over " << shortageTicks
-	     << " world ticks, treasury " << treasury;
-
-	return line.str();
-}
-
-
-std::string Simulation::DescribeCivilisation(const std::string &idOrName) const
-{
-	const Civilisation *civ = FindCivilisation(idOrName);
-	if (civ == nullptr)
-	{
-		return "no civilisation '" + idOrName + "': run generate, then list.";
-	}
-
-	std::ostringstream line;
-	line << civ->id << " " << civ->name << " [" << civ->pool << "] age " << civ->ageId << "\n"
-	     << "  population " << FormatNumber(civ->population) << " units, treasury " << civ->treasury
-	     << ", goods produced " << civ->production.size() << "/" << m_items.size() << "\n"
-	     << "  specialties:";
-
-	for (const auto &specialty : civ->specialties)
-	{
-		line << " " << specialty;
-	}
-
-	line << "\n  needs not produced:";
-
-	std::vector<std::pair<double, std::string>> gaps;
-	for (const auto &entry : civ->demand)
-	{
-		if (civ->production.find(entry.first) == civ->production.end())
-		{
-			gaps.emplace_back(entry.second, entry.first);
-		}
-	}
-	std::sort(
-	    gaps.begin(), gaps.end(), [](const auto &left, const auto &right)
-	    { return left.first != right.first ? left.first > right.first : left.second < right.second; });
-
-	std::size_t shown = 0;
-	for (const auto &gap : gaps)
-	{
-		if (shown++ == 5)
-		{
-			break;
-		}
-
-		line << " " << gap.second << " " << FormatNumber(gap.first) << "/"
-		     << FormatNumber(LookUp(civ->stockpile, gap.second));
-	}
-
-	line << "\n  shortages " << FormatNumber(civ->unmetDemand) << " units over " << civ->shortageTicks
-	     << " ticks";
-
-	return line.str();
 }
 } // namespace Manifest::Core

@@ -110,7 +110,12 @@ TEST_CASE("Manifest console: quoted paths and civilisation names reach the comma
 	const auto civilisation = session.GetSimulation().GetCivilisations().front();
 	const auto shown = Execute(session, std::format("show \"{}\"", civilisation.name));
 	CHECK(shown.kind == ConsoleLine::Kind::Output);
-	CHECK(shown.text.find(civilisation.id + " " + civilisation.name) != std::string::npos);
+	for (const std::string &expected :
+	     {civilisation.id + " " + civilisation.name,
+	      "[" + civilisation.pool + "] age " + civilisation.ageId, std::string{"population"},
+	      std::string{"specialties"}, std::string{"needs not produced"}, std::string{"shortages"}})
+		MANIFEST_CHECK_CONTAINS(shown.text, expected);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "status").text, "tick 0, 3 worlds");
 	CHECK(Execute(session, "show nonexistent").kind == ConsoleLine::Kind::Error);
 }
 

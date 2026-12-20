@@ -813,7 +813,7 @@ TEST_CASE("A tote of drinking water is a credit at base price, to a part in a th
 	    std::ranges::find(items, std::string{"ItemDrinkingWater"}, &Manifest::Core::ItemNode::itemId);
 	REQUIRE(water != items.end());
 	MANIFEST_CHECK_NEAR(
-	    Manifest::Core::BasePrice(water->basePrice).ToDouble() * water->unitsPerCubicMetre /
+	    Manifest::Core::BasePrice(water->basePrice).value().ToDouble() * water->unitsPerCubicMetre /
 	        static_cast<double>(Manifest::Core::kTotesPerIbc),
 	    1.0, 1e-3);
 }

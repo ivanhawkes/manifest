@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <iostream>
 #include <map>
+#include <numeric>
 #include <regex>
 #include <string>
 #include <tuple>
@@ -1046,30 +1047,34 @@ TEST_CASE("the_generated_data_drives_a_universe")
 	{
 		CHECK(route.profit > 0.0);
 	}
-
-	MANIFEST_CHECK_CONTAINS(simulation.StatusLine(), "8 worlds");
 }
 
 
 TEST_CASE("the default sandbox keeps trading after its first tick")
 {
-	// Past the first tick the 25 most profitable routes all go to buyers who cannot pay; the
-	// affordable ones below them are the trade.
+	// A tick's trade moves credits from buyer to seller and loses none, so buyers can still pay well
+	// after the first.
 	Manifest::Core::Simulation simulation;
 	std::string errorMessage;
 	REQUIRE(simulation.Generate(
 	    LoadAges(), LoadCategories(), LoadGameMode("manifest").items, Load("manifest").names, {},
 	    errorMessage));
-	REQUIRE(simulation.AdvanceTick(errorMessage));
-	std::vector<long long> treasuries;
-	for (const auto &civ : simulation.GetCivilisations())
-		treasuries.push_back(civ.treasury);
-	for (int tick = 0; tick < 100; ++tick)
+	const auto treasuries = [&simulation]
+	{
+		std::vector<long long> held;
+		for (const auto &civ : simulation.GetCivilisations())
+			held.push_back(civ.treasury);
+		return held;
+	};
+	const std::vector<long long> before = treasuries();
+	for (int tick = 0; tick < 10; ++tick)
 		REQUIRE(simulation.AdvanceTick(errorMessage));
-	std::vector<long long> after;
-	for (const auto &civ : simulation.GetCivilisations())
-		after.push_back(civ.treasury);
-	CHECK(after != treasuries);
+	const std::vector<long long> tenth = treasuries();
+	CHECK(
+	    std::accumulate(tenth.begin(), tenth.end(), 0LL) ==
+	    std::accumulate(before.begin(), before.end(), 0LL));
+	REQUIRE(simulation.AdvanceTick(errorMessage));
+	CHECK(treasuries() != tenth);
 }
 
 

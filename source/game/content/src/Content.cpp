@@ -246,7 +246,7 @@ void CheckItems(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 		        "must be the {:.6g} a packed cube holds by its density and packFactor",
 		        packed.value_or(0.0)));
 		checker.Require(
-		    Core::IsValidBasePrice(item.basePrice), "basePrice",
+		    Core::BasePrice(item.basePrice).has_value(), "basePrice",
 		    std::format(
 		        "'{}' is not a nonnegative price in microcredits with room for the market's "
 		        "multipliers",

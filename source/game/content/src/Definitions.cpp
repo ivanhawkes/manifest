@@ -13,7 +13,6 @@
 #include <manifest/space/StarSystem.h>
 #include <manifest/space/Types.h>
 
-#include <manifest/effects/ShipStats.h>
 
 namespace Manifest::Content
 {

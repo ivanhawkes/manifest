@@ -303,7 +303,7 @@ TEST_CASE("scarce_goods_cost_more")
 	std::size_t checked = 0;
 	for (const auto &item : simulation.GetItems())
 	{
-		const auto basePrice = Manifest::Core::BasePrice(item.basePrice);
+		const auto basePrice = Manifest::Core::BasePrice(item.basePrice).value();
 		CHECK(basePrice > 0);
 
 		const auto price = simulation.GetPrice(item.itemId);
@@ -436,53 +436,65 @@ TEST_CASE("ticks_move_production_consumption_and_trade")
 		}
 	}
 	CHECK(anyShortage);
-
-	MANIFEST_CHECK_CONTAINS(simulation.StatusLine(), "tick 11");
-	MANIFEST_CHECK_CONTAINS(simulation.StatusLine(), "8 worlds");
-	MANIFEST_CHECK_CONTAINS(simulation.StatusLine(), "price index");
 }
 
 
 TEST_CASE("a tick settles an affordable route ranked below more routes than it trades")
 {
-	// One world makes 27 goods. A world with no credits wants the 26 dearest, which outrank the
-	// cheapest, Good0, which a funded world wants.
+	// Nobody has a credit but the buyer of the last route, who has enough for it and for none of the
+	// dearer ones before it.
 	Scenario scenario;
-	scenario.items = MakeItems(27);
+	scenario.items = MakeItems(60);
 	Manifest::Core::Simulation simulation;
 	std::string error;
 	REQUIRE(simulation.Generate(
-	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(3, 7), error));
-	auto &seller = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[0]);
-	auto &broke = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[1]);
-	auto &buyer = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[2]);
-	for (auto *pCiv : {&seller, &broke, &buyer})
-	{
-		pCiv->production.clear();
-		pCiv->demand.clear();
-		pCiv->stockpile.clear();
-	}
-	for (const auto &item : scenario.items)
-	{
-		seller.production[item.itemId] = 2.0;
-		seller.stockpile[item.itemId] = 10.0;
-		(item.itemId == "Good0" ? buyer : broke).demand[item.itemId] = 2.0;
-	}
-	broke.treasury = 0;
-	buyer.treasury = 1'000'000;
-	const long long sellerTreasury = seller.treasury;
-
+	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(8, 7), error));
 	const auto routes = simulation.PlanTrade(100);
-	REQUIRE_EQ(routes.size(), 27);
-	REQUIRE_EQ(routes.back().itemId, "Good0");
-	REQUIRE_EQ(routes.back().buyerId, buyer.id);
+	REQUIRE(routes.size() > 25);
+	const Manifest::Core::TradeRoute &last = routes.back();
+	long long held = 0;
+	for (const auto &civ : simulation.GetCivilisations())
+	{
+		const_cast<Manifest::Core::Civilisation &>(civ).treasury =
+		    civ.id == last.buyerId ? static_cast<long long>(last.payment) : 0;
+		held += civ.treasury;
+	}
+	REQUIRE(held > 0);
+	for (const auto &route : routes)
+		if (&route != &last && route.buyerId == last.buyerId)
+			REQUIRE(route.payment >= static_cast<double>(held) + 1.0);
 
 	REQUIRE(simulation.AdvanceTick(error));
-	CHECK(buyer.treasury < 1'000'000);
-	CHECK(seller.treasury > sellerTreasury);
-	CHECK(buyer.stockpile["Good0"] > 0.0);
-	CHECK(seller.stockpile["Good0"] < 12.0);
-	CHECK_EQ(broke.treasury, 0);
+	CHECK_EQ(simulation.FindCivilisation(last.sellerId)->treasury, held);
+	CHECK_EQ(simulation.FindCivilisation(last.buyerId)->treasury, 0);
+}
+
+
+TEST_CASE("a tick's trade moves credits between the worlds and loses none")
+{
+	Scenario scenario;
+	Manifest::Core::Simulation simulation;
+	std::string error;
+	REQUIRE(simulation.Generate(
+	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(8, 2), error));
+	const auto held = [&simulation]
+	{
+		long long total = 0;
+		for (const auto &civ : simulation.GetCivilisations())
+			total += civ.treasury;
+		return total;
+	};
+	for (const auto &route : simulation.PlanTrade(100))
+	{
+		CHECK(route.payment > route.quantity * route.unitSellPrice.ToDouble());
+		CHECK(route.payment < route.quantity * route.unitBuyPrice.ToDouble());
+	}
+	const long long before = held();
+	for (int tick = 0; tick < 100; ++tick)
+	{
+		REQUIRE(simulation.AdvanceTick(error));
+		REQUIRE(held() == before);
+	}
 }
 
 
@@ -493,33 +505,6 @@ TEST_CASE("advancing_needs_a_generated_universe")
 
 	CHECK(!simulation.AdvanceTick(errorMessage));
 	MANIFEST_CHECK_CONTAINS(errorMessage, "generate the universe");
-
-	MANIFEST_CHECK_CONTAINS(simulation.StatusLine(), "no universe");
-	MANIFEST_CHECK_CONTAINS(simulation.DescribeCivilisation("Civ-01"), "no civilisation");
-}
-
-
-TEST_CASE("describing_a_world")
-{
-	Scenario scenario;
-	std::string errorMessage;
-	Manifest::Core::Simulation simulation;
-
-	CHECK(simulation.Generate(
-	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(3, 4),
-	    errorMessage));
-
-	const Manifest::Core::Civilisation &civ = simulation.GetCivilisations()[1];
-	const std::string text = simulation.DescribeCivilisation(civ.id);
-
-	MANIFEST_CHECK_CONTAINS(text, civ.id);
-	MANIFEST_CHECK_CONTAINS(text, civ.name);
-	MANIFEST_CHECK_CONTAINS(text, civ.pool);
-	MANIFEST_CHECK_CONTAINS(text, civ.ageId);
-	MANIFEST_CHECK_CONTAINS(text, "population");
-	MANIFEST_CHECK_CONTAINS(text, "specialties");
-	MANIFEST_CHECK_CONTAINS(text, "needs not produced");
-	MANIFEST_CHECK_CONTAINS(text, "shortages");
 }
 
 
@@ -528,13 +513,13 @@ TEST_CASE("base_price_must_be_a_number")
 	Manifest::Core::ItemNode item;
 	item.itemId = "Odd";
 	item.basePrice = "five pounds";
-	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice), 0.0, 0.0001);
+	CHECK_FALSE(Manifest::Core::BasePrice(item.basePrice));
 
 	item.basePrice = "5.6312";
-	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice), 5.6312, 0.0001);
+	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice).value(), 5.6312, 0.0001);
 
 	item.basePrice.clear();
-	MANIFEST_CHECK_NEAR(Manifest::Core::BasePrice(item.basePrice), 0.0, 0.0001);
+	CHECK_FALSE(Manifest::Core::BasePrice(item.basePrice));
 
 	Scenario scenario;
 	std::string errorMessage;
@@ -547,8 +532,6 @@ TEST_CASE("base_price_must_be_a_number")
 	CHECK(simulation.FindItem("Nope") == nullptr);
 	MANIFEST_CHECK_NEAR(simulation.GetPrice("Nope"), 0.0, 0.0001);
 	MANIFEST_CHECK_NEAR(simulation.GetLocalPrice("Civ-01", "Nope"), 0.0, 0.0001);
-
-	MANIFEST_CHECK_CONTAINS(Manifest::Core::FormatNumber(12.3456), "12.35");
 }
 
 
@@ -775,7 +758,8 @@ TEST_CASE("the engine RNG produces the same generation and hundred-tick replay i
 		for (const auto &item : simulation.GetItems())
 		{
 			hash = HashCombine(
-			    hash, static_cast<std::uint64_t>(Manifest::Core::BasePrice(item.basePrice).Raw()));
+			    hash,
+			    static_cast<std::uint64_t>(Manifest::Core::BasePrice(item.basePrice).value().Raw()));
 			hash =
 			    HashCombine(hash, static_cast<std::uint64_t>(simulation.GetPrice(item.itemId).Raw()));
 		}
@@ -794,7 +778,7 @@ TEST_CASE("the engine RNG produces the same generation and hundred-tick replay i
 	CHECK(priceHash() == 15444164946577136117ULL);
 	for (int tick = 0; tick < 100; ++tick)
 		REQUIRE(simulation.AdvanceTick(error));
-	CHECK(stateHash() == 12410383246888723003ULL);
+	CHECK(stateHash() == 7494762387239824907ULL);
 	CHECK(priceHash() == 15444164946577136117ULL);
 }
 
@@ -837,60 +821,53 @@ TEST_CASE("authored prices retain exact millionths and harmless trailing zeros")
 	scenario.items[1].basePrice = "5.6312000";
 	REQUIRE(simulation.Generate(
 	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(8, 42), error));
-	CHECK_EQ(Manifest::Core::BasePrice(simulation.GetItems()[0].basePrice).Raw(), 1);
-	CHECK_EQ(Manifest::Core::BasePrice(simulation.GetItems()[1].basePrice).Raw(), 5'631'200);
+	CHECK_EQ(Manifest::Core::BasePrice(simulation.GetItems()[0].basePrice).value().Raw(), 1);
+	CHECK_EQ(Manifest::Core::BasePrice(simulation.GetItems()[1].basePrice).value().Raw(), 5'631'200);
 }
 
 
 TEST_CASE("double scarcity and local ratios quantize only their resulting prices")
 {
-	Scenario scenario;
-	Manifest::Core::Simulation simulation;
-	std::string error;
-	scenario.items[0].basePrice = "1.234567";
-	REQUIRE(simulation.Generate(
-	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(1, 42), error));
-	auto &civ = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations().front());
-	civ.production["Good0"] = 1.0;
-	civ.demand["Good0"] = 4.0;
-	CHECK_EQ(simulation.GetPrice("Good0").Raw(), 2'469'134);
-	CHECK_EQ(simulation.GetLocalPrice(civ.id, "Good0").Raw(), 3'802'466);
-	CHECK_EQ(civ.production["Good0"], 1.0);
-	CHECK_EQ(civ.demand["Good0"], 4.0);
+	const Manifest::Core::Decimal price =
+	    Manifest::Core::MarketPrice(Manifest::Core::BasePrice("1.234567").value(), 1.0, 4.0);
+	CHECK_EQ(price.Raw(), 2'469'134);
+	CHECK_EQ(Manifest::Core::Simulation::LocalPrice(price, 1.0, 4.0, 5.0).Raw(), 3'802'466);
 }
 
 
 TEST_CASE("whole-credit settlement skips routes that would overflow the seller treasury")
 {
+	// One good of the later age, and a world of each age: the later makes it, the earlier buys it.
 	Scenario scenario;
+	scenario.ages = MakeAges(2);
+	scenario.items = MakeItems(1);
+	scenario.items[0].ageId = scenario.ages[1].ageId;
+	scenario.items[0].basePrice = "1000";
 	Manifest::Core::Simulation simulation;
 	std::string error;
-	REQUIRE(simulation.Generate(
-	    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(8, 2), error));
-
-	// Isolate one sale: the overflowing seller cannot also spend as a buyer.
-	for (const auto &civ : simulation.GetCivilisations())
+	unsigned seed = 0;
+	do
 	{
-		auto &mutableCiv = const_cast<Manifest::Core::Civilisation &>(civ);
-		mutableCiv.production.clear();
-		mutableCiv.demand.clear();
-	}
-	auto &seller = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[0]);
-	auto &buyer = const_cast<Manifest::Core::Civilisation &>(simulation.GetCivilisations()[1]);
-	seller.production["Good0"] = 2.0;
-	seller.stockpile["Good0"] = 10.0;
-	seller.treasury = std::numeric_limits<long long>::max();
-	buyer.demand["Good0"] = 2.0;
-	buyer.stockpile["Good0"] = 0.0;
-	buyer.treasury = 1000;
+		REQUIRE(++seed < 100);
+		REQUIRE(simulation.Generate(
+		    scenario.ages, scenario.categories, scenario.items, scenario.pools, MakeOptions(2, seed),
+		    error));
+	} while (simulation.GetCivilisations()[0].ageIndex == simulation.GetCivilisations()[1].ageIndex);
+
 	const auto routes = simulation.PlanTrade(25);
 	REQUIRE_EQ(routes.size(), 1);
-	REQUIRE_EQ(routes.front().sellerId, seller.id);
-	REQUIRE_EQ(routes.front().buyerId, buyer.id);
-	REQUIRE(routes.front().quantity * routes.front().unitSellPrice.ToDouble() >= 1.0);
+	REQUIRE(routes.front().payment >= 1.0);
+	auto &seller = const_cast<Manifest::Core::Civilisation &>(
+	    *simulation.FindCivilisation(routes.front().sellerId));
+	auto &buyer = const_cast<Manifest::Core::Civilisation &>(
+	    *simulation.FindCivilisation(routes.front().buyerId));
+	seller.treasury = std::numeric_limits<long long>::max();
+	buyer.treasury = 1'000'000;
+	const double made = seller.stockpile["Good0"] + seller.production["Good0"] - seller.demand["Good0"];
+	const double left = buyer.stockpile["Good0"] - buyer.demand["Good0"];
 	REQUIRE(simulation.AdvanceTick(error));
 	CHECK_EQ(seller.treasury, std::numeric_limits<long long>::max());
-	CHECK_EQ(buyer.treasury, 1000);
-	CHECK_EQ(seller.stockpile["Good0"], 12.0);
-	CHECK_EQ(buyer.stockpile["Good0"], 0.0);
+	CHECK_EQ(buyer.treasury, 1'000'000);
+	CHECK_EQ(seller.stockpile["Good0"], made);
+	CHECK_EQ(buyer.stockpile["Good0"], left);
 }

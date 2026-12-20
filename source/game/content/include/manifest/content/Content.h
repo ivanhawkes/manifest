@@ -24,7 +24,6 @@
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
-#include <manifest/effects/ShipStats.h>
 
 namespace Jettison::Sim
 {

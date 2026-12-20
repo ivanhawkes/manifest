@@ -182,7 +182,7 @@ holding at the order's venue ([trading](trading.md)). The ship is how a holding 
 a holding at another.
 
 A ship's hold is computed, never stored. It is its hull's `CargoVolume` stat with each fitted
-system's effect at its tier, as the effect catalogue says (`Core::ShipStats`), and must be a whole
+system's effect at its tier, as the effect catalogue says (`Core::ShipStat`), and must be a whole
 number of totes up to `kMaxHoldTotes`. The loader, the commands, the save check and the query all
 read it through `World::Identities::Hold`, which `RegisterCommands` installs. Only the systems a
 company bought count.

@@ -122,8 +122,8 @@ The [sandbox](glossary.md#sandbox) is the earlier development model: `Core::Simu
 skill tree. Only the console's development commands and the sandbox's own suites use it. It is local
 to one console session, and nothing in it is saved or shared. The hosted game reuses two things
 from it: the skill tree and effect catalogue that content validation checks, and a hull's stats
-(`Core::ShipStats`, in `company`). Both share the market price and base-price rules in `types`
-(`Core::MarketPrice`, `Core::IsValidBasePrice`). Its future is in [the sandbox](sandbox.md).
+(`Core::ShipStat`, in `company`). Both share the market price and base-price rules in `types`
+(`Core::MarketPrice`, `Core::BasePrice`). Its future is in [the sandbox](sandbox.md).
 
 <a id="the-step-in-order"></a>
 

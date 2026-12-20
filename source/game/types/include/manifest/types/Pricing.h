@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include <manifest/types/Decimal.h>
@@ -24,14 +25,12 @@ inline constexpr std::int64_t kCurveCeiling = 4;
 // is below it, so a bid stays above 0 and an ask under twice the curve's price.
 inline constexpr std::int64_t kHalfSpreadScale = 20'000;
 
-// The exact price an item's basePrice text holds; zero when the text is invalid or negative.
-Decimal BasePrice(std::string_view text);
-
-// Whether the text is a base price content accepts: exact nonnegative microcredits, at most the
-// largest price over the most the hosted multiples reach together, so no price made from it is capped.
-bool IsValidBasePrice(std::string_view text);
+// The exact price an item's basePrice text holds, or none for one content refuses: nonnegative
+// microcredits, at most the largest price over the most the hosted multiples reach together, so no
+// price made from it is capped.
+std::optional<Decimal> BasePrice(std::string_view text);
 
 // The market price: the base price scaled by the scarcity of the whole market, demand over supply,
-// clamped. A base price IsValidBasePrice accepts always gives a representable price.
+// clamped. A price BasePrice gives always makes a representable one.
 Decimal MarketPrice(Decimal basePrice, double supply, double demand);
 } // namespace Manifest::Core

@@ -716,7 +716,7 @@ TEST_CASE("Measure: a concession's 72 running hours of extraction against its po
 		{
 			const Manifest::Core::ItemNode &item = *Content::FindItem(content, good.itemId);
 			credits += static_cast<double>(good.totes) * Content::UnitsPerTote(item) *
-			           Manifest::Core::BasePrice(item.basePrice).ToDouble();
+			           Manifest::Core::BasePrice(item.basePrice).value().ToDouble();
 		}
 		return credits;
 	};

@@ -32,17 +32,10 @@ constexpr std::int64_t kMaxBasePrice = static_cast<std::int64_t>(
 } // namespace
 
 
-Decimal BasePrice(std::string_view text)
+std::optional<Decimal> BasePrice(std::string_view text)
 {
 	const std::optional<Decimal> price = Decimal::TryParse(text);
-	return price && *price >= 0 ? *price : Decimal{0};
-}
-
-
-bool IsValidBasePrice(std::string_view text)
-{
-	const std::optional<Decimal> price = Decimal::TryParse(text);
-	return price && *price >= 0 && price->Raw() <= kMaxBasePrice;
+	return price && *price >= 0 && price->Raw() <= kMaxBasePrice ? price : std::nullopt;
 }
 
 

@@ -33,11 +33,11 @@ runs.
 | Part | In the hosted game? | Where |
 | --- | --- | --- |
 | `Simulation::Generate`, `AdvanceTick`, `PlanTrade` | No | Console and `sim` tests only |
-| `MarketPrice`, which `Simulation::GetPrice` applies | Yes | In `types` (`Pricing.h`) with `BasePrice` and `IsValidBasePrice`: content holds every item's `basePrice` to `IsValidBasePrice`, and `trade` seeds each venue's starting prices with `MarketPrice` ([prices](pricing.md)) |
+| `MarketPrice`, which `Simulation::GetPrice` applies | Yes | In `types` (`Pricing.h`) with `BasePrice`: content refuses an item whose `basePrice` it does not read, and `trade` seeds each venue's starting prices with `MarketPrice` ([prices](pricing.md)) |
 | `ProgressionManager` tiers and resources | No | Console and tests only |
 | `ValidateSkillGraph`, `ProgressionManager::Build` (graph validation) | Yes | Content refuses a tree with an unknown prerequisite, a cycle, an unreachable tier or a skill that needs two rivals ([content](content.md)) |
 | `EffectCatalogue::Default`, `Has`, `Find` | Yes | Content checks every `targetEffectID`, a hull's `fitableEffects` and an offer's skill against it |
-| `ShipStats` | Yes | `company` computes a hosted ship's stats (its hold's `CargoVolume`, its `FuelCapacity`) from its hull and fitted systems ([companies](companies.md)) |
+| `ShipStat` | Yes | `company` computes a hosted ship's stats (its hold's `CargoVolume`, its `FuelCapacity`) from its hull and fitted systems ([companies](companies.md)) |
 | The skill-tree records (`data/skill-tree`) | Yes, as content | Hosted regions know skills by id ([governance](governance.md)); hosted ships fit ship systems by skill id |
 
 The sandbox's marketplace (`MarketplaceService`, the `market` module), its store (`EntityStore`,
@@ -90,9 +90,12 @@ that by its own balance against the average world, up to 90 per cent either way
 `PlanTrade` finds, for each good, the world with the largest surplus and the world with the
 largest deficit. The route moves 80 per cent of the smaller of the two, capped by the seller's
 stock. Freight is a flat 8 per cent of the market price per unit moved, never a mass, a volume or a
-distance; a route that cannot pay its freight is dropped. `AdvanceTick` adds production to every
-stockpile, takes demand out of it (counting what went unmet), then trades the 25 best routes the
-buyers can afford. These constants are code, in `source/game/sim/src/Simulation.cpp`, not
+distance; a route that cannot pay its freight is dropped. The two local prices and the freight only
+rank the routes: the buyer pays the seller for the whole shipment at the price midway between the
+two, in whole credits rounded down, so the worlds' credits together never change. `AdvanceTick` adds
+production to every stockpile, takes demand out of it (counting what went unmet), then trades the 25
+best routes the buyers can afford. A run's production and demand are fixed, so each good's prices and
+its two worlds are worked out once, as the run is generated. These constants are code, in `source/game/sim/src/Simulation.cpp`, not
 balance data.
 
 ### The skill tree
@@ -230,7 +233,7 @@ if (!simulation.Generate(
     return;
 for (const Manifest::Core::TradeRoute &route : simulation.PlanTrade(10))
 {
-    // route.itemId, route.sellerId, route.buyerId, route.quantity, route.profit
+    // route.itemId, route.sellerId, route.buyerId, route.quantity, route.payment, route.profit
 }
 simulation.AdvanceTick(error);
 
@@ -249,6 +252,9 @@ progression.TryUpgrade("SkillTradeDockingLicence"); // .result, and .reason when
 - A bought tier changes only the tree: nothing in the sandbox applies its effect, and the crafts and
   the age gates name none.
 - Only `AgeSublimation` opens no good: every other age has at least one item.
+- A run's credits pool in the worlds that sell and are no good's largest deficit, as they never buy:
+  in the shipped pack's default run one world holds all but 0.4% of them by tick 60, and trade
+  stops. Nothing taxes or spends them back.
 - Freight is a share of value, and `AdvanceTick` reads only `basePrice` of an item's five
   physical fields ([content](content.md) defines them).
 - The sandbox's tiers are a free pool of points. The hosted world buys ship systems with credits
