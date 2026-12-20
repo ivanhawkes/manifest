@@ -1,86 +1,80 @@
-# Review: area 06, Manifest's `discord` module
+# Review: discord
 
-Reviewed at `0b4034c`, 2026-12-12, by the local model (pi), whole module (no diff): `source/apps/discord` in full,
-its callers in `source/`, `docs/server.md` "Join from Discord", D-151 and the settled `remote` record.
-The module is in good shape: the bounds, the signature checks and the join rules match the documents
-and the tests, and the suite passes. Only two small things are worth doing: a test comment that
-misstates the join limit, and a declared dependency the module does not use.
+Reviewed at `40a81d22`, 2026-12-21, by Astra 6.3 at medium effort.
+
+The account rules follow D-151 and both previous fixes are present. The priority is to stop a delayed
+renewal replacing a working token once Discord can no longer deliver the new one.
 
 ## Findings
 
-### F1 [minor] [confirmed] The join-limit test's comment says the third join is refused; it is the fourth
+### 3. [bug] [high] A queued renewal can replace a player's token after Discord's reply deadline
 
-- Where: `source/apps/discord/tests/DiscordTests.cpp:371` (and `source/apps/discord/src/Interactions.cpp:52`, `kJoinsPerWindow`)
-- Code:
-  ```
-  371:	// A third join in ten minutes is refused; after them, one is allowed again.
-  372:	CHECK(TokenIn(send(JoinBody(ada, "ada.l", Quoted(kRole)))).has_value());
-  373:	CHECK(Content(send(JoinBody(ada, "ada.l", Quoted(kRole))))
-  374:	          ->starts_with("You have asked to join often"));
-  ```
-  with `constexpr std::size_t kJoinsPerWindow = 3;`
-- Why: three joins in the window are allowed (`kJoinsPerWindow = 3`): line 372 asserts the third join
-  succeeds, and line 373's fourth is the one refused. The comment on line 371 reads as if the limit
-  were two joins, misleading a future reader about a rate limit the documents state as "Three joins a
-  member in ten minutes" (docs/server.md). The test itself tests the right thing.
-- Verified: read the test case and `kJoinsPerWindow`; `rg -n 'A third join in ten minutes'
-  source/apps/discord/tests/DiscordTests.cpp` gives line 371; the `discord` suite builds and passes.
-**Fixed 2026-12-12** (the test comment names the fourth join as refused, three allowed, 09803ad).
+- **Where:** `source/apps/discord/main.cpp:162-196` (`Answer`),
+  `source/apps/discord/src/Interactions.cpp:423-439` (`Endpoint::Answer`) and
+  `source/game/remote/src/Tokens.cpp:102-121` (`EditTokens`).
+- **Now:** The five-second deadline covers reads alone. Each join waits without a limit for
+  `m_accounts`, then starts its own two-second file lock wait. Suppose an operator's edit holds
+  the lock for 3.5 seconds while two joins arrive together. The first times out after two seconds.
+  The second can then acquire the lock and replace its player's token after 3.5 seconds.
+  [Discord's initial reply deadline][reply] is three seconds. The player loses the old token
+  and gets no replacement.
+- **Better:** Give the whole request a steady-clock budget below three seconds, leaving time for
+  the write and reply. Bound both lock waits by the remaining budget and check it again inside
+  the edit callback before issuing. Return a busy reply while there is still time.
+- **Checked:** Traced the waits with `source/game/remote/include/manifest/remote/Tokens.h:62,76-78`
+  and checked Discord's documentation. No live timing run. Hold the file lock across two
+  simultaneous joins and check that the old credentials still resolve after both time out.
+- **Effort:** Medium, across the socket loop, endpoint and a contention test.
 
-### F2 [minor] [confirmed] The discord module declares a dependency on `host` that nothing in it uses
+### 4. [resilience] [medium] A failed reply write leaves only a successful issue in the log
 
-- Where: `source/apps/discord/CMakeLists.txt:4-6` (`manifest_add_module(discord DEPENDS remote host`)
-- Code:
-  ```
-  3:manifest_add_module(discord
-  4:	DEPENDS
-  5:		remote
-  6:		host
-  ```
-- Why: no source, header, test or fuzz target of the module includes `manifest/host/...`; the only
-  user is `main.cpp`, the executable, which links `Manifest::Host` itself
-  (`target_link_libraries(manifest-discord PRIVATE Manifest::Discord Manifest::Host manifest_warnings)`,
-  CMakeLists.txt:28). `manifest_add_module` links every DEPENDS target PUBLIC into `manifest_discord`
-  (cmake/ManifestModule.cmake:24-31), so the library carries a dependency no code in it uses — a
-  dependency that could go, and one the module graph does not need.
-- Verified: `rg -n 'manifest/host|Host::' source/apps/discord/` matches only `main.cpp` (lines 6, 10,
-  230, 231); read `cmake/ManifestModule.cmake` for what DEPENDS links.
-**Fixed 2026-12-12** (`host` is gone from the module's `DEPENDS`; the executable still links
-`Manifest::Host` and the build and suite pass, 09803ad).
+- **Where:** `source/apps/discord/main.cpp:148-158,196` (`Send`, `Answer`) and
+  `source/apps/discord/src/Interactions.cpp:428-439` (`Endpoint::Answer`).
+- **Now:** Once the file is written, the endpoint logs issuance. If the proxy resets the connection
+  during the edit, a failed send returns silently. Even an interrupted send ends the reply. The
+  operator cannot distinguish a known write failure from a normal handover. This drops an error
+  without explanation, contrary to the coding standards.
+- **Better:** Retry interrupted writes. Report other failures with the response status and socket
+  error, keeping the body out of the log. Do not repeat the account edit on a write failure.
+- **Checked:** Traced the short-write loop and the single call after handling. The smoke test at
+  `source/apps/discord/discord-smoke.sh:24-38` exercises idle reads. Test a closed socket peer
+  and check for one diagnostic without the token. No socket failure injected.
+- **Effort:** Small, in the socket writer and its test.
 
-## What I tried that held
+### 5. [bug] [medium] An IPv4-mapped proxy setting puts all clients under one request limit
 
-- `ParseHead`'s bounds and rules (8 KiB head, 64 headers of 1 KiB, request line within 300 bytes and
-  its target within 256, POST alone, stated Content-Length, no Transfer-Encoding, duplicate
-  signature/timestamp/forwarded-for/content-length refused) match Http.h, docs/server.md and the
-  tests; the suite passes.
-- `Endpoint::Verify` checks the timestamp window (±300 s, boundary consistent: the replay entry
-  expires exactly when the timestamp becomes invalid), decodes and verifies the Ed25519 signature over
-  timestamp+body before any parsing, and records the digest only after verification, so unsigned
-  traffic cannot grow `m_answered`; its full-then-refuse branch is unreachable for the only signer
-  that matters (Discord) under the 30-a-minute client limit.
-- Thread safety: every shared member is guarded (`m_mutex` for the two rate limits and the answered
-  map, `m_accounts` for token edits), no lock is nested, and `main.cpp`'s per-connection threads
-  reference an `Endpoint` and counter that live for the process's life.
-- `main.cpp`'s read bounds agree with the documents and `discord-smoke.sh`: 431 past the head, 411
-  without a length, 413 past the body, 408 on a slow or closed client, the seventeenth connection
-  closed unread, and the smoke script's rate-limit arithmetic (two counted refusals, then 28, then
-  429) is correct because 404, 405, 400, 413 and 431 refusals are answered before the count.
-- `Screen` trusts `X-Forwarded-For` only from the configured proxy's address, takes its last entry,
-  and the proxy address is canonicalised at construction to match `PeerOf`'s `inet_ntop` output,
-  including the IPv4-mapped strip.
-- `Join` follows D-151: ban checked by Discord ID first, a linked account renewed only when it is a
-  Player and not locked, a taken name (held or retired) refused, first join without email refused,
-  and email refusals conflated so no one's email is revealed; the duplicated retired-name check is
-  settled by the `remote` review's fixed finding 5 ("Discord keeps its own check for its 'name is
-  taken' wording"), so it is not reported.
-- The fuzz harness signs as Discord does, rewrites the accounts it has changed, and aborts on a
-  non-ASCII answer or a token in the log; the seeds replay as tests per its CMakeLists.
-- `discord-smoke.sh`'s `grep -q 'token' ... && fail` idiom is errexit-safe (checked bash semantics:
-  a failing left side of `&&` does not trip `set -e`).
-- The `discord` suite builds (`heavy.sh cmake --build --preset clang-debug -j 4`) and passes
-  (`heavy.sh ctest --test-dir build/clang-debug -j 4 -R '^discord$'`, 1/1 passed).
+- **Where:** `source/apps/discord/main.cpp:106-118` (`PeerOf`) and
+  `source/apps/discord/src/Interactions.cpp:84-96,270-271,282-299` (`Address`, `Endpoint::Screen`).
+- **Now:** A valid proxy setting of `::ffff:192.0.2.1` keeps its prefix. The same socket peer becomes
+  `192.0.2.1`. The comparison fails, so the endpoint ignores the forwarded address and refuses
+  every client behind that proxy once they reach 30 requests together in a minute.
+- **Better:** Use one address formatter for settings, peers and forwarded clients. Map IPv4-mapped
+  addresses to their IPv4 spelling in all three places.
+- **Checked:** Traced both representations and searched both trees for mapped address handling.
+  Repeat `source/apps/discord/tests/DiscordTests.cpp:315-320` with a mapped proxy setting and
+  the existing IPv4 peer. The second client should still get its own allowance.
+- **Effort:** Small, in the two address conversions and the proxy test.
 
-## Verdict
+### 6. [tests] [medium] Renewal tests would miss an account lookup by username
 
-approve
+- **Where:** `source/apps/discord/tests/DiscordTests.cpp:348-369` (renewal) and
+  `source/apps/discord/src/Interactions.cpp:220-240` (`Join`).
+- **Now:** Every successful renewal repeats the original username. The rename after a ban stops
+  before linked-account lookup. Matching a linked account by current name instead of Discord ID
+  could pass both cases and break the rename guarantee in `docs/server.md:591-592`.
+- **Better:** Renew under a changed username with the original ID. Check the new token resolves
+  to the original principal and email. Then have another ID present the old name and check that
+  it gets no token and the renewed token still works.
+- **Checked:** Read the operator test at `source/apps/discord/tests/DiscordTests.cpp:437-467`.
+  The taken-name seed reaches this distinction, but `source/apps/discord/fuzz/Fuzz.h:110-122`
+  checks printable output and log contents only. The NixOS check at `nix/test.nix:86-94` joins once.
+- **Effort:** Small, confined to the signed interaction tests.
+
+## Looked at and sound
+
+The wrapped Clang Debug build passed. CTest ran `^discord$` with `-j 24` and passed 1/1.
+The suite checks that renewal invalidates the old token, that a fourth join is refused and that
+the limit expires. The library now depends on `remote` alone among game modules. Only the executable
+links `Manifest::Host` directly. The socket smoke, fuzz targets and live Discord were not run.
+
+[reply]: https://docs.discord.com/developers/interactions/receiving-and-responding
