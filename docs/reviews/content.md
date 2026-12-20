@@ -10,6 +10,8 @@ their generated light poles in place, so a layout that passes the build can open
 
 ### 6. [bug] [high] The validator accepts station layouts whose light poles stop the host starting
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/content/src/Content.cpp:561` (`CheckDocks`),
   `source/game/content/src/PadPoles.cpp:66` (`WithPoles`),
   `source/game/travel/src/Travel.cpp:2327` (`AttachSpace`), and
@@ -31,6 +33,8 @@ their generated light poles in place, so a layout that passes the build can open
 - **Effort:** medium, in content preparation, Travel's layout registration and the content suite.
 
 ### 7. [bug] [medium] A scenario cannot seed a queue that teaches its own prerequisites
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/content/src/Content.cpp:1596` (`CheckProjects`),
   `source/game/world/src/World.cpp:146` (`CreateRegion`), and

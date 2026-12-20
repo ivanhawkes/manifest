@@ -1127,6 +1127,28 @@ TEST_CASE(
 }
 
 
+TEST_CASE("A layout is held to room for its pads' light poles, as the docks are given them")
+{
+	const auto pads = [](int across)
+	{
+		return std::format(
+		    "version: 2\nberths: !append\n  - {{class: skiff, position: [0, 30, 0], heading: [0, 0, "
+		    "-1]}}\n  - {{class: skiff, position: [{}, 30, 5], heading: [0, 0, -1]}}\n",
+		    across);
+	};
+	const std::string highport = "defs/stations/highport.patch.yaml";
+
+	// The pads do not overlap, but a pole of the one stands in the other's way in.
+	CheckRefused(
+	    highport, pads(10),
+	    "dock with its pads' light poles, Platform layout 'highport' berth 21 has the platform 0.1 m "
+	    "over it, where its class needs 7.6 m");
+	const Overlay clear;
+	clear.Put(highport, pads(15));
+	CHECK_NOTHROW((void)LoadWith(clear));
+}
+
+
 TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the entry")
 {
 	const std::string governance = "defs/scenarios/governance.patch.yaml";
@@ -1261,6 +1283,20 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	    governance, east("skills: []"),
 	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' requires 'SkillSmelting' at rank 1, "
 	    "which the region does not know");
+
+	// Each project may need what one before it teaches, and not what one after it does.
+	const auto queue = [&east](std::string_view first, std::string_view second)
+	{
+		return east(
+		    std::format("skills: [], projects: [{{projectId: {}}}, {{projectId: {}}}]", first, second));
+	};
+	CheckRefused(
+	    governance, queue("ProjectBronzeMetallurgy", "ProjectSmeltersGuild"),
+	    "'RegionGlaukosEast' project 'ProjectBronzeMetallurgy' requires 'SkillSmelting' at rank 1, "
+	    "which the region does not know");
+	const Overlay taught;
+	taught.Put(governance, queue("ProjectSmeltersGuild", "ProjectBronzeMetallurgy"));
+	CHECK_NOTHROW((void)LoadWith(taught));
 	CheckRefused(
 	    governance,
 	    east(

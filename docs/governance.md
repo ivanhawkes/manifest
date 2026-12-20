@@ -153,7 +153,7 @@ required skills, its inputs in whole totes, its `workDays`, its `priorityPremium
 its tenders are priced), the `facility` it is worked at, if any, and exactly one of `unlocksRecipe`,
 `teachesSkill` or `buildsPort`, the last its region's [public port](stations.md#public-ports) (L85). One that teaches a skill raises it to its `rank` (1 unless given, at most the skill's
 `maxTiers`) and needs the rank below known. A region's `projects` in the scenario seed its queue, in
-order.
+order, and each may need what one before it teaches.
 
 A project's phase is `World::ProjectPhase`. The diagram shows how it moves.
 

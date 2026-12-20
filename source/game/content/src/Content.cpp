@@ -35,6 +35,7 @@
 #include <manifest/space/StarSystem.h>
 
 #include <manifest/content/Definitions.h>
+#include <manifest/content/PadPoles.h>
 #include <manifest/effects/EffectCatalogue.h>
 #include <manifest/progression/ProgressionManager.h>
 #include <manifest/types/Pricing.h>
@@ -451,7 +452,8 @@ bool StartsPlayers(
 
 // The engine's own check of a record (Dock::CheckVehicle and the like), whose FormatError names what
 // does not fit, reported against the record as any other broken rule is.
-template <typename Check> void RequireDock(const Checker &checker, Check check)
+template <typename Check>
+void RequireDock(const Checker &checker, Check check, std::string_view context = {})
 {
 	try
 	{
@@ -459,7 +461,7 @@ template <typename Check> void RequireDock(const Checker &checker, Check check)
 	}
 	catch (const Jettison::Serialise::FormatError &error)
 	{
-		checker.Require(false, "dock", error.what());
+		checker.Require(false, "dock", std::format("{}{}", context, error.what()));
 	}
 }
 
@@ -557,9 +559,13 @@ Systems CheckDocks(Checker &checker, const Jettison::Sim::DefinitionRegistry &re
 	for (const std::string &name : registry.Names<Dock::PlatformLayout>())
 	{
 		At<Dock::PlatformLayout>(checker, name, name);
+		const Dock::PlatformLayout &layout = *registry.Find<Dock::PlatformLayout>(name);
+		RequireDock(checker, [&] { Dock::CheckLayout(name, layout, classes); });
+
+		// And as Travel gives it to the docks, which would otherwise refuse it as the host starts.
 		RequireDock(
-		    checker,
-		    [&] { Dock::CheckLayout(name, *registry.Find<Dock::PlatformLayout>(name), classes); });
+		    checker, [&] { Dock::CheckLayout(name, WithPoles(layout, classes), classes); },
+		    "with its pads' light poles, ");
 	}
 	for (const std::string &name : registry.Names<Manifest::Space::CruiseDrive>())
 	{
@@ -1600,11 +1606,13 @@ std::set<std::string, std::less<>> ListIds(
 }
 
 
-// A region's projects: known prerequisites, its facility operational, and inputs some venue makes.
+// A region's projects, in their queue's order: prerequisites it knows or an earlier one teaches, its
+// facility operational, and inputs some venue makes.
 void CheckProjects(
     const Checker &checker, const ScenarioDefinition &scenario, const TuningDefinition &tuning,
     const RegionDefinition &region)
 {
+	std::vector<SkillRank> known = region.skills;
 	for (const ProjectSelection &selection : region.projects)
 	{
 		const auto project =
@@ -1612,14 +1620,11 @@ void CheckProjects(
 		checker.Require(
 		    project != tuning.projects.end(), "regions",
 		    std::format("'{}' project '{}' names no project", region.regionId, selection.projectId));
-		std::vector<SkillRank> required = project->requiredSkills;
-		if (project->rank > 1)
-			required.push_back({project->teachesSkill, project->rank - 1});
-		for (const SkillRank &skill : required)
+		for (const SkillRank &skill : SkillsNeeded(*project))
 			checker.Require(
 			    std::ranges::any_of(
-			        region.skills, [&](const SkillRank &known)
-			        { return known.skillId == skill.skillId && known.rank >= skill.rank; }),
+			        known, [&](const SkillRank &held)
+			        { return held.skillId == skill.skillId && held.rank >= skill.rank; }),
 			    "regions",
 			    std::format(
 			        "'{}' project '{}' requires '{}' at rank {}, which the region does not know",
@@ -1655,6 +1660,8 @@ void CheckProjects(
 			        "'{}' project '{}' needs '{}', which no venue produces", region.regionId,
 			        project->projectId, input.itemId));
 		}
+		if (!project->teachesSkill.empty())
+			known.push_back({project->teachesSkill, project->rank});
 	}
 }
 
@@ -2370,6 +2377,15 @@ const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemI
 {
 	const auto item = std::ranges::find(content.gameMode.items, itemId, &Core::ItemNode::itemId);
 	return item == content.gameMode.items.end() ? nullptr : &*item;
+}
+
+
+std::vector<SkillRank> SkillsNeeded(const ProjectDefinition &project)
+{
+	std::vector<SkillRank> needed = project.requiredSkills;
+	if (project.rank > 1)
+		needed.push_back({project.teachesSkill, project.rank - 1});
+	return needed;
 }
 
 

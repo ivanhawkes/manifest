@@ -168,6 +168,10 @@ const ScenarioDefinition &SelectedScenario(const ContentSet &content);
 // The game mode's item by its ID, or null for none.
 const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemId);
 
+// What a region must know before the project starts: the skills it requires and, for a rank past the
+// first, the rank below.
+std::vector<SkillRank> SkillsNeeded(const ProjectDefinition &project);
+
 // The hull by its ID, or null for none.
 const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
 

@@ -1432,9 +1432,7 @@ std::shared_ptr<Rules> MakeRules(
 		plan.supplied = std::ranges::all_of(
 		    project.inputs,
 		    [&](const Content::ItemTotes &input) { return made.contains(input.itemId); });
-		plan.skills = project.requiredSkills;
-		if (project.rank > 1)
-			plan.skills.push_back({project.teachesSkill, project.rank - 1});
+		plan.skills = Content::SkillsNeeded(project);
 		plan.facility = project.facility;
 		plan.recipeId = project.unlocksRecipe;
 		plan.skillId = project.teachesSkill;
