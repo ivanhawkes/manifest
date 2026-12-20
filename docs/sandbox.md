@@ -132,7 +132,9 @@ A node's fields, as `Core::SkillNode` reads them:
 
 `ProgressionManager::TryUpgrade` buys one tier when the node exists, is below its last tier, is
 not locked out, has every prerequisite at its required tier, and the pool can pay. It refuses
-otherwise and leaves the state untouched; the outcome's `reason` says why in words.
+otherwise and leaves the state untouched; the outcome's `reason` says why in words. A node whose own
+rival was chosen, or a rival of one it requires, however far back, is locked out for good, and both
+`TryUpgrade` and `Describe` name the two.
 
 The tree's value is in the links that cross its files. The diagram shows them, and the one
 exclusive group: buying the warrant, the standing or the fence first locks the other two out,

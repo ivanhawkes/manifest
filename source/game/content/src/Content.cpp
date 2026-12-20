@@ -277,10 +277,6 @@ void CheckSkills(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    skill.targetEffectID.empty() || effects.Has(skill.targetEffectID), "targetEffectID",
 		    std::format("'{}' names no effect", skill.targetEffectID));
-		for (const Core::Prerequisite &prerequisite : skill.requiredSkills)
-			checker.Require(
-			    FindAuthored(registry, prerequisite.nodeId, &Core::SkillNode::skillId) != nullptr,
-			    "requires", std::format("'{}' names no skill", prerequisite.nodeId));
 	}
 
 	// The whole graph, as well as each mode's: a cycle among skills no mode selects is still one.
@@ -1509,19 +1505,28 @@ void CheckSelections(
 }
 
 
+Core::Skills ResolveSkills(
+    const Jettison::Sim::DefinitionRegistry &registry, const GameModeDefinition &mode)
+{
+	Core::Skills skills;
+	for (const SkillSelection &skill : mode.skills)
+	{
+		Core::SkillNode &node =
+		    skills.emplace_back(*registry.Find<Core::SkillNode>(RegistryName(skill.skillId)));
+		if (node.displayName.empty())
+			node.displayName = node.skillId;
+	}
+	return skills;
+}
+
+
 Core::GameModeNode Resolve(
     const Jettison::Sim::DefinitionRegistry &registry, const GameModeDefinition &mode)
 {
 	Core::GameModeNode resolved;
 	for (const ItemSelection &item : mode.items)
 		resolved.items.push_back(*registry.Find<Core::ItemNode>(RegistryName(item.itemId)));
-	for (const SkillSelection &skill : mode.skills)
-	{
-		Core::SkillNode &node =
-		    resolved.skills.emplace_back(*registry.Find<Core::SkillNode>(RegistryName(skill.skillId)));
-		if (node.displayName.empty())
-			node.displayName = node.skillId;
-	}
+	resolved.skills = ResolveSkills(registry, mode);
 	return resolved;
 }
 
@@ -1569,9 +1574,13 @@ void CheckGameModes(Checker &checker, const Jettison::Sim::DefinitionRegistry &r
 
 		// The tree a mode selects must be one the game can play: prerequisites inside it, no cycle,
 		// no branch out of reach.
-		Core::ProgressionManager progression;
-		std::string problem;
-		checker.Require(progression.Build(Resolve(registry, mode).skills, problem), "skills", problem);
+		const Core::Skills skills = ResolveSkills(registry, mode);
+		if (const std::optional<Core::SkillGraphError> error = Core::ValidateSkillGraph(skills))
+			checker.Require(
+			    false, "skills",
+			    std::format(
+			        "skill '{}': {} {}", skills[error->records.front()].skillId, error->field,
+			        error->problem));
 	}
 }
 

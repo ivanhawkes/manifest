@@ -5,6 +5,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <jettison/core/Text.h>
 
@@ -30,9 +31,35 @@ struct GraphWalk
 	std::vector<Visit> states;
 	std::vector<std::size_t> stack;
 
+	// The member of an exclusive group a skill reaches, and the skill after it on the way there: the
+	// prerequisite it is reached through, or the member itself from its own record.
+	struct Reached
+	{
+		std::size_t member;
+		std::size_t next;
+	};
+
 	// Per finished skill: the one member of each exclusive group it reaches, itself included.
-	std::vector<std::map<std::string, std::size_t, std::less<>>> rivals;
+	std::vector<std::map<std::string, Reached, std::less<>>> rivals;
 };
+
+
+// Adds the skills on the way from a finished skill to the member it reaches, both included, those
+// there already left as they are.
+void AddPath(
+    const GraphWalk &walk, std::size_t record, const std::string &group,
+    std::vector<std::size_t> &records)
+{
+	for (;;)
+	{
+		if (std::ranges::find(records, record) == records.end())
+			records.push_back(record);
+		const GraphWalk::Reached &reached = walk.rivals[record].find(group)->second;
+		if (reached.member == record)
+			return;
+		record = reached.next;
+	}
+}
 
 
 // A skill still on the stack closes a cycle; a group reached through two members is a conflict, found
@@ -43,9 +70,9 @@ std::optional<SkillGraphError> Walk(GraphWalk &walk, std::size_t record)
 	walk.stack.push_back(record);
 
 	const SkillNode &skill = walk.skills[record];
-	std::map<std::string, std::size_t, std::less<>> reached;
+	std::map<std::string, GraphWalk::Reached, std::less<>> reached;
 	if (!skill.exclusiveGroupId.empty())
-		reached.emplace(skill.exclusiveGroupId, record);
+		reached.emplace(skill.exclusiveGroupId, GraphWalk::Reached{record, record});
 
 	for (const Prerequisite &prerequisite : skill.requiredSkills)
 	{
@@ -67,19 +94,21 @@ std::optional<SkillGraphError> Walk(GraphWalk &walk, std::size_t record)
 			if (std::optional<SkillGraphError> error = Walk(walk, target))
 				return error;
 
-		for (const auto &[group, member] : walk.rivals[target])
+		for (const auto &[group, rival] : walk.rivals[target])
 		{
-			const auto [held, added] = reached.emplace(group, member);
-			if (added || held->second == member)
+			const auto [held, added] = reached.emplace(group, GraphWalk::Reached{rival.member, target});
+			if (added || held->second.member == rival.member)
 				continue;
-			std::vector<std::size_t> records{record, held->second, member};
-			if (held->second == record)
-				records.erase(records.begin() + 1);
+			std::vector<std::size_t> records{record};
+			if (held->second.member != record)
+				AddPath(walk, held->second.next, group, records);
+			AddPath(walk, target, group, records);
 			return SkillGraphError{
 			    std::move(records), "requires",
 			    std::format(
 			        "reach both '{}' and '{}' of exclusive group '{}': it can never be researched",
-			        walk.skills[held->second].skillId, walk.skills[member].skillId, group)};
+			        walk.skills[held->second.member].skillId, walk.skills[rival.member].skillId,
+			        group)};
 		}
 	}
 
@@ -130,7 +159,7 @@ std::optional<SkillGraphError> ValidateSkillGraph(const Skills &skills)
 	    .records = records,
 	    .states = std::vector<Visit>(skills.size(), Visit::Unvisited),
 	    .stack = {},
-	    .rivals = std::vector<std::map<std::string, std::size_t, std::less<>>>(skills.size())};
+	    .rivals = std::vector<std::map<std::string, GraphWalk::Reached, std::less<>>>(skills.size())};
 	for (std::size_t record = 0; record < skills.size(); ++record)
 		if (walk.states[record] == Visit::Unvisited)
 			if (std::optional<SkillGraphError> error = Walk(walk, record))
@@ -146,7 +175,7 @@ bool ProgressionManager::Build(const Skills &nodes, std::string &errorMessage)
 
 	m_registry.clear();
 	m_unlockedTiers.clear();
-	m_lockedExclusiveGroups.clear();
+	m_chosenRivals.clear();
 	m_resources = 0;
 
 	if (const std::optional<SkillGraphError> error = ValidateSkillGraph(nodes))
@@ -181,26 +210,40 @@ int ProgressionManager::GetMaxTiers(const std::string &nodeId) const
 
 bool ProgressionManager::IsGroupLocked(const std::string &groupId) const
 {
-	return !groupId.empty() && m_lockedExclusiveGroups.find(groupId) != m_lockedExclusiveGroups.end();
+	return m_chosenRivals.contains(groupId);
 }
 
 
 bool ProgressionManager::IsNodeLockedOut(const std::string &nodeId) const
 {
-	const auto entry = m_registry.find(nodeId);
-	if (entry == m_registry.end())
-	{
-		return false;
-	}
+	return LockedOutBy(nodeId).has_value();
+}
 
-	// Once a node of a group is unlocked the rivals are locked out. A node already
-	// unlocked stays upgradeable: only the first tier of a rival is blocked.
-	if (GetCurrentTier(nodeId) > 0)
-	{
-		return false;
-	}
 
-	return IsGroupLocked(entry->second.exclusiveGroupId);
+std::optional<std::string> ProgressionManager::LockedOutBy(const std::string &nodeId) const
+{
+	if (!m_registry.contains(nodeId))
+		return std::nullopt;
+
+	// The node, then all it requires, nearest first. An unlocked one stays upgradeable, as does all it
+	// was unlocked by.
+	std::vector<std::string> required{nodeId};
+	for (std::size_t at = 0; at < required.size(); ++at)
+	{
+		const SkillNode &node = m_registry.find(required[at])->second;
+		if (GetCurrentTier(node.skillId) > 0)
+			continue;
+		if (const auto chosen = m_chosenRivals.find(node.exclusiveGroupId);
+		    chosen != m_chosenRivals.end())
+			return std::format(
+			    "{}its rival '{}' of exclusive group '{}' was chosen",
+			    at == 0 ? "" : std::format("it needs '{}', and ", node.skillId), chosen->second,
+			    chosen->first);
+		for (const Prerequisite &prerequisite : node.requiredSkills)
+			if (std::ranges::find(required, prerequisite.nodeId) == required.end())
+				required.push_back(prerequisite.nodeId);
+	}
+	return std::nullopt;
 }
 
 
@@ -218,11 +261,8 @@ UpgradeOutcome ProgressionManager::TryUpgrade(const std::string &nodeId)
 		    UpgradeResult::MaxTier,
 		    std::format("already at tier {} of {}.", node.maxTiers, node.skillId)};
 
-	if (IsNodeLockedOut(nodeId))
-		return {
-		    UpgradeResult::ExclusiveLock,
-		    std::format(
-		        "locked out: a rival of exclusive group '{}' was chosen.", node.exclusiveGroupId)};
+	if (const std::optional<std::string> lock = LockedOutBy(nodeId))
+		return {UpgradeResult::ExclusiveLock, std::format("locked out: {}.", *lock)};
 
 	for (const auto &prerequisite : node.requiredSkills)
 		if (GetCurrentTier(prerequisite.nodeId) < prerequisite.requiredTier)
@@ -244,7 +284,7 @@ UpgradeOutcome ProgressionManager::TryUpgrade(const std::string &nodeId)
 
 	// The first tier of a node locks out every rival in its exclusive group.
 	if (tier == 1 && !node.exclusiveGroupId.empty())
-		m_lockedExclusiveGroups.insert(node.exclusiveGroupId);
+		m_chosenRivals.emplace(node.exclusiveGroupId, nodeId);
 
 	return {};
 }
@@ -285,9 +325,9 @@ std::string ProgressionManager::Describe(const std::string &nodeId) const
 		}
 	}
 
-	if (IsNodeLockedOut(nodeId))
+	if (const std::optional<std::string> lock = LockedOutBy(nodeId))
 	{
-		line << " [locked out by " << node.exclusiveGroupId << "]";
+		line << " [locked out: " << *lock << "]";
 	}
 	else if (!node.exclusiveGroupId.empty())
 	{
@@ -317,13 +357,13 @@ std::string ProgressionManager::Summary() const
 	line << m_registry.size() << " nodes, " << unlockedNodes << " unlocked, " << tiers
 	     << " tiers, resources " << m_resources << ", locked groups";
 
-	if (m_lockedExclusiveGroups.empty())
+	if (m_chosenRivals.empty())
 	{
 		line << " none";
 	}
 	else
 	{
-		for (const auto &group : m_lockedExclusiveGroups)
+		for (const auto &[group, chosen] : m_chosenRivals)
 		{
 			line << " " << group;
 		}

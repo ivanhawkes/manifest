@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -32,7 +31,7 @@ struct UpgradeOutcome
 
 // A skill graph the game cannot play: the field and the problem, as content reports them, and the
 // records of the skills given that are behind it, the one at fault first: a cycle's skills, or a
-// skill and the rivals it requires.
+// skill and those on its way to each rival it requires.
 struct SkillGraphError
 {
 	std::vector<std::size_t> records;
@@ -71,7 +70,8 @@ class ProgressionManager
 	// Unlocked groups: every node sharing one of these ids is locked out.
 	bool IsGroupLocked(const std::string &groupId) const;
 
-	// A group is locked out once one of its members has been unlocked.
+	// A node is locked out for good once a rival of its own, or of a node it requires, directly or
+	// through others, has been unlocked.
 	bool IsNodeLockedOut(const std::string &nodeId) const;
 
 	// Upgrades one tier, spending resourceCostPerTier from the pool. Leaves the state
@@ -93,9 +93,14 @@ class ProgressionManager
 	const std::map<std::string, SkillNode> &GetRegistry() const;
 
   private:
+	// Why a node is locked out, naming the required node and the rival chosen, or none.
+	std::optional<std::string> LockedOutBy(const std::string &nodeId) const;
+
 	std::map<std::string, SkillNode> m_registry;
 	std::map<std::string, int> m_unlockedTiers;
-	std::set<std::string> m_lockedExclusiveGroups;
+
+	// By exclusive group, the member unlocked, which locks the others out.
+	std::map<std::string, std::string> m_chosenRivals;
 	int m_resources{0};
 };
 } // namespace Manifest::Core

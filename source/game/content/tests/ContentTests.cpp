@@ -694,6 +694,13 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "requires reach both 'SkillTradeFencingNetwork' and 'SkillLawAdmiraltyWarrant' of exclusive "
 	    "group 'CleanStanding'");
 
+	// Two rivals joined by a skill the overlay does not touch, through one it does: the link's record
+	// is named, with the layer that made it.
+	CheckRefused(
+	    patch(skills, "skill-trade-docking-licence"),
+	    "version: 1\nrequires: [{nodeId: SkillLawPirateStanding}]\n",
+	    "defs/skills/skill-trade-docking-licence.yaml from base, overlay (patch)");
+
 	// The whole graph holds, but the mode leaves a prerequisite out.
 	CheckRefused(
 	    patch("defs/game-modes/", "astralis"), "version: 1\nskills: [{skillId: AgeCopper}]\n",

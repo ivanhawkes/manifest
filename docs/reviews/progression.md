@@ -9,6 +9,8 @@ worthwhile change is to tell the developer which branches an irrevocable rival c
 
 ### 4. [bug] [medium] A rival choice leaves its blocked branches looking reachable
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/progression/src/ProgressionManager.cpp:188` (`IsNodeLockedOut`), `:221`
   (`TryUpgrade`) and `:288` (`Describe`), called by `source/tools/console/ManifestConsole.cpp:1164`
   and `:1182` (`skills` and `upgrade`).
@@ -27,6 +29,8 @@ worthwhile change is to tell the developer which branches an irrevocable rival c
 
 ### 5. [resilience] [medium] Rival conflict errors omit the links that introduced the conflict
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/progression/src/ProgressionManager.cpp:33` and `:70` (`GraphWalk::rivals`
   and `Walk`), and `source/game/content/src/Content.cpp:286` (`CheckSkills`).
 - **Now:** The walk retains only the rival reached for each group. Content can give layers for the
@@ -43,6 +47,8 @@ worthwhile change is to tell the developer which branches an irrevocable rival c
 - **Effort:** medium, in the graph diagnostic and its content overlay test.
 
 ### 6. [dry] [medium] Content repeats prerequisite checks and builds a throwaway sandbox tree
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/content/src/Content.cpp:280` and `:1570` (`CheckSkills` and
   `CheckGameModes`), and `source/game/progression/src/ProgressionManager.cpp:111` and `:143`

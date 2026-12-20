@@ -880,6 +880,41 @@ TEST_CASE("one_clean_choice_locks_the_rest_of_the_standing")
 }
 
 
+TEST_CASE("a_rival_choice_shuts_the_branches_that_need_the_other")
+{
+	// Insurance needs the tribunal, which needs the warrant, which the standing among the crews shuts.
+	const Manifest::Core::GameModeNode manifest = LoadGameMode("manifest");
+	Manifest::Core::ProgressionManager progression;
+	std::string errorMessage;
+	REQUIRE(progression.Build(manifest.skills, errorMessage));
+	progression.SetResources(30);
+	REQUIRE_EQ(
+	    progression.TryUpgrade("SkillTradeDockingLicence").result,
+	    Manifest::Core::UpgradeResult::Success);
+
+	// Not bought yet, but within reach.
+	CHECK_EQ(
+	    progression.TryUpgrade("SkillTradeInsurance").result,
+	    Manifest::Core::UpgradeResult::Prerequisites);
+	CHECK(!progression.IsNodeLockedOut("SkillTradeInsurance"));
+
+	REQUIRE_EQ(
+	    progression.TryUpgrade("SkillLawPirateStanding").result,
+	    Manifest::Core::UpgradeResult::Success);
+	const Manifest::Core::UpgradeOutcome shut = progression.TryUpgrade("SkillTradeInsurance");
+	CHECK_EQ(shut.result, Manifest::Core::UpgradeResult::ExclusiveLock);
+	CHECK_EQ(
+	    shut.reason,
+	    "locked out: it needs 'SkillLawAdmiraltyWarrant', and its rival 'SkillLawPirateStanding' of "
+	    "exclusive group 'CleanStanding' was chosen.");
+	CHECK(
+	    progression.Describe("SkillTradeInsurance").find("[locked out: it needs") != std::string::npos);
+	CHECK(progression.IsNodeLockedOut("SkillLawTribunal"));
+	CHECK(!progression.IsNodeLockedOut("SkillTradeDockingLicence"));
+	CHECK(!progression.IsNodeLockedOut("SkillLawPirateStanding"));
+}
+
+
 TEST_CASE("the_skill_tree_is_a_valid_graph")
 {
 	const Manifest::Core::GameModeNode manifest = LoadGameMode("manifest");
