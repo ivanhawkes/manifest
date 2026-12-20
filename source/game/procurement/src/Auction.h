@@ -19,8 +19,8 @@ Command::Result Bidder(
     const entt::registry &registry, const World::Identities &identities, const Command::Actor &actor,
     const std::string &companyId);
 
-// Whether the company may place a bid of the revision: StaleRevision for one that is not its held bid's,
-// 0 with none held, and LimitReached for a first bid past the tuning's maxBids.
+// Whether the company may place a bid of the revision: StaleRevision for one that is not its held
+// bid's, 0 with none held, and LimitReached for a first bid past the tuning's maxBids.
 Command::Result MayBid(
     const entt::registry &registry, const World::Identities &identities, std::uint32_t maxBids,
     const std::string &tenderId, const std::string &companyId, std::uint64_t revision);
