@@ -1,108 +1,119 @@
 # Review: travel
 
-Reviewed at `6b08c8d`, 2026-12-12, by Sol at high effort.
+Reviewed at `40a81d22`, 2026-12-20, by Astra 6.3 at medium effort.
 
-Travel has good coverage of ordinary departures, gate passages and saved journeys. The priority is to make
-a second journey possible after the docks give up releasing a ship, since retrying can strand it and charge
-it again.
+The suite covers ordinary journeys, fuel settlement and recovery well. The first priority is to let
+a ship leave through a gate built during play without aborting the host. Two other gaps let a ship
+carry goods without paying for their mass.
 
 ## Findings
 
-### 1. [bug] [high] A stalled departure makes every retry fail after charging the ship
+### 5. [bug] [high] Leaving through a gate built during play can abort the host
 
-- **Where:** `source/game/travel/src/Travel.cpp:633` and `:675` (`Started`), `:850` (`Advance`),
-  and `../jettison/source/engine/dock/src/Docks.cpp:669` (`Docks::Step`).
-- **Now:** When the docks give up on a blocked departure, they remove `Docking` and leave `Dock::LetGo`.
-  Travel ends the journey with `DepartureStalled`. A new journey from the now undocked ship pays the fee
-  and any fuel or tolls due. It enters `Departing` and reads the same marker, so it fails again without
-  flying or asking for a berth. Retries, including a return to the station it left, keep charging the ship.
-- **Better:** Start a ship with a live `Docking` in `Departing` and one already free in `Clearing`. Only a
-  journey waiting for a release should interpret the marker. Keep `LetGo` under the docks' ownership as its
-  header specifies. Test a real dock timeout, then retry and reach a berth. Repeat the retry from a save
-  taken just after the stall.
-- **Checked:** In GDB, expired the berth's progress timer in the hosted retry case at
-  `source/game/travel/tests/TravelTests.cpp:954`. One timeout in the SDK produced `DepartureStalled` for the
-  journeys started at steps 2 and 4. The retry returned `Succeeded`. Read the marker's lifetime at
-  `../jettison/source/engine/dock/include/jettison/dock/Docks.h:156`; the existing retry at
-  `TravelTests.cpp:978` covers a refused release that leaves the ship docked.
-- **Effort:** small, in the initial journey leg, its step timing and the hosted retry cases.
-- **Fixed 2026-12-12** (a journey starts `Departing` only for a ship with a live `Dock::Docking`, one
-  already free `Clearing`, so only a journey that waited for the release reads `Dock::LetGo`; the test
-  "A ship whose departure stalled travels back to the pads it left, as saved and as loaded" stalls a
-  real departure, then retries, unsaved and from a save, and docks, charged once).
+- **Where:** `source/game/travel/src/Travel.cpp:160` (`SystemOf`), `:732` (`Near`), `:1315` (`Advance`)
+  and `:2187` (`Plan`), and `source/game/space/src/Gates.cpp:173` (`AddSite`).
+- **Now:** A rival expedition creates a ring and saves its body in `GateSites`. A return journey can
+  find and pay for that ring. Clearing then looks up its body in the original system. The lookup
+  fails and `JETTISON_VERIFY` aborts before the distance check, breaking D-166. Skipping the check
+  would still leave `ClearOf` without the target it needs to plot a way out of the station.
+- **Better:** Resolve the system with `StarSystems::Find(frame, registry)` for admission, clearing
+  and onward hops. Give reach, exclusion and course calculations the same bodies. Keep the resolver
+  alive for as long as the itinerary borrows its systems.
+- **Checked:** Traced the return from Vinland in source. The rival case stops after the outward
+  docking at `source/game/company/tests/ExpeditionTests.cpp:1273`. Extend it to fly back using the
+  held return, also after loading. See `source/game/space/src/StarSystem.cpp:63`, `Cruise.cpp:895`
+  and the same fault in `docs/reviews/space.md` finding 6. The abort was not run.
+- **Effort:** medium, in travel, the live system lookup and the expedition tests.
 
-### 2. [bug] [medium] Automatic local docking burns fuel for a cruise it skips
+### 6. [bug] [high] Contract freight adds no mass to the ship that carries it
 
-- **Where:** `source/game/travel/src/Travel.cpp:438` (`ByHand`), `:546`, `:569` and `:670` (`Started`),
-  and `:875` (`Advance`).
-- **Now:** A pilot can undock, leave the helm and ask to dock again while still near the station. Admission
-  prices and burns a cruise because the helm is empty. The clearing step sees the ship is near enough and
-  goes straight to the berth request. An empty tank or magazine can refuse this approach even though the
-  ship only needs its ordinary thrusters.
-- **Better:** Decide whether the journey needs a cruise independently of who flies the approach. For a ship
-  already free and close enough to dock at the destination, admit the local approach with the docking fee
-  and no cruise fuel. Use the same approach decision when advancing it. Read the helm when asking for the
-  berth so a lease that expires can still hand the approach to the docks, as D-155 requires.
-- **Checked:** In GDB, used the profiled starter and moved the helm-release command before the return to
-  Phestos in `source/game/travel/tests/TravelTests.cpp:868`. Admission priced 0.134 kg of reaction mass and
-  0.001 kg of pellets, then `Ask` ran straight from `Clearing`. The fuel refusal follows from the comparison
-  at `Travel.cpp:629`. The existing zero-burn case at `TravelTests.cpp:786` keeps the helm held.
-- **Effort:** medium, in journey admission and advancement, with a hosted return on empty cruise tanks.
-- **Fixed 2026-12-12** (`Travel::Local`, the station in the ship's system and within its reach, decides
-  the cruise at admission and in `Clearing` alike, whoever holds the helm; `Ask` already reads the helm
-  as it asks for the pad. The test "Travel within a station's reach is an approach with no cruise,
-  whoever flies it; past, a cruise" returns a ship with the helm left on empty tanks, the docks flying it in).
+- **Where:** `source/game/travel/src/Travel.cpp:2124` (`TonnesAboard`),
+  `source/game/procurement/src/Freight.cpp:457` (`Collects`) and
+  `source/game/world/src/State.cpp:858` (`Chartered`).
+- **Now:** D-174 freight occupies hold space through the contract. Collection leaves the carrier's
+  cargo lots empty. Travel weighs only lots and opened totes for goods, so even a full freight
+  load costs no extra fuel. The same ship can fly a leg it could not fly with those goods as cargo.
+- **Better:** Share a world query for freight aboard by item and outstanding totes with `Chartered`.
+  Add it to the sealed cargo calculation in stable order. Keep ownership and delivery on the contract.
+- **Checked:** Traced admission, settlement and onward burns at `Travel.cpp:980`, `:1094` and `:1147`
+  and the policy estimate at `source/game/policy/src/Policy.cpp:401`. The six-tote collection at
+  `source/game/procurement/tests/ProcurementTests.cpp:2087` moves the ship by changing its dock.
+  Compare a real burn with six ordinary totes, then repeat after partial delivery and reload.
+  This is the same fault as `docs/reviews/world.md` finding 8.
+- **Effort:** medium, across world, travel and the freight tests.
 
-### 3. [speed] [medium] Clearing recalculates the system's orbits for each station it checks
+### 7. [bug] [high] A ship can load cargo after paying for an empty departure
 
-- **Where:** `source/game/travel/src/Travel.cpp:899` (`Advance`) and `:1537` (`StationOf`),
-  `source/game/space/src/Cruise.cpp:882` (`ClearOf`) and `:1048` (`CruiseTravel::Prepare`).
-- **Now:** Each clearing tick looks up venues one by one. `ClearOf` allocates and evaluates the whole
-  system before testing the distance to each station, and plots a course even when travel will keep the
-  steering destination it already has. In `trading`, a full pass checks 12 stations against 21 body
-  positions each, or 252 body visits before cruise preparation, for one ship in one tick.
-- **Better:** Share the station reach test with cruise preparation. Scan the relevant stations using
-  positions at the end of physics, with at most one system evaluation. Compute a steering course only
-  for a nearby station when the ship needs one. Preserve the choice of station if reaches overlap.
-- **Checked:** Counted the venues at `data/scenarios/trading.yaml:193` and bodies at
-  `data/systems/system-alba.yaml:11`, and traced allocation and orbit evaluation at
-  `source/game/space/src/StarSystem.cpp:179`. Timing is unmeasured. Compare live clearing cost and the
-  stepped and fast-forwarded outcomes when more than one ship clears at once.
-- **Effort:** medium, in the `space` reach query and its travel caller.
-- **Fixed 2026-12-12** (`Space::WithinReach` is the one reach test, used by `ClearOf` and
-  `CruiseTravel::Prepare`; `Clearing` evaluates the system once where physics left it, scans the venues
-  in the scenario's order as before, and plans a flight out with `ClearOf` only for a ship in reach
-  without a destination. The flight's step evaluates the system a second time, in `ClearOf`. No pin
-  moved; the `space` and `travel` suites and every fixture pass unchanged).
+- **Where:** `source/game/travel/src/Travel.cpp:980`, `:1051` (`Started`) and `:1296` (`Advance`),
+  and `source/game/company/src/Company.cpp:756` (`Moved`) and `:926` (`Exchanged`).
+- **Now:** Queue Travel followed by Load for the same ship in one step. Travel weighs the ship,
+  takes the fuel and records a departing journey. Load still sees the origin dock and can fill the
+  hold before travel releases the pad. A torch keeps the empty burn because `Resettled` returns
+  immediately for it. An exchange queued second can likewise start its 600-second service and
+  the ship still leaves that step, contrary to the hold in `docs/stations.md:131`.
+- **Better:** Treat a ship with an accepted departure as committed for dockside changes. Share that
+  check across cargo, freight, upgrades and tank exchange. Keep the physical dock until release
+  succeeds so a refused release leaves the ship usable. Allow loading before travel as usual.
+- **Checked:** The ledger allows 32 pending requests per actor
+  (`source/game/command/include/manifest/command/Request.h:177`). The pinned SDK drains them before
+  systems at `source/engine/sim/src/SimWorld.cpp:266`. The helper at
+  `source/game/travel/tests/TravelTests.cpp:113` steps after each request. Test both orders with
+  two submissions before one step and fuel enough only for the empty ship. Traced in source.
+- **Effort:** medium, in dockside command checks and hosted tests.
 
-### 4. [dry] [medium] Provisioning and arrival choose a free pad with separate copies of the same rule
+### 8. [bug] [medium] Changing a booking in flight can skip or double the docking fee
 
-- **Where:** `source/game/travel/src/Travel.cpp:1621` (`Fleet::FreePad`) and
-  `../jettison/source/engine/dock/src/Docks.cpp:739` (`Docks::FreeBerthFor`).
-- **Now:** Both walk the platform's pads, exclude display pads and choose the lowest-ranked compatible
-  free pad, breaking ties by pad number. Manifest uses its copy to provision starters and grant hulls.
-  The SDK uses its own to give a pad to an arriving ship, adding its requested feature where applicable.
-  A change to pad ranking or eligibility can therefore make the two ways of placing the same hull disagree.
-- **Better:** Let the SDK's selection take a platform and a vehicle definition, with the current feature
-  filter for queue service. Have Manifest resolve its venue and hull ID and use the same selection before
-  it creates the ship. Keep authored layout compatibility checks in `Content::PadFits`, which answers
-  whether a hull can ever dock there.
-- **Checked:** `rg -n 'FreePad|FreeBerthFor' source ../jettison/source` found the two implementations and
-  their callers. Compared the filters and rank tie-break at the SDK pin, and read the provisioning and
-  grant calls at `source/game/company/src/Company.cpp:397` and `:447`. The hosted cases check the starter's
-  pad and the choice of pad class for other hulls.
-- **Effort:** small, in Jettison's docks API and Manifest's provisioning path.
-- **Fixed 2026-12-12** (Jettison `90a1a966` makes `Docks::FreeBerth` public, the rule `FreeBerthFor` now
-  calls; `Fleet::FreePad` resolves the station and hull and asks it, with `Content::PadFits` kept for
-  the authored layouts. The hosted cases on the starter's pad and other hulls' pad classes pass
-  unchanged, as do the provisioning fixtures).
+- **Where:** `source/game/travel/src/Travel.cpp:870` (`Started`), `:1213` (`Ask`), `:1246` (`TakeDocking`),
+  `:1640` (`BookingMade`) and `:1717` (`Cancelled`), and `source/game/world/src/World.cpp:338` (`Close`).
+- **Now:** Start booked and cancel during cruise. The cap comes back in full and an otherwise
+  admitted ship docks free. Missing the window has the same effect. Start unbooked and book
+  during cruise instead and the venue takes both the departure fee and the booking's docking fee.
+  Each end consults the current booking independently. Neither knows how the other paid.
+- **Better:** Record the fee arrangement on the journey. Keep a single payment when a booking
+  changes. For a cancelled or missed booking, require ordinary paid admission before continuing
+  unbooked. For a late booking, either credit the fee already paid or decline it for this visit.
+  Preserve D-158's refunds and D-100's price at departure.
+- **Checked:** Traced both orders through `World::Admits` at `World.cpp:288`. The cancellation and
+  missed-window cases at `source/game/travel/tests/BookingTests.cpp:455` and `:467` stay home.
+  Repeat in cruise, including a save before arrival, and check both accounts and the cap.
+- **Effort:** medium, in admission, saved journey state and booking tests.
+
+### 9. [bug] [medium] A paid visit can admit a second landing after the owner denies access
+
+- **Where:** `source/game/travel/src/Travel.cpp:101` (`Booked`), `:1246` (`TakeDocking`) and `:1857`
+  (`Undocked`), `source/game/company/src/Company.cpp:1469` (`Sweep`) and
+  `source/game/world/src/World.cpp:302` (`Admits`).
+- **Now:** Undock after a booked landing and ask to dock again before the hour ends. The first
+  visit is still open and marked docked. It overrides a new denial, retains queue priority and
+  waives the new docking fee. Once the ship lands again the hourly sweep cannot see that it left.
+- **Better:** End the visit on successful release through either departure path. If the refund
+  must wait for the hour, mark the visit finished immediately and settle it at the usual time.
+  Keep the visit on a refused release.
+- **Checked:** Traced the local return in source. The departure at
+  `source/game/travel/tests/BookingTests.cpp:388` stays away through the next sweep. Repeat with
+  a manual lift and immediate return, with and without a new denial and across a save.
+- **Effort:** small if settled on release, in travel and the hourly booking sweep.
+
+### 10. [speed] [medium] Clearing searches every platform before checking whether it is near
+
+- **Where:** `source/game/travel/src/Travel.cpp:1334` (`Advance`) and `:2172` (`StationOf`),
+  and `source/game/content/src/Content.cpp:2388` (`FindVenue`).
+- **Now:** Each venue in a clearing pass triggers a linear search for the venue already in hand
+  and a scan for its platform, even in another system or out of reach. A full pass over the 12
+  stations in `data/scenarios/trading.yaml:198` makes 78 venue comparisons and visits 78 platforms
+  just for these lookups. The work repeats for each clearing ship.
+- **Better:** Skip other systems and test the body's reach first. Resolve a platform only for a
+  nearby body, skipping unbuilt sites and keeping scenario order where reaches overlap.
+- **Checked:** Counted the two searches in source for a full pass with all 12 platforms. Wall
+  time is unmeasured. Compare lookup counts and state hashes with several ships clearing together.
+- **Effort:** small, confined to the clearing loop and a check for unbuilt ports.
 
 ## Looked at and sound
 
-- The locked `clang-debug` build and the locked `travel` CTest suite passed. The suite took 36.85 seconds.
-- The hosted cases cover a full pad queue, an approach handed to a pilot and back to the docks, lease
-  expiry, hard contacts billed to both hulls, and unpaid repairs holding a docked ship.
-- The suite checks the system order and compares saved and unsaved travel mid-cruise and mid-lane.
-  Crossing fuel is checked against the prepared course, including further charges and refunds.
-- Fare scales and ownership survive a save. The suite checks prepaid tolls and tax, fine payments and
-  debt, and a governor's pardon of one region's share. L56 tracks pricing fuel from the speeds flown.
+- The locked `clang-debug` build passed. The locked `travel` CTest suite passed with `-j 24` in
+  52.88 seconds, with all 52 cases and 250,021 assertions passing.
+- All four earlier fixes are present. A free ship skips the stale release marker, a local approach
+  works on empty tanks with the helm left, clearing shares one orbital evaluation across the scan,
+  and provisioning asks the docks for a free berth.
+- Saved cruises and lane passages agree with uninterrupted journeys in the covered cases. The suite
+  also checks extra fuel and refunds on crossing drives, repair bills for both hulls and helm expiry.
