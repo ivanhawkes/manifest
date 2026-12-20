@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
+#include <manifest/policy/Policy.h>
 #include <manifest/procurement/Procurement.h>
 #include <manifest/query/Query.h>
 #include <manifest/travel/Travel.h>
@@ -549,6 +551,36 @@ TEST_CASE("A port saved either side of its start and of its building loads as it
 }
 
 
+TEST_CASE(
+    "A port whose builder's account is deleted is built still, run by the organisation it started with")
+{
+	Hosted hosted;
+	hosted.StartWorking(kNorth);
+	REQUIRE(
+	    hosted.Run(
+	        kHost, Manifest::Policy::kRetire, Manifest::Policy::kVersion,
+	        Manifest::Policy::Retire{"Ada"}) == Result::Succeeded);
+	const std::uint64_t built = hosted.Construction(kNorth)->begun + hosted.WorkSteps();
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	for (Hosted *pEach : {&hosted, &loaded})
+	{
+		pEach->PassTo(built + 1);
+		CHECK(pEach->Construction(kNorth)->phase == PortPhase::Built);
+		CHECK(pEach->Stations(kNorth) == 1);
+		const std::string &operatorId =
+		    pEach->world.Registry()
+		        .get<World::Broker>(pEach->Find(Kind::Broker, std::string{kNorth}))
+		        .operatorId;
+		CHECK(
+		    pEach->world.Registry()
+		        .get<World::Organisation>(pEach->Find(Kind::Organisation, operatorId))
+		        .displayName == "Ada Co");
+	}
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+}
+
+
 TEST_CASE("A save whose port breaks its rules does not load")
 {
 	Hosted hosted;
@@ -564,6 +596,9 @@ TEST_CASE("A save whose port breaks its rules does not load")
 	refused();
 	construction = kept;
 	construction.companyId = "Company9";
+	refused();
+	construction = kept;
+	construction.operatorId = "OrganisationGlaukosEastCouncil";
 	refused();
 	construction = kept;
 	construction.deadline = construction.started;
@@ -1055,6 +1090,100 @@ TEST_CASE("A public port's operation goes to the highest share whose company can
 }
 
 
+TEST_CASE("A bidder whose account is deleted before the close is awarded the operation still")
+{
+	Hosted hosted;
+	Tendered(hosted);
+	REQUIRE(BidFor(hosted, kBea, "Company2", 5000) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(
+	        kHost, Manifest::Policy::kRetire, Manifest::Policy::kVersion,
+	        Manifest::Policy::Retire{"Bea"}) == Result::Succeeded);
+	hosted.PassTo(Operation(hosted)->bidClose);
+	CHECK(
+	    CreditsOf(Stepped(hosted), "operation-awarded") ==
+	    -std::int64_t{hosted.Tuning().operation.security});
+	CHECK(Operation(hosted)->companyId == "Company2");
+	CHECK(
+	    hosted.world.Registry()
+	        .get<World::Organisation>(hosted.Find(Kind::Organisation, OperatorOf(hosted)))
+	        .displayName == "Bea Co");
+}
+
+
+TEST_CASE("A region sold while its government runs its public port takes the port's operation with it")
+{
+	Hosted hosted;
+	BuildPublic(hosted);
+	REQUIRE(
+	    hosted.Run(
+	        kHost, Manifest::Policy::kRetire, Manifest::Policy::kVersion,
+	        Manifest::Policy::Retire{"Ada"}) == Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(
+	        kBea, Company::kBuy,
+	        Company::Buy{
+	            std::string{kNorthRegion}, "Company2", std::numeric_limits<std::int64_t>::max()}) ==
+	    Result::Succeeded);
+	const std::string &governorId =
+	    hosted.world.Registry()
+	        .get<World::Region>(hosted.Find(Kind::Region, std::string{kNorthRegion}))
+	        .governorId;
+	CHECK(OperatorOf(hosted) == governorId);
+
+	// One a company runs for its term stays that company's until it ends.
+	RunUntil(hosted, [&] { return Operation(hosted)->bidClose != 0; }, 1);
+	REQUIRE(BidFor(hosted, kBea, "Company2", 5000) == Result::Succeeded);
+	hosted.PassTo(Operation(hosted)->bidClose);
+	hosted.Step();
+	CHECK(OperatorOf(hosted) != governorId);
+}
+
+
+TEST_CASE(
+    "A booking a public port breaches as the day ends is refunded its docking fee before its takings")
+{
+	constexpr std::int64_t kDocking = 500;
+	constexpr std::int64_t kHeld = 240;
+	Hosted hosted;
+	BuildPublic(hosted);
+	hosted.PassTo(World::LastStepOf(hosted.world.Clock().Step(), hosted.DaySteps()));
+
+	// Fixture bootstrap: Bea's ship docked there in the day's last hour, its booking's docking fee in
+	// the till and no life support connected, as at a port whose connections are all taken.
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Find(Kind::Ship, "Ship2");
+	registry.get<World::Ship>(ship).dockedAt = kNorth;
+	registry.remove<World::LifeSupport>(ship);
+	World::Booking booking;
+	booking.venueId = kNorth;
+	booking.companyId = "Company2";
+	booking.state = World::BookingState::Visit;
+	booking.lifeSupport = true;
+	booking.hours = 24;
+	booking.docked = true;
+	booking.docking = kDocking;
+	booking.perHour = kHeld / 24;
+	booking.cap = kDocking + kHeld;
+	booking.taken = kDocking;
+	registry.emplace<World::Booking>(ship, booking);
+	Till(hosted) = kDocking + kTakings;
+	const std::int64_t treasury = Treasury(hosted);
+	const std::int64_t beas = hosted.Balance("Company2");
+	const World::ClassFees *pFees = World::Find(
+	    registry.get<World::Fees>(hosted.Market(kNorth)),
+	    Manifest::Content::FeeClass(
+	        hosted.services.fleet.Content(), registry.get<World::Ship>(ship).hullId));
+	REQUIRE(pFees != nullptr);
+	hosted.Step();
+	CHECK(registry.get<World::Booking>(ship).outcome == World::BookingOutcome::Breached);
+	CHECK(registry.get<World::Booking>(ship).taken == 0);
+	CHECK(hosted.Balance("Company2") == beas + kDocking + kHeld - pFees->berthPerHour);
+	CHECK(Till(hosted) == pFees->berthPerHour);
+	CHECK(Treasury(hosted) == treasury + kTakings);
+}
+
+
 TEST_CASE("A public port's operation is in the snapshot, each sealed bid its company's alone")
 {
 	Hosted hosted{{"Ada", "Bea", "Cy"}};
@@ -1271,10 +1400,13 @@ TEST_CASE("A save whose public port breaks its rules does not load")
 	operation.bidClose = operation.awarded;
 	refused();
 	operation = World::Operation{};
-	operation.bids = {{"Company1", 100, 0, 0}};
+	operation.bids = {{"Company1", OperatorOf(hosted), 100, 0, 0}};
 	refused();
 	operation.bidClose = 1;
-	operation.bids = {{"Company2", 100, 0, 0}, {"Company1", 100, 0, 0}};
+	operation.bids = {
+	    {"Company2", OperatorOf(hosted), 100, 0, 0}, {"Company1", OperatorOf(hosted), 100, 0, 0}};
+	refused();
+	operation.bids = {{"Company1", "Organisation99", 100, 0, 0}};
 	refused();
 }
 

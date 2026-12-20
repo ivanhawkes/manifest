@@ -518,6 +518,25 @@ void TakeGates(
 }
 
 
+// A region's public port, while its government runs it and no company (L85), run by its new government,
+// on the terms and bookings it has.
+void TakePort(
+    entt::registry &registry, const Rules &rules, const std::string &regionId,
+    const std::string &organisationId)
+{
+	for (const Content::VenueDefinition &venue : Content::SelectedScenario(rules.content).venues)
+	{
+		if (venue.site != regionId)
+			continue;
+		const auto *pOperation = registry.try_get<const World::Operation>(
+		    rules.identities.Require(Kind::Market, venue.venueId));
+		if (pOperation && pOperation->companyId.empty())
+			registry.get<World::Broker>(rules.identities.Require(Kind::Broker, venue.venueId))
+			    .operatorId = organisationId;
+	}
+}
+
+
 Result Founded(SimWorld &world, const Rules &rules, const Actor &actor, const Found &found)
 {
 	entt::registry &registry = world.Registry();
@@ -635,6 +654,7 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 	registry.get<World::Region>(region).governorId = organisationId;
 	registry.emplace_or_replace<World::Acquired>(region, buy.companyId, world.Clock().Step());
 	TakeGates(registry, rules, buy.regionId, organisationId, buy.companyId);
+	TakePort(registry, rules, buy.regionId, organisationId);
 	paying.balance -= *price;
 	treasury.balance += *price;
 	world.Events().Emit(

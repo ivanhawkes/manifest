@@ -17,6 +17,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/host/Start.h>
+#include <manifest/policy/Policy.h>
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Pricing.h>
@@ -820,6 +821,35 @@ TEST_CASE(
 	REQUIRE(seen.colonies.size() == 1);
 	CHECK(seen.colonies[0].colonyId == "Colony1");
 	CHECK(seen.colonies[0].colony == hosted.Colony());
+}
+
+
+TEST_CASE(
+    "A colony's government is not for sale once its director's account is deleted, as any other's is")
+{
+	Hosted hosted;
+	hosted.Settle();
+	REQUIRE(
+	    hosted.Run(kAda, Company::kFound, Company::Found{"RegionGlaukosNorth", "Company1", "North"}) ==
+	    Result::Succeeded);
+	REQUIRE(
+	    hosted.Run(
+	        kHost, Manifest::Policy::kRetire, Manifest::Policy::Retire{"Ada"},
+	        Manifest::Policy::kVersion) == Result::Succeeded);
+	const auto price = [&](const std::string &regionId)
+	{
+		return World::RegionPrice(
+		    hosted.world.Registry(), hosted.services.identities, hosted.Find(Kind::Region, regionId),
+		    0);
+	};
+	CHECK(price("RegionGlaukosNorth"));
+	CHECK_FALSE(price(std::string{kFrontier}));
+	CHECK(
+	    hosted.Run(
+	        kBea, Company::kBuy,
+	        Company::Buy{
+	            std::string{kFrontier}, "Company2", std::numeric_limits<std::int64_t>::max()}) ==
+	    Result::NotForSale);
 }
 
 

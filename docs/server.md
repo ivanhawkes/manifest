@@ -214,7 +214,8 @@ an admin's or an administrator's. It never changes an admin's account or makes a
 so a stolen admin login cannot shut the others out; a player's is refused. For each player the file lists as `retired` whom the world still
 counts as a player, it admits `Manifest.Policy.Retire` as the administrator `Server`: the player
 becomes the world's own, so no client connects as them, their ships trade on autopilot as an NPC
-trader's do, and any polity they direct is the AI's, its regions AI-run and for sale. A server not
+trader's do, and any polity they direct is the AI's, its regions AI-run and, a colony's aside, for sale.
+A port they were building or had bid to run goes to the Corporation that started it or bid. A server not
 running then does so as it next starts. A retirement the server's 32 places in the queue refuse goes
 again at a later poll, once they drain, so a batch of deletions finishes with no further edit.
 

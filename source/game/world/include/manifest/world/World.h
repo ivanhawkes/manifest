@@ -60,8 +60,8 @@ std::size_t GovernedBy(
 // it knows none, less mostUnhappyDiscount of it at no happiness and nothing at 100, times
 // portfolioGrowth for each of the regions the principal governs already (GovernedBy, which a caller
 // quoting many regions counts once), rounded to the nearest credit and held within half the ledger's
-// int64. None for a region no one governs or a player governs, which are not for sale, and none at all
-// while the tuning is unset.
+// int64. None for a region no one governs, a player governs or a colony's puppet government does, which
+// are not for sale, and none at all while the tuning is unset.
 std::optional<std::int64_t> RegionPrice(
     const entt::registry &registry, const Identities &identities, entt::entity region,
     std::size_t governed);

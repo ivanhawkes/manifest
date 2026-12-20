@@ -10,6 +10,8 @@ of a build or bid so that completing it cannot stop the host.
 
 ### 2. [bug] [high] Retiring a port builder or winning bidder can abort the host
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/company/src/Ports.cpp:162` (`Build`) and `:301` (`Award`),
   `source/game/policy/src/Policy.cpp:169` (`Retired`).
 - **Now:** Delete a player's account while a supplied port is under construction or a winning,
@@ -27,6 +29,8 @@ of a build or bid so that completing it cannot stop the host.
 - **Effort:** Medium. Changes port commands, saved world records, load checks and integration tests.
 
 ### 3. [bug] [medium] A public port can pay out a docking fee before refunding a breached booking
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/company/src/Ports.cpp:354` (`Operate`) and `:693` (system order),
   `source/game/company/src/Company.cpp:1526` (`Berth`), `source/game/world/src/World.cpp:349` (`Close`).
@@ -46,6 +50,8 @@ of a build or bid so that completing it cannot stop the host.
 
 ### 4. [bug] [medium] Buying a region leaves its government-run port under the old governor
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/company/src/Company.cpp:638` (`Bought`) and `:1328` (`FeesSet`),
   `source/game/company/src/Ports.cpp:207,248,285` (`BuildPublic`, `End`, `Award`).
 - **Now:** Buy an AI-run region after its public port opens but before a company wins the tender.
@@ -62,6 +68,8 @@ of a build or bid so that completing it cannot stop the host.
 
 ### 5. [bug] [medium] Retiring a colony's director puts its puppet government up for sale
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/company/src/Concessions.cpp:460,520` (`Settle`, `ColonySupplied`),
   `source/game/world/src/World.cpp:237` (`RegionPrice`), `source/game/company/src/Company.cpp:608` (`Bought`).
 - **Now:** D-161 excludes puppets from sale. Retirement clears the polity's director, which is
@@ -76,6 +84,8 @@ of a build or bid so that completing it cannot stop the host.
 - **Effort:** Small. One shared world rule, a retirement test and a qualification in `docs/server.md:217`.
 
 ### 6. [dry] [medium] Port construction repeats the project delivery and completion checks
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/company/src/Ports.cpp:411,532` (`Advance`, `Delivered`) and
   `source/game/company/src/Concessions.cpp:708,738` (`Unload`, `AllIn`).

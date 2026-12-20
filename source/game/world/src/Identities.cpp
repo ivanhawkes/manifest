@@ -213,16 +213,24 @@ std::any Identities::Prepare(
 				reader.Fail(
 				    std::format("a venue denies '{}', a company the world does not hold", companyId));
 	}
+	const auto corporation = [&](const std::string &id)
+	{
+		const auto at = index.find({Kind::Organisation, id});
+		const auto *pOrganisation =
+		    at == index.end() ? nullptr : loaded.try_get<const Organisation>(at->second);
+		return pOrganisation && pOrganisation->kind == Content::OrganisationKind::Corporation;
+	};
 	for (const auto [entity, construction] : loaded.view<const Construction>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(construction))
 			reader.Fail(*problem);
 		if (!loaded.all_of<Fees>(entity) || !index.contains({Kind::Company, construction.companyId}) ||
+		    !corporation(construction.operatorId) ||
 		    loaded.all_of<Stock>(entity) != (construction.phase == PortPhase::Gathering))
 			reader.Fail(
 			    std::format(
 			        "a port is built on no venue's market, by '{}', a company the world does not hold, "
-			        "or holds goods other than while they are delivered",
+			        "for no corporation, or holds goods other than while they are delivered",
 			        construction.companyId));
 	}
 	for (const auto [entity, operation] : loaded.view<const Operation>().each())
@@ -230,15 +238,15 @@ std::any Identities::Prepare(
 		if (const std::optional<std::string> problem = Broken(operation))
 			reader.Fail(*problem);
 		const bool known = std::ranges::all_of(
-		    operation.bids,
-		    [&](const OperatingBid &bid) { return index.contains({Kind::Company, bid.companyId}); });
+		    operation.bids, [&](const OperatingBid &bid)
+		    { return index.contains({Kind::Company, bid.companyId}) && corporation(bid.operatorId); });
 		if (!loaded.all_of<Fees>(entity) || loaded.all_of<Construction>(entity) || !known ||
 		    (!operation.companyId.empty() && !index.contains({Kind::Company, operation.companyId})))
 			reader.Fail(
 			    std::format(
 			        "a public port is on no venue's market or on a company's, or its operator '{}' or "
 			        "a "
-			        "bidder is a company the world does not hold",
+			        "bidder is a company the world does not hold or bids for no corporation",
 			        operation.companyId));
 	}
 	std::uint64_t running = 0;

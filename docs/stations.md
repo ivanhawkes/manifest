@@ -353,7 +353,8 @@ stateDiagram-v2
   it holds the site: a `StartPort` there is `SiteTaken`.
 - **Built.** As its work ends `manifest.ports` makes its station and puts a `World::Operation` on its market. The
   region's government runs it on open terms, at the AI's pricing or its player's fees, and as each day ends its
-  venue's takings go to the treasury.
+  venue's takings go to the treasury. A region bought then takes the port's running with it, its terms and
+  bookings as they stand.
 - **The operating tender.** As the next day ends its operation is tendered for `ports.operation.bidDays` (2).
   `Manifest.Company.BidOperation{venueId, companyId, shareBps}` places or replaces a company's sealed bid: the
   share of the port's takings, 1 to 10,000 basis points, it will pay the region, at its step and request order.
@@ -364,7 +365,8 @@ stateDiagram-v2
   `SetTerms` refuses a denial there `NotAuthorised`.
 - **Each day.** As a day ends the operator first pays the region the share it owes of the day before
   (`due`); then the day's takings, all its venue's account holds (docking and berth fees, and arrears and
-  any other fee paid there), go to the operator, which owes the region its share of them, to the nearest
+  any other fee paid there) but the docking fees of bookings whose first hour is not charged yet, which a
+  breach would refund, go to the operator, which owes the region its share of them, to the nearest
   credit, a half up.
 - **Default.** An operator whose account cannot pay that share is in default: its contract ends, its security
   is forfeit to the region for the share of its term left, rounded down, as [D-042](decision-ledger.md#d-042)'s

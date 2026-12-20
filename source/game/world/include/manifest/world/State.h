@@ -1217,6 +1217,10 @@ inline constexpr std::size_t kPortPhaseCount = 3;
 struct Construction
 {
 	std::string companyId;
+
+	// The company's Corporation as it started, which runs the port once built, its director since gone
+	// or not.
+	std::string operatorId;
 	PortPhase phase{PortPhase::Gathering};
 	std::uint64_t started{0};
 	std::uint64_t deadline{0};
@@ -1232,6 +1236,9 @@ struct Construction
 struct OperatingBid
 {
 	std::string companyId;
+
+	// The company's Corporation as it bid, which runs the port if the bid wins.
+	std::string operatorId;
 	int shareBps{0};
 	std::uint64_t step{0};
 	std::uint64_t order{0};

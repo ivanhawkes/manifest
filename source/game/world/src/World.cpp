@@ -249,7 +249,8 @@ std::optional<std::int64_t> RegionPrice(
 	const std::optional<Content::RegionPriceTuning> &tuning = identities.RegionPrice();
 	const Region &state = registry.get<const Region>(region);
 	const std::optional<std::string_view> director = DirectorOf(registry, identities, state);
-	if (!tuning || !director || !director->empty())
+	if (!tuning || !director || !director->empty() ||
+	    registry.all_of<Puppet>(identities.Find(Kind::Organisation, state.governorId)))
 		return std::nullopt;
 	const std::vector<SkillRank> &skills = registry.get<const Knowledge>(region).skills;
 	double rank = 1.0;

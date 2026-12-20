@@ -1250,6 +1250,7 @@ void RegisterTypes()
 		    .ExpectCount(kPortPhaseCount);
 		RegisterType<Construction>("Manifest.World.Construction")
 		    .Field<&Construction::companyId>("companyId", kSaved)
+		    .Field<&Construction::operatorId>("operatorId", kSaved)
 		    .Field<&Construction::phase>("phase", kSaved)
 		    .Field<&Construction::started>("started", kSaved)
 		    .Field<&Construction::deadline>("deadline", kSaved)
@@ -1257,6 +1258,7 @@ void RegisterTypes()
 		    .Field<&Construction::reserved>("reserved", kSaved);
 		RegisterType<OperatingBid>("Manifest.World.OperatingBid")
 		    .Field<&OperatingBid::companyId>("companyId", kSaved)
+		    .Field<&OperatingBid::operatorId>("operatorId", kSaved)
 		    .Field<&OperatingBid::shareBps>("shareBps", kSaved)
 		    .Field<&OperatingBid::step>("step", kSaved)
 		    .Field<&OperatingBid::order>("order", kSaved);

@@ -117,18 +117,18 @@ entt::entity CorporationOf(const entt::registry &registry, const std::string &pr
 
 
 // The Corporation the company's principal directs, made where they direct none, named for the company,
-// its ID issued.
-entt::entity CorporationFor(
+// its ID issued: its ID.
+std::string CorporationFor(
     entt::registry &registry, const PortRules &rules, const std::string &companyId)
 {
 	const World::Company owner =
 	    registry.get<const World::Company>(rules.identities.Require(Kind::Company, companyId));
 	if (const entt::entity runBy = CorporationOf(registry, owner.principalId); runBy != entt::null)
-		return runBy;
-	const entt::entity made = rules.identities.MustCreate(
-	    registry, Kind::Organisation, rules.identities.MustIssue(Kind::Organisation));
+		return registry.get<const World::Identity>(runBy).id;
+	std::string made = rules.identities.MustIssue(Kind::Organisation);
 	registry.emplace<World::Organisation>(
-	    made, Content::OrganisationKind::Corporation, owner.displayName, owner.principalId);
+	    rules.identities.MustCreate(registry, Kind::Organisation, made),
+	    Content::OrganisationKind::Corporation, owner.displayName, owner.principalId);
 	return made;
 }
 
@@ -157,13 +157,7 @@ void Build(
 	construction.phase = PortPhase::Built;
 	construction.reserved = 0;
 	const std::string companyId = construction.companyId;
-
-	// Made as it started, if its principal directed none.
-	const entt::entity runBy = CorporationOf(
-	    registry, registry.get<const World::Company>(rules.identities.Require(Kind::Company, companyId))
-	                  .principalId);
-	JETTISON_VERIFY(runBy != entt::null);
-	Hand(registry, rules, site, market, registry.get<const World::Identity>(runBy).id);
+	Hand(registry, rules, site, market, construction.operatorId);
 	if (rules.fleet.StationOf(registry, site.venueId) == entt::null)
 		(void)Travel::OpenStation(world, rules.fleet, site);
 	world.Events().Emit(
@@ -297,19 +291,26 @@ void Award(
 	    .awarded = now,
 	    .termEnd = now + rules.termSteps,
 	    .due = 0};
-	// Made as it bid, if its principal directed none.
-	const entt::entity runBy = CorporationOf(
-	    registry,
-	    registry.get<const World::Company>(rules.identities.Require(Kind::Company, won->companyId))
-	        .principalId);
-	JETTISON_VERIFY(runBy != entt::null);
-	Hand(registry, rules, site, market, registry.get<const World::Identity>(runBy).id);
+	Hand(registry, rules, site, market, won->operatorId);
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "operation-awarded",
 	        .companyId = won->companyId,
 	        .placeId = site.venueId,
 	        .credits = -security});
+}
+
+
+// What the port's till may have to give back this hour: the docking fees of booked ships whose first
+// hour there is not charged yet, which a breach found then refunds whole (D-158).
+std::int64_t Refundable(const entt::registry &registry, std::string_view venueId)
+{
+	std::int64_t credits = 0;
+	for (const auto [ship, booking] : registry.view<const World::Booking>().each())
+		if (booking.venueId == venueId && booking.state == World::BookingState::Visit &&
+		    booking.lifeSupport && booking.served == 0)
+			credits = Jettison::Math::SaturatingAdd(credits, booking.taken);
+	return credits;
 }
 
 
@@ -351,10 +352,11 @@ void Operate(
 	if (!operation.companyId.empty() && now >= operation.termEnd)
 		End(world, rules, site, market, false);
 
-	const std::int64_t takings = std::exchange(
-	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, site.venueId))
-	        .balance,
-	    0);
+	World::Account &till =
+	    registry.get<World::Account>(rules.identities.Require(Kind::VenueAccount, site.venueId));
+	const std::int64_t takings =
+	    till.balance - std::min(till.balance, Refundable(registry, site.venueId));
+	till.balance -= takings;
 	if (!operation.companyId.empty())
 	{
 		Credit(operatorAccount(), takings);
@@ -408,13 +410,7 @@ void Advance(SimWorld &world, const PortRules &rules)
 			continue;
 		}
 		if (pConstruction->phase == PortPhase::Gathering &&
-		    std::ranges::all_of(
-		        rules.tuning.inputs,
-		        [&](const Content::ItemTotes &input)
-		        {
-			        return HeldTotes(registry.get<const World::Stock>(market), input.itemId) >=
-			               input.totes;
-		        }))
+		    AllIn(registry.get<const World::Stock>(market), rules.tuning.inputs))
 		{
 			registry.remove<World::Stock>(market);
 			pConstruction->phase = PortPhase::Working;
@@ -487,11 +483,10 @@ Result Started(SimWorld &world, const PortRules &rules, const Actor &actor, cons
 	    MulDiv(cost, rules.tuning.mobilisationBps, Core::kWholeBps, Jettison::Math::Round::HalfUp)
 	        .value();
 	const std::uint64_t now = world.Clock().Step();
-	(void)CorporationFor(registry, rules, start.companyId);
 	account.balance -= cost;
 	registry.emplace<World::Construction>(
-	    market, start.companyId, PortPhase::Gathering, now, now + rules.deadlineSteps, 0,
-	    cost - charge);
+	    market, start.companyId, CorporationFor(registry, rules, start.companyId), PortPhase::Gathering,
+	    now, now + rules.deadlineSteps, 0, cost - charge);
 	registry.emplace<World::Stock>(market);
 	world.Events().Emit(
 	    World::Activity{
@@ -529,31 +524,11 @@ Result Delivered(
 	        pAt->regions.end())
 		return Result::WrongVenue;
 
-	World::Cargo &cargo = registry.get<World::Cargo>(ship);
-	World::Stock &stock = registry.get<World::Stock>(market);
-	bool delivered = false;
-	for (const Content::ItemTotes &input : rules.tuning.inputs)
-	{
-		const auto lot = std::ranges::find(cargo.lots, input.itemId, &World::Lot::itemId);
-		const std::uint64_t held = HeldTotes(stock, input.itemId);
-		if (lot == cargo.lots.end() || held >= input.totes)
-			continue;
-		const std::uint64_t accepted = std::min(lot->totes, input.totes - held);
-		(void)AddTotes(stock, record.dockedAt, input.itemId, accepted);
-		lot->totes -= accepted;
-		if (lot->totes == 0)
-			cargo.lots.erase(lot);
-		delivered = true;
-		world.Events().Emit(
-		    World::Activity{
-		        .what = "port-goods",
-		        .companyId = record.companyId,
-		        .shipId = deliver.shipId,
-		        .placeId = record.dockedAt,
-		        .itemId = input.itemId,
-		        .totes = accepted});
-	}
-	return delivered ? Result::Succeeded : Result::InsufficientStock;
+	return Unload(
+	           world, rules.tuning.inputs, registry.get<World::Cargo>(ship),
+	           registry.get<World::Stock>(market), record, deliver.shipId, "port-goods")
+	           ? Result::Succeeded
+	           : Result::InsufficientStock;
 }
 
 
@@ -600,9 +575,9 @@ Result OperationBid(
 	const bool replaces = at != pOperation->bids.end() && at->companyId == bid.companyId;
 	if (!replaces && pOperation->bids.size() >= rules.content.tuning.procurement.maxBids)
 		return Result::LimitReached;
-	(void)CorporationFor(registry, rules, bid.companyId);
 	const World::OperatingBid accepted{
-	    bid.companyId, static_cast<int>(bid.shareBps), now, rules.requests.RunningOrder()};
+	    bid.companyId, CorporationFor(registry, rules, bid.companyId), static_cast<int>(bid.shareBps),
+	    now, rules.requests.RunningOrder()};
 	if (replaces)
 		*at = accepted;
 	else
@@ -686,7 +661,7 @@ void RegisterPorts(
 	         Access::Of<
 	             World::Construction, World::Stock, World::Company, World::Organisation,
 	             World::Identity, World::Account, World::Broker, World::Region, World::Deposits,
-	             World::RunningClock, World::Project, World::Operation>()
+	             World::RunningClock, World::Project, World::Operation, World::Booking>()
 	             .Writing<
 	                 World::Construction, World::Stock, World::Account, World::Broker, World::Terms,
 	                 World::Concession, World::Operation, Jettison::Dock::Platform,
