@@ -129,7 +129,7 @@ int SteeredMinimumWage(
 	const auto paid = static_cast<double>(wages);
 	if (wages > 0 && happiness < tuning.happinessBelow && gained >= paid * tuning.raiseGainsBps)
 		minimumBps += tuning.stepBps;
-	else if (gained <= paid * tuning.lowerGainsBps)
+	else if (wages == 0 || gained <= paid * tuning.lowerGainsBps)
 		minimumBps -= tuning.stepBps;
 	return std::clamp(minimumBps, static_cast<int>(Core::kWholeBps), tuning.mostBps);
 }

@@ -3,6 +3,7 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -558,11 +559,23 @@ TEST_CASE("A consignment rests with no expiry, sells where it lies and pays its 
 	CHECK(listing->second.expiresStep == 0);
 	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 1, 3});
 
-	// A day's last step takes the fee for its three totes, and the listing a day's life would have
-	// ended is still on the book.
+	// A day's last step takes the fee for its three totes, logged as the company's, and the listing a
+	// day's life would have ended is still on the book.
 	const std::int64_t credits = hosted.Credits();
+	(void)hosted.world.Events().Take();
 	Manifest::Host::ForwardTo(hosted.world, kDay);
 	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 - 3 * kStorageFee);
+	std::vector<World::Activity> stored;
+	for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+		if (const auto *pActivity = raised.event.try_cast<const World::Activity>();
+		    pActivity && pActivity->what == "storage")
+			stored.push_back(*pActivity);
+	REQUIRE(stored.size() == 1);
+	CHECK(stored.front().companyId == "CompanyB");
+	CHECK(stored.front().placeId == kPhestos);
+	CHECK(stored.front().itemId == kFurs);
+	CHECK(stored.front().totes == 3);
+	CHECK(stored.front().credits == -3 * kStorageFee);
 	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 3 * kStorageFee);
 	CHECK(hosted.Credits() == credits);
 	REQUIRE(Listing(hosted, "CompanyB"));
@@ -1373,6 +1386,53 @@ TEST_CASE(
 	Dock(hosted, "Ship1", "");
 	CHECK(Buy(hosted, cai, "Company1", kPhestos) == Result::Succeeded);
 	CHECK(BoughtBy(hosted, "Company1") != nullptr);
+}
+
+
+TEST_CASE("Reports bought that steps in one fast-forward outdate are dropped in stepping's order")
+{
+	// Two companies' reports outdated at different steps of one fast-forward while two others' hold,
+	// either way round: whose component goes first changes the order the rest are saved in. With
+	// reports every 300 s, three times that far off, Vingolf's and Thingvellir's bought at step 300
+	// are outdated at steps 1,225 and 1,250, one market turn's skip apart; Breidablik's and
+	// Heidabaer's, bought 500 steps later, outlast the fast-forward.
+	Manifest::Content::ContentSet content = Trading();
+	content.tuning.market.reportDelaySeconds = 300.0;
+	content.tuning.market.farReportDelaySeconds = 900.0;
+	constexpr std::uint64_t kStart = 300;
+	constexpr std::uint64_t kLater = 800;
+	constexpr std::uint64_t kEnd = 1'300;
+	const std::array<std::string_view, 2> venues{"VenueVingolf", "VenueThingvellir"};
+	for (const bool swapped : {false, true})
+	{
+		CAPTURE(swapped);
+		Hosted hosted{true, content};
+		Provision(hosted, "Cai");
+		Provision(hosted, "Dee");
+		while (hosted.world.Clock().Step() < kStart)
+			hosted.world.Step();
+		REQUIRE(Buy(hosted, kAda, "CompanyA", venues.at(swapped ? 1 : 0)) == Result::Succeeded);
+		REQUIRE(Buy(hosted, kBea, "CompanyB", venues.at(swapped ? 0 : 1)) == Result::Succeeded);
+		while (hosted.world.Clock().Step() < kLater)
+			hosted.world.Step();
+		REQUIRE(
+		    Buy(hosted, Actor{ActorKind::Principal, "Cai"}, "Company1", "VenueBreidablik") ==
+		    Result::Succeeded);
+		REQUIRE(
+		    Buy(hosted, Actor{ActorKind::Principal, "Dee"}, "Company2", "VenueHeidabaer") ==
+		    Result::Succeeded);
+
+		Hosted forwarded{false, content};
+		forwarded.world.Load(hosted.world.Save());
+		while (hosted.world.Clock().Step() < kEnd)
+			hosted.world.Step();
+		Manifest::Host::ForwardTo(forwarded.world, kEnd);
+		CHECK(BoughtBy(hosted, "CompanyA") == nullptr);
+		CHECK(BoughtBy(hosted, "CompanyB") == nullptr);
+		CHECK(BoughtBy(hosted, "Company1") != nullptr);
+		CHECK(BoughtBy(hosted, "Company2") != nullptr);
+		CHECK(forwarded.world.Save() == hosted.world.Save());
+	}
 }
 
 

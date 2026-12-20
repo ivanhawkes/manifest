@@ -914,6 +914,26 @@ TEST_CASE("Households buy their essentials through the book and consume each int
 }
 
 
+TEST_CASE("A good priced at nothing is no household's want, and their turns and their governor's go on")
+{
+	// A base price of 0 is valid for a good no broker quotes; Phestos's households want glassware.
+	ContentSet content = Trading();
+	auto &items = content.gameMode.items;
+	const auto glassware =
+	    std::ranges::find(items, std::string{"ItemGlassware"}, &Manifest::Core::ItemNode::itemId);
+	REQUIRE(glassware != items.end());
+	glassware->basePrice = "0";
+	Hosted hosted{std::move(content)};
+	hosted.StepTo(60);
+	CHECK(hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).severity == 0.0);
+	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") == 0.0);
+	CHECK(hosted.Opened(kPhestosHighlands, kMedical) > 0.0);
+	constexpr std::uint64_t kDay = 86'400;
+	Manifest::Host::ForwardTo(hosted.world, kDay + 1);
+	CHECK(hosted.world.Clock().Step() == kDay + 1);
+}
+
+
 TEST_CASE("An essential that cannot be bought is recorded and lowers health, and the shops stay open")
 {
 	ContentSet content = Trading();
@@ -1754,6 +1774,8 @@ TEST_CASE(
 	CHECK(SteeredMinimumWage(11'000, 20.0, 0, 0, tuning) == 10'900);
 	CHECK(SteeredMinimumWage(11'000, 80.0, -50, 100, tuning) == 10'900);
 	CHECK(SteeredMinimumWage(10'000, 20.0, 0, 100, tuning) == 10'000);
+	CHECK(SteeredMinimumWage(11'000, 20.0, 100, 0, tuning) == 10'900);
+	CHECK(SteeredMinimumWage(10'000, 20.0, 100, 0, tuning) == 10'000);
 
 	// In the world, as each day ends: the AI's governor and an NPC's, and never a player's.
 	constexpr std::uint64_t kDay = 86'400;

@@ -209,6 +209,10 @@ void SetRecipe(
 }
 
 
+// Defined with the market's lookups below.
+const Good *GoodAt(const Rules &rules, const std::string &venueId, const std::string &itemId);
+
+
 std::shared_ptr<const Rules> MakeRules(
     const SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {
@@ -347,6 +351,13 @@ std::shared_ptr<const Rules> MakeRules(
 	rules->olderReports = market.olderReports;
 	rules->feeBps = content.tuning.market.listingFeeBps;
 	rules->spreadBps = content.tuning.brokers.spreadBps;
+
+	// A good priced at nothing where it is wanted (a base price of 0, valid for one no broker quotes)
+	// is no household's optional want: nothing sells it at a price to want it at.
+	for (Economy &economy : rules->economies)
+		std::erase_if(
+		    economy.wanted,
+		    [&](const Row &row) { return GoodAt(*rules, row.venueId, row.itemId) == nullptr; });
 	for (Economy &economy : rules->economies)
 		for (Row &row : economy.made)
 			row.planned = Planned(*rules, row, kPlannedRuns);
@@ -2895,6 +2906,7 @@ void Storage(SimWorld &world, const Rules &rules)
 	std::ranges::sort(listed);
 	Ledger ledger{registry, rules.identities};
 	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
+	std::vector<World::Activity> paid;
 	for (const auto &[sequence, entity] : listed)
 	{
 		World::Order &order = ledger.Order(entity);
@@ -2902,11 +2914,22 @@ void Storage(SimWorld &world, const Rules &rules)
 		    fee, static_cast<std::int64_t>(order.remaining), 1, Jettison::Math::Round::Down);
 		World::Account &owner = ledger.Account(World::AccountOf(order.ownerKind), order.ownerId);
 		if (due && owner.balance >= *due && ledger.Credit(Kind::VenueAccount, order.venueId, *due))
+		{
 			owner.balance -= *due;
+			paid.push_back(
+			    {.what = "storage",
+			     .companyId = order.ownerId,
+			     .placeId = order.venueId,
+			     .itemId = order.itemId,
+			     .totes = order.remaining,
+			     .credits = -*due});
+		}
 		else if (!Retire(ledger, entity, order))
 			throw std::overflow_error{std::format("order {} cannot be withdrawn", sequence)};
 	}
 	ledger.Commit();
+	for (World::Activity &activity : paid)
+		world.Events().Emit(std::move(activity));
 }
 
 
@@ -3082,40 +3105,57 @@ std::uint64_t ReportSlot(const Rules &rules, std::size_t venue)
 // time: the report taken a delay ago published, the one it replaces put before its older ones, the last
 // of which drops, and one taken then to follow it. A venue with none published keeps none. Nothing but
 // the clock may have moved over the steps.
+// Publishes the venue's pending report, observed at the step, keeping the published one among the
+// older, and takes the next pending.
+void Publish(
+    SimWorld &world, const Rules &rules, World::Reports &reports, std::size_t venue,
+    std::uint64_t observed)
+{
+	const std::string &venueId = rules.venueOrder[venue];
+	const auto published = std::ranges::find(reports.reports, venueId, &World::Report::venueId);
+	const auto pending = std::ranges::find(reports.pending, venueId, &World::Report::venueId);
+	if (published == reports.reports.end() || pending == reports.pending.end())
+		return;
+	const auto older = std::ranges::equal_range(reports.older, venueId, {}, &World::Report::venueId);
+	if (!older.empty())
+	{
+		std::shift_right(older.begin(), older.end(), 1);
+		older.front() = std::move(*published);
+	}
+	*published = std::move(*pending);
+	*pending = Capture(
+	    world.Registry(), rules.identities, DefinitionOf(rules, venueId), observed, rules.windowSteps);
+	pending->source = World::Source::Published;
+}
+
+
 void Observe(SimWorld &world, const Rules &rules, std::uint64_t after, std::uint64_t last)
 {
 	ZoneScopedN("Manifest.Trade.Observe");
-	for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
-		for (std::size_t venue = 0; venue < rules.venueOrder.size(); ++venue)
-		{
-			const std::uint64_t slot = ReportSlot(rules, venue);
-			const std::uint64_t first = after + 1;
-			std::uint64_t observed =
-			    first + (slot + rules.reportSteps - first % rules.reportSteps) % rules.reportSteps;
-			if (observed > last)
-				continue;
-			const std::string &venueId = rules.venueOrder[venue];
-			const auto published = std::ranges::find(reports.reports, venueId, &World::Report::venueId);
-			const auto pending = std::ranges::find(reports.pending, venueId, &World::Report::venueId);
-			if (published == reports.reports.end() || pending == reports.pending.end())
-				continue;
-			const auto older =
-			    std::ranges::equal_range(reports.older, venueId, {}, &World::Report::venueId);
-			for (; observed <= last; observed += rules.reportSteps)
-			{
-				if (!older.empty())
-				{
-					std::shift_right(older.begin(), older.end(), 1);
-					older.front() = std::move(*published);
-				}
-				*published = std::move(*pending);
-				*pending = Capture(
-				    world.Registry(), rules.identities, DefinitionOf(rules, venueId), observed,
-				    rules.windowSteps);
-				pending->source = World::Source::Published;
-			}
-		}
-	World::DropBought(world.Registry());
+	const std::uint64_t first = after + 1;
+	std::vector<std::uint64_t> due(rules.venueOrder.size());
+	for (std::size_t venue = 0; venue < due.size(); ++venue)
+		due[venue] =
+		    first + (ReportSlot(rules, venue) + rules.reportSteps - first % rules.reportSteps) %
+		                rules.reportSteps;
+
+	// As steps one at a time do: the reports bought that a step's publications outdate are dropped as
+	// it ends, before the next's are published, since the order the companies' components are dropped
+	// in is saved (D-002); and the first step drops those outdated already.
+	if (due.empty() || std::ranges::min(due) > first)
+		World::DropBought(world.Registry());
+	while (!due.empty() && std::ranges::min(due) <= last)
+	{
+		const std::uint64_t observed = std::ranges::min(due);
+		for (auto [entity, reports] : world.Registry().view<World::Reports>().each())
+			for (std::size_t venue = 0; venue < due.size(); ++venue)
+				if (due[venue] == observed)
+					Publish(world, rules, reports, venue, observed);
+		for (std::uint64_t &step : due)
+			if (step == observed)
+				step += rules.reportSteps;
+		World::DropBought(world.Registry());
+	}
 }
 } // namespace
 
