@@ -10,6 +10,8 @@ times the fuel it burnt.
 
 ### 3. [bug] [high] A pulse carrier charges its lot for 100 fuel units per unit burnt
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/policy/src/Policy.cpp:518` (`Priced`) and `:1877` (`Decide`).
 - **Now:** The estimate divides pellet kilograms by kilograms per unit. On arrival the job multiplies
   kilograms directly by the last price per unit. Once the company has bought pulse units, burning
@@ -25,6 +27,8 @@ times the fuel it burnt.
 - **Effort:** Small. Policy pricing and a carrier regression case.
 
 ### 4. [bug] [high] A job can win a tender it cannot fund even at unchanged asks
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/policy/src/Policy.cpp:1405` (`SupplyOf`), `:1484` (`BidOnTender`),
   `:1529` (`TakeContract`) and `:1765` (`BuyOwed`).
@@ -45,6 +49,8 @@ times the fuel it burnt.
 
 ### 5. [bug] [medium] A job prices the flight to a tender's own market as laden
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/policy/src/Policy.cpp:1392` (`SupplyOf`), `:308,317` (`Legs`) and
   `:503` (`Priced`).
 - **Now:** When the cheapest asks are at the delivery venue, a ship elsewhere flies there empty
@@ -59,6 +65,8 @@ times the fuel it burnt.
 - **Effort:** Small. One supply calculation and a contract test.
 
 ### 6. [bug] [medium] A fixed thrust can hide a profitable load that fits the tanks
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/policy/src/Policy.cpp:891,916` (`Estimate`) and `:1205` (`ChooseTrade`).
 - **Now:** The counts tried cover price levels, hold space and cash. Fuel only vetoes a count.

@@ -1593,8 +1593,8 @@ enum class Blockage
 	NoTrade,
 	// A journey of the job's failed, its ship left where it is with its cargo.
 	JourneyFailed,
-	// A command of the job's was refused: a journey its company could not pay for, or goods it could
-	// not move.
+	// A command of the job's was refused: a journey or goods its company could not pay for, or goods it
+	// could not move.
 	Refused
 };
 

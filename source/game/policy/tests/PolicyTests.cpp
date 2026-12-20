@@ -1195,6 +1195,80 @@ TEST_CASE("Fuel burned with a lot aboard is charged to it at the company's last 
 }
 
 
+TEST_CASE("Pellets bought by the unit are charged to the lot by the unit, not the kilogram")
+{
+	constexpr std::int64_t kUnitPrice = 1'200;
+	constexpr int kBurntUnits = 3;
+	Manifest::Content::ContentSet content = Scenario("trading");
+	Manifest::Content::DriveDefinition &torch = content.driveClasses.at("DriveTorch");
+	torch.pelletItemId = "ItemPulseUnits";
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	hosted.Lot(4, 400);
+	entt::registry &registry = hosted.world.Registry();
+	registry.emplace<World::Paid>(
+	    hosted.Find(Kind::Company, "Company1"),
+	    std::vector<World::PaidPrice>{{torch.pelletItemId, kUnitPrice * 1'000'000}});
+
+	// Fixture bootstrap: the lot just arrived, its flight's burn still to be charged to it.
+	World::Job &job = hosted.Job();
+	job.phase = World::Phase::ToDestination;
+	job.destinationId = registry.get<World::Ship>(hosted.Ship("Ship1")).dockedAt;
+	job.pelletKilograms = kBurntUnits * Manifest::Content::KilogramsPerUnit(
+	                                        Manifest::Content::PelletItem(content, torch));
+	const std::int64_t before = job.charges;
+	REQUIRE(
+	    hosted.SetPolicy(kAda, {"Ship1", true, std::numeric_limits<std::int64_t>::max() / 2, 0}) ==
+	    Result::Succeeded);
+	CHECK(hosted.Job().charges == before + kBurntUnits * kUnitPrice);
+	CHECK(hosted.Job().pelletKilograms == 0.0);
+}
+
+
+TEST_CASE("A job held to a thrust buys the most its tanks can fly, where they cannot fly them all")
+{
+	constexpr double kReactionMass = 25.0;
+	const auto provisioned = [](const Manifest::Content::ContentSet &content)
+	{
+		auto hosted = std::make_unique<Hosted>(content);
+		REQUIRE(hosted->Provision("Ada") == Result::Succeeded);
+		const entt::entity ship = hosted->Ship("Ship1");
+		hosted->world.Registry().emplace_or_replace<World::Refuel>(ship, false);
+		hosted->world.Registry().get<World::Fuel>(ship).reactionMass = kReactionMass;
+		return hosted;
+	};
+	const auto chosen = [&](const Manifest::Content::ContentSet &content)
+	{
+		const auto hosted = provisioned(content);
+		REQUIRE(
+		    hosted->SetPolicy(kAda, {"Ship1", true, 0, 0, World::kFullThrustBps}) == Result::Succeeded);
+		return hosted->Job();
+	};
+	Manifest::Content::ContentSet content = Scenario("trading");
+	const World::Job job = chosen(content);
+	REQUIRE(job.phase == World::Phase::ToDestination);
+
+	// A tote more and the tanks could not fly them.
+	const auto hosted = provisioned(content);
+	const double tonnesPerTote = Manifest::Content::PackedKilogramsPerCubicMetre(
+	                                 *Manifest::Content::FindItem(content, job.itemId)) /
+	                             static_cast<double>(Manifest::Core::kTotesPerIbc) / 1'000.0;
+	const auto fuelled = [&](std::uint64_t totes)
+	{
+		return EstimateRoute(
+		           hosted->world.Registry(), hosted->identities, content, hosted->Ship("Ship1"), {},
+		           job.destinationId, World::kFullThrustBps, static_cast<double>(totes) * tonnesPerTote)
+		    .fuelled;
+	};
+	CHECK(fuelled(job.totes));
+	CHECK_FALSE(fuelled(job.totes + 1));
+
+	// A trader that buys half of what would make the most buys half of those.
+	content.tuning.autopilot.players.lotShare = 0.5;
+	CHECK(chosen(content).totes == (job.totes + 1) / 2);
+}
+
+
 TEST_CASE("Choosing, a policy takes the thrust that makes the most an hour, or its owner's own")
 {
 	const auto chosen =
@@ -1576,6 +1650,39 @@ void Contracting(Hosted &hosted, std::int64_t influence = 0)
 }
 
 
+// What the copper tender's nine totes cost at Glaukos's asks as Ada knows them, and what the order for
+// them holds in escrow, every tote at the deepest.
+struct Copper
+{
+	std::int64_t cost{0};
+	std::int64_t escrow{0};
+};
+
+
+Copper CopperFor(Hosted &hosted)
+{
+	constexpr std::uint64_t kTotes = 9;
+	const int feeBps = hosted.content.tuning.market.listingFeeBps;
+	const double units = hosted.UnitsPerTote("ItemCopper");
+	Copper copper;
+	std::uint64_t owed = kTotes;
+	for (const World::Level &level : hosted.Line("Ada", kGlaukos, "ItemCopper").asks)
+	{
+		const std::uint64_t taken = std::min(owed, level.totes);
+		if (taken == 0)
+			break;
+		const std::int64_t gross =
+		    *Manifest::Trade::Cost(level.price, units * static_cast<double>(taken), false);
+		copper.cost += gross + *Manifest::Trade::Fee(gross, feeBps);
+		copper.escrow =
+		    static_cast<std::int64_t>(kTotes) * *Manifest::Trade::PerTote(level.price, units, feeBps);
+		owed -= taken;
+	}
+	REQUIRE(owed == 0);
+	return copper;
+}
+
+
 const Manifest::Content::ContentSet &Governed()
 {
 	static const Manifest::Content::ContentSet content = []
@@ -1624,6 +1731,97 @@ TEST_CASE(
 	CHECK(hosted.Job("Ship2").tenderId != kCopper);
 	CHECK(hosted.Job("Ship2").totes == 0);
 	CHECK(hosted.Job("Ship1").tenderId != kCopper);
+}
+
+
+TEST_CASE("A job bids on a tender whose order and bond its account just covers, and not a credit short")
+{
+	constexpr std::int64_t kBondPercent = 7;
+	Manifest::Content::ContentSet content = Governed();
+	content.tuning.procurement.performanceSecurityRate = static_cast<double>(kBondPercent) / 100.0;
+	const auto bidding = [](Hosted &hosted, std::int64_t target, std::int64_t credits)
+	{
+		hosted.Forget(kCassiopea);
+		REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+		hosted.Forget(kCassiopea);
+		hosted.Fund("Company2", credits);
+		REQUIRE(hosted.SetPolicy(kAda, {"Ship2", true, target, 0, 0, true}) == Result::Succeeded);
+		const entt::entity bid = hosted.identities.Find(Kind::Bid, World::BidId(kCopper, "Company2"));
+		return bid == entt::null ? 0 : hosted.world.Registry().get<World::Bid>(bid).total;
+	};
+	Hosted rich{content};
+	const std::int64_t spent = bidding(rich, 0, 200'000);
+	const Copper copper = CopperFor(rich);
+	REQUIRE(spent == copper.cost);
+	REQUIRE(copper.escrow > copper.cost);
+
+	// A whole number of hundreds, so that its bond is whole, whose floating-point bond is over it.
+	std::int64_t hundreds = (spent + 99) / 100;
+	const double rate = content.tuning.procurement.performanceSecurityRate;
+	while (std::ceil(static_cast<double>(hundreds * 100) * rate) ==
+	       static_cast<double>(hundreds * kBondPercent))
+		++hundreds;
+	const std::int64_t total = hundreds * 100;
+	const std::int64_t bond = hundreds * kBondPercent;
+	Hosted exact{content};
+	CHECK(bidding(exact, total - spent, copper.escrow + bond) == total);
+	Hosted shy{content};
+	CHECK(bidding(shy, total - spent, copper.escrow + bond - 1) == 0);
+
+	exact.PassTo(
+	    exact.world.Registry().get<World::Tender>(exact.Find(Kind::Tender, kCopper)).bidClose + 1);
+	const World::Tender &tender =
+	    exact.world.Registry().get<World::Tender>(exact.Find(Kind::Tender, kCopper));
+	CHECK(tender.companyId == "Company2");
+	CHECK(tender.bond == bond);
+}
+
+
+TEST_CASE(
+    "A job short of its contract's whole order buys what it can, and the rest once that is paid for")
+{
+	Hosted hosted{Governed()};
+	Contracting(hosted);
+	const auto tender = [&]() -> const World::Tender &
+	{ return hosted.world.Registry().get<World::Tender>(hosted.Find(Kind::Tender, kCopper)); };
+	hosted.PassTo(tender().bidClose + 1);
+	REQUIRE(tender().companyId == "Company2");
+	REQUIRE(tender().delivered == 0);
+
+	// A credit short of the escrow of all nine, though not of what they cost.
+	const Copper copper = CopperFor(hosted);
+	REQUIRE(copper.escrow > copper.cost);
+	hosted.Fund("Company2", copper.escrow - 1);
+	hosted.PassTo(hosted.world.Clock().Step() + std::uint64_t{60} * 86'400);
+	CHECK(tender().state == World::TenderState::Fulfilled);
+	CHECK(hosted.Resting("Company2") == 0);
+}
+
+
+TEST_CASE("A job flies unladen to a tender's own market, and bids what that flight costs")
+{
+	Manifest::Content::ContentSet content = Governed();
+	content.scenarios.at(content.scenario).starterVenue = kCassiopea;
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	hosted.Forget(kCassiopea);
+	hosted.Fund("Company2", 200'000);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship2");
+	REQUIRE(registry.get<World::Ship>(ship).dockedAt == kCassiopea);
+	registry.emplace_or_replace<World::Refuel>(ship, false);
+	registry.emplace<World::Paid>(
+	    hosted.Find(Kind::Company, "Company2"),
+	    std::vector<World::PaidPrice>{{content.tuning.fuel.reactionMassItemId, 1'000'000}});
+	REQUIRE(
+	    hosted.SetPolicy(kAda, {"Ship2", true, 0, 0, World::kFullThrustBps, true}) ==
+	    Result::Succeeded);
+	const entt::entity bid = hosted.identities.Find(Kind::Bid, World::BidId(kCopper, "Company2"));
+	const Route flown = EstimateRoute(
+	    registry, hosted.identities, content, ship, {}, std::string{kGlaukos}, World::kFullThrustBps,
+	    0.0);
+	REQUIRE(bid != entt::null);
+	CHECK(registry.get<World::Bid>(bid).total == CopperFor(hosted).cost + flown.charges);
 }
 
 

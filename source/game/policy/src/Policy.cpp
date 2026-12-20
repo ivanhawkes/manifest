@@ -221,6 +221,19 @@ std::int64_t Worth(std::initializer_list<std::pair<double, std::int64_t>> amount
 }
 
 
+// What burnt fuel is worth, reaction mass at its price a kilogram and the drive's pellets at theirs a
+// unit.
+std::int64_t FuelWorth(
+    const Content::ContentSet &content, const Content::DriveDefinition &drive,
+    const World::Fuel &burned, std::int64_t massPrice, std::int64_t pelletPrice)
+{
+	return Worth(
+	    {{burned.reactionMass, massPrice},
+	     {burned.pellets / Content::KilogramsPerUnit(Content::PelletItem(content, drive)),
+	      pelletPrice}});
+}
+
+
 // What the life support is worth at the company's last prices for its goods: the oxygen in
 // kilograms, its unit, and the cartridges' occupant-days, a cartridge for each cartridgeOccupantDays.
 std::int64_t Upkeep(
@@ -512,10 +525,9 @@ Route Priced(
 		const auto price = [&](const World::Line *pLine, const std::string &itemId)
 		{ return pLine ? pLine->Ask() : LastPaid(registry, identities, record.companyId, itemId); };
 		route.charges = SaturatingAdd(
-		    route.charges,
-		    Worth(
-		        {{burned.reactionMass, price(pMass, tuning.reactionMassItemId)},
-		         {burned.pellets / pelletKilogramsPerUnit, price(pPellets, pClass->pelletItemId)}}));
+		    route.charges, FuelWorth(
+		                       content, *pClass, burned, price(pMass, tuning.reactionMassItemId),
+		                       price(pPellets, pClass->pelletItemId)));
 	}
 	return route;
 }
@@ -875,6 +887,38 @@ std::optional<Walked> Walk(
 }
 
 
+// The most from 1 to the highest at which it holds, by halving, so it must hold of every count below
+// one it holds of, as fuel, cost and escrow do; none where it does not hold of 1.
+template <typename Count>
+std::optional<Count> Most(Count highest, const std::function<bool(Count)> &holds)
+{
+	if (highest < 1 || !holds(1))
+		return std::nullopt;
+	Count low = 1;
+	Count high = highest;
+	while (low < high)
+	{
+		const Count middle = low + ((high - low + 1) / 2);
+		if (holds(middle))
+			low = middle;
+		else
+			high = middle - 1;
+	}
+	return low;
+}
+
+
+// What a buy order of the totes at the limit holds in escrow (Trade::PerTote).
+std::optional<std::int64_t> Escrow(std::int64_t limit, std::uint64_t totes, double units, int feeBps)
+{
+	const std::optional<std::int64_t> perTote = Trade::PerTote(limit, units, feeBps);
+	if (!perTote || *perTote < 0 ||
+	    (*perTote > 0 && totes > static_cast<std::uint64_t>(Core::kMaxCredits / *perTote)))
+		return std::nullopt;
+	return *perTote * static_cast<std::int64_t>(totes);
+}
+
+
 // The trade between a source's asks and a destination's bids, walking both (D-102): of the totes both
 // sides hold, the hold's free totes and what the account covers after the charges with them aboard at
 // the deepest ask's escrow, the count estimated to make the most, the fewest of equals, then
@@ -888,7 +932,11 @@ std::optional<Deal> Estimate(
 		return std::nullopt;
 	const double units = context.UnitsPerTote(itemId);
 	const int feeBps = context.rules.feeBps;
-	const std::uint64_t most = std::min({Totes(ask.asks), Totes(bid.bids), free});
+	std::uint64_t most = std::min({Totes(ask.asks), Totes(bid.bids), free});
+	if (most > 0 && !chargesOf(most))
+		most =
+		    Most<std::uint64_t>(most, [&](std::uint64_t totes) { return chargesOf(totes).has_value(); })
+		        .value_or(0);
 
 	// Each tote further fills at a worse price on both sides, so the best count is at a level's edge
 	// or a cap: what the hold, either side or the funds at a level's escrow allow, the lot's fuel
@@ -948,26 +996,6 @@ std::optional<Deal> Estimate(
 	if (best && share < 1.0)
 		best = deal(static_cast<std::uint64_t>(std::ceil(static_cast<double>(best->totes) * share)));
 	return best;
-}
-
-
-// The most thrust, in basis points, at which the route is fuelled; none for not even the least.
-// Fuel rises with the thrust, so a halving search finds it.
-std::optional<std::uint32_t> MostThrust(const std::function<bool(std::uint32_t)> &fuelled)
-{
-	if (!fuelled(1))
-		return std::nullopt;
-	std::uint32_t low = 1;
-	std::uint32_t high = World::kFullThrustBps;
-	while (low < high)
-	{
-		const std::uint32_t middle = low + ((high - low + 1) / 2);
-		if (fuelled(middle))
-			low = middle;
-		else
-			high = middle - 1;
-	}
-	return low;
 }
 
 
@@ -1206,8 +1234,9 @@ std::optional<Deal> ChooseTrade(const Context &context)
 		    std::min({Totes(candidate.pAsk->asks), Totes(candidate.pBid->bids), free});
 		if (fixed == 0 &&
 		    std::ranges::any_of(listed, [&](std::uint32_t bps) { return !priced(bps, most).fuelled; }))
-			if (const std::optional<std::uint32_t> thrust =
-			        MostThrust([&](std::uint32_t bps) { return priced(bps, most).fuelled; });
+			if (const std::optional<std::uint32_t> thrust = Most<std::uint32_t>(
+			        World::kFullThrustBps,
+			        [&](std::uint32_t bps) { return priced(bps, most).fuelled; });
 			    thrust && std::ranges::find(thrusts, *thrust) == thrusts.end())
 				thrusts.push_back(*thrust);
 		for (const std::uint32_t thrustBps : thrusts)
@@ -1354,11 +1383,13 @@ const World::Tender *Contracted(const Context &context)
 
 
 // The least-cost way to supply a tender: the source its totes are bought at, what they and the route
-// cost, the route's thrust and its seconds.
+// cost, what the account must hold for it, the totes' escrow being more than they cost, the route's
+// thrust and its seconds.
 struct Supply
 {
 	std::string sourceId;
 	std::int64_t spent{0};
+	std::int64_t needed{0};
 	std::uint32_t thrustBps{World::kFullThrustBps};
 	double seconds{0.0};
 };
@@ -1366,17 +1397,17 @@ struct Supply
 
 // The source of the owner's reports whose asks hold the totes, walked, at the least with the charges of
 // the route from where the ship is through it to the venue, fuelled with them aboard, at the policy's
-// thrust or else full, or the most below it the tanks can fly, and no longer than the seconds; the
-// first in the scenario's order of those alike. None for an item no policy trades.
+// thrust or else full, or the most below it the tanks can fly, and no longer than the seconds, of those
+// that will do; the first in the scenario's order of those alike. None for an item no policy trades.
 std::optional<Supply> SupplyOf(
-    const Context &context, const World::Tender &tender, std::uint64_t totes, double seconds)
+    const Context &context, const World::Tender &tender, std::uint64_t totes, double seconds,
+    const std::function<bool(const Supply &)> &willDo)
 {
 	if (!context.Fits(tender.venueId) ||
 	    std::ranges::find(context.rules.items, tender.itemId, &Rules::Item::itemId) ==
 	        context.rules.items.end())
 		return std::nullopt;
 	const Rules::Item &item = context.Item(tender.itemId);
-	const double tonnes = static_cast<double>(totes) * item.tonnesPerTote;
 	std::optional<Supply> best;
 	for (const std::string &sourceId : context.rules.venues)
 	{
@@ -1388,24 +1419,34 @@ std::optional<Supply> SupplyOf(
 		if (!buy || (best && buy->total >= best->spent))
 			continue;
 
-		// Bought at the venue itself, the one leg is there from where the ship is.
+		const std::optional<std::int64_t> escrow =
+		    Escrow(buy->limit, totes, item.unitsPerTote, context.rules.feeBps);
+		if (!escrow)
+			continue;
+
+		// Bought at the venue itself, the one leg is there from where the ship is, without them.
+		const double tonnes =
+		    sourceId == tender.venueId ? 0.0 : static_cast<double>(totes) * item.tonnesPerTote;
 		const std::vector<Leg> legs = sourceId == tender.venueId
 		                                  ? context.Legs({}, tender.venueId)
 		                                  : context.Legs(sourceId, tender.venueId);
 		const auto fuelled = [&](std::uint32_t bps)
 		{ return context.Priced(legs, bps, tonnes).fuelled; };
 		const std::uint32_t fixed = context.Policy().thrustBps;
-		const std::optional<std::uint32_t> thrust = fixed != 0 ? std::optional{fixed}
-		                                            : fuelled(World::kFullThrustBps)
-		                                                ? std::optional{World::kFullThrustBps}
-		                                                : MostThrust(fuelled);
+		const std::optional<std::uint32_t> thrust =
+		    fixed != 0                       ? std::optional{fixed}
+		    : fuelled(World::kFullThrustBps) ? std::optional{World::kFullThrustBps}
+		                                     : Most<std::uint32_t>(World::kFullThrustBps, fuelled);
 		if (!thrust || !fuelled(*thrust))
 			continue;
 		const Route route = context.Priced(legs, *thrust, tonnes);
 		const std::int64_t spent = SaturatingAdd(buy->total, route.charges);
 		if (route.seconds > seconds || (best && spent >= best->spent))
 			continue;
-		best = Supply{sourceId, spent, *thrust, route.seconds};
+		const Supply each{
+		    sourceId, spent, SaturatingAdd(*escrow, route.charges), *thrust, route.seconds};
+		if (willDo(each))
+			best = each;
 	}
 	return best;
 }
@@ -1456,7 +1497,6 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 	const std::int64_t balance = context.Balance();
 	const std::int64_t profit =
 	    std::max(context.Policy().targetProfit, trade ? SaturatingAdd(trade->estimate, 1) : 0);
-	const double bondRate = context.rules.content.tuning.procurement.performanceSecurityRate;
 	for (const auto [entity, identity, tender] :
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
@@ -1465,13 +1505,6 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 		    context.rules.identities.Find(Kind::Bid, World::BidId(identity.id, companyId)) !=
 		        entt::null)
 			continue;
-		const std::optional<Supply> supply = SupplyOf(
-		    context, tender, tender.totes, static_cast<double>(tender.deliveryDays) * kSecondsPerDay);
-		if (!supply)
-			continue;
-		const std::int64_t total = SaturatingAdd(supply->spent, profit);
-		const double bonded = std::ceil(static_cast<double>(total) * bondRate);
-		const auto bond = SaturatingCast<std::int64_t>(bonded);
 
 		// Only a government that can be swayed is paid (L02): an AI's with some corruption.
 		const World::Region &region = registry.get<const World::Region>(
@@ -1480,9 +1513,20 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 		    World::DirectorOf(registry, context.rules.identities, region);
 		const std::int64_t influence =
 		    director && director->empty() && region.corruption > 0.0 ? context.Policy().influence : 0;
-		if (total <= tender.budget &&
-		    SaturatingAdd(SaturatingAdd(supply->spent, bond), influence) <= balance)
-			offers.push_back({identity.id, total, tender.budget - total, influence});
+		const std::optional<Supply> supply = SupplyOf(
+		    context, tender, tender.totes, static_cast<double>(tender.deliveryDays) * kSecondsPerDay,
+		    [&](const Supply &each)
+		    {
+			    const std::int64_t total = SaturatingAdd(each.spent, profit);
+			    const std::int64_t bond =
+			        Procurement::BondOf(context.rules.content.tuning.procurement, total);
+			    return total <= tender.budget &&
+			           SaturatingAdd(SaturatingAdd(each.needed, bond), influence) <= balance;
+		    });
+		if (!supply)
+			continue;
+		const std::int64_t total = SaturatingAdd(supply->spent, profit);
+		offers.push_back({identity.id, total, tender.budget - total, influence});
 	}
 	if (offers.empty())
 		return;
@@ -1524,9 +1568,21 @@ bool TakeContract(const Context &context)
 		const std::uint64_t totes = std::min(pTender->totes - pTender->delivered, context.FreeHold());
 		if (worked || totes == 0)
 			continue;
-		const std::optional<Supply> supply =
-		    SupplyOf(context, *pTender, totes, SecondsTo(context, pTender->deliveryClose));
-		if (!supply || supply->spent > context.Balance())
+		const auto supplied = [&](std::uint64_t count, std::int64_t credits)
+		{
+			return SupplyOf(
+			    context, *pTender, count, SecondsTo(context, pTender->deliveryClose),
+			    [credits](const Supply &each) { return each.needed <= credits; });
+		};
+		std::optional<Supply> supply = supplied(totes, context.Balance());
+
+		// Short of the escrow of them all, it buys what it can, and the rest with what that is paid.
+		if (!supply && supplied(totes, Core::kMaxCredits))
+			if (const std::optional<std::uint64_t> batch = Most<std::uint64_t>(
+			        totes, [&](std::uint64_t count)
+			        { return supplied(count, context.Balance()).has_value(); }))
+				supply = supplied(*batch, context.Balance());
+		if (!supply)
 			continue;
 		World::Job &job = context.Job();
 		job.tenderId = tenderId;
@@ -1737,8 +1793,9 @@ void Sell(const Context &context)
 
 // Docked at its source, a contract's job walks the live asks for what its tender still owes, as far as
 // the hold goes, the rest cancelled, loads what it bought and flies to the tender's venue, or delivers
-// there at once where that is the source. A tender no longer its contract ends the job; nothing
-// bought, it blocks until the next turn, and chooses its contract's next leg then.
+// there at once where that is the source. Short of the escrow of them all, it buys as many as its
+// account covers. A tender no longer its contract ends the job; nothing bought, it blocks until the
+// next turn, and chooses its contract's next leg then.
 void BuyOwed(const Context &context)
 {
 	World::Job &job = context.Job();
@@ -1749,20 +1806,40 @@ void BuyOwed(const Context &context)
 		return;
 	}
 	const World::Line *pAsk = LineOf(context.Markets(), job.sourceId, job.itemId);
-	const std::uint64_t totes = std::min(
+	const std::uint64_t most = std::min(
 	    {pTender->totes - pTender->delivered, context.FreeHold(), pAsk ? Totes(pAsk->asks) : 0});
-	const std::optional<Walked> walked =
-	    totes > 0
-	        ? Walk(pAsk->asks, totes, context.UnitsPerTote(job.itemId), context.rules.feeBps, true)
-	        : std::nullopt;
-	if (!walked)
+	if (most == 0)
 		return context.Block(World::Blockage::NoTrade);
 
+	// What the account holds in escrow with the way on to the venue still to pay for.
 	const std::int64_t before = context.Balance();
+	const Rules::Item &item = context.Item(job.itemId);
+	const std::vector<Leg> legs = context.Legs({}, job.destinationId);
+	const auto walked = [&](std::uint64_t totes)
+	{ return Walk(pAsk->asks, totes, item.unitsPerTote, context.rules.feeBps, true); };
+	const std::optional<std::uint64_t> totes = Most<std::uint64_t>(
+	    most,
+	    [&](std::uint64_t count)
+	    {
+		    const std::optional<Walked> buy = walked(count);
+		    const std::optional<std::int64_t> escrow =
+		        buy ? Escrow(buy->limit, count, item.unitsPerTote, context.rules.feeBps) : std::nullopt;
+		    return escrow && SaturatingAdd(
+		                         *escrow, context
+		                                      .Priced(
+		                                          legs, context.Thrust(),
+		                                          static_cast<double>(count) * item.tonnesPerTote)
+		                                      .charges) <= before;
+	    });
+	if (!totes)
+		return context.Block(World::Blockage::Refused);
+
 	const std::uint64_t held = context.Available(job.sourceId, job.itemId);
-	(void)context.Act(
-	    Trade::kPlace, Trade::kVersion,
-	    Trade::Place{job.sourceId, job.itemId, World::Side::Buy, totes, walked->limit});
+	if (context.Act(
+	        Trade::kPlace, Trade::kVersion,
+	        Trade::Place{job.sourceId, job.itemId, World::Side::Buy, *totes, walked(*totes)->limit}) !=
+	    Result::Succeeded)
+		return context.Block(World::Blockage::Refused);
 	context.CancelRest(job.sourceId, job.itemId);
 	const std::uint64_t bought = context.Available(job.sourceId, job.itemId) - held;
 	if (bought == 0)
@@ -1867,17 +1944,18 @@ bool Decide(Context &context)
 				const World::Identities &identities = context.rules.identities;
 				const Content::FuelTuning &fuel = context.rules.content.tuning.fuel;
 				job.charges = SaturatingAdd(
-				    SaturatingAdd(
-				        job.charges, Upkeep(
-				                         registry, identities, context.rules.content, record.companyId,
-				                         job.oxygenKilograms, job.cartridgeDays)),
-				    Worth(
-				        {{job.reactionMassKilograms,
-				          LastPaid(registry, identities, record.companyId, fuel.reactionMassItemId)},
-				         {job.pelletKilograms,
-				          LastPaid(
-				              registry, identities, record.companyId,
-				              Content::DriveOf(context.rules.content, record.hullId)->pelletItemId)}}));
+				    job.charges, Upkeep(
+				                     registry, identities, context.rules.content, record.companyId,
+				                     job.oxygenKilograms, job.cartridgeDays));
+				if (const Content::DriveDefinition *pDrive =
+				        Content::DriveOf(context.rules.content, record.hullId))
+					job.charges = SaturatingAdd(
+					    job.charges,
+					    FuelWorth(
+					        context.rules.content, *pDrive,
+					        {job.reactionMassKilograms, job.pelletKilograms},
+					        LastPaid(registry, identities, record.companyId, fuel.reactionMassItemId),
+					        LastPaid(registry, identities, record.companyId, pDrive->pelletItemId)));
 				job.oxygenKilograms = 0.0;
 				job.cartridgeDays = 0.0;
 				job.reactionMassKilograms = 0.0;
