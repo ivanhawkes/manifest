@@ -395,6 +395,7 @@ manifest:
     bidDays: "Jours pour soumissionner"
     deliveryDays: "Jours pour livrer"
     postButton: "Proposer le chargement"
+    wholeNumber: "{0} : indiquez un nombre entier, en chiffres seulement."
   frontier:
     title: "Frontière"
     intro: "Le terrain de la frontière : les réserves de chaque région et sa concession, les projets d’extraction qui les exploitent et les colonies qui s’y trouvent. Un premier port dans une région frontalière donne à sa compagnie le droit exclusif d’y extraire pendant une durée de fonctionnement ; une fois épuisée, toute compagnie le peut. Lancez un projet, livrez son équipement depuis votre vaisseau amarré à un lieu desservant la région, et sa production arrive au lieu que vous avez choisi."

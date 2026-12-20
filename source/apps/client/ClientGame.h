@@ -145,7 +145,8 @@ class ClientGame final : public Jettison::App::Game
 	// on it and the player's settings saved. Escape, or the screen put away, stops the listening.
 	void HearBinding();
 
-	// A click on the element of the screen shown, or of the flight panel or the helm's; false for none.
+	// A click on the element of the screen shown, or of the flight panel or the helm's; false for none
+	// the player could click: one hidden, or in a document that is.
 	bool Press(std::string_view element);
 
 	// The data model and the documents loaded into the UI, as OpenUi does: the screens check's way
@@ -218,6 +219,12 @@ class ClientGame final : public Jettison::App::Game
 
 	void TakePicked(Jettison::Sim::SimWorld &world);
 
+	// The connection picked let go before its welcome, the model over it with it.
+	void DropPicked();
+
+	// The world here played alone, a connection still waiting for its welcome given up.
+	void PlayHere();
+
 	// One step of the render test's piloting stages, which says whether they are still to be done:
 	// the player provisioned, at the helm, undocked, lifted a way off the pad and, in the second
 	// stage, brought back to it.
@@ -231,14 +238,10 @@ class ClientGame final : public Jettison::App::Game
 	Remote::Client *m_pRemote{nullptr};
 	ClientModel::Dial m_dial;
 
-	// The server picker, what it shows, what its form's fields hold, a connection it made, and whether
+	// The server picker, what it shows, a connection it made, and whether
 	// that is still waiting for its welcome.
 	std::optional<ServerPicker> m_picker;
 	ServerScreen m_servers;
-	std::string m_serverName;
-	std::string m_serverEndpoint;
-	std::string m_serverKey;
-	std::string m_serverToken;
 	std::unique_ptr<Remote::Client> m_pPicked;
 	bool m_connecting{false};
 
@@ -259,8 +262,7 @@ class ClientGame final : public Jettison::App::Game
 	std::map<std::string, Jettison::Ui::DocumentHandle, std::less<>> m_documents;
 	std::string m_shown;
 
-	// What the screens read, the model's with the client's words for the last answer; and what the
-	// start screen's fields hold until the player is provisioned.
+	// What the screens read, the model's with the client's words for the last answer.
 	Screen m_screen;
 
 	// The helm: its HUD's data as the model reads it, its input (once the shell has registered it),
@@ -291,26 +293,15 @@ class ClientGame final : public Jettison::App::Game
 	bool m_helmContext{false};
 	HelmView m_helmView;
 	CabinScreens m_cabinScreens;
-	std::string m_name;
-	std::string m_companyName;
-	std::string m_shipName;
 
-	// The admin panel's fields for an account to issue.
-	std::string m_accountId;
-	std::string m_accountEmail;
+	// What the forms' fields hold, as typed, by field, each bound as form_<field>: a document read
+	// again for another language shows them still. The company to deny is typed by venue, in its row.
+	std::map<std::string, std::string, std::less<>> m_form;
+	std::map<std::string, std::string> m_denyIds;
 
-	// The stations screen's field for a company to deny at a venue, the frontier screen's for a
-	// colony's name, and the expeditions screen's for a new one's jump point, target system and target
-	// jump point.
-	std::string m_denyId;
-	std::string m_colonyName;
-	std::string m_jumpPoint;
-	std::string m_targetSystem;
-	std::string m_targetJumpPoint;
-
-	// The freight screen's post form: the item, destination, totes, most fee, bid days and delivery
-	// days, as typed, by field.
-	std::map<std::string, std::string> m_freightForm;
+	// The freight form's field last refused for holding no whole number, by its text's key, until the
+	// next action; empty for none.
+	std::string m_badField;
 
 	// What a save being loaded holds of the client, until the world has loaded.
 	std::optional<ClientState> m_loading;

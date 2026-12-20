@@ -286,6 +286,7 @@ struct VenueRow
 	bool bookable{false};
 	std::int64_t priorityPercent{0};
 	std::vector<std::string> denied;
+	std::string denyId;
 	std::vector<BookingRow> bookings;
 	bool edited{false};
 
@@ -677,8 +678,8 @@ class ClientModel
 	}
 
 	// The snapshot and the screen made from it again, and the last request's answer taken if it has
-	// come; true when the screen changed.
-	bool Refresh();
+	// come.
+	void Refresh();
 
 	const Query::Snapshot &Snapshot() const
 	{
@@ -694,7 +695,7 @@ class ClientModel
 	// refused, and none while it waits for its step.
 	bool Waiting() const
 	{
-		return m_waiting.has_value();
+		return !m_waiting.empty();
 	}
 
 	std::optional<Command::Result> LastResult() const
@@ -745,9 +746,10 @@ class ClientModel
 	// The ship docked by the docks (docs/client.md, "The helm"): from the helm, Travel to the reference
 	// venue, unless the ship is coming in to it already, and the helm left, which the docks fly a
 	// ship holding a berth in from (D-155). Refused NotAuthorised away from the helm, UnknownTarget
-	// with no reference venue and AlreadyThere docked; and as Travel or Helm refuse. TakeBack takes the
-	// helm again, the berth kept, refused NotAuthorised with no auto-dock under way. An auto-dock ends
-	// once the ship has docked.
+	// with no reference venue and AlreadyThere docked; and as Travel or Helm refuse, the pilot then
+	// keeping the helm, which is left only once the journey has started. TakeBack takes the helm again,
+	// the berth kept, refused NotAuthorised with no auto-dock under way. An auto-dock ends once the
+	// ship has docked or the helm is the pilot's again.
 	Command::Receipt AutoDock();
 
 	Command::Receipt TakeBack();
@@ -983,11 +985,29 @@ class ClientModel
 	std::uint64_t FastForward(std::chrono::nanoseconds budget);
 
   private:
-	// A request sent as the player's own; tracked, it is the one the screens wait on and whose answer
-	// they show.
+	// What the screens do with a request's answer: nothing; wait for it and show it; or wait for it
+	// with those sent before it by the same press, whose first refusal they show once all have
+	// answered.
+	enum class Answer : std::uint8_t
+	{
+		Ignored,
+		Awaited,
+		Joined
+	};
+
+	// The helm's handover to the docks and back (AutoDock, TakeBack): the request each step waits on.
+	enum class Handover : std::uint8_t
+	{
+		Approach,
+		Leave,
+		Take
+	};
+
+	// A request sent as the player's own.
 	template <typename T>
 	Command::Receipt Send(
-	    std::string_view command, std::uint32_t version, const T &payload, bool tracked = true);
+	    std::string_view command, std::uint32_t version, const T &payload,
+	    Answer answer = Answer::Awaited);
 
 	// A refusal made here, before anything is sent, answered as the world's are.
 	Command::Receipt Refuse(Command::Result result);
@@ -1011,7 +1031,18 @@ class ClientModel
 
 	Command::Receipt Admit(
 	    const Command::Actor &actor, std::string_view command, std::uint32_t version,
-	    std::span<const std::byte> payload, bool tracked = true);
+	    std::span<const std::byte> payload, Answer answer = Answer::Awaited);
+
+	// An awaited request's answer, shown once no other of its press is waited for.
+	void Conclude(Command::Result result);
+
+	// A request of this sequence answered.
+	void Hear(std::uint64_t sequence, Command::Result result);
+
+	// The helm left or taken as a step of the handover, and the step answered.
+	Command::Receipt HandHelm(Handover step, Answer answer);
+
+	void HandOver(Handover step, Command::Result result);
 
 	const Query::ShipView *Ship() const;
 
@@ -1105,9 +1136,12 @@ class ClientModel
 	Query::Snapshot m_snapshot;
 	Screen m_screen;
 
-	// The request whose answer is still to come, and the last answer.
-	std::optional<std::pair<Command::Actor, std::uint64_t>> m_waiting;
+	// The requests of the last press whose answers are still to come, the first it was refused with,
+	// and the last press's answer; and the sequence last sent.
+	std::vector<std::pair<Command::Actor, std::uint64_t>> m_waiting;
+	std::optional<Command::Result> m_refused;
 	std::optional<Command::Result> m_last;
+	std::uint64_t m_sent{0};
 
 	// The helm: the venue the ship flies by, which it last docked at or is arriving at; the Fly last
 	// sent and the step it was, once one has been since the helm was taken; and what the HUD shows.
@@ -1117,7 +1151,9 @@ class ClientModel
 	bool m_flying{false};
 	HelmReadout m_readout;
 
-	// The helm left for the docks to fly the ship in (AutoDock), until it docks or is taken back.
+	// The helm left for the docks to fly the ship in (AutoDock), until it docks or is taken back; and
+	// the step of a handover still to be answered, with its request's sequence.
 	bool m_autoDocking{false};
+	std::optional<std::pair<Handover, std::uint64_t>> m_handover;
 };
 } // namespace Manifest::Client

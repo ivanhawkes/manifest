@@ -65,11 +65,11 @@
 				</tr>
 			</table>
 			<p>[[manifest.expeditions.jumpPoint]]</p>
-			<input id="jump-point" type="text" data-event-change="jumpPoint(ev.value)"/>
+			<input id="jump-point" type="text" data-attr-value="form_jumpPoint" data-event-change="type('jumpPoint', ev.value)"/>
 			<p>[[manifest.expeditions.targetSystem]]</p>
-			<input id="target-system" type="text" data-event-change="targetSystem(ev.value)"/>
+			<input id="target-system" type="text" data-attr-value="form_targetSystem" data-event-change="type('targetSystem', ev.value)"/>
 			<p>[[manifest.expeditions.targetJumpPoint]]</p>
-			<input id="target-jump-point" type="text" data-event-change="targetJumpPoint(ev.value)"/>
+			<input id="target-jump-point" type="text" data-attr-value="form_targetJumpPoint" data-event-change="type('targetJumpPoint', ev.value)"/>
 			<p><button id="fund" data-event-click="fundExpedition()">[[manifest.expeditions.fundButton]]</button></p>
 		</div>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>

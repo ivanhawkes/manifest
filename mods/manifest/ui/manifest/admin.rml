@@ -36,9 +36,9 @@
 		</table>
 		<h2>[[manifest.admin.issue]]</h2>
 		<p>[[manifest.admin.username]]</p>
-		<input type="text" id="account-id" data-event-change="accountId(ev.value)"/>
+		<input type="text" id="account-id" data-attr-value="form_accountId" data-event-change="type('accountId', ev.value)"/>
 		<p>[[manifest.admin.email]]</p>
-		<input type="text" id="account-email" data-event-change="accountEmail(ev.value)"/>
+		<input type="text" id="account-email" data-attr-value="form_accountEmail" data-event-change="type('accountEmail', ev.value)"/>
 		<p><button id="issue-account" data-class-disabled="screen.accountBusy" data-event-click="issueAccount()">[[manifest.admin.issueButton]]</button></p>
 		<p data-if="screen.issuedToken != ''">[[manifest.admin.token]] <span id="issued-token">{{screen.issuedToken}}</span>
 			<button id="dismiss-token" data-event-click="dismissToken()">[[manifest.admin.dismissToken]]</button></p>

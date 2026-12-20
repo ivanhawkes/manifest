@@ -78,7 +78,7 @@
 					</tr>
 				</table>
 				<p>[[manifest.stations.denyCompany]]</p>
-				<input type="text" data-attr-id="'deny-id-' + i" data-event-change="denyId(ev.value)"/>
+				<input type="text" data-attr-id="'deny-id-' + i" data-attr-value="venue.denyId" data-event-change="denyId(venue.venueId, ev.value)"/>
 				<button data-attr-id="'deny-' + i" data-event-click="deny(venue.venueId)">[[manifest.stations.deny]]</button>
 			</div>
 			<h3>[[manifest.stations.bookings]]</h3>

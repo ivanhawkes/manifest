@@ -417,6 +417,7 @@ void RegisterTypes()
 		    .Field<&VenueRow::bookable>("bookable", kSaved)
 		    .Field<&VenueRow::priorityPercent>("priorityPercent", kSaved)
 		    .Field<&VenueRow::denied>("denied", kSaved)
+		    .Field<&VenueRow::denyId>("denyId", kSaved)
 		    .Field<&VenueRow::bookings>("bookings", kSaved)
 		    .Field<&VenueRow::edited>("edited", kSaved);
 		RegisterType<GateRow>("Manifest.Client.GateRow")
@@ -708,7 +709,7 @@ ClientState ClientModel::State() const
 
 void ClientModel::Restore(const ClientState &state)
 {
-	m_waiting.reset();
+	m_waiting.clear();
 	m_last.reset();
 	SetThrust(state.thrustPercent);
 	SetAcceleration(state.accelerationTenths);
@@ -717,7 +718,7 @@ void ClientModel::Restore(const ClientState &state)
 }
 
 
-bool ClientModel::Refresh()
+void ClientModel::Refresh()
 {
 	const std::string watched = m_marketShown ? m_screen.venueId : std::string{};
 	if (m_pRemote != nullptr)
@@ -736,22 +737,21 @@ bool ClientModel::Refresh()
 	}
 	else
 	{
-		if (m_waiting)
-			if (const auto outcome = m_services->requests.Outcome(m_waiting->first, m_waiting->second))
-			{
-				m_last = outcome->result;
-				m_waiting.reset();
-			}
+		for (const auto &[actor, sequence] : std::vector{m_waiting})
+			if (const auto outcome = m_services->requests.Outcome(actor, sequence))
+				Hear(sequence, outcome->result);
+		if (m_handover)
+			if (const auto outcome = m_services->requests.Outcome(
+			        {ActorKind::Principal, m_screen.principal}, m_handover->second))
+				Hear(m_handover->second, outcome->result);
 		m_snapshot = m_screen.principal.empty()
 		                 ? Query::Snapshot{m_pWorld->Clock().Step(), {}}
 		                 : Query::Observe(
 		                       *m_pWorld, m_services->identities,
 		                       {ActorKind::Principal, m_screen.principal}, watched);
 	}
-	const Screen before = m_screen;
 	MakeScreen();
 	MakeReadout();
-	return m_screen != before;
 }
 
 
@@ -781,6 +781,15 @@ void ClientModel::MakeReadout()
 		m_reference = ship.dockedAt;
 	else if (ship.leg == Jettison::Reflect::EnumName(World::Leg::Arriving) && !ship.destination.empty())
 		m_reference = ship.destination;
+	if (m_pPrediction)
+		m_reference = m_pPrediction->Newest().frame;
+	else if (m_reference.empty())
+	{
+		// A world loaded with the ship in flight: the station whose frame it flies in.
+		const auto *pFrame = m_pWorld->Registry().try_get<Jettison::Physics::LocalFrame>(ShipEntity());
+		if (pFrame && Content::FindVenue(m_services->fleet.Content(), pFrame->body) != nullptr)
+			m_reference = pFrame->body;
+	}
 	if (!AtHelm() && !m_autoDocking)
 	{
 		// The next helm sends its first controls as soon as they are asked.
@@ -853,6 +862,9 @@ void ClientModel::MakeScreen()
 	for (const Query::ShipView &ship : company.ships)
 	{
 		ShipRow &row = screen.ships.emplace_back(MakeShip(ship));
+		for (const auto &[freightId, freight] : m_snapshot.freight)
+			if (freight.state == World::TenderState::Awarded && freight.shipId == ship.shipId)
+				row.aboard += freight.collected - freight.delivered;
 		World::Policy policy = ship.policy.value_or(kNewPolicy);
 		if (const auto draft = m_drafts.find(ship.shipId); draft != m_drafts.end())
 		{
@@ -1395,9 +1407,33 @@ const Query::ShipView *ClientModel::Ship() const
 
 Receipt ClientModel::Refuse(Result result)
 {
-	m_waiting.reset();
-	m_last = result;
+	m_waiting.clear();
+	m_refused.reset();
+	Conclude(result);
 	return {Receipt::Status::Refused, result};
+}
+
+
+void ClientModel::Conclude(Result result)
+{
+	if (!m_refused && result != Result::Succeeded)
+		m_refused = result;
+	if (m_waiting.empty())
+		m_last = m_refused.value_or(result);
+}
+
+
+void ClientModel::Hear(std::uint64_t sequence, Result result)
+{
+	if (const auto asked =
+	        std::ranges::find(m_waiting, sequence, &std::pair<Command::Actor, std::uint64_t>::second);
+	    asked != m_waiting.end())
+	{
+		m_waiting.erase(asked);
+		Conclude(result);
+	}
+	if (m_handover && m_handover->second == sequence)
+		HandOver(std::exchange(m_handover, std::nullopt)->first, result);
 }
 
 
@@ -1429,11 +1465,7 @@ void ClientModel::Receive()
 			continue;
 		if (m_pPrediction && reply.receipt.status == Receipt::Status::Completed)
 			m_pPrediction->Completed(reply.sequence, reply.receipt.step);
-		if (m_waiting && reply.sequence == m_waiting->second)
-		{
-			m_last = reply.receipt.result;
-			m_waiting.reset();
-		}
+		Hear(reply.sequence, reply.receipt.result);
 	}
 	if (!m_welcomed && m_pRemote->Welcomed())
 		TakeWelcome();
@@ -1541,12 +1573,29 @@ void ClientModel::Redial()
 
 Receipt ClientModel::Admit(
     const Command::Actor &actor, std::string_view command, std::uint32_t version,
-    std::span<const std::byte> payload, bool tracked)
+    std::span<const std::byte> payload, Answer answer)
 {
-	// An untracked request is refused as a tracked one is, but leaves the answer the screens show
-	// alone.
-	const auto refused = [this, tracked](Result result)
-	{ return tracked ? Refuse(result) : Receipt{Receipt::Status::Refused, result}; };
+	const auto refused = [this, answer](Result result)
+	{
+		if (answer == Answer::Awaited)
+			return Refuse(result);
+		if (answer == Answer::Joined)
+			Conclude(result);
+		return Receipt{Receipt::Status::Refused, result};
+	};
+	const auto queued = [&](std::uint64_t sequence)
+	{
+		m_sent = sequence;
+		if (answer == Answer::Ignored)
+			return;
+		if (answer == Answer::Awaited)
+		{
+			m_waiting.clear();
+			m_refused.reset();
+		}
+		m_waiting.emplace_back(actor, sequence);
+		m_last.reset();
+	};
 	if (m_pRemote != nullptr)
 	{
 		if (Closed() && !m_reconnecting)
@@ -1558,11 +1607,7 @@ Receipt ClientModel::Admit(
 		    m_outbox.Send(*m_pRemote, command, version, payload);
 		if (!sent)
 			return refused(Result::NotAuthorised);
-		if (tracked)
-		{
-			m_waiting.emplace(actor, sent->sequence);
-			m_last.reset();
-		}
+		queued(sent->sequence);
 		return {Receipt::Status::Queued, Result::Succeeded, 0};
 	}
 	const std::uint64_t sequence = m_services->requests.NextSequence(actor);
@@ -1570,22 +1615,18 @@ Receipt ClientModel::Admit(
 	    m_services->requests.Admit(*m_pWorld, actor, sequence, std::string{command}, version, payload);
 	if (receipt.status == Receipt::Status::Refused)
 		return refused(receipt.result);
-	if (tracked)
-	{
-		m_waiting.emplace(actor, sequence);
-		m_last.reset();
-	}
+	queued(sequence);
 	return receipt;
 }
 
 
 template <typename T>
 Receipt ClientModel::Send(
-    std::string_view command, std::uint32_t version, const T &payload, bool tracked)
+    std::string_view command, std::uint32_t version, const T &payload, Answer answer)
 {
 	const std::vector<std::byte> bytes =
 	    Jettison::Serialise::BinaryArchive::Write(payload, Jettison::Serialise::FormatVersion{version});
-	return Admit({ActorKind::Principal, m_screen.principal}, command, version, bytes, tracked);
+	return Admit({ActorKind::Principal, m_screen.principal}, command, version, bytes, answer);
 }
 
 
@@ -1720,15 +1761,49 @@ Receipt ClientModel::AutoDock()
 	const ShipRow &ship = m_screen.ships.front();
 	if (!ship.dockedAt.empty())
 		return Refuse(Result::AlreadyThere);
+	if (m_handover)
+		return {Receipt::Status::Queued, Result::Succeeded, 0};
 
 	// Coming in to it already, its berth asked for, the docks need only the helm.
 	if (ship.leg != Jettison::Reflect::EnumName(World::Leg::Arriving) ||
 	    ship.destination != m_reference)
-		if (const Receipt asked = Travel(m_reference); asked.status == Receipt::Status::Refused)
-			return asked;
-	const Receipt left = Helm(false);
-	m_autoDocking = left.status != Receipt::Status::Refused;
-	return left;
+	{
+		const Receipt asked = Travel(m_reference);
+		if (asked.status != Receipt::Status::Refused)
+			m_handover.emplace(Handover::Approach, m_sent);
+		return asked;
+	}
+	return HandHelm(Handover::Leave, Answer::Awaited);
+}
+
+
+Receipt ClientModel::HandHelm(Handover step, Answer answer)
+{
+	// A helm taken or left sends its first controls afresh.
+	m_flying = false;
+	const Receipt receipt = Send(
+	    Manifest::Travel::kHelm, Manifest::Travel::kHelmVersion,
+	    Manifest::Travel::Helm{m_screen.ships.front().shipId, step == Handover::Take}, answer);
+	if (receipt.status != Receipt::Status::Refused)
+		m_handover.emplace(step, m_sent);
+	return receipt;
+}
+
+
+void ClientModel::HandOver(Handover step, Result result)
+{
+	const bool done = result == Result::Succeeded;
+	switch (step)
+	{
+		case Handover::Approach:
+			m_autoDocking = done && (!AtHelm() || HandHelm(Handover::Leave, Answer::Ignored).status !=
+			                                          Receipt::Status::Refused);
+			break;
+
+		// Refused, navigation may have taken the helm as the journey began (D-155).
+		case Handover::Leave: m_autoDocking = done || result == Result::NotAuthorised; break;
+		case Handover::Take: m_autoDocking = !done; break;
+	}
 }
 
 
@@ -1736,8 +1811,9 @@ Receipt ClientModel::TakeBack()
 {
 	if (!m_autoDocking)
 		return Refuse(Result::NotAuthorised);
-	m_autoDocking = false;
-	return Helm(true);
+	if (m_handover && m_handover->first == Handover::Take)
+		return {Receipt::Status::Queued, Result::Succeeded, 0};
+	return HandHelm(Handover::Take, Answer::Awaited);
 }
 
 
@@ -1750,7 +1826,7 @@ Receipt ClientModel::Fly(Manifest::Travel::Fly controls)
 	// Over a connection, predicted from the step it is sent at, under the sequence it takes.
 	const std::optional<std::uint64_t> sequence = m_outbox.Next();
 	const Receipt receipt =
-	    Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls, false);
+	    Send(Manifest::Travel::kFly, Manifest::Travel::kHelmVersion, controls, Answer::Ignored);
 	if (m_pPrediction && sequence && receipt.status == Receipt::Status::Queued)
 		m_pPrediction->Steer(controls, *sequence);
 	return receipt;
@@ -1997,26 +2073,26 @@ Receipt ClientModel::ApplyRegion(const std::string &regionId)
 	const auto fines = m_fineDrafts.find(regionId);
 	const auto tax = m_taxDrafts.find(regionId);
 	const auto wage = m_wageDrafts.find(regionId);
-	const bool incomeLast = income != m_incomeDrafts.end();
-	const bool finesLast = !incomeLast && fines != m_fineDrafts.end();
-	const bool taxLast = !incomeLast && !finesLast && tax != m_taxDrafts.end();
-	if (!incomeLast && !finesLast && !taxLast && wage == m_wageDrafts.end())
+	if (income == m_incomeDrafts.end() && fines == m_fineDrafts.end() && tax == m_taxDrafts.end() &&
+	    wage == m_wageDrafts.end())
 		return Refuse(Result::UnknownTarget);
 
-	// The last sent is the one the screen waits on.
-	Receipt receipt{Receipt::Status::Refused, Result::UnknownTarget};
+	std::optional<Receipt> receipt;
+	const auto send = [&](std::string_view command, std::uint32_t version, const auto &change)
+	{
+		const Receipt sent = Send(command, version, change, receipt ? Answer::Joined : Answer::Awaited);
+		if (!receipt || sent.status != Receipt::Status::Refused)
+			receipt = sent;
+	};
 	if (wage != m_wageDrafts.end())
-		receipt = Send(
-		    Trade::kSetMinimumWage, Trade::kVersion, wage->second,
-		    !incomeLast && !finesLast && !taxLast);
+		send(Trade::kSetMinimumWage, Trade::kVersion, wage->second);
 	if (tax != m_taxDrafts.end())
-		receipt = Send(Trade::kSetWageTax, Trade::kVersion, tax->second, taxLast);
+		send(Trade::kSetWageTax, Trade::kVersion, tax->second);
 	if (fines != m_fineDrafts.end())
-		receipt =
-		    Send(Manifest::Travel::kSetFines, Manifest::Travel::kVersion, fines->second, !incomeLast);
-	if (incomeLast)
-		receipt = Send(Trade::kSetBasicIncome, Trade::kVersion, income->second);
-	return receipt;
+		send(Manifest::Travel::kSetFines, Manifest::Travel::kVersion, fines->second);
+	if (income != m_incomeDrafts.end())
+		send(Trade::kSetBasicIncome, Trade::kVersion, income->second);
+	return *receipt;
 }
 
 
@@ -2141,18 +2217,16 @@ Receipt ClientModel::ApplyVenue(const std::string &venueId)
 		return Refuse(Result::UnknownTarget);
 	const auto &[fees, terms] = draft->second;
 	const World::Terms posted = Posted(*market);
-	const bool termsChanged = terms.priorityBps != posted.priorityBps || terms.denied != posted.denied;
-	if (fees == market->fees && !termsChanged)
-		return Refuse(Result::UnknownTarget);
-	Receipt receipt{Receipt::Status::Refused, Result::UnknownTarget};
+	std::optional<Receipt> charged;
 	if (fees != market->fees)
-		receipt =
-		    Send(Company::kSetFees, Company::kVersion, Company::SetFees{venueId, fees}, !termsChanged);
-	if (termsChanged)
-		receipt = Send(
-		    Manifest::Travel::kSetTerms, Manifest::Travel::kBookingVersion,
-		    Manifest::Travel::SetTerms{venueId, terms.priorityBps, terms.denied});
-	return receipt;
+		charged = Send(Company::kSetFees, Company::kVersion, Company::SetFees{venueId, fees});
+	if (terms.priorityBps == posted.priorityBps && terms.denied == posted.denied)
+		return charged ? *charged : Refuse(Result::UnknownTarget);
+	const Receipt set = Send(
+	    Manifest::Travel::kSetTerms, Manifest::Travel::kBookingVersion,
+	    Manifest::Travel::SetTerms{venueId, terms.priorityBps, terms.denied},
+	    charged ? Answer::Joined : Answer::Awaited);
+	return charged && set.status == Receipt::Status::Refused ? *charged : set;
 }
 
 

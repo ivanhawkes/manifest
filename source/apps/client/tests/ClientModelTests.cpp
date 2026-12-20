@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -397,6 +398,75 @@ TEST_CASE(
 	    registry
 	        .get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, "RegionGlaukosWest"))
 	        .wageTaxBps == rate + 500);
+
+	// One change of a press refused and the next made: the refusal is shown, and its edit kept. The
+	// minimum wage is past the tuning's most.
+	ada.AdjustWage("RegionGlaukosWest", 1'000);
+	ada.AdjustTax("RegionGlaukosWest", 1);
+	CHECK(Answer(ada, world, ada.ApplyRegion("RegionGlaukosWest")) == Result::RateTooHigh);
+	CHECK(
+	    registry
+	        .get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, "RegionGlaukosWest"))
+	        .wageTaxBps == rate + 600);
+	const auto edited = [&ada]
+	{
+		const auto &regions = ada.View().regions;
+		const auto row =
+		    std::ranges::find(regions, "RegionGlaukosWest", &Manifest::Client::RegionRow::regionId);
+		REQUIRE(row != regions.end());
+		return row->edited;
+	};
+	CHECK(edited());
+
+	// Alone, the edit kept is refused again.
+	CHECK(Answer(ada, world, ada.ApplyRegion("RegionGlaukosWest")) == Result::RateTooHigh);
+}
+
+
+TEST_CASE("Over a server, an apply with one change refused and the next made shows the refusal")
+{
+	Served served{"governance"};
+	served.ProvisionPlayers();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	const std::unique_ptr<Manifest::Remote::Client> pRemote = served.Dial(served.ada);
+	ClientModel model{
+	    *pRemote,
+	    {},
+	    [](std::string_view scenario)
+	    { return Manifest::Host::Validate({MANIFEST_MOD_DIRECTORY, {}, std::string{scenario}}); }};
+	const auto until = [&](const std::function<bool()> &done)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+		while (!done() && std::chrono::steady_clock::now() < deadline)
+		{
+			served.pServer->Poll(std::chrono::milliseconds{1});
+			served.Step();
+			model.Refresh();
+		}
+		return done();
+	};
+
+	// Fixture bootstrap: Glaukos West's government directed by Ada.
+	entt::registry &registry = served.pSession->World().Registry();
+	const Manifest::World::Region &region = registry.get<Manifest::World::Region>(
+	    services.identities.Require(Manifest::World::Kind::Region, "RegionGlaukosWest"));
+	registry
+	    .get<Manifest::World::Organisation>(
+	        services.identities.Require(Manifest::World::Kind::Organisation, region.governorId))
+	    .principalId = "Ada";
+	const int rate = region.wageTaxBps;
+	const auto west = [&]
+	{
+		const auto &regions = model.Snapshot().regions;
+		return std::ranges::find(regions, "RegionGlaukosWest", &Manifest::Query::RegionView::regionId);
+	};
+	REQUIRE(until([&] { return west() != model.Snapshot().regions.end() && west()->treasury; }));
+	model.AdjustWage("RegionGlaukosWest", 1'000);
+	model.AdjustTax("RegionGlaukosWest", 1);
+	REQUIRE(model.ApplyRegion("RegionGlaukosWest").status == Receipt::Status::Queued);
+	REQUIRE(until([&] { return !model.Waiting(); }));
+	CHECK(model.LastResult() == Result::RateTooHigh);
+	CHECK(region.wageTaxBps == rate + 100);
 }
 
 
@@ -1337,8 +1407,31 @@ TEST_CASE("An auto-dock leaves the helm to the docks, which fly the ship in, and
 		REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
 	};
 	lift();
-	REQUIRE(Answer(model, world, model.AutoDock()) == Result::Succeeded);
+
+	// A return the company cannot pay for leaves the pilot flying, the refusal shown.
+	std::int64_t &balance = world.Registry()
+	                            .get<Manifest::World::Account>(services.identities.Require(
+	                                Manifest::World::Kind::CompanyAccount, model.View().companyId))
+	                            .balance;
+	const std::int64_t credits = std::exchange(balance, 0);
+	REQUIRE(Answer(model, world, model.AutoDock()) == Result::InsufficientFunds);
+	world.Step();
+	model.Refresh();
+	CHECK_FALSE(model.AutoDocking());
+	CHECK(model.AtHelm());
+	CHECK(model.LastResult() == Result::InsufficientFunds);
+	balance = credits;
+
+	// Paid for, the helm is left once the journey has started; asked again meanwhile, nothing is sent.
+	REQUIRE(model.AutoDock().status == Receipt::Status::Queued);
+	CHECK(model.AutoDock().status == Receipt::Status::Queued);
+	CHECK_FALSE(model.AutoDocking());
+	world.Step();
+	model.Refresh();
+	CHECK(model.LastResult() == Result::Succeeded);
 	CHECK(model.AutoDocking());
+	world.Step();
+	model.Refresh();
 	CHECK_FALSE(model.AtHelm());
 	CHECK(model.Readout().held);
 	CHECK(model.Readout().autoDocking);
@@ -1352,12 +1445,20 @@ TEST_CASE("An auto-dock leaves the helm to the docks, which fly the ship in, and
 	CHECK(registry.get<Dock::Docking>(ship).fly);
 
 	// Taken back on the way in, the berth kept and the landing the pilot's again.
-	REQUIRE(Answer(model, world, model.TakeBack()) == Result::Succeeded);
+	// The way to take it stays until it is.
+	const Receipt taken = model.TakeBack();
+	CHECK(model.AutoDocking());
+	REQUIRE(Answer(model, world, taken) == Result::Succeeded);
 	CHECK_FALSE(model.AutoDocking());
 	CHECK(model.AtHelm());
 	CHECK_FALSE(model.Readout().autoDocking);
 	REQUIRE(registry.all_of<Dock::Docking>(ship));
 	CHECK_FALSE(registry.get<Dock::Docking>(ship).fly);
+
+	// A model made over a world loaded with the ship in flight flies by the same station.
+	ClientModel loaded{world, services};
+	loaded.Restore(model.State());
+	CHECK(loaded.Readout().reference == "VenueKaupangr");
 
 	// Coming in already, an auto-dock needs only the helm, and the docks bring the ship to its pad.
 	REQUIRE(Answer(model, world, model.AutoDock()) == Result::Succeeded);
@@ -1782,6 +1883,10 @@ TEST_CASE(
 	{
 		frame();
 		CHECK(clock() <= predicted.Newest().step);
+
+		// Clamped on the server, it is at its berth at the step joined, before any is run.
+		REQUIRE(model.Readout().berth);
+		CHECK(model.Readout().distance < kRestingDistance);
 	}
 	CHECK(predicted.Stats().joins > 1);
 	CHECK(predicted.Seconds(0.0) > 0.0);
@@ -1864,6 +1969,10 @@ TEST_CASE(
 	CHECK(first.AtHelm());
 	CHECK(second.Predicted() == nullptr);
 
+	// Let go of its pad, so the second, with no prediction yet, has never read where it was docked.
+	REQUIRE(first.Undock().status == Receipt::Status::Queued);
+	REQUIRE(until([&] { return second.View().ships.front().dockedAt.empty(); }));
+
 	// The second takes it: the first leaves the helm once the handoff reaches it.
 	// Its next sequence is the one the first took the helm under, which the ledger would answer as
 	// already run were it sent the same: leaving the helm under it is refused RequestConflict, which
@@ -1873,6 +1982,9 @@ TEST_CASE(
 	CHECK(second.LastResult() == Result::RequestConflict);
 	REQUIRE(take(second) == Result::Succeeded);
 	REQUIRE(until([&] { return second.AtHelm() && !first.AtHelm(); }));
+	REQUIRE(until([&] { return second.Predicted() != nullptr; }));
+	CHECK(second.Readout().reference == "VenueKaupangr");
+	CHECK(second.StationEntity() != entt::null);
 	CHECK(first.Predicted() == nullptr);
 }
 
@@ -2245,7 +2357,14 @@ TEST_CASE("The client's model funds, equips and launches an expedition as the co
 	    Result::Succeeded);
 	CHECK(view.credits < before);
 	REQUIRE(view.expeditions.size() == 1);
-	const Manifest::Client::ExpeditionRow &row = view.expeditions.front();
+	const auto expedition = [&view]
+	{
+		const auto found = std::ranges::find(
+		    view.expeditions, "Expedition1", &Manifest::Client::ExpeditionRow::expeditionId);
+		REQUIRE(found != view.expeditions.end());
+		return *found;
+	};
+	Manifest::Client::ExpeditionRow row = expedition();
 	CHECK(row.sponsorId == "Company1");
 	CHECK(row.venueId == kOrigin);
 	CHECK(row.jumpPoint == kOriginGate);
@@ -2275,6 +2394,7 @@ TEST_CASE("The client's model funds, equips and launches an expedition as the co
 		cargo.lots.push_back({good.itemId, good.totes});
 	std::ranges::sort(cargo.lots, {}, &Manifest::World::Lot::itemId);
 	CHECK(Answer(ada, world, ada.DeliverExpedition("Expedition1")) == Result::Succeeded);
+	row = expedition();
 	CHECK(row.phase == "Building");
 	CHECK(row.readyDay > 0);
 	CHECK(Answer(ada, world, ada.LaunchExpedition("Expedition1")) == Result::Closed);
@@ -2289,6 +2409,7 @@ TEST_CASE("The client's model funds, equips and launches an expedition as the co
 		if (world.FastForward(ready) == 0)
 			world.Step();
 	CHECK(Answer(ada, world, ada.LaunchExpedition("Expedition1")) == Result::Succeeded);
+	row = expedition();
 	CHECK(row.phase == "InFlight");
 	CHECK(row.deadlineDay == 0);
 }
@@ -2411,63 +2532,68 @@ TEST_CASE(
 
 	// Open, it is the shipper's own and every watcher's of the venue; a bid is not the shipper's to
 	// see.
-	const Manifest::Client::FreightRow &mine = adas.freight.front();
-	CHECK(mine.state == "Open");
-	CHECK(mine.shipper);
-	CHECK_FALSE(mine.carrier);
-	CHECK(mine.itemId == "ItemFurs");
-	CHECK(mine.totes == 2);
-	CHECK(mine.originId == "VenueKaupangr");
-	CHECK(mine.destinationId == "VenueBreidablik");
-	CHECK(mine.mostFee == 5'000);
-	CHECK(mine.hoursLeft == 24);
-	CHECK(mine.deliveryDays == 30);
-	REQUIRE(beas.freight.size() == 1);
-	const Manifest::Client::FreightRow &seen = beas.freight.front();
-	CHECK(seen.freightId == id);
-	CHECK(seen.state == "Open");
-	CHECK_FALSE(seen.shipper);
-	CHECK_FALSE(seen.bidPlaced);
-	CHECK(seen.bidFee == 5'000);
+	const auto contract = [&id](const Manifest::Client::Screen &view)
+	{
+		const auto found =
+		    std::ranges::find(view.freight, id, &Manifest::Client::FreightRow::freightId);
+		REQUIRE(found != view.freight.end());
+		return *found;
+	};
+	const auto mine = [&] { return contract(adas); };
+	const auto seen = [&] { return contract(beas); };
+	CHECK(mine().state == "Open");
+	CHECK(mine().shipper);
+	CHECK_FALSE(mine().carrier);
+	CHECK(mine().itemId == "ItemFurs");
+	CHECK(mine().totes == 2);
+	CHECK(mine().originId == "VenueKaupangr");
+	CHECK(mine().destinationId == "VenueBreidablik");
+	CHECK(mine().mostFee == 5'000);
+	CHECK(mine().hoursLeft == 24);
+	CHECK(mine().deliveryDays == 30);
+	CHECK(seen().state == "Open");
+	CHECK_FALSE(seen().shipper);
+	CHECK_FALSE(seen().bidPlaced);
+	CHECK(seen().bidFee == 5'000);
 
 	// A press moves the fee within 1 to the most, the screen alone; sent, it is a sealed bid.
 	bea.AdjustFreightBid(id, 1);
 	bea.AdjustFreightBid(id, -3);
 	bea.AdjustFreightBid("Freight99", -1);
 	bea.Refresh();
-	CHECK(seen.bidFee == 5'000 - 3 * 50);
-	CHECK(seen.bidEdited);
+	CHECK(seen().bidFee == 5'000 - 3 * 50);
+	CHECK(seen().bidEdited);
 	CHECK(bea.Snapshot().companies.front().bids.empty());
 	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
 	ada.Refresh();
-	CHECK(seen.bidPlaced);
-	CHECK(seen.bidFee == 4'850);
-	CHECK(seen.bidRevision == 1);
-	CHECK_FALSE(seen.bidEdited);
+	CHECK(seen().bidPlaced);
+	CHECK(seen().bidFee == 4'850);
+	CHECK(seen().bidRevision == 1);
+	CHECK_FALSE(seen().bidEdited);
 	REQUIRE(bea.Snapshot().companies.front().bids.size() == 1);
 	CHECK(bea.Snapshot().companies.front().bids.front().bid.tenderId == id);
 
 	// Another player sees the contract and no bid: not that one exists, nor its fee.
 	CHECK(ada.Snapshot().companies.front().bids.empty());
-	CHECK_FALSE(mine.bidPlaced);
-	CHECK(mine.bidFee == 5'000);
-	CHECK(mine.state == "Open");
+	CHECK_FALSE(mine().bidPlaced);
+	CHECK(mine().bidFee == 5'000);
+	CHECK(mine().state == "Open");
 
 	// Replaced at its revision, withdrawn, and placed again.
 	bea.AdjustFreightBid(id, -2);
 	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
-	CHECK(seen.bidFee == 4'750);
-	CHECK(seen.bidRevision == 2);
+	CHECK(seen().bidFee == 4'750);
+	CHECK(seen().bidRevision == 2);
 	CHECK(sees("Bea", ""));
 	CHECK(Answer(bea, world, bea.WithdrawFreight(id)) == Result::Succeeded);
-	CHECK_FALSE(seen.bidPlaced);
+	CHECK_FALSE(seen().bidPlaced);
 	CHECK_FALSE(sees("Bea", ""));
 	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
-	CHECK(seen.bidPlaced);
-	CHECK(seen.bidFee == 5'000);
+	CHECK(seen().bidPlaced);
+	CHECK(seen().bidFee == 5'000);
 	bea.AdjustFreightBid(id, -2);
 	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
-	CHECK(seen.bidFee == 4'900);
+	CHECK(seen().bidFee == 4'900);
 	CHECK(bea.BidFreight("Freight99").status == Receipt::Status::Refused);
 	CHECK(bea.LastResult() == Result::UnknownTarget);
 
@@ -2479,26 +2605,29 @@ TEST_CASE(
 	sync();
 	CHECK_FALSE(sees("Cy", "VenueKaupangr"));
 	CHECK(sees("Bea", ""));
-	CHECK(mine.state == "Awarded");
-	CHECK(mine.carrierId == "Company2");
-	CHECK(mine.price == 4'900);
-	CHECK(mine.bond == 490);
-	CHECK(mine.deliveryCloseDay > adas.day);
-	CHECK_FALSE(seen.shipper);
-	CHECK(seen.carrier);
-	CHECK(seen.state == "Awarded");
-	CHECK(seen.collected == 0);
+	CHECK(mine().state == "Awarded");
+	CHECK(mine().carrierId == "Company2");
+	CHECK(mine().price == 4'900);
+	CHECK(mine().bond == 490);
+	CHECK(mine().deliveryCloseDay > adas.day);
+	CHECK_FALSE(seen().shipper);
+	CHECK(seen().carrier);
+	CHECK(seen().state == "Awarded");
+	CHECK(seen().collected == 0);
 	CHECK(beas.credits < 25'000);
 
 	// Only the carrier collects; the goods are the shipper's still, aboard the carrier's ship.
 	CHECK(Answer(ada, world, ada.CollectFreight(id)) == Result::NotAuthorised);
 	CHECK(Answer(bea, world, bea.DeliverFreight(id)) == Result::WrongVenue);
+	const std::uint64_t carried = beas.ships.front().aboard;
 	REQUIRE(Answer(bea, world, bea.CollectFreight(id)) == Result::Succeeded);
+	CHECK(beas.ships.front().aboard == carried + 2);
+	CHECK(beas.ships.front().cargo.empty());
 	ada.Refresh();
-	CHECK(mine.collected == 2);
-	CHECK(mine.delivered == 0);
-	CHECK(mine.shipId == beas.ships.front().shipId);
-	CHECK(seen.shipId == mine.shipId);
+	CHECK(mine().collected == 2);
+	CHECK(mine().delivered == 0);
+	CHECK(mine().shipId == beas.ships.front().shipId);
+	CHECK(seen().shipId == mine().shipId);
 	CHECK(Answer(bea, world, bea.DeliverFreight(id)) == Result::WrongVenue);
 
 	// Flown to the destination, delivered into the shipper's warehouse, and paid.
@@ -2510,11 +2639,12 @@ TEST_CASE(
 	sync();
 	REQUIRE(beas.ships.front().dockedAt == "VenueBreidablik");
 	REQUIRE(Answer(bea, world, bea.DeliverFreight(id)) == Result::Succeeded);
+	CHECK(beas.ships.front().aboard == carried);
 	ada.Refresh();
-	CHECK(mine.state == "Fulfilled");
-	CHECK(mine.delivered == 2);
-	CHECK(seen.state == "Fulfilled");
-	CHECK(seen.delivered == 2);
+	CHECK(mine().state == "Fulfilled");
+	CHECK(mine().delivered == 2);
+	CHECK(seen().state == "Fulfilled");
+	CHECK(seen().delivered == 2);
 	CHECK(beas.credits > before + 4'900 - 1'000);
 	const auto &holdings = adas.holdings;
 	const auto held = std::ranges::find_if(

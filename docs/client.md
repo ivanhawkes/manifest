@@ -21,7 +21,8 @@ not the engine's, and the content phase checks it as it checks the server's firs
 
 `--scenario <name>` is the client's own and is taken off the command line before the shell reads
 the rest. With neither it nor `--connect`, the client opens on the [server picker](#choosing-a-server),
-where the player plays `trading` here or connects to a server they saved. Every other argument is the shell's
+where the player plays `stargates`, the world it starts by default, or connects to a server they saved;
+`--scenario trading` starts the smaller trading world instead. Every other argument is the shell's
 ([the app shell](../../jettison/docs/app-shell.md)): `--content` names other content, and
 `--offscreen`, `--screenshot` and `--user-dir` work as they do for the engine's programs.
 
@@ -68,7 +69,8 @@ fast-forward 4 ms (`ClientModel::FastForward`), then takes the shell's snapshots
 (`Shell::Resync`).
 
 For a capture or a scripted run, which has no mouse, `screen <name>` shows a screen,
-`press <element>` clicks an element of the screen shown, the flight panel or the helm's, and `read
+`press <element>` clicks an element the player can see of the screen shown, the flight panel or the
+helm's, and `read
 <element>` logs what one holds (`market held-0: 1`), as console lines. `fly <ahead> [right] [up] [pitch] [yaw] [roll]`
 holds the helm's controls at those shares, -1 to 1, until `fly off`. `found
 <company name> <ship name>` names the player's company and its ship and starts them as the start
@@ -185,10 +187,13 @@ station (`Travel` from the helm, an approach by hand), *Auto-dock* and *Leave th
   its edge and raised to the curve's power, then scaled, turns by the rotation scale and strafe and lift
   by the thrust scale, before `Quantise`; pitch inverted if asked.
 - **Auto-dock** (`ClientModel::AutoDock`, Square or G): `Travel` to the reference venue, unless the
-  ship is coming in to it already, then the helm left, which the docks fly in
+  ship is coming in to it already, then, once that has started, the helm left, which the docks fly in
   ([travel: flying by hand](travel.md#flying-by-hand)); from beyond the station's reach that `Travel` is
   a journey as any other. The HUD stays, saying so, until the ship docks; Square again, *Take the helm
-  back* or a stick pushed past 80% of its travel takes the helm again (`TakeBack`), the berth kept.
+  back* or a stick pushed past 80% of its travel takes the helm again (`TakeBack`), the berth kept. A
+  journey refused, for a docking fee the company cannot pay, say, leaves the pilot flying, throttle and
+  all; the docks taking the ship put the throttle back to 0, and the way to take it back stays until the
+  helm is the pilot's or the ship has docked.
 - **Settings** (`HelmSettings`): the `controls` screen sets the throttle's mode and ramp time (2 s),
   its axis inverted, pitch inverted, the rotation and thrust scales (0.1 to 2, 1), the dead zone (0.1)
   and the curve (1 to 3, 1), a number a hundredth at a press (the ramp a tenth of a second) or typed into
@@ -319,7 +324,8 @@ The shell's saves (the quick save and load, and its saves screen) hold the world
 `Manifest.Client`: the player and the next journey's settings (`ClientState`), a binary archive at
 version 1, with the player as the save's `manifest.player` detail. A save with no such section is
 not the client's and is refused before anything of the world is replaced. The model is made again
-from the loaded world and the section once the load is done.
+from the loaded world and the section once the load is done, so no edit not yet sent, nor an auto-dock,
+outlives the world it was for.
 
 ### Server play
 
@@ -458,7 +464,8 @@ list without them reads as it did.
   lost connection dialled again with the token the list holds then. A connection closed before its
   welcome, for its credential, key, content or anything else, is dropped, and the picker says why in
   the closing's words (`manifest.closed.<reason>`).
-- *Play here alone* plays the `trading` world the shell started.
+- *Play here alone* plays the world the shell started: `stargates`, the default, as the picker opens only
+  with no `--scenario`. A connection still waiting for its welcome is given up.
 
 What the picker refuses before anything is sent its status line says in the player's words
 (`manifest.servers.refused.<reason>`): no name, an endpoint that is not `host:port`, no token, no key

@@ -82,7 +82,7 @@
 		</table>
 		<h2>[[manifest.frontier.colonies]]</h2>
 		<p>[[manifest.frontier.colonyName]]</p>
-		<input id="colony-name" type="text" data-event-change="colonyName(ev.value)"/>
+		<input id="colony-name" type="text" data-attr-value="form_colonyName" data-event-change="type('colonyName', ev.value)"/>
 		<p id="no-colonies" data-if="screen.colonies.size == 0">[[manifest.frontier.noColonies]]</p>
 		<table data-if="screen.colonies.size > 0">
 			<tr data-for="colony, i : screen.colonies">

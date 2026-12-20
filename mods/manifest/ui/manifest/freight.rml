@@ -64,17 +64,17 @@
 		<div data-if="screen.venueId != ''">
 			<p>[[manifest.freight.postIntro]]</p>
 			<p>[[manifest.freight.item]]</p>
-			<input id="freight-item" type="text" data-event-change="freightField('item', ev.value)"/>
+			<input id="freight-item" type="text" data-attr-value="form_freightItem" data-event-change="type('freightItem', ev.value)"/>
 			<p>[[manifest.freight.to]]</p>
-			<input id="freight-destination" type="text" data-event-change="freightField('destination', ev.value)"/>
+			<input id="freight-destination" type="text" data-attr-value="form_freightDestination" data-event-change="type('freightDestination', ev.value)"/>
 			<p>[[manifest.freight.load]]</p>
-			<input id="freight-totes" type="text" data-event-change="freightField('totes', ev.value)"/>
+			<input id="freight-totes" type="text" data-attr-value="form_freightTotes" data-event-change="type('freightTotes', ev.value)"/>
 			<p>[[manifest.freight.mostFee]]</p>
-			<input id="freight-fee" type="text" data-event-change="freightField('fee', ev.value)"/>
+			<input id="freight-fee" type="text" data-attr-value="form_freightFee" data-event-change="type('freightFee', ev.value)"/>
 			<p>[[manifest.freight.bidDays]]</p>
-			<input id="freight-bid-days" type="text" data-event-change="freightField('bidDays', ev.value)"/>
+			<input id="freight-bid-days" type="text" data-attr-value="form_freightBidDays" data-event-change="type('freightBidDays', ev.value)"/>
 			<p>[[manifest.freight.deliveryDays]]</p>
-			<input id="freight-delivery-days" type="text" data-event-change="freightField('deliveryDays', ev.value)"/>
+			<input id="freight-delivery-days" type="text" data-attr-value="form_freightDeliveryDays" data-event-change="type('freightDeliveryDays', ev.value)"/>
 			<p><button id="post-freight" data-event-click="postFreight()">[[manifest.freight.postButton]]</button></p>
 		</div>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>

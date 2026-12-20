@@ -10,6 +10,8 @@ restore full thrust (10).
 
 ### 3. [bug] [high] Auto-dock gives up the helm even when the approach fails
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/src/ClientModel.cpp:1696` (`AutoDock`), :1717 (`TakeBack`),
   :772 (`MakeReadout`) and :1545–1557 (`Admit`).
 - **Now:** A queued journey immediately prompts a second command to leave the helm. Its sequence
@@ -26,6 +28,8 @@ restore full thrust (10).
 
 ### 4. [bug] [medium] Taking over an undocked ship can leave the pilot without a reference station
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/src/ClientModel.cpp:785` (`MakeReadout`), :1472 (`Follow`),
   :1749 (`Pilot`) and :1802 (`StationEntity`).
 - **Now:** A watching session has no prediction, so it returns before remembering where the ship
@@ -41,6 +45,8 @@ restore full thrust (10).
 
 ### 5. [bug] [medium] Loading a save carries unsent edits into the restored world
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/src/ClientModel.cpp:707` (`Restore`), :867 and :1031 (`MakeScreen`),
   `source/apps/client/ClientGame.cpp:1365` (`Loaded`).
 - **Now:** Loading reuses the model. Restore clears the pending answer but keeps drafts keyed by
@@ -55,6 +61,8 @@ restore full thrust (10).
 
 ### 6. [bug] [medium] Apply can report success while an earlier setting was refused
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/src/ClientModel.cpp:1976` (`ApplyRegion`) and :2108 (`ApplyVenue`).
 - **Now:** Each press tracks only the last command. Set the minimum wage to 205% and raise a valid
   wage tax. The wage fails, the tax succeeds and the screen reports success while the draft still
@@ -67,6 +75,8 @@ restore full thrust (10).
 - **Effort:** Medium. Share the result tracking between both actions.
 
 ### 7. [bug] [medium] The company screen counts contracted freight as free hold space
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/apps/client/src/ClientModel.cpp:184` (`MakeShip`),
   `mods/manifest/ui/manifest/company.rml:35` (occupied totes).
@@ -82,6 +92,8 @@ restore full thrust (10).
 
 ### 8. [speed] [medium] Every refresh copies the entire screen for a result nobody uses
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/src/ClientModel.cpp:761` (`Refresh`),
   `source/apps/client/include/manifest/client/ClientModel.h:678`.
 - **Now:** Each frame copies every row and nested vector before rebuilding and comparing the screen.
@@ -96,6 +108,8 @@ restore full thrust (10).
 
 ### 9. [tests] [medium] Freight and expedition checks retain row references across rebuilds
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/tests/ClientModelTests.cpp:2226` (`row`), :2377 (`mine`) and :2389
   (`seen`).
 - **Now:** The tests bind references to vector elements, then call Refresh directly or through
@@ -108,6 +122,8 @@ restore full thrust (10).
 - **Effort:** Small. Two tests only.
 
 ### 10. [bug] [high] Taking back the helm can restore full thrust without a pilot input
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/apps/client/ClientGame.cpp:338–339` (panel events), :786–792 (`UpdateHelm`)
   and :813–832 (`PollInput`).
@@ -124,6 +140,8 @@ restore full thrust (10).
 
 ### 11. [bug] [medium] Play here alone can leave the player connected to a server
 
+**Fixed 2026-12-20.**
+
 - **Where:** `mods/manifest/ui/manifest/servers.rml:34` (Play here alone),
   `source/apps/client/ClientGame.cpp:633–686` (`Pick`, `TakePicked`) and :1190 (`Show`).
 - **Now:** Press Connect and then Play here alone while waiting for the welcome. The start screen
@@ -136,6 +154,10 @@ restore full thrust (10).
 - **Effort:** Small. Picker event, connection teardown and screen test.
 
 ### 12. [bug] [medium] A prediction join puts the ship and its berth at different times
+
+**Not a fault, checked 2026-12-21.** `SimWorld::StartAt` has physics put every body on rails at the new step
+(`PhysicsWorld::StartAt`), so the station and its berths are there as the ship is. The prediction test in
+`client_model` now checks a clamped ship's berth distance right after each join.
 
 - **Where:** `source/apps/client/src/Prediction.cpp:70` (construction), :226 (`Write`) and :284 (`Join`).
 - **Now:** The station and its berths start at time zero. Joining a later flight moves the clock and
@@ -151,6 +173,8 @@ restore full thrust (10).
 - **Effort:** Medium. Prediction, rail placement and server flight tests.
 
 ### 13. [bug] [medium] A freight post can commit only the first digit of the displayed fee
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/apps/client/ClientGame.cpp:530–544` (`postFreight`),
   `mods/manifest/ui/manifest/freight.rml:48` and :73.
@@ -168,6 +192,8 @@ restore full thrust (10).
 
 ### 14. [bug] [medium] Deny can add the company typed at a different station
 
+**Fixed 2026-12-20.**
+
 - **Where:** `mods/manifest/ui/manifest/stations.rml:81–82` (venue fields),
   `source/apps/client/ClientGame.cpp:454–456` (`denyId`, `deny`).
 - **Now:** Each private venue has a separate box but all write one company ID. Type A at one venue,
@@ -180,6 +206,8 @@ restore full thrust (10).
 - **Effort:** Small. Stations document, event bindings and screen test.
 
 ### 15. [bug] [medium] Changing language leaves invisible form values ready to submit
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/apps/client/ClientGame.cpp:311–315` (founding), :397–411 (accounts),
   :519–544 (freight) and :588–605 (server picker).
@@ -195,6 +223,8 @@ restore full thrust (10).
 
 ### 16. [tests] [medium] The HUD test switches settings through a hidden screen
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/apps/client/tests/ScreensTests.cpp:1202–1209` and
   `source/apps/client/ClientGame.cpp:1333–1339` (`Press`).
 - **Now:** The test hides Controls, then successfully presses its HUD button again. Press searches
@@ -208,6 +238,8 @@ restore full thrust (10).
 - **Effort:** Small. Press and the HUD test, with a visibility check in the SDK if needed.
 
 ### 17. [docs] [medium] The picker guide sends local players to the wrong scenario
+
+**Fixed 2026-12-20.**
 
 - **Where:** `docs/client.md:24` (Composition) and :461 (Choosing a server).
 - **Now:** Both say Play here alone starts `trading`. The client starts `stargates`, so following the

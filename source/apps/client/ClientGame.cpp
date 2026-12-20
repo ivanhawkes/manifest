@@ -4,20 +4,20 @@
 #include <RmlUi/Core/Variant.h>
 
 #include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/ElementDocument.h>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <exception>
 #include <format>
 #include <functional>
-#include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -72,6 +72,12 @@ bool IsPanel(std::string_view screen)
 }
 
 
+std::string ScreenPath(std::string_view screen)
+{
+	return std::format("ui/manifest/{}.rml", screen);
+}
+
+
 // The screen command's usage, naming every screen it shows.
 std::string ScreenUsage()
 {
@@ -87,6 +93,22 @@ constexpr std::chrono::milliseconds kFrameBudget{4};
 constexpr std::string_view kDefaultName = "Ada";
 constexpr std::string_view kDefaultCompany = "Ada Co";
 constexpr std::string_view kDefaultShip = "Kestrel";
+
+// The forms' fields, the rest of them empty to begin with.
+std::map<std::string, std::string, std::less<>> BlankForm()
+{
+	std::map<std::string, std::string, std::less<>> form{
+	    {"name", std::string{kDefaultName}},
+	    {"company", std::string{kDefaultCompany}},
+	    {"ship", std::string{kDefaultShip}}};
+	for (const char *pField :
+	     {"accountId", "accountEmail", "colonyName", "jumpPoint", "targetSystem", "targetJumpPoint",
+	      "freightItem", "freightDestination", "freightTotes", "freightFee", "freightBidDays",
+	      "freightDeliveryDays", "serverName", "serverEndpoint", "serverKey", "serverToken"})
+		form.emplace(pField, std::string{});
+	return form;
+}
+
 
 // The tenths of g each press of the acceleration's buttons moves it by.
 constexpr std::int64_t kTenthStep = 1;
@@ -179,19 +201,14 @@ bool Flag(Arguments arguments)
 }
 
 
-// A number a form's control gives as text ("50"), or as a number; none for neither.
+// A whole number a form's control gives as text ("50"), or as a number; none for neither.
 std::optional<std::int64_t> Number(Arguments arguments)
 {
 	if (arguments.empty())
 		return std::nullopt;
 	const Rml::Variant &argument = arguments.front();
 	if (argument.GetType() == Rml::Variant::STRING)
-	{
-		const auto text = argument.Get<std::string>();
-		std::int64_t value = 0;
-		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-		return error == std::errc{} ? std::optional{value} : std::nullopt;
-	}
+		return Jettison::Core::ParseNumber<std::int64_t>(argument.Get<std::string>());
 	// A number with a fraction is 0, not rounded: a control gives whole numbers.
 	if (argument.GetType() == Rml::Variant::FLOAT || argument.GetType() == Rml::Variant::DOUBLE)
 	{
@@ -222,15 +239,13 @@ std::uint64_t Changes(const Prediction &prediction)
 
 
 ClientGame::ClientGame(Jettison::Host::Game &world, std::optional<ServerPicker> picker)
-    : m_pWorld{&world}, m_picker{std::move(picker)}, m_name{kDefaultName},
-      m_companyName{kDefaultCompany}, m_shipName{kDefaultShip}
+    : m_pWorld{&world}, m_picker{std::move(picker)}, m_form{BlankForm()}
 {
 }
 
 
 ClientGame::ClientGame(Remote::Client &remote, ClientModel::Dial dial)
-    : m_pRemote{&remote}, m_dial{std::move(dial)}, m_name{kDefaultName}, m_companyName{kDefaultCompany},
-      m_shipName{kDefaultShip}
+    : m_pRemote{&remote}, m_dial{std::move(dial)}, m_form{BlankForm()}
 {
 }
 
@@ -287,9 +302,11 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pData->Bind("hud", &m_hud);
 	m_pData->Bind("controls", &m_controls);
 	m_pData->Bind("bindings", &m_bindings);
+	for (auto &[field, text] : m_form)
+		m_pData->Bind("form_" + field, &text);
 	BindEvents(*m_pData);
 	for (const std::string_view screen : kScreens)
-		m_documents.emplace(screen, ui.LoadDocument(std::format("ui/manifest/{}.rml", screen)));
+		m_documents.emplace(screen, ui.LoadDocument(ScreenPath(screen)));
 	ListServers({});
 	Show(m_picker ? kServers : kStart);
 }
@@ -304,16 +321,23 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    name,
 		    [this, action](Arguments arguments)
 		    {
+			    m_badField.clear();
 			    if (m_model)
 				    action(*m_model, arguments);
 		    });
 	};
 	data.BindEvent("show", [this](Arguments arguments) { Show(Text(arguments)); });
-	data.BindEvent("name", [this](Arguments arguments) { m_name = Text(arguments); });
-	data.BindEvent("company", [this](Arguments arguments) { m_companyName = Text(arguments); });
-	data.BindEvent("ship", [this](Arguments arguments) { m_shipName = Text(arguments); });
-	act("provision",
-	    [this](ClientModel &model, Arguments) { model.Provision(m_name, m_companyName, m_shipName); });
+	data.BindEvent(
+	    "type",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (const auto field = m_form.find(Text(arguments));
+		        arguments.size() == kOperands && field != m_form.end())
+			    field->second = Text(arguments.subspan(1));
+	    });
+	act("provision", [this](ClientModel &model, Arguments)
+	    { model.Provision(m_form["name"], m_form["company"], m_form["ship"]); });
 	act("buy", [](ClientModel &model, Arguments arguments) { model.Buy(Text(arguments)); });
 	act("sell", [](ClientModel &model, Arguments arguments) { model.Sell(Text(arguments)); });
 	act("consign", [](ClientModel &model, Arguments arguments) { model.Consign(Text(arguments)); });
@@ -395,8 +419,6 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("apply",
 	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
 	act("buyRegion", [](ClientModel &model, Arguments arguments) { model.BuyRegion(Text(arguments)); });
-	data.BindEvent("accountId", [this](Arguments arguments) { m_accountId = Text(arguments); });
-	data.BindEvent("accountEmail", [this](Arguments arguments) { m_accountEmail = Text(arguments); });
 	act("account",
 	    [](ClientModel &model, Arguments arguments)
 	    {
@@ -410,7 +432,7 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [this](Arguments)
 	    {
 		    if (m_model)
-			    m_model->Accounts("issue", m_accountId, m_accountEmail);
+			    m_model->Accounts("issue", m_form["accountId"], m_form["accountEmail"]);
 	    });
 	act("turnIncome",
 	    [](ClientModel &model, Arguments arguments) { model.TurnBasicIncome(Text(arguments)); });
@@ -453,9 +475,16 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 			        Text(arguments), Text(arguments.subspan(1)),
 			        Number(arguments.subspan(2)).value_or(0));
 	    });
-	data.BindEvent("denyId", [this](Arguments arguments) { m_denyId = Text(arguments); });
+	data.BindEvent(
+	    "denyId",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    m_denyIds[Text(arguments)] = Text(arguments.subspan(1));
+	    });
 	act("deny", [this](ClientModel &model, Arguments arguments)
-	    { model.Deny(Text(arguments), m_denyId, true); });
+	    { model.Deny(Text(arguments), m_denyIds[Text(arguments)], true); });
 	act("allow",
 	    [](ClientModel &model, Arguments arguments)
 	    {
@@ -490,17 +519,16 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("deliverExtraction",
 	    [](ClientModel &model, Arguments arguments) { model.DeliverExtraction(Text(arguments)); });
-	data.BindEvent("colonyName", [this](Arguments arguments) { m_colonyName = Text(arguments); });
 	act("startColony", [this](ClientModel &model, Arguments arguments)
-	    { model.StartColony(Text(arguments), m_colonyName); });
+	    { model.StartColony(Text(arguments), m_form["colonyName"]); });
 	act("deliverColony",
 	    [](ClientModel &model, Arguments arguments) { model.DeliverColony(Text(arguments)); });
-	data.BindEvent("jumpPoint", [this](Arguments arguments) { m_jumpPoint = Text(arguments); });
-	data.BindEvent("targetSystem", [this](Arguments arguments) { m_targetSystem = Text(arguments); });
-	data.BindEvent(
-	    "targetJumpPoint", [this](Arguments arguments) { m_targetJumpPoint = Text(arguments); });
-	act("fundExpedition", [this](ClientModel &model, Arguments)
-	    { model.FundExpedition(m_jumpPoint, m_targetSystem, m_targetJumpPoint); });
+	act("fundExpedition",
+	    [this](ClientModel &model, Arguments)
+	    {
+		    model.FundExpedition(
+		        m_form["jumpPoint"], m_form["targetSystem"], m_form["targetJumpPoint"]);
+	    });
 	act("deliverExpedition",
 	    [](ClientModel &model, Arguments arguments) { model.DeliverExpedition(Text(arguments)); });
 	act("launchExpedition",
@@ -517,33 +545,31 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
 	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
 
-	// The freight screen's post form, its fields kept as typed, and a contract's actions.
-	data.BindEvent(
-	    "freightField",
-	    [this](Arguments arguments)
-	    {
-		    constexpr std::size_t kOperands = 2;
-		    if (arguments.size() == kOperands)
-			    m_freightForm[Text(arguments)] = Text(arguments.subspan(1));
-	    });
+	// The freight screen's post form, sent only with every number whole, and a contract's actions.
 	act("postFreight",
 	    [this](ClientModel &model, Arguments)
 	    {
-		    const auto field = [this](
-		                           const std::string &name,
-		                           std::int64_t most = std::numeric_limits<std::int64_t>::max())
+		    const auto number =
+		        [this]<typename T>(const std::string &field, std::string_view label, T &value)
 		    {
-			    const std::string &text = m_freightForm[name];
-			    std::int64_t value = 0;
-			    std::from_chars(text.data(), text.data() + text.size(), value);
-			    return std::clamp<std::int64_t>(value, 0, most);
+			    const std::optional<T> whole = Jettison::Core::ParseNumber<T>(m_form[field]);
+			    if (whole)
+				    value = *whole;
+			    else if (m_badField.empty())
+				    m_badField = label;
 		    };
-		    constexpr std::int64_t kMostDays = std::numeric_limits<std::uint32_t>::max();
-		    model.PostFreight(
-		        m_freightForm["item"], m_freightForm["destination"],
-		        static_cast<std::uint64_t>(field("totes")), field("fee"),
-		        static_cast<std::uint32_t>(field("bidDays", kMostDays)),
-		        static_cast<std::uint32_t>(field("deliveryDays", kMostDays)));
+		    std::uint64_t totes = 0;
+		    std::int64_t fee = 0;
+		    std::uint32_t bidDays = 0;
+		    std::uint32_t deliveryDays = 0;
+		    number("freightTotes", "manifest.freight.load", totes);
+		    number("freightFee", "manifest.freight.mostFee", fee);
+		    number("freightBidDays", "manifest.freight.bidDays", bidDays);
+		    number("freightDeliveryDays", "manifest.freight.deliveryDays", deliveryDays);
+		    if (m_badField.empty())
+			    model.PostFreight(
+			        m_form["freightItem"], m_form["freightDestination"], totes, fee, bidDays,
+			        deliveryDays);
 	    });
 	act("cancelFreight",
 	    [](ClientModel &model, Arguments arguments) { model.CancelFreight(Text(arguments)); });
@@ -586,15 +612,11 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 			    model.Forgive(Text(arguments), Text(arguments.subspan(1)));
 	    });
 
-	// The picker's fields, the token's never shown in full (a password input) nor logged.
-	data.BindEvent("serverName", [this](Arguments arguments) { m_serverName = Text(arguments); });
-	data.BindEvent(
-	    "serverEndpoint", [this](Arguments arguments) { m_serverEndpoint = Text(arguments); });
-	data.BindEvent("serverKey", [this](Arguments arguments) { m_serverKey = Text(arguments); });
-	data.BindEvent("serverToken", [this](Arguments arguments) { m_serverToken = Text(arguments); });
+	// The picker's, whose token is never shown in full (a password input) nor logged.
 	data.BindEvent("addServer", [this](Arguments) { AddServer(); });
 	data.BindEvent("removeServer", [this](Arguments arguments) { RemoveServer(Text(arguments)); });
 	data.BindEvent("connectServer", [this](Arguments arguments) { Pick(Text(arguments)); });
+	data.BindEvent("playHere", [this](Arguments) { PlayHere(); });
 }
 
 
@@ -604,7 +626,8 @@ void ClientGame::AddServer()
 		return;
 	try
 	{
-		m_picker->Add(m_serverName, m_serverEndpoint, m_serverKey, m_serverToken);
+		m_picker->Add(
+		    m_form["serverName"], m_form["serverEndpoint"], m_form["serverKey"], m_form["serverToken"]);
 		ListServers(m_pUi->Strings().Text("manifest.servers.added"));
 	}
 	catch (const Refused &error)
@@ -680,12 +703,30 @@ void ClientGame::TakePicked(Jettison::Sim::SimWorld &world)
 	ListServers(
 	    refused ? strings.Format("manifest.closed.content", *refused)
 	            : strings.Text(ClosedKey(*closed)));
+	DropPicked();
+	Attach(world);
+}
+
+
+void ClientGame::DropPicked()
+{
 	m_connecting = false;
 	m_model.reset();
 	m_pRemote = nullptr;
 	m_dial = {};
 	m_pPicked.reset();
-	Attach(world);
+}
+
+
+void ClientGame::PlayHere()
+{
+	// The model over the world here is made at the next frame, as the first is.
+	if (m_connecting)
+	{
+		DropPicked();
+		ListServers({});
+	}
+	Show(kStart);
 }
 
 
@@ -820,7 +861,6 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	}
 	if (m_pilotInput->DockToggled(input))
 	{
-		m_pilotInput->ResetThrottle();
 		(void)m_model->AutoDock();
 		return;
 	}
@@ -1049,9 +1089,12 @@ void ClientGame::Present()
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
 	{
-		screen.principal = m_name;
-		screen.companyName = m_companyName;
+		screen.principal = m_form["name"];
+		screen.companyName = m_form["company"];
 	}
+	for (VenueRow &venue : screen.venues)
+		if (const auto typed = m_denyIds.find(venue.venueId); typed != m_denyIds.end())
+			venue.denyId = typed->second;
 	const Jettison::Ui::StringTable &strings = m_pUi->Strings();
 	if (const std::optional<std::string> refused = m_model->Refused())
 		screen.status = strings.Format("manifest.closed.content", *refused);
@@ -1059,6 +1102,8 @@ void ClientGame::Present()
 		screen.status = strings.Text("manifest.reconnecting");
 	else if (const std::optional<Jettison::Net::Reason> closed = m_model->Closed())
 		screen.status = strings.Text(ClosedKey(*closed));
+	else if (!m_badField.empty())
+		screen.status = strings.Format("manifest.freight.wholeNumber", strings.Text(m_badField));
 	else if (m_model->Waiting())
 		screen.status = strings.Text("manifest.result.waiting");
 	else if (const std::optional<Command::Result> result = m_model->LastResult())
@@ -1093,7 +1138,12 @@ void ClientGame::Present()
 	// The helm's HUD, while the player holds a helm.
 	HelmReadout readout = m_model->Readout();
 	if (m_pilotInput)
+	{
+		// The throttle held as the docks take the ship is not the pilot's when they give it back.
+		if (readout.autoDocking && !m_helm.autoDocking)
+			m_pilotInput->ResetThrottle();
 		readout.throttle = std::lround(m_pilotInput->Throttle() * kPercent);
+	}
 	readout.engineWarmth = m_helmView.EngineWarmth();
 	if (readout != m_helm)
 	{
@@ -1268,9 +1318,12 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 			        "usage: found <company name> <ship name>, each in double quotes for spaces"};
 		    if (!m_model)
 			    throw std::runtime_error{"found: the game has not started yet"};
-		    m_companyName = arguments[0];
-		    m_shipName = arguments[1];
-		    const Command::Receipt receipt = m_model->Provision(m_name, m_companyName, m_shipName);
+		    m_form["company"] = arguments[0];
+		    m_form["ship"] = arguments[1];
+		    m_pData->Changed("form_company");
+		    m_pData->Changed("form_ship");
+		    const Command::Receipt receipt =
+		        m_model->Provision(m_form["name"], m_form["company"], m_form["ship"]);
 		    if (receipt.status == Command::Receipt::Status::Refused)
 			    throw std::runtime_error{
 			        std::format("found: refused, {}", Jettison::Reflect::EnumName(receipt.result))};
@@ -1334,9 +1387,19 @@ bool ClientGame::Press(std::string_view element)
 {
 	if (m_pUi == nullptr)
 		return false;
-	return m_pUi->Click(Document(m_shown), element) ||
-	       (m_pUi->IsShown(Document(kFlight)) && m_pUi->Click(Document(kFlight), element)) ||
-	       (m_pUi->IsShown(Document(kHelm)) && m_pUi->Click(Document(kHelm), element));
+	Rml::Context &context = m_pUi->Context();
+	const auto clicked = [&](std::string_view screen)
+	{
+		const std::string source = ScreenPath(screen);
+		for (int at = 0; at < context.GetNumDocuments(); ++at)
+			if (Rml::ElementDocument *pDocument = context.GetDocument(at);
+			    pDocument->GetSourceURL() == source)
+				if (const Rml::Element *pElement = pDocument->GetElementById(std::string{element});
+				    pElement != nullptr && pElement->IsVisible(true))
+					return m_pUi->Click(Document(screen), element);
+		return false;
+	};
+	return clicked(m_shown) || clicked(kFlight) || clicked(kHelm);
 }
 
 
@@ -1364,8 +1427,10 @@ void ClientGame::ReadSave(const Jettison::Sim::SaveGame &save, Jettison::App::Sh
 
 void ClientGame::Loaded(Jettison::App::Shell &shell)
 {
-	if (!m_model)
-		Attach(shell.World());
+	// Made again, so nothing of the world before it, an edit not yet sent or a landing under way, is
+	// taken into the one loaded.
+	m_model.reset();
+	Attach(shell.World());
 	if (m_loading)
 		m_model->Restore(*std::exchange(m_loading, std::nullopt));
 	Present();
@@ -1440,7 +1505,7 @@ bool ClientGame::SmokeFlies(Jettison::App::Shell &shell)
 		return true;
 	if (!screen.provisioned)
 	{
-		(void)model.Provision(m_name, m_companyName, m_shipName);
+		(void)model.Provision(m_form["name"], m_form["company"], m_form["ship"]);
 		return true;
 	}
 	const ShipRow &ship = screen.ships.front();

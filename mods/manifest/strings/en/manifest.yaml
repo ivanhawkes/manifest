@@ -396,6 +396,7 @@ manifest:
     bidDays: "Days to bid"
     deliveryDays: "Days to deliver"
     postButton: "Post the load"
+    wholeNumber: "{0}: give a whole number, in digits alone."
   frontier:
     title: "Frontier"
     intro: "The frontier's ground: each region's reserves and its concession, the extraction projects that work them and the colonies on them. A first port in a frontier region gives its company the sole right to extract there for a term of running time; once it is spent, any company may. Start a project, deliver its equipment from your ship docked at a venue serving the region, and its haul comes to the venue you chose."

@@ -1,13 +1,16 @@
 #include "TestHelpers.h"
+#include "TestShell.h"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -25,6 +28,7 @@
 #include <jettison/net/Key.h>
 #include <jettison/net/Token.h>
 #include <jettison/physics/Flight.h>
+#include <jettison/sim/SaveGame.h>
 #include <jettison/sim/SimWorld.h>
 #include <jettison/ui/StringTable.h>
 #include <jettison/ui/UiSystem.h>
@@ -62,6 +66,26 @@ std::unique_ptr<Jettison::Ui::UiSystem> MakeUi(Jettison::Vfs::FileSystem &files)
 	CHECK(Jettison::App::LoadShellFonts(*pUi) == kGameFonts);
 	pUi->SetLanguage("en");
 	return pUi;
+}
+
+
+// The document's field typed over, as a player does.
+void Type(Jettison::Ui::UiSystem &ui, const std::string &field, const std::string &text)
+{
+	Rml::Element *pField = ui.Context().GetRootElement()->GetElementById(field);
+	REQUIRE(pField != nullptr);
+	REQUIRE(pField->Focus());
+	(void)ui.Context().ProcessKeyDown(Rml::Input::KI_A, Rml::Input::KM_CTRL);
+	(void)ui.Context().ProcessTextInput(Rml::String{text});
+	ui.Update(0.0);
+}
+
+
+std::string Shown(Jettison::Ui::UiSystem &ui, const std::string &field)
+{
+	const Rml::Element *pField = ui.Context().GetRootElement()->GetElementById(field);
+	REQUIRE(pField != nullptr);
+	return pField->GetAttribute<Rml::String>("value", "");
 }
 } // namespace
 
@@ -529,7 +553,8 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 	redraw();
 	const Jettison::Ui::DocumentHandle expeditions = game.Document(ClientGame::kExpeditions);
 	CHECK(ui.ElementText(expeditions, "no-expeditions") == "No expedition has been funded.");
-	REQUIRE(game.Press("fund"));
+	CHECK_FALSE(game.Press("fund")); // Docked at no jump point's venue, the form is not shown.
+	game.Model()->FundExpedition({}, {}, {});
 	redraw();
 	CHECK(ui.ElementText(expeditions, "status") == "There is no such thing to act on.");
 
@@ -681,18 +706,30 @@ TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and
 	redraw();
 	CHECK(game.Model()->View().freight.at(0).bidRevision == 2);
 
-	// A post of one's own from the form refuses what the world does, and a good one is the shipper's to
-	// cancel.
+	// A post of one's own from the form is refused with nothing typed, or a fee typed as the screen
+	// shows one, its field named; in digits it is the fee posted, and the shipper's to cancel.
 	REQUIRE(game.Press("post-freight"));
 	redraw();
-	CHECK(ui.ElementText(freight, "status") != "Done.");
+	CHECK(ui.ElementText(freight, "status") == "Totes: give a whole number, in digits alone.");
 	REQUIRE(game.Model()->Buy("ItemFurs").status == Manifest::Command::Receipt::Status::Queued);
 	redraw();
-	REQUIRE(
-	    game.Model()->PostFreight("ItemFurs", "VenueBreidablik", 1, 3'000, 1, 30).status ==
-	    Manifest::Command::Receipt::Status::Queued);
+	for (const auto &[field, typed] :
+	     {std::pair{"freight-item", "ItemFurs"}, std::pair{"freight-destination", "VenueBreidablik"},
+	      std::pair{"freight-totes", "1"}, std::pair{"freight-fee", "3,000"},
+	      std::pair{"freight-bid-days", "1"}, std::pair{"freight-delivery-days", "30"}})
+		Type(ui, field, typed);
+	REQUIRE(game.Press("post-freight"));
 	redraw();
+	CHECK(
+	    ui.ElementText(freight, "status") ==
+	    "Most fee, in credits: give a whole number, in digits alone.");
+	CHECK(game.Model()->View().freight.size() == 1);
+	Type(ui, "freight-fee", "3000");
+	REQUIRE(game.Press("post-freight"));
+	redraw();
+	CHECK(ui.ElementText(freight, "status") == "Done.");
 	REQUIRE(game.Model()->View().freight.size() == 2);
+	CHECK(game.Model()->View().freight.at(1).mostFee == 3'000);
 	CHECK(ui.ElementText(freight, "freight-1") == "ItemFurs");
 	REQUIRE(game.Press("freight-cancel-1"));
 	redraw();
@@ -1205,7 +1242,12 @@ TEST_CASE("The HUD has the helm's readings over the view, apart in every languag
 	REQUIRE(game.Press("hud-turn"));
 	REQUIRE(game.Press("turn-screen"));
 	on(false);
+
+	// The screen put away has nothing to press.
+	CHECK_FALSE(game.Press("hud-turn"));
+	REQUIRE(game.Press("turn-screen"));
 	REQUIRE(game.Press("hud-turn"));
+	REQUIRE(game.Press("turn-screen"));
 	on(true);
 
 	// Clamped, nothing is below it, no limit is to be met and no thrust is felt.
@@ -1345,6 +1387,23 @@ TEST_CASE("The server picker lists the servers saved, says why it refuses, and g
 	}
 	ui.SetLanguage("en");
 
+	// Playing here gives up a connection still waiting for its welcome: no server answers this one.
+	REQUIRE(game.Press("connect-0"));
+	game.Attach(session->World());
+	REQUIRE(game.Model()->Connection() != nullptr);
+	REQUIRE(game.Press("play-here"));
+	CHECK(game.Shown() == ClientGame::kStart);
+	CHECK(game.Model() == nullptr);
+	game.Attach(session->World());
+	CHECK(game.Model()->Connection() == nullptr);
+	ui.Update(0.0);
+	REQUIRE(game.Press("provision"));
+	session->World().Step();
+	game.Model()->Refresh();
+	CHECK(game.Model()->View().provisioned);
+	game.Show(ClientGame::kServers);
+	ui.Update(0.0);
+
 	// Played here, the start screen follows, and the picker stays there while nothing is connected.
 	REQUIRE(game.Press("play-here"));
 	ui.Update(0.0);
@@ -1352,4 +1411,190 @@ TEST_CASE("The server picker lists the servers saved, says why it refuses, and g
 	CHECK_FALSE(ui.IsShown(servers));
 	game.Show(ClientGame::kServers);
 	CHECK(game.Shown() == ClientGame::kServers);
+}
+
+
+TEST_CASE("A form shows what it sends after the language changes, and each venue keeps its own denial")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "governance"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		session->World().Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	redraw();
+	CHECK(Shown(ui, "ship") == "Kestrel");
+	Type(ui, "ship", "Wren");
+	ui.SetLanguage("fr");
+	ui.Update(0.0);
+	CHECK(Shown(ui, "ship") == "Wren");
+	CHECK(Shown(ui, "company") == "Ada Co");
+	REQUIRE(game.Press("provision"));
+	redraw();
+	REQUIRE(game.Model()->View().provisioned);
+	CHECK(game.Model()->View().ships.front().displayName == "Wren");
+
+	// Two private ports run by a government of the player's (fixture bootstrap), a company typed at
+	// each before either is denied.
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = session->World().Registry();
+	const std::string governorId = registry
+	                                   .get<Manifest::World::Region>(services.identities.Require(
+	                                       Manifest::World::Kind::Region, "RegionGlaukosWest"))
+	                                   .governorId;
+	registry
+	    .get<Manifest::World::Organisation>(
+	        services.identities.Require(Manifest::World::Kind::Organisation, governorId))
+	    .principalId = game.Model()->View().principal;
+	for (const char *pVenue : {"VenueGlaukosNorthPort", "VenueGlaukosSouthPort"})
+		registry.emplace_or_replace<Manifest::World::Broker>(
+		    services.identities.Require(Manifest::World::Kind::Market, pVenue), governorId);
+	game.Model()->Refresh();
+	game.Present();
+	game.Show(ClientGame::kStations);
+	ui.Update(0.0);
+	const auto &venues = game.Model()->View().venues;
+	REQUIRE(venues.size() == 2);
+	Type(ui, "deny-id-0", "Company8");
+	Type(ui, "deny-id-1", "Company9");
+	ui.SetLanguage("en");
+	game.Present();
+	ui.Update(0.0);
+	CHECK(Shown(ui, "deny-id-0") == "Company8");
+	CHECK(Shown(ui, "deny-id-1") == "Company9");
+	REQUIRE(game.Press("deny-0"));
+	REQUIRE(game.Press("deny-1"));
+	game.Model()->Refresh();
+	CHECK(venues.at(0).denied == std::vector<std::string>{"Company8"});
+	CHECK(venues.at(1).denied == std::vector<std::string>{"Company9"});
+	CHECK(ui.Problems() == 0);
+}
+
+
+TEST_CASE(
+    "The docks taking the ship put the held throttle back, by the key or the button, and a refusal not")
+{
+	using Jettison::Input::Keys::Character;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	Jettison::Input::InputSystem input;
+	Jettison::Input::DefineShellActions(input);
+	ClientGame game{session->GetGame()};
+	game.UseInput(input);
+	game.OpenScreens(ui);
+	game.Attach(world);
+	Manifest::Test::TestShell shell{world};
+	const auto frame = [&]
+	{
+		input.Poll();
+		game.PollInput(input, shell);
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	frame();
+	REQUIRE(game.Press("provision"));
+	frame();
+	game.Show(ClientGame::kTravel);
+	ui.Update(0.0);
+	REQUIRE(game.Press("take-helm"));
+	frame();
+	input.PushContext(Manifest::Client::PilotInput::kContext);
+	REQUIRE(game.Press("undock"));
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = game.Model()->ShipEntity();
+	for (int step = 0; step < 60 * 10 && registry.all_of<Jettison::Dock::Docking>(ship); ++step)
+		frame();
+	REQUIRE_FALSE(registry.all_of<Jettison::Dock::Docking>(ship));
+
+	const auto throttle = [&]
+	{ return ui.ElementText(game.Document(ClientGame::kHelm), "helm-throttle"); };
+	const auto ramp = [&]
+	{
+		input.SetButton(Character('w'), true);
+		frame();
+		std::this_thread::sleep_for(std::chrono::milliseconds{50});
+		frame();
+		input.SetButton(Character('w'), false);
+		frame();
+		REQUIRE(throttle() != "0");
+	};
+	const auto tap = [&]
+	{
+		input.SetButton(Character('g'), true);
+		frame();
+		input.SetButton(Character('g'), false);
+		frame();
+	};
+	std::int64_t &balance =
+	    registry
+	        .get<Manifest::World::Account>(Manifest::Host::HostedServices(*session).identities.Require(
+	            Manifest::World::Kind::CompanyAccount, game.Model()->View().companyId))
+	        .balance;
+
+	// Refused, the pilot keeps the throttle set; handed over, it is back at 0 when the helm is again
+	// the pilot's.
+	ramp();
+	const std::string held = throttle();
+	const std::int64_t credits = std::exchange(balance, 0);
+	REQUIRE(game.Press("auto-dock"));
+	frame();
+	frame();
+	CHECK_FALSE(game.Model()->AutoDocking());
+	CHECK(throttle() == held);
+	balance = credits;
+	REQUIRE(game.Press("auto-dock"));
+	frame();
+	frame();
+	REQUIRE(game.Model()->AutoDocking());
+	REQUIRE(game.Press("take-back"));
+	frame();
+	REQUIRE_FALSE(game.Model()->AutoDocking());
+	CHECK(throttle() == "0");
+	ramp();
+	tap();
+	REQUIRE(game.Model()->AutoDocking());
+	tap();
+	REQUIRE_FALSE(game.Model()->AutoDocking());
+	CHECK(throttle() == "0");
+}
+
+
+TEST_CASE("A world loaded carries no edit made before the load")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	ClientGame game{session->GetGame()};
+	Manifest::Test::TestShell shell{world};
+	game.Attach(world);
+	game.Model()->Provision("Ada", "Ada Co", "Kestrel");
+	world.Step();
+	game.Model()->Refresh();
+	game.Model()->SetThrust(40);
+	Jettison::Sim::SaveGame save;
+	game.WriteSave(save, shell);
+	game.Model()->AdjustAutopilot(game.Model()->View().ships.front().shipId, "margin", 1);
+	game.Model()->Refresh();
+	REQUIRE(game.Model()->View().ships.front().edited);
+
+	game.ReadSave(save, shell);
+	game.Loaded(shell);
+	REQUIRE(game.Model()->View().provisioned);
+	CHECK(game.Model()->View().thrustPercent == 40);
+	CHECK_FALSE(game.Model()->View().ships.front().edited);
 }

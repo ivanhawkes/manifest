@@ -11,11 +11,11 @@
 		<h1>[[manifest.start.title]]</h1>
 		<p>[[manifest.start.intro]]</p>
 		<p>[[manifest.start.name]]</p>
-		<input type="text" id="name" value="Ada" data-event-change="name(ev.value)"/>
+		<input type="text" id="name" data-attr-value="form_name" data-event-change="type('name', ev.value)"/>
 		<p>[[manifest.start.company]]</p>
-		<input type="text" id="company" value="Ada Co" data-event-change="company(ev.value)"/>
+		<input type="text" id="company" data-attr-value="form_company" data-event-change="type('company', ev.value)"/>
 		<p>[[manifest.start.ship]]</p>
-		<input type="text" id="ship" value="Kestrel" data-event-change="ship(ev.value)"/>
+		<input type="text" id="ship" data-attr-value="form_ship" data-event-change="type('ship', ev.value)"/>
 		<p><button id="provision" data-event-click="provision()">[[manifest.start.provision]]</button></p>
 		<p id="status" class="warning">{{screen.status}}</p>
 	</div>
