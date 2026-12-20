@@ -154,7 +154,8 @@ Result Observe(SimWorld &world, World::Identities &identities, const ObserveRunn
 	running += std::min(observe.milliseconds, std::numeric_limits<std::uint64_t>::max() - running);
 
 	const auto idOf = [](entt::entity, const World::Concession &concession) { return concession.id; };
-	for (const entt::entity region : InIssuedOrder<World::Concession>(registry, Kind::Concession, idOf))
+	for (const entt::entity region :
+	     World::InIssuedOrder<World::Concession>(registry, Kind::Concession, idOf))
 	{
 		World::Concession &concession = registry.get<World::Concession>(region);
 		if (!concession.Exclusive())
@@ -611,7 +612,7 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 	entt::registry &registry = world.Registry();
 	const auto idOf = [&](entt::entity entity, const World::Colony &)
 	{ return registry.get<const World::Identity>(entity).id; };
-	for (const entt::entity entity : InIssuedOrder<World::Colony>(registry, Kind::Colony, idOf))
+	for (const entt::entity entity : World::InIssuedOrder<World::Colony>(registry, Kind::Colony, idOf))
 	{
 		World::Colony &colony = registry.get<World::Colony>(entity);
 		if (colony.phase != ColonyPhase::Founded)
@@ -660,7 +661,7 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 	{ return registry.get<const World::Identity>(entity).id; };
 	std::map<std::string, std::uint64_t, std::less<>> hired;
 	for (const entt::entity project :
-	     InIssuedOrder<World::Extraction>(registry, Kind::Extraction, idOf))
+	     World::InIssuedOrder<World::Extraction>(registry, Kind::Extraction, idOf))
 	{
 		World::Extraction &extraction = registry.get<World::Extraction>(project);
 		if (extraction.phase != ExtractionPhase::Working)

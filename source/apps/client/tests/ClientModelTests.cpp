@@ -2372,6 +2372,21 @@ TEST_CASE(
 	const std::string id = adas.freight.front().freightId;
 	CHECK(id == "Freight1");
 
+	// What a player's snapshot holds of it, from the venue they watch.
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	const auto sees = [&](const std::string &player, std::string_view watched)
+	{
+		const Manifest::Query::Snapshot seen = Manifest::Query::Observe(
+		    world, services.identities, {Manifest::Command::ActorKind::Principal, player}, watched);
+		return seen.freight.size() == 1;
+	};
+
+	// A third player sees it while it is open, watching its origin alone.
+	CHECK_FALSE(sees("Cy", ""));
+	CHECK_FALSE(sees("Cy", "VenueBreidablik"));
+	CHECK(sees("Cy", "VenueKaupangr"));
+	CHECK_FALSE(sees("Bea", ""));
+
 	// Open, it is the shipper's own and every watcher's of the venue; a bid is not the shipper's to
 	// see.
 	const Manifest::Client::FreightRow &mine = adas.freight.front();
@@ -2421,8 +2436,10 @@ TEST_CASE(
 	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
 	CHECK(seen.bidFee == 4'750);
 	CHECK(seen.bidRevision == 2);
+	CHECK(sees("Bea", ""));
 	CHECK(Answer(bea, world, bea.WithdrawFreight(id)) == Result::Succeeded);
 	CHECK_FALSE(seen.bidPlaced);
+	CHECK_FALSE(sees("Bea", ""));
 	CHECK(Answer(bea, world, bea.BidFreight(id)) == Result::Succeeded);
 	CHECK(seen.bidPlaced);
 	CHECK(seen.bidFee == 5'000);
@@ -2438,6 +2455,8 @@ TEST_CASE(
 		if (world.FastForward(close + 1) == 0)
 			world.Step();
 	sync();
+	CHECK_FALSE(sees("Cy", "VenueKaupangr"));
+	CHECK(sees("Bea", ""));
 	CHECK(mine.state == "Awarded");
 	CHECK(mine.carrierId == "Company2");
 	CHECK(mine.price == 4'900);

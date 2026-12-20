@@ -12,6 +12,8 @@
 
 #include <jettison/core/Assert.h>
 
+#include <manifest/world/Identities.h>
+
 namespace Manifest::Command
 {
 namespace
@@ -31,15 +33,6 @@ bool SameRequest(
 bool SameRequest(const Request &left, const Request &right)
 {
 	return SameRequest(left, right.command, right.version, std::as_bytes(std::span{right.payload}));
-}
-
-
-ActorLedger Fresh(ActorKind kind, const std::string &id)
-{
-	ActorLedger ledger;
-	ledger.kind = kind;
-	ledger.id = id;
-	return ledger;
 }
 
 
@@ -126,6 +119,18 @@ std::optional<std::string> Broken(const ActorLedger &ledger, std::uint64_t lastO
 } // namespace
 
 
+ActorLedger &Requests::LedgerOf(ActorKind kind, const std::string &id)
+{
+	const auto [ledger, added] = m_actors.try_emplace({kind, id});
+	if (added)
+	{
+		ledger->second.kind = kind;
+		ledger->second.id = id;
+	}
+	return ledger->second;
+}
+
+
 void Requests::AddHandler(std::string name, Handler handler)
 {
 	if (!m_handlers.emplace(name, std::move(handler)).second)
@@ -145,13 +150,12 @@ Receipt Requests::Admit(
 	// A sequence already admitted answers from the ledger before the handlers are asked, so a retry
 	// still has its receipt after a restart that registers another version of its command.
 	const auto known = m_actors.find({actor.kind, actor.id});
-	const ActorLedger fresh = Fresh(actor.kind, actor.id);
-	const ActorLedger &ledger = known == m_actors.end() ? fresh : known->second;
-	if (sequence != 0 && sequence < ledger.floor)
+	const ActorLedger *pLedger = known == m_actors.end() ? nullptr : &known->second;
+	if (pLedger && sequence != 0 && sequence < pLedger->floor)
 		return Refused(Result::RequestTooOld);
-	if (sequence != 0 && sequence < ledger.next)
+	if (pLedger && sequence != 0 && sequence < pLedger->next)
 	{
-		if (const Completed *completed = FindCompleted(ledger, sequence))
+		if (const Completed *completed = FindCompleted(*pLedger, sequence))
 			return SameRequest(completed->request, command, version, payload)
 			           ? Receipt{Receipt::Status::Completed, completed->result,
 			                     completed->request.order, completed->step}
@@ -171,20 +175,22 @@ Receipt Requests::Admit(
 		return Refused(Result::PayloadTooLarge);
 	if (!Decodes(handler->second, payload))
 		return Refused(Result::MalformedPayload);
-	if (sequence != ledger.next)
+	const std::uint64_t next = pLedger ? pLedger->next : kFirstSequence;
+	if (sequence != next)
 		return Refused(Result::SequenceGap);
-	if (ledger.next == kLast || m_order == kLast)
+	if (next == kLast || m_order == kLast)
 		return Refused(Result::SequenceExhausted);
-	if (ledger.next - Done(ledger) >= kPendingPerActor ||
+	if ((pLedger && next - Done(*pLedger) >= kPendingPerActor) ||
 	    world.Commands().Pending().size() >= kQueueCapacity)
 		return Refused(Result::QueueFull);
 
-	Request request{actor.kind, actor.id, sequence, ++m_order, command, version, {}};
+	Request request{actor.kind, actor.id, sequence, m_order + 1, command, version, {}};
 	request.payload.reserve(payload.size());
 	for (const std::byte byte : payload)
 		request.payload.push_back(std::to_integer<std::uint8_t>(byte));
 	world.Commands().Push(std::move(request));
-	++m_actors.try_emplace({actor.kind, actor.id}, fresh).first->second.next;
+	++m_order;
+	++LedgerOf(actor.kind, actor.id).next;
 	return {Receipt::Status::Queued, Result::Succeeded, m_order};
 }
 
@@ -250,7 +256,7 @@ std::vector<Registered> Requests::Commands() const
 std::uint64_t Requests::NextSequence(const Actor &actor) const
 {
 	const auto known = m_actors.find({actor.kind, actor.id});
-	return known == m_actors.end() ? 1 : known->second.next;
+	return known == m_actors.end() ? kFirstSequence : known->second.next;
 }
 
 
@@ -263,11 +269,7 @@ const Completed *Requests::Outcome(const Actor &actor, std::uint64_t sequence) c
 
 void Requests::Execute(Jettison::Sim::SimWorld &world, const Request &request)
 {
-	ActorLedger &ledger =
-	    m_actors
-	        .try_emplace(
-	            {request.actorKind, request.actorId}, Fresh(request.actorKind, request.actorId))
-	        .first->second;
+	ActorLedger &ledger = LedgerOf(request.actorKind, request.actorId);
 	const std::uint64_t done = Done(ledger);
 	if (done < ledger.next && request.sequence == done)
 	{

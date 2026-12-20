@@ -6,10 +6,10 @@
 #include <any>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <limits>
 #include <map>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -20,32 +20,49 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/command/Request.h>
-#include <manifest/world/Identities.h>
+
+namespace Manifest::World
+{
+class Identities;
+}
 
 namespace Manifest::Command
 {
-// What admission answers: queued, with its global order; completed, for a retry of one that has
-// run; or refused, with why. Neither is a durable acknowledgement: a server's crash loses what ran
-// since its journal's last flush (Host::Journal), and the request's sequence is then free again.
-struct Receipt
+// A request that has run, kept while it is within its actor's retention.
+struct Completed
 {
-	enum class Status
-	{
-		Queued,
-		Completed,
-		Refused
-	};
+	Request request;
 
-	// Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
-	// (Reflect's ExpectCount).
-	static constexpr std::size_t kStatusCount = 3;
-
-	Status status{Status::Refused};
+	// The clock's step it ran at the start of.
+	std::uint64_t step{0};
 	Result result{Result::Succeeded};
+};
+
+// An actor's first request's sequence.
+inline constexpr std::uint64_t kFirstSequence = 1;
+
+// One actor's progress: every sequence below `next` has been admitted, those from `floor` are
+// completed (oldest first) then pending, and those below `floor` are pruned, refused as too old. The
+// world's queue alone holds the pending requests.
+struct ActorLedger
+{
+	ActorKind kind{ActorKind::Principal};
+	std::string id;
+	std::uint64_t next{kFirstSequence};
+	std::uint64_t floor{kFirstSequence};
+
+	// A deque, as each completion past retention drops the oldest.
+	std::deque<Completed> completed;
+};
+
+// The saved part of Requests.
+struct RequestLedger
+{
+	// The last global order assigned.
 	std::uint64_t order{0};
 
-	// For a completed request, the step it ran at.
-	std::uint64_t step{0};
+	// In (kind, id) order.
+	std::vector<ActorLedger> actors;
 };
 
 // A request admitted as its actor's next (Requests::Submit): the sequence it was given, and what
@@ -196,6 +213,9 @@ class Requests final : public Jettison::Sim::WorldService
 		std::uint64_t order{0};
 		std::map<Key, ActorLedger> actors;
 	};
+
+	// The actor's ledger, made new at their first request.
+	ActorLedger &LedgerOf(ActorKind kind, const std::string &id);
 
 	void AddHandler(std::string name, Handler handler);
 

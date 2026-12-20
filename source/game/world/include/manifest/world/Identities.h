@@ -2,6 +2,7 @@
 
 #include <entt/entity/registry.hpp>
 
+#include <algorithm>
 #include <any>
 #include <cstdint>
 #include <functional>
@@ -41,6 +42,21 @@ struct IdentityCounters
 
 // The n of an ID Issue gives the kind, "<Kind>n"; none for any other ID.
 std::optional<std::uint64_t> IssuedNumber(Kind kind, std::string_view id);
+
+// The entities with the component, in the order of their issued IDs' numbers.
+template <typename T>
+std::vector<entt::entity> InIssuedOrder(const entt::registry &registry, Kind kind, auto idOf)
+{
+	std::vector<std::pair<std::uint64_t, entt::entity>> ordered;
+	for (const auto [entity, each] : registry.view<const T>().each())
+		ordered.emplace_back(IssuedNumber(kind, idOf(entity, each)).value_or(0), entity);
+	std::ranges::sort(ordered);
+	std::vector<entt::entity> entities;
+	entities.reserve(ordered.size());
+	for (const auto &[number, entity] : ordered)
+		entities.push_back(entity);
+	return entities;
+}
 
 // The hosted world's names: the lookup from a kind and ID to its entity, and the counters new IDs
 // come from. The counters are saved; the lookup is derived from the entities' Identity components

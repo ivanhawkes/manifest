@@ -760,7 +760,7 @@ void Advance(SimWorld &world, const ExpeditionRules &rules)
 	const auto idOf = [&](entt::entity entity, const World::Expedition &)
 	{ return registry.get<const World::Identity>(entity).id; };
 	for (const entt::entity project :
-	     InIssuedOrder<World::Expedition>(registry, Kind::Expedition, idOf))
+	     World::InIssuedOrder<World::Expedition>(registry, Kind::Expedition, idOf))
 	{
 		const World::Expedition &expedition = registry.get<const World::Expedition>(project);
 		if (expedition.phase == ExpeditionPhase::InFlight &&

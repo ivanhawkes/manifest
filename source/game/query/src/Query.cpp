@@ -18,6 +18,24 @@ template <typename T> std::optional<T> Copied(const T *pValue)
 {
 	return pValue ? std::optional<T>{*pValue} : std::nullopt;
 }
+
+
+// A view of each of the kind's projects, in the order they were issued, with the goods delivered to it
+// so far.
+template <typename Project, typename View>
+void AppendProjects(const entt::registry &registry, World::Kind kind, std::vector<View> &views)
+{
+	const auto idOf =
+	    [&registry](entt::entity entity, const Project & /*project*/) -> const std::string &
+	{ return registry.get<const World::Identity>(entity).id; };
+	for (const entt::entity entity : World::InIssuedOrder<Project>(registry, kind, idOf))
+	{
+		const Project &project = registry.get<const Project>(entity);
+		View &view = views.emplace_back(idOf(entity, project), project);
+		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
+			view.delivered = pStock->holdings;
+	}
+}
 } // namespace
 
 
@@ -227,36 +245,9 @@ Snapshot Observe(
 		    {identity.id, deposits, pConcession ? *pConcession : World::Concession{}});
 	}
 	std::ranges::sort(snapshot.deposits, {}, &DepositsView::regionId);
-	for (const auto &[entity, identity, extraction] :
-	     registry.view<const World::Identity, const World::Extraction>().each())
-	{
-		ExtractionView &view = snapshot.extractions.emplace_back(identity.id, extraction);
-		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
-			view.delivered = pStock->holdings;
-	}
-	std::ranges::sort(
-	    snapshot.extractions, {}, [](const ExtractionView &view)
-	    { return World::IssuedNumber(World::Kind::Extraction, view.extractionId).value_or(0); });
-	for (const auto &[entity, identity, colony] :
-	     registry.view<const World::Identity, const World::Colony>().each())
-	{
-		ColonyView &view = snapshot.colonies.emplace_back(identity.id, colony);
-		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
-			view.delivered = pStock->holdings;
-	}
-	std::ranges::sort(
-	    snapshot.colonies, {}, [](const ColonyView &view)
-	    { return World::IssuedNumber(World::Kind::Colony, view.colonyId).value_or(0); });
-	for (const auto &[entity, identity, expedition] :
-	     registry.view<const World::Identity, const World::Expedition>().each())
-	{
-		ExpeditionView &view = snapshot.expeditions.emplace_back(identity.id, expedition);
-		if (const auto *pStock = registry.try_get<const World::Stock>(entity))
-			view.delivered = pStock->holdings;
-	}
-	std::ranges::sort(
-	    snapshot.expeditions, {}, [](const ExpeditionView &view)
-	    { return World::IssuedNumber(World::Kind::Expedition, view.expeditionId).value_or(0); });
+	AppendProjects<World::Extraction>(registry, World::Kind::Extraction, snapshot.extractions);
+	AppendProjects<World::Colony>(registry, World::Kind::Colony, snapshot.colonies);
+	AppendProjects<World::Expedition>(registry, World::Kind::Expedition, snapshot.expeditions);
 
 	std::set<std::string_view> bidOn;
 	for (const CompanyView &company : snapshot.companies)

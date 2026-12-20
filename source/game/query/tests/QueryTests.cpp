@@ -367,3 +367,36 @@ TEST_CASE("A view's holding and cargo are read by venue and item, 0 for none")
 	CHECK(Aboard(ship, "ItemB") == 5);
 	CHECK(Aboard(ship, "ItemC") == 0);
 }
+
+
+TEST_CASE("A frontier's projects are seen in the order they were issued, with the goods they hold")
+{
+	Hosted hosted{"trading"};
+	entt::registry &registry = hosted.world.Registry();
+	const std::vector<World::Holding> held{{"VenueKaupangr", "ItemCopper", 3, 0}};
+	for (const std::string number : {"10", "2"})
+	{
+		const auto create = [&](Kind kind, const std::string &name)
+		{
+			const entt::entity entity = hosted.identities.MustCreate(registry, kind, name + number);
+			if (number == "2")
+				registry.emplace<World::Stock>(entity).holdings = held;
+			return entity;
+		};
+		registry.emplace<World::Extraction>(create(Kind::Extraction, "Extraction"));
+		registry.emplace<World::Colony>(create(Kind::Colony, "Colony"));
+		registry.emplace<World::Expedition>(create(Kind::Expedition, "Expedition"));
+	}
+	const Snapshot seen = hosted.Observe(kAda);
+	const auto check = [&held](const auto &views, auto id, const std::string &name)
+	{
+		REQUIRE(views.size() == 2);
+		CHECK(views[0].*id == name + "2");
+		CHECK(views[0].delivered == held);
+		CHECK(views[1].*id == name + "10");
+		CHECK(views[1].delivered.empty());
+	};
+	check(seen.extractions, &ExtractionView::extractionId, "Extraction");
+	check(seen.colonies, &ColonyView::colonyId, "Colony");
+	check(seen.expeditions, &ExpeditionView::expeditionId, "Expedition");
+}

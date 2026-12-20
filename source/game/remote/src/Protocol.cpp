@@ -22,17 +22,6 @@ void RegisterTypes()
 		Travel::RegisterTypes();
 		using namespace Jettison::Reflect;
 		constexpr Attribute kSaved = Attribute::Saved;
-		using Status = Command::Receipt::Status;
-		RegisterEnum<Status>("Manifest.Command.ReceiptStatus")
-		    .Value<Status::Queued>("Queued")
-		    .Value<Status::Completed>("Completed")
-		    .Value<Status::Refused>("Refused")
-		    .ExpectCount(Command::Receipt::kStatusCount);
-		RegisterType<Command::Receipt>("Manifest.Command.Receipt")
-		    .Field<&Command::Receipt::status>("status", kSaved)
-		    .Field<&Command::Receipt::result>("result", kSaved)
-		    .Field<&Command::Receipt::order>("order", kSaved)
-		    .Field<&Command::Receipt::step>("step", kSaved);
 		RegisterType<Query::ShipView>("Manifest.Query.ShipView")
 		    .Field<&Query::ShipView::shipId>("shipId", kSaved)
 		    .Field<&Query::ShipView::displayName>("displayName", kSaved)

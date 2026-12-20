@@ -9,6 +9,8 @@ The first fix belongs in the console, where the list of freight open for bids al
 
 ### 5. [bug] [medium] The console lists cancelled and awarded freight as bidding opportunities
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/query/src/Query.cpp:279` (`Observe`) and
   `source/tools/console/ManifestConsole.cpp:557` (`DescribeFreightAt`), `:1262` and `:2611`.
 - **Now:** D-179 gives the shipper and carrier their contracts in any retained state. The console
@@ -24,6 +26,8 @@ The first fix belongs in the console, where the list of freight open for bids al
 - **Effort:** small, in the console and its existing test.
 
 ### 6. [tests] [medium] Freight visibility tests miss an unrelated player and a bidder who stops watching
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/query/src/Query.cpp:261` and `:283` (`Observe`),
   `source/apps/client/tests/ClientModelTests.cpp:2359`, `:2388` and `:2436`, and
@@ -41,6 +45,8 @@ The first fix belongs in the console, where the list of freight open for bids al
 - **Effort:** small, using the existing client fixture and direct calls to `Observe`.
 
 ### 7. [dry] [medium] Three project views repeat the same stock copy and issue ordering
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/query/src/Query.cpp:230`, `:240` and `:250` (`Observe`) and
   `source/game/company/src/Ports.h:65` (`InIssuedOrder`).

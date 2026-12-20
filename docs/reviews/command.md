@@ -9,6 +9,8 @@ The priority is to make a new command result fail at registration if its saved n
 
 ### 5. [dry] [medium] The result count and its test can both miss a new result
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/command/include/manifest/command/Request.h:94` and `:99` (`Result`,
   `kResultCount`), `source/game/command/src/Request.cpp:17` (`RegisterTypes`) and
   `source/game/command/tests/CommandTests.cpp:658` (result round trip).
@@ -27,6 +29,8 @@ The priority is to make a new command result fail at registration if its saved n
 
 ### 6. [speed] [medium] Every accepted request builds two unused ledgers for a returning actor
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/command/src/Requests.cpp:37`, `:147` and `:264` (`Fresh`, `Admit`,
   `Execute`), and `source/game/command/include/manifest/command/Request.h:153` (`completed`).
 - **Now:** Admission constructs a fresh actor ledger even when the lookup finds one. Execution
@@ -43,6 +47,8 @@ The priority is to make a new command result fail at registration if its saved n
 - **Effort:** small, in the actor lookup and first insertion paths.
 
 ### 7. [structure] [medium] Receipt consumers pull in the hosted-world service
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/command/include/manifest/command/Requests.h:23` and `:30`
   (`Identities.h`, `Receipt`), `source/game/remote/include/manifest/remote/Protocol.h:19` and

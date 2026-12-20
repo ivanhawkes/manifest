@@ -658,6 +658,10 @@ TEST_CASE("An act runs the handler at once, with no sequence, ledger or recordin
 TEST_CASE("A ledger holding every result saves and loads, each result by its name")
 {
 	RegisterTestTypes();
+	for (int value = 0; value < static_cast<int>(ActorKind::Count); ++value)
+		CHECK_FALSE(Jettison::Reflect::EnumName(static_cast<ActorKind>(value)).empty());
+	for (int value = 0; value < static_cast<int>(Status::Count); ++value)
+		CHECK_FALSE(Jettison::Reflect::EnumName(static_cast<Status>(value)).empty());
 	ActorLedger ledger = Ledger("Ada", 1, 1);
 	for (int value = 0; value < static_cast<int>(Result::Count); ++value)
 	{

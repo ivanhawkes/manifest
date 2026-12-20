@@ -16,7 +16,7 @@
 #include <jettison/physics/Components.h>
 #include <jettison/sim/Snapshot.h>
 
-#include <manifest/command/Requests.h>
+#include <manifest/command/Request.h>
 #include <manifest/remote/Tokens.h>
 
 namespace Manifest::Remote

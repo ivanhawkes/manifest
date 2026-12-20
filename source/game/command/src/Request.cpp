@@ -1,5 +1,7 @@
 #include <manifest/command/Request.h>
 
+#include <manifest/command/Requests.h>
+
 #include <jettison/reflect/Reflect.h>
 
 #include <manifest/world/State.h>
@@ -66,7 +68,18 @@ void RegisterTypes()
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")
 		    .Value<ActorKind::Administrator>("Administrator")
-		    .ExpectCount(kActorKindCount);
+		    .ExpectCount(static_cast<std::size_t>(ActorKind::Count));
+		using Status = Receipt::Status;
+		RegisterEnum<Status>("Manifest.Command.ReceiptStatus")
+		    .Value<Status::Queued>("Queued")
+		    .Value<Status::Completed>("Completed")
+		    .Value<Status::Refused>("Refused")
+		    .ExpectCount(static_cast<std::size_t>(Status::Count));
+		RegisterType<Receipt>("Manifest.Command.Receipt")
+		    .Field<&Receipt::status>("status", kSaved)
+		    .Field<&Receipt::result>("result", kSaved)
+		    .Field<&Receipt::order>("order", kSaved)
+		    .Field<&Receipt::step>("step", kSaved);
 		RegisterType<Request>("Manifest.Command.Request")
 		    .Field<&Request::actorKind>("actorKind", kSaved)
 		    .Field<&Request::actorId>("actorId", kSaved)

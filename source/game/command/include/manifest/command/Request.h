@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <string>
 #include <vector>
 
@@ -102,11 +101,11 @@ enum class ActorKind
 	// A player, by their Principal's ID, which must exist in the world.
 	Principal,
 	// The host itself, with the administrative capability. Only a trusted caller makes one.
-	Administrator
-};
+	Administrator,
 
-// Raised with each enumerator added: its registration refuses fewer names (Reflect's ExpectCount).
-inline constexpr std::size_t kActorKindCount = 2;
+	// Not a kind: the number of them, as Result's.
+	Count
+};
 
 // Who sends a request, as the trusted local harness resolved it. Never read from a payload.
 struct Actor
@@ -129,38 +128,27 @@ struct Request
 	std::vector<std::uint8_t> payload;
 };
 
-// A request that has run, kept while it is within its actor's retention.
-struct Completed
+// What admission answers: queued, with its global order; completed, for a retry of one that has
+// run; or refused, with why. Neither is a durable acknowledgement: a server's crash loses what ran
+// since its journal's last flush (Host::Journal), and the request's sequence is then free again.
+struct Receipt
 {
-	Request request;
+	enum class Status
+	{
+		Queued,
+		Completed,
+		Refused,
 
-	// The clock's step it ran at the start of.
-	std::uint64_t step{0};
+		// Not a status: the number of them, as Result's.
+		Count
+	};
+
+	Status status{Status::Refused};
 	Result result{Result::Succeeded};
-};
-
-// One actor's progress: every sequence below `next` has been admitted, those from `floor` are
-// completed (oldest first) then pending, and those below `floor` are pruned, refused as too old. The
-// world's queue alone holds the pending requests.
-struct ActorLedger
-{
-	ActorKind kind{ActorKind::Principal};
-	std::string id;
-	std::uint64_t next{1};
-	std::uint64_t floor{1};
-
-	// A deque, as each completion past retention drops the oldest.
-	std::deque<Completed> completed;
-};
-
-// The saved part of Requests.
-struct RequestLedger
-{
-	// The last global order assigned.
 	std::uint64_t order{0};
 
-	// In (kind, id) order.
-	std::vector<ActorLedger> actors;
+	// For a completed request, the step it ran at.
+	std::uint64_t step{0};
 };
 
 // A command as it is registered: what a world's identity holds a build to (D-111).

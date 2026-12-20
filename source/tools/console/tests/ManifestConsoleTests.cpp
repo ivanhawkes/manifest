@@ -1251,12 +1251,14 @@ TEST_CASE("Manifest console: a carrier withdraws its bid, and a shipper cancels 
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Withdraw: Succeeded");
 	CHECK(Execute(session, "observe Bea").text.find("sealed bid") == std::string::npos);
 
-	// Only its shipper cancels it, and the goods come back.
+	// Only its shipper cancels it, and the goods come back. The venue's list is of what is open alone.
+	MANIFEST_CHECK_CONTAINS(Execute(session, "freight list VenueKaupangr").text, "Freight1");
 	Execute(session, "freight cancel Bea Freight1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Cancel: NotAuthorised");
 	Execute(session, "freight cancel Ada Freight1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Freight.Cancel: Succeeded");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", Cancelled, published at step ");
+	CHECK(Execute(session, "freight list VenueKaupangr").text == "No freight at VenueKaupangr.");
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "observe Ada").text, "at VenueKaupangr: ItemFurs 2 totes available");
 	Execute(session, "freight abandon Bea Freight1");

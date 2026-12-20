@@ -628,12 +628,14 @@ std::string DescribeWatched(const Query::Snapshot &snapshot)
 }
 
 
-// The freight contracts the snapshot holds that start at the venue its actor watches.
+// The freight contracts open for bids at the venue the snapshot's actor watches: of the rest it holds,
+// the actor's own, observe shows every one.
 std::string DescribeFreightAt(const Query::Snapshot &snapshot)
 {
 	std::string contracts;
 	for (const Query::FreightView &view : snapshot.freight)
-		if (view.freight.originId == snapshot.tendersAt)
+		if (view.freight.originId == snapshot.tendersAt &&
+		    view.freight.state == World::TenderState::Open)
 			contracts += Describe(view);
 	return contracts.empty() ? std::format("No freight at {}.", snapshot.tendersAt)
 	                         : std::format("freight at {}:{}", snapshot.tendersAt, contracts);
@@ -2671,6 +2673,7 @@ std::vector<std::string> ManifestConsole::Poll()
 				        "Request {} refused: {}.", reply.sequence,
 				        Jettison::Reflect::EnumName(receipt.result)));
 				break;
+			case Command::Receipt::Status::Count: break;
 		}
 		m_outbox.Hear(reply);
 	}
