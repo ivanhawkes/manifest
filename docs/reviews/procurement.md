@@ -1,81 +1,80 @@
-# Review: area 02, the `procurement` module
+# Review: procurement
 
-Reviewed at `0b4034c`, 2026-12-12, by the local model (pi), whole module. A review of
-`source/game/procurement` (include/, src/, tests/), its callers, and the documents it owns.
+Reviewed at `40a81d22`, 2026-12-20, by Astra 6.3 at medium effort.
 
-The module is in very good shape: the money paths conserve credits (every transfer is checked
-before anything is written, and the tests assert the treasury to the credit), determinism is held
-by byte-equality tests across stepping and passing, and every refusal order in the header matches
-the code. One document misleads: the `kTenders` header comment contradicts the lotting the AI
-issuer actually does for `lotCredits` projects, which `docs/governance.md` documents correctly.
+The suite covers partial payments, defaults and recovery well. The first change should be to run
+projects in the promised entity order so that storage layout cannot decide when work starts.
 
 ## Findings
 
-### F1 [minor] [confirmed] The `kTenders` header comment contradicts the lotting loop for `lotCredits` projects
+### 2. [bug] [medium] Storage order decides whether a ready successor works on the same step
 
-- Where: `source/game/procurement/include/manifest/procurement/Procurement.h:171-173` (the
-  `kTenders` comment); the code it misdescribes is
-  `source/game/procurement/src/Procurement.cpp:1053` and `:1093` (`Issue`'s `tendered` lambda).
-- Code:
-  ```
-  // project still needs, in the project's order, with no tender open for it, is tendered, the totes still
-  // needed at the tender price (Trade::Pricer) times one and the project's priorityPremium
-  ```
-  against
-  ```
-  if (totes == 0 || (open && plan.lotCredits == 0))
-      return false;
-  ...
-  for (const Content::ItemTotes &input : plan.inputs)
-      while (tendered(input) && plan.lotCredits > 0) {}
-  ```
-- Why: for a project with `lotCredits` — every shipped rank project has `lotCredits: 45000`
-  (`data/tuning/balance.yaml:414` ff) — the issuer tenders in lots of about `lotCredits` and
-  issues further tenders for the same item while an open tender stands (`open` only stops it when
-  `lotCredits == 0`), so several live tenders per item are published in one step and the totes are
-  the lot's, not all that is still needed. The header says the opposite ("with no tender open for
-  it", "the totes still needed"). `docs/governance.md:316` states the lotting correctly, so the
-  module's own header — the contract a reader meets first — is the one untrue. The behaviour itself
-  is tested ("An AI-run region develops its skills rank by rank" expects two one-tote tenders for
-  one two-tote input); only the comment is wrong.
-- Verified: read both files in full; `rg -n "with no tender open for it"` finds the header line
-  172 and no other; `rg -n "open && plan.lotCredits == 0"` finds `Procurement.cpp:1053`; the
-  procurement suite passes, including the two-tender case.
-**Fixed 2026-12-12** (the `kTenders` comment now states the lotting of a project with `lotCredits`,
-9622b3f).
+- **Where:** `source/game/procurement/src/Procurement.cpp:240` (`Work`), `:269` (call to `Advance`)
+  and `:1040` (`Enqueue`).
+- **Now:** A cancelled project keeps its goods and its entity. Queue it behind another project with
+  all its inputs already delivered. When the head finishes, it promotes the successor inside the
+  EnTT traversal. If the view has yet to visit the successor, it consumes the goods and works a step.
+  If the view has passed it, it waits. That breaks the entity order promised in
+  `docs/governance.md:441` and the simulation rule against letting storage order decide an outcome.
+- **Better:** Visit projects in `Jettison::Sim::InEntityOrder<World::Project, World::Stock>` order.
+  Read the phase on each visit. Test a stocked successor on both sides of the head in entity order,
+  checking its stock and work count on the exact step the head finishes.
+- **Checked:** Traced the requeue path in `source/game/procurement/tests/ProcurementTests.cpp:1748`.
+  The successor at `:1767` lacks its inputs, so it must wait in either order. The SDK provides the
+  ordered traversal in `source/engine/sim/include/jettison/sim/Order.h:21`.
+- **Effort:** Small, in project stepping and the queue test.
 
-## What I tried that held
+### 3. [bug] [medium] A standing policy can reject a bid whose bond it can afford
 
-- The suite passes: `ctest -R '^procurement$'` after an incremental build (28 s, 100%).
-- clang-tidy on `src/Procurement.cpp` alone: no warnings in the module's code.
-- `Prune` keeps the newest `keptClosed` closed tenders and drops the oldest: the tuple sorts
-  ascending by `(closed, id, entity)` and `resize` discards the tail, so the destroyed set is the
-  oldest — as documented and as the bounded-tenders test pins (`keptClosed: 16`, 17 closed keeps
-  2..17).
-- The award tie-break `(score, step, order, companyId, total, entity)` matches the document: one
-  bid per company per tender (`BidId` is tender and company), so the total never decides, and
-  "Equal totals accepted in one step and order go to the company of the lower ID" tests it.
-- Influence: charged once at acceptance, never refunded, bounded by `kMaxCredits` against what the
-  bid already holds, refused after every other check, and worth nothing at award in a region a
-  player directs (`AiRun` false, corruption 0) — header order, D-157 and the three influence tests
-  agree.
-- The money paths conserve credits: `Delivers` computes `paid` and the closing bond and checks both
-  against the supplier's room before writing anything; `Settle` splits the bond forfeit down and
-  the rest up; `Close` returns the tender account's remainder; the tests assert the public account
-  to the credit through award, delivery, default and abandon.
-- `Issue`'s lot loop terminates: every iteration that returns true publishes a tender of at least
-  one tote, `StillNeeded` drops by it, and `Check`'s `maxOpenTenders` bounds the rest.
-- Refusal orders in `Publishes`, `Bids` and `Delivers` match the header enumerations line for line.
-- The D-147 bound `budget - offered > (mostBudgetTimes - 1) * offered` is exactly `budget >
-  mostBudgetTimes * offered`; the treasury-emptied-into-one-tote test pins it.
-- `Work`/`WorkSkip` byte-equality across stepping and passing, and the save/load equivalence tests,
-  all pass; the load checks (`Unplanned` here, `Broken` in world) reject the corrupted saves the
-  tests throw at them.
-- `kScoreVersion` has no code consumer, but its versioning is a settled L02/D-157 decision
-  ("Versioned: the score's terms are `Procurement::kScoreVersion's"), so it is not reported.
-- Callers: policy uses `kBid`/`kDeliver`, the console all nine commands, the app and fixtures
-  `kQueue`/`kSetDevelopment`/`Steps`; nothing in the public surface is uncalled.
+- **Where:** `source/game/policy/src/Policy.cpp:1473` (`BidOnTender`),
+  `source/game/procurement/src/Procurement.cpp:570,1412` and
+  `source/game/procurement/src/Freight.cpp:70,654` (both copies of `BondOf` and rate conversion).
+- **Now:** The policy rounds a floating-point product up. Both awards convert the rate to basis
+  points first and round the integer calculation up. At 7% on 100 credits the policy budgets eight
+  credits and the award takes seven. A company with exactly enough for supplies and the bond skips
+  the bid.
+- **Better:** Give procurement one bond calculation shared by policy and both awards. Use the awards'
+  basis points and integer rounding throughout. Test the policy at the exact funding threshold and
+  one credit below it, then check what the winner actually pays.
+- **Checked:** Evaluated `100 * 0.07` in binary64 (7.000000000000001) and the equivalent 700 basis
+  points (seven credits). The rate is valid under `source/game/content/src/Content.cpp:1356`.
+  The shipped rate is 10% (`data/tuning/balance.yaml:576`). The example is an arithmetic check.
+- **Effort:** Small, across procurement, policy and their tests.
 
-## Verdict
+### 4. [dry] [medium] Freight and tenders implement the same sealed auction twice
 
-approve
+- **Where:** In `source/game/procurement/src/Procurement.cpp` and `source/game/procurement/src/Freight.cpp`
+  respectively, `Bids` at 710 and 368, `Withdraws` at 774 and 411, and `AwardAt` at 591 and 220.
+- **Now:** Both manage the same `World::Bid` revisions, limits, acceptance order, tie-breaks and
+  search for a funded winner. Freight then scans every bid again in `DropBids` at line 168.
+  Tenders already retain the matching entities and remove them in ranked order. D-174 gives both
+  auctions the same rules apart from influence.
+- **Better:** Share private functions for checking and recording a bid, withdrawing it and selecting
+  the winner. Pass the score into the ranking step, keep the actual total for the bond and payment,
+  and remove the gathered bids in ranked order. Keep influence charges and issuer refunds with
+  their respective callers.
+- **Checked:** Compared both paths and searched both trees for `PastUnbonded` and `World::BidId`.
+  The two award loops independently choose the same four award reasons.
+- **Effort:** Medium, within procurement. Check replay across simultaneous awards and bid removal.
+
+### 5. [tests] [medium] Award tests let company ID win ahead of acceptance order
+
+- **Where:** `source/game/procurement/tests/ProcurementTests.cpp:967,1187,2344` (equal bids)
+  and `:1004` (equal order).
+- **Now:** Company B bids before C and also sorts first by ID, including when influence ties their
+  scores. The equal-order case checks ID alone. Freight gives the earlier bid to Company3 ahead
+  of Company2, then cancels the post. Moving ID ahead of acceptance time would pass these cases.
+- **Better:** Let the higher ID bid first and win a tie, once across steps and once within a step.
+  Replace that bid at the same price after its rival and check that it now loses. Run the freight
+  tie through award in a separate case so cancellation stays covered.
+- **Checked:** Traced the sort keys at `source/game/procurement/src/Procurement.cpp:610` and
+  `source/game/procurement/src/Freight.cpp:227` against the winners asserted by the suite.
+- **Effort:** Small, in the existing hosted and shipping tests.
+
+## Looked at and sound
+
+The wrapped clang-debug build passed and CTest ran `^procurement$` with 24 jobs, passing in 19.30 s.
+The previous lotting finding is fixed in `Procurement.h:185` and agrees with `Issue` at line 1253.
+Partial deliveries pay the cumulative difference. Default returns the unpaid balance and splits the
+bond on undelivered totes. The suite also checks replay across a pause and a deadline, influence
+charged once on retry, and freight occupying the hold across a save and load.
