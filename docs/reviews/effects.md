@@ -1,74 +1,59 @@
 # Review: effects
 
-Reviewed at `875b53b`, 2026-12-11, by Sol at high effort.
+Reviewed at `40a81d22`, 2026-12-20, by Sol 6.2 at high effort.
 
-The module applies fitted effects in a stable order and keeps the tier arithmetic in `types`. The most
-valuable change is to build the shipped catalogue once and report a broken definition where it is detected.
+The catalogue is built once, reports broken definitions at start-up and agrees with the staged skill tree.
+The most worthwhile change is to make hosted capacity reads evaluate only the stats they need.
 
 ## Findings
 
-### 1. [resilience] [medium] One broken default definition hides every effect and its own error
+### 4. [structure] [medium] Reading one capacity rebuilds every fitted ship stat
 
-- **Where:** `source/game/effects/src/EffectCatalogue.cpp:293` (`Register`), `:350` (`Build`),
-  `:382` (`Validate`) and `:404` (`Default`).
-- **Now:** Adding a duplicate ID or a modifier in the wrong domain produces an error with the effect's ID.
-  `Default` drops that message and returns an empty catalogue. Startup then blames the first skill that
-  looks up any effect in `source/game/content/src/Content.cpp:251` (`CheckSkills`), even when its definition
-  is sound. This breaks the coding standard's rule on dropped errors. Each production caller rebuilds the
-  same definitions, and `Validate` repeats the domain check already done by `Register`.
-- **Better:** Have `Default` return a const reference to a catalogue built once. Throw a start-up error
-  containing the original diagnostic if construction fails. Check each row during insertion, remove the
-  second validation pass and keep construction private. Keep synthetic definitions available inside the
-  suite for checking rejection and modifier order.
-- **Checked:** Traced the production calls in `source/game/content/src/Content.cpp:254`, `:357` and `:406`
-  and `source/game/company/src/Company.cpp:153`. `rg -n 'EffectCatalogue' source ../jettison/source` and a
-  read of the callers found public construction and validation used externally only by the effects suite.
-  The suite checks duplicate IDs directly. The failure in `Default` was traced in source.
-- **Effort:** small, in catalogue construction, the content and company callers and the effects suite.
-- **Fixed 2026-12-11** (the catalogue is built by a constructor that checks each row as it goes in and throws `std::invalid_argument` naming the effect, `Default` returns a reference to one built on first use so start-up reports the row's own error, and `Build`, `Validate` and the public `Register` are gone).
+- **Where:** `source/game/effects/src/ShipStats.cpp:6` (`ShipStats`),
+  `source/game/company/src/Company.cpp:178` and `:214` (`Fits`, `ShipStat`), and
+  `source/game/query/src/Query.cpp:65` and `:69` (ship snapshot).
+- **Now:** Every hold or fuel capacity read checks the fittings, builds a tier map, copies the
+  hull's entire stat map and applies all the modifiers. The caller then reads one value and drops
+  both maps. A ship snapshot does this twice for the same fittings. Standing policies also take
+  this path when finding hold room and planning fuel.
+- **Better:** Give `ShipStats` a way to evaluate the requested stats in place, starting each from
+  its hull value or zero. Have company resolve and check each fitting once per evaluation and
+  pass the resolved effects in sorted effect-ID order. Read both capacities in one evaluation
+  when building the snapshot. Keep the purchase and restore checks, and retain the existing
+  full-stat calculation through the same modifier arithmetic.
+- **Checked:** Traced the reads through `source/game/policy/src/Policy.cpp:336`, `:354` and `:400`
+  and the restore checks in `source/game/world/src/Identities.cpp:604` and `:672`. The repeated
+  work is visible in the call paths. Its runtime cost was not measured. The effects suite pins
+  modifier order, and `source/game/company/tests/CompanyTests.cpp:1069` and `:1103` cover both capacities.
+- **Effort:** medium, across effects evaluation, the company capacity adapter and query.
 
-### 2. [tests] [medium] The tree-to-catalogue test uses a hand-copied list of targets
+### 5. [structure] [medium] Hull content is owned by the stat calculator
 
-- **Where:** `source/test/EffectsIntegrationTests.cpp:43` (`ShippedEffectIds`), `:107`
-  (`ShippedEffectsIn`) and `:142` (`the_shipped_tree_and_the_shipped_catalogue_agree`).
-- **Now:** The case and its domain checks read a list of 54 IDs typed into the test. Removing a skill's
-  effect or retargeting it to another valid ID leaves the assertions testing the old list. The target IDs
-  already live in the catalogue and in `data/skill-tree/{spaceship,shipyards,lanes,survey,habitats,law,`
-  `piracy,trade,services}.yaml`. The actual content check at `source/game/content/src/Content.cpp:267`
-  catches references to missing effects. The claims and domain totals in `docs/sandbox.md:170` describe
-  coverage of the authored tree, which the copied list cannot give.
-- **Better:** Load the staged Manifest mode once in the suite, as `LongHaulTrader` already does at `:22`.
-  Take the unique nonempty `targetEffectID` values from `content.gameMode.skills` and use their looked-up
-  definitions in the domain tests. Compare against the catalogue's construction rows within the test if
-  orphaned catalogue entries are to fail the agreement check too.
-- **Checked:** Compared all three sets with a read-only script. They agree today. The only staged content
-  read in the suite supplies the hull for `ShipStats`. `source/game/content/tests/ContentTests.cpp:588`
-  already exercises the content loader's missing-effect diagnostic.
-- **Effort:** small, in the staged-content fixture, the effects suite and its description in the sandbox.
-- **Fixed 2026-12-11** (the suite loads the staged manifest mode once and takes the target IDs from its skills; the catalogue has no iteration, so orphaned entries stay unchecked).
-
-### 3. [yagni] [medium] Catalogue labels and descriptions duplicate skill content with no reader
-
-- **Where:** `source/game/effects/include/manifest/effects/EffectCatalogue.h:21` (`displayName`,
-  `description`) and `source/game/effects/src/EffectCatalogue.cpp:13` (`MakeEffect`).
-- **Now:** All 54 catalogue entries carry two strings that callers never read. The corresponding skills
-  already carry a name and description in the nine YAML files listed in finding 2. For example, both
-  copies of the forward shield text agree (`source/game/effects/src/EffectCatalogue.cpp:62` and
-  `data/skill-tree/spaceship.yaml:41`), while Outfitting Line and Outfitting Lines differ
-  (`source/game/effects/src/EffectCatalogue.cpp:154` and `data/skill-tree/shipyards.yaml:38`).
-- **Better:** Remove the two fields and their arguments from the catalogue and its test builders. Let the
-  authored skills supply the words and the catalogue supply the effect IDs, domains and modifiers.
-- **Checked:** `rg -n '\bEffectDefinition\b' source ../jettison/source` and a read of the lookup callers
-  found only assignments to the two fields. The open shipyard, fleet and algae upgrade cards use hulls,
-  offers or skills and give these fields no role.
-- **Effort:** small, in the catalogue entries, their type and the effects suite.
-- **Fixed 2026-12-11** (`displayName` and `description` are removed from `EffectDefinition`, `MakeEffect` and the suite's builders).
+- **Where:** `source/game/effects/include/manifest/effects/ShipStats.h:16` and `:30`
+  (`OxygenBank`, `ShipClassSpec`), and `source/game/content/src/Definitions.cpp:123` and `:131`
+  (reflection for `Manifest.OxygenBank` and `Manifest.Hull`).
+- **Now:** The calculator takes a base stat map and fitted tiers. Its public header also owns
+  the hull's authored name, mass, drive and life support, plus the installed oxygen tanks.
+  Content includes the calculator and catalogue to expose hull records, and fills in the
+  installed tanks when it loads them. Changes to hull content therefore spill into the effects
+  interface even when they leave stat evaluation alone.
+- **Better:** Put the two records with the other content definitions, beside the oxygen tank
+  and drive definitions. Keep the reflected type names, authored keys and derived tank handling.
+  Leave `ShipStats.h` with the evaluation API and its stat types, with a forward declaration
+  for the catalogue if it remains a parameter.
+- **Checked:** Traced `ContentSet::hulls` in `source/game/content/include/manifest/content/Content.h:71`
+  and the tank derivation in `source/game/content/src/Content.cpp:2180`. Searched both source trees
+  for `ShipClassSpec`, `OxygenBank` and `ShipStats.h`. The calculator uses neither record, and
+  the upcoming shipyard and fleet work (L48 and L66) consumes hull content.
+- **Effort:** small, in the headers, reflection and callers naming the records.
 
 ## Looked at and sound
 
-- The locked `clang-debug` build and `effects` suite passed at 24 test jobs. The suite ran three cases
-  and 510 assertions.
-- `ShipStats` applies effects in sorted ID order, and its suite distinguishes multiply-then-add from the
-  reverse order on the same stat. The Debug build uses `-ffp-contract=off` for the modifier arithmetic.
-- The hosted fitting path checks the effect domain, slot and prerequisites before applying a purchased tier.
-  The company tests cover both shipped offers, including the fuel magazine and the stock already aboard.
+- The locked `clang-debug` build passed. The locked `effects` suite passed at 24 CTest jobs,
+  with three cases and 502 assertions.
+- The previous three findings are fixed. The default catalogue retains the original construction
+  diagnostic, the test gets target IDs from the staged tree, and the duplicate effect text is gone.
+- The order test distinguishes multiply-then-add from the reverse, and the Debug compile
+  database disables floating-point contraction in both the evaluator and modifier arithmetic.
+- The hosted fitting path checks the domain, hull slot, prerequisites and exclusive group.
+  The hold and fuel tests cover the two shipped upgrades, including the fuel already aboard.
