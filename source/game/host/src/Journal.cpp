@@ -306,6 +306,21 @@ void RemoveBelow(const std::filesystem::path &directory, std::uint64_t bound)
 		}
 	}
 }
+
+
+// The catalogue first, so one cut off part-way is no backup. One that will not go is reported, and is
+// tried again with the next.
+void RemoveBackup(const std::filesystem::path &backup)
+{
+	std::error_code error;
+	std::filesystem::remove(backup / kCatalogueName, error);
+	if (!error)
+		std::filesystem::remove_all(backup, error);
+	if (error)
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Warning, kJournal, "the backup {} was not removed: {}",
+		    backup.string(), error.message());
+}
 } // namespace
 
 
@@ -369,19 +384,28 @@ Journal::Journal(
 }
 
 
-void Journal::Recover(Jettison::Sim::SimWorld &world) const
+void Journal::Recover(Jettison::Sim::SimWorld &world)
 {
 	std::uint64_t after = 0;
 	std::uint64_t previous = 0;
 	Jettison::Script::ScriptStore store;
-	const std::vector<Kept> &snapshots = m_catalogue.snapshots;
-	for (auto kept = snapshots.rbegin(); kept != snapshots.rend(); ++kept)
+
+	// Once two snapshots are kept the first batch is gone, and past the older there is nowhere to
+	// start from.
+	const bool pruned =
+	    m_catalogue.head > 0 && !std::filesystem::exists(Numbered(m_root, kJournalName, 1));
+
+	// One that does not load leaves the catalogue: the next written is then kept beside one that did,
+	// and what that one needs is not pruned.
+	std::vector<Kept> &snapshots = m_catalogue.snapshots;
+	for (; !snapshots.empty(); snapshots.pop_back())
 	{
-		const std::filesystem::path path = Numbered(m_root, kSnapshotsName, kept->batch);
+		const Kept &kept = snapshots.back();
+		const std::filesystem::path path = Numbered(m_root, kSnapshotsName, kept.batch);
 		try
 		{
 			const Contents snapshot = ReadFile(path, kMaxSnapshotBytes);
-			if (snapshot.checksum != kept->snapshot)
+			if (snapshot.checksum != kept.snapshot)
 				throw std::runtime_error{
 				    std::format("{} is not the snapshot the catalogue names", path.string())};
 			const Jettison::Sim::SaveGame save = Jettison::Sim::SaveGame::Read(snapshot.bytes);
@@ -391,15 +415,13 @@ void Journal::Recover(Jettison::Sim::SimWorld &world) const
 			                                         : Jettison::Script::ScriptStore{};
 			world.Load(save.world);
 			store = std::move(keys);
-			after = kept->batch;
-			previous = kept->batchId;
+			after = kept.batch;
+			previous = kept.batchId;
 			break;
 		}
 		catch (const std::runtime_error &problem)
 		{
-			// Every batch since the older snapshot is kept, and every batch of a world that has not
-			// yet two; past those there is nowhere to start from.
-			if (std::next(kept) == snapshots.rend() && snapshots.size() == kKeptSnapshots)
+			if (pruned && snapshots.size() == 1)
 				throw;
 			Jettison::Core::Log(
 			    Jettison::Core::Severity::Warning, kJournal, "{}; starting from before it",
@@ -460,7 +482,8 @@ void Journal::Expect(const Jettison::Sim::SimWorld &world) const
 
 
 void Journal::Advance(
-    Jettison::Sim::SimWorld &world, std::uint64_t steps, const std::function<void()> &beforeFlush)
+    Jettison::Sim::SimWorld &world, std::uint64_t steps, const std::function<void()> &beforeFlush,
+    const std::function<void()> &afterRun)
 {
 	Expect(world);
 	const std::uint64_t until = m_at + steps;
@@ -485,6 +508,8 @@ void Journal::Advance(
 		}
 		ForwardTo(world, std::clamp(due, m_at + 1, until));
 		m_at = world.Clock().Step();
+		if (afterRun)
+			afterRun();
 		if (m_at - m_catalogue.step >= m_cadence.flushSteps || m_ran.size() >= kMaxBatchRequests)
 			Flush();
 		if (m_at - snapshot >= m_cadence.snapshotSteps)
@@ -549,11 +574,11 @@ void Journal::Snapshot(Jettison::Sim::SimWorld &world)
 }
 
 
-void Journal::Stop(Jettison::Sim::SimWorld &world)
+void Journal::Stop(Jettison::Sim::SimWorld &world, const std::function<void()> &afterRun)
 {
 	Expect(world);
 	if (!world.Commands().Pending().empty())
-		Advance(world, 1);
+		Advance(world, 1, {}, afterRun);
 	if (m_catalogue.snapshots.empty() || m_catalogue.snapshots.back().step != m_at)
 		Snapshot(world);
 }
@@ -586,13 +611,44 @@ void Journal::Backup(std::span<const std::byte> snapshot) const
 {
 	if (m_storage.backups.empty())
 		return;
+	// Numbered as they are made and not by batch, which a world restored from an older backup comes to
+	// again: no backup is written over another, and the newest made are the ones kept.
 	const std::string prefix = m_catalogue.world + ".";
-	const std::string name = std::format("{}{:020}", prefix, m_catalogue.head);
-	const std::filesystem::path into = m_storage.backups / name;
+	std::uint64_t last = 0;
+	std::vector<std::filesystem::path> complete;
+	bool known = true;
 	try
 	{
-		// One cut off at this batch before, which no catalogue names.
-		std::filesystem::remove_all(into);
+		MakePrivateDirectories(m_storage.backups);
+		for (const std::filesystem::directory_entry &entry :
+		     std::filesystem::directory_iterator{m_storage.backups})
+		{
+			const std::string found = entry.path().filename().string();
+			if (!found.starts_with(prefix))
+				continue;
+			const auto number = Jettison::Core::ParseNumber<std::uint64_t>(
+			    std::string_view{found}.substr(prefix.size()));
+			if (!number)
+				continue;
+			last = std::max(last, *number);
+
+			// One with no catalogue was cut off as it was written, and goes.
+			std::error_code error;
+			if (std::filesystem::exists(entry.path() / kCatalogueName, error))
+				complete.push_back(entry.path());
+			else if (!error)
+				RemoveBackup(entry.path());
+			else
+			{
+				known = false;
+				Jettison::Core::Log(
+				    Jettison::Core::Severity::Warning, kJournal,
+				    "the backup {} cannot be read, and no complete one is removed until it can: {}",
+				    entry.path().string(), error.message());
+			}
+		}
+		const std::filesystem::path into =
+		    m_storage.backups / std::format("{}{:020}", prefix, last + 1);
 		const Kept &kept = m_catalogue.snapshots.back();
 		const Catalogue alone{
 		    m_catalogue.world, m_catalogue.head, m_catalogue.headId, m_catalogue.step, {kept}};
@@ -605,36 +661,18 @@ void Journal::Backup(std::span<const std::byte> snapshot) const
 	{
 		// The world's own files are whole: a backup that failed costs the server nothing but itself.
 		Jettison::Core::Log(
-		    Jettison::Core::Severity::Error, kJournal, "the backup {} was not made: {}", into.string(),
-		    problem.what());
+		    Jettison::Core::Severity::Error, kJournal, "the backup of batch {} in {} was not made: {}",
+		    m_catalogue.head, m_storage.backups.string(), problem.what());
 		return;
 	}
+	if (!known)
+		return;
 
-	// The world's backups but this one: one with no catalogue is one cut off, and goes; of the rest,
-	// the newest are kept with it. Names sort as their batches do.
-	std::vector<std::filesystem::path> complete;
-	std::error_code error;
-	for (std::filesystem::directory_iterator entry{m_storage.backups, error}, end;
-	     !error && entry != end; entry.increment(error))
-	{
-		const std::string found = entry->path().filename().string();
-		if (found == name || !found.starts_with(prefix))
-			continue;
-		if (!Jettison::Core::ParseNumber<std::uint64_t>(std::string_view{found}.substr(prefix.size())))
-			continue;
-		std::error_code ignored;
-		if (std::filesystem::exists(entry->path() / kCatalogueName, ignored))
-			complete.push_back(entry->path());
-		else
-			std::filesystem::remove_all(entry->path(), ignored);
-	}
+	// The newest are kept with it. Names sort as they were made.
 	std::ranges::sort(complete);
 	const std::size_t others = m_storage.kept == 0 ? 0 : m_storage.kept - 1;
 	for (std::size_t index = 0; index + others < complete.size(); ++index)
-	{
-		std::error_code ignored;
-		std::filesystem::remove_all(complete[index], ignored);
-	}
+		RemoveBackup(complete[index]);
 }
 
 

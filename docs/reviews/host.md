@@ -9,6 +9,8 @@ backups when an operator restores an earlier world and resumes play in the same 
 
 ### 2. [bug] [high] Resuming an older backup can delete a complete backup before its replacement exists
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/host/src/Journal.cpp:589-602,613-637` (`Journal::Backup`) and
   `source/game/host/src/Journal.cpp:654-681` (`Restore`).
 - **Now:** Restore keeps the world ID and batch number. The drill in `docs/server.md:513-523` also
@@ -26,6 +28,8 @@ backups when an operator restores an earlier world and resumes play in the same 
 
 ### 3. [resilience] [medium] The first snapshot after fallback can prune the only working fallback
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/host/src/Journal.cpp:378-408,539-546,574-581` (`Recover`, `Snapshot`, `Prune`).
 - **Now:** If snapshot 12 fails and 8 loads, the catalogue still counts 12 as good. At 16 the journal
   drops 8 and removes batches through 12. It now has only one usable snapshot. A failure reading 16
@@ -37,6 +41,8 @@ backups when an operator restores an earlier world and resumes play in the same 
 - **Effort:** Medium, confined to journal recovery, catalogue publication and tests.
 
 ### 4. [bug] [medium] A full request queue can leave running time out of a flush or clean stop
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/host/src/RunningTime.cpp:13-23` (`Observe`),
   `source/game/host/src/Journal.cpp:475-491,552-558` and `source/apps/manifest/main.cpp:390,414-415`.
@@ -54,6 +60,8 @@ backups when an operator restores an earlier world and resumes play in the same 
 
 ### 5. [bug] [medium] A snapshot saves script keys before scripts see the events it covers
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/host/src/Journal.cpp:486-491,528-533,552-558` (`Advance`, `Snapshot`, `Stop`)
   and `source/apps/manifest/main.cpp:390-405,414-420` (`RunServer`).
 - **Now:** A landing on the snapshot step is saved before a mod can count it. Recovery loads the
@@ -69,6 +77,8 @@ backups when an operator restores an earlier world and resumes play in the same 
 
 ### 6. [resilience] [medium] Backup pruning treats a failed catalogue lookup as proof of an incomplete copy
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/host/src/Journal.cpp:617-637` (`Journal::Backup`).
 - **Now:** A transient I/O error checking a catalogue returns false with an error code. The writer
   immediately attempts to remove the whole backup. A failed directory scan also leaves a partial
@@ -80,6 +90,8 @@ backups when an operator restores an earlier world and resumes play in the same 
 - **Effort:** Small, in retention and its filesystem tests.
 
 ### 7. [tests] [medium] The restore rollback test never reaches the first write
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/host/tests/JournalTests.cpp:859-872` and
   `source/game/host/src/Journal.cpp:672-691` (`Restore`).

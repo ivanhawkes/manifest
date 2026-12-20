@@ -71,8 +71,8 @@ inline constexpr std::uintmax_t kMaxSnapshotBytes =
 struct Storage
 {
 	// None when empty. Otherwise a backup is written here with every snapshot, as
-	// `<world>.<batch>`, and the newest `kept` of the world's are kept: outside the world's
-	// directory, for a disk that is not the world's.
+	// `<world>.<number>`, numbered on from the world's last there, and the newest `kept` of the
+	// world's are kept: outside the world's directory, for a disk that is not the world's.
 	std::filesystem::path backups;
 	std::size_t kept{24};
 
@@ -157,30 +157,35 @@ class Journal
 	// is the snapshot's and the replay's, so a retry is answered as before the stop; the scripts'
 	// keys, for a storage that names the scripts, are the snapshot's, none from the world's start.
 	// Throws std::runtime_error naming the file when no snapshot loads, or for a batch that is missing,
-	// damaged or not the next in the chain; the world is then part-way and is discarded.
-	void Recover(Jettison::Sim::SimWorld &world) const;
+	// damaged or not the next in the chain; the world is then part-way and is discarded. A snapshot
+	// passed over is no longer counted as kept.
+	void Recover(Jettison::Sim::SimWorld &world);
 
 	// Takes the world's next steps, the requests queued on it running at the start of the first, and
 	// writes each batch and snapshot due on the way at the step it is due, as shorter advances would.
 	// Before each run of steps that ends in a flush it calls beforeFlush, given, which may queue a
 	// request to run at that run's first step and so be written in its batch: the host's running time
-	// (RunningTime, L06). Nothing but requests may be queued. A write that fails throws what the writer
-	// threw and leaves the files uncertain, since the catalogue may already name what was written: the
-	// journal then refuses every later call with std::logic_error, and the next opening finds which it
-	// was. Throws std::logic_error too for a world stepped other than here since it was recovered.
+	// (RunningTime, L06). Nothing but requests may be queued. After each run, before it is flushed or a
+	// snapshot taken, it calls afterRun, given, to take what the world raised: what a script stores as
+	// it handles an event is then in the snapshot that has the event's step. A write that fails throws
+	// what the writer threw and leaves the files uncertain, since the catalogue may already name what
+	// was written: the journal then refuses every later call with std::logic_error, and the next
+	// opening finds which it was. Throws std::logic_error too for a world stepped other than here since
+	// it was recovered.
 	void Advance(
 	    Jettison::Sim::SimWorld &world, std::uint64_t steps,
-	    const std::function<void()> &beforeFlush = {});
+	    const std::function<void()> &beforeFlush = {}, const std::function<void()> &afterRun = {});
 
 	// Writes the steps taken since the last flush; nothing when there are none. Throws as Advance
 	// does.
 	void Flush();
 
 	// For a clean stop, once nothing more is admitted: runs the requests queued since the last step in
-	// one more, so none is left unanswered, then writes a snapshot, and its backup, unless the newest
-	// is of this step, so a start loads it and replays nothing. Throws as Advance does, and
-	// std::runtime_error for a save larger than the storage allows, which is not written.
-	void Stop(Jettison::Sim::SimWorld &world);
+	// one more, so none is left unanswered, with afterRun as in Advance, then writes a snapshot, and
+	// its backup, unless the newest is of this step, so a start loads it and replays nothing. Throws as
+	// Advance does, and std::runtime_error for a save larger than the storage allows, which is not
+	// written.
+	void Stop(Jettison::Sim::SimWorld &world, const std::function<void()> &afterRun = {});
 
 	// What the journal's work has cost since the last call, for the server's status line: its longest
 	// flush, its longest snapshot with the backup, and the requests run.

@@ -176,7 +176,7 @@ std::string Refusal(const Scratch &scratch, Hosted &hosted)
 	    [&]
 	    {
 		    const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
-		    const Host::Journal journal{directory, hosted.Identity()};
+		    Host::Journal journal{directory, hosted.Identity()};
 		    journal.Recover(hosted.world);
 	    });
 }
@@ -197,9 +197,9 @@ void Damage(const std::filesystem::path &path)
 
 
 std::filesystem::path Backup(
-    const std::filesystem::path &backups, const std::string &world, std::uint64_t batch)
+    const std::filesystem::path &backups, const std::string &world, std::uint64_t number)
 {
-	return backups / std::format("{}.{:020}", world, batch);
+	return backups / std::format("{}.{:020}", world, number);
 }
 
 
@@ -431,9 +431,81 @@ TEST_CASE(
 	}
 	Hosted last;
 	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
-	const Host::Journal journal{directory, last.Identity(), cadence};
+	Host::Journal journal{directory, last.Identity(), cadence};
 	journal.Recover(last.world);
 	CHECK(running(last) == 3300);
+}
+
+
+TEST_CASE(
+    "A queue full of others' requests leaves the host's clock its place, at a flush and at a stop")
+{
+	using namespace std::chrono_literals;
+	const Scratch scratch;
+	const Host::Cadence cadence{100, 1'000'000};
+	const Host::RunningTime::Clock::time_point started{};
+
+	// As many as are let in, each but the first refused as it runs.
+	const auto crowd = [](Hosted &hosted)
+	{
+		const std::vector<std::byte> payload = Jettison::Serialise::BinaryArchive::Write(
+		    Company::Provision{"Ada", "Ada", "Ada Freight", "Kestrel"},
+		    Jettison::Serialise::FormatVersion{Company::kVersion});
+		Result last = Result::Succeeded;
+		for (int host = 0; last == Result::Succeeded; ++host)
+		{
+			const Actor actor{ActorKind::Administrator, std::format("Host{}", host)};
+			for (std::size_t sent = 0;
+			     sent < Manifest::Command::kPendingPerActor && last == Result::Succeeded; ++sent)
+				last = hosted.requests
+				           .Admit(
+				               hosted.world, actor, hosted.requests.NextSequence(actor),
+				               std::string{Company::kProvision}, Company::kVersion, payload)
+				           .result;
+		}
+		CHECK(last == Result::QueueFull);
+	};
+	const auto running = [](Hosted &hosted)
+	{
+		const Manifest::Host::Services services = Host::HostedServices(*hosted.pSession);
+		return hosted.world.Registry()
+		    .get<Manifest::World::RunningClock>(services.identities.Find(
+		        Manifest::World::Kind::Clock, std::string{Manifest::World::kRunningClockId}))
+		    .milliseconds;
+	};
+	{
+		Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, hosted.Identity(), cadence};
+		Host::RunningTime host{started};
+		crowd(hosted);
+		journal.Advance(
+		    hosted.world, 100,
+		    [&] { CHECK(host.Observe(hosted.world, hosted.requests, started + 1s)); });
+		CHECK(journal.Head() == 1);
+	}
+	{
+		Hosted again;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, again.Identity(), cadence};
+		journal.Recover(again.world);
+		CHECK(running(again) == 1000);
+
+		// One place is all it has: a second before the queue runs is refused, said and kept.
+		Host::RunningTime host{started};
+		crowd(again);
+		CHECK(host.Observe(again.world, again.requests, started + 2s));
+		const Jettison::Test::LogCapture log{"running", Jettison::Core::Severity::Error};
+		CHECK_FALSE(host.Observe(again.world, again.requests, started + 3s));
+		REQUIRE(log.Messages().size() == 1);
+		MANIFEST_CHECK_CONTAINS(log.Messages()[0], "1000 ms of running time were not taken: QueueFull");
+		journal.Stop(again.world);
+		CHECK(running(again) == 3000);
+		CHECK(host.Observe(again.world, again.requests, started + 3s));
+	}
+	Hosted last;
+	CHECK(Refusal(scratch, last).empty());
+	CHECK(running(last) == 3000);
 }
 
 
@@ -465,11 +537,12 @@ TEST_CASE(
 	CHECK(std::filesystem::exists(scratch.Batch(9)));
 	CHECK(std::filesystem::exists(scratch.Batch(13)));
 
+	std::uint64_t step = 130;
 	const auto recovers = [&]
 	{
 		Hosted again;
 		CHECK(Refusal(scratch, again).empty());
-		CHECK(again.world.Clock().Step() == 130);
+		CHECK(again.world.Clock().Step() == step);
 		CHECK(again.world.StateHash() == hash);
 		const Completed *outcome = again.requests.Outcome(kOperator, 1);
 		REQUIRE(outcome != nullptr);
@@ -479,6 +552,23 @@ TEST_CASE(
 
 	// The newest does not read: the one before it and the batches since reach the same world.
 	Damage(scratch.Snapshot(12));
+	recovers();
+
+	// Served on from there, the next snapshot is kept beside the one that read, not the damaged one:
+	// without the next, that one and its batches still reach the world.
+	{
+		Hosted again;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, again.Identity(), cadence};
+		journal.Recover(again.world);
+		journal.Advance(again.world, 10);
+		journal.Flush();
+		CHECK(std::filesystem::exists(scratch.Snapshot(14)));
+		step = again.world.Clock().Step();
+		hash = again.world.StateHash();
+	}
+	recovers();
+	std::filesystem::remove(scratch.Snapshot(14));
 	recovers();
 
 	// Neither reads, and the batches before them are gone: there is nowhere to start from.
@@ -595,7 +685,7 @@ TEST_CASE(
 
 	Hosted again;
 	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
-	const Host::Journal journal{directory, again.Identity()};
+	Host::Journal journal{directory, again.Identity()};
 	CHECK(journal.Head() == 1);
 	journal.Recover(again.world);
 	CHECK(again.world.Clock().Step() == 1);
@@ -711,9 +801,9 @@ TEST_CASE("A backup is written with each snapshot, the newest kept, and one cut 
 		journal.Advance(hosted.world, 5);
 
 	// Snapshots after batches 4, 8 and 12, and the last two backed up.
-	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 4)));
-	CHECK(std::filesystem::exists(Backup(backups, world, 8) / "catalogue"));
-	CHECK(std::filesystem::exists(Backup(backups, world, 12) / "catalogue"));
+	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 1)));
+	CHECK(std::filesystem::exists(Backup(backups, world, 2) / "catalogue"));
+	CHECK(std::filesystem::exists(Backup(backups, world, 3) / "catalogue"));
 
 	// The next, after batch 16: the batch, the catalogue, the snapshot and the catalogue again, then
 	// the backup's identity, its snapshot and, failing, its catalogue. The world goes on.
@@ -723,18 +813,100 @@ TEST_CASE("A backup is written with each snapshot, the newest kept, and one cut 
 	journal.Advance(hosted.world, 5);
 	CHECK(journal.Head() == 16);
 	CHECK(std::filesystem::exists(scratch.Snapshot(16)));
-	CHECK(std::filesystem::exists(Backup(backups, world, 16) / "identity"));
-	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 16) / "catalogue"));
-	CHECK(std::filesystem::exists(Backup(backups, world, 8)));
+	CHECK(std::filesystem::exists(Backup(backups, world, 4) / "identity"));
+	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 4) / "catalogue"));
+	CHECK(std::filesystem::exists(Backup(backups, world, 2)));
 
 	// The one after: the one cut off goes, and the oldest.
 	for (int advance = 0; advance < 8; ++advance)
 		journal.Advance(hosted.world, 5);
 	CHECK(journal.Head() == 20);
-	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 8)));
-	CHECK(std::filesystem::exists(Backup(backups, world, 12) / "catalogue"));
-	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 16)));
-	CHECK(std::filesystem::exists(Backup(backups, world, 20) / "catalogue"));
+	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 2)));
+	CHECK(std::filesystem::exists(Backup(backups, world, 3) / "catalogue"));
+	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 4)));
+	CHECK(std::filesystem::exists(Backup(backups, world, 5) / "catalogue"));
+}
+
+
+TEST_CASE(
+    "A world restored from an older backup makes its own beside the later ones, and keeps the newest")
+{
+	const Scratch scratch;
+	const std::filesystem::path backups = scratch.Elsewhere("backups");
+	const Host::Cadence cadence{10, 40};
+	std::string world;
+	const auto whole = [&](std::uint64_t number)
+	{ return std::filesystem::exists(Backup(backups, world, number) / "catalogue"); };
+	{
+		Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, hosted.Identity(), cadence, {}, {backups, 2}};
+		world = journal.World();
+		journal.Advance(hosted.world, 120);
+		REQUIRE(whole(2));
+		REQUIRE(whole(3));
+	}
+	Hosted again;
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Elsewhere("restored"));
+	(void)Host::Restore(Backup(backups, world, 2), directory, again.Identity(), again.world);
+
+	// Served with the backups kept, and come to batch 12 again, where its first backup fails at its
+	// first write, after four flushes' files and the snapshot's: the one made at that batch before
+	// the restore stands.
+	Disk disk;
+	Host::Journal journal{directory, again.Identity(), cadence, disk.Writer(), {backups, 2}};
+	disk.failIn = 11;
+	journal.Advance(again.world, 40);
+	CHECK(journal.Head() == 12);
+	CHECK(disk.failIn == 0);
+	CHECK(whole(2));
+	CHECK(whole(3));
+
+	// Later ones take the place of the oldest made, whatever batch they are of.
+	journal.Advance(again.world, 40);
+	CHECK_FALSE(whole(2));
+	CHECK(whole(3));
+	CHECK_FALSE(std::filesystem::exists(Backup(backups, world, 4)));
+	CHECK(whole(5));
+	journal.Advance(again.world, 40);
+	CHECK_FALSE(whole(3));
+	CHECK(whole(5));
+	CHECK(whole(6));
+}
+
+
+TEST_CASE("A backup that cannot be read is not taken for one cut off, and nothing is removed meanwhile")
+{
+	const Scratch scratch;
+	const std::filesystem::path backups = scratch.Elsewhere("backups");
+	Hosted hosted;
+	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+	Host::Journal journal{directory, hosted.Identity(), {10, 40}, {}, {backups, 2}};
+	journal.Advance(hosted.world, 80);
+	const std::filesystem::path unread = Backup(backups, journal.World(), 2);
+	std::filesystem::permissions(unread, std::filesystem::perms::none);
+	{
+		const Jettison::Test::LogCapture log{"journal", Jettison::Core::Severity::Warning};
+		journal.Advance(hosted.world, 40);
+		REQUIRE(log.Messages().size() == 1);
+		MANIFEST_CHECK_CONTAINS(log.Messages()[0], unread.string() + " cannot be read");
+	}
+	std::filesystem::permissions(unread, std::filesystem::perms::owner_all);
+	for (const std::uint64_t number : {1U, 2U, 3U})
+		CHECK(std::filesystem::exists(Backup(backups, journal.World(), number) / "catalogue"));
+
+	// Read again, the oldest go with the next; one that will not go is reported and stays.
+	const std::filesystem::path fixed = Backup(backups, journal.World(), 1);
+	std::filesystem::permissions(
+	    fixed, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+	{
+		const Jettison::Test::LogCapture log{"journal", Jettison::Core::Severity::Warning};
+		journal.Advance(hosted.world, 40);
+		REQUIRE(log.Messages().size() == 1);
+		MANIFEST_CHECK_CONTAINS(log.Messages()[0], fixed.string() + " was not removed");
+	}
+	std::filesystem::permissions(fixed, std::filesystem::perms::owner_all);
+	CHECK_FALSE(std::filesystem::exists(unread));
 }
 
 
@@ -812,7 +984,7 @@ TEST_CASE("A backup restores into an empty directory, to its head, and is only r
 		step = hosted.world.Clock().Step();
 		hash = hosted.world.StateHash();
 		head = journal.Head();
-		backup = Backup(backups, journal.World(), head);
+		backup = Backup(backups, journal.World(), 1);
 	}
 	const std::string catalogue = Jettison::Core::ReadTextFile(backup / "catalogue");
 	const std::string snapshot =
@@ -840,7 +1012,7 @@ TEST_CASE("A backup restores into an empty directory, to its head, and is only r
 	{
 		Hosted served;
 		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Elsewhere("restored"));
-		const Host::Journal journal{directory, served.Identity()};
+		Host::Journal journal{directory, served.Identity()};
 		journal.Recover(served.world);
 		CHECK(served.world.Clock().Step() == step + 1);
 	}
@@ -856,14 +1028,30 @@ TEST_CASE("A backup restores into an empty directory, to its head, and is only r
 	    RestoreRefusal(backup, into, fresh, other), "was made by another build or other content");
 	CHECK(Empty(into));
 
-	// Copied, then found damaged as it is recovered: what was written goes again.
-	Damage(backup / "snapshots" / std::format("{:020}", head));
-	MANIFEST_CHECK_CONTAINS(RestoreRefusal(backup, into, fresh, fresh.Identity()), "is damaged");
+	// Every file whole, but the snapshot a later one's, which is found only as the copy is recovered:
+	// what was written goes again.
+	const std::filesystem::path named = backup / "snapshots" / std::format("{:020}", head);
+	std::filesystem::copy_file(
+	    scratch.Elsewhere("restored") / "snapshots" / std::format("{:020}", head + 1), named,
+	    std::filesystem::copy_options::overwrite_existing);
+	MANIFEST_CHECK_CONTAINS(
+	    RestoreRefusal(backup, into, fresh, fresh.Identity()),
+	    "is not the snapshot the catalogue names");
 	CHECK(Empty(into));
 	CHECK(fresh.world.Clock().Step() == 0);
 
+	// So the backup as it was goes into the same directory.
+	Put(named, snapshot);
+	Hosted whole;
+	CHECK(RestoreRefusal(backup, into, whole, whole.Identity()).empty());
+	CHECK(whole.world.StateHash() == hash);
+
 	// Found damaged before anything is written: into a directory that takes no file, the refusal is
 	// the damage and not the write.
+	Damage(named);
+	std::filesystem::remove_all(into);
+	std::filesystem::create_directory(into);
+	Put(into / Host::kLockName, "");
 	std::filesystem::permissions(
 	    into, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
 	MANIFEST_CHECK_CONTAINS(RestoreRefusal(backup, into, fresh, fresh.Identity()), "is damaged");
@@ -1004,11 +1192,52 @@ TEST_CASE("A mod's script runs in the server's session, and what it keeps outliv
 	const std::unique_ptr<Jettison::Host::Session> pSession = start();
 	CHECK(recall(*pSession) == none);
 	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
-	const Host::Journal journal{
-	    directory, Host::RunningIdentity(*pSession), {}, {}, Scripted(*pSession)};
+	Host::Journal journal{directory, Host::RunningIdentity(*pSession), {}, {}, Scripted(*pSession)};
 	journal.Recover(pSession->World());
 	CHECK(recall(*pSession) == seven);
 	CHECK(pSession->World().Clock().Step() == 1);
+
+	// What a script keeps of the events a snapshot covers is in that snapshot, one due on the way and
+	// a stop's alike: no replay raises them again.
+	const auto provision = [&](const std::string &principal)
+	{
+		Manifest::Command::Requests &requests = Host::HostedServices(*pSession).requests;
+		CHECK(
+		    requests
+		        .Submit(
+		            pSession->World(), kOperator, Company::kProvision, Company::kVersion,
+		            Company::Provision{principal, principal, principal + " Freight", "Kestrel"})
+		        .receipt.status == Receipt::Status::Queued);
+	};
+	int raised = 0;
+	const auto count = [&]
+	{
+		raised += static_cast<int>(pSession->World().Events().Take().size());
+		CHECK(pSession->Scripts().Call("keeper", "remember", std::vector<std::int32_t>{raised}));
+	};
+	const auto kept = [&]
+	{
+		const std::unique_ptr<Jettison::Host::Session> pNext = start();
+		std::filesystem::remove_all(scratch.Elsewhere("copy"));
+		std::filesystem::copy(
+		    scratch.Root(), scratch.Elsewhere("copy"), std::filesystem::copy_options::recursive);
+		const Host::WorldDirectory copied = Host::OpenWorldDirectory(scratch.Elsewhere("copy"));
+		Host::Journal next{copied, Host::RunningIdentity(*pNext), {}, {}, Scripted(*pNext)};
+		next.Recover(pNext->World());
+		return recall(*pNext);
+	};
+	Host::Journal served{
+	    directory, Host::RunningIdentity(*pSession), {10, 10}, {}, Scripted(*pSession)};
+	served.Recover(pSession->World());
+	provision("Ada");
+	served.Advance(pSession->World(), 10, {}, count);
+	CHECK(raised > 0);
+	CHECK(kept() == std::vector<std::int32_t>{raised});
+	const int before = raised;
+	provision("Bea");
+	served.Stop(pSession->World(), count);
+	CHECK(raised > before);
+	CHECK(kept() == std::vector<std::int32_t>{raised});
 }
 #endif
 
@@ -1049,7 +1278,7 @@ TEST_CASE("A frontier system generated as the map crowds is recovered from the j
 	// Recovered after the crash, the replay generates it again, as it was.
 	Hosted again;
 	const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
-	const Host::Journal journal{directory, again.Identity(), cadence};
+	Host::Journal journal{directory, again.Identity(), cadence};
 	journal.Recover(again.world);
 	CHECK(again.world.StateHash() == hash);
 	const auto *pRecovered = Manifest::Space::GeneratedOf(again.world.Registry(), frame);

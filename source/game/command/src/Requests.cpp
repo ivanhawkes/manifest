@@ -180,8 +180,9 @@ Receipt Requests::Admit(
 		return Refused(Result::SequenceGap);
 	if (next == kLast || m_order == kLast)
 		return Refused(Result::SequenceExhausted);
+	const bool clock = actor.kind == ActorKind::Administrator && actor.id == kClockActor;
 	if ((pLedger && next - Done(*pLedger) >= kPendingPerActor) ||
-	    world.Commands().Pending().size() >= kQueueCapacity)
+	    world.Commands().Pending().size() >= kQueueCapacity - (clock ? 0 : 1))
 		return Refused(Result::QueueFull);
 
 	Request request{actor.kind, actor.id, sequence, m_order + 1, command, version, {}};

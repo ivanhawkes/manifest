@@ -235,7 +235,8 @@ console resolves the actor from its command line and the [server](server.md) fro
    decodes as the command's type (`MalformedPayload`).
 4. The sequence: exactly the actor's next (`SequenceGap`), with room left to count
    (`SequenceExhausted`).
-5. Room: at most 32 pending requests for the actor and 1,024 in the world's queue (`QueueFull`).
+5. Room: at most 32 pending requests for the actor and 1,024 in the world's queue, its last place the
+   host's clock's (`QueueFull`).
 
 A refusal consumes no sequence and writes nothing. A request that passes gets the next global order
 and is pushed onto the world's command queue as a `Command::Request`. It runs at the start of the

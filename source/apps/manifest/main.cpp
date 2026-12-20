@@ -367,6 +367,19 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	Manifest::Host::RunningTime running{last};
 	const std::chrono::seconds statusInterval{serve.statusSeconds};
 	Status status{.due = last + statusInterval, .since = last};
+
+	// What a run of steps raised goes to the log and to the mods' scripts, as a client's shell gives it
+	// them; a dedicated server presents nothing else of it.
+	const auto present = [&]
+	{
+		std::vector<Jettison::Sim::SimEvent> events = world.Events().Take();
+		activity.Add(world.Registry(), events, world.Clock().Step());
+		if (events.empty())
+			return;
+		shown = Jettison::Sim::Capture(world);
+		for (const Jettison::Sim::SimEvent &event : events)
+			scripts.Dispatch(event);
+	};
 	while (g_stopping == 0)
 	{
 		if (last >= status.due)
@@ -387,22 +400,13 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		// The steps the time makes, quiet ones passed over at once (Jettison::Sim::Quiet), written to
 		// the journal when a flush is due. A write that fails throws, and the server stops: the next
 		// start finds what the journal holds.
-		journal.Advance(world, count, [&, now] { (void)running.Observe(world, requests, now); });
+		journal.Advance(
+		    world, count, [&, now] { (void)running.Observe(world, requests, now); }, present);
 		const auto advanced = std::chrono::steady_clock::now();
 		status.longestAdvance =
 		    std::max<std::chrono::nanoseconds>(status.longestAdvance, advanced - now);
 
-		// What the world raised goes to the mods' scripts, as a client's shell gives it them; a
-		// dedicated server presents nothing else of it.
-		std::vector<Jettison::Sim::SimEvent> events = world.Events().Take();
-		activity.Add(world.Registry(), events, world.Clock().Step());
 		activity.Write(journal.Step());
-		if (!events.empty())
-		{
-			shown = Jettison::Sim::Capture(world);
-			for (const Jettison::Sim::SimEvent &event : events)
-				scripts.Dispatch(event);
-		}
 		const auto publishing = std::chrono::steady_clock::now();
 		server.Publish();
 		status.longestPublish = std::max<std::chrono::nanoseconds>(
@@ -412,9 +416,7 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	// Nothing is admitted from here; what was is run, answered and kept, the running time to here with
 	// it. A write that fails throws, and no stop is reported.
 	(void)running.Observe(world, requests, std::chrono::steady_clock::now());
-	journal.Stop(world);
-	std::vector<Jettison::Sim::SimEvent> raised = world.Events().Take();
-	activity.Add(world.Registry(), raised, world.Clock().Step());
+	journal.Stop(world, present);
 	activity.CloseDay(world.Clock().Step() - 1);
 	activity.Write(journal.Step());
 	server.Publish();

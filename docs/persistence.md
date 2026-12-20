@@ -99,8 +99,9 @@ cut off harmless.
 ### Backups
 
 A backup is a copy of one snapshot that a restore can turn back into a world, kept in a directory
-outside the world's (on another disk, ideally). It is a directory `<world>.<batch>` holding the
-world's `identity`, the snapshot, and a catalogue naming that snapshot alone.
+outside the world's (on another disk, ideally). It is a directory `<world>.<number>`, numbered as the
+world's backups there are made, holding the world's `identity`, the snapshot, and a catalogue naming
+that snapshot alone.
 
 ## How it works
 
@@ -199,9 +200,10 @@ milliseconds its server has run it, for a frontier concession's term
 ([economy](economy.md#frontier-concessions-and-extraction)). The server's `Host::RunningTime` reads the
 host's monotonic clock from the moment the world is recovered and served, so starting, recovering and
 downtime are not running. `Journal::Advance` calls it before each run of steps that ends in a flush, and
-it queues the time since its last observation as the administrator `Server`'s
+it queues the time since its last observation as the administrator `Clock`'s
 `Manifest.Company.ObserveRunning`, which runs at that run's first step and so is written in the batch of the
-steps it covers; the server observes once more as it stops, before `Journal::Stop`. The clock never goes
+steps it covers; the server observes once more as it stops, before `Journal::Stop`. The
+request queue's last place is the clock's alone, so a full queue does not hold it up. The clock never goes
 back, and a replay or a recovery runs the recorded observations and reads no clock.
 
 **What a crash loses:** the running time since the last flush, with its steps: at most the flush interval
@@ -229,7 +231,8 @@ flowchart TD
     E -- no --> F
 ```
 
-A snapshot that does not read is logged as a warning and the one before it tried. A batch that is
+A snapshot that does not read is logged as a warning and the one before it tried, and it no longer
+counts as kept: the next one written is paired with the one that did load, whose batches stay. A batch that is
 missing, damaged, another world's, not the next in the chain, or whose requests fall outside its
 steps fails the start by name: nothing is skipped. The world is then part-way and is discarded.
 
@@ -247,11 +250,16 @@ stop. The identity, the snapshot and the backup's own catalogue are written in t
 same bytes the world's snapshot was written from, so the backup is consistent by construction and
 no changing directory is copied.
 
-- **One cut off** before its catalogue is not a backup, and is removed by the next.
+- **Each is numbered on** from the world's last in the directory, not by its batch: a world restored
+  from an older backup comes to the same batches again, and writes over none of them.
+- **One cut off** before its catalogue is not a backup, and is removed by the next. One whose
+  catalogue cannot be looked up is not taken for that: it is reported, and no complete backup is
+  removed meanwhile.
 - **A backup that fails** is logged as an error and costs nothing else: the world's own files are
   already whole, and the server goes on.
-- **The newest 24** of this world's backups are kept (`Storage::kept`), a day of hourly ones and
-  every stop's. Another world's backups in the same directory are left alone.
+- **The newest 24** made of this world's backups are kept (`Storage::kept`), a day of hourly ones and
+  every stop's, the oldest removed only once the new one is whole. One that will not go is reported.
+  Another world's backups in the same directory are left alone.
 - **A daily copy** of the newest goes to another machine, kept 30 days, when the server runs as
   the bundle's service ([server: host it as a service](server.md#host-it-as-a-service)).
 - **The backups directory must be apart from the world's**: neither may be within the other, as
@@ -425,7 +433,8 @@ the fourth replaces the writer, which the tests use to fail where a disk would.
 - **No migrations.** A world does not outlive its build until player testing
   ([D-109](decision-ledger.md#d-109)); from then a build names the earlier builds whose worlds a
   migration brings up.
-- **Scripts' keys are the snapshot's.** A crash loses what the mods' scripts kept since the newest
+- **Scripts' keys are the snapshot's.** A script has handled the events of a snapshot's steps before it
+  is taken (`Journal::Advance`, `afterRun`), a clean stop's included. A crash loses what the mods' scripts kept since the newest
   snapshot, up to an hour, while the world runs on to the last flush. Batches carry no keys while a
   script cannot change the world ([D-004](decision-ledger.md#d-004)).
 - **The 4 GiB snapshot limit** is exercised only at a test's 1 KiB: no scenario makes a world that

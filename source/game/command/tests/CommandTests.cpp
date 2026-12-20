@@ -455,8 +455,18 @@ TEST_CASE("A queue at the global limit saves, answers each retry once and runs e
 	constexpr std::size_t kActors = kQueueCapacity / kPendingPerActor;
 	for (std::uint64_t sequence = 1; sequence <= kPendingPerActor; ++sequence)
 		for (std::size_t actor = 0; actor < kActors; ++actor)
-			REQUIRE(admit(hosted, actor, sequence).status == Status::Queued);
+			if (sequence < kPendingPerActor || actor + 1 < kActors)
+				REQUIRE(admit(hosted, actor, sequence).status == Status::Queued);
+
+	// The last place is the host's clock's alone.
+	CHECK(admit(hosted, kActors - 1, kPendingPerActor).result == Result::QueueFull);
 	CHECK(hosted.Send(kAda, 1, 1).result == Result::QueueFull);
+	const Actor clock{ActorKind::Administrator, std::string{kClockActor}};
+	CHECK(
+	    hosted.requests.Admit(hosted.world, clock, 1, "Test.Audit", 1, audit).status == Status::Queued);
+	CHECK(
+	    hosted.requests.Admit(hosted.world, clock, 2, "Test.Audit", 1, audit).result ==
+	    Result::QueueFull);
 	const Receipt before = admit(hosted, 3, 7);
 	CHECK(before.status == Status::Queued);
 	CHECK(before.order == 6 * kActors + 4);
