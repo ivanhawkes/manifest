@@ -1,79 +1,101 @@
-# Review: area 04, the `host` module, whole
+# Review: host
 
-Reviewed at HEAD, 2026-12-12, by the local model (pi), whole module. `source/game/host` in full: its five public
-headers, its sources, both test files, the overlay and script test data, its CMakeLists, its callers
-in `source/apps/manifest`, `source/game/remote`, `source/test` and the tools. The suite passes
-(`host`, 12.25 s). The module is in good shape: the journal, recovery, backup and restore paths are
-tight, their invariants are checked at every read, and the tests exercise the seams a crash leaves.
-One documentation omission is worth fixing.
+Reviewed at `40a81d22`, 2026-12-21, by Astra 6.3 at medium effort.
+
+The journal tests cover interrupted writes and replay well. The first change should protect complete
+backups when an operator restores an earlier world and resumes play in the same service.
 
 ## Findings
 
-### F1 [minor] [confirmed] The initial-state lists omit `Trade::Stagger`
+### 2. [bug] [high] Resuming an older backup can delete a complete backup before its replacement exists
 
-- Where: `source/game/host/include/manifest/host/Start.h:63-67` (`Start`'s comment) and
-  `docs/host.md:56` (the phase table); the code at `source/game/host/src/Start.cpp:142`.
-- Code:
+- **Where:** `source/game/host/src/Journal.cpp:589-602,613-637` (`Journal::Backup`) and
+  `source/game/host/src/Journal.cpp:654-681` (`Restore`).
+- **Now:** Restore keeps the world ID and batch number. The drill in `docs/server.md:513-523` also
+  keeps the backups directory. Restore batch 8 with batch 12 still there and take the next snapshot
+  at 12. The writer assumes the existing 12 was interrupted and deletes it before writing even the
+  identity. A failed write loses the old recovery point too. Higher numbers from the abandoned run
+  also outrank more recent backups of the resumed game when pruning.
+- **Better:** Give each restored history its own backup namespace, preserved across ordinary restarts.
+  Keep the world ID for replay. Publish a complete backup before retiring any complete predecessor,
+  and order retention across histories by publication. Test a rollback with a failing first backup.
+- **Checked:** Traced the drill through `source/apps/manifest/main.cpp:307,331-346,451-459`.
+  The daily copy already selects by catalogue time (`source/apps/manifest/service/manifest-backup-copy:15`).
+  The restore test resumes with backups disabled. No live rollback run.
+- **Effort:** Medium, across restore, backup naming, retention and the service drill.
 
-  Start.h:65-67:
-  > // scenario's state (Manifest::World::CreateInitialState), its stations (Manifest::Travel::OpenStations)
-  > // the brokers' first quotes (Manifest::Trade::Quote) and its NPC traders
-  > // (Manifest::Policy::ProvisionTraders).
+### 3. [resilience] [medium] The first snapshot after fallback can prune the only working fallback
 
-  Start.cpp:139-143:
-  > World::CreateInitialState(world, *m_pIdentities, m_content);
-  > Travel::OpenStations(world, *m_pFleet);
-  > Trade::Quote(world, *m_pIdentities, m_content);
-  > Trade::Stagger(world, *m_pIdentities, m_content);
-  > Policy::ProvisionTraders(world, *m_pRequests, *m_pIdentities, m_content);
+- **Where:** `source/game/host/src/Journal.cpp:378-408,539-546,574-581` (`Recover`, `Snapshot`, `Prune`).
+- **Now:** If snapshot 12 fails and 8 loads, the catalogue still counts 12 as good. At 16 the journal
+  drops 8 and removes batches through 12. It now has only one usable snapshot. A failure reading 16
+  stops recovery even though the server already knew which older snapshot worked.
+- **Better:** Remember which snapshot loaded. When publishing 16, pair it with 8 and prune from 8.
+  If recovery replayed from the start, keep the full chain until two usable snapshots exist.
+- **Checked:** Followed `source/game/host/tests/JournalTests.cpp:461-488`. Extend the case past the
+  successful fallback, write 16, make 16 unavailable and check the recovered hash and ledger.
+- **Effort:** Medium, confined to journal recovery, catalogue publication and tests.
 
-  docs/host.md:56:
-  > | Initial state | `Game::CreateInitialState` | `World::CreateInitialState`, `Travel::OpenStations`, `Trade::Quote`, `Policy::ProvisionTraders` |
+### 4. [bug] [medium] A full request queue can leave running time out of a flush or clean stop
 
-- Why: `Game::CreateInitialState` calls `Trade::Stagger`, which starts every employer's first
-  production batches part done (L76; `docs/economy.md:104` documents it as part of a new world's
-  start). Both lists of what the initial state holds omit it, so a reader of the host's own
-  documents would not know the initial economy is staggered, and would rebuild the hook from an
-  incomplete description. `rg -n "Stagger" docs/host.md docs/persistence.md
-  source/game/host/include/manifest/host/Start.h` finds no mention in either document.
-- Verified: read Start.h:60-70, Start.cpp:137-144 and docs/host.md:50-56 with sed; ran the rg above.
-**Fixed 2026-12-12** (`Trade::Stagger` is in `Start.h`'s comment and `docs/host.md`'s phase table,
-51af2cf).
+- **Where:** `source/game/host/src/RunningTime.cpp:13-23` (`Observe`),
+  `source/game/host/src/Journal.cpp:475-491,552-558` and `source/apps/manifest/main.cpp:390,414-415`.
+- **Now:** The clock competes for the same 1,024 slots as players. With all slots taken, submission
+  fails and both callers discard the result. The flush commits the requests without their elapsed
+  time. A crash before the next observation loses more than D-160 allows. At shutdown there is no
+  next observation, so concessions and expeditions keep time they have already spent.
+- **Better:** Reserve one admission slot for the host clock within the existing bound. Distinguish
+  a refusal from a sub-millisecond interval and report any remaining refusal before committing.
+- **Checked:** Read `source/game/command/src/Requests.cpp:178-180` and
+  `source/game/remote/src/Server.cpp:332-348,392-394`. Thirty-two actors with 32 pending each
+  suffice (`source/game/command/include/manifest/command/Request.h:177-178`). The clock test uses
+  an empty queue. Repeat with full player admission and recover after both flush and stop.
+- **Effort:** Medium, in admission, the server loop and journal tests.
 
-## What I tried that held
+### 5. [bug] [medium] A snapshot saves script keys before scripts see the events it covers
 
-- `Journal::Recover`'s snapshot fallback: it throws only when the oldest of exactly two named
-  snapshots fails, and replays from the world's start below two; `Prune` runs only once the
-  catalogue names two, so the batches a start needs are always there (Journal.cpp:398-405, :465-470;
-  the suite's one-snapshot and two-snapshot cases pass).
-- The replay chain checks: world, sequence, previous identity, the batch's step against the world's
-  clock, each `ran.step` inside its batch, and the head's identity; a damaged, missing, swapped or
-  truncated batch or catalogue is refused by name (Journal.cpp:410-445; JournalTests' chain cases).
-- A clean stop loses nothing: `Snapshot` flushes first, so a newest snapshot at `m_at` implies the
-  head is at `m_at`, and `Stop` skips only in that case (Journal.cpp:552-559).
-- One long `Advance` keeps the cadence a short one does: it stops at every flush and snapshot due,
-  and the suite's long-versus-short case reaches the same state hash.
-- The batch bound: the `static_assert` ties `kMaxBatchBytes` to the request limits, and `Flush`
-  verifies the record against it (Journal.cpp:63-70, :500).
-- `HostTests.cpp`'s hand-parsed pack index matches `jettison/vfs/Pack.h`'s layout: count at 12,
-  index offset at 16, and a 25-byte stored entry (1 + 8 + 8 + 8).
-- `Within`/`Apart`: `Core::IsWithin` includes the directory itself, so a backups path given with a
-  trailing separator is refused; `Apart` is checked again after the backups directory is made, and
-  both the trailing-slash and the symlink-after-".." cases are tested (Journal.cpp:236-260; the suite).
-- `Validate` catches only `std::invalid_argument`, and `World::PeriodsOf`/`MarketStepsOf` throw only
-  that (Periods.cpp:23-60); the content review's fix for the market cadence is in place.
-- The journal's "nothing but requests may be queued" holds: the only producers of queued commands
-  are `Requests::Admit` (`Requests.cpp:170`) and the journal's own replay; scripts send no command
-  (D-004), and the engine's `ScriptHost` path cannot fire for Manifest's grants.
-- `ActivityLog`: lines wait until `journal.Step()` passes them, so a crash takes back no written
-  line; a server turn steps at most 60 (`kMostStepsATurn`, main.cpp:73), so the game day never jumps
-  more than one and `CloseDay` attributes goods to the right day.
-- `Restore`: refuses another build's or another world's backup before writing anything, checks every
-  file twice, writes the catalogue last, and removes what it wrote on failure (Journal.cpp:640-700;
-  the suite's damaged-backup cases).
-- The whole `host` suite passes: `../jettison/scripts/heavy.sh ctest --test-dir build/clang-debug
-  -j 4 -R '^host$' --output-on-failure` (12.25 s).
+- **Where:** `source/game/host/src/Journal.cpp:486-491,528-533,552-558` (`Advance`, `Snapshot`, `Stop`)
+  and `source/apps/manifest/main.cpp:390-405,414-420` (`RunServer`).
+- **Now:** A landing on the snapshot step is saved before a mod can count it. Recovery loads the
+  landed ship and the previous count, and never dispatches the landing again. The final step on
+  shutdown sends no events to scripts at all. This also affects a clean stop, beyond the accepted
+  loss of changes since a snapshot on a crash.
+- **Better:** Deliver each completed run's events before taking its snapshot, including the last
+  run on stop. Keep activity lines buffered until their steps are durable. Test a handler that
+  increments a stored count at the boundary and check it after reopening.
+- **Checked:** Traced dispatch and `Journal::Recover` at `source/game/host/src/Journal.cpp:434-447`.
+  The keeper test calls `remember` before advancing (`source/game/host/tests/JournalTests.cpp:999-1001`).
+- **Effort:** Medium, across the journal, server loop and keeper fixture.
 
-## Verdict
+### 6. [resilience] [medium] Backup pruning treats a failed catalogue lookup as proof of an incomplete copy
 
-approve
+- **Where:** `source/game/host/src/Journal.cpp:617-637` (`Journal::Backup`).
+- **Now:** A transient I/O error checking a catalogue returns false with an error code. The writer
+  immediately attempts to remove the whole backup. A failed directory scan also leaves a partial
+  list, and removal failures go unreported. This breaks the coding standards' error rule.
+- **Better:** Delete an incomplete copy only on confirmed absence. On a lookup or scan error, log
+  the path and error and skip pruning this round. Report failed removals without stopping play.
+- **Checked:** Traced the error-code overload and both deletion paths. The disk double in
+  `source/game/host/tests/JournalTests.cpp:117-150` injects write failures only.
+- **Effort:** Small, in retention and its filesystem tests.
+
+### 7. [tests] [medium] The restore rollback test never reaches the first write
+
+- **Where:** `source/game/host/tests/JournalTests.cpp:859-872` and
+  `source/game/host/src/Journal.cpp:672-691` (`Restore`).
+- **Now:** Flipping a snapshot byte fails the checksum pass before copying. Both damage checks
+  exercise that pass. Removing the entire rollback block would still leave the target empty.
+- **Better:** Keep the preflight case. For rollback, substitute a different intact snapshot under
+  the expected name in a single-snapshot backup with a non-zero head. Its own checksum passes,
+  the catalogue comparison fails, and replay lacks batch 1. Assert the recovery error and that
+  only the lock remains, then restore the original successfully into the same directory.
+- **Checked:** Read `ReadFile` at `source/game/host/src/Journal.cpp:149-169` and the catalogue
+  comparison at lines 383-386. The existing case passed in the host suite.
+- **Effort:** Small, test only.
+
+## Looked at and sound
+
+The wrapped clang-debug build succeeded and the host suite passed with 24 workers in 23.43 seconds.
+The pack and directory agree on content identity. The earlier initial-state omission is fixed in
+`Start.h` and `docs/host.md`. The suite also confirms exclusive world locking, replay of retained
+receipts, and identical state after one long advance and many short ones.
