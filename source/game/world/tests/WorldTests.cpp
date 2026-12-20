@@ -44,7 +44,79 @@ std::int64_t Balance(const Hosted &hosted, Kind kind, const std::string &id)
 	REQUIRE(account != entt::null);
 	return hosted.world.Registry().get<Account>(account).balance;
 }
+
+
+// A contract's terms and life, a tender's and a freight's alike: whole while open, awarded with part of
+// its totes delivered, and closed each way, and broken by a change of any one of them.
+template <typename Contract> void CheckLife(Contract open, std::string Contract::*winner)
+{
+	open.itemId = "ItemA";
+	open.totes = 4;
+	open.budget = 100;
+	open.published = 10;
+	open.bidClose = 20;
+	open.deliveryDays = 1;
+	Contract awarded = open;
+	awarded.state = TenderState::Awarded;
+	awarded.award = Award::Lowest;
+	awarded.*winner = "CompanyB";
+	awarded.price = 90;
+	awarded.bond = 9;
+	awarded.deliveryClose = 30;
+	if constexpr (requires { awarded.collected; })
+	{
+		awarded.shipId = "ShipB";
+		awarded.collected = 4;
+	}
+	awarded.delivered = 2;
+	Contract fulfilled = awarded;
+	fulfilled.state = TenderState::Fulfilled;
+	fulfilled.delivered = 4;
+	fulfilled.closed = 25;
+	Contract unawarded = open;
+	unawarded.state = TenderState::Unawarded;
+	unawarded.award = Award::NoBids;
+	unawarded.closed = 20;
+	for (const Contract &whole : {open, awarded, fulfilled, unawarded})
+		CHECK(Broken(whole).value_or("") == "");
+
+	const auto broken = [](Contract contract, auto change)
+	{
+		change(contract);
+		return Broken(contract).has_value();
+	};
+	CHECK(broken(open, [](Contract &contract) { contract.totes = 0; }));
+	CHECK(broken(open, [](Contract &contract) { contract.budget = 0; }));
+	CHECK(broken(open, [](Contract &contract) { contract.deliveryDays = 0; }));
+	CHECK(broken(open, [](Contract &contract) { contract.bidClose = contract.published; }));
+	CHECK(broken(open, [](Contract &contract) { contract.closed = 20; }));
+	CHECK(broken(open, [](Contract &contract) { contract.award = Award::Lowest; }));
+	CHECK(broken(open, [](Contract &contract) { contract.price = 1; }));
+	CHECK(broken(awarded, [winner](Contract &contract) { (contract.*winner).clear(); }));
+	CHECK(broken(awarded, [](Contract &contract) { contract.price = contract.budget + 1; }));
+	CHECK(broken(awarded, [](Contract &contract) { contract.bond = -1; }));
+	CHECK(broken(awarded, [](Contract &contract) { contract.deliveryClose = contract.bidClose; }));
+	CHECK(broken(awarded, [](Contract &contract) { contract.delivered = contract.totes; }));
+	CHECK(broken(fulfilled, [](Contract &contract) { contract.closed = 0; }));
+	CHECK(broken(fulfilled, [](Contract &contract) { contract.delivered = 3; }));
+	CHECK(broken(unawarded, [](Contract &contract) { contract.award = Award::None; }));
+}
 } // namespace
+
+
+TEST_CASE("A tender and a freight keep one life's rules")
+{
+	Tender tender;
+	tender.regionId = "RegionA";
+	tender.needId = "NeedA";
+	tender.venueId = "VenueA";
+	CheckLife(tender, &Tender::companyId);
+	Freight freight;
+	freight.companyId = "CompanyA";
+	freight.originId = "VenueA";
+	freight.destinationId = "VenueB";
+	CheckLife(freight, &Freight::carrierId);
+}
 
 
 TEST_CASE(

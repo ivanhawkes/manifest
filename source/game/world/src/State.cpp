@@ -792,40 +792,59 @@ std::optional<std::string> Broken(const Project &project)
 }
 
 
+namespace
+{
+// What a tender and a freight, named by their kind, are held to alike: their terms, and the steps and
+// award of their state, the winner's company among them.
+template <typename Contract>
+std::optional<std::string> BrokenLife(
+    const Contract &contract, const std::string &winner, std::string_view kind)
+{
+	if (contract.totes == 0 || contract.totes > Core::kMaxWarehouseTotes || contract.budget <= 0 ||
+	    contract.deliveryDays == 0)
+		return std::format(
+		    "a {}'s totes, budget or delivery window is not above 0, or its totes past a warehouse's",
+		    kind);
+	if (contract.bidClose <= contract.published)
+		return std::format("a {}'s bids close before it is published", kind);
+	const bool closed = contract.state != TenderState::Open && contract.state != TenderState::Awarded;
+	if (closed == (contract.closed == 0) || (closed && contract.closed < contract.published))
+		return std::format("a {} closes before it is published, or is open with a close", kind);
+
+	// Awarded, or its contract ended: the award is posted for the record.
+	const bool awarded = contract.state == TenderState::Awarded ||
+	                     contract.state == TenderState::Fulfilled ||
+	                     contract.state == TenderState::Defaulted;
+	if (awarded != (contract.award == Award::Lowest || contract.award == Award::PastUnbonded) ||
+	    (contract.state == TenderState::Unawarded) !=
+	        (contract.award == Award::NoBids || contract.award == Award::Unbonded))
+		return std::format("a {}'s award is not its state's", kind);
+	if (awarded ? winner.empty() || contract.price < 1 || contract.price > contract.budget ||
+	                  contract.bond < 0 || contract.deliveryClose <= contract.bidClose
+	            : !winner.empty() || contract.price != 0 || contract.bond != 0 ||
+	                  contract.deliveryClose != 0)
+		return std::format(
+		    "a {}'s award names no company, a price past its budget or a bond below 0, or one not "
+		    "awarded names one",
+		    kind);
+	if (contract.delivered > (awarded ? contract.totes : 0) ||
+	    (contract.state == TenderState::Fulfilled) != (awarded && contract.delivered == contract.totes))
+		return std::format(
+		    "a {} is delivered more than its totes or before its award, or is fulfilled other than "
+		    "when "
+		    "every tote is delivered",
+		    kind);
+	return std::nullopt;
+}
+} // namespace
+
+
 std::optional<std::string> Broken(const Tender &tender)
 {
 	if (tender.regionId.empty() || tender.itemId.empty() || tender.venueId.empty() ||
 	    tender.projectId.empty() == tender.needId.empty())
 		return "a tender names no region, item or venue, or not one of a project and a need";
-	if (tender.totes == 0 || tender.totes > Core::kMaxWarehouseTotes || tender.budget <= 0 ||
-	    tender.deliveryDays == 0)
-		return "a tender's totes, budget or delivery window is not above 0, or its totes past a "
-		       "warehouse's";
-	if (tender.bidClose <= tender.published)
-		return "a tender's bids close before it is published";
-	const bool closed = tender.state != TenderState::Open && tender.state != TenderState::Awarded;
-	if (closed == (tender.closed == 0) || (closed && tender.closed < tender.published))
-		return "a tender closes before it is published, or is open with a close";
-
-	// Awarded, or its contract ended: the award is posted for the record.
-	const bool awarded = tender.state == TenderState::Awarded ||
-	                     tender.state == TenderState::Fulfilled ||
-	                     tender.state == TenderState::Defaulted;
-	if (awarded != (tender.award == Award::Lowest || tender.award == Award::PastUnbonded) ||
-	    (tender.state == TenderState::Unawarded) !=
-	        (tender.award == Award::NoBids || tender.award == Award::Unbonded))
-		return "a tender's award is not its state's";
-	if (awarded ? tender.companyId.empty() || tender.price < 1 || tender.price > tender.budget ||
-	                  tender.bond < 0 || tender.deliveryClose <= tender.bidClose
-	            : !tender.companyId.empty() || tender.price != 0 || tender.bond != 0 ||
-	                  tender.deliveryClose != 0)
-		return "a tender's award names no company, a total past its budget or a bond below 0, or "
-		       "one not awarded names one";
-	if (tender.delivered > (awarded ? tender.totes : 0) ||
-	    (tender.state == TenderState::Fulfilled) != (awarded && tender.delivered == tender.totes))
-		return "a tender is delivered more than its totes or before its award, or is fulfilled other "
-		       "than when every tote is delivered";
-	return std::nullopt;
+	return BrokenLife(tender, tender.companyId, "tender");
 }
 
 
@@ -855,12 +874,26 @@ std::int64_t Owed(const Freight &freight)
 }
 
 
+std::vector<Lot> FreightAboard(const entt::registry &registry, std::string_view shipId)
+{
+	std::map<std::string_view, std::uint64_t> totes;
+	for (const auto [entity, freight] : registry.view<const Freight>().each())
+		if (freight.state == TenderState::Awarded && freight.shipId == shipId &&
+		    freight.collected > freight.delivered)
+			totes[freight.itemId] += freight.collected - freight.delivered;
+	std::vector<Lot> lots;
+	lots.reserve(totes.size());
+	for (const auto &[itemId, held] : totes)
+		lots.push_back({std::string{itemId}, held});
+	return lots;
+}
+
+
 std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId)
 {
 	std::uint64_t aboard = 0;
-	for (const auto [entity, freight] : registry.view<const Freight>().each())
-		if (freight.state == TenderState::Awarded && freight.shipId == shipId)
-			aboard += freight.collected - freight.delivered;
+	for (const Lot &lot : FreightAboard(registry, shipId))
+		aboard += lot.totes;
 	return aboard;
 }
 
@@ -871,34 +904,13 @@ std::optional<std::string> Broken(const Freight &freight)
 	    freight.destinationId.empty() || freight.originId == freight.destinationId)
 		return "a freight names no company or item, or an origin that is not another venue than its "
 		       "destination";
-	if (freight.totes == 0 || freight.totes > Core::kMaxWarehouseTotes || freight.budget <= 0 ||
-	    freight.deliveryDays == 0)
-		return "a freight's totes, fee or delivery window is not above 0, or its totes past a "
-		       "warehouse's";
-	if (freight.bidClose <= freight.published)
-		return "a freight's bids close before it is posted";
-	const bool closed = freight.state != TenderState::Open && freight.state != TenderState::Awarded;
-	if (closed == (freight.closed == 0) || (closed && freight.closed < freight.published))
-		return "a freight closes before it is posted, or is open with a close";
-	const bool awarded = freight.state == TenderState::Awarded ||
-	                     freight.state == TenderState::Fulfilled ||
-	                     freight.state == TenderState::Defaulted;
-	if (awarded != (freight.award == Award::Lowest || freight.award == Award::PastUnbonded) ||
-	    (freight.state == TenderState::Unawarded) !=
-	        (freight.award == Award::NoBids || freight.award == Award::Unbonded))
-		return "a freight's award is not its state's";
-	if (awarded ? freight.carrierId.empty() || freight.price < 1 || freight.price > freight.budget ||
-	                  freight.bond < 0 || freight.deliveryClose <= freight.bidClose
-	            : !freight.carrierId.empty() || freight.price != 0 || freight.bond != 0 ||
-	                  freight.deliveryClose != 0)
-		return "a freight's award names no carrier, a fee past its most or a bond below 0, or one not "
-		       "awarded names one";
-	if (freight.delivered > freight.collected || freight.collected > (awarded ? freight.totes : 0) ||
+	if (std::optional<std::string> problem = BrokenLife(freight, freight.carrierId, "freight"))
+		return problem;
+	if (freight.delivered > freight.collected || freight.collected > freight.totes ||
 	    freight.shipId.empty() != (freight.collected == 0) ||
-	    (freight.state == TenderState::Fulfilled) != (awarded && freight.delivered == freight.totes))
+	    (freight.collected > 0 && freight.carrierId.empty()))
 		return "a freight is collected more than its totes or before its award, delivered more than "
-		       "collected, names a ship before a collection, or is fulfilled other than when every "
-		       "tote is delivered";
+		       "collected, or names a ship before a collection";
 	return std::nullopt;
 }
 

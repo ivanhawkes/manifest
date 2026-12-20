@@ -1595,6 +1595,67 @@ TEST_CASE("A journey flies the burn chosen and takes its leg's fuel from the tan
 }
 
 
+TEST_CASE("Contracted freight weighs on a journey as the ship's own cargo does, until it is delivered")
+{
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};
+	entt::registry &registry = hosted.world.Registry();
+	const Manifest::Content::ContentSet &content = hosted.fleet->Content();
+	REQUIRE(hosted.Refuel(false) == Result::Succeeded);
+	const auto tonnes = [&]
+	{ return Travel::TonnesAboard(registry, hosted.services.identities, content, hosted.Ship()); };
+	World::Cargo &cargo = registry.get<World::Cargo>(hosted.Ship());
+	cargo = {};
+	const double empty = tonnes();
+	cargo.lots = {{"ItemCopper", 4}, {"ItemTin", 4}};
+	const double loaded = tonnes();
+	REQUIRE(loaded > empty);
+	cargo = {};
+
+	World::Freight &copper = registry.emplace<World::Freight>(registry.create());
+	copper.itemId = "ItemCopper";
+	copper.totes = 5;
+	copper.state = World::TenderState::Awarded;
+	copper.shipId = registry.get<World::Identity>(hosted.Ship()).id;
+	copper.collected = 4;
+	World::Freight tins = copper;
+	tins.itemId = "ItemTin";
+	const entt::entity tin = registry.create();
+	registry.emplace<World::Freight>(tin, tins);
+	const auto delivered = [&](std::uint64_t totes)
+	{
+		for (const auto [entity, freight] : registry.view<World::Freight>().each())
+			freight.delivered = totes;
+	};
+	CHECK(tonnes() == loaded);
+	delivered(2);
+	CHECK(tonnes() == doctest::Approx((empty + loaded) / 2.0));
+	delivered(4);
+	CHECK(tonnes() == empty);
+
+	// Fuel between what the leg takes with the hold empty and with the freight, its own mass counted.
+	const Jettison::Transit::MotionProfile flown =
+	    Travel::Profile(*content.drives.at("hull-lone-trader-starter").profile, 5000, 1000);
+	const auto least = [&](std::uint64_t totes)
+	{
+		delivered(totes);
+		for (int pass = 0; pass < 100; ++pass)
+			hosted.Fuel().reactionMass =
+			    Travel::Burned(
+			        *Manifest::Content::DriveOf(content, "HullLoneTraderStarter"), flown, tonnes(),
+			        hosted.Metres(kBriseis))
+			        .reactionMass;
+		return hosted.Fuel().reactionMass;
+	};
+	const double light = least(4);
+	const double heavy = least(0);
+	REQUIRE(heavy > light + 1.0);
+	hosted.Fuel().reactionMass = (light + heavy) / 2.0;
+	CHECK(hosted.Burn(kBriseis, 5000, 1000) == Result::InsufficientFuel);
+	delivered(4);
+	CHECK(hosted.Burn(kBriseis, 5000, 1000) == Result::Succeeded);
+}
+
+
 TEST_CASE("Travel is refused, writing nothing, for a burn out of bounds or a leg its fuel cannot fly")
 {
 	Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled};

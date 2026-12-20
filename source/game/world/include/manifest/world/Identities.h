@@ -20,14 +20,6 @@
 
 namespace Manifest::World
 {
-// What a hull's life support holds (D-050): each oxygen tank's capacity in kilograms, and how many
-// scrubber cartridges are installed.
-struct Installed
-{
-	std::vector<double> tanks;
-	std::size_t cartridges{0};
-};
-
 // A hash of text that takes any view of it, so an unordered container keyed by std::string, with
 // std::equal_to<>, is looked up by a view and copies nothing. Not noexcept, on purpose: libstdc++ then
 // keeps each node's hash, so a lookup compares hashes before text and does not hash its bucket's other
@@ -125,15 +117,6 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_fuelTanks ? m_fuelTanks(ship, pSystems) : std::nullopt;
 	}
 
-	// What each hull's life support holds, by hull ID, and a fresh cartridge's occupant-days, which
-	// Prepare holds each ship's LifeSupport to; a hull it does not name holds none. Unset, a load
-	// checks only that each reserve is a number of at least 0.
-	void SetLifeSupport(std::map<std::string, Installed, std::less<>> installed, double freshCartridge)
-	{
-		m_installed = std::move(installed);
-		m_freshCartridge = freshCartridge;
-	}
-
 	// What AI-run regions' rights cost (World::RegionPrice); unset, none is for sale.
 	void SetRegionPrice(const Content::RegionPriceTuning &tuning)
 	{
@@ -157,22 +140,6 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_corruptionBands;
 	}
 
-	// The pad classes every venue's Fees name, each once and in name order, and the highest arrears
-	// rate one may post (D-100), which Prepare holds each Fees to. Unset, a load checks each Fees' own
-	// rules alone.
-	// The scenario's grants, which Prepare holds each company's Claims to. Unset, a load checks only
-	// that none is claimed twice.
-	void SetGrants(std::vector<std::string> grants)
-	{
-		m_grants = std::move(grants);
-	}
-
-	void SetCharges(std::vector<std::string> padClasses, int maxArrearsRateBps)
-	{
-		m_padClasses = std::move(padClasses);
-		m_maxArrearsRateBps = maxArrearsRateBps;
-	}
-
 	void Save(Jettison::Serialise::BinaryWriter &writer) const override;
 
 	// Fails the save for two entities of one kind and ID, an empty ID, a Stock, Cargo, Order, Region,
@@ -185,16 +152,14 @@ class Identities final : public Jettison::Sim::WorldService
 	// world does not hold or a bought one held by no company, a holding's reserved totes that are not
 	// its owner's sell orders' there, a LifeSupport of no number or less than nothing, or connected to
 	// no venue, Systems that break their rules, or, once SetHolds has run, a ship with no hold or
-	// carrying more than it holds, lots and opened totes together, and once SetLifeSupport has, more in
-	// a tank or a cartridge than its hull's holds; a Fuel of no number or less than nothing, or once
-	// SetFuelTanks has run, more of either than its ship holds; Knowledge, Facilities or a Project that
-	// break their rules, a Project with no Stock or of no region with its Knowledge and Facilities; a
-	// Tender that breaks its rules, of a region or project the world does not hold, or open without its
-	// budget in its account, awarded without its total less what it paid (Owed) there or its bond in
-	// its BondAccount or to no company, or closed with either; a TenderAccount or BondAccount of no
-	// tender; and a Bid that breaks its rules, of no company, or on no open tender or past its budget,
-	// or not by its ID; once SetCharges has run, a market with no Fees or Fees of other pad classes or
-	// past the highest arrears rate; a running clock but the world's one; Deposits that break their
+	// carrying more than it holds, lots and opened totes together; a Fuel of no number or less than
+	// nothing, or once SetFuelTanks has run, more of either than its ship holds; Knowledge, Facilities
+	// or a Project that break their rules, a Project with no Stock or of no region with its Knowledge
+	// and Facilities; a Tender that breaks its rules, of a region or project the world does not hold,
+	// or open without its budget in its account, awarded without its total less what it paid (Owed)
+	// there or its bond in its BondAccount or to no company, or closed with either; a TenderAccount or
+	// BondAccount of no tender; and a Bid that breaks its rules, of no company, or on no open tender or
+	// past its budget, or not by its ID; a running clock but the world's one; Deposits that break their
 	// rules or in no region; a Concession that breaks its rules, on other than its own frontier region,
 	// of a company the world does not hold, its ID given twice, or run longer than the running clock;
 	// and an Extraction that breaks its rules, in a region with no deposits, of no company the world
@@ -206,8 +171,9 @@ class Identities final : public Jettison::Sim::WorldService
 	// or with a Stock other than while Preparing (L09); and a Freight that breaks its rules, of a
 	// company, venue, carrier or ship the world does not hold, or open without its fee in its account,
 	// awarded without its price less what it paid there or its bond in its BondAccount, or closed with
-	// either (L18). What depends on a feature's own content, a project's needs and a tote's size, is
-	// that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
+	// either (L18). What depends on a feature's own content, a project's needs, a tote's size and
+	// what a company may hold and charge, is that feature's load check
+	// (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;
@@ -249,12 +215,7 @@ class Identities final : public Jettison::Sim::WorldService
 	IdentityCounters m_counters;
 	HoldOf m_holds;
 	FuelTanksOf m_fuelTanks;
-	std::optional<std::map<std::string, Installed, std::less<>>> m_installed;
-	double m_freshCartridge{0.0};
 	std::optional<Content::RegionPriceTuning> m_regionPrice;
 	std::optional<Content::CorruptionBandTuning> m_corruptionBands;
-	std::optional<std::vector<std::string>> m_padClasses;
-	std::optional<std::vector<std::string>> m_grants;
-	int m_maxArrearsRateBps{0};
 };
 } // namespace Manifest::World

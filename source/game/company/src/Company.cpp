@@ -1592,6 +1592,54 @@ std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 		return std::numeric_limits<std::uint64_t>::max();
 	return World::LastStepOf(world.Clock().Step(), rules.periods.hourSteps);
 }
+
+
+// What a save says of companies that the content would not have: a market without the fees of every pad
+// class or past the highest arrears rate, a claim of a grant the scenario has not, or tanks and
+// cartridges a ship's hull has not or more in them; none for a save it bears out.
+std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &loaded)
+{
+	const Content::ChargesTuning &charges = rules.content.tuning.charges;
+	for (const auto [entity, identity] : loaded.view<const World::Identity>().each())
+	{
+		// Travel and the berths read every market's fees.
+		if (identity.kind != Kind::Market)
+			continue;
+		const auto *pFees = loaded.try_get<const World::Fees>(entity);
+		if (pFees == nullptr)
+			return std::format("the market '{}' has no fees", identity.id);
+		if (!std::ranges::is_permutation(
+		        pFees->classes, charges.padClasses, {}, &World::ClassFees::padClass,
+		        &Content::ClassChargesTuning::padClass) ||
+		    pFees->arrearsRateBps > charges.maxArrearsRateBps)
+			return "a venue's fees are not of every pad class, or past the highest arrears rate";
+	}
+	for (const auto [entity, claims] : loaded.view<const World::Claims>().each())
+		for (const std::string &grant : claims.grants)
+			if (std::ranges::find(rules.scenario.grants, grant, &Content::GrantDefinition::grantId) ==
+			    rules.scenario.grants.end())
+				return std::format("a company claims '{}', no grant of the scenario", grant);
+	for (const auto [entity, ship, held] :
+	     loaded.view<const World::Ship, const World::LifeSupport>().each())
+	{
+		const auto hull = rules.hulls.find(ship.hullId);
+		std::vector<double> tanks;
+		std::size_t cartridges = 0;
+		if (hull != rules.hulls.end())
+		{
+			tanks = hull->second->oxygenTanks.value_or(std::vector<double>{});
+			cartridges = static_cast<std::size_t>(hull->second->scrubberCartridges.value_or(0));
+		}
+		const double fresh = rules.content.tuning.lifeSupport.cartridgeOccupantDays;
+		if (held.cartridges.size() != cartridges ||
+		    !std::ranges::equal(held.tanks, tanks, std::ranges::less_equal{}) ||
+		    std::ranges::any_of(held.cartridges, [fresh](double left) { return left > fresh; }))
+			return std::format(
+			    "a ship of hull '{}' holds tanks or cartridges its hull does not, or more in them",
+			    ship.hullId);
+	}
+	return std::nullopt;
+}
 } // namespace
 
 
@@ -1779,32 +1827,12 @@ void RegisterCommands(
 			throw std::invalid_argument{std::format(
 			    "hull '{}' has a CargoVolume of {}, not a whole number of totes up to {}", hull.hullId,
 			    hull.baseStats.at(Core::EffectStat::CargoVolume), Core::kMaxHoldTotes)};
-	std::vector<std::string> padClasses;
-	padClasses.reserve(content.tuning.charges.padClasses.size());
-	for (const Content::ClassChargesTuning &charged : content.tuning.charges.padClasses)
-		padClasses.push_back(charged.padClass);
-	std::ranges::sort(padClasses);
-	identities.SetCharges(std::move(padClasses), content.tuning.charges.maxArrearsRateBps);
-	std::vector<std::string> grants;
-	grants.reserve(scenario.grants.size());
-	for (const Content::GrantDefinition &grant : scenario.grants)
-		grants.push_back(grant.grantId);
-	identities.SetGrants(std::move(grants));
 	identities.SetHolds([rules](const World::Ship &ship, const World::Systems *pSystems)
 	                    { return Hold(*rules, ship, pSystems); });
 	identities.SetFuelTanks([rules](const World::Ship &ship, const World::Systems *pSystems)
 	                        { return FuelTanks(*rules, ship, pSystems); });
 
-	std::map<std::string, World::Installed, std::less<>> installed;
-	for (const Content::ShipClassSpec &hull : content.hulls)
-	{
-		installed.emplace(
-		    hull.hullId, World::Installed{
-		                     hull.oxygenTanks.value_or(std::vector<double>{}),
-		                     static_cast<std::size_t>(hull.scrubberCartridges.value_or(0))});
-	}
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
-	identities.SetLifeSupport(std::move(installed), lifeSupport.cartridgeOccupantDays);
 	identities.SetRegionPrice(content.tuning.company.regionPrice);
 	identities.SetCorruptionBands(content.tuning.procurement.corruptionBands);
 	for (const Content::VenueDefinition &venue : scenario.venues)
@@ -1826,6 +1854,9 @@ void RegisterCommands(
 	                 { Revoke(target, identities, content, companyId, polityId); });
 	fleet.SetRefueller([rules](SimWorld &target, entt::entity ship, std::int64_t reserve)
 	                   { Refuelled(target, *rules, ship, reserve); });
+
+	world.AddLoadCheck([rules](const entt::registry &loaded, double /*simSeconds*/)
+	                   { return Unauthored(*rules, loaded); });
 
 	requests.Register<Provision>(
 	    std::string{kProvision}, kVersion, Command::ActorKind::Administrator,

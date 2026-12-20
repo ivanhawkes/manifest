@@ -319,8 +319,8 @@ Exclusion ExclusionOf(
     const Content::DriveDefinition &drive, std::string_view from, std::string_view to);
 
 // Everything the ship carries as a leg starts, in tonnes: its hull's mass, its tanks' and the fuel in
-// them, its occupants and its cargo, opened totes included, each unit at its item's density and pack
-// factor over its units to the cubic metre.
+// them, its occupants, the freight it carries and its cargo, opened totes included, each unit at its
+// item's density and pack factor over its units to the cubic metre.
 double TonnesAboard(
     const entt::registry &registry, const World::Identities &identities,
     const Content::ContentSet &content, entt::entity ship);

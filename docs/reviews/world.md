@@ -10,6 +10,8 @@ and range.
 
 ### 8. [bug] [high] Contracted freight takes hold space but adds no mass to a voyage
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/world/src/State.cpp:858` (`Chartered`),
   `source/game/procurement/src/Freight.cpp:457` (`Collects`), and
   `source/game/travel/src/Travel.cpp:2124` (`TonnesAboard`).
@@ -34,6 +36,8 @@ and range.
 
 ### 5. [structure] [medium] Company recovery rules still live in the identity service
 
+**Fixed 2026-12-20.**
+
 - **Where:** `source/game/world/include/manifest/world/Identities.h:129` (rule setters),
   `source/game/world/src/Identities.cpp:182`, `:619` and `:659` (`Prepare`), and
   `source/game/company/src/Company.cpp:1785` (company registration).
@@ -53,6 +57,8 @@ and range.
 - **Effort:** medium, in the company registration and load checks and the identity service.
 
 ### 9. [dry] [medium] Tender and freight recovery repeat their shared lifecycle and escrow rules
+
+**Fixed 2026-12-20.**
 
 - **Where:** `source/game/world/src/State.cpp:795` and `:868` (the two `Broken` overloads), and
   `source/game/world/src/Identities.cpp:436` and `:474` (the two account checks in `Prepare`).

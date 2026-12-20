@@ -291,6 +291,15 @@ struct Tender
 	bool operator==(const Tender &) const = default;
 };
 
+// The totes of one item in a ship's hold, at most kMaxHoldTotes.
+struct Lot
+{
+	std::string itemId;
+	std::uint64_t totes{0};
+
+	bool operator==(const Lot &) const = default;
+};
+
 // A company's freight contract (L18, D-174): the shipper's goods at an origin venue, carried to a
 // destination venue by the company whose bid wins, on a tender's terms (D-101): the goods leave the
 // shipper's warehouse as it posts, its most fee reserved in its TenderAccount, and the winner's bond
@@ -335,7 +344,11 @@ struct Freight
 // What a freight's carrier is owed for the totes delivered, as a tender's supplier is.
 std::int64_t Owed(const Freight &freight);
 
-// The totes of live freight aboard the ship: collected and not yet delivered. They take its hold.
+// The live freight aboard the ship, collected and not yet delivered: a lot for each item, in item
+// order. It weighs on a journey as cargo does (Travel::TonnesAboard).
+std::vector<Lot> FreightAboard(const entt::registry &registry, std::string_view shipId);
+
+// The totes of that freight. They take the ship's hold.
 std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId);
 
 // What a contracted tender's supplier is owed for the totes delivered, q of Q: its total T q / Q to
@@ -544,15 +557,6 @@ struct Opened
 	double quantity{0.0};
 
 	bool operator==(const Opened &) const = default;
-};
-
-// The totes of one item in a ship's hold, at most kMaxHoldTotes.
-struct Lot
-{
-	std::string itemId;
-	std::uint64_t totes{0};
-
-	bool operator==(const Lot &) const = default;
 };
 
 // What a ship carries, by item, each lot above 0, and the totes opened for its life support (D-094),

@@ -185,17 +185,7 @@ std::any Identities::Prepare(
 			reader.Fail(*problem);
 		if (!loaded.all_of<Pricing>(entity))
 			reader.Fail("a venue's fees have no pricing level");
-		if (m_padClasses &&
-		    (!std::ranges::equal(fees.classes, *m_padClasses, {}, &ClassFees::padClass) ||
-		     fees.arrearsRateBps > m_maxArrearsRateBps))
-			reader.Fail("a venue's fees are not of every pad class, or past the highest arrears rate");
 	}
-
-	// Travel and the berths read every market's fees.
-	if (m_padClasses)
-		for (const auto &[key, entity] : index)
-			if (key.first == Kind::Market && !loaded.all_of<Fees>(entity))
-				reader.Fail(std::format("the market '{}' has no fees", key.second));
 	for (const auto [entity, arrears] : loaded.view<const Arrears>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(arrears))
@@ -433,6 +423,38 @@ std::any Identities::Prepare(
 			        "the project '{}' is of '{}', a region the world does not hold", project.projectId,
 			        project.regionId));
 	}
+
+	// A contract's money: open, its account holds its budget; awarded, its winner's price less what it
+	// was paid, and its bond account the bond; closed, it has neither.
+	const auto escrowed = [&](const std::string &id, const auto &contract, std::string_view kind)
+	{
+		const auto holds = [&](Kind account, std::optional<std::int64_t> balance)
+		{
+			const auto found = index.find({account, id});
+			if (!balance)
+				return found == index.end();
+			const auto *pAccount =
+			    found == index.end() ? nullptr : loaded.try_get<const Account>(found->second);
+			return pAccount != nullptr && pAccount->balance == *balance;
+		};
+		std::optional<std::int64_t> reserved;
+		std::optional<std::int64_t> bond;
+		if (contract.state == TenderState::Open)
+			reserved = contract.budget;
+		else if (contract.state == TenderState::Awarded)
+		{
+			reserved = contract.price - Owed(contract);
+			bond = contract.bond;
+		}
+		if (!holds(Kind::TenderAccount, reserved))
+			reader.Fail(
+			    std::format(
+			        "the {} '{}' reserves other than its budget while open, or its price less what it "
+			        "paid once awarded",
+			        kind, id));
+		if (!holds(Kind::BondAccount, bond))
+			reader.Fail(std::format("the {} '{}' holds other than its bond", kind, id));
+	};
 	for (const auto [entity, identity, tender] : loaded.view<const Identity, const Tender>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(tender))
@@ -445,31 +467,9 @@ std::any Identities::Prepare(
 			    std::format(
 			        "the tender '{}' is of a region, project or expedition the world does not hold",
 			        identity.id));
-		const auto account = index.find({Kind::TenderAccount, identity.id});
-		const auto *pAccount =
-		    account == index.end() ? nullptr : loaded.try_get<const Account>(account->second);
-
-		// Open, its account holds its budget; awarded, its winner's total less what it was paid.
-		const bool open = tender.state == TenderState::Open;
-		const bool awarded = tender.state == TenderState::Awarded;
-		if (open || awarded
-		        ? pAccount == nullptr ||
-		              pAccount->balance != (open ? tender.budget : tender.price - Owed(tender))
-		        : account != index.end())
-			reader.Fail(
-			    std::format(
-			        "the tender '{}' reserves other than its budget while open, or its total less "
-			        "what it paid once awarded",
-			        identity.id));
-		const auto bond = index.find({Kind::BondAccount, identity.id});
-		const auto *pBond = bond == index.end() ? nullptr : loaded.try_get<const Account>(bond->second);
-		if (awarded ? pBond == nullptr || pBond->balance != tender.bond ||
-		                  !index.contains({Kind::Company, tender.companyId})
-		            : bond != index.end())
-			reader.Fail(
-			    std::format(
-			        "the tender '{}' holds other than its bond, or is awarded to no company",
-			        identity.id));
+		escrowed(identity.id, tender, "tender");
+		if (tender.state == TenderState::Awarded && !index.contains({Kind::Company, tender.companyId}))
+			reader.Fail(std::format("the tender '{}' is awarded to no company", identity.id));
 	}
 	for (const auto [entity, identity, freight] : loaded.view<const Identity, const Freight>().each())
 	{
@@ -488,26 +488,7 @@ std::any Identities::Prepare(
 			    std::format(
 			        "the freight '{}' is of a company, venue, carrier or ship the world does not hold",
 			        identity.id));
-		const auto account = index.find({Kind::TenderAccount, identity.id});
-		const auto *pAccount =
-		    account == index.end() ? nullptr : loaded.try_get<const Account>(account->second);
-		const bool open = freight.state == TenderState::Open;
-		const bool awarded = freight.state == TenderState::Awarded;
-		if (open || awarded
-		        ? pAccount == nullptr ||
-		              pAccount->balance != (open ? freight.budget : freight.price - Owed(freight))
-		        : account != index.end())
-			reader.Fail(
-			    std::format(
-			        "the freight '{}' reserves other than its fee while open, or its price less what "
-			        "it paid once awarded",
-			        identity.id));
-		const auto bond = index.find({Kind::BondAccount, identity.id});
-		const auto *pBond = bond == index.end() ? nullptr : loaded.try_get<const Account>(bond->second);
-		if (awarded ? pBond == nullptr || pBond->balance != freight.bond : bond != index.end())
-			reader.Fail(
-			    std::format(
-			        "the freight '{}' holds other than its bond, or one not awarded", identity.id));
+		escrowed(identity.id, freight, "freight");
 	}
 	for (const auto [entity, identity, account] : loaded.view<const Identity, const Account>().each())
 		if ((identity.kind == Kind::TenderAccount || identity.kind == Kind::BondAccount) &&
@@ -626,22 +607,6 @@ std::any Identities::Prepare(
 			    std::format(
 			        "a ship is connected to '{}', a venue the world does not hold",
 			        lifeSupport.connectedTo));
-		if (!m_installed)
-			continue;
-		const auto installed = m_installed->find(ship.hullId);
-		const Installed none;
-		const Installed &hull = installed == m_installed->end() ? none : installed->second;
-		bool over = lifeSupport.tanks.size() != hull.tanks.size() ||
-		            lifeSupport.cartridges.size() != hull.cartridges;
-		for (std::size_t tank = 0; !over && tank < hull.tanks.size(); ++tank)
-			over = lifeSupport.tanks[tank] > hull.tanks[tank];
-		for (const double cartridge : lifeSupport.cartridges)
-			over = over || cartridge > m_freshCartridge;
-		if (over)
-			reader.Fail(
-			    std::format(
-			        "a ship of hull '{}' holds tanks or cartridges its hull does not, or more in them",
-			        ship.hullId));
 	}
 	for (const auto [entity, licences] : loaded.view<const Licences>().each())
 		for (const std::string &polity : licences.polities)
@@ -658,10 +623,8 @@ std::any Identities::Prepare(
 		}
 	for (const auto [entity, claims] : loaded.view<const Claims>().each())
 		for (const std::string &grant : claims.grants)
-			if ((m_grants && std::ranges::find(*m_grants, grant) == m_grants->end()) ||
-			    std::ranges::count(claims.grants, grant) != 1)
-				reader.Fail(
-				    std::format("a company claims '{}', no grant of the scenario, or twice", grant));
+			if (std::ranges::count(claims.grants, grant) != 1)
+				reader.Fail(std::format("a company claims '{}' twice", grant));
 	for (const auto [entity, journey] : loaded.view<const Journey>().each())
 		if (const std::optional<std::string> problem = Broken(journey))
 			reader.Fail(*problem);

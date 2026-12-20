@@ -2158,12 +2158,17 @@ double TonnesAboard(
 		JETTISON_VERIFY(pItem != nullptr);
 		return *pItem;
 	};
-	if (const auto *pCargo = registry.try_get<World::Cargo>(ship))
+	const auto weigh = [&](const std::vector<World::Lot> &lots)
 	{
-		for (const World::Lot &lot : pCargo->lots)
+		for (const World::Lot &lot : lots)
 			kilograms += static_cast<double>(lot.totes) *
 			             Content::PackedKilogramsPerCubicMetre(item(lot.itemId)) /
 			             static_cast<double>(Core::kTotesPerIbc);
+	};
+	weigh(World::FreightAboard(registry, registry.get<const World::Identity>(ship).id));
+	if (const auto *pCargo = registry.try_get<World::Cargo>(ship))
+	{
+		weigh(pCargo->lots);
 		for (const World::Opened &opened : pCargo->opened)
 		{
 			const Core::ItemNode &each = item(opened.itemId);

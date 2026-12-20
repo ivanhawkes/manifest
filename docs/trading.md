@@ -183,7 +183,7 @@ tender's (`TenderState`, `Award`, `World::Bid`, a `TenderAccount` and a `BondAcc
 - **Carriage.** `Collect` takes the goods aboard from the carrier's ship docked at the origin, as many as its hold has
   room for, and the first collection fixes the contract's ship. They are never in the ship's `Cargo`, so only the
   contract can move them, but they take its hold (`World::Chartered`), which `Load`, a policy's loading and a refit
-  count. `Deliver` unloads them from that ship docked at the destination into the shipper's holding there, as many as
+  count, and they weigh on its journeys' fuel as cargo does (`World::FreightAboard`). `Deliver` unloads them from that ship docked at the destination into the shipper's holding there, as many as
   its warehouse has room for, and pays the carrier the fee's share for the totes delivered, to the nearest credit; the
   last tote returns the bond.
 - **Seen and played** ([L92](kanban/03-done/economy/p4-ft-l92-freight-in-the-console-and-screens.md), [D-179](decision-ledger.md#d-179)). A snapshot's `freight` holds the contracts open for bids with their origin at the venue it watches, the actor's companies' as shipper or carrier in any state kept, and those it has bid on, so no view grows with the galaxy (L75); a company's own sealed bid is in its `bids` and no other's, so another player sees the contract and no bid. The console's `freight` verbs, `freight list <venue>` and `observe`, and the client's freight screen show and send each rule above, and nothing else.
