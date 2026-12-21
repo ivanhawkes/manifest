@@ -52,7 +52,7 @@ face and material from [L106](../../01-to-do/graphical-client/p9-ft-l106-instrum
 
 **Done 2026-12-13** as [the left screen](../../../client.md#the-left-screen) describes. Decided on the way:
 
-- **Sizes** in the document's pixels: labels, units and the warning 50, the speeds 100, the height 160 and its rate 84. The
+- **Sizes** in the document's pixels (780 x 360 as built, resized to 640 x 480 on 2026-12-21, [L106](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md)): labels, units and the warning 50, the speeds 100, the height 160 and its rate 84. The
   floor is 29 until the user has looked at 24 on their own monitor.
 - **Brightness:** the material's glow at 1, read in sun and in shadow in the captures, with no glare.
 - **The warnings** are a hard landing, then oxygen, reaction mass and pellets, each in words.

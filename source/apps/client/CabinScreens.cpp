@@ -13,10 +13,10 @@ namespace
 {
 namespace Scene = Jettison::Scene;
 
-// The document's size in pixels: its face's shape (scripts/make-ship-models.py), and more than twice
-// what the face takes up of a 1080p frame from the seat.
-constexpr int kLeftWidth = 780;
-constexpr int kLeftHeight = 360;
+// The document's size in pixels: its face's shape (scripts/make-ship-models.py, 4:3 for old video formats),
+// and more than twice what the face takes up of a 1080p frame from the seat.
+constexpr int kLeftWidth = 640;
+constexpr int kLeftHeight = 480;
 } // namespace
 
 

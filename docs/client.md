@@ -312,11 +312,14 @@ over what is below, and until 33 m again, the height and its rate, larger (`Read
 landing's, with a red edge round the whole screen, before low oxygen, reaction mass and pellets. Figures are in tenths below
 ten and whole above, so the screen is drawn again only as one of them changes.
 
-It is a [document on a screen](../../jettison/docs/ui.md#a-document-on-a-screen), `cabin-left.rml`, 780 x 360 with a data model
+It is a [document on a screen](../../jettison/docs/ui.md#a-document-on-a-screen), `cabin-left.rml`, 640 x 480 with a data model
 of its own, `cabin`. `CabinScreens` makes it when a ship whose look file lists a `left` screen is flown and destroys it when
 that ship goes or another is taken. The other screens, and every other ship's, are off. The faces and their materials,
 `ship-screen-left`, `-centre` and `-right`, are written by `scripts/make-ship-models.py`, their glow at intensity 1. Nothing
-in the document is under 50 of its pixels, about 20 on a 1080p display; 29 is the floor.
+in the document is under 52 of its pixels, about 20 on a 1080p display; 31 is the floor. All three faces are 4:3 (0.25 x
+0.1875 m), for old video formats to fit, and each is about 320 x 240 pixels from the seat at 2560 x 1440 (the glass's middle
+row 317 to 329 wide, 236 high) and 240 x 177 at 1920 x 1080. A row is a label above its reading, since a figure as wide as
+a flight shows and the longest label do not fit side by side in 640.
 
 ### Saves
 

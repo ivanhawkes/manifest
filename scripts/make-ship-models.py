@@ -54,9 +54,16 @@ PALE, OCHRE, STEEL, DARK, GLASS, LIT, GLOW = MATERIALS
 
 # The starter's screens, black glass that gives the light of the document the game shows there (Jettison's
 # docs/rendering.md, "A screen in the world"), each a material ship-screen-<place>: where on the dash, how wide. A face
-# has its document's shape, 780 x 360 at either side and 1020 x 360 in the middle (docs/client.md, "The left screen").
-SCREENS = {'left': (-0.45, 0.312), 'centre': (0.0, 0.408), 'right': (0.45, 0.312)}
-SCREEN_HEIGHT = 0.144
+# has its document's shape, 640 x 480 (4:3, which old video formats fit), about 320 x 240 pixels from the seat on a
+# 2560 x 1440 frame (docs/client.md, "The left screen"). The faces are all one size; the sides stand SIDE_X off the middle.
+SIDE_X = 0.42
+SCREENS = {'left': -SIDE_X, 'centre': 0.0, 'right': SIDE_X}
+SCREEN_WIDTH = 0.25
+SCREEN_HEIGHT = SCREEN_WIDTH * 3 / 4
+SCREEN_DROP = 0.004  # how far the screens sit below the dash face's middle, away from the brow
+FRAME_MARGIN = 0.018  # the steel frame's width round a face
+INSET_MARGIN = 0.0065  # the dark inset's, beyond a face
+BUTTONS_X = SIDE_X / 2  # the buttons between the screens, midway between the centre's frame and a side's
 SCREEN_LIGHT = 1.0
 MATERIALS.update({
     f'ship-screen-{place}': (
@@ -1237,15 +1244,17 @@ def make_starter():
 	part.prism([(-0.64, 3.555, 0.150), (-0.64, 3.53, 0.185), (-0.60, 3.60, 0.205), (-0.60, 3.84, 0.19), (-0.64, 3.84, 0.145)],
 	           (1.28, 0, 0), DARK, 1.2)
 	face = aim((0, 3.50, 0.065), (0, -0.17, 0.2))
-	for x, w in ((-0.45, 0.36), (0.0, 0.46), (0.45, 0.36)):
-		part.box((x, -0.012, 0.004), (w, 0.185, 0.022), STEEL, 0.42, 0.007, face)
-		part.box((x, -0.012, 0.012), (w - 0.035, 0.15, 0.012), DARK, 0.5, 0.003, face)
-	for place, (x, w) in SCREENS.items():
-		ship.screen(place, [face @ Vector((x + sx * w / 2, -0.012 + sy * SCREEN_HEIGHT / 2, 0.019))
+	for x in SCREENS.values():
+		part.box((x, -SCREEN_DROP, 0.004), (SCREEN_WIDTH + 2 * FRAME_MARGIN, SCREEN_HEIGHT + 2 * FRAME_MARGIN, 0.022),
+		         STEEL, 0.42, 0.007, face)
+		part.box((x, -SCREEN_DROP, 0.012), (SCREEN_WIDTH + 2 * INSET_MARGIN, SCREEN_HEIGHT + 2 * INSET_MARGIN, 0.012),
+		         DARK, 0.5, 0.003, face)
+	for place, x in SCREENS.items():
+		ship.screen(place, [face @ Vector((x + sx * SCREEN_WIDTH / 2, -SCREEN_DROP + sy * SCREEN_HEIGHT / 2, 0.019))
 		                    for sx, sy in ((-1, 1), (1, 1), (1, -1), (-1, -1))])
 	for s in (-1, 1):
 		for k in range(4):
-			part.box((s * 0.25, -0.075 + 0.04 * k, 0.008), (0.022, 0.018, 0.02), STEEL, 0.9, 0.003, face)
+			part.box((s * BUTTONS_X, -0.075 + 0.04 * k, 0.008), (0.022, 0.018, 0.02), STEEL, 0.9, 0.003, face)
 	# The cabin's own light: dim strips under the brow, along the dash's foot and up the windscreen's posts, all on
 	# the side the eye is, so that none is mirrored in the glass ahead.
 	part.bar((-0.62, 3.541, 0.166), (0.62, 3.541, 0.166), 0.007, 0.007, GLOW, (0, -0.8, -0.6), 1.0, 0)

@@ -29,13 +29,19 @@ three different RmlUi documents can be put on them. The same screens take a vide
 the three faces and their materials, and the left screen's document ([the left screen](../../../client.md#the-left-screen)). **Still to be built:** the centre's and the right's contents;
 they are off till then. The rest of this section is the plan as it was.
 
+**Resized 2026-12-21** (the user): all three faces are 4:3 so that old video formats fit them, 0.25 x 0.1875 m each
+(`SCREEN_WIDTH`, `scripts/make-ship-models.py`), the sides 0.42 m off the middle, and every document 640 x 480. Measured in
+captures from the seat, a screen is about 320 x 240 pixels at 2560 x 1440 (the glass's middle row 317 to 329 wide, 236
+high) and 240 x 177 at 1920 x 1080. The left screen's readings keep their size to the eye (labels 54, speeds 107, height
+171, rate 90, warning 52, floor 31), each row a label above its reading; the table below is the size they were.
+
 The dash has the three panels already (`scripts/make-ship-models.py`, "The cabin"), as plain boxes of the dark composite
 in steel frames:
 
 | Screen | Size | Shape | A document's size that fits it |
 | --- | --- | --- | --- |
-| Left and right, 0.45 m either side | 0.325 x 0.150 m | 2.17:1 | 780 x 360 |
-| Centre | 0.425 x 0.150 m | 2.83:1 | 1020 x 360 |
+| Left and right, 0.45 m either side (0.42 now) | 0.325 x 0.150 m (0.25 x 0.1875 m now) | 2.17:1 (4:3 now) | 780 x 360 (640 x 480 now) |
+| Centre | 0.425 x 0.150 m (0.25 x 0.1875 m now) | 2.83:1 (4:3 now) | 1020 x 360 (640 x 480 now) |
 
 - **Small on the player's display:** from the seat, 1.1 m away, the centre one is about 420 x 145 pixels of a 1920 x 1080
   frame, measured by eye in a capture. A document is drawn at about 0.4 of its size there, so its text is 40 pixels or

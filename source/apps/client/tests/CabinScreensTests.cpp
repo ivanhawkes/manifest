@@ -30,8 +30,8 @@ using Manifest::Client::LeftReadings;
 namespace
 {
 // The left screen's document's size, which its UI's frame has here too.
-constexpr int kWidth = 780;
-constexpr int kHeight = 360;
+constexpr int kWidth = 640;
+constexpr int kHeight = 480;
 
 std::unique_ptr<Jettison::Ui::UiSystem> MakeUi(Jettison::Vfs::FileSystem &files)
 {
@@ -140,8 +140,8 @@ TEST_CASE("The left screen's document reads its figures, and fits in every langu
 	CHECK_FALSE(seen("warning"));
 	CHECK_FALSE(seen("edge"));
 
-	// The widest a flight shows, and each label and warning: each label clear of its reading, and the
-	// warning within its band.
+	// The widest a flight shows, and each label and warning: each label above its reading, both within
+	// their row, the rows clear of the warning, and the warning within its band.
 	left.speed = left.closing = {99'999.0, 0};
 	left.height = {9.9, 1};
 	left.sinking = {888.0, 0};
@@ -173,13 +173,22 @@ TEST_CASE("The left screen's document reads its figures, and fits in every langu
 					     low ? std::array{"height", "sinking"} : std::array{"speed", "closing"})
 					{
 						CAPTURE(pRow);
-						Rml::Element *pLabel = pDocument->GetElementById(pRow)->GetChild(0);
-						Rml::Element *pReading = pDocument->GetElementById(pRow)->GetChild(1);
+						Rml::Element *pRowElement = pDocument->GetElementById(pRow);
+						Rml::Element *pLabel = pRowElement->GetChild(0);
+						Rml::Element *pReading = pRowElement->GetChild(1);
 						CHECK(pLabel->GetClientWidth() > 0.0f);
 						CHECK(
-						    pLabel->GetAbsoluteLeft() + pLabel->GetOffsetWidth() <
-						    pReading->GetAbsoluteLeft());
+						    pLabel->GetAbsoluteTop() + pLabel->GetOffsetHeight() <=
+						    pReading->GetAbsoluteTop());
 						CHECK(pLabel->GetOffsetHeight() < pReading->GetOffsetHeight());
+						CHECK(pLabel->GetAbsoluteLeft() >= pRowElement->GetAbsoluteLeft());
+						CHECK(
+						    pLabel->GetAbsoluteLeft() + pLabel->GetOffsetWidth() <=
+						    pRowElement->GetAbsoluteLeft() + pRowElement->GetOffsetWidth());
+						CHECK(pReading->GetAbsoluteLeft() >= pRowElement->GetAbsoluteLeft());
+						CHECK(
+						    pRowElement->GetAbsoluteTop() + pRowElement->GetOffsetHeight() <=
+						    pBand->GetAbsoluteTop());
 					}
 				}
 	}

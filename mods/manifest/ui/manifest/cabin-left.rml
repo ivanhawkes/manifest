@@ -2,27 +2,28 @@
 <head>
 	<title>[[manifest.helm.title]]</title>
 	<link type="text/rcss" href="/ui/base.rcss"/>
-	<!-- The starter's left screen (docs/client.md, "The left screen"), 780 x 360 and about 320 pixels wide on the
-	     player's display, so nothing is under 50 pixels here, and its edge is the same all round, since the
-	     picture repeats. Its colours are its own, as the HUD's are. -->
+	<!-- The starter's left screen (docs/client.md, "The left screen"), 640 x 480 (4:3) and about 320 x 240 pixels
+	     on the player's display, so nothing is under 52 pixels here but the units, and its edge is the same all
+	     round, since the picture repeats. Each row is a label above its reading, which keeps the longest label and
+	     the widest figure from meeting in a document this narrow. Its colours are its own, as the HUD's are. -->
 	<style>
-		body { background-color: #04070b; color: #b9c8d6; font-size: 50px; font-weight: bold; }
-		.row { position: absolute; left: 38px; right: 38px; }
-		.row .label { position: absolute; left: 0px; bottom: 0px; }
+		body { background-color: #04070b; color: #b9c8d6; font-size: 54px; font-weight: bold; }
+		.row { position: absolute; left: 40px; right: 40px; }
+		.row .label { position: absolute; left: 0px; top: 0px; line-height: 60px; white-space: nowrap; }
 		.row .reading { position: absolute; right: 0px; bottom: 0px; text-align: right; white-space: nowrap; }
 		.figure { color: #ffffff; }
-		#speed, #closing { height: 112px; }
-		#speed { top: 22px; }
-		#closing { top: 140px; }
-		#speed .figure, #closing .figure { font-size: 100px; line-height: 112px; }
-		#height { top: 18px; height: 160px; }
-		#height .figure { font-size: 160px; line-height: 160px; }
-		#sinking { top: 180px; height: 88px; }
-		#sinking .figure { font-size: 84px; line-height: 88px; }
-		#warning { position: absolute; left: 38px; right: 38px; bottom: 22px; height: 60px; line-height: 60px;
+		#speed, #closing { height: 176px; }
+		#speed { top: 12px; }
+		#closing { top: 194px; }
+		#speed .figure, #closing .figure { font-size: 107px; line-height: 116px; }
+		#height { top: 10px; height: 220px; }
+		#height .figure { font-size: 171px; line-height: 160px; }
+		#sinking { top: 232px; height: 152px; }
+		#sinking .figure { font-size: 90px; line-height: 92px; }
+		#warning { position: absolute; left: 0px; right: 0px; bottom: 24px; height: 64px; line-height: 64px; font-size: 52px;
 			text-align: center; white-space: nowrap; background-color: #f9c74f; color: #04070b; }
 		#warning.hard { background-color: #a80f1c; color: #ffffff; }
-		#edge { position: absolute; left: 0px; top: 0px; right: 0px; bottom: 0px; border: 16px #ff4d4d; }
+		#edge { position: absolute; left: 0px; top: 0px; right: 0px; bottom: 0px; border: 17px #ff4d4d; }
 	</style>
 </head>
 <body data-model="cabin">
