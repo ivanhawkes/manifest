@@ -921,6 +921,17 @@ std::optional<std::string> Broken(const Freight &freight)
 }
 
 
+std::optional<std::string> Broken(const Warrant &warrant)
+{
+	if (warrant.holderId.empty() || warrant.venueId.empty() || warrant.itemId.empty() ||
+	    warrant.totes == 0 || warrant.totes > Core::kMaxWarehouseTotes || warrant.price < 0 ||
+	    warrant.price > Core::kMaxCredits)
+		return "a warehouse receipt names no holder, venue or item, holds no totes or more than a "
+		       "warehouse, or asks a price below 0 or past an account's";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Bid &bid)
 {
 	if (bid.tenderId.empty() || bid.companyId.empty() || bid.total < 1 || bid.revision == 0)
@@ -979,6 +990,7 @@ void RegisterTypes()
 		    .Value<Kind::Colony>("Colony")
 		    .Value<Kind::Expedition>("Expedition")
 		    .Value<Kind::Freight>("Freight")
+		    .Value<Kind::Warrant>("Warrant")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1524,6 +1536,12 @@ void RegisterTypes()
 		    .Field<&Freight::shipId>("shipId", kSaved)
 		    .Field<&Freight::collected>("collected", kSaved)
 		    .Field<&Freight::delivered>("delivered", kSaved);
+		RegisterType<Warrant>("Manifest.World.Warrant")
+		    .Field<&Warrant::holderId>("holderId", kSaved)
+		    .Field<&Warrant::venueId>("venueId", kSaved)
+		    .Field<&Warrant::itemId>("itemId", kSaved)
+		    .Field<&Warrant::totes>("totes", kSaved)
+		    .Field<&Warrant::price>("price", kSaved);
 		RegisterType<Bid>("Manifest.World.Bid")
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)

@@ -77,6 +77,9 @@ holds the queued Codex module reviews.
   a company buys a venue's market report (D-182), read in place of an older published one.
 - **Done 2026-12-13 (lane B, `l97-consignment-played`):** [L97](kanban/03-done/economy/p3-ft-l97-consignment-played.md),
   goods consigned from the console (`trade consign`) and the client's market screen. No pin moved.
+- **Done 2026-12-22 (lane B, `l19-warehouse-receipts`, not yet merged):** [L19](kanban/03-done/economy/p4-ft-l19-warehouse-receipts.md),
+  warehouse receipts ([D-191](decision-ledger.md#d-191), best guesses for the user's review): issued from goods held,
+  sold whole at the holder's price, stored at the consignment's fee and collected. Five pins moved, bytes alone.
 - **Done 2026-12-21 (lane B, `l90-colony-market`, not yet merged):** [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)
   closed: a colony's built port opens its market, its region then in the economy, its people buying their needs with
   their own money and its concession extracted and sold there ([D-188](decision-ledger.md#d-188), best guesses for the

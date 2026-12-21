@@ -167,6 +167,33 @@ fill transfers title as any does. On each day's last step `manifest.economy` tak
 for each tote still listed, in placement order, from the owner's account to the venue account. An owner who
 cannot pay a day's fee has that listing withdrawn instead, its totes back as available and nothing owed.
 
+### Warehouse receipts
+
+A receipt ([D-191](decision-ledger.md#d-191)) is a company's title to goods stored at a venue's warehouse, which can
+change hands while the goods stay where they lie. `World::Warrant` holds it on its own entity, "Warrant<n>" by ID (the
+code's name, as a request's reply is its [receipt](glossary.md#receipt)): its holder, venue, item, totes and the price
+it is offered at, 0 for none.
+
+- **Issue.** `Manifest.Trade.IssueWarrant` takes totes the company holds available at the venue out of its holding
+  into a new receipt it holds. It is refused as a consignment is: `NotAuthorised` for no company or a licensed item,
+  `UnknownTarget` for a venue or item its market does not list, `InvalidQuantity`, `InsufficientStock`, and
+  `CapacityExceeded` past the consignment caps, which count receipts' totes, the holder's share by the holder.
+- **Storage.** On each day's last step, after the listings' fees, `manifest.economy` takes
+  `market.consignmentFeePerToteDay` for each tote, in issue order, from whoever holds the receipt then to the venue
+  account. A holder who cannot pay has as many of its totes collected into its holding as the holding has room for,
+  nothing owed.
+- **Sale.** `OfferWarrant` sets the price, in whole credits, the holder asks for the whole, or withdraws it at 0
+  (`NotAuthorised` for another's, `InvalidPrice` below 0). `BuyWarrant` names the receipt, its totes and its
+  price as the buyer saw them, any other company's: `InvalidPrice` when it is not offered or either has moved,
+  `InsufficientFunds`, and `CapacityExceeded` past the buyer's share. The buyer pays the price and
+  `market.listingFeeBps` of it; the seller gets the price less the same fee; both fees go to the venue account,
+  as a fill's do. The title passes whole and the offer ends.
+- **Collection.** `CollectWarrant` moves totes of it into its holder's holding there, available to load
+  (`CapacityExceeded` with no room), and ends its offer; the last tote ends the receipt.
+
+A snapshot holds the receipts offered at the venue it watches and those of the actor's companies
+(`Query::WarrantView`, in `Snapshot::warrants`).
+
 ### Freight contracts
 
 `Manifest.Freight.Post` ([D-174](decision-ledger.md#d-174)) offers totes of an item from the company's warehouse at one
@@ -290,13 +317,15 @@ what its own step would have taken.
 
 ### Saves
 
-Orders, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
+Orders, warehouse receipts, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
 refuses, among others:
 
 - an order with no owner, venue or item, a limit or sequence of 0, a fee outside 0 to 10,000 basis
   points, or remaining totes of 0 or above its totes;
 - a buy holding less than a credit of escrow for each remaining tote, or a sell holding any;
 - a consignment that is not a company's sell with no expiry;
+- a warehouse receipt that names no holder, venue or item, holds no totes or more than a warehouse, asks a price
+  below 0, or is held by a company, or at a venue, the world does not hold;
 - reserved totes that do not equal their owner's sell orders at that venue;
 - sales or reports out of order, a report of a venue the world does not hold, or a report side of
   more than four prices, out of order, or with a price or totes not above 0;
@@ -366,7 +395,7 @@ market:
   farReportDelaySeconds: 1800 # and everywhere else half an hour after
   consignmentFeePerToteDay: 20 # credits a listed tote pays each day (D-171)
   consignmentMarketTotes: 2000 # a market lists at most this many totes, in all
-  consignmentCompanyTotes: 200 # and one company at most this many of them
+  consignmentCompanyTotes: 200 # and one company at most this many of them; receipts' totes count (D-191)
   reportPrice: 500           # credits for a venue's market as a docked ship reads it (L20, D-182)
 
 brokers:
@@ -387,8 +416,9 @@ brokers:
   until [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md) sells them.
 - A bought report is one company's, not shared with its principal's others, and is a venue's whole market:
   there is no cheaper report of one good.
-- Open market services on the book: warehouse
-  receipts ([L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md)),
+- A warehouse receipt is sold whole at a price its holder names, never split nor on the order book; its storage
+  fee is the consignment's.
+- Open market services on the book:
   forward contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), escrow between players
   ([L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) and options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
   [The economy: open plans](economy-and-development-plan.md).
@@ -412,6 +442,7 @@ in the ledger. The key ones:
 - [D-102](decision-ledger.md#d-102): the broker's curve and ladder.
 - [D-171](decision-ledger.md#d-171): consignment listings, their caps and daily fee.
 - [D-174](decision-ledger.md#d-174): freight contracts, carried and paid on a tender's lifecycle.
+- [D-191](decision-ledger.md#d-191): warehouse receipts, issued, stored, sold whole and collected.
 - [D-182](decision-ledger.md#d-182): paid price reports, the venue's market as a docked ship reads it, for a
   price, read until a published report is as new.
 
@@ -428,12 +459,12 @@ How the book was built is in the records:
 | Part | Where |
 | --- | --- |
 | Commands, systems, money rules, `Capture`, `MakeBuyer`, `Quote`, `Publish` | `source/game/trade/include/manifest/trade/Trade.h`, `source/game/trade/src/Trade.cpp` |
-| `Order`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
+| `Order`, `Warrant`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
 | A load's checks | `source/game/world/src/State.cpp`, `source/game/world/src/Identities.cpp` |
-| `MarketView`, `OrderView` | `source/game/query/include/manifest/query/Query.h` |
-| Console `trade`, `cancel`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
+| `MarketView`, `OrderView`, `WarrantView` | `source/game/query/include/manifest/query/Query.h` |
+| Console `trade`, `cancel`, `receipt`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
 | Freight contracts | `source/game/procurement/include/manifest/procurement/Freight.h`, `source/game/procurement/src/Freight.cpp`, `World::Freight` in `State.h` |
-| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
+| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, receipts, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
 
 The module also raises `Trade::Consumed` as whole totes leave the world (households, projects, life
 support, reaction mass): an event for presentation and the goods ledger, not state.

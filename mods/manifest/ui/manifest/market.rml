@@ -6,8 +6,9 @@
 </head>
 <!-- The market screen (docs/client.md, "Screens"): the player's report of the market where the ship is
      docked, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
-     ask or sold at the best bid, a good's totes held there consigned at the best ask, and its totes loaded
-     aboard or unloaded ashore; the open tenders for goods delivered there; and each other venue's report,
+     ask or sold at the best bid, a good's totes held there consigned at the best ask or given a warehouse
+     receipt, and its totes loaded aboard or unloaded ashore; the receipts there, the company's offered at
+     their goods' value at the ask, withdrawn or collected, and others' offered there bought; the open tenders for goods delivered there; and each other venue's report,
      its age and the price of buying a fresher one. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
@@ -84,10 +85,31 @@
 						        data-event-click="sell(good.itemId)">[[manifest.market.sell]]</button>
 						<button data-attr-id="'consign-' + i" data-class-disabled="good.askRaw == 0 || good.held == 0"
 						        data-event-click="consign(good.itemId)">[[manifest.market.consign]]</button>
+						<button data-attr-id="'issue-receipt-' + i" data-class-disabled="good.held == 0"
+						        data-event-click="issueReceipt(good.itemId)">[[manifest.market.issueReceipt]]</button>
 						<button data-attr-id="'load-' + i" data-class-disabled="good.held == 0"
 						        data-event-click="load(good.itemId)">[[manifest.market.load]]</button>
 						<button data-attr-id="'unload-' + i" data-class-disabled="good.aboard == 0"
 						        data-event-click="unload(good.itemId)">[[manifest.market.unload]]</button>
+					</td>
+				</tr>
+			</table>
+			<h2>[[manifest.market.receipts]]</h2>
+			<p id="receipting">[[manifest.market.receipting]]</p>
+			<table data-if="screen.receipts.size > 0">
+				<tr data-for="receipt, i : screen.receipts">
+					<td data-attr-id="'receipt-' + i">{{receipt.itemId}}</td>
+					<td class="number">{{receipt.totes}} [[manifest.totes]]</td>
+					<td class="number" data-attr-id="'receipt-price-' + i"><span data-if="receipt.price > 0">[[manifest.market.receiptOffered]]</span></td>
+					<td>
+						<button data-attr-id="'offer-receipt-' + i" data-if="receipt.own && receipt.price == 0" data-class-disabled="receipt.value == 0"
+						        data-event-click="offerReceipt(receipt.receiptId)">[[manifest.market.offerReceipt]]</button>
+						<button data-attr-id="'withdraw-receipt-' + i" data-if="receipt.own && receipt.price > 0"
+						        data-event-click="withdrawReceipt(receipt.receiptId)">[[manifest.market.withdrawReceipt]]</button>
+						<button data-attr-id="'collect-receipt-' + i" data-if="receipt.own"
+						        data-event-click="collectReceipt(receipt.receiptId)">[[manifest.market.collectReceipt]]</button>
+						<button data-attr-id="'buy-receipt-' + i" data-if="!receipt.own"
+						        data-event-click="buyReceipt(receipt.receiptId)">[[manifest.market.buyReceipt]]</button>
 					</td>
 				</tr>
 			</table>

@@ -833,6 +833,94 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 }
 
 
+// The market screen's warehouse receipts (L19): another player's offered at the docked venue, bought
+// whole and collected into the warehouse there, its price shown in each language.
+TEST_CASE("The market screen buys a receipt another player offers there, and collects its goods")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+
+	// Bea, another player, gives a tote of furs bought where Ada's ship is docked a receipt and offers
+	// it.
+	Manifest::Client::ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	const auto beaDoes = [&](const Manifest::Command::Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Manifest::Command::Receipt::Status::Queued);
+		world.Step();
+		bea.Refresh();
+		REQUIRE(bea.LastResult() == Manifest::Command::Result::Succeeded);
+	};
+	beaDoes(bea.Provision("Bea", "Bea Co", "Wren"));
+	beaDoes(bea.Buy("ItemFurs"));
+	beaDoes(bea.IssueReceipt("ItemFurs"));
+	REQUIRE(bea.View().receipts.size() == 1);
+	beaDoes(bea.OfferReceipt(bea.View().receipts.front().receiptId));
+	const std::int64_t price = bea.View().receipts.front().price;
+	REQUIRE(price > 0);
+
+	// Shown, the market watches the venue and lists the offer; bought, it is Ada's to collect.
+	game.Show(ClientGame::kMarket);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+	CHECK(ui.ElementText(market, "receipt-0") == "ItemFurs");
+	CHECK(ui.ElementText(market, "receipt-price-0").find("credits") != std::string::npos);
+	CHECK(ui.Problems() == 0);
+	const auto &view = game.Model()->View();
+	const auto furs = std::ranges::find(view.goods, "ItemFurs", &Manifest::Client::GoodRow::itemId);
+	REQUIRE(furs != view.goods.end());
+	const std::uint64_t held = furs->held;
+	const std::int64_t credits = view.credits;
+	REQUIRE(game.Press("buy-receipt-0"));
+	redraw();
+	CHECK(ui.ElementText(market, "status") == "Done.");
+	CHECK(view.credits <= credits - price);
+	REQUIRE(view.receipts.size() == 1);
+	CHECK(view.receipts.front().own);
+	REQUIRE(game.Press("collect-receipt-0"));
+	redraw();
+	CHECK(ui.ElementText(market, "status") == "Done.");
+	CHECK(view.receipts.empty());
+	CHECK(
+	    std::ranges::find(view.goods, "ItemFurs", &Manifest::Client::GoodRow::itemId)->held ==
+	    held + 1);
+
+	// Bea's next offer, shown in each language.
+	beaDoes(bea.Buy("ItemFurs"));
+	beaDoes(bea.IssueReceipt("ItemFurs"));
+	beaDoes(bea.OfferReceipt(bea.View().receipts.front().receiptId));
+	redraw();
+	for (const auto &[language, credit] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "crédits"},
+	      {"de", "Credits"},
+	      {"ja", "クレジット"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		game.Show(ClientGame::kMarket);
+		ui.Update(0.0);
+		CHECK(ui.ElementText(market, "receipt-price-0").find(credit) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
 // The controls screen's table of inputs, in every language: a cell pressed listens, the input fed is
 // its control's from then on, Escape gives it up, and each is put back to its defaults.
 TEST_CASE("The controls screen lists each control's inputs and remaps one by pressing the new input")

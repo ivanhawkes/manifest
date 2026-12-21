@@ -341,6 +341,16 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("buy", [](ClientModel &model, Arguments arguments) { model.Buy(Text(arguments)); });
 	act("sell", [](ClientModel &model, Arguments arguments) { model.Sell(Text(arguments)); });
 	act("consign", [](ClientModel &model, Arguments arguments) { model.Consign(Text(arguments)); });
+	act("issueReceipt",
+	    [](ClientModel &model, Arguments arguments) { model.IssueReceipt(Text(arguments)); });
+	act("offerReceipt",
+	    [](ClientModel &model, Arguments arguments) { model.OfferReceipt(Text(arguments)); });
+	act("withdrawReceipt",
+	    [](ClientModel &model, Arguments arguments) { model.WithdrawReceipt(Text(arguments)); });
+	act("buyReceipt",
+	    [](ClientModel &model, Arguments arguments) { model.BuyReceipt(Text(arguments)); });
+	act("collectReceipt",
+	    [](ClientModel &model, Arguments arguments) { model.CollectReceipt(Text(arguments)); });
 	act("load", [](ClientModel &model, Arguments arguments) { model.Load(Text(arguments)); });
 	act("unload", [](ClientModel &model, Arguments arguments) { model.Unload(Text(arguments)); });
 	act("cancel", [](ClientModel &model, Arguments arguments) { model.Cancel(Text(arguments)); });

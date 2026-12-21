@@ -212,10 +212,13 @@ ship gets work without the capital to buy cargo. Built 2026-12-12 as
 ### L19 Warehouse receipts
 
 Consigned goods carry a tradable title, so they are sold where they lie and the buyer collects
-them later. Queue: [L19](kanban/01-to-do/economy/p4-ft-l19-warehouse-receipts.md).
+them later. Queue: [L19](kanban/03-done/economy/p4-ft-l19-warehouse-receipts.md).
 
-- **Selected:** it builds on consignment ([L16](#l16-consignment-storage)).
-- **Open:** how a receipt is traded, and who pays storage after a sale.
+- **Built (2026-12-22, [D-191](decision-ledger.md#d-191)):** a receipt is sold whole at its holder's price, and
+  whoever holds it pays the consignment's storage fee each day; see
+  [trading: warehouse receipts](trading.md#warehouse-receipts).
+- **Open:** a receipt split, sold on the book or at auction ([L24](#l24-auctions)), delivered under a forward
+  contract ([L21](#l21-forward-contracts)) or pledged for a loan ([L22](#l22-loans-against-stored-goods)).
 
 ### L20 Paid price reports
 

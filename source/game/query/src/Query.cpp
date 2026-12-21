@@ -277,6 +277,13 @@ Snapshot Observe(
 	std::ranges::sort(
 	    snapshot.freight, {}, [](const FreightView &view)
 	    { return World::IssuedNumber(World::Kind::Freight, view.freightId).value_or(0); });
+	for (const auto &[entity, identity, warrant] :
+	     registry.view<const World::Identity, const World::Warrant>().each())
+		if ((warrant.price > 0 && warrant.venueId == watched) || actors(warrant.holderId))
+			snapshot.warrants.push_back({identity.id, warrant});
+	std::ranges::sort(
+	    snapshot.warrants, {}, [](const WarrantView &view)
+	    { return World::IssuedNumber(World::Kind::Warrant, view.warrantId).value_or(0); });
 
 	for (const auto &[entity, project, stock] :
 	     registry.view<const World::Project, const World::Stock>().each())

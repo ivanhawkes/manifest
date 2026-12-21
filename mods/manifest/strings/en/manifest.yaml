@@ -71,6 +71,14 @@ manifest:
     consign: "Consign"
     consigned: "Consigned"
     consigning: "Consign lists all you hold here of a good at the asking price until it sells, for {{screen.consignmentFee}} credits a tote a day."
+    issueReceipt: "Receipt"
+    receipts: "Warehouse receipts"
+    receipting: "Receipt gives a title to all you hold here of a good, stored for {{screen.consignmentFee}} credits a tote a day: offer it at what the goods fetch at the asking price, and whoever buys it collects them here."
+    receiptOffered: "{{receipt.price | thousands}} credits"
+    offerReceipt: "Offer"
+    withdrawReceipt: "Withdraw"
+    buyReceipt: "Buy"
+    collectReceipt: "Collect"
     load: Load
     unload: Unload
     tenders: Tenders

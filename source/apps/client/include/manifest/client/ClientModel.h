@@ -186,6 +186,22 @@ struct FreightRow
 	bool operator==(const FreightRow &) const = default;
 };
 
+// A warehouse receipt (L19, D-191) at the venue where the ship is docked, its prices in whole credits:
+// the company's own (own), offered or not (price 0), and each other company's offered there. Its value
+// is its goods' cost at the best ask there, none with no ask: the price the company's own is offered
+// at.
+struct ReceiptRow
+{
+	std::string receiptId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t price{0};
+	bool own{false};
+	std::int64_t value{0};
+
+	bool operator==(const ReceiptRow &) const = default;
+};
+
 // The market report of a venue the ship is not docked at that the player may buy a fresher one of (L20,
 // D-182), the market screen's: the report the player reads now, its age in whole simulation minutes,
 // and whether it is one the company bought.
@@ -537,8 +553,9 @@ struct Screen
 	std::vector<ExpeditionRow> expeditions;
 	std::int64_t expeditionServices{0};
 
-	// What a consigned tote pays the venue a day, in credits (D-171).
+	// What a consigned tote pays the venue a day, in credits (D-171), as a receipt's does (D-191).
 	std::int64_t consignmentFee{0};
+	std::vector<ReceiptRow> receipts;
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
 
@@ -723,6 +740,19 @@ class ClientModel
 	Command::Receipt Consign(std::string_view itemId);
 
 	Command::Receipt Cancel(std::string orderId);
+
+	// A warehouse receipt (D-191) for every tote of the good the company holds where the ship is
+	// docked; the company's receipt there offered at its value or withdrawn; another's offered there
+	// bought at its price; and the company's own collected whole into its warehouse there.
+	Command::Receipt IssueReceipt(std::string_view itemId);
+
+	Command::Receipt OfferReceipt(const std::string &receiptId);
+
+	Command::Receipt WithdrawReceipt(const std::string &receiptId);
+
+	Command::Receipt BuyReceipt(const std::string &receiptId);
+
+	Command::Receipt CollectReceipt(const std::string &receiptId);
 
 	// All the company holds of the good there moved aboard, or all the ship has of it ashore.
 	Command::Receipt Load(std::string_view itemId);

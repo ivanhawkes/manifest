@@ -548,6 +548,13 @@ void RegisterTypes()
 		    .Field<&TenderRow::influencePaid>("influencePaid", kSaved)
 		    .Field<&TenderRow::bidInfluence>("bidInfluence", kSaved)
 		    .Field<&TenderRow::bidEdited>("bidEdited", kSaved);
+		RegisterType<ReceiptRow>("Manifest.Client.ReceiptRow")
+		    .Field<&ReceiptRow::receiptId>("receiptId", kSaved)
+		    .Field<&ReceiptRow::itemId>("itemId", kSaved)
+		    .Field<&ReceiptRow::totes>("totes", kSaved)
+		    .Field<&ReceiptRow::price>("price", kSaved)
+		    .Field<&ReceiptRow::own>("own", kSaved)
+		    .Field<&ReceiptRow::value>("value", kSaved);
 		RegisterType<FreightRow>("Manifest.Client.FreightRow")
 		    .Field<&FreightRow::freightId>("freightId", kSaved)
 		    .Field<&FreightRow::itemId>("itemId", kSaved)
@@ -607,6 +614,7 @@ void RegisterTypes()
 		    .Field<&Screen::expeditions>("expeditions", kSaved)
 		    .Field<&Screen::expeditionServices>("expeditionServices", kSaved)
 		    .Field<&Screen::consignmentFee>("consignmentFee", kSaved)
+		    .Field<&Screen::receipts>("receipts", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
@@ -846,6 +854,7 @@ void ClientModel::MakeScreen()
 	screen.expeditions.clear();
 	screen.expeditionServices = 0;
 	screen.consignmentFee = 0;
+	screen.receipts.clear();
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.loose.clear();
@@ -1010,6 +1019,24 @@ void ClientModel::MakeScreen()
 		}
 		screen.venueId = docked;
 		screen.goods = goodsOf(market.report);
+	}
+	const Content::ContentSet *pLoaded = Loaded();
+	for (const Query::WarrantView &view : m_snapshot.warrants)
+	{
+		const World::Warrant &warrant = view.warrant;
+		if (screen.venueId.empty() || warrant.venueId != screen.venueId)
+			continue;
+		ReceiptRow &row = screen.receipts.emplace_back(
+		    view.warrantId, warrant.itemId, warrant.totes, warrant.price,
+		    warrant.holderId == company.companyId);
+		const auto good = std::ranges::find(screen.goods, warrant.itemId, &GoodRow::itemId);
+		const Core::ItemNode *pItem =
+		    pLoaded != nullptr ? Content::FindItem(*pLoaded, warrant.itemId) : nullptr;
+		if (good != screen.goods.end() && good->askRaw != 0 && pItem != nullptr)
+			row.value = Trade::Cost(
+			                good->askRaw,
+			                Content::UnitsPerTote(*pItem) * static_cast<double>(warrant.totes), true)
+			                .value_or(0);
 	}
 	MakeOwned(step);
 	MakeFrontier(step);
@@ -1693,6 +1720,51 @@ Receipt ClientModel::Consign(std::string_view itemId)
 	return Send(
 	    Trade::kConsign, Trade::kVersion,
 	    Trade::Consign{m_screen.venueId, good->itemId, good->held, good->askRaw});
+}
+
+
+Receipt ClientModel::IssueReceipt(std::string_view itemId)
+{
+	const auto good = std::ranges::find(m_screen.goods, itemId, &GoodRow::itemId);
+	if (good == m_screen.goods.end())
+		return Refuse(Result::NotDocked);
+	return Send(
+	    Trade::kIssueWarrant, Trade::kVersion,
+	    Trade::IssueWarrant{m_screen.venueId, good->itemId, good->held});
+}
+
+
+Receipt ClientModel::OfferReceipt(const std::string &receiptId)
+{
+	const auto row = std::ranges::find(m_screen.receipts, receiptId, &ReceiptRow::receiptId);
+	if (row == m_screen.receipts.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(Trade::kOfferWarrant, Trade::kVersion, Trade::OfferWarrant{receiptId, row->value});
+}
+
+
+Receipt ClientModel::WithdrawReceipt(const std::string &receiptId)
+{
+	return Send(Trade::kOfferWarrant, Trade::kVersion, Trade::OfferWarrant{receiptId, 0});
+}
+
+
+Receipt ClientModel::BuyReceipt(const std::string &receiptId)
+{
+	const auto row = std::ranges::find(m_screen.receipts, receiptId, &ReceiptRow::receiptId);
+	if (row == m_screen.receipts.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Trade::kBuyWarrant, Trade::kVersion, Trade::BuyWarrant{receiptId, row->totes, row->price});
+}
+
+
+Receipt ClientModel::CollectReceipt(const std::string &receiptId)
+{
+	const auto row = std::ranges::find(m_screen.receipts, receiptId, &ReceiptRow::receiptId);
+	if (row == m_screen.receipts.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(Trade::kCollectWarrant, Trade::kVersion, Trade::CollectWarrant{receiptId, row->totes});
 }
 
 

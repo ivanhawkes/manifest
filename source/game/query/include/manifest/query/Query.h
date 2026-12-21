@@ -123,6 +123,15 @@ struct FreightView
 	bool operator==(const FreightView &) const = default;
 };
 
+// A warehouse receipt (L19, D-191): its holder, goods and asking price.
+struct WarrantView
+{
+	std::string warrantId;
+	World::Warrant warrant;
+
+	bool operator==(const WarrantView &) const = default;
+};
+
 // A region's project as its governor sees it (D-110): its phase, work and place in the queue, and what
 // it holds, by (venue, item).
 struct ProjectView
@@ -310,6 +319,10 @@ struct Snapshot
 	// actor's companies as shipper or carrier in any state kept, and those it has bid on. Bounded as
 	// the tenders are (L75), and the same for every viewer of a contract open for bids.
 	std::vector<FreightView> freight{};
+
+	// By issue order: the warehouse receipts offered at tendersAt and those the actor's companies hold,
+	// bounded as the freight is.
+	std::vector<WarrantView> warrants{};
 
 	// Every region, by ID.
 	std::vector<RegionView> regions{};

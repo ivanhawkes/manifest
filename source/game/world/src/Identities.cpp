@@ -26,7 +26,7 @@ namespace
 constexpr std::array kIssuedKinds{Kind::Principal,  Kind::Company,    Kind::Organisation,
                                   Kind::Ship,       Kind::Order,      Kind::Tender,
                                   Kind::Concession, Kind::Extraction, Kind::Colony,
-                                  Kind::Expedition, Kind::Freight};
+                                  Kind::Expedition, Kind::Freight,    Kind::Warrant};
 
 
 // An issued ID is its kind's registered name and a number. The names are read from the reflection once:
@@ -531,6 +531,19 @@ std::any Identities::Prepare(
 			        "the freight '{}' is of a company, venue, carrier or ship the world does not hold",
 			        identity.id));
 		escrowed(identity.id, freight, "freight");
+	}
+	for (const auto [entity, identity, warrant] : loaded.view<const Identity, const Warrant>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(warrant))
+			reader.Fail(*problem);
+		if (identity.kind != Kind::Warrant || !index.contains({Kind::Company, warrant.holderId}) ||
+		    !index.contains({Kind::Market, warrant.venueId}))
+			reader.Fail(
+			    std::format(
+			        "the warehouse receipt '{}' is held by a company, or at a venue, the world does "
+			        "not "
+			        "hold",
+			        identity.id));
 	}
 	for (const auto [entity, identity, account] : loaded.view<const Identity, const Account>().each())
 		if ((identity.kind == Kind::TenderAccount || identity.kind == Kind::BondAccount) &&

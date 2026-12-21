@@ -148,8 +148,15 @@ class ManifestConsole
 
 	std::string CommandObserve(Arguments arguments);
 
-	// The tenders at the venue, or its freight contracts.
-	std::string CommandTenders(const std::string &venueId, bool freight = false);
+	// What is listed at a venue: its tenders, its freight contracts or its warehouse receipts offered.
+	enum class Listing
+	{
+		Tenders,
+		Freight,
+		Receipts
+	};
+
+	std::string CommandTenders(const std::string &venueId, Listing listing = Listing::Tenders);
 
 	std::string CommandProvision(
 	    const std::string &principalId, const std::string &companyName, const std::string &shipName);
@@ -182,6 +189,8 @@ class ManifestConsole
 	std::string CommandTender(Arguments arguments);
 
 	std::string CommandFreight(Arguments arguments);
+
+	std::string CommandReceipt(Arguments arguments);
 
 	std::string CommandProject(Arguments arguments);
 
@@ -318,11 +327,12 @@ class ManifestConsole
 	// What the link has sent and not yet heard complete or refused.
 	Remote::Outbox m_outbox;
 
-	// The venue whose tenders or freight the server was last asked for, and whether they are still to
-	// print.
+	// The venue whose tenders, freight or receipts the server was last asked for, and whether they are
+	// still to print.
 	std::string m_watched;
 	bool m_tendersAwaited{false};
 	bool m_freightAwaited{false};
+	bool m_receiptsAwaited{false};
 
 	Jettison::Console::Console m_console;
 };

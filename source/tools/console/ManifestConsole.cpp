@@ -447,6 +447,18 @@ std::string Describe(const Query::TenderView &view)
 }
 
 
+// A warehouse receipt (L19): its goods, holder and the price it is offered at.
+std::string Describe(const Query::WarrantView &view)
+{
+	const World::Warrant &warrant = view.warrant;
+	return std::format(
+	    "\n  {}: {} totes of {} at {}, held by {}, {}", view.warrantId, warrant.totes, warrant.itemId,
+	    warrant.venueId, warrant.holderId,
+	    warrant.price > 0 ? std::format("offered for {} credits", warrant.price)
+	                      : std::string{"not offered"});
+}
+
+
 std::string Describe(const Query::FreightView &view)
 {
 	const World::Freight &freight = view.freight;
@@ -601,6 +613,10 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << "\nfreight:";
 	for (const Query::FreightView &freight : snapshot.freight)
 		view << Describe(freight);
+	if (!snapshot.warrants.empty())
+		view << "\nreceipts:";
+	for (const Query::WarrantView &warrant : snapshot.warrants)
+		view << Describe(warrant);
 	if (!snapshot.regions.empty())
 		view << "\nregions:";
 	for (const Query::RegionView &region : snapshot.regions)
@@ -625,6 +641,18 @@ std::string DescribeWatched(const Query::Snapshot &snapshot)
 			tenders += Describe(view);
 	return tenders.empty() ? std::format("No tenders at {}.", snapshot.tendersAt)
 	                       : std::format("tenders at {}:{}", snapshot.tendersAt, tenders);
+}
+
+
+// The warehouse receipts offered at the venue the snapshot's actor watches.
+std::string DescribeReceiptsAt(const Query::Snapshot &snapshot)
+{
+	std::string offered;
+	for (const Query::WarrantView &view : snapshot.warrants)
+		if (view.warrant.venueId == snapshot.tendersAt && view.warrant.price > 0)
+			offered += Describe(view);
+	return offered.empty() ? std::format("No receipts offered at {}.", snapshot.tendersAt)
+	                       : std::format("receipts offered at {}:{}", snapshot.tendersAt, offered);
 }
 
 
@@ -723,6 +751,18 @@ void ManifestConsole::RegisterCommands()
 	    "no principal, lists the contracts open at a venue (list <venue>); the principal only when not "
 	    "connected",
 	    2, 10, [this](Arguments arguments) { return CommandFreight(arguments); });
+	RegisterCommand(
+	    "receipt",
+	    "receipt issue|offer|buy|collect|list [principal] <operands>: queues a company's warehouse "
+	    "receipt for goods it holds at a venue (issue <venue> <item> <totes>), its offer of one it "
+	    "holds "
+	    "for a price in credits, 0 to withdraw it (offer <receipt> <price>), its purchase of one "
+	    "offered "
+	    "(buy <receipt> <totes> <price>) or the goods collected into its warehouse there (collect "
+	    "<receipt> <totes>), or, with no principal, lists the receipts offered at a venue (list "
+	    "<venue>); "
+	    "the principal only when not connected",
+	    2, 5, [this](Arguments arguments) { return CommandReceipt(arguments); });
 	RegisterCommand(
 	    "provision",
 	    "provision <principal> <company name> [ship name]: queues a player's start, as the host, the "
@@ -1326,21 +1366,26 @@ std::string ManifestConsole::CommandObserve(Arguments arguments)
 }
 
 
-std::string ManifestConsole::CommandTenders(const std::string &venueId, bool freight)
+std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing listing)
 {
+	constexpr std::array<std::string_view, 3> kListed{"tenders", "freight", "receipts offered"};
 	if (m_pRemote)
 	{
 		if (venueId.size() > Remote::kMaxVenueIdBytes)
 			throw std::runtime_error{"No venue's ID is so long."};
 		m_watched = venueId;
-		(freight ? m_freightAwaited : m_tendersAwaited) = true;
+		(listing == Listing::Freight    ? m_freightAwaited
+		 : listing == Listing::Receipts ? m_receiptsAwaited
+		                                : m_tendersAwaited) = true;
 		return std::format(
-		    "Asked the server for the {} at {}.", freight ? "freight" : "tenders", venueId);
+		    "Asked the server for the {} at {}.", kListed[static_cast<std::size_t>(listing)], venueId);
 	}
 	Jettison::Host::Session &hosted = Hosted();
 	const Query::Snapshot snapshot =
 	    Query::Observe(hosted.World(), Host::HostedServices(hosted).identities, kHost, venueId);
-	return freight ? DescribeFreightAt(snapshot) : DescribeWatched(snapshot);
+	return listing == Listing::Freight    ? DescribeFreightAt(snapshot)
+	       : listing == Listing::Receipts ? DescribeReceiptsAt(snapshot)
+	                                      : DescribeWatched(snapshot);
 }
 
 
@@ -1745,7 +1790,7 @@ std::string ManifestConsole::CommandFreight(Arguments arguments)
 	{
 		if (arguments.size() != 2)
 			throw std::runtime_error{"usage: freight list <venue>"};
-		return CommandTenders(arguments[1], true);
+		return CommandTenders(arguments[1], Listing::Freight);
 	}
 	const auto operands =
 	    [&](std::string_view named, std::span<const std::string_view> names, std::size_t optional = 0)
@@ -1793,6 +1838,52 @@ std::string ManifestConsole::CommandFreight(Arguments arguments)
 	}
 	throw std::runtime_error{std::format(
 	    "expected post, cancel, bid, withdraw, collect, deliver, abandon or list, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::CommandReceipt(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	if (verb == "list")
+	{
+		if (arguments.size() != 2)
+			throw std::runtime_error{"usage: receipt list <venue>"};
+		return CommandTenders(arguments[1], Listing::Receipts);
+	}
+	const auto operands = [&](std::string_view named, std::span<const std::string_view> names)
+	{ return Operands(arguments, 1, std::format("receipt {}", named), names, 0); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{ return Queue(arguments, 1, command, Trade::kVersion, Encode(payload, Trade::kVersion)); };
+	if (verb == "issue")
+	{
+		constexpr std::array<std::string_view, 3> kNames{"venue", "item", "totes"};
+		const Arguments o = operands(verb, kNames);
+		return queue(
+		    Trade::kIssueWarrant, Trade::IssueWarrant{o[0], o[1], ParseCount(o, 2, 0, 1, kMostCount)});
+	}
+	if (verb == "offer")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"receipt", "price"};
+		const Arguments o = operands(verb, kNames);
+		return queue(Trade::kOfferWarrant, Trade::OfferWarrant{o[0], ParseCredits(o[1])});
+	}
+	if (verb == "buy")
+	{
+		constexpr std::array<std::string_view, 3> kNames{"receipt", "totes", "price"};
+		const Arguments o = operands(verb, kNames);
+		return queue(
+		    Trade::kBuyWarrant,
+		    Trade::BuyWarrant{o[0], ParseCount(o, 1, 0, 1, kMostCount), ParseCredits(o[2])});
+	}
+	if (verb == "collect")
+	{
+		constexpr std::array<std::string_view, 2> kNames{"receipt", "totes"};
+		const Arguments o = operands(verb, kNames);
+		return queue(
+		    Trade::kCollectWarrant, Trade::CollectWarrant{o[0], ParseCount(o, 1, 0, 1, kMostCount)});
+	}
+	throw std::runtime_error{
+	    std::format("expected issue, offer, buy, collect or list, got '{}'", verb)};
 }
 
 
@@ -2619,6 +2710,7 @@ std::string ManifestConsole::Abandon()
 	m_watched.clear();
 	m_tendersAwaited = false;
 	m_freightAwaited = false;
+	m_receiptsAwaited = false;
 	return dropped.empty() ? dropped : dropped + ".";
 }
 
@@ -2706,6 +2798,11 @@ std::vector<std::string> ManifestConsole::Poll()
 	{
 		lines.push_back(DescribeFreightAt(*m_pRemote->Latest()));
 		m_freightAwaited = false;
+	}
+	if (m_receiptsAwaited && m_pRemote->Latest() && m_pRemote->Latest()->tendersAt == m_watched)
+	{
+		lines.push_back(DescribeReceiptsAt(*m_pRemote->Latest()));
+		m_receiptsAwaited = false;
 	}
 	if (!m_pRemote->Closed())
 		return lines;

@@ -71,6 +71,55 @@ struct Consign
 	std::int64_t limit{0};
 };
 
+// A player's warehouse receipt (L19, D-191) for their company's goods held available at the venue's
+// warehouse: the totes leave the holding as World::Warrant's, issued "Warrant<n>", which the company
+// holds, not offered. Refused, writing nothing, for a sender who directs no company (NotAuthorised), a
+// venue or an item its market does not list (UnknownTarget), a licensed item, which only its venue
+// sells (NotAuthorised), no totes or more than a warehouse's (InvalidQuantity), fewer available
+// (InsufficientStock), and the venue's or the company's consignment share passed, as Consign's
+// (CapacityExceeded). Each tote then pays market.consignmentFeePerToteDay, its holder's, on each day's
+// last step (Storage).
+struct IssueWarrant
+{
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t totes{0};
+};
+
+// A receipt's holder offers the whole of it to every other company at a price in whole credits, or,
+// at 0, withdraws its offer. Refused for a receipt the world does not have (UnknownTarget), another's
+// (NotAuthorised) and a price below 0 or past an account's (InvalidPrice).
+struct OfferWarrant
+{
+	std::string warrantId;
+	std::int64_t price{0};
+};
+
+// A company buys an offered receipt whole, its title passing to the buyer's company, which pays the
+// price and the venue's listing fee on it (Fee at market.listingFeeBps) and the seller is paid the
+// price less the same fee, both fees to the venue's account; the receipt is then not offered. Its
+// totes and price are the buyer's quote, refused InvalidPrice when either has moved. Refused, writing
+// nothing, for a receipt the world does not have (UnknownTarget), a sender who directs no company or
+// holds it (NotAuthorised), one not offered or not as quoted (InvalidPrice), too few credits
+// (InsufficientFunds), a seller's credit past its account (InvalidQuantity), and the buyer's share of
+// the venue's consignments passed (CapacityExceeded).
+struct BuyWarrant
+{
+	std::string warrantId;
+	std::uint64_t totes{0};
+	std::int64_t price{0};
+};
+
+// A receipt's holder collects totes of it into its holding at the venue, available to load: the
+// receipt is no longer offered, and ends with its last tote. Refused for a receipt the world does not
+// have (UnknownTarget), another's (NotAuthorised), no totes or more than it holds (InvalidQuantity),
+// and a holding with no room for them (CapacityExceeded).
+struct CollectWarrant
+{
+	std::string warrantId;
+	std::uint64_t totes{0};
+};
+
 // Takes the sender's company's resting order off the book and gives back what it reserves: one the
 // book does not hold (UnknownTarget) or someone else's (NotAuthorised) is refused.
 struct Cancel
@@ -147,6 +196,10 @@ inline constexpr std::string_view kPlace = "Manifest.Trade.Place";
 inline constexpr std::string_view kCancel = "Manifest.Trade.Cancel";
 inline constexpr std::string_view kConsign = "Manifest.Trade.Consign";
 inline constexpr std::string_view kBuyReport = "Manifest.Trade.BuyReport";
+inline constexpr std::string_view kIssueWarrant = "Manifest.Trade.IssueWarrant";
+inline constexpr std::string_view kOfferWarrant = "Manifest.Trade.OfferWarrant";
+inline constexpr std::string_view kBuyWarrant = "Manifest.Trade.BuyWarrant";
+inline constexpr std::string_view kCollectWarrant = "Manifest.Trade.CollectWarrant";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetMinimumWage = "Manifest.Trade.SetMinimumWage";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";

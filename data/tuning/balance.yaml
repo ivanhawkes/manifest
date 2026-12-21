@@ -384,7 +384,8 @@ market:
   # Consignment storage (L16, D-171; first guesses, for review): a tote listed in a market's warehouse pays
   # 20 credits at each day's end, about 1% of a tote of furs and a twentieth of a skiff's day at berth, so
   # a listing is worth holding for a better bid, not for ever; a market lists at most 2,000 totes, one
-  # company at most 200 of them (about a dozen holds), so no one company fills a market's warehouse.
+  # company at most 200 of them (about a dozen holds), so no one company fills a market's warehouse. A
+  # warehouse receipt's totes (L19, D-191) pay the same fee, its holder's, and count in both caps.
   consignmentFeePerToteDay: 20
   consignmentMarketTotes: 2000
   consignmentCompanyTotes: 200

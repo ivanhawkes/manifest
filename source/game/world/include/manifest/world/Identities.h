@@ -78,10 +78,10 @@ class Identities final : public Jettison::Sim::WorldService
 	entt::entity Find(Kind kind, std::string_view id) const;
 
 	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession, Extraction,
-	// Colony, Expedition or Freight, "<Kind>n" with n counting from 1, skipping any the kind already
-	// has, and never handed out twice, across saves. The number is spent here, so a caller checks
-	// everything that could reject the action first. None once the kind's counter is exhausted. A kind
-	// that is not issued (a region, an account) is a programming error.
+	// Colony, Expedition, Freight or Warrant, "<Kind>n" with n counting from 1, skipping any the kind
+	// already has, and never handed out twice, across saves. The number is spent here, so a caller
+	// checks everything that could reject the action first. None once the kind's counter is exhausted.
+	// A kind that is not issued (a region, an account) is a programming error.
 	std::optional<std::string> Issue(Kind kind);
 
 	// Find, for an entity the world must hold: a miss is a programming error.
@@ -208,8 +208,9 @@ class Identities final : public Jettison::Sim::WorldService
 	// or with a Stock other than while Preparing (L09); and a Freight that breaks its rules, of a
 	// company, venue, carrier or ship the world does not hold, or open without its fee in its account,
 	// awarded without its price less what it paid there or its bond in its BondAccount, or closed with
-	// either (L18). What depends on a feature's own content, a project's needs, a tote's size and
-	// what a company may hold and charge, is that feature's load check
+	// either (L18); and a Warrant that breaks its rules, or held by a company or at a venue the world
+	// does not hold (L19). What depends on a feature's own content, a project's needs, a tote's size
+	// and what a company may hold and charge, is that feature's load check
 	// (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,

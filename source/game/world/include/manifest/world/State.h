@@ -66,12 +66,14 @@ enum class Kind
 	Expedition,
 	// A company's freight contract (L18), by its issued ID, its fee reserved in a TenderAccount and its
 	// carrier's bond in a BondAccount of the same ID.
-	Freight
+	Freight,
+	// A warehouse receipt (L19), by its issued ID.
+	Warrant
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 27;
+inline constexpr std::size_t kKindCount = 28;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -646,6 +648,25 @@ struct Order
 	bool consigned{false};
 
 	bool operator==(const Order &) const = default;
+};
+
+// A warehouse receipt (L19, D-191), "Warrant<n>" by ID, as a receipt already names a request's reply: a
+// company's title to totes of an item stored at a venue's warehouse, apart from every holding. Its
+// holder pays their storage each day as a consignment's owner does, may offer the whole to every other
+// company at a price, and alone collects the goods into its holding there; it ends with its last tote
+// collected. Its totes count in the venue's and the holder's consignment caps.
+struct Warrant
+{
+	// A company.
+	std::string holderId;
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t totes{0};
+
+	// What the holder asks for the whole, in whole credits; 0 while it is not offered.
+	std::int64_t price{0};
+
+	bool operator==(const Warrant &) const = default;
 };
 
 // A batch of an employer's production (docs/economy.md, "Production"): whole totes of one good made at
@@ -1808,6 +1829,7 @@ std::optional<std::string> Broken(const Project &project);
 std::optional<std::string> Broken(const Tender &tender);
 
 std::optional<std::string> Broken(const Freight &freight);
+std::optional<std::string> Broken(const Warrant &warrant);
 
 std::optional<std::string> Broken(const Bid &bid);
 

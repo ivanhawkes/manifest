@@ -1151,7 +1151,31 @@ Consigned ConsignedAt(
 			if (order.ownerId == companyId)
 				listed.company += order.remaining;
 		}
+
+	// A warehouse receipt's totes are stored as a listing's are (D-191), its holder's share.
+	for (const auto [entity, warrant] : registry.view<const World::Warrant>().each())
+		if (warrant.venueId == venueId)
+		{
+			listed.market += warrant.totes;
+			if (warrant.holderId == companyId)
+				listed.company += warrant.totes;
+		}
 	return listed;
+}
+
+
+// Whether the venue's warehouse stores totes more within market.consignmentMarketTotes in all and the
+// company's share within market.consignmentCompanyTotes.
+bool WithinShare(
+    const entt::registry &registry, const Rules &rules, const std::string &venueId,
+    const std::string &companyId, std::uint64_t totes)
+{
+	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
+	const Consigned listed = ConsignedAt(registry, venueId, companyId);
+	return listed.market <= tuning.consignmentMarketTotes &&
+	       totes <= tuning.consignmentMarketTotes - listed.market &&
+	       listed.company <= tuning.consignmentCompanyTotes &&
+	       totes <= tuning.consignmentCompanyTotes - listed.company;
 }
 
 
@@ -1180,16 +1204,8 @@ Result Placed(
 	order.totes = place.totes;
 	order.request = requests.Running();
 	order.consigned = consigned;
-	if (consigned)
-	{
-		const Content::MarketTuning &tuning = rules.pContent->tuning.market;
-		const Consigned listed = ConsignedAt(world.Registry(), place.venueId, order.ownerId);
-		if (listed.market > tuning.consignmentMarketTotes ||
-		    place.totes > tuning.consignmentMarketTotes - listed.market ||
-		    listed.company > tuning.consignmentCompanyTotes ||
-		    place.totes > tuning.consignmentCompanyTotes - listed.company)
-			return Result::CapacityExceeded;
-	}
+	if (consigned && !WithinShare(world.Registry(), rules, place.venueId, order.ownerId, place.totes))
+		return Result::CapacityExceeded;
 	return Post(world, rules, std::move(order)).result;
 }
 
@@ -1251,6 +1267,133 @@ Result Cancelled(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	if (!Retire(ledger, entity, ledger.Order(entity)))
 		return Result::InvalidQuantity;
 	ledger.Commit();
+	return Result::Succeeded;
+}
+
+
+// ─── Warehouse receipts (L19, D-191) ───
+
+Result WarrantIssued(SimWorld &world, const Rules &rules, const Actor &actor, const IssueWarrant &issue)
+{
+	entt::registry &registry = world.Registry();
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty())
+		return Result::NotAuthorised;
+	const auto venue = rules.venues.find(issue.venueId);
+	if (venue == rules.venues.end() || !venue->second.goodIndex.contains(issue.itemId))
+		return Result::UnknownTarget;
+	if (Licensed(*rules.pContent, issue.itemId))
+		return Result::NotAuthorised;
+	if (issue.totes == 0 || issue.totes > Core::kMaxWarehouseTotes)
+		return Result::InvalidQuantity;
+	Ledger ledger{registry, rules.identities};
+	World::Holding &holding = ledger.Holding(Kind::Company, company, issue.venueId, issue.itemId);
+	if (holding.available < issue.totes)
+		return Result::InsufficientStock;
+	if (!WithinShare(registry, rules, issue.venueId, company, issue.totes))
+		return Result::CapacityExceeded;
+	holding.available -= issue.totes;
+	ledger.Commit();
+	const std::string id = rules.identities.MustIssue(Kind::Warrant);
+	registry.emplace<World::Warrant>(
+	    rules.identities.MustCreate(registry, Kind::Warrant, id), company, issue.venueId, issue.itemId,
+	    issue.totes);
+	return Result::Succeeded;
+}
+
+
+// The receipt by ID, none for one the world does not have.
+World::Warrant *FindWarrant(entt::registry &registry, const Rules &rules, const std::string &warrantId)
+{
+	const entt::entity entity = rules.identities.Find(Kind::Warrant, warrantId);
+	return entity == entt::null ? nullptr : &registry.get<World::Warrant>(entity);
+}
+
+
+Result WarrantOffered(
+    SimWorld &world, const Rules &rules, const Actor &actor, const OfferWarrant &offer)
+{
+	entt::registry &registry = world.Registry();
+	World::Warrant *pWarrant = FindWarrant(registry, rules, offer.warrantId);
+	if (!pWarrant)
+		return Result::UnknownTarget;
+	if (pWarrant->holderId != CompanyOf(registry, actor))
+		return Result::NotAuthorised;
+	if (offer.price < 0 || offer.price > Core::kMaxCredits)
+		return Result::InvalidPrice;
+	pWarrant->price = offer.price;
+	return Result::Succeeded;
+}
+
+
+Result WarrantBought(SimWorld &world, const Rules &rules, const Actor &actor, const BuyWarrant &buy)
+{
+	entt::registry &registry = world.Registry();
+	World::Warrant *pWarrant = FindWarrant(registry, rules, buy.warrantId);
+	if (!pWarrant)
+		return Result::UnknownTarget;
+	World::Warrant &warrant = *pWarrant;
+	const std::string buyer = CompanyOf(registry, actor);
+	if (buyer.empty() || buyer == warrant.holderId)
+		return Result::NotAuthorised;
+	if (warrant.price == 0 || warrant.price != buy.price || warrant.totes != buy.totes)
+		return Result::InvalidPrice;
+	const std::optional<std::int64_t> fee = Fee(warrant.price, rules.feeBps);
+	if (!fee || *fee > warrant.price || warrant.price > Core::kMaxCredits - *fee)
+		return Result::InvalidPrice;
+	Ledger ledger{registry, rules.identities};
+	World::Account &account = ledger.Account(Kind::CompanyAccount, buyer);
+	if (account.balance < warrant.price + *fee)
+		return Result::InsufficientFunds;
+	account.balance -= warrant.price + *fee;
+	if (!ledger.Credit(Kind::CompanyAccount, warrant.holderId, warrant.price - *fee) ||
+	    !ledger.Credit(Kind::VenueAccount, warrant.venueId, *fee) ||
+	    !ledger.Credit(Kind::VenueAccount, warrant.venueId, *fee))
+		return Result::InvalidQuantity;
+	const std::uint64_t share = rules.pContent->tuning.market.consignmentCompanyTotes;
+	const std::uint64_t held = ConsignedAt(registry, warrant.venueId, buyer).company;
+	if (held > share || warrant.totes > share - held)
+		return Result::CapacityExceeded;
+	ledger.Commit();
+	for (const auto &[company, credits] :
+	     {std::pair{buyer, -warrant.price - *fee}, std::pair{warrant.holderId, warrant.price - *fee}})
+		world.Events().Emit(
+		    World::Activity{
+		        .what = "receipt",
+		        .companyId = company,
+		        .placeId = warrant.venueId,
+		        .itemId = warrant.itemId,
+		        .totes = warrant.totes,
+		        .credits = credits});
+	warrant.holderId = buyer;
+	warrant.price = 0;
+	return Result::Succeeded;
+}
+
+
+Result WarrantCollected(
+    SimWorld &world, const Rules &rules, const Actor &actor, const CollectWarrant &collect)
+{
+	entt::registry &registry = world.Registry();
+	World::Warrant *pWarrant = FindWarrant(registry, rules, collect.warrantId);
+	if (!pWarrant)
+		return Result::UnknownTarget;
+	World::Warrant &warrant = *pWarrant;
+	if (warrant.holderId != CompanyOf(registry, actor))
+		return Result::NotAuthorised;
+	if (collect.totes == 0 || collect.totes > warrant.totes)
+		return Result::InvalidQuantity;
+	Ledger ledger{registry, rules.identities};
+	World::Holding &holding =
+	    ledger.Holding(Kind::Company, warrant.holderId, warrant.venueId, warrant.itemId);
+	if (holding.available + holding.reserved > Core::kMaxWarehouseTotes - collect.totes)
+		return Result::CapacityExceeded;
+	holding.available += collect.totes;
+	ledger.Commit();
+	warrant.totes -= collect.totes;
+	warrant.price = 0;
+	if (warrant.totes == 0)
+		rules.identities.Destroy(registry, rules.identities.Require(Kind::Warrant, collect.warrantId));
 	return Result::Succeeded;
 }
 
@@ -2982,10 +3125,60 @@ void Storage(SimWorld &world, const Rules &rules)
 }
 
 
+// The day's storage fee on each warehouse receipt, in issue order (D-191): its totes at
+// market.consignmentFeePerToteDay, from its holder's account to the venue's, as a listing's. A holder
+// who cannot pay has as many of its totes collected into its holding there as the holding has room for,
+// the receipt ending with its last, and nothing taken.
+void StoreWarrants(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const std::vector<entt::entity> warrants = World::InIssuedOrder<World::Warrant>(
+	    registry, Kind::Warrant, [&](entt::entity entity, const World::Warrant &)
+	    { return registry.get<const World::Identity>(entity).id; });
+	if (warrants.empty())
+		return;
+	Ledger ledger{registry, rules.identities};
+	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
+	std::vector<World::Activity> paid;
+	for (const entt::entity entity : warrants)
+	{
+		World::Warrant &warrant = registry.get<World::Warrant>(entity);
+		const auto due = Jettison::Math::MulDiv(
+		    fee, static_cast<std::int64_t>(warrant.totes), 1, Jettison::Math::Round::Down);
+		World::Account &holder = ledger.Account(Kind::CompanyAccount, warrant.holderId);
+		if (due && holder.balance >= *due && ledger.Credit(Kind::VenueAccount, warrant.venueId, *due))
+		{
+			holder.balance -= *due;
+			paid.push_back(
+			    {.what = "storage",
+			     .companyId = warrant.holderId,
+			     .placeId = warrant.venueId,
+			     .itemId = warrant.itemId,
+			     .totes = warrant.totes,
+			     .credits = -*due});
+			continue;
+		}
+		World::Holding &holding =
+		    ledger.Holding(Kind::Company, warrant.holderId, warrant.venueId, warrant.itemId);
+		const std::uint64_t warehoused = holding.available + holding.reserved;
+		const std::uint64_t collected = std::min(
+		    warrant.totes, Core::kMaxWarehouseTotes - std::min(warehoused, Core::kMaxWarehouseTotes));
+		holding.available += collected;
+		warrant.totes -= collected;
+		warrant.price = 0;
+		if (warrant.totes == 0)
+			rules.identities.Destroy(registry, entity);
+	}
+	ledger.Commit();
+	for (World::Activity &activity : paid)
+		world.Events().Emit(std::move(activity));
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
 // order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the strikes called and
-// the consignments' storage fee after them.
+// the consignments' and the warehouse receipts' storage fees after them.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -3003,6 +3196,7 @@ void Step(SimWorld &world, const Rules &rules)
 		Steer(world, rules);
 		Strike(world, rules);
 		Storage(world, rules);
+		StoreWarrants(world, rules);
 	}
 }
 
@@ -3246,6 +3440,20 @@ void RegisterTypes()
 		    .Field<&BuyReport::companyId>("companyId", kSaved)
 		    .Field<&BuyReport::venueId>("venueId", kSaved);
 		RegisterType<Cancel>("Manifest.Trade.Cancel").Field<&Cancel::orderId>("orderId", kSaved);
+		RegisterType<IssueWarrant>("Manifest.Trade.IssueWarrant")
+		    .Field<&IssueWarrant::venueId>("venueId", kSaved)
+		    .Field<&IssueWarrant::itemId>("itemId", kSaved)
+		    .Field<&IssueWarrant::totes>("totes", kSaved);
+		RegisterType<OfferWarrant>("Manifest.Trade.OfferWarrant")
+		    .Field<&OfferWarrant::warrantId>("warrantId", kSaved)
+		    .Field<&OfferWarrant::price>("price", kSaved);
+		RegisterType<BuyWarrant>("Manifest.Trade.BuyWarrant")
+		    .Field<&BuyWarrant::warrantId>("warrantId", kSaved)
+		    .Field<&BuyWarrant::totes>("totes", kSaved)
+		    .Field<&BuyWarrant::price>("price", kSaved);
+		RegisterType<CollectWarrant>("Manifest.Trade.CollectWarrant")
+		    .Field<&CollectWarrant::warrantId>("warrantId", kSaved)
+		    .Field<&CollectWarrant::totes>("totes", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
@@ -3309,6 +3517,22 @@ void Register(
 	    std::string{kCancel}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const Cancel &cancel)
 	    { return Cancelled(on, *rules, actor, cancel); });
+	requests.Register<IssueWarrant>(
+	    std::string{kIssueWarrant}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const IssueWarrant &issue)
+	    { return WarrantIssued(on, *rules, actor, issue); });
+	requests.Register<OfferWarrant>(
+	    std::string{kOfferWarrant}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const OfferWarrant &offer)
+	    { return WarrantOffered(on, *rules, actor, offer); });
+	requests.Register<BuyWarrant>(
+	    std::string{kBuyWarrant}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const BuyWarrant &buy)
+	    { return WarrantBought(on, *rules, actor, buy); });
+	requests.Register<CollectWarrant>(
+	    std::string{kCollectWarrant}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const CollectWarrant &collect)
+	    { return WarrantCollected(on, *rules, actor, collect); });
 	requests.Register<SetWageTax>(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)

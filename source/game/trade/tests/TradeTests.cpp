@@ -671,6 +671,194 @@ TEST_CASE("A save keeps a consignment, and refuses one that expires or is not a 
 }
 
 
+namespace
+{
+template <typename T>
+Result Ran(Hosted &hosted, const Actor &actor, std::string_view command, const T &payload)
+{
+	return Manifest::Test::RunNext(hosted.world, hosted.requests, actor, command, kVersion, payload);
+}
+
+
+Result Issued(Hosted &hosted, const Actor &actor, std::uint64_t totes)
+{
+	return Ran(
+	    hosted, actor, kIssueWarrant, IssueWarrant{std::string{kPhestos}, std::string{kFurs}, totes});
+}
+
+
+// The receipt the company holds, by ID.
+std::optional<std::pair<std::string, World::Warrant>> HeldWarrant(
+    const Hosted &hosted, std::string_view company)
+{
+	for (const auto [entity, identity, warrant] :
+	     hosted.world.Registry().view<const World::Identity, const World::Warrant>().each())
+		if (warrant.holderId == company)
+			return std::pair{identity.id, warrant};
+	return std::nullopt;
+}
+
+
+std::vector<World::Activity> Activities(Hosted &hosted, std::string_view what)
+{
+	std::vector<World::Activity> taken;
+	for (const Jettison::Sim::SimEvent &raised : hosted.world.Events().Take())
+		if (const auto *pActivity = raised.event.try_cast<const World::Activity>();
+		    pActivity && pActivity->what == what)
+			taken.push_back(*pActivity);
+	return taken;
+}
+} // namespace
+
+
+TEST_CASE("A warehouse receipt changes hands at its price, and its new holder collects the goods")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 4);
+	CHECK(Issued(hosted, kBea, 5) == Result::InsufficientStock);
+	CHECK(Issued(hosted, kBea, 0) == Result::InvalidQuantity);
+	CHECK(
+	    Ran(hosted, kBea, kIssueWarrant, IssueWarrant{std::string{kPhestos}, "ItemNowhere", 1}) ==
+	    Result::UnknownTarget);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+	const auto issued = HeldWarrant(hosted, "CompanyB");
+	REQUIRE(issued);
+	const std::string id = issued->first;
+	CHECK(id == "Warrant1");
+	CHECK(issued->second == World::Warrant{"CompanyB", "VenueKaupangr", "ItemFurs", 3, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 1, 0});
+
+	// Not offered, it is not for sale; only its holder offers it, at a price an account holds.
+	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{id, 3, 0}) == Result::InvalidPrice);
+	CHECK(Ran(hosted, kAda, kOfferWarrant, OfferWarrant{id, 600}) == Result::NotAuthorised);
+	CHECK(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{id, -1}) == Result::InvalidPrice);
+	CHECK(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{"Warrant9", 600}) == Result::UnknownTarget);
+	REQUIRE(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{id, 600}) == Result::Succeeded);
+
+	// The buyer's quote must be the offer as it stands, and a holder does not buy its own.
+	const Business before = hosted.Now();
+	CHECK(Ran(hosted, kBea, kBuyWarrant, BuyWarrant{id, 3, 600}) == Result::NotAuthorised);
+	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{id, 3, 500}) == Result::InvalidPrice);
+	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{id, 2, 600}) == Result::InvalidPrice);
+	CHECK(hosted.Now() == before);
+
+	// Bought, the title passes whole and the goods stay where they lie; each side pays the listing fee.
+	const std::int64_t fee = *Fee(600, Trading().tuning.market.listingFeeBps);
+	REQUIRE(fee > 0);
+	const std::int64_t credits = hosted.Credits();
+	(void)hosted.world.Events().Take();
+	REQUIRE(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{id, 3, 600}) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 600 - fee);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 + 600 - fee);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 2 * fee);
+	CHECK(hosted.Credits() == credits);
+	const std::vector<World::Activity> traded = Activities(hosted, "receipt");
+	REQUIRE(traded.size() == 2);
+	CHECK(traded[0].companyId == "CompanyA");
+	CHECK(traded[0].credits == -600 - fee);
+	CHECK(traded[1].companyId == "CompanyB");
+	CHECK(traded[1].credits == 600 - fee);
+	CHECK(traded[1].totes == 3);
+	CHECK_FALSE(HeldWarrant(hosted, "CompanyB"));
+	CHECK(
+	    HeldWarrant(hosted, "CompanyA")->second ==
+	    World::Warrant{"CompanyA", "VenueKaupangr", "ItemFurs", 3, 0});
+	CHECK(Ran(hosted, kBea, kBuyWarrant, BuyWarrant{id, 3, 600}) == Result::InvalidPrice);
+
+	// The new holder collects part, then the rest, which ends the receipt.
+	CHECK(Ran(hosted, kBea, kCollectWarrant, CollectWarrant{id, 1}) == Result::NotAuthorised);
+	CHECK(Ran(hosted, kAda, kCollectWarrant, CollectWarrant{id, 4}) == Result::InvalidQuantity);
+	REQUIRE(Ran(hosted, kAda, kCollectWarrant, CollectWarrant{id, 2}) == Result::Succeeded);
+	CHECK(hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueKaupangr", "ItemFurs", 2, 0});
+	CHECK(HeldWarrant(hosted, "CompanyA")->second.totes == 1);
+	REQUIRE(Ran(hosted, kAda, kCollectWarrant, CollectWarrant{id, 1}) == Result::Succeeded);
+	CHECK(hosted.Held(Kind::Company, "CompanyA") == World::Holding{"VenueKaupangr", "ItemFurs", 3, 0});
+	CHECK_FALSE(HeldWarrant(hosted, "CompanyA"));
+	CHECK(Ran(hosted, kAda, kCollectWarrant, CollectWarrant{id, 1}) == Result::UnknownTarget);
+}
+
+
+TEST_CASE("A receipt is stored within the consignment caps, its holder paying daily or collecting it")
+{
+	Hosted hosted{false, Capped()};
+	Unfunded(hosted);
+	hosted.Give("CompanyA", 4);
+	hosted.Give("CompanyB", 4);
+
+	// Ada's receipt fills her share, listing or receipt; the market has 2 totes left for Bea.
+	REQUIRE(Issued(hosted, kAda, 3) == Result::Succeeded);
+	CHECK(Issued(hosted, kAda, 1) == Result::CapacityExceeded);
+	CHECK(Listed(hosted, kAda, 1, Credits(100)) == Result::CapacityExceeded);
+	CHECK(Issued(hosted, kBea, 3) == Result::CapacityExceeded);
+	REQUIRE(Issued(hosted, kBea, 2) == Result::Succeeded);
+
+	// Bought, Bea's would pass Ada's share.
+	const std::string bea = HeldWarrant(hosted, "CompanyB")->first;
+	REQUIRE(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{bea, 100}) == Result::Succeeded);
+	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{bea, 2, 100}) == Result::CapacityExceeded);
+
+	// A day's last step: Ada pays for her three totes; Bea cannot pay for her two, which are collected.
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyB"))
+	    .balance = 2 * kStorageFee - 1;
+	(void)hosted.world.Events().Take();
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 3 * kStorageFee);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 2 * kStorageFee - 1);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 3 * kStorageFee);
+	const std::vector<World::Activity> stored = Activities(hosted, "storage");
+	REQUIRE(stored.size() == 1);
+	CHECK(stored.front().companyId == "CompanyA");
+	CHECK(stored.front().totes == 3);
+	CHECK(stored.front().credits == -3 * kStorageFee);
+	CHECK(HeldWarrant(hosted, "CompanyA"));
+	CHECK_FALSE(HeldWarrant(hosted, "CompanyB"));
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 4, 0});
+}
+
+
+TEST_CASE("A save keeps a warehouse receipt, and refuses one held by no company or holding nothing")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+	const std::string id = HeldWarrant(hosted, "CompanyB")->first;
+	REQUIRE(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{id, 900}) == Result::Succeeded);
+	Hosted loaded;
+	Unfunded(loaded);
+	loaded.world.Load(hosted.world.Save());
+	CHECK(HeldWarrant(loaded, "CompanyB") == HeldWarrant(hosted, "CompanyB"));
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+	Manifest::Host::ForwardTo(loaded.world, kDay);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// A receipt issued after the load is numbered on from the save's.
+	hosted.Give("CompanyA", 1);
+	loaded.Give("CompanyA", 1);
+	REQUIRE(Issued(loaded, kAda, 1) == Result::Succeeded);
+	CHECK(HeldWarrant(loaded, "CompanyA")->first == "Warrant2");
+
+	const entt::entity entity = hosted.identities.Find(Kind::Warrant, id);
+	hosted.world.Registry().patch<World::Warrant>(
+	    entity, [](World::Warrant &warrant) { warrant.holderId = "CompanyZ"; });
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("held by a company"),
+	    Jettison::Serialise::FormatError);
+	hosted.world.Registry().patch<World::Warrant>(
+	    entity,
+	    [](World::Warrant &warrant)
+	    {
+		    warrant.holderId = "CompanyB";
+		    warrant.totes = 0;
+	    });
+	CHECK_THROWS_WITH_AS(
+	    loaded.world.Load(hosted.world.Save()), doctest::Contains("holds no totes"),
+	    Jettison::Serialise::FormatError);
+}
+
+
 TEST_CASE("A refused order writes nothing a trade would")
 {
 	Hosted hosted;

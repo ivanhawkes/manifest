@@ -756,6 +756,60 @@ TEST_CASE(
 }
 
 
+TEST_CASE("Manifest console: a warehouse receipt issued, offered, bought by another and collected")
+{
+	const CompressedContent content;
+	ManifestConsole session{content.Path()};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	for (const std::string command :
+	     {"receipt", "receipt issue Bea VenueKaupangr ItemFurs", "receipt fly Bea Warrant1",
+	      "receipt list", "receipt offer Bea Warrant1 -5"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+
+	// Bea buys a tote of furs and gives it a receipt, which she alone sees until she offers it.
+	Execute(
+	    session,
+	    "trade buy Bea VenueKaupangr ItemFurs 1 " +
+	        Reported(Execute(session, "observe Bea").text, "VenueKaupangr", "ItemFurs", "ask"));
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Place: Succeeded");
+	Execute(session, "receipt issue Bea VenueKaupangr ItemFurs 1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.IssueWarrant: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Bea").text,
+	    "receipts:\n  Warrant1: 1 totes of ItemFurs at VenueKaupangr, held by Company2, not offered");
+	CHECK(Execute(session, "observe Ada").text.find("Warrant1") == std::string::npos);
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "receipt list VenueKaupangr").text, "No receipts offered at VenueKaupangr.");
+	Execute(session, "receipt offer Bea Warrant1 900");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.OfferWarrant: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "receipt list VenueKaupangr").text,
+	    "receipts offered at VenueKaupangr:\n  Warrant1: 1 totes of ItemFurs at VenueKaupangr, held by "
+	    "Company2, offered for 900 credits");
+
+	// Ada buys it as offered, and collects the furs into her warehouse there.
+	Execute(session, "receipt buy Ada Warrant1 1 800");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BuyWarrant: InvalidPrice");
+	Execute(session, "receipt buy Ada Warrant1 1 900");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BuyWarrant: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "held by Company1, not offered");
+	Execute(session, "receipt collect Bea Warrant1 1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Trade.CollectWarrant: NotAuthorised");
+	Execute(session, "receipt collect Ada Warrant1 1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.CollectWarrant: Succeeded");
+	const std::string collected = Execute(session, "observe Ada").text;
+	CHECK(collected.find("receipts:") == std::string::npos);
+	MANIFEST_CHECK_CONTAINS(collected, "at VenueKaupangr: ItemFurs 1");
+}
+
+
 TEST_CASE("Manifest console: a report of a market bought, read in place of the published one")
 {
 	const CompressedContent content;

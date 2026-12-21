@@ -186,6 +186,24 @@ TEST_CASE(
 	CHECK(view.orders.front().price == listed);
 	CHECK(Answer(model, world, model.Cancel(view.orders.front().orderId)) == Result::Succeeded);
 	CHECK(furs().held == 2);
+
+	// Then given a warehouse receipt, offered at the goods' value at the ask, withdrawn and collected.
+	CHECK(Answer(model, world, model.IssueReceipt("ItemFurs")) == Result::Succeeded);
+	CHECK(furs().held == 0);
+	REQUIRE(view.receipts.size() == 1);
+	const Manifest::Client::ReceiptRow receipt = view.receipts.front();
+	CHECK(receipt.own);
+	CHECK(receipt.totes == 2);
+	CHECK(receipt.price == 0);
+	CHECK(receipt.value > 0);
+	CHECK(Answer(model, world, model.OfferReceipt(receipt.receiptId)) == Result::Succeeded);
+	CHECK(view.receipts.front().price == receipt.value);
+	CHECK(Answer(model, world, model.BuyReceipt(receipt.receiptId)) == Result::NotAuthorised);
+	CHECK(Answer(model, world, model.WithdrawReceipt(receipt.receiptId)) == Result::Succeeded);
+	CHECK(view.receipts.front().price == 0);
+	CHECK(Answer(model, world, model.CollectReceipt(receipt.receiptId)) == Result::Succeeded);
+	CHECK(view.receipts.empty());
+	CHECK(furs().held == 2);
 	CHECK(Answer(model, world, model.Sell("ItemFurs")) == Result::Succeeded);
 	CHECK(Answer(model, world, model.Sell("ItemFurs")) == Result::Succeeded);
 	CHECK(furs().held == 0);

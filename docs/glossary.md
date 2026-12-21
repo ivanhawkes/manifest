@@ -955,6 +955,13 @@ with an operator, a [broker](#broker), a market of goods, a station layout, life
 and the regions it serves. See [orders, brokers and market observations](trading.md) and
 [stations](stations.md).
 
+### Warehouse receipt
+
+A company's title to totes of a good stored at a venue's warehouse, apart from its holdings, which changes hands
+whole at its holder's price while the goods stay where they lie, and which its holder collects into its holding there
+(`World::Warrant`, "Warrant<n>": the code's name, a [receipt](#receipt) being a request's reply). It pays the
+[consignment](#consignment) fee each day. See [trading: warehouse receipts](trading.md#warehouse-receipts).
+
 ### Wage tax
 
 The share of wages withheld for the region's public account, by
