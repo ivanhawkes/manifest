@@ -44,7 +44,8 @@ logged and shown; each through replay and a save and load mid-way.
 - **`AbandonColony`**, by the claim's company, before founding; a lapse or an abandoning frees the region, logged as
   activities as ports' are.
 - **A failing colony:** past a number of short days in a row its people leave or die off and it ends as a phase of its
-  own (`ColonyPhase` gains it), its region free again or kept by its puppet government: decide which, with the user.
+  own (`ColonyPhase` gains it). Its world goes free (the user's, 2026-12-21): its puppet government is dissolved, its
+  region ungoverned and empty again, so any company may claim it as a fresh frontier world.
 - **Shown:** the client's `frontier` screen and the console's `concession state` show a claim's deposit and deadline and
   a colony's short days.
 - **Tests:** two claims in one step (the first wins, every replay); a lapse at the deadline and a rival's claim after it;
