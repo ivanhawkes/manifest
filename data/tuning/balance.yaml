@@ -152,9 +152,11 @@ classes:
 # What makes people happy (L80), bread and circuses, in points: owning the optional goods they would, which wear
 # out over wearDays, up to 50; having bought some in the last newDays, up to 10; every staple on sale, 20; and
 # the ranks of buildings and roads, happinessPerRank each, 20 at the fifth. A class spends spendPerDay of its
-# funds on optional goods, so a poor one soon lives on what its wages leave. First guesses.
+# funds on optional goods a day, so a poor one soon lives on what its wages leave, and saves what it does not
+# spend, up to saveDays of it, for a tote dearer than a day's. First guesses.
 happiness:
   spendPerDay: 0.1
+  saveDays: 5
   wearDays: 14
   newDays: 3
   possessions: 50

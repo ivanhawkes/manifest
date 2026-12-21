@@ -709,7 +709,7 @@ TEST_CASE(
 	    "Ship1 'Ada Co 1' HullLoneTraderStarter, docked at VenueBreidablik\n");
 
 	// Unloaded and sold a tote at a time at the bid her report of Briseis, live now, shows, the
-	// broker's ladder two totes a level there, both at its first, 1,949 credits each less 8 in
+	// broker's ladder two totes a level there, both at its first, 1,862 credits each less 8 in
 	// fees; Phestos's is stale.
 	Execute(session, "cargo unload Ada Ship1 VenueBreidablik ItemFurs 2");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.Unload: Succeeded");
@@ -717,8 +717,9 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(arrived, "VenueBreidablik: live");
 	MANIFEST_CHECK_CONTAINS(arrived, "VenueKaupangr: stale published report, observed");
 
-	// Its households bought a tote over the cruise, and its bids rose with it.
-	MANIFEST_CHECK_CONTAINS(arrived, "ItemFurs: bid 103.971304 (2 totes, 4 prices)");
+	// Its households, held to a tenth of their funds a day and what they saved of it, bought no tote
+	// over the cruise: its bids stand as they were.
+	MANIFEST_CHECK_CONTAINS(arrived, "ItemFurs: bid 99.315872 (2 totes, 4 prices)");
 	for (int tote = 0; tote < 2; ++tote)
 	{
 		Execute(
@@ -728,7 +729,7 @@ TEST_CASE(
 		MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Place: Succeeded");
 	}
 	const std::string sold = Execute(session, "observe Ada").text;
-	MANIFEST_CHECK_CONTAINS(sold, "Company1 'Ada Co': 26320 credits");
+	MANIFEST_CHECK_CONTAINS(sold, "Company1 'Ada Co': 26146 credits");
 	CHECK(sold.substr(0, sold.find("\nmarkets")).find("ItemFurs") == std::string::npos);
 	MANIFEST_CHECK_CONTAINS(sold, "ItemFurs: bid");
 	MANIFEST_CHECK_CONTAINS(sold, "last sold at");
@@ -746,7 +747,7 @@ TEST_CASE(
 	Execute(session, "cancel Ada " + orderId);
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.Cancel: Succeeded");
 	const std::string cancelled = Execute(session, "observe Ada").text;
-	MANIFEST_CHECK_CONTAINS(cancelled, "26320 credits");
+	MANIFEST_CHECK_CONTAINS(cancelled, "26146 credits");
 	CHECK(cancelled.find("Order") == std::string::npos);
 
 	// Goods held there are consigned; none of it is.

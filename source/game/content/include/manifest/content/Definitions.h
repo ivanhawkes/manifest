@@ -236,9 +236,11 @@ struct PopulationClass
 // What makes a region's people happy (L80), in points of 100, with the ranks' happinessPerRank.
 struct HappinessTuning
 {
-	// The share of its funds a class will spend on optional goods in a day; the days what it owns of
-	// them wears out over, and those a new thing pleases for.
+	// The share of its funds a class will spend on optional goods in a day, and the days of it it saves
+	// at most toward a tote dearer than a day's; the days what it owns of them wears out over, and
+	// those a new thing pleases for.
 	double spendPerDay{0.0};
+	double saveDays{0.0};
 	double wearDays{0.0};
 	double newDays{0.0};
 

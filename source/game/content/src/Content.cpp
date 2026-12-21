@@ -977,6 +977,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    FiniteWithin(happiness.spendPerDay, 0.0, 1.0), "happiness.spendPerDay",
 		    "must be in [0, 1]");
 		checker.Require(
+		    FiniteNonNegative(happiness.saveDays), "happiness.saveDays",
+		    "must be finite and at least 0");
+		checker.Require(
 		    FiniteNonNegative(happiness.possessions) && FiniteNonNegative(happiness.somethingNew) &&
 		        FiniteNonNegative(happiness.variety) &&
 		        happiness.possessions + happiness.somethingNew + happiness.variety <= 100.0,

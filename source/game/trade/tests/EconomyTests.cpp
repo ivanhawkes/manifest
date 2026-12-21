@@ -914,33 +914,68 @@ TEST_CASE("Households buy their essentials through the book and consume each int
 }
 
 
-TEST_CASE("No class spends more than a tenth of its funds a day on optional goods, a tote dearer left")
+// Phestos Highlands with the funds given, no wages, no needs and nothing made there, so its households
+// spend only on optional goods.
+ContentSet Idle(std::int64_t funds)
 {
-	// Phestos Highlands with 10,000 credits, a thousandth of its usual, no wages and no needs: a tote
-	// of any good it wants costs more than its classes' tenth together.
-	constexpr std::int64_t kFunds = 10'000;
 	ContentSet content = Trading();
 	content.tuning.needs.clear();
 	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
 		if (region.regionId == kPhestosHighlands)
-			region.householdFunds = kFunds;
+			region.householdFunds = funds;
 	for (Content::VenueDefinition &venue : ScenarioOf(content).venues)
 		for (Content::MarketEntry &entry : venue.market)
 			if (entry.regionId == kPhestosHighlands && entry.production > 0.0)
 				entry.regionId.clear();
+	return content;
+}
+
+
+TEST_CASE("No class spends past its savings for optional goods, a tote dearer left on the shelf")
+{
+	// 10,000 credits, a thousandth of its usual, saving no more than a day's tenth: a tote of any good
+	// it wants costs more than its classes' savings together, the turns after as at the first.
+	constexpr std::int64_t kFunds = 10'000;
+	ContentSet content = Idle(kFunds);
+	content.tuning.happiness.saveDays = 1.0;
 	Hosted hosted{content};
-	hosted.StepTo(60);
+	hosted.StepTo(600);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands) == kFunds);
 	const double spend = content.tuning.happiness.spendPerDay;
-	CHECK(
-	    hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands) >=
-	    static_cast<double>(kFunds) * (1.0 - spend));
 	const std::vector<World::ClassHome> &classes =
 	    hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).classes;
 	for (std::size_t at = 0; at < classes.size(); ++at)
 		CHECK(
-		    classes[at].funds >=
-		    doctest::Approx(
-		        content.tuning.classes[at].wealth * static_cast<double>(kFunds) * (1.0 - spend)));
+		    classes[at].saved ==
+		    doctest::Approx(content.tuning.classes[at].wealth * static_cast<double>(kFunds) * spend));
+}
+
+
+TEST_CASE("A class saves what it does not spend of its tenth a day, and buys a tote dearer once saved")
+{
+	// 100,000,000 credits and nothing saved: a tote of glassware costs more than a turn's allowance,
+	// a 1,440th of a day's tenth, but a few turns' savings pay for it.
+	constexpr std::int64_t kFunds = 100'000'000;
+	constexpr std::uint64_t kTurnSteps = 60;
+	constexpr std::uint64_t kTurns = 30;
+	Hosted hosted{Idle(kFunds)};
+	const entt::entity household =
+	    hosted.identities.Find(Kind::Household, std::string{kPhestosHighlands});
+	for (World::ClassHome &home : hosted.world.Registry().get<World::Pantry>(household).classes)
+		home.saved = 0.0;
+	hosted.StepTo(kTurnSteps);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands) == kFunds);
+	CHECK(hosted.Opened(kPhestosHighlands, "ItemGlassware") == 0.0);
+	CHECK(hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).classes[1].saved > 0.0);
+
+	// Bought from the savings, and no more spent than the turns' tenths.
+	hosted.StepTo(kTurns * kTurnSteps);
+	const std::int64_t balance = hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands);
+	CHECK(balance < kFunds);
+	CHECK(
+	    static_cast<double>(balance) >=
+	    static_cast<double>(kFunds) *
+	        (1.0 - Trading().tuning.happiness.spendPerDay * static_cast<double>(kTurns) / 1'440.0));
 }
 
 

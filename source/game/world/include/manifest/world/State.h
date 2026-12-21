@@ -766,13 +766,15 @@ struct Unmet
 };
 
 // What one of the tuning's classes of a region's people has (L80): its part of the household account's
-// credits, as of the last interval, and, each 0 to 1, how much of the optional goods it would own it
-// does, and how much of them it has bought lately.
+// credits, as of the last interval; each 0 to 1, how much of the optional goods it would own it does,
+// and how much of them it has bought lately; and of its credits what it has set aside for them, unspent
+// of its days' allowance.
 struct ClassHome
 {
 	double funds{0.0};
 	double possessions{1.0};
 	double lately{1.0};
+	double saved{0.0};
 
 	bool operator==(const ClassHome &) const = default;
 };

@@ -136,8 +136,15 @@ entt::entity CreateRegion(
 	const entt::entity household = CreateOrRefuse(world, identities, Kind::Household, region.regionId);
 	registry.emplace<Stock>(household);
 	Pantry &pantry = registry.emplace<Pantry>(household);
+	// Each class starts with its full savings for optional goods, so the first dear tote need not wait.
+	const Content::HappinessTuning &happiness = content.tuning.happiness;
 	for (const Content::PopulationClass &people : content.tuning.classes)
-		pantry.classes.push_back({.funds = people.wealth * static_cast<double>(region.householdFunds)});
+	{
+		const double funds = people.wealth * static_cast<double>(region.householdFunds);
+		pantry.classes.push_back(
+		    {.funds = funds,
+		     .saved = std::min(funds, happiness.saveDays * happiness.spendPerDay * funds)});
+	}
 	const entt::entity employer = CreateOrRefuse(world, identities, Kind::Employer, region.regionId);
 	registry.emplace<Stock>(employer);
 	registry.emplace<Production>(employer);

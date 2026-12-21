@@ -260,6 +260,11 @@ its tenth, now stays on the shelf: in the trading fixtures Phestos Deeps no long
 a tote of them costing more than the 1,007 credits a turn its classes may spend, and Phestos Highlands
 buys its first an hour later. The trading fixture's two pins moved for those alone.
 
+**Then, 2026-12-22, the user's choice:** that fix held a tenth of a class's funds a turn, not a day, and
+left a tote dearer than it on the shelf for good, so a poor region never bought furs. The allowance now
+comes a turn's share of the day at a time, and a class saves what it does not spend, up to
+`happiness.saveDays` of it, starting with them saved; a dear tote waits for the savings.
+
 - **Where:** `source/game/trade/src/Trade.cpp:2321-2324` (`Buy`), `:2462` (`Furnish`'s
   `PayTogether`) and the `consume` lambda in `Households`.
 - **Now:** `Buy` buys whole totes within the whole household account. `Furnish` then charges

@@ -228,6 +228,7 @@ void RegisterTypes()
 		    .Field<&OverworkTuning::restDays>("restDays", kDefined);
 		RegisterType<HappinessTuning>("Manifest.HappinessTuning")
 		    .Field<&HappinessTuning::spendPerDay>("spendPerDay", kDefined)
+		    .Field<&HappinessTuning::saveDays>("saveDays", kDefined)
 		    .Field<&HappinessTuning::wearDays>("wearDays", kDefined)
 		    .Field<&HappinessTuning::newDays>("newDays", kDefined)
 		    .Field<&HappinessTuning::possessions>("possessions", kDefined)

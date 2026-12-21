@@ -271,8 +271,10 @@ credits (`World::ClassHome`):
 
 Each turn what came into the account is shared by income (`Trade::Earn`). Each class then pays its people's share of
 the essentials, and those who can pay for those who cannot (`Trade::PayTogether`), so no one goes hungry for being poor.
-Last, each spends up to a tenth of its funds a day on its people's share of the optional goods (`Trade::Afforded`):
-a whole tote dearer than they may spend together so stays on the shelf.
+Last, each spends up to a tenth of its funds a day on its people's share of the optional goods (`Trade::Afforded`).
+Its allowance comes a turn's share at a time, and what it does not spend it saves, up to `happiness.saveDays` (5) days
+of it, starting the world with them saved: a whole tote dearer than they may spend together waits on the shelf until
+their savings pay for it, so a poor region still buys its furs, only less often.
 A poor class holds only what its wages leave, so low wages, the wage tax and dear food all reach its happiness
 through the shops. The region's happiness goes by each class's numbers: the top 1% barely moves it
 (`Trade::Contentment`).

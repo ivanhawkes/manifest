@@ -2433,8 +2433,10 @@ bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pa
 // The optional goods a region's classes buy in the days given (L80): each class its people's share of
 // what the region would have, or as much of it as it will spend on at the most they would pay, whatever
 // the essentials' state; and what each then owns. The goods are bought together, and each class pays
-// for what it asked for, so they spend together no more than leaves each within its tenth of its funds
-// a day, a tote dearer left on the shelf. A region that wants none is content with what it has.
+// for what it asked for, so they spend together no more than leaves each within its allowance: its
+// tenth of its funds a day, earned through the interval, and what it saved of it before, up to the
+// tuning's days of it. A tote dearer waits on the shelf for their savings. A region that wants none is
+// content with what it has.
 void Furnish(
     const Rules &rules, const Economy &economy, World::Pantry &pantry, double days,
     const std::function<double()> &balance,
@@ -2453,10 +2455,17 @@ void Furnish(
 		asked.push_back(classes[at].people * afforded.back());
 	}
 	const double share = std::accumulate(asked.begin(), asked.end(), 0.0);
+	std::vector<double> allowance;
+	std::vector<double> funds;
 	double most = std::numeric_limits<double>::max();
 	for (std::size_t at = 0; at < classes.size(); ++at)
+	{
+		const World::ClassHome &home = pantry.classes[at];
+		funds.push_back(home.funds);
+		allowance.push_back(std::min(home.funds, home.saved + tuning.spendPerDay * home.funds * days));
 		if (asked[at] > 0.0)
-			most = std::min(most, tuning.spendPerDay * pantry.classes[at].funds * share / asked[at]);
+			most = std::min(most, allowance[at] * share / asked[at]);
+	}
 	const double before = balance();
 	double had = 0.0;
 	for (std::size_t at = 0; at < prices.size() && share > 0.0; ++at)
@@ -2470,7 +2479,13 @@ void Furnish(
 	PayTogether(pantry.classes, asked, before - balance());
 	const double supplied = cost > 0.0 ? had / cost : 1.0;
 	for (std::size_t at = 0; at < classes.size(); ++at)
-		pantry.classes[at] = Furnished(pantry.classes[at], afforded[at] * supplied, days, tuning);
+	{
+		World::ClassHome &home = pantry.classes[at];
+		home.saved = std::clamp(
+		    allowance[at] - (funds[at] - home.funds), 0.0,
+		    std::min(home.funds, tuning.saveDays * tuning.spendPerDay * home.funds));
+		home = Furnished(home, afforded[at] * supplied, days, tuning);
+	}
 }
 
 
