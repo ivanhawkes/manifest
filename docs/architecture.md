@@ -153,6 +153,13 @@ order. The `travel` suite pins the order and checks that the scheduler finds no 
 movement, then travel"). This table is the canonical order; a change that needs another place in
 the step changes it first.
 
+Each system's declared access names all it touches, so Jettison could run the systems side by side
+(`SimWorld::SetParallelSystems`); the world runs them in order ([D-190](decision-ledger.md#d-190)).
+Side by side, most would still run alone: one that creates or destroys entities, grows the content
+(`Identities::Grow`) or runs commands through `Requests::Act` declares nothing, and every one that
+emits an event writes the engine's event queue. The `policy` suite steps the trading world in order
+and side by side on 1, 3 and 7 workers to the same state hashes.
+
 | # | System | Module | Declared order | Does its work | Writes |
 | --- | --- | --- | --- | --- | --- |
 | 0 | the command phase | `command` | before every system | each step with a queued request | what each request's handler writes |
@@ -169,16 +176,16 @@ the step changes it first.
 | 10 | `cruise` | `space` | after `lanes` | each step a ship cruises | cruise state, arrivals |
 | 11 | `gates` | `space` | after `lanes`, and after `cruise` when it is registered | each step a ship holds or waits for a gate, and the step a clearance lapses | gates' clearances and queues, ships sent onto lanes |
 | 12 | `manifest.travel` | `travel` | after `dock`, `cruise` and `gates` | each step a journey moves on | journeys, `Ship::dockedAt` |
-| 13 | `manifest.lifeSupport` | `company` | after travel | each step | connections, onboard oxygen and cartridges, a job's draw |
+| 13 | `manifest.lifeSupport` | `company` | after travel and the helm | each step | connections, onboard oxygen and cartridges, a job's draw |
 | 14 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
-| 15 | `manifest.ports` | `company` | after pricing, before berths | a port's deadline and the end of its work | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |
+| 15 | `manifest.ports` | `company` | after pricing and damage, before berths | a port's deadline and the end of its work | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |
 | 16 | `manifest.extraction` | `company` | after ports, before berths | each hour's last step, while a project works | extraction projects' haul, a region's reserves, the companies' goods and upkeep |
 | 17 | `manifest.colonies` | `company` | after extraction, before berths | each day's last step, while a colony is founded, and a gathering colony's deadline | a colony's region's people; a claim's lapse and a colony's failing (L110) |
 | 18 | `manifest.lobbies` | `company` | after colonies, before berths | each day's last step, while a region is lobbied | a lobbied region's quota and lobby |
 | 19 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
 | 20 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |
 | 21 | `manifest.purchases` | `policy` | after seizure, before observe | each day's last step, while the world has an NPC | an NPC company's region bought, through `Buy` |
-| 22 | `manifest.observe` | `trade` | after travel | each step that runs | players' market reports |
+| 22 | `manifest.observe` | `trade` | after travel and the helm, and after ports when they are registered | each step that runs | players' market reports |
 | 23 | `manifest.frontier` | `company` | after berths, and after observe when it is registered | each `frontier.intervalDays`' last step | a generated star system, its frame, gates and regions ([D-167](decision-ledger.md#d-167)) |
 
 What the order guarantees:

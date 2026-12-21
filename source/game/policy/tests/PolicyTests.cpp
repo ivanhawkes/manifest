@@ -2170,3 +2170,49 @@ TEST_CASE("Its hold full of a lot, a policy estimates a refuel at the pellets th
 	registry.get<World::Cargo>(ship).lots = {{"ItemFurs", 159}};
 	CHECK(fuelled());
 }
+
+
+TEST_CASE("The trading world's systems side by side reach the state they do in order, to the hash")
+{
+	// Every system the host registers, with the bots' traffic: stepped one after another, then side by
+	// side on several workers, and passed over six hours where the systems allow.
+	constexpr std::uint64_t kSteps = 600;
+	constexpr std::uint64_t kEvery = 50;
+	constexpr std::uint64_t kHours = 6 * 3600 * 60;
+	const auto run = [&](std::optional<std::size_t> workers)
+	{
+		Hosted hosted;
+		if (workers)
+		{
+			hosted.world.SetWorkerThreads(*workers);
+			hosted.world.SetParallelSystems(true);
+		}
+		std::vector<std::uint64_t> hashes;
+		while (hosted.world.Clock().Step() < kSteps)
+		{
+			hosted.world.Step();
+			if (hosted.world.Clock().Step() % kEvery == 0)
+				hashes.push_back(hosted.world.StateHash());
+		}
+		const std::uint64_t until = hosted.world.Clock().Step() + kHours;
+		while (hosted.world.Clock().Step() < until)
+		{
+			hosted.world.FastForward(until);
+			hashes.push_back(hosted.world.StateHash());
+		}
+		return hashes;
+	};
+
+	const std::vector<std::uint64_t> inOrder = run(std::nullopt);
+	for (const std::size_t workers : {std::size_t{1}, std::size_t{3}, std::size_t{7}})
+	{
+		CAPTURE(workers);
+		const std::vector<std::uint64_t> sideBySide = run(workers);
+		REQUIRE(sideBySide.size() == inOrder.size());
+		for (std::size_t at = 0; at < inOrder.size(); ++at)
+		{
+			CAPTURE(at);
+			CHECK(sideBySide[at] == inOrder[at]);
+		}
+	}
+}

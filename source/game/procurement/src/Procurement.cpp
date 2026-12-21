@@ -1542,13 +1542,8 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kTenders},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<
-	             World::Region, World::Organisation, World::Knowledge, World::Facilities, World::Pantry,
-	             World::Order, World::Broker, World::Company, World::Development, World::Construction>()
-	             .Writing<
-	                 World::Tender, World::Account, World::Identity, World::Bid, World::Development,
-	                 World::Project, World::Stock, World::Expedition>(),
+	     // Nothing declared (Ecs::Access): it creates and destroys tenders, bids and bonds.
+	     .access = {},
 	     .after = {std::string{Trade::kExpiry}},
 	     .run = [rules, &world](entt::registry &, double) { Tenders(world, *rules); },
 	     .before = {std::string{Trade::kEconomy}}},
@@ -1556,8 +1551,9 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kProjects},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<World::Facilities, World::Identity>()
-	                   .Writing<World::Project, World::Stock, World::Knowledge>(),
+	     .access =
+	         Access::Of<World::Facilities, World::Identity>()
+	             .Writing<World::Project, World::Stock, World::Knowledge, Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kTenders}},
 	     .run = [rules, &world](entt::registry &, double) { Work(world, *rules); },
 	     .before = {std::string{Trade::kEconomy}}},

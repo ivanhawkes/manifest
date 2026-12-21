@@ -2499,19 +2499,9 @@ Fleet &Register(
 	world.RegisterSystem(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What its engine commands write, besides its own.
-	     .access =
-	         Access::Of<
-	             World::Journey, World::Ship, Dock::Docking, Space::Cruising, Space::CruiseDrive,
-	             Ai::Destination, World::Cargo, World::Systems, Space::OnLane, Space::Transit,
-	             Space::Gate, Sim::InFrame, Sim::Helm, World::Expedition, World::RunningClock,
-	             Jettison::Transit::Link>()
-	             .Writing<
-	                 World::Journey, World::Ship, World::Fuel, World::Job, World::HelmLease,
-	                 World::Damage, World::Arrears, World::Booking, World::Account, Dock::Docking,
-	                 Dock::Berth, Dock::Platform, Ai::Destination, Space::Cruising, Sim::Transform,
-	                 Sim::Helm, Physics::Body, Physics::Velocity, Physics::LocalFrame, Physics::OnRails,
-	                 Physics::FlightControls, Space::Transit, Space::Gate>(),
+	     // Nothing declared (Ecs::Access): the engine commands it applies reach into the docks, the
+	     // lanes and cruise, their caches among them (Space::StarSystems).
+	     .access = {},
 	     .after =
 	         {std::string{Dock::Docks::kSystemName}, std::string{Space::CruiseTravel::kSystemName},
 	          std::string{Space::Gates::kSystemName}},
@@ -2520,11 +2510,9 @@ Fleet &Register(
 	world.RegisterSystem(
 	    {.name = std::string{kHelmSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What LeaveHelm writes, besides its own.
-	     .access = Access::Of<World::HelmLease, Sim::Helm, Dock::Docking>()
-	                   .Writing<
-	                       World::HelmLease, Sim::Helm, Dock::Docking, Physics::FlightControls,
-	                       Ai::Destination>(),
+	     // Nothing declared: LeaveHelm hands the ship to the docks' approach, as the travel system's
+	     // commands do.
+	     .access = {},
 	     .after = {std::string{kSystem}},
 	     .run = [&world](entt::registry &, double) { Expire(world); }},
 	    {.next = [](const SimWorld &target) { return ExpireNext(target); }});
@@ -2533,8 +2521,11 @@ Fleet &Register(
 	world.RegisterSystem(
 	    {.name = std::string{kDamageSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<World::Ship>().Writing<World::Damage, World::Arrears>(),
-	     .after = {std::string{Physics::PhysicsWorld::kSystemName}, std::string{kSystem}},
+	     .access =
+	         Access::Of<World::Ship>().Writing<World::Damage, World::Arrears, World::HardContact>(),
+	     .after =
+	         {std::string{Physics::PhysicsWorld::kSystemName}, std::string{kSystem},
+	          std::string{kHelmSystem}},
 	     .run = [rules, &world](entt::registry &, double) { BillContacts(world, *rules); }},
 	    {.next = [](const SimWorld &) { return std::numeric_limits<std::uint64_t>::max(); }});
 	return rules->fleet;

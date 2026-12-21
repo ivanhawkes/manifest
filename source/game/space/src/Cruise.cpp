@@ -946,11 +946,11 @@ CruiseTravel &CruiseTravel::Attach(
 	     Jettison::Ecs::TickPhase::Simulation,
 	     Jettison::Ecs::Access::Of<
 	         CruiseDrive, Jettison::Sim::InFrame, Jettison::Physics::OnRails, Jettison::Ai::Steered,
-	         Jettison::Sim::Helm>()
+	         Jettison::Sim::Helm, Jettison::Physics::RunTimeFrame, GateSites, GeneratedSystem>()
 	         .Writing<
 	             Cruising, CameOut, Jettison::Sim::Transform, Jettison::Physics::Body,
 	             Jettison::Physics::LocalFrame, Jettison::Physics::Velocity,
-	             Jettison::Physics::FlightControls, Destination>(),
+	             Jettison::Physics::FlightControls, Destination, Jettison::Sim::EventQueue>(),
 	     {std::string{LaneTravel::kSystemName}},
 	     [cruises, &world](entt::registry & /*registry*/, double /*fixedStep*/)
 	     { cruises->Place(world); }},

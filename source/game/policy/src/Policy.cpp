@@ -2407,22 +2407,12 @@ void Register(
 	    [&identities](SimWorld &on, const Actor &, const Retire &retire)
 	    { return Retired(on, identities, retire); });
 
-	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What the commands it sends write, besides its own.
-	     .access = Access::Of<
-	                   World::Policy, World::Job, World::Ship, World::Company, World::Reports,
-	                   World::BoughtReports, World::Sales, World::Fees, World::Journey, World::Account,
-	                   World::Stock, World::Order, World::Identity, World::Cargo, World::Systems,
-	                   World::Paid, World::Tender, World::Bid, World::Region, Jettison::Sim::Transform,
-	                   Jettison::Dock::Platform, Jettison::Physics::OnRails, Jettison::Sim::InFrame,
-	                   Jettison::Sim::Helm>()
-	                   .Writing<
-	                       World::Job, World::Order, World::Account, World::Stock, World::Identity,
-	                       World::Sales, World::Cargo, World::Journey, World::Arrears, World::Paid,
-	                       World::Tender, World::Bid, World::Region>(),
+	     // Nothing declared (Ecs::Access): the commands it runs (Requests::Act) create and destroy
+	     // orders and bids, and change the service's running request.
+	     .access = {},
 	     .after = {std::string{Trade::kBrokers}},
 	     .run = [rules, &world](entt::registry &, double) { Run(world, *rules); },
 	     .before = {std::string{Jettison::Spatial::FrameIndices::kSystemName}}},
@@ -2430,13 +2420,8 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kSeizureSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What the commands it sends write, besides its own.
-	     .access = Access::Of<
-	                   World::Arrears, World::Job, World::Ship, World::Company, World::Account,
-	                   World::Stock, World::Order, World::Identity, World::Cargo, World::Systems>()
-	                   .Writing<
-	                       World::Arrears, World::Job, World::Order, World::Account, World::Stock,
-	                       World::Identity, World::Sales, World::Cargo, World::Paid>(),
+	     // Nothing declared, for the same reasons as the policies' system.
+	     .access = {},
 	     .after = {std::string{Company::kBerthSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Seize(world, *rules); },
 	     .before = {std::string{Trade::kObserve}}},
@@ -2444,13 +2429,9 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kPurchaseSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What Company::Buy writes, besides what it reads.
-	     .access = Access::Of<
-	                   World::Company, World::Principal, World::Region, World::Knowledge,
-	                   World::Organisation, World::Account, World::GateFare, World::Identity>()
-	                   .Writing<
-	                       World::Region, World::Organisation, World::Account, World::GateFare,
-	                       World::Identity>(),
+	     // Nothing declared: Company::Buy creates an organisation, and Requests::Act changes the
+	     // service's running request.
+	     .access = {},
 	     .after = {std::string{kSeizureSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Purchase(world, *rules); },
 	     .before = {std::string{Trade::kObserve}}},

@@ -605,13 +605,11 @@ void Register(
 	Add<Deliver>(requests, rules, kDeliver, Delivers);
 	Add<Abandon>(requests, rules, kAbandon, Abandons);
 
-	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kFreight},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<World::Company, World::Broker>()
-	             .Writing<World::Freight, World::Account, World::Identity, World::Bid, World::Stock>(),
+	     // Nothing declared (Ecs::Access): it creates bonds and destroys freight, bids and bonds.
+	     .access = {},
 	     .after = {std::string{Procurement::kProjects}},
 	     .run = [rules, &world](entt::registry &, double) { Run(world, *rules); },
 	     .before = {std::string{Trade::kEconomy}}},

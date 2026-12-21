@@ -3327,10 +3327,6 @@ void Register(
 	    { return BasicIncomeSet(on, *rules, actor, set); });
 
 	using Jettison::Ecs::Access;
-	const Access writes = Access::Of<World::Order>()
-	                          .Writing<
-	                              World::Order, World::Account, World::Stock, World::Identity,
-	                              World::Sales, World::Paid>();
 
 	// Ahead of the movement Travel::Register attaches (docs/architecture.md, "The step, in order").
 	const std::vector<std::string> beforeMovement{
@@ -3338,7 +3334,9 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kExpiry},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = writes,
+	     // Expiry, the economy and the brokers declare nothing (Ecs::Access): each destroys the orders
+	     // it retires, which touches every storage.
+	     .access = {},
 	     .after = {},
 	     .run = [rules, &world](entt::registry &, double) { Expire(world, *rules); },
 	     .before = beforeMovement},
@@ -3347,11 +3345,7 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kEconomy},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<World::Order, World::Organisation, World::Facilities, World::Colony>()
-	             .Writing<
-	                 World::Knowledge, World::Order, World::Account, World::Stock, World::Identity,
-	                 World::Production, World::Pantry, World::Region, World::Sales, World::Paid>(),
+	     .access = {},
 	     .after = {std::string{kExpiry}},
 	     .run = [rules, &world](entt::registry &, double) { Step(world, *rules); },
 	     .before = beforeMovement},
@@ -3361,7 +3355,7 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kBrokers},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = writes,
+	     .access = {},
 	     .after = {std::string{kExpiry}, std::string{kEconomy}},
 	     .run =
 	         [rules, &world](entt::registry &, double)
@@ -3375,11 +3369,13 @@ void Register(
 	world.RegisterSystem(
 	    {.name = std::string{kObserve},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<World::Order, World::Sales, World::Identity>()
+	     .access = Access::Of<World::Order, World::Sales, World::Identity, World::Books>()
 	                   .Writing<World::Reports, World::BoughtReports>(),
-	     .after = {std::string{Travel::kSystem}},
+	     .after = {std::string{Travel::kSystem}, std::string{Travel::kHelmSystem}},
 	     .run = [rules, &world](entt::registry &, double)
-	     { Observe(world, *rules, world.Clock().Step(), world.Clock().Step() + 1); }},
+	     { Observe(world, *rules, world.Clock().Step(), world.Clock().Step() + 1); },
+	     // Company::kPortSystem, which declares nothing: trade does not depend on company.
+	     .afterIfRegistered = {"manifest.ports"}},
 	    // A market changes only in a step that runs, but for its window's edge and an order's lapse,
 	    // which are the observed step's: taken as the steps are passed over, a report is what its own
 	    // step's would be, and none wakes the world.

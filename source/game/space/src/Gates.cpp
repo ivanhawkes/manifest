@@ -77,8 +77,9 @@ Gates &Gates::Attach(
 	world.RegisterSystem(
 	    {std::string{kSystemName},
 	     Jettison::Ecs::TickPhase::Simulation,
-	     Jettison::Ecs::Access::Of<Jettison::Physics::Body, Jettison::Physics::LocalFrame, Cruising>()
-	         .Writing<Gate, Transit, OnLane, Jettison::Sim::InFrame, Destination>(),
+	     // Nothing declared (Ecs::Access): its service rule is the game's (SetServiceRule), reading
+	     // what this module cannot name, and a ship it sends enters its lane by LaneTravel's command.
+	     {},
 	     {std::string{LaneTravel::kSystemName}},
 	     [gates, &world](entt::registry & /*registry*/, double /*fixedStep*/) { gates->Step(world); },
 	     {},

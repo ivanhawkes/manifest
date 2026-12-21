@@ -48,10 +48,12 @@ LaneTravel &LaneTravel::Attach(
 	world.RegisterSystem(
 	    {std::string{kSystemName},
 	     Jettison::Ecs::TickPhase::Simulation,
-	     Jettison::Ecs::Access::Of<Jettison::Physics::Body>()
+	     Jettison::Ecs::Access::Of<
+	         Jettison::Physics::Body, Jettison::Physics::RunTimeFrame, GateSites, GeneratedSystem>()
 	         .Writing<
 	             OnLane, Jettison::Sim::InFrame, Jettison::Sim::Transform,
-	             Jettison::Physics::LocalFrame, Jettison::Physics::FlightControls>(),
+	             Jettison::Physics::LocalFrame, Jettison::Physics::FlightControls,
+	             Jettison::Physics::Velocity, Jettison::Sim::EventQueue>(),
 	     {std::string{Jettison::Physics::PhysicsWorld::kSystemName}},
 	     [lanes, &world](entt::registry & /*registry*/, double /*fixedStep*/) { lanes->Arrive(world); },
 	     {},

@@ -717,24 +717,13 @@ void RegisterPorts(
 	    [rules](SimWorld &target, const Actor &actor, const BidOperation &bid)
 	    { return OperationBid(target, *rules, actor, bid); });
 
-	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kPortSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     // What building a port writes: its operator and terms, its station on its rails, and its
-	     // region's concession and people's money; and what a public port's operation moves (L85).
-	     .access =
-	         Access::Of<
-	             World::Construction, World::Stock, World::Company, World::Organisation,
-	             World::Identity, World::Account, World::Broker, World::Region, World::Deposits,
-	             World::RunningClock, World::Project, World::Operation, World::Booking, World::Pantry,
-	             Space::GeneratedSystem>()
-	             .Writing<
-	                 World::Construction, World::Stock, World::Account, World::Broker, World::Terms,
-	                 World::Concession, World::Operation, World::Pantry, Jettison::Dock::Platform,
-	                 Jettison::Dock::Berth, Jettison::Physics::Body, Jettison::Physics::OnRails,
-	                 Jettison::Physics::LocalFrame, Jettison::Sim::Transform, Jettison::Sim::InFrame>(),
-	     .after = {std::string{kPricingSystem}},
+	     // Nothing declared (Ecs::Access): a colony's port built grows the world's content
+	     // (Identities::Grow), which every system reads.
+	     .access = {},
+	     .after = {std::string{kPricingSystem}, std::string{Travel::kDamageSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},
 	    {.next = [rules](const SimWorld &target) { return AdvanceNext(target, *rules); }});

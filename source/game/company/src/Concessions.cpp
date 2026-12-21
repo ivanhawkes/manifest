@@ -951,7 +951,9 @@ void RegisterConcessions(
 	     .access = Access::Of<
 	                   World::Extraction, World::Identity, World::Deposits, World::Stock,
 	                   World::Account, World::Region>()
-	                   .Writing<World::Extraction, World::Deposits, World::Stock, World::Account>(),
+	                   .Writing<
+	                       World::Extraction, World::Deposits, World::Stock, World::Account,
+	                       Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kPortSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},
@@ -959,11 +961,12 @@ void RegisterConcessions(
 	world.RegisterSystem(
 	    {.name = std::string{kColonySystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<
-	             World::Colony, World::Identity, World::Pantry, World::Region, World::Stock,
-	             World::Account, Space::GeneratedSystem>()
-	             .Writing<World::Colony, World::Pantry, World::Region, World::Stock, World::Account>(),
+	     .access = Access::Of<
+	                   World::Colony, World::Identity, World::Pantry, World::Region, World::Stock,
+	                   World::Account, Space::GeneratedSystem>()
+	                   .Writing<
+	                       World::Colony, World::Pantry, World::Region, World::Stock, World::Account,
+	                       Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kExtractionSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Grow(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},

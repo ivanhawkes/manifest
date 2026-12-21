@@ -161,7 +161,7 @@ void RegisterLobbies(
 	    {.name = std::string{kLobbySystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access = Access::Of<World::Lobbied, World::Identity, World::Region, World::Organisation>()
-	                   .Writing<World::Lobbied, World::Region>(),
+	                   .Writing<World::Lobbied, World::Region, Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kColonySystem}},
 	     .run = [rules, &world](entt::registry &, double) { End(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},

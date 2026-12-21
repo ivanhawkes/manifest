@@ -1958,7 +1958,7 @@ void RegisterCommands(
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access = Jettison::Ecs::Access::Of<World::LifeSupport, World::Ship, World::Job>()
 	                   .Writing<World::LifeSupport, World::Job>(),
-	     .after = {std::string{Travel::kSystem}},
+	     .after = {std::string{Travel::kSystem}, std::string{Travel::kHelmSystem}},
 	     .run = [rules](entt::registry &registry, double step) { Breathe(registry, *rules, step); }},
 	    {.next = [rules](const SimWorld &target) { return BreatheNext(target, *rules); },
 	     .skip = [rules](SimWorld &target, std::uint64_t passed, double)
@@ -1977,11 +1977,12 @@ void RegisterCommands(
 	world.RegisterSystem(
 	    {.name = std::string{kBerthSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Jettison::Ecs::Access::Of<
-	             World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
-	             World::Debts, World::Booking>()
-	             .Writing<World::Account, World::Arrears, World::Job, World::Debts, World::Booking>(),
+	     .access = Jettison::Ecs::Access::Of<
+	                   World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
+	                   World::Debts, World::Booking, World::Identity>()
+	                   .Writing<
+	                       World::Account, World::Arrears, World::Job, World::Debts, World::Booking,
+	                       Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kPricingSystem}, std::string{Travel::kDamageSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Berth(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return BerthNext(target, *rules); }});

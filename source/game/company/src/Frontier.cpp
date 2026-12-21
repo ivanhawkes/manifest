@@ -249,25 +249,12 @@ void RegisterFrontier(
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds).daySteps *
 	    content.tuning.frontier.intervalDays;
 
-	using Jettison::Ecs::Access;
 	world.RegisterSystem(
 	    {.name = std::string{kFrontierSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<
-	             World::Ship, World::Identity, World::Region, World::Knowledge, World::Facilities,
-	             World::Deposits, World::Account, World::Stock, World::Pantry, World::Production,
-	             World::Broker, World::Sales, World::Fees, World::Pricing, World::Reports, World::Order,
-	             Space::GeneratedSystem, Jettison::Physics::RunTimeFrame, Space::Gate,
-	             Jettison::Sim::Transform, Jettison::Sim::InFrame, Jettison::Physics::OnRails,
-	             Jettison::Physics::LocalFrame, Jettison::Physics::Body>()
-	             .Writing<
-	                 World::Identity, World::Region, World::Knowledge, World::Facilities,
-	                 World::Deposits, World::Account, World::Stock, World::Pantry, World::Production,
-	                 World::Broker, World::Sales, World::Fees, World::Pricing, World::Reports,
-	                 Space::GeneratedSystem, Jettison::Physics::RunTimeFrame, Space::Gate,
-	                 Jettison::Sim::Transform, Jettison::Sim::InFrame, Jettison::Physics::OnRails,
-	                 Jettison::Physics::LocalFrame, Jettison::Physics::Body>(),
+	     // Nothing declared (Ecs::Access): a system generated grows the world's content
+	     // (Identities::Grow), which every system reads.
+	     .access = {},
 	     .after = {std::string{kBerthSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Grow(world, *rules); },
 	     .afterIfRegistered = {std::string{Trade::kObserve}}},

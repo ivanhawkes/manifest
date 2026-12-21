@@ -76,6 +76,7 @@ The world a server steps, and how requests reach it. Detail: [world](world.md).
 | --- | --- | --- | --- |
 | <a id="d-002"></a>D-002 | Determinism | Every module builds with `-ffp-contract=off` (`cmake/ManifestModule.cmake`). Randomness is Jettison's PCG32 generator with a specified Fisher-Yates shuffle, state uses ordered maps and stable IDs, and replay and state-hash tests run in every preset. | Implemented (`sim`, `world`) |
 | <a id="d-086"></a>D-086 | The step and one travel command | The hosted world steps at 1/60 simulation second, an [economic turn](glossary.md#economic-turn) every 3,600 steps ([the step, in order](architecture.md#the-step-in-order)). One `Travel(ship, venue)` command starts a saved journey that the host drives through Jettison's pad release, cruise and pad request. | Implemented (W02, W05; `world`, `travel`); its free travel and docking superseded by [D-097](#d-097) and [D-100](#d-100) |
+| <a id="d-190"></a>D-190 | Systems in order | The hosted world runs its systems one after another, not side by side (Jettison's `SetParallelSystems` stays off). Its systems' access is declared complete, and side by side the trading and stargates worlds reached the same hashes but stepped slower, since most systems run alone ([the step, in order](architecture.md#the-step-in-order); Jettison's J31). | Implemented (Jettison's J31; `policy`) |
 
 Also followed here: [D-082](#d-082), [D-089](#d-089), [D-097](#d-097), [D-111](#d-111),
 [D-113](#d-113).
