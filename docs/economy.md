@@ -635,7 +635,9 @@ its company controls, apart from its concession.
   step the first accepted holds the region.
 - **A colony that fails** (L110, [D-189](decision-ledger.md#d-189)). Each day's end counts a founded colony's short
   days in a row (`Colony::shortDays`), a day without one clearing them, only while it has a market to buy from: on a
-  generated world, from its port's completion, none counted before. At `colony.failDays` it fails (`colony-failed`,
+  generated world, from its port's completion, none counted before, or once `colony.portGraceDays` of its founded
+  days (`Colony::portlessDays`) have passed with no port, so a company cannot hold a world by never building one
+  (the user's, 2026-12-22). At `colony.failDays` it fails (`colony-failed`,
   `ColonyPhase::Failed`): its own people leave, the founders as they grew (`Colony::people`), those who lived in the
   region before it staying, and its puppet government governs nothing, so the region is ungoverned, any company's to
   claim as a fresh frontier world. The failed colony is kept, saved, as its record; a colony founded there later keeps
@@ -655,6 +657,7 @@ its company controls, apart from its concession.
 | `colony.deposit`, `colony.chargeBps` | 100,000 credits held by a claim, 2,000 basis points (20,000) of it kept if it lapses or is abandoned |
 | `colony.deadlineDays` | 21 days to found a claimed colony |
 | `colony.failDays` | 10 short days in a row, with a market to buy from, fail a founded colony |
+| `colony.portGraceDays` | 21 founded days with no port, after which short days count without a market too |
 | `colony.market` | As a venue's rows: copper made at 0.17 and drinking water at 3.5; rice and wheat wanted at 0.25, salt at 0.05, soap at 30 and medical supplies at 5; the broker's targets 10 of copper, 120 of water, 24 of rice and of wheat, 4 of salt and of medical supplies, and 2 of soap and of each other staple |
 | `colony.terraforming` | Atmosphere, 30 days of 20 totes of nitrogen and 1 of machinery: 80% of the drinking water, and half as much growth again. Biosphere, 30 days of 10 of nitrogen and 2 of phosphorus: 80% of the staple food, and as much growth again. Some 1.25 million at base prices in all |
 | `colonyGoods` (stargates) | settlers 0.5 a thousand people a day (0.05% of a region's people), 2,000 totes at the start; habitat modules 0.0001 a thousand a day, 20 totes; nitrogen 0.3 t a thousand a day, 40 totes, and phosphorus 0.05 t, 10 totes, for terraforming; 10 totes of each other input |

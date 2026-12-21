@@ -695,7 +695,8 @@ void Fail(SimWorld &world, World::Colony &colony, World::Region &region)
 
 // A colony's claim lapses unfounded at its deadline (L110). As each day ends, each founded colony's
 // people grow if its households went short in no interval since the last, faster on a world
-// terraformed, and in an economy it fails after colony.failDays short days in a row. A generated
+// terraformed, and with a market to buy from, or no port by colony.portGraceDays after it was
+// founded, it fails after colony.failDays short days in a row. A generated
 // region's (L12) live on what their company delivered while no economy holds them, its port not yet
 // built, and its world is terraformed from what it delivers (L90).
 void Grow(SimWorld &world, const ExtractionRules &rules)
@@ -736,8 +737,13 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		}
 		colony.shortIntervals = pantry.shortIntervals;
 
-		// Counted only with a market to buy from: on a generated world, once its port is built.
-		colony.shortDays = shortDay && InEconomy(rules, colony.regionId) ? colony.shortDays + 1 : 0;
+		// Counted with a market to buy from: on a generated world, once its port is built, or once
+		// colony.portGraceDays have passed with none, so a world is not held by never building it.
+		const bool inEconomy = InEconomy(rules, colony.regionId);
+		const bool counts = inEconomy || colony.portlessDays >= tuning.portGraceDays;
+		if (!inEconomy)
+			++colony.portlessDays;
+		colony.shortDays = shortDay && counts ? colony.shortDays + 1 : 0;
 		if (colony.shortDays >= tuning.failDays)
 		{
 			Fail(world, colony, region);

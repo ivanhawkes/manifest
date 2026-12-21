@@ -1954,6 +1954,9 @@ TEST_CASE(
 	CHECK(World::Broken(record).has_value());
 	record.terraformedDays = 0;
 	record.shortDays = 0;
+	record.portlessDays = 1;
+	CHECK(World::Broken(record).has_value());
+	record.portlessDays = 0;
 	record.people = 0.0;
 	CHECK(World::Broken(record).has_value());
 	record.deadline = 1;
@@ -2168,6 +2171,60 @@ TEST_CASE("A colony's port is built and paid into once, and ships fly there and 
 		        .dockedAt == kOrigin);
 	}
 	CHECK(later.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE(
+    "A colony on a generated world left with no port counts short days after colony.portGraceDays, and "
+    "fails at portGraceDays + failDays unless fed")
+{
+	constexpr std::uint64_t kPlenty = 10'000;
+	const auto run = [&](bool fed)
+	{
+		Hosted hosted;
+		hosted.FoundColony();
+		entt::registry &registry = hosted.world.Registry();
+		const Content::ColonyTuning &colony = hosted.Contents().tuning.colony;
+		const World::Colony &record =
+		    registry.get<const World::Colony>(hosted.Find(Kind::Colony, "Colony1"));
+		const World::Pantry &pantry = registry.get<const World::Pantry>(
+		    hosted.Find(Kind::Household, std::string{kFrontierRegion}));
+		const auto day = [&]
+		{
+			std::vector<World::Holding> &holdings =
+			    registry.get<World::Stock>(hosted.Find(Kind::Household, std::string{kFrontierRegion}))
+			        .holdings;
+			holdings.clear();
+			if (fed)
+			{
+				for (const Content::NeedDefinition &need : hosted.Contents().tuning.needs)
+					holdings.push_back(
+					    {std::string{kFrontierPort}, need.items.front().itemId, kPlenty, 0});
+				std::ranges::sort(holdings, {}, World::KeyOf);
+			}
+			hosted.PassTo(hosted.world.Clock().Step() + hosted.DaySteps());
+		};
+
+		// Short or not, none of the grace's days count.
+		for (std::uint32_t at = 1; at <= colony.portGraceDays; ++at)
+		{
+			day();
+			CHECK(record.shortDays == 0);
+			CHECK(record.portlessDays == at);
+		}
+		CHECK((pantry.shortIntervals > 0) == !fed);
+
+		// Then they do, and a fed colony has none to count.
+		for (std::uint32_t at = 1; at < colony.failDays; ++at)
+			day();
+		CHECK(record.phase == World::ColonyPhase::Founded);
+		CHECK(record.shortDays == (fed ? 0 : colony.failDays - 1));
+		day();
+		CHECK(record.phase == (fed ? World::ColonyPhase::Founded : World::ColonyPhase::Failed));
+		return hosted.world.Save();
+	};
+	run(false);
+	run(true);
 }
 
 

@@ -61,3 +61,11 @@ claim it, a company may give up its claim, and a colony that goes too long witho
 saved, logged and shown; each through replay and a save and load mid-way.
 
 **Left out:** the starter company's 25,000 credits are short of the deposit, as they are of a colony's goods.
+
+## Addendum (2026-12-22)
+
+- **A port-less colony's grace** (the user's decision, [D-189](../../../decision-ledger.md#d-189)): a founded colony
+  on a generated world with no port counts short days once `colony.portGraceDays` (21, a best guess) of its founded
+  days have passed (`Colony::portlessDays`, saved), so a company cannot hold a world by never building its port; it
+  fails at `portGraceDays + failDays` days if unfed. The console's `concession state` names the grace; the client's
+  frontier screen only shows the count, which needs no new text.

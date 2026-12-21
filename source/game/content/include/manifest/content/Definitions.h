@@ -694,7 +694,8 @@ struct CapitalTuning
 // once its port is built (L90): each row as a venue's, its region the colony's, so its employer makes
 // the production and its households buy their needs there. Its claim (L110): the credits held from its
 // company as it starts, returned as it is founded and, less chargeBps of them, as it lapses at
-// deadlineDays unfounded or is abandoned; and the short days in a row a founded colony fails at.
+// deadlineDays unfounded or is abandoned; the short days in a row a founded colony fails at; and the
+// days after its founding from which they count with no port built (portGraceDays).
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
@@ -709,6 +710,7 @@ struct ColonyTuning
 	int chargeBps{0};
 	std::uint32_t deadlineDays{0};
 	std::uint32_t failDays{0};
+	std::uint32_t portGraceDays{0};
 };
 
 // A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged

@@ -1382,7 +1382,8 @@ inline constexpr std::size_t kColonyPhaseCount = 4;
 // held from its company's account and the step it must be founded by, or it lapses. Founded, the
 // region's household pantry's count of short intervals at the last day's end, so a day with none since
 // grows its people (Company::kColonySystem), and the short days in a row to the last day's end while in
-// an economy, which fail it at colony.failDays, its own people, its founders as they grew, leaving its
+// an economy, or once colony.portGraceDays of its founded days (portlessDays) passed with none, which
+// fail it at colony.failDays, its own people, its founders as they grew, leaving its
 // region; and the days of work done terraforming its world, through the stages of
 // colony.terraforming in order (Content::StageDone), only on a generated one (L90).
 struct Colony
@@ -1396,6 +1397,7 @@ struct Colony
 	std::int64_t deposit{0};
 	std::uint64_t deadline{0};
 	std::uint64_t shortDays{0};
+	std::uint64_t portlessDays{0};
 	double people{0.0};
 
 	bool operator==(const Colony &) const = default;
