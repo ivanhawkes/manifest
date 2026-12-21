@@ -63,7 +63,7 @@ in steel frames:
   - Left: the flight readings a pilot needs most, built ([L109](../../03-done/graphical-client/p9-ft-l109-the-left-screen.md)).
   - Right: more of the readings now on the HUD, which ones to be chosen.
   - Centre: probably a map, of space, the solar system and the galaxy, which a video call can interrupt for role-play and
-    story ([J123](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j123-video-on-a-screen.md) plays the video).
+    story ([J123](../../../../../jettison/docs/kanban/03-done/rendering/p3-ft-j123-video-on-a-screen.md) plays the video).
 - **Type:** the left screen's was large and clear to the user on a 32-inch monitor at 1440p. Less important information and
   design elements may be smaller than its 50 pixels: down to 24, which is smaller to the eye on a 24-inch monitor, and
   39 or more for what is read in flight.
@@ -76,6 +76,6 @@ with the HUD off.
 
 **What the engine lacks:** a UI document drawn to a texture on a model's surface, which is
 Jettison's [J122](../../../../../jettison/docs/kanban/03-done/rendering/p3-ft-j122-a-screen-in-the-world.md), approved
-2026-12-13 to follow the flight work; [J123](../../../../../jettison/docs/kanban/01-to-do/rendering/p3-ft-j123-video-on-a-screen.md)
+2026-12-13 to follow the flight work; [J123](../../../../../jettison/docs/kanban/03-done/rendering/p3-ft-j123-video-on-a-screen.md)
 adds video to it. Pressing a cabin's button by pointing at it
 is a further step.
