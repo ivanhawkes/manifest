@@ -250,8 +250,8 @@ a fallback after load. Rules are shared per world. The optional shopping rule ag
 ## Found by Sol 6.2 at high effort
 
 Two findings of Sol 6.2's review of `40a81d22` at high effort, for the review-model evaluation, that
-neither Astra run made; each confirmed by reading the code, not by a run. Fixed 2026-12-21 at
-`2f58d181`, where the lines below are.
+neither Astra run made; each confirmed by reading the code, not by a run. The lines below are at
+`2f58d181`, on which both were fixed on 2026-12-21.
 
 ### 20. [bug] [medium] An optional purchase spends past each class's tenth of its funds a day
 
@@ -272,3 +272,18 @@ buys its first an hour later. The trading fixture's two pins moved for those alo
 - **Checked:** Read; the test, a region of 10,000 credits with no wages and no needs, spent 2,114
   at its first turn, its classes 18% of their funds each.
 - **Effort:** small, in `Buy`, `Furnish` and the hosted household test.
+
+### 21. [bug] [medium] A tender's escrow lets an AI governor's basic income draw on its reserve
+
+**Fixed 2026-12-21.** No fixture's pin moved.
+
+- **Where:** `source/game/trade/src/Trade.cpp:2528-2539` (`Households`) and `:2763-2779` (`Steer`).
+- **Now:** `Steer` sets the basic income from what the treasury holds over the reserve as the day
+  ends, but each turn pays it as far as the whole treasury goes. A tender's escrow taken between two
+  steering decisions leaves no spare, and the payment then comes out of the reserve, against D-175,
+  until the next day's end, about a day's payment at most.
+- **Better:** Cap an AI governor's payment at what the treasury holds over its reserve, as `Steer`
+  reckons it. Leave a governor a player directs paying from the whole treasury. Test a treasury a
+  few credits over the reserve.
+- **Checked:** Read; the test, a treasury 3 credits over a thousand people's reserve, paid 10.
+- **Effort:** small, in the household turn and its hosted test.

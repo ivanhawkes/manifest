@@ -1338,6 +1338,33 @@ TEST_CASE("A governor's basic income goes from the treasury to everyone alike, w
 }
 
 
+TEST_CASE("An AI governor's basic income is paid only from what its treasury holds over its reserve")
+{
+	// Phestos Vale's thousand people, who make and need nothing, its AI governor paying a credit a turn
+	// from a treasury 3 credits over the reserve, 20 a head.
+	ContentSet content = OneBatch();
+	content.tuning.needs.clear();
+	content.tuning.optionalGoods.clear();
+	constexpr std::string_view kVale = "RegionPhestosVale";
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kVale)
+			region.population = 1'000.0;
+	Hosted hosted{content};
+	REQUIRE(hosted.GovernorOf(kVale).principalId.empty());
+	hosted.RegionOf(kVale).basicIncomeOn = true;
+	hosted.RegionOf(kVale).basicIncome = 1'440;
+	const auto reserve =
+	    static_cast<std::int64_t>(1'000.0 * content.tuning.economy.wageTax.reservePerPerson);
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::PublicAccount, std::string{kVale}))
+	    .balance = reserve + 3;
+	const std::int64_t households = hosted.Balance(Kind::HouseholdAccount, kVale);
+	hosted.StepTo(600);
+	CHECK(hosted.Balance(Kind::PublicAccount, kVale) == reserve);
+	CHECK(hosted.Balance(Kind::HouseholdAccount, kVale) == households + 3);
+}
+
+
 TEST_CASE("A trader who sells luxuries to a miserable region cheers it up")
 {
 	// Phestos Highlands at 20 with none of the luxuries its households want in its shops, then a

@@ -2534,17 +2534,25 @@ void Households(SimWorld &world, const Rules &rules)
 		else
 			PayTogether(pantry.classes, people, funds - balance());
 
-		// The basic income, as far as the treasury has it, to everyone alike.
+		// The basic income, as far as the treasury has it, to everyone alike: an AI governor's only
+		// from what it holds over its reserve (D-175).
 		if (const World::Region &region = registry.get<const World::Region>(regionEntity);
 		    region.basicIncomeOn && region.basicIncome > 0)
 		{
 			Ledger ledger{registry, rules.identities};
 			World::Account &treasury = ledger.Account(Kind::PublicAccount, economy.regionId);
+			std::int64_t spare = treasury.balance;
+			if (const entt::entity governor =
+			        rules.identities.Find(Kind::Organisation, region.governorId);
+			    governor != entt::null &&
+			    registry.get<const World::Organisation>(governor).principalId.empty())
+				spare -=
+				    static_cast<std::int64_t>(std::ceil(population * rules.wageTax.reservePerPerson));
 			const std::int64_t paid = std::clamp<std::int64_t>(
 			    BasicIncomeDue(
 			        region.basicIncome, population, world.Clock().Step() / rules.turnSteps,
 			        rules.intervalSeconds / kSecondsPerDay),
-			    0, std::max<std::int64_t>(treasury.balance, 0));
+			    0, std::max<std::int64_t>(spare, 0));
 			if (ledger.Credit(Kind::HouseholdAccount, economy.regionId, paid))
 			{
 				treasury.balance -= paid;

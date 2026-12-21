@@ -337,7 +337,8 @@ A region's treasury may pay its people a basic income ([D-145](decision-ledger.m
 matters most to the poorest classes. `Manifest.Trade.SetBasicIncome`
 (`Trade::SetBasicIncome{regionId, enabled, perThousand}`), sent by the principal directing its governor, turns it on
 or off and sets its amount, in credits for each thousand people a day up to `economy.basicIncome.most` (2,000),
-refused as the wage tax is. It is paid each turn before the households buy, as far as the treasury has it.
+refused as the wage tax is. It is paid each turn before the households buy, as far as the treasury has it, an AI governor's only from what it
+holds over its reserve.
 
 An AI governor decides its own as each day ends, to keep its region productive (`Trade::SteeredIncome`): 100 more
 while its people work at less than 95% of their full rate and more money would buy them something, a class of them
