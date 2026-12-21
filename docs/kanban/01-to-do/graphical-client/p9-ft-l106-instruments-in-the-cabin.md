@@ -37,7 +37,8 @@ high) and 240 x 177 at 1920 x 1080. The left screen's readings keep their size t
 
 **Seat tilted 2026-12-21** (the user): the starter's seat looks down 2.5 degrees when centred (`seatPitch` in its cameras file,
 the engine's `CockpitCamera` rest pitch), since at 0 the screens' frames touched the frame's foot (0.3% clear at 1440p); now
-about 5% of its height is clear at 1080p and 1440p, and the windscreen still shows the view ahead.
+about 5% of its height is clear at 1080p and 1440p, and the windscreen still shows the view ahead. The user approved the
+screens' size and the seat's tilt from captures at both sizes on 2026-12-22.
 
 The dash has the three panels already (`scripts/make-ship-models.py`, "The cabin"), as plain boxes of the dark composite
 in steel frames:
