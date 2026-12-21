@@ -366,6 +366,7 @@ void RegisterTypes()
 		    .Field<&ShipCameras::follow>("follow", kSaved)
 		    .Field<&ShipCameras::lookAhead>("lookAhead", kSaved)
 		    .Field<&ShipCameras::seat>("seat", kSaved)
+		    .Field<&ShipCameras::seatPitch>("seatPitch", kSaved)
 		    .Field<&ShipCameras::views>("views", kSaved);
 		RegisterEnum<PortKind>("Manifest.Client.PortKind")
 		    .Value<PortKind::Engine>("Engine")

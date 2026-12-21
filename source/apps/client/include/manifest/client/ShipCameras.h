@@ -36,12 +36,13 @@ struct FixedView
 // Where a ship is seen from while it is flown (docs/client.md, "The helm"), in shares of its length in
 // its own axes, its nose along -Z and up +Y, so one set serves ships alike in shape and not in size:
 // the follow camera's place, lagging the ship's turns, and how far ahead of the ship it looks; the
-// seat; and the fixed views.
+// seat, and the pitch in degrees it looks at when centred (negative looks down); and the fixed views.
 struct ShipCameras
 {
 	glm::dvec3 follow{0.0, 0.4, 1.8};
 	double lookAhead{3.0};
 	glm::dvec3 seat{0.0, 0.085, -0.4};
+	double seatPitch{0.0};
 	std::vector<FixedView> views;
 
 	bool operator==(const ShipCameras &) const = default;

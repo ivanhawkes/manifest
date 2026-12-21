@@ -230,7 +230,9 @@ top, a side view and a slow orbit. `camera view <name>` in the
 console shows any of them and the rest (`pursuit`, `window` at the cockpit's side, `far` and `bow`),
 `camera pan <degrees a second>` pans a fixed view at that speed, either way, 0 holding it, and `camera` lists
 them. Where each stands is the ship's to author, in shares of its length: `mods/manifest/cameras/<hull>.yaml`,
-or `default.yaml` for a hull with none ([D-180](decision-ledger.md#d-180)). The screen shown is put away as the
+or `default.yaml` for a hull with none ([D-180](decision-ledger.md#d-180)). The seat also has a `seatPitch` in degrees,
+negative looking down and 0 by default, which the cockpit camera starts at and centres to; the starter's is -2.5, so the
+three screens' frames end about 5% of the frame's height above its foot at 1080p and 1440p. The screen shown is put away as the
 helm is taken, and *Back* or the HUD's button shows and hides it. The proxies are taken away when
 the helm is left. The scene has a sun and a sky, since the stations are far from its lamp.
 

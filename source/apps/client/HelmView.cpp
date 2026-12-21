@@ -446,6 +446,7 @@ void HelmView::PlaceCamera(entt::registry &scene, entt::entity camera)
 		pilot->chase = Scene::ChaseCamera{chase};
 		Scene::CockpitCameraSettings cockpit;
 		cockpit.eye = m_cameras.seat * m_length;
+		cockpit.restPitch = glm::radians(m_cameras.seatPitch);
 		pilot->cockpit = Scene::CockpitCamera{cockpit};
 	}
 	const FixedView *pFixed = FindView(m_cameras, m_view);

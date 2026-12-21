@@ -65,7 +65,7 @@ TEST_CASE("A hull's own cameras replace the default's, and a file with a bad vie
 	const Jettison::Test::Scratch scratch{"ship-cameras"};
 	Jettison::Vfs::FileSystem files;
 	(void)scratch.Put("cameras/default.yaml", "version: 1\nseat: [0, 1, 0]\n");
-	(void)scratch.Put("cameras/hull-own.yaml", "version: 1\nseat: [0, 2, 0]\n");
+	(void)scratch.Put("cameras/hull-own.yaml", "version: 1\nseat: [0, 2, 0]\nseatPitch: -4\n");
 	(void)scratch.Put(
 	    "cameras/hull-twice.yaml",
 	    "version: 1\nviews: [{name: side, eye: [1, 0, 0]}, {name: side, eye: [2, 0, 0]}]\n");
@@ -76,6 +76,8 @@ TEST_CASE("A hull's own cameras replace the default's, and a file with a bad vie
 	files.AddMount({"base", scratch.Path("")});
 	CHECK(ReadShipCameras(files, "hull-skiff").seat.y == 1.0);
 	CHECK(ReadShipCameras(files, "hull-own").seat.y == 2.0);
+	CHECK(ReadShipCameras(files, "hull-skiff").seatPitch == 0.0);
+	CHECK(ReadShipCameras(files, "hull-own").seatPitch == -4.0);
 	for (const char *pHull : {"hull-twice", "hull-taken", "hull-inside", "hull-misspelt"})
 	{
 		CAPTURE(pHull);
