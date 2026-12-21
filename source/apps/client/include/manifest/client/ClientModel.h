@@ -397,8 +397,9 @@ struct ExtractionRow
 
 // A company's colony (L87), likewise: its display name, phase (Manifest.World.ColonyPhase's name) and
 // the totes of its goods delivered of those it needs; how much of its world's terraforming is done, in
-// percent (L90); and whether it takes deliveries: while it gathers its goods, and after on a generated
-// world, whose people live on them.
+// percent (L90); whether it takes deliveries: while it gathers its goods, and after on a generated
+// world, whose people live on them; and its claim's deposit and the day it lapses on while it gathers,
+// and its short days in a row once founded (L110).
 struct ColonyRow
 {
 	std::string colonyId;
@@ -411,6 +412,9 @@ struct ColonyRow
 	std::uint64_t needed{0};
 	std::uint64_t terraformedPercent{0};
 	bool takesGoods{false};
+	std::int64_t deposit{0};
+	std::uint64_t deadlineDay{0};
+	std::uint64_t shortDays{0};
 
 	bool operator==(const ColonyRow &) const = default;
 };
@@ -898,8 +902,9 @@ class ClientModel
 
 	// An extraction project started by the player's company in a frontier region, its haul received at
 	// the venue; its equipment, and once it works its robots, delivered from the first ship; and a
-	// colony started in a region, its puppet government named, and its goods delivered likewise
-	// (Company::StartExtraction, DeliverExtraction, StartColony, DeliverColony).
+	// colony started in a region, its puppet government named, its goods delivered likewise, and its
+	// claim abandoned before it is founded (Company::StartExtraction, DeliverExtraction, StartColony,
+	// DeliverColony, AbandonColony).
 	Command::Receipt StartExtraction(const std::string &regionId, const std::string &venueId);
 
 	Command::Receipt DeliverExtraction(const std::string &extractionId);
@@ -907,6 +912,8 @@ class ClientModel
 	Command::Receipt StartColony(const std::string &regionId, std::string displayName);
 
 	Command::Receipt DeliverColony(const std::string &colonyId);
+
+	Command::Receipt AbandonColony(const std::string &colonyId);
 
 	// An expedition funded by the player's company from the venue the first ship is docked at, from a
 	// jump point there to the target system's, an empty one for a gate site of its own; its equipment

@@ -431,6 +431,11 @@ manifest:
     founded: "Fondée"
     terraformed: "terraformée à {{colony.terraformedPercent}} %"
     supply: "Ravitailler"
+    claim: "caution de {{colony.deposit | thousands}} crédits, échue le jour {{colony.deadlineDay}}"
+    shortDays: "{{colony.shortDays}} jours de pénurie d'affilée"
+    failed: "Échouée : sa population partie, son monde libre"
+    lapsed: "Caduque : sa revendication abandonnée, son monde libre"
+    abandon: "Abandonner"
   expeditions:
     title: "Expéditions"
     intro: "Une expédition de porte stellaire construit une paire de portes : l’une à la station où votre vaisseau est amarré, l’autre envoyée vers un point de saut d’un autre système. Ses services coûtent {{screen.expeditionServices | thousands}} crédits. Financez-en une, livrez son équipement depuis votre vaisseau à cette station, et lancez-la une fois sa porte d’origine travaillée."

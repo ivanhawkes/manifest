@@ -365,7 +365,11 @@ void RegisterTypes()
 		    .Field<&ColonyTuning::emigrationFloor>("emigrationFloor", kDefined)
 		    .Field<&ColonyTuning::terraforming>("terraforming", kDefined)
 		    .Field<&ColonyTuning::capital>("capital", kDefined)
-		    .Field<&ColonyTuning::market>("market", kDefined);
+		    .Field<&ColonyTuning::market>("market", kDefined)
+		    .Field<&ColonyTuning::deposit>("deposit", kDefined)
+		    .Field<&ColonyTuning::chargeBps>("chargeBps", kDefined)
+		    .Field<&ColonyTuning::deadlineDays>("deadlineDays", kDefined)
+		    .Field<&ColonyTuning::failDays>("failDays", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)
 		    .Field<&ExpeditionTuning::mobilisationBps>("mobilisationBps", kDefined)

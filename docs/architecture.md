@@ -173,7 +173,7 @@ the step changes it first.
 | 14 | `manifest.pricing` | `company` | after life support | each day's last step | an AI-run venue's pricing level and fees |
 | 15 | `manifest.ports` | `company` | after pricing, before berths | a port's deadline and the end of its work | a port's construction, its goods and held credits, its operator, terms and station, a frontier region's concession |
 | 16 | `manifest.extraction` | `company` | after ports, before berths | each hour's last step, while a project works | extraction projects' haul, a region's reserves, the companies' goods and upkeep |
-| 17 | `manifest.colonies` | `company` | after extraction, before berths | each day's last step, while a colony is founded | a colony's region's people |
+| 17 | `manifest.colonies` | `company` | after extraction, before berths | each day's last step, while a colony is founded, and a gathering colony's deadline | a colony's region's people; a claim's lapse and a colony's failing (L110) |
 | 18 | `manifest.lobbies` | `company` | after colonies, before berths | each day's last step, while a region is lobbied | a lobbied region's quota and lobby |
 | 19 | `manifest.berths` | `company` | after pricing | each hour's last step, while a ship is docked or a company owes a fine | fines owed, berth fees, arrears, a job's charges |
 | 20 | `manifest.seizure` | `policy` | after berths, before observe | each day's last step, while a ship owes arrears | a held ship's cargo sold, arrears, a job's lot |

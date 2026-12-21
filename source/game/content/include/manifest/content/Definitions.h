@@ -692,7 +692,9 @@ struct CapitalTuning
 // employer makes settlerItem for sale (L90): a batch of them that would leave it fewer is not started.
 // The stages its world is terraformed by, in order; and its market's working capital, and its market
 // once its port is built (L90): each row as a venue's, its region the colony's, so its employer makes
-// the production and its households buy their needs there.
+// the production and its households buy their needs there. Its claim (L110): the credits held from its
+// company as it starts, returned as it is founded and, less chargeBps of them, as it lapses at
+// deadlineDays unfounded or is abandoned; and the short days in a row a founded colony fails at.
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
@@ -703,6 +705,10 @@ struct ColonyTuning
 	std::vector<TerraformStage> terraforming;
 	CapitalTuning capital;
 	std::vector<MarketEntry> market;
+	std::int64_t deposit{0};
+	int chargeBps{0};
+	std::uint32_t deadlineDays{0};
+	std::uint32_t failDays{0};
 };
 
 // A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged

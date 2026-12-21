@@ -484,7 +484,10 @@ void RegisterTypes()
 		    .Field<&ColonyRow::delivered>("delivered", kSaved)
 		    .Field<&ColonyRow::needed>("needed", kSaved)
 		    .Field<&ColonyRow::terraformedPercent>("terraformedPercent", kSaved)
-		    .Field<&ColonyRow::takesGoods>("takesGoods", kSaved);
+		    .Field<&ColonyRow::takesGoods>("takesGoods", kSaved)
+		    .Field<&ColonyRow::deposit>("deposit", kSaved)
+		    .Field<&ColonyRow::deadlineDay>("deadlineDay", kSaved)
+		    .Field<&ColonyRow::shortDays>("shortDays", kSaved);
 		RegisterType<ExpeditionRow>("Manifest.Client.ExpeditionRow")
 		    .Field<&ExpeditionRow::expeditionId>("expeditionId", kSaved)
 		    .Field<&ExpeditionRow::sponsorId>("sponsorId", kSaved)
@@ -1273,8 +1276,12 @@ void ClientModel::MakeFrontier(double step)
 		row.colonisable = row.frontier && region != m_snapshot.regions.end() &&
 		                  region->governorId.empty() &&
 		                  std::ranges::none_of(
-		                      m_snapshot.colonies, [&](const Query::ColonyView &colony)
-		                      { return colony.colony.regionId == view.regionId; });
+		                      m_snapshot.colonies,
+		                      [&](const Query::ColonyView &colony)
+		                      {
+			                      return colony.colony.regionId == view.regionId &&
+			                             colony.colony.phase <= World::ColonyPhase::Founded;
+		                      });
 		if (!row.frontier || pContent == nullptr)
 			continue;
 
@@ -1311,9 +1318,12 @@ void ClientModel::MakeFrontier(double step)
 		    {view.colonyId, held.displayName, held.regionId, held.companyId,
 		     std::string{Jettison::Reflect::EnumName(held.phase)}, held.companyId == screen.companyId,
 		     Totes(view.delivered), supplies});
+		ColonyRow &row = screen.colonies.back();
+		row.deposit = held.deposit;
+		row.deadlineDay = held.phase == World::ColonyPhase::Gathering ? DayOf(held.deadline, step) : 0;
+		row.shortDays = held.shortDays;
 		if (pContent == nullptr)
 			continue;
-		ColonyRow &row = screen.colonies.back();
 		std::uint64_t days = 0;
 		for (const Content::TerraformStage &stage : pContent->tuning.colony.terraforming)
 			days += stage.days;
@@ -1321,10 +1331,11 @@ void ClientModel::MakeFrontier(double step)
 		if (days > 0)
 			row.terraformedPercent = std::min(days, held.terraformedDays) * kWholePercent / days;
 		row.takesGoods = held.phase == World::ColonyPhase::Gathering ||
-		                 std::ranges::none_of(
-		                     Content::SelectedScenario(*pContent).regions,
-		                     [&](const Content::RegionDefinition &region)
-		                     { return region.regionId == held.regionId; });
+		                 (held.phase == World::ColonyPhase::Founded &&
+		                  std::ranges::none_of(
+		                      Content::SelectedScenario(*pContent).regions,
+		                      [&](const Content::RegionDefinition &region)
+		                      { return region.regionId == held.regionId; }));
 	}
 	if (pContent == nullptr)
 		return;
@@ -2338,6 +2349,12 @@ Receipt ClientModel::DeliverColony(const std::string &colonyId)
 	return Send(
 	    Company::kDeliverColony, Company::kVersion,
 	    Company::DeliverColony{colonyId, m_screen.ships.front().shipId});
+}
+
+
+Receipt ClientModel::AbandonColony(const std::string &colonyId)
+{
+	return Send(Company::kAbandonColony, Company::kVersion, Company::AbandonColony{colonyId});
 }
 
 

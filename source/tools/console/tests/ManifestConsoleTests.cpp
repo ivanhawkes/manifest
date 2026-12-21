@@ -1397,19 +1397,25 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "step").text, "Manifest.Company.DeliverExtraction: UnknownTarget");
 
-	// A colony (L87): started on the frontier, its goods yet to come.
-	MANIFEST_CHECK_CONTAINS(state, "A colony brings 1000 people, founded with: 4 ItemHabitatModule");
+	// A colony (L87, L110): its claim's deposit more than the starter company has, so it holds
+	// nothing: nothing to supply or abandon.
+	MANIFEST_CHECK_CONTAINS(
+	    state,
+	    "A colony's claim holds 100000 credits for 21 days, 2000 basis points of them kept if it "
+	    "lapses or is abandoned; it fails after 7 short days in a row. It brings 1000 people, founded "
+	    "with: 4 ItemHabitatModule");
 	MANIFEST_CHECK_CONTAINS(
 	    state,
 	    ". 30 days of Atmosphere take, each: 20 ItemNitrogen 1 ItemMachinery. 30 days of Biosphere");
 	Execute(session, "concession colony Ada RegionGlaukosSouth Company1 Southmark");
-	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Company.StartColony: Succeeded");
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "concession state Ada").text,
-	    "Colony1: Southmark of Company1 in RegionGlaukosSouth, Gathering");
+	    Execute(session, "step").text, "Manifest.Company.StartColony: InsufficientFunds");
 	Execute(session, "concession supply Ada Colony1 Ship1");
 	MANIFEST_CHECK_CONTAINS(
-	    Execute(session, "step").text, "Manifest.Company.DeliverColony: InsufficientStock");
+	    Execute(session, "step").text, "Manifest.Company.DeliverColony: UnknownTarget");
+	Execute(session, "concession abandon Ada Colony1");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "step").text, "Manifest.Company.AbandonColony: UnknownTarget");
 }
 
 

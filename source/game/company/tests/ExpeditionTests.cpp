@@ -369,6 +369,19 @@ struct Hosted
 	}
 
 
+	// Fixture bootstrap: passes the steps before the one given a day at a time, its colonies kept from
+	// failing (L110) as their company's provisions would keep them.
+	void PassFed(std::uint64_t until)
+	{
+		while (world.Clock().Step() < until)
+		{
+			PassTo(std::min(until, world.Clock().Step() + DaySteps()));
+			for (const auto [entity, colony] : world.Registry().view<World::Colony>().each())
+				colony.shortDays = 0;
+		}
+	}
+
+
 	entt::entity Find(Kind kind, const std::string &id) const
 	{
 		const entt::entity found = services.identities.Find(kind, id);
@@ -555,7 +568,7 @@ struct Hosted
 		FoundColony();
 		REQUIRE(StartPort() == Result::Succeeded);
 		REQUIRE(DeliverPort(Contents().tuning.ports.inputs) == Result::Succeeded);
-		PassTo(Port()->begun + (DaySteps() * Contents().tuning.ports.workDays) + 1);
+		PassFed(Port()->begun + (DaySteps() * Contents().tuning.ports.workDays) + 1);
 		REQUIRE(Port()->phase == World::PortPhase::Built);
 	}
 
@@ -1953,6 +1966,9 @@ TEST_CASE(
 	record.shortIntervals = 0;
 	CHECK(World::Broken(record).has_value());
 	record.terraformedDays = 0;
+	record.shortDays = 0;
+	CHECK(World::Broken(record).has_value());
+	record.deadline = 1;
 	CHECK_FALSE(World::Broken(record).has_value());
 }
 
@@ -2052,7 +2068,7 @@ TEST_CASE("A port on a generated world waits for its company's colony, and holds
 	// Past its deadline they do too.
 	founded.Balance("Company1") = whole;
 	REQUIRE(founded.StartPort() == Result::Succeeded);
-	founded.PassTo(founded.Port()->deadline + 1);
+	founded.PassFed(founded.Port()->deadline + 1);
 	CHECK(founded.Port() == nullptr);
 	CHECK(founded.Balance("Company1") == founded.Reserved());
 
@@ -2061,7 +2077,7 @@ TEST_CASE("A port on a generated world waits for its company's colony, and holds
 	REQUIRE(founded.StartPort() == Result::Succeeded);
 	REQUIRE(founded.DeliverPort(ports.inputs) == Result::Succeeded);
 	REQUIRE(founded.Port()->phase == World::PortPhase::Working);
-	founded.PassTo(founded.Port()->begun + founded.DaySteps() * ports.workDays / 2);
+	founded.PassFed(founded.Port()->begun + founded.DaySteps() * ports.workDays / 2);
 	REQUIRE(founded.AbandonPort() == Result::Succeeded);
 	const std::int64_t capital = founded.Contents().tuning.colony.capital.Total();
 	CHECK(founded.Balance("Company1") == capital + ((founded.Reserved() - capital) / 2));

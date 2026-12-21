@@ -340,8 +340,14 @@ struct DeliverExtraction
 // (L87), its puppet government to take the display name: a Kind::Colony gathering colony.inputs, its
 // equipment and life support (DeliverColony). It checks before it writes: the region and the company
 // (UnknownTarget), that the sender's principal owns the company (NotAuthorised), a display name
-// (MalformedPayload), a frontier region (Closed), no governor there (Governed) and no colony there
-// already (AlreadyQueued).
+// (MalformedPayload), a frontier region (Closed), no governor there (Governed), no colony there
+// already but one failed or lapsed (AlreadyQueued), and colony.deposit in the company's account
+// (InsufficientFunds). Its claim (L110) holds the deposit from the account until it is founded, when
+// it comes back whole, or abandoned (AbandonColony) or still gathering colony.deadlineDays on, when it
+// lapses: the colony is kept as World::ColonyPhase::Lapsed, its region free to claim, and the deposit
+// less colony.chargeBps of it comes back with the goods it was delivered, to the company's stock where
+// they were delivered. Of two
+// claims on a region in one step the first accepted holds it.
 struct StartColony
 {
 	std::string regionId;
@@ -357,14 +363,22 @@ struct StartColony
 // company gained it (World::Acquired). Founded on a generated region (L13), in no economy, it delivers
 // instead every good a need names, or its terraforming still uses (L90), aboard into its people's
 // stock, which they live on and work from. Refused, writing nothing, for a colony or ship the world
-// does not have (UnknownTarget), another's ship (NotAuthorised), a colony of another company or founded
-// in an economy (Closed), a region governed since it started (Governed), a ship not docked (NotDocked)
-// or docked at a venue not serving the region (WrongVenue), and none of the goods still needed aboard
-// (InsufficientStock).
+// does not have (UnknownTarget), another's ship (NotAuthorised), a colony of another company, failed or
+// founded in an economy (Closed), a region governed since it started (Governed), a ship not docked
+// (NotDocked) or docked at a venue not serving the region (WrongVenue), and none of the goods still
+// needed aboard (InsufficientStock).
 struct DeliverColony
 {
 	std::string colonyId;
 	std::string shipId;
+};
+
+// The players' command that abandons their company's colony before it is founded (L110), as its
+// deadline lapses it (StartColony). Refused for a colony the world does not have (UnknownTarget), one
+// of another's company (NotAuthorised), and one no longer gathering (Closed).
+struct AbandonColony
+{
+	std::string colonyId;
 };
 
 // The players' command by which their company funds a stargate expedition (L09, D-163): a pair of
@@ -535,6 +549,7 @@ inline constexpr std::string_view kStartExtraction = "Manifest.Company.StartExtr
 inline constexpr std::string_view kDeliverExtraction = "Manifest.Company.DeliverExtraction";
 inline constexpr std::string_view kStartColony = "Manifest.Company.StartColony";
 inline constexpr std::string_view kDeliverColony = "Manifest.Company.DeliverColony";
+inline constexpr std::string_view kAbandonColony = "Manifest.Company.AbandonColony";
 inline constexpr std::string_view kFundExpedition = "Manifest.Company.FundExpedition";
 inline constexpr std::string_view kDeliverExpedition = "Manifest.Company.DeliverExpedition";
 inline constexpr std::string_view kLaunchExpedition = "Manifest.Company.LaunchExpedition";
@@ -593,9 +608,12 @@ inline constexpr std::string_view kPortSystem = "manifest.ports";
 // then pays extraction.upkeep from its company's account for the day to come, or is idle through it.
 inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 
-// The colonies' system after it (L87), before the berths: as each day's last step ends, each founded
-// colony, in ID order, whose region's households went short in no interval since the last day's end
-// grows its region's people by colony.growthPerDay; no other region's people change.
+// The colonies' system after it (L87), before the berths: in ID order, each gathering colony at its
+// deadline lapses (L110, StartColony), and as each day's last step ends, each founded colony whose
+// region's households went short in no interval since the last day's end grows its region's people by
+// colony.growthPerDay, and one short through colony.failDays such days in a row fails (L110): its
+// people gone, its region empty and governed by none, free to claim again, and the colony kept as
+// World::ColonyPhase::Failed. No other region's people change.
 inline constexpr std::string_view kColonySystem = "manifest.colonies";
 
 // The lobbies' system after it (L14, D-173), before the berths: as each day's last step ends, each

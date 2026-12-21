@@ -431,6 +431,11 @@ manifest:
     founded: "建設済み"
     terraformed: "テラフォーミング{{colony.terraformedPercent}}%"
     supply: "補給する"
+    claim: "保証金{{colony.deposit | thousands}}クレジット、{{colony.deadlineDay}}日目に失効"
+    shortDays: "{{colony.shortDays}}日連続で不足"
+    failed: "失敗：住民は去り、惑星は空いた"
+    lapsed: "失効：権利は放棄され、惑星は空いた"
+    abandon: "放棄"
   expeditions:
     title: "遠征"
     intro: "星門遠征は一対のゲートを造ります。一つは船が停泊しているステーションに、もう一つは別の星系のジャンプポイントへ飛ばして設置します。サービス費は{{screen.expeditionServices | thousands}}クレジットです。遠征に出資し、そのステーションで船から設備を届け、出発側のゲートが完成したら出発させます。"

@@ -431,6 +431,11 @@ manifest:
     founded: "Gegründet"
     terraformed: "zu {{colony.terraformedPercent}} % terraformt"
     supply: "Versorgen"
+    claim: "Kaution {{colony.deposit | thousands}} Credits, verfällt an Tag {{colony.deadlineDay}}"
+    shortDays: "{{colony.shortDays}} Mangeltage in Folge"
+    failed: "Gescheitert: die Bewohner fort, die Welt frei"
+    lapsed: "Verfallen: der Anspruch aufgegeben, die Welt frei"
+    abandon: "Aufgeben"
   expeditions:
     title: "Expeditionen"
     intro: "Eine Sternentor-Expedition baut ein Torpaar: eines an der Station, an der Ihr Schiff angedockt ist, das andere wird zu einem Sprungpunkt eines anderen Systems geflogen. Ihre Dienste kosten {{screen.expeditionServices | thousands}} Credits. Finanzieren Sie eine, liefern Sie ihre Ausrüstung von Ihrem Schiff an dieser Station und starten Sie sie, sobald ihr Starttor fertig bearbeitet ist."

@@ -1301,6 +1301,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        FiniteWithin(tuning.colony.emigrationFloor, 0.0, kMostFounders),
 		    "colony",
 		    "needs founders above 0, a growthPerDay in [0, 1] and an emigrationFloor of 0 or more");
+		checker.Require(
+		    tuning.colony.deposit >= 0 && tuning.colony.deposit <= Core::kMaxCredits &&
+		        tuning.colony.chargeBps >= 0 && tuning.colony.chargeBps <= Core::kWholeBps &&
+		        tuning.colony.deadlineDays > 0 && tuning.colony.failDays > 0,
+		    "colony",
+		    "needs a deposit of 0 or more, a chargeBps in [0, 10000], and deadlineDays and failDays "
+		    "above 0");
 		// Each a third at most of what is left beside a port's cost, so a company can hold them all.
 		const CapitalTuning &capital = tuning.colony.capital;
 		checker.Require(

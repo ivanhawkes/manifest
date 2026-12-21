@@ -432,6 +432,11 @@ manifest:
     founded: "Founded"
     terraformed: "terraformed {{colony.terraformedPercent}}%"
     supply: "Supply"
+    claim: "deposit {{colony.deposit | thousands}} credits, lapses on day {{colony.deadlineDay}}"
+    shortDays: "{{colony.shortDays}} short days in a row"
+    failed: "Failed: its people gone, its world free to claim"
+    lapsed: "Lapsed: its claim given up, its world free to claim"
+    abandon: "Abandon"
   expeditions:
     title: "Expeditions"
     intro: "A stargate expedition builds a pair of gates: one at the station where your ship is docked and the other flown to a jump point of another system. Its services cost {{screen.expeditionServices | thousands}} credits. Fund one, deliver its equipment from your ship at that station, and launch it once its origin gate is worked."

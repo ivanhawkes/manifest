@@ -377,12 +377,9 @@ world is settled before any terraforming, its sealed habitats its life support a
 passengers; with no market there, its people live and grow on what their company delivers. Its settlers are on sale in
 the core worlds, whose regions lose them ([D-177](decision-ledger.md#d-177), L90's first part, 2026-12-13), and it terraforms its world
 from delivered goods ([D-183](decision-ledger.md#d-183), its second). Its port, built, opens its market, its region then in
-an economy ([D-188](decision-ledger.md#d-188), its last, 2026-12-21).
-
-### Open
-
-- Saved claim races and waiting states, moved to [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md),
-  left by it, and carded as [L110](kanban/01-to-do/corporate-power/p3-ft-l110-colony-claims-that-lapse.md).
+an economy ([D-188](decision-ledger.md#d-188), its last, 2026-12-21). A claim holds a deposit and lapses unfounded at a
+deadline, and a colony short too long fails, its world free to claim ([D-189](decision-ledger.md#d-189),
+[L110](kanban/03-done/corporate-power/p3-ft-l110-colony-claims-that-lapse.md), 2026-12-22).
 
 ## L14: influence over governments and media
 

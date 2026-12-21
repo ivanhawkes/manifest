@@ -523,6 +523,8 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    { model.StartColony(Text(arguments), m_form["colonyName"]); });
 	act("deliverColony",
 	    [](ClientModel &model, Arguments arguments) { model.DeliverColony(Text(arguments)); });
+	act("abandonColony",
+	    [](ClientModel &model, Arguments arguments) { model.AbandonColony(Text(arguments)); });
 	act("fundExpedition",
 	    [this](ClientModel &model, Arguments)
 	    {

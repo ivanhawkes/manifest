@@ -1366,16 +1366,24 @@ enum class ColonyPhase
 	// Its equipment and life support being delivered, into its Stock at the venues it was delivered at.
 	Gathering,
 	// Its goods consumed, its founders arrived and its puppet government governing its region.
-	Founded
+	Founded,
+	// Its people gone after colony.failDays short days in a row (L110): its government dissolved and
+	// its region empty and ungoverned, free to claim again. Kept as the record of it.
+	Failed,
+	// Its claim given up unfounded, abandoned or past its deadline (L110), its region free to claim
+	// again. Kept as the record of it.
+	Lapsed
 };
 
-inline constexpr std::size_t kColonyPhaseCount = 2;
+inline constexpr std::size_t kColonyPhaseCount = 4;
 
 // A company's colony on a frontier region (L87), its own Kind::Colony entity: the company, the region
-// and the name its puppet government takes. Founded, the region's household pantry's count of short
-// intervals at the last day's end, so a day with none since grows its people (Company::kColonySystem);
-// and the days of work done terraforming its world, through the stages of colony.terraforming in order
-// (Content::StageDone), only on a generated one (L90).
+// and the name its puppet government takes. Gathering, its claim (L110): the credits of its deposit
+// held from its company's account and the step it must be founded by, or it lapses. Founded, the
+// region's household pantry's count of short intervals at the last day's end, so a day with none since
+// grows its people (Company::kColonySystem), and the short days in a row to the last day's end, which
+// fail it at colony.failDays; and the days of work done terraforming its world, through the stages of
+// colony.terraforming in order (Content::StageDone), only on a generated one (L90).
 struct Colony
 {
 	std::string companyId;
@@ -1384,6 +1392,9 @@ struct Colony
 	ColonyPhase phase{ColonyPhase::Gathering};
 	std::uint64_t shortIntervals{0};
 	std::uint64_t terraformedDays{0};
+	std::int64_t deposit{0};
+	std::uint64_t deadline{0};
+	std::uint64_t shortDays{0};
 
 	bool operator==(const Colony &) const = default;
 };

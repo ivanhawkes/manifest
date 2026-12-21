@@ -1788,6 +1788,8 @@ void RegisterTypes()
 		RegisterType<DeliverColony>("Manifest.Company.DeliverColony")
 		    .Field<&DeliverColony::colonyId>("colonyId", kSaved)
 		    .Field<&DeliverColony::shipId>("shipId", kSaved);
+		RegisterType<AbandonColony>("Manifest.Company.AbandonColony")
+		    .Field<&AbandonColony::colonyId>("colonyId", kSaved);
 		RegisterType<FundExpedition>("Manifest.Company.FundExpedition")
 		    .Field<&FundExpedition::companyId>("companyId", kSaved)
 		    .Field<&FundExpedition::venueId>("venueId", kSaved)

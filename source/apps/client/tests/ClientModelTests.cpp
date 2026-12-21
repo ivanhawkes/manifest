@@ -2280,12 +2280,16 @@ TEST_CASE("The client's model runs the frontier's extraction and colony as the c
 	CHECK(ada.View().colonies.front().phase == "Gathering");
 	CHECK(ada.View().colonies.front().own);
 	CHECK(ada.View().colonies.front().takesGoods);
+	CHECK(ada.View().colonies.front().deposit == content.tuning.colony.deposit);
+	CHECK(ada.View().colonies.front().deadlineDay >= content.tuning.colony.deadlineDays);
 	CHECK_FALSE(deposit(ada).colonisable);
 	load("Ship1", {});
 	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::InsufficientStock);
 	load("Ship1", content.tuning.colony.inputs);
 	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::Succeeded);
 	CHECK(ada.View().colonies.front().phase == "Founded");
+	CHECK(ada.View().colonies.front().deposit == 0);
+	CHECK(ada.View().colonies.front().deadlineDay == 0);
 	CHECK_FALSE(registry.get<Manifest::World::Region>(entity(Manifest::World::Kind::Region, frontier))
 	                .governorId.empty());
 	CHECK(Answer(ada, world, ada.DeliverColony("Colony1")) == Result::Closed);

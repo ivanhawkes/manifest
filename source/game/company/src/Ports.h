@@ -25,7 +25,8 @@ void RegisterPorts(
 // What a running observation advances besides the concessions: the expeditions (L09).
 using Observed = std::function<void(Jettison::Sim::SimWorld &)>;
 
-// Registers ObserveRunning, StartExtraction, DeliverExtraction, StartColony and DeliverColony, and the
+// Registers ObserveRunning, StartExtraction, DeliverExtraction, StartColony, DeliverColony and
+// AbandonColony, and the
 // extraction and colonies' systems (kExtractionSystem, L06; kColonySystem, L87) between the ports and
 // the berths; each observation accepted then advances what is observed. The identities and the content
 // must outlive the world.

@@ -1087,3 +1087,203 @@ TEST_CASE(
 	registry.get<World::Acquired>(hosted.Find(Kind::Region, kFrontier)).companyId = "Company9";
 	refused();
 }
+
+
+TEST_CASE("Of two claims on a region in one step the first accepted holds it, the same in every replay")
+{
+	// Each player's claim submitted in the order given, both run in one step.
+	const auto race = [](const std::vector<std::size_t> &order)
+	{
+		auto pHosted = std::make_unique<Hosted>();
+		std::vector<std::uint64_t> sequences;
+		for (const std::size_t at : order)
+			sequences.push_back(pHosted->services.requests
+			                        .Submit(
+			                            pHosted->world, at == 0 ? kAda : kBea, Company::kStartColony,
+			                            Company::kVersion,
+			                            Company::StartColony{kFrontier, Hosted::CompanyOf(at), "Claim"})
+			                        .sequence);
+		pHosted->Step();
+		const Actor first = order.front() == 0 ? kAda : kBea;
+		const Actor second = order.front() == 0 ? kBea : kAda;
+		CHECK(pHosted->services.requests.Outcome(first, sequences[0])->result == Result::Succeeded);
+		CHECK(
+		    pHosted->services.requests.Outcome(second, sequences[1])->result == Result::AlreadyQueued);
+		return pHosted;
+	};
+	const auto ada = race({0, 1});
+	CHECK(ada->Colony().companyId == "Company1");
+	CHECK(ada->Balance("Company2") == kWealth);
+	CHECK(race({0, 1})->world.StateHash() == ada->world.StateHash());
+	CHECK(race({1, 0})->Colony().companyId == "Company2");
+}
+
+
+TEST_CASE(
+    "A colony's claim holds a deposit and lapses unfounded at its deadline, a rival may claim it then, "
+    "and one abandoned is refunded less its charge")
+{
+	Hosted hosted;
+	const Content::ColonyTuning &tuning = hosted.Contents().tuning.colony;
+	const std::int64_t charge = tuning.deposit * tuning.chargeBps / 10'000;
+	REQUIRE(charge > 0);
+
+	// Short of the deposit, refused.
+	hosted.Balance("Company1") = tuning.deposit - 1;
+	CHECK(hosted.StartColony(kAda, "Company1") == Result::InsufficientFunds);
+	hosted.Balance("Company1") = kWealth;
+
+	// Held, with a deadline, part of its goods delivered.
+	const std::uint64_t started = hosted.world.Clock().Step();
+	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
+	CHECK(hosted.Balance("Company1") == kWealth - tuning.deposit);
+	CHECK(hosted.Colony().deposit == tuning.deposit);
+	const std::uint64_t deadline = hosted.Colony().deadline;
+	CHECK(deadline == started + std::uint64_t{tuning.deadlineDays} * hosted.Periods().daySteps);
+	const Content::ItemTotes &first = tuning.inputs.front();
+	hosted.Load("Ship1", {first});
+	REQUIRE(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Succeeded);
+
+	// Unfounded at its deadline, it lapses: the deposit back less the charge, the goods to Ada's
+	// company's stock at Jorvik, and the region free.
+	hosted.PassTo(deadline);
+	REQUIRE(hosted.Colony().phase == World::ColonyPhase::Gathering);
+	const std::int64_t held = hosted.Balance("Company1");
+	hosted.Step();
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Lapsed);
+	CHECK(hosted.Colony().deposit == 0);
+	CHECK(hosted.Balance("Company1") == held + tuning.deposit - charge);
+	CHECK(hosted.Held("Company1", kJorvik, first.itemId) == first.totes);
+	CHECK(
+	    std::ranges::any_of(
+	        hosted.raised,
+	        [&](const World::Activity &activity)
+	        {
+		        return activity.what == "colony-lapsed" && activity.companyId == "Company1" &&
+		               activity.credits == tuning.deposit - charge;
+	        }));
+
+	// Bea's company claims it then, and abandons it: only she may, and only before it is founded.
+	const std::int64_t bea = hosted.Balance("Company2");
+	REQUIRE(hosted.StartColony(kBea, "Company2") == Result::Succeeded);
+	CHECK(hosted.Colony("Colony2").companyId == "Company2");
+	const auto abandon = [&](const Actor &actor, const std::string &colonyId)
+	{ return hosted.Run(actor, Company::kAbandonColony, Company::AbandonColony{colonyId}); };
+	CHECK(abandon(kBea, "Colony9") == Result::UnknownTarget);
+	CHECK(abandon(kAda, "Colony2") == Result::NotAuthorised);
+	REQUIRE(abandon(kBea, "Colony2") == Result::Succeeded);
+	CHECK(hosted.Balance("Company2") == bea - charge);
+	CHECK(hosted.Colony("Colony2").phase == World::ColonyPhase::Lapsed);
+	CHECK(abandon(kBea, "Colony2") == Result::Closed);
+
+	// Founded, its deposit comes back whole, and it can no longer be abandoned.
+	const std::int64_t ada = hosted.Balance("Company1");
+	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
+	hosted.Load("Ship1", tuning.inputs);
+	REQUIRE(hosted.Supply(kAda, "Colony3", "Ship1") == Result::Succeeded);
+	CHECK(hosted.Colony("Colony3").phase == World::ColonyPhase::Founded);
+	CHECK(hosted.Colony("Colony3").deposit == 0);
+	CHECK(hosted.Balance("Company1") == ada);
+	CHECK(abandon(kAda, "Colony3") == Result::Closed);
+}
+
+
+TEST_CASE(
+    "A colony short of its needs through too many days in a row fails, and its world is free to claim")
+{
+	Hosted hosted;
+	const Content::ColonyTuning &tuning = hosted.Contents().tuning.colony;
+	hosted.Region().population = 0.0;
+	hosted.Feed(false);
+	hosted.Settle();
+	const std::uint64_t terraformed = 3;
+	hosted.Colony().terraformedDays = terraformed;
+
+	// A day supplied clears its short days.
+	hosted.PassDay();
+	CHECK(hosted.Colony().shortDays == 1);
+	hosted.Feed(true);
+	hosted.PassDay();
+	CHECK(hosted.Colony().shortDays == 0);
+
+	// Short a day fewer than fails it, it stands; one more, and its people are gone and its government
+	// governs nothing.
+	for (std::uint32_t day = 1; day < tuning.failDays; ++day)
+	{
+		hosted.Feed(false);
+		hosted.PassDay();
+	}
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Founded);
+	CHECK(hosted.Colony().shortDays == tuning.failDays - 1);
+	hosted.Feed(false);
+	hosted.PassDay();
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Failed);
+	CHECK(hosted.Region().population == 0.0);
+	CHECK(hosted.Region().governorId.empty());
+	hosted.Load("Ship1", tuning.inputs);
+	CHECK(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Closed);
+	hosted.Load("Ship1", {});
+	CHECK(
+	    hosted.Run(kAda, Company::kAbandonColony, Company::AbandonColony{"Colony1"}) == Result::Closed);
+	CHECK(
+	    std::ranges::any_of(
+	        hosted.raised,
+	        [](const World::Activity &activity) { return activity.what == "colony-failed"; }));
+
+	// Saved, it loads as it was; any company may claim the world again, and founded, the new colony
+	// keeps what the last terraformed.
+	{
+		Hosted loaded;
+		loaded.world.Load(hosted.world.Save());
+		CHECK(loaded.Colony() == hosted.Colony());
+	}
+	REQUIRE(hosted.StartColony(kBea, "Company2") == Result::Succeeded);
+	hosted.Load("Ship2", tuning.inputs);
+	REQUIRE(hosted.Supply(kBea, "Colony2", "Ship2") == Result::Succeeded);
+	CHECK(hosted.Colony("Colony2").phase == World::ColonyPhase::Founded);
+	CHECK(hosted.Colony("Colony2").terraformedDays == terraformed);
+	CHECK(hosted.Region().governorId == "Organisation2");
+	CHECK(hosted.Region().population == tuning.founders);
+}
+
+
+TEST_CASE(
+    "A colony's claim and its failing, saved and loaded mid-way, run as they did straight through")
+{
+	Hosted hosted;
+	const Content::ColonyTuning &tuning = hosted.Contents().tuning.colony;
+	hosted.Region().population = 0.0;
+	hosted.Feed(false);
+
+	// A claim gathering, saved, lapses the same.
+	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
+	const std::uint64_t deadline = hosted.Colony().deadline;
+	hosted.PassDay();
+	Hosted gathering;
+	gathering.world.Load(hosted.world.Save());
+	for (Hosted *pEach : {&hosted, &gathering})
+		pEach->PassTo(deadline + 1);
+	CHECK(hosted.Colony().phase == World::ColonyPhase::Lapsed);
+	CHECK(gathering.world.StateHash() == hosted.world.StateHash());
+
+	// A colony failing, saved some days short, fails the same.
+	REQUIRE(hosted.StartColony(kAda, "Company1") == Result::Succeeded);
+	hosted.Load("Ship1", tuning.inputs);
+	REQUIRE(hosted.Supply(kAda, "Colony2", "Ship1") == Result::Succeeded);
+	for (int day = 0; day < 2; ++day)
+	{
+		hosted.Feed(false);
+		hosted.PassDay();
+	}
+	REQUIRE(hosted.Colony("Colony2").shortDays == 2);
+	Hosted failing;
+	failing.world.Load(hosted.world.Save());
+	for (std::uint32_t day = 2; day < tuning.failDays; ++day)
+		for (Hosted *pEach : {&hosted, &failing})
+		{
+			pEach->Feed(false);
+			pEach->PassDay();
+		}
+	CHECK(hosted.Colony("Colony2").phase == World::ColonyPhase::Failed);
+	CHECK(failing.world.StateHash() == hosted.world.StateHash());
+}

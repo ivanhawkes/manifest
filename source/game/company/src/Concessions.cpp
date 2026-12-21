@@ -423,20 +423,89 @@ Result ColonyStarted(
 	if (!registry.get<const World::Region>(region).governorId.empty())
 		return Result::Governed;
 	for (const auto [entity, colony] : registry.view<const World::Colony>().each())
-		if (colony.regionId == start.regionId)
+		if (colony.regionId == start.regionId &&
+		    (colony.phase == ColonyPhase::Gathering || colony.phase == ColonyPhase::Founded))
 			return Result::AlreadyQueued;
+	const Content::ColonyTuning &tuning = rules.content.tuning.colony;
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, start.companyId));
+	if (account.balance < tuning.deposit)
+		return Result::InsufficientFunds;
 
+	account.balance -= tuning.deposit;
 	const std::string id = rules.identities.MustIssue(Kind::Colony);
 	const entt::entity created = rules.identities.MustCreate(registry, Kind::Colony, id);
 	registry.emplace<World::Colony>(
 	    created, World::Colony{
 	                 .companyId = start.companyId,
 	                 .regionId = start.regionId,
-	                 .displayName = start.displayName});
+	                 .displayName = start.displayName,
+	                 .deposit = tuning.deposit,
+	                 .deadline = world.Clock().Step() + rules.periods.daySteps * tuning.deadlineDays});
 	registry.emplace<World::Stock>(created);
 	world.Events().Emit(
 	    World::Activity{
-	        .what = "colony-start", .companyId = start.companyId, .placeId = start.regionId});
+	        .what = "colony-start",
+	        .companyId = start.companyId,
+	        .placeId = start.regionId,
+	        .credits = -tuning.deposit});
+	return Result::Succeeded;
+}
+
+
+// Credits back to the company's account, as many as it can hold; those it took.
+std::int64_t Refund(
+    entt::registry &registry, const ExtractionRules &rules, const std::string &companyId,
+    std::int64_t credits)
+{
+	World::Account &account =
+	    registry.get<World::Account>(rules.identities.Require(Kind::CompanyAccount, companyId));
+	const std::int64_t back = std::min(credits, Core::kMaxCredits - account.balance);
+	account.balance += back;
+	return back;
+}
+
+
+// Ends the colony's claim unfounded, abandoned or past its deadline (L110): its deposit less
+// colony.chargeBps back to its company, the goods delivered to it to the company's stock where they
+// were delivered, and the colony kept as lapsed, its region free to claim.
+void Release(SimWorld &world, const ExtractionRules &rules, entt::entity entity, std::string_view what)
+{
+	entt::registry &registry = world.Registry();
+	World::Colony &colony = registry.get<World::Colony>(entity);
+	const std::int64_t charge = Jettison::Math::MulDiv(
+	                                colony.deposit, rules.content.tuning.colony.chargeBps,
+	                                Core::kWholeBps, Jettison::Math::Round::HalfUp)
+	                                .value();
+	const std::int64_t back = Refund(registry, rules, colony.companyId, colony.deposit - charge);
+	World::Stock &owned =
+	    registry.get<World::Stock>(rules.identities.Require(Kind::Company, colony.companyId));
+	for (const World::Holding &holding : registry.get<const World::Stock>(entity).holdings)
+		(void)AddTotes(owned, holding.venueId, holding.itemId, holding.available);
+	registry.remove<World::Stock>(entity);
+	colony.phase = ColonyPhase::Lapsed;
+	colony.deposit = 0;
+	colony.deadline = 0;
+	world.Events().Emit(
+	    World::Activity{
+	        .what = what, .companyId = colony.companyId, .placeId = colony.regionId, .credits = back});
+}
+
+
+Result ColonyAbandoned(
+    SimWorld &world, const ExtractionRules &rules, const Actor &actor, const AbandonColony &abandon)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity entity = rules.identities.Find(Kind::Colony, abandon.colonyId);
+	if (entity == entt::null)
+		return Result::UnknownTarget;
+	const World::Colony &colony = registry.get<const World::Colony>(entity);
+	if (registry.get<const World::Company>(rules.identities.Require(Kind::Company, colony.companyId))
+	        .principalId != actor.id)
+		return Result::NotAuthorised;
+	if (colony.phase != ColonyPhase::Gathering)
+		return Result::Closed;
+	Release(world, rules, entity, "colony-abandoned");
 	return Result::Succeeded;
 }
 
@@ -463,9 +532,20 @@ void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, e
 	colony.shortIntervals =
 	    registry.get<const World::Pantry>(rules.identities.Require(Kind::Household, colony.regionId))
 	        .shortIntervals;
+	const std::int64_t back = Refund(registry, rules, colony.companyId, colony.deposit);
+	colony.deposit = 0;
+	colony.deadline = 0;
+
+	// The world keeps what a colony that failed there terraformed of it (L110).
+	for (const auto [other, failed] : registry.view<const World::Colony>().each())
+		if (failed.regionId == colony.regionId && failed.phase == ColonyPhase::Failed)
+			colony.terraformedDays = std::max(colony.terraformedDays, failed.terraformedDays);
 	world.Events().Emit(
 	    World::Activity{
-	        .what = "colony-founded", .companyId = colony.companyId, .placeId = colony.regionId});
+	        .what = "colony-founded",
+	        .companyId = colony.companyId,
+	        .placeId = colony.regionId,
+	        .credits = back});
 }
 
 
@@ -514,8 +594,9 @@ Result ColonySupplied(
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const World::Colony &colony = registry.get<const World::Colony>(entity);
 	const bool founded = colony.phase == ColonyPhase::Founded;
-	if (colony.companyId != record.companyId || (founded && InEconomy(rules, colony.regionId) &&
-	                                             !OnGeneratedWorld(registry, rules, colony.regionId)))
+	if (colony.companyId != record.companyId || colony.phase > ColonyPhase::Founded ||
+	    (founded && InEconomy(rules, colony.regionId) &&
+	     !OnGeneratedWorld(registry, rules, colony.regionId)))
 		return Result::Closed;
 	if (!founded &&
 	    !registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
@@ -597,21 +678,40 @@ void Terraform(
 }
 
 
-// As each day ends, each founded colony's people grow if its households went short in no interval
-// since the last, faster on a world terraformed. A generated region's (L12) live on what their company
-// delivered while no economy holds them, its port not yet built, and its world is terraformed from what
-// it delivers (L90).
+// The colony failed (L110): its people gone, its region empty and ungoverned, free for any company to
+// claim. Its polity is kept, governing nothing, as licences and fines may still name it.
+void Fail(SimWorld &world, World::Colony &colony, World::Region &region)
+{
+	colony.phase = ColonyPhase::Failed;
+	region.population = 0.0;
+	region.governorId.clear();
+	world.Events().Emit(
+	    World::Activity{
+	        .what = "colony-failed", .companyId = colony.companyId, .placeId = colony.regionId});
+}
+
+
+// A colony's claim lapses unfounded at its deadline (L110). As each day ends, each founded colony's
+// people grow if its households went short in no interval since the last, faster on a world
+// terraformed, and it fails after colony.failDays short days in a row. A generated region's (L12) live
+// on what their company delivered while no economy holds them, its port not yet built, and its world
+// is terraformed from what it delivers (L90).
 void Grow(SimWorld &world, const ExtractionRules &rules)
 {
-	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps))
-		return;
 	entt::registry &registry = world.Registry();
+	const std::uint64_t now = world.Clock().Step();
+	const bool dayEnds = World::EndsPeriod(now, rules.periods.daySteps);
 	const auto idOf = [&](entt::entity entity, const World::Colony &)
 	{ return registry.get<const World::Identity>(entity).id; };
 	for (const entt::entity entity : World::InIssuedOrder<World::Colony>(registry, Kind::Colony, idOf))
 	{
 		World::Colony &colony = registry.get<World::Colony>(entity);
-		if (colony.phase != ColonyPhase::Founded)
+		if (colony.phase == ColonyPhase::Gathering && now >= colony.deadline)
+		{
+			Release(world, rules, entity, "colony-lapsed");
+			continue;
+		}
+		if (!dayEnds || colony.phase != ColonyPhase::Founded)
 			continue;
 		const entt::entity household = rules.identities.Require(Kind::Household, colony.regionId);
 		World::Pantry &pantry = registry.get<World::Pantry>(household);
@@ -626,22 +726,33 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		for (std::size_t at = 0; at < tuning.terraforming.size(); ++at)
 			faster += tuning.terraforming[at].growth *
 			          Content::StageDone(tuning.terraforming, at, colony.terraformedDays);
-		if (pantry.shortIntervals == colony.shortIntervals)
+		const bool shortDay = pantry.shortIntervals != colony.shortIntervals;
+		if (!shortDay)
 			region.population *= 1.0 + tuning.growthPerDay * faster;
 		colony.shortIntervals = pantry.shortIntervals;
+		colony.shortDays = shortDay ? colony.shortDays + 1 : 0;
+		if (colony.shortDays >= tuning.failDays)
+		{
+			Fail(world, colony, region);
+			continue;
+		}
 		if (OnGeneratedWorld(registry, rules, colony.regionId))
 			Terraform(world, rules, colony, registry.get<World::Stock>(household));
 	}
 }
 
 
-// The day's last step, while any colony is founded; never with none.
+// The day's last step, while any colony is founded, or a gathering colony's deadline, whichever is
+// sooner; never with neither.
 std::uint64_t GrowNext(const SimWorld &world, const ExtractionRules &rules)
 {
+	std::uint64_t next = std::numeric_limits<std::uint64_t>::max();
 	for (const auto [entity, colony] : world.Registry().view<const World::Colony>().each())
 		if (colony.phase == ColonyPhase::Founded)
-			return World::LastStepOf(world.Clock().Step(), rules.periods.daySteps);
-	return std::numeric_limits<std::uint64_t>::max();
+			next = std::min(next, World::LastStepOf(world.Clock().Step(), rules.periods.daySteps));
+		else if (colony.phase == ColonyPhase::Gathering)
+			next = std::min(next, colony.deadline);
+	return next;
 }
 
 
@@ -821,6 +932,10 @@ void RegisterConcessions(
 	    std::string{kDeliverColony}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const DeliverColony &deliver)
 	    { return ColonySupplied(target, *rules, actor, deliver); });
+	requests.Register<AbandonColony>(
+	    std::string{kAbandonColony}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const AbandonColony &abandon)
+	    { return ColonyAbandoned(target, *rules, actor, abandon); });
 
 	using Jettison::Ecs::Access;
 	world.RegisterSystem(
@@ -837,10 +952,11 @@ void RegisterConcessions(
 	world.RegisterSystem(
 	    {.name = std::string{kColonySystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Access::Of<
-	                   World::Colony, World::Identity, World::Pantry, World::Region, World::Stock,
-	                   Space::GeneratedSystem>()
-	                   .Writing<World::Colony, World::Pantry, World::Region, World::Stock>(),
+	     .access =
+	         Access::Of<
+	             World::Colony, World::Identity, World::Pantry, World::Region, World::Stock,
+	             World::Account, Space::GeneratedSystem>()
+	             .Writing<World::Colony, World::Pantry, World::Region, World::Stock, World::Account>(),
 	     .after = {std::string{kExtractionSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Grow(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},

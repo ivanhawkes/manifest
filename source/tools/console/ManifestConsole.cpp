@@ -916,14 +916,16 @@ void ManifestConsole::RegisterCommands()
 	    1, 5, [this](Arguments arguments) { return CommandPort(arguments); });
 	RegisterCommand(
 	    "concession",
-	    "concession state|start|deliver|colony|supply [principal] [operands]: the running clock, the "
-	    "frontier's deposits and concessions, each extraction project and each colony, from the "
-	    "snapshot (state); or queues a company's extraction project in a region, its haul received at "
+	    "concession state|start|deliver|colony|supply|abandon [principal] [operands]: the running "
+	    "clock, the frontier's deposits and concessions, each extraction project and each colony, "
+	    "from the snapshot (state); or queues a company's extraction project in a region, its haul "
+	    "received at "
 	    "a venue serving it (start <region> <company> <venue>), the delivery of its equipment, or once "
 	    "it works its robots, from a ship docked at a venue serving its region (deliver <extraction> "
 	    "<ship>), a company's colony on a frontier region, its government named (colony <region> "
-	    "<company> <name>), or the delivery of a colony's goods (supply <colony> <ship>); the "
-	    "principal only when not connected",
+	    "<company> <name>), the delivery of a colony's goods (supply <colony> <ship>), or the "
+	    "abandoning of a colony's claim before it is founded (abandon <colony>); the principal only "
+	    "when not connected",
 	    1, 5, [this](Arguments arguments) { return CommandConcession(arguments); });
 	RegisterCommand(
 	    "expedition",
@@ -2130,8 +2132,13 @@ std::string ManifestConsole::CommandConcession(Arguments arguments)
 		const Arguments o = operands(kNames);
 		return queue(Company::kDeliverColony, Company::DeliverColony{o[0], o[1]});
 	}
+	if (verb == "abandon")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"colony"};
+		return queue(Company::kAbandonColony, Company::AbandonColony{operands(kNames)[0]});
+	}
 	throw std::runtime_error{
-	    std::format("expected state, start, deliver, colony or supply, got '{}'", verb)};
+	    std::format("expected state, start, deliver, colony, supply or abandon, got '{}'", verb)};
 }
 
 
@@ -2154,7 +2161,10 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 	for (const Content::ItemTotes &input : tuning.inputs)
 		text += std::format(" {} {}", input.totes, input.itemId);
 	const Content::ColonyTuning &colony = seen->second->tuning.colony;
-	text += std::format(". A colony brings {:.0f} people, founded with:", colony.founders);
+	text += std::format(
+	    ". A colony's claim holds {} credits for {} days, {} basis points of them kept if it lapses or "
+	    "is abandoned; it fails after {} short days in a row. It brings {:.0f} people, founded with:",
+	    colony.deposit, colony.deadlineDays, colony.chargeBps, colony.failDays, colony.founders);
 	for (const Content::ItemTotes &input : colony.inputs)
 		text += std::format(" {} {}", input.totes, input.itemId);
 	for (const Content::TerraformStage &stage : colony.terraforming)
@@ -2208,6 +2218,11 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 		text += std::format(
 		    "\n  {}: {} of {} in {}, {}", view.colonyId, view.colony.displayName, view.colony.companyId,
 		    view.colony.regionId, Jettison::Reflect::EnumName(view.colony.phase));
+		if (view.colony.phase == World::ColonyPhase::Gathering)
+			text += std::format(
+			    ", deposit {}, lapses at step {}", view.colony.deposit, view.colony.deadline);
+		if (view.colony.shortDays > 0)
+			text += std::format(", {} short days in a row", view.colony.shortDays);
 		for (std::size_t at = 0; view.colony.terraformedDays > 0 && at < colony.terraforming.size();
 		     ++at)
 			text += std::format(
