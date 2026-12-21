@@ -78,6 +78,12 @@ constexpr double kFuelMarginKilograms = 0.001;
 // A share of full as the wire has it, in this many steps either way.
 constexpr int kFullSteps = std::numeric_limits<std::int8_t>::max();
 
+// Each frame world's physics capacities. Ships fly on rails, so physics is nearly idle: Jettison's J07
+// measured at most 25 bodies, 4 pairs and 3 contacts in a frame world. Ten times the bodies, with
+// floors for pairs and contacts, saves about 0.57 MB a frame world over the engine's defaults.
+constexpr Physics::PhysicsSettings kPhysicsSettings{
+    .maxBodies = 256, .maxBodyPairs = 1024, .maxContactConstraints = 512};
+
 // What the command and the system run on.
 struct Rules
 {
@@ -2386,7 +2392,7 @@ Fleet AttachSpace(SimWorld &world, const Content::ContentSet &content)
 	world.RegisterComponent<Sim::InFrame>();
 	world.RegisterComponent<Sim::ControlledBy>();
 	Ai::Helm::Attach(world);
-	Physics::PhysicsWorld &physics = Physics::PhysicsWorld::Attach(world);
+	Physics::PhysicsWorld &physics = Physics::PhysicsWorld::Attach(world, kPhysicsSettings);
 	Ai::Steering::Attach(world, physics, Jettison::Spatial::FrameIndices::Attach(world));
 	Dock::Docks &docks = Dock::Docks::Attach(world, physics);
 	Space::LaneTravel &lanes = Space::LaneTravel::Attach(world, physics);

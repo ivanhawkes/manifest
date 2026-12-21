@@ -22,6 +22,6 @@ plays through PulseAudio rather than PipeWire's leaking JACK library. Every Debu
 unchanged and no hash pin moved; `check-env-parity.sh` matches the pin.
 
 **Must complete first:**
-[J07](../../../../../jettison/docs/kanban/01-to-do/simulation/p2-ft-j07-physics-capacities-tuned.md),
+[J07](../../../../../jettison/docs/kanban/03-done/simulation/p2-ft-j07-physics-capacities-tuned.md),
 [J14](../../../../../jettison/docs/kanban/03-done/ui-and-localisation/p2-ft-j14-a-documents-images-decoded-off-thread.md),
 [J33](../../../../../jettison/docs/kanban/03-done/runtime-and-platform/p2-ft-j33-fault-injection-under-durable-writes.md)
