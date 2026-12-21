@@ -602,8 +602,8 @@ its company controls, apart from its concession.
   among those waiting to leave, not taken from the written population.
 - **One household rule.** What a colony's people eat of their stock is what an economy's households eat of theirs,
   `Trade::Eaten`: from the tote opened, then whole totes opened one at a time.
-- **Out of every economy** (a generated region, L13, [D-170](decision-ledger.md#d-170)), no market feeds its
-  people: `DeliverColony` on the founded colony delivers every good a need names aboard into their stock at
+- **Out of every economy** (a generated region, L13, [D-170](decision-ledger.md#d-170)), till its port is built no
+  market feeds its people: `DeliverColony` on the founded colony delivers every good a need names aboard into their stock at
   the venue serving the region, and at each day's end they consume a day of every need from it at the
   economy's rates, opening whole totes into their pantry; a need short counts the day short. Their company
   pays for what it delivers.
@@ -612,8 +612,15 @@ its company controls, apart from its concession.
   the stages left to do use with the provisions, and each day's end does a day's work if a day's goods are all in,
   and none otherwise (`Terraform` in `Concessions.cpp`). The world's environment is the days worked
   (`Colony::terraformedDays`), never lost. By the share of a stage done (`Content::StageDone`) the world meets
-  that much of a need itself, water and then food, so less is delivered, and its people grow faster. A region in an
-  economy is not terraformed.
+  that much of a need itself, water and then food, so less is delivered, and its people grow faster. A region in the
+  scenario's economy is not terraformed; a generated one's goes on once its port has opened its market.
+- **A colony's market** (L90, [D-188](decision-ledger.md#d-188)). As its company's port over it is built, the port's
+  venue takes the rows of `colony.market` its scenario trades, each the colony's region's, and the region joins the
+  scenario's regions ([the content a world grows](world.md#the-content-a-world-grows)), so its employer, households
+  and broker work as any region's from the working capital its company put up
+  ([D-184](decision-ledger.md#d-184)). `DeliverColony` then takes only what terraforming uses; the share of a need
+  the world meets is a share its households buy less of (`Content::Relieved`). Its concession is extracted from
+  the port, whose broker buys the copper hauled up.
 - **A planet's cooldown.** Founding, buying and a colony save `World::Acquired{companyId, step}` on the
   region; a company buys another region on that planet only once `company.expansionCooldownDays` have
   passed ([buying a region](governance.md#buying-a-region)).
@@ -625,6 +632,8 @@ its company controls, apart from its concession.
 | `colony.settlerItem` | `ItemPassengers`, of which `colony.inputs` carry exactly the founders |
 | `colony.growthPerDay` | 0.002, about 6% a month |
 | `colony.emigrationFloor` | 50,000 people a region keeps as it makes settlers |
+| `colony.capital` | 20,000 to the employer, 10,000 to the households and 600,000 to the broker, put up with a colony's port's cost |
+| `colony.market` | As a venue's rows: copper made at 0.17 and drinking water at 3.5; rice and wheat wanted at 0.25, salt at 0.05, soap at 30 and medical supplies at 5; the broker's targets 10 of copper, 120 of water, 24 of rice and of wheat, 4 of salt and of medical supplies, and 2 of soap and of each other staple |
 | `colony.terraforming` | Atmosphere, 30 days of 20 totes of nitrogen and 1 of machinery: 80% of the drinking water, and half as much growth again. Biosphere, 30 days of 10 of nitrogen and 2 of phosphorus: 80% of the staple food, and as much growth again. Some 1.25 million at base prices in all |
 | `colonyGoods` (stargates) | settlers 0.5 a thousand people a day (0.05% of a region's people), 2,000 totes at the start; habitat modules 0.0001 a thousand a day, 20 totes; nitrogen 0.3 t a thousand a day, 40 totes, and phosphorus 0.05 t, 10 totes, for terraforming; 10 totes of each other input |
 | `company.expansionCooldownDays` | 3 simulation days |
@@ -632,7 +641,8 @@ its company controls, apart from its concession.
 The governance world's frontier, Glaukos South, has 25,000 people already, so a colony's founders join them
 there. A generated frontier's regions have none ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md),
 [D-167](decision-ledger.md#d-167)): with no port in their system till a colony's company builds one
-([D-184](decision-ledger.md#d-184)), an open stargate pair's origin venue serves them, so a colony's goods are delivered there, and its founders, in no economy, live on its company's deliveries.
+([D-184](decision-ledger.md#d-184)), an open stargate pair's origin venue serves them, so a colony's goods are delivered there, and its founders, in no economy, live on its company's deliveries till its port is built and opens its market
+([D-188](decision-ledger.md#d-188)).
 
 ### Seeing it
 

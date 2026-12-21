@@ -77,7 +77,11 @@ holds the queued Codex module reviews.
   a company buys a venue's market report (D-182), read in place of an older published one.
 - **Done 2026-12-13 (lane B, `l97-consignment-played`):** [L97](kanban/03-done/economy/p3-ft-l97-consignment-played.md),
   goods consigned from the console (`trade consign`) and the client's market screen. No pin moved.
-- **Done 2026-12-13 (lane B, `l90-terraforming`):** [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)'s
+- **Done 2026-12-21 (lane B, `l90-colony-market`, not yet merged):** [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)
+  closed: a colony's built port opens its market, its region then in the economy, its people buying their needs with
+  their own money and its concession extracted and sold there ([D-188](decision-ledger.md#d-188), best guesses for the
+  user's review; the broker's capital 600,000). No pin moved.
+- **Done 2026-12-13 (lane B, `l90-terraforming`):** [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)'s
   second part, a colony's world terraformed (D-183); its market is what is left.
 - **Done 2026-12-13 (lane B, `l96-governors-wage`):** [L96](kanban/03-done/economy/p0-ft-l96-governors-minimum-wage-strikes-logged.md),
   AI and NPC governors steer their minimum wages (D-181), and the activity log has each strike's start and end.
@@ -100,7 +104,7 @@ holds the queued Codex module reviews.
   a generated world settled from its settlers, carried as passengers, and its goods, its people then living and
   growing on the provisions their company delivers ([D-170](decision-ledger.md#d-170), best guesses for the user's
   review). Terraforming, a colony's market there and settlers on sale moved to
-  [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md). No pin moved.
+  [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md). No pin moved.
 - **Done 2026-12-12 (lane B, `l16-consignment`):** [L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md),
 - **Done 2026-12-12 (lane B, `l16-consignment`):** [L16](kanban/03-done/economy/p3-ft-l16-consignment-storage.md),
   consignment storage (`Manifest.Trade.Consign`, D-171): a no-expiry sell of goods in a warehouse, 20 credits a tote a day,
@@ -154,7 +158,7 @@ holds the queued Codex module reviews.
   sequence and the entity's version are saved, so no pin could be shown to move by bytes alone), and travel and
   cruise per ship (a few ships' microseconds a step, as production's, cost more to share than they take).
 - **Done 2026-12-13 (lane B, `l90-settlers-on-sale`, not yet merged):** the settlers part of
-  [L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md) (D-177, best guesses for the user's
+  [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md) (D-177, best guesses for the user's
   review): the stargates world's populous highports (eight regions of 25 thousand people written or more) sell settlers
   and habitat modules and stock the rest of a colony's goods, so a player founds a colony from one market, bought and
   loaded, none by hand; the region that makes settlers loses them, never below `colony.emigrationFloor` (50,000, the

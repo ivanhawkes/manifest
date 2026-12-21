@@ -4,14 +4,14 @@ description: 'A settled world''s environment, market and returns'
 date: '2026-12-12'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-21'
     due: null
     dependencies:
         - p3-ft-l13-settlement-and-terraforming
     references: null
 ---
 
-What [L13](../../03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md) left: terraforming a settled world, and the venue
+What [L13](p3-ft-l13-settlement-and-terraforming.md) left: terraforming a settled world, and the venue
 that puts a colony on a generated world into an economy, so that it buys, sells, earns and pays back.
 
 <!--more-->
@@ -19,12 +19,26 @@ that puts a colony on a generated world into an economy, so that it buys, sells,
 **Done when** a colony on a generated world is in an economy, its people buying their needs at a venue there, and
 a terraforming project changes its world's environment from delivered goods.
 
-## What remains
+## Built (2026-12-21): a colony's market
 
-- **A colony's market:** its people buy their needs at their port with their own money, its employer works and pays
-  them, and their health and happiness follow the economy's rules; and the port's concession, extraction and market
-  pay its company back, end to end. Today its company delivers its provisions free. The client knows no site of a
-  generated system yet.
+As a colony's port on a generated world is built, the world's content grows: the port's venue takes `colony.market`'s
+rows, each the colony's region's, and the region joins the scenario's, so it is in the economy as any region is
+([D-188](../../../decision-ledger.md#d-188), new best guesses for the user's review; [a company's
+colony](../../../economy.md#a-companys-colony)). Its employer makes copper and drinking water and pays wages from the
+working capital its company put up, its households buy their needs from the port's broker with their own money, and
+their health and happiness follow the economy's rules; its company then delivers only what terraforming uses, and
+what terraforming meets of a need its households buy less of. The broker's capital rose from 100,000 to 600,000 so
+it bids for a tote of copper; tin is left out of the market. Proved in `content` (the venue's rows, the region added,
+an untraded item left out, `colony.market`'s checks) and `company_expeditions` (the market opened in the build's
+step and either side of a save; a provision refused and a terraforming good taken; a day short and the sicker, wages
+paid; staples bought from the broker and the people recovering; the concession extracted from the port and its
+copper sold to the broker there, the company's account rising). No fixture pin moved.
+
+**Exit criterion met:** a colony on a generated world is in an economy, its people buying their needs at a venue
+there, and a terraforming project changes its world's environment from delivered goods.
+
+**Left out:** the client knows no site of a generated system yet, so the market is reached from the console and the
+protocol; the provisions a colony had at its pair's origin venue stay there, its company's to sell.
 
 ## Built (2026-12-13): a colony's port
 
@@ -61,7 +75,6 @@ The user's ruling of 2026-12-13: build the settlers part now.
   and founds a colony, no cargo put aboard by hand, Bifrost's people fallen and above its floor).
 - **One household rule:** `Trade::Eaten` (`Economy.h`) is the one rule a household eats a need by; the trade
   module's households and a supplied colony's people (`Concessions.cpp`) both call it.
-- Left in this card: a colony's market, so its Done-when is not met.
 
 ## Why
 

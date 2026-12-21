@@ -1305,6 +1305,20 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        std::max({capital.employer, capital.households, capital.broker}) <=
 		            (Core::kMaxCredits - ports.cost) / 3,
 		    "colony.capital", "needs credits of 0 or more that a company can hold with a port's cost");
+		// Its market's rows (L90), each made its region's: a good listed once, made from the land
+		// alone.
+		std::set<std::string, std::less<>> listed;
+		for (const MarketEntry &entry : tuning.colony.market)
+			checker.Require(
+			    FindAuthored(registry, entry.itemId, &Core::ItemNode::itemId) != nullptr &&
+			        listed.insert(entry.itemId).second && entry.regionId.empty() &&
+			        entry.recipeId.empty() && FiniteNonNegative(entry.production) &&
+			        FiniteNonNegative(entry.demand) && entry.stock <= Core::kMaxWarehouseTotes,
+			    "colony.market",
+			    std::format(
+			        "'{}' needs an item listed once, no region or recipe, rates of 0 or more and the "
+			        "stock a warehouse holds",
+			        entry.itemId));
 		const auto *pSettler =
 		    FindAuthored(registry, tuning.colony.settlerItem, &Core::ItemNode::itemId);
 		const auto settlers =
@@ -2431,6 +2445,17 @@ double StageDone(const std::vector<TerraformStage> &stages, std::size_t at, std:
 	for (std::size_t before = 0; before < at; ++before)
 		days -= std::min(days, stages[before].days);
 	return std::min(1.0, static_cast<double>(days) / static_cast<double>(stages[at].days));
+}
+
+
+double Relieved(const std::vector<TerraformStage> &stages, std::string_view needId, std::uint64_t days)
+{
+	double given = 0.0;
+	for (std::size_t at = 0; at < stages.size(); ++at)
+		for (const NeedRelief &relief : stages[at].relief)
+			if (relief.needId == needId)
+				given += relief.share * StageDone(stages, at, days);
+	return given;
 }
 
 

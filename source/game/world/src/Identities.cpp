@@ -47,13 +47,18 @@ std::string_view IssuedPrefix(Kind kind)
 }
 
 
-// The base's lists grown by the systems the registry holds.
+// The base's lists grown by the systems the registry holds and the ports built on their sites.
 Content::Growth GrownOver(const Content::ContentSet &base, const entt::registry &registry)
 {
 	std::vector<Space::GeneratedSystem> generated;
 	for (const auto [holder, system] : registry.view<const Space::GeneratedSystem>().each())
 		generated.push_back(system);
-	return Content::GrownBy(base, std::move(generated));
+	std::vector<std::string> opened;
+	for (const auto [market, construction, identity] :
+	     registry.view<const Construction, const Identity>().each())
+		if (construction.phase == PortPhase::Built)
+			opened.push_back(identity.id);
+	return Content::GrownBy(base, std::move(generated), opened);
 }
 } // namespace
 

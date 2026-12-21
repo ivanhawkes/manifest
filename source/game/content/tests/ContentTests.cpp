@@ -29,8 +29,8 @@
 #include <manifest/content/Content.h>
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
-#include <manifest/content/PadPoles.h>
 #include <manifest/content/Growth.h>
+#include <manifest/content/PadPoles.h>
 
 using namespace Manifest::Content;
 using Jettison::Serialise::FormatError;
@@ -415,6 +415,16 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\ncolony: {capital: {households: 9223372036854775807}}\n",
 	    "colony.capital needs credits of 0 or more that a company can hold with a port's cost");
+	constexpr std::string_view kColonyRow =
+	    "colony.market 'ItemRice' needs an item listed once, no region or recipe, rates of 0 or more "
+	    "and the stock a warehouse holds";
+	CheckRefused(
+	    balance, "version: 1\ncolony: {market: [{itemId: ItemRice, demand: 1}, {itemId: ItemRice}]}\n",
+	    kColonyRow);
+	CheckRefused(
+	    balance, "version: 1\ncolony: {market: [{itemId: ItemRice, regionId: RegionX}]}\n", kColonyRow);
+	CheckRefused(
+	    balance, "version: 1\ncolony: {market: [{itemId: ItemRice, demand: -1}]}\n", kColonyRow);
 	const std::string_view guild =
 	    "{projectId: ProjectSmeltersGuild, inputs: [{itemId: ItemCopper, totes: 3}], "
 	    "workDays: 3";
@@ -1873,7 +1883,7 @@ TEST_CASE(
 	};
 	const std::vector<Manifest::Space::GeneratedSystem> both{
 	    generated("10", 90.0), generated("2", 80.0)};
-	Grow(content, GrownBy(base, both));
+	Grow(content, GrownBy(base, both, {}));
 
 	REQUIRE(content.systems.size() == base.systems.size() + 2);
 	REQUIRE(content.galaxy.systems.size() == content.systems.size());
@@ -1897,19 +1907,58 @@ TEST_CASE(
 	CHECK(pVenue->layout == site.layout);
 	CHECK(pVenue->lifeSupportCapacity == site.lifeSupportCapacity);
 	CHECK(pVenue->market.empty());
+	CHECK(scenario.regions.size() == SelectedScenario(base).regions.size());
+
+	// Its colony's port built (L90), a site has colony.market's rows of the items the scenario trades,
+	// each its region's, and its region is the scenario's after its own; an untraded item is left out.
+	const std::vector<MarketEntry> &rows = base.tuning.colony.market;
+	REQUIRE(rows.size() > 1);
+	ContentSet fewer = base;
+	std::erase_if(
+	    fewer.scenarios.at("stargates").items,
+	    [&](const ItemSelection &item) { return item.itemId == rows.front().itemId; });
+	for (const ContentSet *pFrom : {&base, static_cast<const ContentSet *>(&fewer)})
+	{
+		ContentSet opened = *pFrom;
+		Grow(opened, GrownBy(*pFrom, both, {"VenueFrontier2B"}));
+		CHECK(FindVenue(opened, "VenueFrontier10B")->market.empty());
+		const VenueDefinition *pOpen = FindVenue(opened, "VenueFrontier2B");
+		REQUIRE(pOpen != nullptr);
+		std::vector<MarketEntry> traded;
+		for (const MarketEntry &row : rows)
+		{
+			const std::vector<ItemSelection> &items = SelectedScenario(*pFrom).items;
+			if (std::ranges::find(items, row.itemId, &ItemSelection::itemId) != items.end())
+				traded.push_back(row);
+		}
+		CHECK(traded.size() == (pFrom == &base ? rows.size() : rows.size() - 1));
+		REQUIRE(pOpen->market.size() == traded.size());
+		for (std::size_t at = 0; at < traded.size(); ++at)
+		{
+			CHECK(pOpen->market[at].itemId == traded[at].itemId);
+			CHECK(pOpen->market[at].production == traded[at].production);
+			CHECK(pOpen->market[at].demand == traded[at].demand);
+			CHECK(pOpen->market[at].stock == traded[at].stock);
+			CHECK(pOpen->market[at].regionId == "RegionFrontier2B");
+		}
+		const ScenarioDefinition &grown = SelectedScenario(opened);
+		REQUIRE(grown.regions.size() == SelectedScenario(*pFrom).regions.size() + 1);
+		CHECK(grown.regions.back().regionId == "RegionFrontier2B");
+		CHECK(grown.regions.back().planetId == "PlanetFrontier2B");
+	}
 
 	// Grown again by fewer it holds fewer, and by a system that does not resolve it is refused.
-	Grow(content, GrownBy(base, {generated("2", 80.0)}));
+	Grow(content, GrownBy(base, {generated("2", 80.0)}, {}));
 	CHECK(content.galaxy.Find("SystemFrontier10") == -1);
 	CHECK(FindVenue(content, "VenueFrontier10B") == nullptr);
 	Manifest::Space::GeneratedSystem broken = generated("3", 70.0);
 	broken.system.bodies.back().parent = "PlanetNowhere";
-	CHECK_THROWS_AS((void)GrownBy(base, {broken}), Jettison::Serialise::FormatError);
+	CHECK_THROWS_AS((void)GrownBy(base, {broken}, {}), Jettison::Serialise::FormatError);
 
 	// A scenario with no port site gives a station no venue.
 	ContentSet closed = base;
 	std::erase_if(
 	    closed.scenarios.at("stargates").venues,
 	    [](const VenueDefinition &venue) { return !venue.site.empty(); });
-	CHECK(GrownBy(closed, both).venues.size() == closed.scenarios.at("stargates").venues.size());
+	CHECK(GrownBy(closed, both, {}).venues.size() == closed.scenarios.at("stargates").venues.size());
 }

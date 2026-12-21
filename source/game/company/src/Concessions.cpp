@@ -48,12 +48,27 @@ struct ExtractionRules
 constexpr double kPerThousand = 1'000.0;
 
 
-// Whether the scenario's economy holds the region: a generated one (L12) is in none.
+// Whether the scenario's economy holds the region: a generated one (L12) is in none till its colony's
+// port is built (L90).
 bool InEconomy(const ExtractionRules &rules, std::string_view regionId)
 {
 	return std::ranges::any_of(
 	    Content::SelectedScenario(rules.content).regions,
 	    [&](const Content::RegionDefinition &region) { return region.regionId == regionId; });
+}
+
+
+// Whether the region is on a planet of a system the world generated (L12), which its colony
+// terraforms (L90).
+bool OnGeneratedWorld(
+    const entt::registry &registry, const ExtractionRules &rules, const std::string &regionId)
+{
+	const std::string &planetId =
+	    registry.get<const World::Region>(rules.identities.Require(Kind::Region, regionId)).planetId;
+	for (const auto [holder, generated] : registry.view<const Space::GeneratedSystem>().each())
+		if (generated.system.Find(planetId) >= 0)
+			return true;
+	return false;
 }
 
 
@@ -454,9 +469,9 @@ void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, e
 }
 
 
-// Moves every good a need names, or a stage of terraforming still to be done uses (L90), from the
-// ship's cargo into the stock of the people of the colony's generated region (L13), at the venue it is
-// docked at, each an activity; whether any moved.
+// Moves every good a need names, while no economy holds them (L13), or a stage of terraforming still
+// to be done uses (L90), from the ship's cargo into the stock of the people of the colony's generated
+// region, at the venue it is docked at, each an activity; whether any moved.
 bool Provide(
     SimWorld &world, const ExtractionRules &rules, const World::Colony &colony, entt::entity ship,
     const std::string &shipId)
@@ -472,9 +487,10 @@ bool Provide(
 		    lot != cargo.lots.end())
 			goods.push_back({itemId, HeldTotes(stock, itemId) + lot->totes});
 	};
-	for (const Content::NeedDefinition &need : rules.content.tuning.needs)
-		for (const Content::ItemSelection &item : need.items)
-			take(item.itemId);
+	if (!InEconomy(rules, colony.regionId))
+		for (const Content::NeedDefinition &need : rules.content.tuning.needs)
+			for (const Content::ItemSelection &item : need.items)
+				take(item.itemId);
 	const std::vector<Content::TerraformStage> &stages = rules.content.tuning.colony.terraforming;
 	for (std::size_t at = 0; at < stages.size(); ++at)
 		if (Content::StageDone(stages, at, colony.terraformedDays) < 1.0)
@@ -498,7 +514,8 @@ Result ColonySupplied(
 	const World::Ship &record = registry.get<const World::Ship>(ship);
 	const World::Colony &colony = registry.get<const World::Colony>(entity);
 	const bool founded = colony.phase == ColonyPhase::Founded;
-	if (colony.companyId != record.companyId || (founded && InEconomy(rules, colony.regionId)))
+	if (colony.companyId != record.companyId || (founded && InEconomy(rules, colony.regionId) &&
+	                                             !OnGeneratedWorld(registry, rules, colony.regionId)))
 		return Result::Closed;
 	if (!founded &&
 	    !registry.get<const World::Region>(rules.identities.Require(Kind::Region, colony.regionId))
@@ -538,12 +555,8 @@ void LiveOn(
 	bool met = true;
 	for (const Content::NeedDefinition &need : rules.content.tuning.needs)
 	{
-		double given = 0.0;
-		for (std::size_t at = 0; at < stages.size(); ++at)
-			for (const Content::NeedRelief &relief : stages[at].relief)
-				if (relief.needId == need.needId)
-					given += relief.share * Content::StageDone(stages, at, terraformedDays);
-		double left = need.perThousandPerDay * population / kPerThousand * (1.0 - given);
+		double left = need.perThousandPerDay * population / kPerThousand *
+		              (1.0 - Content::Relieved(stages, need.needId, terraformedDays));
 		for (const Content::ItemSelection &item : need.items)
 		{
 			// The content set holds every need's items to resolving.
@@ -585,8 +598,9 @@ void Terraform(
 
 
 // As each day ends, each founded colony's people grow if its households went short in no interval
-// since the last, faster on a world terraformed. A generated region's (L12), in no economy, live on
-// what their company delivered, which its terraforming is worked from too (L90).
+// since the last, faster on a world terraformed. A generated region's (L12) live on what their company
+// delivered while no economy holds them, its port not yet built, and its world is terraformed from what
+// it delivers (L90).
 void Grow(SimWorld &world, const ExtractionRules &rules)
 {
 	if (!World::EndsPeriod(world.Clock().Step(), rules.periods.daySteps))
@@ -603,8 +617,7 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		World::Pantry &pantry = registry.get<World::Pantry>(household);
 		World::Region &region =
 		    registry.get<World::Region>(rules.identities.Require(Kind::Region, colony.regionId));
-		const bool generated = !InEconomy(rules, colony.regionId);
-		if (generated)
+		if (!InEconomy(rules, colony.regionId))
 			LiveOn(
 			    registry.get<World::Stock>(household), pantry, rules, region.population,
 			    colony.terraformedDays);
@@ -616,7 +629,7 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		if (pantry.shortIntervals == colony.shortIntervals)
 			region.population *= 1.0 + tuning.growthPerDay * faster;
 		colony.shortIntervals = pantry.shortIntervals;
-		if (generated)
+		if (OnGeneratedWorld(registry, rules, colony.regionId))
 			Terraform(world, rules, colony, registry.get<World::Stock>(household));
 	}
 }
@@ -824,9 +837,10 @@ void RegisterConcessions(
 	world.RegisterSystem(
 	    {.name = std::string{kColonySystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Access::Of<World::Colony, World::Identity, World::Pantry, World::Region, World::Stock>()
-	             .Writing<World::Colony, World::Pantry, World::Region, World::Stock>(),
+	     .access = Access::Of<
+	                   World::Colony, World::Identity, World::Pantry, World::Region, World::Stock,
+	                   Space::GeneratedSystem>()
+	                   .Writing<World::Colony, World::Pantry, World::Region, World::Stock>(),
 	     .after = {std::string{kExtractionSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Grow(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},

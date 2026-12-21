@@ -22,10 +22,31 @@ std::string RegionOn(std::string_view planetId)
 }
 
 
-Growth GrownBy(const ContentSet &base, std::vector<Manifest::Space::GeneratedSystem> generated)
+namespace
+{
+// The colony's market at the site, its port built (L90): colony.market's rows of the items the
+// scenario trades, each the site's region's, which joins the scenario's.
+void Open(
+    const ContentSet &base, const ScenarioDefinition &scenario, VenueDefinition &site,
+    std::vector<RegionDefinition> &regions)
+{
+	for (const MarketEntry &row : base.tuning.colony.market)
+		if (std::ranges::find(scenario.items, row.itemId, &ItemSelection::itemId) !=
+		    scenario.items.end())
+			site.market.emplace_back(row).regionId = site.site;
+	RegionDefinition &region = regions.emplace_back();
+	region.regionId = site.site;
+	region.planetId = site.planetId;
+}
+} // namespace
+
+
+Growth GrownBy(
+    const ContentSet &base, std::vector<Manifest::Space::GeneratedSystem> generated,
+    const std::vector<std::string> &opened)
 {
 	const ScenarioDefinition &scenario = SelectedScenario(base);
-	Growth growth{base.systems, base.galaxy.systems, scenario.venues};
+	Growth growth{base.systems, base.galaxy.systems, scenario.venues, scenario.regions};
 	const auto model = std::ranges::find_if(
 	    scenario.venues, [](const VenueDefinition &venue) { return !venue.site.empty(); });
 
@@ -50,6 +71,8 @@ Growth GrownBy(const ContentSet &base, std::vector<Manifest::Space::GeneratedSys
 			venue.site = RegionOn(body.parent);
 			venue.regions = {{venue.site}};
 			venue.market.clear();
+			if (std::ranges::find(opened, venue.venueId) != opened.end())
+				Open(base, scenario, venue, growth.regions);
 		}
 		growth.galaxy.push_back({each.system.name, each.position});
 		growth.systems.push_back(std::move(each.system));
@@ -62,6 +85,8 @@ void Grow(ContentSet &content, Growth growth) noexcept
 {
 	content.systems = std::move(growth.systems);
 	content.galaxy.systems = std::move(growth.galaxy);
-	content.scenarios.find(content.scenario)->second.venues = std::move(growth.venues);
+	ScenarioDefinition &scenario = content.scenarios.find(content.scenario)->second;
+	scenario.venues = std::move(growth.venues);
+	scenario.regions = std::move(growth.regions);
 }
 } // namespace Manifest::Content

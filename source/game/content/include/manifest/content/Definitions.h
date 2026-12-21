@@ -651,6 +651,24 @@ struct TerraformStage
 	double growth{0.0};
 };
 
+struct MarketEntry
+{
+	std::string itemId;
+
+	// One of the venue's regions: its employer makes the production, and its households want the demand
+	// of a good no need names as an optional good. Empty for a row that only sets the native price.
+	std::string regionId;
+	double production{0.0};
+	double demand{0.0};
+
+	// The recipe its production works (L50), one making this item alone, its inputs traded at the
+	// venue; empty for one made from the land.
+	std::string recipeId;
+
+	// Totes (D-087), at most kMaxWarehouseTotes: its broker's at the start.
+	std::uint64_t stock{0};
+};
+
 // The working capital a company puts into its colony's market as its port is built (L90, D-184), in
 // whole credits: its region's employer's, for wages, its households', shared among the classes as a
 // region's opening funds are, and the market's broker's.
@@ -670,7 +688,9 @@ struct CapitalTuning
 // to found it; the people who arrive as it is founded, carried among its inputs as settlerItem (L13);
 // the share its people grow by each day their needs are met; and the people a region keeps as its
 // employer makes settlerItem for sale (L90): a batch of them that would leave it fewer is not started.
-// The stages its world is terraformed by, in order; and its market's working capital.
+// The stages its world is terraformed by, in order; and its market's working capital, and its market
+// once its port is built (L90): each row as a venue's, its region the colony's, so its employer makes
+// the production and its households buy their needs there.
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
@@ -680,6 +700,7 @@ struct ColonyTuning
 	double emigrationFloor{0.0};
 	std::vector<TerraformStage> terraforming;
 	CapitalTuning capital;
+	std::vector<MarketEntry> market;
 };
 
 // A stargate expedition (L09, D-163): the price of its services, of which mobilisationBps is charged
@@ -1092,24 +1113,6 @@ struct RegionDefinition
 struct RegionSelection
 {
 	std::string regionId;
-};
-
-struct MarketEntry
-{
-	std::string itemId;
-
-	// One of the venue's regions: its employer makes the production, and its households want the demand
-	// of a good no need names as an optional good. Empty for a row that only sets the native price.
-	std::string regionId;
-	double production{0.0};
-	double demand{0.0};
-
-	// The recipe its production works (L50), one making this item alone, its inputs traded at the
-	// venue; empty for one made from the land.
-	std::string recipeId;
-
-	// Totes (D-087), at most kMaxWarehouseTotes: its broker's at the start.
-	std::uint64_t stock{0};
 };
 
 // A station or port, delivering physically to the regions it serves: its system's Station body of

@@ -2491,9 +2491,10 @@ double Offered(
 
 
 // Each region's households' interval: what they have earned, by class; every need's fresh requirement,
-// scaled by the population and the interval, bought and consumed in the needs' order; the optional
-// goods; then the region's health, from what went unmet, and its happiness, from what its classes own
-// and what is on sale, which the work rate reads from the next step.
+// scaled by the population and the interval, less what a colony's terraformed world meets itself (L90),
+// bought and consumed in the needs' order; the optional goods; then the region's health, from what
+// went unmet, and its happiness, from what its classes own and what is on sale, which the work rate
+// reads from the next step.
 void Households(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Households");
@@ -2574,9 +2575,19 @@ void Households(SimWorld &world, const Rules &rules)
 			};
 			const double smoothing = std::min(1.0, rules.intervalSeconds / kPressureSeconds);
 			const double before = balance();
+
+			// What their world meets of each need itself, as their colony has terraformed it (L90).
+			std::uint64_t terraformed = 0;
+			for (const auto [entity, colony] : registry.view<const World::Colony>().each())
+				if (colony.regionId == economy.regionId && colony.phase == World::ColonyPhase::Founded)
+					terraformed = colony.terraformedDays;
 			for (const Need &need : rules.needs)
 			{
-				const double required = need.perThousandPerDay * population / 1'000.0 * days;
+				const double required =
+				    need.perThousandPerDay * population / 1'000.0 * days *
+				    (1.0 - Content::Relieved(tuning.colony.terraforming, need.needId, terraformed));
+				if (required <= 0.0)
+					continue;
 				auto unmet = std::ranges::find(pantry.unmet, need.needId, &World::Unmet::needId);
 				const double pressure = unmet == pantry.unmet.end() ? 0.0 : unmet->pressure;
 
@@ -3305,7 +3316,7 @@ void Register(
 	    {.name = std::string{kEconomy},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access =
-	         Access::Of<World::Order, World::Organisation, World::Facilities>()
+	         Access::Of<World::Order, World::Organisation, World::Facilities, World::Colony>()
 	             .Writing<
 	                 World::Knowledge, World::Order, World::Account, World::Stock, World::Identity,
 	                 World::Production, World::Pantry, World::Region, World::Sales, World::Paid>(),

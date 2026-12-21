@@ -306,8 +306,9 @@ stateDiagram-v2
 The diagram shows one site's construction (`World::Construction` on its market, none while it is open).
 
 A star system the world generates has a site on each of its planets too, made as the scenario's first is and
-published with it ([L90](kanban/01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md),
-[D-184](decision-ledger.md#d-184)). A port there is a colony's, with three rules of its own, below.
+published with it ([L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md),
+[D-184](decision-ledger.md#d-184)). A port there is a colony's, with three rules of its own, below; built, it opens
+the colony's market, its region then in the economy ([D-188](decision-ledger.md#d-188)).
 
 - **Starting.** `Manifest.Company.StartPort{venueId, companyId}`, from the company's principal, where no one
   governs the site's region, the AI does or the sender does; another player's region is `NotAuthorised`. A

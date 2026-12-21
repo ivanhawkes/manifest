@@ -150,7 +150,7 @@ company-built ports ([L05](03-done/corporate-power/p1-ft-l05-corporate-port-cons
 ([L06](03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)) and company-run colonies
 ([L87](03-done/corporate-power/p2-ft-l87-company-colonies-and-puppet-governments.md)). Frontier worlds are then settled
 ([L13](03-done/corporate-power/p3-ft-l13-settlement-and-terraforming.md)) and terraformed
-([L90](01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)), and government and media influence follow once that leverage is
+([L90](03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)), and government and media influence follow once that leverage is
 proved ([L14](03-done/corporate-power/p3-ft-l14-government-and-media-influence.md)).
 
 <a id="region-supply"></a>A server keeps enough regions open to founding as players join, by

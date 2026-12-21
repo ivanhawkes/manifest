@@ -42,7 +42,7 @@ the Done-when, reusing L87's colony and L12's frontier:
    consume a day of every need at the economy's rates, opening whole totes, and a need short counts the day
    short, so it does not grow. Its company pays for the provisions and gets nothing back until a venue and
    extraction come there.
-4. **Terraforming waits:** moved to [L90](../../01-to-do/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md) with the colony's
+4. **Terraforming waits:** moved to [L90](p3-ft-l90-terraforming-and-a-colonys-market.md) with the colony's
    market, the habitat and terraform skills as prerequisites, and settlers on sale.
 
 ## Built (2026-12-12)

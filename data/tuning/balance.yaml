@@ -479,8 +479,28 @@ colony:
   emigrationFloor: 50000
   # What its company puts into its market with its port's cost, held from the port's start and paid in as it is built
   # (L90, D-184): about three weeks' wages for its employer, four weeks' needs for its households and the broker's
-  # money to buy with, for a thousand founders. New best guesses, for the user's review.
-  capital: {employer: 20000, households: 10000, broker: 100000}
+  # money to buy with, for a thousand founders: a tote of copper is bid at about three times its price at an empty
+  # market, some 30,000 credits, from the broker's share for each good. New best guesses, for the user's review.
+  capital: {employer: 20000, households: 10000, broker: 600000}
+  # Its market once its port is built (L90, D-188), each row its region's, as a venue's in a scenario (stock its broker's
+  # target, of which it holds none at first). Its employer makes copper from the land, about a thousand credits a day
+  # of wages for a thousand people, twice their essentials, and drinking water enough for them; its people buy the
+  # staples, salt, soap and medical supplies ships bring; and its broker buys the copper its concession's extraction
+  # hauls up, a good it can afford a tote of. New best guesses, for the user's review.
+  market:
+    - {itemId: ItemCopper, production: 0.17, demand: 0, stock: 10}
+    - {itemId: ItemDrinkingWater, production: 3.5, demand: 0, stock: 120}
+    - {itemId: ItemRice, production: 0, demand: 0.25, stock: 24}
+    - {itemId: ItemWheat, production: 0, demand: 0.25, stock: 24}
+    - {itemId: ItemOats, production: 0, demand: 0, stock: 2}
+    - {itemId: ItemBarley, production: 0, demand: 0, stock: 2}
+    - {itemId: ItemBeans, production: 0, demand: 0, stock: 2}
+    - {itemId: ItemLentils, production: 0, demand: 0, stock: 2}
+    - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 2}
+    - {itemId: ItemPeas, production: 0, demand: 0, stock: 2}
+    - {itemId: ItemSalt, production: 0, demand: 0.05, stock: 4}
+    - {itemId: ItemSoap, production: 0, demand: 30, stock: 2}
+    - {itemId: ItemBasicMedicalSupplies, production: 0, demand: 5, stock: 4}
   # Its generated world terraformed (L90, D-183), a stage after the last: a day's work uses the totes given of what its
   # company has delivered, and none is done on a day short of any. By the share of a stage done the world meets that
   # much of a need itself and its people grow that much faster. Some 1.25 million at base prices in all, about what

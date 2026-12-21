@@ -107,10 +107,11 @@ class Identities final : public Jettison::Sim::WorldService
 	// content is never set does not grow.
 	const Content::ContentSet &SetContent(const Content::ContentSet &base);
 
-	// The world's content set grown by the systems the registry holds, for the one that adds a system
-	// to call as it does. Every pointer, reference and view into the lists is then dangling, so only on
-	// the stepping thread, between the passes a system shares over threads, where no caller keeps one;
-	// what is worked out from them is made again (FromContent). A load grows it so too.
+	// The world's content set grown by the systems the registry holds and the colonies' ports built on
+	// them (L90), for the one that adds a system or builds such a port to call as it does. Every
+	// pointer, reference and view into the lists is then dangling, so only on the stepping thread,
+	// between the passes a system shares over threads, where no caller keeps one; what is worked out
+	// from them is made again (FromContent). A load grows it so too.
 	void Grow(const entt::registry &registry);
 
 	// Moves as the content set grows and as a save is loaded.

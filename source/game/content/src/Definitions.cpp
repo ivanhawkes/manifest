@@ -349,6 +349,13 @@ void RegisterTypes()
 		    .Field<&CapitalTuning::employer>("employer", kDefined)
 		    .Field<&CapitalTuning::households>("households", kDefined)
 		    .Field<&CapitalTuning::broker>("broker", kDefined);
+		RegisterType<MarketEntry>("Manifest.MarketEntry")
+		    .Field<&MarketEntry::itemId>("itemId", kDefined)
+		    .Field<&MarketEntry::regionId>("regionId", kDefined)
+		    .Field<&MarketEntry::production>("production", kDefined)
+		    .Field<&MarketEntry::demand>("demand", kDefined)
+		    .Field<&MarketEntry::recipeId>("recipeId", kDefined)
+		    .Field<&MarketEntry::stock>("stock", kDefined);
 		RegisterType<ColonyTuning>("Manifest.ColonyTuning")
 		    .Field<&ColonyTuning::inputs>("inputs", kDefined)
 		    .Field<&ColonyTuning::founders>("founders", kDefined)
@@ -356,7 +363,8 @@ void RegisterTypes()
 		    .Field<&ColonyTuning::growthPerDay>("growthPerDay", kDefined)
 		    .Field<&ColonyTuning::emigrationFloor>("emigrationFloor", kDefined)
 		    .Field<&ColonyTuning::terraforming>("terraforming", kDefined)
-		    .Field<&ColonyTuning::capital>("capital", kDefined);
+		    .Field<&ColonyTuning::capital>("capital", kDefined)
+		    .Field<&ColonyTuning::market>("market", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)
 		    .Field<&ExpeditionTuning::mobilisationBps>("mobilisationBps", kDefined)
@@ -575,13 +583,6 @@ void RegisterTypes()
 		    .Field<&RegionDefinition::deposits>("deposits", kDefined);
 		RegisterType<RegionSelection>("Manifest.RegionSelection")
 		    .Field<&RegionSelection::regionId>("regionId", kDefined);
-		RegisterType<MarketEntry>("Manifest.MarketEntry")
-		    .Field<&MarketEntry::itemId>("itemId", kDefined)
-		    .Field<&MarketEntry::regionId>("regionId", kDefined)
-		    .Field<&MarketEntry::production>("production", kDefined)
-		    .Field<&MarketEntry::demand>("demand", kDefined)
-		    .Field<&MarketEntry::recipeId>("recipeId", kDefined)
-		    .Field<&MarketEntry::stock>("stock", kDefined);
 		RegisterType<VenueDefinition>("Manifest.Venue")
 		    .Field<&VenueDefinition::venueId>("venueId", kDefined)
 		    .Field<&VenueDefinition::systemId>("systemId", kDefined)

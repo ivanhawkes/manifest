@@ -182,16 +182,19 @@ already holds any of these entities. No player exists yet: players arrive by pro
 
 A world that generates systems as it runs ([L12](kanban/03-done/space/p2-ft-l12-a-generated-frontier.md)) reads
 them where it reads the scenario's: each world has a [content set](content.md) of its own, copied from the loaded
-one as its modules are registered (`Identities::SetContent`), and `Identities::Grow` makes its systems, galaxy and
-venues again as a system is added: the loaded ones, then each generated one by its count (`Content::GrownBy`).
+one as its modules are registered (`Identities::SetContent`), and `Identities::Grow` makes its systems, galaxy,
+venues and regions again as a system is added or a colony's port on one is built: the loaded ones, then each generated
+one by its count, a built colony port's venue with `colony.market` and its region among the scenario's
+([D-188](decision-ledger.md#d-188); `Content::GrownBy`).
 
-- **Nothing of it is saved.** It is worked out from the saved `Space::GeneratedSystem`s, so a load gives the set the
-  save's own: made in `Prepare`, put in place in `Commit`, and a load that fails leaves the old one whole.
-- **Its address, and all but those three lists, never move.** A pointer, reference or view into the lists is good
+- **Nothing of it is saved.** It is worked out from the saved `Space::GeneratedSystem`s and the built ports'
+  `World::Construction`s, so a load gives the set the save's own: made in `Prepare`, put in place in `Commit`, and a
+  load that fails leaves the old one whole.
+- **Its address, and all but those four lists, never move.** A pointer, reference or view into the lists is good
   only until the set grows, so none is kept across steps: what a module works out from them it keeps as a
   `World::FromContent`, made again as it is next asked for once `ContentVersion` has moved.
-- **It grows on the stepping thread,** in the frontier's system, when no pass shared over threads is under way; what
-  reads it reads it there, between steps or in them.
+- **It grows on the stepping thread,** in the frontier's and the ports' systems, when no pass shared over threads is
+  under way; what reads it reads it there, between steps or in them.
 
 ### What a load refuses
 

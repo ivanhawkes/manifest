@@ -204,6 +204,7 @@ void Invest(entt::registry &registry, const PortRules &rules, const Content::Ven
 
 // The port built: the credits held spent, a colony's working capital paid in, its operator its
 // company's organisation, its terms open to all at no premium, and its station made unless it is there.
+// A colony's port's market opens as the content grows after it (Advance).
 void Build(
     SimWorld &world, const PortRules &rules, const Content::VenueDefinition &site, entt::entity market)
 {
@@ -436,6 +437,7 @@ void Advance(SimWorld &world, const PortRules &rules)
 	entt::registry &registry = world.Registry();
 	const std::uint64_t now = world.Clock().Step();
 	const bool dayEnds = World::EndsPeriod(now, rules.daySteps);
+	bool opened = false;
 	for (const Content::VenueDefinition &site : Content::SelectedScenario(rules.content).venues)
 	{
 		if (site.site.empty())
@@ -469,8 +471,15 @@ void Advance(SimWorld &world, const PortRules &rules)
 			pConstruction->begun = now;
 		}
 		if (pConstruction->phase == PortPhase::Working && now - pConstruction->begun >= rules.workSteps)
+		{
+			opened = opened || OnGenerated(registry, site);
 			Build(world, rules, site, market);
+		}
 	}
+
+	// A colony's port built opens its market (L90): the content grows once nothing holds its lists.
+	if (opened)
+		rules.identities.Grow(registry);
 }
 
 
@@ -718,8 +727,8 @@ void RegisterPorts(
 	         Access::Of<
 	             World::Construction, World::Stock, World::Company, World::Organisation,
 	             World::Identity, World::Account, World::Broker, World::Region, World::Deposits,
-	             World::RunningClock, World::Project, World::Operation, World::Booking,
-	             World::Pantry, Space::GeneratedSystem>()
+	             World::RunningClock, World::Project, World::Operation, World::Booking, World::Pantry,
+	             Space::GeneratedSystem>()
 	             .Writing<
 	                 World::Construction, World::Stock, World::Account, World::Broker, World::Terms,
 	                 World::Concession, World::Operation, World::Pantry, Jettison::Dock::Platform,

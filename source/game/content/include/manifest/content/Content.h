@@ -194,6 +194,10 @@ const VenueDefinition *FindVenue(const ContentSet &content, std::string_view ven
 // given on a world, those of the stages before it first.
 double StageDone(const std::vector<TerraformStage> &stages, std::size_t at, std::uint64_t days);
 
+// The share of the need a world terraformed for the days given meets itself (L90): each stage's relief
+// of it by how much of that stage is done.
+double Relieved(const std::vector<TerraformStage> &stages, std::string_view needId, std::uint64_t days);
+
 // The item's traded units in a tote, an eighth of an IBC (Core::kTotesPerIbc).
 double UnitsPerTote(const Core::ItemNode &item);
 
