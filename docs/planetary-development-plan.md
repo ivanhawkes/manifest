@@ -381,8 +381,8 @@ an economy ([D-188](decision-ledger.md#d-188), its last, 2026-12-21).
 
 ### Open
 
-- Saved claim races and waiting states, moved to [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md)
-  and left by it.
+- Saved claim races and waiting states, moved to [L90](kanban/03-done/corporate-power/p3-ft-l90-terraforming-and-a-colonys-market.md),
+  left by it, and carded as [L110](kanban/01-to-do/corporate-power/p3-ft-l110-colony-claims-that-lapse.md).
 
 ## L14: influence over governments and media
 
