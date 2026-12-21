@@ -93,6 +93,11 @@
     # before they are encoded (scripts/import-planet-textures.sh).
     ktx-tools
     imagemagick
+
+    # Jettison's video (J123): dav1d, which the engine builds from source, builds only with Meson, and its x86
+    # assembly needs NASM.
+    meson
+    nasm
   ];
 
   delta.enable = true;
