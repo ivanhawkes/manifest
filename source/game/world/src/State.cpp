@@ -548,12 +548,14 @@ std::optional<std::string> Broken(const Colony &colony)
 {
 	const bool gathering = colony.phase == ColonyPhase::Gathering;
 	if (colony.companyId.empty() || colony.regionId.empty() || colony.displayName.empty() ||
-	    (gathering && (colony.shortIntervals > 0 || colony.terraformedDays > 0 ||
-	                   colony.shortDays > 0 || colony.deposit < 0 || colony.deadline == 0)) ||
+	    (gathering &&
+	     (colony.shortIntervals > 0 || colony.terraformedDays > 0 || colony.shortDays > 0 ||
+	      colony.people != 0.0 || colony.deposit < 0 || colony.deadline == 0)) ||
+	    !std::isfinite(colony.people) || colony.people < 0.0 ||
 	    (!gathering && (colony.deposit != 0 || colony.deadline != 0)))
-		return "a colony names no company, region or name, counts short intervals, short days or "
-		       "terraforming before it is founded, or holds a deposit or deadline other than while "
-		       "it gathers";
+		return "a colony names no company, region or name, counts short intervals, short days, people "
+		       "or terraforming before it is founded, counts no finite people of 0 or more, or holds a "
+		       "deposit or deadline other than while it gathers";
 	return std::nullopt;
 }
 
@@ -1322,7 +1324,8 @@ void RegisterTypes()
 		    .Field<&Colony::terraformedDays>("terraformedDays", kSaved)
 		    .Field<&Colony::deposit>("deposit", kSaved)
 		    .Field<&Colony::deadline>("deadline", kSaved)
-		    .Field<&Colony::shortDays>("shortDays", kSaved);
+		    .Field<&Colony::shortDays>("shortDays", kSaved)
+		    .Field<&Colony::people>("people", kSaved);
 		RegisterType<Puppet>("Manifest.World.Puppet").Field<&Puppet::companyId>("companyId", kSaved);
 		RegisterType<Acquired>("Manifest.World.Acquired")
 		    .Field<&Acquired::companyId>("companyId", kSaved)

@@ -527,6 +527,7 @@ void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, e
 	World::Region &governed = registry.get<World::Region>(region);
 	governed.governorId = organisationId;
 	governed.population += rules.content.tuning.colony.founders;
+	colony.people = rules.content.tuning.colony.founders;
 	registry.emplace_or_replace<World::Acquired>(region, colony.companyId, world.Clock().Step());
 	colony.phase = ColonyPhase::Founded;
 	colony.shortIntervals =
@@ -678,12 +679,13 @@ void Terraform(
 }
 
 
-// The colony failed (L110): its people gone, its region empty and ungoverned, free for any company to
-// claim. Its polity is kept, governing nothing, as licences and fines may still name it.
+// The colony failed (L110): its people gone, any who lived there before it staying, and its region
+// ungoverned, free for any company to claim. Its polity is kept, governing nothing, as licences and
+// fines may still name it.
 void Fail(SimWorld &world, World::Colony &colony, World::Region &region)
 {
 	colony.phase = ColonyPhase::Failed;
-	region.population = 0.0;
+	region.population = std::max(0.0, region.population - colony.people);
 	region.governorId.clear();
 	world.Events().Emit(
 	    World::Activity{
@@ -693,9 +695,9 @@ void Fail(SimWorld &world, World::Colony &colony, World::Region &region)
 
 // A colony's claim lapses unfounded at its deadline (L110). As each day ends, each founded colony's
 // people grow if its households went short in no interval since the last, faster on a world
-// terraformed, and it fails after colony.failDays short days in a row. A generated region's (L12) live
-// on what their company delivered while no economy holds them, its port not yet built, and its world
-// is terraformed from what it delivers (L90).
+// terraformed, and in an economy it fails after colony.failDays short days in a row. A generated
+// region's (L12) live on what their company delivered while no economy holds them, its port not yet
+// built, and its world is terraformed from what it delivers (L90).
 void Grow(SimWorld &world, const ExtractionRules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -728,9 +730,14 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 			          Content::StageDone(tuning.terraforming, at, colony.terraformedDays);
 		const bool shortDay = pantry.shortIntervals != colony.shortIntervals;
 		if (!shortDay)
+		{
 			region.population *= 1.0 + tuning.growthPerDay * faster;
+			colony.people *= 1.0 + tuning.growthPerDay * faster;
+		}
 		colony.shortIntervals = pantry.shortIntervals;
-		colony.shortDays = shortDay ? colony.shortDays + 1 : 0;
+
+		// Counted only with a market to buy from: on a generated world, once its port is built.
+		colony.shortDays = shortDay && InEconomy(rules, colony.regionId) ? colony.shortDays + 1 : 0;
 		if (colony.shortDays >= tuning.failDays)
 		{
 			Fail(world, colony, region);

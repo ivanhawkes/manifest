@@ -486,12 +486,13 @@ colony:
   capital: {employer: 20000, households: 10000, broker: 600000}
   # Its claim (L110, D-189): a deposit held from its company as it starts, about a third of its goods other than
   # settlers at base prices, so claiming every world ties up money; returned whole as it is founded, and less a fifth
-  # as it is abandoned or lapses, unfounded, after three weeks. A founded colony short of a need through a week of
-  # days in a row fails, its world free to claim again. Best guesses, for the user's review.
+  # as it is abandoned or lapses, unfounded, after three weeks. A founded colony with a market to buy from, on a generated
+  # world once its port is built, short of a need through ten days in a row fails, its own people leaving and its world
+  # free to claim again, so a short run of shortages hurts before it kills. Best guesses, for the user's review.
   deposit: 100000
   chargeBps: 2000
   deadlineDays: 21
-  failDays: 7
+  failDays: 10
   # Its market once its port is built (L90, D-188), each row its region's, as a venue's in a scenario (stock its broker's
   # target, of which it holds none at first). Its employer makes copper from the land, about a thousand credits a day
   # of wages for a thousand people, twice their essentials, and drinking water enough for them; its people buy the

@@ -1189,13 +1189,19 @@ TEST_CASE(
 
 
 TEST_CASE(
-    "A colony short of its needs through too many days in a row fails, and its world is free to claim")
+    "A colony short of its needs through too many days in a row fails, its people leaving those who "
+    "were "
+    "there before it, and its world is free to claim")
 {
+	// The frontier region has people of its own before the colony (25,000 written).
 	Hosted hosted;
 	const Content::ColonyTuning &tuning = hosted.Contents().tuning.colony;
-	hosted.Region().population = 0.0;
+	const double natives = hosted.Region().population;
+	REQUIRE(natives > 0.0);
 	hosted.Feed(false);
 	hosted.Settle();
+	CHECK(hosted.Colony().people == tuning.founders);
+	CHECK(hosted.Region().population == natives + tuning.founders);
 	const std::uint64_t terraformed = 3;
 	hosted.Colony().terraformedDays = terraformed;
 
@@ -1205,6 +1211,7 @@ TEST_CASE(
 	hosted.Feed(true);
 	hosted.PassDay();
 	CHECK(hosted.Colony().shortDays == 0);
+	CHECK(hosted.Colony().people > tuning.founders);
 
 	// Short a day fewer than fails it, it stands; one more, and its people are gone and its government
 	// governs nothing.
@@ -1215,10 +1222,12 @@ TEST_CASE(
 	}
 	CHECK(hosted.Colony().phase == World::ColonyPhase::Founded);
 	CHECK(hosted.Colony().shortDays == tuning.failDays - 1);
+	const double before = hosted.Region().population - hosted.Colony().people;
+	CHECK(before > natives);
 	hosted.Feed(false);
 	hosted.PassDay();
 	CHECK(hosted.Colony().phase == World::ColonyPhase::Failed);
-	CHECK(hosted.Region().population == 0.0);
+	CHECK(hosted.Region().population == doctest::Approx(before));
 	CHECK(hosted.Region().governorId.empty());
 	hosted.Load("Ship1", tuning.inputs);
 	CHECK(hosted.Supply(kAda, "Colony1", "Ship1") == Result::Closed);
@@ -1243,7 +1252,7 @@ TEST_CASE(
 	CHECK(hosted.Colony("Colony2").phase == World::ColonyPhase::Founded);
 	CHECK(hosted.Colony("Colony2").terraformedDays == terraformed);
 	CHECK(hosted.Region().governorId == "Organisation2");
-	CHECK(hosted.Region().population == tuning.founders);
+	CHECK(hosted.Region().population == doctest::Approx(before + tuning.founders));
 }
 
 
