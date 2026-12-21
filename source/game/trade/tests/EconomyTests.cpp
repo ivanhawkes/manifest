@@ -914,6 +914,36 @@ TEST_CASE("Households buy their essentials through the book and consume each int
 }
 
 
+TEST_CASE("No class spends more than a tenth of its funds a day on optional goods, a tote dearer left")
+{
+	// Phestos Highlands with 10,000 credits, a thousandth of its usual, no wages and no needs: a tote
+	// of any good it wants costs more than its classes' tenth together.
+	constexpr std::int64_t kFunds = 10'000;
+	ContentSet content = Trading();
+	content.tuning.needs.clear();
+	for (Content::RegionDefinition &region : ScenarioOf(content).regions)
+		if (region.regionId == kPhestosHighlands)
+			region.householdFunds = kFunds;
+	for (Content::VenueDefinition &venue : ScenarioOf(content).venues)
+		for (Content::MarketEntry &entry : venue.market)
+			if (entry.regionId == kPhestosHighlands && entry.production > 0.0)
+				entry.regionId.clear();
+	Hosted hosted{content};
+	hosted.StepTo(60);
+	const double spend = content.tuning.happiness.spendPerDay;
+	CHECK(
+	    hosted.Balance(Kind::HouseholdAccount, kPhestosHighlands) >=
+	    static_cast<double>(kFunds) * (1.0 - spend));
+	const std::vector<World::ClassHome> &classes =
+	    hosted.Get<World::Pantry>(Kind::Household, kPhestosHighlands).classes;
+	for (std::size_t at = 0; at < classes.size(); ++at)
+		CHECK(
+		    classes[at].funds >=
+		    doctest::Approx(
+		        content.tuning.classes[at].wealth * static_cast<double>(kFunds) * (1.0 - spend)));
+}
+
+
 TEST_CASE("A good priced at nothing is no household's want, and their turns and their governor's go on")
 {
 	// A base price of 0 is valid for a good no broker quotes; Phestos's households want glassware.

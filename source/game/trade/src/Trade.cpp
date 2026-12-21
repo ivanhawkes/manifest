@@ -2280,11 +2280,11 @@ void Supply(SimWorld &world, const Rules &rules)
 // The households buy the items whole totes at a time, enough for the shortfall in the items' unit,
 // within their funds and their warehouse's room: the cheapest ask resting among them first, then the
 // next, as the matcher takes them, best price first and then oldest, those whose expiry has come left
-// out; each item's at up to the markup over the ask its broker posts at its target stock (D-102).
-// Nothing of their bids rests.
+// out; each item's at up to the markup over the ask its broker posts at its target stock (D-102),
+// spending no more than the most given. Nothing of their bids rests.
 void Buy(
     SimWorld &world, const Rules &rules, const Economy &economy, std::span<const std::string> items,
-    double shortfall, double markup)
+    double shortfall, double markup, std::int64_t most)
 {
 	entt::registry &registry = world.Registry();
 	const entt::entity account = rules.identities.Require(Kind::HouseholdAccount, economy.regionId);
@@ -2311,6 +2311,7 @@ void Buy(
 				rungs.push_back({pAsk->limit, pAsk->sequence, pAsk->remaining, &itemId});
 	}
 	std::ranges::sort(rungs, {}, [](const Rung &rung) { return std::pair{rung.limit, rung.sequence}; });
+	const std::int64_t start = registry.get<const World::Account>(account).balance;
 	for (const Rung &rung : rungs)
 	{
 		if (shortfall <= 0.0)
@@ -2318,10 +2319,11 @@ void Buy(
 		const double unitsPerTote = rules.unitsPerTote.at(*rung.pItem);
 		const double wanted =
 		    std::min(std::ceil(shortfall / unitsPerTote), static_cast<double>(rung.totes));
+		const std::int64_t balance = registry.get<const World::Account>(account).balance;
 		const std::uint64_t bought = BuyTotes(
 		    world, rules, Kind::Household, economy.regionId, economy.venueId, *rung.pItem,
 		    static_cast<std::uint64_t>(wanted), rung.limit,
-		    registry.get<const World::Account>(account).balance);
+		    std::min(balance, most - (start - balance)));
 		shortfall -= static_cast<double>(bought) * unitsPerTote;
 	}
 }
@@ -2431,11 +2433,12 @@ bool Wanting(const Rules &rules, const Economy &economy, const World::Pantry &pa
 // The optional goods a region's classes buy in the days given (L80): each class its people's share of
 // what the region would have, or as much of it as it will spend on at the most they would pay, whatever
 // the essentials' state; and what each then owns. The goods are bought together, and each class pays
-// for what it asked for. A region that wants none is content with what it has.
+// for what it asked for, so they spend together no more than leaves each within its tenth of its funds
+// a day, a tote dearer left on the shelf. A region that wants none is content with what it has.
 void Furnish(
     const Rules &rules, const Economy &economy, World::Pantry &pantry, double days,
     const std::function<double()> &balance,
-    const std::function<double(std::span<const std::string>, double, double)> &consume)
+    const std::function<double(std::span<const std::string>, double, double, std::int64_t)> &consume)
 {
 	const Content::HappinessTuning &tuning = rules.pContent->tuning.happiness;
 	const std::vector<Content::PopulationClass> &classes = rules.pContent->tuning.classes;
@@ -2450,14 +2453,19 @@ void Furnish(
 		asked.push_back(classes[at].people * afforded.back());
 	}
 	const double share = std::accumulate(asked.begin(), asked.end(), 0.0);
+	double most = std::numeric_limits<double>::max();
+	for (std::size_t at = 0; at < classes.size(); ++at)
+		if (asked[at] > 0.0)
+			most = std::min(most, tuning.spendPerDay * pantry.classes[at].funds * share / asked[at]);
 	const double before = balance();
 	double had = 0.0;
 	for (std::size_t at = 0; at < prices.size() && share > 0.0; ++at)
 	{
 		const Row &row = economy.wanted[at];
 		const double required = row.perDay * days * share;
+		const auto left = static_cast<std::int64_t>(std::max(0.0, most - (before - balance())));
 		had += prices[at] * row.perDay *
-		       (consume(std::span{&row.itemId, 1}, required, 1.0 + row.premium) / required);
+		       (consume(std::span{&row.itemId, 1}, required, 1.0 + row.premium, left) / required);
 	}
 	PayTogether(pantry.classes, asked, before - balance());
 	const double supplied = cost > 0.0 ? had / cost : 1.0;
@@ -2564,10 +2572,11 @@ void Households(SimWorld &world, const Rules &rules)
 				}
 				return held;
 			};
-			const auto consume = [&](std::span<const std::string> items, double required, double markup)
+			const auto consume = [&](std::span<const std::string> items, double required, double markup,
+			                         std::int64_t most)
 			{
 				if (const double held = have(items); held < required)
-					Buy(world, rules, economy, items, required - held, markup);
+					Buy(world, rules, economy, items, required - held, markup, most);
 				Ledger ledger{registry, rules.identities};
 				const double consumed = Consume(world, ledger, pantry, rules, economy, items, required);
 				ledger.Commit();
@@ -2593,8 +2602,8 @@ void Households(SimWorld &world, const Rules &rules)
 
 				// From the ask at the target when fed to the curve's ceiling when starving.
 				const double consumed = consume(
-				    need.items, required,
-				    1.0 + static_cast<double>(Core::kCurveCeiling - 1) * pressure);
+				    need.items, required, 1.0 + static_cast<double>(Core::kCurveCeiling - 1) * pressure,
+				    std::numeric_limits<std::int64_t>::max());
 				met.push_back({need.weight, required, consumed, need.healthLost});
 				if (consumed < required && unmet == pantry.unmet.end())
 					unmet = pantry.unmet.insert(

@@ -246,3 +246,29 @@ All seven previous fixes are present. Recipe purchases check depth, wages and th
 Households compare live asks across substitutes. Immediate orders can fill against a full book,
 and companies cannot list a pair absent from the venue. Report capture uses the book index with
 a fallback after load. Rules are shared per world. The optional shopping rule agrees with D-142.
+
+## Found by Sol 6.2 at high effort
+
+Two findings of Sol 6.2's review of `40a81d22` at high effort, for the review-model evaluation, that
+neither Astra run made; each confirmed by reading the code, not by a run. Fixed 2026-12-21 at
+`2f58d181`, where the lines below are.
+
+### 20. [bug] [medium] An optional purchase spends past each class's tenth of its funds a day
+
+**Fixed 2026-12-21.** A whole tote dearer than the classes may spend together in a day, each within
+its tenth, now stays on the shelf: in the trading fixtures Phestos Deeps no longer buys supplements,
+a tote of them costing more than the 1,007 credits a turn its classes may spend, and Phestos Highlands
+buys its first an hour later. The trading fixture's two pins moved for those alone.
+
+- **Where:** `source/game/trade/src/Trade.cpp:2321-2324` (`Buy`), `:2462` (`Furnish`'s
+  `PayTogether`) and the `consume` lambda in `Households`.
+- **Now:** `Buy` buys whole totes within the whole household account. `Furnish` then charges
+  what was spent to the classes by what each asked for, and `PayTogether` takes from the others
+  what a class cannot pay. One turn can so spend far past each class's tenth of its funds a day
+  (`docs/economy.md`, "each spends up to a tenth of its funds a day") and empty the account the
+  next turn's essentials draw on.
+- **Better:** Give `Buy` the most it may spend: what the classes together may, charged by what each
+  asked for, so none pays past its tenth. Test a poor region whose totes cost more than that.
+- **Checked:** Read; the test, a region of 10,000 credits with no wages and no needs, spent 2,114
+  at its first turn, its classes 18% of their funds each.
+- **Effort:** small, in `Buy`, `Furnish` and the hosted household test.
