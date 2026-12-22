@@ -932,6 +932,19 @@ std::optional<std::string> Broken(const Warrant &warrant)
 }
 
 
+std::optional<std::string> Broken(const Forward &forward)
+{
+	if ((forward.sellerId.empty() && forward.buyerId.empty()) || forward.sellerId == forward.buyerId ||
+	    forward.venueId.empty() || forward.itemId.empty() || forward.totes == 0 ||
+	    forward.totes > Core::kMaxWarehouseTotes || forward.price < 1 ||
+	    forward.price > Core::kMaxCredits || forward.margin < 1 || forward.margin > forward.price)
+		return "a forward contract names neither side or one company as both, no venue or item, holds "
+		       "no "
+		       "totes or more than a warehouse, or a price or margin below 1 or past its price's";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Bid &bid)
 {
 	if (bid.tenderId.empty() || bid.companyId.empty() || bid.total < 1 || bid.revision == 0)
@@ -991,6 +1004,7 @@ void RegisterTypes()
 		    .Value<Kind::Expedition>("Expedition")
 		    .Value<Kind::Freight>("Freight")
 		    .Value<Kind::Warrant>("Warrant")
+		    .Value<Kind::Forward>("Forward")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1542,6 +1556,15 @@ void RegisterTypes()
 		    .Field<&Warrant::itemId>("itemId", kSaved)
 		    .Field<&Warrant::totes>("totes", kSaved)
 		    .Field<&Warrant::price>("price", kSaved);
+		RegisterType<Forward>("Manifest.World.Forward")
+		    .Field<&Forward::sellerId>("sellerId", kSaved)
+		    .Field<&Forward::buyerId>("buyerId", kSaved)
+		    .Field<&Forward::venueId>("venueId", kSaved)
+		    .Field<&Forward::itemId>("itemId", kSaved)
+		    .Field<&Forward::totes>("totes", kSaved)
+		    .Field<&Forward::price>("price", kSaved)
+		    .Field<&Forward::margin>("margin", kSaved)
+		    .Field<&Forward::dueStep>("dueStep", kSaved);
 		RegisterType<Bid>("Manifest.World.Bid")
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)

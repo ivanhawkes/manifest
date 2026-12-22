@@ -549,6 +549,11 @@ struct MarketTuning
 	// A paid price report (L20, D-182): what a company pays the venue for its market as a docked ship
 	// reads it, in whole credits, at least 0.
 	std::int64_t reportPrice{0};
+
+	// Forward contracts (L21, D-192): each side's margin, in basis points of the price rounded up, 1 to
+	// Core::kWholeBps, and the most days ahead one is due, at least 1.
+	int forwardMarginBps{0};
+	std::uint32_t forwardMostDays{0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as

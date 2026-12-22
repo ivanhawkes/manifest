@@ -194,6 +194,34 @@ it is offered at, 0 for none.
 A snapshot holds the receipts offered at the venue it watches and those of the actor's companies
 (`Query::WarrantView`, in `Snapshot::warrants`).
 
+### Forward contracts
+
+A forward contract ([D-192](decision-ledger.md#d-192)) is one company's promise to deliver totes of a good at a venue's
+warehouse to another by the last step of a day, for a price agreed now. `World::Forward` holds it on its own entity,
+"Forward<n>" by ID: its seller and buyer, one of them empty while it is offered, its venue, item, totes, price, margin
+and due step. The margins are held in a `BondAccount` of its ID.
+
+- **Offer.** `Manifest.Trade.OfferForward` offers to sell or to buy, for a price in whole credits for the whole, due on
+  the last step of the day 1 to `market.forwardMostDays` days ahead, to every other company. The writer need not hold
+  the goods. Its margin, `market.forwardMarginBps` of the price rounded up, leaves its account. It is refused
+  `NotAuthorised` for no company or a licensed item, `UnknownTarget` for a venue or item its market does not list,
+  `WrongVenue` for a port not yet built, `InvalidQuantity` for no totes, more than `market.consignmentCompanyTotes`
+  (the most one receipt holds) or days out of range, `InvalidPrice`, `InsufficientFunds`, and `LimitReached` for a
+  company already a side of `procurement.maxOpenTenders` contracts.
+- **Acceptance.** `AcceptForward` takes the other side, naming the totes, price and due step as its sender saw them
+  (`InvalidPrice` when any differs), and puts up the same margin. Its writer cannot, and nobody can twice (`Closed`).
+  Until then `WithdrawForward` returns the writer's margin; after it neither side can leave.
+- **Delivery.** On any day up to its due step the seller delivers a [warehouse receipt](#warehouse-receipts) it holds
+  for exactly the goods (`DeliverForward`). Both margins return; the buyer pays the price and `market.listingFeeBps`
+  of it, its margin counting towards them, and the seller gets the price less the same fee, both fees the venue's. The
+  receipt passes even past the buyer's storage share, so a buyer cannot fill its share to refuse it.
+- **Default.** A buyer who cannot pay on delivery forfeits its margin: the seller keeps the receipt and takes both. A
+  seller who has not delivered by the due step forfeits its own: `manifest.economy` gives the buyer both on that step,
+  after the day's storage fees. An offer nobody accepted lapses then, its margin returned.
+
+A snapshot holds the contracts offered at the venue it watches and those the actor's companies are a side of
+(`Query::ForwardView`, in `Snapshot::forwards`).
+
 ### Freight contracts
 
 `Manifest.Freight.Post` ([D-174](decision-ledger.md#d-174)) offers totes of an item from the company's warehouse at one
@@ -317,13 +345,15 @@ what its own step would have taken.
 
 ### Saves
 
-Orders, warehouse receipts, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
+Orders, warehouse receipts, forward contracts, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
 refuses, among others:
 
 - an order with no owner, venue or item, a limit or sequence of 0, a fee outside 0 to 10,000 basis
   points, or remaining totes of 0 or above its totes;
 - a buy holding less than a credit of escrow for each remaining tote, or a sell holding any;
 - a consignment that is not a company's sell with no expiry;
+- a forward contract that names neither side or one company as both, is between companies or at a venue the world
+  does not hold, has terms no offer could, or whose account holds other than its margins;
 - a warehouse receipt that names no holder, venue or item, holds no totes or more than a warehouse, asks a price
   below 0, or is held by a company, or at a venue, the world does not hold;
 - reserved totes that do not equal their owner's sell orders at that venue;
@@ -397,6 +427,8 @@ market:
   consignmentMarketTotes: 2000 # a market lists at most this many totes, in all
   consignmentCompanyTotes: 200 # and one company at most this many of them; receipts' totes count (D-191)
   reportPrice: 500           # credits for a venue's market as a docked ship reads it (L20, D-182)
+  forwardMarginBps: 2000     # each side's margin on a forward contract, a share of its price (L21, D-192)
+  forwardMostDays: 30        # and the furthest ahead one is due
 
 brokers:
   treasury: 1000000          # each broker's starting account, in credits (D-084)
@@ -418,8 +450,9 @@ brokers:
   there is no cheaper report of one good.
 - A warehouse receipt is sold whole at a price its holder names, never split nor on the order book; its storage
   fee is the consignment's.
-- Open market services on the book:
-  forward contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), escrow between players
+- A forward contract is delivered whole, by one receipt, and neither side can sell its place in one. A delivery is
+  the seller's to make: one due is not taken from its receipts by itself.
+- Open market services on the book: escrow between players
   ([L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) and options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
   [The economy: open plans](economy-and-development-plan.md).
 - Policy scripts that read reports ([L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
@@ -443,6 +476,7 @@ in the ledger. The key ones:
 - [D-171](decision-ledger.md#d-171): consignment listings, their caps and daily fee.
 - [D-174](decision-ledger.md#d-174): freight contracts, carried and paid on a tender's lifecycle.
 - [D-191](decision-ledger.md#d-191): warehouse receipts, issued, stored, sold whole and collected.
+- [D-192](decision-ledger.md#d-192): forward contracts, offered, accepted, delivered by receipt or settled by margin.
 - [D-182](decision-ledger.md#d-182): paid price reports, the venue's market as a docked ship reads it, for a
   price, read until a published report is as new.
 
@@ -459,12 +493,12 @@ How the book was built is in the records:
 | Part | Where |
 | --- | --- |
 | Commands, systems, money rules, `Capture`, `MakeBuyer`, `Quote`, `Publish` | `source/game/trade/include/manifest/trade/Trade.h`, `source/game/trade/src/Trade.cpp` |
-| `Order`, `Warrant`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
+| `Order`, `Warrant`, `Forward`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
 | A load's checks | `source/game/world/src/State.cpp`, `source/game/world/src/Identities.cpp` |
-| `MarketView`, `OrderView`, `WarrantView` | `source/game/query/include/manifest/query/Query.h` |
-| Console `trade`, `cancel`, `receipt`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
+| `MarketView`, `OrderView`, `WarrantView`, `ForwardView` | `source/game/query/include/manifest/query/Query.h` |
+| Console `trade`, `cancel`, `receipt`, `forward`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
 | Freight contracts | `source/game/procurement/include/manifest/procurement/Freight.h`, `source/game/procurement/src/Freight.cpp`, `World::Freight` in `State.h` |
-| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, receipts, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
+| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, receipts, forward contracts, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
 
 The module also raises `Trade::Consumed` as whole totes leave the world (households, projects, life
 support, reaction mass): an event for presentation and the goods ledger, not state.

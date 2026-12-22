@@ -102,9 +102,11 @@ std::map<std::string, std::string, std::less<>> BlankForm()
 	    {"company", std::string{kDefaultCompany}},
 	    {"ship", std::string{kDefaultShip}}};
 	for (const char *pField :
-	     {"accountId", "accountEmail", "colonyName", "jumpPoint", "targetSystem", "targetJumpPoint",
-	      "freightItem", "freightDestination", "freightTotes", "freightFee", "freightBidDays",
-	      "freightDeliveryDays", "serverName", "serverEndpoint", "serverKey", "serverToken"})
+	     {"accountId",    "accountEmail",    "colonyName",     "jumpPoint",
+	      "targetSystem", "targetJumpPoint", "freightItem",    "freightDestination",
+	      "freightTotes", "freightFee",      "freightBidDays", "freightDeliveryDays",
+	      "forwardItem",  "forwardTotes",    "forwardPrice",   "forwardDays",
+	      "serverName",   "serverEndpoint",  "serverKey",      "serverToken"})
 		form.emplace(pField, std::string{});
 	return form;
 }
@@ -351,6 +353,33 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments arguments) { model.BuyReceipt(Text(arguments)); });
 	act("collectReceipt",
 	    [](ClientModel &model, Arguments arguments) { model.CollectReceipt(Text(arguments)); });
+	// A form's field as a whole number, the first that is not one named on the status line.
+	const auto number = [this]<typename T>(const std::string &field, std::string_view label, T &value)
+	{
+		const std::optional<T> whole = Jettison::Core::ParseNumber<T>(m_form[field]);
+		if (whole)
+			value = *whole;
+		else if (m_badField.empty())
+			m_badField = label;
+	};
+	act("offerForward",
+	    [this, number](ClientModel &model, Arguments arguments)
+	    {
+		    std::uint64_t totes = 0;
+		    std::int64_t price = 0;
+		    std::uint32_t days = 0;
+		    number("forwardTotes", "manifest.market.forwardTotes", totes);
+		    number("forwardPrice", "manifest.market.forwardPrice", price);
+		    number("forwardDays", "manifest.market.forwardDays", days);
+		    if (m_badField.empty())
+			    model.OfferForward(m_form["forwardItem"], totes, price, days, Flag(arguments));
+	    });
+	act("acceptForward",
+	    [](ClientModel &model, Arguments arguments) { model.AcceptForward(Text(arguments)); });
+	act("withdrawForward",
+	    [](ClientModel &model, Arguments arguments) { model.WithdrawForward(Text(arguments)); });
+	act("deliverForward",
+	    [](ClientModel &model, Arguments arguments) { model.DeliverForward(Text(arguments)); });
 	act("load", [](ClientModel &model, Arguments arguments) { model.Load(Text(arguments)); });
 	act("unload", [](ClientModel &model, Arguments arguments) { model.Unload(Text(arguments)); });
 	act("cancel", [](ClientModel &model, Arguments arguments) { model.Cancel(Text(arguments)); });
@@ -559,17 +588,8 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 
 	// The freight screen's post form, sent only with every number whole, and a contract's actions.
 	act("postFreight",
-	    [this](ClientModel &model, Arguments)
+	    [this, number](ClientModel &model, Arguments)
 	    {
-		    const auto number =
-		        [this]<typename T>(const std::string &field, std::string_view label, T &value)
-		    {
-			    const std::optional<T> whole = Jettison::Core::ParseNumber<T>(m_form[field]);
-			    if (whole)
-				    value = *whole;
-			    else if (m_badField.empty())
-				    m_badField = label;
-		    };
 		    std::uint64_t totes = 0;
 		    std::int64_t fee = 0;
 		    std::uint32_t bidDays = 0;

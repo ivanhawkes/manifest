@@ -91,6 +91,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Operation>();
 	world.RegisterComponent<Freight>();
 	world.RegisterComponent<Warrant>();
+	world.RegisterComponent<Forward>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));

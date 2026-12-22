@@ -79,6 +79,20 @@ manifest:
     withdrawReceipt: "Withdraw"
     buyReceipt: "Buy"
     collectReceipt: "Collect"
+    forwards: "Forward contracts"
+    forwarding: "A promise to deliver goods here by the end of a day, up to {{screen.forwardMostDays}} days ahead, for a price agreed now. Each side puts up {{screen.forwardMarginPercent}}% of the price, returned on delivery and lost to the other side by the one that fails. Deliver with a warehouse receipt for exactly the goods promised; the buyer must have the price ready."
+    forwardTerms: "{{forward.price | thousands}} credits, by the end of day {{forward.dueDay}}, margin {{forward.margin | thousands}}"
+    forwardSale: "Offered for sale"
+    forwardWanted: "Wanted"
+    forwardToDeliver: "Yours to deliver"
+    forwardToPay: "Yours to pay for"
+    acceptForward: "Accept"
+    deliverForward: "Deliver"
+    forwardTotes: "Totes"
+    forwardPrice: "Price for the whole, in credits"
+    forwardDays: "Days to deliver"
+    offerForwardSale: "Offer to sell"
+    offerForwardPurchase: "Offer to buy"
     load: Load
     unload: Unload
     tenders: Tenders

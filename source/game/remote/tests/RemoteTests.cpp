@@ -152,6 +152,8 @@ TEST_CASE(
 	snapshot.tendersAt = "VenueJorvik";
 	snapshot.freight = {{"Freight1", freight}};
 	snapshot.warrants = {{"Warrant1", World::Warrant{"Company2", "VenueJorvik", "ItemTin", 4, 900}}};
+	snapshot.forwards = {
+	    {"Forward1", World::Forward{"Company2", "", "VenueJorvik", "ItemTin", 4, 900, 180, 86'399}}};
 
 	// A report the company bought (L20), not live.
 	snapshot.markets = {{World::Report{"VenueDyflinn", World::Source::Bought, 5, 1, {}}, false}};

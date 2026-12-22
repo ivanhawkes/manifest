@@ -921,6 +921,107 @@ TEST_CASE("The market screen buys a receipt another player offers there, and col
 }
 
 
+// The market screen's forward contracts (L21): the player's offered from the form, a field that is no
+// number refused, and withdrawn; another's accepted; and the player's own, accepted by another,
+// delivered with a receipt, its terms shown in each language.
+TEST_CASE("The market screen offers, accepts and delivers forward contracts")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	Manifest::Client::ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	const auto beaDoes = [&](const Manifest::Command::Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Manifest::Command::Receipt::Status::Queued);
+		world.Step();
+		bea.Refresh();
+		REQUIRE(bea.LastResult() == Manifest::Command::Result::Succeeded);
+	};
+	beaDoes(bea.Provision("Bea", "Bea Co", "Wren"));
+	game.Show(ClientGame::kMarket);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+	const auto &view = game.Model()->View();
+	const auto press = [&](std::string_view element)
+	{
+		REQUIRE(game.Press(element));
+		redraw();
+		CHECK(ui.ElementText(market, "status") == "Done.");
+	};
+
+	// The form with nothing in it names its first number.
+	REQUIRE(game.Press("offer-forward-sale"));
+	redraw();
+	CHECK(ui.ElementText(market, "status").find("Totes") != std::string::npos);
+	CHECK(view.forwards.empty());
+
+	// Ada's own offer, withdrawn.
+	REQUIRE(
+	    game.Model()->OfferForward("ItemFurs", 1, 500, 2, true).status ==
+	    Manifest::Command::Receipt::Status::Queued);
+	redraw();
+	REQUIRE(view.forwards.size() == 1);
+	CHECK(view.forwards.front().margin == 100);
+	CHECK(view.forwards.front().own);
+	CHECK(view.forwards.front().offersSale);
+	press("withdraw-forward-0");
+	CHECK(view.forwards.empty());
+
+	// Bea's wish to buy, which Ada accepts and delivers with a receipt for a tote she buys.
+	beaDoes(bea.OfferForward("ItemFurs", 1, 500, 2, false));
+	redraw();
+	REQUIRE(view.forwards.size() == 1);
+	CHECK_FALSE(view.forwards.front().own);
+	CHECK_FALSE(view.forwards.front().offersSale);
+	press("accept-forward-0");
+	CHECK(view.forwards.front().selling);
+	CHECK(view.forwards.front().accepted);
+	CHECK(view.forwards.front().receiptId.empty());
+	for (const auto &[language, credit] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "crédits"},
+	      {"de", "Credits"},
+	      {"ja", "クレジット"},
+	      {"en", "credits"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		game.Show(ClientGame::kMarket);
+		ui.Update(0.0);
+		CHECK(ui.ElementText(market, "forward-price-0").find(credit) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+	REQUIRE(game.Model()->Buy("ItemFurs").status == Manifest::Command::Receipt::Status::Queued);
+	redraw();
+	REQUIRE(
+	    game.Model()->IssueReceipt("ItemFurs").status == Manifest::Command::Receipt::Status::Queued);
+	redraw();
+	REQUIRE(view.receipts.size() == 1);
+	CHECK(view.forwards.front().receiptId == view.receipts.front().receiptId);
+	press("deliver-forward-0");
+	CHECK(view.forwards.empty());
+	CHECK(view.receipts.empty());
+	bea.Refresh();
+	REQUIRE(bea.View().receipts.size() == 1);
+	CHECK(bea.View().receipts.front().own);
+}
+
+
 // The controls screen's table of inputs, in every language: a cell pressed listens, the input fed is
 // its control's from then on, Escape gives it up, and each is put back to its defaults.
 TEST_CASE("The controls screen lists each control's inputs and remaps one by pressing the new input")

@@ -377,6 +377,12 @@ The trading scenario run end to end through the public commands and queries
 upgraded, with the economy, life support and observations running. It is the cross-feature evidence.
 See [build and gates](build-and-gates.md).
 
+### Forward contract
+
+One company's promise to deliver totes of a good at a venue's warehouse to another by a day's end, for a price agreed
+when it is accepted (`World::Forward`, "Forward<n>"). Each side holds margin, which it forfeits to the other if it
+fails. See [trading: forward contracts](trading.md#forward-contracts).
+
 ### Founding
 
 A player's company founding their homeworld (`Manifest.Company.Found`, D-110): in a region no one

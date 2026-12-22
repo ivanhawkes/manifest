@@ -1198,6 +1198,12 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "must not be below 0");
 		checker.Require(tuning.market.reportPrice >= 0, "market.reportPrice", "must not be below 0");
 		checker.Require(
+		    tuning.market.forwardMarginBps >= 1 &&
+		        tuning.market.forwardMarginBps <= static_cast<int>(Core::kWholeBps),
+		    "market.forwardMarginBps", "must be 1 to 10,000");
+		checker.Require(
+		    tuning.market.forwardMostDays >= 1, "market.forwardMostDays", "must be at least 1");
+		checker.Require(
 		    tuning.market.consignmentCompanyTotes <= tuning.market.consignmentMarketTotes &&
 		        tuning.market.consignmentMarketTotes <= Core::kMaxWarehouseTotes,
 		    "market.consignmentMarketTotes",

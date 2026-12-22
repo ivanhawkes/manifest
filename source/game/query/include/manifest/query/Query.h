@@ -132,6 +132,15 @@ struct WarrantView
 	bool operator==(const WarrantView &) const = default;
 };
 
+// A forward contract (L21, D-192): its sides, goods, price, margin and due step.
+struct ForwardView
+{
+	std::string forwardId;
+	World::Forward forward;
+
+	bool operator==(const ForwardView &) const = default;
+};
+
 // A region's project as its governor sees it (D-110): its phase, work and place in the queue, and what
 // it holds, by (venue, item).
 struct ProjectView
@@ -323,6 +332,10 @@ struct Snapshot
 	// By issue order: the warehouse receipts offered at tendersAt and those the actor's companies hold,
 	// bounded as the freight is.
 	std::vector<WarrantView> warrants{};
+
+	// By issue order: the forward contracts offered at tendersAt and those the actor's companies are a
+	// side of.
+	std::vector<ForwardView> forwards{};
 
 	// Every region, by ID.
 	std::vector<RegionView> regions{};

@@ -145,6 +145,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | the published reports, one entity of no ID ([D-131](decision-ledger.md#d-131)) | `Reports` | every market's report as published, those waiting out the delay and the older ones, and the steps a sales window spans | [trading](trading.md) |
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
 | a warehouse receipt | `Warrant` | its holder, venue, item, totes and asking price | [trading](trading.md#warehouse-receipts) |
+| a forward contract | `Forward`, with its margins' `BondAccount` | its seller, buyer, venue, item, totes, price, margin and due step | [trading](trading.md#forward-contracts) |
 | a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total, revision and influence paid | [governance](governance.md) |
 
 Goods are counted in whole [totes](glossary.md#tote) and money in whole credits; a price is a

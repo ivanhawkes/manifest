@@ -202,6 +202,27 @@ struct ReceiptRow
 	bool operator==(const ReceiptRow &) const = default;
 };
 
+// A forward contract (L21, D-192) at the venue where the ship is docked: the company's own (own,
+// selling when it is the side to deliver), offered or accepted, and each other company's offered there,
+// whose writer sells or buys (offersSale). Whole credits; dueDay is the day it is due by the end of,
+// and receiptId the company's receipt there it can be delivered with, empty for none.
+struct ForwardRow
+{
+	std::string forwardId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t price{0};
+	std::int64_t margin{0};
+	std::uint64_t dueDay{0};
+	bool own{false};
+	bool selling{false};
+	bool accepted{false};
+	bool offersSale{false};
+	std::string receiptId;
+
+	bool operator==(const ForwardRow &) const = default;
+};
+
 // The market report of a venue the ship is not docked at that the player may buy a fresher one of (L20,
 // D-182), the market screen's: the report the player reads now, its age in whole simulation minutes,
 // and whether it is one the company bought.
@@ -556,6 +577,11 @@ struct Screen
 	// What a consigned tote pays the venue a day, in credits (D-171), as a receipt's does (D-191).
 	std::int64_t consignmentFee{0};
 	std::vector<ReceiptRow> receipts;
+
+	// The forward contracts there, and the share of the price each side holds as margin, in percent.
+	std::vector<ForwardRow> forwards;
+	std::int64_t forwardMarginPercent{0};
+	std::uint32_t forwardMostDays{0};
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
 
@@ -753,6 +779,18 @@ class ClientModel
 	Command::Receipt BuyReceipt(const std::string &receiptId);
 
 	Command::Receipt CollectReceipt(const std::string &receiptId);
+
+	// A forward contract (D-192) offered where the ship is docked, to deliver (sell) or to take and pay
+	// for; another's accepted as it is shown; the company's own withdrawn, or delivered with the
+	// receipt its row names.
+	Command::Receipt OfferForward(
+	    std::string itemId, std::uint64_t totes, std::int64_t price, std::uint32_t days, bool sell);
+
+	Command::Receipt AcceptForward(const std::string &forwardId);
+
+	Command::Receipt WithdrawForward(const std::string &forwardId);
+
+	Command::Receipt DeliverForward(const std::string &forwardId);
 
 	// All the company holds of the good there moved aboard, or all the ship has of it ashore.
 	Command::Receipt Load(std::string_view itemId);

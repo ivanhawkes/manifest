@@ -23,10 +23,10 @@ namespace Manifest::World
 namespace
 {
 // The kinds an ID is issued for; other kinds are named by their owners.
-constexpr std::array kIssuedKinds{Kind::Principal,  Kind::Company,    Kind::Organisation,
-                                  Kind::Ship,       Kind::Order,      Kind::Tender,
-                                  Kind::Concession, Kind::Extraction, Kind::Colony,
-                                  Kind::Expedition, Kind::Freight,    Kind::Warrant};
+constexpr std::array kIssuedKinds{
+    Kind::Principal, Kind::Company,    Kind::Organisation, Kind::Ship,   Kind::Order,
+    Kind::Tender,    Kind::Concession, Kind::Extraction,   Kind::Colony, Kind::Expedition,
+    Kind::Freight,   Kind::Warrant,    Kind::Forward};
 
 
 // An issued ID is its kind's registered name and a number. The names are read from the reflection once:
@@ -545,11 +545,34 @@ std::any Identities::Prepare(
 			        "hold",
 			        identity.id));
 	}
+	for (const auto [entity, identity, forward] : loaded.view<const Identity, const Forward>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(forward))
+			reader.Fail(*problem);
+		const auto party = [&](const std::string &companyId)
+		{ return companyId.empty() || index.contains({Kind::Company, companyId}); };
+		if (identity.kind != Kind::Forward || !party(forward.sellerId) || !party(forward.buyerId) ||
+		    !index.contains({Kind::Market, forward.venueId}))
+			reader.Fail(
+			    std::format(
+			        "the forward contract '{}' is between companies, or at a venue, the world does not "
+			        "hold",
+			        identity.id));
+		const auto bond = index.find({Kind::BondAccount, identity.id});
+		const auto *pBond = bond == index.end() ? nullptr : loaded.try_get<const Account>(bond->second);
+		const bool accepted = !forward.sellerId.empty() && !forward.buyerId.empty();
+		if (pBond == nullptr || pBond->balance != forward.margin * (accepted ? 2 : 1))
+			reader.Fail(
+			    std::format("the forward contract '{}' holds other than its margins", identity.id));
+	}
 	for (const auto [entity, identity, account] : loaded.view<const Identity, const Account>().each())
 		if ((identity.kind == Kind::TenderAccount || identity.kind == Kind::BondAccount) &&
 		    !index.contains({Kind::Tender, identity.id}) &&
-		    !index.contains({Kind::Freight, identity.id}))
-			reader.Fail(std::format("'{}' reserves money for no tender or freight", identity.id));
+		    !index.contains({Kind::Freight, identity.id}) &&
+		    (identity.kind == Kind::TenderAccount || !index.contains({Kind::Forward, identity.id})))
+			reader.Fail(
+			    std::format(
+			        "'{}' reserves money for no tender, freight or forward contract", identity.id));
 	for (const auto [entity, bid] : loaded.view<const Bid>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(bid))

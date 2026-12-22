@@ -217,8 +217,8 @@ them later. Queue: [L19](kanban/03-done/economy/p4-ft-l19-warehouse-receipts.md)
 - **Built (2026-12-22, [D-191](decision-ledger.md#d-191)):** a receipt is sold whole at its holder's price, and
   whoever holds it pays the consignment's storage fee each day; see
   [trading: warehouse receipts](trading.md#warehouse-receipts).
-- **Open:** a receipt split, sold on the book or at auction ([L24](#l24-auctions)), delivered under a forward
-  contract ([L21](#l21-forward-contracts)) or pledged for a loan ([L22](#l22-loans-against-stored-goods)).
+- **Open:** a receipt split, sold on the book or at auction ([L24](#l24-auctions)), or pledged for a loan
+  ([L22](#l22-loans-against-stored-goods)).
 
 ### L20 Paid price reports
 
@@ -235,9 +235,13 @@ against. Queue: [L20](kanban/03-done/economy/p4-ft-l20-paid-price-reports.md).
 
 A promise between two parties to deliver a quantity at a venue by a given time at a set price:
 futures without an exchange or daily settlement, and a step towards
-[options and futures](#l17-options-and-futures). Queue: [L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md).
+[options and futures](#l17-options-and-futures). Queue: [L21](kanban/03-done/economy/p4-ft-l21-forward-contracts.md).
 
-- **Open:** collateral and default.
+- **Built (2026-12-23, [D-192](decision-ledger.md#d-192)):** each side holds a fifth of the price as margin, the
+  seller delivers a warehouse receipt by the due step, and a side that fails forfeits its margin to the other; see
+  [trading: forward contracts](trading.md#forward-contracts).
+- **Open:** a side sold on to another company, and a reference price to settle in cash against
+  ([L17](#l17-options-and-futures)).
 
 ### L22 Loans against stored goods
 

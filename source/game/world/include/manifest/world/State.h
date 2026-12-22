@@ -49,7 +49,8 @@ enum class Kind
 	TenderAccount,
 	// A company's sealed bid on a tender, by BidId (W12).
 	Bid,
-	// The performance security a tender's winner holds while its contract runs, by the tender's ID.
+	// The performance security a tender's winner holds while its contract runs, by the tender's ID;
+	// and the margins a forward contract holds, by its ID (L21).
 	BondAccount,
 	// A frontier region's exploitation concession's ID (L06), issued with no entity of its own: it is
 	// on its region's. A company's extraction project there, by its issued ID, with its Stock while its
@@ -68,12 +69,14 @@ enum class Kind
 	// carrier's bond in a BondAccount of the same ID.
 	Freight,
 	// A warehouse receipt (L19), by its issued ID.
-	Warrant
+	Warrant,
+	// A forward contract (L21), by its issued ID, its margins in a BondAccount of the same ID.
+	Forward
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 28;
+inline constexpr std::size_t kKindCount = 29;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -667,6 +670,31 @@ struct Warrant
 	std::int64_t price{0};
 
 	bool operator==(const Warrant &) const = default;
+};
+
+// A forward contract (L21, D-192), "Forward<n>" by ID: one company's promise to deliver totes of an
+// item at a venue's warehouse to another by the last step of a day, for a price. Its writer offers it
+// as the seller or the buyer, the other side empty, to every other company, which accepts it as the
+// other. Each side holds margin, in whole credits, in the contract's BondAccount: the writer's alone
+// while it is offered, both once accepted. The seller delivers a warehouse receipt for exactly its
+// goods; a side that fails forfeits its margin to the other.
+struct Forward
+{
+	// Companies, one of them empty while it is offered.
+	std::string sellerId;
+	std::string buyerId;
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t totes{0};
+
+	// What the buyer pays for the whole, and what each side holds, in whole credits.
+	std::int64_t price{0};
+	std::int64_t margin{0};
+
+	// The last step it may be accepted or delivered in, a day's last.
+	std::uint64_t dueStep{0};
+
+	bool operator==(const Forward &) const = default;
 };
 
 // A batch of an employer's production (docs/economy.md, "Production"): whole totes of one good made at
@@ -1830,6 +1858,7 @@ std::optional<std::string> Broken(const Tender &tender);
 
 std::optional<std::string> Broken(const Freight &freight);
 std::optional<std::string> Broken(const Warrant &warrant);
+std::optional<std::string> Broken(const Forward &forward);
 
 std::optional<std::string> Broken(const Bid &bid);
 

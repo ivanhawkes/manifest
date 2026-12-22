@@ -309,10 +309,8 @@ CHECK(Budget(1'050'000, 10.0, 1.0) == 22);
   and demand reach prices through stock alone.
 - `CurvePrice` caps a price at the largest raw value rather than failing. The base-price bound
   keeps every ask under it ([base prices](#base-prices)), and no authored price comes near it.
-- Market services that sell or fix prices are open: options and futures
-  ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)), paid price reports ([L20](kanban/03-done/economy/p4-ft-l20-paid-price-reports.md)) and forward
-  contracts ([L21](kanban/01-to-do/economy/p4-ft-l21-forward-contracts.md)), in
-  [the economy's open plans](economy-and-development-plan.md).
+- Options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)), which would fix prices, are
+  open, in [the economy's open plans](economy-and-development-plan.md).
 
 ## Decisions
 

@@ -120,6 +120,64 @@ struct CollectWarrant
 	std::uint64_t totes{0};
 };
 
+// A player's forward contract (L21, D-192): their company promises to deliver (sell) or to take and pay
+// for (not sell) totes of an item at the venue's warehouse by the last step of the day days from now,
+// for a price in whole credits for the whole, offered to every other company. Its margin,
+// market.forwardMarginBps of the price rounded up, moves from the company's account into the
+// contract's. Refused, writing nothing, for a sender who directs no company (NotAuthorised), a venue or
+// an item its market does not list (UnknownTarget), a port site not yet built (WrongVenue), a licensed
+// item, which only its venue sells (NotAuthorised), no totes or more than
+// market.consignmentCompanyTotes, the most one receipt holds (InvalidQuantity), a price below 1 or,
+// with its fee, past an account's (InvalidPrice), days below 1 or past market.forwardMostDays
+// (InvalidQuantity), a company already a side of procurement.maxOpenTenders contracts (LimitReached)
+// and too few credits for the margin (InsufficientFunds). Unaccepted by its due step, it lapses and the
+// margin returns.
+struct OfferForward
+{
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t price{0};
+	std::uint32_t days{0};
+	bool sell{true};
+};
+
+// A company takes the other side of an offered forward contract, its margin moving into the contract's.
+// Its totes, price and due step are the quote, refused InvalidPrice when any has moved. Refused for a
+// contract the world does not have (UnknownTarget), a sender who directs no company or wrote it
+// (NotAuthorised), one already accepted (Closed), a company at the limit OfferForward has
+// (LimitReached) and too few credits (InsufficientFunds).
+struct AcceptForward
+{
+	std::string forwardId;
+	std::uint64_t totes{0};
+	std::int64_t price{0};
+	std::uint64_t dueStep{0};
+};
+
+// Its writer withdraws a contract not yet accepted, its margin returned. Refused for one the world does
+// not have (UnknownTarget), another's (NotAuthorised) and one accepted (Closed).
+struct WithdrawForward
+{
+	std::string forwardId;
+};
+
+// The seller delivers a warehouse receipt it holds for exactly the contract's goods: both margins
+// return, the buyer pays the price and the venue's listing fee on it (Fee at market.listingFeeBps), the
+// seller is paid the price less the same fee, both fees to the venue's account, and the receipt passes
+// to the buyer, not offered, past the buyer's storage share if need be, so a buyer cannot fill its
+// share to refuse it. A buyer who cannot pay then defaults: the seller keeps the receipt and takes both
+// margins. Either way the contract ends. Refused, writing nothing, for a contract or a receipt the
+// world does not have (UnknownTarget), a sender who is not its seller or does not hold the receipt
+// (NotAuthorised), one not accepted (Closed), a receipt of other goods, venue or totes
+// (InvalidQuantity) and a credit past an account (InvalidQuantity). Undelivered by the end of its due
+// step, the seller defaults and the buyer takes both margins.
+struct DeliverForward
+{
+	std::string forwardId;
+	std::string warrantId;
+};
+
 // Takes the sender's company's resting order off the book and gives back what it reserves: one the
 // book does not hold (UnknownTarget) or someone else's (NotAuthorised) is refused.
 struct Cancel
@@ -200,6 +258,10 @@ inline constexpr std::string_view kIssueWarrant = "Manifest.Trade.IssueWarrant";
 inline constexpr std::string_view kOfferWarrant = "Manifest.Trade.OfferWarrant";
 inline constexpr std::string_view kBuyWarrant = "Manifest.Trade.BuyWarrant";
 inline constexpr std::string_view kCollectWarrant = "Manifest.Trade.CollectWarrant";
+inline constexpr std::string_view kOfferForward = "Manifest.Trade.OfferForward";
+inline constexpr std::string_view kAcceptForward = "Manifest.Trade.AcceptForward";
+inline constexpr std::string_view kWithdrawForward = "Manifest.Trade.WithdrawForward";
+inline constexpr std::string_view kDeliverForward = "Manifest.Trade.DeliverForward";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetMinimumWage = "Manifest.Trade.SetMinimumWage";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";

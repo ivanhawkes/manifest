@@ -810,6 +810,59 @@ TEST_CASE("Manifest console: a warehouse receipt issued, offered, bought by anot
 }
 
 
+TEST_CASE("Manifest console: a forward contract offered, accepted by another and delivered")
+{
+	const CompressedContent content;
+	ManifestConsole session{content.Path()};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	for (const std::string command :
+	     {"forward", "forward sell Bea VenueKaupangr ItemFurs 1 500", "forward fly Bea Forward1",
+	      "forward list", "forward sell Bea VenueKaupangr ItemFurs 1 500 0"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "forward list VenueKaupangr").text,
+	    "No forward contracts offered at VenueKaupangr.");
+	Execute(session, "forward sell Bea VenueKaupangr ItemFurs 1 500 2");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.OfferForward: Succeeded");
+	const std::string offered = Execute(session, "forward list VenueKaupangr").text;
+	MANIFEST_CHECK_CONTAINS(
+	    offered, "Forward1: Company2 sells 1 totes of ItemFurs at VenueKaupangr to any company for 500 "
+	             "credits by step ");
+	MANIFEST_CHECK_CONTAINS(offered, "margin 100, offered");
+
+	// Ada accepts it as listed, the due step hers to repeat.
+	constexpr std::string_view kBy = "by step ";
+	const std::size_t from = offered.find(kBy) + kBy.size();
+	const std::string due = offered.substr(from, offered.find(',', from) - from);
+	Execute(session, "forward accept Ada Forward1 1 500 " + due);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.AcceptForward: Succeeded");
+	Execute(session, "forward withdraw Bea Forward1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.WithdrawForward: Closed");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "margin 100, accepted");
+
+	// Bea buys the furs, gives them a receipt and delivers it.
+	Execute(
+	    session,
+	    "trade buy Bea VenueKaupangr ItemFurs 1 " +
+	        Reported(Execute(session, "observe Bea").text, "VenueKaupangr", "ItemFurs", "ask"));
+	Execute(session, "step");
+	Execute(session, "receipt issue Bea VenueKaupangr ItemFurs 1");
+	Execute(session, "step");
+	Execute(session, "forward deliver Bea Forward1 Warrant1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.DeliverForward: Succeeded");
+	const std::string delivered = Execute(session, "observe Ada").text;
+	CHECK(delivered.find("forward contracts:") == std::string::npos);
+	MANIFEST_CHECK_CONTAINS(
+	    delivered, "Warrant1: 1 totes of ItemFurs at VenueKaupangr, held by Company1");
+}
+
+
 TEST_CASE("Manifest console: a report of a market bought, read in place of the published one")
 {
 	const CompressedContent content;

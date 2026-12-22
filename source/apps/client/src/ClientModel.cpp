@@ -555,6 +555,18 @@ void RegisterTypes()
 		    .Field<&ReceiptRow::price>("price", kSaved)
 		    .Field<&ReceiptRow::own>("own", kSaved)
 		    .Field<&ReceiptRow::value>("value", kSaved);
+		RegisterType<ForwardRow>("Manifest.Client.ForwardRow")
+		    .Field<&ForwardRow::forwardId>("forwardId", kSaved)
+		    .Field<&ForwardRow::itemId>("itemId", kSaved)
+		    .Field<&ForwardRow::totes>("totes", kSaved)
+		    .Field<&ForwardRow::price>("price", kSaved)
+		    .Field<&ForwardRow::margin>("margin", kSaved)
+		    .Field<&ForwardRow::dueDay>("dueDay", kSaved)
+		    .Field<&ForwardRow::own>("own", kSaved)
+		    .Field<&ForwardRow::selling>("selling", kSaved)
+		    .Field<&ForwardRow::accepted>("accepted", kSaved)
+		    .Field<&ForwardRow::offersSale>("offersSale", kSaved)
+		    .Field<&ForwardRow::receiptId>("receiptId", kSaved);
 		RegisterType<FreightRow>("Manifest.Client.FreightRow")
 		    .Field<&FreightRow::freightId>("freightId", kSaved)
 		    .Field<&FreightRow::itemId>("itemId", kSaved)
@@ -615,6 +627,9 @@ void RegisterTypes()
 		    .Field<&Screen::expeditionServices>("expeditionServices", kSaved)
 		    .Field<&Screen::consignmentFee>("consignmentFee", kSaved)
 		    .Field<&Screen::receipts>("receipts", kSaved)
+		    .Field<&Screen::forwards>("forwards", kSaved)
+		    .Field<&Screen::forwardMarginPercent>("forwardMarginPercent", kSaved)
+		    .Field<&Screen::forwardMostDays>("forwardMostDays", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
@@ -855,6 +870,9 @@ void ClientModel::MakeScreen()
 	screen.expeditionServices = 0;
 	screen.consignmentFee = 0;
 	screen.receipts.clear();
+	screen.forwards.clear();
+	screen.forwardMarginPercent = 0;
+	screen.forwardMostDays = 0;
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.loose.clear();
@@ -1037,6 +1055,29 @@ void ClientModel::MakeScreen()
 			                good->askRaw,
 			                Content::UnitsPerTote(*pItem) * static_cast<double>(warrant.totes), true)
 			                .value_or(0);
+	}
+	if (pLoaded != nullptr)
+	{
+		screen.forwardMarginPercent = pLoaded->tuning.market.forwardMarginBps / kPercentBps;
+		screen.forwardMostDays = pLoaded->tuning.market.forwardMostDays;
+	}
+	for (const Query::ForwardView &view : m_snapshot.forwards)
+	{
+		const World::Forward &forward = view.forward;
+		if (screen.venueId.empty() || forward.venueId != screen.venueId)
+			continue;
+		ForwardRow &row = screen.forwards.emplace_back(
+		    view.forwardId, forward.itemId, forward.totes, forward.price, forward.margin,
+		    DayOf(forward.dueStep, step));
+		row.selling = forward.sellerId == company.companyId;
+		row.own = row.selling || forward.buyerId == company.companyId;
+		row.accepted = !forward.sellerId.empty() && !forward.buyerId.empty();
+		row.offersSale = !forward.sellerId.empty();
+		const auto receipt = std::ranges::find_if(
+		    screen.receipts, [&](const ReceiptRow &each)
+		    { return each.own && each.itemId == forward.itemId && each.totes == forward.totes; });
+		if (row.selling && row.accepted && receipt != screen.receipts.end())
+			row.receiptId = receipt->receiptId;
 	}
 	MakeOwned(step);
 	MakeFrontier(step);
@@ -1765,6 +1806,45 @@ Receipt ClientModel::CollectReceipt(const std::string &receiptId)
 	if (row == m_screen.receipts.end())
 		return Refuse(Result::UnknownTarget);
 	return Send(Trade::kCollectWarrant, Trade::kVersion, Trade::CollectWarrant{receiptId, row->totes});
+}
+
+
+Receipt ClientModel::OfferForward(
+    std::string itemId, std::uint64_t totes, std::int64_t price, std::uint32_t days, bool sell)
+{
+	if (m_screen.venueId.empty())
+		return Refuse(Result::NotDocked);
+	return Send(
+	    Trade::kOfferForward, Trade::kVersion,
+	    Trade::OfferForward{m_screen.venueId, std::move(itemId), totes, price, days, sell});
+}
+
+
+Receipt ClientModel::AcceptForward(const std::string &forwardId)
+{
+	const auto view = std::ranges::find(m_snapshot.forwards, forwardId, &Query::ForwardView::forwardId);
+	if (view == m_snapshot.forwards.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Trade::kAcceptForward, Trade::kVersion,
+	    Trade::AcceptForward{
+	        forwardId, view->forward.totes, view->forward.price, view->forward.dueStep});
+}
+
+
+Receipt ClientModel::WithdrawForward(const std::string &forwardId)
+{
+	return Send(Trade::kWithdrawForward, Trade::kVersion, Trade::WithdrawForward{forwardId});
+}
+
+
+Receipt ClientModel::DeliverForward(const std::string &forwardId)
+{
+	const auto row = std::ranges::find(m_screen.forwards, forwardId, &ForwardRow::forwardId);
+	if (row == m_screen.forwards.end() || row->receiptId.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Trade::kDeliverForward, Trade::kVersion, Trade::DeliverForward{forwardId, row->receiptId});
 }
 
 

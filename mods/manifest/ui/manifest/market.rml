@@ -8,7 +8,8 @@
      docked, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
      ask or sold at the best bid, a good's totes held there consigned at the best ask or given a warehouse
      receipt, and its totes loaded aboard or unloaded ashore; the receipts there, the company's offered at
-     their goods' value at the ask, withdrawn or collected, and others' offered there bought; the open tenders for goods delivered there; and each other venue's report,
+     their goods' value at the ask, withdrawn or collected, and others' offered there bought; the forward contracts there, offered from a form,
+     others' accepted, the company's withdrawn or delivered with a receipt for their goods; the open tenders for goods delivered there; and each other venue's report,
      its age and the price of buying a fresher one. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
@@ -113,6 +114,34 @@
 					</td>
 				</tr>
 			</table>
+			<h2>[[manifest.market.forwards]]</h2>
+			<p id="forwarding">[[manifest.market.forwarding]]</p>
+			<table data-if="screen.forwards.size > 0">
+				<tr data-for="forward, i : screen.forwards">
+					<td data-attr-id="'forward-' + i">{{forward.itemId}}</td>
+					<td class="number">{{forward.totes}} [[manifest.totes]]</td>
+					<td class="number" data-attr-id="'forward-price-' + i">[[manifest.market.forwardTerms]]</td>
+					<td data-attr-id="'forward-state-' + i"><span data-if="!forward.accepted && forward.offersSale">[[manifest.market.forwardSale]]</span><span data-if="!forward.accepted && !forward.offersSale">[[manifest.market.forwardWanted]]</span><span data-if="forward.accepted && forward.selling">[[manifest.market.forwardToDeliver]]</span><span data-if="forward.accepted && !forward.selling">[[manifest.market.forwardToPay]]</span></td>
+					<td>
+						<button data-attr-id="'accept-forward-' + i" data-if="!forward.own"
+						        data-event-click="acceptForward(forward.forwardId)">[[manifest.market.acceptForward]]</button>
+						<button data-attr-id="'withdraw-forward-' + i" data-if="forward.own && !forward.accepted"
+						        data-event-click="withdrawForward(forward.forwardId)">[[manifest.market.withdrawReceipt]]</button>
+						<button data-attr-id="'deliver-forward-' + i" data-if="forward.selling && forward.accepted" data-class-disabled="forward.receiptId == ''"
+						        data-event-click="deliverForward(forward.forwardId)">[[manifest.market.deliverForward]]</button>
+					</td>
+				</tr>
+			</table>
+			<p>[[manifest.market.good]]</p>
+			<input id="forward-item" type="text" data-attr-value="form_forwardItem" data-event-change="type('forwardItem', ev.value)"/>
+			<p>[[manifest.market.forwardTotes]]</p>
+			<input id="forward-totes" type="text" data-attr-value="form_forwardTotes" data-event-change="type('forwardTotes', ev.value)"/>
+			<p>[[manifest.market.forwardPrice]]</p>
+			<input id="forward-price" type="text" data-attr-value="form_forwardPrice" data-event-change="type('forwardPrice', ev.value)"/>
+			<p>[[manifest.market.forwardDays]]</p>
+			<input id="forward-days" type="text" data-attr-value="form_forwardDays" data-event-change="type('forwardDays', ev.value)"/>
+			<p><button id="offer-forward-sale" data-event-click="offerForward(true)">[[manifest.market.offerForwardSale]]</button>
+				<button id="offer-forward-purchase" data-event-click="offerForward(false)">[[manifest.market.offerForwardPurchase]]</button></p>
 		</div>
 		<h2>[[manifest.market.reports]]</h2>
 		<p id="report-price">[[manifest.market.reportPrice]]</p>

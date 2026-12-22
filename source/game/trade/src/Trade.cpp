@@ -1326,6 +1326,15 @@ Result WarrantOffered(
 }
 
 
+// The listing fee each side of a sale at the price pays, none where it passes the price or, with it, an
+// account.
+std::optional<std::int64_t> SaleFee(const Rules &rules, std::int64_t price)
+{
+	const std::optional<std::int64_t> fee = Fee(price, rules.feeBps);
+	return fee && *fee <= price && price <= Core::kMaxCredits - *fee ? fee : std::nullopt;
+}
+
+
 Result WarrantBought(SimWorld &world, const Rules &rules, const Actor &actor, const BuyWarrant &buy)
 {
 	entt::registry &registry = world.Registry();
@@ -1338,8 +1347,8 @@ Result WarrantBought(SimWorld &world, const Rules &rules, const Actor &actor, co
 		return Result::NotAuthorised;
 	if (warrant.price == 0 || warrant.price != buy.price || warrant.totes != buy.totes)
 		return Result::InvalidPrice;
-	const std::optional<std::int64_t> fee = Fee(warrant.price, rules.feeBps);
-	if (!fee || *fee > warrant.price || warrant.price > Core::kMaxCredits - *fee)
+	const std::optional<std::int64_t> fee = SaleFee(rules, warrant.price);
+	if (!fee)
 		return Result::InvalidPrice;
 	Ledger ledger{registry, rules.identities};
 	World::Account &account = ledger.Account(Kind::CompanyAccount, buyer);
@@ -1394,6 +1403,216 @@ Result WarrantCollected(
 	warrant.price = 0;
 	if (warrant.totes == 0)
 		rules.identities.Destroy(registry, rules.identities.Require(Kind::Warrant, collect.warrantId));
+	return Result::Succeeded;
+}
+
+
+// ─── Forward contracts (L21, D-192) ───
+
+// The contract by ID, none for one the world does not have.
+World::Forward *FindForward(entt::registry &registry, const Rules &rules, const std::string &forwardId)
+{
+	const entt::entity entity = rules.identities.Find(Kind::Forward, forwardId);
+	return entity == entt::null ? nullptr : &registry.get<World::Forward>(entity);
+}
+
+
+bool Accepted(const World::Forward &forward)
+{
+	return !forward.sellerId.empty() && !forward.buyerId.empty();
+}
+
+
+// Whether the company is a side of as many contracts as it may be, offered or accepted, which bounds
+// what a save and a view of them hold.
+bool AtForwardLimit(const entt::registry &registry, const Rules &rules, const std::string &companyId)
+{
+	std::uint32_t held = 0;
+	for (const auto [entity, forward] : registry.view<const World::Forward>().each())
+		held += forward.sellerId == companyId || forward.buyerId == companyId ? 1 : 0;
+	return held >= rules.pContent->tuning.procurement.maxOpenTenders;
+}
+
+
+// Logs what the contract moved in the company's account: its margins, or its price.
+void LogForward(
+    SimWorld &world, std::string_view what, const std::string &companyId, const World::Forward &forward,
+    std::int64_t credits)
+{
+	world.Events().Emit(
+	    World::Activity{
+	        .what = what,
+	        .companyId = companyId,
+	        .placeId = forward.venueId,
+	        .itemId = forward.itemId,
+	        .totes = forward.totes,
+	        .credits = credits});
+}
+
+
+constexpr std::string_view kMarginActivity = "forward-margin";
+
+
+// The contract and its margins' account gone, once the ledger that paid the margins out is committed.
+void EndForward(entt::registry &registry, const Rules &rules, const std::string &forwardId)
+{
+	rules.identities.Destroy(registry, rules.identities.Require(Kind::BondAccount, forwardId));
+	rules.identities.Destroy(registry, rules.identities.Require(Kind::Forward, forwardId));
+}
+
+
+Result ForwardOffered(
+    SimWorld &world, const Rules &rules, const Actor &actor, const OfferForward &offer)
+{
+	entt::registry &registry = world.Registry();
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty())
+		return Result::NotAuthorised;
+	const auto venue = rules.venues.find(offer.venueId);
+	if (venue == rules.venues.end() || !venue->second.goodIndex.contains(offer.itemId))
+		return Result::UnknownTarget;
+	const entt::entity broker = rules.identities.Find(Kind::Broker, offer.venueId);
+	if (broker == entt::null || registry.get<const World::Broker>(broker).operatorId.empty())
+		return Result::WrongVenue;
+	if (Licensed(*rules.pContent, offer.itemId))
+		return Result::NotAuthorised;
+	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
+	if (offer.totes == 0 || offer.totes > tuning.consignmentCompanyTotes || offer.days == 0 ||
+	    offer.days > tuning.forwardMostDays)
+		return Result::InvalidQuantity;
+	if (offer.price < 1 || !SaleFee(rules, offer.price))
+		return Result::InvalidPrice;
+	if (AtForwardLimit(registry, rules, company))
+		return Result::LimitReached;
+	const std::int64_t margin =
+	    Jettison::Math::MulDiv(
+	        offer.price, tuning.forwardMarginBps, Core::kWholeBps, Jettison::Math::Round::Up)
+	        .value();
+	Ledger ledger{registry, rules.identities};
+	World::Account &account = ledger.Account(Kind::CompanyAccount, company);
+	if (account.balance < margin)
+		return Result::InsufficientFunds;
+	account.balance -= margin;
+	ledger.Commit();
+	const std::string id = rules.identities.MustIssue(Kind::Forward);
+	const World::Forward &forward = registry.emplace<World::Forward>(
+	    rules.identities.MustCreate(registry, Kind::Forward, id), offer.sell ? company : std::string{},
+	    offer.sell ? std::string{} : company, offer.venueId, offer.itemId, offer.totes, offer.price,
+	    margin,
+	    World::LastStepOf(world.Clock().Step(), rules.daySteps) + (offer.days * rules.daySteps));
+	registry.emplace<World::Account>(
+	    rules.identities.MustCreate(registry, Kind::BondAccount, id), margin);
+	LogForward(world, kMarginActivity, company, forward, -margin);
+	return Result::Succeeded;
+}
+
+
+Result ForwardAccepted(
+    SimWorld &world, const Rules &rules, const Actor &actor, const AcceptForward &accept)
+{
+	entt::registry &registry = world.Registry();
+	World::Forward *pForward = FindForward(registry, rules, accept.forwardId);
+	if (!pForward)
+		return Result::UnknownTarget;
+	World::Forward &forward = *pForward;
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty() || company == forward.sellerId || company == forward.buyerId)
+		return Result::NotAuthorised;
+	if (Accepted(forward))
+		return Result::Closed;
+	if (forward.totes != accept.totes || forward.price != accept.price ||
+	    forward.dueStep != accept.dueStep)
+		return Result::InvalidPrice;
+	if (AtForwardLimit(registry, rules, company))
+		return Result::LimitReached;
+	Ledger ledger{registry, rules.identities};
+	World::Account &account = ledger.Account(Kind::CompanyAccount, company);
+	if (account.balance < forward.margin)
+		return Result::InsufficientFunds;
+	account.balance -= forward.margin;
+	if (!ledger.Credit(Kind::BondAccount, accept.forwardId, forward.margin))
+		return Result::InvalidPrice;
+	ledger.Commit();
+	(forward.sellerId.empty() ? forward.sellerId : forward.buyerId) = company;
+	LogForward(world, kMarginActivity, company, forward, -forward.margin);
+	return Result::Succeeded;
+}
+
+
+Result ForwardWithdrawn(
+    SimWorld &world, const Rules &rules, const Actor &actor, const WithdrawForward &withdraw)
+{
+	entt::registry &registry = world.Registry();
+	const World::Forward *pForward = FindForward(registry, rules, withdraw.forwardId);
+	if (!pForward)
+		return Result::UnknownTarget;
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty() || (company != pForward->sellerId && company != pForward->buyerId))
+		return Result::NotAuthorised;
+	if (Accepted(*pForward))
+		return Result::Closed;
+	Ledger ledger{registry, rules.identities};
+	if (!ledger.Credit(Kind::CompanyAccount, company, pForward->margin))
+		return Result::InvalidQuantity;
+	ledger.Commit();
+	LogForward(world, kMarginActivity, company, *pForward, pForward->margin);
+	EndForward(registry, rules, withdraw.forwardId);
+	return Result::Succeeded;
+}
+
+
+Result ForwardDelivered(
+    SimWorld &world, const Rules &rules, const Actor &actor, const DeliverForward &deliver)
+{
+	entt::registry &registry = world.Registry();
+	const World::Forward *pForward = FindForward(registry, rules, deliver.forwardId);
+	World::Warrant *pWarrant = FindWarrant(registry, rules, deliver.warrantId);
+	if (!pForward || !pWarrant)
+		return Result::UnknownTarget;
+	const World::Forward &forward = *pForward;
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty() || company != forward.sellerId || company != pWarrant->holderId)
+		return Result::NotAuthorised;
+	if (!Accepted(forward))
+		return Result::Closed;
+	if (pWarrant->venueId != forward.venueId || pWarrant->itemId != forward.itemId ||
+	    pWarrant->totes != forward.totes)
+		return Result::InvalidQuantity;
+	const std::optional<std::int64_t> fee = SaleFee(rules, forward.price);
+	if (!fee)
+		return Result::InvalidPrice;
+	Ledger ledger{registry, rules.identities};
+	World::Account &buyer = ledger.Account(Kind::CompanyAccount, forward.buyerId);
+	const std::int64_t due = forward.price + *fee;
+
+	// The buyer's own margin goes towards the price.
+	const bool paid = buyer.balance >= due - forward.margin;
+	if (paid)
+	{
+		buyer.balance -= due - forward.margin;
+		if (!ledger.Credit(Kind::CompanyAccount, company, forward.margin) ||
+		    !ledger.Credit(Kind::CompanyAccount, company, forward.price - *fee) ||
+		    !ledger.Credit(Kind::VenueAccount, forward.venueId, *fee) ||
+		    !ledger.Credit(Kind::VenueAccount, forward.venueId, *fee))
+			return Result::InvalidQuantity;
+	}
+	else if (
+	    !ledger.Credit(Kind::CompanyAccount, company, forward.margin) ||
+	    !ledger.Credit(Kind::CompanyAccount, company, forward.margin))
+		return Result::InvalidQuantity;
+	ledger.Commit();
+	if (paid)
+	{
+		pWarrant->holderId = forward.buyerId;
+		pWarrant->price = 0;
+		LogForward(world, kMarginActivity, forward.buyerId, forward, forward.margin);
+		LogForward(world, "forward", forward.buyerId, forward, -due);
+		LogForward(world, kMarginActivity, company, forward, forward.margin);
+		LogForward(world, "forward", company, forward, forward.price - *fee);
+	}
+	else
+		LogForward(world, kMarginActivity, company, forward, forward.margin * 2);
+	EndForward(registry, rules, deliver.forwardId);
 	return Result::Succeeded;
 }
 
@@ -3175,10 +3394,39 @@ void StoreWarrants(SimWorld &world, const Rules &rules)
 }
 
 
+// Ends each forward contract at its due step, in issue order (D-192): one no company accepted lapses,
+// its writer's margin returned, and one its seller has not delivered is in default, both margins the
+// buyer's.
+void SettleForwards(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t step = world.Clock().Step();
+	std::vector<std::string> ended;
+	Ledger ledger{registry, rules.identities};
+	for (const entt::entity entity : World::InIssuedOrder<World::Forward>(
+	         registry, Kind::Forward, [&](entt::entity each, const World::Forward &)
+	         { return registry.get<const World::Identity>(each).id; }))
+	{
+		const World::Forward &forward = registry.get<const World::Forward>(entity);
+		if (forward.dueStep > step)
+			continue;
+		const std::string &payee = forward.buyerId.empty() ? forward.sellerId : forward.buyerId;
+		const std::string &id = ended.emplace_back(registry.get<const World::Identity>(entity).id);
+		const std::int64_t held = ledger.Account(Kind::BondAccount, id).balance;
+		if (!ledger.Credit(Kind::CompanyAccount, payee, held))
+			throw std::overflow_error{std::format("forward contract {} cannot be settled", id)};
+		LogForward(world, kMarginActivity, payee, forward, held);
+	}
+	ledger.Commit();
+	for (const std::string &id : ended)
+		EndForward(registry, rules, id);
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
 // order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the strikes called and
-// the consignments' and the warehouse receipts' storage fees after them.
+// the consignments' and the warehouse receipts' storage fees and the forward contracts due after them.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -3197,6 +3445,7 @@ void Step(SimWorld &world, const Rules &rules)
 		Strike(world, rules);
 		Storage(world, rules);
 		StoreWarrants(world, rules);
+		SettleForwards(world, rules);
 	}
 }
 
@@ -3454,6 +3703,23 @@ void RegisterTypes()
 		RegisterType<CollectWarrant>("Manifest.Trade.CollectWarrant")
 		    .Field<&CollectWarrant::warrantId>("warrantId", kSaved)
 		    .Field<&CollectWarrant::totes>("totes", kSaved);
+		RegisterType<OfferForward>("Manifest.Trade.OfferForward")
+		    .Field<&OfferForward::venueId>("venueId", kSaved)
+		    .Field<&OfferForward::itemId>("itemId", kSaved)
+		    .Field<&OfferForward::totes>("totes", kSaved)
+		    .Field<&OfferForward::price>("price", kSaved)
+		    .Field<&OfferForward::days>("days", kSaved)
+		    .Field<&OfferForward::sell>("sell", kSaved);
+		RegisterType<AcceptForward>("Manifest.Trade.AcceptForward")
+		    .Field<&AcceptForward::forwardId>("forwardId", kSaved)
+		    .Field<&AcceptForward::totes>("totes", kSaved)
+		    .Field<&AcceptForward::price>("price", kSaved)
+		    .Field<&AcceptForward::dueStep>("dueStep", kSaved);
+		RegisterType<WithdrawForward>("Manifest.Trade.WithdrawForward")
+		    .Field<&WithdrawForward::forwardId>("forwardId", kSaved);
+		RegisterType<DeliverForward>("Manifest.Trade.DeliverForward")
+		    .Field<&DeliverForward::forwardId>("forwardId", kSaved)
+		    .Field<&DeliverForward::warrantId>("warrantId", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
@@ -3533,6 +3799,22 @@ void Register(
 	    std::string{kCollectWarrant}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const CollectWarrant &collect)
 	    { return WarrantCollected(on, *rules, actor, collect); });
+	requests.Register<OfferForward>(
+	    std::string{kOfferForward}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const OfferForward &offer)
+	    { return ForwardOffered(on, *rules, actor, offer); });
+	requests.Register<AcceptForward>(
+	    std::string{kAcceptForward}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const AcceptForward &accept)
+	    { return ForwardAccepted(on, *rules, actor, accept); });
+	requests.Register<WithdrawForward>(
+	    std::string{kWithdrawForward}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const WithdrawForward &withdraw)
+	    { return ForwardWithdrawn(on, *rules, actor, withdraw); });
+	requests.Register<DeliverForward>(
+	    std::string{kDeliverForward}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const DeliverForward &deliver)
+	    { return ForwardDelivered(on, *rules, actor, deliver); });
 	requests.Register<SetWageTax>(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)

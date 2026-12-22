@@ -393,6 +393,12 @@ market:
   # docked there reads it, in credits to the venue's account, to read it in place of a published one that is
   # staler. 500 is about a tote of furs, so it pays on a lucrative route and not for every glance.
   reportPrice: 500
+  # Forward contracts (L21, D-192; best guesses, for review): each side holds a fifth of the price as margin,
+  # which it forfeits to the other if it fails, so a promise broken costs about what a fifth's swing in the
+  # good's price would, enough to make a speculator think and not so much that a trader cannot afford
+  # one; and none is due more than 30 days ahead, about a month of the player's evenings.
+  forwardMarginBps: 2000
+  forwardMostDays: 30
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

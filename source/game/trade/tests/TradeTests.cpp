@@ -859,6 +859,235 @@ TEST_CASE("A save keeps a warehouse receipt, and refuses one held by no company 
 }
 
 
+namespace
+{
+// A forward contract at Phestos for furs, offered by the actor.
+Result Promised(
+    Hosted &hosted, const Actor &actor, std::uint64_t totes, std::int64_t price, std::uint32_t days,
+    bool sell)
+{
+	return Ran(
+	    hosted, actor, kOfferForward,
+	    OfferForward{std::string{kPhestos}, std::string{kFurs}, totes, price, days, sell});
+}
+
+
+const World::Forward *ForwardBy(const Hosted &hosted, const std::string &id)
+{
+	const entt::entity entity = hosted.identities.Find(Kind::Forward, id);
+	return entity == entt::null ? nullptr : &hosted.world.Registry().get<const World::Forward>(entity);
+}
+
+
+void SetBalance(Hosted &hosted, std::string_view company, std::int64_t credits)
+{
+	hosted.world.Registry()
+	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, std::string{company}))
+	    .balance = credits;
+}
+
+
+// The last step of the day after the first, which a contract of one day made on the first is due by.
+constexpr std::uint64_t kDue = 2 * kDay - 1;
+} // namespace
+
+
+TEST_CASE("A forward contract is delivered with a receipt, its price paid and both margins returned")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 4);
+	const std::int64_t credits = hosted.Credits();
+
+	// Bea need not hold the goods to promise them; a fifth of the price is her margin.
+	REQUIRE(Promised(hosted, kBea, 3, 1'000, 1, true) == Result::Succeeded);
+	const std::string id = "Forward1";
+	REQUIRE(ForwardBy(hosted, id));
+	CHECK(
+	    *ForwardBy(hosted, id) ==
+	    World::Forward{"CompanyB", "", "VenueKaupangr", "ItemFurs", 3, 1'000, 200, kDue});
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 - 200);
+	CHECK(hosted.Balance(Kind::BondAccount, id) == 200);
+
+	// Accepted only as it stands, and only by another company, once.
+	CHECK(
+	    Ran(hosted, kBea, kAcceptForward, AcceptForward{id, 3, 1'000, kDue}) == Result::NotAuthorised);
+	CHECK(Ran(hosted, kAda, kAcceptForward, AcceptForward{id, 3, 900, kDue}) == Result::InvalidPrice);
+	CHECK(Ran(hosted, kAda, kAcceptForward, AcceptForward{id, 2, 1'000, kDue}) == Result::InvalidPrice);
+	CHECK(
+	    Ran(hosted, kAda, kAcceptForward, AcceptForward{id, 3, 1'000, kDue + 1}) ==
+	    Result::InvalidPrice);
+	CHECK(
+	    Ran(hosted, kAda, kAcceptForward, AcceptForward{"Forward9", 3, 1'000, kDue}) ==
+	    Result::UnknownTarget);
+	REQUIRE(Ran(hosted, kAda, kAcceptForward, AcceptForward{id, 3, 1'000, kDue}) == Result::Succeeded);
+	CHECK(ForwardBy(hosted, id)->buyerId == "CompanyA");
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 200);
+	CHECK(hosted.Balance(Kind::BondAccount, id) == 400);
+	CHECK(Ran(hosted, kBea, kWithdrawForward, WithdrawForward{id}) == Result::Closed);
+
+	// Delivered by its seller alone, with a receipt it holds for exactly the goods.
+	REQUIRE(Issued(hosted, kBea, 1) == Result::Succeeded);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+	CHECK(Ran(hosted, kAda, kDeliverForward, DeliverForward{id, "Warrant2"}) == Result::NotAuthorised);
+	CHECK(
+	    Ran(hosted, kBea, kDeliverForward, DeliverForward{id, "Warrant1"}) == Result::InvalidQuantity);
+	CHECK(Ran(hosted, kBea, kDeliverForward, DeliverForward{id, "Warrant9"}) == Result::UnknownTarget);
+	CHECK(hosted.Credits() == credits);
+	const std::int64_t fee = *Fee(1'000, Trading().tuning.market.listingFeeBps);
+	(void)hosted.world.Events().Take();
+	REQUIRE(Ran(hosted, kBea, kDeliverForward, DeliverForward{id, "Warrant2"}) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - 1'000 - fee);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 + 1'000 - fee);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 2 * fee);
+	CHECK(hosted.Credits() == credits);
+	CHECK(Activities(hosted, "forward").size() == 2);
+	CHECK(
+	    HeldWarrant(hosted, "CompanyA")->second ==
+	    World::Warrant{"CompanyA", "VenueKaupangr", "ItemFurs", 3, 0});
+	CHECK_FALSE(ForwardBy(hosted, id));
+	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
+}
+
+
+TEST_CASE("A forward contract defaulted on is settled by its margins, and one unaccepted lapses")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	const std::int64_t credits = hosted.Credits();
+
+	SUBCASE("a seller who has not delivered by the due step")
+	{
+		REQUIRE(Promised(hosted, kAda, 3, 1'000, 1, false) == Result::Succeeded);
+		CHECK(ForwardBy(hosted, "Forward1")->buyerId == "CompanyA");
+		REQUIRE(
+		    Ran(hosted, kBea, kAcceptForward, AcceptForward{"Forward1", 3, 1'000, kDue}) ==
+		    Result::Succeeded);
+		Manifest::Host::ForwardTo(hosted.world, kDue);
+		CHECK(ForwardBy(hosted, "Forward1"));
+		Manifest::Host::ForwardTo(hosted.world, kDue + 1);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 + 200);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 - 200);
+	}
+	SUBCASE("a buyer who cannot pay on delivery")
+	{
+		REQUIRE(Promised(hosted, kBea, 3, 1'000, 1, true) == Result::Succeeded);
+		REQUIRE(
+		    Ran(hosted, kAda, kAcceptForward, AcceptForward{"Forward1", 3, 1'000, kDue}) ==
+		    Result::Succeeded);
+		REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+
+		// A credit short of the price and its fee, his margin counted towards them.
+		const std::int64_t fee = *Fee(1'000, Trading().tuning.market.listingFeeBps);
+		SetBalance(hosted, "CompanyA", 1'000 + fee - 200 - 1);
+		const std::int64_t left = hosted.Credits();
+		REQUIRE(
+		    Ran(hosted, kBea, kDeliverForward, DeliverForward{"Forward1", "Warrant1"}) ==
+		    Result::Succeeded);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 1'000 + fee - 200 - 1);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 + 200);
+		CHECK(HeldWarrant(hosted, "CompanyB"));
+		CHECK_FALSE(HeldWarrant(hosted, "CompanyA"));
+		CHECK(hosted.Credits() == left);
+		SetBalance(hosted, "CompanyA", 25'000 - 200);
+	}
+	SUBCASE("an offer no company accepted")
+	{
+		REQUIRE(Promised(hosted, kBea, 3, 1'000, 1, true) == Result::Succeeded);
+		Manifest::Host::ForwardTo(hosted.world, kDue + 1);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000);
+	}
+	SUBCASE("an offer withdrawn")
+	{
+		REQUIRE(Promised(hosted, kBea, 3, 1'000, 1, true) == Result::Succeeded);
+		CHECK(
+		    Ran(hosted, kAda, kWithdrawForward, WithdrawForward{"Forward1"}) == Result::NotAuthorised);
+		REQUIRE(Ran(hosted, kBea, kWithdrawForward, WithdrawForward{"Forward1"}) == Result::Succeeded);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000);
+	}
+	CHECK(hosted.Credits() == credits);
+	CHECK_FALSE(ForwardBy(hosted, "Forward1"));
+	CHECK(hosted.identities.Find(Kind::BondAccount, "Forward1") == entt::null);
+}
+
+
+TEST_CASE("A forward contract is refused past its bounds, and writes nothing")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	const Manifest::Content::MarketTuning &tuning = Trading().tuning.market;
+	const Business before = hosted.Now();
+	CHECK(Promised(hosted, kBea, 0, 1'000, 1, true) == Result::InvalidQuantity);
+	CHECK(
+	    Promised(hosted, kBea, tuning.consignmentCompanyTotes + 1, 1'000, 1, true) ==
+	    Result::InvalidQuantity);
+	CHECK(Promised(hosted, kBea, 1, 1'000, 0, true) == Result::InvalidQuantity);
+	CHECK(
+	    Promised(hosted, kBea, 1, 1'000, tuning.forwardMostDays + 1, true) == Result::InvalidQuantity);
+	CHECK(Promised(hosted, kBea, 1, 0, 1, true) == Result::InvalidPrice);
+	CHECK(
+	    Promised(hosted, kBea, 1, std::numeric_limits<std::int64_t>::max(), 1, true) ==
+	    Result::InvalidPrice);
+	CHECK(Promised(hosted, kBea, 1, 125'001, 1, true) == Result::InsufficientFunds);
+	CHECK(
+	    Ran(hosted, kBea, kOfferForward,
+	        OfferForward{std::string{kPhestos}, "ItemNowhere", 1, 1'000, 1, true}) ==
+	    Result::UnknownTarget);
+	CHECK(hosted.Now() == before);
+
+	// A company is a side of so many, whoever wrote them.
+	const std::uint32_t most = Trading().tuning.procurement.maxOpenTenders;
+	for (std::uint32_t each = 0; each < most; ++each)
+		REQUIRE(Promised(hosted, kBea, 1, 1, 1, true) == Result::Succeeded);
+	CHECK(Promised(hosted, kBea, 1, 1, 1, false) == Result::LimitReached);
+	REQUIRE(Promised(hosted, kAda, 1, 1, 1, false) == Result::Succeeded);
+	CHECK(
+	    Ran(hosted, kBea, kAcceptForward,
+	        AcceptForward{std::format("Forward{}", most + 1), 1, 1, kDue}) == Result::LimitReached);
+}
+
+
+TEST_CASE("A save keeps a forward contract, and refuses one whose margins are not held")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	REQUIRE(Promised(hosted, kBea, 3, 1'000, 1, true) == Result::Succeeded);
+	REQUIRE(
+	    Ran(hosted, kAda, kAcceptForward, AcceptForward{"Forward1", 3, 1'000, kDue}) ==
+	    Result::Succeeded);
+	Hosted loaded;
+	Unfunded(loaded);
+	loaded.world.Load(hosted.world.Save());
+	REQUIRE(ForwardBy(loaded, "Forward1"));
+	CHECK(*ForwardBy(loaded, "Forward1") == *ForwardBy(hosted, "Forward1"));
+	const auto broken = [&](std::string_view why)
+	{
+		CHECK_THROWS_WITH_AS(
+		    loaded.world.Load(hosted.world.Save()), doctest::Contains(std::string{why}.c_str()),
+		    Jettison::Serialise::FormatError);
+	};
+	entt::registry &registry = hosted.world.Registry();
+	auto &margins =
+	    registry.get<World::Account>(hosted.identities.Find(Kind::BondAccount, "Forward1")).balance;
+	margins = 399;
+	broken("holds other than its margins");
+	margins = 400;
+	auto &forward = registry.get<World::Forward>(hosted.identities.Find(Kind::Forward, "Forward1"));
+	forward.buyerId = "CompanyZ";
+	broken("is between companies");
+	forward.buyerId = forward.sellerId;
+	broken("names neither side or one company as both");
+	forward.buyerId = "CompanyA";
+
+	// Loaded, it goes on to the same default.
+	Manifest::Host::ForwardTo(hosted.world, kDue + 1);
+	Manifest::Host::ForwardTo(loaded.world, kDue + 1);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	CHECK(loaded.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 + 200);
+}
+
+
 TEST_CASE("A refused order writes nothing a trade would")
 {
 	Hosted hosted;
