@@ -554,6 +554,13 @@ struct MarketTuning
 	// Core::kWholeBps, and the most days ahead one is due, at least 1.
 	int forwardMarginBps{0};
 	std::uint32_t forwardMostDays{0};
+
+	// Auctions of seized goods (L24, D-193): the whole days one is open past the day it begins, at
+	// least 1; the least first bid, in basis points of the goods' base price, 1 to Core::kWholeBps; and
+	// how far each bid must pass the last, in basis points of it, 1 to Core::kWholeBps.
+	std::uint32_t auctionDays{0};
+	int auctionReserveBps{0};
+	int auctionRaiseBps{0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as

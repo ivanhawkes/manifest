@@ -473,6 +473,19 @@ std::string Describe(const Query::ForwardView &view)
 }
 
 
+// An auction of seized goods (L24): its goods, debtor, leading bid, least next and last step.
+std::string Describe(const Query::AuctionView &view)
+{
+	const World::Auction &auction = view.auction;
+	return std::format(
+	    "\n  {}: {} totes of {} at {}, seized from {}, {}, next bid at least {}, until step {}",
+	    view.auctionId, auction.totes, auction.itemId, auction.venueId, auction.debtorId,
+	    auction.bidderId.empty() ? std::string{"no bid"}
+	                             : std::format("{} bid by {}", auction.bid, auction.bidderId),
+	    auction.least, auction.endStep);
+}
+
+
 std::string Describe(const Query::FreightView &view)
 {
 	const World::Freight &freight = view.freight;
@@ -635,6 +648,10 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << "\nforward contracts:";
 	for (const Query::ForwardView &forward : snapshot.forwards)
 		view << Describe(forward);
+	if (!snapshot.auctions.empty())
+		view << "\nauctions:";
+	for (const Query::AuctionView &auction : snapshot.auctions)
+		view << Describe(auction);
 	if (!snapshot.regions.empty())
 		view << "\nregions:";
 	for (const Query::RegionView &region : snapshot.regions)
@@ -685,6 +702,18 @@ std::string DescribeForwardsAt(const Query::Snapshot &snapshot)
 	return offered.empty()
 	           ? std::format("No forward contracts offered at {}.", snapshot.tendersAt)
 	           : std::format("forward contracts offered at {}:{}", snapshot.tendersAt, offered);
+}
+
+
+// The auctions at the venue the snapshot's actor watches.
+std::string DescribeAuctionsAt(const Query::Snapshot &snapshot)
+{
+	std::string open;
+	for (const Query::AuctionView &view : snapshot.auctions)
+		if (view.auction.venueId == snapshot.tendersAt)
+			open += Describe(view);
+	return open.empty() ? std::format("No auctions at {}.", snapshot.tendersAt)
+	                    : std::format("auctions at {}:{}", snapshot.tendersAt, open);
 }
 
 
@@ -808,6 +837,14 @@ void ManifestConsole::RegisterCommands()
 	    "<contract> <receipt>), or, with no principal, lists the contracts offered at a venue (list "
 	    "<venue>); the principal only when not connected",
 	    2, 7, [this](Arguments arguments) { return CommandForward(arguments); });
+	RegisterCommand(
+	    "auction",
+	    "auction bid|list [principal] <operands>: queues a company's bid, in whole credits held until "
+	    "it "
+	    "is passed, for the goods of an auction (bid <auction> <credits>), or, with no principal, "
+	    "lists "
+	    "the auctions of seized goods at a venue (list <venue>); the principal only when not connected",
+	    2, 4, [this](Arguments arguments) { return CommandAuction(arguments); });
 	RegisterCommand(
 	    "provision",
 	    "provision <principal> <company name> [ship name]: queues a player's start, as the host, the "
@@ -1413,8 +1450,8 @@ std::string ManifestConsole::CommandObserve(Arguments arguments)
 
 std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing listing)
 {
-	constexpr std::array<std::string_view, 4> kListed{
-	    "tenders", "freight", "receipts offered", "forward contracts offered"};
+	constexpr std::array<std::string_view, 5> kListed{
+	    "tenders", "freight", "receipts offered", "forward contracts offered", "auctions"};
 	if (m_pRemote)
 	{
 		if (venueId.size() > Remote::kMaxVenueIdBytes)
@@ -1423,6 +1460,7 @@ std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing 
 		(listing == Listing::Freight    ? m_freightAwaited
 		 : listing == Listing::Receipts ? m_receiptsAwaited
 		 : listing == Listing::Forwards ? m_forwardsAwaited
+		 : listing == Listing::Auctions ? m_auctionsAwaited
 		                                : m_tendersAwaited) = true;
 		return std::format(
 		    "Asked the server for the {} at {}.", kListed[static_cast<std::size_t>(listing)], venueId);
@@ -1433,6 +1471,7 @@ std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing 
 	return listing == Listing::Freight    ? DescribeFreightAt(snapshot)
 	       : listing == Listing::Receipts ? DescribeReceiptsAt(snapshot)
 	       : listing == Listing::Forwards ? DescribeForwardsAt(snapshot)
+	       : listing == Listing::Auctions ? DescribeAuctionsAt(snapshot)
 	                                      : DescribeWatched(snapshot);
 }
 
@@ -1982,6 +2021,25 @@ std::string ManifestConsole::CommandForward(Arguments arguments)
 	}
 	throw std::runtime_error{
 	    std::format("expected sell, buy, accept, withdraw, deliver or list, got '{}'", verb)};
+}
+
+
+std::string ManifestConsole::CommandAuction(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	if (verb == "list")
+	{
+		if (arguments.size() != 2)
+			throw std::runtime_error{"usage: auction list <venue>"};
+		return CommandTenders(arguments[1], Listing::Auctions);
+	}
+	if (verb != "bid")
+		throw std::runtime_error{std::format("expected bid or list, got '{}'", verb)};
+	constexpr std::array<std::string_view, 2> kNames{"auction", "credits"};
+	const Arguments o = Operands(arguments, 1, "auction bid", kNames, 0);
+	return Queue(
+	    arguments, 1, Trade::kBidAuction, Trade::kVersion,
+	    Encode(Trade::BidAuction{o[0], ParseCredits(o[1])}, Trade::kVersion));
 }
 
 
@@ -2810,6 +2868,7 @@ std::string ManifestConsole::Abandon()
 	m_freightAwaited = false;
 	m_receiptsAwaited = false;
 	m_forwardsAwaited = false;
+	m_auctionsAwaited = false;
 	return dropped.empty() ? dropped : dropped + ".";
 }
 
@@ -2907,6 +2966,11 @@ std::vector<std::string> ManifestConsole::Poll()
 	{
 		lines.push_back(DescribeForwardsAt(*m_pRemote->Latest()));
 		m_forwardsAwaited = false;
+	}
+	if (m_auctionsAwaited && m_pRemote->Latest() && m_pRemote->Latest()->tendersAt == m_watched)
+	{
+		lines.push_back(DescribeAuctionsAt(*m_pRemote->Latest()));
+		m_auctionsAwaited = false;
 	}
 	if (!m_pRemote->Closed())
 		return lines;

@@ -103,6 +103,7 @@ sequenceDiagram
 | `trade consign` | `Manifest.Trade.Consign`, a [consignment](trading.md#consignment) |
 | `receipt issue`, `receipt offer`, `receipt buy`, `receipt collect` | `Manifest.Trade.IssueWarrant`, `OfferWarrant`, `BuyWarrant`, `CollectWarrant`, a [warehouse receipt](trading.md#warehouse-receipts) |
 | `forward sell`, `forward buy`, `forward accept`, `forward withdraw`, `forward deliver` | `Manifest.Trade.OfferForward`, `AcceptForward`, `WithdrawForward`, `DeliverForward`, a [forward contract](trading.md#forward-contracts) |
+| `auction bid` | `Manifest.Trade.BidAuction`, a bid at an [auction](trading.md#auctions) |
 | `cancel` | `Manifest.Trade.Cancel` |
 | `report` | `Manifest.Trade.BuyReport`, a venue's [market report](trading.md#market-observations) bought for the principal's company (`report [principal] <venue>`) |
 | `travel` | `Manifest.Travel.Travel` |
@@ -280,6 +281,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `cancel [principal] <order>` | Queues an order's cancel |
 | `receipt issue\|offer\|buy\|collect\|list [principal] <operands>` | Queues a [warehouse receipt](trading.md#warehouse-receipts) for goods held at a venue (`issue <venue> <item> <totes>`), an offer of one held for a price in credits, 0 to withdraw it (`offer <receipt> <price>`), a purchase of one offered (`buy <receipt> <totes> <price>`) or its goods collected (`collect <receipt> <totes>`); `list <venue>`, with no principal, lists those offered at a venue, and `observe` shows a player's under `receipts:` |
 | `forward sell\|buy\|accept\|withdraw\|deliver\|list [principal] <operands>` | Queues an offer of a [forward contract](trading.md#forward-contracts) to deliver goods at a venue, or to take them, within some days for a price in credits (`sell\|buy <venue> <item> <totes> <price> <days>`), the acceptance of one as offered (`accept <contract> <totes> <price> <due step>`), one's own withdrawn before it is accepted (`withdraw <contract>`) or a warehouse receipt delivered on one (`deliver <contract> <receipt>`); `list <venue>`, with no principal, lists those offered at a venue, and `observe` shows a player's under `forward contracts:` |
+| `auction bid\|list [principal] <operands>` | Queues a bid for the goods of an [auction](trading.md#auctions) (`bid <auction> <credits>`); `list <venue>`, with no principal, lists those at a venue, and `observe` shows those a player leads or whose goods were theirs under `auctions:` |
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace\|exchange [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold, or an oxygen tank's exchange at the station |
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |

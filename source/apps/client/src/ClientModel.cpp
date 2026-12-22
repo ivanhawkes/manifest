@@ -567,6 +567,15 @@ void RegisterTypes()
 		    .Field<&ForwardRow::accepted>("accepted", kSaved)
 		    .Field<&ForwardRow::offersSale>("offersSale", kSaved)
 		    .Field<&ForwardRow::receiptId>("receiptId", kSaved);
+		RegisterType<AuctionRow>("Manifest.Client.AuctionRow")
+		    .Field<&AuctionRow::auctionId>("auctionId", kSaved)
+		    .Field<&AuctionRow::itemId>("itemId", kSaved)
+		    .Field<&AuctionRow::totes>("totes", kSaved)
+		    .Field<&AuctionRow::bid>("bid", kSaved)
+		    .Field<&AuctionRow::least>("least", kSaved)
+		    .Field<&AuctionRow::endDay>("endDay", kSaved)
+		    .Field<&AuctionRow::leading>("leading", kSaved)
+		    .Field<&AuctionRow::own>("own", kSaved);
 		RegisterType<FreightRow>("Manifest.Client.FreightRow")
 		    .Field<&FreightRow::freightId>("freightId", kSaved)
 		    .Field<&FreightRow::itemId>("itemId", kSaved)
@@ -630,6 +639,7 @@ void RegisterTypes()
 		    .Field<&Screen::forwards>("forwards", kSaved)
 		    .Field<&Screen::forwardMarginPercent>("forwardMarginPercent", kSaved)
 		    .Field<&Screen::forwardMostDays>("forwardMostDays", kSaved)
+		    .Field<&Screen::auctions>("auctions", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
@@ -873,6 +883,7 @@ void ClientModel::MakeScreen()
 	screen.forwards.clear();
 	screen.forwardMarginPercent = 0;
 	screen.forwardMostDays = 0;
+	screen.auctions.clear();
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.loose.clear();
@@ -1078,6 +1089,15 @@ void ClientModel::MakeScreen()
 		    { return each.own && each.itemId == forward.itemId && each.totes == forward.totes; });
 		if (row.selling && row.accepted && receipt != screen.receipts.end())
 			row.receiptId = receipt->receiptId;
+	}
+	for (const Query::AuctionView &view : m_snapshot.auctions)
+	{
+		const World::Auction &auction = view.auction;
+		if (!screen.venueId.empty() && auction.venueId == screen.venueId)
+			screen.auctions.emplace_back(
+			    view.auctionId, auction.itemId, auction.totes, auction.bid, auction.least,
+			    DayOf(auction.endStep, step), auction.bidderId == company.companyId,
+			    auction.debtorId == company.companyId);
 	}
 	MakeOwned(step);
 	MakeFrontier(step);
@@ -1845,6 +1865,15 @@ Receipt ClientModel::DeliverForward(const std::string &forwardId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Trade::kDeliverForward, Trade::kVersion, Trade::DeliverForward{forwardId, row->receiptId});
+}
+
+
+Receipt ClientModel::BidAuction(const std::string &auctionId)
+{
+	const auto row = std::ranges::find(m_screen.auctions, auctionId, &AuctionRow::auctionId);
+	if (row == m_screen.auctions.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(Trade::kBidAuction, Trade::kVersion, Trade::BidAuction{auctionId, row->least});
 }
 
 

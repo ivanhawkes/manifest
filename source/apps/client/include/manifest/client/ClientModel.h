@@ -223,6 +223,23 @@ struct ForwardRow
 	bool operator==(const ForwardRow &) const = default;
 };
 
+// An auction of seized goods (L24, D-193) at the venue where the ship is docked: its leading bid, 0 for
+// none, and whether it is the company's (leading), the least the next may be, in whole credits, the
+// day it closes at the end of, and whether the goods were the company's (own).
+struct AuctionRow
+{
+	std::string auctionId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t bid{0};
+	std::int64_t least{0};
+	std::uint64_t endDay{0};
+	bool leading{false};
+	bool own{false};
+
+	bool operator==(const AuctionRow &) const = default;
+};
+
 // The market report of a venue the ship is not docked at that the player may buy a fresher one of (L20,
 // D-182), the market screen's: the report the player reads now, its age in whole simulation minutes,
 // and whether it is one the company bought.
@@ -582,6 +599,7 @@ struct Screen
 	std::vector<ForwardRow> forwards;
 	std::int64_t forwardMarginPercent{0};
 	std::uint32_t forwardMostDays{0};
+	std::vector<AuctionRow> auctions;
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
 
@@ -791,6 +809,9 @@ class ClientModel
 	Command::Receipt WithdrawForward(const std::string &forwardId);
 
 	Command::Receipt DeliverForward(const std::string &forwardId);
+
+	// The least an auction there takes next, bid (D-193).
+	Command::Receipt BidAuction(const std::string &auctionId);
 
 	// All the company holds of the good there moved aboard, or all the ship has of it ashore.
 	Command::Receipt Load(std::string_view itemId);

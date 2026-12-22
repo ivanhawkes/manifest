@@ -2032,7 +2032,9 @@ void Run(SimWorld &world, const Rules &rules)
 // As the day's last step ends, each ship whose arrears have stood the grace, in entity order, has its
 // cargo sold for them through its owner's commands (kSeizureSystem): lot by lot in hold order, a tote
 // at a time at the venue's live bids, until the proceeds cover what is owed or the bids run out, the
-// rest loaded back; then its company's account pays the arrears as far as it can.
+// rest loaded back; then its company's account pays the arrears as far as it can, and cargo enough to
+// cover what is left at the least bids goes to auction (Trade::AuctionSeized). What auctions already
+// under way promise is not seized for again.
 void Seize(SimWorld &world, const Rules &rules)
 {
 	const std::uint64_t now = world.Clock().Step();
@@ -2058,38 +2060,56 @@ void Seize(SimWorld &world, const Rules &rules)
 		    {Command::ActorKind::Principal,
 		     registry.get<const World::Company>(rules.identities.Require(Kind::Company, companyId))
 		         .principalId}};
-		const std::int64_t owed = registry.get<const World::Arrears>(ship).owed;
+		const auto claim = [&]
+		{
+			const auto *pArrears = registry.try_get<const World::Arrears>(ship);
+			return pArrears ? pArrears->owed - Trade::AuctionPledged(registry, context.shipId) : 0;
+		};
+
+		// The lot unloaded, take called with its totes to give up as many as it returns, and the rest
+		// loaded back.
+		const auto part = [&](const World::Lot &lot, const auto &take)
+		{
+			if (context.Act(
+			        Company::kUnload, Company::kVersion,
+			        Company::Move{context.shipId, venueId, lot.itemId, lot.totes}) != Result::Succeeded)
+				return;
+			const std::uint64_t gone = take(lot);
+			if (gone < lot.totes)
+				JETTISON_VERIFY(
+				    context.Act(
+				        Company::kLoad, Company::kVersion,
+				        Company::Move{context.shipId, venueId, lot.itemId, lot.totes - gone}) ==
+				    Result::Succeeded);
+			if (auto *pJob = registry.try_get<World::Job>(ship))
+				World::LeaveLot(*pJob, lot.itemId, gone);
+		};
+		const std::int64_t owed = claim();
 		const std::int64_t before = context.Balance();
 		const std::vector<World::Lot> lots = registry.get<const World::Cargo>(ship).lots;
 		for (const World::Lot &lot : lots)
 		{
 			if (context.Balance() - before >= owed)
 				break;
-			if (context.Act(
-			        Company::kUnload, Company::kVersion,
-			        Company::Move{context.shipId, venueId, lot.itemId, lot.totes}) != Result::Succeeded)
-				continue;
-			const std::uint64_t held = context.Available(venueId, lot.itemId);
-			std::uint64_t sold = 0;
-			while (sold < lot.totes && context.Balance() - before < owed)
-			{
-				// At the least a price can be, so the tote takes the best bid there is.
-				(void)context.Act(
-				    Trade::kPlace, Trade::kVersion,
-				    Trade::Place{venueId, lot.itemId, World::Side::Sell, 1, 1});
-				context.CancelRest(venueId, lot.itemId);
-				if (context.Available(venueId, lot.itemId) + sold == held)
-					break;
-				++sold;
-			}
-			if (sold < lot.totes)
-				JETTISON_VERIFY(
-				    context.Act(
-				        Company::kLoad, Company::kVersion,
-				        Company::Move{context.shipId, venueId, lot.itemId, lot.totes - sold}) ==
-				    Result::Succeeded);
-			if (auto *pJob = registry.try_get<World::Job>(ship))
-				World::LeaveLot(*pJob, lot.itemId, sold);
+			part(
+			    lot,
+			    [&](const World::Lot &aboard)
+			    {
+				    const std::uint64_t held = context.Available(venueId, aboard.itemId);
+				    std::uint64_t sold = 0;
+				    while (sold < aboard.totes && context.Balance() - before < owed)
+				    {
+					    // At the least a price can be, so the tote takes the best bid there is.
+					    (void)context.Act(
+					        Trade::kPlace, Trade::kVersion,
+					        Trade::Place{venueId, aboard.itemId, World::Side::Sell, 1, 1});
+					    context.CancelRest(venueId, aboard.itemId);
+					    if (context.Available(venueId, aboard.itemId) + sold == held)
+						    break;
+					    ++sold;
+				    }
+				    return sold;
+			    });
 		}
 
 		World::Arrears &arrears = registry.get<World::Arrears>(ship);
@@ -2112,6 +2132,20 @@ void Seize(SimWorld &world, const Rules &rules)
 		arrears.owed -= paid;
 		if (arrears.owed == 0)
 			registry.remove<World::Arrears>(ship);
+		const std::vector<World::Lot> unsold = registry.get<const World::Cargo>(ship).lots;
+		for (const World::Lot &lot : unsold)
+		{
+			if (claim() <= 0)
+				break;
+			part(
+			    lot,
+			    [&](const World::Lot &aboard)
+			    {
+				    return Trade::AuctionSeized(
+				        world, rules.identities, rules.content, context.shipId, aboard.itemId,
+				        aboard.totes, claim());
+			    });
+		}
 	}
 }
 

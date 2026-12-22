@@ -945,6 +945,19 @@ std::optional<std::string> Broken(const Forward &forward)
 }
 
 
+std::optional<std::string> Broken(const Auction &auction)
+{
+	if (auction.debtorId.empty() || auction.venueId.empty() || auction.itemId.empty() ||
+	    auction.totes == 0 || auction.totes > Core::kMaxWarehouseTotes || auction.owed < 0 ||
+	    auction.owed > Core::kMaxCredits || auction.bidderId.empty() != (auction.bid == 0) ||
+	    auction.bid < 0 || auction.bid > Core::kMaxCredits || auction.least <= auction.bid)
+		return "an auction names no debtor, venue or item, holds no totes or more than a warehouse, "
+		       "owes credits out of range, or has a bid with no bidder, or one not under the least "
+		       "next";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Bid &bid)
 {
 	if (bid.tenderId.empty() || bid.companyId.empty() || bid.total < 1 || bid.revision == 0)
@@ -1005,6 +1018,7 @@ void RegisterTypes()
 		    .Value<Kind::Freight>("Freight")
 		    .Value<Kind::Warrant>("Warrant")
 		    .Value<Kind::Forward>("Forward")
+		    .Value<Kind::Auction>("Auction")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1565,6 +1579,17 @@ void RegisterTypes()
 		    .Field<&Forward::price>("price", kSaved)
 		    .Field<&Forward::margin>("margin", kSaved)
 		    .Field<&Forward::dueStep>("dueStep", kSaved);
+		RegisterType<Auction>("Manifest.World.Auction")
+		    .Field<&Auction::debtorId>("debtorId", kSaved)
+		    .Field<&Auction::shipId>("shipId", kSaved)
+		    .Field<&Auction::venueId>("venueId", kSaved)
+		    .Field<&Auction::itemId>("itemId", kSaved)
+		    .Field<&Auction::totes>("totes", kSaved)
+		    .Field<&Auction::owed>("owed", kSaved)
+		    .Field<&Auction::bidderId>("bidderId", kSaved)
+		    .Field<&Auction::bid>("bid", kSaved)
+		    .Field<&Auction::least>("least", kSaved)
+		    .Field<&Auction::endStep>("endStep", kSaved);
 		RegisterType<Bid>("Manifest.World.Bid")
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)

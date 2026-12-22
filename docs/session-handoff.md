@@ -77,6 +77,9 @@ holds the queued Codex module reviews.
   a company buys a venue's market report (D-182), read in place of an older published one.
 - **Done 2026-12-13 (lane B, `l97-consignment-played`):** [L97](kanban/03-done/economy/p3-ft-l97-consignment-played.md),
   goods consigned from the console (`trade consign`) and the client's market screen. No pin moved.
+- **Done 2026-12-23 (lane B, `l24-auctions`):** [L24](kanban/03-done/economy/p4-ft-l24-auctions-of-seized-goods.md), auctions of seized
+  goods ([D-193](decision-ledger.md#d-193), best guesses for the user's review): unpaid storage and the seized cargo no
+  live bid takes, sold to the best open bid in three days, the debt paid first. Five pins moved, bytes alone.
 - **Done 2026-12-23 (lane B, `l21-forward-contracts`):** [L21](kanban/03-done/economy/p4-ft-l21-forward-contracts.md), forward contracts
   ([D-192](decision-ledger.md#d-192), best guesses for the user's review): offered to sell or buy, a fifth of the price
   as margin on each side, delivered by a warehouse receipt or settled by the margins. Five pins moved, bytes alone.

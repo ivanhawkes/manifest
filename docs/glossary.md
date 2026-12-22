@@ -67,6 +67,12 @@ ship may leave. See [stations](stations.md) and [seizure](#seizure).
 
 Fines a company could not pay are owed apart from these ([companies](companies.md#fines-owed)).
 
+### Auction
+
+An open sale of goods a venue took for unpaid storage or [arrears](#arrears) (`World::Auction`, "Auction<n>"): the best
+bid at its last day's end takes them by warehouse receipt, paying the debt first and the debtor the rest. See
+[trading: auctions](trading.md#auctions).
+
 ### Backup
 
 A copy of a world written with each [journal snapshot](#snapshot-journal) when the server names a
@@ -843,7 +849,8 @@ NPC traders. A host requires one (`--scenario trading` or `governance`). See [co
 
 The sale of a ship's cargo for its [arrears](#arrears) (`manifest.seizure`): once they have stood
 `charges.seizureGraceDays` (7), at the day's end the cargo is sold through its owner's commands at
-the venue's bids until the debt is covered. See [stations](stations.md).
+the venue's bids until the debt is covered, and what they do not take goes to [auction](#auction). See
+[stations](stations.md).
 
 ### Session
 

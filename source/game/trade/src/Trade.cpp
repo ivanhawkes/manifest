@@ -1617,6 +1617,99 @@ Result ForwardDelivered(
 }
 
 
+// ─── Auctions of seized goods (L24, D-193) ───
+
+// Logs what an auction moved in the company's account, or, as it begins, the goods taken.
+void LogAuction(
+    SimWorld &world, std::string_view what, const std::string &companyId, const World::Auction &auction,
+    std::int64_t credits)
+{
+	world.Events().Emit(
+	    World::Activity{
+	        .what = what,
+	        .companyId = companyId,
+	        .shipId = auction.shipId,
+	        .placeId = auction.venueId,
+	        .itemId = auction.itemId,
+	        .totes = auction.totes,
+	        .credits = credits});
+}
+
+
+constexpr std::string_view kBidActivity = "auction-bid";
+
+
+// The least first bid for totes of the item: market.auctionReserveBps of their base price rounded up,
+// at least a credit.
+std::int64_t Reserve(const Rules &rules, const std::string &itemId, std::uint64_t totes)
+{
+	const auto price = rules.basePrices.find(itemId);
+	const auto units = rules.unitsPerTote.find(itemId);
+	if (price == rules.basePrices.end() || units == rules.unitsPerTote.end())
+		return 1;
+	const std::int64_t value = Cost(price->second, units->second * static_cast<double>(totes), true)
+	                               .value_or(Core::kMaxCredits);
+	return std::max<std::int64_t>(
+	    1, Jettison::Math::MulDiv(
+	           value, rules.pContent->tuning.market.auctionReserveBps, Core::kWholeBps,
+	           Jettison::Math::Round::Up)
+	           .value());
+}
+
+
+// Opens the auction of goods taken already, its debtor, ship, venue, item, totes and debt given.
+void OpenAuction(SimWorld &world, const Rules &rules, World::Auction auction)
+{
+	entt::registry &registry = world.Registry();
+	auction.least = Reserve(rules, auction.itemId, auction.totes);
+	auction.endStep = World::LastStepOf(world.Clock().Step(), rules.daySteps) +
+	                  (rules.pContent->tuning.market.auctionDays * rules.daySteps);
+	const std::string id = rules.identities.MustIssue(Kind::Auction);
+	registry.emplace<World::Account>(rules.identities.MustCreate(registry, Kind::BondAccount, id));
+	LogAuction(world, "seized", auction.debtorId, auction, 0);
+	registry.emplace<World::Auction>(
+	    rules.identities.MustCreate(registry, Kind::Auction, id), std::move(auction));
+}
+
+
+Result AuctionBid(SimWorld &world, const Rules &rules, const Actor &actor, const BidAuction &bid)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity entity = rules.identities.Find(Kind::Auction, bid.auctionId);
+	if (entity == entt::null)
+		return Result::UnknownTarget;
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty())
+		return Result::NotAuthorised;
+	World::Auction &auction = registry.get<World::Auction>(entity);
+	if (bid.bid < auction.least)
+		return Result::InvalidPrice;
+	const std::int64_t raise = Jettison::Math::MulDiv(
+	                               bid.bid, rules.pContent->tuning.market.auctionRaiseBps,
+	                               Core::kWholeBps, Jettison::Math::Round::Up)
+	                               .value();
+	if (raise > Core::kMaxCredits - bid.bid)
+		return Result::InvalidPrice;
+	Ledger ledger{registry, rules.identities};
+	if (!auction.bidderId.empty() &&
+	    !ledger.Credit(Kind::CompanyAccount, auction.bidderId, auction.bid))
+		return Result::InvalidQuantity;
+	World::Account &account = ledger.Account(Kind::CompanyAccount, company);
+	if (account.balance < bid.bid)
+		return Result::InsufficientFunds;
+	account.balance -= bid.bid;
+	ledger.Account(Kind::BondAccount, bid.auctionId).balance = bid.bid;
+	ledger.Commit();
+	if (!auction.bidderId.empty())
+		LogAuction(world, kBidActivity, auction.bidderId, auction, auction.bid);
+	auction.bidderId = company;
+	auction.bid = bid.bid;
+	auction.least = bid.bid + raise;
+	LogAuction(world, kBidActivity, company, auction, -auction.bid);
+	return Result::Succeeded;
+}
+
+
 // Retires the orders in placement order, in one ledger. Their refunds were escrowed, so one that
 // cannot be paid is an invariant breach.
 void RetireAll(
@@ -3303,7 +3396,7 @@ void Upkeep(SimWorld &world, const Rules &rules)
 
 // The day's storage fee on each consigned listing, in placement order: its remaining totes at
 // market.consignmentFeePerToteDay, from its owner's account to the venue's. A listing whose owner
-// cannot pay is withdrawn, its totes back with the owner as available (D-171), the fee not taken.
+// cannot pay ends, its totes put to auction for the fee (D-193).
 void Storage(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Storage");
@@ -3318,6 +3411,7 @@ void Storage(SimWorld &world, const Rules &rules)
 	Ledger ledger{registry, rules.identities};
 	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
 	std::vector<World::Activity> paid;
+	std::vector<World::Auction> seized;
 	for (const auto &[sequence, entity] : listed)
 	{
 		World::Order &order = ledger.Order(entity);
@@ -3335,19 +3429,28 @@ void Storage(SimWorld &world, const Rules &rules)
 			     .totes = order.remaining,
 			     .credits = -*due});
 		}
-		else if (!Retire(ledger, entity, order))
-			throw std::overflow_error{std::format("order {} cannot be withdrawn", sequence)};
+		else
+		{
+			World::Auction &auction = seized.emplace_back(
+			    order.ownerId, std::string{}, order.venueId, order.itemId, order.remaining,
+			    due.value_or(0));
+			if (!Retire(ledger, entity, order))
+				throw std::overflow_error{std::format("order {} cannot be withdrawn", sequence)};
+			ledger.Holding(Kind::Company, auction.debtorId, auction.venueId, auction.itemId)
+			    .available -= auction.totes;
+		}
 	}
 	ledger.Commit();
 	for (World::Activity &activity : paid)
 		world.Events().Emit(std::move(activity));
+	for (World::Auction &auction : seized)
+		OpenAuction(world, rules, std::move(auction));
 }
 
 
 // The day's storage fee on each warehouse receipt, in issue order (D-191): its totes at
-// market.consignmentFeePerToteDay, from its holder's account to the venue's, as a listing's. A holder
-// who cannot pay has as many of its totes collected into its holding there as the holding has room for,
-// the receipt ending with its last, and nothing taken.
+// market.consignmentFeePerToteDay, from its holder's account to the venue's, as a listing's. A receipt
+// whose holder cannot pay ends, its totes put to auction for the fee (D-193).
 void StoreWarrants(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -3359,9 +3462,10 @@ void StoreWarrants(SimWorld &world, const Rules &rules)
 	Ledger ledger{registry, rules.identities};
 	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
 	std::vector<World::Activity> paid;
+	std::vector<World::Auction> seized;
 	for (const entt::entity entity : warrants)
 	{
-		World::Warrant &warrant = registry.get<World::Warrant>(entity);
+		const World::Warrant &warrant = registry.get<const World::Warrant>(entity);
 		const auto due = Jettison::Math::MulDiv(
 		    fee, static_cast<std::int64_t>(warrant.totes), 1, Jettison::Math::Round::Down);
 		World::Account &holder = ledger.Account(Kind::CompanyAccount, warrant.holderId);
@@ -3377,20 +3481,16 @@ void StoreWarrants(SimWorld &world, const Rules &rules)
 			     .credits = -*due});
 			continue;
 		}
-		World::Holding &holding =
-		    ledger.Holding(Kind::Company, warrant.holderId, warrant.venueId, warrant.itemId);
-		const std::uint64_t warehoused = holding.available + holding.reserved;
-		const std::uint64_t collected = std::min(
-		    warrant.totes, Core::kMaxWarehouseTotes - std::min(warehoused, Core::kMaxWarehouseTotes));
-		holding.available += collected;
-		warrant.totes -= collected;
-		warrant.price = 0;
-		if (warrant.totes == 0)
-			rules.identities.Destroy(registry, entity);
+		seized.emplace_back(
+		    warrant.holderId, std::string{}, warrant.venueId, warrant.itemId, warrant.totes,
+		    due.value_or(0));
+		rules.identities.Destroy(registry, entity);
 	}
 	ledger.Commit();
 	for (World::Activity &activity : paid)
 		world.Events().Emit(std::move(activity));
+	for (World::Auction &auction : seized)
+		OpenAuction(world, rules, std::move(auction));
 }
 
 
@@ -3423,10 +3523,63 @@ void SettleForwards(SimWorld &world, const Rules &rules)
 }
 
 
+// Closes each auction at its end step, in issue order (D-193). The leading bid pays the venue the debt
+// the goods were taken for, the storage fee or what the ship still owes there, and the debtor the rest;
+// the goods pass by warehouse receipt to the bidder, or back to the debtor when nobody bid.
+void SettleAuctions(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const std::uint64_t step = world.Clock().Step();
+	for (const entt::entity entity : World::InIssuedOrder<World::Auction>(
+	         registry, Kind::Auction, [&](entt::entity each, const World::Auction &)
+	         { return registry.get<const World::Identity>(each).id; }))
+	{
+		if (registry.get<const World::Auction>(entity).endStep > step)
+			continue;
+		const World::Auction auction = registry.get<const World::Auction>(entity);
+		const std::string id = registry.get<const World::Identity>(entity).id;
+		const entt::entity ship = auction.shipId.empty()
+		                              ? entt::entity{entt::null}
+		                              : rules.identities.Find(Kind::Ship, auction.shipId);
+		World::Arrears *pArrears = nullptr;
+		if (ship != entt::null)
+			if (const auto &record = registry.get<const World::Ship>(ship);
+			    record.dockedAt == auction.venueId && record.companyId == auction.debtorId)
+				pArrears = registry.try_get<World::Arrears>(ship);
+		const std::int64_t paid = std::min(auction.bid, pArrears ? pArrears->owed : auction.owed);
+		Ledger ledger{registry, rules.identities};
+		if (!ledger.Credit(Kind::VenueAccount, auction.venueId, paid) ||
+		    !ledger.Credit(Kind::CompanyAccount, auction.debtorId, auction.bid - paid))
+			throw std::overflow_error{std::format("auction {} cannot be settled", id)};
+		ledger.Commit();
+		if (pArrears)
+		{
+			pArrears->owed -= paid;
+			if (pArrears->owed == 0)
+				registry.remove<World::Arrears>(ship);
+		}
+		if (auction.bid > 0)
+			LogAuction(world, "auction", auction.debtorId, auction, auction.bid);
+		if (paid > 0)
+			LogAuction(
+			    world, auction.shipId.empty() ? "storage" : "arrears", auction.debtorId, auction,
+			    -paid);
+		rules.identities.Destroy(registry, rules.identities.Require(Kind::BondAccount, id));
+		rules.identities.Destroy(registry, entity);
+		registry.emplace<World::Warrant>(
+		    rules.identities.MustCreate(
+		        registry, Kind::Warrant, rules.identities.MustIssue(Kind::Warrant)),
+		    auction.bidderId.empty() ? auction.debtorId : auction.bidderId, auction.venueId,
+		    auction.itemId, auction.totes);
+	}
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
 // order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the strikes called and
-// the consignments' and the warehouse receipts' storage fees and the forward contracts due after them.
+// the consignments' and the warehouse receipts' storage fees and the forward contracts due and the
+// auctions closing after them.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -3446,6 +3599,7 @@ void Step(SimWorld &world, const Rules &rules)
 		Storage(world, rules);
 		StoreWarrants(world, rules);
 		SettleForwards(world, rules);
+		SettleAuctions(world, rules);
 	}
 }
 
@@ -3720,6 +3874,9 @@ void RegisterTypes()
 		RegisterType<DeliverForward>("Manifest.Trade.DeliverForward")
 		    .Field<&DeliverForward::forwardId>("forwardId", kSaved)
 		    .Field<&DeliverForward::warrantId>("warrantId", kSaved);
+		RegisterType<BidAuction>("Manifest.Trade.BidAuction")
+		    .Field<&BidAuction::auctionId>("auctionId", kSaved)
+		    .Field<&BidAuction::bid>("bid", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
@@ -3815,6 +3972,10 @@ void Register(
 	    std::string{kDeliverForward}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const DeliverForward &deliver)
 	    { return ForwardDelivered(on, *rules, actor, deliver); });
+	requests.Register<BidAuction>(
+	    std::string{kBidAuction}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const BidAuction &bid)
+	    { return AuctionBid(on, *rules, actor, bid); });
 	requests.Register<SetWageTax>(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)
@@ -3895,6 +4056,39 @@ bool Licensed(const Content::ContentSet &content, std::string_view itemId)
 {
 	const Core::ItemNode *pItem = Content::FindItem(content, itemId);
 	return pItem != nullptr && pItem->licensed;
+}
+
+
+std::int64_t AuctionPledged(const entt::registry &registry, std::string_view shipId)
+{
+	std::int64_t pledged = 0;
+	for (const auto [entity, auction] : registry.view<const World::Auction>().each())
+		if (auction.shipId == shipId)
+			pledged =
+			    Jettison::Math::SaturatingAdd(pledged, auction.bid > 0 ? auction.bid : auction.least);
+	return pledged;
+}
+
+
+std::uint64_t AuctionSeized(
+    SimWorld &world, World::Identities &identities, const Content::ContentSet &content,
+    const std::string &shipId, const std::string &itemId, std::uint64_t totes, std::int64_t claim)
+{
+	entt::registry &registry = world.Registry();
+	if (claim <= 0 || Licensed(content, itemId))
+		return 0;
+	const World::Ship ship = registry.get<const World::Ship>(identities.Require(Kind::Ship, shipId));
+	const auto rules = RulesOf(world, identities, content);
+	Ledger ledger{registry, identities};
+	World::Holding &holding = ledger.Holding(Kind::Company, ship.companyId, ship.dockedAt, itemId);
+	const auto needed = static_cast<std::uint64_t>((claim - 1) / Reserve(*rules, itemId, 1)) + 1;
+	const std::uint64_t taken = std::min({totes, holding.available, needed});
+	if (taken == 0)
+		return 0;
+	holding.available -= taken;
+	ledger.Commit();
+	OpenAuction(world, *rules, {ship.companyId, shipId, ship.dockedAt, itemId, taken});
+	return taken;
 }
 
 

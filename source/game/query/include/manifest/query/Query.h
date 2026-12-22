@@ -141,6 +141,15 @@ struct ForwardView
 	bool operator==(const ForwardView &) const = default;
 };
 
+// An auction of seized goods (L24, D-193), its leading bid and bidder in the open.
+struct AuctionView
+{
+	std::string auctionId;
+	World::Auction auction;
+
+	bool operator==(const AuctionView &) const = default;
+};
+
 // A region's project as its governor sees it (D-110): its phase, work and place in the queue, and what
 // it holds, by (venue, item).
 struct ProjectView
@@ -336,6 +345,10 @@ struct Snapshot
 	// By issue order: the forward contracts offered at tendersAt and those the actor's companies are a
 	// side of.
 	std::vector<ForwardView> forwards{};
+
+	// By issue order: the auctions at tendersAt and those the actor's companies are the debtor of or
+	// lead.
+	std::vector<AuctionView> auctions{};
 
 	// Every region, by ID.
 	std::vector<RegionView> regions{};

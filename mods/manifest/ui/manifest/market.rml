@@ -9,7 +9,7 @@
      ask or sold at the best bid, a good's totes held there consigned at the best ask or given a warehouse
      receipt, and its totes loaded aboard or unloaded ashore; the receipts there, the company's offered at
      their goods' value at the ask, withdrawn or collected, and others' offered there bought; the forward contracts there, offered from a form,
-     others' accepted, the company's withdrawn or delivered with a receipt for their goods; the open tenders for goods delivered there; and each other venue's report,
+     others' accepted, the company's withdrawn or delivered with a receipt for their goods; the auctions of seized goods there, each bid on at the least it takes; the open tenders for goods delivered there; and each other venue's report,
      its age and the price of buying a fresher one. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
@@ -142,6 +142,20 @@
 			<input id="forward-days" type="text" data-attr-value="form_forwardDays" data-event-change="type('forwardDays', ev.value)"/>
 			<p><button id="offer-forward-sale" data-event-click="offerForward(true)">[[manifest.market.offerForwardSale]]</button>
 				<button id="offer-forward-purchase" data-event-click="offerForward(false)">[[manifest.market.offerForwardPurchase]]</button></p>
+			<div data-if="screen.auctions.size > 0">
+				<h2>[[manifest.market.auctions]]</h2>
+				<p id="auctioning">[[manifest.market.auctioning]]</p>
+				<table>
+					<tr data-for="auction, i : screen.auctions">
+						<td data-attr-id="'auction-' + i">{{auction.itemId}}</td>
+						<td class="number">{{auction.totes}} [[manifest.totes]]</td>
+						<td class="number" data-attr-id="'auction-end-' + i">[[manifest.market.auctionEnds]]</td>
+						<td data-attr-id="'auction-state-' + i"><span data-if="auction.bid == 0">[[manifest.market.auctionNoBid]]</span><span data-if="auction.bid > 0">[[manifest.market.auctionBid]]</span><span data-if="auction.leading"> [[manifest.market.auctionLeading]]</span><span data-if="auction.own"> [[manifest.market.auctionOwn]]</span></td>
+						<td><button data-attr-id="'bid-auction-' + i" data-if="!auction.leading"
+							        data-event-click="bidAuction(auction.auctionId)">[[manifest.market.bidAuction]]</button></td>
+					</tr>
+				</table>
+			</div>
 		</div>
 		<h2>[[manifest.market.reports]]</h2>
 		<p id="report-price">[[manifest.market.reportPrice]]</p>

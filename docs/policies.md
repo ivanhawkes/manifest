@@ -306,7 +306,7 @@ admits no client as an NPC principal, whatever the token file holds
 
 ### Seizure
 
-The policy module also holds `manifest.seizure`, which sells a ship's cargo for unpaid berth
+The policy module also holds `manifest.seizure`, which sells a ship's cargo, or auctions it, for unpaid berth
 fees once its [arrears](glossary.md#arrears) have stood `charges.seizureGraceDays`. It runs on
 each day's last step through the owner's commands, as the job does, and seized totes leave the
 job's lot. The rule belongs to [stations](stations.md), with [seizure](glossary.md#seizure).

@@ -402,7 +402,7 @@ stateDiagram-v2
     Owing --> Paid: paid in full, by the hour's fee or on leaving
     Owing --> Seized: owed for seizureGraceDays
     Seized --> Paid: proceeds and account cover it
-    Seized --> Owing: still short
+    Seized --> Owing: still short, cargo at auction
 ```
 
 The state diagram shows a docked ship's debt to its venue.
@@ -419,6 +419,9 @@ The state diagram shows a docked ship's debt to its venue.
   hold order, a tote at a time at the venue's best live bid, until the proceeds cover what is
   owed or the bids run out. Opened life-support totes are kept. The totes not sold are loaded back.
   The company's account then pays what it can of the arrears.
+- **Auction.** Cargo enough to cover what is still owed, at the least first bids, then goes to
+  [auction](trading.md#auctions) (`Trade::AuctionSeized`), which pays the arrears as it closes and the
+  company what is over. What auctions under way promise is not seized for again the next day.
 
 A ship's standing job feels the same rules: seized totes leave its [lot](glossary.md#lot) with
 their shares of its cost and charges, and a job left with no lot chooses again
@@ -574,7 +577,6 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
   [ships plan](ships-plan.md).
 - Consignment storage fees ([D-171](decision-ledger.md#d-171)) are charged to the owner's account by the economy, not as a lot's charges; tolls
   with gates, [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/03-done/space/p3-ft-l35-moongates.md).
-- Auctions of seized cargo: [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
 - Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate
   services, and storage would need collection terms a later ban cannot remove: consignment storage
   ([D-171](decision-ledger.md#d-171)) lists goods at any market, with no booking. Their windows are fixed by the

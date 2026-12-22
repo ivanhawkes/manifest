@@ -125,7 +125,8 @@ NPC traders](policies.md).
 | Freight contracts | In | [D-174](decision-ledger.md#d-174), [trading](trading.md#freight-contracts) |
 | Warehouse receipts | In | [D-191](decision-ledger.md#d-191), [trading](trading.md#warehouse-receipts) |
 | Forward contracts | In | [D-192](decision-ledger.md#d-192), [trading](trading.md#forward-contracts) |
-| Loans, auctions, escrow | Planned, [L22](kanban/01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md), [L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md), [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
+| Auctions of seized goods | In | [D-193](decision-ledger.md#d-193), [trading](trading.md#auctions) |
+| Loans, escrow | Planned, [L22](kanban/01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md), [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
 | Cargo insurance | Planned, [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md) | Needs a way to lose cargo first, so it follows combat and piracy |
 | Options and futures | Planned, [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md) | A stretch goal ([D-073](decision-ledger.md#d-073)) |
 | Cases for high-value goods | Planned, [L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md) | |

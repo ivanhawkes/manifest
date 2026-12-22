@@ -1022,6 +1022,90 @@ TEST_CASE("The market screen offers, accepts and delivers forward contracts")
 }
 
 
+// The market screen's auctions (L24): none shown until goods are seized there, then another's bid on at
+// the least it takes, its terms in each language, and won by receipt.
+TEST_CASE("The market screen bids for goods seized from another player")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const auto &identities = Manifest::Host::HostedServices(*session).identities;
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	Manifest::Client::ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	const auto beaDoes = [&](const Manifest::Command::Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Manifest::Command::Receipt::Status::Queued);
+		world.Step();
+		bea.Refresh();
+		REQUIRE(bea.LastResult() == Manifest::Command::Result::Succeeded);
+	};
+	beaDoes(bea.Provision("Bea", "Bea Co", "Wren"));
+	beaDoes(bea.Buy("ItemFurs"));
+	beaDoes(bea.IssueReceipt("ItemFurs"));
+	game.Show(ClientGame::kMarket);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+	const auto &view = game.Model()->View();
+	CHECK(view.auctions.empty());
+
+	// Bea's account emptied, her receipt is seized as the day ends.
+	world.Registry()
+	    .get<Manifest::World::Account>(
+	        identities.Require(Manifest::World::Kind::CompanyAccount, "Company2"))
+	    .balance = 0;
+	Manifest::Host::ForwardTo(world, std::uint64_t{60} * 86'400);
+	redraw();
+	REQUIRE(view.auctions.size() == 1);
+	CHECK(view.auctions.front().bid == 0);
+	CHECK_FALSE(view.auctions.front().leading);
+	CHECK_FALSE(view.auctions.front().own);
+	bea.Refresh();
+	REQUIRE(bea.View().auctions.size() == 1);
+	CHECK(bea.View().auctions.front().own);
+	const std::int64_t least = view.auctions.front().least;
+	REQUIRE(game.Press("bid-auction-0"));
+	redraw();
+	CHECK(ui.ElementText(market, "status") == "Done.");
+	CHECK(view.auctions.front().bid == least);
+	CHECK(view.auctions.front().leading);
+	for (const auto &[language, day] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "jour"},
+	      {"de", "Tag"},
+	      {"ja", "日目"},
+	      {"en", "day"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		game.Show(ClientGame::kMarket);
+		ui.Update(0.0);
+		CHECK(ui.ElementText(market, "auction-end-0").find(day) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+
+	// Closed, the goods are the player's.
+	Manifest::Host::ForwardTo(world, 4 * std::uint64_t{60} * 86'400);
+	redraw();
+	CHECK(view.auctions.empty());
+	REQUIRE(view.receipts.size() == 1);
+	CHECK(view.receipts.front().own);
+}
+
+
 // The controls screen's table of inputs, in every language: a cell pressed listens, the input fed is
 // its control's from then on, Escape gives it up, and each is put back to its defaults.
 TEST_CASE("The controls screen lists each control's inputs and remaps one by pressing the new input")

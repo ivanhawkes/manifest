@@ -1468,11 +1468,11 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	stepped.world.Step();
 	CHECK(stepped.world.Save() == forwarded.world.Save());
 
-	// Owing more than the bids take: every level of the furs, then of the soap, the rest loaded back
-	// and the proceeds paid, the rest still owed. The job's three totes of the furs go, and with no
-	// lot it chooses again.
+	// Owing more than the bids take: every level of the furs, then of the soap, and the proceeds paid;
+	// then as many furs to auction as cover the rest at the least bid, what is over loaded back. The
+	// job's three totes of the furs go, and with no lot it chooses again.
 	Hosted unpaid{content};
-	owing(unpaid, 100'000, {{"ItemFurs", 150}, {"ItemSoap", 10}});
+	owing(unpaid, 80'000, {{"ItemFurs", 150}, {"ItemSoap", 10}});
 	unpaid.Job().totes = 3;
 	unpaid.Job().cost = 300;
 	unpaid.PassTo(2 * day - 1);
@@ -1487,7 +1487,12 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	unpaid.PassTo(2 * day);
 	const std::vector<World::Lot> left = lots(unpaid);
 	REQUIRE(left.size() == 2);
-	CHECK(left[0] == World::Lot{"ItemFurs", 150 - taken["ItemFurs"]});
+	const entt::entity sale = unpaid.Find(Kind::Auction, "Auction1");
+	const World::Auction auction = unpaid.world.Registry().get<const World::Auction>(sale);
+	CHECK(auction.debtorId == "Company1");
+	CHECK(auction.shipId == "Ship1");
+	CHECK(auction.itemId == "ItemFurs");
+	CHECK(left[0] == World::Lot{"ItemFurs", 150 - taken["ItemFurs"] - auction.totes});
 	CHECK(left[1] == World::Lot{"ItemSoap", 10 - taken["ItemSoap"]});
 	CHECK(taken["ItemSoap"] > 0);
 	for (const auto [entity, order] : unpaid.world.Registry().view<const World::Order>().each())
@@ -1497,10 +1502,31 @@ TEST_CASE("Past the grace, a ship's cargo is sold tote by tote at the live bids 
 	const World::Arrears *pArrears =
 	    unpaid.world.Registry().try_get<const World::Arrears>(unpaid.Ship("Ship1"));
 	REQUIRE(pArrears);
-	CHECK(pArrears->owed == 100'000 - proceeds);
+	const std::int64_t owed = pArrears->owed;
+	CHECK(owed == 80'000 - proceeds);
+	CHECK(auction.least >= owed);
+	CHECK(auction.least - auction.least / static_cast<std::int64_t>(auction.totes) - 1 < owed);
 	CHECK(unpaid.Balance("Company1") == 0);
 	CHECK(unpaid.Resting("Company1") == 0);
 	CHECK(unpaid.Job() == World::Job{});
+
+	// Promised in full, no more is seized the next day; bought, the auction pays the arrears as it
+	// closes, and the company what is over.
+	unpaid.PassTo(3 * day);
+	CHECK(lots(unpaid) == left);
+	CHECK(unpaid.identities.Find(Kind::Auction, "Auction2") == entt::null);
+	REQUIRE(unpaid.Provision("Bea") == Result::Succeeded);
+	unpaid.world.Registry().get<World::Account>(unpaid.Find(Kind::CompanyAccount, "Company2")).balance =
+	    auction.least;
+	REQUIRE(
+	    unpaid.Run(
+	        {Manifest::Command::ActorKind::Principal, "Bea"}, Manifest::Trade::kBidAuction,
+	        Manifest::Trade::kVersion,
+	        Manifest::Trade::BidAuction{"Auction1", auction.least}) == Result::Succeeded);
+	unpaid.PassTo(5 * day);
+	CHECK_FALSE(unpaid.world.Registry().all_of<World::Arrears>(unpaid.Ship("Ship1")));
+	CHECK(unpaid.Balance("Company1") == auction.least - owed);
+	CHECK(unpaid.Balance("Company2") == 0);
 }
 
 

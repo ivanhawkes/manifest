@@ -50,7 +50,7 @@ enum class Kind
 	// A company's sealed bid on a tender, by BidId (W12).
 	Bid,
 	// The performance security a tender's winner holds while its contract runs, by the tender's ID;
-	// and the margins a forward contract holds, by its ID (L21).
+	// and the margins a forward contract holds (L21) and an auction's leading bid (L24), by its ID.
 	BondAccount,
 	// A frontier region's exploitation concession's ID (L06), issued with no entity of its own: it is
 	// on its region's. A company's extraction project there, by its issued ID, with its Stock while its
@@ -71,12 +71,15 @@ enum class Kind
 	// A warehouse receipt (L19), by its issued ID.
 	Warrant,
 	// A forward contract (L21), by its issued ID, its margins in a BondAccount of the same ID.
-	Forward
+	Forward,
+	// An auction of seized goods (L24), by its issued ID, its leading bid in a BondAccount of the same
+	// ID.
+	Auction
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 29;
+inline constexpr std::size_t kKindCount = 30;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -695,6 +698,34 @@ struct Forward
 	std::uint64_t dueStep{0};
 
 	bool operator==(const Forward &) const = default;
+};
+
+// An open auction of goods a venue took for a company's debt (L24, D-193), "Auction<n>" by ID: any
+// company bids until its last step, each bid at least the least, the leading one held in the auction's
+// BondAccount and returned when passed. Closed, the bid pays the debt, the rest is the debtor's, and
+// the goods pass by warehouse receipt to the bidder, or back to the debtor if there was none.
+struct Auction
+{
+	std::string debtorId;
+
+	// The docked ship whose arrears the goods were seized for, empty for storage.
+	std::string shipId;
+	std::string venueId;
+	std::string itemId;
+	std::uint64_t totes{0};
+
+	// The storage fee unpaid, in whole credits, 0 for a ship's: its arrears are read as it closes.
+	std::int64_t owed{0};
+
+	// The leading bidder, empty for none, its bid and the least the next may be, in whole credits.
+	std::string bidderId{};
+	std::int64_t bid{0};
+	std::int64_t least{0};
+
+	// The last step a bid may be made in, a day's last.
+	std::uint64_t endStep{0};
+
+	bool operator==(const Auction &) const = default;
 };
 
 // A batch of an employer's production (docs/economy.md, "Production"): whole totes of one good made at
@@ -1859,6 +1890,7 @@ std::optional<std::string> Broken(const Tender &tender);
 std::optional<std::string> Broken(const Freight &freight);
 std::optional<std::string> Broken(const Warrant &warrant);
 std::optional<std::string> Broken(const Forward &forward);
+std::optional<std::string> Broken(const Auction &auction);
 
 std::optional<std::string> Broken(const Bid &bid);
 

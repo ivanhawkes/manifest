@@ -399,6 +399,12 @@ market:
   # one; and none is due more than 30 days ahead, about a month of the player's evenings.
   forwardMarginBps: 2000
   forwardMostDays: 30
+  # Auctions of goods seized for a debt (L24, D-193; best guesses, for review): open three days past the day
+  # one begins, so a player who looks in once a day sees it at least twice; from half the goods' base price,
+  # a bargain worth a trip but not a gift; and each bid a twentieth past the last, so a contest ends.
+  auctionDays: 3
+  auctionReserveBps: 5000
+  auctionRaiseBps: 500
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

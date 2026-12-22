@@ -93,6 +93,14 @@ manifest:
     forwardDays: "Days to deliver"
     offerForwardSale: "Offer to sell"
     offerForwardPurchase: "Offer to buy"
+    auctions: "Auctions"
+    auctioning: "Goods taken here for unpaid storage or berth fees. The highest bid when the day ends takes them all, as a warehouse receipt; a bid is held until another passes it, and comes back if one does. What it pays over the debt goes to whoever owed it."
+    auctionEnds: "Closes at the end of day {{auction.endDay}}"
+    auctionNoBid: "No bids yet"
+    auctionBid: "Highest bid {{auction.bid | thousands}} credits"
+    auctionLeading: "(yours)"
+    auctionOwn: "Taken from you"
+    bidAuction: "Bid {{auction.least | thousands}} credits"
     load: Load
     unload: Unload
     tenders: Tenders

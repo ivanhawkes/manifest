@@ -178,6 +178,18 @@ struct DeliverForward
 	std::string warrantId;
 };
 
+// A company bids whole credits for all the goods of an auction (L24, D-193), the debtor's among them:
+// the bid moves into the auction's BondAccount and the one it passes goes back to its bidder. Refused,
+// writing nothing, for an auction the world does not have, or has closed (UnknownTarget), a sender who
+// directs no company (NotAuthorised), a bid under World::Auction's least or so high that no bid could
+// pass it (InvalidPrice), too few credits (InsufficientFunds) and a refund past an account
+// (InvalidQuantity).
+struct BidAuction
+{
+	std::string auctionId;
+	std::int64_t bid{0};
+};
+
 // Takes the sender's company's resting order off the book and gives back what it reserves: one the
 // book does not hold (UnknownTarget) or someone else's (NotAuthorised) is refused.
 struct Cancel
@@ -262,6 +274,7 @@ inline constexpr std::string_view kOfferForward = "Manifest.Trade.OfferForward";
 inline constexpr std::string_view kAcceptForward = "Manifest.Trade.AcceptForward";
 inline constexpr std::string_view kWithdrawForward = "Manifest.Trade.WithdrawForward";
 inline constexpr std::string_view kDeliverForward = "Manifest.Trade.DeliverForward";
+inline constexpr std::string_view kBidAuction = "Manifest.Trade.BidAuction";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetMinimumWage = "Manifest.Trade.SetMinimumWage";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";
@@ -328,6 +341,17 @@ void Register(
 // Whether the item is licensed (Core::ItemNode::licensed): sold only by its venue, and only to a
 // company the venue's operator licenses (W22b; docs/ships-plan.md, "The licence").
 bool Licensed(const Content::ContentSet &content, std::string_view itemId);
+
+// What the auctions of the ship's seized cargo promise towards its arrears, in whole credits: each
+// one's leading bid, or the least its first may be.
+std::int64_t AuctionPledged(const entt::registry &registry, std::string_view shipId);
+
+// Puts goods the ship's company holds available at the venue where it is docked to auction for its
+// arrears (L24, D-193): as many of the totes as the least first bid needs to cover the claim, in whole
+// credits, as World::Auction, "Auction<n>". The totes taken, none of a licensed item.
+std::uint64_t AuctionSeized(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content,
+    const std::string &shipId, const std::string &itemId, std::uint64_t totes, std::int64_t claim);
 
 // Whether the company may buy the item at the venue: any item but a licensed one, and that one where
 // the company holds the licence of the venue's operator (World::Licences). Place, and so a ship's

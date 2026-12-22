@@ -1203,6 +1203,12 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "market.forwardMarginBps", "must be 1 to 10,000");
 		checker.Require(
 		    tuning.market.forwardMostDays >= 1, "market.forwardMostDays", "must be at least 1");
+		checker.Require(tuning.market.auctionDays >= 1, "market.auctionDays", "must be at least 1");
+		for (const auto &[bps, field] :
+		     {std::pair{tuning.market.auctionReserveBps, "market.auctionReserveBps"},
+		      std::pair{tuning.market.auctionRaiseBps, "market.auctionRaiseBps"}})
+			checker.Require(
+			    bps >= 1 && bps <= static_cast<int>(Core::kWholeBps), field, "must be 1 to 10,000");
 		checker.Require(
 		    tuning.market.consignmentCompanyTotes <= tuning.market.consignmentMarketTotes &&
 		        tuning.market.consignmentMarketTotes <= Core::kMaxWarehouseTotes,

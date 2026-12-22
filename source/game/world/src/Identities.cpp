@@ -26,7 +26,7 @@ namespace
 constexpr std::array kIssuedKinds{
     Kind::Principal, Kind::Company,    Kind::Organisation, Kind::Ship,   Kind::Order,
     Kind::Tender,    Kind::Concession, Kind::Extraction,   Kind::Colony, Kind::Expedition,
-    Kind::Freight,   Kind::Warrant,    Kind::Forward};
+    Kind::Freight,   Kind::Warrant,    Kind::Forward,      Kind::Auction};
 
 
 // An issued ID is its kind's registered name and a number. The names are read from the reflection once:
@@ -565,14 +565,32 @@ std::any Identities::Prepare(
 			reader.Fail(
 			    std::format("the forward contract '{}' holds other than its margins", identity.id));
 	}
+	for (const auto [entity, identity, auction] : loaded.view<const Identity, const Auction>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(auction))
+			reader.Fail(*problem);
+		if (identity.kind != Kind::Auction || !index.contains({Kind::Company, auction.debtorId}) ||
+		    (!auction.bidderId.empty() && !index.contains({Kind::Company, auction.bidderId})) ||
+		    !index.contains({Kind::Market, auction.venueId}))
+			reader.Fail(
+			    std::format(
+			        "the auction '{}' names a company, or is at a venue, the world does not hold",
+			        identity.id));
+		const auto bond = index.find({Kind::BondAccount, identity.id});
+		const auto *pBond = bond == index.end() ? nullptr : loaded.try_get<const Account>(bond->second);
+		if (pBond == nullptr || pBond->balance != auction.bid)
+			reader.Fail(std::format("the auction '{}' holds other than its leading bid", identity.id));
+	}
 	for (const auto [entity, identity, account] : loaded.view<const Identity, const Account>().each())
 		if ((identity.kind == Kind::TenderAccount || identity.kind == Kind::BondAccount) &&
 		    !index.contains({Kind::Tender, identity.id}) &&
 		    !index.contains({Kind::Freight, identity.id}) &&
-		    (identity.kind == Kind::TenderAccount || !index.contains({Kind::Forward, identity.id})))
+		    (identity.kind == Kind::TenderAccount || (!index.contains({Kind::Forward, identity.id}) &&
+		                                              !index.contains({Kind::Auction, identity.id}))))
 			reader.Fail(
 			    std::format(
-			        "'{}' reserves money for no tender, freight or forward contract", identity.id));
+			        "'{}' reserves money for no tender, freight, forward contract or auction",
+			        identity.id));
 	for (const auto [entity, bid] : loaded.view<const Bid>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(bid))

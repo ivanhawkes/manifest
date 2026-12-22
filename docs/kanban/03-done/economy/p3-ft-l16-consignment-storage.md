@@ -35,7 +35,7 @@ no expiry. The console verb, a client screen and the warehouse owner's own fee a
 - A listing is of goods already in the warehouse (a ship's go in by `Unload`), which keeps the code in one
   path with `Place`; repricing is cancel and list again.
 - 20 credits a tote a day, the same at every market, taken on the day's last step; unpaid, the listing is
-  withdrawn, not the goods, with no arrears (an auction is [L24](../../01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md)).
+  withdrawn, not the goods, with no arrears (since [L24](p4-ft-l24-auctions-of-seized-goods.md) they go to auction).
 - 2,000 totes a market, 200 a company at one market, uniform tuning, counted apart from brokers' and
   facilities' stock; the "ship's cap" is the company share, a ship's hold bounding what it unloads.
 - Withdrawing and loading cost nothing.

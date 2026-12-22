@@ -181,7 +181,6 @@ The ship goes on trading while the goods wait for a better bid. Built 2026-12-12
 
 - The warehouse owner setting its own fee ([D-098](decision-ledger.md#d-098)), and caps authored for each
   venue.
-- What becomes of goods whose owner never pays or collects them (auction is [L24](#l24-auctions)).
 
 ## L18 to L25 Further market services
 
@@ -217,7 +216,7 @@ them later. Queue: [L19](kanban/03-done/economy/p4-ft-l19-warehouse-receipts.md)
 - **Built (2026-12-22, [D-191](decision-ledger.md#d-191)):** a receipt is sold whole at its holder's price, and
   whoever holds it pays the consignment's storage fee each day; see
   [trading: warehouse receipts](trading.md#warehouse-receipts).
-- **Open:** a receipt split, sold on the book or at auction ([L24](#l24-auctions)), or pledged for a loan
+- **Open:** a receipt split, sold on the book or put to auction by its holder, or pledged for a loan
   ([L22](#l22-loans-against-stored-goods)).
 
 ### L20 Paid price reports
@@ -263,10 +262,12 @@ A policy a trader buys that pays claims on cargo lost. Queue: [L23](kanban/01-to
 ### L24 Auctions
 
 Sales of goods left with unpaid storage fees, seized cargo and salvage. Queue:
-[L24](kanban/01-to-do/economy/p4-ft-l24-auctions-of-seized-goods.md).
+[L24](kanban/03-done/economy/p4-ft-l24-auctions-of-seized-goods.md).
 
-- **Open:** the auction's form and what is sold. Arrears' seizure today sells cargo into the
-  broker's bids ([stations](stations.md)); an auction would be an alternative.
+- **Built (2026-12-23, [D-193](decision-ledger.md#d-193)):** an open auction of the goods in unpaid storage, and of the
+  seized cargo the venue's live bids would not take, the debt paid from the best bid; see
+  [trading: auctions](trading.md#auctions).
+- **Open:** NPC bidders, and salvage, once the world can lose cargo ([L23](#l23-cargo-insurance)).
 
 ### L25 Escrow and letters of credit
 

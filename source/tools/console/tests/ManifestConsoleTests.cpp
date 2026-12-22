@@ -863,6 +863,58 @@ TEST_CASE("Manifest console: a forward contract offered, accepted by another and
 }
 
 
+TEST_CASE("Manifest console: goods seized for storage listed at auction and bid for")
+{
+	const CompressedContent content;
+	ManifestConsole session{content.Path()};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	for (const std::string command :
+	     {"auction", "auction list", "auction bid Ada Auction1", "auction fly Ada Auction1"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "auction list VenueKaupangr").text, "No auctions at VenueKaupangr.");
+	Execute(session, "auction bid Ada Auction1 500");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BidAuction: UnknownTarget");
+
+	// What a line says between a mark and the character that ends it.
+	const auto said = [](const std::string &text, std::string_view mark, char end)
+	{
+		const std::size_t from = text.find(mark);
+		REQUIRE(from != std::string::npos);
+		const std::size_t start = from + mark.size();
+		return text.substr(start, text.find(end, start) - start);
+	};
+
+	// Bea's furs under receipt and all her credits the margin of a promise, a fifth of its price, the
+	// receipt is seized as the day ends.
+	Execute(
+	    session,
+	    "trade buy Bea VenueKaupangr ItemFurs 1 " +
+	        Reported(Execute(session, "observe Bea").text, "VenueKaupangr", "ItemFurs", "ask"));
+	Execute(session, "step");
+	Execute(session, "receipt issue Bea VenueKaupangr ItemFurs 1");
+	Execute(session, "step");
+	const std::int64_t left =
+	    std::stoll(said(Execute(session, "observe Bea").text, "Company2 'Bea Co': ", ' '));
+	Execute(session, "forward sell Bea VenueKaupangr ItemFurs 1 " + std::to_string(left * 5) + " 30");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.OfferForward: Succeeded");
+	Execute(session, "step 1d");
+	const std::string open = Execute(session, "auction list VenueKaupangr").text;
+	MANIFEST_CHECK_CONTAINS(
+	    open, "Auction1: 1 totes of ItemFurs at VenueKaupangr, seized from Company2, no bid");
+	const std::string least = said(open, "next bid at least ", ',');
+	Execute(session, "auction bid Ada Auction1 " + least);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.BidAuction: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, least + " bid by Company1");
+}
+
+
 TEST_CASE("Manifest console: a report of a market bought, read in place of the published one")
 {
 	const CompressedContent content;

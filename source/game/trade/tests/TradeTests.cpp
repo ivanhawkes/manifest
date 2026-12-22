@@ -624,7 +624,7 @@ TEST_CASE("A consignment past the market's or the company's share is refused who
 }
 
 
-TEST_CASE("A consignment whose owner cannot pay a day's fee is withdrawn, its totes back to load")
+TEST_CASE("A consignment whose owner cannot pay a day's fee goes to auction for it")
 {
 	Hosted hosted;
 	Unfunded(hosted);
@@ -643,7 +643,14 @@ TEST_CASE("A consignment whose owner cannot pay a day's fee is withdrawn, its to
 	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 2 * kStorageFee);
 	CHECK(Listing(hosted, "CompanyA"));
 	CHECK_FALSE(Listing(hosted, "CompanyB"));
-	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 3, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyB").available == 0);
+	CHECK(hosted.Held(Kind::Company, "CompanyB").reserved == 0);
+	const auto auction = hosted.world.Registry().get<const World::Auction>(
+	    hosted.identities.Find(Kind::Auction, "Auction1"));
+	CHECK(auction.debtorId == "CompanyB");
+	CHECK(auction.itemId == kFurs);
+	CHECK(auction.totes == 3);
+	CHECK(auction.owed == 3 * kStorageFee);
 }
 
 
@@ -779,7 +786,7 @@ TEST_CASE("A warehouse receipt changes hands at its price, and its new holder co
 }
 
 
-TEST_CASE("A receipt is stored within the consignment caps, its holder paying daily or collecting it")
+TEST_CASE("A receipt is stored within the consignment caps, its holder paying daily or losing it")
 {
 	Hosted hosted{false, Capped()};
 	Unfunded(hosted);
@@ -798,7 +805,7 @@ TEST_CASE("A receipt is stored within the consignment caps, its holder paying da
 	REQUIRE(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{bea, 100}) == Result::Succeeded);
 	CHECK(Ran(hosted, kAda, kBuyWarrant, BuyWarrant{bea, 2, 100}) == Result::CapacityExceeded);
 
-	// A day's last step: Ada pays for her three totes; Bea cannot pay for her two, which are collected.
+	// A day's last step: Ada pays for her three totes; Bea cannot pay for her two, which go to auction.
 	hosted.world.Registry()
 	    .get<World::Account>(hosted.identities.Find(Kind::CompanyAccount, "CompanyB"))
 	    .balance = 2 * kStorageFee - 1;
@@ -814,7 +821,8 @@ TEST_CASE("A receipt is stored within the consignment caps, its holder paying da
 	CHECK(stored.front().credits == -3 * kStorageFee);
 	CHECK(HeldWarrant(hosted, "CompanyA"));
 	CHECK_FALSE(HeldWarrant(hosted, "CompanyB"));
-	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 4, 0});
+	CHECK(hosted.Held(Kind::Company, "CompanyB") == World::Holding{"VenueKaupangr", "ItemFurs", 2, 0});
+	CHECK(hosted.identities.Find(Kind::Auction, "Auction1") != entt::null);
 }
 
 
@@ -1085,6 +1093,150 @@ TEST_CASE("A save keeps a forward contract, and refuses one whose margins are no
 	Manifest::Host::ForwardTo(loaded.world, kDue + 1);
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	CHECK(loaded.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 + 200);
+}
+
+
+namespace
+{
+const World::Auction *AuctionBy(const Hosted &hosted, const std::string &id)
+{
+	const entt::entity entity = hosted.identities.Find(Kind::Auction, id);
+	return entity == entt::null ? nullptr : &hosted.world.Registry().get<const World::Auction>(entity);
+}
+
+
+// Bea's receipt for three totes, seized as the first day ends for a fee she is a credit short of:
+// Auction1, closing as the fourth does.
+void Seized(Hosted &hosted)
+{
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+	SetBalance(hosted, "CompanyB", 3 * kStorageFee - 1);
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+	REQUIRE(AuctionBy(hosted, "Auction1"));
+}
+
+
+constexpr std::uint64_t kClosed = 4 * kDay;
+} // namespace
+
+
+TEST_CASE("Goods seized for storage are auctioned, the bid paying the fee and their owner the rest")
+{
+	Hosted hosted;
+	Seized(hosted);
+	const std::int64_t credits = hosted.Credits();
+	const std::string id = "Auction1";
+	const std::int64_t least = AuctionBy(hosted, id)->least;
+
+	// Half the base price of three totes, each 18.75 units, rounded up.
+	const auto price =
+	    Manifest::Core::Decimal::TryParse(Manifest::Content::FindItem(Trading(), kFurs)->basePrice);
+	REQUIRE(price);
+	CHECK(least == (*Cost(price->Raw(), 3 * 18.75, true) + 1) / 2);
+	CHECK(
+	    *AuctionBy(hosted, id) == World::Auction{
+	                                  "CompanyB", "", "VenueKaupangr", "ItemFurs", 3, 3 * kStorageFee,
+	                                  "", 0, least, kClosed - 1});
+
+	// Refused under the least, past an account, or for one the world does not have.
+	const auto bids = [&](const Actor &actor, std::int64_t bid)
+	{ return Ran(hosted, actor, kBidAuction, BidAuction{id, bid}); };
+	CHECK(bids(kAda, least - 1) == Result::InvalidPrice);
+	CHECK(bids(kAda, 25'001) == Result::InsufficientFunds);
+	CHECK(bids(kAda, Manifest::Core::kMaxCredits) == Result::InvalidPrice);
+	CHECK(Ran(hosted, kAda, kBidAuction, BidAuction{"Auction9", least}) == Result::UnknownTarget);
+
+	// A bid is held, the next a twentieth more at least, and one passed returned: the debtor may bid.
+	REQUIRE(bids(kAda, least) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000 - least);
+	CHECK(hosted.Balance(Kind::BondAccount, id) == least);
+	const std::int64_t next = AuctionBy(hosted, id)->least;
+	CHECK(next == least + (least + 19) / 20);
+	SetBalance(hosted, "CompanyB", 10'000);
+	CHECK(bids(kBea, next - 1) == Result::InvalidPrice);
+	REQUIRE(bids(kBea, next) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'000);
+	const std::int64_t won = AuctionBy(hosted, id)->least;
+	REQUIRE(bids(kAda, won) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 10'000);
+	CHECK(hosted.Credits() == credits + 10'000 - (3 * kStorageFee - 1));
+
+	// Closed: the venue its fee, Bea the rest, Ada the receipt.
+	Manifest::Host::ForwardTo(hosted.world, kClosed - 1);
+	CHECK(AuctionBy(hosted, id));
+	(void)hosted.world.Events().Take();
+	Manifest::Host::ForwardTo(hosted.world, kClosed);
+	CHECK_FALSE(AuctionBy(hosted, id));
+	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 3 * kStorageFee);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 10'000 + won - 3 * kStorageFee);
+	CHECK(
+	    HeldWarrant(hosted, "CompanyA")->second ==
+	    World::Warrant{"CompanyA", "VenueKaupangr", "ItemFurs", 3, 0});
+	CHECK(hosted.Credits() == credits + 10'000 - (3 * kStorageFee - 1));
+	const std::vector<World::Activity> settled = Activities(hosted, "auction");
+	REQUIRE(settled.size() == 1);
+	CHECK(settled.front().companyId == "CompanyB");
+	CHECK(settled.front().credits == won);
+}
+
+
+TEST_CASE("Goods nobody bids for go back to their owner by receipt, nothing paid")
+{
+	Hosted hosted;
+	Seized(hosted);
+	Manifest::Host::ForwardTo(hosted.world, kClosed);
+	CHECK_FALSE(AuctionBy(hosted, "Auction1"));
+	CHECK(hosted.Balance(Kind::VenueAccount, kPhestos) == 0);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 3 * kStorageFee - 1);
+	CHECK(
+	    HeldWarrant(hosted, "CompanyB")->second ==
+	    World::Warrant{"CompanyB", "VenueKaupangr", "ItemFurs", 3, 0});
+
+	// Unpaid for again, they are seized again.
+	Manifest::Host::ForwardTo(hosted.world, kClosed + kDay);
+	CHECK(AuctionBy(hosted, "Auction2"));
+	CHECK_FALSE(HeldWarrant(hosted, "CompanyB"));
+}
+
+
+TEST_CASE("A save keeps an auction, and refuses one whose bid is not held")
+{
+	Hosted hosted;
+	Seized(hosted);
+	const std::int64_t bid = AuctionBy(hosted, "Auction1")->least;
+	REQUIRE(Ran(hosted, kAda, kBidAuction, BidAuction{"Auction1", bid}) == Result::Succeeded);
+	Hosted loaded;
+	Unfunded(loaded);
+	loaded.world.Load(hosted.world.Save());
+	REQUIRE(AuctionBy(loaded, "Auction1"));
+	CHECK(*AuctionBy(loaded, "Auction1") == *AuctionBy(hosted, "Auction1"));
+	const auto broken = [&](std::string_view why)
+	{
+		CHECK_THROWS_WITH_AS(
+		    loaded.world.Load(hosted.world.Save()), doctest::Contains(std::string{why}.c_str()),
+		    Jettison::Serialise::FormatError);
+	};
+	entt::registry &registry = hosted.world.Registry();
+	auto &held =
+	    registry.get<World::Account>(hosted.identities.Find(Kind::BondAccount, "Auction1")).balance;
+	held = bid - 1;
+	broken("holds other than its leading bid");
+	held = bid;
+	auto &auction = registry.get<World::Auction>(hosted.identities.Find(Kind::Auction, "Auction1"));
+	auction.bidderId = "CompanyZ";
+	broken("names a company");
+	auction.bidderId.clear();
+	broken("a bid with no bidder");
+	auction.bidderId = "CompanyA";
+
+	// Loaded, it closes the same.
+	Manifest::Host::ForwardTo(hosted.world, kClosed);
+	Manifest::Host::ForwardTo(loaded.world, kClosed);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	CHECK(HeldWarrant(loaded, "CompanyA"));
 }
 
 

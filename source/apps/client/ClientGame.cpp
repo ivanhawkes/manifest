@@ -380,6 +380,8 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments arguments) { model.WithdrawForward(Text(arguments)); });
 	act("deliverForward",
 	    [](ClientModel &model, Arguments arguments) { model.DeliverForward(Text(arguments)); });
+	act("bidAuction",
+	    [](ClientModel &model, Arguments arguments) { model.BidAuction(Text(arguments)); });
 	act("load", [](ClientModel &model, Arguments arguments) { model.Load(Text(arguments)); });
 	act("unload", [](ClientModel &model, Arguments arguments) { model.Unload(Text(arguments)); });
 	act("cancel", [](ClientModel &model, Arguments arguments) { model.Cancel(Text(arguments)); });
