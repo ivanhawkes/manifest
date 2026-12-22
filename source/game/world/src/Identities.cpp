@@ -24,9 +24,9 @@ namespace
 {
 // The kinds an ID is issued for; other kinds are named by their owners.
 constexpr std::array kIssuedKinds{
-    Kind::Principal, Kind::Company,    Kind::Organisation, Kind::Ship,   Kind::Order,
-    Kind::Tender,    Kind::Concession, Kind::Extraction,   Kind::Colony, Kind::Expedition,
-    Kind::Freight,   Kind::Warrant,    Kind::Forward,      Kind::Auction};
+    Kind::Principal, Kind::Company,    Kind::Organisation, Kind::Ship,    Kind::Order,
+    Kind::Tender,    Kind::Concession, Kind::Extraction,   Kind::Colony,  Kind::Expedition,
+    Kind::Freight,   Kind::Warrant,    Kind::Forward,      Kind::Auction, Kind::Loan};
 
 
 // An issued ID is its kind's registered name and a number. The names are read from the reflection once:
@@ -543,6 +543,35 @@ std::any Identities::Prepare(
 			        "the warehouse receipt '{}' is held by a company, or at a venue, the world does "
 			        "not "
 			        "hold",
+			        identity.id));
+	}
+	const auto pledged = [&](const std::string &loanId, const std::string &warrantId)
+	{
+		const auto loan = index.find({Kind::Loan, loanId});
+		const auto warrant = index.find({Kind::Warrant, warrantId});
+		const auto *pLoan = loan == index.end() ? nullptr : loaded.try_get<const Loan>(loan->second);
+		const auto *pWarrant =
+		    warrant == index.end() ? nullptr : loaded.try_get<const Warrant>(warrant->second);
+		return pLoan != nullptr && pWarrant != nullptr && pLoan->warrantId == warrantId &&
+		       pWarrant->loanId == loanId && pWarrant->holderId == pLoan->borrowerId &&
+		       pWarrant->price == 0;
+	};
+	for (const auto [entity, identity, warrant] : loaded.view<const Identity, const Warrant>().each())
+		if (!warrant.loanId.empty() && !pledged(warrant.loanId, identity.id))
+			reader.Fail(
+			    std::format(
+			        "the warehouse receipt '{}' is not pledged as its loan has it", identity.id));
+	for (const auto [entity, identity, loan] : loaded.view<const Identity, const Loan>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(loan))
+			reader.Fail(*problem);
+		if (identity.kind != Kind::Loan || !index.contains({Kind::Company, loan.borrowerId}) ||
+		    (!loan.lenderId.empty() && !index.contains({Kind::Company, loan.lenderId})) ||
+		    !pledged(identity.id, loan.warrantId))
+			reader.Fail(
+			    std::format(
+			        "the loan '{}' is between companies the world does not hold, or against no receipt "
+			        "its borrower pledged",
 			        identity.id));
 	}
 	for (const auto [entity, identity, forward] : loaded.view<const Identity, const Forward>().each())

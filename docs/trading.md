@@ -180,7 +180,8 @@ it is offered at, 0 for none.
   `CapacityExceeded` past the consignment caps, which count receipts' totes, the holder's share by the holder.
 - **Storage.** On each day's last step, after the listings' fees, `manifest.economy` takes
   `market.consignmentFeePerToteDay` for each tote, in issue order, from whoever holds the receipt then to the venue
-  account. A receipt whose holder cannot pay ends, its totes put to [auction](#auctions) for the fee.
+  account. A receipt whose holder cannot pay ends, its totes put to [auction](#auctions) for the fee, unless a lender
+  has [lent against it](#loans-against-receipts), whose it then is.
 - **Sale.** `OfferWarrant` sets the price, in whole credits, the holder asks for the whole, or withdraws it at 0
   (`NotAuthorised` for another's, `InvalidPrice` below 0). `BuyWarrant` names the receipt, its totes and its
   price as the buyer saw them, any other company's: `InvalidPrice` when it is not offered or either has moved,
@@ -189,6 +190,8 @@ it is offered at, 0 for none.
   as a fill's do. The title passes whole and the offer ends.
 - **Collection.** `CollectWarrant` moves totes of it into its holder's holding there, available to load
   (`CapacityExceeded` with no room), and ends its offer; the last tote ends the receipt.
+- **Pledge.** While pledged for a [loan](#loans-against-receipts) it is neither offered, collected nor delivered
+  (`Closed`).
 
 A snapshot holds the receipts offered at the venue it watches and those of the actor's companies
 (`Query::WarrantView`, in `Snapshot::warrants`).
@@ -243,6 +246,30 @@ leading bid is held in a `BondAccount` of its ID.
 
 A snapshot holds the auctions at the venue it watches and those the actor's companies are the debtor of or lead
 (`Query::AuctionView`, in `Snapshot::auctions`).
+
+### Loans against receipts
+
+A company borrows credits against a [warehouse receipt](#warehouse-receipts) from any other company
+([D-194](decision-ledger.md#d-194)). `World::Loan` holds it on its own entity, "Loan<n>" by ID: the borrower, the lender,
+empty until lent, the receipt, the principal, the interest, the days it runs and its due step. The receipt names the loan
+it is pledged for (`Warrant::loanId`).
+
+- **Request.** `Manifest.Trade.AskLoan` pledges a receipt the company holds and asks a principal, in whole credits, for 1
+  to `market.loanMostDays` days at a yearly rate of at most `charges.maxArrearsRateBps`, the usury limit. The interest is
+  fixed then: the principal at the rate over the days, rounded down so it never passes the limit. It is refused
+  `UnknownTarget`, `NotAuthorised` for another's receipt, `Closed` for one pledged, `InvalidQuantity` for days out of
+  range or a rate below 0, `RateTooHigh` and `InvalidPrice`.
+- **Lending.** `GrantLoan` lends one as asked, naming its principal, interest and days (`InvalidPrice` when any differs):
+  the principal passes to the borrower, and it is due on the last step of the day that many days on. What the goods are
+  worth is the lender's to judge.
+- **Repayment.** `EndLoan` repays the principal and all the interest, whenever it is sent, and frees the receipt; before
+  it is lent it withdraws the request. On the due step `manifest.economy` takes the whole from the borrower's account if
+  it is there, after the day's fees, forward contracts and auctions.
+- **Default.** If it is not there, or the borrower cannot pay a day's storage on the receipt, the receipt passes to the
+  lender, even past its storage share, and nothing more is owed either way.
+
+A snapshot holds the loans asked for against goods at the venue it watches and those the actor's companies asked for or
+lent (`Query::LoanView`, in `Snapshot::loans`).
 
 ### Freight contracts
 
@@ -367,7 +394,7 @@ what its own step would have taken.
 
 ### Saves
 
-Orders, warehouse receipts, forward contracts, auctions, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
+Orders, warehouse receipts, forward contracts, auctions, loans, holdings, broker stocks, accounts, `Sales`, `Reports` and the companies' `BoughtReports` are all saved state. A load
 refuses, among others:
 
 - an order with no owner, venue or item, a limit or sequence of 0, a fee outside 0 to 10,000 basis
@@ -376,6 +403,8 @@ refuses, among others:
 - a consignment that is not a company's sell with no expiry;
 - a forward contract that names neither side or one company as both, is between companies or at a venue the world
   does not hold, has terms no offer could, or whose account holds other than its margins;
+- a loan with terms none could be asked at, whose lender is its borrower, between companies the world does not hold, or
+  whose receipt is not its borrower's and pledged for it; and a receipt pledged for no such loan;
 - an auction that names no debtor, venue or item, or a company or venue the world does not hold, whose bid has no
   bidder or is not under the least next, or whose account holds other than its bid;
 - a warehouse receipt that names no holder, venue or item, holds no totes or more than a warehouse, asks a price
@@ -456,6 +485,7 @@ market:
   auctionDays: 3             # days an auction is open past the one it begins on (L24, D-193)
   auctionReserveBps: 5000    # its least first bid, a share of the goods' base price
   auctionRaiseBps: 500       # and how far each bid must pass the last
+  loanMostDays: 30           # the most days a loan against a receipt runs (L22, D-194)
 
 brokers:
   treasury: 1000000          # each broker's starting account, in credits (D-084)
@@ -472,6 +502,8 @@ brokers:
   [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
 - Consignment's fee is the tuning's one rate, not the
   warehouse owner's ([D-098](decision-ledger.md#d-098)).
+- A loan is one lender's, for a whole receipt, repaid whole with all its interest: no instalments, no saving by repaying
+  early, no loan sold on, and no NPC lends.
 - No NPC bids at an auction, one closes at its hour however late the last bid, and nothing is sold as salvage: the
   world loses no cargo yet ([L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
 - A bought report is one company's, not shared with its principal's others, and is a venue's whole market:
@@ -506,6 +538,7 @@ in the ledger. The key ones:
 - [D-191](decision-ledger.md#d-191): warehouse receipts, issued, stored, sold whole and collected.
 - [D-192](decision-ledger.md#d-192): forward contracts, offered, accepted, delivered by receipt or settled by margin.
 - [D-193](decision-ledger.md#d-193): auctions of seized goods, bid for in the open, the debt paid from the best bid.
+- [D-194](decision-ledger.md#d-194): loans against receipts, lent by any company, the goods the lender's on default.
 - [D-182](decision-ledger.md#d-182): paid price reports, the venue's market as a docked ship reads it, for a
   price, read until a published report is as new.
 
@@ -522,12 +555,12 @@ How the book was built is in the records:
 | Part | Where |
 | --- | --- |
 | Commands, systems, money rules, `Capture`, `MakeBuyer`, `Quote`, `Publish` | `source/game/trade/include/manifest/trade/Trade.h`, `source/game/trade/src/Trade.cpp` |
-| `Order`, `Warrant`, `Forward`, `Auction`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
+| `Order`, `Warrant`, `Forward`, `Auction`, `Loan`, `Side`, `Holding`, `Stock`, `Broker`, `Sales`, `Report`, `Reports`, `Line`, `Level`, `Paid` | `source/game/world/include/manifest/world/State.h` |
 | A load's checks | `source/game/world/src/State.cpp`, `source/game/world/src/Identities.cpp` |
-| `MarketView`, `OrderView`, `WarrantView`, `ForwardView`, `AuctionView` | `source/game/query/include/manifest/query/Query.h` |
-| Console `trade`, `cancel`, `receipt`, `forward`, `auction`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
+| `MarketView`, `OrderView`, `WarrantView`, `ForwardView`, `AuctionView`, `LoanView` | `source/game/query/include/manifest/query/Query.h` |
+| Console `trade`, `cancel`, `receipt`, `forward`, `auction`, `loan`, `book`, `observe` | `source/tools/console/ManifestConsole.cpp` |
 | Freight contracts | `source/game/procurement/include/manifest/procurement/Freight.h`, `source/game/procurement/src/Freight.cpp`, `World::Freight` in `State.h` |
-| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, receipts, forward contracts, auctions, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
+| Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, receipts, forward contracts, auctions, loans, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
 
 The module also raises `Trade::Consumed` as whole totes leave the world (households, projects, life
 support, reaction mass): an event for presentation and the goods ledger, not state.

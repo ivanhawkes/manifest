@@ -78,7 +78,7 @@ class Identities final : public Jettison::Sim::WorldService
 	entt::entity Find(Kind kind, std::string_view id) const;
 
 	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession, Extraction,
-	// Colony, Expedition, Freight, Warrant, Forward or Auction, "<Kind>n" with n counting from 1,
+	// Colony, Expedition, Freight, Warrant, Forward, Auction or Loan, "<Kind>n" with n counting from 1,
 	// skipping any the kind already has, and never handed out twice, across saves. The number is spent
 	// here, so a caller checks everything that could reject the action first. None once the kind's
 	// counter is exhausted. A kind that is not issued (a region, an account) is a programming error.
@@ -212,9 +212,10 @@ class Identities final : public Jettison::Sim::WorldService
 	// does not hold (L19); and a Forward that breaks its rules, between companies or at a venue the
 	// world does not hold, or with other than its margins in its BondAccount (L21); and an Auction that
 	// breaks its rules, naming a company or at a venue the world does not hold, or with other than its
-	// leading bid in its BondAccount (L24). What depends on a feature's own content, a project's needs,
-	// a tote's size and what a company may hold and charge, is that feature's load check
-	// (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
+	// leading bid in its BondAccount (L24); and a Loan that breaks its rules, between companies the
+	// world does not hold, or without the Warrant its borrower pledged (L22). What depends on a
+	// feature's own content, a project's needs, a tote's size and what a company may hold and charge,
+	// is that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
 	    std::span<const entt::meta_any> queued, double simSeconds) const override;

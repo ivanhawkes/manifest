@@ -915,6 +915,51 @@ TEST_CASE("Manifest console: goods seized for storage listed at auction and bid 
 }
 
 
+TEST_CASE("Manifest console: a loan asked for against a receipt, lent by another and repaid")
+{
+	const CompressedContent content;
+	ManifestConsole session{content.Path()};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	for (const std::string command :
+	     {"loan", "loan list", "loan ask Bea Warrant1 1000 3500", "loan ask Bea Warrant1 1000 3500 0",
+	      "loan fly Bea Loan1"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "loan list VenueKaupangr").text, "No loans asked for at VenueKaupangr.");
+	Execute(
+	    session,
+	    "trade buy Bea VenueKaupangr ItemFurs 1 " +
+	        Reported(Execute(session, "observe Bea").text, "VenueKaupangr", "ItemFurs", "ask"));
+	Execute(session, "step");
+	Execute(session, "receipt issue Bea VenueKaupangr ItemFurs 1");
+	Execute(session, "step");
+
+	// 1,000 at 35% a year for 30 days is 28 of interest.
+	Execute(session, "loan ask Bea Warrant1 1000 3500 30");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.AskLoan: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "loan list VenueKaupangr").text,
+	    "Loan1: Company2 borrows 1000 credits from any company against Warrant1, 1 totes of ItemFurs "
+	    "at "
+	    "VenueKaupangr, interest 28, for 30 days, asked");
+	Execute(session, "loan grant Ada Loan1 1000 28 30");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.GrantLoan: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "from Company1 against Warrant1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "Company1 'Ada Co': 24000 credits");
+	Execute(session, "loan end Bea Loan1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.EndLoan: Succeeded");
+	const std::string repaid = Execute(session, "observe Ada").text;
+	MANIFEST_CHECK_CONTAINS(repaid, "Company1 'Ada Co': 25028 credits");
+	CHECK(repaid.find("loans:") == std::string::npos);
+}
+
+
 TEST_CASE("Manifest console: a report of a market bought, read in place of the published one")
 {
 	const CompressedContent content;

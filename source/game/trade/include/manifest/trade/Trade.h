@@ -88,7 +88,8 @@ struct IssueWarrant
 
 // A receipt's holder offers the whole of it to every other company at a price in whole credits, or,
 // at 0, withdraws its offer. Refused for a receipt the world does not have (UnknownTarget), another's
-// (NotAuthorised) and a price below 0 or past an account's (InvalidPrice).
+// (NotAuthorised), one pledged for a loan (Closed) and a price below 0 or past an account's
+// (InvalidPrice).
 struct OfferWarrant
 {
 	std::string warrantId;
@@ -112,8 +113,8 @@ struct BuyWarrant
 
 // A receipt's holder collects totes of it into its holding at the venue, available to load: the
 // receipt is no longer offered, and ends with its last tote. Refused for a receipt the world does not
-// have (UnknownTarget), another's (NotAuthorised), no totes or more than it holds (InvalidQuantity),
-// and a holding with no room for them (CapacityExceeded).
+// have (UnknownTarget), another's (NotAuthorised), one pledged for a loan (Closed), no totes or more
+// than it holds (InvalidQuantity), and a holding with no room for them (CapacityExceeded).
 struct CollectWarrant
 {
 	std::string warrantId;
@@ -169,9 +170,9 @@ struct WithdrawForward
 // share to refuse it. A buyer who cannot pay then defaults: the seller keeps the receipt and takes both
 // margins. Either way the contract ends. Refused, writing nothing, for a contract or a receipt the
 // world does not have (UnknownTarget), a sender who is not its seller or does not hold the receipt
-// (NotAuthorised), one not accepted (Closed), a receipt of other goods, venue or totes
-// (InvalidQuantity) and a credit past an account (InvalidQuantity). Undelivered by the end of its due
-// step, the seller defaults and the buyer takes both margins.
+// (NotAuthorised), one not accepted or a receipt pledged for a loan (Closed), a receipt of other goods,
+// venue or totes (InvalidQuantity) and a credit past an account (InvalidQuantity). Undelivered by the
+// end of its due step, the seller defaults and the buyer takes both margins.
 struct DeliverForward
 {
 	std::string forwardId;
@@ -188,6 +189,48 @@ struct BidAuction
 {
 	std::string auctionId;
 	std::int64_t bid{0};
+};
+
+// A company pledges a warehouse receipt it holds for a loan (L22, D-194): it asks every other company
+// for a principal in whole credits, for days from the one it is lent on, at a yearly rate in basis
+// points. The interest is fixed as it asks, the principal at the rate over the days, rounded down so
+// that it never passes the rate. The receipt is no longer offered and, until the loan ends, not
+// offered, collected or delivered; the borrower pays its storage still. Refused, writing nothing, for a
+// receipt the world does not have (UnknownTarget), another's (NotAuthorised), one pledged already
+// (Closed), days below 1 or past market.loanMostDays (InvalidQuantity), a rate below 0
+// (InvalidQuantity) or past charges.maxArrearsRateBps (RateTooHigh), and a principal below 1 or, with
+// its interest, past an account's (InvalidPrice).
+struct AskLoan
+{
+	std::string warrantId;
+	std::int64_t principal{0};
+	int rateBps{0};
+	std::uint32_t days{0};
+};
+
+// A company lends what is asked, its principal passing to the borrower. The principal, interest and
+// days are its quote, refused InvalidPrice when any differs. Refused for a loan the world does not have
+// (UnknownTarget), a sender who directs no company or asked for it (NotAuthorised), one lent already
+// (Closed), too few credits (InsufficientFunds) and a credit past the borrower's account
+// (InvalidQuantity).
+struct GrantLoan
+{
+	std::string loanId;
+	std::int64_t principal{0};
+	std::int64_t interest{0};
+	std::uint32_t days{0};
+};
+
+// The borrower ends a loan: one not yet lent is withdrawn, and one lent is repaid, principal and all
+// its interest, on any day up to its due step. Either way the receipt is pledged no more. Refused for a
+// loan the world does not have (UnknownTarget), another's (NotAuthorised), too few credits
+// (InsufficientFunds) and a credit past the lender's account (InvalidQuantity). One lent and not repaid
+// is taken from the borrower's account as its due step ends if it holds the whole; if not, or on a day
+// the borrower cannot pay the receipt's storage, the receipt passes to the lender, past its storage
+// share if need be, and nothing more is owed.
+struct EndLoan
+{
+	std::string loanId;
 };
 
 // Takes the sender's company's resting order off the book and gives back what it reserves: one the
@@ -275,6 +318,9 @@ inline constexpr std::string_view kAcceptForward = "Manifest.Trade.AcceptForward
 inline constexpr std::string_view kWithdrawForward = "Manifest.Trade.WithdrawForward";
 inline constexpr std::string_view kDeliverForward = "Manifest.Trade.DeliverForward";
 inline constexpr std::string_view kBidAuction = "Manifest.Trade.BidAuction";
+inline constexpr std::string_view kAskLoan = "Manifest.Trade.AskLoan";
+inline constexpr std::string_view kGrantLoan = "Manifest.Trade.GrantLoan";
+inline constexpr std::string_view kEndLoan = "Manifest.Trade.EndLoan";
 inline constexpr std::string_view kSetWageTax = "Manifest.Trade.SetWageTax";
 inline constexpr std::string_view kSetMinimumWage = "Manifest.Trade.SetMinimumWage";
 inline constexpr std::string_view kSetQuota = "Manifest.Trade.SetQuota";

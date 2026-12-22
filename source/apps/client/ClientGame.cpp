@@ -102,11 +102,12 @@ std::map<std::string, std::string, std::less<>> BlankForm()
 	    {"company", std::string{kDefaultCompany}},
 	    {"ship", std::string{kDefaultShip}}};
 	for (const char *pField :
-	     {"accountId",    "accountEmail",    "colonyName",     "jumpPoint",
-	      "targetSystem", "targetJumpPoint", "freightItem",    "freightDestination",
-	      "freightTotes", "freightFee",      "freightBidDays", "freightDeliveryDays",
-	      "forwardItem",  "forwardTotes",    "forwardPrice",   "forwardDays",
-	      "serverName",   "serverEndpoint",  "serverKey",      "serverToken"})
+	     {"accountId",      "accountEmail",    "colonyName",     "jumpPoint",
+	      "targetSystem",   "targetJumpPoint", "freightItem",    "freightDestination",
+	      "freightTotes",   "freightFee",      "freightBidDays", "freightDeliveryDays",
+	      "forwardItem",    "forwardTotes",    "forwardPrice",   "forwardDays",
+	      "loanPrincipal",  "loanPercent",     "loanDays",       "serverName",
+	      "serverEndpoint", "serverKey",       "serverToken"})
 		form.emplace(pField, std::string{});
 	return form;
 }
@@ -380,6 +381,20 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    [](ClientModel &model, Arguments arguments) { model.WithdrawForward(Text(arguments)); });
 	act("deliverForward",
 	    [](ClientModel &model, Arguments arguments) { model.DeliverForward(Text(arguments)); });
+	act("askLoan",
+	    [this, number](ClientModel &model, Arguments arguments)
+	    {
+		    std::int64_t principal = 0;
+		    int percent = 0;
+		    std::uint32_t days = 0;
+		    number("loanPrincipal", "manifest.market.loanPrincipal", principal);
+		    number("loanPercent", "manifest.market.loanPercent", percent);
+		    number("loanDays", "manifest.market.loanDays", days);
+		    if (m_badField.empty())
+			    model.AskLoan(Text(arguments), principal, percent, days);
+	    });
+	act("grantLoan", [](ClientModel &model, Arguments arguments) { model.GrantLoan(Text(arguments)); });
+	act("endLoan", [](ClientModel &model, Arguments arguments) { model.EndLoan(Text(arguments)); });
 	act("bidAuction",
 	    [](ClientModel &model, Arguments arguments) { model.BidAuction(Text(arguments)); });
 	act("load", [](ClientModel &model, Arguments arguments) { model.Load(Text(arguments)); });

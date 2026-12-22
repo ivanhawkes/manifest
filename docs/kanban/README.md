@@ -165,7 +165,7 @@ jobs, and warehouse handling charges ([L49](01-to-do/economy/p7-ft-l49-the-physi
 recipes, so an unlocked recipe turns real inputs into its outputs
 ([L50](01-to-do/economy/p8-ft-l50-recipe-production.md)). Consignment storage ([L16](03-done/economy/p3-ft-l16-consignment-storage.md)) is the base for
 warehouse receipts ([L19](03-done/economy/p4-ft-l19-warehouse-receipts.md), done), forward contracts
-([L21](03-done/economy/p4-ft-l21-forward-contracts.md), done), loans against stored goods ([L22](01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md)) and
+([L21](03-done/economy/p4-ft-l21-forward-contracts.md), done), loans against stored goods ([L22](03-done/economy/p4-ft-l22-loans-against-stored-goods.md), done) and
 auctions of seized goods ([L24](03-done/economy/p4-ft-l24-auctions-of-seized-goods.md), done). Freight contracts
 ([L18](03-done/economy/p3-ft-l18-freight-contracts.md), done), paid price reports ([L20](03-done/economy/p4-ft-l20-paid-price-reports.md)), cargo
 insurance ([L23](01-to-do/economy/p4-ft-l23-cargo-insurance.md)) and escrow between players

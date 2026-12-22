@@ -150,6 +150,16 @@ struct AuctionView
 	bool operator==(const AuctionView &) const = default;
 };
 
+// A loan (L22, D-194), with the receipt pledged for it.
+struct LoanView
+{
+	std::string loanId;
+	World::Loan loan;
+	World::Warrant warrant;
+
+	bool operator==(const LoanView &) const = default;
+};
+
 // A region's project as its governor sees it (D-110): its phase, work and place in the queue, and what
 // it holds, by (venue, item).
 struct ProjectView
@@ -349,6 +359,10 @@ struct Snapshot
 	// By issue order: the auctions at tendersAt and those the actor's companies are the debtor of or
 	// lead.
 	std::vector<AuctionView> auctions{};
+
+	// By issue order: the loans asked for against goods at tendersAt and those the actor's companies
+	// asked for or lent.
+	std::vector<LoanView> loans{};
 
 	// Every region, by ID.
 	std::vector<RegionView> regions{};

@@ -74,12 +74,14 @@ enum class Kind
 	Forward,
 	// An auction of seized goods (L24), by its issued ID, its leading bid in a BondAccount of the same
 	// ID.
-	Auction
+	Auction,
+	// A loan against a warehouse receipt (L22), by its issued ID.
+	Loan
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 30;
+inline constexpr std::size_t kKindCount = 31;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -672,7 +674,31 @@ struct Warrant
 	// What the holder asks for the whole, in whole credits; 0 while it is not offered.
 	std::int64_t price{0};
 
+	// The loan it is pledged for (Loan), empty for none: while pledged it is not offered, collected or
+	// delivered.
+	std::string loanId{};
+
 	bool operator==(const Warrant &) const = default;
+};
+
+// A loan against stored goods (L22, D-194), "Loan<n>" by ID: a company pledges a warehouse receipt it
+// holds and asks principal for days at an interest fixed as it asks, both in whole credits, and any
+// other company lends it. The borrower repays both by the due step, or the receipt is the lender's.
+struct Loan
+{
+	std::string borrowerId;
+
+	// Empty until lent.
+	std::string lenderId;
+	std::string warrantId;
+	std::int64_t principal{0};
+	std::int64_t interest{0};
+
+	// The days it runs from the one it is lent on, and the last step of the last, 0 until lent.
+	std::uint32_t days{0};
+	std::uint64_t dueStep{0};
+
+	bool operator==(const Loan &) const = default;
 };
 
 // A forward contract (L21, D-192), "Forward<n>" by ID: one company's promise to deliver totes of an
@@ -1891,6 +1917,7 @@ std::optional<std::string> Broken(const Freight &freight);
 std::optional<std::string> Broken(const Warrant &warrant);
 std::optional<std::string> Broken(const Forward &forward);
 std::optional<std::string> Broken(const Auction &auction);
+std::optional<std::string> Broken(const Loan &loan);
 
 std::optional<std::string> Broken(const Bid &bid);
 

@@ -216,8 +216,8 @@ them later. Queue: [L19](kanban/03-done/economy/p4-ft-l19-warehouse-receipts.md)
 - **Built (2026-12-22, [D-191](decision-ledger.md#d-191)):** a receipt is sold whole at its holder's price, and
   whoever holds it pays the consignment's storage fee each day; see
   [trading: warehouse receipts](trading.md#warehouse-receipts).
-- **Open:** a receipt split, sold on the book or put to auction by its holder, or pledged for a loan
-  ([L22](#l22-loans-against-stored-goods)).
+- **Open:** a receipt split, sold on the book or put to auction by its holder. It is pledged for a loan as
+  [L22](#l22-loans-against-stored-goods) built.
 
 ### L20 Paid price reports
 
@@ -245,11 +245,14 @@ futures without an exchange or daily settlement, and a step towards
 ### L22 Loans against stored goods
 
 Credits lent against warehoused goods at interest, the lender keeping the goods on default. Queue:
-[L22](kanban/01-to-do/economy/p4-ft-l22-loans-against-stored-goods.md).
+[L22](kanban/03-done/economy/p4-ft-l22-loans-against-stored-goods.md).
 
 - **Selected:** interest is capped by the game's usury limit, `charges.maxArrearsRateBps` in
   `balance.yaml` ([D-098](decision-ledger.md#d-098)).
-- **Open:** who lends, the interest, the limits and default.
+- **Built (2026-12-23, [D-194](decision-ledger.md#d-194)):** any company lends against a warehouse receipt as its holder
+  asks, for up to 30 days, and the receipt is the lender's on default; see
+  [trading: loans against receipts](trading.md#loans-against-receipts).
+- **Open:** NPC lenders, and a limit on what is lent by the goods' worth.
 
 ### L23 Cargo insurance
 

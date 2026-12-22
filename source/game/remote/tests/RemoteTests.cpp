@@ -159,6 +159,10 @@ TEST_CASE(
 	     World::Auction{
 	         "Company2", "Ship2", "VenueJorvik", "ItemTin", 4, 0, "Company1", 450, 473, 86'399}}};
 
+	snapshot.loans = {
+	    {"Loan1", World::Loan{"Company2", "Company1", "Warrant2", 500, 14, 30, 86'399},
+	     World::Warrant{"Company2", "VenueJorvik", "ItemTin", 2, 0, "Loan1"}}};
+
 	// A report the company bought (L20), not live.
 	snapshot.markets = {{World::Report{"VenueDyflinn", World::Source::Bought, 5, 1, {}}, false}};
 	Query::RegionView region;

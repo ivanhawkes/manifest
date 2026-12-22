@@ -958,6 +958,18 @@ std::optional<std::string> Broken(const Auction &auction)
 }
 
 
+std::optional<std::string> Broken(const Loan &loan)
+{
+	if (loan.borrowerId.empty() || loan.warrantId.empty() || loan.lenderId == loan.borrowerId ||
+	    loan.principal < 1 || loan.interest < 0 || loan.principal > Core::kMaxCredits - loan.interest ||
+	    loan.days == 0 || loan.lenderId.empty() != (loan.dueStep == 0))
+		return "a loan names no borrower or receipt or its borrower as its lender, has a principal "
+		       "below "
+		       "1, an interest below 0 or both past an account's, no days, or is due and not lent";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Bid &bid)
 {
 	if (bid.tenderId.empty() || bid.companyId.empty() || bid.total < 1 || bid.revision == 0)
@@ -1019,6 +1031,7 @@ void RegisterTypes()
 		    .Value<Kind::Warrant>("Warrant")
 		    .Value<Kind::Forward>("Forward")
 		    .Value<Kind::Auction>("Auction")
+		    .Value<Kind::Loan>("Loan")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1569,7 +1582,8 @@ void RegisterTypes()
 		    .Field<&Warrant::venueId>("venueId", kSaved)
 		    .Field<&Warrant::itemId>("itemId", kSaved)
 		    .Field<&Warrant::totes>("totes", kSaved)
-		    .Field<&Warrant::price>("price", kSaved);
+		    .Field<&Warrant::price>("price", kSaved)
+		    .Field<&Warrant::loanId>("loanId", kSaved);
 		RegisterType<Forward>("Manifest.World.Forward")
 		    .Field<&Forward::sellerId>("sellerId", kSaved)
 		    .Field<&Forward::buyerId>("buyerId", kSaved)
@@ -1590,6 +1604,14 @@ void RegisterTypes()
 		    .Field<&Auction::bid>("bid", kSaved)
 		    .Field<&Auction::least>("least", kSaved)
 		    .Field<&Auction::endStep>("endStep", kSaved);
+		RegisterType<Loan>("Manifest.World.Loan")
+		    .Field<&Loan::borrowerId>("borrowerId", kSaved)
+		    .Field<&Loan::lenderId>("lenderId", kSaved)
+		    .Field<&Loan::warrantId>("warrantId", kSaved)
+		    .Field<&Loan::principal>("principal", kSaved)
+		    .Field<&Loan::interest>("interest", kSaved)
+		    .Field<&Loan::days>("days", kSaved)
+		    .Field<&Loan::dueStep>("dueStep", kSaved);
 		RegisterType<Bid>("Manifest.World.Bid")
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)

@@ -146,6 +146,7 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
 | a warehouse receipt | `Warrant` | its holder, venue, item, totes and asking price | [trading](trading.md#warehouse-receipts) |
 | a forward contract | `Forward`, with its margins' `BondAccount` | its seller, buyer, venue, item, totes, price, margin and due step | [trading](trading.md#forward-contracts) |
+| a loan | `Loan` | its borrower, lender, receipt, principal, interest, days and due step | [trading](trading.md#loans-against-receipts) |
 | an auction | `Auction`, with its leading bid's `BondAccount` | its debtor, the ship seized from, venue, item, totes, the storage owed, bidder, bid, least next bid and last step | [trading](trading.md#auctions) |
 | a project, a tender, a bid | `Project`, `Stock`, `Tender`, `Bid` | phase, work and queue place, and delivered inputs; terms, closes, award and deliveries; a sealed total, revision and influence paid | [governance](governance.md) |
 

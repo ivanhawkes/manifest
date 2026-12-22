@@ -1022,6 +1022,121 @@ TEST_CASE("The market screen offers, accepts and delivers forward contracts")
 }
 
 
+// The market screen's loans (L22): the player's asked for from the form against a receipt, a field that
+// is no number refused, and withdrawn; another's lent, its terms in each language; and the player's
+// own, lent by another, repaid.
+TEST_CASE("The market screen borrows against a receipt and lends to another player")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto queued = [](const Manifest::Command::Receipt &receipt)
+	{ REQUIRE(receipt.status == Manifest::Command::Receipt::Status::Queued); };
+	REQUIRE(game.Press("provision"));
+	redraw();
+	Manifest::Client::ClientModel bea{world, Manifest::Host::HostedServices(*session)};
+	const auto beaDoes = [&](const Manifest::Command::Receipt &receipt)
+	{
+		queued(receipt);
+		world.Step();
+		bea.Refresh();
+		REQUIRE(bea.LastResult() == Manifest::Command::Result::Succeeded);
+	};
+	beaDoes(bea.Provision("Bea", "Bea Co", "Wren"));
+	beaDoes(bea.Buy("ItemFurs"));
+	beaDoes(bea.IssueReceipt("ItemFurs"));
+	queued(game.Model()->Buy("ItemFurs"));
+	redraw();
+	queued(game.Model()->IssueReceipt("ItemFurs"));
+	game.Show(ClientGame::kMarket);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+	const auto &view = game.Model()->View();
+	const auto press = [&](std::string_view element)
+	{
+		REQUIRE(game.Press(element));
+		redraw();
+		CHECK(ui.ElementText(market, "status") == "Done.");
+	};
+	REQUIRE(view.receipts.size() == 1);
+	const std::string receipt = view.receipts.front().receiptId;
+
+	// The form with nothing in it names its first number, and a rate past the limit is refused.
+	REQUIRE(game.Press("ask-loan-0"));
+	redraw();
+	CHECK(ui.ElementText(market, "status").find("Credits to borrow") != std::string::npos);
+	CHECK(view.loans.empty());
+	CHECK(view.loanMostPercent == 35);
+	CHECK(
+	    game.Model()->AskLoan(receipt, 1'000, 36, 30).status !=
+	    Manifest::Command::Receipt::Status::Queued);
+
+	// Ada's own, withdrawn.
+	queued(game.Model()->AskLoan(receipt, 1'000, 35, 30));
+	redraw();
+	REQUIRE(view.loans.size() == 1);
+	CHECK(view.loans.front().own);
+	CHECK(view.loans.front().interest == 28);
+	CHECK(view.loans.front().value > 0);
+	CHECK(view.receipts.front().pledged);
+	press("withdraw-loan-0");
+	CHECK(view.loans.empty());
+	CHECK_FALSE(view.receipts.front().pledged);
+
+	// Bea's, which Ada lends and Bea repays.
+	REQUIRE(bea.View().receipts.size() == 1);
+	beaDoes(bea.AskLoan(bea.View().receipts.front().receiptId, 1'000, 35, 30));
+	redraw();
+	REQUIRE(view.loans.size() == 1);
+	CHECK_FALSE(view.loans.front().own);
+	for (const auto &[language, credit] :
+	     {std::pair<std::string_view, std::string_view>{"fr", "crédits"},
+	      {"de", "Credits"},
+	      {"ja", "クレジット"},
+	      {"en", "credits"}})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		game.Show(ClientGame::kMarket);
+		ui.Update(0.0);
+		CHECK(ui.ElementText(market, "loan-terms-0").find(credit) != std::string::npos);
+		CHECK(ui.Problems() == 0);
+	}
+	press("grant-loan-0");
+	CHECK(view.loans.front().lent);
+	CHECK(view.loans.front().dueDay > 0);
+	bea.Refresh();
+	beaDoes(bea.EndLoan(bea.View().loans.front().loanId));
+	redraw();
+	CHECK(view.loans.empty());
+
+	// Ada's again, lent by Bea, who watches the market there, and repaid from the screen.
+	queued(game.Model()->AskLoan(receipt, 1'000, 35, 30));
+	redraw();
+	bea.WatchMarket(true);
+	bea.Refresh();
+	REQUIRE(bea.View().loans.size() == 1);
+	beaDoes(bea.GrantLoan(bea.View().loans.front().loanId));
+	redraw();
+	press("repay-loan-0");
+	CHECK(view.loans.empty());
+}
+
+
 // The market screen's auctions (L24): none shown until goods are seized there, then another's bid on at
 // the least it takes, its terms in each language, and won by receipt.
 TEST_CASE("The market screen bids for goods seized from another player")

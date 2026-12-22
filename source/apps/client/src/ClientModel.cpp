@@ -554,7 +554,8 @@ void RegisterTypes()
 		    .Field<&ReceiptRow::totes>("totes", kSaved)
 		    .Field<&ReceiptRow::price>("price", kSaved)
 		    .Field<&ReceiptRow::own>("own", kSaved)
-		    .Field<&ReceiptRow::value>("value", kSaved);
+		    .Field<&ReceiptRow::value>("value", kSaved)
+		    .Field<&ReceiptRow::pledged>("pledged", kSaved);
 		RegisterType<ForwardRow>("Manifest.Client.ForwardRow")
 		    .Field<&ForwardRow::forwardId>("forwardId", kSaved)
 		    .Field<&ForwardRow::itemId>("itemId", kSaved)
@@ -576,6 +577,17 @@ void RegisterTypes()
 		    .Field<&AuctionRow::endDay>("endDay", kSaved)
 		    .Field<&AuctionRow::leading>("leading", kSaved)
 		    .Field<&AuctionRow::own>("own", kSaved);
+		RegisterType<LoanRow>("Manifest.Client.LoanRow")
+		    .Field<&LoanRow::loanId>("loanId", kSaved)
+		    .Field<&LoanRow::itemId>("itemId", kSaved)
+		    .Field<&LoanRow::totes>("totes", kSaved)
+		    .Field<&LoanRow::value>("value", kSaved)
+		    .Field<&LoanRow::principal>("principal", kSaved)
+		    .Field<&LoanRow::interest>("interest", kSaved)
+		    .Field<&LoanRow::days>("days", kSaved)
+		    .Field<&LoanRow::dueDay>("dueDay", kSaved)
+		    .Field<&LoanRow::own>("own", kSaved)
+		    .Field<&LoanRow::lent>("lent", kSaved);
 		RegisterType<FreightRow>("Manifest.Client.FreightRow")
 		    .Field<&FreightRow::freightId>("freightId", kSaved)
 		    .Field<&FreightRow::itemId>("itemId", kSaved)
@@ -640,6 +652,9 @@ void RegisterTypes()
 		    .Field<&Screen::forwardMarginPercent>("forwardMarginPercent", kSaved)
 		    .Field<&Screen::forwardMostDays>("forwardMostDays", kSaved)
 		    .Field<&Screen::auctions>("auctions", kSaved)
+		    .Field<&Screen::loans>("loans", kSaved)
+		    .Field<&Screen::loanMostPercent>("loanMostPercent", kSaved)
+		    .Field<&Screen::loanMostDays>("loanMostDays", kSaved)
 		    .Field<&Screen::jumpPoints>("jumpPoints", kSaved)
 		    .Field<&Screen::systems>("systems", kSaved)
 		    .Field<&Screen::loose>("loose", kSaved)
@@ -884,6 +899,9 @@ void ClientModel::MakeScreen()
 	screen.forwardMarginPercent = 0;
 	screen.forwardMostDays = 0;
 	screen.auctions.clear();
+	screen.loans.clear();
+	screen.loanMostPercent = 0;
+	screen.loanMostDays = 0;
 	screen.jumpPoints.clear();
 	screen.systems.clear();
 	screen.loose.clear();
@@ -1050,27 +1068,34 @@ void ClientModel::MakeScreen()
 		screen.goods = goodsOf(market.report);
 	}
 	const Content::ContentSet *pLoaded = Loaded();
+	// What a receipt's goods cost at the best ask there, 0 with no ask.
+	const auto valueOf = [&](const World::Warrant &warrant) -> std::int64_t
+	{
+		const auto good = std::ranges::find(screen.goods, warrant.itemId, &GoodRow::itemId);
+		const Core::ItemNode *pItem =
+		    pLoaded != nullptr ? Content::FindItem(*pLoaded, warrant.itemId) : nullptr;
+		if (good == screen.goods.end() || good->askRaw == 0 || pItem == nullptr)
+			return 0;
+		return Trade::Cost(
+		           good->askRaw, Content::UnitsPerTote(*pItem) * static_cast<double>(warrant.totes),
+		           true)
+		    .value_or(0);
+	};
 	for (const Query::WarrantView &view : m_snapshot.warrants)
 	{
 		const World::Warrant &warrant = view.warrant;
 		if (screen.venueId.empty() || warrant.venueId != screen.venueId)
 			continue;
-		ReceiptRow &row = screen.receipts.emplace_back(
+		screen.receipts.emplace_back(
 		    view.warrantId, warrant.itemId, warrant.totes, warrant.price,
-		    warrant.holderId == company.companyId);
-		const auto good = std::ranges::find(screen.goods, warrant.itemId, &GoodRow::itemId);
-		const Core::ItemNode *pItem =
-		    pLoaded != nullptr ? Content::FindItem(*pLoaded, warrant.itemId) : nullptr;
-		if (good != screen.goods.end() && good->askRaw != 0 && pItem != nullptr)
-			row.value = Trade::Cost(
-			                good->askRaw,
-			                Content::UnitsPerTote(*pItem) * static_cast<double>(warrant.totes), true)
-			                .value_or(0);
+		    warrant.holderId == company.companyId, valueOf(warrant), !warrant.loanId.empty());
 	}
 	if (pLoaded != nullptr)
 	{
 		screen.forwardMarginPercent = pLoaded->tuning.market.forwardMarginBps / kPercentBps;
 		screen.forwardMostDays = pLoaded->tuning.market.forwardMostDays;
+		screen.loanMostPercent = pLoaded->tuning.charges.maxArrearsRateBps / kPercentBps;
+		screen.loanMostDays = pLoaded->tuning.market.loanMostDays;
 	}
 	for (const Query::ForwardView &view : m_snapshot.forwards)
 	{
@@ -1085,8 +1110,12 @@ void ClientModel::MakeScreen()
 		row.accepted = !forward.sellerId.empty() && !forward.buyerId.empty();
 		row.offersSale = !forward.sellerId.empty();
 		const auto receipt = std::ranges::find_if(
-		    screen.receipts, [&](const ReceiptRow &each)
-		    { return each.own && each.itemId == forward.itemId && each.totes == forward.totes; });
+		    screen.receipts,
+		    [&](const ReceiptRow &each)
+		    {
+			    return each.own && !each.pledged && each.itemId == forward.itemId &&
+			           each.totes == forward.totes;
+		    });
 		if (row.selling && row.accepted && receipt != screen.receipts.end())
 			row.receiptId = receipt->receiptId;
 	}
@@ -1098,6 +1127,16 @@ void ClientModel::MakeScreen()
 			    view.auctionId, auction.itemId, auction.totes, auction.bid, auction.least,
 			    DayOf(auction.endStep, step), auction.bidderId == company.companyId,
 			    auction.debtorId == company.companyId);
+	}
+	for (const Query::LoanView &view : m_snapshot.loans)
+	{
+		const World::Loan &loan = view.loan;
+		if (!screen.venueId.empty() && view.warrant.venueId == screen.venueId)
+			screen.loans.emplace_back(
+			    view.loanId, view.warrant.itemId, view.warrant.totes, valueOf(view.warrant),
+			    loan.principal, loan.interest, loan.days,
+			    loan.lenderId.empty() ? 0 : DayOf(loan.dueStep, step),
+			    loan.borrowerId == company.companyId, !loan.lenderId.empty());
 	}
 	MakeOwned(step);
 	MakeFrontier(step);
@@ -1865,6 +1904,34 @@ Receipt ClientModel::DeliverForward(const std::string &forwardId)
 		return Refuse(Result::UnknownTarget);
 	return Send(
 	    Trade::kDeliverForward, Trade::kVersion, Trade::DeliverForward{forwardId, row->receiptId});
+}
+
+
+Receipt ClientModel::AskLoan(
+    const std::string &receiptId, std::int64_t principal, int percent, std::uint32_t days)
+{
+	if (percent > m_screen.loanMostPercent)
+		return Refuse(Result::RateTooHigh);
+	return Send(
+	    Trade::kAskLoan, Trade::kVersion,
+	    Trade::AskLoan{receiptId, principal, percent * kPercentBps, days});
+}
+
+
+Receipt ClientModel::GrantLoan(const std::string &loanId)
+{
+	const auto row = std::ranges::find(m_screen.loans, loanId, &LoanRow::loanId);
+	if (row == m_screen.loans.end())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Trade::kGrantLoan, Trade::kVersion,
+	    Trade::GrantLoan{loanId, row->principal, row->interest, static_cast<std::uint32_t>(row->days)});
+}
+
+
+Receipt ClientModel::EndLoan(const std::string &loanId)
+{
+	return Send(Trade::kEndLoan, Trade::kVersion, Trade::EndLoan{loanId});
 }
 
 

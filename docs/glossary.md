@@ -536,6 +536,12 @@ What keeps a ship's occupants alive: its own [oxygen tanks](#oxygen-tank) and
 [cartridges](#cartridge) in transit, or a connection to a docked venue's life support, of which a
 venue has `lifeSupportCapacity` (`manifest.lifeSupport`). See [stations](stations.md).
 
+### Loan
+
+Credits one company lends another against a warehouse receipt it pledges (`World::Loan`, "Loan<n>"): repaid with
+interest by a day's end, or the receipt is the lender's. See
+[trading: loans against receipts](trading.md#loans-against-receipts).
+
 ### Lobby
 
 A company's paid term in which a government the AI runs drives its region's people at a quota above

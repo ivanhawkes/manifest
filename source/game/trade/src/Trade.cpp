@@ -1319,6 +1319,8 @@ Result WarrantOffered(
 		return Result::UnknownTarget;
 	if (pWarrant->holderId != CompanyOf(registry, actor))
 		return Result::NotAuthorised;
+	if (!pWarrant->loanId.empty())
+		return Result::Closed;
 	if (offer.price < 0 || offer.price > Core::kMaxCredits)
 		return Result::InvalidPrice;
 	pWarrant->price = offer.price;
@@ -1390,6 +1392,8 @@ Result WarrantCollected(
 	World::Warrant &warrant = *pWarrant;
 	if (warrant.holderId != CompanyOf(registry, actor))
 		return Result::NotAuthorised;
+	if (!warrant.loanId.empty())
+		return Result::Closed;
 	if (collect.totes == 0 || collect.totes > warrant.totes)
 		return Result::InvalidQuantity;
 	Ledger ledger{registry, rules.identities};
@@ -1573,7 +1577,7 @@ Result ForwardDelivered(
 	const std::string company = CompanyOf(registry, actor);
 	if (company.empty() || company != forward.sellerId || company != pWarrant->holderId)
 		return Result::NotAuthorised;
-	if (!Accepted(forward))
+	if (!Accepted(forward) || !pWarrant->loanId.empty())
 		return Result::Closed;
 	if (pWarrant->venueId != forward.venueId || pWarrant->itemId != forward.itemId ||
 	    pWarrant->totes != forward.totes)
@@ -1613,6 +1617,154 @@ Result ForwardDelivered(
 	else
 		LogForward(world, kMarginActivity, company, forward, forward.margin * 2);
 	EndForward(registry, rules, deliver.forwardId);
+	return Result::Succeeded;
+}
+
+
+// ─── Loans against warehouse receipts (L22, D-194) ───
+
+// Logs what a loan against the receipt moved in the company's account.
+void LogLoan(
+    SimWorld &world, std::string_view what, const std::string &companyId, const World::Warrant &warrant,
+    std::int64_t credits)
+{
+	world.Events().Emit(
+	    World::Activity{
+	        .what = what,
+	        .companyId = companyId,
+	        .placeId = warrant.venueId,
+	        .itemId = warrant.itemId,
+	        .totes = warrant.totes,
+	        .credits = credits});
+}
+
+
+Result LoanAsked(SimWorld &world, const Rules &rules, const Actor &actor, const AskLoan &ask)
+{
+	entt::registry &registry = world.Registry();
+	World::Warrant *pWarrant = FindWarrant(registry, rules, ask.warrantId);
+	if (!pWarrant)
+		return Result::UnknownTarget;
+	if (pWarrant->holderId != CompanyOf(registry, actor))
+		return Result::NotAuthorised;
+	if (!pWarrant->loanId.empty())
+		return Result::Closed;
+	if (ask.days == 0 || ask.days > rules.pContent->tuning.market.loanMostDays || ask.rateBps < 0)
+		return Result::InvalidQuantity;
+	if (ask.rateBps > rules.pContent->tuning.charges.maxArrearsRateBps)
+		return Result::RateTooHigh;
+	if (ask.principal < 1)
+		return Result::InvalidPrice;
+	const std::optional<std::int64_t> interest = Jettison::Math::MulDiv(
+	    ask.principal, std::int64_t{ask.rateBps} * ask.days, World::kRateYear,
+	    Jettison::Math::Round::Down);
+	if (!interest || ask.principal > Core::kMaxCredits - *interest)
+		return Result::InvalidPrice;
+	const std::string id = rules.identities.MustIssue(Kind::Loan);
+	pWarrant->price = 0;
+	pWarrant->loanId = id;
+	registry.emplace<World::Loan>(
+	    rules.identities.MustCreate(registry, Kind::Loan, id), pWarrant->holderId, std::string{},
+	    ask.warrantId, ask.principal, *interest, ask.days);
+	return Result::Succeeded;
+}
+
+
+// The loan by ID, none for one the world does not have.
+World::Loan *FindLoan(entt::registry &registry, const Rules &rules, const std::string &loanId)
+{
+	const entt::entity entity = rules.identities.Find(Kind::Loan, loanId);
+	return entity == entt::null ? nullptr : &registry.get<World::Loan>(entity);
+}
+
+
+Result LoanGranted(SimWorld &world, const Rules &rules, const Actor &actor, const GrantLoan &grant)
+{
+	entt::registry &registry = world.Registry();
+	World::Loan *pLoan = FindLoan(registry, rules, grant.loanId);
+	if (!pLoan)
+		return Result::UnknownTarget;
+	const std::string company = CompanyOf(registry, actor);
+	if (company.empty() || company == pLoan->borrowerId)
+		return Result::NotAuthorised;
+	if (!pLoan->lenderId.empty())
+		return Result::Closed;
+	if (pLoan->principal != grant.principal || pLoan->interest != grant.interest ||
+	    pLoan->days != grant.days)
+		return Result::InvalidPrice;
+	Ledger ledger{registry, rules.identities};
+	World::Account &account = ledger.Account(Kind::CompanyAccount, company);
+	if (account.balance < pLoan->principal)
+		return Result::InsufficientFunds;
+	account.balance -= pLoan->principal;
+	if (!ledger.Credit(Kind::CompanyAccount, pLoan->borrowerId, pLoan->principal))
+		return Result::InvalidQuantity;
+	ledger.Commit();
+	pLoan->lenderId = company;
+	pLoan->dueStep =
+	    World::LastStepOf(world.Clock().Step(), rules.daySteps) + (pLoan->days * rules.daySteps);
+	const World::Warrant &warrant = *FindWarrant(registry, rules, pLoan->warrantId);
+	LogLoan(world, "loan", company, warrant, -pLoan->principal);
+	LogLoan(world, "loan", pLoan->borrowerId, warrant, pLoan->principal);
+	return Result::Succeeded;
+}
+
+
+// The loan gone and its receipt pledged no more.
+void CloseLoan(entt::registry &registry, const Rules &rules, const std::string &loanId)
+{
+	const entt::entity loan = rules.identities.Require(Kind::Loan, loanId);
+	FindWarrant(registry, rules, registry.get<const World::Loan>(loan).warrantId)->loanId.clear();
+	rules.identities.Destroy(registry, loan);
+}
+
+
+// The borrower repays a loan that was lent, which then ends.
+Result Repay(SimWorld &world, const Rules &rules, const std::string &loanId)
+{
+	entt::registry &registry = world.Registry();
+	const World::Loan &loan = *FindLoan(registry, rules, loanId);
+	const std::int64_t debt = loan.principal + loan.interest;
+	Ledger ledger{registry, rules.identities};
+	World::Account &account = ledger.Account(Kind::CompanyAccount, loan.borrowerId);
+	if (account.balance < debt)
+		return Result::InsufficientFunds;
+	account.balance -= debt;
+	if (!ledger.Credit(Kind::CompanyAccount, loan.lenderId, debt))
+		return Result::InvalidQuantity;
+	ledger.Commit();
+	const World::Warrant &warrant = *FindWarrant(registry, rules, loan.warrantId);
+	LogLoan(world, "loan-repaid", loan.borrowerId, warrant, -debt);
+	LogLoan(world, "loan-repaid", loan.lenderId, warrant, debt);
+	CloseLoan(registry, rules, loanId);
+	return Result::Succeeded;
+}
+
+
+// A loan lent and not repaid: the receipt is its lender's, and it ends.
+void Default(SimWorld &world, const Rules &rules, const std::string &loanId)
+{
+	entt::registry &registry = world.Registry();
+	const World::Loan &loan = *FindLoan(registry, rules, loanId);
+	World::Warrant &warrant = *FindWarrant(registry, rules, loan.warrantId);
+	LogLoan(world, "loan-default", loan.borrowerId, warrant, 0);
+	LogLoan(world, "loan-default", loan.lenderId, warrant, 0);
+	warrant.holderId = loan.lenderId;
+	CloseLoan(registry, rules, loanId);
+}
+
+
+Result LoanEnded(SimWorld &world, const Rules &rules, const Actor &actor, const EndLoan &end)
+{
+	entt::registry &registry = world.Registry();
+	const World::Loan *pLoan = FindLoan(registry, rules, end.loanId);
+	if (!pLoan)
+		return Result::UnknownTarget;
+	if (pLoan->borrowerId != CompanyOf(registry, actor))
+		return Result::NotAuthorised;
+	if (!pLoan->lenderId.empty())
+		return Repay(world, rules, end.loanId);
+	CloseLoan(registry, rules, end.loanId);
 	return Result::Succeeded;
 }
 
@@ -3450,7 +3602,8 @@ void Storage(SimWorld &world, const Rules &rules)
 
 // The day's storage fee on each warehouse receipt, in issue order (D-191): its totes at
 // market.consignmentFeePerToteDay, from its holder's account to the venue's, as a listing's. A receipt
-// whose holder cannot pay ends, its totes put to auction for the fee (D-193).
+// whose holder cannot pay is its lender's if it is pledged for a loan lent, in default (D-194); any
+// other ends, its totes put to auction for the fee (D-193).
 void StoreWarrants(SimWorld &world, const Rules &rules)
 {
 	entt::registry &registry = world.Registry();
@@ -3466,6 +3619,7 @@ void StoreWarrants(SimWorld &world, const Rules &rules)
 	for (const entt::entity entity : warrants)
 	{
 		const World::Warrant &warrant = registry.get<const World::Warrant>(entity);
+		const std::string loanId = warrant.loanId;
 		const auto due = Jettison::Math::MulDiv(
 		    fee, static_cast<std::int64_t>(warrant.totes), 1, Jettison::Math::Round::Down);
 		World::Account &holder = ledger.Account(Kind::CompanyAccount, warrant.holderId);
@@ -3480,6 +3634,15 @@ void StoreWarrants(SimWorld &world, const Rules &rules)
 			     .totes = warrant.totes,
 			     .credits = -*due});
 			continue;
+		}
+		if (!loanId.empty())
+		{
+			if (!FindLoan(registry, rules, loanId)->lenderId.empty())
+			{
+				Default(world, rules, loanId);
+				continue;
+			}
+			CloseLoan(registry, rules, loanId);
 		}
 		seized.emplace_back(
 		    warrant.holderId, std::string{}, warrant.venueId, warrant.itemId, warrant.totes,
@@ -3575,11 +3738,30 @@ void SettleAuctions(SimWorld &world, const Rules &rules)
 }
 
 
+// Ends each loan lent at its due step, in issue order (D-194): repaid from the borrower's account if it
+// holds the whole, in default if not.
+void SettleLoans(SimWorld &world, const Rules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const auto idOf = [&](entt::entity each, const World::Loan &)
+	{ return registry.get<const World::Identity>(each).id; };
+	for (const entt::entity entity : World::InIssuedOrder<World::Loan>(registry, Kind::Loan, idOf))
+	{
+		const World::Loan &loan = registry.get<const World::Loan>(entity);
+		if (loan.lenderId.empty() || loan.dueStep > world.Clock().Step())
+			continue;
+		const std::string id = idOf(entity, loan);
+		if (Repay(world, rules, id) != Result::Succeeded)
+			Default(world, rules, id);
+	}
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales,
 // the households' interval and the condition, and the employers' buying for their recipes, in that
 // order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the strikes called and
 // the consignments' and the warehouse receipts' storage fees and the forward contracts due and the
-// auctions closing after them.
+// auctions closing after them, and last the loans due, which those may have paid for.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -3600,6 +3782,7 @@ void Step(SimWorld &world, const Rules &rules)
 		StoreWarrants(world, rules);
 		SettleForwards(world, rules);
 		SettleAuctions(world, rules);
+		SettleLoans(world, rules);
 	}
 }
 
@@ -3877,6 +4060,17 @@ void RegisterTypes()
 		RegisterType<BidAuction>("Manifest.Trade.BidAuction")
 		    .Field<&BidAuction::auctionId>("auctionId", kSaved)
 		    .Field<&BidAuction::bid>("bid", kSaved);
+		RegisterType<AskLoan>("Manifest.Trade.AskLoan")
+		    .Field<&AskLoan::warrantId>("warrantId", kSaved)
+		    .Field<&AskLoan::principal>("principal", kSaved)
+		    .Field<&AskLoan::rateBps>("rateBps", kSaved)
+		    .Field<&AskLoan::days>("days", kSaved);
+		RegisterType<GrantLoan>("Manifest.Trade.GrantLoan")
+		    .Field<&GrantLoan::loanId>("loanId", kSaved)
+		    .Field<&GrantLoan::principal>("principal", kSaved)
+		    .Field<&GrantLoan::interest>("interest", kSaved)
+		    .Field<&GrantLoan::days>("days", kSaved);
+		RegisterType<EndLoan>("Manifest.Trade.EndLoan").Field<&EndLoan::loanId>("loanId", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
@@ -3976,6 +4170,18 @@ void Register(
 	    std::string{kBidAuction}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const BidAuction &bid)
 	    { return AuctionBid(on, *rules, actor, bid); });
+	requests.Register<AskLoan>(
+	    std::string{kAskLoan}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const AskLoan &ask)
+	    { return LoanAsked(on, *rules, actor, ask); });
+	requests.Register<GrantLoan>(
+	    std::string{kGrantLoan}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const GrantLoan &grant)
+	    { return LoanGranted(on, *rules, actor, grant); });
+	requests.Register<EndLoan>(
+	    std::string{kEndLoan}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const EndLoan &end)
+	    { return LoanEnded(on, *rules, actor, end); });
 	requests.Register<SetWageTax>(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)

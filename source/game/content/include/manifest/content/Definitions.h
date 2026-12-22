@@ -561,6 +561,10 @@ struct MarketTuning
 	std::uint32_t auctionDays{0};
 	int auctionReserveBps{0};
 	int auctionRaiseBps{0};
+
+	// The most days a loan against a warehouse receipt runs (L22, D-194), at least 1; its rate is at
+	// most charges.maxArrearsRateBps.
+	std::uint32_t loanMostDays{0};
 };
 
 // What each venue charges ships of one fee class, the smallest pad class a hull fits (FeeClass), as

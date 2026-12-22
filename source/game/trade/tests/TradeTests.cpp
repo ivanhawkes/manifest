@@ -1240,6 +1240,182 @@ TEST_CASE("A save keeps an auction, and refuses one whose bid is not held")
 }
 
 
+namespace
+{
+const World::Loan *LoanBy(const Hosted &hosted, const std::string &id)
+{
+	const entt::entity entity = hosted.identities.Find(Kind::Loan, id);
+	return entity == entt::null ? nullptr : &hosted.world.Registry().get<const World::Loan>(entity);
+}
+
+
+// Bea's request for a loan against her first receipt.
+Result Asked(Hosted &hosted, std::int64_t principal, int rateBps, std::uint32_t days)
+{
+	return Ran(hosted, kBea, kAskLoan, AskLoan{"Warrant1", principal, rateBps, days});
+}
+
+
+// The loan as Ada lends it on the first day: 10,000 for a day at 35% a year, 9 credits of interest.
+void Lent(Hosted &hosted)
+{
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+	REQUIRE(Asked(hosted, 10'000, 3'500, 1) == Result::Succeeded);
+	REQUIRE(Ran(hosted, kAda, kGrantLoan, GrantLoan{"Loan1", 10'000, 9, 1}) == Result::Succeeded);
+}
+} // namespace
+
+
+TEST_CASE("A loan against a receipt is lent as asked and repaid with its interest, the goods freed")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	const std::int64_t credits = hosted.Credits();
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+
+	// Refused past its bounds, the rate's the usury limit.
+	const Manifest::Content::ContentSet &content = Trading();
+	const int most = content.tuning.charges.maxArrearsRateBps;
+	CHECK(Asked(hosted, 10'000, most + 1, 1) == Result::RateTooHigh);
+	CHECK(Asked(hosted, 10'000, -1, 1) == Result::InvalidQuantity);
+	CHECK(Asked(hosted, 10'000, most, 0) == Result::InvalidQuantity);
+	CHECK(
+	    Asked(hosted, 10'000, most, content.tuning.market.loanMostDays + 1) == Result::InvalidQuantity);
+	CHECK(Asked(hosted, 0, most, 1) == Result::InvalidPrice);
+	CHECK(Asked(hosted, Manifest::Core::kMaxCredits, most, 1) == Result::InvalidPrice);
+	CHECK(Ran(hosted, kAda, kAskLoan, AskLoan{"Warrant1", 10'000, most, 1}) == Result::NotAuthorised);
+	CHECK(Ran(hosted, kBea, kAskLoan, AskLoan{"Warrant9", 10'000, most, 1}) == Result::UnknownTarget);
+
+	// Asked for, withdrawn and asked again; pledged, the receipt is neither offered, collected nor
+	// pledged twice.
+	REQUIRE(Asked(hosted, 10'000, 3'500, 1) == Result::Succeeded);
+	CHECK(*LoanBy(hosted, "Loan1") == World::Loan{"CompanyB", "", "Warrant1", 10'000, 9, 1, 0});
+	CHECK(Asked(hosted, 10'000, 3'500, 1) == Result::Closed);
+	CHECK(Ran(hosted, kBea, kOfferWarrant, OfferWarrant{"Warrant1", 600}) == Result::Closed);
+	CHECK(Ran(hosted, kBea, kCollectWarrant, CollectWarrant{"Warrant1", 1}) == Result::Closed);
+	CHECK(Ran(hosted, kAda, kEndLoan, EndLoan{"Loan1"}) == Result::NotAuthorised);
+	REQUIRE(Ran(hosted, kBea, kEndLoan, EndLoan{"Loan1"}) == Result::Succeeded);
+	CHECK_FALSE(LoanBy(hosted, "Loan1"));
+	REQUIRE(Asked(hosted, 10'000, 3'500, 1) == Result::Succeeded);
+
+	// Lent as it stands, by another company, once.
+	const auto lent = [&](const Actor &actor, const GrantLoan &grant)
+	{ return Ran(hosted, actor, kGrantLoan, grant); };
+	CHECK(lent(kBea, {"Loan2", 10'000, 9, 1}) == Result::NotAuthorised);
+	CHECK(lent(kAda, {"Loan2", 9'000, 9, 1}) == Result::InvalidPrice);
+	CHECK(lent(kAda, {"Loan2", 10'000, 10, 1}) == Result::InvalidPrice);
+	CHECK(lent(kAda, {"Loan2", 10'000, 9, 2}) == Result::InvalidPrice);
+	CHECK(lent(kAda, {"Loan1", 10'000, 9, 1}) == Result::UnknownTarget);
+	REQUIRE(lent(kAda, {"Loan2", 10'000, 9, 1}) == Result::Succeeded);
+	CHECK(lent(kAda, {"Loan2", 10'000, 9, 1}) == Result::Closed);
+	CHECK(LoanBy(hosted, "Loan2")->dueStep == kDue);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 15'000);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 35'000);
+
+	// Repaid only whole; the receipt is Bea's own again.
+	SetBalance(hosted, "CompanyB", 10'008);
+	CHECK(Ran(hosted, kBea, kEndLoan, EndLoan{"Loan2"}) == Result::InsufficientFunds);
+	SetBalance(hosted, "CompanyB", 35'000);
+	REQUIRE(Ran(hosted, kBea, kEndLoan, EndLoan{"Loan2"}) == Result::Succeeded);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'009);
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 24'991);
+	CHECK(hosted.Credits() == credits);
+	CHECK_FALSE(LoanBy(hosted, "Loan2"));
+	CHECK(
+	    HeldWarrant(hosted, "CompanyB")->second ==
+	    World::Warrant{"CompanyB", "VenueKaupangr", "ItemFurs", 3, 0});
+}
+
+
+TEST_CASE("A loan not repaid is taken from its borrower's account, or its goods pass to the lender")
+{
+	Hosted hosted;
+	Lent(hosted);
+	SUBCASE("the account holds the debt on the due step")
+	{
+		Manifest::Host::ForwardTo(hosted.world, kDue + 1);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 25'009);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 24'991 - 2 * 3 * kStorageFee);
+		CHECK(HeldWarrant(hosted, "CompanyB"));
+	}
+	SUBCASE("the account is a credit short once its storage is paid")
+	{
+		SetBalance(hosted, "CompanyB", 10'008 + 2 * 3 * kStorageFee);
+		Manifest::Host::ForwardTo(hosted.world, kDue);
+		CHECK(LoanBy(hosted, "Loan1"));
+		(void)hosted.world.Events().Take();
+		Manifest::Host::ForwardTo(hosted.world, kDue + 1);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") == 15'000);
+		CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 10'008);
+		CHECK_FALSE(HeldWarrant(hosted, "CompanyB"));
+		CHECK(
+		    HeldWarrant(hosted, "CompanyA")->second ==
+		    World::Warrant{"CompanyA", "VenueKaupangr", "ItemFurs", 3, 0});
+		CHECK(Activities(hosted, "loan-default").size() == 2);
+	}
+	SUBCASE("its storage goes unpaid before it is due")
+	{
+		SetBalance(hosted, "CompanyB", 3 * kStorageFee - 1);
+		Manifest::Host::ForwardTo(hosted.world, kDay);
+		CHECK(HeldWarrant(hosted, "CompanyA"));
+		CHECK(hosted.identities.Find(Kind::Auction, "Auction1") == entt::null);
+	}
+	CHECK_FALSE(LoanBy(hosted, "Loan1"));
+}
+
+
+TEST_CASE("A receipt pledged for a loan nobody lent goes to auction when its storage goes unpaid")
+{
+	Hosted hosted;
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 3);
+	REQUIRE(Issued(hosted, kBea, 3) == Result::Succeeded);
+	REQUIRE(Asked(hosted, 10'000, 3'500, 1) == Result::Succeeded);
+	SetBalance(hosted, "CompanyB", 0);
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+	CHECK_FALSE(LoanBy(hosted, "Loan1"));
+	CHECK(AuctionBy(hosted, "Auction1"));
+}
+
+
+TEST_CASE("A save keeps a loan, and refuses one whose receipt is not pledged for it")
+{
+	Hosted hosted;
+	Lent(hosted);
+	Hosted loaded;
+	Unfunded(loaded);
+	loaded.world.Load(hosted.world.Save());
+	REQUIRE(LoanBy(loaded, "Loan1"));
+	CHECK(*LoanBy(loaded, "Loan1") == *LoanBy(hosted, "Loan1"));
+	const auto broken = [&](std::string_view why)
+	{
+		CHECK_THROWS_WITH_AS(
+		    loaded.world.Load(hosted.world.Save()), doctest::Contains(std::string{why}.c_str()),
+		    Jettison::Serialise::FormatError);
+	};
+	entt::registry &registry = hosted.world.Registry();
+	auto &warrant = registry.get<World::Warrant>(hosted.identities.Find(Kind::Warrant, "Warrant1"));
+	warrant.loanId = "Loan9";
+	broken("is not pledged as its loan has it");
+	warrant.loanId.clear();
+	broken("against no receipt its borrower pledged");
+	warrant.loanId = "Loan1";
+	auto &loan = registry.get<World::Loan>(hosted.identities.Find(Kind::Loan, "Loan1"));
+	loan.lenderId = "CompanyB";
+	broken("its borrower as its lender");
+	loan.lenderId = "CompanyA";
+
+	// Loaded, it is repaid the same.
+	Manifest::Host::ForwardTo(hosted.world, kDue + 1);
+	Manifest::Host::ForwardTo(loaded.world, kDue + 1);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+	CHECK_FALSE(LoanBy(loaded, "Loan1"));
+}
+
+
 TEST_CASE("A refused order writes nothing a trade would")
 {
 	Hosted hosted;

@@ -405,6 +405,9 @@ market:
   auctionDays: 3
   auctionReserveBps: 5000
   auctionRaiseBps: 500
+  # Loans against warehouse receipts (L22, D-194; best guess, for review): at most a forward contract's month,
+  # so a lender's credits and a borrower's goods are not tied up past what a player plans for.
+  loanMostDays: 30
 
 # What each venue charges as the initial state opens it, in whole credits (D-097, D-098, D-100); each
 # venue's operator's to change. A ship pays by its fee class, its hull's pad class: a docking fee as a

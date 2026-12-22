@@ -189,7 +189,7 @@ struct FreightRow
 // A warehouse receipt (L19, D-191) at the venue where the ship is docked, its prices in whole credits:
 // the company's own (own), offered or not (price 0), and each other company's offered there. Its value
 // is its goods' cost at the best ask there, none with no ask: the price the company's own is offered
-// at.
+// at. One pledged for a loan is neither offered nor collected.
 struct ReceiptRow
 {
 	std::string receiptId;
@@ -198,6 +198,7 @@ struct ReceiptRow
 	std::int64_t price{0};
 	bool own{false};
 	std::int64_t value{0};
+	bool pledged{false};
 
 	bool operator==(const ReceiptRow &) const = default;
 };
@@ -238,6 +239,26 @@ struct AuctionRow
 	bool own{false};
 
 	bool operator==(const AuctionRow &) const = default;
+};
+
+// A loan against a warehouse receipt (L22, D-194) for goods at the venue where the ship is docked: the
+// receipt's goods and their value at the best ask, 0 for none, what is borrowed and its interest, in
+// whole credits, and the days it runs for, or, once lent, the day it is due by the end of; own when the
+// company asked for it.
+struct LoanRow
+{
+	std::string loanId;
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t value{0};
+	std::int64_t principal{0};
+	std::int64_t interest{0};
+	std::uint64_t days{0};
+	std::uint64_t dueDay{0};
+	bool own{false};
+	bool lent{false};
+
+	bool operator==(const LoanRow &) const = default;
 };
 
 // The market report of a venue the ship is not docked at that the player may buy a fresher one of (L20,
@@ -600,6 +621,11 @@ struct Screen
 	std::int64_t forwardMarginPercent{0};
 	std::uint32_t forwardMostDays{0};
 	std::vector<AuctionRow> auctions;
+
+	// The loans there, and the most one may ask: its rate, in percent a year, and its days.
+	std::vector<LoanRow> loans;
+	std::int64_t loanMostPercent{0};
+	std::uint32_t loanMostDays{0};
 	std::vector<std::string> jumpPoints;
 	std::vector<SystemRow> systems;
 
@@ -809,6 +835,15 @@ class ClientModel
 	Command::Receipt WithdrawForward(const std::string &forwardId);
 
 	Command::Receipt DeliverForward(const std::string &forwardId);
+
+	// A loan (D-194) asked for against the company's receipt, at a rate in percent a year; another's
+	// lent as it is shown; the company's own repaid, or withdrawn before it is lent.
+	Command::Receipt AskLoan(
+	    const std::string &receiptId, std::int64_t principal, int percent, std::uint32_t days);
+
+	Command::Receipt GrantLoan(const std::string &loanId);
+
+	Command::Receipt EndLoan(const std::string &loanId);
 
 	// The least an auction there takes next, bid (D-193).
 	Command::Receipt BidAuction(const std::string &auctionId);

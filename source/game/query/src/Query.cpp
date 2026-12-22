@@ -302,6 +302,18 @@ Snapshot Observe(
 	std::ranges::sort(
 	    snapshot.auctions, {}, [](const AuctionView &view)
 	    { return World::IssuedNumber(World::Kind::Auction, view.auctionId).value_or(0); });
+	for (const auto &[entity, identity, loan] :
+	     registry.view<const World::Identity, const World::Loan>().each())
+	{
+		const World::Warrant &warrant = registry.get<const World::Warrant>(
+		    identities.Require(World::Kind::Warrant, loan.warrantId));
+		if ((loan.lenderId.empty() && warrant.venueId == watched) || actors(loan.borrowerId) ||
+		    actors(loan.lenderId))
+			snapshot.loans.push_back({identity.id, loan, warrant});
+	}
+	std::ranges::sort(
+	    snapshot.loans, {}, [](const LoanView &view)
+	    { return World::IssuedNumber(World::Kind::Loan, view.loanId).value_or(0); });
 
 	for (const auto &[entity, project, stock] :
 	     registry.view<const World::Project, const World::Stock>().each())

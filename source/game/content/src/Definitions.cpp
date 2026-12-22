@@ -306,7 +306,8 @@ void RegisterTypes()
 		    .Field<&MarketTuning::forwardMostDays>("forwardMostDays", kDefined)
 		    .Field<&MarketTuning::auctionDays>("auctionDays", kDefined)
 		    .Field<&MarketTuning::auctionReserveBps>("auctionReserveBps", kDefined)
-		    .Field<&MarketTuning::auctionRaiseBps>("auctionRaiseBps", kDefined);
+		    .Field<&MarketTuning::auctionRaiseBps>("auctionRaiseBps", kDefined)
+		    .Field<&MarketTuning::loanMostDays>("loanMostDays", kDefined);
 		RegisterType<ClassChargesTuning>("Manifest.ClassChargesTuning")
 		    .Field<&ClassChargesTuning::padClass>("padClass", kDefined)
 		    .Field<&ClassChargesTuning::dockingFee>("dockingFee", kDefined)

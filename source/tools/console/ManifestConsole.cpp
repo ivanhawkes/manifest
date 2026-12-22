@@ -486,6 +486,20 @@ std::string Describe(const Query::AuctionView &view)
 }
 
 
+// A loan (L22): its goods, sides, principal, interest and days or due step.
+std::string Describe(const Query::LoanView &view)
+{
+	const World::Loan &loan = view.loan;
+	return std::format(
+	    "\n  {}: {} borrows {} credits from {} against {}, {} totes of {} at {}, interest {}, {}",
+	    view.loanId, loan.borrowerId, loan.principal,
+	    loan.lenderId.empty() ? std::string{"any company"} : loan.lenderId, loan.warrantId,
+	    view.warrant.totes, view.warrant.itemId, view.warrant.venueId, loan.interest,
+	    loan.lenderId.empty() ? std::format("for {} days, asked", loan.days)
+	                          : std::format("due by step {}", loan.dueStep));
+}
+
+
 std::string Describe(const Query::FreightView &view)
 {
 	const World::Freight &freight = view.freight;
@@ -652,6 +666,10 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		view << "\nauctions:";
 	for (const Query::AuctionView &auction : snapshot.auctions)
 		view << Describe(auction);
+	if (!snapshot.loans.empty())
+		view << "\nloans:";
+	for (const Query::LoanView &loan : snapshot.loans)
+		view << Describe(loan);
 	if (!snapshot.regions.empty())
 		view << "\nregions:";
 	for (const Query::RegionView &region : snapshot.regions)
@@ -714,6 +732,18 @@ std::string DescribeAuctionsAt(const Query::Snapshot &snapshot)
 			open += Describe(view);
 	return open.empty() ? std::format("No auctions at {}.", snapshot.tendersAt)
 	                    : std::format("auctions at {}:{}", snapshot.tendersAt, open);
+}
+
+
+// The loans asked for against goods at the venue the snapshot's actor watches.
+std::string DescribeLoansAt(const Query::Snapshot &snapshot)
+{
+	std::string asked;
+	for (const Query::LoanView &view : snapshot.loans)
+		if (view.warrant.venueId == snapshot.tendersAt && view.loan.lenderId.empty())
+			asked += Describe(view);
+	return asked.empty() ? std::format("No loans asked for at {}.", snapshot.tendersAt)
+	                     : std::format("loans asked for at {}:{}", snapshot.tendersAt, asked);
 }
 
 
@@ -845,6 +875,18 @@ void ManifestConsole::RegisterCommands()
 	    "lists "
 	    "the auctions of seized goods at a venue (list <venue>); the principal only when not connected",
 	    2, 4, [this](Arguments arguments) { return CommandAuction(arguments); });
+	RegisterCommand(
+	    "loan",
+	    "loan ask|grant|end|list [principal] <operands>: queues a company's request for a loan in "
+	    "whole "
+	    "credits against a warehouse receipt it holds, at a yearly rate in basis points for some days "
+	    "(ask <receipt> <credits> <rate> <days>), its loan of one as asked (grant <loan> <credits> "
+	    "<interest> <days>), or its own repaid, or withdrawn if nobody has lent it (end <loan>), or, "
+	    "with "
+	    "no principal, lists the loans asked for at a venue (list <venue>); the principal only when "
+	    "not "
+	    "connected",
+	    2, 6, [this](Arguments arguments) { return CommandLoan(arguments); });
 	RegisterCommand(
 	    "provision",
 	    "provision <principal> <company name> [ship name]: queues a player's start, as the host, the "
@@ -1450,8 +1492,9 @@ std::string ManifestConsole::CommandObserve(Arguments arguments)
 
 std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing listing)
 {
-	constexpr std::array<std::string_view, 5> kListed{
-	    "tenders", "freight", "receipts offered", "forward contracts offered", "auctions"};
+	constexpr std::array<std::string_view, 6> kListed{"tenders",          "freight",
+	                                                  "receipts offered", "forward contracts offered",
+	                                                  "auctions",         "loans asked for"};
 	if (m_pRemote)
 	{
 		if (venueId.size() > Remote::kMaxVenueIdBytes)
@@ -1461,6 +1504,7 @@ std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing 
 		 : listing == Listing::Receipts ? m_receiptsAwaited
 		 : listing == Listing::Forwards ? m_forwardsAwaited
 		 : listing == Listing::Auctions ? m_auctionsAwaited
+		 : listing == Listing::Loans    ? m_loansAwaited
 		                                : m_tendersAwaited) = true;
 		return std::format(
 		    "Asked the server for the {} at {}.", kListed[static_cast<std::size_t>(listing)], venueId);
@@ -1472,6 +1516,7 @@ std::string ManifestConsole::CommandTenders(const std::string &venueId, Listing 
 	       : listing == Listing::Receipts ? DescribeReceiptsAt(snapshot)
 	       : listing == Listing::Forwards ? DescribeForwardsAt(snapshot)
 	       : listing == Listing::Auctions ? DescribeAuctionsAt(snapshot)
+	       : listing == Listing::Loans    ? DescribeLoansAt(snapshot)
 	                                      : DescribeWatched(snapshot);
 }
 
@@ -2040,6 +2085,52 @@ std::string ManifestConsole::CommandAuction(Arguments arguments)
 	return Queue(
 	    arguments, 1, Trade::kBidAuction, Trade::kVersion,
 	    Encode(Trade::BidAuction{o[0], ParseCredits(o[1])}, Trade::kVersion));
+}
+
+
+std::string ManifestConsole::CommandLoan(Arguments arguments)
+{
+	const std::string &verb = arguments[0];
+	if (verb == "list")
+	{
+		if (arguments.size() != 2)
+			throw std::runtime_error{"usage: loan list <venue>"};
+		return CommandTenders(arguments[1], Listing::Loans);
+	}
+	const auto operands = [&](std::span<const std::string_view> names)
+	{ return Operands(arguments, 1, std::format("loan {}", verb), names, 0); };
+	const auto queue = [&](std::string_view command, const auto &payload)
+	{ return Queue(arguments, 1, command, Trade::kVersion, Encode(payload, Trade::kVersion)); };
+	const auto days = [](const Arguments &from)
+	{
+		return static_cast<std::uint32_t>(
+		    ParseCount(from, 3, 0, 1, std::numeric_limits<std::uint32_t>::max()));
+	};
+	if (verb == "ask")
+	{
+		constexpr std::array<std::string_view, 4> kNames{"receipt", "credits", "rate", "days"};
+		const Arguments o = operands(kNames);
+		return queue(
+		    Trade::kAskLoan,
+		    Trade::AskLoan{
+		        o[0], ParseCredits(o[1]),
+		        static_cast<int>(ParseCount(
+		            o, 2, 0, 0, static_cast<std::uint64_t>(std::numeric_limits<int>::max()))),
+		        days(o)});
+	}
+	if (verb == "grant")
+	{
+		constexpr std::array<std::string_view, 4> kNames{"loan", "credits", "interest", "days"};
+		const Arguments o = operands(kNames);
+		return queue(
+		    Trade::kGrantLoan, Trade::GrantLoan{o[0], ParseCredits(o[1]), ParseCredits(o[2]), days(o)});
+	}
+	if (verb == "end")
+	{
+		constexpr std::array<std::string_view, 1> kNames{"loan"};
+		return queue(Trade::kEndLoan, Trade::EndLoan{operands(kNames)[0]});
+	}
+	throw std::runtime_error{std::format("expected ask, grant, end or list, got '{}'", verb)};
 }
 
 
@@ -2869,6 +2960,7 @@ std::string ManifestConsole::Abandon()
 	m_receiptsAwaited = false;
 	m_forwardsAwaited = false;
 	m_auctionsAwaited = false;
+	m_loansAwaited = false;
 	return dropped.empty() ? dropped : dropped + ".";
 }
 
@@ -2971,6 +3063,11 @@ std::vector<std::string> ManifestConsole::Poll()
 	{
 		lines.push_back(DescribeAuctionsAt(*m_pRemote->Latest()));
 		m_auctionsAwaited = false;
+	}
+	if (m_loansAwaited && m_pRemote->Latest() && m_pRemote->Latest()->tendersAt == m_watched)
+	{
+		lines.push_back(DescribeLoansAt(*m_pRemote->Latest()));
+		m_loansAwaited = false;
 	}
 	if (!m_pRemote->Closed())
 		return lines;
