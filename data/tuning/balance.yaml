@@ -324,6 +324,23 @@ bookings:
   priorityBps: 5000
   maxPriorityBps: 100000
 
+# Raiders and the insurance against them (L23, D-195), first guesses for balance testing: about one cruise in fifty
+# is raided, one in seventeen with a hold worth 400,000 credits, and a quarter to a half of the totes go.
+raids:
+  chanceBps: 200
+  creditsPerBps: 1000
+  mostChanceBps: 600
+  leastShareBps: 2500
+  mostShareBps: 5000
+
+# A premium is a fifth above the loss to be expected while the insurer holds its reserve, and three times it once
+# it is broke; it pays nine tenths of a loss.
+insurance:
+  coverBps: 9000
+  loadingBps: 12000
+  mostLoadingBps: 30000
+  reserve: 500000
+
 # A company's orbital port (L05, D-159, the lead's, 2026-12-12), first guesses for balance testing: a serious
 # project for a wealthy company, some 2 million credits and 0.75 million of goods at their base prices from the
 # industrial chains (L79), against a region's 0.25 to 2.5 million. Starting one charges mobilisationBps of the

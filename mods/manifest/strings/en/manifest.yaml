@@ -167,6 +167,17 @@ manifest:
     tooHard: "This hull cannot accelerate that hard."
     noSupplies: "The gate on the way is out of supplies."
     gateOut: "The gate on the way is out of service."
+    raiders: "Raiders and insurance"
+    raided: "Raiders took on the way:"
+    insuring: "On any trip, raiders may take a quarter to a half of the cargo. Insurance, bought as the ship leaves a station, pays nine tenths of what your own cargo was worth there. Freight you carry for others is covered by its bond."
+    insure: "Insure the cargo:"
+    insureNever: "Never"
+    insureOnce: "Next journey"
+    insureAlways: "Always"
+    claim: "The insurer owes you {{ship.claim | thousands}} credits."
+    claimButton: "Claim"
+    raidRisk: "Raid risk"
+    premium: "Insurance"
   helm:
     title: Helm
     speed: "Speed against {{helm.reference}}:"

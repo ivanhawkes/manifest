@@ -256,11 +256,12 @@ Credits lent against warehoused goods at interest, the lender keeping the goods 
 
 ### L23 Cargo insurance
 
-A policy a trader buys that pays claims on cargo lost. Queue: [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md).
+A policy a trader buys that pays claims on cargo lost. Done: [L23](kanban/03-done/economy/p4-ft-l23-cargo-insurance.md).
 
-- **Open:** premiums, cover and claims. The hosted world loses no cargo yet: insurance needs a
-  cargo-loss mechanic, such as piracy, first. (The insurance and piracy effects in the
-  [sandbox](sandbox.md) are not the hosted world's.)
+- **Built (2026-12-23, [D-195](decision-ledger.md#d-195)):** raiders may take a share of a ship's cargo on a cruise,
+  with no combat, and one insurer covers it for a journey or for every one ([travel: raiders](travel.md#raiders)).
+  (The insurance and piracy effects in the [sandbox](sandbox.md) are not the hosted world's.)
+- **Open:** several insurers, a company's own, and escorts or routes that lower the risk.
 
 ### L24 Auctions
 

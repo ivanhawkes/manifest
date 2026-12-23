@@ -182,6 +182,7 @@ class ManifestConsole
 	std::string CommandPolicy(Arguments arguments);
 
 	std::string CommandRefuel(Arguments arguments);
+	std::string CommandInsure(Arguments arguments);
 
 	std::string CommandFees(Arguments arguments);
 

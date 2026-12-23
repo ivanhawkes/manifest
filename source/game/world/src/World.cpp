@@ -53,6 +53,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<LifeSupport>();
 	world.RegisterComponent<Fuel>();
 	world.RegisterComponent<Refuel>();
+	world.RegisterComponent<Insurance>();
 	world.RegisterComponent<Systems>();
 	world.RegisterComponent<Broker>();
 	world.RegisterComponent<Order>();
@@ -217,6 +218,10 @@ void CreateInitialState(
 		(void)CreateRegion(world, identities, content, region);
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		CreateVenue(world, identities, content, venue);
+	if (scenario.raids)
+		CreateAccount(
+		    world, identities, Kind::InsurerAccount, std::string{kInsurerId},
+		    content.tuning.insurance.reserve);
 }
 
 

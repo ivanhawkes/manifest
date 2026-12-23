@@ -1006,6 +1006,24 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.fines.overrideMaxBps >= Core::kWholeBps && tuning.fines.overrideMaxBps <= 1'000'000,
 		    "fines.overrideMaxBps", "must be in [10000, 1000000]");
+		const RaidTuning &raids = tuning.raids;
+		checker.Require(
+		    raids.chanceBps >= 0 && raids.chanceBps <= raids.mostChanceBps &&
+		        raids.mostChanceBps <= Core::kWholeBps && raids.creditsPerBps > 0,
+		    "raids", "needs 0 <= chanceBps <= mostChanceBps <= 10000 and creditsPerBps above 0");
+		checker.Require(
+		    raids.leastShareBps > 0 && raids.leastShareBps <= raids.mostShareBps &&
+		        raids.mostShareBps <= Core::kWholeBps,
+		    "raids", "needs 0 < leastShareBps <= mostShareBps <= 10000");
+		const InsuranceTuning &insurance = tuning.insurance;
+		checker.Require(
+		    insurance.coverBps > 0 && insurance.coverBps <= Core::kWholeBps &&
+		        insurance.loadingBps > 0 && insurance.loadingBps <= insurance.mostLoadingBps &&
+		        insurance.mostLoadingBps <= 1'000'000 && insurance.reserve > 0 &&
+		        insurance.reserve <= Core::kMaxCredits,
+		    "insurance",
+		    "needs coverBps in [1, 10000], 0 < loadingBps <= mostLoadingBps <= 1000000 and a reserve "
+		    "above 0");
 		const BookingsTuning &bookings = tuning.bookings;
 		checker.Require(
 		    FinitePositive(bookings.arrivalHours) && bookings.arrivalHours <= kMostBookingHours &&

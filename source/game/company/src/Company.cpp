@@ -1959,6 +1959,7 @@ void RegisterCommands(
 	                 { Revoke(target, identities, content, companyId, polityId); });
 	fleet.SetRefueller([rules](SimWorld &target, entt::entity ship, std::int64_t reserve)
 	                   { Refuelled(target, *rules, ship, reserve); });
+	fleet.SetAppraiser(Trade::MakeAppraiser(world, identities, content));
 	fleet.SetRefuelEstimate([rules](const SimWorld &target, entt::entity ship, std::int64_t reserve)
 	                        { return RefuelEstimate(target, *rules, ship, reserve); });
 

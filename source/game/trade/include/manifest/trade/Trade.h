@@ -428,6 +428,16 @@ using Buyer = std::function<std::uint64_t(
 Buyer MakeBuyer(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 
+// What that many totes of the item are worth, in whole credits: at the venue's best ask, or at the
+// item's base price with none there or no venue named; 0 for an item the scenario does not trade.
+// Throws as Register does.
+using Appraiser = std::function<std::int64_t(
+    const Jettison::Sim::SimWorld &, std::string_view venueId, std::string_view itemId,
+    std::uint64_t totes)>;
+
+Appraiser MakeAppraiser(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
+
 // What a Buyer would buy now, and for how many credits, nothing bought: none of a licensed item the
 // company may not buy (MayBuy). Throws as Register does.
 struct BuyEstimate

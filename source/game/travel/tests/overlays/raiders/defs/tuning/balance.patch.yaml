@@ -1,0 +1,5 @@
+version: 1
+# Every cruise raided, for the raids and the claims to be seen (L23).
+raids:
+  chanceBps: 10000
+  mostChanceBps: 10000

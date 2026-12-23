@@ -88,6 +88,12 @@ struct ShipRow
 	bool bookedPriority{false};
 	std::int64_t bookingCap{0};
 
+	// Its cargo insurance (L23): when it is bought, Manifest.World.Insure's name, and what the insurer
+	// owes for its raids, in whole credits; and what raiders took on its latest journey.
+	std::string insure;
+	std::int64_t claim{0};
+	std::vector<LotRow> raided;
+
 	// Its standing trade policy as the autopilot screen shows it, the player's changes to it not yet
 	// applied among it when edited: its least margin and its thrust in percent, 0 for a thrust chosen
 	// with each trade.
@@ -566,6 +572,12 @@ struct RouteRow
 	std::int64_t fuelPercent{0};
 	double hours{0.0};
 
+	// The chance raiders take cargo on the way, in percent; what insuring it costs, in whole credits;
+	// and whether it will be insured, as the ship is set and the company can pay.
+	double raidPercent{0.0};
+	std::int64_t premium{0};
+	bool insured{false};
+
 	bool operator==(const RouteRow &) const = default;
 };
 
@@ -609,6 +621,9 @@ struct Screen
 	// Where the ship could travel at those settings: the planets, the one it is at first, then its star
 	// system's others, then those of other systems by the lanes to them.
 	std::vector<RouteGroup> routes;
+
+	// Whether raiders, and an insurer, are in this world (Content::ScenarioDefinition::raids).
+	bool raiders{false};
 
 	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
 	std::vector<ReportRow> reports;
@@ -900,6 +915,13 @@ class ClientModel
 	void SetAcceleration(std::int64_t tenths);
 
 	Command::Receipt Travel(std::string venueId);
+
+	// When a ship's cargo is insured, by Manifest.World.Insure's name, InvalidQuantity for no
+	// such one; and what the insurer owes for it claimed (Travel::SetInsurance,
+	// Travel::ClaimInsurance).
+	Command::Receipt SetInsurance(std::string_view when, std::string shipId);
+
+	Command::Receipt ClaimInsurance(std::string shipId);
 
 	// The ship's helm taken or left (Travel::Helm); the pilot's controls, the ship's ID filled in
 	// (Travel::Fly), which a client at the helm sends at least once a second to keep its lease

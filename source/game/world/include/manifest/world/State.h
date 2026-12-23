@@ -76,12 +76,14 @@ enum class Kind
 	// ID.
 	Auction,
 	// A loan against a warehouse receipt (L22), by its issued ID.
-	Loan
+	Loan,
+	// The cargo insurer's account (L23), kInsurerId, in a scenario with raids alone.
+	InsurerAccount
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 31;
+inline constexpr std::size_t kKindCount = 32;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -348,6 +350,15 @@ struct Freight
 	std::uint64_t collected{0};
 	std::uint64_t delivered{0};
 
+	// Of those collected, the totes raiders took from the ship (L23), which come back to no one: the
+	// bond pays the shipper for them as for any undelivered.
+	std::uint64_t raided{0};
+
+	std::uint64_t Aboard() const
+	{
+		return collected - delivered - raided;
+	}
+
 	bool operator==(const Freight &) const = default;
 };
 
@@ -480,6 +491,46 @@ struct Claims
 	bool operator==(const Claims &) const = default;
 };
 
+// The insurer's account's ID (Kind::InsurerAccount): the world has one insurer.
+inline constexpr std::string_view kInsurerId = "Insurer";
+
+// When a ship's cargo is insured as it sets out from a venue (Travel::SetInsurance): never, on its next
+// journey alone, or on every one, its claims then made as it docks.
+enum class Insure
+{
+	Never,
+	Once,
+	Always
+};
+
+inline constexpr std::size_t kInsureCount = 3;
+
+// The totes of an item a cover is still good for, and what they were worth at the venue left, in whole
+// credits.
+struct CoveredLot
+{
+	std::string itemId;
+	std::uint64_t totes{0};
+	std::int64_t value{0};
+
+	bool operator==(const CoveredLot &) const = default;
+};
+
+// A ship's cargo insurance (L23, D-195), on the ship: when it is bought; its latest journey's cover, by
+// item, each once, none for one uninsured, and the premium paid for it; and what the insurer owes its
+// company for raids and has not paid, the last two in whole credits, at least 0.
+struct Insurance
+{
+	Insure when{Insure::Never};
+	std::vector<CoveredLot> cover{};
+	std::int64_t premium{0};
+	std::int64_t claim{0};
+
+	bool operator==(const Insurance &) const = default;
+};
+
+std::optional<std::string> Broken(const Insurance &insurance);
+
 // A ship's journey to a venue, from the Travel command that started it, on the ship's entity. One is
 // under way until its leg is Arrived or Failed, which a new journey replaces.
 struct Journey
@@ -513,6 +564,9 @@ struct Journey
 	// over their lanes and links alone, so a pair opened, barred or out of service since neither turns
 	// it aside nor takes it through one it has not paid; none within one system.
 	std::vector<std::string> route{};
+
+	// What raiders have taken from it on the way (L23), its company's goods and freight alike, by item.
+	std::vector<Lot> raided{};
 
 	bool operator==(const Journey &) const = default;
 

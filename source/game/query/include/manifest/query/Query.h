@@ -55,6 +55,9 @@ struct ShipView
 	std::int64_t owed{0};
 	std::optional<World::HardContact> contact{};
 
+	// Its cargo insurance (L23); none before its owner first sets it.
+	std::optional<World::Insurance> insurance{};
+
 	bool operator==(const ShipView &) const = default;
 };
 
@@ -441,6 +444,8 @@ class TripQuotes
 		bool underWay{false};
 		World::Fuel fuel{};
 		std::int64_t credits{0};
+		std::vector<World::Lot> cargo{};
+		std::optional<World::Insurance> insurance{};
 
 		bool operator==(const Key &) const = default;
 	};

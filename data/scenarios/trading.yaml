@@ -18,6 +18,7 @@ version: 1
 gameMode: manifest
 starterHull: HullLoneTraderStarter
 starterVenue: VenueKaupangr
+raids: true
 items:
   - itemId: ItemCopper
   - itemId: ItemTin

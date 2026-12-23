@@ -192,7 +192,7 @@ TEST_CASE("The staged directory and pack both start Manifest with the scenario's
 		CHECK(registry.view<const Manifest::World::Region>().size() == 10);
 
 		// Each region's three, and each venue's broker's and its own, the yards among them.
-		CHECK(registry.view<const Manifest::World::Account>().size() == 54);
+		CHECK(registry.view<const Manifest::World::Account>().size() == 55);
 		CHECK(registry.view<const Manifest::World::Broker>().size() == 12);
 		session->Shutdown();
 		CHECK_FALSE(session->Running());
@@ -215,21 +215,21 @@ TEST_CASE("A hosted world saves what the state inventory names, in its order, an
 	        "Manifest.World.Ship", "Manifest.World.Journey", "Manifest.World.Licences",
 	        "Manifest.World.Claims", "Manifest.World.Debts", "Manifest.World.Fines",
 	        "Manifest.World.Stock", "Manifest.World.Cargo", "Manifest.World.LifeSupport",
-	        "Manifest.World.Fuel", "Manifest.World.Refuel", "Manifest.World.Systems",
-	        "Manifest.World.Broker", "Manifest.World.Order", "Manifest.World.Production",
-	        "Manifest.World.Pantry", "Manifest.World.Sales", "Manifest.World.Reports",
-	        "Manifest.World.BoughtReports", "Manifest.World.Fees", "Manifest.World.Arrears",
-	        "Manifest.World.Policy", "Manifest.World.Development", "Manifest.World.Job",
-	        "Manifest.World.Pricing", "Manifest.World.Paid", "Manifest.World.Knowledge",
-	        "Manifest.World.Facilities", "Manifest.World.Project", "Manifest.World.Tender",
-	        "Manifest.World.Bid", "Manifest.World.GateFare", "Manifest.World.HelmLease",
-	        "Manifest.World.Damage", "Manifest.World.Booking", "Manifest.World.Terms",
-	        "Manifest.World.Construction", "Manifest.World.RunningClock", "Manifest.World.Deposits",
-	        "Manifest.World.Concession", "Manifest.World.Extraction", "Manifest.World.Colony",
-	        "Manifest.World.Puppet", "Manifest.World.Acquired", "Manifest.World.Lobbied",
-	        "Manifest.World.Expedition", "Manifest.World.Operation", "Manifest.World.Freight",
-	        "Manifest.World.Warrant", "Manifest.World.Forward", "Manifest.World.Auction",
-	        "Manifest.World.Loan",
+	        "Manifest.World.Fuel", "Manifest.World.Refuel", "Manifest.World.Insurance",
+	        "Manifest.World.Systems", "Manifest.World.Broker", "Manifest.World.Order",
+	        "Manifest.World.Production", "Manifest.World.Pantry", "Manifest.World.Sales",
+	        "Manifest.World.Reports", "Manifest.World.BoughtReports", "Manifest.World.Fees",
+	        "Manifest.World.Arrears", "Manifest.World.Policy", "Manifest.World.Development",
+	        "Manifest.World.Job", "Manifest.World.Pricing", "Manifest.World.Paid",
+	        "Manifest.World.Knowledge", "Manifest.World.Facilities", "Manifest.World.Project",
+	        "Manifest.World.Tender", "Manifest.World.Bid", "Manifest.World.GateFare",
+	        "Manifest.World.HelmLease", "Manifest.World.Damage", "Manifest.World.Booking",
+	        "Manifest.World.Terms", "Manifest.World.Construction", "Manifest.World.RunningClock",
+	        "Manifest.World.Deposits", "Manifest.World.Concession", "Manifest.World.Extraction",
+	        "Manifest.World.Colony", "Manifest.World.Puppet", "Manifest.World.Acquired",
+	        "Manifest.World.Lobbied", "Manifest.World.Expedition", "Manifest.World.Operation",
+	        "Manifest.World.Freight", "Manifest.World.Warrant", "Manifest.World.Forward",
+	        "Manifest.World.Auction", "Manifest.World.Loan",
 	        // What Travel::Register attaches: a ship in space.
 	        "Sim.Transform", "Sim.InFrame", "Sim.ControlledBy", "Sim.Helm", "Physics.Body",
 	        "Physics.Velocity", "Physics.OnRails", "Physics.LocalFrame", "Physics.Handling",

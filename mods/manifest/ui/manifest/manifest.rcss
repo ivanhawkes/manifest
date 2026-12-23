@@ -413,7 +413,7 @@ td.trading {
 	margin-bottom: 8dp;
 }
 
-#tabs button.selected {
+#tabs button.selected, .insurance button.selected {
 	background-color: #89b4fa; /* Primary, blue */
 	color: #11111b;            /* OnPrimary, crust */
 }
@@ -438,7 +438,7 @@ td.trading {
 }
 
 td.route {
-	width: 300dp;
+	width: 240dp;
 	padding-left: 12dp;
 }
 

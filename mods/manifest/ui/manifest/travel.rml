@@ -40,6 +40,15 @@
 		<p>[[manifest.travel.byHandIntro]]
 			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
 		</p>
+		<div data-if="screen.raiders" class="insurance">
+			<div data-for="ship : screen.ships">
+				<h2>[[manifest.travel.raiders]]</h2>
+				<p data-if="ship.raided.size > 0" id="raided" class="warning">[[manifest.travel.raided]]<span data-for="lot, i : ship.raided"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId}}</span></p>
+				<p>[[manifest.travel.insuring]]</p>
+				<p>[[manifest.travel.insure]] <button id="insure-never" data-class-selected="ship.insure == 'Never'" data-event-click="insure('Never', ship.shipId)">[[manifest.travel.insureNever]]</button><button id="insure-once" data-class-selected="ship.insure == 'Once'" data-event-click="insure('Once', ship.shipId)">[[manifest.travel.insureOnce]]</button><button id="insure-always" data-class-selected="ship.insure == 'Always'" data-event-click="insure('Always', ship.shipId)">[[manifest.travel.insureAlways]]</button></p>
+				<p data-if="ship.claim > 0" id="claim">[[manifest.travel.claim]] <button id="claim-insurance" data-event-click="claimInsurance(ship.shipId)">[[manifest.travel.claimButton]]</button></p>
+			</div>
+		</div>
 		<h2>[[manifest.travel.destinations]]</h2>
 		<p id="no-routes" data-if="screen.routes.size == 0">[[manifest.travel.noRoutes]]</p>
 		<div data-for="group, g : screen.routes">
@@ -54,6 +63,8 @@
 						<td class="number">[[manifest.travel.time]]</td>
 						<td class="number">[[manifest.travel.charges]]</td>
 						<td class="number">[[manifest.travel.fuel]]</td>
+					<td class="number"><span data-if="screen.raiders">[[manifest.travel.raidRisk]]</span></td>
+					<td class="number"><span data-if="screen.raiders">[[manifest.travel.premium]]</span></td>
 						<td class="route"></td>
 					</tr>
 					<tr data-for="route, i : group.venues" data-class-faint="route.refusal != ''">
@@ -61,7 +72,9 @@
 						<td class="number"><span data-if="route.hours > 0 && route.hours < 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></td>
 						<td class="number"><span data-if="route.hours > 0">{{route.charges | thousands}}</span></td>
 						<td class="number"><span data-if="route.fuelPercent > 0">{{route.fuelPercent}}%</span></td>
-						<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
+						<td class="number"><span data-if="route.raidPercent > 0">{{route.raidPercent | decimal(1)}}%</span></td>
+					<td class="number"><span data-if="route.premium > 0" data-class-faint="!route.insured">{{route.premium | thousands}}</span></td>
+					<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
 					</tr>
 				</table>
 			</div>

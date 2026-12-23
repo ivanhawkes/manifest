@@ -88,15 +88,17 @@ void Stow(World::Stock &stock, std::string_view venueId, std::string_view itemId
 }
 
 
-// The goods of a contract still to come back to its shipper, at the origin: those not delivered. A
-// warehouse with no room for them loses the rest.
+// The goods of a contract still to come back to its shipper, at the origin: those not delivered, nor
+// taken by raiders. A warehouse with no room for them loses the rest.
 void TakeBack(SimWorld &world, const Rules &rules, const World::Freight &freight)
 {
 	World::Stock &stock = world.Registry().get<World::Stock>(
 	    rules.pIdentities->Require(Kind::Company, freight.companyId));
 	Stow(
 	    stock, freight.originId, freight.itemId,
-	    std::min(freight.totes - freight.delivered, Room(stock, freight.originId, freight.itemId)));
+	    std::min(
+	        freight.totes - freight.delivered - freight.raided,
+	        Room(stock, freight.originId, freight.itemId)));
 }
 
 
@@ -432,7 +434,7 @@ Result Delivers(SimWorld &world, const Rules &rules, const Actor &actor, const D
 	    checked != Result::Succeeded)
 		return checked;
 	World::Freight &freight = registry.get<World::Freight>(freightEntity);
-	const std::uint64_t aboard = freight.collected - freight.delivered;
+	const std::uint64_t aboard = freight.Aboard();
 	if (aboard == 0)
 		return Result::InsufficientStock;
 	World::Stock &stock =

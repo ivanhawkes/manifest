@@ -1790,6 +1790,7 @@ TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the f
 		std::int64_t balance{0};
 		bool refuels{true};
 		double fuelShare{1.0};
+		bool insured{false};
 		std::uint32_t thrustBps{Travel::kFullThrustBps};
 		std::uint32_t accelerationMilliG{Travel::kMilliGPerG};
 	};
@@ -1797,8 +1798,9 @@ TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the f
 	for (const Case &each :
 	     {Case{"trading", 100'000}, Case{"trading", 100'000, false, 0.0},
 	      Case{"trading", 50, true, 0.0}, Case{"trading", 100'000, false, 0.02},
-	      Case{"trading", 100'000, true, 0.0, 500, 100},
-	      Case{"trading", 100'000, true, 1.0, Travel::kFullThrustBps, 1'000'000},
+	      Case{"trading", 100'000, true, 0.0, false, 500, 100},
+	      Case{"trading", 100'000, true, 1.0, false, Travel::kFullThrustBps, 1'000'000},
+	      Case{"trading", 100'000, false, 1.0, true}, Case{"stargates", 100'000, false, 1.0, true},
 	      Case{"stargates", 100'000}, Case{"stargates", 300, false, 1.0}})
 	{
 		CAPTURE(each.scenario);
@@ -1809,6 +1811,11 @@ TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the f
 		REQUIRE(hosted.Refuel(each.refuels) == Result::Succeeded);
 		hosted.Fuel().reactionMass *= each.fuelShare;
 		hosted.Fuel().pellets *= each.fuelShare;
+		if (each.insured)
+		{
+			hosted.world.Registry().get<World::Cargo>(hosted.Ship()).lots = {{"ItemFurs", 4}};
+			hosted.world.Registry().emplace<World::Insurance>(hosted.Ship(), World::Insure::Always);
+		}
 		const std::vector<std::byte> saved = hosted.world.Save();
 		const std::uint64_t before = hosted.world.StateHash();
 		const std::vector<Travel::Trip> trips = Travel::Trips(
@@ -1829,7 +1836,10 @@ TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the f
 				continue;
 			CHECK(trip.seconds > 0.0);
 			if (!each.refuels)
-				CHECK(hosted.Balance() == each.balance - trip.charges);
+				CHECK(
+				    hosted.Balance() ==
+				    each.balance - trip.charges - (trip.insured ? trip.premium : 0));
+			CHECK(trip.insured == each.insured);
 			if (trip.jumps == 0)
 			{
 				CHECK(trip.needed.reactionMass == doctest::Approx(hosted.Journey().paid.reactionMass));

@@ -212,6 +212,25 @@ the venue (`Trade::MakeBuyEstimator`) without buying. A snapshot carries trips o
 A command refused for its fuel has already bought what it could, which the client's travel screen avoids by
 offering no *Go* there.
 
+### Raiders
+
+In a scenario with `raids` ([D-195](decision-ledger.md#d-195)), each cruise that ends may have met raiders
+(`Travel::Raid`): drawn from the step and the ship, so a replay is raided alike. The chance is the tuning's
+`raids.chanceBps`, raised with what the hold is worth at base prices, to `raids.mostChanceBps`. They take between
+`raids.leastShareBps` and `raids.mostShareBps` of the totes, one at least, from each lot and freight contract in
+proportion; never the ship, its tanks or its crew. An NPC's ship is raided as a player's is, and an approach by hand
+is no cruise. `World::Journey::raided` says what went. A shipper is paid for its goods by the contract's bond.
+
+A company sets when a ship's own cargo is insured (`Travel::SetInsurance`): never, on its next journey, or always. The
+cover is bought as the ship leaves a venue: each lot at the venue's best ask, or its base price, for the whole journey.
+The premium is what the insurer would expect to pay, loaded by `insurance.loadingBps` while its account
+(`World::kInsurerId`) holds `insurance.reserve`, rising to `insurance.mostLoadingBps` as it empties. A company that
+cannot pay it sets out uninsured. A raid adds `insurance.coverBps` of the value lost to the ship's claim, paid when
+the company claims it (`Travel::ClaimInsurance`), or as the ship docks for one always insured, as far as the account goes,
+the rest still owed.
+
+An autopilot's estimate counts neither the risk nor the premium, and an NPC insures nothing.
+
 ### Gate fares
 
 A journey pays the toll of every gate it enters as it starts ([D-130](decision-ledger.md#d-130)). Each toll is

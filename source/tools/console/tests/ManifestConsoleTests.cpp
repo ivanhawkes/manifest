@@ -1112,7 +1112,8 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	     {"policy", "policy Ada Ship1 on", "policy Ada Ship1 maybe 0 0", "policy Ada Ship1 on -1 0",
 	      "policy Ada Ship1 on 0 0 101", "policy Ada Ship1 on 0 0 50 perhaps",
 	      "policy Ada Ship1 on 0 0 50 on thin", "policy Ada Ship1 on 0 0 50 on 5 -1",
-	      "policy Ada Ship1 on 0 0 50 on 5 1 1", "refuel Ada Ship1", "refuel Ada Ship1 sometimes"})
+	      "policy Ada Ship1 on 0 0 50 on 5 1 1", "refuel Ada Ship1", "refuel Ada Ship1 sometimes",
+	      "insure Ada Ship1 sometimes"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -1123,7 +1124,13 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	MANIFEST_CHECK_CONTAINS(
 	    Execute(session, "policy Ada Ship1 on 100 50 80 on 5").text, "Ada's request 1");
 	MANIFEST_CHECK_CONTAINS(Execute(session, "refuel Ada Ship1 off").text, "Ada's request 2");
+
+	// No raiders in this scenario, so no insurer.
+	MANIFEST_CHECK_CONTAINS(Execute(session, "insure Ada Ship1 always").text, "Ada's request 3");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "insure Ada Ship1 claim").text, "Ada's request 4");
 	const std::string report = Execute(session, "step").text;
+	MANIFEST_CHECK_CONTAINS(report, "Manifest.Travel.SetInsurance: UnknownTarget");
+	MANIFEST_CHECK_CONTAINS(report, "Manifest.Travel.ClaimInsurance: UnknownTarget");
 	MANIFEST_CHECK_CONTAINS(report, "Manifest.Policy.Set: Succeeded");
 	MANIFEST_CHECK_CONTAINS(report, "Manifest.Company.SetRefuel: Succeeded");
 	const std::string after = Execute(session, "observe Ada").text;

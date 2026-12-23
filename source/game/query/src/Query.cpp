@@ -87,7 +87,8 @@ Snapshot Observe(
 			     Copied(registry.try_get<World::Job>(entity)), pFuel ? *pFuel : World::Fuel{},
 			     identities.FuelTanks(ship, pSystems).value_or(World::Fuel{}),
 			     Copied(registry.try_get<World::Booking>(entity)), pDamage ? pDamage->bill : 0,
-			     pArrears ? pArrears->owed : 0, Copied(registry.try_get<World::HardContact>(entity))});
+			     pArrears ? pArrears->owed : 0, Copied(registry.try_get<World::HardContact>(entity)),
+			     Copied(registry.try_get<World::Insurance>(entity))});
 		}
 	}
 	for (const auto &[entity, identity, order] :
@@ -342,8 +343,8 @@ void TripQuotes::Add(
 	}
 	const CompanyView &company = snapshot.companies.front();
 	const ShipView &ship = company.ships.front();
-	Key key{*burn,     ship.shipId,    ship.dockedAt, ship.journey && !ship.journey->Ended(),
-	        ship.fuel, company.credits};
+	Key key{*burn,     ship.shipId,     ship.dockedAt, ship.journey && !ship.journey->Ended(),
+	        ship.fuel, company.credits, ship.cargo,    ship.insurance};
 
 	// A step before the last quote's is another world's, one loaded.
 	const std::uint64_t step = world.Clock().Step();

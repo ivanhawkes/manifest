@@ -917,6 +917,29 @@ struct GateFareTuning
 	int tollTaxBps{0};
 };
 
+// Raiders (L23, D-195), who may take cargo from a ship on each cruise of a journey: the chance with
+// little aboard, raised by a basis point for each creditsPerBps the cargo is worth at base prices, to
+// the most; and the least and most share of its totes they take, all in basis points.
+struct RaidTuning
+{
+	int chanceBps{0};
+	std::int64_t creditsPerBps{0};
+	int mostChanceBps{0};
+	int leastShareBps{0};
+	int mostShareBps{0};
+};
+
+// Cargo insurance (L23, D-195): the share of a loss paid, in basis points; the premium, in basis points
+// of the loss to be expected, with the insurer's account at its reserve or above and with it empty, in
+// proportion between; and that reserve, in whole credits, which the account starts with.
+struct InsuranceTuning
+{
+	int coverBps{0};
+	int loadingBps{0};
+	int mostLoadingBps{0};
+	std::int64_t reserve{0};
+};
+
 // A private venue's bookings (L04, D-158): the windows every booking is given, the hours after its
 // acceptance its ship may come in, the hours it may then wait queued and the hours of berth it pays
 // for; the premium of a priority booking, in basis points of its standard price, where the venue's
@@ -1007,6 +1030,8 @@ struct TuningDefinition
 	MarketTuning market;
 	ChargesTuning charges;
 	BookingsTuning bookings;
+	RaidTuning raids;
+	InsuranceTuning insurance;
 	PortTuning ports;
 	BrokerTuning brokers;
 	ConcessionTuning concessions;
@@ -1223,6 +1248,9 @@ struct ScenarioDefinition
 	// unit between its two planets as a ship enters.
 	double moongateSecondsPerAu{0.0};
 	std::int64_t moongateTollPerAu{0};
+
+	// Whether raiders prey on its journeys, and an insurer covers cargo against them (L23).
+	bool raids{false};
 
 	// Its own BrokerTuning::treasury, at least 0; none for the tuning's.
 	std::optional<std::int64_t> brokerTreasury{};

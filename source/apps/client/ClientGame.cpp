@@ -425,6 +425,15 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("unload", [](ClientModel &model, Arguments arguments) { model.Unload(Text(arguments)); });
 	act("cancel", [](ClientModel &model, Arguments arguments) { model.Cancel(Text(arguments)); });
 	act("travel", [](ClientModel &model, Arguments arguments) { model.Travel(Text(arguments)); });
+	act("insure",
+	    [](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.SetInsurance(Text(arguments), Text(arguments.subspan(1)));
+	    });
+	act("claimInsurance",
+	    [](ClientModel &model, Arguments arguments) { model.ClaimInsurance(Text(arguments)); });
 	act("thrust",
 	    [](ClientModel &model, Arguments arguments)
 	    {

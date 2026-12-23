@@ -168,7 +168,7 @@ warehouse receipts ([L19](03-done/economy/p4-ft-l19-warehouse-receipts.md), done
 ([L21](03-done/economy/p4-ft-l21-forward-contracts.md), done), loans against stored goods ([L22](03-done/economy/p4-ft-l22-loans-against-stored-goods.md), done) and
 auctions of seized goods ([L24](03-done/economy/p4-ft-l24-auctions-of-seized-goods.md), done). Freight contracts
 ([L18](03-done/economy/p3-ft-l18-freight-contracts.md), done), paid price reports ([L20](03-done/economy/p4-ft-l20-paid-price-reports.md)), cargo
-insurance ([L23](01-to-do/economy/p4-ft-l23-cargo-insurance.md)) and escrow between players
+insurance ([L23](03-done/economy/p4-ft-l23-cargo-insurance.md), done) and escrow between players
 ([L25](01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) stand beside them, with options and futures as a stretch goal
 ([L17](01-to-do/economy/p5-ft-l17-options-and-futures.md)).
 

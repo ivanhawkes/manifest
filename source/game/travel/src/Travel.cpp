@@ -43,6 +43,7 @@
 #include <manifest/content/Content.h>
 #include <manifest/content/Definitions.h>
 #include <manifest/content/PadPoles.h>
+#include <manifest/travel/Raids.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -900,6 +901,12 @@ struct Reckoning
 	{
 		return overridden ? overridden->fine : 0;
 	}
+
+	// The cruises raiders may meet it on: none for an approach by hand.
+	std::size_t Cruises() const
+	{
+		return local || !way ? 0 : way->hops.size();
+	}
 };
 
 
@@ -1118,6 +1125,16 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	const std::int64_t fine = reckoned.Fine();
 	const std::optional<Overridden> &overridden = reckoned.overridden;
 	const std::vector<Content::Jump> &jumps = reckoned.jumps;
+
+	// Its cargo's insurance (L23), where it is set to be bought: weighed again once the refuelling is
+	// done, which moves cargo, its premium kept back until then.
+	const auto *pInsures = registry.try_get<const World::Insurance>(ship);
+	const auto underwrite = [&]
+	{
+		return pInsures && pInsures->when != World::Insure::Never
+		           ? Underwrite(world, rules.identities, rules.fleet, ship, reckoned.Cruises())
+		           : Underwriting{};
+	};
 	const Admission *admission = &reckoned.admission;
 
 	// The burn and the leg's fuel, for a drive with a profile (D-107, D-108) and a leg it cruises,
@@ -1130,7 +1147,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		if (travel.accelerationMilliG > MostMilliG(*pMode))
 			return Result::InvalidQuantity;
 		if (!record.dockedAt.empty())
-			rules.fleet.Refuel(world, ship, fee + owed + fine + toll);
+			rules.fleet.Refuel(world, ship, fee + owed + fine + toll + underwrite().premium);
 		if (const Result refused = BurnOf(
 		        world, rules.content, travel, reckoned, *pMode,
 		        TonnesAboard(registry, rules.identities, rules.content, ship), burning);
@@ -1176,6 +1193,32 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	for (const Admission::Taken &taken : admission->taken)
 		if (taken.bought)
 			charge("return-held", taken.bought->gateId, {}, taken.bought->fee);
+	if (pInsures && reckoned.Cruises() > 0)
+	{
+		Underwriting written = underwrite();
+		World::Insurance &insurance = registry.get<World::Insurance>(ship);
+		insurance.cover.clear();
+		insurance.premium = 0;
+		if (written.premium > 0 && account.balance >= written.premium)
+		{
+			account.balance -= written.premium;
+			registry
+			    .get<World::Account>(rules.identities.Require(Kind::InsurerAccount, World::kInsurerId))
+			    .balance += written.premium;
+			insurance.cover = std::move(written.cover);
+			insurance.premium = written.premium;
+			charge("premium", record.dockedAt, travel.venueId, written.premium);
+		}
+		else if (written.premium > 0)
+			world.Events().Emit(
+			    World::Activity{
+			        .what = "uninsured",
+			        .companyId = record.companyId,
+			        .shipId = travel.shipId,
+			        .toId = travel.venueId});
+		if (insurance.when == World::Insure::Once)
+			insurance.when = World::Insure::Never;
+	}
 	destination.balance += fee;
 	PayTolls(world, rules, jumps, destination);
 	Admit(registry, rules, *admission, ship);
@@ -1554,6 +1597,7 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 		case Leg::Cruising:
 			if (registry.all_of<Space::Cruising>(ship))
 				return;
+			Raid(world, rules.fleet, ship);
 			if (journey.gate.empty())
 				Ask(world, rules, journey, ship, station, sender);
 			else
@@ -1577,6 +1621,9 @@ void Advance(SimWorld &world, const Rules &rules, entt::entity ship)
 				journey.leg = Leg::Arrived;
 				SettleDamage(registry, ship, world.Clock().Step());
 				TakeDocking(world, rules, ship, journey);
+				if (const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
+				    pInsurance && pInsurance->when == World::Insure::Always)
+					(void)PayClaim(world, rules.identities, ship);
 			}
 			else if (
 			    visiting && docking->stage == Dock::Stage::Queued &&
@@ -2005,6 +2052,43 @@ Result Flown(SimWorld &world, const Rules &rules, const Actor &actor, const Fly 
 
 
 // Undock, from the company at the ship's helm, checked before it writes.
+// Whether the ship is the actor's in a world with an insurer.
+Result Insurable(
+    const entt::registry &registry, const Rules &rules, const Actor &actor, entt::entity ship)
+{
+	if (ship == entt::null ||
+	    rules.identities.Find(Kind::InsurerAccount, World::kInsurerId) == entt::null)
+		return Result::UnknownTarget;
+	return World::Owns(registry, rules.identities, actor.id, ship) ? Result::Succeeded
+	                                                               : Result::NotAuthorised;
+}
+
+
+Result InsuranceSet(SimWorld &world, const Rules &rules, const Actor &actor, const SetInsurance &set)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, set.shipId);
+	if (const Result refused = Insurable(registry, rules, actor, ship); refused != Result::Succeeded)
+		return refused;
+	registry.get_or_emplace<World::Insurance>(ship).when = set.when;
+	return Result::Succeeded;
+}
+
+
+Result InsuranceClaimed(
+    SimWorld &world, const Rules &rules, const Actor &actor, const ClaimInsurance &claim)
+{
+	const entt::registry &registry = world.Registry();
+	const entt::entity ship = rules.identities.Find(Kind::Ship, claim.shipId);
+	if (const Result refused = Insurable(registry, rules, actor, ship); refused != Result::Succeeded)
+		return refused;
+	const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
+	if (!pInsurance || pInsurance->claim == 0)
+		return Result::UnknownTarget;
+	return PayClaim(world, rules.identities, ship) > 0 ? Result::Succeeded : Result::InsufficientFunds;
+}
+
+
 Result Undocked(SimWorld &world, const Rules &rules, const Actor &actor, const Undock &undock)
 {
 	entt::registry &registry = world.Registry();
@@ -2136,6 +2220,11 @@ void RegisterTypes()
 		    .Field<&Fly::referenceVenueId>("referenceVenueId", Attribute::Saved);
 		RegisterType<Undock>("Manifest.Travel.Undock")
 		    .Field<&Undock::shipId>("shipId", Attribute::Saved);
+		RegisterType<SetInsurance>("Manifest.Travel.SetInsurance")
+		    .Field<&SetInsurance::shipId>("shipId", Attribute::Saved)
+		    .Field<&SetInsurance::when>("when", Attribute::Saved);
+		RegisterType<ClaimInsurance>("Manifest.Travel.ClaimInsurance")
+		    .Field<&ClaimInsurance::shipId>("shipId", Attribute::Saved);
 		RegisterType<SetTerms>("Manifest.Travel.SetTerms")
 		    .Field<&SetTerms::venueId>("venueId", Attribute::Saved)
 		    .Field<&SetTerms::priorityBps>("priorityBps", Attribute::Saved)
@@ -2470,6 +2559,7 @@ std::vector<Trip> Trips(
 	const Content::VenueDefinition *pAt = Content::FindVenue(content, body);
 	const std::string &planet = pAt ? pAt->planetId : body;
 	const Jettison::Transit::MotionProfile *pMode = ModeOf(registry, content, ship);
+	const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
 	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
 	{
 		if (venue.venueId == record.dockedAt || fleet.StationOf(registry, venue.venueId) == entt::null)
@@ -2496,6 +2586,12 @@ std::vector<Trip> Trips(
 		if ((trip.result != Result::Succeeded && trip.result != Result::InsufficientFunds) ||
 		    reckoned.local)
 			continue;
+		const Underwriting written = Underwrite(world, identities, fleet, ship, reckoned.Cruises());
+		trip.raidBps = written.raidBps;
+		trip.premium = written.premium;
+		trip.insured = pInsurance && pInsurance->when != World::Insure::Never && written.premium > 0 &&
+		               registry.get<const World::Account>(reckoned.payer).balance - trip.charges >=
+		                   written.premium;
 		if (!pMode)
 		{
 			if (const auto *pDrive = registry.try_get<const Space::CruiseDrive>(ship); pDrive)
@@ -2510,7 +2606,13 @@ std::vector<Trip> Trips(
 		const auto *pFuel = registry.try_get<const World::Fuel>(ship);
 		Refuelling refuelled{pFuel ? *pFuel : World::Fuel{}, 0.0};
 		if (!record.dockedAt.empty())
-			refuelled = fleet.Refuelled(world, ship, trip.charges).value_or(refuelled);
+			refuelled =
+			    fleet
+			        .Refuelled(
+			            world, ship,
+			            trip.charges +
+			                (pInsurance && pInsurance->when != World::Insure::Never ? trip.premium : 0))
+			        .value_or(refuelled);
 		Burning burning;
 		const Result flown = BurnOf(
 		    world, content, travel, reckoned, *pMode,
@@ -2662,6 +2764,14 @@ Fleet &Register(
 	    std::string{kUndock}, kHelmVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const Undock &undock)
 	    { return Undocked(target, *rules, actor, undock); });
+	requests.Register<SetInsurance>(
+	    std::string{kSetInsurance}, kInsuranceVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const SetInsurance &set)
+	    { return InsuranceSet(target, *rules, actor, set); });
+	requests.Register<ClaimInsurance>(
+	    std::string{kClaimInsurance}, kInsuranceVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &target, const Actor &actor, const ClaimInsurance &claim)
+	    { return InsuranceClaimed(target, *rules, actor, claim); });
 	requests.Register<SetTerms>(
 	    std::string{kSetTerms}, kBookingVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &target, const Actor &actor, const SetTerms &set)

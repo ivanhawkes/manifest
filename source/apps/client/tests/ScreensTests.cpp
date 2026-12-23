@@ -332,7 +332,14 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	CHECK(routes[1].reach == "System");
 	CHECK(routes[1].venues.size() == 6);
 
-	// With its tanks dry and its company broke, no venue can be gone to, each saying why.
+	// Its cargo insured on every journey, as the button pressed shows.
+	CHECK(game.Model()->View().raiders);
+	REQUIRE(game.Press("insure-always"));
+	session->World().Step();
+	redraw();
+	CHECK(game.Model()->View().ships.at(0).insure == "Always");
+
+	// With its tanks dry, no venue can be gone to, each saying why.
 	const Manifest::World::Fuel full =
 	    registry.get<Manifest::World::Fuel>(registry.view<Manifest::World::Fuel>().front());
 	auto &fuel = registry.get<Manifest::World::Fuel>(registry.view<Manifest::World::Fuel>().front());

@@ -319,6 +319,8 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `undock`, `dock`, `journey-failed` | A ship leaves `place` for `to`, docks at `place`, or fails on its way `to` it, the last two with the seconds since its journey started. |
 | `gate-in`, `gate-out` | A ship goes into the gate `place` for the gate `to`, with the seconds the lane takes, and comes out at `place`. |
 | `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, arrears paid on leaving or from a seizure, and a fine owed, paid later to `place` with no ship. |
+| `raided` | Raiders take `totes` of an `item` from a ship on its way `to` a venue ([raiders](travel.md#raiders)), its company's or a shipper's. |
+| `premium`, `uninsured`, `claim-paid` | A ship's cargo insured as it leaves `place` for `to`, in negative `credits`; one set to be insured whose company could not pay; and what the insurer pays for a raid. |
 | `report` | A company buys a venue `place`'s [market report](trading.md#market-observations): its price, in negative `credits`, paid to the venue. |
 | `storage` | A day's storage fee for a company's consignment or [warehouse receipt](trading.md#warehouse-receipts) at the venue `place`: its `totes` of an `item` left on sale or held, the fee in negative `credits`, paid to the venue. |
 | `receipt` | A warehouse receipt for `totes` of an `item` at `place` bought: the price and fee its buyer pays in negative `credits`, and the price less the fee its seller gets. |

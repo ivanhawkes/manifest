@@ -77,6 +77,9 @@ holds the queued Codex module reviews.
   a company buys a venue's market report (D-182), read in place of an older published one.
 - **Done 2026-12-13 (lane B, `l97-consignment-played`):** [L97](kanban/03-done/economy/p3-ft-l97-consignment-played.md),
   goods consigned from the console (`trade consign`) and the client's market screen. No pin moved.
+- **Done 2026-12-23 (lane B, `l23-raids-and-insurance`):** [L23](kanban/03-done/economy/p4-ft-l23-cargo-insurance.md), raiders and cargo
+  insurance ([D-195](decision-ledger.md#d-195), its numbers best guesses for the user's review); and before it
+  [L111](kanban/03-done/graphical-client/p3-ft-l111-market-tabs-and-routes.md), the market's tabs and the travel screen's routes.
 - **Done 2026-12-23 (lane D, `l22-loans`):** [L22](kanban/03-done/economy/p4-ft-l22-loans-against-stored-goods.md), loans against
   warehouse receipts ([D-194](decision-ledger.md#d-194), best guesses for the user's review): asked for at up to the usury
   limit, lent by any company, repaid or the receipt the lender's.

@@ -206,6 +206,28 @@ struct CancelBooking
 	std::string shipId;
 };
 
+// When a ship's cargo is insured against raiders as it sets out from a venue (L23, D-195): its journeys
+// that start after it. Once, on its next one alone, and never after. Refused for a ship the world does
+// not have, or in a world with no insurer (UnknownTarget), and one of another company's
+// (NotAuthorised).
+struct SetInsurance
+{
+	std::string shipId;
+	World::Insure when{World::Insure::Never};
+};
+
+// What the insurer owes the ship's company for its raids claimed: paid as far as its account goes, the
+// rest still owed. Refused for a ship the world does not have, or that is owed nothing (UnknownTarget),
+// one of another company's (NotAuthorised), and an insurer with nothing to pay (InsufficientFunds).
+struct ClaimInsurance
+{
+	std::string shipId;
+};
+
+inline constexpr std::string_view kSetInsurance = "Manifest.Travel.SetInsurance";
+inline constexpr std::string_view kClaimInsurance = "Manifest.Travel.ClaimInsurance";
+inline constexpr std::uint32_t kInsuranceVersion = 1;
+
 // Why the docks refuse a ship at a private venue whose owner denies its company (Jettison's
 // Dock::Control, J35): the game's own reason.
 inline constexpr std::string_view kDeniedReason = "reason.manifest.denied";
@@ -443,6 +465,13 @@ struct Trip
 	World::Fuel needed{};
 	double seconds{0.0};
 
+	// The chance raiders take cargo on the way (Travel::Underwrite), in basis points; what insuring the
+	// cargo costs, in whole credits, 0 for none to insure; and whether it is, as the ship is set
+	// (World::Insurance) and its company can pay.
+	int raidBps{0};
+	std::int64_t premium{0};
+	bool insured{false};
+
 	bool operator==(const Trip &) const = default;
 };
 
@@ -534,6 +563,24 @@ class Fleet
 		return m_refuelEstimate ? std::optional{m_refuelEstimate(world, ship, reserve)} : std::nullopt;
 	}
 
+	// What that many totes of the item are worth in whole credits: at the venue's best ask, or with
+	// none there or no venue named, at its base price. Unset, nothing.
+	using Appraiser = std::function<std::int64_t(
+	    const Jettison::Sim::SimWorld &, std::string_view venueId, std::string_view itemId,
+	    std::uint64_t totes)>;
+
+	void SetAppraiser(Appraiser appraiser)
+	{
+		m_appraiser = std::move(appraiser);
+	}
+
+	std::int64_t Appraise(
+	    const Jettison::Sim::SimWorld &world, std::string_view venueId, std::string_view itemId,
+	    std::uint64_t totes) const
+	{
+		return m_appraiser ? m_appraiser(world, venueId, itemId, totes) : 0;
+	}
+
 	// What an override's revocation does: the company's, which takes the polity's licence from the
 	// company (Company::Revoke). Unset, nothing.
 	using Revoker = std::function<void(
@@ -564,6 +611,7 @@ class Fleet
 	const Content::ContentSet &m_content;
 	Refueller m_refueller;
 	RefuelEstimate m_refuelEstimate;
+	Appraiser m_appraiser;
 	Revoker m_revoker;
 };
 

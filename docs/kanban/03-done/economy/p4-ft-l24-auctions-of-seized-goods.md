@@ -40,7 +40,7 @@ Auctions of goods left with unpaid storage fees, seized cargo and salvage.
 - **Proceeds:** the debt first, the rest the debtor's, no listing fee. A debtor may bid for its own goods. With no bid
   they go back to it by receipt, and unpaid storage puts them to auction again.
 - **Left out:** NPC bidders, so a player alone in a world has no rival; and salvage, since the world loses no cargo yet
-  ([L23](../../01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
+  ([L23](../../03-done/economy/p4-ft-l23-cargo-insurance.md)).
 
 ## Exit criterion
 

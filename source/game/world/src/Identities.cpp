@@ -750,6 +750,9 @@ std::any Identities::Prepare(
 		for (const std::string &grant : claims.grants)
 			if (std::ranges::count(claims.grants, grant) != 1)
 				reader.Fail(std::format("a company claims '{}' twice", grant));
+	for (const auto [entity, insurance] : loaded.view<const Insurance>().each())
+		if (const std::optional<std::string> problem = Broken(insurance))
+			reader.Fail(*problem);
 	for (const auto [entity, journey] : loaded.view<const Journey>().each())
 		if (const std::optional<std::string> problem = Broken(journey))
 			reader.Fail(*problem);

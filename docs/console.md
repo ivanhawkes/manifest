@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `refuel`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -112,6 +112,7 @@ sequenceDiagram
 | `fit` | `Manifest.Company.Upgrade` |
 | `policy` | `Manifest.Policy.Set` |
 | `refuel` | `Manifest.Company.SetRefuel` |
+| `insure` | `Manifest.Travel.SetInsurance`, `Manifest.Travel.ClaimInsurance` |
 | `fees` | `Manifest.Company.SetFees` |
 | `terms` | `Manifest.Travel.SetTerms`, a private venue's [booking terms](glossary.md#booking-terms): `terms <principal> <venue> <priority bps> [company]...` |
 | `booking book`, `booking cancel` | `Manifest.Travel.Book` (`booking book <principal> <ship> <venue> standard\|priority <revision> <most>`), `CancelBooking`; `booking quote <principal> <ship> <venue>` prices both classes from the snapshot's fees and terms and sends nothing |
@@ -289,6 +290,7 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |
 | `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%] [influence]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default), the least a trade must make of what its lot costs (0 by default) and the credits of [influence](governance.md#corruption-and-influence) it may pay on each bid (0, the default, for none) |
 | `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |
+| `insure [principal] <ship> never\|once\|always\|claim` | Queues when the ship's cargo is [insured](travel.md#raiders), or claims what the insurer owes |
 | `fees [principal] <venue> <occupant fee> <arrears bps> <class> <docking> <berth> ...` | Queues a venue operator's whole fees: the occupant's hourly fee, the arrears rate, then a class, its docking fee and its hourly berth fee for each of the venue's pad classes in name order, all whole credits |
 | `found [principal] <region> <company> <name>` | Queues the company's founding of a region no one governs |
 | `account [--tokens <file>] <command>` | Runs an account command on the server's token file, the default one unless named, as `manifest-token` does: `issue`, `revoke`, `lock`, `unlock`, `role`, `delete` or `list` ([accounts and roles](server.md#accounts-and-roles)) |

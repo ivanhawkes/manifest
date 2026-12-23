@@ -497,15 +497,14 @@ brokers:
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
 - A tote is too coarse for the densest goods: gold never trades until cases land
   ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
-- Freight contracts have no NPC bids on them, and the goods
-  they carry cannot be lost to anything but a default (cargo loss and insurance are
-  [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
+- Freight contracts have no NPC bids on them, and a carrier cannot insure the goods: raiders may take them
+  ([travel: raiders](travel.md#raiders)), and the bond pays the shipper.
 - Consignment's fee is the tuning's one rate, not the
   warehouse owner's ([D-098](decision-ledger.md#d-098)).
 - A loan is one lender's, for a whole receipt, repaid whole with all its interest: no instalments, no saving by repaying
   early, no loan sold on, and no NPC lends.
-- No NPC bids at an auction, one closes at its hour however late the last bid, and nothing is sold as salvage: the
-  world loses no cargo yet ([L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md)).
+- No NPC bids at an auction, one closes at its hour however late the last bid, and nothing is sold as salvage: what
+  raiders take ([L23](kanban/03-done/economy/p4-ft-l23-cargo-insurance.md)) is gone from the world.
 - A bought report is one company's, not shared with its principal's others, and is a venue's whole market:
   there is no cheaper report of one good.
 - A warehouse receipt is sold whole at a price its holder names, never split nor on the order book; its storage

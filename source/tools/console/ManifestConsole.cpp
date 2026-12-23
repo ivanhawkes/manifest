@@ -230,6 +230,23 @@ std::uint64_t ParseSteps(std::span<const std::string> arguments)
 }
 
 
+std::string DescribeRaid(const World::Journey &journey)
+{
+	std::string text;
+	for (const World::Lot &lot : journey.raided)
+		text += std::format(", {} totes of {} taken by raiders", lot.totes, lot.itemId);
+	return text;
+}
+
+
+std::string Describe(const World::Insurance &insurance)
+{
+	return std::format(
+	    ", insured {} (premium {}, owed {} credits)", Jettison::Reflect::EnumName(insurance.when),
+	    insurance.premium, insurance.claim);
+}
+
+
 std::string Describe(const World::Journey &journey, std::uint64_t step)
 {
 	if (journey.leg == World::Leg::Failed)
@@ -597,7 +614,9 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 		{
 			view << "\n  " << ship.shipId << " '" << ship.displayName << "' " << ship.hullId << ", "
 			     << (ship.dockedAt.empty() ? std::string{"undocked"} : "docked at " + ship.dockedAt)
-			     << (ship.journey ? Describe(*ship.journey, snapshot.step) : "");
+			     << (ship.journey ? Describe(*ship.journey, snapshot.step) : "")
+			     << (ship.journey ? DescribeRaid(*ship.journey) : "")
+			     << (ship.insurance ? Describe(*ship.insurance) : "");
 			view << "\n    hold of " << ship.hold << " totes";
 			for (const World::Fitting &fitting : ship.systems)
 				view << ", " << fitting.skillId << " tier " << fitting.tier;
@@ -953,6 +972,13 @@ void ManifestConsole::RegisterCommands()
 	    "refuel [principal] <ship> on|off: queues whether a journey from a venue first refuels the "
 	    "player's ship; the principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandRefuel(arguments); });
+	RegisterCommand(
+	    "insure",
+	    "insure [principal] <ship> never|once|always|claim: queues when the player's ship has its "
+	    "cargo "
+	    "insured against raiders as it leaves a venue, or claims what the insurer owes for it; the "
+	    "principal only when not connected",
+	    2, 3, [this](Arguments arguments) { return CommandInsure(arguments); });
 	RegisterCommand(
 	    "fees",
 	    "fees [principal] <venue> <occupant fee> <arrears rate bps> <class> <docking> <berth> "
@@ -1776,6 +1802,28 @@ std::string ManifestConsole::CommandRefuel(Arguments arguments)
 	return Queue(
 	    arguments, 0, Company::kSetRefuel, Company::kVersion,
 	    Encode(Company::SetRefuel{operands[0], ParseSwitch(operands[1])}, Company::kVersion));
+}
+
+
+std::string ManifestConsole::CommandInsure(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 2> kNames{"ship", "never|once|always|claim"};
+	const Arguments operands = Operands(arguments, 0, "insure", kNames, 0);
+	if (operands[1] == "claim")
+		return Queue(
+		    arguments, 0, Travel::kClaimInsurance, Travel::kInsuranceVersion,
+		    Encode(Travel::ClaimInsurance{operands[0]}, Travel::kInsuranceVersion));
+	const std::map<std::string_view, World::Insure> kChoices{
+	    {"never", World::Insure::Never},
+	    {"once", World::Insure::Once},
+	    {"always", World::Insure::Always}};
+	const auto chosen = kChoices.find(operands[1]);
+	if (chosen == kChoices.end())
+		throw std::runtime_error{
+		    std::format("expected never, once, always or claim, got '{}'", operands[1])};
+	return Queue(
+	    arguments, 0, Travel::kSetInsurance, Travel::kInsuranceVersion,
+	    Encode(Travel::SetInsurance{operands[0], chosen->second}, Travel::kInsuranceVersion));
 }
 
 

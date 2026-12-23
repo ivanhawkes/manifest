@@ -4136,6 +4136,30 @@ Buyer MakeBuyer(SimWorld &world, World::Identities &identities, const Content::C
 }
 
 
+Appraiser MakeAppraiser(
+    SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
+{
+	const World::FromContent<Rules> rules = RulesOf(world, identities, content);
+	return [rules](
+	           const SimWorld &on, std::string_view venueId, std::string_view itemId,
+	           std::uint64_t totes) -> std::int64_t
+	{
+		const auto base = rules->basePrices.find(itemId);
+		if (base == rules->basePrices.end())
+			return 0;
+		const std::vector<const World::Order *> asks =
+		    venueId.empty() ? std::vector<const World::Order *>{}
+		                    : Makers(
+		                          on.Registry(), std::string{venueId}, std::string{itemId}, Side::Buy,
+		                          on.Clock().Step());
+		return Cost(
+		           asks.empty() ? base->second : asks.front()->limit,
+		           rules->unitsPerTote.at(std::string{itemId}) * static_cast<double>(totes), false)
+		    .value_or(Core::kMaxCredits);
+	};
+}
+
+
 BuyEstimator MakeBuyEstimator(
     SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
 {

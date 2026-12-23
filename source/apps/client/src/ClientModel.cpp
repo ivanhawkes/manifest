@@ -181,6 +181,12 @@ ShipRow MakeShip(const Query::ShipView &ship)
 	ShipRow row;
 	row.shipId = ship.shipId;
 	row.displayName = ship.displayName;
+	row.insure =
+	    Jettison::Reflect::EnumName(ship.insurance ? ship.insurance->when : World::Insure::Never);
+	row.claim = ship.insurance ? ship.insurance->claim : 0;
+	if (ship.journey)
+		for (const World::Lot &lot : ship.journey->raided)
+			row.raided.push_back({lot.itemId, lot.totes});
 	row.hullId = ship.hullId;
 	row.dockedAt = ship.dockedAt;
 	if (ship.journey)
@@ -245,6 +251,9 @@ void RegisterTypes()
 		RegisterType<ShipRow>("Manifest.Client.ShipRow")
 		    .Field<&ShipRow::shipId>("shipId", kSaved)
 		    .Field<&ShipRow::displayName>("displayName", kSaved)
+		    .Field<&ShipRow::insure>("insure", kSaved)
+		    .Field<&ShipRow::claim>("claim", kSaved)
+		    .Field<&ShipRow::raided>("raided", kSaved)
 		    .Field<&ShipRow::hullId>("hullId", kSaved)
 		    .Field<&ShipRow::dockedAt>("dockedAt", kSaved)
 		    .Field<&ShipRow::destination>("destination", kSaved)
@@ -632,7 +641,10 @@ void RegisterTypes()
 		    .Field<&RouteRow::reason>("reason", kSaved)
 		    .Field<&RouteRow::charges>("charges", kSaved)
 		    .Field<&RouteRow::fuelPercent>("fuelPercent", kSaved)
-		    .Field<&RouteRow::hours>("hours", kSaved);
+		    .Field<&RouteRow::hours>("hours", kSaved)
+		    .Field<&RouteRow::raidPercent>("raidPercent", kSaved)
+		    .Field<&RouteRow::premium>("premium", kSaved)
+		    .Field<&RouteRow::insured>("insured", kSaved);
 		RegisterType<RouteGroup>("Manifest.Client.RouteGroup")
 		    .Field<&RouteGroup::system>("system", kSaved)
 		    .Field<&RouteGroup::planet>("planet", kSaved)
@@ -654,6 +666,7 @@ void RegisterTypes()
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::freight>("freight", kSaved)
 		    .Field<&Screen::routes>("routes", kSaved)
+		    .Field<&Screen::raiders>("raiders", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
 		    .Field<&Screen::readId>("readId", kSaved)
@@ -907,6 +920,7 @@ void ClientModel::MakeScreen()
 	screen.tenders.clear();
 	screen.freight.clear();
 	screen.routes.clear();
+	screen.raiders = false;
 	screen.reports.clear();
 	screen.readId.clear();
 	screen.readGoods.clear();
@@ -953,7 +967,7 @@ void ClientModel::MakeScreen()
 		ShipRow &row = screen.ships.emplace_back(MakeShip(ship));
 		for (const auto &[freightId, freight] : m_snapshot.freight)
 			if (freight.state == World::TenderState::Awarded && freight.shipId == ship.shipId)
-				row.aboard += freight.collected - freight.delivered;
+				row.aboard += freight.Aboard();
 		World::Policy policy = ship.policy.value_or(kNewPolicy);
 		if (const auto draft = m_drafts.find(ship.shipId); draft != m_drafts.end())
 		{
@@ -1555,6 +1569,7 @@ void ClientModel::MakeRoutes()
 	const Content::ContentSet *pContent = Loaded();
 	const Content::ScenarioDefinition *pScenario =
 	    pContent != nullptr ? &Content::SelectedScenario(*pContent) : nullptr;
+	m_screen.raiders = pScenario != nullptr && pScenario->raids;
 	const auto nameOf = [](const auto *pPlaces, const std::string &id, auto idOf)
 	{
 		if (pPlaces != nullptr)
@@ -1594,6 +1609,9 @@ void ClientModel::MakeRoutes()
 		    share(trip.needed.reactionMass, pShip->fuelTanks.reactionMass),
 		    share(trip.needed.pellets, pShip->fuelTanks.pellets));
 		row.hours = trip.seconds / kSecondsPerHour;
+		row.raidPercent = static_cast<double>(trip.raidBps) / kBpsPerPercent;
+		row.premium = trip.premium;
+		row.insured = trip.insured;
 	}
 	std::vector<std::pair<Order, RouteGroup>> groups;
 	groups.reserve(places.size());
@@ -2085,6 +2103,25 @@ Receipt ClientModel::Travel(std::string venueId)
 	    Journeys::Travel{
 	        m_screen.ships.front().shipId, std::move(venueId), burn.thrustBps,
 	        burn.accelerationMilliG});
+}
+
+
+Receipt ClientModel::SetInsurance(std::string_view when, std::string shipId)
+{
+	const entt::meta_any chosen = Jettison::Reflect::EnumValue(entt::resolve<World::Insure>(), when);
+	if (!chosen)
+		return Refuse(Result::InvalidQuantity);
+	return Send(
+	    Manifest::Travel::kSetInsurance, Manifest::Travel::kInsuranceVersion,
+	    Manifest::Travel::SetInsurance{std::move(shipId), chosen.cast<World::Insure>()});
+}
+
+
+Receipt ClientModel::ClaimInsurance(std::string shipId)
+{
+	return Send(
+	    Manifest::Travel::kClaimInsurance, Manifest::Travel::kInsuranceVersion,
+	    Manifest::Travel::ClaimInsurance{std::move(shipId)});
 }
 
 

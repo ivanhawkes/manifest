@@ -108,6 +108,7 @@ How: [companies, ships and cargo](companies.md), [stations](stations.md),
 | Modular oxygen banks for larger hulls | Built, [L07](kanban/03-done/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md) | [Ships plan](ships-plan.md#modular-oxygen-banks) |
 | Algae oxygen recycling | Planned, [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) | [Ships plan](ships-plan.md) |
 | Station appearance: cultures, corporate colours and logos | Planned, [L63](kanban/01-to-do/graphical-client/p9-ft-l63-stations-branding.md) | Detailed visual design waits for the graphical client |
+| Raiders | In | A chance of losing cargo on a cruise, with no combat ([D-195](decision-ledger.md#d-195)) |
 | Combat and piracy | Deferred | Not designed; the first loop is trade and development |
 
 ## Trading and prices
@@ -128,7 +129,7 @@ NPC traders](policies.md).
 | Auctions of seized goods | In | [D-193](decision-ledger.md#d-193), [trading](trading.md#auctions) |
 | Loans against stored goods | In | [D-194](decision-ledger.md#d-194), [trading](trading.md#loans-against-receipts) |
 | Escrow | Planned, [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
-| Cargo insurance | Planned, [L23](kanban/01-to-do/economy/p4-ft-l23-cargo-insurance.md) | Needs a way to lose cargo first, so it follows combat and piracy |
+| Cargo insurance | In | [D-195](decision-ledger.md#d-195), [travel](travel.md#raiders) |
 | Options and futures | Planned, [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md) | A stretch goal ([D-073](decision-ledger.md#d-073)) |
 | Cases for high-value goods | Planned, [L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md) | |
 

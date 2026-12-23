@@ -40,7 +40,8 @@ void RegisterTypes()
 		    .Field<&Query::ShipView::booking>("booking", kSaved)
 		    .Field<&Query::ShipView::repairs>("repairs", kSaved)
 		    .Field<&Query::ShipView::owed>("owed", kSaved)
-		    .Field<&Query::ShipView::contact>("contact", kSaved);
+		    .Field<&Query::ShipView::contact>("contact", kSaved)
+		    .Field<&Query::ShipView::insurance>("insurance", kSaved);
 		RegisterType<Query::OrderView>("Manifest.Query.OrderView")
 		    .Field<&Query::OrderView::orderId>("orderId", kSaved)
 		    .Field<&Query::OrderView::order>("order", kSaved);
@@ -153,7 +154,10 @@ void RegisterTypes()
 		    .Field<&Travel::Trip::jumps>("jumps", kSaved)
 		    .Field<&Travel::Trip::charges>("charges", kSaved)
 		    .Field<&Travel::Trip::needed>("needed", kSaved)
-		    .Field<&Travel::Trip::seconds>("seconds", kSaved);
+		    .Field<&Travel::Trip::seconds>("seconds", kSaved)
+		    .Field<&Travel::Trip::raidBps>("raidBps", kSaved)
+		    .Field<&Travel::Trip::premium>("premium", kSaved)
+		    .Field<&Travel::Trip::insured>("insured", kSaved);
 		RegisterType<Query::Burn>("Manifest.Query.Burn")
 		    .Field<&Query::Burn::thrustBps>("thrustBps", kSaved)
 		    .Field<&Query::Burn::accelerationMilliG>("accelerationMilliG", kSaved);

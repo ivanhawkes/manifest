@@ -7,11 +7,14 @@ manifest_add_module(travel
 		world
 		command
 	HEADERS
+		include/manifest/travel/Raids.h
 		include/manifest/travel/Travel.h
 	SOURCES
+		src/Raids.cpp
 		src/Travel.cpp
 	TESTS
 		tests/BookingTests.cpp
+		tests/RaidTests.cpp
 		tests/TravelTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock
@@ -32,6 +35,7 @@ if(TARGET manifest_travel_tests)
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_MOD_PACK="${MANIFEST_PACK}"
 		MANIFEST_PULSE_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/pulse"
-		MANIFEST_BOOKINGS_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/bookings")
+		MANIFEST_BOOKINGS_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/bookings"
+		MANIFEST_RAIDERS_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/raiders")
 	add_dependencies(manifest_travel_tests manifest_pack)
 endif()

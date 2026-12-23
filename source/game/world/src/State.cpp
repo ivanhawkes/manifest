@@ -884,9 +884,8 @@ std::vector<Lot> FreightAboard(const entt::registry &registry, std::string_view 
 {
 	std::map<std::string_view, std::uint64_t> totes;
 	for (const auto [entity, freight] : registry.view<const Freight>().each())
-		if (freight.state == TenderState::Awarded && freight.shipId == shipId &&
-		    freight.collected > freight.delivered)
-			totes[freight.itemId] += freight.collected - freight.delivered;
+		if (freight.state == TenderState::Awarded && freight.shipId == shipId && freight.Aboard() > 0)
+			totes[freight.itemId] += freight.Aboard();
 	std::vector<Lot> lots;
 	lots.reserve(totes.size());
 	for (const auto &[itemId, held] : totes)
@@ -912,11 +911,24 @@ std::optional<std::string> Broken(const Freight &freight)
 		       "destination";
 	if (std::optional<std::string> problem = BrokenLife(freight, freight.carrierId, "freight"))
 		return problem;
-	if (freight.delivered > freight.collected || freight.collected > freight.totes ||
+	if (freight.collected > freight.totes || freight.delivered > freight.collected ||
+	    freight.raided > freight.collected - freight.delivered ||
 	    freight.shipId.empty() != (freight.collected == 0) ||
 	    (freight.collected > 0 && freight.carrierId.empty()))
-		return "a freight is collected more than its totes or before its award, delivered more than "
-		       "collected, or names a ship before a collection";
+		return "a freight is collected more than its totes or before its award, delivered or raided "
+		       "more "
+		       "than collected, or names a ship before a collection";
+	return std::nullopt;
+}
+
+
+std::optional<std::string> Broken(const Insurance &insurance)
+{
+	if (insurance.premium < 0 || insurance.claim < 0 ||
+	    std::ranges::any_of(
+	        insurance.cover, [](const CoveredLot &lot)
+	        { return lot.itemId.empty() || lot.totes == 0 || lot.value < 0; }))
+		return "an insurance covers no item or totes, or a value, premium or claim below 0";
 	return std::nullopt;
 }
 
@@ -1032,6 +1044,7 @@ void RegisterTypes()
 		    .Value<Kind::Forward>("Forward")
 		    .Value<Kind::Auction>("Auction")
 		    .Value<Kind::Loan>("Loan")
+		    .Value<Kind::InsurerAccount>("InsurerAccount")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1115,7 +1128,8 @@ void RegisterTypes()
 		    .Field<&Journey::docking>("docking", kSaved)
 		    .Field<&Journey::dockingPaid>("dockingPaid", kSaved)
 		    .Field<&Journey::gate>("gate", kSaved)
-		    .Field<&Journey::route>("route", kSaved);
+		    .Field<&Journey::route>("route", kSaved)
+		    .Field<&Journey::raided>("raided", kSaved);
 		RegisterType<Holding>("Manifest.World.Holding")
 		    .Field<&Holding::venueId>("venueId", kSaved)
 		    .Field<&Holding::itemId>("itemId", kSaved)
@@ -1146,6 +1160,20 @@ void RegisterTypes()
 		    .Field<&LifeSupport::cartridges>("cartridges", kSaved)
 		    .Field<&LifeSupport::connectedTo>("connectedTo", kSaved)
 		    .Field<&LifeSupport::servicedUntil>("servicedUntil", kSaved);
+		RegisterEnum<Insure>("Manifest.World.Insure")
+		    .Value<Insure::Never>("Never")
+		    .Value<Insure::Once>("Once")
+		    .Value<Insure::Always>("Always")
+		    .ExpectCount(kInsureCount);
+		RegisterType<CoveredLot>("Manifest.World.CoveredLot")
+		    .Field<&CoveredLot::itemId>("itemId", kSaved)
+		    .Field<&CoveredLot::totes>("totes", kSaved)
+		    .Field<&CoveredLot::value>("value", kSaved);
+		RegisterType<Insurance>("Manifest.World.Insurance")
+		    .Field<&Insurance::when>("when", kSaved)
+		    .Field<&Insurance::cover>("cover", kSaved)
+		    .Field<&Insurance::premium>("premium", kSaved)
+		    .Field<&Insurance::claim>("claim", kSaved);
 		RegisterType<Refuel>("Manifest.World.Refuel").Field<&Refuel::enabled>("enabled", kSaved);
 		RegisterType<Broker>("Manifest.World.Broker").Field<&Broker::operatorId>("operatorId", kSaved);
 		RegisterEnum<Side>("Manifest.World.Side")
@@ -1576,7 +1604,8 @@ void RegisterTypes()
 		    .Field<&Freight::deliveryClose>("deliveryClose", kSaved)
 		    .Field<&Freight::shipId>("shipId", kSaved)
 		    .Field<&Freight::collected>("collected", kSaved)
-		    .Field<&Freight::delivered>("delivered", kSaved);
+		    .Field<&Freight::delivered>("delivered", kSaved)
+		    .Field<&Freight::raided>("raided", kSaved);
 		RegisterType<Warrant>("Manifest.World.Warrant")
 		    .Field<&Warrant::holderId>("holderId", kSaved)
 		    .Field<&Warrant::venueId>("venueId", kSaved)
