@@ -143,7 +143,7 @@ A region's [ranks](glossary.md#rank) raise what it makes, and cost it goods to k
 ([D-139](decision-ledger.md#d-139)). `ranks` in `data/tuning/balance.yaml` holds the numbers.
 
 - **What a rank gives.** Each rank of a skill raises the rate its `items` are made at by `outputPerRank`
-  of the rate at rank 0. A market row's `production` is its region's at the ranks the scenario starts it
+  of the rate at rank 0, and what its `facilities` make likewise ([industry's skills](#industrys-skills)). A market row's `production` is its region's at the ranks the scenario starts it
   at. `happinessPerRank` raises its people's [happiness](#happiness).
 - **Upkeep.** On each day's last step (`Upkeep`) a rank uses its own project's inputs, spread over
   `upkeepDays` (60), less what is recycled of the metals: 30% at the first rank of smelting to 90% at the
@@ -400,6 +400,24 @@ In `stargates` each region starts with what its industry is worked in (`industry
 quartz is dug and made into wafers at Jotunheimr, photoresist is made at Gimle's gas well and lithography tools at
 Uppsalir; Straumfjordr's chips go to Skalholt, which makes electronics of them. No scenario works a refinery or a battery
 factory yet.
+
+### Industry's skills
+
+Six skills belong to industry (L31f), [ranked](#ranks) to 5 as mining and smelting are, with the same upkeep, each rank
+adding a tenth. Each is learned only at the facility it is for, so a region without a chip fab learns no chip fabrication:
+
+| Skill | Learned at | Raises |
+| --- | --- | --- |
+| Power generation | Any power plant | What each plant makes at the most, for the same fuel a megawatt |
+| Electrical engineering | Turbine works | Turbines, data-centre cooling |
+| Chip fabrication | Chip fab | Logic chips, high-bandwidth memory, processors |
+| Electronics assembly | Electronics factory | Electronics, radios, lithography tools, circuit boards, servers, AI server racks |
+| Data-centre operation | Server farm | What each farm makes, for the same power, servers and cooling |
+| Robotics | Robot factory | Robots |
+
+The last ranks of all but power generation and electrical engineering take some [AI capability](#compute): half, and three
+quarters for data-centre operation's fifth, which is built of AI server racks. A region starts with none of these
+skills. Its [price](governance.md#buying-a-region) counts its six best ranks, so that learning one never makes it cheaper.
 
 ### Compute
 
@@ -801,7 +819,7 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
   ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
-- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The later power plants and the production skills: [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
+- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The later power plants: [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
   of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 
 ## Decisions
@@ -828,4 +846,4 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
 | Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
-| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, one that builds a [chip fab](#industry), and one whose way into the AI Age waits on its [compute](#compute)) (`source/test/FixtureTests.cpp`) |
+| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, one that builds a [chip fab](#industry), one whose way into the AI Age waits on its [compute](#compute), and one that ranks its [industry's skills](#industrys-skills)) (`source/test/FixtureTests.cpp`) |

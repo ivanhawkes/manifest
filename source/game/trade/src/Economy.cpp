@@ -49,6 +49,25 @@ Served Shared(double made, double households, double industry, double dataCentre
 }
 
 
+double KeptShare(const World::SkillRank &skill, const Content::RanksTuning &ranks)
+{
+	return ranks.upkeepFloor + (1.0 - ranks.upkeepFloor) * skill.kept;
+}
+
+
+double FacilityRate(
+    const World::Knowledge &knowledge, Content::FacilityKind kind, const Content::RanksTuning &ranks)
+{
+	double rate = 1.0;
+	for (const Content::RankedSkill &skill : ranks.skills)
+		if (std::ranges::find(skill.facilities, kind, &Content::FacilitySelection::kind) !=
+		    skill.facilities.end())
+			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
+				rate *= KeptShare(*pKnown, ranks) * (1.0 + skill.outputPerRank * pKnown->rank);
+	return rate;
+}
+
+
 double WantedCompute(double population, const Content::ComputeTuning &tuning)
 {
 	return population / 1'000.0 * tuning.computePerThousand;

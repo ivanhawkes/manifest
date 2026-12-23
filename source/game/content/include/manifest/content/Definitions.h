@@ -878,14 +878,22 @@ struct ProjectDefinition
 	std::int64_t lotCredits{0};
 };
 
-// What a region's rank of a skill gives (L79): the items' production rises by outputPerRank of what it
-// would be at rank 0 a rank, and the happiness its supplies keep it at by happinessPerRank.
+struct FacilitySelection
+{
+	std::optional<FacilityKind> kind;
+};
+
+// What a region's rank of a skill gives (L79): the items' production, and what its facilities of the
+// kinds make (L31f), a power plant's megawatts or a server farm's compute, rise by outputPerRank of
+// what they would be at rank 0 a rank, and the happiness its supplies keep it at by happinessPerRank.
+// A project that teaches a skill with facilities and names none is worked at any of them.
 struct RankedSkill
 {
 	std::string skillId;
 	std::vector<ItemSelection> items;
 	double outputPerRank{0.0};
 	double happinessPerRank{0.0};
+	std::vector<FacilitySelection> facilities{};
 };
 
 // The ranks' upkeep (D-139): each uses its project's inputs again over upkeepDays, less what is

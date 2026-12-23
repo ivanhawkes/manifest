@@ -155,9 +155,9 @@ item-base:
       categoryId: CategoryComputing
       ageId: AgeAI
       displayName: AI Server Racks
-      description: Racks of AI processors, wired and cooled, crated whole
+      description: Racks of a dozen AI processors, wired and cooled, crated whole
       unitsPerCubicMetre: 0.5
-      basePrice: 2800000
+      basePrice: 900000
       unitType: Unit
       density: 2.7
       packFactor: 0.26

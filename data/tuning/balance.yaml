@@ -308,7 +308,7 @@ company:
   # planet's pads already busy, so a planet one gate out takes them once the centre is a tenth busier.
   starterGateShare: 0.1
   # What an AI-run region's decision rights cost (L03, D-147), first guesses the user settled: credits
-  # for each person for each rank its skills have reached on average; up to half of that off as its
+  # for each person for each rank its six best skills have reached on average; up to half of that off as its
   # people's happiness falls to nothing, so a region run down is cheap; and a quarter more for each
   # region the buyer governs already, so a portfolio grows dearer and a newcomer's first stays cheap.
   regionPrice:
@@ -863,6 +863,69 @@ projects:
      inputs: [{itemId: ItemSteel, totes: 50}, {itemId: ItemCopperWire, totes: 1}]}
   - {projectId: ProjectConstruction5, teachesSkill: SkillConstruction, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 50}, {itemId: ItemTitanium, totes: 15}, {itemId: ItemElectronics, totes: 1}]}
+  # The skills of industry (L31f), ranked as the ones above are, each worked at the facility it is for (power generation at
+  # any power plant and data-centre operation at a server farm, ranks.skills' facilities), so that only a region with
+  # one learns it. The last ranks belong to the AI Age and take some AI capability. First guesses.
+  - {projectId: ProjectPowerGeneration1, teachesSkill: SkillPowerGeneration, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemMachinery, totes: 4}]}
+  - {projectId: ProjectPowerGeneration2, teachesSkill: SkillPowerGeneration, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemTurbines, totes: 1}]}
+  - {projectId: ProjectPowerGeneration3, teachesSkill: SkillPowerGeneration, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemTurbines, totes: 3}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectPowerGeneration4, teachesSkill: SkillPowerGeneration, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemTurbines, totes: 4}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectPowerGeneration5, teachesSkill: SkillPowerGeneration, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemRobots, totes: 8}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectElectricalEngineering1, teachesSkill: SkillElectricalEngineering, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: TurbineWorks,
+     inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemMachinery, totes: 4}]}
+  - {projectId: ProjectElectricalEngineering2, teachesSkill: SkillElectricalEngineering, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: TurbineWorks,
+     inputs: [{itemId: ItemMachinery, totes: 6}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectElectricalEngineering3, teachesSkill: SkillElectricalEngineering, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: TurbineWorks,
+     inputs: [{itemId: ItemCopperWire, totes: 2}]}
+  - {projectId: ProjectElectricalEngineering4, teachesSkill: SkillElectricalEngineering, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: TurbineWorks,
+     inputs: [{itemId: ItemCopperWire, totes: 1}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectElectricalEngineering5, teachesSkill: SkillElectricalEngineering, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: TurbineWorks,
+     inputs: [{itemId: ItemRobots, totes: 8}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectChipFabrication1, teachesSkill: SkillChipFabrication, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ChipFab,
+     inputs: [{itemId: ItemMachinery, totes: 4}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectChipFabrication2, teachesSkill: SkillChipFabrication, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ChipFab,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectChipFabrication3, teachesSkill: SkillChipFabrication, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ChipFab,
+     inputs: [{itemId: ItemLithographyTools, totes: 1}]}
+  - {projectId: ProjectChipFabrication4, teachesSkill: SkillChipFabrication, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ChipFab,
+     inputs: [{itemId: ItemLithographyTools, totes: 1}, {itemId: ItemRackServers, totes: 1}]}
+  - {projectId: ProjectChipFabrication5, teachesSkill: SkillChipFabrication, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ChipFab, capability: 0.5,
+     inputs: [{itemId: ItemLithographyTools, totes: 2}, {itemId: ItemRackServers, totes: 1}]}
+  - {projectId: ProjectElectronicsAssembly1, teachesSkill: SkillElectronicsAssembly, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ElectronicsFactory,
+     inputs: [{itemId: ItemMachinery, totes: 4}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectElectronicsAssembly2, teachesSkill: SkillElectronicsAssembly, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ElectronicsFactory,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectElectronicsAssembly3, teachesSkill: SkillElectronicsAssembly, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ElectronicsFactory,
+     inputs: [{itemId: ItemMachinery, totes: 10}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectElectronicsAssembly4, teachesSkill: SkillElectronicsAssembly, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ElectronicsFactory,
+     inputs: [{itemId: ItemRobots, totes: 6}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectElectronicsAssembly5, teachesSkill: SkillElectronicsAssembly, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: ElectronicsFactory, capability: 0.5,
+     inputs: [{itemId: ItemRobots, totes: 8}, {itemId: ItemRackServers, totes: 1}]}
+  - {projectId: ProjectDataCentreOperation1, teachesSkill: SkillDataCentreOperation, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemRackServers, totes: 1}]}
+  - {projectId: ProjectDataCentreOperation2, teachesSkill: SkillDataCentreOperation, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemRackServers, totes: 1}, {itemId: ItemDataCentreCooling, totes: 2}]}
+  - {projectId: ProjectDataCentreOperation3, teachesSkill: SkillDataCentreOperation, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemRackServers, totes: 2}, {itemId: ItemOpticalFibre, totes: 1}]}
+  - {projectId: ProjectDataCentreOperation4, teachesSkill: SkillDataCentreOperation, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000, capability: 0.5,
+     inputs: [{itemId: ItemRackServers, totes: 3}, {itemId: ItemOpticalFibre, totes: 1}]}
+  - {projectId: ProjectDataCentreOperation5, teachesSkill: SkillDataCentreOperation, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, capability: 0.75,
+     inputs: [{itemId: ItemAiServerRacks, totes: 1}]}
+  - {projectId: ProjectRobotics1, teachesSkill: SkillRobotics, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: RobotFactory,
+     inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemMachinery, totes: 4}]}
+  - {projectId: ProjectRobotics2, teachesSkill: SkillRobotics, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: RobotFactory,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectRobotics3, teachesSkill: SkillRobotics, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: RobotFactory,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectRobotics4, teachesSkill: SkillRobotics, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: RobotFactory,
+     inputs: [{itemId: ItemRobots, totes: 6}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectRobotics5, teachesSkill: SkillRobotics, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: RobotFactory, capability: 0.5,
+     inputs: [{itemId: ItemRobots, totes: 8}, {itemId: ItemRackServers, totes: 1}]}
 
 # A region's ranks (D-139). Keeping one up uses its project's inputs again over upkeepDays, less what is
 # recycled of the metals, bought by the region's employer at up to upkeepMarkup times the going ask. Unpaid,
@@ -928,6 +991,32 @@ ranks:
         - itemId: ItemTitanium
     - skillId: SkillConstruction
       happinessPerRank: 4
+    # Industry's own (L31f): what a facility of the kinds makes rises as the items do, a plant's megawatts for the
+    # same fuel each, a server farm's compute for the same power, servers and cooling.
+    - skillId: SkillPowerGeneration
+      outputPerRank: 0.1
+      facilities: [{kind: CoalPlant}, {kind: GasPlant}, {kind: SolarFarm}]
+    - skillId: SkillElectricalEngineering
+      outputPerRank: 0.1
+      items: [{itemId: ItemTurbines}, {itemId: ItemDataCentreCooling}]
+    - skillId: SkillChipFabrication
+      outputPerRank: 0.1
+      items: [{itemId: ItemLogicChips}, {itemId: ItemHighBandwidthMemory}, {itemId: ItemProcessors}]
+    - skillId: SkillElectronicsAssembly
+      outputPerRank: 0.1
+      items:
+        - itemId: ItemElectronics
+        - itemId: ItemRadio
+        - itemId: ItemLithographyTools
+        - itemId: ItemCircuitBoards
+        - itemId: ItemRackServers
+        - itemId: ItemAiServerRacks
+    - skillId: SkillDataCentreOperation
+      outputPerRank: 0.1
+      facilities: [{kind: ServerFarm}]
+    - skillId: SkillRobotics
+      outputPerRank: 0.1
+      items: [{itemId: ItemRobots}]
 
 recipes:
   - recipeId: RecipeBronze
@@ -1029,7 +1118,7 @@ recipes:
     skillId: SkillAdvancedLithography
   - recipeId: RecipeAiServerRacks
     inputs: [{itemId: ItemProcessors, totes: 1}, {itemId: ItemCircuitBoards, totes: 1}, {itemId: ItemDataCentreCooling, totes: 1}]
-    outputs: [{itemId: ItemAiServerRacks, totes: 2}]
+    outputs: [{itemId: ItemAiServerRacks, totes: 6}]
     facility: ElectronicsFactory
   # Worked nowhere yet: no scenario makes crude oil, lithium or cobalt.
   - recipeId: RecipeDiesel

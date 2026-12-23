@@ -35,8 +35,8 @@ The [plan](../../../economy-and-development-plan.md#l31-the-power-grid-compute-a
 was gained, so a region must keep its farms fed.
 
 **Left to other steps:** what AI server racks are for, to
-[L31f](../../01-to-do/economy/p5-ft-l31f-production-skills-for-industry.md)'s data-centre operation.
+[L31f](p5-ft-l31f-production-skills-for-industry.md)'s data-centre operation.
 
-**Exit criterion met:** `fixture_power`'s fourth case has a region with a chip fab and machine learning wait at advanced
+**Exit criterion met:** a case of `fixture_power` has a region with a chip fab and machine learning wait at advanced
 lithography, build a lab and a server farm with no player, and learn it once its capability passes half; with its farms stopped it
 falls below again.

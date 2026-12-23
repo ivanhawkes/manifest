@@ -59,7 +59,10 @@ struct Plan
 
 	// The ranks it requires, the one below its own among them.
 	std::vector<Content::SkillRank> skills;
-	std::optional<Content::FacilityKind> facility;
+
+	// Any one of which it is worked at: its own, or those its skill's ranks raise (L31f); empty for one
+	// worked on the land.
+	std::vector<Content::FacilityKind> facilities;
 
 	// The least AI capability its region must have (L31d).
 	double capability{0.0};
@@ -123,6 +126,7 @@ struct Rules
 	double buildPlantAt{1.0};
 
 	Content::ComputeTuning compute;
+	Content::RanksTuning ranks;
 
 	// In the scenario's order.
 	std::vector<Area> areas;
@@ -155,8 +159,10 @@ double CapabilityOf(const entt::registry &registry, entt::entity region)
 // takes.
 bool Operational(const Plan &plan, const entt::registry &registry, entt::entity region)
 {
-	return (!plan.facility ||
-	        World::Operational(registry.get<const World::Facilities>(region), *plan.facility)) &&
+	const auto &standing = registry.get<const World::Facilities>(region);
+	return (plan.facilities.empty() || std::ranges::any_of(
+	                                       plan.facilities, [&](Content::FacilityKind kind)
+	                                       { return World::Operational(standing, kind); })) &&
 	       CapabilityOf(registry, region) >= plan.capability;
 }
 
@@ -1245,7 +1251,8 @@ std::string DataCentreNeeded(
 	{
 		wanted = Content::FacilityKind::ServerFarm;
 		const auto farms = std::ranges::count(facilities.facilities, wanted, &World::Facility::kind);
-		if (static_cast<double>(farms) * rules.compute.farmCompute >=
+		if (static_cast<double>(farms) * rules.compute.farmCompute *
+		        Trade::FacilityRate(knowledge, wanted, rules.ranks) >=
 		    Trade::WantedCompute(registry.get<const World::Region>(region).population, rules.compute))
 			return {};
 	}
@@ -1570,6 +1577,7 @@ Rules MakeRules(
 	rules.publicFrom = periods.daySteps * content.tuning.ports.publicAfterDays;
 	rules.buildPlantAt = content.tuning.power.buildAt;
 	rules.compute = content.tuning.compute;
+	rules.ranks = content.tuning.ranks;
 	std::set<std::string, std::less<>> made;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		for (const Content::MarketEntry &entry : venue.market)
@@ -1586,7 +1594,13 @@ Rules MakeRules(
 		    project.inputs,
 		    [&](const Content::ItemTotes &input) { return made.contains(input.itemId); });
 		plan.skills = Content::SkillsNeeded(project);
-		plan.facility = project.facility;
+		if (project.facility)
+			plan.facilities.push_back(*project.facility);
+		else if (const auto ranked = std::ranges::find(
+		             content.tuning.ranks.skills, project.teachesSkill, &Content::RankedSkill::skillId);
+		         ranked != content.tuning.ranks.skills.end())
+			for (const Content::FacilitySelection &facility : ranked->facilities)
+				plan.facilities.push_back(*facility.kind);
 		plan.capability = project.capability;
 		plan.recipeId = project.unlocksRecipe;
 		plan.skillId = project.teachesSkill;

@@ -46,6 +46,14 @@ struct Served
 };
 Served Shared(double made, double households, double industry, double dataCentres);
 
+// The share of what a rank gives that its upkeep leaves it (D-139).
+double KeptShare(const World::SkillRank &skill, const Content::RanksTuning &ranks);
+
+// What the region's ranks have a facility of the kind make, in times what one makes at rank 0 (L31f):
+// 1 for a kind that no rank it knows raises.
+double FacilityRate(
+    const World::Knowledge &knowledge, Content::FacilityKind kind, const Content::RanksTuning &ranks);
+
 // The exaflops a region's AI lab wants for its people (L31d).
 double WantedCompute(double population, const Content::ComputeTuning &tuning);
 

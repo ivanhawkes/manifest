@@ -3161,6 +3161,139 @@ TEST_CASE("A region builds a chip fab and makes logic chips in it with no player
 }
 
 
+// L31f's industrial skills (docs/economy.md#industry): Glaukos East learns no chip fabrication until it
+// has a chip fab, then ranks it with no player, and its power generation at its coal plant, which
+// then makes more.
+TEST_CASE("A region ranks the skills of the industry it has with no player")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr std::string_view kFabrication = "SkillChipFabrication";
+	constexpr std::string_view kGeneration = "SkillPowerGeneration";
+	constexpr std::uint64_t kMostDays = 60;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_POWER_OVERLAY}, "power"};
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 150'000);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
+
+	// Fixture bootstrap: the first ranks and the circuits it would learn before, given by hand.
+	registry.get<World::Knowledge>(east).skills = {
+	    {"SkillAgriculture", 1},        {"SkillConstruction", 1},  {"SkillElectrification", 1},
+	    {"SkillIntegratedCircuits", 1}, {"SkillIrrigation", 1},    {"SkillMining", 1},
+	    {"SkillSmelting", 1},           {"SkillWaterTreatment", 1}};
+	const auto &knowledge = registry.get<const World::Knowledge>(east);
+	const auto fab = [&]
+	{
+		return World::Operational(
+		    registry.get<const World::Facilities>(east), Manifest::Content::FacilityKind::ChipFab);
+	};
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	std::uint64_t days = 1;
+	ForwardTo(hosted, first + day);
+	const double capacity = registry.get<const World::Grid>(east).capacity;
+	while (World::RankOf(knowledge, kFabrication) == 0 && days < kMostDays)
+	{
+		const bool stood = fab();
+		ForwardTo(hosted, first + ++days * day);
+		CHECK((stood || World::RankOf(knowledge, kFabrication) == 0));
+	}
+	REQUIRE(World::RankOf(knowledge, kFabrication) == 1);
+	while (World::RankOf(knowledge, kGeneration) == 0 && days < kMostDays)
+		ForwardTo(hosted, first + ++days * day);
+	REQUIRE(World::RankOf(knowledge, kGeneration) >= 1);
+	ForwardTo(hosted, first + ++days * day);
+	const auto plants = std::ranges::count(
+	    registry.get<const World::Facilities>(east).facilities,
+	    Manifest::Content::FacilityKind::CoalPlant, &World::Facility::kind);
+	CHECK(registry.get<const World::Grid>(east).capacity > capacity * static_cast<double>(plants));
+}
+
+
+// The same in the stargates world: Straumfjordr, with its chip fab built, ranks chip fabrication and
+// makes chips faster for it, against its media, which no skill raises.
+TEST_CASE("Straumfjordr ranks the skills of the industry it has, and makes more chips for it")
+{
+	constexpr std::string_view kStraumfjordr = "RegionNereidaStraumfjordr";
+	constexpr std::string_view kHighport = "VenueStraumfjordr";
+	constexpr std::string_view kFabrication = "ProjectChipFabrication1";
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {}, "stargates"};
+	entt::registry &registry = hosted.world.Registry();
+	const World::Identities &identities = hosted.services.identities;
+	const entt::entity region = identities.Find(Kind::Region, std::string{kStraumfjordr});
+	const entt::entity employer = identities.Find(Kind::Employer, std::string{kStraumfjordr});
+
+	// Fixture bootstrap: the fab, what a batch is made of and then the project's goods, by hand, for
+	// the ships that would bring them.
+	const auto give = [&](entt::entity owner, const std::string &itemId, std::uint64_t totes)
+	{
+		auto &holdings = registry.get<World::Stock>(owner).holdings;
+		const auto key = [](const World::Holding &each) { return std::tie(each.venueId, each.itemId); };
+		const std::string venueId{kHighport};
+		const auto at = std::ranges::lower_bound(holdings, std::tie(venueId, itemId), {}, key);
+		if (at != holdings.end() && key(*at) == std::tie(venueId, itemId))
+			at->available += totes;
+		else
+			holdings.insert(at, {venueId, itemId, totes, 0});
+	};
+	auto &facilities = registry.get<World::Facilities>(region).facilities;
+	facilities.push_back(
+	    {"FacilityStraumfjordrChipFab", Manifest::Content::FacilityKind::ChipFab, true});
+	std::ranges::sort(facilities, {}, &World::Facility::facilityId);
+	const auto supply = [&]
+	{
+		for (const char *pItem : {"ItemSiliconWafers", "ItemPhotoresist"})
+			give(employer, pItem, 1);
+	};
+	supply();
+
+	// How much faster than media its chips are worked in the next step.
+	const auto rate = [&]
+	{
+		const auto progress = [&](std::string_view itemId)
+		{
+			const auto &batches = registry.get<const World::Production>(employer).batches;
+			const auto batch = std::ranges::find(batches, itemId, &World::Batch::itemId);
+			REQUIRE(batch != batches.end());
+			return batch->progress;
+		};
+		const double chips = progress("ItemLogicChips");
+		const double media = progress("ItemMedia");
+		hosted.world.Step();
+		return (progress("ItemLogicChips") - chips) / (progress("ItemMedia") - media);
+	};
+	hosted.world.Step();
+	hosted.world.Step();
+	CHECK(rate() == doctest::Approx(1.0));
+
+	// Its governor plans nothing until its first turn has shown what its power is.
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	ForwardTo(hosted, hosted.world.Clock().Step() + day);
+
+	const entt::entity project =
+	    identities.Find(Kind::Project, World::ProjectId(kStraumfjordr, kFabrication));
+	REQUIRE(project != entt::null);
+	const Manifest::Content::ProjectDefinition &definition = *std::ranges::find(
+	    hosted.services.fleet.Content().tuning.projects, kFabrication,
+	    &Manifest::Content::ProjectDefinition::projectId);
+	for (const Manifest::Content::ItemTotes &input : definition.inputs)
+		give(project, input.itemId, input.totes);
+	ForwardTo(
+	    hosted, hosted.world.Clock().Step() +
+	                Manifest::Procurement::Steps(definition.workDays, hosted.world.FixedStep()) + 1);
+	REQUIRE(World::RankOf(registry.get<const World::Knowledge>(region), "SkillChipFabrication") == 1);
+
+	// Media no ship has taken stops its making (D-144): its shelf cleared by hand, it starts again.
+	std::erase_if(
+	    registry.get<World::Stock>(employer).holdings,
+	    [](const World::Holding &holding) { return holding.itemId == "ItemMedia"; });
+	supply();
+	hosted.world.Step();
+	hosted.world.Step();
+	CHECK(rate() == doctest::Approx(1.1));
+}
+
+
 // L31d's compute (docs/economy.md#compute): Glaukos East knows machine learning and has a chip fab, and
 // goes no further into the AI Age, advanced lithography, until it has the compute. Its governor builds
 // the lab and the server farm that takes, with no player; its AI capability climbs, and it learns it.

@@ -289,3 +289,81 @@ skill-base:
       exclusiveGroupId: null
       gridX: 10.0
       gridY: 0.0
+
+  - skill:
+      skillId: SkillPowerGeneration
+      displayName: Power Generation
+      description: Runs power plants closer to their most
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 11.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillElectricalEngineering
+      displayName: Electrical Engineering
+      description: Builds the machines that make and move power
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 12.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillChipFabrication
+      displayName: Chip Fabrication
+      description: Prints more good chips from each wafer
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 13.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillElectronicsAssembly
+      displayName: Electronics Assembly
+      description: Assembles boards, devices and servers
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 14.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillDataCentreOperation
+      displayName: Data-centre Operation
+      description: Has more compute from the same servers
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 15.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillRobotics
+      displayName: Robotics
+      description: Builds and programs industrial robots
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 16.0
+      gridY: 0.0

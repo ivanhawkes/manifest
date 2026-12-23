@@ -478,9 +478,12 @@ void RegisterTypes()
 		    .Field<&ComputeTuning::capabilityDays>("capabilityDays", kDefined)
 		    .Field<&ComputeTuning::automation>("automation", kDefined)
 		    .Field<&ComputeTuning::research>("research", kDefined);
+		RegisterType<FacilitySelection>("Manifest.FacilitySelection")
+		    .Field<&FacilitySelection::kind>("kind", kDefined);
 		RegisterType<RankedSkill>("Manifest.RankedSkill")
 		    .Field<&RankedSkill::skillId>("skillId", kDefined)
 		    .Field<&RankedSkill::items>("items", kDefined)
+		    .Field<&RankedSkill::facilities>("facilities", kDefined)
 		    .Field<&RankedSkill::outputPerRank>("outputPerRank", kDefined)
 		    .Field<&RankedSkill::happinessPerRank>("happinessPerRank", kDefined);
 		RegisterType<RanksTuning>("Manifest.RanksTuning")

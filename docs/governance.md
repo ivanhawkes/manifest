@@ -97,7 +97,7 @@ A region the AI runs is for sale ([D-147](decision-ledger.md#d-147)). `Manifest.
 `World::RegionPrice`, is worked out in the step the command runs, from `company.regionPrice` in
 `data/tuning/balance.yaml`:
 
-- `creditsPerPersonRank` for each of its people for each rank its skills have reached on average,
+- `creditsPerPersonRank` for each of its people for each rank its six best skills have reached on average,
   1 where it knows none;
 - less up to `mostUnhappyDiscount` of that as its people's happiness falls from 100 to nothing, so
   a region run down is cheap;

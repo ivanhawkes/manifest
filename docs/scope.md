@@ -143,7 +143,7 @@ How: [the regional economy](economy.md).
 | The physical chain: extraction, warehouses and transport jobs | Planned | [Economy plans](economy-and-development-plan.md); a frontier's extraction project, its haul abstracted, is built ([L06](kanban/03-done/corporate-power/p1-ft-l06-resource-concessions-and-colonies.md)) |
 | Tax rates set by a region's governor | In | A player governor sets the wage tax, an AI one steers it to its budget ([a region's wage tax](economy.md#a-regions-wage-tax)) |
 | Regional debt, merchant and banking classes | Planned, [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md) | |
-| The power grid, compute and the AI economy | Built but for the later plants and the production skills, [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md) | |
+| The power grid, compute and the AI economy | Built but for the later plants, [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md) | |
 | Regions by kind of world; a richer, less developed outer map | Planned, [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md) | Inner worlds start advanced with depleted reserves, outer ones rich and raw: a resource gold rush ([D-018](decision-ledger.md#d-018)) |
 
 ## Regions, governance and corporate power

@@ -1253,6 +1253,27 @@ TEST_CASE("A region's power serves its households before its industry, and its d
 }
 
 
+TEST_CASE("A region's ranks raise what its facilities make, as far as they are kept up")
+{
+	using Manifest::Trade::FacilityRate;
+	using enum Content::FacilityKind;
+	Content::RanksTuning ranks;
+	ranks.upkeepFloor = 0.75;
+	ranks.skills = {
+	    {.skillId = "SkillPowerGeneration",
+	     .items = {},
+	     .outputPerRank = 0.1,
+	     .facilities = {{CoalPlant}, {GasPlant}}}};
+	World::Knowledge knowledge;
+	CHECK(FacilityRate(knowledge, GasPlant, ranks) == 1.0);
+	knowledge.skills = {{"SkillPowerGeneration", 3}};
+	CHECK(FacilityRate(knowledge, GasPlant, ranks) == doctest::Approx(1.3));
+	CHECK(FacilityRate(knowledge, SolarFarm, ranks) == 1.0);
+	knowledge.skills.front().kept = 0.0;
+	CHECK(FacilityRate(knowledge, CoalPlant, ranks) == doctest::Approx(0.75 * 1.3));
+}
+
+
 TEST_CASE("A governor's quota drives the work on at once, and wears its people down")
 {
 	using Manifest::Command::Actor;

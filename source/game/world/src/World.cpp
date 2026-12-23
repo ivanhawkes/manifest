@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -279,15 +281,17 @@ std::optional<std::int64_t> RegionPrice(
 	if (!tuning || !director || !director->empty() ||
 	    registry.all_of<Puppet>(identities.Find(Kind::Organisation, state.governorId)))
 		return std::nullopt;
-	const std::vector<SkillRank> &skills = registry.get<const Knowledge>(region).skills;
+	// Its best ranks alone, as many as the skills every region develops, so that learning an industry's
+	// (L31f) never makes it cheaper.
+	constexpr std::size_t kPricedSkills = 6;
+	std::vector<int> ranks;
+	for (const SkillRank &skill : registry.get<const Knowledge>(region).skills)
+		ranks.push_back(skill.rank);
+	std::ranges::sort(ranks, std::greater{});
+	ranks.resize(std::min(ranks.size(), kPricedSkills));
 	double rank = 1.0;
-	if (!skills.empty())
-	{
-		rank = 0.0;
-		for (const SkillRank &skill : skills)
-			rank += skill.rank;
-		rank /= static_cast<double>(skills.size());
-	}
+	if (!ranks.empty())
+		rank = std::accumulate(ranks.begin(), ranks.end(), 0.0) / static_cast<double>(ranks.size());
 	const double unhappy = 1.0 - std::clamp(state.happiness, 0.0, kFullHappiness) / kFullHappiness;
 	const double price = tuning->creditsPerPersonRank * state.population * rank *
 	                     (1.0 - tuning->mostUnhappyDiscount * unhappy) *

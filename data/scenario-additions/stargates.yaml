@@ -248,7 +248,7 @@ madeGoods:
     - {itemId: ItemRackServers, regionId: RegionOcypeteUppsalir, production: 4, demand: 0, recipeId: RecipeRackServers, stock: 4}
     - {itemId: ItemLogicChips, production: 0, demand: 4000, stock: 3}
     - {itemId: ItemCircuitBoards, production: 0, demand: 80, stock: 1}
-    - {itemId: ItemAiServerRacks, regionId: RegionOcypeteUppsalir, production: 0.01, demand: 0, recipeId: RecipeAiServerRacks, stock: 1}
+    - {itemId: ItemAiServerRacks, regionId: RegionOcypeteUppsalir, production: 0.02, demand: 0, recipeId: RecipeAiServerRacks, stock: 1}
     - {itemId: ItemProcessors, production: 0, demand: 0.5, stock: 1}
   VenueStraumfjordr:
     # Stock enough that the broker, which bids for half of it, bids for a run of eight.
@@ -284,6 +284,8 @@ stationGoods:
   - {itemId: ItemRackServers, production: 0, demand: 0.18, stock: 1}
   - {itemId: ItemDataCentreCooling, production: 0, demand: 0.004, stock: 1}
   - {itemId: ItemOpticalFibre, production: 0, demand: 2.3, stock: 1}
+  # What data-centre operation's last rank takes (L31f).
+  - {itemId: ItemAiServerRacks, production: 0, demand: 0.001, stock: 1}
 
 # Where new players start as Phestos fills, one station a planet.
 starterVenues:

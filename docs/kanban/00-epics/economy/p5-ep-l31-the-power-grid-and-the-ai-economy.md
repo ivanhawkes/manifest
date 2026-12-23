@@ -30,4 +30,4 @@ plan](../../../economy-and-development-plan.md#l31-the-power-grid-compute-and-th
 - [x] [Industry at its own facilities](../../03-done/economy/p5-ft-l31c-industry-at-its-own-facilities.md)
 - [x] [Compute and AI capability](../../03-done/economy/p5-ft-l31d-compute-and-ai-capability.md)
 - [ ] [The later power plants](../../01-to-do/economy/p5-ft-l31e-the-later-power-plants.md)
-- [ ] [Production skills for industry](../../01-to-do/economy/p5-ft-l31f-production-skills-for-industry.md)
+- [x] [Production skills for industry](../../03-done/economy/p5-ft-l31f-production-skills-for-industry.md)

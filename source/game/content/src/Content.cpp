@@ -1607,6 +1607,18 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			        "'{}' outputPerRank and happinessPerRank must be finite and not below 0",
 			        skill.skillId));
 			itemsNamed(skill.items);
+			checker.Require(
+			    std::ranges::all_of(
+			        skill.facilities,
+			        [&](const FacilitySelection &facility)
+			        {
+				        return facility.kind == FacilityKind::ServerFarm ||
+				               (facility.kind &&
+				                Contains(tuning.power.plants, facility.kind, &PowerPlant::kind));
+			        }),
+			    "ranks",
+			    std::format(
+			        "'{}' facilities must each be a power plant or a server farm", skill.skillId));
 		}
 	}
 }

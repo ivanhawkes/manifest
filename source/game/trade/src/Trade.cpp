@@ -2482,14 +2482,6 @@ double WorkedAt(const entt::registry &registry, const Rules &rules, entt::entity
 }
 
 
-// The share of what a rank gives that its upkeep leaves it.
-double KeptShare(const Rules &rules, const World::SkillRank &skill)
-{
-	const double floor = rules.pContent->tuning.ranks.upkeepFloor;
-	return floor + (1.0 - floor) * skill.kept;
-}
-
-
 // How fast the region's ranks let it make the row, 1 at those it started with, kept up: a skill's rank,
 // not lost, raises its goods' rate, and upkeep not paid lowers it (D-139).
 double RankRate(const Rules &rules, const World::Knowledge &knowledge, const Row &row)
@@ -2497,7 +2489,8 @@ double RankRate(const Rules &rules, const World::Knowledge &knowledge, const Row
 	double rate = 1.0;
 	for (const Raised &raised : row.raised)
 		if (const World::SkillRank *pKnown = World::Find(knowledge, raised.pSkill->skillId))
-			rate *= KeptShare(rules, *pKnown) * (1.0 + raised.pSkill->outputPerRank * pKnown->rank) /
+			rate *= KeptShare(*pKnown, rules.pContent->tuning.ranks) *
+			        (1.0 + raised.pSkill->outputPerRank * pKnown->rank) /
 			        (1.0 + raised.pSkill->outputPerRank * raised.from);
 	return rate;
 }
@@ -3336,7 +3329,8 @@ void Households(SimWorld &world, const Rules &rules)
 		double happiness = Contentment(pantry.classes, classes, variety, tuning.happiness);
 		for (const Content::RankedSkill &skill : tuning.ranks.skills)
 			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
-				happiness += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
+				happiness += skill.happinessPerRank * pKnown->rank *
+				             KeptShare(*pKnown, rules.pContent->tuning.ranks);
 		if (const auto *pGrid = registry.try_get<const World::Grid>(regionEntity))
 			happiness -= tuning.power.happiness * (1.0 - pGrid->households);
 		const double overworked = Overworked(region.quotaBps, tuning.overwork);
@@ -3664,6 +3658,8 @@ double IndustryDraw(const SimWorld &world, const Rules &rules, const Economy &ec
 // asked for, and the megawatts that takes with the lab's.
 struct Centres
 {
+	// What one farm makes at the most, as its region's ranks have it (L31f).
+	double farmCompute{0.0};
 	double capacity{0.0};
 	double wanted{0.0};
 	double asked{0.0};
@@ -3672,8 +3668,9 @@ struct Centres
 
 
 Centres CentresOf(
-    const entt::registry &registry, const Content::ComputeTuning &tuning, entt::entity region)
+    const entt::registry &registry, const Content::TuningDefinition &content, entt::entity region)
 {
+	const Content::ComputeTuning &tuning = content.compute;
 	const auto standing = [&](Content::FacilityKind kind)
 	{
 		return static_cast<double>(std::ranges::count_if(
@@ -3681,12 +3678,16 @@ Centres CentresOf(
 		    [&](const World::Facility &each) { return each.kind == kind && each.operational; }));
 	};
 	Centres centres;
-	centres.capacity = standing(Content::FacilityKind::ServerFarm) * tuning.farmCompute;
+	centres.farmCompute = tuning.farmCompute * FacilityRate(
+	                                               registry.get<const World::Knowledge>(region),
+	                                               Content::FacilityKind::ServerFarm, content.ranks);
+	centres.capacity = standing(Content::FacilityKind::ServerFarm) * centres.farmCompute;
 	if (standing(Content::FacilityKind::AiLab) <= 0.0)
 		return centres;
 	centres.wanted = WantedCompute(registry.get<const World::Region>(region).population, tuning);
 	centres.asked = std::min(centres.capacity, centres.wanted);
-	centres.megawatts = centres.asked / tuning.farmCompute * tuning.farmMegawatts + tuning.labMegawatts;
+	centres.megawatts =
+	    centres.asked / centres.farmCompute * tuning.farmMegawatts + tuning.labMegawatts;
 	return centres;
 }
 
@@ -3720,14 +3721,17 @@ void Power(SimWorld &world, const Rules &rules)
 		                          kWattsPerMegawatt;
 		const double industry = IndustryDraw(world, rules, economy);
 		World::Grid grid;
-		const double centres = CentresOf(registry, rules.pContent->tuning.compute, region).megawatts;
+		const double centres = CentresOf(registry, rules.pContent->tuning, region).megawatts;
 		grid.drawn = households + industry + centres;
 		for (const Content::PowerPlant &plant : tuning.plants)
 		{
 			const auto standing = std::ranges::count_if(
 			    facilities, [&](const World::Facility &facility)
 			    { return facility.kind == plant.kind && facility.operational; });
-			const double most = plant.megawatts * static_cast<double>(standing);
+			const double most = plant.megawatts * static_cast<double>(standing) *
+			                    FacilityRate(
+			                        registry.get<const World::Knowledge>(region), *plant.kind,
+			                        rules.pContent->tuning.ranks);
 			grid.capacity += most;
 			const double asked = std::min(most, grid.drawn - grid.made);
 			if (asked <= 0.0)
@@ -3771,7 +3775,7 @@ void DataCentres(SimWorld &world, const Rules &rules)
 			                                     facility.kind == Content::FacilityKind::AiLab;
 		                              }))
 			continue;
-		const Centres centres = CentresOf(registry, tuning, region);
+		const Centres centres = CentresOf(registry, rules.pContent->tuning, region);
 		const auto *pGrid = registry.try_get<const World::Grid>(region);
 		World::Compute compute{
 		    .capacity = centres.capacity,
@@ -3785,7 +3789,7 @@ void DataCentres(SimWorld &world, const Rules &rules)
 				const auto units = rules.unitsPerTote.find(worn.itemId);
 				const double quantity = units == rules.unitsPerTote.end()
 				                            ? 0.0
-				                            : compute.made / tuning.farmCompute *
+				                            : compute.made / centres.farmCompute *
 				                                  static_cast<double>(worn.totes) * units->second *
 				                                  days / tuning.wearDays;
 				had = std::min(

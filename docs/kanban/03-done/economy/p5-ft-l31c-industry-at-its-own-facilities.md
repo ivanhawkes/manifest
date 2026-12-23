@@ -38,7 +38,7 @@ Chips have a buyer before L31d's servers because electronics can be made of them
 
 **Left to other steps:** the servers' goods and technologies to [L31d](p5-ft-l31d-compute-and-ai-capability.md), gallium and rare-earth ore to
 [L31e](../../01-to-do/economy/p5-ft-l31e-the-later-power-plants.md), and the production skills to
-[L31f](../../01-to-do/economy/p5-ft-l31f-production-skills-for-industry.md). No scenario works the refinery or the battery factory.
+[L31f](p5-ft-l31f-production-skills-for-industry.md). No scenario works the refinery or the battery factory.
 
 **Exit criterion met:** `fixture_power`'s third case has a region learn integrated circuits, tender a chip fab and make logic
 chips in it of wafers and photoresist it buys, with no player. In `stargates`, with 15 funded traders, the economy after

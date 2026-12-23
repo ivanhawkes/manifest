@@ -10,6 +10,12 @@ skills:
   - skillId: SkillIntegratedCircuits
   - skillId: SkillMachineLearning
   - skillId: SkillAdvancedLithography
+  - skillId: SkillPowerGeneration
+  - skillId: SkillElectricalEngineering
+  - skillId: SkillChipFabrication
+  - skillId: SkillElectronicsAssembly
+  - skillId: SkillDataCentreOperation
+  - skillId: SkillRobotics
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction

@@ -44,7 +44,7 @@ set(MANIFEST_FIXTURE_GOVERNANCE "*governance fixture's project*")
 set(MANIFEST_FIXTURE_DEVELOPMENT "*development fixture's homeworld*")
 set(MANIFEST_FIXTURE_CARRIER "*pulse carrier between the yards*")
 set(MANIFEST_FIXTURE_CLIMB "*climbs from its first rank to its last*")
-set(MANIFEST_FIXTURE_POWER "*outgrows its power*,*with no power electrifies*,*builds a chip fab*,*held by its compute*")
+set(MANIFEST_FIXTURE_POWER "*outgrows its power*,*with no power electrifies*,*builds a chip fab*,*held by its compute*,*ranks the skills of the industry*")
 add_test(NAME fixture COMMAND manifest_fixture_tests
     "--test-case-exclude=${MANIFEST_FIXTURE_CRUISE},${MANIFEST_FIXTURE_ALONE},${MANIFEST_FIXTURE_PRICES},${MANIFEST_FIXTURE_BURN},${MANIFEST_FIXTURE_TRAFFIC},${MANIFEST_FIXTURE_GOVERNANCE},${MANIFEST_FIXTURE_DEVELOPMENT},${MANIFEST_FIXTURE_CARRIER},${MANIFEST_FIXTURE_CLIMB},${MANIFEST_FIXTURE_POWER}")
 add_test(NAME fixture_cruise COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CRUISE}")
