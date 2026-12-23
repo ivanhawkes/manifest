@@ -118,6 +118,8 @@ letters and digits joined by single hyphens. The cook refuses a file that breaks
   carries its colour space in its name **(engine)**.
 - **A material** is `materials/<class>/<name>.material.yaml`: an asset's own as
   `<asset>-<part>` (`hauler-a-hull`), a shared one by what it is (`hull-plating-a`).
+- **A screen's picture** is not cooked, so it is named for what it shows, as the
+  [tech trees' icons](client.md#the-tech-trees-icons) are by their items' IDs.
 - **Inside a glTF:** nodes, meshes and clips are kebab-case (`landing-gear-front`; clips
   `idle`, `walk-forward`, `door-open`). Joints too, sides as a suffix, which Blender's mirror
   tools read: `upper-arm-l`, `upper-arm-r`. Each glTF material's name is the name of the library

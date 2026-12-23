@@ -359,6 +359,7 @@ How models, textures and materials are authored. Detail: [art standards](art-sta
 | --- | --- | --- | --- |
 | <a id="d-118"></a>D-118 | Manifest defines the art standards | Manifest's art standards set the files, names, scale, geometry, materials and texture coordinate sets for every asset; Jettison supports the workflow and its test content follows them. | Selected, no task yet; Jettison's side is its J64 to J67 |
 | <a id="d-119"></a>D-119 | The art repository on Git LFS | The artists' work and source trees are a Git repository of their own, outside Manifest's, with binary files in Git LFS. | Selected, no task yet |
+| <a id="d-207"></a>D-207 | Two pictures a tech tree's item | Each item of the skill trees' windows has a small picture for its start and one for its last rank (the user's, 2026-12-24); what is between, its rank, its lock and its progress, is drawn over them by the window. A script draws them all in one style. | Implemented ([L116](kanban/03-done/graphical-client/p0-ft-l116-icons-for-the-tech-trees.md), 2026-12-24; `data`) |
 
 Also followed here: Jettison's [texture coordinate sets by role and the material
 library](../../jettison/docs/decisions.md#rendering).

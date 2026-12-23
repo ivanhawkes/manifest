@@ -3,15 +3,21 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <iostream>
 #include <map>
 #include <numeric>
+#include <ranges>
 #include <regex>
+#include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include <jettison/reflect/Reflect.h>
+#include <jettison/vfs/FileSystem.h>
 #include <jettison/vfs/Mount.h>
 
 #include <manifest/config/NamePools.h>
@@ -959,6 +965,41 @@ TEST_CASE("the_skill_tree_is_a_valid_graph")
 	CHECK(crafts >= 71);
 	CHECK(gates >= 12);
 	CHECK(tierCapacity >= 227);
+}
+
+
+TEST_CASE("every item of the tech trees' windows has its two pictures")
+{
+	// The ships' tree and the yards', and what a region's projects teach and build.
+	std::set<std::string> items;
+	for (const auto &skill : Load("manifest").gameMode.skills)
+		if (skill.skillId.starts_with("SkillShip") || skill.skillId.starts_with("SkillYard"))
+			items.insert(skill.skillId);
+	for (const auto &project : Load("manifest").tuning.projects)
+		if (!project.teachesSkill.empty())
+			items.insert(project.teachesSkill);
+	for (std::size_t kind = 0; kind < Manifest::Content::kFacilityKindCount; ++kind)
+		items.insert(
+		    "Facility" + std::string{Jettison::Reflect::EnumName(
+		                     static_cast<Manifest::Content::FacilityKind>(kind))});
+	REQUIRE(items.size() > Manifest::Content::kFacilityKindCount);
+
+	// A PNG's signature and the start of its header: 96 by 96 pixels.
+	constexpr std::string_view kStart{"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x60\0\0\0\x60", 24};
+	Jettison::Vfs::FileSystem files;
+	files.AddMount({"manifest", contentSource});
+	for (const std::string &item : items)
+		for (const std::string_view stage : {"start", "full"})
+		{
+			const std::string path = std::format("ui/manifest/icons/{}-{}.png", item, stage);
+			CAPTURE(path);
+			const auto picture = files.Read(path);
+			REQUIRE(picture);
+			CHECK(
+			    std::ranges::equal(
+			        *picture | std::views::take(kStart.size()), kStart, {}, {},
+			        [](char expected) { return static_cast<std::byte>(expected); }));
+		}
 }
 
 
