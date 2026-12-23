@@ -960,6 +960,34 @@ TEST_CASE("Manifest console: a loan asked for against a receipt, lent by another
 }
 
 
+TEST_CASE("Manifest console: credit offered a region, shown to every player and withdrawn")
+{
+	const CompressedContent content;
+	ManifestConsole session{content.Path()};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Bea \"Bea Co\"").kind == ConsoleLine::Kind::Output);
+	Execute(session, "step");
+	for (const std::string command :
+	     {"credit Ada RegionPhestosVale 1000", "credit Ada RegionPhestosVale -1 1000",
+	      "credit Ada RegionPhestosVale 1000 ten"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	Execute(session, "credit Ada RegionPhestosVale 5000 3501");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.OfferCredit: RateTooHigh");
+	Execute(session, "credit Ada RegionPhestosVale 5000 1000");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.OfferCredit: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Bea").text,
+	    "owes Company1 0 credits of the 5000 it lends, at 1000 bps a year");
+	Execute(session, "credit Ada RegionPhestosVale 0 0");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Trade.OfferCredit: Succeeded");
+	CHECK(Execute(session, "observe Bea").text.find("owes Company1") == std::string::npos);
+}
+
+
 TEST_CASE("Manifest console: a report of a market bought, read in place of the published one")
 {
 	const CompressedContent content;

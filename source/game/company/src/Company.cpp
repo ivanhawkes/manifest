@@ -1452,17 +1452,6 @@ Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const Se
 }
 
 
-// A day's interest on what is owed at the yearly rate in basis points, compounded: added to it in whole
-// credits, the part of a credit left carried to the next day.
-void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps)
-{
-	const std::int64_t part = owed % World::kRateYear * rateBps + carry;
-	const std::int64_t interest = owed / World::kRateYear * rateBps + part / World::kRateYear;
-	owed = Jettison::Math::SaturatingAdd(owed, interest);
-	carry = part % World::kRateYear;
-}
-
-
 // The fee at the level, in basis points of it, to the nearest credit, a half up; at most kMaxCredits.
 std::int64_t AtLevel(std::int64_t fee, int levelBps)
 {
@@ -1548,7 +1537,7 @@ void Collect(SimWorld &world, const Rules &rules, bool dayEnds)
 		for (World::Debt &debt : debts)
 		{
 			if (dayEnds)
-				Accrue(debt.owed, debt.carry, rules.content.tuning.charges.arrearsRateBps);
+				World::Accrue(debt.owed, debt.carry, rules.content.tuning.charges.arrearsRateBps);
 			World::Account &creditor =
 			    registry.get<World::Account>(rules.identities.Find(debt.kind, debt.id));
 			const std::int64_t paid =
@@ -1633,7 +1622,7 @@ void Berth(SimWorld &world, const Rules &rules)
 		const auto *pArrears = registry.try_get<const World::Arrears>(ship);
 		World::Arrears arrears = pArrears ? *pArrears : World::Arrears{};
 		if (dayEnds)
-			Accrue(
+			World::Accrue(
 			    arrears.owed, arrears.carry,
 			    std::min(fees.arrearsRateBps, rules.content.tuning.charges.maxArrearsRateBps));
 		const std::int64_t owed = arrears.owed;

@@ -32,6 +32,7 @@
 #include <jettison/spatial/FrameIndices.h>
 #include <jettison/time/FixedStep.h>
 
+#include <manifest/trade/Credit.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
@@ -2700,11 +2701,30 @@ void Produce(SimWorld &world, const Rules &rules)
 }
 
 
+// The turn's wages paid, then each region's creditors their share of the wage tax they brought its
+// treasury (RepayCredit), before anything can spend it: apart, for each region's payroll is worked out
+// on its own, and two may owe one lender. shortcut: the wages a batch finishing between turns pays,
+// under a turn's worth a batch, are not shared; count the tax in the region's Production once that
+// matters.
 void Payroll(SimWorld &world, const Rules &rules)
 {
+	const entt::registry &state = world.Registry();
+	const auto treasury = [&](const std::string &regionId)
+	{
+		return state.get<const World::Account>(rules.identities.Require(Kind::PublicAccount, regionId))
+		    .balance;
+	};
+	std::vector<std::pair<std::string, std::int64_t>> borrowing;
+	for (const Economy &economy : rules.economies)
+		if (state.all_of<World::Borrowing>(rules.identities.Require(Kind::Region, economy.regionId)))
+			borrowing.emplace_back(economy.regionId, treasury(economy.regionId));
 	EachRegion(
 	    world, rules, [&](const entt::registry &registry, const Economy &economy)
 	    { return Paying(registry, rules, economy); });
+	for (const auto &[regionId, before] : borrowing)
+		RepayCredit(
+		    world, rules.identities, rules.pContent->tuning.credit, regionId,
+		    treasury(regionId) - before);
 }
 
 
@@ -2969,10 +2989,12 @@ void Supply(SimWorld &world, const Rules &rules)
 // within their funds and their warehouse's room: the cheapest ask resting among them first, then the
 // next, as the matcher takes them, best price first and then oldest, those whose expiry has come left
 // out; each item's at up to the markup over the ask its broker posts at its target stock (D-102),
-// spending no more than the most given. Nothing of their bids rests.
+// spending no more than the most given. With none given they are a need's: what their funds fall short
+// of its totes is borrowed from the region's creditors, as far as those lend (L30). Nothing of their
+// bids rests.
 void Buy(
     SimWorld &world, const Rules &rules, const Economy &economy, std::span<const std::string> items,
-    double shortfall, double markup, std::int64_t most)
+    double shortfall, double markup, std::optional<std::int64_t> most)
 {
 	entt::registry &registry = world.Registry();
 	const entt::entity account = rules.identities.Require(Kind::HouseholdAccount, economy.regionId);
@@ -3007,11 +3029,25 @@ void Buy(
 		const double unitsPerTote = rules.unitsPerTote.at(*rung.pItem);
 		const double wanted =
 		    std::min(std::ceil(shortfall / unitsPerTote), static_cast<double>(rung.totes));
-		const std::int64_t balance = registry.get<const World::Account>(account).balance;
+		std::int64_t credits = registry.get<const World::Account>(account).balance;
+		if (most)
+			credits = std::min(credits, *most - (start - credits));
+		else if (const std::optional<std::int64_t> perTote =
+		             PerTote(rung.limit, unitsPerTote, rules.feeBps);
+		         perTote && *perTote > 0)
+		{
+			const std::int64_t reach = Jettison::Math::SaturatingAdd(
+			    credits, CreditRoom(registry, rules.identities, economy.regionId));
+			const auto totes =
+			    static_cast<std::int64_t>(std::min(wanted, static_cast<double>(reach / *perTote)));
+			if (const std::int64_t lacking = totes * *perTote - credits;
+			    lacking > 0 &&
+			    Borrow(world, rules.identities, economy.regionId, Kind::HouseholdAccount, lacking))
+				credits += lacking;
+		}
 		const std::uint64_t bought = BuyTotes(
 		    world, rules, Kind::Household, economy.regionId, economy.venueId, *rung.pItem,
-		    static_cast<std::uint64_t>(wanted), rung.limit,
-		    std::min(balance, most - (start - balance)));
+		    static_cast<std::uint64_t>(wanted), rung.limit, credits);
 		shortfall -= static_cast<double>(bought) * unitsPerTote;
 	}
 }
@@ -3284,7 +3320,7 @@ void Households(SimWorld &world, const Rules &rules)
 				return held;
 			};
 			const auto consume = [&](std::span<const std::string> items, double required, double markup,
-			                         std::int64_t most)
+			                         std::optional<std::int64_t> most)
 			{
 				if (const double held = have(items); held < required)
 					Buy(world, rules, economy, items, required - held, markup, most);
@@ -3314,7 +3350,7 @@ void Households(SimWorld &world, const Rules &rules)
 				// From the ask at the target when fed to the curve's ceiling when starving.
 				const double consumed = consume(
 				    need.items, required, 1.0 + static_cast<double>(Core::kCurveCeiling - 1) * pressure,
-				    std::numeric_limits<std::int64_t>::max());
+				    std::nullopt);
 				met.push_back({need.weight, required, consumed, need.healthLost});
 				if (consumed < required && unmet == pantry.unmet.end())
 					unmet = pantry.unmet.insert(
@@ -4042,12 +4078,31 @@ void SettleLoans(SimWorld &world, const Rules &rules)
 }
 
 
+// Each region's debts to its creditors as the day ends (SettleCredit), a day of its people's essentials
+// kept back in its treasury.
+void SettleCredits(SimWorld &world, const Rules &rules)
+{
+	const entt::registry &registry = world.Registry();
+	for (const Economy &economy : rules.economies)
+	{
+		const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
+		if (!registry.all_of<World::Borrowing>(region))
+			continue;
+		const double kept = std::ceil(
+		    EssentialsCost(rules, economy, registry.get<const World::Region>(region).population));
+		SettleCredit(
+		    world, rules.identities, rules.pContent->tuning, economy.regionId, rules.daySteps,
+		    Jettison::Math::SaturatingCast<std::int64_t>(kept));
+	}
+}
+
+
 // The step's economy: production, then on the turn's last step the payroll, the employers' sales, the
 // regions' power, the households' interval and the condition, and the employers' buying for their
 // recipes, in that order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the
 // strikes called and the consignments' and the warehouse receipts' storage fees and the forward
-// contracts due and the auctions closing after them, and last the loans due, which those may have paid
-// for.
+// contracts due and the auctions closing after them, then the loans due, which those may have paid
+// for, and last the regions' debts.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -4071,6 +4126,7 @@ void Step(SimWorld &world, const Rules &rules)
 		SettleForwards(world, rules);
 		SettleAuctions(world, rules);
 		SettleLoans(world, rules);
+		SettleCredits(world, rules);
 	}
 }
 
@@ -4360,6 +4416,10 @@ void RegisterTypes()
 		    .Field<&GrantLoan::interest>("interest", kSaved)
 		    .Field<&GrantLoan::days>("days", kSaved);
 		RegisterType<EndLoan>("Manifest.Trade.EndLoan").Field<&EndLoan::loanId>("loanId", kSaved);
+		RegisterType<OfferCredit>("Manifest.Trade.OfferCredit")
+		    .Field<&OfferCredit::regionId>("regionId", kSaved)
+		    .Field<&OfferCredit::limit>("limit", kSaved)
+		    .Field<&OfferCredit::rateBps>("rateBps", kSaved);
 		RegisterType<SetWageTax>("Manifest.Trade.SetWageTax")
 		    .Field<&SetWageTax::regionId>("regionId", kSaved)
 		    .Field<&SetWageTax::rateBps>("rateBps", kSaved);
@@ -4513,6 +4573,14 @@ void Register(
 	    std::string{kEndLoan}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const EndLoan &end)
 	    { return LoanEnded(on, *rules, actor, end); });
+	requests.Register<OfferCredit>(
+	    std::string{kOfferCredit}, kVersion, Command::ActorKind::Principal,
+	    [rules](SimWorld &on, const Actor &actor, const OfferCredit &offer)
+	    {
+		    return CreditOffered(
+		        on.Registry(), rules->identities, rules->pContent->tuning,
+		        CompanyOf(on.Registry(), actor), offer);
+	    });
 	requests.Register<SetWageTax>(
 	    std::string{kSetWageTax}, kVersion, Command::ActorKind::Principal,
 	    [rules](SimWorld &on, const Actor &actor, const SetWageTax &set)

@@ -625,6 +625,18 @@ struct ChargesTuning
 	PricingTuning pricing;
 };
 
+// What a region repays of the credit companies lend it (L30, D-204).
+struct CreditTuning
+{
+	// The share of its wage tax that goes to its creditors, and while any debt is in default, in basis
+	// points: each at most a whole, the second at least the first.
+	int repayShareBps{0};
+	int defaultShareBps{0};
+
+	// Whole days in 1 to 36,500: a debt no smaller as so many end than it was within them defaults.
+	int graceDays{0};
+};
+
 // Each venue's broker (D-084): what its account starts with, and how far apart it quotes.
 struct BrokerTuning
 {
@@ -1180,6 +1192,7 @@ struct TuningDefinition
 	DamageTuning damage;
 	MarketTuning market;
 	ChargesTuning charges;
+	CreditTuning credit;
 	BookingsTuning bookings;
 	RaidTuning raids;
 	InsuranceTuning insurance;

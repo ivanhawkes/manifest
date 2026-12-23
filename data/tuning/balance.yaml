@@ -509,6 +509,15 @@ charges:
     minLevelBps: 5000
     maxLevelBps: 20000
 
+# What companies lend a region for its essentials (L30, D-204; best guesses, for the user's review). It repays them
+# repayShareBps of its wage tax while its people are fed, which leaves it three quarters. A debt no smaller as a
+# period of graceDays ends than at any day's end within it is in default, and takes defaultShareBps until it is paid:
+# twice as hard, and still leaves the region half to run on. A month, as a loan's longest.
+credit:
+  repayShareBps: 2500
+  defaultShareBps: 5000
+  graceDays: 30
+
 brokers:
   # Each venue's broker (D-084), initial test values (W03): its account at the start, in whole
   # credits, and its quotes 10% apart around the native price.

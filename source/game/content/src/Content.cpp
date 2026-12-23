@@ -1331,6 +1331,14 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "charges.pricing",
 		    "needs stepBps in [0, 1000000] and 0 <= minLevelBps <= 10000 <= maxLevelBps <= 1000000");
 		checker.Require(
+		    tuning.credit.repayShareBps >= 0 &&
+		        tuning.credit.repayShareBps <= tuning.credit.defaultShareBps &&
+		        tuning.credit.defaultShareBps <= Core::kWholeBps,
+		    "credit.repayShareBps", "needs 0 <= repayShareBps <= defaultShareBps <= 10000");
+		checker.Require(
+		    tuning.credit.graceDays >= 1 && tuning.credit.graceDays <= 36'500, "credit.graceDays",
+		    "must be in [1, 36500]");
+		checker.Require(
 		    tuning.brokers.treasury >= 0 && tuning.brokers.treasury <= kMaxFunds, "brokers.treasury",
 		    "must be in [0, 2^62]");
 		checker.Require(

@@ -262,6 +262,11 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	registry.emplace<World::Development>(
 	    hosted.identities.Find(Kind::Region, "RegionGlaukosNorth"), true, 50'000);
 
+	// What Bea lends it, as Trade::OfferCredit and a shortage would leave it.
+	const World::CreditLine line{.companyId = "Company2", .limit = 5'000, .rateBps = 1'000, .owed = 40};
+	registry.emplace<World::Borrowing>(hosted.identities.Find(Kind::Region, "RegionGlaukosNorth"))
+	    .lines.push_back(line);
+
 	// And its wage tax, as Trade::SetWageTax would set it.
 	registry.get<World::Region>(hosted.identities.Find(Kind::Region, "RegionGlaukosNorth")).wageTaxBps =
 	    1500;
@@ -297,6 +302,8 @@ TEST_CASE("Every player sees each region and its governor, and its governor its 
 	CHECK(seen.governorName == "North");
 	CHECK(seen.playerGoverned);
 	CHECK(seen.wageTaxBps == 1500);
+	CHECK(north.credit == std::vector<World::CreditLine>{line});
+	CHECK(seen.credit == north.credit);
 	CHECK_FALSE(seen.treasury.has_value());
 	CHECK_FALSE(seen.development.has_value());
 

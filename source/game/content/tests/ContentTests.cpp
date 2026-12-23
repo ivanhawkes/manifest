@@ -538,6 +538,11 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\ncharges: {arrearsRateBps: 3501}\n",
 	    "charges.arrearsRateBps must be in [0, charges.maxArrearsRateBps]");
 	CheckRefused(
+	    balance, "version: 1\ncredit: {repayShareBps: 5001}\n",
+	    "credit.repayShareBps needs 0 <= repayShareBps <= defaultShareBps <= 10000");
+	CheckRefused(
+	    balance, "version: 1\ncredit: {graceDays: 0}\n", "credit.graceDays must be in [1, 36500]");
+	CheckRefused(
 	    balance, "version: 1\ncharges: {seizureGraceDays: -1}\n",
 	    "charges.seizureGraceDays must be in [0, 36500]");
 	CheckRefused(

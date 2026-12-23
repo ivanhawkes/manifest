@@ -467,6 +467,19 @@ std::any Identities::Prepare(
 				        "a fine was forgiven '{}', a company the world does not hold",
 				        pardon.companyId));
 	}
+	for (const auto [entity, borrowing] : loaded.view<const Borrowing>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(borrowing))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Region>(entity))
+			reader.Fail("credit is lent to no region");
+		for (const CreditLine &line : borrowing.lines)
+			if (!index.contains({Kind::Company, line.companyId}))
+				reader.Fail(
+				    std::format(
+				        "a region borrows from '{}', a company the world does not hold",
+				        line.companyId));
+	}
 	for (const auto [entity, policy] : loaded.view<const Policy>().each())
 		if (const std::optional<std::string> problem = Broken(policy))
 			reader.Fail(*problem);

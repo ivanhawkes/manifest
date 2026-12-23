@@ -158,6 +158,8 @@ Snapshot Observe(
 			view.overrideFineBps = pFines->overrideBps;
 			view.pardons = pFines->pardons;
 		}
+		if (const auto *pBorrowing = registry.try_get<const World::Borrowing>(entity))
+			view.credit = pBorrowing->lines;
 		std::string_view director;
 		if (!region.governorId.empty())
 		{

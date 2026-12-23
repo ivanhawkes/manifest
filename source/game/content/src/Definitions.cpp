@@ -330,6 +330,10 @@ void RegisterTypes()
 		    .Field<&ChargesTuning::maxArrearsRateBps>("maxArrearsRateBps", kDefined)
 		    .Field<&ChargesTuning::seizureGraceDays>("seizureGraceDays", kDefined)
 		    .Field<&ChargesTuning::pricing>("pricing", kDefined);
+		RegisterType<CreditTuning>("Manifest.CreditTuning")
+		    .Field<&CreditTuning::repayShareBps>("repayShareBps", kDefined)
+		    .Field<&CreditTuning::defaultShareBps>("defaultShareBps", kDefined)
+		    .Field<&CreditTuning::graceDays>("graceDays", kDefined);
 		RegisterType<BrokerTuning>("Manifest.BrokerTuning")
 		    .Field<&BrokerTuning::treasury>("treasury", kDefined)
 		    .Field<&BrokerTuning::spreadBps>("spreadBps", kDefined);
@@ -588,6 +592,7 @@ void RegisterTypes()
 		    .Field<&TuningDefinition::damage>("damage", kDefined)
 		    .Field<&TuningDefinition::market>("market", kDefined)
 		    .Field<&TuningDefinition::charges>("charges", kDefined)
+		    .Field<&TuningDefinition::credit>("credit", kDefined)
 		    .Field<&TuningDefinition::bookings>("bookings", kDefined)
 		    .Field<&TuningDefinition::raids>("raids", kDefined)
 		    .Field<&TuningDefinition::insurance>("insurance", kDefined)

@@ -219,6 +219,8 @@ class ManifestConsole
 
 	std::string CommandForgive(Arguments arguments);
 
+	std::string CommandCredit(Arguments arguments);
+
 	std::string CommandFare(Arguments arguments);
 	std::string CommandHaul(Arguments arguments);
 

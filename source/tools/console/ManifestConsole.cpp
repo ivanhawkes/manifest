@@ -28,6 +28,7 @@
 #include <manifest/query/Query.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Tokens.h>
+#include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Pricing.h>
@@ -579,6 +580,10 @@ std::string Describe(const Query::RegionView &region)
 		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);
 	for (const Query::FineOwed &owed : region.owed)
 		text += std::format(", {} owes {} credits of fines", owed.companyId, owed.credits);
+	for (const World::CreditLine &line : region.credit)
+		text += std::format(
+		    "\n    owes {} {} credits of the {} it lends, at {} bps a year{}", line.companyId,
+		    line.owed, line.limit, line.rateBps, line.defaulted ? ", in default" : "");
 	if (region.price)
 		text += std::format(", for sale at {} credits", *region.price);
 	if (region.treasury)
@@ -1080,6 +1085,13 @@ void ManifestConsole::RegisterCommands()
 	    "forgive [principal] <region> <company>: queues a governor's forgiving of all a company owes "
 	    "its region of its fines; the principal only when not connected",
 	    2, 3, [this](Arguments arguments) { return CommandForgive(arguments); });
+	RegisterCommand(
+	    "credit",
+	    "credit [principal] <region> <limit> <rate bps>: queues a company's offer of credit to a "
+	    "region "
+	    "for its essentials, at most the limit owed, in credits, at a yearly rate in basis points, a "
+	    "limit of 0 withdrawing it; the principal only when not connected",
+	    3, 4, [this](Arguments arguments) { return CommandCredit(arguments); });
 	RegisterCommand(
 	    "fare",
 	    "fare [principal] <gate> <scale bps>: queues an operator's fare scale for its gate, in basis "
@@ -2286,6 +2298,21 @@ std::string ManifestConsole::CommandFines(Arguments arguments)
 	            o[0], static_cast<int>(ParseCount(
 	                      o, 1, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
 	        Travel::kVersion));
+}
+
+
+std::string ManifestConsole::CommandCredit(Arguments arguments)
+{
+	constexpr std::array<std::string_view, 3> kNames{"region", "limit", "rate bps"};
+	const Arguments o = Operands(arguments, 0, "credit", kNames, 0);
+	return Queue(
+	    arguments, 0, Trade::kOfferCredit, Trade::kVersion,
+	    Encode(
+	        Trade::OfferCredit{
+	            o[0], ParseCredits(o[1]),
+	            static_cast<int>(
+	                ParseCount(o, 2, 0, 0, static_cast<unsigned>(std::numeric_limits<int>::max())))},
+	        Trade::kVersion));
 }
 
 

@@ -205,7 +205,8 @@ class Identities final : public Jettison::Sim::WorldService
 	// on no ship of its company or at a venue the world does not hold, terms on no market or denying a
 	// company the world does not hold, Debts that break their rules, on no company or to an
 	// account or an organisation the world does not hold, Fines that break their rules, on no region or
-	// forgiving a company the world does not hold, a market report, or a bought one, of a venue the
+	// forgiving a company the world does not hold, a Borrowing that breaks its rules, on no region or
+	// from a company the world does not hold (L30), a market report, or a bought one, of a venue the
 	// world does not hold or a bought one held by no company, a holding's reserved totes that are not
 	// its owner's sell orders' there, a LifeSupport of no number or less than nothing, or connected to
 	// no venue, Systems that break their rules, or, once SetHolds has run, a ship with no hold or

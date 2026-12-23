@@ -1158,6 +1158,10 @@ struct BoughtReports
 // A yearly rate in basis points over a day of it: interest on arrears is owed * rate / kRateYear a day.
 inline constexpr std::int64_t kRateYear = 10'000LL * 365;
 
+// A day's interest on what is owed at the yearly rate in basis points, compounded: added to it in whole
+// credits, the part of a credit left carried to the next day in units of 1 / kRateYear credits.
+void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps);
+
 // What a venue charges ships of one fee class (Content::FeeClass), in whole credits, each at least 0.
 struct ClassFees
 {
@@ -1254,6 +1258,58 @@ struct Fines
 
 	bool operator==(const Fines &) const = default;
 };
+
+// The most companies that lend one region, a bound on what a save holds.
+inline constexpr std::size_t kMostCreditLines = 16;
+
+// What a company lends a region (L30, D-204) and is owed by it, whole credits: its households and its
+// treasury draw on it for essentials their own funds fall short of, up to the limit, and the debt grows
+// as each day ends by a day's interest at the yearly rate.
+struct CreditLine
+{
+	std::string companyId;
+
+	// 0 once withdrawn, the line kept until what is owed is repaid.
+	std::int64_t limit{0};
+	int rateBps{0};
+	std::int64_t owed{0};
+
+	// The part of a credit of interest, as Arrears::carry keeps it.
+	std::int64_t carry{0};
+
+	// The step the debt began, kept until it is paid in full: a period of credit.graceDays ends every
+	// so many days after it.
+	std::uint64_t since{0};
+
+	// The most owed as a day ended in the period under way: a debt no smaller as it ends defaults.
+	std::int64_t most{0};
+
+	// Until it is paid in full.
+	bool defaulted{false};
+
+	bool operator==(const CreditLine &) const = default;
+};
+
+// Who lends a region (L30), on the region while a company offers it credit or is owed any: a line a
+// company, in the order first offered.
+struct Borrowing
+{
+	std::vector<CreditLine> lines;
+
+	// The part of a credit of the creditors' share of its wage tax, in basis points of one.
+	std::int64_t taxCarry{0};
+
+	bool operator==(const Borrowing &) const = default;
+};
+
+// What the region owes its creditors in all, at most the ledger's most.
+std::int64_t Owed(const Borrowing &borrowing);
+
+// Takes credits, at most what is owed, off the line's debt: paid in full, it is as one never drawn on.
+void Repaid(CreditLine &line, std::int64_t credits);
+
+// Drops the region's lines withdrawn with nothing owed, and its Borrowing with the last of them.
+void Tidy(entt::registry &registry, entt::entity region);
 
 // What a docked ship's company could not pay of its berth fees, in whole credits above 0, owed to the
 // venue the ship is docked at, its interest added to it as each day ends: paid first as the next hour
@@ -1965,6 +2021,8 @@ std::optional<std::string> Broken(const Expedition &expedition);
 std::optional<std::string> Broken(const Debts &debts);
 
 std::optional<std::string> Broken(const Fines &fines);
+
+std::optional<std::string> Broken(const Borrowing &borrowing);
 
 std::optional<std::string> Broken(const Paid &paid);
 

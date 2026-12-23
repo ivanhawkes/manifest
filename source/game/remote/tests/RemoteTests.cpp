@@ -171,6 +171,7 @@ TEST_CASE(
 	region.corruption = World::CorruptionBand::High;
 	region.pardons = {{"Company2", 40, 9}};
 	region.owed = {{"Company1", 80}};
+	region.credit = {{"Company2", 5'000, 1'000, 1'200, 7, 60, 1'100, true}};
 	snapshot.regions = {region};
 	const Jettison::Serialise::FormatVersion version{kVersion};
 	CHECK(

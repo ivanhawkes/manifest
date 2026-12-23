@@ -642,6 +642,68 @@ std::optional<std::string> Broken(const Arrears &arrears)
 }
 
 
+void Accrue(std::int64_t &owed, std::int64_t &carry, int rateBps)
+{
+	const std::int64_t part = owed % kRateYear * rateBps + carry;
+	const std::int64_t interest = owed / kRateYear * rateBps + part / kRateYear;
+	owed = Jettison::Math::SaturatingAdd(owed, interest);
+	carry = part % kRateYear;
+}
+
+
+std::int64_t Owed(const Borrowing &borrowing)
+{
+	std::int64_t owed = 0;
+	for (const CreditLine &line : borrowing.lines)
+		owed = Jettison::Math::SaturatingAdd(owed, line.owed);
+	return owed;
+}
+
+
+void Repaid(CreditLine &line, std::int64_t credits)
+{
+	line.owed -= credits;
+	if (line.owed == 0)
+		line = {.companyId = std::move(line.companyId), .limit = line.limit, .rateBps = line.rateBps};
+}
+
+
+void Tidy(entt::registry &registry, entt::entity region)
+{
+	Borrowing &borrowing = registry.get<Borrowing>(region);
+	std::erase_if(
+	    borrowing.lines, [](const CreditLine &line) { return line.limit == 0 && line.owed == 0; });
+	if (Owed(borrowing) == 0)
+		borrowing.taxCarry = 0;
+	if (borrowing.lines.empty())
+		registry.remove<Borrowing>(region);
+}
+
+
+std::optional<std::string> Broken(const Borrowing &borrowing)
+{
+	if (borrowing.lines.empty() || borrowing.lines.size() > kMostCreditLines)
+		return "a region borrows from no company, or from more than may lend it";
+	if (borrowing.taxCarry < 0 || borrowing.taxCarry >= Core::kWholeBps)
+		return "a region's debts carry a part of a credit of its tax outside [0, 1)";
+	for (auto line = borrowing.lines.begin(); line != borrowing.lines.end(); ++line)
+	{
+		if (line->limit < 0 || line->rateBps < 0 || line->owed < 0 || line->most < 0 ||
+		    line->carry < 0 || line->carry >= kRateYear)
+			return "a region's credit has a limit, rate or debt below 0, or carries a part of a credit "
+			       "outside [0, 1)";
+		if (line->owed == 0 && (line->limit == 0 || line->carry != 0 || line->since != 0 ||
+		                        line->most != 0 || line->defaulted))
+			return "a region's credit is withdrawn, or in default, with nothing owed";
+		if (std::any_of(
+		        borrowing.lines.begin(), line,
+		        [&](const CreditLine &earlier) { return earlier.companyId == line->companyId; }))
+			return "a company lends a region twice";
+	}
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Fines &fines)
 {
 	if (fines.overrideBps < 0)
@@ -1659,6 +1721,18 @@ void RegisterTypes()
 		    .Field<&Loan::interest>("interest", kSaved)
 		    .Field<&Loan::days>("days", kSaved)
 		    .Field<&Loan::dueStep>("dueStep", kSaved);
+		RegisterType<CreditLine>("Manifest.World.CreditLine")
+		    .Field<&CreditLine::companyId>("companyId", kSaved)
+		    .Field<&CreditLine::limit>("limit", kSaved)
+		    .Field<&CreditLine::rateBps>("rateBps", kSaved)
+		    .Field<&CreditLine::owed>("owed", kSaved)
+		    .Field<&CreditLine::carry>("carry", kSaved)
+		    .Field<&CreditLine::since>("since", kSaved)
+		    .Field<&CreditLine::most>("most", kSaved)
+		    .Field<&CreditLine::defaulted>("defaulted", kSaved);
+		RegisterType<Borrowing>("Manifest.World.Borrowing")
+		    .Field<&Borrowing::lines>("lines", kSaved)
+		    .Field<&Borrowing::taxCarry>("taxCarry", kSaved);
 		RegisterType<Bid>("Manifest.World.Bid")
 		    .Field<&Bid::tenderId>("tenderId", kSaved)
 		    .Field<&Bid::companyId>("companyId", kSaved)

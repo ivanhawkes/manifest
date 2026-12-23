@@ -9,12 +9,15 @@ manifest_add_module(trade
 		travel
 		types
 	HEADERS
+		include/manifest/trade/Credit.h
 		include/manifest/trade/Economy.h
 		include/manifest/trade/Trade.h
 	SOURCES
+		src/Credit.cpp
 		src/Economy.cpp
 		src/Trade.cpp
 	TESTS
+		tests/CreditTests.cpp
 		tests/EconomyTests.cpp
 		tests/TradeTests.cpp
 	PUBLIC_LIBRARIES

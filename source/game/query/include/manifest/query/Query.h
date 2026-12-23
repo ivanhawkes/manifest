@@ -227,6 +227,10 @@ struct RegionView
 	int overrideFineBps{World::kDefaultFineBps};
 	std::vector<World::Pardon> pardons{};
 	std::vector<FineOwed> owed{};
+
+	// What companies lend it and are owed (L30), in the order first offered, every player's to see: a
+	// lender judges by it, and a buyer what stands against it.
+	std::vector<World::CreditLine> credit{};
 	std::optional<std::int64_t> price{};
 	std::optional<std::int64_t> treasury{};
 
