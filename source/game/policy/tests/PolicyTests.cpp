@@ -1045,6 +1045,12 @@ TEST_CASE(
 	CHECK(estimated > 0);
 	CHECK(charges() == docking + estimated);
 
+	// With a recycler's first tier, a quarter less of both is estimated, so bought.
+	registry.emplace<World::Systems>(ship, std::vector<World::Fitting>{{"SkillShipAlgaeRecycler", 1}});
+	CHECK(
+	    charges() == docking + worth(days * 0.75 * tuning.oxygenKilogramsPerOccupantDay, days * 0.75));
+	registry.remove<World::Systems>(ship);
+
 	// Flown to Briseis with its lot aboard, its policy off on the way: what the ship draws of its own
 	// tanks and cartridges is the job's.
 	World::Job &job = hosted.Job();

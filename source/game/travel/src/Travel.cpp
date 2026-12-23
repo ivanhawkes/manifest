@@ -45,6 +45,7 @@
 #include <manifest/content/PadPoles.h>
 #include <manifest/travel/Raids.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
 
@@ -2416,6 +2417,12 @@ double TonnesAboard(
 	if (const std::optional<World::Fuel> tanks =
 	        identities.FuelTanks(record, registry.try_get<World::Systems>(ship)))
 		kilograms += tanks->reactionMass * tuning.tankTonnesPerTonne;
+	// The oxygen tanks its Life Support adds; the hull's own are in its mass.
+	if (const auto *pSystems = registry.try_get<World::Systems>(ship))
+		kilograms += static_cast<double>(
+		                 World::OxygenTanks(content, *pHull, pSystems->fitted).size() -
+		                 pHull->oxygenTanks.value_or(std::vector<double>{}).size()) *
+		             pHull->oxygenTankMass;
 	const auto item = [&content](std::string_view itemId) -> const Core::ItemNode &
 	{
 		const Core::ItemNode *pItem = Content::FindItem(content, itemId);

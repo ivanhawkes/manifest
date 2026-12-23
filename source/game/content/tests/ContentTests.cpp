@@ -637,6 +637,13 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\nlifeSupport: {cartridgeItemId: ItemOxygen}\n",
 	    "'ItemOxygen' names no item traded in its unit");
+	for (const char *pShares : {"[0]", "[0.5, 1]", "[0.4, 0.25, 0.5]", "[0.25, 0.25, 0.5]"})
+		CheckRefused(
+		    balance, std::format("version: 1\nlifeSupport: {{recyclerShares: {}}}\n", pShares),
+		    "lifeSupport.recyclerShares must ascend");
+	CheckRefused(
+	    balance, "version: 1\nlifeSupport: {recyclerShares: [0.25, 0.4]}\n",
+	    "has no share for every tier of 'SkillShipAlgaeRecycler'");
 	CheckRefused(
 	    balance, "version: 1\nprocurement: {performanceSecurityRate: -0.1}\n",
 	    "procurement.performanceSecurityRate must be in [0, 1]");

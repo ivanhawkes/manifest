@@ -110,7 +110,7 @@ TEST_CASE("the_shipped_tree_and_the_shipped_catalogue_agree")
 	// The join: the tree names the effects by id and says nothing about what a tier is
 	// worth, the catalogue says the numbers and nothing about the tree. Every effect the
 	// tree names is defined, in the six stores, and lands on the store its own domain names.
-	CHECK_EQ(ShippedEffectIds().size(), 54u);
+	CHECK_EQ(ShippedEffectIds().size(), 55u);
 	for (const std::string &effectId : ShippedEffectIds())
 	{
 		const EffectDefinition *definition = catalogue.Find(effectId);
@@ -123,7 +123,7 @@ TEST_CASE("the_shipped_tree_and_the_shipped_catalogue_agree")
 			CHECK_EQ(StatDomain(modifier.stat), definition->domain);
 	}
 
-	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Ship).size(), 25u);
+	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Ship).size(), 26u);
 	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Yard).size(), 4u);
 	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Route).size(), 4u);
 	CHECK_EQ(ShippedEffectsIn(catalogue, EffectDomain::Survey).size(), 4u);
@@ -149,7 +149,7 @@ TEST_CASE("the_shipped_tree_and_the_shipped_catalogue_agree")
 	    "'ZeroTier': a modifier of Shield Front is zero");
 	MANIFEST_CHECK_CONTAINS(
 	    Refusal({Effect("Unlisted", EffectDomain::Ship, EffectOperator::Add, EffectStat::Count, 10.0)}),
-	    "'Unlisted': stat 46 has no row");
+	    "'Unlisted': stat 47 has no row");
 	MANIFEST_CHECK_CONTAINS(
 	    Refusal({Effect(
 	        "WrongDomain", EffectDomain::Market, EffectOperator::Add, EffectStat::ShieldFront, 10.0)}),
@@ -283,7 +283,7 @@ TEST_CASE("an_effect_reads_the_domain_of_the_store_it_lands_on")
 
 	CHECK_EQ(std::string(StatName(EffectStat::ShieldFront)), std::string("Shield Front"));
 	CHECK_EQ(std::string(DescribeEffectDomain(EffectDomain::Market)), std::string("Market"));
-	CHECK_EQ(kStatTable.size(), 46u);
+	CHECK_EQ(kStatTable.size(), 47u);
 }
 
 

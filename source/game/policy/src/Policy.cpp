@@ -41,6 +41,7 @@
 #include <manifest/types/Decimal.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -379,6 +380,8 @@ Route Priced(
 	const Content::LifeSupportTuning &lifeSupport = content.tuning.lifeSupport;
 	const Content::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
 	const int occupants = pHull == nullptr ? 0 : pHull->occupants.value_or(0);
+	const auto *pSystems = registry.try_get<const World::Systems>(ship);
+	const double drawShare = pSystems ? World::DrawShare(content, pSystems->fitted) : 1.0;
 
 	// The drive as Travel::Travel flies it: the authored one, on a profile at the thrust where the
 	// ship's drive has one.
@@ -456,7 +459,7 @@ Route Priced(
 		const double seconds =
 		    (flown ? Manifest::Space::CruiseSeconds(*flown, leg.metres) : 0.0) + leg.laneSeconds;
 		route.seconds += seconds + tuning.legAllowanceSeconds;
-		const double occupantDays = occupants * seconds / kSecondsPerDay;
+		const double occupantDays = occupants * seconds / kSecondsPerDay * drawShare;
 		route.charges = SaturatingAdd(
 		    route.charges,
 		    SaturatingAdd(

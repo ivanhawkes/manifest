@@ -36,6 +36,7 @@
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
@@ -272,6 +273,15 @@ int Connected(const entt::registry &registry, std::string_view venueId)
 	for (const auto [entity, lifeSupport] : registry.view<const World::LifeSupport>().each())
 		connected += lifeSupport.connectedTo == venueId ? 1 : 0;
 	return connected;
+}
+
+
+// The systems bought for the ship, none before its first.
+std::span<const World::Fitting> Fitted(const entt::registry &registry, entt::entity ship)
+{
+	const auto *pSystems = registry.try_get<const World::Systems>(ship);
+	return pSystems ? std::span<const World::Fitting>{pSystems->fitted}
+	                : std::span<const World::Fitting>{};
 }
 
 
@@ -888,8 +898,8 @@ Result Refilled(SimWorld &world, const Rules &rules, const Actor &actor, const S
 		return *refused;
 	const entt::entity ship = std::get<entt::entity>(owned);
 	World::LifeSupport &lifeSupport = registry.get<World::LifeSupport>(ship);
-	const std::vector<double> capacities = rules.hulls.at(registry.get<World::Ship>(ship).hullId)
-	                                           ->oxygenTanks.value_or(std::vector<double>{});
+	const std::vector<double> capacities = World::OxygenTanks(
+	    rules.content, *rules.hulls.at(registry.get<World::Ship>(ship).hullId), Fitted(registry, ship));
 	JETTISON_VERIFY(capacities.size() == lifeSupport.tanks.size());
 	double room = 0.0;
 	for (std::size_t tank = 0; tank < capacities.size(); ++tank)
@@ -960,7 +970,7 @@ Result Exchanged(SimWorld &world, const Rules &rules, const Actor &actor, const 
 	    std::ranges::find(venue->market, oxygen, &Content::MarketEntry::itemId) == venue->market.end())
 		return Result::WrongVenue;
 	const std::vector<double> capacities =
-	    rules.hulls.at(record.hullId)->oxygenTanks.value_or(std::vector<double>{});
+	    World::OxygenTanks(rules.content, *rules.hulls.at(record.hullId), Fitted(registry, ship));
 	const std::vector<double> &tanks = registry.get<const World::LifeSupport>(ship).tanks;
 	JETTISON_VERIFY(capacities.size() == tanks.size());
 	const auto emptiest = std::ranges::min_element(tanks);
@@ -1281,6 +1291,11 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return Result::InsufficientFunds;
 
 	account.balance -= terms.cost;
+
+	// The tanks its Life Support adds arrive empty.
+	if (auto *pSupport = registry.try_get<World::LifeSupport>(shipEntity))
+		pSupport->tanks.resize(
+		    World::OxygenTanks(rules.content, *hull->second, systems.fitted).size(), 0.0);
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "fitting",
@@ -1355,8 +1370,9 @@ void Breathe(entt::registry &registry, const Rules &rules, double step)
 			}
 		if (!lifeSupport.connectedTo.empty())
 			continue;
-		const double occupantDays =
-		    rules.hulls.at(record.hullId)->occupants.value_or(0) * step / kSecondsPerDay;
+		const double occupantDays = rules.hulls.at(record.hullId)->occupants.value_or(0) * step /
+		                            kSecondsPerDay *
+		                            World::DrawShare(rules.content, Fitted(registry, ship));
 		DrawStep(registry, ship, lifeSupport, occupantDays, tuning.oxygenKilogramsPerOccupantDay);
 	}
 }
@@ -1395,8 +1411,9 @@ void BreatheSkip(entt::registry &registry, const Rules &rules, double step, std:
 	{
 		if (!lifeSupport.connectedTo.empty())
 			continue;
-		const double occupantDays =
-		    rules.hulls.at(record.hullId)->occupants.value_or(0) * step / kSecondsPerDay;
+		const double occupantDays = rules.hulls.at(record.hullId)->occupants.value_or(0) * step /
+		                            kSecondsPerDay *
+		                            World::DrawShare(rules.content, Fitted(registry, ship));
 		for (std::uint64_t each = 0; each < passed; ++each)
 			DrawStep(registry, ship, lifeSupport, occupantDays, tuning.oxygenKilogramsPerOccupantDay);
 	}
@@ -1713,7 +1730,7 @@ std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &
 		std::size_t cartridges = 0;
 		if (hull != rules.hulls.end())
 		{
-			tanks = hull->second->oxygenTanks.value_or(std::vector<double>{});
+			tanks = World::OxygenTanks(rules.content, *hull->second, Fitted(loaded, entity));
 			cartridges = static_cast<std::size_t>(hull->second->scrubberCartridges.value_or(0));
 		}
 		const double fresh = rules.content.tuning.lifeSupport.cartridgeOccupantDays;
@@ -2029,8 +2046,9 @@ void RegisterCommands(
 	world.RegisterSystem(
 	    {.name = std::string{kLifeSupportSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access = Jettison::Ecs::Access::Of<World::LifeSupport, World::Ship, World::Job>()
-	                   .Writing<World::LifeSupport, World::Job>(),
+	     .access =
+	         Jettison::Ecs::Access::Of<World::LifeSupport, World::Ship, World::Job, World::Systems>()
+	             .Writing<World::LifeSupport, World::Job>(),
 	     .after = {std::string{Travel::kSystem}, std::string{Travel::kHelmSystem}},
 	     .run = [rules](entt::registry &registry, double step) { Breathe(registry, *rules, step); }},
 	    {.next = [rules](const SimWorld &target) { return BreatheNext(target, *rules); },

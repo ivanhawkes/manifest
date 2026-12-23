@@ -236,8 +236,8 @@ sequenceDiagram
 
 ### Upgrades
 
-A company spends its credits on its ship's systems: a bigger hold, bigger reaction mass tanks
-([D-096](decision-ledger.md#d-096)). An offer sells the tiers of one ship skill node at a cost a
+A company spends its credits on its ship's systems: a bigger hold, bigger reaction mass tanks, a longer
+oxygen bank and an algae recycler ([D-096](decision-ledger.md#d-096), [D-202](decision-ledger.md#d-202)). An offer sells the tiers of one ship skill node at a cost a
 tier. `Upgrade` names the ship, the offer and the tier bought, which must be one above the ship's,
 so a request repeated for a tier the ship has is refused `AlreadyFitted` and pays nothing. The
 ship must be docked, at any venue. The checks, in order:
@@ -259,12 +259,14 @@ share. Each system must be a Skill node of the game mode that targets a ship
 an exclusive group. The hull must list the effect in its `fitableEffects`, and every prerequisite
 must be fitted at its tier.
 
-Two offers exist, both of tier 1:
+Four offers exist:
 
-| Offer | Skill | Effect a tier | Cost |
-| --- | --- | --- | --- |
-| `OfferCargoHolds` | `SkillShipCargoHolds` | `CargoVolume` +2,400 totes | 27,000 |
-| `OfferFuelBunkers` | `SkillShipFuelBunkers` | `FuelCapacity` +18 t of reaction mass | 30,000 |
+| Offer | Skill | Effect a tier | Cost a tier | Tiers |
+| --- | --- | --- | --- | --- |
+| `OfferCargoHolds` | `SkillShipCargoHolds` | `CargoVolume` +2,400 totes | 27,000 | 1 |
+| `OfferFuelBunkers` | `SkillShipFuelBunkers` | `FuelCapacity` +18 t of reaction mass | 30,000 | 1 |
+| `OfferLifeSupport` | `SkillShipLifeSupport` | 15 days more in the oxygen bank, its tanks arriving empty | 9,000 | 3 |
+| `OfferAlgaeRecycler` | `SkillShipAlgaeRecycler`, on Life Support | 25%, 40%, 50% of the oxygen and scrubbing supplied | 12,000 | 3 |
 
 The cargo-hold price is above a new company's starting credits and within what one good run
 leaves, so the first upgrade is earned by trading. The starter's 160-tote hold becomes 2,560 with
@@ -288,7 +290,7 @@ chosen is left out, not guessed.
 
 | Hull | Hold | Notes |
 | --- | --- | --- |
-| `HullLoneTraderStarter` | 160 totes | The starter: one occupant, three 10 kg cylinders of oxygen, one cartridge, 4 t of tanks, a 12.5 kg magazine, 20 t; slots for cargo holds and fuel bunkers. |
+| `HullLoneTraderStarter` | 160 totes | The starter: one occupant, three 10 kg cylinders of oxygen, one cartridge, 4 t of tanks, a 12.5 kg magazine, 20 t; slots for cargo holds, fuel bunkers, life support and an algae recycler. |
 | `HullCompactSingle` | 32 totes | One occupant in a truck-cab cabin ([D-044](decision-ledger.md#d-044)) and two standard oxygen tanks; its scrubber, fittings and purpose are open. |
 | `HullTraderLongHaul` | 7,200 totes | The hull the full ship skill tree is balanced against, six crew and two standard oxygen tanks; no scenario starts a player in it or sells its tiers. |
 | `HullFreighterMedium` | 4,000 totes | A 2,500 t freighter on the hauler fusion drive, four crew, two standard oxygen tanks; the trading scenario grants one ([Hull grants](#hull-grants)). |

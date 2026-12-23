@@ -305,14 +305,28 @@ skill-base:
       displayName: Life Support
       description: The air, water and heat a crew needs on a haul measured in weeks
       nodeType: Skill
-      requires:
-        - nodeId: SkillShipCrewTraining
-          requiredTier: 1
+      # No crew training first: the starter has no slot for it (D-108, D-202).
+      requires: []
       maxTiers: 3
       resourceCostPerTier: 2
       targetEffectID: LifeSupport
       exclusiveGroupId: null
       gridX: 23.0
+      gridY: 1.0
+
+  - skill:
+      skillId: SkillShipAlgaeRecycler
+      displayName: Algae Recycler
+      description: The photobioreactor that turns the crew's breath back into oxygen
+      nodeType: Skill
+      requires:
+        - nodeId: SkillShipLifeSupport
+          requiredTier: 1
+      maxTiers: 3
+      resourceCostPerTier: 2
+      targetEffectID: AlgaeRecycler
+      exclusiveGroupId: null
+      gridX: 24.0
       gridY: 1.0
 
   # Running quiet: the coating, the emissions and the answer to a lock.

@@ -106,7 +106,7 @@ less the route's charges (`Policy::EstimateRoute`):
 - the destination's docking fee for the ship's [fee class](glossary.md#fee-class), and the
   source's too when the ship must fly there first, read from each venue's posted `World::Fees`;
 - the [life support](glossary.md#life-support) the hull's occupants use on each leg's cruise, at
-  the company's last price paid for each supply (`World::Paid`);
+  the company's last price paid for each supply (`World::Paid`), less an algae recycler's share;
 - the fuel the [torch](glossary.md#torch) burns on each leg for everything aboard, the lot's
   tonnes included on the leg into the destination, at the reported ask where the ship refuels and
   the venue sells it, else at the last price paid, a unit-traded fuel priced by its unit

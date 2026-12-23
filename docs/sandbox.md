@@ -109,7 +109,7 @@ what its nodes are, what a tier buys and what its `requires` mean.
 | --- | --- | --- |
 | `skills.yaml` | 17 crafts, `SkillMining` to `SkillFuelRefining` | `Skill`, 3 tiers, cost 1, all roots but Irrigation, which needs Agriculture, and Water Treatment, which needs Irrigation. No effect: `targetEffectID` is null. |
 | `ages.yaml` | 14 age gates | `Tech`, 1 tier, chained in age order; cost rises 1 to 5, 31 for the ladder. No effect. |
-| `spaceship.yaml` | 25 ship systems | `Skill`, 3 tiers, cost 1 to 3, no exclusive group. |
+| `spaceship.yaml` | 26 ship systems | `Skill`, 3 tiers, cost 1 to 3, no exclusive group. |
 | `shipyards.yaml` | Drydock, outfitting line, modular hulls, refit docks | Cost 2 to 3. Modular hulls also need the Information Age gate. |
 | `lanes.yaml` | Convoy, escort wing, route ward, warden patrol | Cost 2 to 3. |
 | `survey.yaml` | Deep survey, mining claim, claim refinery, exclusive claim | Cost 2 to 3. Claims also need the Mining and Smelting crafts. |
@@ -169,12 +169,12 @@ crew. The rest hang on one of them: the side and rear screens on the forward scr
 and the forward lasers on the forward guns, the rear lasers on the forward lasers, the trader AI on
 the navigation computer, the jets on the drive and attitude control on the jets, the fire-control
 and commercial arrays and the countermeasures on the mast, the salvage rig on the holds,
-emissions control on the coating, and life support and damage control on the crew, with the
+emissions control on the coating, the algae recycler on life support, and damage control on the crew, with the
 spares lockers on damage control.
 
 ### Effects
 
-`Core::EffectCatalogue` (`source/game/effects`) holds the 54 effects the shipped tree names: 25
+`Core::EffectCatalogue` (`source/game/effects`) holds the 55 effects the shipped tree names: 26
 Ship, 4 Yard, 4 Route, 4 Survey, 11 Market and 6 Body. The tree says which effect a node buys; the
 catalogue says what a tier of it is worth, beside the stat table and its units
 (`source/game/effects/include/manifest/effects/EffectTypes.h`). Each modifier moves one
@@ -187,7 +187,7 @@ not define, and the `effects` suite checks the catalogue against the ids the sta
 `Core::ShipStat` gives one of a hull's stats: its base, from the `Content::ShipClassSpec` of
 `data/ships/hulls.yaml`, with each fitted effect at its tier applied in sorted effect-id order, so
 the same systems give the same numbers on every platform; an effect the catalogue does not define buys nothing. The hosted
-game computes a ship's hold and fuel tanks with it ([companies](companies.md)). Nothing applies the
+game computes a ship's hold, fuel tanks and life support with it ([companies](companies.md)). Nothing applies the
 other five domains' effects: they are catalogued and checked only.
 
 ## Using it

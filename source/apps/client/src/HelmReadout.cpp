@@ -18,6 +18,7 @@
 
 #include <manifest/content/Content.h>
 #include <manifest/types/Units.h>
+#include <manifest/world/LifeSupport.h>
 #include <manifest/world/State.h>
 
 namespace Manifest::Client
@@ -285,7 +286,8 @@ void ReadStores(const Query::ShipView &ship, const Content::ContentSet &content,
 	if (pHull == nullptr)
 		return;
 	const double daily = static_cast<double>(pHull->occupants.value_or(0)) *
-	                     content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay;
+	                     content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay *
+	                     World::DrawShare(content, ship.systems);
 	if (daily > 0.0)
 	{
 		readout.oxygenDays = sum(ship.lifeSupport.tanks) / daily;

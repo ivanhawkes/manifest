@@ -1169,6 +1169,73 @@ TEST_CASE("A company's credits buy its ship a tier of cargo holds, once, and its
 }
 
 
+TEST_CASE("Life Support lengthens a ship's oxygen bank and an algae recycler draws less of it")
+{
+	struct Tier
+	{
+		std::uint32_t tier;
+		double share;
+	};
+	Tier share{0, 0.0};
+	SUBCASE("none")
+	{
+	}
+	SUBCASE("first tier")
+	{
+		share = {1, 0.25};
+	}
+	SUBCASE("second tier")
+	{
+		share = {2, 0.4};
+	}
+	SUBCASE("third tier")
+	{
+		share = {3, 0.5};
+	}
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	Credits(hosted, "Company1").balance = 100'000;
+	const Upgrade recycler{"Ship1", "OfferAlgaeRecycler", 1};
+	CHECK(hosted.Run(kAda, kUpgrade, recycler) == Result::NotFittable);
+
+	// 15 days more for one occupant: two cylinders more, empty until filled.
+	REQUIRE(hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferLifeSupport", 1}) == Result::Succeeded);
+	CHECK(hosted.Support("Ship1").tanks == std::vector<double>{10.0, 10.0, 10.0, 0.0, 0.0});
+	hosted.Hold("Ship1").lots = {{"ItemOxygen", 1}};
+	REQUIRE(hosted.Service(kAda, kRefill, "Ship1") == Result::Succeeded);
+	CHECK(hosted.Support("Ship1").tanks == std::vector<double>{10.0, 10.0, 10.0, 10.0, 10.0});
+	for (std::uint32_t tier = 1; tier <= share.tier; ++tier)
+		REQUIRE(
+		    hosted.Run(kAda, kUpgrade, Upgrade{"Ship1", "OfferAlgaeRecycler", tier}) ==
+		    Result::Succeeded);
+	CHECK(Credits(hosted, "Company1").balance == 91'000 - 12'000 * std::int64_t{share.tier});
+
+	// Connected to the station it draws nothing, recycler or none.
+	const World::LifeSupport docked = hosted.Support("Ship1");
+	hosted.world.Step();
+	CHECK(hosted.Support("Ship1") == docked);
+
+	// Off its pad an hour: the tanks and the cartridge are drawn less by the tier's share, alike
+	// stepped, passed over, and from a save.
+	hosted.Record("Ship1").dockedAt.clear();
+	hosted.world.Step();
+	const std::vector<std::byte> saved = hosted.world.Save();
+	const std::uint64_t end = hosted.world.Clock().Step() + 3'599;
+	while (hosted.world.Clock().Step() < end)
+		hosted.world.Step();
+	const World::LifeSupport stepped = hosted.Support("Ship1");
+	const double drawn = 1.0 / 24.0 * (1.0 - share.share);
+	CHECK(stepped.tanks[0] == doctest::Approx(10.0 - drawn).epsilon(1e-12));
+	CHECK(stepped.cartridges[0] == doctest::Approx(30.0 - drawn).epsilon(1e-12));
+
+	Hosted loaded;
+	loaded.world.Load(saved);
+	while (loaded.world.Clock().Step() < end)
+		loaded.world.FastForward(end);
+	CHECK(loaded.Support("Ship1") == stepped);
+}
+
+
 TEST_CASE("A refused upgrade pays nothing and fits nothing")
 {
 	Hosted hosted;

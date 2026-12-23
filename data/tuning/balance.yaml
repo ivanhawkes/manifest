@@ -247,6 +247,9 @@ lifeSupport:
   # it, and pays the station a fee for the work besides the oxygen. First guesses.
   exchangeSeconds: 600
   exchangeFee: 25
+  # The share of its occupants' oxygen and scrubbing a ship's algae recycler supplies, by its tier, so
+  # its tanks and cartridge are drawn that much more slowly (D-106, D-202). The user's starting points.
+  recyclerShares: [0.25, 0.4, 0.5]
 
 # What every drive's fuel shares (D-108; docs/travel.md, "The fuel a leg burns"; each drive's own is
 # in ships/drives.yaml): the tanks' own tonnes for each tonne of reaction mass they hold, and each

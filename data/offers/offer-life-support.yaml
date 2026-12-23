@@ -1,0 +1,9 @@
+# A tier of Life Support, 15 days more oxygen endurance (the LifeSupport effect's) in tanks that arrive
+# empty, for a company's own ship, bought while it is docked, as cargo holds are (D-096, D-202). The
+# price is a best guess. A record of Manifest.Offer.
+version: 1
+offerId: OfferLifeSupport
+skillId: SkillShipLifeSupport
+target: Ship
+cost: 9000
+maxTier: 3

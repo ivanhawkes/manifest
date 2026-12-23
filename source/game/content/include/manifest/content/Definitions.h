@@ -281,6 +281,10 @@ struct LifeSupportTuning
 	// to the venue.
 	double exchangeSeconds{0.0};
 	std::int64_t exchangeFee{0};
+
+	// The share of a ship's oxygen and scrubbing its algae recycler supplies, at each tier from the
+	// first (D-202).
+	std::vector<double> recyclerShares;
 };
 
 // What every drive's fuel shares (D-108): the mass of its tanks for each tonne of reaction mass they
@@ -380,6 +384,10 @@ struct ShipClassSpec
 	// content makes from it (Content::TanksOf), not authored.
 	std::optional<OxygenBank> oxygenBank;
 	std::optional<std::vector<double>> oxygenTanks;
+
+	// One of those tanks' dry mass, content's from its type; a tank Life Support adds weighs it, the
+	// hull's own being in its mass.
+	double oxygenTankMass{0.0};
 	std::optional<int> scrubberCartridges;
 
 	// The pellets its drive's magazine holds, in kilograms (D-108), apart from the hold.

@@ -6,12 +6,14 @@ manifest_add_module(world
 	HEADERS
 		include/manifest/world/FromContent.h
 		include/manifest/world/Identities.h
+		include/manifest/world/LifeSupport.h
 		include/manifest/world/Markets.h
 		include/manifest/world/Periods.h
 		include/manifest/world/State.h
 		include/manifest/world/World.h
 	SOURCES
 		src/Identities.cpp
+		src/LifeSupport.cpp
 		src/Markets.cpp
 		src/Periods.cpp
 		src/State.cpp

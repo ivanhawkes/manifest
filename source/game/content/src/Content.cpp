@@ -1154,6 +1154,20 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		checker.Require(
 		    tuning.lifeSupport.exchangeFee >= 0 && tuning.lifeSupport.exchangeFee <= Core::kMaxCredits,
 		    "lifeSupport.exchangeFee", "must be a whole number of credits the ledger holds");
+		const std::vector<double> &shares = tuning.lifeSupport.recyclerShares;
+		checker.Require(
+		    std::ranges::all_of(shares, [](double share) { return share > 0.0 && share < 1.0; }) &&
+		        std::ranges::adjacent_find(shares, std::greater_equal{}) == shares.end(),
+		    "lifeSupport.recyclerShares", "must ascend, each above 0 and below 1");
+		for (const std::string &skillName : registry.Names<Core::SkillNode>())
+		{
+			const Core::SkillNode &skill = *registry.Find<Core::SkillNode>(skillName);
+			checker.Require(
+			    skill.targetEffectID != "AlgaeRecycler" ||
+			        std::cmp_less_equal(skill.maxTiers, shares.size()),
+			    "lifeSupport.recyclerShares",
+			    std::format("has no share for every tier of '{}'", skill.skillId));
+		}
 		for (const auto &[itemId, unit, field] :
 		     {std::tuple{
 		          tuning.lifeSupport.oxygenItemId, Core::TradeUnit::Kilogram,
@@ -2332,10 +2346,14 @@ ContentSet Build(
 	{
 		ShipClassSpec &hull = content.hulls.emplace_back(*pHull);
 		if (hull.oxygenBank)
+		{
+			const OxygenTankDefinition &tank =
+			    *FindAuthored(registry, hull.oxygenBank->tankId, &OxygenTankDefinition::tankId);
 			hull.oxygenTanks = TanksOf(
-			    hull.occupants.value_or(0), *hull.oxygenBank,
-			    *FindAuthored(registry, hull.oxygenBank->tankId, &OxygenTankDefinition::tankId),
+			    hull.occupants.value_or(0), *hull.oxygenBank, tank,
 			    content.tuning.lifeSupport.oxygenKilogramsPerOccupantDay);
+			hull.oxygenTankMass = tank.dryMass;
+		}
 	}
 	for (const OfferDefinition *pOffer : All<OfferDefinition>(registry))
 		content.offers.push_back(*pOffer);

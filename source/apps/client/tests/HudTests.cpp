@@ -132,6 +132,15 @@ TEST_CASE("A ship's stores are told by what is left, and its shields only where 
 	CHECK_FALSE(readout.oxygenLow);
 	CHECK_FALSE(readout.shielded);
 
+	// A recycler makes the same oxygen last longer.
+	content.gameMode.skills.emplace_back();
+	content.gameMode.skills.back().skillId = "SkillRecycler";
+	content.gameMode.skills.back().targetEffectID = "AlgaeRecycler";
+	content.tuning.lifeSupport.recyclerShares = {0.5};
+	ship.systems = {{"SkillRecycler", 1}};
+	CHECK(read().oxygenDays == doctest::Approx(20.0));
+	ship.systems.clear();
+
 	ship.hullId = "HullShielded";
 	ship.lifeSupport.tanks = {6.0};
 	readout = read();

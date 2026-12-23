@@ -85,6 +85,10 @@ from its tanks, first to last, and the same occupant-days from its cartridges, f
 never draws more than is left, so an empty tank or cartridge stays at 0. Running out has no
 consequence yet. A hull with no occupants uses nothing.
 
+Two [upgrades](companies.md#upgrades) change this ([D-202](decision-ledger.md#d-202)). An algae recycler
+takes its tier's share (`lifeSupport.recyclerShares`) off both draws. Life Support lengthens the hull's
+oxygen bank, 15 days a tier, in more tanks of the hull's type, which arrive empty.
+
 Provisioning a player (`Company::Provision`, in [companies](companies.md)) gives the starter
 every tank full and every cartridge fresh, once, connected at the
 [starter venue](glossary.md#starter-venue). It is refused `NoServiceFree` when the starter venue
@@ -573,8 +577,6 @@ const auto set = [&hosted](const Actor &actor, std::string venueId, const World:
 - The station's own oxygen is not modelled: a connection draws on nothing, and stations have no
   outages.
 - Running out of oxygen or scrubbing has no consequence yet.
-- Algae oxygen recycling, a ship upgrade that slows the draw: [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md), in the
-  [ships plan](ships-plan.md).
 - Consignment storage fees ([D-171](decision-ledger.md#d-171)) are charged to the owner's account by the economy, not as a lot's charges; tolls
   with gates, [L10](kanban/03-done/space/p2-ft-l10-a-fixed-gate-pair.md), and moongates, [L35](kanban/03-done/space/p3-ft-l35-moongates.md).
 - Bookings: one at a time a ship, for docking alone; storage, refuelling and repairs are candidate

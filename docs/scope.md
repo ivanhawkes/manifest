@@ -106,7 +106,7 @@ How: [companies, ships and cargo](companies.md), [stations](stations.md),
 | Travel by [torch](glossary.md#torch), fuel and cruise profiles | In | |
 | Drives past the torch | Built, [W22a and W22b](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md) | The torch, the hauler fusion drive and the pulse drive ([travel](travel.md)) |
 | Modular oxygen banks for larger hulls | Built, [L07](kanban/03-done/ships-and-drives/p2-ft-l07-modular-oxygen-banks-larger-hulls.md) | [Ships plan](ships-plan.md#modular-oxygen-banks) |
-| Algae oxygen recycling | Planned, [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) | [Ships plan](ships-plan.md) |
+| Algae oxygen recycling | In, [L34](kanban/03-done/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) | [Ships plan](ships-plan.md) |
 | Station appearance: cultures, corporate colours and logos | Planned, [L63](kanban/01-to-do/graphical-client/p9-ft-l63-stations-branding.md) | Detailed visual design waits for the graphical client |
 | Raiders | In | A chance of losing cargo on a cruise, with no combat ([D-195](decision-ledger.md#d-195)) |
 | Combat and piracy | Deferred | Not designed; the first loop is trade and development |

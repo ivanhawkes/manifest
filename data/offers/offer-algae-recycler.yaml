@@ -1,0 +1,10 @@
+# A tier of the algae recycler, which supplies a share of the occupants' oxygen and scrubbing
+# (lifeSupport.recyclerShares), for a company's own ship, bought while it is docked, once its Life Support
+# is fitted (D-106, D-202). The price is a best guess, under half the cargo holds'. A record of
+# Manifest.Offer.
+version: 1
+offerId: OfferAlgaeRecycler
+skillId: SkillShipAlgaeRecycler
+target: Ship
+cost: 12000
+maxTier: 3

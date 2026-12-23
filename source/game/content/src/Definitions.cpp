@@ -257,7 +257,8 @@ void RegisterTypes()
 		    .Field<&LifeSupportTuning::oxygenItemId>("oxygenItemId", kDefined)
 		    .Field<&LifeSupportTuning::cartridgeItemId>("cartridgeItemId", kDefined)
 		    .Field<&LifeSupportTuning::exchangeSeconds>("exchangeSeconds", kDefined)
-		    .Field<&LifeSupportTuning::exchangeFee>("exchangeFee", kDefined);
+		    .Field<&LifeSupportTuning::exchangeFee>("exchangeFee", kDefined)
+		    .Field<&LifeSupportTuning::recyclerShares>("recyclerShares", kDefined);
 		RegisterType<FuelTuning>("Manifest.FuelTuning")
 		    .Field<&FuelTuning::tankTonnesPerTonne>("tankTonnesPerTonne", kDefined)
 		    .Field<&FuelTuning::occupantKilograms>("occupantKilograms", kDefined)

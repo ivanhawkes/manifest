@@ -290,7 +290,9 @@ TEST_CASE("the_hulls_carry_their_selected_values_and_leave_the_rest_unset")
 	CHECK(starter.oxygenTanks == std::vector<double>{10.0, 10.0, 10.0});
 	CHECK(starter.scrubberCartridges == 1);
 	CHECK(starter.pelletMagazine == 12.5);
-	CHECK(starter.fitableEffects == std::vector<std::string>{"CargoHolds", "FuelBunkers"});
+	CHECK(
+	    starter.fitableEffects ==
+	    std::vector<std::string>{"CargoHolds", "FuelBunkers", "LifeSupport", "AlgaeRecycler"});
 	CHECK(starter.mass == 20000.0);
 
 	const ShipClassSpec &freighter = find("HullFreighterMedium");
@@ -705,15 +707,15 @@ TEST_CASE("the_ship_systems_are_worth_the_trip")
 	const Manifest::Core::GameModeNode manifest = LoadGameMode("manifest");
 
 	const std::vector<std::string> shipSystems = {
-	    "SkillShipShieldsFront",    "SkillShipShieldsSide",        "SkillShipShieldsRear",
-	    "SkillShipGunsFront",       "SkillShipGunsRear",           "SkillShipLasersFront",
-	    "SkillShipLasersRear",      "SkillShipNavigationComputer", "SkillShipTraderAI",
-	    "SkillShipEngineThrust",    "SkillShipManoeuvringJets",    "SkillShipAttitudeControl",
-	    "SkillShipSensorLongRange", "SkillShipSensorFireControl",  "SkillShipSensorCommercial",
-	    "SkillShipCargoHolds",      "SkillShipFuelBunkers",        "SkillShipSalvageRig",
-	    "SkillShipLifeSupport",     "SkillShipStealthCoating",     "SkillShipEmissionsControl",
-	    "SkillShipCountermeasures", "SkillShipCrewTraining",       "SkillShipDamageControl",
-	    "SkillShipSparesLockers",
+	    "SkillShipShieldsFront",     "SkillShipShieldsSide",        "SkillShipShieldsRear",
+	    "SkillShipGunsFront",        "SkillShipGunsRear",           "SkillShipLasersFront",
+	    "SkillShipLasersRear",       "SkillShipNavigationComputer", "SkillShipTraderAI",
+	    "SkillShipEngineThrust",     "SkillShipManoeuvringJets",    "SkillShipAttitudeControl",
+	    "SkillShipSensorLongRange",  "SkillShipSensorFireControl",  "SkillShipSensorCommercial",
+	    "SkillShipCargoHolds",       "SkillShipFuelBunkers",        "SkillShipSalvageRig",
+	    "SkillShipLifeSupport",      "SkillShipAlgaeRecycler",      "SkillShipStealthCoating",
+	    "SkillShipEmissionsControl", "SkillShipCountermeasures",    "SkillShipCrewTraining",
+	    "SkillShipDamageControl",    "SkillShipSparesLockers",
 	};
 
 	std::map<std::string, Manifest::Core::SkillNode> ship;

@@ -75,7 +75,7 @@ hull-base:
   # three 10 kg cylinders and one scrubber cartridge, provisioned once with every tank full and a fresh
   # cartridge; a loaded skiff's 20 t; 4 t of reaction mass tanks and a 12.5 kg pellet magazine, a
   # tote, provisioned full once (D-107, D-108); and slots for cargo holds, its company's first upgrade
-  # (D-096), and fuel bunkers.
+  # (D-096), fuel bunkers, life support and an algae recycler.
   - hull:
       hullId: HullLoneTraderStarter
       className: Lone-trader starter
@@ -83,7 +83,7 @@ hull-base:
       baseStats:
         CargoVolume: 160
         FuelCapacity: 4
-      fitableEffects: [CargoHolds, FuelBunkers]
+      fitableEffects: [CargoHolds, FuelBunkers, LifeSupport, AlgaeRecycler]
       occupants: 1
       oxygenBank: {tankId: TankOxygenCylinder, endurance: 30}
       scrubberCartridges: 1
@@ -103,7 +103,7 @@ hull-base:
       baseStats:
         CargoVolume: 4000
         FuelCapacity: 400
-      fitableEffects: [CargoHolds, FuelBunkers]
+      fitableEffects: [CargoHolds, FuelBunkers, LifeSupport, AlgaeRecycler]
       occupants: 4
       oxygenBank: {tankId: TankOxygenStandard, endurance: 100}
       scrubberCartridges: 2
@@ -123,7 +123,7 @@ hull-base:
       description: A bulk carrier of tens of thousands of tonnes, driven by bombs behind a pusher plate
       baseStats:
         CargoVolume: 160000
-      fitableEffects: [CargoHolds]
+      fitableEffects: [CargoHolds, LifeSupport, AlgaeRecycler]
       occupants: 12
       oxygenBank: {tankId: TankOxygenStandard, endurance: 100}
       scrubberCartridges: 30

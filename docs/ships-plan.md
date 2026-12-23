@@ -194,7 +194,7 @@ design of the hauler (`HullHauler`), as the medium freighter is of the freighter
 | `pelletMagazine` | 2,500,000 kg, 25,000 pulse units, outside the hold |
 | `occupants` | 12 |
 | `oxygenBank`, `scrubberCartridges` | 100 days of oxygen, six standard tanks of 200 kg, and 30 cartridges, 75 days for the crew |
-| `fitableEffects` | `CargoHolds` |
+| `fitableEffects` | `CargoHolds`, `LifeSupport`, `AlgaeRecycler` |
 | `driveId` | `DrivePulse` |
 
 It has its dock hull and power-law cruise drive in `data/docks/` as every hull has, and the
@@ -448,22 +448,13 @@ without losing the source's stock: met 2026-12-12 (`company`, `data`, `content`)
 
 ## Algae oxygen recycling
 
-Queued as [L34](kanban/01-to-do/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md) ([D-106](decision-ledger.md#d-106)). An algae
-photobioreactor turns the occupants' exhaled carbon dioxide back into oxygen, so a ship reaches
-farther on the same tanks. It supplements the tanks and the cartridge; it never replaces them, since
-it covers only part of the need and can fail.
-
-- **Bought** as other ship upgrades are: an offer of a new [skill node](glossary.md#skill-node),
-  fitted to the ship ([D-096](decision-ledger.md#d-096); see [upgrades](companies.md#upgrades)),
-  requiring the Life Support node (`SkillShipLifeSupport` in `data/skill-tree/spaceship.yaml`).
-- **Tiers.** Each supplies a share of the ship's daily oxygen requirement. The tanks are drawn that
-  much more slowly and, since the algae take up the matching carbon dioxide, so is the cartridge.
-- **Never more than the use.** It adds no oxygen past what the occupants breathe, and nothing while
-  the ship is connected to a station's life support.
-
-The draw it changes is `lifeSupport.oxygenKilogramsPerOccupantDay` and
-`lifeSupport.cartridgeOccupantDays` in `balance.yaml`, taken by the life-support system each
-step:
+Built by [L34](kanban/03-done/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md)
+([D-106](decision-ledger.md#d-106), [D-202](decision-ledger.md#d-202)). An algae photobioreactor turns the
+occupants' exhaled carbon dioxide back into oxygen, so a ship reaches farther on the same tanks. It
+supplements the tanks and the cartridge and never replaces them: each tier supplies a share of the
+occupants' daily need (`lifeSupport.recyclerShares`), the rest is drawn from the ship's own, and nothing
+while the ship is connected to a station. It and Life Support are bought as
+[upgrades](companies.md#upgrades).
 
 ```mermaid
 flowchart LR
@@ -472,19 +463,7 @@ flowchart LR
     N --> C["Cartridge, less the same share"]
 ```
 
-Two things the build must settle with the code as it is:
-
-- The starter has slots only for `CargoHolds` and `FuelBunkers`, so it needs one for the recycler.
-- The existing Life Support node's effect adds `LifeSupportDays`, a stat of the
-  [sandbox](glossary.md#sandbox) that the hosted world's life support does not read.
-
-**Open**, to settle before L34 is planned: the tiers' shares (starting points about 25%, 40% and
-50%), the cost (against the cargo holds' 27,000 credits, `data/offers/offer-cargo-holds.yaml`),
-any power ([L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md)), mass or volume it takes, and whether its culture must be
-bought and replaced.
-
-**Done when** a ship with the recycler reaches farther on the same tanks, alike through the
-fast-forward and a save.
+Not built: any power, mass or volume it takes, and a culture to be bought and replaced.
 
 ## The compact ship
 

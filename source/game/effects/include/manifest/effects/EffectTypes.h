@@ -78,6 +78,9 @@ enum class EffectStat
 	DamageControl,
 	SparesCapacity,
 
+	// The tier of the algae recycler fitted: its share of the oxygen is content's, not a sum a tier.
+	AlgaeRecycler,
+
 	// The yards: what they build, fit and refit, and the hulls they can put together.
 	YardDockThroughput,
 	YardFitSlots,
@@ -174,6 +177,7 @@ inline constexpr std::array kStatTable{
     StatInfo{EffectStat::CrewTraining, "CrewTraining", "Crew Training", "x", EffectDomain::Ship},
     StatInfo{EffectStat::DamageControl, "DamageControl", "Damage Control", "x", EffectDomain::Ship},
     StatInfo{EffectStat::SparesCapacity, "SparesCapacity", "Spares Lockers", "x", EffectDomain::Ship},
+    StatInfo{EffectStat::AlgaeRecycler, "AlgaeRecycler", "Algae Recycler", "tier", EffectDomain::Ship},
 
     StatInfo{
         EffectStat::YardDockThroughput, "YardDockThroughput", "Drydock Throughput", "hull/tick",

@@ -81,6 +81,7 @@ skills:
   - skillId: SkillShipFuelBunkers
   - skillId: SkillShipSalvageRig
   - skillId: SkillShipLifeSupport
+  - skillId: SkillShipAlgaeRecycler
   - skillId: SkillShipStealthCoating
   - skillId: SkillShipEmissionsControl
   - skillId: SkillShipCountermeasures

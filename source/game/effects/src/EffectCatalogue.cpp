@@ -77,6 +77,7 @@ std::vector<EffectDefinition> ShipEffectDefinitions()
 	    MakeEffect("FuelBunkers", ship, {Add(EffectStat::FuelCapacity, 18.0)}),
 	    MakeEffect("SalvageRig", ship, {Add(EffectStat::SalvageCapacity, 10.0)}),
 	    MakeEffect("LifeSupport", ship, {Add(EffectStat::LifeSupportDays, 15.0)}),
+	    MakeEffect("AlgaeRecycler", ship, {Add(EffectStat::AlgaeRecycler, 1.0)}),
 	    MakeEffect("StealthCoating", ship, {Add(EffectStat::StealthRating, 0.15)}),
 	    MakeEffect("EmissionsControl", ship, {Add(EffectStat::EmissionsControl, 0.12)}),
 	    MakeEffect("Countermeasures", ship, {Add(EffectStat::Countermeasures, 0.12)}),

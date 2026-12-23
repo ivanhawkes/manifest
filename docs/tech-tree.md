@@ -1,7 +1,7 @@
 # The tech tree
 
-The [skill tree](sandbox.md#the-skill-tree) drawn out: 85 nodes, of which 14 are ages, 17 crafts and
-54 everything else. The data is `data/skill-tree/`, and these charts are drawn from it by hand, so a
+The [skill tree](sandbox.md#the-skill-tree) drawn out: 86 nodes, of which 14 are ages, 17 crafts and
+55 everything else. The data is `data/skill-tree/`, and these charts are drawn from it by hand, so a
 change there is a change here.
 
 An arrow runs from what is needed to what needs it, at tier 1 unless it says otherwise. A dashed box
@@ -132,6 +132,7 @@ flowchart LR
         SkillShipFuelBunkers["Fuel Bunkers"]
         SkillShipSalvageRig["Salvage Rig"]
         SkillShipLifeSupport["Life Support"]
+        SkillShipAlgaeRecycler["Algae Recycler"]
         SkillShipCrewTraining["Crew Training"]
         SkillShipDamageControl["Damage Control"]
         SkillShipSparesLockers["Spares Lockers"]
@@ -149,7 +150,7 @@ flowchart LR
     SkillShipEngineThrust --> SkillShipManoeuvringJets
     SkillShipManoeuvringJets --> SkillShipAttitudeControl
     SkillShipCargoHolds --> SkillShipSalvageRig
-    SkillShipCrewTraining --> SkillShipLifeSupport
+    SkillShipLifeSupport --> SkillShipAlgaeRecycler
     SkillShipCrewTraining --> SkillShipDamageControl
     SkillShipDamageControl --> SkillShipSparesLockers
 ```
