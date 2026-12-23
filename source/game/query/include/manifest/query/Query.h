@@ -9,6 +9,7 @@
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/command/Request.h>
+#include <manifest/travel/Travel.h>
 #include <manifest/world/Identities.h>
 #include <manifest/world/State.h>
 
@@ -395,6 +396,10 @@ struct Snapshot
 	// Every stargate expedition, by ID (L09).
 	std::vector<ExpeditionView> expeditions{};
 
+	// The venues the actor's first ship could travel to, for a viewer that asks (TripQuotes); none
+	// otherwise.
+	std::vector<Travel::Trip> trips{};
+
 	bool operator==(const Snapshot &) const = default;
 };
 
@@ -405,6 +410,45 @@ struct Snapshot
 Snapshot Observe(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities,
     const Command::Actor &actor, std::string_view watched = {});
+
+// A burn a viewer asks trips be quoted at (Travel::Travel's thrust and acceleration).
+struct Burn
+{
+	std::uint32_t thrustBps{Travel::kFullThrustBps};
+	std::uint32_t accelerationMilliG{Travel::kMilliGPerG};
+
+	bool operator==(const Burn &) const = default;
+};
+
+// One viewer's trips (Travel::Trips), put in its snapshots while it asks for them. Each settles a
+// course, so they are kept and quoted again once a second of the world's, or when the burn, the ship,
+// where it is docked, its journey's start or end, its fuel or its company's credits change.
+class TripQuotes
+{
+  public:
+	// The snapshot is the actor's, just observed; with no burn it is left with none and what was kept
+	// is dropped.
+	void Add(
+	    Snapshot &snapshot, const Jettison::Sim::SimWorld &world, const World::Identities &identities,
+	    const Travel::Fleet &fleet, const Command::Actor &actor, const std::optional<Burn> &burn);
+
+  private:
+	struct Key
+	{
+		Burn burn;
+		std::string shipId;
+		std::string dockedAt;
+		bool underWay{false};
+		World::Fuel fuel{};
+		std::int64_t credits{0};
+
+		bool operator==(const Key &) const = default;
+	};
+
+	std::optional<Key> m_key;
+	std::uint64_t m_quotedAt{0};
+	std::vector<Travel::Trip> m_trips;
+};
 
 // The company's available totes of the item at the venue, 0 where it holds none.
 std::uint64_t Held(const CompanyView &company, std::string_view venueId, std::string_view itemId);

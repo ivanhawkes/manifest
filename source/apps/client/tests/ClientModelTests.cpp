@@ -118,7 +118,10 @@ TEST_CASE(
 	CHECK(view.ships.front().dockedAt == "VenueKaupangr");
 	CHECK(view.venueId == "VenueKaupangr");
 	const auto knows = [&view](std::string_view venue)
-	{ return std::ranges::find(view.destinations, venue) != view.destinations.end(); };
+	{
+		return std::ranges::find(view.reports, venue, &Manifest::Client::ReportRow::venueId) !=
+		       view.reports.end();
+	};
 	CHECK(knows("VenueBreidablik"));
 	CHECK_FALSE(knows("VenueKaupangr"));
 	const std::int64_t starting = view.credits;
@@ -554,7 +557,6 @@ TEST_CASE("The client's model buys another market's report at the price its scre
 	};
 
 	// Every venue but the one the ship is docked at, which it reads live.
-	CHECK(view.reports.size() == view.destinations.size());
 	CHECK_FALSE(
 	    std::ranges::any_of(
 	        view.reports,

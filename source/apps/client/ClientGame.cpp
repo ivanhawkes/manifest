@@ -148,6 +148,22 @@ constexpr double kArrowApart = 28.0;
 constexpr float kPercent = 100.0f;
 
 
+// Why a venue cannot be travelled to, by Manifest.Command.Result's name: the status line's words but
+// for those a route needs its own of.
+std::string RefusalKey(std::string_view refusal)
+{
+	using enum Command::Result;
+	for (const auto &[result, pKey] :
+	     {std::pair{InvalidQuantity, "manifest.travel.tooHard"},
+	      std::pair{InsufficientStock, "manifest.travel.noSupplies"},
+	      std::pair{NotAuthorised, "manifest.travel.denied"},
+	      std::pair{Closed, "manifest.travel.gateOut"}})
+		if (refusal == Jettison::Reflect::EnumName(result))
+			return pKey;
+	return std::format("manifest.result.{}", refusal);
+}
+
+
 // The status line's words for why the connection ended.
 std::string_view ClosedKey(Jettison::Net::Reason reason)
 {
@@ -300,6 +316,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pUi = &ui;
 	m_pData = &ui.CreateDataModel("manifest");
 	m_pData->Bind("screen", &m_screen);
+	m_pData->Bind("marketTab", &m_marketTab);
 	m_pData->Bind("picker", &m_servers);
 	m_pData->Bind("helm", &m_helm);
 	m_pData->Bind("hud", &m_hud);
@@ -330,6 +347,13 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 		    });
 	};
 	data.BindEvent("show", [this](Arguments arguments) { Show(Text(arguments)); });
+	data.BindEvent(
+	    "showTab",
+	    [this](Arguments arguments)
+	    {
+		    m_marketTab = Text(arguments);
+		    m_pData->Changed("marketTab");
+	    });
 	data.BindEvent(
 	    "type",
 	    [this](Arguments arguments)
@@ -1135,6 +1159,7 @@ void ClientGame::Present()
 	if (!m_model || m_pUi == nullptr)
 		return;
 	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
+	m_model->WatchRoutes(m_shown == kTravel);
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
 	{
@@ -1145,6 +1170,10 @@ void ClientGame::Present()
 		if (const auto typed = m_denyIds.find(venue.venueId); typed != m_denyIds.end())
 			venue.denyId = typed->second;
 	const Jettison::Ui::StringTable &strings = m_pUi->Strings();
+	for (RouteGroup &group : screen.routes)
+		for (RouteRow &route : group.venues)
+			if (!route.refusal.empty())
+				route.reason = strings.Text(RefusalKey(route.refusal));
 	if (const std::optional<std::string> refused = m_model->Refused())
 		screen.status = strings.Format("manifest.closed.content", *refused);
 	else if (m_model->Reconnecting())

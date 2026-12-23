@@ -319,8 +319,33 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 
 	// A journey begun shows the flight panel beside the screen.
 	game.Show(ClientGame::kTravel);
-	ui.Update(0.0);
-	REQUIRE(game.Press("travel-0"));
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle travel = game.Document(ClientGame::kTravel);
+	const std::vector<Manifest::Client::RouteGroup> &routes = game.Model()->View().routes;
+	REQUIRE(routes.size() == 2);
+	CHECK(routes[0].planet == "Phestos");
+	CHECK(routes[0].reach == "Planet");
+	CHECK(routes[0].venues.size() == 5);
+	CHECK(routes[1].planet == "Briseis");
+	CHECK(routes[1].system == "Alba");
+	CHECK(routes[1].reach == "System");
+	CHECK(routes[1].venues.size() == 6);
+
+	// With its tanks dry and its company broke, no venue can be gone to, each saying why.
+	const Manifest::World::Fuel full =
+	    registry.get<Manifest::World::Fuel>(registry.view<Manifest::World::Fuel>().front());
+	auto &fuel = registry.get<Manifest::World::Fuel>(registry.view<Manifest::World::Fuel>().front());
+	fuel = {};
+	auto &refuel = registry.emplace_or_replace<Manifest::World::Refuel>(
+	    registry.view<Manifest::World::Fuel>().front(), false);
+	redraw();
+	CHECK(ui.ElementText(travel, "refused-1-0") == "Not enough fuel for that burn.");
+	CHECK_FALSE(game.Press("travel-1-0"));
+	fuel = full;
+	refuel.enabled = true;
+	redraw();
+	REQUIRE(game.Press("travel-1-0"));
 	session->World().Step();
 	game.Model()->Refresh();
 	game.Present();
@@ -562,6 +587,8 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 	game.Show(ClientGame::kMarket);
 	redraw();
 	redraw();
+	REQUIRE(game.Press("tab-tenders"));
+	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	const auto &view = game.Model()->View();
 	REQUIRE(view.tenders.size() == 2);
@@ -790,6 +817,8 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 	redraw();
 	game.Show(ClientGame::kMarket);
 	redraw();
+	REQUIRE(game.Press("tab-reports"));
+	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	const auto &reports = game.Model()->View().reports;
 	const auto at =
@@ -878,6 +907,8 @@ TEST_CASE("The market screen buys a receipt another player offers there, and col
 	game.Show(ClientGame::kMarket);
 	redraw();
 	redraw();
+	REQUIRE(game.Press("tab-receipts"));
+	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	CHECK(ui.ElementText(market, "receipt-0") == "ItemFurs");
 	CHECK(ui.ElementText(market, "receipt-price-0").find("credits") != std::string::npos);
@@ -955,6 +986,8 @@ TEST_CASE("The market screen offers, accepts and delivers forward contracts")
 	beaDoes(bea.Provision("Bea", "Bea Co", "Wren"));
 	game.Show(ClientGame::kMarket);
 	redraw();
+	redraw();
+	REQUIRE(game.Press("tab-forwards"));
 	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	const auto &view = game.Model()->View();
@@ -1063,6 +1096,8 @@ TEST_CASE("The market screen borrows against a receipt and lends to another play
 	queued(game.Model()->IssueReceipt("ItemFurs"));
 	game.Show(ClientGame::kMarket);
 	redraw();
+	redraw();
+	REQUIRE(game.Press("tab-receipts"));
 	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	const auto &view = game.Model()->View();
@@ -1173,6 +1208,8 @@ TEST_CASE("The market screen bids for goods seized from another player")
 	beaDoes(bea.IssueReceipt("ItemFurs"));
 	game.Show(ClientGame::kMarket);
 	redraw();
+	redraw();
+	REQUIRE(game.Press("tab-auctions"));
 	redraw();
 	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	const auto &view = game.Model()->View();

@@ -428,6 +428,21 @@ using Buyer = std::function<std::uint64_t(
 Buyer MakeBuyer(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
 
+// What a Buyer would buy now, and for how many credits, nothing bought: none of a licensed item the
+// company may not buy (MayBuy). Throws as Register does.
+struct BuyEstimate
+{
+	std::uint64_t totes{0};
+	std::int64_t credits{0};
+};
+
+using BuyEstimator = std::function<BuyEstimate(
+    const Jettison::Sim::SimWorld &, const std::string &companyId, const std::string &venueId,
+    const std::string &itemId, std::uint64_t totes, std::int64_t budget)>;
+
+BuyEstimator MakeBuyEstimator(
+    Jettison::Sim::SimWorld &world, World::Identities &identities, const Content::ContentSet &content);
+
 // Every broker's requote (D-084), venue by venue in the scenario's order: its resting orders
 // cancelled, then for each good of the venue's market in its order, half the spread either side of
 // the native price, an ask for all it holds and a bid for what its share of its funds covers, an

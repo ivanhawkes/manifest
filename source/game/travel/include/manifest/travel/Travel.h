@@ -409,6 +409,43 @@ Jettison::Sim::Controller ControllerOf(std::string_view companyId);
 entt::entity StationOf(
     const entt::registry &registry, const Content::ContentSet &content, std::string_view venueId);
 
+// What a refuelling would leave in a ship's tanks, and the tonnes it would add to the ship.
+struct Refuelling
+{
+	World::Fuel fuel{};
+	double tonnes{0.0};
+};
+
+// How far off a venue is: about the planet the ship is at, elsewhere in its star system, or in another.
+enum class Reach
+{
+	Planet,
+	System,
+	Beyond
+};
+
+inline constexpr std::size_t kReachCount = 3;
+
+// A venue as a ship would travel to it now (Trips): its star system and planet, the planet empty for
+// one in open space, and how far off it is; what Travel would answer, Succeeded for a journey it would
+// start; the lanes it takes; what is paid as it starts, in whole credits, but for the fuel; the fuel
+// its tanks must hold, and the seconds its cruises and lanes last. The last four as far as they were
+// reckoned before a refusal.
+struct Trip
+{
+	std::string venueId;
+	std::string systemId;
+	std::string planetId;
+	Reach reach{Reach::Planet};
+	Command::Result result{Command::Result::Succeeded};
+	std::uint32_t jumps{0};
+	std::int64_t charges{0};
+	World::Fuel needed{};
+	double seconds{0.0};
+
+	bool operator==(const Trip &) const = default;
+};
+
 // The world's ships in space, as Register attaches them: what provisioning parks a new ship through.
 class Fleet
 {
@@ -482,6 +519,21 @@ class Fleet
 			m_refueller(world, ship, reserve);
 	}
 
+	// What that refuelling would leave aboard, nothing bought. Unset, none.
+	using RefuelEstimate = std::function<Refuelling(
+	    const Jettison::Sim::SimWorld &, entt::entity ship, std::int64_t reserve)>;
+
+	void SetRefuelEstimate(RefuelEstimate estimate)
+	{
+		m_refuelEstimate = std::move(estimate);
+	}
+
+	std::optional<Refuelling> Refuelled(
+	    const Jettison::Sim::SimWorld &world, entt::entity ship, std::int64_t reserve) const
+	{
+		return m_refuelEstimate ? std::optional{m_refuelEstimate(world, ship, reserve)} : std::nullopt;
+	}
+
 	// What an override's revocation does: the company's, which takes the polity's licence from the
 	// company (Company::Revoke). Unset, nothing.
 	using Revoker = std::function<void(
@@ -511,8 +563,17 @@ class Fleet
 	const Space::CruiseTravel &m_cruises;
 	const Content::ContentSet &m_content;
 	Refueller m_refueller;
+	RefuelEstimate m_refuelEstimate;
 	Revoker m_revoker;
 };
+
+// Every open venue but the one where the ship is docked, in the scenario's order, as the actor's Travel
+// of that ship at that burn would find it now, its venue ignored: by the same checks, writing nothing,
+// the refuelling a journey starts with estimated at the venue's asks. None for a ship the world does
+// not have or another company's.
+std::vector<Trip> Trips(
+    const Jettison::Sim::SimWorld &world, const World::Identities &identities, const Fleet &fleet,
+    const Command::Actor &actor, const Travel &burn);
 
 // Attaches Jettison's helm (Ai::Helm::Attach), physics, its spatial index, steering, the docks, the
 // lanes and cruising, as the step's table orders them, and defines the content's pad classes, dock

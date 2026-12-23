@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The market screen (docs/client.md, "Screens"): the player's report of the market where the ship is
-     docked, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
+     docked, in tabs, one shown at a time (marketTab): the goods, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
      ask or sold at the best bid, a good's totes held there consigned at the best ask or given a warehouse
      receipt, and its totes loaded aboard or unloaded ashore; the receipts there, the company's offered at
      their goods' value at the ask, withdrawn or collected, and others' offered there bought; the forward contracts there, offered from a form,
@@ -29,193 +29,209 @@
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
 		</div>
 		<h1>[[manifest.market.title]]</h1>
-		<p data-if="screen.venueId == ''">[[manifest.market.notDocked]]</p>
+		<div id="tabs">
+			<button id="tab-goods" data-class-selected="marketTab == 'goods'" data-event-click="showTab('goods')">[[manifest.market.goods]]</button>
+			<button id="tab-tenders" data-class-selected="marketTab == 'tenders'" data-event-click="showTab('tenders')">[[manifest.market.tenders]] <span data-if="screen.tenders.size > 0">({{screen.tenders.size}})</span></button>
+			<button id="tab-forwards" data-class-selected="marketTab == 'forwards'" data-event-click="showTab('forwards')">[[manifest.market.forwards]] <span data-if="screen.forwards.size > 0">({{screen.forwards.size}})</span></button>
+			<button id="tab-receipts" data-class-selected="marketTab == 'receipts'" data-event-click="showTab('receipts')">[[manifest.market.receiptsAndLoans]] <span data-if="screen.receipts.size > 0">({{screen.receipts.size}})</span></button>
+			<button id="tab-auctions" data-class-selected="marketTab == 'auctions'" data-event-click="showTab('auctions')">[[manifest.market.auctions]] <span data-if="screen.auctions.size > 0">({{screen.auctions.size}})</span></button>
+			<button id="tab-reports" data-class-selected="marketTab == 'reports'" data-event-click="showTab('reports')">[[manifest.market.reports]]</button>
+		</div>
+		<p data-if="screen.venueId == '' && marketTab != 'reports'">[[manifest.market.notDocked]]</p>
 		<div data-if="screen.venueId != ''">
 			<p id="venue">{{screen.venueId}}</p>
-			<h2>[[manifest.market.tenders]]</h2>
-			<p id="no-tenders" data-if="screen.tendersKnown && screen.tenders.size == 0">[[manifest.market.noTenders]]</p>
-			<table data-if="screen.tenders.size > 0">
-				<tr>
-					<td>[[manifest.market.good]]</td>
-					<td></td>
-					<td class="number">[[manifest.market.budget]]</td>
-					<td class="number">[[manifest.market.bidHours]]</td>
-					<td class="number">[[manifest.market.deliveryDays]]</td>
-				</tr>
-				<tr data-for="tender, i : screen.tenders">
-					<td data-attr-id="'tender-' + i">{{tender.itemId}}</td>
-					<td class="number">{{tender.totes}} [[manifest.totes]]</td>
-					<td class="number" data-attr-id="'budget-' + i">{{tender.budget | thousands}}</td>
-					<td class="number">{{tender.hoursLeft}}</td>
-					<td class="number">{{tender.deliveryDays}}</td>
-				</tr>
-			</table>
-			<div data-for="tender, i : screen.tenders">
-				<p>{{tender.itemId}}: [[manifest.market.bidTotal]] <span data-attr-id="'bid-total-' + i">{{tender.bidTotal | thousands}}</span>
-					<button data-attr-id="'bid-total-less-' + i" data-event-click="adjustBid(tender.tenderId, 'total', -1)">-</button><button data-attr-id="'bid-total-more-' + i" data-event-click="adjustBid(tender.tenderId, 'total', 1)">+</button>
-					[[manifest.market.influence]] <span data-attr-id="'bid-influence-' + i">{{tender.bidInfluence | thousands}}</span>
-					<button data-attr-id="'bid-influence-less-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', -1)">-</button><button data-attr-id="'bid-influence-more-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', 1)">+</button>
-					<button data-attr-id="'place-bid-' + i" data-if="!tender.bidPlaced" data-event-click="placeBid(tender.tenderId)">[[manifest.market.placeBid]]</button><button data-attr-id="'replace-bid-' + i" data-if="tender.bidPlaced" data-event-click="placeBid(tender.tenderId)">[[manifest.market.replaceBid]]</button></p>
-				<p data-if="tender.bidPlaced" data-attr-id="'bid-placed-' + i">[[manifest.market.bidPlaced]]</p>
-			</div>
-			<h2>[[manifest.market.goods]]</h2>
-			<p id="consigning">[[manifest.market.consigning]]</p>
-			<table>
-				<tr>
-					<td class="name">[[manifest.market.good]]</td>
-					<td class="number">[[manifest.market.bid]]</td>
-					<td class="number">[[manifest.market.ask]]</td>
-					<td class="number">[[manifest.market.bought]]</td>
-					<td class="number">[[manifest.market.sold]]</td>
-					<td class="number">[[manifest.market.held]]</td>
-					<td class="number">[[manifest.market.aboard]]</td>
-					<td class="trading"></td>
-				</tr>
-				<tr data-for="good, i : screen.goods">
-					<td data-attr-id="'good-' + i">{{good.itemId}}</td>
-					<td class="number" data-attr-id="'bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
-					<td class="number" data-attr-id="'ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
-					<td class="number" data-attr-id="'bought-' + i">{{good.bought}} / {{good.boughtDay}}</td>
-					<td class="number" data-attr-id="'sold-' + i">{{good.sold}} / {{good.soldDay}}</td>
-					<td class="number" data-attr-id="'held-' + i">{{good.held}}</td>
-					<td class="number" data-attr-id="'aboard-' + i">{{good.aboard}}</td>
-					<td>
-						<button data-attr-id="'buy-' + i" data-class-disabled="good.askRaw == 0"
-						        data-event-click="buy(good.itemId)">[[manifest.market.buy]]</button>
-						<button data-attr-id="'sell-' + i" data-class-disabled="good.bidRaw == 0 || good.held == 0"
-						        data-event-click="sell(good.itemId)">[[manifest.market.sell]]</button>
-						<button data-attr-id="'consign-' + i" data-class-disabled="good.askRaw == 0 || good.held == 0"
-						        data-event-click="consign(good.itemId)">[[manifest.market.consign]]</button>
-						<button data-attr-id="'issue-receipt-' + i" data-class-disabled="good.held == 0"
-						        data-event-click="issueReceipt(good.itemId)">[[manifest.market.issueReceipt]]</button>
-						<button data-attr-id="'load-' + i" data-class-disabled="good.held == 0"
-						        data-event-click="load(good.itemId)">[[manifest.market.load]]</button>
-						<button data-attr-id="'unload-' + i" data-class-disabled="good.aboard == 0"
-						        data-event-click="unload(good.itemId)">[[manifest.market.unload]]</button>
-					</td>
-				</tr>
-			</table>
-			<h2>[[manifest.market.receipts]]</h2>
-			<p id="receipting">[[manifest.market.receipting]]</p>
-			<table data-if="screen.receipts.size > 0">
-				<tr data-for="receipt, i : screen.receipts">
-					<td data-attr-id="'receipt-' + i">{{receipt.itemId}}</td>
-					<td class="number">{{receipt.totes}} [[manifest.totes]]</td>
-					<td class="number" data-attr-id="'receipt-price-' + i"><span data-if="receipt.price > 0">[[manifest.market.receiptOffered]]</span></td>
-					<td>
-						<button data-attr-id="'offer-receipt-' + i" data-if="receipt.own && !receipt.pledged && receipt.price == 0" data-class-disabled="receipt.value == 0"
-						        data-event-click="offerReceipt(receipt.receiptId)">[[manifest.market.offerReceipt]]</button>
-						<button data-attr-id="'withdraw-receipt-' + i" data-if="receipt.own && receipt.price > 0"
-						        data-event-click="withdrawReceipt(receipt.receiptId)">[[manifest.market.withdrawReceipt]]</button>
-						<button data-attr-id="'collect-receipt-' + i" data-if="receipt.own && !receipt.pledged"
-						        data-event-click="collectReceipt(receipt.receiptId)">[[manifest.market.collectReceipt]]</button>
-						<button data-attr-id="'ask-loan-' + i" data-if="receipt.own && !receipt.pledged"
-						        data-event-click="askLoan(receipt.receiptId)">[[manifest.market.askLoan]]</button>
-						<button data-attr-id="'buy-receipt-' + i" data-if="!receipt.own"
-						        data-event-click="buyReceipt(receipt.receiptId)">[[manifest.market.buyReceipt]]</button>
-					</td>
-				</tr>
-			</table>
-			<h2>[[manifest.market.forwards]]</h2>
-			<p id="forwarding">[[manifest.market.forwarding]]</p>
-			<table data-if="screen.forwards.size > 0">
-				<tr data-for="forward, i : screen.forwards">
-					<td data-attr-id="'forward-' + i">{{forward.itemId}}</td>
-					<td class="number">{{forward.totes}} [[manifest.totes]]</td>
-					<td class="number" data-attr-id="'forward-price-' + i">[[manifest.market.forwardTerms]]</td>
-					<td data-attr-id="'forward-state-' + i"><span data-if="!forward.accepted && forward.offersSale">[[manifest.market.forwardSale]]</span><span data-if="!forward.accepted && !forward.offersSale">[[manifest.market.forwardWanted]]</span><span data-if="forward.accepted && forward.selling">[[manifest.market.forwardToDeliver]]</span><span data-if="forward.accepted && !forward.selling">[[manifest.market.forwardToPay]]</span></td>
-					<td>
-						<button data-attr-id="'accept-forward-' + i" data-if="!forward.own"
-						        data-event-click="acceptForward(forward.forwardId)">[[manifest.market.acceptForward]]</button>
-						<button data-attr-id="'withdraw-forward-' + i" data-if="forward.own && !forward.accepted"
-						        data-event-click="withdrawForward(forward.forwardId)">[[manifest.market.withdrawReceipt]]</button>
-						<button data-attr-id="'deliver-forward-' + i" data-if="forward.selling && forward.accepted" data-class-disabled="forward.receiptId == ''"
-						        data-event-click="deliverForward(forward.forwardId)">[[manifest.market.deliverForward]]</button>
-					</td>
-				</tr>
-			</table>
-			<p>[[manifest.market.good]]</p>
-			<input id="forward-item" type="text" data-attr-value="form_forwardItem" data-event-change="type('forwardItem', ev.value)"/>
-			<p>[[manifest.market.forwardTotes]]</p>
-			<input id="forward-totes" type="text" data-attr-value="form_forwardTotes" data-event-change="type('forwardTotes', ev.value)"/>
-			<p>[[manifest.market.forwardPrice]]</p>
-			<input id="forward-price" type="text" data-attr-value="form_forwardPrice" data-event-change="type('forwardPrice', ev.value)"/>
-			<p>[[manifest.market.forwardDays]]</p>
-			<input id="forward-days" type="text" data-attr-value="form_forwardDays" data-event-change="type('forwardDays', ev.value)"/>
-			<p><button id="offer-forward-sale" data-event-click="offerForward(true)">[[manifest.market.offerForwardSale]]</button>
-				<button id="offer-forward-purchase" data-event-click="offerForward(false)">[[manifest.market.offerForwardPurchase]]</button></p>
-			<h2>[[manifest.market.loans]]</h2>
-			<p id="lending">[[manifest.market.lending]]</p>
-			<table data-if="screen.loans.size > 0">
-				<tr data-for="loan, i : screen.loans">
-					<td data-attr-id="'loan-' + i">{{loan.itemId}}</td>
-					<td class="number">{{loan.totes}} [[manifest.totes]]<span data-if="loan.value > 0">, [[manifest.market.loanWorth]]</span></td>
-					<td class="number" data-attr-id="'loan-terms-' + i">[[manifest.market.loanTerms]]</td>
-					<td data-attr-id="'loan-state-' + i"><span data-if="!loan.lent">[[manifest.market.loanAsked]]</span><span data-if="loan.lent">[[manifest.market.loanDue]]</span></td>
-					<td>
-						<button data-attr-id="'grant-loan-' + i" data-if="!loan.own && !loan.lent"
-						        data-event-click="grantLoan(loan.loanId)">[[manifest.market.grantLoan]]</button>
-						<button data-attr-id="'withdraw-loan-' + i" data-if="loan.own && !loan.lent"
-						        data-event-click="endLoan(loan.loanId)">[[manifest.market.withdrawReceipt]]</button>
-						<button data-attr-id="'repay-loan-' + i" data-if="loan.own && loan.lent"
-						        data-event-click="endLoan(loan.loanId)">[[manifest.market.repayLoan]]</button>
-					</td>
-				</tr>
-			</table>
-			<p>[[manifest.market.loanPrincipal]]</p>
-			<input id="loan-principal" type="text" data-attr-value="form_loanPrincipal" data-event-change="type('loanPrincipal', ev.value)"/>
-			<p>[[manifest.market.loanPercent]]</p>
-			<input id="loan-percent" type="text" data-attr-value="form_loanPercent" data-event-change="type('loanPercent', ev.value)"/>
-			<p>[[manifest.market.loanDays]]</p>
-			<input id="loan-days" type="text" data-attr-value="form_loanDays" data-event-change="type('loanDays', ev.value)"/>
-			<div data-if="screen.auctions.size > 0">
-				<h2>[[manifest.market.auctions]]</h2>
-				<p id="auctioning">[[manifest.market.auctioning]]</p>
+			<div data-if="marketTab == 'goods'">
+				<p id="consigning">[[manifest.market.consigning]]</p>
 				<table>
-					<tr data-for="auction, i : screen.auctions">
-						<td data-attr-id="'auction-' + i">{{auction.itemId}}</td>
-						<td class="number">{{auction.totes}} [[manifest.totes]]</td>
-						<td class="number" data-attr-id="'auction-end-' + i">[[manifest.market.auctionEnds]]</td>
-						<td data-attr-id="'auction-state-' + i"><span data-if="auction.bid == 0">[[manifest.market.auctionNoBid]]</span><span data-if="auction.bid > 0">[[manifest.market.auctionBid]]</span><span data-if="auction.leading"> [[manifest.market.auctionLeading]]</span><span data-if="auction.own"> [[manifest.market.auctionOwn]]</span></td>
-						<td><button data-attr-id="'bid-auction-' + i" data-if="!auction.leading"
-							        data-event-click="bidAuction(auction.auctionId)">[[manifest.market.bidAuction]]</button></td>
+					<tr>
+						<td class="name">[[manifest.market.good]]</td>
+						<td class="number">[[manifest.market.bid]]</td>
+						<td class="number">[[manifest.market.ask]]</td>
+						<td class="number">[[manifest.market.bought]]</td>
+						<td class="number">[[manifest.market.sold]]</td>
+						<td class="number">[[manifest.market.held]]</td>
+						<td class="number">[[manifest.market.aboard]]</td>
+						<td class="trading"></td>
+					</tr>
+					<tr data-for="good, i : screen.goods">
+						<td data-attr-id="'good-' + i">{{good.itemId}}</td>
+						<td class="number" data-attr-id="'bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
+						<td class="number" data-attr-id="'ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
+						<td class="number" data-attr-id="'bought-' + i">{{good.bought}} / {{good.boughtDay}}</td>
+						<td class="number" data-attr-id="'sold-' + i">{{good.sold}} / {{good.soldDay}}</td>
+						<td class="number" data-attr-id="'held-' + i">{{good.held}}</td>
+						<td class="number" data-attr-id="'aboard-' + i">{{good.aboard}}</td>
+						<td>
+							<button data-attr-id="'buy-' + i" data-class-disabled="good.askRaw == 0"
+							        data-event-click="buy(good.itemId)">[[manifest.market.buy]]</button>
+							<button data-attr-id="'sell-' + i" data-class-disabled="good.bidRaw == 0 || good.held == 0"
+							        data-event-click="sell(good.itemId)">[[manifest.market.sell]]</button>
+							<button data-attr-id="'consign-' + i" data-class-disabled="good.askRaw == 0 || good.held == 0"
+							        data-event-click="consign(good.itemId)">[[manifest.market.consign]]</button>
+							<button data-attr-id="'issue-receipt-' + i" data-class-disabled="good.held == 0"
+							        data-event-click="issueReceipt(good.itemId)">[[manifest.market.issueReceipt]]</button>
+							<button data-attr-id="'load-' + i" data-class-disabled="good.held == 0"
+							        data-event-click="load(good.itemId)">[[manifest.market.load]]</button>
+							<button data-attr-id="'unload-' + i" data-class-disabled="good.aboard == 0"
+							        data-event-click="unload(good.itemId)">[[manifest.market.unload]]</button>
+						</td>
 					</tr>
 				</table>
 			</div>
+			<div data-if="marketTab == 'tenders'">
+				<p id="no-tenders" data-if="screen.tendersKnown && screen.tenders.size == 0">[[manifest.market.noTenders]]</p>
+				<table data-if="screen.tenders.size > 0">
+					<tr>
+						<td>[[manifest.market.good]]</td>
+						<td></td>
+						<td class="number">[[manifest.market.budget]]</td>
+						<td class="number">[[manifest.market.bidHours]]</td>
+						<td class="number">[[manifest.market.deliveryDays]]</td>
+					</tr>
+					<tr data-for="tender, i : screen.tenders">
+						<td data-attr-id="'tender-' + i">{{tender.itemId}}</td>
+						<td class="number">{{tender.totes}} [[manifest.totes]]</td>
+						<td class="number" data-attr-id="'budget-' + i">{{tender.budget | thousands}}</td>
+						<td class="number">{{tender.hoursLeft}}</td>
+						<td class="number">{{tender.deliveryDays}}</td>
+					</tr>
+				</table>
+				<div data-for="tender, i : screen.tenders">
+					<p>{{tender.itemId}}: [[manifest.market.bidTotal]] <span data-attr-id="'bid-total-' + i">{{tender.bidTotal | thousands}}</span>
+						<button data-attr-id="'bid-total-less-' + i" data-event-click="adjustBid(tender.tenderId, 'total', -1)">-</button><button data-attr-id="'bid-total-more-' + i" data-event-click="adjustBid(tender.tenderId, 'total', 1)">+</button>
+						[[manifest.market.influence]] <span data-attr-id="'bid-influence-' + i">{{tender.bidInfluence | thousands}}</span>
+						<button data-attr-id="'bid-influence-less-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', -1)">-</button><button data-attr-id="'bid-influence-more-' + i" data-event-click="adjustBid(tender.tenderId, 'influence', 1)">+</button>
+						<button data-attr-id="'place-bid-' + i" data-if="!tender.bidPlaced" data-event-click="placeBid(tender.tenderId)">[[manifest.market.placeBid]]</button><button data-attr-id="'replace-bid-' + i" data-if="tender.bidPlaced" data-event-click="placeBid(tender.tenderId)">[[manifest.market.replaceBid]]</button></p>
+					<p data-if="tender.bidPlaced" data-attr-id="'bid-placed-' + i">[[manifest.market.bidPlaced]]</p>
+				</div>
+			</div>
+			<div data-if="marketTab == 'forwards'">
+				<p id="forwarding">[[manifest.market.forwarding]]</p>
+				<table data-if="screen.forwards.size > 0">
+					<tr data-for="forward, i : screen.forwards">
+						<td data-attr-id="'forward-' + i">{{forward.itemId}}</td>
+						<td class="number">{{forward.totes}} [[manifest.totes]]</td>
+						<td class="number" data-attr-id="'forward-price-' + i">[[manifest.market.forwardTerms]]</td>
+						<td data-attr-id="'forward-state-' + i"><span data-if="!forward.accepted && forward.offersSale">[[manifest.market.forwardSale]]</span><span data-if="!forward.accepted && !forward.offersSale">[[manifest.market.forwardWanted]]</span><span data-if="forward.accepted && forward.selling">[[manifest.market.forwardToDeliver]]</span><span data-if="forward.accepted && !forward.selling">[[manifest.market.forwardToPay]]</span></td>
+						<td>
+							<button data-attr-id="'accept-forward-' + i" data-if="!forward.own"
+							        data-event-click="acceptForward(forward.forwardId)">[[manifest.market.acceptForward]]</button>
+							<button data-attr-id="'withdraw-forward-' + i" data-if="forward.own && !forward.accepted"
+							        data-event-click="withdrawForward(forward.forwardId)">[[manifest.market.withdrawReceipt]]</button>
+							<button data-attr-id="'deliver-forward-' + i" data-if="forward.selling && forward.accepted" data-class-disabled="forward.receiptId == ''"
+							        data-event-click="deliverForward(forward.forwardId)">[[manifest.market.deliverForward]]</button>
+						</td>
+					</tr>
+				</table>
+				<p>[[manifest.market.good]]</p>
+				<input id="forward-item" type="text" data-attr-value="form_forwardItem" data-event-change="type('forwardItem', ev.value)"/>
+				<p>[[manifest.market.forwardTotes]]</p>
+				<input id="forward-totes" type="text" data-attr-value="form_forwardTotes" data-event-change="type('forwardTotes', ev.value)"/>
+				<p>[[manifest.market.forwardPrice]]</p>
+				<input id="forward-price" type="text" data-attr-value="form_forwardPrice" data-event-change="type('forwardPrice', ev.value)"/>
+				<p>[[manifest.market.forwardDays]]</p>
+				<input id="forward-days" type="text" data-attr-value="form_forwardDays" data-event-change="type('forwardDays', ev.value)"/>
+				<p><button id="offer-forward-sale" data-event-click="offerForward(true)">[[manifest.market.offerForwardSale]]</button>
+					<button id="offer-forward-purchase" data-event-click="offerForward(false)">[[manifest.market.offerForwardPurchase]]</button></p>
+			</div>
+			<div data-if="marketTab == 'receipts'">
+				<h2>[[manifest.market.receipts]]</h2>
+				<p id="receipting">[[manifest.market.receipting]]</p>
+				<table data-if="screen.receipts.size > 0">
+					<tr data-for="receipt, i : screen.receipts">
+						<td data-attr-id="'receipt-' + i">{{receipt.itemId}}</td>
+						<td class="number">{{receipt.totes}} [[manifest.totes]]</td>
+						<td class="number" data-attr-id="'receipt-price-' + i"><span data-if="receipt.price > 0">[[manifest.market.receiptOffered]]</span></td>
+						<td>
+							<button data-attr-id="'offer-receipt-' + i" data-if="receipt.own && !receipt.pledged && receipt.price == 0" data-class-disabled="receipt.value == 0"
+							        data-event-click="offerReceipt(receipt.receiptId)">[[manifest.market.offerReceipt]]</button>
+							<button data-attr-id="'withdraw-receipt-' + i" data-if="receipt.own && receipt.price > 0"
+							        data-event-click="withdrawReceipt(receipt.receiptId)">[[manifest.market.withdrawReceipt]]</button>
+							<button data-attr-id="'collect-receipt-' + i" data-if="receipt.own && !receipt.pledged"
+							        data-event-click="collectReceipt(receipt.receiptId)">[[manifest.market.collectReceipt]]</button>
+							<button data-attr-id="'ask-loan-' + i" data-if="receipt.own && !receipt.pledged"
+							        data-event-click="askLoan(receipt.receiptId)">[[manifest.market.askLoan]]</button>
+							<button data-attr-id="'buy-receipt-' + i" data-if="!receipt.own"
+							        data-event-click="buyReceipt(receipt.receiptId)">[[manifest.market.buyReceipt]]</button>
+						</td>
+					</tr>
+				</table>
+				<h2>[[manifest.market.loans]]</h2>
+				<p id="lending">[[manifest.market.lending]]</p>
+				<table data-if="screen.loans.size > 0">
+					<tr data-for="loan, i : screen.loans">
+						<td data-attr-id="'loan-' + i">{{loan.itemId}}</td>
+						<td class="number">{{loan.totes}} [[manifest.totes]]<span data-if="loan.value > 0">, [[manifest.market.loanWorth]]</span></td>
+						<td class="number" data-attr-id="'loan-terms-' + i">[[manifest.market.loanTerms]]</td>
+						<td data-attr-id="'loan-state-' + i"><span data-if="!loan.lent">[[manifest.market.loanAsked]]</span><span data-if="loan.lent">[[manifest.market.loanDue]]</span></td>
+						<td>
+							<button data-attr-id="'grant-loan-' + i" data-if="!loan.own && !loan.lent"
+							        data-event-click="grantLoan(loan.loanId)">[[manifest.market.grantLoan]]</button>
+							<button data-attr-id="'withdraw-loan-' + i" data-if="loan.own && !loan.lent"
+							        data-event-click="endLoan(loan.loanId)">[[manifest.market.withdrawReceipt]]</button>
+							<button data-attr-id="'repay-loan-' + i" data-if="loan.own && loan.lent"
+							        data-event-click="endLoan(loan.loanId)">[[manifest.market.repayLoan]]</button>
+						</td>
+					</tr>
+				</table>
+				<p>[[manifest.market.loanPrincipal]]</p>
+				<input id="loan-principal" type="text" data-attr-value="form_loanPrincipal" data-event-change="type('loanPrincipal', ev.value)"/>
+				<p>[[manifest.market.loanPercent]]</p>
+				<input id="loan-percent" type="text" data-attr-value="form_loanPercent" data-event-change="type('loanPercent', ev.value)"/>
+				<p>[[manifest.market.loanDays]]</p>
+				<input id="loan-days" type="text" data-attr-value="form_loanDays" data-event-change="type('loanDays', ev.value)"/>
+			</div>
+			<div data-if="marketTab == 'auctions'">
+				<p id="no-auctions" data-if="screen.auctions.size == 0">[[manifest.market.noAuctions]]</p>
+				<div data-if="screen.auctions.size > 0">
+					<p id="auctioning">[[manifest.market.auctioning]]</p>
+					<table>
+						<tr data-for="auction, i : screen.auctions">
+							<td data-attr-id="'auction-' + i">{{auction.itemId}}</td>
+							<td class="number">{{auction.totes}} [[manifest.totes]]</td>
+							<td class="number" data-attr-id="'auction-end-' + i">[[manifest.market.auctionEnds]]</td>
+							<td data-attr-id="'auction-state-' + i"><span data-if="auction.bid == 0">[[manifest.market.auctionNoBid]]</span><span data-if="auction.bid > 0">[[manifest.market.auctionBid]]</span><span data-if="auction.leading"> [[manifest.market.auctionLeading]]</span><span data-if="auction.own"> [[manifest.market.auctionOwn]]</span></td>
+							<td><button data-attr-id="'bid-auction-' + i" data-if="!auction.leading"
+								        data-event-click="bidAuction(auction.auctionId)">[[manifest.market.bidAuction]]</button></td>
+						</tr>
+					</table>
+				</div>
+			</div>
 		</div>
-		<h2>[[manifest.market.reports]]</h2>
-		<p id="report-price">[[manifest.market.reportPrice]]</p>
-		<table>
-			<tr data-for="report, i : screen.reports">
-				<td data-attr-id="'report-' + i">{{report.venueId}}</td>
-				<td class="number" data-attr-id="'report-age-' + i">[[manifest.market.reportAge]]</td>
-				<td><span data-if="report.bought" data-attr-id="'report-bought-' + i">[[manifest.market.reportBought]]</span></td>
-				<td><button data-attr-id="'read-report-' + i" data-event-click="readReport(report.venueId)">[[manifest.market.readReport]]</button>
-					<button data-attr-id="'buy-report-' + i" data-event-click="buyReport(report.venueId)">[[manifest.market.buyReport]]</button></td>
-			</tr>
-		</table>
-		<div data-if="screen.readId != ''">
-			<h2 id="read">{{screen.readId}}</h2>
+		<div data-if="marketTab == 'reports'">
+			<p id="report-price">[[manifest.market.reportPrice]]</p>
 			<table>
-				<tr>
-					<td class="name">[[manifest.market.good]]</td>
-					<td class="number">[[manifest.market.bid]]</td>
-					<td class="number">[[manifest.market.ask]]</td>
-					<td class="number">[[manifest.market.bought]]</td>
-					<td class="number">[[manifest.market.sold]]</td>
-					<td class="number">[[manifest.market.held]]</td>
-					<td class="number">[[manifest.market.aboard]]</td>
-				</tr>
-				<tr data-for="good, i : screen.readGoods">
-					<td data-attr-id="'read-good-' + i">{{good.itemId}}</td>
-					<td class="number" data-attr-id="'read-bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
-					<td class="number" data-attr-id="'read-ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
-					<td class="number">{{good.bought}} / {{good.boughtDay}}</td>
-					<td class="number">{{good.sold}} / {{good.soldDay}}</td>
-					<td class="number">{{good.held}}</td>
-					<td class="number">{{good.aboard}}</td>
+				<tr data-for="report, i : screen.reports">
+					<td data-attr-id="'report-' + i">{{report.venueId}}</td>
+					<td class="number" data-attr-id="'report-age-' + i">[[manifest.market.reportAge]]</td>
+					<td><span data-if="report.bought" data-attr-id="'report-bought-' + i">[[manifest.market.reportBought]]</span></td>
+					<td><button data-attr-id="'read-report-' + i" data-event-click="readReport(report.venueId)">[[manifest.market.readReport]]</button>
+						<button data-attr-id="'buy-report-' + i" data-event-click="buyReport(report.venueId)">[[manifest.market.buyReport]]</button></td>
 				</tr>
 			</table>
+			<div data-if="screen.readId != ''">
+				<h2 id="read">{{screen.readId}}</h2>
+				<table>
+					<tr>
+						<td class="name">[[manifest.market.good]]</td>
+						<td class="number">[[manifest.market.bid]]</td>
+						<td class="number">[[manifest.market.ask]]</td>
+						<td class="number">[[manifest.market.bought]]</td>
+						<td class="number">[[manifest.market.sold]]</td>
+						<td class="number">[[manifest.market.held]]</td>
+						<td class="number">[[manifest.market.aboard]]</td>
+					</tr>
+					<tr data-for="good, i : screen.readGoods">
+						<td data-attr-id="'read-good-' + i">{{good.itemId}}</td>
+						<td class="number" data-attr-id="'read-bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
+						<td class="number" data-attr-id="'read-ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
+						<td class="number">{{good.bought}} / {{good.boughtDay}}</td>
+						<td class="number">{{good.sold}} / {{good.soldDay}}</td>
+						<td class="number">{{good.held}}</td>
+						<td class="number">{{good.aboard}}</td>
+					</tr>
+				</table>
+			</div>
 		</div>
 		<p id="clock">[[manifest.clock.dayAndTime]]</p>
 		<p id="status" class="warning">{{screen.status}}</p>

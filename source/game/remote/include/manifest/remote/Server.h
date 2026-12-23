@@ -97,8 +97,10 @@ class Server
 		// Queued here and not yet reported completed, oldest first.
 		std::vector<Pending> pending;
 
-		// The venue its last Watch named.
+		// The venue its last Watch named, and the burn of its trips with them as last quoted.
 		std::string watched;
+		std::optional<Query::Burn> burn;
+		Query::TripQuotes trips;
 
 		// Whether it is the session that steers its actor's ship, and when its next Flight is due.
 		bool steering{false};

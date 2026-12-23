@@ -1016,14 +1016,15 @@ Posted Post(
 }
 
 
-// The resting orders an order on the side would cross at the venue, best price first and then oldest,
-// as Post takes them, those whose expiry has come left out: at most kMaxFills, what one pass settles.
-std::vector<const World::Order *> Makers(
-    entt::registry &registry, const std::string &venueId, const std::string &itemId, Side taker,
+// Of a market's orders, the resting ones an order on the side would cross, best price first and then
+// oldest, as Post takes them, those whose expiry has come left out: at most kMaxFills, what one pass
+// settles.
+std::vector<const World::Order *> Crossed(
+    const entt::registry &registry, std::span<const entt::entity> listing, Side taker,
     std::uint64_t step)
 {
 	std::vector<const World::Order *> makers;
-	for (const entt::entity entity : World::Listing(registry, venueId, itemId))
+	for (const entt::entity entity : listing)
 		if (const auto &resting = registry.get<const World::Order>(entity);
 		    resting.side != taker && Live(resting, step))
 			makers.push_back(&resting);
@@ -1037,6 +1038,30 @@ std::vector<const World::Order *> Makers(
 	    });
 	makers.resize(std::min(makers.size(), kMaxFills));
 	return makers;
+}
+
+
+// The same of the item's market at the venue.
+std::vector<const World::Order *> Makers(
+    entt::registry &registry, const std::string &venueId, const std::string &itemId, Side taker,
+    std::uint64_t step)
+{
+	return Crossed(registry, World::Listing(registry, venueId, itemId), taker, step);
+}
+
+
+// The same of a world only read, whose Books a world just loaded has yet to list.
+std::vector<const World::Order *> Makers(
+    const entt::registry &registry, const std::string &venueId, const std::string &itemId, Side taker,
+    std::uint64_t step)
+{
+	if (registry.ctx().find<World::Books>() != nullptr)
+		return Crossed(registry, World::Listing(registry, venueId, itemId), taker, step);
+	std::vector<entt::entity> listing;
+	for (const auto [entity, order] : registry.view<const World::Order>().each())
+		if (order.venueId == venueId && order.itemId == itemId)
+			listing.push_back(entity);
+	return Crossed(registry, listing, taker, step);
 }
 
 
@@ -1076,16 +1101,16 @@ Walked Walk(
 }
 
 
-std::uint64_t BoughtNow(
-    SimWorld &world, const Rules &rules, const std::string &companyId, const std::string &venueId,
-    const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)
+// What a buy now takes at the asks (Makers) within the budget (Buyer): as many of the totes as they
+// offer, at the least limit that takes them, with what they come to; none for nothing it can take.
+Walked Affordable(
+    std::span<const World::Order *const> asks, const Rules &rules, const std::string &venueId,
+    const std::string &itemId, std::uint64_t totes, std::int64_t budget)
 {
 	const auto perUnits = rules.unitsPerTote.find(itemId);
 	if (!rules.venues.contains(venueId) || perUnits == rules.unitsPerTote.end() || totes == 0 ||
 	    budget <= 0)
-		return 0;
-	const std::vector<const World::Order *> asks =
-	    Makers(world.Registry(), venueId, itemId, Side::Buy, world.Clock().Step());
+		return {};
 
 	// The most totes a limit at one of them reserves within the budget, the asks up to it offer and
 	// one pass fills.
@@ -1106,7 +1131,18 @@ std::uint64_t BoughtNow(
 			limit = ask->limit;
 		}
 	}
-	if (best == 0 || (all && best < totes))
+	return Walk(asks, Side::Buy, limit, best, perUnits->second, rules.feeBps);
+}
+
+
+std::uint64_t BoughtNow(
+    SimWorld &world, const Rules &rules, const std::string &companyId, const std::string &venueId,
+    const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)
+{
+	const Walked taken = Affordable(
+	    Makers(world.Registry(), venueId, itemId, Side::Buy, world.Clock().Step()), rules, venueId,
+	    itemId, totes, budget);
+	if (taken.totes == 0 || (all && taken.totes < totes))
 		return 0;
 	World::Order order;
 	order.ownerKind = Kind::Company;
@@ -1114,8 +1150,8 @@ std::uint64_t BoughtNow(
 	order.venueId = venueId;
 	order.itemId = itemId;
 	order.side = Side::Buy;
-	order.limit = limit;
-	order.totes = best;
+	order.limit = taken.limit;
+	order.totes = taken.totes;
 	const Posted posted = Post(world, rules, std::move(order), Remainder::Stores);
 	return posted.result == Result::Succeeded ? posted.filled : 0;
 }
@@ -4097,6 +4133,24 @@ Buyer MakeBuyer(SimWorld &world, World::Identities &identities, const Content::C
 	           SimWorld &on, const std::string &companyId, const std::string &venueId,
 	           const std::string &itemId, std::uint64_t totes, std::int64_t budget, bool all)
 	{ return BoughtNow(on, *rules, companyId, venueId, itemId, totes, budget, all); };
+}
+
+
+BuyEstimator MakeBuyEstimator(
+    SimWorld &world, World::Identities &identities, const Content::ContentSet &content)
+{
+	const World::FromContent<Rules> rules = RulesOf(world, identities, content);
+	return [rules](
+	           const SimWorld &on, const std::string &companyId, const std::string &venueId,
+	           const std::string &itemId, std::uint64_t totes, std::int64_t budget)
+	{
+		if (!MayBuy(on.Registry(), rules->identities, *rules->pContent, companyId, venueId, itemId))
+			return BuyEstimate{};
+		const Walked taken = Affordable(
+		    Makers(on.Registry(), venueId, itemId, Side::Buy, on.Clock().Step()), *rules, venueId,
+		    itemId, totes, budget);
+		return BuyEstimate{taken.totes, taken.credits};
+	};
 }
 
 

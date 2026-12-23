@@ -262,6 +262,9 @@ class ClientGame final : public Jettison::App::Game
 	std::map<std::string, Jettison::Ui::DocumentHandle, std::less<>> m_documents;
 	std::string m_shown;
 
+	// The market screen's tab, by market.rml's names, kept while another screen is shown.
+	std::string m_marketTab{"goods"};
+
 	// What the screens read, the model's with the client's words for the last answer.
 	Screen m_screen;
 

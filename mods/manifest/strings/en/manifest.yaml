@@ -132,6 +132,8 @@ manifest:
     reportBought: "Bought."
     buyReport: "Buy the report"
     readReport: "Read"
+    noAuctions: "No goods are up for auction here."
+    receiptsAndLoans: "Receipts and loans"
   travel:
     title: Travel
     thrust: "Thrust, of the cruise:"
@@ -150,6 +152,21 @@ manifest:
     denied: "Denied here"
     book: "Book"
     bookPriority: "Book priority"
+    noRoutes: "Working out where the ship can go."
+    openSpace: "Open space"
+    thisPlanet: "this planet"
+    offWorld: "off world, in this star system"
+    anotherSystem: "another star system"
+    jumps: "jumps: {{group.jumps}}"
+    station: "Station"
+    time: "Time"
+    charges: "Fees and tolls"
+    fuel: "Tanks used"
+    hours: "{{route.hours | decimal(1)}} hours"
+    days: "{{route.hours / 24 | decimal(1)}} days"
+    tooHard: "This hull cannot accelerate that hard."
+    noSupplies: "The gate on the way is out of supplies."
+    gateOut: "The gate on the way is out of service."
   helm:
     title: Helm
     speed: "Speed against {{helm.reference}}:"
@@ -552,6 +569,12 @@ manifest:
     AlreadyBooked: "The ship holds a booking already."
     NotBookable: "That station takes no bookings: only a private one does."
     SiteTaken: "That port site is taken: another company holds it, or a port is built there."
+    InsideRadius: "The drive cannot run that close to a populated world."
+    NoCourse: "There is no way there."
+    NoPadFits: "No pad there fits the ship."
+    AlreadyLicensed: "Your company holds that licence already."
+    AlreadyClaimed: "You have claimed that already."
+    InService: "The ship is being serviced."
   closed:
     closed: "The server closed the connection, or stopped answering."
     unknownProtocol: "That server does not run Manifest."

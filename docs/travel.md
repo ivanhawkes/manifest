@@ -201,6 +201,17 @@ km at 1 g with no boost, burns about 3,549 kg of reaction mass and 1.76 kg of pe
 tanks hold 4 t, so with its hold full of copper (about 177 t) it cannot fly that leg at full
 thrust, and its policy picks a share its tanks reach.
 
+### Quoting trips
+
+`Travel::Trips` answers, for every open venue, what `Travel` would at a burn now, writing nothing: its result,
+the fees, arrears and tolls paid as it starts, the fuel its tanks must hold, the lanes and the time. It
+runs the command's own checks (`Reckon`, `BurnOf`), so a trip quoted Succeeded is one the command starts. The
+one estimate is the refuelling a journey starts with: `Fleet::Refuelled` prices it on the asks resting at
+the venue (`Trade::MakeBuyEstimator`) without buying. A snapshot carries trips only for a viewer that asks
+(`Query::TripQuotes`), quoted again each second of the world's or when the ship or its company's credits change.
+A command refused for its fuel has already bought what it could, which the client's travel screen avoids by
+offering no *Go* there.
+
 ### Gate fares
 
 A journey pays the toll of every gate it enters as it starts ([D-130](decision-ledger.md#d-130)). Each toll is

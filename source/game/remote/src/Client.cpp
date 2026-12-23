@@ -168,14 +168,17 @@ bool Client::Retry(
 }
 
 
-void Client::Watch(std::string_view venueId)
+void Client::Watch(std::string_view venueId, const std::optional<Query::Burn> &trips)
 {
-	if (!m_welcome || m_closed || venueId == m_watched)
+	if (!m_welcome || m_closed || (venueId == m_watched && trips == m_trips))
 		return;
 	if (m_net.Send(
 	        Jettison::Net::Channel::Reliable, static_cast<Jettison::Net::MessageKind>(Kind::Watch),
-	        BinaryArchive::Write(Remote::Watch{std::string{venueId}}, kFormat)))
+	        BinaryArchive::Write(Remote::Watch{std::string{venueId}, trips}, kFormat)))
+	{
 		m_watched = venueId;
+		m_trips = trips;
+	}
 }
 
 

@@ -490,6 +490,31 @@ TEST_CASE("a session's snapshots hold the tenders of the venue it watches, and n
 	REQUIRE(hears(ada, ""));
 	CHECK(ada.Latest()->tenders.empty());
 
+	// And her ship's trips, at the burn asked for, while she asks.
+	CHECK(ada.Latest()->trips.empty());
+	const auto quoted = [&](bool any)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+		while (ada.Latest()->trips.empty() == any && std::chrono::steady_clock::now() < deadline)
+		{
+			served.Step();
+			(void)served.Pump(ada, [polls = 0]() mutable { return ++polls > 2; });
+		}
+		return ada.Latest()->trips.empty() != any;
+	};
+	ada.Watch("", Manifest::Query::Burn{});
+	REQUIRE(quoted(true));
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*served.pSession);
+	CHECK(
+	    ada.Latest()->trips.size() ==
+	    Manifest::Travel::Trips(
+	        served.pSession->World(), services.identities, services.fleet,
+	        Manifest::Command::Actor{Manifest::Command::ActorKind::Principal, "Ada"},
+	        Manifest::Travel::Travel{ada.Latest()->companies.at(0).ships.at(0).shipId, {}})
+	        .size());
+	ada.Watch("");
+	CHECK(quoted(false));
+
 	// A venue ID no venue could have closes the session.
 	ada.Watch(std::string(kMaxVenueIdBytes + 1, 'x'));
 	REQUIRE(served.Pump(ada, [&] { return ada.Closed().has_value(); }));

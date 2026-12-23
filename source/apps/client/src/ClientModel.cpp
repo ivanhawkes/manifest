@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <map>
 #include <numeric>
 #include <span>
 #include <tuple>
@@ -131,6 +132,16 @@ double Price(std::int64_t raw)
 std::int64_t Whole(double value)
 {
 	return std::llround(value);
+}
+
+
+// The burn a journey is asked for at: the screen's thrust and acceleration.
+Query::Burn BurnOf(const Screen &screen)
+{
+	constexpr auto kMilliGPerTenth = static_cast<std::int64_t>(Travel::kMilliGPerG) / kTenthsPerG;
+	return {
+	    static_cast<std::uint32_t>(screen.thrustPercent * kBpsPerPercent),
+	    static_cast<std::uint32_t>(screen.accelerationTenths * kMilliGPerTenth)};
 }
 
 
@@ -615,6 +626,19 @@ void RegisterTypes()
 		    .Field<&ReportRow::venueId>("venueId", kSaved)
 		    .Field<&ReportRow::ageMinutes>("ageMinutes", kSaved)
 		    .Field<&ReportRow::bought>("bought", kSaved);
+		RegisterType<RouteRow>("Manifest.Client.RouteRow")
+		    .Field<&RouteRow::venueId>("venueId", kSaved)
+		    .Field<&RouteRow::refusal>("refusal", kSaved)
+		    .Field<&RouteRow::reason>("reason", kSaved)
+		    .Field<&RouteRow::charges>("charges", kSaved)
+		    .Field<&RouteRow::fuelPercent>("fuelPercent", kSaved)
+		    .Field<&RouteRow::hours>("hours", kSaved);
+		RegisterType<RouteGroup>("Manifest.Client.RouteGroup")
+		    .Field<&RouteGroup::system>("system", kSaved)
+		    .Field<&RouteGroup::planet>("planet", kSaved)
+		    .Field<&RouteGroup::reach>("reach", kSaved)
+		    .Field<&RouteGroup::jumps>("jumps", kSaved)
+		    .Field<&RouteGroup::venues>("venues", kSaved);
 		RegisterType<Screen>("Manifest.Client.Screen")
 		    .Field<&Screen::principal>("principal", kSaved)
 		    .Field<&Screen::companyName>("companyName", kSaved)
@@ -629,7 +653,7 @@ void RegisterTypes()
 		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::freight>("freight", kSaved)
-		    .Field<&Screen::destinations>("destinations", kSaved)
+		    .Field<&Screen::routes>("routes", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
 		    .Field<&Screen::readId>("readId", kSaved)
@@ -773,11 +797,13 @@ void ClientModel::Restore(const ClientState &state)
 void ClientModel::Refresh()
 {
 	const std::string watched = m_marketShown ? m_screen.venueId : std::string{};
+	const std::optional<Query::Burn> burn =
+	    m_routesShown ? std::optional{BurnOf(m_screen)} : std::nullopt;
 	if (m_pRemote != nullptr)
 	{
 		Receive();
 		Follow();
-		m_pRemote->Watch(watched);
+		m_pRemote->Watch(watched, burn);
 		if (const std::optional<Remote::Welcome> &welcome = m_pRemote->Welcomed())
 		{
 			m_screen.principal = welcome->actorId;
@@ -801,6 +827,9 @@ void ClientModel::Refresh()
 		                 : Query::Observe(
 		                       *m_pWorld, m_services->identities,
 		                       {ActorKind::Principal, m_screen.principal}, watched);
+		m_quotes.Add(
+		    m_snapshot, *m_pWorld, m_services->identities, m_services->fleet,
+		    {ActorKind::Principal, m_screen.principal}, burn);
 	}
 	MakeScreen();
 	MakeReadout();
@@ -877,7 +906,7 @@ void ClientModel::MakeScreen()
 	screen.tendersKnown = false;
 	screen.tenders.clear();
 	screen.freight.clear();
-	screen.destinations.clear();
+	screen.routes.clear();
 	screen.reports.clear();
 	screen.readId.clear();
 	screen.readGoods.clear();
@@ -1050,7 +1079,6 @@ void ClientModel::MakeScreen()
 	{
 		if (market.report.venueId != docked)
 		{
-			screen.destinations.push_back(market.report.venueId);
 			screen.reports.push_back(
 			    {market.report.venueId,
 			     static_cast<std::uint64_t>(
@@ -1138,6 +1166,7 @@ void ClientModel::MakeScreen()
 			    loan.lenderId.empty() ? 0 : DayOf(loan.dueStep, step),
 			    loan.borrowerId == company.companyId, !loan.lenderId.empty());
 	}
+	MakeRoutes();
 	MakeOwned(step);
 	MakeFrontier(step);
 	for (const World::Loose &loose : company.loose)
@@ -1515,6 +1544,67 @@ void ClientModel::MakeFrontier(double step)
 	std::ranges::sort(screen.systems, {}, &SystemRow::lightYears);
 	if (screen.systems.size() > kMostSystems)
 		screen.systems.resize(kMostSystems);
+}
+
+
+void ClientModel::MakeRoutes()
+{
+	const Query::ShipView *pShip = Ship();
+	if (pShip == nullptr)
+		return;
+	const Content::ContentSet *pContent = Loaded();
+	const Content::ScenarioDefinition *pScenario =
+	    pContent != nullptr ? &Content::SelectedScenario(*pContent) : nullptr;
+	const auto nameOf = [](const auto *pPlaces, const std::string &id, auto idOf)
+	{
+		if (pPlaces != nullptr)
+			if (const auto place = std::ranges::find(*pPlaces, id, idOf); place != pPlaces->end())
+				return place->displayName;
+		return id;
+	};
+	const auto share = [](double needed, double most)
+	{ return most > 0.0 ? static_cast<std::int64_t>(std::ceil(needed / most * kFullPercent)) : 0; };
+
+	// Each with how it is ordered: how far off it is, whether no way leads there, and its lanes.
+	using Order = std::tuple<Manifest::Travel::Reach, bool, std::uint32_t>;
+	std::map<std::pair<std::string, std::string>, std::pair<Order, RouteGroup>> places;
+	for (const Manifest::Travel::Trip &trip : m_snapshot.trips)
+	{
+		const auto [place, first] = places.try_emplace({trip.systemId, trip.planetId});
+		auto &[order, group] = place->second;
+		const Order at{trip.reach, trip.result == Result::NoCourse, trip.jumps};
+		order = first ? at : std::min(order, at);
+		if (first)
+		{
+			group.system = nameOf(
+			    pScenario ? &pScenario->systems : nullptr, trip.systemId,
+			    &Content::SystemDefinition::systemId);
+			group.planet = nameOf(
+			    pScenario ? &pScenario->planets : nullptr, trip.planetId,
+			    &Content::PlanetDefinition::planetId);
+			group.reach = Jettison::Reflect::EnumName(trip.reach);
+		}
+		group.jumps = std::get<std::uint32_t>(order);
+		RouteRow &row = group.venues.emplace_back();
+		row.venueId = trip.venueId;
+		if (trip.result != Result::Succeeded)
+			row.refusal = Jettison::Reflect::EnumName(trip.result);
+		row.charges = trip.charges;
+		row.fuelPercent = std::max(
+		    share(trip.needed.reactionMass, pShip->fuelTanks.reactionMass),
+		    share(trip.needed.pellets, pShip->fuelTanks.pellets));
+		row.hours = trip.seconds / kSecondsPerHour;
+	}
+	std::vector<std::pair<Order, RouteGroup>> groups;
+	groups.reserve(places.size());
+	for (auto &[ids, group] : places)
+		groups.push_back(std::move(group));
+	std::ranges::stable_sort(groups, {}, &std::pair<Order, RouteGroup>::first);
+	for (auto &[order, group] : groups)
+	{
+		std::ranges::sort(group.venues, {}, &RouteRow::venueId);
+		m_screen.routes.push_back(std::move(group));
+	}
 }
 
 
@@ -1989,13 +2079,12 @@ Receipt ClientModel::Travel(std::string venueId)
 	if (m_screen.ships.empty())
 		return Refuse(Result::UnknownTarget);
 	namespace Journeys = Manifest::Travel;
-	constexpr auto kMilliGPerTenth = static_cast<std::int64_t>(Journeys::kMilliGPerG) / kTenthsPerG;
+	const Query::Burn burn = BurnOf(m_screen);
 	return Send(
 	    Journeys::kTravel, Journeys::kVersion,
 	    Journeys::Travel{
-	        m_screen.ships.front().shipId, std::move(venueId),
-	        static_cast<std::uint32_t>(m_screen.thrustPercent * kBpsPerPercent),
-	        static_cast<std::uint32_t>(m_screen.accelerationTenths * kMilliGPerTenth)});
+	        m_screen.ships.front().shipId, std::move(venueId), burn.thrustBps,
+	        burn.accelerationMilliG});
 }
 
 

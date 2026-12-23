@@ -164,8 +164,9 @@ struct Rules
 	double cartridgesPerTote{0.0};
 	double reactionMassPerTote{0.0};
 
-	// What refuelling buys through (Trade::MakeBuyer).
+	// What refuelling buys through (Trade::MakeBuyer), and what it is estimated with.
 	Trade::Buyer buy{};
+	Trade::BuyEstimator estimate{};
 
 	// The berth fee is charged by the hour, and pricing and the fines run by the day.
 	World::Periods periods;
@@ -1054,39 +1055,123 @@ Result Exchanged(SimWorld &world, const Rules &rules, const Actor &actor, const 
 }
 
 
+// What a journey's refuelling is to buy at the venue the ship is docked at (SetRefuel): the most each
+// fuel tank holds, the whole totes of reaction mass with room in the tanks, and the totes of pellets
+// the magazine's room needs, less those aboard, as far as the hold has room for them; with how the
+// drive's pellets are bought and carried, by their item's unit, a magazine being in kilograms.
+struct Refill
+{
+	World::Fuel tanks{};
+	std::uint64_t massTotes{0};
+	std::uint64_t pelletTotes{0};
+	std::string pellets;
+	double pelletsPerTote{0.0};
+	double kilogramsPerUnit{0.0};
+	bool byTheUnit{false};
+
+	// The units the magazine takes of those aboard, with that much room left in it: whole ones of an
+	// item traded by the unit, as far as they fit.
+	double Given(double space, double aboard) const
+	{
+		return std::min(byTheUnit ? std::floor(space / kilogramsPerUnit) : space, aboard);
+	}
+};
+
+
+// None for a ship that does not refuel, with no tanks, or not docked.
+std::optional<Refill> RefillOf(const entt::registry &registry, const Rules &rules, entt::entity ship)
+{
+	if (const auto *pRefuel = registry.try_get<const World::Refuel>(ship); pRefuel && !pRefuel->enabled)
+		return std::nullopt;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const auto *pSystems = registry.try_get<const World::Systems>(ship);
+	const std::optional<World::Fuel> tanks = rules.identities.FuelTanks(record, pSystems);
+	const auto *pHeld = registry.try_get<const World::Fuel>(ship);
+	if (!tanks || !pHeld || record.dockedAt.empty())
+		return std::nullopt;
+	const Content::DriveDefinition *pClass = Content::DriveOf(rules.content, record.hullId);
+	JETTISON_VERIFY(pClass != nullptr);
+	const Core::ItemNode &item = Content::PelletItem(rules.content, *pClass);
+	Refill refill{
+	    .tanks = *tanks,
+	    .pellets = pClass->pelletItemId,
+	    .pelletsPerTote = Content::UnitsPerTote(item),
+	    .kilogramsPerUnit = Content::KilogramsPerUnit(item),
+	    .byTheUnit = item.unitType != Core::TradeUnit::Kilogram};
+	refill.massTotes = static_cast<std::uint64_t>(std::clamp(
+	    std::floor((tanks->reactionMass - pHeld->reactionMass) / rules.reactionMassPerTote), 0.0,
+	    static_cast<double>(Core::kMaxWarehouseTotes)));
+	const World::Cargo &cargo = registry.get<const World::Cargo>(ship);
+	const std::uint64_t hold = rules.identities.Hold(record, pSystems).value_or(0);
+	const std::uint64_t carried =
+	    World::Carried(cargo) +
+	    World::Chartered(registry, registry.get<const World::Identity>(ship).id);
+	refill.pelletTotes = std::min(
+	    PelletTotes(
+	        rules.content.tuning.fuel, tanks->pellets, pHeld->pellets,
+	        World::Aboard(cargo, refill.pellets, refill.pelletsPerTote) * refill.kilogramsPerUnit,
+	        refill.pelletsPerTote * refill.kilogramsPerUnit),
+	    hold > carried ? hold - carried : 0);
+	return refill;
+}
+
+
+// What that refuelling would leave aboard, priced at the venue's asks and nothing bought.
+Travel::Refuelling RefuelEstimate(
+    const SimWorld &world, const Rules &rules, entt::entity ship, std::int64_t reserve)
+{
+	const entt::registry &registry = world.Registry();
+	const auto *pHeld = registry.try_get<const World::Fuel>(ship);
+	Travel::Refuelling left{pHeld ? *pHeld : World::Fuel{}, 0.0};
+	const std::optional<Refill> refill = RefillOf(registry, rules, ship);
+	if (!refill)
+		return left;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const std::int64_t budget =
+	    registry
+	        .get<const World::Account>(rules.identities.Require(Kind::CompanyAccount, record.companyId))
+	        .balance -
+	    reserve;
+	const Trade::BuyEstimate mass = rules.estimate(
+	    world, record.companyId, record.dockedAt, rules.content.tuning.fuel.reactionMassItemId,
+	    refill->massTotes, budget);
+	const Trade::BuyEstimate pellets = rules.estimate(
+	    world, record.companyId, record.dockedAt, refill->pellets, refill->pelletTotes,
+	    budget - mass.credits);
+	const double massBought = static_cast<double>(mass.totes) * rules.reactionMassPerTote;
+	const double pelletsBought = static_cast<double>(pellets.totes) * refill->pelletsPerTote;
+	const double given = refill->Given(
+	    refill->tanks.pellets - left.fuel.pellets,
+	    World::Aboard(registry.get<const World::Cargo>(ship), refill->pellets, refill->pelletsPerTote) +
+	        pelletsBought);
+	left.fuel.reactionMass = std::min(refill->tanks.reactionMass, left.fuel.reactionMass + massBought);
+	left.fuel.pellets = std::min(
+	    refill->tanks.pellets, left.fuel.pellets + std::max(0.0, given) * refill->kilogramsPerUnit);
+	left.tonnes = (massBought + pelletsBought * refill->kilogramsPerUnit) / Core::kKilogramsPerTonne;
+	return left;
+}
+
+
 // A journey's refuelling at the venue the ship is docked at (SetRefuel), within its company's account
 // less the reserve.
 void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int64_t reserve)
 {
 	entt::registry &registry = world.Registry();
-	if (const auto *pRefuel = registry.try_get<const World::Refuel>(ship); pRefuel && !pRefuel->enabled)
+	const std::optional<Refill> refill = RefillOf(registry, rules, ship);
+	if (!refill)
 		return;
 	const World::Ship &record = registry.get<World::Ship>(ship);
-	const std::optional<World::Fuel> tanks =
-	    rules.identities.FuelTanks(record, registry.try_get<World::Systems>(ship));
-	if (!tanks || !registry.all_of<World::Fuel>(ship) || record.dockedAt.empty())
-		return;
+	const World::Fuel &tanks = refill->tanks;
 	const entt::entity company = rules.identities.Find(Kind::Company, record.companyId);
 	const entt::entity account = rules.identities.Find(Kind::CompanyAccount, record.companyId);
 	JETTISON_VERIFY(company != entt::null && account != entt::null);
 	const auto budget = [&] { return registry.get<World::Account>(account).balance - reserve; };
 	const Content::FuelTuning &fuel = rules.content.tuning.fuel;
-	const Content::DriveDefinition *pClass = Content::DriveOf(rules.content, record.hullId);
-	JETTISON_VERIFY(pClass != nullptr);
-	const std::string &pellets = pClass->pelletItemId;
-	const Core::ItemNode &pelletItem = Content::PelletItem(rules.content, *pClass);
-	const double pelletsPerTote = Content::UnitsPerTote(pelletItem);
-
-	// A magazine is in kilograms, its pellets bought and carried by their item's unit.
-	const double kilogramsPerUnit = Content::KilogramsPerUnit(pelletItem);
-	const bool byTheUnit = pelletItem.unitType != Core::TradeUnit::Kilogram;
+	const std::string &pellets = refill->pellets;
+	const double pelletsPerTote = refill->pelletsPerTote;
 
 	// Whole totes of reaction mass, straight from the warehouse into the tanks.
-	const double room = tanks->reactionMass - registry.get<World::Fuel>(ship).reactionMass;
-	if (const auto totes = static_cast<std::uint64_t>(std::clamp(
-	        std::floor(room / rules.reactionMassPerTote), 0.0,
-	        static_cast<double>(Core::kMaxWarehouseTotes)));
-	    totes > 0)
+	if (const std::uint64_t totes = refill->massTotes; totes > 0)
 		if (const std::uint64_t bought = rules.buy(
 		        world, record.companyId, record.dockedAt, fuel.reactionMassItemId, totes, budget(),
 		        false);
@@ -1104,23 +1189,12 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 			world.Events().Emit(Trade::Consumed{fuel.reactionMassItemId, bought, record.dockedAt});
 			World::Fuel &held = registry.get<World::Fuel>(ship);
 			held.reactionMass = std::min(
-			    tanks->reactionMass,
+			    tanks.reactionMass,
 			    held.reactionMass + (static_cast<double>(bought) * rules.reactionMassPerTote));
 		}
 
-	// The totes of pellets the magazine's room needs, less those aboard, as far as the hold has room
-	// for them, loaded as Load would.
-	const std::uint64_t hold =
-	    rules.identities.Hold(record, registry.try_get<World::Systems>(ship)).value_or(0);
-	const std::uint64_t carried = World::Carried(registry.get<World::Cargo>(ship)) +
-	                              World::Chartered(registry, registry.get<World::Identity>(ship).id);
-	const double kilogramsPerTote = pelletsPerTote * kilogramsPerUnit;
-	const std::uint64_t wanted = std::min(
-	    PelletTotes(
-	        fuel, tanks->pellets, registry.get<World::Fuel>(ship).pellets,
-	        World::Aboard(registry.get<World::Cargo>(ship), pellets, pelletsPerTote) * kilogramsPerUnit,
-	        kilogramsPerTote),
-	    hold > carried ? hold - carried : 0);
+	// The totes of pellets, loaded as Load would.
+	const std::uint64_t wanted = refill->pelletTotes;
 	if (wanted > 0)
 		if (const std::uint64_t bought =
 		        rules.buy(world, record.companyId, record.dockedAt, pellets, wanted, budget(), false);
@@ -1135,16 +1209,14 @@ void Refuelled(SimWorld &world, const Rules &rules, entt::entity ship, std::int6
 	// The magazine filled from the hold, a tote opened at a time.
 	World::Cargo &cargo = registry.get<World::Cargo>(ship);
 	World::Fuel &held = registry.get<World::Fuel>(ship);
-	const double space = tanks->pellets - held.pellets;
-
-	// In units: whole ones of an item traded by the unit, as far as they fit.
-	const double fits = byTheUnit ? std::floor(space / kilogramsPerUnit) : space;
-	if (const double given = std::min(fits, World::Aboard(cargo, pellets, pelletsPerTote)); given > 0.0)
+	const double space = tanks.pellets - held.pellets;
+	if (const double given = refill->Given(space, World::Aboard(cargo, pellets, pelletsPerTote));
+	    given > 0.0)
 	{
 		Take(world, cargo, pellets, pelletsPerTote, given, 0.0);
 		held.pellets = given == space
-		                   ? tanks->pellets
-		                   : std::min(tanks->pellets, held.pellets + given * kilogramsPerUnit);
+		                   ? tanks.pellets
+		                   : std::min(tanks.pellets, held.pellets + given * refill->kilogramsPerUnit);
 
 		// The sealed totes opened leave a job's lot of pellets, after any aboard beyond it.
 		if (auto *pJob = registry.try_get<World::Job>(ship); pJob != nullptr)
@@ -1881,11 +1953,14 @@ void RegisterCommands(
 	rules->cartridgesPerTote = perTote(lifeSupport.cartridgeItemId);
 	rules->reactionMassPerTote = perTote(content.tuning.fuel.reactionMassItemId);
 	rules->buy = Trade::MakeBuyer(world, identities, content);
+	rules->estimate = Trade::MakeBuyEstimator(world, identities, content);
 	fleet.SetRevoker([&identities, &content](
 	                     SimWorld &target, const std::string &companyId, const std::string &polityId)
 	                 { Revoke(target, identities, content, companyId, polityId); });
 	fleet.SetRefueller([rules](SimWorld &target, entt::entity ship, std::int64_t reserve)
 	                   { Refuelled(target, *rules, ship, reserve); });
+	fleet.SetRefuelEstimate([rules](const SimWorld &target, entt::entity ship, std::int64_t reserve)
+	                        { return RefuelEstimate(target, *rules, ship, reserve); });
 
 	world.AddLoadCheck([rules](const entt::registry &loaded, double /*simSeconds*/)
 	                   { return Unauthored(*rules, loaded); });

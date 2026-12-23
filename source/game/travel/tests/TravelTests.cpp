@@ -1780,6 +1780,77 @@ TEST_CASE("A ship's owner turns refuelling off, and an account short buys only w
 }
 
 
+// The travel screen's trips against the journeys themselves: each world saved, and each venue in turn
+// travelled to from the save.
+TEST_CASE("A trip is quoted as Travel answers it: the way, the charges and the fuel, bought or not")
+{
+	struct Case
+	{
+		std::string scenario;
+		std::int64_t balance{0};
+		bool refuels{true};
+		double fuelShare{1.0};
+		std::uint32_t thrustBps{Travel::kFullThrustBps};
+		std::uint32_t accelerationMilliG{Travel::kMilliGPerG};
+	};
+	std::map<Result, int> seen;
+	for (const Case &each :
+	     {Case{"trading", 100'000}, Case{"trading", 100'000, false, 0.0},
+	      Case{"trading", 50, true, 0.0}, Case{"trading", 100'000, false, 0.02},
+	      Case{"trading", 100'000, true, 0.0, 500, 100},
+	      Case{"trading", 100'000, true, 1.0, Travel::kFullThrustBps, 1'000'000},
+	      Case{"stargates", 100'000}, Case{"stargates", 300, false, 1.0}})
+	{
+		CAPTURE(each.scenario);
+		CAPTURE(each.balance);
+		CAPTURE(each.fuelShare);
+		Hosted hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {}, each.scenario};
+		hosted.SetBalance(each.balance);
+		REQUIRE(hosted.Refuel(each.refuels) == Result::Succeeded);
+		hosted.Fuel().reactionMass *= each.fuelShare;
+		hosted.Fuel().pellets *= each.fuelShare;
+		const std::vector<std::byte> saved = hosted.world.Save();
+		const std::uint64_t before = hosted.world.StateHash();
+		const std::vector<Travel::Trip> trips = Travel::Trips(
+		    hosted.world, hosted.services.identities, *hosted.fleet, kAda,
+		    Travel::Travel{"Ship1", {}, each.thrustBps, each.accelerationMilliG});
+		CHECK(hosted.world.StateHash() == before);
+		CHECK(trips.size() >= 11);
+		for (const Travel::Trip &trip : trips)
+		{
+			CAPTURE(trip.venueId);
+			CHECK(trip.venueId != kPhestos);
+			CHECK((trip.reach == Travel::Reach::Beyond) == (trip.systemId != "SystemAlba"));
+			CHECK((trip.reach == Travel::Reach::Planet) == (trip.planetId == "PlanetPhestos"));
+			hosted.world.Load(saved);
+			REQUIRE(hosted.Burn(trip.venueId, each.thrustBps, each.accelerationMilliG) == trip.result);
+			++seen[trip.result];
+			if (trip.result != Result::Succeeded)
+				continue;
+			CHECK(trip.seconds > 0.0);
+			if (!each.refuels)
+				CHECK(hosted.Balance() == each.balance - trip.charges);
+			if (trip.jumps == 0)
+			{
+				CHECK(trip.needed.reactionMass == doctest::Approx(hosted.Journey().paid.reactionMass));
+				CHECK(trip.needed.pellets == doctest::Approx(hosted.Journey().paid.pellets));
+			}
+		}
+	}
+	CHECK(seen[Result::Succeeded] > 0);
+	CHECK(seen[Result::InsufficientFuel] > 0);
+	CHECK(seen[Result::InsufficientFunds] > 0);
+	CHECK(seen[Result::InvalidQuantity] > 0);
+
+	// Another company's ship is quoted nothing.
+	const Hosted hosted;
+	CHECK(
+	    Travel::Trips(
+	        hosted.world, hosted.services.identities, *hosted.fleet, kBea, Travel::Travel{"Ship1", {}})
+	        .empty());
+}
+
+
 TEST_CASE("A ship on the power law burns nothing")
 {
 	Hosted hosted;

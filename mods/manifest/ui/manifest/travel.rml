@@ -4,8 +4,9 @@
 	<link type="text/rcss" href="/ui/base.rcss"/>
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
-<!-- The travel screen (docs/client.md, "Screens"): the venues the player has a report of, the
-     journey's burn (D-107): its thrust in percent of the cruise, and its acceleration in g; and the
+<!-- The travel screen (docs/client.md, "Screens"): the venues the ship could travel to by the
+     planet they are about, the ship's own first and other star systems' last, each with its time, cost
+     and fuel, one it cannot reach greyed with why; the journey's burn (D-107): its thrust in percent of the cruise, and its acceleration in g; and the
      private venues' bookings (L04), quoted and booked, and the ship's open one cancelled. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
@@ -40,12 +41,31 @@
 			<button id="take-helm" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
 		</p>
 		<h2>[[manifest.travel.destinations]]</h2>
-		<table>
-			<tr data-for="venue, i : screen.destinations">
-				<td>{{venue}}</td>
-				<td><button data-attr-id="'travel-' + i" data-event-click="travel(venue)">[[manifest.travel.go]]</button></td>
-			</tr>
-		</table>
+		<p id="no-routes" data-if="screen.routes.size == 0">[[manifest.travel.noRoutes]]</p>
+		<div data-for="group, g : screen.routes">
+			<div class="routes" data-class-beyond="group.reach == 'Beyond'">
+				<h3 data-attr-id="'route-group-' + g">
+					<span data-if="group.planet != ''">{{group.planet}}</span><span data-if="group.planet == ''">[[manifest.travel.openSpace]]</span><span data-if="group.reach != 'Planet'">, {{group.system}}</span>
+					<span class="muted note"><span data-if="group.reach == 'Planet'">[[manifest.travel.thisPlanet]]</span><span data-if="group.reach == 'System'">[[manifest.travel.offWorld]]</span><span data-if="group.reach == 'Beyond'">[[manifest.travel.anotherSystem]]</span><span data-if="group.jumps > 0">, [[manifest.travel.jumps]]</span></span>
+				</h3>
+				<table>
+					<tr class="muted">
+						<td class="name">[[manifest.travel.station]]</td>
+						<td class="number">[[manifest.travel.time]]</td>
+						<td class="number">[[manifest.travel.charges]]</td>
+						<td class="number">[[manifest.travel.fuel]]</td>
+						<td class="route"></td>
+					</tr>
+					<tr data-for="route, i : group.venues" data-class-faint="route.refusal != ''">
+						<td data-attr-id="'route-' + g + '-' + i">{{route.venueId}}</td>
+						<td class="number"><span data-if="route.hours > 0 && route.hours < 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></td>
+						<td class="number"><span data-if="route.hours > 0">{{route.charges | thousands}}</span></td>
+						<td class="number"><span data-if="route.fuelPercent > 0">{{route.fuelPercent}}%</span></td>
+						<td class="route"><button data-attr-id="'travel-' + g + '-' + i" data-if="route.refusal == ''" data-event-click="travel(route.venueId)">[[manifest.travel.go]]</button><span data-attr-id="'refused-' + g + '-' + i" data-if="route.refusal != ''">{{route.reason}}</span></td>
+					</tr>
+				</table>
+			</div>
+		</div>
 		<h2>[[manifest.travel.bookings]]</h2>
 		<div data-for="ship : screen.ships">
 			<p data-if="ship.bookedAt != ''" id="booked">[[manifest.travel.booked]] <button id="cancel-booking" data-event-click="cancelBooking()">[[manifest.travel.cancelBooking]]</button></p>

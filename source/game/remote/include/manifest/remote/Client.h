@@ -101,9 +101,10 @@ class Client
 	    std::span<const std::byte> payload);
 
 	// The venue whose tenders the snapshots also hold, from one sent after the server hears of it
-	// (Query::Snapshot::tendersAt); empty for none. Sent only when it changes, and not before the
-	// welcome or after closing, so a caller names it again at each Poll.
-	void Watch(std::string_view venueId);
+	// (Query::Snapshot::tendersAt); empty for none; and the burn the trips they hold are quoted at
+	// (Query::Snapshot::trips), none for no trips. Sent only when either changes, and not before the
+	// welcome or after closing, so a caller names them again at each Poll.
+	void Watch(std::string_view venueId, const std::optional<Query::Burn> &trips = {});
 
 	// Sends an admin's account command (D-148), its id the next of the client's count, and returns it;
 	// none before the welcome, after closing, or when it cannot be sent. Its answer comes as Accounts.
@@ -136,6 +137,7 @@ class Client
 
 	// As the server last heard it.
 	std::string m_watched;
+	std::optional<Query::Burn> m_trips;
 	std::uint64_t m_accountRequests{0};
 	std::optional<AccountReply> m_accounts;
 };

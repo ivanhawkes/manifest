@@ -139,6 +139,24 @@ void RegisterTypes()
 		    .Field<&Query::ExpeditionView::expeditionId>("expeditionId", kSaved)
 		    .Field<&Query::ExpeditionView::expedition>("expedition", kSaved)
 		    .Field<&Query::ExpeditionView::delivered>("delivered", kSaved);
+		RegisterEnum<Travel::Reach>("Manifest.Travel.Reach")
+		    .Value<Travel::Reach::Planet>("Planet")
+		    .Value<Travel::Reach::System>("System")
+		    .Value<Travel::Reach::Beyond>("Beyond")
+		    .ExpectCount(Travel::kReachCount);
+		RegisterType<Travel::Trip>("Manifest.Travel.Trip")
+		    .Field<&Travel::Trip::venueId>("venueId", kSaved)
+		    .Field<&Travel::Trip::systemId>("systemId", kSaved)
+		    .Field<&Travel::Trip::planetId>("planetId", kSaved)
+		    .Field<&Travel::Trip::reach>("reach", kSaved)
+		    .Field<&Travel::Trip::result>("result", kSaved)
+		    .Field<&Travel::Trip::jumps>("jumps", kSaved)
+		    .Field<&Travel::Trip::charges>("charges", kSaved)
+		    .Field<&Travel::Trip::needed>("needed", kSaved)
+		    .Field<&Travel::Trip::seconds>("seconds", kSaved);
+		RegisterType<Query::Burn>("Manifest.Query.Burn")
+		    .Field<&Query::Burn::thrustBps>("thrustBps", kSaved)
+		    .Field<&Query::Burn::accelerationMilliG>("accelerationMilliG", kSaved);
 		RegisterType<Query::Snapshot>("Manifest.Query.Snapshot")
 		    .Field<&Query::Snapshot::step>("step", kSaved)
 		    .Field<&Query::Snapshot::companies>("companies", kSaved)
@@ -160,7 +178,8 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::deposits>("deposits", kSaved)
 		    .Field<&Query::Snapshot::extractions>("extractions", kSaved)
 		    .Field<&Query::Snapshot::colonies>("colonies", kSaved)
-		    .Field<&Query::Snapshot::expeditions>("expeditions", kSaved);
+		    .Field<&Query::Snapshot::expeditions>("expeditions", kSaved)
+		    .Field<&Query::Snapshot::trips>("trips", kSaved);
 		RegisterEnum<Role>("Manifest.Remote.Role")
 		    .Value<Role::Player>("Player")
 		    .Value<Role::Moderator>("Moderator")
@@ -227,7 +246,9 @@ void RegisterTypes()
 		    .Field<&Reply::sequence>("sequence", kSaved)
 		    .Field<&Reply::receipt>("receipt", kSaved)
 		    .Field<&Reply::nextSequence>("nextSequence", kSaved);
-		RegisterType<Watch>("Manifest.Remote.Watch").Field<&Watch::venueId>("venueId", kSaved);
+		RegisterType<Watch>("Manifest.Remote.Watch")
+		    .Field<&Watch::venueId>("venueId", kSaved)
+		    .Field<&Watch::trips>("trips", kSaved);
 		RegisterType<Credential>("Manifest.Remote.Credential")
 		    .Field<&Credential::digest>("digest", kSaved)
 		    .Field<&Credential::kind>("kind", kSaved)

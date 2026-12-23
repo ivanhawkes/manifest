@@ -552,11 +552,42 @@ struct AccountRow
 	bool operator==(const AccountRow &) const = default;
 };
 
+// A venue as the travel screen shows it (Travel::Trip): why the ship cannot travel there at the burn
+// set, Manifest.Command.Result's name and in the client's words, which the client fills in, both empty
+// where it can; what is paid as it sets out, in whole credits, but for its fuel; the fuel it burns, in
+// percent of the tanks', of the fuel it burns the greater share of; and how long its cruises and lanes
+// last, in hours.
+struct RouteRow
+{
+	std::string venueId;
+	std::string refusal;
+	std::string reason;
+	std::int64_t charges{0};
+	std::int64_t fuelPercent{0};
+	double hours{0.0};
+
+	bool operator==(const RouteRow &) const = default;
+};
+
+// The venues about one planet, or in one star system's open space, its planet then empty: both by name,
+// or by ID for content the client does not hold; how far off it is, Manifest.Travel.Reach's name; the
+// fewest lanes to any of them; and its venues, by ID.
+struct RouteGroup
+{
+	std::string system;
+	std::string planet;
+	std::string reach;
+	std::uint32_t jumps{0};
+	std::vector<RouteRow> venues;
+
+	bool operator==(const RouteGroup &) const = default;
+};
+
 // What the client's screens show (docs/client.md, "Screens"), made from the player's snapshot alone.
-// The screens act on the company's first ship, the only one the first loop has. The destinations are
-// the venues the player has a market report of, but where the ship is docked; the travel settings are
+// The screens act on the company's first ship, the only one the first loop has. The travel settings are
 // the next journey's, its thrust in percent of the cruise and its acceleration in tenths of g (D-107).
 // The tenders are known once a snapshot holds the docked venue's, the market watched (WatchMarket).
+// The routes are known once a snapshot holds its trips, the routes watched (WatchRoutes).
 // The day is the world's, from 1, with its time of day in minutes since midnight; status is the
 // client's words for the last request's answer, which the client fills in. Connected, the world is a
 // server's, which steps it itself.
@@ -574,7 +605,10 @@ struct Screen
 	std::vector<GoodRow> goods;
 	bool tendersKnown{false};
 	std::vector<TenderRow> tenders;
-	std::vector<std::string> destinations;
+
+	// Where the ship could travel at those settings: the planets, the one it is at first, then its star
+	// system's others, then those of other systems by the lanes to them.
+	std::vector<RouteGroup> routes;
 
 	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
 	std::vector<ReportRow> reports;
@@ -766,6 +800,13 @@ class ClientModel
 	void WatchMarket(bool shown)
 	{
 		m_marketShown = shown;
+	}
+
+	// Whether the travel screen is shown: the snapshots then hold the trips at the burn set, and only
+	// then, since each is reckoned as a journey is.
+	void WatchRoutes(bool shown)
+	{
+		m_routesShown = shown;
 	}
 
 	// The snapshot and the screen made from it again, and the last request's answer taken if it has
@@ -1183,6 +1224,9 @@ class ClientModel
 	// quotes, a step lasting the seconds given.
 	void MakeOwned(double step);
 
+	// The routes, made from the snapshot's trips.
+	void MakeRoutes();
+
 	// The freight rows, made from the snapshot at its step; and the ship that collects or delivers a
 	// contract, the one the first collection fixed, else the first, empty for no contract or ship.
 	void MakeFreight(double step);
@@ -1264,6 +1308,8 @@ class ClientModel
 	std::shared_ptr<Prediction> m_pPrediction;
 	std::chrono::steady_clock::time_point m_flightAt{};
 	bool m_marketShown{false};
+	bool m_routesShown{false};
+	Query::TripQuotes m_quotes;
 	Query::Snapshot m_snapshot;
 	Screen m_screen;
 

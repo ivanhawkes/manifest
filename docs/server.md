@@ -43,7 +43,7 @@ and the `Flight` (L81), since the client and server ship together and no player 
 | --- | --- | --- | --- |
 | `Welcome` | server to client | the actor's kind and ID, the sequence to send next, the server's world content (`Host::EncodeWorldContent`'s bytes), the account's role and the scenario | once, on admission |
 | `Submit` | client to server | a [request](glossary.md#request): its sequence, command name, command version and payload | for each request |
-| `Watch` | client to server | a venue's ID, or empty for none | when the market its player looks at changes |
+| `Watch` | client to server | a venue's ID, or empty for none; and the burn its trips are [quoted](travel.md#quoting-trips) at, or none for no trips | when the market its player looks at, or the travel screen's burn, changes |
 | `Reply` | server to client | the sequence, the ledger's [receipt](glossary.md#receipt), and the actor's next sequence | at admission, then again once the request has run |
 | `Account` | client to server | an admin's account command (`AccountRequest`): its verb, the player's ID, an email, a role and whether to ban | when an admin acts in the [admin panel](client.md#screens) |
 | `Accounts` | server to client | the answer (`AccountReply`): why it was refused, the token issued, once, and every player's account without its digest | for each `Account` |

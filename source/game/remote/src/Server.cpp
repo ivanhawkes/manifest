@@ -300,7 +300,8 @@ std::optional<Jettison::Net::Reason> Server::Verify(
 		    kSessionsPerActor);
 		return Reason::ServerFull;
 	}
-	m_sessions[id] = {std::move(*resolved), {}, {}, false, {}};
+	Session &session = m_sessions[id] = {};
+	session.credential = std::move(*resolved);
 	return std::nullopt;
 }
 
@@ -366,6 +367,7 @@ void Server::Admit(Jettison::Net::SessionId id, Session &session)
 				if (watch.venueId.size() > kMaxVenueIdBytes)
 					throw std::runtime_error{"a venue ID too long"};
 				session.watched = std::move(watch.venueId);
+				session.burn = watch.trips;
 				continue;
 			}
 			if (message->kind == static_cast<Jettison::Net::MessageKind>(Kind::Account))
@@ -472,11 +474,12 @@ void Server::Publish()
 		    if (session == m_sessions.end() || views == 0)
 			    return std::nullopt;
 		    --views;
-		    return BinaryArchive::Write(
-		        Query::Observe(
-		            world, services.identities, ActorOf(session->second.credential),
-		            session->second.watched),
-		        kFormat);
+		    const Command::Actor actor = ActorOf(session->second.credential);
+		    Query::Snapshot snapshot =
+		        Query::Observe(world, services.identities, actor, session->second.watched);
+		    session->second.trips.Add(
+		        snapshot, world, services.identities, services.fleet, actor, session->second.burn);
+		    return BinaryArchive::Write(snapshot, kFormat);
 	    });
 }
 

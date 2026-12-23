@@ -71,6 +71,7 @@ flowchart BT
     world --> content
     command --> world
     query --> command
+    query --> travel
     travel --> command
     travel --> space
     trade --> travel

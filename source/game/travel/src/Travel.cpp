@@ -104,10 +104,18 @@ struct Rules
 
 
 // The ship's open booking at the venue, or null.
+const World::Booking *Booked(
+    const entt::registry &registry, entt::entity ship, std::string_view venueId)
+{
+	const auto *pBooking = registry.try_get<const World::Booking>(ship);
+	return pBooking && pBooking->Open() && pBooking->venueId == venueId ? pBooking : nullptr;
+}
+
+
 World::Booking *Booked(entt::registry &registry, entt::entity ship, std::string_view venueId)
 {
-	auto *pBooking = registry.try_get<World::Booking>(ship);
-	return pBooking && pBooking->Open() && pBooking->venueId == venueId ? pBooking : nullptr;
+	return Booked(std::as_const(registry), ship, venueId) ? &registry.get<World::Booking>(ship)
+	                                                      : nullptr;
 }
 
 
@@ -554,10 +562,10 @@ Space::Takes TakesOf(
 
 
 // What holds a pair's crossing supplies (L10): its company, or a government's pair itself (L88).
-entt::entity StoreOf(const Rules &rules, entt::entity pair, const World::Expedition &expedition)
+entt::entity StoreOf(
+    const World::Identities &identities, entt::entity pair, const World::Expedition &expedition)
 {
-	return expedition.regionId.empty() ? rules.identities.Require(Kind::Company, expedition.companyId)
-	                                   : pair;
+	return expedition.regionId.empty() ? identities.Require(Kind::Company, expedition.companyId) : pair;
 }
 
 
@@ -619,10 +627,9 @@ struct Admission
 // The journey's Admission, a used return's jump's toll set to its held fare. None where an owner's
 // store lacks the supplies.
 std::optional<Admission> AdmissionOf(
-    const entt::registry &registry, const Rules &rules, std::vector<Content::Jump> &jumps,
-    entt::entity ship)
+    const entt::registry &registry, const World::Identities &identities,
+    const Content::ContentSet &content, std::vector<Content::Jump> &jumps, entt::entity ship)
 {
-	const Content::ContentSet &content = rules.content;
 	const Content::ExpeditionTuning &tuning = content.tuning.expeditions;
 	const std::string &shipId = registry.get<const World::Identity>(ship).id;
 	const auto pairOf = [&](const Content::Jump &jump)
@@ -678,7 +685,8 @@ std::optional<Admission> AdmissionOf(
 	for (const auto &[pair, totes] : wanted)
 	{
 		const World::Expedition &expedition = registry.get<const World::Expedition>(pair);
-		const auto *pStock = registry.try_get<const World::Stock>(StoreOf(rules, pair, expedition));
+		const auto *pStock =
+		    registry.try_get<const World::Stock>(StoreOf(identities, pair, expedition));
 		const World::Holding *pHeld =
 		    pStock ? World::Find(pStock->holdings, expedition.venueId, tuning.crossing.itemId)
 		           : nullptr;
@@ -699,7 +707,7 @@ void Admit(entt::registry &registry, const Rules &rules, const Admission &admiss
 	const auto storeOf = [&](entt::entity pair) -> World::Stock &
 	{
 		return registry.get_or_emplace<World::Stock>(
-		    StoreOf(rules, pair, registry.get<const World::Expedition>(pair)));
+		    StoreOf(rules.identities, pair, registry.get<const World::Expedition>(pair)));
 	};
 	if (admission.returnPair != entt::null)
 	{
@@ -861,18 +869,60 @@ bool Servicing(const entt::registry &registry, entt::entity ship, std::uint64_t 
 }
 
 
-Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Travel &travel)
+// Whether the fuel held is as much as is needed, of each.
+bool Covers(const World::Fuel &held, const World::Fuel &needed)
 {
-	entt::registry &registry = world.Registry();
-	const entt::entity ship = rules.identities.Find(Kind::Ship, travel.shipId);
+	return held.reactionMass >= needed.reactionMass && held.pellets >= needed.pellets;
+}
+
+
+// A journey reckoned as it would start now, nothing written: what it pays, the way there and what its
+// crossings take.
+struct Reckoning
+{
+	entt::entity ship{entt::null};
+	entt::entity payer{entt::null};
+	std::int64_t docking{0};
+	bool booked{false};
+	std::int64_t fee{0};
+	std::int64_t owed{0};
+	std::int64_t toll{0};
+	std::optional<Overridden> overridden;
+	const Space::StarSystem *pSystem{nullptr};
+	std::optional<Itinerary> way;
+	std::vector<Content::Jump> jumps;
+	Admission admission;
+	bool local{false};
+	std::string target;
+	double metres{0.0};
+
+	std::int64_t Fine() const
+	{
+		return overridden ? overridden->fine : 0;
+	}
+};
+
+
+// Every check of a journey but its burn's and its fuel's, in Travel's order: the reason it is refused,
+// or Succeeded and the journey reckoned.
+Result Reckon(
+    const SimWorld &world, const World::Identities &identities, const Fleet &fleet, const Actor &actor,
+    const Travel &travel, Reckoning &reckoned)
+{
+	const entt::registry &registry = world.Registry();
+	const Content::ContentSet &content = fleet.Content();
+	const entt::entity ship = identities.Find(Kind::Ship, travel.shipId);
 	if (ship == entt::null)
 		return Result::UnknownTarget;
-	const World::Ship &record = registry.get<World::Ship>(ship);
-	if (!World::Owns(registry, rules.identities, actor.id, ship))
+	reckoned.ship = ship;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	if (!World::Owns(registry, identities, actor.id, ship))
 		return Result::NotAuthorised;
-	if (rules.fleet.StationOf(registry, travel.venueId) == entt::null)
+	const entt::entity station = fleet.StationOf(registry, travel.venueId);
+	if (station == entt::null)
 		return Result::UnknownTarget;
-	if (const auto *journey = registry.try_get<World::Journey>(ship); journey && !journey->Ended())
+	if (const auto *journey = registry.try_get<const World::Journey>(ship);
+	    journey && !journey->Ended())
 		return Result::Travelling;
 	if (record.dockedAt == travel.venueId)
 		return Result::AlreadyThere;
@@ -881,35 +931,35 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	if (travel.thrustBps == 0 || travel.thrustBps > kFullThrustBps ||
 	    travel.accelerationMilliG < kLeastAccelerationMilliG)
 		return Result::InvalidQuantity;
-	if (!Content::PadFits(rules.content, travel.venueId, record.hullId))
+	if (!Content::PadFits(content, travel.venueId, record.hullId))
 		return Result::NoPadFits;
-	if (!World::Admits(registry, rules.identities, rules.content, travel.venueId, ship))
+	if (!World::Admits(registry, identities, content, travel.venueId, ship))
 		return Result::NotAuthorised;
 
 	// The destination's docking fee for the ship's fee class and the ship's arrears where it is, paid
 	// as it starts (D-097, D-100); a booking there holds its own, taken as the ship docks (L04).
 	const World::ClassFees *pFees = World::Find(
-	    registry.get<World::Fees>(rules.identities.Require(Kind::Market, travel.venueId)),
-	    Content::FeeClass(rules.content, record.hullId));
+	    registry.get<const World::Fees>(identities.Require(Kind::Market, travel.venueId)),
+	    Content::FeeClass(content, record.hullId));
 	JETTISON_VERIFY(pFees != nullptr);
-	const bool booked = Booked(registry, ship, travel.venueId) != nullptr;
-	const std::int64_t fee = booked ? 0 : pFees->docking;
-	const auto *pArrears = registry.try_get<World::Arrears>(ship);
-	const std::int64_t owed = pArrears ? pArrears->owed : 0;
-	std::optional<Overridden> overridden;
+	reckoned.docking = pFees->docking;
+	reckoned.booked = Booked(registry, ship, travel.venueId) != nullptr;
+	reckoned.fee = reckoned.booked ? 0 : pFees->docking;
+	const auto *pArrears = registry.try_get<const World::Arrears>(ship);
+	reckoned.owed = pArrears ? pArrears->owed : 0;
 	if (travel.override)
 	{
-		overridden = OverrideOf(world, rules.identities, rules.content, ship, travel.venueId);
-		if (!overridden)
+		reckoned.overridden = OverrideOf(world, identities, content, ship, travel.venueId);
+		if (!reckoned.overridden)
 			return Result::InvalidQuantity;
 	}
-	const std::int64_t fine = overridden ? overridden->fine : 0;
 
 	// The way there: one cruise in this system, or one to the first stargate and the lanes past it.
-	const Space::StarSystem *pSystem = LiveSystemOf(registry, rules.fleet, ship);
-	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
-	const glm::dvec3 here = registry.get<Sim::Transform>(ship).position;
-	std::optional<Itinerary> way;
+	const Space::StarSystem *pSystem = LiveSystemOf(registry, fleet, ship);
+	reckoned.pSystem = pSystem;
+	const auto *pFrame = registry.try_get<const Physics::LocalFrame>(ship);
+	const glm::dvec3 here = registry.get<const Sim::Transform>(ship).position;
+	std::optional<Itinerary> &way = reckoned.way;
 	if (pSystem)
 	{
 		// Round the stargate pairs that refuse it (L11); where only they lead, refused as the first of
@@ -917,7 +967,7 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		const auto plan = [&](entt::entity refused)
 		{
 			return Plan(
-			    registry, rules.content, Sim::FrameId(pSystem->name), here,
+			    registry, content, Sim::FrameId(pSystem->name), here,
 			    pFrame ? std::string_view{pFrame->body} : std::string_view{}, travel.venueId,
 			    travel.override, refused);
 		};
@@ -926,104 +976,168 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		{
 			const std::optional<Itinerary> barred = plan(entt::null);
 			const std::optional<Result> refused =
-			    barred ? PairRefusal(registry, rules.content, barred->jumps, ship) : std::nullopt;
+			    barred ? PairRefusal(registry, content, barred->jumps, ship) : std::nullopt;
 			return refused.value_or(Result::NoCourse);
 		}
 	}
-	std::vector<Content::Jump> jumps = way ? way->jumps : std::vector<Content::Jump>{};
-	if (!jumps.empty() && overridden)
+	std::vector<Content::Jump> &jumps = reckoned.jumps;
+	if (way)
+		jumps = way->jumps;
+	if (!jumps.empty() && reckoned.overridden)
 		return Result::InvalidQuantity;
 
 	// The stargate pairs it crosses (L10): refused where an owner's store lacks the crossings'
 	// supplies; a return bought is held with the tolls, one used paid.
-	const std::optional<Admission> admission = AdmissionOf(registry, rules, jumps, ship);
+	std::optional<Admission> admission = AdmissionOf(registry, identities, content, jumps, ship);
 	if (!admission)
 		return Result::InsufficientStock;
-	const bool local = Local(registry, pSystem, ship, rules.fleet.StationOf(registry, travel.venueId));
-	const std::string target = jumps.empty() ? travel.venueId : jumps.front().gate;
-	const double metres =
-	    way ? way->hops.front().metres
-	        : glm::distance(
-	              here, registry.get<Sim::Transform>(rules.fleet.StationOf(registry, travel.venueId))
-	                        .position);
-	std::int64_t toll = admission->held;
+	reckoned.admission = std::move(*admission);
+	reckoned.local = Local(registry, pSystem, ship, station);
+	reckoned.target = jumps.empty() ? travel.venueId : jumps.front().gate;
+	reckoned.metres = way ? way->hops.front().metres
+	                      : glm::distance(here, registry.get<const Sim::Transform>(station).position);
+	reckoned.toll = reckoned.admission.held;
 	for (std::size_t at = 0; at < jumps.size(); ++at)
-		if (admission->back != at)
-			toll += jumps[at].toll;
-	const entt::entity payer = rules.identities.Require(Kind::CompanyAccount, record.companyId);
-	if (const std::int64_t balance = registry.get<World::Account>(payer).balance;
-	    balance < fee || balance - fee < owed || balance - fee - owed < toll)
+		if (reckoned.admission.back != at)
+			reckoned.toll += jumps[at].toll;
+	reckoned.payer = identities.Require(Kind::CompanyAccount, record.companyId);
+	if (const std::int64_t balance = registry.get<const World::Account>(reckoned.payer).balance;
+	    balance < reckoned.fee || balance - reckoned.fee < reckoned.owed ||
+	    balance - reckoned.fee - reckoned.owed < reckoned.toll)
 		return Result::InsufficientFunds;
+	return Result::Succeeded;
+}
+
+
+// The mode a ship's burn is flown on: its hull's drive as authored, or its own drive's; null for one
+// that burns nothing, on the power law or with no drive.
+const Jettison::Transit::MotionProfile *ModeOf(
+    const entt::registry &registry, const Content::ContentSet &content, entt::entity ship)
+{
+	const auto *pDrive = registry.try_get<const Space::CruiseDrive>(ship);
+	if (!pDrive || !pDrive->profile)
+		return nullptr;
+	const auto authored =
+	    content.drives.find(Content::RegistryName(registry.get<const World::Ship>(ship).hullId));
+	return authored != content.drives.end() && authored->second.profile ? &*authored->second.profile
+	                                                                    : &*pDrive->profile;
+}
+
+
+// A journey's burn (D-107, D-108): the drive it sets out on, the fuel its first cruise takes and all of
+// them need aboard, and the seconds its cruises last.
+struct Burning
+{
+	Space::CruiseDrive drive;
+	World::Fuel burned{};
+	World::Fuel needed{};
+	double seconds{0.0};
+};
+
+
+// The burn of a journey reckoned, for a ship of that many tonnes on the mode: Succeeded, or why its
+// cruise is refused.
+Result BurnOf(
+    const SimWorld &world, const Content::ContentSet &content, const Travel &travel,
+    const Reckoning &reckoned, const Jettison::Transit::MotionProfile &mode, double tonnes,
+    Burning &burning)
+{
+	const entt::registry &registry = world.Registry();
+	const auto &own = registry.get<const Space::CruiseDrive>(reckoned.ship);
+	const auto *pFrame = registry.try_get<const Physics::LocalFrame>(reckoned.ship);
+	const Content::DriveDefinition *pClass =
+	    Content::DriveOf(content, registry.get<const World::Ship>(reckoned.ship).hullId);
+	JETTISON_VERIFY(pClass != nullptr);
+
+	// The journey's drive: the burn, and the crossings and spheres of its two ends. A drive that
+	// crosses is settled as flown from here, its fuel its course's own metres; any other burns
+	// over the straight line to the station.
+	Space::CruiseDrive &drive = burning.drive;
+	drive = own;
+	drive.profile = Profile(mode, travel.thrustBps, travel.accelerationMilliG);
+	double driven = Space::DriveMetres(own, reckoned.metres);
+	std::optional<Space::SettledCruise> settled;
+	if (reckoned.pSystem && pFrame && reckoned.overridden)
+	{
+		// Lit within its radius: no crossing, only the station's reach flown out of first.
+		drive.departureClearance = 0.0;
+		drive.arrivalClearance = 0.0;
+		drive.keepouts.clear();
+		driven = Space::DriveMetres(drive, reckoned.metres);
+	}
+	else if (reckoned.pSystem && pFrame)
+	{
+		Exclusion exclusion =
+		    ExclusionOf(registry, content, *reckoned.pSystem, *pClass, pFrame->body, reckoned.target);
+		drive.departureClearance = exclusion.departureClearance;
+		drive.arrivalClearance = exclusion.arrivalClearance;
+		drive.keepouts = std::move(exclusion.keepouts);
+		Result result = Result::Succeeded;
+		settled = Settle(world, *reckoned.pSystem, drive, reckoned.ship, reckoned.target, result);
+		if (settled)
+			driven = settled->DriveMetres();
+		else if (result != Result::Succeeded)
+			return result;
+	}
+	burning.seconds = settled ? static_cast<double>(settled->steps) * world.FixedStep()
+	                          : Space::CruiseSeconds(drive, reckoned.metres);
+	const double perPellet = Content::KilogramsPerUnit(Content::PelletItem(content, *pClass));
+	burning.burned = Burned(*pClass, *drive.profile, tonnes, driven, perPellet);
+	burning.needed = burning.burned;
+	for (std::size_t hop = 1; reckoned.way && hop < reckoned.way->hops.size(); ++hop)
+	{
+		const Hop &later = reckoned.way->hops[hop];
+		Space::CruiseDrive clearing = drive;
+		const Exclusion exclusion =
+		    ExclusionOf(registry, content, *later.pSystem, *pClass, later.from, later.to);
+		clearing.departureClearance = exclusion.departureClearance;
+		clearing.arrivalClearance = exclusion.arrivalClearance;
+		const World::Fuel more = Burned(
+		    *pClass, *drive.profile, tonnes, Space::DriveMetres(clearing, later.metres), perPellet);
+		burning.needed.reactionMass += more.reactionMass * kLaterFuelShare;
+		burning.needed.pellets += more.pellets * kLaterFuelShare;
+		burning.seconds += Space::CruiseSeconds(clearing, later.metres);
+	}
+	return Result::Succeeded;
+}
+
+
+Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Travel &travel)
+{
+	entt::registry &registry = world.Registry();
+	Reckoning reckoned;
+	if (const Result refused = Reckon(world, rules.identities, rules.fleet, actor, travel, reckoned);
+	    refused != Result::Succeeded)
+		return refused;
+	const entt::entity ship = reckoned.ship;
+	const entt::entity payer = reckoned.payer;
+	const World::Ship &record = registry.get<World::Ship>(ship);
+	const std::int64_t fee = reckoned.fee;
+	const std::int64_t owed = reckoned.owed;
+	const std::int64_t toll = reckoned.toll;
+	const std::int64_t fine = reckoned.Fine();
+	const std::optional<Overridden> &overridden = reckoned.overridden;
+	const std::vector<Content::Jump> &jumps = reckoned.jumps;
+	const Admission *admission = &reckoned.admission;
 
 	// The burn and the leg's fuel, for a drive with a profile (D-107, D-108) and a leg it cruises,
 	// refuelled first at the venue it leaves, keeping back what it pays as it starts.
-	auto *pDrive = registry.try_get<Space::CruiseDrive>(ship);
-	std::optional<Jettison::Transit::MotionProfile> flown;
-	Space::CruiseDrive drive;
-	World::Fuel burned{};
-	Result result = Result::Succeeded;
-	if (pDrive && pDrive->profile && !local)
+	const Jettison::Transit::MotionProfile *pMode =
+	    reckoned.local ? nullptr : ModeOf(registry, rules.content, ship);
+	Burning burning;
+	if (pMode)
 	{
-		const auto authored = rules.content.drives.find(Content::RegistryName(record.hullId));
-		const Jettison::Transit::MotionProfile &mode =
-		    authored != rules.content.drives.end() && authored->second.profile
-		        ? *authored->second.profile
-		        : *pDrive->profile;
-		if (travel.accelerationMilliG > MostMilliG(mode))
+		if (travel.accelerationMilliG > MostMilliG(*pMode))
 			return Result::InvalidQuantity;
 		if (!record.dockedAt.empty())
 			rules.fleet.Refuel(world, ship, fee + owed + fine + toll);
-		flown = Profile(mode, travel.thrustBps, travel.accelerationMilliG);
-		const Content::DriveDefinition *pClass = Content::DriveOf(rules.content, record.hullId);
-		JETTISON_VERIFY(pClass != nullptr);
-
-		// The journey's drive: the burn, and the crossings and spheres of its two ends. A drive that
-		// crosses is settled as flown from here, its fuel its course's own metres; any other burns
-		// over the straight line to the station.
-		drive = *pDrive;
-		drive.profile = flown;
-		double driven = Space::DriveMetres(*pDrive, metres);
-		if (pSystem && pFrame && overridden)
-		{
-			// Lit within its radius: no crossing, only the station's reach flown out of first.
-			drive.departureClearance = 0.0;
-			drive.arrivalClearance = 0.0;
-			drive.keepouts.clear();
-			driven = Space::DriveMetres(drive, metres);
-		}
-		else if (pSystem && pFrame)
-		{
-			Exclusion exclusion =
-			    ExclusionOf(registry, rules.content, *pSystem, *pClass, pFrame->body, target);
-			drive.departureClearance = exclusion.departureClearance;
-			drive.arrivalClearance = exclusion.arrivalClearance;
-			drive.keepouts = std::move(exclusion.keepouts);
-			if (const std::optional<Space::SettledCruise> settled =
-			        Settle(world, *pSystem, drive, ship, target, result))
-				driven = settled->DriveMetres();
-			else if (result != Result::Succeeded)
-				return result;
-		}
-		const double tonnes = TonnesAboard(registry, rules.identities, rules.content, ship);
-		const double perPellet = Content::KilogramsPerUnit(Content::PelletItem(rules.content, *pClass));
-		burned = Burned(*pClass, *flown, tonnes, driven, perPellet);
-		World::Fuel needed = burned;
-		for (std::size_t hop = 1; way && hop < way->hops.size(); ++hop)
-		{
-			const Hop &later = way->hops[hop];
-			Space::CruiseDrive clearing = drive;
-			const Exclusion exclusion =
-			    ExclusionOf(registry, rules.content, *later.pSystem, *pClass, later.from, later.to);
-			clearing.departureClearance = exclusion.departureClearance;
-			clearing.arrivalClearance = exclusion.arrivalClearance;
-			const World::Fuel more =
-			    Burned(*pClass, *flown, tonnes, Space::DriveMetres(clearing, later.metres), perPellet);
-			needed.reactionMass += more.reactionMass * kLaterFuelShare;
-			needed.pellets += more.pellets * kLaterFuelShare;
-		}
+		if (const Result refused = BurnOf(
+		        world, rules.content, travel, reckoned, *pMode,
+		        TonnesAboard(registry, rules.identities, rules.content, ship), burning);
+		    refused != Result::Succeeded)
+			return refused;
 		const auto *pFuel = registry.try_get<World::Fuel>(ship);
-		const World::Fuel tanks = pFuel ? *pFuel : World::Fuel{};
-		if (tanks.reactionMass < needed.reactionMass || tanks.pellets < needed.pellets)
+		if (!Covers(pFuel ? *pFuel : World::Fuel{}, burning.needed))
 			return Result::InsufficientFuel;
 	}
 
@@ -1069,10 +1183,10 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 		Inflict(
 		    world, rules, record.companyId, *Content::DriveOf(rules.content, record.hullId)->override,
 		    *overridden, finePaid);
-	if (flown)
+	if (pMode)
 	{
-		*pDrive = std::move(drive);
-		Burn(registry, ship, burned);
+		registry.get<Space::CruiseDrive>(ship) = std::move(burning.drive);
+		Burn(registry, ship, burning.burned);
 	}
 	// A ship the docks hold, or wait for, is released first; one already free clears from where it is.
 	const Leg first = registry.all_of<Dock::Docking>(ship) ? Leg::Departing : Leg::Clearing;
@@ -1081,8 +1195,9 @@ Result Started(SimWorld &world, const Rules &rules, const Actor &actor, const Tr
 	for (const Content::Jump &jump : jumps)
 		route.push_back(jump.gate);
 	registry.emplace_or_replace<World::Journey>(
-	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burned, travel.override, fine,
-	    pFees->docking, !booked, jumps.empty() ? std::string{} : target, std::move(route));
+	    ship, travel.venueId, first, Failure::None, world.Clock().Step(), burning.burned,
+	    travel.override, fine, reckoned.docking, !reckoned.booked,
+	    jumps.empty() ? std::string{} : reckoned.target, std::move(route));
 	return Result::Succeeded;
 }
 
@@ -2333,6 +2448,81 @@ std::optional<std::int64_t> OverrideFine(
 {
 	const std::optional<Overridden> overridden = OverrideOf(world, identities, content, ship, venueId);
 	return overridden ? std::optional{overridden->fine} : std::nullopt;
+}
+
+
+std::vector<Trip> Trips(
+    const SimWorld &world, const World::Identities &identities, const Fleet &fleet, const Actor &actor,
+    const Travel &burn)
+{
+	const entt::registry &registry = world.Registry();
+	const Content::ContentSet &content = fleet.Content();
+	std::vector<Trip> trips;
+	const entt::entity ship = identities.Find(Kind::Ship, burn.shipId);
+	if (ship == entt::null || !World::Owns(registry, identities, actor.id, ship))
+		return trips;
+	const World::Ship &record = registry.get<const World::Ship>(ship);
+	const Space::StarSystem *pSystem = LiveSystemOf(registry, fleet, ship);
+
+	// The planet it is at: its berth's, or its frame's station's or body's in space.
+	const auto *pFrame = registry.try_get<const Physics::LocalFrame>(ship);
+	const std::string &body = !record.dockedAt.empty() || !pFrame ? record.dockedAt : pFrame->body;
+	const Content::VenueDefinition *pAt = Content::FindVenue(content, body);
+	const std::string &planet = pAt ? pAt->planetId : body;
+	const Jettison::Transit::MotionProfile *pMode = ModeOf(registry, content, ship);
+	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
+	{
+		if (venue.venueId == record.dockedAt || fleet.StationOf(registry, venue.venueId) == entt::null)
+			continue;
+		Trip &trip = trips.emplace_back();
+		trip.venueId = venue.venueId;
+		trip.systemId = venue.systemId;
+		trip.planetId = venue.planetId;
+		if (!pSystem || pSystem->name != venue.systemId)
+			trip.reach = Reach::Beyond;
+		else
+			trip.reach =
+			    !venue.planetId.empty() && venue.planetId == planet ? Reach::Planet : Reach::System;
+		Travel travel = burn;
+		travel.venueId = venue.venueId;
+		Reckoning reckoned;
+		trip.result = Reckon(world, identities, fleet, actor, travel, reckoned);
+		trip.jumps = static_cast<std::uint32_t>(reckoned.jumps.size());
+		trip.charges = reckoned.fee + reckoned.owed + reckoned.toll + reckoned.Fine();
+		for (const Content::Jump &jump : reckoned.jumps)
+			trip.seconds += jump.transitSeconds;
+
+		// One short of its charges is still told what it would burn.
+		if ((trip.result != Result::Succeeded && trip.result != Result::InsufficientFunds) ||
+		    reckoned.local)
+			continue;
+		if (!pMode)
+		{
+			if (const auto *pDrive = registry.try_get<const Space::CruiseDrive>(ship); pDrive)
+				trip.seconds += Space::CruiseSeconds(*pDrive, reckoned.metres);
+			continue;
+		}
+		if (travel.accelerationMilliG > MostMilliG(*pMode))
+		{
+			trip.result = Result::InvalidQuantity;
+			continue;
+		}
+		const auto *pFuel = registry.try_get<const World::Fuel>(ship);
+		Refuelling refuelled{pFuel ? *pFuel : World::Fuel{}, 0.0};
+		if (!record.dockedAt.empty())
+			refuelled = fleet.Refuelled(world, ship, trip.charges).value_or(refuelled);
+		Burning burning;
+		const Result flown = BurnOf(
+		    world, content, travel, reckoned, *pMode,
+		    TonnesAboard(registry, identities, content, ship) + refuelled.tonnes, burning);
+		trip.needed = burning.needed;
+		trip.seconds += burning.seconds;
+		if (trip.result == Result::Succeeded)
+			trip.result = flown != Result::Succeeded               ? flown
+			              : Covers(refuelled.fuel, burning.needed) ? Result::Succeeded
+			                                                       : Result::InsufficientFuel;
+	}
+	return trips;
 }
 
 

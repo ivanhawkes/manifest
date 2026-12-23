@@ -408,6 +408,40 @@ td.trading {
 	width: 265dp;
 }
 
+/* The market screen's tabs, the shown one's lit as its button pressed is. */
+#tabs {
+	margin-bottom: 8dp;
+}
+
+#tabs button.selected {
+	background-color: #89b4fa; /* Primary, blue */
+	color: #11111b;            /* OnPrimary, crust */
+}
+
+/* The travel screen's planets, one of another star system edged: a trip there is a long one. */
+.routes {
+	margin-top: 10dp;
+	padding-left: 8dp;
+	border-left: 3dp #45475a; /* Subtle, surface1 */
+}
+
+.routes.beyond {
+	border-left-color: #f9e2af; /* yellow */
+}
+
+.routes .note {
+	margin-left: 8dp;
+}
+
+.routes td {
+	vertical-align: middle;
+}
+
+td.route {
+	width: 300dp;
+	padding-left: 12dp;
+}
+
 /* The ports screen's sites and regions, by their IDs. */
 td.site {
 	width: 210dp;

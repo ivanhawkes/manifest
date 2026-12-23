@@ -17,6 +17,7 @@
 #include <jettison/sim/Snapshot.h>
 
 #include <manifest/command/Request.h>
+#include <manifest/query/Query.h>
 #include <manifest/remote/Tokens.h>
 
 namespace Manifest::Remote
@@ -53,7 +54,7 @@ enum class Kind : Jettison::Net::MessageKind
 	// Server to client: a request's receipt at admission, then Completed once it has run.
 	Reply,
 	// Client to server: the venue whose tenders and open freight contracts the session's snapshots also
-	// hold from now on.
+	// hold from now on, and the burn of the trips they do.
 	Watch,
 	// Client to server: an admin's account command (L01, D-148).
 	Account,
@@ -101,10 +102,12 @@ struct Reply
 };
 
 // A venue's ID, in place of the last one watched; empty for none, and one the world does not have has
-// no tenders.
+// no tenders. And the burn the snapshots' trips are quoted at (Query::Snapshot::trips), none for no
+// trips.
 struct Watch
 {
 	std::string venueId;
+	std::optional<Query::Burn> trips{};
 };
 
 // An admin's account command (D-148), which the server runs on its token file as manifest-token does,

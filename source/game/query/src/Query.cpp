@@ -4,6 +4,7 @@
 #include <manifest/world/World.h>
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 #include <tuple>
 
@@ -327,6 +328,35 @@ Snapshot Observe(
 		std::ranges::sort(
 		    region.queue, {}, [](const ProjectView &view) { return view.project.queued; });
 	return snapshot;
+}
+
+
+void TripQuotes::Add(
+    Snapshot &snapshot, const Jettison::Sim::SimWorld &world, const World::Identities &identities,
+    const Travel::Fleet &fleet, const Command::Actor &actor, const std::optional<Burn> &burn)
+{
+	if (!burn || snapshot.companies.empty() || snapshot.companies.front().ships.empty())
+	{
+		m_key.reset();
+		return;
+	}
+	const CompanyView &company = snapshot.companies.front();
+	const ShipView &ship = company.ships.front();
+	Key key{*burn,     ship.shipId,    ship.dockedAt, ship.journey && !ship.journey->Ended(),
+	        ship.fuel, company.credits};
+
+	// A step before the last quote's is another world's, one loaded.
+	const std::uint64_t step = world.Clock().Step();
+	const auto second = static_cast<std::uint64_t>(std::llround(1.0 / world.FixedStep()));
+	if (m_key != key || step < m_quotedAt || step >= m_quotedAt + second)
+	{
+		m_trips = Travel::Trips(
+		    world, identities, fleet, actor,
+		    Travel::Travel{ship.shipId, {}, burn->thrustBps, burn->accelerationMilliG});
+		m_key = std::move(key);
+		m_quotedAt = step;
+	}
+	snapshot.trips = m_trips;
 }
 
 

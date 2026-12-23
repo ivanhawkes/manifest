@@ -4,6 +4,7 @@ manifest_add_module(query
 	DEPENDS
 		world
 		command
+		travel
 	HEADERS
 		include/manifest/query/Query.h
 	SOURCES
