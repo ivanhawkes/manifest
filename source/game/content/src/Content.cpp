@@ -2573,6 +2573,13 @@ const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemI
 }
 
 
+const Core::SkillNode *FindSkill(const ContentSet &content, std::string_view skillId)
+{
+	const auto skill = std::ranges::find(content.gameMode.skills, skillId, &Core::SkillNode::skillId);
+	return skill == content.gameMode.skills.end() ? nullptr : &*skill;
+}
+
+
 std::vector<SkillRank> SkillsNeeded(const ProjectDefinition &project)
 {
 	std::vector<SkillRank> needed = project.requiredSkills;

@@ -46,6 +46,7 @@ struct Fixture
 	Fixture() : pilot{input}
 	{
 		Jettison::Input::DefineShellActions(input);
+		(void)Manifest::Client::DefineSkillTrees(input);
 	}
 
 	const PlayerControl &Row(std::string_view id)
@@ -213,21 +214,21 @@ TEST_CASE("An input already on another control is taken off it, and that control
 TEST_CASE("A vector's rows change their own axis, and the other's bindings stay")
 {
 	Fixture fixture;
-	CHECK(fixture.Assign("cameraRight", Character('k')).empty());
-	CHECK(fixture.Bound("cameraRight") == "y:Key.W/Key.S, Key.K/Key.A");
+	CHECK(fixture.Assign("cameraRight", Character('n')).empty());
+	CHECK(fixture.Bound("cameraRight") == "y:Key.W/Key.S, Key.N/Key.A");
 	CHECK(fixture.Assign("cameraDown", Character('j')).empty());
-	CHECK(fixture.Bound("cameraRight") == "Key.K/Key.A, y:Key.W/Key.J");
+	CHECK(fixture.Bound("cameraRight") == "Key.N/Key.A, y:Key.W/Key.J");
 
 	// A stick on one axis, either way up, and a key of the other axis's, which loses it.
 	CHECK(fixture.Assign("cameraUp", kLeftY, -1).empty());
-	CHECK(fixture.Bound("cameraRight") == "Key.K/Key.A, y:Key.W/Key.J, y:GamepadAxis.LeftY*-1");
+	CHECK(fixture.Bound("cameraRight") == "Key.N/Key.A, y:Key.W/Key.J, y:GamepadAxis.LeftY*-1");
 	CHECK(fixture.Assign("cameraLeft", Character('w')) == Ids{"cameraUp"});
-	CHECK(fixture.Bound("cameraRight") == "y:Key.J*-1, y:GamepadAxis.LeftY*-1, Key.K/Key.W");
+	CHECK(fixture.Bound("cameraRight") == "y:Key.J*-1, y:GamepadAxis.LeftY*-1, Key.N/Key.W");
 
 	// Each axis is put back by itself, taking its defaults from the other, and then both are the
 	// shell's own again, with nothing kept for the settings.
 	CHECK(Fixture::Ids(ResetControl(fixture.input, fixture.Row("cameraUp"))) == Ids{"cameraLeft"});
-	CHECK(fixture.Bound("cameraRight") == "Key.K, y:Key.W/Key.S");
+	CHECK(fixture.Bound("cameraRight") == "Key.N, y:Key.W/Key.S");
 	CHECK(ResetControl(fixture.input, fixture.Row("cameraLeft")).empty());
 	CHECK(fixture.Bound("cameraRight") == "Key.D/Key.A, y:Key.W/Key.S");
 	CHECK(fixture.input.OverriddenInputs().empty());

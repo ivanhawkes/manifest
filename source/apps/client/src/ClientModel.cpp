@@ -27,6 +27,7 @@
 #include <manifest/client/ServerPicker.h>
 #include <manifest/client/ShipCameras.h>
 #include <manifest/client/ShipLook.h>
+#include <manifest/client/SkillTree.h>
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
@@ -768,6 +769,67 @@ void RegisterTypes()
 		    .Field<&Screen::accountStatus>("accountStatus", kSaved)
 		    .Field<&Screen::accountBusy>("accountBusy", kSaved)
 		    .Field<&Screen::accountUnanswered>("accountUnanswered", kSaved);
+		RegisterType<TreeSubject>("Manifest.Client.TreeSubject")
+		    .Field<&TreeSubject::id>("id", kSaved)
+		    .Field<&TreeSubject::name>("name", kSaved)
+		    .Field<&TreeSubject::chosen>("chosen", kSaved);
+		RegisterType<TreeNode>("Manifest.Client.TreeNode")
+		    .Field<&TreeNode::id>("id", kSaved)
+		    .Field<&TreeNode::name>("name", kSaved)
+		    .Field<&TreeNode::initials>("initials", kSaved)
+		    .Field<&TreeNode::picture>("picture", kSaved)
+		    .Field<&TreeNode::column>("column", kSaved)
+		    .Field<&TreeNode::row>("row", kSaved)
+		    .Field<&TreeNode::state>("state", kSaved)
+		    .Field<&TreeNode::rank>("rank", kSaved)
+		    .Field<&TreeNode::ranks>("ranks", kSaved)
+		    .Field<&TreeNode::pips>("pips", kSaved)
+		    .Field<&TreeNode::cost>("cost", kSaved)
+		    .Field<&TreeNode::poor>("poor", kSaved)
+		    .Field<&TreeNode::offered>("offered", kSaved)
+		    .Field<&TreeNode::chosen>("chosen", kSaved);
+		RegisterType<TreeLink>("Manifest.Client.TreeLink")
+		    .Field<&TreeLink::fromColumn>("fromColumn", kSaved)
+		    .Field<&TreeLink::fromRow>("fromRow", kSaved)
+		    .Field<&TreeLink::toColumn>("toColumn", kSaved)
+		    .Field<&TreeLink::toRow>("toRow", kSaved)
+		    .Field<&TreeLink::lane>("lane", kSaved)
+		    .Field<&TreeLink::lanes>("lanes", kSaved)
+		    .Field<&TreeLink::lit>("lit", kSaved);
+		RegisterType<TreeNeed>("Manifest.Client.TreeNeed")
+		    .Field<&TreeNeed::id>("id", kSaved)
+		    .Field<&TreeNeed::name>("name", kSaved)
+		    .Field<&TreeNeed::rank>("rank", kSaved)
+		    .Field<&TreeNeed::met>("met", kSaved);
+		RegisterType<TreeDetail>("Manifest.Client.TreeDetail")
+		    .Field<&TreeDetail::id>("id", kSaved)
+		    .Field<&TreeDetail::name>("name", kSaved)
+		    .Field<&TreeDetail::about>("about", kSaved)
+		    .Field<&TreeDetail::state>("state", kSaved)
+		    .Field<&TreeDetail::rank>("rank", kSaved)
+		    .Field<&TreeDetail::ranks>("ranks", kSaved)
+		    .Field<&TreeDetail::offered>("offered", kSaved)
+		    .Field<&TreeDetail::needs>("needs", kSaved)
+		    .Field<&TreeDetail::stat>("stat", kSaved)
+		    .Field<&TreeDetail::now>("now", kSaved)
+		    .Field<&TreeDetail::next>("next", kSaved)
+		    .Field<&TreeDetail::cost>("cost", kSaved)
+		    .Field<&TreeDetail::shortOf>("shortOf", kSaved)
+		    .Field<&TreeDetail::refusals>("refusals", kSaved)
+		    .Field<&TreeDetail::buyable>("buyable", kSaved);
+		RegisterType<TreeScreen>("Manifest.Client.TreeScreen")
+		    .Field<&TreeScreen::subjects>("subjects", kSaved)
+		    .Field<&TreeScreen::nodes>("nodes", kSaved)
+		    .Field<&TreeScreen::links>("links", kSaved)
+		    .Field<&TreeScreen::columns>("columns", kSaved)
+		    .Field<&TreeScreen::rows>("rows", kSaved)
+		    .Field<&TreeScreen::detail>("detail", kSaved)
+		    .Field<&TreeScreen::large>("large", kSaved)
+		    .Field<&TreeScreen::textSize>("textSize", kSaved)
+		    .Field<&TreeScreen::columnWidth>("columnWidth", kSaved)
+		    .Field<&TreeScreen::gap>("gap", kSaved)
+		    .Field<&TreeScreen::rowHeight>("rowHeight", kSaved)
+		    .Field<&TreeScreen::middle>("middle", kSaved);
 		RegisterType<SavedServer>("Manifest.Client.SavedServer")
 		    .Field<&SavedServer::name>("name", kSaved)
 		    .Field<&SavedServer::endpoint>("endpoint", kSaved);
@@ -904,7 +966,52 @@ void ClientModel::Refresh()
 		    {ActorKind::Principal, m_screen.principal}, burn);
 	}
 	MakeScreen();
+	MakeTrees();
 	MakeReadout();
+}
+
+
+void ClientModel::MakeTrees()
+{
+	m_trees = {};
+	const Content::ContentSet *pContent = m_treesShown ? Loaded() : nullptr;
+	const Query::ShipView *pShip = TreeShip();
+	if (pContent == nullptr || pShip == nullptr)
+		return;
+	const Query::CompanyView &company = m_snapshot.companies.front();
+	for (const Query::ShipView &ship : company.ships)
+		m_trees.subjects.push_back({ship.shipId, ship.displayName, &ship == pShip});
+	if (!m_shipTree)
+		m_shipTree = MakeShipTree(*pContent);
+	ShowShipTree(m_trees, *m_shipTree, *pContent, company, *pShip, m_treeNode);
+
+	// Kept, so the window does not move to another as a purchase changes what can be bought.
+	m_treeNode = m_trees.detail.id;
+}
+
+
+const Query::ShipView *ClientModel::TreeShip() const
+{
+	if (m_snapshot.companies.empty())
+		return nullptr;
+	const std::vector<Query::ShipView> &ships = m_snapshot.companies.front().ships;
+	const auto chosen = std::ranges::find(ships, m_treeShip, &Query::ShipView::shipId);
+	return chosen != ships.end() ? &*chosen : Ship();
+}
+
+
+Receipt ClientModel::FitSystem(std::string_view skillId)
+{
+	const Content::ContentSet *pContent = Loaded();
+	const Query::ShipView *pShip = TreeShip();
+	const Content::OfferDefinition *pOffer =
+	    pContent != nullptr ? OfferOf(*pContent, skillId) : nullptr;
+	if (pShip == nullptr || pOffer == nullptr)
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kUpgrade, Company::kVersion,
+	    Company::Upgrade{
+	        pShip->shipId, pOffer->offerId, static_cast<std::uint32_t>(TierOf(*pShip, skillId)) + 1});
 }
 
 

@@ -19,10 +19,8 @@ double Added(const Content::ContentSet &content, std::span<const Fitting> fitted
 {
 	std::map<std::string, int> tiers;
 	for (const Fitting &fitting : fitted)
-		if (const auto skill =
-		        std::ranges::find(content.gameMode.skills, fitting.skillId, &Core::SkillNode::skillId);
-		    skill != content.gameMode.skills.end())
-			tiers[skill->targetEffectID] = fitting.tier;
+		if (const Core::SkillNode *pSkill = Content::FindSkill(content, fitting.skillId))
+			tiers[pSkill->targetEffectID] = fitting.tier;
 	return Core::ShipStat(Core::EffectCatalogue::Default(), {}, tiers, stat);
 }
 } // namespace

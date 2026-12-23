@@ -17,6 +17,13 @@ namespace Manifest::Client
 // The controls screen's table of what each control is on, and the player's changes to it
 // (docs/client.md, "The helm"), over the input system's bindings, which hold them.
 
+// The client's own action beside the shell's, in the shell's context, which opens and closes the skill
+// trees' window at the helm too: K, or a gamepad's Start, which nothing else has. The shell's actions
+// are defined before it.
+inline constexpr std::string_view kSkillTreesAction = "skill_trees";
+
+Jettison::Input::ActionId DefineSkillTrees(Jettison::Input::InputSystem &input);
+
 // The table's columns, each one kind of device's inputs.
 enum class InputColumn : std::uint8_t
 {

@@ -537,3 +537,300 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	width: 0dp;
 	height: 0dp;
 }
+
+/* The skill trees' window, over the frame's whole width: the tree at the left, scrolled where it is larger
+   than its place, and the node pressed in full at the side. ClientGame has the columns' and rows' measures
+   and the text's size, for the room the frame has. */
+#trees {
+	position: absolute;
+	left: 20dp;
+	right: 20dp;
+	top: 20dp;
+	bottom: 20dp;
+	border-width: 1dp;
+	border-radius: 4dp;
+}
+
+#trees-head {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	top: 12dp;
+}
+
+#trees-head h1 {
+	display: inline-block;
+	margin-right: 16dp;
+}
+
+#trees-close {
+	float: right;
+}
+
+#trees-credits {
+	float: right;
+	margin: 4dp 16dp 0 0;
+}
+
+#trees-subjects {
+	position: absolute;
+	left: 12dp;
+	right: 16dp;
+	top: 52dp;
+	max-height: 60dp;
+	overflow-y: auto;
+}
+
+#trees-subjects button {
+	margin-bottom: 4dp;
+}
+
+#trees-subjects button.selected {
+	background-color: #89b4fa; /* Primary, blue */
+	color: #11111b;            /* OnPrimary, crust */
+}
+
+#tree {
+	position: absolute;
+	left: 16dp;
+	right: 396dp;
+	top: 120dp;
+	bottom: 44dp;
+	overflow: auto;
+}
+
+#tree-ground {
+	position: relative;
+}
+
+#tree-side {
+	position: absolute;
+	right: 16dp;
+	top: 120dp;
+	bottom: 44dp;
+	width: 348dp;
+	padding-left: 15dp;
+	border-left: 1dp #45475a; /* Subtle, surface1 */
+	overflow-y: auto;
+}
+
+#tree-side h3 {
+	margin: 12dp 0 4dp 0;
+	font-size: 15dp;
+	font-weight: bold;
+}
+
+#tree-side .reason {
+	display: block;
+}
+
+#tree-buy {
+	margin-left: 0;
+	padding: 6dp 16dp;
+	font-size: 16dp;
+}
+
+#trees-foot {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	bottom: 12dp;
+}
+
+#trees-foot #status {
+	margin-left: 24dp;
+}
+
+/* A line to what needs an item: faint until the item is met, then bright and heavier. */
+.link div {
+	position: absolute;
+	background-color: #585b70; /* Hover, surface2 */
+}
+
+.link .across {
+	height: 2dp;
+}
+
+.link .down {
+	width: 2dp;
+}
+
+.link.lit div {
+	background-color: #89b4fa; /* Primary, blue */
+}
+
+.link.lit .across {
+	height: 3dp;
+}
+
+.link.lit .down {
+	width: 3dp;
+}
+
+/* A node: its icon with a pip for each rank under it, and its name beside them. All is in the em of the
+   tree's text, 10dp at the smallest, so the icon is 48dp and up. */
+.node {
+	position: absolute;
+	width: 15.4em;
+	height: 5.8em;
+	margin: 0;
+	padding: 0;
+	font-size: 1em;
+	border-width: 1dp;
+	border-color: transparent;
+	background-color: transparent;
+}
+
+.node.chosen {
+	border-color: #cdd6f4; /* Foreground, text */
+}
+
+/* Its state is its icon's frame: thin and grey, its picture grey and dimmed with a padlock, for one locked; thin, but in
+   colour, for one wanting only credits, a berth or a place; bright for one to be had now; the theme's
+   accent for one had in part; and gold, the heaviest, for one complete. */
+.node .icon {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 4.8em;
+	height: 4.8em;
+	box-sizing: border-box;
+	border: 1dp #585b70; /* Hover, surface2 */
+	border-radius: 4dp;
+	background-color: #181825; /* Surface, mantle */
+	overflow: hidden;
+}
+
+.node.wanting .icon {
+	border-color: #a6adc8; /* subtext0 */
+}
+
+.node.open .icon {
+	border: 2dp #cdd6f4; /* Foreground, text */
+}
+
+.node.partial .icon {
+	border: 2dp #89b4fa; /* Primary, blue */
+}
+
+.node.complete .icon {
+	border: 3dp #f9e2af; /* yellow */
+}
+
+.node .picture {
+	width: 100%;
+	height: 100%;
+}
+
+.node .initials {
+	width: 100%;
+	height: 100%;
+	line-height: 2.5em;
+	text-align: center;
+	font-size: 1.8em;
+	color: #cdd6f4; /* Foreground, text */
+}
+
+.node.locked .picture {
+	filter: grayscale(1);
+	opacity: 0.5;
+}
+
+.node.locked .initials {
+	opacity: 0.35;
+}
+
+.lock {
+	position: absolute;
+	right: 0.2em;
+	bottom: 0.2em;
+	width: 1.2em;
+	height: 1.5em;
+}
+
+.lock .shackle {
+	position: absolute;
+	left: 0.2em;
+	top: 0;
+	width: 0.8em;
+	height: 1.1em;
+	box-sizing: border-box;
+	border: 0.2em #bac2de;
+	border-radius: 0.4em;
+}
+
+.lock .body {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: 1.2em;
+	height: 0.9em;
+	border-radius: 0.2em;
+	background-color: #bac2de;
+}
+
+.node .pips {
+	position: absolute;
+	left: 0;
+	top: 5em;
+	width: 5.2em;
+	height: 0.7em;
+}
+
+.node .pip {
+	float: left;
+	width: 0.8em;
+	height: 0.7em;
+	margin-right: 0.2em;
+	box-sizing: border-box;
+	border: 1dp #a6adc8; /* subtext0 */
+}
+
+.node .pip.has {
+	background-color: #f9e2af; /* yellow */
+	border-color: #f9e2af;
+}
+
+.node .label {
+	position: absolute;
+	left: 5.4em;
+	top: 0;
+	width: 10em;
+	text-align: left;
+}
+
+.node .label div {
+	font-size: 1.3em;
+	line-height: 1.15em;
+}
+
+.node.locked .label, .node .label .unsold {
+	color: #a6adc8; /* subtext0 */
+}
+
+.node .label .unsold {
+	font-size: 1.2em;
+}
+
+/* Whether a need is met: a lamp lit, or an empty one. */
+.mark-met {
+	display: inline-block;
+	width: 7dp;
+	height: 7dp;
+	margin-right: 8dp;
+	border: 1dp #f9e2af; /* yellow */
+}
+
+.mark-met.met {
+	border-color: #a6e3a1;     /* green */
+	background-color: #a6e3a1;
+}
+
+/* The side in a frame with room for a larger tree. */
+.large #tree-side, .large #tree-side h3 {
+	font-size: 17dp;
+}
+
+.large #tree-side h2 {
+	font-size: 22dp;
+}

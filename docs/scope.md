@@ -101,7 +101,7 @@ How: [companies, ships and cargo](companies.md), [stations](stations.md),
 
 | Item | Verdict | Why |
 | --- | --- | --- |
-| Companies, the starter ship, cargo and upgrades | In | |
+| Companies, the starter ship, cargo and upgrades | In | Upgrades are bought from the console or [the ship's skill tree](client.md#the-skill-trees) |
 | [Berths](glossary.md#berth), [life support](glossary.md#life-support), station charges, [arrears](glossary.md#arrears) and [seizure](glossary.md#seizure) | In | A ship lives on what it can pay for |
 | Travel by [torch](glossary.md#torch), fuel and cruise profiles | In | |
 | Drives past the torch | Built, [W22a and W22b](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md) | The torch, the hauler fusion drive and the pulse drive ([travel](travel.md)) |

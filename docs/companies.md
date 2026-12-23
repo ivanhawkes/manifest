@@ -251,7 +251,8 @@ ship must be docked, at any venue. The checks, in order:
    aboard (`CapacityExceeded`).
 5. The cost is in the company's account (`InsufficientFunds`).
 
-It then pays the cost, which is paid to no one and leaves the economy, and fits the tier.
+It then pays the cost, which is paid to no one and leaves the economy, and fits the tier. The graphical client buys
+from [the ship's skill tree](client.md#the-skill-trees).
 
 What a ship may carry is one rule, `Fits` in `Company.cpp`, which the purchase and the save check
 share. Each system must be a Skill node of the game mode that targets a ship

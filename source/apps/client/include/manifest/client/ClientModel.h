@@ -18,6 +18,7 @@
 
 #include <manifest/client/HelmReadout.h>
 #include <manifest/client/Prediction.h>
+#include <manifest/client/SkillTree.h>
 #include <manifest/command/Requests.h>
 #include <manifest/host/Start.h>
 #include <manifest/query/Query.h>
@@ -874,6 +875,33 @@ class ClientModel
 		m_routesShown = shown;
 	}
 
+	// Whether the skill trees' window is shown: its screen is made then, and only then.
+	void WatchTrees(bool shown)
+	{
+		m_treesShown = shown;
+	}
+
+	// The skill trees' window: the tree of the ship chosen, the company's first until one is, and the
+	// node chosen in detail.
+	const TreeScreen &Trees() const
+	{
+		return m_trees;
+	}
+
+	void ChooseShip(std::string shipId)
+	{
+		m_treeShip = std::move(shipId);
+	}
+
+	void ChooseNode(std::string nodeId)
+	{
+		m_treeNode = std::move(nodeId);
+	}
+
+	// The next tier of the skill bought for the ship chosen, by the offer that sells it
+	// (Company::Upgrade): UnknownTarget for a skill none sells.
+	Command::Receipt FitSystem(std::string_view skillId);
+
 	// The snapshot and the screen made from it again, and the last request's answer taken if it has
 	// come.
 	void Refresh();
@@ -1301,6 +1329,12 @@ class ClientModel
 	// quotes, a step lasting the seconds given.
 	void MakeOwned(double step);
 
+	// The skill trees' window, while it is shown.
+	void MakeTrees();
+
+	// The ship whose tree is shown, null for a company with none.
+	const Query::ShipView *TreeShip() const;
+
 	// The routes, made from the snapshot's trips.
 	void MakeRoutes();
 
@@ -1389,6 +1423,14 @@ class ClientModel
 	std::chrono::steady_clock::time_point m_flightAt{};
 	bool m_marketShown{false};
 	bool m_routesShown{false};
+
+	// The skill trees' window: whether it is shown, the ship and the node the player chose, the ships'
+	// tree placed once from the content, and what it shows.
+	bool m_treesShown{false};
+	std::string m_treeShip;
+	std::string m_treeNode;
+	std::optional<ShipTree> m_shipTree;
+	TreeScreen m_trees;
 	Query::TripQuotes m_quotes;
 	Query::Snapshot m_snapshot;
 	Screen m_screen;

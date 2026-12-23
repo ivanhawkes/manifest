@@ -42,6 +42,7 @@
 #include <jettison/sim/Snapshot.h>
 #include <jettison/ui/DataModel.h>
 #include <jettison/ui/InputNames.h>
+#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/company/Company.h>
 #include <manifest/host/Locations.h>
@@ -54,12 +55,12 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 18> kScreens{
+constexpr std::array<std::string_view, 19> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
     ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls,
-    ClientGame::kFreight,  ClientGame::kHud};
+    ClientGame::kFreight,  ClientGame::kHud,         ClientGame::kTrees};
 
 // Those laid beside the screen shown, not shown as one.
 constexpr std::array<std::string_view, 3> kPanels{
@@ -116,6 +117,26 @@ std::map<std::string, std::string, std::less<>> BlankForm()
 
 // The tenths of g each press of the acceleration's buttons moves it by.
 constexpr std::int64_t kTenthStep = 1;
+
+// The initials a node of the skill trees shows until its picture is there.
+constexpr std::size_t kInitials = 2;
+
+// The skill trees' measures in dp (TreeScreen) at their smallest, about icons of 48dp, their text the
+// em manifest.rcss has a node's own measures in. Where the frame, less what is about the tree, has
+// room, all are up to twice as large, by quarters, and then the rows up to half as far apart again.
+constexpr float kTreeColumn = 186.0f;
+constexpr float kTreeGap = 30.0f;
+constexpr float kTreeRow = 68.0f;
+constexpr float kTreeMiddle = 24.0f;
+constexpr float kTreeText = 10.0f;
+constexpr float kMostScale = 2.0f;
+constexpr float kScaleStep = 0.25f;
+constexpr float kMostRowStretch = 1.5f;
+constexpr float kBesideTree = 460.0f;
+constexpr float kAboutTreeHeight = 210.0f;
+
+// The scale from which the words at the side are larger too.
+constexpr float kLargeScale = 1.25f;
 
 // The detail a save's list shows of a client's save: its player.
 constexpr std::string_view kPlayerDetail = "manifest.player";
@@ -249,6 +270,30 @@ constexpr std::array<std::pair<std::string_view, InputColumn>, 3> kColumns{
 constexpr std::array<std::string_view, 3> kGroupNames{"helm", "camera", "game"};
 
 
+// The first characters of the name's words, at most kInitials.
+std::string InitialsOf(std::string_view name)
+{
+	std::string initials;
+	std::size_t words = 0;
+	bool starts = true;
+	bool taking = false;
+	for (const char byte : name)
+	{
+		// A byte that goes on a character of UTF-8 is taken with the one it began with.
+		const bool goesOn = (static_cast<unsigned char>(byte) & 0xc0u) == 0x80u;
+		if (!goesOn)
+		{
+			taking = starts && byte != ' ' && words < kInitials;
+			words += taking ? 1 : 0;
+			starts = byte == ' ' || byte == '-';
+		}
+		if (taking)
+			initials += byte;
+	}
+	return initials;
+}
+
+
 // What a prediction has done to its world outside a step: gone back to a Flight's step, or joined at
 // one.
 std::uint64_t Changes(const Prediction &prediction)
@@ -289,6 +334,7 @@ void ClientGame::UseInput(Jettison::Input::InputSystem &input)
 {
 	m_pInput = &input;
 	m_pilotInput.emplace(input);
+	m_treesAction = DefineSkillTrees(input);
 }
 
 
@@ -308,13 +354,14 @@ void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 		                                : Jettison::Host::DescribeWorldContent(shell.Assets());
 	if (m_pRemote != nullptr)
 		m_pRemote->Hold(*m_content);
-	OpenScreens(ui);
+	OpenScreens(ui, m_pAssets);
 }
 
 
-void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
+void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::FileSystem *pAssets)
 {
 	m_pUi = &ui;
+	m_pAssets = pAssets;
 	m_pData = &ui.CreateDataModel("manifest");
 	m_pData->Bind("screen", &m_screen);
 	m_pData->Bind("marketTab", &m_marketTab);
@@ -323,6 +370,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui)
 	m_pData->Bind("hud", &m_hud);
 	m_pData->Bind("controls", &m_controls);
 	m_pData->Bind("bindings", &m_bindings);
+	m_pData->Bind("trees", &m_trees);
 	for (auto &[field, text] : m_form)
 		m_pData->Bind("form_" + field, &text);
 	BindEvents(*m_pData);
@@ -648,6 +696,12 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("placeBid", [](ClientModel &model, Arguments arguments) { model.PlaceBid(Text(arguments)); });
 	act("exchange", [](ClientModel &model, Arguments) { model.ExchangeTank(); });
+	data.BindEvent("turnTrees", [this](Arguments) { TurnTrees(); });
+	act("chooseShip",
+	    [](ClientModel &model, Arguments arguments) { model.ChooseShip(Text(arguments)); });
+	act("chooseNode",
+	    [](ClientModel &model, Arguments arguments) { model.ChooseNode(Text(arguments)); });
+	act("fitSystem", [](ClientModel &model, Arguments arguments) { model.FitSystem(Text(arguments)); });
 
 	// The freight screen's post form, sent only with every number whole, and a contract's actions.
 	act("postFreight",
@@ -938,6 +992,8 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell & /*shell*/)
 {
 	HearBinding();
+	if (m_treesAction && input.WasPressedThisFrame(*m_treesAction))
+		TurnTrees();
 	const auto now = std::chrono::steady_clock::now();
 	const double seconds =
 	    m_polledAt
@@ -1182,6 +1238,7 @@ void ClientGame::Present()
 		return;
 	m_model->WatchMarket(m_shown == kMarket || m_shown == kFreight);
 	m_model->WatchRoutes(m_shown == kTravel);
+	m_model->WatchTrees(m_treesShown);
 	Screen screen = m_model->View();
 	if (!screen.provisioned)
 	{
@@ -1222,18 +1279,21 @@ void ClientGame::Present()
 	}
 
 	ListBindings();
+	PresentTrees();
 
 	// The start screen gives way to the company's once the player has a company.
 	if (m_screen.provisioned && m_shown == kStart)
 		Show(kCompany);
-	const bool underWay = !m_screen.ships.empty() && m_screen.ships.front().underWay;
-	if (underWay != m_pUi->IsShown(Document(kFlight)))
+	const auto show = [this](std::string_view panel, bool shown)
 	{
-		if (underWay)
-			m_pUi->Show(Document(kFlight));
+		if (shown == m_pUi->IsShown(Document(panel)))
+			return;
+		if (shown)
+			m_pUi->Show(Document(panel));
 		else
-			m_pUi->Hide(Document(kFlight));
-	}
+			m_pUi->Hide(Document(panel));
+	};
+	show(kFlight, !m_treesShown && !m_screen.ships.empty() && m_screen.ships.front().underWay);
 
 	// The helm's HUD, while the player holds a helm.
 	HelmReadout readout = m_model->Readout();
@@ -1250,23 +1310,21 @@ void ClientGame::Present()
 		m_helm = std::move(readout);
 		m_pData->Changed("helm");
 	}
-	if (m_helm.held != m_pUi->IsShown(Document(kHelm)))
+	if (m_helm.held != m_viewClear)
 	{
-		// The screen shown gives way to the view, which it would cover, until the helm is left.
-		if (m_helm.held)
-		{
-			m_pUi->Show(Document(kHelm));
-			m_pUi->Hide(Document(m_shown));
-		}
+		// The screen shown gives way to the view, which it would cover, until the helm is left: under
+		// the skill trees, once they are closed.
+		m_viewClear = m_helm.held;
+		if (m_treesShown)
+			m_underTrees = !m_viewClear;
 		else
-		{
-			m_pUi->Hide(Document(kHelm));
-			m_pUi->Show(Document(m_shown));
-		}
+			show(m_shown, !m_viewClear);
 	}
+	show(kHelm, m_helm.held && !m_treesShown);
 
 	// The HUD, unless a screen is over the view: the panel has the readings then.
-	const bool hud = m_helm.held && m_controls.hud && !m_pUi->IsShown(Document(m_shown));
+	const bool hud =
+	    m_helm.held && m_controls.hud && !m_treesShown && !m_pUi->IsShown(Document(m_shown));
 	if (hud == m_hud.on)
 		return;
 	m_hud = {};
@@ -1337,10 +1395,104 @@ void ClientGame::TurnScreen()
 }
 
 
+void ClientGame::TurnTrees()
+{
+	// Over the start screen and the server picker there is no company to have a tree.
+	if (m_pUi == nullptr ||
+	    (!m_treesShown && (!m_screen.provisioned || m_shown == kStart || m_shown == kServers)))
+		return;
+	if (m_treesShown)
+	{
+		m_pUi->Hide(Document(kTrees));
+		if (m_underTrees)
+			m_pUi->Show(Document(m_shown));
+	}
+	else
+	{
+		m_underTrees = m_pUi->IsShown(Document(m_shown));
+		m_pUi->Hide(Document(m_shown));
+		m_pUi->Show(Document(kTrees));
+	}
+	m_treesShown = !m_treesShown;
+	if (m_model)
+		m_model->WatchTrees(m_treesShown);
+}
+
+
+void ClientGame::PresentTrees()
+{
+	if (!m_treesShown)
+		return;
+	TreeScreen trees = m_model->Trees();
+	const Rml::Context &context = m_pUi->Context();
+	const Rml::Vector2f frame =
+	    Rml::Vector2f{context.GetDimensions()} / context.GetDensityIndependentPixelRatio();
+	const Rml::Vector2f room = frame - Rml::Vector2f{kBesideTree, kAboutTreeHeight};
+	const auto columns = static_cast<float>(std::max(trees.columns, 1));
+	const auto rows = static_cast<float>(std::max(trees.rows, 1));
+	const float fits = std::min(room.x / (columns * kTreeColumn), room.y / (rows * kTreeRow));
+	const float scale = std::clamp(std::floor(fits / kScaleStep) * kScaleStep, 1.0f, kMostScale);
+	trees.large = scale >= kLargeScale;
+	trees.textSize = scale * kTreeText;
+	trees.columnWidth = scale * kTreeColumn;
+	trees.gap = scale * kTreeGap;
+	trees.rowHeight = std::clamp(room.y / rows, scale * kTreeRow, scale * kTreeRow * kMostRowStretch);
+	trees.middle = scale * kTreeMiddle;
+	const Jettison::Ui::StringTable &strings = m_pUi->Strings();
+
+	// The language's name for the item, or the content's own for one its tables lack.
+	const auto named = [&strings](std::string_view id, std::string &name)
+	{
+		if (const auto text = strings.Find(std::format("manifest.trees.name.{}", id)))
+			name = *text;
+	};
+	for (TreeNode &node : trees.nodes)
+	{
+		named(node.id, node.name);
+		node.picture = PictureOf(node);
+		node.initials = InitialsOf(node.name);
+	}
+	TreeDetail &detail = trees.detail;
+	named(detail.id, detail.name);
+	if (const auto about = strings.Find(std::format("manifest.trees.about.{}", detail.id)))
+		detail.about = *about;
+	for (TreeNeed &need : detail.needs)
+		named(need.id, need.name);
+
+	// How many credits short is said by itself, in the language's number.
+	std::erase(detail.refusals, "credits");
+	for (std::string &refusal : detail.refusals)
+		refusal = strings.Text(std::format("manifest.trees.refused.{}", refusal));
+	if (trees == m_trees)
+		return;
+	m_trees = std::move(trees);
+	m_pData->Changed("trees");
+}
+
+
+std::string ClientGame::PictureOf(const TreeNode &node)
+{
+	if (m_pAssets == nullptr)
+		return {};
+	std::string picture =
+	    std::format("icons/{}-{}.png", node.id, node.state == kTreeComplete ? "full" : "start");
+	const auto [known, added] = m_pictures.try_emplace(picture, false);
+	if (added)
+		known->second = m_pAssets->Exists("ui/manifest/" + picture);
+	return known->second ? picture : std::string{};
+}
+
+
 void ClientGame::Show(std::string_view screen)
 {
 	if (m_pUi == nullptr || !m_documents.contains(screen) || IsPanel(screen))
 		return;
+	if (screen == kTrees)
+	{
+		if (!m_treesShown)
+			TurnTrees();
+		return;
+	}
 	if (screen == kServers)
 	{
 		if (!m_picker || (m_pRemote != nullptr && !m_connecting))
@@ -1359,6 +1511,7 @@ void ClientGame::Show(std::string_view screen)
 			m_pUi->Hide(document);
 	m_pUi->Show(Document(screen));
 	m_shown = screen;
+	m_treesShown = false;
 }
 
 
@@ -1387,12 +1540,13 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 	    {
 		    if (arguments.size() != 1 || m_pUi == nullptr)
 			    throw std::runtime_error{"usage: read <element of the screen shown>"};
-		    std::string text = m_pUi->ElementText(Document(m_shown), arguments.front());
+		    const std::string_view shown = m_treesShown ? kTrees : std::string_view{m_shown};
+		    std::string text = m_pUi->ElementText(Document(shown), arguments.front());
 		    for (const std::string_view panel : kPanels)
 			    if (text.empty() && m_pUi->IsShown(Document(panel)))
 				    text = m_pUi->ElementText(Document(panel), arguments.front());
 		    Jettison::Core::Log(
-		        Jettison::Core::Severity::Info, kClient, "{} {}: {}", m_shown, arguments.front(), text);
+		        Jettison::Core::Severity::Info, kClient, "{} {}: {}", shown, arguments.front(), text);
 	    });
 	console.RegisterCommand(
 	    "camera",
@@ -1499,7 +1653,8 @@ bool ClientGame::Press(std::string_view element)
 					return m_pUi->Click(Document(screen), element);
 		return false;
 	};
-	return clicked(m_shown) || clicked(kFlight) || clicked(kHelm);
+	return clicked(m_treesShown ? kTrees : std::string_view{m_shown}) || clicked(kFlight) ||
+	       clicked(kHelm);
 }
 
 
@@ -1672,6 +1827,11 @@ bool ClientGame::SmokeFlies(Jettison::App::Shell &shell)
 
 bool ClientGame::Back(Jettison::App::Shell & /*shell*/)
 {
+	if (m_treesShown)
+	{
+		TurnTrees();
+		return true;
+	}
 	if (m_helm.held)
 	{
 		TurnScreen();

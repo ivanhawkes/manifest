@@ -1,0 +1,72 @@
+<rml>
+<head>
+	<title>[[manifest.trees.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+</head>
+<!-- The skill trees' window (docs/client.md, "The skill trees"): the tree of the ship chosen, a node for each
+     system left to right by what must come first, and the one pressed in full at the side, with its next
+     tier bought there. ClientGame gives a column's and a row's measures, the gap the lines turn in and how far
+     down a card its icon's middle is, for the frame's size; manifest.rcss has the card's own. What a row's data turns on or
+     off is in an element inside the one repeated: on that one, it is read once more after its row is gone. -->
+<body data-model="manifest">
+	<div id="trees" class="panel" data-class-large="trees.large">
+		<div id="trees-head">
+			<h1>[[manifest.trees.title]]</h1>
+			<button id="trees-close" data-event-click="turnTrees">[[manifest.trees.close]]</button>
+			<span id="trees-credits">[[manifest.company.credits]] {{screen.credits | thousands}}</span>
+		</div>
+		<div id="trees-subjects">
+			<span data-for="subject, i : trees.subjects"><button data-attr-id="'tree-of-' + i" data-class-selected="subject.chosen" data-event-click="chooseShip(subject.id)">{{subject.name}}</button></span>
+		</div>
+		<div id="tree">
+			<div id="tree-ground" data-style-font-size="trees.textSize + 'dp'" data-style-width="trees.columns * trees.columnWidth + 'dp'" data-style-height="trees.rows * trees.rowHeight + 'dp'">
+				<div data-for="link : trees.links"><div class="link" data-class-lit="link.lit">
+					<div class="across" data-style-left="link.fromColumn * trees.columnWidth + trees.columnWidth - trees.gap + 'dp'" data-style-top="link.fromRow * trees.rowHeight + trees.middle + 'dp'" data-style-width="(link.toColumn - link.fromColumn - 1) * trees.columnWidth + trees.gap * link.lane / (link.lanes + 1) + 2 + 'dp'"></div>
+					<div class="down" data-style-left="link.toColumn * trees.columnWidth - trees.gap + trees.gap * link.lane / (link.lanes + 1) + 'dp'" data-style-top="(link.fromRow &lt; link.toRow ? link.fromRow : link.toRow) * trees.rowHeight + trees.middle + 'dp'" data-style-height="(link.fromRow &lt; link.toRow ? link.toRow - link.fromRow : link.fromRow - link.toRow) * trees.rowHeight + 2 + 'dp'"></div>
+					<div class="across" data-style-left="link.toColumn * trees.columnWidth - trees.gap + trees.gap * link.lane / (link.lanes + 1) + 'dp'" data-style-top="link.toRow * trees.rowHeight + trees.middle + 'dp'" data-style-width="trees.gap - trees.gap * link.lane / (link.lanes + 1) + 'dp'"></div>
+				</div></div>
+				<div data-for="node : trees.nodes"><button class="node" data-attr-id="'node-' + node.id" data-class-locked="node.state == 'locked'" data-class-wanting="node.state == 'wanting'" data-class-open="node.state == 'open'" data-class-partial="node.state == 'partial'" data-class-complete="node.state == 'complete'" data-class-chosen="node.chosen" data-style-left="node.column * trees.columnWidth + 'dp'" data-style-top="node.row * trees.rowHeight + 'dp'" data-event-click="chooseNode(node.id)">
+					<div class="icon">
+						<img class="picture" data-if="node.picture != ''" data-attr-src="node.picture"/>
+						<div class="initials" data-if="node.picture == ''">{{node.initials}}</div>
+						<div class="lock" data-if="node.state == 'locked'"><div class="shackle"></div><div class="body"></div></div>
+					</div>
+					<div class="pips" data-if="node.offered"><div data-for="has : node.pips"><div class="pip" data-class-has="has == 1"></div></div></div>
+					<div class="label"><div>{{node.name}}</div><div class="unsold" data-if="!node.offered">[[manifest.trees.unsold]]</div><div data-if="node.cost &gt; 0" data-class-warning="node.poor">[[manifest.trees.price]]</div></div>
+				</button></div>
+			</div>
+		</div>
+		<div id="tree-side" data-if="trees.detail.id != ''">
+			<h2 id="tree-name">{{trees.detail.name}}</h2>
+			<p id="tree-rank" class="muted"><span data-if="trees.detail.offered">[[manifest.trees.tier]]</span><span data-if="!trees.detail.offered">[[manifest.trees.unsold]]</span></p>
+			<p id="tree-about">{{trees.detail.about}}</p>
+			<div data-if="trees.detail.needs.size &gt; 0">
+				<h3>[[manifest.trees.needs]]</h3>
+				<div data-for="need : trees.detail.needs"><p data-class-warning="!need.met"><span class="mark-met" data-class-met="need.met"></span>[[manifest.trees.need]]<span data-if="!need.met"> [[manifest.trees.missing]]</span></p></div>
+			</div>
+			<div id="tree-effect" data-if="trees.detail.stat != ''">
+				<h3 data-if="trees.detail.cost &gt; 0">[[manifest.trees.nextTier]]</h3>
+				<h3 data-if="trees.detail.cost == 0">[[manifest.trees.gives]]</h3>
+				<p data-if="trees.detail.stat == 'hold' &amp;&amp; trees.detail.cost == 0">[[manifest.trees.now.hold]]</p>
+				<p data-if="trees.detail.stat == 'hold' &amp;&amp; trees.detail.cost &gt; 0">[[manifest.trees.next.hold]]</p>
+				<p data-if="trees.detail.stat == 'tanks' &amp;&amp; trees.detail.cost == 0">[[manifest.trees.now.tanks]]</p>
+				<p data-if="trees.detail.stat == 'tanks' &amp;&amp; trees.detail.cost &gt; 0">[[manifest.trees.next.tanks]]</p>
+				<p data-if="trees.detail.stat == 'oxygen' &amp;&amp; trees.detail.cost == 0">[[manifest.trees.now.oxygen]]</p>
+				<p data-if="trees.detail.stat == 'oxygen' &amp;&amp; trees.detail.cost &gt; 0">[[manifest.trees.next.oxygen]]</p>
+				<p data-if="trees.detail.stat == 'recycler' &amp;&amp; trees.detail.cost == 0">[[manifest.trees.now.recycler]]</p>
+				<p data-if="trees.detail.stat == 'recycler' &amp;&amp; trees.detail.cost &gt; 0">[[manifest.trees.next.recycler]]</p>
+			</div>
+			<p id="tree-cost" data-if="trees.detail.cost &gt; 0">[[manifest.trees.cost]]</p>
+			<p id="tree-buy-row" data-if="trees.detail.buyable"><button id="tree-buy" data-event-click="fitSystem(trees.detail.id)">[[manifest.trees.buy]]</button></p>
+			<p id="tree-refused" class="warning" data-if="trees.detail.refusals.size &gt; 0"><span class="reason" data-for="refusal : trees.detail.refusals">{{refusal}}</span></p>
+			<p id="tree-short" class="warning" data-if="trees.detail.shortOf &gt; 0">[[manifest.trees.shortOf]]</p>
+			<p id="tree-complete" data-if="trees.detail.state == 'complete'">[[manifest.trees.complete]]</p>
+		</div>
+		<div id="trees-foot">
+			<span id="clock">[[manifest.clock.dayAndTime]]</span>
+			<span id="status" class="warning">{{screen.status}}</span>
+		</div>
+	</div>
+</body>
+</rml>

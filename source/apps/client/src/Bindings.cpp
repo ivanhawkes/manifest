@@ -55,6 +55,7 @@ constexpr std::array kControls{
     PlayerControl{"zoomOut", ControlGroup::Camera, "camera_zoom", -1},
     PlayerControl{"cameraNext", ControlGroup::Camera, "camera_next"},
     PlayerControl{"back", ControlGroup::Game, "back", 0, 0, true},
+    PlayerControl{"trees", ControlGroup::Game, kSkillTreesAction},
     PlayerControl{"quickSave", ControlGroup::Game, "quicksave"},
     PlayerControl{"quickLoad", ControlGroup::Game, "quickload"},
     PlayerControl{"saves", ControlGroup::Game, "toggle_saves"},
@@ -137,6 +138,17 @@ void TakeOff(
 	}
 }
 } // namespace
+
+
+Jettison::Input::ActionId DefineSkillTrees(InputSystem &input)
+{
+	const Jettison::Input::ActionId action =
+	    input.DefineAction(std::string{kSkillTreesAction}, Jettison::Input::ActionType::Button);
+	for (const InputCode code :
+	     {Jettison::Input::Keys::Character('k'), Jettison::Input::Gamepad::Start})
+		input.Bind(kShellContexts.front(), action, Binding{code});
+	return action;
+}
 
 
 std::span<const PlayerControl> Controls()

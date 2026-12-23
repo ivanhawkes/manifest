@@ -12,7 +12,7 @@ params:
 ---
 
 A station's own tech tree, bought by whoever operates it, and its window among the skill trees'
-([L113](../../02-in-progress/graphical-client/p0-ft-l113-the-shipyard-upgrades-screen.md)).
+([L113](../../03-done/graphical-client/p0-ft-l113-the-shipyard-upgrades-screen.md)).
 
 <!--more-->
 

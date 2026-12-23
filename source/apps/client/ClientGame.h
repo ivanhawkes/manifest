@@ -60,6 +60,9 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kControls = "controls";
 	static constexpr std::string_view kFreight = "freight";
 
+	// The skill trees' window, apart from the screens: over them while it is shown (TurnTrees).
+	static constexpr std::string_view kTrees = "trees";
+
 	// The world is Manifest's (Host::MakeGame), which the shell's session holds and starts. With the
 	// server picker the client starts on it (kServers), where the player plays that world or connects
 	// to a server they saved, the world then left unplayed (D-128).
@@ -151,7 +154,7 @@ class ClientGame final : public Jettison::App::Game
 
 	// The data model and the documents loaded into the UI, as OpenUi does: the screens check's way
 	// in, with no shell.
-	void OpenScreens(Jettison::Ui::UiSystem &ui);
+	void OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::FileSystem *pAssets = nullptr);
 
 	// The model, over the world once a session has started it, or over the connection; and the
 	// screens made from it.
@@ -173,6 +176,11 @@ class ClientGame final : public Jettison::App::Game
 	// no server is connected.
 	void Show(std::string_view screen);
 
+	// The skill trees' window opened over the screen shown, which is hidden with the panels beside it,
+	// or closed, and the screen as it was: hidden still, at the helm. The key's, Back's and its own
+	// button's.
+	void TurnTrees();
+
 	const std::string &Shown() const
 	{
 		return m_shown;
@@ -190,6 +198,12 @@ class ClientGame final : public Jettison::App::Game
 
 	// The screen shown put away, so the view is clear, or shown again.
 	void TurnScreen();
+
+	// The skill trees' screen with its words and pictures, while it is shown; and the node's picture by
+	// its path from the documents, its full one once it is complete, empty for one the package has not.
+	void PresentTrees();
+
+	std::string PictureOf(const TreeNode &node);
 
 	// The helm's settings as they now are, shown, flown by and saved in the player's settings.
 	void KeepControls();
@@ -268,6 +282,14 @@ class ClientGame final : public Jettison::App::Game
 	// What the screens read, the model's with the client's words for the last answer.
 	Screen m_screen;
 
+	// The skill trees' window: its input's action, whether it is shown and the screen under it is to be
+	// shown again, what it shows, and whether the package has each picture asked for.
+	std::optional<Jettison::Input::ActionId> m_treesAction;
+	bool m_treesShown{false};
+	bool m_underTrees{false};
+	TreeScreen m_trees;
+	std::map<std::string, bool> m_pictures;
+
 	// The helm: its HUD's data as the model reads it, its input (once the shell has registered it),
 	// the flight assist the pilot has chosen, whether the helm's input context is on, and its view.
 	HelmReadout m_helm;
@@ -294,6 +316,9 @@ class ClientGame final : public Jettison::App::Game
 	std::optional<std::chrono::steady_clock::time_point> m_polledAt;
 	bool m_assist{true};
 	bool m_helmContext{false};
+
+	// Whether the screen shown has given way to the helm's view.
+	bool m_viewClear{false};
 	HelmView m_helmView;
 	CabinScreens m_cabinScreens;
 

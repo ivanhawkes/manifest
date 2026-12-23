@@ -18,6 +18,7 @@ manifest_add_module(client_model
 		include/manifest/client/ServerPicker.h
 		include/manifest/client/ShipCameras.h
 		include/manifest/client/ShipLook.h
+		include/manifest/client/SkillTree.h
 	SOURCES
 		src/Bindings.cpp
 		src/ClientModel.cpp
@@ -30,6 +31,7 @@ manifest_add_module(client_model
 		src/ServerPicker.cpp
 		src/ShipCameras.cpp
 		src/ShipLook.cpp
+		src/SkillTree.cpp
 	TESTS
 		tests/BindingsTests.cpp
 		tests/ClientModelTests.cpp
@@ -39,6 +41,7 @@ manifest_add_module(client_model
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp
 		tests/ShipLookTests.cpp
+		tests/SkillTreeTests.cpp
 	PUBLIC_LIBRARIES
 		Jettison::Dock
 		Jettison::Input

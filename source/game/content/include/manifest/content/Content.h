@@ -168,6 +168,9 @@ const ScenarioDefinition &SelectedScenario(const ContentSet &content);
 // The game mode's item by its ID, or null for none.
 const Core::ItemNode *FindItem(const ContentSet &content, std::string_view itemId);
 
+// The game mode's skill by its ID, or null for none.
+const Core::SkillNode *FindSkill(const ContentSet &content, std::string_view skillId);
+
 // What a region must know before the project starts: the skills it requires and, for a rank past the
 // first, the rank below.
 std::vector<SkillRank> SkillsNeeded(const ProjectDefinition &project);

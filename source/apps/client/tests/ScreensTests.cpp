@@ -30,10 +30,12 @@
 #include <jettison/physics/Flight.h>
 #include <jettison/sim/SaveGame.h>
 #include <jettison/sim/SimWorld.h>
+#include <jettison/test/Scratch.h>
 #include <jettison/ui/StringTable.h>
 #include <jettison/ui/UiSystem.h>
 #include <jettison/vfs/FileSystem.h>
 
+#include <manifest/client/Bindings.h>
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
@@ -2128,4 +2130,209 @@ TEST_CASE("A world loaded carries no edit made before the load")
 	REQUIRE(game.Model()->View().provisioned);
 	CHECK(game.Model()->View().thrustPercent == 40);
 	CHECK_FALSE(game.Model()->View().ships.front().edited);
+}
+
+
+// The skill trees' window: K opens it over the screen shown and closes it, a system bought from it, in
+// every language, with a picture where the package has one and initials where it has not.
+TEST_CASE("The skill trees open and close by their key over the screens, and fit a ship")
+{
+	using Jettison::Input::Keys::Character;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+
+	// The client is told of the holds' start picture alone, so every other item shows its initials.
+	const Jettison::Test::Scratch pictures{"manifest-trees"};
+	(void)pictures.Put("ui/manifest/icons/SkillShipCargoHolds-start.png", "");
+	Jettison::Vfs::FileSystem icons;
+	icons.AddMount({"icons", pictures.Directory()});
+
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	Jettison::Input::InputSystem input;
+	Jettison::Input::DefineShellActions(input);
+	input.PushContext("shell");
+	ClientGame game{session->GetGame()};
+	game.UseInput(input);
+	ui.SetInput(input);
+	game.OpenScreens(ui, &icons);
+	game.Attach(world);
+	Manifest::Test::TestShell shell{world};
+	const auto frame = [&]
+	{
+		input.Poll();
+		game.PollInput(input, shell);
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto tap = [&](Jettison::Input::InputCode code)
+	{
+		input.SetButton(code, true);
+		frame();
+		input.SetButton(code, false);
+		frame();
+	};
+	const auto shown = [&](std::string_view screen) { return ui.IsShown(game.Document(screen)); };
+	const auto text = [&](std::string_view element)
+	{ return ui.ElementText(game.Document(ClientGame::kTrees), element); };
+
+	// Nothing to show a tree of before a company.
+	frame();
+	tap(Character('k'));
+	CHECK_FALSE(shown(ClientGame::kTrees));
+	CHECK(shown(ClientGame::kStart));
+	REQUIRE(game.Press("provision"));
+	frame();
+
+	// Over the market, which comes back with its tab as it was.
+	game.Show(ClientGame::kMarket);
+	REQUIRE(game.Press("tab-tenders"));
+	tap(Character('k'));
+	CHECK(shown(ClientGame::kTrees));
+	CHECK_FALSE(shown(ClientGame::kMarket));
+	CHECK(game.Shown() == ClientGame::kMarket);
+	tap(Character('k'));
+	CHECK_FALSE(shown(ClientGame::kTrees));
+	CHECK(shown(ClientGame::kMarket));
+	const auto has = [&ui](const std::string &element, const char *pClass)
+	{
+		const Rml::Element *pElement = ui.Context().GetRootElement()->GetElementById(element);
+		REQUIRE(pElement != nullptr);
+		return pElement->IsClassSet(pClass);
+	};
+	CHECK(has("tab-tenders", "selected"));
+	tap(Jettison::Input::Gamepad::Start);
+	CHECK(shown(ClientGame::kTrees));
+	CHECK(game.Back(shell));
+	CHECK_FALSE(shown(ClientGame::kTrees));
+	CHECK(shown(ClientGame::kMarket));
+
+	// Another screen asked for closes it, and its own button does.
+	tap(Character('k'));
+	game.Show(ClientGame::kCompany);
+	frame();
+	CHECK_FALSE(shown(ClientGame::kTrees));
+	CHECK(shown(ClientGame::kCompany));
+	game.Show(ClientGame::kTrees);
+	frame();
+	CHECK(shown(ClientGame::kTrees));
+	REQUIRE(game.Press("trees-close"));
+	frame();
+	CHECK(shown(ClientGame::kCompany));
+
+	// The player's own key.
+	input.Rebind("shell", input.Action(Manifest::Client::kSkillTreesAction), {{Character('t')}});
+	tap(Character('k'));
+	CHECK_FALSE(shown(ClientGame::kTrees));
+	tap(Character('t'));
+	CHECK(shown(ClientGame::kTrees));
+
+	// Bought from the window: refused for its price, in words, then paid for.
+	Manifest::World::Account &account = world.Registry().get<Manifest::World::Account>(
+	    Manifest::Host::HostedServices(*session).identities.Require(
+	        Manifest::World::Kind::CompanyAccount, game.Model()->View().companyId));
+	account.balance = 0;
+	REQUIRE(game.Press("node-SkillShipCargoHolds"));
+	frame();
+	CHECK(text("tree-name") == "Cargo Holds");
+	CHECK(text("tree-short") == "Your company is 27,000 credits short.");
+	CHECK_FALSE(game.Press("tree-buy"));
+	CHECK(has("node-SkillShipCargoHolds", "wanting"));
+	CHECK(text("node-SkillShipCargoHolds").find("27,000 credits") != std::string::npos);
+	CHECK(has("node-SkillShipAlgaeRecycler", "locked"));
+
+	// The one with a picture shows it, and another its initials.
+	const auto pictured = [&ui](const std::string &element)
+	{
+		Rml::Element *pPicture =
+		    ui.Context().GetRootElement()->GetElementById(element)->QuerySelector("img");
+		return pPicture != nullptr && pPicture->IsVisible();
+	};
+	CHECK(pictured("node-SkillShipCargoHolds"));
+	CHECK_FALSE(pictured("node-SkillShipFuelBunkers"));
+	CHECK(text("node-SkillShipFuelBunkers").find("FB") != std::string::npos);
+	account.balance = 1'000'000;
+	frame();
+	REQUIRE(game.Press("tree-buy"));
+	frame();
+	CHECK(game.Model()->LastResult() == Manifest::Command::Result::Succeeded);
+	CHECK(text("status") == "Done.");
+	CHECK(has("node-SkillShipCargoHolds", "complete"));
+	CHECK(text("node-SkillShipCargoHolds").find("Cargo Holds") != std::string::npos);
+	CHECK(ui.Problems() == 0);
+
+	// Every item's words in every language.
+	for (const std::string_view language : {"en", "fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const Manifest::Client::TreeNode &node : std::vector{game.Model()->Trees().nodes})
+		{
+			CAPTURE(node.id);
+			CHECK(ui.Strings().Find("manifest.trees.name." + node.id));
+			CHECK(ui.Strings().Find("manifest.trees.about." + node.id));
+			REQUIRE(game.Press("node-" + node.id));
+			game.Model()->Refresh();
+			game.Present();
+			ui.Update(0.0);
+		}
+		CHECK(ui.Problems() == 0);
+	}
+}
+
+
+// At the helm the window takes the place of the view's panels, and gives them back with the screen
+// hidden as it was.
+TEST_CASE("The skill trees opened at the helm leave the view as it was")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto frame = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	frame();
+	game.Show(ClientGame::kTravel);
+	ui.Update(0.0);
+	REQUIRE(game.Press("take-helm"));
+	frame();
+	const auto shown = [&](std::string_view screen) { return ui.IsShown(game.Document(screen)); };
+	REQUIRE(shown(ClientGame::kHelm));
+	REQUIRE(shown(ClientGame::kHud));
+	game.TurnTrees();
+	frame();
+	CHECK(shown(ClientGame::kTrees));
+	for (const std::string_view panel : {ClientGame::kHelm, ClientGame::kHud, ClientGame::kTravel})
+		CHECK_FALSE(shown(panel));
+	game.TurnTrees();
+	frame();
+	CHECK(shown(ClientGame::kHelm));
+	CHECK(shown(ClientGame::kHud));
+	CHECK_FALSE(shown(ClientGame::kTravel));
+
+	// The helm left meanwhile, the screen is there again under it.
+	game.TurnTrees();
+	game.Model()->Helm(false);
+	frame();
+	CHECK_FALSE(shown(ClientGame::kTravel));
+	game.TurnTrees();
+	frame();
+	CHECK(shown(ClientGame::kTravel));
+	CHECK_FALSE(shown(ClientGame::kHelm));
+	CHECK(ui.Problems() == 0);
 }
