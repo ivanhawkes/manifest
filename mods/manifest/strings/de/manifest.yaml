@@ -69,6 +69,8 @@ manifest:
     sell: "Verkaufen"
     consign: "Kommission"
     consigned: "In Kommission"
+    average: "Durchschnitt"
+    averaging: "Unter jedem Kurs steht sein Durchschnitt über den letzten Bericht jedes Marktes, der Sie erreicht hat. Grün ist ein für Sie besserer Preis als der Durchschnitt, beim Verkauf wie beim Kauf, Rot ein schlechterer."
     consigning: "Kommission bietet alles, was Sie hier von einer Ware haben, zum Briefkurs an, bis es verkauft ist, für {{screen.consignmentFee}} Credits je Kiste und Tag."
     issueReceipt: "Lagerschein"
     receipts: "Lagerscheine"

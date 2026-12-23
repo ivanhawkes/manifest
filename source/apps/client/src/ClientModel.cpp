@@ -135,6 +135,37 @@ std::int64_t Whole(double value)
 }
 
 
+// One side of a good's markets, best price by best price; a market with none on that side adds nothing.
+struct Mean
+{
+	double sum{0.0};
+	int count{0};
+
+
+	void Add(std::int64_t raw)
+	{
+		if (raw == 0)
+			return;
+		sum += Price(raw);
+		++count;
+	}
+
+
+	double Value() const
+	{
+		return count == 0 ? 0.0 : sum / count;
+	}
+
+
+	// How far a price is above the mean in whole percent, below 0 for under; 0 for no price.
+	int PercentOver(std::int64_t raw) const
+	{
+		constexpr double kWholePercent = 100.0;
+		return raw == 0 ? 0 : static_cast<int>(Whole((Price(raw) / Value() - 1.0) * kWholePercent));
+	}
+};
+
+
 // The burn a journey is asked for at: the screen's thrust and acceleration.
 Query::Burn BurnOf(const Screen &screen)
 {
@@ -239,6 +270,10 @@ void RegisterTypes()
 		    .Field<&GoodRow::bidRaw>("bidRaw", kSaved)
 		    .Field<&GoodRow::ask>("ask", kSaved)
 		    .Field<&GoodRow::askRaw>("askRaw", kSaved)
+		    .Field<&GoodRow::averageBid>("averageBid", kSaved)
+		    .Field<&GoodRow::averageAsk>("averageAsk", kSaved)
+		    .Field<&GoodRow::bidOver>("bidOver", kSaved)
+		    .Field<&GoodRow::askOver>("askOver", kSaved)
 		    .Field<&GoodRow::bought>("bought", kSaved)
 		    .Field<&GoodRow::boughtDay>("boughtDay", kSaved)
 		    .Field<&GoodRow::sold>("sold", kSaved)
@@ -1069,7 +1104,15 @@ void ClientModel::MakeScreen()
 
 	const Query::ShipView *ship = Ship();
 	const std::string docked = ship != nullptr ? ship->dockedAt : std::string{};
-	const auto goodsOf = [&company, ship](const World::Report &report)
+	std::map<std::string_view, std::pair<Mean, Mean>> averages;
+	for (const Query::MarketView &market : m_snapshot.markets)
+		for (const World::Line &line : market.report.lines)
+		{
+			auto &[bid, ask] = averages[line.itemId];
+			bid.Add(line.Bid());
+			ask.Add(line.Ask());
+		}
+	const auto goodsOf = [&company, &averages, ship](const World::Report &report)
 	{
 		std::vector<GoodRow> goods;
 		for (const World::Line &line : report.lines)
@@ -1080,6 +1123,11 @@ void ClientModel::MakeScreen()
 			good.bid = Price(good.bidRaw);
 			good.askRaw = line.Ask();
 			good.ask = Price(good.askRaw);
+			const auto &[bid, ask] = averages.at(line.itemId);
+			good.averageBid = bid.Value();
+			good.averageAsk = ask.Value();
+			good.bidOver = bid.PercentOver(good.bidRaw);
+			good.askOver = ask.PercentOver(good.askRaw);
 			good.bought = line.bought;
 			good.boughtDay = line.boughtDay;
 			good.sold = line.sold;

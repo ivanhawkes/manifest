@@ -5,14 +5,15 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The market screen (docs/client.md, "Screens"): the player's report of the market where the ship is
-     docked, in tabs, one shown at a time (marketTab): the goods, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
+     docked, in tabs, one shown at a time (marketTab): the goods, each price over the markets' average, green
+     where it is the better for the player and red the worse, with the totes ships bought and sold there in the last hour and day; a tote bought at the best
      ask or sold at the best bid, a good's totes held there consigned at the best ask or given a warehouse
      receipt, and its totes loaded aboard or unloaded ashore; the receipts there, the company's offered at
      their goods' value at the ask, withdrawn or collected, and others' offered there bought; the forward contracts there, offered from a form,
      others' accepted, the company's withdrawn or delivered with a receipt for their goods; the loans there, asked for against the company's receipts from a form, others' lent, the company's repaid; the auctions of seized goods there, each bid on at the least it takes; the open tenders for goods delivered there; and each other venue's report,
      its age and the price of buying a fresher one. -->
 <body data-model="manifest">
-	<div id="window" class="panel">
+	<div id="window" class="panel wide">
 		<div id="nav">
 			<button id="nav-company" data-event-click="show('company')">[[manifest.nav.company]]</button>
 			<button id="nav-market" data-event-click="show('market')">[[manifest.nav.market]]</button>
@@ -41,12 +42,13 @@
 		<div data-if="screen.venueId != ''">
 			<p id="venue">{{screen.venueId}}</p>
 			<div data-if="marketTab == 'goods'">
+				<p id="averaging">[[manifest.market.averaging]]</p>
 				<p id="consigning">[[manifest.market.consigning]]</p>
 				<table>
 					<tr>
 						<td class="name">[[manifest.market.good]]</td>
-						<td class="number">[[manifest.market.bid]]</td>
-						<td class="number">[[manifest.market.ask]]</td>
+						<td class="price">[[manifest.market.bid]] <span class="average">[[manifest.market.average]]</span></td>
+						<td class="price">[[manifest.market.ask]] <span class="average">[[manifest.market.average]]</span></td>
 						<td class="number">[[manifest.market.bought]]</td>
 						<td class="number">[[manifest.market.sold]]</td>
 						<td class="number">[[manifest.market.held]]</td>
@@ -55,8 +57,10 @@
 					</tr>
 					<tr data-for="good, i : screen.goods">
 						<td data-attr-id="'good-' + i">{{good.itemId}}</td>
-						<td class="number" data-attr-id="'bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
-						<td class="number" data-attr-id="'ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
+						<td class="price"><span data-attr-id="'bid-' + i" data-if="good.bidRaw != 0" data-class-better="good.bidOver > 0" data-class-worse="good.bidOver < 0">{{good.bid | decimal(2)}} {{good.bidOver == 0 ? '' : ((good.bidOver > 0 ? '+' : '') + good.bidOver + '%')}}</span>
+							<span class="average" data-if="good.averageBid > 0" data-attr-id="'average-bid-' + i">{{good.averageBid | decimal(2)}}</span></td>
+						<td class="price"><span data-attr-id="'ask-' + i" data-if="good.askRaw != 0" data-class-better="good.askOver < 0" data-class-worse="good.askOver > 0">{{good.ask | decimal(2)}} {{good.askOver == 0 ? '' : ((good.askOver > 0 ? '+' : '') + good.askOver + '%')}}</span>
+							<span class="average" data-if="good.averageAsk > 0" data-attr-id="'average-ask-' + i">{{good.averageAsk | decimal(2)}}</span></td>
 						<td class="number" data-attr-id="'bought-' + i">{{good.bought}} / {{good.boughtDay}}</td>
 						<td class="number" data-attr-id="'sold-' + i">{{good.sold}} / {{good.soldDay}}</td>
 						<td class="number" data-attr-id="'held-' + i">{{good.held}}</td>
@@ -214,8 +218,8 @@
 				<table>
 					<tr>
 						<td class="name">[[manifest.market.good]]</td>
-						<td class="number">[[manifest.market.bid]]</td>
-						<td class="number">[[manifest.market.ask]]</td>
+						<td class="price">[[manifest.market.bid]] <span class="average">[[manifest.market.average]]</span></td>
+						<td class="price">[[manifest.market.ask]] <span class="average">[[manifest.market.average]]</span></td>
 						<td class="number">[[manifest.market.bought]]</td>
 						<td class="number">[[manifest.market.sold]]</td>
 						<td class="number">[[manifest.market.held]]</td>
@@ -223,8 +227,10 @@
 					</tr>
 					<tr data-for="good, i : screen.readGoods">
 						<td data-attr-id="'read-good-' + i">{{good.itemId}}</td>
-						<td class="number" data-attr-id="'read-bid-' + i"><span data-if="good.bidRaw != 0">{{good.bid | decimal(2)}}</span></td>
-						<td class="number" data-attr-id="'read-ask-' + i"><span data-if="good.askRaw != 0">{{good.ask | decimal(2)}}</span></td>
+						<td class="price"><span data-attr-id="'read-bid-' + i" data-if="good.bidRaw != 0" data-class-better="good.bidOver > 0" data-class-worse="good.bidOver < 0">{{good.bid | decimal(2)}} {{good.bidOver == 0 ? '' : ((good.bidOver > 0 ? '+' : '') + good.bidOver + '%')}}</span>
+							<span class="average" data-if="good.averageBid > 0" data-attr-id="'read-average-bid-' + i">{{good.averageBid | decimal(2)}}</span></td>
+						<td class="price"><span data-attr-id="'read-ask-' + i" data-if="good.askRaw != 0" data-class-better="good.askOver < 0" data-class-worse="good.askOver > 0">{{good.ask | decimal(2)}} {{good.askOver == 0 ? '' : ((good.askOver > 0 ? '+' : '') + good.askOver + '%')}}</span>
+							<span class="average" data-if="good.averageAsk > 0" data-attr-id="'read-average-ask-' + i">{{good.averageAsk | decimal(2)}}</span></td>
 						<td class="number">{{good.bought}} / {{good.boughtDay}}</td>
 						<td class="number">{{good.sold}} / {{good.soldDay}}</td>
 						<td class="number">{{good.held}}</td>

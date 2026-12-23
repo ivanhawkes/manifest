@@ -16,6 +16,11 @@
 	border-radius: 4dp;
 }
 
+/* The market's, whose goods have the most columns. */
+#window.wide {
+	width: 980dp;
+}
+
 /* RmlUi gives a scrollbar with no width its whole panel. */
 scrollbarvertical {
 	width: 10dp;
@@ -392,6 +397,25 @@ td {
 
 .number {
 	text-align: right;
+}
+
+/* A good's price with the markets' average under it: green for one better for the company, red for worse. */
+td.price {
+	width: 125dp;
+	text-align: right;
+}
+
+.average {
+	display: block;
+	color: #a6adc8;
+}
+
+.better {
+	color: #a6e3a1;
+}
+
+.worse {
+	color: #f38ba8;
 }
 
 /* The market's goods, by their header cells: the longest name, and two buttons side by side. */

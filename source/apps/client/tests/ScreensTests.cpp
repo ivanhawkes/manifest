@@ -824,9 +824,22 @@ TEST_CASE("The market screen offers the other venues' reports and buys one at it
 	redraw();
 	game.Show(ClientGame::kMarket);
 	redraw();
+	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
+
+	// Each price here says how far it is from the markets' average, which its row gives.
+	const auto &goods = game.Model()->View().goods;
+	REQUIRE_FALSE(goods.empty());
+	for (std::size_t row = 0; row < goods.size(); ++row)
+	{
+		CAPTURE(goods[row].itemId);
+		const std::string text = ui.ElementText(market, "ask-" + std::to_string(row));
+		const int over = goods[row].askOver;
+		CHECK((text.find(std::to_string(over) + "%") != std::string::npos) == (over != 0));
+		CHECK((text.find('+') != std::string::npos) == (over > 0));
+		CHECK_FALSE(ui.ElementText(market, "average-ask-" + std::to_string(row)).empty());
+	}
 	REQUIRE(game.Press("tab-reports"));
 	redraw();
-	const Jettison::Ui::DocumentHandle market = game.Document(ClientGame::kMarket);
 	const auto &reports = game.Model()->View().reports;
 	const auto at =
 	    std::ranges::find(reports, "VenueBreidablik", &Manifest::Client::ReportRow::venueId);

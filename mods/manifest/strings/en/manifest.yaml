@@ -70,6 +70,8 @@ manifest:
     sell: Sell
     consign: "Consign"
     consigned: "Consigned"
+    average: "Average"
+    averaging: "Under each price is its average over every market’s latest report to reach you. Green is a better price for you than the average, whether you sell or buy; red is a worse one."
     consigning: "Consign lists all you hold here of a good at the asking price until it sells, for {{screen.consignmentFee}} credits a tote a day."
     issueReceipt: "Receipt"
     receipts: "Warehouse receipts"

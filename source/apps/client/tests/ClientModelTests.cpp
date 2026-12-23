@@ -135,6 +135,41 @@ TEST_CASE(
 		return *good;
 	};
 	CHECK(furs().ask > 0.0);
+
+	// Each good's averages are over every market reported to her, and its prices so far above them.
+	const auto averaged = [&model](const std::string &itemId, auto side)
+	{
+		double sum = 0.0;
+		int count = 0;
+		for (const Manifest::Query::MarketView &market : model.Snapshot().markets)
+			for (const Manifest::World::Line &line : market.report.lines)
+				if (line.itemId == itemId && side(line) != 0)
+				{
+					sum += static_cast<double>(side(line)) / 1'000'000;
+					++count;
+				}
+		return count == 0 ? 0.0 : sum / count;
+	};
+	const auto over = [](double price, double average)
+	{ return price == 0.0 ? 0 : static_cast<int>(std::llround((price / average - 1.0) * 100.0)); };
+	int dearer = 0;
+	int cheaper = 0;
+	for (const Manifest::Client::GoodRow &good : view.goods)
+	{
+		CAPTURE(good.itemId);
+		const double bid =
+		    averaged(good.itemId, [](const Manifest::World::Line &line) { return line.Bid(); });
+		const double ask =
+		    averaged(good.itemId, [](const Manifest::World::Line &line) { return line.Ask(); });
+		CHECK(good.averageBid == doctest::Approx(bid));
+		CHECK(good.averageAsk == doctest::Approx(ask));
+		CHECK(good.bidOver == over(good.bid, bid));
+		CHECK(good.askOver == over(good.ask, ask));
+		dearer += good.askOver > 0 ? 1 : 0;
+		cheaper += good.askOver < 0 ? 1 : 0;
+	}
+	CHECK(dearer > 0);
+	CHECK(cheaper > 0);
 	const std::int64_t ask = furs().askRaw;
 	CHECK(Answer(model, world, model.Buy("ItemFurs")) == Result::Succeeded);
 	CHECK(Answer(model, world, model.Buy("ItemFurs")) == Result::Succeeded);

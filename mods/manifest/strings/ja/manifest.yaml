@@ -69,6 +69,8 @@ manifest:
     sell: "売る"
     consign: "委託販売"
     consigned: "委託販売中"
+    average: "平均"
+    averaging: "各価格の下は、届いている各市場の最新報告での平均です。緑は売買いずれでも平均より有利な価格、赤は不利な価格です。"
     consigning: "委託販売は、ここに保管している商品をすべて売値で、売れるまで出品します。手数料は1箱1日あたり{{screen.consignmentFee}}クレジットです。"
     issueReceipt: "倉荷証券"
     receipts: "倉荷証券"
