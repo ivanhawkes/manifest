@@ -37,3 +37,6 @@ premium out uninsured.
 
 The five pinned world hashes moved (`fixture`, `fixture_alone`, `fixture_governance`, `fixture_development` and
 `company`'s save-and-replay case). With raids off and the new component and fields unregistered every old pin held.
+
+**Corrected 2026-12-23:** a raid took totes without raising `Consumed`, so the goods ledger and the activity log's
+goods missed them. It raises it now, the event moved to `World` for `travel` to reach.

@@ -182,6 +182,7 @@ void Raid(SimWorld &world, const Fleet &fleet, entt::entity ship)
 		        .toId = journey.venueId,
 		        .itemId = itemId,
 		        .totes = totes});
+		world.Events().Emit(World::Consumed{itemId, totes});
 	};
 	for (World::Lot &lot : cargo.lots)
 		if (const std::uint64_t taken = part(lot.totes); taken > 0)

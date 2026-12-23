@@ -283,18 +283,7 @@ struct SetBasicIncome
 	std::int64_t perThousand{0};
 };
 
-// Raised (SimWorld::Events) as whole totes leave the world: a household's opened into its pantry, a
-// project's inputs as its work starts, a hold's opened totes used up for its ship's life support or
-// magazine, and reaction mass bought straight into a ship's tanks. Presentation's, and a ledger's that
-// counts the world's goods; not state.
-struct Consumed
-{
-	std::string itemId;
-	std::uint64_t totes{0};
-
-	// The venue they were used at; none for a ship's hold.
-	std::string venueId{};
-};
+using World::Consumed;
 
 // Raised as an employer's finished batch goes into its holding at the venue. Presentation's and the
 // activity log's; not state.

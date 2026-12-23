@@ -562,4 +562,5 @@ How the book was built is in the records:
 | Tests | ctest `procurement` (freight), `trade` (`TradeTests.cpp`: matching, refusals, limits, brokers, expiry, consignment, receipts, forward contracts, auctions, loans, reports, saves), `query`, `console`, `fixture` (`source/test/FixtureTests.cpp`) |
 
 The module also raises `Trade::Consumed` as whole totes leave the world (households, projects, life
-support, reaction mass): an event for presentation and the goods ledger, not state.
+support, reaction mass), as a raid does for what it takes (`World::Consumed`, the same type): an event
+for presentation and the goods ledger, not state.

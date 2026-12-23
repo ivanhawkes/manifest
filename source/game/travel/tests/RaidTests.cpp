@@ -43,6 +43,9 @@ struct Hosted
 	Jettison::Sim::SimWorld &world{session->World()};
 	Manifest::Host::Services services{Manifest::Host::HostedServices(*session)};
 
+	// The furs raised as leaving a hold (World::Consumed).
+	std::uint64_t consumed{0};
+
 
 	explicit Hosted(const std::string &scenario = "trading", bool raiders = true)
 	    : session{Manifest::Host::Start(
@@ -65,7 +68,7 @@ struct Hosted
 		const auto submitted = services.requests.Submit(world, actor, command, version, payload);
 		REQUIRE(submitted.receipt.status == Manifest::Command::Receipt::Status::Queued);
 		world.Step();
-		(void)world.Events().Take();
+		TakeEvents();
 		const auto completed = services.requests.Outcome(actor, submitted.sequence);
 		REQUIRE(completed);
 		return completed->result;
@@ -87,6 +90,16 @@ struct Hosted
 	}
 
 
+	// Counts the furs raised as leaving a ship's hold, not a household's.
+	void TakeEvents()
+	{
+		for (const Jettison::Sim::SimEvent &raised : world.Events().Take())
+			if (const auto *pConsumed = raised.event.try_cast<World::Consumed>();
+			    pConsumed != nullptr && pConsumed->itemId == "ItemFurs" && pConsumed->venueId.empty())
+				consumed += pConsumed->totes;
+	}
+
+
 	// To the venue, docked there.
 	void Fly(std::string_view venueId)
 	{
@@ -97,7 +110,7 @@ struct Hosted
 		while (!Journey().Ended() && world.Clock().Step() < until)
 		{
 			world.FastForward(until);
-			(void)world.Events().Take();
+			TakeEvents();
 		}
 		REQUIRE(Journey().leg == World::Leg::Arrived);
 	}
@@ -156,6 +169,7 @@ TEST_CASE("Raiders take a share of an uninsured ship's totes on a cruise, and no
 	hosted.Fly("VenueBreidablik");
 	CHECK(hosted.Raided() >= kTotes / 4);
 	CHECK(hosted.Raided() <= kTotes / 2);
+	CHECK(hosted.consumed == hosted.Raided());
 	REQUIRE(hosted.Cargo().lots.size() == 1);
 	CHECK(hosted.Cargo().lots[0].totes == kTotes - hosted.Raided());
 	CHECK(hosted.Claim() == Result::UnknownTarget);
