@@ -364,6 +364,7 @@ manifest:
     ungoverned: "総督なし"
     health: "健康："
     happiness: "幸福度："
+    power: "電力：必要量{{region.powerDrawn}} MWのうち{{region.powerMade}} MWを供給（発電所の最大出力{{region.powerMost}} MW）。住民は需要の{{region.peoplePowerPercent}}%、産業は{{region.industryPowerPercent}}%を確保。"
     corruption: "汚職："
     band:
       clean: "清廉"

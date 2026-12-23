@@ -365,6 +365,7 @@ manifest:
     ungoverned: "No governor"
     health: "Health:"
     happiness: "Happiness:"
+    power: "Power: {{region.powerMade}} MW of the {{region.powerDrawn}} MW needed; the plants can make {{region.powerMost}} MW. People have {{region.peoplePowerPercent}}% of theirs, industry {{region.industryPowerPercent}}%."
     corruption: "Corruption:"
     band:
       clean: "Clean"

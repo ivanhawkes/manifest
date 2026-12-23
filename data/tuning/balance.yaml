@@ -183,8 +183,9 @@ overwork:
 # buying their fuel at the venue as it does the ranks' upkeep; and in a shortfall its people are served first.
 # Its industry works at poweredWork of a region's without power with all it draws and at unpoweredWork with
 # none, and its people lose up to happiness points. Its governor builds another plant once it draws buildAt of
-# what its plants can make. Coal and gas are burnt at about a tenth of what a real plant does, so that ships
-# can keep one fed. First guesses.
+# what its plants can make: of those whose fuel its venue trades, the cheapest a megawatt, its goods and
+# fuelDays of its fuel together. Coal burns at about a tenth of what a real plant does and gas at a thirtieth,
+# so that ships can keep one fed. First guesses.
 power:
   householdWatts: 200
   industryWattsPerCredit: 200
@@ -192,10 +193,11 @@ power:
   unpoweredWork: 0.75
   happiness: 20
   buildAt: 0.9
+  fuelDays: 60
   plants:
     - {kind: SolarFarm, megawatts: 2}
     - {kind: CoalPlant, megawatts: 10, fuelItem: ItemCoal, fuelTotesPerMegawattDay: 10}
-    - {kind: GasPlant, megawatts: 15, fuelItem: ItemNaturalGas, fuelTotesPerMegawattDay: 6}
+    - {kind: GasPlant, megawatts: 15, fuelItem: ItemNaturalGas, fuelTotesPerMegawattDay: 2}
 
 # A region's employer works each market row it makes in batches of whole totes, each about a day of the
 # row's rate (the user's choice, W04), its gross wage bill a share of the output's value at its base
@@ -718,9 +720,10 @@ projects:
   - {projectId: ProjectPublicPort, buildsPort: true, workDays: 7, priorityPremium: 0.5, lotCredits: 45000,
      inputs: [{itemId: ItemSteel, totes: 400}, {itemId: ItemMachinery, totes: 100},
               {itemId: ItemElectronics, totes: 10}, {itemId: ItemRobots, totes: 30}]}
-  # Power (L31a): electrification, which no region starts until some venue sells turbines, and the plants it
-  # lets a region build, each as often as it needs another.
+  # Power (L31a): electrification, which only a well-developed region starts, and the plants it lets a region build,
+  # each as often as it needs another. No region starts either where no venue makes turbines.
   - {projectId: ProjectElectrification, teachesSkill: SkillElectrification, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillSmelting, rank: 4}, {skillId: SkillConstruction, rank: 4}],
      inputs: [{itemId: ItemMachinery, totes: 5}, {itemId: ItemTurbines, totes: 5}, {itemId: ItemCopperWire, totes: 3}]}
   - {projectId: ProjectCoalPlant, buildsPlant: CoalPlant, workDays: 5, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
@@ -873,6 +876,9 @@ recipes:
   - recipeId: RecipeMachinery
     inputs: [{itemId: ItemSteel, totes: 1}]
     outputs: [{itemId: ItemMachinery, totes: 2}]
+  - recipeId: RecipeTurbines
+    inputs: [{itemId: ItemMachinery, totes: 1}, {itemId: ItemSteel, totes: 2}]
+    outputs: [{itemId: ItemTurbines, totes: 2}]
   - recipeId: RecipeRobots
     inputs: [{itemId: ItemMachinery, totes: 1}]
     outputs: [{itemId: ItemRobots, totes: 2}]

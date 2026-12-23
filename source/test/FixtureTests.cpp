@@ -3068,6 +3068,37 @@ TEST_CASE("A region that outgrows its power tenders a plant and recovers with no
 }
 
 
+// L31b's first plant (docs/economy.md#power): Glaukos East with no power, its smelting and construction
+// at the rank electrification needs, learns it, tenders its first plant and runs it, served by the
+// world's own traders.
+TEST_CASE("A region with no power electrifies, builds its first plant and runs it with no player")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr std::uint64_t kMostDays = 90;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_POWER_OVERLAY}, "power"};
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 150'000);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
+
+	// Fixture bootstrap: what the scenario starts it with taken away by hand.
+	registry.get<World::Knowledge>(east).skills = {{"SkillConstruction", 4}, {"SkillSmelting", 4}};
+	registry.get<World::Facilities>(east).facilities.clear();
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	std::uint64_t days = 0;
+	while (!registry.all_of<World::Grid>(east) && days < kMostDays)
+		ForwardTo(hosted, first + ++days * day);
+	REQUIRE(registry.all_of<World::Grid>(east));
+	CHECK(World::RankOf(registry.get<const World::Knowledge>(east), "SkillElectrification") == 1);
+	ForwardTo(hosted, first + ++days * day);
+	const World::Grid grid = registry.get<const World::Grid>(east);
+	CHECK(grid.made > 0.0);
+	CHECK(grid.made == doctest::Approx(std::min(grid.drawn, grid.capacity)));
+	CHECK(grid.households == 1.0);
+}
+
+
 // L89: a region one of the world's own traders buys keeps the AI's development policy (D-172), so it
 // goes on climbing. Its traders hold more than three times its price, so one buys it as the first day
 // ends.

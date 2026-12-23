@@ -1036,8 +1036,10 @@ struct PowerTuning
 	// The points of happiness its people lose with none of theirs.
 	double happiness{0.0};
 
-	// The share of what its plants can make that it draws from which its governor builds another.
+	// The share of what its plants can make that it draws from which its governor builds another, and
+	// how many days of a plant's fuel count with its goods in which it builds.
 	double buildAt{1.0};
+	double fuelDays{0.0};
 };
 
 struct TuningDefinition

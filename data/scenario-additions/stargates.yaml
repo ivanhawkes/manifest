@@ -82,6 +82,9 @@ items:
   - itemId: ItemMachinery
   - itemId: ItemCopperWire
   - itemId: ItemTitanium
+  - itemId: ItemTurbines
+  - itemId: ItemCoal
+  - itemId: ItemNaturalGas
   - itemId: ItemRobots
   - itemId: ItemElectronics
   - itemId: ItemPassengers
@@ -114,21 +117,54 @@ startingRanks:
   RegionBriseisShoals: 1
   RegionCirceHvammr: 1
 
+# The regions with power from the start (L31b), the ruined advanced, which kept their gas plants if not their ranks:
+# build.sh teaches each electrification and gives it these. First guesses.
+electrified:
+  RegionPhestosSteppe:
+    - {facilityId: FacilityPhestosSteppeGasPlant1, kind: GasPlant, operational: true}
+    - {facilityId: FacilityPhestosSteppeGasPlant2, kind: GasPlant, operational: true}
+    - {facilityId: FacilityPhestosSteppeGasPlant3, kind: GasPlant, operational: true}
+  RegionBriseisReach:
+    - {facilityId: FacilityBriseisReachGasPlant1, kind: GasPlant, operational: true}
+    - {facilityId: FacilityBriseisReachGasPlant2, kind: GasPlant, operational: true}
+    - {facilityId: FacilityBriseisReachGasPlant3, kind: GasPlant, operational: true}
+  RegionKeleosNidaros:
+    - {facilityId: FacilityKeleosNidarosGasPlant1, kind: GasPlant, operational: true}
+    - {facilityId: FacilityKeleosNidarosGasPlant2, kind: GasPlant, operational: true}
+    - {facilityId: FacilityKeleosNidarosGasPlant3, kind: GasPlant, operational: true}
+  RegionNefeliSkalholt:
+    - {facilityId: FacilityNefeliSkalholtGasPlant1, kind: GasPlant, operational: true}
+    - {facilityId: FacilityNefeliSkalholtGasPlant2, kind: GasPlant, operational: true}
+    - {facilityId: FacilityNefeliSkalholtGasPlant3, kind: GasPlant, operational: true}
+  RegionNereidaStraumfjordr:
+    - {facilityId: FacilityNereidaStraumfjordrGasPlant1, kind: GasPlant, operational: true}
+    - {facilityId: FacilityNereidaStraumfjordrGasPlant2, kind: GasPlant, operational: true}
+    - {facilityId: FacilityNereidaStraumfjordrGasPlant3, kind: GasPlant, operational: true}
+  RegionOcypeteUppsalir:
+    - {facilityId: FacilityOcypeteUppsalirGasPlant1, kind: GasPlant, operational: true}
+    - {facilityId: FacilityOcypeteUppsalirGasPlant2, kind: GasPlant, operational: true}
+    - {facilityId: FacilityOcypeteUppsalirGasPlant3, kind: GasPlant, operational: true}
+
 # What the ranks use (L79). build.sh adds madeGoods' rows to their stations' markets, then each of
 # stationGoods to every highport's that does not list it, its demand only pricing it. Iron and titanium
 # come smelted from the mines; the rest works a recipe. With them, what households buy (householdGoods): cloth
 # from the undeveloped regions and media from the ruined advanced, whose wages they raise. First guesses.
 madeGoods:
   # The steel mills stand at the mines, so no ship need haul iron, worth too little a tote to pay.
+  # Coal is worth too little a tote to haul, so it is sold only where it is dug, for the plants there; gas goes by ship.
   VenueBrokkr:
+    - {itemId: ItemCoal, regionId: RegionBrontesBrokkr, production: 6, demand: 0, stock: 100}
     - {itemId: ItemIron, regionId: RegionBrontesBrokkr, production: 7.87, demand: 0, stock: 20}
     - {itemId: ItemSteel, regionId: RegionBrontesBrokkr, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueGimle:
+    - {itemId: ItemNaturalGas, regionId: RegionBriseisSaltworks, production: 340, demand: 0, stock: 160}
     - {itemId: ItemIron, regionId: RegionBriseisSaltworks, production: 7.87, demand: 0, stock: 20}
     - {itemId: ItemSteel, regionId: RegionBriseisSaltworks, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueHiminbjorg:
+    - {itemId: ItemNaturalGas, regionId: RegionPhestosDeeps, production: 340, demand: 0, stock: 160}
     - {itemId: ItemTitanium, regionId: RegionPhestosDeeps, production: 591.9, demand: 0, stock: 6}
   VenueJotunheimr:
+    - {itemId: ItemCoal, regionId: RegionElektraJotunheimr, production: 6, demand: 0, stock: 100}
     - {itemId: ItemTitanium, regionId: RegionElektraJotunheimr, production: 591.9, demand: 0, stock: 6}
   # Where machinery is made, a broker's target of 200 totes of steel, so that its bids for a hundred bring
   # lots worth a ship's journey.
@@ -149,6 +185,7 @@ madeGoods:
   VenueHlidskjalf:
     - {itemId: ItemCloth, regionId: RegionPhestosFells, production: 1140, demand: 0, stock: 8}
   VenueFensalir:
+    - {itemId: ItemTurbines, regionId: RegionBriseisReach, production: 1, demand: 0, recipeId: RecipeTurbines, stock: 12}
     - {itemId: ItemRobots, regionId: RegionBriseisReach, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
     - {itemId: ItemMedia, regionId: RegionBriseisReach, production: 456, demand: 0, stock: 6}
   VenueSkalholt:
@@ -169,6 +206,7 @@ madeGoods:
   VenueStraumfjordr:
     - {itemId: ItemMedia, regionId: RegionNereidaStraumfjordr, production: 456, demand: 0, stock: 6}
   VenueNidaros:
+    - {itemId: ItemTurbines, regionId: RegionKeleosNidaros, production: 1, demand: 0, recipeId: RecipeTurbines, stock: 12}
     - {itemId: ItemMedia, regionId: RegionKeleosNidaros, production: 456, demand: 0, stock: 6}
 stationGoods:
   - {itemId: ItemCopper, production: 0, demand: 0.1428, stock: 1}
@@ -182,6 +220,8 @@ stationGoods:
   # Two totes of wire, so that a broker's asks offer the five a run of electronics takes.
   - {itemId: ItemCopperWire, production: 0, demand: 0.1008, stock: 2}
   - {itemId: ItemTitanium, production: 0, demand: 69.06, stock: 6}
+  - {itemId: ItemTurbines, production: 0, demand: 0.2, stock: 6}
+  - {itemId: ItemNaturalGas, production: 0, demand: 46, stock: 80}
   - {itemId: ItemRobots, production: 0, demand: 0.01563, stock: 4}
   - {itemId: ItemElectronics, production: 0, demand: 15, stock: 1}
 

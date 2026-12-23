@@ -1084,10 +1084,11 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		        FiniteNonNegative(power.industryWattsPerCredit) &&
 		        FiniteWithin(power.unpoweredWork, 0.0, 1.0) && power.unpoweredWork > 0.0 &&
 		        FiniteWithin(power.poweredWork, 1.0, 10.0) &&
-		        FiniteWithin(power.happiness, 0.0, 100.0) && FiniteWithin(power.buildAt, 0.0, 1.0),
+		        FiniteWithin(power.happiness, 0.0, 100.0) && FiniteWithin(power.buildAt, 0.0, 1.0) &&
+		        FiniteNonNegative(power.fuelDays),
 		    "power",
 		    "needs watts not below 0, unpoweredWork in (0, 1], poweredWork in [1, 10], happiness in "
-		    "[0, 100] and buildAt in [0, 1]");
+		    "[0, 100], buildAt in [0, 1] and fuelDays not below 0");
 		std::set<FacilityKind> plantKinds;
 		for (const PowerPlant &plant : power.plants)
 		{

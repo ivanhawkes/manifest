@@ -38,4 +38,4 @@ supply it, and it has all it draws again. With the new component left unregister
 region with no plant is unchanged.
 
 **No shipped scenario has power yet:** none sells turbines, so no region there can electrify, and no screen shows a
-region's power. Both are [L31b](../../01-to-do/economy/p5-ft-l31b-power-goods-and-the-other-plants.md).
+region's power. Both are [L31b](p5-ft-l31b-power-in-the-stargates-world.md).

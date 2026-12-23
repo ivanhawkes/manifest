@@ -69,8 +69,11 @@ struct Plan
 	bool port{false};
 	std::optional<Content::FacilityKind> plant;
 
-	// The most megawatts its plant makes.
+	// The most megawatts its plant makes, and the fuel, if any, and the totes of it a megawatt burns in
+	// power.fuelDays.
 	double megawatts{0.0};
+	std::string fuelItem;
+	double fuelTotes{0.0};
 
 	// How well its region must keep up the rank below.
 	double climbKept{0.0};
@@ -1097,8 +1100,9 @@ std::optional<std::int64_t> Offered(
 
 // The project of the power plant the AI builds a region next (L31a), empty for none: once it draws
 // power.buildAt of what its plants can make, or has none and knows a plant's skills; of those it could
-// work today with goods, and fuel, some venue makes, the one whose goods it would tender for least a
-// megawatt, and of equals the first by project ID.
+// work today with goods, and fuel, some venue makes, and whose fuel its first venue trades, the one
+// that costs least a megawatt in the goods it would tender for and power.fuelDays of its fuel, and of
+// equals the first by project ID.
 std::string PlantNeeded(
     SimWorld &world, const Rules &rules, const Area &area, const World::Knowledge &knowledge,
     const World::Facilities &facilities)
@@ -1106,17 +1110,8 @@ std::string PlantNeeded(
 	const auto *pGrid = world.Registry().try_get<const World::Grid>(
 	    rules.pIdentities->Require(Kind::Region, area.regionId));
 
-	// One with a plant has no Grid until its first turn ends.
-	const bool planted = std::ranges::any_of(
-	    rules.plans,
-	    [&](const auto &entry)
-	    {
-		    return entry.second.plant && std::ranges::find(
-		                                     facilities.facilities, *entry.second.plant,
-		                                     &World::Facility::kind) != facilities.facilities.end();
-	    });
 	if (area.venues.empty() ||
-	    (pGrid == nullptr ? planted : pGrid->drawn < rules.buildPlantAt * pGrid->capacity))
+	    (pGrid != nullptr && pGrid->drawn < rules.buildPlantAt * pGrid->capacity))
 		return {};
 	std::string cheapest;
 	double least = std::numeric_limits<double>::infinity();
@@ -1124,16 +1119,26 @@ std::string PlantNeeded(
 	{
 		if (!plan.plant || !plan.supplied || !Known(plan, knowledge) || !Operational(plan, facilities))
 			continue;
+		const std::string &venueId = area.venues.front();
+		const auto credits = [](const std::optional<std::int64_t> &offered)
+		{ return offered ? static_cast<double>(*offered) : std::numeric_limits<double>::infinity(); };
 		double cost = 0.0;
 		for (const Content::ItemTotes &input : plan.inputs)
+			cost += credits(
+			    Offered(world, rules, venueId, input.itemId, input.totes, plan.priorityPremium));
+		cost /= plan.megawatts;
+		if (!plan.fuelItem.empty())
 		{
-			const std::optional<std::int64_t> offered = Offered(
-			    world, rules, area.venues.front(), input.itemId, input.totes, plan.priorityPremium);
-			cost += offered ? static_cast<double>(*offered) : std::numeric_limits<double>::infinity();
+			const std::optional<std::int64_t> price =
+			    rules.pricer.tenderPrice(world, venueId, plan.fuelItem);
+			cost += credits(
+			    price
+			        ? Trade::Budget(*price, plan.fuelTotes * rules.unitsPerTote.at(plan.fuelItem), 0.0)
+			        : std::nullopt);
 		}
-		if (cost / plan.megawatts < least)
+		if (cost < least)
 		{
-			least = cost / plan.megawatts;
+			least = cost;
 			cheapest = projectId;
 		}
 	}
@@ -1155,6 +1160,19 @@ void Develop(SimWorld &world, const Rules &rules, const Area &area)
 	const entt::entity region = rules.pIdentities->Require(Kind::Region, regionId);
 	const auto &knowledge = registry.get<const World::Knowledge>(region);
 	const auto &facilities = registry.get<const World::Facilities>(region);
+
+	// What one with a plant draws is not known until its first turn ends, nor so whether it needs
+	// another.
+	const bool planted = std::ranges::any_of(
+	    rules.plans,
+	    [&](const auto &entry)
+	    {
+		    return entry.second.plant && std::ranges::find(
+		                                     facilities.facilities, *entry.second.plant,
+		                                     &World::Facility::kind) != facilities.facilities.end();
+	    });
+	if (planted && !registry.all_of<World::Grid>(region))
+		return;
 	if (const std::string plant = PlantNeeded(world, rules, area, knowledge, facilities);
 	    !plant.empty())
 	{
@@ -1471,6 +1489,8 @@ Rules MakeRules(
 			JETTISON_VERIFY(plant != plants.end());
 			plan.plant = project.buildsPlant;
 			plan.megawatts = plant->megawatts;
+			plan.fuelItem = plant->fuelItem;
+			plan.fuelTotes = plant->fuelTotesPerMegawattDay * content.tuning.power.fuelDays;
 			plan.supplied =
 			    plan.supplied && (plant->fuelItem.empty() || made.contains(plant->fuelItem));
 		}

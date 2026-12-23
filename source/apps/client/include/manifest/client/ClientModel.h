@@ -306,6 +306,15 @@ struct RegionRow
 	std::int64_t health{0};
 	std::int64_t happiness{0};
 
+	// Its power, once it has a plant (L31b): whole megawatts made, drawn and the most its plants can
+	// make, and what its people and its industry have of what each draws, in percent.
+	bool powered{false};
+	std::int64_t powerMade{0};
+	std::int64_t powerDrawn{0};
+	std::int64_t powerMost{0};
+	std::int64_t peoplePowerPercent{0};
+	std::int64_t industryPowerPercent{0};
+
 	// How corrupt its government is, Manifest.World.CorruptionBand's name (D-157).
 	std::string corruption;
 	bool basicIncomeOn{false};

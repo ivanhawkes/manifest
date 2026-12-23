@@ -476,6 +476,24 @@ TEST_CASE(
 
 	// Alone, the edit kept is refused again.
 	CHECK(Answer(ada, world, ada.ApplyRegion("RegionGlaukosWest")) == Result::RateTooHigh);
+
+	// A region with a plant shows its power (L31b), and one without none.
+	const auto powerOf = [&ada]
+	{
+		const auto &regions = ada.View().regions;
+		return *std::ranges::find(regions, "RegionGlaukosWest", &Manifest::Client::RegionRow::regionId);
+	};
+	CHECK_FALSE(powerOf().powered);
+	registry.emplace<Manifest::World::Grid>(
+	    entity(Manifest::World::Kind::Region, "RegionGlaukosWest"),
+	    Manifest::World::Grid{10.0, 10.0, 15.0, 1.0, 0.444});
+	ada.Refresh();
+	CHECK(powerOf().powered);
+	CHECK(powerOf().powerMade == 10);
+	CHECK(powerOf().powerDrawn == 15);
+	CHECK(powerOf().powerMost == 10);
+	CHECK(powerOf().peoplePowerPercent == 100);
+	CHECK(powerOf().industryPowerPercent == 44);
 }
 
 

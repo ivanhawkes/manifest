@@ -453,7 +453,8 @@ void RegisterTypes()
 		    .Field<&PowerTuning::poweredWork>("poweredWork", kDefined)
 		    .Field<&PowerTuning::unpoweredWork>("unpoweredWork", kDefined)
 		    .Field<&PowerTuning::happiness>("happiness", kDefined)
-		    .Field<&PowerTuning::buildAt>("buildAt", kDefined);
+		    .Field<&PowerTuning::buildAt>("buildAt", kDefined)
+		    .Field<&PowerTuning::fuelDays>("fuelDays", kDefined);
 		RegisterType<RankedSkill>("Manifest.RankedSkill")
 		    .Field<&RankedSkill::skillId>("skillId", kDefined)
 		    .Field<&RankedSkill::items>("items", kDefined)

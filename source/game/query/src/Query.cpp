@@ -148,6 +148,7 @@ Snapshot Observe(
 			view.strikeEndsStep = production.strikeEndsStep;
 		view.quotaBps = region.quotaBps;
 		view.fatigue = region.fatigue;
+		view.grid = Copied(registry.try_get<const World::Grid>(entity));
 		view.corruption = World::CorruptionBandOf(identities, region.corruption);
 		view.basicIncomeOn = region.basicIncomeOn;
 		view.basicIncome = region.basicIncome;

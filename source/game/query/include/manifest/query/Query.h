@@ -208,6 +208,9 @@ struct RegionView
 	int quotaBps{0};
 	double fatigue{0.0};
 
+	// Its power as its last economic turn left it, none for a region with no power plant (L31b).
+	std::optional<World::Grid> grid{};
+
 	// How corrupt its government is, a band every player sees (D-157), not the trait.
 	World::CorruptionBand corruption{World::CorruptionBand::Clean};
 

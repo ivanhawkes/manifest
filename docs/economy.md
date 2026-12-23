@@ -353,13 +353,21 @@ A region with a power plant has a grid (`World::Grid`; [D-103](decision-ledger.m
 | --- | --- | --- |
 | Solar farm | 2 | None |
 | Coal plant | 10 | 10 totes of `ItemCoal` |
-| Gas plant | 15 | 6 totes of `ItemNaturalGas` |
+| Gas plant | 15 | 2 totes of `ItemNaturalGas` |
 
 Building a plant needs `SkillElectrification`, which a public project teaches. Each plant is a
 [project](governance.md#projects-and-the-queue) too, and can be worked again for another. An AI governor queues one once
-its region draws nine tenths (`buildAt`) of what its plants can make, or knows electrification and has none: the one whose
-goods it would tender for least a megawatt, whatever its fuel costs. No shipped scenario sells turbines yet, so none has
-power ([L31b](kanban/01-to-do/economy/p5-ft-l31b-power-goods-and-the-other-plants.md)).
+its region draws nine tenths (`buildAt`) of what its plants can make, or knows electrification and has none: of those
+whose fuel its venue trades, the cheapest a megawatt, its goods and sixty days of its fuel (`fuelDays`) together. A region
+learns electrification once its smelting and construction are at rank 4.
+
+In `stargates` the six ruined advanced regions start with electrification and three gas plants each (`electrified` in
+`data/scenario-additions/stargates.yaml`), and turbines are made at Fensalir and Nidaros. Gas comes from the wells at
+Gimle and Himinbjorg to every highport by ship. Coal, at some 15 credits a tote, is not worth hauling, so only Brokkr and
+Jotunheimr, which dig it, sell it, and burn it. `trading` and `governance` have no power.
+
+Every player sees each powered region's figures: `Query::RegionView::grid`, a line on the client's Regions screen, and the
+console's regions.
 
 ### Basic income
 

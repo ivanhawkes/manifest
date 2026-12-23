@@ -176,6 +176,8 @@ yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | (.regions[] | (.population, .householdFunds, .publicFunds, .employerFunds)) *= $scale
     | .developedSkills as $skills | .startingRanks as $ranks | .madeGoods as $made | .stationGoods as $goods
     | .savingsPerRank as $savings | .regions[] |= (.regionId as $id | .householdFunds = .population * $savings * $ranks[$id] | .skills = [$skills[] | {"skillId": ., "rank": $ranks[$id]}])
+    | .electrified as $power | (.regions[] | select(.regionId as $id | $power | has($id))) |= (.regionId as $id
+      | .skills += [{"skillId": "SkillElectrification", "rank": 1}] | .facilities = $power[$id])
     | .climbGrant as $grant | .regions[] |= (.publicFunds += $grant.perRank * ($grant.lastRank - $ranks[.regionId]))
     | .venues[] |= (.venueId as $id | .market += ($made[$id] // []))
     | .householdGoods as $bought | (.regions | map({"key": .regionId, "value": .population / ($scale * 1000)}) | from_entries) as $thousands
@@ -195,7 +197,7 @@ yq ea 'select(fi == 0) *+ select(fi == 1) | .economyScale as $scale
     | .pulseUnitsPerDay as $units | (.venues[].market[] | select(.itemId == "ItemPulseUnits") | .production) = $units
     | .needsScale as $more | [load("tuning/balance.yaml").needs[].items[].itemId] as $needs
     | (.venues[].market[] | select(.itemId as $item | $needs | any_c(. == $item)) | .production) *= $more
-    | del(.economyScale, .needsScale, .pulseUnitsPerDay, .savingsPerRank, .climbGrant, .householdGoods, .colonyGoods, .developedSkills, .startingRanks, .madeGoods, .stationGoods)
+    | del(.economyScale, .needsScale, .pulseUnitsPerDay, .savingsPerRank, .climbGrant, .householdGoods, .colonyGoods, .developedSkills, .startingRanks, .electrified, .madeGoods, .stationGoods)
     | ... comments=""' scenarios/trading.yaml \
   scenario-additions/stargates.yaml > "$records_dir/scenarios/stargates.yaml"
 

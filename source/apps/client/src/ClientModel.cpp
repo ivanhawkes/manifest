@@ -446,6 +446,12 @@ void RegisterTypes()
 		    .Field<&RegionRow::governorName>("governorName", kSaved)
 		    .Field<&RegionRow::health>("health", kSaved)
 		    .Field<&RegionRow::happiness>("happiness", kSaved)
+		    .Field<&RegionRow::powered>("powered", kSaved)
+		    .Field<&RegionRow::powerMade>("powerMade", kSaved)
+		    .Field<&RegionRow::powerDrawn>("powerDrawn", kSaved)
+		    .Field<&RegionRow::powerMost>("powerMost", kSaved)
+		    .Field<&RegionRow::peoplePowerPercent>("peoplePowerPercent", kSaved)
+		    .Field<&RegionRow::industryPowerPercent>("industryPowerPercent", kSaved)
 		    .Field<&RegionRow::corruption>("corruption", kSaved)
 		    .Field<&RegionRow::basicIncomeOn>("basicIncomeOn", kSaved)
 		    .Field<&RegionRow::basicIncome>("basicIncome", kSaved)
@@ -1032,6 +1038,17 @@ void ClientModel::MakeScreen()
 		row.governorName = region.governorName;
 		row.health = std::llround(region.health);
 		row.happiness = std::llround(region.happiness);
+		if (region.grid)
+		{
+			row.powered = true;
+			row.powerMade = std::llround(region.grid->made);
+			row.powerDrawn = std::llround(region.grid->drawn);
+			row.powerMost = std::llround(region.grid->capacity);
+			row.peoplePowerPercent =
+			    std::llround(region.grid->households * static_cast<double>(kFullPercent));
+			row.industryPowerPercent =
+			    std::llround(region.grid->industry * static_cast<double>(kFullPercent));
+		}
 		row.corruption = std::string{Jettison::Reflect::EnumName(region.corruption)};
 		row.forSale = region.price.has_value();
 		row.price = region.price.value_or(0);

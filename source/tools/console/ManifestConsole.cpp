@@ -561,6 +561,13 @@ std::string Describe(const Query::RegionView &region)
 	    region.strikeEndsStep != 0 ? std::format(" (on strike until step {})", region.strikeEndsStep)
 	                               : std::string{},
 	    region.minimumWageBps, region.wageTaxBps, region.overrideFineBps);
+	if (region.grid)
+		text += std::format(
+		    ", power {:.1f} of {:.1f} MW drawn, its plants' most {:.1f} MW, {:.0f}% of its people's "
+		    "and "
+		    "{:.0f}% of its industry's",
+		    region.grid->made, region.grid->drawn, region.grid->capacity,
+		    region.grid->households * 100.0, region.grid->industry * 100.0);
 	for (const World::Pardon &pardon : region.pardons)
 		text += std::format(
 		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);

@@ -364,6 +364,7 @@ manifest:
     ungoverned: "Kein Gouverneur"
     health: "Gesundheit:"
     happiness: "Zufriedenheit:"
+    power: "Strom: {{region.powerMade}} MW von {{region.powerDrawn}} MW Bedarf; die Kraftwerke schaffen {{region.powerMost}} MW. Die Menschen haben {{region.peoplePowerPercent}} % ihres Bedarfs, die Industrie {{region.industryPowerPercent}} %."
     corruption: "Korruption:"
     band:
       clean: "Sauber"
