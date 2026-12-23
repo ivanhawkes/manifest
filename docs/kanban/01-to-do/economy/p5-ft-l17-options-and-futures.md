@@ -18,6 +18,8 @@ Stretch goal: options and futures on a market's goods.
 
 **Done when** an option and a future are each written, traded and settled.
 
+**Left for now** (the user's, 2026-12-24).
+
 ## Must complete first
 
 [L16](../../03-done/economy/p3-ft-l16-consignment-storage.md), [L21](../../03-done/economy/p4-ft-l21-forward-contracts.md). Select the

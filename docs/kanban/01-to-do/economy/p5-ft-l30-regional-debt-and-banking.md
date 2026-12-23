@@ -20,9 +20,13 @@ region, and what default does.
 **Done when** a region is fed through a shortage on credit, and another spirals into debt it cannot
 pay.
 
-## Must complete first
+## Settled (the user's, 2026-12-24)
 
-Settle debt's rights and default.
+- **What a debt gives its holder:** repayment from the region's tax income ahead of public works, never ahead of food
+  and water; and, past a threshold, the largest creditor has first claim on the region's concessions.
+- **Default:** after a grace period the creditor takes a fixed share of tax income until it is repaid, and new credit
+  stops. An AI-run region can also be bought by its creditor, the debt counted towards the price. A region a player
+  governs is never taken.
 
 **Plan:** [Economy
 plan](../../../economy-and-development-plan.md#l30-regional-debt-and-the-merchant-and-banking-classes),

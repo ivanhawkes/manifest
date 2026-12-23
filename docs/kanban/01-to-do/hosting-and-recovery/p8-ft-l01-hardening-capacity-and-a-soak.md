@@ -28,6 +28,10 @@ connection sealed to the server's key, Jettison's
 ## Decided (the user's, 2026-12-06)
 
 - **No play-test first:** whether it is fun is judged once the core loop is in.
+- **The user's server** (2026-12-24) is slow: a four-core, fourth-generation Core i7 under Proxmox. So the year-long
+  server life below is dropped, the 30-day one standing; this card and the [longer soaks](p9-ft-l74-the-seven-day-soak.md)
+  are lower in the queue, the longer ones postponed with no date. Physics is built for AVX2, so the virtual machine's
+  processor type must pass it through (`host`).
 - **Where it runs:** first on a server of the user's own, on NixOS (or Debian 13), then on a rented
   one on NixOS. Players who host their own will expect Ubuntu, Debian, Fedora and the other common
   modern distributions.
@@ -38,7 +42,7 @@ connection sealed to the server's key, Jettison's
 - **Who may join:** invited, each with an issued token; a token service comes later, as a project
   of its own.
 - **The soak:** a short one first, lengthened as the project nears completion, up to the
-  [seven-day soak](p4-ft-l74-the-seven-day-soak.md).
+  [seven-day soak](p9-ft-l74-the-seven-day-soak.md).
 - **Saves off the step's thread** ([L40](p7-ft-l40-saves-off-the-steps-thread.md)) are pulled
   ahead only if a snapshot stalls the server's loop past a bound L01 sets, such as 250 ms.
 
@@ -155,7 +159,7 @@ In this order; the engine's parts follow
    from the oldest snapshot. Sixty players need more than Jettison's 32 sessions, so the server's
    session cap becomes its own setting. The results set the release limits as constants, each with its
    measurement.
-   *Decided (the user's, 2026-12-07):* a short server life is 30 simulated days and a long one 365. The
+   *Decided (the user's, 2026-12-07, the long life of 365 days dropped 2026-12-24):* a server life is 30 simulated days. The
    bots trade as a player's ship does on autopilot, by its standing policy, not a tote at a time; they
    are also how play and the economy are balanced before people play.
    Alongside, a simple baseline of the planetary plan's economic measures
@@ -186,7 +190,7 @@ In this order; the engine's parts follow
    `kill -9` and restart and one restore from a backup into a fresh directory, the bots
    reconnecting through both. It passes with no crash and no fault in the log, steps behind never
    over a second, memory flat but for the world's growth, disk and traffic within budget, and every
-   bot request accounted for. Later soaks lengthen it ([L74](p4-ft-l74-the-seven-day-soak.md)).
+   bot request accounted for. Later soaks lengthen it ([L74](p9-ft-l74-the-seven-day-soak.md)).
 6. **Record.** The measured capacity and limits in [the server](../../../server.md), the decisions in
    the ledger, and this card done.
 

@@ -7,7 +7,7 @@ params:
     completionDate: null
     due: null
     dependencies:
-        - p4-ft-l01-hardening-capacity-and-a-soak
+        - p8-ft-l01-hardening-capacity-and-a-soak
     references: null
 ---
 
@@ -15,9 +15,11 @@ The server run unattended for a week at its release load, as the project nears c
 
 <!--more-->
 
+**Postponed for the foreseeable future** (the user's, 2026-12-24), the 72 hours and the week both.
+
 ## What remains
 
-The soak [L01](p4-ft-l01-hardening-capacity-and-a-soak.md) defines, lengthened: 72 hours once the
+The soak [L01](p8-ft-l01-hardening-capacity-and-a-soak.md) defines, lengthened: 72 hours once the
 first 24-hour soak passes and the loop has grown, then seven days near completion, on the rented
 NixOS server, bots at the release load, with a kill, a restore and an upgrade inside it. Read within it a climbed
 `stargates` region's treasury, wage tax and employer over the weeks ([L91](../../03-done/economy/p1-ft-l91-a-poor-regions-income.md)).

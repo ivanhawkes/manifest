@@ -45,7 +45,6 @@ flowchart LR
     L18["L18 Freight contracts"]
     L20["L20 Paid price reports"]
     L23["L23 Cargo insurance"]
-    L25["L25 Escrow and letters of credit"]
 ```
 
 ## L49 The physical chain
@@ -182,7 +181,7 @@ The ship goes on trading while the goods wait for a better bid. Built 2026-12-12
 - The warehouse owner setting its own fee ([D-098](decision-ledger.md#d-098)), and caps authored for each
   venue.
 
-## L18 to L25 Further market services
+## L18 to L24 Further market services
 
 <a id="further-market-services-selected-2026-11-19"></a>
 
@@ -272,13 +271,6 @@ Sales of goods left with unpaid storage fees, seized cargo and salvage. Queue:
   seized cargo the venue's live bids would not take, the debt paid from the best bid; see
   [trading: auctions](trading.md#auctions).
 - **Open:** NPC bidders, and salvage, once the world can lose cargo ([L23](#l23-cargo-insurance)).
-
-### L25 Escrow and letters of credit
-
-Trust between players who trade with each other directly, once play is multiplayer. Queue:
-[L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md).
-
-- **Open:** the terms; it waits for direct player trading.
 
 ## L17 Options and futures
 

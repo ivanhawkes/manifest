@@ -81,7 +81,7 @@ How: [the host](host.md), [the server](server.md), [the console and the terminal
 | Saves off the step's thread | Planned, [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md) | A large snapshot should not stall the step ([D-115](decision-ledger.md#d-115)) |
 | Stage 5's loose ends (TUI retry, the bundle test, debug files) | In, [L41](kanban/03-done/hosting-and-recovery/p2-ft-l41-the-tuis-resend-bundle-containers.md) | The TUI resends a lost request ([D-125](decision-ledger.md#d-125)); CI runs the bundle in containers |
 | Encrypted connections, hosting outside a trusted network | In, Jettison's [J01](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md) | Every connection sealed to the server's key, which clients pin ([D-081](decision-ledger.md#d-081)) |
-| Deployment hardening, capacity profiling, unattended soak | Planned, [L01](kanban/01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md) | Before public hosting |
+| Deployment hardening, capacity profiling, unattended soak | Planned, [L01](kanban/01-to-do/hosting-and-recovery/p8-ft-l01-hardening-capacity-and-a-soak.md) | Before public hosting |
 | The graphical client | In for the first loop ([the graphical client](client.md)); the rest planned, [L15](kanban/03-done/graphical-client/p3-ft-l15b-the-owners-screens.md) | Shares the server interface with the TUI ([D-012](decision-ledger.md#d-012)); its screens are listed in the [kanban](kanban/README.md#the-graphical-client) |
 | The development [sandbox](glossary.md#sandbox) | In | The older skill-tree and effects model, reached only from the console ([the sandbox](sandbox.md)) |
 
@@ -128,7 +128,7 @@ NPC traders](policies.md).
 | Forward contracts | In | [D-192](decision-ledger.md#d-192), [trading](trading.md#forward-contracts) |
 | Auctions of seized goods | In | [D-193](decision-ledger.md#d-193), [trading](trading.md#auctions) |
 | Loans against stored goods | In | [D-194](decision-ledger.md#d-194), [trading](trading.md#loans-against-receipts) |
-| Escrow | Planned, [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
+| Escrow and letters of credit | Out | Dropped 2026-12-24 ([D-074](decision-ledger.md#d-074)) |
 | Cargo insurance | In | [D-195](decision-ledger.md#d-195), [travel](travel.md#raiders) |
 | Options and futures | Planned, [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md) | A stretch goal ([D-073](decision-ledger.md#d-073)) |
 | Cases for high-value goods | In | [D-104](decision-ledger.md#d-104), [content](content.md) |

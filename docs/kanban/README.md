@@ -119,7 +119,7 @@ ship gets a settled purpose ([L48](01-to-do/ships-and-drives/p7-ft-l48-buying-an
 
 The dedicated server runs a world with no player connected, and recovers it after a crash. Before it
 is hosted for the public, the service is hardened, profiled and soaked unattended
-([L01](01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md)); its connections are already sealed to the server's key (Jettison's
+([L01](01-to-do/hosting-and-recovery/p8-ft-l01-hardening-capacity-and-a-soak.md)); its connections are already sealed to the server's key (Jettison's
 [J01](../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md), [D-081](../decision-ledger.md#d-081)). Saves move off the thread
 that steps the world, so a growing world's writes stall neither a step nor a frame
 ([L40](01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md)). The built contracts are [the
@@ -168,8 +168,7 @@ warehouse receipts ([L19](03-done/economy/p4-ft-l19-warehouse-receipts.md), done
 ([L21](03-done/economy/p4-ft-l21-forward-contracts.md), done), loans against stored goods ([L22](03-done/economy/p4-ft-l22-loans-against-stored-goods.md), done) and
 auctions of seized goods ([L24](03-done/economy/p4-ft-l24-auctions-of-seized-goods.md), done). Freight contracts
 ([L18](03-done/economy/p3-ft-l18-freight-contracts.md), done), paid price reports ([L20](03-done/economy/p4-ft-l20-paid-price-reports.md)), cargo
-insurance ([L23](03-done/economy/p4-ft-l23-cargo-insurance.md), done) and escrow between players
-([L25](01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) stand beside them, with options and futures as a stretch goal
+insurance ([L23](03-done/economy/p4-ft-l23-cargo-insurance.md), done) stand beside them, with options and futures as a stretch goal
 ([L17](01-to-do/economy/p5-ft-l17-options-and-futures.md)).
 
 Regions' governors set their wage tax ([L29](03-done/economy/p2-ft-l29-tax-rates-set-by-a-governor.md), done); regions gain debt and lenders

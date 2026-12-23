@@ -509,8 +509,7 @@ brokers:
   fee is the consignment's.
 - A forward contract is delivered whole, by one receipt, and neither side can sell its place in one. A delivery is
   the seller's to make: one due is not taken from its receipts by itself.
-- Open market services on the book: escrow between players
-  ([L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md)) and options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
+- Open market services on the book: options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
   [The economy: open plans](economy-and-development-plan.md).
 - Policy scripts that read reports ([L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
 

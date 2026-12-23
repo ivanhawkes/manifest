@@ -71,7 +71,7 @@ day 30 and 88,356 at day 90 (`manifest-views`), under half of `kMaxMessageBytes`
 
 A view must fit `Remote::kMaxMessageBytes` (192 KiB) as it expands, or it is not sent. In the
 trading scenario a new player's view grows with the stations' needs tenders from 89,771 bytes at
-day 0 to 162,269 at day 30, 85% of the limit, and level to day 90 ([L01](../../01-to-do/hosting-and-recovery/p4-ft-l01-hardening-capacity-and-a-soak.md),
+day 0 to 162,269 at day 30, 85% of the limit, and level to day 90 ([L01](../../01-to-do/hosting-and-recovery/p8-ft-l01-hardening-capacity-and-a-soak.md),
 measured with `manifest-views`, 2026-12-06). Compression and deltas make it cheap to send, but not
 smaller once expanded, and the server keeps up to four of each session's views for deltas.
 
