@@ -1,0 +1,4 @@
+version: 1
+name: Moon
+release: 0.0.1
+requires: [manifest]

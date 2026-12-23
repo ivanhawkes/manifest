@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1906,14 +1907,17 @@ namespace
 // 0.5 g, Phestos to Briseis.
 struct Pulse : Hosted
 {
-	Pulse() : Hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, {MANIFEST_PULSE_OVERLAY}}
+	explicit Pulse(std::vector<std::filesystem::path> overlays = {MANIFEST_PULSE_OVERLAY})
+	    : Hosted{MANIFEST_MOD_DIRECTORY, Cruise::Profiled, std::move(overlays)}
 	{
 	}
 
 
-	Result Send()
+	Result Send(bool override = false)
 	{
-		return Burn(kBriseis, 1000, 500);
+		return Run(
+		    kAda, Travel::kTravel, Travel::kVersion,
+		    Travel::Travel{"Ship1", std::string{kBriseis}, 1000, 500, override});
 	}
 
 
@@ -1988,6 +1992,57 @@ TEST_CASE(
 	    "Phestos to Briseis on the pulse drive at a tenth: "
 	    << static_cast<double>(cruising.arrivalStep - cruising.departureStep) * kStep / kDay
 	    << " days, " << length / 1.0e9 << " million km, " << paid.pellets / 100.0 << " units");
+}
+
+
+TEST_CASE(
+    "A pulse ship's journey goes round a populated moon neither end lies near, overriding or not, and "
+    "is "
+    "fined for its ends alone")
+{
+	constexpr double kSphere = 1.7e6 + 1.0e8;
+	const Space::Keepout moon{"MoonTephra", kSphere};
+	for (const auto &[override, kept] :
+	     {std::pair{false, true}, {false, false}, {true, true}, {true, false}})
+	{
+		CAPTURE(override);
+		CAPTURE(kept);
+		Pulse hosted{{MANIFEST_PULSE_OVERLAY, MANIFEST_MOON_OVERLAY}};
+		entt::registry &registry = hosted.world.Registry();
+		hosted.SetBalance(1'000'000);
+		const entt::entity region = hosted.services.identities.Find(Kind::Region, "RegionTephra");
+		REQUIRE(region != entt::null);
+		REQUIRE(hosted.Send(override) == Result::Succeeded);
+		Space::CruiseDrive &drive = registry.get<Space::CruiseDrive>(hosted.Ship());
+		CHECK(std::ranges::count(drive.keepouts, moon) == 1);
+		CHECK(drive.keepouts.size() == (override ? 1 : 15));
+
+		// The override's fine is its ends' fourteen spheres', and the moon's people are unharmed.
+		CHECK(hosted.Journey().fine == (override ? 2800 : 0));
+		CHECK(registry.get<World::Region>(region).health > 99.0);
+
+		// Flown a day out, its drive thrusting throughout but for a crossing; without the moon's sphere
+		// to keep from, it would thrust within it.
+		if (!kept)
+			std::erase(drive.keepouts, moon);
+		hosted.StepTo(Leg::Cruising);
+		const std::uint64_t departed = registry.get<Space::Cruising>(hosted.Ship()).departureStep;
+		const Space::StarSystem &system = hosted.fleet->Content().systems.front();
+		const auto tephra = static_cast<std::size_t>(system.Find("MoonTephra"));
+		double nearest = std::numeric_limits<double>::infinity();
+		for (std::uint64_t minute = 1; minute < std::uint64_t{24} * 60; ++minute)
+		{
+			const std::uint64_t at = departed + (minute * 60 * 60);
+			while (hosted.world.Clock().Step() < at)
+				hosted.world.FastForward(at);
+			nearest = std::min(
+			    nearest, glm::distance(
+			                 registry.get<Jettison::Sim::Transform>(hosted.Ship()).position,
+			                 Space::EvaluateBody(system, tephra, hosted.world.Clock().Now())));
+		}
+		MESSAGE("Past Tephra: " << nearest / 1000.0 << " km off it");
+		CHECK((nearest >= kSphere) == kept);
+	}
 }
 
 

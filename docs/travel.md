@@ -172,8 +172,10 @@ from at each end (`Travel::ExclusionOf`): the end's body is the planet its stati
 with a `bodyExclusionRadius` (the pulse drive's 100,000 km) keeps a sphere that far above each
 end's populated planet and one of its `exclusionRadius` about each station orbiting it, and crosses
 the ball holding them all, the most of the planet's sphere and each such station's farthest orbit
-plus its radius, plus its station's own orbit: 192,000 km at each highport of the trading system.
-Any other drive keeps its `exclusionRadius` about each of those stations and crosses that radius
+plus its radius, plus its station's own orbit: 192,000 km at each highport of the trading system. It
+also keeps a sphere that far above every other populated body of the system: where its drive would
+thrust within one, its course goes round it, and it may coast through it
+([D-203](decision-ledger.md#d-203)). Any other drive keeps its `exclusionRadius` about each of those stations and crosses that radius
 less a station's reach (the hauler's 998 km). The journey saves the fuel it paid
 (`World::Journey::paid`). As it clears, its cruise is prepared once from where it has cleared to
 (`Space::CruiseTravel::Prepare`), and the fuel is settled against that course before the cruise
@@ -359,6 +361,9 @@ refused `InvalidQuantity`. As the journey starts, for each sphere the drive keep
   below 80, 1.5 below 60, 2 below 40 and 2.5 below 20 (`healthFines` in `data/tuning/balance.yaml`).
 - **The harm**: each region on a planet struck loses the record's `health` (2.5) and `happiness`
   (5), held at 0, and recovers as the economy's condition does.
+- **What it does not light within**: a populated body that neither end lies in the sphere of. It is
+  fined nothing for one, so its course goes round it under thrust as any other's does
+  ([D-203](decision-ledger.md#d-203)).
 - **Revocation**: each polity the AI runs that the company now owes revokes its licence
   (`Fleet::SetRevoker`, which `company` sets to `Company::Revoke`).
 
@@ -607,8 +612,8 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
 - A torch's leg is priced on the straight line to the destination's station as it starts, not on
   the cruise's course round bodies to where the station will be; a policy's estimate prices every
   drive so (a `shortcut:` in `Policy.cpp`).
-- A course passing another populated body while the drive thrusts is not checked: the spheres are
-  about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
+- A course is kept from the sphere above another populated body, not from those about the stations
+  orbiting it, which reach some 6,000 km further out at Phestos's highports.
 - A journey to another planet takes the route content works out once (`Content::RouteTo`), by stargates and
   moongates, or cruises where none lead; an override always cruises. Once a stargate pair is open, routes are
   planned again at each call (`Content::RouteOver`, a `shortcut:` until a profile asks for a cache), round a

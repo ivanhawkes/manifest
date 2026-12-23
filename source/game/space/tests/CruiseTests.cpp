@@ -1693,6 +1693,134 @@ TEST_CASE(
 
 
 TEST_CASE(
+    "Cruise: a third populated body's sphere is kept from under thrust, coasted through, and refused "
+    "with no rounds to go round it")
+{
+	constexpr int kRounds = Manifest::Space::CruiseTravel::kClearanceRounds;
+	constexpr double kSphere = 1.7e6 + kPulseRadius;
+
+	// Tephra, a populated moon of Phestos's, at that angle on its orbit as the ship sets out.
+	const auto withTephra = [](double angle)
+	{
+		Manifest::Space::StarSystem system = Alba();
+		system.bodies.push_back(
+		    AiTests::MakeBody(
+		        "Tephra", Manifest::Space::BodyKind::Moon, "Phestos", 1.7e6, 4.9e12,
+		        {4.0e8, 0.0, 0.0, 0.0, 0.0, angle}));
+		Manifest::Space::Resolve(system);
+		return system;
+	};
+	const auto keeping = [](Manifest::Space::CruiseDrive drive)
+	{
+		drive.keepouts.push_back({"Tephra", kSphere});
+		return drive;
+	};
+	const auto settle = [](const Manifest::Space::StarSystem &system,
+	                       const Manifest::Space::CruiseDrive &drive, int rounds)
+	{
+		return Manifest::Space::SettleCruise(
+		    system, drive,
+		    Manifest::Space::EvaluateBody(
+		        system, static_cast<std::size_t>(system.Find("Kaupangr")), 0.0) +
+		        glm::dvec3{0.0, 0.0, 3000.0},
+		    "Kaupangr", glm::dvec3{0.0}, ToBody("Breidablik"), 0.0, kStep, rounds);
+	};
+
+	// How near Tephra the ship comes in its first day as its drive thrusts and as it does not, flown in
+	// the world and looked at each minute.
+	struct Nearest
+	{
+		double thrusting{std::numeric_limits<double>::infinity()};
+		double coasting{std::numeric_limits<double>::infinity()};
+	};
+	const auto fly =
+	    [](const Manifest::Space::StarSystem &system, const Manifest::Space::CruiseDrive &drive)
+	{
+		AlbaFixture fixture{system};
+		const entt::entity ship = fixture.Ship(drive);
+		fixture.world.Commands().Push(Manifest::Space::Cruise{{}, ship, "Breidablik"});
+		fixture.world.Step();
+		REQUIRE(fixture.world.Registry().all_of<Manifest::Space::Cruising>(ship));
+		const Manifest::Space::Cruising cruising =
+		    fixture.world.Registry().get<Manifest::Space::Cruising>(ship);
+		constexpr std::uint64_t kMinute = std::uint64_t{60} * 60;
+		Nearest nearest;
+		for (std::uint64_t at = kMinute; at < kMinute * 60 * 24; at += kMinute)
+		{
+			while (fixture.world.Clock().Step() < at)
+				fixture.world.FastForward(at);
+			double &least = Thrusting(cruising, at) ? nearest.thrusting : nearest.coasting;
+			least = std::min(
+			    least, glm::distance(
+			               fixture.world.Registry().get<Jettison::Sim::Transform>(ship).position,
+			               fixture.Where("Tephra", fixture.world.Clock().Now())));
+		}
+		return nearest;
+	};
+
+	// Somewhere on its orbit the drive, going round the moon alone, thrusts within its sphere; kept
+	// from it, the course goes round the sphere, for little on it.
+	constexpr int kAngles = 48;
+	const auto angleOf = [](int at) { return 2.0 * std::numbers::pi * at / kAngles; };
+	int within = 0;
+	for (int at = 0; at < kAngles; ++at)
+	{
+		CAPTURE(at);
+		const Manifest::Space::StarSystem system = withTephra(angleOf(at));
+		const Manifest::Space::Settlement plain = settle(system, PulseDrive(1.0f), kRounds);
+		const Manifest::Space::Settlement kept = settle(system, keeping(PulseDrive(1.0f)), kRounds);
+		REQUIRE(plain.cruise);
+		REQUIRE(kept.cruise);
+		if (kept.cruise->course == plain.cruise->course)
+			continue;
+		++within;
+		const Nearest unkept = fly(system, PulseDrive(1.0f));
+		const Nearest clear = fly(system, keeping(PulseDrive(1.0f)));
+		MESSAGE(
+		    "Past Tephra under thrust: " << unkept.thrusting / 1000.0 << " km off it, kept to "
+		                                 << clear.thrusting / 1000.0 << " km, the course "
+		                                 << (kept.cruise->length / plain.cruise->length - 1.0) * 100.0
+		                                 << " % longer");
+		CHECK(unkept.thrusting < kSphere);
+		CHECK(clear.thrusting >= kSphere);
+		CHECK(kept.cruise->length < plain.cruise->length * 1.01);
+
+		// Its crossings are none the longer, and with no round to go round it, it is refused.
+		CHECK(kept.cruise->departureClearance == plain.cruise->departureClearance);
+		const Manifest::Space::Settlement refused = settle(system, keeping(PulseDrive(1.0f)), 0);
+		CHECK_FALSE(refused.cruise);
+		CHECK(refused.refusal == Manifest::Space::Reason::InsideRadius);
+
+		// A drive that crosses neither end, as an override's, goes round it too.
+		Manifest::Space::CruiseDrive lit = PulseDrive(1.0f);
+		lit.departureClearance = 0.0;
+		lit.arrivalClearance = 0.0;
+		lit.keepouts.clear();
+		CHECK(fly(system, keeping(lit)).thrusting >= kSphere);
+	}
+	CHECK(within > 0);
+
+	// Coasting by then, the ship passes through the sphere on the course it had.
+	bool through = false;
+	for (int at = 0; at < kAngles && !through; ++at)
+	{
+		CAPTURE(at);
+		const Manifest::Space::StarSystem system = withTephra(angleOf(at));
+		const Manifest::Space::CruiseDrive drive = keeping(PulseDrive(0.0005f));
+		const Manifest::Space::Settlement plain = settle(system, PulseDrive(0.0005f), kRounds);
+		const Manifest::Space::Settlement kept = settle(system, drive, kRounds);
+		REQUIRE(plain.cruise);
+		if (!kept.cruise || kept.cruise->course != plain.cruise->course)
+			continue;
+		const Nearest nearest = fly(system, drive);
+		CHECK(nearest.thrusting >= kSphere);
+		through = nearest.coasting < kSphere;
+	}
+	CHECK(through);
+}
+
+
+TEST_CASE(
     "Cruise: a pulse ship crosses out of Phestos's ball and into Briseis's on thrusters, along its "
     "course")
 {

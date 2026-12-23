@@ -372,11 +372,13 @@ nearly two hours for 1,000 km, every step of it run. A clearance of 0, the torch
 The drift keeps a crossing ship moving with the station it left, and with the one it reaches, as a
 ship leaving orbit keeps its station's motion.
 
-A cruise with a crossing is checked as flown (`SettleCruise`): sampled each minute while the drive
+A cruise with a crossing or a keepout is checked as flown (`SettleCruise`): sampled each minute while the drive
 thrusts or the ship crosses and each hour while it coasts, and sooner where a fast ship nears a
 sphere, it may not thrust within any of the drive's `keepouts`, the spheres travel writes about each
-end's stations and populated planet. A sample too near lengthens that end's crossing past the sphere,
-and the cruise is solved again, at most `kClearanceRounds` (4) times before it is refused
+end's stations and populated planet, and about each other populated body of the system. A sample too
+near lengthens that end's crossing past the sphere; or, where neither end lies in a planet's or a
+moon's sphere, no crossing clears it, and the course is plotted round the sphere as it is round the
+bodies. The cruise is then solved again, at most `kClearanceRounds` (4) times before it is refused
 `InsideRadius`. Travel settles the same cruise to price a journey, then prepares it once from where
 the ship has cleared to (`CruiseTravel::Prepare`), settles the fuel against that course and starts it
 (`Launch`).

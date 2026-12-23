@@ -1,0 +1,13 @@
+version: 1
+planets: !append [{planetId: MoonTephra, systemId: SystemAlba, displayName: Tephra}]
+regions: !append
+  - regionId: RegionTephra
+    planetId: MoonTephra
+    civilisationId: CivilisationPhestos
+    governorId: ""
+    population: 1000
+    householdFunds: 1000000
+    publicFunds: 1000000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100

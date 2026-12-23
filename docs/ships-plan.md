@@ -319,8 +319,8 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
   each widened by the ship's travel relative to that body over the sample's interval. Where the drive
   thrusts inside a sphere, `travel` lengthens that end's crossing by the shortfall and plans again, at
   most `kClearanceRounds` (4) times, then refuses `InsideRadius` (a new result). One function does
-  it, which `Policy::EstimateRoute` calls too, so an estimate uses the clearances and course the check
-  settles; a carrier's 34-day journey is some 820 coasting samples and the thrusting minutes. W22b
+  it for the admission and the cruise; `Policy::EstimateRoute` takes the clearances but does not settle
+  a course, thousands of times dearer than an estimate; a carrier's 34-day journey is some 820 coasting samples and the thrusting minutes. W22b
   also tested each sample against every solid body and, where the blend had moved the ship within one,
   re-plotted round it; L37 retired that with the blend, since the course is plotted round each body
   where the ship passes it as flown ([space: cruising](space.md#cruising)).
@@ -343,8 +343,10 @@ the drive's `bodyExclusionRadius` above its surface; a station's, `exclusionRadi
 - **The departure body saved.** W22b saved `departureBody` and `arrivalBody` in `Space::Cruising`
   for the blend; L37 replaced them with the velocities the cruise's ends carry (`departureVelocity`,
   `arrivalVelocity`), and a load refuses a cruise whose target or carrier is not a body of its system.
-- **Not checked:** a course passing another populated body while the drive thrusts: travel writes
-  spheres about each end's bodies alone ([L55](kanban/01-to-do/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)).
+- **Past other populated bodies** ([L55](kanban/03-done/ships-and-drives/p6-ft-l55-courses-past-populated-bodies.md)): the
+  drive keeps the sphere above every populated body of the system. One that neither end lies in is gone
+  round, within the same rounds, where the drive would thrust in it; an override, which is fined
+  nothing for it, goes round it too ([D-203](decision-ledger.md#d-203)).
 - **Done in L37.** Jettison's motion profile with a speed at each end (`Transit::EndSpeeds`) and its
   drift fly a ship that leaves with its body's velocity and arrives with the target's directly; the
   blend and its re-plotting are retired.

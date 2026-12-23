@@ -35,6 +35,7 @@ if(TARGET manifest_travel_tests)
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_MOD_PACK="${MANIFEST_PACK}"
 		MANIFEST_PULSE_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/pulse"
+		MANIFEST_MOON_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/moon"
 		MANIFEST_BOOKINGS_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/bookings"
 		MANIFEST_RAIDERS_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlays/raiders")
 	add_dependencies(manifest_travel_tests manifest_pack)

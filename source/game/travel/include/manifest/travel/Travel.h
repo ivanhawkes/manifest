@@ -91,7 +91,8 @@ inline constexpr double kStandardGravity = 9.80665;
 // that cannot flies all the same, pays what it has left after the fee, the arrears and the tolls, and
 // owes the rest (World::Debts), each polity the AI runs that it owes revoking its licence
 // (Fleet::Revoke, D-140). Each region on a planet struck loses the record's health and happiness, held
-// at 0. The journey records the override and its fine.
+// at 0. The journey records the override and its fine. It still keeps from the other populated bodies
+// its drive does, which it is fined nothing for (D-203).
 //
 // To a venue of another system (L08) it flies by the stargates of Content::RouteTo, refused NoCourse
 // where none lead: a cruise to each gate, its clearance, the ring flown through and the lane's transit,
@@ -327,8 +328,9 @@ World::Fuel Burned(
 // the most of the body's sphere and each such station's farthest orbit plus its radius, and the
 // station's own farthest from the body, so any course out leaves it. Any other drive with an exclusion
 // radius past a station's reach keeps that sphere about each station orbiting either end's body, and
-// crosses its radius less the reach. Any other crosses and keeps nothing. An end may be a gate site
-// added to the system in the registry (Space::GateSites).
+// crosses its radius less the reach. Any other crosses and keeps nothing. A drive with a body exclusion
+// radius keeps that sphere about every other populated body of the system too, which its course goes
+// round (L55). An end may be a gate site added to the system in the registry (Space::GateSites).
 struct Exclusion
 {
 	double departureClearance{0.0};

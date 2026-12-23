@@ -245,6 +245,20 @@ struct Motion
 	}
 
 
+	// Where it is along its course at that share of the whole time, on a profile.
+	Progress ProgressAt(double share) const
+	{
+		const double into = share * seconds;
+		if (crossing)
+			return CrossedProgress(*profile, *crossing, length, into);
+		const Jettison::Transit::EndThrust thrust = Jettison::Transit::Thrust(*profile, length, ends);
+		return {
+		    Jettison::Transit::Covered(*profile, length, into, ends), true,
+		    into < thrust.start.boost + thrust.start.sustained ||
+		        into > seconds - (thrust.end.boost + thrust.end.sustained)};
+	}
+
+
 	// Where it is relative to the carrier at that share of the whole time, in seconds, along that
 	// course, and the way the leg it is on runs.
 	std::pair<glm::dvec3, glm::dvec3> At(
@@ -368,6 +382,14 @@ double PassShare(std::size_t sample)
 }
 
 
+// A sphere about a body, by its index in the system.
+struct Kept
+{
+	std::size_t body{0};
+	double radius{0.0};
+};
+
+
 // What a course is planned and flown against: the system, the drive, the carrier and the two ends'
 // chains, the target, and the velocities its ends carry.
 struct Planner
@@ -390,6 +412,9 @@ struct Planner
 
 	// The velocity the ship leaves with, relative to the carrier.
 	glm::dvec3 leaving{0.0};
+
+	// The keepouts between its ends its course goes round, as it does the bodies (SettleCruise).
+	std::vector<Kept> round{};
 
 
 	glm::dvec3 Where(std::size_t body, double time) const
@@ -452,7 +477,8 @@ struct Planner
 	// A body where it is in the course's frame as the ship passes nearest it, sampled through the
 	// cruise: its place relative to the carrier less the drift then, widened by how far that moves to
 	// the samples either side. A body the ship sets out beside, or arrives beside, and passes nearest
-	// there, is where it is then, as the ship leaves it or reaches it, and is not widened.
+	// there, is where it is then, as the ship leaves it or reaches it, and is not widened. A body with
+	// a keepout to go round is its sphere's size.
 	Sphere Passing(
 	    std::size_t body, std::span<const glm::dvec3> ship, std::span<const glm::dvec3> drift,
 	    double t1, std::optional<std::size_t> beside) const
@@ -473,7 +499,8 @@ struct Planner
 				nearest = sample;
 			}
 		}
-		const double radius = system.bodies[body].radius;
+		const auto kept = std::ranges::find(round, body, &Kept::body);
+		const double radius = kept == round.end() ? system.bodies[body].radius : kept->radius;
 		if (beside == nearest)
 			return {places[nearest], radius};
 		double widened = 0.0;
@@ -613,34 +640,37 @@ std::optional<Solved> Solve(
 }
 
 
-// What a crossing cruise's check found: whether its drive thrust within a keepout, and the clearances
-// that reach past it.
+// What a cruise's check found: whether its drive thrust within a keepout, the clearances that reach
+// past those about its ends, and each it is to go round, by how far within it the drive thrust.
 struct Checked
 {
 	bool inside{false};
 	double departure{0.0};
 	double arrival{0.0};
-};
-
-
-// A keepout, by its body's index.
-struct Kept
-{
-	std::size_t body{0};
-	double radius{0.0};
+	std::vector<Kept> round;
 };
 
 
 // The solved cruise sampled as flown (SettleCruise).
 Checked Check(const Planner &planner, const Solved &solved, const std::vector<Kept> &kept, double step)
 {
-	const CruiseDrive &drive = planner.drive;
 	const double length = solved.course.length;
-	const Crossing crossing = *CrossingOf(drive, length);
 	const double whole = static_cast<double>(solved.steps) * step;
 	const Motion motion = planner.MotionOver(solved.course.points, planner.t0 + whole);
-	const double driven = length - (crossing.departure + crossing.arrival);
-	Checked checked{false, crossing.departure, crossing.arrival};
+	const double departure = motion.crossing ? motion.crossing->departure : 0.0;
+	const double arrival = motion.crossing ? motion.crossing->arrival : 0.0;
+	const double driven = length - (departure + arrival);
+	Checked checked{false, departure, arrival, {}};
+
+	// Whether a keepout is a planet's or a moon's that neither end lies in, which no crossing clears.
+	const auto between = [&](const Kept &keepout)
+	{
+		const auto holds = [&](const glm::dvec3 &end, double time)
+		{ return glm::distance(end, planner.Relative(keepout.body, time)) < keepout.radius; };
+		return Solid(planner.system.bodies[keepout.body].kind) &&
+		       !holds(solved.course.points.front(), planner.t0) &&
+		       !holds(solved.course.points.back(), planner.t0 + whole);
+	};
 
 	// Each keepout's place relative to the ship at the last sample.
 	std::vector<std::optional<glm::dvec3>> lastKept(kept.size());
@@ -660,8 +690,7 @@ Checked Check(const Planner &planner, const Solved &solved, const std::vector<Ke
 	{
 		const double time = planner.t0 + elapsed;
 		const double share = elapsed / whole;
-		const Progress progress =
-		    CrossedProgress(*drive.profile, crossing, length, share * motion.seconds);
+		const Progress progress = motion.ProgressAt(share);
 		const glm::dvec3 ship =
 		    planner.CarrierAt(time) + motion.At(solved.course.points, share, whole).first;
 		const bool close = progress.thrusting || !progress.driving;
@@ -678,9 +707,17 @@ Checked Check(const Planner &planner, const Solved &solved, const std::vector<Ke
 			if (!progress.thrusting || deficit <= 0.0)
 				continue;
 
-			// Past it, along the course from its end of the drive's metres.
+			// Round it, or past it along the course from its end of the drive's metres.
 			checked.inside = true;
-			if (progress.covered - crossing.departure < driven / 2.0)
+			if (between(kept[each]))
+			{
+				const auto found = std::ranges::find(checked.round, kept[each].body, &Kept::body);
+				if (found == checked.round.end())
+					checked.round.push_back({kept[each].body, deficit});
+				else
+					found->radius = std::max(found->radius, deficit);
+			}
+			else if (progress.covered - departure < driven / 2.0)
 				checked.departure = std::max(checked.departure, progress.covered + deficit);
 			else
 				checked.arrival = std::max(checked.arrival, length - progress.covered + deficit);
@@ -776,14 +813,14 @@ Settlement SettleCruise(
 		    planner.leaving, planner.Arriving(arrives)}};
 	};
 
-	const bool crosses = Crosses(drive);
+	const bool checks = Crosses(drive) || (drive.profile && !keeps.empty());
 	for (int round = 0;; ++round)
 	{
 		std::optional<Solved> solved =
 		    Solve(planner, start, fixedStep, CruiseSeconds(planner.drive, distance));
 		if (!solved)
-			return {std::nullopt, Reason::NoCourse};
-		if (!crosses)
+			return {std::nullopt, planner.round.empty() ? Reason::NoCourse : Reason::InsideRadius};
+		if (!checks)
 			return settled(*std::move(solved));
 		const Checked checked = Check(planner, *solved, keeps, fixedStep);
 		if (!checked.inside)
@@ -793,6 +830,14 @@ Settlement SettleCruise(
 		planner.drive.departureClearance =
 		    std::max(planner.drive.departureClearance, checked.departure);
 		planner.drive.arrivalClearance = std::max(planner.drive.arrivalClearance, checked.arrival);
+
+		// Gone round at its own size first, then grown by as far within it as the drive still thrust.
+		for (const Kept &within : checked.round)
+			if (const auto found = std::ranges::find(planner.round, within.body, &Kept::body);
+			    found != planner.round.end())
+				found->radius += within.radius;
+			else
+				planner.round.push_back(*std::ranges::find(keeps, within.body, &Kept::body));
 	}
 }
 

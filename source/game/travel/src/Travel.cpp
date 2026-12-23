@@ -197,14 +197,14 @@ const Space::StarSystem *SystemOf(
 
 
 // The cruise to the body, a station or a gate, settled from where the ship is now, as the cruise's
-// start settles it (Space::SettleCruise), for a drive that crosses; none for one that does not, the
-// result left Succeeded, and none for one refused, the result its reason.
+// start settles it (Space::SettleCruise), for a drive that keeps from anything; none for one that does
+// not, the result left Succeeded, and none for one refused, the result its reason.
 std::optional<Space::SettledCruise> Settle(
     const SimWorld &world, const Space::StarSystem &system, const Space::CruiseDrive &drive,
     entt::entity ship, std::string_view body, Result &result)
 {
 	result = Result::Succeeded;
-	if (!Space::Crosses(drive))
+	if (!Space::Crosses(drive) && drive.keepouts.empty())
 		return std::nullopt;
 	const entt::registry &registry = world.Registry();
 	const auto *pFrame = registry.try_get<Physics::LocalFrame>(ship);
@@ -1065,21 +1065,32 @@ Result BurnOf(
 	drive.profile = Profile(mode, travel.thrustBps, travel.accelerationMilliG);
 	double driven = Space::DriveMetres(own, reckoned.metres);
 	std::optional<Space::SettledCruise> settled;
-	if (reckoned.pSystem && pFrame && reckoned.overridden)
-	{
-		// Lit within its radius: no crossing, only the station's reach flown out of first.
-		drive.departureClearance = 0.0;
-		drive.arrivalClearance = 0.0;
-		drive.keepouts.clear();
-		driven = Space::DriveMetres(drive, reckoned.metres);
-	}
-	else if (reckoned.pSystem && pFrame)
+	if (reckoned.pSystem && pFrame)
 	{
 		Exclusion exclusion =
 		    ExclusionOf(registry, content, *reckoned.pSystem, *pClass, pFrame->body, reckoned.target);
+		if (reckoned.overridden)
+		{
+			// Lit within its radius: no crossing, only the station's reach flown out of first; and
+			// still kept from the populated bodies it is fined nothing for.
+			exclusion.departureClearance = 0.0;
+			exclusion.arrivalClearance = 0.0;
+			std::erase_if(
+			    exclusion.keepouts,
+			    [&](const Space::Keepout &keepout)
+			    {
+				    const Space::Body *pBody =
+				        Space::FindBody(*reckoned.pSystem, registry, keepout.body);
+				    return !pBody || pBody->kind == Space::BodyKind::Station ||
+				           std::ranges::any_of(
+				               reckoned.overridden->spheres, [&](const Sphere &sphere)
+				               { return sphere.pBody->name == keepout.body; });
+			    });
+		}
 		drive.departureClearance = exclusion.departureClearance;
 		drive.arrivalClearance = exclusion.arrivalClearance;
 		drive.keepouts = std::move(exclusion.keepouts);
+		driven = Space::DriveMetres(drive, reckoned.metres);
 		Result result = Result::Succeeded;
 		settled = Settle(world, *reckoned.pSystem, drive, reckoned.ship, reckoned.target, result);
 		if (settled)
@@ -1271,7 +1282,7 @@ bool Resettled(
 {
 	entt::registry &registry = world.Registry();
 	const Space::CruiseDrive &drive = registry.get<const Space::CruiseDrive>(ship);
-	if (!Space::Crosses(drive))
+	if (!Space::Crosses(drive) && drive.keepouts.empty())
 		return true;
 	const Content::DriveDefinition *pClass =
 	    Content::DriveOf(rules.content, registry.get<World::Ship>(ship).hullId);
@@ -2398,6 +2409,10 @@ Exclusion ExclusionOf(
 	};
 	exclusion.departureClearance = end(from);
 	exclusion.arrivalClearance = end(to);
+	if (drive.bodyExclusionRadius)
+		for (const Space::Body &body : system.bodies)
+			if (populated(body))
+				keep(body.name, body.radius + *drive.bodyExclusionRadius);
 	return exclusion;
 }
 

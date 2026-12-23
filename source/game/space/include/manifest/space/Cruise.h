@@ -69,7 +69,7 @@ struct CruiseDrive
 	double arrivalClearance{0.0};
 	float crossingAcceleration{0.0f};
 
-	// The spheres a drive with a crossing may not thrust within, which its cruise is checked against as
+	// The spheres a drive with a profile may not thrust within, which its cruise is checked against as
 	// flown (SettleCruise); a game writes each journey's with its clearances.
 	std::vector<Keepout> keepouts{};
 
@@ -441,7 +441,7 @@ struct SettledCruise
 
 // A cruise settled, or the reason it is refused: NoSuchBody for a target, a target ship's frame or a
 // keepout of no body of the system, NoCourse for no course round the bodies, and InsideRadius for a
-// drive still thrusting within a keepout once its rounds are spent.
+// drive still thrusting within a keepout once its rounds are spent, or for no course round one.
 struct Settlement
 {
 	std::optional<SettledCruise> cruise;
@@ -467,17 +467,19 @@ struct Preparation
 // Settles a cruise to the target from that place, in the frame of that body (a ship's
 // Jettison::Physics::LocalFrame) and moving at that velocity relative to it (its
 // Jettison::Physics::Velocity), at that time and step, as a Cruise does: the course and its time
-// solved round the bodies in the way (CruiseTravel), and, for a drive with a profile and a crossing,
-// checked as flown. The ship leaves with its frame's velocity and its own, relative to the carrier,
-// and arrives with its target frame's (and a target ship's own), so the course is flown as they
-// carry it: each body in the way is placed where it is as the ship passes nearest it, less how far
+// solved round the bodies in the way (CruiseTravel), and, for a drive with a profile and a crossing or
+// a keepout, checked as flown. The ship leaves with its frame's velocity and its own, relative to the
+// carrier, and arrives with its target frame's (and a target ship's own), so the course is flown as
+// they carry it: each body in the way is placed where it is as the ship passes nearest it, less how far
 // the drift has the ship off its course then (CruiseTravel::kPassSamples), and a body only the
 // frame it left orbits is placed as it sets out, one only the target's frame orbits as it arrives.
 // The check samples the cruise where the bodies then are, each CruiseTravel::kThrustSampleSeconds
 // while the drive thrusts or the ship crosses and each kCoastSampleSeconds while it coasts: while the
 // drive thrusts no sample may be within a keepout, widened by how far the ship moved relative to its
 // body since the last sample. Where it is, the crossing at that end (the half of the drive's metres it
-// is in) is lengthened to reach past it, and the cruise is solved again, at most that many rounds.
+// is in) is lengthened to reach past it; or, for a planet's or a moon's that neither end lies in, the
+// course goes round it as it does the bodies, grown by how far within it the drive still thrust when
+// it already did; and the cruise is solved again, at most that many rounds.
 // Deterministic: a game settles the same cruise to price it that a Cruise then flies. Fewer rounds are
 // for tests.
 Settlement SettleCruise(

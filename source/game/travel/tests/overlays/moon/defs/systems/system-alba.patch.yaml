@@ -1,0 +1,10 @@
+version: 1
+# A populated moon of Phestos's, no station about it, where a pulse ship from Phestos's highport to
+# Briseis's sets out through, for a course past a third populated body (L55).
+bodies: !append
+  - name: MoonTephra
+    kind: Moon
+    parent: PlanetPhestos
+    radius: 1.7e6
+    gravitationalParameter: 4.9e12
+    orbit: {semiMajorAxis: 4.0e8, meanAnomalyAtEpoch: 3.2}
