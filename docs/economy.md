@@ -256,6 +256,7 @@ Bread and circuses ([D-142](decision-ledger.md#d-142)), in points of 100 from `h
 | Variety | 20 | How many of the eight staples its venue's broker has on offer as the households come to shop |
 | Public works | 20 | The ranks of buildings and roads, 4 each, as well as they are kept up ([ranks](#ranks)) |
 | Overwork | -40 | The quota its governor sets ([below](#overwork)) |
+| No power | -20 | For its people with none of what they draw, in a region with a plant ([below](#power)) |
 
 A region's people are in six **classes** by income (`classes`), each with a part of the household account's
 credits (`World::ClassHome`):
@@ -333,6 +334,33 @@ even. An AI governor never sets one; a company's [lobby](governance.md#lobbying-
 term. Every player sees each region's
 (`Query::RegionView::quotaBps`) and its people's fatigue, and the console's `quota` command sends the player's.
 
+### Power
+
+A region with a power plant has a grid (`World::Grid`; [D-103](decision-ledger.md#d-103),
+[D-196](decision-ledger.md#d-196)). On each economic turn, after the employers' sales (`Power` in
+`source/game/trade/src/Trade.cpp`):
+
+- **What it draws.** `power.householdWatts` (200) for each of its people, and `industryWattsPerCredit` (200) for each
+  credit of a day's normal wages its batches under way pay, more where its ranks have it work faster. A strike draws none.
+- **What it makes.** Its operational plants run in `power.plants`' order until the draw is met. The region's employer buys
+  their fuel at the region's venue as it buys the [ranks' upkeep](#ranks), and a plant that cannot get its fuel leaves
+  the rest to the next.
+- **Who has it.** Its people first, then its industry (`Trade::Shared`). Industry works at 1.25 times (`poweredWork`)
+  the rate of a region without power when it has all it draws, and at 0.75 (`unpoweredWork`) with none. People with none
+  of theirs lose 20 points of [happiness](#happiness).
+
+| Plant | Megawatts | Fuel a megawatt a day |
+| --- | --- | --- |
+| Solar farm | 2 | None |
+| Coal plant | 10 | 10 totes of `ItemCoal` |
+| Gas plant | 15 | 6 totes of `ItemNaturalGas` |
+
+Building a plant needs `SkillElectrification`, which a public project teaches. Each plant is a
+[project](governance.md#projects-and-the-queue) too, and can be worked again for another. An AI governor queues one once
+its region draws nine tenths (`buildAt`) of what its plants can make, or knows electrification and has none: the one whose
+goods it would tender for least a megawatt, whatever its fuel costs. No shipped scenario sells turbines yet, so none has
+power ([L31b](kanban/01-to-do/economy/p5-ft-l31b-power-goods-and-the-other-plants.md)).
+
 ### Basic income
 
 A region's treasury may pay its people a basic income ([D-145](decision-ledger.md#d-145)), everyone alike, so it
@@ -364,8 +392,8 @@ finishing, a batch that can start, or a finished batch with room. Its `skip` add
 ### State and saves
 
 The economy's state is saved world state: `Region` (population, health, happiness, wage-tax rate, minimum wage), the employer's
-`Production` and `Stock`, the household's `Pantry` and `Stock`, and the three accounts. All are
-made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
+`Production` and `Stock`, the household's `Pantry` and `Stock`, the three accounts, and a powered region's `Grid`. All but
+the last are made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
 world is refused for a batch past its duration or paid past its wages, batches out of order, a tax
 carry of a whole withheld credit or more, a wage-tax rate outside 0 to 10,000 basis points, a wage below the normal one, or a
 pantry value out of range (`World::Broken`;
@@ -702,7 +730,7 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
   ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
-- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The power grid: [L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
+- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). Power in the shipped scenarios, and compute: [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
   of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 
 ## Decisions
@@ -729,4 +757,4 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
 | Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
-| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`) (`source/test/FixtureTests.cpp`) |
+| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power)) (`source/test/FixtureTests.cpp`) |

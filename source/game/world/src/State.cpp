@@ -780,6 +780,17 @@ std::optional<std::string> Broken(const Facilities &facilities)
 }
 
 
+std::optional<std::string> Broken(const Grid &grid)
+{
+	const auto megawatts = [](double value) { return std::isfinite(value) && value >= 0.0; };
+	const auto share = [](double value) { return value >= 0.0 && value <= 1.0; };
+	if (!megawatts(grid.capacity) || !megawatts(grid.made) || !megawatts(grid.drawn) ||
+	    !share(grid.households) || !share(grid.industry))
+		return "a region's power is below 0, or serves a share outside 0 to 1";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Project &project)
 {
 	if (project.regionId.empty() || project.projectId.empty())
@@ -1520,6 +1531,12 @@ void RegisterTypes()
 		    .Field<&Facility::operational>("operational", kSaved);
 		RegisterType<Facilities>("Manifest.World.Facilities")
 		    .Field<&Facilities::facilities>("facilities", kSaved);
+		RegisterType<Grid>("Manifest.World.Grid")
+		    .Field<&Grid::capacity>("capacity", kSaved)
+		    .Field<&Grid::made>("made", kSaved)
+		    .Field<&Grid::drawn>("drawn", kSaved)
+		    .Field<&Grid::households>("households", kSaved)
+		    .Field<&Grid::industry>("industry", kSaved);
 		RegisterEnum<ProjectPhase>("Manifest.World.ProjectPhase")
 		    .Value<ProjectPhase::Tendering>("Tendering")
 		    .Value<ProjectPhase::Working>("Working")

@@ -1,0 +1,123 @@
+version: 1
+# A region that outgrows its power (L31a): Glaukos East, an AI council's, knows electrification and has one
+# coal plant, which its people and industry draw some four fifths of; Glaukos South, ungoverned, makes at
+# Jorvik what both need, the coal it burns and the goods another plant takes; and two of the world's own
+# traders serve the tenders from Jorvik's book. Rates are per simulation day; test values.
+gameMode: manifest
+starterHull: HullLoneTraderStarter
+starterVenue: VenueJorvik
+items:
+  - itemId: ItemRice
+  - itemId: ItemWheat
+  - itemId: ItemOats
+  - itemId: ItemBarley
+  - itemId: ItemBeans
+  - itemId: ItemLentils
+  - itemId: ItemChickpeas
+  - itemId: ItemPeas
+  - itemId: ItemSalt
+  - itemId: ItemSoap
+  - itemId: ItemDrinkingWater
+  - itemId: ItemBasicMedicalSupplies
+  - itemId: ItemCopper
+  - itemId: ItemTools
+  - itemId: ItemIron
+  - itemId: ItemSteel
+  - itemId: ItemMachinery
+  - itemId: ItemTurbines
+  - itemId: ItemCoal
+  - itemId: ItemRobots
+  - itemId: ItemElectronics
+  - itemId: ItemCopperWire
+  - itemId: ItemTitanium
+  - itemId: ItemOxygen
+  - itemId: ItemCarbonScrubberCartridge
+  - itemId: ItemReactionMass
+  - itemId: ItemDeuteriumPellets
+
+systems:
+  - {systemId: SystemCales, displayName: Cales}
+
+planets:
+  - {planetId: PlanetGlaukos, systemId: SystemCales, displayName: Glaukos}
+
+civilisations:
+  - {civilisationId: CivilisationGlaukos, displayName: Glaukos, ageId: AgeCopper}
+
+organisations:
+  - {organisationId: OrganisationGlaukosEastCouncil, kind: Polity, displayName: Glaukos East Council}
+
+regions:
+  - regionId: RegionGlaukosEast
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
+    governorId: OrganisationGlaukosEastCouncil
+    population: 18000
+    householdFunds: 250000
+    publicFunds: 3500000
+    employerFunds: 1000000
+    health: 100
+    happiness: 100
+    skills:
+      - {skillId: SkillElectrification, rank: 1}
+    facilities:
+      - {facilityId: FacilityGlaukosEastCoalPlant, kind: CoalPlant, operational: true}
+  - regionId: RegionGlaukosSouth
+    planetId: PlanetGlaukos
+    civilisationId: CivilisationGlaukos
+    governorId: ""
+    population: 25000
+    householdFunds: 5000000
+    publicFunds: 1000000
+    employerFunds: 5000000
+    health: 100
+    happiness: 100
+
+venues:
+  - venueId: VenueJorvik
+    systemId: SystemCales
+    planetId: PlanetGlaukos
+    operatorId: OrganisationGlaukosEastCouncil
+    public: true
+    operational: true
+    layout: highport
+    lifeSupportCapacity: 15
+    regions:
+      - regionId: RegionGlaukosEast
+      - regionId: RegionGlaukosSouth
+    # What both regions' people need, a fifth more than they use, its demand pricing it; and the
+    # ranks' goods at about four times the rate the climb uses them, South's households wanting half of
+    # them, held twice as deep as a rank's largest lot, so a broker's ladder, half its stock, offers the
+    # whole of each tender.
+    market:
+      - {itemId: ItemRice, regionId: RegionGlaukosEast, production: 30, demand: 25, stock: 600}
+      - {itemId: ItemWheat, regionId: RegionGlaukosSouth, production: 15, demand: 12.5, stock: 300}
+      - {itemId: ItemOats, production: 0, demand: 0, stock: 10}
+      - {itemId: ItemBarley, production: 0, demand: 0, stock: 10}
+      - {itemId: ItemBeans, production: 0, demand: 0, stock: 10}
+      - {itemId: ItemLentils, production: 0, demand: 0, stock: 10}
+      - {itemId: ItemChickpeas, production: 0, demand: 0, stock: 10}
+      - {itemId: ItemPeas, production: 0, demand: 0, stock: 10}
+      - {itemId: ItemSalt, regionId: RegionGlaukosSouth, production: 4.5, demand: 3.75, stock: 120}
+      - {itemId: ItemSoap, regionId: RegionGlaukosSouth, production: 2700, demand: 2250, stock: 36}
+      - {itemId: ItemDrinkingWater, regionId: RegionGlaukosSouth, production: 270, demand: 225, stock: 9000}
+      - {itemId: ItemBasicMedicalSupplies, regionId: RegionGlaukosSouth, production: 450, demand: 375, stock: 36}
+      - {itemId: ItemCopper, regionId: RegionGlaukosEast, production: 3, demand: 1.5, stock: 27}
+      - {itemId: ItemTools, regionId: RegionGlaukosSouth, production: 300, demand: 150, stock: 20}
+      - {itemId: ItemIron, regionId: RegionGlaukosSouth, production: 6.3, demand: 3.15, stock: 80}
+      - {itemId: ItemSteel, regionId: RegionGlaukosSouth, production: 13.3, demand: 6.67, stock: 260}
+      - {itemId: ItemMachinery, regionId: RegionGlaukosSouth, production: 0.25, demand: 0.125, stock: 40}
+      - {itemId: ItemTurbines, regionId: RegionGlaukosSouth, production: 0.8, demand: 0.4, stock: 60}
+      - {itemId: ItemCoal, regionId: RegionGlaukosSouth, production: 20, demand: 10, stock: 2000}
+      - {itemId: ItemRobots, regionId: RegionGlaukosSouth, production: 0.19, demand: 0.094, stock: 26}
+      - {itemId: ItemElectronics, regionId: RegionGlaukosSouth, production: 100, demand: 50, stock: 4}
+      - {itemId: ItemCopperWire, regionId: RegionGlaukosSouth, production: 0.34, demand: 0.168, stock: 4}
+      - {itemId: ItemTitanium, regionId: RegionGlaukosSouth, production: 790, demand: 395, stock: 50}
+      - {itemId: ItemOxygen, regionId: RegionGlaukosSouth, production: 228, demand: 22.8, stock: 16}
+      - {itemId: ItemCarbonScrubberCartridge, regionId: RegionGlaukosSouth, production: 10, demand: 1, stock: 50}
+      - {itemId: ItemReactionMass, regionId: RegionGlaukosSouth, production: 10000, demand: 0, stock: 800}
+      - {itemId: ItemDeuteriumPellets, regionId: RegionGlaukosSouth, production: 200, demand: 0, stock: 16}
+
+traders:
+  - {principalId: Nia, displayName: Nia, companyName: Nia Co}
+  - {principalId: Ola, displayName: Ola, companyName: Ola Co}

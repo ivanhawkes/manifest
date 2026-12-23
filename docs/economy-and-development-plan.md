@@ -333,7 +333,7 @@ that debt gains power over the region. Queue: [L30](kanban/01-to-do/economy/p5-f
 
 The later ages run on power and compute. A region's industry grows only as far as its power plants
 and data centres let it, which keeps a high-tech region buying fuel and chips. Queue:
-[L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md); decided in [D-103](decision-ledger.md#d-103).
+[L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md); decided in [D-103](decision-ledger.md#d-103).
 
 **Selected** (all ten proposals, the user's, 2026-11-21)
 
@@ -375,11 +375,10 @@ neodymium, lithium, cobalt and graphite. Prices follow supply and demand
 **Open**
 
 - Each new good's price from real-world quotes, as the existing goods' are, its unit and density.
-- Each facility's inputs, outputs, power draw, workforce and construction recipe; each plant's
-  capacity and fuel use; households' draw per person.
-- The shortfall's effect sizes; compute's and AI capability's units and what capability unlocks.
-- The governance fixture's power scenario. The evidence: a region growing into a shortfall,
-  tendering a plant and recovering, and an AI-Age region's growth held back by compute.
+- Each facility's inputs, outputs, power draw, workforce and construction recipe; the capacity and fuel
+  use of the plants [L31a](kanban/03-done/economy/p5-ft-l31a-a-regions-power.md) did not build ([D-196](decision-ledger.md#d-196)).
+- Compute's and AI capability's units and what capability unlocks.
+- The evidence: an AI-Age region's growth held back by compute.
 
 ## L32 Cases for high-value goods
 

@@ -342,8 +342,8 @@ the transit into its company's warehouse, for a daily upkeep. See
 
 ### Facility
 
-A region's built facility (`World::Facility`), seeded by the scenario: for now only a workshop,
-operational or not. A [project](#project) that names one works only while its region has it operational.
+A region's built facility (`World::Facility`), seeded by the scenario or built by a project: a workshop
+or a [power plant](economy.md#power), operational or not. A [project](#project) that names one works only while its region has it operational.
 See [regions, governors and public projects](governance.md).
 
 ### Fare scale

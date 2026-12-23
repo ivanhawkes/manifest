@@ -651,7 +651,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x94c55e1335c33b55ULL);
+	CHECK(hosted.world.StateHash() == 0x7d0010aac57e367aULL);
 }
 
 
@@ -704,7 +704,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x94c55e1335c33b55ULL);
+	CHECK(restored.world.StateHash() == 0x7d0010aac57e367aULL);
 }
 
 
@@ -891,7 +891,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0xf2928dc03ef190d0ULL);
+	CHECK(hosted.world.StateHash() == 0x84b09f935376eecbULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -2561,7 +2561,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x45d63064f4595b66ULL);
+	CHECK(hosted.world.StateHash() == 0x875ad81b9ac2c068ULL);
 }
 
 
@@ -2920,7 +2920,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0xe44d119060282ff9ULL);
+	CHECK(hosted.world.StateHash() == 0x1eede367f93baae5ULL);
 }
 
 
@@ -3014,6 +3014,57 @@ TEST_CASE(
 		    .npc;
 	};
 	CHECK(std::ranges::all_of(suppliers, npc));
+}
+
+
+// L31a's shortfall (docs/economy.md#power): Glaukos East, with one coal plant, takes in more people
+// than it can serve. They are served first and its industry slows; its governor tenders another plant,
+// which the world's own traders supply, and once that is built every one has power again.
+TEST_CASE("A region that outgrows its power tenders a plant and recovers with no player")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr double kGrowth = 2.0;
+	constexpr std::uint64_t kMostDays = 40;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_POWER_OVERLAY}, "power"};
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 150'000);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	const auto plants = [&] { return registry.get<const World::Facilities>(east).facilities.size(); };
+
+	// Its plant meets all it draws, and its governor builds none.
+	ForwardTo(hosted, first + day);
+	REQUIRE(registry.all_of<World::Grid>(east));
+	const World::Grid before = registry.get<const World::Grid>(east);
+	CHECK(before.made == doctest::Approx(before.drawn));
+	CHECK(before.households == 1.0);
+	CHECK(before.industry == doctest::Approx(1.0));
+	CHECK(
+	    hosted.services.identities.Find(Kind::Project, World::ProjectId(kEast, "ProjectCoalPlant")) ==
+	    entt::null);
+	REQUIRE(plants() == 1);
+
+	// Fixture bootstrap: its people grown by hand, which nothing in the game does at once.
+	registry.get<World::Region>(east).population *= kGrowth;
+	ForwardTo(hosted, first + 2 * day);
+	const World::Grid shortfall = registry.get<const World::Grid>(east);
+	CHECK(shortfall.made == doctest::Approx(shortfall.capacity));
+	CHECK(shortfall.drawn > shortfall.capacity);
+	CHECK(shortfall.households == 1.0);
+	CHECK(shortfall.industry < 1.0);
+
+	std::uint64_t days = 2;
+	while (plants() == 1 && days < kMostDays)
+		ForwardTo(hosted, first + ++days * day);
+	REQUIRE(plants() == 2);
+	ForwardTo(hosted, first + ++days * day);
+	const World::Grid after = registry.get<const World::Grid>(east);
+	CHECK(after.capacity == doctest::Approx(2.0 * before.capacity));
+	CHECK(after.made == doctest::Approx(after.drawn));
+	CHECK(after.households == 1.0);
+	CHECK(after.industry == doctest::Approx(1.0));
 }
 
 

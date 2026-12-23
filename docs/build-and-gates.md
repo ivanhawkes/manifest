@@ -178,7 +178,7 @@ The server runs release, so its hashes have to be debug's.
 
 | Label | Suites | Run in |
 | --- | --- | --- |
-| `fingerprint` | `fixture`, `fixture_cruise`, `_burn`, `_traffic`, `_governance`, and the balance check's `_alone`, `_prices`, `_development`, `_carrier`, `_climb`: the whole scenarios that pin a state hash | `clang-release` |
+| `fingerprint` | `fixture`, `fixture_cruise`, `_burn`, `_traffic`, `_governance`, and the balance check's `_alone`, `_prices`, `_development`, `_carrier`, `_climb`, `_power`: the whole scenarios that pin a state hash | `clang-release` |
 | `smoke` | `cli_directory`, `cli_pack`, `cli_default_content` (start-up from the directory and from the pack), `bundle_smoke`, `cli_serve`, `bot_smoke`, `discord_smoke`, `client_smoke`, `client_serve` | `clang-release`; `clang-notui` less `client_*`, which it does not build |
 
 The `balance` suites stay out of a gate, the fingerprint ones among them, unless `--balance` adds them.

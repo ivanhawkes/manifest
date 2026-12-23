@@ -237,3 +237,16 @@ skill-base:
       exclusiveGroupId: null
       gridX: 6.0
       gridY: 0.0
+
+  - skill:
+      skillId: SkillElectrification
+      displayName: Electrification
+      description: Generates power and carries it to homes and industry
+      nodeType: Skill
+      requires: []
+      maxTiers: 3
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 7.0
+      gridY: 0.0

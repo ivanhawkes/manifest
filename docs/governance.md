@@ -23,8 +23,8 @@ tenders and works its contracts is in [policies](policies.md#contracts).
 | [Founding](glossary.md#founding) | A company paying a region's treasury to make a new polity, directed by its player, the region's governor: the player's homeworld. |
 | [Buying a region](glossary.md#buying-a-region) | A company paying an AI-run region's treasury for its decision rights, the buyer's polity governing it from then on. |
 | [Knowledge](glossary.md#knowledge) | `World::Knowledge`: the [skills](glossary.md#skill-node) a region knows and the [recipes](glossary.md#recipe) unlocked there. |
-| [Facility](glossary.md#facility) | One of a region's facilities, `World::Facility` in its `World::Facilities`: today only a `Workshop`, operational or not. |
-| [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own `World::Stock`; once it holds them all it works for some days, then unlocks a recipe or teaches a skill in its region. |
+| [Facility](glossary.md#facility) | One of a region's facilities, `World::Facility` in its `World::Facilities`: a `Workshop` or a [power plant](economy.md#power), operational or not. |
+| [Project](glossary.md#project) | `World::Project`: a region's public work, a tuning project by ID. Its delivered inputs are its own `World::Stock`; once it holds them all it works for some days, then unlocks a recipe, teaches a skill or builds a port or a power plant in its region. |
 | [Development queue](glossary.md#development-queue) | A region's projects in order. Only the head, the first not done, tenders and works. |
 | [Tender](glossary.md#tender) | `World::Tender`: a region's public call for a number of [totes](glossary.md#tote) of one item, delivered to one venue, within a budget in whole [credits](glossary.md#credit). Its terms are posted to every player. |
 | [Bid](glossary.md#bid) | `World::Bid`: a company's sealed offer to deliver a tender's totes for a total, with the influence it has paid on it. Only its own company sees it. |
@@ -181,7 +181,7 @@ stateDiagram-v2
 - **Working.** It works one step at a time while its facility stays operational and is `Paused`
   while it does not. `workDays` are whole days at the fixed step.
 - **Done.** Its last step of work adds its recipe or skill to its region's `Knowledge`, a
-  skill at the project's rank, or leaves its public port to the ports' system to build. Nothing takes a rank back, the loss of a facility included. A skill taught can start a project queued behind
+  skill at the project's rank, adds its power plant to its region's `Facilities`, or leaves its public port to the ports' system to build. Nothing takes a rank back, the loss of a facility included. A skill taught can start a project queued behind
   it: in the governance tuning, `ProjectSmeltersGuild` teaches `SkillSmelting`, which
   `ProjectBronzeMetallurgy` requires.
 
@@ -189,7 +189,7 @@ A project's goods are its own: nothing acts for a project, so no order or other 
 them.
 
 The governor's director manages the queue with two commands. `Manifest.Procurement.Queue` appends
-a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, or its rank is known; the public port
+a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, or its rank is known, though one done that built a power plant is worked again; the public port
 needs the region's port site, `UnknownTarget` with none and `SiteTaken` where a company holds it); a
 `Cancelled` one is taken up again at the back, with what it holds.
 `Manifest.Procurement.CancelProject` takes out a `Queued` or `Tendering` project (`Closed` once
@@ -399,7 +399,7 @@ or a tender closed or its contract ended (by the system or by a command earlier 
 
 For each region in the scenario's order, it acts if the AI runs the region's governor, or a
 player's development policy has `tender` on. An AI-run region with no project under way first queues
-its [public port](stations.md#public-ports) where its port site is open, the world has run `ports.publicAfterDays`
+the [power plant](economy.md#power) it needs, then its [public port](stations.md#public-ports) where its port site is open, the world has run `ports.publicAfterDays`
 and its treasury holds what the port's goods would be tendered for at its first venue (L85); otherwise
 the lowest [rank](glossary.md#rank) of a skill it does not know that it could work today, the project's
 inputs all made at some venue; of equals, the first by project ID. It tenders each input of the head project that is

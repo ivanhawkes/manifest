@@ -479,6 +479,9 @@ std::any Identities::Prepare(
 	for (const auto [entity, facilities] : loaded.view<const Facilities>().each())
 		if (const std::optional<std::string> problem = Broken(facilities))
 			reader.Fail(*problem);
+	for (const auto [entity, grid] : loaded.view<const Grid>().each())
+		if (const std::optional<std::string> problem = Broken(grid))
+			reader.Fail(*problem);
 
 	// A region works one project at a time, its queue's head (D-110).
 	std::set<std::string, std::less<>> underWay;

@@ -2457,11 +2457,14 @@ std::optional<World::Batch> Start(
 }
 
 
-// The share of its normal rate a region's production works at: its condition's, driven by its quota and
-// slowed by what that has worn its people down.
-double WorkedAt(const Rules &rules, const World::Region &region)
+// The share of its normal rate a region's production works at: its condition's, driven by its quota,
+// slowed by what that has worn its people down, and as its power has it (L31a).
+double WorkedAt(const entt::registry &registry, const Rules &rules, entt::entity regionEntity)
 {
+	const auto &region = registry.get<const World::Region>(regionEntity);
+	const auto *pGrid = registry.try_get<const World::Grid>(regionEntity);
 	return WorkRate(region.health, region.happiness, rules.condition) *
+	       (pGrid == nullptr ? 1.0 : PoweredRate(pGrid->industry, rules.pContent->tuning.power)) *
 	       (1.0 - rules.pContent->tuning.overwork.workLost * region.fatigue) *
 	       static_cast<double>(region.quotaBps) / static_cast<double>(Core::kWholeBps);
 }
@@ -2524,7 +2527,7 @@ Worked Working(
 	const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
 	const World::Region &region = registry.get<const World::Region>(regionEntity);
 	const auto &knowledge = registry.get<const World::Knowledge>(regionEntity);
-	const double rate = WorkedAt(rules, region);
+	const double rate = WorkedAt(registry, rules, regionEntity);
 	const int taxBps = region.wageTaxBps;
 	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
 
@@ -3322,6 +3325,8 @@ void Households(SimWorld &world, const Rules &rules)
 		for (const Content::RankedSkill &skill : tuning.ranks.skills)
 			if (const World::SkillRank *pKnown = World::Find(knowledge, skill.skillId))
 				happiness += skill.happinessPerRank * pKnown->rank * KeptShare(rules, *pKnown);
+		if (const auto *pGrid = registry.try_get<const World::Grid>(regionEntity))
+			happiness -= tuning.power.happiness * (1.0 - pGrid->households);
 		const double overworked = Overworked(region.quotaBps, tuning.overwork);
 		region.fatigue = Wearied(
 		    region.fatigue, overworked, rules.intervalSeconds / kSecondsPerDay, tuning.overwork);
@@ -3520,6 +3525,53 @@ void Strike(SimWorld &world, const Rules &rules)
 }
 
 
+// The quantity of the item, in its unit, the region's employer uses up of it at the region's venue:
+// from what it has opened, and then from totes it buys and opens, at up to ranks.upkeepMarkup over the
+// ask, with what it holds over the wages it owes.
+double UseUp(
+    SimWorld &world, const Rules &rules, const Economy &economy, const std::string &itemId,
+    double quantity)
+{
+	entt::registry &registry = world.Registry();
+	const Good *pGood = GoodAt(rules, economy.venueId, itemId);
+	if (pGood == nullptr)
+		return 0.0;
+	const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
+	std::vector<World::Opened> &opened = registry.get<World::Production>(employer).opened;
+	auto at = std::ranges::lower_bound(opened, itemId, {}, &World::Opened::itemId);
+	if (at == opened.end() || at->itemId != itemId)
+		at = opened.insert(at, {itemId, 0.0});
+	if (at->quantity < quantity)
+	{
+		const double lacking = std::ceil((quantity - at->quantity) / pGood->unitsPerTote);
+		const std::int64_t balance = registry
+		                                 .get<const World::Account>(rules.identities.Require(
+		                                     Kind::EmployerAccount, economy.regionId))
+		                                 .balance;
+		const std::uint64_t bought = BuyTotes(
+		    world, rules, Kind::Employer, economy.regionId, economy.venueId, itemId,
+		    static_cast<std::uint64_t>(
+		        std::min(lacking, static_cast<double>(Core::kMaxWarehouseTotes))),
+		    MarkedUp(*pGood, rules.spreadBps, rules.pContent->tuning.ranks.upkeepMarkup),
+		    balance - WagesKept(registry.get<const World::Production>(employer)));
+		if (bought > 0)
+		{
+			Ledger ledger{registry, rules.identities};
+			ledger.Holding(Kind::Employer, economy.regionId, economy.venueId, itemId).available -=
+			    bought;
+			ledger.Commit();
+			world.Events().Emit(Consumed{itemId, bought, economy.venueId});
+			at->quantity += static_cast<double>(bought) * pGood->unitsPerTote;
+		}
+	}
+	const double used = std::min(at->quantity, quantity);
+	at->quantity -= used;
+	if (at->quantity <= 0.0)
+		opened.erase(at);
+	return used;
+}
+
+
 // Each region's ranks' upkeep for the day (D-139): a share of each one's project's inputs, less what is
 // recycled, which its employer buys at the region's venue and uses up. How much of it was had moves how
 // well the rank is kept up; the rank itself is never lost.
@@ -3534,49 +3586,11 @@ void Upkeep(SimWorld &world, const Rules &rules)
 		    registry.get<World::Knowledge>(rules.identities.Require(Kind::Region, economy.regionId));
 		if (knowledge.skills.empty() || economy.venueId.empty())
 			continue;
-		const entt::entity employer = rules.identities.Require(Kind::Employer, economy.regionId);
-		const std::int64_t wages = WagesKept(registry.get<const World::Production>(employer));
-		const entt::entity account = rules.identities.Require(Kind::EmployerAccount, economy.regionId);
 		const auto recycling = static_cast<std::size_t>(World::RankOf(knowledge, ranks.recyclingSkill));
 		const double recycled = recycling == 0 || ranks.recycled.empty()
 		                            ? 0.0
 		                            : ranks.recycled[std::min(recycling, ranks.recycled.size()) - 1];
 
-		// The quantity of the item used up, from what is opened and then totes bought and opened.
-		const auto use = [&](const std::string &itemId, double quantity)
-		{
-			const Good *pGood = GoodAt(rules, economy.venueId, itemId);
-			if (pGood == nullptr)
-				return 0.0;
-			std::vector<World::Opened> &opened = registry.get<World::Production>(employer).opened;
-			auto at = std::ranges::lower_bound(opened, itemId, {}, &World::Opened::itemId);
-			if (at == opened.end() || at->itemId != itemId)
-				at = opened.insert(at, {itemId, 0.0});
-			if (at->quantity < quantity)
-			{
-				const double lacking = std::ceil((quantity - at->quantity) / pGood->unitsPerTote);
-				const std::uint64_t bought = BuyTotes(
-				    world, rules, Kind::Employer, economy.regionId, economy.venueId, itemId,
-				    static_cast<std::uint64_t>(
-				        std::min(lacking, static_cast<double>(Core::kMaxWarehouseTotes))),
-				    MarkedUp(*pGood, rules.spreadBps, ranks.upkeepMarkup),
-				    registry.get<const World::Account>(account).balance - wages);
-				if (bought > 0)
-				{
-					Ledger ledger{registry, rules.identities};
-					ledger.Holding(Kind::Employer, economy.regionId, economy.venueId, itemId)
-					    .available -= bought;
-					ledger.Commit();
-					world.Events().Emit(Consumed{itemId, bought, economy.venueId});
-					at->quantity += static_cast<double>(bought) * pGood->unitsPerTote;
-				}
-			}
-			const double used = std::min(at->quantity, quantity);
-			at->quantity -= used;
-			if (at->quantity <= 0.0)
-				opened.erase(at);
-			return used;
-		};
 		for (World::SkillRank &skill : knowledge.skills)
 		{
 			const auto project = std::ranges::find_if(
@@ -3597,11 +3611,94 @@ void Upkeep(SimWorld &world, const Rules &rules)
 				                            ? 1.0
 				                            : static_cast<double>(input.totes) * units->second /
 				                                  ranks.upkeepDays * (back ? 1.0 - recycled : 1.0);
-				had += quantity > 0.0 ? use(input.itemId, quantity) / quantity : 1.0;
+				had += quantity > 0.0 ? UseUp(world, rules, economy, input.itemId, quantity) / quantity
+				                      : 1.0;
 			}
 			const double share = had / static_cast<double>(project->inputs.size());
 			skill.kept = std::clamp(skill.kept + (share - skill.kept) / ranks.keptDays, 0.0, 1.0);
 		}
+	}
+}
+
+
+constexpr double kWattsPerMegawatt = 1e6;
+
+
+// The megawatts a region's industry draws (L31a): power.industryWattsPerCredit for each credit of a
+// day's normal wages its batches under way pay, as its ranks have it work; none while it strikes.
+double IndustryDraw(const SimWorld &world, const Rules &rules, const Economy &economy)
+{
+	const entt::registry &registry = world.Registry();
+	const auto &production = registry.get<const World::Production>(
+	    rules.identities.Require(Kind::Employer, economy.regionId));
+	if (Struck(production, world.Clock().Step()))
+		return 0.0;
+	const auto &knowledge =
+	    registry.get<const World::Knowledge>(rules.identities.Require(Kind::Region, economy.regionId));
+	double wagesPerDay = 0.0;
+	for (const Row &row : economy.made)
+		if (row.planned && std::ranges::any_of(
+		                       production.batches, [&](const World::Batch &batch)
+		                       { return batch.venueId == row.venueId && batch.itemId == row.itemId; }))
+			wagesPerDay += static_cast<double>(row.planned->wages) * kSecondsPerDay /
+			               row.planned->duration * RankRate(rules, knowledge, row);
+	return rules.pContent->tuning.power.industryWattsPerCredit * wagesPerDay / kWattsPerMegawatt;
+}
+
+
+// Each region's power for the turn (D-103, L31a), of those with a power plant: what its households and
+// its industry draw, met by its operational plants in the tuning's order, each making as much of what
+// is left as it can and its employer can buy the fuel for. A plant short of fuel leaves the rest to the
+// next.
+void Power(SimWorld &world, const Rules &rules)
+{
+	ZoneScopedN("Manifest.Trade.Power");
+	entt::registry &registry = world.Registry();
+	const Content::PowerTuning &tuning = rules.pContent->tuning.power;
+	const double days = rules.intervalSeconds / kSecondsPerDay;
+	for (const Economy &economy : rules.economies)
+	{
+		const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
+		const std::vector<World::Facility> &facilities =
+		    registry.get<const World::Facilities>(region).facilities;
+		if (!std::ranges::any_of(
+		        facilities,
+		        [&](const World::Facility &facility)
+		        {
+			        return std::ranges::find(
+			                   tuning.plants, facility.kind, &Content::PowerPlant::kind) !=
+			               tuning.plants.end();
+		        }))
+			continue;
+		const double households = tuning.householdWatts *
+		                          registry.get<const World::Region>(region).population /
+		                          kWattsPerMegawatt;
+		const double industry = IndustryDraw(world, rules, economy);
+		World::Grid grid;
+		grid.drawn = households + industry;
+		for (const Content::PowerPlant &plant : tuning.plants)
+		{
+			const auto standing = std::ranges::count_if(
+			    facilities, [&](const World::Facility &facility)
+			    { return facility.kind == plant.kind && facility.operational; });
+			const double most = plant.megawatts * static_cast<double>(standing);
+			grid.capacity += most;
+			const double asked = std::min(most, grid.drawn - grid.made);
+			if (asked <= 0.0)
+				continue;
+			const auto units = rules.unitsPerTote.find(plant.fuelItem);
+			const double fuel = units == rules.unitsPerTote.end()
+			                        ? 0.0
+			                        : asked * plant.fuelTotesPerMegawattDay * days * units->second;
+			if (plant.fuelItem.empty())
+				grid.made += asked;
+			else if (fuel > 0.0)
+				grid.made += asked * UseUp(world, rules, economy, plant.fuelItem, fuel) / fuel;
+		}
+		const Served served = Shared(grid.made, households, industry);
+		grid.households = served.households;
+		grid.industry = served.industry;
+		registry.emplace_or_replace<World::Grid>(region, grid);
 	}
 }
 
@@ -3825,11 +3922,12 @@ void SettleLoans(SimWorld &world, const Rules &rules)
 }
 
 
-// The step's economy: production, then on the turn's last step the payroll, the employers' sales,
-// the households' interval and the condition, and the employers' buying for their recipes, in that
-// order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the strikes called and
-// the consignments' and the warehouse receipts' storage fees and the forward contracts due and the
-// auctions closing after them, and last the loans due, which those may have paid for.
+// The step's economy: production, then on the turn's last step the payroll, the employers' sales, the
+// regions' power, the households' interval and the condition, and the employers' buying for their
+// recipes, in that order, and on the day's last the ranks' upkeep, the AI governors' wage tax, the
+// strikes called and the consignments' and the warehouse receipts' storage fees and the forward
+// contracts due and the auctions closing after them, and last the loans due, which those may have paid
+// for.
 void Step(SimWorld &world, const Rules &rules)
 {
 	Produce(world, rules);
@@ -3838,6 +3936,7 @@ void Step(SimWorld &world, const Rules &rules)
 	{
 		Payroll(world, rules);
 		Sell(world, rules);
+		Power(world, rules);
 		Households(world, rules);
 		Supply(world, rules);
 	}
@@ -3868,8 +3967,7 @@ template <typename Visit> void EachUnderWay(const SimWorld &world, const Rules &
 		    Struck(registry.get<const World::Production>(employer), world.Clock().Step()))
 			continue;
 		const entt::entity regionEntity = rules.identities.Require(Kind::Region, economy.regionId);
-		const World::Region &region = registry.get<const World::Region>(regionEntity);
-		const double work = world.FixedStep() * WorkedAt(rules, region);
+		const double work = world.FixedStep() * WorkedAt(registry, rules, regionEntity);
 		visit(economy, employer, work, registry.get<const World::Knowledge>(regionEntity));
 	}
 }

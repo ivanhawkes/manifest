@@ -103,6 +103,18 @@ item-base:
       packFactor: 0.107
 
   - item:
+      itemId: ItemTurbines
+      categoryId: CategoryMachinery
+      ageId: AgeIndustrial
+      displayName: Turbine Sets
+      description: Steam and gas turbines with their generators
+      unitsPerCubicMetre: 1.56
+      basePrice: 50000
+      unitType: Tonne
+      density: 7.8
+      packFactor: 0.2
+
+  - item:
       itemId: ItemLenses
       categoryId: CategoryOptics
       ageId: AgePre-industrial

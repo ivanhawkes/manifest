@@ -1207,6 +1207,27 @@ TEST_CASE("A governor's wage tax set by command is withheld from the next payrol
 }
 
 
+TEST_CASE("A region's power serves its households before its industry")
+{
+	using Manifest::Trade::PoweredRate;
+	using Manifest::Trade::Shared;
+	const auto shares = [](double made, double households, double industry)
+	{
+		const Manifest::Trade::Served served = Shared(made, households, industry);
+		return std::pair{served.households, served.industry};
+	};
+	CHECK(shares(10.0, 4.0, 6.0) == std::pair{1.0, 1.0});
+	CHECK(shares(7.0, 4.0, 6.0) == std::pair{1.0, 0.5});
+	CHECK(shares(2.0, 4.0, 6.0) == std::pair{0.5, 0.0});
+	CHECK(shares(0.0, 0.0, 0.0) == std::pair{1.0, 1.0});
+
+	const Content::PowerTuning power = Trading().tuning.power;
+	CHECK(PoweredRate(0.0, power) == power.unpoweredWork);
+	CHECK(PoweredRate(1.0, power) == power.poweredWork);
+	CHECK(PoweredRate(0.5, power) == doctest::Approx((power.unpoweredWork + power.poweredWork) / 2.0));
+}
+
+
 TEST_CASE("A governor's quota drives the work on at once, and wears its people down")
 {
 	using Manifest::Command::Actor;

@@ -19,6 +19,7 @@ cruise:
 skills:
   - skillId: SkillMining
   - skillId: SkillSmelting
+  - skillId: SkillElectrification
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction
@@ -260,6 +261,7 @@ items:
   - itemId: ItemAnalgesics
   - itemId: ItemCrudeOil
   - itemId: ItemMachinery
+  - itemId: ItemTurbines
   - itemId: ItemRubber
   - itemId: ItemRadio
   - itemId: ItemNaturalGas

@@ -199,6 +199,20 @@ struct Facilities
 	bool operator==(const Facilities &) const = default;
 };
 
+// A region's power as its last economic turn left it (L31a), on the region once it has a power plant:
+// megawatts its operational plants can make fully fuelled, made and were asked for, and the shares, 0
+// to 1, its households and then its industry had of what each drew.
+struct Grid
+{
+	double capacity{0.0};
+	double made{0.0};
+	double drawn{0.0};
+	double households{1.0};
+	double industry{1.0};
+
+	bool operator==(const Grid &) const = default;
+};
+
 enum class ProjectPhase
 {
 	Tendering,
@@ -1957,6 +1971,8 @@ std::optional<std::string> Broken(const Facilities &facilities);
 
 // Whether a facility of the kind is there and operational.
 bool Operational(const Facilities &facilities, Content::FacilityKind kind);
+
+std::optional<std::string> Broken(const Grid &grid);
 
 std::optional<std::string> Broken(const Project &project);
 

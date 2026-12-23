@@ -30,7 +30,8 @@ target_compile_definitions(manifest_fixture_tests PRIVATE
     MANIFEST_TRADER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/one-trader"
     MANIFEST_FREIGHTER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/freighter"
     MANIFEST_CARRIER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/carrier"
-    MANIFEST_CLIMB_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/climb")
+    MANIFEST_CLIMB_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/climb"
+    MANIFEST_POWER_OVERLAY="${CMAKE_CURRENT_SOURCE_DIR}/overlays/power")
 add_dependencies(manifest_fixture_tests manifest_pack)
 # Its longest cases are suites of their own, run beside the rest; the rest is every case they do
 # not match, so a case added or renamed still runs.
@@ -43,8 +44,9 @@ set(MANIFEST_FIXTURE_GOVERNANCE "*governance fixture's project*")
 set(MANIFEST_FIXTURE_DEVELOPMENT "*development fixture's homeworld*")
 set(MANIFEST_FIXTURE_CARRIER "*pulse carrier between the yards*")
 set(MANIFEST_FIXTURE_CLIMB "*climbs from its first rank to its last*")
+set(MANIFEST_FIXTURE_POWER "*outgrows its power*")
 add_test(NAME fixture COMMAND manifest_fixture_tests
-    "--test-case-exclude=${MANIFEST_FIXTURE_CRUISE},${MANIFEST_FIXTURE_ALONE},${MANIFEST_FIXTURE_PRICES},${MANIFEST_FIXTURE_BURN},${MANIFEST_FIXTURE_TRAFFIC},${MANIFEST_FIXTURE_GOVERNANCE},${MANIFEST_FIXTURE_DEVELOPMENT},${MANIFEST_FIXTURE_CARRIER},${MANIFEST_FIXTURE_CLIMB}")
+    "--test-case-exclude=${MANIFEST_FIXTURE_CRUISE},${MANIFEST_FIXTURE_ALONE},${MANIFEST_FIXTURE_PRICES},${MANIFEST_FIXTURE_BURN},${MANIFEST_FIXTURE_TRAFFIC},${MANIFEST_FIXTURE_GOVERNANCE},${MANIFEST_FIXTURE_DEVELOPMENT},${MANIFEST_FIXTURE_CARRIER},${MANIFEST_FIXTURE_CLIMB},${MANIFEST_FIXTURE_POWER}")
 add_test(NAME fixture_cruise COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CRUISE}")
 add_test(NAME fixture_alone COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_ALONE}")
 add_test(NAME fixture_prices COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_PRICES}")
@@ -54,6 +56,7 @@ add_test(NAME fixture_governance COMMAND manifest_fixture_tests "--test-case=${M
 add_test(NAME fixture_development COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_DEVELOPMENT}")
 add_test(NAME fixture_carrier COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CARRIER}")
 add_test(NAME fixture_climb COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_CLIMB}")
+add_test(NAME fixture_power COMMAND manifest_fixture_tests "--test-case=${MANIFEST_FIXTURE_POWER}")
 # The fixtures pin state hashes, which the shipped release build has to give as the debug build does: the
 # gate's release pass runs the suites labelled fingerprint (docs/build-and-gates.md, "What a gate runs").
 set_tests_properties(fixture fixture_cruise fixture_burn fixture_traffic fixture_governance
@@ -61,7 +64,7 @@ set_tests_properties(fixture fixture_cruise fixture_burn fixture_traffic fixture
 # The trade scenarios a change of the game's balance is checked with: scripts/balance.sh runs them, and the
 # gate only with --balance.
 set_tests_properties(
-    fixture_alone fixture_prices fixture_development fixture_carrier fixture_climb PROPERTIES LABELS "balance;fingerprint")
+    fixture_alone fixture_prices fixture_development fixture_carrier fixture_climb fixture_power PROPERTIES LABELS "balance;fingerprint")
 
 add_executable(manifest_data_tests DataTests.cpp)
 target_link_libraries(manifest_data_tests PRIVATE Manifest::Game manifest_test_helpers manifest_warnings)

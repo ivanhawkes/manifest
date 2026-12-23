@@ -480,7 +480,7 @@ Two things the build must settle with the code as it is:
 
 **Open**, to settle before L34 is planned: the tiers' shares (starting points about 25%, 40% and
 50%), the cost (against the cargo holds' 27,000 credits, `data/offers/offer-cargo-holds.yaml`),
-any power ([L31](kanban/01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md)), mass or volume it takes, and whether its culture must be
+any power ([L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md)), mass or volume it takes, and whether its culture must be
 bought and replaced.
 
 **Done when** a ship with the recycler reaches farther on the same tanks, alike through the

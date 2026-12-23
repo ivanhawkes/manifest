@@ -818,14 +818,18 @@ struct ProcurementTuning
 
 enum class FacilityKind
 {
-	Workshop
+	Workshop,
+	// Power plants, each a power.plants entry (L31a).
+	CoalPlant,
+	GasPlant,
+	SolarFarm
 };
 
-inline constexpr std::size_t kFacilityKindCount = 1;
+inline constexpr std::size_t kFacilityKindCount = 4;
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
-// days of work, unlocking its recipe, teaching its skill or building the region's public port on its
-// port site (L85), one of the three (D-110).
+// days of work, unlocking its recipe, teaching its skill, building the region's public port on its
+// port site (L85) or building it a power plant (L31a), one of the four (D-110).
 struct ProjectDefinition
 {
 	std::string projectId;
@@ -842,6 +846,9 @@ struct ProjectDefinition
 	std::string unlocksRecipe;
 	std::string teachesSkill;
 	bool buildsPort{false};
+
+	// The kind of plant it builds, another each time it is worked.
+	std::optional<FacilityKind> buildsPlant;
 
 	// The rank it raises its skill to, from the one below (L79).
 	int rank{1};
@@ -1004,6 +1011,35 @@ struct OverworkTuning
 	double restDays{0.0};
 };
 
+// What one plant of a kind makes at the most, and the fuel it burns to: none for one that needs none.
+struct PowerPlant
+{
+	std::optional<FacilityKind> kind;
+	double megawatts{0.0};
+	std::string fuelItem;
+	double fuelTotesPerMegawattDay{0.0};
+};
+
+// A region's power (D-103, L31a). One with a plant draws watts for each of its people and for each
+// credit of a day's normal wages its batches under way pay, and its plants run in this order until that
+// is met.
+struct PowerTuning
+{
+	std::vector<PowerPlant> plants;
+	double householdWatts{0.0};
+	double industryWattsPerCredit{0.0};
+
+	// Its industry's rate of a region's without power, with all it draws and with none of it.
+	double poweredWork{1.0};
+	double unpoweredWork{1.0};
+
+	// The points of happiness its people lose with none of theirs.
+	double happiness{0.0};
+
+	// The share of what its plants can make that it draws from which its governor builds another.
+	double buildAt{1.0};
+};
+
 struct TuningDefinition
 {
 	EconomyTuning economy;
@@ -1015,6 +1051,7 @@ struct TuningDefinition
 	std::vector<PopulationClass> classes;
 	HappinessTuning happiness;
 	OverworkTuning overwork;
+	PowerTuning power;
 	ProductionTuning production;
 	LifeSupportTuning lifeSupport;
 	FuelTuning fuel;

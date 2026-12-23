@@ -39,6 +39,20 @@ double Wearied(double fatigue, double overworked, double days, const Content::Ov
 }
 
 
+Served Shared(double made, double households, double industry)
+{
+	const auto share = [](double had, double drawn)
+	{ return drawn > 0.0 ? std::clamp(had / drawn, 0.0, 1.0) : 1.0; };
+	return {share(made, households), share(made - households, industry)};
+}
+
+
+double PoweredRate(double industryServed, const Content::PowerTuning &tuning)
+{
+	return std::lerp(tuning.unpoweredWork, tuning.poweredWork, industryServed);
+}
+
+
 namespace
 {
 // The share of a need gone unmet, 0 to 1.

@@ -1078,6 +1078,31 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "needs maxBps in (10000, 100000], happiness in [0, 100], workLost in [0, 1], and health "
 		    "not "
 		    "below 0 nor, with the needs' healthLost, past 100");
+		const PowerTuning &power = tuning.power;
+		checker.Require(
+		    FiniteNonNegative(power.householdWatts) &&
+		        FiniteNonNegative(power.industryWattsPerCredit) &&
+		        FiniteWithin(power.unpoweredWork, 0.0, 1.0) && power.unpoweredWork > 0.0 &&
+		        FiniteWithin(power.poweredWork, 1.0, 10.0) &&
+		        FiniteWithin(power.happiness, 0.0, 100.0) && FiniteWithin(power.buildAt, 0.0, 1.0),
+		    "power",
+		    "needs watts not below 0, unpoweredWork in (0, 1], poweredWork in [1, 10], happiness in "
+		    "[0, 100] and buildAt in [0, 1]");
+		std::set<FacilityKind> plantKinds;
+		for (const PowerPlant &plant : power.plants)
+		{
+			checker.Require(
+			    plant.kind && plantKinds.insert(*plant.kind).second && FinitePositive(plant.megawatts),
+			    "power.plants", "each needs a kind of its own and megawatts above 0");
+			checker.Require(
+			    plant.fuelItem.empty()
+			        ? plant.fuelTotesPerMegawattDay == 0.0
+			        : FindAuthored(registry, plant.fuelItem, &Core::ItemNode::itemId) != nullptr &&
+			              FinitePositive(plant.fuelTotesPerMegawattDay),
+			    "power.plants",
+			    std::format(
+			        "fuel '{}' must be an item burned above 0 totes, or none at 0", plant.fuelItem));
+		}
 		checker.Require(
 		    FinitePositive(tuning.production.batchSeconds), "production.batchSeconds",
 		    "must be above 0");
@@ -1484,12 +1509,18 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::format("'{}' priorityPremium must be 0 or above", project.projectId));
 			checker.Require(
 			    (project.unlocksRecipe.empty() ? 0 : 1) + (project.teachesSkill.empty() ? 0 : 1) +
-			            (project.buildsPort ? 1 : 0) ==
+			            (project.buildsPort ? 1 : 0) + (project.buildsPlant ? 1 : 0) ==
 			        1,
 			    "projects",
 			    std::format(
-			        "'{}' must unlock a recipe, teach a skill or build a port, one of the three",
+			        "'{}' must unlock a recipe, teach a skill, build a port or build a plant, one of "
+			        "the four",
 			        project.projectId));
+			checker.Require(
+			    !project.buildsPlant ||
+			        Contains(tuning.power.plants, project.buildsPlant, &PowerPlant::kind),
+			    "projects",
+			    std::format("'{}' builds a plant power.plants does not give", project.projectId));
 			checker.Require(
 			    !project.buildsPort || !std::exchange(port, true), "projects",
 			    std::format("'{}' builds a port, as another does", project.projectId));
