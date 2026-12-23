@@ -495,8 +495,6 @@ brokers:
 ## Limits and open work
 
 - No market or immediate-or-cancel orders; the acceptance scenarios have not needed them.
-- A tote is too coarse for the densest goods: gold never trades until cases land
-  ([L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)).
 - Freight contracts have no NPC bids on them, and a carrier cannot insure the goods: raiders may take them
   ([travel: raiders](travel.md#raiders)), and the bond pays the shipper.
 - Consignment's fee is the tuning's one rate, not the

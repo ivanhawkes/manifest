@@ -806,11 +806,7 @@ Result Moved(SimWorld &world, const Rules &rules, const Actor &actor, const Move
 	{
 		if (!held || holding->available < move.totes)
 			return Result::InsufficientStock;
-		const std::uint64_t hold =
-		    rules.identities.Hold(ship, registry.try_get<World::Systems>(shipEntity)).value_or(0);
-		const std::uint64_t free =
-		    hold - std::min(hold, World::Carried(cargo) + World::Chartered(registry, move.shipId));
-		if (move.totes > free)
+		if (move.totes > rules.identities.Room(registry, shipEntity, move.itemId))
 			return Result::CapacityExceeded;
 
 		holding->available -= move.totes;
@@ -1102,16 +1098,12 @@ std::optional<Refill> RefillOf(const entt::registry &registry, const Rules &rule
 	    std::floor((tanks->reactionMass - pHeld->reactionMass) / rules.reactionMassPerTote), 0.0,
 	    static_cast<double>(Core::kMaxWarehouseTotes)));
 	const World::Cargo &cargo = registry.get<const World::Cargo>(ship);
-	const std::uint64_t hold = rules.identities.Hold(record, pSystems).value_or(0);
-	const std::uint64_t carried =
-	    World::Carried(cargo) +
-	    World::Chartered(registry, registry.get<const World::Identity>(ship).id);
 	refill.pelletTotes = std::min(
 	    PelletTotes(
 	        rules.content.tuning.fuel, tanks->pellets, pHeld->pellets,
 	        World::Aboard(cargo, refill.pellets, refill.pelletsPerTote) * refill.kilogramsPerUnit,
 	        refill.pelletsPerTote * refill.kilogramsPerUnit),
-	    hold > carried ? hold - carried : 0);
+	    rules.identities.Room(registry, ship, refill.pellets));
 	return refill;
 }
 
@@ -1281,8 +1273,7 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 
 	// A system that took room away could leave the cargo aboard more than the hold.
 	const std::optional<std::uint64_t> hold = Hold(rules, ship, &systems);
-	if (!hold || *hold < World::Carried(registry.get<World::Cargo>(shipEntity)) +
-	                         World::Chartered(registry, registry.get<World::Identity>(shipEntity).id))
+	if (!hold || *hold * Core::kLitresPerTote < rules.identities.Laden(registry, shipEntity))
 		return Result::CapacityExceeded;
 	World::Account &account =
 	    registry.get<World::Account>(rules.identities.Find(Kind::CompanyAccount, ship.companyId));
@@ -1933,8 +1924,14 @@ void RegisterCommands(
 			throw std::invalid_argument{std::format(
 			    "hull '{}' has a CargoVolume of {}, not a whole number of totes up to {}", hull.hullId,
 			    hull.baseStats.at(Core::EffectStat::CargoVolume), Core::kMaxHoldTotes)};
-	identities.SetHolds([rules](const World::Ship &ship, const World::Systems *pSystems)
-	                    { return Hold(*rules, ship, pSystems); });
+	identities.SetHolds(
+	    [rules](const World::Ship &ship, const World::Systems *pSystems)
+	    { return Hold(*rules, ship, pSystems); },
+	    [&content](std::string_view itemId)
+	    {
+		    const Core::ItemNode *pItem = Content::FindItem(content, itemId);
+		    return pItem ? Content::LitresPerTote(*pItem) : Core::kLitresPerTote;
+	    });
 	identities.SetFuelTanks([rules](const World::Ship &ship, const World::Systems *pSystems)
 	                        { return FuelTanks(*rules, ship, pSystems); });
 

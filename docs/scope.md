@@ -131,7 +131,7 @@ NPC traders](policies.md).
 | Escrow | Planned, [L25](kanban/01-to-do/economy/p5-ft-l25-escrow-and-letters-of-credit.md) | [Economy plans](economy-and-development-plan.md) |
 | Cargo insurance | In | [D-195](decision-ledger.md#d-195), [travel](travel.md#raiders) |
 | Options and futures | Planned, [L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md) | A stretch goal ([D-073](decision-ledger.md#d-073)) |
-| Cases for high-value goods | Planned, [L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md) | |
+| Cases for high-value goods | In | [D-104](decision-ledger.md#d-104), [content](content.md) |
 
 ## The regional economy
 

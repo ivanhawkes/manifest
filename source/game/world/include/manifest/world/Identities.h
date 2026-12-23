@@ -124,12 +124,32 @@ class Identities final : public Jettison::Sim::WorldService
 	// none; none at all for systems that give it no whole number of totes up to kMaxHoldTotes.
 	using HoldOf = std::function<std::optional<std::uint64_t>(const Ship &, const Systems *)>;
 
-	// The rule Hold answers by and Prepare holds each ship's cargo to. Unset, as in a world with no
-	// company commands, a load checks each hold against kMaxHoldTotes alone.
-	void SetHolds(HoldOf holds)
+	// The litres each count of an item fills (Content::LitresPerTote).
+	using LitresOf = std::function<std::uint64_t(std::string_view)>;
+
+	// The rules Hold and Room answer by and Prepare holds each ship's cargo to. Unset, as in a world
+	// with no company commands, a load checks each hold against kMaxHoldTotes alone.
+	void SetHolds(HoldOf holds, LitresOf litres)
 	{
 		m_holds = std::move(holds);
+		m_litres = std::move(litres);
 	}
+
+	// The litres each count of the item fills by that rule, a tote's before it has run.
+	std::uint64_t LitresPerTote(std::string_view itemId) const
+	{
+		return m_litres ? m_litres(itemId) : Core::kLitresPerTote;
+	}
+
+	// The litres the cargo fills, each opened tote a whole one; all a ship carries, its company's cargo
+	// and the freight it is chartered for; and what is left of its hold.
+	std::uint64_t Filled(const Cargo &cargo) const;
+	std::uint64_t Laden(const entt::registry &registry, entt::entity ship) const;
+	std::uint64_t FreeLitres(const entt::registry &registry, entt::entity ship) const;
+
+	// The totes of the item, or its cases, the ship's hold has room for now.
+	std::uint64_t Room(
+	    const entt::registry &registry, entt::entity ship, std::string_view itemId) const;
 
 	// The ship's hold by the rule SetHolds gave; none before it has run.
 	std::optional<std::uint64_t> Hold(const Ship &ship, const Systems *pSystems) const
@@ -260,6 +280,7 @@ class Identities final : public Jettison::Sim::WorldService
 	Content::ContentSet m_content;
 	std::uint64_t m_contentVersion{0};
 	HoldOf m_holds;
+	LitresOf m_litres;
 	FuelTanksOf m_fuelTanks;
 	std::optional<Content::RegionPriceTuning> m_regionPrice;
 	std::optional<Content::CorruptionBandTuning> m_corruptionBands;

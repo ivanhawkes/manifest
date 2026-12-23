@@ -303,7 +303,8 @@ struct Tender
 	bool operator==(const Tender &) const = default;
 };
 
-// The totes of one item in a ship's hold, at most kMaxHoldTotes.
+// The totes of one item in a ship's hold, or its cases for a good kept in them (Core::Container), as
+// every count of goods here is; the hold takes them by volume.
 struct Lot
 {
 	std::string itemId;
@@ -366,11 +367,8 @@ struct Freight
 std::int64_t Owed(const Freight &freight);
 
 // The live freight aboard the ship, collected and not yet delivered: a lot for each item, in item
-// order. It weighs on a journey as cargo does (Travel::TonnesAboard).
+// order. It weighs on a journey as cargo does (Travel::TonnesAboard), and takes the ship's hold.
 std::vector<Lot> FreightAboard(const entt::registry &registry, std::string_view shipId);
-
-// The totes of that freight. They take the ship's hold.
-std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId);
 
 // What a contracted tender's supplier is owed for the totes delivered, q of Q: its total T q / Q to
 // the nearest credit, a half up (D-101), T once every tote is delivered.
@@ -1876,9 +1874,6 @@ const Holding *Find(
     std::span<const Holding> holdings, std::string_view venueId, std::string_view itemId);
 
 std::optional<std::string> Broken(const Cargo &cargo);
-
-// The totes aboard, its opened totes taking a tote each.
-std::uint64_t Carried(const Cargo &cargo);
 
 // How much of the item is aboard, in its unit: its opened tote's, and its whole totes' of perTote each.
 double Aboard(const Cargo &cargo, std::string_view itemId, double perTote);

@@ -410,12 +410,7 @@ Result Collects(SimWorld &world, const Rules &rules, const Actor &actor, const C
 	World::Freight &freight = registry.get<World::Freight>(freightEntity);
 	if (freight.collected == freight.totes)
 		return Result::Closed;
-	const World::Ship &ship = registry.get<const World::Ship>(shipEntity);
-	const std::uint64_t hold =
-	    rules.pIdentities->Hold(ship, registry.try_get<const World::Systems>(shipEntity)).value_or(0);
-	const std::uint64_t taken = World::Carried(registry.get<const World::Cargo>(shipEntity)) +
-	                            World::Chartered(registry, collect.shipId);
-	const std::uint64_t free = hold - std::min(hold, taken);
+	const std::uint64_t free = rules.pIdentities->Room(registry, shipEntity, freight.itemId);
 	if (free == 0)
 		return Result::CapacityExceeded;
 	freight.collected += std::min(free, freight.totes - freight.collected);

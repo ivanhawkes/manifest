@@ -2425,9 +2425,11 @@ double TonnesAboard(
 	const auto weigh = [&](const std::vector<World::Lot> &lots)
 	{
 		for (const World::Lot &lot : lots)
-			kilograms += static_cast<double>(lot.totes) *
-			             Content::PackedKilogramsPerCubicMetre(item(lot.itemId)) /
-			             static_cast<double>(Core::kTotesPerIbc);
+		{
+			const Core::ItemNode &each = item(lot.itemId);
+			kilograms += static_cast<double>(lot.totes) * Content::PackedKilogramsPerCubicMetre(each) *
+			             Content::CubicMetresPerTote(each);
+		}
 	};
 	weigh(World::FreightAboard(registry, registry.get<const World::Identity>(ship).id));
 	if (const auto *pCargo = registry.try_get<World::Cargo>(ship))

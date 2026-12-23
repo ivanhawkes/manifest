@@ -56,7 +56,8 @@
 						<td class="trading"></td>
 					</tr>
 					<tr data-for="good, i : screen.goods">
-						<td data-attr-id="'good-' + i">{{good.itemId}}</td>
+						<td><span data-attr-id="'good-' + i">{{good.itemId}}</span>
+							<span class="average" data-if="good.cased">[[manifest.market.cased]]</span></td>
 						<td class="price"><span data-attr-id="'bid-' + i" data-if="good.bidRaw != 0" data-class-better="good.bidOver > 0" data-class-worse="good.bidOver < 0">{{good.bid | decimal(2)}} {{good.bidOver == 0 ? '' : ((good.bidOver > 0 ? '+' : '') + good.bidOver + '%')}}</span>
 							<span class="average" data-if="good.averageBid > 0" data-attr-id="'average-bid-' + i">{{good.averageBid | decimal(2)}}</span></td>
 						<td class="price"><span data-attr-id="'ask-' + i" data-if="good.askRaw != 0" data-class-better="good.askOver < 0" data-class-worse="good.askOver > 0">{{good.ask | decimal(2)}} {{good.askOver == 0 ? '' : ((good.askOver > 0 ? '+' : '') + good.askOver + '%')}}</span>
@@ -226,7 +227,8 @@
 						<td class="number">[[manifest.market.aboard]]</td>
 					</tr>
 					<tr data-for="good, i : screen.readGoods">
-						<td data-attr-id="'read-good-' + i">{{good.itemId}}</td>
+						<td><span data-attr-id="'read-good-' + i">{{good.itemId}}</span>
+							<span class="average" data-if="good.cased">[[manifest.market.cased]]</span></td>
 						<td class="price"><span data-attr-id="'read-bid-' + i" data-if="good.bidRaw != 0" data-class-better="good.bidOver > 0" data-class-worse="good.bidOver < 0">{{good.bid | decimal(2)}} {{good.bidOver == 0 ? '' : ((good.bidOver > 0 ? '+' : '') + good.bidOver + '%')}}</span>
 							<span class="average" data-if="good.averageBid > 0" data-attr-id="'read-average-bid-' + i">{{good.averageBid | decimal(2)}}</span></td>
 						<td class="price"><span data-attr-id="'read-ask-' + i" data-if="good.askRaw != 0" data-class-better="good.askOver < 0" data-class-worse="good.askOver > 0">{{good.ask | decimal(2)}} {{good.askOver == 0 ? '' : ((good.askOver > 0 ? '+' : '') + good.askOver + '%')}}</span>

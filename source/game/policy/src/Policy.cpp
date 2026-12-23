@@ -79,12 +79,13 @@ struct Rules
 	const Content::ContentSet &content;
 
 	// The scenario's venues and items, in its order, each item with the count of its units a tote holds
-	// and a tote's tonnes, packed.
+	// and a tote's tonnes, packed, and litres.
 	struct Item
 	{
 		std::string itemId;
 		double unitsPerTote{0.0};
 		double tonnesPerTote{0.0};
+		std::uint64_t litresPerTote{0};
 	};
 	std::vector<std::string> venues;
 
@@ -341,20 +342,6 @@ std::vector<Leg> Legs(
 }
 
 
-// The totes the ship's hold has room for now.
-std::uint64_t HoldRoom(
-    const entt::registry &registry, const World::Identities &identities, entt::entity ship)
-{
-	const World::Ship &record = registry.get<const World::Ship>(ship);
-	const std::uint64_t hold =
-	    identities.Hold(record, registry.try_get<const World::Systems>(ship)).value_or(0);
-	return hold -
-	       std::min(
-	           hold, World::Carried(registry.get<const World::Cargo>(ship)) +
-	                     World::Chartered(registry, registry.get<const World::Identity>(ship).id));
-}
-
-
 // The totes of pellets the ship's next refuel loads to fill its magazine, which a policy keeps room in
 // the hold for; none for a ship that does not refuel.
 std::uint64_t RefuelTotes(
@@ -444,7 +431,7 @@ Route Priced(
 		                    Content::UnitsPerTote(pelletItem)) *
 		                pelletKilogramsPerUnit;
 		pelletKilogramsPerTote = Content::UnitsPerTote(pelletItem) * pelletKilogramsPerUnit;
-		holdRoom = static_cast<double>(HoldRoom(registry, identities, ship));
+		holdRoom = static_cast<double>(identities.Room(registry, ship, pelletItem.itemId));
 	}
 
 	Route route;
@@ -656,11 +643,20 @@ struct Context
 	}
 
 
-	// The hold's room for a cargo, less the totes the magazine's next refuel needs.
-	std::uint64_t FreeHold() const
+	// The hold's room for a cargo in litres, less what the magazine's next refuel needs.
+	std::uint64_t FreeLitres() const
 	{
-		const std::uint64_t free = HoldRoom(Registry(), rules.identities, ship);
-		return free - std::min(free, RefuelTotes(Registry(), rules.identities, rules.content, ship));
+		const std::uint64_t free = rules.identities.FreeLitres(Registry(), ship);
+		return free - std::min(
+		                  free, RefuelTotes(Registry(), rules.identities, rules.content, ship) *
+		                            Core::kLitresPerTote);
+	}
+
+
+	// The totes of the item, or its cases, that room is.
+	std::uint64_t FreeHold(const std::string &itemId) const
+	{
+		return FreeLitres() / rules.identities.LitresPerTote(itemId);
 	}
 
 
@@ -1113,7 +1109,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 	const World::Markets &reports = context.Markets();
 	const World::Ship &record = context.Record();
 	const std::int64_t balance = context.Balance();
-	const std::uint64_t free = context.FreeHold();
+	const std::uint64_t freeLitres = context.FreeLitres();
 	const std::vector<std::string> &venues = context.rules.venues;
 	const std::uint32_t fixed = context.Policy().thrustBps;
 	const std::vector<std::uint32_t> listed =
@@ -1187,6 +1183,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			    others != making.end() && record.dockedAt != venues[source] &&
 			    others->second >= std::min(context.rules.haulers[source], Totes(pAsk->asks)))
 				continue;
+			const std::uint64_t free = freeLitres / item.litresPerTote;
 			const double units = context.UnitsPerTote(item.itemId);
 			const double cost =
 			    static_cast<double>(pAsk->Ask()) * units / static_cast<double>(Core::Decimal::kScale);
@@ -1225,6 +1222,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 	{
 		std::optional<Weighed> best;
 		const Rules::Item &item = *candidate.pItem;
+		const std::uint64_t free = freeLitres / item.litresPerTote;
 		const auto priced = [&](std::uint32_t thrustBps, std::uint64_t totes)
 		{
 			return context.Priced(
@@ -1494,14 +1492,15 @@ void BidOnTender(const Context &context, const std::optional<Deal> &trade)
 		std::int64_t influence{0};
 	};
 	std::vector<Offer> offers;
-	const std::uint64_t free = context.FreeHold();
 	const std::int64_t balance = context.Balance();
+	const std::uint64_t freeLitres = context.FreeLitres();
 	const std::int64_t profit =
 	    std::max(context.Policy().targetProfit, trade ? SaturatingAdd(trade->estimate, 1) : 0);
 	for (const auto [entity, identity, tender] :
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
-		if (tender.state != World::TenderState::Open || now >= tender.bidClose || tender.totes > free ||
+		if (tender.state != World::TenderState::Open || now >= tender.bidClose ||
+		    tender.totes > freeLitres / context.rules.identities.LitresPerTote(tender.itemId) ||
 		    now < tender.published + context.Handicap().biddingSteps ||
 		    context.rules.identities.Find(Kind::Bid, World::BidId(identity.id, companyId)) !=
 		        entt::null)
@@ -1566,7 +1565,8 @@ bool TakeContract(const Context &context)
 		bool worked = false;
 		for (const auto [ship, job] : registry.view<const World::Job>().each())
 			worked = worked || job.tenderId == tenderId;
-		const std::uint64_t totes = std::min(pTender->totes - pTender->delivered, context.FreeHold());
+		const std::uint64_t totes =
+		    std::min(pTender->totes - pTender->delivered, context.FreeHold(pTender->itemId));
 		if (worked || totes == 0)
 			continue;
 		const auto supplied = [&](std::uint64_t count, std::int64_t credits)
@@ -1700,9 +1700,10 @@ void Buy(const Context &context)
 		return route.fuelled ? std::optional{route.charges} : std::nullopt;
 	};
 	const std::int64_t before = context.Balance();
-	const std::optional<Deal> trade =
-	    pAsk && bid ? Estimate(context, job.itemId, *pAsk, *bid, chargesOf, before, context.FreeHold())
-	                : std::nullopt;
+	const std::optional<Deal> trade = pAsk && bid ? Estimate(
+	                                                    context, job.itemId, *pAsk, *bid, chargesOf,
+	                                                    before, context.FreeHold(job.itemId))
+	                                              : std::nullopt;
 	const std::vector<double> &margins = context.rules.content.tuning.autopilot.margins;
 	if (!trade || !Makes(context, *trade, LeastMargin(context)))
 	{
@@ -1808,7 +1809,8 @@ void BuyOwed(const Context &context)
 	}
 	const World::Line *pAsk = LineOf(context.Markets(), job.sourceId, job.itemId);
 	const std::uint64_t most = std::min(
-	    {pTender->totes - pTender->delivered, context.FreeHold(), pAsk ? Totes(pAsk->asks) : 0});
+	    {pTender->totes - pTender->delivered, context.FreeHold(job.itemId),
+	     pAsk ? Totes(pAsk->asks) : 0});
 	if (most == 0)
 		return context.Block(World::Blockage::NoTrade);
 
@@ -2395,7 +2397,8 @@ Rules MakeRules(
 			continue;
 		rules.items.push_back(
 		    {selection.itemId, Content::UnitsPerTote(*pItem),
-		     pItem->density * pItem->packFactor / static_cast<double>(Core::kTotesPerIbc)});
+		     pItem->density * pItem->packFactor * Content::CubicMetresPerTote(*pItem),
+		     Content::LitresPerTote(*pItem)});
 	}
 	rules.feeBps = content.tuning.market.listingFeeBps;
 	const World::Periods periods =

@@ -258,7 +258,7 @@ TEST_CASE("A region's director, a ship's owner, and what a cargo, a stock and fa
 	CHECK_FALSE(Owns(registry, identities, "Bea", ship));
 
 	const Cargo cargo{{{"ItemA", 3}, {"ItemB", 2}}, {{"ItemA", 0.5}}};
-	CHECK(Carried(cargo) == 6);
+	CHECK(identities.Filled(cargo) == 6 * Manifest::Core::kLitresPerTote);
 	CHECK(Aboard(cargo, "ItemA", 10.0) == 30.5);
 	CHECK(Aboard(cargo, "ItemB", 10.0) == 20.0);
 	CHECK(Aboard(cargo, "ItemC", 10.0) == 0.0);
@@ -403,8 +403,8 @@ TEST_CASE("A save whose stock or cargo breaks its rules does not load, and the w
 	    {{{"ItemA", 1}, {"ItemA", 1}}},
 	    {{{"ItemA", 0}}},
 	    {{{"", 1}}},
-	    {{{"ItemA", Manifest::Core::kMaxHoldTotes + 1}}},
-	    {{{"ItemA", Manifest::Core::kMaxHoldTotes}, {"ItemB", 1}}}};
+	    {{{"ItemA", Manifest::Core::kMaxHoldTotes * Manifest::Core::kLitresPerTote + 1}}},
+	    {{{"ItemA", Manifest::Core::kMaxHoldTotes * Manifest::Core::kLitresPerTote}, {"ItemB", 1}}}};
 	for (const Cargo &cargo : holds)
 	{
 		Hosted broken;

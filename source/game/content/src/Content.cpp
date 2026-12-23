@@ -2501,9 +2501,21 @@ double Relieved(const std::vector<TerraformStage> &stages, std::string_view need
 }
 
 
+std::uint64_t LitresPerTote(const Core::ItemNode &item)
+{
+	return item.container == Core::Container::Case ? Core::kLitresPerCase : Core::kLitresPerTote;
+}
+
+
+double CubicMetresPerTote(const Core::ItemNode &item)
+{
+	return static_cast<double>(LitresPerTote(item)) / static_cast<double>(Core::kLitresPerIbc);
+}
+
+
 double UnitsPerTote(const Core::ItemNode &item)
 {
-	return item.unitsPerCubicMetre / static_cast<double>(Core::kTotesPerIbc);
+	return item.unitsPerCubicMetre * CubicMetresPerTote(item);
 }
 
 

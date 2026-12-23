@@ -985,6 +985,34 @@ TEST_CASE("A hold carries whole totes, up to its hull's")
 }
 
 
+TEST_CASE("Cases of a dear good take a hold by the litre, beside its totes")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	hosted.Stock("Company1").holdings = {
+	    {"VenueKaupangr", "ItemCopper", 1000, 0}, {"VenueKaupangr", "ItemGold", 1000, 0}};
+	auto move = [](std::string item, std::uint64_t count)
+	{ return Move{"Ship1", "VenueKaupangr", std::move(item), count}; };
+
+	// The hull's 160 totes: 159 of copper leave a tote's 125 litres, and one case aboard keeps the last
+	// tote out.
+	REQUIRE(hosted.Load(kAda, move("ItemCopper", 159)) == Result::Succeeded);
+	CHECK(hosted.Load(kAda, move("ItemGold", 126)) == Result::CapacityExceeded);
+	REQUIRE(hosted.Load(kAda, move("ItemGold", 1)) == Result::Succeeded);
+	CHECK(hosted.Load(kAda, move("ItemCopper", 1)) == Result::CapacityExceeded);
+	REQUIRE(hosted.Load(kAda, move("ItemGold", 124)) == Result::Succeeded);
+	CHECK(hosted.Load(kAda, move("ItemGold", 1)) == Result::CapacityExceeded);
+
+	// More counts than the hold has totes, and a save of them loads.
+	REQUIRE(hosted.Unload(kAda, move("ItemCopper", 159)) == Result::Succeeded);
+	REQUIRE(hosted.Load(kAda, move("ItemGold", 875)) == Result::Succeeded);
+	const std::vector<std::byte> saved = hosted.world.Save();
+	Hosted loaded;
+	loaded.world.Load(saved);
+	CHECK(Aboard(loaded.Seen(kAda), "Ship1", "ItemGold") == 1000);
+}
+
+
 TEST_CASE(
     "Two players start at the governance scenario's highport, and neither moves the other's goods")
 {

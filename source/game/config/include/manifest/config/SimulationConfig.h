@@ -82,6 +82,13 @@ enum class TradeUnit
 
 inline constexpr std::size_t kTradeUnitCount = 12;
 
+// The container a good is held, moved and traded in: a tote, or a case for the dearest goods (D-104).
+enum class Container
+{
+	Tote,
+	Case
+};
+
 struct ItemNode
 {
 	// Identifier of the item: the itemId a game-mode file names to select the good.
@@ -119,14 +126,21 @@ struct ItemNode
 	// Sold only to a company the venue's operator, a polity, licenses, and never bought from one
 	// (W22b; docs/ships-plan.md, "The licence"): the pulse drive's units.
 	bool licensed{false};
+
+	// What each count of the good is of: "totes" in a name is its cases for a good kept in them.
+	Container container{Container::Tote};
 };
 
 using Items = std::vector<ItemNode>;
 
 // Goods are held, moved and traded in totes (D-078, D-087): an IBC is a full container of one cubic
 // metre, an item's unitsPerCubicMetre in its unit, and a tote an eighth of one, a full container
-// 500 mm a side, for any good. Every count of goods is in totes, eight to the IBC.
+// 500 mm a side. Every count of goods is in totes, eight to the IBC, or in cases of a litre for a good
+// kept in them (Container), which a hold takes by their volume.
 inline constexpr std::uint64_t kTotesPerIbc = 8;
+inline constexpr std::uint64_t kLitresPerIbc = 1000;
+inline constexpr std::uint64_t kLitresPerTote = kLitresPerIbc / kTotesPerIbc;
+inline constexpr std::uint64_t kLitresPerCase = 1;
 
 // The most a hull's hold carries is the largest pad class's envelope, the titan's 1,000 x 250 x 200 m
 // (data/docks/pads/titan.yaml): no hold is bigger than its hull. Content and the commands each refuse a
@@ -134,7 +148,7 @@ inline constexpr std::uint64_t kTotesPerIbc = 8;
 inline constexpr std::uint64_t kMaxHoldTotes = 50'000'000 * kTotesPerIbc;
 
 // The most one owner holds of one item at one venue's warehouse: a hundred of the largest holds.
-// Even in gold's troy ounces, 77,644 to the tote, that many is below 2^53 units.
+// Even in diamonds' carats, 9,653 to the case, that many is below 2^53 units.
 inline constexpr std::uint64_t kMaxWarehouseTotes = 100 * kMaxHoldTotes;
 
 struct SkillNode

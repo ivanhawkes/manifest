@@ -2014,6 +2014,16 @@ namespace
 {
 constexpr std::string_view kFar = "VenueDyflinn";
 
+
+// The totes of freight the ship carries.
+std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId)
+{
+	std::uint64_t totes = 0;
+	for (const World::Lot &lot : World::FreightAboard(registry, shipId))
+		totes += lot.totes;
+	return totes;
+}
+
 // Companies Company1 (Gil, the shipper, holding 12 tin at Jorvik), Company2 (Fay) and Company3 (Gus),
 // each with a ship, Ship1 to Ship3, docked at Jorvik.
 struct Shipping
@@ -2174,7 +2184,7 @@ TEST_CASE("A posted load is carried by the winning bidder and paid on delivery")
 	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
 	CHECK(shipping.FreightOf(id).collected == 6);
 	CHECK(shipping.FreightOf(id).shipId == "Ship3");
-	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 6);
+	CHECK(Chartered(hosted.world.Registry(), "Ship3") == 6);
 	CHECK(hosted.Cargo("Ship3").lots.empty());
 	CHECK(shipping.Collects(id, "Ship3") == Result::Closed);
 	CHECK(shipping.Delivers(id, "Ship3") == Result::WrongVenue);
@@ -2190,7 +2200,7 @@ TEST_CASE("A posted load is carried by the winning bidder and paid on delivery")
 	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company3", 660}});
 	CHECK(shipping.Held(kFar) == 6);
 	CHECK(shipping.Held(kGlaukos) == 6);
-	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 0);
+	CHECK(Chartered(hosted.world.Registry(), "Ship3") == 0);
 	CHECK(hosted.identities.Find(Kind::TenderAccount, id) == entt::null);
 	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
 	CHECK(shipping.Delivers(id, "Ship3") == Result::Closed);
@@ -2232,7 +2242,7 @@ TEST_CASE("A load bigger than the hold is carried in trips, each paid its share,
 	CHECK(trip.state == TenderState::Awarded);
 	const std::int64_t first = World::Owed(trip);
 	CHECK(shipping.Flows() == std::map<std::string, std::int64_t>{{"Company3", first}});
-	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 0);
+	CHECK(Chartered(hosted.world.Registry(), "Ship3") == 0);
 
 	hosted.Ship("Ship3").dockedAt = std::string{kGlaukos};
 	CHECK(shipping.Collects(id, "Ship3") == Result::Succeeded);
@@ -2279,7 +2289,7 @@ TEST_CASE("A contract short of its totes at its delivery close is in default, it
 	    shipping.Flows() ==
 	    std::map<std::string, std::int64_t>{{"Company1", 400 + 40}, {"Company3", 20}});
 	CHECK(shipping.Held(kGlaukos) == origin + 4);
-	CHECK(World::Chartered(hosted.world.Registry(), "Ship3") == 0);
+	CHECK(Chartered(hosted.world.Registry(), "Ship3") == 0);
 	CHECK(hosted.identities.Find(Kind::TenderAccount, id) == entt::null);
 	CHECK(hosted.identities.Find(Kind::BondAccount, id) == entt::null);
 }
@@ -2492,7 +2502,7 @@ TEST_CASE(
 	CHECK(reopened.FreightOf(id) == open);
 	Shipping loaded;
 	CHECK_NOTHROW(loaded.hosted.world.Load(awarded));
-	CHECK(World::Chartered(loaded.hosted.world.Registry(), "Ship3") == 6);
+	CHECK(Chartered(loaded.hosted.world.Registry(), "Ship3") == 6);
 	hosted.world.Step();
 	loaded.hosted.world.Step();
 	CHECK(loaded.hosted.world.StateHash() == hosted.world.StateHash());

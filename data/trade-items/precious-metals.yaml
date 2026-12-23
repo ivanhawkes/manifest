@@ -18,6 +18,7 @@ item-base:
       unitType: TroyOunce
       density: 19.32
       packFactor: 0.8
+      container: Case
 
   - item:
       itemId: ItemSilver
@@ -30,6 +31,7 @@ item-base:
       unitType: TroyOunce
       density: 10.49
       packFactor: 0.8
+      container: Case
 
   - item:
       itemId: ItemPlatinum
@@ -42,6 +44,7 @@ item-base:
       unitType: TroyOunce
       density: 21.45
       packFactor: 0.8
+      container: Case
 
   - item:
       itemId: ItemPalladium
@@ -54,6 +57,7 @@ item-base:
       unitType: TroyOunce
       density: 12.02
       packFactor: 0.8
+      container: Case
 
   - item:
       itemId: ItemRhodium
@@ -66,6 +70,7 @@ item-base:
       unitType: TroyOunce
       density: 12.41
       packFactor: 0.8
+      container: Case
 
   - item:
       itemId: ItemRuthenium
@@ -78,4 +83,5 @@ item-base:
       unitType: TroyOunce
       density: 12.45
       packFactor: 0.8
+      container: Case
 ...

@@ -198,7 +198,10 @@ double StageDone(const std::vector<TerraformStage> &stages, std::size_t at, std:
 // of it by how much of that stage is done.
 double Relieved(const std::vector<TerraformStage> &stages, std::string_view needId, std::uint64_t days);
 
-// The item's traded units in a tote, an eighth of an IBC (Core::kTotesPerIbc).
+// The litres each count of the item fills, its tote's or its case's; the same in cubic metres; and its
+// traded units in one.
+std::uint64_t LitresPerTote(const Core::ItemNode &item);
+double CubicMetresPerTote(const Core::ItemNode &item);
 double UnitsPerTote(const Core::ItemNode &item);
 
 // A cubic metre of the item as packed, in kilograms: its density, water's 1 a tonne to it, by its

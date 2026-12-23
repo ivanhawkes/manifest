@@ -597,7 +597,8 @@ TEST_CASE("A ship setting out takes nothing more aboard that step, and one loade
 		    (loadFirst ? Result::Succeeded : Result::Travelling));
 		CHECK(requests.Outcome(kAda, exchange)->result == Result::Travelling);
 		CHECK(
-		    World::Carried(registry.get<World::Cargo>(hosted.Ship("Ship1"))) == (loadFirst ? 2u : 0u));
+		    registry.get<World::Cargo>(hosted.Ship("Ship1")).lots ==
+		    (loadFirst ? std::vector<World::Lot>{{"ItemCopper", 2}} : std::vector<World::Lot>{}));
 	};
 	both(true);
 	both(false);

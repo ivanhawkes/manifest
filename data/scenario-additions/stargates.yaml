@@ -468,7 +468,7 @@ venues:
     regions: [{regionId: RegionAriadneBirka}]
     market:
       - {itemId: ItemTin, regionId: RegionAriadneBirka, production: 0.3, demand: 0, stock: 3}
-      - {itemId: ItemGold, regionId: RegionAriadneBirka, production: 64.3, demand: 0, stock: 1}
+      - {itemId: ItemGold, regionId: RegionAriadneBirka, production: 64.3, demand: 0, stock: 2}
       - {itemId: ItemSalt, production: 0, demand: 0.3, stock: 11}
       - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
       - {itemId: ItemSupplements, regionId: RegionAriadneBirka, production: 0, demand: 30, stock: 1}
@@ -580,7 +580,7 @@ venues:
     regions: [{regionId: RegionElektraJotunheimr}]
     market:
       - {itemId: ItemTin, regionId: RegionElektraJotunheimr, production: 0.3, demand: 0, stock: 3}
-      - {itemId: ItemGold, regionId: RegionElektraJotunheimr, production: 64.3, demand: 0, stock: 1}
+      - {itemId: ItemGold, regionId: RegionElektraJotunheimr, production: 64.3, demand: 0, stock: 2}
       - {itemId: ItemSalt, production: 0, demand: 0.3, stock: 11}
       - {itemId: ItemSoap, production: 0, demand: 180, stock: 2}
       - {itemId: ItemSupplements, regionId: RegionElektraJotunheimr, production: 0, demand: 30, stock: 1}
@@ -611,7 +611,7 @@ venues:
     market:
       - {itemId: ItemCopper, production: 0, demand: 1.5, stock: 13}
       - {itemId: ItemTin, production: 0, demand: 0.25, stock: 3}
-      - {itemId: ItemGold, production: 0, demand: 48.2, stock: 1}
+      - {itemId: ItemGold, production: 0, demand: 48.2, stock: 2}
       - {itemId: ItemSalt, production: 0, demand: 1.25, stock: 46}
       - {itemId: ItemFurs, regionId: RegionKeleosMiklagardr, production: 0, demand: 20, stock: 16}
       - {itemId: ItemGlassware, regionId: RegionKeleosMiklagardr, production: 250, demand: 0, stock: 50}

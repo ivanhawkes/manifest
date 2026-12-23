@@ -98,6 +98,41 @@ entt::entity Identities::Create(entt::registry &registry, Kind kind, std::string
 }
 
 
+std::uint64_t Identities::Filled(const Cargo &cargo) const
+{
+	// Broken bounds the lots, so the sum cannot wrap.
+	std::uint64_t litres = 0;
+	for (const Lot &lot : cargo.lots)
+		litres += lot.totes * LitresPerTote(lot.itemId);
+	for (const Opened &opened : cargo.opened)
+		litres += LitresPerTote(opened.itemId);
+	return litres;
+}
+
+
+std::uint64_t Identities::Laden(const entt::registry &registry, entt::entity ship) const
+{
+	return Filled(registry.get<const Cargo>(ship)) +
+	       Filled({FreightAboard(registry, registry.get<const Identity>(ship).id), {}});
+}
+
+
+std::uint64_t Identities::FreeLitres(const entt::registry &registry, entt::entity ship) const
+{
+	const std::uint64_t hold =
+	    Hold(registry.get<const Ship>(ship), registry.try_get<const Systems>(ship)).value_or(0) *
+	    Core::kLitresPerTote;
+	return hold - std::min(hold, Laden(registry, ship));
+}
+
+
+std::uint64_t Identities::Room(
+    const entt::registry &registry, entt::entity ship, std::string_view itemId) const
+{
+	return FreeLitres(registry, ship) / LitresPerTote(itemId);
+}
+
+
 void Identities::Destroy(entt::registry &registry, entt::entity entity)
 {
 	const Identity &identity = registry.get<const Identity>(entity);
@@ -710,17 +745,17 @@ std::any Identities::Prepare(
 	if (m_holds)
 		for (const auto [entity, ship, cargo] : loaded.view<const Ship, const Cargo>().each())
 		{
-			const std::uint64_t carried = Carried(cargo);
+			const std::uint64_t litres = Filled(cargo);
 			const std::optional<std::uint64_t> hold = m_holds(ship, loaded.try_get<Systems>(entity));
 			if (!hold)
 				reader.Fail(
 				    std::format(
 				        "a ship of hull '{}' has systems it cannot carry, or no hold", ship.hullId));
-			else if (carried > *hold)
+			else if (litres > *hold * Core::kLitresPerTote)
 				reader.Fail(
 				    std::format(
-				        "a ship of hull '{}' carries {} totes, more than its hold", ship.hullId,
-				        carried));
+				        "a ship of hull '{}' carries {} litres, more than its hold", ship.hullId,
+				        litres));
 		}
 	for (const auto [entity, ship, lifeSupport] : loaded.view<const Ship, const LifeSupport>().each())
 	{

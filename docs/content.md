@@ -197,6 +197,7 @@ is, what a unit is worth, and how many units and kilograms fill a cubic metre of
 | `unitsPerCubicMetre` | Units in one packed cubic metre: one IBC of the good as it travels. |
 | `density` | Specific gravity against water, so `1.0` is 1,000 kg/m³; the solid value at 20 °C. |
 | `packFactor` | The share of a cube the product fills, counting packaging and the voids between pieces: `0.85` for stacked copper ingots, `0.05` for hollow glassware. |
+| `container` | What it is counted in: `Tote`, the default, or `Case`. |
 
 The loader refuses an item with no `unitType`, a number that is not finite and above 0, a
 `packFactor` above 1, a price `Core::BasePrice` does not
@@ -207,11 +208,16 @@ read, or a good counted by mass or volume whose
 500 mm a side ([D-087](decision-ledger.md#d-087), `Core::kTotesPerIbc`). A tote of any good is
 `unitsPerCubicMetre / 8` of its units, which is what an order's price multiplies
 (`source/game/trade/src/Trade.cpp`). A hull's `CargoVolume` and a venue's market `stock` are
-authored in totes. A hold carries at most `Core::kMaxHoldTotes` (11,520,000 IBCs, the largest
+authored in totes, that stock in the good's own container. A hold carries at most `Core::kMaxHoldTotes` (11,520,000 IBCs, the largest
 hull class's envelope) and a warehouse 100 of those of one item for one owner
 (`Core::kMaxWarehouseTotes`).
 
-**Mass.** A ship's cargo weighs `density x packFactor x 1000 / 8` kilograms a tote
+**Cases.** The dearest goods, the precious metals, gems, diamonds and jewellery, are counted in
+[cases](glossary.md#case) of a litre instead, 125 to the tote (`container: Case`,
+[D-104](decision-ledger.md#d-104)): a case is `unitsPerCubicMetre / 1000` units, and takes a hold, a
+market's consignment space and its storage fee by volume.
+
+**Mass.** A ship's cargo weighs `density x packFactor x 1000 / 8` kilograms a tote, a thousandth a case
 (`source/game/travel/src/Travel.cpp`), which its fuel burn depends on
 ([travel and fuel](travel.md)).
 

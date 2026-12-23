@@ -229,7 +229,6 @@ ShipRow MakeShip(const Query::ShipView &ship)
 	for (const World::Lot &lot : ship.cargo)
 	{
 		row.cargo.push_back({lot.itemId, lot.totes});
-		row.aboard += lot.totes;
 	}
 	row.hold = ship.hold;
 	row.reactionMass = Whole(ship.fuel.reactionMass);
@@ -266,6 +265,7 @@ void RegisterTypes()
 		constexpr Attribute kSaved = Attribute::Saved;
 		RegisterType<GoodRow>("Manifest.Client.GoodRow")
 		    .Field<&GoodRow::itemId>("itemId", kSaved)
+		    .Field<&GoodRow::cased>("cased", kSaved)
 		    .Field<&GoodRow::bid>("bid", kSaved)
 		    .Field<&GoodRow::bidRaw>("bidRaw", kSaved)
 		    .Field<&GoodRow::ask>("ask", kSaved)
@@ -1000,9 +1000,13 @@ void ClientModel::MakeScreen()
 	for (const Query::ShipView &ship : company.ships)
 	{
 		ShipRow &row = screen.ships.emplace_back(MakeShip(ship));
+		std::uint64_t litres = 0;
+		for (const World::Lot &lot : ship.cargo)
+			litres += lot.totes * LitresPerTote(lot.itemId);
 		for (const auto &[freightId, freight] : m_snapshot.freight)
 			if (freight.state == World::TenderState::Awarded && freight.shipId == ship.shipId)
-				row.aboard += freight.Aboard();
+				litres += freight.Aboard() * LitresPerTote(freight.itemId);
+		row.aboard = (litres + Core::kLitresPerTote - 1) / Core::kLitresPerTote;
 		World::Policy policy = ship.policy.value_or(kNewPolicy);
 		if (const auto draft = m_drafts.find(ship.shipId); draft != m_drafts.end())
 		{
@@ -1112,13 +1116,14 @@ void ClientModel::MakeScreen()
 			bid.Add(line.Bid());
 			ask.Add(line.Ask());
 		}
-	const auto goodsOf = [&company, &averages, ship](const World::Report &report)
+	const auto goodsOf = [this, &company, &averages, ship](const World::Report &report)
 	{
 		std::vector<GoodRow> goods;
 		for (const World::Line &line : report.lines)
 		{
 			GoodRow &good = goods.emplace_back();
 			good.itemId = line.itemId;
+			good.cased = LitresPerTote(line.itemId) != Core::kLitresPerTote;
 			good.bidRaw = line.Bid();
 			good.bid = Price(good.bidRaw);
 			good.askRaw = line.Ask();
@@ -1689,6 +1694,14 @@ const Content::ContentSet *ClientModel::Loaded()
 	if (!m_content && m_contents && m_pRemote->Welcomed())
 		m_content = m_contents(m_pRemote->Welcomed()->scenario);
 	return m_content ? &*m_content : nullptr;
+}
+
+
+std::uint64_t ClientModel::LitresPerTote(std::string_view itemId)
+{
+	const Content::ContentSet *pContent = Loaded();
+	const Core::ItemNode *pItem = pContent ? Content::FindItem(*pContent, itemId) : nullptr;
+	return pItem ? Content::LitresPerTote(*pItem) : Core::kLitresPerTote;
 }
 
 

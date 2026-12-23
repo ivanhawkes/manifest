@@ -175,7 +175,7 @@ insurance ([L23](03-done/economy/p4-ft-l23-cargo-insurance.md), done) and escrow
 Regions' governors set their wage tax ([L29](03-done/economy/p2-ft-l29-tax-rates-set-by-a-governor.md), done); regions gain debt and lenders
 ([L30](01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md)), a power grid and an AI economy ([L31](01-to-do/economy/p5-ft-l31-the-power-grid-and-the-ai-economy.md)),
 and staple balances by kind of world ([L33](01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md)); gold and gems move in cases
-([L32](01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md)). The hosted prices reach 27.3 times their base at most, the
+([L32](03-done/economy/p5-ft-l32-cases-for-high-value-goods.md), done). The hosted prices reach 27.3 times their base at most, the
 scarcity cap, a venue's want, the curve's ceiling and the spread multiplied
 ([prices](../pricing.md#base-prices)). The design is the
 [economy plan](../economy-and-development-plan.md). The built rules (households and their needs,

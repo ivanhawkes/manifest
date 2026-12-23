@@ -1168,7 +1168,7 @@ std::string CompanyOf(const entt::registry &registry, const Actor &actor)
 }
 
 
-// The totes the venue's warehouse lists as consignments, all and the company's.
+// The litres the venue's warehouse stores as consignments, all and the company's.
 struct Consigned
 {
 	std::uint64_t market{0};
@@ -1176,42 +1176,61 @@ struct Consigned
 };
 
 
+std::uint64_t LitresPerTote(const Rules &rules, const std::string &itemId)
+{
+	const Core::ItemNode *pItem = Content::FindItem(*rules.pContent, itemId);
+	return pItem ? Content::LitresPerTote(*pItem) : Core::kLitresPerTote;
+}
+
+
+// The litres totes of the item fill, or its cases; the most there are for a count past them.
+std::uint64_t Litres(const Rules &rules, const std::string &itemId, std::uint64_t totes)
+{
+	const std::uint64_t each = LitresPerTote(rules, itemId);
+	constexpr std::uint64_t kMost = std::numeric_limits<std::uint64_t>::max();
+	return totes > kMost / each ? kMost : totes * each;
+}
+
+
 Consigned ConsignedAt(
-    const entt::registry &registry, const std::string &venueId, const std::string &companyId)
+    const entt::registry &registry, const Rules &rules, const std::string &venueId,
+    const std::string &companyId)
 {
 	Consigned listed;
 	for (const auto [entity, order] : registry.view<const World::Order>().each())
 		if (order.consigned && order.venueId == venueId)
 		{
-			listed.market += order.remaining;
+			const std::uint64_t litres = Litres(rules, order.itemId, order.remaining);
+			listed.market += litres;
 			if (order.ownerId == companyId)
-				listed.company += order.remaining;
+				listed.company += litres;
 		}
 
 	// A warehouse receipt's totes are stored as a listing's are (D-191), its holder's share.
 	for (const auto [entity, warrant] : registry.view<const World::Warrant>().each())
 		if (warrant.venueId == venueId)
 		{
-			listed.market += warrant.totes;
+			const std::uint64_t litres = Litres(rules, warrant.itemId, warrant.totes);
+			listed.market += litres;
 			if (warrant.holderId == companyId)
-				listed.company += warrant.totes;
+				listed.company += litres;
 		}
 	return listed;
 }
 
 
-// Whether the venue's warehouse stores totes more within market.consignmentMarketTotes in all and the
-// company's share within market.consignmentCompanyTotes.
+// Whether the venue's warehouse stores so many litres more within market.consignmentMarketTotes in all
+// and the company's share within market.consignmentCompanyTotes.
 bool WithinShare(
     const entt::registry &registry, const Rules &rules, const std::string &venueId,
-    const std::string &companyId, std::uint64_t totes)
+    const std::string &companyId, std::uint64_t litres)
 {
 	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
-	const Consigned listed = ConsignedAt(registry, venueId, companyId);
-	return listed.market <= tuning.consignmentMarketTotes &&
-	       totes <= tuning.consignmentMarketTotes - listed.market &&
-	       listed.company <= tuning.consignmentCompanyTotes &&
-	       totes <= tuning.consignmentCompanyTotes - listed.company;
+	const std::uint64_t market = tuning.consignmentMarketTotes * Core::kLitresPerTote;
+	const std::uint64_t company = tuning.consignmentCompanyTotes * Core::kLitresPerTote;
+	const Consigned listed = ConsignedAt(registry, rules, venueId, companyId);
+	return listed.market <= market && litres <= market - listed.market && listed.company <= company &&
+	       litres <= company - listed.company;
 }
 
 
@@ -1240,7 +1259,9 @@ Result Placed(
 	order.totes = place.totes;
 	order.request = requests.Running();
 	order.consigned = consigned;
-	if (consigned && !WithinShare(world.Registry(), rules, place.venueId, order.ownerId, place.totes))
+	if (consigned && !WithinShare(
+	                     world.Registry(), rules, place.venueId, order.ownerId,
+	                     Litres(rules, place.itemId, place.totes)))
 		return Result::CapacityExceeded;
 	return Post(world, rules, std::move(order)).result;
 }
@@ -1326,7 +1347,7 @@ Result WarrantIssued(SimWorld &world, const Rules &rules, const Actor &actor, co
 	World::Holding &holding = ledger.Holding(Kind::Company, company, issue.venueId, issue.itemId);
 	if (holding.available < issue.totes)
 		return Result::InsufficientStock;
-	if (!WithinShare(registry, rules, issue.venueId, company, issue.totes))
+	if (!WithinShare(registry, rules, issue.venueId, company, Litres(rules, issue.itemId, issue.totes)))
 		return Result::CapacityExceeded;
 	holding.available -= issue.totes;
 	ledger.Commit();
@@ -1397,9 +1418,10 @@ Result WarrantBought(SimWorld &world, const Rules &rules, const Actor &actor, co
 	    !ledger.Credit(Kind::VenueAccount, warrant.venueId, *fee) ||
 	    !ledger.Credit(Kind::VenueAccount, warrant.venueId, *fee))
 		return Result::InvalidQuantity;
-	const std::uint64_t share = rules.pContent->tuning.market.consignmentCompanyTotes;
-	const std::uint64_t held = ConsignedAt(registry, warrant.venueId, buyer).company;
-	if (held > share || warrant.totes > share - held)
+	const std::uint64_t share =
+	    rules.pContent->tuning.market.consignmentCompanyTotes * Core::kLitresPerTote;
+	const std::uint64_t held = ConsignedAt(registry, rules, warrant.venueId, buyer).company;
+	if (held > share || Litres(rules, warrant.itemId, warrant.totes) > share - held)
 		return Result::CapacityExceeded;
 	ledger.Commit();
 	for (const auto &[company, credits] :
@@ -1517,8 +1539,10 @@ Result ForwardOffered(
 	if (Licensed(*rules.pContent, offer.itemId))
 		return Result::NotAuthorised;
 	const Content::MarketTuning &tuning = rules.pContent->tuning.market;
-	if (offer.totes == 0 || offer.totes > tuning.consignmentCompanyTotes || offer.days == 0 ||
-	    offer.days > tuning.forwardMostDays)
+	if (offer.totes == 0 ||
+	    Litres(rules, offer.itemId, offer.totes) >
+	        tuning.consignmentCompanyTotes * Core::kLitresPerTote ||
+	    offer.days == 0 || offer.days > tuning.forwardMostDays)
 		return Result::InvalidQuantity;
 	if (offer.price < 1 || !SaleFee(rules, offer.price))
 		return Result::InvalidPrice;
@@ -3582,6 +3606,18 @@ void Upkeep(SimWorld &world, const Rules &rules)
 }
 
 
+// A day's storage of totes of the item, or its cases by their volume, to the next whole credit up; none
+// past 64 bits.
+std::optional<std::int64_t> StorageFee(
+    const Rules &rules, const std::string &itemId, std::uint64_t totes)
+{
+	return Jettison::Math::MulDiv(
+	    rules.pContent->tuning.market.consignmentFeePerToteDay,
+	    static_cast<std::int64_t>(Litres(rules, itemId, totes)),
+	    static_cast<std::int64_t>(Core::kLitresPerTote), Jettison::Math::Round::Up);
+}
+
+
 // The day's storage fee on each consigned listing, in placement order: its remaining totes at
 // market.consignmentFeePerToteDay, from its owner's account to the venue's. A listing whose owner
 // cannot pay ends, its totes put to auction for the fee (D-193).
@@ -3597,14 +3633,12 @@ void Storage(SimWorld &world, const Rules &rules)
 		return;
 	std::ranges::sort(listed);
 	Ledger ledger{registry, rules.identities};
-	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
 	std::vector<World::Activity> paid;
 	std::vector<World::Auction> seized;
 	for (const auto &[sequence, entity] : listed)
 	{
 		World::Order &order = ledger.Order(entity);
-		const auto due = Jettison::Math::MulDiv(
-		    fee, static_cast<std::int64_t>(order.remaining), 1, Jettison::Math::Round::Down);
+		const auto due = StorageFee(rules, order.itemId, order.remaining);
 		World::Account &owner = ledger.Account(World::AccountOf(order.ownerKind), order.ownerId);
 		if (due && owner.balance >= *due && ledger.Credit(Kind::VenueAccount, order.venueId, *due))
 		{
@@ -3649,15 +3683,13 @@ void StoreWarrants(SimWorld &world, const Rules &rules)
 	if (warrants.empty())
 		return;
 	Ledger ledger{registry, rules.identities};
-	const std::int64_t fee = rules.pContent->tuning.market.consignmentFeePerToteDay;
 	std::vector<World::Activity> paid;
 	std::vector<World::Auction> seized;
 	for (const entt::entity entity : warrants)
 	{
 		const World::Warrant &warrant = registry.get<const World::Warrant>(entity);
 		const std::string loanId = warrant.loanId;
-		const auto due = Jettison::Math::MulDiv(
-		    fee, static_cast<std::int64_t>(warrant.totes), 1, Jettison::Math::Round::Down);
+		const auto due = StorageFee(rules, warrant.itemId, warrant.totes);
 		World::Account &holder = ledger.Account(Kind::CompanyAccount, warrant.holderId);
 		if (due && holder.balance >= *due && ledger.Credit(Kind::VenueAccount, warrant.venueId, *due))
 		{

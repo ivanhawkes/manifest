@@ -165,6 +165,12 @@ A carbon scrubber cartridge, the good `ItemCarbonScrubberCartridge`, counted in 
 `Manifest.Company.Replace` installs a fresh one from the hold in place of the most used. See
 [stations](stations.md).
 
+### Case
+
+A container of a litre, 125 to the [tote](#tote), for the goods dearest by volume: the precious metals,
+gems, diamonds and jewellery (`Core::Container`, D-104). Every count of such a good, called totes in
+code and data, is of its cases. See [content](content.md).
+
 ### Catalogue
 
 The [journal](#journal)'s index file (`Host::Catalogue`): the head batch and its identity, the step
@@ -964,8 +970,8 @@ fuel](travel.md).
 
 ### Tote
 
-The unit every good is held, moved and traded in: an eighth of a cubic metre, a container 500 mm a
-side, whatever the good (D-087). Only whole totes move. See [content](content.md).
+The unit goods are held, moved and traded in: an eighth of a cubic metre, a container 500 mm a side
+(D-087), but for those kept in [cases](#case). Only whole totes move. See [content](content.md).
 
 ### Venue
 

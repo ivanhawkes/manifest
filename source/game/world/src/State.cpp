@@ -59,14 +59,17 @@ std::optional<std::string> Broken(const Stock &stock)
 
 std::optional<std::string> Broken(const Cargo &cargo)
 {
+	// What a hold carries at the smallest container: a load that knows the hull holds it to its volume
+	// (Identities::Prepare).
+	constexpr std::uint64_t kMost = Core::kMaxHoldTotes * Core::kLitresPerTote;
 	std::uint64_t carried = 0;
 	for (std::size_t at = 0; at < cargo.lots.size(); ++at)
 	{
 		const Lot &lot = cargo.lots[at];
 		if (lot.itemId.empty() || lot.totes == 0)
 			return "a lot names no item or holds no tote";
-		if (lot.totes > Core::kMaxHoldTotes - carried)
-			return std::format("the lots are over a hold's {} totes", Core::kMaxHoldTotes);
+		if (lot.totes > kMost - carried)
+			return std::format("the lots are over a hold's {} litres", kMost);
 		carried += lot.totes;
 		if (at > 0 && cargo.lots[at - 1].itemId >= lot.itemId)
 			return "the lots are out of order or held twice";
@@ -76,9 +79,8 @@ std::optional<std::string> Broken(const Cargo &cargo)
 		const Opened &opened = cargo.opened[at];
 		if (opened.itemId.empty() || !std::isfinite(opened.quantity) || opened.quantity <= 0.0)
 			return "an opened tote names no item or holds nothing";
-		if (carried == Core::kMaxHoldTotes)
-			return std::format(
-			    "the lots and opened totes are over a hold's {} totes", Core::kMaxHoldTotes);
+		if (carried == kMost)
+			return std::format("the lots and opened totes are over a hold's {} litres", kMost);
 		++carried;
 		if (at > 0 && cargo.opened[at - 1].itemId >= opened.itemId)
 			return "the opened totes are out of order or opened twice";
@@ -341,16 +343,6 @@ const Holding *Find(
     std::span<const Holding> holdings, std::string_view venueId, std::string_view itemId)
 {
 	return Jettison::Core::FindSorted(holdings, HoldingKey{venueId, itemId}, KeyOf);
-}
-
-
-std::uint64_t Carried(const Cargo &cargo)
-{
-	// Broken bounds the sum, so it cannot wrap.
-	std::uint64_t carried = cargo.opened.size();
-	for (const Lot &lot : cargo.lots)
-		carried += lot.totes;
-	return carried;
 }
 
 
@@ -891,15 +883,6 @@ std::vector<Lot> FreightAboard(const entt::registry &registry, std::string_view 
 	for (const auto &[itemId, held] : totes)
 		lots.push_back({std::string{itemId}, held});
 	return lots;
-}
-
-
-std::uint64_t Chartered(const entt::registry &registry, std::string_view shipId)
-{
-	std::uint64_t aboard = 0;
-	for (const Lot &lot : FreightAboard(registry, shipId))
-		aboard += lot.totes;
-	return aboard;
 }
 
 

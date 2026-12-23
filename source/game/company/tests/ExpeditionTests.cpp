@@ -2416,14 +2416,8 @@ TEST_CASE(
 	const entt::entity shipEntity = hosted.Find(Kind::Ship, "Ship1");
 	const auto room = [&]
 	{
-		const std::uint64_t hold = hosted.services.identities
-		                               .Hold(
-		                                   registry.get<const World::Ship>(shipEntity),
-		                                   registry.try_get<const World::Systems>(shipEntity))
-		                               .value_or(0);
-		return hold - std::min(
-		                  hold, World::Carried(registry.get<const World::Cargo>(shipEntity)) +
-		                            World::Chartered(registry, "Ship1"));
+		return hosted.services.identities.FreeLitres(registry, shipEntity) /
+		       Manifest::Core::kLitresPerTote;
 	};
 
 	// Loaded as the hold has room and delivered when it has none: a colony's settlers fill a hold many

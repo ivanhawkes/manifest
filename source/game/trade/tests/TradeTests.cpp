@@ -624,6 +624,62 @@ TEST_CASE("A consignment past the market's or the company's share is refused who
 }
 
 
+TEST_CASE("A good kept in cases is stored by the litre, its caps and its day's fee a tote's 125th each")
+{
+	Manifest::Content::ContentSet cased = Capped();
+	std::ranges::find(cased.gameMode.items, kFurs, &Manifest::Core::ItemNode::itemId)->container =
+	    Manifest::Core::Container::Case;
+	Hosted hosted{false, cased};
+	Unfunded(hosted);
+	hosted.Give("CompanyB", 500);
+
+	// The company's 3 totes are 375 cases.
+	CHECK(Listed(hosted, kBea, 376, Credits(1'000)) == Result::CapacityExceeded);
+	REQUIRE(Listed(hosted, kBea, 126, Credits(1'000)) == Result::Succeeded);
+	Manifest::Host::ForwardTo(hosted.world, kDay);
+
+	// A tote's fee and a case's, up to the next whole credit.
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyB") == 25'000 - kStorageFee - 1);
+}
+
+
+TEST_CASE("A case of gold is bought at one venue and sold at another, which a tote of it never was")
+{
+	constexpr std::string_view kMine = "VenueHiminbjorg";
+	constexpr std::string_view kBuyer = "VenueBreidablik";
+	constexpr std::string_view kGold = "ItemGold";
+	constexpr std::int64_t kFunds = 10'000'000;
+	Hosted hosted{true};
+	const auto account = [&](Kind kind, std::string_view id) -> World::Account &
+	{
+		return hosted.world.Registry().get<World::Account>(
+		    hosted.identities.Find(kind, std::string{id}));
+	};
+	account(Kind::CompanyAccount, "CompanyA").balance = kFunds;
+	const auto holdings = [&]() -> std::vector<World::Holding> &
+	{
+		return hosted.world.Registry()
+		    .get<World::Stock>(hosted.identities.Find(Kind::Company, "CompanyA"))
+		    .holdings;
+	};
+
+	REQUIRE(hosted.Place(kAda, Side::Buy, 1, Credits(5'000), kGold, kMine) == Result::Succeeded);
+	REQUIRE(holdings() == std::vector<World::Holding>{{std::string{kMine}, std::string{kGold}, 1, 0}});
+	const std::int64_t cost = kFunds - hosted.Balance(Kind::CompanyAccount, "CompanyA");
+	CHECK(cost > 1'000'000);
+	CHECK(cost < 3'500'000);
+
+	// Carried there, it sells to a buyer with the credits for it.
+	holdings().front().venueId = kBuyer;
+	account(Kind::CompanyAccount, "CompanyB").balance = kFunds;
+	REQUIRE(hosted.Place(kBea, Side::Buy, 1, Credits(4'000), kGold, kBuyer) == Result::Succeeded);
+	const std::int64_t before = hosted.Balance(Kind::CompanyAccount, "CompanyA");
+	REQUIRE(hosted.Place(kAda, Side::Sell, 1, Credits(3'000), kGold, kBuyer) == Result::Succeeded);
+	CHECK(holdings().empty());
+	CHECK(hosted.Balance(Kind::CompanyAccount, "CompanyA") > before + 1'500'000);
+}
+
+
 TEST_CASE("A consignment whose owner cannot pay a day's fee goes to auction for it")
 {
 	Hosted hosted;

@@ -29,7 +29,8 @@ in [travel](travel.md). Founding a homeworld, a command of this module, is in
 
 Goods are always counted in whole totes, a 0.125 m³ container, eight to the
 [IBC](glossary.md#ibc) ([D-087](decision-ledger.md#d-087)). A hold, a warehouse and an order all
-count totes, whatever the good, so an expensive good is bought in small amounts.
+count totes, so an expensive good is bought in small amounts; the dearest are counted in
+[cases](glossary.md#case) of a litre, 125 to the tote ([D-104](decision-ledger.md#d-104)).
 
 The diagram shows what a provisioned player owns and where each piece lives in the registry.
 
@@ -184,7 +185,8 @@ a holding at another.
 A ship's hold is computed, never stored. It is its hull's `CargoVolume` stat with each fitted
 system's effect at its tier, as the effect catalogue says (`Core::ShipStat`), and must be a whole
 number of totes up to `kMaxHoldTotes`. The loader, the commands, the save check and the query all
-read it through `World::Identities::Hold`, which `RegisterCommands` installs. Only the systems a
+read it through `World::Identities::Hold`, which `RegisterCommands` installs; `Room` says what is left of it
+for an item, by volume. Only the systems a
 company bought count.
 
 The bounds, in `source/game/config/include/manifest/config/SimulationConfig.h`:
@@ -192,6 +194,7 @@ The bounds, in `source/game/config/include/manifest/config/SimulationConfig.h`:
 | Constant | Value | What it bounds |
 | --- | --- | --- |
 | `kTotesPerIbc` | 8 | Totes to the cubic metre. |
+| `kLitresPerTote`, `kLitresPerCase` | 125, 1 | What each takes of a hold. |
 | `kMaxHoldTotes` | 11,520,000 IBCs in totes | A ship's hold: the largest hull class's envelope. |
 | `kMaxWarehouseTotes` | 100 holds | One owner's holding of one item at one venue. |
 

@@ -385,28 +385,10 @@ neodymium, lithium, cobalt and graphite. Prices follow supply and demand
 
 <a id="cases-for-high-value-goods-selected-2026-11-21"></a>
 
-A tote, an eighth of a cubic metre ([D-087](decision-ledger.md#d-087)), is too coarse for the
-densest value. A tote of gold is 77,644 troy ounces, some 289 million credits at its base price, so
-no broker, maker or company in the opening scenarios can fund one and gold never trades. Queue:
-[L32](kanban/01-to-do/economy/p5-ft-l32-cases-for-high-value-goods.md); decided in [D-104](decision-ledger.md#d-104).
+Gold, the other precious metals, gems and jewellery trade in a [case](glossary.md#case) of a litre. Done:
+[L32](kanban/03-done/economy/p5-ft-l32-cases-for-high-value-goods.md) ([D-104](decision-ledger.md#d-104)).
 
-**Selected**
-
-- A smaller container, the **case**, about a litre (a hundred and twenty-fifth of a tote), carries
-  gold, the other precious metals, gems and luxury goods (gold watches, jewellery, fine art).
-- Each item names its container, tote or case, and is held, moved, ordered, quoted and laddered in
-  it; its price stays per unit. A case of gold is about 620 ounces, some 2.3 million credits.
-- A hold's and a warehouse's capacity counts cases against totes by volume.
-- Some goods stay out of a new player's reach on purpose: gold even by the case, and tin, a tote of
-  which costs more than a new company's `company.startingCredits` (25,000), until a few runs have
-  paid for it.
-- The evidence: a case of gold bought, carried and sold, and a tote good unchanged.
-
-**Open**
-
-- The case's exact size, and whether it needs a secure hold fitting.
-- Its handling and insurance ([L23](#l23-cargo-insurance)).
-- How brokers [ladder](glossary.md#ladder) a case good.
+- **Open:** a secure hold fitting, should cases want one.
 
 ## L33 Regions by kind of world
 

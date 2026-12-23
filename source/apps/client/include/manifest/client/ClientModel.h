@@ -36,6 +36,8 @@ namespace Manifest::Client
 struct GoodRow
 {
 	std::string itemId;
+	// Its counts are of cases, not of totes.
+	bool cased{false};
 	double bid{0.0};
 	std::int64_t bidRaw{0};
 	double ask{0.0};
@@ -1308,6 +1310,9 @@ class ClientModel
 	// The content the world is made of: the local world's, or the server's scenario's, loaded at the
 	// first need; none over a connection given no contents or before its welcome.
 	const Content::ContentSet *Loaded();
+
+	// The litres each count of the item fills (Content::LitresPerTote), a tote's with no content.
+	std::uint64_t LitresPerTote(std::string_view itemId);
 
 	// The region's draft, made from what it pays now; none for a region the player does not govern.
 	Trade::SetBasicIncome *IncomeDraft(const std::string &regionId);

@@ -72,6 +72,9 @@ void RegisterTypes()
 		    .Value<Core::TradeUnit::Sheet>("Sheet")
 		    .Value<Core::TradeUnit::SquareMetre>("SquareMetre")
 		    .ExpectCount(Core::kTradeUnitCount);
+		RegisterEnum<Core::Container>("Manifest.Container")
+		    .Value<Core::Container::Tote>("Tote")
+		    .Value<Core::Container::Case>("Case");
 		RegisterEnum<Core::NodeType>("Manifest.NodeType")
 		    .Value<Core::NodeType::Tech>("Tech")
 		    .Value<Core::NodeType::Skill>("Skill")
@@ -103,7 +106,8 @@ void RegisterTypes()
 		    .Field<&Core::ItemNode::unitType>("unitType", kDefined)
 		    .Field<&Core::ItemNode::density>("density", kDefined)
 		    .Field<&Core::ItemNode::packFactor>("packFactor", kDefined)
-		    .Field<&Core::ItemNode::licensed>("licensed", kDefined);
+		    .Field<&Core::ItemNode::licensed>("licensed", kDefined)
+		    .Field<&Core::ItemNode::container>("container", kDefined);
 		RegisterType<Core::Prerequisite>("Manifest.Prerequisite")
 		    .Field<&Core::Prerequisite::nodeId>("nodeId", kDefined)
 		    .Field<&Core::Prerequisite::requiredTier>("requiredTier", kDefined);
