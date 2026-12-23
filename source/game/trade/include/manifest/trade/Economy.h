@@ -54,6 +54,12 @@ double KeptShare(const World::SkillRank &skill, const Content::RanksTuning &rank
 double FacilityRate(
     const World::Knowledge &knowledge, Content::FacilityKind kind, const Content::RanksTuning &ranks);
 
+// The megawatts the region's plants that burn no fuel make beyond what its storage already keeps
+// (L31e).
+double Unstored(
+    const World::Facilities &facilities, const World::Knowledge &knowledge,
+    const Content::TuningDefinition &tuning);
+
 // The exaflops a region's AI lab wants for its people (L31d).
 double WantedCompute(double population, const Content::ComputeTuning &tuning);
 

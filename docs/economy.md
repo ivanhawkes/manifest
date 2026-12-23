@@ -354,19 +354,31 @@ A region with a power plant has a grid (`World::Grid`; [D-103](decision-ledger.m
 | Plant | Megawatts | Fuel a megawatt a day |
 | --- | --- | --- |
 | Solar farm | 2 | None |
+| Wind farm | 5 | None |
+| Grid battery | 3, and no more than the solar and wind farms make | None |
+| Fusion plant | 100 | 0.003 totes of `ItemFusionPellets` |
+| Nuclear plant | 40 | 0.006 totes of `ItemReactorFuel` |
 | Coal plant | 10 | 10 totes of `ItemCoal` |
 | Gas plant | 15 | 2 totes of `ItemNaturalGas` |
 
-Building a plant needs `SkillElectrification`, which a public project teaches. Each plant is a
+A grid battery (`PowerPlant::stores`) makes nothing of its own: it keeps what the sun and wind make when no one wants it.
+
+Building a plant needs `SkillElectrification`, which a public project teaches, and the later ones (L31e,
+[D-200](decision-ledger.md#d-200)) more: a wind farm or a battery integrated circuits, a nuclear plant `SkillNuclearFission`, which takes
+power generation at rank 2, and a fusion plant `SkillFusionPower`, which takes nuclear fission and three quarters of the
+[AI capability](#compute). Each plant is a
 [project](governance.md#projects-and-the-queue) too, and can be worked again for another. An AI governor queues one once
 its region draws nine tenths (`buildAt`) of what its plants can make, or knows electrification and has none: of those
-whose fuel its venue trades, the cheapest a megawatt, its goods and sixty days of its fuel (`fuelDays`) together. A region
+whose fuel its venue trades, the cheapest a megawatt, its goods and sixty days of its fuel (`fuelDays`) together, and a battery only where the sun
+and wind make more than its batteries keep. At par, wind and sun cost a little more a megawatt than gas, and nuclear
+and fusion plants the least. A region
 learns electrification once its smelting and construction are at rank 4.
 
 In `stargates` the six ruined advanced regions start with electrification, integrated circuits and three gas plants each (`electrified` in
 `data/scenario-additions/stargates.yaml`), and turbines are made at Fensalir and Nidaros. Gas comes from the wells at
 Gimle and Himinbjorg to every highport by ship. Coal, at some 15 credits a tote, is not worth hauling, so only Brokkr and
-Jotunheimr, which dig it, sell it, and burn it. `trading` and `governance` have no power.
+Jotunheimr, which dig it, sell it, and burn it. Reactor fuel is made at Jotunheimr of Brokkr's uranium, and every highport trades what
+the later plants are built of. `trading` and `governance` have no power.
 
 Every player sees each powered region's figures: `Query::RegionView::grid`, a line on the client's Regions screen, and the
 console's regions.
@@ -378,15 +390,15 @@ Some recipes are worked only in a facility of their own (`RecipeDefinition::faci
 
 | Facility | Its recipes | Draw |
 | --- | --- | --- |
-| Smelter | Copper wire | 2 |
+| Smelter | Copper wire; high-voltage cable | 2; 1 |
 | Steel mill | Steel | 3 |
-| Chemical plant | Photoresist; optical fibre | 1; 2 |
+| Chemical plant | Photoresist; optical fibre, reactor fuel, neodymium | 1; 2 |
 | Refinery | Diesel | 2 |
 | Polysilicon plant | Polysilicon; silicon wafers | 5; 2 |
 | Chip fab | Logic chips; high-bandwidth memory and processors, once it knows advanced lithography | 3 |
-| Electronics factory | Electronics from tin or from chips, radios, lithography tools, circuit boards, rack servers, AI server racks | 1 |
+| Electronics factory | Electronics from tin or from chips, radios, lithography tools, circuit boards, rack servers, AI server racks, power electronics, solar panels; superconductor tape, once it knows superconductors | 1 |
 | Battery factory | Batteries | 1 |
-| Turbine works | Turbines, data-centre cooling | 1 |
+| Turbine works | Turbines, data-centre cooling, transformers, wind turbines, reactor components; fusion cores, once it knows fusion power | 1 |
 | Robot factory | Robots | 1 |
 
 A region builds each as a [project](governance.md#projects-and-the-queue), once: another would make no more, since a
@@ -403,20 +415,21 @@ factory yet.
 
 ### Industry's skills
 
-Six skills belong to industry (L31f), [ranked](#ranks) to 5 as mining and smelting are, with the same upkeep, each rank
+Eight skills belong to industry (L31f, L31e), [ranked](#ranks) to 5 as mining and smelting are, with the same upkeep, each rank
 adding a tenth. Each is learned only at the facility it is for, so a region without a chip fab learns no chip fabrication:
 
 | Skill | Learned at | Raises |
 | --- | --- | --- |
-| Power generation | Any power plant | What each plant makes at the most, for the same fuel a megawatt |
-| Electrical engineering | Turbine works | Turbines, data-centre cooling |
+| Power generation | A coal or gas plant, a solar or wind farm | What each of those makes at the most, for the same fuel a megawatt |
+| Nuclear engineering, fusion engineering | Nuclear plant, fusion plant | What each makes, likewise |
+| Electrical engineering | Turbine works | All that is made there |
 | Chip fabrication | Chip fab | Logic chips, high-bandwidth memory, processors |
-| Electronics assembly | Electronics factory | Electronics, radios, lithography tools, circuit boards, servers, AI server racks |
+| Electronics assembly | Electronics factory | All that is made there |
 | Data-centre operation | Server farm | What each farm makes, for the same power, servers and cooling |
 | Robotics | Robot factory | Robots |
 
-The last ranks of all but power generation and electrical engineering take some [AI capability](#compute): half, and three
-quarters for data-centre operation's fifth, which is built of AI server racks. A region starts with none of these
+The last ranks of all but power generation, electrical engineering and nuclear engineering take some [AI capability](#compute): half, and three
+quarters for fusion engineering's last two and data-centre operation's fifth, which is built of AI server racks. A region starts with none of these
 skills. Its [price](governance.md#buying-a-region) counts its six best ranks, so that learning one never makes it cheaper.
 
 ### Compute
@@ -819,7 +832,7 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
   ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
-- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The later power plants: [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
+- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). Regions by kind
   of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 
 ## Decisions

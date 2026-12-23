@@ -440,6 +440,16 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\npower: {plants: [{kind: CoalPlant, megawatts: 0}]}\n",
 	    "each needs a kind of its own and megawatts above 0");
 	CheckRefused(
+	    balance,
+	    "version: 1\npower: {plants: [{kind: GridBattery, megawatts: 3, stores: true, "
+	    "fuelItem: ItemCoal, fuelTotesPerMegawattDay: 1}]}\n",
+	    "one that stores must burn no fuel and come before every one that does");
+	CheckRefused(
+	    balance,
+	    "version: 1\nranks: {skills: [{skillId: SkillPowerGeneration, facilities: [{kind: "
+	    "Workshop}]}]}\n",
+	    "'SkillPowerGeneration' facilities must each be a power plant or a server farm");
+	CheckRefused(
 	    balance, "version: 1\npower: {plants: [{kind: SolarFarm, megawatts: 1}]}\n",
 	    "'ProjectCoalPlant' builds what is no power plant, server farm or AI lab and no recipe is "
 	    "worked in");

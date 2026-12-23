@@ -367,3 +367,68 @@ skill-base:
       exclusiveGroupId: null
       gridX: 16.0
       gridY: 0.0
+
+  - skill:
+      skillId: SkillNuclearFission
+      displayName: Nuclear Fission
+      description: Splits the atom for power
+      nodeType: Skill
+      requires: []
+      maxTiers: 3
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 17.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillSuperconductors
+      displayName: Superconductors
+      description: Carries current with no loss, in the magnets of fusion
+      nodeType: Skill
+      requires: []
+      maxTiers: 3
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 18.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillFusionPower
+      displayName: Fusion Power
+      description: Holds a burning plasma for power
+      nodeType: Skill
+      requires: []
+      maxTiers: 3
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 19.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillNuclearEngineering
+      displayName: Nuclear Engineering
+      description: Has more power from each nuclear plant
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 20.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillFusionEngineering
+      displayName: Fusion Engineering
+      description: Has more power from each fusion plant
+      nodeType: Skill
+      requires: []
+      maxTiers: 5
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 21.0
+      gridY: 0.0

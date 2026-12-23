@@ -161,4 +161,40 @@ item-base:
       unitType: Unit
       density: 2.7
       packFactor: 0.26
+
+  - item:
+      itemId: ItemPowerElectronics
+      categoryId: CategoryElectronics
+      ageId: AgeInformation
+      displayName: Power Electronics
+      description: Inverters and rectifiers of a hundred kilowatts, in cabinets
+      unitsPerCubicMetre: 5
+      basePrice: 6000
+      unitType: Unit
+      density: 2.0
+      packFactor: 0.25
+
+  - item:
+      itemId: ItemHighVoltageCable
+      categoryId: CategoryElectronics
+      ageId: AgePost-industrial
+      displayName: High-voltage Cable
+      description: Insulated high-voltage cable, on drums
+      unitsPerCubicMetre: 2
+      basePrice: 15000
+      unitType: Tonne
+      density: 4.0
+      packFactor: 0.5
+
+  - item:
+      itemId: ItemSuperconductorTape
+      categoryId: CategoryElectronics
+      ageId: AgeAI
+      displayName: Superconductor Tape
+      description: High-temperature superconductor tape, on spools
+      unitsPerCubicMetre: 445
+      basePrice: 1200
+      unitType: Kilogram
+      density: 8.9
+      packFactor: 0.05
 ...

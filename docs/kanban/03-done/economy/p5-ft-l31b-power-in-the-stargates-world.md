@@ -34,7 +34,7 @@ player, `stargates` traders haul the fuel, and a player sees each region's power
 - **Gas burns at 2 totes a megawatt a day,** down from 6: 22 regions at 6 would need more ships than their food does.
 - **`trading` has no power.** It stays the small world the suites measure.
 - **The later plants and their goods** are a card of their own,
-  [L31e](../../01-to-do/economy/p5-ft-l31e-the-later-power-plants.md).
+  [L31e](p5-ft-l31e-the-later-power-plants.md).
 
 **Exit criterion met:** `fixture_power`'s second case has a region with no power learn electrification, build its first
 plant and run it within 21 days, served by the world's own traders. In `manifest-traders` on `stargates`, 15 established

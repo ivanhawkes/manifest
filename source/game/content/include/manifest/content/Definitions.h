@@ -838,10 +838,16 @@ enum class FacilityKind
 
 	// Compute's own (L31d): what makes it, and what turns it into AI capability.
 	ServerFarm,
-	AiLab
+	AiLab,
+
+	// The later power plants (L31e).
+	NuclearPlant,
+	WindFarm,
+	GridBattery,
+	FusionPlant
 };
 
-inline constexpr std::size_t kFacilityKindCount = 16;
+inline constexpr std::size_t kFacilityKindCount = 20;
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
 // days of work, unlocking its recipe, teaching its skill, building the region's public port on its
@@ -1054,6 +1060,10 @@ struct PowerPlant
 	double megawatts{0.0};
 	std::string fuelItem;
 	double fuelTotesPerMegawattDay{0.0};
+
+	// Storage (L31e), which makes nothing of its own: what the plants before it, which burn no fuel,
+	// make while it is not wanted, up to as much again as they make.
+	bool stores{false};
 };
 
 // A region's power (D-103, L31a). One with a plant draws watts for each of its people and for each

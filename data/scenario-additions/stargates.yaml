@@ -100,6 +100,23 @@ items:
   - itemId: ItemHighBandwidthMemory
   - itemId: ItemProcessors
   - itemId: ItemAiServerRacks
+  - itemId: ItemUranium
+  - itemId: ItemReactorFuel
+  - itemId: ItemRareEarthOre
+  - itemId: ItemNeodymium
+  - itemId: ItemGallium
+  - itemId: ItemLithium
+  - itemId: ItemCobalt
+  - itemId: ItemGraphite
+  - itemId: ItemBatteries
+  - itemId: ItemSolarPanels
+  - itemId: ItemReactorComponents
+  - itemId: ItemTransformers
+  - itemId: ItemHighVoltageCable
+  - itemId: ItemPowerElectronics
+  - itemId: ItemWindTurbines
+  - itemId: ItemSuperconductorTape
+  - itemId: ItemFusionCores
   - itemId: ItemPassengers
   - itemId: ItemHabitatModule
 
@@ -172,7 +189,7 @@ industry:
   RegionOcypeteUppsalir: [ElectronicsFactory]
   RegionBriseisReach: [TurbineWorks, RobotFactory]
   RegionKeleosNidaros: [TurbineWorks]
-  RegionNefeliSkalholt: [RobotFactory]
+  RegionNefeliSkalholt: [RobotFactory, BatteryFactory]
 
 # What the ranks use (L79). build.sh adds madeGoods' rows to their stations' markets, then each of
 # stationGoods to every highport's that does not list it, its demand only pricing it. Iron and titanium
@@ -182,19 +199,30 @@ madeGoods:
   # The steel mills stand at the mines, so no ship need haul iron, worth too little a tote to pay.
   # Coal is worth too little a tote to haul, so it is sold only where it is dug, for the plants there; gas goes by ship.
   VenueBrokkr:
+    # Dug for the later power plants (L31e): nuclear fuel's uranium, and what power electronics and batteries take.
+    - {itemId: ItemUranium, regionId: RegionBrontesBrokkr, production: 25, demand: 0, stock: 2}
+    - {itemId: ItemGallium, regionId: RegionBrontesBrokkr, production: 5, demand: 0, stock: 2}
+    - {itemId: ItemCobalt, regionId: RegionBrontesBrokkr, production: 0.1, demand: 0, stock: 2}
     - {itemId: ItemCoal, regionId: RegionBrontesBrokkr, production: 6, demand: 0, stock: 100}
     - {itemId: ItemIron, regionId: RegionBrontesBrokkr, production: 7.87, demand: 0, stock: 20}
     - {itemId: ItemSteel, regionId: RegionBrontesBrokkr, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueGimle:
+    - {itemId: ItemNeodymium, regionId: RegionBriseisSaltworks, production: 30, demand: 0, recipeId: RecipeNeodymium, stock: 2}
+    - {itemId: ItemRareEarthOre, production: 0, demand: 0.5, stock: 20}
     - {itemId: ItemNaturalGas, regionId: RegionBriseisSaltworks, production: 340, demand: 0, stock: 160}
     - {itemId: ItemPhotoresist, regionId: RegionBriseisSaltworks, production: 7, demand: 0, recipeId: RecipePhotoresist, stock: 2}
     - {itemId: ItemIron, regionId: RegionBriseisSaltworks, production: 7.87, demand: 0, stock: 20}
     - {itemId: ItemSteel, regionId: RegionBriseisSaltworks, production: 12.51, demand: 0, recipeId: RecipeSteel, stock: 30}
   VenueHiminbjorg:
+    - {itemId: ItemRareEarthOre, regionId: RegionPhestosDeeps, production: 0.5, demand: 0, stock: 12}
+    - {itemId: ItemGraphite, regionId: RegionPhestosDeeps, production: 3, demand: 0, stock: 12}
     - {itemId: ItemNaturalGas, regionId: RegionPhestosDeeps, production: 340, demand: 0, stock: 160}
     - {itemId: ItemTitanium, regionId: RegionPhestosDeeps, production: 591.9, demand: 0, stock: 6}
   # The quartz is made into wafers where it is dug, worth forty times as much a tote.
   VenueJotunheimr:
+    - {itemId: ItemReactorFuel, regionId: RegionElektraJotunheimr, production: 3, demand: 0, recipeId: RecipeReactorFuel, stock: 4}
+    - {itemId: ItemUranium, production: 0, demand: 25, stock: 2}
+    - {itemId: ItemLithium, regionId: RegionElektraJotunheimr, production: 30, demand: 0, stock: 12}
     - {itemId: ItemQuartz, regionId: RegionElektraJotunheimr, production: 0.2, demand: 0, stock: 4}
     - {itemId: ItemOpticalFibre, regionId: RegionElektraJotunheimr, production: 50, demand: 0, recipeId: RecipeOpticalFibre, stock: 2}
     - {itemId: ItemPolysilicon, regionId: RegionElektraJotunheimr, production: 45, demand: 0, recipeId: RecipePolysilicon, stock: 2}
@@ -204,6 +232,8 @@ madeGoods:
   # Where machinery is made, a broker's target of 200 totes of steel, so that its bids for a hundred bring
   # lots worth a ship's journey.
   VenueAndvari:
+    - {itemId: ItemPowerElectronics, regionId: RegionBriseisDelta, production: 1, demand: 0, recipeId: RecipePowerElectronics, stock: 12}
+    - {itemId: ItemGallium, production: 0, demand: 5, stock: 2}
     - {itemId: ItemMachinery, regionId: RegionBriseisDelta, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
     - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 40}
     - {itemId: ItemRadio, regionId: RegionBriseisDelta, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
@@ -211,6 +241,8 @@ madeGoods:
     - {itemId: ItemCircuitBoards, regionId: RegionBriseisDelta, production: 80, demand: 0, recipeId: RecipeCircuitBoards, stock: 4}
     - {itemId: ItemPhotoresist, production: 0, demand: 1, stock: 1}
   VenueHolmgardr:
+    - {itemId: ItemSolarPanels, regionId: RegionCirceHolmgardr, production: 60, demand: 0, recipeId: RecipeSolarPanels, stock: 120}
+    - {itemId: ItemSiliconWafers, production: 0, demand: 1, stock: 2}
     - {itemId: ItemMachinery, regionId: RegionCirceHolmgardr, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
     - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 40}
     - {itemId: ItemRadio, regionId: RegionCirceHolmgardr, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
@@ -223,10 +255,18 @@ madeGoods:
   VenueHlidskjalf:
     - {itemId: ItemCloth, regionId: RegionPhestosFells, production: 1140, demand: 0, stock: 8}
   VenueFensalir:
+    - {itemId: ItemTransformers, regionId: RegionBriseisReach, production: 0.5, demand: 0, recipeId: RecipeTransformers, stock: 10}
+    - {itemId: ItemWindTurbines, regionId: RegionBriseisReach, production: 1, demand: 0, recipeId: RecipeWindTurbines, stock: 120}
+    - {itemId: ItemNeodymium, production: 0, demand: 10, stock: 2}
+    - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 80}
     - {itemId: ItemTurbines, regionId: RegionBriseisReach, production: 1, demand: 0, recipeId: RecipeTurbines, stock: 12}
     - {itemId: ItemRobots, regionId: RegionBriseisReach, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
     - {itemId: ItemMedia, regionId: RegionBriseisReach, production: 456, demand: 0, stock: 6}
   VenueSkalholt:
+    - {itemId: ItemBatteries, regionId: RegionNefeliSkalholt, production: 60, demand: 0, recipeId: RecipeBatteries, stock: 60}
+    - {itemId: ItemLithium, production: 0, demand: 30, stock: 20}
+    - {itemId: ItemCobalt, production: 0, demand: 0.1, stock: 2}
+    - {itemId: ItemGraphite, production: 0, demand: 3, stock: 20}
     - {itemId: ItemRobots, regionId: RegionNefeliSkalholt, production: 0.125, demand: 0, recipeId: RecipeRobots, stock: 4}
     - {itemId: ItemElectronics, regionId: RegionNefeliSkalholt, production: 100, demand: 0, recipeId: RecipeChipElectronics, stock: 6}
     - {itemId: ItemLogicChips, production: 0, demand: 2000, stock: 3}
@@ -234,6 +274,7 @@ madeGoods:
   VenueBreidablik:
     - {itemId: ItemCopperWire, regionId: RegionBriseisCoast, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
   VenueMiklagardr:
+    - {itemId: ItemHighVoltageCable, regionId: RegionKeleosMiklagardr, production: 0.4, demand: 0, recipeId: RecipeHighVoltageCable, stock: 9}
     - {itemId: ItemCopperWire, regionId: RegionKeleosMiklagardr, production: 1.008, demand: 0, recipeId: RecipeCopperWire, stock: 3}
   # Electronics are made at half the rate households want them, so that they fetch more than their wire
   # and tin cost; and a broker bids for half its stock at a time: twelve, so that it bids for a run of 25.
@@ -241,6 +282,8 @@ madeGoods:
     - {itemId: ItemElectronics, regionId: RegionPhestosSteppe, production: 200, demand: 0, recipeId: RecipeElectronics, stock: 12}
     - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
   VenueUppsalir:
+    - {itemId: ItemSuperconductorTape, regionId: RegionOcypeteUppsalir, production: 5, demand: 0, recipeId: RecipeSuperconductorTape, stock: 2}
+    - {itemId: ItemRareEarthOre, production: 0, demand: 0.1, stock: 10}
     - {itemId: ItemElectronics, regionId: RegionOcypeteUppsalir, production: 200, demand: 0, recipeId: RecipeElectronics, stock: 12}
     - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
     - {itemId: ItemLithographyTools, regionId: RegionOcypeteUppsalir, production: 0.004, demand: 0, recipeId: RecipeLithographyTools, stock: 2}
@@ -261,6 +304,10 @@ madeGoods:
     - {itemId: ItemLithographyTools, production: 0, demand: 0.004, stock: 1}
     - {itemId: ItemMedia, regionId: RegionNereidaStraumfjordr, production: 456, demand: 0, stock: 6}
   VenueNidaros:
+    - {itemId: ItemReactorComponents, regionId: RegionKeleosNidaros, production: 0.08, demand: 0, recipeId: RecipeReactorComponents, stock: 4}
+    - {itemId: ItemFusionCores, regionId: RegionKeleosNidaros, production: 0.01, demand: 0, recipeId: RecipeFusionCores, stock: 1}
+    - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 20}
+    - {itemId: ItemTitanium, production: 0, demand: 69.06, stock: 10}
     - {itemId: ItemTurbines, regionId: RegionKeleosNidaros, production: 1, demand: 0, recipeId: RecipeTurbines, stock: 12}
     - {itemId: ItemDataCentreCooling, regionId: RegionKeleosNidaros, production: 0.08, demand: 0, recipeId: RecipeDataCentreCooling, stock: 4}
     - {itemId: ItemMedia, regionId: RegionKeleosNidaros, production: 456, demand: 0, stock: 6}
@@ -286,6 +333,18 @@ stationGoods:
   - {itemId: ItemOpticalFibre, production: 0, demand: 2.3, stock: 1}
   # What data-centre operation's last rank takes (L31f).
   - {itemId: ItemAiServerRacks, production: 0, demand: 0.001, stock: 1}
+  # What the later power plants are built of and burn (L31e), and their skills' projects.
+  - {itemId: ItemReactorFuel, production: 0, demand: 0.3, stock: 1}
+  - {itemId: ItemReactorComponents, production: 0, demand: 0.004, stock: 1}
+  - {itemId: ItemTransformers, production: 0, demand: 0.03, stock: 1}
+  - {itemId: ItemHighVoltageCable, production: 0, demand: 0.03, stock: 1}
+  - {itemId: ItemPowerElectronics, production: 0, demand: 0.05, stock: 1}
+  - {itemId: ItemWindTurbines, production: 0, demand: 0.05, stock: 1}
+  - {itemId: ItemSolarPanels, production: 0, demand: 3, stock: 1}
+  - {itemId: ItemBatteries, production: 0, demand: 3, stock: 1}
+  - {itemId: ItemNeodymium, production: 0, demand: 1, stock: 1}
+  - {itemId: ItemSuperconductorTape, production: 0, demand: 0.25, stock: 1}
+  - {itemId: ItemFusionCores, production: 0, demand: 0.0005, stock: 1}
 
 # Where new players start as Phestos fills, one station a planet.
 starterVenues:

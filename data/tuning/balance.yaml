@@ -196,6 +196,10 @@ power:
   fuelDays: 60
   plants:
     - {kind: SolarFarm, megawatts: 2}
+    - {kind: WindFarm, megawatts: 5}
+    - {kind: GridBattery, megawatts: 3, stores: true}
+    - {kind: FusionPlant, megawatts: 100, fuelItem: ItemFusionPellets, fuelTotesPerMegawattDay: 0.003}
+    - {kind: NuclearPlant, megawatts: 40, fuelItem: ItemReactorFuel, fuelTotesPerMegawattDay: 0.006}
     - {kind: CoalPlant, megawatts: 10, fuelItem: ItemCoal, fuelTotesPerMegawattDay: 10}
     - {kind: GasPlant, megawatts: 15, fuelItem: ItemNaturalGas, fuelTotesPerMegawattDay: 2}
 
@@ -751,7 +755,32 @@ projects:
      inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 10}, {itemId: ItemTurbines, totes: 30}]}
   - {projectId: ProjectSolarFarm, builds: SolarFarm, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
-     inputs: [{itemId: ItemSolarPanels, totes: 800}, {itemId: ItemCopperWire, totes: 1}]}
+     inputs: [{itemId: ItemSolarPanels, totes: 270}, {itemId: ItemHighVoltageCable, totes: 1}, {itemId: ItemPowerElectronics, totes: 1}]}
+  # The later plants (L31e). Wind and sun cost more a megawatt than gas at par, and win where gas is dear; batteries
+  # keep what they make; and nuclear and fusion plants cost the least a megawatt, but take technologies of their own.
+  - {projectId: ProjectWindFarm, builds: WindFarm, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}, {skillId: SkillIntegratedCircuits}],
+     inputs: [{itemId: ItemWindTurbines, totes: 240}, {itemId: ItemHighVoltageCable, totes: 2}, {itemId: ItemPowerElectronics, totes: 3}]}
+  - {projectId: ProjectGridBattery, builds: GridBattery, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}, {skillId: SkillIntegratedCircuits}],
+     inputs: [{itemId: ItemBatteries, totes: 60}, {itemId: ItemPowerElectronics, totes: 2}]}
+  - {projectId: ProjectNuclearFission, teachesSkill: SkillNuclearFission, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}, {skillId: SkillPowerGeneration, rank: 2}],
+     inputs: [{itemId: ItemMachinery, totes: 5}, {itemId: ItemTurbines, totes: 5}, {itemId: ItemReactorComponents, totes: 2}]}
+  - {projectId: ProjectNuclearPlant, builds: NuclearPlant, workDays: 7, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillNuclearFission}],
+     inputs: [{itemId: ItemSteel, totes: 100}, {itemId: ItemTurbines, totes: 20}, {itemId: ItemReactorComponents, totes: 12},
+              {itemId: ItemTransformers, totes: 10}, {itemId: ItemHighVoltageCable, totes: 4}]}
+  - {projectId: ProjectSuperconductors, teachesSkill: SkillSuperconductors, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     facility: ElectronicsFactory, capability: 0.5, requires: [{skillId: SkillIntegratedCircuits}],
+     inputs: [{itemId: ItemMachinery, totes: 5}, {itemId: ItemElectronics, totes: 2}, {itemId: ItemNeodymium, totes: 1}]}
+  - {projectId: ProjectFusionPower, teachesSkill: SkillFusionPower, workDays: 5, priorityPremium: 1, lotCredits: 45000,
+     capability: 0.75, requires: [{skillId: SkillNuclearFission}],
+     inputs: [{itemId: ItemSuperconductorTape, totes: 2}, {itemId: ItemRobots, totes: 6}, {itemId: ItemRackServers, totes: 1}]}
+  - {projectId: ProjectFusionPlant, builds: FusionPlant, workDays: 10, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillFusionPower}],
+     inputs: [{itemId: ItemSteel, totes: 100}, {itemId: ItemTurbines, totes: 40}, {itemId: ItemFusionCores, totes: 10},
+              {itemId: ItemSuperconductorTape, totes: 4}, {itemId: ItemTransformers, totes: 20}, {itemId: ItemHighVoltageCable, totes: 8}]}
   # Industry's own facilities (L31c), one of each a region, which the AI builds where a market has it make what is
   # worked in one: a smelter and a steel mill need smelting, the rest power, and a chip fab the circuits it prints.
   - {projectId: ProjectIntegratedCircuits, teachesSkill: SkillIntegratedCircuits, workDays: 3, priorityPremium: 1, lotCredits: 45000,
@@ -926,6 +955,27 @@ projects:
      inputs: [{itemId: ItemRobots, totes: 6}, {itemId: ItemElectronics, totes: 1}]}
   - {projectId: ProjectRobotics5, teachesSkill: SkillRobotics, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, facility: RobotFactory, capability: 0.5,
      inputs: [{itemId: ItemRobots, totes: 8}, {itemId: ItemRackServers, totes: 1}]}
+  # Nuclear and fusion engineering (L31e), ranked at the plants they are for.
+  - {projectId: ProjectNuclearEngineering1, teachesSkill: SkillNuclearEngineering, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemMachinery, totes: 4}]}
+  - {projectId: ProjectNuclearEngineering2, teachesSkill: SkillNuclearEngineering, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectNuclearEngineering3, teachesSkill: SkillNuclearEngineering, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemReactorComponents, totes: 2}]}
+  - {projectId: ProjectNuclearEngineering4, teachesSkill: SkillNuclearEngineering, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemReactorComponents, totes: 3}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectNuclearEngineering5, teachesSkill: SkillNuclearEngineering, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemReactorComponents, totes: 4}, {itemId: ItemRobots, totes: 8}]}
+  - {projectId: ProjectFusionEngineering1, teachesSkill: SkillFusionEngineering, rank: 1, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemMachinery, totes: 8}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectFusionEngineering2, teachesSkill: SkillFusionEngineering, rank: 2, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemReactorComponents, totes: 2}, {itemId: ItemElectronics, totes: 1}]}
+  - {projectId: ProjectFusionEngineering3, teachesSkill: SkillFusionEngineering, rank: 3, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+     inputs: [{itemId: ItemSuperconductorTape, totes: 1}]}
+  - {projectId: ProjectFusionEngineering4, teachesSkill: SkillFusionEngineering, rank: 4, workDays: 2, priorityPremium: 1, lotCredits: 45000, capability: 0.75,
+     inputs: [{itemId: ItemSuperconductorTape, totes: 1}, {itemId: ItemRackServers, totes: 1}]}
+  - {projectId: ProjectFusionEngineering5, teachesSkill: SkillFusionEngineering, rank: 5, workDays: 2, priorityPremium: 1, lotCredits: 45000, capability: 0.75,
+     inputs: [{itemId: ItemFusionCores, totes: 1}, {itemId: ItemRobots, totes: 8}]}
 
 # A region's ranks (D-139). Keeping one up uses its project's inputs again over upkeepDays, less what is
 # recycled of the metals, bought by the region's employer at up to upkeepMarkup times the going ask. Unpaid,
@@ -995,10 +1045,22 @@ ranks:
     # same fuel each, a server farm's compute for the same power, servers and cooling.
     - skillId: SkillPowerGeneration
       outputPerRank: 0.1
-      facilities: [{kind: CoalPlant}, {kind: GasPlant}, {kind: SolarFarm}]
+      facilities: [{kind: CoalPlant}, {kind: GasPlant}, {kind: SolarFarm}, {kind: WindFarm}]
+    - skillId: SkillNuclearEngineering
+      outputPerRank: 0.1
+      facilities: [{kind: NuclearPlant}]
+    - skillId: SkillFusionEngineering
+      outputPerRank: 0.1
+      facilities: [{kind: FusionPlant}]
     - skillId: SkillElectricalEngineering
       outputPerRank: 0.1
-      items: [{itemId: ItemTurbines}, {itemId: ItemDataCentreCooling}]
+      items:
+        - itemId: ItemTurbines
+        - itemId: ItemDataCentreCooling
+        - itemId: ItemTransformers
+        - itemId: ItemWindTurbines
+        - itemId: ItemReactorComponents
+        - itemId: ItemFusionCores
     - skillId: SkillChipFabrication
       outputPerRank: 0.1
       items: [{itemId: ItemLogicChips}, {itemId: ItemHighBandwidthMemory}, {itemId: ItemProcessors}]
@@ -1011,6 +1073,9 @@ ranks:
         - itemId: ItemCircuitBoards
         - itemId: ItemRackServers
         - itemId: ItemAiServerRacks
+        - itemId: ItemPowerElectronics
+        - itemId: ItemSolarPanels
+        - itemId: ItemSuperconductorTape
     - skillId: SkillDataCentreOperation
       outputPerRank: 0.1
       facilities: [{kind: ServerFarm}]
@@ -1120,7 +1185,52 @@ recipes:
     inputs: [{itemId: ItemProcessors, totes: 1}, {itemId: ItemCircuitBoards, totes: 1}, {itemId: ItemDataCentreCooling, totes: 1}]
     outputs: [{itemId: ItemAiServerRacks, totes: 6}]
     facility: ElectronicsFactory
-  # Worked nowhere yet: no scenario makes crude oil, lithium or cobalt.
+  # What the later power plants are built of, and nuclear fuel (L31e).
+  - recipeId: RecipeReactorFuel
+    inputs: [{itemId: ItemUranium, totes: 1}]
+    outputs: [{itemId: ItemReactorFuel, totes: 4}]
+    facility: ChemicalPlant
+    drawTimes: 2
+  - recipeId: RecipeNeodymium
+    inputs: [{itemId: ItemRareEarthOre, totes: 10}]
+    outputs: [{itemId: ItemNeodymium, totes: 1}]
+    facility: ChemicalPlant
+    drawTimes: 2
+  - recipeId: RecipeTransformers
+    inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemCopperWire, totes: 1}]
+    outputs: [{itemId: ItemTransformers, totes: 9}]
+    facility: TurbineWorks
+  - recipeId: RecipeHighVoltageCable
+    inputs: [{itemId: ItemCopperWire, totes: 1}]
+    outputs: [{itemId: ItemHighVoltageCable, totes: 9}]
+    facility: Smelter
+  - recipeId: RecipeReactorComponents
+    inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemTitanium, totes: 5}]
+    outputs: [{itemId: ItemReactorComponents, totes: 1}]
+    facility: TurbineWorks
+  - recipeId: RecipeWindTurbines
+    inputs: [{itemId: ItemNeodymium, totes: 1}, {itemId: ItemSteel, totes: 40}]
+    outputs: [{itemId: ItemWindTurbines, totes: 300}]
+    facility: TurbineWorks
+  - recipeId: RecipePowerElectronics
+    inputs: [{itemId: ItemGallium, totes: 1}, {itemId: ItemCircuitBoards, totes: 1}]
+    outputs: [{itemId: ItemPowerElectronics, totes: 12}]
+    facility: ElectronicsFactory
+  - recipeId: RecipeSolarPanels
+    inputs: [{itemId: ItemSiliconWafers, totes: 1}]
+    outputs: [{itemId: ItemSolarPanels, totes: 150}]
+    facility: ElectronicsFactory
+  - recipeId: RecipeSuperconductorTape
+    inputs: [{itemId: ItemRareEarthOre, totes: 5}, {itemId: ItemCopperWire, totes: 1}]
+    outputs: [{itemId: ItemSuperconductorTape, totes: 1}]
+    facility: ElectronicsFactory
+    skillId: SkillSuperconductors
+  - recipeId: RecipeFusionCores
+    inputs: [{itemId: ItemSuperconductorTape, totes: 1}, {itemId: ItemSteel, totes: 10}]
+    outputs: [{itemId: ItemFusionCores, totes: 1}]
+    facility: TurbineWorks
+    skillId: SkillFusionPower
+  # Worked nowhere yet: no scenario makes crude oil.
   - recipeId: RecipeDiesel
     inputs: [{itemId: ItemCrudeOil, totes: 10}]
     outputs: [{itemId: ItemDiesel, totes: 10}]

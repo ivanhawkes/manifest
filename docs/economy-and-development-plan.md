@@ -374,9 +374,7 @@ neodymium, lithium, cobalt and graphite. Prices follow supply and demand
 
 **Open**
 
-- The price from real-world quotes, unit and density of each good [L31c](kanban/03-done/economy/p5-ft-l31c-industry-at-its-own-facilities.md)
-  and [L31d](kanban/03-done/economy/p5-ft-l31d-compute-and-ai-capability.md) did not add.
-- The capacity and fuel use of the plants [L31a](kanban/03-done/economy/p5-ft-l31a-a-regions-power.md) did not build ([D-196](decision-ledger.md#d-196)).
+- The goods' prices are estimates, not quotes ([content](content.md)).
 
 ## L32 Cases for high-value goods
 

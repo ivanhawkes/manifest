@@ -80,6 +80,7 @@ struct Plan
 	double megawatts{0.0};
 	std::string fuelItem;
 	double fuelTotes{0.0};
+	bool stores{false};
 
 	// Whether it is worked again once done, for another power plant or server farm.
 	bool repeats{false};
@@ -126,7 +127,7 @@ struct Rules
 	double buildPlantAt{1.0};
 
 	Content::ComputeTuning compute;
-	Content::RanksTuning ranks;
+	const Content::TuningDefinition *pTuning{nullptr};
 
 	// In the scenario's order.
 	std::vector<Area> areas;
@@ -1153,8 +1154,8 @@ std::optional<std::int64_t> Offered(
 // The project of the power plant the AI builds a region next (L31a), empty for none: once it draws
 // power.buildAt of what its plants can make, or has none and knows a plant's skills; of those it could
 // work today with goods, and fuel, some venue makes, and whose fuel its first venue trades, the one
-// that costs least a megawatt in the goods it would tender for and power.fuelDays of its fuel, and of
-// equals the first by project ID.
+// that costs least a megawatt (storage only while its other plants make more than it keeps) in the
+// goods it would tender for and power.fuelDays of its fuel, and of equals the first by project ID.
 std::string PlantNeeded(
     SimWorld &world, const Rules &rules, const Area &area, const World::Knowledge &knowledge)
 {
@@ -1164,12 +1165,14 @@ std::string PlantNeeded(
 	if (area.venues.empty() ||
 	    (pGrid != nullptr && pGrid->drawn < rules.buildPlantAt * pGrid->capacity))
 		return {};
+	const double unstored = Trade::Unstored(
+	    world.Registry().get<const World::Facilities>(region), knowledge, *rules.pTuning);
 	std::string cheapest;
 	double least = std::numeric_limits<double>::infinity();
 	for (const auto &[projectId, plan] : rules.plans)
 	{
 		if (plan.megawatts <= 0.0 || !plan.supplied || !Known(plan, knowledge) ||
-		    !Operational(plan, world.Registry(), region))
+		    !Operational(plan, world.Registry(), region) || (plan.stores && unstored < plan.megawatts))
 			continue;
 		const std::string &venueId = area.venues.front();
 		const auto credits = [](const std::optional<std::int64_t> &offered)
@@ -1252,7 +1255,7 @@ std::string DataCentreNeeded(
 		wanted = Content::FacilityKind::ServerFarm;
 		const auto farms = std::ranges::count(facilities.facilities, wanted, &World::Facility::kind);
 		if (static_cast<double>(farms) * rules.compute.farmCompute *
-		        Trade::FacilityRate(knowledge, wanted, rules.ranks) >=
+		        Trade::FacilityRate(knowledge, wanted, rules.pTuning->ranks) >=
 		    Trade::WantedCompute(registry.get<const World::Region>(region).population, rules.compute))
 			return {};
 	}
@@ -1577,7 +1580,7 @@ Rules MakeRules(
 	rules.publicFrom = periods.daySteps * content.tuning.ports.publicAfterDays;
 	rules.buildPlantAt = content.tuning.power.buildAt;
 	rules.compute = content.tuning.compute;
-	rules.ranks = content.tuning.ranks;
+	rules.pTuning = &content.tuning;
 	std::set<std::string, std::less<>> made;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 		for (const Content::MarketEntry &entry : venue.market)
@@ -1613,6 +1616,7 @@ Rules MakeRules(
 		{
 			plan.megawatts = plant->megawatts;
 			plan.fuelItem = plant->fuelItem;
+			plan.stores = plant->stores;
 			plan.fuelTotes = plant->fuelTotesPerMegawattDay * content.tuning.power.fuelDays;
 			plan.supplied =
 			    plan.supplied && (plant->fuelItem.empty() || made.contains(plant->fuelItem));

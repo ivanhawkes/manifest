@@ -317,7 +317,9 @@ square metre, tools 15, machinery 30,000, lenses 150, gunpowder 25 a kilogram, p
 radios 400, silicon wafers 120, logic chips 2, lithography tools 1.5 million a tonne, AI accelerators 25,000, small arms 600, medicinal herbs 12 a
 kilogram, liquid hydrogen 6 a kilogram, helium-3 18.6 million a kilogram, a habitat module 50
 million, diesel 900 a tonne, tobacco 5 a kilogram, clay 150 a tonne, vaccines 10 a dose, mining
-drills and robots 50,000, satellites 5 million, reactor fuel assemblies 1.5 million, water ice
+drills and robots 50,000, satellites 5 million, reactor fuel 3,300 a kilogram (an assembly of 450 at 1.5 million), transformers 20,000,
+high-voltage cable 15,000, wind turbines 10,000, reactor components 100,000, fusion cores 500,000 and rare-earth ore
+12,000 a tonne, gallium 600 and superconductor tape 1,200 a kilogram, power electronics 6,000 a cabinet, water ice
 1,000 a tonne, heavy weapons 250,000, media 20, and passengers, prisoners and tourists 1,000,
 2,000 and 3,000 a person. Drinking water is 8 a kilolitre, 0.75 credits a tote of 0.09375 kL
 ([D-093](decision-ledger.md#d-093)). Goods added later (the legumes, the torch's fuels) give their

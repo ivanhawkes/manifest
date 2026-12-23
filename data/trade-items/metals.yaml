@@ -258,4 +258,16 @@ item-base:
       unitType: Tonne
       density: 8.96
       packFactor: 0.6
+
+  - item:
+      itemId: ItemGallium
+      categoryId: CategoryMetals
+      ageId: AgeInformation
+      displayName: Gallium
+      description: Gallium metal of high purity, in padded bottles
+      unitsPerCubicMetre: 295
+      basePrice: 600
+      unitType: Kilogram
+      density: 5.9
+      packFactor: 0.05
 ...

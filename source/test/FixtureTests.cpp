@@ -3294,6 +3294,93 @@ TEST_CASE("Straumfjordr ranks the skills of the industry it has, and makes more 
 }
 
 
+// L31e's later plants (docs/economy.md#power) in the stargates world: Straumfjordr, knowing nuclear
+// fission and left one gas plant of its three, builds a nuclear plant, the cheapest a megawatt, and
+// burns reactor fuel in it before any gas.
+TEST_CASE("Straumfjordr, short of power, builds a nuclear plant and burns reactor fuel in it")
+{
+	using Manifest::Content::FacilityKind;
+	constexpr std::string_view kStraumfjordr = "RegionNereidaStraumfjordr";
+	constexpr std::string_view kHighport = "VenueStraumfjordr";
+	constexpr std::string_view kPlant = "ProjectNuclearPlant";
+	constexpr std::string_view kFuel = "ItemReactorFuel";
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {}, "stargates"};
+	entt::registry &registry = hosted.world.Registry();
+	const World::Identities &identities = hosted.services.identities;
+	const entt::entity region = identities.Find(Kind::Region, std::string{kStraumfjordr});
+
+	// Fixture bootstrap: the technology, and the plants it has left, by hand.
+	auto &skills = registry.get<World::Knowledge>(region).skills;
+	skills.push_back({"SkillNuclearFission", 1});
+	std::ranges::sort(skills, {}, &World::SkillRank::skillId);
+	auto &facilities = registry.get<World::Facilities>(region).facilities;
+	const auto gas = std::ranges::find(facilities, FacilityKind::GasPlant, &World::Facility::kind);
+	REQUIRE(gas != facilities.end());
+	facilities.erase(gas, gas + 2);
+
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	ForwardTo(hosted, hosted.world.Clock().Step() + day);
+	const entt::entity project =
+	    identities.Find(Kind::Project, World::ProjectId(kStraumfjordr, kPlant));
+	REQUIRE(project != entt::null);
+
+	// Its goods by hand, for the ships that would bring them.
+	const Manifest::Content::ProjectDefinition &definition = *std::ranges::find(
+	    hosted.services.fleet.Content().tuning.projects, kPlant,
+	    &Manifest::Content::ProjectDefinition::projectId);
+	auto &holdings = registry.get<World::Stock>(project).holdings;
+	holdings.clear();
+	for (const Manifest::Content::ItemTotes &input : definition.inputs)
+		holdings.push_back({std::string{kHighport}, input.itemId, input.totes, 0});
+	std::ranges::sort(holdings, {}, &World::Holding::itemId);
+	ForwardTo(hosted, hosted.world.Clock().Step() + (definition.workDays + 1) * day + 1);
+	REQUIRE(
+	    World::Operational(registry.get<const World::Facilities>(region), FacilityKind::NuclearPlant));
+
+	const auto &grid = registry.get<const World::Grid>(region);
+	CHECK(grid.capacity >= 40.0 + 15.0);
+	CHECK(grid.made == doctest::Approx(grid.drawn));
+	const auto fuel = [&]
+	{
+		std::uint64_t totes = 0;
+		for (const auto &[entity, stock] : registry.view<const World::Stock>().each())
+			for (const World::Holding &holding : stock.holdings)
+				if (holding.venueId == kHighport && holding.itemId == kFuel)
+					totes += holding.available + holding.reserved;
+		return totes;
+	};
+	const std::uint64_t held = fuel();
+	ForwardTo(hosted, hosted.world.Clock().Step() + 8 * day);
+	CHECK(fuel() < held);
+}
+
+
+// Storage keeps what the wind makes, up to as much again (L31e).
+TEST_CASE("A grid battery makes no more than the wind and sun it keeps")
+{
+	using Manifest::Content::FacilityKind;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {}, "stargates"};
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity region =
+	    hosted.services.identities.Find(Kind::Region, std::string{"RegionNereidaStraumfjordr"});
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const auto capacity = [&](std::vector<FacilityKind> kinds)
+	{
+		// Fixture bootstrap: the region's plants, by hand.
+		auto &facilities = registry.get<World::Facilities>(region).facilities;
+		facilities.clear();
+		for (const FacilityKind kind : kinds)
+			facilities.push_back({std::format("Facility{}", facilities.size()), kind, true});
+		ForwardTo(hosted, hosted.world.Clock().Step() + day);
+		return registry.get<const World::Grid>(region).capacity;
+	};
+	using enum FacilityKind;
+	CHECK(capacity({WindFarm, GridBattery}) == doctest::Approx(8.0));
+	CHECK(capacity({SolarFarm, GridBattery}) == doctest::Approx(4.0));
+	CHECK(capacity({GasPlant, GridBattery}) == doctest::Approx(15.0));
+}
+
+
 // L31d's compute (docs/economy.md#compute): Glaukos East knows machine learning and has a chip fab, and
 // goes no further into the AI Age, advanced lithography, until it has the compute. Its governor builds
 // the lab and the server farm that takes, with no player; its AI capability climbs, and it learns it.

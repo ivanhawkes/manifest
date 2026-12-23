@@ -29,6 +29,11 @@ skills:
   - skillId: SkillElectronicsAssembly
   - skillId: SkillDataCentreOperation
   - skillId: SkillRobotics
+  - skillId: SkillNuclearFission
+  - skillId: SkillSuperconductors
+  - skillId: SkillFusionPower
+  - skillId: SkillNuclearEngineering
+  - skillId: SkillFusionEngineering
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction
@@ -286,6 +291,15 @@ items:
   - itemId: ItemAntibiotics
   - itemId: ItemPlastics
   - itemId: ItemReactorFuel
+  - itemId: ItemTransformers
+  - itemId: ItemReactorComponents
+  - itemId: ItemWindTurbines
+  - itemId: ItemFusionCores
+  - itemId: ItemPowerElectronics
+  - itemId: ItemHighVoltageCable
+  - itemId: ItemSuperconductorTape
+  - itemId: ItemGallium
+  - itemId: ItemRareEarthOre
   - itemId: ItemPolysilicon
   - itemId: ItemSolarPanels
   - itemId: ItemVaccines

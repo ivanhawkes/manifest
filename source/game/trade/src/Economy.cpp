@@ -68,6 +68,21 @@ double FacilityRate(
 }
 
 
+double Unstored(
+    const World::Facilities &facilities, const World::Knowledge &knowledge,
+    const Content::TuningDefinition &tuning)
+{
+	double megawatts = 0.0;
+	for (const Content::PowerPlant &plant : tuning.power.plants)
+		if (plant.fuelItem.empty())
+			megawatts += (plant.stores ? -1.0 : 1.0) * plant.megawatts *
+			             static_cast<double>(std::ranges::count(
+			                 facilities.facilities, *plant.kind, &World::Facility::kind)) *
+			             FacilityRate(knowledge, *plant.kind, tuning.ranks);
+	return megawatts;
+}
+
+
 double WantedCompute(double population, const Content::ComputeTuning &tuning)
 {
 	return population / 1'000.0 * tuning.computePerThousand;

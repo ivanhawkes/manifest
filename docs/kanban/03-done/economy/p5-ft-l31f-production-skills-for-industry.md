@@ -30,9 +30,11 @@ that a region without a chip fab does not learn chip fabrication.
 
 **Decided** ([D-199](../../../decision-ledger.md#d-199)), all best guesses: a tenth a rank, the goods, and the AI capability the last ranks take.
 
-**Left to other steps:** nuclear and fusion engineering, to [L31e](../../01-to-do/economy/p5-ft-l31e-the-later-power-plants.md) with their plants.
+**Left to other steps:** nuclear and fusion engineering, to [L31e](p5-ft-l31e-the-later-power-plants.md) with their plants.
 
 **Exit criterion met:** in `stargates`, given its chip fab and the goods by hand for the ships that would bring them, Straumfjordr's governor
 ranks chip fabrication and its chips are worked a tenth faster. In `fixture_power`'s other new case a region with a
 coal plant builds the fab with no player, learns chip fabrication only once it stands, and then power generation, its plant making
-more. No `stargates` run with traders has gone on until the fab was built.
+more. In ten days of `manifest-traders` on `stargates`, with 15 established ships, electrical engineering's
+first rank was learned at Fensalir and Nidaros and electronics assembly's at Uppsalir, and to day six the world fared as before the skills: health 98.4 against 98.1,
+happiness 84.6 in both. Straumfjordr had 63 totes of its fab's goods by then, so the fab was not yet built.

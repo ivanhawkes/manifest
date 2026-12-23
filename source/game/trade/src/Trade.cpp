@@ -3728,10 +3728,12 @@ void Power(SimWorld &world, const Rules &rules)
 			const auto standing = std::ranges::count_if(
 			    facilities, [&](const World::Facility &facility)
 			    { return facility.kind == plant.kind && facility.operational; });
-			const double most = plant.megawatts * static_cast<double>(standing) *
-			                    FacilityRate(
-			                        registry.get<const World::Knowledge>(region), *plant.kind,
-			                        rules.pContent->tuning.ranks);
+			double most = plant.megawatts * static_cast<double>(standing) *
+			              FacilityRate(
+			                  registry.get<const World::Knowledge>(region), *plant.kind,
+			                  rules.pContent->tuning.ranks);
+			if (plant.stores)
+				most = std::min(most, grid.capacity);
 			grid.capacity += most;
 			const double asked = std::min(most, grid.drawn - grid.made);
 			if (asked <= 0.0)

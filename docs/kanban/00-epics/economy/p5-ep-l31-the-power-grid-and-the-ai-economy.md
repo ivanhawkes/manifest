@@ -4,7 +4,7 @@ description: 'A region''s power balance and its compute'
 date: '2026-11-25'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-24'
     due: null
     dependencies: null
     references: null
@@ -29,5 +29,5 @@ plan](../../../economy-and-development-plan.md#l31-the-power-grid-compute-and-th
 - [x] [Power in the stargates world](../../03-done/economy/p5-ft-l31b-power-in-the-stargates-world.md)
 - [x] [Industry at its own facilities](../../03-done/economy/p5-ft-l31c-industry-at-its-own-facilities.md)
 - [x] [Compute and AI capability](../../03-done/economy/p5-ft-l31d-compute-and-ai-capability.md)
-- [ ] [The later power plants](../../01-to-do/economy/p5-ft-l31e-the-later-power-plants.md)
+- [x] [The later power plants](../../03-done/economy/p5-ft-l31e-the-later-power-plants.md)
 - [x] [Production skills for industry](../../03-done/economy/p5-ft-l31f-production-skills-for-industry.md)

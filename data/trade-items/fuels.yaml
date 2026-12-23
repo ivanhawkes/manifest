@@ -178,10 +178,10 @@ item-base:
       categoryId: CategoryFuels
       ageId: AgePost-industrial
       displayName: Reactor Fuel
-      description: Enriched uranium fuel assemblies
-      unitsPerCubicMetre: 2
-      basePrice: 1500000
-      unitType: Unit
+      description: Enriched uranium fuel assemblies, by the kilogram, in shielded casks
+      unitsPerCubicMetre: 40
+      basePrice: 3300
+      unitType: Kilogram
       density: 10.4
-      packFactor: 0.125
+      packFactor: 0.00385
 ...

@@ -117,4 +117,16 @@ item-base:
       unitType: Tonne
       density: 2.65
       packFactor: 0.55
+
+  - item:
+      itemId: ItemRareEarthOre
+      categoryId: CategoryMinerals
+      ageId: AgePost-industrial
+      displayName: Rare-earth Ore
+      description: Rare-earth ore, dressed to a concentrate of the magnet metals
+      unitsPerCubicMetre: 2
+      basePrice: 12000
+      unitType: Tonne
+      density: 5.0
+      packFactor: 0.4
 ...

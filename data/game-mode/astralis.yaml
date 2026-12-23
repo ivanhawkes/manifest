@@ -16,6 +16,11 @@ skills:
   - skillId: SkillElectronicsAssembly
   - skillId: SkillDataCentreOperation
   - skillId: SkillRobotics
+  - skillId: SkillNuclearFission
+  - skillId: SkillSuperconductors
+  - skillId: SkillFusionPower
+  - skillId: SkillNuclearEngineering
+  - skillId: SkillFusionEngineering
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction

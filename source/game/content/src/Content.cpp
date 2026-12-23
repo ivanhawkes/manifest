@@ -1090,8 +1090,13 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    "needs watts not below 0, unpoweredWork in (0, 1], poweredWork in [1, 10], happiness in "
 		    "[0, 100], buildAt in [0, 1] and fuelDays not below 0");
 		std::set<FacilityKind> plantKinds;
+		bool fuelled = false;
 		for (const PowerPlant &plant : power.plants)
 		{
+			fuelled = fuelled || !plant.fuelItem.empty();
+			checker.Require(
+			    !plant.stores || !fuelled, "power.plants",
+			    "one that stores must burn no fuel and come before every one that does");
 			checker.Require(
 			    plant.kind && plantKinds.insert(*plant.kind).second && FinitePositive(plant.megawatts),
 			    "power.plants", "each needs a kind of its own and megawatts above 0");
