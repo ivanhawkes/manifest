@@ -40,7 +40,9 @@ ship.
 choose the nuclear plant, and, its goods given by hand, builds it and burns reactor fuel. In `manifest-traders`, with
 one of its gas plants made nuclear by hand, a trader bought four totes of fuel at Jotunheimr for it on the first day, and it had all the power it
 drew at each of four days' ends. As shipped, over four days the world fared as without the plants: 18,685 totes hauled against
-19,044, health 98.6 against 98.7, happiness 87.5 against 87.6.
+19,044, health 98.6 against 98.7, happiness 87.5 against 87.6. By day six it had fallen a little behind: 30,258 totes against 33,315 and
+seven of 22 regions short against two, with health 98.1 against 98.4 and happiness 84.5 against 84.6. The new goods may be taking
+ships from food, or it may be chance, as it is one run of each: to check when balancing.
 
 **Not seen:** a region learning fission or fusion with no help, which takes longer than any run so far; and no trader bought wind
 turbines, solar panels or batteries in those four days, as no region builds what takes them.
