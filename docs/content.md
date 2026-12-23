@@ -307,11 +307,14 @@ The quotes of 2026-11-19, the latest each source had published:
 | Preserved meat and fish | 7114 a tonne | Argentine frozen beef export average, August |
 | Copper wire | 14500 a tonne | LME copper with a rod and fabrication premium |
 | Batteries, solar panels | 108, 148 each | BNEF pack average of 108 a kilowatt-hour; modules at 0.37 a watt |
+| High-purity quartz | 3000 a tonne | Within the USGS range of 500 to 20,000 by grade, 2026 summary |
+| Polysilicon | 25 a kilogram | SMM electronic grade, 24.69, 18 December 2025 |
+| Photoresist | 150 a litre | A market report's low end for i-line and KrF resists, 150 to 400; not checked against another source |
 
 Goods with no market quote carry estimates of their wholesale value
 ([D-066](decision-ledger.md#d-066), [D-068](decision-ledger.md#d-068)): bricks 0.6, cloth 8 a
 square metre, tools 15, machinery 30,000, lenses 150, gunpowder 25 a kilogram, paper 950 a tonne,
-radios 400, silicon wafers 120, AI accelerators 25,000, small arms 600, medicinal herbs 12 a
+radios 400, silicon wafers 120, logic chips 2, lithography tools 1.5 million a tonne, AI accelerators 25,000, small arms 600, medicinal herbs 12 a
 kilogram, liquid hydrogen 6 a kilogram, helium-3 18.6 million a kilogram, a habitat module 50
 million, diesel 900 a tonne, tobacco 5 a kilogram, clay 150 a tonne, vaccines 10 a dose, mining
 drills and robots 50,000, satellites 5 million, reactor fuel assemblies 1.5 million, water ice

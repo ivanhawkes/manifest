@@ -149,4 +149,16 @@ item-base:
       unitType: Unit
       density: 5.0
       packFactor: 0.03
+
+  - item:
+      itemId: ItemLithographyTools
+      categoryId: CategoryMachinery
+      ageId: AgeInformation
+      displayName: Lithography Tools
+      description: Scanners that print circuits on wafers, crated in parts
+      unitsPerCubicMetre: 0.16
+      basePrice: 1500000
+      unitType: Tonne
+      density: 5.0
+      packFactor: 0.032
 ...

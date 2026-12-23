@@ -644,6 +644,18 @@ TEST_CASE(
 	    .recipes = {"RecipeTest"};
 	locked.StepTo(181);
 	CHECK(locked.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
+
+	// One worked in a facility of its own waits for that to stand (L31c), its inputs not bought.
+	ContentSet milled = recipe(1, false);
+	milled.tuning.recipes.back().facility = Content::FacilityKind::SteelMill;
+	Hosted waiting{std::move(milled)};
+	waiting.StepTo(120);
+	CHECK(waiting.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	waiting.world.Registry()
+	    .get<World::Facilities>(waiting.identities.Find(Kind::Region, std::string{kBriseisCoast}))
+	    .facilities = {{"FacilityMill", Content::FacilityKind::SteelMill, true}};
+	waiting.StepTo(181);
+	CHECK(waiting.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
 }
 
 

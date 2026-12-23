@@ -822,14 +822,26 @@ enum class FacilityKind
 	// Power plants, each a power.plants entry (L31a).
 	CoalPlant,
 	GasPlant,
-	SolarFarm
+	SolarFarm,
+
+	// Industry's own, each what some recipe is worked in (L31c).
+	Smelter,
+	SteelMill,
+	ChemicalPlant,
+	Refinery,
+	PolysiliconPlant,
+	ChipFab,
+	ElectronicsFactory,
+	BatteryFactory,
+	TurbineWorks,
+	RobotFactory
 };
 
-inline constexpr std::size_t kFacilityKindCount = 4;
+inline constexpr std::size_t kFacilityKindCount = 14;
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
 // days of work, unlocking its recipe, teaching its skill, building the region's public port on its
-// port site (L85) or building it a power plant (L31a), one of the four (D-110).
+// port site (L85) or building it a facility (L31a, L31c), one of the four (D-110).
 struct ProjectDefinition
 {
 	std::string projectId;
@@ -847,8 +859,9 @@ struct ProjectDefinition
 	std::string teachesSkill;
 	bool buildsPort{false};
 
-	// The kind of plant it builds, another each time it is worked.
-	std::optional<FacilityKind> buildsPlant;
+	// The kind of facility it builds: a power plant, another each time it is worked, or one of
+	// industry's, once.
+	std::optional<FacilityKind> builds;
 
 	// The rank it raises its skill to, from the one below (L79).
 	int rank{1};
@@ -895,6 +908,11 @@ struct RecipeDefinition
 	std::string recipeId;
 	std::vector<ItemTotes> inputs;
 	std::vector<ItemTotes> outputs;
+
+	// What its region must have operational to work it (L31c), none for one worked anywhere; and the
+	// power it draws, in times what other industry paying its wages does.
+	std::optional<FacilityKind> facility{};
+	double drawTimes{1.0};
 };
 
 // A step of what a sick planet fines an override (D-136): with its sickest region's health below

@@ -2329,17 +2329,22 @@ std::vector<Content::ItemTotes> InputsOf(const Row &row, const World::Batch &bat
 }
 
 
-// Whether the region may work the row: its recipe unlocked there, and the facility that takes standing.
+// Whether the region may work the row: its recipe unlocked there, and the facility that takes and its
+// own (L31c) standing.
 bool Workable(
     const entt::registry &registry, const Rules &rules, const std::string &regionId, const Row &row)
 {
-	if (row.pUnlock == nullptr)
+	if (row.pRecipe == nullptr || (row.pUnlock == nullptr && !row.pRecipe->facility))
 		return true;
 	const entt::entity region = rules.identities.Require(Kind::Region, regionId);
-	return std::ranges::binary_search(
-	           registry.get<const World::Knowledge>(region).recipes, row.pRecipe->recipeId) &&
-	       (!row.pUnlock->facility ||
-	        World::Operational(registry.get<const World::Facilities>(region), *row.pUnlock->facility));
+	const auto &facilities = registry.get<const World::Facilities>(region);
+	const auto standing = [&](const std::optional<Content::FacilityKind> &kind)
+	{ return !kind || World::Operational(facilities, *kind); };
+	return standing(row.pRecipe->facility) &&
+	       (row.pUnlock == nullptr ||
+	        (std::ranges::binary_search(
+	             registry.get<const World::Knowledge>(region).recipes, row.pRecipe->recipeId) &&
+	         standing(row.pUnlock->facility)));
 }
 
 
@@ -3625,7 +3630,8 @@ constexpr double kWattsPerMegawatt = 1e6;
 
 
 // The megawatts a region's industry draws (L31a): power.industryWattsPerCredit for each credit of a
-// day's normal wages its batches under way pay, as its ranks have it work; none while it strikes.
+// day's normal wages its batches under way pay, as its ranks have it work, times what its recipe draws
+// (L31c); none while it strikes.
 double IndustryDraw(const SimWorld &world, const Rules &rules, const Economy &economy)
 {
 	const entt::registry &registry = world.Registry();
@@ -3641,7 +3647,8 @@ double IndustryDraw(const SimWorld &world, const Rules &rules, const Economy &ec
 		                       production.batches, [&](const World::Batch &batch)
 		                       { return batch.venueId == row.venueId && batch.itemId == row.itemId; }))
 			wagesPerDay += static_cast<double>(row.planned->wages) * kSecondsPerDay /
-			               row.planned->duration * RankRate(rules, knowledge, row);
+			               row.planned->duration * RankRate(rules, knowledge, row) *
+			               (row.pRecipe == nullptr ? 1.0 : row.pRecipe->drawTimes);
 	return rules.pContent->tuning.power.industryWattsPerCredit * wagesPerDay / kWattsPerMegawatt;
 }
 

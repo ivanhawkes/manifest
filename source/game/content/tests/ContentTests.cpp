@@ -430,7 +430,7 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "workDays: 3";
 	constexpr std::string_view kOneOfFour =
 	    "'ProjectSmeltersGuild' must unlock a recipe, teach a skill, build a port or build a "
-	    "plant, one of the four";
+	    "facility, one of the four";
 	CheckRefused(
 	    balance,
 	    "version: 1\npower: {plants: [{kind: CoalPlant, megawatts: 10, fuelItem: ItemNone, "
@@ -441,7 +441,12 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "each needs a kind of its own and megawatts above 0");
 	CheckRefused(
 	    balance, "version: 1\npower: {plants: [{kind: SolarFarm, megawatts: 1}]}\n",
-	    "'ProjectCoalPlant' builds a plant power.plants does not give");
+	    "'ProjectCoalPlant' builds what is no power plant and no recipe is worked in");
+	CheckRefused(
+	    balance,
+	    "version: 1\nrecipes: [{recipeId: RecipeBronze, inputs: [{itemId: ItemCopper, totes: 1}], "
+	    "outputs: [{itemId: ItemBronze, totes: 1}], drawTimes: -1}]\n",
+	    "'RecipeBronze' drawTimes must be 0 or above");
 	CheckRefused(balance, "version: 1\npower: {unpoweredWork: 0}\n", "unpoweredWork in (0, 1]");
 	CheckRefused(balance, std::format("version: 1\nprojects: [{}}}]\n", guild), kOneOfFour);
 	CheckRefused(

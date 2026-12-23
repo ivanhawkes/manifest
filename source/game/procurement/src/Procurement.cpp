@@ -62,15 +62,15 @@ struct Plan
 	std::optional<Content::FacilityKind> facility;
 
 	// What it gives its region once done: a recipe, a skill at its rank, its public port (L85) or a
-	// power plant (L31a).
+	// facility (L31a, L31c).
 	std::string recipeId;
 	std::string skillId;
 	int rank{1};
 	bool port{false};
-	std::optional<Content::FacilityKind> plant;
+	std::optional<Content::FacilityKind> builds;
 
-	// The most megawatts its plant makes, and the fuel, if any, and the totes of it a megawatt burns in
-	// power.fuelDays.
+	// The most megawatts it makes when a power plant, 0 for another facility, and the fuel, if any, and
+	// the totes of it a megawatt burns in power.fuelDays.
 	double megawatts{0.0};
 	std::string fuelItem;
 	double fuelTotes{0.0};
@@ -91,6 +91,9 @@ struct Area
 	std::string regionId;
 	std::vector<std::string> venues;
 	std::string site;
+
+	// What the recipes its venues' markets have it make are worked in (L31c), each once.
+	std::set<Content::FacilityKind> industry;
 };
 
 struct Rules
@@ -210,7 +213,7 @@ void Learn(World::Knowledge &knowledge, const Plan &plan)
 }
 
 
-// Adds the plant the project built to its region's facilities, operational, named by the project and
+// Adds the facility the project built to its region's facilities, operational, named by the project and
 // how many of the kind stand.
 void Build(World::Facilities &facilities, const World::Project &project, Content::FacilityKind kind)
 {
@@ -298,8 +301,8 @@ void Work(SimWorld &world, const Rules &rules)
 			continue;
 		project.phase = ProjectPhase::Done;
 		Learn(registry.get<World::Knowledge>(region.entity), plan);
-		if (plan.plant)
-			Build(registry.get<World::Facilities>(region.entity), project, *plan.plant);
+		if (plan.builds)
+			Build(registry.get<World::Facilities>(region.entity), project, *plan.builds);
 		Advance(registry, project.regionId);
 	}
 }
@@ -985,21 +988,23 @@ Result Cancels(SimWorld &world, const Rules &rules, const Actor &actor, const Ca
 
 
 // Puts the tuning project at the back of the region's queue: AlreadyQueued for one queued, under way or
-// done there, or whose rank the region knows. One that builds a power plant is worked again once done.
+// done there, whose rank the region knows or whose facility of industry it has. One that builds a power
+// plant is worked again once done.
 Result Enqueue(
     entt::registry &registry, const Rules &rules, const std::string &regionId,
     const std::string &projectId)
 {
+	const Plan &plan = rules.plans.at(projectId);
 	const std::string id = World::ProjectId(regionId, projectId);
 	entt::entity entity = rules.pIdentities->Find(Kind::Project, id);
 	if (entity != entt::null)
 		if (const ProjectPhase phase = registry.get<const World::Project>(entity).phase;
-		    phase != ProjectPhase::Cancelled &&
-		    (phase != ProjectPhase::Done || !rules.plans.at(projectId).plant))
+		    phase != ProjectPhase::Cancelled && (phase != ProjectPhase::Done || plan.megawatts <= 0.0))
 			return Result::AlreadyQueued;
-	if (Taught(
-	        rules.plans.at(projectId),
-	        registry.get<const World::Knowledge>(rules.pIdentities->Require(Kind::Region, regionId))))
+	const entt::entity region = rules.pIdentities->Require(Kind::Region, regionId);
+	if (Taught(plan, registry.get<const World::Knowledge>(region)) ||
+	    (plan.builds && plan.megawatts <= 0.0 &&
+	     World::Operational(registry.get<const World::Facilities>(region), *plan.builds)))
 		return Result::AlreadyQueued;
 	std::uint64_t last = 0;
 	for (const auto [other, project] : registry.view<const World::Project>().each())
@@ -1117,7 +1122,8 @@ std::string PlantNeeded(
 	double least = std::numeric_limits<double>::infinity();
 	for (const auto &[projectId, plan] : rules.plans)
 	{
-		if (!plan.plant || !plan.supplied || !Known(plan, knowledge) || !Operational(plan, facilities))
+		if (plan.megawatts <= 0.0 || !plan.supplied || !Known(plan, knowledge) ||
+		    !Operational(plan, facilities))
 			continue;
 		const std::string &venueId = area.venues.front();
 		const auto credits = [](const std::optional<std::int64_t> &offered)
@@ -1146,11 +1152,46 @@ std::string PlantNeeded(
 }
 
 
+// Whether the region's treasury holds what the plan's goods would be tendered for at its first venue.
+bool Affords(SimWorld &world, const Rules &rules, const Area &area, const Plan &plan)
+{
+	std::int64_t cost = 0;
+	for (const Content::ItemTotes &input : plan.inputs)
+	{
+		const std::optional<std::int64_t> offered =
+		    Offered(world, rules, area.venues.front(), input.itemId, input.totes, plan.priorityPremium);
+		if (!offered)
+			return false;
+		cost += *offered;
+	}
+	return world.Registry()
+	           .get<const World::Account>(
+	               rules.pIdentities->Require(Kind::PublicAccount, area.regionId))
+	           .balance >= cost;
+}
+
+
+// The project of the facility the AI builds a region next (L31c), empty for none: the first by project
+// ID that builds what a recipe its markets have it make is worked in, not standing there, whose skills
+// it knows, whose goods some venue makes and which it affords.
+std::string FacilityNeeded(
+    SimWorld &world, const Rules &rules, const Area &area, const World::Knowledge &knowledge,
+    const World::Facilities &facilities)
+{
+	for (const auto &[projectId, plan] : rules.plans)
+		if (plan.builds && area.industry.contains(*plan.builds) &&
+		    !World::Operational(facilities, *plan.builds) && plan.supplied && Known(plan, knowledge) &&
+		    Operational(plan, facilities) && Affords(world, rules, area, plan))
+			return projectId;
+	return {};
+}
+
+
 // A region the AI develops with nothing under way queues the power plant it needs (PlantNeeded), then
-// its public port where its port site is open, from ports.publicAfterDays, and its treasury holds what
-// the port's goods would be tendered for at its first venue (L85); otherwise the lowest rank it does
-// not know (L79), of those it could work today with goods some venue makes; of equals, the first by
-// project ID.
+// the facility its industry does (FacilityNeeded), then its public port where its port site is open,
+// from ports.publicAfterDays, and its treasury holds what the port's goods would be tendered for at its
+// first venue (L85); otherwise the lowest rank it does not know (L79), of those it could work today
+// with goods some venue makes; of equals, the first by project ID.
 void Develop(SimWorld &world, const Rules &rules, const Area &area)
 {
 	entt::registry &registry = world.Registry();
@@ -1167,9 +1208,10 @@ void Develop(SimWorld &world, const Rules &rules, const Area &area)
 	    rules.plans,
 	    [&](const auto &entry)
 	    {
-		    return entry.second.plant && std::ranges::find(
-		                                     facilities.facilities, *entry.second.plant,
-		                                     &World::Facility::kind) != facilities.facilities.end();
+		    return entry.second.megawatts > 0.0 &&
+		           std::ranges::find(
+		               facilities.facilities, *entry.second.builds, &World::Facility::kind) !=
+		               facilities.facilities.end();
 	    });
 	if (planted && !registry.all_of<World::Grid>(region))
 		return;
@@ -1179,24 +1221,18 @@ void Develop(SimWorld &world, const Rules &rules, const Area &area)
 		(void)Enqueue(registry, rules, regionId, plant);
 		return;
 	}
+
+	// Refused where it was built once and has since stopped working: the rest goes on.
+	if (const std::string facility = FacilityNeeded(world, rules, area, knowledge, facilities);
+	    !facility.empty() && Enqueue(registry, rules, regionId, facility) == Result::Succeeded)
+		return;
 	if (!rules.portProjectId.empty() && !area.site.empty() &&
 	    world.Clock().Step() >= rules.publicFrom &&
 	    !registry.all_of<World::Construction>(rules.pIdentities->Require(Kind::Market, area.site)) &&
 	    rules.pIdentities->Find(Kind::Project, World::ProjectId(regionId, rules.portProjectId)) ==
 	        entt::null)
 	{
-		const Plan &port = rules.plans.at(rules.portProjectId);
-		std::optional<std::int64_t> cost = 0;
-		for (const Content::ItemTotes &input : port.inputs)
-			if (const std::optional<std::int64_t> offered = Offered(
-			        world, rules, area.venues.front(), input.itemId, input.totes, port.priorityPremium);
-			    cost && offered)
-				*cost += *offered;
-			else
-				cost.reset();
-		if (cost && registry.get<const World::Account>(
-		                        rules.pIdentities->Require(Kind::PublicAccount, regionId))
-		                    .balance >= *cost)
+		if (Affords(world, rules, area, rules.plans.at(rules.portProjectId)))
 		{
 			(void)Enqueue(registry, rules, regionId, rules.portProjectId);
 			return;
@@ -1481,13 +1517,11 @@ Rules MakeRules(
 		plan.skillId = project.teachesSkill;
 		plan.rank = project.rank;
 		plan.port = project.buildsPort;
-		if (project.buildsPlant)
+		plan.builds = project.builds;
+		const std::vector<Content::PowerPlant> &plants = content.tuning.power.plants;
+		if (const auto plant = std::ranges::find(plants, project.builds, &Content::PowerPlant::kind);
+		    plant != plants.end())
 		{
-			const std::vector<Content::PowerPlant> &plants = content.tuning.power.plants;
-			const auto plant =
-			    std::ranges::find(plants, project.buildsPlant, &Content::PowerPlant::kind);
-			JETTISON_VERIFY(plant != plants.end());
-			plan.plant = project.buildsPlant;
 			plan.megawatts = plant->megawatts;
 			plan.fuelItem = plant->fuelItem;
 			plan.fuelTotes = plant->fuelTotesPerMegawattDay * content.tuning.power.fuelDays;
@@ -1513,6 +1547,15 @@ Rules MakeRules(
 		for (const Content::VenueDefinition &venue : scenario.venues)
 			if (venue.site == region.regionId)
 				area.site = venue.venueId;
+		for (const Content::VenueDefinition &venue : scenario.venues)
+			for (const Content::MarketEntry &entry : venue.market)
+			{
+				const auto recipe = std::ranges::find(
+				    content.tuning.recipes, entry.recipeId, &Content::RecipeDefinition::recipeId);
+				if (entry.regionId == region.regionId && recipe != content.tuning.recipes.end() &&
+				    recipe->facility)
+					area.industry.insert(*recipe->facility);
+			}
 	}
 	for (const Core::ItemNode &item : content.gameMode.items)
 		rules.unitsPerTote.emplace(item.itemId, Content::UnitsPerTote(item));

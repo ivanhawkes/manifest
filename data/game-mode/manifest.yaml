@@ -20,6 +20,7 @@ skills:
   - skillId: SkillMining
   - skillId: SkillSmelting
   - skillId: SkillElectrification
+  - skillId: SkillIntegratedCircuits
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction
@@ -185,6 +186,7 @@ items:
   - itemId: ItemUrea
   - itemId: ItemDAP
   - itemId: ItemClay
+  - itemId: ItemQuartz
 
   # Stone Age
   - itemId: ItemDrinkingWater
@@ -276,11 +278,15 @@ items:
   - itemId: ItemAntibiotics
   - itemId: ItemPlastics
   - itemId: ItemReactorFuel
+  - itemId: ItemPolysilicon
   - itemId: ItemSolarPanels
   - itemId: ItemVaccines
   # Information Age
   - itemId: ItemElectronics
+  - itemId: ItemPhotoresist
   - itemId: ItemSiliconWafers
+  - itemId: ItemLogicChips
+  - itemId: ItemLithographyTools
   - itemId: ItemBatteries
   - itemId: ItemMedia
   # AI Age

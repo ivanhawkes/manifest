@@ -3032,7 +3032,12 @@ TEST_CASE("A region that outgrows its power tenders a plant and recovers with no
 	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
 	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
 	const std::uint64_t first = hosted.world.Clock().Step();
-	const auto plants = [&] { return registry.get<const World::Facilities>(east).facilities.size(); };
+	const auto plants = [&]
+	{
+		return std::ranges::count(
+		    registry.get<const World::Facilities>(east).facilities,
+		    Manifest::Content::FacilityKind::CoalPlant, &World::Facility::kind);
+	};
 
 	// Its plant meets all it draws, and its governor builds none.
 	ForwardTo(hosted, first + day);
@@ -3096,6 +3101,61 @@ TEST_CASE("A region with no power electrifies, builds its first plant and runs i
 	CHECK(grid.made > 0.0);
 	CHECK(grid.made == doctest::Approx(std::min(grid.drawn, grid.capacity)));
 	CHECK(grid.households == 1.0);
+}
+
+
+// L31c's chip fab (docs/economy.md#industry): Glaukos East, whose market has it make logic chips,
+// learns integrated circuits, tenders the fab it needs and makes them there of wafers and photoresist
+// it buys, with no player.
+TEST_CASE("A region builds a chip fab and makes logic chips in it with no player")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr std::string_view kChips = "ItemLogicChips";
+	constexpr std::uint64_t kMostDays = 40;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_POWER_OVERLAY}, "power"};
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 150'000);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
+	const entt::entity employer = hosted.services.identities.Find(Kind::Employer, std::string{kEast});
+	const auto fab = [&]
+	{
+		return World::Operational(
+		    registry.get<const World::Facilities>(east), Manifest::Content::FacilityKind::ChipFab);
+	};
+	const auto making = [&]
+	{
+		return std::ranges::find(
+		           registry.get<const World::Production>(employer).batches, kChips,
+		           &World::Batch::itemId) !=
+		       registry.get<const World::Production>(employer).batches.end();
+	};
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	std::uint64_t days = 0;
+	while (!fab() && days < kMostDays)
+	{
+		CHECK_FALSE(making());
+		ForwardTo(hosted, first + ++days * day);
+	}
+	REQUIRE(fab());
+	CHECK(World::RankOf(registry.get<const World::Knowledge>(east), "SkillIntegratedCircuits") == 1);
+
+	// Its first batch, whose inputs are used as it starts, finished.
+	const auto made = [&]
+	{
+		return std::ranges::any_of(
+		    registry.get<const World::Stock>(employer).holdings,
+		    [&](const World::Holding &holding) { return holding.itemId == kChips; });
+	};
+	bool worked = false;
+	while (!made() && days < kMostDays)
+	{
+		ForwardTo(hosted, first + ++days * day);
+		worked = worked || making();
+	}
+	CHECK(worked);
+	CHECK(made());
 }
 
 

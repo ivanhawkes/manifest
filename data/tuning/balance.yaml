@@ -725,15 +725,50 @@ projects:
   - {projectId: ProjectElectrification, teachesSkill: SkillElectrification, workDays: 3, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillSmelting, rank: 4}, {skillId: SkillConstruction, rank: 4}],
      inputs: [{itemId: ItemMachinery, totes: 5}, {itemId: ItemTurbines, totes: 5}, {itemId: ItemCopperWire, totes: 3}]}
-  - {projectId: ProjectCoalPlant, buildsPlant: CoalPlant, workDays: 5, priorityPremium: 1, lotCredits: 45000,
+  - {projectId: ProjectCoalPlant, builds: CoalPlant, workDays: 5, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
      inputs: [{itemId: ItemSteel, totes: 100}, {itemId: ItemMachinery, totes: 20}, {itemId: ItemTurbines, totes: 20}]}
-  - {projectId: ProjectGasPlant, buildsPlant: GasPlant, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+  - {projectId: ProjectGasPlant, builds: GasPlant, workDays: 4, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
      inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 10}, {itemId: ItemTurbines, totes: 30}]}
-  - {projectId: ProjectSolarFarm, buildsPlant: SolarFarm, workDays: 2, priorityPremium: 1, lotCredits: 45000,
+  - {projectId: ProjectSolarFarm, builds: SolarFarm, workDays: 2, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
      inputs: [{itemId: ItemSolarPanels, totes: 800}, {itemId: ItemCopperWire, totes: 1}]}
+  # Industry's own facilities (L31c), one of each a region, which the AI builds where a market has it make what is
+  # worked in one: a smelter and a steel mill need smelting, the rest power, and a chip fab the circuits it prints.
+  - {projectId: ProjectIntegratedCircuits, teachesSkill: SkillIntegratedCircuits, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemMachinery, totes: 5}, {itemId: ItemElectronics, totes: 2}, {itemId: ItemCopperWire, totes: 2}]}
+  - {projectId: ProjectSmelter, builds: Smelter, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillSmelting, rank: 2}],
+     inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 10}]}
+  - {projectId: ProjectSteelMill, builds: SteelMill, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillSmelting, rank: 3}],
+     inputs: [{itemId: ItemSteel, totes: 60}, {itemId: ItemMachinery, totes: 20}]}
+  - {projectId: ProjectChemicalPlant, builds: ChemicalPlant, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 20}]}
+  - {projectId: ProjectRefinery, builds: Refinery, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 60}, {itemId: ItemMachinery, totes: 20}]}
+  - {projectId: ProjectPolysiliconPlant, builds: PolysiliconPlant, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 30}, {itemId: ItemMachinery, totes: 20}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectChipFab, builds: ChipFab, workDays: 5, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillIntegratedCircuits}],
+     inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 20}, {itemId: ItemLithographyTools, totes: 4}]}
+  - {projectId: ProjectElectronicsFactory, builds: ElectronicsFactory, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 20}, {itemId: ItemMachinery, totes: 20}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectBatteryFactory, builds: BatteryFactory, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 20}, {itemId: ItemMachinery, totes: 20}, {itemId: ItemCopperWire, totes: 1}]}
+  - {projectId: ProjectTurbineWorks, builds: TurbineWorks, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 40}, {itemId: ItemMachinery, totes: 30}]}
+  - {projectId: ProjectRobotFactory, builds: RobotFactory, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillElectrification}],
+     inputs: [{itemId: ItemSteel, totes: 20}, {itemId: ItemMachinery, totes: 30}, {itemId: ItemElectronics, totes: 1}]}
   # The ranks (D-139, L79), each built from goods of its own ages or earlier that pay to haul: the timber,
   # clay and stone come from where it is built. ProjectSmeltersGuild is smelting's first. Their tenders go out in lots of
   # about 45,000 credits, as much as a small company can buy and a broker's ladder shows. First guesses.
@@ -865,11 +900,14 @@ recipes:
   - recipeId: RecipeBronze
     inputs: [{itemId: ItemCopper, totes: 9}, {itemId: ItemTin, totes: 1}]
     outputs: [{itemId: ItemBronze, totes: 10}]
-  # What the stargates world's employers work, known to all, each worth some 3 times its inputs or more
+  # What the stargates world's employers work, known to all, some only at a facility of its own (L31c), those that melt
+  # or purify drawing more power (drawTimes), each worth some 3 times its inputs or more
   # (production.recipeWageShare). Steel is half scrap. First guesses.
   - recipeId: RecipeSteel
     inputs: [{itemId: ItemIron, totes: 1}]
     outputs: [{itemId: ItemSteel, totes: 2}]
+    facility: SteelMill
+    drawTimes: 3
   - recipeId: RecipeTools
     inputs: [{itemId: ItemSteel, totes: 1}]
     outputs: [{itemId: ItemTools, totes: 4}]
@@ -879,15 +917,59 @@ recipes:
   - recipeId: RecipeTurbines
     inputs: [{itemId: ItemMachinery, totes: 1}, {itemId: ItemSteel, totes: 2}]
     outputs: [{itemId: ItemTurbines, totes: 2}]
+    facility: TurbineWorks
   - recipeId: RecipeRobots
     inputs: [{itemId: ItemMachinery, totes: 1}]
     outputs: [{itemId: ItemRobots, totes: 2}]
+    facility: RobotFactory
   - recipeId: RecipeCopperWire
     inputs: [{itemId: ItemCopper, totes: 5}]
     outputs: [{itemId: ItemCopperWire, totes: 8}]
+    facility: Smelter
+    drawTimes: 2
   - recipeId: RecipeElectronics
     inputs: [{itemId: ItemCopperWire, totes: 5}, {itemId: ItemTin, totes: 1}]
     outputs: [{itemId: ItemElectronics, totes: 25}]
+    facility: ElectronicsFactory
   - recipeId: RecipeRadio
     inputs: [{itemId: ItemElectronics, totes: 1}]
     outputs: [{itemId: ItemRadio, totes: 18}]
+    facility: ElectronicsFactory
+  # The chip chain (L31c): silicon from quartz, chips from its wafers, and electronics made of chips in place of tin.
+  - recipeId: RecipePolysilicon
+    inputs: [{itemId: ItemQuartz, totes: 2}]
+    outputs: [{itemId: ItemPolysilicon, totes: 1}]
+    facility: PolysiliconPlant
+    drawTimes: 5
+  - recipeId: RecipeSiliconWafers
+    inputs: [{itemId: ItemPolysilicon, totes: 2}]
+    outputs: [{itemId: ItemSiliconWafers, totes: 1}]
+    facility: PolysiliconPlant
+    drawTimes: 2
+  - recipeId: RecipePhotoresist
+    inputs: [{itemId: ItemNaturalGas, totes: 10}]
+    outputs: [{itemId: ItemPhotoresist, totes: 1}]
+    facility: ChemicalPlant
+  - recipeId: RecipeLogicChips
+    inputs: [{itemId: ItemSiliconWafers, totes: 1}, {itemId: ItemPhotoresist, totes: 1}]
+    outputs: [{itemId: ItemLogicChips, totes: 8}]
+    facility: ChipFab
+    drawTimes: 3
+  - recipeId: RecipeChipElectronics
+    inputs: [{itemId: ItemLogicChips, totes: 4}, {itemId: ItemCopperWire, totes: 1}]
+    outputs: [{itemId: ItemElectronics, totes: 12}]
+    facility: ElectronicsFactory
+  - recipeId: RecipeLithographyTools
+    inputs: [{itemId: ItemMachinery, totes: 1}, {itemId: ItemElectronics, totes: 1}]
+    outputs: [{itemId: ItemLithographyTools, totes: 2}]
+    facility: ElectronicsFactory
+  # Worked nowhere yet: no scenario makes crude oil, lithium or cobalt.
+  - recipeId: RecipeDiesel
+    inputs: [{itemId: ItemCrudeOil, totes: 10}]
+    outputs: [{itemId: ItemDiesel, totes: 10}]
+    facility: Refinery
+    drawTimes: 2
+  - recipeId: RecipeBatteries
+    inputs: [{itemId: ItemLithium, totes: 10}, {itemId: ItemCobalt, totes: 1}, {itemId: ItemGraphite, totes: 10}]
+    outputs: [{itemId: ItemBatteries, totes: 150}]
+    facility: BatteryFactory

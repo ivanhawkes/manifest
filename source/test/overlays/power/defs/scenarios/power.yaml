@@ -2,7 +2,8 @@ version: 1
 # A region that outgrows its power (L31a): Glaukos East, an AI council's, knows electrification and has one
 # coal plant, which its people and industry draw some four fifths of; Glaukos South, ungoverned, makes at
 # Jorvik what both need, the coal it burns and the goods another plant takes; and two of the world's own
-# traders serve the tenders from Jorvik's book. Rates are per simulation day; test values.
+# traders serve the tenders from Jorvik's book. East would make logic chips there of South's wafers and photoresist,
+# once it has a chip fab (L31c). Rates are per simulation day; test values.
 gameMode: manifest
 starterHull: HullLoneTraderStarter
 starterVenue: VenueJorvik
@@ -29,6 +30,10 @@ items:
   - itemId: ItemRobots
   - itemId: ItemElectronics
   - itemId: ItemCopperWire
+  - itemId: ItemSiliconWafers
+  - itemId: ItemPhotoresist
+  - itemId: ItemLithographyTools
+  - itemId: ItemLogicChips
   - itemId: ItemTitanium
   - itemId: ItemOxygen
   - itemId: ItemCarbonScrubberCartridge
@@ -112,6 +117,10 @@ venues:
       - {itemId: ItemRobots, regionId: RegionGlaukosSouth, production: 0.19, demand: 0.094, stock: 26}
       - {itemId: ItemElectronics, regionId: RegionGlaukosSouth, production: 100, demand: 50, stock: 4}
       - {itemId: ItemCopperWire, regionId: RegionGlaukosSouth, production: 0.34, demand: 0.168, stock: 4}
+      - {itemId: ItemSiliconWafers, regionId: RegionGlaukosSouth, production: 225, demand: 112.5, stock: 4}
+      - {itemId: ItemPhotoresist, regionId: RegionGlaukosSouth, production: 62.5, demand: 31.25, stock: 4}
+      - {itemId: ItemLithographyTools, regionId: RegionGlaukosSouth, production: 0.02, demand: 0.01, stock: 12}
+      - {itemId: ItemLogicChips, regionId: RegionGlaukosEast, production: 25000, demand: 12500, recipeId: RecipeLogicChips, stock: 20}
       - {itemId: ItemTitanium, regionId: RegionGlaukosSouth, production: 790, demand: 395, stock: 50}
       - {itemId: ItemOxygen, regionId: RegionGlaukosSouth, production: 228, demand: 22.8, stock: 16}
       - {itemId: ItemCarbonScrubberCartridge, regionId: RegionGlaukosSouth, production: 10, demand: 1, stock: 50}

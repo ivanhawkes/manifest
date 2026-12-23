@@ -7,6 +7,7 @@ skills:
   - skillId: SkillMining
   - skillId: SkillSmelting
   - skillId: SkillElectrification
+  - skillId: SkillIntegratedCircuits
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction

@@ -136,4 +136,16 @@ item-base:
       unitType: Kilogram
       density: 1.7
       packFactor: 0.5
+
+  - item:
+      itemId: ItemPhotoresist
+      categoryId: CategoryChemicals
+      ageId: AgeInformation
+      displayName: Photoresist
+      description: Photoresist for chip lithography, in bottles
+      unitsPerCubicMetre: 500
+      basePrice: 150
+      unitType: Litre
+      density: 1.0
+      packFactor: 0.5
 ...

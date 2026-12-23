@@ -77,4 +77,28 @@ item-base:
       unitType: Unit
       density: 2.7
       packFactor: 0.056
+
+  - item:
+      itemId: ItemPolysilicon
+      categoryId: CategoryComputing
+      ageId: AgePost-industrial
+      displayName: Polysilicon
+      description: Electronic-grade polycrystalline silicon, in chunks
+      unitsPerCubicMetre: 1165
+      basePrice: 25
+      unitType: Kilogram
+      density: 2.33
+      packFactor: 0.5
+
+  - item:
+      itemId: ItemLogicChips
+      categoryId: CategoryComputing
+      ageId: AgeInformation
+      displayName: Logic Chips
+      description: Microcontrollers and logic chips, packaged in trays
+      unitsPerCubicMetre: 50000
+      basePrice: 2
+      unitType: Unit
+      density: 2.0
+      packFactor: 0.025
 ...

@@ -342,8 +342,8 @@ the transit into its company's warehouse, for a daily upkeep. See
 
 ### Facility
 
-A region's built facility (`World::Facility`), seeded by the scenario or built by a project: a workshop
-or a [power plant](economy.md#power), operational or not. A [project](#project) that names one works only while its region has it operational.
+A region's built facility (`World::Facility`), seeded by the scenario or built by a project: a workshop,
+a [power plant](economy.md#power) or one of [industry's](economy.md#industry), such as a chip fab, operational or not. A [project](#project) that names one works only while its region has it operational.
 See [regions, governors and public projects](governance.md).
 
 ### Fare scale
@@ -797,7 +797,7 @@ loses what ran since the last journal flush. See [the hosted world](world.md).
 
 A transformation of input totes into output totes (`Content::RecipeDefinition`, `balance.yaml`
 `recipes`). A project unlocks one in its region's [knowledge](#knowledge), and an employer works it for a
-market row that names it. See [the regional economy](economy.md#recipes).
+market row that names it, some only in a [facility](#facility) of its own. See [the regional economy](economy.md#recipes).
 
 ### Region
 

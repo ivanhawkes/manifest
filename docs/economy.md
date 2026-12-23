@@ -117,7 +117,8 @@ the recipe makes that item alone, and its inputs are traded at the same venue. A
 from the land.
 
 - **Who may work it.** A recipe some project unlocks waits until its region knows it and has that
-  project's facility operational. One no project unlocks is known to all.
+  project's facility operational. One no project unlocks is known to all. One with a `facility` of its own also waits
+  for that to stand in the region ([industry](#industry)).
 - **A batch** is whole runs of the recipe, at least one. It starts only with its wages and the inputs of
   its runs, which the employer owns and holds at the row's venue and are used up as it starts: the batch
   planned, or as many whole runs of it as the inputs held cover.
@@ -341,7 +342,8 @@ A region with a power plant has a grid (`World::Grid`; [D-103](decision-ledger.m
 `source/game/trade/src/Trade.cpp`):
 
 - **What it draws.** `power.householdWatts` (200) for each of its people, and `industryWattsPerCredit` (200) for each
-  credit of a day's normal wages its batches under way pay, more where its ranks have it work faster. A strike draws none.
+  credit of a day's normal wages its batches under way pay, more where its ranks have it work faster and `drawTimes` as
+  much for a [recipe](#recipes) that has it. A strike draws none.
 - **What it makes.** Its operational plants run in `power.plants`' order until the draw is met. The region's employer buys
   their fuel at the region's venue as it buys the [ranks' upkeep](#ranks), and a plant that cannot get its fuel leaves
   the rest to the next.
@@ -361,13 +363,43 @@ its region draws nine tenths (`buildAt`) of what its plants can make, or knows e
 whose fuel its venue trades, the cheapest a megawatt, its goods and sixty days of its fuel (`fuelDays`) together. A region
 learns electrification once its smelting and construction are at rank 4.
 
-In `stargates` the six ruined advanced regions start with electrification and three gas plants each (`electrified` in
+In `stargates` the six ruined advanced regions start with electrification, integrated circuits and three gas plants each (`electrified` in
 `data/scenario-additions/stargates.yaml`), and turbines are made at Fensalir and Nidaros. Gas comes from the wells at
 Gimle and Himinbjorg to every highport by ship. Coal, at some 15 credits a tote, is not worth hauling, so only Brokkr and
 Jotunheimr, which dig it, sell it, and burn it. `trading` and `governance` have no power.
 
 Every player sees each powered region's figures: `Query::RegionView::grid`, a line on the client's Regions screen, and the
 console's regions.
+
+### Industry
+
+Some recipes are worked only in a facility of their own (`RecipeDefinition::facility`;
+[D-197](decision-ledger.md#d-197)), and draw `drawTimes` the power of other industry paying the same wages:
+
+| Facility | Its recipes | Draw |
+| --- | --- | --- |
+| Smelter | Copper wire | 2 |
+| Steel mill | Steel | 3 |
+| Chemical plant | Photoresist | 1 |
+| Refinery | Diesel | 2 |
+| Polysilicon plant | Polysilicon; silicon wafers | 5; 2 |
+| Chip fab | Logic chips | 3 |
+| Electronics factory | Electronics from tin or from chips, radios, lithography tools | 1 |
+| Battery factory | Batteries | 1 |
+| Turbine works | Turbines | 1 |
+| Robot factory | Robots | 1 |
+
+A region builds each as a [project](governance.md#projects-and-the-queue), once: another would make no more, since a
+market row gives the rate. A smelter and a steel mill need smelting, a chip fab `SkillIntegratedCircuits`, which a
+project teaches a region that knows electrification, and the rest electrification. An AI governor builds one where a
+market has its region make what is worked in one, once its treasury holds what the goods would be tendered for
+(`FacilityNeeded` in `source/game/procurement/src/Procurement.cpp`).
+
+In `stargates` each region starts with what its industry is worked in (`industry` in
+`data/scenario-additions/stargates.yaml`) but two: Straumfjordr builds a chip fab and Skalholt an electronics factory. The
+quartz is dug and made into wafers at Jotunheimr, photoresist is made at Gimle's gas well and lithography tools at
+Uppsalir; Straumfjordr's chips go to Skalholt, which makes electronics of them. No scenario works a refinery or a battery
+factory yet.
 
 ### Basic income
 
@@ -765,4 +797,4 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
 | Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
-| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power)) (`source/test/FixtureTests.cpp`) |
+| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, and one that builds a [chip fab](#industry)) (`source/test/FixtureTests.cpp`) |

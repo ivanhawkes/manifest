@@ -105,4 +105,16 @@ item-base:
       unitType: Tonne
       density: 2.6
       packFactor: 0.5
+
+  - item:
+      itemId: ItemQuartz
+      categoryId: CategoryMinerals
+      ageId: AgeStone
+      displayName: High-purity Quartz
+      description: Quartz sand pure enough to make silicon of
+      unitsPerCubicMetre: 1.4575
+      basePrice: 3000
+      unitType: Tonne
+      density: 2.65
+      packFactor: 0.55
 ...

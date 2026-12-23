@@ -1482,6 +1482,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::format("'{}' is given twice", recipe.recipeId));
 			CheckTotes(checker, registry, recipe.inputs, "recipes");
 			CheckTotes(checker, registry, recipe.outputs, "recipes");
+			checker.Require(
+			    std::isfinite(recipe.drawTimes) && recipe.drawTimes >= 0.0, "recipes",
+			    std::format("'{}' drawTimes must be 0 or above", recipe.recipeId));
 		}
 		std::set<std::string, std::less<>> projects;
 		std::set<std::pair<std::string, int>> taught;
@@ -1510,18 +1513,20 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::format("'{}' priorityPremium must be 0 or above", project.projectId));
 			checker.Require(
 			    (project.unlocksRecipe.empty() ? 0 : 1) + (project.teachesSkill.empty() ? 0 : 1) +
-			            (project.buildsPort ? 1 : 0) + (project.buildsPlant ? 1 : 0) ==
+			            (project.buildsPort ? 1 : 0) + (project.builds ? 1 : 0) ==
 			        1,
 			    "projects",
 			    std::format(
-			        "'{}' must unlock a recipe, teach a skill, build a port or build a plant, one of "
-			        "the four",
+			        "'{}' must unlock a recipe, teach a skill, build a port or build a facility, one "
+			        "of the four",
 			        project.projectId));
 			checker.Require(
-			    !project.buildsPlant ||
-			        Contains(tuning.power.plants, project.buildsPlant, &PowerPlant::kind),
+			    !project.builds || Contains(tuning.power.plants, project.builds, &PowerPlant::kind) ||
+			        Contains(tuning.recipes, project.builds, &RecipeDefinition::facility),
 			    "projects",
-			    std::format("'{}' builds a plant power.plants does not give", project.projectId));
+			    std::format(
+			        "'{}' builds what is no power plant and no recipe is worked in",
+			        project.projectId));
 			checker.Require(
 			    !project.buildsPort || !std::exchange(port, true), "projects",
 			    std::format("'{}' builds a port, as another does", project.projectId));

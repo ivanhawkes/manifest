@@ -27,6 +27,7 @@ plan](../../../economy-and-development-plan.md#l31-the-power-grid-compute-and-th
 
 - [x] [A region's power](../../03-done/economy/p5-ft-l31a-a-regions-power.md)
 - [x] [Power in the stargates world](../../03-done/economy/p5-ft-l31b-power-in-the-stargates-world.md)
-- [ ] [Industry at its own facilities](../../01-to-do/economy/p5-ft-l31c-industry-at-its-own-facilities.md)
+- [x] [Industry at its own facilities](../../03-done/economy/p5-ft-l31c-industry-at-its-own-facilities.md)
 - [ ] [Compute and AI capability](../../01-to-do/economy/p5-ft-l31d-compute-and-ai-capability.md)
 - [ ] [The later power plants](../../01-to-do/economy/p5-ft-l31e-the-later-power-plants.md)
+- [ ] [Production skills for industry](../../01-to-do/economy/p5-ft-l31f-production-skills-for-industry.md)

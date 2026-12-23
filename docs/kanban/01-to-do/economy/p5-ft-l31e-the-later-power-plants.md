@@ -17,7 +17,7 @@ The rest of the power plants and the goods they take: nuclear plants, wind farms
 
 The [plan](../../../economy-and-development-plan.md#l31-the-power-grid-compute-and-the-ai-economy)'s fourth and eighth points, less what [L31a](../../03-done/economy/p5-ft-l31a-a-regions-power.md) and
 [L31b](../../03-done/economy/p5-ft-l31b-power-in-the-stargates-world.md) built: transformers and switchgear, high-voltage cable and reactor
-components; wind turbines, power electronics, inverters and rectifiers; superconductor tape; and fusion reactor cores;
+components; wind turbines, power electronics, inverters and rectifiers; gallium and rare-earth ore to make them of; superconductor tape; and fusion reactor cores;
 with nuclear fission, superconductors and fusion power as the technologies that let a region build them, and solar panels
 sold so that a solar farm can be built.
 
