@@ -150,7 +150,7 @@ what the AI issuer would offer for the same totes at the same venue (see
 
 A project is defined once, in the tuning's `projects` list (`Content::ProjectDefinition`): its
 required skills, its inputs in whole totes, its `workDays`, its `priorityPremium` (how urgently
-its tenders are priced), the `facility` it is worked at, if any, and exactly one of `unlocksRecipe`,
+its tenders are priced), the `facility` it is worked at, if any, the least AI `capability` its region must have ([compute](economy.md#compute)), and exactly one of `unlocksRecipe`,
 `teachesSkill`, `builds`, a kind of facility, or `buildsPort`, its region's [public port](stations.md#public-ports) (L85). One that teaches a skill raises it to its `rank` (1 unless given, at most the skill's
 `maxTiers`) and needs the rank below known. A region's `projects` in the scenario seed its queue, in
 order, and each may need what one before it teaches.
@@ -176,10 +176,10 @@ stateDiagram-v2
   `Paused`), the lowest `queued` place. As it is done or cancelled, the next `Queued` one
   becomes the head, `Tendering`.
 - **Starting.** `manifest.projects` starts a `Tendering` project the step its `Stock` holds every
-  input, its region knows each required skill at its rank and the project's facility is operational. The
+  input, its region knows each required skill at its rank, the project's facility is operational and the region has the AI capability it takes. The
   inputs are consumed all at once, and it works from that step.
-- **Working.** It works one step at a time while its facility stays operational and is `Paused`
-  while it does not. `workDays` are whole days at the fixed step.
+- **Working.** It works one step at a time while its facility stays operational and its region's AI capability is enough, and is `Paused`
+  while not. A region's AI capability adds to a day's work on one that teaches a skill ([compute](economy.md#compute)). `workDays` are whole days at the fixed step.
 - **Done.** Its last step of work adds its recipe or skill to its region's `Knowledge`, a
   skill at the project's rank, adds its facility to its region's `Facilities`, or leaves its public port to the ports' system to build. Nothing takes a rank back, the loss of a facility included. A skill taught can start a project queued behind
   it: in the governance tuning, `ProjectSmeltersGuild` teaches `SkillSmelting`, which
@@ -189,7 +189,7 @@ A project's goods are its own: nothing acts for a project, so no order or other 
 them.
 
 The governor's director manages the queue with two commands. `Manifest.Procurement.Queue` appends
-a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, its rank is known or its facility of industry stands, though one done that built a power plant is worked again; the public port
+a tuning project at the back (`AlreadyQueued` if it is queued, under way or done there, its rank is known or its facility stands, though one done that built a power plant or a server farm is worked again; the public port
 needs the region's port site, `UnknownTarget` with none and `SiteTaken` where a company holds it); a
 `Cancelled` one is taken up again at the back, with what it holds.
 `Manifest.Procurement.CancelProject` takes out a `Queued` or `Tendering` project (`Closed` once
@@ -399,7 +399,7 @@ or a tender closed or its contract ended (by the system or by a command earlier 
 
 For each region in the scenario's order, it acts if the AI runs the region's governor, or a
 player's development policy has `tender` on. An AI-run region with no project under way first queues
-the [power plant](economy.md#power) it needs, then the [facility](economy.md#industry) its industry does, then its [public port](stations.md#public-ports) where its port site is open, the world has run `ports.publicAfterDays`
+the [power plant](economy.md#power) it needs, then the [facility](economy.md#industry) its industry does, then the AI lab or [server farm](economy.md#compute) it does, then its [public port](stations.md#public-ports) where its port site is open, the world has run `ports.publicAfterDays`
 and its treasury holds what the port's goods would be tendered for at its first venue (L85); otherwise
 the lowest [rank](glossary.md#rank) of a skill it does not know that it could work today, the project's
 inputs all made at some venue; of equals, the first by project ID. It tenders each input of the head project that is

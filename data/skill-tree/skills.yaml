@@ -263,3 +263,29 @@ skill-base:
       exclusiveGroupId: null
       gridX: 8.0
       gridY: 0.0
+
+  - skill:
+      skillId: SkillMachineLearning
+      displayName: Machine Learning
+      description: Trains models on a data centre's compute
+      nodeType: Skill
+      requires: []
+      maxTiers: 3
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 9.0
+      gridY: 0.0
+
+  - skill:
+      skillId: SkillAdvancedLithography
+      displayName: Advanced Lithography
+      description: Prints the finest circuits for AI processors and memory
+      nodeType: Skill
+      requires: []
+      maxTiers: 3
+      resourceCostPerTier: 1
+      targetEffectID: null
+      exclusiveGroupId: null
+      gridX: 10.0
+      gridY: 0.0

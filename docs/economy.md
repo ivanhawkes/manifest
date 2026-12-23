@@ -118,7 +118,7 @@ from the land.
 
 - **Who may work it.** A recipe some project unlocks waits until its region knows it and has that
   project's facility operational. One no project unlocks is known to all. One with a `facility` of its own also waits
-  for that to stand in the region ([industry](#industry)).
+  for that to stand in the region ([industry](#industry)), and one with a `skillId` for its region to know the skill.
 - **A batch** is whole runs of the recipe, at least one. It starts only with its wages and the inputs of
   its runs, which the employer owns and holds at the row's venue and are used up as it starts: the batch
   planned, or as many whole runs of it as the inputs held cover.
@@ -347,7 +347,7 @@ A region with a power plant has a grid (`World::Grid`; [D-103](decision-ledger.m
 - **What it makes.** Its operational plants run in `power.plants`' order until the draw is met. The region's employer buys
   their fuel at the region's venue as it buys the [ranks' upkeep](#ranks), and a plant that cannot get its fuel leaves
   the rest to the next.
-- **Who has it.** Its people first, then its industry (`Trade::Shared`). Industry works at 1.25 times (`poweredWork`)
+- **Who has it.** Its people first, then its industry, then its [data centres](#compute) (`Trade::Shared`). Industry works at 1.25 times (`poweredWork`)
   the rate of a region without power when it has all it draws, and at 0.75 (`unpoweredWork`) with none. People with none
   of theirs lose 20 points of [happiness](#happiness).
 
@@ -380,13 +380,13 @@ Some recipes are worked only in a facility of their own (`RecipeDefinition::faci
 | --- | --- | --- |
 | Smelter | Copper wire | 2 |
 | Steel mill | Steel | 3 |
-| Chemical plant | Photoresist | 1 |
+| Chemical plant | Photoresist; optical fibre | 1; 2 |
 | Refinery | Diesel | 2 |
 | Polysilicon plant | Polysilicon; silicon wafers | 5; 2 |
-| Chip fab | Logic chips | 3 |
-| Electronics factory | Electronics from tin or from chips, radios, lithography tools | 1 |
+| Chip fab | Logic chips; high-bandwidth memory and processors, once it knows advanced lithography | 3 |
+| Electronics factory | Electronics from tin or from chips, radios, lithography tools, circuit boards, rack servers, AI server racks | 1 |
 | Battery factory | Batteries | 1 |
-| Turbine works | Turbines | 1 |
+| Turbine works | Turbines, data-centre cooling | 1 |
 | Robot factory | Robots | 1 |
 
 A region builds each as a [project](governance.md#projects-and-the-queue), once: another would make no more, since a
@@ -400,6 +400,37 @@ In `stargates` each region starts with what its industry is worked in (`industry
 quartz is dug and made into wafers at Jotunheimr, photoresist is made at Gimle's gas well and lithography tools at
 Uppsalir; Straumfjordr's chips go to Skalholt, which makes electronics of them. No scenario works a refinery or a battery
 factory yet.
+
+### Compute
+
+A region's server farms make compute and its AI lab turns it into AI capability (`World::Compute`;
+[D-103](decision-ledger.md#d-103), [D-198](decision-ledger.md#d-198)), counted in exaflops and from 0 to 1. `compute` in
+`data/tuning/balance.yaml` holds the numbers. On each economic turn, after its power (`DataCentres` in
+`source/game/trade/src/Trade.cpp`):
+
+- **What its lab wants** is `computePerThousand` (0.02) for each thousand of its people: two exaflops for a hundred
+  thousand. A region with no lab wants none, and its farms stand idle.
+- **What its farms make** is as much of that as they can, 1 each (`farmCompute`). One at full work draws 5 MW, the lab 1 MW,
+  and they have their [power](#power) after the people and the industry: a region with no plant makes no compute. Working, a farm wears
+  out the servers and the cooling it was built of over 120 days (`worn`, `wearDays`), which the region's employer buys as it buys
+  the plants' fuel, and it makes no more than the share of each it could buy.
+- **Its AI capability** moves toward the share of what the lab wants that is made, most of the way in ten days
+  (`capabilityDays`), and falls back as it came when the compute stops.
+
+All of it has the region's industry work a quarter faster (`automation`) and adds half a day's work to each day of a project that
+teaches a skill (`research`), as the day ends. A project of the AI Age takes some (`capability`): advanced
+lithography half, without which it neither starts nor goes on.
+
+An AI lab needs `SkillMachineLearning`, which a project teaches a region that knows integrated circuits, and a server
+farm integrated circuits. An AI governor of a region with power builds the lab, then farms until they make what it wants, each
+once its treasury holds what the goods would be tendered for (`DataCentreNeeded` in
+`source/game/procurement/src/Procurement.cpp`). At a chip fab a region then learns `SkillAdvancedLithography`, and so works the
+recipes that need it (`RecipeDefinition::skillId`): high-bandwidth memory and the processors made with it, which
+go into AI server racks.
+
+In `stargates` no region starts with a lab. Servers are made at Uppsalir of Straumfjordr's chips and Andvari's circuit boards,
+cooling at Nidaros and optical fibre at Jotunheimr, of its quartz. Every player sees each region's figures
+(`Query::RegionView::compute`), on the client's Regions screen and in the console's regions.
 
 ### Basic income
 
@@ -432,8 +463,8 @@ finishing, a batch that can start, or a finished batch with room. Its `skip` add
 ### State and saves
 
 The economy's state is saved world state: `Region` (population, health, happiness, wage-tax rate, minimum wage), the employer's
-`Production` and `Stock`, the household's `Pantry` and `Stock`, the three accounts, and a powered region's `Grid`. All but
-the last are made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
+`Production` and `Stock`, the household's `Pantry` and `Stock`, the three accounts, a powered region's `Grid` and one with a data centre's `Compute`. All but
+the last two are made from the scenario's regions as the world is created (`source/game/world/src/World.cpp`). A
 world is refused for a batch past its duration or paid past its wages, batches out of order, a tax
 carry of a whole withheld credit or more, a wage-tax rate outside 0 to 10,000 basis points, a wage below the normal one, or a
 pantry value out of range (`World::Broken`;
@@ -770,7 +801,7 @@ Tested in `company` (`ConcessionTests.cpp`) and `host` (`JournalTests.cpp`, the 
 - Wages are a share of the goods' base price whatever they fetch, the employer keeping the rest, and a region whose
   goods no one but its own people buys cannot live on them
   ([L91](kanban/03-done/economy/p1-ft-l91-a-poor-regions-income.md)).
-- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). Power in the shipped scenarios, and compute: [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
+- Regional debt when funds run out: [L30](kanban/01-to-do/economy/p5-ft-l30-regional-debt-and-banking.md). The later power plants and the production skills: [L31](kanban/00-epics/economy/p5-ep-l31-the-power-grid-and-the-ai-economy.md). Regions by kind
   of world: [L33](kanban/01-to-do/economy/p5-ft-l33-regions-by-kind-of-world.md).
 
 ## Decisions
@@ -797,4 +828,4 @@ and the households' buying ([D-092](decision-ledger.md#d-092)); drinking water a
 | Tuning records: `EconomyTuning`, `NeedDefinition`, `DemandBucket`, `ConditionTuning`, `ProductionTuning`, `RegionDefinition` | `source/game/content/include/manifest/content/Definitions.h` |
 | Data | `data/tuning/balance.yaml`, `data/scenarios/trading.yaml`, `data/scenarios/governance.yaml` |
 | Frontier concessions, extraction and colonies: `RegisterConcessions`, `GrantConcession`; `RunningTime` | `source/game/company/src/Concessions.cpp`, `source/game/host/src/RunningTime.cpp` |
-| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, and one that builds a [chip fab](#industry)) (`source/test/FixtureTests.cpp`) |
+| Tests | the `trade` suite (`EconomyTests.cpp`, 18 cases); the `content` suite (the refusals); `fixture` (the goods ledger, saves and replays), `fixture_prices` and `fixture_climb` (a region's climb from its first rank to its last with no player, on the test overlay `source/test/overlays/climb`), and `fixture_power` (a region that outgrows its [power](#power), one that electrifies, one that builds a [chip fab](#industry), and one whose way into the AI Age waits on its [compute](#compute)) (`source/test/FixtureTests.cpp`) |

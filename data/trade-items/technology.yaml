@@ -101,4 +101,64 @@ item-base:
       unitType: Unit
       density: 2.0
       packFactor: 0.025
+
+  - item:
+      itemId: ItemCircuitBoards
+      categoryId: CategoryComputing
+      ageId: AgeInformation
+      displayName: Circuit Boards
+      description: Printed circuit boards of a server's size, stacked
+      unitsPerCubicMetre: 2000
+      basePrice: 40
+      unitType: Unit
+      density: 1.85
+      packFactor: 0.16
+
+  - item:
+      itemId: ItemRackServers
+      categoryId: CategoryComputing
+      ageId: AgeInformation
+      displayName: Rack Servers
+      description: Servers for a rack, boxed one by one
+      unitsPerCubicMetre: 10
+      basePrice: 8000
+      unitType: Unit
+      density: 2.7
+      packFactor: 0.074
+
+  - item:
+      itemId: ItemOpticalFibre
+      categoryId: CategoryCommunications
+      ageId: AgeInformation
+      displayName: Optical Fibre
+      description: Optical fibre by the kilometre, on spools
+      unitsPerCubicMetre: 2500
+      basePrice: 10
+      unitType: Unit
+      density: 2.2
+      packFactor: 0.03
+
+  - item:
+      itemId: ItemHighBandwidthMemory
+      categoryId: CategoryComputing
+      ageId: AgeAI
+      displayName: High-bandwidth Memory
+      description: Stacks of memory chips for AI processors, in trays
+      unitsPerCubicMetre: 5000
+      basePrice: 180
+      unitType: Unit
+      density: 2.0
+      packFactor: 0.01
+
+  - item:
+      itemId: ItemAiServerRacks
+      categoryId: CategoryComputing
+      ageId: AgeAI
+      displayName: AI Server Racks
+      description: Racks of AI processors, wired and cooled, crated whole
+      unitsPerCubicMetre: 0.5
+      basePrice: 2800000
+      unitType: Unit
+      density: 2.7
+      packFactor: 0.26
 ...

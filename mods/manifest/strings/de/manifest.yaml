@@ -365,6 +365,7 @@ manifest:
     health: "Gesundheit:"
     happiness: "Zufriedenheit:"
     power: "Strom: {{region.powerMade}} MW von {{region.powerDrawn}} MW Bedarf; die Kraftwerke schaffen {{region.powerMost}} MW. Die Menschen haben {{region.peoplePowerPercent}} % ihres Bedarfs, die Industrie {{region.industryPowerPercent}} %."
+    compute: "KI-Fähigkeit: {{region.capabilityPercent}} %. Die Serverfarmen liefern {{region.computePercent}} % der Rechenleistung, die das KI-Labor braucht, mit {{region.computePowerPercent}} % ihres Strombedarfs."
     corruption: "Korruption:"
     band:
       clean: "Sauber"

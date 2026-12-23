@@ -374,16 +374,22 @@ void Report(
 		                                           : std::format(
 		                                                 " power {:.0f}/{:.0f}MW of {:.0f}",
 		                                                 pGrid->made, pGrid->drawn, pGrid->capacity);
+		const auto *pCompute = registry.try_get<const Manifest::World::Compute>(entity);
+		const std::string compute =
+		    pCompute == nullptr ? std::string{}
+		                        : std::format(
+		                              " compute {:.1f}/{:.1f} of {:.1f} AI {:.2f}", pCompute->made,
+		                              pCompute->wanted, pCompute->capacity, pCompute->capability);
 		std::fputs(
 		    std::format(
 		        "region {}: rank {:.2f} kept {:.2f} health {:.0f} happiness {:.0f} treasury {}k "
 		        "employer "
-		        "{}k households {}k tax {} income {}{} {}{}\n",
+		        "{}k households {}k tax {} income {}{}{} {}{}\n",
 		        identity.id, ranks / skills, kept / skills, region.health, region.happiness,
 		        accounts[identity.id][Kind::PublicAccount],
 		        accounts[identity.id][Kind::EmployerAccount],
 		        accounts[identity.id][Kind::HouseholdAccount], region.wageTaxBps,
-		        region.basicIncomeOn ? region.basicIncome : 0, power, building[identity.id],
+		        region.basicIncomeOn ? region.basicIncome : 0, power, compute, building[identity.id],
 		        unmet[identity.id])
 		        .c_str(),
 		    stdout);

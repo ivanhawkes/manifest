@@ -374,11 +374,9 @@ neodymium, lithium, cobalt and graphite. Prices follow supply and demand
 
 **Open**
 
-- The price from real-world quotes, unit and density of each good [L31c](kanban/03-done/economy/p5-ft-l31c-industry-at-its-own-facilities.md) did not add.
-- Each compute facility's inputs, outputs, power draw, workforce and construction recipe; the capacity and fuel
-  use of the plants [L31a](kanban/03-done/economy/p5-ft-l31a-a-regions-power.md) did not build ([D-196](decision-ledger.md#d-196)).
-- Compute's and AI capability's units and what capability unlocks.
-- The evidence: an AI-Age region's growth held back by compute.
+- The price from real-world quotes, unit and density of each good [L31c](kanban/03-done/economy/p5-ft-l31c-industry-at-its-own-facilities.md)
+  and [L31d](kanban/03-done/economy/p5-ft-l31d-compute-and-ai-capability.md) did not add.
+- The capacity and fuel use of the plants [L31a](kanban/03-done/economy/p5-ft-l31a-a-regions-power.md) did not build ([D-196](decision-ledger.md#d-196)).
 
 ## L32 Cases for high-value goods
 

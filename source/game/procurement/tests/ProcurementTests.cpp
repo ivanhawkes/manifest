@@ -1,9 +1,11 @@
 #include "Hosted.h"
 #include "Scenario.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -450,6 +452,53 @@ TEST_CASE("Work passed over leaves the bytes stepping does, across its start, a 
 	passed.FastForwardTo(end + 50);
 	CHECK(stepped.Project().phase == ProjectPhase::Done);
 	CHECK(passed.world.StateHash() == stepped.world.StateHash());
+}
+
+
+// L31d: at full AI capability a project that teaches a skill does half as much again a day, its seven
+// days in five, and one in a region short of the capability it takes waits.
+TEST_CASE("AI capability speeds a skill's project, a day at a time, and holds one that needs more")
+{
+	Manifest::Content::ContentSet content = Governance();
+	content.tuning.compute.research = 0.5;
+	content.tuning.compute.capabilityDays = std::numeric_limits<double>::infinity();
+	const auto project = std::ranges::find(
+	    content.tuning.projects, kBronze, &Manifest::Content::ProjectDefinition::projectId);
+	project->unlocksRecipe.clear();
+	project->teachesSkill = "SkillMachineLearning";
+	project->capability = 0.75;
+	Hosted stepped{content};
+	Hosted passed{content};
+	const auto setCapability = [](Hosted &hosted, double capability)
+	{
+		hosted.world.Registry().emplace_or_replace<World::Compute>(
+		    hosted.identities.Find(Kind::Region, std::string{kEast}),
+		    World::Compute{.capability = capability});
+	};
+	for (Hosted *pHosted : {&stepped, &passed})
+	{
+		setCapability(*pHosted, 0.5);
+		pHosted->Deliver(
+		    {{std::string{kGlaukos}, "ItemCopper", 9, 0}, {std::string{kGlaukos}, "ItemTin", 1, 0}});
+		pHosted->world.Step();
+		CHECK(pHosted->Project().phase == ProjectPhase::Tendering);
+		setCapability(*pHosted, 1.0);
+	}
+
+	// Across the first day's end, the one stepped through it.
+	stepped.FastForwardTo(kDay - 50);
+	for (int step = 0; step < 100; ++step)
+		stepped.world.Step();
+	passed.FastForwardTo(kDay + 50);
+	CHECK(passed.Project().worked == kDay + kDay / 2 + 49);
+	CHECK(passed.world.StateHash() == stepped.world.StateHash());
+
+	constexpr std::uint64_t kSped = 5;
+	passed.FastForwardTo(kSped * kDay);
+	CHECK(passed.Project().phase == ProjectPhase::Working);
+	passed.FastForwardTo(kSped * kDay + 1);
+	CHECK(passed.Project().phase == ProjectPhase::Done);
+	CHECK(World::RankOf(passed.Knows(), "SkillMachineLearning") == 1);
 }
 
 

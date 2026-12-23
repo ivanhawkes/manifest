@@ -568,6 +568,12 @@ std::string Describe(const Query::RegionView &region)
 		    "{:.0f}% of its industry's",
 		    region.grid->made, region.grid->drawn, region.grid->capacity,
 		    region.grid->households * 100.0, region.grid->industry * 100.0);
+	if (region.compute)
+		text += std::format(
+		    ", AI capability {:.0f}%, {:.1f} of the {:.1f} exaflops its lab wants, its farms' most "
+		    "{:.1f}",
+		    region.compute->capability * 100.0, region.compute->made, region.compute->wanted,
+		    region.compute->capacity);
 	for (const World::Pardon &pardon : region.pardons)
 		text += std::format(
 		    ", forgave {} {} credits at step {}", pardon.companyId, pardon.credits, pardon.step);

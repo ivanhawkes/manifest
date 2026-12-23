@@ -365,6 +365,7 @@ manifest:
     health: "Santé :"
     happiness: "Bonheur :"
     power: "Électricité : {{region.powerMade}} MW sur {{region.powerDrawn}} MW nécessaires ; les centrales peuvent produire {{region.powerMost}} MW. La population a {{region.peoplePowerPercent}} % de ses besoins, l'industrie {{region.industryPowerPercent}} %."
+    compute: "Capacité d'IA : {{region.capabilityPercent}} %. Les fermes de serveurs fournissent {{region.computePercent}} % du calcul voulu par le laboratoire d'IA, avec {{region.computePowerPercent}} % de l'électricité nécessaire."
     corruption: "Corruption :"
     band:
       clean: "Intègre"

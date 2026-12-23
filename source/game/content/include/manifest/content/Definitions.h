@@ -834,10 +834,14 @@ enum class FacilityKind
 	ElectronicsFactory,
 	BatteryFactory,
 	TurbineWorks,
-	RobotFactory
+	RobotFactory,
+
+	// Compute's own (L31d): what makes it, and what turns it into AI capability.
+	ServerFarm,
+	AiLab
 };
 
-inline constexpr std::size_t kFacilityKindCount = 14;
+inline constexpr std::size_t kFacilityKindCount = 16;
 
 // A region's public project: its inputs, consumed once when every one is held, then its simulation
 // days of work, unlocking its recipe, teaching its skill, building the region's public port on its
@@ -849,6 +853,9 @@ struct ProjectDefinition
 
 	// What its region must have operational to work it; none for one worked on the land.
 	std::optional<FacilityKind> facility;
+
+	// The least AI capability, 0 to 1, its region must have to work it (L31d).
+	double capability{0.0};
 	std::vector<ItemTotes> inputs;
 	std::uint32_t workDays{0};
 
@@ -859,8 +866,8 @@ struct ProjectDefinition
 	std::string teachesSkill;
 	bool buildsPort{false};
 
-	// The kind of facility it builds: a power plant, another each time it is worked, or one of
-	// industry's, once.
+	// The kind of facility it builds: a power plant or a server farm, another each time it is worked,
+	// or any other, once.
 	std::optional<FacilityKind> builds;
 
 	// The rank it raises its skill to, from the one below (L79).
@@ -913,6 +920,9 @@ struct RecipeDefinition
 	// power it draws, in times what other industry paying its wages does.
 	std::optional<FacilityKind> facility{};
 	double drawTimes{1.0};
+
+	// A skill its region must know to work it (L31d), empty for none.
+	std::string skillId{};
 };
 
 // A step of what a sick planet fines an override (D-136): with its sickest region's health below
@@ -1060,6 +1070,26 @@ struct PowerTuning
 	double fuelDays{0.0};
 };
 
+// A region's compute (D-103, L31d), made by its server farms, each up to farmCompute exaflops, for its
+// AI lab, which wants computePerThousand for each thousand of its people. At work a farm draws
+// farmMegawatts and wears the goods out over wearDays; the lab draws labMegawatts.
+struct ComputeTuning
+{
+	double farmCompute{0.0};
+	double farmMegawatts{0.0};
+	double labMegawatts{0.0};
+	double computePerThousand{0.0};
+	std::vector<ItemTotes> worn;
+	double wearDays{0.0};
+
+	// The days its AI capability, 0 to 1, takes to move most of the way to the share of what its lab
+	// wants that it has; and what all of it adds: to the rate its industry works at, and to the work
+	// done in a day on a project that teaches a skill, each a share of it without.
+	double capabilityDays{0.0};
+	double automation{0.0};
+	double research{0.0};
+};
+
 struct TuningDefinition
 {
 	EconomyTuning economy;
@@ -1072,6 +1102,7 @@ struct TuningDefinition
 	HappinessTuning happiness;
 	OverworkTuning overwork;
 	PowerTuning power;
+	ComputeTuning compute;
 	ProductionTuning production;
 	LifeSupportTuning lifeSupport;
 	FuelTuning fuel;

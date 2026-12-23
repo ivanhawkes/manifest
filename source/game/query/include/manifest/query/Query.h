@@ -211,6 +211,9 @@ struct RegionView
 	// Its power as its last economic turn left it, none for a region with no power plant (L31b).
 	std::optional<World::Grid> grid{};
 
+	// Its compute and AI capability then, none for one with no server farm or AI lab (L31d).
+	std::optional<World::Compute> compute{};
+
 	// How corrupt its government is, a band every player sees (D-157), not the trait.
 	World::CorruptionBand corruption{World::CorruptionBand::Clean};
 

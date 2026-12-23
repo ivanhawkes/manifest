@@ -2329,21 +2329,23 @@ std::vector<Content::ItemTotes> InputsOf(const Row &row, const World::Batch &bat
 }
 
 
-// Whether the region may work the row: its recipe unlocked there, and the facility that takes and its
-// own (L31c) standing.
+// Whether the region may work the row: its recipe unlocked there and the skill it needs known (L31d),
+// and the facility that takes and its own (L31c) standing.
 bool Workable(
     const entt::registry &registry, const Rules &rules, const std::string &regionId, const Row &row)
 {
-	if (row.pRecipe == nullptr || (row.pUnlock == nullptr && !row.pRecipe->facility))
+	if (row.pRecipe == nullptr ||
+	    (row.pUnlock == nullptr && !row.pRecipe->facility && row.pRecipe->skillId.empty()))
 		return true;
 	const entt::entity region = rules.identities.Require(Kind::Region, regionId);
 	const auto &facilities = registry.get<const World::Facilities>(region);
+	const auto &knowledge = registry.get<const World::Knowledge>(region);
 	const auto standing = [&](const std::optional<Content::FacilityKind> &kind)
 	{ return !kind || World::Operational(facilities, *kind); };
 	return standing(row.pRecipe->facility) &&
+	       (row.pRecipe->skillId.empty() || World::RankOf(knowledge, row.pRecipe->skillId) > 0) &&
 	       (row.pUnlock == nullptr ||
-	        (std::ranges::binary_search(
-	             registry.get<const World::Knowledge>(region).recipes, row.pRecipe->recipeId) &&
+	        (std::ranges::binary_search(knowledge.recipes, row.pRecipe->recipeId) &&
 	         standing(row.pUnlock->facility)));
 }
 
@@ -2463,13 +2465,18 @@ std::optional<World::Batch> Start(
 
 
 // The share of its normal rate a region's production works at: its condition's, driven by its quota,
-// slowed by what that has worn its people down, and as its power has it (L31a).
+// slowed by what that has worn its people down, as its power has it (L31a) and quickened by its AI
+// capability (L31d).
 double WorkedAt(const entt::registry &registry, const Rules &rules, entt::entity regionEntity)
 {
 	const auto &region = registry.get<const World::Region>(regionEntity);
 	const auto *pGrid = registry.try_get<const World::Grid>(regionEntity);
+	const auto *pCompute = registry.try_get<const World::Compute>(regionEntity);
 	return WorkRate(region.health, region.happiness, rules.condition) *
 	       (pGrid == nullptr ? 1.0 : PoweredRate(pGrid->industry, rules.pContent->tuning.power)) *
+	       (pCompute == nullptr
+	            ? 1.0
+	            : 1.0 + rules.pContent->tuning.compute.automation * pCompute->capability) *
 	       (1.0 - rules.pContent->tuning.overwork.workLost * region.fatigue) *
 	       static_cast<double>(region.quotaBps) / static_cast<double>(Core::kWholeBps);
 }
@@ -3653,10 +3660,41 @@ double IndustryDraw(const SimWorld &world, const Rules &rules, const Economy &ec
 }
 
 
-// Each region's power for the turn (D-103, L31a), of those with a power plant: what its households and
-// its industry draw, met by its operational plants in the tuning's order, each making as much of what
-// is left as it can and its employer can buy the fuel for. A plant short of fuel leaves the rest to the
-// next.
+// A region's data centres (L31d): the exaflops its farms can make, those its lab wants, those they are
+// asked for, and the megawatts that takes with the lab's.
+struct Centres
+{
+	double capacity{0.0};
+	double wanted{0.0};
+	double asked{0.0};
+	double megawatts{0.0};
+};
+
+
+Centres CentresOf(
+    const entt::registry &registry, const Content::ComputeTuning &tuning, entt::entity region)
+{
+	const auto standing = [&](Content::FacilityKind kind)
+	{
+		return static_cast<double>(std::ranges::count_if(
+		    registry.get<const World::Facilities>(region).facilities,
+		    [&](const World::Facility &each) { return each.kind == kind && each.operational; }));
+	};
+	Centres centres;
+	centres.capacity = standing(Content::FacilityKind::ServerFarm) * tuning.farmCompute;
+	if (standing(Content::FacilityKind::AiLab) <= 0.0)
+		return centres;
+	centres.wanted = WantedCompute(registry.get<const World::Region>(region).population, tuning);
+	centres.asked = std::min(centres.capacity, centres.wanted);
+	centres.megawatts = centres.asked / tuning.farmCompute * tuning.farmMegawatts + tuning.labMegawatts;
+	return centres;
+}
+
+
+// Each region's power for the turn (D-103, L31a), of those with a power plant: what its households,
+// its industry and its data centres draw, met by its operational plants in the tuning's order, each
+// making as much of what is left as it can and its employer can buy the fuel for. A plant short of fuel
+// leaves the rest to the next.
 void Power(SimWorld &world, const Rules &rules)
 {
 	ZoneScopedN("Manifest.Trade.Power");
@@ -3682,7 +3720,8 @@ void Power(SimWorld &world, const Rules &rules)
 		                          kWattsPerMegawatt;
 		const double industry = IndustryDraw(world, rules, economy);
 		World::Grid grid;
-		grid.drawn = households + industry;
+		const double centres = CentresOf(registry, rules.pContent->tuning.compute, region).megawatts;
+		grid.drawn = households + industry + centres;
 		for (const Content::PowerPlant &plant : tuning.plants)
 		{
 			const auto standing = std::ranges::count_if(
@@ -3702,10 +3741,64 @@ void Power(SimWorld &world, const Rules &rules)
 			else if (fuel > 0.0)
 				grid.made += asked * UseUp(world, rules, economy, plant.fuelItem, fuel) / fuel;
 		}
-		const Served served = Shared(grid.made, households, industry);
+		const Served served = Shared(grid.made, households, industry, centres);
 		grid.households = served.households;
 		grid.industry = served.industry;
+		grid.dataCentres = served.dataCentres;
 		registry.emplace_or_replace<World::Grid>(region, grid);
+	}
+}
+
+
+// Each region's compute for the turn (D-103, L31d), of those with a server farm or an AI lab: its farms
+// make what its lab wants as far as they can, their power goes and its employer can buy what they wear
+// out; and its AI capability moves toward the share of what is wanted that they made.
+void DataCentres(SimWorld &world, const Rules &rules)
+{
+	ZoneScopedN("Manifest.Trade.DataCentres");
+	entt::registry &registry = world.Registry();
+	const Content::ComputeTuning &tuning = rules.pContent->tuning.compute;
+	const double days = rules.intervalSeconds / kSecondsPerDay;
+	for (const Economy &economy : rules.economies)
+	{
+		const entt::entity region = rules.identities.Require(Kind::Region, economy.regionId);
+		const auto *pBefore = registry.try_get<const World::Compute>(region);
+		if (pBefore == nullptr && std::ranges::none_of(
+		                              registry.get<const World::Facilities>(region).facilities,
+		                              [](const World::Facility &facility)
+		                              {
+			                              return facility.kind == Content::FacilityKind::ServerFarm ||
+			                                     facility.kind == Content::FacilityKind::AiLab;
+		                              }))
+			continue;
+		const Centres centres = CentresOf(registry, tuning, region);
+		const auto *pGrid = registry.try_get<const World::Grid>(region);
+		World::Compute compute{
+		    .capacity = centres.capacity,
+		    .made = pGrid == nullptr ? 0.0 : centres.asked * pGrid->dataCentres,
+		    .wanted = centres.wanted,
+		    .capability = pBefore == nullptr ? 0.0 : pBefore->capability};
+		double had = 1.0;
+		if (compute.made > 0.0)
+			for (const Content::ItemTotes &worn : tuning.worn)
+			{
+				const auto units = rules.unitsPerTote.find(worn.itemId);
+				const double quantity = units == rules.unitsPerTote.end()
+				                            ? 0.0
+				                            : compute.made / tuning.farmCompute *
+				                                  static_cast<double>(worn.totes) * units->second *
+				                                  days / tuning.wearDays;
+				had = std::min(
+				    had, quantity > 0.0 ? UseUp(world, rules, economy, worn.itemId, quantity) / quantity
+				                        : 0.0);
+			}
+		compute.made *= had;
+		const double share = compute.wanted > 0.0 ? compute.made / compute.wanted : 0.0;
+		compute.capability = std::clamp(
+		    compute.capability +
+		        (share - compute.capability) * std::min(1.0, days / tuning.capabilityDays),
+		    0.0, 1.0);
+		registry.emplace_or_replace<World::Compute>(region, compute);
 	}
 }
 
@@ -3944,6 +4037,7 @@ void Step(SimWorld &world, const Rules &rules)
 		Payroll(world, rules);
 		Sell(world, rules);
 		Power(world, rules);
+		DataCentres(world, rules);
 		Households(world, rules);
 		Supply(world, rules);
 	}

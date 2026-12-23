@@ -1104,6 +1104,17 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::format(
 			        "fuel '{}' must be an item burned above 0 totes, or none at 0", plant.fuelItem));
 		}
+		const ComputeTuning &compute = tuning.compute;
+		checker.Require(
+		    FinitePositive(compute.farmCompute) && FiniteNonNegative(compute.farmMegawatts) &&
+		        FiniteNonNegative(compute.labMegawatts) && FinitePositive(compute.computePerThousand) &&
+		        FinitePositive(compute.wearDays) && FinitePositive(compute.capabilityDays) &&
+		        FiniteWithin(compute.automation, 0.0, 10.0) &&
+		        FiniteWithin(compute.research, 0.0, 10.0),
+		    "compute",
+		    "needs farmCompute, computePerThousand, wearDays and capabilityDays above 0, megawatts not "
+		    "below 0, and automation and research in [0, 10]");
+		CheckTotes(checker, registry, compute.worn, "compute.worn");
 		checker.Require(
 		    FinitePositive(tuning.production.batchSeconds), "production.batchSeconds",
 		    "must be above 0");
@@ -1485,6 +1496,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			checker.Require(
 			    std::isfinite(recipe.drawTimes) && recipe.drawTimes >= 0.0, "recipes",
 			    std::format("'{}' drawTimes must be 0 or above", recipe.recipeId));
+			checker.Require(
+			    recipe.skillId.empty() || Ranked(registry, {recipe.skillId, 1}), "recipes",
+			    std::format("'{}' needs '{}', which names no skill", recipe.recipeId, recipe.skillId));
 		}
 		std::set<std::string, std::less<>> projects;
 		std::set<std::pair<std::string, int>> taught;
@@ -1521,11 +1535,17 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			        "of the four",
 			        project.projectId));
 			checker.Require(
-			    !project.builds || Contains(tuning.power.plants, project.builds, &PowerPlant::kind) ||
+			    FiniteWithin(project.capability, 0.0, 1.0), "projects",
+			    std::format("'{}' capability must be in [0, 1]", project.projectId));
+			checker.Require(
+			    !project.builds || project.builds == FacilityKind::ServerFarm ||
+			        project.builds == FacilityKind::AiLab ||
+			        Contains(tuning.power.plants, project.builds, &PowerPlant::kind) ||
 			        Contains(tuning.recipes, project.builds, &RecipeDefinition::facility),
 			    "projects",
 			    std::format(
-			        "'{}' builds what is no power plant and no recipe is worked in",
+			        "'{}' builds what is no power plant, server farm or AI lab and no recipe is "
+			        "worked in",
 			        project.projectId));
 			checker.Require(
 			    !project.buildsPort || !std::exchange(port, true), "projects",

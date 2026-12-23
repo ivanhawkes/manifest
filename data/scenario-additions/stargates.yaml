@@ -93,6 +93,13 @@ items:
   - itemId: ItemPhotoresist
   - itemId: ItemLogicChips
   - itemId: ItemLithographyTools
+  - itemId: ItemCircuitBoards
+  - itemId: ItemRackServers
+  - itemId: ItemDataCentreCooling
+  - itemId: ItemOpticalFibre
+  - itemId: ItemHighBandwidthMemory
+  - itemId: ItemProcessors
+  - itemId: ItemAiServerRacks
   - itemId: ItemPassengers
   - itemId: ItemHabitatModule
 
@@ -156,7 +163,7 @@ electrified:
 industry:
   RegionBrontesBrokkr: [SteelMill]
   RegionBriseisSaltworks: [SteelMill, ChemicalPlant]
-  RegionElektraJotunheimr: [PolysiliconPlant]
+  RegionElektraJotunheimr: [PolysiliconPlant, ChemicalPlant]
   RegionBriseisCoast: [Smelter]
   RegionKeleosMiklagardr: [Smelter]
   RegionBriseisDelta: [ElectronicsFactory]
@@ -188,7 +195,8 @@ madeGoods:
     - {itemId: ItemTitanium, regionId: RegionPhestosDeeps, production: 591.9, demand: 0, stock: 6}
   # The quartz is made into wafers where it is dug, worth forty times as much a tote.
   VenueJotunheimr:
-    - {itemId: ItemQuartz, regionId: RegionElektraJotunheimr, production: 0.15, demand: 0, stock: 4}
+    - {itemId: ItemQuartz, regionId: RegionElektraJotunheimr, production: 0.2, demand: 0, stock: 4}
+    - {itemId: ItemOpticalFibre, regionId: RegionElektraJotunheimr, production: 50, demand: 0, recipeId: RecipeOpticalFibre, stock: 2}
     - {itemId: ItemPolysilicon, regionId: RegionElektraJotunheimr, production: 45, demand: 0, recipeId: RecipePolysilicon, stock: 2}
     - {itemId: ItemSiliconWafers, regionId: RegionElektraJotunheimr, production: 30, demand: 0, recipeId: RecipeSiliconWafers, stock: 2}
     - {itemId: ItemCoal, regionId: RegionElektraJotunheimr, production: 6, demand: 0, stock: 100}
@@ -199,6 +207,9 @@ madeGoods:
     - {itemId: ItemMachinery, regionId: RegionBriseisDelta, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
     - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 40}
     - {itemId: ItemRadio, regionId: RegionBriseisDelta, production: 45.6, demand: 0, recipeId: RecipeRadio, stock: 8}
+    # Boards for the servers (L31d), stock enough that the broker bids for a run of ten.
+    - {itemId: ItemCircuitBoards, regionId: RegionBriseisDelta, production: 80, demand: 0, recipeId: RecipeCircuitBoards, stock: 4}
+    - {itemId: ItemPhotoresist, production: 0, demand: 1, stock: 1}
   VenueHolmgardr:
     - {itemId: ItemMachinery, regionId: RegionCirceHolmgardr, production: 0.375, demand: 0, recipeId: RecipeMachinery, stock: 12}
     - {itemId: ItemSteel, production: 0, demand: 1.335, stock: 40}
@@ -233,15 +244,25 @@ madeGoods:
     - {itemId: ItemElectronics, regionId: RegionOcypeteUppsalir, production: 200, demand: 0, recipeId: RecipeElectronics, stock: 12}
     - {itemId: ItemTin, production: 0, demand: 0.1545, stock: 1}
     - {itemId: ItemLithographyTools, regionId: RegionOcypeteUppsalir, production: 0.004, demand: 0, recipeId: RecipeLithographyTools, stock: 2}
+    # The servers the ruined advanced regions' data centres are built of (L31d), and AI racks once there are processors.
+    - {itemId: ItemRackServers, regionId: RegionOcypeteUppsalir, production: 4, demand: 0, recipeId: RecipeRackServers, stock: 4}
+    - {itemId: ItemLogicChips, production: 0, demand: 4000, stock: 3}
+    - {itemId: ItemCircuitBoards, production: 0, demand: 80, stock: 1}
+    - {itemId: ItemAiServerRacks, regionId: RegionOcypeteUppsalir, production: 0.01, demand: 0, recipeId: RecipeAiServerRacks, stock: 1}
+    - {itemId: ItemProcessors, production: 0, demand: 0.5, stock: 1}
   VenueStraumfjordr:
     # Stock enough that the broker, which bids for half of it, bids for a run of eight.
-    - {itemId: ItemLogicChips, regionId: RegionNereidaStraumfjordr, production: 3000, demand: 0, recipeId: RecipeLogicChips, stock: 4}
+    - {itemId: ItemLogicChips, regionId: RegionNereidaStraumfjordr, production: 6000, demand: 0, recipeId: RecipeLogicChips, stock: 4}
+    # Printed once it knows advanced lithography, which takes the AI capability its compute gives it (L31d).
+    - {itemId: ItemHighBandwidthMemory, regionId: RegionNereidaStraumfjordr, production: 50, demand: 0, recipeId: RecipeHighBandwidthMemory, stock: 1}
+    - {itemId: ItemProcessors, regionId: RegionNereidaStraumfjordr, production: 0.7, demand: 0, recipeId: RecipeProcessors, stock: 2}
     - {itemId: ItemSiliconWafers, production: 0, demand: 13, stock: 2}
     - {itemId: ItemPhotoresist, production: 0, demand: 4, stock: 2}
     - {itemId: ItemLithographyTools, production: 0, demand: 0.004, stock: 1}
     - {itemId: ItemMedia, regionId: RegionNereidaStraumfjordr, production: 456, demand: 0, stock: 6}
   VenueNidaros:
     - {itemId: ItemTurbines, regionId: RegionKeleosNidaros, production: 1, demand: 0, recipeId: RecipeTurbines, stock: 12}
+    - {itemId: ItemDataCentreCooling, regionId: RegionKeleosNidaros, production: 0.08, demand: 0, recipeId: RecipeDataCentreCooling, stock: 4}
     - {itemId: ItemMedia, regionId: RegionKeleosNidaros, production: 456, demand: 0, stock: 6}
 stationGoods:
   - {itemId: ItemCopper, production: 0, demand: 0.1428, stock: 1}
@@ -259,6 +280,10 @@ stationGoods:
   - {itemId: ItemNaturalGas, production: 0, demand: 46, stock: 80}
   - {itemId: ItemRobots, production: 0, demand: 0.01563, stock: 4}
   - {itemId: ItemElectronics, production: 0, demand: 15, stock: 1}
+  # What an AI lab and its server farms are built of and wear out (L31d), at every highport, as any region may come to them.
+  - {itemId: ItemRackServers, production: 0, demand: 0.18, stock: 1}
+  - {itemId: ItemDataCentreCooling, production: 0, demand: 0.004, stock: 1}
+  - {itemId: ItemOpticalFibre, production: 0, demand: 2.3, stock: 1}
 
 # Where new players start as Phestos fills, one station a planet.
 starterVenues:

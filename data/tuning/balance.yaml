@@ -199,6 +199,24 @@ power:
     - {kind: CoalPlant, megawatts: 10, fuelItem: ItemCoal, fuelTotesPerMegawattDay: 10}
     - {kind: GasPlant, megawatts: 15, fuelItem: ItemNaturalGas, fuelTotesPerMegawattDay: 2}
 
+# A region's compute (D-103, L31d), in exaflops. Its AI lab wants computePerThousand for each thousand of its people,
+# and its server farms make it, up to farmCompute each, drawing farmMegawatts and wearing the goods in worn out over
+# wearDays at full work, which the employer buys as it does the plants' fuel; the lab draws labMegawatts; and in a
+# shortfall of power they are served last. Its AI capability, 0 to 1, moves toward the share of what the lab wants
+# that is made, most of the way in capabilityDays. All of it adds automation to the rate its industry works at and
+# research to the work done in a day on a project that teaches a skill, and an AI-Age project needs some (capability).
+# Its governor builds a lab, then farms until they make what it wants. First guesses.
+compute:
+  farmCompute: 1
+  farmMegawatts: 5
+  labMegawatts: 1
+  computePerThousand: 0.02
+  worn: [{itemId: ItemRackServers, totes: 4}, {itemId: ItemDataCentreCooling, totes: 4}]
+  wearDays: 120
+  capabilityDays: 10
+  automation: 0.25
+  research: 0.5
+
 # A region's employer works each market row it makes in batches of whole totes, each about a day of the
 # row's rate (the user's choice, W04), its gross wage bill a share of the output's value at its base
 # price, reserved as the batch starts and paid as the work is done. A maker's goods sell at about 0.5
@@ -769,6 +787,21 @@ projects:
   - {projectId: ProjectRobotFactory, builds: RobotFactory, workDays: 4, priorityPremium: 1, lotCredits: 45000,
      requires: [{skillId: SkillElectrification}],
      inputs: [{itemId: ItemSteel, totes: 20}, {itemId: ItemMachinery, totes: 30}, {itemId: ItemElectronics, totes: 1}]}
+  # Compute (L31d): machine learning, the AI lab it lets a region build and the server farms that feed it, each as
+  # often as the lab wants another; and advanced lithography, worked at a chip fab by a region with half its AI
+  # capability, which prints the AI Age's chips.
+  - {projectId: ProjectMachineLearning, teachesSkill: SkillMachineLearning, workDays: 3, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillIntegratedCircuits}],
+     inputs: [{itemId: ItemRackServers, totes: 1}, {itemId: ItemElectronics, totes: 2}]}
+  - {projectId: ProjectAiLab, builds: AiLab, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillMachineLearning}],
+     inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemMachinery, totes: 5}, {itemId: ItemElectronics, totes: 2}, {itemId: ItemOpticalFibre, totes: 1}]}
+  - {projectId: ProjectServerFarm, builds: ServerFarm, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillIntegratedCircuits}],
+     inputs: [{itemId: ItemSteel, totes: 10}, {itemId: ItemRackServers, totes: 4}, {itemId: ItemDataCentreCooling, totes: 4}, {itemId: ItemOpticalFibre, totes: 1}]}
+  - {projectId: ProjectAdvancedLithography, teachesSkill: SkillAdvancedLithography, workDays: 4, priorityPremium: 1, lotCredits: 45000,
+     requires: [{skillId: SkillIntegratedCircuits}], facility: ChipFab, capability: 0.5,
+     inputs: [{itemId: ItemLithographyTools, totes: 2}, {itemId: ItemRackServers, totes: 1}]}
   # The ranks (D-139, L79), each built from goods of its own ages or earlier that pay to haul: the timber,
   # clay and stone come from where it is built. ProjectSmeltersGuild is smelting's first. Their tenders go out in lots of
   # about 45,000 credits, as much as a small company can buy and a broker's ladder shows. First guesses.
@@ -962,6 +995,41 @@ recipes:
   - recipeId: RecipeLithographyTools
     inputs: [{itemId: ItemMachinery, totes: 1}, {itemId: ItemElectronics, totes: 1}]
     outputs: [{itemId: ItemLithographyTools, totes: 2}]
+    facility: ElectronicsFactory
+  # The servers and what else a data centre is made of (L31d), and the AI Age's chips, printed only where advanced
+  # lithography is known, and the racks made of them.
+  - recipeId: RecipeCircuitBoards
+    inputs: [{itemId: ItemCopperWire, totes: 1}, {itemId: ItemPhotoresist, totes: 1}]
+    outputs: [{itemId: ItemCircuitBoards, totes: 10}]
+    facility: ElectronicsFactory
+  - recipeId: RecipeRackServers
+    inputs: [{itemId: ItemLogicChips, totes: 2}, {itemId: ItemCircuitBoards, totes: 1}]
+    outputs: [{itemId: ItemRackServers, totes: 10}]
+    facility: ElectronicsFactory
+  - recipeId: RecipeDataCentreCooling
+    inputs: [{itemId: ItemMachinery, totes: 1}]
+    outputs: [{itemId: ItemDataCentreCooling, totes: 2}]
+    facility: TurbineWorks
+  - recipeId: RecipeOpticalFibre
+    inputs: [{itemId: ItemQuartz, totes: 2}]
+    outputs: [{itemId: ItemOpticalFibre, totes: 1}]
+    facility: ChemicalPlant
+    drawTimes: 2
+  - recipeId: RecipeHighBandwidthMemory
+    inputs: [{itemId: ItemSiliconWafers, totes: 1}, {itemId: ItemPhotoresist, totes: 1}]
+    outputs: [{itemId: ItemHighBandwidthMemory, totes: 1}]
+    facility: ChipFab
+    drawTimes: 3
+    skillId: SkillAdvancedLithography
+  - recipeId: RecipeProcessors
+    inputs: [{itemId: ItemSiliconWafers, totes: 1}, {itemId: ItemPhotoresist, totes: 1}, {itemId: ItemHighBandwidthMemory, totes: 1}]
+    outputs: [{itemId: ItemProcessors, totes: 4}]
+    facility: ChipFab
+    drawTimes: 3
+    skillId: SkillAdvancedLithography
+  - recipeId: RecipeAiServerRacks
+    inputs: [{itemId: ItemProcessors, totes: 1}, {itemId: ItemCircuitBoards, totes: 1}, {itemId: ItemDataCentreCooling, totes: 1}]
+    outputs: [{itemId: ItemAiServerRacks, totes: 2}]
     facility: ElectronicsFactory
   # Worked nowhere yet: no scenario makes crude oil, lithium or cobalt.
   - recipeId: RecipeDiesel

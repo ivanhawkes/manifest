@@ -645,6 +645,18 @@ TEST_CASE(
 	locked.StepTo(181);
 	CHECK(locked.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
 
+	// One that needs a skill waits for its region to know it (L31d).
+	ContentSet skilled = recipe(1, false);
+	skilled.tuning.recipes.back().skillId = "SkillAdvancedLithography";
+	Hosted unskilled{std::move(skilled)};
+	unskilled.StepTo(120);
+	CHECK(unskilled.Totes(Kind::Employer, kBriseisCoast, kBriseis, kCopper) == 0);
+	unskilled.world.Registry()
+	    .get<World::Knowledge>(unskilled.identities.Find(Kind::Region, std::string{kBriseisCoast}))
+	    .skills = {{"SkillAdvancedLithography", 1}};
+	unskilled.StepTo(181);
+	CHECK(unskilled.Get<World::Production>(Kind::Employer, kBriseisCoast).batches.size() == 1);
+
 	// One worked in a facility of its own waits for that to stand (L31c), its inputs not bought.
 	ContentSet milled = recipe(1, false);
 	milled.tuning.recipes.back().facility = Content::FacilityKind::SteelMill;
@@ -1219,19 +1231,20 @@ TEST_CASE("A governor's wage tax set by command is withheld from the next payrol
 }
 
 
-TEST_CASE("A region's power serves its households before its industry")
+TEST_CASE("A region's power serves its households before its industry, and its data centres last")
 {
 	using Manifest::Trade::PoweredRate;
 	using Manifest::Trade::Shared;
-	const auto shares = [](double made, double households, double industry)
+	const auto shares = [](double made, double households, double industry, double dataCentres)
 	{
-		const Manifest::Trade::Served served = Shared(made, households, industry);
-		return std::pair{served.households, served.industry};
+		const Manifest::Trade::Served served = Shared(made, households, industry, dataCentres);
+		return std::tuple{served.households, served.industry, served.dataCentres};
 	};
-	CHECK(shares(10.0, 4.0, 6.0) == std::pair{1.0, 1.0});
-	CHECK(shares(7.0, 4.0, 6.0) == std::pair{1.0, 0.5});
-	CHECK(shares(2.0, 4.0, 6.0) == std::pair{0.5, 0.0});
-	CHECK(shares(0.0, 0.0, 0.0) == std::pair{1.0, 1.0});
+	CHECK(shares(12.0, 4.0, 6.0, 2.0) == std::tuple{1.0, 1.0, 1.0});
+	CHECK(shares(11.0, 4.0, 6.0, 2.0) == std::tuple{1.0, 1.0, 0.5});
+	CHECK(shares(7.0, 4.0, 6.0, 2.0) == std::tuple{1.0, 0.5, 0.0});
+	CHECK(shares(2.0, 4.0, 6.0, 2.0) == std::tuple{0.5, 0.0, 0.0});
+	CHECK(shares(0.0, 0.0, 0.0, 0.0) == std::tuple{1.0, 1.0, 1.0});
 
 	const Content::PowerTuning power = Trading().tuning.power;
 	CHECK(PoweredRate(0.0, power) == power.unpoweredWork);

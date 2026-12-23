@@ -785,8 +785,19 @@ std::optional<std::string> Broken(const Grid &grid)
 	const auto megawatts = [](double value) { return std::isfinite(value) && value >= 0.0; };
 	const auto share = [](double value) { return value >= 0.0 && value <= 1.0; };
 	if (!megawatts(grid.capacity) || !megawatts(grid.made) || !megawatts(grid.drawn) ||
-	    !share(grid.households) || !share(grid.industry))
+	    !share(grid.households) || !share(grid.industry) || !share(grid.dataCentres))
 		return "a region's power is below 0, or serves a share outside 0 to 1";
+	return std::nullopt;
+}
+
+
+std::optional<std::string> Broken(const Compute &compute)
+{
+	const auto exaflops = [](double value) { return std::isfinite(value) && value >= 0.0; };
+	const auto share = [](double value) { return value >= 0.0 && value <= 1.0; };
+	if (!exaflops(compute.capacity) || !exaflops(compute.made) || !exaflops(compute.wanted) ||
+	    !share(compute.capability))
+		return "a region's compute is below 0, or its AI capability outside 0 to 1";
 	return std::nullopt;
 }
 
@@ -1536,7 +1547,13 @@ void RegisterTypes()
 		    .Field<&Grid::made>("made", kSaved)
 		    .Field<&Grid::drawn>("drawn", kSaved)
 		    .Field<&Grid::households>("households", kSaved)
-		    .Field<&Grid::industry>("industry", kSaved);
+		    .Field<&Grid::industry>("industry", kSaved)
+		    .Field<&Grid::dataCentres>("dataCentres", kSaved);
+		RegisterType<Compute>("Manifest.World.Compute")
+		    .Field<&Compute::capacity>("capacity", kSaved)
+		    .Field<&Compute::made>("made", kSaved)
+		    .Field<&Compute::wanted>("wanted", kSaved)
+		    .Field<&Compute::capability>("capability", kSaved);
 		RegisterEnum<ProjectPhase>("Manifest.World.ProjectPhase")
 		    .Value<ProjectPhase::Tendering>("Tendering")
 		    .Value<ProjectPhase::Working>("Working")

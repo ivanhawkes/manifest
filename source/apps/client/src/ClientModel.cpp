@@ -452,6 +452,10 @@ void RegisterTypes()
 		    .Field<&RegionRow::powerMost>("powerMost", kSaved)
 		    .Field<&RegionRow::peoplePowerPercent>("peoplePowerPercent", kSaved)
 		    .Field<&RegionRow::industryPowerPercent>("industryPowerPercent", kSaved)
+		    .Field<&RegionRow::computing>("computing", kSaved)
+		    .Field<&RegionRow::capabilityPercent>("capabilityPercent", kSaved)
+		    .Field<&RegionRow::computePercent>("computePercent", kSaved)
+		    .Field<&RegionRow::computePowerPercent>("computePowerPercent", kSaved)
 		    .Field<&RegionRow::corruption>("corruption", kSaved)
 		    .Field<&RegionRow::basicIncomeOn>("basicIncomeOn", kSaved)
 		    .Field<&RegionRow::basicIncome>("basicIncome", kSaved)
@@ -1048,6 +1052,16 @@ void ClientModel::MakeScreen()
 			    std::llround(region.grid->households * static_cast<double>(kFullPercent));
 			row.industryPowerPercent =
 			    std::llround(region.grid->industry * static_cast<double>(kFullPercent));
+		}
+		if (region.compute)
+		{
+			const World::Compute &compute = *region.compute;
+			const auto percent = [](double share)
+			{ return std::llround(share * static_cast<double>(kFullPercent)); };
+			row.computing = true;
+			row.capabilityPercent = percent(compute.capability);
+			row.computePercent = percent(compute.wanted > 0.0 ? compute.made / compute.wanted : 0.0);
+			row.computePowerPercent = percent(region.grid ? region.grid->dataCentres : 0.0);
 		}
 		row.corruption = std::string{Jettison::Reflect::EnumName(region.corruption)};
 		row.forSale = region.price.has_value();

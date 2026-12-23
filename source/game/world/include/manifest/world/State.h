@@ -201,7 +201,7 @@ struct Facilities
 
 // A region's power as its last economic turn left it (L31a), on the region once it has a power plant:
 // megawatts its operational plants can make fully fuelled, made and were asked for, and the shares, 0
-// to 1, its households and then its industry had of what each drew.
+// to 1, its households, then its industry and then its data centres (L31d) had of what each drew.
 struct Grid
 {
 	double capacity{0.0};
@@ -209,8 +209,22 @@ struct Grid
 	double drawn{0.0};
 	double households{1.0};
 	double industry{1.0};
+	double dataCentres{1.0};
 
 	bool operator==(const Grid &) const = default;
+};
+
+// A region's compute as its last economic turn left it (L31d), on the region once it has a server farm
+// or an AI lab: exaflops its operational farms can make, made and its lab wanted, and its AI
+// capability, 0 to 1.
+struct Compute
+{
+	double capacity{0.0};
+	double made{0.0};
+	double wanted{0.0};
+	double capability{0.0};
+
+	bool operator==(const Compute &) const = default;
 };
 
 enum class ProjectPhase
@@ -1973,6 +1987,7 @@ std::optional<std::string> Broken(const Facilities &facilities);
 bool Operational(const Facilities &facilities, Content::FacilityKind kind);
 
 std::optional<std::string> Broken(const Grid &grid);
+std::optional<std::string> Broken(const Compute &compute);
 
 std::optional<std::string> Broken(const Project &project);
 

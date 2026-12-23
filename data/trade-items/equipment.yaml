@@ -161,4 +161,16 @@ item-base:
       unitType: Tonne
       density: 5.0
       packFactor: 0.032
+
+  - item:
+      itemId: ItemDataCentreCooling
+      categoryId: CategoryMachinery
+      ageId: AgeInformation
+      displayName: Data-centre Cooling
+      description: Chillers and pumps that cool a data centre, crated
+      unitsPerCubicMetre: 0.4
+      basePrice: 60000
+      unitType: Tonne
+      density: 5.0
+      packFactor: 0.08
 ...

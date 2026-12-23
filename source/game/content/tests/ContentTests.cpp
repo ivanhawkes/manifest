@@ -441,7 +441,8 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    "each needs a kind of its own and megawatts above 0");
 	CheckRefused(
 	    balance, "version: 1\npower: {plants: [{kind: SolarFarm, megawatts: 1}]}\n",
-	    "'ProjectCoalPlant' builds what is no power plant and no recipe is worked in");
+	    "'ProjectCoalPlant' builds what is no power plant, server farm or AI lab and no recipe is "
+	    "worked in");
 	CheckRefused(
 	    balance,
 	    "version: 1\nrecipes: [{recipeId: RecipeBronze, inputs: [{itemId: ItemCopper, totes: 1}], "

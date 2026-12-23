@@ -72,6 +72,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Knowledge>();
 	world.RegisterComponent<Facilities>();
 	world.RegisterComponent<Grid>();
+	world.RegisterComponent<Compute>();
 	world.RegisterComponent<Project>();
 	world.RegisterComponent<Tender>();
 	world.RegisterComponent<Bid>();

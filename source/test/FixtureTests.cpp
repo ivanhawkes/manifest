@@ -651,7 +651,7 @@ TEST_CASE("The trading fixture's loop, saved in flight with a bid resting and re
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves with
 	// what a save holds, the fixture's content or stream, or the engine's movement or save format.
-	CHECK(hosted.world.StateHash() == 0x7d0010aac57e367aULL);
+	CHECK(hosted.world.StateHash() == 0x6af58f9baf04f164ULL);
 }
 
 
@@ -704,7 +704,7 @@ TEST_CASE("The trading fixture's loop, backed up in flight with a bid resting an
 	// Served on from the restore, through the journal, it reaches the loop's own world.
 	FromCruise(restored);
 	CheckLedger(restored);
-	CHECK(restored.world.StateHash() == 0x7d0010aac57e367aULL);
+	CHECK(restored.world.StateHash() == 0x6af58f9baf04f164ULL);
 }
 
 
@@ -891,7 +891,7 @@ TEST_CASE("An NPC and a player with no client trade alone, saved mid-job, loaded
 	CHECK(replayed.world.StateHash() == hosted.world.StateHash());
 
 	// The same in every build the gate runs; it moves as the fixture's does.
-	CHECK(hosted.world.StateHash() == 0x84b09f935376eecbULL);
+	CHECK(hosted.world.StateHash() == 0x6672ff5573baa9dcULL);
 
 	// Loaded mid-job, it went on to the same world, but for how near the last ship to land at a pad now
 	// free came to it: a load drifts a ship near a station by a hair (docs/persistence.md).
@@ -2561,7 +2561,7 @@ TEST_CASE("The governance fixture's project, tendered, supplied, worked and unlo
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x875ad81b9ac2c068ULL);
+	CHECK(hosted.world.StateHash() == 0x9524df2ff5db995dULL);
 }
 
 
@@ -2920,7 +2920,7 @@ TEST_CASE(
 
 	// The same in every build the gate runs; it moves with what a save holds, the governance
 	// scenario's content or the stream.
-	CHECK(hosted.world.StateHash() == 0x1eede367f93baae5ULL);
+	CHECK(hosted.world.StateHash() == 0xe087c1b3dc36c649ULL);
 }
 
 
@@ -3141,21 +3141,97 @@ TEST_CASE("A region builds a chip fab and makes logic chips in it with no player
 	REQUIRE(fab());
 	CHECK(World::RankOf(registry.get<const World::Knowledge>(east), "SkillIntegratedCircuits") == 1);
 
-	// Its first batch, whose inputs are used as it starts, finished.
-	const auto made = [&]
+	// Its first batch, whose inputs are used as it starts, finished: gone, or the next one under way
+	// less far on, as what it made may sell within the day.
+	const auto progress = [&]
 	{
-		return std::ranges::any_of(
-		    registry.get<const World::Stock>(employer).holdings,
-		    [&](const World::Holding &holding) { return holding.itemId == kChips; });
+		const auto &batches = registry.get<const World::Production>(employer).batches;
+		const auto batch = std::ranges::find(batches, kChips, &World::Batch::itemId);
+		return batch == batches.end() ? 0.0 : batch->progress;
 	};
-	bool worked = false;
-	while (!made() && days < kMostDays)
+	double reached = 0.0;
+	bool made = false;
+	while (!made && days < kMostDays)
 	{
 		ForwardTo(hosted, first + ++days * day);
-		worked = worked || making();
+		made = progress() < reached;
+		reached = progress();
 	}
-	CHECK(worked);
-	CHECK(made());
+	CHECK(made);
+}
+
+
+// L31d's compute (docs/economy.md#compute): Glaukos East knows machine learning and has a chip fab, and
+// goes no further into the AI Age, advanced lithography, until it has the compute. Its governor builds
+// the lab and the server farm that takes, with no player; its AI capability climbs, and it learns it.
+// With its farm gone it loses the capability again.
+TEST_CASE("A region's growth into the AI Age is held by its compute with no player")
+{
+	constexpr std::string_view kEast = "RegionGlaukosEast";
+	constexpr std::string_view kLithography = "SkillAdvancedLithography";
+	constexpr std::uint64_t kMostDays = 90;
+	constexpr std::uint64_t kLossDays = 30;
+	using enum Manifest::Content::FacilityKind;
+	Hosted hosted{MANIFEST_MOD_DIRECTORY, {MANIFEST_POWER_OVERLAY}, "power"};
+	for (const char *principal : {"Nia", "Ola"})
+		Fund(hosted, principal, 150'000);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity east = hosted.services.identities.Find(Kind::Region, std::string{kEast});
+
+	// Fixture bootstrap: what L31a to L31c's cases have it learn and build, given by hand.
+	registry.get<World::Knowledge>(east).skills = {
+	    {"SkillElectrification", 1}, {"SkillIntegratedCircuits", 1}, {"SkillMachineLearning", 1}};
+	registry.get<World::Facilities>(east).facilities = {
+	    {"FacilityEastChipFab", ChipFab, true},
+	    {"FacilityEastCoalPlant1", CoalPlant, true},
+	    {"FacilityEastCoalPlant2", CoalPlant, true}};
+	const auto &knowledge = registry.get<const World::Knowledge>(east);
+	const auto &facilities = registry.get<const World::Facilities>(east);
+	const double needed =
+	    std::ranges::find(
+	        hosted.services.fleet.Content().tuning.projects, "ProjectAdvancedLithography",
+	        &Manifest::Content::ProjectDefinition::projectId)
+	        ->capability;
+	const auto capability = [&]
+	{
+		const auto *pCompute = registry.try_get<const World::Compute>(east);
+		return pCompute == nullptr ? 0.0 : pCompute->capability;
+	};
+	const auto started = [&]
+	{
+		return hosted.services.identities.Find(
+		           Kind::Project, World::ProjectId(kEast, "ProjectAdvancedLithography")) != entt::null;
+	};
+	const std::uint64_t day = Manifest::Procurement::Steps(1, hosted.world.FixedStep());
+	const std::uint64_t first = hosted.world.Clock().Step();
+	std::uint64_t days = 0;
+	while (capability() < needed && days < kMostDays)
+	{
+		CHECK_FALSE(started());
+		ForwardTo(hosted, first + ++days * day);
+	}
+	REQUIRE(capability() >= needed);
+	CHECK(World::Operational(facilities, AiLab));
+	CHECK(World::Operational(facilities, ServerFarm));
+	const World::Compute compute = registry.get<const World::Compute>(east);
+	CHECK(compute.made > 0.0);
+	CHECK(compute.made <= compute.capacity);
+
+	while (World::RankOf(knowledge, kLithography) == 0 && days < kMostDays)
+		ForwardTo(hosted, first + ++days * day);
+	REQUIRE(World::RankOf(knowledge, kLithography) == 1);
+
+	// Saved and loaded with its compute.
+	const std::vector<std::byte> saved = hosted.world.Save();
+	Hosted loaded{MANIFEST_MOD_DIRECTORY, {MANIFEST_POWER_OVERLAY}, "power"};
+	loaded.world.Load(saved);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// Fixture bootstrap: its farms stopped by hand, which nothing in the game does.
+	for (World::Facility &facility : registry.get<World::Facilities>(east).facilities)
+		facility.operational = facility.operational && facility.kind != ServerFarm;
+	ForwardTo(hosted, first + (days + kLossDays) * day);
+	CHECK(capability() < needed);
 }
 
 

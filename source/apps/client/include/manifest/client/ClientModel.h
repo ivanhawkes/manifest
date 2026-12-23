@@ -315,6 +315,13 @@ struct RegionRow
 	std::int64_t peoplePowerPercent{0};
 	std::int64_t industryPowerPercent{0};
 
+	// Its AI capability, once it has a server farm or an AI lab (L31d), what its farms make of the
+	// compute its lab wants, and what its data centres have of the power they draw, in percent.
+	bool computing{false};
+	std::int64_t capabilityPercent{0};
+	std::int64_t computePercent{0};
+	std::int64_t computePowerPercent{0};
+
 	// How corrupt its government is, Manifest.World.CorruptionBand's name (D-157).
 	std::string corruption;
 	bool basicIncomeOn{false};

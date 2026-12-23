@@ -8,6 +8,8 @@ skills:
   - skillId: SkillSmelting
   - skillId: SkillElectrification
   - skillId: SkillIntegratedCircuits
+  - skillId: SkillMachineLearning
+  - skillId: SkillAdvancedLithography
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction

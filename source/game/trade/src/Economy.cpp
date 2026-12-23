@@ -39,11 +39,19 @@ double Wearied(double fatigue, double overworked, double days, const Content::Ov
 }
 
 
-Served Shared(double made, double households, double industry)
+Served Shared(double made, double households, double industry, double dataCentres)
 {
 	const auto share = [](double had, double drawn)
 	{ return drawn > 0.0 ? std::clamp(had / drawn, 0.0, 1.0) : 1.0; };
-	return {share(made, households), share(made - households, industry)};
+	return {
+	    share(made, households), share(made - households, industry),
+	    share(made - households - industry, dataCentres)};
+}
+
+
+double WantedCompute(double population, const Content::ComputeTuning &tuning)
+{
+	return population / 1'000.0 * tuning.computePerThousand;
 }
 
 

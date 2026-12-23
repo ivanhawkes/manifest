@@ -36,14 +36,18 @@ double Overworked(int quotaBps, const Content::OverworkTuning &tuning);
 // restDays.
 double Wearied(double fatigue, double overworked, double days, const Content::OverworkTuning &tuning);
 
-// The shares, 0 to 1, of what a region's households and its industry each draw that they have of the
-// megawatts made (D-103): the households first, and one that draws nothing has all of it.
+// The shares, 0 to 1, of what a region's households, its industry and its data centres each draw that
+// they have of the megawatts made (D-103), in that order; one that draws nothing has all of it.
 struct Served
 {
 	double households{1.0};
 	double industry{1.0};
+	double dataCentres{1.0};
 };
-Served Shared(double made, double households, double industry);
+Served Shared(double made, double households, double industry, double dataCentres);
+
+// The exaflops a region's AI lab wants for its people (L31d).
+double WantedCompute(double population, const Content::ComputeTuning &tuning);
 
 // The rate its power has a region's industry work at, of one's without power: from the tuning's
 // unpoweredWork with none of what it draws to its poweredWork with all of it.

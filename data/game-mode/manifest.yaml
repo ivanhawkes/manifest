@@ -21,6 +21,8 @@ skills:
   - skillId: SkillSmelting
   - skillId: SkillElectrification
   - skillId: SkillIntegratedCircuits
+  - skillId: SkillMachineLearning
+  - skillId: SkillAdvancedLithography
   - skillId: SkillAgriculture
   - skillId: SkillIrrigation
   - skillId: SkillConstruction
@@ -287,10 +289,16 @@ items:
   - itemId: ItemSiliconWafers
   - itemId: ItemLogicChips
   - itemId: ItemLithographyTools
+  - itemId: ItemCircuitBoards
+  - itemId: ItemRackServers
+  - itemId: ItemDataCentreCooling
+  - itemId: ItemOpticalFibre
   - itemId: ItemBatteries
   - itemId: ItemMedia
   # AI Age
+  - itemId: ItemHighBandwidthMemory
   - itemId: ItemProcessors
+  - itemId: ItemAiServerRacks
   - itemId: ItemRobots
   # Space Age
   - itemId: ItemLiquidHydrogen

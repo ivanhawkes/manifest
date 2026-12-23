@@ -484,9 +484,13 @@ TEST_CASE(
 		return *std::ranges::find(regions, "RegionGlaukosWest", &Manifest::Client::RegionRow::regionId);
 	};
 	CHECK_FALSE(powerOf().powered);
+	CHECK_FALSE(powerOf().computing);
 	registry.emplace<Manifest::World::Grid>(
 	    entity(Manifest::World::Kind::Region, "RegionGlaukosWest"),
-	    Manifest::World::Grid{10.0, 10.0, 15.0, 1.0, 0.444});
+	    Manifest::World::Grid{10.0, 10.0, 15.0, 1.0, 0.444, 0.25});
+	registry.emplace<Manifest::World::Compute>(
+	    entity(Manifest::World::Kind::Region, "RegionGlaukosWest"),
+	    Manifest::World::Compute{1.0, 0.5, 2.0, 0.371});
 	ada.Refresh();
 	CHECK(powerOf().powered);
 	CHECK(powerOf().powerMade == 10);
@@ -494,6 +498,12 @@ TEST_CASE(
 	CHECK(powerOf().powerMost == 10);
 	CHECK(powerOf().peoplePowerPercent == 100);
 	CHECK(powerOf().industryPowerPercent == 44);
+
+	// And its AI capability with a data centre (L31d).
+	CHECK(powerOf().computing);
+	CHECK(powerOf().capabilityPercent == 37);
+	CHECK(powerOf().computePercent == 25);
+	CHECK(powerOf().computePowerPercent == 25);
 }
 
 
