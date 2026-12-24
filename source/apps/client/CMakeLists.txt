@@ -9,6 +9,7 @@ manifest_add_module(client_model
 		remote
 	HEADERS
 		include/manifest/client/Bindings.h
+		include/manifest/client/CentreScreen.h
 		include/manifest/client/ClientModel.h
 		include/manifest/client/Fleet.h
 		include/manifest/client/GalaxyMap.h
@@ -17,12 +18,14 @@ manifest_add_module(client_model
 		include/manifest/client/LeftScreen.h
 		include/manifest/client/PilotInput.h
 		include/manifest/client/Prediction.h
+		include/manifest/client/RightScreen.h
 		include/manifest/client/ServerPicker.h
 		include/manifest/client/ShipCameras.h
 		include/manifest/client/ShipLook.h
 		include/manifest/client/SkillTree.h
 	SOURCES
 		src/Bindings.cpp
+		src/CentreScreen.cpp
 		src/ClientModel.cpp
 		src/Fleet.cpp
 		src/GalaxyMap.cpp
@@ -32,12 +35,14 @@ manifest_add_module(client_model
 		src/LeftScreen.cpp
 		src/PilotInput.cpp
 		src/Prediction.cpp
+		src/RightScreen.cpp
 		src/ServerPicker.cpp
 		src/ShipCameras.cpp
 		src/ShipLook.cpp
 		src/SkillTree.cpp
 	TESTS
 		tests/BindingsTests.cpp
+		tests/CentreScreenTests.cpp
 		tests/ClientModelTests.cpp
 		tests/FleetTests.cpp
 		tests/GalaxyMapTests.cpp
@@ -45,6 +50,7 @@ manifest_add_module(client_model
 		tests/LeftScreenTests.cpp
 		tests/PassengersTests.cpp
 		tests/PilotInputTests.cpp
+		tests/RightScreenTests.cpp
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp
 		tests/ShipLookTests.cpp
@@ -75,7 +81,7 @@ endif()
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
 add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
-	StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
+	StarLines.cpp StarLines.h StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
 	PUBLIC Manifest::Client Jettison::App Jettison::Scene Jettison::Ui

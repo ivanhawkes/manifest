@@ -289,6 +289,12 @@ manifest:
     oxygen: "酸素残りわずか"
     mass: "反応質量残りわずか"
     pellets: "ペレット残りわずか"
+    docked: "係留中"
+    tooFast: "速すぎます {{right.descent.value | decimal(right.descent.digits)}} m/s"
+    damage: "損傷 {{right.credits | thousands}}クレジット"
+    owed: "未払い {{right.credits | thousands}}クレジット"
+    docks: "自動ドッキング中"
+    assistOff: "補助オフ"
   controls:
     title: "操作"
     intro: '操縦の設定です。 設定に保存されます。 保持スロットルは離した位置のままです。 <key action="helm.throttle_ramp"/> と <key action="helm.throttle_ramp" way="-"/> で変わり、トリガーは深く押すほど速く変わります。 <key action="helm.throttle_step_up"/> と <key action="helm.throttle_step_down"/> で4分の1ずつ変わり、 <key action="helm.throttle_zero"/> で停止します。 絶対スロットルはフライト用スロットルの軸に従います。 数値はボタンを押すごとに一段ずつ変わり、欄に直接入力して確定することもできます。'

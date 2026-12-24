@@ -24,7 +24,7 @@ changes as the ship flies, and is read at a glance, in sun and in shadow and in 
 
 **Must complete first:** Jettison's
 [J122](../../../../../jettison/docs/kanban/03-done/rendering/p3-ft-j122-a-screen-in-the-world.md), and the left screen's
-face and material from [L106](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md).
+face and material from [L106](p9-ft-l106-instruments-in-the-cabin.md).
 
 ## Plan
 
@@ -32,7 +32,7 @@ face and material from [L106](../../01-to-do/graphical-client/p9-ft-l106-instrum
   to it. To start from: the speed, how fast the berth or the station nears, the height and its rate, and one warning at
   a time.
 - **The room there is:** about 320 x 145 pixels of a 1920 x 1080 frame, worked out from the centre screen's
-  ([L106](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md) has the sizes). That is three or four large readings, with short labels or
+  ([L106](p9-ft-l106-instruments-in-the-cabin.md) has the sizes). That is three or four large readings, with short labels or
   icons, since German runs long. No small print, thin lines or scrolling.
 - **The monitors to design for** (the user, 2026-12-13): 1080p or 1440p, 24 to 32 inches. The screen is 427 x 193 pixels
   at 1440p, but no larger to the eye: about 88 x 40 mm on a 24-inch monitor and 118 x 53 mm on a 32-inch one, at either
@@ -52,7 +52,7 @@ face and material from [L106](../../01-to-do/graphical-client/p9-ft-l106-instrum
 
 **Done 2026-12-13** as [the left screen](../../../client.md#the-left-screen) describes. Decided on the way:
 
-- **Sizes** in the document's pixels (780 x 360 as built, resized to 640 x 480 on 2026-12-21, [L106](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md)): labels, units and the warning 50, the speeds 100, the height 160 and its rate 84. The
+- **Sizes** in the document's pixels (780 x 360 as built, resized to 640 x 480 on 2026-12-21, [L106](p9-ft-l106-instruments-in-the-cabin.md)): labels, units and the warning 50, the speeds 100, the height 160 and its rate 84. The
   floor is 29 until the user has looked at 24 on their own monitor.
 - **Brightness:** the material's glow at 1, read in sun and in shadow in the captures, with no glare.
 - **The warnings** are a hard landing, then oxygen, reaction mass and pellets, each in words.

@@ -15,14 +15,6 @@ constexpr double kFarAgainMetres = kLowMetres + 3.0;
 constexpr double kWholeFrom = 10.0;
 constexpr double kTenths = 10.0;
 
-ScreenFigure Figure(double value)
-{
-	const double size = std::abs(value);
-	const double tenths = std::round(size * kTenths) / kTenths;
-	return tenths < kWholeFrom ? ScreenFigure{tenths, 1} : ScreenFigure{std::round(size), 0};
-}
-
-
 // Whether a rate shown goes the other way: not one that reads 0.0.
 bool Away(double rate, const ScreenFigure &shown)
 {
@@ -31,20 +23,28 @@ bool Away(double rate, const ScreenFigure &shown)
 } // namespace
 
 
+ScreenFigure FigureOf(double value)
+{
+	const double size = std::abs(value);
+	const double tenths = std::round(size * kTenths) / kTenths;
+	return tenths < kWholeFrom ? ScreenFigure{tenths, 1} : ScreenFigure{std::round(size), 0};
+}
+
+
 LeftReadings ReadLeftScreen(const HelmReadout &readout, const LeftReadings &last)
 {
 	LeftReadings shown;
 	shown.low = readout.over && (readout.low || (last.low && readout.above < kFarAgainMetres));
 	if (shown.low)
 	{
-		shown.height = Figure(readout.above);
-		shown.sinking = Figure(readout.sinking);
+		shown.height = FigureOf(readout.above);
+		shown.sinking = FigureOf(readout.sinking);
 		shown.rising = Away(readout.sinking, shown.sinking);
 	}
 	else
 	{
-		shown.speed = Figure(readout.speed);
-		shown.closing = Figure(readout.approach);
+		shown.speed = FigureOf(readout.speed);
+		shown.closing = FigureOf(readout.approach);
 		shown.opening = Away(readout.approach, shown.closing);
 	}
 

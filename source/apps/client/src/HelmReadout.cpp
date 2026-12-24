@@ -191,8 +191,23 @@ HelmReadout ReadHelm(
 	};
 	const Sim::Transform *stationAt =
 	    registry.valid(station) ? registry.try_get<Sim::Transform>(station) : nullptr;
+
+	// How far off a place is, and which way from the nose, in the ship's own axes.
+	const auto find = [&at](const glm::dvec3 &place, double &distance, auto &bearing, auto &elevation)
+	{
+		const glm::dvec3 off = glm::conjugate(at->orientation) * (place - at->position);
+		distance = glm::length(off);
+		bearing = std::llround(Degrees(std::atan2(off.x, -off.z)));
+		elevation = std::llround(Degrees(std::atan2(off.y, std::hypot(off.x, off.z))));
+	};
 	if (stationAt != nullptr)
+	{
 		readout.approach = towards(stationAt->position, readout.drift);
+		readout.station = true;
+		find(
+		    stationAt->position, readout.stationDistance, readout.stationBearing,
+		    readout.stationElevation);
+	}
 
 	// A ship clamped to its pad is not over it, nor flown.
 	const auto *docking = registry.try_get<Dock::Docking>(ship);
@@ -230,14 +245,11 @@ HelmReadout ReadHelm(
 	if (pDefinition == nullptr || berthAt == nullptr || rails == nullptr)
 		return readout;
 
-	// Where it would rest, and which way from the nose that is, in the ship's own axes.
+	// Where it would rest.
 	const double rest = double{pDefinition->height} * kRestingShare;
 	const glm::dvec3 resting = berthAt->position + berthAt->orientation * glm::dvec3{0.0, rest, 0.0};
-	const glm::dvec3 toBerth = glm::conjugate(at->orientation) * (resting - at->position);
 	readout.berth = true;
-	readout.distance = glm::length(toBerth);
-	readout.bearing = std::llround(Degrees(std::atan2(toBerth.x, -toBerth.z)));
-	readout.elevation = std::llround(Degrees(std::atan2(toBerth.y, std::hypot(toBerth.x, toBerth.z))));
+	find(resting, readout.distance, readout.bearing, readout.elevation);
 
 	// Against the berth, in its axes, as the docks measure the clamp. The place it rests at moves as
 	// the platform carries it, over the step to come.

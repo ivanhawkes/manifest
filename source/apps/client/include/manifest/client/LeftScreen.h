@@ -18,6 +18,9 @@ struct ScreenFigure
 	bool operator==(const ScreenFigure &) const = default;
 };
 
+// The figure a value reads as, its sign left out.
+ScreenFigure FigureOf(double value);
+
 // What the cockpit's left screen shows (docs/client.md, "The left screen"): far off, the ship's speed
 // against its station and how fast its berth, or with none the station, nears or, opening, draws away;
 // low over what is below it, its height and how fast it comes down or, rising, goes up. And the one

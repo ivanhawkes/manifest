@@ -35,9 +35,6 @@ class GalaxyPanel
 	// gamepad's way about it. The keyboard's is the document's own keys and Key's.
 	static constexpr std::string_view kContext = "galaxy";
 
-	// The element the lines are drawn in, before the document that has one is loaded.
-	static void RegisterElement();
-
 	// The data model's "galaxy" and the panel's events.
 	void Bind(Jettison::Ui::DataModel &data);
 

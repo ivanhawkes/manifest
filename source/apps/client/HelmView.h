@@ -56,11 +56,14 @@ class HelmView
 		return Client::EngineWarmth(m_flown.ports);
 	}
 
-	// The flown ship's model while its cabin has a left screen, null for none.
-	entt::entity LeftScreenModel() const
+	// The flown ship's model while its cabin has screens, null for none.
+	entt::entity CabinModel() const
 	{
-		return m_flown.leftScreen ? m_flown.model : entt::null;
+		return m_flown.screens ? m_flown.model : entt::null;
 	}
+
+	// Where the other ships in sight are in the world shown.
+	std::vector<glm::dvec3> NearbyAt(const entt::registry &world) const;
 
 	// The next view in the view button's turn (NextView).
 	void TurnView();
@@ -123,7 +126,7 @@ class HelmView
 		std::vector<entt::entity> parts;
 		entt::entity model{entt::null};
 		std::vector<ShownPort> ports;
-		bool leftScreen{false};
+		bool screens{false};
 		std::optional<ClampFit> grip;
 		double rest{0.0};
 		entt::entity sim{entt::null};

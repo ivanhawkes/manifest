@@ -1,5 +1,6 @@
 #include "ClientGame.h"
 #include "Names.h"
+#include "StarLines.h"
 #include "src/ClientLog.h"
 
 #include <RmlUi/Core/Variant.h>
@@ -405,7 +406,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	m_pData->Bind("trees", &m_trees);
 	m_galaxy.Bind(*m_pData);
 	m_fleet.Bind(*m_pData);
-	GalaxyPanel::RegisterElement();
+	StarLines::Register();
 	for (auto &[field, text] : m_form)
 		m_pData->Bind("form_" + field, &text);
 	BindEvents(*m_pData);
@@ -1127,7 +1128,15 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	}
 
 	m_helmView.Update(shell, *m_model);
-	m_cabinScreens.Update(*m_pUi, shell.Scene().Registry(), m_helmView.LeftScreenModel(), m_helm);
+	const entt::entity cabin = m_helmView.CabinModel();
+	const entt::registry &world = shell.World().Registry();
+	m_cabinScreens.Update(
+	    *m_pUi, shell.Scene().Registry(), cabin, m_helm,
+	    cabin != entt::null
+	        ? ReadCentreScreen(
+	              *m_model, world, m_helm, m_helmView.NearbyAt(world), m_cabinScreens.CentreShown())
+	        : CentreReadings{},
+	    [this](const std::string &id) { return Named(id); });
 	PlaceMarks(shell);
 }
 
@@ -1502,13 +1511,17 @@ void ClientGame::Present()
 	}
 	show(kHelm, m_helm.held && !m_treesShown && !WindowShown());
 
-	// The HUD, unless a screen is over the view: the panel has the readings then.
-	const bool hud =
-	    m_helm.held && m_controls.hud && !m_treesShown && !m_pUi->IsShown(Document(m_shown));
-	if (hud == m_hud.on)
+	// The HUD, unless a screen is over the view: the panel has the readings then, and with the HUD off,
+	// but in a cabin whose screens have them.
+	const bool clear = m_helm.held && !m_treesShown && !m_pUi->IsShown(Document(m_shown));
+	const bool hud = clear && m_controls.hud;
+	const bool cabin =
+	    clear && m_helmView.CabinModel() != entt::null && m_helmView.View() == kCockpitView;
+	if (hud == m_hud.on && cabin == m_hud.cabin)
 		return;
 	m_hud = {};
 	m_hud.on = hud;
+	m_hud.cabin = cabin;
 	m_pData->Changed("hud");
 	if (hud)
 		m_pUi->Show(Document(kHud));
@@ -1591,6 +1604,7 @@ void ClientGame::PlaceMarks(Jettison::App::Shell &shell)
 	const entt::entity camera = shell.ActiveCamera();
 	HudView placed;
 	placed.on = true;
+	placed.cabin = m_hud.cabin;
 	const auto *pose = scene.try_get<Jettison::Scene::CameraPoseComponent>(camera);
 	const auto *pilot = scene.try_get<Jettison::Scene::PilotCameraComponent>(camera);
 	if (pose != nullptr && pilot != nullptr)

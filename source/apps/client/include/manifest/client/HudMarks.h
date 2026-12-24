@@ -19,10 +19,12 @@ struct HudMark
 	bool operator==(const HudMark &) const = default;
 };
 
-// The marks the HUD shows, and whether it is shown, which the helm's panel gives its readings up to.
+// The marks the HUD shows, and whether it is shown or the cabin's screens are in view, to either of
+// which the helm's panel gives its readings up.
 struct HudView
 {
 	bool on{false};
+	bool cabin{false};
 	HudMark drift;
 	HudMark berth;
 

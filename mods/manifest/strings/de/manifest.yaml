@@ -239,8 +239,8 @@ manifest:
     land: "Aufsetzen bei {{helm.reference | name}}"
     leave: "Steuer abgeben"
     throttle: "Schub:"
-    autoDocking: 'Die Docks fliegen das Schiff ein. Erneut <key action="helm.helm_dock"/> drücken oder einen Stick bewegen, um es zurückzunehmen.'
-    autoDock: "Auto-Andocken"
+    autoDocking: 'Die Andockautomatik fliegt das Schiff ein. Erneut <key action="helm.helm_dock"/> drücken oder einen Stick bewegen, um das Steuer zurückzunehmen.'
+    autoDock: "Andockautomatik"
     takeBack: "Steuer zurücknehmen"
     changeView: "Ansicht wechseln"
     turnScreen: 'Bildschirme ein- oder ausblenden <key action="shell.back"/>'
@@ -289,6 +289,12 @@ manifest:
     oxygen: "Wenig Sauerstoff"
     mass: "Wenig Stützmasse"
     pellets: "Wenig Pellets"
+    docked: "Angedockt"
+    tooFast: "Zu schnell: {{right.descent.value | decimal(right.descent.digits)}} m/s"
+    damage: "Schaden: {{right.credits | thousands}} Credits"
+    owed: "Zu zahlen: {{right.credits | thousands}} Credits"
+    docks: "Andockautomatik"
+    assistOff: "Assistent aus"
   controls:
     title: "Steuerung"
     intro: 'Wie das Steuer fliegt, in deinen Einstellungen gespeichert. Gehaltener Schub bleibt, wo du ihn lässt: <key action="helm.throttle_ramp"/> und <key action="helm.throttle_ramp" way="-"/> ändern ihn, ein Trigger umso schneller, je tiefer er gedrückt ist, <key action="helm.throttle_step_up"/> und <key action="helm.throttle_step_down"/> ändern ihn um ein Viertel, und <key action="helm.throttle_zero"/> stoppt ihn. Absoluter Schub folgt der Achse eines Schubhebels. Eine Zahl ändert sich mit jedem Druck um eine Stufe oder wird in ihr Feld eingegeben und bestätigt.'
@@ -343,7 +349,7 @@ manifest:
       rollRight: "Nach rechts rollen"
       assist: "Flugassistent"
       view: "Ansicht wechseln"
-      dock: "Automatisch andocken"
+      dock: "Andockautomatik"
       hud: "Fluganzeige"
       galaxy: "Galaxiekarte"
       trees: "Fähigkeitenbäume"

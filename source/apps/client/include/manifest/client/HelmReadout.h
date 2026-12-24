@@ -66,6 +66,12 @@ struct HelmReadout
 	glm::dvec3 drift{0.0};
 	glm::dvec3 berthAt{0.0};
 
+	// How far off the station's centre is, whether there is one, and its bearing as the berth's is.
+	bool station{false};
+	double stationDistance{0.0};
+	std::int64_t stationBearing{0};
+	std::int64_t stationElevation{0};
+
 	// What its thrusters fire (Travel::Fired), in whole percent of each way's thrust: to
 	// its right, up and ahead, less than 0 the other way; and whether it flies by them, which a ship
 	// clamped to its berth does not.

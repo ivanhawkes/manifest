@@ -62,6 +62,11 @@ scrollbarvertical sliderbar {
 	border-radius: 4dp;
 }
 
+/* Clear of the cabin's right screen. */
+#helm.cabin {
+	width: 330dp;
+}
+
 /* The HUD, over the view: its readings within the frame's middle 16:9, so a wider one does not part them,
    each on a dark ground that keeps them read over a lit planet. Its colours are its own, not the theme's:
    a light theme's text is dark, which space hides. ClientGame's arrows ride clear of the groups. */

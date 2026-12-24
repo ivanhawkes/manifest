@@ -271,7 +271,7 @@ HelmView::ShownShip HelmView::MakeShip(
 		              scene.get<Scene::MeshComponent>(part).model));
 		ship.parts.push_back(part);
 	};
-	ship.leftScreen = std::ranges::find(look.screens, "left") != look.screens.end();
+	ship.screens = !look.screens.empty();
 	Scene::MeshComponent model;
 	model.model = look.model;
 	ship.model = MakePart(
@@ -372,6 +372,25 @@ void HelmView::TrackNearby(
 		    Destroy(shell.Scene(), entry.second.parts);
 		    return true;
 	    });
+}
+
+
+std::vector<glm::dvec3> HelmView::NearbyAt(const entt::registry &world) const
+{
+	std::vector<glm::dvec3> places;
+	const auto *station = world.valid(m_station) ? world.try_get<Sim::Transform>(m_station) : nullptr;
+	for (const auto &[id, ship] : m_nearby)
+	{
+		if (ship.streamed)
+		{
+			if (station != nullptr)
+				places.push_back(Sim::ToWorld(*station, ship.streamed->at.position));
+		}
+		else if (world.valid(ship.sim))
+			if (const auto *at = world.try_get<Sim::Transform>(ship.sim))
+				places.push_back(at->position);
+	}
+	return places;
 }
 
 

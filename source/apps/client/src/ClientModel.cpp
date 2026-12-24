@@ -25,12 +25,14 @@
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/client/Bindings.h>
+#include <manifest/client/CentreScreen.h>
 #include <manifest/client/Fleet.h>
 #include <manifest/client/GalaxyMap.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/HudMarks.h>
 #include <manifest/client/LeftScreen.h>
 #include <manifest/client/PilotInput.h>
+#include <manifest/client/RightScreen.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/client/ShipCameras.h>
 #include <manifest/client/ShipLook.h>
@@ -485,6 +487,7 @@ void RegisterTypes()
 		    .Field<&HudMark::angle>("angle", kSaved);
 		RegisterType<HudView>("Manifest.Client.HudView")
 		    .Field<&HudView::on>("on", kSaved)
+		    .Field<&HudView::cabin>("cabin", kSaved)
 		    .Field<&HudView::drift>("drift", kSaved)
 		    .Field<&HudView::berth>("berth", kSaved);
 		RegisterType<ScreenFigure>("Manifest.Client.ScreenFigure")
@@ -499,6 +502,42 @@ void RegisterTypes()
 		    .Field<&LeftReadings::sinking>("sinking", kSaved)
 		    .Field<&LeftReadings::rising>("rising", kSaved)
 		    .Field<&LeftReadings::warning>("warning", kSaved);
+		RegisterType<ScreenLimit>("Manifest.Client.ScreenLimit")
+		    .Field<&ScreenLimit::value>("value", kSaved)
+		    .Field<&ScreenLimit::limit>("limit", kSaved)
+		    .Field<&ScreenLimit::met>("met", kSaved);
+		RegisterType<RightReadings>("Manifest.Client.RightReadings")
+		    .Field<&RightReadings::stage>("stage", kSaved)
+		    .Field<&RightReadings::berth>("berth", kSaved)
+		    .Field<&RightReadings::distance>("distance", kSaved)
+		    .Field<&RightReadings::kilometres>("kilometres", kSaved)
+		    .Field<&RightReadings::steep>("steep", kSaved)
+		    .Field<&RightReadings::aside>("aside", kSaved)
+		    .Field<&RightReadings::left>("left", kSaved)
+		    .Field<&RightReadings::rise>("rise", kSaved)
+		    .Field<&RightReadings::down>("down", kSaved)
+		    .Field<&RightReadings::throttle>("throttle", kSaved)
+		    .Field<&RightReadings::across>("across", kSaved)
+		    .Field<&RightReadings::height>("height", kSaved)
+		    .Field<&RightReadings::top>("top", kSaved)
+		    .Field<&RightReadings::nose>("nose", kSaved)
+		    .Field<&RightReadings::closing>("closing", kSaved)
+		    .Field<&RightReadings::reactionMass>("reactionMass", kSaved)
+		    .Field<&RightReadings::pellets>("pellets", kSaved)
+		    .Field<&RightReadings::airDays>("airDays", kSaved)
+		    .Field<&RightReadings::massLow>("massLow", kSaved)
+		    .Field<&RightReadings::pelletsLow>("pelletsLow", kSaved)
+		    .Field<&RightReadings::airLow>("airLow", kSaved)
+		    .Field<&RightReadings::warning>("warning", kSaved)
+		    .Field<&RightReadings::descent>("descent", kSaved)
+		    .Field<&RightReadings::credits>("credits", kSaved);
+		RegisterType<Scope>("Manifest.Client.Scope")
+		    .Field<&Scope::reach>("reach", kSaved)
+		    .Field<&Scope::kilometres>("kilometres", kSaved);
+		RegisterType<CentreReadings>("Manifest.Client.CentreReadings")
+		    .Field<&CentreReadings::scoped>("scoped", kSaved)
+		    .Field<&CentreReadings::scope>("scope", kSaved)
+		    .Field<&CentreReadings::leg>("leg", kSaved);
 		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
 		    .Field<&HelmSettings::hud>("hud", kSaved)
 		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)
@@ -2627,6 +2666,12 @@ GalaxyMap ClientModel::Map()
 		for (const Query::ShipView &ship : m_snapshot.companies.front().ships)
 			if (!ship.dockedAt.empty())
 				open.push_back(ship.dockedAt);
+
+	// Where it goes and came from, while no quote names them.
+	if (pShip != nullptr && pShip->journey)
+		open.push_back(pShip->journey->venueId);
+	for (const auto &[shipId, venueId] : m_lastDocked)
+		open.push_back(venueId);
 	const auto source = [this](const Query::ShipView *pSeen) -> ShipSource
 	{
 		const auto docked = pSeen != nullptr ? m_lastDocked.find(pSeen->shipId) : m_lastDocked.end();

@@ -14,7 +14,7 @@ manifest:
     close: 'Schließen <key action="shell.fleet"/>'
     ship: "Dein Schiff:"
     with: "Du bist bei diesem Schiff"
-    letsGo: "Du hältst das Steuer dieses Schiffs. Wählst du ein anderes, lässt du es los: Es hält seine Position, oder die Docks landen es, wenn es eine Landeplattform angefragt hat."
+    letsGo: "Du hältst das Steuer dieses Schiffs. Wählst du ein anderes, lässt du es los: Es hält seine Position, oder die Andockautomatik landet es, wenn es eine Landeplattform angefragt hat."
     hint: "Wähle ein Schiff, um bei ihm zu sein: Steuer, Markt, Reisen und alle anderen Bildschirme gelten dann für dieses Schiff. Die anderen machen weiter, womit sie beschäftigt sind."
     keys: "Auf der Tastatur gehen die Pfeiltasten von Schiff zu Schiff, die Eingabetaste wählt, und die Tabulatortaste führt auf diese Seite."
     pad: "Auf dem Gamepad geht der linke Stick von Schiff zu Schiff, A oder Kreuz wählt, die Schultertasten führen vor und zurück, und B oder Kreis schließt den Bildschirm."

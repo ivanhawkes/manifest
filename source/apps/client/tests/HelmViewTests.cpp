@@ -114,7 +114,7 @@ TEST_CASE(
 			otherDrawn += glm::distance(at(entity), ahead.position) < 0.01;
 		}
 	CHECK(flownDrawn == 1);
-	const entt::entity cabin = view.LeftScreenModel();
+	const entt::entity cabin = view.CabinModel();
 	REQUIRE(scene.valid(cabin));
 	CHECK(glm::distance(at(cabin), registry.get<Sim::Transform>(flown).position) < 0.01);
 	CHECK(otherDrawn == 1);
@@ -192,7 +192,7 @@ TEST_CASE(
 	step();
 	view.Update(shell, model);
 	CHECK(scene.view<const Scene::BuiltComponent>().empty());
-	CHECK(view.LeftScreenModel() == entt::null);
+	CHECK(view.CabinModel() == entt::null);
 	registry.get_or_emplace<Manifest::World::Cargo>(flown).lots.push_back({"ItemFurs", 1});
 	step();
 	REQUIRE(model.View().ships.front().aboard == 1);

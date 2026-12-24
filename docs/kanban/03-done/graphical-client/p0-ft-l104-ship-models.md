@@ -90,7 +90,7 @@ medians of three runs, 2026-12-13, other lanes building):
 - **Each has** a canopy or a bridge with glass, its main nozzles, fourteen or so jet ports, and panel detail at a scale
   that shows its size. The nozzles' inner cones are L103's parts, not the hull's model.
 - **The starter comes first** and has the most care, since every player flies it: its pilot's eye is in a real canopy,
-  with room left for [the cabin's instruments](../../01-to-do/graphical-client/p9-ft-l106-instruments-in-the-cabin.md).
+  with room left for [the cabin's instruments](p9-ft-l106-instruments-in-the-cabin.md).
 - Each gets a look file (L103) and, where the default's framing does not suit it, a camera file.
 - Their cost is measured with 16 ships near, on the GPU and on lavapipe.
 
