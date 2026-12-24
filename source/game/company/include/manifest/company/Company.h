@@ -574,6 +574,10 @@ struct HaulMoongate
 	std::string partnerPlanetId;
 };
 
+// The name of the gate a haul makes over the planet, for the one it leads to: what the pair's fares are
+// posted by, and all a viewer is told of it.
+std::string MoongateName(std::string_view planet, std::string_view toward);
+
 // The totes of pellets a refuel buys for a magazine of the capacity, holding so much, with so much more
 // aboard, all in kilograms: those that fit whole, or below the tuning's magazineFillShare as many as
 // fill it, the last opened for what is left. What a refuel and a policy's estimate of one both go by.

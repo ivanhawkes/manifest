@@ -331,12 +331,14 @@ manifest:
     to: "{{ship.displayName}}: to {{ship.destination | name}}"
     fastForwardOn: "Fast-forward: on"
     fastForwardOff: "Fast-forward: off"
-  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  # The galaxy panel (docs/client.md, "The galaxy panel").
   galaxy:
     title: "Galaxy map"
     close: 'Close <key action="shell.galaxy_map"/>'
     whole: "Whole map"
     hint: "Choose a star system to see its stations, then a station to see the journey there. Drag the map to move it, and turn the wheel to zoom."
+    keys: "On the keyboard, the arrows go from mark to mark, Enter chooses, Tab goes on to this side, Page Up and Page Down zoom, and Home shows the whole map."
+    pad: "On a gamepad, the left stick goes from mark to mark, A or Cross chooses, the bumpers go to this side and back, the triggers zoom, the right stick moves the map, and B or Circle closes it."
     lightYears: "{{galaxy.lightYears | decimal(1)}} light years from the ship"
     here: "{{galaxy.originId | name}}: your ship is here"
     noStations: "No station here is open."
@@ -347,7 +349,6 @@ manifest:
     air: "Air needed"
     airDays: "{{galaxy.days | decimal(1)}} of {{screen.airDays | decimal(1)}} days aboard"
     airShort: "The ship’s air would run out on the way."
-    insured: "insured"
     setOut: "Set out"
     scale: "Star systems are to scale; their planets are drawn larger."
     legend:
@@ -355,7 +356,9 @@ manifest:
       way: "Journey"
       lane: "Stargate lane"
       within: "Moongate lane"
+      opened: "Lane an expedition opened"
       closed: "No gate, or no station"
+  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
   trees:
     title: "Skill trees"
     close: 'Close <key action="shell.skill_trees"/>'

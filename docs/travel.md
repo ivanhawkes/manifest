@@ -222,7 +222,7 @@ thrust, and its policy picks a share its tanks reach.
 ### Quoting trips
 
 `Travel::Trips` answers, for every open venue, what `Travel` would at a burn now, writing nothing: its result,
-the fees, arrears and tolls paid as it starts, the fuel its tanks must hold, the lanes and the time. It
+the fees, arrears and tolls paid as it starts, the fuel its tanks must hold, the lanes, the gates it would enter by in turn (`Trip::gates`) and the time. It
 runs the command's own checks (`Reckon`, `BurnOf`), so a trip quoted Succeeded is one the command starts. The
 one estimate is the refuelling a journey starts with: `Fleet::Refuelled` prices it on the asks resting at
 the venue (`Trade::MakeBuyEstimator`) without buying. A snapshot carries trips only for a viewer that asks

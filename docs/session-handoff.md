@@ -226,7 +226,7 @@ holds the queued Codex module reviews.
 
 The first loop plays in the graphical client, `manifest_client` (L15a, done 2026-11-27,
 [the graphical client](client.md)), on a local world or, since L52 (2026-11-28), on a dedicated
-server. What it still lacks is in the [kanban](kanban/README.md#the-graphical-client): the galaxy panel, the shipyard and fleet
+server. What it still lacks is in the [kanban](kanban/README.md#the-graphical-client): the shipyard and fleet
 screens, names, and the looks. The
 owners' screens are done ([L15b](kanban/03-done/graphical-client/p3-ft-l15b-the-owners-screens.md), 2026-12-12): a venue's fees and booking terms, a gate's fare, a
 region's wage tax, a company's port and a private station's booking; and the rest

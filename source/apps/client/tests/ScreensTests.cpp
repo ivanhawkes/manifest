@@ -2398,7 +2398,99 @@ TEST_CASE("The galaxy panel opens and closes by its key, and sends the ship wher
 	}
 	CHECK((middle("place-SystemTiryns") - held).Magnitude() < kNear);
 	CHECK((middle("place-SystemUndina") - middle("place-SystemTiryns")).Magnitude() > 1.2f * apart);
+	const auto settle = [&frame]
+	{
+		for (int settling = 0; settling < 20; ++settling)
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds{50});
+			frame();
+		}
+	};
+	const auto apartNow = [&middle]
+	{ return (middle("place-SystemUndina") - middle("place-SystemTiryns")).Magnitude(); };
 	REQUIRE(game.Press("galaxy-whole"));
+	settle();
+	const float whole = apartNow();
+
+	// By the keyboard: the arrows go from mark to mark from the ship's system, Enter chooses, and Tab
+	// goes on to the side and back to the same mark.
+	const auto focus = [&ui]() -> std::string
+	{
+		const Rml::Element *pFocus = ui.Context().GetFocusElement();
+		return pFocus != nullptr ? pFocus->GetId() : std::string{};
+	};
+	const auto key = [&](Rml::Input::KeyIdentifier code, int modifiers = 0)
+	{
+		ui.Context().ProcessKeyDown(code, modifiers);
+		ui.Context().ProcessKeyUp(code, modifiers);
+		frame();
+		frame();
+	};
+	CHECK(focus() == "place-SystemTiryns"); // The mark last pressed.
+	key(Rml::Input::KI_DOWN);
+	CHECK(focus() != "place-SystemTiryns");
+	for (int step = 0; step < 10 && focus() != "place-SystemAlba"; ++step)
+		key(step % 2 == 0 ? Rml::Input::KI_DOWN : Rml::Input::KI_LEFT);
+	REQUIRE(focus() == "place-SystemAlba");
+	key(Rml::Input::KI_RIGHT);
+	CHECK(focus() == "place-PlanetPhestos");
+	key(Rml::Input::KI_LEFT);
+	CHECK(focus() == "place-SystemAlba");
+	key(Rml::Input::KI_RETURN);
+	CHECK(text("galaxy-system") == "Alba");
+	key(Rml::Input::KI_TAB);
+	CHECK(focus().starts_with("station-"));
+	key(Rml::Input::KI_TAB, Rml::Input::KM_SHIFT);
+	CHECK(focus() == "place-SystemAlba");
+	key(Rml::Input::KI_TAB);
+	key(Rml::Input::KI_HOME); // From the side too.
+	CHECK(text("galaxy-system").empty());
+	settle();
+	CHECK(apartNow() == doctest::Approx(whole).epsilon(0.02));
+	key(Rml::Input::KI_PRIOR);
+	settle();
+	CHECK(apartNow() > 1.2f * whole);
+
+	// By a gamepad, in the panel's own context, which the shell has while it is shown.
+	namespace Pad = Jettison::Input::Gamepad;
+	input.PushContext(Manifest::Client::GalaxyPanel::kContext);
+	tap(Pad::Y);
+	settle();
+	tap(Pad::DpadRight);
+	frame();
+	CHECK(focus() == "place-PlanetPhestos");
+	tap(Pad::A);
+	frame();
+	CHECK(text("galaxy-system") == "Alba");
+	tap(Pad::RightBumper);
+	frame();
+	CHECK(focus().starts_with("station-"));
+	tap(Pad::LeftBumper);
+	frame();
+	CHECK(focus() == "place-PlanetPhestos");
+	tap(Pad::Y);
+	settle();
+	const float still = apartNow();
+	input.SetAxis(Pad::RightTrigger, 1.0f);
+	settle();
+	input.SetAxis(Pad::RightTrigger, 0.0f);
+	CHECK(apartNow() > 1.2f * still);
+	const Rml::Vector2f panned = middle("place-SystemTiryns");
+	input.SetAxis(Pad::RightX, 1.0f);
+	frame();
+	std::this_thread::sleep_for(std::chrono::milliseconds{50});
+	frame();
+	input.SetAxis(Pad::RightX, 0.0f);
+	frame();
+	CHECK(middle("place-SystemTiryns").x < panned.x);
+	tap(Pad::B);
+	CHECK_FALSE(shown(ClientGame::kGalaxy));
+	input.PopContext();
+	frame();
+	tap(Pad::LeftThumb);
+	CHECK(shown(ClientGame::kGalaxy));
+	REQUIRE(game.Press("galaxy-whole"));
+	frame();
 	frame();
 
 	// Every system is named, and one no gate leads to says so.
@@ -2417,10 +2509,33 @@ TEST_CASE("The galaxy panel opens and closes by its key, and sends the ship wher
 	frame();
 	CHECK_FALSE(text("galaxy-time").empty());
 	CHECK_FALSE(text("galaxy-air").empty());
+	const auto warned = [&ui]
+	{ return ui.Context().GetRootElement()->GetElementById("galaxy-short")->IsVisible(true); };
+	CHECK_FALSE(warned());
+
+	// Fixture state: air for minutes, which the journey outlasts. It is warned of, and not refused.
+	auto &life = world.Registry().get<Manifest::World::LifeSupport>(
+	    Manifest::Host::HostedServices(*session).identities.Require(
+	        Manifest::World::Kind::Ship, game.Model()->View().ships.front().shipId));
+	const Manifest::World::LifeSupport full = life;
+	std::ranges::fill(life.tanks, 0.001);
+	frame();
+	frame();
+	CHECK(warned());
+	CHECK(text("galaxy-reason").empty());
+	life = full;
+
+	// Set out, the side says where to and how far it has got; another station's journey is refused.
 	REQUIRE(game.Press("galaxy-set-out"));
 	frame();
 	frame();
 	CHECK(game.Model()->View().ships.front().destination == "VenueBreidablik");
+	CHECK(text("galaxy-bound") == "Kestrel: to Breidablik");
+	CHECK_FALSE(text("galaxy-leg").empty());
+	CHECK(text("galaxy-reason").empty());
+	REQUIRE(game.Press("station-VenueGimle"));
+	frame();
+	frame();
 	CHECK(text("galaxy-reason") == "The ship is under way.");
 	CHECK_FALSE(shown(ClientGame::kFlight));
 	CHECK(ui.Problems() == 0);

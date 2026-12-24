@@ -10,6 +10,11 @@
 	bottom: 20dp;
 	border-width: 1dp;
 	border-radius: 4dp;
+	background-color: #1e1e2e; /* Background, base: with nothing of the view through it */
+}
+
+#galaxy button:focus-visible {
+	border-color: #cdd6f4; /* Foreground, text */
 }
 
 #galaxy-head {
@@ -67,6 +72,13 @@
 	border-color: transparent;
 	background-color: transparent;
 	box-sizing: border-box;
+	nav: none; /* GalaxyPanel's own keys go from mark to mark, by where they lie. */
+	tab-index: none;
+}
+
+/* Tab stops at the one mark the keys are on, and Enter presses it. */
+.place.current {
+	tab-index: auto;
 }
 
 .place:hover, .place:focus-visible {
@@ -81,9 +93,11 @@
 
 .place .name {
 	position: absolute;
-	margin: 11dp 0 0 11dp;
+	margin: 11dp -400dp 0 8dp; /* The right one gives its backing room: it is laid out within its small button. */
+	padding: 0 3dp;
 	white-space: nowrap;
-	font-effect: outline(2dp #11111b);
+	background-color: #11111b; /* crust, as the map: a line with no way round the word goes under it. */
+	border-radius: 3dp;
 }
 
 /* The names' types, which the hidden words have too, so that each is measured as it is drawn. */
@@ -144,6 +158,11 @@
 	word-break: break-word;
 }
 
+/* A phrase of a language without spaces, kept together, so that no line starts with its full stop. */
+#galaxy-side .phrase {
+	display: inline-block;
+}
+
 #galaxy-side h2 {
 	margin-top: 0;
 }
@@ -191,12 +210,25 @@
 	float: right;
 }
 
+#galaxy-leg {
+	margin-bottom: 12dp;
+}
+
 #galaxy-refused {
 	margin-bottom: 8dp;
 }
 
 #galaxy-thrust {
 	margin-top: 10dp;
+}
+
+#galaxy-thrust-slider {
+	tab-index: auto;
+	nav: vertical; /* Left and right move the slider. */
+}
+
+#galaxy-thrust-slider:focus-visible sliderbar {
+	background-color: #cdd6f4; /* Foreground, text */
 }
 
 #galaxy-set-out {
@@ -211,6 +243,19 @@
 
 .large #galaxy-side h2 {
 	font-size: 22dp;
+}
+
+/* Its larger type has the room a German figure needs beside its words. */
+.large #galaxy-side {
+	width: 388dp;
+}
+
+.large #galaxy-map, .large #galaxy-legend {
+	right: 436dp;
+}
+
+.large .stop, .large .fact {
+	width: 360dp;
 }
 
 #galaxy-legend {
@@ -248,15 +293,16 @@
 	background-color: #585b70; /* Hover, surface2 */
 }
 
-#galaxy-legend .ship, #galaxy-legend .closed {
-	width: 10dp;
-	height: 10dp;
-	border: 2dp #94e2d5; /* teal */
-	border-radius: 7dp;
+#galaxy-legend .opened {
+	background-color: #cba6f7; /* mauve */
 }
 
-#galaxy-legend .closed {
-	border-color: #7f849c; /* overlay1 */
+#galaxy-legend starlines {
+	display: inline-block;
+	width: 16dp;
+	height: 16dp;
+	margin-right: 5dp;
+	vertical-align: middle;
 }
 
 #galaxy-foot {

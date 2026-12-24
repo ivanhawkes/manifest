@@ -12,7 +12,7 @@
      have each kind of name's type, which it measures them by. What a row's data turns on or off is in an element
      inside the one repeated: on that one, it is read once more after its row is gone. -->
 <body data-model="manifest">
-	<div id="galaxy" class="panel" data-class-large="galaxy.large">
+	<div id="galaxy" class="panel" data-class-large="galaxy.large" data-event-keydown="keyGalaxy(ev.key_identifier)">
 		<div id="galaxy-head">
 			<h1>[[manifest.galaxy.title]]</h1>
 			<button id="galaxy-whole" data-event-click="wholeGalaxy">[[manifest.galaxy.whole]]</button>
@@ -21,19 +21,28 @@
 			<button id="galaxy-close" data-event-click="turnGalaxy">[[manifest.galaxy.close]]</button>
 			<span id="galaxy-credits">[[manifest.company.credits]] {{screen.credits | thousands}}</span>
 		</div>
-		<div id="galaxy-map" data-event-mousescroll="wheelGalaxy(ev.wheel_delta_y, ev.mouse_x, ev.mouse_y)" data-event-dragstart="dragGalaxy(ev.mouse_x, ev.mouse_y)" data-event-drag="dragGalaxy(ev.mouse_x, ev.mouse_y)" data-event-dragend="dropGalaxy">
+		<div id="galaxy-map" data-event-mousescroll="wheelGalaxy(ev.wheel_delta_y, ev.mouse_x, ev.mouse_y)" data-event-dragstart="dragGalaxy(ev.mouse_x, ev.mouse_y)" data-event-drag="dragGalaxy(ev.mouse_x, ev.mouse_y)" data-event-dragend="dropGalaxy" data-event-keydown="arrowGalaxy(ev.key_identifier)">
 			<starlines id="galaxy-lines"/>
-			<div data-for="place : galaxy.places"><button class="place" data-attr-id="'place-' + place.id" data-class-system="place.kind == 'system'" data-class-planet="place.kind == 'planet'" data-class-station="place.kind == 'station'" data-class-chosen="place.chosen" data-class-dim="place.faint" data-style-left="place.left + 'dp'" data-style-top="place.top + 'dp'" data-event-click="choosePlace(place.id)">
+			<div data-for="place : galaxy.places"><button class="place" data-attr-id="'place-' + place.id" data-class-system="place.kind == 'system'" data-class-planet="place.kind == 'planet'" data-class-station="place.kind == 'station'" data-class-chosen="place.chosen" data-class-dim="place.faint" data-class-current="place.current" data-style-left="place.left + 'dp'" data-style-top="place.top + 'dp'" data-event-focus="onPlace(place.id)" data-event-click="choosePlace(place.id)">
 				<span class="name" data-if="place.named" data-style-left="place.nameLeft + 'dp'" data-style-top="place.nameTop + 'dp'">{{place.id | name}}</span>
 			</button></div>
 		</div>
 		<div id="galaxy-side">
-			<p id="galaxy-hint" class="muted" data-if="galaxy.systemId == ''">[[manifest.galaxy.hint]]</p>
+			<div class="muted" data-if="galaxy.systemId == ''">
+				<p id="galaxy-hint">[[manifest.galaxy.hint]]</p>
+				<p>[[manifest.galaxy.keys]]</p>
+				<p>[[manifest.galaxy.pad]]</p>
+			</div>
+			<div data-for="ship, i : screen.ships"><div class="around" data-if="i == 0 &amp;&amp; ship.underWay">
+				<h3>[[manifest.flight.title]]</h3>
+				<button id="galaxy-bound" class="stop" data-class-selected="ship.destination == galaxy.venueId" data-event-click="choosePlace(ship.destination)">[[manifest.flight.to]]</button>
+				<p id="galaxy-leg"><span data-if="ship.leg == 'Departing'">[[manifest.leg.departing]]</span><span data-if="ship.leg == 'Clearing'">[[manifest.leg.clearing]]</span><span data-if="ship.leg == 'Cruising'">[[manifest.leg.cruising]]</span><span data-if="ship.leg == 'Transiting'">[[manifest.leg.transiting]]</span><span data-if="ship.leg == 'Arriving'">[[manifest.leg.arriving]]</span></p>
+			</div></div>
 			<div data-if="galaxy.systemId != ''">
 				<h2 id="galaxy-system">{{galaxy.systemId | name}}</h2>
 				<p class="muted" data-if="galaxy.lightYears > 0">[[manifest.galaxy.lightYears]]</p>
 				<p id="galaxy-here" data-if="galaxy.here">[[manifest.galaxy.here]]</p>
-				<p id="galaxy-gateless" class="warning" data-if="!galaxy.gated">[[manifest.galaxy.noGate]]</p>
+				<p id="galaxy-gateless" class="warning" data-if="!galaxy.gated &amp;&amp; galaxy.lightYears > 0">[[manifest.galaxy.noGate]]</p>
 				<p id="galaxy-stationless" class="muted" data-if="!galaxy.here &amp;&amp; galaxy.groups.size == 0">[[manifest.galaxy.noStations]]</p>
 			</div>
 			<div data-for="group : galaxy.groups"><div class="around">
@@ -58,12 +67,13 @@
 			</div></div>
 		</div>
 		<div id="galaxy-legend">
-			<span class="key"><span class="ship"></span>[[manifest.galaxy.legend.ship]]</span>
+			<span class="key"><starlines id="galaxy-key-ship"/>[[manifest.galaxy.legend.ship]]</span>
 			<span class="key"><span class="line way"></span>[[manifest.galaxy.legend.way]]</span>
 			<span class="key"><span class="line lane"></span>[[manifest.galaxy.legend.lane]]</span>
 			<span class="key"><span class="line within"></span>[[manifest.galaxy.legend.within]]</span>
-			<span class="key"><span class="closed"></span>[[manifest.galaxy.legend.closed]]</span>
-			<span class="muted">[[manifest.galaxy.scale]]</span>
+			<span class="key" data-if="galaxy.opened"><span class="line opened"></span>[[manifest.galaxy.legend.opened]]</span>
+			<span class="key"><starlines id="galaxy-key-closed"/>[[manifest.galaxy.legend.closed]]</span>
+			<span class="muted" data-if="!galaxy.opened">[[manifest.galaxy.scale]]</span>
 		</div>
 		<div id="galaxy-foot">
 			<span id="clock">[[manifest.clock.dayAndTime]]</span>

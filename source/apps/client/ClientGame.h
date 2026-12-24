@@ -350,7 +350,11 @@ class ClientGame final : public Jettison::App::Game
 	std::optional<std::pair<std::string, std::string>> m_typedControl;
 	std::optional<std::chrono::steady_clock::time_point> m_polledAt;
 	bool m_assist{true};
-	bool m_helmContext{false};
+
+	// The input context the shell was given, and whether the helm was held as the throttle was last put
+	// back for it.
+	std::string_view m_gameContext;
+	bool m_helmHeld{false};
 
 	// Whether the screen shown has given way to the helm's view.
 	bool m_viewClear{false};

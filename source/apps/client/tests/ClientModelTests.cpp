@@ -39,6 +39,7 @@
 #include <manifest/world/State.h>
 
 #include <manifest/client/ClientModel.h>
+#include <manifest/client/GalaxyMap.h>
 #include <manifest/host/Start.h>
 #include <manifest/remote/Keys.h>
 #include <manifest/remote/Server.h>
@@ -2147,6 +2148,10 @@ TEST_CASE("The ship sold from under its pilot leaves the client's helm, and the 
 	REQUIRE(until([&] { return !model.AtHelm() && model.Predicted() == nullptr; }));
 	const std::string next = model.View().ships.front().shipId;
 	CHECK(next != flown);
+
+	// The galaxy's map has the next ship where it is docked, and nothing of the one gone.
+	CHECK(model.Map().ship);
+	CHECK_FALSE(model.Map().voyage);
 	REQUIRE(answered(model.Helm(true)) == Result::Succeeded);
 	REQUIRE(until([&] { return model.AtHelm() && model.Predicted() != nullptr; }));
 	CHECK(model.LastResult() == Result::Succeeded);

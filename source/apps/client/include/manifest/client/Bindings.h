@@ -24,7 +24,7 @@ inline constexpr std::string_view kSkillTreesAction = "skill_trees";
 
 Jettison::Input::ActionId DefineSkillTrees(Jettison::Input::InputSystem &input);
 
-// And the one that opens and closes the galaxy panel, likewise: M, or a gamepad's A.
+// And the one that opens and closes the galaxy panel, likewise: M, or a gamepad's left stick pressed.
 inline constexpr std::string_view kGalaxyMapAction = "galaxy_map";
 
 Jettison::Input::ActionId DefineGalaxyMap(Jettison::Input::InputSystem &input);

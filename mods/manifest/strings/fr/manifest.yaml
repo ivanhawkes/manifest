@@ -330,12 +330,14 @@ manifest:
     to: "{{ship.displayName}} : vers {{ship.destination | name}}"
     fastForwardOn: "Avance rapide : activée"
     fastForwardOff: "Avance rapide : désactivée"
-  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  # The galaxy panel (docs/client.md, "The galaxy panel").
   galaxy:
     title: "Carte de la galaxie"
     close: 'Fermer <key action="shell.galaxy_map"/>'
     whole: "Toute la carte"
     hint: "Choisissez un système stellaire pour voir ses stations, puis une station pour voir le trajet. Faites glisser la carte pour la déplacer, et tournez la molette pour zoomer."
+    keys: "Au clavier, les flèches vont d’un repère à l’autre, Entrée choisit, Tab passe à ce côté, Page précédente et Page suivante zooment, et Origine montre toute la carte."
+    pad: "À la manette, le stick gauche va d’un repère à l’autre, A ou Croix choisit, les gâchettes hautes passent à ce côté et en reviennent, les gâchettes basses zooment, le stick droit déplace la carte, et B ou Rond la ferme."
     lightYears: "à {{galaxy.lightYears | decimal(1)}} années-lumière du vaisseau"
     here: "{{galaxy.originId | name}} : votre vaisseau est ici"
     noStations: "Aucune station n’est ouverte ici."
@@ -346,7 +348,6 @@ manifest:
     air: "Air nécessaire"
     airDays: "{{galaxy.days | decimal(1)}} des {{screen.airDays | decimal(1)}} jours à bord"
     airShort: "L’air du vaisseau s’épuiserait en route."
-    insured: "assuré"
     setOut: "Partir"
     scale: "Les systèmes stellaires sont à l’échelle ; leurs planètes sont agrandies."
     legend:
@@ -354,7 +355,9 @@ manifest:
       way: "Trajet"
       lane: "Couloir de porte stellaire"
       within: "Couloir de porte lunaire"
+      opened: "Couloir ouvert par une expédition"
       closed: "Sans porte, ou sans station"
+  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
   trees:
     title: "Arbres de compétences"
     close: 'Fermer <key action="shell.skill_trees"/>'

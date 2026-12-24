@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -10,9 +11,11 @@
 #include <vector>
 
 #include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/Input.h>
 #include <RmlUi/Core/Mesh.h>
 #include <glm/vec2.hpp>
 
+#include <jettison/input/Actions.h>
 #include <jettison/ui/DataModel.h>
 
 #include <manifest/client/ClientModel.h>
@@ -27,6 +30,10 @@ namespace Manifest::Client
 class GalaxyPanel
 {
   public:
+	// The panel's own input context, over the shell's while it is shown and in the helm's place: a
+	// gamepad's way about it. The keyboard's is the document's own keys and Key's.
+	static constexpr std::string_view kContext = "galaxy";
+
 	// The element the lines are drawn in, before the document that has one is loaded.
 	static void RegisterElement();
 
@@ -40,9 +47,27 @@ class GalaxyPanel
 	    Rml::ElementDocument &document, GalaxyMap map, const Screen &screen, std::string_view language,
 	    const std::function<std::string(const std::string &)> &named);
 
+	// The gamepad's actions, in kContext.
+	void DefineInput(Jettison::Input::InputSystem &input);
+
+	// What they did this frame, those of the document's keys sent to it. True to close the panel.
+	bool Poll(const Jettison::Input::InputSystem &input, Rml::Context &context, double seconds);
+
   private:
 	// A system or a station chosen, which the view goes to: a planet's is its system.
 	void Choose(const std::string &id);
+
+	// A key of RmlUi's pressed on a mark: an arrow goes to the next mark that way.
+	void Arrow(int key);
+
+	// One pressed anywhere in the panel: Page Up and Page Down zoom, and Home shows the whole map.
+	void Key(int key);
+
+	// The nearest mark the way given, more or less, from the one the keys are on, moved into the frame.
+	void Step(const glm::dvec2 &way);
+
+	// The keys put on the mark they were last on, as its row or the document is made again.
+	void KeepFocus(Rml::ElementDocument &document);
 
 	// The view sought, zoomed by the factor about a point of the frame, in dp from its left top corner.
 	void Zoom(double factor, const glm::dvec2 &about);
@@ -67,8 +92,17 @@ class GalaxyPanel
 
 	glm::dvec2 Seat(const MapPlanet &planet, const MapStation &station) const;
 
-	// The way of the journey chosen, from the ship's place to the station's, in the frame.
-	std::vector<glm::dvec2> WayInFrame() const;
+	// The places in the frame, a station's at its planet until they are drawn apart.
+	std::vector<glm::dvec2> Seated(std::vector<glm::dvec2> places) const;
+
+	// Where the ship is drawn, docked or under way; none if there is none, or nowhere on the map.
+	std::optional<glm::dvec2> ShipAt() const;
+
+	// The way chosen: the course under way if its station is, or else the journey the row has.
+	std::vector<glm::dvec2> WayChosen() const;
+
+	// The gap between two lanes, in light years at the view.
+	double Gap() const;
 
 	Jettison::Ui::DataModel *m_pData{nullptr};
 	GalaxyMap m_map;
@@ -98,6 +132,23 @@ class GalaxyPanel
 	// Whether an event has moved the view or chosen a place since it was last drawn.
 	bool m_stale{false};
 
+	// The mark the keys go from, by ID, and whether it was a key that put them there, which shows it.
+	std::string m_current;
+	bool m_currentShown{false};
+
+	// The gamepad's actions: those that are a key of the document's, and the panel's own.
+	struct PadKey
+	{
+		Jettison::Input::ActionId action;
+		Rml::Input::KeyIdentifier key{Rml::Input::KI_UNKNOWN};
+		int modifiers{0};
+	};
+	std::vector<PadKey> m_padKeys;
+	Jettison::Input::ActionId m_padWhole;
+	Jettison::Input::ActionId m_padClose;
+	Jettison::Input::ActionId m_padZoom;
+	Jettison::Input::ActionId m_padPan;
+
 	// The pointer as the drag under way last moved it, in the window's pixels, and how far it has come:
 	// past a hand's shake, its release over a mark is no click on it.
 	std::optional<glm::dvec2> m_dragged;
@@ -107,8 +158,10 @@ class GalaxyPanel
 	std::map<std::string, glm::dvec2, std::less<>> m_nameSizes;
 	std::string m_measured;
 
-	// The lines last made, by a count that a document read again has not drawn.
+	// The lines last made and the legend's marks, the ship's and that of a place with no gate or no
+	// station, by a count that a document read again has not drawn.
 	Rml::Mesh m_mesh;
+	std::array<Rml::Mesh, 2> m_legend;
 	std::uint64_t m_revision{0};
 };
 } // namespace Manifest::Client

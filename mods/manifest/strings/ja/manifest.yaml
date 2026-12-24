@@ -330,15 +330,17 @@ manifest:
     to: "{{ship.displayName}}：{{ship.destination | name}}へ"
     fastForwardOn: "早送り：オン"
     fastForwardOff: "早送り：オフ"
-  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  # The galaxy panel (docs/client.md, "The galaxy panel").
   galaxy:
     title: "銀河図"
     close: '閉じる <key action="shell.galaxy_map"/>'
     whole: "全体図"
-    hint: "星系を選ぶとステーションが、ステーションを選ぶとそこへの航路が表示されます。地図はドラッグで動かし、ホイールで拡大します。"
+    hint: "<span class='phrase'>星系を選ぶと</span><span class='phrase'>ステーションが、</span><span class='phrase'>ステーションを選ぶと</span><span class='phrase'>そこへの航路が</span><span class='phrase'>表示されます。</span><span class='phrase'>地図はドラッグで動かし、</span><span class='phrase'>ホイールで拡大します。</span>"
+    keys: "<span class='phrase'>キーボードでは、</span><span class='phrase'>矢印キーで印を移り、</span><span class='phrase'>Enterで選び、</span><span class='phrase'>Tabでこちら側へ移り、</span><span class='phrase'>Page UpとPage Downで</span><span class='phrase'>拡大・縮小し、</span><span class='phrase'>Homeで全体図に戻ります。</span>"
+    pad: "<span class='phrase'>ゲームパッドでは、</span><span class='phrase'>左スティックで印を移り、</span><span class='phrase'>Aか×で選び、</span><span class='phrase'>LBとRBでこちら側と行き来し、</span><span class='phrase'>トリガーで拡大・縮小し、</span><span class='phrase'>右スティックで地図を動かし、</span><span class='phrase'>Bか○で閉じます。</span>"
     lightYears: "船から{{galaxy.lightYears | decimal(1)}}光年"
     here: "{{galaxy.originId | name}}：船はここにいます"
-    noStations: "ここに開いているステーションはありません。"
+    noStations: "<span class='phrase'>ここに開いている</span><span class='phrase'>ステーションはありません。</span>"
     noGate: "ここへ通じるゲートはありません。"
     journey: "{{galaxy.venueId | name}}への航路"
     cannot: "船はこの航路を飛べません。"
@@ -346,7 +348,6 @@ manifest:
     air: "必要な空気"
     airDays: "{{galaxy.days | decimal(1)}}日分（船内{{screen.airDays | decimal(1)}}日分）"
     airShort: "途中で船の空気が尽きます。"
-    insured: "保険付き"
     setOut: "出発"
     scale: "星系の位置は縮尺どおり、惑星は拡大して描いています。"
     legend:
@@ -354,7 +355,9 @@ manifest:
       way: "選んだ航路"
       lane: "スターゲート航路"
       within: "ムーンゲート航路"
+      opened: "遠征が開いた航路"
       closed: "ゲートまたはステーションなし"
+  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
   trees:
     title: "スキルツリー"
     close: '閉じる <key action="shell.skill_trees"/>'

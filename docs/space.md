@@ -537,7 +537,7 @@ const auto out = Manifest::Space::PlotRoute(galaxy, {0, ""}, {2, ""});
 - The drift's thrust and a bend's are priced, but not checked against the drive's keepouts, and may ask
   more than the profile holds ([travel](travel.md#the-fuel-a-leg-burns)). A ship broken off past physics'
   speed limit is held to it.
-- The presentation (a jump's transition, a galaxy panel, a flight panel) is the graphical client's
+- The presentation (a jump's transition, [the galaxy panel](client.md#the-galaxy-panel), a flight panel) is the graphical client's
   ([L15](kanban/03-done/graphical-client/p3-ft-l15b-the-owners-screens.md), [kanban](kanban/README.md#the-graphical-client)).
 
 All of it is in [space: open plans](space-plan.md).

@@ -395,10 +395,8 @@ Space::Body MoongateSite(
     const Space::Body &model, std::string_view planet, std::string_view toward,
     const std::vector<const Space::Body *> &gates)
 {
-	const auto bare = [](std::string_view name)
-	{ return name.starts_with(kPlanetPrefix) ? name.substr(kPlanetPrefix.size()) : name; };
 	Space::Body site = model;
-	site.name = std::format("{}{}{}", kMoongatePrefix, bare(planet), bare(toward));
+	site.name = MoongateName(planet, toward);
 	site.parent = planet;
 	for (const Space::Body *pGate : gates)
 		site.orbit.meanAnomalyAtEpoch = std::max(
@@ -776,6 +774,14 @@ void Advance(SimWorld &world, const ExpeditionRules &rules)
 	}
 }
 } // namespace
+
+
+std::string MoongateName(std::string_view planet, std::string_view toward)
+{
+	const auto bare = [](std::string_view name)
+	{ return name.starts_with(kPlanetPrefix) ? name.substr(kPlanetPrefix.size()) : name; };
+	return std::format("{}{}{}", kMoongatePrefix, bare(planet), bare(toward));
+}
 
 
 Observed RegisterExpeditions(

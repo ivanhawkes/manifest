@@ -899,7 +899,8 @@ class ClientModel
 
 	// The galaxy panel's map, as the player knows the galaxy: the content's systems and lanes, the
 	// pairs open to all, and the stations among the routes, with the ship's own (docs/client.md, "The
-	// galaxy panel"). None before the content or the ship is there. The routes are watched for it.
+	// galaxy panel"). None before the content is there; with no ship, the systems and the lanes alone.
+	// The routes are watched for it.
 	GalaxyMap Map();
 
 	// Whether the skill trees' window is shown: its screen is made then, and only then.
@@ -1543,6 +1544,10 @@ class ClientModel
 	TreeScreen m_trees;
 	Query::TripQuotes m_quotes;
 	Query::Snapshot m_snapshot;
+
+	// The first ship, by ID, and the station it was last seen docked at, which its journey's record
+	// does not have: where the galaxy's map draws the journey from.
+	std::pair<std::string, std::string> m_lastDocked;
 	SortKey m_sortKey;
 	Screen m_screen;
 

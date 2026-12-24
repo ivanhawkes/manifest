@@ -1394,6 +1394,8 @@ void ClientModel::MakeScreen()
 {
 	Screen &screen = m_screen;
 	screen.provisioned = !m_snapshot.companies.empty();
+	if (const Query::ShipView *pShip = Ship(); pShip != nullptr && !pShip->dockedAt.empty())
+		m_lastDocked = {pShip->shipId, pShip->dockedAt};
 	screen.companyId.clear();
 	screen.credits = 0;
 	screen.ships.clear();
@@ -2242,15 +2244,21 @@ void ClientModel::MakeRoutes()
 GalaxyMap ClientModel::Map()
 {
 	const Content::ContentSet *pContent = Loaded();
-	const Query::ShipView *pShip = Ship();
-	if (pContent == nullptr || pShip == nullptr)
+	if (pContent == nullptr)
 		return {};
+	const Query::ShipView *pShip = Ship();
 	std::vector<std::string> open;
 	for (const Manifest::Travel::Trip &trip : m_snapshot.trips)
 		open.push_back(trip.venueId);
-	if (!pShip->dockedAt.empty())
+	if (pShip != nullptr && !pShip->dockedAt.empty())
 		open.push_back(pShip->dockedAt);
-	return MakeGalaxyMap(*pContent, open, m_snapshot.expeditions, pShip);
+	const bool seen = pShip != nullptr && m_lastDocked.first == pShip->shipId;
+	return MakeGalaxyMap(
+	    *pContent, {.open = open,
+	                .expeditions = m_snapshot.expeditions,
+	                .gates = m_snapshot.gates,
+	                .pShip = pShip,
+	                .lastDocked = seen ? std::string_view{m_lastDocked.second} : std::string_view{}});
 }
 
 

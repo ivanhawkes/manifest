@@ -344,6 +344,7 @@ void ClientGame::UseInput(Jettison::Input::InputSystem &input)
 	m_pilotInput.emplace(input);
 	m_treesAction = DefineSkillTrees(input);
 	m_galaxyAction = DefineGalaxyMap(input);
+	m_galaxy.DefineInput(input);
 }
 
 
@@ -1036,10 +1037,18 @@ void ClientGame::ShowPrediction(Jettison::App::Shell &shell)
 
 void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 {
-	if (m_helm.held != m_helmContext)
+	// The galaxy panel's inputs are the helm's too, so the ship is not flown from under it.
+	const std::string_view context = GalaxyShown() ? GalaxyPanel::kContext
+	                                 : m_helm.held ? PilotInput::kContext
+	                                               : std::string_view{};
+	if (context != m_gameContext)
 	{
-		shell.SetGameContext(m_helm.held ? PilotInput::kContext : std::string_view{});
-		m_helmContext = m_helm.held;
+		shell.SetGameContext(context);
+		m_gameContext = context;
+	}
+	if (m_helm.held != m_helmHeld)
+	{
+		m_helmHeld = m_helm.held;
 		if (m_pilotInput)
 			m_pilotInput->ResetThrottle();
 	}
@@ -1063,6 +1072,8 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	        ? std::min(std::chrono::duration<double>(now - *m_polledAt).count(), kLongestFrameSeconds)
 	        : 0.0;
 	m_polledAt = now;
+	if (GalaxyShown() && m_galaxy.Poll(input, m_pUi->Context(), seconds))
+		TurnGalaxy();
 	if (!m_model || !m_pilotInput || !m_helm.held)
 		return;
 	if (m_pilotInput->HudToggled(input))
@@ -1557,7 +1568,7 @@ void ClientGame::TurnTrees()
 
 bool ClientGame::GalaxyShown() const
 {
-	return m_shown == kGalaxy && !m_treesShown && m_pUi->IsShown(Document(kGalaxy));
+	return m_pUi != nullptr && m_shown == kGalaxy && !m_treesShown && m_pUi->IsShown(Document(kGalaxy));
 }
 
 

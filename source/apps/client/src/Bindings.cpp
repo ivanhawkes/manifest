@@ -156,7 +156,8 @@ Jettison::Input::ActionId DefineGalaxyMap(InputSystem &input)
 {
 	const Jettison::Input::ActionId action =
 	    input.DefineAction(std::string{kGalaxyMapAction}, Jettison::Input::ActionType::Button);
-	for (const InputCode code : {Jettison::Input::Keys::Character('m'), Jettison::Input::Gamepad::A})
+	for (const InputCode code :
+	     {Jettison::Input::Keys::Character('m'), Jettison::Input::Gamepad::LeftThumb})
 		input.Bind(kShellContexts.front(), action, Binding{code});
 	return action;
 }

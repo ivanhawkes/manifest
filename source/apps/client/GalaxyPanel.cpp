@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <initializer_list>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <utility>
@@ -27,9 +29,11 @@ constexpr std::string_view kSystem = "system";
 constexpr std::string_view kPlanet = "planet";
 constexpr std::string_view kStation = "station";
 
-// The room kept about the whole map and about a journey, for the names at its edges, in dp.
+// The room kept about the whole map and about a journey's systems, for the names at its edges, in dp.
 constexpr double kWholeMargin = 70.0;
-constexpr double kWayMargin = 110.0;
+
+// How far from the frame's edge a mark the keys go to is kept, in dp.
+constexpr double kStepMargin = 60.0;
 
 // How much of the frame's lesser side a system chosen fills, from its star to its farthest planet.
 constexpr double kSystemShare = 0.36;
@@ -42,6 +46,12 @@ constexpr double kMostZoom = 16.0;
 // What a notch of the wheel, and a press of a zoom button, zooms by.
 constexpr double kWheelZoom = 1.25;
 constexpr double kButtonZoom = 1.6;
+
+// What a gamepad's trigger held for a second zooms by, how far its stick moves the map in one, in dp,
+// and the stick's travel that is none.
+constexpr double kTriggerZoom = 4.0;
+constexpr double kStickPan = 900.0;
+constexpr float kStickDead = 0.2f;
 
 // How far, in pixels, a press may drag the map and still be a click on the mark it began on.
 constexpr double kShake = 6.0;
@@ -73,6 +83,14 @@ constexpr double kWayWidth = 4.0;
 constexpr double kShipWidth = 2.5;
 constexpr double kDash = 14.0;
 constexpr double kDashGap = 9.0;
+
+// The gap between the middles of two lanes that run side by side, in dp.
+constexpr double kStrandGap = 7.0;
+
+// The legend's marks, in dp: the box galaxy.rcss gives each, and its ring.
+constexpr double kLegendBox = 16.0;
+constexpr double kLegendRadius = 6.0;
+constexpr std::array<const char *, 2> kLegendIds{"galaxy-key-ship", "galaxy-key-closed"};
 
 // The palette's colours, by its roles (Jettison's docs/ui.md, "The game UI's palette"), as the client's
 // stylesheet has them.
@@ -111,6 +129,18 @@ class Drawing
 				Add((end * m_pixels) + (across * offsets[row]), colour, row == 1 || row == 2);
 		for (int row = 0; row < 3; ++row)
 			Quad(first + row, first + row + 1, first + row + 5, first + row + 4);
+	}
+
+
+	// Strokes from place to place, rounded where they turn.
+	void Path(std::span<const glm::dvec2> places, double width, Rml::Colourb colour)
+	{
+		for (std::size_t at = 1; at < places.size(); ++at)
+		{
+			Stroke(places[at - 1], places[at], width, colour);
+			if (at + 1 < places.size())
+				Disc(places[at], width / 2.0, colour);
+		}
 	}
 
 
@@ -179,10 +209,10 @@ class Drawing
 	}
 
 
-	// Enough for a round that shows no corners: a side of about three pixels.
+	// Enough for a round that shows no corners: a side of about two pixels.
 	int Sides(double radius) const
 	{
-		constexpr double kSide = 3.0;
+		constexpr double kSide = 2.0;
 		constexpr int kLeast = 16;
 		constexpr int kMost = 256;
 		const double sides = 2.0 * std::numbers::pi * radius * m_pixels / kSide;
@@ -223,6 +253,12 @@ class Drawing
 };
 
 
+double Number(const Rml::VariantList &arguments, std::size_t at)
+{
+	return at < arguments.size() ? arguments[at].Get<double>() : 0.0;
+}
+
+
 // <starlines>: the panel's mesh, drawn from its left top corner under what the document has over it.
 class StarLines final : public Rml::Element
 {
@@ -256,12 +292,6 @@ class StarLines final : public Rml::Element
 };
 
 RMLUI_RTTI_Define(StarLines)
-
-
-    double Number(const Rml::VariantList &arguments, std::size_t at)
-{
-	return at < arguments.size() ? arguments[at].Get<double>() : 0.0;
-}
 } // namespace
 
 
@@ -323,6 +353,181 @@ void GalaxyPanel::Bind(Jettison::Ui::DataModel &data)
 		    m_dragged.reset();
 		    m_dragLength = 0.0;
 	    });
+	data.BindEvent(
+	    "keyGalaxy",
+	    [this](const Rml::VariantList &arguments) { Key(static_cast<int>(Number(arguments, 0))); });
+	data.BindEvent(
+	    "arrowGalaxy",
+	    [this](const Rml::VariantList &arguments) { Arrow(static_cast<int>(Number(arguments, 0))); });
+	data.BindEvent(
+	    "onPlace",
+	    [this](const Rml::VariantList &arguments)
+	    {
+		    if (arguments.empty())
+			    return;
+		    // The pointer's press puts the keys there unseen.
+		    if (std::string id = arguments.front().Get<Rml::String>(); id != m_current)
+		    {
+			    m_current = std::move(id);
+			    m_currentShown = false;
+			    m_stale = true;
+		    }
+	    });
+}
+
+
+void GalaxyPanel::DefineInput(Jettison::Input::InputSystem &input)
+{
+	using namespace Jettison::Input;
+	const std::string context{kContext};
+	input.DefineContext(context);
+	const auto define =
+	    [&input, &context](const char *pName, ActionType type, std::initializer_list<Binding> bindings)
+	{
+		const ActionId action = input.DefineAction(pName, type);
+		for (const Binding &binding : bindings)
+			input.Bind(context, action, binding);
+		return action;
+	};
+	const auto button = [&define](const char *pName, std::initializer_list<Binding> bindings)
+	{ return define(pName, ActionType::Button, bindings); };
+	using namespace Rml::Input;
+	m_padKeys = {
+	    {button("galaxy_up", {{Gamepad::DpadUp}, {Gamepad::LeftY, {}, -1.0f}}), KI_UP},
+	    {button("galaxy_down", {{Gamepad::DpadDown}, {Gamepad::LeftY}}), KI_DOWN},
+	    {button("galaxy_left", {{Gamepad::DpadLeft}, {Gamepad::LeftX, {}, -1.0f}}), KI_LEFT},
+	    {button("galaxy_right", {{Gamepad::DpadRight}, {Gamepad::LeftX}}), KI_RIGHT},
+	    {button("galaxy_choose", {{Gamepad::A}}), KI_RETURN},
+	    {button("galaxy_next", {{Gamepad::RightBumper}}), KI_TAB},
+	    {button("galaxy_previous", {{Gamepad::LeftBumper}}), KI_TAB, KM_SHIFT}};
+	m_padWhole = button("galaxy_whole", {{Gamepad::Y}});
+	m_padClose = button("galaxy_close", {{Gamepad::B}});
+	m_padZoom =
+	    define("galaxy_zoom", ActionType::Axis, {{Gamepad::RightTrigger, Gamepad::LeftTrigger}});
+	m_padPan = define(
+	    "galaxy_pan", ActionType::Vector,
+	    {{Gamepad::RightX, {}, 1.0f, kStickDead, 0}, {Gamepad::RightY, {}, 1.0f, kStickDead, 1}});
+}
+
+
+bool GalaxyPanel::Poll(const Jettison::Input::InputSystem &input, Rml::Context &context, double seconds)
+{
+	for (const PadKey &each : m_padKeys)
+		if (input.WasPressedThisFrame(each.action))
+		{
+			context.ProcessKeyDown(each.key, each.modifiers);
+			context.ProcessKeyUp(each.key, each.modifiers);
+		}
+	if (input.WasPressedThisFrame(m_padWhole))
+		Choose({});
+	if (const double zoom = input.Axis(m_padZoom); zoom != 0.0)
+		Zoom(std::pow(kTriggerZoom, zoom * seconds), m_size / 2.0);
+	if (const glm::dvec2 pan{input.Vector(m_padPan)}; pan != glm::dvec2{0.0})
+	{
+		m_view.middle += pan * (kStickPan * seconds / m_view.scale);
+		m_sought = m_view;
+		m_seek = Seek::Nothing;
+		m_stale = true;
+	}
+	return input.WasPressedThisFrame(m_padClose);
+}
+
+
+void GalaxyPanel::Arrow(int key)
+{
+	using namespace Rml::Input;
+	switch (key)
+	{
+		case KI_LEFT: Step({-1.0, 0.0}); break;
+		case KI_RIGHT: Step({1.0, 0.0}); break;
+		case KI_UP: Step({0.0, -1.0}); break;
+		case KI_DOWN: Step({0.0, 1.0}); break;
+		default: break;
+	}
+}
+
+
+void GalaxyPanel::Key(int key)
+{
+	using namespace Rml::Input;
+	switch (key)
+	{
+		case KI_PRIOR: Zoom(kButtonZoom, m_size / 2.0); break;
+		case KI_NEXT: Zoom(1.0 / kButtonZoom, m_size / 2.0); break;
+		case KI_HOME: Choose({}); break;
+		default: break;
+	}
+}
+
+
+void GalaxyPanel::Step(const glm::dvec2 &way)
+{
+	const auto from = std::ranges::find(m_screen.places, m_current, &PlaceRow::id);
+	if (from == m_screen.places.end())
+		return;
+
+	// Twice as far aside counts as much as ahead, and nothing further aside than twice as far ahead is
+	// that way at all.
+	const PlaceRow *pNext = nullptr;
+	double nearest = std::numeric_limits<double>::infinity();
+	for (const PlaceRow &place : m_screen.places)
+	{
+		const glm::dvec2 offset{place.left - from->left, place.top - from->top};
+		const double ahead = glm::dot(offset, way);
+		const double aside = std::abs((offset.x * way.y) - (offset.y * way.x));
+		if (const double far = ahead + (2.0 * aside);
+		    ahead > 0.0 && aside <= 2.0 * ahead && far < nearest)
+		{
+			nearest = far;
+			pNext = &place;
+		}
+	}
+	if (pNext == nullptr)
+		return;
+	m_current = pNext->id;
+	m_currentShown = true;
+	m_stale = true;
+
+	// Where the view that is sought shows it, kept off the frame's edge.
+	const glm::dvec2 place =
+	    m_view.middle + ((glm::dvec2{pNext->left, pNext->top} - (m_size / 2.0)) / m_view.scale);
+	const glm::dvec2 at = ((place - m_sought.middle) * m_sought.scale) + (m_size / 2.0);
+	const glm::dvec2 kept = glm::clamp(
+	    at, glm::dvec2{kStepMargin}, glm::max(m_size - kStepMargin, glm::dvec2{kStepMargin}));
+	m_sought.middle += (at - kept) / m_sought.scale;
+}
+
+
+void GalaxyPanel::KeepFocus(Rml::ElementDocument &document)
+{
+	// The system of a station no longer drawn apart; the ship's, until the player has gone to another.
+	const auto known = [this](std::string_view id)
+	{ return std::ranges::find(m_screen.places, id, &PlaceRow::id) != m_screen.places.end(); };
+	if (!known(m_current))
+	{
+		const MapSystem *pSystem = SystemOf(m_map, m_current);
+		if (pSystem == nullptr)
+			pSystem = SystemOf(m_map, m_map.voyage ? m_map.voyage->venueId : m_screen.originId);
+		if (pSystem == nullptr && !m_map.systems.empty())
+			pSystem = &m_map.systems.front();
+		if (pSystem != nullptr && m_current != pSystem->systemId)
+		{
+			m_current = pSystem->systemId;
+			m_stale = true;
+		}
+	}
+
+	// The keys on another control of the panel, or in a field of another document, stay there.
+	Rml::Element *pFocus = document.GetContext()->GetFocusElement();
+	const std::string wanted = std::format("place-{}", m_current);
+	if (pFocus != nullptr && pFocus->GetOwnerDocument() == &document && !pFocus->IsClassSet("place") &&
+	    (pFocus->GetTagName() == "button" || pFocus->GetTagName() == "input"))
+		return;
+	if (pFocus != nullptr && pFocus->GetId() == wanted &&
+	    (!m_currentShown || pFocus->IsPseudoClassSet("focus-visible")))
+		return;
+	if (Rml::Element *pPlace = document.GetElementById(wanted))
+		pPlace->Focus(m_currentShown);
 }
 
 
@@ -376,18 +581,21 @@ void GalaxyPanel::SeekWhole()
 
 void GalaxyPanel::SeekChosen()
 {
-	// A journey is seen from end to end, and a system by itself.
-	const std::vector<glm::dvec2> way =
-	    m_screen.journey.empty() ? std::vector<glm::dvec2>{}
-	                             : WayOver(m_map, m_screen.journey.front().gates, m_screen.venueId);
+	// A journey is seen from end to end with the whole of the systems it goes between, and a system by
+	// itself.
 	const auto chosen = std::ranges::find(m_map.systems, m_screen.systemId, &MapSystem::systemId);
 	if (chosen == m_map.systems.end())
 		return;
 	const double close = kSystemShare * std::min(m_size.x, m_size.y) / m_map.reach;
 	m_sought = {chosen->at, close};
-	if (way.size() < 2)
+	std::vector<glm::dvec2> places = WayChosen();
+	if (places.size() < 2)
 		return;
-	m_sought = ViewOf(way, m_size, kWayMargin);
+	const glm::dvec2 start = places.front();
+	for (const MapSystem &system : m_map.systems)
+		if (&system == &*chosen || glm::distance(system.at, start) < 2.0 * m_map.reach)
+			places.insert(places.end(), {system.at - m_map.reach, system.at + m_map.reach});
+	m_sought = ViewOf(places, m_size, kWholeMargin);
 	m_sought.scale = std::min(m_sought.scale, close);
 }
 
@@ -410,13 +618,9 @@ glm::dvec2 GalaxyPanel::Seat(const MapPlanet &planet, const MapStation &station)
 }
 
 
-std::vector<glm::dvec2> GalaxyPanel::WayInFrame() const
+std::vector<glm::dvec2> GalaxyPanel::Seated(std::vector<glm::dvec2> places) const
 {
-	if (m_screen.journey.empty())
-		return {};
-	const RouteRow &route = m_screen.journey.front();
-	std::vector<glm::dvec2> way = WayOver(m_map, route.gates, route.venueId);
-	for (glm::dvec2 &place : way)
+	for (glm::dvec2 &place : places)
 	{
 		glm::dvec2 seat = InFrame(place);
 		for (const MapSystem &system : m_map.systems)
@@ -426,7 +630,32 @@ std::vector<glm::dvec2> GalaxyPanel::WayInFrame() const
 						seat = Seat(planet, station);
 		place = seat;
 	}
-	return way;
+	return places;
+}
+
+
+std::optional<glm::dvec2> GalaxyPanel::ShipAt() const
+{
+	if (m_map.ship)
+		return Seated({*m_map.ship}).front();
+	const MapCourse course = CourseOf(m_map, Gap());
+	return ShipOn(Seated(course.places), course.at);
+}
+
+
+double GalaxyPanel::Gap() const
+{
+	return kStrandGap / m_view.scale;
+}
+
+
+std::vector<glm::dvec2> GalaxyPanel::WayChosen() const
+{
+	if (m_map.voyage && m_map.voyage->venueId == m_screen.venueId)
+		return CourseOf(m_map, Gap()).places;
+	return m_screen.journey.empty()
+	           ? std::vector<glm::dvec2>{}
+	           : WayOver(m_map, m_screen.journey.front().gates, m_screen.venueId, Gap());
 }
 
 
@@ -441,7 +670,7 @@ void GalaxyPanel::Present(
 	m_movedAt = now;
 	Rml::Element *pMap = document.GetElementById("galaxy-map");
 	auto *pLines = rmlui_dynamic_cast<StarLines *>(document.GetElementById("galaxy-lines"));
-	if (pMap == nullptr || pLines == nullptr)
+	if (pMap == nullptr || pLines == nullptr || map.systems.empty())
 		return;
 	const Rml::Vector2f size = pMap->GetBox().GetSize();
 	if (size.x < 1.0f || size.y < 1.0f)
@@ -487,14 +716,26 @@ void GalaxyPanel::Present(
 		m_nameSizes.clear();
 		m_measured = measured;
 	}
+	KeepFocus(document);
 	const bool stale = std::exchange(m_stale, false) || m_screen != before;
 	if (moved || first || renamed || stale || m_view != viewed)
 	{
 		ShowPlaces(document, named);
 		m_mesh = Draw(pixels);
+		for (std::size_t each = 0; each < m_legend.size(); ++each)
+		{
+			Drawing mark{pixels};
+			mark.Ring(
+			    glm::dvec2{kLegendBox / 2.0}, kLegendRadius, kLaneWidth,
+			    each == 0 ? kShipColour : kLaneColour);
+			m_legend[each] = mark.Take();
+		}
 		++m_revision;
 	}
 	pLines->Show(m_mesh, m_revision);
+	for (std::size_t each = 0; each < m_legend.size(); ++each)
+		if (auto *pMark = rmlui_dynamic_cast<StarLines *>(document.GetElementById(kLegendIds[each])))
+			pMark->Show(m_legend[each], m_revision);
 	if (stale || m_screen != before)
 		m_pData->Changed("galaxy");
 }
@@ -509,6 +750,7 @@ void GalaxyPanel::ShowChosen(const Screen &screen)
 	m_screen.gated = false;
 	m_screen.here = false;
 	m_screen.lightYears = 0.0;
+	m_screen.opened = std::ranges::any_of(m_map.lanes, &MapLane::opened);
 	const auto system = std::ranges::find(m_map.systems, m_screen.systemId, &MapSystem::systemId);
 	if (system == m_map.systems.end())
 	{
@@ -528,7 +770,8 @@ void GalaxyPanel::ShowChosen(const Screen &screen)
 			continue;
 		m_screen.groups.push_back(group);
 		for (const RouteRow &route : group.venues)
-			if (route.venueId == m_screen.venueId)
+			if (route.venueId == m_screen.venueId &&
+			    (!m_map.voyage || m_map.voyage->venueId != route.venueId))
 				m_screen.journey.push_back(route);
 	}
 	if (!m_screen.journey.empty())
@@ -549,6 +792,10 @@ void GalaxyPanel::ShowPlaces(
 		bool faint{false};
 	};
 	std::vector<Mark> marks;
+
+	// The ship's ring is of the mark it is on, and between marks is one more a name is to clear.
+	const std::optional<glm::dvec2> ship = ShipAt();
+	bool ringMarked = !ship.has_value();
 	const auto mark = [&](std::string_view id, std::string_view kind, int order, const glm::dvec2 &at,
 	                      const glm::dvec2 &outward, double radius, bool chosen, bool faint)
 	{
@@ -562,6 +809,12 @@ void GalaxyPanel::ShowPlaces(
 				        pType->GetLineHeight()} /
 				    m_pixels;
 
+		if (ship && glm::distance(at, *ship) < 1.0)
+		{
+			radius = std::max(radius, kShipRadius);
+			ringMarked = true;
+		}
+
 		// A system's name may go clear of its planets, so that it always has one.
 		const double beyond = kind == kSystem ? m_map.reach * m_view.scale : 0.0;
 		marks.push_back({id, kind, order, {at, radius, known->second, outward, beyond}, chosen, faint});
@@ -574,17 +827,16 @@ void GalaxyPanel::ShowPlaces(
 		    chosen, !system.gated);
 		for (const MapPlanet &planet : system.planets)
 		{
-			// A planet with a ring about it, its station's, has its name clear of that.
+			// A planet with a ring about it, its chosen station's, has its name clear of that.
 			bool ringed = false;
 			for (const MapStation &station : planet.stations)
 			{
 				const bool picked = station.venueId == m_screen.venueId;
-				const bool ring = picked || station.at == m_map.ship;
-				ringed = ringed || (ring && !StationsApart());
+				ringed = ringed || (picked && !StationsApart());
 				if (StationsApart() || picked)
 					mark(
 					    station.venueId, kStation, picked ? 0 : 3, Seat(planet, station),
-					    station.at - planet.at, ring ? kShipRadius : kStationRadius, picked, false);
+					    station.at - planet.at, picked ? kShipRadius : kStationRadius, picked, false);
 			}
 			if (!planet.planetId.empty())
 				mark(
@@ -597,7 +849,19 @@ void GalaxyPanel::ShowPlaces(
 	labels.reserve(marks.size());
 	for (const Mark &each : marks)
 		labels.push_back(each.label);
-	const std::vector<std::optional<glm::dvec2>> corners = PlaceLabels(labels);
+	if (!ringMarked)
+		labels.push_back({.mark = *ship, .radius = kShipRadius});
+	std::vector<MapStroke> strokes;
+	const auto along = [&strokes](std::span<const glm::dvec2> places)
+	{
+		for (std::size_t at = 1; at < places.size(); ++at)
+			strokes.push_back({places[at - 1], places[at]});
+	};
+	for (const MapLane &lane : m_map.lanes)
+		along(Seated(LanePlaces(lane, m_map.reach, Gap())));
+	along(Seated(WayChosen()));
+	along(Seated(CourseOf(m_map, Gap()).places));
+	const std::vector<std::optional<glm::dvec2>> corners = PlaceLabels(labels, strokes, m_size);
 	m_screen.places.clear();
 	for (std::size_t each = 0; each < marks.size(); ++each)
 	{
@@ -605,7 +869,7 @@ void GalaxyPanel::ShowPlaces(
 		m_screen.places.push_back(
 		    {std::string{at.id}, std::string{at.kind}, at.label.mark.x, at.label.mark.y,
 		     corners[each].has_value(), corners[each].value_or(glm::dvec2{0.0}).x,
-		     corners[each].value_or(glm::dvec2{0.0}).y, at.chosen, at.faint});
+		     corners[each].value_or(glm::dvec2{0.0}).y, at.chosen, at.faint, at.id == m_current});
 	}
 }
 
@@ -619,27 +883,39 @@ Rml::Mesh GalaxyPanel::Draw(double pixels) const
 				drawing.Ring(
 				    InFrame(system.at), glm::distance(system.at, planet.at) * m_view.scale, kOrbitWidth,
 				    kOrbitColour);
-	for (const MapLane &lane : m_map.lanes)
-		if (lane.within)
-			drawing.Stroke(InFrame(lane.from), InFrame(lane.to), kWithinWidth, kWithinColour);
-	for (const MapLane &lane : m_map.lanes)
-		if (!lane.within)
-			drawing.Stroke(
-			    InFrame(lane.from), InFrame(lane.to), kLaneWidth,
-			    lane.opened ? kOpenedColour : kLaneColour);
+	for (const bool within : {true, false})
+		for (const MapLane &lane : m_map.lanes)
+			if (lane.within == within)
+				drawing.Path(
+				    Seated(LanePlaces(lane, m_map.reach, Gap())), within ? kWithinWidth : kLaneWidth,
+				    within        ? kWithinColour
+				    : lane.opened ? kOpenedColour
+				                  : kLaneColour);
 
 	// The journey chosen: dashed where the ship cannot make it, and a warning's colour where its air
 	// would not last.
-	const std::vector<glm::dvec2> way = WayInFrame();
-	for (std::size_t at = 1; at < way.size(); ++at)
-		if (const RouteRow &route = m_screen.journey.front(); route.refusal.empty())
-			drawing.Stroke(
-			    way[at - 1], way[at], kWayWidth, route.airShort ? kWarningColour : kWayColour);
+	if (!m_screen.journey.empty())
+	{
+		const RouteRow &route = m_screen.journey.front();
+		const std::vector<glm::dvec2> way = Seated(WayChosen());
+		if (route.refusal.empty())
+			drawing.Path(way, kWayWidth, route.airShort ? kWarningColour : kWayColour);
 		else
-			drawing.Dashes(way[at - 1], way[at], kWayWidth, kWarningColour);
-	std::optional<glm::dvec2> ship;
-	if (m_map.ship)
-		ship = InFrame(*m_map.ship);
+			for (std::size_t at = 1; at < way.size(); ++at)
+				drawing.Dashes(way[at - 1], way[at], kWayWidth, kWarningColour);
+	}
+
+	// The journey under way, what is behind the ship dimmed.
+	const std::optional<glm::dvec2> ship = ShipAt();
+	if (const MapCourse course = CourseOf(m_map, Gap()); !course.places.empty())
+	{
+		std::vector<glm::dvec2> way = Seated(course.places);
+		const auto next = std::min(static_cast<std::size_t>(course.at) + 1, way.size());
+		way.insert(way.begin() + static_cast<std::ptrdiff_t>(next), 2, *ship);
+		const std::span<const glm::dvec2> all{way};
+		drawing.Path(all.first(next + 1), kWayWidth, kWithinColour);
+		drawing.Path(all.subspan(next + 1), kWayWidth, kWayColour);
+	}
 	for (const MapSystem &system : m_map.systems)
 	{
 		const glm::dvec2 star = InFrame(system.at);
@@ -662,8 +938,6 @@ Rml::Mesh GalaxyPanel::Draw(double pixels) const
 			{
 				const bool chosen = station.venueId == m_screen.venueId;
 				const glm::dvec2 seat = Seat(planet, station);
-				if (station.at == m_map.ship)
-					ship = seat;
 				if (StationsApart() || chosen)
 					drawing.Disc(
 					    seat, chosen ? kPlanetRadius : kStationRadius,

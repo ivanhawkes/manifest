@@ -330,12 +330,14 @@ manifest:
     to: "{{ship.displayName}}: nach {{ship.destination | name}}"
     fastForwardOn: "Zeitraffer: an"
     fastForwardOff: "Zeitraffer: aus"
-  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
+  # The galaxy panel (docs/client.md, "The galaxy panel").
   galaxy:
     title: "Galaxiekarte"
     close: 'Schließen <key action="shell.galaxy_map"/>'
     whole: "Ganze Karte"
     hint: "Wähle ein Sternsystem, um seine Stationen zu sehen, dann eine Station, um die Reise dorthin zu sehen. Ziehe die Karte, um sie zu verschieben, und drehe das Mausrad zum Vergrößern."
+    keys: "Auf der Tastatur gehen die Pfeiltasten von Zeichen zu Zeichen, die Eingabetaste wählt, die Tabulatortaste führt auf diese Seite, Bild auf und Bild ab vergrößern und verkleinern, und Pos 1 zeigt die ganze Karte."
+    pad: "Auf dem Gamepad geht der linke Stick von Zeichen zu Zeichen, A oder Kreuz wählt, die Schultertasten führen auf diese Seite und zurück, die Trigger vergrößern und verkleinern, der rechte Stick verschiebt die Karte, und B oder Kreis schließt sie."
     lightYears: "{{galaxy.lightYears | decimal(1)}} Lichtjahre vom Schiff"
     here: "{{galaxy.originId | name}}: Dein Schiff ist hier"
     noStations: "Hier ist keine Station geöffnet."
@@ -346,7 +348,6 @@ manifest:
     air: "Benötigte Luft"
     airDays: "{{galaxy.days | decimal(1)}} von {{screen.airDays | decimal(1)}} Tagen an Bord"
     airShort: "Die Luft des Schiffs ginge unterwegs aus."
-    insured: "versichert"
     setOut: "Aufbrechen"
     scale: "Die Sternsysteme sind maßstabsgetreu, ihre Planeten größer gezeichnet."
     legend:
@@ -354,7 +355,9 @@ manifest:
       way: "Reise"
       lane: "Sternentorverbindung"
       within: "Mondtorverbindung"
+      opened: "Von einer Expedition geöffnete Verbindung"
       closed: "Kein Tor oder keine Station"
+  # The skill trees' window (docs/client.md, "The skill trees"); each item's name and words by its ID.
   trees:
     title: "Fähigkeitenbäume"
     close: 'Schließen <key action="shell.skill_trees"/>'

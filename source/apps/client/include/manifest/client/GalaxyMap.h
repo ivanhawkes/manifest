@@ -12,6 +12,7 @@
 #include <manifest/client/ClientModel.h>
 #include <manifest/content/Content.h>
 #include <manifest/query/Query.h>
+#include <manifest/world/State.h>
 
 namespace Manifest::Client
 {
@@ -54,7 +55,7 @@ struct MapSystem
 };
 
 // A pair of gates and the lane between them, each gate at its planet: a scenario's, or a stargate pair
-// an expedition opened (opened); within one system, a moongates'.
+// an expedition opened (opened); within one system, a moongates', the scenario's or a pair hauled out.
 struct MapLane
 {
 	std::string fromGate;
@@ -64,7 +65,27 @@ struct MapLane
 	bool within{false};
 	bool opened{false};
 
+	// Of a lane between two systems, their stars, and which of those between the two it is: they run
+	// side by side, this many places to the right of the middle one, looking along it.
+	glm::dvec2 fromStar{0.0};
+	glm::dvec2 toStar{0.0};
+	double strand{0.0};
+
 	bool operator==(const MapLane &) const = default;
+};
+
+// The first ship's journey, while it is off its pad: where it goes and the gates it was to enter by,
+// the first of them still before it, and its leg. Where it set out from is empty where the client did
+// not see it do so, as in a world loaded since.
+struct MapVoyage
+{
+	std::string venueId;
+	std::string originId;
+	std::vector<std::string> gates;
+	std::size_t next{0};
+	World::Leg leg{World::Leg::Departing};
+
+	bool operator==(const MapVoyage &) const = default;
 };
 
 struct GalaxyMap
@@ -75,24 +96,53 @@ struct GalaxyMap
 	// How far from its star a system's farthest planet is drawn.
 	double reach{0.0};
 
-	// Where the first ship is docked, or the gate or station it is making for.
+	// Where the first ship is docked, or was last if it has left with nowhere to go; or its journey.
 	std::optional<glm::dvec2> ship;
+	std::optional<MapVoyage> voyage;
 
 	bool operator==(const GalaxyMap &) const = default;
 };
 
-// The map of the content's galaxy with the stations open, by ID, the pairs the expeditions opened, and
-// the ship.
-GalaxyMap MakeGalaxyMap(
-    const Content::ContentSet &content, std::span<const std::string> open,
-    std::span<const Query::ExpeditionView> expeditions, const Query::ShipView *pShip);
+// What the map is made from beside the content: the stations open, by ID; the expeditions, whose open
+// pairs it has; the gates' fares, by which a moongate pair hauled out is known; and the ship, with the
+// station it was last seen docked at.
+struct MapSources
+{
+	std::span<const std::string> open{};
+	std::span<const Query::ExpeditionView> expeditions{};
+	std::span<const World::GateFare> gates{};
+	const Query::ShipView *pShip{nullptr};
+	std::string_view lastDocked{};
+};
+
+GalaxyMap MakeGalaxyMap(const Content::ContentSet &content, const MapSources &sources);
 
 const MapSystem *SystemOf(const GalaxyMap &map, std::string_view venueId);
 
-// The places a journey goes by from the ship's to the venue, entering the gates in turn: none with no
-// ship or no such station, or for a station of another system with no gates to it.
+// The places a lane is drawn through. One between two systems goes from its planet to the edge of its
+// system, across beside the others of the two, the gap in light years between each and the next, and in
+// to the other planet; so however many there are, each can be followed.
+std::vector<glm::dvec2> LanePlaces(const MapLane &lane, double reach, double gap);
+
+// The places a journey goes by from the ship's to the venue, entering the gates in turn, its lanes the
+// gap apart: none with no ship docked or no such station, or for a station of another system with no
+// gates to it.
 std::vector<glm::dvec2> WayOver(
-    const GalaxyMap &map, std::span<const std::string> gates, std::string_view venueId);
+    const GalaxyMap &map, std::span<const std::string> gates, std::string_view venueId, double gap);
+
+// The places the journey under way goes by, and how far along them the ship is drawn: the whole part
+// the place it has passed, the rest its share of the way to the next. The leg gives that, not the
+// ship's position: at the start of its way across a system, half way over it or a lane, or at its end.
+struct MapCourse
+{
+	std::vector<glm::dvec2> places;
+	double at{0.0};
+};
+
+MapCourse CourseOf(const GalaxyMap &map, double gap);
+
+// Where the ship is drawn on the places, the course's own or those a frame shows them at.
+std::optional<glm::dvec2> ShipOn(std::span<const glm::dvec2> places, double at);
 
 // The part of the map a frame shows: the place at its middle, and how many dp a light year is.
 struct MapView
@@ -122,10 +172,18 @@ struct MapLabel
 	double beyond{0.0};
 };
 
+// A line of the frame, in its dp, that a name is not to lie on if it can be helped.
+struct MapStroke
+{
+	glm::dvec2 from{0.0};
+	glm::dvec2 to{0.0};
+};
+
 // Where each name goes, its left top corner from its mark's middle, the first of them placed first:
-// beside its mark, over it or under it, clear of every mark and of the names placed. None for one with
-// no room.
-std::vector<std::optional<glm::dvec2>> PlaceLabels(std::span<const MapLabel> labels);
+// beside its mark, over it or under it, clear of every mark and of the names placed. Of the ways that
+// are, the first off every line and inside the frame, or else the first. None for one with no room.
+std::vector<std::optional<glm::dvec2>> PlaceLabels(
+    std::span<const MapLabel> labels, std::span<const MapStroke> strokes, const glm::dvec2 &frame);
 
 // A mark of the map as galaxy.rml has it, in the frame's dp: a star system, a planet or a station, by
 // its name, with where the name is from its middle.
@@ -141,13 +199,17 @@ struct PlaceRow
 	bool chosen{false};
 	bool faint{false};
 
+	// The one the keys go from: the one of them all that Tab stops at.
+	bool current{false};
+
 	bool operator==(const PlaceRow &) const = default;
 };
 
 // What the galaxy panel shows beside the travel screen's settings: the marks; the system chosen,
 // whether a gate leads to it, whether the ship is docked there, how far it is from the ship's, and its
-// stations as the travel screen has them; where the ship is docked, empty in space; and the station
-// chosen, whose journey is the travel screen's row for it, with the days it takes.
+// stations as the travel screen has them; where the ship is docked, empty in space; the station
+// chosen, whose journey is the travel screen's row for it, with the days it takes, none for the one the
+// ship is bound for; and whether any lane is one an expedition opened, for the legend.
 struct GalaxyScreen
 {
 	std::vector<PlaceRow> places;
@@ -161,6 +223,7 @@ struct GalaxyScreen
 	std::string originId;
 	std::vector<RouteRow> journey;
 	double days{0.0};
+	bool opened{false};
 
 	bool operator==(const GalaxyScreen &) const = default;
 };

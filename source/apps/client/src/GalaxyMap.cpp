@@ -1,6 +1,7 @@
 #include <manifest/client/GalaxyMap.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -14,9 +15,9 @@
 
 #include <jettison/reflect/Reflect.h>
 
+#include <manifest/company/Company.h>
 #include <manifest/space/Galaxy.h>
 #include <manifest/space/StarSystem.h>
-#include <manifest/world/State.h>
 
 namespace Manifest::Client
 {
@@ -34,6 +35,10 @@ constexpr double kNearestStation = 0.5;
 
 // How far a planet's farthest station is drawn from it, of its system's reach.
 constexpr double kStationReach = 0.35;
+
+// How far from its star a system's lanes to another come together, of its reach: well past its last
+// planet, so that each has left its planet by then.
+constexpr double kEdge = 1.5;
 
 // The space kept between a mark and its name, and between two names, in dp.
 constexpr double kNameGap = 4.0;
@@ -98,13 +103,116 @@ struct Box
 		return least.x < other.most.x && other.least.x < most.x && least.y < other.most.y &&
 		       other.least.y < most.y;
 	}
+
+	// Whether any of the stroke lies in it, by the share of the stroke that is between its sides.
+	bool Meets(const MapStroke &stroke) const
+	{
+		const glm::dvec2 along = stroke.to - stroke.from;
+		double first = 0.0;
+		double last = 1.0;
+		for (int axis = 0; axis < 2; ++axis)
+		{
+			if (along[axis] == 0.0)
+			{
+				if (stroke.from[axis] <= least[axis] || stroke.from[axis] >= most[axis])
+					return false;
+				continue;
+			}
+			const double one = (least[axis] - stroke.from[axis]) / along[axis];
+			const double other = (most[axis] - stroke.from[axis]) / along[axis];
+			first = std::max(first, std::min(one, other));
+			last = std::min(last, std::max(one, other));
+		}
+		return first < last;
+	}
 };
+
+
+// The lanes between the same two systems set side by side, in the order their planets lie across the
+// line between the stars, so that as few cross as can be.
+void SetStrands(std::vector<MapLane> &lanes)
+{
+	const auto key = [](const glm::dvec2 &star) { return std::pair{star.x, star.y}; };
+	std::map<std::array<std::pair<double, double>, 2>, std::vector<std::pair<double, MapLane *>>> pairs;
+	for (MapLane &lane : lanes)
+	{
+		if (lane.within || lane.fromStar == lane.toStar)
+			continue;
+		const bool turned = key(lane.toStar) < key(lane.fromStar);
+		const glm::dvec2 &one = turned ? lane.toStar : lane.fromStar;
+		const glm::dvec2 &other = turned ? lane.fromStar : lane.toStar;
+		const glm::dvec2 across{one.y - other.y, other.x - one.x};
+		const double lies =
+		    glm::dot(lane.from - lane.fromStar, across) + glm::dot(lane.to - lane.toStar, across);
+		pairs[{key(one), key(other)}].emplace_back(lies, &lane);
+	}
+	for (auto &[stars, side] : pairs)
+	{
+		std::ranges::stable_sort(side, {}, &std::pair<double, MapLane *>::first);
+		for (std::size_t at = 0; at < side.size(); ++at)
+		{
+			MapLane &lane = *side[at].second;
+			const double strand =
+			    static_cast<double>(at) - (static_cast<double>(side.size() - 1) / 2.0);
+			lane.strand = key(lane.fromStar) == stars.front() ? strand : -strand;
+		}
+	}
+}
+
+
+const MapStation *StationOf(const GalaxyMap &map, std::string_view venueId)
+{
+	for (const MapSystem &system : map.systems)
+		for (const MapPlanet &planet : system.planets)
+			if (const auto station = std::ranges::find(planet.stations, venueId, &MapStation::venueId);
+			    station != planet.stations.end())
+				return &*station;
+	return nullptr;
+}
+
+
+// The lane's places, entered by the gate; none for a lane without it.
+std::vector<glm::dvec2> Through(const GalaxyMap &map, std::string_view gate, double gap)
+{
+	for (const MapLane &lane : map.lanes)
+		if (lane.fromGate == gate || lane.toGate == gate)
+		{
+			std::vector<glm::dvec2> places = LanePlaces(lane, map.reach, gap);
+			if (lane.toGate == gate)
+				std::ranges::reverse(places);
+			return places;
+		}
+	return {};
+}
+
+
+// The ship's journey, or where it is docked.
+void PlaceShip(GalaxyMap &map, const Query::ShipView &ship, std::string_view lastDocked)
+{
+	const std::optional<World::Journey> &journey = ship.journey;
+	if (!ship.dockedAt.empty() || !journey || journey->leg == World::Leg::Arrived)
+	{
+		const std::string_view at = !ship.dockedAt.empty() ? std::string_view{ship.dockedAt}
+		                            : !lastDocked.empty()  ? lastDocked
+		                            : journey              ? std::string_view{journey->venueId}
+		                                                   : std::string_view{};
+		if (const MapStation *pStation = StationOf(map, at))
+			map.ship = pStation->at;
+		return;
+	}
+	MapVoyage &voyage = map.voyage.emplace();
+	voyage.venueId = journey->venueId;
+	if (!journey->Towed()) // A tug takes it from where it drifts.
+		voyage.originId = lastDocked;
+	voyage.gates = journey->route;
+	voyage.next =
+	    static_cast<std::size_t>(std::ranges::find(voyage.gates, journey->gate) - voyage.gates.begin());
+	voyage.leg = journey->leg;
+}
 } // namespace
 
 
-GalaxyMap MakeGalaxyMap(
-    const Content::ContentSet &content, std::span<const std::string> open,
-    std::span<const Query::ExpeditionView> expeditions, const Query::ShipView *pShip)
+GalaxyMap MakeGalaxyMap(const Content::ContentSet &content, const MapSources &sources)
 {
 	GalaxyMap map;
 	map.reach = ReachOf(content.galaxy);
@@ -147,7 +255,7 @@ GalaxyMap MakeGalaxyMap(
 			{
 				const int body = bodies->Find(venue.venueId);
 				if (venue.systemId != system.name || venue.planetId != planet.planetId || body < 0 ||
-				    std::ranges::find(open, venue.venueId) == open.end())
+				    std::ranges::find(sources.open, venue.venueId) == sources.open.end())
 					continue;
 				const Space::OrbitalElements &orbit =
 				    bodies->bodies[static_cast<std::size_t>(body)].orbit;
@@ -166,6 +274,13 @@ GalaxyMap MakeGalaxyMap(
 		way.within = from == to;
 		if (!way.within)
 			joined.insert({from, to});
+		const auto starOf = [&map](std::string_view systemId)
+		{
+			const auto system = std::ranges::find(map.systems, systemId, &MapSystem::systemId);
+			return system != map.systems.end() ? system->at : glm::dvec2{0.0};
+		};
+		way.fromStar = starOf(from);
+		way.toStar = starOf(to);
 		map.lanes.push_back(std::move(way));
 	};
 	const auto systemOf = [&scenario](const std::string &planetId) -> std::string_view
@@ -182,6 +297,30 @@ GalaxyMap MakeGalaxyMap(
 			     planets.at(each.toPlanetId)},
 			    systemOf(each.fromPlanetId), systemOf(each.toPlanetId));
 
+	// The moongate pairs hauled out, which nothing but their fares tells of.
+	const auto fare = [&sources](const std::string &gate)
+	{
+		const auto posted = std::ranges::find(sources.gates, gate, &World::GateFare::gateId);
+		return posted != sources.gates.end() && posted->moongate;
+	};
+	const std::size_t authored = map.lanes.size();
+	for (const MapSystem &system : map.systems)
+		for (const MapPlanet &one : system.planets)
+			for (const MapPlanet &other : system.planets)
+			{
+				if (one.planetId.empty() || other.planetId <= one.planetId)
+					continue;
+				std::string from = Company::MoongateName(one.planetId, other.planetId);
+				std::string to = Company::MoongateName(other.planetId, one.planetId);
+				const bool known = std::ranges::any_of(
+				    std::span{map.lanes}.first(authored), [&from, &to](const MapLane &way)
+				    { return way.fromGate == from || way.fromGate == to; });
+				if (!known && fare(from) && fare(to))
+					lane(
+					    {std::move(from), std::move(to), one.at, other.at}, system.systemId,
+					    system.systemId);
+			}
+
 	// A gate of a pair, at its planet, or at its star where the content has no such gate.
 	const auto gateAt = [&](std::string_view systemId,
 	                        std::string_view gate) -> std::optional<glm::dvec2>
@@ -193,7 +332,7 @@ GalaxyMap MakeGalaxyMap(
 		const Space::Body *pPlanet = PlanetOf(*bodies, gate);
 		return pPlanet != nullptr ? planets.at(pPlanet->name) : shown->at;
 	};
-	for (const Query::ExpeditionView &view : expeditions)
+	for (const Query::ExpeditionView &view : sources.expeditions)
 	{
 		const World::Expedition &pair = view.expedition;
 		const Content::VenueDefinition *pOrigin = Content::FindVenue(content, pair.venueId);
@@ -215,25 +354,9 @@ GalaxyMap MakeGalaxyMap(
 			system.planets.clear();
 	}
 
-	if (pShip == nullptr)
-		return map;
-	const bool underWay = pShip->dockedAt.empty() && pShip->journey;
-	if (underWay)
-		for (const MapLane &way : map.lanes)
-		{
-			if (way.fromGate == pShip->journey->gate)
-				map.ship = way.from;
-			else if (way.toGate == pShip->journey->gate)
-				map.ship = way.to;
-		}
-	const std::string &venueId = underWay ? pShip->journey->venueId : pShip->dockedAt;
-	if (!map.ship)
-		for (const MapSystem &system : map.systems)
-			for (const MapPlanet &planet : system.planets)
-				if (const auto station =
-				        std::ranges::find(planet.stations, venueId, &MapStation::venueId);
-				    station != planet.stations.end())
-					map.ship = station->at;
+	SetStrands(map.lanes);
+	if (sources.pShip != nullptr)
+		PlaceShip(map, *sources.pShip, sources.lastDocked);
 	return map;
 }
 
@@ -249,8 +372,19 @@ const MapSystem *SystemOf(const GalaxyMap &map, std::string_view venueId)
 }
 
 
+std::vector<glm::dvec2> LanePlaces(const MapLane &lane, double reach, double gap)
+{
+	if (lane.within || lane.fromStar == lane.toStar)
+		return {lane.from, lane.to};
+	const glm::dvec2 along = glm::normalize(lane.toStar - lane.fromStar);
+	const glm::dvec2 aside = glm::dvec2{-along.y, along.x} * (lane.strand * gap);
+	const glm::dvec2 edge = along * (reach * kEdge);
+	return {lane.from, lane.fromStar + edge + aside, lane.toStar - edge + aside, lane.to};
+}
+
+
 std::vector<glm::dvec2> WayOver(
-    const GalaxyMap &map, std::span<const std::string> gates, std::string_view venueId)
+    const GalaxyMap &map, std::span<const std::string> gates, std::string_view venueId, double gap)
 {
 	const MapSystem *pSystem = SystemOf(map, venueId);
 	if (!map.ship || pSystem == nullptr ||
@@ -258,18 +392,74 @@ std::vector<glm::dvec2> WayOver(
 		return {};
 	std::vector<glm::dvec2> way{*map.ship};
 	for (const std::string &gate : gates)
-		for (const MapLane &lane : map.lanes)
-		{
-			if (lane.fromGate == gate)
-				way.insert(way.end(), {lane.from, lane.to});
-			else if (lane.toGate == gate)
-				way.insert(way.end(), {lane.to, lane.from});
-		}
-	for (const MapPlanet &planet : pSystem->planets)
-		for (const MapStation &station : planet.stations)
-			if (station.venueId == venueId)
-				way.push_back(station.at);
+	{
+		const std::vector<glm::dvec2> lane = Through(map, gate, gap);
+		way.insert(way.end(), lane.begin(), lane.end());
+	}
+	way.push_back(StationOf(map, venueId)->at);
 	return way;
+}
+
+
+MapCourse CourseOf(const GalaxyMap &map, double gap)
+{
+	MapCourse course;
+	if (!map.voyage)
+		return course;
+	const MapVoyage &voyage = *map.voyage;
+	const auto end = [&course] { return static_cast<double>(course.places.size()) - 1.0; };
+
+	// The ship on its way over a system, to the place added last from the one before it.
+	const auto crossing = [&]
+	{
+		const double share = voyage.leg == World::Leg::Departing || voyage.leg == World::Leg::Clearing
+		                         ? 0.0
+		                     : voyage.leg == World::Leg::Arriving ? 1.0
+		                                                          : 0.5;
+		course.at = std::max(0.0, end() - 1.0 + share);
+	};
+
+	// Left out where the ship was flown by hand to another system before it set out.
+	const std::vector<glm::dvec2> entry =
+	    voyage.gates.empty() ? std::vector<glm::dvec2>{} : Through(map, voyage.gates.front(), gap);
+	const MapStation *pStation = StationOf(map, voyage.venueId);
+	const MapStation *pOrigin = StationOf(map, voyage.originId);
+	const MapSystem *pLeft = SystemOf(map, voyage.originId);
+	const std::optional<glm::dvec2> toward = !entry.empty()        ? std::optional{entry.front()}
+	                                         : pStation != nullptr ? std::optional{pStation->at}
+	                                                               : std::nullopt;
+	if (pOrigin != nullptr && toward && glm::distance(pLeft->at, *toward) < 2.0 * map.reach)
+		course.places.push_back(pOrigin->at);
+	for (std::size_t gate = 0; gate < voyage.gates.size(); ++gate)
+	{
+		const std::vector<glm::dvec2> lane = Through(map, voyage.gates[gate], gap);
+		if (lane.empty())
+			continue;
+		course.places.push_back(lane.front());
+		if (gate == voyage.next)
+			crossing();
+		const double entered = end();
+		course.places.insert(course.places.end(), lane.begin() + 1, lane.end());
+		if (gate == voyage.next && voyage.leg == World::Leg::Transiting)
+			course.at = (entered + end()) / 2.0;
+	}
+	if (pStation != nullptr)
+		course.places.push_back(pStation->at);
+	if (voyage.next >= voyage.gates.size() && !course.places.empty())
+		crossing();
+	return course;
+}
+
+
+std::optional<glm::dvec2> ShipOn(std::span<const glm::dvec2> places, double at)
+{
+	if (places.empty())
+		return std::nullopt;
+	const double last = static_cast<double>(places.size() - 1);
+	const double held = std::clamp(at, 0.0, last);
+	const auto passed = static_cast<std::size_t>(held);
+	const std::size_t next = std::min(passed + 1, places.size() - 1);
+	return glm::mix(places[passed], places[next], held - static_cast<double>(passed));
 }
 
 
@@ -307,7 +497,8 @@ MapView Between(const MapView &from, const MapView &to, double share)
 }
 
 
-std::vector<std::optional<glm::dvec2>> PlaceLabels(std::span<const MapLabel> labels)
+std::vector<std::optional<glm::dvec2>> PlaceLabels(
+    std::span<const MapLabel> labels, std::span<const MapStroke> strokes, const glm::dvec2 &frame)
 {
 	std::vector<Box> taken;
 	taken.reserve(2 * labels.size());
@@ -340,20 +531,36 @@ std::vector<std::optional<glm::dvec2>> PlaceLabels(std::span<const MapLabel> lab
 		for (const double side : {x, -x})
 			for (const double height : {y, -y})
 				ways.push_back(toward(side, height, corner));
-		std::optional<glm::dvec2> &placed = corners.emplace_back();
-		for (const glm::dvec2 &way : ways)
+		const auto boxAt = [&label](const glm::dvec2 &way)
 		{
-			const Box box{
+			return Box{
 			    label.mark + way - (kNameGap / 2.0), label.mark + way + label.size + (kNameGap / 2.0)};
-			bool clear = true;
-			for (std::size_t other = 0; clear && other < taken.size(); ++other)
-				clear = other == each || !box.Meets(taken[other]);
-			if (!clear)
-				continue;
-			placed = way;
-			taken.push_back(box);
-			break;
-		}
+		};
+		std::erase_if(
+		    ways,
+		    [&](const glm::dvec2 &way)
+		    {
+			    const Box box = boxAt(way);
+			    for (std::size_t other = 0; other < taken.size(); ++other)
+				    if (other != each && box.Meets(taken[other]))
+					    return true;
+			    return false;
+		    });
+		std::optional<glm::dvec2> &placed = corners.emplace_back();
+		if (ways.empty())
+			continue;
+		const auto best = std::ranges::find_if(
+		    ways,
+		    [&](const glm::dvec2 &way)
+		    {
+			    const Box box = boxAt(way);
+			    return box.least.x >= 0.0 && box.least.y >= 0.0 && box.most.x <= frame.x &&
+			           box.most.y <= frame.y &&
+			           std::ranges::none_of(
+			               strokes, [&box](const MapStroke &stroke) { return box.Meets(stroke); });
+		    });
+		placed = best != ways.end() ? *best : ways.front();
+		taken.push_back(boxAt(*placed));
 	}
 	return corners;
 }
@@ -372,7 +579,8 @@ void RegisterGalaxyTypes()
 	    .Field<&PlaceRow::nameLeft>("nameLeft", kSaved)
 	    .Field<&PlaceRow::nameTop>("nameTop", kSaved)
 	    .Field<&PlaceRow::chosen>("chosen", kSaved)
-	    .Field<&PlaceRow::faint>("faint", kSaved);
+	    .Field<&PlaceRow::faint>("faint", kSaved)
+	    .Field<&PlaceRow::current>("current", kSaved);
 	RegisterType<GalaxyScreen>("Manifest.Client.GalaxyScreen")
 	    .Field<&GalaxyScreen::places>("places", kSaved)
 	    .Field<&GalaxyScreen::large>("large", kSaved)
@@ -384,6 +592,7 @@ void RegisterGalaxyTypes()
 	    .Field<&GalaxyScreen::venueId>("venueId", kSaved)
 	    .Field<&GalaxyScreen::originId>("originId", kSaved)
 	    .Field<&GalaxyScreen::journey>("journey", kSaved)
-	    .Field<&GalaxyScreen::days>("days", kSaved);
+	    .Field<&GalaxyScreen::days>("days", kSaved)
+	    .Field<&GalaxyScreen::opened>("opened", kSaved);
 }
 } // namespace Manifest::Client
