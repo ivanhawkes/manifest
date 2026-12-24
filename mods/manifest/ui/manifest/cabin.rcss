@@ -56,6 +56,10 @@ body {
 	font-size: 100px;
 }
 
+#distance {
+	margin-right: 12px;
+}
+
 #target.docked .reading {
 	font-size: 72px;
 	line-height: 90px;
@@ -66,16 +70,17 @@ body {
 }
 
 #target.landing {
-	height: 62px;
-	line-height: 62px;
+	top: 14px;
+	height: 58px;
+	line-height: 58px;
 }
 
 #target.landing .reading {
-	line-height: 62px;
+	line-height: 58px;
 }
 
 #target.landing .figure {
-	font-size: 62px;
+	font-size: 54px;
 }
 
 #way {

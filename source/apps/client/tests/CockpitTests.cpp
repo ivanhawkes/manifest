@@ -541,6 +541,30 @@ TEST_CASE("A pilot in the starter's cockpit follows the waypoint by the marks, t
 		CHECK(Manifest::Test::Seen("edge", "warning", screen) != nullptr);
 	bare();
 
+	// The game's own controls stay in the frame's corner, clear of the right screen, in every language.
+	constexpr float kRightScreenEnds = 1540.0f;
+	for (const char *pLanguage : {"fr", "de", "ja", "en"})
+	{
+		CAPTURE(pLanguage);
+		seat.ui.SetLanguage(pLanguage);
+		seat.Frames(2);
+		Rml::Element *pHelm = seat.Over("helm");
+		REQUIRE(pHelm != nullptr);
+		Rml::ElementList buttons;
+		pHelm->GetElementsByTagName(buttons, "button");
+		CHECK_FALSE(buttons.empty());
+		for (Rml::Element *pButton : buttons)
+		{
+			if (!pButton->IsVisible(true))
+				continue;
+			const Rml::Vector2f at = pButton->GetAbsoluteOffset(Rml::BoxArea::Border);
+			const Rml::Vector2f end = at + pButton->GetBox().GetSize(Rml::BoxArea::Border);
+			CHECK(at.x > kRightScreenEnds);
+			CHECK(end.x <= Cockpit::kWidth);
+			CHECK(end.y <= Cockpit::kHeight);
+		}
+	}
+
 	// The HUD's key takes the marks away, and no panel comes in their place.
 	seat.Tap(Jettison::Input::Keys::Character('h'));
 	CHECK(seat.Over("hud-nose") == nullptr);

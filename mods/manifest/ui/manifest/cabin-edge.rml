@@ -3,7 +3,7 @@
 	<title>[[manifest.helm.title]]</title>
 	<link type="text/rcss" href="/ui/base.rcss"/>
 	<!-- What is about every page of the cabin's screens (docs/client.md, "The cabin's screens"), over the page's own
-	     document: the most pressing warning, a landing too fast with a red edge round the whole screen, and the
+	     document: the most pressing warning, a landing too fast with a red edge round the page, and the
 	     pages' names, each over its button in the frame. The page shown is lit, and only outlined on a screen that
 	     turned to it by itself. -->
 	<style>
@@ -24,7 +24,7 @@
 			text-align: center; white-space: nowrap; background-color: #f9c74f; color: #04070b; }
 		#warning.hard { background-color: #a80f1c; color: #ffffff; }
 		#warning.docks { background-color: #1d3a52; color: #ffffff; }
-		#edge { position: absolute; left: 0px; top: 0px; right: 0px; bottom: 0px; border: 14px #ff4d4d; }
+		#edge { position: absolute; left: 0px; top: 0px; right: 0px; bottom: 40px; border: 10px #ff4d4d; }
 	</style>
 </head>
 <body data-model="cabin">

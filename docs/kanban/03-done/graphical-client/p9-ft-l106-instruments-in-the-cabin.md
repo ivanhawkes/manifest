@@ -26,7 +26,7 @@ Asked for by the user on 2026-12-13: each of the three screens in the starter ha
 three different RmlUi documents can be put on them. The same screens take a video feed once the engine plays one.
 
 **Built 2026-12-13** with [L109](p9-ft-l109-the-left-screen.md):
-the three faces and their materials, and the left screen's document ([the left screen](../../../client.md#the-left-screen)). The centre's and the right's contents
+the three faces and their materials, and the left screen's document ([the left screen](../../../client.md#the-cabins-screens)). The centre's and the right's contents
 came on 2026-12-24 ([Built](#built)). The rest of this section is the plan as it was.
 
 **Resized 2026-12-21** (the user): all three faces are 4:3 so that old video formats fit them, 0.25 x 0.1875 m each

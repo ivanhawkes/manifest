@@ -18,6 +18,7 @@
 		#throttle .fired { background-color: #b9c8d6; }
 		#heat { top: 218px; }
 		#felt { top: 271px; }
+		#gravity-figure { margin-left: 12px; }
 		#assist { top: 324px; }
 		#assist.off { color: #f9c74f; }
 	</style>
@@ -28,7 +29,7 @@
 	<div id="up" class="at axis"><span class="label">[[manifest.hud.up]]</span><div class="bar"><div class="fired" data-style-transform="'scaleX(' + thrust.up / 100 + ')'"/><div class="rest"/></div><div class="reading"><span id="up-figure" class="figure">{{thrust.up}}</span>%</div></div>
 	<div id="throttle" class="at axis"><span class="label">[[manifest.controls.throttle]]</span><div class="bar"><div class="fired" data-style-transform="'scaleX(' + thrust.throttle / 100 + ')'"/><div class="rest"/></div><div class="reading"><span id="throttle-figure" class="figure">{{thrust.throttle}}</span>%</div></div>
 	<div id="heat" class="at axis"><span class="label">[[manifest.hud.heat]]</span><div class="bar"><div class="filled" data-style-transform="'scaleX(' + thrust.heat / 100 + ')'"/></div><div class="reading"><span id="heat-figure" class="figure">{{thrust.heat}}</span>%</div></div>
-	<div id="felt" class="at axis"><span class="label">[[manifest.cabin.felt]]</span><div class="reading"><span data-if="thrust.pressed == 'back'">[[manifest.hud.pressed.back]]</span><span data-if="thrust.pressed == 'forward'">[[manifest.hud.pressed.forward]]</span><span data-if="thrust.pressed == 'left'">[[manifest.hud.pressed.left]]</span><span data-if="thrust.pressed == 'right'">[[manifest.hud.pressed.right]]</span><span data-if="thrust.pressed == 'down'">[[manifest.hud.pressed.down]]</span><span data-if="thrust.pressed == 'up'">[[manifest.hud.pressed.up]]</span> <span id="gravity-figure" class="figure">{{thrust.gravity.value | decimal(thrust.gravity.digits)}}</span> g</div></div>
+	<div id="felt" class="at axis"><span class="label">[[manifest.cabin.felt]]</span><div class="reading"><span data-if="thrust.pressed == 'back'">[[manifest.hud.pressed.back]]</span><span data-if="thrust.pressed == 'forward'">[[manifest.hud.pressed.forward]]</span><span data-if="thrust.pressed == 'left'">[[manifest.hud.pressed.left]]</span><span data-if="thrust.pressed == 'right'">[[manifest.hud.pressed.right]]</span><span data-if="thrust.pressed == 'down'">[[manifest.hud.pressed.down]]</span><span data-if="thrust.pressed == 'up'">[[manifest.hud.pressed.up]]</span><span id="gravity-figure" class="figure">{{thrust.gravity.value | decimal(thrust.gravity.digits)}}</span> g</div></div>
 	<div id="assist" class="at axis" data-class-off="!thrust.assist"><span class="label">[[manifest.cabin.assist]]</span><div class="reading"><span data-if="thrust.assist">[[manifest.controls.on]]</span><span data-if="!thrust.assist">[[manifest.controls.off]]</span></div></div>
 </body>
 </rml>

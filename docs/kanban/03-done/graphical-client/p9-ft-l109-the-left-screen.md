@@ -50,7 +50,7 @@ face and material from [L106](p9-ft-l106-instruments-in-the-cabin.md).
 
 ## Built
 
-**Done 2026-12-13** as [the left screen](../../../client.md#the-left-screen) describes. Decided on the way:
+**Done 2026-12-13** as [the left screen, now the flight page](../../../client.md#the-cabins-screens) describes. Decided on the way:
 
 - **Sizes** in the document's pixels (780 x 360 as built, resized to 640 x 480 on 2026-12-21, [L106](p9-ft-l106-instruments-in-the-cabin.md)): labels, units and the warning 50, the speeds 100, the height 160 and its rate 84. The
   floor is 29 until the user has looked at 24 on their own monitor.

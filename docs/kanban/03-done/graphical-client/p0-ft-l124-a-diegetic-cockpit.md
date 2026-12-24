@@ -4,7 +4,7 @@ description: 'Screens, buttons to press, a bare windscreen'
 date: '2026-12-24'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-25'
     due: null
     dependencies: null
     references:
@@ -69,3 +69,33 @@ the view but the marks and warnings; each screen flips through every page by its
 and keeps its page the next time; a warning is seen whatever pages are up; and each page reads at 1080p and 1440p in all four languages.
 
 **Feature doc:** [the client](../../../client.md).
+
+## Built
+
+**Done 2026-12-25** as [the windscreen](../../../client.md#the-windscreen) and
+[the cabin's screens](../../../client.md#the-cabins-screens) describe. The exit criterion is met in tests and in captures on
+lavapipe, not yet in the owner's hands: a script flies the starter from its berth and docks by the screens alone
+(`CabinScreensTests`); another turns to the waypoint and flies to it by the marks, reads the engines' heat on the thrust page and
+flips pages by key, pad and a click on a button (`CockpitTests`); the pages are kept in the settings; a warning is on all three
+screens over any page.
+
+Settled on the way:
+
+- **Six pages, and a button for each** on every screen, in the order of their names at the foot of the glass. Cargo, passengers and
+  contracts are not built: a seventh name does not fit the foot at this size.
+- **Pressing the page that is up** puts its screen back on automatic, and the next-page inputs come to automatic after the last page, so there is
+  a way back without a seventh button.
+- **The inputs:** 1, 2, 3; Cross, the d-pad's right, Circle; a stick's buttons 4, 5, 6. The HUD's key lost the d-pad's right and is H alone.
+- **The button does its work at the bottom of its travel,** 0.06 s after the press, and the screen flickers there.
+- **The warnings are shared out:** a landing too fast is on all three screens, and others one to each, the most pressing first.
+- **The dash's knobs are gone,** the buttons in their place.
+- **The waypoint is the station** the ship flies by when it holds no berth. It is marked in the view from outside too.
+- **No mark over the dash:** what is under the windscreen's sill is an arrow over it. Pads are below a ship that lands on
+  them, so in the last metres the berth is an arrow pointing down, and the scope and the height have the rest.
+- **The click is the cabin's:** dry, heard within 4 m and only in the ship flown.
+
+**What the engine lacks:** a gamepad's tick. Wanted there, with no cabin in it: a short pulse of a strength and a length on the
+gamepad last used, and nothing where it has none. Picking a part of a model and moving one were not needed: a button is an entity of its own.
+
+**Not in it:** lamps for the cabin, dark away from the sun, are
+a card of their own; the ship's other sounds are another.

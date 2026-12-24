@@ -418,7 +418,10 @@ TEST_CASE("Every page's words and figures fit in every language, clear of the wa
 			ui.Update(0.0);
 			CHECK_FALSE(Read("edge", "warning").empty());
 			CHECK(fits(Seen("edge", "warning")));
-			CHECK((Seen("edge", "edge") != nullptr) == (warning == "hard"));
+			Rml::Element *pRed = Seen("edge", "edge");
+			CHECK((pRed != nullptr) == (warning == "hard"));
+			if (pRed != nullptr)
+				CHECK(edges(*pRed).bottom <= edges(*Seen("edge", "names")).top);
 		}
 		for (const std::string_view page : Manifest::Client::kCabinPages)
 		{

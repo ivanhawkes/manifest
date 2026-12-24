@@ -28,7 +28,7 @@
 		<span id="target-name" class="label"><span data-if="docking.target.berth && docking.target.stage != 'docked'">[[manifest.hud.berth]]</span><span data-if="!docking.target.berth || docking.target.stage == 'docked'">{{station}}</span></span>
 		<div class="reading">
 			<span id="docked" class="figure" data-if="docking.target.stage == 'docked'">[[manifest.cabin.docked]]</span>
-			<div data-if="docking.target.stage != 'docked'"><span id="distance" class="figure">{{docking.target.distance.value | decimal(docking.target.distance.digits)}}</span> <span data-if="docking.target.kilometres">km</span><span data-if="!docking.target.kilometres">m</span></div>
+			<div data-if="docking.target.stage != 'docked'"><span id="distance" class="figure">{{docking.target.distance.value | decimal(docking.target.distance.digits)}}</span><span data-if="docking.target.kilometres">km</span><span data-if="!docking.target.kilometres">m</span></div>
 		</div>
 	</div>
 	<div data-if="docking.target.stage == 'flight'">
