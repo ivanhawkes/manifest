@@ -19,8 +19,8 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	REQUIRE(files == pack.Enumerate(""));
 
 	// mod.yaml, one record per definition and scenario, the graphical client's scene, screens, words,
-	// fonts, cameras and looks, the word filter, and the cooked models with their library materials and
-	// textures.
+	// fonts, cameras and looks, the word filter, its cabins' clips and sounds, and the cooked models
+	// with their library materials and textures.
 	const auto definitions = directory.Enumerate("defs");
 	const auto scenarios = directory.Enumerate("defs/scenarios");
 	const auto scene = directory.Enumerate("scene");
@@ -30,6 +30,8 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	const auto cameras = directory.Enumerate("cameras");
 	const auto looks = directory.Enumerate("looks");
 	const auto filters = directory.Enumerate("filters");
+	const auto animations = directory.Enumerate("animations");
+	const auto audio = directory.Enumerate("audio");
 	const auto models = directory.Enumerate("models");
 	const auto materials = directory.Enumerate("materials");
 	const auto textures = directory.Enumerate("textures");
@@ -41,6 +43,8 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	REQUIRE_FALSE(cameras.empty());
 	REQUIRE_FALSE(looks.empty());
 	REQUIRE_FALSE(filters.empty());
+	REQUIRE_FALSE(animations.empty());
+	REQUIRE_FALSE(audio.empty());
 	REQUIRE_FALSE(textures.empty());
 	CHECK(pack.Exists("models/ships/hauler-a/hauler-a.meshlets"));
 	CHECK(pack.Exists("materials/ships/hauler-a-hull.material.yaml"));
@@ -49,7 +53,8 @@ TEST_CASE("Manifest directory and pack expose identical content through the engi
 	REQUIRE(
 	    files.size() == 1 + definitions.size() + scene.size() + screens.size() + words.size() +
 	                        fonts.size() + cameras.size() + looks.size() + filters.size() +
-	                        models.size() + materials.size() + textures.size());
+	                        animations.size() + audio.size() + models.size() + materials.size() +
+	                        textures.size());
 	for (const auto &path : files)
 	{
 		CAPTURE(path);

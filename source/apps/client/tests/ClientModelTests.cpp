@@ -1813,24 +1813,30 @@ TEST_CASE(
 	REQUIRE(answered() == Result::Succeeded);
 	REQUIRE(until([&] { return model.Predicted() != nullptr; }, 5s));
 	CHECK(model.AtHelm());
-	const Manifest::Client::Prediction &predicted = *model.Predicted();
+	// Asked for at each use: the model drops it when no Flight has come for a while, as on a machine
+	// that stalls, and makes another at the next.
+	const auto predicted = [&]() -> const Manifest::Client::Prediction &
+	{
+		REQUIRE(until([&] { return model.Predicted() != nullptr; }, 10s));
+		return *model.Predicted();
+	};
 	const auto heard = [&]() -> std::optional<Dock::Stage>
 	{
-		const auto &docking = predicted.Newest().docking;
+		const auto &docking = predicted().Newest().docking;
 		return docking ? std::optional{docking->stage} : std::nullopt;
 	};
-	CHECK(predicted.World().Registry().view<Dock::Platform>().size() == 1);
+	CHECK(predicted().World().Registry().view<Dock::Platform>().size() == 1);
 	CHECK(heard() == Dock::Stage::Docked);
-	CHECK_FALSE(predicted.Near().empty());
+	CHECK_FALSE(predicted().Near().empty());
 
 	// Flown towards a point over the pad in the predicted world, the station's axes there, by the
 	// client's own Pilot, which sends what changes no oftener than twenty a second.
 	const auto toward = [&](double metres)
 	{
-		const entt::registry &own = predicted.World().Registry();
-		const Sim::Transform &at = own.get<Sim::Transform>(predicted.Station());
+		const entt::registry &own = predicted().World().Registry();
+		const Sim::Transform &at = own.get<Sim::Transform>(predicted().Station());
 		const auto [linear, off] =
-		    Pilot::Demand(own, predicted.Ship(), Sim::ToWorld(at, rest + up * metres));
+		    Pilot::Demand(own, predicted().Ship(), Sim::ToWorld(at, rest + up * metres));
 		Jettison::Physics::FlightControls controls;
 		controls.linear = glm::vec3{linear[0], linear[1], linear[2]} / 127.0f;
 		(void)model.Pilot(controls);
@@ -1841,11 +1847,12 @@ TEST_CASE(
 	{
 		const auto deadline = std::chrono::steady_clock::now() + 60s;
 		while (std::chrono::steady_clock::now() < deadline)
-			if (toward(metres) < 1.0 &&
-			    glm::length(predicted.World()
-			                    .Registry()
-			                    .get<Jettison::Physics::Velocity>(predicted.Ship())
-			                    .linear) < 0.25f)
+			if (toward(metres) < 1.0 && glm::length(
+			                                predicted()
+			                                    .World()
+			                                    .Registry()
+			                                    .get<Jettison::Physics::Velocity>(predicted().Ship())
+			                                    .linear) < 0.25f)
 				return true;
 		return false;
 	};
@@ -1863,9 +1870,9 @@ TEST_CASE(
 	{
 		frame();
 		if (!lifting && heard() == Dock::Stage::Leaving)
-			lifting = predicted.Stats().corrections;
+			lifting = predicted().Stats().corrections;
 		if (lifting && heard() == Dock::Stage::Leaving)
-			lifted = predicted.Stats().corrections - *lifting;
+			lifted = predicted().Stats().corrections - *lifting;
 	}
 	REQUIRE_FALSE(registry.all_of<Dock::Docking>(ship));
 	REQUIRE(lifting);
@@ -1899,23 +1906,23 @@ TEST_CASE(
 	REQUIRE(until([&] { return heard() == Dock::Stage::Docked; }, 5s));
 	for (int settling = 0; settling < 60; ++settling)
 		(void)toward(0.0);
-	const std::uint64_t clamped = predicted.Stats().corrections;
+	const std::uint64_t clamped = predicted().Stats().corrections;
 	for (int settling = 0; settling < 60; ++settling)
 		(void)toward(0.0);
-	CHECK(predicted.Stats().corrections == clamped);
-	const auto *pClamped = predicted.World().Registry().try_get<Dock::Docking>(predicted.Ship());
+	CHECK(predicted().Stats().corrections == clamped);
+	const auto *pClamped = predicted().World().Registry().try_get<Dock::Docking>(predicted().Ship());
 	REQUIRE(pClamped != nullptr);
 	CHECK(pClamped->stage == Dock::Stage::Docked);
 	CHECK(
-	    predicted.World().Registry().get<Dock::Berth>(pClamped->berth).number ==
+	    predicted().World().Registry().get<Dock::Berth>(pClamped->berth).number ==
 	    registry.get<Dock::Berth>(registry.get<Dock::Docking>(ship).berth).number);
-	const entt::registry &own = predicted.World().Registry();
+	const entt::registry &own = predicted().World().Registry();
 	const glm::dvec3 client = inStation(
-	    own.get<Sim::Transform>(predicted.Station()),
-	    own.get<Sim::Transform>(predicted.Ship()).position);
+	    own.get<Sim::Transform>(predicted().Station()),
+	    own.get<Sim::Transform>(predicted().Ship()).position);
 	const glm::dvec3 server =
 	    inStation(registry.get<Sim::Transform>(station), registry.get<Sim::Transform>(ship).position);
-	const Manifest::Client::PredictionStats &stats = predicted.Stats();
+	const Manifest::Client::PredictionStats &stats = predicted().Stats();
 	MESSAGE(
 	    "corrections ", stats.corrections, ", joins ", stats.joins, ", lead ", stats.lead,
 	    " steps, worst ", stats.worstMetres, " m, last ", stats.lastMetres, " m, settled ",
@@ -1971,22 +1978,27 @@ TEST_CASE(
 	REQUIRE(until([&] { return !model.View().ships.empty(); }, 10s));
 	REQUIRE(model.Helm(true).status == Receipt::Status::Queued);
 	REQUIRE(until([&] { return model.Predicted() != nullptr; }, 10s));
-	const Manifest::Client::Prediction &predicted = *model.Predicted();
-	const auto clock = [&] { return predicted.World().Clock().Step(); };
+	// Asked for at each use: a stall drops it and another is made.
+	const auto predicted = [&]() -> const Manifest::Client::Prediction &
+	{
+		REQUIRE(until([&] { return model.Predicted() != nullptr; }, 10s));
+		return *model.Predicted();
+	};
+	const auto clock = [&] { return predicted().World().Clock().Step(); };
 
 	// Refreshed alone, the world never runs ahead of the server: each Flight is joined at, its step
 	// the newest.
 	for (int frames = 0; frames < 30; ++frames)
 	{
 		frame();
-		CHECK(clock() <= predicted.Newest().step);
+		CHECK(clock() <= predicted().Newest().step);
 
 		// Clamped on the server, it is at its berth at the step joined, before any is run.
 		REQUIRE(model.Readout().berth);
 		CHECK(model.Readout().distance < kRestingDistance);
 	}
-	CHECK(predicted.Stats().joins > 1);
-	CHECK(predicted.Seconds(0.0) > 0.0);
+	CHECK(predicted().Stats().joins > 1);
+	CHECK(predicted().Seconds(0.0) > 0.0);
 
 	// Stepped through the prediction at its pace, it leads the server by the lead, the cap before a Fly
 	// has measured one (a step or so less where a Flight has just come), and the Flights are compared
@@ -1994,14 +2006,14 @@ TEST_CASE(
 	showing = true;
 	for (int frames = 0; frames < 60; ++frames)
 		frame();
-	const std::uint64_t joins = predicted.Stats().joins;
+	const std::uint64_t joins = predicted().Stats().joins;
 	for (int frames = 0; frames < 60; ++frames)
 	{
 		frame();
-		CHECK(clock() + 2 >= predicted.Newest().step + predicted.Stats().lead);
+		CHECK(clock() + 2 >= predicted().Newest().step + predicted().Stats().lead);
 	}
-	CHECK(predicted.Stats().joins == joins);
-	CHECK(predicted.Stats().lead == 19);
+	CHECK(predicted().Stats().joins == joins);
+	CHECK(predicted().Stats().lead == 19);
 }
 
 

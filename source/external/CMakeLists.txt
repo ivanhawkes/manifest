@@ -43,7 +43,7 @@ endif()
 # naming what is missing, instead of at whichever target first links it.
 set(manifest_sdk_required Jettison::Ai Jettison::Console Jettison::Core Jettison::Dock Jettison::Host
     Jettison::Input Jettison::Jobs Jettison::Math Jettison::Net Jettison::Physics Jettison::Platform Jettison::Profile Jettison::Reflect
-    Jettison::Serialise Jettison::Sim
+    Jettison::Script Jettison::Serialise Jettison::Sim
     Jettison::Spatial Jettison::Time Jettison::Transit Jettison::Vfs jettison_warnings
     jettison_pack jettison_cook EnTT::EnTT yaml-cpp::yaml-cpp)
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)

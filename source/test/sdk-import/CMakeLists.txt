@@ -10,7 +10,7 @@ set(provided Jettison::Math)
 if(NOT SDK_IMPORT_PARTIAL)
     list(APPEND provided Jettison::Ai Jettison::Console Jettison::Core Jettison::Dock Jettison::Host
         Jettison::Input Jettison::Jobs Jettison::Net Jettison::Physics Jettison::Platform Jettison::Profile Jettison::Reflect
-        Jettison::Serialise
+        Jettison::Script Jettison::Serialise
         Jettison::Sim
         Jettison::Spatial Jettison::Time Jettison::Transit
         Jettison::Vfs jettison_warnings
