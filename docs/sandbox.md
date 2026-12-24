@@ -100,7 +100,7 @@ balance data.
 
 ### The skill tree
 
-[The tech tree](tech-tree.md) draws it. The tree is 85 nodes in eleven files under `data/skill-tree/`, 227 tiers in all. Both
+[The tech tree](tech-tree.md) draws it. The tree is 103 nodes in eleven files under `data/skill-tree/`, 309 tiers in all. Both
 [game modes](glossary.md#game-mode) select the whole tree ([D-061](decision-ledger.md#d-061)): the
 items, not the tree, make Astralis small. Every file but `skills.yaml` opens with a comment saying
 what its nodes are, what a tier buys and what its `requires` mean.
@@ -110,7 +110,7 @@ what its nodes are, what a tier buys and what its `requires` mean.
 | `skills.yaml` | 17 crafts, `SkillMining` to `SkillFuelRefining` | `Skill`, 3 tiers, cost 1, all roots but Irrigation, which needs Agriculture, and Water Treatment, which needs Irrigation. No effect: `targetEffectID` is null. |
 | `ages.yaml` | 14 age gates | `Tech`, 1 tier, chained in age order; cost rises 1 to 5, 31 for the ladder. No effect. |
 | `spaceship.yaml` | 26 ship systems | `Skill`, 3 tiers, cost 1 to 3, no exclusive group. |
-| `shipyards.yaml` | Drydock, outfitting line, modular hulls, refit docks | Cost 2 to 3. Modular hulls also need the Information Age gate. |
+| `shipyards.yaml` | Outfitting lines, and on them the dry dock, refit docks and warehousing; modular hulls on the dry dock | Cost 2 to 3. Modular hulls also need the Information Age gate. |
 | `lanes.yaml` | Convoy, escort wing, route ward, warden patrol | Cost 2 to 3. |
 | `survey.yaml` | Deep survey, mining claim, claim refinery, exclusive claim | Cost 2 to 3. Claims also need the Mining and Smelting crafts. |
 | `habitats.yaml` | Domes, closed loop, atmosphere, biosphere | Cost 3 to 4. Domes need the Space Colonisation gate; the biosphere needs Agriculture. |

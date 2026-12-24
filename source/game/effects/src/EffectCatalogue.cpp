@@ -97,6 +97,7 @@ std::vector<EffectDefinition> YardEffectDefinitions()
 	    MakeEffect("YardOutfitting", yard, {Add(EffectStat::YardFitSlots, 1.0)}),
 	    MakeEffect("ModularHulls", yard, {Add(EffectStat::YardModularHullSlots, 1.0)}),
 	    MakeEffect("RefitDocks", yard, {Add(EffectStat::YardRefitSlots, 1.0)}),
+	    MakeEffect("YardWarehousing", yard, {Add(EffectStat::YardWarehouses, 1.0)}),
 	};
 }
 

@@ -1,8 +1,8 @@
 ---
-# Shipyards: the tree that builds and mends the ships the other trees fit out. A dry
-# dock is the root of everything here, because a hull has to go into a dock before
-# anything can be done to it, and a modular hull is the branch that turns shipbuilding
-# from a craft into a production line.
+# Shipyards: the tree that builds and mends the ships the other trees fit out, bought in the hosted
+# game for a station by whoever operates it (data/offers, D-206). The outfitting lines are the root of
+# everything here, as a station fits out ships before it builds them, and a modular hull is the branch
+# that turns shipbuilding from a craft into a production line.
 #
 # Field conventions are the ones used by skills.yaml:
 #
@@ -14,7 +14,7 @@
 #                      that snaps together is cut by a machine that reads a drawing, and
 #                      a civilisation without computers has no such machine.
 #   targetEffectID     The effect the engine drives from the tier: the dock, the line,
-#                      the outfitting and the refit.
+#                      the outfitting, the refit and the warehouses.
 #   exclusiveGroupId   null: every yard capability is wanted at once.
 #   gridX, gridY       The row at gridY 2.0, above the ship systems at 1.0, with the
 #                      lane and survey trees running on beside it.
@@ -25,12 +25,14 @@ skill-base:
       displayName: Dry Dock
       description: The dock, the caisson and the lifts that put a hull in the yard
       nodeType: Skill
-      requires: []
+      requires:
+        - nodeId: SkillYardOutfitting
+          requiredTier: 1
       maxTiers: 3
       resourceCostPerTier: 2
       targetEffectID: Drydock
       exclusiveGroupId: null
-      gridX: 0.0
+      gridX: 1.0
       gridY: 2.0
 
   - skill:
@@ -38,14 +40,12 @@ skill-base:
       displayName: Outfitting Lines
       description: The lines that put the screens, guns, drive and mast onto a hull
       nodeType: Skill
-      requires:
-        - nodeId: SkillYardDrydock
-          requiredTier: 1
+      requires: []
       maxTiers: 3
       resourceCostPerTier: 2
       targetEffectID: YardOutfitting
       exclusiveGroupId: null
-      gridX: 1.0
+      gridX: 0.0
       gridY: 2.0
 
   - skill:
@@ -78,4 +78,19 @@ skill-base:
       targetEffectID: RefitDocks
       exclusiveGroupId: null
       gridX: 3.0
+      gridY: 2.0
+
+  - skill:
+      skillId: SkillYardWarehousing
+      displayName: Warehousing
+      description: The bays and the racking that keep other companies' goods until they sell
+      nodeType: Skill
+      requires:
+        - nodeId: SkillYardOutfitting
+          requiredTier: 1
+      maxTiers: 3
+      resourceCostPerTier: 2
+      targetEffectID: YardWarehousing
+      exclusiveGroupId: null
+      gridX: 4.0
       gridY: 2.0

@@ -1,7 +1,7 @@
 # The tech tree
 
-The [skill tree](sandbox.md#the-skill-tree) drawn out: 86 nodes, of which 14 are ages, 17 crafts and
-55 everything else. The data is `data/skill-tree/`, and these charts are drawn from it by hand, so a
+The [skill tree](sandbox.md#the-skill-tree) drawn out: 87 nodes, of which 14 are ages, 17 crafts and
+56 everything else. The data is `data/skill-tree/`, and these charts are drawn from it by hand, so a
 change there is a change here.
 
 An arrow runs from what is needed to what needs it, at tier 1 unless it says otherwise. A dashed box
@@ -165,6 +165,7 @@ flowchart LR
         SkillYardOutfitting["Outfitting Lines"]
         SkillYardModularHulls["Modular Hull Production"]
         SkillYardRefitDocks["Refit Docks"]
+        SkillYardWarehousing["Warehousing"]
     end
     subgraph g1["Lanes"]
         direction LR
@@ -187,10 +188,11 @@ flowchart LR
         SkillTerraformAtmosphere["Atmospheric Works"]
         SkillTerraformBiosphere["Biosphere Seeding"]
     end
-    SkillYardDrydock --> SkillYardOutfitting
+    SkillYardOutfitting --> SkillYardDrydock
     SkillYardDrydock --> SkillYardModularHulls
     AgeInformation --> SkillYardModularHulls
     SkillYardOutfitting --> SkillYardRefitDocks
+    SkillYardOutfitting --> SkillYardWarehousing
     SkillLaneConvoy --> SkillLaneEscortWing
     SkillLaneConvoy --> SkillLaneRouteWard
     SkillLaneEscortWing --> SkillLaneWardenPatrol
@@ -253,7 +255,7 @@ flowchart LR
 ## What the hosted game uses
 
 The whole tree is played only in the [sandbox](sandbox.md). In the hosted game a company buys its ships'
-systems from the [offers](companies.md) its scenario makes, and a region advances by [public
+systems, and its stations' yards, from the [offers](companies.md#upgrades), and a region advances by [public
 projects](governance.md), of which there are two so far (`data/tuning/balance.yaml`):
 
 ```mermaid

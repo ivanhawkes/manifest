@@ -94,6 +94,7 @@ skills:
   - skillId: SkillYardOutfitting
   - skillId: SkillYardModularHulls
   - skillId: SkillYardRefitDocks
+  - skillId: SkillYardWarehousing
 
   # The lanes: convoy, escort, ward and patrol.
   - skillId: SkillLaneConvoy

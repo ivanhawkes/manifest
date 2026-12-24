@@ -111,11 +111,11 @@ is presentation.
 | `base/ages.yaml` | `Manifest.Age` | `ages` | 14 |
 | `trade-items/categories.yaml` | `Manifest.Category` | `categories` | 42 |
 | `trade-items/*.yaml` (`item-base`) | `Manifest.Item` | `items` | 160 |
-| `skill-tree/*.yaml` (`skill-base`) | `Manifest.Skill` | `skills` | 85 |
+| `skill-tree/*.yaml` (`skill-base`) | `Manifest.Skill` | `skills` | 103 |
 | `ships/hulls.yaml` (`hull-base`) | `Manifest.Hull` | `hulls` | 4 |
 | `ships/oxygen-tanks.yaml` (`oxygen-tank-base`) | `Manifest.OxygenTank` | `oxygen-tanks` | 2 |
 | `ships/drives.yaml` (`drive-base`) | `Manifest.Drive` | `drive-classes` | 2 |
-| `offers/*.yaml` | `Manifest.Offer` | `offers` | 2 |
+| `offers/*.yaml` | `Manifest.Offer` | `offers` | 8 |
 | `docks/pads/*.yaml` | `Dock.BerthClassDefinition` | `pads` | 5 |
 | `docks/hulls/*.yaml` | `Dock.VehicleDefinition` | `dock-hulls` | 4 |
 | `docks/stations/*.yaml` | `Dock.PlatformLayout` | `stations` | 1 |
@@ -338,7 +338,7 @@ patch can merge into it by ID (`!merge=itemId`):
 | `hulls`, `drives` | The hulls and drive classes a game of it shows a player, in the order shown; one left out is never listed. |
 | `cruise` | Optional. A `manned` and an `unmanned` Jettison motion profile; a hull with 0 occupants flies the unmanned one. Left out, each hull keeps its drive's time-compressed power law. |
 
-`manifest` selects all 160 goods and 85 nodes and cruises by acceleration
+`manifest` selects all 160 goods and 103 nodes and cruises by acceleration
 ([D-090](decision-ledger.md#d-090)). `astralis` selects the 30 goods an industrial-age world
 trades most ([D-067](decision-ledger.md#d-067)), the whole tree, and no cruise model
 ([D-061](decision-ledger.md#d-061)). `manifest` shows every hull and both drives; `astralis` the
@@ -370,7 +370,7 @@ are whole credits.
 | `civilisations` | `civilisationId`, `displayName`, `ageId` | Cultural and technology identity; the age resolves. |
 | `organisations` | `organisationId`, `kind` (`Polity` or `Corporation`), `displayName` | `kind` is required. |
 | `regions` | `regionId`, `planetId`, `kind`, `civilisationId`, `governorId`, `population`, `householdFunds`, `publicFunds`, `employerFunds`, `health`, `happiness`, `skills`, `facilities`, `projects`, `corruption`, `frontier`, `deposits` | The one owner of a population ([governance](governance.md)). `kind`, optional, is its [kind of world](economy.md#kinds-of-world), `Developed` where none is given. The governor is an organisation, or empty for none. Population finite and not negative; funds 0 to 2^62; health and happiness 0 to 100. Skills resolve. A facility has a `kind` (`Workshop`). `corruption`, optional, 0 to 1, its government's ([governance](governance.md#corruption-and-influence)); `procurement.corruption` where none is given. `frontier`, optional, puts it on the frontier, and `deposits: [{itemId, totes}]`, optional, are its reserves, each item once, a depleted one 0 ([economy](economy.md#frontier-concessions-and-extraction)). |
-| `venues` | `venueId`, `systemId`, `planetId`, `operatorId`, `site` (optional; [stations](stations.md#port-construction)), `public`, `operational`, `layout`, `lifeSupportCapacity`, `haulersPerGood` (optional; [policies](policies.md#choosing-a-trade)), `regions: [{regionId}]`, `market` | A station body of that name in its system's record, orbiting the venue's planet if it names one. The operator is an organisation; the layout a `Dock.PlatformLayout`. Its regions are on its planet, so a venue in open space serves none. A port site names the region whose site it is and no operator, is private, serves only regions a venue before it serves, and its market makes, wants and holds nothing. |
+| `venues` | `venueId`, `systemId`, `planetId`, `operatorId`, `site` (optional; [stations](stations.md#port-construction)), `public`, `operational`, `layout`, `lifeSupportCapacity`, `upgrades` (optional, none at a site; what its [station starts with](stations.md#station-upgrades), each a `skillId` and `rank`), `haulersPerGood` (optional; [policies](policies.md#choosing-a-trade)), `regions: [{regionId}]`, `market` | A station body of that name in its system's record, orbiting the venue's planet if it names one. The operator is an organisation; the layout a `Dock.PlatformLayout`. Its regions are on its planet, so a venue in open space serves none. A port site names the region whose site it is and no operator, is private, serves only regions a venue before it serves, and its market makes, wants and holds nothing. |
 | `market` (of a venue) | `itemId`, `regionId`, `production`, `demand`, `stock` | A scenario item, once. Rates finite and not negative. `regionId` is a region the venue serves: the employer that makes the row, the households that want it. Production needs a region. Stock at most a warehouse. |
 | `traders` | `principalId`, `displayName`, `companyName` | NPC traders started at the starter venue ([policies](policies.md), [D-097](decision-ledger.md#d-097)). |
 

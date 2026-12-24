@@ -1,0 +1,12 @@
+# A tier of warehousing, which adds a market's consignment storage again (D-206), for a station, bought as
+# its outfitting lines are, once it has them. The price is a best guess: about 52,000 credits at base
+# prices, some 13 days of the storage fees of one company filling its added share. A record of
+# Manifest.Offer.
+version: 1
+offerId: OfferWarehousing
+skillId: SkillYardWarehousing
+target: Station
+goods:
+  - {itemId: ItemSteel, totes: 60}
+  - {itemId: ItemMachinery, totes: 5}
+maxTier: 3

@@ -775,7 +775,7 @@ TEST_CASE("the_standing_trees_are_in_the_game")
 	    "SkillPirateRansomExchange",  "SkillPirateSafeHarbours", "SkillLawAdmiraltyWarrant",
 	    "SkillLawPiratePardon",       "SkillLawTribunal",        "SkillLawPirateStanding",
 	    "SkillTradeDockingLicence",   "SkillTradeInsurance",     "SkillTradeFencingNetwork",
-	    "SkillServicePublicMedicine", "SkillServiceEducation",
+	    "SkillServicePublicMedicine", "SkillServiceEducation",   "SkillYardWarehousing",
 	};
 
 	std::map<std::string, Manifest::Core::SkillNode> nodes;
@@ -958,8 +958,8 @@ TEST_CASE("the_skill_tree_is_a_valid_graph")
 
 	CHECK(tierCapacity - gates >= 3 * crafts);
 
-	// The scale, not just the ratio: the 17 crafts of skills.yaml, the 25 ship systems
-	// and the 29 nodes of the yard, lane, survey, habitat, pirate, law, trade and service
+	// The scale, not just the ratio: the 17 crafts of skills.yaml, the 26 ship systems
+	// and the 30 nodes of the yard, lane, survey, habitat, pirate, law, trade and service
 	// trees, three tiers deep, above the 14 age gates. A merge that dropped a whole file
 	// keeps the ratio and shortens the tree.
 	CHECK(crafts >= 71);

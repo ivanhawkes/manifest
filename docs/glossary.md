@@ -316,7 +316,7 @@ economy](economy.md).
 What a tier of a [skill node](#skill-node) buys in the sandbox (`Core::EffectTypes`): a list of
 signed modifiers, one per stat, each adding, multiplying or setting per tier, of a domain (ship,
 yard, route, survey, market or body). The hosted game reads a ship's effects for its hold and fuel
-tanks. See [the development sandbox](sandbox.md).
+tanks, and a yard's for its station. See [the development sandbox](sandbox.md).
 
 ### Employer
 
@@ -612,9 +612,10 @@ market observations](trading.md).
 
 ### Offer
 
-Something a company may buy with its own credits (`Content::OfferDefinition`, `data/offers`): a tier
-at a time of a [skill node](#skill-node) fitted to its ship as a ship system, paid to no one
-(`Manifest.Company.Upgrade`). See [companies, ships and cargo](companies.md).
+Something a company may buy (`Content::OfferDefinition`, `data/offers`): a tier at a time of a
+[skill node](#skill-node) fitted to its ship as a ship system with its own credits
+(`Manifest.Company.Upgrade`; [companies, ships and cargo](companies.md)), or to a station it operates with
+goods ([stations: station upgrades](stations.md#station-upgrades)).
 
 ### Opened tote
 

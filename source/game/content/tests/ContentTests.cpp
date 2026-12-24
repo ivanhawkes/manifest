@@ -378,6 +378,20 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    offer, "version: 1\nskillId: SkillYardDrydock\n",
 	    "skillId 'SkillYardDrydock' is no ship system");
 	CheckRefused(
+	    offer, "version: 1\ngoods: [{itemId: ItemSteel, totes: 1}]\n",
+	    "goods are a station's price, not a ship's");
+
+	// An operator's (D-206), paid for in goods.
+	const std::string lines = "defs/offers/offer-outfitting-lines.patch.yaml";
+	CheckRefused(lines, "version: 1\ncost: 1\n", "cost is a ship's price, not a station's");
+	CheckRefused(lines, "version: 1\ngoods: []\n", "goods holds none");
+	CheckRefused(
+	    lines, "version: 1\ngoods: [{itemId: ItemNothing, totes: 1}]\n",
+	    "goods 'ItemNothing' names no item");
+	CheckRefused(
+	    lines, "version: 1\nskillId: SkillShipCargoHolds\n",
+	    "skillId 'SkillShipCargoHolds' is no station upgrade");
+	CheckRefused(
 	    "defs/offers/offer-bare.yaml",
 	    "version: 1\nofferId: OfferBare\nskillId: SkillShipCargoHolds\ncost: 1\nmaxTier: 1\n",
 	    "Manifest.Offer 'OfferBare': target is required");
@@ -864,6 +878,24 @@ TEST_CASE("The fixtures are the trading and governance scenarios their plans des
 	CHECK(ages.size() >= 8);
 	for (const VenueDefinition &venue : trading.venues)
 		CHECK(venue.regions.size() == 1);
+
+	// Every station starts with the outfitting lines, and the yards with a dry dock (D-206); a port
+	// site with nothing.
+	for (const auto &[name, scenario] : content.scenarios)
+		for (const VenueDefinition &venue : scenario.venues)
+		{
+			CAPTURE(name);
+			CAPTURE(venue.venueId);
+			std::vector<std::string> starts;
+			for (const SkillRank &upgrade : venue.upgrades)
+				starts.push_back(upgrade.skillId);
+			std::vector<std::string> expected;
+			if (venue.site.empty())
+				expected.emplace_back("SkillYardOutfitting");
+			if (venue.layout == "drydock")
+				expected.emplace_back("SkillYardDrydock");
+			CHECK(starts == expected);
+		}
 
 	// Each region's staples by its kind of world (D-105): a developed one makes half again its need,
 	// the others less, a mining colony none.
@@ -1427,6 +1459,22 @@ TEST_CASE("Each rule a scenario breaks is refused, naming the scenario and the e
 	CheckRefused(
 	    trading, venue("systemId: SystemNowhere"),
 	    "'VenueBreidablik' system 'SystemNowhere' names nothing");
+
+	// What a station starts with (D-206): yard skills, each once, within its tiers and with what it
+	// requires; and nothing at a port site, which has no station.
+	for (const std::string_view upgrades :
+	     {"{skillId: SkillNothing, rank: 1}", "{skillId: SkillShipCargoHolds, rank: 1}",
+	      "{skillId: SkillYardOutfitting, rank: 0}", "{skillId: SkillYardOutfitting, rank: 4}",
+	      "{skillId: SkillYardDrydock, rank: 1}",
+	      "{skillId: SkillYardOutfitting, rank: 1}, {skillId: SkillYardOutfitting, rank: 1}"})
+		CheckRefused(
+		    trading, venue(std::format("upgrades: [{}]", upgrades)),
+		    "'VenueBreidablik' upgrades are not of the mode's yard skills");
+	CheckRefused(
+	    "defs/scenarios/governance.patch.yaml",
+	    "version: 1\nvenues: !merge=venueId\n  - {venueId: VenueGlaukosNorthPort, upgrades: [{skillId: "
+	    "SkillYardOutfitting, rank: 1}]}\n",
+	    "'VenueGlaukosNorthPort' is a site, whose station starts with no upgrades");
 	CheckRefused(
 	    {{trading,
 	      "version: 1\nsystems: !append [{systemId: SystemFar}]\nplanets: !append [{planetId: "

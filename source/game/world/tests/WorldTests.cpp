@@ -166,6 +166,14 @@ TEST_CASE(
 	CHECK(Balance(hosted, Kind::HouseholdAccount, "RegionPhestosHighlands") == 5000000);
 	CHECK(hosted.identities.Find(Kind::CompanyAccount, "RegionPhestosHighlands") == entt::null);
 
+	// The yards have a dry dock beside the outfitting lines every station starts with (L115), by skill.
+	CHECK(
+	    registry.get<Systems>(hosted.identities.Find(Kind::Market, "VenueKaupangr")).fitted ==
+	    std::vector<Fitting>{{"SkillYardOutfitting", 1}});
+	CHECK(
+	    registry.get<Systems>(hosted.identities.Find(Kind::Market, "VenueVingolf")).fitted ==
+	    std::vector<Fitting>{{"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}});
+
 	CHECK_THROWS_AS(
 	    CreateInitialState(hosted.world, hosted.identities, Trading()), std::invalid_argument);
 }

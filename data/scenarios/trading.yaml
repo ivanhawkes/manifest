@@ -210,6 +210,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionPhestosHighlands}]
     market:
@@ -253,6 +254,7 @@ venues:
     public: true
     operational: true
     layout: drydock
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}, {skillId: SkillYardDrydock, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionPhestosHighlands}]
     market:
@@ -282,6 +284,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionPhestosVale}]
     market:
@@ -310,6 +313,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionPhestosDeeps}]
     market:
@@ -341,6 +345,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionPhestosFells}]
     market:
@@ -368,6 +373,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionPhestosSteppe}]
     market:
@@ -397,6 +403,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionBriseisCoast}]
     market:
@@ -436,6 +443,7 @@ venues:
     public: true
     operational: true
     layout: drydock
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}, {skillId: SkillYardDrydock, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionBriseisCoast}]
     market:
@@ -465,6 +473,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionBriseisDelta}]
     market:
@@ -494,6 +503,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionBriseisReach}]
     market:
@@ -522,6 +532,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionBriseisShoals}]
     market:
@@ -550,6 +561,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionBriseisSaltworks}]
     market:

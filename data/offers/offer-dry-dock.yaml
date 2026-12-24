@@ -1,0 +1,12 @@
+# The dry dock, where whole ships are to be sold (D-206, L48), for a station, bought as its outfitting lines
+# are, once it has them. The price is a best guess: about 212,000 credits at base prices. A record of
+# Manifest.Offer.
+version: 1
+offerId: OfferDryDock
+skillId: SkillYardDrydock
+target: Station
+goods:
+  - {itemId: ItemSteel, totes: 150}
+  - {itemId: ItemMachinery, totes: 40}
+  - {itemId: ItemRobots, totes: 10}
+maxTier: 1

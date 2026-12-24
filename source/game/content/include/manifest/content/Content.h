@@ -182,6 +182,11 @@ std::vector<FacilityKind> WorkedAt(const TuningDefinition &tuning, const Project
 // Whether the project is worked again once done, for another power plant or server farm.
 bool Repeats(const TuningDefinition &tuning, const ProjectDefinition &project);
 
+// Whether a station may hold the upgrades (L115): each a Skill node, among the skills, of a yard effect
+// no other of them has, at a tier up to its maxTiers and with its prerequisites among them. What a
+// venue starts with, a station buys (Company::UpgradeStation) and a save holds are all held to.
+bool StationFits(const Core::Skills &skills, std::span<const SkillRank> upgrades);
+
 // The hull by its ID, or null for none.
 const ShipClassSpec *FindHull(const ContentSet &content, std::string_view hullId);
 

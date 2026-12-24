@@ -127,6 +127,7 @@ venues:
     public: true
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions:
       - regionId: RegionGlaukosNorth
@@ -162,6 +163,7 @@ venues:
     public: false
     operational: true
     layout: highport
+    upgrades: [{skillId: SkillYardOutfitting, rank: 1}]
     lifeSupportCapacity: 15
     regions: [{regionId: RegionCassiopeaLowlands}]
     market:

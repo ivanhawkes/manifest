@@ -47,7 +47,7 @@ class EffectCatalogue
 
 	// The catalogue the shipped data drives: one effect for every non-null
 	// `targetEffectID` in data/skill-tree - the 25 systems of the long-haul trader, the
-	// 4 yards, the 4 lanes, the 4 survey claims, the 11 market effects of the law, the
+	// 5 yards, the 4 lanes, the 4 survey claims, the 11 market effects of the law, the
 	// pirates and the trade offices, the 4 habitats and the 2 services. Built on the first call;
 	// a broken row is a bug in EffectCatalogue.cpp, and that call throws the row's error.
 	static const EffectCatalogue &Default();

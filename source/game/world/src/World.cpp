@@ -206,6 +206,12 @@ void CreateVenue(
 		fees.classes.push_back({charged.padClass, charged.dockingFee, charged.berthFeePerHour});
 	std::ranges::sort(fees.classes, {}, &ClassFees::padClass);
 	registry.emplace<Pricing>(market, kDefaultLevelBps);
+	if (venue.upgrades.empty())
+		return;
+	Systems &systems = registry.emplace<Systems>(market);
+	for (const Content::SkillRank &upgrade : venue.upgrades)
+		systems.fitted.push_back({upgrade.skillId, upgrade.rank});
+	std::ranges::sort(systems.fitted, {}, &Fitting::skillId);
 }
 
 

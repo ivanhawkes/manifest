@@ -1257,7 +1257,7 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 		return *refused;
 	const entt::entity shipEntity = std::get<entt::entity>(owned);
 	const auto offer = rules.offers.find(upgrade.offerId);
-	if (offer == rules.offers.end())
+	if (offer == rules.offers.end() || offer->second->target != Content::OfferTarget::Ship)
 		return Result::UnknownTarget;
 	const World::Ship &ship = registry.get<World::Ship>(shipEntity);
 	if (ship.dockedAt.empty())

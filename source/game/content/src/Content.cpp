@@ -392,6 +392,26 @@ void CheckHulls(Checker &checker, const Jettison::Sim::DefinitionRegistry &regis
 }
 
 
+// Each quantity names an item, and is above 0 and within a warehouse.
+void CheckTotes(
+    Checker &checker, const Jettison::Sim::DefinitionRegistry &registry,
+    const std::vector<ItemTotes> &counts, std::string_view field)
+{
+	checker.Require(!counts.empty(), field, "holds none");
+	std::set<std::string, std::less<>> items;
+	for (const ItemTotes &count : counts)
+	{
+		const auto *pItem = FindAuthored(registry, count.itemId, &Core::ItemNode::itemId);
+		checker.Require(pItem != nullptr, field, std::format("'{}' names no item", count.itemId));
+		checker.Require(
+		    count.totes > 0 && count.totes <= Core::kMaxWarehouseTotes, field,
+		    std::format("'{}' must be a count of totes above 0 and within a warehouse", count.itemId));
+		checker.Require(
+		    items.insert(count.itemId).second, field, std::format("'{}' is given twice", count.itemId));
+	}
+}
+
+
 void CheckOffers(Checker &checker, const Jettison::Sim::DefinitionRegistry &registry)
 {
 	const Core::EffectCatalogue &effects = Core::EffectCatalogue::Default();
@@ -401,15 +421,26 @@ void CheckOffers(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		At<OfferDefinition>(checker, name, offer.offerId);
 		checker.Require(!offer.offerId.empty(), "offerId", "is required");
 		checker.Require(offer.target.has_value(), "target", "is required");
-		checker.Require(offer.cost >= 1, "cost", "must be at least 1 credit");
+		const bool ship = offer.target == OfferTarget::Ship;
+		if (ship)
+		{
+			checker.Require(offer.cost >= 1, "cost", "must be at least 1 credit");
+			checker.Require(offer.goods.empty(), "goods", "are a station's price, not a ship's");
+		}
+		else
+		{
+			checker.Require(offer.cost == 0, "cost", "is a ship's price, not a station's");
+			CheckTotes(checker, registry, offer.goods, "goods");
+		}
 		const auto *pSkill = FindAuthored(registry, offer.skillId, &Core::SkillNode::skillId);
 		checker.Require(
 		    pSkill != nullptr, "skillId", std::format("'{}' names no skill", offer.skillId));
 		const Core::EffectDefinition *pEffect = effects.Find(pSkill->targetEffectID);
 		checker.Require(
 		    pSkill->nodeType == Core::NodeType::Skill && pEffect != nullptr &&
-		        pEffect->domain == Core::EffectDomain::Ship,
-		    "skillId", std::format("'{}' is no ship system", offer.skillId));
+		        pEffect->domain == (ship ? Core::EffectDomain::Ship : Core::EffectDomain::Yard),
+		    "skillId",
+		    std::format("'{}' is no {}", offer.skillId, ship ? "ship system" : "station upgrade"));
 		checker.Require(
 		    offer.maxTier >= 1 && offer.maxTier <= pSkill->maxTiers, "maxTier",
 		    std::format("must be from 1 to its skill's {}", pSkill->maxTiers));
@@ -796,26 +827,6 @@ bool Ranked(const Jettison::Sim::DefinitionRegistry &registry, const SkillRank &
 {
 	const auto *pSkill = FindAuthored(registry, skill.skillId, &Core::SkillNode::skillId);
 	return pSkill != nullptr && skill.rank >= 1 && skill.rank <= pSkill->maxTiers;
-}
-
-
-// Each quantity names an item, and is above 0 and within a warehouse.
-void CheckTotes(
-    Checker &checker, const Jettison::Sim::DefinitionRegistry &registry,
-    const std::vector<ItemTotes> &counts, std::string_view field)
-{
-	checker.Require(!counts.empty(), field, "holds none");
-	std::set<std::string, std::less<>> items;
-	for (const ItemTotes &count : counts)
-	{
-		const auto *pItem = FindAuthored(registry, count.itemId, &Core::ItemNode::itemId);
-		checker.Require(pItem != nullptr, field, std::format("'{}' names no item", count.itemId));
-		checker.Require(
-		    count.totes > 0 && count.totes <= Core::kMaxWarehouseTotes, field,
-		    std::format("'{}' must be a count of totes above 0 and within a warehouse", count.itemId));
-		checker.Require(
-		    items.insert(count.itemId).second, field, std::format("'{}' is given twice", count.itemId));
-	}
 }
 
 
@@ -1894,6 +1905,7 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 		const auto *pMode = registry.Find<GameModeDefinition>(scenario.gameMode);
 		checker.Require(
 		    pMode != nullptr, "gameMode", std::format("'{}' names no game mode", scenario.gameMode));
+		const Core::Skills skills = ResolveSkills(registry, *pMode);
 		std::set<std::string, std::less<>> items;
 		for (const ItemSelection &item : scenario.items)
 		{
@@ -2183,6 +2195,14 @@ std::map<std::string, Prepared, std::less<>> CheckScenarios(
 			    problem("lifeSupportCapacity must not be below 0"));
 			checker.Require(
 			    venue.haulersPerGood != 0U, "venues", problem("haulersPerGood must be above 0"));
+			checker.Require(
+			    venue.site.empty() || venue.upgrades.empty(), "venues",
+			    problem("is a site, whose station starts with no upgrades"));
+			checker.Require(
+			    StationFits(skills, venue.upgrades), "venues",
+			    problem(
+			        "upgrades are not of the mode's yard skills, each within its tiers, once and "
+			        "with what it requires"));
 			std::set<std::string, std::less<>> served;
 			for (const RegionSelection &selection : venue.regions)
 			{
@@ -2624,6 +2644,39 @@ bool Repeats(const TuningDefinition &tuning, const ProjectDefinition &project)
 	return project.builds == FacilityKind::ServerFarm ||
 	       std::ranges::find(tuning.power.plants, project.builds, &PowerPlant::kind) !=
 	           tuning.power.plants.end();
+}
+
+
+bool StationFits(const Core::Skills &skills, std::span<const SkillRank> upgrades)
+{
+	std::set<std::string_view> effects;
+	std::set<std::string_view> groups;
+	return std::ranges::all_of(
+	    upgrades,
+	    [&](const SkillRank &upgrade)
+	    {
+		    const auto skill = std::ranges::find(skills, upgrade.skillId, &Core::SkillNode::skillId);
+		    if (skill == skills.end() || skill->nodeType != Core::NodeType::Skill || upgrade.rank < 1 ||
+		        upgrade.rank > skill->maxTiers)
+			    return false;
+		    const Core::EffectDefinition *pEffect =
+		        Core::EffectCatalogue::Default().Find(skill->targetEffectID);
+		    return pEffect != nullptr && pEffect->domain == Core::EffectDomain::Yard &&
+		           effects.insert(skill->targetEffectID).second &&
+		           (skill->exclusiveGroupId.empty() || groups.insert(skill->exclusiveGroupId).second) &&
+		           std::ranges::all_of(
+		               skill->requiredSkills,
+		               [&](const Core::Prerequisite &needed)
+		               {
+			               return std::ranges::any_of(
+			                   upgrades,
+			                   [&](const SkillRank &held)
+			                   {
+				                   return held.skillId == needed.nodeId &&
+				                          held.rank >= needed.requiredTier;
+			                   });
+		               });
+	    });
 }
 
 

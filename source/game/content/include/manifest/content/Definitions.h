@@ -434,27 +434,29 @@ struct DriveDefinition
 	std::optional<OverrideDefinition> override;
 };
 
-// Who an offer is bought for: a company's own ship, the one target so far.
+// What an offer is bought for: a company's own ship, or a station by whoever operates it.
 enum class OfferTarget
 {
-	Ship
+	Ship,
+	Station
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kOfferTargetCount = 1;
+inline constexpr std::size_t kOfferTargetCount = 2;
 
-// What a company may buy with its own credits (docs/companies.md, "Upgrades"), named by its offerId: a
-// tier at a time of a Skill node fitted to its target, up to its maxTier, the skill's at most. What it
-// costs leaves the economy, paid to no one.
+// What a company may buy (docs/companies.md, "Upgrades"; docs/stations.md, "Station upgrades"), named
+// by its offerId: a tier at a time of a Skill node fitted to its target, up to its maxTier, the skill's
+// at most. A ship's is paid for in credits and a station's in goods, which leave the economy.
 struct OfferDefinition
 {
 	std::string offerId;
 	std::string skillId;
 	std::optional<OfferTarget> target;
 
-	// Whole credits, a tier.
+	// A tier's price: whole credits for a ship's, goods for a station's.
 	std::int64_t cost{0};
+	std::vector<ItemTotes> goods{};
 	int maxTier{0};
 };
 
@@ -1380,6 +1382,9 @@ struct VenueDefinition
 
 	// Its own AutopilotTuning::haulersPerGood, above 0; none for the tuning's.
 	std::optional<std::uint32_t> haulersPerGood{};
+
+	// The shipyards' skills its station starts with (L115); none at a port site.
+	std::vector<SkillRank> upgrades{};
 	std::vector<RegionSelection> regions;
 	std::vector<MarketEntry> market;
 };

@@ -1,0 +1,12 @@
+# The refit docks, where ships' upgrades cost less (D-206), for a station, bought as its outfitting lines
+# are, once it has them. The price is a best guess: about 74,000 credits at base prices, more than the
+# lines', since it draws trade rather than earning directly. A record of Manifest.Offer.
+version: 1
+offerId: OfferRefitDocks
+skillId: SkillYardRefitDocks
+target: Station
+goods:
+  - {itemId: ItemSteel, totes: 30}
+  - {itemId: ItemMachinery, totes: 20}
+  - {itemId: ItemRobots, totes: 5}
+maxTier: 1

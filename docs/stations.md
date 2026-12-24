@@ -396,6 +396,28 @@ stateDiagram-v2
 Each is in the [activity log](persistence.md#the-activity-log): `operation-awarded`, `operation-takings`,
 `operation-share`, `operation-defaulted` and `operation-ended`.
 
+### Station upgrades
+
+A station has upgrades as a ship has systems ([L115](kanban/02-in-progress/corporate-power/p1-ft-l115-station-upgrades.md),
+[D-206](decision-ledger.md#d-206)): the tiers of the [shipyards' skills](tech-tree.md#yards-lanes-claims-and-habitats)
+it holds, a `World::Systems` on its venue's market, none for a station with none. They stay with the station,
+whoever operates it. A scenario's venue authors those it starts with (`upgrades`): every highport has Outfitting
+Lines, and the two yards, Vingolf and Heidabaer, Outfitting Lines and Dry Dock. A port a company or a region builds
+starts with none.
+
+Four offers are a station's (`data/offers`, `target: Station`), each priced in goods, a tier at a time (best
+guesses):
+
+| Offer | Skill | Goods a tier | Tiers |
+| --- | --- | --- | --- |
+| `OfferOutfittingLines` | `SkillYardOutfitting`, the root | 20 steel, 10 machinery, 1 electronics | 1 |
+| `OfferRefitDocks` | `SkillYardRefitDocks`, on Outfitting Lines | 30 steel, 20 machinery, 5 robots | 1 |
+| `OfferDryDock` | `SkillYardDrydock`, on Outfitting Lines | 150 steel, 40 machinery, 10 robots | 1 |
+| `OfferWarehousing` | `SkillYardWarehousing`, on Outfitting Lines | 60 steel, 5 machinery | 3 |
+
+What a station may hold is one rule, `Content::StationFits`: yard skills of the game mode, each once, within its
+`maxTiers` and with what it requires held too. Modular Hull Production is not for sale.
+
 ### Arrears and seizure
 
 When the company's account cannot pay an hour's berth fee and any arrears, the account pays what
@@ -492,7 +514,8 @@ owner's to see (`Snapshot::bookings`). The graphical client's owners' screens ar
   scenario has NPC traders and more non-display berths the starter fits, so a player can always
   start ([content](content.md)). A port site (`site`, a region of the scenario) is private, names no
   operator, serves its region and only regions a venue before it serves, its market making, wanting and
-  holding nothing, one site a region; no grant is at one.
+  holding nothing, one site a region; no grant is at one. A venue's `upgrades` are
+  [what its station starts with](#station-upgrades), none at a site.
 - **Hulls** (`data/ships/hulls.yaml`) author `occupants`, `oxygenBank` (a tank type of
   `data/ships/oxygen-tanks.yaml` and an endurance above 0, at most 64 tanks) and
   `scrubberCartridges`. A value left out is open, not 0: the compact hull authors no cartridges.
@@ -617,6 +640,7 @@ in the ledger. The key ones:
   [D-158](decision-ledger.md#d-158): private-port bookings, honoured, and basic access at a public venue.
 - [D-016](decision-ledger.md#d-016) and [D-159](decision-ledger.md#d-159): a company's port, one site a
   region, built by deadline and operated as a private venue.
+- [D-206](decision-ledger.md#d-206): a station's upgrades, bought by its operator with goods.
 
 How these were built is recorded in
 [stage 4's W06](history/stage-4-trading-plan.md#delivered-w06-2026-11-20) and

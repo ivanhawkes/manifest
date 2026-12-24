@@ -87,6 +87,9 @@ enum class EffectStat
 	YardModularHullSlots,
 	YardRefitSlots,
 
+	// How many times a market's consignment storage a station keeps beyond the first.
+	YardWarehouses,
+
 	// The lanes. One stat, because the four lane effects are one number seen four ways:
 	// the convoy, the escort, the ward and the patrol all make sailing the lane safer.
 	RouteRiskPremium,
@@ -187,6 +190,7 @@ inline constexpr std::array kStatTable{
         EffectStat::YardModularHullSlots, "YardModularHullSlots", "Modular Hull Slots", "slots",
         EffectDomain::Yard},
     StatInfo{EffectStat::YardRefitSlots, "YardRefitSlots", "Refit Slots", "slots", EffectDomain::Yard},
+    StatInfo{EffectStat::YardWarehouses, "YardWarehouses", "Warehouse Space", "x", EffectDomain::Yard},
 
     StatInfo{
         EffectStat::RouteRiskPremium, "RouteRiskPremium", "Route Risk", "bps", EffectDomain::Route},

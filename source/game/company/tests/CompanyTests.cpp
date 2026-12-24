@@ -1252,6 +1252,7 @@ TEST_CASE("A refused upgrade pays nothing and fits nothing")
 	    {kAda, {"Ship9", "OfferCargoHolds", 1}, Result::UnknownTarget},
 	    {kBea, {"Ship1", "OfferCargoHolds", 1}, Result::NotAuthorised},
 	    {kAda, {"Ship1", "OfferNothing", 1}, Result::UnknownTarget},
+	    {kAda, {"Ship1", "OfferOutfittingLines", 1}, Result::UnknownTarget},
 	    {kAda, {"Ship1", "OfferCargoHolds", 0}, Result::InvalidQuantity},
 	    // A tier at a time, and the offer sells only the first.
 	    {kAda, {"Ship1", "OfferCargoHolds", 2}, Result::NotFittable},
@@ -1609,7 +1610,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0xadd5c5a1595b9b92ULL);
+	CHECK(hosted.world.StateHash() == 0x0e0f2afd24455948ULL);
 }
 
 

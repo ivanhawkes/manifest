@@ -675,7 +675,8 @@ struct Cargo
 	bool operator==(const Cargo &) const = default;
 };
 
-// A tier of a ship system its company bought for it (W08), by its Skill node's ID.
+// A tier of a system bought for a ship (W08) or of an upgrade for a station (L115), by its Skill node's
+// ID.
 struct Fitting
 {
 	std::string skillId;
@@ -686,7 +687,8 @@ struct Fitting
 
 // The ship systems its company has bought for a ship, by skill ID, each at a tier of at least 1: the
 // company's own progression, apart from any civilisation's technology. A ship that has bought none has
-// no Systems.
+// no Systems. On a venue's market, its station's upgrades (L115), which stay with it whoever operates
+// it.
 struct Systems
 {
 	std::vector<Fitting> fitted;

@@ -1,0 +1,12 @@
+# The outfitting lines, which ships' upgrades are sold at (D-206), for a station, bought by whoever operates
+# it with goods its company holds there. The price is a best guess: about 51,000 credits at base prices,
+# ten cargo holds' worth of the operator's share. A record of Manifest.Offer.
+version: 1
+offerId: OfferOutfittingLines
+skillId: SkillYardOutfitting
+target: Station
+goods:
+  - {itemId: ItemSteel, totes: 20}
+  - {itemId: ItemMachinery, totes: 10}
+  - {itemId: ItemElectronics, totes: 1}
+maxTier: 1

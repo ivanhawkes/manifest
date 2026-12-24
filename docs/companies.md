@@ -243,7 +243,7 @@ tier. `Upgrade` names the ship, the offer and the tier bought, which must be one
 so a request repeated for a tier the ship has is refused `AlreadyFitted` and pays nothing. The
 ship must be docked, at any venue. The checks, in order:
 
-1. The ship and its owner; the offer, of a skill of the [game mode](glossary.md#game-mode)
+1. The ship and its owner; the offer, a ship's, of a skill of the [game mode](glossary.md#game-mode)
    (`UnknownTarget`).
 2. Docked (`NotDocked`); a tier above 0 (`InvalidQuantity`); not fitted already (`AlreadyFitted`).
 3. The next tier, at most the offer's `maxTier`, and the systems with it fit the hull
@@ -261,7 +261,7 @@ share. Each system must be a Skill node of the game mode that targets a ship
 an exclusive group. The hull must list the effect in its `fitableEffects`, and every prerequisite
 must be fitted at its tier.
 
-Four offers exist:
+Four offers are a ship's; the rest are a [station's](stations.md#station-upgrades):
 
 | Offer | Skill | Effect a tier | Cost a tier | Tiers |
 | --- | --- | --- | --- | --- |

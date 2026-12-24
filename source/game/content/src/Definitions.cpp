@@ -145,12 +145,14 @@ void RegisterTypes()
 		    .Field<&ShipClassSpec::mass>("mass", kDefined);
 		RegisterEnum<OfferTarget>("Manifest.OfferTarget")
 		    .Value<OfferTarget::Ship>("Ship")
+		    .Value<OfferTarget::Station>("Station")
 		    .ExpectCount(kOfferTargetCount);
 		RegisterType<OfferDefinition>("Manifest.Offer")
 		    .Field<&OfferDefinition::offerId>("offerId", kDefined)
 		    .Field<&OfferDefinition::skillId>("skillId", kDefined)
 		    .Field<&OfferDefinition::target>("target", kDefined)
 		    .Field<&OfferDefinition::cost>("cost", kDefined)
+		    .Field<&OfferDefinition::goods>("goods", kDefined)
 		    .Field<&OfferDefinition::maxTier>("maxTier", kDefined);
 		RegisterType<NamePoolDefinition>("Manifest.NamePool")
 		    .Field<&NamePoolDefinition::pool>("pool", kDefined)
@@ -708,6 +710,7 @@ void RegisterTypes()
 		    .Field<&VenueDefinition::layout>("layout", kDefined)
 		    .Field<&VenueDefinition::lifeSupportCapacity>("lifeSupportCapacity", kDefined)
 		    .Field<&VenueDefinition::haulersPerGood>("haulersPerGood", kDefined)
+		    .Field<&VenueDefinition::upgrades>("upgrades", kDefined)
 		    .Field<&VenueDefinition::regions>("regions", kDefined)
 		    .Field<&VenueDefinition::market>("market", kDefined);
 		RegisterType<GrantDefinition>("Manifest.Grant")

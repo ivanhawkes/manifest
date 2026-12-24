@@ -749,6 +749,19 @@ def public_port(t, full):
 	)
 
 
+@icon('SkillYardWarehousing', 'yards')
+def warehousing(t, full):
+	def bay(x, top, w, slats):
+		parts = rect(x, top, w, 88 - top, STEEL[1], 3) + flat(box(x + 3, top + 3, w - 6, 3), STEEL[0])
+		parts += rect(x + 8, top + 9, w - 16, 79 - top, DARK)
+		return parts + ''.join(rect(x + 8, top + 9 + 7 * slat, w - 16, 7, t[1]) for slat in range(slats))
+
+	if not full:
+		return bay(16, 20, 64, 3) + cube(48, 72, 14, t)
+	parts = bay(5, 6, 86, 1) + cube(37, 54, 12.5, t) + cube(59, 54, 12.5, t)
+	return parts + cube(48, 35, 12.5, GOLD) + ''.join(cube(x, 73, 12.5, t) for x in (26, 48, 70))
+
+
 # --- Farming and water.
 
 
