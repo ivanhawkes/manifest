@@ -67,7 +67,7 @@ set_tests_properties(
     fixture_alone fixture_prices fixture_development fixture_carrier fixture_climb fixture_power PROPERTIES LABELS "balance;fingerprint")
 
 add_executable(manifest_data_tests DataTests.cpp)
-target_link_libraries(manifest_data_tests PRIVATE Manifest::Game Jettison::Reflect Jettison::Vfs manifest_test_helpers manifest_warnings)
+target_link_libraries(manifest_data_tests PRIVATE Manifest::Client Manifest::Game Jettison::Vfs manifest_test_helpers manifest_warnings)
 target_compile_definitions(manifest_data_tests PRIVATE DOCTEST_CONFIG_IMPLEMENT)
 target_compile_options(manifest_data_tests PRIVATE -ffp-contract=off)
 add_dependencies(manifest_data_tests manifest_mod)

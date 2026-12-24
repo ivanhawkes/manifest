@@ -16,10 +16,10 @@
 #include <utility>
 #include <vector>
 
-#include <jettison/reflect/Reflect.h>
 #include <jettison/vfs/FileSystem.h>
 #include <jettison/vfs/Mount.h>
 
+#include <manifest/client/SkillTree.h>
 #include <manifest/config/NamePools.h>
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/content/Content.h>
@@ -970,18 +970,23 @@ TEST_CASE("the_skill_tree_is_a_valid_graph")
 
 TEST_CASE("every item of the tech trees' windows has its two pictures")
 {
-	// The ships' tree and the yards', and what a region's projects teach and build.
+	// Every item the windows draw, taken from the trees they draw; the yards', which none draws yet;
+	// and every kind of facility, a project's or not.
+	const Manifest::Content::ContentSet &content = Load("manifest");
 	std::set<std::string> items;
-	for (const auto &skill : Load("manifest").gameMode.skills)
-		if (skill.skillId.starts_with("SkillShip") || skill.skillId.starts_with("SkillYard"))
+	for (const Manifest::Core::SkillNode *pSkill : Manifest::Client::MakeShipTree(content).skills)
+		items.insert(pSkill->skillId);
+	for (const Manifest::Client::RegionItem &item :
+	     Manifest::Client::MakeRegionTree(content, true).items)
+		items.insert(item.id);
+	for (const auto &skill : content.gameMode.skills)
+		if (skill.skillId.starts_with("SkillYard"))
 			items.insert(skill.skillId);
-	for (const auto &project : Load("manifest").tuning.projects)
-		if (!project.teachesSkill.empty())
-			items.insert(project.teachesSkill);
 	for (std::size_t kind = 0; kind < Manifest::Content::kFacilityKindCount; ++kind)
 		items.insert(
-		    "Facility" + std::string{Jettison::Reflect::EnumName(
-		                     static_cast<Manifest::Content::FacilityKind>(kind))});
+		    Manifest::Client::FacilityItem(static_cast<Manifest::Content::FacilityKind>(kind)));
+	CHECK(items.contains("ProjectBronzeMetallurgy"));
+	CHECK(items.contains("ProjectPublicPort"));
 	REQUIRE(items.size() > Manifest::Content::kFacilityKindCount);
 
 	// A PNG's signature and the start of its header: 96 by 96 pixels.

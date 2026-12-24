@@ -646,7 +646,7 @@ def spares(t, full):
 	)
 
 
-# --- The yards.
+# --- The yards and the ports.
 
 
 def hull(x, y, length, h, t):
@@ -725,6 +725,28 @@ def modular(t, full):
 def refit(t, full):
 	parts = cycle(48, 48, 37, (GOLD if full else t)[1], 6, 2)
 	return parts + dart(48, 48, t, 1.0 if full else 0.85) + (wrench(48, 52, 40, 45, t) if full else '')
+
+
+def tower(x, top, t, glass):
+	# A port's control tower, its glass flaring under a flat roof.
+	parts = poly([(x - 5, top + 20), (x + 5, top + 20), (x + 8, 84), (x - 8, 84)], STEEL[1])
+	parts += stroke(f'M{x},{top}V{top - 9}', STEEL[0], 3)
+	parts += poly([(x - 15, top + 4), (x + 15, top + 4), (x + 10, top + 21), (x - 10, top + 21)], glass)
+	return parts + rect(x - 17, top, 34, 6, t[1], 2)
+
+
+@icon('ProjectPublicPort', 'yards')
+def public_port(t, full):
+	if not full:
+		return tower(28, 28, t, t[0]) + dart(66, 60, t, 0.8) + ground()
+	return (
+		dart(19, 57, t, 0.75)
+		+ dart(77, 57, t, 0.75)
+		+ tower(48, 14, t, GOLD[1])
+		+ rect(5, 78, 28, 7, t[1], 1)
+		+ rect(63, 78, 28, 7, t[1], 1)
+		+ ground()
+	)
 
 
 # --- Farming and water.
@@ -869,6 +891,28 @@ def robotics(t, full):
 	if full:
 		return parts + gear(70, 66, 19, GOLD)
 	return parts
+
+
+def axe_head(x, y, s, fill, edge=LINE):
+	# Its blade down, the butt it is cast from up.
+	return path(placed('M-6,-22L6,-22L8,2Q12,12 22,18Q0,30 -22,18Q-12,12 -8,2Z', x, y, s), fill, edge)
+
+
+@icon('ProjectBronzeMetallurgy', 'industry')
+def bronze(t, full):
+	# An axe cast in its stone mould, then broken out of it and hafted.
+	if not full:
+		mould = rect(12, 8, 72, 80, STEEL[2], 7) + flat(box(17, 13, 62, 5, 2), STEEL[1])
+		return (
+			mould
+			+ rect(42, 8, 12, 20, t[1], 0, 0)
+			+ axe_head(48, 50, 1.25, t[1])
+			+ stroke('M44,32L42,52', t[0], 3, edge=0)
+		)
+	mould = rect(6, 40, 50, 50, STEEL[1], 5) + axe_head(31, 65, 0.85, DARK)
+	haft = stroke('M48,12V86', STEEL[2], 7)
+	head = turn(-90, 48, 30, axe_head(50, 32, 1.1, GOLD[1]) + stroke('M46,14L44,30', GOLD[0], 3, edge=0))
+	return mould + turn(22, 48, 48, haft + head)
 
 
 @icon('FacilityWorkshop', 'industry')

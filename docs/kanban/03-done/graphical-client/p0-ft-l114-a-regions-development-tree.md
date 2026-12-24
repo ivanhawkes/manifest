@@ -29,6 +29,8 @@ region than they may today.
 - `Query::RegionView` has a region's `knowledge` and `facilities`, on the wire and in the console's `observe`.
 - `Content::WorkedAt` and `Content::Repeats`, one rule for the projects' own code and the window.
 - The items' names and descriptions in the four string tables.
+- Pictures for bronze metallurgy, an axe in its mould and then hafted, and the public port, a control tower and its ships, which
+  [L116](p0-ft-l116-icons-for-the-tech-trees.md) had not: its `data` check now takes its items from the trees themselves.
 
 ## Decided
 

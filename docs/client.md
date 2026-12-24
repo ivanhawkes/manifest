@@ -379,26 +379,28 @@ at its limit, or its treasury short. A project at work has a bar along its icon'
 
 Each item of the skill trees' windows has two pictures in `mods/manifest/ui/manifest/icons/`: `<ID>-start.png`, shown
 until its last rank, and `<ID>-full.png`, its developed form, shown at it. The ID is its `skillId`
-(`SkillShipCargoHolds`) or, for a facility, `Facility` and its kind (`FacilitySteelMill`). A picture is 96 x 96 pixels on
+(`SkillShipCargoHolds`); for a facility, `Facility` and its kind (`FacilitySteelMill`); or, for what else a region's project
+gives, its `projectId` (`ProjectPublicPort`). A picture is 96 x 96 pixels on
 a transparent ground, drawn at 48dp or 64dp. It holds no frame, padlock, rank, progress, letter or number: those say how
 far the item is, and the window draws them over it.
 
-The items are every ship system and shipyard skill, every skill a region's project teaches or raises, and every kind of
-facility. The ages, and the law, piracy, lane, survey, trade, service and habitat trees, have none, as no window shows them.
+The items are every ship system and shipyard skill, every skill a region's project teaches or raises, every kind of
+facility, bronze metallurgy and the public port. The ages, and the law, piracy, lane, survey, trade, service and habitat trees, have none, as no window shows them.
 
 All are drawn by `scripts/make-tech-icons.py`, never by hand, in one style:
 
 - a flat, bold object that says what the item does, known at 48 pixels and in grey, its parts edged by a dark line 3 wide,
   lit from the upper left, and clear of the picture's edge by 2 pixels at least (the script refuses one that is not);
 - steel, and one accent a family in three tones: defence red, stores and crew green, drive blue, sensors and stealth
-  mauve, farming and water teal, industry peach, power sapphire, computers and chips pink, yards lavender;
+  mauve, farming and water teal, industry peach, power sapphire, computers and chips pink, yards and ports lavender;
 - a facility stands on a slab of ground, and a skill does not;
 - full is the same object grown, more of it or finished, with gold on what it is for, not the start recoloured.
 
 To add one, write its function under its ID and family, run the script with a folder for its contact sheets, look at them
 at both sizes and in grey beside what it may be taken for, and commit the pictures with the script. It needs Inkscape,
-which the development shell does not have; a build does not, as the pictures are committed. The `data` suite fails for an
-item without both, or with one of another size.
+which the development shell does not have; a build does not, as the pictures are committed. The `data` suite takes
+the items from the trees the windows draw (`MakeShipTree`, `MakeRegionTree`), the shipyard skills and the kinds of facility,
+and fails for one without both, or with one of another size.
 
 ### Saves
 
@@ -606,7 +608,6 @@ It is built in every preset with the engine's presentation (`MANIFEST_BUILD_CLIE
 - The skill trees are opened by their key alone: no screen has a button to them.
 - A region's development policy, without which nothing buys its queue's goods, is set from the console (`development`), not in the
   client. Nor can a homeworld be founded in the client: a region is governed there by buying it.
-- Bronze metallurgy and the public port have no picture, so their nodes show initials.
 - The Japanese font is one weight, Regular.
 - What is still to come is listed in [the graphical client](kanban/README.md#the-graphical-client).
 
