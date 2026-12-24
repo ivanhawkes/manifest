@@ -238,9 +238,10 @@ step's few sums a region cost less than waking the workers, and the 2-hour `star
 serial: households buy at the market other regions' households buy at, and a policy chooses against
 the state another policy's choice changes.
 
-Writing a save holds that thread: a flush takes about 11 ms and a snapshot about 60 ms against a
-16.7 ms step (measured 2026-11-25). Moving the saves off the step's thread is decided
-([D-115](decision-ledger.md#d-115)) and queued as [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md).
+A server's journal writes its flushes, snapshots and backups on a thread of its own
+([D-211](decision-ledger.md#d-211), [persistence: beside the steps](persistence.md#beside-the-steps)); only
+making a snapshot's save still holds the stepping thread. Written there, a flush took about 11 ms and a
+snapshot about 60 ms against a 16.7 ms step (measured 2026-11-25).
 
 The terminal UI runs FTXUI's loop on its main thread, with the console and any hosted world, and one
 more thread that only asks the screen to redraw every 250 ms (`source/tools/tui/ManifestTui.cpp`).
@@ -252,7 +253,7 @@ its newest snapshot and the [journal](glossary.md#journal) after it, then steps 
 fixed step, with or without clients. It admits the clients its token file names over Jettison's
 `net`, writes what has run to the journal every 30 s and a snapshot every hour, with a backup of
 each in a separate backups directory, and stops cleanly on SIGINT or SIGTERM, losing nothing. A crash
-loses at most the last 30 s ([D-113](decision-ledger.md#d-113)). The details are in
+loses the last 30 s, a second more if the disk is slow ([D-113](decision-ledger.md#d-113)). The details are in
 [the server](server.md) and [saves, the journal and backups](persistence.md).
 
 ## Space

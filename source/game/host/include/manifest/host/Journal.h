@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include <jettison/core/Bytes.h>
@@ -84,6 +84,11 @@ struct Storage
 	// is written into each snapshot (Jettison::Script::kStoreSection) and given back to them as a
 	// world is recovered. None for a world whose scripts keep nothing.
 	Jettison::Script::ScriptHost *pScripts{nullptr};
+
+	// Writes on a thread of the journal's own, beside the one that steps the world (D-211): what is
+	// flushed is then handed over and named by Journal::Head only once it is on the disk, and a write
+	// that fails throws from the next call. Otherwise each call returns with its writes made.
+	bool beside{false};
 };
 
 // A snapshot the catalogue keeps: the batch it follows, with that batch's identity, the checksum of
@@ -114,15 +119,19 @@ struct Catalogue
 // before it, and a clean stop, which flushes, loses nothing. Every Cadence::snapshotSteps the world's
 // save is written beside them (a Jettison::Sim::SaveGame, with the scripts' keys when the storage
 // names the scripts), the last two kept with every batch since the older, and what is older
-// than that removed. Every file is followed by its 64-bit FNV-1a, which is also a batch's identity in
-// the chain. Each snapshot is also a backup, when the storage names a directory for them: the world's
-// identity, the snapshot and a catalogue naming it alone, the catalogue written last, so a backup cut
-// off before it is none and is removed by the next.
+// than that removed. Written beside the steps (Storage::beside), the files, their order and their
+// bytes are the same; the world runs on meanwhile, so a crash loses those steps too, a second's more
+// than a flush interval at which it waits for the disk (docs/persistence.md, "Beside the steps"). Every
+// file is followed by its 64-bit FNV-1a, which is also a batch's identity in the chain. Each snapshot
+// is also a backup, when the storage names a directory for them: the world's identity, the snapshot and
+// a catalogue naming it alone, the catalogue written last, so a backup cut off before it is none and is
+// removed by the next.
 class Journal
 {
   public:
 	// How a file under the root is written: Jettison::Core::WriteFileDurably unless a test gives one
 	// that fails where a disk would.
+	// Called on the journal's own thread for one that writes beside the steps.
 	using Write = std::function<void(const std::filesystem::path &, std::span<const std::byte>)>;
 
 	// Opens the journal of the world in the directory, which must outlive this. One holding neither
@@ -134,22 +143,23 @@ class Journal
 	    const WorldDirectory &directory, Identity running, Cadence cadence = {}, Write write = {},
 	    Storage storage = {});
 
+	// Finishes what was handed over, as a call that wrote it would have before returning, and logs a
+	// write that failed and was not yet thrown.
+	~Journal();
+
+	Journal(Journal &&) noexcept;
+
 	const std::string &World() const
 	{
 		return m_catalogue.world;
 	}
 
-	// The sequence of the last batch flushed, from 1; 0 for none.
-	std::uint64_t Head() const
-	{
-		return m_catalogue.head;
-	}
+	// The sequence of the last batch on the disk and named by the catalogue there, from 1, as of the
+	// last call; 0 for none.
+	std::uint64_t Head() const;
 
-	// The step after the last batch's last.
-	std::uint64_t Step() const
-	{
-		return m_catalogue.step;
-	}
+	// The step after that batch's last: what a crash now would go back to.
+	std::uint64_t Step() const;
 
 	// Brings a world as Host::Start left it to the journal's last flushed step: the newest snapshot
 	// that loads, or the one before it, or the world's own start while every batch is still kept,
@@ -176,46 +186,52 @@ class Journal
 	    Jettison::Sim::SimWorld &world, std::uint64_t steps,
 	    const std::function<void()> &beforeFlush = {}, const std::function<void()> &afterRun = {});
 
-	// Writes the steps taken since the last flush; nothing when there are none. Throws as Advance
-	// does.
+	// Writes the steps taken since the last flush, or hands them over to be written; nothing when there
+	// are none. Throws as Advance does.
 	void Flush();
 
 	// For a clean stop, once nothing more is admitted: runs the requests queued since the last step in
 	// one more, so none is left unanswered, with afterRun as in Advance, then writes a snapshot, and
 	// its backup, unless the newest is of this step, so a start loads it and replays nothing. Throws as
 	// Advance does, and std::runtime_error for a save larger than the storage allows, which is not
-	// written.
+	// written. Returns with everything on the disk.
 	void Stop(Jettison::Sim::SimWorld &world, const std::function<void()> &afterRun = {});
 
 	// What the journal's work has cost since the last call, for the server's status line: its longest
-	// flush, its longest snapshot with the backup, and the requests run.
+	// flush and its longest snapshot, as they held the caller, with the writes and the backup only when
+	// they are not beside the steps; the longest either took to be seen on the disk; and the requests
+	// run.
 	struct Costs
 	{
 		std::chrono::nanoseconds longestFlush{};
 		std::chrono::nanoseconds longestSnapshot{};
+		std::chrono::nanoseconds longestWrite{};
 		std::uint64_t requestsRun{0};
 	};
 
-	Costs TakeCosts()
-	{
-		return std::exchange(m_costs, {});
-	}
+	Costs TakeCosts();
 
   private:
+	struct Files;
+
 	void Snapshot(Jettison::Sim::SimWorld &world);
 
-	void Expect(const Jettison::Sim::SimWorld &world) const;
+	// Refuses once a write has failed, and throws one that has since the last call.
+	void Check();
 
-	void Publish(Catalogue next, const std::filesystem::path &path, std::span<const std::byte> file);
+	void Expect(const Jettison::Sim::SimWorld &world);
 
-	void Prune() const;
+	// Writes the file and then the catalogue, which names it, then calls after with the file; or hands
+	// them to the thread that does.
+	void Publish(
+	    Catalogue next, std::filesystem::path path, std::vector<std::byte> file,
+	    std::function<void(std::span<const std::byte>)> after = {});
 
-	void Backup(std::span<const std::byte> snapshot) const;
-
+	std::unique_ptr<Files> m_pFiles;
 	std::filesystem::path m_root;
-	Write m_write;
 	Cadence m_cadence;
-	Storage m_storage;
+
+	// As the last write made or handed over leaves it.
 	Catalogue m_catalogue;
 
 	// The requests that have run since the last flush, in the order they ran.

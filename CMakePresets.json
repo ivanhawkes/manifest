@@ -159,7 +159,7 @@
       },
       "filter": {
         "include": {
-          "name": "^(trade|procurement|company.*|fixture.*)$"
+          "name": "^(trade|procurement|company.*|fixture.*|host|cli_serve)$"
         }
       },
       "output": {

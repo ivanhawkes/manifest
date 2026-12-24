@@ -8,6 +8,7 @@
 #include <format>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string_view>
@@ -20,6 +21,7 @@
 #include <jettison/core/Hash.h>
 #include <jettison/core/Log.h>
 #include <jettison/core/Text.h>
+#include <jettison/jobs/IoWorker.h>
 #include <jettison/reflect/Reflect.h>
 #include <jettison/serialise/Archive.h>
 #include <jettison/sim/SaveGame.h>
@@ -53,6 +55,16 @@ constexpr std::size_t kKeptSnapshots = 2;
 // A batch is flushed early once it holds this many requests, so a flood cannot grow one without
 // bound; a step adds at most a full queue to it.
 constexpr std::size_t kMaxBatchRequests = 4'096;
+
+// Written beside the steps, how many flushes and snapshots may be handed over and not yet written: a
+// flush and the snapshot due with it. The next waits for them, so a disk that falls behind slows the
+// world and neither drops a write nor gathers them in memory.
+constexpr std::size_t kMostWaiting = 2;
+
+// How far past a flush interval the world runs from the last step on the disk, written beside the
+// steps, before it waits for what is handed over: a slow disk adds a second of the host's steps to what
+// a crash loses, and no more. A flush takes some 11 ms (2026-11-25).
+constexpr std::uint64_t kMostStepsBehind = 60;
 
 constexpr std::size_t kChecksumBytes = sizeof(std::uint64_t);
 
@@ -324,6 +336,58 @@ void RemoveBackup(const std::filesystem::path &backup)
 } // namespace
 
 
+// What the journal's writes need, on the heap so that a journal can be moved with work handed over.
+// From head to longestWrite is the caller's; the rest is the worker's while it has work, where there is
+// one. The worker is given bytes, never a record to serialise: the types' registry is the caller's
+// thread's, which registers some as they are first used.
+struct Journal::Files
+{
+	~Files();
+
+	// The batch the snapshot follows, the snapshot's file and that of a catalogue naming it alone.
+	void Backup(
+	    std::uint64_t batch, std::span<const std::byte> snapshot,
+	    std::span<const std::byte> alone) const;
+
+	std::filesystem::path root;
+	std::string world;
+	Write write;
+	Storage storage;
+
+	// A write failed, and nothing handed over after it is written: a catalogue then would name batches
+	// after one that was lost.
+	bool failed{false};
+
+	// The head and step of the catalogue known to be on the disk, how much is handed over, and the
+	// longest any took from there to be seen written.
+	std::uint64_t head{0};
+	std::uint64_t step{0};
+	std::size_t waiting{0};
+	std::chrono::nanoseconds longestWrite{};
+
+	// Last, so that its thread has ended before what it uses goes.
+	std::optional<Jettison::Jobs::IoWorker> worker;
+};
+
+
+Journal::Files::~Files()
+{
+	if (!worker)
+		return;
+	worker->WaitIdle();
+	try
+	{
+		worker->Drain();
+	}
+	catch (const std::exception &problem)
+	{
+		Jettison::Core::Log(
+		    Jettison::Core::Severity::Error, kJournal, "the world at {} was not all written: {}",
+		    root.string(), problem.what());
+	}
+}
+
+
 Identity RunningIdentity(Jettison::Host::Session &session)
 {
 	const Services services = HostedServices(session);
@@ -341,23 +405,27 @@ Identity RunningIdentity(Jettison::Host::Session &session)
 
 Journal::Journal(
     const WorldDirectory &directory, Identity running, Cadence cadence, Write write, Storage storage)
-    : m_root{directory.root},
-      m_write{
-          write ? std::move(write)
-                : Write{[](const std::filesystem::path &path, std::span<const std::byte> bytes)
-                        { Jettison::Core::WriteFileDurably(path, bytes); }}},
-      m_cadence{cadence}, m_storage{std::move(storage)}
+    : m_pFiles{std::make_unique<Files>()}, m_root{directory.root}, m_cadence{cadence}
 {
 	RegisterTypes();
-	if (!m_storage.backups.empty())
+	Files &files = *m_pFiles;
+	files.root = m_root;
+	files.write = write ? std::move(write)
+	                    : Write{[](const std::filesystem::path &path, std::span<const std::byte> bytes)
+	                            { Jettison::Core::WriteFileDurably(path, bytes); }};
+	files.storage = std::move(storage);
+	if (files.storage.beside)
+		files.worker.emplace();
+	const std::filesystem::path &backups = files.storage.backups;
+	if (!backups.empty())
 	{
-		Apart(m_storage.backups, m_root);
+		Apart(backups, m_root);
 
 		// Private to its owner when it is made here, as the world's directory is. Then again: a
 		// path is resolved on disk only as far as it is there, and a symlink after a component
 		// made just now, through "..", may lead into the world.
-		MakePrivateDirectories(m_storage.backups);
-		Apart(m_storage.backups, m_root);
+		MakePrivateDirectories(backups);
+		Apart(backups, m_root);
 	}
 	const std::filesystem::path identity = m_root / kIdentityName;
 	const std::filesystem::path catalogue = m_root / kCatalogueName;
@@ -366,12 +434,12 @@ Journal::Journal(
 	{
 		std::random_device device;
 		running.world = std::format("{:08x}{:08x}{:08x}{:08x}", device(), device(), device(), device());
-		m_catalogue.world = running.world;
+		files.world = m_catalogue.world = running.world;
 
 		// The identity first: a world cut off between the two has no catalogue, and is refused
 		// rather than made again over whatever else is there.
-		m_write(identity, Framed(BinaryArchive::Write(running, kFormat)));
-		m_write(catalogue, Framed(BinaryArchive::Write(m_catalogue, kFormat)));
+		files.write(identity, Framed(BinaryArchive::Write(running, kFormat)));
+		files.write(catalogue, Framed(BinaryArchive::Write(m_catalogue, kFormat)));
 		return;
 	}
 	const Identity made = Read<Identity>(identity, kMaxIdentityBytes).value;
@@ -381,6 +449,27 @@ Journal::Journal(
 		throw std::runtime_error{
 		    std::format("{} is the catalogue of another world", catalogue.string())};
 	m_at = m_catalogue.step;
+	files.world = m_catalogue.world;
+	files.head = m_catalogue.head;
+	files.step = m_catalogue.step;
+}
+
+
+Journal::~Journal() = default;
+
+
+Journal::Journal(Journal &&) noexcept = default;
+
+
+std::uint64_t Journal::Head() const
+{
+	return m_pFiles->head;
+}
+
+
+std::uint64_t Journal::Step() const
+{
+	return m_pFiles->step;
 }
 
 
@@ -465,15 +554,26 @@ void Journal::Recover(Jettison::Sim::SimWorld &world)
 
 	// shortcut: the keys are the snapshot's, so a crash loses what scripts kept since it, while the
 	// world runs on to the last flush; batches carry the keys once a script can change the world.
-	if (m_storage.pScripts != nullptr)
-		m_storage.pScripts->SetStore(std::move(store));
+	if (m_pFiles->storage.pScripts != nullptr)
+		m_pFiles->storage.pScripts->SetStore(std::move(store));
 }
 
 
-void Journal::Expect(const Jettison::Sim::SimWorld &world) const
+void Journal::Check()
 {
 	if (m_uncertain)
 		throw std::logic_error{"a write failed, and the world's journal takes no other"};
+	if (!m_pFiles->worker)
+		return;
+	m_uncertain = true;
+	m_pFiles->worker->Drain();
+	m_uncertain = false;
+}
+
+
+void Journal::Expect(const Jettison::Sim::SimWorld &world)
+{
+	Check();
 	if (world.Clock().Step() != m_at)
 		throw std::logic_error{std::format(
 		    "the world is at step {}, where its journal left it at step {}", world.Clock().Step(),
@@ -491,6 +591,12 @@ void Journal::Advance(
 	// To each flush and snapshot due on the way, so a long advance keeps the cadence a short one does.
 	while (m_at < until)
 	{
+		Check();
+		if (m_pFiles->worker && until - Step() > m_cadence.flushSteps + kMostStepsBehind)
+		{
+			m_pFiles->worker->WaitIdle();
+			Check();
+		}
 		const std::uint64_t snapshot =
 		    m_catalogue.snapshots.empty() ? 0 : m_catalogue.snapshots.back().step;
 		const std::uint64_t due =
@@ -520,14 +626,13 @@ void Journal::Advance(
 
 void Journal::Flush()
 {
-	if (m_uncertain)
-		throw std::logic_error{"a write failed, and the world's journal takes no other"};
+	Check();
 	if (m_at == m_catalogue.step)
 		return;
 	const auto started = std::chrono::steady_clock::now();
 	const Batch batch{m_catalogue.world, m_catalogue.head + 1,    m_catalogue.headId,
 	                  m_catalogue.step,  m_at - m_catalogue.step, m_ran};
-	const std::vector<std::byte> record = BinaryArchive::Write(batch, kFormat);
+	std::vector<std::byte> record = BinaryArchive::Write(batch, kFormat);
 
 	// The bounds above keep it so; past them a start would refuse the batch it was given.
 	JETTISON_VERIFY(record.size() + kChecksumBytes <= kMaxBatchBytes);
@@ -535,7 +640,7 @@ void Journal::Flush()
 	next.head = batch.sequence;
 	next.headId = Jettison::Core::Fnv1a64(record);
 	next.step = m_at;
-	Publish(std::move(next), Numbered(m_root, kJournalName, batch.sequence), Framed(record));
+	Publish(std::move(next), Numbered(m_root, kJournalName, batch.sequence), Framed(std::move(record)));
 	m_ran.clear();
 	m_costs.longestFlush = std::max<std::chrono::nanoseconds>(
 	    m_costs.longestFlush, std::chrono::steady_clock::now() - started);
@@ -550,25 +655,41 @@ void Journal::Snapshot(Jettison::Sim::SimWorld &world)
 	// Between steps a hosted world has nothing queued but a request not yet run, which no batch
 	// holds and a snapshot must not either.
 	JETTISON_VERIFY(world.Commands().Pending().empty());
+	Files &files = *m_pFiles;
+	const Storage &storage = files.storage;
 	Jettison::Sim::SaveGame save = Jettison::Sim::SaveGame::Of(world, m_catalogue.world);
-	if (m_storage.pScripts != nullptr)
+	if (storage.pScripts != nullptr)
 		save.AddSection(
 		    std::string{Jettison::Script::kStoreSection},
-		    Jettison::Script::WriteStore(m_storage.pScripts->Store()));
+		    Jettison::Script::WriteStore(storage.pScripts->Store()));
 	std::vector<std::byte> state = save.Write();
-	if (state.size() + kChecksumBytes > m_storage.snapshotBytes)
+	if (state.size() + kChecksumBytes > storage.snapshotBytes)
 		throw std::runtime_error{std::format(
 		    "the world's save is {} bytes, more than a snapshot may be ({} bytes with its checksum), "
 		    "and is not written",
-		    state.size(), m_storage.snapshotBytes)};
+		    state.size(), storage.snapshotBytes)};
 	Catalogue next = m_catalogue;
 	next.snapshots.push_back({next.head, next.headId, Jettison::Core::Fnv1a64(state), next.step});
 	if (next.snapshots.size() > kKeptSnapshots)
 		next.snapshots.erase(next.snapshots.begin());
-	const std::vector<std::byte> file = Framed(std::move(state));
-	Publish(std::move(next), Numbered(m_root, kSnapshotsName, m_catalogue.head), file);
-	Prune();
-	Backup(file);
+
+	// Once the catalogue names two, what is older goes: until then a start may need the first batch.
+	std::optional<std::uint64_t> older;
+	if (next.snapshots.size() == kKeptSnapshots)
+		older = next.snapshots.front().batch;
+	const Catalogue alone{next.world, next.head, next.headId, next.step, {next.snapshots.back()}};
+	Publish(
+	    std::move(next), Numbered(m_root, kSnapshotsName, m_catalogue.head), Framed(std::move(state)),
+	    [&files, older, batch = alone.head,
+	     named = Framed(BinaryArchive::Write(alone, kFormat))](std::span<const std::byte> file)
+	    {
+		    if (older)
+		    {
+			    RemoveBelow(files.root / kSnapshotsName, *older);
+			    RemoveBelow(files.root / kJournalName, *older + 1);
+		    }
+		    files.Backup(batch, file, named);
+	    });
 	m_costs.longestSnapshot = std::max<std::chrono::nanoseconds>(
 	    m_costs.longestSnapshot, std::chrono::steady_clock::now() - started);
 }
@@ -581,47 +702,84 @@ void Journal::Stop(Jettison::Sim::SimWorld &world, const std::function<void()> &
 		Advance(world, 1, {}, afterRun);
 	if (m_catalogue.snapshots.empty() || m_catalogue.snapshots.back().step != m_at)
 		Snapshot(world);
+	if (m_pFiles->worker)
+		m_pFiles->worker->WaitIdle();
+	Check();
 }
 
 
 void Journal::Publish(
-    Catalogue next, const std::filesystem::path &path, std::span<const std::byte> file)
+    Catalogue next, std::filesystem::path path, std::vector<std::byte> file,
+    std::function<void(std::span<const std::byte>)> after)
 {
-	// Until both are written: a writer that throws may have left either file in place.
-	m_uncertain = true;
-	m_write(path, file);
-	m_write(m_root / kCatalogueName, Framed(BinaryArchive::Write(next, kFormat)));
-	m_uncertain = false;
+	Files &files = *m_pFiles;
 	m_catalogue = std::move(next);
+	auto work = [&files, path = std::move(path), file = std::move(file),
+	             named = Framed(BinaryArchive::Write(m_catalogue, kFormat)), after = std::move(after)]
+	{
+		if (files.failed)
+			return;
+		files.failed = true;
+		files.write(path, file);
+		files.write(files.root / kCatalogueName, named);
+		if (after)
+			after(file);
+		files.failed = false;
+	};
+	auto written = [&files, head = m_catalogue.head, step = m_catalogue.step,
+	                handed = std::chrono::steady_clock::now()]
+	{
+		files.head = head;
+		files.step = step;
+		--files.waiting;
+		files.longestWrite = std::max<std::chrono::nanoseconds>(
+		    files.longestWrite, std::chrono::steady_clock::now() - handed);
+	};
+
+	// Until it returns: a writer that throws, now or at what was handed over before, may have left
+	// either file in place.
+	m_uncertain = true;
+	if (files.waiting >= kMostWaiting)
+	{
+		files.worker->WaitIdle();
+		files.worker->Drain();
+	}
+	++files.waiting;
+	if (files.worker)
+		files.worker->Enqueue(std::move(work), std::move(written));
+	else
+	{
+		work();
+		written();
+	}
+	m_uncertain = false;
 }
 
 
-void Journal::Prune() const
+Journal::Costs Journal::TakeCosts()
 {
-	// Only once the catalogue names two: until then a start may need the world's first batch.
-	if (m_catalogue.snapshots.size() < kKeptSnapshots)
-		return;
-	const std::uint64_t older = m_catalogue.snapshots.front().batch;
-	RemoveBelow(m_root / kSnapshotsName, older);
-	RemoveBelow(m_root / kJournalName, older + 1);
+	Costs costs = std::exchange(m_costs, {});
+	costs.longestWrite = std::exchange(m_pFiles->longestWrite, {});
+	return costs;
 }
 
 
-void Journal::Backup(std::span<const std::byte> snapshot) const
+void Journal::Files::Backup(
+    std::uint64_t batch, std::span<const std::byte> snapshot, std::span<const std::byte> alone) const
 {
-	if (m_storage.backups.empty())
+	if (storage.backups.empty())
 		return;
 	// Numbered as they are made and not by batch, which a world restored from an older backup comes to
 	// again: no backup is written over another, and the newest made are the ones kept.
-	const std::string prefix = m_catalogue.world + ".";
+	const std::string prefix = world + ".";
 	std::uint64_t last = 0;
 	std::vector<std::filesystem::path> complete;
 	bool known = true;
 	try
 	{
-		MakePrivateDirectories(m_storage.backups);
+		MakePrivateDirectories(storage.backups);
 		for (const std::filesystem::directory_entry &entry :
-		     std::filesystem::directory_iterator{m_storage.backups})
+		     std::filesystem::directory_iterator{storage.backups})
 		{
 			const std::string found = entry.path().filename().string();
 			if (!found.starts_with(prefix))
@@ -647,22 +805,17 @@ void Journal::Backup(std::span<const std::byte> snapshot) const
 				    entry.path().string(), error.message());
 			}
 		}
-		const std::filesystem::path into =
-		    m_storage.backups / std::format("{}{:020}", prefix, last + 1);
-		const Kept &kept = m_catalogue.snapshots.back();
-		const Catalogue alone{
-		    m_catalogue.world, m_catalogue.head, m_catalogue.headId, m_catalogue.step, {kept}};
-		m_write(
-		    into / kIdentityName, Framed(ReadFile(m_root / kIdentityName, kMaxIdentityBytes).bytes));
-		m_write(Numbered(into, kSnapshotsName, kept.batch), snapshot);
-		m_write(into / kCatalogueName, Framed(BinaryArchive::Write(alone, kFormat)));
+		const std::filesystem::path into = storage.backups / std::format("{}{:020}", prefix, last + 1);
+		write(into / kIdentityName, Framed(ReadFile(root / kIdentityName, kMaxIdentityBytes).bytes));
+		write(Numbered(into, kSnapshotsName, batch), snapshot);
+		write(into / kCatalogueName, alone);
 	}
 	catch (const std::runtime_error &problem)
 	{
 		// The world's own files are whole: a backup that failed costs the server nothing but itself.
 		Jettison::Core::Log(
 		    Jettison::Core::Severity::Error, kJournal, "the backup of batch {} in {} was not made: {}",
-		    m_catalogue.head, m_storage.backups.string(), problem.what());
+		    batch, storage.backups.string(), problem.what());
 		return;
 	}
 	if (!known)
@@ -670,7 +823,7 @@ void Journal::Backup(std::span<const std::byte> snapshot) const
 
 	// The newest are kept with it. Names sort as they were made.
 	std::ranges::sort(complete);
-	const std::size_t others = m_storage.kept == 0 ? 0 : m_storage.kept - 1;
+	const std::size_t others = storage.kept == 0 ? 0 : storage.kept - 1;
 	for (std::size_t index = 0; index + others < complete.size(); ++index)
 		RemoveBackup(complete[index]);
 }

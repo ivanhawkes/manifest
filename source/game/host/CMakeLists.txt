@@ -31,6 +31,7 @@ manifest_add_module(host
 		Jettison::Core
 		Jettison::Host
 	PRIVATE_LIBRARIES
+		Jettison::Jobs
 		Jettison::Platform
 		Jettison::Time
 )

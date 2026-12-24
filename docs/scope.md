@@ -78,7 +78,7 @@ How: [the host](host.md), [the server](server.md), [the console and the terminal
 | Manual trading from the TUI | In | Typed commands (`trade buy`, `cargo load`), locally or on a server; the stretch goal of [D-013](decision-ledger.md#d-013) |
 | Saves, the [journal](glossary.md#journal) and backups | In | A restart resumes the world where it stopped |
 | The world catching up for time the server was down | Deferred | Downtime pauses the world ([D-011](decision-ledger.md#d-011)) |
-| Saves off the step's thread | Planned, [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md) | A large snapshot should not stall the step ([D-115](decision-ledger.md#d-115)) |
+| Saves off the step's thread | In, [L40](kanban/03-done/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md) | A large snapshot should not stall the step ([D-115](decision-ledger.md#d-115)) |
 | Stage 5's loose ends (TUI retry, the bundle test, debug files) | In, [L41](kanban/03-done/hosting-and-recovery/p2-ft-l41-the-tuis-resend-bundle-containers.md) | The TUI resends a lost request ([D-125](decision-ledger.md#d-125)); CI runs the bundle in containers |
 | Encrypted connections, hosting outside a trusted network | In, Jettison's [J01](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md) | Every connection sealed to the server's key, which clients pin ([D-081](decision-ledger.md#d-081)) |
 | Deployment hardening, capacity profiling, unattended soak | Planned, [L01](kanban/01-to-do/hosting-and-recovery/p8-ft-l01-hardening-capacity-and-a-soak.md) | Before public hosting |

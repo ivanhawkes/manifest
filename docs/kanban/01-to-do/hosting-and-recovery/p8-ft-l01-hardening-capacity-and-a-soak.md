@@ -43,8 +43,9 @@ connection sealed to the server's key, Jettison's
   of its own.
 - **The soak:** a short one first, lengthened as the project nears completion, up to the
   [seven-day soak](p9-ft-l74-the-seven-day-soak.md).
-- **Saves off the step's thread** ([L40](p7-ft-l40-saves-off-the-steps-thread.md)) are pulled
-  ahead only if a snapshot stalls the server's loop past a bound L01 sets, such as 250 ms.
+- **Saves off the step's thread** ([L40](../../03-done/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md)) are built;
+  spreading a snapshot's serialising ([L118](p8-ft-l118-a-snapshot-made-over-several-steps.md)) is pulled ahead only if it stalls the server's loop past a
+  bound L01 sets, such as 250 ms.
 
 ## The security a public host needs (the user's, 2026-12-09)
 

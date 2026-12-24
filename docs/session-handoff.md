@@ -238,5 +238,5 @@ J108's and J109's views packed and sent as deltas, only the server packing
 ([L73](kanban/03-done/process/p1-ft-l73-kanban-checks-in-the-gate.md)), with the kanban's tools and nothing else
 changed for Manifest since `57d2359` ([L58](kanban/03-done/graphical-client/p2-ft-l58-manifests-model-drawn-by-meshlets.md)): meshlets drawn by mesh shaders and streamed, which the client's scene shows on Manifest's first cooked model, `hauler-a`, from the art source tree in `art/source/`. The pin before it ([L57](kanban/03-done/graphical-client/p2-ft-l57-the-pin-past-j64-to-j70.md)) brought texture coordinate and colour sets by role, the character controller, the deform pass, the material library and the art standards' names, and saves that hold no Jolt state, so a loaded world keeps close to the unsaved run rather than to the bit: a lone body within a tenth of a millimetre, crates pressed into a block millimetres off. The drives past the torch
 are done ([W22b](kanban/03-done/ships-and-drives/p2-ft-w22b-drives-past-the-torch-the-rest.md), 2026-11-27): the pulse carrier, its dry docks, licence and
-override, and the freighter granted. Saves still
-run on the step's thread ([L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md), [D-115](decision-ledger.md#d-115)).
+override, and the freighter granted. Saves are
+written off the step's thread ([L40](kanban/03-done/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md), [D-115](decision-ledger.md#d-115)).

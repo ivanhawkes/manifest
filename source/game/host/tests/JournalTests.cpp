@@ -3,18 +3,23 @@
 #include <manifest/host/Journal.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include <jettison/core/File.h>
@@ -166,6 +171,71 @@ void FailFirstFlush(const Scratch &scratch, int failIn, bool afterWriting)
 	CHECK(journal.Head() == 0);
 	CHECK_THROWS_AS(journal.Flush(), std::logic_error);
 	CHECK_THROWS_AS(journal.Advance(hosted.world, 1), std::logic_error);
+}
+
+
+// A journal's storage that writes beside the steps, with backups where a directory is given.
+Host::Storage Beside(std::filesystem::path backups = {})
+{
+	Host::Storage storage;
+	storage.backups = std::move(backups);
+	storage.beside = true;
+	return storage;
+}
+
+
+// The durable writer, held up while the gate is shut, as a disk that does not answer holds it. A
+// journal's opening writes on the caller's thread, so the gate starts open.
+struct Gate
+{
+	Host::Journal::Write Writer(const Host::Journal::Write &behind = {})
+	{
+		return [this, behind](const std::filesystem::path &path, std::span<const std::byte> bytes)
+		{
+			open.wait(false);
+			if (behind)
+				behind(path, bytes);
+			else
+				Jettison::Core::WriteFileDurably(path, bytes);
+		};
+	}
+
+
+	void Open()
+	{
+		open = true;
+		open.notify_all();
+	}
+
+
+	// Runs the call, which must not return before the gate is opened, soon after it starts.
+	void HoldsUp(const std::function<void()> &call)
+	{
+		std::atomic<bool> opened{false};
+		const std::jthread opener{[&]
+		                          {
+			                          std::this_thread::sleep_for(std::chrono::milliseconds{20});
+			                          opened = true;
+			                          Open();
+		                          }};
+		call();
+		CHECK(opened);
+	}
+
+	std::atomic<bool> open{true};
+};
+
+
+// Every file under the directory but its lock, by its path there.
+std::map<std::string, std::string> Contents(const std::filesystem::path &directory)
+{
+	std::map<std::string, std::string> contents;
+	for (const std::filesystem::directory_entry &entry :
+	     std::filesystem::recursive_directory_iterator{directory})
+		if (entry.is_regular_file() && entry.path().filename() != Host::kLockName)
+			contents[entry.path().lexically_relative(directory).string()] =
+			    Jettison::Core::ReadTextFile(entry.path());
+	return contents;
 }
 
 
@@ -1130,6 +1200,250 @@ TEST_CASE(
 	    (Host::Journal{directory, hosted.Identity(), {}, {}, {backups}}),
 	    doctest::Contains("are within the world at"), std::runtime_error);
 	CHECK_FALSE(std::filesystem::exists(scratch.Root() / "identity"));
+}
+
+
+TEST_CASE(
+    "Written beside the steps, a world's files are the ones written on them, byte for byte and in "
+    "order")
+{
+	const Scratch scratch;
+	const std::filesystem::path made = scratch.Elsewhere("made");
+	{
+		const Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(made);
+		const Host::Journal journal{directory, hosted.Identity()};
+	}
+
+	// The one world, its identity drawn once, run twice from its start.
+	struct Run
+	{
+		std::vector<std::string> order;
+		std::map<std::string, std::string> files;
+		std::uint64_t hash{0};
+	};
+	const auto run = [&](const std::string &name, bool beside)
+	{
+		const std::filesystem::path root = scratch.Elsewhere(name);
+		std::filesystem::create_directory(root);
+		std::filesystem::copy(made, root / "world", std::filesystem::copy_options::recursive);
+		Run result;
+		Hosted hosted;
+		{
+			const Host::WorldDirectory directory = Host::OpenWorldDirectory(root / "world");
+			Host::Storage storage = Beside(root / "backups");
+			storage.beside = beside;
+			Host::Journal journal{
+			    directory,
+			    hosted.Identity(),
+			    {10, 40},
+			    [&](const std::filesystem::path &path, std::span<const std::byte> bytes)
+			    {
+				    result.order.push_back(path.lexically_relative(root).string());
+				    Jettison::Core::WriteFileDurably(path, bytes);
+			    },
+			    storage};
+			journal.Recover(hosted.world);
+			for (const std::string principal : {"Ada", "Bea", "Ada"})
+			{
+				REQUIRE(hosted.Provision(principal).status == Receipt::Status::Queued);
+				journal.Advance(hosted.world, 45);
+			}
+			journal.Stop(hosted.world);
+			CHECK(journal.Head() == 14);
+			CHECK(journal.Step() == 135);
+		}
+		result.files = Contents(root);
+		result.hash = hosted.world.StateHash();
+		return result;
+	};
+	const Run on = run("on", false);
+	const Run beside = run("beside", true);
+	CHECK(beside.order == on.order);
+	CHECK(beside.files == on.files);
+	CHECK(beside.hash == on.hash);
+}
+
+
+TEST_CASE("A crash between any two writes beside the steps leaves a world a start recovers as it ran")
+{
+	const Scratch scratch;
+	std::map<std::uint64_t, std::uint64_t> hashes;
+	int writes = 0;
+	{
+		Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+
+		// The world as each write leaves it: what a crash before the next would.
+		const auto copying = [&](const std::filesystem::path &path, std::span<const std::byte> bytes)
+		{
+			Jettison::Core::WriteFileDurably(path, bytes);
+			std::filesystem::copy(
+			    scratch.Root(), scratch.Elsewhere(std::format("crash-{}", ++writes)),
+			    std::filesystem::copy_options::recursive);
+		};
+		Host::Journal journal{directory, hosted.Identity(), {10, 20}, copying, Beside()};
+		hashes[0] = hosted.world.StateHash();
+		REQUIRE(hosted.Provision("Ada").status == Receipt::Status::Queued);
+		for (int flush = 0; flush < 6; ++flush)
+		{
+			journal.Advance(hosted.world, 10);
+			hashes[hosted.world.Clock().Step()] = hosted.world.StateHash();
+		}
+	}
+
+	// The opening's two, six flushes' and three snapshots'.
+	REQUIRE(writes == 20);
+	std::uint64_t last = 0;
+	for (int crash = 2; crash <= writes; ++crash)
+	{
+		CAPTURE(crash);
+		Hosted again;
+		const Host::WorldDirectory directory =
+		    Host::OpenWorldDirectory(scratch.Elsewhere(std::format("crash-{}", crash)));
+		Host::Journal journal{directory, again.Identity(), {10, 20}, {}, Beside()};
+		journal.Recover(again.world);
+		const std::uint64_t step = again.world.Clock().Step();
+		CHECK(step >= last);
+		CHECK(step == journal.Step());
+		REQUIRE(hashes.contains(step));
+		CHECK(again.world.StateHash() == hashes[step]);
+		CHECK((again.requests.Outcome(kOperator, 1) != nullptr) == (step > 0));
+		last = step;
+	}
+	CHECK(last == 60);
+}
+
+
+TEST_CASE(
+    "A slow disk holds no step until the world is a second past a flush interval, and loses nothing")
+{
+	const Scratch scratch;
+	Gate gate;
+	std::uint64_t hash = 0;
+	{
+		Hosted hosted;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, hosted.Identity(), {100, 1'000'000}, gate.Writer(), Beside()};
+		gate.open = false;
+		CHECK(hosted.Provision("Ada").status == Receipt::Status::Queued);
+		journal.Advance(hosted.world, 100);
+
+		// Handed over and not on the disk: the world and its answers run on, and the head does not.
+		journal.Advance(hosted.world, 60);
+		CHECK(hosted.requests.Outcome(kOperator, 1) != nullptr);
+		CHECK(journal.Head() == 0);
+		CHECK(journal.Step() == 0);
+		gate.HoldsUp([&] { journal.Advance(hosted.world, 1); });
+		CHECK(journal.Head() == 1);
+		CHECK(journal.Step() == 100);
+		CHECK(journal.TakeCosts().longestWrite >= std::chrono::milliseconds{20});
+
+		// A flush and the one after it wait; a third waits for them.
+		gate.open = false;
+		journal.Flush();
+		journal.Advance(hosted.world, 1);
+		journal.Flush();
+		journal.Advance(hosted.world, 1);
+		CHECK(journal.Head() == 1);
+		gate.HoldsUp([&] { journal.Flush(); });
+		CHECK(journal.Head() == 3);
+		hash = hosted.world.StateHash();
+	}
+	Hosted again;
+	CHECK(Refusal(scratch, again).empty());
+	CHECK(again.world.Clock().Step() == 163);
+	CHECK(again.world.StateHash() == hash);
+}
+
+
+TEST_CASE("A write that fails beside the steps throws from the next call, and none after it is made")
+{
+	// Of a flush, its batch or the catalogue naming it, or the catalogue once it is in place.
+	struct Failing
+	{
+		int failIn;
+		bool afterWriting;
+	};
+	for (const Failing failing : {Failing{1, false}, Failing{2, false}, Failing{2, true}})
+	{
+		CAPTURE(failing.failIn);
+		CAPTURE(failing.afterWriting);
+		const Scratch scratch;
+		{
+			Hosted hosted;
+			Disk disk;
+			Gate gate;
+			const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+			Host::Journal journal{
+			    directory, hosted.Identity(), {}, gate.Writer(disk.Writer()), Beside()};
+			disk.failIn = failing.failIn;
+			disk.afterWriting = failing.afterWriting;
+			gate.open = false;
+			CHECK(hosted.Provision("Ada").status == Receipt::Status::Queued);
+			journal.Advance(hosted.world, 1);
+			journal.Flush();
+
+			// Handed over before the first is known to have failed.
+			journal.Advance(hosted.world, 1);
+			journal.Flush();
+			gate.Open();
+			CHECK_THROWS_WITH_AS(
+			    journal.Stop(hosted.world), "no space left on device", std::runtime_error);
+			CHECK(journal.Head() == 0);
+			CHECK_THROWS_AS(journal.Flush(), std::logic_error);
+			CHECK_THROWS_AS(journal.Advance(hosted.world, 1), std::logic_error);
+			CHECK_THROWS_AS(journal.Stop(hosted.world), std::logic_error);
+		}
+		CHECK_FALSE(std::filesystem::exists(scratch.Batch(2)));
+		CHECK(std::filesystem::exists(scratch.Batch(1)) == (failing.failIn == 2));
+		Hosted again;
+		CHECK(Refusal(scratch, again).empty());
+		CHECK(again.world.Clock().Step() == (failing.afterWriting ? 1 : 0));
+	}
+}
+
+
+TEST_CASE(
+    "What is handed over is written before a stop returns or a journal goes, or its failure logged")
+{
+	const Scratch scratch;
+	Gate gate;
+	Hosted hosted;
+	const Host::Cadence cadence{10, 1'000'000};
+	{
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{
+		    directory, hosted.Identity(), cadence, gate.Writer(), Beside(scratch.Elsewhere("backups"))};
+		gate.open = false;
+		journal.Advance(hosted.world, 10);
+		gate.HoldsUp([&] { journal.Stop(hosted.world); });
+		CHECK(journal.Head() == 1);
+		CHECK(std::filesystem::exists(scratch.Snapshot(1)));
+		CHECK(
+		    std::filesystem::exists(
+		        Backup(scratch.Elsewhere("backups"), journal.World(), 1) / "catalogue"));
+
+		// The server leaving by another's exception: the journal goes with a flush handed over.
+		gate.open = false;
+		journal.Advance(hosted.world, 10);
+		gate.Open();
+	}
+	const Jettison::Test::LogCapture log{"journal", Jettison::Core::Severity::Error};
+	{
+		Hosted again;
+		Disk disk;
+		const Host::WorldDirectory directory = Host::OpenWorldDirectory(scratch.Root());
+		Host::Journal journal{directory, again.Identity(), cadence, disk.Writer(), Beside()};
+		CHECK(journal.Head() == 2);
+		journal.Recover(again.world);
+		CHECK(again.world.StateHash() == hosted.world.StateHash());
+		CHECK(log.Messages().empty());
+		disk.failIn = 1;
+		journal.Advance(again.world, 10);
+	}
+	REQUIRE(log.Messages().size() == 1);
+	MANIFEST_CHECK_CONTAINS(log.Messages()[0], "was not all written: no space left on device");
 }
 
 

@@ -173,15 +173,49 @@ sequenceDiagram
     S->>J: Advance(world, n)
     J->>J: steps, the request runs, noted with its step
     S-->>C: completed
-    Note over J: flush interval reached
+    Note over J: flush interval reached: the batch handed to the journal's thread
     J->>D: the next batch file, durably
+    S->>J: Advance(world, n), meanwhile
     J->>D: the catalogue naming it, durably
 ```
 
+### Beside the steps
+
+A server's journal (`Storage::beside`, [D-211](decision-ledger.md#d-211)) writes on a thread of its own, one
+of Jettison's `Jobs::IoWorker`, so the disk holds neither the world's steps nor the loop's answers. Without
+it, as in a restore and most tests, each call returns with its writes made. Both run the same code, and
+write the same files in the same order, the same to the byte.
+
+| On the step's thread | On the journal's |
+| --- | --- |
+| The batch's record and the catalogue's, with their checksums | The batch's file, then the catalogue |
+| The world's save (`SimWorld::Save`), with the scripts' keys, and the catalogues of it, with their checksums | Its file, then the catalogue; what that no longer needs removed; then the backup, written and the oldest removed |
+
+The journal's thread is given finished bytes and never a record to serialise, as the engine registers some types when
+they are first used, on the step's thread (found by the thread sanitiser, 2026-12-24).
+
+- **In order, one at a time.** A catalogue is written only after what it names is on the disk, and a file is
+  removed only after a catalogue that does not need it is, as when one thread did it all. So a crash between
+  any two writes leaves what one there always left.
+- **Head and step** (`Journal::Head`, `Journal::Step`) are the last batch's known to be on the disk, not the
+  last handed over: the activity log waits for them.
+- **A disk that falls behind slows the world; nothing is dropped.** At most two flushes and snapshots are
+  handed over and not yet written; the next waits for them. And the world never runs more than a
+  second of steps (`kMostStepsBehind`, 60) past a flush interval from the last step on the disk: it waits there.
+- **A write that fails** throws from the journal's next call, within a turn of the server's loop, and the server
+  stops as [below](#when-a-write-fails). Nothing handed over after it is written, so no catalogue names a batch
+  whose predecessor was lost.
+- **A stop** returns once all is on the disk. A journal that goes otherwise, as the server leaves by an
+  exception, finishes what was handed over first, and logs a failure no call has thrown.
+
+Making the save still holds the step's thread ([limits](#limits-and-open-work)).
+
 ### What a crash loses
 
-A crash or a power cut loses what ran since the last flush: at most the flush interval of steps,
-and the requests answered in them ([D-113](decision-ledger.md#d-113)). Everyone's world goes back
+A crash or a power cut loses what ran since the last flush on the disk, and the requests answered in it
+([D-113](decision-ledger.md#d-113)): the flush interval of steps, and those run while that flush was being
+written, some milliseconds' on a healthy disk and never more than a second's
+([beside the steps](#beside-the-steps)). Everyone's world goes back
 to the same step, so nothing is duplicated; a client holds no authoritative state. A
 [receipt](glossary.md#receipt) means a request was queued or ran, not that it is on disk. A lost
 request's sequence is free again, and a retry of one that was kept is answered from the ledger, not
@@ -206,8 +240,8 @@ steps it covers; the server observes once more as it stops, before `Journal::Sto
 request queue's last place is the clock's alone, so a full queue does not hold it up. The clock never goes
 back, and a replay or a recovery runs the recorded observations and reads no clock.
 
-**What a crash loses:** the running time since the last flush, with its steps: at most the flush interval
-(30 s by default), never more, and downtime is never counted instead. A flush the 4,096-request bound brings
+**What a crash loses:** the running time since the last flush on the disk, with its steps
+([what a crash loses](#what-a-crash-loses)), never more, and downtime is never counted instead. A flush the 4,096-request bound brings
 early is foreseen, as the request count is known before the run; a stretch that crosses a flush puts the
 observation in the earlier batch, so a crash then loses steps whose time is kept, never the other way.
 
@@ -288,7 +322,8 @@ make a new world over it: clear the directory and restore again.
 ### When a write fails
 
 A failed write is uncertain, not rolled back: the writer may have left the new file in place, and
-the catalogue may already name it. The exception leaves the server's loop and the process exits 1;
+the catalogue may already name it. The exception, thrown from the journal's next call when it wrote
+[beside the steps](#beside-the-steps), leaves the server's loop and the process exits 1;
 a `Journal` that is kept refuses every later call (`std::logic_error`). The next start reads the
 catalogue to find out which it was. A batch or snapshot written but never named is ignored and
 written over by the next of that sequence.
@@ -353,7 +388,7 @@ check at every step.
 
 - **It costs the world nothing:** the lines come from the events the simulation raises for presentation,
   which are no part of its state, and go to no client.
-- **Lines wait in memory for the journal's flush,** then are added to the file in one write, not forced to
+- **Lines wait in memory until the journal's flush is on the disk,** then are added to the file in one write, not forced to
   disk. So the log never holds what a crash took back; a crash between the two loses those lines.
 - **A crash also loses the game day's goods so far.** A clean stop writes them, and the day's are then in two parts.
 - **A failed write** is logged as an error, its lines lost, and the server goes on.
@@ -431,14 +466,18 @@ journal.Recover(again.world);
 ```
 
 `Hosted::Identity()` is `Host::RunningIdentity(session)`. A server gives a `Storage` as the fifth
-argument to write backups (`Host::Journal journal{directory, identity, cadence, {}, {backups}}`);
+argument to write backups (`Host::Journal journal{directory, identity, cadence, {}, {backups}}`), and
+sets its `beside` to write off the step's thread;
 the fourth replaces the writer, which the tests use to fail where a disk would.
 
 ## Limits and open work
 
-- **Saves hold the step's thread.** A flush holds the server's loop about 11 ms and a snapshot
-  about 60 against a 16.7 ms step (measured 2026-11-25); they move off it in
-  [L40](kanban/01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md) ([D-115](decision-ledger.md#d-115)).
+- **Making a snapshot's save holds the step's thread**, more as the world grows; its writes do not
+  ([L40](kanban/03-done/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md)). Spreading it
+  is [L118](kanban/01-to-do/hosting-and-recovery/p8-ft-l118-a-snapshot-made-over-several-steps.md).
+- **The client's own world is not journalled.** The save its player asks for is Jettison's shell's
+  (`Application::Save`), made and written on the frame's thread: moving that write off it is Jettison's.
+- **The activity log is written on the loop's thread**, as a plain append that is not forced to disk.
 - **No migrations.** A world does not outlive its build until player testing
   ([D-109](decision-ledger.md#d-109)); from then a build names the earlier builds whose worlds a
   migration brings up.
@@ -464,7 +503,8 @@ The decisions are under
 The key ones: [D-111](decision-ledger.md#d-111) (a world opens only for its own build and content),
 [D-113](decision-ledger.md#d-113) (a crash may lose up to 30 s; batches after
 the steps; superseding [D-112](decision-ledger.md#d-112)), [D-114](decision-ledger.md#d-114) (where
-writable data goes) and [D-115](decision-ledger.md#d-115) (saves off the step's thread, open). How
+writable data goes), [D-115](decision-ledger.md#d-115) and [D-211](decision-ledger.md#d-211) (saves off the
+step's thread, and how far the world runs ahead of the disk). How
 the design came to be is in
 [Stage 5's plan](history/stage-5-recovery-plan.md#the-journal-and-its-snapshots-r03-r04-2026-11-24).
 
@@ -481,7 +521,7 @@ the design came to be is in
 
 | Suite | Holds |
 | --- | --- |
-| `host` | `JournalTests.cpp`: identity refusals, flush and recovery, snapshot fallback, every write failure at the writer's seam, a clean stop, backups, restore, the size limit, backups apart from the world, and a mod's script's key (the `keeper` overlay's Rust script, built against the bindings Manifest's types make, `tests/scripts/jettison_script.rs`, which the case checks are this build's) through a stop and a start. `HostTests.cpp`: the activity log's lines, the directory's lock and permissions, and the saved state inventory. |
+| `host` | `JournalTests.cpp`: identity refusals, flush and recovery, snapshot fallback, every write failure at the writer's seam, the journal's thread (its files against the ones written on the steps, a crash after each write, a slow disk, a failing one, a stop with work handed over), a clean stop, backups, restore, the size limit, backups apart from the world, and a mod's script's key (the `keeper` overlay's Rust script, built against the bindings Manifest's types make, `tests/scripts/jettison_script.rs`, which the case checks are this build's) through a stop and a start. `HostTests.cpp`: the activity log's lines, the directory's lock and permissions, and the saved state inventory. |
 | `remote` | Several clients across a crash: what was kept is answered, what was lost retried in order. |
 | `fixture`, `fixture_development` | The trading loop backed up in flight and restored; the development loop through its journal across a stop and a crash, reaching the uninterrupted world's state hash. |
-| `cli_serve`, `cli_serve_no_home`, `cli_serve_missing_tokens` | The server killed, recovered, stopped and its backup restored (`serve-smoke.sh`); no XDG place to write; no token file. |
+| `cli_serve`, `cli_serve_no_home`, `cli_serve_missing_tokens` | The server killed, recovered, stopped, its backup restored and stopped by a write that fails (`serve-smoke.sh`); no XDG place to write; no token file. |

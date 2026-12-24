@@ -67,10 +67,11 @@ constexpr Jettison::Core::Category kManifest{"manifest"};
 constexpr std::chrono::milliseconds kPollWait{10};
 constexpr std::chrono::milliseconds kStopWait{2'000};
 
-// The most steps a turn of the loop takes, a second of them: a snapshot of 60 players' world stalls the
-// loop for 0.2 s, which steps of about 0.1 ms then catch up (L01, measured 2026-12-07). Time past it is
-// dropped. A fast server's turn is the steps of 133 ms at its speed if that is more, so that it still
-// polls its clients within their timeout; the most speed keeps the count an int.
+// The most steps a turn of the loop takes, a second of them: a snapshot of 60 players' world stalled
+// the loop for 0.2 s, written on it (L01, measured 2026-12-07), and its serialising still holds it,
+// which steps of about 0.1 ms then catch up. Time past it is dropped. A fast server's turn is the steps
+// of 133 ms at its speed if that is more, so that it still polls its clients within their timeout; the
+// most speed keeps the count an int.
 constexpr int kMostStepsATurn = 60;
 constexpr int kFastStepsATurn = 8;
 constexpr std::uint32_t kMostSpeed = 1'000'000;
@@ -286,15 +287,16 @@ void LogStatus(
 	Jettison::Core::Log(
 	    Jettison::Core::Severity::Info, kManifest,
 	    "status: step {}, {:.1f} s dropped ({:.1f} s since the last), {} sessions, {} requests run, "
-	    "longest poll {:.1f} ms, advance {:.1f} ms (flush {:.1f} ms, snapshot {:.1f} ms), publish "
-	    "{:.1f} ms, resident {:.1f} MiB, world {:.1f} MiB, backups {:.1f} MiB, sent {:.1f} MiB "
+	    "longest poll {:.1f} ms, advance {:.1f} ms (flush {:.1f} ms, snapshot {:.1f} ms), write "
+	    "{:.1f} ms, publish {:.1f} ms, resident {:.1f} MiB, world {:.1f} MiB, backups {:.1f} MiB, sent "
+	    "{:.1f} MiB "
 	    "({:.1f} KiB/s), received {:.1f} MiB ({:.1f} KiB/s)",
 	    world.Clock().Step(), dropped, dropped - status.dropped, server.SessionCount(),
 	    costs.requestsRun, Milliseconds(status.longestPoll), Milliseconds(status.longestAdvance),
 	    Milliseconds(costs.longestFlush), Milliseconds(costs.longestSnapshot),
-	    Milliseconds(status.longestPublish), mebibytes(ResidentBytes()),
-	    mebibytes(DirectoryBytes(root)), mebibytes(DirectoryBytes(backups)), mebibytes(sent),
-	    kibibytesASecond(sent - status.sent), mebibytes(received),
+	    Milliseconds(costs.longestWrite), Milliseconds(status.longestPublish),
+	    mebibytes(ResidentBytes()), mebibytes(DirectoryBytes(root)), mebibytes(DirectoryBytes(backups)),
+	    mebibytes(sent), kibibytesASecond(sent - status.sent), mebibytes(received),
 	    kibibytesASecond(received - status.received));
 	status = {.dropped = dropped, .due = status.due, .sent = sent, .received = received, .since = now};
 }
@@ -331,6 +333,7 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 	Manifest::Host::Storage storage;
 	storage.backups = backups;
 	storage.pScripts = &session.Scripts();
+	storage.beside = true;
 	const auto stepsIn = [&](std::uint32_t seconds)
 	{
 		return Jettison::Time::StepsFor(
@@ -397,9 +400,9 @@ void RunServer(Jettison::Host::Session &session, const Serve &serve)
 		if (count == 0)
 			continue;
 
-		// The steps the time makes, quiet ones passed over at once (Jettison::Sim::Quiet), written to
-		// the journal when a flush is due. A write that fails throws, and the server stops: the next
-		// start finds what the journal holds.
+		// The steps the time makes, quiet ones passed over at once (Jettison::Sim::Quiet), handed to
+		// the journal's thread when a flush is due. A write that failed since the last turn throws,
+		// and the server stops: the next start finds what the journal holds.
 		journal.Advance(
 		    world, count, [&, now] { (void)running.Observe(world, requests, now); }, present);
 		const auto advanced = std::chrono::steady_clock::now();

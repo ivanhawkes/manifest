@@ -120,9 +120,9 @@ ship gets a settled purpose ([L48](01-to-do/ships-and-drives/p7-ft-l48-buying-an
 The dedicated server runs a world with no player connected, and recovers it after a crash. Before it
 is hosted for the public, the service is hardened, profiled and soaked unattended
 ([L01](01-to-do/hosting-and-recovery/p8-ft-l01-hardening-capacity-and-a-soak.md)); its connections are already sealed to the server's key (Jettison's
-[J01](../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md), [D-081](../decision-ledger.md#d-081)). Saves move off the thread
-that steps the world, so a growing world's writes stall neither a step nor a frame
-([L40](01-to-do/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md)). The built contracts are [the
+[J01](../../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j01-encryption.md), [D-081](../decision-ledger.md#d-081)). Saves are written off the
+thread that steps the world, so a growing world's writes stall no step of a server's
+([L40](03-done/hosting-and-recovery/p7-ft-l40-saves-off-the-steps-thread.md)). The built contracts are [the
 server](../server.md), [persistence](../persistence.md) and [the host](../host.md).
 
 ### Space
@@ -218,8 +218,6 @@ holds up no card is here, each line going when it is settled:
 - **Questions from the docs review:**
   - Companies: the long-haul trader (7,200 totes) is in no scenario. Keep it as the hull the skill
     tree balances against?
-  - Persistence: [D-115](../decision-ledger.md#d-115) makes a reusable off-thread writer Jettison's,
-    and Jettison's kanban has no card for it. Add one?
   - Policies: no shipped scenario has NPC traders, only a test overlay. Intended?
   - Host: [D-070](../decision-ledger.md#d-070)'s "nothing defaults" contradicts
     [D-114](../decision-ledger.md#d-114)'s defaults: amend or supersede? The world seed is fixed at 0:

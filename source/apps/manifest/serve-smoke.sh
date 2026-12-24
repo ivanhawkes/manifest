@@ -6,7 +6,8 @@
 # writing a snapshot every two, left to step and killed outright; started again on the world, it takes
 # up at a step its journal had flushed, steps on and is stopped with SIGINT, which writes a snapshot
 # and its backup; the backup restores into a new directory at the step it stopped at, and not over the
-# world; started a third time, it is at the step it stopped at. Each start names the key's public half.
+# world; started a third time, it is at the step it stopped at; and on a journal it cannot write to, it
+# names the file and exits 1. Each start names the key's public half.
 # serve-smoke.sh <manifest> <manifest-token> <content directory>
 set -euo pipefail
 smoke=serve-smoke
@@ -86,4 +87,13 @@ serve "$@"
 [[ "$at" -eq "$stopped" ]] || fail 'a clean stop lost steps'
 kill -INT "$server"
 wait "$server" || fail "the server exited $?"
+
+# Its journal takes no more files: the flush a second in fails off the loop's thread, and it stops.
+serve "$@"
+chmod 500 "$work/world/journal"
+if wait "$server"; then
+  fail 'a server whose journal could not be written went on or stopped as if clean'
+fi
 server=
+chmod 700 "$work/world/journal"
+grep -q 'journal/[0-9]* could not be written' "$work/run.log" || fail 'the failed write was not named'

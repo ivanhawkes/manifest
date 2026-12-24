@@ -237,7 +237,7 @@ sees a world before recovery. This flowchart shows the loop that follows:
 flowchart TD
     A["Poll: admit sessions and requests, up to 10 ms"] --> B{"a step due by the wall clock?"}
     B -- no --> A
-    B -- yes --> C["Journal::Advance: the due steps, flushed when a flush is due, the running time observed before"]
+    B -- yes --> C["Journal::Advance: the due steps, handed to the journal's thread when a flush is due, the running time observed before"]
     C --> S["Scripts: the world's events dispatched, the world as it stands to read"]
     S --> D["Publish: completed replies and snapshots"]
     D --> E{"SIGINT or SIGTERM?"}
@@ -251,11 +251,11 @@ The world steps at its fixed [step](glossary.md#step) against the wall clock
 (`Jettison::Time::FixedStepAccumulator`), with or without clients. [Quiet
 steps](glossary.md#quiet-step) are passed over at once. A clean stop admits nothing more, runs what
 it admitted in one last step, answers it, and writes a snapshot, so it loses nothing. A crash loses
-what ran since the last flush, 30 s by default: a `Completed` reply is not a durable acknowledgement
+what ran since the last flush on the disk, 30 s by default and at most a second more: a `Completed` reply is not a durable acknowledgement
 ([D-113](decision-ledger.md#d-113)). The world's [running clock](persistence.md#the-running-clock), which a
 frontier concession's term spends, counts from the moment the world is served: the server observes its
 monotonic clock before each flush and as it stops, never its speed or its steps, so `--speed` spends no
-term, and a crash loses at most the flush interval of running time with the steps. How the journal, snapshots and backups work is in [saves, the
+term, and a crash loses the running time of the steps it loses. How the journal, snapshots and backups work is in [saves, the
 journal and backups](persistence.md).
 
 The mods' scripts run in the server's session as in a client playing alone ([the host](host.md)):
@@ -422,7 +422,7 @@ $ manifest --scenario stargates --serve --world world --tokens tokens.yaml --key
 | `--settings <file>` | `$XDG_CONFIG_HOME/manifest/server.yaml` | [The settings file](#the-settings-file); the server keeps its defaults when the default one is not there, and fails to start when a named one cannot be read |
 | `--address <ipv4>` | `127.0.0.1` | The address to listen on, dotted IPv4; `0.0.0.0` for every interface. Given over the settings file's |
 | `--port <n>` | `0` | The UDP port; 0 takes an ephemeral one, which the serving line names. Given over the settings file's |
-| `--flush-seconds <n>` | 30 | How often the journal is written: the most a crash loses |
+| `--flush-seconds <n>` | 30 | How often the journal is written: the most a crash loses, a second more on a slow disk |
 | `--snapshot-seconds <n>` | 3,600 | How often a snapshot and its backup are written |
 | `--backups <directory>` | `$XDG_DATA_HOME/manifest/backups` | Where backups go, outside the world's directory |
 | `--status-seconds <n>` | 60 | How often the status line is logged |
@@ -694,7 +694,7 @@ Every status interval the server logs what a soak watches
 ([L01](kanban/01-to-do/hosting-and-recovery/p8-ft-l01-hardening-capacity-and-a-soak.md)):
 
 ```console
-[info] [manifest] status: step 60, 0.0 s dropped (0.0 s since the last), 3 sessions, 3 requests run, longest poll 10.8 ms, advance 22.4 ms (flush 22.3 ms, snapshot 0.0 ms), publish 0.1 ms, resident 28.1 MiB, world 0.3 MiB, backups 0.0 MiB, sent 0.0 MiB (9.4 KiB/s), received 0.0 MiB (1.6 KiB/s)
+[info] [manifest] status: step 120, 0.0 s dropped (0.0 s since the last), 0 sessions, 2 requests run, longest poll 10.1 ms, advance 8.4 ms (flush 0.0 ms, snapshot 8.3 ms), write 20.2 ms, publish 0.0 ms, resident 37.6 MiB, world 0.6 MiB, backups 0.0 MiB, sent 0.0 MiB (0.0 KiB/s), received 0.0 MiB (0.0 KiB/s)
 ```
 
 | Figure | What it is |
@@ -702,7 +702,8 @@ Every status interval the server logs what a soak watches
 | dropped | Simulation time the step could not keep to the wall clock, since the start and since the last line: a number that grows is a server falling behind. A stall of up to a second is caught up, not dropped. With `--speed`, it is the speed asked for and not reached |
 | sessions, requests run | Sessions admitted now; requests the world ran since the last line |
 | longest poll | The longest wait for and admission of what arrived, the 10 ms wait included |
-| longest advance | The longest run of due steps, with its flush and snapshot (`Host::Journal::TakeCosts`), the snapshot's backup included |
+| longest advance | The longest run of due steps, with what its flush and snapshot held of it (`Host::Journal::TakeCosts`): making them, and any wait for a disk that has fallen behind |
+| write | The longest a flush, or a snapshot with its backup, took from being handed to the journal's thread to being seen on the disk: near the flush interval, the disk is not keeping up |
 | longest publish | The longest sending of replies and snapshots |
 | resident, world, backups | The process's resident memory, from `/proc`, and the bytes under the world's and the backups' directories |
 | sent, received | Every connection's sealed bytes since the start, and their rate since the last line (Jettison's `TotalTraffic`, [J107](../../jettison/docs/kanban/03-done/network-and-scripts/p2-ft-j107-traffic-counted-per-session.md)); ENet's headers and acknowledgements are the host's to count |

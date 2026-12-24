@@ -53,7 +53,7 @@ executables in `bin/` and the packed content in `share/manifest/manifest.pack`. 
 | `clang-release` | Release with `MANIFEST_DISTRIBUTION=ON`: the build that is shipped ([the distribution](#the-distribution-and-the-bundle)) |
 | `clang-asan` | Debug with the address and undefined-behaviour sanitisers, no recovery |
 | `clang-fuzz` | `clang-asan` at `-O1` with `MANIFEST_FUZZ=ON`, without the TUI, the client or the engine's presentation: the [fuzz targets](#fuzzing) |
-| `clang-tsan` | Debug at `-O1` with the thread sanitiser on the engine's and the game's own code (Jettison's `JETTISON_SANITIZE=thread`, which Manifest's targets take through `manifest_warnings`), without the TUI, the client or the engine's presentation: run weekly (`--tsan`, in `--weekly`) and on demand for work shared over [threads](architecture.md#threads). Its test preset runs the suites that share work over threads, `trade`, `procurement`, `company` and the `fixture` suites |
+| `clang-tsan` | Debug at `-O1` with the thread sanitiser on the engine's and the game's own code (Jettison's `JETTISON_SANITIZE=thread`, which Manifest's targets take through `manifest_warnings`), without the TUI, the client or the engine's presentation: run weekly (`--tsan`, in `--weekly`) and on demand for work shared over [threads](architecture.md#threads). Its test preset runs the suites that share work over threads, `trade`, `procurement`, `company` and the `fixture` suites, and the journal's thread, `host` and `cli_serve` |
 
 A top-level `build/` holding `CivSim*` files is an ignored tree from before the project's rename.
 It is not a current build; remove it.
