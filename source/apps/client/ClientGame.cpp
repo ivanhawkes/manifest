@@ -740,6 +740,8 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	act("chooseNode",
 	    [](ClientModel &model, Arguments arguments) { model.ChooseNode(Text(arguments)); });
 	act("fitSystem", [](ClientModel &model, Arguments arguments) { model.FitSystem(Text(arguments)); });
+	act("fitStation",
+	    [](ClientModel &model, Arguments arguments) { model.FitStation(Text(arguments)); });
 	act("treesOf", [](ClientModel &model, Arguments arguments) { model.ShowTreesOf(Text(arguments)); });
 	act("queueProject",
 	    [](ClientModel &model, Arguments arguments) { model.QueueProject(Text(arguments)); });

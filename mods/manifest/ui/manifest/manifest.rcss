@@ -691,13 +691,14 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 	font-size: 16dp;
 }
 
-/* The region's queue, under the node pressed, its development policy over its projects. */
-#tree-queued {
+/* The region's queue, under the node pressed, its development policy over its projects; and a station's
+   share of ships' upgrades. */
+#tree-queued, #tree-share-here, #tree-share-set {
 	margin-top: 16dp;
 	border-top: 1dp #45475a; /* Subtle, surface1 */
 }
 
-#tree-limit button {
+#tree-limit button, #share-less, #share-more {
 	float: right;
 }
 

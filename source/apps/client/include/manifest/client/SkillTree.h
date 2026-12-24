@@ -125,7 +125,7 @@ struct TreeNeed
 	bool operator==(const TreeNeed &) const = default;
 };
 
-// Goods a region's project takes: the totes it holds and those it needs.
+// Goods a region's project or a station's upgrade takes: the totes held for it and those it needs.
 struct TreeGood
 {
 	std::string itemId;
@@ -161,6 +161,10 @@ struct TreeDetail
 	std::int64_t share{0};
 	int shareBps{0};
 	std::int64_t undiscounted{0};
+
+	// One company's part of a station's storage (kSpaceStat), as now and next are the whole.
+	double nowEach{0.0};
+	double nextEach{0.0};
 	std::vector<std::string> refusals;
 	bool buyable{false};
 
@@ -187,6 +191,12 @@ inline constexpr std::string_view kTanksStat = "tanks";
 inline constexpr std::string_view kOxygenStat = "oxygen";
 inline constexpr std::string_view kRecyclerStat = "recycler";
 
+// And a station's upgrade: its operator's share of a ship's upgrade and what is taken off its price, in
+// percent, and the totes its market stores for sale.
+inline constexpr std::string_view kShareStat = "share";
+inline constexpr std::string_view kDiscountStat = "discount";
+inline constexpr std::string_view kSpaceStat = "space";
+
 // A project of a region's queue: what it gives, by its item's ID, at which of its ranks, 0 for an item
 // of one; its phase, Manifest.World.ProjectPhase's name; the totes it holds of those it needs; the
 // percent of its work done; and whether it can be taken out of the queue.
@@ -208,22 +218,47 @@ struct TreeProject
 // The kinds of tree (TreeScreen::kind).
 inline constexpr std::string_view kShipTrees = "ships";
 inline constexpr std::string_view kRegionTrees = "regions";
+inline constexpr std::string_view kStationTrees = "stations";
 
-// A ship or a region whose tree can be shown.
+// Why a station's tree can be shown (TreeSubject::mark): the player operates it, or only has a ship
+// there.
+inline constexpr std::string_view kOperatedMark = "operated";
+inline constexpr std::string_view kDockedMark = "docked";
+
+// A ship, a region or a station whose tree can be shown.
 struct TreeSubject
 {
 	std::string id;
 	std::string name;
 	bool chosen{false};
+	std::string mark{};
 
 	bool operator==(const TreeSubject &) const = default;
+};
+
+// The control that posts a station's share of ships' upgrades (World::Fees::upgradeShareBps): the share
+// shown in basis points, and in steps of the tuning's above the least, of so many to the most; and for
+// one upgrade, the first of the game mode's skills sold for a ship, what its buyer would pay and the
+// operator get.
+struct ShareRow
+{
+	int bps{0};
+	int step{0};
+	int steps{0};
+	std::string upgradeId;
+	std::int64_t price{0};
+	std::int64_t share{0};
+
+	bool operator==(const ShareRow &) const = default;
 };
 
 // The skill trees' window: the trees of its kind, and the one chosen. A region's is known, with its
 // treasury and queue, to its governor alone; of another's the window says what any player may see. Its
 // tendering is whether its development policy has its queue's goods tendered for: "on", "off", or why
 // the project gathering its goods waits, Manifest.World.DevelopmentWait's name; with the spending limit
-// as the player has it, and whether a policy that is on has another.
+// as the player has it, and whether a policy that is on has another. A station's says whether the
+// player operates it, whether it sells ships' upgrades and its operator's share of them, as the
+// operator has it on the screen, with changes not applied yet when edited.
 struct TreeScreen
 {
 	std::string kind;
@@ -235,6 +270,10 @@ struct TreeScreen
 	std::int64_t spendingLimit{0};
 	bool limitEdited{false};
 	std::vector<TreeProject> queue;
+	bool operated{false};
+	bool sells{false};
+	ShareRow share{};
+	bool shareEdited{false};
 	std::vector<TreeNode> nodes;
 	std::vector<TreeLink> links;
 	int columns{0};
@@ -254,16 +293,17 @@ struct TreeScreen
 	bool operator==(const TreeScreen &) const = default;
 };
 
-// The ship systems of the game mode, in its order, placed.
-struct ShipTree
+// The game mode's systems for a ship, or its upgrades for a station, in its order, placed.
+struct SystemTree
 {
 	std::vector<const Core::SkillNode *> skills;
 	TreeLayout layout;
 };
 
-ShipTree MakeShipTree(const Content::ContentSet &content);
+SystemTree MakeShipTree(const Content::ContentSet &content);
+SystemTree MakeStationTree(const Content::ContentSet &content);
 
-// The offer of the skill a company's ship buys its tiers by, null for one none sells.
+// The offer a ship's or a station's tiers of the skill are bought by, null for one none sells.
 const Content::OfferDefinition *OfferOf(const Content::ContentSet &content, std::string_view skillId);
 
 // The tier of the skill among those fitted, 0 for none.
@@ -278,22 +318,6 @@ Company::UpgradeCharge ChargeAt(
     const Query::Snapshot &snapshot, const Content::ContentSet &content, std::string_view venueId,
     const Content::OfferDefinition &offer);
 
-// The control that posts a station's share of ships' upgrades (World::Fees::upgradeShareBps): the share
-// shown in basis points, and in steps of the tuning's above the least, of so many to the most; and for
-// one upgrade, the first of the game mode's skills sold for a ship, what its buyer would pay and the
-// operator get.
-struct ShareRow
-{
-	int bps{0};
-	int step{0};
-	int steps{0};
-	std::string upgradeId;
-	std::int64_t price{0};
-	std::int64_t share{0};
-
-	bool operator==(const ShareRow &) const = default;
-};
-
 ShareRow MakeShare(
     const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps);
 
@@ -301,8 +325,16 @@ ShareRow MakeShare(
 // bought, or is sold, for an ID it has not. A tier is priced and refused here as Company::Upgrade
 // would, at the station the ship is docked at.
 void ShowShipTree(
-    TreeScreen &screen, const ShipTree &tree, const Content::ContentSet &content,
+    TreeScreen &screen, const SystemTree &tree, const Content::ContentSet &content,
     const Query::Snapshot &snapshot, const Query::ShipView &ship, std::string_view nodeId);
+
+// The tree of the venue's station on the screen, with its share of ships' upgrades, the node of the ID
+// in detail. For its operator, with the goods the next tier takes, refused as Company::UpgradeStation
+// would refuse it; for any other, what the station has.
+void ShowStationTree(
+    TreeScreen &screen, const SystemTree &tree, const Content::ContentSet &content,
+    const Query::Snapshot &snapshot, const std::string &venueId, bool operated,
+    std::string_view nodeId);
 
 // What the tuning's projects give a region, each item once, placed: a skill, by its projects a rank; a
 // facility, its ID Facility and its kind; or what else a project gives, by the project's ID.

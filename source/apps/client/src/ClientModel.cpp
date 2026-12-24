@@ -800,7 +800,8 @@ void RegisterTypes()
 		RegisterType<TreeSubject>("Manifest.Client.TreeSubject")
 		    .Field<&TreeSubject::id>("id", kSaved)
 		    .Field<&TreeSubject::name>("name", kSaved)
-		    .Field<&TreeSubject::chosen>("chosen", kSaved);
+		    .Field<&TreeSubject::chosen>("chosen", kSaved)
+		    .Field<&TreeSubject::mark>("mark", kSaved);
 		RegisterType<TreeNode>("Manifest.Client.TreeNode")
 		    .Field<&TreeNode::id>("id", kSaved)
 		    .Field<&TreeNode::name>("name", kSaved)
@@ -864,6 +865,8 @@ void RegisterTypes()
 		    .Field<&TreeDetail::share>("share", kSaved)
 		    .Field<&TreeDetail::shareBps>("shareBps", kSaved)
 		    .Field<&TreeDetail::undiscounted>("undiscounted", kSaved)
+		    .Field<&TreeDetail::nowEach>("nowEach", kSaved)
+		    .Field<&TreeDetail::nextEach>("nextEach", kSaved)
 		    .Field<&TreeDetail::refusals>("refusals", kSaved)
 		    .Field<&TreeDetail::buyable>("buyable", kSaved)
 		    .Field<&TreeDetail::projectId>("projectId", kSaved)
@@ -884,6 +887,10 @@ void RegisterTypes()
 		    .Field<&TreeScreen::spendingLimit>("spendingLimit", kSaved)
 		    .Field<&TreeScreen::limitEdited>("limitEdited", kSaved)
 		    .Field<&TreeScreen::queue>("queue", kSaved)
+		    .Field<&TreeScreen::operated>("operated", kSaved)
+		    .Field<&TreeScreen::sells>("sells", kSaved)
+		    .Field<&TreeScreen::share>("share", kSaved)
+		    .Field<&TreeScreen::shareEdited>("shareEdited", kSaved)
 		    .Field<&TreeScreen::nodes>("nodes", kSaved)
 		    .Field<&TreeScreen::links>("links", kSaved)
 		    .Field<&TreeScreen::columns>("columns", kSaved)
@@ -1046,6 +1053,8 @@ void ClientModel::MakeTrees()
 	m_trees.kind = m_treeKind;
 	if (m_treeKind == kRegionTrees)
 		MakeRegionTrees(*pContent);
+	else if (m_treeKind == kStationTrees)
+		MakeStationTrees(*pContent);
 	else
 		MakeShipTrees(*pContent);
 
@@ -1066,6 +1075,59 @@ void ClientModel::MakeShipTrees(const Content::ContentSet &content)
 	if (!m_shipTree)
 		m_shipTree = MakeShipTree(content);
 	ShowShipTree(m_trees, *m_shipTree, content, m_snapshot, *pShip, m_treeNode);
+}
+
+
+void ClientModel::MakeStationTrees(const Content::ContentSet &content)
+{
+	m_trees.subjects = TreeStations(content);
+	const auto chosen = std::ranges::find(m_trees.subjects, true, &TreeSubject::chosen);
+	if (chosen == m_trees.subjects.end())
+		return;
+	m_trees.subjectId = chosen->id;
+	if (!m_stationTree)
+		m_stationTree = MakeStationTree(content);
+	ShowStationTree(
+	    m_trees, *m_stationTree, content, m_snapshot, chosen->id, chosen->mark == kOperatedMark,
+	    m_treeNode);
+
+	// What its operator is changing, as the stations screen has it.
+	if (const auto row = std::ranges::find(m_screen.venues, chosen->id, &VenueRow::venueId);
+	    row != m_screen.venues.end())
+	{
+		m_trees.share = row->share;
+		m_trees.shareEdited = row->edited;
+	}
+}
+
+
+std::vector<TreeSubject> ClientModel::TreeStations(const Content::ContentSet &content) const
+{
+	std::vector<TreeSubject> stations;
+	const auto add = [&stations](const std::string &venueId, std::string_view mark)
+	{
+		if (std::ranges::find(stations, venueId, &TreeSubject::id) == stations.end())
+			stations.push_back({venueId, venueId, false, std::string{mark}});
+	};
+
+	// The gates they operate are among them.
+	for (const std::string &id : m_snapshot.operated)
+		if (Content::FindVenue(content, id) != nullptr)
+			add(id, kOperatedMark);
+	if (!m_snapshot.companies.empty())
+		for (const Query::ShipView &ship : m_snapshot.companies.front().ships)
+			if (!ship.dockedAt.empty())
+				add(ship.dockedAt, kDockedMark);
+	if (m_sortKey)
+		std::ranges::stable_sort(
+		    stations, {}, [this](const TreeSubject &station)
+		    { return std::pair{station.mark != kOperatedMark, m_sortKey(station.id)}; });
+	auto chosen = std::ranges::find(stations, m_treeStation, &TreeSubject::id);
+	if (chosen == stations.end())
+		chosen = stations.begin();
+	if (chosen != stations.end())
+		chosen->chosen = true;
+	return stations;
 }
 
 
@@ -1156,6 +1218,24 @@ Receipt ClientModel::FitSystem(std::string_view skillId)
 	        pShip->shipId, pOffer->offerId,
 	        static_cast<std::uint32_t>(TierOf(pShip->systems, skillId)) + 1,
 	        ChargeAt(m_snapshot, *pContent, pShip->dockedAt, *pOffer).price});
+}
+
+
+Receipt ClientModel::FitStation(std::string_view skillId)
+{
+	const Content::ContentSet *pContent = Loaded();
+	if (pContent == nullptr)
+		return Refuse(Result::UnknownTarget);
+	const std::vector<TreeSubject> stations = TreeStations(*pContent);
+	const auto station = std::ranges::find(stations, true, &TreeSubject::chosen);
+	const Content::OfferDefinition *pOffer = OfferOf(*pContent, skillId);
+	if (station == stations.end() || pOffer == nullptr)
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Company::kUpgradeStation, Company::kVersion,
+	    Company::UpgradeStation{
+	        station->id, pOffer->offerId,
+	        static_cast<std::uint32_t>(TierOf(UpgradesOf(m_snapshot, station->id), skillId)) + 1});
 }
 
 
@@ -3091,7 +3171,12 @@ void ClientModel::AdjustVenue(const std::string &venueId, std::string_view setti
 void ClientModel::SetShare(const std::string &venueId, std::int64_t step)
 {
 	const Content::ContentSet *pContent = Loaded();
-	std::pair<World::Fees, World::Terms> *pDraft = pContent != nullptr ? VenueDraft(venueId) : nullptr;
+	const auto row = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
+
+	// A slider says so too when it is the screen that moves it.
+	if (pContent == nullptr || row == m_screen.venues.end() || row->share.step == step)
+		return;
+	std::pair<World::Fees, World::Terms> *pDraft = VenueDraft(venueId);
 	if (pDraft == nullptr)
 		return;
 	const Content::StationTuning &tuning = pContent->tuning.stations;

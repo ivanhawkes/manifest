@@ -370,6 +370,45 @@ const World::Fees *FeesAt(const Query::Snapshot &snapshot, std::string_view venu
 }
 
 
+// What a node shows of its skill whoever has it fitted: its words, its tier of those on sale, and what
+// it needs first.
+TreeDetail DescribeSkill(
+    const Core::SkillNode &skill, const Content::ContentSet &content,
+    std::span<const World::Fitting> fitted, const Content::OfferDefinition *pOffer)
+{
+	TreeDetail detail;
+	detail.id = skill.skillId;
+	detail.name = skill.displayName;
+	detail.about = skill.description;
+	detail.rank = TierOf(fitted, skill.skillId);
+	detail.ranks = pOffer != nullptr ? pOffer->maxTier : skill.maxTiers;
+	detail.offered = pOffer != nullptr;
+	for (const Core::Prerequisite &need : skill.requiredSkills)
+	{
+		const Core::SkillNode *pNeeded = Content::FindSkill(content, need.nodeId);
+		detail.needs.push_back(
+		    {need.nodeId, pNeeded != nullptr ? pNeeded->displayName : need.nodeId, need.requiredTier,
+		     TierOf(fitted, need.nodeId) >= need.requiredTier});
+	}
+	return detail;
+}
+
+
+bool Prepared(const TreeDetail &detail)
+{
+	return std::ranges::all_of(detail.needs, &TreeNeed::met);
+}
+
+
+// The node's state, once whether its next tier can be bought is known.
+void SetState(TreeDetail &detail)
+{
+	detail.state = StateOf(
+	    detail.rank, detail.ranks, detail.buyable,
+	    detail.offered && Prepared(detail) && detail.rank < detail.ranks);
+}
+
+
 // The ship's node in full.
 TreeDetail Describe(
     const Core::SkillNode &skill, const Content::ContentSet &content, const Query::Snapshot &snapshot,
@@ -377,24 +416,8 @@ TreeDetail Describe(
 {
 	const Content::OfferDefinition *pOffer = OfferOf(content, skill.skillId);
 	const Content::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
-	TreeDetail detail;
-	detail.id = skill.skillId;
-	detail.name = skill.displayName;
-	detail.about = skill.description;
-	detail.rank = TierOf(ship.systems, skill.skillId);
-	detail.ranks = pOffer != nullptr ? pOffer->maxTier : skill.maxTiers;
-	detail.offered = pOffer != nullptr;
+	TreeDetail detail = DescribeSkill(skill, content, ship.systems, pOffer);
 	const bool complete = detail.rank >= detail.ranks;
-	bool prepared = true;
-	for (const Core::Prerequisite &need : skill.requiredSkills)
-	{
-		const Core::SkillNode *pNeeded = Content::FindSkill(content, need.nodeId);
-		const bool met = TierOf(ship.systems, need.nodeId) >= need.requiredTier;
-		detail.needs.push_back(
-		    {need.nodeId, pNeeded != nullptr ? pNeeded->displayName : need.nodeId, need.requiredTier,
-		     met});
-		prepared = prepared && met;
-	}
 	if (pHull != nullptr)
 	{
 		std::tie(detail.stat, detail.now) = Measured(content, *pHull, skill, ship.systems);
@@ -432,13 +455,47 @@ TreeDetail Describe(
 		    pHull == nullptr || std::ranges::find(pHull->fitableEffects, skill.targetEffectID) ==
 		                            pHull->fitableEffects.end(),
 		    "noSlot");
-		refuse(!prepared, "needs");
+		refuse(!Prepared(detail), "needs");
 		refuse(detail.shortOf > 0, "credits");
 		detail.buyable = detail.refusals.empty();
 	}
-	detail.state =
-	    StateOf(detail.rank, detail.ranks, detail.buyable, detail.offered && prepared && !complete);
+	SetState(detail);
 	return detail;
+}
+
+
+// What the station's upgrade gives, at the tier it has and, for one with another on sale, the next.
+void Measure(
+    TreeDetail &detail, const Core::SkillNode &skill, const Content::ContentSet &content, int shareBps)
+{
+	const Core::EffectDefinition *pEffect = Core::EffectCatalogue::Default().Find(skill.targetEffectID);
+	const auto percent = [](int bps)
+	{ return static_cast<double>(bps) * kFullPercent / static_cast<double>(Core::kWholeBps); };
+	const Content::MarketTuning &market = content.tuning.market;
+	const auto space = [](std::uint64_t totes, int tier)
+	{ return static_cast<double>(totes) * (1 + tier); };
+	switch (pEffect->modifiers.front().stat)
+	{
+		case Core::EffectStat::YardFitSlots:
+			detail.stat = kShareStat;
+			detail.now = percent(shareBps);
+			break;
+		case Core::EffectStat::YardRefitSlots:
+			detail.stat = kDiscountStat;
+			detail.now = percent(content.tuning.stations.refitDiscountBps);
+			break;
+		case Core::EffectStat::YardWarehouses:
+			detail.stat = kSpaceStat;
+			detail.now = space(market.consignmentMarketTotes, detail.rank);
+			detail.nowEach = space(market.consignmentCompanyTotes, detail.rank);
+			if (detail.offered && detail.rank < detail.ranks)
+			{
+				detail.next = space(market.consignmentMarketTotes, detail.rank + 1);
+				detail.nextEach = space(market.consignmentCompanyTotes, detail.rank + 1);
+			}
+			break;
+		default: break;
+	}
 }
 
 
@@ -455,6 +512,59 @@ void Choose(TreeScreen &screen, std::vector<TreeDetail> details, std::string_vie
 		return;
 	screen.nodes[static_cast<std::size_t>(chosen - details.begin())].chosen = true;
 	screen.detail = std::move(*chosen);
+}
+
+
+// The nodes of the systems, a detail for each, and the one of the ID in full.
+void ShowSystems(
+    TreeScreen &screen, const TreeLayout &layout, std::vector<TreeDetail> details,
+    std::string_view nodeId)
+{
+	for (const TreeDetail &detail : details)
+	{
+		TreeNode &node = screen.nodes.emplace_back();
+		node.id = detail.id;
+		node.name = detail.name;
+		node.state = detail.state;
+		node.rank = detail.rank;
+		node.ranks = detail.ranks;
+		node.pips = Pips(detail.rank, detail.ranks);
+		node.offered = detail.offered;
+		if (detail.state != kTreeLocked)
+		{
+			node.cost = detail.cost;
+			node.poor = detail.shortOf > 0;
+		}
+	}
+	std::vector<bool> lit;
+	for (const TreeConnector &connector : layout.connectors)
+	{
+		const std::vector<TreeNeed> &needs = details[connector.to].needs;
+		lit.push_back(std::ranges::find(needs, details[connector.from].id, &TreeNeed::id)->met);
+	}
+	Lay(screen, layout, lit);
+	Choose(screen, std::move(details), nodeId);
+}
+
+
+// The game mode's skills of an effect of the domain, placed.
+SystemTree MakeSystemTree(const Content::ContentSet &content, Core::EffectDomain domain)
+{
+	SystemTree tree;
+	std::vector<TreeItem> items;
+	for (const Core::SkillNode &skill : content.gameMode.skills)
+	{
+		const Core::EffectDefinition *pEffect =
+		    Core::EffectCatalogue::Default().Find(skill.targetEffectID);
+		if (skill.nodeType != Core::NodeType::Skill || pEffect == nullptr || pEffect->domain != domain)
+			continue;
+		tree.skills.push_back(&skill);
+		TreeItem &item = items.emplace_back(TreeItem{skill.skillId, {}});
+		for (const Core::Prerequisite &need : skill.requiredSkills)
+			item.needs.push_back({need.nodeId});
+	}
+	tree.layout = PlaceTree(items);
+	return tree;
 }
 
 
@@ -714,24 +824,15 @@ TreeLayout PlaceTree(std::span<const TreeItem> items)
 }
 
 
-ShipTree MakeShipTree(const Content::ContentSet &content)
+SystemTree MakeShipTree(const Content::ContentSet &content)
 {
-	ShipTree tree;
-	std::vector<TreeItem> items;
-	for (const Core::SkillNode &skill : content.gameMode.skills)
-	{
-		const Core::EffectDefinition *pEffect =
-		    Core::EffectCatalogue::Default().Find(skill.targetEffectID);
-		if (skill.nodeType != Core::NodeType::Skill || pEffect == nullptr ||
-		    pEffect->domain != Core::EffectDomain::Ship)
-			continue;
-		tree.skills.push_back(&skill);
-		TreeItem &item = items.emplace_back(TreeItem{skill.skillId, {}});
-		for (const Core::Prerequisite &need : skill.requiredSkills)
-			item.needs.push_back({need.nodeId});
-	}
-	tree.layout = PlaceTree(items);
-	return tree;
+	return MakeSystemTree(content, Core::EffectDomain::Ship);
+}
+
+
+SystemTree MakeStationTree(const Content::ContentSet &content)
+{
+	return MakeSystemTree(content, Core::EffectDomain::Yard);
 }
 
 
@@ -794,36 +895,56 @@ ShareRow MakeShare(
 
 
 void ShowShipTree(
-    TreeScreen &screen, const ShipTree &tree, const Content::ContentSet &content,
+    TreeScreen &screen, const SystemTree &tree, const Content::ContentSet &content,
     const Query::Snapshot &snapshot, const Query::ShipView &ship, std::string_view nodeId)
 {
 	std::vector<TreeDetail> details;
 	for (const Core::SkillNode *pSkill : tree.skills)
-	{
-		const TreeDetail &detail = details.emplace_back(Describe(*pSkill, content, snapshot, ship));
-		TreeNode &node = screen.nodes.emplace_back();
-		node.id = detail.id;
-		node.name = detail.name;
-		node.state = detail.state;
-		node.rank = detail.rank;
-		node.ranks = detail.ranks;
-		node.pips = Pips(detail.rank, detail.ranks);
-		node.offered = detail.offered;
-		if (detail.state != kTreeLocked)
-		{
-			node.cost = detail.cost;
-			node.poor = detail.shortOf > 0;
-		}
-	}
-	std::vector<bool> lit;
-	for (const TreeConnector &connector : tree.layout.connectors)
-	{
-		const std::vector<TreeNeed> &needs = details[connector.to].needs;
-		lit.push_back(std::ranges::find(needs, details[connector.from].id, &TreeNeed::id)->met);
-	}
-	Lay(screen, tree.layout, lit);
+		details.push_back(Describe(*pSkill, content, snapshot, ship));
+	ShowSystems(screen, tree.layout, std::move(details), nodeId);
+}
 
-	Choose(screen, std::move(details), nodeId);
+
+void ShowStationTree(
+    TreeScreen &screen, const SystemTree &tree, const Content::ContentSet &content,
+    const Query::Snapshot &snapshot, const std::string &venueId, bool operated, std::string_view nodeId)
+{
+	const std::span<const World::Fitting> upgrades = UpgradesOf(snapshot, venueId);
+	const World::Fees *pFees = FeesAt(snapshot, venueId);
+	const int shareBps =
+	    pFees != nullptr ? pFees->upgradeShareBps : content.tuning.stations.operatorShareBps;
+	screen.operated = operated;
+	screen.sells = World::Added(content, upgrades, Core::EffectStat::YardFitSlots) > 0.0;
+	screen.share = MakeShare(content, upgrades, shareBps);
+	std::vector<TreeDetail> details;
+	for (const Core::SkillNode *pSkill : tree.skills)
+	{
+		const Content::OfferDefinition *pOffer = OfferOf(content, pSkill->skillId);
+		TreeDetail &detail = details.emplace_back(DescribeSkill(*pSkill, content, upgrades, pOffer));
+		Measure(detail, *pSkill, content, shareBps);
+		if (pOffer != nullptr && detail.rank < detail.ranks && operated)
+		{
+			// In the order the command checks them (docs/stations.md, "Station upgrades"), but all of
+			// them.
+			for (const Content::ItemTotes &good : pOffer->goods)
+			{
+				const World::Holding *pHeld =
+				    World::Find(snapshot.companies.front().holdings, venueId, good.itemId);
+				detail.goods.push_back(
+				    {good.itemId, pHeld != nullptr ? pHeld->available : 0, good.totes});
+			}
+			if (!Prepared(detail))
+				detail.refusals.emplace_back("stationNeeds");
+			if (std::ranges::any_of(
+			        detail.goods, [](const TreeGood &good) { return good.held < good.totes; }))
+				detail.refusals.emplace_back("goods");
+			detail.buyable = detail.refusals.empty();
+		}
+		else if (pOffer != nullptr && detail.rank < detail.ranks)
+			detail.refusals.emplace_back("notOperator");
+		SetState(detail);
+	}
+	ShowSystems(screen, tree.layout, std::move(details), nodeId);
 }
 
 

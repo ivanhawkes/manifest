@@ -405,7 +405,7 @@ Each is in the [activity log](persistence.md#the-activity-log): `operation-award
 
 ### Station upgrades
 
-A station has upgrades as a ship has systems ([L115](kanban/02-in-progress/corporate-power/p1-ft-l115-station-upgrades.md),
+A station has upgrades as a ship has systems ([L115](kanban/03-done/corporate-power/p1-ft-l115-station-upgrades.md),
 [D-206](decision-ledger.md#d-206)): the tiers of the [shipyards' skills](tech-tree.md#yards-lanes-claims-and-habitats)
 it holds, a `World::Systems` on its venue's market, none for a station with none. They stay with the station,
 whoever operates it. A scenario's venue authors those it starts with (`upgrades`): every highport has Outfitting

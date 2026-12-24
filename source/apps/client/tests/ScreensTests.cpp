@@ -2645,3 +2645,93 @@ TEST_CASE("The regions' trees queue and cancel for a governor, and keep another'
 	CHECK(text("trees-credits").find("Credits") != std::string::npos);
 	CHECK(ui.Problems() == 0);
 }
+
+
+TEST_CASE("The stations' window says what a station has, and its operator sets their share there")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui, &files);
+	game.Attach(world);
+	const auto frame = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	const auto text = [&](std::string_view element)
+	{ return ui.ElementText(game.Document(ClientGame::kTrees), element); };
+	const auto press = [&](const char *pButton)
+	{
+		REQUIRE(game.Press(pButton));
+		frame();
+		return text("status");
+	};
+	press("provision");
+	game.Show(ClientGame::kTrees);
+	frame();
+	press("trees-stations");
+	press("node-SkillYardRefitDocks");
+	CHECK(text("tree-name") == "Refit Docks");
+	CHECK(text("tree-of-0").find("(docked here)") != std::string::npos);
+	CHECK(text("tree-share-here").find("20.0%") != std::string::npos);
+	CHECK_FALSE(game.Press("tree-fit"));
+	CHECK_FALSE(game.Press("share-less"));
+
+	// Fixture state: the player directs the venue's operator.
+	world.Registry()
+	    .get<Manifest::World::Organisation>(Manifest::Host::HostedServices(*session).identities.Require(
+	        Manifest::World::Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	    .principalId = game.Model()->Principal();
+	game.Model()->ChooseTree("VenueKaupangr");
+	frame();
+	CHECK(text("share-now") == "20.0");
+	CHECK(text("share-example").find("5,400") != std::string::npos);
+	CHECK_FALSE(game.Press("share-apply"));
+	press("share-less");
+	CHECK(text("share-now") == "19.9");
+	press("share-more");
+	CHECK(text("share-now") == "20.0");
+
+	// Slid to its least, on either screen, and applied.
+	const auto slide = [&](const char *pSlider, const char *pStep)
+	{
+		Rml::Element *pElement = ui.Context().GetRootElement()->GetElementById(pSlider);
+		REQUIRE(pElement != nullptr);
+		pElement->SetAttribute("value", pStep);
+		frame();
+		frame();
+	};
+	slide("share-slider", "0");
+	CHECK(text("share-now") == "5.0");
+	CHECK(text("share-example").find("22,950") != std::string::npos);
+	CHECK(press("share-apply") == "Done.");
+	CHECK_FALSE(game.Press("share-apply"));
+	CHECK(text("share-now") == "5.0");
+	std::size_t row = 0;
+	while (game.Model()->View().venues[row].venueId != "VenueKaupangr")
+		++row;
+	slide(("share-slider-" + std::to_string(row)).c_str(), "300");
+	CHECK(text("share-now") == "35.0");
+	for (const std::string_view language : {"en", "fr", "de", "ja"})
+	{
+		CAPTURE(language);
+		ui.SetLanguage(language);
+		for (const Manifest::Client::TreeNode &node : std::vector{game.Model()->Trees().nodes})
+		{
+			CAPTURE(node.id);
+			CHECK(ui.Strings().Find("manifest.trees.name." + node.id));
+			CHECK(ui.Strings().Find("manifest.trees.about." + node.id));
+			press(("node-" + node.id).c_str());
+		}
+		const bool comma = language == "fr" || language == "de";
+		CHECK(text("share-now") == (comma ? "35,0" : "35.0"));
+		CHECK(ui.Problems() == 0);
+	}
+}

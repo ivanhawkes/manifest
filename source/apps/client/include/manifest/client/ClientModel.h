@@ -902,17 +902,21 @@ class ClientModel
 		return m_trees;
 	}
 
-	// The trees shown, kShipTrees until others are asked for, or kRegionTrees: a region's, the first
-	// the player governs until one is chosen.
+	// The trees shown, kShipTrees until others are asked for, kRegionTrees: a region's, the first the
+	// player governs until one is chosen, or kStationTrees: a station's, the first they operate, or
+	// else have a ship docked at.
 	void ShowTreesOf(std::string kind)
 	{
 		m_treeKind = std::move(kind);
 	}
 
-	// The ship, or the region, of the trees shown.
+	// The ship, the region or the station of the trees shown.
 	void ChooseTree(std::string id)
 	{
-		(m_treeKind == kRegionTrees ? m_treeRegion : m_treeShip) = std::move(id);
+		if (m_treeKind == kStationTrees)
+			m_treeStation = std::move(id);
+		else
+			(m_treeKind == kRegionTrees ? m_treeRegion : m_treeShip) = std::move(id);
 	}
 
 	void ChooseNode(std::string nodeId)
@@ -923,6 +927,9 @@ class ClientModel
 	// The next tier of the skill bought for the ship chosen, by the offer that sells it
 	// (Company::Upgrade): UnknownTarget for a skill none sells.
 	Command::Receipt FitSystem(std::string_view skillId);
+
+	// The next tier of the skill bought for the station chosen (Company::UpgradeStation).
+	Command::Receipt FitStation(std::string_view skillId);
 
 	// The project put at the back of the queue of the region chosen, or taken out of it
 	// (Procurement::Queue and CancelProject).
@@ -1388,6 +1395,12 @@ class ClientModel
 	void MakeShipTrees(const Content::ContentSet &content);
 	void MakeRegionTrees(const Content::ContentSet &content);
 
+	void MakeStationTrees(const Content::ContentSet &content);
+
+	// The stations the player operates, then the others their ships are docked at, the one shown
+	// chosen.
+	std::vector<TreeSubject> TreeStations(const Content::ContentSet &content) const;
+
 	// The ship whose tree is shown, null for a company with none, and the region, null for no regions.
 	const Query::ShipView *TreeShip() const;
 	const Query::RegionView *TreeRegion() const;
@@ -1494,8 +1507,10 @@ class ClientModel
 	std::string m_treeKind{kShipTrees};
 	std::string m_treeShip;
 	std::string m_treeRegion;
+	std::string m_treeStation;
 	std::string m_treeNode;
-	std::optional<ShipTree> m_shipTree;
+	std::optional<SystemTree> m_shipTree;
+	std::optional<SystemTree> m_stationTree;
 	std::map<bool, RegionTree> m_regionTrees;
 	TreeScreen m_trees;
 	Query::TripQuotes m_quotes;

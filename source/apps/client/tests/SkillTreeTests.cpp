@@ -42,6 +42,10 @@ constexpr const char *kAlgae = "SkillShipAlgaeRecycler";
 constexpr const char *kEast = "RegionGlaukosEast";
 constexpr const char *kSmelting = "SkillSmelting";
 constexpr const char *kRemediation = "FacilityRemediation";
+constexpr const char *kHome = "VenueKaupangr";
+constexpr const char *kLines = "SkillYardOutfitting";
+constexpr const char *kRefit = "SkillYardRefitDocks";
+constexpr const char *kStores = "SkillYardWarehousing";
 
 
 TreeNode NodeOf(const ClientModel &model, std::string_view id)
@@ -327,6 +331,119 @@ TEST_CASE("Over a server the ships' tree is the scenario's, and buys as it does 
 	REQUIRE(until([&] { return !model.Waiting(); }));
 	CHECK(model.LastResult() == Result::Succeeded);
 	CHECK(until([&] { return NodeOf(model, kLife).rank == 1; }));
+}
+
+
+// The stations' tree over a trading world: what the station a ship is docked at has, then, once the
+// player operates it, what it could, for goods in its warehouse, and its share of ships' upgrades.
+TEST_CASE("The stations' tree shows any docked there what it has, and buys for its operator alone")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	const Manifest::Host::Services services = Manifest::Host::HostedServices(*session);
+	entt::registry &registry = world.Registry();
+	ClientModel model{world, services};
+	const auto answer = [&](const Receipt &receipt)
+	{
+		REQUIRE(receipt.status == Receipt::Status::Queued);
+		world.Step();
+		model.Refresh();
+		REQUIRE(model.LastResult());
+		return *model.LastResult();
+	};
+	const auto choose = [&](const char *pNode) -> const TreeDetail &
+	{
+		model.ChooseNode(pNode);
+		model.Refresh();
+		REQUIRE(model.Trees().detail.id == pNode);
+		return model.Trees().detail;
+	};
+	const auto entity = [&](Manifest::World::Kind kind, const std::string &id)
+	{ return services.identities.Require(kind, id); };
+	using Refusals = std::vector<std::string>;
+	using Manifest::World::Kind;
+
+	const Manifest::Client::SystemTree tree =
+	    Manifest::Client::MakeStationTree(services.fleet.Content());
+	CHECK(tree.skills.size() == 5);
+	CheckPlaced(tree.layout);
+
+	REQUIRE(answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
+	model.WatchTrees(true);
+	model.ShowTreesOf(std::string{Manifest::Client::kStationTrees});
+	model.Refresh();
+	REQUIRE(model.Trees().subjects.size() == 1);
+	CHECK(model.Trees().subjects.front().id == kHome);
+	CHECK(model.Trees().subjects.front().mark == Manifest::Client::kDockedMark);
+	CHECK_FALSE(model.Trees().operated);
+	CHECK(model.Trees().sells);
+	CHECK(model.Trees().share.bps == 2'000);
+	CHECK(NodeOf(model, kLines).state == "complete");
+	CHECK(choose(kLines).now == 20.0);
+	CHECK(choose(kRefit).refusals == Refusals{"notOperator"});
+	CHECK(choose(kRefit).goods.empty());
+	CHECK(answer(model.FitStation(kRefit)) == Result::NotAuthorised);
+	model.SetShare(kHome, 0);
+	model.Refresh();
+	CHECK(model.Trees().share.bps == 2'000);
+
+	// Fixture state: the player directs the Port Authority, which runs four of its stations.
+	registry
+	    .get<Manifest::World::Organisation>(entity(Kind::Organisation, "OrganisationAlbaPortAuthority"))
+	    .principalId = "Ada";
+	model.Refresh();
+	REQUIRE(model.Trees().subjects.size() == 4);
+	CHECK(
+	    std::ranges::count(
+	        model.Trees().subjects, Manifest::Client::kOperatedMark,
+	        &Manifest::Client::TreeSubject::mark) == 4);
+	model.ChooseTree(kHome);
+	model.Refresh();
+	CHECK(model.Trees().subjectId == kHome);
+	CHECK(model.Trees().operated);
+
+	// Short of its goods, held some and held all; one no offer sells says only that.
+	auto &holdings =
+	    registry.get<Manifest::World::Stock>(entity(Kind::Company, model.View().companyId)).holdings;
+	CHECK(choose(kRefit).refusals == Refusals{"goods"});
+	holdings = {
+	    {kHome, "ItemMachinery", 20, 0}, {kHome, "ItemRobots", 5, 0}, {kHome, "ItemSteel", 29, 0}};
+	CHECK(choose(kRefit).refusals == Refusals{"goods"});
+	const auto &goods = choose(kRefit).goods;
+	const auto steel = std::ranges::find(goods, "ItemSteel", &Manifest::Client::TreeGood::itemId);
+	REQUIRE(steel != goods.end());
+	CHECK(steel->held == 29);
+	CHECK(steel->totes == 30);
+	CHECK(answer(model.FitStation(kRefit)) == Result::InsufficientStock);
+	holdings.back().available = 30;
+	CHECK(choose(kRefit).buyable);
+	CHECK(NodeOf(model, kRefit).state == "open");
+	CHECK(answer(model.FitStation(kRefit)) == Result::Succeeded);
+	CHECK(NodeOf(model, kRefit).state == "complete");
+	CHECK(holdings.empty());
+	CHECK_FALSE(choose("SkillYardModularHulls").offered);
+	CHECK(choose("SkillYardModularHulls").refusals.empty());
+	CHECK(choose(kStores).now == 2'000.0);
+	CHECK(choose(kStores).next == 4'000.0);
+	CHECK(choose(kStores).nowEach == 200.0);
+	CHECK(choose(kStores).nextEach == 400.0);
+
+	// The share, changed on the screen, at the refit docks' lower price, and posted.
+	model.AdjustVenue(kHome, "share", -1);
+	model.Refresh();
+	CHECK(model.Trees().share.bps == 1'990);
+	CHECK(model.Trees().shareEdited);
+	CHECK(model.Trees().share.price == 24'276);
+	CHECK(answer(model.ApplyVenue(kHome)) == Result::Succeeded);
+	CHECK_FALSE(model.Trees().shareEdited);
+	CHECK(choose(kLines).now == doctest::Approx(19.9));
+
+	// Without its lines it sells nothing, and nothing can follow them.
+	registry.get<Manifest::World::Systems>(entity(Kind::Market, kHome)).fitted.clear();
+	CHECK(choose(kRefit).refusals == Refusals{"stationNeeds", "goods"});
+	CHECK(NodeOf(model, kRefit).state == "locked");
+	CHECK_FALSE(model.Trees().sells);
 }
 
 

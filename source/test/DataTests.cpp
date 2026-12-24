@@ -970,18 +970,17 @@ TEST_CASE("the_skill_tree_is_a_valid_graph")
 
 TEST_CASE("every item of the tech trees' windows has its two pictures")
 {
-	// Every item the windows draw, taken from the trees they draw; the yards', which none draws yet;
-	// and every kind of facility, a project's or not.
+	// Every item the windows draw, taken from the trees they draw, and every kind of facility, a
+	// project's or not.
 	const Manifest::Content::ContentSet &content = Load("manifest");
 	std::set<std::string> items;
-	for (const Manifest::Core::SkillNode *pSkill : Manifest::Client::MakeShipTree(content).skills)
-		items.insert(pSkill->skillId);
+	for (const Manifest::Client::SystemTree &tree :
+	     {Manifest::Client::MakeShipTree(content), Manifest::Client::MakeStationTree(content)})
+		for (const Manifest::Core::SkillNode *pSkill : tree.skills)
+			items.insert(pSkill->skillId);
 	for (const Manifest::Client::RegionItem &item :
 	     Manifest::Client::MakeRegionTree(content, true).items)
 		items.insert(item.id);
-	for (const auto &skill : content.gameMode.skills)
-		if (skill.skillId.starts_with("SkillYard"))
-			items.insert(skill.skillId);
 	for (std::size_t kind = 0; kind < Manifest::Content::kFacilityKindCount; ++kind)
 		items.insert(
 		    Manifest::Client::FacilityItem(static_cast<Manifest::Content::FacilityKind>(kind)));
