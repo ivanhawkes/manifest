@@ -104,6 +104,11 @@ day from the model's minutes since midnight (`{{screen.minutes | time}}`, 3:05 P
 in German). The model holds numbers, never their text. The game keeps no calendar, so the day is a
 count from 1 and no date is written.
 
+**The documents read again.** A language chosen reads every document again and closes the one before, which
+RmlUi 6.3 keeps, and fills, until its next update. A row it added to a list there would leave its names (`venue`,
+`j`) behind by its address, and an element made there later could show, or act on, another row. So
+`ClientGame::Present` lets the closed ones go before it changes a list (`ReleaseClosed`).
+
 **Long words.** A name is never shortened to fit. In a table, a word wider than its column goes on to the
 next line (`word-break`, in `manifest.rcss`); Japanese, which has no spaces to break at, does so everywhere,
 by a class `ClientGame` gives its documents.

@@ -2297,8 +2297,36 @@ TEST_CASE("The server picker lists the servers saved, says why it refuses, and g
 }
 
 
-// It does not count the UI's problems: RmlUi keeps the names a list's choices go by after its row is
-// gone, and warns of one that a new choice made in the same memory replaces.
+// A list that grew while a closed document was still there left its rows' names behind, for whatever
+// element was next made in their memory.
+TEST_CASE("A document closed for another language is gone before the lists it showed change")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	game.Present();
+	ui.Update(0.0);
+	for (const std::string_view language : {"de", "en"})
+	{
+		CAPTURE(language);
+		const Rml::ObserverPtr<Rml::Element> closed = ui.Context().GetDocument(0)->GetObserverPtr();
+		ui.SetLanguage(language);
+		REQUIRE(closed);
+		game.Present();
+		CHECK_FALSE(closed);
+		ui.Update(0.0);
+	}
+	CHECK(ui.Problems() == 0);
+}
+
+
+// It does not count the UI's problems: as a list shrinks, RmlUi may fill a row once more before it
+// takes it away, by where the two lie in memory, and warns of an index past the end.
 TEST_CASE("A standing route is made on the autopilot screen, and lists drawn again leave it be (L46)")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =
