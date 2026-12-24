@@ -74,6 +74,11 @@
 					<td data-attr-id="'contracts-' + i"><span data-if="ship.contracts">[[manifest.autopilot.on]]</span><span data-if="!ship.contracts">[[manifest.autopilot.off]]</span></td>
 					<td class="actions"><button data-attr-id="'contracts-turn-' + i" data-event-click="adjust(ship.shipId, 'contracts', 1)">[[manifest.autopilot.turn]]</button></td>
 				</tr>
+				<tr>
+					<td class="setting">[[manifest.autopilot.scouting]]</td>
+					<td data-attr-id="'scouting-' + i"><span data-if="ship.scouting">[[manifest.autopilot.on]]</span><span data-if="!ship.scouting">[[manifest.autopilot.off]]</span></td>
+					<td class="actions"><button data-attr-id="'scouting-turn-' + i" data-event-click="adjust(ship.shipId, 'scouting', 1)">[[manifest.autopilot.turn]]</button></td>
+				</tr>
 			</table>
 			<p class="warning" data-attr-id="'held-by-' + i" data-if="ship.heldBy != ''"><span data-if="ship.heldBy == 'NoTrade'">[[manifest.autopilot.heldBy.noTrade]]</span><span data-if="ship.heldBy == 'JourneyFailed'">[[manifest.autopilot.heldBy.journeyFailed]]</span><span data-if="ship.heldBy == 'Refused'">[[manifest.autopilot.heldBy.refused]]</span><span data-if="ship.heldBy == 'NoWay'">[[manifest.autopilot.heldBy.noWay]]</span><span data-if="ship.heldBy == 'Contraband'">[[manifest.autopilot.heldBy.contraband]]</span><span data-if="ship.heldBy == 'NoFuel'">[[manifest.autopilot.heldBy.noFuel]]</span><span data-if="ship.heldBy == 'NoAir'">[[manifest.autopilot.heldBy.noAir]]</span><span data-if="ship.heldBy == 'NoFunds'">[[manifest.autopilot.heldBy.noFunds]]</span></p>
 			<h3>[[manifest.autopilot.route]]</h3>

@@ -306,6 +306,12 @@ autopilot:
   # A ship on a standing route (L46) that has traded nothing at any of its stops waits this long at its pad
   # before another round, so that a route the prices have left costs a round of fuel and fees a day at most.
   routeIdleHours: 24
+  # When a ship whose owner lets it scout flies to a market it knows little of (L46), all best guesses: once
+  # it has found no trade for idleHours; to one with no report, or one oldReportHours old, which is every
+  # market of a star system none of its company's ships is in (market.farReportDelaySeconds); at most
+  # mostDays away, a planet's distance; not one its company scouted in the last againDays; and for no more
+  # than costShare of its company's account there and back.
+  scouting: {idleHours: 6, oldReportHours: 0.5, mostDays: 6, againDays: 10, costShare: 0.02}
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

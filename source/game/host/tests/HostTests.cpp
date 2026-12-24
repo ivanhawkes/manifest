@@ -231,7 +231,7 @@ TEST_CASE("A hosted world saves what the state inventory names, in its order, an
 	        "Manifest.World.Expedition", "Manifest.World.Operation", "Manifest.World.Freight",
 	        "Manifest.World.Warrant", "Manifest.World.Forward", "Manifest.World.Auction",
 	        "Manifest.World.Loan", "Manifest.World.Borrowing", "Manifest.World.SocialScore",
-	        "Manifest.World.Bans", "Manifest.World.StandingRoute",
+	        "Manifest.World.Bans", "Manifest.World.StandingRoute", "Manifest.World.Scouted",
 	        // What Travel::Register attaches: a ship in space.
 	        "Sim.Transform", "Sim.InFrame", "Sim.ControlledBy", "Sim.Helm", "Physics.Body",
 	        "Physics.Velocity", "Physics.OnRails", "Physics.LocalFrame", "Physics.Handling",

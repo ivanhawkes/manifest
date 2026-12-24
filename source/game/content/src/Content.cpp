@@ -1335,9 +1335,19 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    FinitePositive(handicap->lotShare) && handicap->lotShare <= 1.0,
 			    std::string{block} + "lotShare", "must be above 0 and at most 1");
 		}
+		const ScoutingTuning &scouting = tuning.autopilot.scouting;
+		for (const auto &[value, key] :
+		     {std::pair{tuning.autopilot.routeIdleHours, "autopilot.routeIdleHours"},
+		      std::pair{scouting.idleHours, "autopilot.scouting.idleHours"},
+		      std::pair{scouting.oldReportHours, "autopilot.scouting.oldReportHours"},
+		      std::pair{scouting.mostDays, "autopilot.scouting.mostDays"}})
+			checker.Require(FinitePositive(value), key, "must be above 0");
 		checker.Require(
-		    FinitePositive(tuning.autopilot.routeIdleHours), "autopilot.routeIdleHours",
-		    "must be above 0");
+		    std::isfinite(scouting.againDays) && scouting.againDays > scouting.mostDays,
+		    "autopilot.scouting.againDays", "must be above autopilot.scouting.mostDays");
+		checker.Require(
+		    FinitePositive(scouting.costShare) && scouting.costShare <= 1.0,
+		    "autopilot.scouting.costShare", "must be above 0 and at most 1");
 		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");

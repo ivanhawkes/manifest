@@ -319,6 +319,19 @@ struct HandicapTuning
 	double lotShare{0.0};
 };
 
+// When a ship whose policy scouts flies to a market it knows little of (L46), each above 0: the hours
+// its job has found no trade; the age in hours its owner's report of a market is old at; the most days
+// away one may be; the days, more than that, a market a company has scouted is left alone; and the most
+// the trip there and back may cost, a share of the company's account and at most 1.
+struct ScoutingTuning
+{
+	double idleHours{0.0};
+	double oldReportHours{0.0};
+	double mostDays{0.0};
+	double againDays{0.0};
+	double costShare{0.0};
+};
+
 // How a ship on a standing policy falls short of a diligent player (L76, D-129).
 struct AutopilotTuning
 {
@@ -348,6 +361,7 @@ struct AutopilotTuning
 
 	// The hours a ship on a standing route waits after a round of it with nothing traded, above 0.
 	double routeIdleHours{0.0};
+	ScoutingTuning scouting{};
 };
 
 // A hull's oxygen bank as designed: its tanks' type (data/ships/oxygen-tanks.yaml) and its endurance,

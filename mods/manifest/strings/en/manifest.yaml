@@ -695,6 +695,7 @@ manifest:
     thrust: "Thrust, of the cruise: more is faster and burns more fuel"
     chosen: Chosen for each trade
     contracts: Bid on tenders
+    scouting: "Scout markets it knows little of when it finds no trade"
     route: "Standing route"
     routeIntro: "Stops it flies to round and round while it trades on its own, in place of trades it chooses. It buys at most {{screen.stopSharePercent}}% of what a station offers at your price, waits at each dock, and takes no tenders. It passes a stop with nothing at your price, and after a whole round of those it waits a day."
     noStops: "No route: it chooses its own trades."

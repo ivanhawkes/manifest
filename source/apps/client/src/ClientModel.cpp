@@ -360,6 +360,7 @@ void RegisterTypes()
 		    .Field<&ShipRow::targetProfit>("targetProfit", kSaved)
 		    .Field<&ShipRow::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&ShipRow::autopilotThrust>("autopilotThrust", kSaved)
+		    .Field<&ShipRow::scouting>("scouting", kSaved)
 		    .Field<&ShipRow::edited>("edited", kSaved)
 		    .Field<&ShipRow::stops>("stops", kSaved)
 		    .Field<&ShipRow::heldBy>("heldBy", kSaved);
@@ -1604,6 +1605,7 @@ void ClientModel::MakeScreen()
 		row.targetProfit = policy.targetProfit;
 		row.lossAllowance = policy.lossAllowance;
 		row.autopilotThrust = policy.thrustBps / kBpsPerPercent;
+		row.scouting = policy.scouting;
 		std::vector<World::RouteStop> stops =
 		    ship.route ? ship.route->stops : std::vector<World::RouteStop>{};
 		bool own = true;
@@ -3324,6 +3326,8 @@ void ClientModel::AdjustAutopilot(
 		draft.enabled = !draft.enabled;
 	else if (setting == "contracts")
 		draft.contracts = !draft.contracts;
+	else if (setting == "scouting")
+		draft.scouting = !draft.scouting;
 	else if (setting == "margin")
 		draft.leastMarginBps =
 		    static_cast<std::uint32_t>(moved(draft.leastMarginBps, kBpsPerPercent, kMostMarginBps));
@@ -3357,7 +3361,7 @@ Receipt ClientModel::ApplyAutopilot(const std::string &shipId)
 	    Policy::kSet, Policy::kVersion,
 	    Policy::Set{
 	        shipId, policy.enabled, policy.targetProfit, policy.lossAllowance, policy.thrustBps,
-	        policy.contracts, policy.leastMarginBps, policy.influence},
+	        policy.contracts, policy.leastMarginBps, policy.influence, policy.scouting},
 	    receipt ? Answer::Joined : Answer::Awaited);
 	return !receipt || sent.status != Receipt::Status::Refused ? sent : *receipt;
 }

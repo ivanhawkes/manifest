@@ -772,6 +772,16 @@ std::optional<std::string> Broken(const StandingRoute &route)
 }
 
 
+std::optional<std::string> Broken(const Scouted &scouted)
+{
+	for (auto each = scouted.venues.begin(); each != scouted.venues.end(); ++each)
+		if (each->venueId.empty() ||
+		    (each != scouted.venues.begin() && std::prev(each)->venueId >= each->venueId))
+			return "a company's scouted markets are not each of one venue, in name order";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Development &development)
 {
 	if (development.limit < 0)
@@ -799,7 +809,8 @@ std::optional<std::string> Broken(const Job &job)
 		return "a job selling has no lot";
 	if (job.totes > 0 && job.itemId.empty())
 		return "a job's lot names no item";
-	if (job.phase == Phase::ToStop && (job.destinationId.empty() || job.totes != 0))
+	if ((job.phase == Phase::ToStop || job.phase == Phase::Scouting) &&
+	    (job.destinationId.empty() || job.totes != 0))
 		return "a job flying with no lot has one, or names no destination";
 	if (!std::isfinite(job.oxygenKilograms) || !std::isfinite(job.cartridgeDays) ||
 	    job.oxygenKilograms < 0.0 || job.cartridgeDays < 0.0 ||
@@ -1591,7 +1602,8 @@ void RegisterTypes()
 		    .Field<&Policy::contracts>("contracts", kSaved)
 		    .Field<&Policy::leastMarginBps>("leastMarginBps", kSaved)
 		    .Field<&Policy::influence>("influence", kSaved)
-		    .Field<&Policy::worldTrader>("worldTrader", kSaved);
+		    .Field<&Policy::worldTrader>("worldTrader", kSaved)
+		    .Field<&Policy::scouting>("scouting", kSaved);
 		RegisterType<RouteStop>("Manifest.World.RouteStop")
 		    .Field<&RouteStop::venueId>("venueId", kSaved)
 		    .Field<&RouteStop::itemId>("itemId", kSaved)
@@ -1602,6 +1614,10 @@ void RegisterTypes()
 		    .Field<&StandingRoute::stops>("stops", kSaved)
 		    .Field<&StandingRoute::next>("next", kSaved)
 		    .Field<&StandingRoute::idle>("idle", kSaved);
+		RegisterType<ScoutedVenue>("Manifest.World.ScoutedVenue")
+		    .Field<&ScoutedVenue::venueId>("venueId", kSaved)
+		    .Field<&ScoutedVenue::step>("step", kSaved);
+		RegisterType<Scouted>("Manifest.World.Scouted").Field<&Scouted::venues>("venues", kSaved);
 		RegisterEnum<Phase>("Manifest.World.Phase")
 		    .Value<Phase::Choosing>("Choosing")
 		    .Value<Phase::ToSource>("ToSource")
@@ -1610,6 +1626,7 @@ void RegisterTypes()
 		    .Value<Phase::Selling>("Selling")
 		    .Value<Phase::Blocked>("Blocked")
 		    .Value<Phase::ToStop>("ToStop")
+		    .Value<Phase::Scouting>("Scouting")
 		    .ExpectCount(kPhaseCount);
 		RegisterEnum<Blockage>("Manifest.World.Blockage")
 		    .Value<Blockage::None>("None")

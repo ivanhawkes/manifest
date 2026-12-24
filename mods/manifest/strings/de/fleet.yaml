@@ -38,6 +38,7 @@ manifest:
     policy: "Handelt allein"
     policyOn: "Ja"
     policyRoute: "Auf fester Route"
+    policyScouting: "Auf Erkundung"
     policyOff: "Nein"
     booked: "Gebucht bei {{ship.bookedAt | name}}"
     freight: "Fracht nach {{load.destinationId | name}}: {{load.delivered}} von {{load.totes}} Kisten geliefert"

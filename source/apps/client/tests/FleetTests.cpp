@@ -288,12 +288,12 @@ TEST_CASE("A ship's standing route is edited as a draft and sent with its policy
 	CHECK(sent() == nullptr);
 
 	// Applied with a policy changed too, both are the world's and neither is a draft.
-	model.AdjustAutopilot(shipId, "contracts", 1);
-	CHECK_FALSE(row().contracts);
+	model.AdjustAutopilot(shipId, "scouting", 1);
+	CHECK(row().scouting);
 	CHECK(fleet.Answer(model.ApplyAutopilot(shipId)) == Result::Succeeded);
 	REQUIRE(sent() != nullptr);
 	CHECK(sent()->stops.size() == 2);
-	CHECK_FALSE(fleet.world.Registry().get<const World::Policy>(fleet.Entity(shipId)).contracts);
+	CHECK(fleet.world.Registry().get<const World::Policy>(fleet.Entity(shipId)).scouting);
 	CHECK_FALSE(row().edited);
 	CHECK(row().stops[0].next);
 
@@ -351,6 +351,9 @@ TEST_CASE("The fleet's rows say where each ship is, what it is bound by and what
 	CHECK(fleet.Row(1).policy);
 	CHECK(fleet.Row(1).needs.empty());
 	CHECK(fleet.Row(1).duty == Manifest::Client::kTrading);
+	registry.emplace_or_replace<World::Job>(ship).phase = World::Phase::Scouting;
+	CHECK(fleet.Row(1).duty == Manifest::Client::kScouting);
+	registry.remove<World::Job>(ship);
 	registry.emplace<World::StandingRoute>(
 	    ship, World::StandingRoute{
 	              {{std::string{kHome}, "ItemFurs", World::Side::Buy, 1, 1},

@@ -11,8 +11,9 @@ so it meets the same checks, pays the same fees and sees only the same market re
 
 | Term | Meaning |
 | --- | --- |
-| [Standing policy](glossary.md#policy-standing) | `World::Policy` on a ship: whether its job runs, a profit target, a [loss allowance](glossary.md#loss-allowance), a fixed thrust or none, and whether it works [tenders](glossary.md#tender). Set by the ship's owner with `Manifest.Policy.Set`. |
+| [Standing policy](glossary.md#policy-standing) | `World::Policy` on a ship: whether its job runs, a profit target, a [loss allowance](glossary.md#loss-allowance), a fixed thrust or none, whether it works [tenders](glossary.md#tender), and whether it may [scout](#scouting). Set by the ship's owner with `Manifest.Policy.Set`. |
 | [Job](glossary.md#job) | `World::Job` beside the policy: the job's phase, the trade it is making (item, source, destination), the [lot](glossary.md#lot) aboard and its accounting, and why it is blocked. Saved with the world. |
+| [Standing route](#standing-routes) | `World::StandingRoute` on a ship: the stops its owner fixed for it, flown round and round in place of trades of the job's choosing. Set with `Manifest.Policy.SetRoute`. |
 | Lot | The totes a job bought and carries, with what they cost (fills and fees, whole credits), the charges attributed to them since, and the allowance already spent on them. |
 | Estimate | What a trade is expected to make, in whole credits: the walked bids' proceeds less the walked asks' outlay and the route's charges, all read from the owner's [market reports](glossary.md#report-market). |
 | Floor | What a sale must recover: the lot's cost, its charges and the profit target, less what is left of the loss allowance. |
@@ -71,6 +72,8 @@ stateDiagram-v2
 | `ToSource`, `ToDestination` | Waits for the journey. As the ship docks, charges the life support and fuel used on the way to the lot. |
 | `Buying` | Docked at the source: estimates again on the live report and buys. |
 | `Selling` | Docked at the destination: sells the lot, or delivers it to its contract's tender. |
+| `ToStop` | On a [standing route](#standing-routes): waits for the journey to its next stop. |
+| `Scouting` | Waits for the journey to a market it goes [to see](#scouting). |
 | `Blocked` | Keeps its cargo and waits for its retry step; `blockage` says why. |
 
 A command that is refused, such as a journey the company cannot pay for or a load that does not
@@ -83,7 +86,8 @@ a port for ever ([stations: private-port bookings](stations.md#private-port-book
 
 The job looks at every pair of the scenario's venues, a source and a destination, and every
 scenario item with an ask in the owner's report of the source and a bid in the report of the
-destination. A venue with no report gives nothing: an unknown market is skipped, not scouted.
+destination. A venue with no report gives nothing: no trade is ever estimated at an unknown market, which a ship
+may only be sent [to see](#scouting).
 
 **What is already on its way.** The bids it weighs are not quite the reported ones (`ExpectedBids`). What
 ships bought of the good elsewhere in the last hour, by the reports' [volumes](trading.md#market-observations),
@@ -249,6 +253,61 @@ contract at a time. If the goods have gone, it looks for another source or trade
 aboard beyond what the tender owed, or a delivery refused, turn the lot into an ordinary trade's, to sell
 where it best can.
 
+### Standing routes
+
+An owner may fix a ship's route ([L46](kanban/03-done/players-tools/p7-ft-l46-scouting-and-standing-routes.md),
+[D-217](decision-ledger.md#d-217)): two to eight stops (`World::kMostRouteStops`) at two stations or more, each to
+buy a good up to so many totes aboard at a price or less, or to sell all of a good aboard at a price or more. While its
+policy is on, the ship flies them round and round in place of trades of its own (`FollowRoute`), so it is left to work
+while its player sleeps. It bids on no tender and carries no freight, and the policy's target, margin and allowance do
+not apply: the stops' prices are its owner's limits. The policy's thrust does.
+
+**It earns less than its player would.** It has the [pauses](#pauses) of any ship trading on its own, and buys no more
+than `lotShare` of what is offered within its price. A player flying the same stops waits for neither and takes it all.
+
+**A stop with nothing to do is passed**: a price past its limit, nothing to sell, a good banned there, or a station that is
+gone, has no pad for the hull, denies the company, cannot be reached, or where something aboard is
+[contraband](travel.md#customs). So one bad stop does not end the rest. After a whole round with nothing traded the ship
+waits at its pad for `autopilot.routeIdleHours` (24) and then tries another, its `blockage` saying which it was: `NoTrade`,
+`NoWay` or `Contraband`. A good that the route sells only where it is banned, or where the ship may not go, is not
+bought. A journey that fails passes its stop too.
+
+**It flies no leg it cannot finish.** Docked, it sets out only with the fuel to reach the stop and go on from there to
+the next, counting fuel on sale there by its owner's report; with the air for the leg ([D-209](decision-ledger.md#d-209));
+and with the credits for the leg and what it owes. Short of one it stays at its pad, `NoFuel`, `NoAir` or `NoFunds`, and
+looks again each turn. What it buys leaves the account enough for the way on. Set a route while the ship is in space,
+and it takes the first stop it can reach.
+
+A route set over a trade under way drops the trade: the lot stays aboard as any cargo, a contract stays the
+company's, and a journey is flown to its end first. Set again at the same stations, whatever else changed, the ship goes
+on to the stop it was making for; at others it starts from the first. The route, the stop it is at and how many it has
+passed idle are saved. A retired player's ship loses its route.
+
+### Scouting
+
+With its owner's leave (`Policy::scouting`, off by default), a ship that finds no trade may go and look at a market
+instead of waiting (`Scout`, [D-217](decision-ledger.md#d-217)). It goes for the live report its being there gives, and chooses its
+trade from that. No estimate is made of what it will find: its job's `estimate` is 0.
+
+It goes once it has been docked with no trade for `idleHours` (6), to the nearest of the markets its owner has no report of,
+or with none of those, of the ones whose report is `oldReportHours` (0.5) old or more. A published report is
+10 to 20 minutes old in a star system where the owner has a ship and 30 to 40 elsewhere
+([trading](trading.md#market-observations)), so that is every market of a system none of theirs is in. The hosted world
+publishes every market, a new one at once, so one with no report at all is rare.
+
+The trip must be worth it and safe, or the ship stays (`autopilot.scouting`):
+
+- no more than `mostDays` (6) away;
+- the way there and back costing no more than `costShare` (0.02) of the company's account. A ship with no trade earns
+  nothing by waiting, so what is weighed is what the company can spare: at 2%, some 55,000 credits to look through the nearest
+  stargate;
+- fuel and air for the way there and back, with none counted on at the market but what a report of it shows;
+- not a market the company scouted in the last `againDays` (10), which `World::Scouted` keeps from the moment a ship sets out,
+  so no two of its ships make for one.
+
+A ship on a standing route does not scout. Scouting is looked into only where the job has just found no trade, at a blocked
+job's retry, so it adds no search to a step.
+
 ### Pauses
 
 A player's ship trading on its own does worse than a player trading sensibly
@@ -281,7 +340,8 @@ A blocked job keeps its cargo and waits until the last step of the next
 [economic turn](glossary.md#economic-turn), never the current one. A turn is
 `economy.intervalSeconds` (60 simulation seconds), so a job retries once a minute, after the
 brokers have requoted. Nothing else wakes it, not a docking nor a new report. Its `blockage`
-(`NoTrade`, `JourneyFailed` or `Refused`) and `blockedSince` stay visible; `blockedSince` is kept
+(`NoTrade`, `JourneyFailed` or `Refused`, and on a [standing route](#standing-routes) `NoWay`, `Contraband`,
+`NoFuel`, `NoAir` and `NoFunds`) and `blockedSince` stay visible; `blockedSince` is kept
 across retries that block again for the same reason, so the owner sees how long it has waited.
 
 ### The policy's quiet
@@ -328,8 +388,8 @@ In a scenario with `lending` it then offers one region credit ([economy: credit]
 
 ### What the owner sees
 
-`Query::Observe` gives the owner each ship's `policy` and `job` in its `ShipView` (none before
-the owner first sets a policy): the phase, the trade and its `estimate`, the lot's totes, cost and
+`Query::Observe` gives the owner each ship's `policy`, `job` and `route` in its `ShipView` (none before
+the owner first sets one): the phase, the trade and its `estimate`, the lot's totes, cost and
 charges, and a blocked job's reason and first-blocked step. A remote client receives them in its
 snapshot ([the hosted world](world.md), [the server](server.md)). There is no notification when a
 job blocks.
@@ -350,9 +410,10 @@ job blocks.
 | `contracts` | Whether the job bids on tenders and works the contracts it wins. |
 | `leastMarginBps` | The least a trade must be estimated to make of what its lot costs, in basis points; 0 by default, any trade above the target. |
 | `influence` | The [influence](#contracts) the job may pay on each bid. At least 0; 0, the default, for none. |
+| `scouting` | Whether the job may [scout](#scouting) a market when it finds no trade; off by default. |
 
-The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] [influence]` sends
-it, the last `on|off` being `contracts`, and `observe` prints the policy and the job
+The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] [influence] [on|off]` sends
+it, the second `on|off` being `contracts` and the last `scouting`, and `observe` prints the policy and the job
 ([the console](console.md#the-commands)).
 
 The first `Set` for a ship gives it a job, `Choosing`. A later one changes only the policy: the
@@ -378,6 +439,18 @@ CHECK(hosted.SetPolicy(kAda, {"Ship1", true, -1, 0}) == Result::InvalidQuantity)
 ```
 
 A refused `Set` writes nothing.
+
+### Setting a route
+
+`Manifest.Policy.SetRoute` (version 1) takes a `shipId` and its `stops`, each a `venueId`, an `itemId`, a `side`, the `totes` wanted
+aboard (0 for a sale) and a raw `price` a unit as an order's; none takes the route away. It may be set with the policy off, and
+is flown once that is on. A station or good that is not there, or a good under licence, is refused `UnknownTarget`, a
+price of 0 or less `InvalidPrice`, and too few or many stops, all at one station, or a wrong count of totes
+`InvalidQuantity`. The console's is `route`, and the client's is on the [autopilot screen](client.md#screens):
+
+```text
+route Ada Ship1 VenueKaupangr buy ItemLentils 40 105 VenueThingvellir sell ItemLentils 110
+```
 
 ### Reading the job
 
@@ -414,10 +487,10 @@ free for a player, or validation refuses the scenario ([content](content.md)).
 
 - Policies are native C++. A Wasm trade-policy surface is planned:
   [L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md), [policy scripts](policy-scripts-plan.md).
-- A job never scouts an unknown market and has no standing route; it trades only between venues
-  its owner has reports of. No task is booked for either.
-- There is no maximum purchase price and no notification when a job blocks; a blocked job
-  retries only at the turn's last step, not on a new observation.
+- A stop of a standing route is one deed: one good bought or sold. A route's owner is not told when it stops, and a
+  route that loses credits at the prices its owner set goes on losing them.
+- A ship trading of its own choosing has no maximum purchase price, and there is no
+  notification when a job blocks; a blocked job retries only at the turn's last step, not on a new observation.
 - A ship works one contract at a time, and a job carries one lot of one item.
 - The estimate flies each leg round the bodies its ends orbit, not all that is in the way as travel settles
   it (a `shortcut:` in `Policy.cpp`), and holds the tanks to 1% more than it burns so
@@ -433,7 +506,8 @@ The decisions are under
 ledger. The key ones: [D-097](decision-ledger.md#d-097) (the executor, the lot's
 accounting, the allowance, NPC traders), [D-100](decision-ledger.md#d-100) (charges and seizure),
 [D-101](decision-ledger.md#d-101) (the contracts switch), [D-107](decision-ledger.md#d-107)
-(choosing the burn) and [D-140](decision-ledger.md#d-140) (overriding). How the feature was built is in
+(choosing the burn), [D-140](decision-ledger.md#d-140) (overriding) and [D-217](decision-ledger.md#d-217) (standing
+routes and scouting). How the feature was built is in
 [history: delivered W10](history/stage-4-trading-plan.md#delivered-w10-2026-11-21), with the
 selected rules it implemented in
 [history: auto-traders using stale reports](history/market-information-plan.md#auto-traders-using-stale-reports-selected).
@@ -442,12 +516,12 @@ selected rules it implemented in
 
 | Where | What |
 | --- | --- |
-| `source/game/policy/include/manifest/policy/Policy.h` | `Set`, `kSystem`, `kSeizureSystem`, `kPurchaseSystem`, `EstimateRoute`, `SellLimit`, `ProvisionTraders`, `Register` |
-| `source/game/policy/src/Policy.cpp` | The executor, the estimate, the tender choice, the seizure and the NPC companies' purchases |
-| `source/game/world/include/manifest/world/State.h` | `World::Policy`, `World::Job`, `Phase`, `Blockage`, `Paid`, `Share`, `LeaveLot` |
+| `source/game/policy/include/manifest/policy/Policy.h` | `Set`, `SetRoute`, `kSystem`, `kSeizureSystem`, `kPurchaseSystem`, `EstimateRoute`, `SellLimit`, `ProvisionTraders`, `Register` |
+| `source/game/policy/src/Policy.cpp` | The executor, the estimate, the tender choice, the routes, scouting, the seizure and the NPC companies' purchases |
+| `source/game/world/include/manifest/world/State.h` | `World::Policy`, `World::Job`, `StandingRoute`, `Scouted`, `Phase`, `Blockage`, `Paid`, `Share`, `LeaveLot` |
 | `source/game/content/include/manifest/content/Definitions.h` | `Content::TraderDefinition`, the scenario's `traders` |
 | `source/game/host/src/Start.cpp` | Registration and `ProvisionTraders` in the initial state |
-| `source/game/query/include/manifest/query/Query.h` | `ShipView::policy`, `ShipView::job` |
+| `source/game/query/include/manifest/query/Query.h` | `ShipView::policy`, `ShipView::job`, `ShipView::route` |
 
 Tests: the `policy` suite (`source/game/policy/tests/PolicyTests.cpp`); `fixture_alone`, an NPC and
 a disconnected player trading with no client, saved mid-job, loaded and replayed alike

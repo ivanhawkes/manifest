@@ -129,6 +129,12 @@ struct Rules
 
 	// How long a ship on a standing route waits after a round of it with nothing traded, in steps.
 	std::uint64_t routeIdleSteps{0};
+
+	// Scouting's (autopilot.scouting), in steps: how long a job has found no trade before it scouts,
+	// how old a report is old, and how long a market scouted is left alone.
+	std::uint64_t scoutIdleSteps{0};
+	std::uint64_t oldReportSteps{0};
+	std::uint64_t scoutAgainSteps{0};
 };
 
 
@@ -147,7 +153,7 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	registry.emplace_or_replace<World::Policy>(
 	    ship, set.enabled, set.targetProfit, set.lossAllowance, set.thrustBps, set.contracts,
 	    set.leastMarginBps, set.influence,
-	    principal != entt::null && registry.get<const World::Principal>(principal).npc);
+	    principal != entt::null && registry.get<const World::Principal>(principal).npc, set.scouting);
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
 	return Result::Succeeded;
@@ -2146,6 +2152,73 @@ bool FollowRoute(const Context &context)
 }
 
 
+// The market a docked ship that finds no trade goes to see (docs/policies.md, "Scouting"): of those its
+// owner has no report of, or else an old one of, that it may go to, the nearest whose trip there and
+// back its tanks and air can fly, with no fuel or air counted on there but what a report of it shows,
+// and that costs no more than autopilot.scouting.costShare of its company's account. None its company
+// has scouted lately, so no two of its ships make for one. Sets out for it, if there is one.
+bool Scout(const Context &context)
+{
+	entt::registry &registry = context.Registry();
+	const Content::ScoutingTuning &tuning = context.rules.content.tuning.autopilot.scouting;
+	const std::uint64_t now = context.world.Clock().Step();
+	const std::string home = context.Record().dockedAt;
+	if (home.empty())
+		return false;
+	const entt::entity company =
+	    context.rules.identities.Require(Kind::Company, context.Record().companyId);
+	World::Scouted scouted;
+	if (const auto *pScouted = registry.try_get<const World::Scouted>(company))
+		scouted = *pScouted;
+	std::erase_if(
+	    scouted.venues, [&](const World::ScoutedVenue &each)
+	    { return now - std::min(now, each.step) >= context.rules.scoutAgainSteps; });
+
+	struct Trip
+	{
+		std::string venueId;
+		bool known{false};
+		double seconds{0.0};
+		std::uint32_t thrustBps{0};
+	};
+	std::optional<Trip> best;
+	for (const std::string &venueId : context.rules.venues)
+	{
+		const World::Report *pReport = context.Markets().Find(venueId);
+		if (venueId == home || (pReport && now - pReport->observed < context.rules.oldReportSteps) ||
+		    std::ranges::binary_search(scouted.venues, venueId, {}, &World::ScoutedVenue::venueId) ||
+		    !context.Fits(venueId))
+			continue;
+		const std::vector<Leg> legs = context.Legs(venueId, home);
+		const std::optional<std::uint32_t> thrust = ThrustFor(context, legs, 0.0);
+		if (!thrust)
+			continue;
+		const Route round = context.Priced(legs, *thrust, 0.0);
+		const Trip trip{
+		    venueId, pReport != nullptr,
+		    context.Priced(context.Legs({}, venueId), *thrust, 0.0).seconds, *thrust};
+		if (round.airLasts && trip.seconds <= tuning.mostDays * kSecondsPerDay &&
+		    static_cast<double>(round.charges) <=
+		        tuning.costShare * static_cast<double>(context.Balance()) &&
+		    (!best || std::tie(trip.known, trip.seconds) < std::tie(best->known, best->seconds)))
+			best = trip;
+	}
+	if (!best)
+		return false;
+	World::Job &job = context.Job();
+	job.destinationId = best->venueId;
+	job.thrustBps = best->thrustBps;
+	context.Go(best->venueId, Phase::Scouting, 0);
+	if (job.phase != Phase::Scouting)
+		return true;
+	scouted.venues.insert(
+	    std::ranges::lower_bound(scouted.venues, best->venueId, {}, &World::ScoutedVenue::venueId),
+	    {best->venueId, now});
+	registry.emplace_or_replace<World::Scouted>(company, std::move(scouted));
+	return true;
+}
+
+
 // A decision of a choosing job: its contract's next leg, or with a lot aboard a destination for it, and
 // the journey or the trading it leads to; with neither and its policy's contracts on, a contract its
 // company has won (TakeContract); then a trade, a bid placed on a tender as it goes (BidOnTender).
@@ -2184,7 +2257,11 @@ bool Choose(const Context &context)
 		BidOnTender(context, trade);
 	if (!trade)
 	{
-		context.Block(World::Blockage::NoTrade);
+		const bool idle =
+		    context.was == World::Blockage::NoTrade &&
+		    context.world.Clock().Step() - context.wasSince >= context.rules.scoutIdleSteps;
+		if (!context.Policy().scouting || !idle || !Scout(context))
+			context.Block(World::Blockage::NoTrade);
 		return false;
 	}
 	job.itemId = trade->itemId;
@@ -2492,6 +2569,7 @@ bool Decide(Context &context)
 			return true;
 		}
 		case Phase::ToStop:
+		case Phase::Scouting:
 		{
 			const auto *pJourney = context.Registry().try_get<const World::Journey>(context.ship);
 			if (pJourney && !pJourney->Ended())
@@ -2866,7 +2944,7 @@ std::uint64_t RunNext(const SimWorld &world)
 			continue;
 		}
 		const bool arriving = job.phase == Phase::ToSource || job.phase == Phase::ToDestination ||
-		                      job.phase == Phase::ToStop;
+		                      job.phase == Phase::ToStop || job.phase == Phase::Scouting;
 		const auto *pJourney = registry.try_get<const World::Journey>(ship);
 		if ((arriving || job.phase == Phase::Choosing) && pJourney && !pJourney->Ended())
 			continue;
@@ -2993,7 +3071,8 @@ void RegisterTypes()
 		    .Field<&Set::thrustBps>("thrustBps", kSaved)
 		    .Field<&Set::contracts>("contracts", kSaved)
 		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved)
-		    .Field<&Set::influence>("influence", kSaved);
+		    .Field<&Set::influence>("influence", kSaved)
+		    .Field<&Set::scouting>("scouting", kSaved);
 		RegisterType<SetRoute>("Manifest.Policy.SetRoute")
 		    .Field<&SetRoute::shipId>("shipId", kSaved)
 		    .Field<&SetRoute::stops>("stops", kSaved);
@@ -3036,13 +3115,14 @@ Rules MakeRules(
 	    World::PeriodsOf(world.FixedStep(), content.tuning.economy.intervalSeconds);
 	rules.turnSteps = periods.turnSteps;
 	rules.daySteps = periods.daySteps;
-	const auto hours = [&](double count)
+	const auto steps = [&](double seconds)
 	{
 		return Jettison::Time::StepsFor(
-		           count * static_cast<double>(Jettison::Time::kSecondsPerHour), world.FixedStep(),
-		           Jettison::Time::StepRounding::Nearest)
+		           seconds, world.FixedStep(), Jettison::Time::StepRounding::Nearest)
 		    .value();
 	};
+	const auto hours = [&](double count)
+	{ return steps(count * static_cast<double>(Jettison::Time::kSecondsPerHour)); };
 	rules.cutLossSteps = hours(content.tuning.autopilot.cutLossHours);
 	const auto handicap = [&](const Content::HandicapTuning &tuning)
 	{
@@ -3051,6 +3131,10 @@ Rules MakeRules(
 		    tuning.lotShare};
 	};
 	rules.routeIdleSteps = hours(content.tuning.autopilot.routeIdleHours);
+	const Content::ScoutingTuning &scouting = content.tuning.autopilot.scouting;
+	rules.scoutIdleSteps = hours(scouting.idleHours);
+	rules.oldReportSteps = hours(scouting.oldReportHours);
+	rules.scoutAgainSteps = steps(scouting.againDays * kSecondsPerDay);
 	rules.players = handicap(content.tuning.autopilot.players);
 	rules.world = handicap(content.tuning.autopilot.world);
 	rules.graceSteps =

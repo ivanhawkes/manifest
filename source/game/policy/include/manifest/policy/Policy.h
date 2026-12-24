@@ -27,7 +27,8 @@ namespace Manifest::Policy
 // whether it is one of the world's own traders (World::Policy's worldTrader, L76). Refused, writing
 // nothing, for a ship the world does not have (UnknownTarget), one of another company (NotAuthorised),
 // and a target, an allowance or an influence below 0 or a thrust past World::kFullThrustBps
-// (InvalidQuantity).
+// (InvalidQuantity). Whether the job may scout a market when it has long found no trade (L46), false by
+// default.
 struct Set
 {
 	std::string shipId;
@@ -38,6 +39,7 @@ struct Set
 	bool contracts{false};
 	std::uint32_t leastMarginBps{0};
 	std::int64_t influence{0};
+	bool scouting{false};
 };
 
 // The players' command that fixes their company's ship's standing route (World::StandingRoute, L46),
@@ -107,8 +109,8 @@ inline constexpr std::uint32_t kVersion = 2;
 // autopilot.players' for the rest: dockedHours after its ship docks and choosingHours after it sells
 // or delivers, counting the first in its routes' seconds, and it bids on a tender only biddingHours
 // after its publication; and it buys lotShare of the totes that would make the most. A ship on a
-// standing route flies that instead of all this, with the same pauses (L46,
-// docs/policies.md).
+// standing route flies that instead of all this, with the same pauses, and one whose policy scouts may
+// fly to a market it knows little of once it has long found no trade (L46, docs/policies.md).
 inline constexpr std::string_view kSystem = "manifest.policy";
 
 // The system after manifest.berths that seizes cargo for arrears (D-100): as each simulation day's

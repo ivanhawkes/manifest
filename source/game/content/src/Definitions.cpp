@@ -274,6 +274,12 @@ void RegisterTypes()
 		    .Field<&HandicapTuning::choosingHours>("choosingHours", kDefined)
 		    .Field<&HandicapTuning::biddingHours>("biddingHours", kDefined)
 		    .Field<&HandicapTuning::lotShare>("lotShare", kDefined);
+		RegisterType<ScoutingTuning>("Manifest.ScoutingTuning")
+		    .Field<&ScoutingTuning::idleHours>("idleHours", kDefined)
+		    .Field<&ScoutingTuning::oldReportHours>("oldReportHours", kDefined)
+		    .Field<&ScoutingTuning::mostDays>("mostDays", kDefined)
+		    .Field<&ScoutingTuning::againDays>("againDays", kDefined)
+		    .Field<&ScoutingTuning::costShare>("costShare", kDefined);
 		RegisterType<AutopilotTuning>("Manifest.AutopilotTuning")
 		    .Field<&AutopilotTuning::goodTradeShare>("goodTradeShare", kDefined)
 		    .Field<&AutopilotTuning::haulersPerGood>("haulersPerGood", kDefined)
@@ -282,7 +288,8 @@ void RegisterTypes()
 		    .Field<&AutopilotTuning::margins>("margins", kDefined)
 		    .Field<&AutopilotTuning::players>("players", kDefined)
 		    .Field<&AutopilotTuning::world>("world", kDefined)
-		    .Field<&AutopilotTuning::routeIdleHours>("routeIdleHours", kDefined);
+		    .Field<&AutopilotTuning::routeIdleHours>("routeIdleHours", kDefined)
+		    .Field<&AutopilotTuning::scouting>("scouting", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<RegionPriceTuning>("Manifest.RegionPriceTuning")

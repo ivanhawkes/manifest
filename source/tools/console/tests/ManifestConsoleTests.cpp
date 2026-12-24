@@ -1169,8 +1169,8 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	     {"policy", "policy Ada Ship1 on", "policy Ada Ship1 maybe 0 0", "policy Ada Ship1 on -1 0",
 	      "policy Ada Ship1 on 0 0 101", "policy Ada Ship1 on 0 0 50 perhaps",
 	      "policy Ada Ship1 on 0 0 50 on thin", "policy Ada Ship1 on 0 0 50 on 5 -1",
-	      "policy Ada Ship1 on 0 0 50 on 5 1 1", "refuel Ada Ship1", "refuel Ada Ship1 sometimes",
-	      "insure Ada Ship1 sometimes"})
+	      "policy Ada Ship1 on 0 0 50 on 5 1 perhaps", "policy Ada Ship1 on 0 0 50 on 5 1 on 1",
+	      "refuel Ada Ship1", "refuel Ada Ship1 sometimes", "insure Ada Ship1 sometimes"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -1208,7 +1208,7 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 }
 
 
-TEST_CASE("Manifest console: a ship's standing route is sent, and is in the view")
+TEST_CASE("Manifest console: a ship's standing route and scouting are sent, and are in the view")
 {
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
 	HostGovernance(session);
@@ -1217,7 +1217,8 @@ TEST_CASE("Manifest console: a ship's standing route is sent, and is in the view
 	      "route Ada Ship1 VenueKaupangr buy ItemLentils 10",
 	      "route Ada Ship1 VenueKaupangr buy ItemLentils ten 5",
 	      "route Ada Ship1 VenueKaupangr sell ItemLentils cheap",
-	      "route Ada Ship1 VenueKaupangr trade ItemLentils 10 5"})
+	      "route Ada Ship1 VenueKaupangr trade ItemLentils 10 5",
+	      "policy Ada Ship1 on 0 0 0 off 0 0 maybe"})
 	{
 		CAPTURE(command);
 		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
@@ -1225,9 +1226,12 @@ TEST_CASE("Manifest console: a ship's standing route is sent, and is in the view
 	Execute(
 	    session, "route Ada Ship1 VenueJorvik buy ItemLentils 10 99.5 VenueDyflinn sell ItemLentils "
 	             "0.25");
+	Execute(session, "policy Ada Ship1 off 0 0 0 off 0 0 on");
 	const std::string report = Execute(session, "step").text;
 	MANIFEST_CHECK_CONTAINS(report, "Manifest.Policy.SetRoute: Succeeded");
+	MANIFEST_CHECK_CONTAINS(report, "Manifest.Policy.Set: Succeeded");
 	const std::string set = Execute(session, "observe Ada").text;
+	MANIFEST_CHECK_CONTAINS(set, ", scouting");
 	MANIFEST_CHECK_CONTAINS(set, "-> at VenueJorvik, buy ItemLentils up to 10 totes at 99.5");
 	MANIFEST_CHECK_CONTAINS(set, "at VenueDyflinn, sell all ItemLentils at 0.25");
 	Execute(session, "route Ada Ship1 off");

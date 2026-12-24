@@ -185,8 +185,8 @@ health and happiness, grains and medical supplies) are [the regional economy](..
 
 ### Players' tools
 
-[Standing policies](../policies.md) trade unattended today. They gain scouting and fixed routes
-([L46](01-to-do/players-tools/p7-ft-l46-scouting-and-standing-routes.md)), and Wasm scripts that rank their trades without touching settlement
+[Standing policies](../policies.md) trade unattended today, scout when they find no trade and fly routes their owners fix
+([L46](03-done/players-tools/p7-ft-l46-scouting-and-standing-routes.md), done). They gain Wasm scripts that rank their trades without touching settlement
 ([L39](01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md), the [policy scripts plan](../policy-scripts-plan.md)). The console
 reaches every command and shows the whole snapshot ([L44](03-done/players-tools/p2-ft-l44-the-consoles-missing-commands.md), done), and a client sees
 a venue's fees before it pays ([L47](03-done/players-tools/p2-ft-l47-a-venues-fees-in-the-snapshot.md), done).

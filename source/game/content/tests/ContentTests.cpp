@@ -426,6 +426,12 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	    balance, "version: 1\nautopilot: {routeIdleHours: 0}\n",
 	    "autopilot.routeIdleHours must be above 0");
 	CheckRefused(
+	    balance, "version: 1\nautopilot: {scouting: {mostDays: 20}}\n",
+	    "autopilot.scouting.againDays must be above autopilot.scouting.mostDays");
+	CheckRefused(
+	    balance, "version: 1\nautopilot: {scouting: {costShare: 1.5}}\n",
+	    "autopilot.scouting.costShare must be above 0 and at most 1");
+	CheckRefused(
 	    balance, "version: 1\ncolony: {founders: 999}\n",
 	    "colony.settlerItem must be an item colony.inputs carry exactly the founders of");
 	CheckRefused(

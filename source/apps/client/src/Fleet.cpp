@@ -68,7 +68,9 @@ FleetScreen MakeFleet(
 		row.bookedAt = shown->bookedAt;
 		row.policy = ship.policy && ship.policy->enabled;
 		if (row.policy)
-			row.duty = ship.route ? kOnRoute : kTrading;
+			row.duty = ship.route                                              ? kOnRoute
+			           : ship.job && ship.job->phase == World::Phase::Scouting ? kScouting
+			                                                                   : kTrading;
 		row.reactionPercent = PercentOf(ship.fuel.reactionMass, ship.fuelTanks.reactionMass);
 		row.pelletsPercent = PercentOf(ship.fuel.pellets, ship.fuelTanks.pellets);
 

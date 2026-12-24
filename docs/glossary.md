@@ -508,7 +508,8 @@ alone. See [governance](governance.md#corruption-and-influence).
 ### Job
 
 What a ship's [standing policy](#policy-standing) is doing (`World::Job`): choosing a trade, flying
-to the source, buying, flying to the destination, selling, blocked, or bidding on a tender. It acts
+to the source, buying, flying to the destination, selling, blocked, bidding on a tender, flying to a stop of its
+[standing route](#standing-route) or [scouting](#scouting) a market. It acts
 only through its owner's own commands (`Command::Requests::Act`). See [standing policies and NPC
 traders](policies.md).
 
@@ -709,7 +710,7 @@ projects](governance.md).
 
 A ship's standing trade policy, set by its owner (`World::Policy`, `Manifest.Policy.Set`): whether
 its [job](#job) runs, the profit a trade must make, the [loss allowance](#loss-allowance), the
-thrust every leg flies or 0 to choose, and whether it bids on tenders. See [standing policies and
+thrust every leg flies or 0 to choose, and whether it bids on tenders and [scouts](#scouting). See [standing policies and
 NPC traders](policies.md).
 
 ### Polity
@@ -872,6 +873,11 @@ The world a game starts from (`Content::ScenarioDefinition`, `data/scenarios`): 
 starter hull and venue, items, systems, planets, civilisations, organisations, regions, venues and
 NPC traders. A host requires one (`--scenario trading` or `governance`). See [content](content.md).
 
+### Scouting
+
+A ship on a [standing policy](#policy-standing) going to see a market its owner has no [report](#report-market) of, or an old
+one, when it finds no trade (`Phase::Scouting`), if its owner allows it. See [policies](policies.md#scouting).
+
 ### Seizure
 
 The sale of a ship's cargo for its [arrears](#arrears) (`manifest.seizure`): once they have stood
@@ -925,6 +931,12 @@ trip through a broker loses it. See [prices](pricing.md).
 
 One of the five delivery stages that built Manifest (host, content, authority, trading, recovery),
 all closed; their records are in [history](history.md).
+
+### Standing route
+
+The stops an owner fixed for a ship, each a good bought or sold at a station within a price, flown round and round while its
+[standing policy](#policy-standing) is on (`World::StandingRoute`, `Manifest.Policy.SetRoute`). See
+[policies](policies.md#standing-routes).
 
 ### Star system
 

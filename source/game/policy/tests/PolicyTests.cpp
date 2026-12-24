@@ -2997,6 +2997,176 @@ TEST_CASE("Retired, a player's ship leaves its route for the world's own trading
 }
 
 
+TEST_CASE("With its owner's leave a job that has long found no trade scouts a market with no report")
+{
+	const std::string unknown = "VenueBreidablik";
+	const auto hosting = [&](bool scouting, int ships = 1)
+	{
+		auto pHosted = std::make_unique<Hosted>();
+		REQUIRE(pHosted->Provision("Ada") == Result::Succeeded);
+		entt::registry &registry = pHosted->world.Registry();
+		REQUIRE(
+		    pHosted->SetPolicy(
+		        kAda, {.shipId = "Ship1",
+		               .enabled = true,
+		               .targetProfit = Manifest::Core::kMaxCredits,
+		               .scouting = scouting}) == Result::Succeeded);
+		for (int more = 1; more < ships; ++more)
+		{
+			// Fixture bootstrap: Bea's ship made Ada's company's.
+			REQUIRE(pHosted->Provision("Bea") == Result::Succeeded);
+			registry.get<World::Ship>(pHosted->Ship("Ship2")).companyId = "Company1";
+			REQUIRE(
+			    pHosted->SetPolicy(
+			        kAda, {.shipId = "Ship2",
+			               .enabled = true,
+			               .targetProfit = Manifest::Core::kMaxCredits,
+			               .scouting = scouting}) == Result::Succeeded);
+		}
+		return pHosted;
+	};
+
+	// One market unknown, and no trade that makes what its owner wants.
+	const auto pass = [&](Hosted &hosted, std::uint64_t hours)
+	{
+		const std::uint64_t until = hosted.world.Clock().Step() + hours * kStepsPerHour;
+		while (hosted.world.Clock().Step() < until)
+		{
+			hosted.Forget(unknown);
+			if (hosted.world.FastForward(until) == 0)
+				hosted.world.Step();
+		}
+	};
+	const auto pIdle = hosting(false);
+	pass(*pIdle, 12);
+	CHECK(pIdle->Job().phase == World::Phase::Blocked);
+
+	const auto pHosted = hosting(true, 2);
+	pass(*pHosted, 5);
+	CHECK(pHosted->Job().phase == World::Phase::Blocked);
+	const std::int64_t before = pHosted->Balance("Company1");
+	pass(*pHosted, 2);
+
+	// One of its company's two goes, with no estimate made up of what it will find, at a small cost.
+	const World::Job &job = pHosted->Job();
+	CHECK(job.phase == World::Phase::Scouting);
+	CHECK(job.destinationId == unknown);
+	CHECK(job.estimate == 0);
+	CHECK(job.itemId.empty());
+	CHECK(pHosted->Job("Ship2").phase == World::Phase::Blocked);
+	const double most = pHosted->content.tuning.autopilot.scouting.costShare;
+	CHECK(
+	    static_cast<double>(before - pHosted->Balance("Company1")) <=
+	    most * static_cast<double>(before));
+
+	// Saved on its way, it goes on as it would have.
+	Hosted loaded;
+	loaded.world.Load(pHosted->world.Save());
+	CHECK(loaded.world.StateHash() == pHosted->world.StateHash());
+
+	// There, once the market is published at all, its owner reads it live; and it is not scouted again
+	// for days, nor given up for the next while the ship finds its trade there.
+	pass(*pHosted, 24 * 8);
+	const auto &ship = pHosted->world.Registry().get<const World::Ship>(pHosted->Ship("Ship1"));
+	CHECK(ship.dockedAt == unknown);
+	Manifest::Trade::PublishNew(pHosted->world, pHosted->identities, pHosted->content, unknown);
+	const World::Markets markets = World::MarketsFor(
+	    pHosted->world.Registry(), pHosted->identities, "Ada", pHosted->world.Clock().Step());
+	REQUIRE(markets.Find(unknown) != nullptr);
+	CHECK(pHosted->Job().phase == World::Phase::Blocked);
+	CHECK(pHosted->Job("Ship2").phase == World::Phase::Blocked);
+	const auto &scouted =
+	    pHosted->world.Registry().get<const World::Scouted>(pHosted->Find(Kind::Company, "Company1"));
+	REQUIRE(scouted.venues.size() == 1);
+	CHECK(scouted.venues.front().venueId == unknown);
+}
+
+
+TEST_CASE("A job scouts a market of another star system, whose reports are old, and none of its own")
+{
+	Hosted hosted{Scenario("stargates")};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	const auto system = [&](std::string_view venueId)
+	{ return Manifest::Content::FindVenue(hosted.content, venueId)->systemId; };
+	const std::string home =
+	    hosted.world.Registry().get<const World::Ship>(hosted.Ship("Ship1")).dockedAt;
+	REQUIRE(
+	    hosted.SetPolicy(
+	        kAda, {.shipId = "Ship1",
+	               .enabled = true,
+	               .targetProfit = Manifest::Core::kMaxCredits,
+	               .scouting = true}) == Result::Succeeded);
+
+	// The way through a stargate and back is more than a small account is let spend on looking.
+	hosted.Fund("Company1", 25'000);
+	hosted.PassTo(hosted.world.Clock().Step() + 8 * kStepsPerHour);
+	CHECK(hosted.Job().phase == World::Phase::Blocked);
+	hosted.Fund("Company1", 1'000'000);
+	hosted.PassTo(hosted.world.Clock().Step() + 2 * kStepsPerHour);
+	REQUIRE(hosted.world.Registry().all_of<World::Scouted>(hosted.Find(Kind::Company, "Company1")));
+	const auto &scouted =
+	    hosted.world.Registry().get<const World::Scouted>(hosted.Find(Kind::Company, "Company1"));
+	REQUIRE(scouted.venues.size() == 1);
+	CHECK(system(scouted.venues.front().venueId) != system(home));
+}
+
+
+TEST_CASE("A scout goes only where its fuel, air and company's account would bring it back")
+{
+	const std::string unknown = "VenueBreidablik";
+	Manifest::Content::ContentSet content = Scenario("trading");
+	Manifest::Content::ScoutingTuning &tuning = content.tuning.autopilot.scouting;
+	bool goes = false;
+	SUBCASE("It would")
+	{
+		goes = true;
+	}
+	SUBCASE("Too dear")
+	{
+		tuning.costShare = 1.0e-6;
+	}
+	SUBCASE("Too far")
+	{
+		tuning.mostDays = 0.01;
+	}
+	Hosted hosted{content};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	SUBCASE("Too little fuel")
+	{
+		goes = false;
+		registry.emplace_or_replace<World::Refuel>(ship, false);
+		registry.get<World::Fuel>(ship) = {};
+	}
+	SUBCASE("Too little air to come back on")
+	{
+		goes = false;
+		for (auto [entity, reports] : registry.view<World::Reports>().each())
+			for (World::Report &report : reports.reports)
+				for (World::Line &line : report.lines)
+					if (line.itemId == content.tuning.lifeSupport.oxygenItemId)
+						line.asks.clear();
+		std::ranges::fill(registry.get<World::LifeSupport>(ship).tanks, 0.0);
+		hosted.Fund("Company1", 5);
+	}
+	REQUIRE(
+	    hosted.SetPolicy(
+	        kAda, {.shipId = "Ship1",
+	               .enabled = true,
+	               .targetProfit = Manifest::Core::kMaxCredits,
+	               .scouting = true}) == Result::Succeeded);
+	const std::uint64_t until = hosted.world.Clock().Step() + 8 * kStepsPerHour;
+	while (hosted.world.Clock().Step() < until)
+	{
+		hosted.Forget(unknown);
+		if (hosted.world.FastForward(until) == 0)
+			hosted.world.Step();
+	}
+	CHECK((hosted.Job().phase == World::Phase::Scouting) == goes);
+}
+
+
 TEST_CASE("The trading world's systems side by side reach the state they do in order, to the hash")
 {
 	// Every system the host registers, with the bots' traffic: stepped one after another, then side by

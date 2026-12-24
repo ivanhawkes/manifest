@@ -2386,7 +2386,7 @@ TEST_CASE("A standing route is made on the autopilot screen, and lists drawn aga
 	Choose(ui, "stop-venue-0-1", "VenueBreidablik");
 	redraw();
 	for (const char *pButton :
-	     {"stop-more-0-0", "stop-dearer-0-0", "stop-cheaper-0-1", "contracts-turn-0"})
+	     {"stop-more-0-0", "stop-dearer-0-0", "stop-cheaper-0-1", "scouting-turn-0"})
 		REQUIRE(game.Press(pButton));
 	redraw();
 	CHECK(ui.ElementText(game.Document(ClientGame::kAutopilot), "stop-totes-0-0") == "up to 21 totes");
@@ -2401,7 +2401,7 @@ TEST_CASE("A standing route is made on the autopilot screen, and lists drawn aga
 	CHECK(routed.route->stops[0].totes == 21);
 	CHECK(routed.route->stops[1].venueId == "VenueBreidablik");
 	CHECK(routed.route->stops[1].side == Manifest::World::Side::Sell);
-	CHECK_FALSE(routed.policy->contracts);
+	CHECK(routed.policy->scouting);
 	CHECK_FALSE(game.Model()->View().ships.at(0).edited);
 	REQUIRE(game.Press("stop-drop-0-1"));
 	redraw();

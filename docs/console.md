@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `route`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -116,6 +116,7 @@ sequenceDiagram
 | `ship rename` | `Manifest.Company.RenameShip` (`ship rename <principal> <ship> <name>`), a ship of the company's [named anew](companies.md#naming-a-ship) |
 | `ship moderate` | `Manifest.Company.ModerateShipName` (`ship moderate <ship> <name>`), any ship named as an administrator, and its name locked to them: as the host, or connected with an administrator's token |
 | `policy` | `Manifest.Policy.Set` |
+| `route` | `Manifest.Policy.SetRoute` |
 | `refuel` | `Manifest.Company.SetRefuel` |
 | `insure` | `Manifest.Travel.SetInsurance`, `Manifest.Travel.ClaimInsurance` |
 | `fees` | `Manifest.Company.SetFees` |
@@ -149,7 +150,7 @@ The commands' rules belong to their modules: [companies](companies.md), [trading
 `observe [principal]` prints `Query::Observe`'s [snapshot](glossary.md#snapshot-query) for that
 principal, or for the administrator with none. It shows the company's credits and holdings, its
 [social score](companies.md#the-social-score) with its marks and every other company's score, each
-ship (its name, dock, journey, hold, systems, fuel, policy, job, booking, cargo, opened totes, life support),
+ship (its name, dock, journey, hold, systems, fuel, policy, job, route, booking, cargo, opened totes, life support),
 resting orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
 with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host) and [freight contracts](trading.md#freight-contracts) (those it ships, carries or has bid on, and, with `freight list`, the open ones at a venue; its own sealed bid is among its bids, no other's), and every region with its governor, condition, [corruption band](governance.md#what-players-see-of-corruption), wage-tax rate and, to its governor and
 the host, its treasury, development policy and project queue, then every gate with its operator and fare scale, every public port's operation with the bids of the principal's companies, and the open bookings at the venues the principal operates, any company's. `book <venue>
@@ -297,7 +298,8 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `travel [principal] <ship> <venue> [thrust%] [g]` | Queues a journey: the share of the cruise the engines thrust (100 by default) and the acceleration in tenths of g (1 by default) |
 | `service refill\|replace\|exchange [principal] <ship>` | Queues an oxygen refill or a cartridge replacement from the hold, or an oxygen tank's exchange at the station |
 | `fit [principal] <ship> <offer> <tier>` | Queues the purchase of an offer's tier for a docked ship |
-| `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%] [influence]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default), the least a trade must make of what its lot costs (0 by default) and the credits of [influence](governance.md#corruption-and-influence) it may pay on each bid (0, the default, for none) |
+| `policy [principal] <ship> on\|off <target> <allowance> [thrust%] [on\|off] [margin%] [influence] [on\|off]` | Queues a ship's standing policy: the credits a trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the default, for the job to choose), whether it bids on tenders (off by default), the least a trade must make of what its lot costs (0 by default) and the credits of [influence](governance.md#corruption-and-influence) it may pay on each bid (0, the default, for none), and whether it [scouts](policies.md#scouting) when it finds no trade (off by default) |
+| `route [principal] <ship> off\|<stops>` | Queues a ship's [standing route](policies.md#standing-routes), flown while its policy is on, or takes it away; each stop is `<venue> buy <item> <totes> <price>`, up to so many aboard at that price or less, or `<venue> sell <item> <price>`, all aboard at that price or more |
 | `refuel [principal] <ship> on\|off` | Queues whether a journey first refuels the ship |
 | `insure [principal] <ship> never\|once\|always\|claim` | Queues when the ship's cargo is [insured](travel.md#raiders), or claims what the insurer owes |
 | `fees [principal] <venue> <occupant fee> <arrears bps> <upgrade share bps> <ship share bps> <class> <docking> <berth> ...` | Queues a venue operator's whole fees: the occupant's hourly fee, the arrears rate, their shares of ships' upgrades and of whole ships, then a class, its docking fee and its hourly berth fee for each of the venue's pad classes in name order, all whole credits |

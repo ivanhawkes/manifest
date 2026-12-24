@@ -1829,7 +1829,8 @@ inline constexpr std::uint32_t kFullThrustBps = 10000;
 // must make of what its lot costs, in basis points (D-135); and the whole credits of influence it may
 // pay on each bid, at least 0, none by default (L02). Whether it is one of the world's own traders, set
 // as it is set from whether its owner is the world's (Principal's npc): its job is held back by
-// autopilot.world's handicap rather than a player's, autopilot.players' (L76).
+// autopilot.world's handicap rather than a player's, autopilot.players' (L76). And whether its job may
+// fly to a market it knows little of when it has long found no trade (L46).
 struct Policy
 {
 	bool enabled{false};
@@ -1840,6 +1841,7 @@ struct Policy
 	std::uint32_t leastMarginBps{0};
 	std::int64_t influence{0};
 	bool worldTrader{false};
+	bool scouting{false};
 
 	bool operator==(const Policy &) const = default;
 };
@@ -1871,6 +1873,24 @@ struct StandingRoute
 	std::uint32_t idle{0};
 
 	bool operator==(const StandingRoute &) const = default;
+};
+
+// A market a company's ship set out to scout, and the step it did.
+struct ScoutedVenue
+{
+	std::string venueId;
+	std::uint64_t step{0};
+
+	bool operator==(const ScoutedVenue &) const = default;
+};
+
+// The markets a company's ships have scouted in the last autopilot.scouting.againDays (L46), on its
+// Company, by venue ID, each once: no other of them scouts one till then. None for a company with none.
+struct Scouted
+{
+	std::vector<ScoutedVenue> venues;
+
+	bool operator==(const Scouted &) const = default;
 };
 
 // Why a player's region's development policy last left one of its head project's inputs untendered.
@@ -1909,11 +1929,13 @@ enum class Phase
 	ToDestination,
 	Selling,
 	Blocked,
-	// Flying with no lot to its destination: its standing route's next stop (L46).
-	ToStop
+	// Flying with no lot to its destination: its standing route's next stop, or a market it scouts
+	// (L46).
+	ToStop,
+	Scouting
 };
 
-inline constexpr std::size_t kPhaseCount = 7;
+inline constexpr std::size_t kPhaseCount = 8;
 
 enum class Blockage
 {
@@ -2109,6 +2131,8 @@ const PaidPrice *Find(const Paid &paid, std::string_view itemId);
 std::optional<std::string> Broken(const Policy &policy);
 
 std::optional<std::string> Broken(const StandingRoute &route);
+
+std::optional<std::string> Broken(const Scouted &scouted);
 
 std::optional<std::string> Broken(const Knowledge &knowledge);
 

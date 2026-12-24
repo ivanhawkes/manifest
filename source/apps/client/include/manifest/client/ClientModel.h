@@ -140,6 +140,7 @@ struct ShipRow
 	std::int64_t targetProfit{0};
 	std::int64_t lossAllowance{0};
 	std::int64_t autopilotThrust{0};
+	bool scouting{false};
 	bool edited{false};
 
 	// Its standing route, the player's changes to it not yet applied among it when edited; and what
@@ -1308,8 +1309,8 @@ class ClientModel
 	Command::Receipt SetAutopilot(bool enabled, std::uint32_t leastMarginBps = 0);
 
 	// A setting of a ship's standing trade policy changed on the screen alone, by steps up or down:
-	// `margin`, `target`, `allowance` and `thrust`, each kept within what Policy::Set takes; `enabled`
-	// and `contracts` turned over. The changes are sent together by ApplyAutopilot, so that
+	// `margin`, `target`, `allowance` and `thrust`, each kept within what Policy::Set takes; `enabled`,
+	// `contracts` and `scouting` turned over. The changes are sent together by ApplyAutopilot, so that
 	// none is lost to a press before the last was answered, and kept until the ship's policy is as they
 	// say.
 	void AdjustAutopilot(const std::string &shipId, std::string_view setting, std::int64_t steps);

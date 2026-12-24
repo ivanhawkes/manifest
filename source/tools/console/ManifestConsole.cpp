@@ -385,13 +385,14 @@ std::string Describe(const World::Policy &policy)
 	return std::format(
 	    "\n    policy: {}, target {} credits, loss allowance {} credits, {}, contracts {}, least "
 	    "margin "
-	    "{:g}%{}",
+	    "{:g}%{}{}",
 	    OnOff(policy.enabled), policy.targetProfit, policy.lossAllowance,
 	    policy.thrustBps == 0
 	        ? std::string{"thrust chosen with each trade"}
 	        : std::format("thrust {:g}%", static_cast<double>(policy.thrustBps) / kBpsPerPercent),
 	    OnOff(policy.contracts), static_cast<double>(policy.leastMarginBps) / kBpsPerPercent,
-	    policy.influence > 0 ? std::format(", influence {} credits a bid", policy.influence) : "");
+	    policy.influence > 0 ? std::format(", influence {} credits a bid", policy.influence) : "",
+	    policy.scouting ? ", scouting" : "");
 }
 
 
@@ -1082,12 +1083,13 @@ void ManifestConsole::RegisterCommands()
 	RegisterCommand(
 	    "policy",
 	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] "
-	    "[influence]: queues a player's standing trade policy for their ship: the credits a "
+	    "[influence] [on|off]: queues a player's standing trade policy for their ship: the credits a "
 	    "trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the "
 	    "default, for the job to choose) and whether it bids on tenders (off by default), the least a "
 	    "trade must make of what its lot costs (0 by default), and the credits of influence it may "
-	    "pay on each bid (0, the default, for none); the principal only when not connected",
-	    4, 9, [this](Arguments arguments) { return CommandPolicy(arguments); });
+	    "pay on each bid (0, the default, for none), and whether it scouts markets it knows little of "
+	    "when it finds no trade (off by default); the principal only when not connected",
+	    4, 10, [this](Arguments arguments) { return CommandPolicy(arguments); });
 	RegisterCommand(
 	    "route",
 	    "route [principal] <ship> off|<stops>: queues a player's standing route for their ship, flown "
@@ -2004,9 +2006,9 @@ std::string ManifestConsole::CommandShip(Arguments arguments)
 
 std::string ManifestConsole::CommandPolicy(Arguments arguments)
 {
-	constexpr std::array<std::string_view, 8> kNames{"ship",    "on|off", "target",  "allowance",
-	                                                 "thrust%", "on|off", "margin%", "influence"};
-	constexpr std::size_t kOptional = 4;
+	constexpr std::array<std::string_view, 9> kNames{
+	    "ship", "on|off", "target", "allowance", "thrust%", "on|off", "margin%", "influence", "on|off"};
+	constexpr std::size_t kOptional = 5;
 
 	// Far past any trade there is.
 	constexpr unsigned kMostMarginPercent = 100'000;
@@ -2019,12 +2021,14 @@ std::string ManifestConsole::CommandPolicy(Arguments arguments)
 	policy.contracts = operands.size() > 5 && ParseSwitch(operands[5]);
 	policy.leastMarginBps = ParseCount(operands, 6, 0, 0, kMostMarginPercent) * kBpsPerPercent;
 	policy.influence = operands.size() > 7 ? ParseCredits(operands[7]) : 0;
+	policy.scouting = operands.size() > 8 && ParseSwitch(operands[8]);
 	return Queue(
 	    arguments, 0, Policy::kSet, Policy::kVersion,
 	    Encode(
 	        Policy::Set{
 	            operands[0], policy.enabled, policy.targetProfit, policy.lossAllowance,
-	            policy.thrustBps, policy.contracts, policy.leastMarginBps, policy.influence},
+	            policy.thrustBps, policy.contracts, policy.leastMarginBps, policy.influence,
+	            policy.scouting},
 	        Policy::kVersion));
 }
 

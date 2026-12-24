@@ -517,6 +517,13 @@ std::any Identities::Prepare(
 		if (!loaded.all_of<Ship>(entity))
 			reader.Fail("a standing route is no ship's");
 	}
+	for (const auto [entity, scouted] : loaded.view<const Scouted>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(scouted))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Company>(entity))
+			reader.Fail("markets are scouted by no company");
+	}
 	for (const auto [entity, development] : loaded.view<const Development>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(development))
