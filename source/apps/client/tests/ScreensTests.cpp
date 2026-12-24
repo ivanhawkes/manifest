@@ -2423,6 +2423,58 @@ TEST_CASE("A document closed for another language is gone before the lists it sh
 }
 
 
+#ifdef MANIFEST_STEADY_DIRECTORY
+TEST_CASE("The autopilot screen offers the content's policy scripts, and says when one failed (L39)")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {MANIFEST_STEADY_DIRECTORY}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	files.AddMount({"mod:steady", MANIFEST_STEADY_DIRECTORY});
+	ui.SetLanguage("en");
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	// An element's words with its spans, of which one not shown is styled after its data-if.
+	const auto text = [&](const std::string &element)
+	{ return ui.ElementText(game.Document(ClientGame::kAutopilot), element); };
+	redraw();
+	REQUIRE(game.Press("provision"));
+	session->World().Step();
+	redraw();
+	game.Show(ClientGame::kAutopilot);
+	redraw();
+	MANIFEST_CHECK_CONTAINS(text("script-0"), "''\">Its own judgement<");
+	REQUIRE(game.Press("script-turn-0"));
+	redraw();
+	MANIFEST_CHECK_CONTAINS(text("script-0"), "''\">Steady hand<");
+	REQUIRE(game.Press("enabled-turn-0"));
+	redraw();
+	REQUIRE(game.Press("apply-0"));
+	session->World().Step();
+	const Manifest::Query::ShipView &ship = game.Model()->Snapshot().companies.at(0).ships.at(0);
+	entt::registry &registry = session->World().Registry();
+	auto &job =
+	    registry.get<Manifest::World::Job>(Manifest::Host::HostedServices(*session).identities.Require(
+	        Manifest::World::Kind::Ship, ship.shipId));
+	job = {};
+	job.phase = Manifest::World::Phase::Blocked;
+	job.blockage = Manifest::World::Blockage::ScriptFailed;
+	redraw();
+	MANIFEST_CHECK_CONTAINS(
+	    text("held-by-0"), "'ScriptFailed'\">Waiting: the script that chooses its trades failed.");
+	CHECK(ui.Problems() == 0);
+}
+#endif
+
+
 // It does not count the UI's problems: as a list shrinks, RmlUi may fill a row once more before it
 // takes it away, by where the two lie in memory, and warns of an index past the end.
 TEST_CASE("A standing route is made on the autopilot screen, and lists drawn again leave it be (L46)")

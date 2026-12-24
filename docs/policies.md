@@ -17,6 +17,7 @@ so it meets the same checks, pays the same fees and sees only the same market re
 | Lot | The totes a job bought and carries, with what they cost (fills and fees, whole credits), the charges attributed to them since, and the allowance already spent on them. |
 | Estimate | What a trade is expected to make, in whole credits: the walked bids' proceeds less the walked asks' outlay and the route's charges, all read from the owner's [market reports](glossary.md#report-market). |
 | Floor | What a sale must recover: the lot's cost, its charges and the profit target, less what is left of the loss allowance. |
+| [Policy script](#policy-scripts) | A mod's WebAssembly module that a policy may name to choose among the trades its job would take, by a few bounded facts of each. |
 | Contract | A tender the job bid on and won ([D-101](decision-ledger.md#d-101)): it buys what the tender still owes, carries it to the tender's venue and delivers it. |
 | [NPC trader](glossary.md#npc-trader) | A [principal](glossary.md#principal) and [company](glossary.md#company) the scenario authors, provisioned like a player and marked the world's own (`World::Principal::npc`); its ship runs a standing policy. |
 
@@ -308,6 +309,90 @@ The trip must be worth it and safe, or the ship stays (`autopilot.scouting`):
 A ship on a standing route does not scout. Scouting is looked into only where the job has just found no trade, at a blocked
 job's retry, so it adds no search to a step.
 
+### Policy scripts
+
+A policy may name a script to choose its trades ([D-219](decision-ledger.md#d-219)): a WebAssembly module a mod brings, which
+is asked for a score of each trade the job would otherwise draw one from. The job finds the trades, the script ranks them, and the job
+checks the one chosen again and makes it, as it makes its own. A policy with no script draws natively, as [above](#choosing-a-trade).
+
+**What it is offered.** The trades of the job's own draw: those it estimates to make the most margin of `autopilot.margins` that any
+does, above the target and the policy's least margin, that its tanks, air and account allow, and that make
+`autopilot.goodTradeShare` of the best an hour. Of more than 32 (`kMostScored`), the 32 that make the most an hour.
+
+**What it is told.** Seven facts of each, by name, and nothing else. Each is a whole number from 0 to 10,000, rounded down:
+
+| Fact | 10,000 is |
+| --- | --- |
+| `rate` | The most an hour any trade offered makes, pauses counted |
+| `profit` | The most any trade offered makes in all |
+| `margin` | A trade that makes what its lot costs, or more |
+| `load` | A lot that fills the hold's free room |
+| `duration` | A route of ten days or more, pauses included |
+| `sourceAge`, `destinationAge` | A report ten days old or older, of the station it buys at and the one it sells at; 0 for a live one |
+
+It learns no price, balance, good or station: asked for any other name, the call traps. Each answer is a function of the
+trade's facts alone, from the module as it was loaded, so nothing is kept from one call to the next, and nothing of a script is saved
+but its name on the policy.
+
+**What it answers.** A score from 0 to 10,000, a fraction dropped. The highest is chosen. Of equals, the one that makes the most
+an hour is, then the first in the scenario's order. A score of 0 refuses a trade; with every trade refused the job blocks with `NoTrade`.
+
+**When it fails.** A call that traps, runs out of fuel (100,000 instructions, `TradeScripts::kMostFuel`) or answers with no number, or
+one outside 0 to 10,000, scores 0. If no other trade scores more, the job blocks with `ScriptFailed`, which the autopilot screen
+says in words, and asks again at the next turn. It never falls back to its own choice in silence, and a failure does not
+make it scout. The log names the script and what went wrong.
+
+**Why it is still worse than a player.** A script chooses only among trades the job would make unasked, on the same old reports, and
+cannot skip a [pause](#pauses), buy more than the lot's share, lower a target or fly past what is posted. The most it can do is always
+take the best of them, where the job takes any good one. The pauses and half lots, which hold a policy back the most, are untouched.
+
+**Whose choice.** The ship's owner names a script, one for each ship, from those of the content: the mods the server mounts. No
+player uploads one. NPC traders and a deleted player's ships choose natively.
+
+**A new version.** A running world keeps the module it started with. Definitions and modules are both part of the
+[content identity](content.md#content-identity), so a world kept under the old one refuses to open with the new, naming the script, as it
+does for any changed content.
+
+#### Writing one
+
+A mod holds a definition and its module. The name of the definition's file is what a policy names. `mods/steady` is a whole
+example: it takes a short trade on fresh prices over a richer one far off.
+
+```yaml
+# mods/steady/defs/policy-scripts/steady.yaml
+version: 1
+module: scripts/steady.wasm
+inputs:
+  - {input: manifest.trade.score, function: score}
+```
+
+```rust
+// mods/steady/scripts/steady.rs, shortened
+#[unsafe(export_name = "score")]
+pub extern "C" fn score() -> f64 {
+    let oldest = fact("sourceAge").max(fact("destinationAge"));
+    let near = FULL - fact("duration");
+    let sure = FULL - oldest;
+    (fact("rate") * near / FULL * sure / FULL).max(1) as f64
+}
+```
+
+The definition is an engine [script definition](../../jettison/docs/scripts.md#a-script-is-a-definition) that answers
+`manifest.trade.score` and nothing else, its module under `scripts/`. It may be granted `log`. It may ask for less fuel, not more.
+It is apart from the engine's own `defs/scripts`, where one script alone may answer an input. One that does not load
+stops the start, and `manifest-validate` says why. The build compiles the example (`jettison_add_script`) and stages it, so it can be tried:
+
+```bash
+build/clang-debug/bin/manifest-validate --overlay build/clang-debug/mods/steady --scenario trading
+```
+
+```text
+policy Ada Ship1 on 0 0 0 off 0 0 off steady
+```
+
+On the client, the autopilot screen's *Choose trades by* goes through the content's scripts, by the name the mod's string tables give
+each (`manifest.names.steady`); without a policy script in the content it is not shown.
+
 ### Pauses
 
 A player's ship trading on its own does worse than a player trading sensibly
@@ -341,7 +426,7 @@ A blocked job keeps its cargo and waits until the last step of the next
 `economy.intervalSeconds` (60 simulation seconds), so a job retries once a minute, after the
 brokers have requoted. Nothing else wakes it, not a docking nor a new report. Its `blockage`
 (`NoTrade`, `JourneyFailed` or `Refused`, and on a [standing route](#standing-routes) `NoWay`, `Contraband`,
-`NoFuel`, `NoAir` and `NoFunds`) and `blockedSince` stay visible; `blockedSince` is kept
+`NoFuel`, `NoAir` and `NoFunds`; and `ScriptFailed`, its [policy script](#policy-scripts)) and `blockedSince` stay visible; `blockedSince` is kept
 across retries that block again for the same reason, so the owner sees how long it has waited.
 
 ### The policy's quiet
@@ -411,8 +496,9 @@ job blocks.
 | `leastMarginBps` | The least a trade must be estimated to make of what its lot costs, in basis points; 0 by default, any trade above the target. |
 | `influence` | The [influence](#contracts) the job may pay on each bid. At least 0; 0, the default, for none. |
 | `scouting` | Whether the job may [scout](#scouting) a market when it finds no trade; off by default. |
+| `script` | The [policy script](#policy-scripts) that chooses its trades, by its name; empty, the default, for none. One the content does not have is refused `UnknownTarget`. |
 
-The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] [influence] [on|off]` sends
+The console's `policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] [influence] [on|off] [script]` sends
 it, the second `on|off` being `contracts` and the last `scouting`, and `observe` prints the policy and the job
 ([the console](console.md#the-commands)).
 
@@ -486,8 +572,10 @@ free for a player, or validation refuses the scenario ([content](content.md)).
 
 ## Limits and open work
 
-- Policies are native C++. A Wasm trade-policy surface is planned:
-  [L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md), [policy scripts](policy-scripts-plan.md).
+- A [policy script](#policy-scripts) ranks the trades of an empty ship alone: where to take a lot aboard, which tender to
+  bid on and whether to override stay the job's own. What else scripts may come to do is in the
+  [policy scripts plan](policy-scripts-plan.md).
+- A script that fails on some trades and chooses another is told of in the log alone, not to the ship's owner.
 - A stop of a standing route is one deed: one good bought or sold. A route's owner is not told when it stops, and a
   route that loses credits at the prices its owner set goes on losing them.
 - A ship trading of its own choosing has no maximum purchase price, and there is no
@@ -508,8 +596,8 @@ The decisions are under
 ledger. The key ones: [D-097](decision-ledger.md#d-097) (the executor, the lot's
 accounting, the allowance, NPC traders), [D-100](decision-ledger.md#d-100) (charges and seizure),
 [D-101](decision-ledger.md#d-101) (the contracts switch), [D-107](decision-ledger.md#d-107)
-(choosing the burn), [D-140](decision-ledger.md#d-140) (overriding) and [D-217](decision-ledger.md#d-217) (standing
-routes and scouting). How the feature was built is in
+(choosing the burn), [D-140](decision-ledger.md#d-140) (overriding), [D-217](decision-ledger.md#d-217) (standing
+routes and scouting) and [D-219](decision-ledger.md#d-219) (policy scripts). How the feature was built is in
 [history: delivered W10](history/stage-4-trading-plan.md#delivered-w10-2026-11-21), with the
 selected rules it implemented in
 [history: auto-traders using stale reports](history/market-information-plan.md#auto-traders-using-stale-reports-selected).
@@ -519,13 +607,17 @@ selected rules it implemented in
 | Where | What |
 | --- | --- |
 | `source/game/policy/include/manifest/policy/Policy.h` | `Set`, `SetRoute`, `kSystem`, `kSeizureSystem`, `kPurchaseSystem`, `EstimateRoute`, `SellLimit`, `ProvisionTraders`, `Register` |
+| `source/game/policy/include/manifest/policy/TradeScripts.h` | `TradeScripts`, `TradeFacts`: the policy scripts, loaded and asked |
+| `source/game/content/include/manifest/content/PolicyScripts.h` | `ReadPolicyScripts`: their definitions, read and checked |
+| `mods/steady/` | The example mod: `steady`, in Rust |
 | `source/game/policy/src/Policy.cpp` | The executor, the estimate, the tender choice, the routes, scouting, the seizure and the NPC companies' purchases |
 | `source/game/world/include/manifest/world/State.h` | `World::Policy`, `World::Job`, `StandingRoute`, `Scouted`, `Phase`, `Blockage`, `Paid`, `Share`, `LeaveLot` |
 | `source/game/content/include/manifest/content/Definitions.h` | `Content::TraderDefinition`, the scenario's `traders` |
 | `source/game/host/src/Start.cpp` | Registration and `ProvisionTraders` in the initial state |
 | `source/game/query/include/manifest/query/Query.h` | `ShipView::policy`, `ShipView::job`, `ShipView::route` |
 
-Tests: the `policy` suite (`source/game/policy/tests/PolicyTests.cpp`); `fixture_alone`, an NPC and
+Tests: the `policy` suite (`source/game/policy/tests/PolicyTests.cpp`, and `TradeScriptsTests.cpp` with its scripts in C,
+`tests/scripts/ranks.c`); `fixture_alone`, an NPC and
 a disconnected player trading with no client, saved mid-job, loaded and replayed alike
 (`source/test/FixtureTests.cpp`); `fixture` (a laden policy's burn) and `fixture_governance` (a
 ship's contracts with no client); and the `remote` suite's refusal of an NPC principal.

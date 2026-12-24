@@ -158,7 +158,7 @@ struct ShipRow
 
 	// Its standing trade policy as the autopilot screen shows it, the player's changes to it not yet
 	// applied among it when edited: its least margin and its thrust in percent, 0 for a thrust chosen
-	// with each trade.
+	// with each trade, and the script that ranks its trades, empty for none.
 	bool autopilot{false};
 	bool contracts{false};
 	std::int64_t marginPercent{0};
@@ -166,6 +166,7 @@ struct ShipRow
 	std::int64_t lossAllowance{0};
 	std::int64_t autopilotThrust{0};
 	bool scouting{false};
+	std::string script;
 	bool edited{false};
 
 	// Its standing route, the player's changes to it not yet applied among it when edited; and what
@@ -810,6 +811,9 @@ struct Screen
 	std::uint64_t mostStops{World::kMostRouteStops};
 	std::int64_t stopSharePercent{0};
 
+	// Whether the content has a script for a standing policy to rank its trades by.
+	bool policyScripts{false};
+
 	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
 	std::vector<ReportRow> reports;
 	std::int64_t reportPrice{0};
@@ -1346,9 +1350,9 @@ class ClientModel
 
 	// A setting of a ship's standing trade policy changed on the screen alone, by steps up or down:
 	// `margin`, `target`, `allowance` and `thrust`, each kept within what Policy::Set takes; `enabled`,
-	// `contracts` and `scouting` turned over. The changes are sent together by ApplyAutopilot, so that
-	// none is lost to a press before the last was answered, and kept until the ship's policy is as they
-	// say.
+	// `contracts` and `scouting` turned over; `script`, the content's next, or none. The changes are
+	// sent together by ApplyAutopilot, so that none is lost to a press before the last was answered,
+	// and kept until the ship's policy is as they say.
 	void AdjustAutopilot(const std::string &shipId, std::string_view setting, std::int64_t steps);
 
 	Command::Receipt ApplyAutopilot(const std::string &shipId);

@@ -2647,6 +2647,7 @@ ContentSet Build(
 		content.galaxy = std::move(prepared.galaxy);
 		content.routes = RoutesOf(content, selected->second);
 	}
+	content.policyScripts = ReadPolicyScripts(registry.Files());
 	content.identity = BuildContentIdentity(registry, scenario);
 	return content;
 }

@@ -49,7 +49,7 @@ Open work only. Each task has an ID in the queue.
 | [Planetary development, corporate power and the frontier](planetary-development-plan.md) | Bribery, buying regions, private ports, port construction, concessions, settlement, influence |
 | [Space: open plans](space-plan.md) | Several systems, stargates, moongates, traffic lanes, cruising and gate refinements |
 | [Ships and life support: open plans](ships-plan.md) | Drives past the torch, oxygen banks, algae recycling, the compact ship |
-| [Policy scripts: open plan](policy-scripts-plan.md) | The Wasm trade-scoring script |
+| [Policy scripts: open plan](policy-scripts-plan.md) | What policy scripts may come to do past ranking trades |
 | [The graphical client: open plans](client-plan.md) | Server play after the tracer |
 
 ## Working on Manifest

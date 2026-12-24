@@ -420,6 +420,7 @@ void RegisterTypes()
 		    .Field<&ShipRow::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&ShipRow::autopilotThrust>("autopilotThrust", kSaved)
 		    .Field<&ShipRow::scouting>("scouting", kSaved)
+		    .Field<&ShipRow::script>("script", kSaved)
 		    .Field<&ShipRow::edited>("edited", kSaved)
 		    .Field<&ShipRow::stops>("stops", kSaved)
 		    .Field<&ShipRow::soldUnderCost>("soldUnderCost", kSaved)
@@ -914,6 +915,7 @@ void RegisterTypes()
 		    .Field<&Screen::stopGoods>("stopGoods", kSaved)
 		    .Field<&Screen::mostStops>("mostStops", kSaved)
 		    .Field<&Screen::stopSharePercent>("stopSharePercent", kSaved)
+		    .Field<&Screen::policyScripts>("policyScripts", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
 		    .Field<&Screen::readId>("readId", kSaved)
@@ -1709,6 +1711,7 @@ void ClientModel::MakeScreen()
 		row.lossAllowance = policy.lossAllowance;
 		row.autopilotThrust = policy.thrustBps / kBpsPerPercent;
 		row.scouting = policy.scouting;
+		row.script = policy.script;
 		std::vector<World::RouteStop> stops =
 		    ship.route ? ship.route->stops : std::vector<World::RouteStop>{};
 		bool own = true;
@@ -2570,8 +2573,11 @@ void ClientModel::MakeStopChoices()
 	m_screen.stopVenues.assign(venues.begin(), venues.end());
 	m_screen.stopGoods.assign(goods.begin(), goods.end());
 	if (pContent != nullptr)
+	{
 		m_screen.stopSharePercent = std::llround(
 		    pContent->tuning.autopilot.players.lotShare * static_cast<double>(kFullPercent));
+		m_screen.policyScripts = !pContent->policyScripts.empty();
+	}
 }
 
 
@@ -3485,6 +3491,15 @@ void ClientModel::AdjustAutopilot(
 		draft.contracts = !draft.contracts;
 	else if (setting == "scouting")
 		draft.scouting = !draft.scouting;
+	else if (setting == "script")
+	{
+		// In the order of their names, and none after the last.
+		const Content::ContentSet *pContent = Loaded();
+		if (pContent == nullptr)
+			return;
+		const auto next = pContent->policyScripts.upper_bound(draft.script);
+		draft.script = next == pContent->policyScripts.end() ? std::string{} : next->first;
+	}
 	else if (setting == "margin")
 		draft.leastMarginBps =
 		    static_cast<std::uint32_t>(moved(draft.leastMarginBps, kBpsPerPercent, kMostMarginBps));
@@ -3518,7 +3533,7 @@ Receipt ClientModel::ApplyAutopilot(const std::string &shipId)
 	    Policy::kSet, Policy::kVersion,
 	    Policy::Set{
 	        shipId, policy.enabled, policy.targetProfit, policy.lossAllowance, policy.thrustBps,
-	        policy.contracts, policy.leastMarginBps, policy.influence, policy.scouting},
+	        policy.contracts, policy.leastMarginBps, policy.influence, policy.scouting, policy.script},
 	    receipt ? Answer::Joined : Answer::Awaited);
 	return !receipt || sent.status != Receipt::Status::Refused ? sent : *receipt;
 }

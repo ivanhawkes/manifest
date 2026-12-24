@@ -199,6 +199,23 @@ jettison_add_pack(manifest_pack
     OUTPUT "${MANIFEST_PACK}"
     DEPENDS manifest_mod)
 
+# The example mod with a policy script (docs/policies.md, "Policy scripts"), staged as a player's mod
+# is, for the suites and to be tried with --overlay. An imported SDK has no jettison_add_script.
+if(COMMAND jettison_add_script AND MANIFEST_BUILD_TESTS AND BUILD_TESTING)
+    set(steady "${CMAKE_CURRENT_BINARY_DIR}/mods/steady")
+    jettison_add_script(manifest_steady_script
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/scripts/steady.wasm"
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/mods/steady/scripts/steady.rs")
+    add_custom_target(manifest_steady ALL
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${steady}"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/mods/steady" "${steady}"
+        COMMAND ${CMAKE_COMMAND} -E rm "${steady}/scripts/steady.rs"
+        COMMAND ${CMAKE_COMMAND} -E copy
+            "${CMAKE_CURRENT_BINARY_DIR}/scripts/steady.wasm" "${steady}/scripts/steady.wasm"
+        VERBATIM)
+    add_dependencies(manifest_steady manifest_steady_script)
+endif()
+
 if(MANIFEST_DISTRIBUTION AND MANIFEST_BUILD_TESTS AND BUILD_TESTING)
     set(distributed
         $<TARGET_FILE:manifest> $<TARGET_FILE:manifest-token> $<TARGET_FILE:manifest-validate>)

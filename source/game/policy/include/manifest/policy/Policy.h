@@ -3,6 +3,7 @@
 #include <entt/entity/registry.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,6 +13,7 @@
 
 #include <manifest/command/Requests.h>
 #include <manifest/content/Content.h>
+#include <manifest/policy/TradeScripts.h>
 #include <manifest/world/Identities.h>
 #include <manifest/world/State.h>
 
@@ -29,7 +31,8 @@ namespace Manifest::Policy
 // one enabled with passengers aboard, whom a job would never bring anywhere (OnPolicy, L121), and a
 // target, an allowance or an influence below 0 or a thrust past World::kFullThrustBps
 // (InvalidQuantity). Whether the job may scout a market when it has long found no trade (L46), false by
-// default.
+// default. And the content's script that ranks its trades (Content::PolicyScripts, L39), by its name,
+// empty, the default, for none; UnknownTarget for one the content does not have.
 struct Set
 {
 	std::string shipId;
@@ -41,6 +44,7 @@ struct Set
 	std::uint32_t leastMarginBps{0};
 	std::int64_t influence{0};
 	bool scouting{false};
+	std::string script{};
 };
 
 // The players' command that fixes their company's ship's standing route (World::StandingRoute, L46),
@@ -204,8 +208,8 @@ void RegisterTypes();
 // before the movement Travel::Register attaches, and the seizure after manifest.berths and before
 // manifest.observe, all of which must be registered, as must the trade, company and procurement
 // commands they send. The world, the requests, the identities and the content must outlive the world's
-// last step.
+// last step. The scripts are the content's, loaded; without them a policy that names one has it fail.
 void Register(
     Jettison::Sim::SimWorld &world, Command::Requests &requests, World::Identities &identities,
-    const Content::ContentSet &content);
+    const Content::ContentSet &content, std::shared_ptr<TradeScripts> pScripts = nullptr);
 } // namespace Manifest::Policy

@@ -134,7 +134,9 @@ class Game final : public Jettison::Host::Game
 		m_pFleet = &Travel::Register(world, *m_pRequests, *m_pIdentities, content);
 		Company::RegisterCommands(world, *m_pRequests, *m_pIdentities, *m_pFleet, content);
 		Trade::Register(world, *m_pRequests, *m_pIdentities, content);
-		Policy::Register(world, *m_pRequests, *m_pIdentities, content);
+		Policy::Register(
+		    world, *m_pRequests, *m_pIdentities, content,
+		    std::make_shared<Policy::TradeScripts>(*m_pFiles, content.policyScripts));
 		Procurement::Register(world, *m_pRequests, *m_pIdentities, content);
 	}
 
@@ -276,14 +278,15 @@ Content::ContentSet Validate(const Options &options)
 	Content::ContentSet content =
 	    LoadContent(files, Jettison::Host::DescribePackages(files), definitions, options.scenario);
 
-	// The timings in the host's steps, worked out as the world's registration works them out, and
-	// refused as a session refuses them.
+	// The timings in the host's steps and the policies' scripts, worked out as the world's registration
+	// works them out, and refused as a session refuses them.
 	try
 	{
 		(void)World::PeriodsOf(kFixedStep, content.tuning.economy.intervalSeconds);
 		(void)World::MarketStepsOf(kFixedStep, content.tuning.market);
+		const Policy::TradeScripts scripts{files, content.policyScripts};
 	}
-	catch (const std::invalid_argument &problem)
+	catch (const std::exception &problem)
 	{
 		throw StartupError{Phase::World, {}, problem.what()};
 	}

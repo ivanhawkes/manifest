@@ -136,6 +136,9 @@ struct Rules
 	std::uint64_t scoutIdleSteps{0};
 	std::uint64_t oldReportSteps{0};
 	std::uint64_t scoutAgainSteps{0};
+
+	// What the policies' scripts are asked through (L39); null where none are loaded.
+	std::shared_ptr<TradeScripts> pScripts{};
 };
 
 
@@ -154,7 +157,8 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	registry.emplace_or_replace<World::Policy>(
 	    ship, set.enabled, set.targetProfit, set.lossAllowance, set.thrustBps, set.contracts,
 	    set.leastMarginBps, set.influence,
-	    principal != entt::null && registry.get<const World::Principal>(principal).npc, set.scouting);
+	    principal != entt::null && registry.get<const World::Principal>(principal).npc, set.scouting,
+	    set.script);
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
 	return Result::Succeeded;
@@ -1299,6 +1303,84 @@ std::vector<std::optional<World::Line>> ExpectedBids(const Context &context, con
 }
 
 
+// A trade weighed at its best thrust: what it makes a second, and the seconds its route takes.
+struct Weighed
+{
+	Deal deal;
+	double rate{0.0};
+	double seconds{0.0};
+};
+
+
+// The trade chosen, if any, and whether the policy's script failed on some it was asked about.
+struct Choice
+{
+	std::optional<Deal> trade;
+	bool scriptFailed{false};
+};
+
+
+// The most trades a script is asked about at once, those that make the most an hour: what bounds a
+// step's work, each ship's script asked about each.
+constexpr std::size_t kMostScored = 32;
+
+
+// The value's share of the whole as a script is told it (TradeFacts).
+std::uint32_t FactOf(double value, double whole)
+{
+	return whole > 0.0 ? static_cast<std::uint32_t>(
+	                         std::clamp(value / whole, 0.0, 1.0) * static_cast<double>(kFullScore))
+	                   : 0;
+}
+
+
+// Of the trades the job would draw one from, the one its policy's script scores highest (L39), none
+// where it scores all 0: of equals the one that makes the most an hour, then the scenario's first.
+Choice ChooseByScript(const Context &context, std::vector<Weighed> offered)
+{
+	std::ranges::stable_sort(offered, std::greater{}, &Weighed::rate);
+	offered.erase(
+	    offered.begin() + static_cast<std::ptrdiff_t>(std::min(offered.size(), kMostScored)),
+	    offered.end());
+	double mostProfit = 0.0;
+	for (const Weighed &weighed : offered)
+		mostProfit = std::max(mostProfit, static_cast<double>(weighed.deal.estimate));
+	const double longSeconds = kLongDays * kSecondsPerDay;
+	const auto age = [&](const std::string &venueId)
+	{
+		const std::uint64_t steps =
+		    context.world.Clock().Step() - context.Markets().Find(venueId)->observed;
+		return FactOf(static_cast<double>(steps) * context.world.FixedStep(), longSeconds);
+	};
+	const std::shared_ptr<TradeScripts> &pScripts = context.rules.pScripts;
+	Choice choice;
+	std::uint32_t best = 0;
+	for (const Weighed &weighed : offered)
+	{
+		const Deal &deal = weighed.deal;
+		const auto estimate = static_cast<double>(deal.estimate);
+		const std::uint64_t litres = deal.totes * context.Item(deal.itemId).litresPerTote;
+		const TradeFacts facts{
+		    .rate = FactOf(weighed.rate, offered.front().rate),
+		    .profit = FactOf(estimate, mostProfit),
+		    .margin = FactOf(estimate, static_cast<double>(deal.cost)),
+		    .load = FactOf(static_cast<double>(litres), static_cast<double>(context.FreeLitres())),
+		    .duration = FactOf(weighed.seconds, longSeconds),
+		    .sourceAge = age(deal.sourceId),
+		    .destinationAge = age(deal.destinationId)};
+		const std::optional<std::uint32_t> score =
+		    pScripts ? pScripts->Score(context.Policy().script, facts) : std::nullopt;
+		choice.scriptFailed |= !score;
+		if (score.value_or(0) > best)
+		{
+			best = *score;
+			choice.trade = deal;
+		}
+	}
+	return choice;
+}
+
+
 // The best trade from the owner's reports above the target, into the bids it expects (ExpectedBids), of
 // those making the first of autopilot.margins of their cost, else the next, else of the policy's own
 // least (D-135): the most an hour, its estimate over its route's seconds, at the policy's thrust or,
@@ -1306,9 +1388,10 @@ std::vector<std::optional<World::Line>> ExpectedBids(const Context &context, con
 // cannot; then a source the ship is docked at, then the scenario's order of source, item, destination
 // and thrust. With autopilot.goodTradeShare below 1, any trade making that share of the most an hour,
 // drawn by the step and the ship: ships reading the same reports would otherwise all make for the same
-// few totes (L76). A good as many ships on policies are already making for as its venue's
+// few totes (L76). A policy with a script has that choose among the same trades instead
+// (ChooseByScript). A good as many ships on policies are already making for as its venue's
 // haulersPerGood, or as it has totes, is left to them, but by a ship docked there.
-std::optional<Deal> ChooseTrade(const Context &context)
+Choice ChooseTrade(const Context &context)
 {
 	const World::Markets &reports = context.Markets();
 	const World::Ship &record = context.Record();
@@ -1423,13 +1506,7 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			}
 		}
 
-	// A candidate's trade at its best thrust, the first listed of two alike, and what it makes a
-	// second.
-	struct Weighed
-	{
-		Deal deal;
-		double rate{0.0};
-	};
+	// A candidate's trade at its best thrust, the first listed of two alike.
 	const auto weigh = [&](const Candidate &candidate, double margin)
 	{
 		std::optional<Weighed> best;
@@ -1461,13 +1538,14 @@ std::optional<Deal> ChooseTrade(const Context &context)
 			    context, item.itemId, *candidate.pAsk, *candidate.pBid, chargesOf, balance, free);
 			if (!trade || !Makes(context, *trade, margin))
 				continue;
-			const double rate = static_cast<double>(trade->estimate) / priced(thrustBps, 0).seconds;
+			const double seconds = priced(thrustBps, 0).seconds;
+			const double rate = static_cast<double>(trade->estimate) / seconds;
 			if (best && rate <= best->rate)
 				continue;
 			trade->sourceId = venues[candidate.source];
 			trade->destinationId = venues[candidate.destination];
 			trade->thrustBps = thrustBps;
-			best = Weighed{*std::move(trade), rate};
+			best = Weighed{*std::move(trade), rate, seconds};
 		}
 		return best;
 	};
@@ -1509,17 +1587,19 @@ std::optional<Deal> ChooseTrade(const Context &context)
 	if (good.empty())
 		good = goodAt(least);
 	if (good.empty())
-		return std::nullopt;
+		return {};
+	if (!context.Policy().script.empty())
+		return ChooseByScript(context, std::move(good));
 	if (share < 1.0)
 	{
 		auto random = Jettison::Math::Random::FromKeys(
 		    context.world.Clock().Step(), entt::to_integral(context.ship));
 		const auto last = static_cast<std::int32_t>(good.size()) - 1;
-		return std::move(good[static_cast<std::size_t>(random.Range(0, last))].deal);
+		return {std::move(good[static_cast<std::size_t>(random.Range(0, last))].deal)};
 	}
 	const auto docked = std::ranges::find_if(
 	    good, [&](const Weighed &weighed) { return weighed.deal.sourceId == record.dockedAt; });
-	return std::move((docked == good.end() ? good.begin() : docked)->deal);
+	return {std::move((docked == good.end() ? good.begin() : docked)->deal)};
 }
 
 
@@ -2253,9 +2333,14 @@ bool Choose(const Context &context)
 	}
 	if (context.Policy().contracts && TakeContract(context))
 		return ChooseContract(context).second;
-	const std::optional<Deal> trade = ChooseTrade(context);
+	const auto [trade, scriptFailed] = ChooseTrade(context);
 	if (context.Policy().contracts)
 		BidOnTender(context, trade);
+	if (!trade && scriptFailed)
+	{
+		context.Block(World::Blockage::ScriptFailed);
+		return false;
+	}
 	if (!trade)
 	{
 		const bool idle =
@@ -2316,7 +2401,7 @@ void Buy(const Context &context)
 
 	// Thinner than the best margin now, it is bought only if nothing better is to be had.
 	if (!margins.empty() && !Makes(context, *trade, margins.front()))
-		if (const std::optional<Deal> better = ChooseTrade(context);
+		if (const std::optional<Deal> better = ChooseTrade(context).trade;
 		    better && std::tie(better->itemId, better->sourceId, better->destinationId) !=
 		                  std::tie(job.itemId, job.sourceId, job.destinationId))
 		{
@@ -3073,7 +3158,8 @@ void RegisterTypes()
 		    .Field<&Set::contracts>("contracts", kSaved)
 		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved)
 		    .Field<&Set::influence>("influence", kSaved)
-		    .Field<&Set::scouting>("scouting", kSaved);
+		    .Field<&Set::scouting>("scouting", kSaved)
+		    .Field<&Set::script>("script", kSaved);
 		RegisterType<SetRoute>("Manifest.Policy.SetRoute")
 		    .Field<&SetRoute::shipId>("shipId", kSaved)
 		    .Field<&SetRoute::stops>("stops", kSaved);
@@ -3089,10 +3175,11 @@ namespace
 {
 Rules MakeRules(
     const SimWorld &world, Command::Requests &requests, World::Identities &identities,
-    const Content::ContentSet &content)
+    const Content::ContentSet &content, const std::shared_ptr<TradeScripts> &pScripts)
 {
 	const Content::ScenarioDefinition &scenario = Content::SelectedScenario(content);
 	Rules rules(requests, identities, content);
+	rules.pScripts = pScripts;
 	for (const Content::VenueDefinition &venue : scenario.venues)
 	{
 		rules.venues.push_back(venue.venueId);
@@ -3147,15 +3234,18 @@ Rules MakeRules(
 
 void Register(
     SimWorld &world, Command::Requests &requests, World::Identities &identities,
-    const Content::ContentSet &content)
+    const Content::ContentSet &content, std::shared_ptr<TradeScripts> pScripts)
 {
 	const World::FromContent<Rules> rules{
-	    identities, [&world, &requests, &identities, &content]
-	    { return MakeRules(world, requests, identities, content); }};
+	    identities, [&world, &requests, &identities, &content, pScripts = std::move(pScripts)]
+	    { return MakeRules(world, requests, identities, content, pScripts); }};
 	requests.Register<Set>(
 	    std::string{kSet}, kVersion, Command::ActorKind::Principal,
-	    [&identities](SimWorld &on, const Actor &actor, const Set &set)
+	    [&identities, &content](SimWorld &on, const Actor &actor, const Set &set)
 	    {
+		    if (!set.script.empty() && !content.policyScripts.contains(set.script))
+			    return Result::UnknownTarget;
+
 		    // Not Sets' to refuse: a deleted player's ship is set flying itself whoever is aboard.
 		    const entt::entity ship = identities.Find(Kind::Ship, set.shipId);
 		    if (set.enabled && ship != entt::null && on.Registry().all_of<World::Parties>(ship) &&

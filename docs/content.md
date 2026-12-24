@@ -513,6 +513,9 @@ version: 1
 basePrice: "10.5"
 ```
 
+A mod may also bring [policy scripts](policies.md#policy-scripts), `defs/policy-scripts/<name>.yaml` with a module under
+`scripts/`: `mods/steady` is an example. The package itself has none.
+
 Every record and patch carries its `version`, and each type loads through a migration chain
 (`DefinitionType::migrations`); none has a step yet. Until player testing, formats change in
 place: a change rewrites every file of the format, in both repositories, with no new version
@@ -526,7 +529,8 @@ A save must be played by the content that made it, so the content set carries it
 
 - **The manifest** (`Manifest.ContentManifest`, version 1) is the canonical bytes of the set: for
   each type of `DefinitionTypes()`, in order, its name, format version and record count, then
-  each record in name order as its name and its binary archive bytes, then the selected scenario's
+  each record in name order as its name and its binary archive bytes, then the mods'
+  [policy scripts](policies.md#policy-scripts) likewise, each with its module's bytes, then the selected scenario's
   name. Every loaded definition is in it, used by the scenario or not. Host paths, mounts, pack
   compression and times are not, so a directory and its pack give the same bytes.
 - **The fingerprint** is a 64-bit FNV-1a of the manifest: a compatibility aid a list can show, not

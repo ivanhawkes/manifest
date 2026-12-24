@@ -36,6 +36,7 @@ UI, which ships in no game module.
 | `source/external/` | The pinned engine and FTXUI |
 | `data/` | The authored content: items, skill tree, ships, docks, offers, star systems, scenarios, game modes and `tuning/balance.yaml`. `data/build.sh` turns it into one definition file per record in `data/definitions/` ([content](content.md)) |
 | `mods/manifest/` | `mod.yaml`, the package's description; the build stages it with the definitions as the mod directory and packs it as `manifest.pack` |
+| `mods/steady/` | An example mod with a [policy script](policies.md#policy-scripts), staged beside it and in no distribution |
 | `cmake/` | `ManifestModule.cmake` (the module helper, after Jettison's), `Distribution.cmake` and `Revision.cmake` |
 | `scripts/` | The gate (`ci.sh`), tidy, format check, the bundle's staging and smoke tests ([build and gates](build-and-gates.md)) |
 

@@ -22,8 +22,7 @@ For the current work, read the [task queue](docs/kanban/README.md) and the
   ([D-116](docs/decision-ledger.md#d-116)). Build concurrency is machine-specific;
   follow [D-051](docs/decision-ledger.md#d-051) and
   [the concurrency policy](docs/build-and-gates.md#machine-specific-concurrency).
-- The Wasm policy scripts are not built ([L39](docs/kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)); everything else of
-  the first loop runs in `manifest --serve` and the console. See the [kanban](docs/kanban/README.md).
+- Everything of the first loop, the Wasm [policy scripts](docs/policies.md#policy-scripts) among it, runs in `manifest --serve` and the console. See the [kanban](docs/kanban/README.md).
 
 ## Where to look
 

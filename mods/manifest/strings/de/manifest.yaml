@@ -701,6 +701,8 @@ manifest:
     chosen: "Je Handel gewählt"
     contracts: "Auf Ausschreibungen bieten"
     scouting: "Wenig bekannte Märkte erkunden, wenn es keinen Handel findet"
+    script: "Handel wählen nach"
+    noScript: "Eigenem Ermessen"
     route: "Feste Route"
     routeIntro: "Halte, die es reihum anfliegt, wenn es allein handelt, statt sich Geschäfte zu suchen. Es kauft höchstens {{screen.stopSharePercent}} % dessen, was eine Station zu deinem Preis anbietet, wartet an jedem Dock und bietet auf keine Ausschreibung. Einen Halt, an dem es zu deinem Preis nichts gibt, lässt es aus. Nach einer ganzen Runde ohne Handel wartet es einen Tag."
     noStops: "Keine Route: Es sucht sich seine Geschäfte selbst."
@@ -725,6 +727,7 @@ manifest:
       noFuel: "Es wartet: Sein Treibstoff reicht nicht bis zum nächsten Halt und von dort weiter."
       noAir: "Es wartet: Seine Luft reicht nicht bis zum nächsten Halt."
       noFunds: "Es wartet: Deine Firma kann den Weg zum nächsten Halt nicht bezahlen."
+      scriptFailed: "Es wartet: Das Skript, das seinen Handel wählt, ist fehlgeschlagen. Wähle ein anderes oder keines."
 
     "on": "Ein"
     "off": "Aus"

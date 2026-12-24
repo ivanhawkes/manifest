@@ -7,11 +7,19 @@
 #include <jettison/core/Hash.h>
 #include <jettison/serialise/Binary.h>
 #include <jettison/sim/DefinitionRegistry.h>
+#include <jettison/vfs/FileSystem.h>
 
 #include <manifest/content/Definitions.h>
+#include <manifest/content/PolicyScripts.h>
 
 namespace Manifest::Content
 {
+namespace
+{
+constexpr std::string_view kPolicyScriptType = "Manifest.PolicyScript";
+} // namespace
+
+
 ContentIdentity BuildContentIdentity(
     const Jettison::Sim::DefinitionRegistry &registry, std::string_view scenario)
 {
@@ -31,6 +39,20 @@ ContentIdentity BuildContentIdentity(
 			        *registry.Find(definition.type, name), version));
 		}
 	}
+
+	const PolicyScripts scripts = ReadPolicyScripts(registry.Files());
+	const Jettison::Serialise::FormatVersion version{Jettison::Script::kScriptVersion};
+	writer.WriteName(kPolicyScriptType);
+	writer.WriteUnsigned(version.version, 4);
+	writer.WriteUnsigned(scripts.size(), 4);
+	for (const auto &[name, definition] : scripts)
+	{
+		std::vector<std::byte> bytes = Jettison::Serialise::BinaryArchive::Write(definition, version);
+		const std::vector<std::byte> module = registry.Files().Read(definition.module).value();
+		bytes.insert(bytes.end(), module.begin(), module.end());
+		writer.WriteName(name);
+		writer.WriteBytes(bytes);
+	}
 	writer.WriteName(scenario);
 
 	ContentIdentity identity;
@@ -47,8 +69,8 @@ std::string FirstDifference(std::span<const std::byte> was, std::span<const std:
 	BinaryReader before{was, kFormat, kContentManifestFormat};
 	BinaryReader after{is, kFormat, kContentManifestFormat};
 
-	// The same build wrote both, so the types are DefinitionTypes' in its order.
-	for (std::size_t type = 0; type < DefinitionTypes().size(); ++type)
+	// The same build wrote both, so the types are DefinitionTypes' in its order, then the scripts.
+	for (std::size_t type = 0; type <= DefinitionTypes().size(); ++type)
 	{
 		std::string name{before.ReadName()};
 		if (after.ReadName() != name || before.ReadUnsigned(4) != after.ReadUnsigned(4))

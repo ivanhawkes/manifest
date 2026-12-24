@@ -10,6 +10,16 @@ function(manifest_add_sharded_tests name target shards)
     endforeach()
 endfunction()
 
+# Gives a suite the example mod with a policy script (mods/steady), staged, as MANIFEST_STEADY_DIRECTORY;
+# nothing with an imported SDK, which has no jettison_add_script to build it with.
+function(manifest_use_steady target)
+    if(COMMAND jettison_add_script)
+        add_dependencies(${target} manifest_steady)
+        target_compile_definitions(${target} PRIVATE
+            MANIFEST_STEADY_DIRECTORY="${PROJECT_BINARY_DIR}/mods/steady")
+    endif()
+endfunction()
+
 function(manifest_add_module name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "NAMESPACE;SHARDS"
         "HEADERS;SOURCES;TESTS;TEST_ARGUMENTS;DEPENDS;PUBLIC_LIBRARIES;PRIVATE_LIBRARIES")

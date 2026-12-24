@@ -1836,8 +1836,9 @@ inline constexpr std::uint32_t kFullThrustBps = 10000;
 // must make of what its lot costs, in basis points (D-135); and the whole credits of influence it may
 // pay on each bid, at least 0, none by default (L02). Whether it is one of the world's own traders, set
 // as it is set from whether its owner is the world's (Principal's npc): its job is held back by
-// autopilot.world's handicap rather than a player's, autopilot.players' (L76). And whether its job may
-// fly to a market it knows little of when it has long found no trade (L46).
+// autopilot.world's handicap rather than a player's, autopilot.players' (L76). Whether its job may
+// fly to a market it knows little of when it has long found no trade (L46). And the content's script
+// that ranks its trades (Content::PolicyScripts, L39), by its name, empty for none.
 struct Policy
 {
 	bool enabled{false};
@@ -1849,6 +1850,7 @@ struct Policy
 	std::int64_t influence{0};
 	bool worldTrader{false};
 	bool scouting{false};
+	std::string script{};
 
 	bool operator==(const Policy &) const = default;
 };
@@ -1961,10 +1963,13 @@ enum class Blockage
 	Contraband,
 	NoFuel,
 	NoAir,
-	NoFunds
+	NoFunds,
+	// The policy's script (L39) failed on some of the trades it was asked about and chose none of the
+	// rest.
+	ScriptFailed
 };
 
-inline constexpr std::size_t kBlockageCount = 9;
+inline constexpr std::size_t kBlockageCount = 10;
 
 // A ship's standing job, beside its Policy: what it trades, from where to where, and the lot it
 // carries, its totes, what they cost (their fills' credits, fees included), the charges attributed to

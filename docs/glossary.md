@@ -718,6 +718,11 @@ its [job](#job) runs, the profit a trade must make, the [loss allowance](#loss-a
 thrust every leg flies or 0 to choose, and whether it bids on tenders and [scouts](#scouting). See [standing policies and
 NPC traders](policies.md).
 
+### Policy script
+
+A mod's WebAssembly module that a [standing policy](#policy-standing) may name to rank the trades its [job](#job) would draw one
+from. See [policies: policy scripts](policies.md#policy-scripts).
+
 ### Polity
 
 A government [organisation](#organisation) (`OrganisationKind::Polity`). A player gets one by

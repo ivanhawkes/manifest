@@ -1607,7 +1607,8 @@ void RegisterTypes()
 		    .Field<&Policy::leastMarginBps>("leastMarginBps", kSaved)
 		    .Field<&Policy::influence>("influence", kSaved)
 		    .Field<&Policy::worldTrader>("worldTrader", kSaved)
-		    .Field<&Policy::scouting>("scouting", kSaved);
+		    .Field<&Policy::scouting>("scouting", kSaved)
+		    .Field<&Policy::script>("script", kSaved);
 		RegisterType<RouteStop>("Manifest.World.RouteStop")
 		    .Field<&RouteStop::venueId>("venueId", kSaved)
 		    .Field<&RouteStop::itemId>("itemId", kSaved)
@@ -1642,6 +1643,7 @@ void RegisterTypes()
 		    .Value<Blockage::NoFuel>("NoFuel")
 		    .Value<Blockage::NoAir>("NoAir")
 		    .Value<Blockage::NoFunds>("NoFunds")
+		    .Value<Blockage::ScriptFailed>("ScriptFailed")
 		    .ExpectCount(kBlockageCount);
 		RegisterType<Job>("Manifest.World.Job")
 		    .Field<&Job::phase>("phase", kSaved)

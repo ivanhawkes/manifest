@@ -72,6 +72,7 @@ if(TARGET manifest_client_model_tests)
 	target_compile_definitions(manifest_client_model_tests PRIVATE
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}")
 	add_dependencies(manifest_client_model_tests manifest_pack)
+	manifest_use_steady(manifest_client_model_tests)
 endif()
 
 if(NOT MANIFEST_BUILD_CLIENT)
@@ -113,6 +114,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 		MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
 		MANIFEST_ENGINE_ASSETS="${engine_assets}")
 	add_dependencies(manifest_client_screens_tests jettison_assets manifest_pack)
+	manifest_use_steady(manifest_client_screens_tests)
 	set_target_properties(manifest_client_screens_tests PROPERTIES FOLDER "Test")
 	add_test(NAME client_screens COMMAND manifest_client_screens_tests)
 

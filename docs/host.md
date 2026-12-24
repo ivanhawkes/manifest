@@ -52,7 +52,7 @@ flowchart TD
 | Types | `Game::RegisterTypes` | The reflected types of `travel`, `company`, `trade`, `policy` and `procurement` |
 | Content | `Game::LoadContent` | The first package must be Manifest's; then `Content::LoadScenario` loads the definitions as one content set |
 | World | `Game::RegisterWorld` | Components, services, commands and systems, in the order that is the save's order |
-| Scripts | none | The engine's: every mod's script (`defs/scripts/`) loaded into the session's `Script::ScriptHost`, as in a client playing alone |
+| Scripts | none | The engine's, apart from the [policy scripts](policies.md#policy-scripts), which the world phase loads: every mod's script (`defs/scripts/`) loaded into the session's `Script::ScriptHost`, as in a client playing alone |
 | Initial state | `Game::CreateInitialState` | `World::CreateInitialState`, `Travel::OpenStations`, `Trade::Quote`, `Trade::Stagger`, `Policy::ProvisionTraders` |
 
 The engine checks every package's description: its format, its engine requirement and the packages

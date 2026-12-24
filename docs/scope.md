@@ -60,7 +60,7 @@ How: [content, scenarios and validation](content.md).
 | Authored YAML content, one validated [content set](glossary.md#content-set) | In | Designers change goods, hulls, venues and tuning without code; `manifest-validate` checks a set before it runs |
 | [Scenarios](glossary.md#scenario) and [game modes](glossary.md#game-mode) | In | A world starts from authored data, not code |
 | Manifest's content as a Jettison [mod](glossary.md#mod) (`mods/manifest`) | In | Overlays layer through the engine's own mounts ([files and mods](../../jettison/docs/files-and-mods.md)) |
-| Policy scripts in Wasm | Planned, [L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md) | Players' and modders' trading policy as bounded inputs to native rules ([policy scripts plan](policy-scripts-plan.md)) |
+| Policy scripts in Wasm | In, [L39](kanban/03-done/players-tools/p6-ft-l39-policy-scripts-in-wasm.md) | Modders' scripts rank a policy's trades as bounded inputs to native rules, and a ship's owner chooses one ([policies](policies.md#policy-scripts)) |
 | Player-facing text in English, French, German and Japanese | In, L43 ([history](history/tasks.md)) | Every string key in all four tables (the user's, 2026-11-22), which a check holds ([languages](client.md#languages)). The tables are for stress-testing the GUI now, German's long words, French's diacritics and Japanese kanji, and for native translators later, who replace the first drafts before release. The engine's mechanism is `Ui::StringTable` ([Jettison's UI](../../jettison/docs/ui.md), open parts [J15](../../jettison/docs/kanban/01-to-do/ui-and-localisation/p3-ft-j15-right-to-left-scripts-steams-language.md)) |
 
 ## Host, server and clients

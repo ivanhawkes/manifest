@@ -79,8 +79,13 @@
 					<td data-attr-id="'scouting-' + i"><span data-if="ship.scouting">[[manifest.autopilot.on]]</span><span data-if="!ship.scouting">[[manifest.autopilot.off]]</span></td>
 					<td class="actions"><button data-attr-id="'scouting-turn-' + i" data-event-click="adjust(ship.shipId, 'scouting', 1)">[[manifest.autopilot.turn]]</button></td>
 				</tr>
+				<tr data-if="screen.policyScripts">
+					<td class="setting">[[manifest.autopilot.script]]</td>
+					<td data-attr-id="'script-' + i"><span data-if="ship.script != ''">{{ship.script | name}}</span><span data-if="ship.script == ''">[[manifest.autopilot.noScript]]</span></td>
+					<td class="actions"><button data-attr-id="'script-turn-' + i" data-event-click="adjust(ship.shipId, 'script', 1)">[[manifest.autopilot.turn]]</button></td>
+				</tr>
 			</table>
-			<p class="warning" data-attr-id="'held-by-' + i" data-if="ship.heldBy != ''"><span data-if="ship.heldBy == 'NoTrade'">[[manifest.autopilot.heldBy.noTrade]]</span><span data-if="ship.heldBy == 'JourneyFailed'">[[manifest.autopilot.heldBy.journeyFailed]]</span><span data-if="ship.heldBy == 'Refused'">[[manifest.autopilot.heldBy.refused]]</span><span data-if="ship.heldBy == 'NoWay'">[[manifest.autopilot.heldBy.noWay]]</span><span data-if="ship.heldBy == 'Contraband'">[[manifest.autopilot.heldBy.contraband]]</span><span data-if="ship.heldBy == 'NoFuel'">[[manifest.autopilot.heldBy.noFuel]]</span><span data-if="ship.heldBy == 'NoAir'">[[manifest.autopilot.heldBy.noAir]]</span><span data-if="ship.heldBy == 'NoFunds'">[[manifest.autopilot.heldBy.noFunds]]</span></p>
+			<p class="warning" data-attr-id="'held-by-' + i" data-if="ship.heldBy != ''"><span data-if="ship.heldBy == 'NoTrade'">[[manifest.autopilot.heldBy.noTrade]]</span><span data-if="ship.heldBy == 'JourneyFailed'">[[manifest.autopilot.heldBy.journeyFailed]]</span><span data-if="ship.heldBy == 'Refused'">[[manifest.autopilot.heldBy.refused]]</span><span data-if="ship.heldBy == 'NoWay'">[[manifest.autopilot.heldBy.noWay]]</span><span data-if="ship.heldBy == 'Contraband'">[[manifest.autopilot.heldBy.contraband]]</span><span data-if="ship.heldBy == 'NoFuel'">[[manifest.autopilot.heldBy.noFuel]]</span><span data-if="ship.heldBy == 'NoAir'">[[manifest.autopilot.heldBy.noAir]]</span><span data-if="ship.heldBy == 'NoFunds'">[[manifest.autopilot.heldBy.noFunds]]</span><span data-if="ship.heldBy == 'ScriptFailed'">[[manifest.autopilot.heldBy.scriptFailed]]</span></p>
 			<h3>[[manifest.autopilot.route]]</h3>
 			<p class="muted">[[manifest.autopilot.routeIntro]]</p>
 			<p data-attr-id="'no-stops-' + i" data-if="ship.stops.size == 0">[[manifest.autopilot.noStops]]</p>

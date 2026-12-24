@@ -1,0 +1,6 @@
+# An example of a mod with a policy script (docs/policies.md, "Policy scripts"): a ship on a standing
+# policy that names `steady` takes a short trade on fresh prices over a richer one far off.
+version: 1
+name: Steady
+release: 0.0.1
+requires: [manifest]

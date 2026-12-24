@@ -1,0 +1,4 @@
+version: 1
+module: scripts/steady.wasm
+inputs:
+  - {input: manifest.trade.score, function: score}

@@ -701,6 +701,8 @@ manifest:
     chosen: "Choisie à chaque échange"
     contracts: "Répondre aux appels d’offres"
     scouting: "Explorer les marchés mal connus quand il ne trouve rien à échanger"
+    script: "Choisir les échanges selon"
+    noScript: "Son propre jugement"
     route: "Route fixe"
     routeIntro: "Des étapes qu’il parcourt en boucle quand il commerce seul, à la place des échanges qu’il choisirait. Il achète au plus {{screen.stopSharePercent}} % de ce qu’une station offre à votre prix, attend à chaque quai et ne répond à aucun appel d’offres. Il passe une étape où rien n’est à votre prix, et après un tour entier sans échange, il attend un jour."
     noStops: "Aucune route : il choisit ses échanges."
@@ -725,6 +727,7 @@ manifest:
       noFuel: "En attente : il a trop peu de carburant pour atteindre sa prochaine étape et en repartir."
       noAir: "En attente : son air ne suffirait pas jusqu’à sa prochaine étape."
       noFunds: "En attente : votre société ne peut pas payer le trajet jusqu’à sa prochaine étape."
+      scriptFailed: "En attente : le script qui choisit ses échanges a échoué. Choisissez-en un autre, ou aucun."
 
     "on": "Oui"
     "off": "Non"

@@ -14,6 +14,7 @@ manifest_add_module(content
 		include/manifest/content/PadPoles.h
 		include/manifest/content/Growth.h
 		include/manifest/content/NameFilter.h
+		include/manifest/content/PolicyScripts.h
 	SOURCES
 		src/Content.cpp
 		src/ContentIdentity.cpp
@@ -21,12 +22,14 @@ manifest_add_module(content
 		src/PadPoles.cpp
 		src/Growth.cpp
 		src/NameFilter.cpp
+		src/PolicyScripts.cpp
 	TESTS
 		tests/ContentTests.cpp
 		tests/NameFilterTests.cpp
 	PUBLIC_LIBRARIES
 		EnTT::EnTT
 		Jettison::Dock
+		Jettison::Script
 		Jettison::Serialise
 		Manifest::Space
 		Jettison::Transit

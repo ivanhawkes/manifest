@@ -3,12 +3,14 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -53,7 +55,8 @@ void Outfit(
 // The trading world played alone by a company of three ships docked at home.
 struct Fleet
 {
-	Fleet()
+	explicit Fleet(std::vector<std::filesystem::path> overlays = {})
+	    : pSession{Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, std::move(overlays), "trading"})}
 	{
 		REQUIRE(Answer(model.Provision("Ada", "Ada Co", "Kestrel")) == Result::Succeeded);
 		Outfit(world.Registry(), services.identities, model);
@@ -96,8 +99,7 @@ struct Fleet
 	}
 
 
-	std::unique_ptr<Jettison::Host::Session> pSession{
-	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"})};
+	std::unique_ptr<Jettison::Host::Session> pSession;
 	Jettison::Sim::SimWorld &world{pSession->World()};
 	const Manifest::Host::Services services{Manifest::Host::HostedServices(*pSession)};
 	ClientModel model{world, services};
@@ -312,6 +314,31 @@ TEST_CASE("A ship's standing route is edited as a draft and sent with its policy
 		model.AddStop(shipId);
 	CHECK(row().stops.size() == World::kMostRouteStops);
 }
+
+
+#ifdef MANIFEST_STEADY_DIRECTORY
+TEST_CASE("A ship's policy is given each script the content has in turn, then none (L39)")
+{
+	CHECK_FALSE(Fleet{}.model.View().policyScripts);
+	Fleet fleet{{MANIFEST_STEADY_DIRECTORY}};
+	ClientModel &model = fleet.model;
+	const std::string &shipId = fleet.ids[1];
+	CHECK(model.View().policyScripts);
+	const auto turned = [&]
+	{
+		model.AdjustAutopilot(shipId, "script", 1);
+		CHECK(fleet.Answer(model.ApplyAutopilot(shipId)) == Result::Succeeded);
+		const std::string script =
+		    fleet.world.Registry().get<const Manifest::World::Policy>(fleet.Entity(shipId)).script;
+		CHECK(
+		    std::ranges::find(model.View().ships, shipId, &Manifest::Client::ShipRow::shipId)->script ==
+		    script);
+		return script;
+	};
+	CHECK(turned() == "steady");
+	CHECK(turned().empty());
+}
+#endif
 
 
 TEST_CASE(

@@ -40,7 +40,7 @@ client, and sees each contract's state.
   as the port, extraction and expedition actions use the first ship.
 - A bid steps by a hundredth of the most fee, at least a credit, as a tender's does: no new number. A post's item and
   destination are typed, as an expedition's fields are; the origin is the venue the first ship is docked at.
-- No NPC carrier bids on freight; that remains the policy scripts' ([L39](../../01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
+- No NPC carrier bids on freight; policy scripts rank trades alone ([L39](../players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
 
 ## Exit criterion
 

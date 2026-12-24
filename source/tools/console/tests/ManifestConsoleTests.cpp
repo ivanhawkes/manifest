@@ -1169,7 +1169,7 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 	     {"policy", "policy Ada Ship1 on", "policy Ada Ship1 maybe 0 0", "policy Ada Ship1 on -1 0",
 	      "policy Ada Ship1 on 0 0 101", "policy Ada Ship1 on 0 0 50 perhaps",
 	      "policy Ada Ship1 on 0 0 50 on thin", "policy Ada Ship1 on 0 0 50 on 5 -1",
-	      "policy Ada Ship1 on 0 0 50 on 5 1 perhaps", "policy Ada Ship1 on 0 0 50 on 5 1 on 1",
+	      "policy Ada Ship1 on 0 0 50 on 5 1 perhaps", "policy Ada Ship1 on 0 0 50 on 5 1 on steady 1",
 	      "refuel Ada Ship1", "refuel Ada Ship1 sometimes", "insure Ada Ship1 sometimes"})
 	{
 		CAPTURE(command);
@@ -1238,6 +1238,31 @@ TEST_CASE("Manifest console: a ship's standing route and scouting are sent, and 
 	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Policy.SetRoute: Succeeded");
 	CHECK(Execute(session, "observe Ada").text.find("route:") == std::string::npos);
 }
+
+
+#ifdef MANIFEST_STEADY_DIRECTORY
+TEST_CASE("Manifest console: a ship's policy names a script the content has, and is seen to")
+{
+	const CheapFoundingContent content;
+	for (const char *pDirectory : {"defs", "scripts"})
+		std::filesystem::copy(
+		    std::filesystem::path{MANIFEST_STEADY_DIRECTORY} / pDirectory,
+		    std::filesystem::path{content.Path()} / pDirectory,
+		    std::filesystem::copy_options::recursive);
+	ManifestConsole session{content.Path()};
+	MANIFEST_CHECK_CONTAINS(Execute(session, "host governance").text, " Policy scripts: steady.");
+	Execute(session, "provision Ada \"Ada Co\"");
+	Execute(session, "step");
+	Execute(session, "policy Ada Ship1 off 0 0 0 off 0 0 off steady");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Policy.Set: Succeeded");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, ", script steady");
+	Execute(session, "policy Ada Ship1 off 0 0 0 off 0 0 off other");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Policy.Set: UnknownTarget");
+	Execute(session, "policy Ada Ship1 off 0 0");
+	Execute(session, "step");
+	CHECK(Execute(session, "observe Ada").text.find(", script") == std::string::npos);
+}
+#endif
 
 
 TEST_CASE("Manifest console: a governor founds a region, queues a project and tenders for it")

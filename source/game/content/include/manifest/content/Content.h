@@ -25,6 +25,7 @@
 #include <manifest/content/ContentIdentity.h>
 #include <manifest/content/Definitions.h>
 #include <manifest/content/NameFilter.h>
+#include <manifest/content/PolicyScripts.h>
 
 namespace Jettison::Sim
 {
@@ -110,6 +111,9 @@ struct ContentSet
 
 	// Over every definition loaded, the mode's or not, and the scenario selected.
 	ContentIdentity identity;
+
+	// The scripts a standing policy may rank its trades by, the mods' (L39).
+	PolicyScripts policyScripts;
 
 	// The words no name may have, a host's to read (ReadNameFilter) and in no identity; none refused
 	// for a set loaded without one.

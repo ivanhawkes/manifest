@@ -513,7 +513,7 @@ brokers:
   the seller's to make: one due is not taken from its receipts by itself.
 - Open market services on the book: options and futures ([L17](kanban/01-to-do/economy/p5-ft-l17-options-and-futures.md)); see
   [The economy: open plans](economy-and-development-plan.md).
-- Policy scripts that read reports ([L39](kanban/01-to-do/players-tools/p6-ft-l39-policy-scripts-in-wasm.md)).
+- A [policy script](policies.md#policy-scripts) is told a report's age, never what it says.
 
 ## Decisions
 

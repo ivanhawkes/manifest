@@ -15,6 +15,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
         MANIFEST_MOD_DIRECTORY="${MANIFEST_MOD_DIRECTORY}"
         MANIFEST_MOD_PACK="${MANIFEST_PACK}")
     add_dependencies(manifest_console_tests manifest_pack)
+    manifest_use_steady(manifest_console_tests)
     set_target_properties(manifest_console_tests PROPERTIES FOLDER "Test")
     add_test(NAME console COMMAND manifest_console_tests)
     # Timed, so alone: nothing else in the gate shares the machine while it runs.
