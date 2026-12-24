@@ -398,6 +398,7 @@ void RegisterTypes()
 		    .Field<&ColonyTuning::chargeBps>("chargeBps", kDefined)
 		    .Field<&ColonyTuning::deadlineDays>("deadlineDays", kDefined)
 		    .Field<&ColonyTuning::failDays>("failDays", kDefined)
+		    .Field<&ColonyTuning::shortShare>("shortShare", kDefined)
 		    .Field<&ColonyTuning::portGraceDays>("portGraceDays", kDefined);
 		RegisterType<ExpeditionTuning>("Manifest.ExpeditionTuning")
 		    .Field<&ExpeditionTuning::services>("services", kDefined)

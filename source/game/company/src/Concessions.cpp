@@ -545,9 +545,9 @@ void Settle(SimWorld &world, const ExtractionRules &rules, const Actor &actor, e
 	colony.people = rules.content.tuning.colony.founders;
 	registry.emplace_or_replace<World::Acquired>(region, colony.companyId, world.Clock().Step());
 	colony.phase = ColonyPhase::Founded;
-	colony.shortIntervals =
+	colony.unmet =
 	    registry.get<const World::Pantry>(rules.identities.Require(Kind::Household, colony.regionId))
-	        .shortIntervals;
+	        .unmet;
 	const std::int64_t back = Refund(registry, rules, colony.companyId, colony.deposit);
 	colony.deposit = 0;
 	colony.deadline = 0;
@@ -642,8 +642,8 @@ Result ColonySupplied(
 
 // A day of every need of the people from their households' stock and the totes they have opened, each
 // need from its items in turn, whole totes opened as they are used, as an economy's households consume
-// (L13), less what their world, as terraformed, gives them itself (L90); a need not met in full counts
-// the day short.
+// (L13), less what their world, as terraformed, gives them itself (L90); what a need goes without is
+// added to its unmet total.
 void LiveOn(
     World::Stock &stock, World::Pantry &pantry, const ExtractionRules &rules, double population,
     std::uint64_t terraformedDays)
@@ -662,10 +662,42 @@ void LiveOn(
 			    Content::UnitsPerTote(*Content::FindItem(rules.content, item.itemId)), left,
 			    [&] { return TakeTote(stock, item.itemId); });
 		}
-		met = met && left <= 0.0;
+		if (left <= 0.0)
+			continue;
+		met = false;
+		auto unmet = std::ranges::find(pantry.unmet, need.needId, &World::Unmet::needId);
+		if (unmet == pantry.unmet.end())
+			unmet = pantry.unmet.insert(
+			    std::ranges::lower_bound(pantry.unmet, need.needId, {}, &World::Unmet::needId),
+			    {need.needId, 0.0, 0.0});
+		unmet->quantity += left;
 	}
 	if (!met)
 		++pantry.shortIntervals;
+}
+
+
+// Whether the day went without more than colony.shortShare of any one need of its people's, since the
+// unmet needs the colony had at the last day's end.
+bool WentShort(
+    const World::Pantry &pantry, const World::Colony &colony, const Content::TuningDefinition &tuning,
+    double population)
+{
+	return std::ranges::any_of(
+	    tuning.needs,
+	    [&](const Content::NeedDefinition &need)
+	    {
+		    const auto total = [&](const std::vector<World::Unmet> &unmet)
+		    {
+			    const auto found = std::ranges::find(unmet, need.needId, &World::Unmet::needId);
+			    return found == unmet.end() ? 0.0 : found->quantity;
+		    };
+		    const double called =
+		        need.perThousandPerDay * population / kPerThousand *
+		        (1.0 -
+		         Content::Relieved(tuning.colony.terraforming, need.needId, colony.terraformedDays));
+		    return total(pantry.unmet) - total(colony.unmet) > called * tuning.colony.shortShare;
+	    });
 }
 
 
@@ -709,7 +741,7 @@ void Fail(SimWorld &world, World::Colony &colony, World::Region &region)
 
 
 // A colony's claim lapses unfounded at its deadline (L110). As each day ends, each founded colony's
-// people grow if its households went short in no interval since the last, faster on a world
+// people grow if its households went not short since the last (WentShort), faster on a world
 // terraformed, and with a market to buy from, or no port by colony.portGraceDays after it was
 // founded, it fails after colony.failDays short days in a row. A generated
 // region's (L12) live on what their company delivered while no economy holds them, its port not yet
@@ -744,13 +776,13 @@ void Grow(SimWorld &world, const ExtractionRules &rules)
 		for (std::size_t at = 0; at < tuning.terraforming.size(); ++at)
 			faster += tuning.terraforming[at].growth *
 			          Content::StageDone(tuning.terraforming, at, colony.terraformedDays);
-		const bool shortDay = pantry.shortIntervals != colony.shortIntervals;
+		const bool shortDay = WentShort(pantry, colony, rules.content.tuning, region.population);
 		if (!shortDay)
 		{
 			region.population *= 1.0 + tuning.growthPerDay * faster;
 			colony.people *= 1.0 + tuning.growthPerDay * faster;
 		}
-		colony.shortIntervals = pantry.shortIntervals;
+		colony.unmet = pantry.unmet;
 
 		// Counted with a market to buy from: on a generated world, once its port is built, or once
 		// colony.portGraceDays have passed with none, so a world is not held by never building it.

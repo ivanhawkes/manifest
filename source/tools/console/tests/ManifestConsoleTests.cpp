@@ -1641,8 +1641,9 @@ TEST_CASE(
 	MANIFEST_CHECK_CONTAINS(
 	    state,
 	    "A colony's claim holds 100000 credits for 21 days, 2000 basis points of them kept if it "
-	    "lapses or is abandoned; it fails after 10 short days in a row, counted with a market to buy "
-	    "from or 21 days after it was founded with none. It brings 1000 people, founded with: 4 "
+	    "lapses or is abandoned; it fails after 10 days in a row short of more than 1% of a need, "
+	    "counted with a market to buy from or 21 days after it was founded with none. It brings 1000 "
+	    "people, founded with: 4 "
 	    "ItemHabitatModule");
 	MANIFEST_CHECK_CONTAINS(
 	    state,

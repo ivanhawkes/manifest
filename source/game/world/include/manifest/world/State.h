@@ -1624,10 +1624,10 @@ inline constexpr std::size_t kColonyPhaseCount = 4;
 // A company's colony on a frontier region (L87), its own Kind::Colony entity: the company, the region
 // and the name its puppet government takes. Gathering, its claim (L110): the credits of its deposit
 // held from its company's account and the step it must be founded by, or it lapses. Founded, the
-// region's household pantry's count of short intervals at the last day's end, so a day with none since
-// grows its people (Company::kColonySystem), and the short days in a row to the last day's end while in
-// an economy, or once colony.portGraceDays of its founded days (portlessDays) passed with none, which
-// fail it at colony.failDays, its own people, its founders as they grew, leaving its
+// region's household pantry's unmet needs at the last day's end, so what a day went without is told:
+// one not short grows its people (Company::kColonySystem); and the short days in a row to the last
+// day's end while in an economy, or once colony.portGraceDays of its founded days (portlessDays) passed
+// with none, which fail it at colony.failDays, its own people, its founders as they grew, leaving its
 // region; and the days of work done terraforming its world, through the stages of
 // colony.terraforming in order (Content::StageDone), only on a generated one (L90).
 struct Colony
@@ -1636,7 +1636,7 @@ struct Colony
 	std::string regionId;
 	std::string displayName;
 	ColonyPhase phase{ColonyPhase::Gathering};
-	std::uint64_t shortIntervals{0};
+	std::vector<Unmet> unmet{};
 	std::uint64_t terraformedDays{0};
 	std::int64_t deposit{0};
 	std::uint64_t deadline{0};

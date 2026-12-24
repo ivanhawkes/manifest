@@ -1227,6 +1227,29 @@ TEST_CASE(
 	CHECK(hosted.Colony().shortDays == 0);
 	CHECK(hosted.Colony().people > tuning.founders);
 
+	// A day that goes without less than colony.shortShare of a need is none, and one that goes without
+	// more is.
+	REQUIRE(tuning.shortShare > 0.0);
+	const Content::NeedDefinition &need = hosted.Contents().tuning.needs.front();
+	for (const double share : {0.9, 1.1})
+	{
+		const double people = hosted.Colony().people;
+		World::Pantry &pantry = hosted.world.Registry().get<World::Pantry>(
+		    hosted.services.identities.Find(World::Kind::Household, hosted.Colony().regionId));
+		const double missed =
+		    need.perThousandPerDay * hosted.Region().population / 1'000.0 * tuning.shortShare * share;
+		const auto unmet = std::ranges::find(pantry.unmet, need.needId, &World::Unmet::needId);
+		REQUIRE(unmet != pantry.unmet.end());
+		unmet->quantity += missed;
+		hosted.Feed(true);
+		hosted.PassDay();
+		CHECK(hosted.Colony().shortDays == (share > 1.0 ? 1 : 0));
+		CHECK((hosted.Colony().people > people) == (share < 1.0));
+	}
+	hosted.Feed(true);
+	hosted.PassDay();
+	CHECK(hosted.Colony().shortDays == 0);
+
 	// Short a day fewer than fails it, it stands; one more, and its people are gone and its government
 	// governs nothing.
 	for (std::uint32_t day = 1; day < tuning.failDays; ++day)

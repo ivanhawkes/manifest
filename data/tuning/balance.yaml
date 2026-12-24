@@ -587,6 +587,9 @@ colony:
   chargeBps: 2000
   deadlineDays: 21
   failDays: 10
+  # A day is short that went without more than this share of any one need of it, so a minute the market ran dry does not
+  # count (the user's, 2026-12-24).
+  shortShare: 0.01
   portGraceDays: 21
   # The kinds of world the frontier generates (L33, D-105, D-201), one drawn for each by weight, and each one's market
   # once its port is built (L90, D-188), each row its region's, as a venue's in a scenario (stock its broker's

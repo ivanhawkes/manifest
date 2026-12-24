@@ -540,12 +540,12 @@ std::optional<std::string> Broken(const Colony &colony)
 {
 	const bool gathering = colony.phase == ColonyPhase::Gathering;
 	if (colony.companyId.empty() || colony.regionId.empty() || colony.displayName.empty() ||
-	    (gathering && (colony.shortIntervals > 0 || colony.terraformedDays > 0 ||
-	                   colony.shortDays > 0 || colony.portlessDays > 0 || colony.people != 0.0 ||
-	                   colony.deposit < 0 || colony.deadline == 0)) ||
+	    (gathering && (!colony.unmet.empty() || colony.terraformedDays > 0 || colony.shortDays > 0 ||
+	                   colony.portlessDays > 0 || colony.people != 0.0 || colony.deposit < 0 ||
+	                   colony.deadline == 0)) ||
 	    !std::isfinite(colony.people) || colony.people < 0.0 ||
 	    (!gathering && (colony.deposit != 0 || colony.deadline != 0)))
-		return "a colony names no company, region or name, counts short intervals, short days, "
+		return "a colony names no company, region or name, counts unmet needs, short days, "
 		       "portless days, people "
 		       "or terraforming before it is founded, counts no finite people of 0 or more, or holds a "
 		       "deposit or deadline other than while it gathers";
@@ -1470,7 +1470,7 @@ void RegisterTypes()
 		    .Field<&Colony::regionId>("regionId", kSaved)
 		    .Field<&Colony::displayName>("displayName", kSaved)
 		    .Field<&Colony::phase>("phase", kSaved)
-		    .Field<&Colony::shortIntervals>("shortIntervals", kSaved)
+		    .Field<&Colony::unmet>("unmet", kSaved)
 		    .Field<&Colony::terraformedDays>("terraformedDays", kSaved)
 		    .Field<&Colony::deposit>("deposit", kSaved)
 		    .Field<&Colony::deadline>("deadline", kSaved)

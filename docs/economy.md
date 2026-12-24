@@ -817,7 +817,7 @@ its company controls, apart from its concession.
   puppet is no homeworld: its player may still found one, it adds nothing to the price of the regions they
   buy, and a region a player directs is not for sale.
 - **Its people** grow by `colony.growthPerDay` at each day's end (`manifest.colonies`, after the
-  extraction) through which its households went short in no interval, and not otherwise. The only other
+  extraction) that was not a short one (below), and not otherwise. The only other
   people who change are a core world's, as it makes settlers (below).
 - **Settlers on sale** (L90, [D-177](decision-ledger.md#d-177)). The stargates world's populous regions, those of
   25 thousand people written or more (`colonyGoods`, `data/scenario-additions/stargates.yaml`), each make
@@ -863,10 +863,12 @@ its company controls, apart from its concession.
   claim. Of two claims in one
   step the first accepted holds the region.
 - **A colony that fails** (L110, [D-189](decision-ledger.md#d-189)). Each day's end counts a founded colony's short
-  days in a row (`Colony::shortDays`), a day without one clearing them, only while it has a market to buy from: on a
+  days in a row (`Colony::shortDays`), a day not short clearing them, only while it has a market to buy from: on a
   generated world, from its port's completion, none counted before, or once `colony.portGraceDays` of its founded
   days (`Colony::portlessDays`) have passed with no port, so a company cannot hold a world by never building one
-  (the user's, 2026-12-22). At `colony.failDays` it fails (`colony-failed`,
+  (the user's, 2026-12-22). A day is short that went without more than `colony.shortShare` of any one need of it, told
+  from the households' unmet totals at the last day's end (`Colony::unmet`), so a minute the market ran dry is none (the
+  user's, 2026-12-24); a day not short is one its people grow on too. At `colony.failDays` it fails (`colony-failed`,
   `ColonyPhase::Failed`): its own people leave, the founders as they grew (`Colony::people`), those who lived in the
   region before it staying, and its puppet government governs nothing, so the region is ungoverned, any company's to
   claim as a fresh frontier world. The failed colony is kept, saved, as its record; a colony founded there later keeps
@@ -886,6 +888,7 @@ its company controls, apart from its concession.
 | `colony.deposit`, `colony.chargeBps` | 100,000 credits held by a claim, 2,000 basis points (20,000) of it kept if it lapses or is abandoned |
 | `colony.deadlineDays` | 21 days to found a claimed colony |
 | `colony.failDays` | 10 short days in a row, with a market to buy from, fail a founded colony |
+| `colony.shortShare` | 0.01, the share of a need's day that may be missed before the day is short |
 | `colony.portGraceDays` | 21 founded days with no port, after which short days count without a market too |
 | `colony.worlds` | Each kind's weight, treasury and market, as a venue's rows. All make copper at 0.17 and want salt at 0.05, soap at 30 and medical supplies at 5; the broker's targets are 10 of copper, 120 of water, 24 of the staples made or wanted, 4 of salt and of medical supplies, and 2 of soap and of each other staple |
 | — Undeveloped | Weight 2, treasury 100,000; wheat made at 0.23, chickpeas at 0.165 and drinking water at 3.5; rice wanted at 0.25; tools, iron, steel, machinery, copper wire, robots and electronics priced |

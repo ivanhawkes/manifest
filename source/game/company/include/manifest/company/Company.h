@@ -616,10 +616,10 @@ inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 
 // The colonies' system after it (L87), before the berths: in ID order, each gathering colony at its
 // deadline lapses (L110, StartColony), and as each day's last step ends, each founded colony whose
-// region's households went short in no interval since the last day's end grows its region's people by
-// colony.growthPerDay, and one short through colony.failDays such days in a row fails (L110): its
-// people gone, its region empty and governed by none, free to claim again, and the colony kept as
-// World::ColonyPhase::Failed. No other region's people change.
+// region's households went without no more than colony.shortShare of any need since the last day's end
+// grows its region's people by colony.growthPerDay, and one short of more through colony.failDays days
+// in a row fails (L110): its people gone, its region empty and governed by none, free to claim again,
+// and the colony kept as World::ColonyPhase::Failed. No other region's people change.
 inline constexpr std::string_view kColonySystem = "manifest.colonies";
 
 // The lobbies' system after it (L14, D-173), before the berths: as each day's last step ends, each

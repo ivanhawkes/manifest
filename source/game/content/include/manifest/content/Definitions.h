@@ -763,8 +763,9 @@ struct ColonyWorld
 // The stages its world is terraformed by, in order; its market's working capital, and the kinds of
 // world it may stand on, each with its market (L33). Its claim (L110): the credits held from its
 // company as it starts, returned as it is founded and, less chargeBps of them, as it lapses at
-// deadlineDays unfounded or is abandoned; the short days in a row a founded colony fails at; and the
-// days after its founding from which they count with no port built (portGraceDays).
+// deadlineDays unfounded or is abandoned; the short days in a row a founded colony fails at, a day
+// being short that went without more than shortShare of any one need of it; and the days after its
+// founding from which they count with no port built (portGraceDays).
 struct ColonyTuning
 {
 	std::vector<ItemTotes> inputs;
@@ -779,6 +780,7 @@ struct ColonyTuning
 	int chargeBps{0};
 	std::uint32_t deadlineDays{0};
 	std::uint32_t failDays{0};
+	double shortShare{0.0};
 	std::uint32_t portGraceDays{0};
 };
 

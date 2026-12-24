@@ -1406,10 +1406,10 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.colony.deposit >= 0 && tuning.colony.deposit <= Core::kMaxCredits &&
 		        tuning.colony.chargeBps >= 0 && tuning.colony.chargeBps <= Core::kWholeBps &&
 		        tuning.colony.deadlineDays > 0 && tuning.colony.failDays > 0 &&
-		        tuning.colony.portGraceDays > 0,
+		        tuning.colony.portGraceDays > 0 && FiniteWithin(tuning.colony.shortShare, 0.0, 1.0),
 		    "colony",
-		    "needs a deposit of 0 or more, a chargeBps in [0, 10000], and deadlineDays, failDays and "
-		    "portGraceDays above 0");
+		    "needs a deposit of 0 or more, a chargeBps in [0, 10000], deadlineDays, failDays and "
+		    "portGraceDays above 0, and a shortShare in [0, 1]");
 		// Each a quarter at most of what is left beside a port's cost, so a company can hold them all
 		// and its kind of world's treasury.
 		const CapitalTuning &capital = tuning.colony.capital;

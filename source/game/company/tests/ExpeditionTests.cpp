@@ -2104,7 +2104,7 @@ TEST_CASE(
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	record.phase = World::ColonyPhase::Gathering;
-	record.shortIntervals = 0;
+	record.unmet.clear();
 	CHECK(World::Broken(record).has_value());
 	record.terraformedDays = 0;
 	record.shortDays = 0;

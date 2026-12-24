@@ -2589,10 +2589,11 @@ std::string ManifestConsole::Concessions(const std::string &principalId)
 	const Content::ColonyTuning &colony = seen->second->tuning.colony;
 	text += std::format(
 	    ". A colony's claim holds {} credits for {} days, {} basis points of them kept if it lapses or "
-	    "is abandoned; it fails after {} short days in a row, counted with a market to buy from or "
-	    "{} days after it was founded with none. It brings {:.0f} people, founded with:",
-	    colony.deposit, colony.deadlineDays, colony.chargeBps, colony.failDays, colony.portGraceDays,
-	    colony.founders);
+	    "is abandoned; it fails after {} days in a row short of more than {:g}% of a need, counted "
+	    "with a market "
+	    "to buy from or {} days after it was founded with none. It brings {:.0f} people, founded with:",
+	    colony.deposit, colony.deadlineDays, colony.chargeBps, colony.failDays,
+	    colony.shortShare * 100.0, colony.portGraceDays, colony.founders);
 	for (const Content::ItemTotes &input : colony.inputs)
 		text += std::format(" {} {}", input.totes, input.itemId);
 	for (const Content::TerraformStage &stage : colony.terraforming)
