@@ -1,0 +1,40 @@
+<rml>
+<head>
+	<title>[[manifest.helm.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="cabin.rcss"/>
+	<!-- The stores page (docs/client.md, "The cabin's screens"): what the ship makes for and the way to it, and its
+	     stores, a low one marked, dark on amber. -->
+	<style>
+		.store { height: 52px; line-height: 52px; font-size: 44px; left: 24px; right: 24px; }
+		.store .label { left: 12px; }
+		.store .reading { right: 12px; }
+		.store.low { background-color: #f9c74f; color: #04070b; }
+		.store.low .figure { color: #04070b; }
+		#mass { top: 216px; }
+		#pellets { top: 271px; }
+		#air { top: 326px; }
+	</style>
+</head>
+<body data-model="cabin">
+	<div id="target" class="at" data-class-docked="stores.target.stage == 'docked'" data-class-landing="stores.target.stage == 'landing'">
+		<span id="target-name" class="label"><span data-if="stores.target.berth && stores.target.stage != 'docked'">[[manifest.hud.berth]]</span><span data-if="!stores.target.berth || stores.target.stage == 'docked'">{{station}}</span></span>
+		<div class="reading">
+			<span id="docked" class="figure" data-if="stores.target.stage == 'docked'">[[manifest.cabin.docked]]</span>
+			<div data-if="stores.target.stage != 'docked'"><span id="distance" class="figure">{{stores.target.distance.value | decimal(stores.target.distance.digits)}}</span> <span data-if="stores.target.kilometres">km</span><span data-if="!stores.target.kilometres">m</span></div>
+		</div>
+	</div>
+	<div data-if="stores.target.stage == 'flight'">
+		<div id="way" class="at">
+			<div class="label">
+				<div class="turn" data-if="!stores.target.steep"><div class="arrow" data-class-left="stores.target.left" data-class-right="!stores.target.left"/><span id="aside" class="figure">{{stores.target.aside}}</span>°</div>
+				<div class="turn"><div class="arrow" data-class-down="stores.target.down" data-class-up="!stores.target.down"/><span id="rise" class="figure">{{stores.target.rise}}</span>°</div>
+			</div>
+			<div class="reading"><span class="unit">[[manifest.controls.throttle]]</span><span id="throttle" class="figure">{{stores.target.throttle}}</span>%</div>
+		</div>
+	</div>
+	<div id="mass" class="at store" data-class-low="stores.massLow"><span class="label">[[manifest.hud.reactionMass]]</span><div class="reading"><span id="mass-figure" class="figure">{{stores.reactionMass | thousands}}</span> <span class="unit">kg</span></div></div>
+	<div id="pellets" class="at store" data-class-low="stores.pelletsLow"><span class="label">[[manifest.hud.pellets]]</span><div class="reading"><span id="pellets-figure" class="figure">{{stores.pellets | thousands}}</span> <span class="unit">kg</span></div></div>
+	<div id="air" class="at store" data-class-low="stores.airLow"><span class="label">[[manifest.hud.oxygen]]</span><div class="reading"><span id="air-figure" class="figure">{{stores.airDays.value | decimal(stores.airDays.digits)}}</span> <span class="unit">[[manifest.hud.days]]</span></div></div>
+</body>
+</rml>

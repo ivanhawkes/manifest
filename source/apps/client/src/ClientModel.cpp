@@ -25,14 +25,13 @@
 #include <jettison/time/FixedStep.h>
 
 #include <manifest/client/Bindings.h>
-#include <manifest/client/CentreScreen.h>
+#include <manifest/client/CabinPages.h>
+#include <manifest/client/Charts.h>
 #include <manifest/client/Fleet.h>
 #include <manifest/client/GalaxyMap.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/HudMarks.h>
-#include <manifest/client/LeftScreen.h>
 #include <manifest/client/PilotInput.h>
-#include <manifest/client/RightScreen.h>
 #include <manifest/client/ServerPicker.h>
 #include <manifest/client/ShipCameras.h>
 #include <manifest/client/ShipLook.h>
@@ -494,51 +493,70 @@ void RegisterTypes()
 		RegisterType<ScreenFigure>("Manifest.Client.ScreenFigure")
 		    .Field<&ScreenFigure::value>("value", kSaved)
 		    .Field<&ScreenFigure::digits>("digits", kSaved);
-		RegisterType<LeftReadings>("Manifest.Client.LeftReadings")
-		    .Field<&LeftReadings::low>("low", kSaved)
-		    .Field<&LeftReadings::speed>("speed", kSaved)
-		    .Field<&LeftReadings::closing>("closing", kSaved)
-		    .Field<&LeftReadings::opening>("opening", kSaved)
-		    .Field<&LeftReadings::height>("height", kSaved)
-		    .Field<&LeftReadings::sinking>("sinking", kSaved)
-		    .Field<&LeftReadings::rising>("rising", kSaved)
-		    .Field<&LeftReadings::warning>("warning", kSaved);
 		RegisterType<ScreenLimit>("Manifest.Client.ScreenLimit")
 		    .Field<&ScreenLimit::value>("value", kSaved)
 		    .Field<&ScreenLimit::limit>("limit", kSaved)
 		    .Field<&ScreenLimit::met>("met", kSaved);
-		RegisterType<RightReadings>("Manifest.Client.RightReadings")
-		    .Field<&RightReadings::stage>("stage", kSaved)
-		    .Field<&RightReadings::berth>("berth", kSaved)
-		    .Field<&RightReadings::distance>("distance", kSaved)
-		    .Field<&RightReadings::kilometres>("kilometres", kSaved)
-		    .Field<&RightReadings::steep>("steep", kSaved)
-		    .Field<&RightReadings::aside>("aside", kSaved)
-		    .Field<&RightReadings::left>("left", kSaved)
-		    .Field<&RightReadings::rise>("rise", kSaved)
-		    .Field<&RightReadings::down>("down", kSaved)
-		    .Field<&RightReadings::throttle>("throttle", kSaved)
-		    .Field<&RightReadings::across>("across", kSaved)
-		    .Field<&RightReadings::height>("height", kSaved)
-		    .Field<&RightReadings::top>("top", kSaved)
-		    .Field<&RightReadings::nose>("nose", kSaved)
-		    .Field<&RightReadings::closing>("closing", kSaved)
-		    .Field<&RightReadings::reactionMass>("reactionMass", kSaved)
-		    .Field<&RightReadings::pellets>("pellets", kSaved)
-		    .Field<&RightReadings::airDays>("airDays", kSaved)
-		    .Field<&RightReadings::massLow>("massLow", kSaved)
-		    .Field<&RightReadings::pelletsLow>("pelletsLow", kSaved)
-		    .Field<&RightReadings::airLow>("airLow", kSaved)
-		    .Field<&RightReadings::warning>("warning", kSaved)
-		    .Field<&RightReadings::descent>("descent", kSaved)
-		    .Field<&RightReadings::credits>("credits", kSaved);
+		RegisterType<FlightReadings>("Manifest.Client.FlightReadings")
+		    .Field<&FlightReadings::low>("low", kSaved)
+		    .Field<&FlightReadings::speed>("speed", kSaved)
+		    .Field<&FlightReadings::closing>("closing", kSaved)
+		    .Field<&FlightReadings::opening>("opening", kSaved)
+		    .Field<&FlightReadings::height>("height", kSaved)
+		    .Field<&FlightReadings::sinking>("sinking", kSaved)
+		    .Field<&FlightReadings::rising>("rising", kSaved);
+		RegisterType<TargetReadings>("Manifest.Client.TargetReadings")
+		    .Field<&TargetReadings::stage>("stage", kSaved)
+		    .Field<&TargetReadings::berth>("berth", kSaved)
+		    .Field<&TargetReadings::distance>("distance", kSaved)
+		    .Field<&TargetReadings::kilometres>("kilometres", kSaved)
+		    .Field<&TargetReadings::steep>("steep", kSaved)
+		    .Field<&TargetReadings::aside>("aside", kSaved)
+		    .Field<&TargetReadings::left>("left", kSaved)
+		    .Field<&TargetReadings::rise>("rise", kSaved)
+		    .Field<&TargetReadings::down>("down", kSaved)
+		    .Field<&TargetReadings::throttle>("throttle", kSaved);
+		RegisterType<DockingReadings>("Manifest.Client.DockingReadings")
+		    .Field<&DockingReadings::target>("target", kSaved)
+		    .Field<&DockingReadings::speed>("speed", kSaved)
+		    .Field<&DockingReadings::closing>("closing", kSaved)
+		    .Field<&DockingReadings::opening>("opening", kSaved)
+		    .Field<&DockingReadings::across>("across", kSaved)
+		    .Field<&DockingReadings::height>("height", kSaved)
+		    .Field<&DockingReadings::top>("top", kSaved)
+		    .Field<&DockingReadings::nose>("nose", kSaved)
+		    .Field<&DockingReadings::match>("match", kSaved);
+		RegisterType<ThrustReadings>("Manifest.Client.ThrustReadings")
+		    .Field<&ThrustReadings::ahead>("ahead", kSaved)
+		    .Field<&ThrustReadings::right>("right", kSaved)
+		    .Field<&ThrustReadings::up>("up", kSaved)
+		    .Field<&ThrustReadings::throttle>("throttle", kSaved)
+		    .Field<&ThrustReadings::heat>("heat", kSaved)
+		    .Field<&ThrustReadings::gravity>("gravity", kSaved)
+		    .Field<&ThrustReadings::pressed>("pressed", kSaved)
+		    .Field<&ThrustReadings::assist>("assist", kSaved);
+		RegisterType<StoresReadings>("Manifest.Client.StoresReadings")
+		    .Field<&StoresReadings::target>("target", kSaved)
+		    .Field<&StoresReadings::reactionMass>("reactionMass", kSaved)
+		    .Field<&StoresReadings::pellets>("pellets", kSaved)
+		    .Field<&StoresReadings::airDays>("airDays", kSaved)
+		    .Field<&StoresReadings::massLow>("massLow", kSaved)
+		    .Field<&StoresReadings::pelletsLow>("pelletsLow", kSaved)
+		    .Field<&StoresReadings::airLow>("airLow", kSaved);
+		RegisterType<CabinWarning>("Manifest.Client.CabinWarning")
+		    .Field<&CabinWarning::name>("name", kSaved)
+		    .Field<&CabinWarning::descent>("descent", kSaved)
+		    .Field<&CabinWarning::credits>("credits", kSaved);
+		RegisterType<EdgeReadings>("Manifest.Client.EdgeReadings")
+		    .Field<&EdgeReadings::page>("page", kSaved)
+		    .Field<&EdgeReadings::automatic>("automatic", kSaved)
+		    .Field<&EdgeReadings::warning>("warning", kSaved);
 		RegisterType<Scope>("Manifest.Client.Scope")
+		    .Field<&Scope::metres>("metres", kSaved)
 		    .Field<&Scope::reach>("reach", kSaved)
 		    .Field<&Scope::kilometres>("kilometres", kSaved);
-		RegisterType<CentreReadings>("Manifest.Client.CentreReadings")
-		    .Field<&CentreReadings::scoped>("scoped", kSaved)
-		    .Field<&CentreReadings::scope>("scope", kSaved)
-		    .Field<&CentreReadings::leg>("leg", kSaved);
+		RegisterType<MapReadings>("Manifest.Client.MapReadings")
+		    .Field<&MapReadings::leg>("leg", kSaved);
 		RegisterType<HelmSettings>("Manifest.Client.HelmSettings")
 		    .Field<&HelmSettings::hud>("hud", kSaved)
 		    .Field<&HelmSettings::invertPitch>("invertPitch", kSaved)

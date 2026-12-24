@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <optional>
 #include <string>
@@ -51,9 +52,18 @@ constexpr std::string_view kThrottle = "throttle";
 constexpr std::string_view kHeld = "held";
 constexpr std::string_view kAbsolute = "absolute";
 
+// A cabin's screen that turns itself.
+constexpr std::string_view kAutomatic = "auto";
+
 std::string Key(std::string_view name)
 {
 	return std::format("helm.{}", name);
+}
+
+
+std::string ScreenKey(std::string_view place)
+{
+	return Key(std::format("screens.{}", place));
 }
 
 
@@ -90,6 +100,13 @@ HelmSettings ReadHelmSettings(const Jettison::Core::Config &config)
 		else
 			Warn(Key(kThrottle), std::format("is {}, neither {} nor {}", *mode, kHeld, kAbsolute));
 	}
+	for (std::size_t place = 0; place < kCabinPlaces.size(); ++place)
+		if (const std::optional<std::string> page = config.GetString(ScreenKey(kCabinPlaces[place])))
+		{
+			settings.screens[place] = FindPage(*page);
+			if (!settings.screens[place] && *page != kAutomatic)
+				Warn(ScreenKey(kCabinPlaces[place]), std::format("is {}, no page", *page));
+		}
 	return settings;
 }
 
@@ -101,6 +118,11 @@ void WriteHelmSettings(Jettison::Core::Config &config, const HelmSettings &setti
 	for (const Switch &each : kSwitches)
 		config.Set(Key(each.name), settings.*each.field ? "true" : "false");
 	config.Set(Key(kThrottle), std::string{settings.absoluteThrottle ? kAbsolute : kHeld});
+	for (std::size_t place = 0; place < kCabinPlaces.size(); ++place)
+	{
+		const std::optional<CabinPage> page = settings.screens[place];
+		config.Set(ScreenKey(kCabinPlaces[place]), std::string{page ? NameOf(*page) : kAutomatic});
+	}
 }
 
 

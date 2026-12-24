@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <format>
 #include <iterator>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,15 +32,20 @@ namespace Scene = Jettison::Scene;
 // formats), and more than twice what a face takes up of a 1080p frame from the seat.
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
-const glm::dvec2 kMiddle{kWidth / 2.0, kHeight / 2.0};
 
-constexpr const char *kLeftDocument = "ui/manifest/cabin-left.rml";
-constexpr const char *kCentreDocument = "ui/manifest/cabin-centre.rml";
-constexpr const char *kRightDocument = "ui/manifest/cabin-right.rml";
+// What is about every page: the pages' names over their buttons, and the warning. A page keeps to the
+// rest, over them (cabin.rcss).
+constexpr std::string_view kEdgeDocument = "ui/manifest/cabin-edge.rml";
+constexpr double kPageHeight = 380.0;
 
-// Where the map lies on the centre screen, between its two lines of words, and the margin in it.
-constexpr double kMapTop = 64.0;
-constexpr double kMapHeight = 352.0;
+// The element a drawn page's lines are in.
+constexpr const char *kLinesElement = "lines";
+
+// The scope's middle; and where the map lies, between its page's two lines of words, and the margin in
+// it.
+const glm::dvec2 kMiddle{kWidth / 2.0, kPageHeight / 2.0};
+constexpr double kMapTop = 54.0;
+constexpr double kMapHeight = 276.0;
 constexpr double kMapMargin = 22.0;
 
 // The colours are the screens' own, as the HUD's are: the berth's and the drift's are the HUD's marks',
@@ -157,95 +164,191 @@ void DrawMap(Drawing &drawing, const GalaxyMap &map, const std::string &placeId)
 }
 
 
-// The centre screen's document's lines, null before it is loaded: a screen's documents are in an RmlUi
-// context of its own, which the UI does not name.
-StarLines *FindLines()
+std::string DocumentOf(CabinPage page)
 {
+	return std::format("ui/manifest/cabin-{}.rml", NameOf(page));
+}
+
+
+// The page's lines in each document of it that is loaded, whichever screen it is on: a screen's
+// documents are in an RmlUi context of its own, which the UI does not name.
+std::vector<StarLines *> FindLines(CabinPage page)
+{
+	std::vector<StarLines *> found;
+	const std::string source = DocumentOf(page);
 	for (int each = 0; each < Rml::GetNumContexts(); ++each)
 	{
 		Rml::Context *pContext = Rml::GetContext(each);
 		for (int at = 0; at < pContext->GetNumDocuments(); ++at)
 			if (Rml::ElementDocument *pDocument = pContext->GetDocument(at);
-			    pDocument->GetSourceURL() == kCentreDocument)
-				return rmlui_dynamic_cast<StarLines *>(pDocument->GetElementById("centre-lines"));
+			    pDocument->GetSourceURL() == source)
+				if (auto *pLines =
+				        rmlui_dynamic_cast<StarLines *>(pDocument->GetElementById(kLinesElement)))
+					found.push_back(pLines);
 	}
-	return nullptr;
+	return found;
 }
 } // namespace
 
 
-CabinScreens::Lit CabinScreens::Light(Jettison::Ui::UiSystem &ui)
+void CabinScreens::Light(Jettison::Ui::UiSystem &ui, CabinPlace place)
 {
-	Lit lit;
-	lit.screen = ui.CreateScreen(kWidth, kHeight);
-	lit.pData = &ui.CreateDataModel("cabin", lit.screen);
-	return lit;
+	Lit &screen = Of(place);
+	screen.screen = ui.CreateScreen(kWidth, kHeight);
+	screen.pData = &ui.CreateDataModel("cabin", screen.screen);
+	screen.pData->Bind("edge", &screen.edge);
+	screen.pData->Bind("flight", &m_flight);
+	screen.pData->Bind("docking", &m_docking);
+	screen.pData->Bind("thrust", &m_thrust);
+	screen.pData->Bind("stores", &m_stores);
+	screen.pData->Bind("scope", &m_scope);
+	screen.pData->Bind("map", &m_map);
+	screen.pData->Bind("station", &m_station);
+	screen.pData->Bind("place", &m_place);
+	screen.pData->Bind("system", &m_system);
+	ui.Show(ui.LoadDocument(kEdgeDocument, screen.screen));
+}
+
+
+void CabinScreens::Turn(Jettison::Ui::UiSystem &ui, Lit &screen, CabinPage page)
+{
+	const auto document = [&screen](CabinPage each) -> auto &
+	{ return screen.documents.at(static_cast<std::size_t>(each)); };
+	screen.turned = screen.page != page || !document(page);
+	if (!screen.turned)
+		return;
+	if (document(screen.page))
+		ui.Hide(*document(screen.page));
+	if (!document(page))
+		document(page) = ui.LoadDocument(DocumentOf(page), screen.screen);
+	ui.Show(*document(page));
+	screen.page = page;
+}
+
+
+void CabinScreens::Press(CabinPlace place, CabinPage page)
+{
+	auto &chosen = m_chosen.at(static_cast<std::size_t>(place));
+	chosen = Pressed(chosen, page);
+}
+
+
+bool CabinScreens::Shows(CabinPage page) const
+{
+	return std::ranges::any_of(m_screens, [page](const Lit &screen) { return screen.page == page; });
+}
+
+
+template <typename T> bool CabinScreens::Read(CabinPage page, const char *pName, T &shown, T now)
+{
+	const bool changed = shown != now;
+	if (changed)
+		shown = std::move(now);
+	for (const Lit &screen : m_screens)
+		if (screen.page == page && (changed || screen.turned))
+			screen.pData->Changed(pName);
+	return changed;
+}
+
+
+void CabinScreens::DrawLines(CabinPage page, const char *pName, const Lines &lines)
+{
+	bool drawn = false;
+	for (StarLines *pLines : FindLines(page))
+		drawn = pLines->Show(lines.mesh, lines.revision) || drawn;
+	if (drawn)
+		for (const Lit &screen : m_screens)
+			if (screen.page == page)
+				screen.pData->Changed(pName);
 }
 
 
 void CabinScreens::Update(
-    Jettison::Ui::UiSystem &ui, entt::registry &scene, entt::entity model, const HelmReadout &readout,
-    CentreReadings centre, const std::function<std::string(const std::string &)> &named)
+    Jettison::Ui::UiSystem &ui, entt::registry &scene, entt::entity model, const CabinSources &sources)
 {
 	if (model != m_model)
 	{
-		for (const Lit &lit : {m_left, m_centre, m_right})
-			if (!lit.screen.IsNull())
-				ui.DestroyScreen(lit.screen);
+		for (const Lit &screen : m_screens)
+			if (!screen.screen.IsNull())
+				ui.DestroyScreen(screen.screen);
+		const CabinChoice chosen = m_chosen;
 		*this = {};
+		m_chosen = chosen;
 		m_model = model;
 	}
 	if (model == entt::null)
 		return;
-	if (m_left.screen.IsNull())
+	constexpr std::array kPlaces{CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right};
+	if (m_screens.front().screen.IsNull())
+		for (const CabinPlace place : kPlaces)
+			Light(ui, place);
+
+	m_stage = StageOf(sources.helm, m_stage);
+	m_near = sources.nearStation(m_near);
+	const std::vector<CabinWarning> warnings = ReadWarnings(sources.helm);
+	for (const CabinPlace place : kPlaces)
 	{
-		m_left = Light(ui);
-		m_left.pData->Bind("left", &m_leftReadings);
-		ui.Show(ui.LoadDocument(kLeftDocument, m_left.screen));
-		m_centre = Light(ui);
-		m_centre.pData->Bind("centre", &m_centreReadings);
-		m_centre.pData->Bind("place", &m_place);
-		m_centre.pData->Bind("system", &m_system);
-		ui.Show(ui.LoadDocument(kCentreDocument, m_centre.screen));
-		m_right = Light(ui);
-		m_right.pData->Bind("right", &m_rightReadings);
-		m_right.pData->Bind("station", &m_station);
-		ui.Show(ui.LoadDocument(kRightDocument, m_right.screen));
+		Lit &screen = Of(place);
+		const std::optional<CabinPage> chosen = m_chosen.at(static_cast<std::size_t>(place));
+		Turn(ui, screen, chosen.value_or(AutomaticPage(place, m_stage, m_near)));
+		if (EdgeReadings edge{std::string{NameOf(screen.page)}, !chosen, WarningAt(warnings, place)};
+		    edge != screen.edge)
+		{
+			screen.edge = std::move(edge);
+			screen.pData->Changed("edge");
+		}
 	}
 
 	// Each drawn again only as what it shows changes.
-	const auto show = [](const Lit &lit, const char *pName, auto &shown, auto now)
+	const HelmReadout &helm = sources.helm;
+	if (Shows(CabinPage::Flight))
+		(void)Read(CabinPage::Flight, "flight", m_flight, ReadFlight(helm, m_flight));
+	if (Shows(CabinPage::Thrust))
+		(void)Read(CabinPage::Thrust, "thrust", m_thrust, ReadThrust(helm));
+	if (Shows(CabinPage::Docking))
+		(void)Read(CabinPage::Docking, "docking", m_docking, ReadDocking(helm, m_stage));
+	if (Shows(CabinPage::Stores))
+		(void)Read(CabinPage::Stores, "stores", m_stores, ReadStoresPage(helm, m_stage));
+	const std::string station = sources.named(helm.reference);
+	if (station != m_station)
 	{
-		if (shown == now)
-			return false;
-		shown = std::move(now);
-		lit.pData->Changed(pName);
-		return true;
-	};
-	(void)show(m_left, "left", m_leftReadings, ReadLeftScreen(readout, m_leftReadings));
-	(void)show(m_right, "right", m_rightReadings, ReadRightScreen(readout, m_rightReadings));
-	(void)show(m_right, "station", m_station, named(readout.reference));
-	(void)show(m_centre, "place", m_place, named(centre.placeId));
-	(void)show(m_centre, "system", m_system, named(centre.systemId));
-	if (show(m_centre, "centre", m_centreReadings, std::move(centre)) || m_revision == 0)
-	{
-		Drawing drawing{1.0};
-		if (m_centreReadings.scoped)
-			DrawScope(drawing, m_centreReadings.scope);
-		else if (m_centreReadings.pMap)
-			DrawMap(drawing, *m_centreReadings.pMap, m_centreReadings.placeId);
-		m_lines = drawing.Take();
-		++m_revision;
+		m_station = station;
+		for (const Lit &screen : m_screens)
+			if (screen.page == CabinPage::Docking || screen.page == CabinPage::Stores)
+				screen.pData->Changed("station");
 	}
-	if (StarLines *pLines = FindLines(); pLines != nullptr && pLines->Show(m_lines, m_revision))
-		m_centre.pData->Changed("centre");
+	if (Shows(CabinPage::Scope))
+	{
+		if (Read(CabinPage::Scope, "scope", m_scope, sources.scope(m_scope)) ||
+		    m_scopeLines.revision == 0)
+		{
+			Drawing drawing{1.0};
+			DrawScope(drawing, m_scope);
+			m_scopeLines = {drawing.Take(), m_scopeLines.revision + 1};
+		}
+		DrawLines(CabinPage::Scope, "scope", m_scopeLines);
+	}
+	if (Shows(CabinPage::Map))
+	{
+		MapReadings map = sources.map(m_map);
+		(void)Read(CabinPage::Map, "place", m_place, sources.named(map.placeId));
+		(void)Read(CabinPage::Map, "system", m_system, sources.named(map.systemId));
+		if (Read(CabinPage::Map, "map", m_map, std::move(map)) || m_mapLines.revision == 0)
+		{
+			Drawing drawing{1.0};
+			if (m_map.pMap)
+				DrawMap(drawing, *m_map.pMap, m_map.placeId);
+			m_mapLines = {drawing.Take(), m_mapLines.revision + 1};
+		}
+		DrawLines(CabinPage::Map, "map", m_mapLines);
+	}
 
 	// A scene made again may give its model the same entity.
 	if (!scene.all_of<Scene::ScreensComponent>(model))
-		scene.emplace<Scene::ScreensComponent>(
-		    model, Scene::ScreensComponent{
-		               {{"left", m_left.screen, 1.0f},
-		                {"centre", m_centre.screen, 1.0f},
-		                {"right", m_right.screen, 1.0f}}});
+	{
+		auto &shown = scene.emplace<Scene::ScreensComponent>(model);
+		for (const CabinPlace place : kPlaces)
+			shown.places.push_back({std::string{NameOf(place)}, Screen(place), 1.0f});
+	}
 }
 } // namespace Manifest::Client

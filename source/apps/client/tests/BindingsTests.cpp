@@ -271,10 +271,10 @@ TEST_CASE("A control the console has too is changed, taken and put back in both 
 	};
 	CHECK(fixture.Assign("console", Character('t')).empty());
 	CHECK(both("toggle_console") == "Key.T");
-	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::B).empty());
-	CHECK(both("back") == "Key.Escape, Gamepad.B");
+	CHECK(fixture.Assign("back", Jettison::Input::Gamepad::Guide).empty());
+	CHECK(both("back") == "Key.Escape, Gamepad.Guide");
 	CHECK(fixture.Assign("back", Jettison::Input::Keys::F4).empty());
-	CHECK(both("back") == "Gamepad.B, Key.F4");
+	CHECK(both("back") == "Gamepad.Guide, Key.F4");
 
 	// The key that opens the console closes it.
 	fixture.input.PushContext("shell");

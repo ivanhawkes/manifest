@@ -1,0 +1,55 @@
+<rml>
+<head>
+	<title>[[manifest.helm.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="cabin.rcss"/>
+	<!-- The docking page (docs/client.md, "The cabin's screens"): what the ship makes for, the way to it and how fast
+	     it nears, and over its berth the clamp's limits, each a figure, its limit and a lamp, filled once it is met. -->
+	<style>
+		.rate { height: 78px; line-height: 78px; font-size: 44px; }
+		.rate .figure { font-size: 72px; }
+		#speed { top: 216px; }
+		#closing { top: 298px; }
+		.limit { height: 58px; line-height: 58px; font-size: 42px; }
+		.limit .label { left: 46px; }
+		.limit .figure { font-size: 50px; }
+		.limit .lamp { position: absolute; left: 0px; top: 14px; width: 18px; height: 18px; border-width: 6px; border-color: #f9c74f; }
+		.limit.met .lamp { border-color: #7fd88f; background-color: #7fd88f; }
+		.limit.unmet .figure { color: #f9c74f; }
+		#across { top: 72px; }
+		#height { top: 134px; }
+		#top { top: 196px; }
+		#nose { top: 258px; }
+		#match { top: 320px; }
+	</style>
+</head>
+<body data-model="cabin">
+	<div id="target" class="at" data-class-docked="docking.target.stage == 'docked'" data-class-landing="docking.target.stage == 'landing'">
+		<span id="target-name" class="label"><span data-if="docking.target.berth && docking.target.stage != 'docked'">[[manifest.hud.berth]]</span><span data-if="!docking.target.berth || docking.target.stage == 'docked'">{{station}}</span></span>
+		<div class="reading">
+			<span id="docked" class="figure" data-if="docking.target.stage == 'docked'">[[manifest.cabin.docked]]</span>
+			<div data-if="docking.target.stage != 'docked'"><span id="distance" class="figure">{{docking.target.distance.value | decimal(docking.target.distance.digits)}}</span> <span data-if="docking.target.kilometres">km</span><span data-if="!docking.target.kilometres">m</span></div>
+		</div>
+	</div>
+	<div data-if="docking.target.stage == 'flight'">
+		<div id="way" class="at">
+			<div class="label">
+				<div class="turn" data-if="!docking.target.steep"><div class="arrow" data-class-left="docking.target.left" data-class-right="!docking.target.left"/><span id="aside" class="figure">{{docking.target.aside}}</span>°</div>
+				<div class="turn"><div class="arrow" data-class-down="docking.target.down" data-class-up="!docking.target.down"/><span id="rise" class="figure">{{docking.target.rise}}</span>°</div>
+			</div>
+			<div class="reading"><span class="unit">[[manifest.controls.throttle]]</span><span id="throttle" class="figure">{{docking.target.throttle}}</span>%</div>
+		</div>
+	</div>
+	<div data-if="docking.target.stage == 'flight'">
+		<div id="speed" class="at rate"><span class="label">[[manifest.hud.match]]</span><div class="reading"><span id="speed-figure" class="figure">{{docking.speed.value | decimal(docking.speed.digits)}}</span> m/s</div></div>
+		<div id="closing" class="at rate"><span class="label"><span data-if="!docking.opening">[[manifest.cabin.closing]]</span><span data-if="docking.opening">[[manifest.cabin.opening]]</span></span><div class="reading"><span id="closing-figure" class="figure">{{docking.closing.value | decimal(docking.closing.digits)}}</span> m/s</div></div>
+	</div>
+	<div data-if="docking.target.stage == 'landing'">
+		<div id="across" class="at limit" data-class-met="docking.across.met" data-class-unmet="!docking.across.met"><div class="lamp"/><span class="label">[[manifest.hud.across]]</span><div class="reading"><span id="across-figure" class="figure">{{docking.across.value.value | decimal(docking.across.value.digits)}}</span> <span class="unit">/ {{docking.across.limit | decimal(1)}} m</span></div></div>
+		<div id="height" class="at limit" data-class-met="docking.height.met" data-class-unmet="!docking.height.met"><div class="lamp"/><span class="label">[[manifest.hud.height]]</span><div class="reading"><span id="height-figure" class="figure">{{docking.height.value.value | decimal(docking.height.value.digits)}}</span> <span class="unit">/ {{docking.height.limit | decimal(1)}} m</span></div></div>
+		<div id="top" class="at limit" data-class-met="docking.top.met" data-class-unmet="!docking.top.met"><div class="lamp"/><span class="label">[[manifest.hud.top]]</span><div class="reading"><span id="top-figure" class="figure">{{docking.top.value.value | decimal(docking.top.value.digits)}}</span> <span class="unit">/ {{docking.top.limit | decimal(0)}} °</span></div></div>
+		<div id="nose" class="at limit" data-class-met="docking.nose.met" data-class-unmet="!docking.nose.met"><div class="lamp"/><span class="label">[[manifest.hud.nose]]</span><div class="reading"><span id="nose-figure" class="figure">{{docking.nose.value.value | decimal(docking.nose.value.digits)}}</span> <span class="unit">/ {{docking.nose.limit | decimal(0)}} °</span></div></div>
+		<div id="match" class="at limit" data-class-met="docking.match.met" data-class-unmet="!docking.match.met"><div class="lamp"/><span class="label">[[manifest.hud.match]]</span><div class="reading"><span id="match-figure" class="figure">{{docking.match.value.value | decimal(docking.match.value.digits)}}</span> <span class="unit">/ {{docking.match.limit | decimal(1)}} m/s</span></div></div>
+	</div>
+</body>
+</rml>

@@ -14,7 +14,7 @@
 #include <jettison/sim/SimWorld.h>
 #include <jettison/sim/Snapshot.h>
 
-#include <manifest/client/CentreScreen.h>
+#include <manifest/client/Charts.h>
 #include <manifest/client/ClientModel.h>
 #include <manifest/client/HelmReadout.h>
 #include <manifest/host/Start.h>
@@ -23,11 +23,12 @@
 namespace Dock = Jettison::Dock;
 namespace Sim = Jettison::Sim;
 using Manifest::Client::AboutShip;
-using Manifest::Client::CentreReadings;
 using Manifest::Client::ClientModel;
 using Manifest::Client::HelmReadout;
 using Manifest::Client::kScopeRadius;
-using Manifest::Client::ReadCentreScreen;
+using Manifest::Client::MapReadings;
+using Manifest::Client::NearStation;
+using Manifest::Client::ReadMap;
 using Manifest::Client::ReadScope;
 using Manifest::Client::Scope;
 using Manifest::Client::ScreenFigure;
@@ -137,14 +138,40 @@ TEST_CASE("The scope shows the station, the berth, the other ships and the drift
 }
 
 
-TEST_CASE("The centre screen has the map docked and on the way, made again as its leg changes")
+TEST_CASE("The station is near a ship that flies within the scope's reach of it, and on no cruise")
+{
+	Manifest::Client::Screen view;
+	HelmReadout helm;
+	helm.station = true;
+	helm.stationDistance = 6'900.0;
+	CHECK_FALSE(NearStation(view, helm, false));
+	view.ships.emplace_back();
+	Manifest::Client::ShipRow &ship = view.ships.front();
+	ship.chosen = true;
+	CHECK(NearStation(view, helm, false));
+	helm.stationDistance = 7'500.0;
+	CHECK_FALSE(NearStation(view, helm, false));
+	CHECK(NearStation(view, helm, true));
+	helm.stationDistance = 8'100.0;
+	CHECK_FALSE(NearStation(view, helm, true));
+	helm.stationDistance = 100.0;
+	ship.underWay = true;
+	ship.leg = "Departing";
+	CHECK(NearStation(view, helm, false));
+	ship.leg = "Cruising";
+	CHECK_FALSE(NearStation(view, helm, false));
+	ship.underWay = false;
+	ship.dockedAt = "phestos";
+	CHECK_FALSE(NearStation(view, helm, false));
+}
+
+
+TEST_CASE("The map page has the map docked and on the way, made again as its leg changes")
 {
 	Played played;
 	ClientModel &model = played.model;
-	const auto read = [&](const CentreReadings &last)
-	{ return ReadCentreScreen(model, played.world.Registry(), model.Readout(), {}, last); };
-	const CentreReadings docked = read({});
-	CHECK_FALSE(docked.scoped);
+	const auto read = [&](const MapReadings &last) { return ReadMap(model, model.Readout(), last); };
+	const MapReadings docked = read({});
 	const std::string home = docked.placeId;
 	CHECK(home == model.View().ships.front().dockedAt);
 	CHECK(docked.leg.empty());
@@ -179,12 +206,12 @@ TEST_CASE("The centre screen has the map docked and on the way, made again as it
 	model.WatchRoutes(false);
 	model.Travel(other);
 	played.Step();
-	CentreReadings shown = docked;
+	MapReadings shown = docked;
 	std::vector<std::string> legs;
 	for (int step = 0; step < 60 * 600 && model.View().ships.front().leg != "Cruising"; ++step)
 	{
 		played.Step();
-		CentreReadings next = read(shown);
+		MapReadings next = read(shown);
 		if (next.leg != shown.leg)
 			legs.push_back(next.leg);
 		else

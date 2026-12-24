@@ -1,0 +1,18 @@
+<rml>
+<head>
+	<title>[[manifest.helm.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="cabin.rcss"/>
+	<!-- The scope (docs/client.md, "The cabin's screens"), drawn as one mesh in <starlines> (CabinScreens.cpp), with its
+	     reach in its corner; with no station there is nothing for it to show. -->
+	<style>
+		#reach { position: absolute; left: 24px; bottom: 8px; line-height: 50px; font-size: 44px; }
+		#none { position: absolute; left: 0px; right: 0px; top: 260px; text-align: center; }
+	</style>
+</head>
+<body data-model="cabin">
+	<starlines id="lines"/>
+	<div id="reach" data-if="scope.metres > 0"><span id="reach-figure">{{scope.reach.value | decimal(scope.reach.digits)}}</span> <span data-if="scope.kilometres">km</span><span data-if="!scope.kilometres">m</span></div>
+	<div id="none" data-if="scope.metres == 0">[[manifest.cabin.noStation]]</div>
+</body>
+</rml>

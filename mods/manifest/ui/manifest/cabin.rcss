@@ -1,0 +1,129 @@
+/* The pages of the cabin's screens (docs/client.md, "The cabin's screens"): 640 x 480 (4:3) and about
+   240 x 180 pixels of a 1080p frame from the seat, so what is read in flight is 39 pixels or more here,
+   and nothing is under 24. A page keeps to the first 380 lines (CabinScreens.cpp, kPageHeight): under it
+   are the warning and the pages' names, which cabin-edge.rml has over every page. Its colours are its
+   own, as the HUD's are. */
+body {
+	height: 380px;
+	background-color: #04070b;
+	color: #b9c8d6;
+	font-size: 40px;
+	font-weight: bold;
+}
+
+.at {
+	position: absolute;
+	left: 36px;
+	right: 36px;
+	white-space: nowrap;
+}
+
+.at .label {
+	position: absolute;
+	left: 0px;
+	top: 0px;
+}
+
+.at .reading {
+	position: absolute;
+	right: 0px;
+	bottom: 0px;
+	text-align: right;
+}
+
+.figure {
+	color: #ffffff;
+}
+
+.unit {
+	font-size: 32px;
+	margin-left: 8px;
+}
+
+/* What the ship makes for: a label over its distance and, landing, beside it. */
+#target {
+	top: 6px;
+	height: 146px;
+	line-height: 46px;
+	font-size: 44px;
+}
+
+#target .reading {
+	line-height: 100px;
+}
+
+#target .figure {
+	font-size: 100px;
+}
+
+#target.docked .reading {
+	font-size: 72px;
+	line-height: 90px;
+}
+
+#target.docked .figure {
+	font-size: 72px;
+}
+
+#target.landing {
+	height: 62px;
+	line-height: 62px;
+}
+
+#target.landing .reading {
+	line-height: 62px;
+}
+
+#target.landing .figure {
+	font-size: 62px;
+}
+
+#way {
+	top: 156px;
+	height: 54px;
+	line-height: 54px;
+}
+
+#throttle {
+	margin-left: 10px;
+}
+
+#way .turn {
+	display: inline-block;
+	font-size: 48px;
+	margin-right: 6px;
+}
+
+.arrow {
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	margin: 0px 8px 4px 6px;
+	border-width: 7px 0px 0px 7px;
+	border-color: #fab387;
+}
+
+.arrow.left {
+	transform: rotate(-45deg);
+}
+
+.arrow.right {
+	transform: rotate(135deg);
+}
+
+.arrow.up {
+	transform: rotate(45deg);
+}
+
+.arrow.down {
+	transform: rotate(225deg);
+}
+
+/* A drawn page's lines. */
+starlines {
+	position: absolute;
+	left: 0px;
+	top: 0px;
+	width: 640px;
+	height: 380px;
+}

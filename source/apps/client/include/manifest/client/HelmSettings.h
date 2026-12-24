@@ -2,6 +2,8 @@
 
 #include <string_view>
 
+#include <manifest/client/CabinPages.h>
+
 namespace Jettison::Core
 {
 class Config;
@@ -14,7 +16,8 @@ namespace Manifest::Client
 // throttle is held by default, a setpoint the ramp's inputs move at rampSeconds for its whole range;
 // absolute, a throttle axis sets it, inverted with invertThrottle. A stick's reading is nothing inside
 // deadZone and is raised to curve's power past it, then scaled: turns by rotationScale, strafe and
-// lift by thrustScale. And whether the HUD is laid over the view.
+// lift by thrustScale. Whether the HUD is laid over the view; and the page each of the cabin's screens
+// is on, kept as helm.screens.<place>, a page's name or auto.
 struct HelmSettings
 {
 	bool hud{true};
@@ -26,6 +29,7 @@ struct HelmSettings
 	double thrustScale{1.0};
 	double deadZone{0.1};
 	double curve{1.0};
+	CabinChoice screens;
 
 	bool operator==(const HelmSettings &) const = default;
 };

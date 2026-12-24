@@ -363,6 +363,7 @@ void ClientGame::OpenUi(Jettison::Ui::UiSystem &ui, Jettison::App::Shell &shell)
 {
 	m_pShell = &shell;
 	m_controls = ReadHelmSettings(shell.UserSettings());
+	m_cabinScreens.Choose(m_controls.screens);
 	m_shipKept = shell.UserSettings().GetString(kShipSetting).value_or(std::string{});
 	if (m_pilotInput)
 		m_pilotInput->SetSettings(m_controls);
@@ -1128,15 +1129,25 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	}
 
 	m_helmView.Update(shell, *m_model);
-	const entt::entity cabin = m_helmView.CabinModel();
 	const entt::registry &world = shell.World().Registry();
 	m_cabinScreens.Update(
-	    *m_pUi, shell.Scene().Registry(), cabin, m_helm,
-	    cabin != entt::null
-	        ? ReadCentreScreen(
-	              *m_model, world, m_helm, m_helmView.NearbyAt(world), m_cabinScreens.CentreShown())
-	        : CentreReadings{},
-	    [this](const std::string &id) { return Named(id); });
+	    *m_pUi, shell.Scene().Registry(), m_helmView.CabinModel(),
+	    {.helm = m_helm,
+	     .nearStation = [this](bool last) { return NearStation(m_model->View(), m_helm, last); },
+	     .scope =
+	         [this, &world](const Scope &last)
+	     {
+		     return ReadScope(
+		         world, *m_model->Fleet(), m_model->ShipEntity(), m_model->StationEntity(), m_helm,
+		         m_helmView.NearbyAt(world), last);
+	     },
+	     .map = [this](const MapReadings &last) { return ReadMap(*m_model, m_helm, last); },
+	     .named = [this](const std::string &id) { return Named(id); }});
+	if (m_cabinScreens.Chosen() != m_controls.screens)
+	{
+		m_controls.screens = m_cabinScreens.Chosen();
+		KeepControls();
+	}
 	PlaceMarks(shell);
 }
 
@@ -1164,6 +1175,10 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 		return;
 	if (m_pilotInput->HudToggled(input))
 		Control("hud", 1);
+	if (m_hud.cabin)
+		for (const CabinPlace place : {CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right})
+			if (m_pilotInput->ScreenFlipped(input, place))
+				m_cabinScreens.Press(place, m_cabinScreens.Next(place));
 	if (m_helm.autoDocking)
 	{
 		if (m_pilotInput->DockToggled(input) || m_pilotInput->TakesBack(input))
@@ -1915,6 +1930,19 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 	    "off: give them back to the pilot's inputs",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    { FlyBy(arguments); });
+	console.RegisterCommand(
+	    "cabin",
+	    "cabin <left|centre|right> <page|next>: press the button of a page, or of the next, on a "
+	    "screen of "
+	    "the cabin",
+	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
+	    {
+		    const auto place = arguments.size() == 2 ? FindPlace(arguments[0]) : std::nullopt;
+		    const auto page = arguments.size() == 2 ? FindPage(arguments[1]) : std::nullopt;
+		    if (!place || (!page && arguments[1] != "next"))
+			    throw std::runtime_error{"usage: cabin <left|centre|right> <page|next>"};
+		    m_cabinScreens.Press(*place, page.value_or(m_cabinScreens.Next(*place)));
+	    });
 	console.RegisterCommand(
 	    "found",
 	    "found <company name> <ship name>: name your company and its ship and start trading, as the "

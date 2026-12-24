@@ -1,0 +1,34 @@
+<rml>
+<head>
+	<title>[[manifest.helm.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="cabin.rcss"/>
+	<!-- The thrust page (docs/client.md, "The cabin's screens"): what is fired each way, from the middle of its bar, the
+	     throttle asked for, the engines' heat, what the pilot feels of the thrust, and the flight assist. -->
+	<style>
+		.axis { height: 52px; line-height: 52px; }
+		.axis .bar { position: absolute; left: 212px; top: 14px; width: 226px; height: 24px; background-color: #1d2a36; }
+		.axis .fired { position: absolute; left: 50%; top: 0px; width: 50%; height: 24px; background-color: #89b4fa; transform-origin: 0 50%; }
+		.axis .rest { position: absolute; left: 50%; top: -5px; width: 3px; height: 34px; margin-left: -1px; background-color: #b9c8d6; }
+		.axis .filled { position: absolute; left: 0px; top: 0px; width: 100%; height: 24px; background-color: #fab387; transform-origin: 0 50%; }
+		#ahead { top: 6px; }
+		#right { top: 59px; }
+		#up { top: 112px; }
+		#throttle { top: 165px; margin: 0px; }
+		#throttle .fired { background-color: #b9c8d6; }
+		#heat { top: 218px; }
+		#felt { top: 271px; }
+		#assist { top: 324px; }
+		#assist.off { color: #f9c74f; }
+	</style>
+</head>
+<body data-model="cabin">
+	<div id="ahead" class="at axis"><span class="label">[[manifest.hud.ahead]]</span><div class="bar"><div class="fired" data-style-transform="'scaleX(' + thrust.ahead / 100 + ')'"/><div class="rest"/></div><div class="reading"><span id="ahead-figure" class="figure">{{thrust.ahead}}</span>%</div></div>
+	<div id="right" class="at axis"><span class="label">[[manifest.hud.right]]</span><div class="bar"><div class="fired" data-style-transform="'scaleX(' + thrust.right / 100 + ')'"/><div class="rest"/></div><div class="reading"><span id="right-figure" class="figure">{{thrust.right}}</span>%</div></div>
+	<div id="up" class="at axis"><span class="label">[[manifest.hud.up]]</span><div class="bar"><div class="fired" data-style-transform="'scaleX(' + thrust.up / 100 + ')'"/><div class="rest"/></div><div class="reading"><span id="up-figure" class="figure">{{thrust.up}}</span>%</div></div>
+	<div id="throttle" class="at axis"><span class="label">[[manifest.controls.throttle]]</span><div class="bar"><div class="fired" data-style-transform="'scaleX(' + thrust.throttle / 100 + ')'"/><div class="rest"/></div><div class="reading"><span id="throttle-figure" class="figure">{{thrust.throttle}}</span>%</div></div>
+	<div id="heat" class="at axis"><span class="label">[[manifest.hud.heat]]</span><div class="bar"><div class="filled" data-style-transform="'scaleX(' + thrust.heat / 100 + ')'"/></div><div class="reading"><span id="heat-figure" class="figure">{{thrust.heat}}</span>%</div></div>
+	<div id="felt" class="at axis"><span class="label">[[manifest.cabin.felt]]</span><div class="reading"><span data-if="thrust.pressed == 'back'">[[manifest.hud.pressed.back]]</span><span data-if="thrust.pressed == 'forward'">[[manifest.hud.pressed.forward]]</span><span data-if="thrust.pressed == 'left'">[[manifest.hud.pressed.left]]</span><span data-if="thrust.pressed == 'right'">[[manifest.hud.pressed.right]]</span><span data-if="thrust.pressed == 'down'">[[manifest.hud.pressed.down]]</span><span data-if="thrust.pressed == 'up'">[[manifest.hud.pressed.up]]</span> <span id="gravity-figure" class="figure">{{thrust.gravity.value | decimal(thrust.gravity.digits)}}</span> g</div></div>
+	<div id="assist" class="at axis" data-class-off="!thrust.assist"><span class="label">[[manifest.cabin.assist]]</span><div class="reading"><span data-if="thrust.assist">[[manifest.controls.on]]</span><span data-if="!thrust.assist">[[manifest.controls.off]]</span></div></div>
+</body>
+</rml>

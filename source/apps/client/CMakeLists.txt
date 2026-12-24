@@ -9,48 +9,45 @@ manifest_add_module(client_model
 		remote
 	HEADERS
 		include/manifest/client/Bindings.h
-		include/manifest/client/CentreScreen.h
+		include/manifest/client/CabinPages.h
+		include/manifest/client/Charts.h
 		include/manifest/client/ClientModel.h
 		include/manifest/client/Fleet.h
 		include/manifest/client/GalaxyMap.h
 		include/manifest/client/HelmReadout.h
 		include/manifest/client/HelmSettings.h
-		include/manifest/client/LeftScreen.h
 		include/manifest/client/PilotInput.h
 		include/manifest/client/Prediction.h
-		include/manifest/client/RightScreen.h
 		include/manifest/client/ServerPicker.h
 		include/manifest/client/ShipCameras.h
 		include/manifest/client/ShipLook.h
 		include/manifest/client/SkillTree.h
 	SOURCES
 		src/Bindings.cpp
-		src/CentreScreen.cpp
+		src/CabinPages.cpp
+		src/Charts.cpp
 		src/ClientModel.cpp
 		src/Fleet.cpp
 		src/GalaxyMap.cpp
 		src/HelmReadout.cpp
 		src/HelmSettings.cpp
 		src/HudMarks.cpp
-		src/LeftScreen.cpp
 		src/PilotInput.cpp
 		src/Prediction.cpp
-		src/RightScreen.cpp
 		src/ServerPicker.cpp
 		src/ShipCameras.cpp
 		src/ShipLook.cpp
 		src/SkillTree.cpp
 	TESTS
 		tests/BindingsTests.cpp
-		tests/CentreScreenTests.cpp
+		tests/CabinPagesTests.cpp
+		tests/ChartsTests.cpp
 		tests/ClientModelTests.cpp
 		tests/FleetTests.cpp
 		tests/GalaxyMapTests.cpp
 		tests/HudTests.cpp
-		tests/LeftScreenTests.cpp
 		tests/PassengersTests.cpp
 		tests/PilotInputTests.cpp
-		tests/RightScreenTests.cpp
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp
 		tests/ShipLookTests.cpp

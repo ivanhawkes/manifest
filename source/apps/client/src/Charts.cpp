@@ -1,4 +1,4 @@
-#include <manifest/client/CentreScreen.h>
+#include <manifest/client/Charts.h>
 
 #include <algorithm>
 #include <array>
@@ -41,7 +41,7 @@ constexpr double kScopeAgainMetres = 7000.0;
 // The step places on it move by, in the document's pixels, about one of the player's; and the length,
 // in them, a pad is drawn at rather than a mark.
 constexpr double kStep = 2.0;
-constexpr double kLeastPad = 40.0;
+constexpr double kLeastPad = 34.0;
 
 constexpr double kHalf = 0.5;
 constexpr double kMetresPerKilometre = 1000.0;
@@ -178,26 +178,24 @@ Scope ReadScope(
 }
 
 
-CentreReadings ReadCentreScreen(
-    ClientModel &model, const entt::registry &world, const HelmReadout &helm,
-    std::span<const glm::dvec3> others, const CentreReadings &last)
+bool NearStation(const Screen &view, const HelmReadout &helm, bool last)
 {
-	CentreReadings shown;
-	const ShipRow *pShip = ChosenShip(model.View());
-	const Manifest::Travel::Fleet *pFleet = model.Fleet();
-	if (pShip == nullptr || pFleet == nullptr)
-		return shown;
+	const ShipRow *pShip = ChosenShip(view);
+	if (pShip == nullptr || !pShip->dockedAt.empty())
+		return false;
 	const auto on = [pShip](World::Leg leg)
 	{ return pShip->underWay && pShip->leg == Jettison::Reflect::EnumName(leg); };
-	shown.scoped = pShip->dockedAt.empty() && !on(World::Leg::Cruising) &&
-	               !on(World::Leg::Transiting) && helm.station &&
-	               helm.stationDistance <= (last.scoped ? kScopeMetres : kScopeAgainMetres);
-	if (shown.scoped)
-	{
-		shown.scope = ReadScope(
-		    world, *pFleet, model.ShipEntity(), model.StationEntity(), helm, others, last.scope);
+	return !on(World::Leg::Cruising) && !on(World::Leg::Transiting) && helm.station &&
+	       helm.stationDistance <= (last ? kScopeMetres : kScopeAgainMetres);
+}
+
+
+MapReadings ReadMap(ClientModel &model, const HelmReadout &helm, const MapReadings &last)
+{
+	MapReadings shown;
+	const ShipRow *pShip = ChosenShip(model.View());
+	if (pShip == nullptr)
 		return shown;
-	}
 	shown.placeId = pShip->underWay            ? pShip->destination
 	                : !pShip->dockedAt.empty() ? pShip->dockedAt
 	                                           : helm.reference;

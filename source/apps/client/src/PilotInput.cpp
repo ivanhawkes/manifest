@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <string>
 
 #include <jettison/input/InputCode.h>
@@ -25,6 +27,7 @@ constexpr std::int32_t kTwist = 3;
 constexpr std::int32_t kAssistButton = 1;
 constexpr std::int32_t kViewButton = 2;
 constexpr std::int32_t kDockButton = 3;
+constexpr std::int32_t kFirstScreenButton = 4;
 
 // Pushed forward, a stick or a throttle reads negative, so what asks for more of a demand when pushed
 // forward scales it by this.
@@ -56,6 +59,9 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 	m_view = input.DefineAction("helm_view", ActionType::Button);
 	m_dock = input.DefineAction("helm_dock", ActionType::Button);
 	m_hud = input.DefineAction("helm_hud", ActionType::Button);
+	for (std::size_t place = 0; place < kCabinPlaces.size(); ++place)
+		m_screens[place] =
+		    input.DefineAction(std::format("helm_screen_{}", kCabinPlaces[place]), ActionType::Button);
 	const std::string context{kContext};
 	input.DefineContext(context);
 
@@ -90,7 +96,17 @@ PilotInput::PilotInput(Jettison::Input::InputSystem &input)
 	input.Bind(context, m_dock, Binding{Gamepad::X});
 	input.Bind(context, m_dock, Binding{Button(kHotas, kDockButton)});
 	input.Bind(context, m_hud, Binding{Character('h')});
-	input.Bind(context, m_hud, Binding{Gamepad::DpadRight});
+	constexpr std::array kScreenKeys{Character('1'), Character('2'), Character('3')};
+	constexpr std::array kScreenPads{Gamepad::A, Gamepad::DpadRight, Gamepad::B};
+	for (std::size_t place = 0; place < kCabinPlaces.size(); ++place)
+	{
+		const Jettison::Input::ActionId action = m_screens[place];
+		input.Bind(context, action, Binding{kScreenKeys[place]});
+		input.Bind(context, action, Binding{kScreenPads[place]});
+		input.Bind(
+		    context, action,
+		    Binding{Button(kHotas, kFirstScreenButton + static_cast<std::int32_t>(place))});
+	}
 }
 
 

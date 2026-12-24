@@ -1,9 +1,11 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +15,7 @@
 #include <jettison/test/LogCapture.h>
 #include <jettison/test/Scratch.h>
 
+#include <manifest/client/CabinPages.h>
 #include <manifest/client/HelmSettings.h>
 #include <manifest/client/PilotInput.h>
 
@@ -22,6 +25,7 @@ using Jettison::Input::InputSystem;
 using Jettison::Input::Joysticks::Axis;
 using Jettison::Input::Joysticks::Button;
 using Jettison::Input::Keys::Character;
+using Manifest::Client::CabinPlace;
 using Manifest::Client::HelmSettings;
 using Manifest::Client::PilotInput;
 using Manifest::Client::Quantise;
@@ -267,21 +271,47 @@ TEST_CASE(
 }
 
 
-TEST_CASE("The HUD is turned over by a key and a gamepad's button of its own")
+TEST_CASE("The HUD is turned over by a key of its own")
 {
 	Fixture fixture;
 	fixture.input.Poll();
-	for (const InputCode button : {Character('h'), kDpadRight})
-	{
-		fixture.input.SetButton(button, true);
-		fixture.input.Poll();
-		CHECK(fixture.pilot.HudToggled(fixture.input));
-		CHECK_FALSE(fixture.pilot.ViewToggled(fixture.input));
-		CHECK_FALSE(fixture.pilot.DockToggled(fixture.input));
-		fixture.input.SetButton(button, false);
-		fixture.input.Poll();
-		CHECK_FALSE(fixture.pilot.HudToggled(fixture.input));
-	}
+	fixture.input.SetButton(Character('h'), true);
+	fixture.input.Poll();
+	CHECK(fixture.pilot.HudToggled(fixture.input));
+	CHECK_FALSE(fixture.pilot.ViewToggled(fixture.input));
+	CHECK_FALSE(fixture.pilot.DockToggled(fixture.input));
+	fixture.input.SetButton(Character('h'), false);
+	fixture.input.Poll();
+	CHECK_FALSE(fixture.pilot.HudToggled(fixture.input));
+}
+
+
+TEST_CASE("Each of the cabin's screens is flipped by a key, a gamepad's button and a joystick's")
+{
+	namespace Pad = Jettison::Input::Gamepad;
+	Fixture fixture;
+	fixture.input.Poll();
+	constexpr std::array kPlaces{CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right};
+	const std::array<std::array<InputCode, 3>, 3> buttons{{
+	    {Character('1'), Pad::A, Button(0, 4)},
+	    {Character('2'), kDpadRight, Button(0, 5)},
+	    {Character('3'), Pad::B, Button(0, 6)},
+	}};
+	for (std::size_t at = 0; at < kPlaces.size(); ++at)
+		for (const InputCode button : buttons[at])
+		{
+			fixture.input.SetButton(button, true);
+			fixture.input.Poll();
+			for (const CabinPlace place : kPlaces)
+				CHECK(fixture.pilot.ScreenFlipped(fixture.input, place) == (place == kPlaces[at]));
+			CHECK_FALSE(fixture.pilot.HudToggled(fixture.input));
+
+			// Held, it flips once.
+			fixture.input.Poll();
+			CHECK_FALSE(fixture.pilot.ScreenFlipped(fixture.input, kPlaces[at]));
+			fixture.input.SetButton(button, false);
+			fixture.input.Poll();
+		}
 }
 
 
@@ -428,6 +458,8 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	changed.thrustScale = 1.7;
 	changed.deadZone = 0.15;
 	changed.curve = 2.5;
+	changed.screens = {
+	    std::nullopt, Manifest::Client::CabinPage::Thrust, Manifest::Client::CabinPage::Map};
 	Manifest::Client::WriteHelmSettings(config, changed);
 	const std::filesystem::path file = scratch.Path("settings.yaml");
 	config.Save(file);
@@ -436,6 +468,8 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	CHECK(Manifest::Client::ReadHelmSettings(kept) == changed);
 	CHECK(kept.GetString("input.helm.view") == "Key.B");
 	CHECK(kept.GetString("helm.throttle") == "absolute");
+	CHECK(kept.GetString("helm.screens.left") == "auto");
+	CHECK(kept.GetString("helm.screens.centre") == "thrust");
 
 	// Out of bounds, not a number and no mode: each its default, said.
 	const Jettison::Test::LogCapture log;
@@ -444,12 +478,14 @@ TEST_CASE("The helm's settings are kept in the player's settings, a bad one its 
 	bad.Set("helm.curve", "steep");
 	bad.Set("helm.throttle", "sideways");
 	bad.Set("helm.thrustScale", "0.5");
+	bad.Set("helm.screens.right", "radio");
 	HelmSettings expected;
 	expected.thrustScale = 0.5;
 	CHECK(Manifest::Client::ReadHelmSettings(bad) == expected);
 	CHECK(log.Contains("helm.rotationScale"));
 	CHECK(log.Contains("helm.curve"));
 	CHECK(log.Contains("helm.throttle"));
+	CHECK(log.Contains("helm.screens.right"));
 }
 
 
