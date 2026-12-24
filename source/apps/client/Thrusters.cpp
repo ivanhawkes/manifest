@@ -17,10 +17,6 @@ namespace
 {
 namespace Scene = Jettison::Scene;
 
-// The share of its thrust below which a port is taken as not firing: what flight assist trims a ship
-// held still by.
-constexpr float kIdleFiring = 0.02f;
-
 // A nozzle's glow as it starts to show, and at full heat; a cold one has none.
 constexpr glm::vec3 kDullGlow{1.0f, 0.22f, 0.05f};
 constexpr glm::vec3 kHotGlow{1.0f, 0.66f, 0.34f};

@@ -57,6 +57,12 @@ class HelmView
 		return Client::EngineWarmth(m_flown.ports);
 	}
 
+	// The ship flown, in the world shown, null while the view is of none.
+	entt::entity Flown() const
+	{
+		return m_ship;
+	}
+
 	// The flown ship's model while its cabin has screens, null for none.
 	entt::entity CabinModel() const
 	{

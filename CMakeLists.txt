@@ -164,6 +164,8 @@ add_custom_target(manifest_mod
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/sounds" "${MANIFEST_MOD_DIRECTORY}/defs/sounds"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/driven-sounds" "${MANIFEST_MOD_DIRECTORY}/defs/driven-sounds"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/cameras" "${MANIFEST_MOD_DIRECTORY}/cameras"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/looks" "${MANIFEST_MOD_DIRECTORY}/looks"

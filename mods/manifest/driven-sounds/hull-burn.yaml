@@ -1,0 +1,7 @@
+# What a hard burn adds to hull-drive (ShipSounds.cpp): its drive is how far the burn is past a hard one's start.
+version: 1
+easeSeconds: 1
+doppler: 0
+occlusion: 0
+layers:
+  - {sound: audio/hull-burn.wav, fullVolume: 0.7, fullPitch: 1.06}

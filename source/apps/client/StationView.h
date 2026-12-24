@@ -98,6 +98,9 @@ void ShowPads(
     Jettison::Scene::Scene &shown, ShownStation &station, std::span<const PadSign> signs,
     const glm::dvec3 &ship);
 
+// How long a pad's clamps take to close on a hull.
+inline constexpr double kClampCloseSeconds = 2.5;
+
 // The pads' clamps moved on by the seconds: closing on the hulls held, pad by pad, and opening on a pad
 // that holds none. First shown, they are as they would have come to be; with no holds, not known yet,
 // they are not shown.

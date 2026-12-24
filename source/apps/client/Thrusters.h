@@ -20,6 +20,10 @@ namespace Manifest::Client
 // and one nozzle warms alone.
 inline constexpr std::string_view kNozzleModel = "models/ships/nozzle/nozzle.glb";
 
+// The share of its thrust below which a port is taken as not firing: what flight assist trims a ship
+// held still by.
+inline constexpr float kIdleFiring = 0.02f;
+
 // A port of a ship's look as the scene shows it: the entity that is its nozzle's glowing part and the
 // emitter of its plume or puff, and how warm that nozzle is.
 struct ShownPort

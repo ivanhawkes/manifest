@@ -1,0 +1,7 @@
+# The manoeuvring thrusters through the hull (ShipSounds.cpp): its drive is how hard the hardest fires. Short, as they are.
+version: 1
+easeSeconds: 0.1
+doppler: 0
+occlusion: 0
+layers:
+  - {sound: audio/hull-thrusters.wav, fullVolume: 0.3, restPitch: 0.95, fullPitch: 1.08}

@@ -1,0 +1,9 @@
+# The main drive through the hull of the ship flown (ShipSounds.cpp): its drive is how hard it burns.
+# The deep layer is for a subwoofer; the rumble, higher, is what a small speaker has of it.
+version: 1
+easeSeconds: 1
+doppler: 0
+occlusion: 0
+layers:
+  - {sound: audio/hull-drive-deep.wav, fullVolume: 0.4, fullPitch: 1.08}
+  - {sound: audio/hull-drive-rumble.wav, fullVolume: 0.34, restPitch: 0.92, fullPitch: 1.12}

@@ -36,4 +36,4 @@ the display settings (J127) that [L123](../../01-to-do/graphical-client/p0-ft-l1
   The driver calls a texture with the sampler's handle missing for one of the pixels it draws together. The card draws it.
 
 **Settled:** the floodlights and the landing light ask for no shadows by rays, as before, and no sound is played yet
-([L125](../../01-to-do/graphical-client/p2-ft-l125-the-ships-sounds-heard-from-within.md)).
+([L125](p2-ft-l125-the-ships-sounds-heard-from-within.md)).

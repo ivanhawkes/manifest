@@ -33,6 +33,7 @@
 
 #include <jettison/app/Game.h>
 #include <jettison/app/SmokeSequence.h>
+#include <jettison/audio/AudioSystem.h>
 #include <jettison/console/Console.h>
 #include <jettison/core/Config.h>
 #include <jettison/core/Log.h>
@@ -194,6 +195,10 @@ constexpr double kArrowApart = 28.0;
 
 // A setpoint of -1 to 1 as the HUD's whole percent.
 constexpr float kPercent = 100.0f;
+
+// The presses a bus's volume takes from silent to as loud as it was made, the loudest that all of the
+// ship's sounds at once are sure not to clip at.
+constexpr double kVolumeSteps = 10.0;
 
 
 // Why a venue cannot be travelled to, by Manifest.Command.Result's name: the status line's words but
@@ -446,6 +451,12 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	StarLines::Register();
 	for (auto &[field, text] : m_form)
 		m_pData->Bind("form_" + field, &text);
+	for (const Jettison::Audio::Bus bus : Jettison::Audio::kBuses)
+	{
+		const std::string name{Jettison::Audio::BusName(bus)};
+		m_pData->Bind(
+		    "volume_" + name, &m_volumes.try_emplace(name, std::lround(kPercent)).first->second);
+	}
 	BindEvents(*m_pData);
 	for (const std::string_view screen : kScreens)
 		m_documents.emplace(screen, ui.LoadDocument(ScreenPath(screen)));
@@ -597,6 +608,14 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 			    EnterControl();
 	    });
 	data.BindEvent("enterControl", [this](Arguments) { EnterControl(); });
+	data.BindEvent(
+	    "turnVolume",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    TurnVolume(Text(arguments), static_cast<int>(Number(arguments.subspan(1)).value_or(0)));
+	    });
 	data.BindEvent(
 	    "listenFor",
 	    [this](Arguments arguments)
@@ -1300,6 +1319,36 @@ void ClientGame::EnterControl()
 }
 
 
+void ClientGame::TurnVolume(std::string_view bus, int direction)
+{
+	Jettison::Audio::AudioSystem *pAudio = m_pShell != nullptr ? m_pShell->Audio() : nullptr;
+	const std::optional<Jettison::Audio::Bus> which = Jettison::Audio::BusFromName(bus);
+	if (pAudio == nullptr || !which)
+		return;
+	const double step =
+	    std::round(double{pAudio->BusVolume(*which)} * kVolumeSteps) + (direction > 0 ? 1.0 : -1.0);
+	const double volume = std::clamp(step / kVolumeSteps, 0.0, 1.0);
+	pAudio->SetBusVolume(*which, static_cast<float>(volume));
+	m_pShell->UserSettings().SetNumber(std::format("audio.{}", bus), volume);
+	SaveControls();
+}
+
+
+void ClientGame::PresentVolumes()
+{
+	const Jettison::Audio::AudioSystem *pAudio = m_pShell != nullptr ? m_pShell->Audio() : nullptr;
+	if (pAudio == nullptr)
+		return;
+	for (const Jettison::Audio::Bus bus : Jettison::Audio::kBuses)
+	{
+		const std::string name{Jettison::Audio::BusName(bus)};
+		const std::int64_t percent = std::lround(double{pAudio->BusVolume(bus)} * kPercent);
+		if (std::exchange(m_volumes.at(name), percent) != percent)
+			m_pData->Changed("volume_" + name);
+	}
+}
+
+
 void ClientGame::KeepControls()
 {
 	m_pData->Changed("controls");
@@ -1477,12 +1526,34 @@ void ClientGame::RegisterFrame(Jettison::Ecs::Scheduler &frame, Jettison::App::S
 		     m_helmView.Animate(scene, shell.World().Registry(), deltaTime);
 		     m_cabinScreens.Animate(scene, deltaTime);
 	     }});
+
+	// Where the listener is once every camera has moved, and before the shell plays the scene's sounds.
+	// It makes and destroys entities, so it declares no access.
+	frame.Register(
+	    {"manifest.sounds",
+	     Jettison::Ecs::TickPhase::Presentation,
+	     {},
+	     {"camera.sequence"},
+	     [this, &shell](entt::registry &scene, double deltaTime)
+	     {
+		     const entt::entity ship = m_helmView.Flown();
+		     const entt::registry &world = shell.World().Registry();
+		     const Manifest::Travel::Fleet *pFleet = m_model ? m_model->Fleet() : nullptr;
+		     m_shipSounds.Update(
+		         scene, Jettison::Render::ActiveCameraView(scene).position,
+		         pFleet != nullptr && world.valid(ship)
+		             ? std::optional{m_shipSounds.Listen(world, pFleet->Physics(), ship, m_helm)}
+		             : std::nullopt,
+		         deltaTime);
+	     },
+	     {"audio.update"}});
 }
 
 
 void ClientGame::SceneUnloading(Jettison::App::Shell & /*shell*/)
 {
 	m_helmView.Forget();
+	m_shipSounds.Forget();
 }
 
 
@@ -1558,6 +1629,7 @@ void ClientGame::Present()
 	PresentTrees();
 	PresentFleet();
 	PresentGalaxy();
+	PresentVolumes();
 
 	// The start screen gives way to the company's once the player has a company.
 	if (m_screen.provisioned && m_shown == kStart)

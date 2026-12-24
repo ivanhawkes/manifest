@@ -5,8 +5,8 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The controls screen (docs/client.md, "The helm"): the helm's settings, each changed at a press, or
-     typed into its box, and the input each control is on, changed by pressing its cell and then the
-     input, all kept in the player's settings at once. -->
+     typed into its box, how loud each kind of sound is, and the input each control is on, changed by
+     pressing its cell and then the input, all kept in the player's settings at once. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -88,6 +88,50 @@
 				<td class="actions">
 					<button id="curve-less" data-event-click="control('curve', -1)">-</button>
 					<button id="curve-more" data-event-click="control('curve', 1)">+</button>
+				</td>
+			</tr>
+		</table>
+		<h2>[[manifest.controls.volume.title]]</h2>
+		<p>[[manifest.controls.volume.intro]]</p>
+		<table>
+			<tr>
+				<td class="setting">[[manifest.controls.volume.master]]</td>
+				<td id="volume-master">{{volume_master}}[[manifest.controls.volume.percent]]</td>
+				<td class="actions">
+					<button id="volume-master-less" data-event-click="turnVolume('master', -1)">-</button>
+					<button id="volume-master-more" data-event-click="turnVolume('master', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.volume.effects]]</td>
+				<td id="volume-effects">{{volume_effects}}[[manifest.controls.volume.percent]]</td>
+				<td class="actions">
+					<button id="volume-effects-less" data-event-click="turnVolume('effects', -1)">-</button>
+					<button id="volume-effects-more" data-event-click="turnVolume('effects', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.volume.ui]]</td>
+				<td id="volume-ui">{{volume_ui}}[[manifest.controls.volume.percent]]</td>
+				<td class="actions">
+					<button id="volume-ui-less" data-event-click="turnVolume('ui', -1)">-</button>
+					<button id="volume-ui-more" data-event-click="turnVolume('ui', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.volume.voice]]</td>
+				<td id="volume-voice">{{volume_voice}}[[manifest.controls.volume.percent]]</td>
+				<td class="actions">
+					<button id="volume-voice-less" data-event-click="turnVolume('voice', -1)">-</button>
+					<button id="volume-voice-more" data-event-click="turnVolume('voice', 1)">+</button>
+				</td>
+			</tr>
+			<tr>
+				<td class="setting">[[manifest.controls.volume.music]]</td>
+				<td id="volume-music">{{volume_music}}[[manifest.controls.volume.percent]]</td>
+				<td class="actions">
+					<button id="volume-music-less" data-event-click="turnVolume('music', -1)">-</button>
+					<button id="volume-music-more" data-event-click="turnVolume('music', 1)">+</button>
 				</td>
 			</tr>
 		</table>

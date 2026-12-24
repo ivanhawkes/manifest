@@ -130,13 +130,12 @@ constexpr double kArmSwing = 1.75;
 constexpr std::size_t kClampParts = 3;
 
 // Open, a clamp stands this much raised, where one for the pad's largest hull would. Closing, it sinks,
-// rises where it fits the hull, swings and bites, each done at this share of the way; in this many
-// seconds, and in fewer opening, since the ship lifts at once.
+// rises where it fits the hull, swings and bites, each done at this share of the way; in
+// kClampCloseSeconds, and in fewer opening, since the ship lifts at once.
 constexpr double kStanding = 0.3;
 constexpr double kSunk = 0.2;
 constexpr double kRaised = 0.6;
 constexpr double kSwung = 0.9;
-constexpr double kCloseSeconds = 2.5;
 constexpr double kOpenSeconds = 1.2;
 
 // How far fore and aft of its middle, as a share of its length, the pad's largest hull would be held.
@@ -517,7 +516,7 @@ void ShowClamps(
 		if (pad.closed == to)
 			continue;
 		pad.closed = !pad.closed ? to
-		             : hold      ? std::min(*pad.closed + seconds / kCloseSeconds, to)
+		             : hold      ? std::min(*pad.closed + seconds / kClampCloseSeconds, to)
 		                         : std::max(*pad.closed - seconds / kOpenSeconds, to);
 		PoseClamps(scene, pad);
 	}

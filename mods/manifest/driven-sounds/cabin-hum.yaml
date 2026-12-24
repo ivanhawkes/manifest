@@ -1,0 +1,8 @@
+# The cabin's fans (ShipSounds.cpp): its drive is 1 while the ship has power, so what it does as the power goes is run
+# down.
+version: 1
+easeSeconds: 1.5
+doppler: 0
+occlusion: 0
+layers:
+  - {sound: audio/cabin-hum.wav, fullVolume: 0.035, restPitch: 0.6}

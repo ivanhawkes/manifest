@@ -32,6 +32,7 @@
 #include "FleetPanel.h"
 #include "GalaxyPanel.h"
 #include "HelmView.h"
+#include "ShipSounds.h"
 
 namespace Manifest::Client
 {
@@ -153,6 +154,10 @@ class ClientGame final : public Jettison::App::Game
 	// on it: the shell's, or with no shell a test's, which has the shell's actions too.
 	void UseInput(Jettison::Input::InputSystem &input);
 
+	// A bus's volume (Jettison::Audio::BusName) a step up (direction above 0) or down, heard at once
+	// and kept in the player's settings, where the shell reads it as it starts.
+	void TurnVolume(std::string_view bus, int direction);
+
 	// What the controls screen listens for, taken once the frame's input is polled: the control is put
 	// on it and the player's settings saved. Escape, or the screen put away, stops the listening.
 	void HearBinding();
@@ -225,6 +230,9 @@ class ClientGame final : public Jettison::App::Game
 	bool WindowShown() const;
 
 	void PresentGalaxy();
+
+	// Each bus's volume as the shell has it, which its console sets too.
+	void PresentVolumes();
 
 	// The company's ships, and the one the player is with kept in their settings once they choose
 	// another.
@@ -387,6 +395,10 @@ class ClientGame final : public Jettison::App::Game
 	bool m_viewClear{false};
 	HelmView m_helmView;
 	CabinScreens m_cabinScreens;
+	ShipSounds m_shipSounds;
+
+	// Each bus's volume in percent, by its name, each bound as volume_<name>.
+	std::map<std::string, std::int64_t> m_volumes;
 
 	// Where the cursor last moved to over no panel, in the frame's pixels, as the listener on the UI
 	// hears it, which may outlast this; and the cabin's button under it.

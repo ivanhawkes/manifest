@@ -4,7 +4,7 @@ description: 'What reaches the pilot, and a silent vacuum'
 date: '2026-12-25'
 author: Ivan Hawkes
 params:
-    completionDate: null
+    completionDate: '2026-12-25'
     due: null
     dependencies: null
     references:
@@ -51,3 +51,29 @@ the world's, and are apart from the rule.
 makes no sound, a test shows both in the mix's samples, and each bus has its volume in the settings.
 
 **Feature doc:** [the client](../../../client.md).
+
+## Built
+
+**Done 2026-12-25** as [the ship's sounds](../../../client.md#the-ships-sounds) describes. The exit criterion is met in tests on the
+mix's samples: a flight from berth to berth is heard through the hull and the cabin alone, the same to the sample from outside as from
+the seat; another ship passing 30 m off at full burn changes no sample; and each of the engine's five buses has its volume on the
+controls screen, kept in the settings. Not yet heard by the owner, whose ears the levels are guesses for.
+
+Settled on the way:
+
+- **The guard is in the shape of the code:** what is played is made from the noise of the ship flown, which has no field for anything
+  outside; and a test refuses a sound definition that names an event of the world, or a file of no way to the pilot.
+- **The ship has the effects bus.** The engine's five buses are fixed, and nothing but a ship makes a sound there, so its volume is the
+  ship's own. No bus was needed for what is outside, since there is nothing to put on it.
+- **Placed at the camera,** so a view from outside hears the seat and no sound leans to a side. That does instead of a
+  `minDistance` past the farthest camera.
+- **What is felt, not what is fired:** the thrusters are heard by their pushes over 0.1 s, each way against the other.
+- **Power** is the pellet magazine's, there being no other in the game.
+- **A volume goes from silent to as loud as it was made.** At that, everything at once peaks under full scale.
+- **Synthesised by `scripts/make-ship-sounds.py`** with numpy, which the devenv shell has.
+
+**Not in it:** a scrape, a voice or a radio, the ship's gear, sound in a station's or a planet's air, and music. The last three
+buses' volumes are there with nothing to play.
+
+**For the engine:** under an auto-dock its steering (`Steering.cpp`, `Turn`) fires a ship's turning jets full one way and full the other on alternate
+steps, seen in `Travel::Fired`. It turns the ship as it should, but the jets are drawn firing by it. The sounds are not misled by it.

@@ -26,9 +26,12 @@
 
 #include <jettison/animation/Components.h>
 #include <jettison/app/Fonts.h>
+#include <jettison/audio/AudioSystem.h>
+#include <jettison/audio/DrivenSounds.h>
 #include <jettison/audio/EventSounds.h>
 #include <jettison/core/Config.h>
 #include <jettison/dock/Docks.h>
+#include <jettison/ecs/Scheduler.h>
 #include <jettison/host/Session.h>
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
@@ -124,7 +127,14 @@ class ClientShell final : public Manifest::Test::TestShell
 		++saves;
 	}
 
+
+	Jettison::Audio::AudioSystem *Audio() override
+	{
+		return &audio;
+	}
+
 	entt::entity camera;
+	Jettison::Audio::AudioSystem audio{assets, {.output = Jettison::Audio::Output::None}};
 	Jettison::Input::InputSystem input;
 	Jettison::Core::Config settings;
 	int saves{0};
@@ -571,4 +581,59 @@ TEST_CASE("A pilot in the starter's cockpit follows the waypoint by the marks, t
 	CHECK(seat.Over("hud-waypoint-distance") == nullptr);
 	bare();
 	CHECK(seat.ui.Problems() == 0);
+}
+
+
+TEST_CASE("The client hears the ship flown from the camera, and each bus's volume is the player's")
+{
+	Cockpit seat{0.0};
+	Jettison::Ecs::Scheduler frame;
+	for (const char *pShells : {"sim.sync", "camera.sequence", "audio.update"})
+		frame.Register(
+		    {pShells,
+		     std::string_view{pShells} == "sim.sync" ? Jettison::Ecs::TickPhase::Sync
+		                                             : Jettison::Ecs::TickPhase::Presentation,
+		     Jettison::Ecs::Access::Of<>(),
+		     {},
+		     [](entt::registry &, double) {}});
+	seat.game.RegisterFrame(frame, seat.shell);
+	frame.Run(Jettison::Ecs::TickPhase::Presentation, seat.scene, 0.1);
+	const auto view =
+	    seat.scene
+	        .view<const Jettison::Audio::DrivenSoundComponent, const Scene::WorldTransformComponent>();
+	std::size_t heard = 0;
+	for (const auto [entity, sound, at] : view.each())
+	{
+		++heard;
+		CHECK(PlaceOf(seat.scene, entity) == Jettison::Render::ActiveCameraView(seat.scene).position);
+		CHECK(sound.drive == (sound.sound == "cabin-hum" ? 1.0f : 0.0f));
+	}
+	CHECK(heard == 4);
+
+	seat.game.Show(ClientGame::kControls);
+	seat.Frames(1);
+	for (const Jettison::Audio::Bus bus : Jettison::Audio::kBuses)
+	{
+		const std::string name{Jettison::Audio::BusName(bus)};
+		CAPTURE(name);
+		REQUIRE(seat.Over("volume-" + name) != nullptr);
+		CHECK(seat.Over("volume-" + name)->GetInnerRML() == "100%");
+		REQUIRE(seat.game.Press("volume-" + name + "-less"));
+		REQUIRE(seat.game.Press("volume-" + name + "-less"));
+		seat.Frames(1);
+		CHECK(seat.shell.audio.BusVolume(bus) == 0.8f);
+		CHECK(seat.shell.settings.GetNumber("audio." + name) == 0.8);
+		CHECK(seat.Over("volume-" + name)->GetInnerRML() == "80%");
+	}
+	REQUIRE(seat.game.Press("volume-effects-more"));
+	REQUIRE(seat.game.Press("volume-effects-more"));
+	REQUIRE(seat.game.Press("volume-effects-more"));
+	CHECK(seat.shell.audio.BusVolume(Jettison::Audio::Bus::Effects) == 1.0f);
+
+	// The ship left, its sounds are.
+	seat.game.Model()->Helm(false);
+	seat.Frames(2);
+	for (int each = 0; each < 3; ++each)
+		frame.Run(Jettison::Ecs::TickPhase::Presentation, seat.scene, 0.1);
+	CHECK(view.begin() == view.end());
 }
