@@ -1,0 +1,16 @@
+# A button of a ship's cabin pressed (docs/client.md, "The cabin's screens"): it goes in to the bottom of its
+# travel, where its screen turns to its page, is held there a moment and springs back, a hair past where it
+# stood. In metres, its own +Z into the frame. CabinButtons.cpp has when it is down (kDownSeconds).
+#
+# Its events name its sounds, defs/sounds/cabin-button-down.yaml and cabin-button-up.yaml.
+version: 1
+clips:
+  - name: press
+    tracks:
+      - node: cap
+        path: translation
+        times: [0, 0.06, 0.13, 0.2, 0.23, 0.26]
+        values: [[0, 0, 0], [0, 0, 0.007], [0, 0, 0.007], [0, 0, -0.0005], [0, 0, 0.0002], [0, 0, 0]]
+    events:
+      - {time: 0.06, name: cabin.button.down}
+      - {time: 0.19, name: cabin.button.up}

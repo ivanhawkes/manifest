@@ -21,6 +21,7 @@
 #include <manifest/travel/Travel.h>
 
 #include "BuggyView.h"
+#include "CabinButtons.h"
 #include "StationView.h"
 #include "Thrusters.h"
 
@@ -60,6 +61,12 @@ class HelmView
 	entt::entity CabinModel() const
 	{
 		return m_flown.screens ? m_flown.model : entt::null;
+	}
+
+	// The buttons in the flown ship's cabin.
+	CabinButtons &Buttons()
+	{
+		return m_buttons;
 	}
 
 	// Where the other ships in sight are in the world shown.
@@ -119,14 +126,16 @@ class HelmView
 	};
 
 	// A ship as the scene shows it: the entities made for it, its proxy first; its model, and its
-	// ports; how clamps fit it, none where its look says nothing of it, and how far over a deck its
-	// middle rests; and the simulation's entity it shows, or what the server last streamed of it.
+	// ports, its cabin's buttons, as its look has them; how clamps fit it, none where its look says
+	// nothing of it, and how far over a deck its middle rests; and the simulation's entity it shows, or
+	// what the server last streamed of it.
 	struct ShownShip
 	{
 		std::vector<entt::entity> parts;
 		entt::entity model{entt::null};
 		std::vector<ShownPort> ports;
 		bool screens{false};
+		std::vector<CabinButton> buttons;
 		std::optional<ClampFit> grip;
 		double rest{0.0};
 		entt::entity sim{entt::null};
@@ -138,6 +147,11 @@ class HelmView
 	ShownShip MakeShip(
 	    Jettison::App::Shell &shell, std::string_view hull,
 	    const Jettison::Dock::VehicleDefinition &size, entt::entity sim);
+
+	// The part of the ship given the rig that poses its model, without which it is not drawn, as the
+	// scene's own are as its file loads.
+	static void Rigged(
+	    Jettison::App::Shell &shell, entt::registry &scene, ShownShip &ship, entt::entity part);
 
 	// The ships within sight of the one flown, made and taken away as they come and go: the world's
 	// own, or over a connection the prediction's (Prediction::Near), not in its world.
@@ -158,6 +172,7 @@ class HelmView
 	// The scene's entities it made: the flown ship's and its landing light, the station's, and the
 	// nearby ships', by their IDs.
 	ShownShip m_flown;
+	CabinButtons m_buttons;
 	entt::entity m_landingLight{entt::null};
 	entt::entity m_stationProxy{entt::null};
 	ShownStation m_shownStation;

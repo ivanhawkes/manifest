@@ -602,12 +602,31 @@ void RegisterTypes()
 		    .Field<&ThrusterPort::exhaust>("exhaust", kSaved)
 		    .Field<&ThrusterPort::radius>("radius", kSaved)
 		    .Field<&ThrusterPort::kind>("kind", kSaved);
+		RegisterEnum<CabinPlace>("Manifest.Client.CabinPlace")
+		    .Value<CabinPlace::Left>("Left")
+		    .Value<CabinPlace::Centre>("Centre")
+		    .Value<CabinPlace::Right>("Right")
+		    .ExpectCount(kCabinPlaces.size());
+		RegisterEnum<CabinPage>("Manifest.Client.CabinPage")
+		    .Value<CabinPage::Flight>("Flight")
+		    .Value<CabinPage::Docking>("Docking")
+		    .Value<CabinPage::Thrust>("Thrust")
+		    .Value<CabinPage::Stores>("Stores")
+		    .Value<CabinPage::Scope>("Scope")
+		    .Value<CabinPage::Map>("Map")
+		    .ExpectCount(kCabinPages.size());
+		RegisterType<CabinButton>("Manifest.Client.CabinButton")
+		    .Field<&CabinButton::screen>("screen", kSaved)
+		    .Field<&CabinButton::page>("page", kSaved)
+		    .Field<&CabinButton::at>("at", kSaved)
+		    .Field<&CabinButton::facing>("facing", kSaved);
 		RegisterType<ShipLook>("Manifest.Client.ShipLook")
 		    .Field<&ShipLook::model>("model", kSaved)
 		    .Field<&ShipLook::modelLength>("modelLength", kSaved)
 		    .Field<&ShipLook::grip>("grip", kSaved)
 		    .Field<&ShipLook::ports>("ports", kSaved)
-		    .Field<&ShipLook::screens>("screens", kSaved);
+		    .Field<&ShipLook::screens>("screens", kSaved)
+		    .Field<&ShipLook::buttons>("buttons", kSaved);
 		RegisterType<FineRow>("Manifest.Client.FineRow")
 		    .Field<&FineRow::companyId>("companyId", kSaved)
 		    .Field<&FineRow::credits>("credits", kSaved);

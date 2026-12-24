@@ -8,6 +8,8 @@
 
 #include <glm/glm.hpp>
 
+#include <manifest/client/CabinPages.h>
+
 namespace Jettison::Physics
 {
 struct Thrust;
@@ -40,11 +42,23 @@ struct ThrusterPort
 	bool operator==(const ThrusterPort &) const = default;
 };
 
+// A button in its cabin, which turns a screen to a page: the middle of its cap and the way it faces, a
+// unit vector once read.
+struct CabinButton
+{
+	CabinPlace screen{CabinPlace::Left};
+	CabinPage page{CabinPage::Flight};
+	glm::dvec3 at{0.0};
+	glm::dvec3 facing{0.0};
+
+	bool operator==(const CabinButton &) const = default;
+};
+
 // What a ship is drawn as (docs/client.md, "The helm"): its model, nose along -Z, and that model's own
 // length in metres, which is drawn at the hull's; where one of a berth's clamps bites its side, the
 // other three its mirrors across the ship and along it, none at its middle; its ports, in shares of the
 // ship's length in its own axes as its cameras are (ShipCameras); and the screens its model has in its
-// cabin, by the places its materials name.
+// cabin, by the places its materials name, with their buttons, placed as its ports are.
 struct ShipLook
 {
 	std::string model;
@@ -52,6 +66,7 @@ struct ShipLook
 	glm::dvec3 grip{0.0};
 	std::vector<ThrusterPort> ports;
 	std::vector<std::string> screens;
+	std::vector<CabinButton> buttons;
 
 	bool operator==(const ShipLook &) const = default;
 };

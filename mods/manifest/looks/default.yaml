@@ -8,6 +8,8 @@ version: 1
 #   grip                Where one of a berth's four clamps bites its side, aft of its middle; the others bite the same
 #                       place across the ship and forward of it. With none, the clamps stay open.
 #   screens             The screens in its cabin, by the places its materials name; left is lit for its pilot.
+#   buttons             The buttons of those screens, each the one that shows a page on one: at is the middle of
+#                       its cap, facing the way it faces.
 #   ports               Where its thrust leaves it. at is the middle of the nozzle's mouth, exhaust the way the
 #                       exhaust goes, radius the mouth's, inside its wall. An Engine shows a plume, a Jet a puff.
 model: models/ships/pulse-carrier-a/pulse-carrier-a.glb

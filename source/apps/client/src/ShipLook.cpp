@@ -76,6 +76,15 @@ ShipLook ReadShipLook(const Jettison::Vfs::FileSystem &files, std::string_view h
 			    std::format("{}: port {}'s radius is {}", path, index + 1, port.radius)};
 		port.exhaust /= way;
 	}
+	for (std::size_t index = 0; index < look.buttons.size(); ++index)
+	{
+		CabinButton &button = look.buttons[index];
+		const double way = glm::length(button.facing);
+		if (!OnShip(button.at) || !Positive(way))
+			throw std::runtime_error{
+			    std::format("{}: button {} is off the ship or faces no way", path, index + 1)};
+		button.facing /= way;
+	}
 	return look;
 }
 

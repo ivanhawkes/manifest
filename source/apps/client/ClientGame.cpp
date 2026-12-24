@@ -8,6 +8,8 @@
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/Event.h>
+#include <RmlUi/Core/EventListener.h>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
@@ -40,6 +42,8 @@
 #include <jettison/input/Actions.h>
 #include <jettison/input/InputCode.h>
 #include <jettison/reflect/Reflect.h>
+#include <jettison/render/Camera.h>
+#include <jettison/render/SceneView.h>
 #include <jettison/scene/Components.h>
 #include <jettison/scene/Scene.h>
 #include <jettison/sim/DefinitionRegistry.h>
@@ -286,6 +290,32 @@ constexpr std::array<std::pair<std::string_view, InputColumn>, 3> kColumns{
 // The last part of the key of each heading of the controls screen's table, by ControlGroup.
 constexpr std::array<std::string_view, 3> kGroupNames{"helm", "camera", "game"};
 
+// The shell's action for a click on the scene, over no panel.
+constexpr std::string_view kClickAction = "pick";
+
+// Hears the cursor move over the UI, wherever it is: the game is not told of it, and it is in the
+// frame's pixels here. The UI holds it, and lets go of it as it closes.
+class CursorListener final : public Rml::EventListener
+{
+  public:
+	explicit CursorListener(std::shared_ptr<std::optional<glm::dvec2>> pAt) : m_pAt{std::move(pAt)}
+	{
+	}
+
+	void ProcessEvent(Rml::Event &event) override
+	{
+		*m_pAt = glm::dvec2{event.GetParameter("mouse_x", 0.0f), event.GetParameter("mouse_y", 0.0f)};
+	}
+
+	void OnDetach(Rml::Element * /*element*/) override
+	{
+		delete this;
+	}
+
+  private:
+	std::shared_ptr<std::optional<glm::dvec2>> m_pAt;
+};
+
 
 // The first characters of the name's words, at most kInitials.
 std::string InitialsOf(std::string_view name)
@@ -386,6 +416,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	m_pUi = &ui;
 	m_pAssets = pAssets;
 	m_pData = &ui.CreateDataModel("manifest");
+	ui.Context().AddEventListener("mousemove", new CursorListener{m_pCursor});
 
 	// {{good.itemId | name}}: what the player reads for the ID.
 	ui.Context()
@@ -1130,8 +1161,13 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 
 	m_helmView.Update(shell, *m_model);
 	const entt::registry &world = shell.World().Registry();
+	entt::registry &scene = shell.Scene().Registry();
+	CabinButtons &buttons = m_helmView.Buttons();
+	for (const CabinPlace place : kPlaces)
+		if (const std::optional<CabinPage> page = buttons.Down(scene, place))
+			m_cabinScreens.Press(place, *page);
 	m_cabinScreens.Update(
-	    *m_pUi, shell.Scene().Registry(), m_helmView.CabinModel(),
+	    *m_pUi, scene, m_helmView.CabinModel(),
 	    {.helm = m_helm,
 	     .nearStation = [this](bool last) { return NearStation(m_model->View(), m_helm, last); },
 	     .scope =
@@ -1143,6 +1179,7 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 	     },
 	     .map = [this](const MapReadings &last) { return ReadMap(*m_model, m_helm, last); },
 	     .named = [this](const std::string &id) { return Named(id); }});
+	buttons.Light(scene, m_cabinScreens.Pages(), m_cabinScreens.Chosen(), m_pointed);
 	if (m_cabinScreens.Chosen() != m_controls.screens)
 	{
 		m_controls.screens = m_cabinScreens.Chosen();
@@ -1152,7 +1189,39 @@ void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 }
 
 
-void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell & /*shell*/)
+void ClientGame::PollCabin(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell)
+{
+	entt::registry &scene = shell.Scene().Registry();
+	for (const CabinPlace place : kPlaces)
+		if (m_pilotInput->ScreenFlipped(input, place))
+			PressCabin(scene, place, std::nullopt);
+	if (!*m_pCursor)
+		return;
+	const Rml::Vector2i frame = m_pUi->Context().GetDimensions();
+	m_pointed = m_pUi->WantsMouse() ? std::nullopt
+	                                : m_helmView.Buttons().Under(
+	                                      scene, Jettison::Render::ScreenRay(
+	                                                 Jettison::Render::ActiveCameraView(scene),
+	                                                 **m_pCursor, glm::dvec2{frame.x, frame.y}));
+	if (m_pointed && input.WasPressedThisFrame(input.Action(kClickAction)))
+		PressCabin(scene, m_pointed->screen, m_pointed->page);
+}
+
+
+void ClientGame::PressCabin(entt::registry &scene, CabinPlace place, std::optional<CabinPage> page)
+{
+	// A press before it that is not down yet is let through first, so that two quick ones are two
+	// pages.
+	CabinButtons &buttons = m_helmView.Buttons();
+	if (const std::optional<CabinPage> before = buttons.Down(scene, place, true))
+		m_cabinScreens.Press(place, *before);
+	const CabinPage pressed = page.value_or(m_cabinScreens.Next(place));
+	if (!buttons.Press(scene, {place, pressed}))
+		m_cabinScreens.Press(place, pressed);
+}
+
+
+void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell)
 {
 	HearBinding();
 	if (m_treesAction && input.WasPressedThisFrame(*m_treesAction))
@@ -1176,9 +1245,9 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 	if (m_pilotInput->HudToggled(input))
 		Control("hud", 1);
 	if (m_hud.cabin)
-		for (const CabinPlace place : {CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right})
-			if (m_pilotInput->ScreenFlipped(input, place))
-				m_cabinScreens.Press(place, m_cabinScreens.Next(place));
+		PollCabin(input, shell);
+	else
+		m_pointed.reset();
 	if (m_helm.autoDocking)
 	{
 		if (m_pilotInput->DockToggled(input) || m_pilotInput->TakesBack(input))
@@ -1394,10 +1463,15 @@ void ClientGame::RegisterFrame(Jettison::Ecs::Scheduler &frame, Jettison::App::S
 	    {"manifest.thrusters",
 	     Jettison::Ecs::TickPhase::Sync,
 	     Jettison::Ecs::Access::Of<>()
-	         .Writing<Jettison::Scene::ParticleEmitterComponent, Jettison::Scene::MeshComponent>(),
+	         .Writing<
+	             Jettison::Scene::ParticleEmitterComponent, Jettison::Scene::MeshComponent,
+	             Jettison::Scene::ScreensComponent>(),
 	     {"sim.sync"},
 	     [this, &shell](entt::registry &scene, double deltaTime)
-	     { m_helmView.Animate(scene, shell.World().Registry(), deltaTime); }});
+	     {
+		     m_helmView.Animate(scene, shell.World().Registry(), deltaTime);
+		     m_cabinScreens.Animate(scene, deltaTime);
+	     }});
 }
 
 
@@ -1933,15 +2007,26 @@ void ClientGame::AddCommands(Jettison::Console::Console &console, Jettison::App:
 	console.RegisterCommand(
 	    "cabin",
 	    "cabin <left|centre|right> <page|next>: press the button of a page, or of the next, on a "
-	    "screen of "
-	    "the cabin",
+	    "screen "
+	    "of the cabin; cabin point <left|centre|right> <page>: point at a button, as the cursor does",
 	    [this](Jettison::Console::Console &, std::span<const std::string> arguments)
 	    {
-		    const auto place = arguments.size() == 2 ? FindPlace(arguments[0]) : std::nullopt;
-		    const auto page = arguments.size() == 2 ? FindPage(arguments[1]) : std::nullopt;
-		    if (!place || (!page && arguments[1] != "next"))
-			    throw std::runtime_error{"usage: cabin <left|centre|right> <page|next>"};
-		    m_cabinScreens.Press(*place, page.value_or(m_cabinScreens.Next(*place)));
+		    const bool points = !arguments.empty() && arguments.front() == "point";
+		    if (points)
+			    arguments = arguments.subspan(1);
+		    const bool named = arguments.size() == 2;
+		    const auto place = named ? FindPlace(arguments[0]) : std::nullopt;
+		    const auto page = named ? FindPage(arguments[1]) : std::nullopt;
+		    if (m_pShell == nullptr || !place || (!page && (points || arguments[1] != "next")))
+			    throw std::runtime_error{
+			        "usage: cabin <left|centre|right> <page|next>, or cabin point <left|centre|right> "
+			        "<page>"};
+		    if (!m_hud.cabin)
+			    throw std::runtime_error{"cabin: no screens of a cabin are in view"};
+		    if (points)
+			    m_pointed = {*place, *page};
+		    else
+			    PressCabin(m_pShell->Scene().Registry(), *place, page);
 	    });
 	console.RegisterCommand(
 	    "found",

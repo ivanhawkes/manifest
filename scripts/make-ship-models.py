@@ -8,6 +8,8 @@
 #
 # Blender's axes: the nose along +Y, starboard +X, up +Z, which the exporter makes glTF's -Z, +X and +Y. Wear is in the
 # vertex colours, which multiply the library material's base colour. The same script makes the same files.
+#
+# cabin-button is no ship: the button the game puts at each place a look file has one.
 import math
 import os
 import random
@@ -63,13 +65,26 @@ SCREEN_HEIGHT = SCREEN_WIDTH * 3 / 4
 SCREEN_DROP = 0.004  # how far the screens sit below the dash face's middle, away from the brow
 FRAME_MARGIN = 0.018  # the steel frame's width round a face
 INSET_MARGIN = 0.0065  # the dark inset's, beyond a face
-BUTTONS_X = SIDE_X / 2  # the buttons between the screens, midway between the centre's frame and a side's
+FRAME_FOOT = 0.0315  # the frame's width under a face, which holds the row of buttons
+FRAME_FRONT = 0.018  # how far the insets stand out of the dash's face, the glass a millimetre more
+
+# Each screen's buttons, one under each page's name at the foot of its document (ui/manifest/cabin-edge.rml), in the order
+# of the names: the middle of the row below the glass, the width and height of a button's cap, how deep the cap is, half of
+# it standing out, and the glowing lens let into it.
+PAGES = ('Flight', 'Docking', 'Thrust', 'Stores', 'Scope', 'Map')
+BUTTONS_BELOW = 0.0155
+BUTTON_CAP = (0.034, 0.013, 0.022)
+BUTTON_LENS = (0.026, 0.006, 0.002)
 SCREEN_LIGHT = 1.0
 MATERIALS.update({
     f'ship-screen-{place}': (
         f"The glass of the starter's {place} screen, black till the game shows a document there",
         (0.01, 0.01, 0.012), 0.0, 0.25, 1.0, (1.0, 1.0, 1.0, SCREEN_LIGHT))
     for place in SCREENS})
+LENS = 'cabin-button-lens'
+MATERIALS[LENS] = (
+    "The lens in a button of a ship's cabin, warm as its light strips; the client scales its glow (MeshComponent's emissiveScale)",
+    (0.07, 0.055, 0.04), 0.0, 0.35, 1.0, (1.0, 0.62, 0.28, 1.0))
 GLASS_TINT = (0.97, 0.98, 0.985)
 NOZZLE = 'nozzle'  # the steel, browned: a tint of it and no material, and so no draw, of its own
 NOZZLE_TINT = (0.91, 0.82, 0.77)
@@ -434,6 +449,34 @@ def box_of(hull):
 GRIP_ALONG, GRIP_UP = 0.15, 0.34
 
 
+def make_material(mat):
+	_, colour, metallic, roughness, opacity, emitted = MATERIALS[mat]
+	m = bpy.data.materials.new(mat)
+	bsdf = m.node_tree.nodes['Principled BSDF']
+	bsdf.inputs['Base Color'].default_value = (*colour, 1.0)
+	bsdf.inputs['Metallic'].default_value = metallic
+	bsdf.inputs['Roughness'].default_value = roughness
+	bsdf.inputs['Alpha'].default_value = opacity
+	if opacity < 1.0:
+		m.surface_render_method = 'BLENDED'
+	m.use_backface_culling = mat != GLASS
+	if emitted:
+		bsdf.inputs['Emission Color'].default_value = (*emitted[:3], 1.0)
+		bsdf.inputs['Emission Strength'].default_value = emitted[3]
+	return m
+
+
+def write_model(name):
+	# All the scene's objects, as the model of the name.
+	folder = os.path.join(ART, 'models', 'ships', name)
+	os.makedirs(folder, exist_ok=True)
+	bpy.ops.export_scene.gltf(
+	    filepath=os.path.join(folder, name + '.gltf'), export_format='GLTF_SEPARATE',
+	    export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
+	    export_animations=False, export_texcoords=True, export_image_format='NONE',
+	    export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+
+
 class Ship:
 	def __init__(self, name, hull, materials, side):
 		# hull is the dock hull it is drawn for, size that hull's collision box: beam, length, height.
@@ -442,20 +485,9 @@ class Ship:
 		self.bm = bmesh.new()
 		self.ports = []
 		self.screens = {}
+		self.buttons = []
 		for mat in (*materials, *(m for m in MATERIALS if m.startswith('ship-screen'))):
-			_, colour, metallic, roughness, opacity, emitted = MATERIALS[mat]
-			m = bpy.data.materials.new(mat)
-			bsdf = m.node_tree.nodes['Principled BSDF']
-			bsdf.inputs['Base Color'].default_value = (*colour, 1.0)
-			bsdf.inputs['Metallic'].default_value = metallic
-			bsdf.inputs['Roughness'].default_value = roughness
-			bsdf.inputs['Alpha'].default_value = opacity
-			if opacity < 1.0:
-				m.surface_render_method = 'BLENDED'
-			m.use_backface_culling = mat != GLASS
-			if emitted:
-				bsdf.inputs['Emission Color'].default_value = (*emitted[:3], 1.0)
-				bsdf.inputs['Emission Strength'].default_value = emitted[3]
+			make_material(mat)
 
 	def part(self):
 		return Part(self.materials)
@@ -611,13 +643,7 @@ class Ship:
 		for mesh in self.screens.values():
 			bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
 		self.bm.free()
-		folder = os.path.join(ART, 'models', 'ships', self.name)
-		os.makedirs(folder, exist_ok=True)
-		bpy.ops.export_scene.gltf(
-		    filepath=os.path.join(folder, self.name + '.gltf'), export_format='GLTF_SEPARATE',
-		    export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
-		    export_animations=False, export_texcoords=True, export_image_format='NONE',
-		    export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+		write_model(self.name)
 
 		# Blender's axes to the engine's, in metres or in shares of the ship's length.
 		def engine(v, scale=1.0):
@@ -630,6 +656,11 @@ class Ship:
 			        f'grip: {engine(self.grip, share)}\n')
 			if self.screens:
 				f.write(f"screens: [{', '.join(self.screens)}]\n")
+			if self.buttons:
+				f.write('buttons:\n')
+				for place, page, at, facing in self.buttons:
+					f.write(f"  - {{screen: {place.capitalize()}, page: {page}, at: {engine(at, share)}, "
+					        f"facing: {engine(facing)}}}\n")
 			f.write('ports:\n')
 			for p in self.ports:
 				f.write(f"  - {{at: {engine(p['at'], share)}, exhaust: {engine(p['direction'])}, "
@@ -1225,7 +1256,7 @@ def make_starter():
 	         Matrix.Translation((0, 1.44, 0.747)) @ Matrix.Rotation(math.atan2(0.19, 0.88), 4, 'X'))
 	ship.add(part)
 
-	# The cabin: a seat, side consoles and a bare dash for the instruments to come.
+	# The cabin: a seat, side consoles and a dash of three screens, whose buttons the game puts in their frames.
 	part = ship.part()
 	part.box((0, 2.48, -0.28), (0.50, 0.52, 0.10), DARK, 1.6, 0.04)
 	part.bar((0, 2.26, -0.26), (0, 2.14, 0.36), 0.48, 0.11, DARK, (0, 1, 0), 1.6, 0.04)
@@ -1244,17 +1275,21 @@ def make_starter():
 	part.prism([(-0.64, 3.555, 0.150), (-0.64, 3.53, 0.185), (-0.60, 3.60, 0.205), (-0.60, 3.84, 0.19), (-0.64, 3.84, 0.145)],
 	           (1.28, 0, 0), DARK, 1.2)
 	face = aim((0, 3.50, 0.065), (0, -0.17, 0.2))
-	for x in SCREENS.values():
-		part.box((x, -SCREEN_DROP, 0.004), (SCREEN_WIDTH + 2 * FRAME_MARGIN, SCREEN_HEIGHT + 2 * FRAME_MARGIN, 0.022),
-		         STEEL, 0.42, 0.007, face)
-		part.box((x, -SCREEN_DROP, 0.012), (SCREEN_WIDTH + 2 * INSET_MARGIN, SCREEN_HEIGHT + 2 * INSET_MARGIN, 0.012),
-		         DARK, 0.5, 0.003, face)
+	row = -SCREEN_DROP - SCREEN_HEIGHT / 2 - BUTTONS_BELOW
+	for place, x in SCREENS.items():
+		part.box((x, -SCREEN_DROP - (FRAME_FOOT - FRAME_MARGIN) / 2, 0.004),
+		         (SCREEN_WIDTH + 2 * FRAME_MARGIN, SCREEN_HEIGHT + FRAME_MARGIN + FRAME_FOOT, 0.022), STEEL, 0.42, 0.007, face)
+		part.box((x, -SCREEN_DROP, FRAME_FRONT - 0.006),
+		         (SCREEN_WIDTH + 2 * INSET_MARGIN, SCREEN_HEIGHT + 2 * INSET_MARGIN, 0.012), DARK, 0.5, 0.003, face)
+		part.box((x, row, FRAME_FRONT - 0.006), (SCREEN_WIDTH + 2 * INSET_MARGIN, BUTTON_CAP[1] + 0.004, 0.012),
+		         DARK, 0.35, 0.002, face)
+		for k, page in enumerate(PAGES):
+			across = ((k + 0.5) / len(PAGES) - 0.5) * SCREEN_WIDTH
+			ship.buttons.append((place, page, face @ Vector((x + across, row, FRAME_FRONT)),
+			                     face.to_3x3() @ Vector((0, 0, 1))))
 	for place, x in SCREENS.items():
 		ship.screen(place, [face @ Vector((x + sx * SCREEN_WIDTH / 2, -SCREEN_DROP + sy * SCREEN_HEIGHT / 2, 0.019))
 		                    for sx, sy in ((-1, 1), (1, 1), (1, -1), (-1, -1))])
-	for s in (-1, 1):
-		for k in range(4):
-			part.box((s * BUTTONS_X, -0.075 + 0.04 * k, 0.008), (0.022, 0.018, 0.02), STEEL, 0.9, 0.003, face)
 	# The cabin's own light: dim strips under the brow, along the dash's foot and up the windscreen's posts, all on
 	# the side the eye is, so that none is mirrored in the glass ahead.
 	part.bar((-0.62, 3.541, 0.166), (0.62, 3.541, 0.166), 0.007, 0.007, GLOW, (0, -0.8, -0.6), 1.0, 0)
@@ -1947,6 +1982,25 @@ def make_carrier():
 	return ship
 
 
+def make_button():
+	# Facing along the nose's way, its middle where the frame's front is, in metres.
+	materials = [DARK, LENS]
+	part = Part(materials)
+	face = aim((0, 0, 0), (0, 1, 0))
+	part.box((0, 0, 0), BUTTON_CAP, DARK, 1.0, 0.0015, face)
+	part.box((0, 0, BUTTON_CAP[2] / 2), BUTTON_LENS, LENS, 1.0, 0.0006, face)
+	bmesh.ops.triangulate(part.bm, faces=part.bm.faces)
+	mesh = bpy.data.meshes.new('cabin-button')
+	part.bm.to_mesh(mesh)
+	part.bm.free()
+	for layer in ('tint', 'edge'):
+		mesh.attributes.remove(mesh.attributes[layer])
+	for mat in materials:
+		mesh.materials.append(make_material(mat))
+	bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
+	write_model(mesh.name)
+
+
 SHIPS = {
     'starter-a': make_starter,
     'trader-long-haul-a': make_trader,
@@ -1977,9 +2031,12 @@ def write_library():
 
 def main():
 	write_library()
-	for name in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else SHIPS):
+	for name in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else (*SHIPS, 'cabin-button')):
 		bpy.ops.wm.read_factory_settings(use_empty=True)
-		SHIPS[name]().export()
+		if name == 'cabin-button':
+			make_button()
+		else:
+			SHIPS[name]().export()
 
 
 main()

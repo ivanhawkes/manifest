@@ -42,4 +42,5 @@ CMakeLists.txt text
 *.so binary
 *.exe binary
 *.pdf binary
+*.wav binary
 *.zip binary

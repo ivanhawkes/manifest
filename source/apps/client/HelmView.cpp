@@ -141,6 +141,11 @@ void HelmView::Build(
 		(void)SetView(kFollowView);
 
 	m_flown = MakeShip(shell, vehicle->definition, *pHull, ship);
+	const CabinButtons::Made buttons =
+	    m_buttons.Make(scene, m_flown.parts.front(), m_flown.buttons, m_length);
+	for (const entt::entity cap : buttons.caps)
+		Rigged(shell, scene, m_flown, cap);
+	m_flown.parts.insert(m_flown.parts.end(), buttons.sockets.begin(), buttons.sockets.end());
 
 	m_landingLight = m_flown.parts.emplace_back(MakeNode(
 	    scene, m_flown.parts.front(), {0.0, -m_flown.rest, 0.0},
@@ -197,6 +202,7 @@ void HelmView::Clear(Scene::Scene &shown, entt::entity camera)
 void HelmView::Forget()
 {
 	m_flown = {};
+	m_buttons.Forget();
 	m_landingLight = entt::null;
 	m_shownStation = {};
 	m_holds.clear();
@@ -262,25 +268,29 @@ HelmView::ShownShip HelmView::MakeShip(
 	if (look.grip.x > 0.0)
 		ship.grip = FitClamps(look.grip * double{size.length}, size.height);
 
-	// A model is drawn once its rig poses it, which a built entity is given here, as the scene's own
-	// are as its file loads.
-	const auto rigged = [&](entt::entity part)
-	{
-		scene.emplace<Scene::RigComponent>(
-		    part, shell.Resources().Load<Jettison::Animation::Rig>(
-		              scene.get<Scene::MeshComponent>(part).model));
-		ship.parts.push_back(part);
-	};
 	ship.screens = !look.screens.empty();
+	ship.buttons = look.buttons;
 	Scene::MeshComponent model;
 	model.model = look.model;
 	ship.model = MakePart(
 	    scene, proxy, glm::dvec3{0.0}, glm::vec3{static_cast<float>(size.length / look.modelLength)},
 	    std::move(model));
-	rigged(ship.model);
+	Rigged(shell, scene, ship, ship.model);
 	for (const ThrusterPort &port : look.ports)
-		rigged(ship.ports.emplace_back(MakePort(scene, proxy, port, size.length)).part);
+		Rigged(
+		    shell, scene, ship,
+		    ship.ports.emplace_back(MakePort(scene, proxy, port, size.length)).part);
 	return ship;
+}
+
+
+void HelmView::Rigged(
+    Jettison::App::Shell &shell, entt::registry &scene, ShownShip &ship, entt::entity part)
+{
+	scene.emplace<Scene::RigComponent>(
+	    part,
+	    shell.Resources().Load<Jettison::Animation::Rig>(scene.get<Scene::MeshComponent>(part).model));
+	ship.parts.push_back(part);
 }
 
 

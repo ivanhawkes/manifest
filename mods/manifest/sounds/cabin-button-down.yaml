@@ -1,0 +1,8 @@
+# A cabin's button at the bottom of its travel (animations/cabin-button.clip.yaml), at the button.
+# In the cabin's air alone: dry, close, and out of hearing from any view outside the ship.
+version: 1
+clip: cabin.button.down
+sound: audio/cabin-button-down.wav
+volume: 0.6
+minDistance: 1
+maxDistance: 4

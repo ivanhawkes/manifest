@@ -23,6 +23,7 @@ enum class CabinPlace : std::uint8_t
 	Right
 };
 inline constexpr std::array<std::string_view, 3> kCabinPlaces{"left", "centre", "right"};
+inline constexpr std::array kPlaces{CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right};
 
 // In the order of a screen's buttons, and of what flips it to the next.
 enum class CabinPage : std::uint8_t

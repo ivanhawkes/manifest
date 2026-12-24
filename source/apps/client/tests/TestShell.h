@@ -2,10 +2,12 @@
 
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 #include <entt/entt.hpp>
 #include <glm/vec3.hpp>
 
+#include <jettison/animation/ClipFile.h>
 #include <jettison/animation/RigLoader.h>
 #include <jettison/app/Game.h>
 #include <jettison/jobs/IoWorker.h>
@@ -25,23 +27,30 @@ namespace Sim = Jettison::Sim;
 
 // The shell as the helm's view reads it, without a window: a world, a scene, and the package's content.
 // What the view does not read throws.
-class TestShell final : public Jettison::App::Shell
+class TestShell : public Jettison::App::Shell
 {
   public:
 	explicit TestShell(Sim::SimWorld &shown) : world{shown}
 	{
 		assets.AddMount({"base", MANIFEST_MOD_DIRECTORY});
 		Jettison::Animation::RegisterRigLoader(resources);
+		Jettison::Animation::RegisterClipFileLoader(resources);
 	}
 
 
-	// A frame: the snapshot taken again, the proxies placed from it, and the scene composed.
-	void Frame()
+	virtual ~TestShell() = default;
+
+
+	// A frame: the snapshot taken again, the proxies placed from it, and the scene composed, its clips
+	// the seconds further on, with the events they crossed.
+	std::vector<Scene::ClipEventFired> Frame(float seconds = 0.0f)
 	{
+		std::vector<Scene::ClipEventFired> events;
 		resources.Update();
 		snapshot = Sim::Capture(world);
 		Scene::SyncSimProxies(scene.Registry(), snapshot, snapshot, 1.0, 0.0);
-		Scene::SceneUpdateSystem{&resources}.Update(scene.Registry(), 0.0f);
+		update.Update(scene.Registry(), seconds, &events);
+		return events;
 	}
 
 
@@ -170,6 +179,7 @@ class TestShell final : public Jettison::App::Shell
 	Jettison::Resource::ResourceManager resources{
 	    assets, worker, {.hotReload = false, .pollInterval = {}, .settleLoads = true}};
 	Scene::Scene scene{&resources};
+	Scene::SceneUpdateSystem update{&resources};
 	Sim::Snapshot snapshot;
 };
 } // namespace Manifest::Test

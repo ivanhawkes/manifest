@@ -78,12 +78,12 @@ endif()
 
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
-add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
+add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinButtons.cpp CabinButtons.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
 	StarLines.cpp StarLines.h StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
 	PUBLIC Manifest::Client Jettison::App Jettison::Scene Jettison::Ui
-	PRIVATE Jettison::Reflect manifest_warnings)
+	PRIVATE Jettison::Reflect Jettison::Render manifest_warnings)
 set_target_properties(manifest_client_game PROPERTIES FOLDER "Apps")
 
 # The graphical client: Manifest's game drawn by Jettison's shell, which starts it through a session
@@ -102,7 +102,7 @@ add_dependencies(manifest_client jettison_assets manifest_mod)
 
 if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
-	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/CabinScreensTests.cpp tests/HelmViewTests.cpp tests/NamesTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
+	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/CabinButtonsTests.cpp tests/CabinScreensTests.cpp tests/HelmViewTests.cpp tests/NamesTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
 		tests/StationViewTests.cpp tests/ThrustersTests.cpp)
 	target_link_libraries(manifest_client_screens_tests PRIVATE
 		manifest_client_game Manifest::Host Jettison::Geometry Jettison::Vfs fastgltf manifest_test_helpers doctest::doctest_with_main

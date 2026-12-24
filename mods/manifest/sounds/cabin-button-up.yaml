@@ -1,0 +1,8 @@
+# A cabin's button let go, its spring back out (animations/cabin-button.clip.yaml), at the button.
+# Heard as the other is.
+version: 1
+clip: cabin.button.up
+sound: audio/cabin-button-up.wav
+volume: 0.35
+minDistance: 1
+maxDistance: 4

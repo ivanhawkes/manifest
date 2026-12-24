@@ -157,6 +157,13 @@ add_custom_target(manifest_mod
     # The graphical client's scene, screens and their words, at the paths the engine's shell reads, and
     # what its ships are drawn as and seen from.
     COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/animations" "${MANIFEST_MOD_DIRECTORY}/animations"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/audio" "${MANIFEST_MOD_DIRECTORY}/audio"
+    # What clips' events sound like, which the engine reads as definitions and the world does not.
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/sounds" "${MANIFEST_MOD_DIRECTORY}/defs/sounds"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/cameras" "${MANIFEST_MOD_DIRECTORY}/cameras"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/manifest/looks" "${MANIFEST_MOD_DIRECTORY}/looks"

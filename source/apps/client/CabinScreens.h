@@ -49,8 +49,12 @@ class CabinScreens
 	    Jettison::Ui::UiSystem &ui, entt::registry &scene, entt::entity model,
 	    const CabinSources &sources);
 
-	// A page's button pressed on the screen (Pressed), which turns at the next Update; and the page
-	// whose button flips it to its next (NextButton).
+	// Once a frame, the seconds since the last: a screen that has turned to a page flickers as it comes
+	// up.
+	void Animate(entt::registry &scene, double seconds);
+
+	// A page's button down on the screen (Pressed), which turns at the next Update; and the page whose
+	// button flips it to its next (NextButton).
 	void Press(CabinPlace place, CabinPage page);
 
 	CabinPage Next(CabinPlace place) const
@@ -69,10 +73,15 @@ class CabinScreens
 		m_chosen = chosen;
 	}
 
-	// The page a screen shows, while there is one.
+	// The page a screen shows, while there is one; and of them all, from the left.
 	CabinPage Page(CabinPlace place) const
 	{
 		return Of(place).page;
+	}
+
+	std::array<CabinPage, kCabinPlaces.size()> Pages() const
+	{
+		return {Page(CabinPlace::Left), Page(CabinPlace::Centre), Page(CabinPlace::Right)};
 	}
 
 	// The place's screen, none while no ship has them. A video call is to take the centre one: a film
@@ -99,8 +108,10 @@ class CabinScreens
 		std::array<std::optional<Jettison::Ui::DocumentHandle>, kCabinPages.size()> documents;
 		EdgeReadings edge;
 
-		// Whether the page is one it did not show in the frame before.
+		// Whether the page is one it did not show in the frame before, and the seconds since it came
+		// up, none once it is steady.
 		bool turned{false};
+		std::optional<double> flickering;
 	};
 
 	// The lines of a drawn page, by a count that a document read again has not drawn.

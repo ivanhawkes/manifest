@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <iterator>
@@ -37,6 +38,15 @@ constexpr int kHeight = 480;
 // rest, over them (cabin.rcss).
 constexpr std::string_view kEdgeDocument = "ui/manifest/cabin-edge.rml";
 constexpr double kPageHeight = 380.0;
+
+// A page coming up, as an old display's does: its brightness, straight between these seconds of it.
+struct Glimmer
+{
+	double seconds;
+	double brightness;
+};
+constexpr std::array kFlicker{Glimmer{0.0, 0.05},  Glimmer{0.04, 0.05}, Glimmer{0.06, 0.8},
+                              Glimmer{0.09, 0.25}, Glimmer{0.13, 1.25}, Glimmer{0.22, 1.0}};
 
 // The element a drawn page's lines are in.
 constexpr const char *kLinesElement = "lines";
@@ -218,11 +228,39 @@ void CabinScreens::Turn(Jettison::Ui::UiSystem &ui, Lit &screen, CabinPage page)
 	if (!screen.turned)
 		return;
 	if (document(screen.page))
+	{
 		ui.Hide(*document(screen.page));
+		screen.flickering = 0.0;
+	}
 	if (!document(page))
 		document(page) = ui.LoadDocument(DocumentOf(page), screen.screen);
 	ui.Show(*document(page));
 	screen.page = page;
+}
+
+
+void CabinScreens::Animate(entt::registry &scene, double seconds)
+{
+	auto *pShown = scene.valid(m_model) ? scene.try_get<Scene::ScreensComponent>(m_model) : nullptr;
+	if (pShown == nullptr)
+		return;
+	for (std::size_t place = 0; place < m_screens.size(); ++place)
+	{
+		std::optional<double> &at = m_screens[place].flickering;
+		if (!at)
+			continue;
+		double brightness = kFlicker.back().brightness;
+		for (std::size_t next = 1; next < kFlicker.size(); ++next)
+			if (const Glimmer &from = kFlicker[next - 1], &to = kFlicker[next];
+			    *at >= from.seconds && *at < to.seconds)
+				brightness = std::lerp(
+				    from.brightness, to.brightness, (*at - from.seconds) / (to.seconds - from.seconds));
+		pShown->places.at(place).brightness = static_cast<float>(brightness);
+		if (*at < kFlicker.back().seconds)
+			*at += seconds;
+		else
+			at.reset();
+	}
 }
 
 
@@ -278,7 +316,6 @@ void CabinScreens::Update(
 	}
 	if (model == entt::null)
 		return;
-	constexpr std::array kPlaces{CabinPlace::Left, CabinPlace::Centre, CabinPlace::Right};
 	if (m_screens.front().screen.IsNull())
 		for (const CabinPlace place : kPlaces)
 			Light(ui, place);

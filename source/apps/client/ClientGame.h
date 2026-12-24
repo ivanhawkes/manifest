@@ -16,6 +16,7 @@
 #include <jettison/host/WorldContent.h>
 #include <jettison/ui/UiSystem.h>
 
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <jettison/physics/Flight.h>
@@ -172,6 +173,14 @@ class ClientGame final : public Jettison::App::Game
 
 	// The helm's input context kept to whether the player holds a helm, and its view.
 	void UpdateHelm(Jettison::App::Shell &shell);
+
+	// The cabin's screens and their buttons in the pilot's view: flipped by the pilot's inputs, and by
+	// a click on the button that the cursor is over.
+	void PollCabin(const Jettison::Input::InputSystem &input, Jettison::App::Shell &shell);
+
+	// The page's button on the screen, or with no page the next's, pressed, which turns the screen once
+	// it is down; at once where the cabin has no such button.
+	void PressCabin(entt::registry &scene, CabinPlace place, std::optional<CabinPage> page);
 
 	// The HUD's marks placed in the view by the scene's camera, as it stands this frame.
 	void PlaceMarks(Jettison::App::Shell &shell);
@@ -378,6 +387,12 @@ class ClientGame final : public Jettison::App::Game
 	bool m_viewClear{false};
 	HelmView m_helmView;
 	CabinScreens m_cabinScreens;
+
+	// Where the cursor last moved to over no panel, in the frame's pixels, as the listener on the UI
+	// hears it, which may outlast this; and the cabin's button under it.
+	std::shared_ptr<std::optional<glm::dvec2>> m_pCursor =
+	    std::make_shared<std::optional<glm::dvec2>>();
+	std::optional<CabinButtons::Named> m_pointed;
 
 	// What the forms' fields hold, as typed or chosen, by field, each bound as form_<field>: a document
 	// read again for another language shows them still. The company to deny is chosen by venue, in its

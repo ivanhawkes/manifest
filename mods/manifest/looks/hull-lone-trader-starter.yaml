@@ -4,6 +4,25 @@ model: models/ships/starter-a/starter-a.glb
 modelLength: 9.8
 grip: [0.29898, -0.02939, 0.15]
 screens: [left, centre, right]
+buttons:
+  - {screen: Left, page: Flight, at: [-0.05349, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Left, page: Docking, at: [-0.04923, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Left, page: Thrust, at: [-0.04498, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Left, page: Stores, at: [-0.04073, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Left, page: Scope, at: [-0.03648, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Left, page: Map, at: [-0.03223, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Centre, page: Flight, at: [-0.01063, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Centre, page: Docking, at: [-0.00638, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Centre, page: Thrust, at: [-0.00213, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Centre, page: Stores, at: [0.00213, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Centre, page: Scope, at: [0.00638, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Centre, page: Map, at: [0.01063, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Right, page: Flight, at: [0.03223, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Right, page: Docking, at: [0.03648, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Right, page: Thrust, at: [0.04073, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Right, page: Stores, at: [0.04498, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Right, page: Scope, at: [0.04923, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
+  - {screen: Right, page: Map, at: [0.05349, 0.00055, -0.34715], facing: [0, 0.76194, 0.64765]}
 ports:
   - {at: [0.23673, -0.00102, 0.5], exhaust: [0, 0, 1], radius: 0.04684, kind: Engine}
   - {at: [-0.23673, -0.00102, 0.5], exhaust: [0, 0, 1], radius: 0.04684, kind: Engine}
