@@ -25,6 +25,7 @@
 
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/procurement/Freight.h>
+#include <manifest/trade/Credit.h>
 #include <manifest/trade/Economy.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/types/Units.h>
@@ -1208,6 +1209,20 @@ std::string PlantNeeded(
 }
 
 
+// What the region has for the project's works (FundsOf), and of its treasury only what is past its
+// debts to its creditors, which come before them (L30, D-204).
+std::int64_t WorksFunds(
+    const entt::registry &registry, const Rules &rules, const std::string &regionId,
+    const std::string &projectId)
+{
+	const std::int64_t &funds = FundsOf(registry, rules, regionId, projectId);
+	const std::int64_t &treasury = FundsOf(registry, rules, regionId, "");
+	const auto *pBorrowing =
+	    registry.try_get<const World::Borrowing>(rules.pIdentities->Require(Kind::Region, regionId));
+	return pBorrowing && &funds == &treasury ? funds - World::Owed(*pBorrowing) : funds;
+}
+
+
 // Whether the region's treasury holds what the plan's goods would be tendered for at its first venue.
 bool Affords(SimWorld &world, const Rules &rules, const Area &area, const Plan &plan)
 {
@@ -1220,10 +1235,7 @@ bool Affords(SimWorld &world, const Rules &rules, const Area &area, const Plan &
 			return false;
 		cost += *offered;
 	}
-	return world.Registry()
-	           .get<const World::Account>(
-	               rules.pIdentities->Require(Kind::PublicAccount, area.regionId))
-	           .balance >= cost;
+	return WorksFunds(world.Registry(), rules, area.regionId, "") >= cost;
 }
 
 
@@ -1407,7 +1419,9 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 					pPolicy->wait = World::DevelopmentWait::SpendingLimit;
 					return false;
 				}
-				const Result checked = Check(registry, rules, terms);
+				const Result checked = WorksFunds(registry, rules, area.regionId, projectId) < *budget
+				                           ? Result::InsufficientFunds
+				                           : Check(registry, rules, terms);
 				if (pPolicy != nullptr && checked == Result::InsufficientFunds)
 					pPolicy->wait = World::DevelopmentWait::InsufficientFunds;
 				if (checked != Result::Succeeded)
@@ -1434,7 +1448,17 @@ void Issue(SimWorld &world, const Rules &rules, bool reliefs)
 		const Terms terms{relief.regionId,      "",           relief.needId, relief.itemId,
 		                  relief.venueId,       relief.totes, relief.budget, tuning.aiBidDays,
 		                  tuning.aiDeliveryDays};
-		if (!open && Check(registry, rules, terms) == Result::Succeeded)
+		if (open)
+			continue;
+
+		// Food and water: what the treasury falls short of is borrowed, if its creditors lend it all.
+		Result checked = Check(registry, rules, terms);
+		if (checked == Result::InsufficientFunds &&
+		    Trade::Borrow(
+		        world, *rules.pIdentities, relief.regionId, Kind::PublicAccount,
+		        relief.budget - FundsOf(registry, rules, relief.regionId, "")))
+			checked = Check(registry, rules, terms);
+		if (checked == Result::Succeeded)
 			Published(world, rules, terms);
 	}
 }

@@ -881,6 +881,59 @@ TEST_CASE("On a turn's last step the AI calls a relief tender for a need its hou
 }
 
 
+TEST_CASE("A relief tender its treasury cannot fund is called on credit, or not at all")
+{
+	const auto called = [](std::int64_t limit)
+	{
+		Hosted hosted;
+		hosted.world.Step();
+		entt::registry &registry = hosted.world.Registry();
+		hosted.AddCompany("Di", "Company1", 1'000'000);
+		const std::string east{kEast};
+		const entt::entity region = hosted.identities.Find(Kind::Region, east);
+		registry.emplace<World::Borrowing>(
+		    region, std::vector<World::CreditLine>{{.companyId = "Company1", .limit = limit}});
+		registry.get<World::Pantry>(hosted.identities.Find(Kind::Household, east))
+		    .unmet.push_back({Governance().tuning.needs.front().needId, 1.0, 0.5});
+		registry.get<World::Account>(hosted.identities.Find(Kind::PublicAccount, east)).balance = 0;
+		hosted.FastForwardTo(60);
+		std::int64_t budget = 0;
+		for (const auto &[id, tender] : hosted.Tenders())
+			if (!tender.needId.empty() && tender.regionId == kEast)
+				budget += tender.budget;
+		const std::int64_t lent = 1'000'000 - hosted.Balance(Kind::CompanyAccount, "Company1");
+		CHECK(registry.get<World::Borrowing>(region).lines.at(0).owed == lent);
+		return std::pair{budget, lent};
+	};
+	const auto [budget, lent] = called(1'000'000);
+	CHECK(budget > 0);
+	CHECK(lent > 0);
+	CHECK(lent <= budget);
+
+	// Its creditor's limit a credit short of it, nothing is lent and nothing tendered.
+	CHECK(called(lent - 1) == std::pair<std::int64_t, std::int64_t>{0, 0});
+}
+
+
+TEST_CASE("A region's works wait until its treasury holds more than it owes")
+{
+	const auto tendered = [](std::int64_t past)
+	{
+		Hosted hosted;
+		hosted.AddCompany("Di", "Company1", 0);
+		hosted.world.Registry().emplace<World::Borrowing>(
+		    hosted.identities.Find(Kind::Region, std::string{kEast}),
+		    std::vector<World::CreditLine>{
+		        {.companyId = "Company1", .owed = hosted.Public() - past, .since = 0}});
+		hosted.world.Step();
+		return std::ranges::count_if(
+		    hosted.ProjectTenders(), [](const auto &entry) { return entry.second.regionId == kEast; });
+	};
+	CHECK(tendered(0) == 0);
+	CHECK(tendered(100'000) > 0);
+}
+
+
 TEST_CASE("A save whose tender reserves other than its budget does not load")
 {
 	Hosted hosted;

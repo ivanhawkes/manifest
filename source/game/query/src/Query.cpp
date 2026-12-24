@@ -171,6 +171,9 @@ Snapshot Observe(
 			director = organisation.principalId;
 		}
 		view.price = World::RegionPrice(registry, identities, entity, governed);
+		if (view.price && actor.kind == Command::ActorKind::Principal && !snapshot.companies.empty())
+			*view.price -=
+			    World::DebtCounted(registry, entity, snapshot.companies.front().companyId, *view.price);
 		if (actor.kind != Command::ActorKind::Administrator &&
 		    (director.empty() || director != actor.id))
 			continue;

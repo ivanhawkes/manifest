@@ -148,8 +148,9 @@ struct Found
 };
 
 // The players' command by which their company buys the decision rights of a region the AI runs (L03,
-// D-147), at World::RegionPrice's price for the sender, paid into the region's public account. The
-// polity the sender directs governs it from this step, or a new one named for the company, its ID
+// D-147), at World::RegionPrice's price for the sender, paid into the region's public account, less
+// what the region owes the company in default (World::DebtCounted), which that much of is then paid.
+// The polity the sender directs governs it from this step, or a new one named for the company, its ID
 // issued, where they direct none; and it takes the planet's gates as founding does. Nothing else
 // changes hands: the treasury stays public money, the companies, ships and stations in the region keep
 // their owners, and its people, condition, knowledge, facilities, projects, tenders, contracts, wage
@@ -327,7 +328,8 @@ struct StartExtraction
 // Refused, writing nothing, for a project or ship the world does not have (UnknownTarget), another's
 // ship (NotAuthorised), a project of another company or not gathering (Closed), a ship not docked
 // (NotDocked) or docked at a venue not serving the region (WrongVenue), and none of the equipment still
-// needed aboard (InsufficientStock). Once it works (L87), it delivers the tuning's robotItem instead,
+// needed aboard (InsufficientStock), and one whose region's concession another company claimed from it
+// (NotAuthorised, L30). Once it works (L87), it delivers the tuning's robotItem instead,
 // as many totes aboard as still stand in for none of its workers (InsufficientStock for none aboard,
 // Closed for none needed or a project exhausted).
 struct DeliverExtraction
@@ -606,6 +608,10 @@ inline constexpr std::string_view kPortSystem = "manifest.ports";
 // short of people or of the wages, it takes nothing that hour. One whose reserves are gone with nothing
 // left on the surface or in transit is Exhausted. As each day's last step ends, each Working project
 // then pays extraction.upkeep from its company's account for the day to come, or is idle through it.
+// Before the projects at each day's end, an exclusive concession whose holder's player directs the
+// region's governor passes, for the rest of its term, to the region's creditor with first claim
+// (World::Claimant, L30, D-204); the project of the company that lost it receives its haul and then
+// stands still, at no cost, until the term ends.
 inline constexpr std::string_view kExtractionSystem = "manifest.extraction";
 
 // The colonies' system after it (L87), before the berths: in ID order, each gathering colony at its

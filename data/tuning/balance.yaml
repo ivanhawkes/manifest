@@ -517,6 +517,9 @@ credit:
   repayShareBps: 2500
   defaultShareBps: 5000
   graceDays: 30
+  # Once a region owes this much for each of its people, in credits, its largest creditor has first claim on its
+  # concession: some 12 days of their essentials, at 0.4 a head a day, so a week's shortage never costs one.
+  claimPerPerson: 5
 
 brokers:
   # Each venue's broker (D-084), initial test values (W03): its account at the start, in whole

@@ -72,6 +72,19 @@ std::optional<std::int64_t> RegionPrice(
     const entt::registry &registry, const Identities &identities, entt::entity region,
     std::size_t governed);
 
+// What a company's debt takes off the region's price to it (L30, D-204): what the region owes it, once
+// in default, as far as the price goes.
+std::int64_t DebtCounted(
+    const entt::registry &registry, entt::entity region, std::string_view companyId,
+    std::int64_t price);
+
+// The region's creditor with first claim on its concession (L30, D-204), once it owes perPerson credits
+// for each of its people in all: the one it owes the most, of equals the longest owed, then by company
+// ID. Null for none, or for one whose own player directs the region's governor.
+const CreditLine *Claimant(
+    const entt::registry &registry, const Identities &identities, entt::entity region,
+    double perPerson);
+
 // The band of a region's corruption trait, 0 to 1, by the identities' corruption bands: Clean below
 // the first threshold, and each next band below the next, Rampant from the last; a value on a
 // threshold is in the band above it. Clean while the tuning is unset.

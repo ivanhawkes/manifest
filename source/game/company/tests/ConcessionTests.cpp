@@ -1,6 +1,7 @@
 #include "TestHelpers.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -134,6 +135,12 @@ struct Hosted
 	void Step()
 	{
 		world.Step();
+		Collect();
+	}
+
+
+	void Collect()
+	{
 		for (const Jettison::Sim::SimEvent &event : world.Events().Take())
 			if (const auto *pActivity = event.event.try_cast<const World::Activity>())
 				raised.push_back(*pActivity);
@@ -154,8 +161,8 @@ struct Hosted
 	void PassTo(std::uint64_t until)
 	{
 		while (world.Clock().Step() < until)
-			if (world.FastForward(until) == 0)
-				Step();
+			world.FastForward(until);
+		Collect();
 	}
 
 
@@ -225,6 +232,13 @@ struct Hosted
 	std::int64_t &Funds(Kind kind, const std::string &regionId = kFrontier)
 	{
 		return world.Registry().get<World::Account>(Find(kind, regionId)).balance;
+	}
+
+
+	// Fixture bootstrap: what the region owes each company, as lending would leave it, at no interest.
+	void Owe(const std::vector<World::CreditLine> &lines, const std::string &regionId = kFrontier)
+	{
+		world.Registry().emplace_or_replace<World::Borrowing>(Find(Kind::Region, regionId), lines);
 	}
 
 
@@ -1295,4 +1309,120 @@ TEST_CASE(
 		}
 	CHECK(hosted.Colony("Colony2").phase == World::ColonyPhase::Failed);
 	CHECK(failing.world.StateHash() == hosted.world.StateHash());
+}
+
+
+TEST_CASE(
+    "A region's largest creditor takes the concession its port earns, unless it lent as it was built")
+{
+	Hosted hosted;
+	const std::int64_t claim =
+	    std::llround(hosted.Contents().tuning.credit.claimPerPerson * hosted.Region().population);
+	hosted.Owe(
+	    {{.companyId = "Company1", .owed = claim * 3 / 5, .since = 1},
+	     {.companyId = "Company2", .owed = claim * 4 / 5, .since = 1}});
+	hosted.BuildPort(kSouth);
+	REQUIRE(hosted.Concession());
+	CHECK(hosted.Concession()->companyId == "Company2");
+	CHECK(hosted.Extract(kAda, "Company1", kJorvik) == Result::NotAuthorised);
+	CHECK(hosted.Extract(kBea, "Company2", kJorvik) == Result::Succeeded);
+
+	// Short of the claim, or begun once the port was under way, a debt earns nothing.
+	const auto granted = [&](std::int64_t owed, std::uint64_t since)
+	{
+		Hosted other;
+		other.Owe({{.companyId = "Company2", .owed = owed, .since = since}});
+		other.BuildPort(kSouth);
+		REQUIRE(other.Concession());
+		return other.Concession()->companyId;
+	};
+	constexpr std::uint64_t kUnderWay = 3;
+	CHECK(granted(claim * 2, 1) == "Company2");
+	CHECK(granted(claim - 1, 1) == "Company1");
+	CHECK(granted(claim * 2, kUnderWay) == "Company1");
+}
+
+
+TEST_CASE("A region's largest creditor takes over its governor's concession, and no one else's")
+{
+	Hosted hosted;
+	hosted.BuildPort(kSouth);
+	hosted.StartWorking("Extraction1", kSouth);
+	const std::int64_t claim =
+	    std::llround(hosted.Contents().tuning.credit.claimPerPerson * hosted.Region().population);
+	const auto claimed = [&]
+	{
+		return std::ranges::any_of(
+		    hosted.raised,
+		    [](const World::Activity &activity) { return activity.what == "concession-claimed"; });
+	};
+
+	// No one governs the region: its holder is a third party to its debts, and keeps what it earned.
+	hosted.Owe({{.companyId = "Company2", .owed = claim * 2, .since = 1}});
+	hosted.PassDay();
+	CHECK(hosted.Concession()->companyId == "Company1");
+
+	// She governs it, and is its largest creditor herself, or it owes too little.
+	hosted.Settle();
+	hosted.Owe(
+	    {{.companyId = "Company1", .owed = claim * 2, .since = 1},
+	     {.companyId = "Company2", .owed = claim, .since = 1}});
+	hosted.PassDay();
+	CHECK(hosted.Concession()->companyId == "Company1");
+	hosted.Owe({{.companyId = "Company2", .owed = 1, .since = 1}});
+	hosted.PassDay();
+	CHECK(hosted.Concession()->companyId == "Company1");
+	CHECK_FALSE(claimed());
+
+	// Owed enough, Bea's company takes it for the rest of its term as the day ends, stepped or passed
+	// over alike, and the debt is as it was.
+	hosted.Owe({{.companyId = "Company2", .owed = claim * 2, .since = 1}});
+	constexpr std::uint64_t kStepped = 200;
+	const std::uint64_t dayEnd =
+	    World::LastStepOf(hosted.world.Clock().Step(), hosted.Periods().daySteps) + 1;
+	const World::Concession before = *hosted.Concession();
+	Hosted stepped;
+	hosted.PassTo(dayEnd - kStepped);
+	stepped.world.Load(hosted.world.Save());
+	hosted.PassTo(dayEnd);
+	for (std::uint64_t step = 0; step < kStepped; ++step)
+		stepped.Step();
+	CHECK(stepped.world.StateHash() == hosted.world.StateHash());
+	World::Concession after = before;
+	after.companyId = "Company2";
+	++after.revision;
+	CHECK(*hosted.Concession() == after);
+	CHECK(claimed());
+	CHECK(
+	    hosted.world.Registry()
+	        .get<World::Borrowing>(hosted.Find(Kind::Region, kFrontier))
+	        .lines.front()
+	        .owed == claim * 2);
+
+	// Her project takes no more and costs no more, and what it had taken still reaches her.
+	const World::Extraction &extraction = hosted.Extraction("Extraction1");
+	const std::uint64_t extracted = extraction.extracted;
+	const std::int64_t upkeep = hosted.Upkeep("Company1");
+	const std::int64_t wages = hosted.Upkeep("Company1", "extraction-wages");
+	REQUIRE(extraction.received < extracted);
+	hosted.PassDay();
+	hosted.PassDay();
+	CHECK(extraction.extracted == extracted);
+	CHECK(extraction.received == extracted);
+	CHECK(hosted.Upkeep("Company1") == upkeep);
+	CHECK(hosted.Upkeep("Company1", "extraction-wages") == wages);
+	CHECK(hosted.Held("Company1", kSouth, kTin) == extracted);
+	CHECK(hosted.Equip(kAda, "Extraction1", "Ship1") == Result::NotAuthorised);
+
+	// Bea may exploit the region now, and once her term ends Ada's project works again.
+	hosted.StartWorking("Extraction2", kJorvik, kBea, 1);
+	hosted.PassHour();
+	CHECK(hosted.Extraction("Extraction2").extracted > 0);
+	REQUIRE(hosted.Observe(kTerm) == Result::Succeeded);
+	hosted.PassDay();
+	hosted.PassDay();
+	CHECK(extraction.extracted > extracted);
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 }

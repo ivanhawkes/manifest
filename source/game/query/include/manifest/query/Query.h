@@ -185,9 +185,9 @@ struct FineOwed
 
 // A region as every player sees it (D-110): its governor, none for one open to founding, whether a
 // player directs it, its condition and its wage-tax rate as posted (D-098), and for one the AI runs
-// its price to the actor (World::RegionPrice, D-147). Its treasury, queue and
-// development policy are its governor's: shown to the principal directing it and the Administrator, and
-// otherwise empty.
+// its price to the actor (World::RegionPrice, D-147), less what it owes them in default (L30). Its
+// treasury, queue and development policy are its governor's: shown to the principal directing it and
+// the Administrator, and otherwise empty.
 struct RegionView
 {
 	std::string regionId;

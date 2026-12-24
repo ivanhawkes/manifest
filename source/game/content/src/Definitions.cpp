@@ -333,7 +333,8 @@ void RegisterTypes()
 		RegisterType<CreditTuning>("Manifest.CreditTuning")
 		    .Field<&CreditTuning::repayShareBps>("repayShareBps", kDefined)
 		    .Field<&CreditTuning::defaultShareBps>("defaultShareBps", kDefined)
-		    .Field<&CreditTuning::graceDays>("graceDays", kDefined);
+		    .Field<&CreditTuning::graceDays>("graceDays", kDefined)
+		    .Field<&CreditTuning::claimPerPerson>("claimPerPerson", kDefined);
 		RegisterType<BrokerTuning>("Manifest.BrokerTuning")
 		    .Field<&BrokerTuning::treasury>("treasury", kDefined)
 		    .Field<&BrokerTuning::spreadBps>("spreadBps", kDefined);

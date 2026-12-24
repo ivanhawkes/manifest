@@ -8,6 +8,7 @@
 #include <memory>
 #include <numeric>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -302,6 +303,35 @@ std::optional<std::int64_t> RegionPrice(
 	constexpr double kMost = static_cast<double>(std::numeric_limits<std::int64_t>::max()) / 2.0;
 	return std::llround(std::min(price, kMost));
 }
+
+
+std::int64_t DebtCounted(
+    const entt::registry &registry, entt::entity region, std::string_view companyId, std::int64_t price)
+{
+	if (const auto *pBorrowing = registry.try_get<const Borrowing>(region))
+		for (const CreditLine &line : pBorrowing->lines)
+			if (line.companyId == companyId && line.defaulted)
+				return std::min(line.owed, price);
+	return 0;
+}
+
+
+const CreditLine *Claimant(
+    const entt::registry &registry, const Identities &identities, entt::entity region, double perPerson)
+{
+	const auto *pBorrowing = registry.try_get<const Borrowing>(region);
+	const Region &state = registry.get<const Region>(region);
+	const std::int64_t owed = pBorrowing ? Owed(*pBorrowing) : 0;
+	if (owed == 0 || static_cast<double>(owed) < perPerson * state.population)
+		return nullptr;
+	const CreditLine &largest = *std::ranges::min_element(
+	    pBorrowing->lines, {},
+	    [](const CreditLine &line) { return std::tuple{-line.owed, line.since, line.companyId}; });
+	const std::string &principalId =
+	    registry.get<const Company>(identities.Require(Kind::Company, largest.companyId)).principalId;
+	return DirectorOf(registry, identities, state) == principalId ? nullptr : &largest;
+}
+
 
 CorruptionBand CorruptionBandOf(const Identities &identities, double corruption)
 {

@@ -229,6 +229,7 @@ void Build(
 	construction.phase = PortPhase::Built;
 	construction.reserved = 0;
 	const std::string companyId = construction.companyId;
+	const std::uint64_t started = construction.started;
 	if (OnGenerated(registry, site))
 		Invest(registry, rules, site);
 
@@ -237,7 +238,14 @@ void Build(
 		(void)Travel::OpenStation(world, rules.fleet, site);
 	world.Events().Emit(
 	    World::Activity{.what = "port-built", .companyId = companyId, .placeId = site.venueId});
-	GrantConcession(world, rules.identities, site.site, companyId);
+
+	// A creditor with first claim takes the grant, but not one who began to lend as the port was built.
+	const World::CreditLine *pClaim = World::Claimant(
+	    registry, rules.identities, rules.identities.Require(Kind::Region, site.site),
+	    rules.content.tuning.credit.claimPerPerson);
+	GrantConcession(
+	    world, rules.identities, site.site,
+	    pClaim && pClaim->since < started ? pClaim->companyId : companyId);
 }
 
 

@@ -635,6 +635,10 @@ struct CreditTuning
 
 	// Whole days in 1 to 36,500: a debt no smaller as so many end than it was within them defaults.
 	int graceDays{0};
+
+	// What a region owes in all, in credits for each of its people, that gives its largest creditor
+	// first claim on its concession, at least 0.
+	double claimPerPerson{0.0};
 };
 
 // Each venue's broker (D-084): what its account starts with, and how far apart it quotes.

@@ -2252,6 +2252,66 @@ TEST_CASE("A company buys the rights of a region the AI runs at its price, a gov
 
 
 TEST_CASE(
+    "What a region owes its buyer in default counts towards its price, and one a player governs never "
+    "sells")
+{
+	Hosted hosted{"governance"};
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	entt::registry &registry = hosted.world.Registry();
+	const std::string east = "RegionGlaukosEast";
+	const entt::entity region = hosted.Find(Kind::Region, east);
+	World::Account &treasury = registry.get<World::Account>(hosted.Find(Kind::PublicAccount, east));
+	const auto price = [&](const Actor &actor)
+	{
+		const Snapshot snapshot = Manifest::Query::Observe(hosted.world, hosted.identities, actor);
+		return std::ranges::find(snapshot.regions, east, &Manifest::Query::RegionView::regionId)->price;
+	};
+	const auto buy = [&](const Actor &actor, const std::string &companyId, std::int64_t most)
+	{ return hosted.Run(actor, kBuy, Buy{east, companyId, most}); };
+	const std::int64_t full = *price(kAda);
+	constexpr std::int64_t kOwed = 1'000;
+	REQUIRE(full > kOwed);
+
+	// Counted for the company it is owed to, and only once in default.
+	registry.emplace<World::Borrowing>(
+	    region, std::vector<World::CreditLine>{{.companyId = "Company1", .owed = kOwed, .since = 1}});
+	CHECK(price(kAda) == full);
+	registry.get<World::Borrowing>(region).lines[0].defaulted = true;
+	CHECK(price(kAda) == full - kOwed);
+	CHECK(price(kBea) == full);
+	Credits(hosted, "Company1").balance = full - kOwed;
+	const std::int64_t held = treasury.balance;
+	CHECK(buy(kAda, "Company1", full - kOwed - 1) == Result::InvalidPrice);
+	CHECK(buy(kAda, "Company1", full - kOwed) == Result::Succeeded);
+	CHECK(Credits(hosted, "Company1").balance == 0);
+	CHECK(treasury.balance == held + full - kOwed);
+	CHECK_FALSE(registry.all_of<World::Borrowing>(region));
+
+	// Hers now, it is no one's to buy, whatever it owes; and a debt past the price leaves its rest
+	// owed.
+	registry.emplace<World::Borrowing>(
+	    region, std::vector<World::CreditLine>{
+	                {.companyId = "Company2", .owed = 2 * full, .since = 1, .defaulted = true}});
+	CHECK_FALSE(price(kBea));
+	CHECK(buy(kBea, "Company2", full) == Result::NotForSale);
+
+	Hosted deep{"governance"};
+	REQUIRE(deep.Provision("Ada") == Result::Succeeded);
+	const entt::entity owing = deep.Find(Kind::Region, east);
+	deep.world.Registry().emplace<World::Borrowing>(
+	    owing, std::vector<World::CreditLine>{
+	               {.companyId = "Company1", .owed = 2 * full, .since = 1, .defaulted = true}});
+	const std::int64_t balance = Credits(deep, "Company1").balance;
+	CHECK(deep.Run(kAda, kBuy, Buy{east, "Company1", 0}) == Result::Succeeded);
+	CHECK(Credits(deep, "Company1").balance == balance);
+	const std::int64_t left = deep.world.Registry().get<World::Borrowing>(owing).lines.at(0).owed;
+	CHECK(left > 0);
+	CHECK(left < 2 * full);
+}
+
+
+TEST_CASE(
     "A company lobbies a government the AI runs to drive its people, till its term, resistance or a "
     "player ends it")
 {

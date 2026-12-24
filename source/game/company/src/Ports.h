@@ -75,10 +75,10 @@ bool PairServes(
     const entt::registry &registry, const World::Identities &identities, std::string_view venueId,
     std::string_view regionId);
 
-// Grants the frontier region's concession to the company whose port there is built (L06, D-160): for
-// the term its Deposits publish, of running time from the running clock's present count, over the
-// region's reserves. Nothing for a region not on the frontier, or one granted already: a grant is never
-// renewed.
+// Grants the frontier region's concession to the company given, whose port there is built (L06, D-160)
+// or whose debt claims it (L30): for the term its Deposits publish, of running time from the running
+// clock's present count, over the region's reserves. Nothing for a region not on the frontier, or one
+// granted already: a grant is never renewed.
 void GrantConcession(
     Jettison::Sim::SimWorld &world, World::Identities &identities, const std::string &regionId,
     const std::string &companyId);

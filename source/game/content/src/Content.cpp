@@ -1339,6 +1339,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    tuning.credit.graceDays >= 1 && tuning.credit.graceDays <= 36'500, "credit.graceDays",
 		    "must be in [1, 36500]");
 		checker.Require(
+		    std::isfinite(tuning.credit.claimPerPerson) && tuning.credit.claimPerPerson >= 0.0,
+		    "credit.claimPerPerson", "must be finite and at least 0");
+		checker.Require(
 		    tuning.brokers.treasury >= 0 && tuning.brokers.treasury <= kMaxFunds, "brokers.treasury",
 		    "must be in [0, 2^62]");
 		checker.Require(

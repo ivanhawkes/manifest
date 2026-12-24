@@ -633,23 +633,25 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 		return Result::UnknownTarget;
 	if (registry.get<const World::Company>(company).principalId != actor.id)
 		return Result::NotAuthorised;
-	const std::optional<std::int64_t> price = World::RegionPrice(
+	const std::optional<std::int64_t> full = World::RegionPrice(
 	    registry, identities, region, World::GovernedBy(registry, identities, actor.id));
-	if (!price)
+	if (!full)
 		return Result::NotForSale;
+	const std::int64_t counted = World::DebtCounted(registry, region, buy.companyId, *full);
+	const std::int64_t price = *full - counted;
 	if (CoolingDown(
 	        registry, rules, registry.get<const World::Region>(region).planetId, buy.companyId,
 	        world.Clock().Step()))
 		return Result::LimitReached;
-	if (*price > buy.most)
+	if (price > buy.most)
 		return Result::InvalidPrice;
 	World::Account &paying =
 	    registry.get<World::Account>(identities.Find(Kind::CompanyAccount, buy.companyId));
 	World::Account &treasury =
 	    registry.get<World::Account>(identities.Find(Kind::PublicAccount, buy.regionId));
-	if (paying.balance < *price)
+	if (paying.balance < price)
 		return Result::InsufficientFunds;
-	if (treasury.balance > Core::kMaxCredits - *price)
+	if (treasury.balance > Core::kMaxCredits - price)
 		return Result::CapacityExceeded;
 
 	std::string organisationId;
@@ -667,14 +669,23 @@ Result Bought(SimWorld &world, const Rules &rules, const Actor &actor, const Buy
 	registry.emplace_or_replace<World::Acquired>(region, buy.companyId, world.Clock().Step());
 	TakeGates(registry, rules, buy.regionId, organisationId, buy.companyId);
 	TakePort(registry, rules, buy.regionId, organisationId);
-	paying.balance -= *price;
-	treasury.balance += *price;
+	paying.balance -= price;
+	treasury.balance += price;
+	if (counted > 0)
+	{
+		World::Repaid(
+		    *std::ranges::find(
+		        registry.get<World::Borrowing>(region).lines, buy.companyId,
+		        &World::CreditLine::companyId),
+		    counted);
+		World::Tidy(registry, region);
+	}
 	world.Events().Emit(
 	    World::Activity{
 	        .what = "purchase",
 	        .companyId = buy.companyId,
 	        .placeId = buy.regionId,
-	        .credits = -*price});
+	        .credits = -price});
 	return Result::Succeeded;
 }
 

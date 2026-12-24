@@ -236,6 +236,17 @@ Result Installed(
 }
 
 
+// Whether the project's region is another company's alone to exploit, the concession claimed from this
+// one's (L30): it stands still, at no cost, until the term ends.
+bool Barred(
+    const entt::registry &registry, const ExtractionRules &rules, const World::Extraction &extraction)
+{
+	const World::Concession *pConcession =
+	    ConcessionOf(registry, rules.identities.Require(Kind::Region, extraction.regionId));
+	return pConcession && pConcession->Exclusive() && pConcession->companyId != extraction.companyId;
+}
+
+
 Result Delivered(
     SimWorld &world, const ExtractionRules &rules, const Actor &actor, const DeliverExtraction &deliver)
 {
@@ -250,6 +261,8 @@ Result Delivered(
 	World::Extraction &extraction = registry.get<World::Extraction>(project);
 	if (extraction.companyId != record.companyId || extraction.phase == ExtractionPhase::Exhausted)
 		return Result::Closed;
+	if (Barred(registry, rules, extraction))
+		return Result::NotAuthorised;
 	if (record.dockedAt.empty())
 		return Result::NotDocked;
 	if (World::SettingOut(registry, ship))
@@ -341,8 +354,8 @@ bool Staffed(
 }
 
 
-// An hour of the project's work: its haul received, its surface sent, and, with its labour, its
-// reserves taken from.
+// An hour of the project's work: its haul received, its surface sent, and, with its labour and unless
+// it is barred, its reserves taken from.
 void Work(
     SimWorld &world, const ExtractionRules &rules, World::Extraction &extraction,
     std::map<std::string, std::uint64_t, std::less<>> &hired)
@@ -375,7 +388,9 @@ void Work(
 	const bool reserved =
 	    std::ranges::any_of(deposits.reserves, [](const World::Lot &lot) { return lot.totes > 0; });
 	std::uint64_t room =
-	    reserved && Staffed(world, rules, extraction, hired) ? rules.tuning.totesPerHour : 0;
+	    reserved && !Barred(registry, rules, extraction) && Staffed(world, rules, extraction, hired)
+	        ? rules.tuning.totesPerHour
+	        : 0;
 	for (World::Lot &reserve : deposits.reserves)
 	{
 		const std::uint64_t taken = std::min(room, reserve.totes);
@@ -769,6 +784,49 @@ std::uint64_t GrowNext(const SimWorld &world, const ExtractionRules &rules)
 }
 
 
+// Whether the region's concession is one its debts may take (L30, D-204): exclusive still, and its
+// holder's own player the one who directs the region's governor, so that a debtor loses its own and no
+// one else does.
+bool Forfeitable(
+    const entt::registry &registry, const ExtractionRules &rules, entt::entity region,
+    const World::Concession &concession)
+{
+	return concession.Exclusive() &&
+	       World::DirectorOf(registry, rules.identities, registry.get<const World::Region>(region)) ==
+	           registry
+	               .get<const World::Company>(
+	                   rules.identities.Require(Kind::Company, concession.companyId))
+	               .principalId;
+}
+
+
+// Hands each concession its region's debts may take to the creditor with first claim, for the rest of
+// its term, in the order they were granted.
+void Claim(SimWorld &world, const ExtractionRules &rules)
+{
+	entt::registry &registry = world.Registry();
+	const auto idOf = [](entt::entity, const World::Concession &concession) { return concession.id; };
+	for (const entt::entity region :
+	     World::InIssuedOrder<World::Concession>(registry, Kind::Concession, idOf))
+	{
+		World::Concession &concession = registry.get<World::Concession>(region);
+		if (!Forfeitable(registry, rules, region, concession))
+			continue;
+		const World::CreditLine *pClaim = World::Claimant(
+		    registry, rules.identities, region, rules.content.tuning.credit.claimPerPerson);
+		if (!pClaim)
+			continue;
+		const std::string lost = std::exchange(concession.companyId, pClaim->companyId);
+		++concession.revision;
+		for (const auto &[what, companyId] :
+		     {std::pair{"concession-lost", lost},
+		      std::pair{"concession-claimed", concession.companyId}})
+			world.Events().Emit(
+			    World::Activity{.what = what, .companyId = companyId, .placeId = concession.regionId});
+	}
+}
+
+
 void Advance(SimWorld &world, const ExtractionRules &rules)
 {
 	const std::uint64_t now = world.Clock().Step();
@@ -776,6 +834,8 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 		return;
 	entt::registry &registry = world.Registry();
 	const bool dayEnds = World::EndsPeriod(now, rules.periods.daySteps);
+	if (dayEnds)
+		Claim(world, rules);
 	const auto idOf = [&](entt::entity entity, const World::Extraction &)
 	{ return registry.get<const World::Identity>(entity).id; };
 	std::map<std::string, std::uint64_t, std::less<>> hired;
@@ -789,6 +849,13 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 			Work(world, rules, extraction, hired);
 		if (!dayEnds || extraction.phase != ExtractionPhase::Working)
 			continue;
+
+		// Barred, it is idle once its haul is in, and owes no upkeep.
+		if (Barred(registry, rules, extraction))
+		{
+			extraction.idle = extraction.surface.empty() && extraction.transit.empty();
+			continue;
+		}
 
 		// The day to come's upkeep, or it is idle through it.
 		World::Account &account = registry.get<World::Account>(
@@ -807,12 +874,18 @@ void Advance(SimWorld &world, const ExtractionRules &rules)
 }
 
 
-// The last step of the hour, while any project works; never with none.
+// The last step of the hour, while any project works, or of the day, while a concession is one its
+// region's debts may take; never with neither.
 std::uint64_t AdvanceNext(const SimWorld &world, const ExtractionRules &rules)
 {
-	for (const auto [entity, extraction] : world.Registry().view<const World::Extraction>().each())
+	const entt::registry &registry = world.Registry();
+	for (const auto [entity, extraction] : registry.view<const World::Extraction>().each())
 		if (extraction.phase == ExtractionPhase::Working)
 			return World::LastStepOf(world.Clock().Step(), rules.periods.hourSteps);
+	for (const auto [region, concession, borrowing] :
+	     registry.view<const World::Concession, const World::Borrowing>().each())
+		if (Forfeitable(registry, rules, region, concession))
+			return World::LastStepOf(world.Clock().Step(), rules.periods.daySteps);
 	return std::numeric_limits<std::uint64_t>::max();
 }
 } // namespace
@@ -956,10 +1029,11 @@ void RegisterConcessions(
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access = Access::Of<
 	                   World::Extraction, World::Identity, World::Deposits, World::Stock,
-	                   World::Account, World::Region>()
+	                   World::Account, World::Region, World::Company, World::Organisation,
+	                   World::Concession, World::Borrowing>()
 	                   .Writing<
 	                       World::Extraction, World::Deposits, World::Stock, World::Account,
-	                       Jettison::Sim::EventQueue>(),
+	                       World::Concession, Jettison::Sim::EventQueue>(),
 	     .after = {std::string{kPortSystem}},
 	     .run = [rules, &world](entt::registry &, double) { Advance(world, *rules); },
 	     .before = {std::string{kBerthSystem}}},
