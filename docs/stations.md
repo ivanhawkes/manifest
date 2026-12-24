@@ -80,7 +80,7 @@ stateDiagram-v2
 ```
 
 The state diagram shows a ship's connection over its life. On its own, the ship draws its hull's
-`occupants` times the step's share of a day: `lifeSupport.oxygenKilogramsPerOccupantDay` (1 kg)
+`occupants`, and [passengers](travel.md#passengers), times the step's share of a day: `lifeSupport.oxygenKilogramsPerOccupantDay` (1 kg)
 from its tanks, first to last, and the same occupant-days from its cartridges, first to last. It
 never draws more than is left, so an empty tank or cartridge stays at 0. A ship off its pad with either
 all spent is towed to the nearest station for a fee ([rescues](travel.md#rescues)); one docked never is,
@@ -158,7 +158,7 @@ Every venue posts its own `World::Fees`, starting at the defaults in `balance.ya
 | Charge | Paid when | By whom, to whom |
 | --- | --- | --- |
 | Docking fee | As a journey to the venue starts (`Travel::Travel`) | The ship's company to the destination venue's account. It stays paid if the journey fails. |
-| Berth fee | On each simulation hour's last step, for every ship docked then | The company to the venue it is docked at: the class's `berthPerHour`, plus `berthPerOccupantHour` for each of the hull's occupants while the ship is connected to that venue's life support. |
+| Berth fee | On each simulation hour's last step, for every ship docked then | The company to the venue it is docked at: the class's `berthPerHour`, plus `berthPerOccupantHour` for each of the hull's occupants and passengers while the ship is connected to that venue's life support. |
 | Arrears | First, with each hour's berth fee; in full, before the ship may leave | See [arrears and seizure](#arrears-and-seizure). |
 
 A journey is refused `InsufficientFunds` unless the company's account holds the destination's

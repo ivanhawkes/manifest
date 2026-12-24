@@ -43,6 +43,7 @@ manifest_add_module(client_model
 		tests/GalaxyMapTests.cpp
 		tests/HudTests.cpp
 		tests/LeftScreenTests.cpp
+		tests/PassengersTests.cpp
 		tests/PilotInputTests.cpp
 		tests/ServerPickerTests.cpp
 		tests/ShipCamerasTests.cpp

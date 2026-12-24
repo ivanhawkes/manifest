@@ -196,7 +196,7 @@ it as a record. Checked in order, writing nothing when refused:
 | `InService` | A tank of its oxygen is being exchanged |
 | `WrongVenue` | The station has no Dry Dock |
 | `NotForSale` | Its hull has no price, or it is its company's last ship |
-| `Encumbered` | Something of its own is unsettled: cargo or freight aboard, arrears, a repair bill, a booking or a freight contract still open, a raid's insurance claim unpaid |
+| `Encumbered` | Something of its own is unsettled: cargo, freight or [passengers](travel.md#passengers) aboard, arrears, a repair bill, a booking or a freight contract still open, a raid's insurance claim unpaid |
 
 ### Licences
 
@@ -250,6 +250,7 @@ Every company, a player's and an NPC's alike, has a social score ([D-215](decisi
 | A freight contract failed, or delivered | -40, +10 | its fee | the contract's end (`Freight::Settle`) |
 | A public tender's contract failed, or fulfilled | -40, +10 | its total | the contract's end (`Procurement::Settle`) |
 | A loan defaulted on, or repaid | -50, +10 | what was borrowed | the loan's end |
+| [Passengers](travel.md#passengers) not brought where they were going, or brought in time | -20, +10 | their fare | as they leave the ship |
 | Contraband found by [customs](travel.md#customs) | -60 | | as the ship docks |
 | A fine for an [override](travel.md#the-emergency-override) | -40 | | as the journey starts |
 

@@ -1,0 +1,44 @@
+version: 1
+# The words for passengers in French, over the base's English (strings/en/passengers.yaml).
+manifest:
+  social:
+    mark:
+      PassengersFailed: "Passagers de {0} non amenés à destination"
+      PassengersBrought: "Passagers de {0} amenés à temps"
+  result:
+    OnPolicy: "Un vaisseau en pilote automatique ne prend pas de passagers. Coupez son pilote automatique pour en prendre, ou débarquez-les pour l’activer."
+    InsufficientAir: "Il n’y a pas assez d’air à bord pour que tous arrivent."
+  trees:
+    yard:
+      refused:
+        passengers: "Il a des passagers à bord."
+  fleet:
+    needs:
+      passengers: "Passagers bientôt attendus"
+  freight:
+    contracts: "Contrats de fret"
+  passengers:
+    title: "Passagers"
+    intro: "Des gens qui veulent rejoindre une autre station et paient à l’arrivée. Le premier vaisseau qui les prend les a. Ils prennent de la place dans la soute et respirent l’air du vaisseau. En retard, ils paient moins d’heure en heure, et finalement plus rien. Débarqués ailleurs, ils ne paient rien, et votre score social en souffre. Un vaisseau en pilote automatique ne prend personne."
+    aboard: "À bord"
+    waiting: "En attente ici"
+    none: "Personne n’attend de vaisseau ici pour le moment. Revenez voir dans une heure environ."
+    notDocked: "Amarrez votre vaisseau à une station pour voir qui veut en partir."
+    to: "Vers"
+    people: "Personnes"
+    room: "Place"
+    fare: "Prix"
+    fareNow: "Prix actuel"
+    waits: "Attendront"
+    due: "Arrivée avant"
+    hours: "{{ride.hoursLeft}} heures"
+    by: "jour {{ride.dueDay}}, {{ride.dueMinutes | time}}"
+    late: "en retard"
+    board: "Embarquer"
+    putOff: "Débarquer ici"
+
+    # Beside the ship and its routes, on the travel, fleet and galaxy screens.
+    alighted: "Passagers débarqués à {{ship.dockedAt | name}} : {{ship.alighted}}. Ils ont payé {{ship.fares | thousands}} crédits."
+    bound: "Passagers pour {{ride.destinationId | name}} : {{ride.people}}, avant le jour {{ride.dueDay}}, {{ride.dueMinutes | time}}"
+    here: "(passagers : {{route.passengers}})"
+    going: "Passagers à bord qui veulent y aller : {{route.passengers}}"

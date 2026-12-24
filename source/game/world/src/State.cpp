@@ -12,6 +12,7 @@
 
 #include <manifest/world/Customs.h>
 #include <manifest/world/Identities.h>
+#include <manifest/world/Passengers.h>
 #include <manifest/world/Social.h>
 
 namespace Manifest::World
@@ -244,8 +245,8 @@ std::optional<std::string> Broken(const Journey &journey)
 	for (const double paid : {journey.paid.reactionMass, journey.paid.pellets})
 		if (!std::isfinite(paid) || paid < 0.0)
 			return "a journey's fuel paid is less than nothing, or no number";
-	if (journey.fine < 0 || journey.docking < 0 || journey.rescueFee < 0)
-		return "a journey's fine, docking fee or rescue's is less than nothing";
+	if (journey.fine < 0 || journey.docking < 0 || journey.rescueFee < 0 || journey.fares < 0)
+		return "a journey's fine, fares, docking fee or rescue's is less than nothing";
 	if (journey.customs &&
 	    (journey.customs->fine < 0 || journey.customs->searched == journey.customs->taken.empty()))
 		return "a journey's search fined less than nothing, or took what no search did";
@@ -1153,6 +1154,7 @@ void RegisterTypes()
 		    .Value<Kind::Auction>("Auction")
 		    .Value<Kind::Loan>("Loan")
 		    .Value<Kind::InsurerAccount>("InsurerAccount")
+		    .Value<Kind::Party>("Party")
 		    .ExpectCount(kKindCount);
 		RegisterType<Identity>("Manifest.World.Identity")
 		    .Field<&Identity::kind>("kind", kSaved)
@@ -1244,7 +1246,9 @@ void RegisterTypes()
 		    .Field<&Journey::route>("route", kSaved)
 		    .Field<&Journey::raided>("raided", kSaved)
 		    .Field<&Journey::customs>("customs", kSaved)
-		    .Field<&Journey::rescueFee>("rescueFee", kSaved);
+		    .Field<&Journey::rescueFee>("rescueFee", kSaved)
+		    .Field<&Journey::alighted>("alighted", kSaved)
+		    .Field<&Journey::fares>("fares", kSaved);
 		RegisterType<Holding>("Manifest.World.Holding")
 		    .Field<&Holding::venueId>("venueId", kSaved)
 		    .Field<&Holding::itemId>("itemId", kSaved)
@@ -1817,6 +1821,7 @@ void RegisterTypes()
 		    .Field<&IdentityCounters::issued>("issued", kSaved);
 		RegisterSocialTypes();
 		RegisterCustomsTypes();
+		RegisterPassengerTypes();
 		return true;
 	}();
 	(void)registered;

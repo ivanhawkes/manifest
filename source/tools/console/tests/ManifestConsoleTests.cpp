@@ -1532,6 +1532,38 @@ TEST_CASE(
 }
 
 
+TEST_CASE("Manifest console: a player takes a party waiting at its ship's station, and puts it off")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	REQUIRE(Execute(session, "host trading").kind == ConsoleLine::Kind::Output);
+	REQUIRE(Execute(session, "provision Ada \"Ada Co\"").kind == ConsoleLine::Kind::Output);
+	for (const std::string command :
+	     {"passengers", "passengers swap Ada X", "passengers list", "passengers list A B",
+	      "passengers board Ada Party1", "passengers putoff Ada"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	CHECK(Execute(session, "passengers list VenueKaupangr").text == "No passengers at VenueKaupangr.");
+
+	// An hour on, each station has someone waiting.
+	Execute(session, "step 1h");
+	const std::string listed = Execute(session, "passengers list VenueKaupangr").text;
+	MANIFEST_CHECK_CONTAINS(listed, "passengers at VenueKaupangr:\n  Party");
+	MANIFEST_CHECK_CONTAINS(listed, " from VenueKaupangr to Venue");
+	const std::size_t at = listed.find("Party");
+	const std::string party = listed.substr(at, listed.find(' ', at) - at);
+	Execute(session, "passengers board Ada " + party + " Ship1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.Board: Succeeded");
+	MANIFEST_CHECK_CONTAINS(
+	    Execute(session, "observe Ada").text, "\n    passengers: " + party + " of ");
+	Execute(session, "passengers putoff Ada " + party + " Ship1");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Travel.PutOff: Succeeded");
+	CHECK(Execute(session, "observe Ada").text.find("passengers: ") == std::string::npos);
+	MANIFEST_CHECK_CONTAINS(Execute(session, "observe Ada").text, "-20 PassengersFailed");
+}
+
+
 TEST_CASE("Manifest console: a carrier withdraws its bid, and a shipper cancels its open post")
 {
 	ManifestConsole session{MANIFEST_MOD_DIRECTORY};

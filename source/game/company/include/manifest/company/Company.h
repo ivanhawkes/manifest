@@ -167,7 +167,8 @@ struct RenameShip
 // writes: the ship (UnknownTarget), that the sender's company owns it (NotAuthorised), that it is
 // docked (NotDocked), which one on its way or under tow is not, not setting out (Travelling), no tank
 // of its oxygen being exchanged (InService), a dry dock (WrongVenue), a hull with a price and another
-// ship of the company's (NotForSale), and nothing of its own left to settle: cargo or freight aboard,
+// ship of the company's (NotForSale), and nothing of its own left to settle: cargo, freight or
+// passengers aboard,
 // arrears, a repair bill, a booking or a freight contract still open, or a raid's claim unpaid
 // (Encumbered).
 struct SellShip
@@ -680,7 +681,7 @@ inline constexpr std::string_view kHaulMoongate = "Manifest.Company.HaulMoongate
 // life-support connection of each ship no longer docked at its venue, connects each docked ship while
 // the venue has a connection free (Content::VenueDefinition::lifeSupportCapacity), in entity order,
 // and draws each unconnected ship's step of use from its own tanks and cartridges, in order: the
-// tuning's rates times its hull's occupants, never more than is left (D-046, D-094).
+// tuning's rates times everyone aboard, passengers too, never more than is left (D-046, D-094).
 inline constexpr std::string_view kLifeSupportSystem = "manifest.lifeSupport";
 
 // The system after it that prices each venue whose operator no principal directs (D-100), as each
@@ -755,7 +756,7 @@ inline constexpr std::string_view kFrontierSystem = "manifest.frontier";
 // ends, each company first pays what its account holds of the fines it owes (World::Debts, D-140), as a
 // day ends grown by a day's interest at charges.arrearsRateBps. Then each ship docked then, in entity
 // order, pays its World::Arrears and its venue's World::Fees, the berthPerHour of its fee class
-// (Content::FeeClass) and berthPerOccupantHour for each of its hull's occupants while it is connected
+// (Content::FeeClass) and berthPerOccupantHour for everyone aboard while it is connected
 // to the venue's life support, from its company's account to its venue's, as far as the one holds and
 // the other has room, what is left owed carried as its arrears from the step it began, the fee added to
 // the charges of the lot its World::Job has aboard. As each day's last step ends, first, the arrears

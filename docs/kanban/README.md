@@ -113,8 +113,8 @@ exchangeable tanks scaled to the hull ([L07](03-done/ships-and-drives/p2-ft-l07-
 a ship's reach ([L34](03-done/ships-and-drives/p6-ft-l34-algae-oxygen-recycling.md)), and a rescue, at a price, for running out
 ([L45](03-done/ships-and-drives/p7-ft-l45-running-out-of-oxygen.md)). Ships are bought and sold at a venue's shipyard
 ([L48](03-done/ships-and-drives/p7-ft-l48-buying-and-selling-ships.md)), and the compact ship is a personal shuttle
-([L119](03-done/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)), which people are yet to pay for a ride in
-([L121](01-to-do/ships-and-drives/p9-ft-l121-passengers-who-pay-a-fare.md)). The designs are in the
+([L119](03-done/ships-and-drives/p9-ft-l119-the-compact-ships-role-and-price.md)), which people pay for a ride in
+([L121](03-done/ships-and-drives/p9-ft-l121-passengers-who-pay-a-fare.md)). The designs are in the
 [ships plan](../ships-plan.md).
 
 ### Hosting and recovery

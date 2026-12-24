@@ -46,9 +46,12 @@
 #include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Customs.h>
+#include <manifest/travel/Passengers.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
 #include <manifest/world/LifeSupport.h>
+#include <manifest/world/Passengers.h>
+#include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 
 #include "ClientLog.h"
@@ -139,6 +142,10 @@ constexpr int kMostShareBps = 100 * kPercentBps;
 
 // The systems an expedition's screen lists, the nearest of those far enough away.
 constexpr std::size_t kMostSystems = 12;
+
+// A party aboard due within these hours has little time left, a best guess: half a day.
+constexpr std::int64_t kSoonHours = 12;
+
 constexpr double kMillisecondsPerHour = 3'600'000.0;
 constexpr std::int64_t kTenthsPerG = 10;
 constexpr std::int64_t kLeastTenths =
@@ -283,6 +290,11 @@ ShipRow MakeShip(const Query::ShipView &ship)
 		for (const World::Lot &lot : ship.journey->customs->taken)
 			row.seized.push_back({lot.itemId, lot.totes});
 	}
+	if (ship.journey)
+	{
+		row.alighted = ship.journey->alighted;
+		row.fares = ship.journey->fares;
+	}
 	row.hullId = ship.hullId;
 	row.dockedAt = ship.dockedAt;
 	if (ship.journey)
@@ -355,6 +367,18 @@ void RegisterTypes()
 		    .Field<&StopRow::totes>("totes", kSaved)
 		    .Field<&StopRow::price>("price", kSaved)
 		    .Field<&StopRow::next>("next", kSaved);
+		RegisterType<PassengerRow>("Manifest.Client.PassengerRow")
+		    .Field<&PassengerRow::partyId>("partyId", kSaved)
+		    .Field<&PassengerRow::originId>("originId", kSaved)
+		    .Field<&PassengerRow::destinationId>("destinationId", kSaved)
+		    .Field<&PassengerRow::people>("people", kSaved)
+		    .Field<&PassengerRow::totes>("totes", kSaved)
+		    .Field<&PassengerRow::fare>("fare", kSaved)
+		    .Field<&PassengerRow::hoursLeft>("hoursLeft", kSaved)
+		    .Field<&PassengerRow::dueDay>("dueDay", kSaved)
+		    .Field<&PassengerRow::dueMinutes>("dueMinutes", kSaved)
+		    .Field<&PassengerRow::soon>("soon", kSaved)
+		    .Field<&PassengerRow::late>("late", kSaved);
 		RegisterType<ShipRow>("Manifest.Client.ShipRow")
 		    .Field<&ShipRow::shipId>("shipId", kSaved)
 		    .Field<&ShipRow::displayName>("displayName", kSaved)
@@ -366,6 +390,9 @@ void RegisterTypes()
 		    .Field<&ShipRow::customs>("customs", kSaved)
 		    .Field<&ShipRow::seized>("seized", kSaved)
 		    .Field<&ShipRow::customsFine>("customsFine", kSaved)
+		    .Field<&ShipRow::passengers>("passengers", kSaved)
+		    .Field<&ShipRow::alighted>("alighted", kSaved)
+		    .Field<&ShipRow::fares>("fares", kSaved)
 		    .Field<&ShipRow::hullId>("hullId", kSaved)
 		    .Field<&ShipRow::dockedAt>("dockedAt", kSaved)
 		    .Field<&ShipRow::destination>("destination", kSaved)
@@ -806,7 +833,8 @@ void RegisterTypes()
 		    .Field<&RouteRow::banned>("banned", kSaved)
 		    .Field<&RouteRow::contraband>("contraband", kSaved)
 		    .Field<&RouteRow::searchPercent>("searchPercent", kSaved)
-		    .Field<&RouteRow::searchFine>("searchFine", kSaved);
+		    .Field<&RouteRow::searchFine>("searchFine", kSaved)
+		    .Field<&RouteRow::passengers>("passengers", kSaved);
 		RegisterType<RouteGroup>("Manifest.Client.RouteGroup")
 		    .Field<&RouteGroup::system>("system", kSaved)
 		    .Field<&RouteGroup::planet>("planet", kSaved)
@@ -835,6 +863,8 @@ void RegisterTypes()
 		    .Field<&Screen::tendersKnown>("tendersKnown", kSaved)
 		    .Field<&Screen::tenders>("tenders", kSaved)
 		    .Field<&Screen::freight>("freight", kSaved)
+		    .Field<&Screen::rides>("rides", kSaved)
+		    .Field<&Screen::waiting>("waiting", kSaved)
 		    .Field<&Screen::routes>("routes", kSaved)
 		    .Field<&Screen::airDays>("airDays", kSaved)
 		    .Field<&Screen::raiders>("raiders", kSaved)
@@ -1540,6 +1570,8 @@ void ClientModel::MakeScreen()
 	screen.tendersKnown = false;
 	screen.tenders.clear();
 	screen.freight.clear();
+	screen.rides = false;
+	screen.waiting.clear();
 	screen.routes.clear();
 	screen.airDays = 0.0;
 	screen.raiders = false;
@@ -1618,6 +1650,7 @@ void ClientModel::MakeScreen()
 		for (const auto &[freightId, freight] : m_snapshot.freight)
 			if (freight.state == World::TenderState::Awarded && freight.shipId == ship.shipId)
 				litres += freight.Aboard() * LitresPerTote(freight.itemId);
+		litres += World::PeopleOf(ship.passengers) * World::kPassengerTotes * Core::kLitresPerTote;
 		row.aboard = (litres + Core::kLitresPerTote - 1) / Core::kLitresPerTote;
 		World::Policy policy = ship.policy.value_or(kNewPolicy);
 		if (const auto draft = m_drafts.find(ship.shipId); draft != m_drafts.end())
@@ -1921,6 +1954,7 @@ void ClientModel::MakeScreen()
 	for (const World::Loose &loose : company.loose)
 		screen.loose.push_back({loose.venueId, loose.itemId, loose.quantity});
 	MakeFreight(step);
+	MakePassengers(step);
 	screen.tendersKnown = !screen.venueId.empty() && m_snapshot.tendersAt == screen.venueId;
 	if (!screen.tendersKnown)
 		return;
@@ -2000,6 +2034,45 @@ void ClientModel::MakeFreight(double step)
 			}
 		}
 	}
+}
+
+
+void ClientModel::MakePassengers(double step)
+{
+	const Content::ContentSet *pContent = Loaded();
+	if (pContent == nullptr)
+		return;
+	m_screen.rides = Content::SelectedScenario(*pContent).passengers;
+	const std::uint64_t hourSteps =
+	    World::PeriodsOf(step, pContent->tuning.economy.intervalSeconds).hourSteps;
+	const std::uint64_t lateSteps = pContent->tuning.passengers.lateHours * hourSteps;
+	const double seconds = static_cast<double>(m_snapshot.step) * step;
+	const auto rowOf = [&](const World::Party &party, bool aboard)
+	{
+		const double due = static_cast<double>(party.due) * step;
+		return PassengerRow{
+		    .partyId = party.partyId,
+		    .originId = party.originId,
+		    .destinationId = party.destinationId,
+		    .people = party.people,
+		    .totes = party.people * World::kPassengerTotes,
+		    .fare = World::FareAt(party, m_snapshot.step, lateSteps),
+		    .hoursLeft = aboard ? 0 : HoursUntil(party.until, step, seconds),
+		    .dueDay = DayOf(party.due, step),
+		    .dueMinutes = static_cast<std::int64_t>(std::fmod(due, kSecondsPerDay) / kSecondsPerMinute),
+		    .soon = aboard && HoursUntil(party.due, step, seconds) <= kSoonHours,
+		    .late = m_snapshot.step > party.due};
+	};
+	for (const Query::ShipView &ship : m_snapshot.companies.front().ships)
+	{
+		const auto row = std::ranges::find(m_screen.ships, ship.shipId, &ShipRow::shipId);
+		if (row != m_screen.ships.end())
+			for (const World::Party &party : ship.passengers)
+				row->passengers.push_back(rowOf(party, true));
+	}
+	if (!m_screen.venueId.empty() && m_snapshot.tendersAt == m_screen.venueId)
+		for (const World::Party &party : m_snapshot.passengers)
+			m_screen.waiting.push_back(rowOf(party, false));
 }
 
 
@@ -2477,10 +2550,13 @@ void ClientModel::MakeRoutes()
 
 	const Content::ShipClassSpec *pHull =
 	    pContent != nullptr ? Content::FindHull(*pContent, pShip->hullId) : nullptr;
-	const double airSeconds =
-	    pHull != nullptr ? World::AirOf(*pContent, *pHull, pShip->systems, pShip->lifeSupport).Days() *
-	                           Jettison::Time::kSecondsPerDay
-	                     : std::numeric_limits<double>::infinity();
+	const double airSeconds = pHull != nullptr
+	                              ? World::AirOf(
+	                                    *pContent, *pHull, pShip->systems, pShip->lifeSupport,
+	                                    World::PeopleOf(pShip->passengers))
+	                                        .Days() *
+	                                    Jettison::Time::kSecondsPerDay
+	                              : std::numeric_limits<double>::infinity();
 
 	if (pHull != nullptr && pHull->occupants.value_or(0) > 0 && std::isfinite(airSeconds))
 		m_screen.airDays = airSeconds / Jettison::Time::kSecondsPerDay;
@@ -2522,6 +2598,8 @@ void ClientModel::MakeRoutes()
 			row.contraband.push_back({lot.itemId, lot.totes});
 		row.searchPercent = trip.customs.searchBps / kPercentBps;
 		row.searchFine = trip.customs.fine;
+		for (const World::Party &party : pShip->passengers)
+			row.passengers += party.destinationId == trip.venueId ? party.people : 0;
 	}
 	std::vector<std::pair<Order, RouteGroup>> groups;
 	groups.reserve(places.size());
@@ -4081,6 +4159,26 @@ Receipt ClientModel::DeliverFreight(const std::string &freightId)
 Receipt ClientModel::AbandonFreight(const std::string &freightId)
 {
 	return Send(Freight::kAbandon, Freight::kVersion, Freight::Abandon{freightId});
+}
+
+
+Receipt ClientModel::BoardParty(const std::string &partyId)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kBoard, Manifest::Travel::kPassengersVersion,
+	    Manifest::Travel::Board{partyId, ChosenShip(m_screen)->shipId});
+}
+
+
+Receipt ClientModel::PutOffParty(const std::string &partyId)
+{
+	if (m_screen.ships.empty())
+		return Refuse(Result::UnknownTarget);
+	return Send(
+	    Manifest::Travel::kPutOff, Manifest::Travel::kPassengersVersion,
+	    Manifest::Travel::PutOff{partyId, ChosenShip(m_screen)->shipId});
 }
 
 

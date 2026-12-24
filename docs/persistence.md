@@ -356,6 +356,7 @@ line naming the columns: `step`, `what`, `company`, `ship`, `place`, `to`, `item
 | `docking`, `toll`, `fine`, `berth`, `arrears` | What a journey pays as it starts, the hour's berth fee, with any arrears it pays off, arrears paid on leaving or from a seizure, and a fine owed, paid later to `place` with no ship. |
 | `raided` | Raiders take `totes` of an `item` from a ship on its way `to` a venue ([raiders](travel.md#raiders)), its company's or a shipper's. |
 | `seized-by-customs` | [Customs](travel.md#customs) at `place` take `totes` of contraband `item` from a ship; its fine is a `fine`. |
+| `fare`, `passengers-put-off` | A party of [passengers](travel.md#passengers) leaves the ship at `place`: where it was going (`to`), for `credits`, or anywhere else, for none |
 | `tow`, `rescue` | A tug takes a ship out of air for the station `to` ([rescues](travel.md#rescues)); and what its company pays as it docks at `place`, in negative `credits`, the rest owed and later paid as a `fine`. |
 | `premium`, `uninsured`, `claim-paid` | A ship's cargo insured as it leaves `place` for `to`, in negative `credits`; one set to be insured whose company could not pay; and what the insurer pays for a raid. |
 | `report` | A company buys a venue `place`'s [market report](trading.md#market-observations): its price, in negative `credits`, paid to the venue. |

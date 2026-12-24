@@ -47,6 +47,7 @@
 #include <manifest/content/Definitions.h>
 #include <manifest/content/PadPoles.h>
 #include <manifest/travel/Customs.h>
+#include <manifest/travel/Passengers.h>
 #include <manifest/travel/Raids.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/LifeSupport.h>
@@ -1593,7 +1594,8 @@ void Rescued(SimWorld &world, const Rules &rules, entt::entity ship, const World
 	    pSystems ? std::span<const World::Fitting>{pSystems->fitted}
 	             : std::span<const World::Fitting>{};
 	const Content::LifeSupportTuning &tuning = rules.content.tuning.lifeSupport;
-	const double occupantDays = rules.content.tuning.rescue.airDays * pHull->occupants.value_or(0) *
+	const double occupantDays = rules.content.tuning.rescue.airDays *
+	                            World::PeopleAboard(registry, *pHull, ship) *
 	                            World::DrawShare(rules.content, fitted);
 	const auto topUp = [](std::vector<double> &reserve, const std::vector<double> &most, double to)
 	{
@@ -2592,6 +2594,7 @@ void RegisterTypes()
 		    .Field<&SetFareScale::gateId>("gateId", Attribute::Saved)
 		    .Field<&SetFareScale::scaleBps>("scaleBps", Attribute::Saved);
 		RegisterCustomsTypes();
+		RegisterPassengerCommandTypes();
 		RegisterType<SetFines>("Manifest.Travel.SetFines")
 		    .Field<&SetFines::regionId>("regionId", Attribute::Saved)
 		    .Field<&SetFines::overrideBps>("overrideBps", Attribute::Saved);
@@ -2798,8 +2801,8 @@ double TonnesAboard(
 	const Content::FuelTuning &tuning = content.tuning.fuel;
 	const Content::ShipClassSpec *pHull = Content::FindHull(content, record.hullId);
 	JETTISON_VERIFY(pHull != nullptr);
-	double kilograms =
-	    pHull->mass.value_or(0.0) + (pHull->occupants.value_or(0) * tuning.occupantKilograms);
+	double kilograms = pHull->mass.value_or(0.0) +
+	                   (World::PeopleAboard(registry, *pHull, ship) * tuning.occupantKilograms);
 	if (const auto *pFuel = registry.try_get<World::Fuel>(ship))
 		kilograms += pFuel->reactionMass + pFuel->pellets;
 	if (const std::optional<World::Fuel> tanks =
@@ -2955,7 +2958,7 @@ std::optional<std::int64_t> OverrideFine(
 
 std::vector<Trip> Trips(
     const SimWorld &world, const World::Identities &identities, const Fleet &fleet, const Actor &actor,
-    const Travel &burn)
+    const Travel &burn, std::string_view only)
 {
 	const entt::registry &registry = world.Registry();
 	const Content::ContentSet &content = fleet.Content();
@@ -2975,7 +2978,8 @@ std::vector<Trip> Trips(
 	const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
 	for (const Content::VenueDefinition &venue : Content::SelectedScenario(content).venues)
 	{
-		if (venue.venueId == record.dockedAt || fleet.StationOf(registry, venue.venueId) == entt::null)
+		if ((!only.empty() && venue.venueId != only) || venue.venueId == record.dockedAt ||
+		    fleet.StationOf(registry, venue.venueId) == entt::null)
 			continue;
 		Trip &trip = trips.emplace_back();
 		trip.venueId = venue.venueId;
@@ -3042,6 +3046,24 @@ std::vector<Trip> Trips(
 			                                                       : Result::InsufficientFuel;
 	}
 	return trips;
+}
+
+
+Trip FastestTrip(
+    const SimWorld &world, const World::Identities &identities, const Fleet &fleet, const Actor &actor,
+    entt::entity ship, const std::string &venueId)
+{
+	const entt::registry &registry = world.Registry();
+	Travel burn{registry.get<const World::Identity>(ship).id, venueId};
+	if (const Jettison::Transit::MotionProfile *pMode = ModeOf(registry, fleet.Content(), ship))
+		burn.accelerationMilliG = MostMilliG(*pMode);
+	std::vector<Trip> trips = Trips(world, identities, fleet, actor, burn, venueId);
+	if (!trips.empty())
+		return std::move(trips.front());
+	Trip none;
+	none.venueId = venueId;
+	none.result = Result::UnknownTarget;
+	return none;
 }
 
 
@@ -3250,6 +3272,8 @@ Fleet &Register(
 	     .run = [rules, &world](entt::registry &, double) { RescueAll(world, *rules); }},
 	    {.next = [rules](const SimWorld &target) { return RescueNext(target, *rules); }});
 
+	RegisterPassengers(world, requests, identities, rules->fleet);
+
 	// Nothing to bill in a step physics is quiet in, as it begins no contact then.
 	world.RegisterSystem(
 	    {.name = std::string{kDamageSystem},
@@ -3258,7 +3282,7 @@ Fleet &Register(
 	         Access::Of<World::Ship>().Writing<World::Damage, World::Arrears, World::HardContact>(),
 	     .after =
 	         {std::string{Physics::PhysicsWorld::kSystemName}, std::string{kSystem},
-	          std::string{kRescueSystem}},
+	          std::string{kPassengerSystem}},
 	     .run = [rules, &world](entt::registry &, double) { BillContacts(world, *rules); }},
 	    {.next = [](const SimWorld &) { return std::numeric_limits<std::uint64_t>::max(); }});
 	return rules->fleet;

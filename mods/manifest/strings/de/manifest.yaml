@@ -817,7 +817,7 @@ manifest:
     bid: "Bieten"
     replaceBid: "Gebot ersetzen"
   freight:
-    title: "Fracht"
+    title: "Fracht und Passagiere"
     intro: "Waren, die gegen Bezahlung befördert werden. Eine Firma stellt Kisten ein, die sie dort lagert, wo ihr Schiff angedockt ist, zur Beförderung an einen anderen Ort, und das niedrigste verdeckte Entgelt gewinnt bei Gebotsschluss. Der Frachtführer übernimmt die Waren auf seinem am Start angedockten Schiff und liefert sie am Ziel angedockt ab, bezahlt für jede gelieferte Kiste; ein Vertrag, der bei Lieferschluss unvollständig ist, ist im Verzug und seine Kaution verfällt."
     none: "Hier ist kein Frachtvertrag offen, und keiner gehört dir."
     item: "Ware"
@@ -975,7 +975,7 @@ manifest:
     AlreadyLicensed: "Deine Firma hat diese Lizenz bereits."
     AlreadyClaimed: "Das hast du bereits beansprucht."
     InService: "Das Schiff wird gerade gewartet."
-    Encumbered: "Das Schiff hat noch etwas Eigenes offen: Fracht, Schulden, eine Buchung, einen Frachtvertrag oder einen Versicherungsanspruch."
+    Encumbered: "Das Schiff hat noch etwas Eigenes offen: Fracht, Passagiere, Schulden, eine Buchung, einen Frachtvertrag oder einen Versicherungsanspruch."
     NameNotAllowed: "Dieser Name ist hier nicht erlaubt. Bitte wähle einen anderen."
     NameLocked: "Ein Administrator hat dieses Schiff benannt, daher kann nur ein Administrator es umbenennen."
     NotBannable: "Keine Regierung darf diese Ware verbieten: Menschen oder Schiffe sind auf sie angewiesen, oder sie ist bereits lizenzpflichtig."

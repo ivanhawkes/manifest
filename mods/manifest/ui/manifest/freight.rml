@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The freight screen (docs/client.md, "Screens"): the freight contracts (L18, L92) open for bids at the venue
-     where the ship is docked, the company's own as shipper or carrier, and those it has bid on, each with its
+     where the ship is docked, under the parties who want a ride from there and those aboard (L121), the company's own as shipper or carrier, and those it has bid on, each with its
      state and progress; a load posted from the venue the ship is docked at, a contract bid on with a sealed fee
      and withdrawn or cancelled while open, and an awarded one collected, delivered or abandoned by its
      carrier's ship. -->
@@ -31,6 +31,53 @@
 		</div>
 		<h1>[[manifest.freight.title]]</h1>
 		<p class="ships" data-if="fleet.ships.size > 1">[[manifest.fleet.ship]] <span data-for="ship : fleet.ships"><button data-attr-id="'with-' + ship.shipId" data-class-selected="ship.chosen" data-class-warning="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">{{ship.displayName}}<span data-if="ship.needs.size > 0"> !</span></button></span></p>
+		<div data-if="screen.rides">
+			<h2>[[manifest.passengers.title]]</h2>
+			<p>[[manifest.passengers.intro]]</p>
+			<div data-for="ship : screen.ships"><div data-if="ship.chosen">
+				<p data-if="ship.alighted > 0 &amp;&amp; !ship.underWay" data-attr-id="ship.chosen ? 'alighted' : ''">[[manifest.passengers.alighted]]</p>
+				<h3 data-if="ship.passengers.size > 0">[[manifest.passengers.aboard]]</h3>
+				<table data-if="ship.passengers.size > 0">
+					<tr class="muted">
+						<td class="name">[[manifest.passengers.to]]</td>
+						<td class="number">[[manifest.passengers.people]]</td>
+						<td class="number">[[manifest.passengers.fareNow]]</td>
+						<td class="number">[[manifest.passengers.due]]</td>
+						<td class="actions"></td>
+					</tr>
+					<tr data-for="ride, i : ship.passengers">
+						<td data-attr-id="'aboard-to-' + i">{{ride.destinationId | name}}</td>
+						<td class="number" data-attr-id="'aboard-people-' + i">{{ride.people}}</td>
+						<td class="number" data-attr-id="'aboard-fare-' + i">{{ride.fare | thousands}}</td>
+						<td class="number" data-attr-id="'aboard-due-' + i"><span data-class-warning="ride.soon">[[manifest.passengers.by]]<span data-if="ride.late">, [[manifest.passengers.late]]</span></span></td>
+						<td class="actions"><button data-attr-id="'put-off-' + i" data-if="ship.dockedAt != ''" data-event-click="putOffParty(ride.partyId)">[[manifest.passengers.putOff]]</button></td>
+					</tr>
+				</table>
+			</div></div>
+			<h3 data-if="screen.venueId != ''">[[manifest.passengers.waiting]]</h3>
+			<p id="nobody-waiting" data-if="screen.waiting.size == 0"><span data-if="screen.venueId != ''">[[manifest.passengers.none]]</span><span data-if="screen.venueId == ''">[[manifest.passengers.notDocked]]</span></p>
+			<table data-if="screen.waiting.size > 0">
+				<tr class="muted">
+					<td class="name">[[manifest.passengers.to]]</td>
+					<td class="number">[[manifest.passengers.people]]</td>
+					<td class="number">[[manifest.passengers.room]]</td>
+					<td class="number">[[manifest.passengers.fare]]</td>
+					<td class="number">[[manifest.passengers.waits]]</td>
+					<td class="number">[[manifest.passengers.due]]</td>
+					<td class="actions"></td>
+				</tr>
+				<tr data-for="ride, i : screen.waiting">
+					<td data-attr-id="'waiting-to-' + i">{{ride.destinationId | name}}</td>
+					<td class="number" data-attr-id="'waiting-people-' + i">{{ride.people}}</td>
+					<td class="number" data-attr-id="'waiting-room-' + i">{{ride.totes}} [[manifest.totes]]</td>
+					<td class="number" data-attr-id="'waiting-fare-' + i">{{ride.fare | thousands}}</td>
+					<td class="number" data-attr-id="'waiting-hours-' + i">[[manifest.passengers.hours]]</td>
+					<td class="number" data-attr-id="'waiting-due-' + i">[[manifest.passengers.by]]</td>
+					<td class="actions"><button data-attr-id="'board-' + i" data-event-click="boardParty(ride.partyId)">[[manifest.passengers.board]]</button></td>
+				</tr>
+			</table>
+			<h2>[[manifest.freight.contracts]]</h2>
+		</div>
 		<p>[[manifest.freight.intro]]</p>
 		<p id="no-freight" data-if="screen.freight.size == 0">[[manifest.freight.none]]</p>
 		<table data-if="screen.freight.size > 0">

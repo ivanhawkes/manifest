@@ -206,7 +206,7 @@ default: at 2 g the pellets cost four times as much for each km/s
 | Part | Mass |
 | --- | --- |
 | Hull | Its `mass` in `data/ships/hulls.yaml` |
-| Occupants | `fuel.occupantKilograms` each, with their effects |
+| Occupants and passengers | `fuel.occupantKilograms` each, with their effects |
 | Fuel | The reaction mass and pellets in the tanks and magazine |
 | Tanks | `fuel.tankTonnesPerTonne` tonnes for each tonne of reaction mass the tanks hold, full or not |
 | Cargo | Each tote at its item's density and pack factor; an opened tote by the units left in it |
@@ -316,6 +316,48 @@ its cargo. The travel screen warns under five days of air and beside each trip t
 
 It is no cheap ferry: a ship that sets out with no air is towed back to the planet it left, its fare spent. A tow
 that fails on the way, as at a port that has come to deny the company, is begun again to the next nearest, for the one fee.
+
+### Passengers
+
+In a scenario with `passengers`, the trading worlds, stations list parties of people who want a ride and pay for it
+([D-218](decision-ledger.md#d-218); `manifest/travel/Passengers.h`, `manifest.passengers`). They are not cargo: not sold,
+stored, shipped as [freight](trading.md#freight-contracts) or searched for by [customs](#customs), and raiders leave them.
+`ItemPassengers`, the good, is another thing.
+
+- **Who waits.** At each hour's end a station with none waiting lists a party, and one with fewer than
+  `passengers.mostWaiting` (4) has one chance in `hoursBetween` (12) of another. A party is one to six people, as `sizes`
+  weighs them, from one of the regions the station serves, drawn from the step and the station, so a replay lists the same.
+  They want an open station about the same planet, elsewhere in the star system or past a gate, 3 to 8 to 1 where there
+  are all three. They give up after `waitHours` (48).
+- **The fare** is for each person `farePerPerson` (250) and `farePerHour` (4) for each hour of the way at 1 g, lanes
+  included, whoever flies it: some 250 about
+  a planet and 700 between two. It is taken from their region's household account as they are listed, held with them, and paid
+  or given back whole, so no credit is made or lost. A region of whose account it is more than `householdBps` (half a
+  percent) sends nobody. No region's population changes: they are visitors.
+- **Taking them.** `Board{partyId, shipId}`, by the owner of a ship docked there: the first has them, with no bids. Each
+  takes four totes of the hold, weighs what an occupant does and breathes as one.
+- **There,** they leave as the ship docks and pay its company, with nobody at the controls. After `due` (a day and twice
+  the way past the hour they would have given up) the fare falls evenly to nothing over `lateHours` (48).
+- **Not brought.** `PutOff{partyId, shipId}` puts them off where the ship is docked. Those whose fare has run out leave at
+  the next station it is at. Neither pays, and it is marked against the company's
+  [social score](companies.md#the-social-score), unless the station they wanted is gone or will not have the ship. One
+  brought in time earns a mark, one brought late none.
+- **What else may happen.** A [rescue](#rescues) leaves them aboard, late as the tow makes them, and leaves air for them
+  too. A ship with passengers is not sold (`Encumbered`), nor set to a [standing policy](policies.md), and one on a policy
+  takes none (`OnPolicy`). A retired player's ship carries on, and they leave where they were going or when their fare
+  runs out. Nobody dies.
+
+`Board` is refused, in this order, writing nothing:
+
+| Result | When |
+| --- | --- |
+| `UnknownTarget`, `NotAuthorised` | No such ship or party, or another company's ship |
+| `NotDocked`, `Travelling` | It is off its pad, or sets out in this step |
+| `Closed`, `WrongVenue` | They have gone, with another or having given up; or they wait at another station |
+| `OnPolicy` | Its standing policy is on |
+| the [trip's own](#quoting-trips) | The ship cannot go there at all; one short of fuel or credits for it now may still take them |
+| `CapacityExceeded` | The hold has no room for four totes each |
+| `InsufficientAir` | At its fastest, its air would not last everyone there and `airSpareDays` (1) more; a hull that carries no one takes none |
 
 ### Gate fares
 
@@ -715,6 +757,8 @@ A hull's fuel storage, in `data/ships/hulls.yaml`: `FuelCapacity` among its `bas
   joined needs a site added at its origin too, which no expedition makes yet.
 - A player directs a gate's operator only through a government's stargate pair (L88): founding makes an
   organisation of its own, which operates no lane's gate.
+- Passengers have no names, comforts, classes or stories, a hard flight costs them nothing, and no NPC carries them. The fare is
+  the same whatever a region's people are paid.
 - Station traffic lanes are parked as [L36](kanban/01-to-do/space/p6-ft-l36-station-traffic-lanes.md).
 - The console and the TUI have no refuelling switch, and the TUI has no travel panel: it sends the
   console's line. The graphical client's thrust slider and acceleration control are part of
@@ -732,7 +776,8 @@ The settled choices are in [decisions](decision-ledger.md#travel-and-fuel). The 
 [D-155](decision-ledger.md#d-155) (handing the helm over),
 [D-165](decision-ledger.md#d-165) (crossing a stargate pair),
 [D-209](decision-ledger.md#d-209) (rescues),
-[D-214](decision-ledger.md#d-214) (customs) and
+[D-214](decision-ledger.md#d-214) (customs),
+[D-218](decision-ledger.md#d-218) (passengers) and
 [D-166](decision-ledger.md#d-166) (rival pairs, and a journey kept to its route). How it was built is in the
 [Stage 4 record](history/stage-4-trading-plan.md#delivered-w05-2026-11-20), with W17 and W21 after
 it.
@@ -743,11 +788,11 @@ it.
   `content`, `world` and `command`, Jettison's `dock`, `sim`, `transit`, `physics`, `ai` and
   `spatial`, and Manifest's `space`.
 - Header: `source/game/travel/include/manifest/travel/Travel.h` (the command, `Profile`, `Burned`,
-  `TonnesAboard`, `Fleet`, `Register`, `OpenStations`).
-- State: `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel`, `World::Refuel`, `World::HelmLease` and `World::Damage` in
+  `TonnesAboard`, `Fleet`, `Register`, `OpenStations`); `Passengers.h` beside it (`Board`, `PutOff`).
+- State: `World::Parties` in `source/game/world/include/manifest/world/Passengers.h`; `World::GateFare`, `World::Journey`, `World::Leg`, `World::Failure`, `World::Fuel`, `World::Refuel`, `World::HelmLease` and `World::Damage` in
   `source/game/world/include/manifest/world/State.h`; `Content::FuelTuning`,
   `Content::DriveDefinition` and `Content::CruiseModel` in `source/game/content/include/manifest/content/Definitions.h`.
 - Refuelling and `SetRefuel`: `source/game/company/src/Company.cpp`.
-- Tests: the `travel` suite (`source/game/travel/tests/TravelTests.cpp`, and `RescueTests.cpp` for rescues); `fixture_cruise` and
+- Tests: the `travel` suite (`source/game/travel/tests/TravelTests.cpp`, `RescueTests.cpp` for rescues and `PassengerTests.cpp`); `fixture_cruise` and
   `fixture_burn` (`source/test/FixtureTests.cpp`) for a cruise fast-forwarded and a policy's burns
   on the manned profile; `policy` for the lot's fuel charge.

@@ -37,11 +37,13 @@ inline constexpr std::string_view kOnRoute = "route";
 inline constexpr std::string_view kScouting = "scouting";
 
 // What of a ship needs the player, FleetRow::needs, the most pressing first: under kLowOxygenDays of
-// air; a tank under kLowShare, but on a journey, whose fuel is burnt as it starts; a bill; and a hold
-// full at its pad with nothing to take it anywhere, no standing policy and no freight.
+// air; a tank under kLowShare, but on a journey, whose fuel is burnt as it starts; a bill; passengers
+// due soon or late (L121), but on a journey; and a hold full at its pad with nothing to take it
+// anywhere, no standing policy, no freight and no passengers.
 inline constexpr std::string_view kNeedsAir = "air";
 inline constexpr std::string_view kNeedsFuel = "fuel";
 inline constexpr std::string_view kNeedsPaying = "bill";
+inline constexpr std::string_view kNeedsLanding = "passengers";
 inline constexpr std::string_view kNeedsOrders = "idle";
 
 // The share of a hold taken as full, a best guess.
@@ -53,7 +55,7 @@ inline constexpr double kFullHold = 0.9;
 // is when it is there; its hold and tanks; its days of air, for a hull that carries people; what it
 // must pay to leave; whether its standing policy runs it, as the world has it, and then what it does,
 // trading as it chooses, flying its standing route or scouting a market (L46), empty for off; and the
-// private venue it is booked at, empty for none, and the freight it is bound by.
+// private venue it is booked at, empty for none, and the freight and the passengers it is bound by.
 struct FleetRow
 {
 	std::string shipId;
@@ -78,6 +80,7 @@ struct FleetRow
 	std::string duty;
 	std::string bookedAt;
 	std::vector<FleetLoad> freight;
+	std::vector<PassengerRow> passengers;
 	std::vector<std::string> needs;
 
 	bool operator==(const FleetRow &) const = default;

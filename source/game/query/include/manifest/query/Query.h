@@ -11,6 +11,7 @@
 #include <manifest/command/Request.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/Identities.h>
+#include <manifest/world/Passengers.h>
 #include <manifest/world/Social.h>
 #include <manifest/world/State.h>
 
@@ -67,6 +68,9 @@ struct ShipView
 
 	// Its standing route (L46); none for a ship without one.
 	std::optional<World::StandingRoute> route{};
+
+	// The passengers aboard (L121), in the order they came.
+	std::vector<World::Party> passengers{};
 
 	bool operator==(const ShipView &) const = default;
 };
@@ -424,6 +428,10 @@ struct Snapshot
 	// asked for or lent.
 	std::vector<LoanView> loans{};
 
+	// The passengers waiting at tendersAt for a ship (L121), in the order they came: every player's to
+	// see.
+	std::vector<World::Party> passengers{};
+
 	// Every region, by ID.
 	std::vector<RegionView> regions{};
 
@@ -512,6 +520,7 @@ class TripQuotes
 		std::int64_t credits{0};
 		std::vector<World::Lot> cargo{};
 		std::optional<World::Insurance> insurance{};
+		std::vector<World::Party> passengers{};
 
 		bool operator==(const Key &) const = default;
 	};

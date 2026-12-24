@@ -51,6 +51,10 @@
 			<p data-if="ship.customs == 'Searched'" data-attr-id="'searched-' + ship.shipId" class="warning"><span data-if="screen.ships.size > 1">[[manifest.customs.of]] </span>[[manifest.customs.searched]]<span data-for="lot, i : ship.seized"><span data-if="i > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span>. [[manifest.customs.fined]]</p>
 			<p data-if="ship.customs == 'Passed'" data-attr-id="'passed-' + ship.shipId"><span data-if="screen.ships.size > 1">[[manifest.customs.of]] </span>[[manifest.customs.passed]]</p>
 		</div>
+		<div data-for="ship : screen.ships">
+			<p data-if="ship.alighted > 0 &amp;&amp; !ship.underWay" data-attr-id="'alighted-' + ship.shipId"><span data-if="screen.ships.size > 1">[[manifest.customs.of]] </span>[[manifest.passengers.alighted]]</p>
+			<div data-for="ride, i : ship.passengers"><p data-if="ship.chosen" data-attr-id="ship.chosen ? 'riding-' + i : ''" data-class-warning="ride.soon">[[manifest.passengers.bound]]<span data-if="ride.late">, [[manifest.passengers.late]]</span></p></div>
+		</div>
 		<div data-if="screen.raiders" class="insurance">
 			<div data-for="ship : screen.ships"><div data-if="ship.chosen">
 				<h2>[[manifest.travel.raiders]]</h2>
@@ -79,7 +83,7 @@
 						<td class="route"></td>
 					</tr>
 					<tbody data-for="route, i : group.venues"><tr data-class-faint="route.refusal != ''">
-						<td data-attr-id="'route-' + g + '-' + i">{{route.venueId | name}}</td>
+						<td><span data-attr-id="'route-' + g + '-' + i">{{route.venueId | name}}</span><span class="riders" data-attr-id="'riders-' + g + '-' + i" data-if="route.passengers > 0"> [[manifest.passengers.here]]</span></td>
 						<td class="number"><span data-if="route.hours > 0 && route.hours < 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></td>
 						<td class="number"><span data-if="route.hours > 0">{{route.charges | thousands}}</span></td>
 						<td class="number"><span data-if="route.fuelPercent > 0">{{route.fuelPercent}}%</span></td>

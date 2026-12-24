@@ -1194,6 +1194,34 @@ struct SocialTuning
 	int loanDefaulted{0};
 	int loanRepaid{0};
 	int override{0};
+	int passengersFailed{0};
+	int passengersBrought{0};
+};
+
+// Passengers who pay a fare (L121, D-218), in a scenario with them. A station has at most mostWaiting
+// parties, another coming every hoursBetween hours on average, each waiting waitHours for a ship: of
+// one person, two and so on as likely as the weights of sizes, and for a station about the same planet,
+// in the same star system or past a gate as likely as the three weights. A person pays farePerPerson
+// and farePerHour for each hour the way takes at one g, in whole credits, and nobody goes whose fare is
+// past householdBps of their region's households' money. They want to be there dueHours and dueTimes
+// the way's own hours after they would have given up waiting, and pay less the later they are, nothing
+// lateHours after that. A ship takes no one its air would not last airSpareDays past the way.
+struct PassengerTuning
+{
+	std::uint32_t mostWaiting{0};
+	std::uint32_t hoursBetween{0};
+	std::uint32_t waitHours{0};
+	std::vector<int> sizes;
+	int planetWeight{0};
+	int systemWeight{0};
+	int beyondWeight{0};
+	std::int64_t farePerPerson{0};
+	std::int64_t farePerHour{0};
+	int householdBps{0};
+	double dueHours{0.0};
+	double dueTimes{0.0};
+	std::uint32_t lateHours{0};
+	double airSpareDays{0.0};
 };
 
 // What driving people past the normal rate does (D-142). A governor's quota goes up to maxBps of it,
@@ -1293,6 +1321,7 @@ struct TuningDefinition
 	RescueTuning rescue;
 	SocialTuning social;
 	CustomsTuning customs;
+	PassengerTuning passengers;
 	MarketTuning market;
 	ChargesTuning charges;
 	CreditTuning credit;
@@ -1527,6 +1556,9 @@ struct ScenarioDefinition
 
 	// Whether raiders prey on its journeys, and an insurer covers cargo against them (L23).
 	bool raids{false};
+
+	// Whether people wait at its stations for a ride they pay for (L121).
+	bool passengers{false};
 
 	// Whether its NPC companies lend its regions credit (L30).
 	bool lending{false};

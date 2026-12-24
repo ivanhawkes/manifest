@@ -29,12 +29,15 @@ enum class Conduct
 	TenderDelivered,
 	LoanDefaulted,
 	LoanRepaid,
-	Override
+	Override,
+	PassengersFailed,
+	PassengersBrought
 };
-inline constexpr std::size_t kConductCount = 8;
+inline constexpr std::size_t kConductCount = 10;
 
 // One mark: the points it moved the score, the step, and whom or where it was with: the shipper, the
-// region that called for the goods, the lender, or the venue a ship docked or was to dock at.
+// region that called for the goods or the passengers are of, the lender, or the venue a ship docked or
+// was to dock at.
 struct Mark
 {
 	Conduct conduct{Conduct::Smuggling};

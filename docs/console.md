@@ -18,7 +18,7 @@ tests drive them as text with no screen at all.
 | The console | `Manifest::Tools::ManifestConsole`, a library of commands (`manifest_console`). It registers them with the engine's [console](../../jettison/docs/glossary.md#console) and draws nothing. |
 | The terminal UI | `manifest_tui`, an [FTXUI](https://github.com/ArthurSonzogni/FTXUI) program that shows the console, its scrollback and a status pane, and keeps a transcript. |
 | Sandbox commands | `generate`, `list`, `show`, `prices`, `plan`, `tick`, `skills`, `upgrade`. They play a local development simulation that no player shares ([the sandbox](sandbox.md)). |
-| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `route`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
+| Hosted commands | `host`, `observe`, `tenders`, `provision`, `cargo`, `trade`, `cancel`, `report`, `travel`, `service`, `fit`, `policy`, `route`, `refuel`, `insure`, `fees`, `terms`, `booking`, `port`, `found`, `buy`, `lobby`, `account`, `tender`, `freight`, `passengers`, `project`, `development`, `book`, `step`, `stop`. They drive one hosted world through its [admission](glossary.md#admission) and queries, as a player's client would. |
 | Connected | After `connect`, the players' commands and `observe` go to a server instead, as the [token](glossary.md#token)'s [actor](glossary.md#actor). |
 | A run | A `step` too long to finish at once. It goes on a slice at a time, beside the console, until it ends or `stop`. |
 | The transcript | The TUI's record of every command and every line it printed, appended to a file. |
@@ -132,6 +132,7 @@ sequenceDiagram
 | `lobby` | `Manifest.Company.Lobby` |
 | `tender publish`, `cancel`, `bid`, `withdraw`, `deliver`, `abandon` | `Manifest.Procurement.Publish`, `Cancel`, `Bid`, `Withdraw`, `Deliver`, `Abandon` |
 | `freight post`, `cancel`, `bid`, `withdraw`, `collect`, `deliver`, `abandon` | `Manifest.Freight.Post`, `Cancel`, `Bid`, `Withdraw`, `Collect`, `Deliver`, `Abandon` ([freight contracts](trading.md#freight-contracts)); `freight list <venue>` sends nothing |
+| `passengers board`, `putoff` | `Manifest.Travel.Board`, `PutOff` ([passengers](travel.md#passengers)); `passengers list <venue>` sends nothing |
 | `project queue`, `project cancel` | `Manifest.Procurement.Queue`, `CancelProject` |
 | `development` | `Manifest.Procurement.SetDevelopment` |
 | `tax` | `Manifest.Trade.SetWageTax` |
@@ -150,7 +151,7 @@ The commands' rules belong to their modules: [companies](companies.md), [trading
 `observe [principal]` prints `Query::Observe`'s [snapshot](glossary.md#snapshot-query) for that
 principal, or for the administrator with none. It shows the company's credits and holdings, its
 [social score](companies.md#the-social-score) with its marks and every other company's score, each
-ship (its name, dock, journey, hold, systems, fuel, policy, job, route, booking, cargo, opened totes, life support),
+ship (its name, dock, journey, hold, systems, fuel, policy, job, route, booking, cargo, passengers, opened totes, life support),
 resting orders and sealed bids, then the player's [market reports](glossary.md#report-market), live or stale
 with their age and each with its venue's posted fees and any booking terms, the player's own tenders (every one, to the host) and [freight contracts](trading.md#freight-contracts) (those it ships, carries or has bid on, and, with `freight list`, the open ones at a venue; its own sealed bid is among its bids, no other's), and every region with its governor, condition, [corruption band](governance.md#what-players-see-of-corruption), wage-tax rate and, to its governor and
 the host, its treasury, development policy and project queue, then every gate with its operator and fare scale, every public port's operation with the bids of the principal's companies, and the open bookings at the venues the principal operates, any company's. `book <venue>
@@ -206,8 +207,8 @@ new one replaces it. While connected:
 - Each is sent to the server (`Sent request 1 to the server.`). `Poll` prints the server's
   replies: the welcome, each request's receipt and outcome, and why the connection closed.
 - `observe` takes no argument and prints the latest snapshot the server sent.
-- `tenders <venue>` and `freight list <venue>` ask the server to send that venue's tenders, or its open freight
-  contracts, printed once a snapshot holds them; `observe` then shows them too.
+- `tenders <venue>`, `freight list <venue>` and `passengers list <venue>` ask the server to send that venue's tenders,
+  its open freight contracts or the parties waiting there, printed once a snapshot holds them; `observe` then shows them too.
 - `step` and `book` are refused: the server steps its own world, and the book is the host's view.
 
 The console keeps each request it sent until it hears it complete or refused, and numbers them
@@ -318,6 +319,8 @@ no display, GPU or Vulkan loader ([the host and the distribution](host.md)).
 | `freight withdraw [principal] <freight> <company>` | Queues the withdrawal of a bid |
 | `freight collect\|deliver [principal] <freight> <ship>` | Queues the carrier's taking the goods aboard from its ship docked at the origin, or delivering them docked at the destination |
 | `freight list <venue>` | The freight contracts open for bids at a venue, which `observe` shows with the principal's own |
+| `passengers board\|putoff [principal] <party> <ship>` | Queues a docked ship's taking of a party waiting there, or the putting off of one aboard, which pays nothing |
+| `passengers list <venue>` | The parties waiting for a ride at a venue |
 | `project queue\|cancel [principal] <region> <project>` | Queues a project onto a governed region's queue, or out of it |
 | `development [principal] <region> on\|off <limit>` | Queues the region's standing development policy: whether the AI issuer tenders its head project's inputs, within a limit in credits of live budgets |
 | `tax [principal] <region> <rate bps>` | Queues a governor's wage-tax rate for the region, in basis points of the wages paid, withheld from the next payroll |

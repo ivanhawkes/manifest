@@ -162,7 +162,8 @@ struct Hosted
 	}
 
 
-	// Every credit there is: in accounts, in buy orders' escrow and reserved for wages not yet paid.
+	// Every credit there is: in accounts, in buy orders' escrow, reserved for wages not yet paid and
+	// held as passengers' fares.
 	std::int64_t Credits() const
 	{
 		std::int64_t total = 0;
@@ -173,6 +174,9 @@ struct Hosted
 		for (const auto [entity, made] : world.Registry().view<const World::Production>().each())
 			for (const World::Batch &batch : made.batches)
 				total += batch.wages - batch.paid;
+		for (const auto [entity, parties] : world.Registry().view<const World::Parties>().each())
+			for (const World::Party &party : parties.parties)
+				total += party.fare;
 		return total;
 	}
 

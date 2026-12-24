@@ -817,7 +817,7 @@ manifest:
     bid: "Soumissionner"
     replaceBid: "Remplacer l’offre"
   freight:
-    title: "Fret"
+    title: "Fret et passagers"
     intro: "Des marchandises transportées contre paiement. Une société met en ligne des caisses qu’elle détient au lieu où son vaisseau est amarré, pour qu’elles soient acheminées vers un autre lieu, et l’offre scellée la plus basse l’emporte à la clôture des offres. Le transporteur prend les marchandises à bord de son vaisseau amarré au départ et les livre amarré à l’arrivée, payé pour chaque caisse livrée ; un contrat resté incomplet à la clôture de la livraison est en défaut et sa caution est perdue."
     none: "Aucun contrat de fret n’est ouvert ici, et aucun n’est à vous."
     item: "Marchandise"
@@ -975,7 +975,7 @@ manifest:
     AlreadyLicensed: "Votre société détient déjà cette licence."
     AlreadyClaimed: "Vous l’avez déjà obtenu."
     InService: "Le vaisseau est en cours d’entretien."
-    Encumbered: "Le vaisseau a encore quelque chose à régler : une cargaison, une dette, une réservation, un contrat de fret ou une demande d’indemnisation."
+    Encumbered: "Le vaisseau a encore quelque chose à régler : une cargaison, des passagers, une dette, une réservation, un contrat de fret ou une demande d’indemnisation."
     NameNotAllowed: "Ce nom n’est pas autorisé ici. Choisissez-en un autre."
     NameLocked: "Un administrateur a nommé ce vaisseau : seul un administrateur peut le renommer."
     NotBannable: "Aucun gouvernement ne peut interdire cette marchandise : des habitants ou des vaisseaux en dépendent, ou elle est déjà soumise à licence."

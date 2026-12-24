@@ -344,7 +344,7 @@ Exclusion ExclusionOf(
     const Content::DriveDefinition &drive, std::string_view from, std::string_view to);
 
 // Everything the ship carries as a leg starts, in tonnes: its hull's mass, its tanks' and the fuel in
-// them, its occupants, the freight it carries and its cargo, opened totes included, each unit at its
+// them, everyone aboard, the freight it carries and its cargo, opened totes included, each unit at its
 // item's density and pack factor over its units to the cubic metre.
 double TonnesAboard(
     const entt::registry &registry, const World::Identities &identities,
@@ -658,11 +658,17 @@ void ReleaseReturn(
 
 // Every open venue but the one where the ship is docked, in the scenario's order, as the actor's Travel
 // of that ship at that burn would find it now, its venue ignored: by the same checks, writing nothing,
-// the refuelling a journey starts with estimated at the venue's asks. None for a ship the world does
-// not have or another company's.
+// the refuelling a journey starts with estimated at the venue's asks; or, given one, that venue alone.
+// None for a ship the world does not have or another company's.
 std::vector<Trip> Trips(
     const Jettison::Sim::SimWorld &world, const World::Identities &identities, const Fleet &fleet,
-    const Command::Actor &actor, const Travel &burn);
+    const Command::Actor &actor, const Travel &burn, std::string_view only = {});
+
+// The trip to the venue, which is not where the ship is docked, as fast as its drive can sustain;
+// refused UnknownTarget for a venue with no station.
+Trip FastestTrip(
+    const Jettison::Sim::SimWorld &world, const World::Identities &identities, const Fleet &fleet,
+    const Command::Actor &actor, entt::entity ship, const std::string &venueId);
 
 // Attaches Jettison's helm (Ai::Helm::Attach), physics, its spatial index, steering, the docks, the
 // lanes and cruising, as the step's table orders them, and defines the content's pad classes, dock
@@ -672,7 +678,8 @@ std::vector<Trip> Trips(
 Fleet AttachSpace(Jettison::Sim::SimWorld &world, const Content::ContentSet &content);
 
 // Attaches space (AttachSpace) and registers the commands and the manifest.travel system, after dock
-// and cruise, with manifest.helm and manifest.damage after it. The world, the identities and the
+// and cruise, with manifest.helm, manifest.rescue, manifest.passengers (RegisterPassengers) and
+// manifest.damage after it. The world, the identities and the
 // content must outlive the world's last step, and the returned fleet lives as long as the world.
 // Throws as AttachSpace does.
 Fleet &Register(

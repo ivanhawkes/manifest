@@ -102,6 +102,11 @@ enum class Result
 	// The polity may not ban that good (L120): people or ships live on it, or it is licensed.
 	NotBannable,
 
+	// Passengers and a ship's standing policy (L121): a party taken by a ship flying itself, or a ship
+	// with passengers aboard set to; and a party the ship's air would not last with.
+	OnPolicy,
+	InsufficientAir,
+
 	// Not a result: the number of them, which its registration and the ledger's test are held to.
 	Count
 };

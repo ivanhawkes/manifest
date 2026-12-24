@@ -827,6 +827,15 @@ constexpr std::uint32_t kLeastTowMilliG = 100;
 constexpr std::uint32_t kMostTowMilliG = 1000;
 constexpr double kMostRescueAirDays = 365.0;
 
+// The bounds of the passengers' tuning (L121), wide of any use: a list short enough to read, a year's
+// hours, a save's most people a party (World::kMostParty), and what sums safely.
+constexpr std::uint32_t kMostPartiesWaiting = 32;
+constexpr std::uint32_t kMostPassengerHours = 8'760;
+constexpr std::size_t kMostPartySizes = 64;
+constexpr int kMostPassengerWeight = 1'000'000;
+constexpr std::int64_t kMostFare = 1'000'000;
+constexpr double kMostDueTimes = 100.0;
+
 // The most a banned good's price may be let climb to: past any the brokers' curves reach.
 constexpr double kMostWantedMarkup = 10.0;
 
@@ -1171,13 +1180,40 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    std::ranges::all_of(
 		        std::initializer_list<int>{
 		            social.smuggling, social.freightFailed, social.tenderFailed, social.loanDefaulted,
-		            social.override},
+		            social.override, social.passengersFailed},
 		        [&](int points) { return points <= 0 && within(points); }) &&
 		        std::ranges::all_of(
 		            std::initializer_list<int>{
-		                social.freightDelivered, social.tenderDelivered, social.loanRepaid},
+		                social.freightDelivered, social.tenderDelivered, social.loanRepaid,
+		                social.passengersBrought},
 		            [&](int points) { return points >= 0 && within(points); }),
 		    "social", "needs each bad mark in [-most, 0] and each good one in [0, most]");
+		const PassengerTuning &passengers = tuning.passengers;
+		checker.Require(
+		    passengers.mostWaiting > 0 && passengers.mostWaiting <= kMostPartiesWaiting &&
+		        passengers.hoursBetween > 0 && passengers.hoursBetween <= kMostPassengerHours &&
+		        passengers.waitHours > 0 && passengers.waitHours <= kMostPassengerHours &&
+		        passengers.lateHours > 0 && passengers.lateHours <= kMostPassengerHours,
+		    "passengers",
+		    "needs mostWaiting in [1, 32] and hoursBetween, waitHours and lateHours in [1, 8760]");
+		const auto weighs = [](int weight) { return weight >= 0 && weight <= kMostPassengerWeight; };
+		checker.Require(
+		    !passengers.sizes.empty() && passengers.sizes.size() <= kMostPartySizes &&
+		        std::ranges::all_of(passengers.sizes, weighs) &&
+		        std::ranges::any_of(passengers.sizes, [](int weight) { return weight > 0; }) &&
+		        weighs(passengers.planetWeight) && weighs(passengers.systemWeight) &&
+		        weighs(passengers.beyondWeight),
+		    "passengers", "needs 1 to 64 sizes, not all 0, and each weight in [0, 1000000]");
+		checker.Require(
+		    passengers.farePerPerson > 0 && passengers.farePerPerson <= kMostFare &&
+		        passengers.farePerHour >= 0 && passengers.farePerHour <= kMostFare &&
+		        passengers.householdBps >= 0 && passengers.householdBps <= Core::kWholeBps &&
+		        FiniteWithin(passengers.dueHours, 0.0, kMostPassengerHours) &&
+		        FiniteWithin(passengers.dueTimes, 0.0, kMostDueTimes) &&
+		        FiniteWithin(passengers.airSpareDays, 0.0, kMostRescueAirDays),
+		    "passengers",
+		    "needs farePerPerson in [1, 1000000], farePerHour in [0, 1000000], householdBps in [0, "
+		    "10000], dueHours in [0, 8760], dueTimes in [0, 100] and airSpareDays in [0, 365]");
 		const OverworkTuning &overwork = tuning.overwork;
 		checker.Require(
 		    overwork.maxBps > Core::kWholeBps && overwork.maxBps <= 100'000 &&

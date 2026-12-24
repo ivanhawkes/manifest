@@ -289,7 +289,9 @@ void ReadStores(const Query::ShipView &ship, const Content::ContentSet &content,
 	if (pHull->occupants.value_or(0) > 0)
 	{
 		readout.oxygenDays =
-		    sum({World::AirOf(content, *pHull, ship.systems, ship.lifeSupport).Days()});
+		    sum({World::AirOf(
+		             content, *pHull, ship.systems, ship.lifeSupport, World::PeopleOf(ship.passengers))
+		             .Days()});
 		readout.oxygenLow = readout.oxygenDays < kLowOxygenDays;
 	}
 	const auto rating = [pHull](Core::EffectStat stat)
@@ -328,7 +330,9 @@ void ReadRescue(const Query::ShipView &ship, const Content::ContentSet &content,
 	const Content::ShipClassSpec *pHull = Content::FindHull(content, ship.hullId);
 	if (pHull == nullptr)
 		return;
-	const double days = World::AirOf(content, *pHull, ship.systems, ship.lifeSupport).Days();
+	const double days =
+	    World::AirOf(content, *pHull, ship.systems, ship.lifeSupport, World::PeopleOf(ship.passengers))
+	        .Days();
 	if (ship.journey && ship.journey->Towed())
 	{
 		readout.rescue = "tow";

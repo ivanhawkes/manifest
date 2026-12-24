@@ -82,6 +82,26 @@ struct StopRow
 	bool operator==(const StopRow &) const = default;
 };
 
+// A party who want a ride (L121), waiting or aboard: from where, to where, how many they are and the
+// totes of room they take; what they would pay now, in whole credits; the hours they wait yet, rounded
+// up, 0 for those aboard; and the day and minute they are due, whether that is close (soon) or past.
+struct PassengerRow
+{
+	std::string partyId;
+	std::string originId;
+	std::string destinationId;
+	std::uint32_t people{0};
+	std::uint64_t totes{0};
+	std::int64_t fare{0};
+	std::int64_t hoursLeft{0};
+	std::uint64_t dueDay{0};
+	std::int64_t dueMinutes{0};
+	bool soon{false};
+	bool late{false};
+
+	bool operator==(const PassengerRow &) const = default;
+};
+
 // A ship as the company and flight screens show it: by its name, not its ID (D-123); where it is
 // docked, empty under way; its journey's destination and leg (Manifest.World.Leg's name), empty before
 // its first; its hold; its fuel and its tanks' in kilograms, whole; and its life support's oxygen in
@@ -130,6 +150,11 @@ struct ShipRow
 	std::string customs;
 	std::vector<LotRow> seized;
 	std::int64_t customsFine{0};
+
+	// Its passengers (L121), and how many left it on its latest journey, with what they paid.
+	std::vector<PassengerRow> passengers;
+	std::uint32_t alighted{0};
+	std::int64_t fares{0};
 
 	// Its standing trade policy as the autopilot screen shows it, the player's changes to it not yet
 	// applied among it when edited: its least margin and its thrust in percent, 0 for a thrust chosen
@@ -698,6 +723,9 @@ struct RouteRow
 	std::int64_t searchPercent{0};
 	std::int64_t searchFine{0};
 
+	// How many aboard the ship want to go there (L121).
+	std::uint32_t passengers{0};
+
 	bool operator==(const RouteRow &) const = default;
 };
 
@@ -793,6 +821,11 @@ struct Screen
 	// The freight contracts the snapshot holds, by issue order: the open ones are those at the docked
 	// venue while the freight screen is shown (WatchMarket).
 	std::vector<FreightRow> freight;
+
+	// Whether anyone in this world wants a ride (Content::ScenarioDefinition::passengers), and those
+	// waiting at the docked venue, known as the open freight contracts are.
+	bool rides{false};
+	std::vector<PassengerRow> waiting;
 
 	// The private destinations' bookings quoted.
 	std::vector<QuoteRow> quotes;
@@ -1478,6 +1511,12 @@ class ClientModel
 
 	Command::Receipt AbandonFreight(const std::string &freightId);
 
+	// A party waiting where the ship is docked taken aboard it, and one aboard put off there
+	// (Travel::Board and PutOff); UnknownTarget with no ship.
+	Command::Receipt BoardParty(const std::string &partyId);
+
+	Command::Receipt PutOffParty(const std::string &partyId);
+
 	// A venue's report bought for the company (Trade::BuyReport), at the price the screen shows.
 	Command::Receipt BuyReport(const std::string &venueId);
 
@@ -1635,6 +1674,9 @@ class ClientModel
 	void MakeFreight(double step);
 
 	std::string FreightShip(const std::string &freightId) const;
+
+	// The ships' passengers and those waiting, likewise.
+	void MakePassengers(double step);
 
 	// Its rows of the frontier and the expeditions, likewise.
 	void MakeFrontier(double step);

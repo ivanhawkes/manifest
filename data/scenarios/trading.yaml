@@ -19,6 +19,7 @@ gameMode: manifest
 starterHull: HullLoneTraderStarter
 starterVenue: VenueKaupangr
 raids: true
+passengers: true
 lending: true
 items:
   - itemId: ItemCopper

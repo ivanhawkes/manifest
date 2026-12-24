@@ -96,7 +96,8 @@ struct Outcome
 };
 
 
-// The credits the world holds: every account, a buy order's escrow and a batch's wages not yet paid.
+// The credits the world holds: every account, a buy order's escrow, a batch's wages not yet paid and
+// the fares of those waiting for a ride or aboard one.
 std::int64_t Credits(const entt::registry &registry)
 {
 	std::int64_t total = 0;
@@ -107,6 +108,9 @@ std::int64_t Credits(const entt::registry &registry)
 	for (const auto &[entity, production] : registry.view<const World::Production>().each())
 		for (const World::Batch &batch : production.batches)
 			total += batch.wages - batch.paid;
+	for (const auto &[entity, parties] : registry.view<const World::Parties>().each())
+		for (const World::Party &party : parties.parties)
+			total += party.fare;
 	return total;
 }
 

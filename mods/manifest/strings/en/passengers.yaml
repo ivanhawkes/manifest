@@ -1,0 +1,45 @@
+version: 1
+# The words for passengers (L121, docs/client.md, "Screens"), in English, over which the other languages are
+# read.
+manifest:
+  social:
+    mark:
+      PassengersFailed: "Did not bring passengers from {0} where they were going"
+      PassengersBrought: "Brought passengers from {0} in time"
+  result:
+    OnPolicy: "A ship on autopilot carries no passengers. Switch its autopilot off to take them, or put them off to switch it on."
+    InsufficientAir: "There is not enough air aboard for them all to get there."
+  trees:
+    yard:
+      refused:
+        passengers: "It has passengers aboard."
+  fleet:
+    needs:
+      passengers: "Passengers due soon"
+  freight:
+    contracts: "Freight contracts"
+  passengers:
+    title: "Passengers"
+    intro: "People who want a ride to another station and pay for it as they arrive. The first ship to take them has them. They take room in the hold and breathe the ship’s air. Late, they pay less by the hour, and in the end nothing. Put off anywhere else, they pay nothing, and it costs you some of your social score. A ship on autopilot takes no one."
+    aboard: "Aboard"
+    waiting: "Waiting here"
+    none: "Nobody is waiting for a ride here at the moment. Look again in an hour or so."
+    notDocked: "Dock your ship at a station to see who wants a ride from it."
+    to: "To"
+    people: "People"
+    room: "Room"
+    fare: "Fare"
+    fareNow: "Fare now"
+    waits: "Will wait"
+    due: "Be there by"
+    hours: "{{ride.hoursLeft}} hours"
+    by: "day {{ride.dueDay}}, {{ride.dueMinutes | time}}"
+    late: "late"
+    board: "Take aboard"
+    putOff: "Put off here"
+
+    # Beside the ship and its routes, on the travel, fleet and galaxy screens.
+    alighted: "Passengers who left the ship at {{ship.dockedAt | name}}: {{ship.alighted}}. They paid {{ship.fares | thousands}} credits."
+    bound: "Passengers for {{ride.destinationId | name}}: {{ride.people}}, by day {{ride.dueDay}}, {{ride.dueMinutes | time}}"
+    here: "(passengers: {{route.passengers}})"
+    going: "Passengers aboard who want to go there: {{route.passengers}}"

@@ -19,7 +19,7 @@
 			<div class="card" data-for="ship : fleet.ships"><button class="ship" data-attr-id="'fleet-' + ship.shipId" data-class-chosen="ship.chosen" data-class-needing="ship.needs.size > 0" data-event-click="chooseShip(ship.shipId)">
 				<div class="title"><span class="hull">{{ship.hullId | name}}</span>{{ship.displayName}}</div>
 				<div class="with" data-if="ship.chosen">[[manifest.fleet.with]]</div>
-				<div class="needs warning" data-if="ship.needs.size > 0"><span data-for="need, n : ship.needs"><span data-if="n > 0">, </span><span data-if="need == 'air'">[[manifest.fleet.needs.air]]</span><span data-if="need == 'fuel'">[[manifest.fleet.needs.fuel]]</span><span data-if="need == 'bill'">[[manifest.fleet.needs.bill]]</span><span data-if="need == 'idle'">[[manifest.fleet.needs.idle]]</span></span></div>
+				<div class="needs warning" data-if="ship.needs.size > 0"><span data-for="need, n : ship.needs"><span data-if="n > 0">, </span><span data-if="need == 'air'">[[manifest.fleet.needs.air]]</span><span data-if="need == 'fuel'">[[manifest.fleet.needs.fuel]]</span><span data-if="need == 'bill'">[[manifest.fleet.needs.bill]]</span><span data-if="need == 'passengers'">[[manifest.fleet.needs.passengers]]</span><span data-if="need == 'idle'">[[manifest.fleet.needs.idle]]</span></span></div>
 				<div class="where">
 					<div data-if="ship.state == 'docked'">[[manifest.fleet.docked]]</div>
 					<div data-if="ship.state == 'holding'">[[manifest.fleet.holding]]</div>
@@ -37,6 +37,7 @@
 				<div class="fact"><span class="figure"><span data-if="ship.duty == 'trading'">[[manifest.fleet.policyOn]]</span><span data-if="ship.duty == 'route'">[[manifest.fleet.policyRoute]]</span><span data-if="ship.duty == 'scouting'">[[manifest.fleet.policyScouting]]</span><span data-if="!ship.policy">[[manifest.fleet.policyOff]]</span></span>[[manifest.fleet.policy]]</div>
 				<div class="bound" data-if="ship.bookedAt != ''">[[manifest.fleet.booked]]</div>
 				<div class="bound" data-for="load : ship.freight">[[manifest.fleet.freight]]</div>
+				<div class="bound" data-for="ride : ship.passengers"><span data-class-warning="ride.soon">[[manifest.passengers.bound]]<span data-if="ride.late">, [[manifest.passengers.late]]</span></span></div>
 			</button></div>
 		</div>
 		<div id="fleet-side">

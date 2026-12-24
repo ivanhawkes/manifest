@@ -40,6 +40,7 @@
 #include <manifest/policy/Policy.h>
 #include <manifest/query/Query.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Passengers.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/world/State.h>
 
@@ -394,6 +395,7 @@ TEST_CASE(
 	        std::string{Travel::kSystem},
 	        std::string{Travel::kHelmSystem},
 	        std::string{Travel::kRescueSystem},
+	        std::string{Travel::kPassengerSystem},
 	        std::string{Travel::kDamageSystem},
 	        std::string{Company::kLifeSupportSystem},
 	        std::string{Company::kPricingSystem},
@@ -2492,6 +2494,6 @@ TEST_CASE("A save whose journey paid less than nothing is refused")
 	hosted.Journey().rescueFee = -1;
 	CHECK_THROWS_WITH_AS(
 	    loaded.world.Load(hosted.world.Save()),
-	    doctest::Contains("a journey's fine, docking fee or rescue's is less than nothing"),
+	    doctest::Contains("a journey's fine, fares, docking fee or rescue's is less than nothing"),
 	    Jettison::Serialise::FormatError);
 }

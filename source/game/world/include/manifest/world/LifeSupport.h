@@ -35,8 +35,8 @@ std::vector<double> OxygenTanks(
 double DrawShare(const Content::ContentSet &content, std::span<const Fitting> fitted);
 
 
-// The days a ship's own oxygen, and its own cartridges, keep its occupants: without end for a hull that
-// carries no one or authors none of them, and 0 only once the last is drawn.
+// The days a ship's own oxygen, and its own cartridges, keep its occupants and its passengers: without
+// end for a hull that carries no one or authors none of them, and 0 only once the last is drawn.
 struct Air
 {
 	double oxygenDays{std::numeric_limits<double>::infinity()};
@@ -50,7 +50,10 @@ struct Air
 
 Air AirOf(
     const Content::ContentSet &content, const Content::ShipClassSpec &hull,
-    std::span<const Fitting> fitted, const LifeSupport &lifeSupport);
+    std::span<const Fitting> fitted, const LifeSupport &lifeSupport, std::uint32_t passengers);
+
+// The people who breathe a ship's air: its hull's occupants and the passengers aboard (L121).
+int PeopleAboard(const entt::registry &registry, const Content::ShipClassSpec &hull, entt::entity ship);
 
 // The ship's (World::Ship), without end for one with no life support.
 Air AirOf(const entt::registry &registry, const Content::ContentSet &content, entt::entity ship);

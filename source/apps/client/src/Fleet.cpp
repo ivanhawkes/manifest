@@ -66,6 +66,7 @@ FleetScreen MakeFleet(
 		row.aboard = shown->aboard;
 		row.hold = ship.hold;
 		row.bookedAt = shown->bookedAt;
+		row.passengers = shown->passengers;
 		row.policy = ship.policy && ship.policy->enabled;
 		if (row.policy)
 			row.duty = ship.route                                              ? kOnRoute
@@ -89,7 +90,10 @@ FleetScreen MakeFleet(
 		        pContent != nullptr ? Content::FindHull(*pContent, ship.hullId) : nullptr;
 		    pHull != nullptr && pHull->occupants.value_or(0) > 0)
 		{
-			const double days = World::AirOf(*pContent, *pHull, ship.systems, ship.lifeSupport).Days();
+			const double days =
+			    World::AirOf(
+			        *pContent, *pHull, ship.systems, ship.lifeSupport, World::PeopleOf(ship.passengers))
+			        .Days();
 			row.peopled = std::isfinite(days);
 			row.airDays = row.peopled ? std::max(days, 0.0) : 0.0;
 		}
@@ -113,7 +117,12 @@ FleetScreen MakeFleet(
 		    kNeedsFuel);
 		needs(row.bill > 0, kNeedsPaying);
 		needs(
-		    row.state == kDocked && !row.policy && row.freight.empty() && row.hold > 0 &&
+		    !journeying && std::ranges::any_of(
+		                       row.passengers, [](const PassengerRow &party) { return party.soon; }),
+		    kNeedsLanding);
+		needs(
+		    row.state == kDocked && !row.policy && row.freight.empty() && row.passengers.empty() &&
+		        row.hold > 0 &&
 		        static_cast<double>(row.aboard) >= static_cast<double>(row.hold) * kFullHold,
 		    kNeedsOrders);
 	}
@@ -152,6 +161,7 @@ void RegisterFleetTypes()
 	    .Field<&FleetRow::duty>("duty", kSaved)
 	    .Field<&FleetRow::bookedAt>("bookedAt", kSaved)
 	    .Field<&FleetRow::freight>("freight", kSaved)
+	    .Field<&FleetRow::passengers>("passengers", kSaved)
 	    .Field<&FleetRow::needs>("needs", kSaved);
 	RegisterType<FleetScreen>("Manifest.Client.FleetScreen")
 	    .Field<&FleetScreen::ships>("ships", kSaved)

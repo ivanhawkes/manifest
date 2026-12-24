@@ -34,10 +34,12 @@
 #include <manifest/content/Content.h>
 #include <manifest/effects/ShipStats.h>
 #include <manifest/trade/Trade.h>
+#include <manifest/travel/Passengers.h>
 #include <manifest/types/Units.h>
 #include <manifest/world/FromContent.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/Passengers.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -1376,8 +1378,8 @@ Result Upgraded(SimWorld &world, const Rules &rules, const Actor &actor, const U
 
 
 // Whether something of the ship's own would go unsettled with it: cargo, which is its company's or
-// freight's, what it owes, a booking or a freight contract still open, or a raid's claim unpaid. An
-// opened tote is none: nothing unloads one.
+// freight's, its passengers, what it owes, a booking or a freight contract still open, or a raid's
+// claim unpaid. An opened tote is none: nothing unloads one.
 bool Encumbered(const entt::registry &registry, entt::entity ship)
 {
 	const auto *pArrears = registry.try_get<const World::Arrears>(ship);
@@ -1386,7 +1388,8 @@ bool Encumbered(const entt::registry &registry, entt::entity ship)
 	const auto *pInsurance = registry.try_get<const World::Insurance>(ship);
 	const auto freights = registry.view<const World::Freight>();
 	const std::string &shipId = registry.get<const World::Identity>(ship).id;
-	return !registry.get<const World::Cargo>(ship).lots.empty() || (pArrears && pArrears->owed > 0) ||
+	return !registry.get<const World::Cargo>(ship).lots.empty() ||
+	       registry.all_of<World::Parties>(ship) || (pArrears && pArrears->owed > 0) ||
 	       (pDamage && pDamage->bill > 0) || (pBooking && pBooking->Open()) ||
 	       (pInsurance && pInsurance->claim > 0) ||
 	       std::ranges::any_of(
@@ -1533,9 +1536,9 @@ void Breathe(entt::registry &registry, const Rules &rules, double step)
 			}
 		if (!lifeSupport.connectedTo.empty())
 			continue;
-		const double occupantDays = rules.hulls.at(record.hullId)->occupants.value_or(0) * step /
-		                            kSecondsPerDay *
-		                            World::DrawShare(rules.content, Fitted(registry, ship));
+		const double occupantDays =
+		    World::PeopleAboard(registry, *rules.hulls.at(record.hullId), ship) * step /
+		    kSecondsPerDay * World::DrawShare(rules.content, Fitted(registry, ship));
 		DrawStep(registry, ship, lifeSupport, occupantDays, tuning.oxygenKilogramsPerOccupantDay);
 	}
 }
@@ -1574,9 +1577,9 @@ void BreatheSkip(entt::registry &registry, const Rules &rules, double step, std:
 	{
 		if (!lifeSupport.connectedTo.empty())
 			continue;
-		const double occupantDays = rules.hulls.at(record.hullId)->occupants.value_or(0) * step /
-		                            kSecondsPerDay *
-		                            World::DrawShare(rules.content, Fitted(registry, ship));
+		const double occupantDays =
+		    World::PeopleAboard(registry, *rules.hulls.at(record.hullId), ship) * step /
+		    kSecondsPerDay * World::DrawShare(rules.content, Fitted(registry, ship));
 		for (std::uint64_t each = 0; each < passed; ++each)
 			DrawStep(registry, ship, lifeSupport, occupantDays, tuning.oxygenKilogramsPerOccupantDay);
 	}
@@ -1830,7 +1833,7 @@ void Berth(SimWorld &world, const Rules &rules)
 		const auto *pSupport = registry.try_get<const World::LifeSupport>(ship);
 		const bool connected = pSupport && pSupport->connectedTo == record.dockedAt;
 		const std::int64_t occupants =
-		    connected ? rules.hulls.at(record.hullId)->occupants.value_or(0) : 0;
+		    connected ? World::PeopleAboard(registry, *rules.hulls.at(record.hullId), ship) : 0;
 		const std::int64_t share =
 		    occupants == 0
 		        ? 0
@@ -2383,10 +2386,10 @@ void RegisterCommands(
 	world.RegisterSystem(
 	    {.name = std::string{kLifeSupportSystem},
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
-	     .access =
-	         Jettison::Ecs::Access::Of<World::LifeSupport, World::Ship, World::Job, World::Systems>()
-	             .Writing<World::LifeSupport, World::Job>(),
-	     .after = {std::string{Travel::kRescueSystem}},
+	     .access = Jettison::Ecs::Access::Of<
+	                   World::LifeSupport, World::Ship, World::Job, World::Systems, World::Parties>()
+	                   .Writing<World::LifeSupport, World::Job>(),
+	     .after = {std::string{Travel::kPassengerSystem}},
 	     .run = [rules](entt::registry &registry, double step) { Breathe(registry, *rules, step); }},
 	    {.next = [rules](const SimWorld &target) { return BreatheNext(target, *rules); },
 	     .skip = [rules](SimWorld &target, std::uint64_t passed, double)
@@ -2407,7 +2410,7 @@ void RegisterCommands(
 	     .phase = Jettison::Ecs::TickPhase::Simulation,
 	     .access = Jettison::Ecs::Access::Of<
 	                   World::Ship, World::Fees, World::Arrears, World::Account, World::LifeSupport,
-	                   World::Debts, World::Booking, World::Identity>()
+	                   World::Debts, World::Booking, World::Identity, World::Parties>()
 	                   .Writing<
 	                       World::Account, World::Arrears, World::Job, World::Debts, World::Booking,
 	                       Jettison::Sim::EventQueue>(),

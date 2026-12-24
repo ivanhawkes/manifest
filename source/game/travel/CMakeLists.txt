@@ -8,15 +8,18 @@ manifest_add_module(travel
 		command
 	HEADERS
 		include/manifest/travel/Customs.h
+		include/manifest/travel/Passengers.h
 		include/manifest/travel/Raids.h
 		include/manifest/travel/Travel.h
 	SOURCES
 		src/Customs.cpp
+		src/Passengers.cpp
 		src/Raids.cpp
 		src/Travel.cpp
 	TESTS
 		tests/BookingTests.cpp
 		tests/CustomsTests.cpp
+		tests/PassengerTests.cpp
 		tests/RaidTests.cpp
 		tests/RescueTests.cpp
 		tests/TravelTests.cpp
@@ -28,6 +31,7 @@ manifest_add_module(travel
 	PRIVATE_LIBRARIES
 		Jettison::Ai
 		Jettison::Core
+		Jettison::Profile
 		Jettison::Reflect
 		Jettison::Time
 		Manifest::Space

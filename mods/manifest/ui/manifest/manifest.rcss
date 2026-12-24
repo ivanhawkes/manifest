@@ -417,6 +417,11 @@ td.price {
 	color: #a6adc8;
 }
 
+/* Where passengers aboard want to go. */
+.riders {
+	color: #89b4fa; /* Primary, blue */
+}
+
 .better {
 	color: #a6e3a1;
 }

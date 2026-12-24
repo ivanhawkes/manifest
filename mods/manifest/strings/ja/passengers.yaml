@@ -1,0 +1,44 @@
+version: 1
+# The words for passengers in Japanese, over the base's English (strings/en/passengers.yaml).
+manifest:
+  social:
+    mark:
+      PassengersFailed: "{0}からの乗客を目的地へ届けなかった"
+      PassengersBrought: "{0}からの乗客を時間内に届けた"
+  result:
+    OnPolicy: "自動操縦中の船は乗客を乗せられません。乗せるには自動操縦を切り、自動操縦を入れるには乗客を降ろしてください。"
+    InsufficientAir: "全員が到着するまでの空気が船内に足りません。"
+  trees:
+    yard:
+      refused:
+        passengers: "乗客が乗っています。"
+  fleet:
+    needs:
+      passengers: "乗客の期限が迫っています"
+  freight:
+    contracts: "貨物契約"
+  passengers:
+    title: "乗客"
+    intro: "別のステーションへ行きたい人たちです。運賃は到着時に支払います。最初に乗せた船が運びます。船倉の場所を取り、船内の空気を吸います。遅れると運賃は1時間ごとに減り、最後はゼロになります。別の場所で降ろすと運賃は支払われず、社会スコアも下がります。自動操縦中の船はだれも乗せません。"
+    aboard: "乗船中"
+    waiting: "ここで待っている人"
+    none: "今ここで船を待っている人はいません。1時間ほどしてからまた見てください。"
+    notDocked: "船をステーションに停泊させると、そこから乗りたい人が表示されます。"
+    to: "行き先"
+    people: "人数"
+    room: "場所"
+    fare: "運賃"
+    fareNow: "現在の運賃"
+    waits: "待てる時間"
+    due: "到着期限"
+    hours: "{{ride.hoursLeft}}時間"
+    by: "{{ride.dueDay}}日目 {{ride.dueMinutes | time}}"
+    late: "遅れています"
+    board: "乗せる"
+    putOff: "ここで降ろす"
+
+    # Beside the ship and its routes, on the travel, fleet and galaxy screens.
+    alighted: "{{ship.dockedAt | name}}で降りた乗客：{{ship.alighted}}人。運賃{{ship.fares | thousands}}クレジットを受け取りました。"
+    bound: "{{ride.destinationId | name}}行きの乗客：{{ride.people}}人、期限は{{ride.dueDay}}日目 {{ride.dueMinutes | time}}"
+    here: "（乗客：{{route.passengers}}人）"
+    going: "船内でそこへ行きたい乗客：{{route.passengers}}人"

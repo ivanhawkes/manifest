@@ -8,6 +8,7 @@
 
 #include <manifest/effects/EffectCatalogue.h>
 #include <manifest/effects/ShipStats.h>
+#include <manifest/world/Passengers.h>
 
 
 namespace Manifest::World
@@ -52,9 +53,10 @@ double DrawShare(const Content::ContentSet &content, std::span<const Fitting> fi
 
 Air AirOf(
     const Content::ContentSet &content, const Content::ShipClassSpec &hull,
-    std::span<const Fitting> fitted, const LifeSupport &lifeSupport)
+    std::span<const Fitting> fitted, const LifeSupport &lifeSupport, std::uint32_t passengers)
 {
-	const double daily = hull.occupants.value_or(0) * DrawShare(content, fitted);
+	const double daily =
+	    (hull.occupants.value_or(0) + static_cast<double>(passengers)) * DrawShare(content, fitted);
 	Air air;
 	if (!(daily > 0.0))
 		return air;
@@ -80,6 +82,12 @@ Air AirOf(const entt::registry &registry, const Content::ContentSet &content, en
 	return AirOf(
 	    content, *pHull,
 	    pSystems ? std::span<const Fitting>{pSystems->fitted} : std::span<const Fitting>{},
-	    *pLifeSupport);
+	    *pLifeSupport, PassengersAboard(registry, ship));
+}
+
+
+int PeopleAboard(const entt::registry &registry, const Content::ShipClassSpec &hull, entt::entity ship)
+{
+	return hull.occupants.value_or(0) + static_cast<int>(PassengersAboard(registry, ship));
 }
 } // namespace Manifest::World

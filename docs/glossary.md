@@ -679,6 +679,11 @@ authors (`data/docks/pads`), eleven of them from shuttle to titan
 ([D-058](decision-ledger.md#d-058)). A hull lands on the smallest class it fits, which is also its
 [fee class](#fee-class). See [stations](stations.md).
 
+### Party
+
+People who want to go from one station to another together, and pay a ship to take them (`World::Party`). See
+[travel](travel.md#passengers).
+
 ### Payroll
 
 An [employer](#employer)'s payment of the wages its batches have earned, on each economic turn's

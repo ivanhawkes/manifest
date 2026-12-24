@@ -96,6 +96,7 @@ Snapshot Observe(
 			const auto *pArrears = registry.try_get<World::Arrears>(entity);
 			const auto *pCruising = registry.try_get<Space::Cruising>(entity);
 			const auto *pLane = registry.try_get<Space::OnLane>(entity);
+			const auto *pAboard = registry.try_get<World::Parties>(entity);
 			const World::Cargo &cargo = registry.get<World::Cargo>(entity);
 			owner->ships.push_back(
 			    {identity.id,
@@ -121,7 +122,8 @@ Snapshot Observe(
 			     pCruising ? pCruising->arrivalStep
 			     : pLane   ? pLane->arrivalStep
 			               : 0,
-			     Copied(registry.try_get<World::StandingRoute>(entity))});
+			     Copied(registry.try_get<World::StandingRoute>(entity)),
+			     pAboard ? pAboard->parties : std::vector<World::Party>{}});
 		}
 	}
 	for (const auto &[entity, identity, order] :
@@ -309,6 +311,9 @@ Snapshot Observe(
 		for (const BidView &view : company.bids)
 			bidOn.insert(view.bid.tenderId);
 	snapshot.tendersAt = watched;
+	if (const entt::entity market = identities.Find(World::Kind::Market, watched); market != entt::null)
+		if (const auto *pWaiting = registry.try_get<const World::Parties>(market))
+			snapshot.passengers = pWaiting->parties;
 	for (const auto &[entity, identity, tender] :
 	     registry.view<const World::Identity, const World::Tender>().each())
 	{
@@ -427,8 +432,9 @@ void TripQuotes::Add(
 	}
 	const CompanyView &company = snapshot.companies.front();
 	const ShipView &ship = *pShip;
-	Key key{*burn,     ship.shipId,     ship.dockedAt, ship.journey && !ship.journey->Ended(),
-	        ship.fuel, company.credits, ship.cargo,    ship.insurance};
+	Key key{*burn,          ship.shipId,     ship.dockedAt, ship.journey && !ship.journey->Ended(),
+	        ship.fuel,      company.credits, ship.cargo,    ship.insurance,
+	        ship.passengers};
 
 	// A step before the last quote's is another world's, one loaded.
 	const std::uint64_t step = world.Clock().Step();

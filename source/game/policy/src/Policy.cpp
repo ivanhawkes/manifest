@@ -47,6 +47,7 @@
 #include <manifest/world/FromContent.h>
 #include <manifest/world/LifeSupport.h>
 #include <manifest/world/Markets.h>
+#include <manifest/world/Passengers.h>
 #include <manifest/world/Periods.h>
 #include <manifest/world/State.h>
 #include <manifest/world/World.h>
@@ -3154,7 +3155,14 @@ void Register(
 	requests.Register<Set>(
 	    std::string{kSet}, kVersion, Command::ActorKind::Principal,
 	    [&identities](SimWorld &on, const Actor &actor, const Set &set)
-	    { return Sets(on, identities, actor, set); });
+	    {
+		    // Not Sets' to refuse: a deleted player's ship is set flying itself whoever is aboard.
+		    const entt::entity ship = identities.Find(Kind::Ship, set.shipId);
+		    if (set.enabled && ship != entt::null && on.Registry().all_of<World::Parties>(ship) &&
+		        World::Owns(on.Registry(), identities, actor.id, ship))
+			    return Result::OnPolicy;
+		    return Sets(on, identities, actor, set);
+	    });
 	requests.Register<SetRoute>(
 	    std::string{kSetRoute}, kRouteVersion, Command::ActorKind::Principal,
 	    [&identities, &content](SimWorld &on, const Actor &actor, const SetRoute &set)

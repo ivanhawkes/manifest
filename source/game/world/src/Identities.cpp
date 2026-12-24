@@ -20,6 +20,7 @@
 
 #include <manifest/space/StarSystem.h>
 #include <manifest/world/Customs.h>
+#include <manifest/world/Passengers.h>
 
 namespace Manifest::World
 {
@@ -27,9 +28,10 @@ namespace
 {
 // The kinds an ID is issued for; other kinds are named by their owners.
 constexpr std::array kIssuedKinds{
-    Kind::Principal, Kind::Company,    Kind::Organisation, Kind::Ship,    Kind::Order,
-    Kind::Tender,    Kind::Concession, Kind::Extraction,   Kind::Colony,  Kind::Expedition,
-    Kind::Freight,   Kind::Warrant,    Kind::Forward,      Kind::Auction, Kind::Loan};
+    Kind::Principal, Kind::Company,    Kind::Organisation, Kind::Ship,
+    Kind::Order,     Kind::Tender,     Kind::Concession,   Kind::Extraction,
+    Kind::Colony,    Kind::Expedition, Kind::Freight,      Kind::Warrant,
+    Kind::Forward,   Kind::Auction,    Kind::Loan,         Kind::Party};
 
 
 // An issued ID is its kind's registered name and a number. The names are read from the reflection once:
@@ -132,7 +134,8 @@ std::uint64_t Identities::Filled(const Cargo &cargo) const
 std::uint64_t Identities::Laden(const entt::registry &registry, entt::entity ship) const
 {
 	return Filled(registry.get<const Cargo>(ship)) +
-	       Filled({FreightAboard(registry, registry.get<const Identity>(ship).id), {}});
+	       Filled({FreightAboard(registry, registry.get<const Identity>(ship).id), {}}) +
+	       PassengersAboard(registry, ship) * kPassengerTotes * Core::kLitresPerTote;
 }
 
 
@@ -289,6 +292,32 @@ std::any Identities::Prepare(
 		    !pShip || pShip->companyId != booking.companyId ||
 		    !index.contains({Kind::Market, booking.venueId}))
 			reader.Fail("a booking is no ship's of its company, or at a venue the world does not hold");
+	}
+	std::set<std::uint64_t> rides;
+	for (const auto [entity, parties] : loaded.view<const Parties>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(parties))
+			reader.Fail(*problem);
+		const auto *pIdentity = loaded.try_get<const Identity>(entity);
+		const bool waiting = pIdentity != nullptr && pIdentity->kind == Kind::Market;
+		if (!waiting && !loaded.all_of<Ship>(entity))
+			reader.Fail("passengers are at no venue's market and aboard no ship");
+		for (const Party &party : parties.parties)
+		{
+			const std::uint64_t number = IssuedNumber(Kind::Party, party.partyId).value_or(0);
+			if (number == 0 || number > counters.issued[Kind::Party] || !rides.insert(number).second)
+				reader.Fail(std::format("the party '{}' was never issued, or is twice", party.partyId));
+			if (!index.contains({Kind::HouseholdAccount, party.regionId}) ||
+			    !index.contains({Kind::Market, party.originId}) ||
+			    !index.contains({Kind::Market, party.destinationId}) ||
+			    (waiting && party.originId != pIdentity->id))
+				reader.Fail(
+				    std::format(
+				        "the party '{}' is of a region or for a venue the world does not hold, or "
+				        "waits "
+				        "elsewhere than where it leaves",
+				        party.partyId));
+		}
 	}
 	for (const auto [entity, terms] : loaded.view<const Terms>().each())
 	{

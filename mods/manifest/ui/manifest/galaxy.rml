@@ -49,7 +49,7 @@
 			<div data-for="group : galaxy.groups"><div class="around">
 				<h3><span data-if="group.planet != ''">{{group.planet | name}}</span><span data-if="group.planet == ''">[[manifest.travel.openSpace]]</span></h3>
 				<div data-for="route : group.venues"><button class="stop" data-attr-id="'station-' + route.venueId" data-class-selected="route.venueId == galaxy.venueId" data-class-refused="route.refusal != ''" data-event-click="choosePlace(route.venueId)">
-					<span class="time"><span data-if="route.hours > 0 &amp;&amp; route.hours &lt; 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></span>{{route.venueId | name}}
+					<span class="time"><span data-if="route.hours > 0 &amp;&amp; route.hours &lt; 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></span>{{route.venueId | name}}<span class="riders" data-if="route.passengers > 0"> [[manifest.passengers.here]]</span>
 				</button></div>
 			</div></div>
 			<div data-for="route : galaxy.journey"><div id="galaxy-journey">
@@ -58,6 +58,7 @@
 				<p id="galaxy-short" class="warning" data-if="route.airShort">[[manifest.galaxy.airShort]]</p>
 				<p id="galaxy-contraband" class="warning" data-if="route.contraband.size > 0">[[manifest.customs.contraband]]<span data-for="lot, j : route.contraband"><span data-if="j > 0">,</span> {{lot.totes}} [[manifest.totes]] {{lot.itemId | name}}</span>. [[manifest.customs.risk]]</p>
 				<p id="galaxy-bans" class="muted" data-if="route.banned.size > 0">[[manifest.customs.bannedThere]]<span data-for="itemId, j : route.banned"><span data-if="j > 0">,</span> {{itemId | name}}</span></p>
+				<p id="galaxy-riders" class="riders" data-if="route.passengers > 0">[[manifest.passengers.going]]</p>
 				<div class="fact" data-if="route.hours > 0"><span class="figure" id="galaxy-time"><span data-if="route.hours &lt; 48">[[manifest.travel.hours]]</span><span data-if="route.hours >= 48">[[manifest.travel.days]]</span></span>[[manifest.travel.time]]</div>
 				<div class="fact" data-if="route.fuelPercent > 0" data-class-warning="route.fuelPercent > 100"><span class="figure" id="galaxy-fuel">{{route.fuelPercent}}%</span>[[manifest.travel.fuel]]</div>
 				<div class="fact" data-if="route.hours > 0"><span class="figure" id="galaxy-charges">{{route.charges | thousands}}</span>[[manifest.travel.charges]]</div>

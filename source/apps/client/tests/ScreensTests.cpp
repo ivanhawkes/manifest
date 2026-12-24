@@ -43,6 +43,7 @@
 #include <manifest/client/ServerPicker.h>
 #include <manifest/company/Company.h>
 #include <manifest/host/Start.h>
+#include <manifest/space/Cruise.h>
 #include <manifest/world/State.h>
 
 #include "ClientGame.h"
@@ -971,6 +972,103 @@ TEST_CASE("The frontier, expeditions, tender, public-port and tank screens act a
 // The freight screen over the trading world: another company's open post at the docked venue, bid on
 // and awarded, collected by the carrier's ship, and one's own post cancelled, every state in each
 // language.
+// The done-when of L121 through the screens: someone taken at one station, flown to another, and their
+// fare paid, each screen saying so.
+TEST_CASE("The freight screen takes passengers, and the ship's other screens say where they go")
+{
+	namespace World = Manifest::World;
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Sim::SimWorld &world = session->World();
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(world);
+	const auto redraw = [&]
+	{
+		world.Step();
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	REQUIRE(game.Press("provision"));
+	redraw();
+	const auto &view = game.Model()->View();
+	game.Show(ClientGame::kFreight);
+	redraw();
+	redraw();
+	const Jettison::Ui::DocumentHandle freight = game.Document(ClientGame::kFreight);
+	CHECK(ui.ElementText(freight, "nobody-waiting").find("Nobody is waiting") != std::string::npos);
+
+	// Fixture bootstrap: two people waiting, and a ship whose journeys take minutes.
+	entt::registry &registry = world.Registry();
+	World::Identities &identities = Manifest::Host::HostedServices(*session).identities;
+	registry
+	    .get<Manifest::Space::CruiseDrive>(
+	        identities.Require(World::Kind::Ship, view.ships.front().shipId))
+	    .profile.reset();
+	constexpr std::uint64_t kDay = std::uint64_t{60} * 60 * 60 * 24;
+	registry.get_or_emplace<World::Parties>(identities.Require(World::Kind::Market, "VenueKaupangr"))
+	    .parties.push_back(
+	        {identities.MustIssue(World::Kind::Party), "RegionPhestosHighlands", "VenueKaupangr",
+	         "VenueBreidablik", 2, 2'000, 2 * kDay, 3 * kDay});
+	redraw();
+	redraw();
+	CHECK(ui.ElementText(freight, "waiting-to-0") == "Breidablik");
+	CHECK(ui.ElementText(freight, "waiting-people-0") == "2");
+	CHECK(ui.ElementText(freight, "waiting-fare-0") == "2,000");
+	CHECK(ui.ElementText(freight, "waiting-hours-0") == "48 hours");
+	CHECK(ui.ElementText(freight, "waiting-due-0") == "day 4, " + std::string{"0:00"});
+	REQUIRE(game.Press("board-0"));
+	redraw();
+	redraw();
+	CHECK(ui.ElementText(freight, "status") == "Done.");
+	CHECK(ui.ElementText(freight, "aboard-to-0") == "Breidablik");
+	CHECK(ui.ElementText(freight, "aboard-fare-0") == "2,000");
+
+	// The travel screen names them, and the station they want.
+	game.Show(ClientGame::kTravel);
+	for (int at = 0; at < 90; ++at)
+		redraw();
+	const Jettison::Ui::DocumentHandle travel = game.Document(ClientGame::kTravel);
+	CHECK(ui.ElementText(travel, "riding-0").find("Passengers for Breidablik: 2") == 0);
+	std::string place;
+	for (std::size_t group = 0; group < view.routes.size(); ++group)
+		for (std::size_t at = 0; at < view.routes[group].venues.size(); ++at)
+			if (view.routes[group].venues[at].venueId == "VenueBreidablik")
+				place = std::format("{}-{}", group, at);
+	REQUIRE_FALSE(place.empty());
+	CHECK(ui.ElementText(travel, "riders-" + place).find("(passengers: 2)") != std::string::npos);
+	for (const std::string_view language : {"fr", "de", "ja", "en"})
+	{
+		ui.SetLanguage(language);
+		for (const std::string_view screen :
+		     {ClientGame::kFreight, ClientGame::kFleet, ClientGame::kGalaxy, ClientGame::kTravel})
+		{
+			CAPTURE(screen);
+			game.Show(screen);
+			redraw();
+			redraw();
+			CheckNamed(ui);
+		}
+	}
+
+	// There, they have left, and the screen says what they paid.
+	REQUIRE(game.Press("travel-" + place));
+	for (int step = 0; step < 60 * 60 * 60 && view.ships.front().alighted == 0; ++step)
+	{
+		world.Step();
+		game.Model()->Refresh();
+	}
+	redraw();
+	CHECK(ui.ElementText(travel, "alighted-" + view.ships.front().shipId)
+	          .ends_with("Passengers who left the ship at Breidablik: 2. They paid 2,000 credits."));
+	CHECK(ui.Problems() == 0);
+}
+
+
 TEST_CASE("The freight screen shows the contracts, bids on one, collects it, and cancels one's own")
 {
 	const std::unique_ptr<Jettison::Host::Session> session =

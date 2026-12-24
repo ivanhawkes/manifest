@@ -28,6 +28,8 @@ int PointsFor(const Content::SocialTuning &tuning, Conduct conduct)
 		case Conduct::LoanDefaulted: return tuning.loanDefaulted;
 		case Conduct::LoanRepaid: return tuning.loanRepaid;
 		case Conduct::Override: return tuning.override;
+		case Conduct::PassengersFailed: return tuning.passengersFailed;
+		case Conduct::PassengersBrought: return tuning.passengersBrought;
 	}
 	return 0;
 }
@@ -118,6 +120,8 @@ void RegisterSocialTypes()
 	    .Value<Conduct::LoanDefaulted>("LoanDefaulted")
 	    .Value<Conduct::LoanRepaid>("LoanRepaid")
 	    .Value<Conduct::Override>("Override")
+	    .Value<Conduct::PassengersFailed>("PassengersFailed")
+	    .Value<Conduct::PassengersBrought>("PassengersBrought")
 	    .ExpectCount(kConductCount);
 	RegisterType<Mark>("Manifest.World.Mark")
 	    .Field<&Mark::conduct>("conduct", kSaved)

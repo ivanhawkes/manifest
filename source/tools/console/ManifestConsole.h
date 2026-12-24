@@ -149,7 +149,7 @@ class ManifestConsole
 	std::string CommandObserve(Arguments arguments);
 
 	// What is listed at a venue: its tenders, its freight contracts, its warehouse receipts or forward
-	// contracts offered, its auctions or its loans asked for.
+	// contracts offered, its auctions, its loans asked for or the passengers waiting.
 	enum class Listing
 	{
 		Tenders,
@@ -157,7 +157,8 @@ class ManifestConsole
 		Receipts,
 		Forwards,
 		Auctions,
-		Loans
+		Loans,
+		Passengers
 	};
 
 	std::string CommandTenders(const std::string &venueId, Listing listing = Listing::Tenders);
@@ -209,6 +210,8 @@ class ManifestConsole
 	std::string CommandTender(Arguments arguments);
 
 	std::string CommandFreight(Arguments arguments);
+
+	std::string CommandPassengers(Arguments arguments);
 
 	std::string CommandReceipt(Arguments arguments);
 
@@ -361,6 +364,7 @@ class ManifestConsole
 	std::string m_watched;
 	bool m_tendersAwaited{false};
 	bool m_freightAwaited{false};
+	bool m_passengersAwaited{false};
 	bool m_receiptsAwaited{false};
 	bool m_forwardsAwaited{false};
 	bool m_auctionsAwaited{false};

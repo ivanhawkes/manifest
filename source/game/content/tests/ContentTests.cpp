@@ -685,6 +685,15 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\nrescue: {dockingFees: 0}\n", "rescue needs dockingFees in [1, 1000000]");
 	CheckRefused(balance, "version: 1\nrescue: {accelerationMilliG: 99}\n", "in [100, 1000]");
+	CheckRefused(
+	    balance, "version: 1\npassengers: {mostWaiting: 0}\n",
+	    "passengers needs mostWaiting in [1, 32]");
+	CheckRefused(
+	    balance, "version: 1\npassengers: {beyondWeight: -1}\n", "and each weight in [0, 1000000]");
+	CheckRefused(
+	    balance, "version: 1\npassengers: {farePerPerson: 0}\n", "farePerPerson in [1, 1000000]");
+	CheckRefused(
+	    balance, "version: 1\nsocial: {passengersBrought: -1}\n", "needs each bad mark in [-most, 0]");
 	CheckRefused(balance, "version: 1\nrescue: {airDays: 0}\n", "airDays above 0 and at most 365");
 	CheckRefused(
 	    balance, "version: 1\neconomy: {wageTax: {surplusBps: 9999}}\n",

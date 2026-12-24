@@ -568,6 +568,7 @@ void ShowYard(
 		refuse(row, !sold, "hull");
 		refuse(row, company.ships.size() < 2, "last");
 		refuse(row, !ship.cargo.empty(), "cargo");
+		refuse(row, !ship.passengers.empty(), "passengers");
 		refuse(row, ship.owed > 0 || ship.repairs > 0, "debt");
 		refuse(row, ship.booking && ship.booking->Open(), "booked");
 		refuse(

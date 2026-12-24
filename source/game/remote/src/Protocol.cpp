@@ -44,7 +44,8 @@ void RegisterTypes()
 		    .Field<&Query::ShipView::insurance>("insurance", kSaved)
 		    .Field<&Query::ShipView::nameLocked>("nameLocked", kSaved)
 		    .Field<&Query::ShipView::legEnds>("legEnds", kSaved)
-		    .Field<&Query::ShipView::route>("route", kSaved);
+		    .Field<&Query::ShipView::route>("route", kSaved)
+		    .Field<&Query::ShipView::passengers>("passengers", kSaved);
 		RegisterType<Query::OrderView>("Manifest.Query.OrderView")
 		    .Field<&Query::OrderView::orderId>("orderId", kSaved)
 		    .Field<&Query::OrderView::order>("order", kSaved);
@@ -198,6 +199,7 @@ void RegisterTypes()
 		    .Field<&Query::Snapshot::forwards>("forwards", kSaved)
 		    .Field<&Query::Snapshot::auctions>("auctions", kSaved)
 		    .Field<&Query::Snapshot::loans>("loans", kSaved)
+		    .Field<&Query::Snapshot::passengers>("passengers", kSaved)
 		    .Field<&Query::Snapshot::regions>("regions", kSaved)
 		    .Field<&Query::Snapshot::gates>("gates", kSaved)
 		    .Field<&Query::Snapshot::operated>("operated", kSaved)

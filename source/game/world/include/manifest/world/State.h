@@ -78,12 +78,15 @@ enum class Kind
 	// A loan against a warehouse receipt (L22), by its issued ID.
 	Loan,
 	// The cargo insurer's account (L23), kInsurerId, in a scenario with raids alone.
-	InsurerAccount
+	InsurerAccount,
+	// A party of passengers' ID (L121), issued with no entity of its own: it is on the market or the
+	// ship it is at (World::Parties).
+	Party
 };
 
 // Each enumeration's count, raised with each enumerator added: its registration refuses fewer names
 // (Reflect's ExpectCount).
-inline constexpr std::size_t kKindCount = 32;
+inline constexpr std::size_t kKindCount = 33;
 
 // The account of an owner of goods: a Company's, a Broker's, an Employer's or a Household's.
 Kind AccountOf(Kind owner);
@@ -614,6 +617,10 @@ struct Journey
 	// What its company pays as it docks for being rescued out of air (D-209), whole credits, above 0
 	// for a tow alone: a tug's journey, whose station is the nearest and whose drive is the tug's.
 	std::int64_t rescueFee{0};
+
+	// The passengers who have left the ship where it docked (L121), and what they paid, whole credits.
+	std::uint32_t alighted{0};
+	std::int64_t fares{0};
 
 	bool operator==(const Journey &) const = default;
 

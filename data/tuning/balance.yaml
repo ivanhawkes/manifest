@@ -503,6 +503,33 @@ social:
   loanDefaulted: -50
   loanRepaid: 10
   override: -40
+  passengersFailed: -20
+  passengersBrought: 10
+
+# Passengers who pay a fare (L121, D-218), all best guesses. A station has four parties at most, a new one about
+# twice a day, each waiting two days for a ship: a list read at a glance, whenever a player looks in. Of a compact's
+# eight berths a party takes one to six, half of them one or two. Two in three go to the other planets of their star
+# system, a quarter about their own, one in twelve past a gate, where a station has all three to go to.
+# A person pays 250 credits and 4 for each hour of the way at one g: some 250 about a planet and 700 between two, so
+# a compact with two parties aboard, five people, takes about 3,500 from one planet to another. Nobody goes whose fare
+# is past half a percent of what their region's people hold.
+# They want to be there a day and twice the way after they would have given up waiting, so even the last hour's taker
+# has time to dawdle, and pay less each hour past that, nothing after two days.
+passengers:
+  mostWaiting: 4
+  hoursBetween: 12
+  waitHours: 48
+  sizes: [30, 30, 15, 15, 5, 5]
+  planetWeight: 3
+  systemWeight: 8
+  beyondWeight: 1
+  farePerPerson: 250
+  farePerHour: 4
+  householdBps: 50
+  dueHours: 24
+  dueTimes: 2
+  lateHours: 48
+  airSpareDays: 1
 
 market:
   # What a venue takes from each side of a fill, in basis points of its gross (D-083).

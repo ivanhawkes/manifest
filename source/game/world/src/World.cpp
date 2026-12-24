@@ -15,6 +15,7 @@
 #include <jettison/core/Assert.h>
 
 #include <manifest/world/Customs.h>
+#include <manifest/world/Passengers.h>
 
 namespace Manifest::World
 {
@@ -107,6 +108,7 @@ Identities &RegisterWorld(Jettison::Sim::SimWorld &world)
 	world.RegisterComponent<Bans>();
 	world.RegisterComponent<StandingRoute>();
 	world.RegisterComponent<Scouted>();
+	world.RegisterComponent<Parties>();
 	auto identities = std::make_unique<Identities>();
 	Identities &added = *identities;
 	world.AddService("Manifest.Identities", std::move(identities));

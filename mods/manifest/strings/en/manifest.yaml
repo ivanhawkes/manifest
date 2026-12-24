@@ -818,7 +818,7 @@ manifest:
     bid: "Bid"
     replaceBid: "Replace the bid"
   freight:
-    title: "Freight"
+    title: "Freight and passengers"
     intro: "Goods carried for pay. A company posts totes it holds at the venue where its ship is docked for carriage to another venue, and the lowest sealed fee wins at the bids' close. The carrier collects the goods from its ship docked at the origin and delivers them docked at the destination, paid for each tote delivered; a contract left short at its delivery close is in default and its bond forfeit."
     none: "No freight contract is open here, and none is yours."
     item: "Item"
@@ -976,7 +976,7 @@ manifest:
     AlreadyLicensed: "Your company holds that licence already."
     AlreadyClaimed: "You have claimed that already."
     InService: "The ship is being serviced."
-    Encumbered: "The ship still has something of its own to settle: cargo, a debt, a booking, a freight contract or an insurance claim."
+    Encumbered: "The ship still has something of its own to settle: cargo, passengers, a debt, a booking, a freight contract or an insurance claim."
     NameNotAllowed: "That name is not allowed here. Please choose another."
     NameLocked: "An administrator has named this ship, so only an administrator can rename it."
     NotBannable: "No government may ban that good: people or ships depend on it, or it is licensed already."

@@ -68,6 +68,8 @@ void RegisterTypes()
 		    .Value<Result::NameNotAllowed>("NameNotAllowed")
 		    .Value<Result::NameLocked>("NameLocked")
 		    .Value<Result::NotBannable>("NotBannable")
+		    .Value<Result::OnPolicy>("OnPolicy")
+		    .Value<Result::InsufficientAir>("InsufficientAir")
 		    .ExpectCount(static_cast<std::size_t>(Result::Count));
 		RegisterEnum<ActorKind>("Manifest.Command.ActorKind")
 		    .Value<ActorKind::Principal>("Principal")

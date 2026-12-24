@@ -474,7 +474,8 @@ moving people back and forth from planets, short trips between planets, cruising
 amounts of contraband without being easy to detect, exploration on a budget."
 
 It has one occupant, a cabin like a modern truck's sleeper cab, and at most 32 [totes](glossary.md#tote) (4 m³), a defining
-limit: it has no slot for cargo holds. A passenger is four totes, so it carries eight. Its dock hull is 6 x 4 x 1.8 m, a
+limit: it has no slot for cargo holds. A passenger is four totes, so it carries eight; they
+[pay a fare](travel.md#passengers). Its dock hull is 6 x 4 x 1.8 m, a
 shuttle's, so it takes the smallest pad and pays the least docking fee, 60 credits to the starter's 100.
 
 | | Compact | Starter |
@@ -495,9 +496,7 @@ stretches both. Every number is a best guess, for later balance.
 
 A company flies it in the client once the player [chooses it](client.md#the-fleet-screen).
 
-**Not built:** people who want a ride and pay for it
-([L121](kanban/01-to-do/ships-and-drives/p9-ft-l121-passengers-who-pay-a-fare.md)); passengers today are a good, bought and
-sold. It has no model of its own, and is drawn as any hull without one is.
+**Not built:** it has no model of its own, and is drawn as any hull without one is.
 
 ## Decisions
 

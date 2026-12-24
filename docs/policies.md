@@ -438,7 +438,8 @@ CHECK(hosted.SetPolicy(kAda, {"Ship9", true, 0, 0}) == Result::UnknownTarget);  
 CHECK(hosted.SetPolicy(kAda, {"Ship1", true, -1, 0}) == Result::InvalidQuantity); // target below 0
 ```
 
-A refused `Set` writes nothing.
+A ship with [passengers](travel.md#passengers) aboard is not set to run (`OnPolicy`); turned off, it is as ever. A refused
+`Set` writes nothing.
 
 ### Setting a route
 
@@ -497,6 +498,7 @@ free for a player, or validation refuses the scenario ([content](content.md)).
   ([travel](travel.md#limits-and-open-work)).
 - The estimate takes the hold's room and the pellets aboard as they are now for every leg of a
   route, not as an earlier leg's refuel leaves them (a `shortcut:` in `Policy.cpp`).
+- No policy carries [passengers](travel.md#passengers).
 - The shipped scenarios start with no NPC traders.
 
 ## Decisions

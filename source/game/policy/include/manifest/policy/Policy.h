@@ -26,7 +26,8 @@ namespace Manifest::Policy
 // default, for none (L02); and, from whether its owner is the world's own (World::Principal's npc),
 // whether it is one of the world's own traders (World::Policy's worldTrader, L76). Refused, writing
 // nothing, for a ship the world does not have (UnknownTarget), one of another company (NotAuthorised),
-// and a target, an allowance or an influence below 0 or a thrust past World::kFullThrustBps
+// one enabled with passengers aboard, whom a job would never bring anywhere (OnPolicy, L121), and a
+// target, an allowance or an influence below 0 or a thrust past World::kFullThrustBps
 // (InvalidQuantity). Whether the job may scout a market when it has long found no trade (L46), false by
 // default.
 struct Set

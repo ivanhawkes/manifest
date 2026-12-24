@@ -88,7 +88,7 @@ compares neither.
 
 ### Kinds and their IDs
 
-The 24 kinds, and where each ID comes from:
+The kinds, and where each ID comes from:
 
 | Kind | ID | Made by |
 | --- | --- | --- |
@@ -106,6 +106,7 @@ The 24 kinds, and where each ID comes from:
 | `Extraction` | issued `Extraction<n>` | starting an extraction project |
 | `Colony` | issued `Colony<n>` | starting a company's colony ([economy](economy.md#a-companys-colony)) |
 | `Expedition` | issued `Expedition<n>` | funding a stargate expedition ([space plan](space-plan.md#settled-rules-l09)) |
+| `Party` | issued `Party<n>`, kept in the `Parties` on its station's market or its ship: no entity of its own | a station listing [people who want a ride](travel.md#passengers) |
 | `Clock` | `Running` (`World::kRunningClockId`), one | the first running-time observation |
 
 `Identities::Issue` counts each issued kind up from 1, skips an ID the kind already holds, and never
@@ -138,10 +139,10 @@ entity that carries them (`source/game/world/include/manifest/world/State.h`):
 | the running clock | `RunningClock` | the milliseconds the server has run the world | [persistence](persistence.md#the-running-clock) |
 | a gate | `GateFare` | its name, operator and kind, its fare scale and the company that owns it | [travel](travel.md#gate-fares) |
 | an account | `Account` | whole credits | this document |
-| a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Insurance`, `Systems`, `Arrears`, `Policy`, `Job`, `StandingRoute`, `HelmLease`, `Damage`, `Booking` | hull and dock; journey leg, the fuel it paid, an override's fine, its docking fee and whether it is paid, and the gates of the route it was admitted on; lots and opened totes; tanks, cartridges, connection and a tank exchange's end; fuel; the refuel choice; systems bought; berth debt; standing policy and job; its standing route and where it is on it; the step its player's helm is left at; the repair bill not yet docked; its latest booking at a private venue, its price, windows, cap and what it took | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
+| a ship | `Ship`, `Journey`, `Cargo`, `LifeSupport`, `Fuel`, `Refuel`, `Insurance`, `Systems`, `Arrears`, `Policy`, `Job`, `StandingRoute`, `HelmLease`, `Damage`, `Booking`, `Parties` | hull and dock; journey leg, the fuel it paid, an override's fine, its docking fee and whether it is paid, and the gates of the route it was admitted on; lots and opened totes; tanks, cartridges, connection and a tank exchange's end; fuel; the refuel choice; systems bought; berth debt; standing policy and job; its standing route and where it is on it; the step its player's helm is left at; the repair bill not yet docked; its latest booking at a private venue, its price, windows, cap and what it took | [companies](companies.md), [travel](travel.md), [stations](stations.md), [policies](policies.md) |
 | a broker | `Broker`, `Stock` | the venue's operator; the broker's goods | [trading](trading.md) |
 | an employer, a household | `Stock`, `Production`, `Pantry` | goods; batches under way and the tax carry; opened totes, unmet needs and pressure | [economy](economy.md) |
-| a market | `Sales`, `Fees`, `Pricing`, `Terms`, `Construction`, `Operation`, `Stock` | ships' recent trades and last sales; posted charges; the fee level; a private venue's booking terms, once its owner sets them; a port site's construction, and the goods delivered to it while they are gathered; a public port's operation, its contract and its operating tender's bids | [trading](trading.md), [stations](stations.md) |
+| a market | `Sales`, `Fees`, `Pricing`, `Terms`, `Construction`, `Operation`, `Stock`, `Parties` | ships' recent trades and last sales; posted charges; the fee level; a private venue's booking terms, once its owner sets them; a port site's construction, and the goods delivered to it while they are gathered; a public port's operation, its contract and its operating tender's bids | [trading](trading.md), [stations](stations.md) |
 | the published reports, one entity of no ID ([D-131](decision-ledger.md#d-131)) | `Reports` | every market's report as published, those waiting out the delay and the older ones, and the steps a sales window spans | [trading](trading.md) |
 | an order | `Order` | its terms, what remains, its escrow, its expiry and the request that placed it | [trading](trading.md) |
 | a warehouse receipt | `Warrant` | its holder, venue, item, totes and asking price | [trading](trading.md#warehouse-receipts) |
@@ -218,6 +219,7 @@ holding, finite and not below 0), and the cross-entity rules include:
 - a region works at most one project at a time, and each project has its `Stock` and its region;
 - an open tender's account holds its budget, an awarded one's holds its total less what it has paid,
   and its bond is in its `BondAccount`; a bid is on an open tender, within its budget;
+- a party of passengers is in one place, its ID one issued, its region and stations the world's;
 - a market report is of a venue the world holds.
 
 The rules that need content are given to `Identities` by the modules that own them, at

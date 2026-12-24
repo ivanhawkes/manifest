@@ -1,0 +1,44 @@
+version: 1
+# The words for passengers in German, over the base's English (strings/en/passengers.yaml).
+manifest:
+  social:
+    mark:
+      PassengersFailed: "Passagiere aus {0} nicht ans Ziel gebracht"
+      PassengersBrought: "Passagiere aus {0} rechtzeitig ans Ziel gebracht"
+  result:
+    OnPolicy: "Ein Schiff mit Autopilot befördert keine Passagiere. Schalte seinen Autopiloten aus, um welche mitzunehmen, oder setze sie ab, um ihn einzuschalten."
+    InsufficientAir: "Die Luft an Bord reicht nicht, um alle ans Ziel zu bringen."
+  trees:
+    yard:
+      refused:
+        passengers: "Es hat Passagiere an Bord."
+  fleet:
+    needs:
+      passengers: "Passagiere bald fällig"
+  freight:
+    contracts: "Frachtverträge"
+  passengers:
+    title: "Passagiere"
+    intro: "Leute, die zu einer anderen Station wollen und bei der Ankunft zahlen. Das erste Schiff, das sie mitnimmt, hat sie. Sie brauchen Platz im Laderaum und atmen die Luft des Schiffs. Kommen sie zu spät an, zahlen sie mit jeder Stunde weniger und schließlich nichts mehr. Setzt du sie woanders ab, zahlen sie nichts, und es kostet dich Sozialpunkte. Ein Schiff mit Autopilot nimmt niemanden mit."
+    aboard: "An Bord"
+    waiting: "Warten hier"
+    none: "Im Moment wartet hier niemand auf eine Mitfahrt. Sieh in etwa einer Stunde wieder nach."
+    notDocked: "Docke dein Schiff an einer Station an, um zu sehen, wer von dort mitfliegen will."
+    to: "Nach"
+    people: "Personen"
+    room: "Platz"
+    fare: "Fahrpreis"
+    fareNow: "Fahrpreis jetzt"
+    waits: "Warten noch"
+    due: "Ankunft bis"
+    hours: "{{ride.hoursLeft}} Stunden"
+    by: "Tag {{ride.dueDay}}, {{ride.dueMinutes | time}}"
+    late: "verspätet"
+    board: "Mitnehmen"
+    putOff: "Hier absetzen"
+
+    # Beside the ship and its routes, on the travel, fleet and galaxy screens.
+    alighted: "Passagiere, die an {{ship.dockedAt | name}} ausgestiegen sind: {{ship.alighted}}. Sie haben {{ship.fares | thousands}} Credits bezahlt."
+    bound: "Passagiere nach {{ride.destinationId | name}}: {{ride.people}}, bis Tag {{ride.dueDay}}, {{ride.dueMinutes | time}}"
+    here: "(Passagiere: {{route.passengers}})"
+    going: "Passagiere an Bord, die dorthin wollen: {{route.passengers}}"

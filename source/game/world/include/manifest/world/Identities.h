@@ -79,10 +79,11 @@ class Identities final : public Jettison::Sim::WorldService
 	entt::entity Find(Kind kind, std::string_view id) const;
 
 	// An ID for a new Principal, Company, Organisation, Ship, Order, Tender, Concession, Extraction,
-	// Colony, Expedition, Freight, Warrant, Forward, Auction or Loan, "<Kind>n" with n counting from 1,
-	// skipping any the kind already has, and never handed out twice, across saves. The number is spent
-	// here, so a caller checks everything that could reject the action first. None once the kind's
-	// counter is exhausted. A kind that is not issued (a region, an account) is a programming error.
+	// Colony, Expedition, Freight, Warrant, Forward, Auction, Loan or Party, "<Kind>n" with n counting
+	// from 1, skipping any the kind already has, and never handed out twice, across saves. The number
+	// is spent here, so a caller checks everything that could reject the action first. None once the
+	// kind's counter is exhausted. A kind that is not issued (a region, an account) is a programming
+	// error.
 	std::optional<std::string> Issue(Kind kind);
 
 	// Find, for an entity the world must hold: a miss is a programming error.
@@ -147,8 +148,8 @@ class Identities final : public Jettison::Sim::WorldService
 		return m_litres ? m_litres(itemId) : Core::kLitresPerTote;
 	}
 
-	// The litres the cargo fills, each opened tote a whole one; all a ship carries, its company's cargo
-	// and the freight it is chartered for; and what is left of its hold.
+	// The litres the cargo fills, each opened tote a whole one; all a ship carries, its company's
+	// cargo, the freight it is chartered for and its passengers; and what is left of its hold.
 	std::uint64_t Filled(const Cargo &cargo) const;
 	std::uint64_t Laden(const entt::registry &registry, entt::entity ship) const;
 	std::uint64_t FreeLitres(const entt::registry &registry, entt::entity ship) const;
@@ -252,8 +253,10 @@ class Identities final : public Jettison::Sim::WorldService
 	// world does not hold, or with other than its margins in its BondAccount (L21); and an Auction that
 	// breaks its rules, naming a company or at a venue the world does not hold, or with other than its
 	// leading bid in its BondAccount (L24); and a Loan that breaks its rules, between companies the
-	// world does not hold, or without the Warrant its borrower pledged (L22). What depends on a
-	// feature's own content, a project's needs, a tote's size and what a company may hold and charge,
+	// world does not hold, or without the Warrant its borrower pledged (L22); and Parties that break
+	// their rules, on no market or ship, waiting elsewhere than their origin, of a region or for a
+	// venue the world does not hold, or of an ID never issued or in two places (L121). What depends on
+	// a feature's own content, a project's needs, a tote's size and what a company may hold and charge,
 	// is that feature's load check (Jettison::Sim::SimWorld::AddLoadCheck), run after this.
 	std::any Prepare(
 	    Jettison::Serialise::BinaryReader &reader, const entt::registry &loaded,
