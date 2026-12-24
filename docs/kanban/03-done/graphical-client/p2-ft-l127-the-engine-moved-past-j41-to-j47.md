@@ -31,7 +31,8 @@ the display settings (J127) that [L123](../../01-to-do/graphical-client/p0-ft-l1
 - **The simulation is the same.** No pinned hash moved. On `d066a9f5`, before L39 was merged, 90 of the 124 Debug suites were
   run and passed, every hash the `sim`, `travel`, `space` and `fixture` suites pin among them; the other 34, mostly the
   expeditions, are the gate's.
-- **Not solved:** `--ray-reflections` crashes lavapipe once a canopy mirrors a station's deck ([the client](../../../client.md)).
+- **Solved since (2026-12-25):** the canopy's glass traces no reflection, so the windscreen is bare, and `--ray-reflections`,
+  which crashed lavapipe once a canopy mirrored a station's deck, runs there ([the client](../../../client.md)).
   The driver calls a texture with the sampler's handle missing for one of the pixels it draws together. The card draws it.
 
 **Settled:** the floodlights and the landing light ask for no shadows by rays, as before, and no sound is played yet

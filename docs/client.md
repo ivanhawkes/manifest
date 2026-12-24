@@ -285,12 +285,12 @@ three screens' frames end about 4% of the frame's height above its foot at 1080p
 helm is taken, and *Back* or the HUD's button shows and hides it. The proxies are taken away when
 the helm is left. The scene has a sun and a sky, since the stations are far from its lamp.
 
-*By rays.* On a graphics card with ray queries the sun's shadows, the ambient occlusion and what the canopies, the lit
-windows and the cabin's screens mirror are traced, as [Jettison](../../jettison/docs/rendering.md#ray-tracing) has them by
+*By rays.* On a graphics card with ray queries the sun's shadows, the ambient occlusion and what the lit windows and the
+cabin's screens mirror are traced, as [Jettison](../../jettison/docs/rendering.md#ray-tracing) has them by
 default; `--no-ray-shadows`, `--no-ray-occlusion` and `--no-ray-reflections` turn each off for a run, and
 `setting render.rayTracing false` in the console turns all of them off at once and keeps it, for a weak card. On a CPU
-device they are off; asked for there, `--ray-reflections` with `--ray-shadows` crashes lavapipe (Mesa 26.2.5) in
-`glass_rays.frag` once a canopy mirrors a station's deck, where a GeForce RTX 5060 Ti draws the same frames.
+device they are off unless asked for. A canopy's glass keeps the sky's reflection and traces none (`reflectionRoughness` 0):
+from the seat it mirrored the lit screens, upside down, and the sunlit dash across the view ahead.
 
 *Stations.* `StationView` builds a station from its layout, on its proxy ([D-186](decision-ledger.md#d-186)). Everything on it
 is of a size a pilot can learn, so distance, height and closing speed are read off it:

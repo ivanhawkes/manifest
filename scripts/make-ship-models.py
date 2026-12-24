@@ -2015,7 +2015,8 @@ def write_library():
 	for name, (what, colour, metallic, roughness, _, emitted) in MATERIALS.items():
 		if name == GLASS:
 			program = 'glass'
-			values = [('tint', (*GLASS_TINT, 1)), ('surface', (roughness, 0, 0, 0))]
+			# Traced, it would mirror the cabin across the view ahead, its screens upside down: it keeps the sky's.
+			values = [('tint', (*GLASS_TINT, 1)), ('surface', (roughness, 0, 0, 0)), ('reflectionRoughness', (0, 0, 0, 0))]
 		else:
 			program = 'mesh'
 			values = [('baseColor', (*colour, 1)), ('metallicRoughness', (metallic, roughness, 0, 0))]
