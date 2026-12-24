@@ -6,12 +6,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <jettison/sim/SimWorld.h>
 
 #include <manifest/command/Requests.h>
 #include <manifest/content/Content.h>
 #include <manifest/world/Identities.h>
+#include <manifest/world/State.h>
 
 namespace Manifest::Policy
 {
@@ -38,6 +40,24 @@ struct Set
 	std::int64_t influence{0};
 };
 
+// The players' command that fixes their company's ship's standing route (World::StandingRoute, L46),
+// which its job flies while its policy is enabled in place of trades of its own, or with no stops takes
+// it away. A trade under way is dropped, its lot left aboard as any cargo and its contract the
+// company's. A route set again at the same stations goes on where it was; any other starts at its
+// first stop. Refused, writing nothing, for a ship the world does not have, or a stop at a station it
+// does not have or of a good policies do not trade, licensed or not the scenario's (UnknownTarget); a
+// ship of another company (NotAuthorised); a price not above 0 (InvalidPrice); and stops that are one,
+// more than World::kMostRouteStops or all at one station, or a purchase of no totes or more than a
+// warehouse's, or a sale of a number of them (InvalidQuantity).
+struct SetRoute
+{
+	std::string shipId;
+	std::vector<World::RouteStop> stops;
+};
+
+inline constexpr std::string_view kSetRoute = "Manifest.Policy.SetRoute";
+inline constexpr std::uint32_t kRouteVersion = 1;
+
 // The least margin of a bot's ship or an NPC's, by its number, spread evenly from 2% to 12% (D-135): as
 // a market's prices close up, its haulers leave it a few at a time.
 inline constexpr std::uint32_t kBotLeastMarginBps = 200;
@@ -49,7 +69,8 @@ inline constexpr std::string_view kSet = "Manifest.Policy.Set";
 // The host's command by which a deleted player's company passes to the AI (L01, D-148): their
 // principal becomes the world's own (World::Principal's npc), so no client connects as them again;
 // each of their company's ships, in entity order, has its policy enabled as an NPC trader's is, its
-// target and allowance 0, its contracts on and its least margin BotMarginBps's by the NPCs counted;
+// target and allowance 0, its contracts on and its least margin BotMarginBps's by the NPCs counted,
+// and any standing route taken away;
 // and each polity they direct is the AI's, its regions AI-run and for sale. Sent by an administrator;
 // refused for no such principal (UnknownTarget). Retiring one retired already changes nothing.
 struct Retire
@@ -85,7 +106,9 @@ inline constexpr std::uint32_t kVersion = 2;
 // waits (L76, D-129), by its handicap, autopilot.world's for the world's own traders and
 // autopilot.players' for the rest: dockedHours after its ship docks and choosingHours after it sells
 // or delivers, counting the first in its routes' seconds, and it bids on a tender only biddingHours
-// after its publication; and it buys lotShare of the totes that would make the most.
+// after its publication; and it buys lotShare of the totes that would make the most. A ship on a
+// standing route flies that instead of all this, with the same pauses (L46,
+// docs/policies.md).
 inline constexpr std::string_view kSystem = "manifest.policy";
 
 // The system after manifest.berths that seizes cargo for arrears (D-100): as each simulation day's

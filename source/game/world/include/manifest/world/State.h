@@ -1844,6 +1844,35 @@ struct Policy
 	bool operator==(const Policy &) const = default;
 };
 
+// A stop of a standing route: at the venue, a good bought until so many totes of it are aboard, at no
+// more than the price, or all of it aboard sold at no less, its totes then 0. The price is a
+// Core::Decimal's raw microcredits per the item's unit, above 0.
+struct RouteStop
+{
+	std::string venueId;
+	std::string itemId;
+	Side side{Side::Buy};
+	std::uint64_t totes{0};
+	std::int64_t price{0};
+
+	bool operator==(const RouteStop &) const = default;
+};
+
+// A route is short enough to be set and read at a glance: four stations, each selling and buying.
+inline constexpr std::size_t kMostRouteStops = 8;
+
+// A ship's standing route (L46, docs/policies.md, "Standing routes"), none for a ship without one: the
+// stops its job flies round and round, while its policy is enabled, in place of trades of its own; the
+// index of the one it makes for or is at; and how many in a row it has traded nothing at.
+struct StandingRoute
+{
+	std::vector<RouteStop> stops;
+	std::uint32_t next{0};
+	std::uint32_t idle{0};
+
+	bool operator==(const StandingRoute &) const = default;
+};
+
 // Why a player's region's development policy last left one of its head project's inputs untendered.
 enum class DevelopmentWait
 {
@@ -1879,10 +1908,12 @@ enum class Phase
 	Buying,
 	ToDestination,
 	Selling,
-	Blocked
+	Blocked,
+	// Flying with no lot to its destination: its standing route's next stop (L46).
+	ToStop
 };
 
-inline constexpr std::size_t kPhaseCount = 6;
+inline constexpr std::size_t kPhaseCount = 7;
 
 enum class Blockage
 {
@@ -1893,10 +1924,18 @@ enum class Blockage
 	JourneyFailed,
 	// A command of the job's was refused: a journey or goods its company could not pay for, or goods it
 	// could not move.
-	Refused
+	Refused,
+	// What stops a ship on a standing route (L46): no way to a station of it, which is gone, has no pad
+	// for the ship, refuses it or is past a gate it may not take; something aboard contraband there;
+	// and a next leg its fuel, its air or its company's account is short of.
+	NoWay,
+	Contraband,
+	NoFuel,
+	NoAir,
+	NoFunds
 };
 
-inline constexpr std::size_t kBlockageCount = 4;
+inline constexpr std::size_t kBlockageCount = 9;
 
 // A ship's standing job, beside its Policy: what it trades, from where to where, and the lot it
 // carries, its totes, what they cost (their fills' credits, fees included), the charges attributed to
@@ -2068,6 +2107,8 @@ std::optional<std::string> Broken(const Development &development);
 const PaidPrice *Find(const Paid &paid, std::string_view itemId);
 
 std::optional<std::string> Broken(const Policy &policy);
+
+std::optional<std::string> Broken(const StandingRoute &route);
 
 std::optional<std::string> Broken(const Knowledge &knowledge);
 

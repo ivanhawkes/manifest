@@ -695,6 +695,30 @@ manifest:
     thrust: "Thrust, of the cruise: more is faster and burns more fuel"
     chosen: Chosen for each trade
     contracts: Bid on tenders
+    route: "Standing route"
+    routeIntro: "Stops it flies to round and round while it trades on its own, in place of trades it chooses. It buys at most {{screen.stopSharePercent}}% of what a station offers at your price, waits at each dock, and takes no tenders. It passes a stop with nothing at your price, and after a whole round of those it waits a day."
+    noStops: "No route: it chooses its own trades."
+    tooFew: "A route needs at least two stops, at two different stations."
+    buys: "Buy"
+    sells: "Sell"
+    upTo: "up to {{stop.totes | thousands}} totes"
+    allAboard: "all aboard"
+    atMost: "at {{stop.price | decimal(2)}} or less"
+    atLeast: "at {{stop.price | decimal(2)}} or more"
+    addStop: "Add a stop"
+    dropStop: "Remove"
+
+    # What holds the ship at its pad.
+    heldBy:
+      noTrade: "Waiting: it found nothing to trade."
+      journeyFailed: "Waiting: its last journey failed."
+      refused: "Waiting: it could not pay for its journey or its goods, or could not move them."
+      noWay: "Waiting: a station on its route is gone, has no pad for it, refuses it or cannot be reached."
+      contraband: "Waiting: something aboard is contraband at a station on its route."
+      noFuel: "Waiting: it has too little fuel to reach its next stop and go on from there."
+      noAir: "Waiting: its air would not last to its next stop."
+      noFunds: "Waiting: your company cannot pay for the way to its next stop."
+
     "on": "On"
     "off": "Off"
     turn: Change

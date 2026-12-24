@@ -499,6 +499,45 @@ td.setting {
 	width: 420dp;
 }
 
+/* A stop of the autopilot screen's standing route: its number, lit for the one the ship makes for, its
+   station and good beside each other, and its terms under them. */
+.stop {
+	margin-bottom: 10dp;
+}
+
+.stop p {
+	margin: 0 0 4dp 0;
+}
+
+.stop select {
+	margin-right: 8dp;
+}
+
+.stop select, .stop button, .ordinal {
+	vertical-align: middle;
+}
+
+.stop .terms {
+	padding-left: 32dp;
+}
+
+.stop .value {
+	margin-left: 6dp;
+}
+
+.ordinal {
+	display: inline-block;
+	width: 24dp;
+	margin-right: 4dp;
+	text-align: center;
+	border-radius: 4dp;
+}
+
+.ordinal.selected {
+	background-color: #89b4fa; /* Primary, blue */
+	color: #11111b;            /* OnPrimary, crust */
+}
+
 /* The controls screen's table of inputs: the control, its three cells and its button. */
 td.control {
 	width: 215dp;

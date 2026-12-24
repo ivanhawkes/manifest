@@ -166,8 +166,20 @@ std::string Price(std::int64_t raw)
 }
 
 
+std::int64_t ParsePrice(const std::string &text)
+{
+	const std::optional<sim::Decimal> price = sim::Decimal::TryParse(text);
+	if (!price)
+		throw std::runtime_error{std::format("expected a price such as 12.5, got '{}'", text)};
+	return price->Raw();
+}
+
+
 // The most a count argument takes; the world's own rules bound it further.
 constexpr unsigned kMostCount = std::numeric_limits<unsigned>::max();
+
+// A standing route's words at most: the principal, the ship, and five for each stop that buys.
+constexpr std::size_t kMostRouteWords = 2 + (5 * World::kMostRouteStops);
 
 // The most a share of a public port's takings may be, in basis points (World::Operation).
 constexpr unsigned kMostShareBps = 10'000;
@@ -383,6 +395,23 @@ std::string Describe(const World::Policy &policy)
 }
 
 
+std::string Describe(const World::StandingRoute &route)
+{
+	std::string text = "\n    route:";
+	for (std::size_t at = 0; at < route.stops.size(); ++at)
+	{
+		const World::RouteStop &stop = route.stops[at];
+		text += std::format("\n     {} at {}, ", at == route.next ? "->" : "  ", stop.venueId);
+		text +=
+		    stop.side == World::Side::Buy
+		        ? std::format(
+		              "buy {} up to {} totes at {} or less", stop.itemId, stop.totes, Price(stop.price))
+		        : std::format("sell all {} at {} or more", stop.itemId, Price(stop.price));
+	}
+	return text;
+}
+
+
 std::string Describe(const World::Job &job)
 {
 	std::string text = std::format("\n    job: {}", Jettison::Reflect::EnumName(job.phase));
@@ -390,6 +419,8 @@ std::string Describe(const World::Job &job)
 		text += std::format(" on tender {}", job.tenderId);
 	if (!job.itemId.empty())
 		text += std::format(", {} from {} to {}", job.itemId, job.sourceId, job.destinationId);
+	else if (!job.destinationId.empty())
+		text += std::format(", to {}", job.destinationId);
 	if (job.totes > 0)
 		text += std::format(
 		    ", {} totes aboard costing {} with {} in charges, {} of its allowance spent", job.totes,
@@ -703,6 +734,8 @@ std::string Describe(const Query::Snapshot &snapshot, std::string_view as)
 				view << Describe(*ship.policy);
 			if (ship.job)
 				view << Describe(*ship.job);
+			if (ship.route)
+				view << Describe(*ship.route);
 			if (ship.booking)
 				view << Describe(*ship.booking);
 			for (const World::Lot &lot : ship.cargo)
@@ -1049,12 +1082,20 @@ void ManifestConsole::RegisterCommands()
 	RegisterCommand(
 	    "policy",
 	    "policy [principal] <ship> on|off <target> <allowance> [thrust%] [on|off] [margin%] "
-	    "[influence]: queues a player's standing trade policy for their ship: the credits a trade "
-	    "must make above its cost, the credits a sale may lose, the thrust of every leg (0, the "
+	    "[influence]: queues a player's standing trade policy for their ship: the credits a "
+	    "trade must make above its cost, the credits a sale may lose, the thrust of every leg (0, the "
 	    "default, for the job to choose) and whether it bids on tenders (off by default), the least a "
 	    "trade must make of what its lot costs (0 by default), and the credits of influence it may "
 	    "pay on each bid (0, the default, for none); the principal only when not connected",
 	    4, 9, [this](Arguments arguments) { return CommandPolicy(arguments); });
+	RegisterCommand(
+	    "route",
+	    "route [principal] <ship> off|<stops>: queues a player's standing route for their ship, flown "
+	    "round and round while its policy is on, in place of trades of its own, or takes it away; each "
+	    "stop is <venue> buy <item> <totes> <price>, up to so many aboard at that price or less, or "
+	    "<venue> sell <item> <price>, all aboard at that price or more; the principal only when not "
+	    "connected",
+	    2, kMostRouteWords, [this](Arguments arguments) { return CommandRoute(arguments); });
 	RegisterCommand(
 	    "refuel",
 	    "refuel [principal] <ship> on|off: queues whether a journey from a venue first refuels the "
@@ -1764,20 +1805,18 @@ std::string ManifestConsole::CommandTrade(Arguments arguments)
 	    arguments, 1, 4,
 	    m_pRemote ? "trade buy|sell|consign <venue> <item> <totes> <price>"
 	              : "trade buy|sell|consign <principal> <venue> <item> <totes> <price>");
-	const std::optional<sim::Decimal> price = sim::Decimal::TryParse(operands[3]);
-	if (!price)
-		throw std::runtime_error{std::format("expected a price such as 12.5, got '{}'", operands[3])};
+	const std::int64_t price = ParsePrice(operands[3]);
 	const std::uint64_t totes = ParseCount(operands, 2, 0, 1, std::numeric_limits<unsigned>::max());
 	if (consign)
 		return Queue(
 		    arguments, 1, Trade::kConsign, Trade::kVersion,
-		    Encode(Trade::Consign{operands[0], operands[1], totes, price->Raw()}, Trade::kVersion));
+		    Encode(Trade::Consign{operands[0], operands[1], totes, price}, Trade::kVersion));
 	return Queue(
 	    arguments, 1, Trade::kPlace, Trade::kVersion,
 	    Encode(
 	        Trade::Place{
 	            operands[0], operands[1], arguments[0] == "buy" ? World::Side::Buy : World::Side::Sell,
-	            totes, price->Raw()},
+	            totes, price},
 	        Trade::kVersion));
 }
 
@@ -1987,6 +2026,42 @@ std::string ManifestConsole::CommandPolicy(Arguments arguments)
 	            operands[0], policy.enabled, policy.targetProfit, policy.lossAllowance,
 	            policy.thrustBps, policy.contracts, policy.leastMarginBps, policy.influence},
 	        Policy::kVersion));
+}
+
+
+std::string ManifestConsole::CommandRoute(Arguments arguments)
+{
+	const std::size_t first = m_pRemote ? 0 : 1;
+	Policy::SetRoute route;
+	const Arguments operands = arguments.subspan(std::min(first, arguments.size()));
+	const auto word = [&operands](std::size_t at) -> const std::string &
+	{
+		if (at >= operands.size())
+			throw std::runtime_error{"usage: route [principal] <ship> off|<stops>, each stop <venue> "
+			                         "buy <item> <totes> <price> "
+			                         "or <venue> sell <item> <price>"};
+		return operands[at];
+	};
+	route.shipId = word(0);
+	const bool off = word(1) == "off" && operands.size() == 2;
+	for (std::size_t at = off ? 2 : 1; at < operands.size();)
+	{
+		World::RouteStop &stop = route.stops.emplace_back();
+		stop.venueId = word(at++);
+		const std::string &verb = word(at++);
+		if (verb != "buy" && verb != "sell")
+			throw std::runtime_error{std::format("expected buy or sell, got '{}'", verb)};
+		stop.side = verb == "buy" ? World::Side::Buy : World::Side::Sell;
+		stop.itemId = word(at++);
+		if (stop.side == World::Side::Buy)
+		{
+			(void)word(at);
+			stop.totes = ParseCount(operands, at++, 0, 1, kMostCount);
+		}
+		stop.price = ParsePrice(word(at++));
+	}
+	return Queue(
+	    arguments, 0, Policy::kSetRoute, Policy::kRouteVersion, Encode(route, Policy::kRouteVersion));
 }
 
 

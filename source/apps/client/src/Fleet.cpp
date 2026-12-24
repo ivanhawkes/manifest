@@ -67,6 +67,8 @@ FleetScreen MakeFleet(
 		row.hold = ship.hold;
 		row.bookedAt = shown->bookedAt;
 		row.policy = ship.policy && ship.policy->enabled;
+		if (row.policy)
+			row.duty = ship.route ? kOnRoute : kTrading;
 		row.reactionPercent = PercentOf(ship.fuel.reactionMass, ship.fuelTanks.reactionMass);
 		row.pelletsPercent = PercentOf(ship.fuel.pellets, ship.fuelTanks.pellets);
 
@@ -145,6 +147,7 @@ void RegisterFleetTypes()
 	    .Field<&FleetRow::airDays>("airDays", kSaved)
 	    .Field<&FleetRow::bill>("bill", kSaved)
 	    .Field<&FleetRow::policy>("policy", kSaved)
+	    .Field<&FleetRow::duty>("duty", kSaved)
 	    .Field<&FleetRow::bookedAt>("bookedAt", kSaved)
 	    .Field<&FleetRow::freight>("freight", kSaved)
 	    .Field<&FleetRow::needs>("needs", kSaved);

@@ -37,6 +37,7 @@ manifest:
     bill: "À payer"
     policy: "Commerce seul"
     policyOn: "Oui"
+    policyRoute: "Sur une route fixe"
     policyOff: "Non"
     booked: "Réservé à {{ship.bookedAt | name}}"
     freight: "Fret vers {{load.destinationId | name}} : {{load.delivered}} caisses livrées sur {{load.totes}}"

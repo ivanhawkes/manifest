@@ -34,7 +34,7 @@
 				<div class="fact"><span class="figure">{{ship.pelletsPercent}}%</span>[[manifest.fleet.pellets]]</div>
 				<div class="fact"><span class="figure"><span data-if="ship.peopled">[[manifest.fleet.airDays]]</span><span data-if="!ship.peopled">[[manifest.fleet.crewless]]</span></span>[[manifest.fleet.air]]</div>
 				<div class="fact"><span class="figure">{{ship.bill | thousands}}</span>[[manifest.fleet.bill]]</div>
-				<div class="fact"><span class="figure"><span data-if="ship.policy">[[manifest.fleet.policyOn]]</span><span data-if="!ship.policy">[[manifest.fleet.policyOff]]</span></span>[[manifest.fleet.policy]]</div>
+				<div class="fact"><span class="figure"><span data-if="ship.duty == 'trading'">[[manifest.fleet.policyOn]]</span><span data-if="ship.duty == 'route'">[[manifest.fleet.policyRoute]]</span><span data-if="!ship.policy">[[manifest.fleet.policyOff]]</span></span>[[manifest.fleet.policy]]</div>
 				<div class="bound" data-if="ship.bookedAt != ''">[[manifest.fleet.booked]]</div>
 				<div class="bound" data-for="load : ship.freight">[[manifest.fleet.freight]]</div>
 			</button></div>

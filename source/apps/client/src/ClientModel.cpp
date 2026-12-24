@@ -9,6 +9,7 @@
 #include <map>
 #include <numeric>
 #include <ranges>
+#include <set>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -83,6 +84,14 @@ constexpr std::int64_t kCreditStep = 100;
 constexpr std::int64_t kMostCredits = 1'000'000'000;
 constexpr std::int64_t kThrustStepBps = 5 * kBpsPerPercent;
 constexpr std::int64_t kMostMarginBps = 1'000 * kBpsPerPercent;
+
+// The totes a new stop of a standing route buys, a few of a starter's hold.
+constexpr std::uint64_t kNewStopTotes = 20;
+
+// A hundredth of a credit, the least a press moves a stop's price by, and the most it goes to, past any
+// price there is, both raw microcredits.
+constexpr std::int64_t kCentRaw = Core::Decimal::kScale / 100;
+constexpr std::int64_t kMostStopPrice = 1'000'000 * Core::Decimal::kScale;
 
 // The most a Buy offers past a region's price as shown: its people's happiness moves it a little from
 // one step to the next, and a credit more would refuse it (D-147).
@@ -309,6 +318,13 @@ void RegisterTypes()
 		RegisterType<LotRow>("Manifest.Client.LotRow")
 		    .Field<&LotRow::itemId>("itemId", kSaved)
 		    .Field<&LotRow::totes>("totes", kSaved);
+		RegisterType<StopRow>("Manifest.Client.StopRow")
+		    .Field<&StopRow::venueId>("venueId", kSaved)
+		    .Field<&StopRow::itemId>("itemId", kSaved)
+		    .Field<&StopRow::buys>("buys", kSaved)
+		    .Field<&StopRow::totes>("totes", kSaved)
+		    .Field<&StopRow::price>("price", kSaved)
+		    .Field<&StopRow::next>("next", kSaved);
 		RegisterType<ShipRow>("Manifest.Client.ShipRow")
 		    .Field<&ShipRow::shipId>("shipId", kSaved)
 		    .Field<&ShipRow::displayName>("displayName", kSaved)
@@ -344,7 +360,9 @@ void RegisterTypes()
 		    .Field<&ShipRow::targetProfit>("targetProfit", kSaved)
 		    .Field<&ShipRow::lossAllowance>("lossAllowance", kSaved)
 		    .Field<&ShipRow::autopilotThrust>("autopilotThrust", kSaved)
-		    .Field<&ShipRow::edited>("edited", kSaved);
+		    .Field<&ShipRow::edited>("edited", kSaved)
+		    .Field<&ShipRow::stops>("stops", kSaved)
+		    .Field<&ShipRow::heldBy>("heldBy", kSaved);
 		RegisterType<ClampReading>("Manifest.Client.ClampReading")
 		    .Field<&ClampReading::value>("value", kSaved)
 		    .Field<&ClampReading::limit>("limit", kSaved)
@@ -791,6 +809,10 @@ void RegisterTypes()
 		    .Field<&Screen::banned>("banned", kSaved)
 		    .Field<&Screen::bannable>("bannable", kSaved)
 		    .Field<&Screen::governs>("governs", kSaved)
+		    .Field<&Screen::stopVenues>("stopVenues", kSaved)
+		    .Field<&Screen::stopGoods>("stopGoods", kSaved)
+		    .Field<&Screen::mostStops>("mostStops", kSaved)
+		    .Field<&Screen::stopSharePercent>("stopSharePercent", kSaved)
 		    .Field<&Screen::reports>("reports", kSaved)
 		    .Field<&Screen::reportPrice>("reportPrice", kSaved)
 		    .Field<&Screen::readId>("readId", kSaved)
@@ -1582,7 +1604,28 @@ void ClientModel::MakeScreen()
 		row.targetProfit = policy.targetProfit;
 		row.lossAllowance = policy.lossAllowance;
 		row.autopilotThrust = policy.thrustBps / kBpsPerPercent;
+		std::vector<World::RouteStop> stops =
+		    ship.route ? ship.route->stops : std::vector<World::RouteStop>{};
+		bool own = true;
+		if (const auto draft = m_routeDrafts.find(ship.shipId); draft != m_routeDrafts.end())
+		{
+			if (draft->second == stops)
+				m_routeDrafts.erase(draft);
+			else
+			{
+				stops = draft->second;
+				own = false;
+				row.edited = true;
+			}
+		}
+		for (std::size_t at = 0; at < stops.size(); ++at)
+			row.stops.push_back(
+			    {stops[at].venueId, stops[at].itemId, stops[at].side == World::Side::Buy,
+			     stops[at].totes, Price(stops[at].price), own && ship.route->next == at});
+		if (ship.policy && ship.policy->enabled && ship.job && ship.job->phase == World::Phase::Blocked)
+			row.heldBy = Jettison::Reflect::EnumName(ship.job->blockage);
 	}
+	MakeStopChoices();
 	for (const Query::RegionView &region : m_snapshot.regions)
 	{
 		RegionRow &row = screen.regions.emplace_back();
@@ -2351,6 +2394,36 @@ void ClientModel::SortLists()
 		sort(region.bans, std::identity{});
 	for (RouteGroup &group : screen.routes)
 		sort(group.venues, &RouteRow::venueId);
+}
+
+
+void ClientModel::MakeStopChoices()
+{
+	const Content::ContentSet *pContent = Loaded();
+	std::set<std::string> venues;
+	std::set<std::string> goods;
+	for (const ShipRow &ship : m_screen.ships)
+		for (const StopRow &stop : ship.stops)
+		{
+			venues.insert(stop.venueId);
+			goods.insert(stop.itemId);
+		}
+	for (const Query::MarketView &market : m_snapshot.markets)
+	{
+		venues.insert(market.report.venueId);
+		for (const World::Line &line : market.report.lines)
+		{
+			const Core::ItemNode *pItem =
+			    pContent != nullptr ? Content::FindItem(*pContent, line.itemId) : nullptr;
+			if (pItem == nullptr || !pItem->licensed)
+				goods.insert(line.itemId);
+		}
+	}
+	m_screen.stopVenues.assign(venues.begin(), venues.end());
+	m_screen.stopGoods.assign(goods.begin(), goods.end());
+	if (pContent != nullptr)
+		m_screen.stopSharePercent = std::llround(
+		    pContent->tuning.autopilot.players.lotShare * static_cast<double>(kFullPercent));
 }
 
 
@@ -3267,14 +3340,140 @@ void ClientModel::AdjustAutopilot(
 Receipt ClientModel::ApplyAutopilot(const std::string &shipId)
 {
 	const auto draft = m_drafts.find(shipId);
-	if (draft == m_drafts.end())
+	const auto route = m_routeDrafts.find(shipId);
+	if (draft == m_drafts.end() && route == m_routeDrafts.end())
 		return Refuse(Result::UnknownTarget);
+
+	// The route first, so that a policy turned on with it never begins a trade of its own.
+	std::optional<Receipt> receipt;
+	if (route != m_routeDrafts.end())
+		receipt = Send(
+		    Policy::kSetRoute, Policy::kRouteVersion, Policy::SetRoute{shipId, route->second},
+		    Answer::Awaited);
+	if (draft == m_drafts.end())
+		return *receipt;
 	const World::Policy &policy = draft->second;
-	return Send(
+	const Receipt sent = Send(
 	    Policy::kSet, Policy::kVersion,
 	    Policy::Set{
 	        shipId, policy.enabled, policy.targetProfit, policy.lossAllowance, policy.thrustBps,
-	        policy.contracts, policy.leastMarginBps});
+	        policy.contracts, policy.leastMarginBps, policy.influence},
+	    receipt ? Answer::Joined : Answer::Awaited);
+	return !receipt || sent.status != Receipt::Status::Refused ? sent : *receipt;
+}
+
+
+std::vector<World::RouteStop> *ClientModel::RouteDraft(const std::string &shipId, std::size_t at)
+{
+	if (m_snapshot.companies.empty())
+		return nullptr;
+	const std::vector<Query::ShipView> &ships = m_snapshot.companies.front().ships;
+	const auto ship = std::ranges::find(ships, shipId, &Query::ShipView::shipId);
+	if (ship == ships.end())
+		return nullptr;
+	const auto draft = m_routeDrafts.find(shipId);
+	const std::size_t stops = draft != m_routeDrafts.end() ? draft->second.size()
+	                          : ship->route                ? ship->route->stops.size()
+	                                                       : 0;
+	if (at > 0 && at >= stops)
+		return nullptr;
+	return &m_routeDrafts
+	            .try_emplace(shipId, ship->route ? ship->route->stops : std::vector<World::RouteStop>{})
+	            .first->second;
+}
+
+
+std::int64_t ClientModel::PriceReported(const World::RouteStop &stop) const
+{
+	for (const Query::MarketView &market : m_snapshot.markets)
+		if (market.report.venueId == stop.venueId)
+			for (const World::Line &line : market.report.lines)
+				if (line.itemId == stop.itemId)
+					if (const std::int64_t price =
+					        stop.side == World::Side::Buy ? line.Ask() : line.Bid();
+					    price > 0)
+						return price;
+	return Core::Decimal::kScale;
+}
+
+
+void ClientModel::AddStop(const std::string &shipId)
+{
+	const std::vector<std::string> &venues = m_screen.stopVenues;
+	std::vector<World::RouteStop> *pStops = RouteDraft(shipId);
+	if (pStops == nullptr || pStops->size() >= World::kMostRouteStops || venues.empty() ||
+	    m_screen.stopGoods.empty())
+		return;
+
+	// The first buys where the ship is; each after it is elsewhere, and sells what the one before
+	// bought.
+	World::RouteStop stop;
+	stop.itemId = pStops->empty() ? m_screen.stopGoods.front() : pStops->back().itemId;
+	stop.side = !pStops->empty() && pStops->back().side == World::Side::Buy ? World::Side::Sell
+	                                                                        : World::Side::Buy;
+	if (stop.side == World::Side::Buy)
+		stop.totes = kNewStopTotes;
+	const std::string last = pStops->empty() ? std::string{} : pStops->back().venueId;
+	const auto elsewhere =
+	    std::ranges::find_if(venues, [&last](const std::string &venueId) { return venueId != last; });
+	stop.venueId = pStops->empty() && !m_screen.venueId.empty() ? m_screen.venueId
+	               : elsewhere != venues.end()                  ? *elsewhere
+	                                                            : last;
+	stop.price = PriceReported(stop);
+	pStops->push_back(std::move(stop));
+}
+
+
+void ClientModel::DropStop(const std::string &shipId, std::size_t at)
+{
+	if (std::vector<World::RouteStop> *pStops = RouteDraft(shipId, at); pStops && at < pStops->size())
+		pStops->erase(pStops->begin() + static_cast<std::ptrdiff_t>(at));
+}
+
+
+void ClientModel::ChooseStop(
+    const std::string &shipId, std::size_t at, std::string_view what, const std::string &id)
+{
+	// A list read again sends back what its row holds, which changes nothing.
+	const auto row = std::ranges::find(m_screen.ships, shipId, &ShipRow::shipId);
+	const std::vector<std::string> &choices =
+	    what == "venue" ? m_screen.stopVenues : m_screen.stopGoods;
+	if (row == m_screen.ships.end() || at >= row->stops.size() ||
+	    (what == "venue" ? row->stops[at].venueId : row->stops[at].itemId) == id ||
+	    std::ranges::find(choices, id) == choices.end())
+		return;
+	std::vector<World::RouteStop> *pStops = RouteDraft(shipId, at);
+	if (pStops == nullptr || at >= pStops->size())
+		return;
+	World::RouteStop &stop = (*pStops)[at];
+	(what == "venue" ? stop.venueId : stop.itemId) = id;
+	stop.price = PriceReported(stop);
+}
+
+
+void ClientModel::AdjustStop(
+    const std::string &shipId, std::size_t at, std::string_view what, std::int64_t steps)
+{
+	std::vector<World::RouteStop> *pStops = RouteDraft(shipId, at);
+	if (pStops == nullptr || at >= pStops->size())
+		return;
+	World::RouteStop &stop = (*pStops)[at];
+	if (what == "side")
+	{
+		const bool buys = stop.side == World::Side::Sell;
+		stop.side = buys ? World::Side::Buy : World::Side::Sell;
+		stop.totes = buys ? kNewStopTotes : 0;
+		stop.price = PriceReported(stop);
+	}
+	else if (what == "totes" && stop.side == World::Side::Buy)
+		stop.totes = static_cast<std::uint64_t>(std::clamp<std::int64_t>(
+		    static_cast<std::int64_t>(stop.totes) + steps, 1,
+		    static_cast<std::int64_t>(Core::kMaxWarehouseTotes)));
+	else if (what == "price")
+	{
+		const std::int64_t step = std::max(kCentRaw, stop.price / kFullPercent / kCentRaw * kCentRaw);
+		stop.price = std::clamp(stop.price + steps * step, kCentRaw, kMostStopPrice);
+	}
 }
 
 

@@ -303,6 +303,9 @@ autopilot:
   # regions need (the user's, 2026-12-12): held back like a player's, they carried a twentieth of what the
   # world eats (L79), so they are not.
   world: {dockedHours: 0, choosingHours: 0, biddingHours: 0, lotShare: 1}
+  # A ship on a standing route (L46) that has traded nothing at any of its stops waits this long at its pad
+  # before another round, so that a route the prices have left costs a round of fuel and fees a day at most.
+  routeIdleHours: 24
 
 company:
   # A new player's trading company's account, in whole credits (D-077): about a full hold of grain

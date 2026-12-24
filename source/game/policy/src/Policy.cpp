@@ -126,6 +126,9 @@ struct Rules
 
 	Handicap players;
 	Handicap world;
+
+	// How long a ship on a standing route waits after a round of it with nothing traded, in steps.
+	std::uint64_t routeIdleSteps{0};
 };
 
 
@@ -147,6 +150,74 @@ Result Sets(SimWorld &world, const World::Identities &identities, const Actor &a
 	    principal != entt::null && registry.get<const World::Principal>(principal).npc);
 	if (!registry.all_of<World::Job>(ship))
 		registry.emplace<World::Job>(ship);
+	return Result::Succeeded;
+}
+
+
+Result SetsRoute(
+    SimWorld &world, const World::Identities &identities, const Content::ContentSet &content,
+    const Actor &actor, const SetRoute &set)
+{
+	entt::registry &registry = world.Registry();
+	const entt::entity ship = identities.Find(Kind::Ship, set.shipId);
+	if (ship == entt::null)
+		return Result::UnknownTarget;
+	if (!World::Owns(registry, identities, actor.id, ship))
+		return Result::NotAuthorised;
+	auto *pJob = registry.try_get<World::Job>(ship);
+	const auto *pWas = registry.try_get<const World::StandingRoute>(ship);
+
+	// Whatever held a ship on its route is weighed again at once.
+	const auto reconsider = [&]
+	{
+		if (pWas && pJob && pJob->phase == Phase::Blocked)
+			pJob->retry = world.Clock().Step();
+	};
+	if (set.stops.empty())
+	{
+		reconsider();
+		registry.remove<World::StandingRoute>(ship);
+		return Result::Succeeded;
+	}
+	const std::vector<Content::ItemSelection> &items = Content::SelectedScenario(content).items;
+	for (const World::RouteStop &stop : set.stops)
+	{
+		const Core::ItemNode *pItem = Content::FindItem(content, stop.itemId);
+		if (Travel::StationOf(registry, content, stop.venueId) == entt::null || pItem == nullptr ||
+		    pItem->licensed ||
+		    std::ranges::find(items, stop.itemId, &Content::ItemSelection::itemId) == items.end())
+			return Result::UnknownTarget;
+		if (stop.price <= 0)
+			return Result::InvalidPrice;
+	}
+	World::StandingRoute route{set.stops};
+	if (World::Broken(route))
+		return Result::InvalidQuantity;
+
+	reconsider();
+	if (pWas)
+	{
+		// At the same stations, whatever else has changed, the ship goes on to the stop it was making
+		// for.
+		if (std::ranges::equal(
+		        pWas->stops, set.stops, {}, &World::RouteStop::venueId, &World::RouteStop::venueId))
+			route.next = pWas->next;
+	}
+	else if (pJob)
+	{
+		// Its trade is dropped, what it has aboard the company's as any cargo, and a pause or a journey
+		// under way still waited for.
+		const std::uint64_t waitUntil = pJob->waitUntil;
+		*pJob = World::Job{};
+		pJob->waitUntil = waitUntil;
+		if (const auto *pJourney = registry.try_get<const World::Journey>(ship);
+		    pJourney && !pJourney->Ended())
+		{
+			pJob->phase = Phase::ToStop;
+			pJob->destinationId = pJourney->venueId;
+		}
+	}
+	registry.emplace_or_replace<World::StandingRoute>(ship, std::move(route));
 	return Result::Succeeded;
 }
 
@@ -177,6 +248,7 @@ Result Retired(SimWorld &world, const World::Identities &identities, const Retir
 		    world, identities, owner,
 		    Set{registry.get<const World::Identity>(ship).id, true, 0, 0, 0, true, BotMarginBps(npcs)});
 		JETTISON_VERIFY(enabled == Result::Succeeded);
+		registry.remove<World::StandingRoute>(ship);
 	}
 	for (auto [entity, organisation] : registry.view<World::Organisation>().each())
 		if (organisation.principalId == retire.principalId)
@@ -780,13 +852,26 @@ struct Context
 
 
 	// Whether a pad of the venue takes the ship's hull (Content::PadFits), and the venue admits its
-	// company (World::Admits): a job routes round a private port that denies it (L04), and one where
+	// company (World::Admits).
+	bool Welcomes(const std::string &venueId) const
+	{
+		return Content::PadFits(rules.content, venueId, Record().hullId) &&
+		       World::Admits(Registry(), rules.identities, rules.content, venueId, ship);
+	}
+
+
+	// Whether a job may fly there: it routes round a private port that denies it (L04), and one where
 	// something aboard is contraband.
 	bool Fits(const std::string &venueId) const
 	{
-		return Content::PadFits(rules.content, venueId, Record().hullId) &&
-		       World::Admits(Registry(), rules.identities, rules.content, venueId, ship) &&
-		       Lawful(venueId);
+		return Welcomes(venueId) && Lawful(venueId);
+	}
+
+
+	// Whether policies trade the item: the scenario's, needing no licence.
+	bool Trades(const std::string &itemId) const
+	{
+		return std::ranges::find(rules.items, itemId, &Rules::Item::itemId) != rules.items.end();
 	}
 
 
@@ -826,7 +911,8 @@ struct Context
 	}
 
 
-	void Block(World::Blockage blockage) const
+	// Blocks the job until the steps from now are over, or with none given the next economic turn.
+	void Block(World::Blockage blockage, std::uint64_t steps = 0) const
 	{
 		World::Job &job = Job();
 		const std::uint64_t now = world.Clock().Step();
@@ -834,8 +920,8 @@ struct Context
 		job.blockedSince = blockage == was ? wasSince : now;
 		job.blockage = blockage;
 
-		// The next economic turn's last step, after the brokers' requote; never this one.
-		const std::uint64_t after = now + 1;
+		// A turn's last step, after the brokers' requote; never this one.
+		const std::uint64_t after = now + std::max<std::uint64_t>(steps, 1);
 		job.retry = World::LastStepOf(after, rules.turnSteps);
 	}
 
@@ -999,6 +1085,20 @@ std::optional<Count> Most(Count highest, const std::function<bool(Count)> &holds
 			high = middle - 1;
 	}
 	return low;
+}
+
+
+// The thrust the ship flies the legs at with so many tonnes of lot: its policy's own, or full, or the
+// most below it the tanks can fly. None where they cannot.
+std::optional<std::uint32_t> ThrustFor(
+    const Context &context, const std::vector<Leg> &legs, double tonnes)
+{
+	const auto fuelled = [&](std::uint32_t bps) { return context.Priced(legs, bps, tonnes).fuelled; };
+	const std::uint32_t fixed = context.Policy().thrustBps;
+	const std::uint32_t most = fixed != 0 ? fixed : World::kFullThrustBps;
+	if (fuelled(most))
+		return most;
+	return fixed != 0 ? std::nullopt : Most<std::uint32_t>(World::kFullThrustBps, fuelled);
 }
 
 
@@ -1535,14 +1635,8 @@ std::optional<Supply> SupplyOf(
 		const std::vector<Leg> legs = sourceId == tender.venueId
 		                                  ? context.Legs({}, tender.venueId)
 		                                  : context.Legs(sourceId, tender.venueId);
-		const auto fuelled = [&](std::uint32_t bps)
-		{ return context.Priced(legs, bps, tonnes).fuelled; };
-		const std::uint32_t fixed = context.Policy().thrustBps;
-		const std::optional<std::uint32_t> thrust =
-		    fixed != 0                       ? std::optional{fixed}
-		    : fuelled(World::kFullThrustBps) ? std::optional{World::kFullThrustBps}
-		                                     : Most<std::uint32_t>(World::kFullThrustBps, fuelled);
-		if (!thrust || !fuelled(*thrust))
+		const std::optional<std::uint32_t> thrust = ThrustFor(context, legs, tonnes);
+		if (!thrust)
 			continue;
 		const Route route = context.Priced(legs, *thrust, tonnes);
 		const std::int64_t spent = SaturatingAdd(buy->total, route.charges);
@@ -1731,6 +1825,27 @@ std::pair<bool, bool> ChooseContract(const Context &context)
 }
 
 
+// So many totes of the item bought where the ship is docked, at no more than the limit, the rest
+// cancelled, and loaded. How many were bought.
+std::uint64_t BuyAboard(
+    const Context &context, const std::string &itemId, std::uint64_t totes, std::int64_t limit)
+{
+	const std::string venueId = context.Record().dockedAt;
+	const std::uint64_t held = context.Available(venueId, itemId);
+	(void)context.Act(
+	    Trade::kPlace, Trade::kVersion, Trade::Place{venueId, itemId, World::Side::Buy, totes, limit});
+	context.CancelRest(venueId, itemId);
+	const std::uint64_t bought = context.Available(venueId, itemId) - held;
+	if (bought > 0)
+		(void)context.Act(
+		    Company::kLoad, Company::kVersion, Company::Move{context.shipId, venueId, itemId, bought});
+
+	// What it has just bought is off the asks its next trade is chosen from.
+	context.markets.reset();
+	return bought;
+}
+
+
 // Units of the item aboard the ship, what they lack bought at its venue's asks and loaded, as far as
 // the venue, the hold and the account go.
 void StockUp(const Context &context, const std::string &itemId, double units)
@@ -1758,17 +1873,7 @@ void StockUp(const Context &context, const std::string &itemId, double units)
 	    buy ? Escrow(buy->limit, totes, perTote, context.rules.feeBps) : std::nullopt;
 	if (totes == 0 || !escrow || *escrow > context.Balance())
 		return;
-	const std::uint64_t held = context.Available(venueId, itemId);
-	(void)context.Act(
-	    Trade::kPlace, Trade::kVersion,
-	    Trade::Place{venueId, itemId, World::Side::Buy, totes, buy->limit});
-	context.CancelRest(venueId, itemId);
-	if (const std::uint64_t bought = context.Available(venueId, itemId) - held; bought > 0)
-		(void)context.Act(
-		    Company::kLoad, Company::kVersion, Company::Move{context.shipId, venueId, itemId, bought});
-
-	// What it has just bought is off the asks its trade is chosen from.
-	context.markets.reset();
+	(void)BuyAboard(context, itemId, totes, buy->limit);
 }
 
 
@@ -1811,12 +1916,244 @@ void Restock(const Context &context)
 }
 
 
+// Why the ship may not go to the station of a route's stop, None where it may or is there: it is gone,
+// or does not take the ship (NoWay), or something aboard is contraband there.
+World::Blockage Barred(const Context &context, const std::string &venueId)
+{
+	if (context.Record().dockedAt == venueId)
+		return World::Blockage::None;
+	if (Travel::StationOf(context.Registry(), context.rules.content, venueId) == entt::null ||
+	    !context.Welcomes(venueId))
+		return World::Blockage::NoWay;
+	return context.Lawful(venueId) ? World::Blockage::None : World::Blockage::Contraband;
+}
+
+
+// The way from where the ship is by the route's stop and on from there, to the next stop elsewhere it
+// may go to, else back to where it is docked; to the stop alone with nowhere to go on to.
+std::vector<Leg> WayOn(const Context &context, const World::StandingRoute &route, std::size_t at)
+{
+	const std::string &here = route.stops[at].venueId;
+	for (std::size_t on = 1; on < route.stops.size(); ++on)
+	{
+		const std::string &venueId = route.stops[(at + on) % route.stops.size()].venueId;
+		if (venueId == here || Barred(context, venueId) != World::Blockage::None)
+			continue;
+		std::vector<Leg> legs = context.Legs(here, venueId);
+		if (std::ranges::all_of(legs, &Leg::reachable))
+			return legs;
+	}
+	const std::string &docked = context.Record().dockedAt;
+	return docked.empty() || docked == here ? context.Legs({}, here) : context.Legs(here, docked);
+}
+
+
+// Sets out for the route's next stop at a thrust its tanks can also fly on from there at, with what it
+// buys there aboard, so that a stop that sells no fuel does not strand it; from space, where it must
+// go somewhere, the stop alone will do. Why it cannot, None once it has set out or its journey was
+// refused and the job is blocked.
+World::Blockage FlyTo(const Context &context, const World::StandingRoute &route)
+{
+	const std::string venueId = route.stops[route.next].venueId;
+	const std::vector<Leg> way = context.Legs({}, venueId);
+	if (!std::ranges::all_of(way, &Leg::reachable))
+		return World::Blockage::NoWay;
+	double tonnes = 0.0;
+	for (std::size_t at = route.next; at < route.stops.size() && route.stops[at].venueId == venueId;
+	     ++at)
+		if (const World::RouteStop &stop = route.stops[at];
+		    stop.side == World::Side::Buy && context.Trades(stop.itemId))
+			tonnes += static_cast<double>(std::min(stop.totes, context.FreeHold(stop.itemId))) *
+			          context.Item(stop.itemId).tonnesPerTote;
+	const std::optional<std::uint32_t> thrust =
+	    context.Record().dockedAt.empty()
+	        ? ThrustFor(context, way, 0.0)
+	        : ThrustFor(context, WayOn(context, route, route.next), tonnes);
+	if (!thrust)
+		return World::Blockage::NoFuel;
+	const Route there = context.Priced(way, *thrust, 0.0);
+	if (!there.airLasts)
+		return World::Blockage::NoAir;
+	const auto *pArrears = context.Registry().try_get<const World::Arrears>(context.ship);
+	if (context.Balance() < SaturatingAdd(there.charges, pArrears ? pArrears->owed : 0))
+		return World::Blockage::NoFunds;
+	World::Job &job = context.Job();
+	job.destinationId = venueId;
+	job.thrustBps = *thrust;
+	context.Go(venueId, Phase::ToStop, 0);
+	return World::Blockage::None;
+}
+
+
+// The totes of the item aboard, sealed.
+std::uint64_t TotesAboard(const Context &context, const std::string &itemId)
+{
+	const World::Cargo &cargo = context.Registry().get<const World::Cargo>(context.ship);
+	const auto lot = std::ranges::find(cargo.lots, itemId, &World::Lot::itemId);
+	return lot == cargo.lots.end() ? 0 : lot->totes;
+}
+
+
+// The totes a side of a book holds within the stop's price.
+std::uint64_t TotesWithin(const std::vector<World::Level> &side, const World::RouteStop &stop)
+{
+	std::uint64_t totes = 0;
+	for (const World::Level &level : side)
+		if (stop.side == World::Side::Buy ? level.price <= stop.price : level.price >= stop.price)
+			totes += level.totes;
+	return totes;
+}
+
+
+// Docked at a stop that buys, its handicap's lotShare of what is asked at the stop's price or less, up
+// to the totes it wants aboard, the hold's room and what the account covers with the way on kept back.
+// None of a good the route sells only where the ship may not take it. Whether any was bought.
+bool BuyAtStop(const Context &context, const World::StandingRoute &route)
+{
+	const World::RouteStop stop = route.stops[route.next];
+	const auto sells = [&](const World::RouteStop &each)
+	{ return each.side == World::Side::Sell && each.itemId == stop.itemId; };
+	if (!context.Trades(stop.itemId) || context.Banned(stop.venueId, stop.itemId) ||
+	    (std::ranges::any_of(route.stops, sells) &&
+	     std::ranges::none_of(
+	         route.stops,
+	         [&](const World::RouteStop &each)
+	         {
+		         return sells(each) && !context.Banned(each.venueId, each.itemId) &&
+		                Barred(context, each.venueId) != World::Blockage::NoWay;
+	         })))
+		return false;
+	const World::Line *pLine = LineOf(context.Markets(), stop.venueId, stop.itemId);
+	const auto offered = static_cast<std::uint64_t>(std::ceil(
+	    static_cast<double>(pLine ? TotesWithin(pLine->asks, stop) : 0) * context.Handicap().lotShare));
+	const std::uint64_t aboard = TotesAboard(context, stop.itemId);
+	const std::uint64_t most =
+	    std::min({offered, stop.totes - std::min(stop.totes, aboard), context.FreeHold(stop.itemId)});
+	if (most == 0)
+		return false;
+
+	const Rules::Item &item = context.Item(stop.itemId);
+	const std::vector<Leg> on = WayOn(context, route, route.next);
+	const auto walked = [&](std::uint64_t totes)
+	{ return Walk(pLine->asks, totes, item.unitsPerTote, context.rules.feeBps, true); };
+	const std::optional<std::uint64_t> totes = Most<std::uint64_t>(
+	    most,
+	    [&](std::uint64_t count)
+	    {
+		    const std::optional<Walked> buy = walked(count);
+		    const std::optional<std::int64_t> escrow =
+		        buy ? Escrow(buy->limit, count, item.unitsPerTote, context.rules.feeBps) : std::nullopt;
+		    const double tonnes = static_cast<double>(count) * item.tonnesPerTote;
+		    const std::optional<std::uint32_t> thrust =
+		        escrow ? ThrustFor(context, on, tonnes) : std::nullopt;
+		    return thrust && SaturatingAdd(*escrow, context.Priced(on, *thrust, tonnes).charges) <=
+		                         context.Balance();
+	    });
+	return totes && BuyAboard(context, stop.itemId, *totes, walked(*totes)->limit) > 0;
+}
+
+
+// Docked at a stop that sells, what of the good aboard the bids at the stop's price or more take, the
+// rest kept aboard. Whether any was sold; the job is blocked where the station would not store it.
+bool SellAtStop(const Context &context, const World::RouteStop &stop)
+{
+	const World::Line *pLine = LineOf(context.Markets(), stop.venueId, stop.itemId);
+	const std::uint64_t totes =
+	    std::min(pLine ? TotesWithin(pLine->bids, stop) : 0, TotesAboard(context, stop.itemId));
+	if (totes == 0 || context.Banned(stop.venueId, stop.itemId))
+		return false;
+	const auto move = [&](std::string_view command, std::uint64_t count)
+	{
+		return context.Act(
+		           command, Company::kVersion,
+		           Company::Move{context.shipId, stop.venueId, stop.itemId, count}) ==
+		       Result::Succeeded;
+	};
+	if (!move(Company::kUnload, totes))
+	{
+		context.Block(World::Blockage::Refused);
+		return false;
+	}
+	const std::uint64_t held = context.Available(stop.venueId, stop.itemId);
+	(void)context.Act(
+	    Trade::kPlace, Trade::kVersion,
+	    Trade::Place{stop.venueId, stop.itemId, World::Side::Sell, totes, stop.price});
+	context.CancelRest(stop.venueId, stop.itemId);
+	context.markets.reset();
+	const std::uint64_t sold = held - context.Available(stop.venueId, stop.itemId);
+	if (sold < totes && !move(Company::kLoad, totes - sold))
+		context.Block(World::Blockage::Refused);
+	return sold > 0;
+}
+
+
+// The route's next stop, this one having traded or not.
+void PassStop(World::StandingRoute &route, bool traded)
+{
+	route.next = static_cast<std::uint32_t>((route.next + 1) % route.stops.size());
+	route.idle = traded ? 0 : route.idle + 1;
+}
+
+
+// A decision of a ship on a standing route (docs/policies.md, "Standing routes"): the trade of the stop
+// it is at, or the way to the next. A stop it may not go to, or with nothing to trade at its price, is
+// passed; after a whole round of those the ship waits where it is, saying why. A leg it cannot fly
+// keeps it at its pad until it can, and in space makes it try the next. Whether it can go on at once.
+bool FollowRoute(const Context &context)
+{
+	World::StandingRoute &route = context.Registry().get<World::StandingRoute>(context.ship);
+	const World::RouteStop stop = route.stops[route.next];
+	const bool docked = !context.Record().dockedAt.empty();
+	if (route.idle >= route.stops.size())
+	{
+		World::Blockage why = World::Blockage::NoTrade;
+		for (const World::RouteStop &each : route.stops)
+			if (why == World::Blockage::NoTrade &&
+			    Barred(context, each.venueId) != World::Blockage::None)
+				why = Barred(context, each.venueId);
+		route.idle = 0;
+		context.Block(why, docked ? context.rules.routeIdleSteps : 0);
+		return false;
+	}
+	if (Barred(context, stop.venueId) != World::Blockage::None)
+	{
+		PassStop(route, false);
+		return true;
+	}
+	if (context.Record().dockedAt != stop.venueId)
+	{
+		if (docked)
+			Restock(context);
+		const World::Blockage kept = FlyTo(context, route);
+		if (kept == World::Blockage::None)
+			return false;
+		if (docked && kept != World::Blockage::NoWay)
+		{
+			context.Block(kept);
+			return false;
+		}
+		PassStop(route, false);
+		return true;
+	}
+	const bool selling = stop.side == World::Side::Sell;
+	const bool traded = selling ? SellAtStop(context, stop) : BuyAtStop(context, route);
+	if (context.Job().phase == Phase::Blocked)
+		return false;
+	PassStop(route, traded);
+	if (selling && traded)
+		context.Pause(context.Handicap().choosingSteps);
+	return true;
+}
+
+
 // A decision of a choosing job: its contract's next leg, or with a lot aboard a destination for it, and
 // the journey or the trading it leads to; with neither and its policy's contracts on, a contract its
 // company has won (TakeContract); then a trade, a bid placed on a tender as it goes (BidOnTender).
 // Whether the job can go on at once.
 bool Choose(const Context &context)
 {
+	if (context.Registry().all_of<World::StandingRoute>(context.ship))
+		return FollowRoute(context);
 	World::Job &job = context.Job();
 	const std::string &docked = context.Record().dockedAt;
 	if (job.totes == 0)
@@ -2057,13 +2394,7 @@ void BuyOwed(const Context &context)
 void DeliverLot(const Context &context)
 {
 	World::Job &job = context.Job();
-	const auto aboard = [&]
-	{
-		const World::Cargo &cargo = context.Registry().get<const World::Cargo>(context.ship);
-		const auto lot = std::ranges::find(cargo.lots, job.itemId, &World::Lot::itemId);
-		return lot == cargo.lots.end() ? std::uint64_t{0} : lot->totes;
-	};
-	const std::uint64_t before = aboard();
+	const std::uint64_t before = TotesAboard(context, job.itemId);
 	if (context.Act(
 	        Procurement::kDeliver, Procurement::kVersion,
 	        Procurement::Deliver{job.tenderId, context.shipId}) != Result::Succeeded)
@@ -2072,7 +2403,7 @@ void DeliverLot(const Context &context)
 		job.phase = Phase::Choosing;
 		return;
 	}
-	const std::uint64_t delivered = std::min(job.totes, before - aboard());
+	const std::uint64_t delivered = std::min(job.totes, before - TotesAboard(context, job.itemId));
 	job.cost -= World::Share(job.cost, delivered, job.totes);
 	job.charges -= World::Share(job.charges, delivered, job.totes);
 	job.totes -= delivered;
@@ -2158,6 +2489,26 @@ bool Decide(Context &context)
 				job.phase = Phase::Choosing;
 			else
 				job.phase = toSource ? Phase::Buying : Phase::Selling;
+			return true;
+		}
+		case Phase::ToStop:
+		{
+			const auto *pJourney = context.Registry().try_get<const World::Journey>(context.ship);
+			if (pJourney && !pJourney->Ended())
+				return false;
+			job = World::Job{};
+			if (!pJourney || pJourney->leg != World::Leg::Failed)
+			{
+				context.Pause(context.Handicap().dockedSteps);
+				return true;
+			}
+			auto *pRoute = context.Registry().try_get<World::StandingRoute>(context.ship);
+			if (pRoute == nullptr)
+			{
+				context.Block(World::Blockage::JourneyFailed);
+				return false;
+			}
+			PassStop(*pRoute, false);
 			return true;
 		}
 		case Phase::Choosing:
@@ -2514,7 +2865,8 @@ std::uint64_t RunNext(const SimWorld &world)
 			next = std::min(next, std::max(job.retry, now));
 			continue;
 		}
-		const bool arriving = job.phase == Phase::ToSource || job.phase == Phase::ToDestination;
+		const bool arriving = job.phase == Phase::ToSource || job.phase == Phase::ToDestination ||
+		                      job.phase == Phase::ToStop;
 		const auto *pJourney = registry.try_get<const World::Journey>(ship);
 		if ((arriving || job.phase == Phase::Choosing) && pJourney && !pJourney->Ended())
 			continue;
@@ -2642,6 +2994,9 @@ void RegisterTypes()
 		    .Field<&Set::contracts>("contracts", kSaved)
 		    .Field<&Set::leastMarginBps>("leastMarginBps", kSaved)
 		    .Field<&Set::influence>("influence", kSaved);
+		RegisterType<SetRoute>("Manifest.Policy.SetRoute")
+		    .Field<&SetRoute::shipId>("shipId", kSaved)
+		    .Field<&SetRoute::stops>("stops", kSaved);
 		RegisterType<Retire>("Manifest.Policy.Retire")
 		    .Field<&Retire::principalId>("principalId", kSaved);
 		return true;
@@ -2695,6 +3050,7 @@ Rules MakeRules(
 		    hours(tuning.dockedHours), hours(tuning.choosingHours), hours(tuning.biddingHours),
 		    tuning.lotShare};
 	};
+	rules.routeIdleSteps = hours(content.tuning.autopilot.routeIdleHours);
 	rules.players = handicap(content.tuning.autopilot.players);
 	rules.world = handicap(content.tuning.autopilot.world);
 	rules.graceSteps =
@@ -2715,6 +3071,10 @@ void Register(
 	    std::string{kSet}, kVersion, Command::ActorKind::Principal,
 	    [&identities](SimWorld &on, const Actor &actor, const Set &set)
 	    { return Sets(on, identities, actor, set); });
+	requests.Register<SetRoute>(
+	    std::string{kSetRoute}, kRouteVersion, Command::ActorKind::Principal,
+	    [&identities, &content](SimWorld &on, const Actor &actor, const SetRoute &set)
+	    { return SetsRoute(on, identities, content, actor, set); });
 	requests.Register<Retire>(
 	    std::string{kRetire}, kVersion, Command::ActorKind::Administrator,
 	    [&identities](SimWorld &on, const Actor &, const Retire &retire)

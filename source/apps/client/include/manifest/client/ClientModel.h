@@ -68,6 +68,20 @@ struct LotRow
 	bool operator==(const LotRow &) const = default;
 };
 
+// A stop of a ship's standing route (L46) as the autopilot screen shows it: its price in credits, its
+// totes 0 for a sale, and whether the ship makes for it or is at it.
+struct StopRow
+{
+	std::string venueId;
+	std::string itemId;
+	bool buys{false};
+	std::uint64_t totes{0};
+	double price{0.0};
+	bool next{false};
+
+	bool operator==(const StopRow &) const = default;
+};
+
 // A ship as the company and flight screens show it: by its name, not its ID (D-123); where it is
 // docked, empty under way; its journey's destination and leg (Manifest.World.Leg's name), empty before
 // its first; its hold; its fuel and its tanks' in kilograms, whole; and its life support's oxygen in
@@ -127,6 +141,11 @@ struct ShipRow
 	std::int64_t lossAllowance{0};
 	std::int64_t autopilotThrust{0};
 	bool edited{false};
+
+	// Its standing route, the player's changes to it not yet applied among it when edited; and what
+	// holds its job, Manifest.World.Blockage's name, empty for nothing or while its policy is off.
+	std::vector<StopRow> stops;
+	std::string heldBy;
 
 	bool operator==(const ShipRow &) const = default;
 };
@@ -750,6 +769,15 @@ struct Screen
 	// Whether the player governs a region.
 	bool governs{false};
 
+	// Where and of what a standing route's stops may be: every market known, and the goods they trade
+	// but those under licence, with every stop's own, by their IDs, so that a list drawn again in
+	// another language still has its choice; the most stops, and the percent of what a station offers
+	// one buys at most.
+	std::vector<std::string> stopVenues;
+	std::vector<std::string> stopGoods;
+	std::uint64_t mostStops{World::kMostRouteStops};
+	std::int64_t stopSharePercent{0};
+
 	// The reports of the other venues, and the price of buying one in credits (market.reportPrice).
 	std::vector<ReportRow> reports;
 	std::int64_t reportPrice{0};
@@ -1281,11 +1309,26 @@ class ClientModel
 
 	// A setting of a ship's standing trade policy changed on the screen alone, by steps up or down:
 	// `margin`, `target`, `allowance` and `thrust`, each kept within what Policy::Set takes; `enabled`
-	// and `contracts` turned over. The changes are sent together by ApplyAutopilot, so that none is
-	// lost to a press before the last was answered, and kept until the ship's policy is as they say.
+	// and `contracts` turned over. The changes are sent together by ApplyAutopilot, so that
+	// none is lost to a press before the last was answered, and kept until the ship's policy is as they
+	// say.
 	void AdjustAutopilot(const std::string &shipId, std::string_view setting, std::int64_t steps);
 
 	Command::Receipt ApplyAutopilot(const std::string &shipId);
+
+	// A ship's standing route changed on the screen alone, until ApplyAutopilot sends it: a stop added
+	// at its end, at another station than the last and selling what that bought, or taken away; a
+	// stop's station (`venue`) or good (`item`) chosen, its price then the one reported there; and its
+	// totes or its price moved by steps, a tote or a percent each, or its `side` turned over.
+	void AddStop(const std::string &shipId);
+
+	void DropStop(const std::string &shipId, std::size_t at);
+
+	void ChooseStop(
+	    const std::string &shipId, std::size_t at, std::string_view what, const std::string &id);
+
+	void AdjustStop(
+	    const std::string &shipId, std::size_t at, std::string_view what, std::int64_t steps);
 
 	// The basic income of a region the player governs, turned on or off, or its amount moved by steps,
 	// on the screen alone until ApplyRegion sends both, kept as AdjustAutopilot's changes are.
@@ -1529,6 +1572,17 @@ class ClientModel
 	// The ship's helm, held or asked for, left, with all that was of the pilot's at it.
 	void LetGo(const std::string &shipId);
 
+	// The standing route as the player has changed it, begun from the ship's own; null for no such
+	// ship, and with an index for no such stop.
+	std::vector<World::RouteStop> *RouteDraft(const std::string &shipId, std::size_t at = 0);
+
+	// The best ask, or for a sale the best bid, for the stop's good at its station by the player's
+	// report, a credit with none.
+	std::int64_t PriceReported(const World::RouteStop &stop) const;
+
+	// Where and of what the stops of a route may be.
+	void MakeStopChoices();
+
 	// All that is shown, made from the snapshot.
 	void MakeViews();
 
@@ -1586,6 +1640,7 @@ class ClientModel
 
 	// The ships' standing trade policies as the player has changed them and not yet had them so.
 	std::map<std::string, World::Policy> m_drafts;
+	std::map<std::string, std::vector<World::RouteStop>> m_routeDrafts;
 
 	// The basic incomes, by region, likewise.
 	std::map<std::string, Trade::SetBasicIncome> m_incomeDrafts;

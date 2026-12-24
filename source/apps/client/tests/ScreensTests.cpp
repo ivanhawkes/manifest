@@ -328,13 +328,14 @@ TEST_CASE("Every screen of the client loads and shows its world with no problem"
 	    Manifest::World::Policy{false, 0, 0, 500, true, 200});
 	CHECK_FALSE(game.Model()->View().ships.at(0).edited);
 
-	// A region's basic income, the player's to set once they govern it, sent by Apply.
 	const auto redraw = [&]
 	{
 		game.Model()->Refresh();
 		game.Present();
 		ui.Update(0.0);
 	};
+
+	// A region's basic income, the player's to set once they govern it, sent by Apply.
 	game.Show(ClientGame::kRegions);
 	redraw();
 	const Jettison::Ui::DocumentHandle regions = game.Document(ClientGame::kRegions);
@@ -2293,6 +2294,123 @@ TEST_CASE("The server picker lists the servers saved, says why it refuses, and g
 	CHECK_FALSE(ui.IsShown(servers));
 	game.Show(ClientGame::kServers);
 	CHECK(game.Shown() == ClientGame::kServers);
+}
+
+
+// It does not count the UI's problems: RmlUi keeps the names a list's choices go by after its row is
+// gone, and warns of one that a new choice made in the same memory replaces.
+TEST_CASE("A standing route is made on the autopilot screen, and lists drawn again leave it be (L46)")
+{
+	const std::unique_ptr<Jettison::Host::Session> session =
+	    Manifest::Host::Start({MANIFEST_MOD_DIRECTORY, {}, "trading"});
+	Jettison::Vfs::FileSystem files;
+	const std::unique_ptr<Jettison::Ui::UiSystem> pUi = MakeUi(files);
+	Jettison::Ui::UiSystem &ui = *pUi;
+	ClientGame game{session->GetGame()};
+	game.OpenScreens(ui);
+	game.Attach(session->World());
+	const auto redraw = [&]
+	{
+		game.Model()->Refresh();
+		game.Present();
+		ui.Update(0.0);
+	};
+	redraw();
+	REQUIRE(game.Press("provision"));
+	session->World().Step();
+	redraw();
+	REQUIRE(game.Model()->View().provisioned);
+	game.Show(ClientGame::kAutopilot);
+	redraw();
+
+	REQUIRE(game.Press("stop-add-0"));
+	redraw();
+	REQUIRE(game.Press("stop-add-0"));
+	redraw();
+	redraw();
+	REQUIRE(game.Press("stop-add-0"));
+	redraw();
+	// The lists drawn again in another language change nothing.
+	for (const char *pLanguage : {"de", "ja", "en"})
+	{
+		ui.SetLanguage(pLanguage);
+		redraw();
+		redraw();
+	}
+	const auto unchanged = [&]
+	{
+		const std::vector<Manifest::Client::StopRow> &stops = game.Model()->View().ships.at(0).stops;
+		REQUIRE(stops.size() == 3);
+		CHECK(stops[0].venueId == "VenueKaupangr");
+		CHECK(stops[1].venueId == "VenueAndvari");
+		CHECK(stops[2].venueId == "VenueBreidablik");
+		for (std::size_t at = 0; at < stops.size(); ++at)
+			for (const auto &[list, id] :
+			     {std::pair{"venue", stops[at].venueId}, std::pair{"item", stops[at].itemId}})
+			{
+				CAPTURE(at);
+				auto *pList = rmlui_dynamic_cast<Rml::ElementFormControlSelect *>(
+				    ui.Context().GetRootElement()->GetElementById(
+				        std::format("stop-{}-0-{}", list, at)));
+				REQUIRE(pList != nullptr);
+				CHECK(pList->GetValue() == id);
+				CHECK(
+				    pList->GetOption(pList->GetSelection())->GetAttribute<Rml::String>("value", "") ==
+				    id);
+			}
+	};
+	unchanged();
+
+	// Nor do markets that go and come, one of a stop's among them.
+	{
+		auto &held = session->World().Registry().get<Manifest::World::Reports>(
+		    session->World().Registry().view<Manifest::World::Reports>().front());
+		const std::vector<Manifest::World::Report> known = held.reports;
+		std::erase_if(
+		    held.reports, [](const Manifest::World::Report &report)
+		    { return report.venueId == "VenueAndvari" || report.venueId == "VenueFensalir"; });
+		redraw();
+		redraw();
+		unchanged();
+		held.reports = known;
+		redraw();
+		redraw();
+		unchanged();
+	}
+	REQUIRE(game.Press("stop-drop-0-2"));
+	redraw();
+	Choose(ui, "stop-item-0-0", "ItemFurs");
+	redraw();
+	Choose(ui, "stop-item-0-1", "ItemFurs");
+	redraw();
+	Choose(ui, "stop-venue-0-1", "VenueBreidablik");
+	redraw();
+	for (const char *pButton :
+	     {"stop-more-0-0", "stop-dearer-0-0", "stop-cheaper-0-1", "contracts-turn-0"})
+		REQUIRE(game.Press(pButton));
+	redraw();
+	CHECK(ui.ElementText(game.Document(ClientGame::kAutopilot), "stop-totes-0-0") == "up to 21 totes");
+	REQUIRE(game.Press("apply-0"));
+	session->World().Step();
+	redraw();
+	const Manifest::Query::ShipView &routed = game.Model()->Snapshot().companies.at(0).ships.at(0);
+	REQUIRE(routed.route);
+	REQUIRE(routed.route->stops.size() == 2);
+	CHECK(routed.route->stops[0].venueId == "VenueKaupangr");
+	CHECK(routed.route->stops[0].itemId == "ItemFurs");
+	CHECK(routed.route->stops[0].totes == 21);
+	CHECK(routed.route->stops[1].venueId == "VenueBreidablik");
+	CHECK(routed.route->stops[1].side == Manifest::World::Side::Sell);
+	CHECK_FALSE(routed.policy->contracts);
+	CHECK_FALSE(game.Model()->View().ships.at(0).edited);
+	REQUIRE(game.Press("stop-drop-0-1"));
+	redraw();
+	REQUIRE(game.Press("stop-drop-0-0"));
+	redraw();
+	REQUIRE(game.Press("apply-0"));
+	session->World().Step();
+	redraw();
+	CHECK_FALSE(game.Model()->Snapshot().companies.at(0).ships.at(0).route);
 }
 
 

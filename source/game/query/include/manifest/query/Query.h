@@ -65,6 +65,9 @@ struct ShipView
 	// The clock's step its cruise or its lane ends at; 0 on neither.
 	std::uint64_t legEnds{0};
 
+	// Its standing route (L46); none for a ship without one.
+	std::optional<World::StandingRoute> route{};
+
 	bool operator==(const ShipView &) const = default;
 };
 

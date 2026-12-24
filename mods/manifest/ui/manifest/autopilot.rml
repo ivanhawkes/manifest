@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="manifest.rcss"/>
 </head>
 <!-- The autopilot screen (docs/client.md, "Screens"): the ship's standing trade policy, changed here and
-     sent together by Apply, and whether it refuels as it docks. -->
+     sent together by Apply, its standing route, and whether it refuels as it docks. -->
 <body data-model="manifest">
 	<div id="window" class="panel">
 		<div id="nav">
@@ -75,6 +75,24 @@
 					<td class="actions"><button data-attr-id="'contracts-turn-' + i" data-event-click="adjust(ship.shipId, 'contracts', 1)">[[manifest.autopilot.turn]]</button></td>
 				</tr>
 			</table>
+			<p class="warning" data-attr-id="'held-by-' + i" data-if="ship.heldBy != ''"><span data-if="ship.heldBy == 'NoTrade'">[[manifest.autopilot.heldBy.noTrade]]</span><span data-if="ship.heldBy == 'JourneyFailed'">[[manifest.autopilot.heldBy.journeyFailed]]</span><span data-if="ship.heldBy == 'Refused'">[[manifest.autopilot.heldBy.refused]]</span><span data-if="ship.heldBy == 'NoWay'">[[manifest.autopilot.heldBy.noWay]]</span><span data-if="ship.heldBy == 'Contraband'">[[manifest.autopilot.heldBy.contraband]]</span><span data-if="ship.heldBy == 'NoFuel'">[[manifest.autopilot.heldBy.noFuel]]</span><span data-if="ship.heldBy == 'NoAir'">[[manifest.autopilot.heldBy.noAir]]</span><span data-if="ship.heldBy == 'NoFunds'">[[manifest.autopilot.heldBy.noFunds]]</span></p>
+			<h3>[[manifest.autopilot.route]]</h3>
+			<p class="muted">[[manifest.autopilot.routeIntro]]</p>
+			<p data-attr-id="'no-stops-' + i" data-if="ship.stops.size == 0">[[manifest.autopilot.noStops]]</p>
+			<div class="stop" data-for="stop, n : ship.stops">
+				<p><span class="ordinal" data-class-selected="stop.next">{{n + 1}}</span>
+					<select data-attr-id="'stop-venue-' + i + '-' + n" data-attr-value="stop.venueId" data-event-change="chooseStop(ship.shipId, n, 'venue', ev.value)"><option data-for="venueId : screen.stopVenues" data-value="venueId" data-attrif-selected="venueId == stop.venueId">{{venueId | name}}</option></select>
+					<select data-attr-id="'stop-item-' + i + '-' + n" data-attr-value="stop.itemId" data-event-change="chooseStop(ship.shipId, n, 'item', ev.value)"><option data-for="itemId : screen.stopGoods" data-value="itemId" data-attrif-selected="itemId == stop.itemId">{{itemId | name}}</option></select>
+					<button data-attr-id="'stop-drop-' + i + '-' + n" data-event-click="dropStop(ship.shipId, n)">[[manifest.autopilot.dropStop]]</button>
+				</p>
+				<p class="terms"><button data-attr-id="'stop-side-' + i + '-' + n" data-event-click="adjustStop(ship.shipId, n, 'side', 1)"><span data-if="stop.buys">[[manifest.autopilot.buys]]</span><span data-if="!stop.buys">[[manifest.autopilot.sells]]</span></button>
+					<span data-if="stop.buys"><button data-event-click="adjustStop(ship.shipId, n, 'totes', -10)">-10</button><button data-attr-id="'stop-fewer-' + i + '-' + n" data-event-click="adjustStop(ship.shipId, n, 'totes', -1)">-</button> <span class="value" data-attr-id="'stop-totes-' + i + '-' + n">[[manifest.autopilot.upTo]]</span> <button data-attr-id="'stop-more-' + i + '-' + n" data-event-click="adjustStop(ship.shipId, n, 'totes', 1)">+</button><button data-event-click="adjustStop(ship.shipId, n, 'totes', 10)">+10</button></span>
+					<span class="value" data-if="!stop.buys">[[manifest.autopilot.allAboard]]</span>
+					<button data-event-click="adjustStop(ship.shipId, n, 'price', -10)">-10%</button><button data-attr-id="'stop-cheaper-' + i + '-' + n" data-event-click="adjustStop(ship.shipId, n, 'price', -1)">-</button> <span class="value" data-attr-id="'stop-price-' + i + '-' + n"><span data-if="stop.buys">[[manifest.autopilot.atMost]]</span><span data-if="!stop.buys">[[manifest.autopilot.atLeast]]</span></span> <button data-attr-id="'stop-dearer-' + i + '-' + n" data-event-click="adjustStop(ship.shipId, n, 'price', 1)">+</button><button data-event-click="adjustStop(ship.shipId, n, 'price', 10)">+10%</button>
+				</p>
+			</div>
+			<p class="warning" data-attr-id="'too-few-' + i" data-if="ship.stops.size == 1">[[manifest.autopilot.tooFew]]</p>
+			<p><button data-attr-id="'stop-add-' + i" data-if="ship.stops.size &lt; screen.mostStops" data-event-click="addStop(ship.shipId)">[[manifest.autopilot.addStop]]</button></p>
 			<p>
 				<button data-attr-id="'apply-' + i" data-if="ship.edited" data-event-click="apply(ship.shipId)">[[manifest.autopilot.apply]]</button>
 				<button data-attr-id="'refuel-on-' + i" data-event-click="refuel(true, ship.shipId)">[[manifest.service.refuelOn]]</button>

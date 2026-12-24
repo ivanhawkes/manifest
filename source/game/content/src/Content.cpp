@@ -1336,6 +1336,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 			    std::string{block} + "lotShare", "must be above 0 and at most 1");
 		}
 		checker.Require(
+		    FinitePositive(tuning.autopilot.routeIdleHours), "autopilot.routeIdleHours",
+		    "must be above 0");
+		checker.Require(
 		    tuning.company.startingCredits > 0, "company.startingCredits", "must be above 0");
 		checker.Require(tuning.company.foundingPrice > 0, "company.foundingPrice", "must be above 0");
 		const RegionPriceTuning &regionPrice = tuning.company.regionPrice;

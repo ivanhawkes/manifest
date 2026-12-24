@@ -423,6 +423,9 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\ncompany: {foundingPrice: 0}\n", "company.foundingPrice must be above 0");
 	CheckRefused(
+	    balance, "version: 1\nautopilot: {routeIdleHours: 0}\n",
+	    "autopilot.routeIdleHours must be above 0");
+	CheckRefused(
 	    balance, "version: 1\ncolony: {founders: 999}\n",
 	    "colony.settlerItem must be an item colony.inputs carry exactly the founders of");
 	CheckRefused(

@@ -281,7 +281,8 @@ void RegisterTypes()
 		    .Field<&AutopilotTuning::volumeWeight>("volumeWeight", kDefined)
 		    .Field<&AutopilotTuning::margins>("margins", kDefined)
 		    .Field<&AutopilotTuning::players>("players", kDefined)
-		    .Field<&AutopilotTuning::world>("world", kDefined);
+		    .Field<&AutopilotTuning::world>("world", kDefined)
+		    .Field<&AutopilotTuning::routeIdleHours>("routeIdleHours", kDefined);
 		RegisterType<LicenceTuning>("Manifest.LicenceTuning")
 		    .Field<&LicenceTuning::feeCredits>("feeCredits", kDefined);
 		RegisterType<RegionPriceTuning>("Manifest.RegionPriceTuning")

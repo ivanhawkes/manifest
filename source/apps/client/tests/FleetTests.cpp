@@ -234,6 +234,86 @@ TEST_CASE("Another ship chosen at the helm, the helm is left first and the ship 
 }
 
 
+TEST_CASE("A ship's standing route is edited as a draft and sent with its policy by Apply (L46)")
+{
+	namespace World = Manifest::World;
+	Fleet fleet;
+	ClientModel &model = fleet.model;
+	const std::string &shipId = fleet.ids[1];
+	const auto row = [&]() -> const Manifest::Client::ShipRow &
+	{
+		model.Refresh();
+		return *std::ranges::find(model.View().ships, shipId, &Manifest::Client::ShipRow::shipId);
+	};
+	const auto sent = [&]() -> const World::StandingRoute *
+	{ return fleet.world.Registry().try_get<const World::StandingRoute>(fleet.Entity(shipId)); };
+	CHECK(row().stops.empty());
+
+	// Nothing held by a list that is drawn again makes a draft.
+	model.ChooseStop(shipId, 0, "venue", "");
+	model.AdjustStop(shipId, 3, "price", 1);
+	model.DropStop(shipId, 3);
+	CHECK_FALSE(row().edited);
+
+	// The first stop buys where the ship is, and the next sells the same good elsewhere.
+	model.AddStop(shipId);
+	REQUIRE(row().stops.size() == 1);
+	CHECK(row().edited);
+	CHECK(row().stops[0].venueId == kHome);
+	CHECK(row().stops[0].buys);
+	model.ChooseStop(shipId, 0, "item", "ItemFurs");
+	model.ChooseStop(shipId, 0, "item", "ItemNothing");
+	CHECK(row().stops[0].itemId == "ItemFurs");
+	const auto totes = static_cast<std::int64_t>(row().stops[0].totes);
+	model.AdjustStop(shipId, 0, "totes", 5);
+	CHECK(static_cast<std::int64_t>(row().stops[0].totes) == totes + 5);
+	model.AdjustStop(shipId, 0, "totes", -1'000);
+	CHECK(row().stops[0].totes == 1);
+	model.AddStop(shipId);
+	REQUIRE(row().stops.size() == 2);
+	CHECK(row().stops[1].itemId == "ItemFurs");
+	CHECK_FALSE(row().stops[1].buys);
+	CHECK(row().stops[1].venueId != kHome);
+	model.ChooseStop(shipId, 1, "venue", "VenueBreidablik");
+	const double price = row().stops[1].price;
+	CHECK(price > 0.0);
+	model.AdjustStop(shipId, 1, "price", 10);
+	CHECK(row().stops[1].price == doctest::Approx(price * 1.1).epsilon(0.01));
+	model.AdjustStop(shipId, 1, "price", -100'000);
+	CHECK(row().stops[1].price == doctest::Approx(0.01));
+	model.AdjustStop(shipId, 1, "side", 1);
+	CHECK(row().stops[1].buys);
+	CHECK(row().stops[1].totes > 0);
+	model.AdjustStop(shipId, 1, "side", 1);
+	CHECK(sent() == nullptr);
+
+	// Applied with a policy changed too, both are the world's and neither is a draft.
+	model.AdjustAutopilot(shipId, "contracts", 1);
+	CHECK_FALSE(row().contracts);
+	CHECK(fleet.Answer(model.ApplyAutopilot(shipId)) == Result::Succeeded);
+	REQUIRE(sent() != nullptr);
+	CHECK(sent()->stops.size() == 2);
+	CHECK_FALSE(fleet.world.Registry().get<const World::Policy>(fleet.Entity(shipId)).contracts);
+	CHECK_FALSE(row().edited);
+	CHECK(row().stops[0].next);
+
+	// A stop too few is refused in words and stays on the screen, and none at all takes it away.
+	model.DropStop(shipId, 1);
+	CHECK(fleet.Answer(model.ApplyAutopilot(shipId)) == Result::InvalidQuantity);
+	CHECK(row().stops.size() == 1);
+	CHECK(sent()->stops.size() == 2);
+	model.DropStop(shipId, 0);
+	CHECK(fleet.Answer(model.ApplyAutopilot(shipId)) == Result::Succeeded);
+	CHECK(sent() == nullptr);
+	CHECK_FALSE(row().edited);
+
+	// No more than the most a route has.
+	for (std::size_t added = 0; added <= World::kMostRouteStops; ++added)
+		model.AddStop(shipId);
+	CHECK(row().stops.size() == World::kMostRouteStops);
+}
+
+
 TEST_CASE("The fleet's rows say where each ship is, what it is bound by and what it needs (L66)")
 {
 	namespace World = Manifest::World;
@@ -270,7 +350,15 @@ TEST_CASE("The fleet's rows say where each ship is, what it is bound by and what
 	registry.emplace_or_replace<World::Policy>(ship, World::Policy{.enabled = true});
 	CHECK(fleet.Row(1).policy);
 	CHECK(fleet.Row(1).needs.empty());
+	CHECK(fleet.Row(1).duty == Manifest::Client::kTrading);
+	registry.emplace<World::StandingRoute>(
+	    ship, World::StandingRoute{
+	              {{std::string{kHome}, "ItemFurs", World::Side::Buy, 1, 1},
+	               {"VenueBreidablik", "ItemFurs", World::Side::Sell, 0, 1}}});
+	CHECK(fleet.Row(1).duty == Manifest::Client::kOnRoute);
+	registry.remove<World::StandingRoute>(ship);
 	registry.remove<World::Policy>(ship);
+	CHECK(fleet.Row(1).duty.empty());
 	registry.emplace_or_replace<World::Arrears>(
 	    ship, World::Arrears{.owed = 1'234, .since = fleet.world.Clock().Step()});
 	CHECK(fleet.Row(1).bill == 1'234);

@@ -595,6 +595,39 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	    });
 	act("apply",
 	    [](ClientModel &model, Arguments arguments) { model.ApplyAutopilot(Text(arguments)); });
+
+	// A standing route's stops, by their index, which a list's row gives as a number.
+	const auto stopOf = [](Arguments arguments)
+	{
+		return static_cast<std::size_t>(
+		    std::max<std::int64_t>(Number(arguments.subspan(1)).value_or(0), 0));
+	};
+	act("addStop", [](ClientModel &model, Arguments arguments) { model.AddStop(Text(arguments)); });
+	act("dropStop",
+	    [stopOf](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (arguments.size() == kOperands)
+			    model.DropStop(Text(arguments), stopOf(arguments));
+	    });
+	act("chooseStop",
+	    [stopOf](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 4;
+		    if (arguments.size() == kOperands)
+			    model.ChooseStop(
+			        Text(arguments), stopOf(arguments), Text(arguments.subspan(2)),
+			        Text(arguments.subspan(3)));
+	    });
+	act("adjustStop",
+	    [stopOf](ClientModel &model, Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 4;
+		    if (arguments.size() == kOperands)
+			    model.AdjustStop(
+			        Text(arguments), stopOf(arguments), Text(arguments.subspan(2)),
+			        Number(arguments.subspan(3)).value_or(0));
+	    });
 	act("offerCredit",
 	    [this, number](ClientModel &model, Arguments arguments)
 	    {

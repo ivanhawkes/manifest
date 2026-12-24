@@ -510,6 +510,13 @@ std::any Identities::Prepare(
 	for (const auto [entity, policy] : loaded.view<const Policy>().each())
 		if (const std::optional<std::string> problem = Broken(policy))
 			reader.Fail(*problem);
+	for (const auto [entity, route] : loaded.view<const StandingRoute>().each())
+	{
+		if (const std::optional<std::string> problem = Broken(route))
+			reader.Fail(*problem);
+		if (!loaded.all_of<Ship>(entity))
+			reader.Fail("a standing route is no ship's");
+	}
 	for (const auto [entity, development] : loaded.view<const Development>().each())
 	{
 		if (const std::optional<std::string> problem = Broken(development))

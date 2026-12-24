@@ -1208,6 +1208,34 @@ TEST_CASE("Manifest console: a ship's policy and refuelling sent, its fuel, poli
 }
 
 
+TEST_CASE("Manifest console: a ship's standing route is sent, and is in the view")
+{
+	ManifestConsole session{MANIFEST_MOD_DIRECTORY};
+	HostGovernance(session);
+	for (const std::string command :
+	     {"route Ada", "route Ada Ship1", "route Ada Ship1 VenueKaupangr",
+	      "route Ada Ship1 VenueKaupangr buy ItemLentils 10",
+	      "route Ada Ship1 VenueKaupangr buy ItemLentils ten 5",
+	      "route Ada Ship1 VenueKaupangr sell ItemLentils cheap",
+	      "route Ada Ship1 VenueKaupangr trade ItemLentils 10 5"})
+	{
+		CAPTURE(command);
+		CHECK(Execute(session, command).kind == ConsoleLine::Kind::Error);
+	}
+	Execute(
+	    session, "route Ada Ship1 VenueJorvik buy ItemLentils 10 99.5 VenueDyflinn sell ItemLentils "
+	             "0.25");
+	const std::string report = Execute(session, "step").text;
+	MANIFEST_CHECK_CONTAINS(report, "Manifest.Policy.SetRoute: Succeeded");
+	const std::string set = Execute(session, "observe Ada").text;
+	MANIFEST_CHECK_CONTAINS(set, "-> at VenueJorvik, buy ItemLentils up to 10 totes at 99.5");
+	MANIFEST_CHECK_CONTAINS(set, "at VenueDyflinn, sell all ItemLentils at 0.25");
+	Execute(session, "route Ada Ship1 off");
+	MANIFEST_CHECK_CONTAINS(Execute(session, "step").text, "Manifest.Policy.SetRoute: Succeeded");
+	CHECK(Execute(session, "observe Ada").text.find("route:") == std::string::npos);
+}
+
+
 TEST_CASE("Manifest console: a governor founds a region, queues a project and tenders for it")
 {
 	const CheapFoundingContent content;

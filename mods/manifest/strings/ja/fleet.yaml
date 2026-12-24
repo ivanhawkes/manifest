@@ -37,6 +37,7 @@ manifest:
     bill: "支払い"
     policy: "自動で取引"
     policyOn: "はい"
+    policyRoute: "定期航路"
     policyOff: "いいえ"
     booked: "{{ship.bookedAt | name}}に予約済み"
     freight: "{{load.destinationId | name}}への貨物：{{load.totes}}箱中{{load.delivered}}箱を納品"

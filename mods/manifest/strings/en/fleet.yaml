@@ -38,6 +38,7 @@ manifest:
     bill: "To pay"
     policy: "Trades on its own"
     policyOn: "Yes"
+    policyRoute: "On a route"
     policyOff: "No"
     booked: "Booked at {{ship.bookedAt | name}}"
     freight: "Freight to {{load.destinationId | name}}: {{load.delivered}} of {{load.totes}} totes delivered"

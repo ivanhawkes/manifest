@@ -345,6 +345,9 @@ struct AutopilotTuning
 	// traders (World::Policy's worldTrader), which keep the world fed (L76).
 	HandicapTuning players{};
 	HandicapTuning world{};
+
+	// The hours a ship on a standing route waits after a round of it with nothing traded, above 0.
+	double routeIdleHours{0.0};
 };
 
 // A hull's oxygen bank as designed: its tanks' type (data/ships/oxygen-tanks.yaml) and its endurance,

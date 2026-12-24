@@ -31,6 +31,10 @@ inline constexpr std::string_view kHolding = "holding";
 inline constexpr std::string_view kUnderWay = "underWay";
 inline constexpr std::string_view kTowed = "towed";
 
+// What a standing policy has a ship do, FleetRow::duty.
+inline constexpr std::string_view kTrading = "trading";
+inline constexpr std::string_view kOnRoute = "route";
+
 // What of a ship needs the player, FleetRow::needs, the most pressing first: under kLowOxygenDays of
 // air; a tank under kLowShare, but on a journey, whose fuel is burnt as it starts; a bill; and a hold
 // full at its pad with nothing to take it anywhere, no standing policy and no freight.
@@ -46,8 +50,9 @@ inline constexpr double kFullHold = 0.9;
 // journey, its leg (Manifest.World.Leg's name), the lanes still to cross, one being crossed among them,
 // and, where it is known (timed), the day and minute its cruise or lane ends, which with no lane left
 // is when it is there; its hold and tanks; its days of air, for a hull that carries people; what it
-// must pay to leave; whether its standing policy runs it, as the world has it; and the private venue
-// it is booked at, empty for none, and the freight it is bound by.
+// must pay to leave; whether its standing policy runs it, as the world has it, and then what it does,
+// trading as it chooses or flying its standing route (L46), empty for off; and the
+// private venue it is booked at, empty for none, and the freight it is bound by.
 struct FleetRow
 {
 	std::string shipId;
@@ -69,6 +74,7 @@ struct FleetRow
 	double airDays{0.0};
 	std::int64_t bill{0};
 	bool policy{false};
+	std::string duty;
 	std::string bookedAt;
 	std::vector<FleetLoad> freight;
 	std::vector<std::string> needs;

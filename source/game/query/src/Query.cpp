@@ -120,7 +120,8 @@ Snapshot Observe(
 			     ship.nameLocked,
 			     pCruising ? pCruising->arrivalStep
 			     : pLane   ? pLane->arrivalStep
-			               : 0});
+			               : 0,
+			     Copied(registry.try_get<World::StandingRoute>(entity))});
 		}
 	}
 	for (const auto &[entity, identity, order] :

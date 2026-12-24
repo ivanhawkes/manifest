@@ -2531,6 +2531,472 @@ TEST_CASE("No policy trades a good where it is banned, or docks with one that is
 }
 
 
+namespace
+{
+constexpr std::uint64_t kStepsPerHour = std::uint64_t{60} * 60 * 60;
+constexpr std::uint64_t kStepsPerDay = 24 * kStepsPerHour;
+
+// Prices no ask is over and no bid under, a million credits and a microcredit.
+constexpr std::int64_t kAnyAsk = 1'000'000'000'000;
+constexpr std::int64_t kAnyBid = 1;
+
+// Lentils from Phestos Highport to Phestos Vale and back for beans, the trades the suite's jobs make
+// there.
+const std::vector<World::RouteStop> kLentilsAndBeans{
+    {"VenueKaupangr", "ItemLentils", World::Side::Buy, 10, kAnyAsk},
+    {"VenueThingvellir", "ItemLentils", World::Side::Sell, 0, kAnyBid},
+    {"VenueThingvellir", "ItemBeans", World::Side::Buy, 5, kAnyAsk},
+    {"VenueKaupangr", "ItemBeans", World::Side::Sell, 0, kAnyBid}};
+
+
+// Ada's ship on a standing route, docked at Phestos Highport, where a player starts.
+struct Routed : Hosted
+{
+	explicit Routed(
+	    std::vector<World::RouteStop> stops = kLentilsAndBeans,
+	    const Manifest::Content::ContentSet &set = Scenario("trading"))
+	    : Hosted{set}
+	{
+		REQUIRE(Provision("Ada") == Result::Succeeded);
+		REQUIRE(Route(std::move(stops)) == Result::Succeeded);
+	}
+
+
+	Result Route(std::vector<World::RouteStop> stops, const Actor &actor = kAda)
+	{
+		return Run(actor, kSetRoute, kRouteVersion, SetRoute{"Ship1", std::move(stops)});
+	}
+
+
+	void Start()
+	{
+		REQUIRE(SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	}
+
+
+	World::StandingRoute &Flown()
+	{
+		return world.Registry().get<World::StandingRoute>(Ship("Ship1"));
+	}
+
+
+	std::string DockedAt()
+	{
+		return world.Registry().get<const World::Ship>(Ship("Ship1")).dockedAt;
+	}
+
+
+	std::uint64_t Aboard(std::string_view itemId)
+	{
+		const std::vector<World::Lot> &lots =
+		    world.Registry().get<const World::Cargo>(Ship("Ship1")).lots;
+		const auto lot = std::ranges::find(lots, itemId, &World::Lot::itemId);
+		return lot == lots.end() ? 0 : lot->totes;
+	}
+
+
+	// Passes steps until it is so, at most so many days. Whether it came to be.
+	bool Pass(const std::function<bool()> &done, std::uint64_t days)
+	{
+		const std::uint64_t until = world.Clock().Step() + days * kStepsPerDay;
+		while (!done() && world.Clock().Step() < until)
+			if (world.FastForward(until) == 0)
+				world.Step();
+		return done();
+	}
+
+
+	// The next so many journeys its ship sets out on within the days, by their stations in order.
+	std::vector<std::string> Journeys(std::size_t count, std::uint64_t days)
+	{
+		std::vector<std::string> venues;
+		std::uint64_t started = 0;
+		(void)Pass(
+		    [&]
+		    {
+			    const auto *pJourney = world.Registry().try_get<const World::Journey>(Ship("Ship1"));
+			    if (pJourney && pJourney->started != started)
+			    {
+				    started = pJourney->started;
+				    venues.push_back(pJourney->venueId);
+			    }
+			    return venues.size() == count;
+		    },
+		    days);
+		return venues;
+	}
+};
+} // namespace
+
+
+TEST_CASE("An owner fixes their ship's route, of two stops or more at two stations or more")
+{
+	Routed hosted;
+	REQUIRE(hosted.Provision("Bea") == Result::Succeeded);
+	const std::vector<World::RouteStop> &route = kLentilsAndBeans;
+	CHECK(hosted.Flown().stops == route);
+	CHECK(hosted.Route(route, kBea) == Result::NotAuthorised);
+	CHECK(
+	    hosted.Run(kAda, kSetRoute, kRouteVersion, SetRoute{"Ship9", route}) == Result::UnknownTarget);
+	const auto refused = [&](const std::function<void(std::vector<World::RouteStop> &)> &change)
+	{
+		std::vector<World::RouteStop> stops = route;
+		change(stops);
+		const Result result = hosted.Route(stops);
+		CHECK(hosted.Flown().stops == route);
+		return result;
+	};
+	CHECK(
+	    refused([](auto &stops) { stops.front().venueId = "VenueNowhere"; }) == Result::UnknownTarget);
+	CHECK(refused([](auto &stops) { stops.front().itemId = "ItemNothing"; }) == Result::UnknownTarget);
+	CHECK(refused([](auto &stops) { stops.front().price = 0; }) == Result::InvalidPrice);
+	CHECK(refused([](auto &stops) { stops.front().totes = 0; }) == Result::InvalidQuantity);
+	CHECK(refused([](auto &stops) { stops[1].totes = 1; }) == Result::InvalidQuantity);
+	CHECK(refused([](auto &stops) { stops.resize(1); }) == Result::InvalidQuantity);
+	CHECK(refused([](auto &stops) { stops = {stops[1], stops[2]}; }) == Result::InvalidQuantity);
+	CHECK(
+	    refused([](auto &stops) { stops.resize(World::kMostRouteStops + 1, stops.front()); }) ==
+	    Result::InvalidQuantity);
+
+	// Set again at the same stations it goes on where it was, and at others starts afresh.
+	hosted.Flown().next = 2;
+	std::vector<World::RouteStop> dearer = route;
+	dearer.front().price /= 2;
+	CHECK(hosted.Route(dearer) == Result::Succeeded);
+	CHECK(hosted.Flown() == World::StandingRoute{dearer, 2});
+	CHECK(hosted.Route({route[0], route[1]}) == Result::Succeeded);
+	CHECK(hosted.Flown().next == 0);
+	CHECK(hosted.Route({}) == Result::Succeeded);
+	CHECK_FALSE(hosted.world.Registry().all_of<World::StandingRoute>(hosted.Ship("Ship1")));
+}
+
+
+TEST_CASE("A ship flies its owner's route round and round, trading at each stop and bidding on nothing")
+{
+	Routed hosted;
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0, 0, true}) == Result::Succeeded);
+
+	// Its first purchase as the policy starts, no more than the totes asked for, then off.
+	CHECK(hosted.Aboard("ItemLentils") == 10);
+	CHECK(hosted.Job().phase == World::Phase::ToStop);
+	CHECK(hosted.Job().destinationId == "VenueThingvellir");
+	CHECK(hosted.Job().estimate == 0);
+	CHECK(hosted.Resting("Company1") == 0);
+
+	REQUIRE(hosted.Pass([&] { return hosted.Aboard("ItemBeans") > 0; }, 10));
+	CHECK(hosted.Job().destinationId == "VenueKaupangr");
+	CHECK(hosted.Aboard("ItemLentils") == 0);
+	CHECK(hosted.Aboard("ItemBeans") <= 5);
+	const std::vector<std::string> flown = hosted.Journeys(5, 20);
+	REQUIRE(flown.size() == 5);
+	for (std::size_t at = 1; at < flown.size(); ++at)
+		CHECK(flown[at] == (flown[at - 1] == "VenueKaupangr" ? "VenueThingvellir" : "VenueKaupangr"));
+	for (const auto [entity, bid] : hosted.world.Registry().view<const World::Bid>().each())
+		CHECK(bid.companyId != "Company1");
+
+	// Taken away, its ship trades as it chooses again.
+	REQUIRE(hosted.Route({}) == Result::Succeeded);
+	CHECK(hosted.Pass([&] { return hosted.Job().totes > 0; }, 10));
+}
+
+
+TEST_CASE("A route set over a trade drops it, its lot left aboard, and waits for the journey under way")
+{
+	Hosted hosted;
+	REQUIRE(hosted.Provision("Ada") == Result::Succeeded);
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0}) == Result::Succeeded);
+	const World::Job before = hosted.Job();
+	REQUIRE(before.phase == World::Phase::ToDestination);
+	REQUIRE(before.totes > 0);
+	hosted.Job().waitUntil = 7;
+	REQUIRE(
+	    hosted.Run(kAda, kSetRoute, kRouteVersion, SetRoute{"Ship1", kLentilsAndBeans}) ==
+	    Result::Succeeded);
+	World::Job routed;
+	routed.phase = World::Phase::ToStop;
+	routed.destinationId = before.destinationId;
+	routed.waitUntil = 7;
+	CHECK(hosted.Job() == routed);
+	const std::vector<World::Lot> &lots =
+	    hosted.world.Registry().get<const World::Cargo>(hosted.Ship("Ship1")).lots;
+	CHECK(std::ranges::find(lots, before.itemId, &World::Lot::itemId)->totes == before.totes);
+}
+
+
+TEST_CASE(
+    "A stop at no price of its owner's is passed, and after a round of those the ship waits a day")
+{
+	// Lentils wanted for next to nothing, so none are bought and there are none to sell.
+	std::vector<World::RouteStop> stops{kLentilsAndBeans[0], kLentilsAndBeans[1]};
+	stops.front().price = 1;
+	Routed hosted{stops};
+	const std::int64_t before = hosted.Balance("Company1");
+	hosted.Start();
+	CHECK(hosted.Job().phase == World::Phase::ToStop);
+	REQUIRE(hosted.Pass([&] { return hosted.Job().phase == World::Phase::Blocked; }, 5));
+
+	// At its pad, saying why, with nothing bought: one leg's fees and fuel spent.
+	CHECK(hosted.Job().blockage == World::Blockage::NoTrade);
+	CHECK(hosted.DockedAt() == "VenueThingvellir");
+	CHECK(hosted.Aboard("ItemLentils") == 0);
+	const std::uint64_t now = hosted.world.Clock().Step();
+	CHECK(hosted.Job().retry >= now + kStepsPerDay - 1);
+	CHECK(hosted.Job().retry <= now + kStepsPerDay + 3600);
+	CHECK(before - hosted.Balance("Company1") < 1'000);
+
+	// A price its owner mends sets it off at once.
+	stops.front().price = kAnyAsk;
+	REQUIRE(hosted.Route(stops) == Result::Succeeded);
+	CHECK(hosted.Job().phase == World::Phase::ToStop);
+	REQUIRE(hosted.Pass([&] { return hosted.Aboard("ItemLentils") > 0; }, 5));
+
+	// Goods at a price no one bids stay aboard, and no more are bought past what the stop wants.
+	stops.back().price = kAnyAsk;
+	REQUIRE(hosted.Route(stops) == Result::Succeeded);
+	REQUIRE(hosted.Pass([&] { return hosted.Job().phase == World::Phase::Blocked; }, 10));
+	CHECK(hosted.Job().blockage == World::Blockage::NoTrade);
+	CHECK(hosted.Aboard("ItemLentils") == 10);
+}
+
+
+TEST_CASE("A route buys no dearer than its price, and its handicap's share of what is asked")
+{
+	Manifest::Content::ContentSet content = Scenario("trading");
+	content.tuning.autopilot.players.lotShare = 0.5;
+	content.tuning.autopilot.players.dockedHours = 5.0;
+	Routed hosted{
+	    {{"VenueKaupangr", "ItemLentils", World::Side::Buy, 400, kAnyAsk},
+	     {"VenueThingvellir", "ItemLentils", World::Side::Sell, 0, kAnyBid}},
+	    content};
+	const World::Line line = hosted.Line("Ada", "VenueKaupangr", "ItemLentils");
+	REQUIRE(line.asks.size() > 1);
+	std::vector<World::RouteStop> stops = hosted.Flown().stops;
+	stops.front().price = line.Ask();
+	REQUIRE(hosted.Route(stops) == Result::Succeeded);
+	const std::int64_t before = hosted.Balance("Company1");
+	hosted.Start();
+	const std::uint64_t bought = hosted.Aboard("ItemLentils");
+	CHECK(bought == (line.asks.front().totes + 1) / 2);
+	const World::Fees &fees =
+	    hosted.world.Registry().get<const World::Fees>(hosted.Find(Kind::Market, "VenueThingvellir"));
+	const std::int64_t fuel =
+	    hosted.world.Registry().all_of<World::Paid>(hosted.Find(Kind::Company, "Company1")) ? 5'000 : 0;
+	CHECK(
+	    before - hosted.Balance("Company1") <=
+	    hosted.NetPerTote(line.Ask(), "ItemLentils") * static_cast<std::int64_t>(bought) * 11 / 10 +
+	        fees.classes.front().docking + fuel);
+
+	// Docked, it waits as long as any ship trading on its own does before it sells.
+	REQUIRE(hosted.Pass([&] { return hosted.DockedAt() == "VenueThingvellir"; }, 5));
+	hosted.world.Step();
+	const std::uint64_t docked = hosted.world.Clock().Step();
+	CHECK(hosted.Job().waitUntil >= docked + 5 * kStepsPerHour - 2);
+	hosted.PassTo(hosted.Job().waitUntil);
+	CHECK(hosted.Aboard("ItemLentils") == bought);
+	hosted.StepTo(hosted.world.Clock().Step() + 1);
+	CHECK(hosted.Aboard("ItemLentils") < bought);
+}
+
+
+TEST_CASE("A route's ship stays at its pad, saying why, while it cannot fly its next leg")
+{
+	Routed hosted{{kLentilsAndBeans[1], kLentilsAndBeans[0]}};
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	const auto held = [&](World::Blockage why)
+	{
+		CHECK(hosted.Job().phase == World::Phase::Blocked);
+		CHECK(hosted.Job().blockage == why);
+		CHECK(hosted.DockedAt() == "VenueKaupangr");
+		CHECK_FALSE(registry.all_of<World::Journey>(ship));
+
+		// It looks again as each turn ends, and never flies while it is so.
+		const std::uint64_t since = hosted.Job().blockedSince;
+		hosted.PassTo(hosted.world.Clock().Step() + kStepsPerHour);
+		CHECK(hosted.Job().blockage == why);
+		CHECK(hosted.Job().blockedSince == since);
+		CHECK(hosted.DockedAt() == "VenueKaupangr");
+	};
+
+	SUBCASE("No credits for the way")
+	{
+		hosted.Fund("Company1", 5);
+		hosted.Start();
+		held(World::Blockage::NoFunds);
+		hosted.Fund("Company1", 25'000);
+	}
+	SUBCASE("Too little fuel to go and come on again")
+	{
+		registry.emplace_or_replace<World::Refuel>(ship, false);
+		const World::Fuel full = registry.get<const World::Fuel>(ship);
+		registry.get<World::Fuel>(ship) = {};
+		hosted.Start();
+		held(World::Blockage::NoFuel);
+		registry.get<World::Fuel>(ship) = full;
+	}
+	SUBCASE("Too little air")
+	{
+		hosted.Fund("Company1", 5);
+		std::ranges::fill(registry.get<World::LifeSupport>(ship).tanks, 0.0);
+		hosted.Start();
+		held(World::Blockage::NoAir);
+		hosted.Fund("Company1", 25'000);
+	}
+
+	// What it lacked made good, it goes on.
+	hosted.PassTo(hosted.world.Clock().Step() + 7'200);
+	CHECK(hosted.Job().phase == World::Phase::ToStop);
+}
+
+
+TEST_CASE("Tanks that would reach a stop with no fuel, and not get on from it, do not set out for it")
+{
+	Routed hosted{{kLentilsAndBeans[1], kLentilsAndBeans[0]}};
+	entt::registry &registry = hosted.world.Registry();
+	const entt::entity ship = hosted.Ship("Ship1");
+	registry.emplace_or_replace<World::Refuel>(ship, false);
+	const World::Fuel full = registry.get<const World::Fuel>(ship);
+	const auto fuelled = [&](std::string_view sourceId, std::string_view destinationId)
+	{
+		return EstimateRoute(
+		           registry, hosted.identities, hosted.content, ship, hosted.world.Clock().Now(),
+		           sourceId, destinationId, 500, 0.0)
+		    .fuelled;
+	};
+
+	// The least that flies the one leg at a twentieth of the thrust, which is not enough for two.
+	double share = 1.0;
+	while (fuelled({}, "VenueThingvellir"))
+	{
+		share *= 0.9;
+		registry.get<World::Fuel>(ship) = {full.reactionMass * share, full.pellets * share};
+	}
+	registry.get<World::Fuel>(ship) = {full.reactionMass * share / 0.9, full.pellets * share / 0.9};
+	REQUIRE(fuelled({}, "VenueThingvellir"));
+	REQUIRE_FALSE(fuelled("VenueThingvellir", "VenueKaupangr"));
+	REQUIRE(hosted.SetPolicy(kAda, {"Ship1", true, 0, 0, 500}) == Result::Succeeded);
+	CHECK(hosted.Job().blockage == World::Blockage::NoFuel);
+	CHECK(hosted.DockedAt() == "VenueKaupangr");
+}
+
+
+TEST_CASE("A station that is gone or refuses the ship, or bans its goods, is passed, the rest flown")
+{
+	const World::RouteStop third{"VenueBreidablik", "ItemFurs", World::Side::Buy, 5, kAnyAsk};
+	Manifest::Content::ContentSet content = Scenario("trading");
+	for (Manifest::Content::VenueDefinition &venue : content.scenarios.at("trading").venues)
+		if (venue.venueId == third.venueId)
+			venue.isPublic = false;
+	Routed hosted{{third, kLentilsAndBeans[0], kLentilsAndBeans[1]}, content};
+	entt::registry &registry = hosted.world.Registry();
+
+	// The route it flies without its third station.
+	const auto passes = [&]
+	{
+		for (const std::string &venueId : hosted.Journeys(3, 10))
+			CHECK(venueId != third.venueId);
+		CHECK(hosted.Flown().stops.size() == 3);
+	};
+	SUBCASE("Gone, as in a save of other content")
+	{
+		hosted.Flown().stops.front().venueId = "VenueNowhere";
+		hosted.Start();
+		CHECK(hosted.Aboard("ItemLentils") == 10);
+		passes();
+	}
+	SUBCASE("Denied")
+	{
+		registry.emplace_or_replace<World::Terms>(
+		    hosted.Find(Kind::Market, third.venueId),
+		    World::Terms{1, 0, std::vector<std::string>{"Company1"}});
+		hosted.Start();
+		CHECK(hosted.Aboard("ItemLentils") == 10);
+		passes();
+	}
+	SUBCASE("Contraband there")
+	{
+		const Manifest::Content::VenueDefinition *pVenue =
+		    Manifest::Content::FindVenue(content, kLentilsAndBeans[1].venueId);
+		const std::vector<std::string> laws = World::LawsAt(registry, hosted.identities, *pVenue);
+		REQUIRE_FALSE(laws.empty());
+		registry.emplace_or_replace<World::Bans>(
+		    hosted.Find(Kind::Organisation, laws.front()), std::vector<World::Ban>{{"ItemLentils", 0}});
+		hosted.Flown().next = 1;
+
+		// It buys none, as it sells them only where they are banned, and goes there with none.
+		SUBCASE("None aboard")
+		{
+			hosted.Start();
+			CHECK(hosted.Aboard("ItemLentils") == 0);
+			CHECK(hosted.Job().destinationId == kLentilsAndBeans[1].venueId);
+		}
+
+		// With some aboard it does not, and once it has gone round without a trade says why.
+		SUBCASE("Some aboard")
+		{
+			registry.get<World::Cargo>(hosted.Ship("Ship1")).lots = {{"ItemLentils", 4}};
+			hosted.Flown().stops.front().price = 1;
+			hosted.Start();
+			std::set<std::string> flown;
+			const auto stopped = [&]
+			{
+				if (const auto *pJourney = registry.try_get<const World::Journey>(hosted.Ship("Ship1")))
+					flown.insert(pJourney->venueId);
+				return hosted.Job().blockage == World::Blockage::Contraband;
+			};
+			REQUIRE(hosted.Pass(stopped, 40));
+			CHECK_FALSE(flown.contains(kLentilsAndBeans[1].venueId));
+			CHECK(hosted.Aboard("ItemLentils") == 4);
+		}
+	}
+}
+
+
+TEST_CASE("A route saved on its way goes on from the load as it would have")
+{
+	Routed hosted;
+	hosted.Start();
+	REQUIRE(hosted.Pass([&] { return hosted.Flown().next == 3; }, 10));
+	REQUIRE(hosted.Job().phase == World::Phase::ToStop);
+	hosted.world.Step();
+	Hosted loaded;
+	loaded.world.Load(hosted.world.Save());
+	const entt::entity ship = loaded.Ship("Ship1");
+	CHECK(loaded.world.Registry().get<const World::StandingRoute>(ship) == hosted.Flown());
+	const std::uint64_t until = hosted.world.Clock().Step() + 10 * kStepsPerHour;
+	hosted.PassTo(until);
+	loaded.PassTo(until);
+	CHECK(hosted.Flown().next != 3);
+	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
+
+	// One no command could have set is refused.
+	hosted.Flown().next = 4;
+	Hosted refused;
+	CHECK_THROWS(refused.world.Load(hosted.world.Save()));
+}
+
+
+TEST_CASE("A route's ship passed over the steps it has nothing to do in is as one stepped through them")
+{
+	Routed stepped;
+	Routed passed;
+	stepped.Start();
+	passed.Start();
+	const std::uint64_t until = stepped.world.Clock().Step() + 2 * kStepsPerHour;
+	stepped.StepTo(until);
+	passed.PassTo(until);
+	CHECK(stepped.world.StateHash() == passed.world.StateHash());
+}
+
+
+TEST_CASE("Retired, a player's ship leaves its route for the world's own trading")
+{
+	Routed hosted;
+	REQUIRE(hosted.Run(kHost, kRetire, kVersion, Retire{"Ada"}) == Result::Succeeded);
+	CHECK_FALSE(hosted.world.Registry().all_of<World::StandingRoute>(hosted.Ship("Ship1")));
+}
+
+
 TEST_CASE("The trading world's systems side by side reach the state they do in order, to the hash")
 {
 	// Every system the host registers, with the bots' traffic: stepped one after another, then side by

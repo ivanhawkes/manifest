@@ -750,6 +750,28 @@ std::optional<std::string> Broken(const Policy &policy)
 }
 
 
+std::optional<std::string> Broken(const StandingRoute &route)
+{
+	const std::vector<RouteStop> &stops = route.stops;
+	if (stops.size() < 2 || stops.size() > kMostRouteStops)
+		return std::format("a standing route's stops are not 2 to {}", kMostRouteStops);
+	if (std::ranges::all_of(
+	        stops, [&](const RouteStop &stop) { return stop.venueId == stops.front().venueId; }))
+		return "a standing route's stops are all at one venue";
+	for (const RouteStop &stop : stops)
+	{
+		if (stop.venueId.empty() || stop.itemId.empty() || stop.price <= 0)
+			return "a standing route's stop names no venue or item, or its price is not above 0";
+		if (stop.side == Side::Buy ? stop.totes == 0 || stop.totes > Core::kMaxWarehouseTotes
+		                           : stop.totes != 0)
+			return "a standing route buys no totes or more than a warehouse, or sells a number of them";
+	}
+	if (route.next >= stops.size() || route.idle > stops.size())
+		return "a standing route is past its stops";
+	return std::nullopt;
+}
+
+
 std::optional<std::string> Broken(const Development &development)
 {
 	if (development.limit < 0)
@@ -777,6 +799,8 @@ std::optional<std::string> Broken(const Job &job)
 		return "a job selling has no lot";
 	if (job.totes > 0 && job.itemId.empty())
 		return "a job's lot names no item";
+	if (job.phase == Phase::ToStop && (job.destinationId.empty() || job.totes != 0))
+		return "a job flying with no lot has one, or names no destination";
 	if (!std::isfinite(job.oxygenKilograms) || !std::isfinite(job.cartridgeDays) ||
 	    job.oxygenKilograms < 0.0 || job.cartridgeDays < 0.0 ||
 	    (job.totes == 0 && (job.oxygenKilograms != 0.0 || job.cartridgeDays != 0.0)))
@@ -1568,6 +1592,16 @@ void RegisterTypes()
 		    .Field<&Policy::leastMarginBps>("leastMarginBps", kSaved)
 		    .Field<&Policy::influence>("influence", kSaved)
 		    .Field<&Policy::worldTrader>("worldTrader", kSaved);
+		RegisterType<RouteStop>("Manifest.World.RouteStop")
+		    .Field<&RouteStop::venueId>("venueId", kSaved)
+		    .Field<&RouteStop::itemId>("itemId", kSaved)
+		    .Field<&RouteStop::side>("side", kSaved)
+		    .Field<&RouteStop::totes>("totes", kSaved)
+		    .Field<&RouteStop::price>("price", kSaved);
+		RegisterType<StandingRoute>("Manifest.World.StandingRoute")
+		    .Field<&StandingRoute::stops>("stops", kSaved)
+		    .Field<&StandingRoute::next>("next", kSaved)
+		    .Field<&StandingRoute::idle>("idle", kSaved);
 		RegisterEnum<Phase>("Manifest.World.Phase")
 		    .Value<Phase::Choosing>("Choosing")
 		    .Value<Phase::ToSource>("ToSource")
@@ -1575,12 +1609,18 @@ void RegisterTypes()
 		    .Value<Phase::ToDestination>("ToDestination")
 		    .Value<Phase::Selling>("Selling")
 		    .Value<Phase::Blocked>("Blocked")
+		    .Value<Phase::ToStop>("ToStop")
 		    .ExpectCount(kPhaseCount);
 		RegisterEnum<Blockage>("Manifest.World.Blockage")
 		    .Value<Blockage::None>("None")
 		    .Value<Blockage::NoTrade>("NoTrade")
 		    .Value<Blockage::JourneyFailed>("JourneyFailed")
 		    .Value<Blockage::Refused>("Refused")
+		    .Value<Blockage::NoWay>("NoWay")
+		    .Value<Blockage::Contraband>("Contraband")
+		    .Value<Blockage::NoFuel>("NoFuel")
+		    .Value<Blockage::NoAir>("NoAir")
+		    .Value<Blockage::NoFunds>("NoFunds")
 		    .ExpectCount(kBlockageCount);
 		RegisterType<Job>("Manifest.World.Job")
 		    .Field<&Job::phase>("phase", kSaved)
