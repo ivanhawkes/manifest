@@ -449,6 +449,11 @@ td.trading {
 	color: #11111b;            /* OnPrimary, crust */
 }
 
+/* A phrase of a language without spaces, kept together, so that no line starts with its full stop. */
+.phrase {
+	display: inline-block;
+}
+
 /* The choice of ship on the screens that are of one. */
 .ships button {
 	margin-bottom: 4dp;

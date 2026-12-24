@@ -14,10 +14,10 @@ manifest:
     close: '閉じる <key action="shell.fleet"/>'
     ship: "乗っている船："
     with: "この船に乗っています"
-    letsGo: "この船を操縦中です。別の船を選ぶと操縦を離れ、船はその場にとどまるか、発着場を要請済みならドックが着陸させます。"
-    hint: "船を選ぶと、その船に乗ります。操縦、市場、航行など、どの画面もその船のものになります。ほかの船は今の行動を続けます。"
-    keys: "キーボードでは、矢印キーで船を移り、Enterで選び、Tabでこちら側へ移ります。"
-    pad: "ゲームパッドでは、左スティックで船を移り、Aか×で選び、LBとRBで前後に移り、Bか○で閉じます。"
+    letsGo: "<span class='phrase'>この船を操縦中です。</span><span class='phrase'>別の船を選ぶと</span><span class='phrase'>操縦を離れ、</span><span class='phrase'>船はその場にとどまるか、</span><span class='phrase'>発着場を要請済みなら</span><span class='phrase'>ドックが着陸させます。</span>"
+    hint: "<span class='phrase'>船を選ぶと、</span><span class='phrase'>その船に乗ります。</span><span class='phrase'>操縦、市場、航行など、</span><span class='phrase'>どの画面も</span><span class='phrase'>その船のものになります。</span><span class='phrase'>ほかの船は</span><span class='phrase'>今の行動を続けます。</span>"
+    keys: "<span class='phrase'>キーボードでは、</span><span class='phrase'>矢印キーで船を移り、</span><span class='phrase'>Enterで選び、</span><span class='phrase'>Tabでこちら側へ移ります。</span>"
+    pad: "<span class='phrase'>ゲームパッドでは、</span><span class='phrase'>左スティックで船を移り、</span><span class='phrase'>Aか×で選び、</span><span class='phrase'>LBとRBで前後に移り、</span><span class='phrase'>Bか○で閉じます。</span>"
 
     # Where a ship is, or is going.
     docked: "{{ship.placeId | name}}に停泊中"

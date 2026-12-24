@@ -226,7 +226,7 @@ the fees, arrears and tolls paid as it starts, the fuel its tanks must hold, the
 runs the command's own checks (`Reckon`, `BurnOf`), so a trip quoted Succeeded is one the command starts. The
 one estimate is the refuelling a journey starts with: `Fleet::Refuelled` prices it on the asks resting at
 the venue (`Trade::MakeBuyEstimator`) without buying. A snapshot carries trips only for a viewer that asks
-(`Query::TripQuotes`), quoted again each second of the world's or when the ship or its company's credits change.
+(`Query::TripQuotes`), for the ship of its company it names, quoted again each second of the world's or when the ship or its company's credits change.
 A command refused for its fuel has already bought what it could, which the client's travel screen avoids by
 offering no *Go* there.
 

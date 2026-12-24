@@ -493,8 +493,7 @@ because pellets are bought by the tote of 12.5 kg: one lasts it two and a half t
 endurance: the least bank of two standard tanks holds far more oxygen than its cartridges scrub, and an algae recycler
 stretches both. Every number is a best guess, for later balance.
 
-A company flies it in the client once it is the first of its ships, so by selling the starter
-([L66](kanban/01-to-do/graphical-client/p9-ft-l66-shipyard-and-fleet-screens.md) lets a player choose).
+A company flies it in the client once the player [chooses it](client.md#the-fleet-screen).
 
 **Not built:** people who want a ride and pay for it
 ([L121](kanban/01-to-do/ships-and-drives/p9-ft-l121-passengers-who-pay-a-fare.md)); passengers today are a good, bought and
