@@ -639,6 +639,10 @@ struct CreditTuning
 	// What a region owes in all, in credits for each of its people, that gives its largest creditor
 	// first claim on its concession, at least 0.
 	double claimPerPerson{0.0};
+
+	// How much of what its account holds an NPC company offers its region, in basis points in 0 to a
+	// whole.
+	int npcShareBps{0};
 };
 
 // Each venue's broker (D-084): what its account starts with, and how far apart it quotes.
@@ -1421,6 +1425,9 @@ struct ScenarioDefinition
 
 	// Whether raiders prey on its journeys, and an insurer covers cargo against them (L23).
 	bool raids{false};
+
+	// Whether its NPC companies lend its regions credit (L30).
+	bool lending{false};
 
 	// Its own BrokerTuning::treasury, at least 0; none for the tuning's.
 	std::optional<std::int64_t> brokerTreasury{};

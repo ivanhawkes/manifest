@@ -1601,6 +1601,62 @@ TEST_CASE(
 }
 
 
+TEST_CASE(
+    "In a scenario with lending each NPC company lends one region, the poorest no other NPC lends")
+{
+	const std::string poorest = "RegionPhestosVale";
+	const std::string poorer = "RegionBriseisCoast";
+	Manifest::Content::ContentSet content = Scenario("trading");
+	const auto lines = [&](Hosted &hosted)
+	{
+		// Provisioned as players and made the world's own, but Ada, their ships idle; every region's
+		// households rich but two.
+		entt::registry &registry = hosted.world.Registry();
+		for (const std::string principal : {"Nia", "Ada", "Oto"})
+		{
+			REQUIRE(hosted.Provision(principal) == Result::Succeeded);
+			registry.get<World::Principal>(hosted.Find(Kind::Principal, principal)).npc =
+			    principal != "Ada";
+		}
+		const auto day = static_cast<std::uint64_t>(std::round(86'400.0 / hosted.world.FixedStep()));
+		hosted.PassTo(day - 1);
+		for (const auto [entity, identity, region] :
+		     registry.view<const World::Identity, const World::Region>().each())
+			registry.get<World::Account>(hosted.Find(Kind::HouseholdAccount, identity.id)).balance =
+			    identity.id == poorest  ? 0
+			    : identity.id == poorer ? 100'000'000
+			                            : 10'000'000'000;
+		hosted.PassTo(3 * day);
+		std::map<std::string, std::vector<World::CreditLine>> found;
+		for (const auto [entity, identity, borrowing] :
+		     registry.view<const World::Identity, const World::Borrowing>().each())
+			found.emplace(identity.id, borrowing.lines);
+		return found;
+	};
+
+	// One each, by the company's order, and no second region the days after; a tenth of what each
+	// holds.
+	Hosted hosted{content};
+	const auto lent = lines(hosted);
+	REQUIRE(lent.size() == 2);
+	for (const auto &[regionId, companyId] :
+	     {std::pair{poorest, std::string{"Company1"}}, std::pair{poorer, std::string{"Company3"}}})
+	{
+		CAPTURE(regionId);
+		REQUIRE(lent.contains(regionId));
+		REQUIRE(lent.at(regionId).size() == 1);
+		const World::CreditLine &line = lent.at(regionId).front();
+		CHECK(line.companyId == companyId);
+		CHECK(line.limit == line.owed + hosted.Balance(companyId) / 10);
+		CHECK(line.rateBps == content.tuning.charges.arrearsRateBps);
+	}
+
+	content.scenarios.at(content.scenario).lending = false;
+	Hosted without{content};
+	CHECK(lines(without).empty());
+}
+
+
 TEST_CASE("An NPC company buys the cheapest region the AI runs at three times its price, and one alone")
 {
 	// Provisioned as a player and made the world's own, her ship idle, so the days pass over.

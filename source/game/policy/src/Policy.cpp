@@ -11,6 +11,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -36,6 +37,7 @@
 #include <manifest/company/Company.h>
 #include <manifest/config/SimulationConfig.h>
 #include <manifest/procurement/Procurement.h>
+#include <manifest/trade/Credit.h>
 #include <manifest/trade/Trade.h>
 #include <manifest/travel/Travel.h>
 #include <manifest/types/Decimal.h>
@@ -2166,14 +2168,10 @@ std::uint64_t SeizeNext(const SimWorld &world, const Rules &rules)
 }
 
 
-// Each NPC company governing no region buys the cheapest the AI runs, as the day's last step ends,
-// while it holds company.npcReserveTimes its price (kPurchaseSystem).
-void Purchase(SimWorld &world, const Rules &rules)
+// The companies whose principal is the world's own, in entity order.
+std::vector<entt::entity> NpcCompanies(
+    const entt::registry &registry, const World::Identities &identities)
 {
-	if (!World::EndsPeriod(world.Clock().Step(), rules.daySteps))
-		return;
-	const entt::registry &registry = world.Registry();
-	const World::Identities &identities = rules.identities;
 	std::vector<entt::entity> companies;
 	for (const auto [entity, company] : registry.view<const World::Company>().each())
 	{
@@ -2182,7 +2180,17 @@ void Purchase(SimWorld &world, const Rules &rules)
 			companies.push_back(entity);
 	}
 	Jettison::Sim::SortByEntity(companies);
-	for (const entt::entity company : companies)
+	return companies;
+}
+
+
+// Each NPC company governing no region buys the cheapest the AI runs, as the day's last step ends,
+// while it holds company.npcReserveTimes its price (kPurchaseSystem).
+void Purchase(SimWorld &world, const Rules &rules)
+{
+	const entt::registry &registry = world.Registry();
+	const World::Identities &identities = rules.identities;
+	for (const entt::entity company : NpcCompanies(registry, identities))
 	{
 		const std::string principalId = registry.get<const World::Company>(company).principalId;
 		const std::size_t governed = World::GovernedBy(registry, identities, principalId);
@@ -2213,8 +2221,85 @@ void Purchase(SimWorld &world, const Rules &rules)
 }
 
 
-// The first step purchases have to run in (Jettison::Sim::Quiet): the day's last while the world has an
-// NPC; otherwise never.
+// Each NPC company keeps credit on offer to one region, as the day's last step ends in a scenario with
+// lending (kPurchaseSystem, L30): the region it lends already, or the poorest a head no NPC does.
+void Lend(SimWorld &world, const Rules &rules)
+{
+	const entt::registry &registry = world.Registry();
+	const World::Identities &identities = rules.identities;
+	const std::vector<entt::entity> companies = NpcCompanies(registry, identities);
+	std::map<std::string, std::string> lentBy;
+	std::set<std::string> lent;
+	for (const auto [entity, identity, borrowing] :
+	     registry.view<const World::Identity, const World::Borrowing>().each())
+		for (const World::CreditLine &line : borrowing.lines)
+			if (std::ranges::find(companies, identities.Require(Kind::Company, line.companyId)) !=
+			    companies.end())
+			{
+				lentBy.emplace(line.companyId, identity.id);
+				lent.insert(identity.id);
+			}
+	for (const entt::entity company : companies)
+	{
+		const std::string companyId = registry.get<const World::Identity>(company).id;
+		std::string regionId;
+		std::int64_t owed = 0;
+		if (const auto own = lentBy.find(companyId); own != lentBy.end())
+		{
+			regionId = own->second;
+			owed = std::ranges::find(
+			           registry.get<const World::Borrowing>(identities.Require(Kind::Region, regionId))
+			               .lines,
+			           companyId, &World::CreditLine::companyId)
+			           ->owed;
+		}
+		else
+		{
+			std::optional<std::pair<double, std::string>> poorest;
+			for (const auto [entity, identity, region] :
+			     registry.view<const World::Identity, const World::Region>().each())
+			{
+				if (region.population <= 0.0 || lent.contains(identity.id))
+					continue;
+				const std::pair held{
+				    static_cast<double>(registry
+				                            .get<const World::Account>(
+				                                identities.Require(Kind::HouseholdAccount, identity.id))
+				                            .balance) /
+				        region.population,
+				    identity.id};
+				poorest = std::min(poorest.value_or(held), held);
+			}
+			if (!poorest)
+				continue;
+			regionId = poorest->second;
+		}
+		const std::int64_t limit = SaturatingAdd(
+		    owed,
+		    MulDiv(
+		        registry.get<const World::Account>(identities.Require(Kind::CompanyAccount, companyId))
+		            .balance,
+		        rules.content.tuning.credit.npcShareBps, Core::kWholeBps, Round::Down)
+		        .value());
+
+		// Nothing to lend, nor to withdraw.
+		if (limit == 0)
+			continue;
+		if (rules.requests.Act(
+		        world,
+		        Actor{
+		            Command::ActorKind::Principal,
+		            registry.get<const World::Company>(company).principalId},
+		        Trade::kOfferCredit, Trade::kVersion,
+		        Trade::OfferCredit{regionId, limit, rules.content.tuning.charges.arrearsRateBps}) ==
+		    Result::Succeeded)
+			lent.insert(regionId);
+	}
+}
+
+
+// The first step purchases and loans have to run in (Jettison::Sim::Quiet): the day's last while the
+// world has an NPC; otherwise never.
 std::uint64_t PurchaseNext(const SimWorld &world, const Rules &rules)
 {
 	const auto principals = world.Registry().view<const World::Principal>();
@@ -2476,7 +2561,15 @@ void Register(
 	     // service's running request.
 	     .access = {},
 	     .after = {std::string{kSeizureSystem}},
-	     .run = [rules, &world](entt::registry &, double) { Purchase(world, *rules); },
+	     .run =
+	         [rules, &world](entt::registry &, double)
+	     {
+		     if (!World::EndsPeriod(world.Clock().Step(), rules->daySteps))
+			     return;
+		     Purchase(world, *rules);
+		     if (Content::SelectedScenario(rules->content).lending)
+			     Lend(world, *rules);
+	     },
 	     .before = {std::string{Trade::kObserve}}},
 	    {.next = [rules](const SimWorld &target) { return PurchaseNext(target, *rules); }});
 }

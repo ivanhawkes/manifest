@@ -334,7 +334,8 @@ void RegisterTypes()
 		    .Field<&CreditTuning::repayShareBps>("repayShareBps", kDefined)
 		    .Field<&CreditTuning::defaultShareBps>("defaultShareBps", kDefined)
 		    .Field<&CreditTuning::graceDays>("graceDays", kDefined)
-		    .Field<&CreditTuning::claimPerPerson>("claimPerPerson", kDefined);
+		    .Field<&CreditTuning::claimPerPerson>("claimPerPerson", kDefined)
+		    .Field<&CreditTuning::npcShareBps>("npcShareBps", kDefined);
 		RegisterType<BrokerTuning>("Manifest.BrokerTuning")
 		    .Field<&BrokerTuning::treasury>("treasury", kDefined)
 		    .Field<&BrokerTuning::spreadBps>("spreadBps", kDefined);
@@ -727,6 +728,7 @@ void RegisterTypes()
 		    .Field<&ScenarioDefinition::moongateSecondsPerAu>("moongateSecondsPerAu", kDefined)
 		    .Field<&ScenarioDefinition::moongateTollPerAu>("moongateTollPerAu", kDefined)
 		    .Field<&ScenarioDefinition::raids>("raids", kDefined)
+		    .Field<&ScenarioDefinition::lending>("lending", kDefined)
 		    .Field<&ScenarioDefinition::brokerTreasury>("brokerTreasury", kDefined)
 		    .Field<&ScenarioDefinition::civilisations>("civilisations", kDefined)
 		    .Field<&ScenarioDefinition::organisations>("organisations", kDefined)

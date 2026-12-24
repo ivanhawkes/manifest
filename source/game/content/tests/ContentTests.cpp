@@ -543,6 +543,12 @@ TEST_CASE("Each rule the content breaks is refused, naming the record, the field
 	CheckRefused(
 	    balance, "version: 1\ncredit: {graceDays: 0}\n", "credit.graceDays must be in [1, 36500]");
 	CheckRefused(
+	    balance, "version: 1\ncredit: {claimPerPerson: -1}\n",
+	    "credit.claimPerPerson must be finite and at least 0");
+	CheckRefused(
+	    balance, "version: 1\ncredit: {npcShareBps: 10001}\n",
+	    "credit.npcShareBps must be in [0, 10000]");
+	CheckRefused(
 	    balance, "version: 1\ncharges: {seizureGraceDays: -1}\n",
 	    "charges.seizureGraceDays must be in [0, 36500]");
 	CheckRefused(

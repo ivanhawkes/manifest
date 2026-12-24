@@ -103,7 +103,10 @@ inline constexpr std::string_view kSeizureSystem = "manifest.seizure";
 // region, in entity order, buys the region the AI runs that costs it least (World::RegionPrice), by
 // region ID of equals, through Company::Buy sent as its principal, while its account holds
 // company.npcReserveTimes the price. A region a player governs is never for sale, so a player away
-// loses nothing.
+// loses nothing. In a scenario with lending each then keeps credit on offer to one region through
+// Trade::OfferCredit (L30, D-204), at charges.arrearsRateBps, up to credit.npcShareBps of what its
+// account holds past what it is owed: the region it lends already, or else the one of those with people
+// and no NPC's credit whose households hold the least a head, by region ID of equals.
 inline constexpr std::string_view kPurchaseSystem = "manifest.purchases";
 
 // What a route is estimated at, at a thrust (D-097, D-100, D-107). Its charges, in whole credits:

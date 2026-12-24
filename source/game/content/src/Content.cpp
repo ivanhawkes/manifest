@@ -1342,6 +1342,9 @@ void CheckTuning(Checker &checker, const Jettison::Sim::DefinitionRegistry &regi
 		    std::isfinite(tuning.credit.claimPerPerson) && tuning.credit.claimPerPerson >= 0.0,
 		    "credit.claimPerPerson", "must be finite and at least 0");
 		checker.Require(
+		    tuning.credit.npcShareBps >= 0 && tuning.credit.npcShareBps <= Core::kWholeBps,
+		    "credit.npcShareBps", "must be in [0, 10000]");
+		checker.Require(
 		    tuning.brokers.treasury >= 0 && tuning.brokers.treasury <= kMaxFunds, "brokers.treasury",
 		    "must be in [0, 2^62]");
 		checker.Require(
