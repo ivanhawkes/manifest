@@ -65,13 +65,24 @@ namespace
 using Arguments = std::span<const Rml::Variant>;
 
 // The screens' documents, each loaded once.
-constexpr std::array<std::string_view, 21> kScreens{
+constexpr std::array<std::string_view, 22> kScreens{
     ClientGame::kStart,    ClientGame::kCompany,     ClientGame::kMarket,   ClientGame::kTravel,
     ClientGame::kService,  ClientGame::kAutopilot,   ClientGame::kFlight,   ClientGame::kHelm,
     ClientGame::kServers,  ClientGame::kRegions,     ClientGame::kStations, ClientGame::kPorts,
     ClientGame::kFrontier, ClientGame::kExpeditions, ClientGame::kAdmin,    ClientGame::kControls,
     ClientGame::kFreight,  ClientGame::kHud,         ClientGame::kTrees,    ClientGame::kGalaxy,
-    ClientGame::kFleet};
+    ClientGame::kFleet,    ClientGame::kVideo};
+
+// Those that give way to the screen they were opened over.
+constexpr std::array<std::string_view, 3> kWindows{
+    ClientGame::kGalaxy, ClientGame::kFleet, ClientGame::kVideo};
+
+
+bool IsWindow(std::string_view screen)
+{
+	return std::ranges::find(kWindows, screen) != kWindows.end();
+}
+
 
 // Those laid beside the screen shown, not shown as one.
 constexpr std::array<std::string_view, 3> kPanels{
@@ -148,8 +159,9 @@ constexpr float kMostColumnStretch = 1.25f;
 constexpr float kBesideTree = 460.0f;
 constexpr float kAboutTreeHeight = 210.0f;
 
-// The frame, in dp high, from which the fleet screen's words are larger, as on a 1440p monitor.
-constexpr float kLargeFleetHeight = 1300.0f;
+// The frame, in dp high, from which the fleet and video screens' words are larger, as on a 1440p
+// monitor.
+constexpr float kLargeHeight = 1300.0f;
 
 // The scale from which the words at the side are larger too.
 constexpr float kLargeScale = 1.25f;
@@ -396,6 +408,7 @@ void ClientGame::UseInput(Jettison::Input::InputSystem &input)
 	m_galaxy.DefineInput(input);
 	m_fleetAction = DefineFleet(input);
 	m_fleet.DefineInput(input);
+	m_video.DefineInput(input);
 }
 
 
@@ -448,6 +461,7 @@ void ClientGame::OpenScreens(Jettison::Ui::UiSystem &ui, const Jettison::Vfs::Fi
 	m_pData->Bind("trees", &m_trees);
 	m_galaxy.Bind(*m_pData);
 	m_fleet.Bind(*m_pData);
+	m_video.Bind(*m_pData, [this] { SaveControls(); });
 	StarLines::Register();
 	for (auto &[field, text] : m_form)
 		m_pData->Bind("form_" + field, &text);
@@ -845,6 +859,37 @@ void ClientGame::BindEvents(Jettison::Ui::DataModel &data)
 	data.BindEvent("turnTrees", [this](Arguments) { TurnTrees(); });
 	data.BindEvent("turnGalaxy", [this](Arguments) { TurnWindow(kGalaxy); });
 	data.BindEvent("turnFleet", [this](Arguments) { TurnWindow(kFleet); });
+	data.BindEvent("turnVideo", [this](Arguments) { TurnWindow(kVideo); });
+	data.BindEvent(
+	    "setVideo",
+	    [this](Arguments arguments)
+	    {
+		    constexpr std::size_t kOperands = 2;
+		    if (m_pShell != nullptr && arguments.size() == kOperands)
+			    m_video.Set(
+			        *m_pShell, Text(arguments), Text(arguments.subspan(1)), VideoPanel::Clock::now());
+	    });
+	data.BindEvent(
+	    "setVideoPreset",
+	    [this](Arguments arguments)
+	    {
+		    if (m_pShell != nullptr)
+			    m_video.SetPreset(*m_pShell, Text(arguments));
+	    });
+	data.BindEvent(
+	    "keepVideo",
+	    [this](Arguments)
+	    {
+		    if (m_pShell != nullptr)
+			    m_video.Keep(*m_pShell);
+	    });
+	data.BindEvent(
+	    "putVideoBack",
+	    [this](Arguments)
+	    {
+		    if (m_pShell != nullptr)
+			    m_video.PutBack(*m_pShell);
+	    });
 	act("chooseShip",
 	    [](ClientModel &model, Arguments arguments) { model.ChooseShip(Text(arguments)); });
 	act("chooseTree",
@@ -1166,9 +1211,10 @@ void ClientGame::ShowPrediction(Jettison::App::Shell &shell)
 
 void ClientGame::UpdateHelm(Jettison::App::Shell &shell)
 {
-	// The two panels' inputs are the helm's too, so the ship is not flown from under them.
+	// The windows' inputs are the helm's too, so the ship is not flown from under them.
 	const std::string_view context = WindowShown(kGalaxy)  ? GalaxyPanel::kContext
 	                                 : WindowShown(kFleet) ? FleetPanel::kContext
+	                                 : WindowShown(kVideo) ? VideoPanel::kContext
 	                                 : m_helm.held         ? PilotInput::kContext
 	                                                       : std::string_view{};
 	if (context != m_gameContext)
@@ -1295,6 +1341,8 @@ void ClientGame::PollInput(const Jettison::Input::InputSystem &input, Jettison::
 		TurnWindow(kGalaxy);
 	else if (WindowShown(kFleet) && m_fleet.Poll(input, m_pUi->Context()))
 		TurnWindow(kFleet);
+	else if (WindowShown(kVideo) && m_video.Poll(input, m_pUi->Context()))
+		TurnWindow(kVideo);
 	if (!m_model || !m_pilotInput || !m_helm.held)
 		return;
 	if (m_pilotInput->HudToggled(input))
@@ -1661,6 +1709,7 @@ void ClientGame::Present()
 	PresentTrees();
 	PresentFleet();
 	PresentGalaxy();
+	PresentVideo();
 	PresentVolumes();
 
 	// The start screen gives way to the company's once the player has a company.
@@ -1676,7 +1725,7 @@ void ClientGame::Present()
 			m_pUi->Hide(Document(panel));
 	};
 
-	// The skill trees, the galaxy panel and the fleet screen take the whole frame.
+	// The skill trees and the windows are shown alone.
 	const bool covered = m_treesShown || WindowShown();
 	const ShipRow *pShip = ChosenShip(m_screen);
 	show(kFlight, !covered && pShip != nullptr && pShip->underWay);
@@ -1900,21 +1949,18 @@ bool ClientGame::WindowShown(std::string_view window) const
 
 bool ClientGame::WindowShown() const
 {
-	return WindowShown(kGalaxy) || WindowShown(kFleet);
+	return IsWindow(m_shown) && WindowShown(m_shown);
 }
 
 
 void ClientGame::TurnWindow(std::string_view window)
 {
-	if (m_pUi == nullptr || !m_screen.provisioned || m_shown == kStart || m_shown == kServers)
+	// Only the video settings are for a player with no company yet.
+	if (m_pUi == nullptr ||
+	    (window != kVideo && (!m_screen.provisioned || m_shown == kStart || m_shown == kServers)))
 		return;
 	if (!WindowShown(window))
-	{
-		// From one of the two to the other, the screen under both is the same.
-		if (m_shown != kGalaxy && m_shown != kFleet)
-			m_underWindow = m_shown;
 		Show(window);
-	}
 	else if (m_helm.held)
 		TurnScreen();
 	else
@@ -1953,12 +1999,27 @@ void ClientGame::PresentFleet()
 		SaveControls();
 	}
 	FleetScreen fleet = m_model->Ships();
-	const Rml::Context &context = m_pUi->Context();
-	fleet.large = static_cast<float>(context.GetDimensions().y) >=
-	              kLargeFleetHeight * context.GetDensityIndependentPixelRatio();
+	fleet.large = Large();
 	m_fleet.Present(std::move(fleet));
 	if (Rml::ElementDocument *pDocument = WindowShown(kFleet) ? DocumentOf(kFleet) : nullptr)
 		m_fleet.KeepFocus(*pDocument);
+}
+
+
+void ClientGame::PresentVideo()
+{
+	if (m_pShell != nullptr)
+		m_video.Present(
+		    *m_pShell, m_pUi->Strings(), WindowShown(kVideo) ? DocumentOf(kVideo) : nullptr, Large(),
+		    VideoPanel::Clock::now());
+}
+
+
+bool ClientGame::Large() const
+{
+	const Rml::Context &context = m_pUi->Context();
+	return static_cast<float>(context.GetDimensions().y) >=
+	       kLargeHeight * context.GetDensityIndependentPixelRatio();
 }
 
 
@@ -2066,7 +2127,7 @@ void ClientGame::Show(std::string_view screen)
 		if (!m_picker || (m_pRemote != nullptr && !m_connecting))
 			return;
 	}
-	else if (screen != kStart && screen != kControls && !m_screen.provisioned)
+	else if (screen != kStart && screen != kControls && screen != kVideo && !m_screen.provisioned)
 		screen = kStart;
 	else if (screen == kAdmin)
 	{
@@ -2074,6 +2135,10 @@ void ClientGame::Show(std::string_view screen)
 			return;
 		m_model->Accounts("list");
 	}
+
+	// From one window to another, the screen under both is the same.
+	if (IsWindow(screen) && !IsWindow(m_shown))
+		m_underWindow = m_shown;
 	for (const auto &[name, document] : m_documents)
 		if (!IsPanel(name) && name != screen)
 			m_pUi->Hide(document);

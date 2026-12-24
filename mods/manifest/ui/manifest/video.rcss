@@ -1,0 +1,122 @@
+/* The video screen (video.rml), against the frame's left edge, the view left clear beside it. The colours are the
+   palette's roles, as manifest.rcss has them. */
+
+#video {
+	position: absolute;
+	left: 20dp;
+	top: 20dp;
+	bottom: 20dp;
+	width: 1060dp;
+	border-width: 1dp;
+	border-radius: 4dp;
+}
+
+.unspaced #video {
+	word-break: break-word;
+}
+
+#video button:focus-visible {
+	border-color: #cdd6f4; /* Foreground, text */
+}
+
+#video-head {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	top: 12dp;
+}
+
+#video-head h1 {
+	display: inline-block;
+}
+
+#video-close {
+	float: right;
+}
+
+#video-list {
+	position: absolute;
+	left: 16dp;
+	right: 8dp;
+	top: 52dp;
+	bottom: 60dp;
+	overflow-y: auto;
+}
+
+#video-list h2 {
+	margin-top: 6dp;
+	padding-top: 6dp;
+	border-top: 1dp #45475a; /* Subtle, surface1 */
+}
+
+#video .setting {
+	display: flex;
+	margin-bottom: 5dp;
+}
+
+#video .name {
+	flex: 0 0 250dp;
+	padding: 4dp 12dp 0 0;
+}
+
+#video .choices {
+	flex: 1 1 0;
+	padding-right: 12dp;
+}
+
+#video .choices button {
+	margin: 0 6dp 3dp 0;
+}
+
+#video .choices p {
+	margin: 0;
+}
+
+#video .restart {
+	margin: 0;
+	font-size: 13dp;
+	color: #89b4fa; /* Primary, blue */
+}
+
+#video-foot {
+	position: absolute;
+	left: 16dp;
+	right: 16dp;
+	bottom: 10dp;
+	height: 44dp;
+}
+
+#video-foot button {
+	margin: 0 8dp 0 0;
+	padding: 6dp 16dp;
+}
+
+#video.large {
+	width: 1340dp;
+	font-size: 18dp;
+}
+
+.large #video-list {
+	top: 60dp;
+	bottom: 72dp;
+}
+
+.large#video .name {
+	flex-basis: 310dp;
+}
+
+.large#video .restart {
+	font-size: 16dp;
+}
+
+.large #video-list h2 {
+	font-size: 22dp;
+}
+
+.large#video .setting {
+	margin-bottom: 11dp;
+}
+
+.large #video-foot {
+	height: 56dp;
+}

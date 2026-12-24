@@ -17,6 +17,7 @@
 		<p>[[manifest.start.ship]]</p>
 		<input type="text" id="ship" data-attr-value="form_ship" data-event-change="type('ship', ev.value)"/>
 		<p><button id="provision" data-event-click="provision()">[[manifest.start.provision]]</button></p>
+		<p><button id="nav-video" data-event-click="turnVideo">[[manifest.nav.video]]</button></p>
 		<p id="status" class="warning">{{screen.status}}</p>
 	</div>
 </body>

@@ -1,0 +1,39 @@
+version: 1
+# The video screen's words in Japanese, over the base's English (strings/en/video.yaml).
+manifest:
+  nav:
+    video: "映像"
+  video:
+    title: "映像の設定"
+    close: '閉じる <key action="shell.back"/>'
+    keep: "このままにする"
+    putBack: "元に戻す"
+    trial: "{0}：{1}。画面は正しく見えていますか？ あと{2}秒で自動的に元に戻ります。"
+    pending: "一部の変更は、ゲームを再起動すると有効になります。"
+    keys: "変更はその場で保存されます。マウス、矢印キーとEnter、またはゲームパッドの左スティックで操作し、Aか×で選び、Bか○で閉じます。"
+    preset:
+      title: "画質"
+      about: "レイトレーシングとテクスチャ用メモリをまとめて設定します。その後、下で個別に変更できます。"
+      low: "低"
+      medium: "中"
+      high: "高"
+      custom: "カスタム：個別に変更済み"
+    heading:
+      monitor: "ディスプレイ"
+      rays: "レイトレーシング"
+      detail: "細かさとメモリ"
+    why:
+      processor: "このコンピューターはグラフィックカードなしで描画しており、レイには遅すぎます"
+
+    # What each setting gives and costs, by the last part of its key.
+    about:
+      fullscreen: "<span class='phrase'>ゲームを画面全体に表示します。</span><span class='phrase'>ウィンドウなら、</span><span class='phrase'>ほかのプログラムと画面を分け合えます。</span>"
+      vsync: "<span class='phrase'>オン：画面の乱れはなく、</span><span class='phrase'>操作の反応が少し遅れます（ダブルバッファリング）。</span><span class='phrase'>最新フレーム：乱れがなく反応も速い代わりに、</span><span class='phrase'>電力と発熱が増えます（トリプルバッファリング）。</span><span class='phrase'>オフ：反応は最も速いものの、</span><span class='phrase'>動くと画面が乱れることがあります。</span>"
+      frameLimit: "<span class='phrase'>上限を設けると、</span><span class='phrase'>グラフィックカードの熱と音を抑えられます。</span><span class='phrase'>ディスプレイの更新速度より低いと、</span><span class='phrase'>動きの滑らかさが落ちます。</span>"
+      rayTracing: "<span class='phrase'>光の実際の進み方を追い、</span><span class='phrase'>下の三つの効果に使います。</span><span class='phrase'>最も重い処理なので、</span><span class='phrase'>画面が遅いときは最初にオフにしてください。</span>"
+      rayShadows: "<span class='phrase'>近くも遠くも正確な影になります。</span><span class='phrase'>オフにすると影の縁が粗くなり、</span><span class='phrase'>処理は軽くなります。</span>"
+      rayOcclusion: "<span class='phrase'>角や継ぎ目が現実と同じように暗くなります。</span><span class='phrase'>オフにすると画面に見える範囲から推定し、</span><span class='phrase'>処理は軽くなります。</span>"
+      rayReflections: "<span class='phrase'>滑らかな面に、</span><span class='phrase'>実際に周りにあるものが映ります。</span><span class='phrase'>オフにすると空だけが映り、</span><span class='phrase'>処理はほとんどかかりません。</span>"
+      meshlets: "<span class='phrase'>細かいモデルを小さな部分に分け、</span><span class='phrase'>見えない部分を省いて速く描画します。</span><span class='phrase'>モデルがちらつく、</span><span class='phrase'>または消える場合はオフにしてください。</span>"
+      geometryBudget: "<span class='phrase'>形状に使うグラフィックメモリです。</span><span class='phrase'>多いほど近くでも細かく見えますが、</span><span class='phrase'>多すぎるとテクスチャやほかのプログラムの分が減ります。</span>"
+      textureBudget: "<span class='phrase'>表面に使うグラフィックメモリです。</span><span class='phrase'>多いほど近くでも鮮明です。</span><span class='phrase'>少なくするとほかのプログラムに余裕ができ、</span><span class='phrase'>表面はぼやけます。</span>"

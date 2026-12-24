@@ -19,7 +19,7 @@ The game on the engine that traces shadows, ambient occlusion and reflections by
 it come occlusion culling (J41), rays for the sun's and local shadows, ambient occlusion and reflections (J42, J44 to J47),
 correctives driven by the pose (J78), RmlUi's closed documents left alone (J126), Doppler, driven loops, muffling and
 occlusion of sounds (J21), and a window opened at the size asked for; and at the second, lamps in what is mirrored (J128) and
-the display settings (J127) that [L123](../../01-to-do/graphical-client/p0-ft-l123-the-video-settings-screen.md) shows.
+the display settings (J127) that [L123](p0-ft-l123-the-video-settings-screen.md) shows.
 
 - **Taken out:** `ClientGame::ReleaseClosed`, the way round RmlUi filling a closed document's lists. `client_screens` closes
   the game's documents, grows a list and counts the elements made: 48 with the engine's patch taken out of RmlUi, none with it.

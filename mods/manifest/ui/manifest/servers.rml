@@ -32,6 +32,7 @@
 		<input type="password" id="server-token" data-attr-value="form_serverToken" data-event-change="type('serverToken', ev.value)"/>
 		<p><button id="add-server" data-event-click="addServer()">[[manifest.servers.save]]</button></p>
 		<p><button id="play-here" data-event-click="playHere()">[[manifest.servers.here]]</button></p>
+		<p><button id="nav-video" data-event-click="turnVideo">[[manifest.nav.video]]</button></p>
 		<p id="status">{{picker.status}}</p>
 	</div>
 </body>

@@ -1,0 +1,51 @@
+<rml>
+<head>
+	<title>[[manifest.video.title]]</title>
+	<link type="text/rcss" href="/ui/base.rcss"/>
+	<link type="text/rcss" href="manifest.rcss"/>
+	<link type="text/rcss" href="video.rcss"/>
+</head>
+<!-- The video screen (docs/client.md, "The video screen"): the presets, then each display setting the engine
+     lists, with its choices, what it gives and costs and why this run cannot have one; and at its foot a
+     change to be kept before it goes back. It leaves the view beside it, where a change is seen. -->
+<body data-model="manifest">
+	<div id="video" class="panel" data-class-large="video.large">
+		<div id="video-head">
+			<h1>[[manifest.video.title]]</h1>
+			<button id="video-close" data-event-click="turnVideo">[[manifest.video.close]]</button>
+		</div>
+		<div id="video-list">
+			<div class="setting">
+				<div class="name">[[manifest.video.preset.title]]</div>
+				<div class="choices">
+					<button data-for="preset : video.presets" data-attr-id="'video-' + preset.value" data-class-chosen="preset.chosen" data-event-click="setVideoPreset(preset.value)">{{preset.text}}</button>
+					<span id="video-custom" data-if="video.custom">[[manifest.video.preset.custom]]</span>
+					<p class="muted">[[manifest.video.preset.about]]</p>
+				</div>
+			</div>
+			<div data-for="row : video.rows">
+				<h2 data-if="row.heading != ''">{{row.heading}}</h2>
+				<div class="setting">
+					<div class="name">{{row.title}}<p class="restart" data-if="row.restart">[[display.restart]]</p></div>
+					<div class="choices">
+						<button data-for="choice : row.choices" data-attr-id="'video-' + row.name + '-' + choice.value" data-class-chosen="choice.chosen" data-class-disabled="choice.refused" data-event-click="setVideo(row.key, choice.value)">{{choice.text}}</button>
+						<p class="muted" data-if="row.about != ''" data-rml="row.about"></p>
+						<p class="warning" data-attr-id="'video-' + row.name + '-note'" data-if="row.note != ''">{{row.note}}</p>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div id="video-foot">
+			<div id="video-trial" data-if="video.trial != ''">
+				<button id="video-keep" data-event-click="keepVideo">[[manifest.video.keep]]</button>
+				<button id="video-back" data-event-click="putVideoBack">[[manifest.video.putBack]]</button>
+				<span id="video-trial-text">{{video.trial}}</span>
+			</div>
+			<div data-if="video.trial == ''">
+				<p id="video-pending" class="warning" data-if="video.pending">[[manifest.video.pending]]</p>
+				<p class="muted" data-if="!video.pending">[[manifest.video.keys]]</p>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

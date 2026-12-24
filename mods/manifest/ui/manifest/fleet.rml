@@ -59,6 +59,7 @@
 			<button id="fleet-freight" class="stop" data-event-click="show('freight')">[[manifest.nav.freight]]</button>
 			<button id="fleet-trees" class="stop" data-event-click="treesOf('ships'); turnTrees()">[[manifest.nav.trees]]</button>
 			<button id="fleet-helm" class="stop" data-if="!helm.held" data-event-click="takeHelm()">[[manifest.travel.takeHelm]]</button>
+			<button id="fleet-video" class="stop" data-event-click="turnVideo">[[manifest.nav.video]]</button>
 			<h3>[[manifest.fleet.cargo]]</h3>
 			<div data-for="ship : screen.ships"><div data-if="ship.chosen">
 				<p class="muted" data-if="ship.cargo.size == 0 &amp;&amp; ship.passengers.size == 0">[[manifest.fleet.empty]]</p>

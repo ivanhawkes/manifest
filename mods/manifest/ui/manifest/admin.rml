@@ -15,6 +15,7 @@
 			<button id="nav-regions" data-event-click="show('regions')">[[manifest.nav.regions]]</button>
 			<button id="nav-admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
+			<button id="nav-video" data-event-click="turnVideo">[[manifest.nav.video]]</button>
 		</div>
 		<h1>[[manifest.admin.title]]</h1>
 		<p>[[manifest.admin.intro]]</p>

@@ -26,6 +26,7 @@
 			<button id="nav-trees" data-event-click="turnTrees">[[manifest.nav.trees]]</button>
 			<button id="nav-admin" data-if="screen.admin" data-event-click="show('admin')">[[manifest.nav.admin]]</button>
 			<button id="nav-controls" data-event-click="show('controls')">[[manifest.nav.controls]]</button>
+			<button id="nav-video" data-event-click="turnVideo">[[manifest.nav.video]]</button>
 		</div>
 		<h1>[[manifest.stations.title]]</h1>
 		<p>[[manifest.stations.intro]]</p>

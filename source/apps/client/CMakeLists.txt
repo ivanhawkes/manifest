@@ -22,6 +22,7 @@ manifest_add_module(client_model
 		include/manifest/client/ShipCameras.h
 		include/manifest/client/ShipLook.h
 		include/manifest/client/SkillTree.h
+		include/manifest/client/VideoScreen.h
 	SOURCES
 		src/Bindings.cpp
 		src/CabinPages.cpp
@@ -38,6 +39,7 @@ manifest_add_module(client_model
 		src/ShipCameras.cpp
 		src/ShipLook.cpp
 		src/SkillTree.cpp
+		src/VideoScreen.cpp
 	TESTS
 		tests/BindingsTests.cpp
 		tests/CabinPagesTests.cpp
@@ -79,7 +81,8 @@ endif()
 # The client's presentation on the shell: its screens over the model, a library so the screens check
 # loads them with no shell.
 add_library(manifest_client_game STATIC BuggyView.cpp BuggyView.h CabinButtons.cpp CabinButtons.h CabinLamps.cpp CabinLamps.h CabinScreens.cpp CabinScreens.h ClientGame.cpp ClientGame.h FleetPanel.cpp FleetPanel.h GalaxyPanel.cpp GalaxyPanel.h HelmView.cpp HelmView.h Names.cpp Names.h PadKeys.cpp PadKeys.h SceneParts.h
-	ShipSounds.cpp ShipSounds.h StarLines.cpp StarLines.h StationView.cpp StationView.h Thrusters.cpp Thrusters.h)
+	ShipSounds.cpp ShipSounds.h StarLines.cpp StarLines.h StationView.cpp StationView.h Thrusters.cpp Thrusters.h
+	VideoPanel.cpp VideoPanel.h)
 target_include_directories(manifest_client_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(manifest_client_game
 	PUBLIC Manifest::Client Jettison::App Jettison::Scene Jettison::Ui
@@ -104,7 +107,7 @@ if(MANIFEST_BUILD_TESTS AND BUILD_TESTING)
 	# The screens check: every document loaded over a started world, with no problem counted.
 	add_executable(manifest_client_screens_tests tests/BuggyViewTests.cpp tests/CockpitTests.cpp tests/CabinScreensTests.cpp tests/HelmViewTests.cpp tests/NamesTests.cpp tests/ScreensTests.cpp tests/ShipFacesTests.cpp
 		tests/ShipSoundsTests.cpp
-		tests/StationViewTests.cpp tests/ThrustersTests.cpp)
+		tests/StationViewTests.cpp tests/ThrustersTests.cpp tests/VideoPanelTests.cpp)
 	target_link_libraries(manifest_client_screens_tests PRIVATE
 		manifest_client_game Manifest::Host Jettison::Geometry Jettison::Vfs fastgltf manifest_test_helpers doctest::doctest_with_main
 		manifest_warnings)

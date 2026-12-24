@@ -34,6 +34,7 @@
 #include "GalaxyPanel.h"
 #include "HelmView.h"
 #include "ShipSounds.h"
+#include "VideoPanel.h"
 
 namespace Manifest::Client
 {
@@ -66,10 +67,12 @@ class ClientGame final : public Jettison::App::Game
 	static constexpr std::string_view kControls = "controls";
 	static constexpr std::string_view kFreight = "freight";
 
-	// The galaxy panel and the fleet screen, each over the frame's whole width, which its own key opens
-	// and closes too (TurnWindow).
+	// The windows, which give way to the screen they were opened over (TurnWindow): the galaxy panel
+	// and the fleet screen, each over the frame's whole width, which its own key opens and closes too;
+	// and the video settings.
 	static constexpr std::string_view kGalaxy = "galaxy";
 	static constexpr std::string_view kFleet = "fleet";
+	static constexpr std::string_view kVideo = "video";
 
 	// The skill trees' window, apart from the screens: over them while it is shown (TurnTrees).
 	static constexpr std::string_view kTrees = "trees";
@@ -213,8 +216,8 @@ class ClientGame final : public Jettison::App::Game
 	// button's.
 	void TurnTrees();
 
-	// The galaxy panel or the fleet screen shown, or the screen before them shown again; at the helm,
-	// the view. Its key's, its navigation button's and its own button's.
+	// A window shown, or the screen before it shown again; at the helm, the view. Its key's, its
+	// navigation button's and its own button's.
 	void TurnWindow(std::string_view window);
 
 	const std::string &Shown() const
@@ -235,7 +238,7 @@ class ClientGame final : public Jettison::App::Game
 	// The screen shown put away, so the view is clear, or shown again.
 	void TurnScreen();
 
-	// Whether the galaxy panel, the fleet screen, or either of them, is what the player sees.
+	// Whether the window, or any of them, is what the player sees.
 	bool WindowShown(std::string_view window) const;
 	bool WindowShown() const;
 
@@ -247,6 +250,11 @@ class ClientGame final : public Jettison::App::Game
 	// The company's ships, and the one the player is with kept in their settings once they choose
 	// another.
 	void PresentFleet();
+
+	void PresentVideo();
+
+	// Whether the frame has room for larger words.
+	bool Large() const;
 
 	// The document shown for a screen, null before it is loaded.
 	Rml::ElementDocument *DocumentOf(std::string_view screen);
@@ -361,13 +369,14 @@ class ClientGame final : public Jettison::App::Game
 	TreeScreen m_trees;
 	std::map<std::string, bool> m_pictures;
 
-	// The galaxy panel and the fleet screen: their inputs' actions and the screen they were opened
-	// over; and the ship the player was last with, by ID, as their settings have it.
+	// The windows: their inputs' actions and the screen they were opened over; and the ship the player
+	// was last with, by ID, as their settings have it.
 	std::optional<Jettison::Input::ActionId> m_galaxyAction;
 	std::optional<Jettison::Input::ActionId> m_fleetAction;
 	std::string m_underWindow{kCompany};
 	GalaxyPanel m_galaxy;
 	FleetPanel m_fleet;
+	VideoPanel m_video;
 	std::string m_shipKept;
 
 	// The helm: its HUD's data as the model reads it, its input (once the shell has registered it),

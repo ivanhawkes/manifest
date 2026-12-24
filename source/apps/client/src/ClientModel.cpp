@@ -36,6 +36,7 @@
 #include <manifest/client/ShipCameras.h>
 #include <manifest/client/ShipLook.h>
 #include <manifest/client/SkillTree.h>
+#include <manifest/client/VideoScreen.h>
 #include <manifest/company/Company.h>
 #include <manifest/content/Content.h>
 #include <manifest/policy/Policy.h>
@@ -1158,6 +1159,7 @@ void RegisterTypes()
 		    .Field<&ClientState::fastForward>("fastForward", kSaved);
 		RegisterGalaxyTypes();
 		RegisterFleetTypes();
+		RegisterVideoTypes();
 		return true;
 	}();
 	(void)registered;

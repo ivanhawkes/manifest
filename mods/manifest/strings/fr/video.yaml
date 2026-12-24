@@ -1,0 +1,39 @@
+version: 1
+# The video screen's words in French, over the base's English (strings/en/video.yaml).
+manifest:
+  nav:
+    video: "Vidéo"
+  video:
+    title: "Réglages vidéo"
+    close: 'Fermer <key action="shell.back"/>'
+    keep: "Garder"
+    putBack: "Annuler"
+    trial: "{0} : {1}. L’image est-elle bonne ? Sinon, l’ancienne revient dans {2} s."
+    pending: "Certains changements attendent que vous relanciez le jeu."
+    keys: "Chaque changement est gardé. Souris ; flèches et Entrée ; ou stick gauche, A ou Croix pour choisir, B ou Rond pour fermer."
+    preset:
+      title: "Qualité"
+      about: "Règle d’un coup le ray tracing et la mémoire des textures. Chacun se change ensuite plus bas."
+      low: "Basse"
+      medium: "Moyenne"
+      high: "Haute"
+      custom: "Personnalisée : changée à la main"
+    heading:
+      monitor: "L’écran"
+      rays: "Ray tracing"
+      detail: "Détails et mémoire"
+    why:
+      processor: "cet ordinateur dessine sans carte graphique, bien trop lentement pour les rayons"
+
+    # What each setting gives and costs, by the last part of its key.
+    about:
+      fullscreen: "Le jeu remplit l’écran. Dans une fenêtre, il le partage avec vos autres programmes."
+      vsync: "<span class='phrase'>Activée :</span> l’image ne se déchire jamais, les commandes répondent un peu plus tard (double tampon). <span class='phrase'>Dernière image :</span> elle ne se déchire jamais et répond plus tôt, mais consomme et chauffe plus (triple tampon). <span class='phrase'>Désactivée :</span> la réponse la plus rapide, mais l’image peut se déchirer en mouvement."
+      frameLimit: "Une limite garde la carte graphique plus fraîche et plus silencieuse. Sous la fréquence de votre écran, les mouvements sont moins fluides."
+      rayTracing: "Suit la lumière comme elle se propage vraiment, pour les trois effets ci-dessous. C’est le travail le plus lourd : si l’image est lente, désactivez-le d’abord."
+      rayShadows: "Des ombres exactes, de près comme de loin. Sans cela, leurs bords sont plus grossiers et elles coûtent moins."
+      rayOcclusion: "Les coins et les joints s’assombrissent comme en vrai. Sans cela, c’est estimé d’après l’image, pour moins de travail."
+      rayReflections: "Les surfaces lisses reflètent ce qui les entoure vraiment. Sans cela, elles reflètent le ciel seul, presque sans coût."
+      meshlets: "Dessine les modèles détaillés par petits morceaux et saute ceux qu’on ne voit pas, ce qui est plus rapide. Désactivez-la si des modèles clignotent ou manquent."
+      geometryBudget: "Mémoire graphique pour les formes. Plus elle est grande, plus les modèles restent fins de près ; trop grande, il en reste peu pour les textures et les autres programmes."
+      textureBudget: "Mémoire graphique pour les surfaces. Plus elle est grande, plus elles restent nettes de près ; plus petite, elle laisse de la place aux autres programmes et les rend floues."
