@@ -33,7 +33,7 @@ illumination, [art standards](../../../art-standards.md)), so away from the sun 
   and clicks. The key can be bound as any other.
 - **Light from the screens** on what is about them, faint, so that a cabin with its lamps off is dark and not black.
 
-Best guesses, open to the user's change:
+Accepted by the user, 2026-12-25:
 
 - The lamps start switched on, and the choice is kept from one run to the next.
 - They are warm and low, set so the controls are plain and the stars still show through the glass, with no glare on the
