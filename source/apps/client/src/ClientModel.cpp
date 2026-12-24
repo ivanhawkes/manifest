@@ -507,7 +507,7 @@ void RegisterTypes()
 		    .Field<&ShareRow::bps>("bps", kSaved)
 		    .Field<&ShareRow::step>("step", kSaved)
 		    .Field<&ShareRow::steps>("steps", kSaved)
-		    .Field<&ShareRow::upgradeId>("upgradeId", kSaved)
+		    .Field<&ShareRow::exampleId>("exampleId", kSaved)
 		    .Field<&ShareRow::price>("price", kSaved)
 		    .Field<&ShareRow::share>("share", kSaved);
 		RegisterType<VenueRow>("Manifest.Client.VenueRow")
@@ -516,6 +516,7 @@ void RegisterTypes()
 		    .Field<&VenueRow::berthPerOccupantHour>("berthPerOccupantHour", kSaved)
 		    .Field<&VenueRow::arrearsPercent>("arrearsPercent", kSaved)
 		    .Field<&VenueRow::share>("share", kSaved)
+		    .Field<&VenueRow::shipShare>("shipShare", kSaved)
 		    .Field<&VenueRow::bookable>("bookable", kSaved)
 		    .Field<&VenueRow::priorityPercent>("priorityPercent", kSaved)
 		    .Field<&VenueRow::denied>("denied", kSaved)
@@ -910,6 +911,7 @@ void RegisterTypes()
 		    .Field<&TreeScreen::operated>("operated", kSaved)
 		    .Field<&TreeScreen::sells>("sells", kSaved)
 		    .Field<&TreeScreen::share>("share", kSaved)
+		    .Field<&TreeScreen::shipShare>("shipShare", kSaved)
 		    .Field<&TreeScreen::shareEdited>("shareEdited", kSaved)
 		    .Field<&TreeScreen::nodes>("nodes", kSaved)
 		    .Field<&TreeScreen::links>("links", kSaved)
@@ -1120,6 +1122,7 @@ void ClientModel::MakeStationTrees(const Content::ContentSet &content)
 	    row != m_screen.venues.end())
 	{
 		m_trees.share = row->share;
+		m_trees.shipShare = row->shipShare;
 		m_trees.shareEdited = row->edited;
 	}
 }
@@ -1863,8 +1866,11 @@ void ClientModel::MakeOwned(double step)
 			row.berthPerOccupantHour = shown.first.berthPerOccupantHour;
 			row.arrearsPercent = shown.first.arrearsRateBps / kPercentBps;
 			if (pContent != nullptr)
-				row.share =
-				    MakeShare(*pContent, UpgradesOf(m_snapshot, venueId), shown.first.upgradeShareBps);
+			{
+				const std::span<const World::Fitting> upgrades = UpgradesOf(m_snapshot, venueId);
+				row.share = MakeShare(*pContent, upgrades, shown.first.upgradeShareBps);
+				row.shipShare = MakeShipShare(*pContent, upgrades, shown.first.shipShareBps);
+			}
 			row.bookable = bookable;
 			row.priorityPercent = shown.second.priorityBps / kPercentBps;
 			row.denied = shown.second.denied;
@@ -3239,27 +3245,29 @@ void ClientModel::AdjustVenue(const std::string &venueId, std::string_view setti
 		rate(fees.arrearsRateBps, kArrearsStepBps);
 	else if (setting == "priority")
 		rate(terms.priorityBps, kPremiumStepBps);
-	else if (setting == "share")
+	else if (setting == "share" || setting == "shipShare")
 		if (const auto row = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
 		    row != m_screen.venues.end())
-			SetShare(venueId, row->share.step + steps);
+			SetShare(venueId, setting, (setting == "share" ? row->share : row->shipShare).step + steps);
 }
 
 
-void ClientModel::SetShare(const std::string &venueId, std::int64_t step)
+void ClientModel::SetShare(const std::string &venueId, std::string_view setting, std::int64_t step)
 {
 	const Content::ContentSet *pContent = Loaded();
+	const bool ofShips = setting == "shipShare";
 	const auto row = std::ranges::find(m_screen.venues, venueId, &VenueRow::venueId);
 
 	// A slider says so too when it is the screen that moves it.
-	if (pContent == nullptr || row == m_screen.venues.end() || row->share.step == step)
+	if (pContent == nullptr || row == m_screen.venues.end() ||
+	    (ofShips ? row->shipShare : row->share).step == step)
 		return;
 	std::pair<World::Fees, World::Terms> *pDraft = VenueDraft(venueId);
 	if (pDraft == nullptr)
 		return;
 	const Content::StationTuning &tuning = pContent->tuning.stations;
 	const std::int64_t most = (tuning.mostShareBps - tuning.leastShareBps) / tuning.shareStepBps;
-	pDraft->first.upgradeShareBps =
+	(ofShips ? pDraft->first.shipShareBps : pDraft->first.upgradeShareBps) =
 	    tuning.leastShareBps +
 	    static_cast<int>(std::clamp<std::int64_t>(step, 0, most)) * tuning.shareStepBps;
 }

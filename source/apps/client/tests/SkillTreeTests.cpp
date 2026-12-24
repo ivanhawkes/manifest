@@ -386,7 +386,7 @@ TEST_CASE("The stations' tree shows any docked there what it has, and buys for i
 	CHECK(choose(kRefit).refusals == Refusals{"notOperator"});
 	CHECK(choose(kRefit).goods.empty());
 	CHECK(answer(model.FitStation(kRefit)) == Result::NotAuthorised);
-	model.SetShare(kHome, 0);
+	model.SetShare(kHome, "share", 0);
 	model.Refresh();
 	CHECK(model.Trees().share.bps == 2'000);
 
@@ -505,7 +505,10 @@ TEST_CASE("A dry dock's window sells ships and buys them back, refusing what the
 	CHECK(answer(model.SellShip(kestrel)) == Result::NotForSale);
 
 	// Cheaper by its operator's share, and bought at what the window shows.
-	registry.get<Manifest::World::Fees>(entity(Kind::Market, kHome)).upgradeShareBps = 1'000;
+	CHECK(
+	    model.Trees().shipShare ==
+	    Manifest::Client::ShareRow{2'000, 150, 300, "HullLoneTraderStarter", 60'000, 12'000});
+	registry.get<Manifest::World::Fees>(entity(Kind::Market, kHome)).shipShareBps = 1'000;
 	CHECK(dock().hulls.front().price == 54'000);
 	CHECK(dock().hulls.front().buyable);
 	REQUIRE(answer(model.BuyShip("HullLoneTraderStarter")) == Result::Succeeded);

@@ -692,13 +692,13 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 }
 
 /* The region's queue, under the node pressed, its development policy over its projects; and a station's
-   share of ships' upgrades. */
-#tree-queued, #tree-share-here, #tree-share-set {
+   shares of ships' upgrades and of ships. */
+#tree-queued, #tree-share-here, #tree-ship-share-here, #tree-share-set, #tree-ship-share-set {
 	margin-top: 16dp;
 	border-top: 1dp #45475a; /* Subtle, surface1 */
 }
 
-#tree-limit button, #share-less, #share-more {
+#tree-limit button, #share-less, #share-more, #ship-share-less, #ship-share-more {
 	float: right;
 }
 

@@ -383,7 +383,8 @@ TEST_CASE(
 	const std::int64_t docking = venue.fees.front().docking;
 	ada.AdjustVenue(std::string{kNorth}, "docking-" + padClass, 1);
 	ada.AdjustVenue(std::string{kNorth}, "priority", 3);
-	ada.SetShare(std::string{kNorth}, 0);
+	CHECK(venue.shipShare.exampleId.empty());
+	ada.SetShare(std::string{kNorth}, "share", 0);
 	ada.Refresh();
 	ada.AdjustVenue(std::string{kNorth}, "share", -1);
 	ada.Refresh();

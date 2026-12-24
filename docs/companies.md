@@ -94,8 +94,8 @@ A station with a [Dry Dock](stations.md#station-upgrades) sells whole ships ([D-
 game mode's hulls that author a `price` (`ContentSet::hullsForSale`, the cheapest first), each at its pads' size.
 `BuyShip{venueId, hullId, price}`, sent by a company's principal wherever its own ships are, makes the ship as a
 claim does, new and full, on the smallest free pad it fits. `Company::HullPrice` is what it costs: the hull's list
-price with the operator's [posted share](stations.md#setting-fees-the-operators-command) charged as an
-[upgrade's](#upgrades) is, the share into the station's account and the rest to no one. Refit Docks take nothing off a hull.
+price with the operator's [posted share](stations.md#setting-fees-the-operators-command) of ships, `shipShareBps`, charged as
+an [upgrade's](#upgrades) is and moved by no share of upgrades, the share into the station's account and the rest to no one. Refit Docks take nothing off a hull.
 
 | Hull | At a 5% share | At 20%, its list price | At 35% |
 | --- | --- | --- | --- |

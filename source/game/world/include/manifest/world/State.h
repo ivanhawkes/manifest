@@ -1209,6 +1209,9 @@ struct Fees
 	// the tuning allows (Content::ShareAllowed): the less it is, the less the upgrade costs (D-206).
 	int upgradeShareBps{0};
 
+	// Its share of a whole ship bought there, of its hull's price, likewise (D-208).
+	int shipShareBps{0};
+
 	bool operator==(const Fees &) const = default;
 };
 

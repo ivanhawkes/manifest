@@ -557,7 +557,7 @@ Result ShipBought(SimWorld &world, Rules &rules, const Actor &actor, const BuySh
 	if (pad == entt::null)
 		return Result::NoPadFree;
 	const auto [price, share] =
-	    HullPrice(rules.content, *hull->second, registry.get<World::Fees>(market).upgradeShareBps);
+	    HullPrice(rules.content, *hull->second, registry.get<World::Fees>(market).shipShareBps);
 	if (buy.price != price)
 		return Result::InvalidPrice;
 	World::Account &account =
@@ -1693,7 +1693,8 @@ Result FeesSet(SimWorld &world, const Rules &rules, const Actor &actor, const Se
 	        fees.classes,
 	        [](const World::ClassFees &each) { return each.docking < 0 || each.berthPerHour < 0; }) ||
 	    fees.berthPerOccupantHour < 0 || fees.arrearsRateBps < 0 ||
-	    !Content::ShareAllowed(rules.content.tuning.stations, fees.upgradeShareBps))
+	    !Content::ShareAllowed(rules.content.tuning.stations, fees.upgradeShareBps) ||
+	    !Content::ShareAllowed(rules.content.tuning.stations, fees.shipShareBps))
 		return Result::InvalidQuantity;
 	if (fees.arrearsRateBps > rules.content.tuning.charges.maxArrearsRateBps)
 		return Result::RateTooHigh;
@@ -1937,9 +1938,9 @@ std::uint64_t BerthNext(const SimWorld &world, const Rules &rules)
 
 
 // What a save says of companies that the content would not have: a market without the fees of every pad
-// class or past the highest arrears rate or with a share of upgrades past its bounds or upgrades no
-// station may hold, a claim of a grant the scenario has not, or tanks and cartridges a ship's hull has
-// not or more in them; none for a save it bears out.
+// class or past the highest arrears rate or with a share of upgrades or ships past its bounds or
+// upgrades no station may hold, a claim of a grant the scenario has not, or tanks and cartridges a
+// ship's hull has not or more in them; none for a save it bears out.
 std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &loaded)
 {
 	const Content::ChargesTuning &charges = rules.content.tuning.charges;
@@ -1955,10 +1956,10 @@ std::optional<std::string> Unauthored(const Rules &rules, const entt::registry &
 		        pFees->classes, charges.padClasses, {}, &World::ClassFees::padClass,
 		        &Content::ClassChargesTuning::padClass) ||
 		    pFees->arrearsRateBps > charges.maxArrearsRateBps ||
-		    !Content::ShareAllowed(rules.content.tuning.stations, pFees->upgradeShareBps))
+		    !Content::ShareAllowed(rules.content.tuning.stations, pFees->upgradeShareBps) ||
+		    !Content::ShareAllowed(rules.content.tuning.stations, pFees->shipShareBps))
 			return "a venue's fees are not of every pad class, or past the highest arrears rate, or "
-			       "take a "
-			       "share of upgrades the content does not allow";
+			       "take a share of upgrades or of ships the content does not allow";
 		if (const auto *pUpgrades = loaded.try_get<const World::Systems>(entity);
 		    pUpgrades != nullptr && !StationFits(rules, *pUpgrades))
 			return std::format("the station '{}' has upgrades it may not hold", identity.id);

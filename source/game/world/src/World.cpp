@@ -201,7 +201,8 @@ void CreateVenue(
 	registry.emplace<Sales>(market);
 	Fees &fees = registry.emplace<Fees>(
 	    market, std::vector<ClassFees>{}, content.tuning.charges.berthFeePerOccupantHour,
-	    content.tuning.charges.arrearsRateBps, content.tuning.stations.operatorShareBps);
+	    content.tuning.charges.arrearsRateBps, content.tuning.stations.operatorShareBps,
+	    content.tuning.stations.operatorShareBps);
 	for (const Content::ClassChargesTuning &charged : content.tuning.charges.padClasses)
 		fees.classes.push_back({charged.padClass, charged.dockingFee, charged.berthFeePerHour});
 	std::ranges::sort(fees.classes, {}, &ClassFees::padClass);

@@ -1207,16 +1207,19 @@ TEST_CASE(
 		const std::int64_t before = till;
 		const BuyShip starter{"VenueVingolf", "HullLoneTraderStarter", price};
 		Credits(hosted, "Company1").balance = price - 1;
-		fees.upgradeShareBps = shareBps;
+		fees.shipShareBps = shareBps;
 		CHECK(hosted.Run(kAda, kBuyShip, starter) == Result::InsufficientFunds);
+
+		// The share of upgrades is no part of a hull's price.
+		fees.upgradeShareBps = shareBps == 500 ? 3500 : 500;
 
 		// The price moved between the quote and the purchase, and back.
 		Credits(hosted, "Company1").balance = price;
-		fees.upgradeShareBps = shareBps == 500 ? 510 : shareBps - 10;
+		fees.shipShareBps = shareBps == 500 ? 510 : shareBps - 10;
 		CHECK(hosted.Run(kAda, kBuyShip, starter) == Result::InvalidPrice);
 		CHECK(Credits(hosted, "Company1").balance == price);
 		CHECK(hosted.Seen(kAda).ships.size() == 1);
-		fees.upgradeShareBps = shareBps;
+		fees.shipShareBps = shareBps;
 		REQUIRE(hosted.Run(kAda, kBuyShip, starter) == Result::Succeeded);
 		CHECK(Credits(hosted, "Company1").balance == 0);
 		CHECK(till == before + share);
@@ -1817,7 +1820,7 @@ TEST_CASE("A save with work pending, and a replay from the start, carry the comp
 
 	// The same in every build the gate runs: Debug, Release, sanitised and the TUI off. It moves only
 	// with what a save holds or the engine's save format, and a change that moves it says so.
-	CHECK(hosted.world.StateHash() == 0xe041dc32dadc4795ULL);
+	CHECK(hosted.world.StateHash() == 0xa65d80b500a88dc2ULL);
 }
 
 
@@ -2050,10 +2053,11 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	owedNegative.berthPerOccupantHour = -1;
 	World::Fees usurious = raised;
 	usurious.arrearsRateBps = 3501;
-	const auto sharing = [&raised](int bps)
+	const auto sharing = [&raised](int bps, int ships = 2000)
 	{
 		World::Fees fees = raised;
 		fees.upgradeShareBps = bps;
+		fees.shipShareBps = ships;
 		return fees;
 	};
 	const struct
@@ -2074,6 +2078,9 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 	    {kBea, "VenueKaupangr", sharing(490), Result::InvalidQuantity},
 	    {kBea, "VenueKaupangr", sharing(3510), Result::InvalidQuantity},
 	    {kBea, "VenueKaupangr", sharing(2005), Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", sharing(2000, 490), Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", sharing(2000, 3510), Result::InvalidQuantity},
+	    {kBea, "VenueKaupangr", sharing(2000, 2005), Result::InvalidQuantity},
 	};
 	for (const auto &[actor, venueId, fees, expected] : refused)
 	{
@@ -2082,11 +2089,16 @@ TEST_CASE("The principal directing a venue's operator sets its fees, charged fro
 		CHECK(posted == defaults);
 	}
 
-	// The share of upgrades at its least and its most, and a step from the default's.
+	// The share of upgrades at its least and its most, and a step from the default's; and that of
+	// ships, neither moving the other.
 	for (const int bps : {500, 3500, 2010})
 	{
 		CHECK(set(kBea, "VenueKaupangr", sharing(bps)) == Result::Succeeded);
 		CHECK(posted.upgradeShareBps == bps);
+		CHECK(posted.shipShareBps == 2000);
+		CHECK(set(kBea, "VenueKaupangr", sharing(2000, bps)) == Result::Succeeded);
+		CHECK(posted.upgradeShareBps == 2000);
+		CHECK(posted.shipShareBps == bps);
 	}
 	REQUIRE(set(kBea, "VenueKaupangr", defaults) == Result::Succeeded);
 
@@ -2121,21 +2133,23 @@ TEST_CASE("Saved fees and arrears load, and broken ones do not")
 	registry.emplace<World::Arrears>(ship, 5, 7, 42);
 	World::Fees &posted = registry.get<World::Fees>(hosted.Find(Kind::Market, "VenueKaupangr"));
 	posted.upgradeShareBps = 500;
+	posted.shipShareBps = 3500;
 	Hosted loaded;
 	loaded.world.Load(hosted.world.Save());
 	CHECK(loaded.world.StateHash() == hosted.world.StateHash());
 	CHECK(loaded.world.Registry().get<World::Arrears>(ship) == World::Arrears{5, 7, 42});
 	CHECK(
-	    loaded.world.Registry()
-	        .get<World::Fees>(loaded.Find(Kind::Market, "VenueKaupangr"))
-	        .upgradeShareBps == 500);
-	for (const int bps : {490, 3510, 2005})
+	    loaded.world.Registry().get<World::Fees>(loaded.Find(Kind::Market, "VenueKaupangr")) == posted);
+	for (int World::Fees::*const pShare : {&World::Fees::upgradeShareBps, &World::Fees::shipShareBps})
 	{
-		posted.upgradeShareBps = bps;
-		Hosted refused;
-		CHECK_THROWS(refused.world.Load(hosted.world.Save()));
+		for (const int bps : {490, 3510, 2005})
+		{
+			posted.*pShare = bps;
+			Hosted refused;
+			CHECK_THROWS(refused.world.Load(hosted.world.Save()));
+		}
+		posted.*pShare = 2000;
 	}
-	posted.upgradeShareBps = 2000;
 
 	for (const World::Arrears broken : {World::Arrears{0, 0}, World::Arrears{5, World::kRateYear}})
 	{
@@ -2261,6 +2275,7 @@ TEST_CASE("An AI operator's fees follow its station's occupancy each day, within
 	CHECK(posted(stepped, phestos).arrearsRateBps == 1000);
 	CHECK(posted(stepped, phestos).upgradeShareBps == 2000);
 	CHECK(posted(stepped, briseis).upgradeShareBps == 2000);
+	CHECK(posted(stepped, phestos).shipShareBps == 2000);
 	CHECK(skiff(stepped, briseis) == World::ClassFees{"skiff", 90, 18});
 	CHECK(posted(stepped, briseis).berthPerOccupantHour == 2);
 

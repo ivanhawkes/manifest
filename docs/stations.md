@@ -182,13 +182,14 @@ docking fee already paid stay as they were. It checks before it writes:
 | --- | --- |
 | `UnknownTarget` | No such venue. |
 | `NotAuthorised` | The sender does not direct the operator, or no one does (the operator is AI-run). |
-| `InvalidQuantity` | The pad classes are not exactly the venue's, each once and in name order, a fee or rate is below 0, or the share of upgrades is outside its bounds or off its step. |
+| `InvalidQuantity` | The pad classes are not exactly the venue's, each once and in name order, a fee or rate is below 0, or the share of upgrades or of ships is outside its bounds or off its step. |
 | `RateTooHigh` | The arrears rate is above the game's usury limit, `charges.maxArrearsRateBps`. |
 
-One of them is the operator's share of [ships' upgrades](companies.md#upgrades) bought there, `upgradeShareBps`: from
-`stations.leastShareBps` (5%) to `mostShareBps` (35%) in steps of `shareStepBps` (0.1%), `operatorShareBps` (20%) at
-every venue until its operator posts another ([D-206](decision-ledger.md#d-206)). Like the other fees it stays with the
-venue when its operator changes.
+Two of them are the operator's shares: of [ships' upgrades](companies.md#upgrades) bought there, `upgradeShareBps`
+([D-206](decision-ledger.md#d-206)), and of [whole ships](companies.md#buying-a-ship), `shipShareBps`
+([D-208](decision-ledger.md#d-208)), neither moving the other. Each is from `stations.leastShareBps` (5%) to `mostShareBps`
+(35%) in steps of `shareStepBps` (0.1%), `operatorShareBps` (20%) at every venue until its operator posts another. Like the
+other fees they stay with the venue when its operator changes.
 
 ### The AI operator's pricing level
 
@@ -200,7 +201,7 @@ A venue whose operator no principal directs sets its own fees by rule. On each d
 - below `lowerBelowBps` (1/4) taken, it falls by the same;
 - it stays within `minLevelBps` to `maxLevelBps` (half to twice the defaults).
 
-It leaves the arrears rate and the share of upgrades as they were authored.
+It leaves the arrears rate and the shares of upgrades and of ships as they were authored.
 
 Every class fee and the occupant fee is then the default at that level, to the nearest credit,
 a half rounded up. The arrears rate stays the default's. A venue a player directs keeps the fees
@@ -448,8 +449,8 @@ What they do:
   they post another, goes into the station's account, which is its operator's company's as the day ends, or a public
   port's contractor's as its other takings are; 5,400 credits of a tier of cargo holds.
 - **Refit Docks** sell them `stations.refitDiscountBps`, a tenth, cheaper; the operator's share is of the lower price.
-- **Dry Dock** sells [whole ships](companies.md#buying-a-ship), its operator's posted share of each taken as an
-  upgrade's is: 12,000 credits of a starter, 1,200,000 of a pulse carrier. It
+- **Dry Dock** sells [whole ships](companies.md#buying-a-ship), its operator's own
+  [posted share](#setting-fees-the-operators-command) of them taken as an upgrade's is: 12,000 credits of a starter, 1,200,000 of a pulse carrier. It
   [buys them back](companies.md#selling-a-ship) for half, which its operator takes nothing of.
 - **Warehousing**, a tier, adds a market's [consignment storage](trading.md#consignment) again: 2,000 totes in all and
   200 for each company, their storage fees paid to the station as ever.

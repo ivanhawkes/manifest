@@ -420,8 +420,9 @@ ports:
 # (2026-12-24). At a fifth it is 5,400 credits of a tier of cargo holds, so the lines pay for themselves in some ten
 # of them; the other four fifths leave the economy whatever the share, so a lower one is a lower price. A station
 # with refit docks sells it a tenth cheaper, worth a detour and not a long one, a best guess.
-# A station with a dry dock sells whole ships at the same share of their hull's price, and buys one back for resaleBps
-# of its hull's list price and of each tier fitted (D-208): half, a best guess. The least anyone pays is 85% of a hull's
+# A station with a dry dock sells whole ships, its operator posting a share of a hull's price of its own (the user's,
+# 2026-12-24), within the upgrades' bounds and a fifth until then, best guesses, and buys one back for resaleBps of
+# its hull's list price and of each tier fitted (D-208): half, a best guess. The least anyone pays is 85% of a hull's
 # list price at the lowest share, 80% for an operator who pays their share to themselves, and 72% of a tier with
 # refit docks, so no round trip pays.
 stations:

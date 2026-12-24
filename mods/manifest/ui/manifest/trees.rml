@@ -121,14 +121,23 @@
 			<p id="tree-finished" data-if="trees.kind == 'stations' &amp;&amp; trees.detail.state == 'complete'">[[manifest.trees.station.complete]]</p>
 			<p id="tree-had" data-if="trees.kind == 'regions' &amp;&amp; trees.detail.state == 'complete'">[[manifest.trees.had]]</p>
 			<p id="tree-share-here" data-if="trees.kind == 'stations' &amp;&amp; !trees.operated &amp;&amp; trees.sells">[[manifest.trees.station.shareHere]]</p>
-			<div id="tree-share-set" data-if="trees.kind == 'stations' &amp;&amp; trees.operated"><div data-alias-share="trees.share">
+			<p id="tree-ship-share-here" data-if="trees.kind == 'stations' &amp;&amp; !trees.operated &amp;&amp; trees.shipShare.exampleId != ''">[[manifest.trees.station.shipShareHere]]</p>
+			<div id="tree-share-set" data-if="trees.kind == 'stations' &amp;&amp; trees.operated">
+				<div data-alias-share="trees.share">
 				<h3>[[manifest.stations.share]]</h3>
 				<p><button id="share-more" data-event-click="adjustVenue(trees.subjectId, 'share', 1)">+</button><button id="share-less" data-event-click="adjustVenue(trees.subjectId, 'share', -1)">-</button><span id="share-now">{{share.bps / 100 | decimal(1)}}</span>[[manifest.stations.percent]]</p>
 				<!-- As the stations screen's; its most is never 0, which would move the value. -->
-				<input type="range" id="share-slider" min="0" max="10000" step="1" data-attr-max="share.steps &gt; 0 ? share.steps : 10000" data-attr-value="share.step" data-event-change="setShare(trees.subjectId, ev.value)"/>
-				<p id="share-example" data-if="share.upgradeId != ''">[[manifest.stations.example]]</p>
+				<input type="range" id="share-slider" min="0" max="10000" step="1" data-attr-max="share.steps &gt; 0 ? share.steps : 10000" data-attr-value="share.step" data-event-change="setShare(trees.subjectId, 'share', ev.value)"/>
+				<p id="share-example" data-if="share.exampleId != ''">[[manifest.stations.example]]</p>
+				</div>
+				<div id="tree-ship-share-set" data-if="trees.shipShare.exampleId != ''"><div data-alias-share="trees.shipShare">
+				<h3>[[manifest.stations.shipShare]]</h3>
+				<p><button id="ship-share-more" data-event-click="adjustVenue(trees.subjectId, 'shipShare', 1)">+</button><button id="ship-share-less" data-event-click="adjustVenue(trees.subjectId, 'shipShare', -1)">-</button><span id="ship-share-now">{{share.bps / 100 | decimal(1)}}</span>[[manifest.stations.percent]]</p>
+				<input type="range" id="ship-share-slider" min="0" max="10000" step="1" data-attr-max="share.steps &gt; 0 ? share.steps : 10000" data-attr-value="share.step" data-event-change="setShare(trees.subjectId, 'shipShare', ev.value)"/>
+				<p id="ship-share-example">[[manifest.stations.example]]</p>
+				</div></div>
 				<p data-if="trees.shareEdited"><button id="share-apply" class="act" data-event-click="applyVenue(trees.subjectId)">[[manifest.autopilot.apply]]</button></p>
-			</div></div>
+			</div>
 			<div id="tree-queued" data-if="trees.kind == 'regions'">
 				<h3>[[manifest.trees.theQueue]]</h3>
 				<div id="tree-tendering" data-class-warning="trees.tendering != 'on' &amp;&amp; trees.queue.size &gt; 0">

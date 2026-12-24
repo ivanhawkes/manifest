@@ -162,8 +162,8 @@ struct SellShip
 // next charge: a docking fee paid and an hour charged stay as they were. It checks before it writes:
 // the venue (UnknownTarget), a sender who directs its operator, which no one does for an AI-run one
 // (NotAuthorised), each pad class of the venue's posted fees named once in their order and every fee
-// and rate at least 0 and a share of upgrades the tuning allows (InvalidQuantity), and an arrears rate
-// at most the tuning's usury limit (RateTooHigh).
+// and rate at least 0 and shares of upgrades and of ships the tuning allows (InvalidQuantity), and an
+// arrears rate at most the tuning's usury limit (RateTooHigh).
 struct SetFees
 {
 	std::string venueId;
@@ -605,8 +605,9 @@ UpgradeCharge UpgradePrice(
     const Content::ContentSet &content, const Content::OfferDefinition &offer,
     std::span<const World::Fitting> station, int shareBps);
 
-// What a hull for sale costs at a station whose operator takes the share: its price as an offer's list
-// price is charged, the refit docks' discount never off it (D-208). What BuyShip charges.
+// What a hull for sale costs at a station whose operator takes the share of ships
+// (World::Fees::shipShareBps): its price as an offer's list price is charged, the refit docks' discount
+// never off it (D-208). What BuyShip charges.
 UpgradeCharge HullPrice(
     const Content::ContentSet &content, const Content::ShipClassSpec &hull, int shareBps);
 

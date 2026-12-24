@@ -464,6 +464,17 @@ TreeDetail Describe(
 }
 
 
+// The share's control, with no example yet.
+ShareRow ShareOf(const Content::StationTuning &tuning, int shareBps)
+{
+	ShareRow row;
+	row.bps = shareBps;
+	row.step = (shareBps - tuning.leastShareBps) / tuning.shareStepBps;
+	row.steps = (tuning.mostShareBps - tuning.leastShareBps) / tuning.shareStepBps;
+	return row;
+}
+
+
 // What the station's upgrade gives, at the tier it has and, for one with another on sale, the next.
 void Measure(
     TreeDetail &detail, const Core::SkillNode &skill, const Content::ContentSet &content, int shareBps)
@@ -945,18 +956,30 @@ Company::UpgradeCharge HullChargeAt(
 	const World::Fees *pFees = FeesAt(snapshot, venueId);
 	return Company::HullPrice(
 	    content, hull,
-	    pFees != nullptr ? pFees->upgradeShareBps : content.tuning.stations.operatorShareBps);
+	    pFees != nullptr ? pFees->shipShareBps : content.tuning.stations.operatorShareBps);
+}
+
+
+ShareRow MakeShipShare(
+    const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps)
+{
+	ShareRow row = ShareOf(content.tuning.stations, shareBps);
+	if (content.hullsForSale.empty() ||
+	    World::Added(content, upgrades, Core::EffectStat::YardDockThroughput) <= 0.0)
+		return row;
+	row.exampleId = content.hullsForSale.front();
+	const Company::UpgradeCharge charge =
+	    Company::HullPrice(content, *Content::FindHull(content, row.exampleId), shareBps);
+	row.price = charge.price;
+	row.share = charge.share;
+	return row;
 }
 
 
 ShareRow MakeShare(
     const Content::ContentSet &content, std::span<const World::Fitting> upgrades, int shareBps)
 {
-	const Content::StationTuning &tuning = content.tuning.stations;
-	ShareRow row;
-	row.bps = shareBps;
-	row.step = (shareBps - tuning.leastShareBps) / tuning.shareStepBps;
-	row.steps = (tuning.mostShareBps - tuning.leastShareBps) / tuning.shareStepBps;
+	ShareRow row = ShareOf(content.tuning.stations, shareBps);
 	const Content::OfferDefinition *pOffer = nullptr;
 	const auto skill = std::ranges::find_if(
 	    content.gameMode.skills,
@@ -967,7 +990,7 @@ ShareRow MakeShare(
 	    });
 	if (skill == content.gameMode.skills.end())
 		return row;
-	row.upgradeId = skill->skillId;
+	row.exampleId = skill->skillId;
 	const Company::UpgradeCharge charge = Company::UpgradePrice(content, *pOffer, upgrades, shareBps);
 	row.price = charge.price;
 	row.share = charge.share;
@@ -997,6 +1020,9 @@ void ShowStationTree(
 	screen.operated = operated;
 	screen.sells = World::Added(content, upgrades, Core::EffectStat::YardFitSlots) > 0.0;
 	screen.share = MakeShare(content, upgrades, shareBps);
+	screen.shipShare = MakeShipShare(
+	    content, upgrades,
+	    pFees != nullptr ? pFees->shipShareBps : content.tuning.stations.operatorShareBps);
 	std::vector<TreeDetail> details;
 	for (const Core::SkillNode *pSkill : tree.skills)
 	{

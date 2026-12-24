@@ -2967,6 +2967,14 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 	CHECK_FALSE(game.Press("buy-ship-0"));
 	registry.get<Manifest::World::Systems>(entity(Manifest::World::Kind::Market, "VenueKaupangr"))
 	    .fitted = {{"SkillYardDrydock", 1}, {"SkillYardOutfitting", 1}};
+	const auto direct = [&](std::string principalId)
+	{
+		registry
+		    .get<Manifest::World::Organisation>(
+		        entity(Manifest::World::Kind::Organisation, "OrganisationAlbaPortAuthority"))
+		    .principalId = std::move(principalId);
+		frame();
+	};
 	std::int64_t &credits =
 	    registry
 	        .get<Manifest::World::Account>(
@@ -2974,6 +2982,25 @@ TEST_CASE("The stations' window says what a station has, and its operator sets t
 	        .balance;
 	credits = 100'000;
 	press("node-SkillYardDrydock");
+
+	// Ships' share has a control of its own there, on either screen, and moves no upgrade's price.
+	CHECK(text("ship-share-now") == "20.0");
+	CHECK(text("ship-share-example").find("60,000") != std::string::npos);
+	press("ship-share-more");
+	CHECK(text("ship-share-now") == "20.1");
+	slide(("ship-share-slider-" + std::to_string(row)).c_str(), "300");
+	CHECK(text("ship-share-now") == "35.0");
+	slide("ship-share-slider", "0");
+	CHECK(text("ship-share-example").find("51,000") != std::string::npos);
+	CHECK(text("share-now") == "35.0");
+	CHECK(press("share-apply") == "Done.");
+
+	// Anyone else is told each.
+	direct("");
+	CHECK_FALSE(game.Press("ship-share-less"));
+	CHECK(text("tree-share-here").find("35.0%") != std::string::npos);
+	CHECK(text("tree-ship-share-here").find("5.0%") != std::string::npos);
+	direct(game.Model()->Principal());
 	CHECK(text("hull-0").find("Lone-trader starter") != std::string::npos);
 	CHECK(text("hull-0").find("51,000 credits") != std::string::npos);
 	CHECK(text("hull-1").find("credits short") != std::string::npos);

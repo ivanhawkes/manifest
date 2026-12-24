@@ -1112,8 +1112,9 @@ struct PortTuning
 // A ship's upgrade bought at a station (L115, D-206): one with refit docks sells it refitDiscountBps
 // cheaper, and its operator's share (World::Fees::upgradeShareBps) is of what is left, operatorShareBps
 // until they post another: from leastShareBps to mostShareBps, in steps of shareStepBps. One with a dry
-// dock sells whole ships by the same share, and buys one back for resaleBps of the list price of its
-// hull and of each tier fitted (D-208), which content holds below the least a buyer can have paid.
+// dock sells whole ships by a share of their own (shipShareBps), so bounded and defaulted, and buys one
+// back for resaleBps of the list price of its hull and of each tier fitted (D-208), which content holds
+// below the least a buyer can have paid.
 struct StationTuning
 {
 	int operatorShareBps{0};
